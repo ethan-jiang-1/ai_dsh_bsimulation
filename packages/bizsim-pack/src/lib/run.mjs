@@ -48,6 +48,9 @@ export function initRun({ runDir, bpPath, runType }) {
   }
   fs.mkdirSync(dir, { recursive: true });
   fs.cpSync(templateDir(), dir, { recursive: true, force: false });
+  for (const name of ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-patterns.md']) {
+    fs.copyFileSync(path.join(packRoot(), 'workspace', name), path.join(dir, name));
+  }
   writeRunCli(dir);
 
   const bpText = fs.readFileSync(bp, 'utf8');

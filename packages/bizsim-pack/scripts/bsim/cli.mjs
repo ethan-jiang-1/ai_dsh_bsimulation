@@ -1,6 +1,7 @@
 #!/usr/bin/env node
+import fs from 'node:fs';
 import path from 'node:path';
-import { readState, isTransitionAllowed, PHASES, writeCurrent, writeStateAtomic } from '../../src/lib/state.mjs';
+import { readState, isTransitionAllowed, PHASES, sha256, writeCurrent, writeStateAtomic } from '../../src/lib/state.mjs';
 import { appendCheckLog, appendDecision, appendFeedback, attachSession, initRun, publishRun, traceRun, writeTrace } from '../../src/lib/run.mjs';
 import { GATES, runGate } from '../../src/lib/check.mjs';
 
@@ -125,6 +126,11 @@ function main() {
       }
     }
     const next = { ...state, phase: target, status: target === 'reviewed' ? 'human_review_needed' : 'draft_by_agent' };
+    if (target === 'simulated') {
+      const basisText = fs.readFileSync(path.join(runDir, 'basis/BASIS.md'), 'utf8');
+      const basisJson = fs.readFileSync(path.join(runDir, 'basis/basis.json'), 'utf8');
+      next.basis_digest = sha256(`${basisText}\n${basisJson}\n`);
+    }
     next.updated_at = new Date().toISOString();
     next.revision = state.revision + 1;
     writeStateAtomic(runDir, next);

@@ -21,6 +21,8 @@ test('init creates a structurally valid run', () => {
   assert.equal(result.ok, true, result.errors.join('; '));
   assert.equal(fs.existsSync(path.join(runDir, 'state.json')), true);
   assert.equal(fs.existsSync(path.join(runDir, 'deliverables/FINAL.md')), false);
+  assert.equal(fs.existsSync(path.join(runDir, 'AGENTS.md')), true);
+  assert.equal(fs.existsSync(path.join(runDir, 'NODES.md')), true);
   assert.equal(fs.existsSync(path.join(runDir, 'bin/bsim')), true);
   assert.equal(fs.statSync(path.join(runDir, 'bin/bsim')).mode & 0o111, 0o111);
 });

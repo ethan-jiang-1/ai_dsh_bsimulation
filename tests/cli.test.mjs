@@ -23,6 +23,7 @@ test('bsim init/check/advance is a usable skeleton', () => {
   bsim(['advance', runDir, '--to', 'framed']);
   bsim(['advance', runDir, '--to', 'basis']);
   bsim(['advance', runDir, '--to', 'simulated']);
+  assert.match(readState(runDir).basis_digest, /^[a-f0-9]{64}$/);
   bsim(['advance', runDir, '--to', 'reviewed']);
   assert.equal(readState(runDir).phase, 'reviewed');
 
