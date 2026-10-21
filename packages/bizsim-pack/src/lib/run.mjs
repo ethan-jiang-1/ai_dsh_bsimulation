@@ -10,6 +10,7 @@ import {
   writeStateAtomic,
   mutateState,
 } from './state.mjs';
+import { findSessionLog } from './session-log.mjs';
 
 export function packRoot() {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -129,25 +130,6 @@ export function appendFeedback(runDir, { source = 'human', text, disposition = '
   const row = `| ${nowIso()} | ${state.phase} | ${source} | ${state.session_id ?? 'none'} | ${text.replaceAll('|', '\\|')} | ${disposition} | ${String(evidence).replaceAll('|', '\\|')} |\n`;
   fs.appendFileSync(file, row, 'utf8');
   return row;
-}
-
-const LOG_CANDIDATES = ['session.v4.jsonl.zstd', 'session.v4.jsonl', 'session.v3.jsonl.zstd', 'session.v3.jsonl'];
-
-/** Find the DSH session log path for the linked session, without reading its bytes. */
-export function findSessionLog(sessionId) {
-  const home = process.env.DSH_HOME;
-  if (!home || !sessionId) return null;
-  const root = path.join(home, 'sessions');
-  if (!fs.existsSync(root)) return null;
-  for (const group of fs.readdirSync(root)) {
-    const dir = path.join(root, group, sessionId);
-    if (!fs.existsSync(dir)) continue;
-    for (const name of LOG_CANDIDATES) {
-      const candidate = path.join(dir, name);
-      if (fs.existsSync(candidate)) return candidate;
-    }
-  }
-  return null;
 }
 
 function tableRows(file, limit = 20) {

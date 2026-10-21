@@ -6,8 +6,10 @@
 | `lead-turn-probe.mjs` | RPC prompt queue + log polling, when a client drives the session | a turn without a connected Web client |
 | `session-trace-probe.mjs` | raw DSH session log contains preset, tools, persona, assistant text, turn end | answer quality or business correctness |
 
-`session-log.mjs` is the shared reader: it finds the canonical log under
-`$DSH_HOME/sessions`, decodes multi-frame zstd, and extracts model-visible facts.
+`session-log.mjs` re-exports the product reader
+(`packages/bizsim-pack/src/lib/session-log.mjs`): it finds the canonical log
+under `$DSH_HOME/sessions`, decodes multi-frame zstd, and extracts model-visible
+facts.
 
 ```sh
 # start a dev profile (separate port; token is printed)

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readState, sha256 } from './state.mjs';
-import { findSessionLog } from './run.mjs';
+import { findSessionLog, summarizeSessionLog } from './session-log.mjs';
 
 function exists(p) {
   return fs.existsSync(p);
@@ -198,8 +198,29 @@ export function checkTrace(runDir) {
   }
   if (!state.session_id) {
     errors.push('session_id not linked; run bsim session <run> --id <sessionId>');
-  } else if (!findSessionLog(state.session_id)) {
-    errors.push(`session log not found for ${state.session_id} (DSH_HOME=${process.env.DSH_HOME ?? 'unset'})`);
+  } else {
+    const log = findSessionLog(state.session_id);
+    if (!log) {
+      errors.push(`session log not found for ${state.session_id} (DSH_HOME=${process.env.DSH_HOME ?? 'unset'})`);
+    } else {
+      try {
+        const summary = summarizeSessionLog(log);
+        if (summary.agentPreset !== 'lead') {
+          errors.push(`session preset ${summary.agentPreset ?? 'missing'}, expected lead`);
+        }
+        if (!/BizSim|推演主编|商业推演/.test(summary.systemText)) {
+          errors.push('system message does not contain the BizSim Lead persona');
+        }
+        if (!summary.assistantText.trim()) errors.push('session has no assistant message');
+        if (!summary.turnEnded) errors.push('session has no turn/end');
+        const names = summary.tools.map((tool) => (typeof tool === 'string' ? tool : tool.name)).filter(Boolean);
+        for (const tool of ['ask_user_question', 'present', 'spawn_teammate']) {
+          if (!names.includes(tool)) errors.push(`lead tool face missing: ${tool}`);
+        }
+      } catch (error) {
+        errors.push(`session log unreadable: ${error.message}`);
+      }
+    }
   }
   if (!exists(path.join(runDir, 'human/FEEDBACK.md'))) errors.push('missing human/FEEDBACK.md');
   return { ok: errors.length === 0, errors };

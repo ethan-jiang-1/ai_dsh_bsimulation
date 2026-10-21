@@ -55,7 +55,14 @@ test('session link, feedback, trace, and trace gate are wired', () => {
   const home = path.join(root, 'home');
   const sessionDir = path.join(home, 'sessions', '--test-group--', 'session-test-1234');
   fs.mkdirSync(sessionDir, { recursive: true });
-  fs.writeFileSync(path.join(sessionDir, 'session.v4.jsonl'), '', 'utf8');
+  const events = [
+    { type: 'session', id: 'session-test-1234', agentPreset: 'lead' },
+    { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: '你是 BizSim 的推演主编（Lead）。' }] } } },
+    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'spawn_teammate' }] } } },
+    { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'OK' }] } } },
+    { type: 'turn/end' },
+  ];
+  fs.writeFileSync(path.join(sessionDir, 'session.v4.jsonl'), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
   const checked = bsim(['check', runDir, '--gate', 'trace'], { DSH_HOME: home });
   assert.match(checked, /PASS trace/);
 
@@ -68,4 +75,25 @@ test('session link, feedback, trace, and trace gate are wired', () => {
     }
   })();
   assert.ok(failed);
+});
+
+
+test('trace gate rejects a log without a completed assistant turn', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-trace-bad-'));
+  const runDir = path.join(root, 'run');
+  bsim(['init', runDir, '--bp', bp, '--type', 'quick_review']);
+  bsim(['session', runDir, '--id', 'session-test-9999']);
+  const home = path.join(root, 'home');
+  const sessionDir = path.join(home, 'sessions', '--test-group--', 'session-test-9999');
+  fs.mkdirSync(sessionDir, { recursive: true });
+  const events = [
+    { type: 'session', id: 'session-test-9999', agentPreset: 'lead' },
+    { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: '你是 BizSim 的推演主编（Lead）。' }] } } },
+    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'spawn_teammate' }] } } },
+  ];
+  fs.writeFileSync(path.join(sessionDir, 'session.v4.jsonl'), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+  assert.throws(
+    () => bsim(['check', runDir, '--gate', 'trace'], { DSH_HOME: home }),
+    /gate|Command failed/,
+  );
 });

@@ -53,9 +53,10 @@ Examples:
 - `controlled observation` — a real UI/model/probe run; not a regression gate.
 - `human review` — a named human accepts the judgment.
 
-`bsim check --gate trace` proves only that the session link resolves and the
-feedback file exists. It does not prove the session's content or the feedback's
-truth.
+`bsim check --gate trace` proves the session link resolves, the log contains
+`agentPreset: lead`, the BizSim persona, the Lead tool face (`ask_user_question`,
+`present`, `spawn_teammate`), an assistant message, and a `turn/end`. It does not
+prove answer quality or that the feedback is true.
 
 ## Known gaps
 
