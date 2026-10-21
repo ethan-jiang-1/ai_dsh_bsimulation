@@ -1,0 +1,77 @@
+# 30 — Simulation method
+
+**BP in, decision brief out.** The method is designed to be falsifiable, not to
+look impressive.
+
+## 1. BP intake
+
+Extract four kinds of things:
+
+- `claim` — a statement about the market, customer, product, or plan;
+- `number` — a figure with unit, time scope, and source;
+- `assumption` — a condition the plan needs but does not prove;
+- `gap` — something the plan does not say.
+
+No silent completion: a missing number is `missing`, never a default.
+
+## 2. Simulation Basis (B-*)
+
+One row per simulation-relevant item:
+
+```text
+basis_id | role | source_ref | value_kind | value | unit | time_scope |
+materiality | use_mode | status | confidence | route_or_revisit
+```
+
+- `role`: `bp_claim`, `bp_number`, `assumption`, `constraint`, `market_fact`,
+  `operating_rule`, `decision_preference`, `evidence_gap`, `derived_metric`.
+- `materiality`: `decision_critical`, `scenario_material`, `supporting`.
+- `use_mode`: `base`, `scenario`, `sensitivity`, `blocked`.
+- `status`: `usable`, `conditional`, `missing`, `conflicting`, `stale`,
+  `excluded`.
+
+Only `usable` can enter base. `conditional` needs a scenario/sensitivity and a
+revisit route. `missing`/`conflicting` cannot support a settled conclusion.
+
+## 3. Driver tree
+
+Minimum four groups:
+
+- revenue: customers × ARPU × retention;
+- cost: fixed / variable / CAC;
+- cash: runway, collection period;
+- delivery: capacity, fulfillment, headcount.
+
+Each node: id, formula/relation, input B-* refs, output, unit, time scope,
+sensitivity. Arithmetic runs in `src/lib/calc`; the model does not do mental
+math.
+
+## 4. Scenarios (S-*)
+
+At least `base`; add `upside` / `downside` when uncertainty matters. Each row:
+purpose, driver values, delta from base, outputs, sensitivity, observable
+trigger, human decision owner. Scenarios are not "optimistic/pessimistic"
+labels; they must have triggers and decision rules.
+
+## 5. Judgments (D-*)
+
+Each material claim gets a D-ID with evidence refs, confidence, impact, review
+status, and plan effect. Only accepted/revised D-IDs support settled
+conclusions.
+
+## 6. Red team and panel
+
+Red team produces failure modes: `mode`, `trigger`, `early_signal`, `impact`,
+`mitigation`, `kill_criterion`. Panelists give independent verdicts against a
+pre-registered rubric. The chair synthesizes consensus/dissent and never
+averages verdicts.
+
+## 7. Decision brief
+
+The final brief has: one-minute summary, decision question, BP basis and fragile
+assumptions, scenario table, D-IDs, panel consensus/dissent, red-team findings,
+risks/triggers, 90-day actions, evidence map, human decision record.
+
+A good brief answers three questions: what does the conclusion depend on; what
+happens if the key assumption is wrong; what signal says stop/change/double
+down.

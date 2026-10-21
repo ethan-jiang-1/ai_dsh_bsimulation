@@ -1,0 +1,80 @@
+# BizSim run manual
+
+You are in one **run bundle**: `runs/<slug>/` (or a user-provided directory).
+This directory is the complete variable set for one business-plan simulation.
+Conversation history is not state; the files here are.
+
+## Read order
+
+1. this manual;
+2. `NODES.md` — phase I/O contract;
+3. `state.json` — only mutable state (read-only to you);
+4. `CURRENT.md` — derived navigation;
+5. the files named for the current phase.
+
+## Owners
+
+| File / area | Owner |
+|---|---|
+| `state.json`, `CURRENT.md`, `logs/checks.md` | `bsim` only |
+| `basis/BASIS.md`, `basis/basis.json` | Lead |
+| `scenarios/SCENARIOS.md` | Lead |
+| `work/<lens>.md` | the analyst for that lens |
+| `work/red-team.md` | Critic |
+| `panel/RUBRIC.md`, `panel/brief.md`, `panel/PANEL.md` | Lead |
+| `panel/verdicts/<lens>.json` | that panelist |
+| `pev/<lane>/iter-<n>/PLAN.md`, `EXECUTE.md`, `DISPOSITION.md` | Lead / Planner / Executor |
+| `pev/<lane>/iter-<n>/VALIDATE.md` | Validator |
+| `assessment/ASSESSMENT.md`, `assessment/DECISIONS.md` | Lead |
+| `candidates/C*/PLAN.md` | Lead |
+| `deliverables/FINAL.md` | Lead |
+| `decisions/DECISIONS.md` | Lead, after a human decision |
+| `journal.md` | any role, append-only |
+
+## Phases
+
+```text
+intake -> framed -> basis -> simulated -> reviewed -> closed
+                        \-> candidates -> validated -> reviewed/closed
+```
+
+- `intake`: BP copied, digest computed.
+- `framed`: H0 confirmed question, type, boundary.
+- `basis`: B-* ledger and gaps.
+- `simulated`: analysis + red team + panel + PEV-A.
+- `reviewed`: H1 route chosen.
+- `candidates`: optional candidate plans.
+- `validated`: PEV-C complete.
+- `closed`: FINAL published and presented.
+
+## Human checkpoints
+
+Only H0, H1, H2. Use one `ask_user_question` call per checkpoint; put the
+recommended option first with `(Recommended)`. Do not ask mid-phase. Ordinary
+gaps become assumptions, branches, or backlog.
+
+## State rules
+
+- Never hand-edit `state.json` or `CURRENT.md`.
+- Advance only with `bsim advance <this-dir> --to <phase>`.
+- Record a human decision with `bsim decide ...`.
+- The BP digest is frozen at `framed`; the Basis digest is frozen before
+  `simulated`.
+- `FINAL.md` exists only in `closed` and only after a human decision.
+
+## Evidence rules
+
+- Every material claim cites `B-*`, `D-*`, or a named evidence file.
+- No default numbers; a missing input is a visible gap.
+- Panel verdicts are evidence, not a vote. Preserve dissent.
+- Validator does not read `EXECUTE.md` reasoning.
+
+## Commands
+
+```sh
+bsim status <this-dir>
+bsim check <this-dir> --gate <structure|basis|assessment|panel|pev|final|all>
+bsim advance <this-dir> --to <phase>
+bsim decide <this-dir> --type <frame_run|review_route|candidate_disposition> --option <...>
+bsim publish <this-dir>
+```

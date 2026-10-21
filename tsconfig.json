@@ -1,0 +1,11 @@
+{
+  // Resolve @deepseek-ai/* workspace imports into vendor/dsh/src for tsx/tsc.
+  // The base file is in the vendored source, so its paths stay relative to vendor/dsh.
+  "extends": "./vendor/dsh/tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "incremental": false,
+    "noEmit": true
+  },
+  "files": []
+}

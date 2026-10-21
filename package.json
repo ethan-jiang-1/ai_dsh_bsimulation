@@ -1,0 +1,43 @@
+{
+  "name": "ai-dsh-bizsim",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DSH-native BizSim plugin: BP -> Simulation Basis -> scenarios -> expert panel -> decision brief. Vendor source is copied in-tree; no submodule.",
+  "packageManager": "pnpm@11.7.0",
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "scripts": {
+    "verify": "node checks/verify/verify.mjs",
+    "test": "node --test --test-reporter=spec tests/lib/*.test.mjs tests/contracts/*.test.mjs tests/cli.test.mjs",
+    "dsh": "node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts",
+    "bsim": "node packages/bizsim-pack/scripts/bsim/cli.mjs",
+    "vendor:build": "bash dev/vendor-build.sh"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "workspace:*",
+    "@deepseek-ai/dsh-agent-instructions": "workspace:*",
+    "@deepseek-ai/dsh-agent-preset": "workspace:*",
+    "@deepseek-ai/dsh-agent-preset-registry": "workspace:*",
+    "@deepseek-ai/dsh-experimental-agent-team": "workspace:*",
+    "@deepseek-ai/dsh-experimental-tool-agent-team": "workspace:*",
+    "@deepseek-ai/dsh-persona": "workspace:*",
+    "@deepseek-ai/dsh-skill-filesystem": "workspace:*",
+    "@deepseek-ai/dsh-tool-ask-user": "workspace:*",
+    "@deepseek-ai/dsh-tool-bash": "workspace:*",
+    "@deepseek-ai/dsh-tool-fs": "workspace:*",
+    "@deepseek-ai/dsh-tool-fs-search": "workspace:*",
+    "@deepseek-ai/dsh-tool-goal": "workspace:*",
+    "@deepseek-ai/dsh-tool-present": "workspace:*",
+    "@deepseek-ai/dsh-tool-skill": "workspace:*",
+    "@deepseek-ai/dsh-tool-subagent": "workspace:*",
+    "@deepseek-ai/dsh-tool-todo": "workspace:*",
+    "@deepseek-ai/dsh-tool-web": "workspace:*",
+    "@types/node": "^22.0.0",
+    "dsh-bizsim-pack": "workspace:*",
+    "tsdown": "^0.22.2",
+    "tsx": "^4",
+    "typescript": "^6.0.3"
+  }
+}

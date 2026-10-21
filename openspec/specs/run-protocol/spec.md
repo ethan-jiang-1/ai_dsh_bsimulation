@@ -1,0 +1,37 @@
+# run-protocol Specification
+
+## Purpose
+
+Define the phase protocol, the single state writer, and the BP/Basis freeze.
+
+## Requirements
+
+### Requirement: Phases advance only through bsim
+
+A run SHALL advance only along the declared phase graph, and only through
+`bsim advance`. Illegal transitions SHALL fail without changing state.
+
+#### Scenario: Skip a phase
+
+- **WHEN** a run at `intake` requests `simulated`
+- **THEN** the command fails and `state.json` is unchanged
+
+### Requirement: state.json has exactly one writer
+
+`runs/<slug>/state.json` SHALL be written only by `bsim`. Agents SHALL NOT edit
+it directly, and `CURRENT.md` SHALL be derived from it.
+
+#### Scenario: Agent edits state
+
+- **WHEN** an agent changes `state.json` without `bsim`
+- **THEN** the next `bsim check` or `bsim advance` reports a mismatch and does not proceed
+
+### Requirement: BP and Basis are frozen
+
+The BP digest SHALL be frozen at `framed`. The Basis digest SHALL be frozen
+before `simulated`. Later material changes require a new run or a governed rerun.
+
+#### Scenario: BP copy changes
+
+- **WHEN** `input/BP.md` no longer matches `bp_sha256`
+- **THEN** the structure gate fails

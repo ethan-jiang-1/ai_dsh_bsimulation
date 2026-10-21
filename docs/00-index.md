@@ -1,0 +1,43 @@
+# 00-index — where each fact lives
+
+## Read first
+
+| Question | Read |
+|---|---|
+| What is this project? | [README](../README.md) |
+| How do I work in this repo? | [AGENTS](../AGENTS.md) |
+| Which vocabulary is which? | [CONTEXT-MAP](../CONTEXT-MAP.md) |
+| Product terms | [CONTEXT.md](CONTEXT.md) |
+| How to change and verify | [guides/60-dev-loop.md](guides/60-dev-loop.md) |
+| What "done" means | [evaluation.md](evaluation.md) |
+
+## Layers
+
+| Layer | Carrier | Authority |
+|---|---|---|
+| Host | `vendor/dsh/` | read-only; mechanism source |
+| Product | `packages/bizsim-pack/` | code/config |
+| Current contract | `openspec/specs/` + `docs/design/` + `docs/guides/` | authoritative |
+| Pending contract | `openspec/changes/` | authoritative while active |
+| Intent / analysis | `_backlog/` | non-authoritative |
+| Decisions | `openspec/changes/<id>/design.md` + [decisions.md](decisions.md) | rationale / index |
+| Evidence | `tests/`, `checks/`, `snapshots/` | proof, not prose |
+| Product data | `runs/<slug>/` | runtime, gitignored |
+
+## Design docs
+
+- [10-architecture.md](design/10-architecture.md) — DSH-first layering, repo shape
+- [20-roles.md](design/20-roles.md) — Lean roster, Agent Team, PEV v2
+- [30-simulation-method.md](design/30-simulation-method.md) — BP → Basis → scenarios → brief
+- [40-cockpit.md](design/40-cockpit.md) — UI, deferred to P5
+- [50-run-state.md](design/50-run-state.md) — phases, `state.json`, `bsim`
+- [60-intent-carriers.md](design/60-intent-carriers.md) — which carrier for which intent
+
+## Guides
+
+- [60-dev-loop.md](guides/60-dev-loop.md)
+- [61-run-playbook.md](guides/61-run-playbook.md)
+- [62-plugin-authoring.md](guides/62-plugin-authoring.md)
+
+No `INDEX.md` files in subdirectories: this page is the only map; everything else
+is found by the tree or full-text search.

@@ -1,0 +1,50 @@
+# 60 — Dev loop
+
+## Inner loop
+
+```text
+check the scene -> narrow diff -> edit the owner -> run the minimum evidence
+-> leave a gate/test/decision -> report only what ran
+```
+
+A delivery is one vertical slice: code/config + test + docs (current contract)
++ a decision entry when the tradeoff is durable.
+
+## When is a change needed?
+
+| Change | Carrier |
+|---|---|
+| Requirement-level behavior, preset/skill structure, run protocol, gates, schemas | `openspec/changes/<id>/` |
+| Pure implementation, tests, wording | direct edit + minimum evidence; `skip_specs: true` if routed through OpenSpec |
+| Problem/analysis | `_backlog/issues/` or `_backlog/research/` |
+| Durable decision | change `design.md` + one line in [decisions.md](../decisions.md) |
+
+## Commands
+
+```sh
+pnpm verify
+pnpm test
+pnpm bsim --help
+```
+
+## Evaluation faces
+
+L0 structure, L1 mount (real Web session), L2 install (tarball), L3 domain
+(keyless contracts), L4 delivery (real BP + human review). A green face never
+compensates for a red one.
+
+## Debug ladder
+
+1. `pnpm dsh --profile <p> --dump-config` — is the row mounted with the config
+   you think?
+2. preset roster errors — fail-loud, read the reason.
+3. real Web session — presets mount only there.
+4. session log — `request/header.tools` is the tool-face truth.
+5. replay/probe — only after the composition is proven.
+
+## Closeout
+
+- docs updated to now;
+- decision entry added or linked;
+- tests/gates actually run (not "should pass");
+- `pnpm verify` + `pnpm test` green.

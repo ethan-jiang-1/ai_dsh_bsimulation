@@ -1,0 +1,15 @@
+# Decision ledger (D-*)
+
+One line per durable decision. Rationale lives in the linked change design or
+`_backlog/research/`; this page is an index, not a second authority.
+
+| ID | Decision | Date | Why / where |
+|---|---|---|---|
+| D1 | DSH is the skeleton; vendor/dsh is a pinned submodule (`dsh-v0.2.1-rc.2`) | 2026-10-21 | Own runtime; `.gitmodules` + gitlink; see `vendor/README.md` |
+| D2 | One publish unit: `packages/bizsim-pack` | 2026-10-21 | Ecosystem norm; split only on a second consumer |
+| D3 | Lean roster: lead / analyst / critic / panelist / validator; Finance optional | 2026-10-21 | Presets only for authority/context/tool-face boundaries |
+| D4 | Agent Teams is the main channel for full runs; panel and validator are one-shot subagents | 2026-10-21 | Team for collaboration; isolation for independence |
+| D5 | PEV v2: PEV-A assessment lane + PEV-C candidate lane; no `main_agent_roles` self-validation | 2026-10-21 | Old PEV was candidate-only and could self-certify |
+| D6 | No `notes/` layer and no `_backlog/plans/`; methods live in `_backlog/methods/` | 2026-10-21 | Fewer carriers; issue → change via `issues-to-openspec` |
+| D7 | `bsim` is the only product state writer; product gates and dev gates are separate | 2026-10-21 | One state source; no self-reported green |
+| D8 | Deterministic calculator is a separate model layer from Simulation Basis | 2026-10-21 | Basis is declared use; calculator outputs are `derived_metric` rows |

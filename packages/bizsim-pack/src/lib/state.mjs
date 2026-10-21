@@ -1,0 +1,165 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+export const PHASES = [
+  'intake',
+  'framed',
+  'basis',
+  'simulated',
+  'reviewed',
+  'candidates',
+  'validated',
+  'closed',
+];
+
+export const TRANSITIONS = {
+  intake: ['framed'],
+  framed: ['basis'],
+  basis: ['simulated'],
+  simulated: ['reviewed'],
+  reviewed: ['candidates', 'closed'],
+  candidates: ['validated', 'reviewed'],
+  validated: ['closed', 'reviewed'],
+  closed: [],
+};
+
+export const RUN_TYPES = ['quick_review', 'stress_test', 'decision_review'];
+
+export function nowIso() {
+  return new Date().toISOString();
+}
+
+export function sha256(text) {
+  return crypto.createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+export function isTransitionAllowed(from, to) {
+  return Boolean(TRANSITIONS[from]?.includes(to));
+}
+
+export function newState({ runId, runType, bpSha256, now = nowIso() }) {
+  if (!RUN_TYPES.includes(runType)) {
+    throw new Error(`invalid run type: ${runType}`);
+  }
+  return {
+    run_id: runId,
+    run_type: runType,
+    phase: 'intake',
+    status: 'draft_by_agent',
+    iteration: 0,
+    bp_sha256: bpSha256,
+    basis_digest: null,
+    active_decision: null,
+    active_candidate: null,
+    created_at: now,
+    updated_at: now,
+    revision: 0,
+  };
+}
+
+export function statePath(runDir) {
+  return path.join(runDir, 'state.json');
+}
+
+export function readState(runDir) {
+  const file = statePath(runDir);
+  if (!fs.existsSync(file)) {
+    throw new Error(`state.json missing in ${runDir}`);
+  }
+  const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  validateState(state);
+  return state;
+}
+
+export function validateState(state) {
+  const required = [
+    'run_id',
+    'run_type',
+    'phase',
+    'status',
+    'iteration',
+    'bp_sha256',
+    'basis_digest',
+    'active_decision',
+    'active_candidate',
+    'created_at',
+    'updated_at',
+    'revision',
+  ];
+  for (const key of required) {
+    if (!(key in state)) throw new Error(`state.json missing field: ${key}`);
+  }
+  if (!PHASES.includes(state.phase)) throw new Error(`invalid phase: ${state.phase}`);
+  if (!RUN_TYPES.includes(state.run_type)) throw new Error(`invalid run_type: ${state.run_type}`);
+  if (!/^[a-f0-9]{64}$/.test(state.bp_sha256)) throw new Error('bp_sha256 must be 64 hex');
+  if (!Number.isInteger(state.revision) || state.revision < 0) {
+    throw new Error('revision must be a non-negative integer');
+  }
+  return true;
+}
+
+export function writeStateAtomic(runDir, state) {
+  validateState(state);
+  const file = statePath(runDir);
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  fs.renameSync(tmp, file);
+}
+
+export function mutateState(runDir, mutate) {
+  const state = readState(runDir);
+  const next = { ...state };
+  mutate(next);
+  next.updated_at = nowIso();
+  next.revision = state.revision + 1;
+  writeStateAtomic(runDir, next);
+  writeCurrent(runDir, next);
+  return next;
+}
+
+const NEXT_ACTION = {
+  intake: 'H0: confirm the decision question, run type, scope, and top gaps; then advance to framed.',
+  framed: 'Build the Simulation Basis (B-* rows, gaps, routes); then advance to basis.',
+  basis: 'Run analysis, red team, panel, and PEV-A; write assessment and D-IDs; then advance to simulated.',
+  simulated: 'H1: review the assessment, scenarios, and panel; choose finalize, candidates, rerun, or stop.',
+  reviewed: 'If candidates: build them. Otherwise close with a decision brief.',
+  candidates: 'Run PEV-C on the selected candidate; then advance to validated.',
+  validated: 'H2: adopt, revise, choose an alternative, or reject; then close.',
+  closed: 'FINAL is published. Present it and hand off.',
+};
+
+export function deriveCurrent(state) {
+  const lines = [
+    '# CURRENT',
+    '',
+    '> Derived view. Do not edit. Regenerate with `bsim advance` or `bsim status`.',
+    '',
+    `- run: ${state.run_id}`,
+    `- run_type: ${state.run_type}`,
+    `- phase: ${state.phase}`,
+    `- status: ${state.status}`,
+    `- iteration: ${state.iteration}`,
+    `- revision: ${state.revision}`,
+    `- active_decision: ${state.active_decision ?? 'none'}`,
+    `- active_candidate: ${state.active_candidate ?? 'none'}`,
+    '',
+    '## Next action',
+    '',
+    NEXT_ACTION[state.phase] ?? 'No next action defined.',
+    '',
+    '## Human checkpoints',
+    '',
+    '- H0: framing; H1: assessment review; H2: candidate disposition.',
+    '- Do not ask mid-phase. Ordinary gaps become assumptions, branches, or backlog.',
+    '',
+  ];
+  return lines.join('\n');
+}
+
+export function writeCurrent(runDir, state = readState(runDir)) {
+  const file = path.join(runDir, 'CURRENT.md');
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, deriveCurrent(state), 'utf8');
+  fs.renameSync(tmp, file);
+}

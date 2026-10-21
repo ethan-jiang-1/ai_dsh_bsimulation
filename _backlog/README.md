@@ -1,0 +1,35 @@
+# _backlog — intent and analysis ledger
+
+`_backlog` is **not** the authority and **not** a task queue. It is where a
+problem, a design analysis, a defect, or a method is clarified before a change.
+
+## Pools (five, no more)
+
+| Pool | Holds | Lifecycle |
+|---|---|---|
+| `issues/` | unclear problem, design question, decision proposal | `推敲中` → `毕业门: 已过` → change → `已结` |
+| `bugs/` | observed defect | `调查中` → `修就绪` → `已落修` → `已修` |
+| `research/` | long analysis, blueprint, evidence | living; link from issue/change |
+| `methods/` | repeatable procedure | living; `issues-to-openspec.md` is the bridge |
+| `triggers.md` | observable re-decision condition | active → fired/retired |
+
+Not present by design: `plans/`, `todos/`, `findings/`, `learning/`. A plan is
+either an issue, a research note, or an OpenSpec change design. A one-off lesson
+belongs in the change's `Delivery Record`, not a separate pool.
+
+## Rules
+
+- **Position is state; filenames are immutable.** Use `git mv` to archive.
+- **One index.** This README is the only index; do not maintain per-pool
+  counters or Next IDs by hand.
+- **Graduate, don't promote.** An issue's conclusion is absorbed by a change;
+  the issue closes with a `## 落地关联` line. A bug's fix reference points to the
+  change that fixed it.
+- **No authority.** A card's status or recommendation does not authorize
+  implementation. The change and its approval do.
+- **Agent default:** read only the card the task names; do not scan the ledger.
+
+## Archive
+
+`_archive/` holds closed issues, fixed bugs, and retired research. Archived
+content is history, not current authority.

@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { initRun } from '../../packages/bizsim-pack/src/lib/run.mjs';
+import { checkStructure, checkBasis, checkAssessment, checkFinal } from '../../packages/bizsim-pack/src/lib/check.mjs';
+
+const bp = path.resolve('tests/fixtures/bp/sample.md');
+
+function freshRun(type = 'stress_test') {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-'));
+  const runDir = path.join(root, 'run');
+  initRun({ runDir, bpPath: bp, runType: type });
+  return runDir;
+}
+
+test('init creates a structurally valid run', () => {
+  const runDir = freshRun();
+  const result = checkStructure(runDir);
+  assert.equal(result.ok, true, result.errors.join('; '));
+  assert.equal(fs.existsSync(path.join(runDir, 'state.json')), true);
+  assert.equal(fs.existsSync(path.join(runDir, 'deliverables/FINAL.md')), false);
+});
+
+test('basis and assessment templates pass their gates', () => {
+  const runDir = freshRun();
+  assert.equal(checkBasis(runDir).ok, true, checkBasis(runDir).errors.join('; '));
+  assert.equal(checkAssessment(runDir).ok, true, checkAssessment(runDir).errors.join('; '));
+});
+
+test('final gate fails before a FINAL exists', () => {
+  const runDir = freshRun();
+  const result = checkFinal(runDir);
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /FINAL/);
+});
+
+test('unknown run type is rejected', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-'));
+  assert.throws(
+    () => initRun({ runDir: path.join(root, 'x'), bpPath: bp, runType: 'nope' }),
+    /invalid run type/,
+  );
+});

@@ -1,0 +1,44 @@
+# 62 — Plugin authoring
+
+## Package chain
+
+```text
+package (code/config) -> bundle (dsh.bundle.patch) -> profile -> Loader
+```
+
+An expert plugin does **not** create a new executable. It ships presets and a
+bundle patch; install it into a profile.
+
+## Pack layout
+
+```text
+packages/bizsim-pack/
+  package.json          dsh.bundle.patch / peerDependencies / compatibility
+  cordis.patch.yml      host-shared rows; new rows use `- insert:`
+  presets/<role>/       agent.cordis.yml + skills/
+  workspace/            run manual + templates
+  scripts/bsim/         product CLI
+  src/                  host half + pure libs
+```
+
+Presets are self-contained: every tool row a role needs must be declared in its
+`agent.cordis.yml`. Teammates inherit the Lead composition; only root sessions
+and `subagent(agent_preset=…)` mount a different preset.
+
+## Bundle patch rules
+
+- `- id:` replaces an existing row wholesale; restate the config.
+- New rows require `- insert:`.
+- Do not edit `vendor/dsh`; use a public row or a new package.
+- `dsh.client.inject` is informational; the client bundle still needs the right
+  exports and loader wrapper.
+
+## Install shapes (later)
+
+```sh
+dsh plugin --profile <p> add link:./packages/bizsim-pack   # dev
+dsh plugin --profile <p> add file:./packages/bizsim-pack   # real copy
+dsh plugin --profile <p> add <tarball>                     # release
+```
+
+Validate on the Web surface; headless bypasses preset composition.

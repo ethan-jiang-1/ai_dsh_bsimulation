@@ -1,0 +1,199 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { readState, sha256 } from './state.mjs';
+
+function exists(p) {
+  return fs.existsSync(p);
+}
+
+function read(p) {
+  return fs.readFileSync(p, 'utf8');
+}
+
+function has(text, needle) {
+  return text.toLowerCase().includes(needle.toLowerCase());
+}
+
+export const GATES = ['structure', 'basis', 'assessment', 'panel', 'pev', 'final', 'all', 'full'];
+
+export function checkStructure(runDir) {
+  const errors = [];
+  const required = [
+    'state.json',
+    'RUN.md',
+    'CURRENT.md',
+    'input/BP.md',
+    'basis/BASIS.md',
+    'scenarios/SCENARIOS.md',
+    'assessment/ASSESSMENT.md',
+    'assessment/DECISIONS.md',
+    'decisions/DECISIONS.md',
+    'logs/checks.md',
+    'journal.md',
+    'panel/RUBRIC.md',
+    'panel/brief.md',
+  ];
+  for (const rel of required) {
+    if (!exists(path.join(runDir, rel))) errors.push(`missing ${rel}`);
+  }
+  let state = null;
+  try {
+    state = readState(runDir);
+  } catch (error) {
+    errors.push(`state: ${error.message}`);
+  }
+  if (state) {
+    const bp = path.join(runDir, 'input/BP.md');
+    if (exists(bp)) {
+      const actual = sha256(read(bp));
+      if (actual !== state.bp_sha256) errors.push('input/BP.md does not match bp_sha256');
+    }
+    const current = path.join(runDir, 'CURRENT.md');
+    if (exists(current) && !has(read(current), `- phase: ${state.phase}`)) {
+      errors.push('CURRENT.md is not derived from state.json (phase mismatch)');
+    }
+    const final = path.join(runDir, 'deliverables/FINAL.md');
+    if (exists(final) && state.phase !== 'closed') {
+      errors.push('deliverables/FINAL.md exists before closed');
+    }
+  }
+  return { ok: errors.length === 0, errors };
+}
+
+export function checkBasis(runDir) {
+  const errors = [];
+  const basis = path.join(runDir, 'basis/BASIS.md');
+  if (!exists(basis)) return { ok: false, errors: ['missing basis/BASIS.md'] };
+  const text = read(basis);
+  if (!has(text, '## Basis Items')) errors.push('missing ## Basis Items');
+  if (!has(text, 'basis_id')) errors.push('missing basis_id column');
+  if (!/\|\s*B-\d+/.test(text)) errors.push('no B-* row');
+  if (!has(text, '## Readiness Summary')) errors.push('missing ## Readiness Summary');
+  const json = path.join(runDir, 'basis/basis.json');
+  if (!exists(json)) {
+    errors.push('missing basis/basis.json');
+  } else {
+    try {
+      const data = JSON.parse(read(json));
+      if (!Array.isArray(data.items)) errors.push('basis.json items must be an array');
+    } catch (error) {
+      errors.push(`basis.json: ${error.message}`);
+    }
+  }
+  return { ok: errors.length === 0, errors };
+}
+
+export function checkAssessment(runDir) {
+  const errors = [];
+  const assessment = path.join(runDir, 'assessment/ASSESSMENT.md');
+  if (!exists(assessment)) return { ok: false, errors: ['missing assessment/ASSESSMENT.md'] };
+  const text = read(assessment);
+  if (!has(text, '## Core conclusion')) errors.push('missing ## Core conclusion');
+  if (!has(text, '## Human decisions needed')) errors.push('missing ## Human decisions needed');
+  const decisions = path.join(runDir, 'assessment/DECISIONS.md');
+  if (!exists(decisions)) {
+    errors.push('missing assessment/DECISIONS.md');
+  } else if (!/\|\s*D-\d+/.test(read(decisions))) {
+    errors.push('assessment/DECISIONS.md has no D-* row');
+  }
+  return { ok: errors.length === 0, errors };
+}
+
+export function checkPanel(runDir) {
+  const errors = [];
+  for (const rel of ['panel/RUBRIC.md', 'panel/brief.md', 'panel/PANEL.md']) {
+    if (!exists(path.join(runDir, rel))) errors.push(`missing ${rel}`);
+  }
+  const dir = path.join(runDir, 'panel/verdicts');
+  if (!exists(dir)) {
+    errors.push('missing panel/verdicts/');
+  } else {
+    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json'));
+    if (files.length < 3) errors.push(`panel needs >=3 verdicts, found ${files.length}`);
+    for (const file of files) {
+      const p = path.join(dir, file);
+      try {
+        const v = JSON.parse(read(p));
+        for (const key of ['verdict', 'confidence', 'top_risks', 'kill_criteria', 'basis_refs']) {
+          if (!(key in v)) errors.push(`${file} missing ${key}`);
+        }
+      } catch (error) {
+        errors.push(`${file}: ${error.message}`);
+      }
+    }
+  }
+  return { ok: errors.length === 0, errors };
+}
+
+export function checkPev(runDir) {
+  const errors = [];
+  const lanes = [path.join(runDir, 'pev/a')];
+  if (exists(path.join(runDir, 'candidates'))) lanes.push(path.join(runDir, 'pev/c'));
+  for (const lane of lanes) {
+    if (!exists(lane)) continue;
+    const iters = fs.readdirSync(lane).filter((d) => d.startsWith('iter-'));
+    if (iters.length === 0) {
+      errors.push(`${path.relative(runDir, lane)} has no iter-*`);
+      continue;
+    }
+    const iter = path.join(lane, iters.sort().at(-1));
+    for (const file of ['PLAN.md', 'EXECUTE.md', 'VALIDATE.md', 'DISPOSITION.md']) {
+      if (!exists(path.join(iter, file))) errors.push(`missing ${path.relative(runDir, path.join(iter, file))}`);
+    }
+    const validate = path.join(iter, 'VALIDATE.md');
+    if (exists(validate) && !has(read(validate), 'validation_verdict')) {
+      errors.push(`${path.relative(runDir, validate)} missing validation_verdict`);
+    }
+  }
+  return { ok: errors.length === 0, errors };
+}
+
+export function checkFinal(runDir) {
+  const errors = [];
+  const final = path.join(runDir, 'deliverables/FINAL.md');
+  if (!exists(final)) return { ok: false, errors: ['missing deliverables/FINAL.md'] };
+  const text = read(final);
+  const sections = [
+    'One-minute summary',
+    'Decision question',
+    'BP basis and fragile assumptions',
+    'Scenario table',
+    'Key judgments',
+    'Expert panel',
+    'Red team',
+    'Risks and triggers',
+    '90-day actions',
+    'Evidence map',
+    'Human decision record',
+  ];
+  for (const section of sections) {
+    if (!has(text, section)) errors.push(`FINAL missing section: ${section}`);
+  }
+  if (/\b(TBD|TODO)\b/i.test(text)) errors.push('FINAL contains TBD/TODO');
+  const decisions = path.join(runDir, 'decisions/DECISIONS.md');
+  if (!exists(decisions) || !/\|\s*DEC-\d+/.test(read(decisions))) {
+    errors.push('decisions/DECISIONS.md has no human decision row');
+  }
+  return { ok: errors.length === 0, errors };
+}
+
+export function runGate(runDir, gate) {
+  const checks = {
+    structure: checkStructure,
+    basis: checkBasis,
+    assessment: checkAssessment,
+    panel: checkPanel,
+    pev: checkPev,
+    final: checkFinal,
+  };
+  if (gate === 'all') {
+    const parts = ['structure', 'basis', 'assessment'].map((name) => ({ name, ...checks[name](runDir) }));
+    return { gate, ok: parts.every((p) => p.ok), errors: parts.flatMap((p) => p.errors.map((e) => `${p.name}: ${e}`)) };
+  }
+  if (gate === 'full') {
+    const parts = Object.keys(checks).map((name) => ({ name, ...checks[name](runDir) }));
+    return { gate, ok: parts.every((p) => p.ok), errors: parts.flatMap((p) => p.errors.map((e) => `${p.name}: ${e}`)) };
+  }
+  if (!checks[gate]) throw new Error(`unknown gate: ${gate}`);
+  return { gate, ...checks[gate](runDir) };
+}

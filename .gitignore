@@ -1,36 +1,52 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+# Dependencies and tool residue
+node_modules/
+.pnpm-store/
+.pnpm-store*/
+*.log
+*.tgz
 
-# dependencies
-/node_modules
-/.pnp
-.pnp.js
+# Vendored DSH build outputs (tracked source stays; generated artifacts do not)
+vendor/dsh/node_modules/
+vendor/dsh/**/node_modules/
+vendor/dsh/**/lib/
+vendor/dsh/**/dist/
+vendor/dsh/.dsh-build/
+vendor/dsh/**/*.tsbuildinfo
+vendor/dsh/native/system/.release/
 
-# testing
-/coverage
+# Our pack build output
+packages/bizsim-pack/lib/
+packages/bizsim-pack/**/*.tsbuildinfo
 
-# next.js
-/.next/
-/out/
+# Dev home and run data (tracked directories keep .gitkeep only)
+runtime/*
+!runtime/README.md
+!runtime/harness-home/
+!runtime/smoke-workspace/
+runtime/harness-home/*
+!runtime/harness-home/.gitkeep
+runtime/smoke-workspace/*
+!runtime/smoke-workspace/.gitkeep
+runs/*
+!runs/.gitkeep
 
-# production
-/build
-
-# misc
-.DS_Store
-*.pem
-
-# debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# local env files
-.env*.local
+# Local env and credentials
 .env
+.env.*
+!.env.example
+**/.credentials.yaml
+*.pem
+*.key
 
-# vercel
-.vercel
+# Dist tarball is an export artifact; the generated manual and README are tracked
+_dist/*
+!_dist/README.md
+!_dist/安装手册.md
 
-# typescript
-*.tsbuildinfo
-next-env.d.ts
+# OS/editor noise
+.DS_Store
+.vscode/
+.idea/
+_tmp/
+_cache/
+coverage/

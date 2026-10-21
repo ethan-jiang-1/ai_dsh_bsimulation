@@ -1,0 +1,21 @@
+# Issues
+
+An issue is a clarified problem or design question, not an authorization.
+
+Template:
+
+```markdown
+# Issue: <short title>
+> 立卡: YYYY-MM-DD | 状态: 推敲中 | 类型: Feature/Task/未定 | 毕业门: 未过 | 可关闭: 否
+
+## 问题与期望结果
+## 当前情况
+## 未决问题
+## 下一步
+## 方案与取舍
+## 验收标准
+## 落地关联
+- change: none
+```
+
+Graduation: see [../methods/issues-to-openspec.md](../methods/issues-to-openspec.md).

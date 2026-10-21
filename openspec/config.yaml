@@ -1,0 +1,38 @@
+schema: spec-driven
+
+context: |-
+  ## Project
+
+  This is a DSH-native BizSim plugin. DSH is the host and skeleton; the pack is a
+  domain layer. The authoritative host source is the regular tracked copy at
+  `vendor/dsh` (not a submodule), pinned in `vendor/MANIFEST.json`.
+
+  ## Layers
+
+  - `openspec/specs/` — current behavior contracts.
+  - `openspec/changes/` — pending changes; implementation goes through a change.
+  - `_backlog/` — intent, analysis, defects, methods; non-authoritative.
+  - `docs/` — current architecture, guides, evaluation.
+  - `runs/<slug>/` — product run data; not repository documentation.
+
+  ## Rules
+
+  - Only requirement-level, observable behavior gets a delta spec.
+  - Requirements stay short; edge cases go in scenarios.
+  - No `notes/` lifecycle and no `_backlog/plans/`; use the issue → change method
+    in `_backlog/methods/issues-to-openspec.md`.
+
+rules:
+  proposal:
+    - "Use `# Proposal: <name>` and include Why, What Changes, Capabilities, Impact, Change Focus, Approval, Routing."
+    - "Change Focus names the primary owner, seam, bounded question, adjacent contracts, evidence seam, and not-in-scope."
+    - "Approval records approver, date, decision, and conditions. L2/L3 changes without approval are not ready."
+  specs:
+    - "Each requirement states one observable behavior and stays under 500 characters; details belong in scenarios."
+    - "Use ADDED/MODIFIED/REMOVED/RENAMED only for requirement-level behavior; pure implementation uses skip_specs."
+  design:
+    - "Design must include Context, Goals/Non-Goals, Decisions, Alternatives, and Risks."
+    - "Alternatives records real rejected options; when none exist, write `none: <reason>`."
+  tasks:
+    - "Tasks start with a red test, then implementation, then docs/decision."
+    - "Tasks include Delivery Record (what ran, what did not) and Deviation Register (or none)."

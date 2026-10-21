@@ -1,0 +1,78 @@
+# AGENTS.md — BizSim on DSH
+
+DSH-native BizSim plugin: a business plan (BP) goes in; a governed what-if
+simulation, expert panel, and decision brief come out. **DSH is the skeleton.**
+The pinned `vendor/dsh` submodule is the host authority; BizSim is a domain pack.
+
+## Entry chain
+
+Read in this order, do not skip:
+
+1. this file — layout, commands, rules;
+2. [CONTEXT-MAP.md](CONTEXT-MAP.md) — DSH Host / Plugin Product / OpenSpec Governance, shared words;
+3. [docs/00-index.md](docs/00-index.md) — where each kind of fact lives;
+4. [docs/guides/60-dev-loop.md](docs/guides/60-dev-loop.md) — how to change and verify.
+
+For a product run, read `packages/bizsim-pack/workspace/AGENTS.md` (the run
+manual), not this file.
+
+## Layout
+
+```text
+vendor/dsh/                  pinned DSH submodule (gitlink; init before use)
+packages/bizsim-pack/        the only publish unit: presets/skills/workspace/bsim/client
+dev/                         tracked dev env: env.sh, vendor-build.sh, hooks
+runtime/                     gitignored dev DSH home and smoke residue
+runs/                        gitignored product run bundles
+checks/                      dev gates, smoke, audits
+tests/                       keyless tests
+docs/                        current contracts, design, guides
+_backlog/                    issues / bugs / research / methods / triggers (non-authoritative)
+openspec/                    capability specs and changes (authoritative contracts)
+```
+
+No `notes/` lifecycle directory. No `_backlog/plans/`. A change's design
+reasoning lives in `openspec/changes/<id>/design.md`; cross-change decisions
+get one line in [docs/decisions.md](docs/decisions.md).
+
+## Commands
+
+```sh
+git submodule update --init --recursive  # fetch pinned vendor/dsh
+pnpm install                 # install root + vendor workspace deps
+source dev/env.sh            # DSH_HOME=runtime/harness-home; bare dsh is intercepted
+pnpm dsh --version           # submodule source CLI; full client build is optional
+pnpm verify                  # L0 structure gates
+pnpm test                    # keyless tests
+pnpm bsim --help             # product CLI (init/check/advance/decide/publish/status)
+pnpm dsh --profile web       # run the pinned DSH (Web surface; presets mount there)
+
+# Full host/client build (client UI or clean profile install; later round):
+pnpm --dir vendor/dsh install && bash dev/vendor-build.sh
+```
+
+## Rules
+
+- **DSH-first.** Use preset / bundle / session / tools / client slots. Do not
+  invent a parallel runtime. If DSH lacks a carrier, record the gap in
+  `_backlog/issues/` and use a public extension point.
+- **Vendor is read-only.** `vendor/dsh` is a pinned submodule; do not edit it.
+  First clone: `git submodule update --init --recursive`.
+- **One state writer.** Product state is `runs/<slug>/state.json`, written only by
+  `bsim`. The DSH session log is the execution event source, not business state.
+- **Two ledgers, one implementation channel.** `_backlog` is intent/analysis;
+  `openspec` is authority/contract; implementation goes through a change.
+- **No notes layer.** Decisions: `openspec/changes/<id>/design.md` + one-line
+  `docs/decisions.md` entries. Issues graduate to changes via
+  `_backlog/methods/issues-to-openspec.md`.
+- **Product gate ≠ dev gate.** `bsim check` is a run gate; `pnpm verify` and
+  `pnpm test` are repository gates. Both must stay honest.
+- **Report only checks actually run.** Never claim a run or a model behavior
+  from a static check.
+
+## Current status
+
+P0 framework: root skeleton, pinned DSH submodule, pack manifests, Lean presets and
+skills, workspace templates, thin `bsim`, OpenSpec capabilities, `_backlog`
+methods, L0/keyless tests. UI, real-model runs, and npm distribution are later
+rounds.

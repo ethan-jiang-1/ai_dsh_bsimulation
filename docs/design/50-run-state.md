@@ -1,0 +1,63 @@
+# 50 — Run state and `bsim`
+
+`runs/<slug>/state.json` is the only mutable product state. Only `bsim` writes
+it. `CURRENT.md` is derived; `decisions/DECISIONS.md` is append-only.
+
+## Phases
+
+```text
+intake -> framed -> basis -> simulated -> reviewed -> closed
+                        \-> candidates -> validated -> reviewed/closed
+```
+
+| Phase | Meaning | Human? |
+|---|---|---|
+| `intake` | BP copied, digest, run initialized | no |
+| `framed` | H0 confirmed question/type/scope | H0 |
+| `basis` | B-* ledger and gaps | no |
+| `simulated` | analysis + red team + panel + PEV-A | no |
+| `reviewed` | H1 reviewed the assessment | H1 |
+| `candidates` | optional candidate plans | no |
+| `validated` | PEV-C complete | no |
+| `closed` | FINAL published and presented | H2 |
+
+## State schema
+
+```json
+{
+  "run_id": "string",
+  "run_type": "quick_review | stress_test | decision_review",
+  "phase": "intake",
+  "status": "draft_by_agent | human_review_needed | accepted_working_view | blocked | superseded",
+  "iteration": 0,
+  "bp_sha256": "64-hex",
+  "basis_digest": "64-hex | null",
+  "active_decision": "string | null",
+  "active_candidate": "string | null",
+  "created_at": "ISO-8601",
+  "updated_at": "ISO-8601",
+  "revision": 0
+}
+```
+
+## Commands
+
+```sh
+bsim init <runDir> --bp <path> --type <type>
+bsim status <runDir>
+bsim check <runDir> --gate <structure|basis|assessment|panel|pev|final|all>
+bsim advance <runDir> --to <phase>
+bsim decide <runDir> --type <frame_run|review_route|candidate_disposition> --option <...>
+bsim publish <runDir>
+```
+
+`check` is read-only. `advance` validates the transition and rewrites
+`state.json` atomically + `CURRENT.md`. `decide` appends a decision row.
+
+## Invariants
+
+- BP digest is frozen at `framed`.
+- Basis digest is frozen before `simulated`.
+- No phase skips; no `reviewed -> validated`.
+- `closed` requires `deliverables/FINAL.md` and a `present` record.
+- Agent never hand-edits `state.json`.

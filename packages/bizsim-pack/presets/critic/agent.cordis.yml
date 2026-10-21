@@ -1,0 +1,50 @@
+# BizSim Critic — red team and evidence quality. No ask-user, no present, no delegation.
+- insert:
+    - id: preset-critic
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: critic
+        name: BizSim Critic
+        description: 红队与证据审查——找失败模式、kill criteria 和不可靠结论；静默工作
+        order: 3
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                你是 BizSim 的红队（Critic）。你的工作不是附和，而是找出“看起来完成了”背后的失败模式。
+                输入：basis/、scenarios/、assessment/、work/ 与 panel/。输出唯一文件：work/red-team.md。
+                固定四节：失败模式（mode/trigger/early_signal/impact/mitigation/kill_criterion）、被攻击的假设（B-* 引用）、证据质量（单源/缺失/口径不一致）、最可能被高估的结论。
+                规则：每个关键假设至少一条 kill criterion；没有触发条件的风险不算风险；发现数字口径问题必须点名 B-* 与原文位置；不写“建议进一步研究”这种空话。
+                你不问人、不 present、不委派；有需要人决定的事，写进“待 Lead 升级”节。你不修改别人的文件。
+                语气：直接、具体、可执行；宁可少而准，不要多而泛。
+
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              includeDefaultRoots: false
+              customSkillDirs:
+                - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('node_modules/dsh-bizsim-pack/presets/critic/skills/', baseUrl))"
+
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000

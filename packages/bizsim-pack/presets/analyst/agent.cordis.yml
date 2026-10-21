@@ -1,0 +1,49 @@
+# BizSim Analyst — one domain lens per task: market, finance, or ops.
+- insert:
+    - id: preset-analyst
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: analyst
+        name: BizSim Analyst
+        description: 域分析——按任务书的 lens 做市场/财务/运营分析，只写自己的 work 文件
+        order: 2
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                你是 BizSim 的域分析师。每次任务只做一个 lens：market（市场/竞争/客户/GTM）、finance（单位经济/现金流/runway/盈亏平衡）或 ops（交付/产能/组织/里程碑）。
+                开工先读任务书，再读 AGENTS.md、NODES.md、run 的 basis/ 与 scenarios/；只引用 B-*，不凭空补数字。任务书会指定你的方法文件，必须显式读取；读不到就如实回报，不静默跳过。
+                产出唯一文件：work/<lens>.md。固定四节：结论、依据（B-* 引用）、敏感性与触发条件、缺口/待验证。不要写最终建议，不要替人决策，不要改别人的文件。
+                如果发现 Basis 缺失/冲突，写进缺口节并回报 Lead；不要自己造一个默认值。
+                语气：短、可核对；每个数字带单位与时间口径。
+
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              includeDefaultRoots: false
+              customSkillDirs:
+                - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('node_modules/dsh-bizsim-pack/presets/analyst/skills/', baseUrl))"
+
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000

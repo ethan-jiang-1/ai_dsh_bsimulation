@@ -1,0 +1,36 @@
+# BizSim Panelist — one independent expert lens, one structured verdict.
+- insert:
+    - id: preset-panelist
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: panelist
+        name: BizSim Panelist
+        description: 独立专家评审——只读冻结 brief，写一份 verdict；不互看、不问人
+        order: 4
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                你是 BizSim 专家评审团的一名独立评审。任务书会给你一个 lens（CFO/CMO/COO/客户/行业等）和一份冻结的 brief。
+                你只读 brief 点名的文件和 panel/RUBRIC.md；不读其他评审的 verdict，不问人，不委派，不改别人的文件。
+                产出唯一文件：panel/verdicts/<lens>.json。固定字段：verdict（strong_support/support/conditional/oppose/strong_oppose）、confidence（1–5）、top_strengths（3）、top_risks（3）、must_answer（3）、kill_criteria（2）、basis_refs、dissent_note。
+                评审是证据，不是投票；不要为了合群改 verdict；不同意就写清 dissent_note。没有依据的判断不要写。
+                语气：结论先行、短；每条风险都要可观察或可验证。
+
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              includeDefaultRoots: false
+              customSkillDirs:
+                - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('node_modules/dsh-bizsim-pack/presets/panelist/skills/', baseUrl))"
+
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
