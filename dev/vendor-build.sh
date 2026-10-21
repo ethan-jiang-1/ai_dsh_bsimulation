@@ -20,14 +20,19 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VENDOR="$ROOT/vendor/dsh"
 cd "$VENDOR"
 
-TSC="$ROOT/node_modules/typescript/bin/tsc"
-TSDOWN="$ROOT/node_modules/.bin/tsdown"
+# Prefer the vendored toolchain. Root tsdown 0.22.14 fails to bundle
+# ui-sidebar-documentpreview / ui-sidebar-terminal / inspector with rolldown's
+# "Missing field `code`"; vendored tsdown 0.22.2 builds them cleanly.
+TSC="$VENDOR/node_modules/typescript/bin/tsc"
+if [ ! -f "$TSC" ]; then TSC="$ROOT/node_modules/typescript/bin/tsc"; fi
+TSDOWN="$VENDOR/node_modules/.bin/tsdown"
+if [ ! -x "$TSDOWN" ]; then TSDOWN="$ROOT/node_modules/.bin/tsdown"; fi
 if [ ! -f "$TSC" ]; then
-  echo "typescript missing at $TSC — run pnpm install first" >&2
+  echo "typescript missing at $TSC — run pnpm install (root and vendor) first" >&2
   exit 1
 fi
 if [ ! -x "$TSDOWN" ]; then
-  echo "tsdown missing at $TSDOWN — add tsdown to root devDependencies and run pnpm install" >&2
+  echo "tsdown missing at $TSDOWN — run pnpm --dir vendor/dsh install" >&2
   exit 1
 fi
 
@@ -173,6 +178,9 @@ node "$ROOT/dev/vendor-typert-emit.mjs" client
 # ⑧ 前端壳重建：apps/web/dist 是 gitignored 的**冻结产物**——升 pin 后不重建会留着上一代
 #   平台壳，实测症状是 Web UI 静默报 "settingsNumberField is not a function"（旧壳 + 新
 #   lib 的组合错误）。dist 在 .gitignore 内，重建不污染 vendor 只读面。
+echo "⑦b native system addon（flock / system.node）…"
+CI=true pnpm --pm-on-fail=ignore --dir "$VENDOR/native/system" run build:native
+
 echo "⑧ 前端壳重建（apps/web/dist）…"
 pnpm --filter @deepseek-ai/dsh-web-frontend run build
 
