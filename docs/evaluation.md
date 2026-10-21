@@ -5,7 +5,7 @@ Five independent faces. **A green face never compensates for a red one.**
 | Face | Proves | Minimum check |
 |---|---|---|
 | L0 structure | repo/pack/preset/docs structure | `pnpm verify` + `pnpm test` |
-| L1 mount | Web accepts the preset and a real turn runs | `probes/session/preset-mount-probe.mjs` (session/create); Web UI turn observed (BizSim Lead replied `BIZSIM-L1-OK`); full `preset-smoke` is P1 |
+| L1 mount | Web accepts the preset and a real turn runs | `probes/session/follow-probe.mjs` (headless `session/follow` + prompt + turn/end); Web UI turn also observed; full `preset-smoke` is P1 |
 | L2 install | tarball installs into a clean profile | `release-smoke` (P6) |
 | L3 domain | Basis/scenario/panel/PEV/calc contracts hold | keyless contract tests + fixture BP |
 | L4 delivery | a real BP produces a reviewable brief | real-model run + human review (later) |
