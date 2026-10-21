@@ -5,8 +5,11 @@ description: Use when the Basis is ready and the Lead must assemble the Agent Te
 
 # Simulate
 
-1. Decide the roster from `run_type` (see docs/design/20-roles.md). Create Team
-   tasks with owner, `blocked_by`, `writeScopes`, acceptance.
+1. Decide the roster from `run_type` (see docs/design/20-roles.md). Spawn the
+   teammates first, then create Team tasks with `subject`, `description`
+   (include acceptance), `write_scopes`, and `blocked_by`; assign the owner with
+   `team_task_update` action `reassign` (there is no `owner` on create). Use
+   `wait_agent` until each teammate is inactive, then read the file.
 2. Spawn teammates for analyst/critic. Put the methodology file and output path
    in every spawn brief. They inherit the Lead composition; do not assume a
    domain preset.
