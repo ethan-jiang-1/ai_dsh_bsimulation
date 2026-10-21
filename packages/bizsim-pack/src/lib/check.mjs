@@ -128,7 +128,15 @@ export function checkPanel(runDir) {
 export function checkPev(runDir) {
   const errors = [];
   const lanes = [path.join(runDir, 'pev/a')];
-  if (exists(path.join(runDir, 'candidates'))) lanes.push(path.join(runDir, 'pev/c'));
+  const candidatesRoot = path.join(runDir, 'candidates');
+  if (exists(candidatesRoot)) {
+    for (const entry of fs.readdirSync(candidatesRoot)) {
+      const candidateDir = path.join(candidatesRoot, entry);
+      if (!fs.statSync(candidateDir).isDirectory()) continue;
+      const lane = path.join(candidateDir, 'pev/c');
+      if (exists(lane)) lanes.push(lane);
+    }
+  }
   for (const lane of lanes) {
     if (!exists(lane)) continue;
     const iters = fs.readdirSync(lane).filter((d) => d.startsWith('iter-'));
