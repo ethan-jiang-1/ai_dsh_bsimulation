@@ -11,6 +11,10 @@ function exists(p) {
   return fs.existsSync(p);
 }
 
+function has(text, needle) {
+  return String(text).includes(needle);
+}
+
 function readJson(p) {
   return JSON.parse(fs.readFileSync(p, 'utf8'));
 }
@@ -185,8 +189,26 @@ export function checkProcess(root) {
   for (const rel of ['_backlog/issues', '_backlog/bugs', '_backlog/research', '_backlog/methods', '_backlog/triggers.md', '_backlog/README.md']) {
     if (!exists(path.join(root, rel))) errors.push(`missing ${rel}`);
   }
-  if (!exists(path.join(root, '_backlog/methods/issues-to-openspec.md'))) {
+  const methodFile = path.join(root, '_backlog/methods/issues-to-openspec.md');
+  if (!exists(methodFile)) {
     errors.push('missing _backlog/methods/issues-to-openspec.md');
+  } else {
+    const method = fs.readFileSync(methodFile, 'utf8');
+    for (const needle of ['Change cardinality', 'Change map', 'Step 2.5']) {
+      if (!has(method, needle)) errors.push(`issues-to-openspec method missing: ${needle}`);
+    }
+  }
+  const issueReadme = path.join(root, '_backlog/issues/README.md');
+  if (!exists(issueReadme) || !has(fs.readFileSync(issueReadme, 'utf8'), 'Change map')) {
+    errors.push('_backlog/issues/README.md missing Change map');
+  }
+  const proposalTemplate = path.join(root, 'openspec/templates/proposal-template.md');
+  if (!exists(proposalTemplate) || !has(fs.readFileSync(proposalTemplate, 'utf8'), 'Decomposition')) {
+    errors.push('openspec/templates/proposal-template.md missing Decomposition');
+  }
+  const configFile = path.join(root, 'openspec/config.yaml');
+  if (!exists(configFile) || !has(fs.readFileSync(configFile, 'utf8'), 'Change cardinality')) {
+    errors.push('openspec/config.yaml missing Change cardinality');
   }
   const specs = [
     'host-boundary',

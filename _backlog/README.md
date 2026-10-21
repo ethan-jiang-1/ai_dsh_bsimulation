@@ -22,6 +22,10 @@ belongs in the change's `Delivery Record`, not a separate pool.
 - **Position is state; filenames are immutable.** Use `git mv` to archive.
 - **One index.** This README is the only index; do not maintain per-pool
   counters or Next IDs by hand.
+- **Fewest changes.** One issue maps to 0, 1, or N OpenSpec changes; default 1.
+  Split only at OpenSpec capability/contract or independent-landing boundaries;
+  record the reason in the issue's `## Change map`. See
+  [methods/issues-to-openspec.md](methods/issues-to-openspec.md).
 - **Graduate, don't promote.** An issue's conclusion is absorbed by a change;
   the issue closes with a `## 落地关联` line. A bug's fix reference points to the
   change that fixed it.

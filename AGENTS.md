@@ -62,6 +62,10 @@ pnpm --dir vendor/dsh install && bash dev/vendor-build.sh
   `bsim`. The DSH session log is the execution event source, not business state.
 - **Two ledgers, one implementation channel.** `_backlog` is intent/analysis;
   `openspec` is authority/contract; implementation goes through a change.
+- **Minimal change set.** One issue maps to the fewest OpenSpec changes: 0 for
+  pure implementation/docs, 1 by default, N only at independent capability/
+  contract or independent-landing boundaries. The issue's `## Change map` and
+  the proposal's `## Decomposition` record why; OpenSpec owns the boundaries.
 - **No notes layer.** Decisions: `openspec/changes/<id>/design.md` + one-line
   `docs/decisions.md` entries. Issues graduate to changes via
   `_backlog/methods/issues-to-openspec.md`.

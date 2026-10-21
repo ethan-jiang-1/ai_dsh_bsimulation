@@ -13,3 +13,4 @@ One line per durable decision. Rationale lives in the linked change design or
 | D6 | No `notes/` layer and no `_backlog/plans/`; methods live in `_backlog/methods/` | 2026-10-21 | Fewer carriers; issue → change via `issues-to-openspec` |
 | D7 | `bsim` is the only product state writer; product gates and dev gates are separate | 2026-10-21 | One state source; no self-reported green |
 | D8 | Deterministic calculator is a separate model layer from Simulation Basis | 2026-10-21 | Basis is declared use; calculator outputs are `derived_metric` rows |
+| D9 | One issue maps to the fewest OpenSpec changes (0/1/N); capability/landing boundaries decide, not files/tasks | 2026-10-22 | `backlog-change-cardinality`; Change map + Decomposition |

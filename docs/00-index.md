@@ -9,6 +9,7 @@
 | Which vocabulary is which? | [CONTEXT-MAP](../CONTEXT-MAP.md) |
 | Product terms | [CONTEXT.md](CONTEXT.md) |
 | How to change and verify | [guides/60-dev-loop.md](guides/60-dev-loop.md) |
+| How many OpenSpec changes does this issue need? | [`_backlog/methods/issues-to-openspec.md`](../_backlog/methods/issues-to-openspec.md) |
 | What "done" means | [evaluation.md](evaluation.md) |
 
 ## Layers

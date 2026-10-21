@@ -25,6 +25,14 @@
 - Compatibility:
 - Acceptance:
 
+## Decomposition
+
+- source_issue:
+- change_count: 1
+- why_this_many:
+- not_split_because:
+- landing_order:
+
 ## Change Focus
 
 - primary owner:

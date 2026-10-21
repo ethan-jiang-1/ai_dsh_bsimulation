@@ -14,6 +14,13 @@ Template:
 ## 下一步
 ## 方案与取舍
 ## 验收标准
+## Change map
+- change_count: 0 | 1 | N
+- changes: none | <change-name>, ...
+- why_this_many:
+- not_split_because:
+- landing_order:
+
 ## 落地关联
 - change: none
 ```

@@ -19,6 +19,17 @@ This repo contains three vocabularies that must not bleed into each other.
 | `panel` | a client UI pane | **Expert Panel**: independent expert verdicts |
 | `service` | a Cordis service registration | never used for BizSim domain objects |
 
+## Governance invariants
+
+- One issue maps to the **fewest** OpenSpec changes: 0 for pure implementation or
+  docs, 1 by default, N only at independent capability/contract or
+  independent-landing boundaries.
+- OpenSpec capability boundaries decide the split; file, layer, task, or agent
+  boundaries do not.
+- The issue's `## Change map` and the proposal's `## Decomposition` record the
+  count and the reason. The bridge is
+  [`_backlog/methods/issues-to-openspec.md`](_backlog/methods/issues-to-openspec.md).
+
 ## Common misreadings
 
 - "Test green" ≠ quality; L0 green does not prove the simulation is good.
@@ -26,5 +37,7 @@ This repo contains three vocabularies that must not bleed into each other.
 - `vendor/dsh` is a pinned submodule (a gitlink), not a normal source directory.
 - `runs/<slug>/` is product data, not repo documentation.
 - `_backlog` is not a queue and not an authority.
+- One issue does **not** imply one change; it implies the fewest changes that
+  preserve the contract.
 - `openspec/specs/` is current behavior; `openspec/changes/` is pending behavior;
   archived changes are history.

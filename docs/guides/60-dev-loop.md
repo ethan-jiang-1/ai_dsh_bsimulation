@@ -19,6 +19,23 @@ A delivery is one vertical slice: code/config + test + docs (current contract)
 | Problem/analysis | `_backlog/issues/` or `_backlog/research/` |
 | Durable decision | change `design.md` + one line in [decisions.md](../decisions.md) |
 
+## Change cardinality
+
+The default is **one issue → one OpenSpec change**. The count is 0, 1, or N;
+OpenSpec's capability boundaries decide, not file layout.
+
+| Situation | Changes |
+|---|---|
+| Pure implementation, test, wording, formatting, tooling/docs with no contract change | 0 — direct edit; if routed through OpenSpec, omit the delta and archive with `--skip-specs` |
+| One observable behavior owned by one capability | 1 — default |
+| Independently landable behaviors, or a prerequisite + dependent change | N — exceptional; each needs its own delta/approval/landing order |
+
+Split only at a capability/contract boundary, an independently landable slice, or
+a review/approval boundary. Do not split by file, layer, task, test, owner, or
+"one requirement per change". Record the result in the issue's `## Change map`
+and the proposal's `## Decomposition`; >3 changes is a re-scope smell. Full
+procedure: [`_backlog/methods/issues-to-openspec.md`](../../_backlog/methods/issues-to-openspec.md).
+
 ## Commands
 
 ```sh

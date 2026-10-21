@@ -2,6 +2,12 @@
 
 This is the only bridge from `_backlog` intent to an implemented contract.
 
+**Change cardinality:** one issue maps to the **fewest** OpenSpec changes that
+preserve the contract. Default **1**; **0** for pure implementation/doc-only;
+**N** only at independent capability/contract or independent-landing
+boundaries. OpenSpec owns those boundaries; this method does not invent a finer
+partition.
+
 ## When to use it
 
 Use it when **all** are true:
@@ -14,7 +20,22 @@ Use it when **all** are true:
 - a human has approved the change scope when L2/L3.
 
 If the issue is still unclear, stay in `_backlog`. If the change is pure
-implementation, skip the delta spec and use `skip_specs: true`.
+implementation or doc/tooling-only, skip the delta spec:
+
+- set `skip_specs: true` in `openspec/changes/<change-name>/.openspec.yaml` so
+  `openspec validate` accepts a change with no delta;
+- archive with `openspec archive <change-name> --skip-specs` (the CLI flag for
+  infrastructure, tooling, or doc-only changes).
+
+The flag is not a proposal field. For a doc-only change the metadata file is:
+
+```yaml
+schema: spec-driven
+skip_specs: true
+```
+
+`schema` is required; without it `openspec validate` rejects the skip marker. A
+behavior change still needs a delta spec.
 
 ## Step 1 — graduate the issue
 
@@ -55,12 +76,66 @@ Create a new capability only when no current owner exists.
 | panel rubric, verdicts, dissent | `expert-panel` |
 | FINAL sections, provenance, present | `decision-brief` |
 
+## Step 2.5 — decide the change set
+
+Do this **after** the capability is identified and **before** writing any
+`openspec/changes/<id>/` directory. The answer is a change set, not a task list.
+
+| Outcome | Changes | Action |
+|---|---|---|
+| No OpenSpec-managed contract change: pure implementation, test, wording, formatting, tooling/docs | **0** | Direct edit with the narrowest evidence. If it must be routed through OpenSpec, omit the delta, set `skip_specs: true` in `openspec/changes/<id>/.openspec.yaml`, and archive with `openspec archive <id> --skip-specs`. |
+| One observable behavior owned by one capability | **1** | Default. One proposal, one delta spec, one landing. |
+| Several independently landable observable behaviors, or a prerequisite + dependent change | **N** | Exceptional. Each change needs its own proposal, delta spec, approval, and landing order. |
+
+### Split only at OpenSpec boundaries
+
+Start from 1. Split only when at least one is true:
+
+- **Independent capability contracts** — the issue changes observable behavior
+  in two or more capabilities, each with its own delta spec and acceptance.
+- **Independent landing** — one part can be implemented, verified, and archived
+  without the other; a prerequisite/dependent pair.
+- **Review or approval boundary** — one part is L2 contract work and another is
+  L3 deployment/security/UI, or the combined delta is too large to review as one
+  coherent behavior.
+
+Do **not** split by file, module, layer, task, test, owner, agent parallelism, or
+"one requirement per change". Those are implementation details, not OpenSpec
+boundaries.
+
+**OpenSpec decides.** A change normally maps to one capability's spec delta. If
+the observable behavior genuinely spans capabilities but lands as one contract,
+keep one change and declare the adjacent capabilities in `## Capabilities`. If
+the spec owner is ambiguous, stop at the Stop conditions.
+
+**N > 3 is a smell.** Re-scope the issue (probably two issues) or return it to
+`_backlog`; do not create a change factory.
+
+### Change map
+
+Record this in the issue before the first change is written:
+
+```markdown
+## Change map
+- change_count: 0 | 1 | N
+- changes: none | <change-name>, ...
+- why_this_many:
+- not_split_because:
+- landing_order:
+```
+
+The human approves the **change set** for L2/L3, not just the first change. Each
+change's proposal repeats the map in `## Decomposition`, so the reason survives
+after the issue is archived.
+
+
 ## Step 3 — write the change
 
 ```text
 openspec/changes/<change-name>/
   proposal.md
-  specs/<capability>/spec.md   # delta; omit if skip_specs
+  .openspec.yaml               # doc/tooling-only: schema + skip_specs
+  specs/<capability>/spec.md   # delta; omitted when skip_specs
   design.md
   tasks.md
 ```
@@ -76,6 +151,13 @@ Required headings:
 ## What Changes
 ## Capabilities
 ## Impact
+## Decomposition
+- source_issue:
+- change_count: 1
+- why_this_many:
+- not_split_because:
+- landing_order:
+
 ## Change Focus
 - primary owner:
 - seam: config | skill | protocol | state | gate | ui | distribution
@@ -183,7 +265,8 @@ Stop and return to the issue when:
 ## Anti-patterns
 
 - issue text becomes a second spec;
-- `skip_specs: true` for a behavior change;
+- `--skip-specs` for a behavior change;
+- `skip_specs: true` without a doc/tooling-only reason;
 - design without alternatives;
 - tasks without a delivery record;
 - archived issue rewritten to look successful;

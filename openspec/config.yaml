@@ -22,14 +22,23 @@ context: |-
   - No `notes/` lifecycle and no `_backlog/plans/`; use the issue → change method
     in `_backlog/methods/issues-to-openspec.md`.
 
+  ## Change cardinality
+  One issue maps to the fewest OpenSpec changes: 0 for pure implementation/docs,
+  1 by default, N only at independent capability/contract or independent-landing
+  boundaries. OpenSpec owns the capability boundary; file/task/layer splits do
+  not decide it. The issue's `## Change map` and the proposal's `## Decomposition`
+  record the count and reason. Doc-only changes set `skip_specs: true` in
+  `.openspec.yaml` (with `schema: spec-driven`) and archive with `--skip-specs`.
+
 rules:
   proposal:
-    - "Use `# Proposal: <name>` and include Why, What Changes, Capabilities, Impact, Change Focus, Approval, Routing."
+    - "Use `# Proposal: <name>` and include Why, What Changes, Capabilities, Impact, Decomposition, Change Focus, Approval, Routing."
     - "Change Focus names the primary owner, seam, bounded question, adjacent contracts, evidence seam, and not-in-scope."
+    - "Decomposition declares source_issue, change_count, why_this_many, and not_split_because; split only at capability/contract or independent-landing boundaries."
     - "Approval records approver, date, decision, and conditions. L2/L3 changes without approval are not ready."
   specs:
     - "Each requirement states one observable behavior and stays under 500 characters; details belong in scenarios."
-    - "Use ADDED/MODIFIED/REMOVED/RENAMED only for requirement-level behavior; pure implementation uses skip_specs."
+    - "Use ADDED/MODIFIED/REMOVED/RENAMED only for requirement-level behavior; doc-only changes use `.openspec.yaml` skip_specs: true and archive with --skip-specs."
   design:
     - "Design must include Context, Goals/Non-Goals, Decisions, Alternatives, and Risks."
     - "Alternatives records real rejected options; when none exist, write `none: <reason>`."
