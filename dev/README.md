@@ -7,6 +7,7 @@
 | `vendor-*.mjs` / `vendor-*.ts` | build helpers for the vendored tree |
 | `hooks/pre-commit` | local `pnpm verify` + `pnpm test` gate |
 | `overlays/` | one-off profile patches (not persisted) |
+| `overlays/dev-fullaccess.yml` | dev-only permission default for this macOS Seatbelt failure; never for a real BP |
 
 Run data lives in `runtime/` (gitignored); product runs live in `runs/`
 (gitignored). Never put run output in `dev/`.

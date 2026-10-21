@@ -65,4 +65,5 @@ bsim publish <runDir>
 - No phase skips; no `reviewed -> validated`.
 - `closed` requires `deliverables/FINAL.md` and a `present` record.
 - Agent never hand-edits `state.json`.
+- `advance -> simulated` computes `basis_digest` from `basis/BASIS.md` + `basis/basis.json`; later material changes require a rerun.
 - The DSH session log is the raw trace; `human/FEEDBACK.md` is curated feedback; `TRACE.md` is derived.
