@@ -12,10 +12,10 @@
 | `basis/` | B-* ledger and machine view |
 | `scenarios/` | driver tree and scenario matrix |
 | `work/` | analyst and red-team outputs |
-| `panel/` | rubric, frozen brief, verdicts, chair synthesis |
-| `pev/` | PEV-A lane (assessment validation) |
+| `panel/` | rubric, frozen brief, `verdict.template.json`, verdicts, chair synthesis |
+| `pev/a/` | PEV-A lane: `PLAN/EXECUTE/VALIDATE/DISPOSITION` templates |
 | `assessment/` | ASSESSMENT and D-* register |
-| `candidates/` | optional candidate plans + PEV-C |
+| `candidates/` | optional `CANDIDATE.template.md` + PEV-C under `C*/pev/c/` |
 | `deliverables/` | `FINAL.template.md` only; FINAL at closure |
 | `decisions/` | human decision rows |
 | `logs/` | check log |

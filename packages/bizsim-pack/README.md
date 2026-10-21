@@ -10,7 +10,7 @@ The only publish unit. It contains:
 - `scripts/bsim/` — the product CLI (`init/check/advance/decide/publish/status`);
 - `src/` — host half (thin) and pure libraries.
 
-## Install (later round)
+## Install
 
 ```sh
 dsh plugin --profile <p> add link:./packages/bizsim-pack   # dev
@@ -19,6 +19,15 @@ dsh plugin --profile <p> add file:./packages/bizsim-pack   # real copy
 
 Presets mount only in the **Web** surface. A headless run bypasses preset
 composition; use a Web session to validate role content.
+
+**Agent Teams composition is one-of-two.** This pack inserts `agent-team` and
+`tool-agent-team` itself and disables the global `tool-subagent*` rows. Do not
+also install `@deepseek-ai/dsh-experimental-agent-team-profile` in the same
+profile; that layer would insert the same rows again. Pick the pack's rows or
+the vendor profile, not both.
+
+P0 is source-mode: `exports["."]` points at `src/index.js`. A build to `lib/`
+and a tarball install shape are P1/P6 work.
 
 ## Role roster
 

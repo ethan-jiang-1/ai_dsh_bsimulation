@@ -166,6 +166,12 @@ export function checkWorkspace(root) {
     'journal.md',
     'panel/RUBRIC.md',
     'panel/brief.md',
+    'panel/verdict.template.json',
+    'pev/a/PLAN.template.md',
+    'pev/a/EXECUTE.template.md',
+    'pev/a/VALIDATE.template.md',
+    'pev/a/DISPOSITION.template.md',
+    'candidates/CANDIDATE.template.md',
     'deliverables/FINAL.template.md',
   ];
   for (const rel of required) if (!exists(path.join(tpl, rel))) errors.push(`missing run template ${rel}`);

@@ -1,0 +1,24 @@
+# PEV VALIDATE — <lane> / iter-<n>
+
+validation_verdict: fail
+
+## Hook results
+
+| hook_id | result | evidence |
+|---|---|---|
+| H-001 |  |  |
+
+## Findings
+
+| finding_id | severity | basis_refs | required_action |
+|---|---|---|---|
+| F-001 | CRITICAL/MAJOR/MINOR |  |  |
+
+## Uncovered
+
+- none | <what could not be checked + why>
+
+## Notes
+
+- PASS only when zero CRITICAL and every hook passes.
+- Do not read `EXECUTE.md` reasoning.
