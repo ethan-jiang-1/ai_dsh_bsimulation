@@ -17,9 +17,11 @@
 | `assessment/` | ASSESSMENT and D-* register |
 | `candidates/` | optional `CANDIDATE.template.md` + PEV-C under `C*/pev/c/` |
 | `deliverables/` | `FINAL.template.md` only; FINAL at closure |
+| `human/FEEDBACK.md` | curated feedback rows (raw trace stays in DSH session log) |
 | `decisions/` | human decision rows |
 | `logs/` | check log |
 | `journal.md` | append-only run diary |
+| `TRACE.md` | derived projection, only with `bsim trace --write` |
 
 Do not add a `FINAL.md` to this template; `checkStructure` fails if a non-closed
 run has one.

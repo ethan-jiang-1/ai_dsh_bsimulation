@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readState, sha256 } from './state.mjs';
+import { findSessionLog } from './run.mjs';
 
 function exists(p) {
   return fs.existsSync(p);
@@ -14,7 +15,7 @@ function has(text, needle) {
   return text.toLowerCase().includes(needle.toLowerCase());
 }
 
-export const GATES = ['structure', 'basis', 'assessment', 'panel', 'pev', 'final', 'all', 'full'];
+export const GATES = ['structure', 'basis', 'assessment', 'panel', 'pev', 'final', 'trace', 'all', 'full'];
 
 export function checkStructure(runDir) {
   const errors = [];
@@ -28,6 +29,7 @@ export function checkStructure(runDir) {
     'assessment/ASSESSMENT.md',
     'assessment/DECISIONS.md',
     'decisions/DECISIONS.md',
+    'human/FEEDBACK.md',
     'logs/checks.md',
     'journal.md',
     'panel/RUBRIC.md',
@@ -185,6 +187,24 @@ export function checkFinal(runDir) {
   return { ok: errors.length === 0, errors };
 }
 
+
+export function checkTrace(runDir) {
+  const errors = [];
+  let state = null;
+  try {
+    state = readState(runDir);
+  } catch (error) {
+    return { ok: false, errors: [`state: ${error.message}`] };
+  }
+  if (!state.session_id) {
+    errors.push('session_id not linked; run bsim session <run> --id <sessionId>');
+  } else if (!findSessionLog(state.session_id)) {
+    errors.push(`session log not found for ${state.session_id} (DSH_HOME=${process.env.DSH_HOME ?? 'unset'})`);
+  }
+  if (!exists(path.join(runDir, 'human/FEEDBACK.md'))) errors.push('missing human/FEEDBACK.md');
+  return { ok: errors.length === 0, errors };
+}
+
 export function runGate(runDir, gate) {
   const checks = {
     structure: checkStructure,
@@ -193,6 +213,7 @@ export function runGate(runDir, gate) {
     panel: checkPanel,
     pev: checkPev,
     final: checkFinal,
+    trace: checkTrace,
   };
   if (gate === 'all') {
     const parts = ['structure', 'basis', 'assessment'].map((name) => ({ name, ...checks[name](runDir) }));

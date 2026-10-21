@@ -164,6 +164,7 @@ export function checkWorkspace(root) {
     'decisions/DECISIONS.md',
     'logs/checks.md',
     'journal.md',
+    'human/FEEDBACK.md',
     'panel/RUBRIC.md',
     'panel/brief.md',
     'panel/verdict.template.json',

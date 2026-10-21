@@ -48,3 +48,16 @@ required (see `docs/decisions.md` D3 and `_backlog/triggers.md` T-001).
 - The run template's `FINAL.template.md` is copied, not `FINAL.md`; FINAL is
   created only at closure.
 - `bsim` is a skeleton; its gates are structural, not business judgment.
+
+## Feedback and trace
+
+```sh
+bsim session <run> --id session-…   # link the run to the DSH session log
+bsim feedback <run> --text "…"      # append a curated feedback row
+bsim trace <run> [--write]          # derived trace summary / TRACE.md
+bsim check <run> --gate trace       # session link + feedback file present
+```
+
+The DSH session log is the raw execution trace; do not copy it into the run
+bundle. `human/FEEDBACK.md` is the curated feedback ledger, `logs/checks.md` is
+the gate audit, and `TRACE.md` is a derived view.

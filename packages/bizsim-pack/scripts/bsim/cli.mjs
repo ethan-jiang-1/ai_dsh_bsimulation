@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import path from 'node:path';
 import { readState, isTransitionAllowed, PHASES, writeCurrent, writeStateAtomic } from '../../src/lib/state.mjs';
-import { appendCheckLog, appendDecision, initRun, publishRun } from '../../src/lib/run.mjs';
+import { appendCheckLog, appendDecision, appendFeedback, attachSession, initRun, publishRun, traceRun, writeTrace } from '../../src/lib/run.mjs';
 import { GATES, runGate } from '../../src/lib/check.mjs';
 
 const HELP = `bsim — BizSim run CLI
@@ -12,6 +12,9 @@ Usage:
   bsim check <runDir> --gate <${GATES.join('|')}>
   bsim advance <runDir> --to <phase>
   bsim decide <runDir> --type <frame_run|review_route|candidate_disposition> --option <option> [--candidate <id>] [--note <text>]
+  bsim session <runDir> --id <sessionId>
+  bsim feedback <runDir> --text <text> [--source human|system] [--disposition <state>] [--evidence <ref>]
+  bsim trace <runDir> [--write]
   bsim publish <runDir>
 
 The CLI is the only writer of state.json. Checkers are read-only.
@@ -53,6 +56,7 @@ function statusOf(state) {
     revision: state.revision,
     active_decision: state.active_decision,
     active_candidate: state.active_candidate,
+    session_id: state.session_id,
   };
 }
 
@@ -139,6 +143,36 @@ function main() {
       note: flags.note ?? '',
     });
     process.stdout.write(`${id}\n`);
+    return 0;
+  }
+
+  if (command === 'session') {
+    const runDir = requireDir(positional[1]);
+    const state = attachSession(runDir, flags.id);
+    process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`);
+    return 0;
+  }
+
+  if (command === 'feedback') {
+    const runDir = requireDir(positional[1]);
+    const row = appendFeedback(runDir, {
+      source: flags.source ?? 'human',
+      text: flags.text,
+      disposition: flags.disposition ?? 'pending',
+      evidence: flags.evidence ?? '',
+    });
+    process.stdout.write(row);
+    return 0;
+  }
+
+  if (command === 'trace') {
+    const runDir = requireDir(positional[1]);
+    if (flags.write) {
+      const file = writeTrace(runDir);
+      process.stdout.write(`wrote ${file}\n`);
+    } else {
+      process.stdout.write(`${traceRun(runDir)}\n`);
+    }
     return 0;
   }
 

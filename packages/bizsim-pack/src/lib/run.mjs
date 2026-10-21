@@ -104,3 +104,108 @@ export function publishRun(runDir) {
   appendCheckLog(runDir, 'publish', true, 'FINAL.md present');
   return next;
 }
+
+/** Link a run bundle to the DSH session that executed it. */
+export function attachSession(runDir, sessionId) {
+  if (typeof sessionId !== 'string' || !/^session-[A-Za-z0-9-]+$/.test(sessionId)) {
+    throw new Error(`invalid session id: ${sessionId}`);
+  }
+  const state = mutateState(runDir, (s) => {
+    s.session_id = sessionId;
+  });
+  appendJournal(runDir, 'lead', `session linked: ${sessionId}`);
+  return state;
+}
+
+/** Append one curated feedback row. The DSH session log remains the raw trace. */
+export function appendFeedback(runDir, { source = 'human', text, disposition = 'pending', evidence = '' }) {
+  if (typeof text !== 'string' || text.trim() === '') throw new Error('feedback text is required');
+  const state = readState(runDir);
+  const file = path.join(runDir, 'human/FEEDBACK.md');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (!fs.existsSync(file)) {
+    fs.writeFileSync(file, '# Feedback (append-only)\n\n| timestamp | phase | source | session_id | feedback | disposition | evidence |\n|---|---|---|---|---|---|---|\n', 'utf8');
+  }
+  const row = `| ${nowIso()} | ${state.phase} | ${source} | ${state.session_id ?? 'none'} | ${text.replaceAll('|', '\\|')} | ${disposition} | ${String(evidence).replaceAll('|', '\\|')} |\n`;
+  fs.appendFileSync(file, row, 'utf8');
+  return row;
+}
+
+const LOG_CANDIDATES = ['session.v4.jsonl.zstd', 'session.v4.jsonl', 'session.v3.jsonl.zstd', 'session.v3.jsonl'];
+
+/** Find the DSH session log path for the linked session, without reading its bytes. */
+export function findSessionLog(sessionId) {
+  const home = process.env.DSH_HOME;
+  if (!home || !sessionId) return null;
+  const root = path.join(home, 'sessions');
+  if (!fs.existsSync(root)) return null;
+  for (const group of fs.readdirSync(root)) {
+    const dir = path.join(root, group, sessionId);
+    if (!fs.existsSync(dir)) continue;
+    for (const name of LOG_CANDIDATES) {
+      const candidate = path.join(dir, name);
+      if (fs.existsSync(candidate)) return candidate;
+    }
+  }
+  return null;
+}
+
+function tableRows(file, limit = 20) {
+  if (!fs.existsSync(file)) return [];
+  return fs.readFileSync(file, 'utf8')
+    .split('\n')
+    .filter((line) => line.trim().startsWith('|') && !/^\|[\s-:|]+\|$/.test(line.trim()))
+    .slice(-limit);
+}
+
+/** Read-only derived trace. The DSH session log is the raw execution trace. */
+export function traceRun(runDir) {
+  const state = readState(runDir);
+  const log = findSessionLog(state.session_id);
+  const logLine = !state.session_id
+    ? 'not linked'
+    : !process.env.DSH_HOME
+      ? 'DSH_HOME not set; cannot resolve session log'
+      : (log ?? 'not found under DSH_HOME/sessions');
+  const final = path.join(runDir, 'deliverables/FINAL.md');
+  const sections = [
+    `# TRACE — ${state.run_id} (derived)`,
+    '',
+    '> Derived projection. Do not edit. The raw execution trace is the DSH session log.',
+    '',
+    `- phase: ${state.phase}`,
+    `- status: ${state.status}`,
+    `- revision: ${state.revision}`,
+    `- session_id: ${state.session_id ?? 'not linked'}`,
+    `- session log: ${logLine}`,
+    `- FINAL: ${fs.existsSync(final) ? 'present' : 'absent'}`,
+    '',
+    '## Human decisions',
+    '',
+    ...tableRows(path.join(runDir, 'decisions/DECISIONS.md'), 20),
+    '',
+    '## Gate checks (last 20)',
+    '',
+    ...tableRows(path.join(runDir, 'logs/checks.md'), 20),
+    '',
+    '## Feedback',
+    '',
+    ...tableRows(path.join(runDir, 'human/FEEDBACK.md'), 20),
+    '',
+    '## Journal',
+    '',
+    ...(fs.existsSync(path.join(runDir, 'journal.md'))
+      ? fs.readFileSync(path.join(runDir, 'journal.md'), 'utf8').split('\n').slice(-30)
+      : ['(missing journal.md)']),
+    '',
+  ];
+  return sections.join('\n');
+}
+
+export function writeTrace(runDir) {
+  const file = path.join(runDir, 'TRACE.md');
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, traceRun(runDir), 'utf8');
+  fs.renameSync(tmp, file);
+  return file;
+}

@@ -69,12 +69,29 @@ gaps become assumptions, branches, or backlog.
 - Panel verdicts are evidence, not a vote. Preserve dissent.
 - Validator does not read `EXECUTE.md` reasoning.
 
+## Feedback, traces, logs
+
+- The **DSH session log** is the raw execution trace. Do not copy it into the
+  run bundle, and do not invent a parallel event stream.
+- `state.json#session_id` links this run to its DSH session. Set it once with
+  `bsim session <this-dir> --id <sessionId>`.
+- `human/FEEDBACK.md` is the curated feedback ledger. Append with
+  `bsim feedback <this-dir> --text "..." --source human|system`.
+- `logs/checks.md` is the product gate audit. `bsim advance` writes it.
+- `journal.md` is the human-readable run diary; keep it short and curated.
+- `TRACE.md` is derived: `bsim trace <this-dir> --write`. It is never authority.
+- A feedback item that changes behavior gets a `_backlog` card and a red test
+  before the fix. Do not fix by prose alone.
+
 ## Commands
 
 ```sh
 bsim status <this-dir>
-bsim check <this-dir> --gate <structure|basis|assessment|panel|pev|final|all>
+bsim check <this-dir> --gate <structure|basis|assessment|panel|pev|final|trace|all|full>
 bsim advance <this-dir> --to <phase>
 bsim decide <this-dir> --type <frame_run|review_route|candidate_disposition> --option <...>
+bsim session <this-dir> --id <sessionId>
+bsim feedback <this-dir> --text <text>
+bsim trace <this-dir> [--write]
 bsim publish <this-dir>
 ```

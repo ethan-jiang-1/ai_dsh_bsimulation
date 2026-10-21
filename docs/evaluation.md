@@ -5,7 +5,7 @@ Five independent faces. **A green face never compensates for a red one.**
 | Face | Proves | Minimum check |
 |---|---|---|
 | L0 structure | repo/pack/preset/docs structure | `pnpm verify` + `pnpm test` |
-| L1 mount | presets are accepted by a real Web session; full persona/skills/tools need a model turn | `probes/session/preset-mount-probe.mjs` (session/create with `agentPreset`); full `preset-smoke` is P1 |
+| L1 mount | Web accepts the preset and a real turn runs | `probes/session/preset-mount-probe.mjs` (session/create); Web UI turn observed (BizSim Lead replied `BIZSIM-L1-OK`); full `preset-smoke` is P1 |
 | L2 install | tarball installs into a clean profile | `release-smoke` (P6) |
 | L3 domain | Basis/scenario/panel/PEV/calc contracts hold | keyless contract tests + fixture BP |
 | L4 delivery | a real BP produces a reviewable brief | real-model run + human review (later) |
@@ -34,3 +34,16 @@ numbers are right. Those need L3/L4 and human review.
 pnpm verify
 pnpm test
 ```
+
+## Feedback and trace loop
+
+1. Observe a test, gate, probe, UI turn, or human review.
+2. Record it in `_backlog/issues/` or `_backlog/bugs/`; product feedback also in
+   `human/FEEDBACK.md` (`bsim feedback`).
+3. Reproduce with a failing test or deterministic check before the fix.
+4. Fix the owner artifact; run `pnpm verify`, `pnpm test`, and the narrowest
+   behavior check.
+5. Link the execution trace with `bsim session`; regenerate `TRACE.md` with
+   `bsim trace --write` if needed.
+
+The DSH session log is the raw trace. `TRACE.md` is derived and never authority.

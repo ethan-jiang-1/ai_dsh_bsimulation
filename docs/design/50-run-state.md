@@ -34,6 +34,7 @@ intake -> framed -> basis -> simulated -> reviewed -> closed
   "basis_digest": "64-hex | null",
   "active_decision": "string | null",
   "active_candidate": "string | null",
+  "session_id": "session-… | null",
   "created_at": "ISO-8601",
   "updated_at": "ISO-8601",
   "revision": 0
@@ -48,6 +49,9 @@ bsim status <runDir>
 bsim check <runDir> --gate <structure|basis|assessment|panel|pev|final|all>
 bsim advance <runDir> --to <phase>
 bsim decide <runDir> --type <frame_run|review_route|candidate_disposition> --option <...>
+bsim session <runDir> --id <sessionId>
+bsim feedback <runDir> --text <text> [--source human|system] [--disposition ...]
+bsim trace <runDir> [--write]
 bsim publish <runDir>
 ```
 
@@ -61,3 +65,4 @@ bsim publish <runDir>
 - No phase skips; no `reviewed -> validated`.
 - `closed` requires `deliverables/FINAL.md` and a `present` record.
 - Agent never hand-edits `state.json`.
+- The DSH session log is the raw trace; `human/FEEDBACK.md` is curated feedback; `TRACE.md` is derived.

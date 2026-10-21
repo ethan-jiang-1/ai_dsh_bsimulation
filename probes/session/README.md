@@ -1,16 +1,24 @@
 # Session probes
 
-`preset-mount-probe.mjs` proves one narrow thing: a running Web profile accepts
-`session/create` with the named `agentPreset` and returns a session id. It does
-not prove persona behavior, skill loading, or tool-face correctness; those need
-a model turn or a session-log inspection.
+| Probe | Proves | Does not prove |
+|---|---|---|
+| `preset-mount-probe.mjs` | Web `session/create` accepts `agentPreset` and returns a session id | persona/skills/tools in a turn |
+| `lead-turn-probe.mjs` | RPC prompt queue + log polling, when a client drives the session | a turn without a connected Web client |
+| `session-trace-probe.mjs` | raw DSH session log contains preset, tools, persona, assistant text, turn end | answer quality or business correctness |
+
+`session-log.mjs` is the shared reader: it finds the canonical log under
+`$DSH_HOME/sessions`, decodes multi-frame zstd, and extracts model-visible facts.
 
 ```sh
 # start a dev profile (separate port; token is printed)
-DSH_HOME="$PWD/runtime/harness-home" pnpm -s dsh --profile bizsim --port 3102 --no-open
-# then, with the token from the banner:
-node probes/session/preset-mount-probe.mjs --port 3102 --token <token> --preset lead
+DSH_HOME="$PWD/runtime/harness-home" pnpm -s dsh --profile bizsim --port 3103 --no-open
+
+# create a session with a preset
+node probes/session/preset-mount-probe.mjs --port 3103 --token <token> --preset lead
+
+# read a real session log
+DSH_HOME="$PWD/runtime/harness-home" \
+  node probes/session/session-trace-probe.mjs --session session-…
 ```
 
-An `agent-preset/invalid` result means the preset declaration or its dependency
-rows failed to mount; read the RPC error body first, then `--dump-config`.
+The raw session log is the execution trace; these probes only read it.

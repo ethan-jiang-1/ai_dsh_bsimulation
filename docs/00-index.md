@@ -32,6 +32,7 @@
 - [40-cockpit.md](design/40-cockpit.md) — UI, deferred to P5
 - [50-run-state.md](design/50-run-state.md) — phases, `state.json`, `bsim`
 - [60-intent-carriers.md](design/60-intent-carriers.md) — which carrier for which intent
+- [70-feedback-and-traces.md](design/70-feedback-and-traces.md) — feedback, DSH session trace, gate log, derived TRACE
 
 ## Guides
 

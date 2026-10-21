@@ -30,6 +30,15 @@ instance**. Missing input means the phase does not start; do not guess.
 - `closed`: `FINAL.md` has required sections; `bsim check --gate final` PASS;
   `present` observed.
 
+## Trace and feedback
+
+- Link the session once: `bsim session <run> --id <sessionId>`.
+- At every H node, append what the human said: `bsim feedback <run> --text`.
+- Gate results go to `logs/checks.md` via `bsim advance`; do not hand-edit it.
+- `bsim trace <run> --write` regenerates the derived `TRACE.md`.
+- The DSH session log is the raw trace; the run bundle stores only pointers and
+  curated notes.
+
 ## Do not
 
 - Do not create a second `state.json` or hand-edit it.

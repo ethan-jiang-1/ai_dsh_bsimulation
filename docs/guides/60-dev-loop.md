@@ -48,3 +48,13 @@ compensates for a red one.
 - decision entry added or linked;
 - tests/gates actually run (not "should pass");
 - `pnpm verify` + `pnpm test` green.
+
+## Feedback → test → trace
+
+- A concrete defect or user feedback gets a `_backlog` card (issue/bug), then a
+  failing test or check, then a narrow fix.
+- Product feedback is also appended to the run bundle's `human/FEEDBACK.md`
+  (`bsim feedback`); the DSH session log remains the raw execution trace.
+- Link the run to its session (`bsim session --id`), then use `bsim trace` or
+  `bsim trace --write` for a derived summary. Do not copy the session log.
+- A UI/model turn is a `controlled observation`, not a keyless regression gate.
