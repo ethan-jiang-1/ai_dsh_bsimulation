@@ -1,0 +1,5 @@
+{"type":"session","version":4,"id":"session-fixture-l1","agentPreset":"lead","cwd":"/fixture/l1-workspace","isSeeded":false,"delegationDepth":0}
+{"type":"system/message","seq":1,"data":{"turn":1,"step":1,"message":{"role":"system","content":[{"type":"text","text":"You are an AI agent powered by DeepSeek Harness.\n\n你是 BizSim 的推演主编（Lead）。"}]}}}
+{"type":"request/header","seq":2,"data":{"header":{"config":{"provider":"fixture","model":"fixture"},"tools":[{"name":"ask_user_question"},{"name":"present"},{"name":"spawn_teammate"},{"name":"bash"},{"name":"skill"}]}}}
+{"type":"assistant/message","seq":3,"data":{"turn":1,"step":1,"message":{"role":"assistant","content":[{"type":"text","text":"BIZSIM-L1-OK"}]}}}
+{"type":"turn/end","seq":4}
