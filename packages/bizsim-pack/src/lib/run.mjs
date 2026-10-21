@@ -101,6 +101,7 @@ export function appendDecision(runDir, { type, option, candidate = 'none', note 
   fs.appendFileSync(decisions, row, 'utf8');
   mutateState(runDir, (s) => {
     s.active_decision = id;
+    if (candidate !== 'none') s.active_candidate = candidate;
     s.status = 'human_review_needed';
   });
   return id;

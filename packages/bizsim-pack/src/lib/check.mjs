@@ -144,13 +144,12 @@ export function checkPev(runDir) {
       if (exists(lane)) lanes.push(lane);
     }
   }
+  let checked = 0;
   for (const lane of lanes) {
     if (!exists(lane)) continue;
     const iters = fs.readdirSync(lane).filter((d) => d.startsWith('iter-'));
-    if (iters.length === 0) {
-      errors.push(`${path.relative(runDir, lane)} has no iter-*`);
-      continue;
-    }
+    if (iters.length === 0) continue;
+    checked += 1;
     const iter = path.join(lane, iters.sort().at(-1));
     for (const file of ['PLAN.md', 'EXECUTE.md', 'VALIDATE.md', 'DISPOSITION.md']) {
       if (!exists(path.join(iter, file))) errors.push(`missing ${path.relative(runDir, path.join(iter, file))}`);
@@ -160,6 +159,7 @@ export function checkPev(runDir) {
       errors.push(`${path.relative(runDir, validate)} missing validation_verdict`);
     }
   }
+  if (checked === 0) errors.push('no PEV lane with iter-* (expected PEV-A or PEV-C)');
   return { ok: errors.length === 0, errors };
 }
 

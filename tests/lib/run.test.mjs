@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { initRun } from '../../packages/bizsim-pack/src/lib/run.mjs';
-import { checkStructure, checkBasis, checkAssessment, checkFinal } from '../../packages/bizsim-pack/src/lib/check.mjs';
+import { checkStructure, checkBasis, checkAssessment, checkFinal, runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
 
 const bp = path.resolve('tests/fixtures/bp/sample.md');
 
@@ -46,4 +46,23 @@ test('unknown run type is rejected', () => {
     () => initRun({ runDir: path.join(root, 'x'), bpPath: bp, runType: 'nope' }),
     /invalid run type/,
   );
+});
+
+
+test('pev gate skips an empty pev/a lane and validates a candidate PEV-C lane', () => {
+  const runDir = freshRun();
+  const lane = path.join(runDir, 'candidates/C1/pev/c/iter-1');
+  fs.mkdirSync(lane, { recursive: true });
+  for (const name of ['PLAN.md', 'EXECUTE.md', 'VALIDATE.md', 'DISPOSITION.md']) {
+    fs.writeFileSync(path.join(lane, name), `${name}\n`, 'utf8');
+  }
+  fs.writeFileSync(path.join(lane, 'VALIDATE.md'), 'validation_verdict: pass\n', 'utf8');
+  const result = runGate(runDir, 'pev');
+  assert.equal(result.ok, true, result.errors.join('; '));
+});
+
+test('pev gate fails when no lane has an iteration', () => {
+  const runDir = freshRun();
+  const result = runGate(runDir, 'pev');
+  assert.equal(result.ok, false);
 });

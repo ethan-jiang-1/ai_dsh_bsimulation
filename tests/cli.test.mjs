@@ -40,6 +40,8 @@ test('session link, feedback, trace, and trace gate are wired', () => {
   const runDir = path.join(root, 'run');
   bsim(['init', runDir, '--bp', bp, '--type', 'stress_test']);
 
+  bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1']);
+  assert.equal(readState(runDir).active_candidate, 'C1');
   bsim(['session', runDir, '--id', 'session-test-1234']);
   assert.equal(JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')).session_id, 'session-test-1234');
 
