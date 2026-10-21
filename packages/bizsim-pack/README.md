@@ -26,8 +26,9 @@ also install `@deepseek-ai/dsh-experimental-agent-team-profile` in the same
 profile; that layer would insert the same rows again. Pick the pack's rows or
 the vendor profile, not both.
 
-P0 is source-mode: `exports["."]` points at `src/index.js`. A build to `lib/`
-and a tarball install shape are P1/P6 work.
+P0/P1 is source-mode: `exports["."]` points at `src/index.js`. `pnpm pack`
+produces a working tarball for `dsh plugin add file:`; a build to `lib/` and
+npm publishing remain later work.
 
 ## Role roster
 

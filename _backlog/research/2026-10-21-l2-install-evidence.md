@@ -1,0 +1,39 @@
+# L2 install evidence — tarball into a clean profile
+
+- date: 2026-10-21
+- kind: **controlled observation**, not a release gate
+- artifact: `packages/bizsim-pack/dsh-bizsim-pack-0.1.0.tgz` (59 files)
+- profile: `bizsim-l2` (fresh `web` template under `runtime/harness-home`)
+- session: `session-<redacted>`
+
+## Commands
+
+```sh
+cd packages/bizsim-pack && pnpm pack
+
+DSH_HOME="$PWD/runtime/harness-home" \
+  pnpm -s dsh --profile bizsim-l2 --from-default-profile web --dump-config
+
+DSH_HOME="$PWD/runtime/harness-home" \
+  pnpm -s dsh plugin --profile bizsim-l2 add "file:$PWD/packages/bizsim-pack/dsh-bizsim-pack-0.1.0.tgz"
+
+DSH_HOME="$PWD/runtime/harness-home" \
+  pnpm -s dsh --profile bizsim-l2 --port 3111 --no-open
+```
+
+## Observed
+
+- `--dump-config` shows `agent-preset-registry default: lead`, `agent-team`,
+  `tool-agent-team`, and all five `preset-*` rows from `dsh-bizsim-pack`.
+- Headless `session/follow` probe created a session and sent one prompt.
+- Event stream: `turn/start` → `system/message` → `request/header` →
+  `assistant/message` → `turn/end`.
+- assistant: `BIZSIM-L1-OK`.
+
+## Limits
+
+- The pack is still source-mode: `exports["."]` points at `src/index.js`, not a
+  built `lib/`. This proves install/load shape, not npm publishing.
+- No client UI is shipped in P1.
+- The profile and tarball are local and gitignored; no release artifact is
+  committed.
