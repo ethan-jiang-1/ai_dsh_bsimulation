@@ -37,3 +37,15 @@ DSH_HOME="$PWD/runtime/harness-home" \
 - No client UI is shipped in P1.
 - The profile and tarball are local and gitignored; no release artifact is
   committed.
+
+
+## Current tarball re-check (L2b)
+
+After the manual-copy and basis-digest fixes, the pack was repacked and installed
+into a second fresh profile:
+
+- profile: `bizsim-l2b`
+- session: `session-<redacted>`
+- headless `session/follow`: `turn/start` → `system/message` →
+  `request/header` → `assistant/message` → `turn/end`
+- assistant: `BIZSIM-L1-OK`
