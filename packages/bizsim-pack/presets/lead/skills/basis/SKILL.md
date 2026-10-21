@@ -22,5 +22,5 @@ Rules:
 - Conflicting BP figures = `status: conflicting` and a `human_now` route.
 - Only `usable` enters base. `conditional` needs a scenario/sensitivity route.
 - Every row points to a BP section, a user statement, or an external source.
-- Then run `bsim check <run> --gate basis`.
+- Then run `./bin/bsim check <run> --gate basis`.
 - Do not write scenarios or conclusions here.

@@ -22,6 +22,7 @@ export function checkStructure(runDir) {
   const required = [
     'state.json',
     'RUN.md',
+    'bin/bsim',
     'CURRENT.md',
     'input/BP.md',
     'basis/BASIS.md',

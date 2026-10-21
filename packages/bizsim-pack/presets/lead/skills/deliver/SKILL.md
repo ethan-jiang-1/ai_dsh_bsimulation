@@ -12,6 +12,6 @@ description: Use when the human has decided to close or adopt and the Lead must 
    risks/triggers; 90-day actions; evidence map; human decision record.
 3. Every material claim cites B-*, D-*, or an evidence file. No unsourced
    numbers. Every open gap is disclosed.
-4. Run `bsim check <run> --gate final`, then `bsim publish <run>`.
+4. Run `./bin/bsim check <run> --gate final`, then `./bin/bsim publish <run>`.
 5. Call `present` on `deliverables/FINAL.md`. No present = no delivery.
 6. Do not rewrite state or decisions to make the brief look cleaner.

@@ -56,8 +56,8 @@ gaps become assumptions, branches, or backlog.
 ## State rules
 
 - Never hand-edit `state.json` or `CURRENT.md`.
-- Advance only with `bsim advance <this-dir> --to <phase>`.
-- Record a human decision with `bsim decide ...`.
+- Advance only with `./bin/bsim advance <this-dir> --to <phase>`.
+- Record a human decision with `./bin/bsim decide ...`.
 - The BP digest is frozen at `framed`; the Basis digest is frozen before
   `simulated`.
 - `FINAL.md` exists only in `closed` and only after a human decision.
@@ -74,24 +74,26 @@ gaps become assumptions, branches, or backlog.
 - The **DSH session log** is the raw execution trace. Do not copy it into the
   run bundle, and do not invent a parallel event stream.
 - `state.json#session_id` links this run to its DSH session. Set it once with
-  `bsim session <this-dir> --id <sessionId>`.
+  `./bin/bsim session <this-dir> --id <sessionId>`.
 - `human/FEEDBACK.md` is the curated feedback ledger. Append with
-  `bsim feedback <this-dir> --text "..." --source human|system`.
-- `logs/checks.md` is the product gate audit. `bsim advance` writes it.
+  `./bin/bsim feedback <this-dir> --text "..." --source human|system`.
+- `logs/checks.md` is the product gate audit. `./bin/bsim advance` writes it.
 - `journal.md` is the human-readable run diary; keep it short and curated.
-- `TRACE.md` is derived: `bsim trace <this-dir> --write`. It is never authority.
+- `TRACE.md` is derived: `./bin/bsim trace <this-dir> --write`. It is never authority.
 - A feedback item that changes behavior gets a `_backlog` card and a red test
   before the fix. Do not fix by prose alone.
 
 ## Commands
 
+The run-local CLI is `./bin/bsim`; `bsim` in prose below is shorthand for it.
+
 ```sh
-bsim status <this-dir>
-bsim check <this-dir> --gate <structure|basis|assessment|panel|pev|final|trace|all|full>
-bsim advance <this-dir> --to <phase>
-bsim decide <this-dir> --type <frame_run|review_route|candidate_disposition> --option <...>
-bsim session <this-dir> --id <sessionId>
-bsim feedback <this-dir> --text <text>
-bsim trace <this-dir> [--write]
-bsim publish <this-dir>
+./bin/bsim status <this-dir>
+./bin/bsim check <this-dir> --gate <structure|basis|assessment|panel|pev|final|trace|all|full>
+./bin/bsim advance <this-dir> --to <phase>
+./bin/bsim decide <this-dir> --type <frame_run|review_route|candidate_disposition> --option <...>
+./bin/bsim session <this-dir> --id <sessionId>
+./bin/bsim feedback <this-dir> --text <text>
+./bin/bsim trace <this-dir> [--write]
+./bin/bsim publish <this-dir>
 ```

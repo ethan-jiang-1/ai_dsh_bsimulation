@@ -19,5 +19,5 @@ Write `assessment/ASSESSMENT.md`:
 Write `assessment/DECISIONS.md` with the D-* register. Only accepted/revised
 D-IDs support settled conclusions; draft D-IDs stay visibly draft.
 
-Then run `bsim check <run> --gate assessment`, advance to `reviewed`, and show
+Then run `./bin/bsim check <run> --gate assessment`, advance to `reviewed`, and show
 the H1 card: finalize / build candidates / rerun / stop. Do not publish FINAL.

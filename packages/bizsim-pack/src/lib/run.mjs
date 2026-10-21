@@ -25,6 +25,18 @@ export function isDirEmpty(dir) {
   return fs.readdirSync(dir).length === 0;
 }
 
+
+/** Create a run-local `bin/bsim` wrapper so a session cwd is self-sufficient. */
+export function writeRunCli(runDir) {
+  const binDir = path.join(runDir, 'bin');
+  fs.mkdirSync(binDir, { recursive: true });
+  const cli = path.join(packRoot(), 'scripts/bsim/cli.mjs');
+  const quoted = `'${cli.replaceAll("'", "'\\''")}'`;
+  const wrapper = path.join(binDir, 'bsim');
+  fs.writeFileSync(wrapper, `#!/usr/bin/env sh\nset -eu\nexec node ${quoted} "$@"\n`, 'utf8');
+  fs.chmodSync(wrapper, 0o755);
+}
+
 export function initRun({ runDir, bpPath, runType }) {
   const dir = path.resolve(runDir);
   const bp = path.resolve(bpPath);
@@ -36,6 +48,7 @@ export function initRun({ runDir, bpPath, runType }) {
   }
   fs.mkdirSync(dir, { recursive: true });
   fs.cpSync(templateDir(), dir, { recursive: true, force: false });
+  writeRunCli(dir);
 
   const bpText = fs.readFileSync(bp, 'utf8');
   fs.writeFileSync(path.join(dir, 'input/BP.md'), bpText, 'utf8');

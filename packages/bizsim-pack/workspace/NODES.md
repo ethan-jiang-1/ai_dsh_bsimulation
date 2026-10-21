@@ -27,15 +27,15 @@ instance**. Missing input means the phase does not start; do not guess.
 - `reviewed`: H1 decision recorded; route valid.
 - `candidates`: at least one `C*/PLAN.md` with the required sections.
 - `validated`: `pev/c/` complete; Validator verdict present; H2 decision.
-- `closed`: `FINAL.md` has required sections; `bsim check --gate final` PASS;
+- `closed`: `FINAL.md` has required sections; `./bin/bsim check --gate final` PASS;
   `present` observed.
 
 ## Trace and feedback
 
-- Link the session once: `bsim session <run> --id <sessionId>`.
-- At every H node, append what the human said: `bsim feedback <run> --text`.
-- Gate results go to `logs/checks.md` via `bsim advance`; do not hand-edit it.
-- `bsim trace <run> --write` regenerates the derived `TRACE.md`.
+- Link the session once: `./bin/bsim session <run> --id <sessionId>`.
+- At every H node, append what the human said: `./bin/bsim feedback <run> --text`.
+- Gate results go to `logs/checks.md` via `./bin/bsim advance`; do not hand-edit it.
+- `./bin/bsim trace <run> --write` regenerates the derived `TRACE.md`.
 - The DSH session log is the raw trace; the run bundle stores only pointers and
   curated notes.
 

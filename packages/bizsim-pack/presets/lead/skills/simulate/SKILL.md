@@ -16,10 +16,10 @@ description: Use when the Basis is ready and the Lead must assemble the Agent Te
    - Executor writes `EXECUTE.md` only to plan.
    - Validator is an independent `subagent` with `agent_preset: validator`; it
      reads PLAN + basis/scenarios + assessment, not EXECUTE reasoning.
-   - Lead writes `DISPOSITION.md`, then `bsim check --gate pev`.
+   - Lead writes `DISPOSITION.md`, then `./bin/bsim check --gate pev`.
 5. Panel: write `panel/RUBRIC.md` and `brief.md` before spawning. Spawn 3–5
    one-shot panelists with different lenses. Each writes one verdict JSON, no
    cross-talk. Lead writes `PANEL.md`, preserving dissent; no averaging.
 6. Synthesis: write `assessment/ASSESSMENT.md` and `assessment/DECISIONS.md`
    (D-*). Every material claim cites B-* / D-* / evidence.
-7. `bsim advance <run> --to simulated`; then prepare H1.
+7. `./bin/bsim advance <run> --to simulated`; then prepare H1.
