@@ -10,7 +10,11 @@ const cli = path.resolve('packages/bizsim-pack/scripts/bsim/cli.mjs');
 const bp = path.resolve('tests/fixtures/bp/sample.md');
 
 function bsim(args, env = {}) {
-  return execFileSync(process.execPath, [cli, ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
+  return execFileSync(process.execPath, [cli, ...args], {
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
 }
 
 function freshRun(type) {
