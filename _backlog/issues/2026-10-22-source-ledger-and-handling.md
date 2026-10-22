@@ -1,6 +1,6 @@
 # Issue: Give Basis sources an identity, readiness, and sensitivity
 
-> 立卡: 2026-10-22 | 状态: 已完备 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
+> 立卡: 2026-10-22 | 状态: 已结 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
 
 ## 问题与期望结果
 
@@ -155,4 +155,4 @@ preset/host guard and the skill/docs updates. Red tests first:
 
 ## 落地关联
 
-- change: none yet (planned: `2026-10-22-source-ledger-and-handling`)
+- change: `2026-10-22-source-ledger-and-handling` (archived 2026-10-22)

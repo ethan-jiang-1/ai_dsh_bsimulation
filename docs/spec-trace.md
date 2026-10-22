@@ -36,6 +36,10 @@ is required.
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/scenario.test.mjs` :: derived metrics need a formula and a B-* input |
 | simulation-basis | Every run owns one Basis ledger | `tests/lib/run.test.mjs` :: init creates a structurally valid run |
 | simulation-basis | Basis rows declare role, use, and readiness | `tests/lib/run.test.mjs` :: basis gate rejects blank row fields and a bad decision-critical route |
+| simulation-basis | Every Basis source has an id and a ledger | `tests/lib/sources.test.mjs` :: a valid source ledger, coverage, and Basis refs pass the sources gate |
+| simulation-basis | Source readiness and sensitivity are declared | `tests/lib/sources.test.mjs` :: a secret source fails the gate |
+| simulation-basis | Basis rows resolve source ids | `tests/lib/sources.test.mjs` :: an unknown source_ref fails and names the row |
+| simulation-basis | The Basis digest covers the source ledger | `tests/lib/sources.test.mjs` :: the Basis digest includes the source ledger |
 
 The sole-writer row proves a **detectable inconsistent edit**, not authorship: a
 coherent edit that also repairs `CURRENT.md` and the digests is not
