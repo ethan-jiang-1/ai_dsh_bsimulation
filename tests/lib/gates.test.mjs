@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import * as gateModule from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { phaseGates, runGates } from '../../packages/bizsim-pack/src/lib/check.mjs';
-import { initRun } from '../../packages/bizsim-pack/src/lib/run.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 
 const bp = path.resolve('tests/fixtures/bp/sample.md');
 

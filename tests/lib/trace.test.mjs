@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
-import { attachSession, initRun } from '../../packages/bizsim-pack/src/lib/run.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { attachSession } from '../../packages/bizsim-pack/src/lib/trace.mjs';
 
 const bp = path.resolve('tests/fixtures/bp/sample.md');
 

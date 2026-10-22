@@ -2,7 +2,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readState, isTransitionAllowed, PHASES, writeCurrent, writeStateAtomic } from '../../src/lib/state.mjs';
-import { appendCheckLog, appendDecision, appendFeedback, attachSession, basisDigest, initRun, publishRun, traceRun, writeTrace } from '../../src/lib/run.mjs';
+import { basisDigest } from '../../src/lib/digest.mjs';
+import { initRun } from '../../src/lib/init.mjs';
+import { appendCheckLog, appendDecision, appendFeedback } from '../../src/lib/ledger.mjs';
+import { publishRun } from '../../src/lib/publish.mjs';
+import { attachSession, traceRun, writeTrace } from '../../src/lib/trace.mjs';
 import { GATES, phaseGates, runGate, runGates } from '../../src/lib/check.mjs';
 
 const HELP = `bsim — BizSim run CLI

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { exists, has, read } from '../md.mjs';
-import { basisDigest } from '../run.mjs';
+import { basisDigest } from '../digest.mjs';
 import { readState, sha256 } from '../state.mjs';
 
 export function checkStructure(runDir) {

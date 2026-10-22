@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
-import { initRun } from '../../packages/bizsim-pack/src/lib/run.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 
 const bp = path.resolve('tests/fixtures/bp/sample.md');
 const FILLED = `# Scenarios
