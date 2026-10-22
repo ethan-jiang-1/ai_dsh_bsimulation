@@ -34,6 +34,12 @@ not claim a product run until a real Web session has produced `FINAL.md`, called
 `present`, and passed `bsim publish`; do not treat an operator-supplied decision
 as a real human review.
 
+Basis sources: every `B-*` row’s `source_ref` is a `SRC-*` id from
+`basis/sources.json`; fill the `## Sources` and `## Coverage` tables. The BP is
+`SRC-1`. A `restricted` source blocks web for the whole run; a `secret` source
+is refused. The analyst and critic have no web face; the Lead owns the approved
+batch. The v2 Basis digest includes the ledger.
+
 One run answers one question. A new decision question or a corrected BP is a new
 run (`bsim init`), not an edit of an existing bundle. The flat model is
 deliberate (D20); T-006 is the re-open condition for a project baseline. A

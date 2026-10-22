@@ -7,13 +7,16 @@ import { checkPanel } from './gates/panel.mjs';
 import { checkPev } from './gates/pev.mjs';
 import { checkRecord } from './gates/record.mjs';
 import { checkScenario } from './gates/scenario.mjs';
+import { checkSources } from './gates/sources.mjs';
 import { checkStructure } from './gates/structure.mjs';
 import { checkTrace } from './gates/trace.mjs';
+import { RUN_SCHEMA_VERSION } from './state.mjs';
 
 const CHECKS = {
   structure: checkStructure,
   record: checkRecord,
   basis: checkBasis,
+  sources: checkSources,
   assessment: checkAssessment,
   scenario: checkScenario,
   panel: checkPanel,
@@ -29,6 +32,7 @@ const CHECKS = {
  */
 const GATE_MIN_SCHEMA = {
   record: 1,
+  sources: 2,
 };
 
 /** Every gate, in reporting order. `all` and `full` are one alias pair. */
@@ -67,7 +71,7 @@ const PHASE_GATES = {
   intake: { all: [] },
   framed: { all: [] },
   basis: { all: [] },
-  simulated: { all: ['basis'] },
+  simulated: { all: ['basis', 'sources'] },
   reviewed: { all: ['structure', 'assessment', 'scenario'], long: ['panel', 'pev'] },
   candidates: { all: [] },
   validated: { all: ['structure', 'pev'] },
@@ -79,7 +83,7 @@ const PHASE_GATES = {
  * run's contract version. A gate above the version is filtered out; it is not
  * silently passed.
  */
-export function phaseGates(runType, target, version = 1) {
+export function phaseGates(runType, target, version = RUN_SCHEMA_VERSION) {
   const row = PHASE_GATES[target];
   if (!row) return [];
   const gates = PANEL_RUN_TYPES.includes(runType) ? [...row.all, ...(row.long ?? [])] : [...row.all];

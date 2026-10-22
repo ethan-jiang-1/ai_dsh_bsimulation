@@ -26,6 +26,9 @@ export const TRANSITIONS = {
 
 export const RUN_TYPES = ['quick_review', 'stress_test', 'decision_review'];
 
+/** Current run-contract version; bumped when a new required artifact/gate lands. */
+export const RUN_SCHEMA_VERSION = 2;
+
 export const STATUSES = [
   'draft_by_agent',
   'human_review_needed',
@@ -53,7 +56,7 @@ export function newState({ runId, runType, bpSha256, createdWith = 'unknown', no
   return {
     run_id: runId,
     run_type: runType,
-    run_schema_version: 1,
+    run_schema_version: RUN_SCHEMA_VERSION,
     created_with: createdWith,
     phase: 'intake',
     status: 'draft_by_agent',
@@ -250,6 +253,7 @@ export function deriveCurrent(state) {
     `- phase: ${state.phase}`,
     `- status: ${state.status}`,
     `- iteration: ${state.iteration}`,
+    `- basis_digest: ${state.basis_digest ?? 'none'}`,
     `- revision: ${state.revision}`,
     `- active_decision: ${state.active_decision ?? 'none'}`,
     `- active_candidate: ${state.active_candidate ?? 'none'}`,

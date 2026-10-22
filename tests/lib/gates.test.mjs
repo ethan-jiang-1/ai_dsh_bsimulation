@@ -34,7 +34,7 @@ test('runGates evaluates a set and prefixes each failure with its gate', () => {
 });
 
 test('GATES names every gate plus the two aliases', () => {
-  assert.deepEqual([...GATES].sort(), ['all', 'assessment', 'basis', 'final', 'full', 'panel', 'pev', 'record', 'scenario', 'structure', 'trace']);
+  assert.deepEqual([...GATES].sort(), ['all', 'assessment', 'basis', 'final', 'full', 'panel', 'pev', 'record', 'scenario', 'sources', 'structure', 'trace']);
 });
 
 test('all means every gate, and full is the same set', () => {
@@ -43,7 +43,7 @@ test('all means every gate, and full is the same set', () => {
   initRun({ runDir, bpPath: bp, runType: 'quick_review' });
   const all = runGate(runDir, 'all');
   const full = runGate(runDir, 'full');
-  const names = ['assessment', 'basis', 'final', 'panel', 'pev', 'record', 'scenario', 'structure', 'trace'];
+  const names = ['assessment', 'basis', 'final', 'panel', 'pev', 'record', 'scenario', 'sources', 'structure', 'trace'];
   assert.equal(all.ok, false, 'a blank run cannot pass every gate');
   assert.deepEqual(all.parts.map((part) => part.name).sort(), names);
   assert.deepEqual(full.parts.map((part) => part.name).sort(), names);
@@ -62,7 +62,7 @@ test('runGates expands an all entry instead of nesting it', () => {
   const runDir = path.join(root, 'run');
   initRun({ runDir, bpPath: bp, runType: 'quick_review' });
   const result = runGates(runDir, ['all']);
-  assert.equal(result.parts.length, 9);
+  assert.equal(result.parts.length, 10);
   assert.equal(result.parts.some((part) => part.name === 'all'), false);
   assert.equal(result.parts.find((part) => part.name === 'structure').ok, true);
 });

@@ -77,6 +77,9 @@ gaps become assumptions, branches, or backlog.
 ## Evidence rules
 
 - Every material claim cites `B-*`, `D-*`, or a named evidence file.
+- Every `B-*` `source_ref` is a `SRC-*` from `basis/sources.json`; fill the
+  `## Sources` and `## Coverage` tables. A `restricted` source blocks web for
+  the whole run; a `secret` source must not enter the bundle.
 - No default numbers; a missing input is a visible gap.
 - Panel verdicts are evidence, not a vote. Preserve dissent.
 - Validator does not read `EXECUTE.md` reasoning.
@@ -114,7 +117,7 @@ The run-local CLI is `./bin/bsim`; `bsim` in prose below is shorthand for it.
 ./bin/bsim status <this-dir>
 ./bin/bsim list <runsRoot> [--json]
 ./bin/bsim index <runsRoot>
-./bin/bsim check <this-dir> --gate <structure|record|basis|assessment|scenario|panel|pev|final|trace|all|full>
+./bin/bsim check <this-dir> --gate <structure|record|basis|sources|assessment|scenario|panel|pev|final|trace|all|full>
 # --gate is required; `all` and `full` evaluate every gate, not the phase set.
 ./bin/bsim advance <this-dir> --to <phase>
 ./bin/bsim decide <this-dir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...> [--owner human|operator]

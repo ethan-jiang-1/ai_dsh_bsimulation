@@ -76,6 +76,7 @@ test('CURRENT for one state is a stable projection', () => {
     '- phase: simulated',
     '- status: draft_by_agent',
     '- iteration: 0',
+    `- basis_digest: ${'b'.repeat(64)}`,
     '- revision: 4',
     '- active_decision: DEC-002',
     '- active_candidate: none',

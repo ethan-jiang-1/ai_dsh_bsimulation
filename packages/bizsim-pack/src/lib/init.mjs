@@ -53,6 +53,7 @@ export function initRun({ runDir, bpPath, runType }) {
     }
     writeRunCli(staging);
     fs.writeFileSync(path.join(staging, 'input/BP.md'), bpText, 'utf8');
+    writeBasisSeed(staging, bpSha);
 
     const state = newState({
       runId: path.basename(dir),
@@ -88,6 +89,28 @@ function writeRunMd(runDir, state) {
     .replaceAll('{{BP_SHA256}}', state.bp_sha256)
     .replaceAll('{{DECISION_QUESTION}}', 'TBD in H0.');
   fs.writeFileSync(file, text, 'utf8');
+}
+
+/** Seed the BP as SRC-1 in both views; the Lead adds further sources later. */
+function writeBasisSeed(runDir, bpSha) {
+  const basis = path.join(runDir, 'basis/BASIS.md');
+  fs.writeFileSync(basis, fs.readFileSync(basis, 'utf8').replaceAll('{{BP_SHA256}}', bpSha), 'utf8');
+  const sources = {
+    schema: 1,
+    sources: [
+      {
+        source_id: 'SRC-1',
+        kind: 'bp',
+        locator: 'input/BP.md',
+        owner: 'lead',
+        sha256: bpSha,
+        readiness: 'evidence_ready',
+        sensitivity: 'internal',
+        note: 'Business plan supplied at init',
+      },
+    ],
+  };
+  fs.writeFileSync(path.join(runDir, 'basis/sources.json'), `${JSON.stringify(sources, null, 2)}\n`, 'utf8');
 }
 
 /** Fill the write-once identity template once; no command rewrites it later. */

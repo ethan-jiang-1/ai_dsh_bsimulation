@@ -20,10 +20,14 @@ Otherwise it is a **skill or lens**, not a preset.
 | Preset | Owns | Does not | Tools |
 |---|---|---|---|
 | `lead` | entry/exit, H0/H1/H2, team assembly, synthesis, `present` | self-validate, decide business | fs, web, skill, todo, ask-user, goal, present, subagent, bash |
-| `analyst` | one domain lens per task (market/finance/ops), evidence | human decisions, final | fs, search, skill, todo, web |
+| `analyst` | one domain lens per task (market/finance/ops), evidence | human decisions, final | fs, search, skill, todo |
 | `critic` | red team, evidence quality, kill criteria | ask user, present, delegate | fs, search, skill, todo |
 | `panelist` | one independent verdict per lens | ask user, present, delegate | fs, skill |
 | `validator` | independent PEV verdict | modify outputs, ask user | fs, skill |
+
+Analyst and critic have no web face; research is a Lead-owned, approved batch.
+A `restricted` source blocks web for the whole run; a `secret` source must not
+enter the bundle (`simulation-basis`).
 
 Optional: `finance` if a distinct calculator tool face is needed. Do not create
 one preset per panel lens; one `panelist` + lens prompt.

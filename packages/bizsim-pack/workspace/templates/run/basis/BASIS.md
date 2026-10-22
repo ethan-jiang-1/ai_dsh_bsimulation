@@ -26,3 +26,14 @@ or `hard_stop`.
 | readiness_class | basis_refs | safe_summary | route_or_revisit |
 |---|---|---|---|
 | decision_critical |  |  |  |
+
+## Sources
+
+| source_id | kind | locator | owner | sha256 | readiness | sensitivity | note |
+|---|---|---|---|---|---|---|---|
+| SRC-1 | bp | input/BP.md | lead | {{BP_SHA256}} | evidence_ready | internal | business plan |
+
+## Coverage
+
+| item | requirement | state | route |
+|---|---|---|---|

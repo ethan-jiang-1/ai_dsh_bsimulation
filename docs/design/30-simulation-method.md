@@ -35,6 +35,15 @@ materiality | use_mode | status | confidence | route_or_revisit
 Only `usable` can enter base. `conditional` needs a scenario/sensitivity and a
 revisit route. `missing`/`conflicting` cannot support a settled conclusion.
 
+### Sources (SRC-*)
+
+`basis/sources.json` is the source ledger; `BASIS.md ## Sources` mirrors the
+same ids. A row's `source_ref` is one or more `SRC-*` ids, never free text.
+Fields: kind, locator, owner, sha256/`not_available`, readiness, sensitivity.
+A `secret` source is refused; a `restricted` source blocks web for the whole run.
+`## Coverage` records `required|useful` × `available|partial|missing`; a
+required+missing row needs a route. The Basis digest includes the ledger.
+
 ## 3. Driver tree
 
 Minimum four groups:

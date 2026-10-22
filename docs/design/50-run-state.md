@@ -55,7 +55,7 @@ not satisfy the final gate.
 {
   "run_id": "string",
   "run_type": "quick_review | stress_test | decision_review",
-  "run_schema_version": "1 | later",
+  "run_schema_version": "2 | later",
   "created_with": "dsh-bizsim-pack@0.1.0",
   "phase": "intake",
   "status": "draft_by_agent | human_review_needed | accepted_working_view | blocked | superseded",
@@ -78,7 +78,7 @@ bsim init <runDir> --bp <path> --type <type>
 bsim status <runDir>
 bsim list [runsRoot] [--json]
 bsim index [runsRoot]
-bsim check <runDir> --gate <structure|record|basis|assessment|scenario|panel|pev|final|trace|all|full>   # required
+bsim check <runDir> --gate <structure|record|basis|sources|assessment|scenario|panel|pev|final|trace|all|full>   # required
 bsim advance <runDir> --to <phase>
 bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...> [--owner human|operator]
 bsim session <runDir> --id <sessionId>
@@ -105,7 +105,7 @@ appends a FAIL row.
 
 | Target | `quick_review` | `stress_test` / `decision_review` |
 |---|---|---|
-| `simulated` | `basis` | `basis` |
+| `simulated` | `basis` + `sources` | `basis` + `sources` |
 | `reviewed` | `structure` + `assessment` + `scenario` | `structure` + `assessment` + `scenario` + `panel` + `pev` |
 | `validated` | `structure` + `pev` | `structure` + `pev` |
 | `closed` | `structure` + `record` + `final` | `structure` + `record` + `final` + `panel` + `pev` |
@@ -141,7 +141,7 @@ init slug.
 - H2 (`candidate_disposition`) is recorded at `reviewed` or `validated`; a
   closed run rejects new decisions.
 - Agent never hand-edits `state.json`.
-- `advance -> simulated` computes `basis_digest` from `basis/BASIS.md` + `basis/basis.json`; later material changes require a rerun.
+- `advance -> simulated` computes `basis_digest` from `basis/BASIS.md` + `basis/basis.json` (+ `basis/sources.json` when present); later material changes require a rerun.
 - Trace artifacts (`FEEDBACK.md`, `logs/checks.md`, `TRACE.md`) and their owners: [70-feedback-and-traces](70-feedback-and-traces.md).
 
 ## See also

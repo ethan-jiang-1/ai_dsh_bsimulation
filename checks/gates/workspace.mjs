@@ -16,6 +16,7 @@ export function checkWorkspace(root) {
     'input/BP.md',
     'basis/BASIS.md',
     'basis/basis.json',
+    'basis/sources.json',
     'scenarios/SCENARIOS.md',
     'scenarios/model.json',
     'assessment/ASSESSMENT.md',
