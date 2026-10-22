@@ -191,3 +191,26 @@ minimum evidence per the dev loop.
   verdicts now fail; kill_criteria may stay empty). 155/155 tests, 9/9 gates.
 - Deferred by design: orphan-session discovery (`bsim trace --orphans`) —
   recorded in the plan; build it when a customer appears.
+
+## Wave 2 (2026-10-22 evening) — tuning the weak dimensions
+
+- **⑤ coverage**: negative tests for every structural hole the artifact gates
+  name — basis (missing table/columns/json, bad row ids), scenario (missing
+  tree/matrix/columns), structure (unreadable state, early FINAL), assessment
+  (missing register), final (Evidence map in prose but not headed), HITL
+  (unparseable answers, unreadable state), plus the first positive `bsim
+  status` assertion. Gate branch coverage: basis 46→81%, scenario 64→89%,
+  structure 64→82%, assessment 57→73%, final 80→94%; repo 84.84→86.46%.
+- **② stale lock**: `withLock` now reclaims a lock whose recorded pid is dead
+  (bug card `2026-10-22-bsim-stale-lock`, archived; 0-change fix). A live
+  writer still fails loud after the deadline — red tests for both sides.
+- **⑥ sibling sessions**: `bsim trace --orphans` lists sessions whose log ran
+  in this workspace but that the run does not link (provenance read from each
+  log's `session.cwd`, not host directory naming). Verified live on
+  `runs/sample-2`: 8+ previously invisible probe/teammate sessions now listed.
+  The item above ("deferred by design") got its customer: this wave.
+- **④ model-facing drift**: validator persona said `verdict:`, the contract
+  and template say `validation_verdict:` — one-word fix; probe READMEs
+  (session/cdp) audited accurate; 40-cockpit already links the live issue.
+- Final state: 167/167 tests, 9/9 gates, coverage 96.14 lines / 86.46
+  branches / 97.75 functions.
