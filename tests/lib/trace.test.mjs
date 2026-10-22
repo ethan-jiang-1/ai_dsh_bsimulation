@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkTrace } from '../../packages/bizsim-pack/src/lib/check.mjs';
+import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { attachSession, initRun } from '../../packages/bizsim-pack/src/lib/run.mjs';
 
 const bp = path.resolve('tests/fixtures/bp/sample.md');
@@ -31,7 +31,7 @@ function freshRun() {
 test('trace gate names the sessions root it searched', () => {
   const runDir = freshRun();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
-  const result = withHome(home, () => checkTrace(runDir));
+  const result = withHome(home, () => runGate(runDir, 'trace'));
   assert.equal(result.ok, false);
   const text = result.errors.join('; ');
   assert.match(text, /session-missing-0001/);
@@ -41,7 +41,7 @@ test('trace gate names the sessions root it searched', () => {
 
 test('trace gate reports an unset DSH_HOME instead of throwing', () => {
   const runDir = freshRun();
-  const result = withHome(undefined, () => checkTrace(runDir));
+  const result = withHome(undefined, () => runGate(runDir, 'trace'));
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /DSH_HOME is unset/);
 });
@@ -51,7 +51,7 @@ test('trace gate reports a session directory without a log', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
   const dir = path.join(home, 'sessions', '--group--', 'session-missing-0001');
   fs.mkdirSync(dir, { recursive: true });
-  const result = withHome(home, () => checkTrace(runDir));
+  const result = withHome(home, () => runGate(runDir, 'trace'));
   assert.equal(result.ok, false);
   const text = result.errors.join('; ');
   assert.ok(text.includes(dir), text);

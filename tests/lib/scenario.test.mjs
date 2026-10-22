@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkScenario } from '../../packages/bizsim-pack/src/lib/check.mjs';
+import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/run.mjs';
 
 const bp = path.resolve('tests/fixtures/bp/sample.md');
@@ -37,21 +37,21 @@ function write(runDir, text) {
 }
 
 test('blank scenario template fails', () => {
-  const result = checkScenario(freshRun());
+  const result = runGate(freshRun(), 'scenario');
   assert.equal(result.ok, false);
 });
 
 test('filled driver tree and scenario matrix pass', () => {
   const runDir = freshRun();
   write(runDir, FILLED);
-  const result = checkScenario(runDir);
+  const result = runGate(runDir, 'scenario');
   assert.equal(result.ok, true, result.errors.join('; '));
 });
 
 test('driver without a formula fails', () => {
   const runDir = freshRun();
   write(runDir, FILLED.replace('| D1 | D2 x 10 |', '| D1 |  |'));
-  const result = checkScenario(runDir);
+  const result = runGate(runDir, 'scenario');
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /formula/);
 });
@@ -59,7 +59,7 @@ test('driver without a formula fails', () => {
 test('driver without a B-* reference fails', () => {
   const runDir = freshRun();
   write(runDir, FILLED.replace('B-001, B-002', 'no basis'));
-  const result = checkScenario(runDir);
+  const result = runGate(runDir, 'scenario');
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /basis ref/);
 });
@@ -67,7 +67,7 @@ test('driver without a B-* reference fails', () => {
 test('scenario without a trigger fails', () => {
   const runDir = freshRun();
   write(runDir, FILLED.replace('| cash < 0 | founder |', '|  | founder |'));
-  const result = checkScenario(runDir);
+  const result = runGate(runDir, 'scenario');
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /trigger/);
 });
@@ -75,7 +75,7 @@ test('scenario without a trigger fails', () => {
 test('scenario without a human owner fails', () => {
   const runDir = freshRun();
   write(runDir, FILLED.replace('| 12 seats measured | founder |', '| 12 seats measured |  |'));
-  const result = checkScenario(runDir);
+  const result = runGate(runDir, 'scenario');
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /human_owner/);
 });
@@ -83,12 +83,12 @@ test('scenario without a human owner fails', () => {
 test('scenario matrix needs a base and one alternative', () => {
   const runDir = freshRun();
   write(runDir, FILLED.replace('| base | plan as written | D1 | 100 | none | cash < 0 | founder |\n', ''));
-  const noBase = checkScenario(runDir);
+  const noBase = runGate(runDir, 'scenario');
   assert.equal(noBase.ok, false);
   assert.match(noBase.errors.join('; '), /base/);
 
   write(runDir, FILLED.replace('| upside | expansion | D1 | 120 | seats | 12 seats measured | founder |\n', ''));
-  const oneRow = checkScenario(runDir);
+  const oneRow = runGate(runDir, 'scenario');
   assert.equal(oneRow.ok, false);
   assert.match(oneRow.errors.join('; '), /alternative/);
 });

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { basisDigest, initRun } from '../../packages/bizsim-pack/src/lib/run.mjs';
-import { checkStructure, checkBasis, checkAssessment, checkFinal, runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
+import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { mutateState, readState, writeCurrent } from '../../packages/bizsim-pack/src/lib/state.mjs';
 
 const bp = path.resolve('tests/fixtures/bp/sample.md');
@@ -18,7 +18,7 @@ function freshRun(type = 'stress_test') {
 
 test('init creates a structurally valid run', () => {
   const runDir = freshRun();
-  const result = checkStructure(runDir);
+  const result = runGate(runDir, 'structure');
   assert.equal(result.ok, true, result.errors.join('; '));
   assert.equal(fs.existsSync(path.join(runDir, 'state.json')), true);
   assert.equal(fs.existsSync(path.join(runDir, 'deliverables/FINAL.md')), false);
@@ -30,13 +30,13 @@ test('init creates a structurally valid run', () => {
 
 test('basis and assessment templates pass their gates', () => {
   const runDir = freshRun();
-  assert.equal(checkBasis(runDir).ok, true, checkBasis(runDir).errors.join('; '));
-  assert.equal(checkAssessment(runDir).ok, true, checkAssessment(runDir).errors.join('; '));
+  assert.equal(runGate(runDir, 'basis').ok, true, runGate(runDir, 'basis').errors.join('; '));
+  assert.equal(runGate(runDir, 'assessment').ok, true, runGate(runDir, 'assessment').errors.join('; '));
 });
 
 test('final gate fails before a FINAL exists', () => {
   const runDir = freshRun();
-  const result = checkFinal(runDir);
+  const result = runGate(runDir, 'final');
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /FINAL/);
 });
@@ -90,9 +90,9 @@ test('structure gate rejects a Basis changed after freeze', () => {
     state.basis_digest = digest;
   });
   writeCurrent(runDir, readState(runDir));
-  assert.equal(checkStructure(runDir).ok, true, checkStructure(runDir).errors.join('; '));
+  assert.equal(runGate(runDir, 'structure').ok, true, runGate(runDir, 'structure').errors.join('; '));
   fs.appendFileSync(path.join(runDir, 'basis/BASIS.md'), '\nchanged\n');
-  const result = checkStructure(runDir);
+  const result = runGate(runDir, 'structure');
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /basis_digest|changed after freeze/i);
 });
@@ -104,7 +104,7 @@ test('structure gate rejects a missing basis_digest after simulated', () => {
     state.basis_digest = null;
   });
   writeCurrent(runDir, readState(runDir));
-  const result = checkStructure(runDir);
+  const result = runGate(runDir, 'structure');
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /basis_digest missing/);
 });

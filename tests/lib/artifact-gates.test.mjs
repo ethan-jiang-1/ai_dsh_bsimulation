@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkFinal, checkPanel } from '../../packages/bizsim-pack/src/lib/check.mjs';
+import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { appendDecision, initRun } from '../../packages/bizsim-pack/src/lib/run.mjs';
 
 const bp = path.resolve('tests/fixtures/bp/sample.md');
@@ -61,27 +61,27 @@ test('final gate requires the open gaps section', () => {
   appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' });
 
   writeFinal(runDir, FINAL_SECTIONS);
-  const missing = checkFinal(runDir);
+  const missing = runGate(runDir, 'final');
   assert.equal(missing.ok, false);
   assert.match(missing.errors.join('; '), /Open gaps/);
 
   writeFinal(runDir, [...FINAL_SECTIONS, 'Open gaps']);
-  const complete = checkFinal(runDir);
+  const complete = runGate(runDir, 'final');
   assert.equal(complete.ok, true, complete.errors.join('; '));
 });
 
 test('panel gate requires top strengths and must-answer questions', () => {
   const runDir = freshRun();
   writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()]);
-  assert.equal(checkPanel(runDir).ok, true);
+  assert.equal(runGate(runDir, 'panel').ok, true);
 
   writePanel(runDir, [writtenVerdict(), writtenVerdict({ top_strengths: undefined }), writtenVerdict()]);
-  const missingStrength = checkPanel(runDir);
+  const missingStrength = runGate(runDir, 'panel');
   assert.equal(missingStrength.ok, false);
   assert.match(missingStrength.errors.join('; '), /top_strengths/);
 
   writePanel(runDir, [writtenVerdict({ must_answer: undefined }), writtenVerdict(), writtenVerdict()]);
-  const missingQuestion = checkPanel(runDir);
+  const missingQuestion = runGate(runDir, 'panel');
   assert.equal(missingQuestion.ok, false);
   assert.match(missingQuestion.errors.join('; '), /must_answer/);
 });
