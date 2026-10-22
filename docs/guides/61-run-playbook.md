@@ -17,10 +17,11 @@ select `BizSim Lead`. The Lead reads `AGENTS.md`, `NODES.md`, `state.json`, and
 
 Flow:
 
-1. H0 framing → `framed`
-2. Basis → `basis`
-3. simulation + red team + panel + PEV-A → `simulated`
-4. H1: finalize / candidates / rerun / stop → `reviewed`
+1. H0: fill `frame/GOAL.md`, record `frame_run confirm`, → `framed`
+2. Basis + source ledger → record `basis_authorize approve` with
+   `./bin/bsim digest` → `simulated`
+3. simulation + red team + panel + PEV-A → `reviewed`
+4. H1: record `review_route finalize / candidates / stop`
 5. candidates + PEV-C → `validated`
 6. H2 adopt / revise / reject at the review route (`validated` for a candidate
    run; `reviewed` for a quick_review); FINAL → `advance --to closed` → `present`
@@ -38,7 +39,13 @@ Basis sources: every `B-*` row’s `source_ref` is a `SRC-*` id from
 `basis/sources.json`; fill the `## Sources` and `## Coverage` tables. The BP is
 `SRC-1`. A `restricted` source blocks web for the whole run; a `secret` source
 is refused. The analyst and critic have no web face; the Lead owns the approved
-batch. The v2 Basis digest includes the ledger.
+batch. The v2+ Basis digest includes the ledger.
+
+Before simulation, the human records
+`bsim decide <run> --type basis_authorize --option approve --digest "$(bsim digest <run>)"`.
+The `authorize` gate compares that row to the current digest. At `reviewed`, the
+H1 route is a `review_route` row (`finalize`, `candidates`, or `stop`); `stop`
+keeps the run at `reviewed`.
 
 One run answers one question. A new decision question or a corrected BP is a new
 run (`bsim init`), not an edit of an existing bundle. The flat model is

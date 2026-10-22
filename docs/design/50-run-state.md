@@ -28,6 +28,18 @@ H2 is the `candidate_disposition` row: record it at the review route
 exist from `reviewed` onward once that row exists; `closed` is terminal and adds
 no checkpoint.
 
+## Human control (v3+)
+
+- H0: fill `frame/GOAL.md` and record `frame_run confirm` at `intake`; the
+  `frame` gate guards `framed`.
+- Basis: record `basis_authorize approve --digest <bsim digest>`; the
+  `authorize` gate guards `simulated` and compares the digest.
+- H1: record `review_route finalize|candidates|stop` at `reviewed`; the `review`
+  gate and the target check guard `candidates`/`closed`; `stop` stays reviewed;
+  `candidates` is `decision_review`-only.
+- H2: `candidate_disposition`.
+A legacy run (no `run_schema_version` or below v3) skips these gates.
+
 ## Phase and status
 
 `bsim` writes status mechanically; an agent never sets it:
@@ -55,7 +67,7 @@ not satisfy the final gate.
 {
   "run_id": "string",
   "run_type": "quick_review | stress_test | decision_review",
-  "run_schema_version": "2 | later",
+  "run_schema_version": "3 | later",
   "created_with": "dsh-bizsim-pack@0.1.0",
   "phase": "intake",
   "status": "draft_by_agent | human_review_needed | accepted_working_view | blocked | superseded",
@@ -76,9 +88,10 @@ not satisfy the final gate.
 ```sh
 bsim init <runDir> --bp <path> --type <type>
 bsim status <runDir>
+bsim digest <runDir>
 bsim list [runsRoot] [--json]
 bsim index [runsRoot]
-bsim check <runDir> --gate <structure|record|basis|sources|assessment|scenario|panel|pev|final|trace|all|full>   # required
+bsim check <runDir> --gate <structure|record|frame|basis|sources|authorize|assessment|scenario|panel|pev|final|review|trace|all|full>   # required
 bsim advance <runDir> --to <phase>
 bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...> [--owner human|operator]
 bsim session <runDir> --id <sessionId>
@@ -105,13 +118,20 @@ appends a FAIL row.
 
 | Target | `quick_review` | `stress_test` / `decision_review` |
 |---|---|---|
-| `simulated` | `basis` + `sources` | `basis` + `sources` |
+| `framed` | `frame` | `frame` |
+| `simulated` | `basis` + `sources` + `authorize` | `basis` + `sources` + `authorize` |
 | `reviewed` | `structure` + `assessment` + `scenario` | `structure` + `assessment` + `scenario` + `panel` + `pev` |
+| `candidates` | `review` | `review` |
 | `validated` | `structure` + `pev` | `structure` + `pev` |
-| `closed` | `structure` + `record` + `final` | `structure` + `record` + `final` + `panel` + `pev` |
+| `closed` | `structure` + `record` + `final` + `review` | `structure` + `record` + `final` + `review` + `panel` + `pev` |
 
 A `quick_review` has no PEV lane, so its `pev` gate reports not-applicable rather
 than failing; `--gate all` still lists it, because `all` is the maximal audit.
+
+A v3+ run also needs the H0 `frame_run confirm`, the `basis_authorize approve`
+with the current digest, and the H1 `review_route`; a legacy run skips the new
+gates. `candidates` is `decision_review`-only; `review_route: stop` stays at
+`reviewed`.
 
 ## Run record, list, and legacy
 

@@ -19,11 +19,11 @@ function makeLegacy(runDir) {
 test('init writes a matching identity record and a versioned state', () => {
   const runDir = freshRun({ type: 'quick_review' });
   const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
-  assert.equal(state.run_schema_version, 2);
+  assert.equal(state.run_schema_version, 3);
   assert.match(state.created_with, /^dsh-bizsim-pack@/);
   const record = fs.readFileSync(path.join(runDir, 'RUN_RECORD.md'), 'utf8');
   assert.match(record, /\| run_id \| run \|/);
-  assert.match(record, /\| run_schema_version \| 2 \|/);
+  assert.match(record, /\| run_schema_version \| 3 \|/);
   assert.match(record, /\| bp_sha256 \| [a-f0-9]{64} \|/);
   assert.equal(runGate(runDir, 'record').ok, true);
   assert.equal(runGate(runDir, 'structure').ok, true);
@@ -54,7 +54,7 @@ test('a legacy run has no record obligation and is skipped, not passed', () => {
 test('gate applicability follows the run schema version', () => {
   assert.deepEqual(phaseGates('quick_review', 'closed', 0), ['structure', 'final']);
   assert.deepEqual(phaseGates('quick_review', 'closed', 1), ['structure', 'record', 'final']);
-  assert.deepEqual(phaseGates('quick_review', 'closed', null), ['structure', 'record', 'final']);
+  assert.deepEqual(phaseGates('quick_review', 'closed', null), ['structure', 'record', 'final', 'review']);
 });
 
 test('a missing state fails the record gate instead of skipping it', () => {

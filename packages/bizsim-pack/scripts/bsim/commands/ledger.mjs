@@ -3,15 +3,16 @@ import { appendDecision, appendFeedback } from '../../../src/lib/ledger.mjs';
 import { attachSession, findWorkspaceSessions, traceEvents, traceFacts, traceRun, writeTrace } from '../../../src/lib/trace.mjs';
 
 export const decide = {
-  usage: 'bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--owner human|operator] [--note <text>]',
+  usage: 'bsim decide <runDir> --type <frame_run|basis_authorize|review_route|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--digest <64-hex>] [--owner human|operator] [--note <text>]',
   run({ positional, flags }) {
-    allowFlags(flags, ['type', 'option', 'candidate', 'owner', 'note']);
+    allowFlags(flags, ['type', 'option', 'candidate', 'digest', 'owner', 'note']);
     const id = appendDecision(requireDir(positional[1]), {
       type: requireText(flags, 'type'),
       option: requireText(flags, 'option'),
       candidate: optionalText(flags, 'candidate', 'none'),
       owner: optionalText(flags, 'owner', 'human'),
       note: optionalText(flags, 'note', ''),
+      digest: optionalText(flags, 'digest', null),
     });
     process.stdout.write(`${id}\n`);
     return 0;

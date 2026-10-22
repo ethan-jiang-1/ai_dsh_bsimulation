@@ -3,6 +3,8 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
+import { latestDecision } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { ROOT, BP } from './paths.mjs';
 
 export { ROOT, BP };
@@ -230,9 +232,84 @@ export function initViaCli(type = 'quick_review', { seed = false } = {}) {
   return runDir;
 }
 
-/** Advance through the CLI, asserting each transition succeeds. */
+/** A filled H0 frame; the negative tests write their own broken variants. */
+export function writeFrame(runDir) {
+  fs.writeFileSync(
+    path.join(runDir, 'frame/GOAL.md'),
+    [
+      '# GOAL — fixture',
+      '',
+      '## Objective',
+      '',
+      'Decide whether the plan holds.',
+      '',
+      '## Intended outcome',
+      '',
+      'A defensible go/no-go.',
+      '',
+      '## Success measures',
+      '',
+      '| id | measure | target | horizon | owner |',
+      '|---|---|---|---|---|',
+      '| SM-1 | gross margin | 0.4 | 12 months | founder |',
+      '',
+      '## Fixed constraints',
+      '',
+      '| id | constraint | source |',
+      '|---|---|---|',
+      '| FC-1 | budget | BP |',
+      '',
+      '## Decision preferences',
+      '',
+      '| id | preference | tradeoff |',
+      '|---|---|---|',
+      '| DP-1 | speed | cost |',
+      '',
+      '## Decision owner',
+      '',
+      'founder',
+      '',
+      '## Non-goals',
+      '',
+      '- hiring',
+      '',
+      '## Risk posture',
+      '',
+      'balanced',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+}
+
+/** A filled H0 frame plus a confirmed frame_run, for happy-path advances. */
+export function confirmFrame(runDir) {
+  writeFrame(runDir);
+  const result = bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']);
+  if (result.status !== 0) throw new Error(`frame_run: ${result.stderr}`);
+}
+
+/** Advance through the CLI, seeding the human decisions a happy path needs. */
 export function advanceViaCli(runDir, phases) {
   for (const phase of phases) {
+    if (phase === 'framed') confirmFrame(runDir);
+    if (phase === 'simulated') {
+      const result = bsim(['decide', runDir, '--type', 'basis_authorize', '--option', 'approve', '--digest', basisDigest(runDir), '--owner', 'operator']);
+      if (result.status !== 0) throw new Error(`basis_authorize: ${result.stderr}`);
+    }
+    if (phase === 'candidates') {
+      const result = bsim(['decide', runDir, '--type', 'review_route', '--option', 'candidates', '--owner', 'operator']);
+      if (result.status !== 0) throw new Error(`review_route: ${result.stderr}`);
+    }
+    if (phase === 'closed') {
+      const route = latestDecision(runDir, 'review_route', ['reviewed']);
+      const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+      const candidateClose = route?.option === 'candidates' && state.phase === 'validated' && state.run_type === 'decision_review';
+      if (!candidateClose) {
+        const result = bsim(['decide', runDir, '--type', 'review_route', '--option', 'finalize', '--owner', 'operator']);
+        if (result.status !== 0) throw new Error(`review_route: ${result.stderr}`);
+      }
+    }
     const result = bsim(['advance', runDir, '--to', phase]);
     if (result.status !== 0) throw new Error(`${phase}: ${result.stderr}`);
   }

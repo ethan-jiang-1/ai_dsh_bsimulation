@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
+import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
+import { bsim, initViaCli, seedReviewed, writeBasis, writeFrame } from '../helpers/run.mjs';
+
+function decisions(runDir) {
+  return fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8');
+}
+
+function atBasis(type = 'stress_test') {
+  const runDir = initViaCli(type);
+  writeFrame(runDir);
+  assert.equal(bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']).status, 0);
+  assert.equal(bsim(['advance', runDir, '--to', 'framed']).status, 0);
+  assert.equal(bsim(['advance', runDir, '--to', 'basis']).status, 0);
+  return runDir;
+}
+
+test('a filled frame and a confirm row pass the frame gate', () => {
+  const runDir = initViaCli();
+  writeFrame(runDir);
+  assert.equal(bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']).status, 0);
+  assert.equal(runGate(runDir, 'frame').ok, true);
+  assert.equal(bsim(['advance', runDir, '--to', 'framed']).status, 0);
+});
+
+test('a placeholder frame or a missing frame decision fails', () => {
+  const runDir = initViaCli();
+  assert.equal(bsim(['advance', runDir, '--to', 'framed']).status, 2);
+
+  writeFrame(runDir);
+  const file = path.join(runDir, 'frame/GOAL.md');
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('Decide whether the plan holds.', '<what decision>'), 'utf8');
+  assert.equal(bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']).status, 0);
+  const result = runGate(runDir, 'frame');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /placeholder/);
+});
+
+test('a stale Basis authorization fails and a matching one passes', () => {
+  const runDir = atBasis();
+  writeBasis(runDir);
+  const digest = basisDigest(runDir);
+  assert.equal(bsim(['decide', runDir, '--type', 'basis_authorize', '--option', 'approve', '--digest', digest, '--owner', 'operator']).status, 0);
+  assert.equal(runGate(runDir, 'authorize').ok, true);
+
+  const file = path.join(runDir, 'basis/sources.json');
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  data.sources[0].note = 'changed after authorization';
+  fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  const stale = runGate(runDir, 'authorize');
+  assert.equal(stale.ok, false);
+  assert.match(stale.errors.join('; '), /does not match/);
+});
+
+test('a missing authorization fails the simulated advance', () => {
+  const runDir = atBasis();
+  writeBasis(runDir);
+  const result = bsim(['advance', runDir, '--to', 'simulated']);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /authorize/);
+});
+
+test('the review gate requires a non-stop route at reviewed', () => {
+  const runDir = initViaCli();
+  seedReviewed(runDir);
+  for (const phase of ['framed', 'basis', 'simulated']) {
+    if (phase === 'framed') writeFrame(runDir);
+    if (phase === 'framed') bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']);
+    if (phase === 'simulated') bsim(['decide', runDir, '--type', 'basis_authorize', '--option', 'approve', '--digest', basisDigest(runDir), '--owner', 'operator']);
+    const result = bsim(['advance', runDir, '--to', phase]);
+    assert.equal(result.status, 0, `${phase}: ${result.stderr}`);
+  }
+  assert.equal(bsim(['advance', runDir, '--to', 'reviewed']).status, 0);
+  assert.equal(runGate(runDir, 'review').ok, false);
+
+  assert.equal(bsim(['decide', runDir, '--type', 'review_route', '--option', 'finalize', '--owner', 'operator']).status, 0);
+  assert.equal(runGate(runDir, 'review').ok, true);
+
+  assert.equal(bsim(['decide', runDir, '--type', 'review_route', '--option', 'stop', '--owner', 'operator']).status, 0);
+  assert.equal(runGate(runDir, 'review').ok, false);
+});
+
+test('candidates is decision_review-only', () => {
+  const quick = initViaCli('quick_review');
+  seedReviewed(quick);
+  assert.equal(bsim(['decide', quick, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']).status, 0);
+  writeFrame(quick);
+  assert.equal(bsim(['advance', quick, '--to', 'framed']).status, 0);
+  assert.equal(bsim(['advance', quick, '--to', 'basis']).status, 0);
+  assert.equal(bsim(['decide', quick, '--type', 'basis_authorize', '--option', 'approve', '--digest', basisDigest(quick), '--owner', 'operator']).status, 0);
+  assert.equal(bsim(['advance', quick, '--to', 'simulated']).status, 0);
+  assert.equal(bsim(['advance', quick, '--to', 'reviewed']).status, 0);
+  assert.equal(bsim(['decide', quick, '--type', 'review_route', '--option', 'candidates', '--owner', 'operator']).status, 0);
+  const blocked = bsim(['advance', quick, '--to', 'candidates']);
+  assert.equal(blocked.status, 2);
+  assert.match(blocked.stderr, /decision_review/);
+});
+
+test('unknown options and wrong phases append no row', () => {
+  const runDir = initViaCli();
+  const before = decisions(runDir);
+  assert.equal(bsim(['decide', runDir, '--type', 'frame_run', '--option', 'maybe']).status, 2);
+  assert.equal(bsim(['decide', runDir, '--type', 'basis_authorize', '--option', 'approve', '--digest', 'a'.repeat(64)]).status, 2);
+  assert.equal(bsim(['decide', runDir, '--type', 'review_route', '--option', 'finalize']).status, 2);
+  assert.equal(decisions(runDir), before);
+});

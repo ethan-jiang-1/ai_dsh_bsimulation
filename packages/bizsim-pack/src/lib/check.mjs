@@ -1,11 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { checkAssessment } from './gates/assessment.mjs';
+import { checkAuthorize } from './gates/authorize.mjs';
 import { checkBasis } from './gates/basis.mjs';
 import { checkFinal } from './gates/final.mjs';
+import { checkFrame } from './gates/frame.mjs';
 import { checkPanel } from './gates/panel.mjs';
 import { checkPev } from './gates/pev.mjs';
 import { checkRecord } from './gates/record.mjs';
+import { checkReview } from './gates/review.mjs';
 import { checkScenario } from './gates/scenario.mjs';
 import { checkSources } from './gates/sources.mjs';
 import { checkStructure } from './gates/structure.mjs';
@@ -15,13 +18,16 @@ import { RUN_SCHEMA_VERSION } from './state.mjs';
 const CHECKS = {
   structure: checkStructure,
   record: checkRecord,
+  frame: checkFrame,
   basis: checkBasis,
   sources: checkSources,
+  authorize: checkAuthorize,
   assessment: checkAssessment,
   scenario: checkScenario,
   panel: checkPanel,
   pev: checkPev,
   final: checkFinal,
+  review: checkReview,
   trace: checkTrace,
 };
 
@@ -33,6 +39,9 @@ const CHECKS = {
 const GATE_MIN_SCHEMA = {
   record: 1,
   sources: 2,
+  frame: 3,
+  authorize: 3,
+  review: 3,
 };
 
 /** Every gate, in reporting order. `all` and `full` are one alias pair. */
@@ -69,13 +78,13 @@ function runSchemaVersion(runDir) {
  */
 const PHASE_GATES = {
   intake: { all: [] },
-  framed: { all: [] },
+  framed: { all: ['frame'] },
   basis: { all: [] },
-  simulated: { all: ['basis', 'sources'] },
+  simulated: { all: ['basis', 'sources', 'authorize'] },
   reviewed: { all: ['structure', 'assessment', 'scenario'], long: ['panel', 'pev'] },
-  candidates: { all: [] },
+  candidates: { all: ['review'] },
   validated: { all: ['structure', 'pev'] },
-  closed: { all: ['structure', 'record', 'final'], long: ['panel', 'pev'] },
+  closed: { all: ['structure', 'record', 'final', 'review'], long: ['panel', 'pev'] },
 };
 
 /**

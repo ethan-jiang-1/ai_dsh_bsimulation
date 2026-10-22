@@ -11,6 +11,7 @@ export function checkWorkspace(root) {
   const required = [
     'RUN.md',
     'RUN_RECORD.md',
+    'frame/GOAL.md',
     'state.json',
     'CURRENT.md',
     'input/BP.md',

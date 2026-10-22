@@ -41,6 +41,9 @@ export function checkStructure(runDir) {
     if (Number.isInteger(state.run_schema_version)) {
       const record = checkRecord(runDir);
       if (!record.ok) errors.push(...record.errors);
+      if (state.run_schema_version >= 3 && !exists(path.join(runDir, 'frame/GOAL.md'))) {
+        errors.push('missing frame/GOAL.md');
+      }
     }
     const bp = path.join(runDir, 'input/BP.md');
     if (exists(bp)) {

@@ -89,7 +89,7 @@ test('advance blocks a blank Basis, then accepts a filled run', () => {
 
   const blocked = bsim(['advance', runDir, '--to', 'simulated']);
   assert.equal(blocked.status, 2);
-  assert.match(blocked.stderr, /gates failed \[basis\]/);
+  assert.match(blocked.stderr, /gates failed \[basis/);
   assert.equal(readState(runDir).phase, 'basis');
 
   writeBasis(runDir);

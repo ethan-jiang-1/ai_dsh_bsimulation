@@ -50,7 +50,7 @@ test('list shows every run without selecting a latest', () => {
   assert.equal(rows.length, 2);
   assert.deepEqual(rows.map((row) => row.run_id), ['a', 'b']);
   assert.equal(rows.some((row) => 'latest' in row), false);
-  assert.equal(rows[0].run_schema_version, 2);
+  assert.equal(rows[0].run_schema_version, 3);
 });
 
 test('index is derived and never writes state', () => {
@@ -98,4 +98,14 @@ test('a legacy run is marked and the record gate reports LEGACY, not PASS', () =
 
   const structure = bsim(['check', a, '--gate', 'structure']);
   assert.equal(structure.status, 0, structure.stdout);
+});
+
+test('digest prints the current Basis digest without writing state', () => {
+  const directory = root();
+  const a = initBundle(directory, 'a');
+  const before = fs.readFileSync(path.join(a, 'state.json'), 'utf8');
+  const result = bsim(['digest', a]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^[a-f0-9]{64}\n$/);
+  assert.equal(fs.readFileSync(path.join(a, 'state.json'), 'utf8'), before);
 });

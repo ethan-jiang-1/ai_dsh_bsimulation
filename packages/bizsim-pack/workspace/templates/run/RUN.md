@@ -8,12 +8,11 @@
 
 {{DECISION_QUESTION}}
 
-## Scope
+## Frame
 
-- Time horizon:
-- Decision owner:
-- Success measures:
-- Non-goals:
+The H0 authority is `frame/GOAL.md` (objective, success measures, fixed
+constraints, decision preferences, owner, non-goals, risk posture). Do not
+duplicate it here.
 
 ## Next action
 

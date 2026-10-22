@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { allowFlags } from '../args.mjs';
+import { allowFlags, requireDir } from '../args.mjs';
+import { basisDigest } from '../../../src/lib/digest.mjs';
 import { readState } from '../../../src/lib/state.mjs';
 
 const COLUMNS = ['run_id', 'run_type', 'phase', 'status', 'schema', 'updated_at', 'question'];
@@ -85,6 +86,15 @@ function table(rows) {
   const format = (line) => line.map((cell, index) => String(cell).padEnd(widths[index])).join('  ').trimEnd();
   return [format(COLUMNS), format(widths.map((width) => '-'.repeat(width))), ...lines.map(format)].join('\n');
 }
+
+export const digest = {
+  usage: 'bsim digest <runDir>',
+  run({ positional, flags }) {
+    allowFlags(flags, []);
+    process.stdout.write(`${basisDigest(requireDir(positional[1]))}\n`);
+    return 0;
+  },
+};
 
 export const list = {
   usage: 'bsim list [runsRoot] [--json]',

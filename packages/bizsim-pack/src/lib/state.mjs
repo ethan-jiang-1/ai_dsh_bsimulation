@@ -27,7 +27,7 @@ export const TRANSITIONS = {
 export const RUN_TYPES = ['quick_review', 'stress_test', 'decision_review'];
 
 /** Current run-contract version; bumped when a new required artifact/gate lands. */
-export const RUN_SCHEMA_VERSION = 2;
+export const RUN_SCHEMA_VERSION = 3;
 
 export const STATUSES = [
   'draft_by_agent',
@@ -231,11 +231,11 @@ export function mutateState(runDir, mutate) {
 }
 
 const NEXT_ACTION = {
-  intake: 'H0: confirm the decision question, run type, scope, and top gaps; then advance to framed.',
+  intake: 'H0: fill frame/GOAL.md and record frame_run confirm; then advance to framed.',
   framed: 'Build the Simulation Basis (B-* rows, gaps, routes); then advance to basis.',
-  basis: 'Run analysis, red team, panel, and PEV-A; write assessment and D-IDs; then advance to simulated.',
+  basis: 'Record basis_authorize approve with the digest from `bsim digest`; then advance to simulated.',
   simulated: 'H1: review the assessment, scenarios, and panel; choose finalize, candidates, rerun, or stop.',
-  reviewed: 'If candidates: build them. Otherwise close with a decision brief.',
+  reviewed: 'H1 route: record review_route finalize/candidates/stop; then advance or stop.',
   candidates: 'Run PEV-C on the selected candidate; then advance to validated.',
   validated: 'H2: adopt, revise, choose an alternative, or reject; then close.',
   closed: 'FINAL is published. Present it and hand off.',

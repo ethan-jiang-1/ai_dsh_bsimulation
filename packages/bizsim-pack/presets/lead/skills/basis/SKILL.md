@@ -43,4 +43,8 @@ Rules:
   in the scenario `## Derived Metrics` table.
 - Then run `./bin/bsim check <run> --gate basis` and
   `./bin/bsim check <run> --gate sources`.
+- Authorize the material basis before simulation:
+  `DIGEST=$(./bin/bsim digest <run>)`;
+  `./bin/bsim decide <run> --type basis_authorize --option approve --digest "$DIGEST"`;
+  then `./bin/bsim advance <run> --to simulated`.
 - Do not write scenarios or conclusions here.

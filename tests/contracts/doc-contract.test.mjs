@@ -50,7 +50,7 @@ test('every documented --gate list equals GATES', () => {
 
 test('the documented advance matrix equals phaseGates', () => {
   const matrix = advanceMatrix(read('docs/design/50-run-state.md'));
-  assert.deepEqual(Object.keys(matrix).sort(), ['closed', 'reviewed', 'simulated', 'validated']);
+  assert.deepEqual(Object.keys(matrix).sort(), ['candidates', 'closed', 'framed', 'reviewed', 'simulated', 'validated']);
   for (const [target, typed] of Object.entries(matrix)) {
     for (const runType of ['quick_review', 'stress_test', 'decision_review']) {
       assert.deepEqual(

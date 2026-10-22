@@ -2,7 +2,7 @@ import path from 'node:path';
 import { allowFlags, requireDir, requireText, statusOf } from '../args.mjs';
 import { basisDigest } from '../../../src/lib/digest.mjs';
 import { initRun } from '../../../src/lib/init.mjs';
-import { appendCheckLog } from '../../../src/lib/ledger.mjs';
+import { appendCheckLog, latestDecision } from '../../../src/lib/ledger.mjs';
 import { describeManualDrift } from '../../../src/lib/manual.mjs';
 import { publishRun } from '../../../src/lib/publish.mjs';
 import { PHASES, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.mjs';
@@ -65,6 +65,25 @@ export const advance = {
         const failed = result.parts.filter((part) => !part.ok).map((part) => part.name).join(',');
         appendCheckLog(runDir, `advance:${target}`, false, `failed ${failed}: ${result.errors.join('; ')}`);
         throw new Error(`gates failed [${failed}]: ${result.errors.join('; ')}`);
+      }
+    }
+    // The review gate proves a non-stop route exists; this transition check
+    // proves the route matches the target and the run type.
+    if (Number.isInteger(state.run_schema_version) && state.run_schema_version >= 3 && (target === 'candidates' || target === 'closed')) {
+      const route = latestDecision(runDir, 'review_route', ['reviewed']);
+      const fail = (message) => {
+        appendCheckLog(runDir, `advance:${target}`, false, message);
+        throw new Error(message);
+      };
+      if (target === 'candidates') {
+        if (state.run_type !== 'decision_review') fail('candidates is only available for decision_review');
+        if (route?.option !== 'candidates') fail(`review_route is ${route?.option ?? 'missing'}, not candidates`);
+      } else if (route?.option === 'candidates') {
+        if (!(state.phase === 'validated' && state.run_type === 'decision_review')) {
+          fail('review_route candidates can close only after a validated decision_review');
+        }
+      } else if (route?.option !== 'finalize') {
+        fail(`review_route is ${route?.option ?? 'missing'}, not finalize`);
       }
     }
     const next = mutateState(runDir, (draft) => {

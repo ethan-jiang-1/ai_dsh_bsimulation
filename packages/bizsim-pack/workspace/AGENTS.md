@@ -9,9 +9,10 @@ Conversation history is not state; the files here are.
 1. this manual;
 2. `NODES.md` — phase I/O contract;
 3. `state.json` — only mutable state (read-only to you);
-4. `RUN_RECORD.md` — write-once identity; never edit;
-5. `CURRENT.md` — derived navigation;
-6. the files named for the current phase.
+4. `frame/GOAL.md` — H0 frame, authoritative;
+5. `RUN_RECORD.md` — write-once identity; never edit;
+6. `CURRENT.md` — derived navigation;
+7. the files named for the current phase.
 
 ## Owners
 
@@ -19,6 +20,7 @@ Conversation history is not state; the files here are.
 |---|---|
 | `state.json`, `CURRENT.md`, `logs/checks.md` | `bsim` only |
 | `RUN_RECORD.md` | `bsim` at init only; write-once |
+| `frame/GOAL.md` | Lead at H0; the human confirms it |
 | `basis/BASIS.md`, `basis/basis.json` | Lead |
 | `scenarios/SCENARIOS.md` | Lead |
 | `work/<lens>.md` | the analyst for that lens |
@@ -55,6 +57,12 @@ Only H0, H1, H2. Use one `ask_user_question` call per checkpoint; put the
 recommended option first with `(Recommended)`. Do not ask mid-phase. Ordinary
 gaps become assumptions, branches, or backlog.
 
+- H0: fill `frame/GOAL.md`, record `frame_run confirm`; then advance to `framed`.
+- Basis: record `basis_authorize approve --digest <bsim digest>`; then advance to
+  `simulated`.
+- H1: record `review_route finalize|candidates|stop`; `stop` stays reviewed.
+- H2: record `candidate_disposition`; it is the publication gate.
+
 ## State rules
 
 - Never hand-edit `state.json` or `CURRENT.md`.
@@ -63,6 +71,9 @@ gaps become assumptions, branches, or backlog.
   default); an operator-supplied answer uses `--owner operator`. H2
   (`candidate_disposition`) is recorded at `reviewed` or `validated`; a closed
   run rejects new decisions, so do not call `decide` after `publish`.
+- `frame_run`, `basis_authorize`, and `review_route` have finite options and
+  fixed phases. `basis_authorize approve` needs the digest printed by
+  `./bin/bsim digest <run>`. An unknown option or a wrong phase writes no row.
 - The BP digest is frozen at `framed`; the Basis digest is frozen before
   `simulated`.
 - One run answers one question. A new decision question or a corrected BP is a
@@ -115,12 +126,13 @@ The run-local CLI is `./bin/bsim`; `bsim` in prose below is shorthand for it.
 
 ```sh
 ./bin/bsim status <this-dir>
+./bin/bsim digest <this-dir>
 ./bin/bsim list <runsRoot> [--json]
 ./bin/bsim index <runsRoot>
-./bin/bsim check <this-dir> --gate <structure|record|basis|sources|assessment|scenario|panel|pev|final|trace|all|full>
+./bin/bsim check <this-dir> --gate <structure|record|frame|basis|sources|authorize|assessment|scenario|panel|pev|final|review|trace|all|full>
 # --gate is required; `all` and `full` evaluate every gate, not the phase set.
 ./bin/bsim advance <this-dir> --to <phase>
-./bin/bsim decide <this-dir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...> [--owner human|operator]
+./bin/bsim decide <this-dir> --type <frame_run|basis_authorize|review_route|candidate_selection|candidate_disposition> --option <...> [--digest <64-hex>] [--owner human|operator]
 ./bin/bsim session <this-dir> --id <sessionId>
 ./bin/bsim feedback <this-dir> --text <text>
 ./bin/bsim trace <this-dir> [--write] [--json] [--events] [--orphans]

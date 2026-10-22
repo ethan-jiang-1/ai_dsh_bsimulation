@@ -30,4 +30,6 @@ description: Use when the Basis is ready and the Lead must assemble the Agent Te
    JSON, no cross-talk. Lead writes `PANEL.md`, preserving dissent; no averaging.
 6. Synthesis: write `assessment/ASSESSMENT.md` and `assessment/DECISIONS.md`
    (D-*). Every material claim cites B-* / D-* / evidence.
-7. `./bin/bsim advance <run> --to simulated`; then prepare H1.
+7. The Basis skill already authorized and advanced the run to `simulated`.
+   Do not advance to `simulated` again; `synthesize` records the H1 route after
+   the assessment.

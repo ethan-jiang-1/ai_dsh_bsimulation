@@ -31,21 +31,79 @@ function nextDecisionId(runDir) {
   return `DEC-${String(highest + 1).padStart(3, '0')}`;
 }
 
-export const DECISION_TYPES = ['frame_run', 'review_route', 'candidate_selection', 'candidate_disposition'];
+export const DECISION_TYPES = ['frame_run', 'basis_authorize', 'review_route', 'candidate_selection', 'candidate_disposition'];
 export const FEEDBACK_SOURCES = ['human', 'system'];
 export const FEEDBACK_DISPOSITIONS = ['pending', 'accepted', 'deferred', 'rejected'];
 
-/** Types that may only be recorded at a named review-route phase. */
+/** The finite option set for each decision type that has one; candidate types are I4. */
+const DECISION_OPTIONS = {
+  frame_run: ['confirm', 'revise', 'stop'],
+  basis_authorize: ['approve', 'revise', 'stop'],
+  review_route: ['finalize', 'candidates', 'stop'],
+};
+
+/** Types that may only be recorded at a named phase (the row's node). */
 const DECISION_PHASES = {
+  frame_run: ['intake'],
+  basis_authorize: ['basis'],
+  review_route: ['reviewed'],
   candidate_disposition: ['reviewed', 'validated'],
 };
 
-export function appendDecision(runDir, { type, option, candidate = 'none', note = '', owner = 'human' }) {
+/** Parse the decision ledger into rows; the note is optional. */
+export function decisionRows(runDir) {
+  const file = path.join(runDir, 'decisions/DECISIONS.md');
+  if (!fs.existsSync(file)) return [];
+  const rows = [];
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    if (!/^\|\s*DEC-\d+\s*\|/.test(line.trim())) continue;
+    const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+    if (cells.length < 7) continue;
+    rows.push({
+      id: cells[0],
+      type: cells[1],
+      phase: cells[2],
+      option: cells[3],
+      candidate: cells[4],
+      owner: cells[5],
+      status: cells[6],
+      note: cells[7] ?? '',
+    });
+  }
+  return rows;
+}
+
+/** Latest row of one type, optionally restricted to the row's phase. */
+export function latestDecision(runDir, type, phases = null) {
+  const rows = decisionRows(runDir).filter((row) => row.type === type && (!phases || phases.includes(row.phase)));
+  return rows.at(-1) ?? null;
+}
+
+/** Read one `key=value` token from a decision note. */
+export function decisionNoteValue(note, key) {
+  const match = String(note ?? '').match(new RegExp(`${key}=([^;\\s]+)`));
+  return match?.[1] ?? null;
+}
+
+export function appendDecision(runDir, { type, option, candidate = 'none', note = '', owner = 'human', digest = null }) {
   if (!DECISION_TYPES.includes(type)) {
     throw new Error(`unknown decision type: ${type} (expected ${DECISION_TYPES.join('|')})`);
   }
+  const allowedOptions = DECISION_OPTIONS[type];
+  if (allowedOptions && !allowedOptions.includes(option)) {
+    throw new Error(`unknown option for ${type}: ${option} (expected ${allowedOptions.join('|')})`);
+  }
+  if (digest !== null && digest !== undefined) {
+    if (type !== 'basis_authorize') throw new Error('--digest is only valid for basis_authorize');
+    if (option !== 'approve') throw new Error('--digest is only valid for basis_authorize --option approve');
+    if (!/^[a-f0-9]{64}$/.test(digest)) throw new Error('--digest must be 64 lowercase hex');
+  }
+  if (type === 'basis_authorize' && option === 'approve' && !digest) {
+    throw new Error('basis_authorize approve requires --digest <64-hex>');
+  }
   const ownerColumn = owner === 'human' ? 'user' : owner === 'operator' ? 'operator' : null;
   if (!ownerColumn) throw new Error(`unknown decision owner: ${owner} (expected human|operator)`);
+  const noteText = digest ? [note, `basis_digest=${digest}`].filter(Boolean).join('; ') : note;
   return withLock(runDir, () => {
     const decisions = path.join(runDir, 'decisions/DECISIONS.md');
     const state = readState(runDir);
@@ -55,7 +113,7 @@ export function appendDecision(runDir, { type, option, candidate = 'none', note 
       throw new Error(`${type} is recorded at ${allowed.join(' or ')} (current: ${state.phase})`);
     }
     const id = nextDecisionId(runDir);
-    const row = `| ${id} | ${cell(type)} | ${state.phase} | ${cell(option)} | ${cell(candidate)} | ${ownerColumn} | confirmed | ${cell(note)} |\n`;
+    const row = `| ${id} | ${cell(type)} | ${state.phase} | ${cell(option)} | ${cell(candidate)} | ${ownerColumn} | confirmed | ${cell(noteText)} |\n`;
     fs.appendFileSync(decisions, row, 'utf8');
     mutateState(runDir, (next) => {
       next.active_decision = id;

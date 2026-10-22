@@ -8,11 +8,11 @@ check.
 
 | Phase | Actor | Input | Output | Next |
 |---|---|---|---|---|
-| `intake` | Lead | BP | `input/BP.md`, `state.json`, `RUN_RECORD.md` | `framed` after H0 |
-| `framed` | Lead | BP, H0 answers | `state.json#active_decision` | `basis` |
-| `basis` | Lead | BP, basis method | `basis/BASIS.md`, `basis/basis.json` | `simulated` |
+| `intake` | Lead | BP | `input/BP.md`, `state.json`, `RUN_RECORD.md`, `frame/GOAL.md` | `framed` after H0 |
+| `framed` | Lead | BP, H0 answers | `frame_run` decision | `basis` |
+| `basis` | Lead | BP, basis method | `basis/BASIS.md`, `basis/basis.json`, `basis/sources.json`, `basis_authorize` | `simulated` |
 | `simulated` | Lead + team | Basis, methods | `scenarios/`, `work/`, `panel/`, `pev/a/`, `assessment/` | `reviewed` |
-| `reviewed` | Lead | Assessment, panel | H1 decision | `candidates` or `closed` |
+| `reviewed` | Lead | Assessment, panel | H1 `review_route` | `candidates` or `closed` |
 | `candidates` | Lead | H1 route, Basis | `candidates/C*/PLAN.md` | `validated` |
 | `validated` | Lead + Validator | Candidate, PEV-C | `candidates/C*/pev/c/iter-<n>/`, H2 decision | `closed` or `reviewed` |
 | `closed` | Lead | Terminal state | `deliverables/FINAL.md`, `present`, publish | end |
@@ -20,11 +20,13 @@ check.
 ## Per-phase minimum
 
 - `intake`: BP copied; `state.json` valid; `input/BP.md` matches `bp_sha256`;
-  a versioned run has a matching `RUN_RECORD.md`.
-- `framed`: H0 decision recorded; run type set; scope and non-goals in `RUN.md`.
+  a versioned run has a matching `RUN_RECORD.md` and a `frame/GOAL.md`.
+- `framed`: a filled `frame/GOAL.md` and a `frame_run confirm` row at intake.
 - `basis`: at least one `B-*` row; every Markdown row and `basis.json` item has
   role, source_ref, value_kind, materiality, use_mode, status, and route;
-  `decision_critical` missing/conflicting rows route `human_now` or `hard_stop`.
+  `decision_critical` missing/conflicting rows route `human_now` or `hard_stop`;
+  the source ledger and coverage are valid; a `basis_authorize approve` row
+  carries the current digest.
 - `simulated`: `scenarios/SCENARIOS.md` has a base; a base-only matrix has a
   `no_alternative_reason`; every driver has a formula and `B-*` refs; the
   `## Derived Metrics` table has a formula and `B-*` input per row; every
@@ -32,14 +34,15 @@ check.
   output and red team; `panel/` has rubric + 3 verdicts; `pev/a/iter-<n>/` has
   PLAN/EXECUTE/VALIDATE/DISPOSITION; `assessment/ASSESSMENT.md` +
   `assessment/DECISIONS.md` present.
-- `reviewed`: H1 decision recorded; for a `quick_review`, the H2
-  `candidate_disposition` row is recorded here.
+- `reviewed`: H1 `review_route` recorded (finalize/candidates/stop); for a
+  `quick_review`, the H2 `candidate_disposition` row is recorded here.
 - `candidates`: at least one `C*/PLAN.md` with the required sections.
 - `validated`: a `candidates/C*/pev/c/iter-<n>/` lane is complete and its newest
   Validator verdict is `pass`; for a candidate run, the H2 row is recorded here.
 - `closed`: `FINAL.md` has required sections and an H2 `candidate_disposition`
-  row recorded at `reviewed`/`validated`; `./bin/bsim check --gate final` PASS;
-  `present` observed; `./bin/bsim publish` PASS.
+  row recorded at `reviewed`/`validated`; the H1 route is finalize or a
+  validated decision_review candidates route; `./bin/bsim check --gate final`
+  PASS; `present` observed; `./bin/bsim publish` PASS.
 
 ## Trace and feedback
 
