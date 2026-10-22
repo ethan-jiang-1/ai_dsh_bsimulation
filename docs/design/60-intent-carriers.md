@@ -10,7 +10,7 @@
 | Method | `_backlog/methods/` | living; `issues-to-openspec` is the bridge | task queue |
 | Revisit condition | `_backlog/triggers.md` | active → fired/retired | decision |
 | Capability contract | `openspec/specs/<cap>/spec.md` | current; changes via delta | docs |
-| Change proposal/design/tasks | `openspec/changes/<id>/` | draft → approved → applied → archived | backlog |
+| Change proposal/design/tasks | `openspec/changes/<id>/` | proposed → applied → archived | backlog |
 | Decision rationale | `openspec/changes/<id>/design.md` | change-scoped | docs/design |
 | Decision index | `docs/decisions.md` | one line per D-* | rationale dump |
 | Current architecture/guide | `docs/design/`, `docs/guides/` | now only | history |

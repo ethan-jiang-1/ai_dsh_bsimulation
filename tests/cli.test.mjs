@@ -116,6 +116,23 @@ test('closing without FINAL fails, and with FINAL but no H2 row it still fails',
   assert.equal(readState(runDir).phase, 'reviewed');
 });
 
+test('a hand-edited state.json is caught by the structure gate', () => {
+  const runDir = tempRun();
+  const before = fs.readFileSync(path.join(runDir, 'state.json'), 'utf8');
+  const state = JSON.parse(before);
+  state.phase = 'simulated';
+  fs.writeFileSync(path.join(runDir, 'state.json'), `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+
+  const result = bsim(['check', runDir, '--gate', 'structure']);
+  assert.equal(result.status, 1);
+  const text = result.stdout;
+  assert.match(text, /CURRENT\.md is not derived from state\.json/);
+  assert.match(text, /basis_digest missing after simulated/);
+  // The check observes the tamper; it never rewrites state to hide it.
+  assert.equal(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), `${JSON.stringify(state, null, 2)}\n`);
+  assert.notEqual(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), before);
+});
+
 test('stress_test cannot reach reviewed without panel and PEV', () => {
   const runDir = tempRun('stress_test');
   seedReviewed(runDir);

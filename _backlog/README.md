@@ -7,7 +7,7 @@ problem, a design analysis, a defect, or a method is clarified before a change.
 
 | Pool | Holds | Lifecycle |
 |---|---|---|
-| `issues/` | unclear problem, design question, decision proposal | `推敲中` → `毕业门: 已过` → change → `已结` |
+| `issues/` | unclear problem, design question, decision proposal | `推敲中` → `已完备` (or `需要人`) → `已结`; the separate `毕业门` header field marks readiness to spawn a change |
 | `bugs/` | observed defect | `调查中` → `修就绪` → `已落修` → `已修` |
 | `research/` | long analysis, blueprint, evidence | living; link from issue/change |
 | `methods/` | repeatable procedure | living; `issues-to-openspec.md` is the bridge |

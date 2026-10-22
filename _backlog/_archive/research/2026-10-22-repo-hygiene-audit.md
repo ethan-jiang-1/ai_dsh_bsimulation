@@ -2,6 +2,9 @@
 
 - date: 2026-10-22 (Asia/Shanghai)
 - kind: **review**, evidence-based; non-authoritative
+- superseded by: [second-pass audit](../../research/2026-10-22-second-pass-audit.md)
+  then [A review](../../research/2026-10-22-a-review.md); its completion claims
+  are history, not current state
 - scope: 182 tracked files outside `vendor/`, ~8.3k lines excluding
   `pnpm-lock.yaml` (including templates and the 707-line blueprint)
 - method: read the entry chain end to end; ran the repository gates, the test

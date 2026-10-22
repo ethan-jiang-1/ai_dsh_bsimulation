@@ -16,7 +16,7 @@ is required.
 | expert-panel | The chair preserves dissent | human: PANEL.md is prose; the H1 reviewer decides whether dissent survived, and the gate only requires the file. |
 | host-boundary | The pack imports only public DSH packages | `tests/checks/repo-gates.test.mjs` :: host-boundary gate catches a vendor/dsh import |
 | host-boundary | DSH source is a pinned submodule | `tests/checks/framework.test.mjs` :: vendor/dsh is a pinned submodule, not tracked source |
-| run-protocol | Phases advance only through bsim | `tests/lib/phase-graph.test.mjs` :: every ordered phase pair matches the transition table |
+| run-protocol | Phases advance only through bsim | `tests/cli.test.mjs` :: a hand-edited state.json is caught by the structure gate |
 | run-protocol | state.json has exactly one writer | `tests/cli.test.mjs` :: two concurrent decide calls get distinct ids |
 | run-protocol | BP and Basis are frozen | `tests/lib/run.test.mjs` :: structure gate rejects a Basis changed after freeze |
 | run-protocol | PEV gate requires a passing verdict | `tests/lib/run.test.mjs` :: pev gate reads iterations numerically, not lexicographically |

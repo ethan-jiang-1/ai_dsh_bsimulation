@@ -20,22 +20,9 @@ Use it when **all** are true:
 - a human has approved the change scope when L2/L3.
 
 If the issue is still unclear, stay in `_backlog`. If the change is pure
-implementation or doc/tooling-only, skip the delta spec:
-
-- set `skip_specs: true` in `openspec/changes/<change-name>/.openspec.yaml` so
-  `openspec validate` accepts a change with no delta;
-- archive with `openspec archive <change-name> --skip-specs` (the CLI flag for
-  infrastructure, tooling, or doc-only changes).
-
-The flag is not a proposal field. For a doc-only change the metadata file is:
-
-```yaml
-schema: spec-driven
-skip_specs: true
-```
-
-`schema` is required; without it `openspec validate` rejects the skip marker. A
-behavior change still needs a delta spec.
+implementation or doc/tooling-only, skip the delta spec: the rule, the metadata
+shape (`schema: spec-driven` + `skip_specs: true`), and the archive flag live in
+the 0-change row of the Step 2.5 table below — one owner, not two.
 
 ## Step 1 — graduate the issue
 
@@ -83,7 +70,7 @@ Do this **after** the capability is identified and **before** writing any
 
 | Outcome | Changes | Action |
 |---|---|---|
-| No OpenSpec-managed contract change: pure implementation, test, wording, formatting, tooling/docs | **0** | Direct edit with the narrowest evidence. If it must be routed through OpenSpec, omit the delta, set `skip_specs: true` in `openspec/changes/<id>/.openspec.yaml`, and archive with `openspec archive <id> --skip-specs`. |
+| No OpenSpec-managed contract change: pure implementation, test, wording, formatting, tooling/docs | **0** | Direct edit with the narrowest evidence. If it must be routed through OpenSpec, omit the delta and write `.openspec.yaml` as `schema: spec-driven` + `skip_specs: true` (`schema` is required; without it validate rejects the marker), then archive with `openspec archive <id> --skip-specs`. A behavior change still needs a delta spec. |
 | One observable behavior owned by one capability | **1** | Default. One proposal, one delta spec, one landing. |
 | Several independently landable observable behaviors, or a prerequisite + dependent change | **N** | Exceptional. Each change needs its own proposal, delta spec, approval, and landing order. |
 
@@ -154,46 +141,14 @@ rules (required proposal sections, filled Decomposition, resolvable
 `source_issue`, a delta or `skip_specs`, Delivery Record and Deviation Register).
 It is part of `pnpm verify`, so a half-written change makes the repo red.
 
-### proposal.md
+### proposal.md / design.md / tasks.md shapes
 
-Required headings:
-
-```markdown
-# Proposal: <change-name>
-
-## Why
-## What Changes
-## Capabilities
-## Impact
-## Decomposition
-- source_issue:
-- change_count: 1
-- why_this_many:
-- not_split_because:
-- landing_order:
-
-## Change Focus
-- primary owner:
-- seam: config | skill | protocol | state | gate | ui | distribution
-- bounded question:
-- adjacent contracts:
-- evidence seam:
-- not in scope:
-- triggered policies:
-
-## Approval
-- approver:
-- date:
-- decision: approved | rejected
-- conditions:
-
-## Routing
-- level: L2 | L3
-- owner files:
-- single home:
-- discovery entry:
-- earliest capture layer:
-```
+The templates in `openspec/templates/` are the **one owner** of the file shapes
+(`pnpm openspec:new` renders them; do not retype them here). The proposal needs
+Why / What Changes / Capabilities / Impact / Decomposition / Change Focus /
+Approval / Routing; `Decomposition` carries source_issue, change_count,
+why_this_many, not_split_because, landing_order. Anything missing is named by
+`pnpm openspec:check`, so the gate — not this page — is the authority on shape.
 
 ### delta spec
 
