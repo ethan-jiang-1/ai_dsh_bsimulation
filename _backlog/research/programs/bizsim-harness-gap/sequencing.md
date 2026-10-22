@@ -147,3 +147,4 @@ settled decisions, the planned change, and the dependency position. The
 - [Project goals](project-goals.md)
 - [Borrowings](borrowings.md)
 - [Issue → OpenSpec method](../../../methods/issues-to-openspec.md)
+- [Landing plan](landing-plan.md)

@@ -40,6 +40,7 @@ blueprint missed, and turned the result into a set of issues.
 | [project-goals.md](project-goals.md) | Is the product goal itself missing anything (advisory mode, execution/retro, multi-run, non-BP inputs)? |
 | [borrowings.md](borrowings.md) | What to borrow from the old Harness and from `<local-research>`, and what to refuse. |
 | [sequencing.md](sequencing.md) | The resolved forks, the dependency spine, the landing order, the legacy policy, and the ready/done rules. |
+| [landing-plan.md](landing-plan.md) | The execution queue, per-issue loop, wave verification, commit policy, and no-question/stop rules. |
 
 ## Promoted issues
 
@@ -108,5 +109,6 @@ in the two decision issues and will be recorded in `docs/decisions.md` at their
 - [Research index](../../README.md)
 - [Old blueprint](../../../_archive/research/2026-10-21-dsh-bizsim-plugin-blueprint.md)
 - [Sequencing](sequencing.md)
+- [Landing plan](landing-plan.md)
 - [Issue → OpenSpec](../../../methods/issues-to-openspec.md)
 - [CHARTER](../../../../CHARTER.md)
