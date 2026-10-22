@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkCardShape, checkChangeShape } from '../../checks/gates/openspec.mjs';
+import { checkCardShape, checkChangeShape, resolveCli } from '../../checks/gates/openspec.mjs';
 
 function tempRoot() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-openspec-'));
@@ -238,4 +238,13 @@ test('source_issue resolves inside the typed archive', () => {
   write(root, '_backlog/_archive/bugs/card-2.md', '# BUG: x\n\n> 严重级别: P1 | 发现: 2026-10-22 | 状态: 已修\n\n## 症状\n\nS.\n\n## 根因\n\nR.\n\n## 复现\n\nR.\n\n## 修好判据\n\nF.\n');
   const dir = makeChange(root, 'change-2', { proposalText: proposal({ sourceIssue: '`card-2`' }) });
   assert.deepEqual(checkChangeShape(root, dir), []);
+});
+
+test('the gate prefers the locally pinned CLI', () => {
+  const root = tempRoot();
+  const bin = path.join(root, 'node_modules/.bin/openspec');
+  fs.mkdirSync(path.dirname(bin), { recursive: true });
+  fs.writeFileSync(bin, '#!/bin/sh\nexit 0\n', 'utf8');
+  assert.equal(resolveCli(root), bin);
+  assert.equal(resolveCli(tempRoot()), 'openspec');
 });

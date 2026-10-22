@@ -49,8 +49,9 @@
 
 ## Remaining, with owners
 
-- **Acceptance table refactor** — [acceptance-positive-coverage](../issues/2026-10-22-acceptance-positive-coverage.md):
-  one gate/phase table deriving help and docs; success scenarios per capability.
+- ~~Acceptance table refactor~~ — landed 2026-10-22: four capabilities gained a
+  success scenario (`2026-10-22-positive-acceptance-scenarios`), `PHASE_GATES` is
+  one table with an `all`/`long` split, and a doc↔code test pins the matrix.
 - **Flow remainder** — [openspec-flow-automation](../issues/2026-10-22-openspec-flow-automation.md):
   pin the CLI, scan triggers at closeout, make status transitions a tool.
 - **Doc drift remainder** — [run-manual-and-readme-drift](../bugs/2026-10-22-run-manual-and-readme-drift.md):

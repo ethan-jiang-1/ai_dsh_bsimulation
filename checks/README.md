@@ -14,6 +14,9 @@ Real-entry L1/L2 smokes are not implemented; use `probes/` and
 A gate must be able to go red. If a new gate has never caught a violation, it is
 decorative. Reports list only checks actually run.
 
+The OpenSpec CLI is a pinned devDependency: `pnpm install` provides
+`node_modules/.bin/openspec`, and the gate prefers it over a global install.
+
 The eight structural gates have negative tests in
 `tests/contracts/repo-gates.test.mjs` (one seeded violation each). The `openspec`
 gate runs `openspec validate --all --strict` and the change/card shape checks in

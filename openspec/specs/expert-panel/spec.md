@@ -27,6 +27,12 @@ Basis references. A panelist SHALL NOT read another verdict.
 - **WHEN** a panel gate runs with fewer than three verdicts
 - **THEN** the gate fails and the Lead discloses the missing lens
 
+#### Scenario: Three structured verdicts pass
+
+- **WHEN** `panel/RUBRIC.md`, `panel/brief.md`, and `panel/PANEL.md` exist and
+  three verdict files carry every required key
+- **THEN** `bsim check --gate panel` passes
+
 ### Requirement: The chair preserves dissent
 
 `panel/PANEL.md` SHALL report consensus, dissent, conditions, and unanswered

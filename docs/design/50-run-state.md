@@ -91,8 +91,8 @@ appends a FAIL row.
 | `validated` | `structure` + `pev` | `structure` + `pev` |
 | `closed` | `structure` + `final` | `structure` + `final` + `panel` + `pev` |
 
-A `quick_review` that routes through `candidates` is blocked at `validated` by
-the `pev` gate; its roster has no PEV-C lane.
+A `quick_review` has no PEV lane, so its `pev` gate reports not-applicable rather
+than failing; `--gate all` still lists it, because `all` is the maximal audit.
 
 ## Invariants
 

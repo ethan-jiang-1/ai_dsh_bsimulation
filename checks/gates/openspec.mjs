@@ -176,7 +176,7 @@ export function checkCardShape(root, file) {
   return errors;
 }
 
-function resolveCli(root) {
+export function resolveCli(root) {
   const local = path.join(root, 'node_modules/.bin/openspec');
   return exists(local) ? local : 'openspec';
 }
@@ -195,7 +195,7 @@ export function checkOpenSpec(root) {
     const version = execFileSync(cli, ['--version'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
     if (!/^1\.14\./.test(version)) warnings.push(`openspec ${version} (expected 1.14.x)`);
   } catch {
-    errors.push('openspec CLI not found; install @fission-ai/openspec 1.14.x (global or devDependency)');
+    errors.push('openspec CLI not found; run `pnpm install` (the CLI is a pinned devDependency)');
   }
 
   if (errors.length === 0) {

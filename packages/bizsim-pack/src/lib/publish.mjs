@@ -9,13 +9,16 @@ function fail(runDir, message) {
   throw new Error(message);
 }
 
-function hasPresentedFinal(events, finalPath) {
+function hasPresentedFinal(events, finalPath, runDir) {
   const target = path.resolve(finalPath);
+  // `present` normally records an absolute path; a relative one is relative to
+  // the session cwd, which is the run directory, not this process.
+  const resolve = (file) => (path.isAbsolute(file) ? path.resolve(file) : path.resolve(runDir, file));
   return events.some((event) => {
     if (String(event?.type) !== 'deliverables/presented') return false;
     const files = event?.data?.files;
     return Array.isArray(files)
-      && files.some((file) => typeof file?.path === 'string' && path.resolve(file.path) === target);
+      && files.some((file) => typeof file?.path === 'string' && resolve(file.path) === target);
   });
 }
 
@@ -44,7 +47,7 @@ export function publishRun(runDir) {
   } catch (error) {
     fail(runDir, `cannot publish: session log unreadable: ${error.message}`);
   }
-  if (!hasPresentedFinal(events, final)) {
+  if (!hasPresentedFinal(events, final, runDir)) {
     fail(
       runDir,
       `cannot publish: no deliverables/presented record for ${path.resolve(final)} in ${state.session_id}; call present on FINAL, then publish`,

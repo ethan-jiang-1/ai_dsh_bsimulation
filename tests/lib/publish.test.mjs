@@ -88,3 +88,16 @@ test('an unset DSH_HOME fails with an actionable message', () => {
   );
   assert.equal(readState(runDir).status, before);
 });
+
+test('a relative present path is resolved against the run directory', () => {
+  const runDir = freshClosedRun();
+  const home = writeSession(runDir, [presentEvent('deliverables/FINAL.md')]);
+  const state = withHome(home, () => publishRun(runDir));
+  assert.equal(state.status, 'accepted_working_view');
+});
+
+test('a relative present path to another file still fails', () => {
+  const runDir = freshClosedRun();
+  const home = writeSession(runDir, [presentEvent('deliverables/OTHER.md')]);
+  assert.throws(() => withHome(home, () => publishRun(runDir)), /present/);
+});

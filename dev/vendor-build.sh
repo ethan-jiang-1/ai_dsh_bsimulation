@@ -3,8 +3,8 @@
 #
 # 为什么需要自建：vendor 自己的 `pnpm run build` 在干净树上红在 tsdown 的**根单元**
 # （root 包无 `lib/types/{index,invariant,startup}.js` 入口——上游构建链在干净树上的自不自洽处；
-# `-F` 过滤在本版对 workspace 合成配置无效）。实测过的失败链见
-# notes/implemented/2026-09-25-vendor-pin-bump-017rc2.md。
+# `-F` 过滤在本版对 workspace 合成配置无效）。实测过的失败链见 `git log --
+# dev/vendor-build.sh` 的历史提交。
 #
 # 真正被启动需要的三类产物（0.1.7 起）：
 #   ① 逐包 `lib/types/**`（tsc host/client 两遍）——tsdown 与 typert 生成器的输入；

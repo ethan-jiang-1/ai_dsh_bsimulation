@@ -65,8 +65,12 @@ Evidence (all verified 2026-10-22):
 4. ~~Dead templates~~ — landed: `pnpm openspec:new` renders
    `openspec/templates/`, so the templates are the one owner of the shape; the
    installed `openspec new change` is documented as unusable here.
-5. Fix the card status fields to one enum per pool, and have the check read them.
-6. Scan `_backlog/triggers.md` at closeout in a command, not by memory.
+5. ~~One status enum per pool~~ — landed 2026-10-22: the enum is in the pool
+   READMEs and `checkCardShape` rejects any other value.
+6. ~~Pin the CLI~~ — landed 2026-10-22: `@fission-ai/openspec@1.14.3` is a
+   devDependency (D13) and the gate prefers `node_modules/.bin/openspec`.
+7. Scan `_backlog/triggers.md` at closeout: `pnpm backlog:status` shows active
+   triggers, but nothing reminds an archiver to read them.
 
 ## 验收标准
 

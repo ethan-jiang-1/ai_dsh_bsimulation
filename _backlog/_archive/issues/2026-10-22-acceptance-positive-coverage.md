@@ -1,6 +1,6 @@
 # Issue: acceptance is negative-only and has no single owner
 
-> 立卡: 2026-10-22 | 状态: 推敲中 | 类型: Task | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-22 | 状态: 已结 | 类型: Task | 毕业门: 已过 | 可关闭: 否
 
 ## 问题与期望结果
 
@@ -61,15 +61,18 @@ Measured 2026-10-22:
 ## Change map
 
 - change_count: 1
-- changes: acceptance-positive-coverage
-- why_this_many: the added success requirements are `run-protocol` behavior and
-  land with the gate table refactor; `evaluation.md` alone would be 0-change, but
-  the positive scenarios need a delta
+- changes: `2026-10-22-positive-acceptance-scenarios`
+- why_this_many: the success scenarios are one reviewed contract; the gate table
+  refactor and the doc pins are 0-change implementation that landed alongside
 - not_split_because: the table refactor and the success paths are one acceptance
-  seam; splitting them would leave the docs describing a matrix the code has not
+  seam; splitting them would leave the docs describing a matrix the code had not
   adopted
 - landing_order: 1/1
 
 ## 落地关联
 
-- change: acceptance-positive-coverage (proposed, not created yet)
+- change: `2026-10-22-positive-acceptance-scenarios` (archived 2026-10-22)
+- 0-change work landed with it: `PHASE_GATES` collapsed to one table with an
+  `all`/`long` split; `tests/contracts/doc-contract.test.mjs` pins the documented
+  gate list and advance matrix; `docs/evaluation.md` gained owners and marked L4
+  historical.

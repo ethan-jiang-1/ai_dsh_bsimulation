@@ -25,24 +25,27 @@ export const GATES = [...GATE_NAMES, 'all', 'full'];
 
 const PANEL_RUN_TYPES = ['stress_test', 'decision_review'];
 
+/**
+ * One table: what every run needs to enter a phase, and what a long run adds.
+ * `quick_review` never adds the long lanes; panel and PEV-A only exist for
+ * `stress_test` and `decision_review`.
+ */
 const PHASE_GATES = {
-  intake: [],
-  framed: [],
-  basis: [],
-  simulated: ['basis'],
-  reviewed: ['structure', 'assessment', 'scenario'],
-  candidates: [],
-  validated: ['structure', 'pev'],
-  closed: ['structure', 'final'],
+  intake: { all: [] },
+  framed: { all: [] },
+  basis: { all: [] },
+  simulated: { all: ['basis'] },
+  reviewed: { all: ['structure', 'assessment', 'scenario'], long: ['panel', 'pev'] },
+  candidates: { all: [] },
+  validated: { all: ['structure', 'pev'] },
+  closed: { all: ['structure', 'final'], long: ['panel', 'pev'] },
 };
 
 /** Gates a run must pass to enter `target`, derived from its run type. */
 export function phaseGates(runType, target) {
-  const gates = [...(PHASE_GATES[target] ?? [])];
-  if ((target === 'reviewed' || target === 'closed') && PANEL_RUN_TYPES.includes(runType)) {
-    gates.push('panel', 'pev');
-  }
-  return gates;
+  const row = PHASE_GATES[target];
+  if (!row) return [];
+  return PANEL_RUN_TYPES.includes(runType) ? [...row.all, ...(row.long ?? [])] : [...row.all];
 }
 
 function evaluate(runDir, names) {

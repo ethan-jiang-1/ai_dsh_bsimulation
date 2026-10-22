@@ -22,3 +22,4 @@ One line per durable decision. Rationale lives in the linked change design or
 
 - Where each decision's reasoning lives: [60-intent-carriers](design/60-intent-carriers.md)
 - Archived change records: [changes/archive](../openspec/changes/archive/README.md)
+| D13 | `@fission-ai/openspec` is a pinned devDependency; `pnpm openspec:check` runs `validate --all --strict` plus change/card shape | 2026-10-22 | `openspec-flow-automation`; a PATH-only CLI made the bridge unreproducible |

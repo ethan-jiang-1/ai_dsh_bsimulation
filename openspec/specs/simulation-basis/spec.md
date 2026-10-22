@@ -27,3 +27,9 @@ settled conclusion.
 
 - **WHEN** a `decision_critical` row is `missing`
 - **THEN** its route is `human_now` or `hard_stop` and the assessment discloses it
+
+#### Scenario: A filled Basis passes
+
+- **WHEN** every `B-*` row has a role, a status, a use mode, and a non-empty
+  `source_ref`
+- **THEN** `bsim check --gate basis` passes and the run may advance to `simulated`
