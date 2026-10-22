@@ -1,6 +1,6 @@
 # Issue: Make the human control path real: frame, authorize, review
 
-> 立卡: 2026-10-22 | 状态: 已完备 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
+> 立卡: 2026-10-22 | 状态: 已结 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
 
 ## 问题与期望结果
 
@@ -176,4 +176,4 @@ route). The playbook H1 card becomes `finalize | candidates | stop` until I8.
 ## 落地关联
 
 - change: `2026-10-22-human-control-gates` (archived 2026-10-22)
-- change: `2026-10-22-frame-basis-binding` (open; change 2/2)
+- change: `2026-10-22-frame-basis-binding` (archived 2026-10-22)

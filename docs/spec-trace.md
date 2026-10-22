@@ -44,6 +44,7 @@ is required.
 | simulation-basis | Source readiness and sensitivity are declared | `tests/lib/sources.test.mjs` :: a secret source fails the gate |
 | simulation-basis | Basis rows resolve source ids | `tests/lib/sources.test.mjs` :: an unknown source_ref fails and names the row |
 | simulation-basis | The Basis digest covers the source ledger | `tests/lib/sources.test.mjs` :: the Basis digest includes the source ledger |
+| simulation-basis | Basis constraints cite the H0 frame | `tests/lib/frame-binding.test.mjs` :: a constraint and a preference resolve to the H0 frame |
 
 The sole-writer row proves a **detectable inconsistent edit**, not authorship: a
 coherent edit that also repairs `CURRENT.md` and the digests is not
