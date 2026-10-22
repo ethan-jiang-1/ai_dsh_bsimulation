@@ -54,8 +54,9 @@
   one table with an `all`/`long` split, and a doc↔code test pins the matrix.
 - **Flow remainder** — [openspec-flow-automation](../issues/2026-10-22-openspec-flow-automation.md):
   pin the CLI, scan triggers at closeout, make status transitions a tool.
-- **Doc drift remainder** — [run-manual-and-readme-drift](../bugs/2026-10-22-run-manual-and-readme-drift.md):
-  a doc-path↔gate contract test beyond the two pinned tables.
+- ~~Doc drift~~ — landed 2026-10-22: `tests/contracts/doc-contract.test.mjs` pins
+  the gate list, the advance matrix, the candidate lane, the FINAL sections, and
+  a non-3080 port in every documented server command.
 - **L4** — no fresh end-to-end BP run under the current gates; `sample-1` is
   historical and fails `structure`.
 - **Panel/PEV independence** — a process claim, not testable keylessly; still a

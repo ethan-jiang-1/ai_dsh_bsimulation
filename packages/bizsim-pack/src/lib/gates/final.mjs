@@ -2,7 +2,7 @@ import path from 'node:path';
 import { exists, has, read } from '../md.mjs';
 import { hasDecisionType } from '../ledger.mjs';
 
-const FINAL_SECTIONS = [
+export const FINAL_SECTIONS = [
   'One-minute summary',
   'Decision question',
   'BP basis and fragile assumptions',

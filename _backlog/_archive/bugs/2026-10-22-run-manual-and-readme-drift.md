@@ -1,7 +1,7 @@
 # BUG-005: the run manual and README teach paths and commands the gates reject
 
-> 严重级别: P1 | 发现: 2026-10-22 | 状态: 调查中
-> 修复: partial — `2026-10-22-acceptance-satisfiable`
+> 严重级别: P1 | 发现: 2026-10-22 | 状态: 已修
+> 修复: `2026-10-22-acceptance-satisfiable` + 0-change doc pins
 
 ## 症状
 
@@ -46,9 +46,13 @@ link targets exist, never that a documented path is a path the code reads.
 
 - change: none (docs); the test is a 0-change edit.
 
+## 修复关联
+
+- `2026-10-22-acceptance-satisfiable` fixed the PEV paths, the FINAL timing, and
+  the design brief list.
+- 0-change batch: every documented dev-server command passes `--port`; the doc
+  contract test pins the run manual's candidate lane, the FINAL sections, and
+  the per-file gate list (`tests/contracts/doc-contract.test.mjs`).
 ## Progress
 
-- 2026-10-22: NODES PEV paths (`candidates/C*/pev/c/iter-<n>/`), the FINAL rule, and
-  `design/30`'s section list are fixed by `2026-10-22-acceptance-satisfiable`.
-- Remaining: every documented Web start command still omits `--port` (README:48,
-  AGENTS:48), and no test ties a documented path to the gate that reads it.
+- 2026-10-22: all four symptoms fixed; the contract test is the guard.

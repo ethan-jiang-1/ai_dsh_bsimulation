@@ -70,8 +70,8 @@ averages verdicts.
 ## 7. Decision brief
 
 The final brief has: one-minute summary, decision question, BP basis and fragile
-assumptions, scenario table, D-IDs, panel consensus/dissent, red-team findings,
-risks/triggers, 90-day actions, evidence map, human decision record, open gaps.
+assumptions, scenario table, key judgments, expert panel, red team, risks and
+triggers, 90-day actions, evidence map, human decision record, open gaps.
 
 A good brief answers three questions: what does the conclusion depend on; what
 happens if the key assumption is wrong; what signal says stop/change/double

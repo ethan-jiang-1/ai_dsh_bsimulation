@@ -5,6 +5,9 @@ import { readState } from '../state.mjs';
 
 const LANE_FILES = ['PLAN.md', 'EXECUTE.md', 'VALIDATE.md', 'DISPOSITION.md'];
 
+/** The one candidate-lane path the run manual must document. */
+export const CANDIDATE_PEV_PATH = 'candidates/C*/pev/c/iter-<n>';
+
 /** Numeric iteration suffix; null when the name is not `iter-<n>`. */
 function iterationNumber(name) {
   const match = /^iter-(\d+)$/.exec(name);
@@ -69,7 +72,7 @@ export function checkPev(runDir) {
     errors.push('no PEV lane with iter-* (expected PEV-A or PEV-C)');
   }
   if (state?.run_type === 'decision_review' && state.phase === 'candidates' && candidateLanes === 0) {
-    errors.push('decision_review at candidates needs a candidate PEV-C lane (candidates/<C>/pev/c/iter-<n>)');
+    errors.push(`decision_review at candidates needs a candidate PEV-C lane (${CANDIDATE_PEV_PATH})`);
   }
   return { ok: errors.length === 0, errors };
 }

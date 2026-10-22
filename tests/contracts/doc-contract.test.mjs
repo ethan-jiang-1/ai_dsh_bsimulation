@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { GATES, phaseGates } from '../../packages/bizsim-pack/src/lib/check.mjs';
+import { FINAL_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/final.mjs';
+import { CANDIDATE_PEV_PATH } from '../../packages/bizsim-pack/src/lib/gates/pev.mjs';
 
 const root = path.resolve(new URL('../..', import.meta.url).pathname);
 
@@ -58,4 +60,31 @@ test('the documented advance matrix equals phaseGates', () => {
       );
     }
   }
+});
+
+test('the run manual names the candidate lane the PEV gate scans', () => {
+  const nodes = read('packages/bizsim-pack/workspace/NODES.md');
+  assert.ok(nodes.includes(CANDIDATE_PEV_PATH), `NODES must document ${CANDIDATE_PEV_PATH}`);
+});
+
+test('the design brief list matches the final gate sections', () => {
+  const text = read('docs/design/30-simulation-method.md').toLowerCase().replace(/\s+/g, ' ');
+  for (const section of FINAL_SECTIONS) {
+    assert.ok(text.includes(section.toLowerCase().replace(/\s+/g, ' ')), `docs/design/30 is missing FINAL section: ${section}`);
+  }
+});
+
+test('every documented dev-server command passes a non-3080 port', () => {
+  const files = ['README.md', 'AGENTS.md', 'docs/guides/61-run-playbook.md', 'docs/guides/63-dev-environment.md', 'packages/bizsim-pack/README.md'];
+  let checked = 0;
+  for (const rel of files) {
+    const blocks = read(rel).split('```').filter((_, index) => index % 2 === 1);
+    for (const block of blocks) {
+      if (!block.includes('--profile') || !/--no-open|--port/.test(block)) continue;
+      checked += 1;
+      assert.match(block, /--port \d+/, `${rel} starts a dev server without --port`);
+      assert.doesNotMatch(block, /--port 3080/, `${rel} binds the global GUI port`);
+    }
+  }
+  assert.ok(checked >= 3, `expected at least three documented dev-server commands, found ${checked}`);
 });
