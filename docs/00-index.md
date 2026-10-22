@@ -15,6 +15,7 @@
 | How do I see the real page and a real turn? | `node probes/e2e/session.mjs` ([README](../probes/e2e/README.md)) |
 | How many OpenSpec changes does this issue need? | [`_backlog/methods/issues-to-openspec.md`](../_backlog/methods/issues-to-openspec.md) |
 | Is the intent → contract bridge healthy? | `pnpm openspec:check` |
+| What did the last repo-wide review find? | [fresh-agent sweep](../_backlog/research/2026-10-22-fresh-agent-sweep.md) (review snapshot; grades + landing log) |
 | What "done" means | [evaluation.md](evaluation.md) |
 | Which test proves which requirement? | [spec-trace.md](spec-trace.md) |
 
