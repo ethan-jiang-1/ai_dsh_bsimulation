@@ -1,25 +1,28 @@
-# 61 — Run playbook (P1)
+# 61 — Run playbook (P1/P2)
 
-This page will be the operator path for a real BP run. The P0 framework only
-provides the CLI skeleton.
-
-Planned flow:
+This is the operator path for a fixture or real BP run. The framework is runnable,
+but H1/H2 remain human decisions.
 
 ```sh
-# 1. create a run workspace (install-time scaffold, later)
-# 2. open a Web session in that workspace and select the Lead preset
-# 3. Lead runs H0, basis, simulation, H1
-# 4. Lead runs PEV-A / panel / PEV-C as applicable
-# 5. Lead publishes FINAL with present
+source dev/env.sh
+pnpm bsim init runs/example --bp tests/fixtures/bp/sample.md --type stress_test
+pnpm bsim status runs/example
 ```
 
-CLI skeleton today:
+Open the dev Web GUI on a non-3080 port, choose the `runs/example` workspace, and
+select `BizSim Lead`. The Lead reads `AGENTS.md`, `NODES.md`, `state.json`, and
+`CURRENT.md` from the run bundle.
 
-```sh
-pnpm bsim init ./runs/example --bp ./tests/fixtures/bp/sample.md --type stress_test
-pnpm bsim status ./runs/example
-pnpm bsim check ./runs/example --gate structure
-```
+Flow:
 
-Do not claim a product run until a real Web session has produced a `FINAL.md`
-and `present` has been observed.
+1. H0 framing → `framed`
+2. Basis → `basis`
+3. simulation + red team + panel + PEV-A → `simulated`
+4. H1: finalize / candidates / rerun / stop → `reviewed`
+5. candidates + PEV-C → `validated`
+6. H2 adopt / revise / reject; FINAL + `present` → `closed`
+
+For headless runs, H0/H1/H2 must be operator-supplied and labelled; there is no
+headless HITL answerer yet. Do not claim a product run until a real Web session
+has produced `FINAL.md` and `present` has been observed, and do not treat an
+operator-supplied decision as a real human review.

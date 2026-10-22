@@ -49,3 +49,18 @@ into a second fresh profile:
 - headless `session/follow`: `turn/start` → `system/message` →
   `request/header` → `assistant/message` → `turn/end`
 - assistant: `BIZSIM-L1-OK`
+
+
+## Current tarball re-check (L2c)
+
+After the PEV gate, Basis digest, and PEV-C template changes, the pack was
+repacked and installed into a third fresh profile:
+
+- tarball: 28,167 bytes
+- profile: `bizsim-l2c`
+- `--dump-config`: `preset-lead`, `agent-team`, `tool-agent-team` present
+- headless `session/follow`: `session-<redacted>`
+- `turn/start` → `system/message` → `request/header` → `assistant/message` →
+  `turn/end`
+- assistant: `BIZSIM-L2C-OK`
+- model: `openrouter/deepseek/deepseek-v4.1-flash` (dev fallback)

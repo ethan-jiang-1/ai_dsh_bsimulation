@@ -45,10 +45,13 @@ required (see `docs/decisions.md` D3 and `_backlog/triggers.md` T-001).
 
 ## Known limits
 
-- P0 framework only: no UI, no real-model run, no npm publish.
+- Source-mode: `exports["."]` points at `src/index.js`; no `lib/` build and no
+  npm publish yet.
+- No client UI; the pack appears as the `BizSim Lead` preset and skills.
 - The run template's `FINAL.template.md` is copied, not `FINAL.md`; FINAL is
   created only at closure.
-- `bsim` is a skeleton; its gates are structural, not business judgment.
+- Gates are structural and fail-closed where specified; they do not replace
+  human H1/H2 judgment.
 
 ## Feedback and trace
 

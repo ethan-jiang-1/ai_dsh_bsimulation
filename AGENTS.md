@@ -81,7 +81,8 @@ pnpm --dir vendor/dsh install && bash dev/vendor-build.sh
 
 ## Current status
 
-P0 framework: root skeleton, pinned DSH submodule, pack manifests, Lean presets and
-skills, workspace templates, thin `bsim`, OpenSpec capabilities, `_backlog`
-methods, L0/keyless tests. UI, real-model runs, and npm distribution are later
-rounds.
+P1/P2 hardening: pinned DSH submodule, pack, Lean presets/skills, workspace
+templates, `bsim` state/gates, trace/feedback, isolated dev home, and a dev Web
+GUI. L0/L1/L2-lite and controlled fixture runs have been observed; the Agent
+Team slice has an open H1 PEV adjudication. Client UI, npm/lib release, safe
+sandbox, and real human H1/H2 are later work.

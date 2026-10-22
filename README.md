@@ -4,9 +4,11 @@ A DSH-native plugin that turns a business plan (BP) into a governed what-if
 simulation, an independent expert panel, and a decision brief. Humans keep the
 business decision.
 
-> **Status: P0 framework.** The repo has the DSH host copy, pack skeleton, Lean
-> role presets, workspace templates, thin `bsim` CLI, OpenSpec capability specs,
-> and L0/keyless tests. It is not yet an installed product run.
+> **Status: P1/P2 framework.** The DSH host submodule, pack, Lean role presets,
+> workspace templates, `bsim` CLI, trace/feedback, isolated dev home, and dev Web
+> GUI are in place. Real-model fixture runs have been observed. The Agent Team
+> slice still has an H1 PEV adjudication open; client UI and npm publish are not
+> done.
 
 ## What it does
 
@@ -31,19 +33,23 @@ pnpm test
 pnpm bsim --help
 ```
 
-Full host/client artifacts for client UI or a clean profile install (later
-round) need the vendor tree's own devDependencies:
+Full host/client artifacts (client UI or a clean profile install) need the vendor
+tree's own devDependencies; the build uses the vendored toolchain and native addon:
 
 ```sh
 pnpm --dir vendor/dsh install
 bash dev/vendor-build.sh
 ```
 
-The Web surface is where presets mount:
+The BizSim Web surface is a dev profile. Source `dev/env.sh`, then start it:
 
 ```sh
-pnpm dsh --profile web
+source dev/env.sh
+pnpm dsh --profile bizsim --no-open
 ```
+
+Use a non-3080 dev port; the global GUI and `~/.dsh` are read-only. See
+[guides/63-dev-environment.md](docs/guides/63-dev-environment.md).
 
 ## Layout
 
