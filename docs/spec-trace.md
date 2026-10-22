@@ -51,6 +51,8 @@ is required.
 | run-protocol | Research is one approved, frozen batch | `tests/lib/egress.test.mjs` :: only an exact approved URL is allowed before H1 |
 | run-protocol | Research results are recorded with provenance | `tests/lib/research.test.mjs` :: plan, approve, record, and accept form one auditable batch |
 | simulation-basis | Captured research is a reference-only source until accepted | `tests/lib/research.test.mjs` :: plan, approve, record, and accept form one auditable batch |
+| cockpit | The cockpit reads one host projection | `tests/lib/cockpit.test.mjs` :: the projection names the run, Basis gaps, scenarios, panel, HITL, and FINAL |
+| cockpit | The client tab is read-only and session-local | `tests/contracts/cockpit-client.test.mjs` :: the client bundle registers the cockpit type, body, and title |
 | candidate-plan | Candidate plans declare a level and its minimum rows | `tests/lib/candidate-plan.test.mjs` :: a thin plan, a placeholder owner, and a missing candidate section fail |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/scenario.test.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/scenario.test.mjs` :: derived metrics need a formula and a B-* input |
