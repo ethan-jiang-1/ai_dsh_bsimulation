@@ -48,7 +48,7 @@ bsim init <runDir> --bp <path> --type <type>
 bsim status <runDir>
 bsim check <runDir> --gate <structure|basis|assessment|panel|pev|final|all>
 bsim advance <runDir> --to <phase>
-bsim decide <runDir> --type <frame_run|review_route|candidate_disposition> --option <...>
+bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...>
 bsim session <runDir> --id <sessionId>
 bsim feedback <runDir> --text <text> [--source human|system] [--disposition ...]
 bsim trace <runDir> [--write]

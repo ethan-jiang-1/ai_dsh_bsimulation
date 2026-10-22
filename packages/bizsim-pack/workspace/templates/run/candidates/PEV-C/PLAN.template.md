@@ -1,0 +1,26 @@
+# PEV-C PLAN — <candidate-id> / iter-<n>
+
+## Candidate
+- candidate:
+- decision question:
+- plan artifact:
+- basis digest:
+
+## Claims To Validate
+| claim_id | claim | source | pass condition |
+|---|---|---|---|
+| H-001 |  |  |  |
+
+## Hooks
+| hook_id | what it checks | evidence | pass/fail criterion |
+|---|---|---|---|
+| H-001 |  |  |  |
+
+## Repair Budget
+- max repair rounds: 2
+- current round:
+- escalation owner: human
+
+## Out Of Scope
+- candidate economics not claimed beyond the Basis;
+- no new numbers without `B-*` or a shown formula.

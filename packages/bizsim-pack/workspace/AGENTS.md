@@ -91,7 +91,7 @@ The run-local CLI is `./bin/bsim`; `bsim` in prose below is shorthand for it.
 ./bin/bsim status <this-dir>
 ./bin/bsim check <this-dir> --gate <structure|basis|assessment|panel|pev|final|trace|all|full>
 ./bin/bsim advance <this-dir> --to <phase>
-./bin/bsim decide <this-dir> --type <frame_run|review_route|candidate_disposition> --option <...>
+./bin/bsim decide <this-dir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...>
 ./bin/bsim session <this-dir> --id <sessionId>
 ./bin/bsim feedback <this-dir> --text <text>
 ./bin/bsim trace <this-dir> [--write]

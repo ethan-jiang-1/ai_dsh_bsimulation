@@ -1,0 +1,19 @@
+# PEV-C VALIDATE — <candidate-id> / iter-<n>
+
+validation_verdict: pass | fail
+
+## Hook Results
+| hook_id | result | evidence |
+|---|---|---|
+| H-001 |  |  |
+
+## Findings
+| finding_id | severity | basis_refs | required_action |
+|---|---|---|---|
+
+## Uncovered
+-
+
+## Independence
+- EXECUTE.md was not read.
+- No artifact under validation was modified.

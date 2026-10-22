@@ -12,7 +12,7 @@ Usage:
   bsim status <runDir>
   bsim check <runDir> --gate <${GATES.join('|')}>
   bsim advance <runDir> --to <phase>
-  bsim decide <runDir> --type <frame_run|review_route|candidate_disposition> --option <option> [--candidate <id>] [--note <text>]
+  bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--note <text>]
   bsim session <runDir> --id <sessionId>
   bsim feedback <runDir> --text <text> [--source human|system] [--disposition <state>] [--evidence <ref>]
   bsim trace <runDir> [--write]
