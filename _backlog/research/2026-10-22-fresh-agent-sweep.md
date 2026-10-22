@@ -173,3 +173,21 @@ minimum evidence per the dev loop.
   `2026-10-22-check-failure-no-trace`, archived). Landing used the
   three-commit lifecycle (open → land → archive) this sweep asked for.
   137/137 tests, 9/9 gates.
+- 2026-10-22 (later): **P2 + P3 done** — failure-branch tests (publish ×5,
+  trace-gate negatives, init throws, writeTrace, state validation); 7/9
+  research orphans relinked from evaluation/decisions; stale-phrases guard now
+  scans presets/src/tests; `--events` carries full ISO instants; contracts/
+  split (dev-gate tests moved to `tests/checks/`); CLI scaffolding sunk into
+  helpers (`withHome`, `initViaCli`, `advanceViaCli`), duplicate scenario
+  dropped; e2e model preflight added then demoted to a warning after a real
+  run proved the primary provider carries its own credentials (evidence over
+  assumption); T-002 → fired; superseded-by marker on the first audit;
+  lifecycle wording unified; backlog README lifecycle line disentangled;
+  issues-to-openspec slimmed 295→~250 lines (template by reference, skip_specs
+  single-owner) and now codifies the born-in-git rule; tests/README fixed
+  (tsx line, spec-trace link, snapshots fixture); the weak spec-trace proofs
+  replaced by a real CLI tamper test; panel gate content enforcement via
+  change `2026-10-22-panel-gate-content` (blank brief and content-free
+  verdicts now fail; kill_criteria may stay empty). 155/155 tests, 9/9 gates.
+- Deferred by design: orphan-session discovery (`bsim trace --orphans`) —
+  recorded in the plan; build it when a customer appears.

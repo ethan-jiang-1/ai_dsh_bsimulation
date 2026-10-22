@@ -127,6 +127,11 @@ The script renders `openspec/templates/` and writes `.openspec.yaml`. Do not use
 `Decomposition`, `Change Focus`, `Approval`, or `Routing`, so its output can
 never pass `pnpm openspec:check`.
 
+**The change lives in git from birth.** Commit the filled change directory at
+creation (open), again at landing, and once more at archive — one change per
+commit, never two changes folded into one. A change whose proposal state was
+never committed is unauditable: reviewers see only "born archived".
+
 ```text
 openspec/changes/<change-name>/
   proposal.md
