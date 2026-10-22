@@ -25,6 +25,9 @@ function flag(name, fallback) {
 const port = flag('--port', '3110');
 const token = flag('--token', null);
 const preset = flag('--preset', 'lead');
+const provider = flag('--provider', null);
+const model = flag('--model', null);
+const reasoningEffort = flag('--reasoning-effort', null);
 const existingSession = flag('--session', null);
 const workspacePath = path.resolve(flag('--workspace', 'runs/l1-workspace'));
 const prompt = flag('--prompt', 'This is an L1 smoke. Reply with exactly: BIZSIM-L1-OK. Do not read files, call tools, or ask questions.');
@@ -131,6 +134,18 @@ if (!snapshot) {
   abort.abort();
   await client.close().catch(() => {});
   process.exit(1);
+}
+
+if (provider && model) {
+  await rpc('session/selectModel', {
+    request: {
+      sessionId,
+      provider,
+      model,
+      ...(reasoningEffort ? { reasoningEffort } : {}),
+    },
+  });
+  console.error(`follow-probe: model ${provider}/${model}`);
 }
 
 await rpc('session/prompt', {
