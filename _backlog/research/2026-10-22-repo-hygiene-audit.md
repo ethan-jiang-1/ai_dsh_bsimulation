@@ -398,8 +398,9 @@ humans, weak for an agent triaging a run.
 | 2026-10-22 | P2a gate module split | `check.mjs` 390 → 67 lines with a four-name surface; `src/lib/gates/*.mjs` + `src/lib/md.mjs`; a contract test pins the surface; `pnpm test` 55/55 |
 | 2026-10-22 | P2b run lifecycle split | `run.mjs` replaced by `paths`, `digest`, `init`, `ledger`, `publish`, `trace`; CLI/structure gate/tests import the concept they use; 55/55 |
 | 2026-10-22 | P2c runs audit | `checks/audit/runs.mjs` classifies bundles / invalid states / probe workspaces; live run: 4 bundles (2 valid, 2 invalid), 1 invalid state, 6 workspaces |
+| 2026-10-22 | S3 present record | change archived as `2026-10-22-publish-requires-present`; `bsim publish` requires a `deliverables/presented` event whose path resolves to FINAL; delivery order is close → present → publish; `pnpm test` 60/60 |
 
-Still open: the `present` record at publish, S5 gate names, run-template naming
-(`presence = done` is still false at init), the CLI command if-chain, and the
-fresh Web build blocker.
+Still open: S5 gate names, run-template naming (`presence = done` is still false
+at init), the CLI command if-chain, the fresh Web build blocker, S2
+phase/status semantics, and the product-context duplication.
 

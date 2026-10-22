@@ -57,7 +57,9 @@ bsim publish <runDir>
 
 `check` is read-only. `advance` validates the transition and rewrites
 `state.json` atomically + `CURRENT.md`. `decide` appends a decision row with its
-owner.
+owner. `publish` verifies FINAL + the session log's `deliverables/presented`
+record, then marks `accepted_working_view`; a failure leaves status unchanged and
+appends a FAIL row.
 
 ## Advance gates
 
@@ -79,7 +81,8 @@ the `pev` gate; its roster has no PEV-C lane.
 - BP digest is frozen at `framed`.
 - Basis digest is frozen before `simulated`.
 - No phase skips; no `reviewed -> validated`.
-- `closed` requires `deliverables/FINAL.md` and a `present` record.
+- `bsim publish` requires `deliverables/FINAL.md` and a
+  `deliverables/presented` record naming it in the session log.
 - Every decision row names its owner: `user` for a human checkpoint, `operator`
   for a prepared operator answer. Operator-supplied is not a human review.
 - Agent never hand-edits `state.json`.

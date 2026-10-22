@@ -1,6 +1,6 @@
 ---
 name: deliver
-description: Use when the human has decided to close or adopt and the Lead must produce the decision brief, run final gates, and present.
+description: Use when the human has decided to close or adopt and the Lead must produce the decision brief, run final gates, present, and publish.
 ---
 
 # Deliver
@@ -9,9 +9,12 @@ description: Use when the human has decided to close or adopt and the Lead must 
 2. Write `deliverables/FINAL.md` with these sections:
    one-minute summary; decision question; BP basis and fragile assumptions;
    scenario table; D-IDs; panel consensus/dissent; red-team findings;
-   risks/triggers; 90-day actions; evidence map; human decision record.
+   risks/triggers; 90-day actions; evidence map; human decision record; open gaps.
 3. Every material claim cites B-*, D-*, or an evidence file. No unsourced
    numbers. Every open gap is disclosed.
-4. Run `./bin/bsim check <run> --gate final`, then `./bin/bsim publish <run>`.
-5. Call `present` on `deliverables/FINAL.md`. No present = no delivery.
-6. Do not rewrite state or decisions to make the brief look cleaner.
+4. Run `./bin/bsim check <run> --gate final`, then
+   `./bin/bsim advance <run> --to closed`.
+5. Call `present` on `deliverables/FINAL.md`.
+6. Run `./bin/bsim publish <run>`; it verifies the session log's
+   `deliverables/presented` record for FINAL. No present = no publish.
+7. Do not rewrite state or decisions to make the brief look cleaner.

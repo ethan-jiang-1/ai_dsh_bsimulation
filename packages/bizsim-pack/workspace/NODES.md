@@ -12,7 +12,7 @@ instance**. Missing input means the phase does not start; do not guess.
 | `reviewed` | Lead | Assessment, panel | H1 decision | `candidates` or `closed` |
 | `candidates` | Lead | H1 route, Basis | `candidates/C*/PLAN.md` | `validated` |
 | `validated` | Lead + Validator | Candidate, PEV-C | `pev/c/`, H2 decision | `closed` or `reviewed` |
-| `closed` | Lead | Terminal state | `deliverables/FINAL.md`, `present` | end |
+| `closed` | Lead | Terminal state | `deliverables/FINAL.md`, `present`, publish | end |
 
 ## Per-phase minimum
 
@@ -29,7 +29,7 @@ instance**. Missing input means the phase does not start; do not guess.
 - `candidates`: at least one `C*/PLAN.md` with the required sections.
 - `validated`: `pev/c/` complete; Validator verdict present; H2 decision.
 - `closed`: `FINAL.md` has required sections; `./bin/bsim check --gate final` PASS;
-  `present` observed.
+  `present` observed; `./bin/bsim publish` PASS.
 
 ## Trace and feedback
 

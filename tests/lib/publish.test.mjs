@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { publishRun } from '../../packages/bizsim-pack/src/lib/publish.mjs';
+import { mutateState, readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { attachSession } from '../../packages/bizsim-pack/src/lib/trace.mjs';
+
+const bp = path.resolve('tests/fixtures/bp/sample.md');
+const SESSION = 'session-publish-0001';
+
+function withHome(home, fn) {
+  const previous = process.env.DSH_HOME;
+  if (home === undefined) delete process.env.DSH_HOME;
+  else process.env.DSH_HOME = home;
+  try {
+    return fn();
+  } finally {
+    if (previous === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = previous;
+  }
+}
+
+function freshClosedRun() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-publish-'));
+  const runDir = path.join(root, 'run');
+  initRun({ runDir, bpPath: bp, runType: 'quick_review' });
+  mutateState(runDir, (state) => {
+    state.phase = 'closed';
+  });
+  fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n\nbody\n', 'utf8');
+  attachSession(runDir, SESSION);
+  return runDir;
+}
+
+function writeSession(runDir, events) {
+  const home = path.join(path.dirname(runDir), 'home');
+  const dir = path.join(home, 'sessions', '--test--', SESSION);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'session.v4.jsonl'),
+    `${events.map((event) => JSON.stringify(event)).join('\n')}\n`,
+    'utf8',
+  );
+  return home;
+}
+
+function presentEvent(file) {
+  return { type: 'deliverables/presented', data: { files: [{ path: file, description: 'brief' }] } };
+}
+
+function checkLog(runDir) {
+  return fs.readFileSync(path.join(runDir, 'logs/checks.md'), 'utf8');
+}
+
+test('publishing requires a present record for FINAL', () => {
+  const runDir = freshClosedRun();
+  const home = writeSession(runDir, [presentEvent(path.join(runDir, 'deliverables/FINAL.md'))]);
+  const state = withHome(home, () => publishRun(runDir));
+  assert.equal(state.status, 'accepted_working_view');
+  assert.match(checkLog(runDir), /\| publish \| PASS \|/);
+});
+
+test('a log without a present record fails and keeps status', () => {
+  const runDir = freshClosedRun();
+  const before = readState(runDir).status;
+  const home = writeSession(runDir, []);
+  assert.throws(() => withHome(home, () => publishRun(runDir)), /present/);
+  assert.equal(readState(runDir).status, before);
+  assert.match(checkLog(runDir), /\| publish \| FAIL \|/);
+});
+
+test('a present record for another file does not satisfy publish', () => {
+  const runDir = freshClosedRun();
+  const other = path.join(runDir, 'deliverables/OTHER.md');
+  const home = writeSession(runDir, [presentEvent(other)]);
+  assert.throws(() => withHome(home, () => publishRun(runDir)), /present/);
+});
+
+test('an unset DSH_HOME fails with an actionable message', () => {
+  const runDir = freshClosedRun();
+  const before = readState(runDir).status;
+  assert.throws(
+    () => withHome(undefined, () => publishRun(runDir)),
+    /DSH_HOME/,
+  );
+  assert.equal(readState(runDir).status, before);
+});

@@ -45,7 +45,7 @@ intake -> framed -> basis -> simulated -> reviewed -> closed
 - `reviewed`: H1 route chosen.
 - `candidates`: optional candidate plans.
 - `validated`: PEV-C complete.
-- `closed`: FINAL published and presented.
+- `closed`: FINAL written, presented, and published.
 
 ## Human checkpoints
 
@@ -62,6 +62,8 @@ gaps become assumptions, branches, or backlog.
 - The BP digest is frozen at `framed`; the Basis digest is frozen before
   `simulated`.
 - `FINAL.md` exists only in `closed` and only after a human decision.
+  `./bin/bsim publish` then verifies the session log's `deliverables/presented`
+  record for FINAL; call `present` before publish.
 
 ## Evidence rules
 
@@ -78,7 +80,8 @@ gaps become assumptions, branches, or backlog.
   `./bin/bsim session <this-dir> --id <sessionId>`.
 - `human/FEEDBACK.md` is the curated feedback ledger. Append with
   `./bin/bsim feedback <this-dir> --text "..." --source human|system`.
-- `logs/checks.md` is the product gate audit. `./bin/bsim advance` writes it.
+- `logs/checks.md` is the product gate audit. `./bin/bsim advance` and
+  `./bin/bsim publish` write it.
 - `journal.md` is the human-readable run diary; keep it short and curated.
 - `TRACE.md` is derived: `./bin/bsim trace <this-dir> --write`. It is never authority.
 - A feedback item that changes behavior gets a `_backlog` card and a red test

@@ -18,7 +18,7 @@ The run bundle stores only **pointers and curation**:
 | `logs/checks.md` | product gate audit (append-only) | `bsim advance` |
 | `journal.md` | human-readable run diary | agents |
 | `TRACE.md` | **derived** projection; never authority | `bsim trace --write` (needs `DSH_HOME` to resolve the log path) |
-| `deliverables/FINAL.md` | terminal deliverable | Lead, then `present` |
+| `deliverables/FINAL.md` | terminal deliverable | Lead, then `present`; `bsim publish` verifies the presented record |
 
 ## Feedback rows
 
