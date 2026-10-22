@@ -20,6 +20,13 @@ export function templateDir() {
   return path.join(packRoot(), 'workspace/templates/run');
 }
 
+/** Canonical digest for the frozen Basis pair. */
+export function basisDigest(runDir) {
+  const text = fs.readFileSync(path.join(runDir, 'basis/BASIS.md'), 'utf8');
+  const json = fs.readFileSync(path.join(runDir, 'basis/basis.json'), 'utf8');
+  return sha256(`${text}\n${json}\n`);
+}
+
 export function isDirEmpty(dir) {
   if (!fs.existsSync(dir)) return true;
   return fs.readdirSync(dir).length === 0;

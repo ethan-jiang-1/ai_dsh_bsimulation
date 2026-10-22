@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readState, sha256 } from './state.mjs';
 import { findSessionLog, summarizeSessionLog } from './session-log.mjs';
+import { basisDigest } from './run.mjs';
 
 function exists(p) {
   return fs.existsSync(p);
@@ -62,6 +63,18 @@ export function checkStructure(runDir) {
     const final = path.join(runDir, 'deliverables/FINAL.md');
     if (exists(final) && state.phase !== 'closed') {
       errors.push('deliverables/FINAL.md exists before closed');
+    }
+    const frozenPhases = ['simulated', 'reviewed', 'candidates', 'validated', 'closed'];
+    if (frozenPhases.includes(state.phase)) {
+      const basis = path.join(runDir, 'basis/BASIS.md');
+      const json = path.join(runDir, 'basis/basis.json');
+      if (!exists(basis) || !exists(json)) {
+        errors.push('Basis files missing after freeze');
+      } else if (!state.basis_digest) {
+        errors.push('basis_digest missing after simulated');
+      } else if (basisDigest(runDir) !== state.basis_digest) {
+        errors.push('Basis changed after freeze (basis_digest mismatch)');
+      }
     }
   }
   return { ok: errors.length === 0, errors };

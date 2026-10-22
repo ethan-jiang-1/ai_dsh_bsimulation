@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { initRun } from '../../packages/bizsim-pack/src/lib/run.mjs';
+import { basisDigest, initRun } from '../../packages/bizsim-pack/src/lib/run.mjs';
 import { checkStructure, checkBasis, checkAssessment, checkFinal, runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
+import { mutateState, readState, writeCurrent } from '../../packages/bizsim-pack/src/lib/state.mjs';
 
 const bp = path.resolve('tests/fixtures/bp/sample.md');
 
@@ -78,4 +79,32 @@ test('pev gate fails when no lane has an iteration', () => {
   const runDir = freshRun();
   const result = runGate(runDir, 'pev');
   assert.equal(result.ok, false);
+});
+
+
+test('structure gate rejects a Basis changed after freeze', () => {
+  const runDir = freshRun();
+  const digest = basisDigest(runDir);
+  mutateState(runDir, (state) => {
+    state.phase = 'simulated';
+    state.basis_digest = digest;
+  });
+  writeCurrent(runDir, readState(runDir));
+  assert.equal(checkStructure(runDir).ok, true, checkStructure(runDir).errors.join('; '));
+  fs.appendFileSync(path.join(runDir, 'basis/BASIS.md'), '\nchanged\n');
+  const result = checkStructure(runDir);
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /basis_digest|changed after freeze/i);
+});
+
+test('structure gate rejects a missing basis_digest after simulated', () => {
+  const runDir = freshRun();
+  mutateState(runDir, (state) => {
+    state.phase = 'simulated';
+    state.basis_digest = null;
+  });
+  writeCurrent(runDir, readState(runDir));
+  const result = checkStructure(runDir);
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /basis_digest missing/);
 });
