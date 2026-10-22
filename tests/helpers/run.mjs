@@ -100,6 +100,26 @@ export function writeFinal(runDir, { sections = FINAL_SECTIONS, body = 'Cited B-
 
 export function writePanel(runDir, verdicts = [0, 1, 2]) {
   fs.writeFileSync(path.join(runDir, 'panel/PANEL.md'), '# PANEL\n\nConsensus: conditional. Dissent: ops.\n', 'utf8');
+  // A valid panel includes a filled brief; the init scaffold is blank by
+  // design and must not pass the panel gate.
+  fs.writeFileSync(
+    path.join(runDir, 'panel/brief.md'),
+    [
+      '# Panel brief (frozen)',
+      '',
+      '- Run: fixture-run',
+      '- Decision question: does the plan hold?',
+      '- Basis summary (B-* refs): B-001 seats at 120',
+      '- Scenario table (S-* refs): base, upside',
+      '- Red-team summary: churn understated',
+      '- Questions for every panelist: what kills this?',
+      '- Lens: cfo / cmo / ops',
+      '- Allowed files: BASIS.md, SCENARIOS.md',
+      '- Output path: `panel/verdicts/<lens>.json`',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
   for (const lens of ['cfo', 'cmo', 'ops', 'cdo', 'legal'].slice(0, verdicts.length)) {
     fs.writeFileSync(
       path.join(runDir, `panel/verdicts/${lens}.json`),

@@ -58,6 +58,28 @@ function writePanel(runDir, verdicts) {
   });
 }
 
+/** Overwrite the scaffold brief with a filled one (the template's own fields). */
+function writeFilledBrief(runDir) {
+  fs.writeFileSync(
+    path.join(runDir, 'panel/brief.md'),
+    [
+      '# Panel brief (frozen)',
+      '',
+      '- Run: sample-1',
+      '- Decision question: price the second year?',
+      '- Basis summary (B-* refs): B-001 seats at 120',
+      '- Scenario table (S-* refs): base, upside',
+      '- Red-team summary: churn understated',
+      '- Questions for every panelist: what kills this?',
+      '- Lens: cfo / cmo / ops',
+      '- Allowed files: BASIS.md, SCENARIOS.md',
+      '- Output path: `panel/verdicts/<lens>.json`',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+}
+
 test('final gate requires the open gaps section', () => {
   const runDir = freshRun();
   appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' });
@@ -74,6 +96,7 @@ test('final gate requires the open gaps section', () => {
 
 test('panel gate requires top strengths and must-answer questions', () => {
   const runDir = freshRun();
+  writeFilledBrief(runDir);
   writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()]);
   assert.equal(runGate(runDir, 'panel').ok, true);
 
@@ -103,9 +126,42 @@ test('final gate rejects an empty evidence map', () => {
 
 test('panel gate fails when the rubric is removed', () => {
   const runDir = freshRun();
+  writeFilledBrief(runDir);
   writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()]);
   fs.rmSync(path.join(runDir, 'panel/RUBRIC.md'));
   const result = runGate(runDir, 'panel');
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /panel\/RUBRIC\.md/);
+});
+
+test('panel gate rejects the untouched scaffold brief', () => {
+  const runDir = freshRun();
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()]);
+  const scaffold = runGate(runDir, 'panel');
+  assert.equal(scaffold.ok, false, 'a brief nobody filled must not pass');
+  assert.match(scaffold.errors.join('; '), /brief\.md.*Run/);
+
+  writeFilledBrief(runDir);
+  const filled = runGate(runDir, 'panel');
+  assert.equal(filled.ok, true, filled.errors.join('; '));
+});
+
+test('panel gate rejects content-free verdicts', () => {
+  const runDir = freshRun();
+  writeFilledBrief(runDir);
+  writePanel(runDir, [writtenVerdict(), writtenVerdict({ top_strengths: [], basis_refs: [] }), writtenVerdict()]);
+  const hollow = runGate(runDir, 'panel');
+  assert.equal(hollow.ok, false, 'keys without content must not pass');
+  assert.match(hollow.errors.join('; '), /cmo\.json: top_strengths/);
+  assert.match(hollow.errors.join('; '), /cmo\.json: basis_refs/);
+
+  writePanel(runDir, [writtenVerdict(), writtenVerdict({ verdict: '', confidence: 'high' }), writtenVerdict()]);
+  const untyped = runGate(runDir, 'panel');
+  assert.equal(untyped.ok, false);
+  assert.match(untyped.errors.join('; '), /cmo\.json: verdict/);
+  assert.match(untyped.errors.join('; '), /cmo\.json: confidence/);
+
+  writePanel(runDir, [writtenVerdict(), writtenVerdict({ kill_criteria: [] }), writtenVerdict()]);
+  const noKill = runGate(runDir, 'panel');
+  assert.equal(noKill.ok, true, 'an empty kill_criteria is honest, not hollow');
 });
