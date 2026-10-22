@@ -81,8 +81,9 @@ gaps become assumptions, branches, or backlog.
   `./bin/bsim session <this-dir> --id <sessionId>`.
 - `human/FEEDBACK.md` is the curated feedback ledger. Append with
   `./bin/bsim feedback <this-dir> --text "..." --source human|system`.
-- `logs/checks.md` is the product gate audit. `./bin/bsim advance` and
-  `./bin/bsim publish` write it.
+- `logs/checks.md` is the product gate audit. `./bin/bsim init`, `advance`, and
+  `publish` write it; a failing `./bin/bsim check` appends one FAIL row
+  (`check:<gate>`), a pass appends nothing.
 - `journal.md` is the human-readable run diary; keep it short and curated.
 - `TRACE.md` is derived: `./bin/bsim trace <this-dir> --write`. It is never authority.
 - A feedback item that changes behavior gets a `_backlog` card and a red test

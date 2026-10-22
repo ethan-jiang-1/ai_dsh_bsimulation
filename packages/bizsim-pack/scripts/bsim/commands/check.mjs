@@ -1,5 +1,6 @@
 import { allowFlags, requireDir } from '../args.mjs';
 import { GATES, runGate } from '../../../src/lib/check.mjs';
+import { appendCheckLog } from '../../../src/lib/ledger.mjs';
 
 export const check = {
   usage: `bsim check <runDir> --gate <${GATES.join('|')}>`,
@@ -17,6 +18,9 @@ export const check = {
     }
     process.stdout.write(`FAIL ${gate}\n`);
     for (const error of result.errors) process.stdout.write(`  - ${error}\n`);
+    // A failed inspection is a symptom the bundle must remember; a pass adds
+    // nothing that advance will not re-evaluate. Never writes state.
+    appendCheckLog(runDir, `check:${gate}`, false, result.errors.join('; '));
     return 1;
   },
 };

@@ -17,7 +17,7 @@ The run bundle stores only **pointers and curation**:
 |---|---|---|
 | `state.json#session_id` | links the run to its DSH session | `bsim session` |
 | `human/FEEDBACK.md` | curated human/system feedback rows | `bsim feedback` |
-| `logs/checks.md` | product gate audit (append-only) | `bsim advance` |
+| `logs/checks.md` | product gate audit (append-only) | `bsim init`/`advance`/`publish`; a failing `bsim check` |
 | `journal.md` | human-readable run diary | agents |
 | `TRACE.md` | **derived** projection; never authority | `bsim trace --write` (needs `DSH_HOME` to resolve the log path) |
 | `deliverables/FINAL.md` | terminal deliverable | Lead, then `present`; `bsim publish` verifies the presented record |

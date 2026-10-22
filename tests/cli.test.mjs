@@ -57,6 +57,24 @@ test('check --gate all on a blank run reports FAIL', () => {
   assert.match(result.stdout, /basis|assessment|scenario/);
 });
 
+test('a failing check appends an audit row and touches no state; a pass stays silent', () => {
+  const runDir = tempRun();
+  const before = {
+    state: fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'),
+    current: fs.readFileSync(path.join(runDir, 'CURRENT.md'), 'utf8'),
+  };
+  const failed = bsim(['check', runDir, '--gate', 'panel']);
+  assert.equal(failed.status, 1);
+  const checks = fs.readFileSync(path.join(runDir, 'logs/checks.md'), 'utf8');
+  assert.match(checks, /\| check:panel \| FAIL \|/);
+  assert.equal(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), before.state);
+  assert.equal(fs.readFileSync(path.join(runDir, 'CURRENT.md'), 'utf8'), before.current);
+
+  const passed = bsim(['check', runDir, '--gate', 'structure']);
+  assert.equal(passed.status, 0);
+  assert.equal(fs.readFileSync(path.join(runDir, 'logs/checks.md'), 'utf8'), checks, 'a passing check appends nothing');
+});
+
 test('advance blocks a blank Basis, then accepts a filled run', () => {
   const runDir = tempRun();
   assert.equal(readState(runDir).phase, 'intake');

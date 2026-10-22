@@ -75,7 +75,10 @@ bsim publish <runDir>
 
 `--gate` is required. `all` and `full` evaluate every gate (a maximal audit), not
 the phase set; a `quick_review` therefore reports `panel` and `trace` as not met
-by design. `check` is read-only. `advance` validates the transition and rewrites
+by design. `check` never writes `state.json` or `CURRENT.md`; a failing `check`
+appends one FAIL row to `logs/checks.md` under `check:<gate>` (a pass appends
+nothing). `logs/checks.md` is append-only and is written by `init`, `advance`,
+`publish`, and a failing `check`. `advance` validates the transition and rewrites
 `state.json` atomically + `CURRENT.md`. `decide` appends a decision row with its
 owner. `publish` verifies FINAL + the session log's `deliverables/presented`
 record, then marks `accepted_working_view`; a failure leaves status unchanged and
