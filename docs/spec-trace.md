@@ -48,6 +48,9 @@ is required.
 | run-protocol | A block is a human-routed control state | `tests/lib/failure-rerun.test.mjs` :: only a human block_disposition changes the blocked status |
 | run-protocol | A rerun is a material iteration | `tests/lib/failure-rerun.test.mjs` :: rerun archives evidence, increments the iteration, and returns to basis |
 | run-protocol | Feedback carries a finite route | `tests/lib/failure-rerun.test.mjs` :: feedback routes are finite |
+| run-protocol | Research is one approved, frozen batch | `tests/lib/egress.test.mjs` :: only an exact approved URL is allowed before H1 |
+| run-protocol | Research results are recorded with provenance | `tests/lib/research.test.mjs` :: plan, approve, record, and accept form one auditable batch |
+| simulation-basis | Captured research is a reference-only source until accepted | `tests/lib/research.test.mjs` :: plan, approve, record, and accept form one auditable batch |
 | candidate-plan | Candidate plans declare a level and its minimum rows | `tests/lib/candidate-plan.test.mjs` :: a thin plan, a placeholder owner, and a missing candidate section fail |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/scenario.test.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/scenario.test.mjs` :: derived metrics need a formula and a B-* input |
