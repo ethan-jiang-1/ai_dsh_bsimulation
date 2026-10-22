@@ -1,5 +1,7 @@
 # 00-index — where each fact lives
 
+> Read when: you need to know where a fact lives; start here after AGENTS.
+
 ## Read first
 
 | Question | Read |

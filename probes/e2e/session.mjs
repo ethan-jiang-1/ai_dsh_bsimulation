@@ -17,6 +17,7 @@ import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
+import { readEvents, resolveSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const flag = (name, fallback) => {
@@ -63,6 +64,35 @@ function spawnGroup(command, args, options) {
   child.stdout.setEncoding('utf8');
   child.stderr.setEncoding('utf8');
   return child;
+}
+
+/** Newest session directory created after `since`, read with the product reader. */
+function newestSession(dshHome, since) {
+  const root = path.join(dshHome, 'sessions');
+  if (!fs.existsSync(root)) return null;
+  let best = null;
+  for (const group of fs.readdirSync(root)) {
+    const groupDir = path.join(root, group);
+    if (!fs.statSync(groupDir).isDirectory()) continue;
+    for (const id of fs.readdirSync(groupDir)) {
+      const dir = path.join(groupDir, id);
+      const stat = fs.statSync(dir);
+      if (stat.mtimeMs < since) continue;
+      if (!best || stat.mtimeMs > best.mtimeMs) best = { id, dir, mtimeMs: stat.mtimeMs };
+    }
+  }
+  if (!best) return null;
+  const log = resolveSessionLog(best.dir);
+  if (!log) return null;
+  const events = readEvents(log);
+  const header = events.find((event) => event.type === 'session') ?? {};
+  return {
+    id: best.id,
+    cwd: typeof header.cwd === 'string' ? header.cwd : null,
+    events: events.length,
+    turns: events.filter((event) => event.type === 'turn/end').length,
+    toolErrors: events.filter((event) => event.type === 'tool/result' && event.data?.message?.isError === true).length,
+  };
 }
 
 function stop(child) {
@@ -182,6 +212,7 @@ try {
 
   const usageCount = (value) => (String(value).match(/Usage \d+(\.\d+)?K? tok/g) ?? []).length;
   let attempt = 0;
+  let sentAt = 0;
   let text = '';
   let failureText = null;
   for (;;) {
@@ -192,6 +223,7 @@ try {
     const enabled = await evaluate(`!document.querySelector('button[aria-label="Send message"]').disabled`);
     if (!enabled) throw new Error('send button stayed disabled after typing');
     const usageBefore = usageCount(await evaluate(`document.body.innerText`));
+    sentAt = Date.now();
     await evaluate(`document.querySelector('button[aria-label="Send message"]').click()`);
 
     const turnStart = Date.now();
@@ -229,8 +261,22 @@ try {
   report.answer = expect;
   report.turnState = /Completed in/.test(text) ? 'completed' : 'unknown';
   report.elapsedMs = Date.now() - started;
-  report.ok = true;
   report.consoleErrors = exceptions;
+
+  // Join the page to the trace: the session the page just used must be the one
+  // the dev home recorded, and its cwd must match the workspace chip.
+  const session = newestSession(dshHome, sentAt - 2000);
+  report.session = session;
+  if (!session) {
+    report.provenance = 'no session log found for this turn';
+    throw new Error('page reported a completed turn but no session log matched; check DSH_HOME');
+  }
+  if (session.cwd && report.workspace && path.basename(session.cwd) !== report.workspace) {
+    report.provenance = `mismatch: page workspace ${report.workspace}, session cwd ${session.cwd}`;
+    throw new Error(report.provenance);
+  }
+  report.provenance = 'page workspace == session cwd';
+  report.ok = true;
 
   const shot = await send('Page.captureScreenshot', { format: 'png' });
   fs.writeFileSync(out, Buffer.from(shot.data, 'base64'));

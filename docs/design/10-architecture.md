@@ -1,5 +1,7 @@
 # 10 — Architecture: DSH-first
 
+> Read when: you need the layering, the vendor strategy, or the non-goals.
+
 **DSH is the skeleton.** The product is a bundle + presets + skills + a run
 workspace + a thin CLI. It is not a second runtime.
 
@@ -14,7 +16,7 @@ DSH host: session / tools / agent-team / ask-user / present / client slots
 │  cordis.patch.yml   host-shared rows               │
 │  presets/<role>/    persona + skills + tool face   │
 │  workspace/         run manual + templates         │
-│  src/lib/           pure state/check/calc logic    │
+│  src/lib/           pure state / check logic       │
 │  scripts/bsim/      product CLI                    │
 └───────┬────────────────────────────────────────────┘
         │ session cwd

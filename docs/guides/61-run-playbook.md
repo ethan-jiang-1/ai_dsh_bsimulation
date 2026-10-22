@@ -1,5 +1,7 @@
 # 61 — Run playbook (P1/P2)
 
+> Read when: you are operating a run from intake to publish.
+
 This is the operator path for a fixture or real BP run. The framework is runnable,
 but H1/H2 remain human decisions.
 

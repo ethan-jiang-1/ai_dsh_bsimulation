@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendJournal } from './ledger.mjs';
-import { describeSessionLookup, summarizeSessionLog } from './session-log.mjs';
+import { describeSessionLookup, sessionTimeline, summarizeSessionLog } from './session-log.mjs';
 import { mutateState, readState } from './state.mjs';
 
 /** Link a run bundle to the DSH session that executed it. */
@@ -58,6 +58,8 @@ export function traceFacts(runDir) {
       eventCount: summary.eventCount,
       skippedLines: summary.skippedLines,
       counts: summary.counts,
+      lastAssistant: summary.lastAssistant,
+      lastError: summary.lastError,
       agentPreset: summary.agentPreset,
       cwd: summary.cwd,
       turnEnded: summary.turnEnded,
@@ -102,6 +104,8 @@ export function traceRun(runDir) {
             `- aborted turns: ${summary.counts.aborted}`,
             `- permission events: ${summary.counts.permissions}`,
             `- team members: ${summary.counts.teamMembers}`,
+            `- last assistant: ${summary.lastAssistant || 'none'}`,
+            `- last tool error: ${summary.lastError || 'none'}`,
             '',
             summary.counts.toolErrors + summary.counts.aborted > 0
               ? '> A symptom count is non-zero: read the raw log before trusting a green phase.'
@@ -129,6 +133,17 @@ export function traceRun(runDir) {
     '',
   ];
   return sections.join('\n');
+}
+
+/** Timeline rows from the run's session log; [] when there is no readable log. */
+export function traceEvents(runDir, options = {}) {
+  const { lookup } = traceFacts(runDir);
+  if (!lookup?.log) return [];
+  try {
+    return sessionTimeline(lookup.log, options);
+  } catch {
+    return [];
+  }
 }
 
 export function writeTrace(runDir) {

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { readEvents, readSessionText, summarizeSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { readEvents, readSessionText, sessionTimeline, summarizeSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.mjs';
 
 const events = [
   { type: 'session', agentPreset: 'lead' },
@@ -63,4 +63,36 @@ test('summarizes execution symptoms and reports skipped lines', () => {
   assert.equal(summary.counts.permissions, 1);
   assert.equal(summary.counts.turns, 2);
   assert.equal(summary.cwd, '/tmp/run');
+});
+
+test('summaries keep the last assistant text and the last tool error', () => {
+  const file = tempFile('session.v4.jsonl');
+  const events = [
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'first' }] } } },
+    { type: 'tool/result', data: { message: { isError: true, content: [{ type: 'text', text: 'file not found: x.md' }] } } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'second' }] } } },
+  ];
+  fs.writeFileSync(file, `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+  const summary = summarizeSessionLog(file);
+  assert.equal(summary.lastAssistant, 'second');
+  assert.match(summary.lastError, /file not found/);
+  assert.equal(summary.counts.toolErrors, 1);
+});
+
+test('sessionTimeline keeps the symptom rows and tags tool errors', () => {
+  const file = tempFile('session.v4.jsonl');
+  const events = [
+    { type: 'session', cwd: '/tmp/run' },
+    { type: 'turn/start' },
+    { type: 'tool/call', data: { message: { name: 'read_file' } } },
+    { type: 'tool/result', data: { message: { isError: true, content: [{ type: 'text', text: 'no such file' }] } } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'Giving up.' }] } } },
+    { type: 'turn/end' },
+    { type: 'step/start' },
+  ];
+  fs.writeFileSync(file, `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+  const rows = sessionTimeline(file);
+  assert.deepEqual(rows.map((row) => row.type), ['session', 'turn/start', 'tool/call', 'tool/result', 'assistant/message', 'turn/end']);
+  assert.match(rows.find((row) => row.type === 'tool/result').detail, /^ERROR no such file/);
+  assert.match(rows.find((row) => row.type === 'tool/call').detail, /read_file/);
 });

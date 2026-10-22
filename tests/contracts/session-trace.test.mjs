@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { summarizeSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { BP, ROOT, at } from '../helpers/paths.mjs';
 
-const fixture = path.resolve('snapshots/session/lead-l1.v1.jsonl');
+const fixture = at('snapshots/session/lead-l1.v1.jsonl');
 
 test('session trace fixture exposes preset, persona, tool face, assistant, turn end', () => {
   const summary = summarizeSessionLog(fixture);

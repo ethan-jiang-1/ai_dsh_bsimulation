@@ -1,5 +1,7 @@
 # 50 — Run state and `bsim`
 
+> Read when: you are changing phases, gates, or `bsim` state.
+
 `runs/<slug>/state.json` is the only mutable product state. Only `bsim` writes
 it. `CURRENT.md` is derived; `decisions/DECISIONS.md` is append-only.
 

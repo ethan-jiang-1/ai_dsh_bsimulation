@@ -29,8 +29,13 @@ Prerequisites, and why each one bites:
   turn fails with `working-directory: directory does not exist`; the probe
   creates the path and retries once.
 
+The report also **joins the page to the trace**: it finds the newest session
+directory in the dev home, reads it with the product reader, and fails when the
+session's `cwd` does not match the workspace chip on the page. It prints the
+session id, event count, turns, and tool errors.
+
 What it proves: the page mounts, the composer accepts input, the send path works,
-a model turn completes, and the answer is on screen. What it does not prove:
-answer quality, a fresh-clone build, or a human review. A run that ends in a
-page-level failure is still evidence: the report carries the failure text and a
-screenshot.
+a model turn completes, the answer is on screen, and the page turn belongs to a
+real session log. What it does not prove: answer quality, a fresh-clone build, or
+a human review. A run that ends in a page-level failure is still evidence: the
+report carries the failure text and a screenshot.

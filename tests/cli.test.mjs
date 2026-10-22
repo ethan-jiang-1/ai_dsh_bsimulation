@@ -184,6 +184,11 @@ test('session link, feedback, trace, and the trace gate are wired', () => {
   assert.equal(parsed.summary.counts.turns, 1);
   assert.equal(parsed.summary.agentPreset, 'lead');
 
+  const timeline = bsim(['trace', runDir, '--events'], { DSH_HOME: home });
+  assert.equal(timeline.status, 0, timeline.stderr);
+  assert.match(timeline.stdout, /assistant\/message/);
+  assert.match(timeline.stdout, /turn\/end/);
+
   const emptyHome = bsim(['check', runDir, '--gate', 'trace'], { DSH_HOME: path.join(path.dirname(runDir), 'empty-home') });
   assert.equal(emptyHome.status, 1);
   assert.match(emptyHome.stdout, /FAIL trace/);

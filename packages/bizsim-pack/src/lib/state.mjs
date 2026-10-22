@@ -24,7 +24,7 @@ export const TRANSITIONS = {
   closed: [],
 };
 
-export const RUN_TYPES = ['quick_review', 'stress_test', 'decision_review'];
+const RUN_TYPES = ['quick_review', 'stress_test', 'decision_review'];
 
 export const STATUSES = [
   'draft_by_agent',
@@ -67,7 +67,7 @@ export function newState({ runId, runType, bpSha256, now = nowIso() }) {
   };
 }
 
-export function statePath(runDir) {
+function statePath(runDir) {
   return path.join(runDir, 'state.json');
 }
 

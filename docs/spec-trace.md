@@ -1,5 +1,7 @@
 # Spec trace — one proof per requirement
 
+> Read when: you need the test or human review that proves a requirement.
+
 `tests/contracts/spec-trace.test.mjs` keeps this table honest: every requirement
 in `openspec/specs/` must have exactly one row, and the named proof must exist.
 A `human:` entry is a declared judgment that no keyless test can make; the reason

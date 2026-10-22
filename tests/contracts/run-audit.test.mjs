@@ -5,8 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { auditRuns } from '../../checks/audit/runs.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { BP, ROOT, at } from '../helpers/paths.mjs';
 
-const bp = path.resolve('tests/fixtures/bp/sample.md');
+const bp = BP;
 
 test('run audit separates bundles, invalid state, and probe workspaces', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-audit-'));

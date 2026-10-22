@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const ANSWERS_FILE = 'human/ANSWERS.json';
+const ANSWERS_FILE = 'human/ANSWERS.json';
 
 function isRecord(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -52,7 +52,7 @@ export function readOperatorAnswerBatch(runDir, questions) {
 
 
 /** Read the phase from the run state; null when absent or invalid. */
-export function readRunPhase(runDir) {
+function readRunPhase(runDir) {
   try {
     const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
     return typeof state.phase === 'string' ? state.phase : null;

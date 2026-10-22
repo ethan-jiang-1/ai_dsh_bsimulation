@@ -1,5 +1,7 @@
 # 60 — Dev loop
 
+> Read when: you are about to change code, tests, or docs.
+
 ## Inner loop
 
 ```text
@@ -58,10 +60,17 @@ compensates for a red one.
 - docs updated to now;
 - decision entry added or linked;
 - tests/gates actually run (not "should pass");
-- `pnpm verify` + `pnpm test` green.
+- `pnpm verify` + `pnpm test` green; `pnpm test:coverage` above its floor when
+  you touched library code.
 
 ## Feedback → test → trace
 
 Observe → record a card → red test → fix → link the session → derived trace. The
 artifact names, writers, and which one is authority live in
 [70-feedback-and-traces](../design/70-feedback-and-traces.md).
+
+## See also
+
+- Where facts live: [00-index](../00-index.md)
+- The bridge procedure: [issues-to-openspec](../../_backlog/methods/issues-to-openspec.md)
+- Acceptance faces: [evaluation](../evaluation.md)

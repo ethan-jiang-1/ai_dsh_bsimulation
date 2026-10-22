@@ -1,5 +1,7 @@
 # 62 — Plugin authoring
 
+> Read when: you are adding bundle rows, presets, or skills.
+
 ## Package chain
 
 ```text

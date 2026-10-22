@@ -6,8 +6,9 @@ import path from 'node:path';
 import * as gateModule from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { GATES, phaseGates, runGate, runGates } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { BP } from '../helpers/paths.mjs';
 
-const bp = path.resolve('tests/fixtures/bp/sample.md');
+const bp = BP;
 
 test('the gate module exposes four names, not eight check functions', () => {
   assert.deepEqual(Object.keys(gateModule).sort(), ['GATES', 'phaseGates', 'runGate', 'runGates']);
@@ -54,4 +55,14 @@ test('an unknown gate is an error, not a silent pass', () => {
   const runDir = path.join(root, 'run');
   initRun({ runDir, bpPath: bp, runType: 'quick_review' });
   assert.throws(() => runGate(runDir, 'nope'), /unknown gate/);
+});
+
+test('runGates expands an all entry instead of nesting it', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-gates-'));
+  const runDir = path.join(root, 'run');
+  initRun({ runDir, bpPath: bp, runType: 'quick_review' });
+  const result = runGates(runDir, ['all']);
+  assert.equal(result.parts.length, 8);
+  assert.equal(result.parts.some((part) => part.name === 'all'), false);
+  assert.equal(result.parts.find((part) => part.name === 'structure').ok, true);
 });

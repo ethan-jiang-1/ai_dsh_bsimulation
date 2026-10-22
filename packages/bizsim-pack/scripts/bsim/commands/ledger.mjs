@@ -1,6 +1,6 @@
 import { allowFlags, optionalText, requireDir, requireText, statusOf } from '../args.mjs';
 import { appendDecision, appendFeedback } from '../../../src/lib/ledger.mjs';
-import { attachSession, traceFacts, traceRun, writeTrace } from '../../../src/lib/trace.mjs';
+import { attachSession, traceEvents, traceFacts, traceRun, writeTrace } from '../../../src/lib/trace.mjs';
 
 export const decide = {
   usage: 'bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--owner human|operator] [--note <text>]',
@@ -44,11 +44,18 @@ export const feedback = {
 };
 
 export const trace = {
-  usage: 'bsim trace <runDir> [--write] [--json]',
+  usage: 'bsim trace <runDir> [--write] [--json] [--events] [--tail <n>]',
   run({ positional, flags }) {
-    allowFlags(flags, ['write', 'json']);
+    allowFlags(flags, ['write', 'json', 'events', 'tail']);
     const runDir = requireDir(positional[1]);
-    if (flags.write) {
+    if (flags.events) {
+      const rows = traceEvents(runDir, { limit: Number(flags.tail ?? 50) });
+      if (rows.length === 0) process.stdout.write('no session log to replay\n');
+      for (const row of rows) {
+        const when = row.time ? new Date(row.time).toISOString().slice(11, 19) : '--:--:--';
+        process.stdout.write(`${when} ${row.type.padEnd(18)} ${row.detail}\n`);
+      }
+    } else if (flags.write) {
       process.stdout.write(`wrote ${writeTrace(runDir)}\n`);
     } else if (flags.json) {
       process.stdout.write(`${JSON.stringify(traceFacts(runDir), null, 2)}\n`);

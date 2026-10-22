@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { BP, ROOT, at } from '../helpers/paths.mjs';
 
-const root = path.resolve('.');
+const root = ROOT;
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
 // D1 (docs/decisions.md) says vendor/dsh is a pinned submodule. The P0 scaffold

@@ -3,9 +3,9 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { ROOT, BP } from './paths.mjs';
 
-export const ROOT = path.resolve(new URL('../..', import.meta.url).pathname);
-export const BP = path.join(ROOT, 'tests/fixtures/bp/sample.md');
+export { ROOT, BP };
 export const CLI = path.join(ROOT, 'packages/bizsim-pack/scripts/bsim/cli.mjs');
 
 /** Fresh run bundle in a temp dir. The caller may leave it behind. */

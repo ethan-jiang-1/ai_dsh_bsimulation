@@ -1,5 +1,7 @@
 # 60 — Intent carriers
 
+> Read when: you are deciding which file should carry an intent.
+
 | Intent | Carrier | Lifecycle | Not |
 |---|---|---|---|
 | Unclear problem | `_backlog/issues/` | open → settled → archived | spec |
@@ -17,3 +19,8 @@
 There is no `notes/` lifecycle directory and no `_backlog/plans/`. An issue
 graduates to a change through
 [`_backlog/methods/issues-to-openspec.md`](../../_backlog/methods/issues-to-openspec.md).
+
+## See also
+
+- The bridge between intent and contract: [issues-to-openspec](../../_backlog/methods/issues-to-openspec.md)
+- Where each decision's rationale lives: [decisions](../decisions.md)

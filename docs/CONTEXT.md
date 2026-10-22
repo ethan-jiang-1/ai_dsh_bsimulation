@@ -1,5 +1,7 @@
 # Product glossary
 
+> Read when: a product term is ambiguous or you are naming a new artifact.
+
 Terms owned by the plugin product. DSH host terms live in `vendor/dsh`; governance
 terms live in `openspec/config.yaml` and `_backlog/methods/`.
 

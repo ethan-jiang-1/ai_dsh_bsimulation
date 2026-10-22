@@ -7,8 +7,9 @@ import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 import { publishRun } from '../../packages/bizsim-pack/src/lib/publish.mjs';
 import { mutateState, readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
 import { attachSession } from '../../packages/bizsim-pack/src/lib/trace.mjs';
+import { BP } from '../helpers/paths.mjs';
 
-const bp = path.resolve('tests/fixtures/bp/sample.md');
+const bp = BP;
 const SESSION = 'session-publish-0001';
 
 function withHome(home, fn) {

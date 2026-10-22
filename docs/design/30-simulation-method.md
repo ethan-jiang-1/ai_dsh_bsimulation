@@ -1,5 +1,7 @@
 # 30 — Simulation method
 
+> Read when: you are building a Basis, a scenario model, or a brief.
+
 **BP in, decision brief out.** The method is designed to be falsifiable, not to
 look impressive.
 

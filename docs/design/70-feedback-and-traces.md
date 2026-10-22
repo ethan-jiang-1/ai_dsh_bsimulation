@@ -1,5 +1,7 @@
 # 70 — Feedback, traces, and logs
 
+> Read when: you are adding a feedback, trace, or observation path.
+
 The chain is: **feedback → test/check → trace → decision → artifact**. It must
 not become a second event store.
 
@@ -62,15 +64,18 @@ or that the feedback is true.
 
 `bsim trace` prints a derived summary and an **execution-symptoms** block read
 from the same log: events, skipped lines, turns/steps, tool errors, LLM retries,
-aborted turns, permission events, and team members. `bsim trace --json` returns
-the same facts as an object for a script. Symptoms are evidence of what happened,
-not a verdict.
+aborted turns, permission events, team members, the last assistant text, and the
+last tool error. `bsim trace --json` returns the same facts as an object for a
+script; `bsim trace --events [--tail n]` prints the timeline (turn, tool, retry,
+answer rows, with tool errors tagged) so a recorded symptom can be re-read
+without another model call. Symptoms are evidence of what happened, not a verdict.
 
 ## Known gaps
 
 - No session cockpit yet; live observation is the DSH Web UI,
-  `probes/e2e/session.mjs` (start GUI + Chrome, drive a turn, screenshot the
-  completed answer), `probes/session/` (headless turn + raw trace), and
+  `probes/e2e/session.mjs` (start GUI + Chrome, drive a turn, assert the page's
+  session matches the log's `cwd`, screenshot the completed answer),
+  `probes/session/` (headless turn + raw trace), and
   `probes/cdp/page-probe.mjs` (static page render + screenshot).
 - No session replay yet; page evidence is a PNG plus the probe's JSON report
   under `runtime/e2e/`. Freeze it into `snapshots/visual/` only when the page

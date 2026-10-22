@@ -1,5 +1,7 @@
 # 20 — Roles: Lean roster, Agent Team, PEV v2
 
+> Read when: you are choosing a role, spawning teammates, or designing a PEV lane.
+
 ## The rule
 
 A role earns a **preset** only if at least one is true:

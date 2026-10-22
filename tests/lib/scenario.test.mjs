@@ -5,8 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { BP } from '../helpers/paths.mjs';
 
-const bp = path.resolve('tests/fixtures/bp/sample.md');
+const bp = BP;
 const FILLED = `# Scenarios
 
 ## Driver Tree

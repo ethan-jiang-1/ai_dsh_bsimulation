@@ -28,7 +28,7 @@ export function resolveSessionLog(dir) {
 }
 
 /** Find the canonical log for one session id under DSH_HOME/sessions. */
-export function findSessionLog(sessionId, root = sessionsRoot()) {
+function findSessionLog(sessionId, root = sessionsRoot()) {
   const dir = findSessionDir(sessionId, root);
   return dir ? resolveSessionLog(dir) : null;
 }
@@ -88,7 +88,7 @@ export function readSessionText(logPath) {
   return Buffer.concat(frames.map(([start, end]) => zlib.zstdDecompressSync(raw.subarray(start, end)))).toString('utf8');
 }
 
-export function readEventsDetailed(logPath) {
+function readEventsDetailed(logPath) {
   const events = [];
   let skipped = 0;
   for (const line of readSessionText(logPath).split('\n')) {
@@ -118,6 +118,33 @@ function contentText(value, depth = 0) {
   return '';
 }
 
+const TIMELINE_TYPES = new Set([
+  'session', 'turn/start', 'turn/end', 'turn/failed', 'turn/aborted',
+  'llm/retry', 'team/member', 'tool/call', 'tool/result', 'assistant/message',
+]);
+
+/** Compact event timeline for reproducing a symptom without a model call. */
+export function sessionTimeline(logPath, { limit = 50 } = {}) {
+  const rows = [];
+  for (const event of readEvents(logPath)) {
+    const type = String(event.type ?? '');
+    if (!TIMELINE_TYPES.has(type)) continue;
+    const data = event.data ?? {};
+    let detail = '';
+    if (type === 'tool/call') detail = String(data.message?.name ?? data.name ?? '');
+    if (type === 'tool/result') {
+      detail = data.message?.isError === true
+        ? `ERROR ${contentText(data.message.content ?? data.content).trim().slice(0, 160)}`
+        : 'ok';
+    }
+    if (type === 'assistant/message') detail = contentText(data.message ?? data.content).trim().slice(0, 160);
+    if (type === 'team/member') detail = String(data.agentPreset ?? data.member?.agentPreset ?? '');
+    if (type === 'session') detail = String(event.cwd ?? '');
+    rows.push({ type, time: event.time ?? null, detail });
+  }
+  return rows.slice(-limit);
+}
+
 export function summarizeSessionLog(logPath) {
   const { events, skipped } = readEventsDetailed(logPath);
   const counts = { toolErrors: 0, retries: 0, aborted: 0, permissions: 0, turns: 0, steps: 0, teamMembers: 0 };
@@ -127,6 +154,8 @@ export function summarizeSessionLog(logPath) {
   let cwd = null;
   let systemText = '';
   let assistantText = '';
+  let lastAssistant = '';
+  let lastError = null;
   let turnEnded = false;
   for (const event of events) {
     const type = String(event.type ?? event.kind ?? '');
@@ -139,9 +168,17 @@ export function summarizeSessionLog(logPath) {
       tools = data.tools ?? data.header?.tools ?? data.request?.tools ?? event.tools ?? event.request?.tools ?? [];
     }
     if (type === 'system/message') systemText += `\n${contentText(data.message ?? data.content)}`;
-    if (type === 'assistant/message') assistantText += `\n${contentText(data.message ?? data.content)}`;
+    if (type === 'assistant/message') {
+      const text = contentText(data.message ?? data.content).trim();
+      assistantText += `\n${text}`;
+      if (text) lastAssistant = text.slice(0, 240);
+    }
     if (/turn\/(end|failed|aborted)/.test(type)) turnEnded = true;
-    if (type === 'tool/result' && data.message?.isError === true) counts.toolErrors += 1;
+    if (type === 'tool/result' && data.message?.isError === true) {
+      counts.toolErrors += 1;
+      const text = contentText(data.message.content ?? data.content).trim();
+      if (text) lastError = text.slice(0, 240);
+    }
     if (type === 'llm/retry') counts.retries += 1;
     if (type === 'turn/failed' || type === 'turn/aborted') counts.aborted += 1;
     if (/approval|permission/.test(type)) counts.permissions += 1;
@@ -159,6 +196,8 @@ export function summarizeSessionLog(logPath) {
     tools: Array.isArray(tools) ? tools.slice(0, 100) : [],
     systemText: systemText.trim(),
     assistantText: assistantText.trim(),
+    lastAssistant,
+    lastError,
     turnEnded,
   };
 }

@@ -1,10 +1,12 @@
 # Evaluation contract
 
+> Read when: you are about to claim a face (L0-L4) is done.
+
 Five independent faces. **A green face never compensates for a red one.**
 
 | Face | Proves | Owner | Minimum check |
 |---|---|---|---|
-| L0 structure | repo/pack/preset/docs structure | repo gates | `pnpm verify` + `pnpm test` + `pnpm openspec:check` |
+| L0 structure | repo/pack/preset/docs structure | repo gates | `pnpm verify` + `pnpm test` + `pnpm openspec:check`; `pnpm test:coverage` holds the floor (90% lines / 75% branches / 90% functions) |
 | L1 mount + page | the Web accepts the preset and a real turn completes on the real page | probes | `node probes/e2e/session.mjs` (needs a built dist + a model; writes `runtime/e2e/turn.png`); static render: `probes/cdp/page-probe.mjs`; headless turn without a page: `probes/session/follow-probe.mjs` |
 | L2 install | the tarball installs into a clean profile | release | `dsh plugin --profile <p> add file:<tarball>` + a headless turn; observed 2026-10-22 in `bizsim-l2c`; a full release smoke does not exist yet |
 | L3 domain | Basis/scenario/panel/PEV contracts hold | tests | keyless contract tests + the fixture BP |

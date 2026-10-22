@@ -1,5 +1,7 @@
 # Decision ledger (D-*)
 
+> Read when: you need the one-line index of durable decisions.
+
 One line per durable decision. Rationale lives in the linked change design or
 `_backlog/research/`; this page is an index, not a second authority.
 

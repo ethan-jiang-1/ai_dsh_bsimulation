@@ -109,7 +109,7 @@ The run-local CLI is `./bin/bsim`; `bsim` in prose below is shorthand for it.
 ./bin/bsim decide <this-dir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...> [--owner human|operator]
 ./bin/bsim session <this-dir> --id <sessionId>
 ./bin/bsim feedback <this-dir> --text <text>
-./bin/bsim trace <this-dir> [--write] [--json]
+./bin/bsim trace <this-dir> [--write] [--json] [--events]
 ./bin/bsim publish <this-dir>
 ```
 

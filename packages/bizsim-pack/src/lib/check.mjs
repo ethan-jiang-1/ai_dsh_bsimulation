@@ -59,7 +59,10 @@ function evaluate(runDir, names) {
 
 /** Evaluate a gate set; every error names the gate that produced it. */
 export function runGates(runDir, gates) {
-  const parts = gates.map((name) => ({ name, ...runGate(runDir, name) }));
+  const parts = gates.flatMap((name) => {
+    if (name === 'all' || name === 'full') return evaluate(runDir, GATE_NAMES).parts;
+    return [{ name, ...runGate(runDir, name) }];
+  });
   return {
     ok: parts.every((part) => part.ok),
     errors: parts.flatMap((part) => part.errors.map((error) => `${part.name}: ${error}`)),

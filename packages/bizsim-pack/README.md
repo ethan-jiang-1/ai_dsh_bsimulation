@@ -1,5 +1,7 @@
 # dsh-bizsim-pack
 
+> Read when: you install the pack, author a preset, or need its limits.
+
 The only publish unit. It contains:
 
 - `cordis.patch.yml` — bundle rows: preset registry default, Agent Teams,
@@ -57,7 +59,7 @@ required (see `docs/decisions.md` D3 and `_backlog/triggers.md` T-001).
 ```sh
 bsim session <run> --id session-…   # link the run to the DSH session log
 bsim feedback <run> --text "…"      # append a curated feedback row
-bsim trace <run> [--write] [--json] # derived summary + execution symptoms
+bsim trace <run> [--write] [--json] [--events] # summary, symptoms, timeline
 bsim check <run> --gate trace       # session link + feedback file present
 ```
 

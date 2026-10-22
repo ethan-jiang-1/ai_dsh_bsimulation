@@ -1,5 +1,7 @@
 # 40 — Cockpit (deferred to P5)
 
+> Read when: you are planning client work; the surface is deferred.
+
 No custom UI in the P0 framework. The product starts with:
 
 - generic tool cards for `bsim` calls;

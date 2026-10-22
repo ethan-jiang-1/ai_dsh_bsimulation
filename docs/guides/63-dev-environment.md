@@ -1,5 +1,7 @@
 # 63 — Dev environment isolation
 
+> Read when: you are about to start any `dsh` process or probe.
+
 The repo has **two DSH homes** and they are not interchangeable:
 
 | Home | Path | Role |
@@ -64,3 +66,9 @@ pnpm verify               # includes the dev-isolation gate
 The `dev-isolation` gate in `checks/gates/dev-isolation.mjs` checks the forced
 `DSH_HOME`, the documented contract, and that repo scripts do not reference
 `~/.dsh` or port 3080.
+
+## See also
+
+- Dev tree and build: [dev/README](../../dev/README.md)
+- Observation tools: [probes](../../probes/README.md)
+- The isolation decision: [decisions](../decisions.md)

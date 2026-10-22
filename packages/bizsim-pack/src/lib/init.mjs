@@ -4,13 +4,13 @@ import { appendCheckLog } from './ledger.mjs';
 import { packRoot, templateDir } from './paths.mjs';
 import { newState, sha256, writeCurrent, writeStateAtomic } from './state.mjs';
 
-export function isDirEmpty(dir) {
+function isDirEmpty(dir) {
   if (!fs.existsSync(dir)) return true;
   return fs.readdirSync(dir).length === 0;
 }
 
 /** Create a run-local `bin/bsim` wrapper so a session cwd is self-sufficient. */
-export function writeRunCli(runDir) {
+function writeRunCli(runDir) {
   const binDir = path.join(runDir, 'bin');
   fs.mkdirSync(binDir, { recursive: true });
   const cli = path.join(packRoot(), 'scripts/bsim/cli.mjs');
@@ -51,7 +51,7 @@ export function initRun({ runDir, bpPath, runType }) {
   return state;
 }
 
-export function writeRunMd(runDir, state) {
+function writeRunMd(runDir, state) {
   const file = path.join(runDir, 'RUN.md');
   const template = fs.readFileSync(file, 'utf8');
   const text = template
