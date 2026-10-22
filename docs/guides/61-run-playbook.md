@@ -22,7 +22,8 @@ Flow:
 5. candidates + PEV-C → `validated`
 6. H2 adopt / revise / reject; FINAL + `present` → `closed`
 
-For headless runs, H0/H1/H2 must be operator-supplied and labelled; there is no
-headless HITL answerer yet. Do not claim a product run until a real Web session
-has produced `FINAL.md` and `present` has been observed, and do not treat an
-operator-supplied decision as a real human review.
+For headless runs, H0 can be answered from `human/ANSWERS.json` (H0-only; copy
+`human/ANSWERS.example.json`, set `operatorSupplied: true`). H1/H2 remain human
+and are not answered by the file. Do not claim a product run until a real Web
+session has produced `FINAL.md` and `present` has been observed, and do not
+treat an operator-supplied decision as a real human review.

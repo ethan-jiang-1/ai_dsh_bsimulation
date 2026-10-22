@@ -15,3 +15,4 @@ One line per durable decision. Rationale lives in the linked change design or
 | D8 | Deterministic calculator is a separate model layer from Simulation Basis | 2026-10-21 | Basis is declared use; calculator outputs are `derived_metric` rows |
 | D9 | One issue maps to the fewest OpenSpec changes (0/1/N); capability/landing boundaries decide, not files/tasks | 2026-10-22 | `backlog-change-cardinality`; Change map + Decomposition |
 | D10 | Dev/agent runs use isolated `DSH_HOME=runtime/harness-home`; global `~/.dsh` and `3080` are read-only | 2026-10-22 | isolation contract + `dev-isolation` gate; no global installs/writes |
+| D11 | Headless H0 answers come only from a run-scoped `human/ANSWERS.json`; H1/H2 stay human | 2026-10-22 | `headless-hitl-answerer`; fail-closed, intake/framed only |

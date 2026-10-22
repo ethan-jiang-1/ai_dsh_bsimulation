@@ -1,6 +1,6 @@
 # Issue: Headless HITL answerer
 
-> 立卡: 2026-10-22 | 状态: 推敲中 | 类型: Feature | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-22 | 状态: 已结 | 类型: Feature | 毕业门: 已过 | 可关闭: 是
 
 ## 问题与期望结果
 
@@ -61,4 +61,4 @@ that a missing answer fails closed.
 
 ## 落地关联
 
-- change: headless-hitl-answerer (proposed, not created yet)
+- change: headless-hitl-answerer (2026-10-22, archived as `2026-10-22-headless-hitl-answerer`)

@@ -26,6 +26,9 @@
     - id: tool-present
       name: '@deepseek-ai/dsh-tool-present'
 
+    - id: bizsim-hitl-answerer
+      name: 'dsh-bizsim-pack'
+
     - id: agent-team
       name: '@deepseek-ai/dsh-experimental-agent-team'
       config:

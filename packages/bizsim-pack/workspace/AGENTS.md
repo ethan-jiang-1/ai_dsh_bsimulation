@@ -83,6 +83,14 @@ gaps become assumptions, branches, or backlog.
 - A feedback item that changes behavior gets a `_backlog` card and a red test
   before the fix. Do not fix by prose alone.
 
+## Headless HITL
+
+A headless run can answer H0 from `human/ANSWERS.json`; copy
+`human/ANSWERS.example.json` and fill every question id. The answerer reads only
+that file, requires `schema: 1` and `operatorSupplied: true`, and falls through
+when anything is missing. It never answers H1/H2 for you; record every answer as
+operator-supplied in `decisions/DECISIONS.md` or `human/FEEDBACK.md`.
+
 ## Commands
 
 The run-local CLI is `./bin/bsim`; `bsim` in prose below is shorthand for it.

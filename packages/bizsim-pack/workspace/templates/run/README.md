@@ -19,6 +19,7 @@
 | `candidates/` | optional `CANDIDATE.template.md` + PEV-C under `C*/pev/c/` |
 | `deliverables/` | `FINAL.template.md` only; FINAL at closure |
 | `human/FEEDBACK.md` | curated feedback rows (raw trace stays in DSH session log) |
+| `human/ANSWERS.example.json` | opt-in headless HITL answer shape; copy to `ANSWERS.json` only when the operator prepared it |
 | `decisions/` | human decision rows |
 | `logs/` | check log |
 | `journal.md` | append-only run diary |
