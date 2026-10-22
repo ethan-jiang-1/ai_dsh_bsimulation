@@ -1,6 +1,7 @@
 import path from 'node:path';
-import { exists, read } from '../md.mjs';
-import { hasDecisionTypeAt } from '../ledger.mjs';
+import { hasDecisionTypeAt, latestDecision } from '../ledger.mjs';
+import { exists, read, sectionTable } from '../md.mjs';
+import { readState } from '../state.mjs';
 
 export const FINAL_SECTIONS = [
   'One-minute summary',
@@ -17,6 +18,15 @@ export const FINAL_SECTIONS = [
   'Open gaps',
 ];
 
+const OUTCOME = {
+  adopt: 'adopted',
+  revise: 'revised',
+  alternative: 'alternative',
+  reject: 'rejected',
+};
+
+const SETTLED = ['accepted', 'revised'];
+
 /** Body of one `## <heading>` section, or null when the heading is absent. */
 function sectionBody(text, heading) {
   const lines = text.split('\n');
@@ -31,12 +41,68 @@ function sectionBody(text, heading) {
   return body.join('\n').trim();
 }
 
+function headerValue(text, key) {
+  const match = text.match(new RegExp(`^\\s*-\\s*${key}:\\s*(\\S+)\\s*$`, 'im'));
+  return match?.[1] ?? null;
+}
+
 const EVIDENCE_REFERENCE = /B-\d+|D-\d+|DEC-\d+|`[^`]+`|[\w./-]+\.(md|json|ya?ml|csv)/;
 
 function decisionExists(runDir, id) {
   const file = path.join(runDir, 'decisions/DECISIONS.md');
   if (!exists(file)) return false;
   return new RegExp(`^\\|\\s*${id}\\s*\\|`, 'm').test(read(file));
+}
+
+/** D-ID status from the v5 assessment register; empty for a legacy row set. */
+function didStatuses(runDir) {
+  const file = path.join(runDir, 'assessment/DECISIONS.md');
+  if (!exists(file)) return new Map();
+  const statuses = new Map();
+  for (const line of read(file).split('\n')) {
+    if (!/^\|\s*D-\d+\s*\|/.test(line.trim())) continue;
+    const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+    if (cells.length >= 9) statuses.set(cells[0], cells[6]);
+  }
+  return statuses;
+}
+
+function checkDids(refs, statuses, errors, where) {
+  for (const ref of refs) {
+    const status = statuses.get(ref);
+    if (!status) errors.push(`${where} cites ${ref}, which is not a settled D-ID in assessment/DECISIONS.md`);
+    else if (!SETTLED.includes(status)) errors.push(`${where} cites ${ref} with status ${status}, not accepted/revised`);
+  }
+}
+
+function checkSourceMap(runDir, text, statuses, errors) {
+  const table = sectionTable(text, 'Evidence map');
+  if (!table) {
+    errors.push('FINAL Evidence map needs a source-map table (claim | basis | judgment | decision | evidence)');
+    return;
+  }
+  const columns = ['claim', 'basis', 'judgment', 'decision', 'evidence'].map((name) => table.headers.indexOf(name));
+  if (columns.some((index) => index < 0)) {
+    errors.push('FINAL Evidence map needs claim, basis, judgment, decision, and evidence columns');
+    return;
+  }
+  const rows = table.data.filter((cells) => cells.some((cell) => cell !== ''));
+  if (rows.length === 0) {
+    errors.push('FINAL Evidence map has no source-map row');
+    return;
+  }
+  for (const cells of rows) {
+    const claim = cells[columns[0]];
+    if (!claim) errors.push('FINAL Evidence map row has no claim');
+    if (cells.slice(1).every((cell) => !String(cell ?? '').trim())) {
+      errors.push(`FINAL Evidence map row "${claim || '?'}" names no basis, judgment, decision, or evidence`);
+    }
+    const dids = [...new Set([...String(cells[columns[2]] ?? '').matchAll(/D-\d+/g)].map((match) => match[0]))];
+    checkDids(dids, statuses, errors, `FINAL source map ${claim || '?'}`);
+    for (const id of [...new Set([...String(cells[columns[3]] ?? '').matchAll(/DEC-\d+/g)].map((match) => match[0]))]) {
+      if (!decisionExists(runDir, id)) errors.push(`FINAL source map cites ${id}, which is not in decisions/DECISIONS.md`);
+    }
+  }
 }
 
 export function checkFinal(runDir) {
@@ -49,12 +115,43 @@ export function checkFinal(runDir) {
     if (sectionBody(text, section) === null) errors.push(`FINAL missing section: ${section}`);
   }
   if (/\b(TBD|TODO)\b/i.test(text)) errors.push('FINAL contains TBD/TODO');
-  const evidenceMap = sectionBody(text, 'Evidence map');
-  if (evidenceMap === null) {
-    errors.push('FINAL missing section: Evidence map');
-  } else if (!evidenceMap.split('\n').some((line) => line.trim() && EVIDENCE_REFERENCE.test(line))) {
-    errors.push('FINAL Evidence map is empty; cite a B-*, a D-*, or a named file');
+
+  let state = null;
+  try {
+    state = readState(runDir);
+  } catch (error) {
+    errors.push(`state: ${error.message}`);
   }
+  const v5 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 5;
+  const statuses = v5 ? didStatuses(runDir) : new Map();
+  const disposition = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated']);
+
+  if (v5) {
+    const expected = disposition ? OUTCOME[disposition.option] : null;
+    const outcome = headerValue(text, 'outcome_kind');
+    if (!expected) {
+      // The missing H2 row is reported below; do not duplicate the error here.
+    } else if (!outcome) {
+      errors.push(`FINAL needs - outcome_kind: ${expected}`);
+    } else if (outcome !== expected) {
+      errors.push(`FINAL outcome_kind ${outcome} does not match the disposition ${disposition.option} (${expected})`);
+    }
+
+    const keyJudgments = sectionBody(text, 'Key judgments');
+    if (keyJudgments !== null) {
+      const refs = [...new Set([...keyJudgments.matchAll(/D-\d+/g)].map((match) => match[0]))];
+      checkDids(refs, statuses, errors, 'FINAL Key judgments');
+    }
+    checkSourceMap(runDir, text, statuses, errors);
+  } else {
+    const evidenceMap = sectionBody(text, 'Evidence map');
+    if (evidenceMap === null) {
+      errors.push('FINAL missing section: Evidence map');
+    } else if (!evidenceMap.split('\n').some((line) => line.trim() && EVIDENCE_REFERENCE.test(line))) {
+      errors.push('FINAL Evidence map is empty; cite a B-*, a D-*, or a named file');
+    }
+  }
+
   const human = sectionBody(text, 'Human decision record');
   if (human !== null) {
     const ids = [...new Set([...human.matchAll(/DEC-\d+/g)].map((match) => match[0]))];

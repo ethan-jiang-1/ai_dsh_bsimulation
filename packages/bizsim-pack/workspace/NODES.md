@@ -34,9 +34,11 @@ check.
   output and red team; `panel/` has rubric + 3 verdicts; `pev/a/iter-<n>/` has
   PLAN/EXECUTE/VALIDATE/DISPOSITION with `source_iteration` +
   `source_basis_digest`; `assessment/ASSESSMENT.md` + `assessment/DECISIONS.md`
-  present with the same headers.
+  present with the same headers and a settled D-ID register (status, reviewer,
+  ready evidence).
 - `reviewed`: H1 `review_route` recorded (finalize/candidates/stop); for a
-  `quick_review`, the H2 `candidate_disposition` row is recorded here.
+  `quick_review`, the H2 `candidate_disposition` row is recorded here. FINAL may
+  be written from here; it carries `outcome_kind` and the source-map table.
 - `candidates`: at least one `C*/PLAN.md` with the required sections and the
   current `source_iteration`/`source_basis_digest`; `active_candidate` selected.
 - `validated`: the active `candidates/C*/pev/c/iter-<n>/` lane is complete and

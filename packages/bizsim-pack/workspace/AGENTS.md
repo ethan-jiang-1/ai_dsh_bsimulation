@@ -99,6 +99,12 @@ gaps become assumptions, branches, or backlog.
 - ASSESSMENT and the active candidate `PLAN.md` name `source_iteration`
   and `source_basis_digest`; PEV-A names the same, PEV-C names `plan_digest`.
   The PEV gate checks only `active_candidate`; a non-active lane is superseded.
+- A D-* row has status (`draft|accepted|revised|rejected`), reviewer, and plan
+  effect; accepted/revised cite a `DEC-*`/`human:<name>` reviewer and at least
+  one `evidence_ready` `SRC-*`. Only settled D-IDs support a conclusion.
+- FINAL carries `outcome_kind` matching H2 and a source-map table; key judgments
+  and the source map cite only settled D-IDs. FINAL may be written from
+  `reviewed` once H2 exists.
 - Panel verdicts are evidence, not a vote. Preserve dissent.
 - Validator does not read `EXECUTE.md` reasoning.
 

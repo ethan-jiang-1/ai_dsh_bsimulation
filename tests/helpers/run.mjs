@@ -106,7 +106,10 @@ export function writeAssessment(runDir, rows = [defaultDecisionRow()]) {
     ].join('\n'),
     'utf8',
   );
-  const header = ['| D-ID | claim / judgment | basis_refs | evidence_refs | confidence | impact | review_status | plan_effect |', '|---|---|---|---|---|---|---|---|'];
+  const header = [
+    '| D-ID | claim / judgment | basis_refs | evidence_refs | confidence | impact | status | reviewer | plan_effect |',
+    '|---|---|---|---|---|---|---|---|---|',
+  ];
   fs.writeFileSync(
     path.join(runDir, 'assessment/DECISIONS.md'),
     ['# Decision register (D-*)', '', ...header, ...rows.map((row) => `| ${row.join(' | ')} |`), ''].join('\n'),
@@ -115,7 +118,7 @@ export function writeAssessment(runDir, rows = [defaultDecisionRow()]) {
 }
 
 export function defaultDecisionRow(id = 'D-001') {
-  return [id, 'Seat pricing holds at 120', 'B-001', 'BP §3', 'medium', 'high', 'accepted', 'base'];
+  return [id, 'Seat pricing holds at 120', 'B-001', 'SRC-1', 'medium', 'high', 'accepted', 'human:founder', 'base'];
 }
 
 export const SCENARIOS = `# Scenarios
@@ -163,9 +166,16 @@ export const FINAL_SECTIONS = [
 
 export function writeFinal(runDir, { sections = FINAL_SECTIONS, body = 'Cited B-001.' } = {}) {
   const text = sections
-    .map((section) => `## ${section}\n\n${section === 'Human decision record' ? 'DEC-001 adopted.' : body}`)
+    .map((section) => {
+      if (section === 'Evidence map') {
+        return '## Evidence map\n\n| claim | basis | judgment | decision | evidence |\n|---|---|---|---|---|\n| summary | B-001 | D-001 | DEC-001 | BP |';
+      }
+      if (section === 'Human decision record') return '## Human decision record\n\nDEC-001 adopted.';
+      if (section === 'Open gaps') return '## Open gaps\n\nnone';
+      return `## ${section}\n\n${body}`;
+    })
     .join('\n\n');
-  fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), `# FINAL\n\n${text}\n`, 'utf8');
+  fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), `# FINAL\n\n- outcome_kind: adopted\n\n${text}\n`, 'utf8');
 }
 
 export function writePanel(runDir, verdicts = [0, 1, 2]) {

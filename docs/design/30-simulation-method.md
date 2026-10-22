@@ -73,9 +73,13 @@ rules.
 
 ## 5. Judgments (D-*)
 
-Each material claim gets a D-ID with evidence refs, confidence, impact, review
-status, and plan effect. Only accepted/revised D-IDs support settled
-conclusions.
+Each material claim gets a D-ID with id, claim, basis/evidence refs, confidence,
+impact, status (`draft|accepted|revised|rejected`), reviewer, and plan effect.
+An accepted/revised D-ID cites at least one `evidence_ready` `SRC-*` and a
+`DEC-*` or `human:<name>` reviewer. Only accepted/revised D-IDs support settled
+conclusions; a draft/rejected row never does. FINAL’s outcome is the disposition
+(`adopt`→adopted, `revise`→revised, `alternative`→alternative,
+`reject`→rejected), and its source map names the B/D/DEC used.
 
 ## 6. Red team and panel
 

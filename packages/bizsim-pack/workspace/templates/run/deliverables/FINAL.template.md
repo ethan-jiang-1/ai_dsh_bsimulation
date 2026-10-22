@@ -1,7 +1,9 @@
 # FINAL template
 
-Copy this to `deliverables/FINAL.md` only when the run is `closed` and a human
-decision is recorded. Delete the copy if the run is not terminal.
+Write this at `reviewed` or later once the H2 `candidate_disposition` row
+exists; `closed` is terminal. Delete the copy if the run is not terminal.
+
+- outcome_kind: adopted | revised | alternative | rejected
 
 ## One-minute summary
 
@@ -22,6 +24,9 @@ decision is recorded. Delete the copy if the run is not terminal.
 ## 90-day actions
 
 ## Evidence map
+
+| claim | basis | judgment | decision | evidence |
+|---|---|---|---|---|
 
 ## Human decision record
 

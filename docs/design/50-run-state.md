@@ -52,6 +52,12 @@ active candidate fails. `candidate_selection` is `select|build_alternatives|revi
 candidate directory, and a `decision_review` disposition applies to the active
 candidate (a non-candidate run records `none`).
 
+For v5+, the D-ID register requires status, reviewer, and ready evidence;
+accepted/revised rows support settled conclusions. FINAL carries an
+`outcome_kind` matching the disposition and a source-map table
+(`claim|basis|judgment|decision|evidence`); key judgments and the source map
+cite only settled D-IDs.
+
 ## Phase and status
 
 `bsim` writes status mechanically; an agent never sets it:
@@ -79,7 +85,7 @@ not satisfy the final gate.
 {
   "run_id": "string",
   "run_type": "quick_review | stress_test | decision_review",
-  "run_schema_version": "4 | later",
+  "run_schema_version": "5 | later",
   "created_with": "dsh-bizsim-pack@0.1.0",
   "phase": "intake",
   "status": "draft_by_agent | human_review_needed | accepted_working_view | blocked | superseded",

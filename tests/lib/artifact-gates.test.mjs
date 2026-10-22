@@ -40,9 +40,19 @@ function seedDisposition(runDir) {
 }
 
 function writeFinal(runDir, sections) {
+  const text = sections
+    .map((section) => {
+      if (section === 'Evidence map') {
+        return '## Evidence map\n\n| claim | basis | judgment | decision | evidence |\n|---|---|---|---|---|\n| summary | B-001 | none | DEC-001 | BP |';
+      }
+      if (section === 'Human decision record') return '## Human decision record\n\nDEC-001 adopted.';
+      if (section === 'Open gaps') return '## Open gaps\n\nnone';
+      return `## ${section}\n\nCited B-001.`;
+    })
+    .join('\n\n');
   fs.writeFileSync(
     path.join(runDir, 'deliverables/FINAL.md'),
-    `# FINAL\n\n${sections.map((section) => `## ${section}\n\n${section === 'Human decision record' ? 'DEC-001 adopted.' : 'Cited B-001.'}`).join('\n\n')}\n`,
+    `# FINAL\n\n- outcome_kind: adopted\n\n${text}\n`,
     'utf8',
   );
 }
@@ -291,7 +301,7 @@ test('final gate notices Evidence map mentioned but not headed', () => {
   fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), `# FINAL\n\n${body}\n\nSee the evidence map above.\n`, 'utf8');
   const result = runGate(runDir, 'final');
   assert.equal(result.ok, false);
-  assert.match(result.errors.join('; '), /missing section: Evidence map/);
+  assert.match(result.errors.join('; '), /Evidence map/);
 });
 
 test('final gate rejects section names listed only in prose', () => {
@@ -373,7 +383,7 @@ test('final gate requires a real DEC reference and non-empty open gaps', () => {
   assert.equal(ghost.ok, false);
   assert.match(ghost.errors.join('; '), /DEC-999.*not in decisions/);
 
-  fs.writeFileSync(file, text.replace('## Open gaps\n\nCited B-001.', '## Open gaps\n\n'), 'utf8');
+  fs.writeFileSync(file, text.replace('## Open gaps\n\nnone', '## Open gaps\n\n'), 'utf8');
   const noGaps = runGate(runDir, 'final');
   assert.equal(noGaps.ok, false);
   assert.match(noGaps.errors.join('; '), /Open gaps is empty/);

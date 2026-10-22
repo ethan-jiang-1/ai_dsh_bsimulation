@@ -12,13 +12,17 @@ Write `assessment/ASSESSMENT.md`; its header carries the current
 2. Decision question and boundary.
 3. Basis summary: most fragile 3 assumptions, decision-critical gaps.
 4. Scenario table: base/upside/downside, outputs, sensitivity, triggers.
-5. D-IDs: claim, basis refs, evidence refs, confidence, impact, review status.
+5. D-IDs: id, claim, basis refs, evidence refs, confidence, impact, status
+   (`draft|accepted|revised|rejected`), reviewer (`DEC-*`/`human:<name>` for a
+   settled row), plan effect. Accepted/revised need at least one
+   `evidence_ready` `SRC-*`; a draft/rejected row never supports a conclusion.
 6. Red-team failure modes and kill criteria.
 7. Panel consensus, dissent, conditions, unanswered questions.
 8. Human decisions needed.
 
 Write `assessment/DECISIONS.md` with the D-* register. Only accepted/revised
-D-IDs support settled conclusions; draft D-IDs stay visibly draft.
+D-IDs support settled conclusions; draft D-IDs stay visibly draft. A `## Core
+conclusion` citation must be a settled D-ID.
 
 Then run `./bin/bsim check <run> --gate assessment`, advance to `reviewed`, and
 record the H1 route at `reviewed`:

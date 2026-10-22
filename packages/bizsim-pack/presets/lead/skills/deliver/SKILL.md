@@ -16,6 +16,10 @@ description: Use when the human has decided to close or adopt and the Lead must 
    one-minute summary; decision question; BP basis and fragile assumptions;
    scenario table; D-IDs; panel consensus/dissent; red-team findings;
    risks/triggers; 90-day actions; evidence map; human decision record; open gaps.
+   Add `- outcome_kind: adopted|revised|alternative|rejected` matching the H2
+   option. The evidence map is a `claim | basis | judgment | decision | evidence`
+   table; key judgments and the source map cite only accepted/revised D-IDs.
+   FINAL may be written from `reviewed` once H2 exists; `closed` is terminal.
 4. Every material claim cites B-*, D-*, or an evidence file. No unsourced
    numbers. The `Human decision record` cites a real `DEC-*`; `Open gaps` has
    content (write `none` when there is none).

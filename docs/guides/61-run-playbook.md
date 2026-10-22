@@ -54,6 +54,13 @@ only the active candidate lane; a non-active lane is superseded. `candidate_sele
 needs the candidate directory; a `decision_review` disposition applies to the
 active candidate, and a non-candidate run records `none`.
 
+Settlement: a D-* row carries `status` (`draft|accepted|revised|rejected`),
+`reviewer`, and `plan_effect`; accepted/revised rows cite a `DEC-*`/`human:<name>`
+reviewer and at least one `evidence_ready` `SRC-*`. FINAL carries
+`outcome_kind` matching H2 and a `claim | basis | judgment | decision | evidence`
+source map; key judgments and the map cite only settled D-IDs. FINAL may be
+written from `reviewed` once H2 exists.
+
 One run answers one question. A new decision question or a corrected BP is a new
 run (`bsim init`), not an edit of an existing bundle. The flat model is
 deliberate (D20); T-006 is the re-open condition for a project baseline. A
