@@ -4,7 +4,7 @@ import { exists, walk } from './lib.mjs';
 
 export function checkDocsLinks(root) {
   const errors = [];
-  const roots = ['README.md', 'AGENTS.md', 'CONTEXT-MAP.md', 'docs', '_backlog/README.md', '_backlog/methods', 'openspec', 'packages/bizsim-pack/workspace'];
+  const roots = ['README.md', 'CHARTER.md', 'AGENTS.md', 'CONTEXT-MAP.md', 'docs', 'checks', 'tests', 'probes', '_backlog/README.md', '_backlog/triggers.md', '_backlog/methods', '_backlog/research', '_backlog/issues', '_backlog/bugs', 'openspec', 'packages/bizsim-pack/README.md', 'packages/bizsim-pack/workspace'];
   const files = [];
   for (const rel of roots) {
     const p = path.join(root, rel);

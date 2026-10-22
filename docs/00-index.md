@@ -8,6 +8,7 @@
 |---|---|
 | What is this project? | [README](../README.md) |
 | How do I work in this repo? | [AGENTS](../AGENTS.md) |
+| What are the non-negotiables? | [CHARTER](../CHARTER.md) |
 | Which vocabulary is which? | [CONTEXT-MAP](../CONTEXT-MAP.md) |
 | Product terms | [CONTEXT.md](CONTEXT.md) |
 | How to change and verify | [guides/60-dev-loop.md](guides/60-dev-loop.md) |
@@ -15,7 +16,8 @@
 | How do I see the real page and a real turn? | `node probes/e2e/session.mjs` ([README](../probes/e2e/README.md)) |
 | How many OpenSpec changes does this issue need? | [`_backlog/methods/issues-to-openspec.md`](../_backlog/methods/issues-to-openspec.md) |
 | Is the intent → contract bridge healthy? | `pnpm openspec:check` |
-| What did the last repo-wide review find? | [fresh-agent sweep](../_backlog/research/2026-10-22-fresh-agent-sweep.md) (review snapshot; grades + landing log) |
+| Which deferred decisions can re-open? | [_backlog/triggers.md](../_backlog/triggers.md) |
+| Which tests or gates prove the repo? | [tests/README](../tests/README.md) + [checks/README](../checks/README.md) |
 | What "done" means | [evaluation.md](evaluation.md) |
 | Which test proves which requirement? | [spec-trace.md](spec-trace.md) |
 
@@ -50,9 +52,26 @@
 - [62-plugin-authoring.md](guides/62-plugin-authoring.md)
 - [63-dev-environment.md](guides/63-dev-environment.md)
 
-No `INDEX.md` files in subdirectories: this page is the map; each live document
-links its neighbours in a final `## See also` block.
+No `INDEX.md` files in subdirectories: this page is the map; each `docs/`
+document links its neighbours in a final `## See also` block.
 
 **Precedence:** `openspec/specs/` is normative for behavior. A design doc or guide
 explains it and must not disagree; when they do, the spec wins and the doc is a
 bug. `_backlog/` never outranks either.
+
+## History
+
+Review snapshots are history, not onboarding. The latest seven-dimension review
+is the [fresh-agent sweep](../_backlog/research/reviews/2026-10-22-fresh-agent-sweep.md);
+it is evidence, not authority. Superseded reviews live in
+`_backlog/_archive/research/`; do not read them before the current contracts.
+
+The active research program — old-harness gap map, project-goal review, and ten
+candidate issues — is the
+[BizSim-on-DSH gap program](../_backlog/research/programs/bizsim-harness-gap/README.md).
+Its candidates are research, not issues, until promoted.
+
+## See also
+
+- The invariant index: [CHARTER](../CHARTER.md)
+- The bridge: [issues-to-openspec](../_backlog/methods/issues-to-openspec.md)

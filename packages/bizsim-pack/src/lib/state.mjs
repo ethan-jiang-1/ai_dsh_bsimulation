@@ -24,7 +24,7 @@ export const TRANSITIONS = {
   closed: [],
 };
 
-const RUN_TYPES = ['quick_review', 'stress_test', 'decision_review'];
+export const RUN_TYPES = ['quick_review', 'stress_test', 'decision_review'];
 
 export const STATUSES = [
   'draft_by_agent',
@@ -103,7 +103,26 @@ export function validateState(state) {
   if (!PHASES.includes(state.phase)) throw new Error(`invalid phase: ${state.phase}`);
   if (!RUN_TYPES.includes(state.run_type)) throw new Error(`invalid run_type: ${state.run_type}`);
   if (!STATUSES.includes(state.status)) throw new Error(`invalid status: ${state.status}`);
+  if (typeof state.run_id !== 'string' || state.run_id.trim() === '') {
+    throw new Error('run_id must be a non-empty string');
+  }
   if (!/^[a-f0-9]{64}$/.test(state.bp_sha256)) throw new Error('bp_sha256 must be 64 hex');
+  if (state.basis_digest !== null && !/^[a-f0-9]{64}$/.test(state.basis_digest)) {
+    throw new Error('basis_digest must be null or 64 hex');
+  }
+  for (const key of ['active_decision', 'active_candidate', 'session_id']) {
+    if (state[key] !== null && typeof state[key] !== 'string') {
+      throw new Error(`${key} must be a string or null`);
+    }
+  }
+  for (const key of ['created_at', 'updated_at']) {
+    if (typeof state[key] !== 'string' || Number.isNaN(Date.parse(state[key]))) {
+      throw new Error(`${key} must be an ISO-8601 timestamp`);
+    }
+  }
+  if (!Number.isInteger(state.iteration) || state.iteration < 0) {
+    throw new Error('iteration must be a non-negative integer');
+  }
   if (!Number.isInteger(state.revision) || state.revision < 0) {
     throw new Error('revision must be a non-negative integer');
   }
@@ -237,7 +256,10 @@ export function deriveCurrent(state) {
 
 export function writeCurrent(runDir, state = readState(runDir)) {
   const file = path.join(runDir, 'CURRENT.md');
-  const tmp = `${file}.tmp`;
+  // Unique temp: `status` and `advance` can write CURRENT concurrently, and a
+  // fixed `CURRENT.md.tmp` lets one rename the other's file away (ENOENT after
+  // state was already committed).
+  const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
   fs.writeFileSync(tmp, deriveCurrent(state), 'utf8');
   fs.renameSync(tmp, file);
 }

@@ -38,10 +38,15 @@ and `subagent(agent_preset=…)` mount a different preset.
 ## Install shapes (later)
 
 ```sh
-dsh plugin --profile <p> add link:./packages/bizsim-pack   # dev
-dsh plugin --profile <p> add file:./packages/bizsim-pack   # real copy
-dsh plugin --profile <p> add <tarball>                     # release
+source dev/env.sh
+pnpm dsh plugin --profile <p> add link:./packages/bizsim-pack   # dev
+pnpm dsh plugin --profile <p> add file:./packages/bizsim-pack   # real copy
+pnpm dsh plugin --profile <p> add <tarball>                     # release
 ```
+
+The `source dev/env.sh` prefix is not decorative: a bare `dsh plugin` call can
+write the global `~/.dsh` profile, which this repo forbids
+([63-dev-environment](63-dev-environment.md)).
 
 Validate on the Web surface; headless bypasses preset composition.
 

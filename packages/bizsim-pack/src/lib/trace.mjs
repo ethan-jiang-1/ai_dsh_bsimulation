@@ -17,6 +17,11 @@ export function attachSession(runDir, sessionId) {
     throw new Error(`invalid session id: ${sessionId}`);
   }
   const lookup = describeSessionLookup(sessionId);
+  if (lookup.home && !lookup.log) {
+    throw new Error(
+      `session log not found under ${lookup.sessions} for ${sessionId}; refusing to link an unverified session`,
+    );
+  }
   if (lookup.log) {
     let summary = null;
     try {
@@ -24,7 +29,10 @@ export function attachSession(runDir, sessionId) {
     } catch (error) {
       throw new Error(`cannot read ${lookup.log}: ${error.message}`);
     }
-    if (summary.cwd && path.resolve(summary.cwd) !== path.resolve(runDir)) {
+    if (!summary.cwd) {
+      throw new Error(`session ${sessionId} has no session.cwd; cannot prove it belongs to ${path.resolve(runDir)}`);
+    }
+    if (path.resolve(summary.cwd) !== path.resolve(runDir)) {
       throw new Error(
         `session ${sessionId} belongs to ${summary.cwd}, not ${path.resolve(runDir)}; refusing to link two runs to one session`,
       );
@@ -70,14 +78,16 @@ export function traceFacts(runDir) {
       agentPreset: summary.agentPreset,
       cwd: summary.cwd,
       turnEnded: summary.turnEnded,
+      lastTurnOutcome: summary.lastTurnOutcome,
     },
     logError,
+    cwdMismatch: Boolean(summary?.cwd && path.resolve(summary.cwd) !== path.resolve(runDir)),
   };
 }
 
 /** Read-only derived trace. The DSH session log is the raw execution trace. */
 export function traceRun(runDir) {
-  const { state, lookup, summary, logError } = traceFacts(runDir);
+  const { state, lookup, summary, logError, cwdMismatch } = traceFacts(runDir);
   const logLine = !state.session_id
     ? 'not linked'
     : !lookup.home
@@ -96,6 +106,10 @@ export function traceRun(runDir) {
     `- revision: ${state.revision}`,
     `- session_id: ${state.session_id ?? 'not linked'}`,
     `- session log: ${logLine}`,
+    ...(summary ? [`- session cwd: ${summary.cwd ?? 'unknown'}`, `- session preset: ${summary.agentPreset ?? 'unknown'}`] : []),
+    ...(cwdMismatch
+      ? ['', `> WARNING: this session belongs to ${summary.cwd}, not this run. The symptoms and timeline below are NOT this run's.`, '']
+      : []),
     `- FINAL: ${fs.existsSync(final) ? 'present' : 'absent'}`,
     '',
     '## Execution symptoms (session log)',

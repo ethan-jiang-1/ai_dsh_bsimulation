@@ -8,7 +8,7 @@ append to the ledger (`scripts/bsim/commands/check.mjs` never calls
 `appendCheckLog`). A run bundle therefore carries no record of a failed
 inspection, and the reproduce-from-the-bundle loop has a hole exactly where it
 hurts. Observed on `runs/sample-2` during the fresh-agent sweep
-(`_backlog/research/2026-10-22-fresh-agent-sweep.md`, dimension 6).
+(`_backlog/research/reviews/2026-10-22-fresh-agent-sweep.md`, dimension 6).
 
 ## What Changes
 

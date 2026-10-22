@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { exists, has, read } from '../md.mjs';
+import { exists, read } from '../md.mjs';
 import { readState } from '../state.mjs';
 
 const LANE_FILES = ['PLAN.md', 'EXECUTE.md', 'VALIDATE.md', 'DISPOSITION.md'];
@@ -19,8 +19,10 @@ export function checkPev(runDir) {
   let state = null;
   try {
     state = readState(runDir);
-  } catch {
-    state = null;
+  } catch (error) {
+    // An unreadable state cannot prove the run type or phase; do not skip the
+    // candidate-lane check just because the evidence is broken.
+    return { ok: false, errors: [`state: ${error.message}`] };
   }
   const lanes = [{ rel: 'pev/a', dir: path.join(runDir, 'pev/a') }];
   const candidatesRoot = path.join(runDir, 'candidates');
@@ -57,10 +59,11 @@ export function checkPev(runDir) {
     const validate = path.join(iter, 'VALIDATE.md');
     if (exists(validate)) {
       const text = read(validate);
-      if (!has(text, 'validation_verdict')) {
+      const verdict = text.match(/^\s*validation_verdict:\s*(\S+)\s*$/im)?.[1]?.toLowerCase();
+      if (!verdict) {
         errors.push(`${rel}/${newest}/VALIDATE.md missing validation_verdict`);
-      } else if (!/validation_verdict:\s*pass\b/i.test(text)) {
-        errors.push(`${rel}/${newest} validation_verdict is not pass`);
+      } else if (verdict !== 'pass') {
+        errors.push(`${rel}/${newest} validation_verdict is ${verdict}, not pass`);
       }
     }
   }

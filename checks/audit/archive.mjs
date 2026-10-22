@@ -1,0 +1,91 @@
+#!/usr/bin/env node
+/**
+ * Read-only audit of archived changes: no open task box, and a Delivery Record
+ * with all four fields. This is history, not a re-grade: it catches a change
+ * that was archived before its own closeout was recorded.
+ *
+ *   node checks/audit/archive.mjs           # report, exit 0
+ *   node checks/audit/archive.mjs --strict  # exit 1 on any incomplete record
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { repoRoot } from '../gates/lib.mjs';
+
+const DELIVERY_FIELDS = ['外部行为', '影响面', '实际跑了什么', '未执行的检查'];
+
+function section(text, name) {
+  const lines = text.split('\n');
+  const start = lines.findIndex((line) => new RegExp(`^##\\s+${name}\\s*$`, 'i').test(line.trim()));
+  if (start < 0) return null;
+  const body = [];
+  for (let i = start + 1; i < lines.length; i += 1) {
+    if (/^##\s+/.test(lines[i])) break;
+    body.push(lines[i]);
+  }
+  return body.join('\n');
+}
+
+/** Value of `- <label>: ...`, including a following indented line; null if absent. */
+function deliveryValue(body, label) {
+  const lines = body.split('\n');
+  const start = lines.findIndex((line) => new RegExp(`^[-*]\\s*${label}:`).test(line.trim()));
+  if (start < 0) return null;
+  const inline = lines[start].replace(new RegExp(`^[-*]\\s*${label}:\\s*`), '').trim();
+  if (inline) return inline;
+  for (let i = start + 1; i < lines.length; i += 1) {
+    if (/^[-*]\s*/.test(lines[i].trim())) break;
+    if (lines[i].trim()) return lines[i].trim();
+  }
+  return '';
+}
+
+export function auditArchive(root = repoRoot()) {
+  const dir = path.join(root, 'openspec/changes/archive');
+  if (!fs.existsSync(dir)) return [];
+  const results = [];
+  for (const name of fs.readdirSync(dir)) {
+    const changeDir = path.join(dir, name);
+    if (!fs.statSync(changeDir).isDirectory()) continue;
+    const tasksFile = path.join(changeDir, 'tasks.md');
+    const errors = [];
+    if (!fs.existsSync(tasksFile)) {
+      errors.push('missing tasks.md');
+    } else {
+      const tasks = fs.readFileSync(tasksFile, 'utf8');
+      const open = tasks.split('\n').filter((line) => /^\s*-\s*\[ \]/.test(line));
+      if (open.length > 0) errors.push(`${open.length} open task box(es)`);
+      const delivery = section(tasks, 'Delivery Record');
+      if (delivery === null) {
+        errors.push('missing Delivery Record');
+      } else {
+        for (const field of DELIVERY_FIELDS) {
+          const value = deliveryValue(delivery, field);
+          if (value === null) errors.push(`Delivery Record missing ${field}`);
+          else if (!value) errors.push(`Delivery Record ${field} is empty`);
+        }
+      }
+    }
+    results.push({ name, errors });
+  }
+  return results;
+}
+
+function main() {
+  const results = auditArchive();
+  let bad = 0;
+  for (const result of results) {
+    if (result.errors.length === 0) {
+      process.stdout.write(`OK   ${result.name}\n`);
+      continue;
+    }
+    bad += 1;
+    process.stdout.write(`BAD  ${result.name}\n`);
+    for (const error of result.errors) process.stdout.write(`     - ${error}\n`);
+  }
+  process.stdout.write(`\narchived: ${results.length} (complete ${results.length - bad}, incomplete ${bad})\n`);
+  if (process.argv.includes('--strict') && bad > 0) process.exitCode = 1;
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) main();

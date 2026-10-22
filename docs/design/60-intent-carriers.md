@@ -4,13 +4,13 @@
 
 | Intent | Carrier | Lifecycle | Not |
 |---|---|---|---|
-| Unclear problem | `_backlog/issues/` | open → settled → archived | spec |
+| Unclear problem | `_backlog/issues/` | `推敲中` → `已完备` (or `需要人`) → `已结`; then archive | spec |
 | Long analysis / blueprint | `_backlog/research/` | living; link from issue/change | authority |
-| Defect | `_backlog/bugs/` | triage → fix-ready → landed → fixed | change |
+| Defect | `_backlog/bugs/` | `调查中` → `修就绪` → `已落修` → `已修` | change |
 | Method | `_backlog/methods/` | living; `issues-to-openspec` is the bridge | task queue |
 | Revisit condition | `_backlog/triggers.md` | active → fired/retired | decision |
 | Capability contract | `openspec/specs/<cap>/spec.md` | current; changes via delta | docs |
-| Change proposal/design/tasks | `openspec/changes/<id>/` | proposed → applied → archived | backlog |
+| Change proposal/design/tasks | `openspec/changes/<id>/` | proposed → applied → archived (convention; no stored field) | backlog |
 | Decision rationale | `openspec/changes/<id>/design.md` | change-scoped | docs/design |
 | Decision index | `docs/decisions.md` | one line per D-* | rationale dump |
 | Current architecture/guide | `docs/design/`, `docs/guides/` | now only | history |

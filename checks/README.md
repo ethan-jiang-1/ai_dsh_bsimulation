@@ -4,7 +4,7 @@
 |---|---|
 | `verify/` | aggregate L0 entry (`pnpm verify`) |
 | `gates/` | root, vendor, pack, workspace, process, dev-isolation, host-boundary, docs-links, openspec |
-| `audit/` | run-bundle audit (`node checks/audit/runs.mjs [--strict]`) |
+| `audit/` | run-bundle audit (`runs.mjs`), backlog report (`backlog.mjs`), archived-change closeout (`archive.mjs`) |
 | `openspec/` | change scaffolder (`pnpm openspec:new`) |
 | `verify/openspec.mjs` | the bridge gate alone (`pnpm openspec:check`) |
 

@@ -58,9 +58,11 @@ Examples:
 `bsim check --gate trace` proves the session link resolves, the log's
 `session.cwd` is this run directory, the log contains `agentPreset: lead`, the
 BizSim persona, the Lead tool face (`ask_user_question`, `present`,
-`spawn_teammate`), an assistant message, and a `turn/end`. A log bound to another
-workspace fails: one session belongs to one run. It does not prove answer quality
-or that the feedback is true.
+`spawn_teammate`), an assistant message, and a last turn that ended with
+`turn/end`. A log bound to another workspace, a missing `cwd`, or a failed last
+turn fails: one session belongs to one run. The normative requirement is
+[run-protocol §trace gate](../../openspec/specs/run-protocol/spec.md); this page
+explains it. It does not prove answer quality or that the feedback is true.
 
 `bsim trace` prints a derived summary and an **execution-symptoms** block read
 from the same log: events, skipped lines, turns/steps, tool errors, LLM retries,

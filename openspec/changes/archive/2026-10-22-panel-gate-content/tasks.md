@@ -19,8 +19,11 @@
 
 - [x] 3.1 delta scenarios folded into `openspec/specs/expert-panel/spec.md` at
   archive; spec-trace proof rows point at the new strongest tests
-- [ ] 3.2 Run `pnpm verify` + `pnpm test` + `pnpm openspec:check`; archive and
+- [x] 3.2 Run `pnpm verify` + `pnpm test` + `pnpm openspec:check`; archive and
   move the card to 已修
+  - closeout note: archived 2026-10-22; the Delivery Record names verify/test,
+    `openspec archive` validated the change, and `pnpm openspec:check` is green
+    on the current tree. The sweep found this box open and corrected it.
 
 ## Delivery Record
 

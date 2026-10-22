@@ -4,7 +4,8 @@
  * composer in headless Chrome, wait for the answer, and record what a human sees.
  *
  *   node probes/e2e/session.mjs [--port 3141] [--cdp-port 9223]
- *       [--prompt "…"] [--expect BIZSIM-E2E-OK] [--timeout-ms 180000]
+ *       [--prompt "…"] [--expect BIZSIM-E2E-OK] [--preset-id lead]
+ *       [--workspace runs/<slug>] [--timeout-ms 180000]
  *       [--out runtime/e2e/turn.png] [--dsh-home <path>]
  *
  * Artifacts always land next to --out: the JSON report as report.json, the
@@ -21,7 +22,7 @@ import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
-import { readEvents, resolveSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { resolveSessionLog, summarizeSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const flag = (name, fallback) => {
@@ -33,6 +34,8 @@ const port = Number(flag('--port', '3141'));
 const cdpPort = Number(flag('--cdp-port', '9223'));
 const prompt = flag('--prompt', 'Reply with exactly BIZSIM-E2E-OK and stop. Do not read files or call tools.');
 const expect = flag('--expect', 'BIZSIM-E2E-OK');
+const presetId = flag('--preset-id', 'lead');
+const workspace = flag('--workspace', null);
 const timeoutMs = Number(flag('--timeout-ms', '180000'));
 const out = path.resolve(flag('--out', 'runtime/e2e/turn.png'));
 const chromeBin = flag('--chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
@@ -72,6 +75,10 @@ function spawnGroup(command, args, options) {
   const child = spawn(command, args, { ...options, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
   child.stdout.setEncoding('utf8');
   child.stderr.setEncoding('utf8');
+  // A missing binary emits 'error' asynchronously; without this listener Node
+  // dies before the catch/finally, orphaning the server and writing no report.
+  child.spawnError = null;
+  child.on('error', (error) => { child.spawnError = error; });
   return child;
 }
 
@@ -85,7 +92,12 @@ function newestSession(dshHome, since) {
     if (!fs.statSync(groupDir).isDirectory()) continue;
     for (const id of fs.readdirSync(groupDir)) {
       const dir = path.join(groupDir, id);
-      const stat = fs.statSync(dir);
+      let stat;
+      try {
+        stat = fs.statSync(dir);
+      } catch {
+        continue;
+      }
       if (stat.mtimeMs < since) continue;
       if (!best || stat.mtimeMs > best.mtimeMs) best = { id, dir, mtimeMs: stat.mtimeMs };
     }
@@ -93,14 +105,15 @@ function newestSession(dshHome, since) {
   if (!best) return null;
   const log = resolveSessionLog(best.dir);
   if (!log) return null;
-  const events = readEvents(log);
-  const header = events.find((event) => event.type === 'session') ?? {};
+  const summary = summarizeSessionLog(log);
   return {
     id: best.id,
-    cwd: typeof header.cwd === 'string' ? header.cwd : null,
-    events: events.length,
-    turns: events.filter((event) => event.type === 'turn/end').length,
-    toolErrors: events.filter((event) => event.type === 'tool/result' && event.data?.message?.isError === true).length,
+    cwd: summary.cwd,
+    agentPreset: summary.agentPreset,
+    lastAssistant: summary.lastAssistant,
+    events: summary.eventCount,
+    turns: summary.counts.turns,
+    toolErrors: summary.counts.toolErrors,
   };
 }
 
@@ -124,6 +137,7 @@ async function waitForServer(child) {
   while (Date.now() < deadline) {
     const match = output.match(/http:\/\/127\.0\.0\.1:(\d+)\/\?token=([A-Za-z0-9_-]+)/);
     if (match) return { url: match[0], token: match[2] };
+    if (child.spawnError) throw new Error(`dev server failed to start: ${child.spawnError.message}`);
     if (child.exitCode !== null) throw new Error(`dev server exited (${child.exitCode}): ${output.slice(-500)}`);
     await sleep(400);
   }
@@ -133,6 +147,7 @@ async function waitForServer(child) {
 async function waitForCdp() {
   const deadline = Date.now() + 30000;
   while (Date.now() < deadline) {
+    if (chrome?.spawnError) throw new Error(`Chrome failed to start: ${chrome.spawnError.message}`);
     try {
       const response = await fetch(`http://127.0.0.1:${cdpPort}/json/version`);
       if (response.ok) return;
@@ -173,7 +188,7 @@ async function connect() {
   return { ws, send, evaluate, exceptions };
 }
 
-const report = { ok: false, url: null, preset: null, workspace: null, prompt, expected: expect, elapsedMs: null, answer: null, turnState: null, consoleErrors: [], screenshot: null, failureScreenshot: null, error: null };
+const report = { ok: false, startedAt: new Date().toISOString(), finishedAt: null, argv: process.argv.slice(2), dshHome, url: null, preset: null, presetId, workspace: null, workspaceArg: workspace, prompt, expected: expect, elapsedMs: null, answer: null, turnState: null, consoleErrors: [], screenshot: null, failureScreenshot: null, failureReport: null, session: null, sessionPreset: null, provenance: null, error: null };
 
 let server = null;
 let chrome = null;
@@ -219,6 +234,7 @@ try {
 
   report.preset = await evaluate(`document.querySelector('[title="Choose the agent preset for your new task"]')?.innerText?.trim() ?? null`);
   report.workspace = await evaluate(`document.querySelector('[aria-label="Choose workspace"]')?.innerText?.trim() ?? null`);
+  if (!report.preset) throw new Error('page preset chip did not render');
 
   const usageCount = (value) => (String(value).match(/Usage \d+(\.\d+)?K? tok/g) ?? []).length;
   let attempt = 0;
@@ -268,24 +284,49 @@ try {
     throw new Error(`turn failed in the page: ${failureText}`);
   }
 
-  report.answer = expect;
+  report.answer = null;
   report.turnState = /Completed in/.test(text) ? 'completed' : 'unknown';
-  report.elapsedMs = Date.now() - started;
+  report.elapsedMs = Date.now() - sentAt;
   report.consoleErrors = exceptions;
 
   // Join the page to the trace: the session the page just used must be the one
-  // the dev home recorded, and its cwd must match the workspace chip.
+  // the dev home recorded, its cwd must match the workspace, its preset must be
+  // the requested one, and its last assistant text must be the answer on screen.
   const session = newestSession(dshHome, sentAt - 2000);
   report.session = session;
   if (!session) {
     report.provenance = 'no session log found for this turn';
     throw new Error('page reported a completed turn but no session log matched; check DSH_HOME');
   }
-  if (session.cwd && report.workspace && path.basename(session.cwd) !== report.workspace) {
-    report.provenance = `mismatch: page workspace ${report.workspace}, session cwd ${session.cwd}`;
+  report.sessionPreset = session.agentPreset;
+  if (session.agentPreset !== presetId) {
+    report.provenance = `preset mismatch: page ${report.preset ?? 'unknown'}, session ${session.agentPreset ?? 'missing'}`;
+    throw new Error(`session preset ${session.agentPreset ?? 'missing'}, expected ${presetId}`);
+  }
+  if (!session.cwd) {
+    report.provenance = 'session log has no cwd';
+    throw new Error('session log has no cwd; cannot prove the page workspace');
+  }
+  if (workspace) {
+    if (path.resolve(session.cwd) !== path.resolve(workspace)) {
+      report.provenance = `mismatch: --workspace ${path.resolve(workspace)}, session cwd ${session.cwd}`;
+      throw new Error(report.provenance);
+    }
+    report.provenance = 'session cwd == --workspace';
+  } else if (report.workspace) {
+    if (path.basename(session.cwd) !== report.workspace) {
+      report.provenance = `mismatch: page workspace ${report.workspace}, session cwd ${session.cwd}`;
+      throw new Error(report.provenance);
+    }
+    report.provenance = 'workspace basename matched (pass --workspace for an exact path)';
+  } else {
+    report.provenance = 'session located; page workspace chip absent';
+  }
+  report.answer = session.lastAssistant ?? null;
+  if (!report.answer || !report.answer.includes(expect)) {
+    report.provenance = `answer mismatch: page showed ${expect}, session last assistant ${report.answer ?? 'missing'}`;
     throw new Error(report.provenance);
   }
-  report.provenance = 'page workspace == session cwd';
   report.ok = true;
 
   const shot = await send('Page.captureScreenshot', { format: 'png' });
@@ -293,7 +334,9 @@ try {
   report.screenshot = path.relative(ROOT, out);
   ws.close();
 } catch (error) {
+  report.ok = false;
   report.error = error.message;
+  report.consoleErrors = conn?.exceptions ?? report.consoleErrors;
   process.exitCode = 1;
   // A failure is still evidence: keep the page picture when the connection
   // survived long enough to have one (see probes/e2e/README.md).
@@ -308,6 +351,18 @@ try {
       process.stderr.write(`e2e: failure screenshot failed: ${shotError.message}\n`);
     }
   }
+  // Keep failures; a later success must not overwrite the only evidence of a
+  // failure. `report.json` remains the latest run; the failure copy is dated.
+  try {
+    const failures = path.join(path.dirname(out), 'failures');
+    fs.mkdirSync(failures, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const failedReport = path.join(failures, `${stamp}.json`);
+    fs.writeFileSync(failedReport, `${JSON.stringify(report, null, 2)}\n`);
+    report.failureReport = path.relative(ROOT, failedReport);
+  } catch (copyError) {
+    process.stderr.write(`e2e: could not keep the failure report: ${copyError.message}\n`);
+  }
 } finally {
   stop(chrome);
   stop(server);
@@ -315,6 +370,7 @@ try {
 
 const reportPath = path.join(path.dirname(out), 'report.json');
 fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+report.finishedAt = new Date().toISOString();
 fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
 process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 if (report.error) process.stderr.write(`e2e: ${report.error}\n`);

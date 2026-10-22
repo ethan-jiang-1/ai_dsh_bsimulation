@@ -135,6 +135,7 @@ function contentText(value, depth = 0) {
 const TIMELINE_TYPES = new Set([
   'session', 'turn/start', 'turn/end', 'turn/failed', 'turn/aborted',
   'llm/retry', 'team/member', 'tool/call', 'tool/result', 'assistant/message',
+  'user/message', 'deliverables/presented',
 ]);
 
 /** Compact event timeline for reproducing a symptom without a model call. */
@@ -145,13 +146,22 @@ export function sessionTimeline(logPath, { limit = 50 } = {}) {
     if (!TIMELINE_TYPES.has(type)) continue;
     const data = event.data ?? {};
     let detail = '';
-    if (type === 'tool/call') detail = String(data.message?.name ?? data.name ?? '');
+    if (type === 'tool/call') {
+      const name = String(data.message?.name ?? data.name ?? '');
+      const input = data.message?.input ?? data.message?.arguments ?? data.arguments ?? data.input;
+      detail = input === undefined ? name : `${name} ${JSON.stringify(input).slice(0, 160)}`;
+    }
     if (type === 'tool/result') {
       detail = data.message?.isError === true
         ? `ERROR ${contentText(data.message.content ?? data.content).trim().slice(0, 160)}`
         : 'ok';
     }
     if (type === 'assistant/message') detail = contentText(data.message ?? data.content).trim().slice(0, 160);
+    if (type === 'user/message') detail = contentText(data.message ?? data.content).trim().slice(0, 160);
+    if (type === 'deliverables/presented') {
+      const files = Array.isArray(data.files) ? data.files.map((file) => file?.path).filter(Boolean) : [];
+      detail = files.join(', ');
+    }
     if (type === 'team/member') detail = String(data.agentPreset ?? data.member?.agentPreset ?? '');
     if (type === 'session') detail = String(event.cwd ?? '');
     rows.push({ type, time: event.time ?? null, detail });
@@ -171,6 +181,7 @@ export function summarizeSessionLog(logPath) {
   let lastAssistant = '';
   let lastError = null;
   let turnEnded = false;
+  let lastTurnOutcome = null;
   for (const event of events) {
     const type = String(event.type ?? event.kind ?? '');
     const data = event.data ?? {};
@@ -187,7 +198,14 @@ export function summarizeSessionLog(logPath) {
       assistantText += `\n${text}`;
       if (text) lastAssistant = text.slice(0, 240);
     }
-    if (/turn\/(end|failed|aborted)/.test(type)) turnEnded = true;
+    if (type === 'turn/end') {
+      turnEnded = true;
+      lastTurnOutcome = 'end';
+    } else if (type === 'turn/failed') {
+      lastTurnOutcome = 'failed';
+    } else if (type === 'turn/aborted') {
+      lastTurnOutcome = 'aborted';
+    }
     if (type === 'tool/result' && data.message?.isError === true) {
       counts.toolErrors += 1;
       const text = contentText(data.message.content ?? data.content).trim();
@@ -213,5 +231,6 @@ export function summarizeSessionLog(logPath) {
     lastAssistant,
     lastError,
     turnEnded,
+    lastTurnOutcome,
   };
 }

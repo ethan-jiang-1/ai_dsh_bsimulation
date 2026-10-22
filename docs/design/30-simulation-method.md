@@ -47,14 +47,18 @@ Minimum four groups:
 Each node: id, formula/relation, input B-* refs, output, unit, time scope,
 sensitivity. Arithmetic comes from a deterministic calculator when one exists
 (there is none yet) or from an explicit formula; the model does not do mental
-math.
+math. Computed outputs are recorded in a `## Derived Metrics` table with
+`metric_id`, `formula`, `input_basis_refs`, and `output`; a driver's formula is
+not a substitute for a derived-metric row.
 
 ## 4. Scenarios (S-*)
 
-At least `base`; add `upside` / `downside` when uncertainty matters. Each row:
-purpose, driver values, delta from base, outputs, sensitivity, observable
-trigger, human decision owner. Scenarios are not "optimistic/pessimistic"
-labels; they must have triggers and decision rules.
+At least `base`; add `upside` / `downside` when uncertainty matters. A base-only
+matrix is legal when its row carries a non-empty `no_alternative_reason`;
+otherwise name the alternative. Each row: purpose, driver values, delta from
+base, outputs, sensitivity, observable trigger, human decision owner. Scenarios
+are not "optimistic/pessimistic" labels; they must have triggers and decision
+rules.
 
 ## 5. Judgments (D-*)
 

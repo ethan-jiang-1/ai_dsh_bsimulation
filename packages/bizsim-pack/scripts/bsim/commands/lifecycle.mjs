@@ -2,8 +2,9 @@ import { allowFlags, requireDir, requireText, statusOf } from '../args.mjs';
 import { basisDigest } from '../../../src/lib/digest.mjs';
 import { initRun } from '../../../src/lib/init.mjs';
 import { appendCheckLog } from '../../../src/lib/ledger.mjs';
+import { describeManualDrift } from '../../../src/lib/manual.mjs';
 import { publishRun } from '../../../src/lib/publish.mjs';
-import { PHASES, isTransitionAllowed, mutateState, readState, writeCurrent } from '../../../src/lib/state.mjs';
+import { PHASES, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.mjs';
 import { phaseGates, runGates } from '../../../src/lib/check.mjs';
 
 export const init = {
@@ -25,8 +26,17 @@ export const status = {
   run({ positional, flags }) {
     allowFlags(flags, []);
     const runDir = requireDir(positional[1]);
-    const state = readState(runDir);
-    writeCurrent(runDir, state);
+    // Serialize with advance: a status that reads state before a commit and
+    // writes CURRENT after it would publish a stale phase.
+    const state = withLock(runDir, () => {
+      const current = readState(runDir);
+      writeCurrent(runDir, current);
+      return current;
+    });
+    if (state.phase !== 'closed') {
+      const drift = describeManualDrift(runDir);
+      if (drift) process.stderr.write(`bsim: ${drift}\n`);
+    }
     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`);
     return 0;
   },

@@ -15,15 +15,19 @@ description: Use when the Basis is ready and the Lead must assemble the Agent Te
    domain preset.
 3. Analyst produces `work/<lens>.md` (copy `work/<lens>.template.md`). Critic
    produces `work/red-team.md` (copy `work/red-team.template.md`).
+3b. Before analysis, the Lead writes `scenarios/SCENARIOS.md`: Driver Tree,
+   `## Derived Metrics` (formula + `B-*` per row), and Scenario Matrix. A
+   base-only matrix needs a non-empty `no_alternative_reason`.
 4. Run PEV-A:
    - Planner writes `pev/a/iter-1/PLAN.md` with hooks.
    - Executor writes `EXECUTE.md` only to plan.
    - Validator is an independent `subagent` with `agent_preset: validator`; it
      reads PLAN + basis/scenarios + assessment, not EXECUTE reasoning.
    - Lead writes `DISPOSITION.md`, then `./bin/bsim check --gate pev`.
-5. Panel: write `panel/RUBRIC.md` and `brief.md` before spawning. Spawn 3–5
-   one-shot panelists with different lenses. Each writes one verdict JSON, no
-   cross-talk. Lead writes `PANEL.md`, preserving dissent; no averaging.
+5. Panel: write `panel/RUBRIC.md` and `brief.md` before spawning. The brief
+   names at least one `B-*` and one scenario input (`base`/`upside`/`downside`).
+   Spawn 3–5 one-shot panelists with different lenses. Each writes one verdict
+   JSON, no cross-talk. Lead writes `PANEL.md`, preserving dissent; no averaging.
 6. Synthesis: write `assessment/ASSESSMENT.md` and `assessment/DECISIONS.md`
    (D-*). Every material claim cites B-* / D-* / evidence.
 7. `./bin/bsim advance <run> --to simulated`; then prepare H1.

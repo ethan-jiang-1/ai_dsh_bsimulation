@@ -10,14 +10,14 @@ is required.
 | Capability | Requirement | Proof |
 |---|---|---|
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.test.mjs` :: a compliant quick_review reaches closed |
-| decision-brief | FINAL cites evidence and a human decision | `tests/lib/artifact-gates.test.mjs` :: final gate rejects an empty evidence map |
-| expert-panel | Rubric precedes verdicts | `tests/lib/artifact-gates.test.mjs` :: panel gate rejects the untouched scaffold brief |
+| decision-brief | FINAL cites evidence and a human decision | `tests/lib/artifact-gates.test.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
+| expert-panel | Rubric precedes verdicts | `tests/lib/artifact-gates.test.mjs` :: panel gate requires the brief to name Basis and scenario inputs |
 | expert-panel | Verdicts are independent and structured | `tests/lib/artifact-gates.test.mjs` :: panel gate rejects content-free verdicts |
 | expert-panel | The chair preserves dissent | human: PANEL.md is prose; the H1 reviewer decides whether dissent survived, and the gate only requires the file. |
 | host-boundary | The pack imports only public DSH packages | `tests/checks/repo-gates.test.mjs` :: host-boundary gate catches a vendor/dsh import |
 | host-boundary | DSH source is a pinned submodule | `tests/checks/framework.test.mjs` :: vendor/dsh is a pinned submodule, not tracked source |
 | run-protocol | Phases advance only through bsim | `tests/cli.test.mjs` :: a hand-edited state.json is caught by the structure gate |
-| run-protocol | state.json has exactly one writer | `tests/cli.test.mjs` :: two concurrent decide calls get distinct ids |
+| run-protocol | state.json has exactly one writer | `tests/cli.test.mjs` :: a hand-edited state.json is caught by the structure gate |
 | run-protocol | BP and Basis are frozen | `tests/lib/run.test.mjs` :: structure gate rejects a Basis changed after freeze |
 | run-protocol | PEV gate requires a passing verdict | `tests/lib/run.test.mjs` :: pev gate reads iterations numerically, not lexicographically |
 | run-protocol | Headless HITL answers are run-scoped and fail closed | `tests/lib/hitl.test.mjs` :: headless HITL fails closed when the answer file is absent |
@@ -26,10 +26,18 @@ is required.
 | run-protocol | Publishing requires a present record | `tests/lib/publish.test.mjs` :: publishing requires a present record for FINAL |
 | run-protocol | bsim check evaluates one named gate | `tests/cli.test.mjs` :: check requires --gate and never prints a bare PASS |
 | run-protocol | A failed standalone check is audited | `tests/cli.test.mjs` :: a failing check appends an audit row and touches no state; a pass stays silent |
-| scenario-model | Scenarios include a base and an alternative | `tests/lib/scenario.test.mjs` :: scenario matrix needs a base and one alternative |
-| scenario-model | Derived metrics are computed, not narrated | `tests/lib/scenario.test.mjs` :: driver without a formula fails |
+| run-protocol | H2 disposition is recorded at the review route | `tests/cli.test.mjs` :: a candidate_disposition at intake is rejected and seeds no H2 row |
+| run-protocol | The trace gate requires a completed turn with provable provenance | `tests/cli.test.mjs` :: trace gate rejects a failed last turn and a missing cwd |
+| scenario-model | Scenarios include a base and an alternative | `tests/lib/scenario.test.mjs` :: scenario matrix needs a base, or a base-only reason |
+| scenario-model | Derived metrics are computed, not narrated | `tests/lib/scenario.test.mjs` :: derived metrics need a formula and a B-* input |
 | simulation-basis | Every run owns one Basis ledger | `tests/lib/run.test.mjs` :: init creates a structurally valid run |
-| simulation-basis | Basis rows declare role, use, and readiness | `tests/lib/run.test.mjs` :: blank basis and assessment templates fail their gates |
+| simulation-basis | Basis rows declare role, use, and readiness | `tests/lib/run.test.mjs` :: basis gate rejects blank row fields and a bad decision-critical route |
+
+The sole-writer row proves a **detectable inconsistent edit**, not authorship: a
+coherent edit that also repairs `CURRENT.md` and the digests is not
+distinguishable from a legitimate write without a trusted external log. That is
+the honest limit recorded in [CHARTER §2](../CHARTER.md); do not read the row as
+"hand edits are impossible".
 
 ## See also
 

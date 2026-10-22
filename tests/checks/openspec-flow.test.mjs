@@ -51,6 +51,7 @@ A problem.
 ## Change Focus
 
 - primary owner: check.mjs
+- triggered policies: none: test fixture
 
 ## Approval
 
@@ -247,4 +248,48 @@ test('the gate prefers the locally pinned CLI', () => {
   fs.writeFileSync(bin, '#!/bin/sh\nexit 0\n', 'utf8');
   assert.equal(resolveCli(root), bin);
   assert.equal(resolveCli(tempRoot()), 'openspec');
+});
+
+test('approval names a real approver and a valid routing level', () => {
+  const root = tempRoot();
+  makeCard(root, 'card-1');
+  const pending = makeChange(root, 'change-a', { proposalText: proposal().replace('- approver: operator', '- approver: pending') });
+  assert.match(checkChangeShape(root, pending).join('; '), /Approval\.approver must name a person/);
+
+  const badLevel = makeChange(root, 'change-b', { proposalText: proposal().replace('- level: L2', '- level: L9') });
+  assert.match(checkChangeShape(root, badLevel).join('; '), /Routing\.level must be L2 or L3/);
+});
+
+test('a triggered policy path must resolve', () => {
+  const root = tempRoot();
+  makeCard(root, 'card-1');
+  const dir = makeChange(root, 'change-1', {
+    proposalText: proposal().replace('none: test fixture', 'openspec/policies/does-not-exist.md'),
+  });
+  assert.match(checkChangeShape(root, dir).join('; '), /triggered policy does not resolve/);
+});
+
+test('change_count must equal the number of named changes', () => {
+  const root = tempRoot();
+  const file = write(root, '_backlog/issues/card-count.md', `# Issue: card-count
+
+> 立卡: 2026-10-22 | 状态: 推敲中 | 类型: Task | 毕业门: 未过 | 可关闭: 否
+
+## 问题与期望结果
+
+x
+
+## Change map
+
+- change_count: 1
+- changes: \`a\`, \`b\`
+- why_this_many: x
+- not_split_because: y
+- landing_order: 1/1
+
+## 验收标准
+
+- x
+`);
+  assert.match(checkCardShape(root, file).join('; '), /change_count is 1 but names 2/);
 });

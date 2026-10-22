@@ -14,7 +14,8 @@ description: Use when the human has decided to close or adopt and the Lead must 
    scenario table; D-IDs; panel consensus/dissent; red-team findings;
    risks/triggers; 90-day actions; evidence map; human decision record; open gaps.
 3. Every material claim cites B-*, D-*, or an evidence file. No unsourced
-   numbers. Every open gap is disclosed.
+   numbers. The `Human decision record` cites a real `DEC-*`; `Open gaps` has
+   content (write `none` when there is none).
 4. Run `./bin/bsim check <run> --gate final`, then
    `./bin/bsim advance <run> --to closed` (it also runs `structure`).
 5. Call `present` on `deliverables/FINAL.md`.

@@ -2,7 +2,7 @@
 
 - date: 2026-10-22 (Asia/Shanghai)
 - kind: **review snapshot**, not authority; verify before quoting
-- supersedes on grades: [A review](2026-10-22-a-review.md) (its claims held at its
+- supersedes on grades: [A review](../../_archive/research/2026-10-22-a-review.md) (its claims held at its
   scope; this dig goes one level deeper, so the bar moves with it)
 - scope: everything outside `vendor/`, `runs/`, `runtime/`; three parallel
   deep-dives (tests, feedback, flow+rot) plus a fresh-agent entry-chain walk
@@ -215,3 +215,21 @@ minimum evidence per the dev loop.
 - Final state: 167/167 tests, 9/9 gates, coverage 96.08 lines / 85.49
   branches / 97.83 functions (floor 90/75/90 held; measured after all wave-2
   code landed).
+
+## Corrections (2026-10-22 late, after publication)
+
+This snapshot stays dated; these are factual corrections, not a re-grade:
+
+- The Dimension 7 claim "11/11 archived changes: tasks all checked" was false at
+  birth: two archived changes carried open closeout boxes. The records are
+  corrected, and the residual card asks for a pre-archive check.
+- "Every doc has `> Read when:`" was 17 docs, not every live doc.
+- "20 requirements ↔ 20 proofs" was 21 requirements at that point.
+- "The weak spec-trace proofs were replaced" left at least one narrow proof;
+  see [the residual card](../../_archive/issues/2026-10-22-gate-contract-residual.md).
+- The three test counts in this file are wave snapshots (135 → 155 → 167), not
+  competing claims about one moment.
+
+Reviews freeze: the grades and landing log above are history; current behavior
+and current limits live in the specs, [CHARTER](../../../CHARTER.md), and the
+residual card.

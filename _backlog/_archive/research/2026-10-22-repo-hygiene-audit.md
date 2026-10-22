@@ -2,8 +2,8 @@
 
 - date: 2026-10-22 (Asia/Shanghai)
 - kind: **review**, evidence-based; non-authoritative
-- superseded by: [second-pass audit](../../research/2026-10-22-second-pass-audit.md)
-  then [A review](../../research/2026-10-22-a-review.md); its completion claims
+- superseded by: [second-pass audit](2026-10-22-second-pass-audit.md)
+  then [A review](2026-10-22-a-review.md); its completion claims
   are history, not current state
 - scope: 182 tracked files outside `vendor/`, ~8.3k lines excluding
   `pnpm-lock.yaml` (including templates and the 707-line blueprint)
@@ -219,7 +219,7 @@ Beyond D1, the rot is concentrated in evidence and plans that were true once:
 
 ### R1 (P1) Recorded verification no longer reproduces
 
-`_backlog/research/2026-10-22-g7-decision-closeout-evidence.md` records
+`_backlog/research/evidence/2026-10-22-g7-decision-closeout-evidence.md` records
 `bsim check --gate full PASS`. Today `runs/sample-1` fails both `structure`
 (null `basis_digest`) and `trace` (wrong `DSH_HOME`). The cause is documented
 in the same note, but the headline claim is now false. Nothing re-runs it.

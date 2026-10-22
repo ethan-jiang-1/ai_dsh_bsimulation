@@ -9,14 +9,22 @@ Basis ledger.
 
 ### Requirement: Scenarios include a base and an alternative
 
-`scenarios/SCENARIOS.md` SHALL include a `base` scenario and at least one
-alternative when uncertainty is decision-relevant. Each scenario SHALL name an
-observable trigger and a human decision owner.
+`scenarios/SCENARIOS.md` SHALL include a `base` scenario. Without a
+decision-relevant alternative, the base row SHALL carry a non-empty
+`no_alternative_reason`; otherwise at least one alternative SHALL be present.
+Each scenario SHALL name an observable trigger and a human decision owner.
 
 #### Scenario: Only one scenario is relevant
 
-- **WHEN** the plan has no decision-relevant alternative
-- **THEN** the base row states why, and the trigger and owner are still present
+- **WHEN** the base row carries a `no_alternative_reason`, a trigger, and a
+  human owner
+- **THEN** `bsim check --gate scenario` passes without an alternative
+
+#### Scenario: A base-only matrix has no reason
+
+- **WHEN** the matrix has only a base row and its `no_alternative_reason` is
+  empty or the column is absent
+- **THEN** the scenario gate fails naming the reason
 
 #### Scenario: A filled driver tree and matrix pass
 
@@ -27,11 +35,18 @@ observable trigger and a human decision owner.
 ### Requirement: Derived metrics are computed, not narrated
 
 Numeric outputs SHALL come from a deterministic calculator (when one exists) or
-an explicit formula, and SHALL be recorded as `derived_metric` rows with
-`formula_ref` and `input_basis_refs`. The model SHALL NOT invent a number in
+an explicit formula, and SHALL be recorded in the `## Derived Metrics` table
+with `metric_id`, `formula`, `input_basis_refs`, and `output`. Every row SHALL
+name a formula and at least one `B-*`; the model SHALL NOT invent a number in
 prose.
+
+#### Scenario: A valid derived-metric table passes
+
+- **WHEN** every Derived Metrics row has a formula and at least one `B-*` input
+- **THEN** the scenario gate passes
 
 #### Scenario: A number has no source
 
-- **WHEN** a scenario output has no formula or Basis input
-- **THEN** the scenario gate fails
+- **WHEN** the table is missing, a row has no formula, or a row has no `B-*`
+  input
+- **THEN** the scenario gate fails naming the table or row

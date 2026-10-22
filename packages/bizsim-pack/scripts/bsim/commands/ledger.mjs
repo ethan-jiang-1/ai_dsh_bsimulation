@@ -69,7 +69,31 @@ export const trace = {
       return 0;
     }
     if (flags.events) {
-      const rows = traceEvents(runDir, { limit: Number(flags.tail ?? 50) });
+      const facts = traceFacts(runDir);
+      if (!facts.state.session_id) {
+        process.stdout.write('no session linked; run bsim session <run> --id <sessionId>, then retry\n');
+        return 0;
+      }
+      if (facts.logError) {
+        process.stderr.write(`bsim: session log unreadable: ${facts.logError}\n`);
+        return 2;
+      }
+      if (!facts.lookup?.home) {
+        process.stderr.write('bsim: DSH_HOME is unset; cannot resolve the session log\n');
+        return 2;
+      }
+      if (!facts.lookup?.log) {
+        process.stderr.write(`bsim: session log not found under ${facts.lookup.sessions} for ${facts.state.session_id}\n`);
+        return 2;
+      }
+      if (facts.cwdMismatch) {
+        process.stderr.write(
+          `bsim: WARNING: session ${facts.state.session_id} belongs to ${facts.summary.cwd}, not this run; the timeline below is NOT this run's\n`,
+        );
+      }
+      const tail = flags.tail === undefined ? 50 : Number(flags.tail);
+      if (!Number.isInteger(tail) || tail <= 0) throw new Error('--tail must be a positive integer');
+      const rows = traceEvents(runDir, { limit: tail });
       if (rows.length === 0) process.stdout.write('no session log to replay\n');
       for (const row of rows) {
         // Full ISO instant: a symptom timeline can span midnight, and HH:MM:SS

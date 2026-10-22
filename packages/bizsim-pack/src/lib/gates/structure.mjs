@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { exists, has, read } from '../md.mjs';
 import { basisDigest } from '../digest.mjs';
-import { hasDecisionType } from '../ledger.mjs';
+import { hasDecisionTypeAt } from '../ledger.mjs';
 import { readState, sha256 } from '../state.mjs';
 
 export function checkStructure(runDir) {
@@ -51,8 +51,8 @@ export function checkStructure(runDir) {
       const allowed = ['reviewed', 'validated', 'closed'];
       if (!allowed.includes(state.phase)) {
         errors.push(`deliverables/FINAL.md exists before reviewed (phase ${state.phase})`);
-      } else if (!hasDecisionType(runDir, 'candidate_disposition')) {
-        errors.push('deliverables/FINAL.md exists without an H2 candidate_disposition decision');
+      } else if (!hasDecisionTypeAt(runDir, 'candidate_disposition', ['reviewed', 'validated'])) {
+        errors.push('deliverables/FINAL.md exists without an H2 candidate_disposition decision recorded at reviewed or validated');
       }
     }
     const frozenPhases = ['simulated', 'reviewed', 'candidates', 'validated', 'closed'];

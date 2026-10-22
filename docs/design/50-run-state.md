@@ -18,10 +18,15 @@ intake -> framed -> basis -> simulated -> reviewed -> closed
 | `framed` | H0 confirmed question/type/scope | H0 |
 | `basis` | B-* ledger and gaps | no |
 | `simulated` | analysis + red team + panel + PEV-A | no |
-| `reviewed` | H1 reviewed the assessment; FINAL may be written from here | H1 |
+| `reviewed` | H1 reviewed the assessment; FINAL may be written from here | H1 (and H2 for a `quick_review`) |
 | `candidates` | optional candidate plans | no |
-| `validated` | PEV-C complete | no |
-| `closed` | FINAL written, presented, and published | H2 |
+| `validated` | PEV-C complete; H2 disposition for a candidate run | H2 for a candidate run |
+| `closed` | FINAL written, presented, and published | no (terminal) |
+
+H2 is the `candidate_disposition` row: record it at the review route
+(`validated` for a candidate run, `reviewed` for a `quick_review`). FINAL may
+exist from `reviewed` onward once that row exists; `closed` is terminal and adds
+no checkpoint.
 
 ## Phase and status
 
@@ -38,6 +43,11 @@ intake -> framed -> basis -> simulated -> reviewed -> closed
 `blocked` and `superseded` are declared in the schema but no command writes
 them yet. They are reserved for a future human-authorised path; an agent must
 not self-declare a block or a supersession.
+
+A `closed` run rejects every new decision: `publish` is the terminal status
+write for the decision ledger. H2 is recorded only at `reviewed` or `validated`;
+a row written at `intake`, `framed`, `basis`, `simulated`, or `candidates` does
+not satisfy the final gate.
 
 ## State schema
 
@@ -109,6 +119,8 @@ than failing; `--gate all` still lists it, because `all` is the maximal audit.
   `deliverables/presented` record naming it in the session log.
 - Every decision row names its owner: `user` for a human checkpoint, `operator`
   for a prepared operator answer. Operator-supplied is not a human review.
+- H2 (`candidate_disposition`) is recorded at `reviewed` or `validated`; a
+  closed run rejects new decisions.
 - Agent never hand-edits `state.json`.
 - `advance -> simulated` computes `basis_digest` from `basis/BASIS.md` + `basis/basis.json`; later material changes require a rerun.
 - Trace artifacts (`FEEDBACK.md`, `logs/checks.md`, `TRACE.md`) and their owners: [70-feedback-and-traces](70-feedback-and-traces.md).

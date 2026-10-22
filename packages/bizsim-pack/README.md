@@ -14,10 +14,17 @@ The only publish unit. It contains:
 
 ## Install
 
+In this repo, always install through the isolated dev home:
+
 ```sh
-dsh plugin --profile <p> add link:./packages/bizsim-pack   # dev
-dsh plugin --profile <p> add file:./packages/bizsim-pack   # real copy
+source dev/env.sh
+pnpm dsh plugin --profile <p> add link:./packages/bizsim-pack   # dev
+pnpm dsh plugin --profile <p> add file:./packages/bizsim-pack   # real copy
 ```
+
+Outside this repo, point `DSH_HOME` at the profile you mean to change. Never
+write the global home by accident; see
+[63-dev-environment](../../docs/guides/63-dev-environment.md).
 
 Presets mount only in the **Web** surface. A headless run bypasses preset
 composition; use a Web session to validate role content.
@@ -50,7 +57,9 @@ required (see `docs/decisions.md` D3 and `_backlog/triggers.md` T-001).
 - Source-mode: `exports["."]` points at `src/index.js`; no `lib/` build and no
   npm publish yet.
 - No client bundle; the pack appears as the `BizSim Lead` preset and skills.
-- The run template carries `FINAL.template.md`; FINAL is created only at closure.
+- The run template carries `FINAL.template.md`; FINAL may be written from
+  `reviewed` onward after the H2 `candidate_disposition` row, and is published
+  only at `closed`.
 - Gates are structural and fail-closed; they do not replace human H1/H2
   judgment. Face-by-face limits: [evaluation](../../docs/evaluation.md).
 

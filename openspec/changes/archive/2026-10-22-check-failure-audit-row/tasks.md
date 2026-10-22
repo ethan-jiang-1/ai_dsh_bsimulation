@@ -17,9 +17,13 @@
   precise state rule; name the `checks.md` writer set
 - [x] 3.2 `docs/design/70-feedback-and-traces.md` and workspace `AGENTS.md`:
   writer rows list init/advance/publish/failing-check
-- [ ] 3.3 `docs/spec-trace.md`: add the new requirement row at archive time
-- [ ] 3.4 Run `pnpm verify` + `pnpm test` + `pnpm openspec:check`; archive and
+- [x] 3.3 `docs/spec-trace.md`: add the new requirement row at archive time
+- [x] 3.4 Run `pnpm verify` + `pnpm test` + `pnpm openspec:check`; archive and
   move the card to 已修
+  - closeout note: boxes set from the recorded evidence; the spec-trace row
+    exists and `pnpm verify`/`pnpm test` results are in the Delivery Record.
+    The 2026-10-22 sweep found these boxes open in an archived change and
+    corrected the record; a pre-archive check is the durable fix.
 
 ## Delivery Record
 

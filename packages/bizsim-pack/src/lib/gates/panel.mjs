@@ -6,12 +6,30 @@ const VERDICT_KEYS = ['verdict', 'confidence', 'top_strengths', 'top_risks', 'mu
 
 /** Fields where content is the point; `kill_criteria` may honestly be empty. */
 const NON_EMPTY_ARRAYS = ['top_strengths', 'top_risks', 'must_answer', 'basis_refs'];
+const ARRAY_KEYS = [...NON_EMPTY_ARRAYS, 'kill_criteria'];
+
+/** A string with words, a finite number, or a container with content. */
+function hasContent(value) {
+  if (typeof value === 'string') return value.trim() !== '';
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (Array.isArray(value)) return value.some(hasContent);
+  if (value !== null && typeof value === 'object') return Object.values(value).some(hasContent);
+  return false;
+}
 
 function checkBrief(text) {
   const errors = [];
+  let fields = 0;
   for (const line of text.split('\n')) {
-    const match = /^-\s*([^:]+):\s*$/.exec(line.trim());
-    if (match) errors.push(`brief.md: unfilled field "${match[1].trim()}"`);
+    const match = /^-\s*([^:]+):\s*(.*)$/.exec(line.trim());
+    if (!match) continue;
+    fields += 1;
+    if (match[2].trim() === '') errors.push(`brief.md: unfilled field "${match[1].trim()}"`);
+  }
+  if (fields === 0) errors.push('brief.md: no labeled fields; copy the template and fill it');
+  if (!/B-\d+/.test(text)) errors.push('brief.md: does not name a B-* Basis input');
+  if (!/S-\d+|\bbase\b|\bupside\b|\bdownside\b/i.test(text)) {
+    errors.push('brief.md: does not name a scenario input');
   }
   return errors;
 }
@@ -27,10 +45,18 @@ function checkVerdict(file, verdict) {
   if (typeof verdict.confidence !== 'number' || !Number.isFinite(verdict.confidence)) {
     errors.push(`${file}: confidence is not a finite number`);
   }
-  for (const key of NON_EMPTY_ARRAYS) {
-    if (Array.isArray(verdict[key]) && verdict[key].length === 0) {
-      errors.push(`${file}: ${key} is empty`);
+  for (const key of ARRAY_KEYS) {
+    if (key in verdict && !Array.isArray(verdict[key])) {
+      errors.push(`${file}: ${key} must be an array`);
     }
+  }
+  for (const key of NON_EMPTY_ARRAYS) {
+    if (Array.isArray(verdict[key]) && !verdict[key].some(hasContent)) {
+      errors.push(`${file}: ${key} has no content`);
+    }
+  }
+  if (Array.isArray(verdict.kill_criteria) && verdict.kill_criteria.length > 0 && !verdict.kill_criteria.some(hasContent)) {
+    errors.push(`${file}: kill_criteria has no content`);
   }
   return errors;
 }

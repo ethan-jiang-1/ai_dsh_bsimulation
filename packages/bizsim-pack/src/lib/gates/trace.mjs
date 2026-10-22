@@ -12,7 +12,7 @@ export function checkTrace(runDir) {
     return { ok: false, errors: [`state: ${error.message}`] };
   }
   if (!state.session_id) {
-    errors.push('session_id not linked; run bsim session <run> --id <sessionId>');
+    errors.push('session_id not linked; run bsim session <run> --id <sessionId>; bsim trace <run> --orphans lists candidates');
   } else {
     const lookup = describeSessionLookup(state.session_id);
     if (!lookup.home) {
@@ -26,7 +26,9 @@ export function checkTrace(runDir) {
     } else {
       try {
         const summary = summarizeSessionLog(lookup.log);
-        if (summary.cwd && path.resolve(summary.cwd) !== path.resolve(runDir)) {
+        if (!summary.cwd) {
+          errors.push(`session ${state.session_id} has no session.cwd; cannot prove which run it belongs to`);
+        } else if (path.resolve(summary.cwd) !== path.resolve(runDir)) {
           errors.push(
             `session ${state.session_id} belongs to ${summary.cwd}, not ${path.resolve(runDir)}; link this run to its own session`,
           );
@@ -38,7 +40,13 @@ export function checkTrace(runDir) {
           errors.push('system message does not contain the BizSim Lead persona');
         }
         if (!summary.assistantText.trim()) errors.push('session has no assistant message');
-        if (!summary.turnEnded) errors.push('session has no turn/end');
+        if (summary.lastTurnOutcome !== 'end') {
+          errors.push(
+            summary.lastTurnOutcome
+              ? `last turn ended as ${summary.lastTurnOutcome}, not turn/end`
+              : 'session has no turn/end',
+          );
+        }
         const names = summary.tools.map((tool) => (typeof tool === 'string' ? tool : tool.name)).filter(Boolean);
         for (const tool of ['ask_user_question', 'present', 'spawn_teammate']) {
           if (!names.includes(tool)) errors.push(`lead tool face missing: ${tool}`);

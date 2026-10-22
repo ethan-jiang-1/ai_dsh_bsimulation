@@ -6,6 +6,7 @@ import path from 'node:path';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 import { appendDecision } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { mutateState } from '../../packages/bizsim-pack/src/lib/state.mjs';
 import { BP } from '../helpers/paths.mjs';
 
 const bp = BP;
@@ -30,10 +31,18 @@ function freshRun() {
   return runDir;
 }
 
+/** H2 is only legal at the review route; seed the row there. */
+function seedDisposition(runDir) {
+  mutateState(runDir, (state) => {
+    state.phase = 'reviewed';
+  });
+  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' });
+}
+
 function writeFinal(runDir, sections) {
   fs.writeFileSync(
     path.join(runDir, 'deliverables/FINAL.md'),
-    `# FINAL\n\n${sections.map((section) => `## ${section}\n\nCited B-001.`).join('\n\n')}\n`,
+    `# FINAL\n\n${sections.map((section) => `## ${section}\n\n${section === 'Human decision record' ? 'DEC-001 adopted.' : 'Cited B-001.'}`).join('\n\n')}\n`,
     'utf8',
   );
 }
@@ -82,7 +91,7 @@ function writeFilledBrief(runDir) {
 
 test('final gate requires the open gaps section', () => {
   const runDir = freshRun();
-  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' });
+  seedDisposition(runDir);
 
   writeFinal(runDir, FINAL_SECTIONS);
   const missing = runGate(runDir, 'final');
@@ -113,7 +122,7 @@ test('panel gate requires top strengths and must-answer questions', () => {
 
 test('final gate rejects an empty evidence map', () => {
   const runDir = freshRun();
-  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' });
+  seedDisposition(runDir);
   const body = [...FINAL_SECTIONS, 'Open gaps']
     .map((section) => (section === 'Evidence map' ? `## ${section}\n` : `## ${section}\n\nCited B-001.`))
     .join('\n\n');
@@ -183,7 +192,7 @@ test('basis gate names every structural hole', () => {
   );
   const noColumns = runGate(runDir, 'basis');
   assert.equal(noColumns.ok, false);
-  assert.match(noColumns.errors.join('; '), /needs basis_id and source_ref columns/);
+  assert.match(noColumns.errors.join('; '), /needs a source_ref column/);
 
   // A row whose id is not B-* and whose source_ref is empty.
   fs.writeFileSync(
@@ -274,7 +283,7 @@ test('structure gate fails on an unreadable state and on an early FINAL', () => 
 
 test('final gate notices Evidence map mentioned but not headed', () => {
   const runDir = freshRun();
-  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' });
+  seedDisposition(runDir);
   const sections = [...FINAL_SECTIONS, 'Open gaps'].filter((section) => section !== 'Evidence map');
   const body = sections.map((section) => `## ${section}\n\nCited B-001.`).join('\n\n');
   // The phrase appears in prose, so the substring check passes, but no
@@ -283,4 +292,110 @@ test('final gate notices Evidence map mentioned but not headed', () => {
   const result = runGate(runDir, 'final');
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /missing section: Evidence map/);
+});
+
+test('final gate rejects section names listed only in prose', () => {
+  const runDir = freshRun();
+  seedDisposition(runDir);
+  const names = [...FINAL_SECTIONS, 'Open gaps'].filter((section) => section !== 'Evidence map');
+  fs.writeFileSync(
+    path.join(runDir, 'deliverables/FINAL.md'),
+    `# FINAL\n\nThis brief covers: ${names.join(', ')}.\n\n## Evidence map\n\nB-001\n`,
+    'utf8',
+  );
+  const result = runGate(runDir, 'final');
+  assert.equal(result.ok, false, 'a prose list is not a set of sections');
+  assert.match(result.errors.join('; '), /missing section: One-minute summary/);
+});
+
+test('panel gate rejects an empty brief and wrong-typed verdicts', () => {
+  const runDir = freshRun();
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()]);
+  fs.writeFileSync(path.join(runDir, 'panel/brief.md'), '', 'utf8');
+  const empty = runGate(runDir, 'panel');
+  assert.equal(empty.ok, false);
+  assert.match(empty.errors.join('; '), /no labeled fields/);
+
+  writeFilledBrief(runDir);
+  writePanel(runDir, [
+    writtenVerdict(),
+    writtenVerdict({ top_strengths: 'not an array', top_risks: {}, must_answer: null, basis_refs: 42 }),
+    writtenVerdict(),
+  ]);
+  const wrongTypes = runGate(runDir, 'panel');
+  assert.equal(wrongTypes.ok, false);
+  assert.match(wrongTypes.errors.join('; '), /top_strengths must be an array/);
+  assert.match(wrongTypes.errors.join('; '), /top_risks must be an array/);
+  assert.match(wrongTypes.errors.join('; '), /must_answer must be an array/);
+  assert.match(wrongTypes.errors.join('; '), /basis_refs must be an array/);
+
+  writePanel(runDir, [
+    writtenVerdict(),
+    writtenVerdict({ top_strengths: ['   '], top_risks: [{}], basis_refs: ['  '] }),
+    writtenVerdict(),
+  ]);
+  const hollow = runGate(runDir, 'panel');
+  assert.equal(hollow.ok, false);
+  assert.match(hollow.errors.join('; '), /top_strengths has no content/);
+  assert.match(hollow.errors.join('; '), /top_risks has no content/);
+  assert.match(hollow.errors.join('; '), /basis_refs has no content/);
+});
+
+test('final gate rejects an H2 row recorded before the review route', () => {
+  const runDir = freshRun();
+  fs.appendFileSync(
+    path.join(runDir, 'decisions/DECISIONS.md'),
+    '| DEC-900 | candidate_disposition | intake | adopt | none | user | confirmed | old |\n',
+    'utf8',
+  );
+  writeFinal(runDir, [...FINAL_SECTIONS, 'Open gaps']);
+  const result = runGate(runDir, 'final');
+  assert.equal(result.ok, false, 'an intake-recorded H2 row must not satisfy the final gate');
+  assert.match(result.errors.join('; '), /recorded at reviewed or validated/);
+});
+
+test('final gate requires a real DEC reference and non-empty open gaps', () => {
+  const runDir = freshRun();
+  seedDisposition(runDir);
+  writeFinal(runDir, [...FINAL_SECTIONS, 'Open gaps']);
+  const valid = runGate(runDir, 'final');
+  assert.equal(valid.ok, true, valid.errors.join('; '));
+
+  const file = path.join(runDir, 'deliverables/FINAL.md');
+  const text = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, text.replace('DEC-001 adopted.', 'No decision yet.'), 'utf8');
+  const noDec = runGate(runDir, 'final');
+  assert.equal(noDec.ok, false);
+  assert.match(noDec.errors.join('; '), /no DEC-\* reference/);
+
+  fs.writeFileSync(file, text.replace('DEC-001', 'DEC-999'), 'utf8');
+  const ghost = runGate(runDir, 'final');
+  assert.equal(ghost.ok, false);
+  assert.match(ghost.errors.join('; '), /DEC-999.*not in decisions/);
+
+  fs.writeFileSync(file, text.replace('## Open gaps\n\nCited B-001.', '## Open gaps\n\n'), 'utf8');
+  const noGaps = runGate(runDir, 'final');
+  assert.equal(noGaps.ok, false);
+  assert.match(noGaps.errors.join('; '), /Open gaps is empty/);
+});
+
+test('panel gate requires the brief to name Basis and scenario inputs', () => {
+  const runDir = freshRun();
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()]);
+  const brief = path.join(runDir, 'panel/brief.md');
+  const base = ['# Panel brief', '', '- Run: x', '- Decision question: y', '- Basis summary: seats', '- Scenario table: two cases', ''].join('\n');
+
+  fs.writeFileSync(brief, base, 'utf8');
+  const noBasis = runGate(runDir, 'panel');
+  assert.equal(noBasis.ok, false);
+  assert.match(noBasis.errors.join('; '), /B-\* Basis input/);
+
+  fs.writeFileSync(brief, base.replace('seats', 'B-001 seats'), 'utf8');
+  const noScenario = runGate(runDir, 'panel');
+  assert.equal(noScenario.ok, false);
+  assert.match(noScenario.errors.join('; '), /scenario input/);
+
+  fs.writeFileSync(brief, base.replace('seats', 'B-001 seats').replace('two cases', 'base and upside'), 'utf8');
+  const filled = runGate(runDir, 'panel');
+  assert.equal(filled.ok, true, filled.errors.join('; '));
 });

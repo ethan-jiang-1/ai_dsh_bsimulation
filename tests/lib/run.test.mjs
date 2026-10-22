@@ -6,6 +6,7 @@ import path from 'node:path';
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
+import { describeManualDrift, manualDrift } from '../../packages/bizsim-pack/src/lib/manual.mjs';
 import { mutateState, readState, writeCurrent } from '../../packages/bizsim-pack/src/lib/state.mjs';
 import { BP as bp, freshRun as makeRun, writeAssessment, writeBasis, writePevLane } from '../helpers/run.mjs';
 
@@ -45,6 +46,86 @@ test('a filled Basis and a real D-* claim pass their gates', () => {
   assert.equal(runGate(runDir, 'assessment').ok, true, runGate(runDir, 'assessment').errors.join('; '));
 });
 
+test('basis gate rejects blank row fields and a bad decision-critical route', () => {
+  const runDir = freshRun();
+  writeBasis(runDir);
+  const basisFile = path.join(runDir, 'basis/BASIS.md');
+  const full = fs.readFileSync(basisFile, 'utf8');
+
+  fs.writeFileSync(basisFile, full.replace('| bp_number |', '|  |'), 'utf8');
+  const blank = runGate(runDir, 'basis');
+  assert.equal(blank.ok, false);
+  assert.match(blank.errors.join('; '), /no role/);
+
+  fs.writeFileSync(
+    basisFile,
+    full.replace(
+      '| decision_critical | base | usable | medium | none |',
+      '| decision_critical | base | missing | medium | needs legal |',
+    ),
+    'utf8',
+  );
+  const route = runGate(runDir, 'basis');
+  assert.equal(route.ok, false);
+  assert.match(route.errors.join('; '), /human_now or hard_stop/);
+});
+
+test('basis gate requires full JSON items and a matching id set', () => {
+  const runDir = freshRun();
+  writeBasis(runDir);
+  const jsonFile = path.join(runDir, 'basis/basis.json');
+  const data = JSON.parse(fs.readFileSync(jsonFile, 'utf8'));
+
+  data.items[0].source_ref = '';
+  fs.writeFileSync(jsonFile, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  const missing = runGate(runDir, 'basis');
+  assert.equal(missing.ok, false);
+  assert.match(missing.errors.join('; '), /no source_ref/);
+
+  fs.writeFileSync(jsonFile, `${JSON.stringify({ schema_version: 1, items: ['not an item'] }, null, 2)}\n`, 'utf8');
+  const notObject = runGate(runDir, 'basis');
+  assert.equal(notObject.ok, false);
+  assert.match(notObject.errors.join('; '), /not an object/);
+
+  writeBasis(runDir);
+  const mismatch = JSON.parse(fs.readFileSync(jsonFile, 'utf8'));
+  mismatch.items[0].basis_id = 'B-999';
+  fs.writeFileSync(jsonFile, `${JSON.stringify(mismatch, null, 2)}\n`, 'utf8');
+  const ids = runGate(runDir, 'basis');
+  assert.equal(ids.ok, false);
+  assert.match(ids.errors.join('; '), /B-999 is missing from the Markdown tables/);
+});
+
+test('basis gate accepts a conflict register whose JSON item is complete', () => {
+  const runDir = freshRun();
+  writeBasis(runDir);
+  const basisFile = path.join(runDir, 'basis/BASIS.md');
+  const text = fs.readFileSync(basisFile, 'utf8').replace(
+    '## Readiness Summary',
+    '### Conflicts\n\n| basis_id | role | source_ref | conflict | materiality | use_mode | status | route_or_revisit |\n|---|---|---|---|---|---|---|---|\n| B-002 | conflicting | BP 1 vs 2 | two figures | decision_critical | conditional | conflicting | human_now: decide |\n\n## Readiness Summary',
+  );
+  fs.writeFileSync(basisFile, text, 'utf8');
+  const jsonFile = path.join(runDir, 'basis/basis.json');
+  const data = JSON.parse(fs.readFileSync(jsonFile, 'utf8'));
+  data.items.push({
+    basis_id: 'B-002',
+    role: 'conflicting',
+    source_ref: 'BP 1 vs 2',
+    value_kind: 'statement',
+    value: 'two figures',
+    unit: 'not_applicable',
+    time_scope: 'FY',
+    materiality: 'decision_critical',
+    use_mode: 'conditional',
+    status: 'conflicting',
+    confidence: 'medium',
+    route_or_revisit: 'human_now: decide',
+  });
+  fs.writeFileSync(jsonFile, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  const result = runGate(runDir, 'basis');
+  assert.equal(result.ok, true, result.errors.join('; '));
+});
+
 test('final gate fails before a FINAL exists', () => {
   const runDir = freshRun();
   const result = runGate(runDir, 'final');
@@ -58,6 +139,37 @@ test('unknown run type is rejected', () => {
     () => initRun({ runDir: path.join(root, 'x'), bpPath: bp, runType: 'nope' }),
     /invalid run type/,
   );
+});
+
+test('a rejected init leaves no run-shaped directory behind', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-'));
+  const badType = path.join(root, 'bad-type');
+  assert.throws(() => initRun({ runDir: badType, bpPath: bp, runType: 'stress-test' }), /invalid run type/);
+  assert.equal(fs.existsSync(badType), false, 'a bad type must not create the target or a template state.json');
+
+  const badBp = path.join(root, 'bad-bp');
+  assert.throws(
+    () => initRun({ runDir: badBp, bpPath: path.join(root, 'missing.md'), runType: 'quick_review' }),
+    /BP not found/,
+  );
+  assert.equal(fs.existsSync(badBp), false, 'a bad BP must not create the target');
+});
+
+test('init fills an existing empty directory and leaves no staging residue', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-'));
+  const target = path.join(root, 'run');
+  fs.mkdirSync(target);
+  initRun({ runDir: target, bpPath: bp, runType: 'quick_review' });
+  assert.equal(readState(target).phase, 'intake');
+  assert.deepEqual(fs.readdirSync(root).filter((name) => name.startsWith('.run.init-')), []);
+});
+
+test('manual drift compares a run copy with the current pack', () => {
+  const runDir = freshRun('quick_review');
+  assert.equal(describeManualDrift(runDir), null, 'a fresh run copies the current manual');
+  fs.appendFileSync(path.join(runDir, 'AGENTS.md'), '\nold rule\n');
+  assert.deepEqual(manualDrift(runDir).stale, ['AGENTS.md']);
+  assert.match(describeManualDrift(runDir), /run manual does not match the pack/);
 });
 
 test('init refuses a missing BP file', () => {
@@ -115,6 +227,22 @@ test('pev gate reads iterations numerically, not lexicographically', () => {
   const result = runGate(runDir, 'pev');
   assert.equal(result.ok, false, 'iter-10 must win over iter-2');
   assert.match(result.errors.join('; '), /iter-10/);
+});
+
+test('pev gate rejects a comment-only pass and fails closed on an unreadable state', () => {
+  const runDir = freshRun();
+  writePevLane(runDir, 'pev/a', 1, 'pass');
+  const validate = path.join(runDir, 'pev/a/iter-1/VALIDATE.md');
+  fs.writeFileSync(validate, '<!-- validation_verdict: pass -->\n', 'utf8');
+  const comment = runGate(runDir, 'pev');
+  assert.equal(comment.ok, false, 'a comment is not a recorded verdict');
+  assert.match(comment.errors.join('; '), /missing validation_verdict|not pass/);
+
+  writePevLane(runDir, 'pev/a', 1, 'pass');
+  fs.writeFileSync(path.join(runDir, 'state.json'), '{not json', 'utf8');
+  const broken = runGate(runDir, 'pev');
+  assert.equal(broken.ok, false, 'an unreadable state must not exempt the candidate-lane check');
+  assert.match(broken.errors.join('; '), /^state: /);
 });
 
 test('pev gate rejects an iteration name without a number', () => {

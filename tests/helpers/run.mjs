@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 import { ROOT, BP } from './paths.mjs';
 
@@ -27,9 +27,10 @@ export function writeBasis(runDir, rows = [defaultBasisRow()]) {
     ['# Simulation Basis', '', '## Basis Items', '', ...header, ...body, '', '## Readiness Summary', '', '| readiness_class | basis_refs | safe_summary | route_or_revisit |', '|---|---|---|---|', '| decision_critical | B-001 | priced seats | none |', ''].join('\n'),
     'utf8',
   );
+  const keys = ['basis_id', 'role', 'source_ref', 'value_kind', 'value', 'unit', 'time_scope', 'materiality', 'use_mode', 'status', 'confidence', 'route_or_revisit'];
   fs.writeFileSync(
     path.join(runDir, 'basis/basis.json'),
-    `${JSON.stringify({ schema_version: 1, items: rows.map((row) => ({ basis_id: row[0] })) }, null, 2)}\n`,
+    `${JSON.stringify({ schema_version: 1, items: rows.map((row) => Object.fromEntries(keys.map((key, index) => [key, row[index] ?? '']))) }, null, 2)}\n`,
     'utf8',
   );
 }
@@ -64,12 +65,18 @@ export const SCENARIOS = `# Scenarios
 |---|---|---|---|---|---|---|
 | D1 | D2 x 10 | B-001, B-002 | 100 | EUR | month 1-12 | none |
 
+## Derived Metrics
+
+| metric_id | formula | input_basis_refs | output | unit | time_scope |
+|---|---|---|---|---|---|
+| M1 | D1 x 1.2 | B-001 | 120 | EUR | month 1-12 |
+
 ## Scenario Matrix
 
-| scenario | purpose | key_drivers | outputs | sensitivity | trigger | human_owner |
-|---|---|---|---|---|---|---|
-| base | plan as written | D1 | 100 | none | cash < 0 | founder |
-| upside | expansion | D1 | 120 | seats | 12 seats measured | founder |
+| scenario | purpose | key_drivers | outputs | sensitivity | trigger | human_owner | no_alternative_reason |
+|---|---|---|---|---|---|---|---|
+| base | plan as written | D1 | 100 | none | cash < 0 | founder |  |
+| upside | expansion | D1 | 120 | seats | 12 seats measured | founder |  |
 
 ## Notes
 `;
@@ -94,7 +101,9 @@ export const FINAL_SECTIONS = [
 ];
 
 export function writeFinal(runDir, { sections = FINAL_SECTIONS, body = 'Cited B-001.' } = {}) {
-  const text = sections.map((section) => `## ${section}\n\n${body}`).join('\n\n');
+  const text = sections
+    .map((section) => `## ${section}\n\n${section === 'Human decision record' ? 'DEC-001 adopted.' : body}`)
+    .join('\n\n');
   fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), `# FINAL\n\n${text}\n`, 'utf8');
 }
 
@@ -153,22 +162,18 @@ export function seedReviewed(runDir) {
   writeScenarios(runDir);
 }
 
-/** Run the product CLI; never throws, so tests can assert exit codes. */
+/** Run the product CLI; never throws, and keeps stderr on success too. */
 export function bsim(args, env = {}) {
-  try {
-    const stdout = execFileSync(process.execPath, [CLI, ...args], {
-      encoding: 'utf8',
-      env: { ...process.env, ...env },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    return { status: 0, stdout, stderr: '' };
-  } catch (error) {
-    return {
-      status: error.status ?? -1,
-      stdout: String(error.stdout ?? ''),
-      stderr: String(error.stderr ?? ''),
-    };
-  }
+  const result = spawnSync(process.execPath, [CLI, ...args], {
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  return {
+    status: result.status ?? -1,
+    stdout: String(result.stdout ?? ''),
+    stderr: String(result.stderr ?? ''),
+  };
 }
 
 /** Temp run bundle created through the real CLI `init` (optionally seeded). */

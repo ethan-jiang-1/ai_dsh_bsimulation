@@ -31,12 +31,29 @@ function nextDecisionId(runDir) {
   return `DEC-${String(highest + 1).padStart(3, '0')}`;
 }
 
+export const DECISION_TYPES = ['frame_run', 'review_route', 'candidate_selection', 'candidate_disposition'];
+export const FEEDBACK_SOURCES = ['human', 'system'];
+export const FEEDBACK_DISPOSITIONS = ['pending', 'accepted', 'deferred', 'rejected'];
+
+/** Types that may only be recorded at a named review-route phase. */
+const DECISION_PHASES = {
+  candidate_disposition: ['reviewed', 'validated'],
+};
+
 export function appendDecision(runDir, { type, option, candidate = 'none', note = '', owner = 'human' }) {
+  if (!DECISION_TYPES.includes(type)) {
+    throw new Error(`unknown decision type: ${type} (expected ${DECISION_TYPES.join('|')})`);
+  }
   const ownerColumn = owner === 'human' ? 'user' : owner === 'operator' ? 'operator' : null;
   if (!ownerColumn) throw new Error(`unknown decision owner: ${owner} (expected human|operator)`);
   return withLock(runDir, () => {
     const decisions = path.join(runDir, 'decisions/DECISIONS.md');
     const state = readState(runDir);
+    if (state.phase === 'closed') throw new Error('cannot record a decision on a closed run; its status is terminal');
+    const allowed = DECISION_PHASES[type];
+    if (allowed && !allowed.includes(state.phase)) {
+      throw new Error(`${type} is recorded at ${allowed.join(' or ')} (current: ${state.phase})`);
+    }
     const id = nextDecisionId(runDir);
     const row = `| ${id} | ${cell(type)} | ${state.phase} | ${cell(option)} | ${cell(candidate)} | ${ownerColumn} | confirmed | ${cell(note)} |\n`;
     fs.appendFileSync(decisions, row, 'utf8');
@@ -52,6 +69,12 @@ export function appendDecision(runDir, { type, option, candidate = 'none', note 
 /** Append one curated feedback row. The DSH session log remains the raw trace. */
 export function appendFeedback(runDir, { source = 'human', text, disposition = 'pending', evidence = '' }) {
   if (typeof text !== 'string' || text.trim() === '') throw new Error('feedback text is required');
+  if (!FEEDBACK_SOURCES.includes(source)) {
+    throw new Error(`unknown feedback source: ${source} (expected ${FEEDBACK_SOURCES.join('|')})`);
+  }
+  if (!FEEDBACK_DISPOSITIONS.includes(disposition)) {
+    throw new Error(`unknown feedback disposition: ${disposition} (expected ${FEEDBACK_DISPOSITIONS.join('|')})`);
+  }
   return withLock(runDir, () => {
     const state = readState(runDir);
     const file = path.join(runDir, 'human/FEEDBACK.md');
@@ -71,4 +94,16 @@ export function hasDecisionType(runDir, type) {
   if (!fs.existsSync(file)) return false;
   const pattern = new RegExp(`^\\|\\s*DEC-\\d+\\s*\\|\\s*${type}\\s*\\|`, 'm');
   return pattern.test(fs.readFileSync(file, 'utf8'));
+}
+
+/** True when a row of `type` was recorded at one of `phases` (the row's node). */
+export function hasDecisionTypeAt(runDir, type, phases) {
+  const file = path.join(runDir, 'decisions/DECISIONS.md');
+  if (!fs.existsSync(file)) return false;
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+    if (cells.length < 3) continue;
+    if (cells[0].startsWith('DEC-') && cells[1] === type && phases.includes(cells[2])) return true;
+  }
+  return false;
 }

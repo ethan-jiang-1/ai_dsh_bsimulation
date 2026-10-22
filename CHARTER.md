@@ -1,0 +1,107 @@
+# CHARTER — how this repo stays honest
+
+> Read when: you are about to change behavior, accept a change, or judge a claim.
+
+This page is an **index of invariants**, not a spec. It names the owner and the
+detector for each rule so a rule cannot live only in prose. When this page and
+`openspec/specs/` disagree, the spec wins; when this page and a policy disagree,
+the policy owns the admission rule.
+
+## 1. The host is the skeleton
+
+- **Invariant:** DSH is the runtime; `vendor/dsh` is a pinned, read-only submodule.
+- **Owner:** [host-boundary spec](openspec/specs/host-boundary/spec.md).
+- **Detector:** `pnpm verify` (`vendor`, `host-boundary`).
+- **Anti-pattern:** a parallel runtime, a copied client bundle, or a second
+  executable entry.
+
+## 2. One state writer — with an honest limit
+
+- **Invariant:** `runs/<slug>/state.json` is written by `bsim` only.
+- **Owner:** [run-protocol spec](openspec/specs/run-protocol/spec.md).
+- **Detector:** structure gate + the CLI tamper test.
+- **Limit:** a coherent hand edit that also repairs `CURRENT.md` and the
+  digests is not distinguishable from a legitimate write without a trusted
+  external log. We detect inconsistency, not authorship. Do not claim more.
+- **Anti-pattern:** a second state file, or a checker that writes state.
+
+## 3. A gate must be able to go red on the shape it claims
+
+- **Invariant:** wrong types, wrong columns, and prose where a section is
+  required must fail; a gate returns data, never a raw fs exception.
+- **Owner:** the gate and its requirement in `openspec/specs/`.
+- **Detector:** a negative test per gate; fixtures are minimal-realistic.
+- **Anti-pattern:** `has(text, 'section')` for a heading, empty-array-only
+  checks, `not_<column>` accepted as `<column>`, or a gate that has never
+  caught a violation.
+- **Policy:** [evidence and claims](openspec/policies/evidence-and-claims.md).
+
+## 4. A proof names the assertion, not the file
+
+- **Invariant:** every requirement in `docs/spec-trace.md` points at a test that
+  would go red if the requirement regressed; a scenario that cannot be tested
+  is marked `human:` with a reason.
+- **Owner:** [spec-trace](docs/spec-trace.md) + its guard test.
+- **Limit:** the guard checks that the proof cell names a test the file contains,
+  not that the test asserts the requirement's THEN; closing that gap is a live
+  obligation, not a solved one.
+- **Anti-pattern:** a test-name substring that proves a nearby behavior, or a
+  requirement with several clauses behind one narrow test.
+- **Policy:** [evidence and claims](openspec/policies/evidence-and-claims.md).
+
+## 5. Every failure leaves an artifact; a page claim joins page and log
+
+- **Invariant:** a failed check, turn, or publish leaves a durable row or
+  report; an end-to-end claim names the screenshot, the report, the session id,
+  and the cwd match.
+- **Owner:** [feedback and traces](docs/design/70-feedback-and-traces.md)
+  (design-owned; no `run-protocol` requirement yet — that is a known gap, not a
+  second authority).
+- **Detector:** `probes/e2e/session.mjs` report + `bsim trace`.
+- **Anti-pattern:** stdout-only evidence, overwriting the only failure report,
+  or showing another run's session as this run's symptoms.
+
+## 6. Humans own the decisions; operator is not human
+
+- **Invariant:** H0/H1/H2 are recorded as decision rows; an operator-prepared
+  answer is marked `operator`.
+- **Owner:** [run-protocol spec](openspec/specs/run-protocol/spec.md) +
+  [human decision boundaries](openspec/policies/human-decision-boundaries.md).
+- **Detector:** the decisions ledger and human review.
+- **Limit:** H0/H1 recording is procedural, not fully gated; a green gate is
+  never a human decision.
+
+## 7. Intent → contract is a narrow bridge, and the record is complete
+
+- **Invariant:** one issue maps to the fewest changes; a change lands one
+  observable behavior; tasks and the delivery record are complete before
+  archive.
+- **Owner:** [issues-to-openspec](_backlog/methods/issues-to-openspec.md).
+- **Detector:** `pnpm openspec:check` + the archive audit.
+- **Anti-pattern:** a card as a second spec, a change that is only a file list,
+  or an archived change with open tasks.
+- **Policy:** [simple reliable control](openspec/policies/simple-reliable-control.md).
+
+## 8. Disclosure is a budget
+
+- **Invariant:** `AGENTS.md` routes; load the narrow doc for the task; review
+  snapshots are history, never a first read.
+- **Owner:** [AGENTS](AGENTS.md) + [00-index](docs/00-index.md).
+- **Detector:** the doc-contract test (charter linked, no review in Read first).
+- **Anti-pattern:** a 200-line review in "Read first", one rule repeated in four
+  carriers, or a policy that nothing links to.
+
+## 9. Long-lived runs are snapshots, not frozen truth
+
+- **Invariant:** a run's manual is a versioned copy; when it drifts from the
+  pack, `bsim status` warns before an agent trusts it.
+- **Owner:** run-protocol + [run manual](packages/bizsim-pack/workspace/AGENTS.md).
+- **Detector:** the manual-drift warning and the run audit.
+- **Anti-pattern:** a reviewed run still following a manual that says FINAL
+  exists only at `closed`.
+
+## See also
+
+- Where each kind of fact lives: [00-index](docs/00-index.md)
+- The admission policies: [openspec/policies](openspec/policies/)
+- What "done" means: [evaluation](docs/evaluation.md)

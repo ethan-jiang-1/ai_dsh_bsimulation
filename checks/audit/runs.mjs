@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
+import { describeManualDrift } from '../../packages/bizsim-pack/src/lib/manual.mjs';
 import { readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
 import { repoRoot } from '../gates/index.mjs';
 
@@ -36,6 +37,7 @@ export function auditRuns(root = repoRoot()) {
         status: state.status,
         revision: state.revision,
         structure: runGate(runDir, 'structure'),
+        manual: state.phase === 'closed' ? null : describeManualDrift(runDir),
       });
     } catch (error) {
       results.push({ slug: entry.name, kind: 'invalid', errors: [error.message] });
@@ -70,6 +72,7 @@ function main() {
       `${result.structure.ok ? 'OK   ' : 'BAD  '} ${result.slug.padEnd(20)} ${String(result.phase).padEnd(10)} ${String(result.status).padEnd(20)} rev=${result.revision}\n`,
     );
     for (const error of result.structure.errors.slice(0, 5)) process.stdout.write(`      - ${error}\n`);
+    if (result.manual) process.stdout.write(`      ! manual: ${result.manual}\n`);
   }
   process.stdout.write(
     `\nbundles: ${bundles} (valid ${valid}, invalid ${invalidBundles}), invalid states: ${invalidStates}, workspaces: ${workspaces}\n`,

@@ -25,13 +25,13 @@ context: |-
     in `_backlog/methods/issues-to-openspec.md`.
 
   ## Change cardinality
-  One issue maps to the fewest OpenSpec changes: 0 for pure implementation/docs,
-  1 by default, N only at independent capability/contract or independent-landing
-  boundaries. OpenSpec owns the capability boundary; file/task/layer splits do
-  not decide it. The issue's `## Change map` and the proposal's `## Decomposition`
-  record the count and reason. Doc-only changes set `skip_specs: true` in
-  `.openspec.yaml` (with `schema: spec-driven`) and archive with `--skip-specs`.
+  One issue maps to the fewest changes. The owner is
+  `_backlog/methods/issues-to-openspec.md`; this context does not restate the
+  parameters. Doc-only changes set `skip_specs: true` in `.openspec.yaml` (with
+  `schema: spec-driven`) and archive with `--skip-specs`.
 
+# Projection for the OpenSpec CLI: the templates own the file shapes and the
+# method owns the process; a rule found here and in a template is a duplicate.
 rules:
   proposal:
     - "Use `# Proposal: <name>` and include Why, What Changes, Capabilities, Impact, Decomposition, Change Focus, Approval, Routing."

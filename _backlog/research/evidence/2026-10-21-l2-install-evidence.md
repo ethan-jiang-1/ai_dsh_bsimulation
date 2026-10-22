@@ -1,6 +1,7 @@
 # L2 install evidence — tarball into a clean profile
 
 - date: 2026-10-21
+- updated: 2026-10-22 (L2c addendum; cited by evaluation)
 - kind: **controlled observation**, not a release gate
 - artifact: `packages/bizsim-pack/dsh-bizsim-pack-0.1.0.tgz` (59 files)
 - profile: `bizsim-l2` (fresh `web` template under `runtime/harness-home`)

@@ -22,8 +22,9 @@ Flow:
 3. simulation + red team + panel + PEV-A → `simulated`
 4. H1: finalize / candidates / rerun / stop → `reviewed`
 5. candidates + PEV-C → `validated`
-6. H2 adopt / revise / reject; FINAL → `advance --to closed` → `present` →
-   `publish` (publish verifies the present record)
+6. H2 adopt / revise / reject at the review route (`validated` for a candidate
+   run; `reviewed` for a quick_review); FINAL → `advance --to closed` → `present`
+   → `publish` (publish verifies the present record)
 
 For headless runs, H0 can be answered from `human/ANSWERS.json` (H0-only; copy
 `human/ANSWERS.example.json`, set `operatorSupplied: true`). H1/H2 remain human

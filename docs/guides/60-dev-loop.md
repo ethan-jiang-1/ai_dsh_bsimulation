@@ -23,10 +23,11 @@ A delivery is one vertical slice: code/config + test + docs (current contract)
 
 ## Change cardinality
 
-Default **0, 1, or N** changes per issue, decided by OpenSpec capability and
-landing boundaries. The rule, the split tests, and the `## Change map` fields live
-in [`_backlog/methods/issues-to-openspec.md`](../../_backlog/methods/issues-to-openspec.md);
-this guide does not restate them.
+Default **1**; **0** for pure implementation/doc-only; **N** only at OpenSpec
+capability/contract or independent-landing boundaries. The owner, the split
+tests, and the `## Change map` fields live in
+[`_backlog/methods/issues-to-openspec.md`](../../_backlog/methods/issues-to-openspec.md);
+this guide links the rule instead of restating its parameters.
 
 ## Commands
 
@@ -34,6 +35,7 @@ this guide does not restate them.
 pnpm verify
 pnpm test
 pnpm openspec:check          # the intent -> contract bridge alone
+pnpm openspec:audit          # archived changes: no open box, four-field record
 pnpm openspec:new <name> --issue <card-id>
 pnpm backlog:status          # live cards, triggers, in-flight changes
 pnpm backlog:move <id> --status <state> [--change <id>] [--archive]

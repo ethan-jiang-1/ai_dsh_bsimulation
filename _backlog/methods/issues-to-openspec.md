@@ -172,39 +172,13 @@ Use `## ADDED Requirements` / `## MODIFIED Requirements` /
 Keep the requirement short; put edge cases in scenarios. A requirement longer
 than 500 characters fails `openspec validate --strict`.
 
-### design.md
+### design.md / tasks.md
 
-```markdown
-# Design
-
-## Context
-## Goals / Non-Goals
-## Decisions
-## Alternatives
-（real alternatives and why they lost; if none: `none: <reason>`）
-## Risks / Trade-offs
-## Migration Plan
-```
-
-### tasks.md
-
-```markdown
-# Tasks
-
-## 1. <group>
-- [ ] 1.1 <red test first>
-- [ ] 1.2 <implementation>
-- [ ] 1.3 <docs/decision>
-
-## Delivery Record
-- 外部行为:
-- 影响面:
-- 实际跑了什么:
-- 未执行的检查:
-
-## Deviation Register
-- none: <reason> | <deviation + basis + landing place>
-```
+The shapes live in `openspec/templates/design-template.md` and
+`openspec/templates/tasks-template.md`; `pnpm openspec:new` renders them. The
+gate (`pnpm openspec:check`) names missing sections and fields, and
+`pnpm openspec:audit` checks the archived closeout (no open box, four-field
+Delivery Record). Do not retype the shapes here: a second copy drifts.
 
 ## Step 4 — implement and verify
 
@@ -226,6 +200,11 @@ Then update the issue's `## 落地关联` with the change name, date, and status
 and close the card with
 `pnpm backlog:move <card-id> --status 已结 --change <change-id> --archive`
 (a bug reaches `已修` first). References use the stem, not the path.
+
+Before archiving, scan [`_backlog/triggers.md`](../triggers.md) and record in the
+change or card why each active trigger does not fire. `backlog:move` prints the
+active trigger ids on archive; treat that line as a required acknowledgment, not
+noise.
 
 ## Stop conditions
 

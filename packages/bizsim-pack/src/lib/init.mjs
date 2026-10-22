@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { appendCheckLog } from './ledger.mjs';
 import { packRoot, templateDir } from './paths.mjs';
-import { newState, sha256, writeCurrent, writeStateAtomic } from './state.mjs';
+import { RUN_TYPES, newState, sha256, writeCurrent, writeStateAtomic } from './state.mjs';
 
 function isDirEmpty(dir) {
   if (!fs.existsSync(dir)) return true;
@@ -23,32 +23,52 @@ function writeRunCli(runDir) {
 export function initRun({ runDir, bpPath, runType }) {
   const dir = path.resolve(runDir);
   const bp = path.resolve(bpPath);
+  // Validate every input before the first write: a usage typo must not leave a
+  // half-initialized directory that refuses a retry.
+  if (!RUN_TYPES.includes(runType)) {
+    throw new Error(`invalid run type: ${runType}; expected ${RUN_TYPES.join('|')}`);
+  }
   if (!fs.existsSync(bp) || !fs.statSync(bp).isFile()) {
     throw new Error(`BP not found: ${bp}`);
   }
   if (!isDirEmpty(dir)) {
     throw new Error(`run directory is not empty: ${dir}`);
   }
-  fs.mkdirSync(dir, { recursive: true });
-  fs.cpSync(templateDir(), dir, { recursive: true, force: false });
-  for (const name of ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-patterns.md']) {
-    fs.copyFileSync(path.join(packRoot(), 'workspace', name), path.join(dir, name));
-  }
-  writeRunCli(dir);
-
   const bpText = fs.readFileSync(bp, 'utf8');
-  fs.writeFileSync(path.join(dir, 'input/BP.md'), bpText, 'utf8');
   const bpSha = sha256(bpText);
-  const state = newState({
-    runId: path.basename(dir),
-    runType,
-    bpSha256: bpSha,
-  });
-  writeStateAtomic(dir, state);
-  writeRunMd(dir, state);
-  writeCurrent(dir, state);
-  appendCheckLog(dir, 'init', true, `run_type=${runType} bp_sha256=${bpSha}`);
-  return state;
+  const parent = path.dirname(dir);
+  fs.mkdirSync(parent, { recursive: true });
+  // Stage the whole bundle next to the target, then rename once. A failure in
+  // the middle leaves no run-shaped residue.
+  const staging = fs.mkdtempSync(path.join(parent, `.${path.basename(dir)}.init-`));
+  try {
+    fs.cpSync(templateDir(), staging, { recursive: true, force: false });
+    for (const name of ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-patterns.md']) {
+      fs.copyFileSync(path.join(packRoot(), 'workspace', name), path.join(staging, name));
+    }
+    writeRunCli(staging);
+    fs.writeFileSync(path.join(staging, 'input/BP.md'), bpText, 'utf8');
+
+    const state = newState({
+      runId: path.basename(dir),
+      runType,
+      bpSha256: bpSha,
+    });
+    writeStateAtomic(staging, state);
+    writeRunMd(staging, state);
+    writeCurrent(staging, state);
+    appendCheckLog(staging, 'init', true, `run_type=${runType} bp_sha256=${bpSha}`);
+
+    if (fs.existsSync(dir)) {
+      if (fs.readdirSync(dir).length > 0) throw new Error(`run directory is not empty: ${dir}`);
+      fs.rmdirSync(dir);
+    }
+    fs.renameSync(staging, dir);
+    return state;
+  } catch (error) {
+    fs.rmSync(staging, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 function writeRunMd(runDir, state) {

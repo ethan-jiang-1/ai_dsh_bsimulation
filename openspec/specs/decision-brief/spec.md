@@ -35,11 +35,12 @@ the H2 candidate-disposition decision is recorded. FINAL SHALL be allowed at
 
 ### Requirement: FINAL cites evidence and a human decision
 
-Every material claim in FINAL SHALL cite a `B-*`, a `D-*`, or a named evidence
-file. FINAL SHALL record the human decision row, disclose every open gap, and
+Every material claim SHALL cite a `B-*`, `D-*`, or a named file. FINAL SHALL
+record a real `DEC-*` in `## Human decision record`, disclose open gaps, and
 carry a non-empty `## Evidence map`. The final gate SHALL require a
-`candidate_disposition` row and an evidence map with at least one reference;
-line-level citation quality SHALL stay a human review point.
+`candidate_disposition` row, an evidence-map reference, a `DEC-*` that exists in
+the ledger, and a non-empty `## Open gaps`. Line-level citation quality stays
+human review.
 
 #### Scenario: A claim has no source
 
@@ -57,3 +58,14 @@ line-level citation quality SHALL stay a human review point.
 - **WHEN** the evidence map lists sources but a material claim lacks an inline
   reference
 - **THEN** the H1 or H2 reviewer rejects the brief; the gate does not
+
+#### Scenario: Human row cites no real decision
+
+- **WHEN** `## Human decision record` has no `DEC-*` or names an id absent from
+  the decision ledger
+- **THEN** the final gate fails naming the human record
+
+#### Scenario: Open gaps is empty
+
+- **WHEN** the `## Open gaps` body is empty
+- **THEN** the final gate fails naming the open-gaps section

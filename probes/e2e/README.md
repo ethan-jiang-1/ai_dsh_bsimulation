@@ -14,8 +14,10 @@ Chrome against a fresh CDP port, types into the composer, sends, and waits for a
 **completed** turn (the page adds a `Usage … tok` line and the expected answer;
 the prompt echo alone does not count).
 
-Flags: `--port`, `--cdp-port`, `--prompt`, `--expect`, `--timeout-ms`, `--out`,
-`--chrome`, `--profile`, `--dsh-home`.
+Flags: `--port`, `--cdp-port`, `--prompt`, `--expect`, `--preset-id`,
+`--workspace`, `--timeout-ms`, `--out`, `--chrome`, `--profile`, `--dsh-home`.
+Pass `--workspace runs/<slug>` when the claim is about a specific run; without
+it the probe can only compare the workspace chip's basename.
 
 Prerequisites, and why each one bites:
 
@@ -33,15 +35,22 @@ Prerequisites, and why each one bites:
 
 The report also **joins the page to the trace**: it finds the newest session
 directory in the dev home, reads it with the product reader, and fails when the
-session's `cwd` does not match the workspace chip on the page. It prints the
-session id, event count, turns, and tool errors.
+session's `cwd` does not match the workspace chip (or the exact `--workspace`),
+when its `agentPreset` is not `--preset-id`, or when its last assistant text does
+not contain the expected answer. It prints the session id, preset, cwd, event
+count, turns, and tool errors. The report's `answer` comes from the session log,
+not from `--expect`.
 
 What it proves: the page mounts, the composer accepts input, the send path works,
-a model turn completes, the answer is on screen, and the page turn belongs to a
-real session log. What it does not prove: answer quality, a fresh-clone build, or
-a human review.
+a model turn completes, the answer is on screen **and** in the session log, and
+the page turn belongs to that workspace and preset. An empty workspace still
+proves the page path, not a product run. What it does not prove: answer quality,
+a fresh-clone build, or a human review.
 
 Artifacts always land next to `--out`: the JSON report as `report.json`, the
 success screenshot at `--out`, and — when the page connection survived — a
-failure screenshot as `<out>.failed.png`. A run that ends in a page-level
-failure is still evidence: the report carries the failure text and a screenshot.
+failure screenshot as `<out>.failed.png`. A failure also keeps a dated copy under
+`<out-dir>/failures/<ISO>.json`, so a later success does not erase the evidence.
+A spawn failure (for example a bad `--chrome` path) is caught, the server is
+stopped, and the report still lands. A run that ends in a page-level failure is
+still evidence: the report carries the failure text and a screenshot.

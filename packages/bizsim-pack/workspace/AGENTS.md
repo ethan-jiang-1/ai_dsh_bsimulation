@@ -58,7 +58,9 @@ gaps become assumptions, branches, or backlog.
 - Never hand-edit `state.json` or `CURRENT.md`.
 - Advance only with `./bin/bsim advance <this-dir> --to <phase>`.
 - Record a human decision with `./bin/bsim decide ...` (`--owner human`, the
-  default); an operator-supplied answer uses `--owner operator`.
+  default); an operator-supplied answer uses `--owner operator`. H2
+  (`candidate_disposition`) is recorded at `reviewed` or `validated`; a closed
+  run rejects new decisions, so do not call `decide` after `publish`.
 - The BP digest is frozen at `framed`; the Basis digest is frozen before
   `simulated`.
 - Write `FINAL.md` after the H2 `candidate_disposition` decision and before

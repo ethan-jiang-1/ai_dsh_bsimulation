@@ -20,6 +20,20 @@ function pick(text, pattern) {
   return text.match(pattern)?.[1]?.trim() ?? null;
 }
 
+function changeExists(root, id) {
+  return fs.existsSync(path.join(root, 'openspec/changes', id))
+    || fs.existsSync(path.join(root, 'openspec/changes/archive', id));
+}
+
+function namedChanges(value) {
+  if (!value) return [];
+  const backticked = value.match(/`([^`]+)`/g);
+  const tokens = backticked
+    ? backticked.map((token) => token.slice(1, -1))
+    : String(value).split(',').map((token) => token.trim().replaceAll('`', ''));
+  return tokens.filter((token) => token && !/^none$/i.test(token));
+}
+
 export function auditBacklog(root = repoRoot()) {
   const cards = [];
   for (const pool of ['issues', 'bugs']) {
@@ -29,6 +43,7 @@ export function auditBacklog(root = repoRoot()) {
       if (!name.endsWith('.md') || name === 'README.md') continue;
       const text = fs.readFileSync(path.join(dir, name), 'utf8');
       const top = head(text);
+      const changes = pick(text, /^[-*]\s*changes:\s*([^\n]+)/m);
       cards.push({
         pool,
         id: name.replace(/\.md$/, ''),
@@ -37,7 +52,8 @@ export function auditBacklog(root = repoRoot()) {
         severity: pick(top, /严重级别:\s*([^|\n]+)/),
         fix: pick(top, /修复:\s*([^|\n]+)/),
         changeCount: pick(text, /change_count:\s*([^|\n]+)/),
-        changes: pick(text, /^[-*]\s*changes:\s*([^\n]+)/m),
+        changes,
+        planned: namedChanges(changes).filter((id) => !changeExists(root, id)),
       });
     }
   }
@@ -59,7 +75,20 @@ export function auditBacklog(root = repoRoot()) {
     ? fs.readdirSync(changesDir).filter((name) => name !== 'archive' && !name.startsWith('.') && fs.statSync(path.join(changesDir, name)).isDirectory())
     : [];
 
-  return { cards, triggers, changes };
+  const programsDir = path.join(root, '_backlog/research/programs');
+  const research = fs.existsSync(programsDir)
+    ? fs.readdirSync(programsDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => {
+        const candidatesDir = path.join(programsDir, entry.name, 'candidates');
+        const candidates = fs.existsSync(candidatesDir)
+          ? fs.readdirSync(candidatesDir).filter((name) => name.endsWith('.md')).map((name) => name.replace(/\.md$/, ''))
+          : [];
+        return { program: entry.name, candidates };
+      })
+    : [];
+
+  return { cards, triggers, changes, research };
 }
 
 function main() {
@@ -73,7 +102,11 @@ function main() {
   if (report.cards.length === 0) process.stdout.write('  (none)\n');
   for (const card of report.cards) {
     const state = card.pool === 'bugs' ? `${card.severity ?? '?'} ${card.status ?? '?'}` : `${card.status ?? '?'} · 毕业门 ${card.graduation ?? '?'}`;
-    const change = card.pool === 'bugs' ? card.fix ?? '?' : `${card.changeCount ?? '?'} change(s): ${card.changes ?? '?'}`;
+    const change = card.pool === 'bugs'
+      ? card.fix ?? '?'
+      : card.planned.length > 0
+        ? `planned: ${card.planned.join(', ')} (no change dir yet)`
+        : `${card.changeCount ?? '?'} change(s): ${card.changes ?? '?'}`;
     process.stdout.write(`  ${card.pool.padEnd(6)} ${card.id.padEnd(46)} ${state.padEnd(26)} ${change}\n`);
   }
 
@@ -85,6 +118,15 @@ function main() {
 
   process.stdout.write('\nActive changes\n');
   process.stdout.write(report.changes.length === 0 ? '  (none)\n' : `  ${report.changes.join('\n  ')}\n`);
+
+  process.stdout.write('\nResearch programs\n');
+  if (report.research.length === 0) process.stdout.write('  (none)\n');
+  for (const program of report.research) {
+    process.stdout.write(`  ${program.program}  candidates: ${program.candidates.length}\n`);
+    if (program.candidates.length > 0) {
+      for (const candidate of program.candidates) process.stdout.write(`    - ${candidate}\n`);
+    }
+  }
 }
 
 process.stdout.on('error', (error) => {

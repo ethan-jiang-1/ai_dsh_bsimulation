@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { readState } from '../packages/bizsim-pack/src/lib/state.mjs';
+import { mutateState, readState } from '../packages/bizsim-pack/src/lib/state.mjs';
 import {
   BP,
   CLI,
@@ -184,7 +184,7 @@ test('session link, feedback, trace, and the trace gate are wired', () => {
   bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1']);
   assert.equal(readState(runDir).active_candidate, 'C1');
 
-  const session = bsim(['session', runDir, '--id', 'session-test-1234']);
+  const session = bsim(['session', runDir, '--id', 'session-test-1234'], { DSH_HOME: '' });
   assert.equal(session.status, 0);
   assert.equal(readState(runDir).session_id, 'session-test-1234');
 
@@ -236,7 +236,7 @@ test('session link, feedback, trace, and the trace gate are wired', () => {
 
 test('trace --orphans lists workspace sessions the run does not link', () => {
   const runDir = tempRun();
-  bsim(['session', runDir, '--id', 'session-orph-0001']);
+  bsim(['session', runDir, '--id', 'session-orph-0001'], { DSH_HOME: '' });
   const home = path.join(path.dirname(runDir), 'orphans-home');
   for (const [id, cwd] of [
     ['session-orph-0001', runDir],
@@ -265,7 +265,7 @@ test('trace --orphans lists workspace sessions the run does not link', () => {
 
 test('trace gate rejects a log without a completed assistant turn', () => {
   const runDir = tempRun();
-  bsim(['session', runDir, '--id', 'session-test-9999']);
+  bsim(['session', runDir, '--id', 'session-test-9999'], { DSH_HOME: '' });
   const home = path.join(path.dirname(runDir), 'home');
   const sessionDir = path.join(home, 'sessions', '--test-group--', 'session-test-9999');
   fs.mkdirSync(sessionDir, { recursive: true });
@@ -324,4 +324,145 @@ test('the CLI rejects a missing value and an unknown flag', () => {
 
   const ledger = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8');
   assert.equal(/undefined/.test(ledger), false, 'a rejected decide must not write a row');
+});
+
+test('decide and feedback reject values outside their enums', () => {
+  const runDir = tempRun();
+  const decisions = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8');
+
+  const badType = bsim(['decide', runDir, '--type', 'robot_decision', '--option', 'x']);
+  assert.equal(badType.status, 2);
+  assert.match(badType.stderr, /unknown decision type/);
+  assert.equal(fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8'), decisions);
+
+  const badSource = bsim(['feedback', runDir, '--text', 'x', '--source', 'robot']);
+  assert.equal(badSource.status, 2);
+  assert.match(badSource.stderr, /unknown feedback source/);
+
+  const badDisposition = bsim(['feedback', runDir, '--text', 'x', '--disposition', 'banana']);
+  assert.equal(badDisposition.status, 2);
+  assert.match(badDisposition.stderr, /unknown feedback disposition/);
+  assert.doesNotMatch(fs.readFileSync(path.join(runDir, 'human/FEEDBACK.md'), 'utf8'), /banana/);
+});
+
+test('a candidate_disposition at intake is rejected and seeds no H2 row', () => {
+  const runDir = tempRun();
+  const before = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8');
+  const result = bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt']);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /recorded at reviewed or validated/);
+  assert.equal(fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8'), before);
+});
+
+test('a closed run rejects a new decision and keeps its status', () => {
+  const runDir = tempRun();
+  mutateState(runDir, (state) => {
+    state.phase = 'closed';
+    state.status = 'accepted_working_view';
+  });
+  const result = bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm']);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /closed run/);
+  assert.equal(readState(runDir).status, 'accepted_working_view');
+});
+
+test('status warns when the run manual drifts from the pack', () => {
+  const runDir = tempRun();
+  fs.appendFileSync(path.join(runDir, 'AGENTS.md'), '\nold rule\n');
+  const result = bsim(['status', runDir]);
+  assert.equal(result.status, 0);
+  assert.match(result.stderr, /run manual does not match the pack/);
+});
+
+test('a failed check on a missing run leaves no directory', () => {
+  const runDir = tempRun();
+  const missing = path.join(path.dirname(runDir), 'typo-run');
+  const result = bsim(['check', missing, '--gate', 'structure']);
+  assert.equal(result.status, 1);
+  assert.equal(fs.existsSync(missing), false, 'a checker must not create a run-shaped path to audit a typo');
+});
+
+test('a gate that hits an fs error is a FAIL with an audit row', () => {
+  const runDir = tempRun();
+  const basis = path.join(runDir, 'basis/BASIS.md');
+  fs.rmSync(basis);
+  fs.mkdirSync(basis);
+  const result = bsim(['check', runDir, '--gate', 'basis']);
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /^FAIL basis/m);
+  assert.match(result.stdout, /gate crashed|EISDIR/);
+  const checks = fs.readFileSync(path.join(runDir, 'logs/checks.md'), 'utf8');
+  assert.match(checks, /\| check:basis \| FAIL \|/);
+});
+
+function sessionEvents(id, cwd, turn = 'turn/end') {
+  const header = { type: 'session', id, agentPreset: 'lead' };
+  if (cwd !== undefined) header.cwd = cwd;
+  return [
+    header,
+    { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: '你是 BizSim 的推演主编（Lead）。' }] } } },
+    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'spawn_teammate' }] } } },
+    { type: 'assistant/message', time: '2026-10-22T10:00:00.000Z', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'OK' }] } } },
+    { type: turn, time: '2026-10-22T10:00:01.000Z' },
+  ];
+}
+
+function writeSessionLog(home, id, events) {
+  const dir = path.join(home, 'sessions', '--group--', id);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+}
+
+test('trace gate rejects a failed last turn and a missing cwd', () => {
+  const runDir = tempRun();
+  const home = path.join(path.dirname(runDir), 'home-trace-fail');
+  bsim(['session', runDir, '--id', 'session-fail-0001'], { DSH_HOME: '' });
+  writeSessionLog(home, 'session-fail-0001', sessionEvents('session-fail-0001', runDir, 'turn/failed'));
+  const failed = bsim(['check', runDir, '--gate', 'trace'], { DSH_HOME: home });
+  assert.equal(failed.status, 1);
+  assert.match(failed.stdout, /last turn ended as failed/);
+
+  writeSessionLog(home, 'session-fail-0001', sessionEvents('session-fail-0001', undefined, 'turn/end'));
+  const noCwd = bsim(['check', runDir, '--gate', 'trace'], { DSH_HOME: home });
+  assert.equal(noCwd.status, 1);
+  assert.match(noCwd.stdout, /has no session\.cwd/);
+});
+
+test('session refuses to link a log it cannot find when DSH_HOME is set', () => {
+  const runDir = tempRun();
+  const home = path.join(path.dirname(runDir), 'empty-home');
+  fs.mkdirSync(path.join(home, 'sessions'), { recursive: true });
+  const result = bsim(['session', runDir, '--id', 'session-missing-0001'], { DSH_HOME: home });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /refusing to link an unverified session/);
+  assert.equal(readState(runDir).session_id, null);
+});
+
+test('trace warns when its session belongs to another run', () => {
+  const runDir = tempRun();
+  const home = path.join(path.dirname(runDir), 'home-mismatch');
+  const other = path.join(path.dirname(runDir), 'other-run');
+  fs.mkdirSync(other, { recursive: true });
+  writeSessionLog(home, 'session-other-0001', sessionEvents('session-other-0001', other));
+  bsim(['session', runDir, '--id', 'session-other-0001'], { DSH_HOME: '' });
+
+  const text = bsim(['trace', runDir], { DSH_HOME: home });
+  assert.equal(text.status, 0, text.stderr);
+  assert.match(text.stdout, /WARNING: this session belongs to/);
+  assert.match(text.stdout, /NOT this run's/);
+
+  const json = JSON.parse(bsim(['trace', runDir, '--json'], { DSH_HOME: home }).stdout);
+  assert.equal(json.cwdMismatch, true);
+
+  const events = bsim(['trace', runDir, '--events'], { DSH_HOME: home });
+  assert.equal(events.status, 0);
+  assert.match(events.stderr, /NOT this run's/);
+});
+
+test('trace --events names a missing DSH_HOME instead of an empty replay', () => {
+  const runDir = tempRun();
+  bsim(['session', runDir, '--id', 'session-unset-0001'], { DSH_HOME: '' });
+  const result = bsim(['trace', runDir, '--events'], { DSH_HOME: '' });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /DSH_HOME is unset/);
 });

@@ -78,6 +78,15 @@ export function moveCard(root, { id, status, change = null, archive = false, dat
     throw new Error('research cards have no status');
   }
 
+  // Validate the archive precondition before the first write: a rejected
+  // archive must not leave the card half-transitioned.
+  if (archive && !card.archived) {
+    const terminal = TERMINAL[card.pool];
+    if (terminal && status !== terminal) {
+      throw new Error(`cannot archive a ${card.pool} card in "${status}"; reach ${terminal} first`);
+    }
+  }
+
   let text = fs.readFileSync(card.file, 'utf8');
   if (card.pool !== 'research') text = setHeaderStatus(text, status);
   if (change) {
@@ -91,10 +100,6 @@ export function moveCard(root, { id, status, change = null, archive = false, dat
   let archived = card.archived;
   if (archive) {
     if (card.archived) return { file, pool: card.pool, archived, status: status ?? null };
-    const terminal = TERMINAL[card.pool];
-    if (terminal && status !== terminal) {
-      throw new Error(`cannot archive a ${card.pool} card in "${status}"; reach ${terminal} first`);
-    }
     const dir = poolDir(root, card.pool, true);
     fs.mkdirSync(dir, { recursive: true });
     const target = path.join(dir, `${id}.md`);

@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { allowFlags, requireDir } from '../args.mjs';
 import { GATES, runGate } from '../../../src/lib/check.mjs';
 import { appendCheckLog } from '../../../src/lib/ledger.mjs';
@@ -19,8 +21,16 @@ export const check = {
     process.stdout.write(`FAIL ${gate}\n`);
     for (const error of result.errors) process.stdout.write(`  - ${error}\n`);
     // A failed inspection is a symptom the bundle must remember; a pass adds
-    // nothing that advance will not re-evaluate. Never writes state.
-    appendCheckLog(runDir, `check:${gate}`, false, result.errors.join('; '));
+    // nothing that advance will not re-evaluate. Never writes state. A typo
+    // path is not a bundle: do not create <missing>/logs/ just to audit it.
+    if (fs.existsSync(path.join(runDir, 'state.json'))) {
+      try {
+        appendCheckLog(runDir, `check:${gate}`, false, result.errors.join('; '));
+        process.stderr.write(`bsim: audit row check:${gate} written to ${path.join(runDir, 'logs/checks.md')}\n`);
+      } catch (error) {
+        process.stderr.write(`bsim: could not append the check audit row: ${error.message}\n`);
+      }
+    }
     return 1;
   },
 };

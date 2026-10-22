@@ -15,7 +15,7 @@ function freshRun() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-trace-'));
   const runDir = path.join(root, 'run');
   initRun({ runDir, bpPath: bp, runType: 'quick_review' });
-  attachSession(runDir, 'session-missing-0001');
+  withHome(undefined, () => attachSession(runDir, 'session-missing-0001'));
   return runDir;
 }
 

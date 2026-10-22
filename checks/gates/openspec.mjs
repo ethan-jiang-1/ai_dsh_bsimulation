@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { auditArchive } from '../audit/archive.mjs';
 import { exists } from './lib.mjs';
 
 const PROPOSAL_SECTIONS = [
@@ -100,8 +101,32 @@ export function checkChangeShape(root, changeDir) {
   }
 
   const approval = section(proposal, 'Approval') ?? '';
+  for (const name of ['approver', 'date', 'decision', 'conditions']) {
+    if (!field(approval, name)) errors.push(`Approval.${name} is empty`);
+  }
   if (!/^[-*]\s*decision:/m.test(approval)) errors.push('Approval.decision is missing');
   else if (/^[-*]\s*decision:\s*rejected/im.test(approval)) errors.push('Approval.decision is rejected');
+  const approver = field(approval, 'approver');
+  if (approver && /^(pending|tbd|n\/a)\b/i.test(approver)) {
+    errors.push('Approval.approver must name a person or a real instruction, not pending/TBD/n/a');
+  }
+  const approvalDate = field(approval, 'date');
+  if (approvalDate && !/^\d{4}-\d{2}-\d{2}$/.test(approvalDate)) {
+    errors.push('Approval.date must be YYYY-MM-DD');
+  }
+  const level = field(section(proposal, 'Routing') ?? '', 'level');
+  if (!level) errors.push('Routing.level is empty');
+  else if (!/^L[23]$/.test(level)) errors.push(`Routing.level must be L2 or L3 (got ${level})`);
+
+  const focus = section(proposal, 'Change Focus') ?? '';
+  const policies = field(focus, 'triggered[_ ]policies');
+  if (!policies) {
+    errors.push('Change Focus.triggered policies is empty; name a policy or `none: <reason>`');
+  } else if (!/^none\b/i.test(policies)) {
+    for (const rel of tokens(policies)) {
+      if (!exists(path.join(root, rel))) errors.push(`triggered policy does not resolve: ${rel}`);
+    }
+  }
 
   const tasks = exists(path.join(changeDir, 'tasks.md')) ? fs.readFileSync(path.join(changeDir, 'tasks.md'), 'utf8') : null;
   if (!tasks) {
@@ -158,19 +183,21 @@ export function checkCardShape(root, file) {
     errors.push('issue card missing ## Change map');
   } else {
     const count = field(changeMap, 'change_count');
+    const named = tokens(field(changeMap, 'changes'));
     if (!count) errors.push('Change map.change_count is empty');
     if (!field(changeMap, 'changes') && count !== '0') errors.push('Change map.changes is empty for a non-zero change');
+    if (count === '0' && named.length > 0) errors.push('Change map.change_count: 0 but names changes');
+    if (/^\d+$/.test(count ?? '') && Number(count) !== named.length) {
+      errors.push(`Change map.change_count is ${count} but names ${named.length} change(s)`);
+    }
+    if (count === 'N' && named.length < 2) errors.push('Change map.change_count: N needs at least two changes');
   }
   if (!section(text, '验收标准')?.trim()) errors.push('issue card missing 验收标准');
 
   const graduated = /毕业门:\s*已过/.test(head);
   if (graduated && changeMap) {
-    const count = field(changeMap, 'change_count');
     for (const id of tokens(field(changeMap, 'changes'))) {
       if (!changeExists(root, id)) errors.push(`graduated issue names a missing change: ${id}`);
-    }
-    if (count === '0' && tokens(field(changeMap, 'changes')).length > 0) {
-      errors.push('graduated issue says change_count: 0 but names changes');
     }
   }
   return errors;
@@ -231,6 +258,13 @@ export function checkOpenSpec(root) {
       const file = path.join(dir, name);
       for (const error of checkCardShape(root, file)) errors.push(`${pool}/${name}: ${error}`);
     }
+  }
+
+  // Archived changes are history, but an archived record with open closeout
+  // boxes is not trustworthy. This is the pre-archive check applied after the
+  // fact; it is green today and goes red on the next incomplete archive.
+  for (const result of auditArchive(root)) {
+    for (const error of result.errors) errors.push(`archive ${result.name}: ${error}`);
   }
 
   return { ok: errors.length === 0, errors, warnings };

@@ -15,6 +15,7 @@ const BANNED = [
   ['release-smoke', /release-smoke/],
   ['old dev profile', /--profile web\b/],
   ['old FINAL rule', /FINAL\.md exists only in closed/],
+  ['old FINAL rule (prose)', /FINAL is created only at closure/i],
   ['removed advisory gate', /openspec-version/],
 ];
 
@@ -33,7 +34,7 @@ function liveMarkdown() {
       files.push(rel);
     }
   };
-  for (const rel of ['README.md', 'AGENTS.md', 'CONTEXT-MAP.md', 'docs', 'checks', 'probes', 'dev', 'packages/bizsim-pack/README.md', 'packages/bizsim-pack/workspace', 'packages/bizsim-pack/presets', 'packages/bizsim-pack/src', 'packages/bizsim-pack/scripts', 'tests', 'package.json', 'openspec/specs', 'openspec/config.yaml']) {
+  for (const rel of ['README.md', 'CHARTER.md', 'AGENTS.md', 'CONTEXT-MAP.md', 'docs', 'checks', 'probes', 'dev', 'packages/bizsim-pack/README.md', 'packages/bizsim-pack/workspace', 'packages/bizsim-pack/presets', 'packages/bizsim-pack/src', 'packages/bizsim-pack/scripts', 'tests', 'package.json', 'openspec/specs', 'openspec/config.yaml']) {
     walk(rel);
   }
   return files;

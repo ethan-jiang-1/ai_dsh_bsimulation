@@ -9,11 +9,20 @@ function fail(runDir, message) {
   throw new Error(message);
 }
 
+function realpathOrResolve(file) {
+  try {
+    return fs.realpathSync(file);
+  } catch {
+    return path.resolve(file);
+  }
+}
+
 function hasPresentedFinal(events, finalPath, runDir) {
-  const target = path.resolve(finalPath);
+  const target = realpathOrResolve(finalPath);
   // `present` normally records an absolute path; a relative one is relative to
-  // the session cwd, which is the run directory, not this process.
-  const resolve = (file) => (path.isAbsolute(file) ? path.resolve(file) : path.resolve(runDir, file));
+  // the session cwd, which is the run directory, not this process. The host
+  // stores realpaths, so compare resolved files rather than path strings.
+  const resolve = (file) => realpathOrResolve(path.isAbsolute(file) ? file : path.resolve(runDir, file));
   return events.some((event) => {
     if (String(event?.type) !== 'deliverables/presented') return false;
     const files = event?.data?.files;

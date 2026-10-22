@@ -8,7 +8,7 @@ import { freshRun, withHome } from '../helpers/run.mjs';
 
 test('traceRun projects symptoms from a real session log', () => {
   const runDir = freshRun({ type: 'quick_review' });
-  attachSession(runDir, 'session-trace-0001');
+  withHome(undefined, () => attachSession(runDir, 'session-trace-0001'));
   const home = path.join(path.dirname(runDir), 'home');
   const dir = path.join(home, 'sessions', '--group--', 'session-trace-0001');
   fs.mkdirSync(dir, { recursive: true });
@@ -47,7 +47,7 @@ function writeSession(home, sessionId, cwd) {
 
 test('findWorkspaceSessions separates linked from sibling sessions by log cwd', () => {
   const runDir = freshRun({ type: 'quick_review' });
-  attachSession(runDir, 'session-linked-0001');
+  withHome(undefined, () => attachSession(runDir, 'session-linked-0001'));
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-orphans-'));
   writeSession(home, 'session-linked-0001', runDir);
   writeSession(home, 'session-sibling-0002', runDir);

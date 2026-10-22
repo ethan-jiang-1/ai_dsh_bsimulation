@@ -12,10 +12,10 @@ import * as hitl from '../../packages/bizsim-pack/src/hitl/answers.mjs';
 // reader must rule out. These lists are the public API; adding one is a
 // deliberate edit, not an accident.
 const SURFACES = [
-  ['state', state, ['PHASES', 'STATUSES', 'TRANSITIONS', 'deriveCurrent', 'isTransitionAllowed', 'mutateState', 'newState', 'nowIso', 'readState', 'sha256', 'validateState', 'withLock', 'writeCurrent', 'writeStateAtomic']],
+  ['state', state, ['PHASES', 'RUN_TYPES', 'STATUSES', 'TRANSITIONS', 'deriveCurrent', 'isTransitionAllowed', 'mutateState', 'newState', 'nowIso', 'readState', 'sha256', 'validateState', 'withLock', 'writeCurrent', 'writeStateAtomic']],
   ['session-log', sessionLog, ['describeSessionLookup', 'findSessionDir', 'readEvents', 'readSessionHeader', 'readSessionText', 'resolveSessionLog', 'sessionTimeline', 'sessionsRoot', 'summarizeSessionLog']],
   ['init', init, ['initRun']],
-  ['ledger', ledger, ['appendCheckLog', 'appendDecision', 'appendFeedback', 'appendJournal', 'hasDecisionType']],
+  ['ledger', ledger, ['DECISION_TYPES', 'FEEDBACK_DISPOSITIONS', 'FEEDBACK_SOURCES', 'appendCheckLog', 'appendDecision', 'appendFeedback', 'appendJournal', 'hasDecisionType', 'hasDecisionTypeAt']],
   ['trace', trace, ['attachSession', 'findWorkspaceSessions', 'traceEvents', 'traceFacts', 'traceRun', 'writeTrace']],
   ['publish', publish, ['publishRun']],
   ['hitl', hitl, ['readHeadlessAnswerBatch', 'readOperatorAnswerBatch']],

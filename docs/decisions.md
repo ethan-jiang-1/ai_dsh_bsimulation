@@ -10,16 +10,21 @@ One line per durable decision. Rationale lives in the linked change design or
 | D1 | DSH is the skeleton; vendor/dsh is a pinned submodule (`dsh-v0.2.1-rc.2`) | 2026-10-21 | Own runtime; `.gitmodules` + gitlink; see `vendor/README.md` |
 | D2 | One publish unit: `packages/bizsim-pack` | 2026-10-21 | Ecosystem norm; split only on a second consumer |
 | D3 | Lean roster: lead / analyst / critic / panelist / validator; Finance optional | 2026-10-21 | Presets only for authority/context/tool-face boundaries |
-| D4 | Agent Teams is the main channel for full runs; panel and validator are one-shot subagents | 2026-10-21 | Team for collaboration; isolation for independence; partial evidence: [g8 agent-team](../_backlog/research/2026-10-22-g8-agent-team-partial.md) |
+| D4 | Agent Teams is the main channel for full runs; panel and validator are one-shot subagents | 2026-10-21 | Team for collaboration; isolation for independence; partial evidence: [g8 agent-team](../_backlog/research/evidence/2026-10-22-g8-agent-team-partial.md) |
 | D5 | PEV v2: PEV-A assessment lane + PEV-C candidate lane; no `main_agent_roles` self-validation | 2026-10-21 | Old PEV was candidate-only and could self-certify |
 | D6 | No `notes/` layer and no `_backlog/plans/`; methods live in `_backlog/methods/` | 2026-10-21 | Fewer carriers; issue → change via `issues-to-openspec` |
 | D7 | `bsim` is the only product state writer; product gates and dev gates are separate | 2026-10-21 | One state source; no self-reported green |
 | D8 | Deterministic calculator is a separate model layer from Simulation Basis | 2026-10-21 | Basis is declared use; calculator outputs are `derived_metric` rows |
 | D9 | One issue maps to the fewest OpenSpec changes (0/1/N); capability/landing boundaries decide, not files/tasks | 2026-10-22 | `backlog-change-cardinality`; Change map + Decomposition |
 | D10 | Dev/agent runs use isolated `DSH_HOME=runtime/harness-home`; global `~/.dsh` and `3080` are read-only | 2026-10-22 | isolation contract + `dev-isolation` gate; no global installs/writes |
-| D11 | Headless H0 answers come only from a run-scoped `human/ANSWERS.json`; H1/H2 stay human | 2026-10-22 | `headless-hitl-answerer`; fail-closed, intake/framed only; [observed](../_backlog/research/2026-10-22-headless-hitl-evidence.md) |
+| D11 | Headless H0 answers come only from a run-scoped `human/ANSWERS.json`; H1/H2 stay human | 2026-10-22 | `headless-hitl-answerer`; fail-closed, intake/framed only; [observed](../_backlog/research/evidence/2026-10-22-headless-hitl-evidence.md) |
 | D12 | FINAL is gated on the H2 `candidate_disposition` row, not on a phase; it may exist from `reviewed` | 2026-10-22 | `acceptance-satisfiable`; a phase-only rule could not express a `quick_review` close |
 | D13 | `@fission-ai/openspec` is a pinned devDependency; `pnpm openspec:check` runs `validate --all --strict` plus change/card shape | 2026-10-22 | `openspec-flow-automation`; a PATH-only CLI made the bridge unreproducible |
+| D14 | H2 `candidate_disposition` is recorded only at `reviewed`/`validated`; a closed run rejects new decisions | 2026-10-22 | `gate-contract-run-protocol`; closes the post-publish status regression |
+| D15 | The trace gate requires a completed last turn and a provable `cwd`/preset; it is owned by `run-protocol` | 2026-10-22 | `gate-contract-run-protocol`; moves a design-only gate under the spec |
+| D16 | `basis.json` is the machine source: every B-* row has the same full item; a conflict register is a human table, not a second JSON schema | 2026-10-22 | `gate-contract-artifacts`; closes the two-column/opaque-JSON gate hole |
+| D17 | Numeric outputs live in `## Derived Metrics`; a base-only matrix needs `no_alternative_reason` | 2026-10-22 | `gate-contract-artifacts`; closes the narrated-number and base-only contradiction |
+| D18 | FINAL's human row cites a real `DEC-*`; the panel brief names a `B-*` and a scenario input | 2026-10-22 | `gate-contract-brief-panel`; gates check provenance content, not only headings |
 
 ## See also
 

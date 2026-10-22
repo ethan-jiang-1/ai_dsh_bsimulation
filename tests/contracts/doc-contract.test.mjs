@@ -105,3 +105,31 @@ test('every documented dev-server command passes a non-3080 port', () => {
   }
   assert.ok(checked >= 3, `expected at least three documented dev-server commands, found ${checked}`);
 });
+
+test('the charter is routed and every policy is linked from it', () => {
+  const charter = read('CHARTER.md');
+  assert.match(read('AGENTS.md'), /\(CHARTER\.md\)/, 'AGENTS must route the charter');
+  assert.match(read('docs/00-index.md'), /\(\.\.\/CHARTER\.md\)/, '00-index must route the charter');
+  const policies = fs.readdirSync(path.join(root, 'openspec/policies')).filter((name) => name.endsWith('.md'));
+  assert.ok(policies.length > 0, 'no policies found');
+  for (const name of policies) {
+    assert.ok(charter.includes(`openspec/policies/${name}`), `CHARTER does not link policy ${name}`);
+  }
+  const firstRead = read('docs/00-index.md').split('## Layers')[0];
+  assert.doesNotMatch(firstRead, /_backlog\/research/, 'review snapshots are history, not first reads');
+});
+
+test('the only status anchor resolves', () => {
+  assert.match(read('README.md'), /^## Status$/m, 'README must carry the ## Status heading');
+  assert.match(read('AGENTS.md'), /README\.md#status/, 'AGENTS must link the status anchor');
+});
+
+test('every dsh plugin example selects the isolated home', () => {
+  const files = ['README.md', 'AGENTS.md', 'docs/evaluation.md', 'docs/guides/62-plugin-authoring.md', 'docs/guides/63-dev-environment.md', 'packages/bizsim-pack/README.md'];
+  for (const rel of files) {
+    const text = read(rel);
+    if (!text.includes('dsh plugin')) continue;
+    assert.ok(/source dev\/env\.sh|DSH_HOME=/.test(text), `${rel} mentions dsh plugin without the dev-home bootstrap`);
+    assert.doesNotMatch(text, /(^|\n)\s*dsh plugin\b/, `${rel} uses a bare dsh plugin; use pnpm dsh after source dev/env.sh`);
+  }
+});

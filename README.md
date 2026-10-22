@@ -4,6 +4,8 @@ A DSH-native plugin that turns a business plan (BP) into a governed what-if
 simulation, an independent expert panel, and a decision brief. Humans keep the
 business decision.
 
+## Status
+
 > **Status: P1/P2 framework, flow tooling in place.** The host submodule, pack,
 > Lean presets, workspace templates, `bsim` CLI and gates, trace/feedback, a
 > one-command page-turn probe, and the OpenSpec bridge (`openspec:check`,

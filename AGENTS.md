@@ -6,15 +6,19 @@ The pinned `vendor/dsh` submodule is the host authority; BizSim is a domain pack
 
 ## Entry chain
 
-Read in this order, do not skip:
+Start here; load the next doc only when the task needs it:
 
-1. this file — layout, commands, rules;
-2. [CONTEXT-MAP.md](CONTEXT-MAP.md) — DSH Host / Plugin Product / OpenSpec Governance, shared words;
-3. [docs/00-index.md](docs/00-index.md) — where each kind of fact lives;
-4. [docs/guides/60-dev-loop.md](docs/guides/60-dev-loop.md) — how to change and verify.
+| When | Read |
+|---|---|
+| every task starts here | this file — layout, commands, rules |
+| you are about to change behavior or accept a change | [CHARTER.md](CHARTER.md) — invariants, owners, detectors |
+| a product term is ambiguous, or you are naming an artifact | [CONTEXT-MAP.md](CONTEXT-MAP.md) + [docs/CONTEXT.md](docs/CONTEXT.md) |
+| you need to locate a fact | [docs/00-index.md](docs/00-index.md) |
+| you are about to edit code, tests, or docs | [docs/guides/60-dev-loop.md](docs/guides/60-dev-loop.md) |
+| you are running the product | [workspace/AGENTS.md](packages/bizsim-pack/workspace/AGENTS.md), the run manual |
 
-For a product run, read `packages/bizsim-pack/workspace/AGENTS.md` (the run
-manual), not this file.
+The chain is a budget, not a checklist: a fresh agent should reach a narrow,
+task-specific diff without reading every design doc first.
 
 ## Layout
 

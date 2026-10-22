@@ -43,8 +43,10 @@ test('a status transition rewrites the header and keeps the card in place', () =
 
 test('archiving requires the terminal status', () => {
   const root = tempRoot();
-  issue(root, 'card-a');
+  const file = issue(root, 'card-a');
+  const before = fs.readFileSync(file, 'utf8');
   assert.throws(() => moveCard(root, { id: 'card-a', status: '已完备', archive: true }), /reach 已结 first/);
+  assert.equal(fs.readFileSync(file, 'utf8'), before, 'a rejected archive must not rewrite the card');
 });
 
 test('archiving moves the card into its pool and keeps the other bullets', () => {

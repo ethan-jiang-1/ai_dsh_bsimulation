@@ -48,8 +48,18 @@ export function phaseGates(runType, target) {
   return PANEL_RUN_TYPES.includes(runType) ? [...row.all, ...(row.long ?? [])] : [...row.all];
 }
 
+function evaluateGate(runDir, name) {
+  try {
+    return { name, ...CHECKS[name](runDir) };
+  } catch (error) {
+    // A malformed artifact is a failed gate, not a CLI crash: the caller still
+    // gets a result, prints it, and can append one audit row.
+    return { name, ok: false, errors: [`gate crashed: ${error.message}`] };
+  }
+}
+
 function evaluate(runDir, names) {
-  const parts = names.map((name) => ({ name, ...CHECKS[name](runDir) }));
+  const parts = names.map((name) => evaluateGate(runDir, name));
   return {
     ok: parts.every((part) => part.ok),
     errors: parts.flatMap((part) => part.errors.map((error) => `${part.name}: ${error}`)),
@@ -75,5 +85,5 @@ export function runGate(runDir, gate) {
     return { gate, ...evaluate(runDir, GATE_NAMES) };
   }
   if (!CHECKS[gate]) throw new Error(`unknown gate: ${gate}`);
-  return { gate, ...CHECKS[gate](runDir) };
+  return { gate, ...evaluateGate(runDir, gate) };
 }

@@ -2,7 +2,7 @@
 
 - date: 2026-10-22 (Asia/Shanghai)
 - kind: **review snapshot**, not authority; verify before quoting
-- supersedes: [first audit](../_archive/research/2026-10-22-repo-hygiene-audit.md)
+- supersedes: [first audit](2026-10-22-repo-hygiene-audit.md)
   (archived; its completion claims are history, not current state)
 - superseded on grades by: [A review](2026-10-22-a-review.md)
 - scope: everything outside `vendor/`, `runs/`, `runtime/`

@@ -96,3 +96,21 @@ test('sessionTimeline keeps the symptom rows and tags tool errors', () => {
   assert.match(rows.find((row) => row.type === 'tool/result').detail, /^ERROR no such file/);
   assert.match(rows.find((row) => row.type === 'tool/call').detail, /read_file/);
 });
+
+test('sessionTimeline includes prompts, tool arguments, and present records', () => {
+  const file = tempFile('session.v4.jsonl');
+  const events = [
+    { type: 'user/message', data: { message: { content: [{ type: 'text', text: 'answer A' }] } } },
+    { type: 'tool/call', data: { message: { name: 'read_file', input: { path: 'basis/BASIS.md' } } } },
+    { type: 'deliverables/presented', data: { files: [{ path: '/run/deliverables/FINAL.md' }] } },
+    { type: 'turn/failed' },
+  ];
+  fs.writeFileSync(file, `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+  const rows = sessionTimeline(file);
+  assert.ok(rows.some((row) => row.type === 'user/message' && /answer A/.test(row.detail)));
+  assert.ok(rows.some((row) => row.type === 'tool/call' && /basis\/BASIS\.md/.test(row.detail)));
+  assert.ok(rows.some((row) => row.type === 'deliverables/presented' && /FINAL\.md/.test(row.detail)));
+  const summary = summarizeSessionLog(file);
+  assert.equal(summary.lastTurnOutcome, 'failed');
+  assert.equal(summary.turnEnded, false);
+});

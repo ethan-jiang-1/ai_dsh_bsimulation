@@ -16,12 +16,18 @@ const FILLED = `# Scenarios
 |---|---|---|---|---|---|---|
 | D1 | D2 x 10 | B-001, B-002 | 100 | EUR | month 1-12 | none |
 
+## Derived Metrics
+
+| metric_id | formula | input_basis_refs | output | unit | time_scope |
+|---|---|---|---|---|---|
+| M1 | D1 x 1.2 | B-001 | 120 | EUR | month 1-12 |
+
 ## Scenario Matrix
 
-| scenario | purpose | key_drivers | outputs | sensitivity | trigger | human_owner |
-|---|---|---|---|---|---|---|
-| base | plan as written | D1 | 100 | none | cash < 0 | founder |
-| upside | expansion | D1 | 120 | seats | 12 seats measured | founder |
+| scenario | purpose | key_drivers | outputs | sensitivity | trigger | human_owner | no_alternative_reason |
+|---|---|---|---|---|---|---|---|
+| base | plan as written | D1 | 100 | none | cash < 0 | founder |  |
+| upside | expansion | D1 | 120 | seats | 12 seats measured | founder |  |
 
 ## Notes
 `;
@@ -81,15 +87,39 @@ test('scenario without a human owner fails', () => {
   assert.match(result.errors.join('; '), /human_owner/);
 });
 
-test('scenario matrix needs a base and one alternative', () => {
+test('scenario matrix needs a base, or a base-only reason', () => {
   const runDir = freshRun();
-  write(runDir, FILLED.replace('| base | plan as written | D1 | 100 | none | cash < 0 | founder |\n', ''));
+  write(runDir, FILLED.replace('| base | plan as written | D1 | 100 | none | cash < 0 | founder |  |\n', ''));
   const noBase = runGate(runDir, 'scenario');
   assert.equal(noBase.ok, false);
   assert.match(noBase.errors.join('; '), /base/);
 
-  write(runDir, FILLED.replace('| upside | expansion | D1 | 120 | seats | 12 seats measured | founder |\n', ''));
-  const oneRow = runGate(runDir, 'scenario');
-  assert.equal(oneRow.ok, false);
-  assert.match(oneRow.errors.join('; '), /alternative/);
+  const baseOnly = FILLED.replace('| upside | expansion | D1 | 120 | seats | 12 seats measured | founder |  |\n', '');
+  write(runDir, baseOnly);
+  const noReason = runGate(runDir, 'scenario');
+  assert.equal(noReason.ok, false);
+  assert.match(noReason.errors.join('; '), /no_alternative_reason/);
+
+  write(runDir, baseOnly.replace('| founder |  |', '| founder | no decision-relevant alternative |'));
+  const withReason = runGate(runDir, 'scenario');
+  assert.equal(withReason.ok, true, withReason.errors.join('; '));
+});
+
+test('derived metrics need a formula and a B-* input', () => {
+  const runDir = freshRun();
+  const noTable = `${FILLED.split('## Derived Metrics')[0]}## Scenario Matrix${FILLED.split('## Scenario Matrix')[1]}`;
+  write(runDir, noTable);
+  const missing = runGate(runDir, 'scenario');
+  assert.equal(missing.ok, false);
+  assert.match(missing.errors.join('; '), /Derived Metrics/);
+
+  write(runDir, FILLED.replace('| M1 | D1 x 1.2 | B-001 | 120 | EUR | month 1-12 |', '| M1 |  | B-001 | 120 | EUR | month 1-12 |'));
+  const noFormula = runGate(runDir, 'scenario');
+  assert.equal(noFormula.ok, false);
+  assert.match(noFormula.errors.join('; '), /formula/);
+
+  write(runDir, FILLED.replace('| M1 | D1 x 1.2 | B-001 | 120 | EUR | month 1-12 |', '| M1 | D1 x 1.2 |  | 120 | EUR | month 1-12 |'));
+  const noRef = runGate(runDir, 'scenario');
+  assert.equal(noRef.ok, false);
+  assert.match(noRef.errors.join('; '), /B-\* input/);
 });

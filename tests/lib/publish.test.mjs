@@ -21,7 +21,7 @@ function freshClosedRun() {
     state.phase = 'closed';
   });
   fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n\nbody\n', 'utf8');
-  attachSession(runDir, SESSION);
+  withHome(undefined, () => attachSession(runDir, SESSION));
   return runDir;
 }
 
@@ -128,4 +128,15 @@ test('publish refuses when the session log is unreadable', () => {
   const home = writeSession(runDir, []);
   fs.writeFileSync(path.join(home, 'sessions', '--test--', SESSION, 'session.v4.jsonl.zstd'), Buffer.from('not zstd'));
   assert.throws(() => withHome(home, () => publishRun(runDir)), /session log unreadable/);
+});
+
+test('publish resolves a present path through a symlinked run dir', () => {
+  const runDir = freshClosedRun();
+  const link = path.join(path.dirname(runDir), 'link');
+  fs.symlinkSync(runDir, link, 'dir');
+  const realFinal = fs.realpathSync(path.join(runDir, 'deliverables/FINAL.md'));
+  writeSession(link, [presentEvent(realFinal)]);
+  const home = path.join(path.dirname(link), 'home');
+  const state = withHome(home, () => publishRun(link));
+  assert.equal(state.status, 'accepted_working_view');
 });

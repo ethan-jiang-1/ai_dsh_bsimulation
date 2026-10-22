@@ -60,6 +60,15 @@ test('validateState rejects a bad digest, revision, or missing field', () => {
   assert.throws(() => validateState(withoutType), /missing field: run_type/);
 });
 
+test('validateState rejects wrong types, not only missing fields', () => {
+  const state = newState({ runId: 'r1', runType: 'quick_review', bpSha256: 'e'.repeat(64) });
+  assert.throws(() => validateState({ ...state, iteration: 'many' }), /iteration must be a non-negative integer/);
+  assert.throws(() => validateState({ ...state, session_id: 42 }), /session_id must be a string or null/);
+  assert.throws(() => validateState({ ...state, created_at: null }), /created_at must be an ISO-8601 timestamp/);
+  assert.throws(() => validateState({ ...state, basis_digest: 'nothex' }), /basis_digest must be null or 64 hex/);
+  assert.throws(() => validateState({ ...state, run_id: '' }), /run_id must be a non-empty string/);
+});
+
 const exitedPid = async () => {
   const child = spawn(process.execPath, ['-e', 'process.exit(0)']);
   await new Promise((resolve) => child.on('exit', resolve));

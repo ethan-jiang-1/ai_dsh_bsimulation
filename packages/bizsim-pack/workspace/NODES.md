@@ -1,7 +1,10 @@
 # NODES — phase I/O contract
 
-Three rules: **file as interface**, **presence = done**, **template = schema
-instance**. Missing input means the phase does not start; do not guess.
+Three rules: **file as interface**, **content = done** (presence is necessary,
+not sufficient), **template = schema instance**. A gate may check presence; the
+Lead owns the content. The advance gates are the subset in
+`docs/design/50-run-state.md`; a phase minimum here is a contract, not a green
+check.
 
 | Phase | Actor | Input | Output | Next |
 |---|---|---|---|---|
@@ -18,20 +21,24 @@ instance**. Missing input means the phase does not start; do not guess.
 
 - `intake`: BP copied; `state.json` valid; `input/BP.md` matches `bp_sha256`.
 - `framed`: H0 decision recorded; run type set; scope and non-goals in `RUN.md`.
-- `basis`: at least one `B-*` row; every row has role/status/use_mode; critical
-  gaps have a route.
-- `simulated`: `scenarios/SCENARIOS.md` has base + one alternative, every driver
-  has a formula and `B-*` refs, and every scenario has a trigger and human owner;
-  `work/` has at least one analyst output and red team; `panel/` has rubric + 3
-  verdicts; `pev/a/iter-<n>/` has PLAN/EXECUTE/VALIDATE/DISPOSITION;
-  `assessment/ASSESSMENT.md` + `assessment/DECISIONS.md` present.
-- `reviewed`: H1 decision recorded; route valid.
+- `basis`: at least one `B-*` row; every Markdown row and `basis.json` item has
+  role, source_ref, value_kind, materiality, use_mode, status, and route;
+  `decision_critical` missing/conflicting rows route `human_now` or `hard_stop`.
+- `simulated`: `scenarios/SCENARIOS.md` has a base; a base-only matrix has a
+  `no_alternative_reason`; every driver has a formula and `B-*` refs; the
+  `## Derived Metrics` table has a formula and `B-*` input per row; every
+  scenario has a trigger and human owner; `work/` has at least one analyst
+  output and red team; `panel/` has rubric + 3 verdicts; `pev/a/iter-<n>/` has
+  PLAN/EXECUTE/VALIDATE/DISPOSITION; `assessment/ASSESSMENT.md` +
+  `assessment/DECISIONS.md` present.
+- `reviewed`: H1 decision recorded; for a `quick_review`, the H2
+  `candidate_disposition` row is recorded here.
 - `candidates`: at least one `C*/PLAN.md` with the required sections.
 - `validated`: a `candidates/C*/pev/c/iter-<n>/` lane is complete and its newest
-  Validator verdict is `pass`; H2 decision recorded.
+  Validator verdict is `pass`; for a candidate run, the H2 row is recorded here.
 - `closed`: `FINAL.md` has required sections and an H2 `candidate_disposition`
-  row; `./bin/bsim check --gate final` PASS; `present` observed;
-  `./bin/bsim publish` PASS.
+  row recorded at `reviewed`/`validated`; `./bin/bsim check --gate final` PASS;
+  `present` observed; `./bin/bsim publish` PASS.
 
 ## Trace and feedback
 
