@@ -1,6 +1,6 @@
 # Issue: Make the failure and rerun surface real
 
-> 立卡: 2026-10-22 | 状态: 已完备 | 类型: Feature | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-22 | 状态: 已完备 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
 
 ## 问题与期望结果
 
