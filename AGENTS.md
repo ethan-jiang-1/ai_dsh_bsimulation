@@ -58,6 +58,11 @@ pnpm --dir vendor/dsh install && bash dev/vendor-build.sh
   `_backlog/issues/` and use a public extension point.
 - **Vendor is read-only.** `vendor/dsh` is a pinned submodule; do not edit it.
   First clone: `git submodule update --init --recursive`.
+- **Isolated dev home.** Run every agent/dev command with
+  `DSH_HOME=runtime/harness-home` (source `dev/env.sh`). Never write `~/.dsh`,
+  never install/enable/disable global plugins, and never bind or reconfigure the
+  `3080` GUI. The global home is read-only; a global change needs explicit user
+  authorization. See [guides/63-dev-environment.md](docs/guides/63-dev-environment.md).
 - **One state writer.** Product state is `runs/<slug>/state.json`, written only by
   `bsim`. The DSH session log is the execution event source, not business state.
 - **Two ledgers, one implementation channel.** `_backlog` is intent/analysis;

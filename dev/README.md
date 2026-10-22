@@ -8,9 +8,22 @@
 | `hooks/pre-commit` | local `pnpm verify` + `pnpm test` gate |
 | `overlays/` | one-off profile patches (not persisted) |
 | `overlays/dev-fullaccess.yml` | dev-only permission default for this macOS Seatbelt failure; never for a real BP |
+| `overlays/dev-openrouter.yml` | dev-only provider fallback; never part of the pack |
 
 Run data lives in `runtime/` (gitignored); product runs live in `runs/`
 (gitignored). Never put run output in `dev/`.
+
+## Isolation contract
+
+- `DSH_HOME` is always `<repo>/runtime/harness-home`.
+- Global `~/.dsh` is **read-only**: no profile/plugin/credential writes and no
+  symlinks into it.
+- The global GUI at `3080` is out of bounds: never start, stop, rebind, or
+  reconfigure it. Dev servers use a non-3080 port.
+- No global `dsh plugin add`, `pnpm add -g`, or edits to the global install.
+- A global change requires explicit user authorization.
+- Measure it with `pnpm verify` (`dev-isolation` gate). Full guide:
+  [docs/guides/63-dev-environment.md](../docs/guides/63-dev-environment.md).
 
 ## Vendor full build (Web/preview)
 

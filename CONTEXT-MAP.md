@@ -37,6 +37,9 @@ This repo contains three vocabularies that must not bleed into each other.
 - `vendor/dsh` is a pinned submodule (a gitlink), not a normal source directory.
 - `runs/<slug>/` is product data, not repo documentation.
 - `_backlog` is not a queue and not an authority.
+- `runtime/harness-home` is the dev data plane; `~/.dsh` is the daily global home.
+  They are not interchangeable, and dev work never writes the global home or
+  the `3080` GUI.
 - One issue does **not** imply one change; it implies the fewest changes that
   preserve the contract.
 - `openspec/specs/` is current behavior; `openspec/changes/` is pending behavior;
