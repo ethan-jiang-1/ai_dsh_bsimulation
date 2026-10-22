@@ -35,6 +35,17 @@ test('help lists every command', () => {
   }
 });
 
+test('status prints the run state and regenerates CURRENT', () => {
+  const runDir = tempRun();
+  const result = bsim(['status', runDir]);
+  assert.equal(result.status, 0, result.stderr);
+  const parsed = JSON.parse(result.stdout);
+  assert.equal(parsed.run_id, 'run');
+  assert.equal(parsed.phase, 'intake');
+  assert.equal(parsed.revision, 0);
+  assert.match(fs.readFileSync(path.join(runDir, 'CURRENT.md'), 'utf8'), /- phase: intake/);
+});
+
 test('check requires --gate and never prints a bare PASS', () => {
   const runDir = tempRun();
   const missing = bsim(['check', runDir]);

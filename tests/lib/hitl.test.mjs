@@ -83,3 +83,22 @@ test('headless HITL does not answer after the H0 window', () => {
   assert.equal(readHeadlessAnswerBatch(dir, questions), null);
   assert.ok(readOperatorAnswerBatch(dir, questions));
 });
+
+test('headless HITL fails closed on an unparseable answer file', () => {
+  const dir = runDir();
+  fs.writeFileSync(path.join(dir, 'human/ANSWERS.json'), '{not json', 'utf8');
+  assert.equal(readOperatorAnswerBatch(dir, questions), null);
+});
+
+test('headless HITL fails closed on an unreadable run state', () => {
+  const dir = runDir();
+  fs.writeFileSync(path.join(dir, 'state.json'), '{not json', 'utf8');
+  writeAnswers(dir, {
+    schema: 1,
+    operatorSupplied: true,
+    answers: { 'h0-frame': { selected: ['Confirm'] } },
+  });
+  // The phase cannot be proven, so the H0 window cannot be proven either.
+  assert.equal(readHeadlessAnswerBatch(dir, questions), null);
+  assert.ok(readOperatorAnswerBatch(dir, questions), 'the operator batch itself stays readable');
+});

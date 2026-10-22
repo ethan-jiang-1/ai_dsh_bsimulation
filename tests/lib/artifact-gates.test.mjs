@@ -165,3 +165,122 @@ test('panel gate rejects content-free verdicts', () => {
   const noKill = runGate(runDir, 'panel');
   assert.equal(noKill.ok, true, 'an empty kill_criteria is honest, not hollow');
 });
+
+test('basis gate names every structural hole', () => {
+  const runDir = freshRun();
+
+  // No Basis Items table at all.
+  fs.writeFileSync(path.join(runDir, 'basis/BASIS.md'), '# Basis\n\n## Readiness Summary\n', 'utf8');
+  const noTable = runGate(runDir, 'basis');
+  assert.equal(noTable.ok, false);
+  assert.match(noTable.errors.join('; '), /missing ## Basis Items table/);
+
+  // Table present but the source_ref column is gone.
+  fs.writeFileSync(
+    path.join(runDir, 'basis/BASIS.md'),
+    ['# Basis', '', '## Basis Items', '', '| basis_id | role |', '|---|---|', '| B-001 | bp_number |', '', '## Readiness Summary', ''].join('\n'),
+    'utf8',
+  );
+  const noColumns = runGate(runDir, 'basis');
+  assert.equal(noColumns.ok, false);
+  assert.match(noColumns.errors.join('; '), /needs basis_id and source_ref columns/);
+
+  // A row whose id is not B-* and whose source_ref is empty.
+  fs.writeFileSync(
+    path.join(runDir, 'basis/BASIS.md'),
+    [
+      '# Basis', '',
+      '## Basis Items', '',
+      '| basis_id | role | source_ref |', '|---|---|---|', '| X-9 | bp_number |  |', '',
+      '## Readiness Summary', '',
+    ].join('\n'),
+    'utf8',
+  );
+  const badRow = runGate(runDir, 'basis');
+  assert.equal(badRow.ok, false);
+  assert.match(badRow.errors.join('; '), /Basis row "X-9" has no B-\* basis_id/);
+  assert.match(badRow.errors.join('; '), /X-9 has no source_ref/);
+
+  // basis.json missing, then unparseable.
+  fs.rmSync(path.join(runDir, 'basis/basis.json'));
+  const noJson = runGate(runDir, 'basis');
+  assert.equal(noJson.ok, false);
+  assert.match(noJson.errors.join('; '), /missing basis\/basis\.json/);
+
+  fs.writeFileSync(path.join(runDir, 'basis/basis.json'), '{oops', 'utf8');
+  const badJson = runGate(runDir, 'basis');
+  assert.equal(badJson.ok, false);
+  assert.match(badJson.errors.join('; '), /basis\.json: /);
+});
+
+test('scenario gate names a missing tree, matrix, or column set', () => {
+  const runDir = freshRun();
+
+  // Matrix only: the Driver Tree table is gone.
+  fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), '# Scenarios\n\n## Scenario Matrix\n\n| scenario | trigger | human_owner |\n|---|---|---|\n| base | t | founder |\n| up | t | founder |\n', 'utf8');
+  const noTree = runGate(runDir, 'scenario');
+  assert.equal(noTree.ok, false);
+  assert.match(noTree.errors.join('; '), /missing ## Driver Tree table/);
+
+  // Tree only: the matrix is gone.
+  fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), '# Scenarios\n\n## Driver Tree\n\n| driver_id | formula / relation | input_basis_refs |\n|---|---|---|\n| D1 | x | B-001 |\n', 'utf8');
+  const noMatrix = runGate(runDir, 'scenario');
+  assert.equal(noMatrix.ok, false);
+  assert.match(noMatrix.errors.join('; '), /missing ## Scenario Matrix table/);
+
+  // Tree without the formula column; matrix without the trigger column.
+  fs.writeFileSync(
+    path.join(runDir, 'scenarios/SCENARIOS.md'),
+    [
+      '# Scenarios', '',
+      '## Driver Tree', '',
+      '| driver_id | input_basis_refs |', '|---|---|', '| D1 | B-001 |', '',
+      '## Scenario Matrix', '',
+      '| scenario | human_owner |', '|---|---|', '| base | founder |', '| up | founder |', '',
+    ].join('\n'),
+    'utf8',
+  );
+  const noColumns = runGate(runDir, 'scenario');
+  assert.equal(noColumns.ok, false);
+  assert.match(noColumns.errors.join('; '), /Driver Tree needs formula and input_basis_refs columns/);
+  assert.match(noColumns.errors.join('; '), /Scenario Matrix needs scenario, trigger, and human_owner columns/);
+});
+
+test('assessment gate fails when the decision register is gone', () => {
+  const runDir = freshRun();
+  fs.writeFileSync(path.join(runDir, 'assessment/ASSESSMENT.md'), '# Assessment\n\n## Core conclusion\n\nx\n\n## Human decisions needed\n\ny\n', 'utf8');
+  fs.rmSync(path.join(runDir, 'assessment/DECISIONS.md'));
+  const result = runGate(runDir, 'assessment');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /missing assessment\/DECISIONS\.md/);
+});
+
+test('structure gate fails on an unreadable state and on an early FINAL', () => {
+  const runDir = freshRun();
+
+  fs.writeFileSync(path.join(runDir, 'state.json'), '{not json', 'utf8');
+  const unreadable = runGate(runDir, 'structure');
+  assert.equal(unreadable.ok, false);
+  assert.match(unreadable.errors.join('; '), /^state: /);
+
+  // A valid fresh run (state restored by init semantics): rewrite via re-init dir.
+  const runDir2 = freshRun();
+  fs.mkdirSync(path.join(runDir2, 'deliverables'), { recursive: true });
+  fs.writeFileSync(path.join(runDir2, 'deliverables/FINAL.md'), '# FINAL\n', 'utf8');
+  const early = runGate(runDir2, 'structure');
+  assert.equal(early.ok, false);
+  assert.match(early.errors.join('; '), /FINAL\.md exists before reviewed/);
+});
+
+test('final gate notices Evidence map mentioned but not headed', () => {
+  const runDir = freshRun();
+  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' });
+  const sections = [...FINAL_SECTIONS, 'Open gaps'].filter((section) => section !== 'Evidence map');
+  const body = sections.map((section) => `## ${section}\n\nCited B-001.`).join('\n\n');
+  // The phrase appears in prose, so the substring check passes, but no
+  // `## Evidence map` heading exists.
+  fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), `# FINAL\n\n${body}\n\nSee the evidence map above.\n`, 'utf8');
+  const result = runGate(runDir, 'final');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /missing section: Evidence map/);
+});
