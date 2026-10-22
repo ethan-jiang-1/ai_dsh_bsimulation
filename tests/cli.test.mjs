@@ -78,6 +78,13 @@ function writePevA(runDir) {
   fs.writeFileSync(path.join(lane, 'VALIDATE.md'), 'validation_verdict: pass\n', 'utf8');
 }
 
+test('bsim help lists every command', () => {
+  const help = bsim(['--help']);
+  for (const name of ['init', 'status', 'check', 'advance', 'decide', 'session', 'feedback', 'trace', 'publish']) {
+    assert.match(help, new RegExp(`bsim ${name} `));
+  }
+});
+
 test('bsim init/check/advance is a usable skeleton for a quick review', () => {
   const runDir = freshRun('quick_review');
   assert.equal(readState(runDir).phase, 'intake');
