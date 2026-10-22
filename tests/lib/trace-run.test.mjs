@@ -3,18 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { attachSession, traceFacts, traceRun } from '../../packages/bizsim-pack/src/lib/trace.mjs';
-import { freshRun } from '../helpers/run.mjs';
-
-function withHome(home, fn) {
-  const previous = process.env.DSH_HOME;
-  process.env.DSH_HOME = home;
-  try {
-    return fn();
-  } finally {
-    if (previous === undefined) delete process.env.DSH_HOME;
-    else process.env.DSH_HOME = previous;
-  }
-}
+import { freshRun, withHome } from '../helpers/run.mjs';
 
 test('traceRun projects symptoms from a real session log', () => {
   const runDir = freshRun({ type: 'quick_review' });

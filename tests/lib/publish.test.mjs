@@ -7,22 +7,11 @@ import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 import { publishRun } from '../../packages/bizsim-pack/src/lib/publish.mjs';
 import { mutateState, readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
 import { attachSession } from '../../packages/bizsim-pack/src/lib/trace.mjs';
+import { withHome } from '../helpers/run.mjs';
 import { BP } from '../helpers/paths.mjs';
 
 const bp = BP;
 const SESSION = 'session-publish-0001';
-
-function withHome(home, fn) {
-  const previous = process.env.DSH_HOME;
-  if (home === undefined) delete process.env.DSH_HOME;
-  else process.env.DSH_HOME = home;
-  try {
-    return fn();
-  } finally {
-    if (previous === undefined) delete process.env.DSH_HOME;
-    else process.env.DSH_HOME = previous;
-  }
-}
 
 function freshClosedRun() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-publish-'));

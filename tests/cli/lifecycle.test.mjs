@@ -1,25 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
-import { BP, bsim, seedReviewed, writeFinal, writePanel, writePevLane } from '../helpers/run.mjs';
+import { advanceViaCli, bsim, initViaCli, writeFinal, writePanel, writePevLane } from '../helpers/run.mjs';
 
 function initRun(type) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-lifecycle-'));
-  const runDir = path.join(root, 'run');
-  const init = bsim(['init', runDir, '--bp', BP, '--type', type]);
-  assert.equal(init.status, 0, init.stderr);
-  seedReviewed(runDir);
-  return runDir;
+  return initViaCli(type, { seed: true });
 }
 
 function advance(runDir, phases) {
-  for (const phase of phases) {
-    const result = bsim(['advance', runDir, '--to', phase]);
-    assert.equal(result.status, 0, `${phase}: ${result.stderr}`);
-  }
+  return advanceViaCli(runDir, phases);
 }
 
 test('a compliant quick_review reaches closed', () => {

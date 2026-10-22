@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { readState } from '../packages/bizsim-pack/src/lib/state.mjs';
 import {
   BP,
   CLI,
+  advanceViaCli,
   bsim,
+  initViaCli,
   seedReviewed,
   writeAssessment,
   writeBasis,
@@ -19,18 +20,11 @@ import {
 } from './helpers/run.mjs';
 
 function tempRun(type = 'quick_review') {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cli-'));
-  const runDir = path.join(root, 'run');
-  const result = bsim(['init', runDir, '--bp', BP, '--type', type]);
-  assert.equal(result.status, 0, result.stderr);
-  return runDir;
+  return initViaCli(type);
 }
 
 function advance(runDir, phases) {
-  for (const phase of phases) {
-    const result = bsim(['advance', runDir, '--to', phase]);
-    assert.equal(result.status, 0, `${phase}: ${result.stderr}`);
-  }
+  return advanceViaCli(runDir, phases);
 }
 
 test('help lists every command', () => {
@@ -100,16 +94,15 @@ test('advance blocks a blank Basis, then accepts a filled run', () => {
   assert.match(readState(runDir).basis_digest, /^[a-f0-9]{64}$/);
 });
 
-test('closing without FINAL fails, and with FINAL but no H2 row it still fails', () => {
+// The no-FINAL close refusal lives in tests/cli/lifecycle.test.mjs
+// ("reviewed without FINAL stays reviewed"); this is the distinct case where
+// FINAL exists but the H2 disposition row does not.
+test('FINAL without a candidate_disposition row still cannot close', () => {
   const runDir = tempRun();
   seedReviewed(runDir);
   advance(runDir, ['framed', 'basis', 'simulated', 'reviewed']);
-
-  const withoutFinal = bsim(['advance', runDir, '--to', 'closed']);
-  assert.equal(withoutFinal.status, 2);
-  assert.match(withoutFinal.stderr, /final/);
-
   writeFinal(runDir);
+
   const withoutDisposition = bsim(['advance', runDir, '--to', 'closed']);
   assert.equal(withoutDisposition.status, 2);
   assert.match(withoutDisposition.stderr, /candidate_disposition|H2/);

@@ -6,21 +6,10 @@ import path from 'node:path';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 import { attachSession, traceEvents, writeTrace } from '../../packages/bizsim-pack/src/lib/trace.mjs';
+import { withHome } from '../helpers/run.mjs';
 import { BP } from '../helpers/paths.mjs';
 
 const bp = BP;
-
-function withHome(home, fn) {
-  const previous = process.env.DSH_HOME;
-  if (home === undefined) delete process.env.DSH_HOME;
-  else process.env.DSH_HOME = home;
-  try {
-    return fn();
-  } finally {
-    if (previous === undefined) delete process.env.DSH_HOME;
-    else process.env.DSH_HOME = previous;
-  }
-}
 
 function freshRun() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-trace-'));

@@ -150,3 +150,35 @@ export function bsim(args, env = {}) {
     };
   }
 }
+
+/** Temp run bundle created through the real CLI `init` (optionally seeded). */
+export function initViaCli(type = 'quick_review', { seed = false } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cli-'));
+  const runDir = path.join(root, 'run');
+  const init = bsim(['init', runDir, '--bp', BP, '--type', type]);
+  if (init.status !== 0) throw new Error(`init failed: ${init.stderr}`);
+  if (seed) seedReviewed(runDir);
+  return runDir;
+}
+
+/** Advance through the CLI, asserting each transition succeeds. */
+export function advanceViaCli(runDir, phases) {
+  for (const phase of phases) {
+    const result = bsim(['advance', runDir, '--to', phase]);
+    if (result.status !== 0) throw new Error(`${phase}: ${result.stderr}`);
+  }
+  return runDir;
+}
+
+/** Swap DSH_HOME for one call; `undefined` unsets it. */
+export function withHome(home, fn) {
+  const previous = process.env.DSH_HOME;
+  if (home === undefined) delete process.env.DSH_HOME;
+  else process.env.DSH_HOME = home;
+  try {
+    return fn();
+  } finally {
+    if (previous === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = previous;
+  }
+}
