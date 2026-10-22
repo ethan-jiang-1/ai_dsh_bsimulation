@@ -175,5 +175,5 @@ route). The playbook H1 card becomes `finalize | candidates | stop` until I8.
 
 ## 落地关联
 
-- change: none yet (planned: `2026-10-22-human-control-gates`, then
-  `2026-10-22-frame-basis-binding`)
+- change: `2026-10-22-human-control-gates` (archived 2026-10-22)
+- change: `2026-10-22-frame-basis-binding` (planned; change 2/2)
