@@ -10,7 +10,10 @@ normal work; if it cannot be observed, it is not a trigger.
 | T-003 | Add Monte Carlo | A decision needs a distribution the deterministic calculator cannot express | create issue; do not add to Basis | active |
 | T-004 | Run a fresh end-to-end BP under the current gates | A real BP and a human reviewer are available | run a `decision_review` to `closed`, record the evidence, and date the L4 face | active |
 | T-005 | Model-free replay of a page observation | A regression must be reproduced without a model call | add a `--replay` fixture path to `probes/e2e/session.mjs` | active |
-| T-006 | Add a project baseline (immutable input revisions) | A second question or a corrected BP must reuse or diff the baseline of an existing run; or a user asks to compare two runs on one BP | reopen `2026-10-22-project-baseline-decision`; choose A/B; do not build a project tree before | active |
+| T-006 | Add a project baseline (immutable input revisions) | A second question or a corrected BP must reuse or diff the baseline of an existing run; or a user asks to compare two runs on one BP | create a project-baseline issue; choose B (light manifest); do not build a project tree before | active |
+| T-007 | Add an advisory mode | A real user asks a question that cannot justify a governed run, and a one-paragraph answer is the honest output | create an advisory issue; do not add a hidden mode or a second output class | active |
+| T-008 | Add execution / retro | A human adopts a FINAL and asks to track execution or outcomes | create an execution/retro issue; do not fake adoption with a status field | active |
+| T-009 | Accept non-BP input | A real user brings a decision question plus context but no BP | revisit BP-first; create a non-BP input issue only with a real consumer | active |
 
 At change archive and phase closeout, scan this table; if a trigger fired,
 create an issue rather than silently expanding scope.

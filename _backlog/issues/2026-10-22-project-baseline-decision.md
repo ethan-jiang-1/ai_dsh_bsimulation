@@ -1,6 +1,6 @@
 # Issue: Decide whether the flat run model needs a project baseline
 
-> 立卡: 2026-10-22 | 状态: 已完备 | 类型: Decision | 毕业门: 已过 | 可关闭: 否
+> 立卡: 2026-10-22 | 状态: 已结 | 类型: Decision | 毕业门: 已过 | 可关闭: 否
 
 ## 问题与期望结果
 
@@ -127,5 +127,5 @@ the light-manifest sketch so a future issue does not re-derive it.
 
 ## 落地关联
 
-- change: none yet (0-change decision; landing is the `docs/decisions.md` line
-  plus the T-006 refinement and the run-manual line)
+- change: none (0-change decision; D20 recorded 2026-10-23; T-006 refined; run
+  manual and playbook updated; closed 2026-10-23)

@@ -63,6 +63,10 @@ gaps become assumptions, branches, or backlog.
   run rejects new decisions, so do not call `decide` after `publish`.
 - The BP digest is frozen at `framed`; the Basis digest is frozen before
   `simulated`.
+- One run answers one question. A new decision question or a corrected BP is a
+  new `runs/<slug>`, not an edit of this bundle; there is no project tree. A
+  material rerun keeps the same question. D20 records this; T-006 is the
+  re-open condition for a project baseline.
 - Write `FINAL.md` after the H2 `candidate_disposition` decision and before
   `advance --to closed`; the structure gate rejects it earlier and the final gate
   rejects it at `closed`. `./bin/bsim publish` then verifies the session log's

@@ -25,6 +25,8 @@ One line per durable decision. Rationale lives in the linked change design or
 | D16 | `basis.json` is the machine source: every B-* row has the same full item; a conflict register is a human table, not a second JSON schema | 2026-10-22 | `gate-contract-artifacts`; closes the two-column/opaque-JSON gate hole |
 | D17 | Numeric outputs live in `## Derived Metrics`; a base-only matrix needs `no_alternative_reason` | 2026-10-22 | `gate-contract-artifacts`; closes the narrated-number and base-only contradiction |
 | D18 | FINAL's human row cites a real `DEC-*`; the panel brief names a `B-*` and a scenario input | 2026-10-22 | `gate-contract-brief-panel`; gates check provenance content, not only headings |
+| D19 | The product is brief-only in v1: advisory mode, execution/retro, and non-BP input are non-goals, each with an observable trigger (T-007/T-008/T-009) | 2026-10-23 | `2026-10-22-product-scope-decision`; a second output class needs its own issue, not a hidden mode |
+| D20 | Runs stay flat: one `runs/<slug>` is the complete variable set; a new question or a corrected BP is a new run; no project tree until T-006 fires | 2026-10-23 | `2026-10-22-project-baseline-decision`; portability and one lookup beat a second resolution path |
 
 ## See also
 

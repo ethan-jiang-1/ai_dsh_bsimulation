@@ -51,16 +51,19 @@ intent: execution plan for landing the promoted issues through OpenSpec changes
    `pnpm openspec:audit`.
 9. Update the issue `## 落地关联`, `docs/spec-trace.md`, and
    `docs/decisions.md` when the tradeoff is durable. Close the issue with
-   `pnpm backlog:move <card> --status 已结 --change <change> --archive`; scan
-   the active triggers and record why none fires.
-10. Commit the archive + issue close. Confirm `git status` is clean.
+   `pnpm backlog:move <card> --status 已结 --change <change>`; scan the active
+   triggers and record why none fires. Do not archive the card yet: the live
+   research index links to it, and the moved card’s relative links would break.
+   The program and its closed cards archive together when the last consumer
+   closes.
+10. Commit the change archive + issue close. Confirm `git status` is clean.
 
 ## Queue
 
 | # | Issue | Change(s) | Level | First action |
 |---|---|---|---|---|
-| I0a | [Product scope](../../../issues/2026-10-22-product-scope-decision.md) | 0-change decision | — | Add D-19 to `docs/decisions.md`, T-007/T-008/T-009 to [`triggers.md`](../../../triggers.md); keep the README non-goals; archive the card. |
-| I0b | [Project baseline](../../../issues/2026-10-22-project-baseline-decision.md) | 0-change decision | — | Add D-20; refine T-006; add “new question = new run” to `packages/bizsim-pack/workspace/AGENTS.md`; archive the card. |
+| I0a | [Product scope](../../../issues/2026-10-22-product-scope-decision.md) | 0-change decision | — | Add D-19 to `docs/decisions.md`, T-007/T-008/T-009 to [`triggers.md`](../../../triggers.md); keep the README non-goals; close the card. |
+| I0b | [Project baseline](../../../issues/2026-10-22-project-baseline-decision.md) | 0-change decision | — | Add D-20; refine T-006; add “new question = new run” to `packages/bizsim-pack/workspace/AGENTS.md`; close the card. |
 | I1 | [Run identity/index](../../../issues/2026-10-22-run-identity-and-index.md) | `2026-10-22-run-record-and-index` | L2 | Red tests for `RUN_RECORD.md`, `bsim list/index`, rename warning, legacy skip. |
 | I2 | [Source ledger](../../../issues/2026-10-22-source-ledger-and-handling.md) | `2026-10-22-source-ledger-and-handling` | L2 | Red tests for `SRC-*` resolution, secret/restricted, coverage route, digest. |
 | I3 | [Human control](../../../issues/2026-10-22-h0-h1-decision-frame.md) | `2026-10-22-human-control-gates`, then `2026-10-22-frame-basis-binding` | L2 | Red tests for `frame_run`, `basis_authorize`, `review_route`; then `frame_ref`. |
@@ -97,7 +100,10 @@ it shares no gate or digest. Otherwise keep the queue order.
   `毕业门: 已过` flip.
 - The landing commit contains the implementation, tests, skill/template/docs,
   and the filled Delivery Record.
-- The archive commit contains the archived change and the closed/archived issue.
+- The archive commit contains the archived change and the closed issue. The
+  backlog card stays in `_backlog/issues` until the program closes; the whole
+  program and its closed cards then move to `_backlog/_archive/` together, so
+  the research index never points at a missing card.
 - Never commit `runs/`, `runtime/`, secrets, or a global DSH change.
 
 ## Stop and no-question policy
@@ -113,8 +119,8 @@ it shares no gate or digest. Otherwise keep the queue order.
 
 ## Definition of done
 
-All eleven issues and the cockpit are `已结` and archived; every change is
-archived; `pnpm verify`, `pnpm test`, `pnpm openspec:check` are green;
+All eleven issues and the cockpit are `已结`; every change is archived;
+`pnpm verify`, `pnpm test`, `pnpm openspec:check` are green;
 `docs/spec-trace.md` maps every new requirement to a test; `docs/decisions.md`
 has the durable decisions; the active triggers were scanned; no vendor edits and
 no second state/event source; the final report lists the commits and the

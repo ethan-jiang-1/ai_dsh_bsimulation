@@ -46,7 +46,7 @@ blueprint missed, and turned the result into a set of issues.
 
 The eleven candidates are live issues. The order below is the landing order from
 [sequencing.md](sequencing.md); the `毕业门` stays `未过` until the named change
-exists (the two decision issues are `已过` because they have no change).
+exists (the two decision issues are `已过` and `已结` because they have no change).
 
 | # | Issue | Theme | Capability | Changes |
 |---|---|---|---|---|

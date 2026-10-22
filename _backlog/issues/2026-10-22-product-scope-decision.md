@@ -1,6 +1,6 @@
 # Issue: Decide the product lifecycle beyond the decision brief
 
-> 立卡: 2026-10-22 | 状态: 已完备 | 类型: Decision | 毕业门: 已过 | 可关闭: 否
+> 立卡: 2026-10-22 | 状态: 已结 | 类型: Decision | 毕业门: 已过 | 可关闭: 否
 
 ## 问题与期望结果
 
@@ -135,5 +135,5 @@ If a trigger fires, create one issue at a time:
 
 ## 落地关联
 
-- change: none yet (0-change decision; landing is the `docs/decisions.md` line
-  plus T-007/T-008/T-009)
+- change: none (0-change decision; D19 recorded 2026-10-23; T-007/T-008/T-009
+  added; closed 2026-10-23)

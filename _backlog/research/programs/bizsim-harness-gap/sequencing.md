@@ -138,7 +138,9 @@ On 2026-10-23 the eleven candidates were promoted with `git mv` to
 settled decisions, the planned change, and the dependency position. The
 `candidates/` directory is gone; there is no second copy. The cards are
 `已完备` and `毕业门: 未过` until their change exists; the two decision cards are
-`已过` because they have no change.
+`已过` and closed (`已结`) because they have no change. The closed cards stay in
+`_backlog/issues` while the program is active; the program and its cards archive
+together at the end.
 
 ## See also
 

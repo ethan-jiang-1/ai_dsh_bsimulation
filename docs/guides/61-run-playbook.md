@@ -34,6 +34,11 @@ not claim a product run until a real Web session has produced `FINAL.md`, called
 `present`, and passed `bsim publish`; do not treat an operator-supplied decision
 as a real human review.
 
+One run answers one question. A new decision question or a corrected BP is a new
+run (`bsim init`), not an edit of an existing bundle. The flat model is
+deliberate (D20); T-006 is the re-open condition for a project baseline. A
+material rerun on the same question is not a new question.
+
 ## See also
 
 - Gate matrix and status: [50-run-state](../design/50-run-state.md)
