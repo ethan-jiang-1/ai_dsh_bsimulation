@@ -61,6 +61,12 @@ reviewer and at least one `evidence_ready` `SRC-*`. FINAL carries
 source map; key judgments and the map cite only settled D-IDs. FINAL may be
 written from `reviewed` once H2 exists.
 
+Derived metrics: a `## Derived Metrics` row names a closed `formula_ref`
+(`calc.revenue.v1`, `calc.cac.v1`, `calc.ltv.v1`, `calc.runway.v1`) and a
+matching `scenarios/model.json` entry whose `inputs` map each parameter to a
+`B-*`. Run `bsim calc <run>`; the scenario gate recomputes and compares the
+JSON/Markdown output and unit. Do not hand-write a derived number.
+
 One run answers one question. A new decision question or a corrected BP is a new
 run (`bsim init`), not an edit of an existing bundle. The flat model is
 deliberate (D20); T-006 is the re-open condition for a project baseline. A

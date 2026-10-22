@@ -105,6 +105,9 @@ gaps become assumptions, branches, or backlog.
 - FINAL carries `outcome_kind` matching H2 and a source-map table; key judgments
   and the source map cite only settled D-IDs. FINAL may be written from
   `reviewed` once H2 exists.
+- Derived Metrics name a closed `formula_ref` and mirror `scenarios/model.json`
+  inputs as `B-*`; run `bsim calc` and never hand-write the output. The scenario
+  gate recomputes and compares.
 - Panel verdicts are evidence, not a vote. Preserve dissent.
 - Validator does not read `EXECUTE.md` reasoning.
 
@@ -140,6 +143,7 @@ The run-local CLI is `./bin/bsim`; `bsim` in prose below is shorthand for it.
 ```sh
 ./bin/bsim status <this-dir>
 ./bin/bsim digest <this-dir>
+./bin/bsim calc <this-dir>
 ./bin/bsim list <runsRoot> [--json]
 ./bin/bsim index <runsRoot>
 ./bin/bsim check <this-dir> --gate <structure|record|frame|basis|sources|authorize|assessment|scenario|panel|pev|final|review|trace|all|full>

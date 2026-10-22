@@ -1,5 +1,6 @@
 {
   "schema_version": 1,
   "drivers": [],
-  "scenarios": []
+  "scenarios": [],
+  "derived": []
 }

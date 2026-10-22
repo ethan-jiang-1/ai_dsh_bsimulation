@@ -28,8 +28,9 @@ check.
   the source ledger and coverage are valid; a `basis_authorize approve` row
   carries the current digest.
 - `simulated`: `scenarios/SCENARIOS.md` has a base; a base-only matrix has a
-  `no_alternative_reason`; every driver has a formula and `B-*` refs; the
-  `## Derived Metrics` table has a formula and `B-*` input per row; every
+  `no_alternative_reason`; every driver has a formula and `B-*` refs; every
+  `## Derived Metrics` row has a `formula_ref` and a matching
+  `scenarios/model.json` entry; `bsim calc` computed the outputs; every
   scenario has a trigger and human owner; `work/` has at least one analyst
   output and red team; `panel/` has rubric + 3 verdicts; `pev/a/iter-<n>/` has
   PLAN/EXECUTE/VALIDATE/DISPOSITION with `source_iteration` +

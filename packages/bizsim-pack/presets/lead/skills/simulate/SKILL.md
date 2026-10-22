@@ -16,8 +16,10 @@ description: Use when the Basis is ready and the Lead must assemble the Agent Te
 3. Analyst produces `work/<lens>.md` (copy `work/<lens>.template.md`). Critic
    produces `work/red-team.md` (copy `work/red-team.template.md`).
 3b. Before analysis, the Lead writes `scenarios/SCENARIOS.md`: Driver Tree,
-   `## Derived Metrics` (formula + `B-*` per row), and Scenario Matrix. A
-   base-only matrix needs a non-empty `no_alternative_reason`.
+   `## Derived Metrics` (`formula_ref` + `B-*` per row), and Scenario Matrix,
+   plus `scenarios/model.json` with each parameter mapped to a `B-*`. Run
+   `./bin/bsim calc <run>` to compute the outputs; do not hand-write a number.
+   A base-only matrix needs a non-empty `no_alternative_reason`.
 4. Run PEV-A:
    - Planner writes `pev/a/iter-1/PLAN.md` with hooks and the current
      `source_iteration` + `source_basis_digest`.

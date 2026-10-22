@@ -8,9 +8,9 @@
 
 ## Derived Metrics
 
-| metric_id | formula | input_basis_refs | output | unit | time_scope |
-|---|---|---|---|---|---|
-|  |  |  |  |  |  |
+| metric_id | formula | formula_ref | input_basis_refs | output | unit | time_scope |
+|---|---|---|---|---|---|---|
+|  |  |  |  |  |  |  |
 
 ## Scenario Matrix
 

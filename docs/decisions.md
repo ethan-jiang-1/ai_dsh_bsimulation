@@ -30,6 +30,7 @@ One line per durable decision. Rationale lives in the linked change design or
 | D21 | The H0 authority is `frame/GOAL.md`; `frame_run confirm`, `basis_authorize approve` with the current digest, and `review_route` guard `framed`, `simulated`, and `closed`/`candidates` | 2026-10-23 | `2026-10-22-human-control-gates`; the phase names alone did not enforce the human checkpoints |
 | D22 | Evidence names `source_iteration` and its digest; PEV checks only `active_candidate`; candidate decisions are finite and name a real candidate | 2026-10-23 | `2026-10-22-artifact-iteration-binding`; a stale or unselected lane cannot look current |
 | D23 | D-IDs carry settlement status/reviewer/ready evidence; FINAL’s `outcome_kind` matches the disposition and its source-map table cites only settled D-IDs | 2026-10-23 | `2026-10-22-assessment-did-settlement`; a draft/rejected judgment cannot look adopted |
+| D24 | Derived Metrics use a closed `formula_ref` registry; `scenarios/model.json` maps inputs to `B-*`; `bsim calc` writes outputs and the gate recomputes | 2026-10-23 | `2026-10-22-deterministic-calculator`; a narrated number is not a computed number |
 
 ## See also
 

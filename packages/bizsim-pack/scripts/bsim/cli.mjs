@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { parse } from './args.mjs';
+import { calc } from './commands/calc.mjs';
 import { check } from './commands/check.mjs';
 import { advance, init, publish, status } from './commands/lifecycle.mjs';
 import { decide, feedback, session, trace } from './commands/ledger.mjs';
 import { digest, index, list } from './commands/runs.mjs';
 
-const COMMANDS = { init, status, check, advance, decide, session, feedback, trace, publish, list, index, digest };
+const COMMANDS = { init, status, digest, list, index, calc, check, advance, decide, session, feedback, trace, publish };
 
 const HELP = `bsim — BizSim run CLI
 

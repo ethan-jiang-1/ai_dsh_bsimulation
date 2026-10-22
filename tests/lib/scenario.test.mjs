@@ -6,6 +6,7 @@ import path from 'node:path';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 import { BP } from '../helpers/paths.mjs';
+import { writeBasis } from '../helpers/run.mjs';
 
 const bp = BP;
 const FILLED = `# Scenarios
@@ -18,9 +19,9 @@ const FILLED = `# Scenarios
 
 ## Derived Metrics
 
-| metric_id | formula | input_basis_refs | output | unit | time_scope |
-|---|---|---|---|---|---|
-| M1 | D1 x 1.2 | B-001 | 120 | EUR | month 1-12 |
+| metric_id | formula | formula_ref | input_basis_refs | output | unit | time_scope |
+|---|---|---|---|---|---|---|
+| M1 | cash / burn | calc.runway.v1 | B-001 | 1 | months | month 1-12 |
 
 ## Scenario Matrix
 
@@ -36,11 +37,27 @@ function freshRun() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-scenario-'));
   const runDir = path.join(root, 'run');
   initRun({ runDir, bpPath: bp, runType: 'quick_review' });
+  writeBasis(runDir);
   return runDir;
 }
 
-function write(runDir, text) {
+const MODEL = {
+  schema_version: 1,
+  drivers: [],
+  scenarios: [],
+  derived: [{
+    metric_id: 'M1',
+    formula_ref: 'calc.runway.v1',
+    inputs: { cash: 'B-001', monthly_burn: 'B-001' },
+    output: 1,
+    unit: 'months',
+    time_scope: 'month 1-12',
+  }],
+};
+
+function write(runDir, text, model = MODEL) {
   fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), text, 'utf8');
+  fs.writeFileSync(path.join(runDir, 'scenarios/model.json'), `${JSON.stringify(model, null, 2)}\n`, 'utf8');
 }
 
 test('blank scenario template fails', () => {
@@ -113,13 +130,41 @@ test('derived metrics need a formula and a B-* input', () => {
   assert.equal(missing.ok, false);
   assert.match(missing.errors.join('; '), /Derived Metrics/);
 
-  write(runDir, FILLED.replace('| M1 | D1 x 1.2 | B-001 | 120 | EUR | month 1-12 |', '| M1 |  | B-001 | 120 | EUR | month 1-12 |'));
+  write(runDir, FILLED.replace('| M1 | cash / burn | calc.runway.v1 | B-001 | 1 | months | month 1-12 |', '| M1 |  | calc.runway.v1 | B-001 | 1 | months | month 1-12 |'));
   const noFormula = runGate(runDir, 'scenario');
   assert.equal(noFormula.ok, false);
   assert.match(noFormula.errors.join('; '), /formula/);
 
-  write(runDir, FILLED.replace('| M1 | D1 x 1.2 | B-001 | 120 | EUR | month 1-12 |', '| M1 | D1 x 1.2 |  | 120 | EUR | month 1-12 |'));
+  write(runDir, FILLED.replace('| M1 | cash / burn | calc.runway.v1 | B-001 | 1 | months | month 1-12 |', '| M1 | cash / burn | calc.runway.v1 |  | 1 | months | month 1-12 |'));
   const noRef = runGate(runDir, 'scenario');
   assert.equal(noRef.ok, false);
-  assert.match(noRef.errors.join('; '), /B-\* input/);
+  assert.match(noRef.errors.join('; '), /input_basis_refs|B-\* input/);
+});
+
+test('an unknown formula_ref fails', () => {
+  const runDir = freshRun();
+  write(runDir, FILLED.replace('calc.runway.v1', 'calc.nope.v1'));
+  const result = runGate(runDir, 'scenario');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /unknown formula_ref/);
+});
+
+test('a narrated output fails against the computed value', () => {
+  const runDir = freshRun();
+  write(runDir, FILLED.replace('| 1 | months |', '| 2 | months |'));
+  const result = runGate(runDir, 'scenario');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /output 2 != computed 1/);
+});
+
+test('a non-numeric Basis input fails', () => {
+  const runDir = freshRun();
+  write(runDir, FILLED);
+  const file = path.join(runDir, 'basis/basis.json');
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  data.items[0].value = 'not a number';
+  fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  const result = runGate(runDir, 'scenario');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /missing or non-numeric/);
 });

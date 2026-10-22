@@ -56,11 +56,14 @@ Minimum four groups:
 - delivery: capacity, fulfillment, headcount.
 
 Each node: id, formula/relation, input B-* refs, output, unit, time scope,
-sensitivity. Arithmetic comes from a deterministic calculator when one exists
-(there is none yet) or from an explicit formula; the model does not do mental
-math. Computed outputs are recorded in a `## Derived Metrics` table with
-`metric_id`, `formula`, `input_basis_refs`, and `output`; a driver's formula is
-not a substitute for a derived-metric row.
+sensitivity. Arithmetic comes from the closed deterministic registry
+(`calc.revenue.v1`, `calc.cac.v1`, `calc.ltv.v1`, `calc.runway.v1`) or an explicit
+formula; the model does not do mental math. Computed outputs are recorded in a
+`## Derived Metrics` table with `metric_id`, `formula`, `formula_ref`,
+`input_basis_refs`, `output`, `unit`, `time_scope`, and mirrored in
+`scenarios/model.json` with each parameter mapped to a `B-*`. `bsim calc`
+computes the outputs; the scenario gate recomputes and compares. A driver's
+formula is not a substitute for a derived-metric row.
 
 ## 4. Scenarios (S-*)
 

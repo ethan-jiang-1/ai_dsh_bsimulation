@@ -1,13 +1,137 @@
 import path from 'node:path';
+import { computeMetric } from '../calc.mjs';
 import { columnIndex, exists, read, sectionTable } from '../md.mjs';
+import { readState } from '../state.mjs';
 
 const DERIVED_COLUMNS = ['metric_id', 'formula', 'input_basis_refs', 'output'];
+const V6_DERIVED_COLUMNS = ['metric_id', 'formula', 'formula_ref', 'input_basis_refs', 'output', 'unit', 'time_scope'];
 
 function exactColumn(headers, name) {
   return headers.indexOf(name);
 }
 
-function checkDerived(text, errors) {
+function numberFrom(value) {
+  const text = String(value ?? '').replaceAll(',', '').trim();
+  if (text === '') return null;
+  const number = Number(text);
+  return Number.isFinite(number) ? number : null;
+}
+
+function basisValues(runDir, errors) {
+  const file = path.join(runDir, 'basis/basis.json');
+  const values = new Map();
+  if (!exists(file)) {
+    errors.push('missing basis/basis.json for the calculator');
+    return values;
+  }
+  try {
+    const data = JSON.parse(read(file));
+    for (const item of data.items ?? []) {
+      const value = numberFrom(item.value);
+      if (value !== null) values.set(item.basis_id, value);
+    }
+  } catch (error) {
+    errors.push(`basis.json: ${error.message}`);
+  }
+  return values;
+}
+
+function checkDerivedV6(runDir, text, errors) {
+  const table = sectionTable(text, 'Derived Metrics');
+  if (!table) {
+    errors.push('missing ## Derived Metrics table');
+    return;
+  }
+  const columns = {};
+  for (const name of V6_DERIVED_COLUMNS) {
+    columns[name] = exactColumn(table.headers, name);
+    if (columns[name] < 0) errors.push(`Derived Metrics needs a ${name} column`);
+  }
+  const rows = table.data.filter((row) => row.some((cell) => cell !== ''));
+  if (rows.length === 0) {
+    errors.push('Derived Metrics has no row');
+    return;
+  }
+
+  const modelFile = path.join(runDir, 'scenarios/model.json');
+  let model = null;
+  if (!exists(modelFile)) {
+    errors.push('missing scenarios/model.json (the machine view of derived metrics)');
+  } else {
+    try {
+      model = JSON.parse(read(modelFile));
+      if (!Array.isArray(model.derived)) errors.push('scenarios/model.json needs a derived array');
+    } catch (error) {
+      errors.push(`scenarios/model.json: ${error.message}`);
+    }
+  }
+  if (model && !Array.isArray(model.derived)) model = null;
+  const entries = new Map((model?.derived ?? []).map((entry) => [entry.metric_id, entry]));
+  const values = basisValues(runDir, errors);
+  const seen = new Set();
+
+  for (const row of rows) {
+    const id = row[columns.metric_id] || '(no metric_id)';
+    if (seen.has(id)) errors.push(`derived metric ${id} is duplicated`);
+    seen.add(id);
+    if (!String(row[columns.formula] ?? '').trim()) errors.push(`derived metric ${id} has no formula`);
+    if (!String(row[columns.time_scope] ?? '').trim()) errors.push(`derived metric ${id} has no time_scope`);
+    const ref = String(row[columns.formula_ref] ?? '').trim();
+    if (!ref) errors.push(`derived metric ${id} has no formula_ref`);
+    const entry = entries.get(id);
+    if (!entry) {
+      errors.push(`derived metric ${id} has no scenarios/model.json entry`);
+      continue;
+    }
+    const inputs = entry.inputs;
+    if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs) || Object.keys(inputs).length === 0) {
+      errors.push(`derived metric ${id} has no inputs object`);
+      continue;
+    }
+    const args = {};
+    const refs = [];
+    for (const [param, basisId] of Object.entries(inputs)) {
+      if (!/^B-\d+$/.test(String(basisId))) {
+        errors.push(`derived metric ${id} input ${param} is not a B-* id`);
+        continue;
+      }
+      refs.push(basisId);
+      if (!values.has(basisId)) {
+        errors.push(`derived metric ${id} input ${basisId} is missing or non-numeric in basis.json`);
+        continue;
+      }
+      args[param] = values.get(basisId);
+    }
+    const markdownRefs = new Set(String(row[columns.input_basis_refs] ?? '').match(/B-\d+/g) ?? []);
+    for (const basisId of refs) {
+      if (!markdownRefs.has(basisId)) errors.push(`derived metric ${id} input_basis_refs does not name ${basisId}`);
+    }
+    let computed;
+    try {
+      computed = computeMetric(ref, args);
+    } catch (error) {
+      errors.push(`derived metric ${id}: ${error.message}`);
+      continue;
+    }
+    const unit = String(row[columns.unit] ?? '').trim();
+    if (unit !== computed.unit) errors.push(`derived metric ${id} unit ${unit || 'missing'} != ${computed.unit}`);
+    const markdownOutput = numberFrom(row[columns.output]);
+    if (markdownOutput === null) errors.push(`derived metric ${id} output is not numeric`);
+    else if (markdownOutput !== computed.value) {
+      errors.push(`derived metric ${id} output ${markdownOutput} != computed ${computed.value}`);
+    }
+    const jsonOutput = numberFrom(entry.output);
+    if (jsonOutput === null) errors.push(`derived metric ${id} model.json output is not numeric`);
+    else if (jsonOutput !== computed.value) {
+      errors.push(`derived metric ${id} model.json output ${jsonOutput} != computed ${computed.value}`);
+    }
+  }
+  for (const id of entries.keys()) {
+    if (!seen.has(id)) errors.push(`scenarios/model.json derived ${id} has no Markdown row`);
+  }
+}
+
+function checkDerivedLegacy(text, errors) {
   const table = sectionTable(text, 'Derived Metrics');
   if (!table) {
     errors.push('missing ## Derived Metrics table');
@@ -37,6 +161,14 @@ export function checkScenario(runDir) {
   if (!exists(file)) return { ok: false, errors: ['missing scenarios/SCENARIOS.md'] };
   const text = read(file);
 
+  let state = null;
+  try {
+    state = readState(runDir);
+  } catch (error) {
+    errors.push(`state: ${error.message}`);
+  }
+  const v6 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 6;
+
   const drivers = sectionTable(text, 'Driver Tree');
   if (!drivers) {
     errors.push('missing ## Driver Tree table');
@@ -57,7 +189,8 @@ export function checkScenario(runDir) {
     }
   }
 
-  checkDerived(text, errors);
+  if (v6) checkDerivedV6(runDir, text, errors);
+  else checkDerivedLegacy(text, errors);
 
   const matrix = sectionTable(text, 'Scenario Matrix');
   if (!matrix) {

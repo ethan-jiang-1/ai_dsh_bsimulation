@@ -58,6 +58,11 @@ accepted/revised rows support settled conclusions. FINAL carries an
 (`claim|basis|judgment|decision|evidence`); key judgments and the source map
 cite only settled D-IDs.
 
+For v6+, Derived Metrics name a registered `formula_ref` and a matching
+`scenarios/model.json` entry; `bsim calc` writes the computed outputs. The
+scenario gate recomputes from `B-*` values and compares the JSON/Markdown output
+and unit. The calculator never writes `state.json`.
+
 ## Phase and status
 
 `bsim` writes status mechanically; an agent never sets it:
@@ -85,7 +90,7 @@ not satisfy the final gate.
 {
   "run_id": "string",
   "run_type": "quick_review | stress_test | decision_review",
-  "run_schema_version": "5 | later",
+  "run_schema_version": "6 | later",
   "created_with": "dsh-bizsim-pack@0.1.0",
   "phase": "intake",
   "status": "draft_by_agent | human_review_needed | accepted_working_view | blocked | superseded",
@@ -107,6 +112,7 @@ not satisfy the final gate.
 bsim init <runDir> --bp <path> --type <type>
 bsim status <runDir>
 bsim digest <runDir>
+bsim calc <runDir>
 bsim list [runsRoot] [--json]
 bsim index [runsRoot]
 bsim check <runDir> --gate <structure|record|frame|basis|sources|authorize|assessment|scenario|panel|pev|final|review|trace|all|full>   # required

@@ -131,9 +131,9 @@ export const SCENARIOS = `# Scenarios
 
 ## Derived Metrics
 
-| metric_id | formula | input_basis_refs | output | unit | time_scope |
-|---|---|---|---|---|---|
-| M1 | D1 x 1.2 | B-001 | 120 | EUR | month 1-12 |
+| metric_id | formula | formula_ref | input_basis_refs | output | unit | time_scope |
+|---|---|---|---|---|---|---|
+| M1 | cash / burn | calc.runway.v1 | B-001 | 1 | months | month 1-12 |
 
 ## Scenario Matrix
 
@@ -147,6 +147,23 @@ export const SCENARIOS = `# Scenarios
 
 export function writeScenarios(runDir) {
   fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), SCENARIOS, 'utf8');
+  fs.writeFileSync(
+    path.join(runDir, 'scenarios/model.json'),
+    `${JSON.stringify({
+      schema_version: 1,
+      drivers: [],
+      scenarios: [],
+      derived: [{
+        metric_id: 'M1',
+        formula_ref: 'calc.runway.v1',
+        inputs: { cash: 'B-001', monthly_burn: 'B-001' },
+        output: 1,
+        unit: 'months',
+        time_scope: 'month 1-12',
+      }],
+    }, null, 2)}\n`,
+    'utf8',
+  );
 }
 
 export const FINAL_SECTIONS = [
