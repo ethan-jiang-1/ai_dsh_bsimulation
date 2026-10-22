@@ -11,6 +11,10 @@ is required.
 |---|---|---|
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.test.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/artifact-gates.test.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
+| decision-brief | FINAL outcome matches the disposition | `tests/lib/did-settlement.test.mjs` :: FINAL outcome cannot contradict the disposition |
+| decision-brief | FINAL carries a source map and settled judgments | `tests/lib/did-settlement.test.mjs` :: FINAL key judgments and source map only cite settled D-IDs |
+| assessment | D-ID rows declare settlement | `tests/lib/did-settlement.test.mjs` :: a settled D-ID needs evidence_ready and a real reviewer |
+| assessment | Only settled D-IDs support a conclusion | `tests/lib/did-settlement.test.mjs` :: a draft D-ID in the core conclusion fails |
 | expert-panel | Rubric precedes verdicts | `tests/lib/artifact-gates.test.mjs` :: panel gate requires the brief to name Basis and scenario inputs |
 | expert-panel | Verdicts are independent and structured | `tests/lib/artifact-gates.test.mjs` :: panel gate rejects content-free verdicts |
 | expert-panel | The chair preserves dissent | human: PANEL.md is prose; the H1 reviewer decides whether dissent survived, and the gate only requires the file. |
