@@ -103,3 +103,36 @@ run.
 - Gate matrix and status: [50-run-state](../design/50-run-state.md)
 - The phase I/O contract: [NODES](../../packages/bizsim-pack/workspace/NODES.md)
 - Acceptance faces: [evaluation](../evaluation.md)
+
+## Failure, block, and rerun
+
+A failed gate names the owning artifact; fix it, then re-run the gate. The
+standard repair order:
+
+| failed gate | owning artifact | command |
+|---|---|---|
+| `frame` | `frame/GOAL.md` | fill the frame; `frame_run confirm` |
+| `basis` / `sources` | `basis/BASIS.md`, `basis/sources.json` | fix the rows; `bsim check --gate basis/sources` |
+| `authorize` | `decisions/DECISIONS.md` | `basis_authorize approve --digest "$(bsim digest)"` |
+| `assessment` | `assessment/DECISIONS.md` | settle D-IDs/evidence; `bsim check --gate assessment` |
+| `scenario` | `scenarios/SCENARIOS.md`, `model.json` | fix inputs/rows; `bsim calc`; recheck |
+| `pev` / `plan` | `pev/**`, `candidates/C*/PLAN.md` | fix the lane/plan; recheck |
+| `final` | `deliverables/FINAL.md` | fix sections/outcome/source map; recheck |
+
+H routes:
+
+| H | options | phase | cost |
+|---|---|---|---|
+| H0 | confirm / revise / stop | intake | redo the frame before any Basis |
+| H1 | finalize / candidates / stop | reviewed | finalize closes; candidates adds PEV-C; stop stays |
+| H2 | adopt / revise / alternative / reject | reviewed/validated | sets FINAL’s outcome; reject cannot be adopted |
+
+A blocker is a **request**, not a self-declared status:
+`bsim block <run> --reason ...` appends a human-decision feedback row. A human
+records `bsim decide --type block_disposition --option block|resume|supersede`.
+While blocked, `advance` and other decisions fail; `supersede` is terminal.
+
+A rerun is material: `bsim rerun <run> --reason ...` at
+`simulated|reviewed|validated` archives the evidence under `history/iter-<old>/`,
+increments the iteration, and returns to `basis` for a new authorization. A
+changed question/context is a new run, not a rerun.

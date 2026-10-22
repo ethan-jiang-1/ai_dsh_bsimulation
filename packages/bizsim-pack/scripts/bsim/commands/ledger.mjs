@@ -1,9 +1,10 @@
 import { allowFlags, optionalText, requireDir, requireText, statusOf } from '../args.mjs';
-import { appendDecision, appendFeedback } from '../../../src/lib/ledger.mjs';
+import { appendDecision, appendFeedback, appendJournal } from '../../../src/lib/ledger.mjs';
+import { readState } from '../../../src/lib/state.mjs';
 import { attachSession, findWorkspaceSessions, traceEvents, traceFacts, traceRun, writeTrace } from '../../../src/lib/trace.mjs';
 
 export const decide = {
-  usage: 'bsim decide <runDir> --type <frame_run|basis_authorize|review_route|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--digest <64-hex>] [--owner human|operator] [--note <text>]',
+  usage: 'bsim decide <runDir> --type <frame_run|basis_authorize|review_route|block_disposition|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--digest <64-hex>] [--owner human|operator] [--note <text>]',
   run({ positional, flags }) {
     allowFlags(flags, ['type', 'option', 'candidate', 'digest', 'owner', 'note']);
     const id = appendDecision(requireDir(positional[1]), {
@@ -29,14 +30,32 @@ export const session = {
   },
 };
 
-export const feedback = {
-  usage: 'bsim feedback <runDir> --text <text> [--source human|system] [--disposition <state>] [--evidence <ref>]',
+export const block = {
+  usage: 'bsim block <runDir> --reason <text>',
   run({ positional, flags }) {
-    allowFlags(flags, ['text', 'source', 'disposition', 'evidence']);
+    allowFlags(flags, ['reason']);
+    const runDir = requireDir(positional[1]);
+    const reason = requireText(flags, 'reason');
+    const state = readState(runDir);
+    if (state.phase === 'closed') throw new Error('cannot request a block on a closed run');
+    if (state.status === 'blocked') throw new Error('run is already blocked');
+    if (state.status === 'superseded') throw new Error('run is superseded');
+    appendFeedback(runDir, { source: 'system', text: `BLOCK REQUEST: ${reason}`, disposition: 'pending', route: 'human_decision' });
+    appendJournal(runDir, 'lead', `Block requested: ${reason}`);
+    process.stdout.write('block requested; a human must record block_disposition block|resume|supersede\n');
+    return 0;
+  },
+};
+
+export const feedback = {
+  usage: 'bsim feedback <runDir> --text <text> [--source human|system] [--disposition <state>] [--route <route>] [--evidence <ref>]',
+  run({ positional, flags }) {
+    allowFlags(flags, ['text', 'source', 'disposition', 'route', 'evidence']);
     const row = appendFeedback(requireDir(positional[1]), {
       source: optionalText(flags, 'source', 'human'),
       text: requireText(flags, 'text'),
       disposition: optionalText(flags, 'disposition', 'pending'),
+      route: optionalText(flags, 'route', 'polish'),
       evidence: optionalText(flags, 'evidence', ''),
     });
     process.stdout.write(row);

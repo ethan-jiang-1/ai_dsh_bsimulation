@@ -31,15 +31,17 @@ function nextDecisionId(runDir) {
   return `DEC-${String(highest + 1).padStart(3, '0')}`;
 }
 
-export const DECISION_TYPES = ['frame_run', 'basis_authorize', 'review_route', 'candidate_selection', 'candidate_disposition'];
+export const DECISION_TYPES = ['frame_run', 'basis_authorize', 'review_route', 'block_disposition', 'candidate_selection', 'candidate_disposition'];
 export const FEEDBACK_SOURCES = ['human', 'system'];
 export const FEEDBACK_DISPOSITIONS = ['pending', 'accepted', 'deferred', 'rejected'];
+export const FEEDBACK_ROUTES = ['polish', 'rerun', 'new_run', 'new_project', 'human_decision'];
 
 /** The finite option set for each decision type that has one; candidate types are I4. */
 const DECISION_OPTIONS = {
   frame_run: ['confirm', 'revise', 'stop'],
   basis_authorize: ['approve', 'revise', 'stop'],
   review_route: ['finalize', 'candidates', 'stop'],
+  block_disposition: ['block', 'resume', 'supersede'],
   candidate_selection: ['select', 'build_alternatives', 'revise'],
   candidate_disposition: ['adopt', 'revise', 'alternative', 'reject'],
 };
@@ -111,6 +113,18 @@ export function appendDecision(runDir, { type, option, candidate = 'none', note 
     const decisions = path.join(runDir, 'decisions/DECISIONS.md');
     const state = readState(runDir);
     if (state.phase === 'closed') throw new Error('cannot record a decision on a closed run; its status is terminal');
+    if (state.status === 'superseded') throw new Error('run is superseded; it accepts no decisions');
+    if (type === 'block_disposition') {
+      if (option === 'block' && state.status !== 'blocked') {
+        // Allowed from an ordinary status; a second block on an already blocked run is a no-op error.
+      } else if (option === 'block') {
+        throw new Error('run is already blocked');
+      }
+      if (option === 'resume' && state.status !== 'blocked') throw new Error('run is not blocked');
+      if (option === 'supersede' && state.status === 'superseded') throw new Error('run is already superseded');
+    } else if (state.status === 'blocked') {
+      throw new Error('run is blocked; record block_disposition resume first');
+    }
     const allowed = DECISION_PHASES[type];
     if (allowed && !allowed.includes(state.phase)) {
       throw new Error(`${type} is recorded at ${allowed.join(' or ')} (current: ${state.phase})`);
@@ -147,14 +161,20 @@ export function appendDecision(runDir, { type, option, candidate = 'none', note 
     mutateState(runDir, (next) => {
       next.active_decision = id;
       if (candidate !== 'none') next.active_candidate = candidate;
-      next.status = 'human_review_needed';
+      if (type === 'block_disposition') {
+        if (option === 'block') next.status = 'blocked';
+        else if (option === 'supersede') next.status = 'superseded';
+        else next.status = state.phase === 'reviewed' ? 'human_review_needed' : 'draft_by_agent';
+      } else {
+        next.status = 'human_review_needed';
+      }
     });
     return id;
   });
 }
 
 /** Append one curated feedback row. The DSH session log remains the raw trace. */
-export function appendFeedback(runDir, { source = 'human', text, disposition = 'pending', evidence = '' }) {
+export function appendFeedback(runDir, { source = 'human', text, disposition = 'pending', route = 'polish', evidence = '' }) {
   if (typeof text !== 'string' || text.trim() === '') throw new Error('feedback text is required');
   if (!FEEDBACK_SOURCES.includes(source)) {
     throw new Error(`unknown feedback source: ${source} (expected ${FEEDBACK_SOURCES.join('|')})`);
@@ -162,17 +182,33 @@ export function appendFeedback(runDir, { source = 'human', text, disposition = '
   if (!FEEDBACK_DISPOSITIONS.includes(disposition)) {
     throw new Error(`unknown feedback disposition: ${disposition} (expected ${FEEDBACK_DISPOSITIONS.join('|')})`);
   }
+  if (!FEEDBACK_ROUTES.includes(route)) {
+    throw new Error(`unknown feedback route: ${route} (expected ${FEEDBACK_ROUTES.join('|')})`);
+  }
   return withLock(runDir, () => {
     const state = readState(runDir);
     const file = path.join(runDir, 'human/FEEDBACK.md');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     if (!fs.existsSync(file)) {
-      fs.writeFileSync(file, '# Feedback (append-only)\n\n| timestamp | phase | source | session_id | feedback | disposition | evidence |\n|---|---|---|---|---|---|---|\n', 'utf8');
+      fs.writeFileSync(file, '# Feedback (append-only)\n\n| timestamp | phase | source | session_id | feedback | disposition | route | evidence |\n|---|---|---|---|---|---|---|---|\n', 'utf8');
     }
-    const row = `| ${nowIso()} | ${state.phase} | ${source} | ${state.session_id ?? 'none'} | ${cell(text)} | ${cell(disposition)} | ${cell(evidence)} |\n`;
+    const row = `| ${nowIso()} | ${state.phase} | ${source} | ${state.session_id ?? 'none'} | ${cell(text)} | ${cell(disposition)} | ${cell(route)} | ${cell(evidence)} |\n`;
     fs.appendFileSync(file, row, 'utf8');
     return row;
   });
+}
+
+/** The latest pending human-decision feedback, used by `bsim status` to warn. */
+export function pendingBlockRequest(runDir) {
+  const file = path.join(runDir, 'human/FEEDBACK.md');
+  if (!fs.existsSync(file)) return null;
+  let latest = null;
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    if (!/^\|/.test(line.trim()) || /^\|\s*[-:]+/.test(line.trim())) continue;
+    const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+    if (cells.length >= 7 && cells[5] === 'pending' && cells[6] === 'human_decision') latest = cells[4];
+  }
+  return latest;
 }
 
 /** True when the run's decision ledger holds a row of the given decision type. */

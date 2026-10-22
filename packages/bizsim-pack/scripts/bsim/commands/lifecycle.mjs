@@ -2,7 +2,7 @@ import path from 'node:path';
 import { allowFlags, requireDir, requireText, statusOf } from '../args.mjs';
 import { basisDigest } from '../../../src/lib/digest.mjs';
 import { initRun } from '../../../src/lib/init.mjs';
-import { appendCheckLog, latestDecision } from '../../../src/lib/ledger.mjs';
+import { appendCheckLog, latestDecision, pendingBlockRequest } from '../../../src/lib/ledger.mjs';
 import { describeManualDrift } from '../../../src/lib/manual.mjs';
 import { publishRun } from '../../../src/lib/publish.mjs';
 import { PHASES, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.mjs';
@@ -42,6 +42,10 @@ export const status = {
     if (state.run_id !== basename) {
       process.stderr.write(`bsim: run directory renamed: basename ${basename}, state.run_id ${state.run_id}; no re-identification\n`);
     }
+    const pending = pendingBlockRequest(runDir);
+    if (pending) {
+      process.stderr.write(`bsim: block requested: ${pending}; a human must record block_disposition block|resume|supersede\n`);
+    }
     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`);
     return 0;
   },
@@ -55,6 +59,12 @@ export const advance = {
     const state = readState(runDir);
     const target = requireText(flags, 'to');
     if (!PHASES.includes(target)) throw new Error(`unknown phase: ${target}`);
+    if (state.status === 'blocked') {
+      const message = 'run is blocked; a human must record block_disposition resume first';
+      appendCheckLog(runDir, `advance:${target}`, false, message);
+      throw new Error(message);
+    }
+    if (state.status === 'superseded') throw new Error('run is superseded; it cannot advance');
     if (!isTransitionAllowed(state.phase, target)) {
       throw new Error(`illegal transition: ${state.phase} -> ${target}`);
     }
@@ -101,7 +111,12 @@ export const publish = {
   usage: 'bsim publish <runDir>',
   run({ positional, flags }) {
     allowFlags(flags, []);
-    const state = publishRun(requireDir(positional[1]));
+    const runDir = requireDir(positional[1]);
+    const current = readState(runDir);
+    if (current.status === 'blocked' || current.status === 'superseded') {
+      throw new Error(`cannot publish a ${current.status} run`);
+    }
+    const state = publishRun(runDir);
     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`);
     return 0;
   },

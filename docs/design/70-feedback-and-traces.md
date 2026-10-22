@@ -25,8 +25,10 @@ The run bundle stores only **pointers and curation**:
 ## Feedback rows
 
 Every row names: timestamp, phase, source (`human`/`system`), session id,
-feedback text, disposition (`pending`/`accepted`/`deferred`/`rejected`), and
-evidence (a test, a gate, a decision, or a path).
+feedback text, disposition (`pending`/`accepted`/`deferred`/`rejected`),
+route (`polish`/`rerun`/`new_run`/`new_project`/`human_decision`), and
+evidence (a test, a gate, a decision, or a path). A block request uses
+`human_decision`.
 
 Examples:
 

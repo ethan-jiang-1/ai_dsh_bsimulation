@@ -78,6 +78,13 @@ gaps become assumptions, branches, or backlog.
   `select` needs a `candidates/<id>/` directory. `candidate_disposition` is
   `adopt|revise|alternative|reject`; a `decision_review` disposition applies to
   `active_candidate`, and a non-candidate run records `none`.
+- A blocker: run `./bin/bsim block <this-dir> --reason ...` to request a block;
+  it does not change status. A human records `block_disposition block|resume|supersede`.
+  While blocked, advance and other decisions fail.
+- A rerun: `./bin/bsim rerun <this-dir> --reason ...` at
+  `simulated|reviewed|validated`; it archives evidence under `history/iter-<old>/`,
+  increments the iteration, and returns to `basis`. A changed question/context
+  is a new run, not a rerun.
 - The BP digest is frozen at `framed`; the Basis digest is frozen before
   `simulated`.
 - One run answers one question. A new decision question or a corrected BP is a
@@ -149,7 +156,9 @@ The run-local CLI is `./bin/bsim`; `bsim` in prose below is shorthand for it.
 ./bin/bsim check <this-dir> --gate <structure|record|frame|basis|sources|authorize|assessment|scenario|panel|pev|plan|final|review|trace|all|full>
 # --gate is required; `all` and `full` evaluate every gate, not the phase set.
 ./bin/bsim advance <this-dir> --to <phase>
-./bin/bsim decide <this-dir> --type <frame_run|basis_authorize|review_route|candidate_selection|candidate_disposition> --option <...> [--digest <64-hex>] [--owner human|operator]
+./bin/bsim block <this-dir> --reason <text>
+./bin/bsim rerun <this-dir> --reason <text>
+./bin/bsim decide <this-dir> --type <frame_run|basis_authorize|review_route|block_disposition|candidate_selection|candidate_disposition> --option <...> [--digest <64-hex>] [--owner human|operator]
 ./bin/bsim session <this-dir> --id <sessionId>
 ./bin/bsim feedback <this-dir> --text <text>
 ./bin/bsim trace <this-dir> [--write] [--json] [--events] [--orphans]

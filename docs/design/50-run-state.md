@@ -80,9 +80,11 @@ For v7+, a `decision_review` candidate names `plan_level`
 | any other `advance` | `draft_by_agent` |
 | `publish` | `accepted_working_view` |
 
-`blocked` and `superseded` are declared in the schema but no command writes
-them yet. They are reserved for a future human-authorised path; an agent must
-not self-declare a block or a supersession.
+`blocked` and `superseded` are reached only through `block_disposition` by a
+human: `bsim block` records a request without changing status; `block` sets
+`blocked`, `resume` clears it, and `supersede` is terminal. While blocked,
+`advance` and every other decision type fail; only `block_disposition` is
+accepted. An agent never self-declares either status.
 
 A `closed` run rejects every new decision: `publish` is the terminal status
 write for the decision ledger. H2 is recorded only at `reviewed` or `validated`;

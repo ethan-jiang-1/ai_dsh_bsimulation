@@ -60,6 +60,16 @@ check.
 - The DSH session log is the raw trace; the run bundle stores only pointers and
   curated notes.
 
+## Failure and control
+
+- A blocker: `./bin/bsim block <run> --reason ...` writes a human-decision
+  feedback row; a human records `block_disposition block|resume|supersede`.
+  While blocked, `advance` and other decisions fail; `supersede` is terminal.
+- A rerun: `./bin/bsim rerun <run> --reason ...` at
+  `simulated|reviewed|validated` archives the evidence under `history/iter-<old>/`,
+  increments the iteration, and returns to `basis`. A changed question/context
+  is a new run, not a rerun.
+
 ## Do not
 
 - Do not create a second `state.json` or hand-edit it.
