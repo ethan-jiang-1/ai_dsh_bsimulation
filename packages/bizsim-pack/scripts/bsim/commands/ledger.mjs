@@ -1,6 +1,6 @@
 import { allowFlags, optionalText, requireDir, requireText, statusOf } from '../args.mjs';
 import { appendDecision, appendFeedback } from '../../../src/lib/ledger.mjs';
-import { attachSession, traceEvents, traceFacts, traceRun, writeTrace } from '../../../src/lib/trace.mjs';
+import { attachSession, findWorkspaceSessions, traceEvents, traceFacts, traceRun, writeTrace } from '../../../src/lib/trace.mjs';
 
 export const decide = {
   usage: 'bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--owner human|operator] [--note <text>]',
@@ -44,10 +44,30 @@ export const feedback = {
 };
 
 export const trace = {
-  usage: 'bsim trace <runDir> [--write] [--json] [--events] [--tail <n>]',
+  usage: 'bsim trace <runDir> [--write] [--json] [--events] [--orphans] [--tail <n>]',
   run({ positional, flags }) {
-    allowFlags(flags, ['write', 'json', 'events', 'tail']);
+    allowFlags(flags, ['write', 'json', 'events', 'orphans', 'tail']);
     const runDir = requireDir(positional[1]);
+    if (flags.orphans) {
+      const { state } = traceFacts(runDir);
+      let sessions;
+      try {
+        sessions = findWorkspaceSessions(runDir);
+      } catch (error) {
+        process.stderr.write(`bsim: cannot scan sessions: ${error.message}\n`);
+        return 2;
+      }
+      const orphans = sessions.filter((session) => session.id !== state.session_id);
+      if (orphans.length === 0) {
+        process.stdout.write('no unlinked sessions in this workspace\n');
+        return 0;
+      }
+      for (const session of orphans) {
+        process.stdout.write(`${session.id}  ${new Date(session.mtimeMs).toISOString()}\n`);
+      }
+      process.stdout.write(`(${orphans.length} unlinked; the run links ${state.session_id ?? 'none'})\n`);
+      return 0;
+    }
     if (flags.events) {
       const rows = traceEvents(runDir, { limit: Number(flags.tail ?? 50) });
       if (rows.length === 0) process.stdout.write('no session log to replay\n');

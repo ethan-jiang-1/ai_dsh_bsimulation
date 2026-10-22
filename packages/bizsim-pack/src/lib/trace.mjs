@@ -1,7 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendJournal } from './ledger.mjs';
-import { describeSessionLookup, sessionTimeline, summarizeSessionLog } from './session-log.mjs';
+import {
+  describeSessionLookup,
+  readSessionHeader,
+  resolveSessionLog,
+  sessionTimeline,
+  sessionsRoot,
+  summarizeSessionLog,
+} from './session-log.mjs';
 import { mutateState, readState } from './state.mjs';
 
 /** Link a run bundle to the DSH session that executed it. */
@@ -144,6 +151,45 @@ export function traceEvents(runDir, options = {}) {
   } catch {
     return [];
   }
+}
+
+/**
+ * Sessions whose log says they ran in this run directory — the linked one,
+ * plus siblings (probe leftovers, teammate subagent sessions). Provenance is
+ * read from each log's `session.cwd`, not from directory naming conventions
+ * the host owns. Requires DSH_HOME; throws the shared actionable error when
+ * unset.
+ */
+export function findWorkspaceSessions(runDir) {
+  const root = sessionsRoot();
+  if (!fs.existsSync(root)) return [];
+  const target = path.resolve(runDir);
+  const found = [];
+  for (const group of fs.readdirSync(root)) {
+    const groupDir = path.join(root, group);
+    if (!fs.statSync(groupDir).isDirectory()) continue;
+    for (const id of fs.readdirSync(groupDir)) {
+      const dir = path.join(groupDir, id);
+      let stat;
+      try {
+        stat = fs.statSync(dir);
+      } catch {
+        continue;
+      }
+      if (!stat.isDirectory()) continue;
+      const log = resolveSessionLog(dir);
+      if (!log) continue;
+      try {
+        const header = readSessionHeader(log);
+        if (typeof header?.cwd === 'string' && path.resolve(header.cwd) === target) {
+          found.push({ id, mtimeMs: stat.mtimeMs });
+        }
+      } catch {
+        /* an unreadable log is invisible here, not fatal */
+      }
+    }
+  }
+  return found.sort((a, b) => b.mtimeMs - a.mtimeMs);
 }
 
 export function writeTrace(runDir) {

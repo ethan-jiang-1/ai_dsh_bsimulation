@@ -69,7 +69,7 @@ bsim advance <runDir> --to <phase>
 bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...> [--owner human|operator]
 bsim session <runDir> --id <sessionId>
 bsim feedback <runDir> --text <text> [--source human|system] [--disposition ...]
-bsim trace <runDir> [--write] [--json]
+bsim trace <runDir> [--write] [--json] [--events] [--orphans]
 bsim publish <runDir>
 ```
 

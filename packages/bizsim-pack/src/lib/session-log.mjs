@@ -106,6 +106,20 @@ export function readEvents(logPath) {
   return readEventsDetailed(logPath).events;
 }
 
+/** The first `session` event of a log, or null — a cheap provenance probe. */
+export function readSessionHeader(logPath) {
+  for (const line of readSessionText(logPath).split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const event = JSON.parse(line);
+      if (String(event.type ?? '') === 'session') return event;
+    } catch {
+      /* skip unreadable lines; the header is the first well-formed session row */
+    }
+  }
+  return null;
+}
+
 function contentText(value, depth = 0) {
   if (depth > 5 || value === null || value === undefined) return '';
   if (typeof value === 'string') return value;

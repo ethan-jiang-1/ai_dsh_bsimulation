@@ -68,7 +68,9 @@ aborted turns, permission events, team members, the last assistant text, and the
 last tool error. `bsim trace --json` returns the same facts as an object for a
 script; `bsim trace --events [--tail n]` prints the timeline (turn, tool, retry,
 answer rows, with tool errors tagged) so a recorded symptom can be re-read
-without another model call. Symptoms are evidence of what happened, not a verdict.
+without another model call; `bsim trace --orphans` lists sessions whose log ran
+in this workspace but that the run does not link (probe leftovers, teammate
+subagent sessions). Symptoms are evidence of what happened, not a verdict.
 
 ## Known gaps
 

@@ -234,6 +234,35 @@ test('session link, feedback, trace, and the trace gate are wired', () => {
   assert.match(emptyHome.stdout, /FAIL trace/);
 });
 
+test('trace --orphans lists workspace sessions the run does not link', () => {
+  const runDir = tempRun();
+  bsim(['session', runDir, '--id', 'session-orph-0001']);
+  const home = path.join(path.dirname(runDir), 'orphans-home');
+  for (const [id, cwd] of [
+    ['session-orph-0001', runDir],
+    ['session-orph-0002', runDir],
+    ['session-orph-0003', path.join(path.dirname(runDir), 'other-run')],
+  ]) {
+    const dir = path.join(home, 'sessions', '--group--', id);
+    fs.mkdirSync(dir, { recursive: true });
+    const events = [
+      { type: 'session', id, agentPreset: 'lead', cwd },
+      { type: 'turn/end' },
+    ];
+    fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+  }
+
+  const result = bsim(['trace', runDir, '--orphans'], { DSH_HOME: home });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^session-orph-0002  /m);
+  assert.doesNotMatch(result.stdout, /session-orph-0003/);
+  assert.match(result.stdout, /the run links session-orph-0001/, 'the summary names the linked session');
+
+  const noHome = bsim(['trace', runDir, '--orphans'], { DSH_HOME: '' });
+  assert.equal(noHome.status, 2);
+  assert.match(noHome.stderr, /DSH_HOME/);
+});
+
 test('trace gate rejects a log without a completed assistant turn', () => {
   const runDir = tempRun();
   bsim(['session', runDir, '--id', 'session-test-9999']);

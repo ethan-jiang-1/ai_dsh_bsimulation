@@ -13,10 +13,10 @@ import * as hitl from '../../packages/bizsim-pack/src/hitl/answers.mjs';
 // deliberate edit, not an accident.
 const SURFACES = [
   ['state', state, ['PHASES', 'STATUSES', 'TRANSITIONS', 'deriveCurrent', 'isTransitionAllowed', 'mutateState', 'newState', 'nowIso', 'readState', 'sha256', 'validateState', 'withLock', 'writeCurrent', 'writeStateAtomic']],
-  ['session-log', sessionLog, ['describeSessionLookup', 'findSessionDir', 'readEvents', 'readSessionText', 'resolveSessionLog', 'sessionTimeline', 'sessionsRoot', 'summarizeSessionLog']],
+  ['session-log', sessionLog, ['describeSessionLookup', 'findSessionDir', 'readEvents', 'readSessionHeader', 'readSessionText', 'resolveSessionLog', 'sessionTimeline', 'sessionsRoot', 'summarizeSessionLog']],
   ['init', init, ['initRun']],
   ['ledger', ledger, ['appendCheckLog', 'appendDecision', 'appendFeedback', 'appendJournal', 'hasDecisionType']],
-  ['trace', trace, ['attachSession', 'traceEvents', 'traceFacts', 'traceRun', 'writeTrace']],
+  ['trace', trace, ['attachSession', 'findWorkspaceSessions', 'traceEvents', 'traceFacts', 'traceRun', 'writeTrace']],
   ['publish', publish, ['publishRun']],
   ['hitl', hitl, ['readHeadlessAnswerBatch', 'readOperatorAnswerBatch']],
 ];
