@@ -5,7 +5,7 @@ intent: product goal gaps and lifecycle decisions
 
 # Project goals — what are we actually building?
 
-> Status: research; the current goal statement is in [README](../../../../README.md)
+> Status: research; the current goal statement is in [README](../../../../../README.md)
 > and the archived blueprint §2.
 
 ## Current goal

@@ -68,9 +68,9 @@ it is evidence, not authority. All landed reviews live in
 
 The active research program — old-harness gap map, project-goal review, and the
 promoted issue set — is the
-[BizSim-on-DSH gap program](../_backlog/research/programs/bizsim-harness-gap/README.md).
+[BizSim-on-DSH gap program](../_backlog/_archive/research/programs/bizsim-harness-gap/README.md).
 Its eleven candidates were promoted to `_backlog/issues/` on 2026-10-23; the
-[sequencing note](../_backlog/research/programs/bizsim-harness-gap/sequencing.md)
+[sequencing note](../_backlog/_archive/research/programs/bizsim-harness-gap/sequencing.md)
 owns the landing order and the resolved forks. Research here is not authority.
 
 ## See also

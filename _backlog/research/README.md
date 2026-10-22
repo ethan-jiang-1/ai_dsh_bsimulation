@@ -28,17 +28,15 @@ decision lives in a change `design.md` or `docs/decisions.md`.
 
 ## Active programs
 
-- [BizSim-on-DSH vs the old Harness](programs/bizsim-harness-gap/README.md) —
-  the systematic gap inventory, project-goal review, and the eleven issues
-  promoted from it (ten technical + one product-scope decision), plus the
-  [sequencing note](programs/bizsim-harness-gap/sequencing.md). The program is
-  still active for landing evidence; the issues live in `_backlog/issues/` and
-  are not part of this research pool.
+None. The BizSim-on-DSH gap program closed on 2026-10-23; its 12 cards (11 gap
+issues + cockpit) are `已结` and landed through archived OpenSpec changes.
 
 ## Archived
 
 Landed evidence (L1/L2/BP/G7/G8/HITL) and the 2026-10-22 fresh-agent review have
-moved to [`_backlog/_archive/research/`](../_archive/research/). The archive is
+moved to [`_backlog/_archive/research/`](../_archive/research/). The
+[BizSim-on-DSH gap program](../_archive/research/programs/bizsim-harness-gap/README.md)
+moved there with its landing record and closed issue cards. The archive is
 history; do not read it before the current contracts. `docs/evaluation.md` and
 `docs/decisions.md` keep direct links to the specific evidence they cite.
 

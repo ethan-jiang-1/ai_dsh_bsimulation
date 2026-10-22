@@ -5,14 +5,15 @@ intent: systematic gap inventory, goal review, and promoted issues
 
 # Research program: BizSim-on-DSH vs the old Harness
 
-> Status: research (non-authoritative), started 2026-10-23.
+> Status: research (non-authoritative), started 2026-10-23; closed 2026-10-23.
 > Question: what did the old `<old-harness>` and the DSH deep-research model
 > teach that this repo has not yet absorbed, and which of those gaps should
 > become issues?
 >
 > Outcome: eleven candidates were promoted to `_backlog/issues/` on 2026-10-23;
 > the [sequencing note](sequencing.md) records the resolved forks and the
-> landing order. The program stays active for the landing evidence.
+> landing order. All 12 cards (11 gap issues + cockpit) are `已结` and the
+> [landing plan](landing-plan.md) records the evidence; the program is closed.
 
 ## Why this program exists
 
@@ -23,7 +24,7 @@ what a **new project** should learn from it, and what it should deliberately
 leave behind.
 
 The archived blueprint already recorded the first decision:
-[`_backlog/_archive/research/2026-10-21-dsh-bizsim-plugin-blueprint.md`](../../../_archive/research/2026-10-21-dsh-bizsim-plugin-blueprint.md).
+[`_backlog/_archive/research/2026-10-21-dsh-bizsim-plugin-blueprint.md`](../../2026-10-21-dsh-bizsim-plugin-blueprint.md).
 It says: keep Basis, D-ID, scenarios, candidate minimum, FINAL provenance,
 HITL, run bundle, bounded web acquisition, hard stop, GOAL fields, and a pure
 calculator; drop the 14k-line charter/ops layer, the 10-node graph, the
@@ -106,9 +107,9 @@ in the two decision issues and will be recorded in `docs/decisions.md` at their
 
 ## See also
 
-- [Research index](../../README.md)
-- [Old blueprint](../../../_archive/research/2026-10-21-dsh-bizsim-plugin-blueprint.md)
+- [Research index](../../../../research/README.md)
+- [Old blueprint](../../2026-10-21-dsh-bizsim-plugin-blueprint.md)
 - [Sequencing](sequencing.md)
 - [Landing plan](landing-plan.md)
-- [Issue → OpenSpec](../../../methods/issues-to-openspec.md)
-- [CHARTER](../../../../CHARTER.md)
+- [Issue → OpenSpec](../../../../methods/issues-to-openspec.md)
+- [CHARTER](../../../../../CHARTER.md)

@@ -51,4 +51,4 @@ no shell fork and no global DSH change.
 ## See also
 
 - [50-run-state](50-run-state.md)
-- [client-cockpit issue](../../_backlog/issues/2026-10-22-client-cockpit.md)
+- [client-cockpit issue](../../_backlog/_archive/issues/2026-10-22-client-cockpit.md)

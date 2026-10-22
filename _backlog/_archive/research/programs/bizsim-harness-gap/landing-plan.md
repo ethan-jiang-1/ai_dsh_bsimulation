@@ -13,7 +13,7 @@ intent: execution plan for landing the promoted issues through OpenSpec changes
 ## Operating rules
 
 - One issue at a time, in the queue below. One change at a time; I3 has two.
-- Follow [`_backlog/methods/issues-to-openspec.md`](../../../methods/issues-to-openspec.md)
+- Follow [`_backlog/methods/issues-to-openspec.md`](../../../../methods/issues-to-openspec.md)
   exactly: promote/complete the card, create the change with
   `pnpm openspec:new`, write the delta/design/tasks, red test first, implement,
   verify, archive, close the card.
@@ -62,7 +62,7 @@ intent: execution plan for landing the promoted issues through OpenSpec changes
 
 | # | Issue | Change(s) | Level | First action |
 |---|---|---|---|---|
-| I0a | [Product scope](../../../issues/2026-10-22-product-scope-decision.md) | 0-change decision | — | Add D-19 to `docs/decisions.md`, T-007/T-008/T-009 to [`triggers.md`](../../../triggers.md); keep the README non-goals; close the card. |
+| I0a | [Product scope](../../../issues/2026-10-22-product-scope-decision.md) | 0-change decision | — | Add D-19 to `docs/decisions.md`, T-007/T-008/T-009 to [`triggers.md`](../../../../triggers.md); keep the README non-goals; close the card. |
 | I0b | [Project baseline](../../../issues/2026-10-22-project-baseline-decision.md) | 0-change decision | — | Add D-20; refine T-006; add “new question = new run” to `packages/bizsim-pack/workspace/AGENTS.md`; close the card. |
 | I1 | [Run identity/index](../../../issues/2026-10-22-run-identity-and-index.md) | `2026-10-22-run-record-and-index` | L2 | Red tests for `RUN_RECORD.md`, `bsim list/index`, rename warning, legacy skip. |
 | I2 | [Source ledger](../../../issues/2026-10-22-source-ledger-and-handling.md) | `2026-10-22-source-ledger-and-handling` | L2 | Red tests for `SRC-*` resolution, secret/restricted, coverage route, digest. |
@@ -117,6 +117,23 @@ it shares no gate or digest. Otherwise keep the queue order.
   blocked with the concrete condition; do not call uncertainty a blocker.
 - A real live fetch/model/page observation is reported only when it actually ran.
 
+## Landing record (2026-10-23)
+
+All eleven gap issues and the cockpit are `已结`; every change is archived:
+I0a/I0b are 0-change decisions (D19/D20), I1–I10 landed through
+`2026-10-22-run-record-and-index`, `source-ledger-and-handling`,
+`human-control-gates`, `frame-basis-binding`, `artifact-iteration-binding`,
+`assessment-did-settlement`, `deterministic-calculator`,
+`candidate-plan-minimum`, `failure-and-rerun-surface`,
+`bounded-research-batch`, and `client-cockpit`.
+
+Evidence at close: `pnpm test` — 281 pass, 0 fail; `pnpm verify` — 9/9 PASS;
+`pnpm openspec:check` — PASS; `docs/spec-trace.md` has a proof for every new
+requirement; `git status` clean after each change's open/landing/archive
+commits. No trigger fired; T-001/T-003/T-004/T-005/T-006/T-007/T-008/T-009
+remain the open re-open conditions. The `sample-2-h1-adjudication` card remains
+`需要人`; it is a human decision outside this program's 12-card landing set.
+
 ## Definition of done
 
 All eleven issues and the cockpit are `已结`; every change is archived;
@@ -130,6 +147,6 @@ evidence actually observed.
 
 - [Sequencing](sequencing.md)
 - [Program README](README.md)
-- [Issue → OpenSpec](../../../methods/issues-to-openspec.md)
-- [OpenSpec config](../../../../openspec/config.yaml)
-- [Spec trace](../../../../docs/spec-trace.md)
+- [Issue → OpenSpec](../../../../methods/issues-to-openspec.md)
+- [OpenSpec config](../../../../../openspec/config.yaml)
+- [Spec trace](../../../../../docs/spec-trace.md)

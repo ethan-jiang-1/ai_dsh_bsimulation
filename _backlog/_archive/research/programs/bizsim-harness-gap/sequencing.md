@@ -5,7 +5,8 @@ intent: resolved forks, dependency spine, and landing order for the promoted iss
 
 # Sequencing — from gaps to issues to changes
 
-> Status: research (non-authoritative), 2026-10-23. Companion to the
+> Status: research (non-authoritative), 2026-10-23; landed 2026-10-23, retained
+> as history. Companion to the
 > [program README](README.md). The eleven candidates were promoted to
 > `_backlog/issues/` on 2026-10-23; this note records the order and the
 > decisions that fix it. It is not a change or an authorization.
@@ -148,5 +149,5 @@ together at the end.
 - [Inventory](inventory.md)
 - [Project goals](project-goals.md)
 - [Borrowings](borrowings.md)
-- [Issue → OpenSpec method](../../../methods/issues-to-openspec.md)
+- [Issue → OpenSpec method](../../../../methods/issues-to-openspec.md)
 - [Landing plan](landing-plan.md)

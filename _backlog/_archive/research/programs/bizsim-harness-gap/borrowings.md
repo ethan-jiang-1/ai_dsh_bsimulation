@@ -32,7 +32,7 @@ intent: what to borrow and what to refuse from the old harness and deep research
 | 10-node H/A graph + 10×7 stage matrix | One `phase` + `status` + NODES table is enough for one BP; the graph adds combinations without a second consumer. |
 | 7-column gate log, operation ids, `recover`, freshness table | `advance` recomputes every gate and `bsim` writes atomically; a stale PASS cannot exist. DSH session log is the event source. |
 | Full knowledge library (K/KM/SRC revisions, map algebra, derived-extract DAG) | The old flagship run did not use it; a run-local source ledger is the cheap 80%. |
-| Multi-tenant Project Runtime / shared revisions | One user; portable bundles are an advantage; revisit only via [T-006](../../../triggers.md). |
+| Multi-tenant Project Runtime / shared revisions | One user; portable bundles are an advantage; revisit only via [T-006](../../../../triggers.md). |
 | 15-field FINAL metadata + descriptor/event binding | A five-line header plus a source map carries the value; the rest is audit ceremony. |
 | 17 playbooks | One playbook with a failure table and an H-node table. |
 | Error-code registry + repair-spec tree | Clear prose plus the audit row is enough for this repo; a small code table is optional (`watch`). |
@@ -120,4 +120,4 @@ Not by being smaller for its own sake; by being **more honest per artifact**:
 
 - [Inventory](inventory.md)
 - [Project goals](project-goals.md)
-- [Old blueprint](../../../_archive/research/2026-10-21-dsh-bizsim-plugin-blueprint.md)
+- [Old blueprint](../../2026-10-21-dsh-bizsim-plugin-blueprint.md)
