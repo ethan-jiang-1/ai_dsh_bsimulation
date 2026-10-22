@@ -1,6 +1,6 @@
 # Issue: Gate the candidate plan minimum
 
-> 立卡: 2026-10-22 | 状态: 已完备 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
+> 立卡: 2026-10-22 | 状态: 已结 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
 
 ## 问题与期望结果
 
@@ -156,4 +156,4 @@ skill, and `docs/design/20`/`50` where the candidate step is described.
 
 ## 落地关联
 
-- change: none yet (planned: `2026-10-22-candidate-plan-minimum`)
+- change: `2026-10-22-candidate-plan-minimum` (archived 2026-10-22)

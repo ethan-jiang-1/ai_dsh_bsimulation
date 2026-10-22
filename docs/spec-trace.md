@@ -44,6 +44,8 @@ is required.
 | run-protocol | PEV follows the active candidate | `tests/lib/iteration-binding.test.mjs` :: PEV follows the active candidate and binds its plan digest |
 | run-protocol | PEV binds the digest it verified | `tests/lib/iteration-binding.test.mjs` :: a stale PEV-A basis digest fails |
 | run-protocol | Candidate decisions are finite and name a real candidate | `tests/lib/iteration-binding.test.mjs` :: candidate decisions are finite and name a real active candidate |
+| run-protocol | The validated phase requires the candidate plan gate | `tests/lib/candidate-plan.test.mjs` :: validated requires a passing plan and a PEV source set |
+| candidate-plan | Candidate plans declare a level and its minimum rows | `tests/lib/candidate-plan.test.mjs` :: a thin plan, a placeholder owner, and a missing candidate section fail |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/scenario.test.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/scenario.test.mjs` :: derived metrics need a formula and a B-* input |
 | scenario-model | Derived metrics use a registered formula | `tests/lib/calc.test.mjs` :: the four formulas compute their declared values |
