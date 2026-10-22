@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repoRoot } from '../gates/index.mjs';
+import { auditBacklog } from '../audit/backlog.mjs';
 
 const POOLS = ['issues', 'bugs', 'research'];
 const STATES = {
@@ -122,6 +123,10 @@ function main() {
       archive: rest.includes('--archive'),
     });
     process.stdout.write(`${path.relative(repoRoot(), result.file)}  pool=${result.pool}${result.archived ? ' archived' : ''}${result.status ? ` status=${result.status}` : ''}\n`);
+    const { triggers } = auditBacklog(repoRoot());
+    if (result.archived && triggers.length > 0) {
+      process.stdout.write(`active triggers to re-read before closing: ${triggers.map((trigger) => trigger.id).join(', ')}\n`);
+    }
   } catch (error) {
     process.stderr.write(`backlog:move: ${error.message}\n`);
     process.exitCode = 2;

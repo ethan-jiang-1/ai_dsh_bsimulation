@@ -21,13 +21,9 @@ This repo contains three vocabularies that must not bleed into each other.
 
 ## Governance invariants
 
-- One issue maps to the **fewest** OpenSpec changes: 0 for pure implementation or
-  docs, 1 by default, N only at independent capability/contract or
-  independent-landing boundaries.
-- OpenSpec capability boundaries decide the split; file, layer, task, or agent
-  boundaries do not.
-- The issue's `## Change map` and the proposal's `## Decomposition` record the
-  count and the reason. The bridge is
+- One issue maps to the **fewest** OpenSpec changes (0/1/N); capability and
+  landing boundaries decide, not files or tasks. The procedure and the
+  `## Change map` / `## Decomposition` fields live in
   [`_backlog/methods/issues-to-openspec.md`](_backlog/methods/issues-to-openspec.md).
 
 ## Common misreadings

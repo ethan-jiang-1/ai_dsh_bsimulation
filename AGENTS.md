@@ -69,10 +69,9 @@ pnpm --dir vendor/dsh install && bash dev/vendor-build.sh
   `bsim`. The DSH session log is the execution event source, not business state.
 - **Two ledgers, one implementation channel.** `_backlog` is intent/analysis;
   `openspec` is authority/contract; implementation goes through a change.
-- **Minimal change set.** One issue maps to the fewest OpenSpec changes: 0 for
-  pure implementation/docs, 1 by default, N only at independent capability/
-  contract or independent-landing boundaries. The issue's `## Change map` and
-  the proposal's `## Decomposition` record why; OpenSpec owns the boundaries.
+- **Minimal change set.** 0/1/N changes per issue, decided by capability
+  boundaries and recorded in `## Change map` / `## Decomposition`. Procedure:
+  [issues-to-openspec](_backlog/methods/issues-to-openspec.md).
 - **No notes layer.** Decisions: `openspec/changes/<id>/design.md` + one-line
   `docs/decisions.md` entries. Issues graduate to changes via
   `_backlog/methods/issues-to-openspec.md`.
@@ -83,8 +82,4 @@ pnpm --dir vendor/dsh install && bash dev/vendor-build.sh
 
 ## Current status
 
-P1/P2 hardening: pinned DSH submodule, pack, Lean presets/skills, workspace
-templates, `bsim` state/gates, trace/feedback, isolated dev home, and a dev Web
-GUI. L0/L1/L2-lite and controlled fixture runs have been observed; the Agent
-Team slice has an open H1 PEV adjudication. Client UI, npm/lib release, safe
-sandbox, and real human H1/H2 are later work.
+Lives in [README](README.md#status). Do not restate it here: a second copy drifts.

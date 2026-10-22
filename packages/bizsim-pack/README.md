@@ -47,11 +47,10 @@ required (see `docs/decisions.md` D3 and `_backlog/triggers.md` T-001).
 
 - Source-mode: `exports["."]` points at `src/index.js`; no `lib/` build and no
   npm publish yet.
-- No client UI; the pack appears as the `BizSim Lead` preset and skills.
-- The run template's `FINAL.template.md` is copied, not `FINAL.md`; FINAL is
-  created only at closure.
-- Gates are structural and fail-closed where specified; they do not replace
-  human H1/H2 judgment.
+- No client bundle; the pack appears as the `BizSim Lead` preset and skills.
+- The run template carries `FINAL.template.md`; FINAL is created only at closure.
+- Gates are structural and fail-closed; they do not replace human H1/H2
+  judgment. Face-by-face limits: [evaluation](../../docs/evaluation.md).
 
 ## Feedback and trace
 
@@ -62,9 +61,9 @@ bsim trace <run> [--write] [--json] # derived summary + execution symptoms
 bsim check <run> --gate trace       # session link + feedback file present
 ```
 
-The DSH session log is the raw execution trace; do not copy it into the run
-bundle. `human/FEEDBACK.md` is the curated feedback ledger, `logs/checks.md` is
-the gate audit, and `TRACE.md` is a derived view.
+What each artifact is, and which one is authority:
+[70-feedback-and-traces](../../docs/design/70-feedback-and-traces.md). The raw
+trace is the DSH session log; never copy it into the run bundle.
 
 ## See also
 

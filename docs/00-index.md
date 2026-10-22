@@ -14,6 +14,7 @@
 | How many OpenSpec changes does this issue need? | [`_backlog/methods/issues-to-openspec.md`](../_backlog/methods/issues-to-openspec.md) |
 | Is the intent → contract bridge healthy? | `pnpm openspec:check` |
 | What "done" means | [evaluation.md](evaluation.md) |
+| Which test proves which requirement? | [spec-trace.md](spec-trace.md) |
 
 ## Layers
 

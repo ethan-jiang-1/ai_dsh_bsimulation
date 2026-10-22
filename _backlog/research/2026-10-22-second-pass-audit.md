@@ -52,6 +52,9 @@
 - ~~Acceptance table refactor~~ — landed 2026-10-22: four capabilities gained a
   success scenario (`2026-10-22-positive-acceptance-scenarios`), `PHASE_GATES` is
   one table with an `all`/`long` split, and a doc↔code test pins the matrix.
+- ~~Requirement traceability~~ — landed 2026-10-22: `docs/spec-trace.md` maps
+  every requirement to a named test or a human-review reason, and
+  `tests/contracts/spec-trace.test.mjs` fails on a missing or stale row.
 - ~~Flow remainder~~ — landed 2026-10-22: the CLI is pinned (D13), cards have pool
   enums, `pnpm backlog:move` performs the transition and the typed archive, and
   `pnpm backlog:status` reports cards and triggers (issue archived).

@@ -32,7 +32,7 @@ function freshRun() {
 function writeFinal(runDir, sections) {
   fs.writeFileSync(
     path.join(runDir, 'deliverables/FINAL.md'),
-    `# FINAL\n\n${sections.map((section) => `## ${section}\n\ntext`).join('\n\n')}\n`,
+    `# FINAL\n\n${sections.map((section) => `## ${section}\n\nCited B-001.`).join('\n\n')}\n`,
     'utf8',
   );
 }
@@ -85,4 +85,26 @@ test('panel gate requires top strengths and must-answer questions', () => {
   const missingQuestion = runGate(runDir, 'panel');
   assert.equal(missingQuestion.ok, false);
   assert.match(missingQuestion.errors.join('; '), /must_answer/);
+});
+
+test('final gate rejects an empty evidence map', () => {
+  const runDir = freshRun();
+  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' });
+  const body = [...FINAL_SECTIONS, 'Open gaps']
+    .map((section) => (section === 'Evidence map' ? `## ${section}\n` : `## ${section}\n\nCited B-001.`))
+    .join('\n\n');
+  fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), `# FINAL\n\n${body}\n`, 'utf8');
+
+  const result = runGate(runDir, 'final');
+  assert.equal(result.ok, false, 'an empty evidence map must not satisfy the final gate');
+  assert.match(result.errors.join('; '), /Evidence map/);
+});
+
+test('panel gate fails when the rubric is removed', () => {
+  const runDir = freshRun();
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()]);
+  fs.rmSync(path.join(runDir, 'panel/RUBRIC.md'));
+  const result = runGate(runDir, 'panel');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /panel\/RUBRIC\.md/);
 });

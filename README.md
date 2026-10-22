@@ -4,11 +4,13 @@ A DSH-native plugin that turns a business plan (BP) into a governed what-if
 simulation, an independent expert panel, and a decision brief. Humans keep the
 business decision.
 
-> **Status: P1/P2 framework.** The DSH host submodule, pack, Lean role presets,
-> workspace templates, `bsim` CLI, trace/feedback, isolated dev home, and dev Web
-> GUI are in place. Real-model fixture runs have been observed. The Agent Team
-> slice still has an H1 PEV adjudication open; client UI and npm publish are not
-> done.
+> **Status: P1/P2 framework, flow tooling in place.** The host submodule, pack,
+> Lean presets, workspace templates, `bsim` CLI and gates, trace/feedback, a
+> one-command page-turn probe, and the OpenSpec bridge (`openspec:check`,
+> `openspec:new`, `backlog:status`, `backlog:move`) are in place. Real-model
+> fixture runs have been observed. Open: the Agent Team H1 adjudication (human),
+> the client cockpit (P5), a fresh end-to-end BP under the current gates (T-004),
+> and npm publish. This block is the only status statement; other docs link here.
 
 ## What it does
 

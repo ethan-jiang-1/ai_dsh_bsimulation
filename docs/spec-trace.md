@@ -1,0 +1,34 @@
+# Spec trace — one proof per requirement
+
+`tests/contracts/spec-trace.test.mjs` keeps this table honest: every requirement
+in `openspec/specs/` must have exactly one row, and the named proof must exist.
+A `human:` entry is a declared judgment that no keyless test can make; the reason
+is required.
+
+| Capability | Requirement | Proof |
+|---|---|---|
+| decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.test.mjs` :: a compliant quick_review reaches closed |
+| decision-brief | FINAL cites evidence and a human decision | `tests/lib/artifact-gates.test.mjs` :: final gate rejects an empty evidence map |
+| expert-panel | Rubric precedes verdicts | `tests/lib/artifact-gates.test.mjs` :: panel gate fails when the rubric is removed |
+| expert-panel | Verdicts are independent and structured | `tests/lib/artifact-gates.test.mjs` :: panel gate requires top strengths and must-answer questions |
+| expert-panel | The chair preserves dissent | human: PANEL.md is prose; the H1 reviewer decides whether dissent survived, and the gate only requires the file. |
+| host-boundary | The pack imports only public DSH packages | `tests/contracts/repo-gates.test.mjs` :: host-boundary gate catches a vendor/dsh import |
+| host-boundary | DSH source is a pinned submodule | `tests/contracts/framework.test.mjs` :: vendor/dsh is a pinned submodule, not tracked source |
+| run-protocol | Phases advance only through bsim | `tests/lib/phase-graph.test.mjs` :: every ordered phase pair matches the transition table |
+| run-protocol | state.json has exactly one writer | `tests/cli.test.mjs` :: two concurrent decide calls get distinct ids |
+| run-protocol | BP and Basis are frozen | `tests/lib/run.test.mjs` :: structure gate rejects a Basis changed after freeze |
+| run-protocol | PEV gate requires a passing verdict | `tests/lib/run.test.mjs` :: pev gate reads iterations numerically, not lexicographically |
+| run-protocol | Headless HITL answers are run-scoped and fail closed | `tests/lib/hitl.test.mjs` :: headless HITL fails closed when the answer file is absent |
+| run-protocol | Advance enforces the phase acceptance gates | `tests/cli/lifecycle.test.mjs` :: reviewed without FINAL stays reviewed, and the failure names the gate |
+| run-protocol | Decisions carry provenance | `tests/cli.test.mjs` :: decide records who supplied the decision |
+| run-protocol | Publishing requires a present record | `tests/lib/publish.test.mjs` :: publishing requires a present record for FINAL |
+| run-protocol | bsim check evaluates one named gate | `tests/cli.test.mjs` :: check requires --gate and never prints a bare PASS |
+| scenario-model | Scenarios include a base and an alternative | `tests/lib/scenario.test.mjs` :: scenario matrix needs a base and one alternative |
+| scenario-model | Derived metrics are computed, not narrated | `tests/lib/scenario.test.mjs` :: driver without a formula fails |
+| simulation-basis | Every run owns one Basis ledger | `tests/lib/run.test.mjs` :: init creates a structurally valid run |
+| simulation-basis | Basis rows declare role, use, and readiness | `tests/lib/run.test.mjs` :: blank basis and assessment templates fail their gates |
+
+## See also
+
+- What the faces mean: [evaluation](evaluation.md)
+- Where the contracts live: [openspec specs](../openspec/specs/run-protocol/spec.md)

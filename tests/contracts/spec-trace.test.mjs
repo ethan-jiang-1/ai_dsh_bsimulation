@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = path.resolve(new URL('../..', import.meta.url).pathname);
+
+function read(rel) {
+  return fs.readFileSync(path.join(root, rel), 'utf8');
+}
+
+function requirements() {
+  const dir = path.join(root, 'openspec/specs');
+  const rows = [];
+  for (const capability of fs.readdirSync(dir)) {
+    const file = path.join(dir, capability, 'spec.md');
+    if (!fs.existsSync(file)) continue;
+    for (const match of fs.readFileSync(file, 'utf8').matchAll(/^### Requirement:\s*(.+)$/gm)) {
+      rows.push({ capability, requirement: match[1].trim() });
+    }
+  }
+  return rows;
+}
+
+function traceRows() {
+  const text = read('docs/spec-trace.md');
+  return text
+    .split('\n')
+    .filter((line) => line.trim().startsWith('|'))
+    .map((line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim()))
+    .filter((cells) => cells.length === 3 && cells[0] !== 'Capability' && !/^[-:]+$/.test(cells[0]));
+}
+
+test('every requirement has exactly one proof row', () => {
+  const specs = requirements().map((row) => `${row.capability} :: ${row.requirement}`);
+  const traced = traceRows().map(([capability, requirement]) => `${capability} :: ${requirement}`);
+  assert.equal(new Set(traced).size, traced.length, 'duplicate rows in docs/spec-trace.md');
+  const missing = specs.filter((row) => !traced.includes(row));
+  const extra = traced.filter((row) => !specs.includes(row));
+  assert.deepEqual(missing, [], 'requirements without a proof row');
+  assert.deepEqual(extra, [], 'proof rows without a requirement');
+});
+
+test('every proof names an existing test or a human review reason', () => {
+  assert.ok(traceRows().length > 0, 'the trace table is empty');
+  for (const [capability, requirement, proof] of traceRows()) {
+    const label = `${capability} :: ${requirement}`;
+    if (proof.startsWith('human:')) {
+      assert.ok(proof.slice('human:'.length).trim().length >= 20, `${label} needs a real human-review reason`);
+      continue;
+    }
+    const match = proof.match(/^`([^`]+)`\s*::\s*(.+)$/);
+    assert.ok(match, `${label} proof must be \`path\` :: test name, or human: reason`);
+    const [, file, testName] = match;
+    assert.ok(fs.existsSync(path.join(root, file)), `${label} names a missing file: ${file}`);
+    assert.ok(read(file).includes(testName), `${label} names a test that ${file} does not contain: ${testName}`);
+  }
+});

@@ -106,7 +106,7 @@ than failing; `--gate all` still lists it, because `all` is the maximal audit.
   for a prepared operator answer. Operator-supplied is not a human review.
 - Agent never hand-edits `state.json`.
 - `advance -> simulated` computes `basis_digest` from `basis/BASIS.md` + `basis/basis.json`; later material changes require a rerun.
-- The DSH session log is the raw trace; `human/FEEDBACK.md` is curated feedback; `TRACE.md` is derived.
+- Trace artifacts (`FEEDBACK.md`, `logs/checks.md`, `TRACE.md`) and their owners: [70-feedback-and-traces](70-feedback-and-traces.md).
 
 ## See also
 

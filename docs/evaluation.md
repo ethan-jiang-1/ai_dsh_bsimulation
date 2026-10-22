@@ -39,21 +39,14 @@ node probes/e2e/session.mjs            # real page + real turn; not a keyless ga
 
 ## Feedback and trace loop
 
-1. Observe a test, gate, probe, UI turn, or human review.
-2. Record it in `_backlog/issues/` or `_backlog/bugs/`; product feedback also in
-   `human/FEEDBACK.md` (`bsim feedback`).
-3. Reproduce with a failing test or deterministic check before the fix.
-4. Fix the owner artifact; run `pnpm verify`, `pnpm test`, and the narrowest
-   behavior check.
-5. Link the execution trace with `bsim session`; regenerate `TRACE.md` with
-   `bsim trace --write` if needed.
-
-The DSH session log is the raw trace. `TRACE.md` is derived and never authority.
-A page screenshot is evidence of rendering and input; it is not a model-quality
-claim.
+The procedure and the artifact table live in
+[70-feedback-and-traces](design/70-feedback-and-traces.md). For evaluating a face:
+the DSH session log is the raw trace, `TRACE.md` is derived and never authority,
+and a page screenshot is evidence of rendering and input, not of model quality.
 
 ## See also
 
 - The change-and-verify loop: [60-dev-loop](guides/60-dev-loop.md)
 - Observation tools: [probes](../probes/README.md)
 - Trace and feedback: [70-feedback-and-traces](design/70-feedback-and-traces.md)
+- Requirement-to-proof table: [spec-trace](spec-trace.md)

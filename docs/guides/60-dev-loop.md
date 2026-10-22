@@ -21,20 +21,10 @@ A delivery is one vertical slice: code/config + test + docs (current contract)
 
 ## Change cardinality
 
-The default is **one issue → one OpenSpec change**. The count is 0, 1, or N;
-OpenSpec's capability boundaries decide, not file layout.
-
-| Situation | Changes |
-|---|---|
-| Pure implementation, test, wording, formatting, tooling/docs with no contract change | 0 — direct edit; if routed through OpenSpec, omit the delta and archive with `--skip-specs` |
-| One observable behavior owned by one capability | 1 — default |
-| Independently landable behaviors, or a prerequisite + dependent change | N — exceptional; each needs its own delta/approval/landing order |
-
-Split only at a capability/contract boundary, an independently landable slice, or
-a review/approval boundary. Do not split by file, layer, task, test, owner, or
-"one requirement per change". Record the result in the issue's `## Change map`
-and the proposal's `## Decomposition`; >3 changes is a re-scope smell. Full
-procedure: [`_backlog/methods/issues-to-openspec.md`](../../_backlog/methods/issues-to-openspec.md).
+Default **0, 1, or N** changes per issue, decided by OpenSpec capability and
+landing boundaries. The rule, the split tests, and the `## Change map` fields live
+in [`_backlog/methods/issues-to-openspec.md`](../../_backlog/methods/issues-to-openspec.md);
+this guide does not restate them.
 
 ## Commands
 
@@ -72,10 +62,6 @@ compensates for a red one.
 
 ## Feedback → test → trace
 
-- A concrete defect or user feedback gets a `_backlog` card (issue/bug), then a
-  failing test or check, then a narrow fix.
-- Product feedback is also appended to the run bundle's `human/FEEDBACK.md`
-  (`bsim feedback`); the DSH session log remains the raw execution trace.
-- Link the run to its session (`bsim session --id`), then use `bsim trace` or
-  `bsim trace --write` for a derived summary. Do not copy the session log.
-- A UI/model turn is a `controlled observation`, not a keyless regression gate.
+Observe → record a card → red test → fix → link the session → derived trace. The
+artifact names, writers, and which one is authority live in
+[70-feedback-and-traces](../design/70-feedback-and-traces.md).
