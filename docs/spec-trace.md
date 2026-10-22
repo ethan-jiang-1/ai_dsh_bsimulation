@@ -11,8 +11,8 @@ is required.
 |---|---|---|
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.test.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/artifact-gates.test.mjs` :: final gate rejects an empty evidence map |
-| expert-panel | Rubric precedes verdicts | `tests/lib/artifact-gates.test.mjs` :: panel gate fails when the rubric is removed |
-| expert-panel | Verdicts are independent and structured | `tests/lib/artifact-gates.test.mjs` :: panel gate requires top strengths and must-answer questions |
+| expert-panel | Rubric precedes verdicts | `tests/lib/artifact-gates.test.mjs` :: panel gate rejects the untouched scaffold brief |
+| expert-panel | Verdicts are independent and structured | `tests/lib/artifact-gates.test.mjs` :: panel gate rejects content-free verdicts |
 | expert-panel | The chair preserves dissent | human: PANEL.md is prose; the H1 reviewer decides whether dissent survived, and the gate only requires the file. |
 | host-boundary | The pack imports only public DSH packages | `tests/checks/repo-gates.test.mjs` :: host-boundary gate catches a vendor/dsh import |
 | host-boundary | DSH source is a pinned submodule | `tests/checks/framework.test.mjs` :: vendor/dsh is a pinned submodule, not tracked source |
