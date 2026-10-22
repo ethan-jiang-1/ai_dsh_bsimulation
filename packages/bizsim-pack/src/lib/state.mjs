@@ -121,9 +121,32 @@ export function writeStateAtomic(runDir, state) {
 const heldLocks = new Set();
 
 /**
+ * True when the lock's writer is provably gone: the recorded pid is garbage
+ * or no longer exists. An unreadable lock is never judged stale — the caller
+ * falls back to the deadline path instead of deleting what it cannot prove.
+ */
+function isStaleLock(lock) {
+  let pid;
+  try {
+    pid = Number(fs.readFileSync(lock, 'utf8').trim());
+  } catch {
+    return false;
+  }
+  if (!Number.isInteger(pid) || pid <= 0) return true;
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    // EPERM means the process exists but belongs to someone else: alive.
+    return error.code !== 'EPERM';
+  }
+}
+
+/**
  * Serialize writers of one run bundle. Re-entrant inside one process, so a
  * command can take the lock and still call mutateState; cross-process callers
- * wait for the `.bsim.lock` file to disappear.
+ * wait for the `.bsim.lock` file to disappear. A lock whose writer is dead is
+ * reclaimed instead of blocking the run.
  */
 export function withLock(runDir, fn) {
   const dir = path.resolve(runDir);
@@ -136,6 +159,14 @@ export function withLock(runDir, fn) {
       break;
     } catch (error) {
       if (error.code !== 'EEXIST') throw error;
+      if (isStaleLock(lock)) {
+        try {
+          fs.rmSync(lock, { force: true });
+          continue;
+        } catch {
+          /* another writer reclaimed it first; fall through to the deadline */
+        }
+      }
       if (Date.now() > deadline) {
         throw new Error(`run is locked by another bsim process: ${lock}`);
       }

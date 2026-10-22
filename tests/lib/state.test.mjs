@@ -1,14 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
 import {
   PHASES,
   STATUSES,
   TRANSITIONS,
   isTransitionAllowed,
   deriveCurrent,
+  mutateState,
   newState,
   validateState,
 } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { freshRun } from '../helpers/run.mjs';
 
 test('phase graph has no accidental skips', () => {
   assert.deepEqual(Object.keys(TRANSITIONS), PHASES);
@@ -53,4 +58,31 @@ test('validateState rejects a bad digest, revision, or missing field', () => {
   const { run_type, ...withoutType } = state;
   assert.ok(run_type);
   assert.throws(() => validateState(withoutType), /missing field: run_type/);
+});
+
+const exitedPid = async () => {
+  const child = spawn(process.execPath, ['-e', 'process.exit(0)']);
+  await new Promise((resolve) => child.on('exit', resolve));
+  return child.pid;
+};
+
+test('withLock reclaims a stale lock whose writer is dead', async () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  fs.writeFileSync(path.join(runDir, '.bsim.lock'), String(await exitedPid()), 'utf8');
+  const next = mutateState(runDir, (draft) => {
+    draft.status = 'draft_by_agent';
+  });
+  assert.equal(next.revision, 1, 'a dead writer must not block the run');
+  assert.equal(fs.existsSync(path.join(runDir, '.bsim.lock')), false, 'the reclaimed lock is cleaned up');
+});
+
+test('withLock still refuses a lock held by a live writer', async () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  const holder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 4000)'], { stdio: 'ignore' });
+  fs.writeFileSync(path.join(runDir, '.bsim.lock'), String(holder.pid), 'utf8');
+  try {
+    assert.throws(() => mutateState(runDir, () => {}), /run is locked by another bsim process/);
+  } finally {
+    holder.kill('SIGKILL');
+  }
 });
