@@ -41,3 +41,7 @@ test('authority carriers state the pin and the gitlink', () => {
   }
   assert.equal(failures.length, 0, failures.join('; '));
 });
+
+test('the scenario spec does not name a phantom calculator module', () => {
+  assert.doesNotMatch(read('openspec/specs/scenario-model/spec.md'), /src\/lib\/calc/);
+});

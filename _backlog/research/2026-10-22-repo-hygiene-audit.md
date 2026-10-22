@@ -407,6 +407,7 @@ humans, weak for an agent triaging a run.
 | 2026-10-22 | S2 phase/status | `50-run-state` now tables which status each command writes; `blocked`/`superseded` are documented as declared but unwritable |
 | 2026-10-22 | P2e CLI + repo-gate splits | `cli.mjs` 195 → 34 lines (dispatcher + `commands/lifecycle|ledger|check.mjs`); `checks/gates/index.mjs` 344 → 41 lines with one file per gate; help test pins all commands; `pnpm test` 61/61 |
 | 2026-10-22 | Construction cleanup | removed empty/planned carriers (`tools/`, `figures/`, `_dist/`, `checks/smoke`, `checks/lib`, `snapshots/{fixtures,replay}`); moved 2 invalid bundles + 6 empty workspaces under `runs/_attic` (audit skips `_*`); archived the blueprint and next-wave plan with status headers; `.dsh/`/`.agents/` ignored |
+| 2026-10-22 | D4 calc wording | change archived as `2026-10-22-scenario-calc-wording`; the scenario spec no longer names `src/lib/calc`; an authority contract test is red before the archive and green after; `pnpm test` 62/62 |
 
 Deferred, not blocking the six-axis objective:
 
