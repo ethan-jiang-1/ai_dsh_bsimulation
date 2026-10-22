@@ -53,19 +53,22 @@ their carriers** and **gates that exist but do not govern**.
 - `openspec/config.yaml:6-8` says the host source "is the regular tracked copy
   at `vendor/dsh` (not a submodule)".
 - `package.json:6` says "Vendor source is copied in-tree; no submodule."
-- `tools/README.md` describes `sync-vendor.mjs` as "copy a new DSH tag".
+- (Removed in the cleanup.) `tools/README.md` described `sync-vendor.mjs` as
+  "copy a new DSH tag".
 - Why it matters: `openspec/specs/` is declared current authority
   (`CONTEXT-MAP.md:45`). A fresh agent that trusts it will "fix" the gate and
   break the repo. This is the single most dangerous sentence in the tree.
-- Root cause: the P0 blueprint contained both decisions — a pinned submodule
-  (`_backlog/research/2026-10-21-dsh-bizsim-plugin-blueprint.md:219`) and a
-  tracked copy (`:293`). Commit `2fa800a` implemented the submodule and copied
-  the other branch's prose into the specs/config.
+- Root cause: the P0 blueprint contained both decisions — a pinned submodule and
+  a tracked copy. It is now archived at
+  `_backlog/_archive/2026-10-21-dsh-bizsim-plugin-blueprint.md` with a status
+  header. Commit `2fa800a` implemented the submodule and copied the other
+  branch's prose into the specs/config.
 
 ### D2 (P1) One broken link, in the one directory the link gate does not scan
 
-- `_backlog/research/2026-10-22-next-wave-plan.md:12` links
-  `../issues/2026-10-22-headless-hitl-answerer.md`, which is archived.
+- `_backlog/_archive/2026-10-22-next-wave-plan.md:12` links
+  `../issues/2026-10-22-headless-hitl-answerer.md`, which is archived (fixed
+  before the plan was moved).
 - `checks/gates/index.mjs:245` scans `docs`, `_backlog/README.md`,
   `_backlog/methods`, `openspec`, and the pack workspace — not
   `_backlog/issues/`, `_backlog/research/`, `_backlog/bugs/`, `tests/`,
@@ -220,17 +223,18 @@ in the same note, but the headline claim is now false. Nothing re-runs it.
 
 ### R2 (P1) Plans outlive their work
 
-`_backlog/research/2026-10-22-next-wave-plan.md:4` says "planning; no code
+`_backlog/_archive/2026-10-22-next-wave-plan.md:4` said "planning; no code
 started", while the headless HITL change it schedules is already implemented,
-archived, and recorded as D11. The file also carries the broken link (D2).
+archived, and recorded as D11. The file also carried the broken link (D2). It is
+now archived with a corrected status.
 
 ### R3 (P2) The blueprint carries both histories
 
-`_backlog/research/2026-10-21-dsh-bizsim-plugin-blueprint.md` (707 lines) still
+`_backlog/_archive/2026-10-21-dsh-bizsim-plugin-blueprint.md` (707 lines) still
 describes `src/lib/calc`, a flows/tools/pack split, and both vendor strategies.
-It is non-authoritative by rule, but it reads as a design and predates every
-decision in `docs/decisions.md`. It needs a status header that says what
-superseded what.
+It is non-authoritative by rule, but it read as a design and predated every
+decision in `docs/decisions.md`. It is now archived with a status header that
+names the rejected branch.
 
 ### R4 (P2) Status prose is duplicated
 
@@ -402,6 +406,7 @@ humans, weak for an agent triaging a run.
 | 2026-10-22 | P2d template naming | `work/*.md` → `work/*.template.md`; the run-template README states the two-name rule (plain = schema instance, `.template.*` = scaffold); the simulate skill copies the lens template; `pnpm test` 60/60 |
 | 2026-10-22 | S2 phase/status | `50-run-state` now tables which status each command writes; `blocked`/`superseded` are documented as declared but unwritable |
 | 2026-10-22 | P2e CLI + repo-gate splits | `cli.mjs` 195 → 34 lines (dispatcher + `commands/lifecycle|ledger|check.mjs`); `checks/gates/index.mjs` 344 → 41 lines with one file per gate; help test pins all commands; `pnpm test` 61/61 |
+| 2026-10-22 | Construction cleanup | removed empty/planned carriers (`tools/`, `figures/`, `_dist/`, `checks/smoke`, `checks/lib`, `snapshots/{fixtures,replay}`); moved 2 invalid bundles + 6 empty workspaces under `runs/_attic` (audit skips `_*`); archived the blueprint and next-wave plan with status headers; `.dsh/`/`.agents/` ignored |
 
 Deferred, not blocking the six-axis objective:
 

@@ -1,6 +1,10 @@
 # DSH BizSim 插件 — 立项蓝图（Draft v0.1）
 
-- status: draft / 待讨论（不是合同，不授权实施）
+> **Archived 2026-10-22.** Construction-era draft, kept for history. It contains
+> both vendor strategies (a pinned submodule and a tracked copy); the submodule
+> won (D1). Not current design: see `openspec/specs/` and `docs/design/`.
+
+- status: archived / 历史草稿（不是合同，不授权实施）
 - date: 2026-10-21
 - 输入材料：`<old-harness>`、`<local-research>`、`<local-checkout>`、`<local-checkout>/_faq_on_digested/13_expert-plugin-repo-organization`
 - 基线：DSH `dsh-v0.2.1-rc.2`（`687f282e86…`）；FAQ 13 的机制结论多为 `0.1.7` 时代，落地前一律回 `vendor/dsh` 核对

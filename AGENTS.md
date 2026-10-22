@@ -24,7 +24,7 @@ packages/bizsim-pack/        the only publish unit: presets/skills/workspace/bsi
 dev/                         tracked dev env: env.sh, vendor-build.sh, hooks
 runtime/                     gitignored dev DSH home and smoke residue
 runs/                        gitignored product run bundles
-checks/                      dev gates, smoke, audits
+checks/                      dev gates and audits
 tests/                       keyless tests
 docs/                        current contracts, design, guides
 _backlog/                    issues / bugs / research / methods / triggers (non-authoritative)

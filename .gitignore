@@ -38,10 +38,9 @@ runs/*
 *.pem
 *.key
 
-# Dist tarball is an export artifact; the generated manual and README are tracked
-_dist/*
-!_dist/README.md
-!_dist/安装手册.md
+# Harness-mounted skill catalogs (local, not repo content)
+.dsh/
+.agents/
 
 # OS/editor noise
 .DS_Store

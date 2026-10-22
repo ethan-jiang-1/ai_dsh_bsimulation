@@ -16,7 +16,6 @@ const STALE = [
   ['openspec/specs/host-boundary/spec.md', /regular tracked copy/i],
   ['openspec/config.yaml', /not a submodule|regular tracked copy/i],
   ['package.json', /copied in-tree|no submodule/i],
-  ['tools/README.md', /copy a new DSH tag/i],
 ];
 
 const REQUIRED = [

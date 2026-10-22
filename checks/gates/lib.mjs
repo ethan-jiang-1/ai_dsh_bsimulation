@@ -26,7 +26,7 @@ export function git(root, args) {
 export function walk(dir, out = []) {
   if (!exists(dir)) return out;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'runs' || entry.name === 'runtime' || entry.name === '_dist') continue;
+    if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'runs' || entry.name === 'runtime') continue;
     const p = path.join(dir, entry.name);
     if (entry.isDirectory()) walk(p, out);
     else out.push(p);

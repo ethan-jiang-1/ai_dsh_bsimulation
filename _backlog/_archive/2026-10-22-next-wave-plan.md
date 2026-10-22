@@ -1,7 +1,7 @@
 # Next-wave plan after the first-wave framework
 
 - date: 2026-10-22
-- status: partly executed; the HITL slice landed 2026-10-22, the cockpit and
+- status: archived 2026-10-22; partly executed (HITL landed), the cockpit and
   later cards are still pending
 - first wave: framework is complete enough (G9 complete)
 

@@ -61,3 +61,10 @@ Keyless suite: 17 tests. L0: 8/8 gates. OpenSpec: 6/6 specs.
   collaboration (`spawn_teammate`).
 - The raw trace is the DSH session log; no session log was copied into the run
   bundle.
+
+## Status 2026-10-22
+
+This record predates the frozen-Basis digest fix. `runs/sample-1` now fails the
+structure gate (`basis_digest` is null) and is flagged by
+`node checks/audit/runs.mjs`. The delivery observation above stands; the
+`bsim check --gate full PASS` line in the Verification block is superseded.
