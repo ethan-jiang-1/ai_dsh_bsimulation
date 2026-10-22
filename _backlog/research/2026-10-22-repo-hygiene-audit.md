@@ -394,8 +394,8 @@ humans, weak for an agent triaging a run.
 | 2026-10-22 | P1-a doc sweep | next-wave link fixed, guide 63 in the index, AGENTS profile command fixed, dev/README workaround removed (build blocker documented), `src/lib/calc` marked planned; link sweep 135 files / 0 broken |
 | 2026-10-22 | P1-b gates can go red | `tests/contracts/repo-gates.test.mjs` (8 structural gates), `tests/lib/session-log.test.mjs` (multi-frame zstd + bad framing); `pnpm test` 45/45 |
 | 2026-10-22 | P1-c page-level evidence | `probes/cdp/page-probe.mjs`; `snapshots/visual/dev-gui-3110.png`; `BizSim Lead` chip visible, 0 console errors; `snapshots/visual/README.md` records the limits |
+| 2026-10-22 | S3 gate/spec conformance | change archived as `2026-10-22-gate-spec-conformance`; FINAL `Open gaps`, panel `top_strengths`/`must_answer`, new `scenario` gate in `reviewed`; real runs `sample-1` scenario/panel/final PASS; `pnpm test` 54/54 |
 
-Still open: S3 spec↔gate drift (`FINAL` open gaps, panel fields, scenario gate,
-`present` record), S5 gate names, P2 module split and run-template naming,
-`runs/` audit, and the fresh Web build blocker.
+Still open: the `present` record at publish, S5 gate names, P2 module split and
+run-template naming, `runs/` audit, and the fresh Web build blocker.
 

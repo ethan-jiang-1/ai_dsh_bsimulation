@@ -16,7 +16,35 @@ function has(text, needle) {
   return text.toLowerCase().includes(needle.toLowerCase());
 }
 
-export const GATES = ['structure', 'basis', 'assessment', 'panel', 'pev', 'final', 'trace', 'all', 'full'];
+/** Read the first Markdown table under a `## <heading>` section. */
+function sectionTable(text, heading) {
+  const lines = text.split('\n');
+  const pattern = new RegExp(`^##\\s+${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i');
+  const start = lines.findIndex((line) => pattern.test(line.trim()));
+  if (start < 0) return null;
+  let index = start + 1;
+  while (index < lines.length && !lines[index].trim().startsWith('|')) {
+    if (/^##\s+/.test(lines[index].trim())) return null;
+    index += 1;
+  }
+  const tableLines = [];
+  while (index < lines.length && lines[index].trim().startsWith('|')) {
+    tableLines.push(lines[index].trim());
+    index += 1;
+  }
+  if (tableLines.length < 2) return null;
+  const cells = (line) => line.replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+  return {
+    headers: cells(tableLines[0]).map((cell) => cell.toLowerCase()),
+    data: tableLines.slice(1).filter((line) => !/^\|[\s:|-]+\|$/.test(line)).map(cells),
+  };
+}
+
+function columnIndex(headers, ...needles) {
+  return headers.findIndex((header) => needles.every((needle) => header.includes(needle)));
+}
+
+export const GATES = ['structure', 'basis', 'assessment', 'scenario', 'panel', 'pev', 'final', 'trace', 'all', 'full'];
 
 const PANEL_RUN_TYPES = ['stress_test', 'decision_review'];
 
@@ -25,7 +53,7 @@ const PHASE_GATES = {
   framed: [],
   basis: [],
   simulated: ['basis'],
-  reviewed: ['structure', 'assessment'],
+  reviewed: ['structure', 'assessment', 'scenario'],
   candidates: [],
   validated: ['structure', 'pev'],
   closed: ['structure', 'final'],
@@ -151,6 +179,56 @@ export function checkAssessment(runDir) {
   return { ok: errors.length === 0, errors };
 }
 
+export function checkScenario(runDir) {
+  const errors = [];
+  const file = path.join(runDir, 'scenarios/SCENARIOS.md');
+  if (!exists(file)) return { ok: false, errors: ['missing scenarios/SCENARIOS.md'] };
+  const text = read(file);
+
+  const drivers = sectionTable(text, 'Driver Tree');
+  if (!drivers) {
+    errors.push('missing ## Driver Tree table');
+  } else {
+    const idCol = columnIndex(drivers.headers, 'driver_id');
+    const formulaCol = columnIndex(drivers.headers, 'formula');
+    const refsCol = columnIndex(drivers.headers, 'input_basis_refs');
+    if (formulaCol < 0 || refsCol < 0) {
+      errors.push('Driver Tree needs formula and input_basis_refs columns');
+    } else {
+      const rows = drivers.data.filter((row) => row.some((cell) => cell !== ''));
+      if (rows.length === 0) errors.push('Driver Tree has no driver rows');
+      for (const row of rows) {
+        const name = idCol >= 0 && row[idCol] ? row[idCol] : '?';
+        if (!row[formulaCol]) errors.push(`driver ${name} has no formula`);
+        if (!/B-\d+/.test(row[refsCol] ?? '')) errors.push(`driver ${name} has no B-* basis ref`);
+      }
+    }
+  }
+
+  const matrix = sectionTable(text, 'Scenario Matrix');
+  if (!matrix) {
+    errors.push('missing ## Scenario Matrix table');
+  } else {
+    const scenarioCol = columnIndex(matrix.headers, 'scenario');
+    const triggerCol = columnIndex(matrix.headers, 'trigger');
+    const ownerCol = columnIndex(matrix.headers, 'human_owner');
+    if (scenarioCol < 0 || triggerCol < 0 || ownerCol < 0) {
+      errors.push('Scenario Matrix needs scenario, trigger, and human_owner columns');
+    } else {
+      const rows = matrix.data.filter((row) => row.some((cell) => cell !== ''));
+      const names = rows.map((row) => (row[scenarioCol] ?? '').replace(/\*/g, '').trim().toLowerCase());
+      if (!names.includes('base')) errors.push('Scenario Matrix has no base row');
+      if (rows.length < 2) errors.push('Scenario Matrix needs base plus one alternative');
+      rows.forEach((row, index) => {
+        const name = names[index] || `row ${index + 1}`;
+        if (!row[triggerCol]) errors.push(`scenario ${name} has no trigger`);
+        if (!row[ownerCol]) errors.push(`scenario ${name} has no human_owner`);
+      });
+    }
+  }
+  return { ok: errors.length === 0, errors };
+}
+
 export function checkPanel(runDir) {
   const errors = [];
   for (const rel of ['panel/RUBRIC.md', 'panel/brief.md', 'panel/PANEL.md']) {
@@ -166,7 +244,7 @@ export function checkPanel(runDir) {
       const p = path.join(dir, file);
       try {
         const v = JSON.parse(read(p));
-        for (const key of ['verdict', 'confidence', 'top_risks', 'kill_criteria', 'basis_refs']) {
+        for (const key of ['verdict', 'confidence', 'top_strengths', 'top_risks', 'must_answer', 'kill_criteria', 'basis_refs']) {
           if (!(key in v)) errors.push(`${file} missing ${key}`);
         }
       } catch (error) {
@@ -230,6 +308,7 @@ export function checkFinal(runDir) {
     '90-day actions',
     'Evidence map',
     'Human decision record',
+    'Open gaps',
   ];
   for (const section of sections) {
     if (!has(text, section)) errors.push(`FINAL missing section: ${section}`);
@@ -292,6 +371,7 @@ export function runGate(runDir, gate) {
     structure: checkStructure,
     basis: checkBasis,
     assessment: checkAssessment,
+    scenario: checkScenario,
     panel: checkPanel,
     pev: checkPev,
     final: checkFinal,

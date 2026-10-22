@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { checkFinal, checkPanel } from '../../packages/bizsim-pack/src/lib/check.mjs';
+import { appendDecision, initRun } from '../../packages/bizsim-pack/src/lib/run.mjs';
+
+const bp = path.resolve('tests/fixtures/bp/sample.md');
+const FINAL_SECTIONS = [
+  'One-minute summary',
+  'Decision question',
+  'BP basis and fragile assumptions',
+  'Scenario table',
+  'Key judgments',
+  'Expert panel',
+  'Red team',
+  'Risks and triggers',
+  '90-day actions',
+  'Evidence map',
+  'Human decision record',
+];
+
+function freshRun() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-artifact-'));
+  const runDir = path.join(root, 'run');
+  initRun({ runDir, bpPath: bp, runType: 'quick_review' });
+  return runDir;
+}
+
+function writeFinal(runDir, sections) {
+  fs.writeFileSync(
+    path.join(runDir, 'deliverables/FINAL.md'),
+    `# FINAL\n\n${sections.map((section) => `## ${section}\n\ntext`).join('\n\n')}\n`,
+    'utf8',
+  );
+}
+
+function writtenVerdict(overrides = {}) {
+  return {
+    verdict: 'conditional',
+    confidence: 3,
+    top_strengths: ['strength'],
+    top_risks: ['risk'],
+    must_answer: ['question'],
+    kill_criteria: ['kill'],
+    basis_refs: ['B-001'],
+    ...overrides,
+  };
+}
+
+function writePanel(runDir, verdicts) {
+  fs.writeFileSync(path.join(runDir, 'panel/PANEL.md'), '# PANEL\n', 'utf8');
+  ['cfo', 'cmo', 'ops'].forEach((lens, index) => {
+    fs.writeFileSync(path.join(runDir, `panel/verdicts/${lens}.json`), JSON.stringify(verdicts[index]), 'utf8');
+  });
+}
+
+test('final gate requires the open gaps section', () => {
+  const runDir = freshRun();
+  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' });
+
+  writeFinal(runDir, FINAL_SECTIONS);
+  const missing = checkFinal(runDir);
+  assert.equal(missing.ok, false);
+  assert.match(missing.errors.join('; '), /Open gaps/);
+
+  writeFinal(runDir, [...FINAL_SECTIONS, 'Open gaps']);
+  const complete = checkFinal(runDir);
+  assert.equal(complete.ok, true, complete.errors.join('; '));
+});
+
+test('panel gate requires top strengths and must-answer questions', () => {
+  const runDir = freshRun();
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()]);
+  assert.equal(checkPanel(runDir).ok, true);
+
+  writePanel(runDir, [writtenVerdict(), writtenVerdict({ top_strengths: undefined }), writtenVerdict()]);
+  const missingStrength = checkPanel(runDir);
+  assert.equal(missingStrength.ok, false);
+  assert.match(missingStrength.errors.join('; '), /top_strengths/);
+
+  writePanel(runDir, [writtenVerdict({ must_answer: undefined }), writtenVerdict(), writtenVerdict()]);
+  const missingQuestion = checkPanel(runDir);
+  assert.equal(missingQuestion.ok, false);
+  assert.match(missingQuestion.errors.join('; '), /must_answer/);
+});

@@ -20,10 +20,11 @@ instance**. Missing input means the phase does not start; do not guess.
 - `framed`: H0 decision recorded; run type set; scope and non-goals in `RUN.md`.
 - `basis`: at least one `B-*` row; every row has role/status/use_mode; critical
   gaps have a route.
-- `simulated`: `scenarios/SCENARIOS.md` has base + one alternative; `work/` has
-  at least one analyst output and red team; `panel/` has rubric + 3 verdicts;
-  `pev/a/` has PLAN/EXECUTE/VALIDATE/DISPOSITION; `assessment/ASSESSMENT.md` +
-  `assessment/DECISIONS.md` present.
+- `simulated`: `scenarios/SCENARIOS.md` has base + one alternative, every driver
+  has a formula and `B-*` refs, and every scenario has a trigger and human owner;
+  `work/` has at least one analyst output and red team; `panel/` has rubric + 3
+  verdicts; `pev/a/` has PLAN/EXECUTE/VALIDATE/DISPOSITION;
+  `assessment/ASSESSMENT.md` + `assessment/DECISIONS.md` present.
 - `reviewed`: H1 decision recorded; route valid.
 - `candidates`: at least one `C*/PLAN.md` with the required sections.
 - `validated`: `pev/c/` complete; Validator verdict present; H2 decision.

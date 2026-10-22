@@ -46,7 +46,7 @@ intake -> framed -> basis -> simulated -> reviewed -> closed
 ```sh
 bsim init <runDir> --bp <path> --type <type>
 bsim status <runDir>
-bsim check <runDir> --gate <structure|basis|assessment|panel|pev|final|all>
+bsim check <runDir> --gate <structure|basis|assessment|scenario|panel|pev|final|trace|all|full>
 bsim advance <runDir> --to <phase>
 bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...> [--owner human|operator]
 bsim session <runDir> --id <sessionId>
@@ -67,7 +67,7 @@ owner.
 | Target | `quick_review` | `stress_test` / `decision_review` |
 |---|---|---|
 | `simulated` | `basis` | `basis` |
-| `reviewed` | `structure` + `assessment` | `structure` + `assessment` + `panel` + `pev` |
+| `reviewed` | `structure` + `assessment` + `scenario` | `structure` + `assessment` + `scenario` + `panel` + `pev` |
 | `validated` | `structure` + `pev` | `structure` + `pev` |
 | `closed` | `structure` + `final` | `structure` + `final` + `panel` + `pev` |
 

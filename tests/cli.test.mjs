@@ -36,13 +36,37 @@ function writePanel(runDir) {
       JSON.stringify({
         verdict: 'conditional',
         confidence: 0.6,
+        top_strengths: [`${lens} strength`],
         top_risks: [`${lens} risk`],
+        must_answer: [`${lens} question`],
         kill_criteria: [`${lens} kill`],
         basis_refs: ['B-001'],
       }),
       'utf8',
     );
   }
+}
+
+const FILLED_SCENARIOS = `# Scenarios
+
+## Driver Tree
+
+| driver_id | formula / relation | input_basis_refs | output | unit | time_scope | sensitivity |
+|---|---|---|---|---|---|---|
+| D1 | D2 x 10 | B-001, B-002 | 100 | EUR | month 1-12 | none |
+
+## Scenario Matrix
+
+| scenario | purpose | key_drivers | outputs | sensitivity | trigger | human_owner |
+|---|---|---|---|---|---|---|
+| base | plan as written | D1 | 100 | none | cash < 0 | founder |
+| upside | expansion | D1 | 120 | seats | 12 seats measured | founder |
+
+## Notes
+`;
+
+function writeScenarios(runDir) {
+  fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), FILLED_SCENARIOS, 'utf8');
 }
 
 function writePevA(runDir) {
@@ -59,6 +83,7 @@ test('bsim init/check/advance is a usable skeleton for a quick review', () => {
   assert.equal(readState(runDir).phase, 'intake');
 
   bsim(['check', runDir, '--gate', 'structure']);
+  writeScenarios(runDir);
   advanceThrough(runDir, ['framed', 'basis', 'simulated', 'reviewed']);
   assert.match(readState(runDir).basis_digest, /^[a-f0-9]{64}$/);
   assert.equal(readState(runDir).phase, 'reviewed');
@@ -73,6 +98,7 @@ test('bsim init/check/advance is a usable skeleton for a quick review', () => {
 test('stress_test cannot reach reviewed without panel and PEV-A', () => {
   const runDir = freshRun('stress_test');
   advanceThrough(runDir, ['framed', 'basis', 'simulated']);
+  writeScenarios(runDir);
 
   let error = null;
   try {

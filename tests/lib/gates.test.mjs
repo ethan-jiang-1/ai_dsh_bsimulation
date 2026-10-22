@@ -9,9 +9,9 @@ import { initRun } from '../../packages/bizsim-pack/src/lib/run.mjs';
 const bp = path.resolve('tests/fixtures/bp/sample.md');
 
 test('phase gate matrix follows the run type', () => {
-  assert.deepEqual(phaseGates('quick_review', 'reviewed'), ['structure', 'assessment']);
-  assert.deepEqual(phaseGates('stress_test', 'reviewed'), ['structure', 'assessment', 'panel', 'pev']);
-  assert.deepEqual(phaseGates('decision_review', 'reviewed'), ['structure', 'assessment', 'panel', 'pev']);
+  assert.deepEqual(phaseGates('quick_review', 'reviewed'), ['structure', 'assessment', 'scenario']);
+  assert.deepEqual(phaseGates('stress_test', 'reviewed'), ['structure', 'assessment', 'scenario', 'panel', 'pev']);
+  assert.deepEqual(phaseGates('decision_review', 'reviewed'), ['structure', 'assessment', 'scenario', 'panel', 'pev']);
   assert.deepEqual(phaseGates('stress_test', 'closed'), ['structure', 'final', 'panel', 'pev']);
   assert.deepEqual(phaseGates('quick_review', 'framed'), []);
   assert.deepEqual(phaseGates('quick_review', 'validated'), ['structure', 'pev']);
