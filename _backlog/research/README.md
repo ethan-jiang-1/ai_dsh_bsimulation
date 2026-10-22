@@ -29,9 +29,11 @@ decision lives in a change `design.md` or `docs/decisions.md`.
 ## Active programs
 
 - [BizSim-on-DSH vs the old Harness](programs/bizsim-harness-gap/README.md) —
-  the systematic gap inventory, project-goal review, and eleven candidates (ten
-  technical + one product-scope decision). This is the active research program;
-  it is not an issue queue.
+  the systematic gap inventory, project-goal review, and the eleven issues
+  promoted from it (ten technical + one product-scope decision), plus the
+  [sequencing note](programs/bizsim-harness-gap/sequencing.md). The program is
+  still active for landing evidence; the issues live in `_backlog/issues/` and
+  are not part of this research pool.
 
 ## Archived
 

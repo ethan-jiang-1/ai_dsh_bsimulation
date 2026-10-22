@@ -15,15 +15,15 @@ intent: what to borrow and what to refuse from the old harness and deep research
 
 | Idea | Why it is worth taking | Landing |
 |---|---|---|
-| H0 frame (GOAL fields) | A BP alone does not state the human's success measures, fixed constraints, or decision preferences | [human control](candidates/2026-10-22-h0-h1-decision-frame.md) |
+| H0 frame (GOAL fields) | A BP alone does not state the human's success measures, fixed constraints, or decision preferences | [human control](../../../issues/2026-10-22-h0-h1-decision-frame.md) |
 | Pre-simulation authorization | The Basis is the material basis; it should be authorized before silent simulation | same card |
-| D-ID accepted/revised | Only settled judgments may support a conclusion | [D-ID/FINAL](candidates/2026-10-22-did-acceptance-and-final-provenance.md) |
-| Source kind/readiness/sensitivity | A file, a URL, a human statement, and a guess are not the same evidence | [source ledger](candidates/2026-10-22-source-ledger-and-handling.md) |
-| Bounded public research | One approved, finite, auditable batch; no silent egress | [bounded research](candidates/2026-10-22-bounded-public-research.md) |
-| Candidate minimum | A plan needs workstreams, KPIs, triggers, and owners, not strategy prose | [candidate minimum](candidates/2026-10-22-candidate-plan-minimum.md) |
-| Hard stop / blocked | A true blocker must be routable without faking progress | [failure/rerun](candidates/2026-10-22-failure-and-rerun-surface.md) |
-| Pure calculator | The model should not do mental arithmetic | [calculator](candidates/2026-10-22-deterministic-calculator.md) |
-| Run record/index | Continuation should be a lookup, not archaeology | [run identity](candidates/2026-10-22-run-identity-and-index.md) |
+| D-ID accepted/revised | Only settled judgments may support a conclusion | [D-ID/FINAL](../../../issues/2026-10-22-did-acceptance-and-final-provenance.md) |
+| Source kind/readiness/sensitivity | A file, a URL, a human statement, and a guess are not the same evidence | [source ledger](../../../issues/2026-10-22-source-ledger-and-handling.md) |
+| Bounded public research | One approved, finite, auditable batch; no silent egress | [bounded research](../../../issues/2026-10-22-bounded-public-research.md) |
+| Candidate minimum | A plan needs workstreams, KPIs, triggers, and owners, not strategy prose | [candidate minimum](../../../issues/2026-10-22-candidate-plan-minimum.md) |
+| Hard stop / blocked | A true blocker must be routable without faking progress | [failure/rerun](../../../issues/2026-10-22-failure-and-rerun-surface.md) |
+| Pure calculator | The model should not do mental arithmetic | [calculator](../../../issues/2026-10-22-deterministic-calculator.md) |
+| Run record/index | Continuation should be a lookup, not archaeology | [run identity](../../../issues/2026-10-22-run-identity-and-index.md) |
 
 ### Refuse the ceremony
 

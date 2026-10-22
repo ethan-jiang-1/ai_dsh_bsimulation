@@ -53,7 +53,7 @@ after the fact — not a prediction, not an auto-decision.
 |---|---|---|
 | **Advisory mode** — answer a small question without creating a governed run | The old `START_HERE` explicitly keeps a documentation/advisory response separate from harness work; current always starts a run | **Decision**: add a light advisory response, or state “no advisory mode” as a non-goal |
 | **Execution / retro** — after FINAL, track adoption, execution, and outcomes | Current stops at FINAL; old `plan_finalization` and reserved `execution_retro` show the lifecycle | **Decision**: v2 product bet, not a harness patch; huge scope |
-| **Multi-run / project baseline** — same BP, second question, diff a corrected BP | Flat `runs/<slug>`; two runs on the same BP are unrelated | **Decision**: [project baseline](candidates/2026-10-22-project-baseline-decision.md); trigger T-006 |
+| **Multi-run / project baseline** — same BP, second question, diff a corrected BP | Flat `runs/<slug>`; two runs on the same BP are unrelated | **Decision**: [project baseline](../../../issues/2026-10-22-project-baseline-decision.md); trigger T-006 |
 | **Knowledge / public research** — fill gaps with local knowledge or a bounded public batch | No source ledger; web tools ungoverned | **Candidate**: source ledger + bounded research |
 | **User profile / engagement posture** — language, density, evidence presentation | None; the run manual is one voice | **Watch**: presentation-only, not business meaning |
 | **Decision follow-up** — record what the human adopted and what happened next | `publish` proves presentation, not adoption/outcome | **Decision**: part of execution/retro; do not fake it with a status field |
@@ -66,7 +66,7 @@ after the fact — not a prediction, not an auto-decision.
 Do not re-open these; they are already in the goal and landed:
 
 - BP intake, Basis, scenarios, expert panel, red team, PEV, FINAL;
-- H0/H1/H2 human checkpoints (enforcement is a candidate issue, the checkpoint
+- H0/H1/H2 human checkpoints (enforcement is an issue, the checkpoint
   concept is not);
 - evidence classes and L0–L4 evaluation;
 - trace, feedback, manual drift, real page e2e;
@@ -90,7 +90,7 @@ accident. That is a product decision, not a cleanup.
 3. Is a light project baseline worth building before T-006 fires?
 4. Is non-BP input still a non-goal after the first real users?
 
-Use [product scope](candidates/2026-10-22-product-scope-decision.md) to record the answers in `docs/decisions.md` and, if they change a contract, in a
+Use [product scope](../../../issues/2026-10-22-product-scope-decision.md) to record the answers in `docs/decisions.md` and, if they change a contract, in a
 change `design.md`. Do not let the goal drift by adding features one issue at a
 time.
 
@@ -98,4 +98,4 @@ time.
 
 - [Inventory](inventory.md)
 - [Borrowings](borrowings.md)
-- [Project baseline candidate](candidates/2026-10-22-project-baseline-decision.md)
+- [Project baseline issue](../../../issues/2026-10-22-project-baseline-decision.md)

@@ -66,10 +66,12 @@ is the [fresh-agent sweep](../_backlog/_archive/research/reviews/2026-10-22-fres
 it is evidence, not authority. All landed reviews live in
 `_backlog/_archive/research/`; do not read them before the current contracts.
 
-The active research program — old-harness gap map, project-goal review, and
-eleven candidates — is the
+The active research program — old-harness gap map, project-goal review, and the
+promoted issue set — is the
 [BizSim-on-DSH gap program](../_backlog/research/programs/bizsim-harness-gap/README.md).
-Its candidates are research, not issues, until promoted.
+Its eleven candidates were promoted to `_backlog/issues/` on 2026-10-23; the
+[sequencing note](../_backlog/research/programs/bizsim-harness-gap/sequencing.md)
+owns the landing order and the resolved forks. Research here is not authority.
 
 ## See also
 
