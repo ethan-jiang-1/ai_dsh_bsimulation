@@ -40,6 +40,18 @@ no checkpoint.
 - H2: `candidate_disposition`.
 A legacy run (no `run_schema_version` or below v3) skips these gates.
 
+## Evidence currency and PEV selection (v4+)
+
+ASSESSMENT and the active candidate `PLAN.md` carry `source_iteration` and
+`source_basis_digest`; PEV-A PLAN/VALIDATE carry the same; PEV-C carries
+`source_iteration` and `plan_digest`. A mismatch fails the assessment/PEV gate.
+The PEV gate checks `pev/a` plus only `candidates/<state.active_candidate>/pev/c`;
+a non-active lane is superseded and cannot block or satisfy. At `candidates`, no
+active candidate fails. `candidate_selection` is `select|build_alternatives|revise`;
+`candidate_disposition` is `adopt|revise|alternative|reject`; `select` needs a
+candidate directory, and a `decision_review` disposition applies to the active
+candidate (a non-candidate run records `none`).
+
 ## Phase and status
 
 `bsim` writes status mechanically; an agent never sets it:
@@ -67,7 +79,7 @@ not satisfy the final gate.
 {
   "run_id": "string",
   "run_type": "quick_review | stress_test | decision_review",
-  "run_schema_version": "3 | later",
+  "run_schema_version": "4 | later",
   "created_with": "dsh-bizsim-pack@0.1.0",
   "phase": "intake",
   "status": "draft_by_agent | human_review_needed | accepted_working_view | blocked | superseded",

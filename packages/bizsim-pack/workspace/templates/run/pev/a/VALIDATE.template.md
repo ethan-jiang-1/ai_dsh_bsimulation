@@ -1,5 +1,8 @@
 # PEV VALIDATE — <lane> / iter-<n>
 
+- source_iteration: <n>
+- source_basis_digest: <64-hex>
+
 validation_verdict: fail
 
 ## Hook results

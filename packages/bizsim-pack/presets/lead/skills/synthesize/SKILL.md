@@ -5,7 +5,8 @@ description: Use when analysis, red team, panel, and PEV-A are complete and the 
 
 # Synthesize
 
-Write `assessment/ASSESSMENT.md`:
+Write `assessment/ASSESSMENT.md`; its header carries the current
+`source_iteration` and `source_basis_digest` (from `state.json` / `bsim digest`).
 
 1. Core conclusion (one paragraph; what is supported and what is not).
 2. Decision question and boundary.

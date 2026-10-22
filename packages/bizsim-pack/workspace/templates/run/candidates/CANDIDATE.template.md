@@ -1,5 +1,8 @@
 # Candidate <C-ID>
 
+- source_iteration: <n>
+- source_basis_digest: <64-hex>
+
 ## Plan At A Glance
 
 | item | statement | linked D-ID or assumption |

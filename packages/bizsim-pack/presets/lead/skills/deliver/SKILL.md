@@ -10,7 +10,8 @@ description: Use when the human has decided to close or adopt and the Lead must 
 2. Record H2 first, for every run type:
    `./bin/bsim decide <run> --type candidate_disposition --option <adopt|revise|alternative|reject>`
    (`--owner operator` when the answer was prepared). For `decision_review`, run
-   PEV-C and get the disposition on a named candidate.
+   PEV-C on the active candidate and record the disposition without a second
+   `--candidate` unless it is the active one; a non-candidate run records `none`.
 3. Write `deliverables/FINAL.md` with these sections:
    one-minute summary; decision question; BP basis and fragile assumptions;
    scenario table; D-IDs; panel consensus/dissent; red-team findings;

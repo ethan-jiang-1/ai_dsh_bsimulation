@@ -47,6 +47,13 @@ The `authorize` gate compares that row to the current digest. At `reviewed`, the
 H1 route is a `review_route` row (`finalize`, `candidates`, or `stop`); `stop`
 keeps the run at `reviewed`.
 
+Evidence currency: ASSESSMENT and the active candidate `PLAN.md` carry
+`source_iteration` and `source_basis_digest`; PEV-A carries the same, PEV-C
+carries `source_iteration` and `plan_digest`. The PEV gate checks `pev/a` plus
+only the active candidate lane; a non-active lane is superseded. `candidate_selection`
+needs the candidate directory; a `decision_review` disposition applies to the
+active candidate, and a non-candidate run records `none`.
+
 One run answers one question. A new decision question or a corrected BP is a new
 run (`bsim init`), not an edit of an existing bundle. The flat model is
 deliberate (D20); T-006 is the re-open condition for a project baseline. A

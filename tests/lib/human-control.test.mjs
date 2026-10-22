@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
-import { bsim, initViaCli, seedReviewed, writeBasis, writeFrame } from '../helpers/run.mjs';
+import { bsim, initViaCli, seedReviewed, syncEvidenceHeaders, writeBasis, writeFrame } from '../helpers/run.mjs';
 
 function decisions(runDir) {
   return fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8');
@@ -74,6 +74,7 @@ test('the review gate requires a non-stop route at reviewed', () => {
     const result = bsim(['advance', runDir, '--to', phase]);
     assert.equal(result.status, 0, `${phase}: ${result.stderr}`);
   }
+  syncEvidenceHeaders(runDir);
   assert.equal(bsim(['advance', runDir, '--to', 'reviewed']).status, 0);
   assert.equal(runGate(runDir, 'review').ok, false);
 
@@ -93,6 +94,7 @@ test('candidates is decision_review-only', () => {
   assert.equal(bsim(['advance', quick, '--to', 'basis']).status, 0);
   assert.equal(bsim(['decide', quick, '--type', 'basis_authorize', '--option', 'approve', '--digest', basisDigest(quick), '--owner', 'operator']).status, 0);
   assert.equal(bsim(['advance', quick, '--to', 'simulated']).status, 0);
+  syncEvidenceHeaders(quick);
   assert.equal(bsim(['advance', quick, '--to', 'reviewed']).status, 0);
   assert.equal(bsim(['decide', quick, '--type', 'review_route', '--option', 'candidates', '--owner', 'operator']).status, 0);
   const blocked = bsim(['advance', quick, '--to', 'candidates']);

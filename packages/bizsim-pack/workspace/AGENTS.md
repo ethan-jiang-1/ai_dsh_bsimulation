@@ -74,6 +74,10 @@ gaps become assumptions, branches, or backlog.
 - `frame_run`, `basis_authorize`, and `review_route` have finite options and
   fixed phases. `basis_authorize approve` needs the digest printed by
   `./bin/bsim digest <run>`. An unknown option or a wrong phase writes no row.
+- `candidate_selection` is `select|build_alternatives|revise` at `reviewed`;
+  `select` needs a `candidates/<id>/` directory. `candidate_disposition` is
+  `adopt|revise|alternative|reject`; a `decision_review` disposition applies to
+  `active_candidate`, and a non-candidate run records `none`.
 - The BP digest is frozen at `framed`; the Basis digest is frozen before
   `simulated`.
 - One run answers one question. A new decision question or a corrected BP is a
@@ -92,6 +96,9 @@ gaps become assumptions, branches, or backlog.
   `## Sources` and `## Coverage` tables. A `restricted` source blocks web for
   the whole run; a `secret` source must not enter the bundle.
 - No default numbers; a missing input is a visible gap.
+- ASSESSMENT and the active candidate `PLAN.md` name `source_iteration`
+  and `source_basis_digest`; PEV-A names the same, PEV-C names `plan_digest`.
+  The PEV gate checks only `active_candidate`; a non-active lane is superseded.
 - Panel verdicts are evidence, not a vote. Preserve dissent.
 - Validator does not read `EXECUTE.md` reasoning.
 

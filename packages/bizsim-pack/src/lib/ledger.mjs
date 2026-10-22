@@ -40,6 +40,8 @@ const DECISION_OPTIONS = {
   frame_run: ['confirm', 'revise', 'stop'],
   basis_authorize: ['approve', 'revise', 'stop'],
   review_route: ['finalize', 'candidates', 'stop'],
+  candidate_selection: ['select', 'build_alternatives', 'revise'],
+  candidate_disposition: ['adopt', 'revise', 'alternative', 'reject'],
 };
 
 /** Types that may only be recorded at a named phase (the row's node). */
@@ -47,6 +49,7 @@ const DECISION_PHASES = {
   frame_run: ['intake'],
   basis_authorize: ['basis'],
   review_route: ['reviewed'],
+  candidate_selection: ['reviewed'],
   candidate_disposition: ['reviewed', 'validated'],
 };
 
@@ -112,8 +115,34 @@ export function appendDecision(runDir, { type, option, candidate = 'none', note 
     if (allowed && !allowed.includes(state.phase)) {
       throw new Error(`${type} is recorded at ${allowed.join(' or ')} (current: ${state.phase})`);
     }
+    let effectiveCandidate = candidate;
+    if (type === 'candidate_selection') {
+      if (option === 'select' && candidate === 'none') {
+        throw new Error('candidate_selection select requires --candidate <id>');
+      }
+      if (candidate !== 'none') {
+        if (!/^[A-Za-z0-9._-]+$/.test(candidate)) throw new Error(`invalid candidate id: ${candidate}`);
+        const dir = path.join(runDir, 'candidates', candidate);
+        if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+          throw new Error(`candidate ${candidate} has no candidates/${candidate}/ directory`);
+        }
+      }
+    }
+    if (type === 'candidate_disposition') {
+      if (state.run_type === 'decision_review') {
+        if (!state.active_candidate) throw new Error('candidate_disposition requires an active candidate');
+        if (candidate !== 'none' && candidate !== state.active_candidate) {
+          throw new Error(`candidate_disposition candidate ${candidate} is not the active candidate ${state.active_candidate}`);
+        }
+        effectiveCandidate = candidate === 'none' ? state.active_candidate : candidate;
+      } else if (candidate !== 'none') {
+        throw new Error(`candidate_disposition on ${state.run_type} must not name a candidate`);
+      } else {
+        effectiveCandidate = 'none';
+      }
+    }
     const id = nextDecisionId(runDir);
-    const row = `| ${id} | ${cell(type)} | ${state.phase} | ${cell(option)} | ${cell(candidate)} | ${ownerColumn} | confirmed | ${cell(noteText)} |\n`;
+    const row = `| ${id} | ${cell(type)} | ${state.phase} | ${cell(option)} | ${cell(effectiveCandidate)} | ${ownerColumn} | confirmed | ${cell(noteText)} |\n`;
     fs.appendFileSync(decisions, row, 'utf8');
     mutateState(runDir, (next) => {
       next.active_decision = id;

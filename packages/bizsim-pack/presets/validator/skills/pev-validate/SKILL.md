@@ -6,10 +6,14 @@ description: Use when the Lead assigns a PEV lane and the validator must check t
 # PEV validation
 
 1. Read `pev/<lane>/iter-<n>/PLAN.md`; enumerate its hooks and output contract.
+   The PLAN carries `source_iteration` and either `source_basis_digest` (PEV-A)
+   or `plan_digest` (PEV-C); copy those values into VALIDATE unchanged.
 2. Read the validated artifact, `basis/`, `scenarios/`, and only the sources
    the PLAN names. Do not read `EXECUTE.md`.
 3. For each hook, record pass/fail and the exact evidence.
 4. Write `pev/<lane>/iter-<n>/VALIDATE.md`:
+   - `source_iteration` and `source_basis_digest` (PEV-A) or `plan_digest`
+     (PEV-C), copied from PLAN;
    - `validation_verdict: pass | fail | human_review_required`;
    - per-hook results;
    - findings: `finding_id`, `severity` (CRITICAL/MAJOR/MINOR), `basis_refs`,

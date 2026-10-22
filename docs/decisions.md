@@ -28,6 +28,7 @@ One line per durable decision. Rationale lives in the linked change design or
 | D19 | The product is brief-only in v1: advisory mode, execution/retro, and non-BP input are non-goals, each with an observable trigger (T-007/T-008/T-009) | 2026-10-23 | `2026-10-22-product-scope-decision`; a second output class needs its own issue, not a hidden mode |
 | D20 | Runs stay flat: one `runs/<slug>` is the complete variable set; a new question or a corrected BP is a new run; no project tree until T-006 fires | 2026-10-23 | `2026-10-22-project-baseline-decision`; portability and one lookup beat a second resolution path |
 | D21 | The H0 authority is `frame/GOAL.md`; `frame_run confirm`, `basis_authorize approve` with the current digest, and `review_route` guard `framed`, `simulated`, and `closed`/`candidates` | 2026-10-23 | `2026-10-22-human-control-gates`; the phase names alone did not enforce the human checkpoints |
+| D22 | Evidence names `source_iteration` and its digest; PEV checks only `active_candidate`; candidate decisions are finite and name a real candidate | 2026-10-23 | `2026-10-22-artifact-iteration-binding`; a stale or unselected lane cannot look current |
 
 ## See also
 

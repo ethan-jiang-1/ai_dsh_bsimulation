@@ -1,5 +1,8 @@
 # PEV-C PLAN — <candidate-id> / iter-<n>
 
+- source_iteration: <n>
+- plan_digest: <64-hex>
+
 ## Candidate
 - candidate:
 - decision question:

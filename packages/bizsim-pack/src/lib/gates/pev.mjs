@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { planDigest } from '../digest.mjs';
 import { exists, read } from '../md.mjs';
 import { readState } from '../state.mjs';
 
@@ -14,56 +15,117 @@ function iterationNumber(name) {
   return match ? Number(match[1]) : null;
 }
 
+function headerValue(text, key) {
+  const match = text.match(new RegExp(`^\\s*-\\s*${key}:\\s*(\\S+)\\s*$`, 'im'));
+  return match?.[1] ?? null;
+}
+
+function checkLaneHeaders(errors, rel, name, iterDir, expected) {
+  for (const file of ['PLAN.md', 'VALIDATE.md']) {
+    const target = path.join(iterDir, file);
+    if (!exists(target)) continue;
+    const text = read(target);
+    for (const [key, value] of Object.entries(expected)) {
+      const actual = headerValue(text, key);
+      if (actual !== value) {
+        errors.push(`${rel}/${name}/${file} ${key} ${actual ?? 'missing'} does not match ${value}`);
+      }
+    }
+  }
+}
+
 export function checkPev(runDir) {
   const errors = [];
   let state = null;
   try {
     state = readState(runDir);
   } catch (error) {
-    // An unreadable state cannot prove the run type or phase; do not skip the
-    // candidate-lane check just because the evidence is broken.
     return { ok: false, errors: [`state: ${error.message}`] };
   }
-  const lanes = [{ rel: 'pev/a', dir: path.join(runDir, 'pev/a') }];
+  const v4 = Number.isInteger(state.run_schema_version) && state.run_schema_version >= 4;
+  const active = state.active_candidate;
+
+  const lanes = [{ rel: 'pev/a', dir: path.join(runDir, 'pev/a'), kind: 'assessment' }];
+  if (active) {
+    lanes.push({
+      rel: `candidates/${active}/pev/c`,
+      dir: path.join(runDir, 'candidates', active, 'pev/c'),
+      kind: 'candidate',
+      candidate: active,
+    });
+  }
+
+  const superseded = [];
   const candidatesRoot = path.join(runDir, 'candidates');
   if (exists(candidatesRoot)) {
     for (const entry of fs.readdirSync(candidatesRoot)) {
-      const candidateDir = path.join(candidatesRoot, entry);
-      if (!fs.statSync(candidateDir).isDirectory()) continue;
-      const lane = path.join(candidateDir, 'pev/c');
-      if (exists(lane)) lanes.push({ rel: `candidates/${entry}/pev/c`, dir: lane });
+      if (entry === active) continue;
+      const lane = path.join(candidatesRoot, entry, 'pev/c');
+      if (exists(lane)) superseded.push(entry);
     }
   }
 
   let inspected = 0;
   let candidateLanes = 0;
-  for (const { rel, dir } of lanes) {
-    if (!exists(dir)) continue;
-    const iters = fs.readdirSync(dir).filter((entry) => entry.startsWith('iter-'));
+  for (const lane of lanes) {
+    if (!exists(lane.dir)) continue;
+    const iters = fs.readdirSync(lane.dir).filter((entry) => entry.startsWith('iter-'));
     if (iters.length === 0) continue;
 
     const parsed = iters.map((name) => ({ name, number: iterationNumber(name) }));
     for (const entry of parsed.filter((entry) => entry.number === null)) {
-      errors.push(`${rel}/${entry.name}: invalid iteration name (expected iter-<number>)`);
+      errors.push(`${lane.rel}/${entry.name}: invalid iteration name (expected iter-<number>)`);
     }
     const valid = parsed.filter((entry) => entry.number !== null).sort((a, b) => a.number - b.number);
     if (valid.length === 0) continue;
 
     inspected += 1;
-    if (rel !== 'pev/a') candidateLanes += 1;
+    if (lane.kind === 'candidate') candidateLanes += 1;
     const newest = valid.at(-1).name;
-    const iter = path.join(dir, newest);
+    const iterDir = path.join(lane.dir, newest);
     for (const file of LANE_FILES) {
-      if (!exists(path.join(iter, file))) errors.push(`missing ${rel}/${newest}/${file}`);
+      if (!exists(path.join(iterDir, file))) errors.push(`missing ${lane.rel}/${newest}/${file}`);
     }
-    const validate = path.join(iter, 'VALIDATE.md');
+    const validate = path.join(iterDir, 'VALIDATE.md');
     if (exists(validate)) {
       const text = read(validate);
       const verdict = text.match(/^\s*validation_verdict:\s*(\S+)\s*$/im)?.[1]?.toLowerCase();
       if (!verdict) {
-        errors.push(`${rel}/${newest}/VALIDATE.md missing validation_verdict`);
+        errors.push(`${lane.rel}/${newest}/VALIDATE.md missing validation_verdict`);
       } else if (verdict !== 'pass') {
-        errors.push(`${rel}/${newest} validation_verdict is ${verdict}, not pass`);
+        errors.push(`${lane.rel}/${newest} validation_verdict is ${verdict}, not pass`);
+      }
+    }
+    if (v4 && state.basis_digest) {
+      if (lane.kind === 'assessment') {
+        checkLaneHeaders(errors, lane.rel, newest, iterDir, {
+          source_iteration: String(state.iteration),
+          source_basis_digest: state.basis_digest ?? 'null',
+        });
+      } else {
+        let digest;
+        try {
+          digest = planDigest(runDir, lane.candidate);
+        } catch (error) {
+          errors.push(`candidates/${lane.candidate}/PLAN.md unavailable: ${error.message}`);
+          continue;
+        }
+        checkLaneHeaders(errors, lane.rel, newest, iterDir, {
+          source_iteration: String(state.iteration),
+          plan_digest: digest,
+        });
+        const plan = path.join(runDir, 'candidates', lane.candidate, 'PLAN.md');
+        if (exists(plan)) {
+          const planText = read(plan);
+          const iteration = headerValue(planText, 'source_iteration');
+          const basis = headerValue(planText, 'source_basis_digest');
+          if (iteration !== String(state.iteration)) {
+            errors.push(`candidates/${lane.candidate}/PLAN.md source_iteration ${iteration ?? 'missing'} does not match ${state.iteration}`);
+          }
+          if (basis !== state.basis_digest) {
+            errors.push(`candidates/${lane.candidate}/PLAN.md source_basis_digest ${basis ?? 'missing'} does not match ${state.basis_digest}`);
+          }
+        }
       }
     }
   }
@@ -75,7 +137,13 @@ export function checkPev(runDir) {
     errors.push('no PEV lane with iter-* (expected PEV-A or PEV-C)');
   }
   if (state?.run_type === 'decision_review' && state.phase === 'candidates' && candidateLanes === 0) {
-    errors.push(`decision_review at candidates needs a candidate PEV-C lane (${CANDIDATE_PEV_PATH})`);
+    errors.push(active
+      ? `decision_review at candidates needs a candidate PEV-C lane (${CANDIDATE_PEV_PATH})`
+      : 'decision_review at candidates needs an active candidate; select one first');
   }
-  return { ok: errors.length === 0, errors };
+  return {
+    ok: errors.length === 0,
+    errors,
+    ...(superseded.length > 0 ? { note: `superseded candidate lanes ignored: ${superseded.join(', ')}` } : {}),
+  };
 }

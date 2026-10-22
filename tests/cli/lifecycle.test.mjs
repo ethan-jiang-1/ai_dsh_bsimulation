@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
-import { advanceViaCli, bsim, initViaCli, writeFinal, writePanel, writePevLane } from '../helpers/run.mjs';
+import { advanceViaCli, bsim, initViaCli, writeCandidate, writeFinal, writePanel, writePevLane } from '../helpers/run.mjs';
 
 function initRun(type) {
   return initViaCli(type, { seed: true });
@@ -41,9 +41,8 @@ test('a compliant decision_review completes candidates, validated, and closed', 
   writePevLane(runDir, 'pev/a', 1, 'pass');
   advance(runDir, ['reviewed']);
 
+  writeCandidate(runDir, 'C1');
   assert.equal(bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1']).status, 0);
-  fs.mkdirSync(path.join(runDir, 'candidates/C1'), { recursive: true });
-  fs.writeFileSync(path.join(runDir, 'candidates/C1/PLAN.md'), '# C1 plan\n\nBuilt on B-001.\n', 'utf8');
   writePevLane(runDir, 'candidates/C1/pev/c', 1, 'pass');
   advance(runDir, ['candidates', 'validated']);
 

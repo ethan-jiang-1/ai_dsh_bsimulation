@@ -1,5 +1,8 @@
 # Assessment
 
+- source_iteration: <n>
+- source_basis_digest: <64-hex>
+
 ## Core conclusion
 
 ## Decision question and boundary

@@ -27,7 +27,7 @@ export const TRANSITIONS = {
 export const RUN_TYPES = ['quick_review', 'stress_test', 'decision_review'];
 
 /** Current run-contract version; bumped when a new required artifact/gate lands. */
-export const RUN_SCHEMA_VERSION = 3;
+export const RUN_SCHEMA_VERSION = 4;
 
 export const STATUSES = [
   'draft_by_agent',

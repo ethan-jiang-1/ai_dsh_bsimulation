@@ -198,6 +198,7 @@ test('pev gate skips an empty pev/a lane and validates a candidate PEV-C lane', 
     fs.writeFileSync(path.join(lane, name), `${name}\n`, 'utf8');
   }
   fs.writeFileSync(path.join(lane, 'VALIDATE.md'), 'validation_verdict: pass\n', 'utf8');
+  mutateState(runDir, (state) => { state.active_candidate = 'C1'; });
   const result = runGate(runDir, 'pev');
   assert.equal(result.ok, true, result.errors.join('; '));
 });
@@ -210,6 +211,7 @@ test('pev gate rejects a newest validation_verdict: fail', () => {
     fs.writeFileSync(path.join(lane, name), `${name}\n`, 'utf8');
   }
   fs.writeFileSync(path.join(lane, 'VALIDATE.md'), 'validation_verdict: fail\n', 'utf8');
+  mutateState(runDir, (state) => { state.active_candidate = 'C1'; });
   const result = runGate(runDir, 'pev');
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /not pass/);

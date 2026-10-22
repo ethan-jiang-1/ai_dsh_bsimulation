@@ -3,7 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
-import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
+import { basisDigest, planDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
 import { latestDecision } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { ROOT, BP } from './paths.mjs';
 
@@ -86,9 +86,24 @@ export function defaultBasisRow(id = 'B-001') {
 }
 
 export function writeAssessment(runDir, rows = [defaultDecisionRow()]) {
+  const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
   fs.writeFileSync(
     path.join(runDir, 'assessment/ASSESSMENT.md'),
-    ['# Assessment', '', '## Core conclusion', '', 'The plan depends on seat pricing holding.', '', '## Human decisions needed', '', 'Approve the base case.', ''].join('\n'),
+    [
+      '# Assessment',
+      '',
+      `- source_iteration: ${state.iteration}`,
+      `- source_basis_digest: ${state.basis_digest ?? 'TBD'}`,
+      '',
+      '## Core conclusion',
+      '',
+      'The plan depends on seat pricing holding.',
+      '',
+      '## Human decisions needed',
+      '',
+      'Approve the base case.',
+      '',
+    ].join('\n'),
     'utf8',
   );
   const header = ['| D-ID | claim / judgment | basis_refs | evidence_refs | confidence | impact | review_status | plan_effect |', '|---|---|---|---|---|---|---|---|'];
@@ -195,10 +210,99 @@ export function writePanel(runDir, verdicts = [0, 1, 2]) {
 export function writePevLane(runDir, laneRel, iteration, verdict) {
   const lane = path.join(runDir, laneRel, `iter-${iteration}`);
   fs.mkdirSync(lane, { recursive: true });
+  const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+  const candidate = laneRel.startsWith('candidates/');
+  const headers = candidate
+    ? `- source_iteration: ${state.iteration}\n- plan_digest: TBD`
+    : `- source_iteration: ${state.iteration}\n- source_basis_digest: ${state.basis_digest ?? 'TBD'}`;
   for (const name of ['PLAN.md', 'EXECUTE.md', 'DISPOSITION.md']) {
-    fs.writeFileSync(path.join(lane, name), `# ${name}\n`, 'utf8');
+    fs.writeFileSync(path.join(lane, name), name === 'PLAN.md' ? `# PLAN\n\n${headers}\n` : `# ${name}\n`, 'utf8');
   }
-  fs.writeFileSync(path.join(lane, 'VALIDATE.md'), `validation_verdict: ${verdict}\n`, 'utf8');
+  fs.writeFileSync(path.join(lane, 'VALIDATE.md'), `# VALIDATE\n\n${headers}\n\nvalidation_verdict: ${verdict}\n`, 'utf8');
+}
+
+function setHeader(text, key, value) {
+  const pattern = new RegExp(`^\\s*-\\s*${key}:.*$`, 'im');
+  if (pattern.test(text)) return text.replace(pattern, `- ${key}: ${value}`);
+  const lines = text.split('\n');
+  lines.splice(1, 0, '', `- ${key}: ${value}`);
+  return lines.join('\n');
+}
+
+/** Put the current iteration/digests into the evidence the gates inspect. */
+export function syncEvidenceHeaders(runDir) {
+  const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+  const iteration = String(state.iteration ?? 0);
+  const basis = state.basis_digest ?? 'null';
+  const assessment = path.join(runDir, 'assessment/ASSESSMENT.md');
+  if (fs.existsSync(assessment)) {
+    let text = fs.readFileSync(assessment, 'utf8');
+    text = setHeader(text, 'source_iteration', iteration);
+    text = setHeader(text, 'source_basis_digest', basis);
+    fs.writeFileSync(assessment, text, 'utf8');
+  }
+  const pevA = path.join(runDir, 'pev/a');
+  if (fs.existsSync(pevA)) {
+    for (const entry of fs.readdirSync(pevA).filter((name) => name.startsWith('iter-'))) {
+      for (const file of ['PLAN.md', 'VALIDATE.md']) {
+        const target = path.join(pevA, entry, file);
+        if (!fs.existsSync(target)) continue;
+        let text = fs.readFileSync(target, 'utf8');
+        text = setHeader(text, 'source_iteration', iteration);
+        text = setHeader(text, 'source_basis_digest', basis);
+        fs.writeFileSync(target, text, 'utf8');
+      }
+    }
+  }
+  const active = state.active_candidate;
+  if (!active) return;
+  const plan = path.join(runDir, 'candidates', active, 'PLAN.md');
+  if (fs.existsSync(plan)) {
+    let text = fs.readFileSync(plan, 'utf8');
+    text = setHeader(text, 'source_iteration', iteration);
+    text = setHeader(text, 'source_basis_digest', basis);
+    fs.writeFileSync(plan, text, 'utf8');
+  }
+  const lane = path.join(runDir, 'candidates', active, 'pev/c');
+  if (!fs.existsSync(lane) || !fs.existsSync(plan)) return;
+  const digest = planDigest(runDir, active);
+  for (const entry of fs.readdirSync(lane).filter((name) => name.startsWith('iter-'))) {
+    for (const file of ['PLAN.md', 'VALIDATE.md']) {
+      const target = path.join(lane, entry, file);
+      if (!fs.existsSync(target)) continue;
+      let text = fs.readFileSync(target, 'utf8');
+      text = setHeader(text, 'source_iteration', iteration);
+      text = setHeader(text, 'plan_digest', digest);
+      fs.writeFileSync(target, text, 'utf8');
+    }
+  }
+}
+
+/** A candidate directory with a PLAN carrying the current evidence headers. */
+export function writeCandidate(runDir, id = 'C1') {
+  const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+  const dir = path.join(runDir, 'candidates', id);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'PLAN.md'),
+    [
+      `# Candidate ${id}`,
+      '',
+      `- source_iteration: ${state.iteration}`,
+      `- source_basis_digest: ${state.basis_digest ?? 'TBD'}`,
+      '',
+      '## Plan At A Glance',
+      '',
+      '| item | statement | linked D-ID or assumption |',
+      '|---|---|---|',
+      '| goal | test candidate | B-001 |',
+      '',
+      'Built on B-001.',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  return dir;
 }
 
 /** Everything a `reviewed` advance needs: Basis, assessment row, scenarios. */
@@ -310,6 +414,7 @@ export function advanceViaCli(runDir, phases) {
         if (result.status !== 0) throw new Error(`review_route: ${result.stderr}`);
       }
     }
+    syncEvidenceHeaders(runDir);
     const result = bsim(['advance', runDir, '--to', phase]);
     if (result.status !== 0) throw new Error(`${phase}: ${result.stderr}`);
   }

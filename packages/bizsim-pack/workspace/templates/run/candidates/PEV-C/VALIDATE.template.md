@@ -1,5 +1,8 @@
 # PEV-C VALIDATE — <candidate-id> / iter-<n>
 
+- source_iteration: <n>
+- plan_digest: <64-hex>
+
 validation_verdict: pass | fail
 
 ## Hook Results

@@ -181,9 +181,6 @@ test('decide records who supplied the decision', () => {
 test('session link, feedback, trace, and the trace gate are wired', () => {
   const runDir = tempRun();
 
-  bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1']);
-  assert.equal(readState(runDir).active_candidate, 'C1');
-
   const session = bsim(['session', runDir, '--id', 'session-test-1234'], { DSH_HOME: '' });
   assert.equal(session.status, 0);
   assert.equal(readState(runDir).session_id, 'session-test-1234');
