@@ -13,7 +13,8 @@ description: Use when the Basis is ready and the Lead must assemble the Agent Te
 2. Spawn teammates for analyst/critic. Put the methodology file and output path
    in every spawn brief. They inherit the Lead composition; do not assume a
    domain preset.
-3. Analyst produces `work/<lens>.md`. Critic produces `work/red-team.md`.
+3. Analyst produces `work/<lens>.md` (copy `work/<lens>.template.md`). Critic
+   produces `work/red-team.md` (copy `work/red-team.template.md`).
 4. Run PEV-A:
    - Planner writes `pev/a/iter-1/PLAN.md` with hooks.
    - Executor writes `EXECUTE.md` only to plan.

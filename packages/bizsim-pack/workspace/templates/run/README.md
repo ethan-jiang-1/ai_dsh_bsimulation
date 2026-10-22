@@ -12,7 +12,7 @@
 | `input/BP.md` | BP copy; hash recorded in state |
 | `basis/` | B-* ledger and machine view |
 | `scenarios/` | driver tree and scenario matrix |
-| `work/` | analyst and red-team outputs |
+| `work/` | lens scaffolds (`*.template.md`); the analyst copies one to `work/<lens>.md` |
 | `panel/` | rubric, frozen brief, `verdict.template.json`, verdicts, chair synthesis |
 | `pev/a/` | PEV-A lane: `PLAN/EXECUTE/VALIDATE/DISPOSITION` templates |
 | `assessment/` | ASSESSMENT and D-* register |
@@ -24,6 +24,13 @@
 | `logs/` | check log |
 | `journal.md` | append-only run diary |
 | `TRACE.md` | derived projection, only with `bsim trace --write` |
+
+## Naming
+
+- A plain `<artifact>.md` is a schema instance the structure gate expects.
+- `<artifact>.template.md` (or `.template.json`, `.example.json`) is a scaffold
+  you copy when the phase needs it. A template is never an output: do not cite
+  it as evidence or leave it in place of the real artifact.
 
 Do not add a `FINAL.md` to this template; `checkStructure` fails if a non-closed
 run has one.

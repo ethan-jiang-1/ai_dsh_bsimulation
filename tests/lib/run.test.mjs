@@ -27,6 +27,8 @@ test('init creates a structurally valid run', () => {
   assert.equal(fs.existsSync(path.join(runDir, 'NODES.md')), true);
   assert.equal(fs.existsSync(path.join(runDir, 'bin/bsim')), true);
   assert.equal(fs.statSync(path.join(runDir, 'bin/bsim')).mode & 0o111, 0o111);
+  assert.equal(fs.existsSync(path.join(runDir, 'work/market.template.md')), true);
+  assert.equal(fs.existsSync(path.join(runDir, 'work/market.md')), false);
 });
 
 test('basis and assessment templates pass their gates', () => {
