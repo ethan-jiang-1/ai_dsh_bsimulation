@@ -53,17 +53,33 @@ Examples:
 - `controlled observation` — a real UI/model/probe run; not a regression gate.
 - `human review` — a named human accepts the judgment.
 
-`bsim check --gate trace` proves the session link resolves, the log contains
-`agentPreset: lead`, the BizSim persona, the Lead tool face (`ask_user_question`,
-`present`, `spawn_teammate`), an assistant message, and a `turn/end`. It does not
-prove answer quality or that the feedback is true.
+`bsim check --gate trace` proves the session link resolves, the log's
+`session.cwd` is this run directory, the log contains `agentPreset: lead`, the
+BizSim persona, the Lead tool face (`ask_user_question`, `present`,
+`spawn_teammate`), an assistant message, and a `turn/end`. A log bound to another
+workspace fails: one session belongs to one run. It does not prove answer quality
+or that the feedback is true.
+
+`bsim trace` prints a derived summary and an **execution-symptoms** block read
+from the same log: events, skipped lines, turns/steps, tool errors, LLM retries,
+aborted turns, permission events, and team members. `bsim trace --json` returns
+the same facts as an object for a script. Symptoms are evidence of what happened,
+not a verdict.
 
 ## Known gaps
 
 - No session cockpit yet; live observation is the DSH Web UI,
-  `probes/session/` (headless turn + raw trace), and
-  `probes/cdp/page-probe.mjs` (real page render + screenshot).
-- No snapshot replay yet; controlled observations are recorded as research
-  notes, not frozen fixtures.
+  `probes/e2e/session.mjs` (start GUI + Chrome, drive a turn, screenshot the
+  completed answer), `probes/session/` (headless turn + raw trace), and
+  `probes/cdp/page-probe.mjs` (static page render + screenshot).
+- No session replay yet; page evidence is a PNG plus the probe's JSON report
+  under `runtime/e2e/`. Freeze it into `snapshots/visual/` only when the page
+  contract changes; a fresh run is not a regression fixture.
 - `bsim trace` is a summary, not an event replay. The session log is the replay
   source.
+
+## See also
+
+- Phase and state writes: [50-run-state](50-run-state.md)
+- The page probe: [e2e probe](../../probes/e2e/README.md)
+- Acceptance faces: [evaluation](../evaluation.md)

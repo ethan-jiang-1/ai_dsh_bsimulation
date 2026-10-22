@@ -16,7 +16,7 @@ intake -> framed -> basis -> simulated -> reviewed -> closed
 | `framed` | H0 confirmed question/type/scope | H0 |
 | `basis` | B-* ledger and gaps | no |
 | `simulated` | analysis + red team + panel + PEV-A | no |
-| `reviewed` | H1 reviewed the assessment | H1 |
+| `reviewed` | H1 reviewed the assessment; FINAL may be written from here | H1 |
 | `candidates` | optional candidate plans | no |
 | `validated` | PEV-C complete | no |
 | `closed` | FINAL written, presented, and published | H2 |
@@ -62,16 +62,18 @@ not self-declare a block or a supersession.
 ```sh
 bsim init <runDir> --bp <path> --type <type>
 bsim status <runDir>
-bsim check <runDir> --gate <structure|basis|assessment|scenario|panel|pev|final|trace|all|full>
+bsim check <runDir> --gate <structure|basis|assessment|scenario|panel|pev|final|trace|all|full>   # required
 bsim advance <runDir> --to <phase>
 bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...> [--owner human|operator]
 bsim session <runDir> --id <sessionId>
 bsim feedback <runDir> --text <text> [--source human|system] [--disposition ...]
-bsim trace <runDir> [--write]
+bsim trace <runDir> [--write] [--json]
 bsim publish <runDir>
 ```
 
-`check` is read-only. `advance` validates the transition and rewrites
+`--gate` is required. `all` and `full` evaluate every gate (a maximal audit), not
+the phase set; a `quick_review` therefore reports `panel` and `trace` as not met
+by design. `check` is read-only. `advance` validates the transition and rewrites
 `state.json` atomically + `CURRENT.md`. `decide` appends a decision row with its
 owner. `publish` verifies FINAL + the session log's `deliverables/presented`
 record, then marks `accepted_working_view`; a failure leaves status unchanged and
@@ -94,6 +96,7 @@ the `pev` gate; its roster has no PEV-C lane.
 
 ## Invariants
 
+- FINAL may exist from `reviewed` onward and requires a `candidate_disposition` row; it is published only after `present`.
 - BP digest is frozen at `framed`.
 - Basis digest is frozen before `simulated`.
 - No phase skips; no `reviewed -> validated`.
@@ -104,3 +107,8 @@ the `pev` gate; its roster has no PEV-C lane.
 - Agent never hand-edits `state.json`.
 - `advance -> simulated` computes `basis_digest` from `basis/BASIS.md` + `basis/basis.json`; later material changes require a rerun.
 - The DSH session log is the raw trace; `human/FEEDBACK.md` is curated feedback; `TRACE.md` is derived.
+
+## See also
+
+- The normative protocol: [run-protocol spec](../../openspec/specs/run-protocol/spec.md)
+- The run-facing projection: [NODES](../../packages/bizsim-pack/workspace/NODES.md)

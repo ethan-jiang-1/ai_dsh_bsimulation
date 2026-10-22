@@ -16,3 +16,9 @@ One line per durable decision. Rationale lives in the linked change design or
 | D9 | One issue maps to the fewest OpenSpec changes (0/1/N); capability/landing boundaries decide, not files/tasks | 2026-10-22 | `backlog-change-cardinality`; Change map + Decomposition |
 | D10 | Dev/agent runs use isolated `DSH_HOME=runtime/harness-home`; global `~/.dsh` and `3080` are read-only | 2026-10-22 | isolation contract + `dev-isolation` gate; no global installs/writes |
 | D11 | Headless H0 answers come only from a run-scoped `human/ANSWERS.json`; H1/H2 stay human | 2026-10-22 | `headless-hitl-answerer`; fail-closed, intake/framed only |
+| D12 | FINAL is gated on the H2 `candidate_disposition` row, not on a phase; it may exist from `reviewed` | 2026-10-22 | `acceptance-satisfiable`; a phase-only rule could not express a `quick_review` close |
+
+## See also
+
+- Where each decision's reasoning lives: [60-intent-carriers](design/60-intent-carriers.md)
+- Archived change records: [changes/archive](../openspec/changes/archive/README.md)

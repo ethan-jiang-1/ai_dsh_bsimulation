@@ -71,8 +71,14 @@ averages verdicts.
 
 The final brief has: one-minute summary, decision question, BP basis and fragile
 assumptions, scenario table, D-IDs, panel consensus/dissent, red-team findings,
-risks/triggers, 90-day actions, evidence map, human decision record.
+risks/triggers, 90-day actions, evidence map, human decision record, open gaps.
 
 A good brief answers three questions: what does the conclusion depend on; what
 happens if the key assumption is wrong; what signal says stop/change/double
 down.
+
+## See also
+
+- Basis contract: [simulation-basis spec](../../openspec/specs/simulation-basis/spec.md)
+- Scenario contract: [scenario-model spec](../../openspec/specs/scenario-model/spec.md)
+- Brief contract: [decision-brief spec](../../openspec/specs/decision-brief/spec.md)

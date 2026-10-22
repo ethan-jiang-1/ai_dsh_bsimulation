@@ -61,9 +61,10 @@ gaps become assumptions, branches, or backlog.
   default); an operator-supplied answer uses `--owner operator`.
 - The BP digest is frozen at `framed`; the Basis digest is frozen before
   `simulated`.
-- `FINAL.md` exists only in `closed` and only after a human decision.
-  `./bin/bsim publish` then verifies the session log's `deliverables/presented`
-  record for FINAL; call `present` before publish.
+- Write `FINAL.md` after the H2 `candidate_disposition` decision and before
+  `advance --to closed`; the structure gate rejects it earlier and the final gate
+  rejects it at `closed`. `./bin/bsim publish` then verifies the session log's
+  `deliverables/presented` record for FINAL; call `present` before publish.
 
 ## Evidence rules
 
@@ -103,10 +104,17 @@ The run-local CLI is `./bin/bsim`; `bsim` in prose below is shorthand for it.
 ```sh
 ./bin/bsim status <this-dir>
 ./bin/bsim check <this-dir> --gate <structure|basis|assessment|scenario|panel|pev|final|trace|all|full>
+# --gate is required; `all` and `full` evaluate every gate, not the phase set.
 ./bin/bsim advance <this-dir> --to <phase>
 ./bin/bsim decide <this-dir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...> [--owner human|operator]
 ./bin/bsim session <this-dir> --id <sessionId>
 ./bin/bsim feedback <this-dir> --text <text>
-./bin/bsim trace <this-dir> [--write]
+./bin/bsim trace <this-dir> [--write] [--json]
 ./bin/bsim publish <this-dir>
 ```
+
+## See also
+
+- Phase I/O: [NODES](NODES.md)
+- Method library: [method-library](method-library.md)
+- Every link in this bundle stays inside the bundle; the run is portable.

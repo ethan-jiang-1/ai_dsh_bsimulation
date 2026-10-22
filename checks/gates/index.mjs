@@ -2,7 +2,7 @@ import { repoRoot } from './lib.mjs';
 import { checkDevIsolation } from './dev-isolation.mjs';
 import { checkDocsLinks } from './docs-links.mjs';
 import { checkHostBoundary } from './host-boundary.mjs';
-import { checkOpenSpecVersion } from './openspec-version.mjs';
+import { checkOpenSpec } from './openspec.mjs';
 import { checkPack } from './pack.mjs';
 import { checkProcess } from './process.mjs';
 import { checkRoot } from './root.mjs';
@@ -19,7 +19,7 @@ export {
   checkDevIsolation,
   checkHostBoundary,
   checkDocsLinks,
-  checkOpenSpecVersion,
+  checkOpenSpec,
 };
 
 export function runAllGates(root = repoRoot()) {
@@ -32,7 +32,7 @@ export function runAllGates(root = repoRoot()) {
     ['dev-isolation', checkDevIsolation],
     ['host-boundary', checkHostBoundary],
     ['docs-links', checkDocsLinks],
-    ['openspec-version', checkOpenSpecVersion],
+    ['openspec', checkOpenSpec],
   ];
   const results = gates.map(([name, fn]) => ({ name, ...fn(root) }));
   const errors = results.flatMap((result) => result.errors.map((error) => `${result.name}: ${error}`));

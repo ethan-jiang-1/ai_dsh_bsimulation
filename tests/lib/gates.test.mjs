@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as gateModule from '../../packages/bizsim-pack/src/lib/check.mjs';
-import { phaseGates, runGates } from '../../packages/bizsim-pack/src/lib/check.mjs';
+import { GATES, phaseGates, runGate, runGates } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 
 const bp = path.resolve('tests/fixtures/bp/sample.md');
@@ -30,4 +30,28 @@ test('runGates evaluates a set and prefixes each failure with its gate', () => {
   assert.equal(result.ok, false);
   assert.equal(result.parts.find((part) => part.name === 'structure').ok, true);
   assert.match(result.errors.join('; '), /^final: /);
+});
+
+test('GATES names every gate plus the two aliases', () => {
+  assert.deepEqual([...GATES].sort(), ['all', 'assessment', 'basis', 'final', 'full', 'panel', 'pev', 'scenario', 'structure', 'trace']);
+});
+
+test('all means every gate, and full is the same set', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-gates-'));
+  const runDir = path.join(root, 'run');
+  initRun({ runDir, bpPath: bp, runType: 'quick_review' });
+  const all = runGate(runDir, 'all');
+  const full = runGate(runDir, 'full');
+  const names = ['assessment', 'basis', 'final', 'panel', 'pev', 'scenario', 'structure', 'trace'];
+  assert.equal(all.ok, false, 'a blank run cannot pass every gate');
+  assert.deepEqual(all.parts.map((part) => part.name).sort(), names);
+  assert.deepEqual(full.parts.map((part) => part.name).sort(), names);
+  assert.equal(all.ok, full.ok);
+});
+
+test('an unknown gate is an error, not a silent pass', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-gates-'));
+  const runDir = path.join(root, 'run');
+  initRun({ runDir, bpPath: bp, runType: 'quick_review' });
+  assert.throws(() => runGate(runDir, 'nope'), /unknown gate/);
 });

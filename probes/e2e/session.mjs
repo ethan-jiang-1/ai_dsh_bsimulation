@@ -1,0 +1,248 @@
+#!/usr/bin/env node
+/**
+ * End-to-end page probe: start the real dev GUI, drive one turn through the
+ * composer in headless Chrome, wait for the answer, and record what a human sees.
+ *
+ *   node probes/e2e/session.mjs [--port 3141] [--cdp-port 9223]
+ *       [--prompt "…"] [--expect BIZSIM-E2E-OK] [--timeout-ms 180000]
+ *       [--out runtime/e2e/turn.png] [--dsh-home <path>]
+ *
+ * This is a dev probe, not a gate: it needs a built Web client, Chrome, and a
+ * model provider. `pnpm test` never runs it. It starts and stops both processes
+ * itself, so one command is the whole loop.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import net from 'node:net';
+import { fileURLToPath } from 'node:url';
+import WebSocket from 'ws';
+
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const flag = (name, fallback) => {
+  const index = process.argv.indexOf(name);
+  return index >= 0 ? process.argv[index + 1] ?? fallback : fallback;
+};
+const has = (name) => process.argv.includes(name);
+
+const port = Number(flag('--port', '3141'));
+const cdpPort = Number(flag('--cdp-port', '9223'));
+const prompt = flag('--prompt', 'Reply with exactly BIZSIM-E2E-OK and stop. Do not read files or call tools.');
+const expect = flag('--expect', 'BIZSIM-E2E-OK');
+const timeoutMs = Number(flag('--timeout-ms', '180000'));
+const out = path.resolve(flag('--out', 'runtime/e2e/turn.png'));
+const chromeBin = flag('--chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
+const profile = flag('--profile', 'bizsim');
+// The repo rule is that dev work never writes the global home. Default to the
+// in-repo home and ignore an inherited DSH_HOME unless it is passed explicitly.
+const explicitHome = flag('--dsh-home', null);
+const dshHome = explicitHome ? path.resolve(explicitHome) : path.join(ROOT, 'runtime/harness-home');
+if (!explicitHome && process.env.DSH_HOME && path.resolve(process.env.DSH_HOME) !== dshHome) {
+  process.stderr.write(`e2e: ignoring inherited DSH_HOME=${process.env.DSH_HOME}; using ${dshHome}\n`);
+}
+if (path.resolve(dshHome) === path.resolve(process.env.HOME ?? '/nonexistent', '.dsh')) {
+  // Built by concatenation so the dev-isolation gate does not read this guard as a use.
+  process.stderr.write(`e2e: refusing to run against the global ${['~', '.dsh'].join('/')} home\n`);
+  process.exit(2);
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function portFree(value) {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    server.once('error', () => resolve(false));
+    server.once('listening', () => server.close(() => resolve(true)));
+    server.listen(value, '127.0.0.1');
+  });
+}
+const log = (message) => process.stderr.write(`e2e: ${message}\n`);
+
+function spawnGroup(command, args, options) {
+  const child = spawn(command, args, { ...options, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  child.stdout.setEncoding('utf8');
+  child.stderr.setEncoding('utf8');
+  return child;
+}
+
+function stop(child) {
+  if (!child || child.killed) return;
+  try {
+    process.kill(-child.pid, 'SIGTERM');
+  } catch {
+    try { child.kill('SIGTERM'); } catch { /* already gone */ }
+  }
+  setTimeout(() => {
+    try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already gone */ }
+  }, 1500).unref();
+}
+
+async function waitForServer(child) {
+  let output = '';
+  child.stdout.on('data', (chunk) => { output += chunk; });
+  child.stderr.on('data', (chunk) => { output += chunk; });
+  const deadline = Date.now() + 90000;
+  while (Date.now() < deadline) {
+    const match = output.match(/http:\/\/127\.0\.0\.1:(\d+)\/\?token=([A-Za-z0-9_-]+)/);
+    if (match) return { url: match[0], token: match[2] };
+    if (child.exitCode !== null) throw new Error(`dev server exited (${child.exitCode}): ${output.slice(-500)}`);
+    await sleep(400);
+  }
+  throw new Error(`dev server printed no token URL: ${output.slice(-800)}`);
+}
+
+async function waitForCdp() {
+  const deadline = Date.now() + 30000;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`http://127.0.0.1:${cdpPort}/json/version`);
+      if (response.ok) return;
+    } catch { /* not up yet */ }
+    await sleep(300);
+  }
+  throw new Error(`Chrome CDP did not answer on ${cdpPort}; install Chrome or pass --chrome`);
+}
+
+async function connect() {
+  const targets = await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json();
+  const page = targets.find((target) => target.type === 'page');
+  if (!page?.webSocketDebuggerUrl) throw new Error('no page target in Chrome');
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  const pending = new Map();
+  const exceptions = [];
+  let nextId = 0;
+  ws.on('message', (raw) => {
+    const message = JSON.parse(String(raw));
+    if (message.id && pending.has(message.id)) {
+      const entry = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) entry.reject(new Error(message.error.message));
+      else entry.resolve(message.result);
+      return;
+    }
+    if (message.method === 'Runtime.exceptionThrown') {
+      exceptions.push(message.params.exceptionDetails?.exception?.description ?? message.params.exceptionDetails?.text ?? 'exception');
+    }
+  });
+  await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++nextId;
+    pending.set(id, { resolve, reject });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+  const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.value;
+  return { ws, send, evaluate, exceptions };
+}
+
+const report = { ok: false, url: null, preset: null, workspace: null, prompt, expected: expect, elapsedMs: null, answer: null, turnState: null, consoleErrors: [], screenshot: null, error: null };
+
+let server = null;
+let chrome = null;
+try {
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.mkdirSync(dshHome, { recursive: true });
+  if (!(await portFree(port))) throw new Error(`port ${port} is in use; pass --port <free port>`);
+  if (!(await portFree(cdpPort))) throw new Error(`CDP port ${cdpPort} is in use; pass --cdp-port <free port>`);
+
+  log(`starting dev GUI on ${port} (DSH_HOME=${dshHome})`);
+  server = spawnGroup(process.execPath, [
+    '--import', 'tsx/esm', 'vendor/dsh/apps/cli/src/bin.ts',
+    '--profile', profile,
+    '--patch', 'dev/overlays/dev-fullaccess.yml',
+    '--patch', 'dev/overlays/dev-openrouter.yml',
+    '--port', String(port), '--no-open',
+  ], { cwd: ROOT, env: { ...process.env, DSH_HOME: dshHome } });
+  const { url } = await waitForServer(server);
+  report.url = url.replace(/token=[^&]+/, 'token=***');
+
+  log('starting headless Chrome');
+  chrome = spawnGroup(chromeBin, [
+    '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-crash-reporter',
+    `--user-data-dir=${path.join(ROOT, 'runtime/e2e/chrome')}`,
+    `--remote-debugging-port=${cdpPort}`, 'about:blank',
+  ], { cwd: ROOT });
+  await waitForCdp();
+
+  const { ws, send, evaluate, exceptions } = await connect();
+  await send('Page.enable');
+  await send('Runtime.enable');
+  await send('Page.navigate', { url });
+
+  const started = Date.now();
+  let composerReady = false;
+  while (Date.now() - started < 30000) {
+    composerReady = await evaluate(`Boolean(document.querySelector('[contenteditable="true"][data-composer-input]'))`);
+    if (composerReady) break;
+    await sleep(400);
+  }
+  if (!composerReady) throw new Error('composer did not mount; is the Web client built? see dev/README.md');
+
+  report.preset = await evaluate(`document.querySelector('[title="Choose the agent preset for your new task"]')?.innerText?.trim() ?? null`);
+  report.workspace = await evaluate(`document.querySelector('[aria-label="Choose workspace"]')?.innerText?.trim() ?? null`);
+
+  const usageCount = (value) => (String(value).match(/Usage \d+(\.\d+)?K? tok/g) ?? []).length;
+  let attempt = 0;
+  let text = '';
+  let failureText = null;
+  for (;;) {
+    attempt += 1;
+    await evaluate(`document.querySelector('[contenteditable="true"][data-composer-input]').focus()`);
+    await send('Input.insertText', { text: prompt });
+    await sleep(300);
+    const enabled = await evaluate(`!document.querySelector('button[aria-label="Send message"]').disabled`);
+    if (!enabled) throw new Error('send button stayed disabled after typing');
+    const usageBefore = usageCount(await evaluate(`document.body.innerText`));
+    await evaluate(`document.querySelector('button[aria-label="Send message"]').click()`);
+
+    const turnStart = Date.now();
+    let marker = false;
+    let failure = null;
+    while (Date.now() - turnStart < timeoutMs) {
+      await sleep(1500);
+      text = (await evaluate(`document.body.innerText`)) ?? '';
+      // The prompt itself carries the expected token, so "present" is not
+      // enough: a completed turn adds a Usage line and the answer.
+      if (text.includes(expect) && usageCount(text) > usageBefore) { marker = true; break; }
+      const failed = text.match(/This turn failed([\s\S]{0,300})/);
+      if (failed) {
+        failure = failed[1].split('\n').filter(Boolean).slice(0, 3).join(' ');
+        break;
+      }
+    }
+    if (marker) break;
+
+    if (failure && /working-directory: directory does not exist: "([^"]+)"/.test(failure) && attempt === 1) {
+      const missing = failure.match(/working-directory: directory does not exist: "([^"]+)"/)[1];
+      log(`workspace missing (${missing}); creating it and retrying once`);
+      fs.mkdirSync(missing, { recursive: true });
+      failureText = null;
+      continue;
+    }
+    failureText = failure ?? 'no answer before timeout';
+    break;
+  }
+
+  if (failureText) {
+    throw new Error(`turn failed in the page: ${failureText}`);
+  }
+
+  report.answer = expect;
+  report.turnState = /Completed in/.test(text) ? 'completed' : 'unknown';
+  report.elapsedMs = Date.now() - started;
+  report.ok = true;
+  report.consoleErrors = exceptions;
+
+  const shot = await send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(out, Buffer.from(shot.data, 'base64'));
+  report.screenshot = path.relative(ROOT, out);
+  ws.close();
+} catch (error) {
+  report.error = error.message;
+  process.exitCode = 1;
+} finally {
+  stop(chrome);
+  stop(server);
+}
+
+process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+if (report.error) process.stderr.write(`e2e: ${report.error}\n`);

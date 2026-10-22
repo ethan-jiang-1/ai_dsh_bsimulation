@@ -27,3 +27,8 @@ terms live in `openspec/config.yaml` and `_backlog/methods/`.
 Package name, preset ids, tool wire names, event names, and slot names are
 **identity**: decide once. Display names, panel titles, and UI copy are **skin**:
 change freely.
+
+## See also
+
+- Vocabulary boundaries: [CONTEXT-MAP](../CONTEXT-MAP.md)
+- The method these terms serve: [30-simulation-method](design/30-simulation-method.md)

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { exists, has, read } from '../md.mjs';
 import { basisDigest } from '../digest.mjs';
+import { hasDecisionType } from '../ledger.mjs';
 import { readState, sha256 } from '../state.mjs';
 
 export function checkStructure(runDir) {
@@ -46,8 +47,13 @@ export function checkStructure(runDir) {
       errors.push('CURRENT.md is not derived from state.json (phase mismatch)');
     }
     const final = path.join(runDir, 'deliverables/FINAL.md');
-    if (exists(final) && state.phase !== 'closed') {
-      errors.push('deliverables/FINAL.md exists before closed');
+    if (exists(final)) {
+      const allowed = ['reviewed', 'validated', 'closed'];
+      if (!allowed.includes(state.phase)) {
+        errors.push(`deliverables/FINAL.md exists before reviewed (phase ${state.phase})`);
+      } else if (!hasDecisionType(runDir, 'candidate_disposition')) {
+        errors.push('deliverables/FINAL.md exists without an H2 candidate_disposition decision');
+      }
     }
     const frozenPhases = ['simulated', 'reviewed', 'candidates', 'validated', 'closed'];
     if (frozenPhases.includes(state.phase)) {

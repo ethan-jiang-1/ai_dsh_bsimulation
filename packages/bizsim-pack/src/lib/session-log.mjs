@@ -88,14 +88,22 @@ export function readSessionText(logPath) {
   return Buffer.concat(frames.map(([start, end]) => zlib.zstdDecompressSync(raw.subarray(start, end)))).toString('utf8');
 }
 
+export function readEventsDetailed(logPath) {
+  const events = [];
+  let skipped = 0;
+  for (const line of readSessionText(logPath).split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      events.push(JSON.parse(line));
+    } catch {
+      skipped += 1;
+    }
+  }
+  return { events, skipped };
+}
+
 export function readEvents(logPath) {
-  return readSessionText(logPath)
-    .split('\n')
-    .filter((line) => line.trim())
-    .map((line) => {
-      try { return JSON.parse(line); } catch { return null; }
-    })
-    .filter(Boolean);
+  return readEventsDetailed(logPath).events;
 }
 
 function contentText(value, depth = 0) {
@@ -111,28 +119,43 @@ function contentText(value, depth = 0) {
 }
 
 export function summarizeSessionLog(logPath) {
-  const events = readEvents(logPath);
+  const { events, skipped } = readEventsDetailed(logPath);
+  const counts = { toolErrors: 0, retries: 0, aborted: 0, permissions: 0, turns: 0, steps: 0, teamMembers: 0 };
   const types = [...new Set(events.map((event) => String(event.type ?? event.kind ?? event.event ?? 'unknown')))];
   let tools = [];
   let agentPreset = null;
+  let cwd = null;
   let systemText = '';
   let assistantText = '';
   let turnEnded = false;
   for (const event of events) {
     const type = String(event.type ?? event.kind ?? '');
     const data = event.data ?? {};
-    if (type === 'session' && typeof event.agentPreset === 'string') agentPreset = event.agentPreset;
+    if (type === 'session') {
+      if (typeof event.agentPreset === 'string') agentPreset = event.agentPreset;
+      if (typeof event.cwd === 'string') cwd = event.cwd;
+    }
     if (!tools.length) {
       tools = data.tools ?? data.header?.tools ?? data.request?.tools ?? event.tools ?? event.request?.tools ?? [];
     }
     if (type === 'system/message') systemText += `\n${contentText(data.message ?? data.content)}`;
     if (type === 'assistant/message') assistantText += `\n${contentText(data.message ?? data.content)}`;
     if (/turn\/(end|failed|aborted)/.test(type)) turnEnded = true;
+    if (type === 'tool/result' && data.message?.isError === true) counts.toolErrors += 1;
+    if (type === 'llm/retry') counts.retries += 1;
+    if (type === 'turn/failed' || type === 'turn/aborted') counts.aborted += 1;
+    if (/approval|permission/.test(type)) counts.permissions += 1;
+    if (type === 'turn/end') counts.turns += 1;
+    if (type === 'step/end') counts.steps += 1;
+    if (type === 'team/member') counts.teamMembers += 1;
   }
   return {
     eventCount: events.length,
+    skippedLines: skipped,
+    counts,
     types,
     agentPreset,
+    cwd,
     tools: Array.isArray(tools) ? tools.slice(0, 100) : [],
     systemText: systemText.trim(),
     assistantText: assistantText.trim(),

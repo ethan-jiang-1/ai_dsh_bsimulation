@@ -26,6 +26,11 @@ export function checkTrace(runDir) {
     } else {
       try {
         const summary = summarizeSessionLog(lookup.log);
+        if (summary.cwd && path.resolve(summary.cwd) !== path.resolve(runDir)) {
+          errors.push(
+            `session ${state.session_id} belongs to ${summary.cwd}, not ${path.resolve(runDir)}; link this run to its own session`,
+          );
+        }
         if (summary.agentPreset !== 'lead') {
           errors.push(`session preset ${summary.agentPreset ?? 'missing'}, expected lead`);
         }

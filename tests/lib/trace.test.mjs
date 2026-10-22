@@ -58,3 +58,44 @@ test('trace gate reports a session directory without a log', () => {
   assert.ok(text.includes(dir), text);
   assert.match(text, /no session\.v4\.jsonl/);
 });
+
+function writeSessionLog(home, sessionId, cwd) {
+  const dir = path.join(home, 'sessions', '--group--', sessionId);
+  fs.mkdirSync(dir, { recursive: true });
+  const events = [
+    { type: 'session', id: sessionId, agentPreset: 'lead', cwd },
+    { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: '你是 BizSim 的推演主编（Lead）。' }] } } },
+    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'spawn_teammate' }] } } },
+    { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'OK' }] } } },
+    { type: 'turn/end' },
+  ];
+  fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+}
+
+test('trace gate rejects a session bound to another run directory', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  writeSessionLog(home, 'session-missing-0001', path.join(path.dirname(runDir), 'other-run'));
+  const result = withHome(home, () => runGate(runDir, 'trace'));
+  assert.equal(result.ok, false);
+  const text = result.errors.join('; ');
+  assert.match(text, /belongs to .*other-run/);
+  assert.ok(text.includes(path.resolve(runDir)), text);
+});
+
+test('attachSession refuses a session owned by another workspace', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  writeSessionLog(home, 'session-other-0002', path.join(path.dirname(runDir), 'other-run'));
+  withHome(home, () => {
+    assert.throws(() => attachSession(runDir, 'session-other-0002'), /belongs to .*other-run/);
+  });
+});
+
+test('trace gate accepts a session bound to this run directory', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  writeSessionLog(home, 'session-missing-0001', runDir);
+  const result = withHome(home, () => runGate(runDir, 'trace'));
+  assert.equal(result.ok, true, result.errors.join('; '));
+});

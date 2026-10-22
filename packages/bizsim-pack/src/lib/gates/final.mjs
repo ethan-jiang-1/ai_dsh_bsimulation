@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { exists, has, read } from '../md.mjs';
+import { hasDecisionType } from '../ledger.mjs';
 
 const FINAL_SECTIONS = [
   'One-minute summary',
@@ -25,9 +26,8 @@ export function checkFinal(runDir) {
     if (!has(text, section)) errors.push(`FINAL missing section: ${section}`);
   }
   if (/\b(TBD|TODO)\b/i.test(text)) errors.push('FINAL contains TBD/TODO');
-  const decisions = path.join(runDir, 'decisions/DECISIONS.md');
-  if (!exists(decisions) || !/\|\s*DEC-\d+/.test(read(decisions))) {
-    errors.push('decisions/DECISIONS.md has no human decision row');
+  if (!hasDecisionType(runDir, 'candidate_disposition')) {
+    errors.push('decisions/DECISIONS.md has no candidate_disposition (H2) row');
   }
   return { ok: errors.length === 0, errors };
 }

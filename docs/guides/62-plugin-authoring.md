@@ -42,3 +42,8 @@ dsh plugin --profile <p> add <tarball>                     # release
 ```
 
 Validate on the Web surface; headless bypasses preset composition.
+
+## See also
+
+- The pack manifest: [pack README](../../packages/bizsim-pack/README.md)
+- Dev loop and isolation: [60-dev-loop](60-dev-loop.md), [63-dev-environment](63-dev-environment.md)

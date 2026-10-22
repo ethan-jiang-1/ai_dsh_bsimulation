@@ -1,18 +1,21 @@
 # tests — keyless
 
-`node:test` only. No model, no browser, no child process in the default suite.
+`node:test` only. No model and no browser; the CLI suites spawn `bsim` as a
+child process with a temp run bundle.
 
 | Dir | Role |
 |---|---|
 | `lib/` | pure state/run/check logic |
-| `contracts/` | pack/workspace/process/vendor contracts |
-| `cli.test.mjs` | `bsim init/check/advance` skeleton |
+| `contracts/` | repo gates, framework, authority text, snapshots |
+| `cli/` | end-to-end `bsim` sequences (including init → closed) |
+| `cli.test.mjs` | one test per CLI command or flag |
+| `helpers/` | shared run builder, fixtures, CLI runner |
 | `fixtures/bp/` | sample BP for keyless runs |
 
 Run:
 
 ```sh
-node --test tests/lib/*.test.mjs tests/contracts/*.test.mjs tests/cli.test.mjs
+pnpm test   # node --test tests/lib tests/contracts tests/cli ... (see package.json)
 ```
 
 `pnpm test` uses `tsx` for TypeScript imports later; the current tests are

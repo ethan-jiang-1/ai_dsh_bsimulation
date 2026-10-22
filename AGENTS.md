@@ -25,6 +25,7 @@ dev/                         tracked dev env: env.sh, vendor-build.sh, hooks
 runtime/                     gitignored dev DSH home and smoke residue
 runs/                        gitignored product run bundles
 checks/                      dev gates and audits
+probes/                      live observation (page render, page turn, session log)
 tests/                       keyless tests
 docs/                        current contracts, design, guides
 _backlog/                    issues / bugs / research / methods / triggers (non-authoritative)
@@ -44,8 +45,9 @@ source dev/env.sh            # DSH_HOME=runtime/harness-home; bare dsh is interc
 pnpm dsh --version           # submodule source CLI; full client build is optional
 pnpm verify                  # L0 structure gates
 pnpm test                    # keyless tests
-pnpm bsim --help             # product CLI (init/check/advance/decide/publish/status)
-pnpm dsh --profile bizsim   # run the pinned DSH (Web surface; presets mount there)
+pnpm openspec:check          # openspec validate + change/card shape
+pnpm bsim --help             # product CLI: init/status/check/advance/decide/session/feedback/trace/publish
+pnpm dsh --profile bizsim --port 3132   # dev Web surface; never the default 3080
 
 # Full host/client build (client UI or clean profile install; later round):
 pnpm --dir vendor/dsh install && bash dev/vendor-build.sh

@@ -15,7 +15,6 @@
 
 | basis_id | role | source_ref | value_kind | value | unit | time_scope | materiality | use_mode | status | confidence | route_or_revisit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| B-001 | bp_claim |  | statement |  | not_applicable | not_applicable | scenario_material | base | usable | medium | none |
 
 ## Readiness Summary
 

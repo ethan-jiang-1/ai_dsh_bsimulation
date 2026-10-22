@@ -64,7 +64,7 @@ The Lead did not overwrite any VALIDATE.md.
 `bsim check --gate pev` passes with `validation_verdict: fail`; it checks the
 field's presence, not its value. The run advanced to `simulated` before a human
 accepted the disputed findings. Bug card:
-`_backlog/bugs/2026-10-22-pev-gate-accepts-fail.md`; proposed one change
+`_backlog/_archive/bugs/2026-10-22-pev-gate-accepts-fail.md`; proposed one change
 `pev-gate-requires-pass`.
 
 ## What is not done

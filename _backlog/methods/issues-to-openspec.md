@@ -131,6 +131,15 @@ after the issue is archived.
 
 ## Step 3 — write the change
 
+```sh
+pnpm openspec:new <change-name> --issue <card-id> [--count 1] [--no-spec]
+```
+
+The script renders `openspec/templates/` and writes `.openspec.yaml`. Do not use
+`openspec new change`: it renders the installed package's template, which has no
+`Decomposition`, `Change Focus`, `Approval`, or `Routing`, so its output can
+never pass `pnpm openspec:check`.
+
 ```text
 openspec/changes/<change-name>/
   proposal.md
@@ -139,6 +148,11 @@ openspec/changes/<change-name>/
   design.md
   tasks.md
 ```
+
+`pnpm openspec:check` runs `openspec validate --all --strict` plus the shape
+rules (required proposal sections, filled Decomposition, resolvable
+`source_issue`, a delta or `skip_specs`, Delivery Record and Deviation Register).
+It is part of `pnpm verify`, so a half-written change makes the repo red.
 
 ### proposal.md
 
@@ -249,7 +263,8 @@ openspec archive <change-name> --yes
 ```
 
 Then update the issue's `## 落地关联` with the change name, date, and status,
-and `git mv` the issue to `_backlog/_archive/`.
+and `git mv` the issue to `_backlog/_archive/issues/` (a bug goes to
+`_backlog/_archive/bugs/`). References use the stem, not the path.
 
 ## Stop conditions
 
@@ -271,3 +286,9 @@ Stop and return to the issue when:
 - tasks without a delivery record;
 - archived issue rewritten to look successful;
 - a "plan" directory parallel to changes.
+
+## See also
+
+- Pools and lifecycle: [_backlog README](../README.md)
+- Card templates: [issues](../issues/README.md), [bugs](../bugs/README.md)
+- The rules the change must satisfy: [openspec config](../../openspec/config.yaml)

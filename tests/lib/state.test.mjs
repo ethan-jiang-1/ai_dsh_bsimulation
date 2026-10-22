@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PHASES,
+  STATUSES,
   TRANSITIONS,
   isTransitionAllowed,
-  newState,
   deriveCurrent,
+  newState,
+  validateState,
 } from '../../packages/bizsim-pack/src/lib/state.mjs';
 
 test('phase graph has no accidental skips', () => {
@@ -32,4 +34,13 @@ test('CURRENT is derived from state', () => {
   assert.match(text, /- session_id: none/);
   assert.match(text, /## Next action/);
   assert.match(text, /H0/);
+});
+
+test('validateState rejects a status outside the declared enum', () => {
+  const state = newState({ runId: 'r1', runType: 'quick_review', bpSha256: 'c'.repeat(64) });
+  assert.equal(validateState(state), true);
+  for (const status of STATUSES) {
+    assert.equal(validateState({ ...state, status }), true, status);
+  }
+  assert.throws(() => validateState({ ...state, status: 'agent_confident' }), /invalid status/);
 });

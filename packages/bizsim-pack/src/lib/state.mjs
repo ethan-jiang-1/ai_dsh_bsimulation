@@ -26,6 +26,14 @@ export const TRANSITIONS = {
 
 export const RUN_TYPES = ['quick_review', 'stress_test', 'decision_review'];
 
+export const STATUSES = [
+  'draft_by_agent',
+  'human_review_needed',
+  'accepted_working_view',
+  'blocked',
+  'superseded',
+];
+
 export function nowIso() {
   return new Date().toISOString();
 }
@@ -94,6 +102,7 @@ export function validateState(state) {
   }
   if (!PHASES.includes(state.phase)) throw new Error(`invalid phase: ${state.phase}`);
   if (!RUN_TYPES.includes(state.run_type)) throw new Error(`invalid run_type: ${state.run_type}`);
+  if (!STATUSES.includes(state.status)) throw new Error(`invalid status: ${state.status}`);
   if (!/^[a-f0-9]{64}$/.test(state.bp_sha256)) throw new Error('bp_sha256 must be 64 hex');
   if (!Number.isInteger(state.revision) || state.revision < 0) {
     throw new Error('revision must be a non-negative integer');
@@ -104,20 +113,55 @@ export function validateState(state) {
 export function writeStateAtomic(runDir, state) {
   validateState(state);
   const file = statePath(runDir);
-  const tmp = `${file}.tmp`;
+  const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
   fs.renameSync(tmp, file);
 }
 
+const heldLocks = new Set();
+
+/**
+ * Serialize writers of one run bundle. Re-entrant inside one process, so a
+ * command can take the lock and still call mutateState; cross-process callers
+ * wait for the `.bsim.lock` file to disappear.
+ */
+export function withLock(runDir, fn) {
+  const dir = path.resolve(runDir);
+  if (heldLocks.has(dir)) return fn();
+  const lock = path.join(dir, '.bsim.lock');
+  const deadline = Date.now() + 2000;
+  for (;;) {
+    try {
+      fs.writeFileSync(lock, String(process.pid), { flag: 'wx' });
+      break;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      if (Date.now() > deadline) {
+        throw new Error(`run is locked by another bsim process: ${lock}`);
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    }
+  }
+  heldLocks.add(dir);
+  try {
+    return fn();
+  } finally {
+    heldLocks.delete(dir);
+    fs.rmSync(lock, { force: true });
+  }
+}
+
 export function mutateState(runDir, mutate) {
-  const state = readState(runDir);
-  const next = { ...state };
-  mutate(next);
-  next.updated_at = nowIso();
-  next.revision = state.revision + 1;
-  writeStateAtomic(runDir, next);
-  writeCurrent(runDir, next);
-  return next;
+  return withLock(runDir, () => {
+    const state = readState(runDir);
+    const next = { ...state };
+    mutate(next);
+    next.updated_at = nowIso();
+    next.revision = state.revision + 1;
+    writeStateAtomic(runDir, next);
+    writeCurrent(runDir, next);
+    return next;
+  });
 }
 
 const NEXT_ACTION = {

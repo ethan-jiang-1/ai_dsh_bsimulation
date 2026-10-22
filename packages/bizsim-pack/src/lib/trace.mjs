@@ -1,13 +1,27 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendJournal } from './ledger.mjs';
-import { describeSessionLookup } from './session-log.mjs';
+import { describeSessionLookup, summarizeSessionLog } from './session-log.mjs';
 import { mutateState, readState } from './state.mjs';
 
 /** Link a run bundle to the DSH session that executed it. */
 export function attachSession(runDir, sessionId) {
   if (typeof sessionId !== 'string' || !/^session-[A-Za-z0-9-]+$/.test(sessionId)) {
     throw new Error(`invalid session id: ${sessionId}`);
+  }
+  const lookup = describeSessionLookup(sessionId);
+  if (lookup.log) {
+    let summary = null;
+    try {
+      summary = summarizeSessionLog(lookup.log);
+    } catch (error) {
+      throw new Error(`cannot read ${lookup.log}: ${error.message}`);
+    }
+    if (summary.cwd && path.resolve(summary.cwd) !== path.resolve(runDir)) {
+      throw new Error(
+        `session ${sessionId} belongs to ${summary.cwd}, not ${path.resolve(runDir)}; refusing to link two runs to one session`,
+      );
+    }
   }
   const state = mutateState(runDir, (draft) => {
     draft.session_id = sessionId;
@@ -24,10 +38,37 @@ function tableRows(file, limit = 20) {
     .slice(-limit);
 }
 
-/** Read-only derived trace. The DSH session log is the raw execution trace. */
-export function traceRun(runDir) {
+/** Read-only facts behind the trace: state, the resolved log, its symptoms. */
+export function traceFacts(runDir) {
   const state = readState(runDir);
   const lookup = state.session_id ? describeSessionLookup(state.session_id) : null;
+  let summary = null;
+  let logError = null;
+  if (lookup?.log) {
+    try {
+      summary = summarizeSessionLog(lookup.log);
+    } catch (error) {
+      logError = error.message;
+    }
+  }
+  return {
+    state,
+    lookup,
+    summary: summary && {
+      eventCount: summary.eventCount,
+      skippedLines: summary.skippedLines,
+      counts: summary.counts,
+      agentPreset: summary.agentPreset,
+      cwd: summary.cwd,
+      turnEnded: summary.turnEnded,
+    },
+    logError,
+  };
+}
+
+/** Read-only derived trace. The DSH session log is the raw execution trace. */
+export function traceRun(runDir) {
+  const { state, lookup, summary, logError } = traceFacts(runDir);
   const logLine = !state.session_id
     ? 'not linked'
     : !lookup.home
@@ -48,6 +89,26 @@ export function traceRun(runDir) {
     `- session log: ${logLine}`,
     `- FINAL: ${fs.existsSync(final) ? 'present' : 'absent'}`,
     '',
+    '## Execution symptoms (session log)',
+    '',
+    ...(logError
+      ? [`session log unreadable: ${logError}`, '']
+      : summary
+        ? [
+            `- events: ${summary.eventCount} (skipped lines: ${summary.skippedLines})`,
+            `- turns/steps: ${summary.counts.turns}/${summary.counts.steps}`,
+            `- tool errors: ${summary.counts.toolErrors}`,
+            `- llm retries: ${summary.counts.retries}`,
+            `- aborted turns: ${summary.counts.aborted}`,
+            `- permission events: ${summary.counts.permissions}`,
+            `- team members: ${summary.counts.teamMembers}`,
+            '',
+            summary.counts.toolErrors + summary.counts.aborted > 0
+              ? '> A symptom count is non-zero: read the raw log before trusting a green phase.'
+              : '> No tool error or aborted turn recorded.',
+            '',
+          ]
+        : ['no session log linked; symptoms unavailable', '']),
     '## Human decisions',
     '',
     ...tableRows(path.join(runDir, 'decisions/DECISIONS.md'), 20),

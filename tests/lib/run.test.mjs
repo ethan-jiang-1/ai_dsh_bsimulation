@@ -7,14 +7,10 @@ import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { mutateState, readState, writeCurrent } from '../../packages/bizsim-pack/src/lib/state.mjs';
-
-const bp = path.resolve('tests/fixtures/bp/sample.md');
+import { BP as bp, freshRun as makeRun, writeAssessment, writeBasis, writePevLane } from '../helpers/run.mjs';
 
 function freshRun(type = 'stress_test') {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-'));
-  const runDir = path.join(root, 'run');
-  initRun({ runDir, bpPath: bp, runType: type });
-  return runDir;
+  return makeRun({ type });
 }
 
 test('init creates a structurally valid run', () => {
@@ -31,8 +27,20 @@ test('init creates a structurally valid run', () => {
   assert.equal(fs.existsSync(path.join(runDir, 'work/market.md')), false);
 });
 
-test('basis and assessment templates pass their gates', () => {
+test('blank basis and assessment templates fail their gates', () => {
   const runDir = freshRun();
+  const basis = runGate(runDir, 'basis');
+  const assessment = runGate(runDir, 'assessment');
+  assert.equal(basis.ok, false, 'an untouched Basis scaffold must not pass');
+  assert.match(basis.errors.join('; '), /source_ref|B-\* row/i);
+  assert.equal(assessment.ok, false, 'an untouched assessment scaffold must not pass');
+  assert.match(assessment.errors.join('; '), /claim|D-\* row/i);
+});
+
+test('a filled Basis and a real D-* claim pass their gates', () => {
+  const runDir = freshRun();
+  writeBasis(runDir);
+  writeAssessment(runDir);
   assert.equal(runGate(runDir, 'basis').ok, true, runGate(runDir, 'basis').errors.join('; '));
   assert.equal(runGate(runDir, 'assessment').ok, true, runGate(runDir, 'assessment').errors.join('; '));
 });
@@ -82,6 +90,35 @@ test('pev gate fails when no lane has an iteration', () => {
   const runDir = freshRun();
   const result = runGate(runDir, 'pev');
   assert.equal(result.ok, false);
+});
+
+test('pev gate reads iterations numerically, not lexicographically', () => {
+  const runDir = freshRun();
+  writePevLane(runDir, 'pev/a', 2, 'pass');
+  writePevLane(runDir, 'pev/a', 10, 'fail');
+  const result = runGate(runDir, 'pev');
+  assert.equal(result.ok, false, 'iter-10 must win over iter-2');
+  assert.match(result.errors.join('; '), /iter-10/);
+});
+
+test('pev gate rejects an iteration name without a number', () => {
+  const runDir = freshRun();
+  writePevLane(runDir, 'pev/a', 'one', 'pass');
+  const result = runGate(runDir, 'pev');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /invalid iteration|iter-one/i);
+});
+
+test('decision_review at candidates needs a candidate PEV-C lane', () => {
+  const runDir = freshRun('decision_review');
+  writePevLane(runDir, 'pev/a', 1, 'pass');
+  mutateState(runDir, (state) => {
+    state.phase = 'candidates';
+  });
+  writeCurrent(runDir, readState(runDir));
+  const result = runGate(runDir, 'pev');
+  assert.equal(result.ok, false, 'PEV-A alone must not satisfy the validated step');
+  assert.match(result.errors.join('; '), /candidate|PEV-C/i);
 });
 
 

@@ -16,3 +16,7 @@ Frozen evidence of what the real page rendered, not a regression gate.
 
 Refresh a visual snapshot only when the page contract changes, not to make a
 test pass.
+
+For a screenshot of a **completed turn**, use `probes/e2e/session.mjs`; it writes
+`runtime/e2e/turn.png` plus a JSON report and does not touch this directory. Copy
+a result here only when freezing new page evidence.

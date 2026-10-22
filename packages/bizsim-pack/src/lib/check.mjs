@@ -7,8 +7,6 @@ import { checkScenario } from './gates/scenario.mjs';
 import { checkStructure } from './gates/structure.mjs';
 import { checkTrace } from './gates/trace.mjs';
 
-export const GATES = ['structure', 'basis', 'assessment', 'scenario', 'panel', 'pev', 'final', 'trace', 'all', 'full'];
-
 const CHECKS = {
   structure: checkStructure,
   basis: checkBasis,
@@ -19,6 +17,11 @@ const CHECKS = {
   final: checkFinal,
   trace: checkTrace,
 };
+
+/** Every gate, in reporting order. `all` and `full` are one alias pair. */
+const GATE_NAMES = Object.keys(CHECKS);
+
+export const GATES = [...GATE_NAMES, 'all', 'full'];
 
 const PANEL_RUN_TYPES = ['stress_test', 'decision_review'];
 
@@ -42,6 +45,15 @@ export function phaseGates(runType, target) {
   return gates;
 }
 
+function evaluate(runDir, names) {
+  const parts = names.map((name) => ({ name, ...CHECKS[name](runDir) }));
+  return {
+    ok: parts.every((part) => part.ok),
+    errors: parts.flatMap((part) => part.errors.map((error) => `${part.name}: ${error}`)),
+    parts,
+  };
+}
+
 /** Evaluate a gate set; every error names the gate that produced it. */
 export function runGates(runDir, gates) {
   const parts = gates.map((name) => ({ name, ...runGate(runDir, name) }));
@@ -53,14 +65,8 @@ export function runGates(runDir, gates) {
 }
 
 export function runGate(runDir, gate) {
-  if (gate === 'all') {
-    const names = ['structure', 'basis', 'assessment'];
-    const parts = names.map((name) => ({ name, ...CHECKS[name](runDir) }));
-    return { gate, ok: parts.every((part) => part.ok), errors: parts.flatMap((part) => part.errors.map((error) => `${part.name}: ${error}`)) };
-  }
-  if (gate === 'full') {
-    const parts = Object.keys(CHECKS).map((name) => ({ name, ...CHECKS[name](runDir) }));
-    return { gate, ok: parts.every((part) => part.ok), errors: parts.flatMap((part) => part.errors.map((error) => `${part.name}: ${error}`)) };
+  if (gate === 'all' || gate === 'full') {
+    return { gate, ...evaluate(runDir, GATE_NAMES) };
   }
   if (!CHECKS[gate]) throw new Error(`unknown gate: ${gate}`);
   return { gate, ...CHECKS[gate](runDir) };

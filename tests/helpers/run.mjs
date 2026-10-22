@@ -1,0 +1,152 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+
+export const ROOT = path.resolve(new URL('../..', import.meta.url).pathname);
+export const BP = path.join(ROOT, 'tests/fixtures/bp/sample.md');
+export const CLI = path.join(ROOT, 'packages/bizsim-pack/scripts/bsim/cli.mjs');
+
+/** Fresh run bundle in a temp dir. The caller may leave it behind. */
+export function freshRun({ type = 'quick_review' } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-fixture-'));
+  const runDir = path.join(root, 'run');
+  initRun({ runDir, bpPath: BP, runType: type });
+  return runDir;
+}
+
+export function writeBasis(runDir, rows = [defaultBasisRow()]) {
+  const header = [
+    '| basis_id | role | source_ref | value_kind | value | unit | time_scope | materiality | use_mode | status | confidence | route_or_revisit |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|',
+  ];
+  const body = rows.map((row) => `| ${row.join(' | ')} |`);
+  fs.writeFileSync(
+    path.join(runDir, 'basis/BASIS.md'),
+    ['# Simulation Basis', '', '## Basis Items', '', ...header, ...body, '', '## Readiness Summary', '', '| readiness_class | basis_refs | safe_summary | route_or_revisit |', '|---|---|---|---|', '| decision_critical | B-001 | priced seats | none |', ''].join('\n'),
+    'utf8',
+  );
+  fs.writeFileSync(
+    path.join(runDir, 'basis/basis.json'),
+    `${JSON.stringify({ schema_version: 1, items: rows.map((row) => ({ basis_id: row[0] })) }, null, 2)}\n`,
+    'utf8',
+  );
+}
+
+export function defaultBasisRow(id = 'B-001') {
+  return [id, 'bp_number', 'BP §3 pricing', 'number', '120', 'EUR/seat/year', 'month 1-12', 'decision_critical', 'base', 'usable', 'medium', 'none'];
+}
+
+export function writeAssessment(runDir, rows = [defaultDecisionRow()]) {
+  fs.writeFileSync(
+    path.join(runDir, 'assessment/ASSESSMENT.md'),
+    ['# Assessment', '', '## Core conclusion', '', 'The plan depends on seat pricing holding.', '', '## Human decisions needed', '', 'Approve the base case.', ''].join('\n'),
+    'utf8',
+  );
+  const header = ['| D-ID | claim / judgment | basis_refs | evidence_refs | confidence | impact | review_status | plan_effect |', '|---|---|---|---|---|---|---|---|'];
+  fs.writeFileSync(
+    path.join(runDir, 'assessment/DECISIONS.md'),
+    ['# Decision register (D-*)', '', ...header, ...rows.map((row) => `| ${row.join(' | ')} |`), ''].join('\n'),
+    'utf8',
+  );
+}
+
+export function defaultDecisionRow(id = 'D-001') {
+  return [id, 'Seat pricing holds at 120', 'B-001', 'BP §3', 'medium', 'high', 'accepted', 'base'];
+}
+
+export const SCENARIOS = `# Scenarios
+
+## Driver Tree
+
+| driver_id | formula / relation | input_basis_refs | output | unit | time_scope | sensitivity |
+|---|---|---|---|---|---|---|
+| D1 | D2 x 10 | B-001, B-002 | 100 | EUR | month 1-12 | none |
+
+## Scenario Matrix
+
+| scenario | purpose | key_drivers | outputs | sensitivity | trigger | human_owner |
+|---|---|---|---|---|---|---|
+| base | plan as written | D1 | 100 | none | cash < 0 | founder |
+| upside | expansion | D1 | 120 | seats | 12 seats measured | founder |
+
+## Notes
+`;
+
+export function writeScenarios(runDir) {
+  fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), SCENARIOS, 'utf8');
+}
+
+export const FINAL_SECTIONS = [
+  'One-minute summary',
+  'Decision question',
+  'BP basis and fragile assumptions',
+  'Scenario table',
+  'Key judgments',
+  'Expert panel',
+  'Red team',
+  'Risks and triggers',
+  '90-day actions',
+  'Evidence map',
+  'Human decision record',
+  'Open gaps',
+];
+
+export function writeFinal(runDir, { sections = FINAL_SECTIONS, body = 'Cited B-001.' } = {}) {
+  const text = sections.map((section) => `## ${section}\n\n${body}`).join('\n\n');
+  fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), `# FINAL\n\n${text}\n`, 'utf8');
+}
+
+export function writePanel(runDir, verdicts = [0, 1, 2]) {
+  fs.writeFileSync(path.join(runDir, 'panel/PANEL.md'), '# PANEL\n\nConsensus: conditional. Dissent: ops.\n', 'utf8');
+  for (const lens of ['cfo', 'cmo', 'ops', 'cdo', 'legal'].slice(0, verdicts.length)) {
+    fs.writeFileSync(
+      path.join(runDir, `panel/verdicts/${lens}.json`),
+      JSON.stringify({
+        verdict: 'conditional',
+        confidence: 0.6,
+        top_strengths: [`${lens} strength`],
+        top_risks: [`${lens} risk`],
+        must_answer: [`${lens} question`],
+        kill_criteria: [`${lens} kill`],
+        basis_refs: ['B-001'],
+      }),
+      'utf8',
+    );
+  }
+}
+
+export function writePevLane(runDir, laneRel, iteration, verdict) {
+  const lane = path.join(runDir, laneRel, `iter-${iteration}`);
+  fs.mkdirSync(lane, { recursive: true });
+  for (const name of ['PLAN.md', 'EXECUTE.md', 'DISPOSITION.md']) {
+    fs.writeFileSync(path.join(lane, name), `# ${name}\n`, 'utf8');
+  }
+  fs.writeFileSync(path.join(lane, 'VALIDATE.md'), `validation_verdict: ${verdict}\n`, 'utf8');
+}
+
+/** Everything a `reviewed` advance needs: Basis, assessment row, scenarios. */
+export function seedReviewed(runDir) {
+  writeBasis(runDir);
+  writeAssessment(runDir);
+  writeScenarios(runDir);
+}
+
+/** Run the product CLI; never throws, so tests can assert exit codes. */
+export function bsim(args, env = {}) {
+  try {
+    const stdout = execFileSync(process.execPath, [CLI, ...args], {
+      encoding: 'utf8',
+      env: { ...process.env, ...env },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return { status: 0, stdout, stderr: '' };
+  } catch (error) {
+    return {
+      status: error.status ?? -1,
+      stdout: String(error.stdout ?? ''),
+      stderr: String(error.stderr ?? ''),
+    };
+  }
+}

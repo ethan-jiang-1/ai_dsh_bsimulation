@@ -41,3 +41,26 @@ test('rejects a zstd file with bad framing', () => {
   fs.writeFileSync(file, Buffer.from('not a zstd frame at all'));
   assert.throws(() => readSessionText(file), /bad zstd framing/);
 });
+
+test('summarizes execution symptoms and reports skipped lines', () => {
+  const file = tempFile('session.v4.jsonl');
+  const noisy = [
+    { type: 'session', agentPreset: 'lead', cwd: '/tmp/run' },
+    { type: 'turn/start' },
+    { type: 'tool/result', data: { message: { isError: true } } },
+    { type: 'tool/result', data: { message: { isError: false } } },
+    { type: 'llm/retry' },
+    { type: 'permission/preset' },
+    { type: 'turn/end' },
+    { type: 'turn/end' },
+  ];
+  fs.writeFileSync(file, `${noisy.map((event) => JSON.stringify(event)).join('\n')}\n{not json\n`, 'utf8');
+
+  const summary = summarizeSessionLog(file);
+  assert.equal(summary.skippedLines, 1);
+  assert.equal(summary.counts.toolErrors, 1);
+  assert.equal(summary.counts.retries, 1);
+  assert.equal(summary.counts.permissions, 1);
+  assert.equal(summary.counts.turns, 2);
+  assert.equal(summary.cwd, '/tmp/run');
+});

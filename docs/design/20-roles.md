@@ -62,3 +62,9 @@ No `main_agent_roles` self-validation mode.
 | `quick_review` | Lead + analyst ×2 + critic |
 | `stress_test` | Lead + analyst ×3 + critic + panelist ×3 + PEV-A |
 | `decision_review` | above + panelist ×5 + PEV-C + validator |
+
+## See also
+
+- The method the roles execute: [30-simulation-method](30-simulation-method.md)
+- Gate sets per phase: [50-run-state](50-run-state.md)
+- Panel contract: [expert-panel spec](../../openspec/specs/expert-panel/spec.md)

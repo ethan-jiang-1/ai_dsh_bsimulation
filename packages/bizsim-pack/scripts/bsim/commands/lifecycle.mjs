@@ -1,15 +1,20 @@
-import { requireDir, statusOf } from '../args.mjs';
+import { allowFlags, requireDir, requireText, statusOf } from '../args.mjs';
 import { basisDigest } from '../../../src/lib/digest.mjs';
 import { initRun } from '../../../src/lib/init.mjs';
 import { appendCheckLog } from '../../../src/lib/ledger.mjs';
 import { publishRun } from '../../../src/lib/publish.mjs';
-import { PHASES, isTransitionAllowed, readState, writeCurrent, writeStateAtomic } from '../../../src/lib/state.mjs';
+import { PHASES, isTransitionAllowed, mutateState, readState, writeCurrent } from '../../../src/lib/state.mjs';
 import { phaseGates, runGates } from '../../../src/lib/check.mjs';
 
 export const init = {
   usage: 'bsim init <runDir> --bp <path> --type <quick_review|stress_test|decision_review>',
   run({ positional, flags }) {
-    const state = initRun({ runDir: requireDir(positional[1]), bpPath: flags.bp, runType: flags.type });
+    allowFlags(flags, ['bp', 'type']);
+    const state = initRun({
+      runDir: requireDir(positional[1]),
+      bpPath: requireText(flags, 'bp'),
+      runType: requireText(flags, 'type'),
+    });
     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`);
     return 0;
   },
@@ -17,7 +22,8 @@ export const init = {
 
 export const status = {
   usage: 'bsim status <runDir>',
-  run({ positional }) {
+  run({ positional, flags }) {
+    allowFlags(flags, []);
     const runDir = requireDir(positional[1]);
     const state = readState(runDir);
     writeCurrent(runDir, state);
@@ -29,9 +35,10 @@ export const status = {
 export const advance = {
   usage: 'bsim advance <runDir> --to <phase>',
   run({ positional, flags }) {
+    allowFlags(flags, ['to']);
     const runDir = requireDir(positional[1]);
     const state = readState(runDir);
-    const target = flags.to;
+    const target = requireText(flags, 'to');
     if (!PHASES.includes(target)) throw new Error(`unknown phase: ${target}`);
     if (!isTransitionAllowed(state.phase, target)) {
       throw new Error(`illegal transition: ${state.phase} -> ${target}`);
@@ -45,12 +52,11 @@ export const advance = {
         throw new Error(`gates failed [${failed}]: ${result.errors.join('; ')}`);
       }
     }
-    const next = { ...state, phase: target, status: target === 'reviewed' ? 'human_review_needed' : 'draft_by_agent' };
-    if (target === 'simulated') next.basis_digest = basisDigest(runDir);
-    next.updated_at = new Date().toISOString();
-    next.revision = state.revision + 1;
-    writeStateAtomic(runDir, next);
-    writeCurrent(runDir, next);
+    const next = mutateState(runDir, (draft) => {
+      draft.phase = target;
+      draft.status = target === 'reviewed' ? 'human_review_needed' : 'draft_by_agent';
+      if (target === 'simulated') draft.basis_digest = basisDigest(runDir);
+    });
     appendCheckLog(runDir, `advance:${target}`, true, gates.length ? `gates ${gates.join('+')} PASS` : 'no gate');
     process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`);
     return 0;
@@ -59,7 +65,8 @@ export const advance = {
 
 export const publish = {
   usage: 'bsim publish <runDir>',
-  run({ positional }) {
+  run({ positional, flags }) {
+    allowFlags(flags, []);
     const state = publishRun(requireDir(positional[1]));
     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`);
     return 0;

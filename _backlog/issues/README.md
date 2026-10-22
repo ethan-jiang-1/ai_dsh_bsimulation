@@ -7,7 +7,12 @@ Template:
 ```markdown
 # Issue: <short title>
 > 立卡: YYYY-MM-DD | 状态: 推敲中 | 类型: Feature/Task/未定 | 毕业门: 未过 | 可关闭: 否
+```
 
+`状态` is one of `推敲中`, `已完备`, `需要人` (blocked on a named human),
+`已结`. `pnpm openspec:check` rejects anything else.
+
+```markdown
 ## 问题与期望结果
 ## 当前情况
 ## 未决问题

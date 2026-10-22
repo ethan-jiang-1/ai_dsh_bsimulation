@@ -26,6 +26,32 @@ export function requireDir(arg) {
   return path.resolve(arg);
 }
 
+/** A flag that must carry a value; `--flag` at the end parses as `true`. */
+export function requireText(flags, name) {
+  const value = flags[name];
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new Error(`missing --${name} <value>`);
+  }
+  return value;
+}
+
+export function optionalText(flags, name, fallback) {
+  const value = flags[name];
+  if (value === undefined) return fallback;
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new Error(`missing --${name} <value>`);
+  }
+  return value;
+}
+
+/** Reject typos instead of silently ignoring an unknown flag. */
+export function allowFlags(flags, allowed) {
+  const unknown = Object.keys(flags).filter((key) => !allowed.includes(key));
+  if (unknown.length > 0) {
+    throw new Error(`unknown flag(s): ${unknown.map((key) => `--${key}`).join(', ')}; allowed: ${allowed.map((key) => `--${key}`).join(', ') || 'none'}`);
+  }
+}
+
 export function statusOf(state) {
   return {
     run_id: state.run_id,

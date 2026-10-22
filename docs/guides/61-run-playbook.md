@@ -30,3 +30,9 @@ and are not answered by the file. Record an operator-supplied checkpoint with
 not claim a product run until a real Web session has produced `FINAL.md`, called
 `present`, and passed `bsim publish`; do not treat an operator-supplied decision
 as a real human review.
+
+## See also
+
+- Gate matrix and status: [50-run-state](../design/50-run-state.md)
+- The phase I/O contract: [NODES](../../packages/bizsim-pack/workspace/NODES.md)
+- Acceptance faces: [evaluation](../evaluation.md)

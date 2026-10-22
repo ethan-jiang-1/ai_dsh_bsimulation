@@ -10,7 +10,9 @@
 | Product terms | [CONTEXT.md](CONTEXT.md) |
 | How to change and verify | [guides/60-dev-loop.md](guides/60-dev-loop.md) |
 | How do I keep dev runs isolated from the global DSH? | [guides/63-dev-environment.md](guides/63-dev-environment.md) |
+| How do I see the real page and a real turn? | `node probes/e2e/session.mjs` ([README](../probes/e2e/README.md)) |
 | How many OpenSpec changes does this issue need? | [`_backlog/methods/issues-to-openspec.md`](../_backlog/methods/issues-to-openspec.md) |
+| Is the intent → contract bridge healthy? | `pnpm openspec:check` |
 | What "done" means | [evaluation.md](evaluation.md) |
 
 ## Layers
@@ -19,11 +21,12 @@
 |---|---|---|
 | Host | `vendor/dsh/` | read-only; mechanism source |
 | Product | `packages/bizsim-pack/` | code/config |
-| Current contract | `openspec/specs/` + `docs/design/` + `docs/guides/` | authoritative |
+| Behavior contract | `openspec/specs/` | **authoritative** when documents disagree |
+| Explanation | `docs/design/` + `docs/guides/` | derived; must match the specs |
 | Pending contract | `openspec/changes/` | authoritative while active |
 | Intent / analysis | `_backlog/` | non-authoritative |
 | Decisions | `openspec/changes/<id>/design.md` + [decisions.md](decisions.md) | rationale / index |
-| Evidence | `tests/`, `checks/`, `snapshots/` | proof, not prose |
+| Evidence | `tests/`, `checks/`, `probes/`, `snapshots/` | proof, not prose |
 | Product data | `runs/<slug>/` | runtime, gitignored |
 
 ## Design docs
@@ -43,5 +46,9 @@
 - [62-plugin-authoring.md](guides/62-plugin-authoring.md)
 - [63-dev-environment.md](guides/63-dev-environment.md)
 
-No `INDEX.md` files in subdirectories: this page is the only map; everything else
-is found by the tree or full-text search.
+No `INDEX.md` files in subdirectories: this page is the map; each live document
+links its neighbours in a final `## See also` block.
+
+**Precedence:** `openspec/specs/` is normative for behavior. A design doc or guide
+explains it and must not disagree; when they do, the spec wins and the doc is a
+bug. `_backlog/` never outranks either.

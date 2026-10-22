@@ -55,3 +55,9 @@ flows/tools/pack; split only when a second consumer appears.
 
 No new executable entry, no custom agent runtime, no database, no web server of
 our own, no second state authority.
+
+## See also
+
+- Phases and the state writer: [50-run-state](50-run-state.md)
+- Roles and the roster rule: [20-roles](20-roles.md)
+- The host contract: [host-boundary spec](../../openspec/specs/host-boundary/spec.md)

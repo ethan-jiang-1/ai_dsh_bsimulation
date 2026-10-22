@@ -2,13 +2,13 @@
 
 Five independent faces. **A green face never compensates for a red one.**
 
-| Face | Proves | Minimum check |
-|---|---|---|
-| L0 structure | repo/pack/preset/docs structure | `pnpm verify` + `pnpm test` |
-| L1 mount | Web accepts the preset and a real turn runs | `probes/session/follow-probe.mjs` (headless `session/follow` + prompt + turn/end); `probes/cdp/page-probe.mjs` renders the real page and asserts the preset chip (`snapshots/visual/`); a Web UI turn also observed; full `preset-smoke` is P1 |
-| L2 install | tarball installs into a clean profile | current tarball + `dsh plugin add file:` observed in `bizsim-l2c` with a headless turn (2026-10-22); full `release-smoke` is P6 |
-| L3 domain | Basis/scenario/panel/PEV/calc contracts hold | keyless contract tests + fixture BP; a fixture BP slice reached `reviewed` (controlled observation, see `_backlog/research/2026-10-21-sample-1-evidence.md`) |
-| L4 delivery | a real BP produces a reviewable brief | fixture run `sample-1` reached `closed` with FINAL + panel + PEV-C + `present` + `bsim publish` (controlled observation; not a real human review; see `_backlog/research/2026-10-22-g7-decision-closeout-evidence.md`) |
+| Face | Proves | Owner | Minimum check |
+|---|---|---|---|
+| L0 structure | repo/pack/preset/docs structure | repo gates | `pnpm verify` + `pnpm test` + `pnpm openspec:check` |
+| L1 mount + page | the Web accepts the preset and a real turn completes on the real page | probes | `node probes/e2e/session.mjs` (needs a built dist + a model; writes `runtime/e2e/turn.png`); static render: `probes/cdp/page-probe.mjs`; headless turn without a page: `probes/session/follow-probe.mjs` |
+| L2 install | the tarball installs into a clean profile | release | `dsh plugin --profile <p> add file:<tarball>` + a headless turn; observed 2026-10-22 in `bizsim-l2c`; a full release smoke does not exist yet |
+| L3 domain | Basis/scenario/panel/PEV contracts hold | tests | keyless contract tests + the fixture BP |
+| L4 delivery | a real BP produces a reviewable brief | run | **historical**: `runs/sample-1` reached `closed` on 2026-10-21, before the current structure gate; it now fails `structure` (null `basis_digest`) and is not re-runnable evidence. No fresh end-to-end BP run under the current gates exists yet |
 
 ## Four inequalities
 
@@ -33,6 +33,8 @@ numbers are right. Those need L3/L4 and human review.
 ```sh
 pnpm verify
 pnpm test
+pnpm openspec:check
+node probes/e2e/session.mjs            # real page + real turn; not a keyless gate
 ```
 
 ## Feedback and trace loop
@@ -47,3 +49,11 @@ pnpm test
    `bsim trace --write` if needed.
 
 The DSH session log is the raw trace. `TRACE.md` is derived and never authority.
+A page screenshot is evidence of rendering and input; it is not a model-quality
+claim.
+
+## See also
+
+- The change-and-verify loop: [60-dev-loop](guides/60-dev-loop.md)
+- Observation tools: [probes](../probes/README.md)
+- Trace and feedback: [70-feedback-and-traces](design/70-feedback-and-traces.md)

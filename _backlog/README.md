@@ -32,8 +32,19 @@ belongs in the change's `Delivery Record`, not a separate pool.
 - **No authority.** A card's status or recommendation does not authorize
   implementation. The change and its approval do.
 - **Agent default:** read only the card the task names; do not scan the ledger.
+- **Intake reports are generated:** a human runs `pnpm backlog:status` to see live
+  cards, active triggers, and in-flight changes. Do not hand-maintain an index.
 
 ## Archive
 
-`_archive/` holds closed issues, fixed bugs, and retired research. Archived
-content is history, not current authority.
+`_archive/{issues,bugs,research}/` holds closed issues, fixed bugs, and retired
+research. Archived content is history, not current authority. References use the
+card stem as an id, so moving a card into its pool does not break them.
+
+Card status is one enum per pool, and `pnpm openspec:check` rejects a value
+outside it:
+
+| Pool | States |
+|---|---|
+| issues | `推敲中` → `已完备` (or `需要人`) → `已结` |
+| bugs | `调查中` → `修就绪` → `已落修` → `已修` |

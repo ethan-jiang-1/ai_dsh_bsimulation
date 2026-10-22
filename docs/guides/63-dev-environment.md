@@ -42,12 +42,12 @@ The global Web GUI is `http://127.0.0.1:3080`. It is out of bounds.
 ## Start the isolated dev GUI
 
 ```sh
-cd <home>/ai_dsh_bsimulation
+cd "$(git rev-parse --show-toplevel)"
 source dev/env.sh
 pnpm -s dsh --profile bizsim \
   --patch dev/overlays/dev-fullaccess.yml \
   --patch dev/overlays/dev-openrouter.yml \
-  --port 3132 --no-open
+  --port 3132 --no-open   # pick a free non-3080 port if taken
 ```
 
 `dev-fullaccess.yml` is a macOS Seatbelt workaround and `dev-openrouter.yml` is
@@ -61,6 +61,6 @@ lsof -tiTCP:3080          # the global GUI must still be the same process
 pnpm verify               # includes the dev-isolation gate
 ```
 
-The `dev-isolation` gate in `checks/gates/index.mjs` checks the forced
+The `dev-isolation` gate in `checks/gates/dev-isolation.mjs` checks the forced
 `DSH_HOME`, the documented contract, and that repo scripts do not reference
 `~/.dsh` or port 3080.

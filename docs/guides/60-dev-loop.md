@@ -41,6 +41,9 @@ procedure: [`_backlog/methods/issues-to-openspec.md`](../../_backlog/methods/iss
 ```sh
 pnpm verify
 pnpm test
+pnpm openspec:check          # the intent -> contract bridge alone
+pnpm openspec:new <name> --issue <card-id>
+pnpm backlog:status          # live cards, triggers, in-flight changes
 pnpm bsim --help
 ```
 

@@ -7,7 +7,7 @@ The only publish unit. It contains:
 - `presets/<role>/agent.cordis.yml` + `skills/` — Lean roster: `lead`,
   `analyst`, `critic`, `panelist`, `validator`;
 - `workspace/` — run manual, NODES, method library, and run templates;
-- `scripts/bsim/` — the product CLI (`init/check/advance/decide/publish/status`);
+- `scripts/bsim/` — the product CLI (`init/status/check/advance/decide/session/feedback/trace/publish`);
 - `src/` — host half (thin) and pure libraries.
 
 ## Install
@@ -58,10 +58,15 @@ required (see `docs/decisions.md` D3 and `_backlog/triggers.md` T-001).
 ```sh
 bsim session <run> --id session-…   # link the run to the DSH session log
 bsim feedback <run> --text "…"      # append a curated feedback row
-bsim trace <run> [--write]          # derived trace summary / TRACE.md
+bsim trace <run> [--write] [--json] # derived summary + execution symptoms
 bsim check <run> --gate trace       # session link + feedback file present
 ```
 
 The DSH session log is the raw execution trace; do not copy it into the run
 bundle. `human/FEEDBACK.md` is the curated feedback ledger, `logs/checks.md` is
 the gate audit, and `TRACE.md` is a derived view.
+
+## See also
+
+- Acceptance faces: [evaluation](../../docs/evaluation.md)
+- The run manual: [workspace/AGENTS](workspace/AGENTS.md)

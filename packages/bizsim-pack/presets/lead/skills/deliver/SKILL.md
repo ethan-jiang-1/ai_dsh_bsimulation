@@ -5,7 +5,10 @@ description: Use when the human has decided to close or adopt and the Lead must 
 
 # Deliver
 
-1. If `decision_review`: build 2–3 candidates, run PEV-C, get H2 disposition.
+1. Record H2 first, for every run type:
+   `./bin/bsim decide <run> --type candidate_disposition --option <adopt|revise|alternative|reject>`
+   (`--owner operator` when the answer was prepared). For `decision_review`, run
+   PEV-C and get the disposition on a named candidate.
 2. Write `deliverables/FINAL.md` with these sections:
    one-minute summary; decision question; BP basis and fragile assumptions;
    scenario table; D-IDs; panel consensus/dissent; red-team findings;
@@ -13,7 +16,7 @@ description: Use when the human has decided to close or adopt and the Lead must 
 3. Every material claim cites B-*, D-*, or an evidence file. No unsourced
    numbers. Every open gap is disclosed.
 4. Run `./bin/bsim check <run> --gate final`, then
-   `./bin/bsim advance <run> --to closed`.
+   `./bin/bsim advance <run> --to closed` (it also runs `structure`).
 5. Call `present` on `deliverables/FINAL.md`.
 6. Run `./bin/bsim publish <run>`; it verifies the session log's
    `deliverables/presented` record for FINAL. No present = no publish.

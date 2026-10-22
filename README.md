@@ -41,14 +41,17 @@ pnpm --dir vendor/dsh install
 bash dev/vendor-build.sh
 ```
 
-The BizSim Web surface is a dev profile. Source `dev/env.sh`, then start it:
+The BizSim Web surface is a dev profile. Source `dev/env.sh`, create the profile
+once in the dev home, then start it:
 
 ```sh
 source dev/env.sh
-pnpm dsh --profile bizsim --no-open
+pnpm dsh plugin --profile bizsim add link:./packages/bizsim-pack
+pnpm dsh --profile bizsim --port 3132 --no-open   # prints its token URL
 ```
 
-Use a non-3080 dev port; the global GUI and `~/.dsh` are read-only. See
+Always pass a non-3080 `--port` (the vendor default is 3080, which is the global
+GUI and out of bounds); pick a free one if 3132 is taken. See
 [guides/63-dev-environment.md](docs/guides/63-dev-environment.md).
 
 ## Layout
