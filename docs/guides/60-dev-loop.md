@@ -44,6 +44,7 @@ pnpm test
 pnpm openspec:check          # the intent -> contract bridge alone
 pnpm openspec:new <name> --issue <card-id>
 pnpm backlog:status          # live cards, triggers, in-flight changes
+pnpm backlog:move <id> --status <state> [--change <id>] [--archive]
 pnpm bsim --help
 ```
 

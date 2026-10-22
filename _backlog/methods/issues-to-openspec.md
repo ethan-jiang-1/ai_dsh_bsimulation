@@ -263,8 +263,9 @@ openspec archive <change-name> --yes
 ```
 
 Then update the issue's `## 落地关联` with the change name, date, and status,
-and `git mv` the issue to `_backlog/_archive/issues/` (a bug goes to
-`_backlog/_archive/bugs/`). References use the stem, not the path.
+and close the card with
+`pnpm backlog:move <card-id> --status 已结 --change <change-id> --archive`
+(a bug reaches `已修` first). References use the stem, not the path.
 
 ## Stop conditions
 

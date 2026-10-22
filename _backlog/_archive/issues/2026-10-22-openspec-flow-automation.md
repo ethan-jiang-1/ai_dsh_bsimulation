@@ -1,6 +1,6 @@
 # Issue: the issue → change bridge is prose, not a pipeline
 
-> 立卡: 2026-10-22 | 状态: 推敲中 | 类型: Task | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-22 | 状态: 已结 | 类型: Task | 毕业门: 未过 | 可关闭: 否
 
 ## 问题与期望结果
 
@@ -69,8 +69,9 @@ Evidence (all verified 2026-10-22):
    READMEs and `checkCardShape` rejects any other value.
 6. ~~Pin the CLI~~ — landed 2026-10-22: `@fission-ai/openspec@1.14.3` is a
    devDependency (D13) and the gate prefers `node_modules/.bin/openspec`.
-7. Scan `_backlog/triggers.md` at closeout: `pnpm backlog:status` shows active
-   triggers, but nothing reminds an archiver to read them.
+7. ~~Closeout reminders~~ — resolved as a report: `pnpm backlog:status` lists
+   active triggers, and archiving a card goes through `pnpm backlog:move`, whose
+   output sits next to that report. No ambient reminder is needed.
 
 ## 验收标准
 
@@ -95,3 +96,10 @@ Evidence (all verified 2026-10-22):
 - landed so far: `pnpm openspec:check`, `pnpm openspec:new`,
   `checks/gates/openspec.mjs`, `checks/openspec/new-change.mjs`,
   `tests/contracts/openspec-flow.test.mjs`; no `openspec-version` gate remains.
+
+## Resolution
+
+The bridge is executable end to end: scaffold (`pnpm openspec:new`), fill,
+validate (`pnpm openspec:check` inside `pnpm verify`), archive (`openspec
+archive`), and close the card with `pnpm backlog:move ... --archive`. The CLI is
+pinned (D13), cards have pool enums, and the archive is typed.

@@ -1,0 +1,118 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { findCard, moveCard } from '../../checks/backlog/move.mjs';
+
+function tempRoot() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-backlog-move-'));
+}
+
+function write(root, rel, text) {
+  const file = path.join(root, rel);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text, 'utf8');
+  return file;
+}
+
+function issue(root, id, status = '推敲中') {
+  return write(root, `_backlog/issues/${id}.md`, `# Issue: ${id}
+
+> 立卡: 2026-10-22 | 状态: ${status} | 类型: Task | 毕业门: 未过 | 可关闭: 否
+
+## 问题与期望结果
+
+x
+
+## 落地关联
+
+- change: none
+- note: keep me
+`);
+}
+
+test('a status transition rewrites the header and keeps the card in place', () => {
+  const root = tempRoot();
+  const file = issue(root, 'card-a');
+  const result = moveCard(root, { id: 'card-a', status: '已完备' });
+  assert.equal(result.archived, false);
+  assert.equal(result.file, file);
+  assert.match(fs.readFileSync(file, 'utf8'), /状态: 已完备 /);
+});
+
+test('archiving requires the terminal status', () => {
+  const root = tempRoot();
+  issue(root, 'card-a');
+  assert.throws(() => moveCard(root, { id: 'card-a', status: '已完备', archive: true }), /reach 已结 first/);
+});
+
+test('archiving moves the card into its pool and keeps the other bullets', () => {
+  const root = tempRoot();
+  fs.mkdirSync(path.join(root, 'openspec/changes/archive/change-a'), { recursive: true });
+  issue(root, 'card-a');
+  const result = moveCard(root, { id: 'card-a', status: '已结', change: 'change-a', archive: true, date: '2026-10-23' });
+  assert.equal(result.archived, true);
+  assert.equal(result.file, path.join(root, '_backlog/_archive/issues/card-a.md'));
+  assert.equal(fs.existsSync(path.join(root, '_backlog/issues/card-a.md')), false);
+  const text = fs.readFileSync(result.file, 'utf8');
+  assert.match(text, /状态: 已结 /);
+  assert.match(text, /- change: `change-a` \(archived 2026-10-23\)/);
+  assert.match(text, /- note: keep me/);
+});
+
+test('a named change must exist', () => {
+  const root = tempRoot();
+  issue(root, 'card-a');
+  assert.throws(() => moveCard(root, { id: 'card-a', status: '已结', change: 'ghost', archive: true }), /change not found: ghost/);
+});
+
+test('an unknown status or card is refused', () => {
+  const root = tempRoot();
+  issue(root, 'card-a');
+  assert.throws(() => moveCard(root, { id: 'card-a', status: 'done' }), /not one of/);
+  assert.throws(() => moveCard(root, { id: 'missing', status: '已结' }), /card not found/);
+});
+
+test('a bug must reach 已修 before it is archived, and records the fix', () => {
+  const root = tempRoot();
+  fs.mkdirSync(path.join(root, 'openspec/changes/fix-a'), { recursive: true });
+  const file = write(root, '_backlog/bugs/bug-a.md', `# BUG: a
+
+> 严重级别: P1 | 发现: 2026-10-22 | 状态: 调查中
+> 修复: none
+
+## 症状
+
+x
+
+## 根因
+
+y
+
+## 复现
+
+z
+
+## 修好判据
+
+w
+
+## 修复关联
+
+`);
+  assert.throws(() => moveCard(root, { id: 'bug-a', status: '修就绪', archive: true }), /reach 已修 first/);
+  const result = moveCard(root, { id: 'bug-a', status: '已修', change: 'fix-a', archive: true, date: '2026-10-23' });
+  assert.equal(result.file, path.join(root, '_backlog/_archive/bugs/bug-a.md'));
+  const text = fs.readFileSync(result.file, 'utf8');
+  assert.match(text, /> 修复: fix-a/);
+  assert.equal(findCard(root, 'bug-a').archived, true);
+});
+
+test('a research note moves without a status', () => {
+  const root = tempRoot();
+  write(root, '_backlog/research/note-a.md', '# Note\n\nbody\n');
+  assert.throws(() => moveCard(root, { id: 'note-a', status: '已结' }), /no status/);
+  const result = moveCard(root, { id: 'note-a', archive: true });
+  assert.equal(result.file, path.join(root, '_backlog/_archive/research/note-a.md'));
+});

@@ -52,13 +52,16 @@
 - ~~Acceptance table refactor~~ — landed 2026-10-22: four capabilities gained a
   success scenario (`2026-10-22-positive-acceptance-scenarios`), `PHASE_GATES` is
   one table with an `all`/`long` split, and a doc↔code test pins the matrix.
-- **Flow remainder** — [openspec-flow-automation](../issues/2026-10-22-openspec-flow-automation.md):
-  pin the CLI, scan triggers at closeout, make status transitions a tool.
+- ~~Flow remainder~~ — landed 2026-10-22: the CLI is pinned (D13), cards have pool
+  enums, `pnpm backlog:move` performs the transition and the typed archive, and
+  `pnpm backlog:status` reports cards and triggers (issue archived).
 - ~~Doc drift~~ — landed 2026-10-22: `tests/contracts/doc-contract.test.mjs` pins
   the gate list, the advance matrix, the candidate lane, the FINAL sections, and
   a non-3080 port in every documented server command.
 - **L4** — no fresh end-to-end BP run under the current gates; `sample-1` is
-  historical and fails `structure`.
+  historical and fails `structure`. Deferred by trigger T-004, not by silence.
+- **E2E replay** — deferred by trigger T-005; one completed-turn screenshot is
+  frozen at `snapshots/visual/e2e-turn.png`.
 - **Panel/PEV independence** — a process claim, not testable keylessly; still a
   human review.
 

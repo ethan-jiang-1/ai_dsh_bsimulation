@@ -87,5 +87,10 @@ function main() {
   process.stdout.write(report.changes.length === 0 ? '  (none)\n' : `  ${report.changes.join('\n  ')}\n`);
 }
 
+process.stdout.on('error', (error) => {
+  if (error.code === 'EPIPE') process.exit(0);
+  throw error;
+});
+
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) main();

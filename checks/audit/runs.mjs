@@ -77,5 +77,10 @@ function main() {
   if (process.argv.includes('--strict') && invalidBundles + invalidStates > 0) process.exitCode = 1;
 }
 
+process.stdout.on('error', (error) => {
+  if (error.code === 'EPIPE') process.exit(0);
+  throw error;
+});
+
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) main();

@@ -20,3 +20,15 @@ test pass.
 For a screenshot of a **completed turn**, use `probes/e2e/session.mjs`; it writes
 `runtime/e2e/turn.png` plus a JSON report and does not touch this directory. Copy
 a result here only when freezing new page evidence.
+
+## e2e-turn.png
+
+- date: 2026-10-22 (Asia/Shanghai)
+- profile: `bizsim`, dev home `runtime/harness-home`, model DeepSeek V4.1 Flash
+  (OpenRouter), dev overlays `dev-fullaccess.yml` + `dev-openrouter.yml`
+- capture: `node probes/e2e/session.mjs --out runtime/e2e/turn.png` (then copied)
+- observed: prompt bubble, `Completed in 1s`, answer `BIZSIM-E2E-OK`, a usage
+  line, zero page exceptions
+- limits: the vendor Web dist was already built; the turn answers one trivial
+  prompt and proves the page path, not that the agent reasons well or that a run
+  bundle is valid. A fresh client build is still a known blocker (`dev/README.md`).

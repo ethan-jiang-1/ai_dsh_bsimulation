@@ -1,6 +1,6 @@
 # Issue: make the observation loop one command and let it see a turn
 
-> 立卡: 2026-10-22 | 状态: 推敲中 | 类型: Task | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-22 | 状态: 已结 | 类型: Task | 毕业门: 未过 | 可关闭: 否
 
 ## 问题与期望结果
 
@@ -84,6 +84,7 @@ log.
   run caught two real environment failures in the page (`working-directory`
   missing, `no adapter registered for openrouter`), which is the feedback this
   card asked for.
-- Remaining: `--replay` mode from a fixture log (no model), a `--json` summary in
-  the trace gate, and freezing one e2e screenshot as the L1 page evidence once
-  the page contract is stable.
+- 2026-10-22: one completed-turn screenshot frozen at
+  `snapshots/visual/e2e-turn.png`, with its limits recorded next to it.
+- Remaining: a model-free replay mode, deferred by trigger T-005 because it needs
+  a real regression to justify the fixture shape.

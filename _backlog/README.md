@@ -19,7 +19,7 @@ belongs in the change's `Delivery Record`, not a separate pool.
 
 ## Rules
 
-- **Position is state; filenames are immutable.** Use `git mv` to archive.
+- **Position is state; filenames are immutable.** `pnpm backlog:move <id> --status <state>` rewrites the header; add `--archive` (and `--change <id>` when a change landed) to move the card into its pool under `_archive/`.
 - **One index.** This README is the only index; do not maintain per-pool
   counters or Next IDs by hand.
 - **Fewest changes.** One issue maps to 0, 1, or N OpenSpec changes; default 1.
