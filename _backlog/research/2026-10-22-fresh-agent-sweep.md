@@ -162,3 +162,14 @@ wrong; every finding below is a located defect, not a design objection.
 Sequencing: P1 items first (all small), then P2 test debt + git discipline,
 P3 as a single doc batch. Estimated 3–5 rounds; each lands with its own
 minimum evidence per the dev loop.
+
+## Landing progress
+
+- 2026-10-22: **P1 done** — D13 fixed with a table-shape guard test
+  (`tests/contracts/doc-contract.test.mjs`); e2e failure screenshot +
+  `runtime/e2e/report.json` + README fix (`probes/e2e/session.mjs`);
+  `bsim check` failures audited via change
+  `2026-10-22-check-failure-audit-row` (bug card
+  `2026-10-22-check-failure-no-trace`, archived). Landing used the
+  three-commit lifecycle (open → land → archive) this sweep asked for.
+  137/137 tests, 9/9 gates.
