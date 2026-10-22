@@ -28,6 +28,10 @@ is required.
 | run-protocol | A failed standalone check is audited | `tests/cli.test.mjs` :: a failing check appends an audit row and touches no state; a pass stays silent |
 | run-protocol | H2 disposition is recorded at the review route | `tests/cli.test.mjs` :: a candidate_disposition at intake is rejected and seeds no H2 row |
 | run-protocol | The trace gate requires a completed turn with provable provenance | `tests/cli.test.mjs` :: trace gate rejects a failed last turn and a missing cwd |
+| run-protocol | A run carries a write-once identity record | `tests/lib/run-record.test.mjs` :: init writes a matching identity record and a versioned state |
+| run-protocol | Runs are listed without selecting a latest | `tests/cli/runs.test.mjs` :: list shows every run without selecting a latest |
+| run-protocol | The run index is derived data | `tests/cli/runs.test.mjs` :: index is derived and never writes state |
+| run-protocol | Legacy runs keep their contract | `tests/lib/run-record.test.mjs` :: a legacy run has no record obligation and is skipped, not passed |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/scenario.test.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/scenario.test.mjs` :: derived metrics need a formula and a B-* input |
 | simulation-basis | Every run owns one Basis ledger | `tests/lib/run.test.mjs` :: init creates a structurally valid run |
