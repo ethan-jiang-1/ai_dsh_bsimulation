@@ -136,3 +136,19 @@ A rerun is material: `bsim rerun <run> --reason ...` at
 `simulated|reviewed|validated` archives the evidence under `history/iter-<old>/`,
 increments the iteration, and returns to `basis` for a new authorization. A
 changed question/context is a new run, not a rerun.
+
+## Bounded public research
+
+Research is opt-in, fetch-only, and exact-URL. At H0 the Lead may draft
+`research/plan.json` (https URLs, purpose, limits, output handling); the H0 card
+shows it. A human approves with `bsim research approve <run> --plan <id>`
+(`research_approve`), which records the `DEC-*` and marks the plan approved. The
+host guard then allows `web_fetch` only for an exact approved URL before
+`reviewed`; `web_search` is denied; a restricted/secret run denies all web.
+
+`bsim research record` runs before simulation and adds a `SRC-*` with
+`readiness:reference_only`, hash, license, freshness, quality, and a `## Sources`
+row. At `reviewed`, `bsim research accept --source SRC-n --reviewer DEC-n` makes
+it `evidence_ready`; only then can a settled D-ID cite it. A plan is frozen at
+H1; after a rerun, write a new plan. A redirect within public hosts is a residual
+risk, not a product promise.

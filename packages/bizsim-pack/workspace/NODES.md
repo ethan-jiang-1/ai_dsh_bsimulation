@@ -20,13 +20,15 @@ check.
 ## Per-phase minimum
 
 - `intake`: BP copied; `state.json` valid; `input/BP.md` matches `bp_sha256`;
-  a versioned run has a matching `RUN_RECORD.md` and a `frame/GOAL.md`.
-- `framed`: a filled `frame/GOAL.md` and a `frame_run confirm` row at intake.
+  a versioned run has a matching `RUN_RECORD.md` and a `frame/GOAL.md`; a
+  research plan may be drafted/approved at H0 (opt-in).
+- `framed`: a filled `frame/GOAL.md` and a `frame_run confirm` row at intake;
+  an approved research plan is frozen at H1.
 - `basis`: at least one `B-*` row; every Markdown row and `basis.json` item has
   role, source_ref, value_kind, materiality, use_mode, status, and route;
   `decision_critical` missing/conflicting rows route `human_now` or `hard_stop`;
-  the source ledger and coverage are valid; a `basis_authorize approve` row
-  carries the current digest.
+  the source ledger and coverage are valid; captured research sources are
+  `reference_only`; a `basis_authorize approve` row carries the current digest.
 - `simulated`: `scenarios/SCENARIOS.md` has a base; a base-only matrix has a
   `no_alternative_reason`; every driver has a formula and `B-*` refs; every
   `## Derived Metrics` row has a `formula_ref` and a matching
@@ -40,6 +42,8 @@ check.
 - `reviewed`: H1 `review_route` recorded (finalize/candidates/stop); for a
   `quick_review`, the H2 `candidate_disposition` row is recorded here. FINAL may
   be written from here; it carries `outcome_kind` and the source-map table.
+  Research is frozen; `research accept` may make a captured source
+  evidence-ready with a DEC reviewer.
 - `candidates`: at least one `C*/PLAN.md` with the required sections and the
   current `source_iteration`/`source_basis_digest`; `active_candidate` selected.
 - `validated`: the active `candidates/C*/pev/c/iter-<n>/` lane is complete and

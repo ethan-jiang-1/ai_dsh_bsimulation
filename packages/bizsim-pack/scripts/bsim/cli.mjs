@@ -4,10 +4,11 @@ import { calc } from './commands/calc.mjs';
 import { check } from './commands/check.mjs';
 import { advance, init, publish, status } from './commands/lifecycle.mjs';
 import { decide, block, feedback, session, trace } from './commands/ledger.mjs';
+import { research } from './commands/research.mjs';
 import { digest, index, list } from './commands/runs.mjs';
 import { rerun } from './commands/rerun.mjs';
 
-const COMMANDS = { init, status, digest, list, index, calc, check, advance, decide, block, rerun, session, feedback, trace, publish };
+const COMMANDS = { init, status, digest, list, index, calc, check, advance, decide, block, rerun, research, session, feedback, trace, publish };
 
 const HELP = `bsim — BizSim run CLI
 

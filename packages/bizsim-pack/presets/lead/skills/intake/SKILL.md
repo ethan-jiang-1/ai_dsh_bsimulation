@@ -13,10 +13,15 @@ description: Use when a new BP arrives and the Lead must run H0: write the frame
    the frame there.
 4. Choose `run_type`: `quick_review`, `stress_test`, or `decision_review`.
 5. Run `./bin/bsim status` to confirm the run is at `intake`.
+5b. If a decision-critical fact is not in the BP, draft `research/plan.json` with
+   exact https URLs, purpose, limits, and output handling. Include it in the H0
+   card. After the human approves, record
+   `./bin/bsim research approve <run> --plan <id>` at H0. Do not fetch before
+   approval; `web_search` is unavailable and `web_fetch` is exact-URL only.
 6. Ask one H0 card with: run type, decision question, the frame summary (success
    measures, fixed constraints, decision preferences, owner, non-goals), horizon
-   and risk appetite, output format, and the BP summary + top gaps. Recommended
-   option first.
+   and risk appetite, output format, the research preview (if any), and the BP
+   summary + top gaps. Recommended option first.
 7. On confirm: `./bin/bsim decide <run> --type frame_run --option confirm`
    (`--owner operator` when the answer came from `human/ANSWERS.json`); then
    `./bin/bsim advance <run> --to framed`.

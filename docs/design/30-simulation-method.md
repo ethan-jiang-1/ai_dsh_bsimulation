@@ -41,6 +41,11 @@ revisit route. `missing`/`conflicting` cannot support a settled conclusion.
 same ids. A row's `source_ref` is one or more `SRC-*` ids, never free text.
 Fields: kind, locator, owner, sha256/`not_available`, readiness, sensitivity.
 A `secret` source is refused; a `restricted` source blocks web for the whole run.
+A captured public research result enters as `kind:url`, `readiness:reference_only`,
+`sensitivity:public`, with its response hash; `bsim research accept` at `reviewed`
+with a `DEC-*` reviewer makes it `evidence_ready`. Readiness is review state, so
+the frozen Basis digest canonicalizes it out; the ledger identity (locator, hash,
+owner, sensitivity) stays frozen.
 `## Coverage` records `required|useful` × `available|partial|missing`; a
 required+missing row needs a route. The Basis digest includes the ledger. A
 `constraint`/`decision_preference` row cites `frame_ref` `FC-*`/`DP-*`; the

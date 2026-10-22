@@ -68,6 +68,13 @@ For v7+, a `decision_review` candidate names `plan_level`
 `--gate plan` before `validated`; PEV-C `VALIDATE.md` names `PLAN.md`. A
 `quick_review`/`stress_test` reports `plan` as not-applicable.
 
+Public research is opt-in: `research/plan.json` lists exact https URLs; a
+`research_approve approve` row at `intake`/`framed` is human; the host guard
+allows only those URLs before `reviewed`, denies `web_search`, and fails closed
+without an approved plan. `research record` is pre-simulation and adds a
+reference-only `SRC-*`; `research accept` at `reviewed` with a `DEC-*` makes it
+evidence-ready. The plan/results schemas are independent of the run schema.
+
 ## Phase and status
 
 `bsim` writes status mechanically; an agent never sets it:
@@ -120,6 +127,7 @@ bsim init <runDir> --bp <path> --type <type>
 bsim status <runDir>
 bsim digest <runDir>
 bsim calc <runDir>
+bsim research plan|approve|record|accept <runDir> ...
 bsim list [runsRoot] [--json]
 bsim index [runsRoot]
 bsim check <runDir> --gate <structure|record|frame|basis|sources|authorize|assessment|scenario|panel|pev|plan|final|review|trace|all|full>   # required

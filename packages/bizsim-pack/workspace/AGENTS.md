@@ -58,6 +58,9 @@ recommended option first with `(Recommended)`. Do not ask mid-phase. Ordinary
 gaps become assumptions, branches, or backlog.
 
 - H0: fill `frame/GOAL.md`, record `frame_run confirm`; then advance to `framed`.
+  If a decision-critical fact needs public research, draft `research/plan.json`
+  and include it in the H0 card; record `research approve` after the human
+  approves. Do not fetch before approval.
 - Basis: record `basis_authorize approve --digest <bsim digest>`; then advance to
   `simulated`.
 - H1: record `review_route finalize|candidates|stop`; `stop` stays reviewed.
@@ -115,6 +118,10 @@ gaps become assumptions, branches, or backlog.
 - Derived Metrics name a closed `formula_ref` and mirror `scenarios/model.json`
   inputs as `B-*`; run `bsim calc` and never hand-write the output. The scenario
   gate recomputes and compares.
+- Public research is opt-in and exact-URL: a human-approved `research/plan.json`
+  bounds `web_fetch`; `web_search` is denied; a result enters the source ledger
+  as `reference_only` and `research accept` (with a `DEC-*`) makes it
+  `evidence_ready`.
 - Panel verdicts are evidence, not a vote. Preserve dissent.
 - Validator does not read `EXECUTE.md` reasoning.
 
@@ -151,6 +158,7 @@ The run-local CLI is `./bin/bsim`; `bsim` in prose below is shorthand for it.
 ./bin/bsim status <this-dir>
 ./bin/bsim digest <this-dir>
 ./bin/bsim calc <this-dir>
+./bin/bsim research plan|approve|record|accept <this-dir> ...
 ./bin/bsim list <runsRoot> [--json]
 ./bin/bsim index <runsRoot>
 ./bin/bsim check <this-dir> --gate <structure|record|frame|basis|sources|authorize|assessment|scenario|panel|pev|plan|final|review|trace|all|full>

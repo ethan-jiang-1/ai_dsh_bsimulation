@@ -21,7 +21,7 @@ export function apply(ctx) {
   ctx.on('tools/pre-execute', async (exec, next) => {
     const runDir = exec?.agent?.session?.header?.cwd;
     if (typeof runDir !== 'string') return next();
-    const decision = webEgressDecision(runDir, exec.name);
+    const decision = webEgressDecision(runDir, exec.name, exec.arguments);
     return decision ?? next();
   });
 }

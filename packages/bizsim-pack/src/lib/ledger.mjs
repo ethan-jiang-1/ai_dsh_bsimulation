@@ -31,7 +31,7 @@ function nextDecisionId(runDir) {
   return `DEC-${String(highest + 1).padStart(3, '0')}`;
 }
 
-export const DECISION_TYPES = ['frame_run', 'basis_authorize', 'review_route', 'block_disposition', 'candidate_selection', 'candidate_disposition'];
+export const DECISION_TYPES = ['frame_run', 'basis_authorize', 'review_route', 'research_approve', 'block_disposition', 'candidate_selection', 'candidate_disposition'];
 export const FEEDBACK_SOURCES = ['human', 'system'];
 export const FEEDBACK_DISPOSITIONS = ['pending', 'accepted', 'deferred', 'rejected'];
 export const FEEDBACK_ROUTES = ['polish', 'rerun', 'new_run', 'new_project', 'human_decision'];
@@ -41,6 +41,7 @@ const DECISION_OPTIONS = {
   frame_run: ['confirm', 'revise', 'stop'],
   basis_authorize: ['approve', 'revise', 'stop'],
   review_route: ['finalize', 'candidates', 'stop'],
+  research_approve: ['approve', 'revise', 'reject'],
   block_disposition: ['block', 'resume', 'supersede'],
   candidate_selection: ['select', 'build_alternatives', 'revise'],
   candidate_disposition: ['adopt', 'revise', 'alternative', 'reject'],
@@ -51,6 +52,7 @@ const DECISION_PHASES = {
   frame_run: ['intake'],
   basis_authorize: ['basis'],
   review_route: ['reviewed'],
+  research_approve: ['intake', 'framed'],
   candidate_selection: ['reviewed'],
   candidate_disposition: ['reviewed', 'validated'],
 };
