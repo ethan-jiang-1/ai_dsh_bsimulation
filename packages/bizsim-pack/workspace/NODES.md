@@ -8,7 +8,7 @@ check.
 
 | Phase | Actor | Input | Output | Next |
 |---|---|---|---|---|
-| `intake` | Lead | BP | `input/BP.md`, `state.json` | `framed` after H0 |
+| `intake` | Lead | BP | `input/BP.md`, `state.json`, `RUN_RECORD.md` | `framed` after H0 |
 | `framed` | Lead | BP, H0 answers | `state.json#active_decision` | `basis` |
 | `basis` | Lead | BP, basis method | `basis/BASIS.md`, `basis/basis.json` | `simulated` |
 | `simulated` | Lead + team | Basis, methods | `scenarios/`, `work/`, `panel/`, `pev/a/`, `assessment/` | `reviewed` |
@@ -19,7 +19,8 @@ check.
 
 ## Per-phase minimum
 
-- `intake`: BP copied; `state.json` valid; `input/BP.md` matches `bp_sha256`.
+- `intake`: BP copied; `state.json` valid; `input/BP.md` matches `bp_sha256`;
+  a versioned run has a matching `RUN_RECORD.md`.
 - `framed`: H0 decision recorded; run type set; scope and non-goals in `RUN.md`.
 - `basis`: at least one `B-*` row; every Markdown row and `basis.json` item has
   role, source_ref, value_kind, materiality, use_mode, status, and route;

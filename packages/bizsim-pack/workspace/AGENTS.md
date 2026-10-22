@@ -9,14 +9,16 @@ Conversation history is not state; the files here are.
 1. this manual;
 2. `NODES.md` — phase I/O contract;
 3. `state.json` — only mutable state (read-only to you);
-4. `CURRENT.md` — derived navigation;
-5. the files named for the current phase.
+4. `RUN_RECORD.md` — write-once identity; never edit;
+5. `CURRENT.md` — derived navigation;
+6. the files named for the current phase.
 
 ## Owners
 
 | File / area | Owner |
 |---|---|
 | `state.json`, `CURRENT.md`, `logs/checks.md` | `bsim` only |
+| `RUN_RECORD.md` | `bsim` at init only; write-once |
 | `basis/BASIS.md`, `basis/basis.json` | Lead |
 | `scenarios/SCENARIOS.md` | Lead |
 | `work/<lens>.md` | the analyst for that lens |
@@ -110,7 +112,9 @@ The run-local CLI is `./bin/bsim`; `bsim` in prose below is shorthand for it.
 
 ```sh
 ./bin/bsim status <this-dir>
-./bin/bsim check <this-dir> --gate <structure|basis|assessment|scenario|panel|pev|final|trace|all|full>
+./bin/bsim list <runsRoot> [--json]
+./bin/bsim index <runsRoot>
+./bin/bsim check <this-dir> --gate <structure|record|basis|assessment|scenario|panel|pev|final|trace|all|full>
 # --gate is required; `all` and `full` evaluate every gate, not the phase set.
 ./bin/bsim advance <this-dir> --to <phase>
 ./bin/bsim decide <this-dir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...> [--owner human|operator]

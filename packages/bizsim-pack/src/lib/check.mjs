@@ -1,14 +1,18 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { checkAssessment } from './gates/assessment.mjs';
 import { checkBasis } from './gates/basis.mjs';
 import { checkFinal } from './gates/final.mjs';
 import { checkPanel } from './gates/panel.mjs';
 import { checkPev } from './gates/pev.mjs';
+import { checkRecord } from './gates/record.mjs';
 import { checkScenario } from './gates/scenario.mjs';
 import { checkStructure } from './gates/structure.mjs';
 import { checkTrace } from './gates/trace.mjs';
 
 const CHECKS = {
   structure: checkStructure,
+  record: checkRecord,
   basis: checkBasis,
   assessment: checkAssessment,
   scenario: checkScenario,
@@ -18,12 +22,41 @@ const CHECKS = {
   trace: checkTrace,
 };
 
+/**
+ * The minimum run-contract version each gate needs. A gate absent here applies
+ * to every run, including a legacy one. I2–I7 add their gates with a higher
+ * version; the value is the run contract version, not a package version.
+ */
+const GATE_MIN_SCHEMA = {
+  record: 1,
+};
+
 /** Every gate, in reporting order. `all` and `full` are one alias pair. */
 const GATE_NAMES = Object.keys(CHECKS);
 
 export const GATES = [...GATE_NAMES, 'all', 'full'];
 
 const PANEL_RUN_TYPES = ['stress_test', 'decision_review'];
+
+/**
+ * True when the gate belongs to the run's contract. A missing state (`null`)
+ * does not skip anything: the gate must fail on the missing state, not report
+ * a legacy pass.
+ */
+function gateApplies(gate, version) {
+  if (version === null || version === undefined) return true;
+  return (GATE_MIN_SCHEMA[gate] ?? 0) <= version;
+}
+
+/** The run's contract version; 0 for a legacy run, null when state is absent. */
+function runSchemaVersion(runDir) {
+  try {
+    const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+    return Number.isInteger(state.run_schema_version) ? state.run_schema_version : 0;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * One table: what every run needs to enter a phase, and what a long run adds.
@@ -38,17 +71,34 @@ const PHASE_GATES = {
   reviewed: { all: ['structure', 'assessment', 'scenario'], long: ['panel', 'pev'] },
   candidates: { all: [] },
   validated: { all: ['structure', 'pev'] },
-  closed: { all: ['structure', 'final'], long: ['panel', 'pev'] },
+  closed: { all: ['structure', 'record', 'final'], long: ['panel', 'pev'] },
 };
 
-/** Gates a run must pass to enter `target`, derived from its run type. */
-export function phaseGates(runType, target) {
+/**
+ * Gates a run must pass to enter `target`, derived from its run type and the
+ * run's contract version. A gate above the version is filtered out; it is not
+ * silently passed.
+ */
+export function phaseGates(runType, target, version = 1) {
   const row = PHASE_GATES[target];
   if (!row) return [];
-  return PANEL_RUN_TYPES.includes(runType) ? [...row.all, ...(row.long ?? [])] : [...row.all];
+  const gates = PANEL_RUN_TYPES.includes(runType) ? [...row.all, ...(row.long ?? [])] : [...row.all];
+  return gates.filter((name) => gateApplies(name, version));
 }
 
-function evaluateGate(runDir, name) {
+function legacyResult(name, version) {
+  const required = GATE_MIN_SCHEMA[name];
+  return {
+    name,
+    ok: true,
+    errors: [],
+    legacy: true,
+    note: `legacy: skipped ${name} (requires v${required}); this run is v${version}`,
+  };
+}
+
+function evaluateGate(runDir, name, version) {
+  if (!gateApplies(name, version)) return legacyResult(name, version);
   try {
     return { name, ...CHECKS[name](runDir) };
   } catch (error) {
@@ -58,8 +108,8 @@ function evaluateGate(runDir, name) {
   }
 }
 
-function evaluate(runDir, names) {
-  const parts = names.map((name) => evaluateGate(runDir, name));
+function evaluate(runDir, names, version) {
+  const parts = names.map((name) => evaluateGate(runDir, name, version));
   return {
     ok: parts.every((part) => part.ok),
     errors: parts.flatMap((part) => part.errors.map((error) => `${part.name}: ${error}`)),
@@ -68,22 +118,29 @@ function evaluate(runDir, names) {
 }
 
 /** Evaluate a gate set; every error names the gate that produced it. */
-export function runGates(runDir, gates) {
+export function runGates(runDir, gates, version = runSchemaVersion(runDir)) {
   const parts = gates.flatMap((name) => {
-    if (name === 'all' || name === 'full') return evaluate(runDir, GATE_NAMES).parts;
+    if (name === 'all' || name === 'full') return evaluate(runDir, GATE_NAMES, version).parts;
     return [{ name, ...runGate(runDir, name) }];
   });
   return {
     ok: parts.every((part) => part.ok),
     errors: parts.flatMap((part) => part.errors.map((error) => `${part.name}: ${error}`)),
     parts,
+    legacy: parts.filter((part) => part.legacy).map((part) => part.name),
   };
 }
 
 export function runGate(runDir, gate) {
+  const version = runSchemaVersion(runDir);
   if (gate === 'all' || gate === 'full') {
-    return { gate, ...evaluate(runDir, GATE_NAMES) };
+    const result = evaluate(runDir, GATE_NAMES, version);
+    return {
+      gate,
+      ...result,
+      legacy: result.parts.filter((part) => part.legacy).map((part) => part.name),
+    };
   }
   if (!CHECKS[gate]) throw new Error(`unknown gate: ${gate}`);
-  return { gate, ...evaluateGate(runDir, gate) };
+  return { gate, ...evaluateGate(runDir, gate, version) };
 }

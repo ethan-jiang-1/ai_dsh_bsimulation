@@ -72,6 +72,7 @@ test('CURRENT for one state is a stable projection', () => {
     '',
     '- run: golden',
     '- run_type: stress_test',
+    '- run_schema_version: legacy',
     '- phase: simulated',
     '- status: draft_by_agent',
     '- iteration: 0',

@@ -14,8 +14,13 @@ export const check = {
       throw new Error(`missing --gate; one of ${GATES.join(', ')}`);
     }
     const result = runGate(runDir, gate);
+    if (result.legacy === true) {
+      process.stdout.write(`LEGACY ${gate} (${result.note})\n`);
+      return 0;
+    }
     if (result.ok) {
-      process.stdout.write(result.note ? `PASS ${gate} (${result.note})\n` : `PASS ${gate}\n`);
+      const skipped = result.legacy?.length ? ` (legacy: ${result.legacy.join(',')})` : '';
+      process.stdout.write(result.note ? `PASS ${gate} (${result.note})\n` : `PASS ${gate}${skipped}\n`);
       return 0;
     }
     process.stdout.write(`FAIL ${gate}\n`);

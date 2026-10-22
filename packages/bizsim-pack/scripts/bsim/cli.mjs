@@ -3,8 +3,9 @@ import { parse } from './args.mjs';
 import { check } from './commands/check.mjs';
 import { advance, init, publish, status } from './commands/lifecycle.mjs';
 import { decide, feedback, session, trace } from './commands/ledger.mjs';
+import { index, list } from './commands/runs.mjs';
 
-const COMMANDS = { init, status, check, advance, decide, session, feedback, trace, publish };
+const COMMANDS = { init, status, check, advance, decide, session, feedback, trace, publish, list, index };
 
 const HELP = `bsim — BizSim run CLI
 

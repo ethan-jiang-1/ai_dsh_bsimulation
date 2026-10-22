@@ -3,6 +3,7 @@ import { exists, has, read } from '../md.mjs';
 import { basisDigest } from '../digest.mjs';
 import { hasDecisionTypeAt } from '../ledger.mjs';
 import { readState, sha256 } from '../state.mjs';
+import { checkRecord } from './record.mjs';
 
 export function checkStructure(runDir) {
   const errors = [];
@@ -37,6 +38,10 @@ export function checkStructure(runDir) {
     errors.push(`state: ${error.message}`);
   }
   if (state) {
+    if (Number.isInteger(state.run_schema_version)) {
+      const record = checkRecord(runDir);
+      if (!record.ok) errors.push(...record.errors);
+    }
     const bp = path.join(runDir, 'input/BP.md');
     if (exists(bp)) {
       const actual = sha256(read(bp));

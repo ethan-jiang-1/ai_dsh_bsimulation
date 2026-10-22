@@ -10,6 +10,7 @@ export function checkWorkspace(root) {
   const tpl = path.join(ws, 'templates/run');
   const required = [
     'RUN.md',
+    'RUN_RECORD.md',
     'state.json',
     'CURRENT.md',
     'input/BP.md',

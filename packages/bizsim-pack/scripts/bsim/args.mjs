@@ -58,6 +58,7 @@ export function statusOf(state) {
     run_type: state.run_type,
     phase: state.phase,
     status: state.status,
+    run_schema_version: state.run_schema_version ?? null,
     iteration: state.iteration,
     revision: state.revision,
     active_decision: state.active_decision,

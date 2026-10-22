@@ -55,6 +55,8 @@ not satisfy the final gate.
 {
   "run_id": "string",
   "run_type": "quick_review | stress_test | decision_review",
+  "run_schema_version": "1 | later",
+  "created_with": "dsh-bizsim-pack@0.1.0",
   "phase": "intake",
   "status": "draft_by_agent | human_review_needed | accepted_working_view | blocked | superseded",
   "iteration": 0,
@@ -74,7 +76,9 @@ not satisfy the final gate.
 ```sh
 bsim init <runDir> --bp <path> --type <type>
 bsim status <runDir>
-bsim check <runDir> --gate <structure|basis|assessment|scenario|panel|pev|final|trace|all|full>   # required
+bsim list [runsRoot] [--json]
+bsim index [runsRoot]
+bsim check <runDir> --gate <structure|record|basis|assessment|scenario|panel|pev|final|trace|all|full>   # required
 bsim advance <runDir> --to <phase>
 bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...> [--owner human|operator]
 bsim session <runDir> --id <sessionId>
@@ -104,10 +108,25 @@ appends a FAIL row.
 | `simulated` | `basis` | `basis` |
 | `reviewed` | `structure` + `assessment` + `scenario` | `structure` + `assessment` + `scenario` + `panel` + `pev` |
 | `validated` | `structure` + `pev` | `structure` + `pev` |
-| `closed` | `structure` + `final` | `structure` + `final` + `panel` + `pev` |
+| `closed` | `structure` + `record` + `final` | `structure` + `record` + `final` + `panel` + `pev` |
 
 A `quick_review` has no PEV lane, so its `pev` gate reports not-applicable rather
 than failing; `--gate all` still lists it, because `all` is the maximal audit.
+
+## Run record, list, and legacy
+
+`RUN_RECORD.md` is the write-once identity page written by `init` (`run_id`,
+`run_schema_version`, `created_with`, `created_at`, `run_type`, `bp_sha256`);
+`bsim` never rewrites it, and the structure gate fails a record that disagrees
+with `state.json`. `bsim list` reports every bundle without choosing a latest;
+`bsim index` regenerates `runs/INDEX.md` as derived data. Neither writes state.
+
+A run without `run_schema_version` is **legacy**. A gate declares the minimum
+version it needs; a gate above the run’s version is reported as
+`legacy: skipped <gate> (requires vN)` and is never PASS. `advance` uses only the
+applicable gates. There is no migration: a run that needs the new contract starts
+a new run. A renamed directory is warned by `bsim status`; `run_id` stays the
+init slug.
 
 ## Invariants
 

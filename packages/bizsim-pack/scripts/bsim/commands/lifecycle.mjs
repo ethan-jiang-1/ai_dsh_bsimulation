@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { allowFlags, requireDir, requireText, statusOf } from '../args.mjs';
 import { basisDigest } from '../../../src/lib/digest.mjs';
 import { initRun } from '../../../src/lib/init.mjs';
@@ -37,6 +38,10 @@ export const status = {
       const drift = describeManualDrift(runDir);
       if (drift) process.stderr.write(`bsim: ${drift}\n`);
     }
+    const basename = path.basename(runDir);
+    if (state.run_id !== basename) {
+      process.stderr.write(`bsim: run directory renamed: basename ${basename}, state.run_id ${state.run_id}; no re-identification\n`);
+    }
     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`);
     return 0;
   },
@@ -53,7 +58,7 @@ export const advance = {
     if (!isTransitionAllowed(state.phase, target)) {
       throw new Error(`illegal transition: ${state.phase} -> ${target}`);
     }
-    const gates = phaseGates(state.run_type, target);
+    const gates = phaseGates(state.run_type, target, state.run_schema_version ?? 0);
     if (gates.length > 0) {
       const result = runGates(runDir, gates);
       if (!result.ok) {

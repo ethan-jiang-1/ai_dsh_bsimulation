@@ -46,13 +46,15 @@ export function isTransitionAllowed(from, to) {
   return Boolean(TRANSITIONS[from]?.includes(to));
 }
 
-export function newState({ runId, runType, bpSha256, now = nowIso() }) {
+export function newState({ runId, runType, bpSha256, createdWith = 'unknown', now = nowIso() }) {
   if (!RUN_TYPES.includes(runType)) {
     throw new Error(`invalid run type: ${runType}`);
   }
   return {
     run_id: runId,
     run_type: runType,
+    run_schema_version: 1,
+    created_with: createdWith,
     phase: 'intake',
     status: 'draft_by_agent',
     iteration: 0,
@@ -103,6 +105,17 @@ export function validateState(state) {
   if (!PHASES.includes(state.phase)) throw new Error(`invalid phase: ${state.phase}`);
   if (!RUN_TYPES.includes(state.run_type)) throw new Error(`invalid run_type: ${state.run_type}`);
   if (!STATUSES.includes(state.status)) throw new Error(`invalid status: ${state.status}`);
+  // A run without run_schema_version predates the record contract and is
+  // evaluated as legacy. When the field exists, both it and created_with must
+  // be honest; a half-written version pair is a malformed state.
+  if ('run_schema_version' in state) {
+    if (!Number.isInteger(state.run_schema_version) || state.run_schema_version < 1) {
+      throw new Error('run_schema_version must be a positive integer');
+    }
+    if (typeof state.created_with !== 'string' || state.created_with.trim() === '') {
+      throw new Error('created_with must be a non-empty string when run_schema_version is set');
+    }
+  }
   if (typeof state.run_id !== 'string' || state.run_id.trim() === '') {
     throw new Error('run_id must be a non-empty string');
   }
@@ -233,6 +246,7 @@ export function deriveCurrent(state) {
     '',
     `- run: ${state.run_id}`,
     `- run_type: ${state.run_type}`,
+    `- run_schema_version: ${state.run_schema_version ?? 'legacy'}`,
     `- phase: ${state.phase}`,
     `- status: ${state.status}`,
     `- iteration: ${state.iteration}`,

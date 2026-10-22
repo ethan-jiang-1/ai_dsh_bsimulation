@@ -39,6 +39,26 @@ run (`bsim init`), not an edit of an existing bundle. The flat model is
 deliberate (D20); T-006 is the re-open condition for a project baseline. A
 material rerun on the same question is not a new question.
 
+## Continue an existing run
+
+From the repo root:
+
+```sh
+pnpm bsim list                 # every bundle; it never picks a "latest"
+pnpm bsim list --json
+pnpm bsim index                # writes runs/INDEX.md (derived, not state)
+```
+
+Read `RUN_RECORD.md` for identity, `state.json` for the current phase/status, and
+`CURRENT.md` for the next action. Choose the run by its question and BP hash, not
+by mtime. From inside a run bundle, `./bin/bsim list ..` points at the runs root.
+
+A renamed directory is warned by `bsim status`; `run_id` stays the init slug. A
+run without `run_schema_version` is **legacy**: the record and any newer gate are
+reported as `LEGACY`/`legacy: skipped`, never PASS, and the old gates decide its
+advances. There is no migration; a run that needs the new contract starts a new
+run.
+
 ## See also
 
 - Gate matrix and status: [50-run-state](../design/50-run-state.md)

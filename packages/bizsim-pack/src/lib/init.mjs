@@ -20,6 +20,11 @@ function writeRunCli(runDir) {
   fs.chmodSync(wrapper, 0o755);
 }
 
+/** The pack version stamped into a new run's write-once record. */
+function packVersion() {
+  return JSON.parse(fs.readFileSync(path.join(packRoot(), 'package.json'), 'utf8')).version;
+}
+
 export function initRun({ runDir, bpPath, runType }) {
   const dir = path.resolve(runDir);
   const bp = path.resolve(bpPath);
@@ -53,9 +58,11 @@ export function initRun({ runDir, bpPath, runType }) {
       runId: path.basename(dir),
       runType,
       bpSha256: bpSha,
+      createdWith: `dsh-bizsim-pack@${packVersion()}`,
     });
     writeStateAtomic(staging, state);
     writeRunMd(staging, state);
+    writeRunRecord(staging, state);
     writeCurrent(staging, state);
     appendCheckLog(staging, 'init', true, `run_type=${runType} bp_sha256=${bpSha}`);
 
@@ -80,5 +87,19 @@ function writeRunMd(runDir, state) {
     .replaceAll('{{CREATED_AT}}', state.created_at)
     .replaceAll('{{BP_SHA256}}', state.bp_sha256)
     .replaceAll('{{DECISION_QUESTION}}', 'TBD in H0.');
+  fs.writeFileSync(file, text, 'utf8');
+}
+
+/** Fill the write-once identity template once; no command rewrites it later. */
+function writeRunRecord(runDir, state) {
+  const file = path.join(runDir, 'RUN_RECORD.md');
+  const template = fs.readFileSync(file, 'utf8');
+  const text = template
+    .replaceAll('{{RUN_ID}}', state.run_id)
+    .replaceAll('{{RUN_SCHEMA_VERSION}}', String(state.run_schema_version))
+    .replaceAll('{{CREATED_WITH}}', state.created_with)
+    .replaceAll('{{CREATED_AT}}', state.created_at)
+    .replaceAll('{{RUN_TYPE}}', state.run_type)
+    .replaceAll('{{BP_SHA256}}', state.bp_sha256);
   fs.writeFileSync(file, text, 'utf8');
 }
