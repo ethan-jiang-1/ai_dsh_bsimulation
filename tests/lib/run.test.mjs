@@ -60,6 +60,22 @@ test('unknown run type is rejected', () => {
   );
 });
 
+test('init refuses a missing BP file', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-'));
+  assert.throws(
+    () => initRun({ runDir: path.join(root, 'x'), bpPath: path.join(root, 'nope.md'), runType: 'quick_review' }),
+    /BP not found/,
+  );
+});
+
+test('init refuses a run directory that is not empty', () => {
+  const runDir = freshRun();
+  assert.throws(
+    () => initRun({ runDir, bpPath: bp, runType: 'quick_review' }),
+    /run directory is not empty/,
+  );
+});
+
 
 test('pev gate skips an empty pev/a lane and validates a candidate PEV-C lane', () => {
   const runDir = freshRun();

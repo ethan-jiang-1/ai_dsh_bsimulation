@@ -44,3 +44,13 @@ test('validateState rejects a status outside the declared enum', () => {
   }
   assert.throws(() => validateState({ ...state, status: 'agent_confident' }), /invalid status/);
 });
+
+test('validateState rejects a bad digest, revision, or missing field', () => {
+  const state = newState({ runId: 'r1', runType: 'quick_review', bpSha256: 'd'.repeat(64) });
+  assert.throws(() => validateState({ ...state, bp_sha256: 'zz' }), /bp_sha256 must be 64 hex/);
+  assert.throws(() => validateState({ ...state, revision: -1 }), /revision must be a non-negative integer/);
+  assert.throws(() => validateState({ ...state, revision: 1.5 }), /revision must be a non-negative integer/);
+  const { run_type, ...withoutType } = state;
+  assert.ok(run_type);
+  assert.throws(() => validateState(withoutType), /missing field: run_type/);
+});

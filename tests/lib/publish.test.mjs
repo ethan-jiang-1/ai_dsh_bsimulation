@@ -102,3 +102,41 @@ test('a relative present path to another file still fails', () => {
   const home = writeSession(runDir, [presentEvent('deliverables/OTHER.md')]);
   assert.throws(() => withHome(home, () => publishRun(runDir)), /present/);
 });
+
+test('publish refuses a run that is not closed', () => {
+  const runDir = freshClosedRun();
+  mutateState(runDir, (state) => {
+    state.phase = 'reviewed';
+  });
+  assert.throws(() => publishRun(runDir), /phase is reviewed, expected closed/);
+  assert.match(checkLog(runDir), /\| publish \| FAIL \|/);
+});
+
+test('publish refuses a closed run without FINAL', () => {
+  const runDir = freshClosedRun();
+  fs.rmSync(path.join(runDir, 'deliverables/FINAL.md'));
+  assert.throws(() => publishRun(runDir), /FINAL\.md missing/);
+  assert.match(checkLog(runDir), /\| publish \| FAIL \|/);
+});
+
+test('publish refuses without a linked session', () => {
+  const runDir = freshClosedRun();
+  mutateState(runDir, (state) => {
+    state.session_id = null;
+  });
+  assert.throws(() => publishRun(runDir), /session_id not linked/);
+});
+
+test('publish refuses when the session log cannot be found', () => {
+  const runDir = freshClosedRun();
+  const home = writeSession(runDir, []);
+  fs.rmSync(path.join(home, 'sessions', '--test--', SESSION, 'session.v4.jsonl'));
+  assert.throws(() => withHome(home, () => publishRun(runDir)), /session log not found/);
+});
+
+test('publish refuses when the session log is unreadable', () => {
+  const runDir = freshClosedRun();
+  const home = writeSession(runDir, []);
+  fs.writeFileSync(path.join(home, 'sessions', '--test--', SESSION, 'session.v4.jsonl.zstd'), Buffer.from('not zstd'));
+  assert.throws(() => withHome(home, () => publishRun(runDir)), /session log unreadable/);
+});

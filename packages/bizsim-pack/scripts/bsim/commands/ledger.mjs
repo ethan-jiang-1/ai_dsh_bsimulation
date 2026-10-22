@@ -52,7 +52,9 @@ export const trace = {
       const rows = traceEvents(runDir, { limit: Number(flags.tail ?? 50) });
       if (rows.length === 0) process.stdout.write('no session log to replay\n');
       for (const row of rows) {
-        const when = row.time ? new Date(row.time).toISOString().slice(11, 19) : '--:--:--';
+        // Full ISO instant: a symptom timeline can span midnight, and HH:MM:SS
+        // alone is ambiguous when grepping across days.
+        const when = row.time ? new Date(row.time).toISOString() : '--';
         process.stdout.write(`${when} ${row.type.padEnd(18)} ${row.detail}\n`);
       }
     } else if (flags.write) {

@@ -187,8 +187,8 @@ test('session link, feedback, trace, and the trace gate are wired', () => {
     { type: 'session', id: 'session-test-1234', agentPreset: 'lead', cwd: runDir },
     { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: '你是 BizSim 的推演主编（Lead）。' }] } } },
     { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'spawn_teammate' }] } } },
-    { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'OK' }] } } },
-    { type: 'turn/end' },
+    { type: 'assistant/message', time: '2026-10-22T10:00:00.000Z', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'OK' }] } } },
+    { type: 'turn/end', time: '2026-10-22T10:00:01.000Z' },
   ];
   fs.writeFileSync(path.join(sessionDir, 'session.v4.jsonl'), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
 
@@ -206,6 +206,7 @@ test('session link, feedback, trace, and the trace gate are wired', () => {
   assert.equal(timeline.status, 0, timeline.stderr);
   assert.match(timeline.stdout, /assistant\/message/);
   assert.match(timeline.stdout, /turn\/end/);
+  assert.match(timeline.stdout, /^2026-10-22T10:00:00\.000Z assistant\/message/m, 'the timeline carries full ISO instants, not bare times');
 
   const emptyHome = bsim(['check', runDir, '--gate', 'trace'], { DSH_HOME: path.join(path.dirname(runDir), 'empty-home') });
   assert.equal(emptyHome.status, 1);

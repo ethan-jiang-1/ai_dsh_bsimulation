@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
-import { attachSession } from '../../packages/bizsim-pack/src/lib/trace.mjs';
+import { attachSession, traceEvents, writeTrace } from '../../packages/bizsim-pack/src/lib/trace.mjs';
 import { BP } from '../helpers/paths.mjs';
 
 const bp = BP;
@@ -60,13 +60,13 @@ test('trace gate reports a session directory without a log', () => {
   assert.match(text, /no session\.v4\.jsonl/);
 });
 
-function writeSessionLog(home, sessionId, cwd) {
+function writeSessionLog(home, sessionId, cwd, overrides = {}) {
   const dir = path.join(home, 'sessions', '--group--', sessionId);
   fs.mkdirSync(dir, { recursive: true });
   const events = [
-    { type: 'session', id: sessionId, agentPreset: 'lead', cwd },
-    { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: '你是 BizSim 的推演主编（Lead）。' }] } } },
-    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'spawn_teammate' }] } } },
+    { type: 'session', id: sessionId, agentPreset: overrides.agentPreset ?? 'lead', cwd },
+    { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: overrides.persona ?? '你是 BizSim 的推演主编（Lead）。' }] } } },
+    { type: 'request/header', data: { header: { tools: overrides.tools ?? [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'spawn_teammate' }] } } },
     { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'OK' }] } } },
     { type: 'turn/end' },
   ];
@@ -99,4 +99,64 @@ test('trace gate accepts a session bound to this run directory', () => {
   writeSessionLog(home, 'session-missing-0001', runDir);
   const result = withHome(home, () => runGate(runDir, 'trace'));
   assert.equal(result.ok, true, result.errors.join('; '));
+});
+
+test('trace gate rejects a session run under a different preset', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  writeSessionLog(home, 'session-missing-0001', runDir, { agentPreset: 'analyst' });
+  const result = withHome(home, () => runGate(runDir, 'trace'));
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /session preset analyst, expected lead/);
+});
+
+test('trace gate rejects a session without the Lead persona', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  writeSessionLog(home, 'session-missing-0001', runDir, { persona: 'a generic assistant' });
+  const result = withHome(home, () => runGate(runDir, 'trace'));
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /system message does not contain the BizSim Lead persona/);
+});
+
+test('trace gate rejects a session missing a Lead tool', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  writeSessionLog(home, 'session-missing-0001', runDir, { tools: [{ name: 'present' }, { name: 'spawn_teammate' }] });
+  const result = withHome(home, () => runGate(runDir, 'trace'));
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /lead tool face missing: ask_user_question/);
+});
+
+test('trace gate reports an unreadable state.json instead of throwing', () => {
+  const runDir = freshRun();
+  fs.writeFileSync(path.join(runDir, 'state.json'), '{not json', 'utf8');
+  const result = runGate(runDir, 'trace');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /^state: /);
+});
+
+test('attachSession rejects a malformed session id', () => {
+  const runDir = freshRun();
+  assert.throws(() => attachSession(runDir, 'not a session id'), /invalid session id/);
+});
+
+test('writeTrace derives TRACE.md in place and names it non-authoritative', () => {
+  const runDir = freshRun();
+  const file = writeTrace(runDir);
+  assert.equal(file, path.join(runDir, 'TRACE.md'));
+  const text = fs.readFileSync(file, 'utf8');
+  assert.match(text, /Derived projection\. Do not edit/);
+  assert.match(text, /session_id: session-missing-0001/);
+});
+
+test('traceEvents degrades to an empty timeline when the log is unreadable', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  const dir = path.join(home, 'sessions', '--group--', 'session-missing-0001');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'session.v4.jsonl.zstd'), Buffer.from('not zstd'));
+  withHome(home, () => {
+    assert.deepEqual(traceEvents(runDir), []);
+  });
 });

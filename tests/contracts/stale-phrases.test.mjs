@@ -33,7 +33,7 @@ function liveMarkdown() {
       files.push(rel);
     }
   };
-  for (const rel of ['README.md', 'AGENTS.md', 'CONTEXT-MAP.md', 'docs', 'checks', 'probes', 'dev', 'packages/bizsim-pack/README.md', 'packages/bizsim-pack/workspace', 'openspec/specs', 'openspec/config.yaml']) {
+  for (const rel of ['README.md', 'AGENTS.md', 'CONTEXT-MAP.md', 'docs', 'checks', 'probes', 'dev', 'packages/bizsim-pack/README.md', 'packages/bizsim-pack/workspace', 'packages/bizsim-pack/presets', 'packages/bizsim-pack/src', 'packages/bizsim-pack/scripts', 'tests', 'package.json', 'openspec/specs', 'openspec/config.yaml']) {
     walk(rel);
   }
   return files;
