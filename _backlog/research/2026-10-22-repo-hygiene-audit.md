@@ -399,8 +399,10 @@ humans, weak for an agent triaging a run.
 | 2026-10-22 | P2b run lifecycle split | `run.mjs` replaced by `paths`, `digest`, `init`, `ledger`, `publish`, `trace`; CLI/structure gate/tests import the concept they use; 55/55 |
 | 2026-10-22 | P2c runs audit | `checks/audit/runs.mjs` classifies bundles / invalid states / probe workspaces; live run: 4 bundles (2 valid, 2 invalid), 1 invalid state, 6 workspaces |
 | 2026-10-22 | S3 present record | change archived as `2026-10-22-publish-requires-present`; `bsim publish` requires a `deliverables/presented` event whose path resolves to FINAL; delivery order is close → present → publish; `pnpm test` 60/60 |
+| 2026-10-22 | P2d template naming | `work/*.md` → `work/*.template.md`; the run-template README states the two-name rule (plain = schema instance, `.template.*` = scaffold); the simulate skill copies the lens template; `pnpm test` 60/60 |
+| 2026-10-22 | S2 phase/status | `50-run-state` now tables which status each command writes; `blocked`/`superseded` are documented as declared but unwritable |
+| 2026-10-22 | P2e CLI + repo-gate splits | `cli.mjs` 195 → 34 lines (dispatcher + `commands/lifecycle|ledger|check.mjs`); `checks/gates/index.mjs` 344 → 41 lines with one file per gate; help test pins all commands; `pnpm test` 61/61 |
 
-Still open: S5 gate names, run-template naming (`presence = done` is still false
-at init), the CLI command if-chain, the fresh Web build blocker, S2
-phase/status semantics, and the product-context duplication.
+Still open: S5 gate names, phase-scaffolded run init (optional), the fresh Web
+build blocker, the product-context duplication, and `bsim --json` (P3).
 

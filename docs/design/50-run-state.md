@@ -19,7 +19,23 @@ intake -> framed -> basis -> simulated -> reviewed -> closed
 | `reviewed` | H1 reviewed the assessment | H1 |
 | `candidates` | optional candidate plans | no |
 | `validated` | PEV-C complete | no |
-| `closed` | FINAL published and presented | H2 |
+| `closed` | FINAL written, presented, and published | H2 |
+
+## Phase and status
+
+`bsim` writes status mechanically; an agent never sets it:
+
+| Event | Status written |
+|---|---|
+| `init` | `draft_by_agent` |
+| `advance --to reviewed` | `human_review_needed` |
+| `decide` | `human_review_needed` |
+| any other `advance` | `draft_by_agent` |
+| `publish` | `accepted_working_view` |
+
+`blocked` and `superseded` are declared in the schema but no command writes
+them yet. They are reserved for a future human-authorised path; an agent must
+not self-declare a block or a supersession.
 
 ## State schema
 
