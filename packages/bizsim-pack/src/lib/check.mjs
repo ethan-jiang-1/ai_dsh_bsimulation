@@ -7,6 +7,7 @@ import { checkFinal } from './gates/final.mjs';
 import { checkFrame } from './gates/frame.mjs';
 import { checkPanel } from './gates/panel.mjs';
 import { checkPev } from './gates/pev.mjs';
+import { checkPlan } from './gates/plan.mjs';
 import { checkRecord } from './gates/record.mjs';
 import { checkReview } from './gates/review.mjs';
 import { checkScenario } from './gates/scenario.mjs';
@@ -26,6 +27,7 @@ const CHECKS = {
   scenario: checkScenario,
   panel: checkPanel,
   pev: checkPev,
+  plan: checkPlan,
   final: checkFinal,
   review: checkReview,
   trace: checkTrace,
@@ -42,6 +44,7 @@ const GATE_MIN_SCHEMA = {
   frame: 3,
   authorize: 3,
   review: 3,
+  plan: 7,
 };
 
 /** Every gate, in reporting order. `all` and `full` are one alias pair. */
@@ -83,7 +86,7 @@ const PHASE_GATES = {
   simulated: { all: ['basis', 'sources', 'authorize'] },
   reviewed: { all: ['structure', 'assessment', 'scenario'], long: ['panel', 'pev'] },
   candidates: { all: ['review'] },
-  validated: { all: ['structure', 'pev'] },
+  validated: { all: ['structure', 'pev', 'plan'] },
   closed: { all: ['structure', 'record', 'final', 'review'], long: ['panel', 'pev'] },
 };
 

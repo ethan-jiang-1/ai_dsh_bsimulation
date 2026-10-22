@@ -43,6 +43,7 @@ export function checkPev(runDir) {
     return { ok: false, errors: [`state: ${error.message}`] };
   }
   const v4 = Number.isInteger(state.run_schema_version) && state.run_schema_version >= 4;
+  const v7 = Number.isInteger(state.run_schema_version) && state.run_schema_version >= 7;
   const active = state.active_candidate;
 
   const lanes = [{ rel: 'pev/a', dir: path.join(runDir, 'pev/a'), kind: 'assessment' }];
@@ -95,6 +96,9 @@ export function checkPev(runDir) {
       } else if (verdict !== 'pass') {
         errors.push(`${lane.rel}/${newest} validation_verdict is ${verdict}, not pass`);
       }
+    }
+    if (v7 && lane.kind === 'candidate' && exists(validate) && !/PLAN\.md/.test(read(validate))) {
+      errors.push(`${lane.rel}/${newest}/VALIDATE.md source set does not name PLAN.md`);
     }
     if (v4 && state.basis_digest) {
       if (lane.kind === 'assessment') {

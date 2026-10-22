@@ -146,7 +146,7 @@ The run-local CLI is `./bin/bsim`; `bsim` in prose below is shorthand for it.
 ./bin/bsim calc <this-dir>
 ./bin/bsim list <runsRoot> [--json]
 ./bin/bsim index <runsRoot>
-./bin/bsim check <this-dir> --gate <structure|record|frame|basis|sources|authorize|assessment|scenario|panel|pev|final|review|trace|all|full>
+./bin/bsim check <this-dir> --gate <structure|record|frame|basis|sources|authorize|assessment|scenario|panel|pev|plan|final|review|trace|all|full>
 # --gate is required; `all` and `full` evaluate every gate, not the phase set.
 ./bin/bsim advance <this-dir> --to <phase>
 ./bin/bsim decide <this-dir> --type <frame_run|basis_authorize|review_route|candidate_selection|candidate_disposition> --option <...> [--digest <64-hex>] [--owner human|operator]

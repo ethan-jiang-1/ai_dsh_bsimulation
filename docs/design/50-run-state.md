@@ -63,6 +63,11 @@ For v6+, Derived Metrics name a registered `formula_ref` and a matching
 scenario gate recomputes from `B-*` values and compares the JSON/Markdown output
 and unit. The calculator never writes `state.json`.
 
+For v7+, a `decision_review` candidate names `plan_level`
+(`sketch|draft|candidate`), has the sections/rows for that level, and passes
+`--gate plan` before `validated`; PEV-C `VALIDATE.md` names `PLAN.md`. A
+`quick_review`/`stress_test` reports `plan` as not-applicable.
+
 ## Phase and status
 
 `bsim` writes status mechanically; an agent never sets it:
@@ -90,7 +95,7 @@ not satisfy the final gate.
 {
   "run_id": "string",
   "run_type": "quick_review | stress_test | decision_review",
-  "run_schema_version": "6 | later",
+  "run_schema_version": "7 | later",
   "created_with": "dsh-bizsim-pack@0.1.0",
   "phase": "intake",
   "status": "draft_by_agent | human_review_needed | accepted_working_view | blocked | superseded",
@@ -115,7 +120,7 @@ bsim digest <runDir>
 bsim calc <runDir>
 bsim list [runsRoot] [--json]
 bsim index [runsRoot]
-bsim check <runDir> --gate <structure|record|frame|basis|sources|authorize|assessment|scenario|panel|pev|final|review|trace|all|full>   # required
+bsim check <runDir> --gate <structure|record|frame|basis|sources|authorize|assessment|scenario|panel|pev|plan|final|review|trace|all|full>   # required
 bsim advance <runDir> --to <phase>
 bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...> [--owner human|operator]
 bsim session <runDir> --id <sessionId>
@@ -146,7 +151,7 @@ appends a FAIL row.
 | `simulated` | `basis` + `sources` + `authorize` | `basis` + `sources` + `authorize` |
 | `reviewed` | `structure` + `assessment` + `scenario` | `structure` + `assessment` + `scenario` + `panel` + `pev` |
 | `candidates` | `review` | `review` |
-| `validated` | `structure` + `pev` | `structure` + `pev` |
+| `validated` | `structure` + `pev` + `plan` | `structure` + `pev` + `plan` |
 | `closed` | `structure` + `record` + `final` + `review` | `structure` + `record` + `final` + `review` + `panel` + `pev` |
 
 A `quick_review` has no PEV lane, so its `pev` gate reports not-applicable rather

@@ -44,7 +44,8 @@ check.
   current `source_iteration`/`source_basis_digest`; `active_candidate` selected.
 - `validated`: the active `candidates/C*/pev/c/iter-<n>/` lane is complete and
   its newest Validator verdict is `pass`; PEV-C names `source_iteration` +
-  `plan_digest`; for a candidate run, the H2 row is recorded here.
+  `plan_digest` and `PLAN.md`; the active `PLAN.md` passes `--gate plan` at its
+  `plan_level`; for a candidate run, the H2 row is recorded here.
 - `closed`: `FINAL.md` has required sections and an H2 `candidate_disposition`
   row recorded at `reviewed`/`validated`; the H1 route is finalize or a
   validated decision_review candidates route; `./bin/bsim check --gate final`

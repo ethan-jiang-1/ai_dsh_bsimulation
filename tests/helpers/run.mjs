@@ -240,7 +240,7 @@ export function writePevLane(runDir, laneRel, iteration, verdict) {
   const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
   const candidate = laneRel.startsWith('candidates/');
   const headers = candidate
-    ? `- source_iteration: ${state.iteration}\n- plan_digest: TBD`
+    ? `- source_iteration: ${state.iteration}\n- plan_digest: TBD\n- source_set: PLAN.md`
     : `- source_iteration: ${state.iteration}\n- source_basis_digest: ${state.basis_digest ?? 'TBD'}`;
   for (const name of ['PLAN.md', 'EXECUTE.md', 'DISPOSITION.md']) {
     fs.writeFileSync(path.join(lane, name), name === 'PLAN.md' ? `# PLAN\n\n${headers}\n` : `# ${name}\n`, 'utf8');
@@ -305,7 +305,7 @@ export function syncEvidenceHeaders(runDir) {
   }
 }
 
-/** A candidate directory with a PLAN carrying the current evidence headers. */
+/** A candidate directory with a full draft-level plan and current headers. */
 export function writeCandidate(runDir, id = 'C1') {
   const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
   const dir = path.join(runDir, 'candidates', id);
@@ -315,6 +315,7 @@ export function writeCandidate(runDir, id = 'C1') {
     [
       `# Candidate ${id}`,
       '',
+      '- plan_level: draft',
       `- source_iteration: ${state.iteration}`,
       `- source_basis_digest: ${state.basis_digest ?? 'TBD'}`,
       '',
@@ -322,7 +323,38 @@ export function writeCandidate(runDir, id = 'C1') {
       '',
       '| item | statement | linked D-ID or assumption |',
       '|---|---|---|',
-      '| goal | test candidate | B-001 |',
+      '| goal / decision question | test the plan | B-001 |',
+      '| candidate path | base plan | D-001 |',
+      '',
+      '## Decision Basis',
+      '',
+      '| claim | linked D-ID / assumption | review status | evidence | plan effect | validation route |',
+      '|---|---|---|---|---|---|',
+      '| seat pricing holds | D-001 | accepted | SRC-1 | base | PEV-C |',
+      '',
+      '## Scenario Fit',
+      '',
+      '| scenario | why this path fits | key assumption | trigger |',
+      '|---|---|---|---|',
+      '| base | the plan as written | pricing holds | cash below zero |',
+      '',
+      '## Workstreams',
+      '',
+      '| workstream | action / output | owner | dependency | start condition | completion condition |',
+      '|---|---|---|---|---|---|',
+      '| sales | close 12 seats | founder | pricing | H2 adopt | 12 seats |',
+      '',
+      '## KPI And Guardrails',
+      '',
+      '| metric | role | baseline | target / decision rule | owner | cadence |',
+      '|---|---|---|---|---|---|',
+      '| gross margin | guardrail | 0.4 | stop below 0.35 | founder | monthly |',
+      '',
+      '## Risks, Triggers, And Contingencies',
+      '',
+      '| risk | trigger | early signal | owner | response | linked D-ID |',
+      '|---|---|---|---|---|---|',
+      '| churn | retention below 0.8 | pipeline drop | founder | revise | D-001 |',
       '',
       'Built on B-001.',
       '',

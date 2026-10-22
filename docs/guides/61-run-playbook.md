@@ -67,6 +67,12 @@ matching `scenarios/model.json` entry whose `inputs` map each parameter to a
 `B-*`. Run `bsim calc <run>`; the scenario gate recomputes and compares the
 JSON/Markdown output and unit. Do not hand-write a derived number.
 
+Candidate plans: `plan_level` is `sketch|draft|candidate`; the plan gate checks
+the sections/rows for that level and rejects `TBD`/`TODO`/empty cells (use
+`unknown — owner: ...; route: ...` only with a real owner and route). A
+`decision_review` needs `--gate plan` before `validated`; PEV-C `VALIDATE.md`
+names `PLAN.md`.
+
 One run answers one question. A new decision question or a corrected BP is a new
 run (`bsim init`), not an edit of an existing bundle. The flat model is
 deliberate (D20); T-006 is the re-open condition for a project baseline. A
