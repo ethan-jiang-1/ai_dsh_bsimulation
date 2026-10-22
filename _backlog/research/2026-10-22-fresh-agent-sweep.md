@@ -212,5 +212,6 @@ minimum evidence per the dev loop.
 - **④ model-facing drift**: validator persona said `verdict:`, the contract
   and template say `validation_verdict:` — one-word fix; probe READMEs
   (session/cdp) audited accurate; 40-cockpit already links the live issue.
-- Final state: 167/167 tests, 9/9 gates, coverage 96.14 lines / 86.46
-  branches / 97.75 functions.
+- Final state: 167/167 tests, 9/9 gates, coverage 96.08 lines / 85.49
+  branches / 97.83 functions (floor 90/75/90 held; measured after all wave-2
+  code landed).
