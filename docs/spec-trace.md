@@ -46,6 +46,7 @@ is required.
 | run-protocol | Candidate decisions are finite and name a real candidate | `tests/lib/iteration-binding.test.mjs` :: candidate decisions are finite and name a real active candidate |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/scenario.test.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/scenario.test.mjs` :: derived metrics need a formula and a B-* input |
+| scenario-model | Derived metrics use a registered formula | `tests/lib/calc.test.mjs` :: the four formulas compute their declared values |
 | simulation-basis | Every run owns one Basis ledger | `tests/lib/run.test.mjs` :: init creates a structurally valid run |
 | simulation-basis | Basis rows declare role, use, and readiness | `tests/lib/run.test.mjs` :: basis gate rejects blank row fields and a bad decision-critical route |
 | simulation-basis | Every Basis source has an id and a ledger | `tests/lib/sources.test.mjs` :: a valid source ledger, coverage, and Basis refs pass the sources gate |
