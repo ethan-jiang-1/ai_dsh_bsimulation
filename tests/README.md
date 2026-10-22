@@ -6,7 +6,8 @@ child process with a temp run bundle.
 | Dir | Role |
 |---|---|
 | `lib/` | pure state/run/check logic |
-| `contracts/` | repo gates, framework, authority text, snapshots |
+| `contracts/` | product contracts: specs, docs↔code tables, module surfaces, authority text |
+| `checks/` | the dev gates and audits themselves (`checks/` infra) |
 | `cli/` | end-to-end `bsim` sequences (including init → closed) |
 | `cli.test.mjs` | one test per CLI command or flag |
 | `helpers/` | shared run builder, fixtures, CLI runner |
@@ -22,5 +23,6 @@ pnpm test:coverage   # same suite with a floor: 90% lines, 75% branches, 90% fun
 Every file resolves fixtures from `tests/helpers/paths.mjs`, never from
 `process.cwd()`. A new suite must keep that property.
 
-`pnpm test` uses `tsx` for TypeScript imports later; the current tests are
-plain `.mjs` and also run with bare `node --test`.
+Which test proves which requirement: [docs/spec-trace.md](../docs/spec-trace.md)
+(kept 1:1 with `openspec/specs/` by `contracts/spec-trace.test.mjs`). A real
+session-log fixture also lives at [snapshots/session](../snapshots/session/).

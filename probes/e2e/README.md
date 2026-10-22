@@ -22,9 +22,11 @@ Prerequisites, and why each one bites:
 - a built `vendor/dsh/apps/web/dist` — a fresh client build is still blocked
   (`dev/README.md`); the probe reports `composer did not mount` when it is absent;
 - Chrome at the default macOS path, or `--chrome <path>`;
-- the dev profile must resolve a model. Without the openrouter overlay the turn
-  fails in the page with `no adapter registered for provider "openrouter"`; the
-  probe always passes the overlay;
+- a model the profile can resolve. The openrouter overlay is a fallback: with
+  `OPENROUTER_API_KEY` unset the probe warns and the turn relies on the primary
+  provider (a green run was observed in exactly that state); without any
+  provider the turn fails in the page with
+  `no adapter registered for provider "openrouter"`;
 - the page remembers its last workspace. If that directory was moved, the first
   turn fails with `working-directory: directory does not exist`; the probe
   creates the path and retries once.

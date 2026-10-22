@@ -28,7 +28,6 @@ const flag = (name, fallback) => {
   const index = process.argv.indexOf(name);
   return index >= 0 ? process.argv[index + 1] ?? fallback : fallback;
 };
-const has = (name) => process.argv.includes(name);
 
 const port = Number(flag('--port', '3141'));
 const cdpPort = Number(flag('--cdp-port', '9223'));
@@ -49,6 +48,12 @@ if (path.resolve(dshHome) === path.resolve(process.env.HOME ?? '/nonexistent', '
   // Built by concatenation so the dev-isolation gate does not read this guard as a use.
   process.stderr.write(`e2e: refusing to run against the global ${['~', '.dsh'].join('/')} home\n`);
   process.exit(2);
+}
+// Preflight note: the openrouter overlay is a fallback; the primary provider
+// may carry its own credentials, so an unset key does not doom the run (a real
+// e2e turn completed with the key unset on 2026-10-22). Warn, do not block.
+if (!process.env.OPENROUTER_API_KEY) {
+  process.stderr.write('e2e: OPENROUTER_API_KEY is unset; the openrouter fallback is unavailable and the turn depends on the primary provider\n');
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

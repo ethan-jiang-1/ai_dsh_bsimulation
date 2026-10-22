@@ -14,8 +14,8 @@ is required.
 | expert-panel | Rubric precedes verdicts | `tests/lib/artifact-gates.test.mjs` :: panel gate fails when the rubric is removed |
 | expert-panel | Verdicts are independent and structured | `tests/lib/artifact-gates.test.mjs` :: panel gate requires top strengths and must-answer questions |
 | expert-panel | The chair preserves dissent | human: PANEL.md is prose; the H1 reviewer decides whether dissent survived, and the gate only requires the file. |
-| host-boundary | The pack imports only public DSH packages | `tests/contracts/repo-gates.test.mjs` :: host-boundary gate catches a vendor/dsh import |
-| host-boundary | DSH source is a pinned submodule | `tests/contracts/framework.test.mjs` :: vendor/dsh is a pinned submodule, not tracked source |
+| host-boundary | The pack imports only public DSH packages | `tests/checks/repo-gates.test.mjs` :: host-boundary gate catches a vendor/dsh import |
+| host-boundary | DSH source is a pinned submodule | `tests/checks/framework.test.mjs` :: vendor/dsh is a pinned submodule, not tracked source |
 | run-protocol | Phases advance only through bsim | `tests/lib/phase-graph.test.mjs` :: every ordered phase pair matches the transition table |
 | run-protocol | state.json has exactly one writer | `tests/cli.test.mjs` :: two concurrent decide calls get distinct ids |
 | run-protocol | BP and Basis are frozen | `tests/lib/run.test.mjs` :: structure gate rejects a Basis changed after freeze |

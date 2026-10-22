@@ -18,8 +18,8 @@ The OpenSpec CLI is a pinned devDependency: `pnpm install` provides
 `node_modules/.bin/openspec`, and the gate prefers it over a global install.
 
 The eight structural gates have negative tests in
-`tests/contracts/repo-gates.test.mjs` (one seeded violation each). The `openspec`
+`tests/checks/repo-gates.test.mjs` (one seeded violation each). The `openspec`
 gate runs `openspec validate --all --strict` and the change/card shape checks in
 `checks/gates/openspec.mjs`; its negative tests live in
-`tests/contracts/openspec-flow.test.mjs`. Only a version mismatch is a warning;
+`tests/checks/openspec-flow.test.mjs`. Only a version mismatch is a warning;
 a missing CLI, a red validate, or a malformed change/card is an error.
