@@ -1,6 +1,6 @@
 # Bug: PEV gate accepts `validation_verdict: fail`
 
-> 立卡: 2026-10-22 | 状态: 调查中 | 类型: Bug | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-22 | 状态: 已修 | 类型: Bug | 毕业门: 已过 | 可关闭: 是
 
 ## 问题与期望结果
 
@@ -55,4 +55,10 @@ human decision or a fresh independent validation.
 
 ## 落地关联
 
-- change: pev-gate-requires-pass (proposed, not created yet)
+- change: pev-gate-requires-pass (2026-10-22, archived as `2026-10-22-pev-gate-requires-pass`)
+
+## Fix
+
+`checkPev` now requires `validation_verdict: pass` on the newest iteration; a
+`fail` test was added. `runs/sample-2` correctly fails the gate and remains at
+`simulated` for H1 adjudication.

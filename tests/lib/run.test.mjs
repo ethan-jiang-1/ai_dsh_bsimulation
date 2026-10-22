@@ -61,6 +61,19 @@ test('pev gate skips an empty pev/a lane and validates a candidate PEV-C lane', 
   assert.equal(result.ok, true, result.errors.join('; '));
 });
 
+test('pev gate rejects a newest validation_verdict: fail', () => {
+  const runDir = freshRun();
+  const lane = path.join(runDir, 'candidates/C1/pev/c/iter-1');
+  fs.mkdirSync(lane, { recursive: true });
+  for (const name of ['PLAN.md', 'EXECUTE.md', 'VALIDATE.md', 'DISPOSITION.md']) {
+    fs.writeFileSync(path.join(lane, name), `${name}\n`, 'utf8');
+  }
+  fs.writeFileSync(path.join(lane, 'VALIDATE.md'), 'validation_verdict: fail\n', 'utf8');
+  const result = runGate(runDir, 'pev');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /not pass/);
+});
+
 test('pev gate fails when no lane has an iteration', () => {
   const runDir = freshRun();
   const result = runGate(runDir, 'pev');

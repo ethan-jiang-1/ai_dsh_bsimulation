@@ -35,3 +35,14 @@ before `simulated`. Later material changes require a new run or a governed rerun
 
 - **WHEN** `input/BP.md` no longer matches `bp_sha256`
 - **THEN** the structure gate fails
+
+### Requirement: PEV gate requires a passing verdict
+
+The PEV gate SHALL fail unless the newest iteration's `VALIDATE.md` contains
+`validation_verdict: pass`. A missing or non-pass value SHALL NOT advance the
+run.
+
+#### Scenario: Failed PEV validation
+
+- **WHEN** the newest `VALIDATE.md` contains `validation_verdict: fail`
+- **THEN** `bsim check --gate pev` fails and `bsim advance` does not proceed

@@ -155,8 +155,13 @@ export function checkPev(runDir) {
       if (!exists(path.join(iter, file))) errors.push(`missing ${path.relative(runDir, path.join(iter, file))}`);
     }
     const validate = path.join(iter, 'VALIDATE.md');
-    if (exists(validate) && !has(read(validate), 'validation_verdict')) {
-      errors.push(`${path.relative(runDir, validate)} missing validation_verdict`);
+    if (exists(validate)) {
+      const text = read(validate);
+      if (!has(text, 'validation_verdict')) {
+        errors.push(`${path.relative(runDir, validate)} missing validation_verdict`);
+      } else if (!/validation_verdict:\s*pass\b/i.test(text)) {
+        errors.push(`${path.relative(runDir, validate)} validation_verdict is not pass`);
+      }
     }
   }
   if (checked === 0) errors.push('no PEV lane with iter-* (expected PEV-A or PEV-C)');
