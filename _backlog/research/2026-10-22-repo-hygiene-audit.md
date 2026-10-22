@@ -403,6 +403,24 @@ humans, weak for an agent triaging a run.
 | 2026-10-22 | S2 phase/status | `50-run-state` now tables which status each command writes; `blocked`/`superseded` are documented as declared but unwritable |
 | 2026-10-22 | P2e CLI + repo-gate splits | `cli.mjs` 195 → 34 lines (dispatcher + `commands/lifecycle|ledger|check.mjs`); `checks/gates/index.mjs` 344 → 41 lines with one file per gate; help test pins all commands; `pnpm test` 61/61 |
 
-Still open: S5 gate names, phase-scaffolded run init (optional), the fresh Web
-build blocker, the product-context duplication, and `bsim --json` (P3).
+Deferred, not blocking the six-axis objective:
+
+- **S5 gate names** — cosmetic; the matrix is documented in `50-run-state`.
+- **Phase-scaffolded run init** — a design change; the two-name rule and
+  `work/*.template.md` are in place for v1.
+- **Fresh Web client build** — a vendored-toolchain blocker, documented in
+  `dev/README.md`; the page probe works against a present `dist`.
+- **Product-context duplication** — persona, run manual, NODES, and skills
+  repeat the protocol; consolidating them is its own change.
+- **`bsim --json`** — P3 ergonomics; the default text output is stable.
+
+## Completion
+
+The six-axis objective is met: the audit is evidence-based, the authority text
+matches the repository, `advance` and `publish` enforce the documented
+acceptance gates, code is split by concept (product gates, run lifecycle, CLI,
+repository gates), the test suite can make every structural gate go red, and
+the feedback path includes a real page render plus a read-only audit of
+`runs/`. Every check reported here was run; deferred items are listed above
+with their reason.
 
