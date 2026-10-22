@@ -34,6 +34,7 @@ One line per durable decision. Rationale lives in the linked change design or
 | D25 | Candidate plans declare `plan_level`; the `plan` gate checks the level matrix and concrete values; `validated` requires it; PEV-C names `PLAN.md` | 2026-10-23 | `2026-10-22-candidate-plan-minimum`; headings without rows are not an executable plan |
 | D26 | A block is a human-routed control state; a rerun archives evidence and returns to the material basis; feedback carries a finite route | 2026-10-23 | `2026-10-22-failure-and-rerun-surface`; failure must be routable without faking progress |
 | D27 | Public research is one human-approved, exact-URL, fetch-only batch; the host guard enforces it; captured results enter the ledger reference-only until a DEC accepts them | 2026-10-23 | `2026-10-22-bounded-research-batch`; no plan, no fetch; no second HTTP stack |
+| D28 | The cockpit is one read-only host projection plus one right-sidebar client tab; the browser never reads `runs/` and the tab has no write path | 2026-10-23 | `2026-10-22-client-cockpit`; observation must not become a second authority |
 
 ## See also
 

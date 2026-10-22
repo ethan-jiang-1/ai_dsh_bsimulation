@@ -7,8 +7,14 @@
  */
 import { readHeadlessAnswerBatch } from './hitl/answers.mjs';
 import { webEgressDecision } from './hitl/egress.mjs';
+import { registerCockpitRoutes } from './cockpit/routes.mjs';
 
 export function apply(ctx) {
+  // The cockpit route is optional: a headless profile has no webserver.
+  ctx.inject(['webServer'], (child) => {
+    child.effect(() => registerCockpitRoutes(child), 'bizsim: cockpit routes');
+  });
+
   ctx.on('user-questions/request', async (request, next) => {
     const runDir = request?.agent?.session?.header?.cwd;
     if (typeof runDir !== 'string') return next();

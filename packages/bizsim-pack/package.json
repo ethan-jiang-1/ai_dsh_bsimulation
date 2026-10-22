@@ -13,7 +13,8 @@
   ],
   "exports": {
     ".": "./src/index.js",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./client": "./src/client/client.js"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-agent-instructions": ">=0.2.1-rc.2 <0.3.0",
@@ -48,6 +49,14 @@
     "compatibility": {
       "dshReleases": [
         "dsh-v0.2.1-rc.2"
+      ]
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-session"
       ]
     }
   },

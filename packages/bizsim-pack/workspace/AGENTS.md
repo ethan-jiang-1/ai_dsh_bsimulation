@@ -123,6 +123,9 @@ gaps become assumptions, branches, or backlog.
   as `reference_only` and `research accept` (with a `DEC-*`) makes it
   `evidence_ready`.
 - Panel verdicts are evidence, not a vote. Preserve dissent.
+- A read-only `BizSim Cockpit` tab may be open in the Web client; it reads the
+  host projection of this run. Do not use it as a write surface or a second
+  answer path.
 - Validator does not read `EXECUTE.md` reasoning.
 
 ## Feedback, traces, logs

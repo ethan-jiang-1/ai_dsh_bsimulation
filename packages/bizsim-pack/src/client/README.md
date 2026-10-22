@@ -1,5 +1,13 @@
-# src/client — cockpit (P5)
+# src/client — cockpit
 
-No client bundle in P0. The observation UI (right-sidebar cockpit) is deferred
-until the core run is proven. When added, this directory will contain the
-browser half and `dsh.client.inject` wiring.
+`client.js` is the pack's prebuilt browser bundle. It registers one
+right-sidebar page tab (`BizSim Cockpit`) whose body fetches the host projection
+at `/bizsim/projection?run=<session cwd>` and links to `/bizsim/final`.
+
+The bundle is a `window.__ModuleLoader__.load` wrapper (the format DSH client
+modules expect), uses `react.createElement` only, and has no build step. The
+host half is `src/cockpit/projection.mjs` + `src/cockpit/routes.mjs`; the
+projection is read-only and the client has no write control.
+
+Tests: `tests/lib/cockpit.test.mjs` (projection/route) and
+`tests/contracts/cockpit-client.test.mjs` (bundle registration smoke).

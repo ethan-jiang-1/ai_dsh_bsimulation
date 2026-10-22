@@ -8,11 +8,13 @@ business decision.
 
 > **Status: P1/P2 framework, flow tooling in place.** The host submodule, pack,
 > Lean presets, workspace templates, `bsim` CLI and gates, trace/feedback, a
-> one-command page-turn probe, and the OpenSpec bridge (`openspec:check`,
-> `openspec:new`, `backlog:status`, `backlog:move`) are in place. Real-model
-> fixture runs have been observed. Open: the Agent Team H1 adjudication (human),
-> the client cockpit (P5), a fresh end-to-end BP under the current gates (T-004),
-> and npm publish. This block is the only status statement; other docs link here.
+> one-command page-turn probe, the read-only cockpit (host projection + client
+> tab), and the OpenSpec bridge (`openspec:check`, `openspec:new`,
+> `backlog:status`, `backlog:move`) are in place. Real-model fixture runs have
+> been observed. Open: the Agent Team H1 adjudication (human), a fresh
+> end-to-end BP under the current gates (T-004), a live cockpit screenshot
+> probe on a built Web client, and npm publish. This block is the only status
+> statement; other docs link here.
 
 ## What it does
 
