@@ -22,7 +22,7 @@ One row per simulation-relevant item:
 
 ```text
 basis_id | role | source_ref | value_kind | value | unit | time_scope |
-materiality | use_mode | status | confidence | route_or_revisit
+materiality | use_mode | status | confidence | route_or_revisit | frame_ref
 ```
 
 - `role`: `bp_claim`, `bp_number`, `assumption`, `constraint`, `market_fact`,
@@ -42,7 +42,9 @@ same ids. A row's `source_ref` is one or more `SRC-*` ids, never free text.
 Fields: kind, locator, owner, sha256/`not_available`, readiness, sensitivity.
 A `secret` source is refused; a `restricted` source blocks web for the whole run.
 `## Coverage` records `required|useful` × `available|partial|missing`; a
-required+missing row needs a route. The Basis digest includes the ledger.
+required+missing row needs a route. The Basis digest includes the ledger. A
+`constraint`/`decision_preference` row cites `frame_ref` `FC-*`/`DP-*`; the
+basis gate resolves it against the H0 frame.
 
 ## 3. Driver tree
 

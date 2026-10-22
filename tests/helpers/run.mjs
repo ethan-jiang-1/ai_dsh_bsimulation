@@ -21,8 +21,8 @@ export function freshRun({ type = 'quick_review' } = {}) {
 export function writeBasis(runDir, rows = [defaultBasisRow()]) {
   const bpSha = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')).bp_sha256;
   const header = [
-    '| basis_id | role | source_ref | value_kind | value | unit | time_scope | materiality | use_mode | status | confidence | route_or_revisit |',
-    '|---|---|---|---|---|---|---|---|---|---|---|---|',
+    '| basis_id | role | source_ref | value_kind | value | unit | time_scope | materiality | use_mode | status | confidence | route_or_revisit | frame_ref |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
   ];
   const body = rows.map((row) => `| ${row.join(' | ')} |`);
   fs.writeFileSync(
@@ -73,7 +73,7 @@ export function writeBasis(runDir, rows = [defaultBasisRow()]) {
     }, null, 2)}\n`,
     'utf8',
   );
-  const keys = ['basis_id', 'role', 'source_ref', 'value_kind', 'value', 'unit', 'time_scope', 'materiality', 'use_mode', 'status', 'confidence', 'route_or_revisit'];
+  const keys = ['basis_id', 'role', 'source_ref', 'value_kind', 'value', 'unit', 'time_scope', 'materiality', 'use_mode', 'status', 'confidence', 'route_or_revisit', 'frame_ref'];
   fs.writeFileSync(
     path.join(runDir, 'basis/basis.json'),
     `${JSON.stringify({ schema_version: 1, items: rows.map((row) => Object.fromEntries(keys.map((key, index) => [key, row[index] ?? '']))) }, null, 2)}\n`,
@@ -82,7 +82,7 @@ export function writeBasis(runDir, rows = [defaultBasisRow()]) {
 }
 
 export function defaultBasisRow(id = 'B-001') {
-  return [id, 'bp_number', 'SRC-1', 'number', '120', 'EUR/seat/year', 'month 1-12', 'decision_critical', 'base', 'usable', 'medium', 'none'];
+  return [id, 'bp_number', 'SRC-1', 'number', '120', 'EUR/seat/year', 'month 1-12', 'decision_critical', 'base', 'usable', 'medium', 'none', ''];
 }
 
 export function writeAssessment(runDir, rows = [defaultDecisionRow()]) {

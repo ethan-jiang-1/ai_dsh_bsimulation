@@ -13,8 +13,8 @@
 
 ## Basis Items
 
-| basis_id | role | source_ref | value_kind | value | unit | time_scope | materiality | use_mode | status | confidence | route_or_revisit |
-|---|---|---|---|---|---|---|---|---|---|---|---|
+| basis_id | role | source_ref | value_kind | value | unit | time_scope | materiality | use_mode | status | confidence | route_or_revisit | frame_ref |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
 
 Every `B-*` row here is also a full `basis.json` item with the same fields. A
 conflict register may be a second Markdown table, but not a second JSON schema.

@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { exists, has, read, sectionTable } from '../md.mjs';
+import { readState } from '../state.mjs';
 
 const REQUIRED_COLUMNS = [
   'basis_id',
@@ -12,6 +13,8 @@ const REQUIRED_COLUMNS = [
   'route_or_revisit',
 ];
 
+const FRAME_ROLES = ['constraint', 'decision_preference'];
+
 const STATUSES = ['usable', 'conditional', 'missing', 'conflicting', 'stale', 'excluded'];
 
 function isRecord(value) {
@@ -20,6 +23,51 @@ function isRecord(value) {
 
 function exactColumn(headers, name) {
   return headers.indexOf(name);
+}
+
+/** The run's contract version; 0 for a legacy run or an unreadable state. */
+function runVersion(runDir) {
+  try {
+    const state = readState(runDir);
+    return Number.isInteger(state.run_schema_version) ? state.run_schema_version : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** The `FC-*` and `DP-*` ids declared in frame/GOAL.md. */
+function frameIds(runDir) {
+  const file = path.join(runDir, 'frame/GOAL.md');
+  const ids = { FC: new Set(), DP: new Set(), found: exists(file) };
+  if (!ids.found) return ids;
+  const text = read(file);
+  for (const [heading, prefix] of [['Fixed constraints', 'FC'], ['Decision preferences', 'DP']]) {
+    const table = sectionTable(text, heading);
+    if (!table) continue;
+    const idColumn = table.headers.indexOf('id');
+    if (idColumn < 0) continue;
+    for (const row of table.data) {
+      const id = String(row[idColumn] ?? '').trim();
+      if (new RegExp(`^${prefix}-\\d+$`).test(id)) ids[prefix].add(id);
+    }
+  }
+  return ids;
+}
+
+function checkFrameRef(errors, label, role, ref, frame) {
+  const value = String(ref ?? '').trim();
+  const roleName = String(role ?? '').trim();
+  if (value === '') {
+    if (FRAME_ROLES.includes(roleName)) errors.push(`${label} has no frame_ref for role ${roleName}`);
+    return;
+  }
+  const match = /^(FC|DP)-\d+$/.exec(value);
+  if (!match) {
+    errors.push(`${label} frame_ref "${value}" is not an FC-* or DP-* id`);
+    return;
+  }
+  const ids = match[1] === 'FC' ? frame.FC : frame.DP;
+  if (!ids.has(value)) errors.push(`${label} frame_ref "${value}" is not in frame/GOAL.md`);
 }
 
 /** The route rule shared by the Markdown row and the JSON item. */
@@ -34,6 +82,10 @@ function checkRoute(errors, id, status, materiality, route) {
 
 export function checkBasis(runDir) {
   const errors = [];
+  const requireFrame = runVersion(runDir) >= 3;
+  const frame = requireFrame ? frameIds(runDir) : null;
+  if (requireFrame && !frame.found) errors.push('missing frame/GOAL.md');
+
   const basis = path.join(runDir, 'basis/BASIS.md');
   if (!exists(basis)) return { ok: false, errors: ['missing basis/BASIS.md'] };
   const text = read(basis);
@@ -49,6 +101,8 @@ export function checkBasis(runDir) {
       columns[name] = exactColumn(table.headers, name);
       if (columns[name] < 0) errors.push(`Basis Items needs a ${name} column`);
     }
+    const frameColumn = requireFrame ? exactColumn(table.headers, 'frame_ref') : -1;
+    if (requireFrame && frameColumn < 0) errors.push('Basis Items needs a frame_ref column');
     const rows = table.data.filter((row) => row.some((cell) => cell !== ''));
     if (rows.length === 0) errors.push('no B-* row');
     for (const row of rows) {
@@ -60,6 +114,9 @@ export function checkBasis(runDir) {
         if (columns[name] >= 0 && !String(row[columns[name]] ?? '').trim()) {
           errors.push(`${id} has no ${name}`);
         }
+      }
+      if (requireFrame) {
+        checkFrameRef(errors, id, row[columns.role], frameColumn >= 0 ? row[frameColumn] : '', frame);
       }
       checkRoute(
         errors,
@@ -107,6 +164,10 @@ export function checkBasis(runDir) {
             if (typeof item[key] !== 'string' || item[key].trim() === '') {
               errors.push(`${label} has no ${key}`);
             }
+          }
+          if (requireFrame) {
+            if (typeof item.frame_ref !== 'string') errors.push(`${label} has no frame_ref`);
+            else checkFrameRef(errors, label, item.role, item.frame_ref, frame);
           }
           checkRoute(errors, label, item.status, item.materiality, item.route_or_revisit);
         }

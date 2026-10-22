@@ -120,6 +120,7 @@ test('basis gate accepts a conflict register whose JSON item is complete', () =>
     status: 'conflicting',
     confidence: 'medium',
     route_or_revisit: 'human_now: decide',
+    frame_ref: '',
   });
   fs.writeFileSync(jsonFile, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
   const result = runGate(runDir, 'basis');
