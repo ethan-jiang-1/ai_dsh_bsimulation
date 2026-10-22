@@ -5,7 +5,7 @@
 | `verify/` | aggregate L0 entry (`pnpm verify`) |
 | `gates/` | root, vendor, pack, workspace, process, host-boundary, docs-links, OpenSpec version (advisory) |
 | `smoke/` | L1/L2 real-entry checks (P1/P6; not yet implemented) |
-| `audit/` | run-bundle audits (later) |
+| `audit/` | run-bundle audit (`node checks/audit/runs.mjs [--strict]`) |
 | `lib/` | shared check helpers |
 
 A gate must be able to go red. If a new gate has never caught a violation, it is

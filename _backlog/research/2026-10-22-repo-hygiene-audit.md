@@ -395,7 +395,11 @@ humans, weak for an agent triaging a run.
 | 2026-10-22 | P1-b gates can go red | `tests/contracts/repo-gates.test.mjs` (8 structural gates), `tests/lib/session-log.test.mjs` (multi-frame zstd + bad framing); `pnpm test` 45/45 |
 | 2026-10-22 | P1-c page-level evidence | `probes/cdp/page-probe.mjs`; `snapshots/visual/dev-gui-3110.png`; `BizSim Lead` chip visible, 0 console errors; `snapshots/visual/README.md` records the limits |
 | 2026-10-22 | S3 gate/spec conformance | change archived as `2026-10-22-gate-spec-conformance`; FINAL `Open gaps`, panel `top_strengths`/`must_answer`, new `scenario` gate in `reviewed`; real runs `sample-1` scenario/panel/final PASS; `pnpm test` 54/54 |
+| 2026-10-22 | P2a gate module split | `check.mjs` 390 → 67 lines with a four-name surface; `src/lib/gates/*.mjs` + `src/lib/md.mjs`; a contract test pins the surface; `pnpm test` 55/55 |
+| 2026-10-22 | P2b run lifecycle split | `run.mjs` replaced by `paths`, `digest`, `init`, `ledger`, `publish`, `trace`; CLI/structure gate/tests import the concept they use; 55/55 |
+| 2026-10-22 | P2c runs audit | `checks/audit/runs.mjs` classifies bundles / invalid states / probe workspaces; live run: 4 bundles (2 valid, 2 invalid), 1 invalid state, 6 workspaces |
 
-Still open: the `present` record at publish, S5 gate names, P2 module split and
-run-template naming, `runs/` audit, and the fresh Web build blocker.
+Still open: the `present` record at publish, S5 gate names, run-template naming
+(`presence = done` is still false at init), the CLI command if-chain, and the
+fresh Web build blocker.
 
