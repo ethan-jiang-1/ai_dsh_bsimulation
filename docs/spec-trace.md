@@ -36,6 +36,10 @@ is required.
 | run-protocol | The Basis is authorized before simulation | `tests/lib/human-control.test.mjs` :: a stale Basis authorization fails and a matching one passes |
 | run-protocol | The review route is a human decision | `tests/lib/human-control.test.mjs` :: the review gate requires a non-stop route at reviewed |
 | run-protocol | Decision options are finite and phase-bound | `tests/lib/human-control.test.mjs` :: unknown options and wrong phases append no row |
+| run-protocol | Evidence names the iteration and digest it used | `tests/lib/iteration-binding.test.mjs` :: a stale assessment iteration or digest fails the assessment gate |
+| run-protocol | PEV follows the active candidate | `tests/lib/iteration-binding.test.mjs` :: PEV follows the active candidate and binds its plan digest |
+| run-protocol | PEV binds the digest it verified | `tests/lib/iteration-binding.test.mjs` :: a stale PEV-A basis digest fails |
+| run-protocol | Candidate decisions are finite and name a real candidate | `tests/lib/iteration-binding.test.mjs` :: candidate decisions are finite and name a real active candidate |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/scenario.test.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/scenario.test.mjs` :: derived metrics need a formula and a B-* input |
 | simulation-basis | Every run owns one Basis ledger | `tests/lib/run.test.mjs` :: init creates a structurally valid run |
