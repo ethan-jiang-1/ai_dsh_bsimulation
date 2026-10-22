@@ -24,6 +24,8 @@ Flow:
 
 For headless runs, H0 can be answered from `human/ANSWERS.json` (H0-only; copy
 `human/ANSWERS.example.json`, set `operatorSupplied: true`). H1/H2 remain human
-and are not answered by the file. Do not claim a product run until a real Web
-session has produced `FINAL.md` and `present` has been observed, and do not
-treat an operator-supplied decision as a real human review.
+and are not answered by the file. Record an operator-supplied checkpoint with
+`bsim decide --owner operator` so the ledger does not read as a human review. Do
+not claim a product run until a real Web session has produced `FINAL.md` and
+`present` has been observed, and do not treat an operator-supplied decision as a
+real human review.

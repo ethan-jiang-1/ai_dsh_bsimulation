@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readState, sha256 } from './state.mjs';
-import { findSessionLog, summarizeSessionLog } from './session-log.mjs';
+import { describeSessionLookup, summarizeSessionLog } from './session-log.mjs';
 import { basisDigest } from './run.mjs';
 
 function exists(p) {
@@ -17,6 +17,38 @@ function has(text, needle) {
 }
 
 export const GATES = ['structure', 'basis', 'assessment', 'panel', 'pev', 'final', 'trace', 'all', 'full'];
+
+const PANEL_RUN_TYPES = ['stress_test', 'decision_review'];
+
+const PHASE_GATES = {
+  intake: [],
+  framed: [],
+  basis: [],
+  simulated: ['basis'],
+  reviewed: ['structure', 'assessment'],
+  candidates: [],
+  validated: ['structure', 'pev'],
+  closed: ['structure', 'final'],
+};
+
+/** Gates a run must pass to enter `target`, derived from its run type. */
+export function phaseGates(runType, target) {
+  const gates = [...(PHASE_GATES[target] ?? [])];
+  if ((target === 'reviewed' || target === 'closed') && PANEL_RUN_TYPES.includes(runType)) {
+    gates.push('panel', 'pev');
+  }
+  return gates;
+}
+
+/** Evaluate a gate set; every error names the gate that produced it. */
+export function runGates(runDir, gates) {
+  const parts = gates.map((name) => ({ name, ...runGate(runDir, name) }));
+  return {
+    ok: parts.every((part) => part.ok),
+    errors: parts.flatMap((part) => part.errors.map((error) => `${part.name}: ${error}`)),
+    parts,
+  };
+}
 
 export function checkStructure(runDir) {
   const errors = [];
@@ -222,12 +254,18 @@ export function checkTrace(runDir) {
   if (!state.session_id) {
     errors.push('session_id not linked; run bsim session <run> --id <sessionId>');
   } else {
-    const log = findSessionLog(state.session_id);
-    if (!log) {
-      errors.push(`session log not found for ${state.session_id} (DSH_HOME=${process.env.DSH_HOME ?? 'unset'})`);
+    const lookup = describeSessionLookup(state.session_id);
+    if (!lookup.home) {
+      errors.push(`DSH_HOME is unset; cannot resolve session ${state.session_id}`);
+    } else if (!lookup.dir) {
+      errors.push(
+        `session log not found for ${state.session_id}: no directory under ${lookup.sessions} (DSH_HOME=${lookup.home}); set DSH_HOME to the home that ran this session`,
+      );
+    } else if (!lookup.log) {
+      errors.push(`session log not found for ${state.session_id}: ${lookup.dir} has no session.v4.jsonl[.zstd]`);
     } else {
       try {
-        const summary = summarizeSessionLog(log);
+        const summary = summarizeSessionLog(lookup.log);
         if (summary.agentPreset !== 'lead') {
           errors.push(`session preset ${summary.agentPreset ?? 'missing'}, expected lead`);
         }

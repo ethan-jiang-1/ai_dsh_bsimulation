@@ -45,7 +45,7 @@ pnpm dsh --version           # submodule source CLI; full client build is option
 pnpm verify                  # L0 structure gates
 pnpm test                    # keyless tests
 pnpm bsim --help             # product CLI (init/check/advance/decide/publish/status)
-pnpm dsh --profile web       # run the pinned DSH (Web surface; presets mount there)
+pnpm dsh --profile bizsim   # run the pinned DSH (Web surface; presets mount there)
 
 # Full host/client build (client UI or clean profile install; later round):
 pnpm --dir vendor/dsh install && bash dev/vendor-build.sh

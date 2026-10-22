@@ -1,0 +1,18 @@
+# Visual snapshots
+
+Frozen evidence of what the real page rendered, not a regression gate.
+
+## dev-gui-3110.png
+
+- date: 2026-10-22 (Asia/Shanghai)
+- profile: `bizsim`, dev home `runtime/harness-home`, port 3110
+- capture: `node probes/cdp/page-probe.mjs --expect 'BizSim Lead'`
+- observed: title `DSH Local Build`; workspace `sample-5`; preset
+  `BizSim Lead`; composer visible; zero console errors
+- limits: the vendor Web dist was already built in this dev environment; the
+  probe did not rebuild it. A fresh client build is a known blocker
+  (`dev/README.md`). This screenshot proves rendering, not a model turn or a
+  fresh build.
+
+Refresh a visual snapshot only when the page contract changes, not to make a
+test pass.

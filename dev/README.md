@@ -36,6 +36,11 @@ CI=true pnpm --pm-on-fail=ignore --dir vendor/dsh --filter @deepseek-ai/dsh-web-
 `CI=true` makes the vendored root postinstall skip lefthook; the submodule's
 `core.worktree` config is incompatible with worktree-local hooks. The client
 bundle step currently fails on `ui-sidebar-documentpreview` and
-`ui-sidebar-terminal` in this environment (rolldown "Missing field `code`"); for
-a local Web smoke, copy the same-version `lib/client.js` from the global DSH
-install for those two packages. This is a local workaround, not a release path.
+`ui-sidebar-terminal` in this environment (rolldown "Missing field `code`"). This
+is a known blocker for a fresh Web build.
+
+Do **not** copy `lib/client.js` from the global DSH install:
+`docs/guides/63-dev-environment.md` lists that as interference. If a Web build is
+required, fix the vendored toolchain or get explicit authorization to relax the
+isolation contract first. A dev home that already has a built
+`vendor/dsh/apps/web/dist` can still run the Web GUI and the CDP page probe.

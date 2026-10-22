@@ -60,8 +60,9 @@ prove answer quality or that the feedback is true.
 
 ## Known gaps
 
-- No `session/follow` cockpit yet; live observation is the DSH Web UI plus
-  `probes/session/`.
+- No session cockpit yet; live observation is the DSH Web UI,
+  `probes/session/` (headless turn + raw trace), and
+  `probes/cdp/page-probe.mjs` (real page render + screenshot).
 - No snapshot replay yet; controlled observations are recorded as research
   notes, not frozen fixtures.
 - `bsim trace` is a summary, not an event replay. The session log is the replay

@@ -43,7 +43,8 @@ DSH host: session / tools / agent-team / ask-user / present / client slots
 
 `vendor/dsh` is a **pinned submodule**. Its gitlink is the only superproject entry; pin lives in
 `vendor/MANIFEST.json`. Root `pnpm install` + `dev/vendor-build.sh` build the
-local runtime. Upgrades go through `tools/sync-vendor.mjs` (later round).
+local runtime. A vendor upgrade moves the gitlink and updates
+`vendor/MANIFEST.json` together; there is no sync tool yet.
 
 ## Repo shape
 

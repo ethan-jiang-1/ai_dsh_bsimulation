@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "DSH-native BizSim plugin: BP -> Simulation Basis -> scenarios -> expert panel -> decision brief. Vendor source is copied in-tree; no submodule.",
+  "description": "DSH-native BizSim plugin: BP -> Simulation Basis -> scenarios -> expert panel -> decision brief. Vendor source is a pinned DSH git submodule (gitlink mode 160000).",
   "packageManager": "pnpm@11.7.0",
   "engines": {
     "node": "^22.19.0 || >=24.0.0"

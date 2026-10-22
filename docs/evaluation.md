@@ -5,7 +5,7 @@ Five independent faces. **A green face never compensates for a red one.**
 | Face | Proves | Minimum check |
 |---|---|---|
 | L0 structure | repo/pack/preset/docs structure | `pnpm verify` + `pnpm test` |
-| L1 mount | Web accepts the preset and a real turn runs | `probes/session/follow-probe.mjs` (headless `session/follow` + prompt + turn/end); Web UI turn also observed; full `preset-smoke` is P1 |
+| L1 mount | Web accepts the preset and a real turn runs | `probes/session/follow-probe.mjs` (headless `session/follow` + prompt + turn/end); `probes/cdp/page-probe.mjs` renders the real page and asserts the preset chip (`snapshots/visual/`); a Web UI turn also observed; full `preset-smoke` is P1 |
 | L2 install | tarball installs into a clean profile | current tarball + `dsh plugin add file:` observed in `bizsim-l2c` with a headless turn (2026-10-22); full `release-smoke` is P6 |
 | L3 domain | Basis/scenario/panel/PEV/calc contracts hold | keyless contract tests + fixture BP; a fixture BP slice reached `reviewed` (controlled observation, see `_backlog/research/2026-10-21-sample-1-evidence.md`) |
 | L4 delivery | a real BP produces a reviewable brief | fixture run `sample-1` reached `closed` with FINAL + panel + PEV-C + `present` (controlled observation; not a real human review; see `_backlog/research/2026-10-22-g7-decision-closeout-evidence.md`) |

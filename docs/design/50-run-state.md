@@ -48,7 +48,7 @@ bsim init <runDir> --bp <path> --type <type>
 bsim status <runDir>
 bsim check <runDir> --gate <structure|basis|assessment|panel|pev|final|all>
 bsim advance <runDir> --to <phase>
-bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...>
+bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...> [--owner human|operator]
 bsim session <runDir> --id <sessionId>
 bsim feedback <runDir> --text <text> [--source human|system] [--disposition ...]
 bsim trace <runDir> [--write]
@@ -56,7 +56,23 @@ bsim publish <runDir>
 ```
 
 `check` is read-only. `advance` validates the transition and rewrites
-`state.json` atomically + `CURRENT.md`. `decide` appends a decision row.
+`state.json` atomically + `CURRENT.md`. `decide` appends a decision row with its
+owner.
+
+## Advance gates
+
+`bsim advance` evaluates the gate set for the target phase; a failure leaves
+`state.json` unchanged and names the failed gates.
+
+| Target | `quick_review` | `stress_test` / `decision_review` |
+|---|---|---|
+| `simulated` | `basis` | `basis` |
+| `reviewed` | `structure` + `assessment` | `structure` + `assessment` + `panel` + `pev` |
+| `validated` | `structure` + `pev` | `structure` + `pev` |
+| `closed` | `structure` + `final` | `structure` + `final` + `panel` + `pev` |
+
+A `quick_review` that routes through `candidates` is blocked at `validated` by
+the `pev` gate; its roster has no PEV-C lane.
 
 ## Invariants
 
@@ -64,6 +80,8 @@ bsim publish <runDir>
 - Basis digest is frozen before `simulated`.
 - No phase skips; no `reviewed -> validated`.
 - `closed` requires `deliverables/FINAL.md` and a `present` record.
+- Every decision row names its owner: `user` for a human checkpoint, `operator`
+  for a prepared operator answer. Operator-supplied is not a human review.
 - Agent never hand-edits `state.json`.
 - `advance -> simulated` computes `basis_digest` from `basis/BASIS.md` + `basis/basis.json`; later material changes require a rerun.
 - The DSH session log is the raw trace; `human/FEEDBACK.md` is curated feedback; `TRACE.md` is derived.

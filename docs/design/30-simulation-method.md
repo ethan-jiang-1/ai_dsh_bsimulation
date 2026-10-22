@@ -43,7 +43,8 @@ Minimum four groups:
 - delivery: capacity, fulfillment, headcount.
 
 Each node: id, formula/relation, input B-* refs, output, unit, time scope,
-sensitivity. Arithmetic runs in `src/lib/calc`; the model does not do mental
+sensitivity. Arithmetic belongs in a deterministic calculator module
+(`src/lib/calc`, planned) or an explicit formula; the model does not do mental
 math.
 
 ## 4. Scenarios (S-*)

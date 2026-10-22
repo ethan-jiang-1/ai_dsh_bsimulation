@@ -12,5 +12,6 @@ description: Use when a new BP arrives and the Lead must run H0: extract the dec
 4. Run `./bin/bsim status` to confirm the run is at `intake`.
 5. Ask one H0 card with: run type, decision question, horizon/risk appetite,
    output format, and the BP summary + top gaps. Recommended option first.
-6. On confirm: `./bin/bsim advance <run> --to framed`; record the decision.
+6. On confirm: `./bin/bsim advance <run> --to framed`; record the decision
+   (`--owner operator` when the answer came from `human/ANSWERS.json`).
 7. Do not read unrelated files or start analysis before H0 is confirmed.

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readState, isTransitionAllowed, PHASES, writeCurrent, writeStateAtomic } from '../../src/lib/state.mjs';
 import { appendCheckLog, appendDecision, appendFeedback, attachSession, basisDigest, initRun, publishRun, traceRun, writeTrace } from '../../src/lib/run.mjs';
-import { GATES, runGate } from '../../src/lib/check.mjs';
+import { GATES, phaseGates, runGate, runGates } from '../../src/lib/check.mjs';
 
 const HELP = `bsim — BizSim run CLI
 
@@ -12,7 +12,7 @@ Usage:
   bsim status <runDir>
   bsim check <runDir> --gate <${GATES.join('|')}>
   bsim advance <runDir> --to <phase>
-  bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--note <text>]
+  bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--owner human|operator] [--note <text>]
   bsim session <runDir> --id <sessionId>
   bsim feedback <runDir> --text <text> [--source human|system] [--disposition <state>] [--evidence <ref>]
   bsim trace <runDir> [--write]
@@ -59,14 +59,6 @@ function statusOf(state) {
     active_candidate: state.active_candidate,
     session_id: state.session_id,
   };
-}
-
-function gateFor(target) {
-  if (target === 'simulated') return 'basis';
-  if (target === 'reviewed') return 'assessment';
-  if (target === 'validated') return 'pev';
-  if (target === 'closed') return 'final';
-  return null;
 }
 
 function main() {
@@ -117,12 +109,13 @@ function main() {
     if (!isTransitionAllowed(state.phase, target)) {
       throw new Error(`illegal transition: ${state.phase} -> ${target}`);
     }
-    const gate = gateFor(target);
-    if (gate) {
-      const result = runGate(runDir, gate);
+    const gates = phaseGates(state.run_type, target);
+    if (gates.length > 0) {
+      const result = runGates(runDir, gates);
       if (!result.ok) {
-        appendCheckLog(runDir, `advance:${target}`, false, result.errors.join('; '));
-        throw new Error(`gate ${gate} failed: ${result.errors.join('; ')}`);
+        const failed = result.parts.filter((part) => !part.ok).map((part) => part.name).join(',');
+        appendCheckLog(runDir, `advance:${target}`, false, `failed ${failed}: ${result.errors.join('; ')}`);
+        throw new Error(`gates failed [${failed}]: ${result.errors.join('; ')}`);
       }
     }
     const next = { ...state, phase: target, status: target === 'reviewed' ? 'human_review_needed' : 'draft_by_agent' };
@@ -131,7 +124,7 @@ function main() {
     next.revision = state.revision + 1;
     writeStateAtomic(runDir, next);
     writeCurrent(runDir, next);
-    appendCheckLog(runDir, `advance:${target}`, true, gate ? `gate ${gate} PASS` : 'no gate');
+    appendCheckLog(runDir, `advance:${target}`, true, gates.length ? `gates ${gates.join('+')} PASS` : 'no gate');
     process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`);
     return 0;
   }
@@ -142,6 +135,7 @@ function main() {
       type: flags.type,
       option: flags.option,
       candidate: flags.candidate ?? 'none',
+      owner: flags.owner ?? 'human',
       note: flags.note ?? '',
     });
     process.stdout.write(`${id}\n`);

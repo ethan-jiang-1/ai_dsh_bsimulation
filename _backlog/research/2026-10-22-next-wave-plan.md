@@ -1,7 +1,8 @@
 # Next-wave plan after the first-wave framework
 
 - date: 2026-10-22
-- status: planning; no code started
+- status: partly executed; the HITL slice landed 2026-10-22, the cockpit and
+  later cards are still pending
 - first wave: framework is complete enough (G9 complete)
 
 ## Cards
@@ -9,7 +10,7 @@
 | Card | Type | Changes | Owner capability | Why |
 |---|---|---:|---|---|
 | [sample-2 H1 adjudication](../issues/2026-10-22-sample-2-h1-adjudication.md) | human decision | **0** | none | existing run; no repo behavior change |
-| [headless HITL answerer](../issues/2026-10-22-headless-hitl-answerer.md) | feature | **1** | `run-protocol` | one HITL answerer contract, one red test |
+| [headless HITL answerer](../_archive/2026-10-22-headless-hitl-answerer.md) | feature | **1** | `run-protocol` | one HITL answerer contract, one red test |
 | [client cockpit](../issues/2026-10-22-client-cockpit.md) | feature | **1** | new `cockpit` | new UI capability; host projection + tab are one landing |
 
 ## Order

@@ -4,8 +4,10 @@ context: |-
   ## Project
 
   This is a DSH-native BizSim plugin. DSH is the host and skeleton; the pack is a
-  domain layer. The authoritative host source is the regular tracked copy at
-  `vendor/dsh` (not a submodule), pinned in `vendor/MANIFEST.json`.
+  domain layer. The authoritative host source is the pinned `vendor/dsh` git
+  submodule (gitlink mode `160000`) at the tag and commit recorded in
+  `vendor/MANIFEST.json`; a first clone runs
+  `git submodule update --init --recursive`.
 
   ## Layers
 

@@ -33,6 +33,18 @@ export function findSessionLog(sessionId, root = sessionsRoot()) {
   return dir ? resolveSessionLog(dir) : null;
 }
 
+/**
+ * Describe where a session log would be found. Never throws when DSH_HOME is
+ * unset: the caller needs to report the path it searched, not a stack trace.
+ */
+export function describeSessionLookup(sessionId) {
+  const home = process.env.DSH_HOME;
+  if (!home) return { home: null, sessions: null, dir: null, log: null };
+  const sessions = path.join(home, 'sessions');
+  const dir = findSessionDir(sessionId, sessions);
+  return { home, sessions, dir, log: dir ? resolveSessionLog(dir) : null };
+}
+
 const ZSTD_MAGIC = 0xfd2fb528;
 
 function scanFrames(buf) {

@@ -10,7 +10,7 @@ import {
   writeStateAtomic,
   mutateState,
 } from './state.mjs';
-import { findSessionLog } from './session-log.mjs';
+import { describeSessionLookup } from './session-log.mjs';
 
 export function packRoot() {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -100,11 +100,13 @@ export function appendJournal(runDir, actor, text) {
   fs.appendFileSync(file, entry, 'utf8');
 }
 
-export function appendDecision(runDir, { type, option, candidate = 'none', note = '' }) {
+export function appendDecision(runDir, { type, option, candidate = 'none', note = '', owner = 'human' }) {
+  const ownerColumn = owner === 'human' ? 'user' : owner === 'operator' ? 'operator' : null;
+  if (!ownerColumn) throw new Error(`unknown decision owner: ${owner} (expected human|operator)`);
   const decisions = path.join(runDir, 'decisions/DECISIONS.md');
   const state = readState(runDir);
   const id = `DEC-${String(state.revision + 1).padStart(3, '0')}`;
-  const row = `| ${id} | ${type} | ${state.phase} | ${option} | ${candidate} | user | confirmed | ${note.replaceAll('|', '\\|')} |\n`;
+  const row = `| ${id} | ${type} | ${state.phase} | ${option} | ${candidate} | ${ownerColumn} | confirmed | ${note.replaceAll('|', '\\|')} |\n`;
   fs.appendFileSync(decisions, row, 'utf8');
   mutateState(runDir, (s) => {
     s.active_decision = id;
@@ -167,12 +169,14 @@ function tableRows(file, limit = 20) {
 /** Read-only derived trace. The DSH session log is the raw execution trace. */
 export function traceRun(runDir) {
   const state = readState(runDir);
-  const log = findSessionLog(state.session_id);
+  const lookup = state.session_id ? describeSessionLookup(state.session_id) : null;
   const logLine = !state.session_id
     ? 'not linked'
-    : !process.env.DSH_HOME
-      ? 'DSH_HOME not set; cannot resolve session log'
-      : (log ?? 'not found under DSH_HOME/sessions');
+    : !lookup.home
+      ? 'DSH_HOME unset; cannot resolve session log'
+      : !lookup.dir
+        ? `not found under ${lookup.sessions}`
+        : (lookup.log ?? `no session log in ${lookup.dir}`);
   const final = path.join(runDir, 'deliverables/FINAL.md');
   const sections = [
     `# TRACE — ${state.run_id} (derived)`,

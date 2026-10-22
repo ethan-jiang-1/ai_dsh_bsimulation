@@ -41,6 +41,7 @@
 - [60-dev-loop.md](guides/60-dev-loop.md)
 - [61-run-playbook.md](guides/61-run-playbook.md)
 - [62-plugin-authoring.md](guides/62-plugin-authoring.md)
+- [63-dev-environment.md](guides/63-dev-environment.md)
 
 No `INDEX.md` files in subdirectories: this page is the only map; everything else
 is found by the tree or full-text search.

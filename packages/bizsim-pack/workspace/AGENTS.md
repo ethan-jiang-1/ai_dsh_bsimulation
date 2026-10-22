@@ -28,7 +28,7 @@ Conversation history is not state; the files here are.
 | `assessment/ASSESSMENT.md`, `assessment/DECISIONS.md` | Lead |
 | `candidates/C*/PLAN.md` | Lead |
 | `deliverables/FINAL.md` | Lead |
-| `decisions/DECISIONS.md` | Lead, after a human decision |
+| `decisions/DECISIONS.md` | Lead, after a human or operator decision |
 | `journal.md` | any role, append-only |
 
 ## Phases
@@ -57,7 +57,8 @@ gaps become assumptions, branches, or backlog.
 
 - Never hand-edit `state.json` or `CURRENT.md`.
 - Advance only with `./bin/bsim advance <this-dir> --to <phase>`.
-- Record a human decision with `./bin/bsim decide ...`.
+- Record a human decision with `./bin/bsim decide ...` (`--owner human`, the
+  default); an operator-supplied answer uses `--owner operator`.
 - The BP digest is frozen at `framed`; the Basis digest is frozen before
   `simulated`.
 - `FINAL.md` exists only in `closed` and only after a human decision.
@@ -88,8 +89,9 @@ gaps become assumptions, branches, or backlog.
 A headless run can answer H0 from `human/ANSWERS.json`; copy
 `human/ANSWERS.example.json` and fill every question id. The answerer reads only
 that file, requires `schema: 1` and `operatorSupplied: true`, and falls through
-when anything is missing. It never answers H1/H2 for you; record every answer as
-operator-supplied in `decisions/DECISIONS.md` or `human/FEEDBACK.md`.
+when anything is missing. It never answers H1/H2 for you; record every answer
+with `--owner operator` in `decisions/DECISIONS.md` (or in
+`human/FEEDBACK.md`).
 
 ## Commands
 
@@ -99,7 +101,7 @@ The run-local CLI is `./bin/bsim`; `bsim` in prose below is shorthand for it.
 ./bin/bsim status <this-dir>
 ./bin/bsim check <this-dir> --gate <structure|basis|assessment|panel|pev|final|trace|all|full>
 ./bin/bsim advance <this-dir> --to <phase>
-./bin/bsim decide <this-dir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...>
+./bin/bsim decide <this-dir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...> [--owner human|operator]
 ./bin/bsim session <this-dir> --id <sessionId>
 ./bin/bsim feedback <this-dir> --text <text>
 ./bin/bsim trace <this-dir> [--write]
