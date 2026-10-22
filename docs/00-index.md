@@ -62,12 +62,12 @@ bug. `_backlog/` never outranks either.
 ## History
 
 Review snapshots are history, not onboarding. The latest seven-dimension review
-is the [fresh-agent sweep](../_backlog/research/reviews/2026-10-22-fresh-agent-sweep.md);
-it is evidence, not authority. Superseded reviews live in
+is the [fresh-agent sweep](../_backlog/_archive/research/reviews/2026-10-22-fresh-agent-sweep.md);
+it is evidence, not authority. All landed reviews live in
 `_backlog/_archive/research/`; do not read them before the current contracts.
 
-The active research program — old-harness gap map, project-goal review, and ten
-candidate issues — is the
+The active research program — old-harness gap map, project-goal review, and
+eleven candidates — is the
 [BizSim-on-DSH gap program](../_backlog/research/programs/bizsim-harness-gap/README.md).
 Its candidates are research, not issues, until promoted.
 

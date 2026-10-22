@@ -29,7 +29,7 @@ all. Same family as the PEV `fail`-verdict gap fixed by
    scaffold and no verdict says anything.
 
 Found by the fresh-agent sweep, dimension 6, finding 7
-(`_backlog/research/reviews/2026-10-22-fresh-agent-sweep.md`).
+(`_backlog/_archive/research/reviews/2026-10-22-fresh-agent-sweep.md`).
 
 ## 修好判据
 

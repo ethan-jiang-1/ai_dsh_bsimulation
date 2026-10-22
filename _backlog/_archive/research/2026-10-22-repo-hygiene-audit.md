@@ -219,7 +219,7 @@ Beyond D1, the rot is concentrated in evidence and plans that were true once:
 
 ### R1 (P1) Recorded verification no longer reproduces
 
-`_backlog/research/evidence/2026-10-22-g7-decision-closeout-evidence.md` records
+`_backlog/_archive/research/evidence/2026-10-22-g7-decision-closeout-evidence.md` records
 `bsim check --gate full PASS`. Today `runs/sample-1` fails both `structure`
 (null `basis_digest`) and `trace` (wrong `DSH_HOME`). The cause is documented
 in the same note, but the headline claim is now false. Nothing re-runs it.
