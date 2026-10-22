@@ -25,6 +25,7 @@ is required.
 | run-protocol | Decisions carry provenance | `tests/cli.test.mjs` :: decide records who supplied the decision |
 | run-protocol | Publishing requires a present record | `tests/lib/publish.test.mjs` :: publishing requires a present record for FINAL |
 | run-protocol | bsim check evaluates one named gate | `tests/cli.test.mjs` :: check requires --gate and never prints a bare PASS |
+| run-protocol | A failed standalone check is audited | `tests/cli.test.mjs` :: a failing check appends an audit row and touches no state; a pass stays silent |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/scenario.test.mjs` :: scenario matrix needs a base and one alternative |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/scenario.test.mjs` :: driver without a formula fails |
 | simulation-basis | Every run owns one Basis ledger | `tests/lib/run.test.mjs` :: init creates a structurally valid run |

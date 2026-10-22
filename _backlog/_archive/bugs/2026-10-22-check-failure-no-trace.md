@@ -1,6 +1,6 @@
 # Bug: a failed `bsim check` leaves no trace in the run bundle
 
-> 立卡: 2026-10-22 | 状态: 修就绪 | 类型: Bug | 严重级别: 中 | 毕业门: 已过 | 可关闭: 否
+> 立卡: 2026-10-22 | 状态: 已修 | 类型: Bug | 严重级别: 中 | 毕业门: 已过 | 可关闭: 否
 
 ## 症状
 

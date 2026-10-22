@@ -74,6 +74,23 @@ test('the design brief list matches the final gate sections', () => {
   }
 });
 
+test('the decision ledger is one contiguous, sequential table', () => {
+  const lines = read('docs/decisions.md').split('\n');
+  const isRow = (line) => /^\|\s*D\d+\s*\|/.test(line.trim());
+  const rows = lines.filter(isRow);
+  assert.ok(rows.length > 0, 'docs/decisions.md lost its decision rows');
+  // Every D-row must sit inside the table: no non-table line may interrupt the
+  // run between the first and the last D-row (a row appended after a `## See
+  // also` block renders as broken text — the D13 drift this guards against).
+  const first = lines.findIndex(isRow);
+  const last = lines.length - 1 - [...lines].reverse().findIndex(isRow);
+  for (let i = first; i <= last; i += 1) {
+    assert.ok(lines[i].trim().startsWith('|'), `docs/decisions.md line ${i + 1} interrupts the decision table`);
+  }
+  const ids = rows.map((line) => Number(line.trim().match(/\bD(\d+)\b/)[1]));
+  assert.deepEqual(ids, [...rows.keys()].map((n) => n + 1), 'docs/decisions.md ids must run D1..Dn in order');
+});
+
 test('every documented dev-server command passes a non-3080 port', () => {
   const files = ['README.md', 'AGENTS.md', 'docs/guides/61-run-playbook.md', 'docs/guides/63-dev-environment.md', 'packages/bizsim-pack/README.md'];
   let checked = 0;

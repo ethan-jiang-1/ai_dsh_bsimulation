@@ -37,5 +37,9 @@ session id, event count, turns, and tool errors.
 What it proves: the page mounts, the composer accepts input, the send path works,
 a model turn completes, the answer is on screen, and the page turn belongs to a
 real session log. What it does not prove: answer quality, a fresh-clone build, or
-a human review. A run that ends in a page-level failure is still evidence: the
-report carries the failure text and a screenshot.
+a human review.
+
+Artifacts always land next to `--out`: the JSON report as `report.json`, the
+success screenshot at `--out`, and — when the page connection survived — a
+failure screenshot as `<out>.failed.png`. A run that ends in a page-level
+failure is still evidence: the report carries the failure text and a screenshot.

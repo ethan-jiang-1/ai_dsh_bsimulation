@@ -7,6 +7,10 @@
  *       [--prompt "…"] [--expect BIZSIM-E2E-OK] [--timeout-ms 180000]
  *       [--out runtime/e2e/turn.png] [--dsh-home <path>]
  *
+ * Artifacts always land next to --out: the JSON report as report.json, the
+ * success screenshot at --out, and a failure screenshot as <out>.failed.png
+ * when the page connection survived the failure.
+ *
  * This is a dev probe, not a gate: it needs a built Web client, Chrome, and a
  * model provider. `pnpm test` never runs it. It starts and stops both processes
  * itself, so one command is the whole loop.
@@ -164,10 +168,11 @@ async function connect() {
   return { ws, send, evaluate, exceptions };
 }
 
-const report = { ok: false, url: null, preset: null, workspace: null, prompt, expected: expect, elapsedMs: null, answer: null, turnState: null, consoleErrors: [], screenshot: null, error: null };
+const report = { ok: false, url: null, preset: null, workspace: null, prompt, expected: expect, elapsedMs: null, answer: null, turnState: null, consoleErrors: [], screenshot: null, failureScreenshot: null, error: null };
 
 let server = null;
 let chrome = null;
+let conn = null;
 try {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.mkdirSync(dshHome, { recursive: true });
@@ -193,7 +198,7 @@ try {
   ], { cwd: ROOT });
   await waitForCdp();
 
-  const { ws, send, evaluate, exceptions } = await connect();
+  const { ws, send, evaluate, exceptions } = conn = await connect();
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Page.navigate', { url });
@@ -285,10 +290,27 @@ try {
 } catch (error) {
   report.error = error.message;
   process.exitCode = 1;
+  // A failure is still evidence: keep the page picture when the connection
+  // survived long enough to have one (see probes/e2e/README.md).
+  if (conn?.ws?.readyState === WebSocket.OPEN) {
+    try {
+      const failed = out.replace(/(\.[^./]+)?$/, '.failed$1');
+      const shot = await conn.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(failed, Buffer.from(shot.data, 'base64'));
+      report.failureScreenshot = path.relative(ROOT, failed);
+      process.stderr.write(`e2e: failure screenshot at ${report.failureScreenshot}\n`);
+    } catch (shotError) {
+      process.stderr.write(`e2e: failure screenshot failed: ${shotError.message}\n`);
+    }
+  }
 } finally {
   stop(chrome);
   stop(server);
 }
 
+const reportPath = path.join(path.dirname(out), 'report.json');
+fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
 process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 if (report.error) process.stderr.write(`e2e: ${report.error}\n`);
+process.stderr.write(`e2e: report saved to ${path.relative(ROOT, reportPath)}\n`);
