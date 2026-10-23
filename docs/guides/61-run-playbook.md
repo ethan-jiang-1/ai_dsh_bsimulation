@@ -7,11 +7,11 @@ but H1/H2 remain human decisions.
 
 ```sh
 source dev/env.sh
-pnpm bsim init runs/example --bp tests/fixtures/bp/sample.md --type stress_test
-pnpm bsim status runs/example
+pnpm bsim init runs/case-example --bp tests/fixtures/bp/sample.md --type stress_test
+pnpm bsim status runs/case-example
 ```
 
-Open the dev Web GUI on a non-3080 port, choose the `runs/example` workspace, and
+Open the dev Web GUI on a non-3080 port, choose the `runs/case-example` workspace, and
 select `BizSim Lead`. The Lead reads the injected `AGENTS.md` and `CURRENT.md`,
 then loads the entry skill that `CURRENT.md` names; `state.json` is for machine
 fields only. The case map is `README.md`; the phase contract is
@@ -85,16 +85,16 @@ material rerun on the same question is not a new question.
 From the repo root:
 
 ```sh
-pnpm bsim list                 # every bundle; it never picks a "latest"
+pnpm bsim list                 # every case; it never picks a "latest"
 pnpm bsim list --json
 pnpm bsim index                # writes runs/INDEX.md (derived, not state)
 ```
 
 Read `RUN_RECORD.md` for identity, `state.json` for machine fields, and
-`CURRENT.md` for the question, entry skill, and next action. Choose the run by
+`CURRENT.md` for the question, entry skill, and next action. Choose the case by
 its question and BP hash, not by mtime. A fresh case's list question is
-`(H0 pending)` until H0 writes `RUN.md` `## Decision question`. From inside a run
-bundle, `./bin/bsim list ..` points at the runs root.
+`(H0 pending)` until H0 writes `RUN.md` `## Decision question`. From inside a
+case, `./bin/bsim list ..` points at the runs root.
 
 A renamed directory is warned by `bsim status`; `run_id` stays the init slug. A
 run without `run_schema_version` is **legacy**: the record and any newer gate are

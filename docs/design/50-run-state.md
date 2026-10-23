@@ -193,8 +193,10 @@ gates. `candidates` is `decision_review`-only; `review_route: stop` stays at
 `RUN_RECORD.md` is the write-once identity page written by `init` (`run_id`,
 `run_schema_version`, `created_with`, `created_at`, `run_type`, `bp_sha256`);
 `bsim` never rewrites it, and the structure gate fails a record that disagrees
-with `state.json`. `bsim list` reports every bundle without choosing a latest;
-`bsim index` regenerates `runs/INDEX.md` as derived data. Neither writes state.
+with `state.json`. `bsim list` reports every case without choosing a latest; the
+human table and `INDEX.md` label the directory `case` and keep `run_id` in
+`--json`. `bsim index` regenerates `runs/INDEX.md` as derived data. Neither
+writes state.
 A list row's question is `RUN.md` `## Decision question`; a fresh case shows
 `(H0 pending)` until H0 writes it. `CURRENT.md` is the compass for the same
 question and next action.

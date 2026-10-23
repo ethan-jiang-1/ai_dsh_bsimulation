@@ -5,7 +5,7 @@ import { basisDigest } from '../../../src/lib/digest.mjs';
 import { readQuestion } from '../../../src/lib/navigation.mjs';
 import { readState } from '../../../src/lib/state.mjs';
 
-const COLUMNS = ['run_id', 'run_type', 'phase', 'status', 'schema', 'updated_at', 'question'];
+const COLUMNS = ['case', 'run_type', 'phase', 'status', 'schema', 'updated_at', 'question'];
 
 function runsRootOf(positional) {
   return path.resolve(positional[1] ?? 'runs');
@@ -45,14 +45,15 @@ export function listRuns(runsRoot) {
 
 function cells(row) {
   if (row.error) return [row.dir, 'INVALID', '', '', '', '', row.error];
+  const caseLabel = row.renamed ? `${row.dir} [run_id: ${row.run_id}]` : row.dir;
   return [
-    row.run_id,
+    caseLabel,
     row.run_type,
     row.phase,
     row.status,
     row.run_schema_version ?? 'legacy',
     row.updated_at,
-    row.renamed ? `${row.question} [renamed: ${row.dir}]` : row.question,
+    row.question,
   ];
 }
 
@@ -81,7 +82,7 @@ export const list = {
       process.stdout.write(`${JSON.stringify(rows, null, 2)}\n`);
       return 0;
     }
-    process.stdout.write(rows.length === 0 ? '(no runs)\n' : `${table(rows)}\n`);
+    process.stdout.write(rows.length === 0 ? '(no cases)\n' : `${table(rows)}\n`);
     return 0;
   },
 };
@@ -93,24 +94,25 @@ export const index = {
     const runsRoot = runsRootOf(positional);
     const rows = listRuns(runsRoot);
     const lines = [
-      '# Runs index (derived)',
+      '# Cases (derived)',
       '',
       '> Non-authoritative. Regenerate with `bsim index`. Current state is each',
-      '> run’s `state.json`; this page is a view, not a second state.',
+      '> case’s `state.json`; this page is a view, not a second state.',
       '',
-      '| run_id | run_type | phase | status | schema | updated_at | question |',
+      '| case | run_type | phase | status | schema | updated_at | question |',
       '|---|---|---|---|---|---|---|',
       ...rows.map((row) => {
         if (row.error) return `| ${row.dir} | INVALID | | | | | ${row.error.replaceAll('|', '\\|')} |`;
-        const question = `${row.question}${row.renamed ? ` [renamed: ${row.dir}]` : ''}`.replaceAll('|', '\\|');
-        return `| ${row.run_id} | ${row.run_type} | ${row.phase} | ${row.status} | ${row.run_schema_version ?? 'legacy'} | ${row.updated_at} | ${question} |`;
+        const caseLabel = `${row.dir}${row.renamed ? ` [run_id: ${row.run_id}]` : ''}`.replaceAll('|', '\\|');
+        const question = row.question.replaceAll('|', '\\|');
+        return `| ${caseLabel} | ${row.run_type} | ${row.phase} | ${row.status} | ${row.run_schema_version ?? 'legacy'} | ${row.updated_at} | ${question} |`;
       }),
       '',
     ];
     fs.mkdirSync(runsRoot, { recursive: true });
     const file = path.join(runsRoot, 'INDEX.md');
     fs.writeFileSync(file, lines.join('\n'), 'utf8');
-    process.stdout.write(`wrote ${file} (${rows.length} run(s))\n`);
+    process.stdout.write(`wrote ${file} (${rows.length} case(s))\n`);
     return 0;
   },
 };

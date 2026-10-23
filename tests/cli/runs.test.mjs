@@ -61,10 +61,60 @@ test('index is derived and never writes state', () => {
   const result = bsim(['index', directory]);
   assert.equal(result.status, 0, result.stderr);
   const index = fs.readFileSync(path.join(directory, 'INDEX.md'), 'utf8');
-  assert.match(index, /Runs index \(derived\)/);
+  assert.match(index, /Cases \(derived\)/);
   assert.match(index, /\| a \|/);
   assert.match(index, /\| b \|/);
   assert.equal(fs.readFileSync(path.join(a, 'state.json'), 'utf8'), before);
+});
+
+test('the workspace view says case and keeps run_id in JSON', () => {
+  const directory = root();
+  initBundle(directory, 'case-a');
+  initBundle(directory, 'case-b');
+
+  const text = bsim(['list', directory]);
+  assert.equal(text.status, 0, text.stderr);
+  assert.match(text.stdout, /^case\s+run_type/m);
+  assert.match(text.stdout, /case-a/);
+  assert.doesNotMatch(text.stdout, /latest/i);
+
+  const json = JSON.parse(bsim(['list', directory, '--json']).stdout);
+  assert.deepEqual(json.map((row) => row.run_id), ['case-a', 'case-b']);
+  assert.equal(json.some((row) => 'latest' in row), false);
+
+  const indexed = bsim(['index', directory]);
+  assert.equal(indexed.status, 0, indexed.stderr);
+  const index = fs.readFileSync(path.join(directory, 'INDEX.md'), 'utf8');
+  assert.match(index, /^# Cases \(derived\)/m);
+  assert.match(index, /\| case \|/);
+  assert.match(index, /\| case-a \|/);
+  assert.equal(fs.existsSync(path.join(directory, 'state.json')), false);
+});
+
+test('the question appears in list and index after H0', () => {
+  const directory = root();
+  const a = initBundle(directory, 'case-a');
+  const runFile = path.join(a, 'RUN.md');
+  fs.writeFileSync(runFile, fs.readFileSync(runFile, 'utf8').replace('TBD in H0.', 'Should we enter DACH?'), 'utf8');
+  const listed = bsim(['list', directory]);
+  assert.equal(listed.status, 0, listed.stderr);
+  assert.match(listed.stdout, /Should we enter DACH\?/);
+  assert.doesNotMatch(listed.stdout, /\(H0 pending\)/);
+  bsim(['index', directory]);
+  const index = fs.readFileSync(path.join(directory, 'INDEX.md'), 'utf8');
+  assert.match(index, /Should we enter DACH\?/);
+});
+
+test('a copied case lists without a sibling and keeps its state', () => {
+  const source = root();
+  const a = initBundle(source, 'case-a');
+  const target = root();
+  fs.cpSync(a, path.join(target, 'case-a'), { recursive: true });
+  const rows = JSON.parse(bsim(['list', target, '--json']).stdout);
+  assert.deepEqual(rows.map((row) => row.run_id), ['case-a']);
+  const status = bsim(['status', path.join(target, 'case-a')]);
+  assert.equal(status.status, 0, status.stderr);
+  assert.equal(JSON.parse(status.stdout).run_id, 'case-a');
 });
 
 test('a renamed directory warns but keeps the state run_id', () => {

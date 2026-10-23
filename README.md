@@ -66,7 +66,8 @@ See [AGENTS.md](AGENTS.md) for the full layout and rules. The short version:
 
 - `vendor/dsh/` — pinned DSH submodule (run `git submodule update --init --recursive` first)
 - `packages/bizsim-pack/` — the only publish unit
-- `dev/`, `runtime/`, `runs/` — dev environment, dev home, product run data
+- `dev/`, `runtime/`, `runs/` — dev environment, dev home, product case data
+  (`runs/case-<slug>/`; `bsim list` / `bsim index` are the workspace views)
 - `_backlog/`, `openspec/`, `docs/` — intent, contract, current documentation
 
 ## Design
