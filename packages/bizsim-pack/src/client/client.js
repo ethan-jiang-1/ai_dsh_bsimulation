@@ -482,9 +482,11 @@ window.__ModuleLoader__.load({
             locale: NS,
             label: function () { return t('view.decision'); },
             inject: function (sessionId) {
-              var binding = ctx.sessions && ctx.sessions.binding ? ctx.sessions.binding(sessionId) : null;
-              var session = binding && binding.session;
-              return { cwd: session ? session.cwd : undefined, t: t };
+              var list = ctx.sessions && ctx.sessions.list && ctx.sessions.list.getSnapshot
+                ? ctx.sessions.list.getSnapshot()
+                : null;
+              var summary = list && list.byId ? list.byId[sessionId] : null;
+              return { cwd: summary ? summary.cwd : undefined, t: t };
             },
           }, DecisionView);
         });

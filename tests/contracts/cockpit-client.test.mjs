@@ -40,11 +40,12 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
   const types = [];
   const registrations = [];
   const activated = [];
+  let dictionaries = null;
   const ctx = {
     effect: (fn) => fn(),
     locale: {
-      bind: () => (key) => key,
-      register: () => () => {},
+      bind: () => (key) => (dictionaries && dictionaries.zh ? dictionaries.zh[key] : key),
+      register: (_namespace, registered) => { dictionaries = registered; return () => {}; },
     },
     uiConversation: {
       binding: (sessionId) => ({
@@ -52,7 +53,7 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
       }),
     },
     sessions: {
-      binding: () => ({ session: { cwd: '/tmp/case' } }),
+      list: { getSnapshot: () => ({ byId: { 'session-1': { cwd: '/tmp/case' } } }) },
     },
     sidebarRightTabs: { register: (definition) => { types.push(definition); return () => {}; } },
     slots: {
@@ -66,6 +67,9 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
   assert.equal(types[0].kind, 'bizsim-cockpit');
   assert.equal(types[0].title(''), 'BizSim');
   assert.equal(types[0].guide[0].title(), 'BizSim Cockpit');
+  assert.equal(types[0].guide[0].description(), '决策简报');
+  assert.equal(dictionaries.zh['view.decision'], '决策');
+  assert.equal(dictionaries.en['view.decision'], 'Decision');
   assert.deepEqual(registrations.map((entry) => entry.name), [
     'sidebar.right.pane.tab',
     'sidebar.right.pane.tab.title',
@@ -75,7 +79,7 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
   assert.equal(view.id, 'bizsim-decision');
   assert.equal(view.order, 20);
   assert.equal(view.locale, 'bizsim');
-  assert.equal(view.label(), 'view.decision');
+  assert.equal(view.label(), '决策');
   const injected = view.inject('session-1');
   assert.equal(injected.cwd, '/tmp/case');
   assert.equal(typeof injected.t, 'function');
