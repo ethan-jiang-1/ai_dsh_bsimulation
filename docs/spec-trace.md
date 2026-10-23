@@ -71,6 +71,7 @@ is required.
 | cockpit | The client tab is read-only and session-local | `tests/contracts/cockpit-client.test.mjs` :: the client bundle registers the sidebar tab and the Decision view |
 | cockpit | The cockpit tab is discoverable and names the next HITL | `tests/contracts/cockpit-client.test.mjs` :: the client bundle registers the sidebar tab and the Decision view |
 | cockpit | The client registers one Decision view | `tests/contracts/cockpit-client.test.mjs` :: the client bundle registers the sidebar tab and the Decision view |
+| cockpit | The client identifies the pack in the sidebar | `tests/contracts/cockpit-client.test.mjs` :: the client bundle registers the sidebar tab and the Decision view |
 | candidate-plan | Candidate plans declare a level and its minimum rows | `tests/lib/candidate-plan.test.mjs` :: a thin plan, a placeholder owner, and a missing candidate section fail |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/scenario.test.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/scenario.test.mjs` :: derived metrics need a formula and a B-* input |

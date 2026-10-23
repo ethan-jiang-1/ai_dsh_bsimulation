@@ -57,6 +57,14 @@ webserver: `/bizsim/projection?run=<path>` (JSON) and `/bizsim/final?run=<path>`
 sidebar/renderer/session/conversation package edges. The pack remains the only
 client owner; no shell fork and no global DSH change.
 
+## Brand
+
+The pack occupies DSH's root-scoped `sidebar.brand.mark` and `sidebar.brand.name`
+slots: a compass mark and `BizSim` in the expanded sidebar and the collapsed
+rail. The host document title stays `DSH Local Build`; no shell fork, no vendor
+edit. Live evidence:
+[brand check](../../_backlog/_archive/research/evidence/2026-10-23-cockpit-brand/README.md).
+
 ## Limits
 
 - The sidebar tab is a page type; it appears as the Start-page capsule and is

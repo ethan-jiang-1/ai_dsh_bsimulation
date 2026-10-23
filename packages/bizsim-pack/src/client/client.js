@@ -270,6 +270,28 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function BizSimMark(props) {
+      var size = props && props.size ? props.size : 24;
+      return React.createElement(
+        'svg',
+        {
+          width: size,
+          height: size,
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          xmlns: 'http://www.w3.org/2000/svg',
+          'aria-hidden': 'true',
+          focusable: 'false',
+        },
+        React.createElement('circle', { cx: 12, cy: 12, r: 8.5, stroke: 'currentColor', strokeWidth: 1.6, opacity: 0.9 }),
+        React.createElement('path', { d: 'M15.6 8.4 13.2 13.2 8.4 15.6 10.8 10.8Z', fill: 'currentColor' }),
+        React.createElement('circle', { cx: 12, cy: 12, r: 1.1, fill: 'currentColor' }),
+      );
+    }
+    function BizSimName() {
+      return React.createElement('span', { style: { fontWeight: 600, letterSpacing: '0.01em' } }, 'BizSim');
+    }
+
     function Brief(props) {
       var t = props.t;
       var cwd = props.useSessions
@@ -429,6 +451,16 @@ window.__ModuleLoader__.load({
       ctx.effect(function () {
         return ctx.locale.register(NS, { zh: ZH, en: EN });
       }, 'bizsim: locale');
+      ctx.effect(function () {
+        return ctx.slots.inject('sidebar.brand.mark', function () {
+          return ctx.slots.register({ name: 'sidebar.brand.mark' }, BizSimMark);
+        });
+      }, 'bizsim: brand mark');
+      ctx.effect(function () {
+        return ctx.slots.inject('sidebar.brand.name', function () {
+          return ctx.slots.register({ name: 'sidebar.brand.name' }, BizSimName);
+        });
+      }, 'bizsim: brand name');
       ctx.effect(function () {
         return ctx.sidebarRightTabs.register({
           id: ID,

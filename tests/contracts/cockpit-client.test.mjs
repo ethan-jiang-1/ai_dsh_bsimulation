@@ -67,10 +67,14 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
   assert.equal(dictionaries.zh['view.decision'], '决策');
   assert.equal(dictionaries.en['view.decision'], 'Decision');
   assert.deepEqual(registrations.map((entry) => entry.name), [
+    'sidebar.brand.mark',
+    'sidebar.brand.name',
     'sidebar.right.pane.tab',
     'sidebar.right.pane.tab.title',
     'conversation.view',
   ]);
+  assert.match(source, /currentColor/);
+  assert.doesNotMatch(source, /document\.title/);
   const view = registrations.find((entry) => entry.name === 'conversation.view');
   assert.equal(view.id, 'bizsim-decision');
   assert.equal(view.order, 20);

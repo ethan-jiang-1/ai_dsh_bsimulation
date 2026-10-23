@@ -1,6 +1,6 @@
 # Issue: Cockpit brand — make the pack visible in the sidebar
 
-> 立卡: 2026-10-23 | 状态: 已完备 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
+> 立卡: 2026-10-23 | 状态: 已结 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
 
 ## 问题与期望结果
 
@@ -58,4 +58,10 @@ not.
 
 ## 落地关联
 
-- change: none yet (planned: `2026-10-23-cockpit-brand`)
+- change: `2026-10-23-cockpit-brand` (archived 2026-10-23)
+- verification: client contract test 3/3; live expanded/collapsed brand
+  screenshots; `DSH Local Build` absent from the body, `BizSim` present;
+  `document.title` stayed host-owned; 0 console errors; `pnpm verify` 9/9,
+  `pnpm openspec:check` PASS, `pnpm test` passes.
+- triggers: T-004 waits for a real BP + human reviewer; T-013 waits for a real
+  cases-home need; no other trigger fired.
