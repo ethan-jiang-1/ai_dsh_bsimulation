@@ -1,6 +1,6 @@
 # Issue: Cockpit projection and surfaces — implementation
 
-> 立卡: 2026-10-23 | 状态: 已完备 | 类型: Feature | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-23 | 状态: 已完备 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
 
 This is the **implementation** card of the cockpit v2 program (C2). It owns the
 host projection and the two client renderings. The experience is the
