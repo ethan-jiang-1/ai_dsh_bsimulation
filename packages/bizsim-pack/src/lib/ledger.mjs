@@ -120,11 +120,20 @@ export function appendDecision(runDir, { type, option, candidate = 'none', note 
     }
     if (type === 'candidate_disposition') {
       if (state.run_type === 'decision_review') {
-        if (!state.active_candidate) throw new Error('candidate_disposition requires an active candidate');
-        if (candidate !== 'none' && candidate !== state.active_candidate) {
-          throw new Error(`candidate_disposition candidate ${candidate} is not the active candidate ${state.active_candidate}`);
+        if (!state.active_candidate) {
+          // A finalize route has no candidate: H1 finalize + H2 adopt records
+          // candidate=none. The candidates route still requires an active candidate.
+          const route = latestDecision(runDir, 'review_route', ['reviewed', 'validated', 'closed']);
+          if (!route || route.option !== 'finalize' || option !== 'adopt') {
+            throw new Error('candidate_disposition requires an active candidate unless H1 finalize is recorded and the option is adopt');
+          }
+          effectiveCandidate = 'none';
+        } else {
+          if (candidate !== 'none' && candidate !== state.active_candidate) {
+            throw new Error(`candidate_disposition candidate ${candidate} is not the active candidate ${state.active_candidate}`);
+          }
+          effectiveCandidate = candidate === 'none' ? state.active_candidate : candidate;
         }
-        effectiveCandidate = candidate === 'none' ? state.active_candidate : candidate;
       } else if (candidate !== 'none') {
         throw new Error(`candidate_disposition on ${state.run_type} must not name a candidate`);
       } else {
