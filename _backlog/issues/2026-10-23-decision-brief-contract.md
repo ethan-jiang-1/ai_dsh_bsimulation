@@ -1,6 +1,6 @@
 # Issue: Decision brief contract — one machine source, rendered
 
-> 立卡: 2026-10-23 | 状态: 已完备 | 类型: Feature | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-23 | 状态: 已完备 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
 
 This is the **artifact contract** card of the cockpit v2 program (C1). It owns
 the brief's machine source, the required-depth matrix, readiness, the gate, and
