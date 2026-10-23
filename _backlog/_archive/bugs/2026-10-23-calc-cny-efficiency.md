@@ -1,7 +1,7 @@
 # BUG: Calculator cannot express CNY human efficiency
 
-> 严重级别: P1 | 发现: 2026-10-23 | 状态: 修就绪
-> 修复: none
+> 严重级别: P1 | 发现: 2026-10-23 | 状态: 已修 
+> 修复: 2026-10-23-calc-cny-efficiency
 
 ## 症状
 
@@ -40,4 +40,6 @@ v9 derived-metrics gate.
 
 ## 修复关联
 
-- none yet (planned change: `2026-10-23-calc-cny-efficiency`)
+- change: `2026-10-23-calc-cny-efficiency` (archived 2026-10-23)
+- verification: calc tests 4/4; `bsim calc` on the acme Basis -> `M-1 calc.human_efficiency.v1 = 250000 CNY/person`; `bsim check --gate scenario` PASS; `pnpm test` 330/330; `pnpm verify` 9/9.
+- also fixed: `bsim calc` no longer requires every `B-*` value to be numeric; it skips rules/statements/gaps via the shared `numericBasisValues`, matching the scenario gate.

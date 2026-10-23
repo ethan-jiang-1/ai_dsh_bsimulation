@@ -45,6 +45,11 @@ Non-Goals:
 5. **The scenario gate stays unchanged.** The new formula is a registry entry;
    the gate's compute/unit/output checks are the same.
 
+6. **The command shares the gate's numeric filtering.** `bsim calc` previously
+   required every `B-*` value to be a number and failed on B-001 (a rule), while
+   the gate skipped non-numeric values. Extract `numericBasisValues` and use it in
+   both; a derived input that is missing/non-numeric still fails by name.
+
 ## Alternatives
 
 - **Use `calc.revenue.v1` and label the unit EUR.** Rejected: fakes the currency

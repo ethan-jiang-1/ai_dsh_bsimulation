@@ -1,13 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { allowFlags, requireDir } from '../args.mjs';
-import { computeMetric } from '../../../src/lib/calc.mjs';
-
-function numeric(value, label) {
-  const number = Number(String(value ?? '').replaceAll(',', '').trim());
-  if (!Number.isFinite(number)) throw new Error(`${label} is not numeric`);
-  return number;
-}
+import { computeMetric, numericBasisValues } from '../../../src/lib/calc.mjs';
 
 export const calc = {
   usage: 'bsim calc <runDir>',
@@ -19,7 +13,7 @@ export const calc = {
     const model = JSON.parse(fs.readFileSync(modelFile, 'utf8'));
     const basis = JSON.parse(fs.readFileSync(basisFile, 'utf8'));
     if (!Array.isArray(model.derived)) throw new Error('scenarios/model.json needs a derived array');
-    const values = new Map((basis.items ?? []).map((item) => [item.basis_id, numeric(item.value, `${item.basis_id} value`)]));
+    const values = numericBasisValues(basis.items);
     for (const entry of model.derived) {
       const args = {};
       for (const [param, basisId] of Object.entries(entry.inputs ?? {})) {

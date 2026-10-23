@@ -28,7 +28,26 @@ export const FORMULAS = {
     decimals: 2,
     compute: ({ cash, monthly_burn }) => cash / monthly_burn,
   },
+  'calc.human_efficiency.v1': {
+    params: ['revenue', 'headcount'],
+    unit: 'CNY/person',
+    decimals: 0,
+    compute: ({ revenue, headcount }) => revenue / headcount,
+  },
 };
+
+/** Numeric Basis values only; rules, statements, and gaps are skipped. */
+export function numericBasisValues(items) {
+  const values = new Map();
+  for (const item of items ?? []) {
+    if (!item || typeof item.basis_id !== 'string') continue;
+    const text = String(item.value ?? '').replaceAll(',', '').trim();
+    if (text === '') continue;
+    const number = Number(text);
+    if (Number.isFinite(number)) values.set(item.basis_id, number);
+  }
+  return values;
+}
 
 /** Round to the formula's declared precision; the gate and CLI share this. */
 export function roundMetric(value, decimals) {

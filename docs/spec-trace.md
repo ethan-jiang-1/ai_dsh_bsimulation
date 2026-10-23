@@ -78,7 +78,9 @@ is required.
 | candidate-plan | Candidate plans declare a level and its minimum rows | `tests/lib/candidate-plan.test.mjs` :: a thin plan, a placeholder owner, and a missing candidate section fail |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/scenario.test.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/scenario.test.mjs` :: derived metrics need a formula and a B-* input |
-| scenario-model | Derived metrics use a registered formula | `tests/lib/calc.test.mjs` :: the four formulas compute their declared values |
+| scenario-model | Derived metrics use a registered formula | `tests/lib/calc.test.mjs` :: the registered formulas compute their declared values |
+| scenario-model | The calculator includes a human-efficiency formula | `tests/lib/calc.test.mjs` :: the registered formulas compute their declared values |
+| run-protocol | bsim calc reads only numeric basis values | `tests/lib/calc.test.mjs` :: numericBasisValues skips rules, statements, and gaps |
 | simulation-basis | Every run owns one Basis ledger | `tests/lib/run.test.mjs` :: init creates a structurally valid run |
 | simulation-basis | Basis rows declare role, use, and readiness | `tests/lib/run.test.mjs` :: basis gate rejects blank row fields and a bad decision-critical route |
 | simulation-basis | Every Basis source has an id and a ledger | `tests/lib/sources.test.mjs` :: a valid source ledger, coverage, and Basis refs pass the sources gate |

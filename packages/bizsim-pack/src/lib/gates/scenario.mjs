@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { computeMetric } from '../calc.mjs';
+import { computeMetric, numericBasisValues } from '../calc.mjs';
 import { columnIndex, exists, read, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
 
@@ -26,10 +26,7 @@ function basisValues(runDir, errors) {
   }
   try {
     const data = JSON.parse(read(file));
-    for (const item of data.items ?? []) {
-      const value = numberFrom(item.value);
-      if (value !== null) values.set(item.basis_id, value);
-    }
+    for (const [basisId, value] of numericBasisValues(data.items)) values.set(basisId, value);
   } catch (error) {
     errors.push(`basis.json: ${error.message}`);
   }
