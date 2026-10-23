@@ -2,12 +2,24 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { packRoot } from './paths.mjs';
 
-/** The four run-facing docs `bsim init` copies into a bundle. */
+/** The four root run-facing docs `bsim init` copies into a bundle. */
 export const MANUAL_FILES = ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-patterns.md'];
+
+/** The reference files copied into a new run; old runs never had them. */
+export const REFERENCE_FILES = [
+  'PHASES.md',
+  'OWNERS.md',
+  'EVIDENCE.md',
+  'OPERATIONS.md',
+  'method-library.md',
+  'question-patterns.md',
+];
 
 /**
  * Compare a run's copied manual with the current pack. A run is a snapshot:
- * the copy is allowed to age, but an agent must not trust it silently.
+ * the copy is allowed to age, but an agent must not trust it silently. A run
+ * without `reference/PHASES.md` predates the reference move; it is not warned
+ * about files it never had.
  */
 export function manualDrift(runDir) {
   const stale = [];
@@ -21,6 +33,19 @@ export function manualDrift(runDir) {
     const packFile = path.join(packRoot(), 'workspace', name);
     if (!fs.existsSync(packFile)) continue;
     if (fs.readFileSync(runFile, 'utf8') !== fs.readFileSync(packFile, 'utf8')) stale.push(name);
+  }
+  if (fs.existsSync(path.join(runDir, 'reference/PHASES.md'))) {
+    for (const name of REFERENCE_FILES) {
+      const rel = `reference/${name}`;
+      const runFile = path.join(runDir, rel);
+      const packFile = path.join(packRoot(), 'workspace/templates/run', rel);
+      if (!fs.existsSync(runFile)) {
+        missing.push(rel);
+        continue;
+      }
+      if (!fs.existsSync(packFile)) continue;
+      if (fs.readFileSync(runFile, 'utf8') !== fs.readFileSync(packFile, 'utf8')) stale.push(rel);
+    }
   }
   return { stale, missing };
 }

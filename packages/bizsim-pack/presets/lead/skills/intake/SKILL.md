@@ -1,18 +1,19 @@
 ---
 name: intake
-description: Use when a new BP arrives and the Lead must run H0: write the frame, choose run type, confirm scope, and surface the top gaps before any simulation.
+description: Use when a new BP arrives and the Lead must run H0 — write the frame, choose run type, confirm scope, and surface the top gaps before any simulation.
 ---
 
 # Intake (H0)
 
-1. Read the BP; do not simulate yet.
+1. Read the BP and `CURRENT.md`; do not simulate yet.
 2. Extract: decision question, time horizon, success measures, fixed constraints,
    decision preferences, decision owner, non-goals, risk posture, top 3 unknowns.
 3. Write `frame/GOAL.md` with stable ids (`SM-*`, `FC-*`, `DP-*`) and every
-   section filled. No placeholders. `RUN.md` links to the frame; do not duplicate
-   the frame there.
+   section filled. No placeholders. Write the exact decision question, one line,
+   to `RUN.md` `## Decision question`; `CURRENT.md` and `bsim list` read it. The
+   frame stays in `GOAL.md`; do not duplicate it in `RUN.md`.
 4. Choose `run_type`: `quick_review`, `stress_test`, or `decision_review`.
-5. Run `./bin/bsim status` to confirm the run is at `intake`.
+5. Run `./bin/bsim status <run>` to confirm the case is at `intake`.
 5b. If a decision-critical fact is not in the BP, draft `research/plan.json` with
    exact https URLs, purpose, limits, and output handling. Include it in the H0
    card. After the human approves, record

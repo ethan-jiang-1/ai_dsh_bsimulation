@@ -6,8 +6,9 @@ description: Use when the Lead assigns a market, finance, or operations lens and
 # Domain analysis
 
 1. Read the task brief to identify your lens and output path.
-2. Read `AGENTS.md`, `NODES.md`, `basis/BASIS.md`, `scenarios/SCENARIOS.md`,
-   and the methodology file named in the brief.
+2. Read `AGENTS.md`, `CURRENT.md`, `basis/BASIS.md`, `scenarios/SCENARIOS.md`,
+   and the methodology file named in the brief. Read `reference/PHASES.md` only
+   if the phase rule matters.
 3. Analyze only through the lens:
    - market: segment, competition, willingness to pay, GTM;
    - finance: unit economics, CAC/LTV, runway, break-even;

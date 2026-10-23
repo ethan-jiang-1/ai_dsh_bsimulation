@@ -2,34 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { allowFlags, requireDir } from '../args.mjs';
 import { basisDigest } from '../../../src/lib/digest.mjs';
+import { readQuestion } from '../../../src/lib/navigation.mjs';
 import { readState } from '../../../src/lib/state.mjs';
 
 const COLUMNS = ['run_id', 'run_type', 'phase', 'status', 'schema', 'updated_at', 'question'];
-
-/** Body of one `## <heading>` section, or null when absent. */
-function sectionBody(text, heading) {
-  const lines = text.split('\n');
-  const pattern = new RegExp(`^##\\s+${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i');
-  const start = lines.findIndex((line) => pattern.test(line.trim()));
-  if (start < 0) return null;
-  const body = [];
-  for (let i = start + 1; i < lines.length; i += 1) {
-    if (/^##\s+/.test(lines[i])) break;
-    body.push(lines[i]);
-  }
-  return body.join('\n').trim();
-}
-
-/** The human question from RUN.md; the init placeholder means H0 is pending. */
-function questionOf(runDir) {
-  const file = path.join(runDir, 'RUN.md');
-  if (!fs.existsSync(file)) return '(H0 pending)';
-  const body = sectionBody(fs.readFileSync(file, 'utf8'), 'Decision question');
-  if (!body) return '(H0 pending)';
-  const text = body.replace(/\s+/g, ' ').trim();
-  if (!text || /^TBD in H0\.?$/i.test(text)) return '(H0 pending)';
-  return text;
-}
 
 function runsRootOf(positional) {
   return path.resolve(positional[1] ?? 'runs');
@@ -56,7 +32,7 @@ export function listRuns(runsRoot) {
         status: state.status,
         run_schema_version: state.run_schema_version ?? null,
         updated_at: state.updated_at,
-        question: questionOf(runDir),
+        question: readQuestion(runDir),
         renamed: state.run_id !== entry.name,
         dir: entry.name,
       });

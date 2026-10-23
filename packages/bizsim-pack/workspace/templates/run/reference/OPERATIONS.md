@@ -1,0 +1,124 @@
+# OPERATIONS — commands, HITL, control, traces
+
+## Human checkpoints
+
+Only H0, H1, H2. Use one `ask_user_question` call per checkpoint; put the
+recommended option first with `(Recommended)`. Do not ask mid-phase. Ordinary
+gaps become assumptions, branches, or backlog.
+
+- H0: fill `frame/GOAL.md`, write the exact question in `RUN.md`, record
+  `frame_run confirm`; then advance to `framed`. If a decision-critical fact
+  needs public research, draft `research/plan.json` and include it in the H0
+  card; record `research approve` after the human approves. Do not fetch before
+  approval.
+- Basis: record `basis_authorize approve --digest <bsim digest>`; then advance to
+  `simulated`.
+- H1: record `review_route finalize|candidates|stop`; `stop` stays reviewed.
+- H2: record `candidate_disposition`; it is the publication gate.
+
+## Team roster
+
+| Run type | Roster |
+|---|---|
+| `quick_review` | Lead + analyst ×2 + critic |
+| `stress_test` | Lead + analyst ×3 + critic + panelist ×3 + PEV-A |
+| `decision_review` | above + panelist ×5 + PEV-C + validator |
+
+A role earns a preset only for an authority boundary, context isolation, a
+different tool face, or root entry. Otherwise use a lens/skill. Teammates
+inherit the Lead composition; panelist and validator are one-shot subagents
+with their own presets.
+
+## State and decisions
+
+- Advance only with `./bin/bsim advance <this-dir> --to <phase>`.
+- Record a human decision with `./bin/bsim decide ...` (`--owner human`, the
+  default); an operator-supplied answer uses `--owner operator`. H2
+  (`candidate_disposition`) is recorded at `reviewed` or `validated`; a closed
+  run rejects new decisions.
+- `frame_run`, `basis_authorize`, and `review_route` have finite options and
+  fixed phases. `basis_authorize approve` needs the digest printed by
+  `./bin/bsim digest <run>`. An unknown option or a wrong phase writes no row.
+- `candidate_selection` is `select|build_alternatives|revise` at `reviewed`;
+  `select` needs a `candidates/<id>/` directory. `candidate_disposition` is
+  `adopt|revise|alternative|reject`; a `decision_review` disposition applies to
+  `active_candidate`, and a non-candidate run records `none`.
+- A blocker: run `./bin/bsim block <this-dir> --reason ...` to request a block;
+  it does not change status. A human records `block_disposition block|resume|supersede`.
+  While blocked, advance and other decisions fail.
+- A rerun: `./bin/bsim rerun <this-dir> --reason ...` at
+  `simulated|reviewed|validated`; it archives evidence under `history/iter-<old>/`,
+  increments the iteration, and returns to `basis`. A changed question/context
+  is a new case, not a rerun.
+- The BP digest is frozen at `framed`; the Basis digest is frozen before
+  `simulated`.
+- One case answers one question. A new decision question or corrected BP is a
+  new `runs/<slug>`; there is no project tree. A material rerun keeps the same
+  question. D20 records this; T-006 is the re-open condition.
+- Write `FINAL.md` after H2 and before `advance --to closed`; call `present`
+  before `publish`; publish verifies the session log.
+
+## Commands
+
+`./bin/bsim` is the run-local CLI; `bsim` in prose means it.
+
+```sh
+./bin/bsim status <this-dir>
+./bin/bsim digest <this-dir>
+./bin/bsim calc <this-dir>
+./bin/bsim research plan|approve|record|accept <this-dir> ...
+./bin/bsim list <runsRoot> [--json]
+./bin/bsim index <runsRoot>
+./bin/bsim check <this-dir> --gate <structure|record|frame|basis|sources|authorize|assessment|scenario|panel|pev|plan|final|review|trace|all|full>
+./bin/bsim advance <this-dir> --to <phase>
+./bin/bsim block <this-dir> --reason <text>
+./bin/bsim rerun <this-dir> --reason <text>
+./bin/bsim decide <this-dir> --type <...> --option <...> [--digest <64-hex>] [--owner human|operator]
+./bin/bsim session <this-dir> --id <sessionId>
+./bin/bsim feedback <this-dir> --text <text>
+./bin/bsim trace <this-dir> [--write] [--json] [--events] [--orphans]
+./bin/bsim publish <this-dir>
+```
+
+`--gate` is required; `all` and `full` evaluate every gate, not the phase set.
+
+## Feedback, traces, logs
+
+- The **DSH session log** is the raw execution trace. Do not copy it into the
+  case, and do not invent a parallel event stream.
+- `state.json#session_id` links this case to its DSH session. Set it once with
+  `./bin/bsim session <this-dir> --id <sessionId>`.
+- `human/FEEDBACK.md` is the curated feedback ledger. Append with
+  `./bin/bsim feedback <this-dir> --text "..." --source human|system`.
+- `logs/checks.md` is the product gate audit. `bsim init`, `advance`, and
+  `publish` write it; a failing `bsim check` appends one FAIL row, a pass adds
+  nothing.
+- `journal.md` is the human-readable diary; keep it short.
+- `TRACE.md` is derived: `./bin/bsim trace <this-dir> --write`.
+- A feedback item that changes behavior gets a `_backlog` card and a red test
+  before the fix.
+
+## Headless HITL
+
+A headless run can answer H0 from `human/ANSWERS.json`; copy
+`human/ANSWERS.example.json` and fill every question id. The answerer reads only
+that file, requires `schema: 1` and `operatorSupplied: true`, and falls through
+when anything is missing. It never answers H1/H2 for you; record every answer
+with `--owner operator` in `decisions/DECISIONS.md` or `human/FEEDBACK.md`.
+
+## Failure and control
+
+- A blocker requests a human decision; it does not self-declare `blocked`.
+- A rerun archives evidence and returns to `basis`; a changed question is a new
+  case.
+- A failed gate names the owning artifact; fix it, then re-run the gate.
+
+## Do not
+
+- Do not create a second `state.json` or hand-edit it.
+- Do not write `FINAL.md` before the H2 `candidate_disposition` decision.
+- Do not let the Lead write `VALIDATE.md`.
+- Do not let the Validator read `EXECUTE.md`.
+- Do not let a panelist read another verdict.
+- Do not turn an evidence gap into a default number.
+- Do not use the cockpit as a write surface or a second answer path.

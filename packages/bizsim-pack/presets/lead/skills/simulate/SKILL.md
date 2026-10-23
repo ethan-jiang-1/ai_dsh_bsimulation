@@ -5,8 +5,8 @@ description: Use when the Basis is ready and the Lead must assemble the Agent Te
 
 # Simulate
 
-1. Decide the roster from `run_type` (see docs/design/20-roles.md). Spawn the
-   teammates first, then create Team tasks with `subject`, `description`
+1. Decide the roster from `run_type` (roster in `reference/OPERATIONS.md`). Spawn
+   the teammates first, then create Team tasks with `subject`, `description`
    (include acceptance), `write_scopes`, and `blocked_by`; assign the owner with
    `team_task_update` action `reassign` (there is no `owner` on create). Use
    `wait_agent` until each teammate is inactive, then read the file.
@@ -27,15 +27,16 @@ description: Use when the Basis is ready and the Lead must assemble the Agent Te
    - Validator is an independent `subagent` with `agent_preset: validator`; it
      reads PLAN + basis/scenarios + assessment, not EXECUTE reasoning, and copies
      the headers into VALIDATE.
-   - Lead writes `DISPOSITION.md`, then `./bin/bsim check --gate pev`.
+   - Lead writes `DISPOSITION.md`, then `./bin/bsim check <run> --gate pev`.
    - PEV-C follows the same rule with `source_iteration` + `plan_digest`; the
      gate checks only `state.active_candidate`.
 5. Panel: write `panel/RUBRIC.md` and `brief.md` before spawning. The brief
    names at least one `B-*` and one scenario input (`base`/`upside`/`downside`).
    Spawn 3–5 one-shot panelists with different lenses. Each writes one verdict
    JSON, no cross-talk. Lead writes `PANEL.md`, preserving dissent; no averaging.
-6. Synthesis: write `assessment/ASSESSMENT.md` and `assessment/DECISIONS.md`
-   (D-*). Every material claim cites B-* / D-* / evidence.
-7. The Basis skill already authorized and advanced the run to `simulated`.
-   Do not advance to `simulated` again; `synthesize` records the H1 route after
-   the assessment.
+6. When analysis, red team, panel, and PEV-A are complete, load `synthesize` with
+   the `skill` tool. It writes `assessment/ASSESSMENT.md` and
+   `assessment/DECISIONS.md`, then records the H1 route.
+7. The Basis skill already authorized and advanced the case to `simulated`; do
+   not advance to `simulated` again. `synthesize` owns the assessment and H1; do
+   not write them here.

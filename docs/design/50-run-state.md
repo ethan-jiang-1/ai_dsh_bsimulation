@@ -98,6 +98,22 @@ write for the decision ledger. H2 is recorded only at `reviewed` or `validated`;
 a row written at `intake`, `framed`, `basis`, `simulated`, or `candidates` does
 not satisfy the final gate.
 
+## The case compass
+
+`CURRENT.md` is the derived compass and cover. It carries the question from
+`RUN.md` `## Decision question`, the phase, a plain-language status label, the
+next action, one entry skill or `none`, the next gate, and the FINAL path.
+`bsim` writes it on init/status/advance/decide/publish; a rewrite from the same
+state and files is byte-identical. Machine-only fields (`revision`,
+`basis_digest`, `session_id`, `updated_at`) stay in `state.json`.
+
+The entry skill is resolved from phase, status, the latest `review_route`,
+`active_candidate`, and `candidate_disposition`: `simulated` selects `simulate`
+and hands off to `synthesize`; `reviewed` branches on the route and the H2 row;
+`validated` selects `deliver`; `closed` selects `deliver` until publish; blocked
+and superseded select none. The manual is a router; `reference/PHASES.md` owns
+the table.
+
 ## State schema
 
 ```json
@@ -179,6 +195,9 @@ gates. `candidates` is `decision_review`-only; `review_route: stop` stays at
 `bsim` never rewrites it, and the structure gate fails a record that disagrees
 with `state.json`. `bsim list` reports every bundle without choosing a latest;
 `bsim index` regenerates `runs/INDEX.md` as derived data. Neither writes state.
+A list row's question is `RUN.md` `## Decision question`; a fresh case shows
+`(H0 pending)` until H0 writes it. `CURRENT.md` is the compass for the same
+question and next action.
 
 A run without `run_schema_version` is **legacy**. A gate declares the minimum
 version it needs; a gate above the run’s version is reported as
@@ -206,4 +225,5 @@ init slug.
 ## See also
 
 - The normative protocol: [run-protocol spec](../../openspec/specs/run-protocol/spec.md)
-- The run-facing projection: [NODES](../../packages/bizsim-pack/workspace/NODES.md)
+- The run-facing contract: [PHASES](../../packages/bizsim-pack/workspace/templates/run/reference/PHASES.md)
+- The case manual: [AGENTS](../../packages/bizsim-pack/workspace/AGENTS.md)

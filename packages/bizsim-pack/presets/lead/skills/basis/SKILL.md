@@ -1,6 +1,6 @@
 ---
 name: basis
-description: Use when the run is framed and the Lead must build the Simulation Basis: turn BP claims, numbers, assumptions, constraints, preferences, and gaps into B-* rows.
+description: Use when the run is framed and the Lead must build the Simulation Basis from BP claims, numbers, assumptions, constraints, preferences, and gaps into B-* rows.
 ---
 
 # Simulation Basis

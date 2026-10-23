@@ -32,6 +32,13 @@ D32). Case is the product word; run bundle is the technical carrier. New cases
 use `runs/case-<slug>/`; `_*` stays workspace meta, and legacy names are not
 renamed (D33).
 
+The case **compass** is `CURRENT.md`: question, phase, plain-language status,
+next action, entry skill, gate, and FINAL path, derived by `bsim`. The question
+is the one-line `RUN.md` `## Decision question`, written at H0; `frame/GOAL.md`
+remains the frame authority. The case **map** is `README.md`; the phase contract
+is `reference/PHASES.md`. The case manual `AGENTS.md` is a router, not a second
+manual.
+
 ## Naming discipline
 
 Package name, preset ids, tool wire names, event names, and slot names are

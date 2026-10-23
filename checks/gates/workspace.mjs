@@ -9,11 +9,18 @@ export function checkWorkspace(root) {
   }
   const tpl = path.join(ws, 'templates/run');
   const required = [
+    'README.md',
     'RUN.md',
     'RUN_RECORD.md',
     'frame/GOAL.md',
     'state.json',
     'CURRENT.md',
+    'reference/PHASES.md',
+    'reference/OWNERS.md',
+    'reference/EVIDENCE.md',
+    'reference/OPERATIONS.md',
+    'reference/method-library.md',
+    'reference/question-patterns.md',
     'input/BP.md',
     'basis/BASIS.md',
     'basis/basis.json',

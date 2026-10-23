@@ -8,7 +8,7 @@ The only publish unit. It contains:
   subagent controls, `tool-present`;
 - `presets/<role>/agent.cordis.yml` + `skills/` — Lean roster: `lead`,
   `analyst`, `critic`, `panelist`, `validator`;
-- `workspace/` — run manual, NODES, method library, and run templates;
+- `workspace/` — case manual, reference, and run templates;
 - `scripts/bsim/` — the product CLI (`init/status/list/index/digest/calc/check/advance/decide/session/feedback/trace/publish`);
 - `src/` — host half (thin) and pure libraries.
 

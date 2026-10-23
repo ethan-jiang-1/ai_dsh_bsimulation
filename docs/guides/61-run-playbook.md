@@ -12,8 +12,10 @@ pnpm bsim status runs/example
 ```
 
 Open the dev Web GUI on a non-3080 port, choose the `runs/example` workspace, and
-select `BizSim Lead`. The Lead reads `AGENTS.md`, `NODES.md`, `state.json`, and
-`CURRENT.md` from the run bundle.
+select `BizSim Lead`. The Lead reads the injected `AGENTS.md` and `CURRENT.md`,
+then loads the entry skill that `CURRENT.md` names; `state.json` is for machine
+fields only. The case map is `README.md`; the phase contract is
+`reference/PHASES.md`.
 
 Flow:
 
@@ -88,9 +90,11 @@ pnpm bsim list --json
 pnpm bsim index                # writes runs/INDEX.md (derived, not state)
 ```
 
-Read `RUN_RECORD.md` for identity, `state.json` for the current phase/status, and
-`CURRENT.md` for the next action. Choose the run by its question and BP hash, not
-by mtime. From inside a run bundle, `./bin/bsim list ..` points at the runs root.
+Read `RUN_RECORD.md` for identity, `state.json` for machine fields, and
+`CURRENT.md` for the question, entry skill, and next action. Choose the run by
+its question and BP hash, not by mtime. A fresh case's list question is
+`(H0 pending)` until H0 writes `RUN.md` `## Decision question`. From inside a run
+bundle, `./bin/bsim list ..` points at the runs root.
 
 A renamed directory is warned by `bsim status`; `run_id` stays the init slug. A
 run without `run_schema_version` is **legacy**: the record and any newer gate are
@@ -101,7 +105,8 @@ run.
 ## See also
 
 - Gate matrix and status: [50-run-state](../design/50-run-state.md)
-- The phase I/O contract: [NODES](../../packages/bizsim-pack/workspace/NODES.md)
+- The phase I/O contract: [PHASES](../../packages/bizsim-pack/workspace/templates/run/reference/PHASES.md)
+- The case manual: [AGENTS](../../packages/bizsim-pack/workspace/AGENTS.md)
 - Acceptance faces: [evaluation](../evaluation.md)
 
 ## Failure, block, and rerun

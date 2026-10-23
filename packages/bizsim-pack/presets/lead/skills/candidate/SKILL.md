@@ -20,6 +20,6 @@ description: Use when the H1 route is candidates and the Lead must build or revi
    only when a real validation owner and route exist.
 4. Run `./bin/bsim check <run> --gate plan`; fix the named section/row.
 5. Select/revise the candidate, write the PEV-C lane, and have the validator name
-   `PLAN.md` in `VALIDATE.md`. Then `./bin/bsim check --gate pev` and advance to
-   `validated`.
+   `PLAN.md` in `VALIDATE.md`. Then `./bin/bsim check <run> --gate pev` and advance
+   to `validated`.
 6. Do not judge whether the strategy is good; PEV-C and the human H2 do that.

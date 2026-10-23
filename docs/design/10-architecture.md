@@ -15,7 +15,7 @@ DSH host: session / tools / agent-team / ask-user / present / client slots
 │ packages/bizsim-pack/                              │
 │  cordis.patch.yml   host-shared rows               │
 │  presets/<role>/    persona + skills + tool face   │
-│  workspace/         run manual + templates         │
+│  workspace/         run manual + reference + templates │
 │  src/lib/           pure state / check logic       │
 │  scripts/bsim/      product CLI                    │
 └───────┬────────────────────────────────────────────┘

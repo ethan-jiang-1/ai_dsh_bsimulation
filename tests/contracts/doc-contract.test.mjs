@@ -5,6 +5,7 @@ import path from 'node:path';
 import { GATES, phaseGates } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { FINAL_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/final.mjs';
 import { CANDIDATE_PEV_PATH } from '../../packages/bizsim-pack/src/lib/gates/pev.mjs';
+import { CASE_MAP_PATHS } from '../../packages/bizsim-pack/src/lib/navigation.mjs';
 
 const root = path.resolve(new URL('../..', import.meta.url).pathname);
 
@@ -62,9 +63,47 @@ test('the documented advance matrix equals phaseGates', () => {
   }
 });
 
-test('the run manual names the candidate lane the PEV gate scans', () => {
-  const nodes = read('packages/bizsim-pack/workspace/NODES.md');
-  assert.ok(nodes.includes(CANDIDATE_PEV_PATH), `NODES must document ${CANDIDATE_PEV_PATH}`);
+test('the case manual names the candidate lane the PEV gate scans', () => {
+  const phases = read('packages/bizsim-pack/workspace/templates/run/reference/PHASES.md');
+  assert.ok(phases.includes(CANDIDATE_PEV_PATH), `reference/PHASES.md must document ${CANDIDATE_PEV_PATH}`);
+});
+
+test('the case router stays inside the entry budget and keeps the invariants', () => {
+  const text = read('packages/bizsim-pack/workspace/AGENTS.md').trim();
+  const lines = text.split('\n').length;
+  const words = text.split(/\s+/).filter(Boolean).length;
+  assert.ok(lines <= 60, `AGENTS.md has ${lines} lines (budget 60)`);
+  assert.ok(words <= 500, `AGENTS.md has ${words} words (budget 500)`);
+  for (const marker of [
+    'CURRENT.md',
+    'reference/PHASES.md',
+    'state.json` is written only by `bsim',
+    'H0, H1, and H2',
+    'publish verifies the DSH session log',
+    'cockpit is read-only',
+    'repository `AGENTS.md`',
+  ]) {
+    assert.ok(text.includes(marker), `AGENTS.md lost marker: ${marker}`);
+  }
+});
+
+test('the static README map covers every top-level case path', () => {
+  const lines = read('packages/bizsim-pack/workspace/templates/run/README.md').split('\n');
+  const rows = lines.filter((line) => line.trim().startsWith('|')).map(cells);
+  const header = rows.findIndex((row) => row[0].toLowerCase() === 'path');
+  assert.ok(header >= 0, 'README.md has no path table');
+  const actual = new Set(
+    rows.slice(header + 2).map((row) => row[0].replaceAll('`', '').replace(/\/$/, '')),
+  );
+  const expected = new Set(CASE_MAP_PATHS.map((rel) => rel.replace(/\/$/, '')));
+  assert.deepEqual([...actual].sort(), [...expected].sort(), 'README.md map and CASE_MAP_PATHS differ');
+});
+
+test('the reference phase table names every entry skill', () => {
+  const phases = read('packages/bizsim-pack/workspace/templates/run/reference/PHASES.md');
+  for (const skill of ['intake', 'basis', 'simulate', 'synthesize', 'candidate', 'deliver']) {
+    assert.ok(phases.includes(`\`${skill}\``), `reference/PHASES.md is missing ${skill}`);
+  }
 });
 
 test('the design brief list matches the final gate sections', () => {

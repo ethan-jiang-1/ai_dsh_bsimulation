@@ -6,8 +6,10 @@ description: Use when the human has decided to close or adopt and the Lead must 
 # Deliver
 
 1. The H1 `review_route` must exist at `reviewed`: `finalize`, or `candidates`
-   after the run reaches `validated`. If it is `stop`, do not deliver.
-2. Record H2 first, for every run type:
+   after the case reaches `validated`. If it is `stop`, do not deliver. If the
+   case is already `closed`, skip to step 6 (present/publish); do not record H2
+   again.
+2. At `reviewed` or `validated`, record H2 first, for every run type:
    `./bin/bsim decide <run> --type candidate_disposition --option <adopt|revise|alternative|reject>`
    (`--owner operator` when the answer was prepared). For `decision_review`, run
    PEV-C on the active candidate and record the disposition without a second

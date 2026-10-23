@@ -5,6 +5,9 @@ description: Use when analysis, red team, panel, and PEV-A are complete and the 
 
 # Synthesize
 
+If the case is already at `reviewed`, skip the assessment rewrite and go to the
+H1 route step; do not advance to `reviewed` again.
+
 Write `assessment/ASSESSMENT.md`; its header carries the current
 `source_iteration` and `source_basis_digest` (from `state.json` / `bsim digest`).
 
@@ -24,8 +27,8 @@ Write `assessment/DECISIONS.md` with the D-* register. Only accepted/revised
 D-IDs support settled conclusions; draft D-IDs stay visibly draft. A `## Core
 conclusion` citation must be a settled D-ID.
 
-Then run `./bin/bsim check <run> --gate assessment`, advance to `reviewed`, and
-record the H1 route at `reviewed`:
+If the case is at `simulated`, run `./bin/bsim check <run> --gate assessment` and
+advance to `reviewed`. At `reviewed`, record the H1 route:
 `./bin/bsim decide <run> --type review_route --option <finalize|candidates|stop>`.
-If `finalize`, write FINAL and close; if `candidates`, advance to `candidates`;
-if `stop`, stay at `reviewed`. Do not publish FINAL.
+If `finalize`, load `deliver`; if `candidates`, load `candidate`; if `stop`, stay
+at `reviewed`. Do not record H2, write FINAL, or publish from this skill.

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { deriveCompass } from './navigation.mjs';
 
 export const PHASES = [
   'intake',
@@ -278,6 +279,6 @@ export function writeCurrent(runDir, state = readState(runDir)) {
   // fixed `CURRENT.md.tmp` lets one rename the other's file away (ENOENT after
   // state was already committed).
   const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-  fs.writeFileSync(tmp, deriveCurrent(state), 'utf8');
+  fs.writeFileSync(tmp, deriveCompass(runDir, state), 'utf8');
   fs.renameSync(tmp, file);
 }
