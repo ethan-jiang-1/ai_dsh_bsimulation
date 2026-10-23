@@ -134,3 +134,18 @@ test('a closed run records accepted_working_view', () => {
   assert.equal(state.phase, 'closed');
   assert.equal(state.status, 'accepted_working_view');
 });
+
+test('re-advancing closed repairs the derived status', () => {
+  const runDir = atReviewed();
+  assert.equal(bsim(['decide', runDir, '--type', 'review_route', '--option', 'finalize', '--owner', 'operator']).status, 0);
+  assert.equal(bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator']).status, 0);
+  writeFinal(runDir);
+  assert.equal(bsim(['advance', runDir, '--to', 'closed']).status, 0);
+  const stateFile = path.join(runDir, 'state.json');
+  const legacy = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  legacy.status = 'draft_by_agent';
+  fs.writeFileSync(stateFile, `${JSON.stringify(legacy, null, 2)}\n`, 'utf8');
+  const repaired = bsim(['advance', runDir, '--to', 'closed']);
+  assert.equal(repaired.status, 0, repaired.stderr);
+  assert.equal(JSON.parse(fs.readFileSync(stateFile, 'utf8')).status, 'accepted_working_view');
+});

@@ -65,7 +65,10 @@ export const advance = {
       throw new Error(message);
     }
     if (state.status === 'superseded') throw new Error('run is superseded; it cannot advance');
-    if (!isTransitionAllowed(state.phase, target)) {
+    // Re-advancing to the current phase is allowed as an idempotent repair:
+    // it re-runs the target gates and normalizes the derived status label
+    // (e.g. a legacy `closed` run left at `draft_by_agent`).
+    if (target !== state.phase && !isTransitionAllowed(state.phase, target)) {
       throw new Error(`illegal transition: ${state.phase} -> ${target}`);
     }
     const gates = phaseGates(state.run_type, target, state.run_schema_version ?? 0);

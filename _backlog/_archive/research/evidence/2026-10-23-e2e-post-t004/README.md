@@ -24,9 +24,10 @@ work, the CTA removal, and the H2 fix.
 - **F-01 found and fixed**: a closed run kept `status: draft_by_agent`; the
   advance now records `accepted_working_view` for `closed` (bug card
   `2026-10-23-closed-status-draft`; tests in `did-settlement` and `lifecycle`).
-  The existing T-004 state is **not** retro-edited (one state writer); its phase
-  is terminal `closed` and its status label remains the old value — recorded as a
-  residual, not hidden.
+  The current T-004 state is repaired with the same idempotent
+  `bsim advance --to closed` path (not a hand edit): `status` is now
+  `accepted_working_view`. The idempotent re-advance re-runs the closed gates;
+  it does not bypass them.
 
 ## C — live Web GUI
 
@@ -50,8 +51,8 @@ work, the CTA removal, and the H2 fix.
 ## D — verdict
 
 - PASS: A, B (phase closed and all run gates), C.
-- F-01: fixed in code + regression tests; the current T-004 status label is a
-  documented residual (no hand edit of `state.json`).
+- F-01: fixed in code + regression tests, including the current T-004 state via
+  the idempotent `bsim advance --to closed`; status is `accepted_working_view`.
 - The only remaining product/host item is **T-016**: a real BP must be driven by a
   case-cwd Lead session (working model adapter + registered workspace) for a
   genuine `present`/`publish`. The current run's FINAL/decision brief are
