@@ -26,6 +26,10 @@ decision lives in a change `design.md` or `docs/decisions.md`.
   promoted with `git mv` to `_backlog/issues/`, keeping the same body and
   removing the research-candidate banner.
 
+## Active evidence
+
+- [Cockpit v1 evidence](evidence/2026-10-23-cockpit-v1/README.md) — consumer: [Cockpit v2 issue](../issues/2026-10-23-cockpit-v2-decision-surface.md).
+
 ## Active programs
 
 None. The BizSim-on-DSH gap program closed on 2026-10-23; its 12 cards (11 gap
