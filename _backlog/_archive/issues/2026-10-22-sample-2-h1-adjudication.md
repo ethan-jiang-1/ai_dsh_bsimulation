@@ -1,6 +1,6 @@
 # Issue: sample-2 H1 adjudication
 
-> 立卡: 2026-10-22 | 状态: 需要人 | 类型: Decision | 毕业门: 已过 | 可关闭: 否
+> 立卡: 2026-10-22 | 状态: 已结 | 类型: Decision | 毕业门: 已过 | 可关闭: 否
 
 ## 问题与期望结果
 
@@ -59,3 +59,23 @@ state decision for the human, not a hand edit by an agent.
 ## 落地关联
 
 - change: none (human decision)
+- decision: **option (a)** — accept the Lead's arithmetic disproof as the working
+  finding and commission a fourth independent validator with a simulation-only
+  mandate, outside the 2-round repair budget. The human owner authorized the
+  agent to decide on their behalf (session instruction, 2026-10-23).
+- decision carrier: `runs/sample-2/human/FEEDBACK.md` (human / `human_decision` /
+  `accepted`). `bsim decide` has no PEV-adjudication type; the append-only human
+  feedback ledger is the honest carrier, not a fabricated `DEC-*`.
+- evidence: `runs/sample-2/verification/iter-4-adjudication/VALIDATE.md` —
+  `validation_verdict: pass`; 18/18 published output cells reproduce by direct
+  month-by-month simulation, largest absolute delta 0.48 EUR. The report was
+  moved out of `pev/a` because a non-numeric lane name breaks the PEV gate.
+  Caveat (not a defect): the cells reproduce against the printed 2-dp drivers;
+  the unrounded parents move only ending cash (base +5, upside −60, downside
+  +48), with no sign, ordering, or trigger change.
+- run state: `runs/sample-2` stays at `simulated`, revision 5; the official PEV-A
+  iter-3 verdict remains `fail`; the run was not advanced, no FINAL, and no PEV
+  validation is claimed. H1 items (B-016..B-022 missing, B-010/B-007 overlap,
+  month-12 cash convention, basis_digest timing) remain open for the human.
+- triggers: T-004 still waits for a real BP + human reviewer; T-013 waits for a
+  real cases-home need. T-002 fired and T-015 resolved; no other trigger fired.
