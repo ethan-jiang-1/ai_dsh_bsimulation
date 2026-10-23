@@ -1,6 +1,6 @@
 # Issue: Bilingual cockpit — Chinese first, English selectable
 
-> 立卡: 2026-10-23 | 状态: 已完备 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
+> 立卡: 2026-10-23 | 状态: 已结 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
 
 ## 问题与期望结果
 
@@ -66,4 +66,10 @@ identifiers, not prose.
 
 ## 落地关联
 
-- change: none yet (planned: `2026-10-23-bilingual-locale`)
+- change: `2026-10-23-bilingual-locale` (archived 2026-10-23)
+- verification: fresh pack-default zh (`lang=zh-CN`, Chinese shell/cockpit,
+  screenshot); profile `preference: en` override (`lang=en`, English shell/
+  cockpit, screenshot); profile restored; locale tests 5/5; `pnpm verify` 9/9,
+  `pnpm openspec:check` PASS, `pnpm test` passes.
+- triggers: T-004 waits for a real BP + human reviewer; T-013 waits for a real
+  cases-home need; no other trigger fired.

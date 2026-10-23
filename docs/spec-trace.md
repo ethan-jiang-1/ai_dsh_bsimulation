@@ -25,6 +25,7 @@ is required.
 | expert-panel | The chair preserves dissent | human: PANEL.md is prose; the H1 reviewer decides whether dissent survived, and the gate only requires the file. |
 | host-boundary | The pack imports only public DSH packages | `tests/checks/repo-gates.test.mjs` :: host-boundary gate catches a vendor/dsh import |
 | host-boundary | DSH source is a pinned submodule | `tests/checks/framework.test.mjs` :: vendor/dsh is a pinned submodule, not tracked source |
+| host-boundary | The BizSim bundle defaults the GUI to Chinese | `tests/contracts/locale-default.test.mjs` :: the bundle defaults the locale to zh |
 | run-protocol | Phases advance only through bsim | `tests/cli.test.mjs` :: a hand-edited state.json is caught by the structure gate |
 | run-protocol | state.json has exactly one writer | `tests/cli.test.mjs` :: a hand-edited state.json is caught by the structure gate |
 | run-protocol | BP and Basis are frozen | `tests/lib/run.test.mjs` :: structure gate rejects a Basis changed after freeze |
@@ -72,6 +73,7 @@ is required.
 | cockpit | The cockpit tab is discoverable and names the next HITL | `tests/contracts/cockpit-client.test.mjs` :: the client bundle registers the sidebar tab and the Decision view |
 | cockpit | The client registers one Decision view | `tests/contracts/cockpit-client.test.mjs` :: the client bundle registers the sidebar tab and the Decision view |
 | cockpit | The client identifies the pack in the sidebar | `tests/contracts/cockpit-client.test.mjs` :: the client bundle registers the sidebar tab and the Decision view |
+| cockpit | Chinese copy keeps identifiers in English | `tests/contracts/cockpit-client.test.mjs` :: the client bundle registers the sidebar tab and the Decision view |
 | candidate-plan | Candidate plans declare a level and its minimum rows | `tests/lib/candidate-plan.test.mjs` :: a thin plan, a placeholder owner, and a missing candidate section fail |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/scenario.test.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/scenario.test.mjs` :: derived metrics need a formula and a B-* input |

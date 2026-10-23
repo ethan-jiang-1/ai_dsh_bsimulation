@@ -66,6 +66,11 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
   assert.equal(types[0].guide[0].description(), '决策简报');
   assert.equal(dictionaries.zh['view.decision'], '决策');
   assert.equal(dictionaries.en['view.decision'], 'Decision');
+  assert.deepEqual(Object.keys(dictionaries.zh).sort(), Object.keys(dictionaries.en).sort());
+  assert.equal(dictionaries.zh['brief.final'], 'FINAL');
+  assert.equal(dictionaries.zh['view.evidence'], '证据');
+  assert.equal(dictionaries.zh['view.recorded'], '已记录');
+  assert.equal(dictionaries.en['brief.final'], 'FINAL');
   assert.deepEqual(registrations.map((entry) => entry.name), [
     'sidebar.brand.mark',
     'sidebar.brand.name',

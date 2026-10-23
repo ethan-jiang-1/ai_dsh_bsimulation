@@ -48,6 +48,7 @@ One line per durable decision. Rationale lives in the linked change design or
 | D39 | The cockpit v2 uses one host projection and one client store; a visible surface polls a conditional GET at ≤2s (SSE is the upgrade), and there is no root scan or write path | 2026-10-23 | One transport, bounded reads, one read path; T-013 owns a cases home; [change](../openspec/changes/archive/2026-10-23-cockpit-decision-surface/proposal.md) |
 | D40 | The cockpit sidebar has no view-selection control; the visible `Decision` tab is the only path to the full case, because `ConversationBinding.activate` does not select the shell view | 2026-10-23 | A dead shortcut is worse UX than the tab; no hidden DOM click or header action; [change](../openspec/changes/archive/2026-10-23-cockpit-cta-tab-only/proposal.md) |
 | D41 | The pack identifies itself through DSH's root-scoped `sidebar.brand.mark`/`sidebar.brand.name` slots (compass + `BizSim`); the host document title and shell stay untouched | 2026-10-23 | The always-visible brand row is the activation signal; public slots only, no shell fork; [change](../openspec/changes/archive/2026-10-23-cockpit-brand/proposal.md) |
+| D42 | The BizSim bundle defaults the GUI locale to zh through DSH's public `locale` config; a profile/user preference wins; copy is Chinese prose with English identifiers | 2026-10-23 | One locale axis; no forced `setLocale`; identifiers stay stable for audit; [change](../openspec/changes/archive/2026-10-23-bilingual-locale/proposal.md) |
 
 ## See also
 

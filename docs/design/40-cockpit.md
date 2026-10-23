@@ -65,6 +65,15 @@ rail. The host document title stays `DSH Local Build`; no shell fork, no vendor
 edit. Live evidence:
 [brand check](../../_backlog/_archive/research/evidence/2026-10-23-cockpit-brand/README.md).
 
+## Language
+
+The pack bundle defaults `locale.preference: zh` through DSH's public `locale`
+config entry; a profile/user preference is applied after the bundle and wins.
+English remains selectable in Settings → General. Copy is Chinese prose with
+English identifiers; the boundary is owned by [45-cockpit-copy](45-cockpit-copy.md).
+Live evidence:
+[bilingual check](../../_backlog/_archive/research/evidence/2026-10-23-bilingual-locale/README.md).
+
 ## Limits
 
 - The sidebar tab is a page type; it appears as the Start-page capsule and is
@@ -86,6 +95,7 @@ edit. Live evidence:
 
 - [50-run-state](50-run-state.md)
 - [cockpit spec](../../openspec/specs/cockpit/spec.md)
+- [Cockpit copy](45-cockpit-copy.md)
 - [client-cockpit issue](../../_backlog/_archive/issues/2026-10-22-client-cockpit.md)
 - [C2 issue](../../_backlog/_archive/issues/2026-10-23-cockpit-projection-ui.md)
 - [Cockpit v2 live E2E evidence](../../_backlog/_archive/research/evidence/2026-10-23-cockpit-v2-live/README.md)

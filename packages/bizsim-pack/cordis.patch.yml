@@ -42,3 +42,9 @@
       config:
         freshProvider: spawn
         forkProvider: fork
+
+# The BizSim GUI starts Chinese; a profile/user locale preference overrides it.
+- id: locale
+  name: '@deepseek-ai/dsh-client-locale'
+  config:
+    preference: zh
