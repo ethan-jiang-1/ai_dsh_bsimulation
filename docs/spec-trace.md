@@ -13,6 +13,11 @@ is required.
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/artifact-gates.test.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/did-settlement.test.mjs` :: FINAL outcome cannot contradict the disposition |
 | decision-brief | FINAL carries a source map and settled judgments | `tests/lib/did-settlement.test.mjs` :: FINAL key judgments and source map only cite settled D-IDs |
+| decision-brief | A v9 case has one authored decision brief | `tests/lib/brief.test.mjs` :: the renderer replaces only the region and is idempotent |
+| decision-brief | The brief carries the required depth by run type | `tests/lib/brief.test.mjs` :: a complete v9 brief validates for every run type |
+| decision-brief | Readiness is derived, never authored | `tests/lib/brief.test.mjs` :: legacy is a schema fact; a v9 run without the brief is not_ready |
+| decision-brief | The brief gate rejects placeholders | `tests/lib/brief.test.mjs` :: a missing field is named and a placeholder is rejected |
+| decision-brief | The region digest covers the rendered inputs | `tests/lib/brief.test.mjs` :: the gate passes a rendered brief and fails a stale digest |
 | assessment | D-ID rows declare settlement | `tests/lib/did-settlement.test.mjs` :: a settled D-ID needs evidence_ready and a real reviewer |
 | assessment | Only settled D-IDs support a conclusion | `tests/lib/did-settlement.test.mjs` :: a draft D-ID in the core conclusion fails |
 | expert-panel | Rubric precedes verdicts | `tests/lib/artifact-gates.test.mjs` :: panel gate requires the brief to name Basis and scenario inputs |
@@ -44,8 +49,9 @@ is required.
 | run-protocol | The workspace view uses case language | `tests/cli/runs.test.mjs` :: the workspace view says case and keeps run_id in JSON |
 | run-protocol | The workspace index is manual and derived | `tests/cli/runs.test.mjs` :: index is derived and never writes state |
 | run-protocol | A v8 case starts without later-phase artifacts | `tests/lib/on-demand.test.mjs` :: a v8 init has no later-phase real artifacts |
-| run-protocol | The v8 structure gate follows the current phase | `tests/lib/on-demand.test.mjs` :: the v8 structure gate follows the current phase and run type |
+| run-protocol | The v8 structure gate follows the current phase | `tests/lib/on-demand.test.mjs` :: the current structure gate follows the current phase and run type |
 | run-protocol | The v8 frame carries the H0 question | `tests/lib/on-demand.test.mjs` :: the v8 frame gate requires the H0 question |
+| run-protocol | A v9 case requires the decision brief | `tests/lib/brief.test.mjs` :: structure requires the brief at simulated for v9 |
 | run-protocol | H0 writes a confirmed frame | `tests/lib/human-control.test.mjs` :: a filled frame and a confirm row pass the frame gate |
 | run-protocol | The Basis is authorized before simulation | `tests/lib/human-control.test.mjs` :: a stale Basis authorization fails and a matching one passes |
 | run-protocol | The review route is a human decision | `tests/lib/human-control.test.mjs` :: the review gate requires a non-stop route at reviewed |

@@ -34,7 +34,7 @@ procedure. Do not infer the phase from the directory listing.
 ```sh
 ./bin/bsim status <this-dir>
 ./bin/bsim digest <this-dir>
-./bin/bsim check <this-dir> --gate <structure|record|frame|basis|sources|authorize|assessment|scenario|panel|pev|plan|final|review|trace|all|full>
+./bin/bsim check <this-dir> --gate <structure|record|frame|basis|sources|authorize|assessment|brief|scenario|panel|pev|plan|final|review|trace|all|full>
 ./bin/bsim advance <this-dir> --to <phase>
 ./bin/bsim decide <this-dir> --type <...> --option <...> [--digest <64-hex>]
 ./bin/bsim publish <this-dir>

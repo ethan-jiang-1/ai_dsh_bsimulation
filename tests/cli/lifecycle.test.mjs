@@ -18,8 +18,8 @@ test('a compliant quick_review reaches closed', () => {
   advance(runDir, ['framed', 'basis', 'simulated', 'reviewed']);
 
   assert.equal(bsim(['decide', runDir, '--type', 'review_route', '--option', 'finalize', '--owner', 'operator']).status, 0);
-  writeFinal(runDir);
   assert.equal(bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator']).status, 0);
+  writeFinal(runDir);
 
   const closed = bsim(['advance', runDir, '--to', 'closed']);
   assert.equal(closed.status, 0, closed.stderr);

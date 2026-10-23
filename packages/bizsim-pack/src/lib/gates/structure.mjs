@@ -66,6 +66,11 @@ function v8Required(state) {
       'assessment/ASSESSMENT.md',
       'assessment/DECISIONS.md',
     );
+    // v9 adds the authored brief at the same phase set as ASSESSMENT: the
+    // synthesize step writes it before the reviewed advance.
+    if (Number.isInteger(state.run_schema_version) && state.run_schema_version >= 9) {
+      required.push('assessment/DECISION.json');
+    }
     if (LONG_RUNS.includes(state.run_type)) {
       required.push('panel/RUBRIC.md', 'panel/brief.md', 'panel/verdicts');
     }

@@ -86,17 +86,17 @@ test('FINAL key judgments and source map only cite settled D-IDs', () => {
 
   const file = final(runDir);
   const text = fs.readFileSync(file, 'utf8');
-  fs.writeFileSync(file, text.replace('## Key judgments\n\nCited B-001.', '## Key judgments\n\nD-999 is settled.'), 'utf8');
+  fs.writeFileSync(file, text.replace('## Key judgments\n\nThe plan depends on seat pricing and cash.', '## Key judgments\n\nD-999 is settled.'), 'utf8');
   const unknown = runGate(runDir, 'final');
   assert.equal(unknown.ok, false);
   assert.match(unknown.errors.join('; '), /D-999/);
 
-  fs.writeFileSync(file, text.replace('| summary | B-001 | D-001 | DEC-001 | BP |', '| summary | B-001 | D-001 | DEC-999 | BP |'), 'utf8');
+  fs.writeFileSync(file, text.replace('| summary | B-001 | none | DEC-001 | BP |', '| summary | B-001 | D-001 | DEC-999 | BP |'), 'utf8');
   const ghost = runGate(runDir, 'final');
   assert.equal(ghost.ok, false);
   assert.match(ghost.errors.join('; '), /DEC-999/);
 
-  fs.writeFileSync(file, text.replace(/\| claim \| basis \| judgment \| decision \| evidence \|\n\|---\|---\|---\|---\|---\|\n\| summary \| B-001 \| D-001 \| DEC-001 \| BP \|/, ''), 'utf8');
+  fs.writeFileSync(file, text.replace(/\| claim \| basis \| judgment \| decision \| evidence \|\n\|---\|---\|---\|---\|---\|\n\| summary \| B-001 \| none \| DEC-001 \| BP \|/, ''), 'utf8');
   const noTable = runGate(runDir, 'final');
   assert.equal(noTable.ok, false);
   assert.match(noTable.errors.join('; '), /source-map table/);

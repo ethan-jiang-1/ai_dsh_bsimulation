@@ -8,7 +8,7 @@ This is the **program index** for cockpit v2. The live detail is in three cards:
 
 - [Decision experience](2026-10-23-decision-experience.md) — the one to review
   first: moments, two surfaces, the ask card, copy, states.
-- [Decision brief contract](2026-10-23-decision-brief-contract.md) — C1: the
+- [Decision brief contract](../_archive/issues/2026-10-23-decision-brief-contract.md) — C1: the
   machine source, required depth, readiness, gates, skills.
 - [Projection and surfaces](2026-10-23-cockpit-projection-ui.md) — C2: the host
   projection and the two client renderings.
@@ -191,7 +191,7 @@ This card is the program index. Each axis has one owner:
 | Axis | Card | Change |
 |---|---|---|
 | The experience: moments, two surfaces, the ask card, copy, states | [Decision experience](2026-10-23-decision-experience.md) | 0 (design input) |
-| The artifact: `DECISION.json`, required depth, readiness, gates, skills | [Decision brief contract](2026-10-23-decision-brief-contract.md) | `2026-10-23-decision-brief-minimum` |
+| The artifact: `DECISION.json`, required depth, readiness, gates, skills | [Decision brief contract](../_archive/issues/2026-10-23-decision-brief-contract.md) | `2026-10-23-decision-brief-minimum` |
 | The implementation: projection v2, sidebar, `Decision` view, liveness | [Projection and surfaces](2026-10-23-cockpit-projection-ui.md) | `2026-10-23-cockpit-decision-surface` |
 
 The prototype that tested the brief shape and the two cold reads:
@@ -243,7 +243,7 @@ and they are C1's requirements. The full result and transcripts:
 
 C0 is done (the prototype and the cold read). The program is two changes:
 
-1. `2026-10-23-decision-brief-minimum` — the [contract](2026-10-23-decision-brief-contract.md).
+1. `2026-10-23-decision-brief-minimum` — the [contract](../_archive/issues/2026-10-23-decision-brief-contract.md).
 2. `2026-10-23-cockpit-decision-surface` — the [implementation](2026-10-23-cockpit-projection-ui.md).
 
 The [experience](2026-10-23-decision-experience.md) is a zero-change design
@@ -260,7 +260,7 @@ condition.
 | # | Item | Kind | Enters when | Exits when |
 |---|---|---|---|---|
 | 0 | This review: settle the experience defaults; human approves C1's L2 scope and the two-change map | review | now | the three cards are `已完备` and the approval is in C1's proposal |
-| 1 | [`2026-10-23-decision-brief-minimum`](2026-10-23-decision-brief-contract.md) (v9) | change | C1 approval | the change archives; C1's card records `## 落地关联` (`毕业门: 已过` was set in the change-creation commit) |
+| 1 | [`2026-10-23-decision-brief-minimum`](../_archive/issues/2026-10-23-decision-brief-contract.md) (v9) | change | C1 approval | the change archives; C1's card records `## 落地关联` (`毕业门: 已过` was set in the change-creation commit) |
 | 2 | [`2026-10-23-cockpit-decision-surface`](2026-10-23-cockpit-projection-ui.md) | change | change 1 archived; C2 approval (L3) | the change archives; C2's card records `## 落地关联` (`毕业门: 已过` was set in the change-creation commit) |
 | 3 | T-004 real BP run | trigger | change 1 or 2 archived, and a real BP + human reviewer are available | a `decision_review` reaches `closed`; evidence dated; trigger resolved |
 | 4 | `sample-2` H1 adjudication | human decision | a named human is ready | the decision is recorded in `runs/sample-2`; card closes |
@@ -335,7 +335,7 @@ Program-level check:
 ## 12. References
 
 - Experience: [decision experience](2026-10-23-decision-experience.md)
-- Contract: [decision brief contract](2026-10-23-decision-brief-contract.md)
+- Contract: [decision brief contract](../_archive/issues/2026-10-23-decision-brief-contract.md)
 - Implementation: [projection and surfaces](2026-10-23-cockpit-projection-ui.md)
 - C0: [brief prototype](../research/reviews/2026-10-23-cockpit-c0-brief-prototype.md)
 - Review: [decision-surface review](../research/reviews/2026-10-23-cockpit-v2-decision-surface-review.md)

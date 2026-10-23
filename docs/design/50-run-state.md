@@ -146,7 +146,8 @@ bsim calc <runDir>
 bsim research plan|approve|record|accept <runDir> ...
 bsim list [runsRoot] [--json]
 bsim index [runsRoot]
-bsim check <runDir> --gate <structure|record|frame|basis|sources|authorize|assessment|scenario|panel|pev|plan|final|review|trace|all|full>   # required
+bsim check <runDir> --gate <structure|record|frame|basis|sources|authorize|assessment|brief|scenario|panel|pev|plan|final|review|trace|all|full>   # required
+bsim brief <runDir> [--write] [--json]
 bsim advance <runDir> --to <phase>
 bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...> [--owner human|operator]
 bsim session <runDir> --id <sessionId>
@@ -175,10 +176,10 @@ appends a FAIL row.
 |---|---|---|
 | `framed` | `frame` | `frame` |
 | `simulated` | `basis` + `sources` + `authorize` | `basis` + `sources` + `authorize` |
-| `reviewed` | `structure` + `assessment` + `scenario` | `structure` + `assessment` + `scenario` + `panel` + `pev` |
+| `reviewed` | `structure` + `brief` + `assessment` + `scenario` | `structure` + `brief` + `assessment` + `scenario` + `panel` + `pev` |
 | `candidates` | `review` | `review` |
 | `validated` | `structure` + `pev` + `plan` | `structure` + `pev` + `plan` |
-| `closed` | `structure` + `record` + `final` + `review` | `structure` + `record` + `final` + `review` + `panel` + `pev` |
+| `closed` | `structure` + `brief` + `record` + `final` + `review` | `structure` + `brief` + `record` + `final` + `review` + `panel` + `pev` |
 
 A `quick_review` has no PEV lane, so its `pev` gate reports not-applicable rather
 than failing; `--gate all` still lists it, because `all` is the maximal audit.
@@ -193,6 +194,14 @@ the scaffolds; a later-phase real artifact is written by the phase skill, not at
 init. `structure` requires the current phase's set (with `quick_review` /
 long-run exceptions) and keeps its state/record/freeze/FINAL checks. A v7 run
 keeps the old 19-file list; there is no migration.
+
+For v9, `RUN_SCHEMA_VERSION` is 9 and the same on-demand init applies. A v9 case
+authors `assessment/DECISION.json`; `structure` requires it at `simulated`+ (the
+same set as ASSESSMENT), and the `brief` gate checks it at `reviewed`/`closed`.
+`bsim brief <run> [--write]` renders the marked `## Decision brief` region and
+records its digest; the v9 FINAL replaces `## One-minute summary` with that
+region, while v8 keeps the twelve sections. A run with schema < 9 is
+brief-legacy: the gate reports `legacy` and `--write` refuses it. No migration.
 
 ## Run record, list, and legacy
 

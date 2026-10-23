@@ -4,8 +4,10 @@ import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 import { basisDigest, planDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
+import { V9_FINAL_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/final.mjs';
 import { latestDecision } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { ROOT, BP } from './paths.mjs';
+import { briefBlock, ensureBrief } from './brief.mjs';
 
 export { ROOT, BP };
 export const CLI = path.join(ROOT, 'packages/bizsim-pack/scripts/bsim/cli.mjs');
@@ -117,6 +119,7 @@ export function writeAssessment(runDir, rows = [defaultDecisionRow()]) {
     ['# Decision register (D-*)', '', ...header, ...rows.map((row) => `| ${row.join(' | ')} |`), ''].join('\n'),
     'utf8',
   );
+  if (Number.isInteger(state.run_schema_version) && state.run_schema_version >= 9) ensureBrief(runDir);
 }
 
 export function defaultDecisionRow(id = 'D-001') {
@@ -184,11 +187,18 @@ export const FINAL_SECTIONS = [
   'Open gaps',
 ];
 
-export function writeFinal(runDir, { sections = FINAL_SECTIONS, body = 'Cited B-001.' } = {}) {
-  const text = sections
+export function writeFinal(runDir, { sections = null, body = 'The plan depends on seat pricing and cash.' } = {}) {
+  const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+  const v9 = Number.isInteger(state.run_schema_version) && state.run_schema_version >= 9;
+  const list = (sections ?? (v9 ? V9_FINAL_SECTIONS : FINAL_SECTIONS))
+    .map((section) => (v9 && section === 'One-minute summary' ? 'Decision brief' : section));
+  if (v9) ensureBrief(runDir);
+  const block = v9 ? briefBlock(runDir) : null;
+  const text = list
     .map((section) => {
+      if (section === 'Decision brief') return block;
       if (section === 'Evidence map') {
-        return '## Evidence map\n\n| claim | basis | judgment | decision | evidence |\n|---|---|---|---|---|\n| summary | B-001 | D-001 | DEC-001 | BP |';
+        return '## Evidence map\n\n| claim | basis | judgment | decision | evidence |\n|---|---|---|---|---|\n| summary | B-001 | none | DEC-001 | BP |';
       }
       if (section === 'Human decision record') return '## Human decision record\n\nDEC-001 adopted.';
       if (section === 'Open gaps') return '## Open gaps\n\nnone';

@@ -102,6 +102,11 @@ The final brief has: one-minute summary, decision question, BP basis and fragile
 assumptions, scenario table, key judgments, expert panel, red team, risks and
 triggers, 90-day actions, evidence map, human decision record, open gaps.
 
+For v9, the first block is the rendered `## Decision brief` from
+`assessment/DECISION.json` in place of the one-minute summary; the other
+sections stay. The brief gate reads the JSON and rejects a placeholder region,
+and readiness is derived rather than authored.
+
 A good brief answers three questions: what does the conclusion depend on; what
 happens if the key assumption is wrong; what signal says stop/change/double
 down.

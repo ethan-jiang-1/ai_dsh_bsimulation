@@ -2,9 +2,13 @@
 
 ## Human checkpoints
 
-Only H0, H1, H2. Use one `ask_user_question` call per checkpoint; put the
-recommended option first with `(Recommended)`. Do not ask mid-phase. Ordinary
-gaps become assumptions, branches, or backlog.
+Only H0, H1, H2. Use one `ask_user_question` call per checkpoint. H0 puts the
+recommended option first with `(Recommended)`. For a run without candidates,
+H1 and H2 are **one** decision card: no timeout, no `(Recommended)` tag (the
+recommendation is in the body), and an optional rationale; record both
+`review_route` and `candidate_disposition` from that answer. A candidate run
+keeps a second H2 card after PEV-C. Do not ask mid-phase. Ordinary gaps become
+assumptions, branches, or backlog.
 
 - H0: fill `frame/GOAL.md`, write the exact question in `RUN.md`, record
   `frame_run confirm`; then advance to `framed`. If a decision-critical fact
@@ -14,7 +18,8 @@ gaps become assumptions, branches, or backlog.
 - Basis: record `basis_authorize approve --digest <bsim digest>`; then advance to
   `simulated`.
 - H1: record `review_route finalize|candidates|stop`; `stop` stays reviewed.
-- H2: record `candidate_disposition`; it is the publication gate.
+- H2: record `candidate_disposition`; it is the publication gate. Pass the
+  rationale as `--note`.
 
 ## Team roster
 
@@ -58,6 +63,19 @@ with their own presets.
 - Write `FINAL.md` after H2 and before `advance --to closed`; call `present`
   before `publish`; publish verifies the session log.
 
+## Decision brief (v9)
+
+A v9 case authors `assessment/DECISION.json` as the only brief. The blocks are
+`call`, `criteria`, `crux`, `change`, `against`, `gaps`, `instrument`, `ask`,
+and `provenance`; the `brief` gate and the `decision-brief` spec own the fields.
+Write it in `synthesize` before the reviewed advance, then
+`./bin/bsim brief <this-dir> --write`. That replaces only the marked
+`## Decision brief` region in ASSESSMENT (and FINAL when present) and records the
+digest. After H2, re-render once before `check --gate brief` and `--gate final`:
+a region whose digest is stale fails. A v8 or earlier case is brief-legacy and
+does not need the JSON. The decision ledger's last column is `note`; `--note`
+carries the rationale.
+
 ## Commands
 
 `./bin/bsim` is the run-local CLI; `bsim` in prose means it.
@@ -69,7 +87,8 @@ with their own presets.
 ./bin/bsim research plan|approve|record|accept <this-dir> ...
 ./bin/bsim list <runsRoot> [--json]
 ./bin/bsim index <runsRoot>
-./bin/bsim check <this-dir> --gate <structure|record|frame|basis|sources|authorize|assessment|scenario|panel|pev|plan|final|review|trace|all|full>
+./bin/bsim check <this-dir> --gate <structure|record|frame|basis|sources|authorize|assessment|brief|scenario|panel|pev|plan|final|review|trace|all|full>
+./bin/bsim brief <this-dir> [--write] [--json]
 ./bin/bsim advance <this-dir> --to <phase>
 ./bin/bsim block <this-dir> --reason <text>
 ./bin/bsim rerun <this-dir> --reason <text>

@@ -5,7 +5,11 @@ exists; `closed` is terminal. Delete the copy if the run is not terminal.
 
 - outcome_kind: adopted | revised | alternative | rejected
 
-## One-minute summary
+## Decision brief
+
+<!-- bizsim:brief:start -->
+(pending: run bsim brief --write)
+<!-- bizsim:brief:end -->
 
 ## Decision question
 

@@ -2,6 +2,7 @@ import path from 'node:path';
 import { hasDecisionTypeAt, latestDecision } from '../ledger.mjs';
 import { exists, read, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
+import { briefDigest, readBrief, readRegion, regionDigest } from '../brief.mjs';
 
 export const FINAL_SECTIONS = [
   'One-minute summary',
@@ -17,6 +18,9 @@ export const FINAL_SECTIONS = [
   'Human decision record',
   'Open gaps',
 ];
+
+/** v9 replaces the one-minute summary with the rendered decision brief. */
+export const V9_FINAL_SECTIONS = FINAL_SECTIONS.map((section) => (section === 'One-minute summary' ? 'Decision brief' : section));
 
 const OUTCOME = {
   adopt: 'adopted',
@@ -110,11 +114,6 @@ export function checkFinal(runDir) {
   const final = path.join(runDir, 'deliverables/FINAL.md');
   if (!exists(final)) return { ok: false, errors: ['missing deliverables/FINAL.md'] };
   const text = read(final);
-  for (const section of FINAL_SECTIONS) {
-    if (section === 'Evidence map') continue;
-    if (sectionBody(text, section) === null) errors.push(`FINAL missing section: ${section}`);
-  }
-  if (/\b(TBD|TODO)\b/i.test(text)) errors.push('FINAL contains TBD/TODO');
 
   let state = null;
   try {
@@ -122,6 +121,29 @@ export function checkFinal(runDir) {
   } catch (error) {
     errors.push(`state: ${error.message}`);
   }
+  const v9 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 9;
+  const sections = v9 ? V9_FINAL_SECTIONS : FINAL_SECTIONS;
+  for (const section of sections) {
+    if (section === 'Evidence map') continue;
+    if (sectionBody(text, section) === null) errors.push(`FINAL missing section: ${section}`);
+  }
+  if (/\b(TBD|TODO)\b/i.test(text)) errors.push('FINAL contains TBD/TODO');
+
+  if (v9) {
+    const region = readRegion(text);
+    if (!region) {
+      errors.push('FINAL has no marked decision-brief region');
+    } else {
+      let brief = null;
+      try { ({ brief } = readBrief(runDir)); } catch { brief = null; }
+      if (!brief) {
+        errors.push('FINAL brief digest cannot be checked: assessment/DECISION.json is missing or invalid');
+      } else if (regionDigest(text) !== briefDigest(runDir, brief)) {
+        errors.push('FINAL brief digest does not match the authored brief (re-render with bsim brief --write)');
+      }
+    }
+  }
+
   const v5 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 5;
   const statuses = v5 ? didStatuses(runDir) : new Map();
   const disposition = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated']);

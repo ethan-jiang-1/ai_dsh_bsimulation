@@ -1,6 +1,6 @@
 # Issue: Decision brief contract — one machine source, rendered
 
-> 立卡: 2026-10-23 | 状态: 已完备 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
+> 立卡: 2026-10-23 | 状态: 已结 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
 
 This is the **artifact contract** card of the cockpit v2 program (C1). It owns
 the brief's machine source, the required-depth matrix, readiness, the gate, and
@@ -306,4 +306,9 @@ spec and design; this card fixes the blocks and the C0-required fields.
 
 ## 落地关联
 
-- change: none yet (planned: `2026-10-23-decision-brief-minimum`)
+- change: `2026-10-23-decision-brief-minimum` (archived 2026-10-23)
+- verification: `pnpm test` 318/318; `pnpm verify` 9/9; `pnpm openspec:check`
+  PASS; the cold read scored 6/6 and named `starting cash`; the v9 fixture
+  corpus is committed under `tests/fixtures/brief/`.
+- triggers: T-004 still waits for a real BP + human reviewer; T-013 waits for
+  C2. T-002 is fired and T-015 resolved; no other trigger fired.

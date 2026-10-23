@@ -7,22 +7,12 @@ import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 import { appendDecision } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { mutateState } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { V9_FINAL_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/final.mjs';
+import { writeFinal } from '../helpers/run.mjs';
 import { BP } from '../helpers/paths.mjs';
 
 const bp = BP;
-const FINAL_SECTIONS = [
-  'One-minute summary',
-  'Decision question',
-  'BP basis and fragile assumptions',
-  'Scenario table',
-  'Key judgments',
-  'Expert panel',
-  'Red team',
-  'Risks and triggers',
-  '90-day actions',
-  'Evidence map',
-  'Human decision record',
-];
+const FINAL_SECTIONS = V9_FINAL_SECTIONS.filter((section) => section !== 'Open gaps');
 
 function freshRun() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-artifact-'));
@@ -37,24 +27,6 @@ function seedDisposition(runDir) {
     state.phase = 'reviewed';
   });
   appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' });
-}
-
-function writeFinal(runDir, sections) {
-  const text = sections
-    .map((section) => {
-      if (section === 'Evidence map') {
-        return '## Evidence map\n\n| claim | basis | judgment | decision | evidence |\n|---|---|---|---|---|\n| summary | B-001 | none | DEC-001 | BP |';
-      }
-      if (section === 'Human decision record') return '## Human decision record\n\nDEC-001 adopted.';
-      if (section === 'Open gaps') return '## Open gaps\n\nnone';
-      return `## ${section}\n\nCited B-001.`;
-    })
-    .join('\n\n');
-  fs.writeFileSync(
-    path.join(runDir, 'deliverables/FINAL.md'),
-    `# FINAL\n\n- outcome_kind: adopted\n\n${text}\n`,
-    'utf8',
-  );
 }
 
 function writtenVerdict(overrides = {}) {
@@ -105,12 +77,12 @@ test('final gate requires the open gaps section', () => {
   const runDir = freshRun();
   seedDisposition(runDir);
 
-  writeFinal(runDir, FINAL_SECTIONS);
+  writeFinal(runDir, { sections: FINAL_SECTIONS });
   const missing = runGate(runDir, 'final');
   assert.equal(missing.ok, false);
   assert.match(missing.errors.join('; '), /Open gaps/);
 
-  writeFinal(runDir, [...FINAL_SECTIONS, 'Open gaps']);
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] });
   const complete = runGate(runDir, 'final');
   assert.equal(complete.ok, true, complete.errors.join('; '));
 });
@@ -320,7 +292,7 @@ test('final gate rejects section names listed only in prose', () => {
   );
   const result = runGate(runDir, 'final');
   assert.equal(result.ok, false, 'a prose list is not a set of sections');
-  assert.match(result.errors.join('; '), /missing section: One-minute summary/);
+  assert.match(result.errors.join('; '), /missing section: Decision brief/);
 });
 
 test('panel gate rejects an empty brief and wrong-typed verdicts', () => {
@@ -363,7 +335,7 @@ test('final gate rejects an H2 row recorded before the review route', () => {
     '| DEC-900 | candidate_disposition | intake | adopt | none | user | confirmed | old |\n',
     'utf8',
   );
-  writeFinal(runDir, [...FINAL_SECTIONS, 'Open gaps']);
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] });
   const result = runGate(runDir, 'final');
   assert.equal(result.ok, false, 'an intake-recorded H2 row must not satisfy the final gate');
   assert.match(result.errors.join('; '), /recorded at reviewed or validated/);
@@ -372,7 +344,7 @@ test('final gate rejects an H2 row recorded before the review route', () => {
 test('final gate requires a real DEC reference and non-empty open gaps', () => {
   const runDir = freshRun();
   seedDisposition(runDir);
-  writeFinal(runDir, [...FINAL_SECTIONS, 'Open gaps']);
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] });
   const valid = runGate(runDir, 'final');
   assert.equal(valid.ok, true, valid.errors.join('; '));
 

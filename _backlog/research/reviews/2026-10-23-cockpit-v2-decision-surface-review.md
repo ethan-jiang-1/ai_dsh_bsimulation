@@ -255,7 +255,7 @@ Plus a fixed header: `run_type`, process level, `reversibility`, `input`,
 
 > Decided 2026-10-23: `assessment/DECISION.json` + a `bsim brief --write`
 > managed region; projection and gates read the JSON
-> ([contract](../../issues/2026-10-23-decision-brief-contract.md)). Option A
+> ([contract](../../_archive/issues/2026-10-23-decision-brief-contract.md)). Option A
 > below is the decision, with the renderer writing a marked region into both
 > documents.
 

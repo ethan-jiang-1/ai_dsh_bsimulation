@@ -3,6 +3,7 @@ import path from 'node:path';
 import { checkAssessment } from './gates/assessment.mjs';
 import { checkAuthorize } from './gates/authorize.mjs';
 import { checkBasis } from './gates/basis.mjs';
+import { checkBrief } from './gates/brief.mjs';
 import { checkFinal } from './gates/final.mjs';
 import { checkFrame } from './gates/frame.mjs';
 import { checkPanel } from './gates/panel.mjs';
@@ -24,6 +25,7 @@ const CHECKS = {
   sources: checkSources,
   authorize: checkAuthorize,
   assessment: checkAssessment,
+  brief: checkBrief,
   scenario: checkScenario,
   panel: checkPanel,
   pev: checkPev,
@@ -45,6 +47,7 @@ const GATE_MIN_SCHEMA = {
   authorize: 3,
   review: 3,
   plan: 7,
+  brief: 9,
 };
 
 /** Every gate, in reporting order. `all` and `full` are one alias pair. */
@@ -84,10 +87,10 @@ const PHASE_GATES = {
   framed: { all: ['frame'] },
   basis: { all: [] },
   simulated: { all: ['basis', 'sources', 'authorize'] },
-  reviewed: { all: ['structure', 'assessment', 'scenario'], long: ['panel', 'pev'] },
+  reviewed: { all: ['structure', 'brief', 'assessment', 'scenario'], long: ['panel', 'pev'] },
   candidates: { all: ['review'] },
   validated: { all: ['structure', 'pev', 'plan'] },
-  closed: { all: ['structure', 'record', 'final', 'review'], long: ['panel', 'pev'] },
+  closed: { all: ['structure', 'brief', 'record', 'final', 'review'], long: ['panel', 'pev'] },
 };
 
 /**

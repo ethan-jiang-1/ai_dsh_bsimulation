@@ -30,7 +30,7 @@ function advance(runDir, phases) {
 test('help lists every command', () => {
   const { status, stdout } = bsim(['--help']);
   assert.equal(status, 0);
-  for (const name of ['init', 'status', 'check', 'advance', 'decide', 'session', 'feedback', 'trace', 'publish']) {
+  for (const name of ['init', 'status', 'check', 'brief', 'advance', 'decide', 'session', 'feedback', 'trace', 'publish']) {
     assert.match(stdout, new RegExp(`bsim ${name} `));
   }
 });

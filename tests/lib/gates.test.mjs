@@ -17,11 +17,11 @@ test('the gate module exposes four names, not eight check functions', () => {
 test('phase gate matrix follows the run type', () => {
   assert.deepEqual(phaseGates('quick_review', 'framed'), ['frame']);
   assert.deepEqual(phaseGates('quick_review', 'simulated'), ['basis', 'sources', 'authorize']);
-  assert.deepEqual(phaseGates('quick_review', 'reviewed'), ['structure', 'assessment', 'scenario']);
-  assert.deepEqual(phaseGates('stress_test', 'reviewed'), ['structure', 'assessment', 'scenario', 'panel', 'pev']);
-  assert.deepEqual(phaseGates('decision_review', 'reviewed'), ['structure', 'assessment', 'scenario', 'panel', 'pev']);
+  assert.deepEqual(phaseGates('quick_review', 'reviewed'), ['structure', 'brief', 'assessment', 'scenario']);
+  assert.deepEqual(phaseGates('stress_test', 'reviewed'), ['structure', 'brief', 'assessment', 'scenario', 'panel', 'pev']);
+  assert.deepEqual(phaseGates('decision_review', 'reviewed'), ['structure', 'brief', 'assessment', 'scenario', 'panel', 'pev']);
   assert.deepEqual(phaseGates('quick_review', 'candidates'), ['review']);
-  assert.deepEqual(phaseGates('stress_test', 'closed'), ['structure', 'record', 'final', 'review', 'panel', 'pev']);
+  assert.deepEqual(phaseGates('stress_test', 'closed'), ['structure', 'brief', 'record', 'final', 'review', 'panel', 'pev']);
   assert.deepEqual(phaseGates('quick_review', 'validated'), ['structure', 'pev', 'plan']);
 });
 
@@ -36,7 +36,7 @@ test('runGates evaluates a set and prefixes each failure with its gate', () => {
 });
 
 test('GATES names every gate plus the two aliases', () => {
-  assert.deepEqual([...GATES].sort(), ['all', 'assessment', 'authorize', 'basis', 'final', 'frame', 'full', 'panel', 'pev', 'plan', 'record', 'review', 'scenario', 'sources', 'structure', 'trace']);
+  assert.deepEqual([...GATES].sort(), ['all', 'assessment', 'authorize', 'basis', 'brief', 'final', 'frame', 'full', 'panel', 'pev', 'plan', 'record', 'review', 'scenario', 'sources', 'structure', 'trace']);
 });
 
 test('all means every gate, and full is the same set', () => {
@@ -45,7 +45,7 @@ test('all means every gate, and full is the same set', () => {
   initRun({ runDir, bpPath: bp, runType: 'quick_review' });
   const all = runGate(runDir, 'all');
   const full = runGate(runDir, 'full');
-  const names = ['assessment', 'authorize', 'basis', 'final', 'frame', 'panel', 'pev', 'plan', 'record', 'review', 'scenario', 'sources', 'structure', 'trace'];
+  const names = ['assessment', 'authorize', 'basis', 'brief', 'final', 'frame', 'panel', 'pev', 'plan', 'record', 'review', 'scenario', 'sources', 'structure', 'trace'];
   assert.equal(all.ok, false, 'a blank run cannot pass every gate');
   assert.deepEqual(all.parts.map((part) => part.name).sort(), names);
   assert.deepEqual(full.parts.map((part) => part.name).sort(), names);
@@ -64,7 +64,7 @@ test('runGates expands an all entry instead of nesting it', () => {
   const runDir = path.join(root, 'run');
   initRun({ runDir, bpPath: bp, runType: 'quick_review' });
   const result = runGates(runDir, ['all']);
-  assert.equal(result.parts.length, 14);
+  assert.equal(result.parts.length, 15);
   assert.equal(result.parts.some((part) => part.name === 'all'), false);
   assert.equal(result.parts.find((part) => part.name === 'structure').ok, true);
 });

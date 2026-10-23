@@ -5,7 +5,7 @@
 This is the **implementation** card of the cockpit v2 program (C2). It owns the
 host projection and the two client renderings. The experience is the
 [decision experience](2026-10-23-decision-experience.md) card; the data shape is
-the [brief contract](2026-10-23-decision-brief-contract.md) card.
+the [brief contract](../_archive/issues/2026-10-23-decision-brief-contract.md) card.
 
 The change is **L3**: human approval of the scope is required before
 `pnpm openspec:new`, and is recorded in the proposal's `## Approval`.
