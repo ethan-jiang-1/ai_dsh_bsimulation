@@ -1,6 +1,6 @@
 # Issue: Agent-friendly case bundle — entry compass, phase skills, on-demand artifacts
 
-> 立卡: 2026-10-23 | 状态: 推敲中 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
+> 立卡: 2026-10-23 | 状态: 已结 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
 
 ## Contents
 
@@ -146,6 +146,18 @@ a new phase model, a second runtime.
 - **Reported checks:** at review, `pnpm test` 281/281 and `pnpm verify` 9/9.
   After A1/A2 landed, the keyless suite is 300/300 and `pnpm verify` is 9/9;
   these prove the landed tree, not a model behavior.
+- **Probe completed 2026-10-23:** a fresh v8 case at `runs/sample-3`
+  (temporary; the old fixture was restored) was observed with a fresh Chrome
+  profile. Intake: `session-<redacted>` answered
+  `phase=intake; skill=intake; gate=frame`. Basis
+  (`writeFrame` + `frame_run confirm` + advance): `session-<redacted>`
+  answered `phase=basis; skill=basis; gate=simulated`. Both injected
+  `AGENTS.md`, `runs/sample-3/AGENTS.md`, and
+  `runs/sample-3/CURRENT.md`; both catalogs listed all six skills
+  (`basis,candidate,deliver,intake,simulate,synthesize`); both had preset
+  `lead`, no tool events, and the exact session cwd. Screenshots:
+  `runtime/e2e/a1-probe-ok.png`, `runtime/e2e/a1-basis-probe-ok.png`; report:
+  `runtime/e2e/report.json`. This closes the A1 deviation and T-015.
 
 ## Terms
 
@@ -1095,18 +1107,19 @@ This issue is `已完备` when:
 ## Trigger scan (2026-10-23)
 
 At the A1/A2 closeout: T-004 remains active (no fresh real BP run); T-012 and
-T-014 did not fire; T-013 did not fire (no cockpit home); **T-015 fired** because
-the clean fresh-case e2e probe could not render the preset chip. T-001, T-003,
-T-005–T-011 have no trigger evidence in this program. The B change's closeout
-printed the same active-trigger list; its only relevant deferred item is T-013.
+T-014 did not fire; T-013 did not fire (no cockpit home); **T-015 is resolved**:
+the clean v8 intake and basis probes passed after a fresh Chrome profile. T-001,
+T-003, T-005–T-011 have no trigger evidence in this program. The B change's
+closeout printed the same active-trigger list; its only relevant deferred item
+is T-013.
 
 ## 落地关联
 
 - change: `2026-10-23-agent-navigation` (archived 2026-10-23);
   `2026-10-23-on-demand-artifacts` (archived 2026-10-23)
-- verification: A1's clean fresh-case probe is still partial (page preset chip /
-  stale workspace); T-015 tracks the clean probe. The code, tests, and contracts
-  are landed; do not close this card until the probe is recorded.
+- verification: a clean v8 intake/basis probe passed on 2026-10-23
+  (sessions `ab530481-…`, `28dcb47d-…`; six-skill catalog; no tool events);
+  see the Review record. The code, tests, contracts, and probe are complete.
 
 ## References
 
