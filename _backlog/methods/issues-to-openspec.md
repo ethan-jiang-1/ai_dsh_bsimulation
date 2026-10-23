@@ -32,11 +32,21 @@ Set the issue header:
 > 立卡: YYYY-MM-DD | 状态: 推敲中 | 类型: Feature/Task/未定 | 毕业门: 未过 | 可关闭: 否
 ```
 
-When ready:
+When the card is content-complete, set `状态: 已完备`. The graduation flag stays
+`未过` while no change exists.
+
+When the first change directory exists:
 
 ```markdown
 > 毕业门: 已过 | 可关闭: 否
 ```
+
+`毕业门: 已过` records that the card is actionable: every change it names exists
+(the card gate rejects a graduated card that names a missing change), or it
+names none because it is a human decision rather than a change. It is not a
+general readiness signal; `状态: 已完备` is. A ready card therefore carries
+`状态: 已完备` + `毕业门: 未过` until its change is opened, and flips `毕业门` in
+the same commit that adds the change.
 
 Add:
 

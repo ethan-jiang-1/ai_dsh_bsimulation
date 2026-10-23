@@ -1,6 +1,6 @@
 # Issue: Cockpit v2 — from run status monitor to decision surface
 
-> 立卡: 2026-10-23 | 状态: 推敲中 | 类型: Feature | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-23 | 状态: 已完备 | 类型: Feature | 毕业门: 未过 | 可关闭: 否
 
 ## 0. Review brief
 
@@ -19,6 +19,10 @@ The problem, the root cause, and the principles are below; the decisions are in
 — verdict "revise, do not graduate". The prototype that tested the brief and the
 two cold reads:
 [C0 brief prototype](../research/reviews/2026-10-23-cockpit-c0-brief-prototype.md).
+
+The review's blocking findings were closed on 2026-10-23 by the three cards and
+D29–D31; the verdict line is the pre-decision record, not the current state. The
+landing order is in §9.1.
 
 What would make me reject a proposal at any of the three cards: a restyle, a
 "trust score", a second writer/HITL path, a gate that judges prose quality, or a
@@ -247,6 +251,45 @@ input to both. C0 stays a research step, not a change. The deferred items (dock,
 audit drawer, turn-tail, cross-run profile) need their own issues if they
 survive.
 
+## 9.1 Landing order
+
+Dependency-driven, not calendar-driven. Rows 0–2 are the critical path; rows 3–5
+are parallel or trigger-gated and may run alongside. Each gate is a hard
+condition.
+
+| # | Item | Kind | Enters when | Exits when |
+|---|---|---|---|---|
+| 0 | This review: settle the experience defaults; human approves C1's L2 scope and the two-change map | review | now | the three cards are `已完备` and the approval is in C1's proposal |
+| 1 | [`2026-10-23-decision-brief-minimum`](2026-10-23-decision-brief-contract.md) (v9) | change | C1 approval | the change archives; C1's card records `## 落地关联` (`毕业门: 已过` was set in the change-creation commit) |
+| 2 | [`2026-10-23-cockpit-decision-surface`](2026-10-23-cockpit-projection-ui.md) | change | change 1 archived; C2 approval (L3) | the change archives; C2's card records `## 落地关联` (`毕业门: 已过` was set in the change-creation commit) |
+| 3 | T-004 real BP run | trigger | change 1 or 2 archived, and a real BP + human reviewer are available | a `decision_review` reaches `closed`; evidence dated; trigger resolved |
+| 4 | `sample-2` H1 adjudication | human decision | a named human is ready | the decision is recorded in `runs/sample-2`; card closes |
+| 5 | T-013 workspace home | trigger | C2 lands and a user must choose among cases | a new issue/change; never a cockpit root scan |
+
+Reasons:
+
+- **C1 before C2.** C2 reads `DECISION.json` and the readiness function; a
+  UI-first order would invent the brief in the client, which is the root cause
+  this program exists to fix.
+- **T-004 does not block C1 or C2.** It is the only external validation, but it
+  needs a real BP and a human. Run it as soon as both exist: after C1 it tests
+  the brief before the UI hardens and can supply a real v9 fixture; after C2 it
+  also exercises the cockpit. Do not stall C2 waiting for it, and do not use it
+  as a substitute for C1's committed fixtures.
+- **sample-2 is parallel.** It is a human adjudication of an existing run, not a
+  repository behavior change; it shares no files with C1/C2.
+- **The experience is a gate, not a landing.** It closes as `已结` with
+  `change: none` after both changes cite it; it opens no change.
+- **T-013 stays after C2.** Its trigger names C2's no-root-scan contract as a
+  precondition; it needs a new issue, not a scope expansion of C2.
+- **Trigger scan is part of each archive.** `pnpm backlog:move` prints the active
+  trigger ids; record why each does not fire. T-004 and T-013 are the ones this
+  program is expected to move; T-002 is fired and T-015 is resolved.
+
+If C1's change grows past one reviewable contract, the method says split at a
+capability or independent-landing boundary, not by file. The one-change map holds
+only while the schema, gate, renderer, and producer land together.
+
 ## 10. Program risks
 
 - **Checkbox theater** — the gate checks shape; the validator, PEV, and human
@@ -261,11 +304,13 @@ survive.
 - **The run is too thin to brief** — `sample-1` was writable; `sample-3`
   was not. Readiness and `legacy` must say so instead of inventing.
 
-## 11. Review guide
+## 11. Pre-decision review guide (history)
 
-The experience card is the one to review first; its §0 lists the three questions
-and what would reject it. The contract and implementation cards are downstream
-and should not be reviewed before the experience is settled.
+This checklist records what a reviewer had to check before the changes; it is not
+outstanding work. The experience card was reviewed first, its open questions now
+carry defaults, and the blocking findings were closed by the three cards and
+D29–D31 (see §0). The current gate is human approval of the two change scopes
+(§9.1), not another design review.
 
 Program-level check:
 

@@ -1,6 +1,6 @@
 # Issue: Decision experience — two surfaces and one decision moment
 
-> 立卡: 2026-10-23 | 状态: 推敲中 | 类型: Feature | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-23 | 状态: 已完备 | 类型: Feature | 毕业门: 未过 | 可关闭: 否
 
 This is the **experience** card of the cockpit v2 program. It is the one to
 argue with. The artifact contract and the transport have their own cards; this
@@ -280,8 +280,8 @@ is actionable.
 | No session workspace | "No workspace"; nothing to project |
 | No run in cwd | What a run is; how one starts; no fake data |
 | Not a run bundle | A quiet error naming the path, not a stack trace |
-| Legacy run (no brief) | "This run predates the brief" + FINAL link; no readiness word |
-| `not_ready` | What is missing; no fake call; no adopt option |
+| Legacy run (schema < 9) | "This run predates the brief" + FINAL link; no readiness word |
+| `not_ready` (including a v9 run with no brief yet) | What is missing, named by `missing[]`; no fake call and no adopt option |
 | `ready_with_gaps` | Call + the owned gaps, labelled |
 | `ready` | Call, case, ask |
 | Decision pending | "Answer in the composer"; both surfaces link to the ask |
@@ -333,15 +333,21 @@ is actionable.
   errors.
 - The read-twice hash test leaves the run bundle unchanged.
 
-## Open questions for the reviewer
+## Open questions and their defaults
 
-1. Does the moment sequence match how you decide — especially merging H1 and H2
-   for a run without alternatives?
-2. Is the sidebar too thin? If you could add exactly one line, what would it be?
-3. Is the view's eight-block order right? Which would you cut or move?
-4. Would you answer the ask card, or open the view first? Why?
-5. What in the instrument block would make you trust it — or distrust it?
-6. Are `Brief` / `Decision` the right names? What would you call them in Chinese?
+These are review questions, not blockers: each has the default the body already
+implements, and C1/C2 proceed with that default unless the reviewer says
+otherwise. A changed default is a card edit before the change opens, not a
+scope change during implementation.
+
+| Question | Default unless changed | Where |
+|---|---|---|
+| Does the moment sequence match how you decide, especially merging H1/H2 for a run without alternatives? | Merge them into one ask card; the Lead records `review_route` + `candidate_disposition` from the one answer. A second card appears only when the user builds alternatives. | §2, §4 |
+| Is the sidebar too thin? | Keep the two cards as specified; add a line only from a real reader complaint, not speculatively. | §3.1 |
+| Is the view's eight-block order right? | Keep the order: call, crux, what would change the answer, case against, gaps, instrument, your call, evidence. Cut nothing before a cold read. | §3.2 |
+| Would you answer the ask card, or open the view first? | The ask card is primary; the sidebar's `Open full case` is there for the 5-minute read. No auto-open. | §3.3, §4 |
+| What in the instrument block would make you trust it? | The six lines in §5.1, including what the run did not do. No trust score. | §5.1 |
+| Are `Brief` / `Decision` the right names? | `Brief` / `Decision` in English, `摘要` / `决策` in Chinese; rename only on a real user complaint. | §3.1, §3.2 |
 
 ## Change map
 

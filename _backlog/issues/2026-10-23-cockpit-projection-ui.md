@@ -1,11 +1,32 @@
 # Issue: Cockpit projection and surfaces — implementation
 
-> 立卡: 2026-10-23 | 状态: 推敲中 | 类型: Feature | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-23 | 状态: 已完备 | 类型: Feature | 毕业门: 未过 | 可关闭: 否
 
 This is the **implementation** card of the cockpit v2 program (C2). It owns the
 host projection and the two client renderings. The experience is the
 [decision experience](2026-10-23-decision-experience.md) card; the data shape is
 the [brief contract](2026-10-23-decision-brief-contract.md) card.
+
+The change is **L3**: human approval of the scope is required before
+`pnpm openspec:new`, and is recorded in the proposal's `## Approval`.
+
+## 0. What exists, what changes
+
+Today the projection returns `run_id`/`run_path`/`run_type`, `phase`, `status`,
+`iteration`, `schema_version`, Basis counts, scenario names, panel
+status/consensus/dissent, pending HITL, and FINAL path/existence; the client
+renders them as rows and fetches once per cwd. This change replaces that with
+the brief-centered projection in §1 and the two surfaces in §2, without a new
+writer, a root scan, or a second HITL path.
+
+Expected: a decider sees the call, one crux, and the ask in the sidebar and the
+full case in the `Decision` view, both from one read-only projection; a legacy
+or thin run says so instead of inventing a call, and a changed bundle is visible
+without a reload.
+
+Non-goals: no cockpit cases home or `runs/` scan (T-013), no dock or audit
+drawer, no answer control, no trust score, no second file viewer or Markdown
+renderer, no shell fork, no vendor edit.
 
 ## 1. Projection v2
 
@@ -26,10 +47,11 @@ around it; it never writes a run file and never scans a runs root.
 }
 ```
 
-- `brief` is the parsed `assessment/DECISION.json`, not a re-narration. If the
-  file is absent (v8 or earlier for the brief; v8 is still a current run),
-  `legacy: true`, `brief: null`, and the
-  surfaces show the FINAL link and no readiness word.
+- `brief` is the parsed `assessment/DECISION.json`, not a re-narration.
+  `legacy: true` iff `run.schema < 9` (or absent), and only then `brief: null`,
+  the FINAL link, and no readiness word. A v9 run whose `DECISION.json` is not
+  written yet is **not** legacy: `brief: null`, `readiness.state: not_ready`,
+  and `missing[]` names `brief` with the file/step that owns it.
 - `missing[]` is the teaching surface: every absent field carries why it is
   absent, the file/step that owns it, and the next action. "sensitivity: not
   computed — `scenarios/SCENARIOS.md` has no sensitivity row; ask the analyst to
@@ -63,14 +85,24 @@ ctx.slots.inject('conversation.view', () => ctx.slots.register({
 ```
 
 - Add `@deepseek-ai/dsh-client-ui-conversation` to `dsh.client.inject` in the
-  pack manifest; add a locale namespace for the tab label and the surface copy.
-- The tab bar appears with two views (Chat + Decision); the shell remembers the
-  per-session selection. A session without a run shows the empty state; the slot
-  has no per-session visibility predicate, so do not fake one by unregistering.
+  pack manifest, and add `uiConversation` and `locale` to the client module's
+  `inject` array, which is currently `['slots', 'sidebarRightTabs']`
+  (`src/client/client.js`). `binding(sessionId)` accepts a `SessionId`, so the
+  sidebar does not need the `sessions` service. Register the locale namespace the
+  way Trajectory does (`ctx.locale.register(NS, { zh, en })`; see the Trajectory
+  client entry).
+- The tab bar appears with at least Chat + Decision (other registered views may
+  also appear); the shell remembers the per-session selection. A session without
+  a run shows the empty state; the slot has no per-session visibility predicate,
+  so do not fake one by unregistering.
 - `Open full case` in the sidebar calls the session binding's view activation
   (`ctx.uiConversation.binding(sessionId).activate('bizsim-decision')`) the way
-  the shell does. Confirm that method is public in the client slot catalog before
-  relying on it; if not, the CTA is text-only.
+  the shell does. This is **public**: `ConversationBinding.activate(target)` is
+  in the public contract
+  (`vendor/dsh/packages/client/ui-conversation/src/client/conversation/assembly.ts`)
+  and the shell calls it the same way
+  (`vendor/dsh/packages/client/ui-conversation/src/client/apply.ts`). No
+  text-only fallback is required.
 
 ### 2.3 One store, two renderers
 
@@ -92,8 +124,10 @@ ctx.slots.inject('conversation.view', () => ctx.slots.register({
 ## 3. Liveness, states, resilience
 
 - **Freshness**: show `as_of` from `state.json.updated_at` with the local
-  timezone. Refetch on window focus and when `updated_at` changes; a conditional
-  GET is enough. SSE on the same `webServer` is the upgrade only if needed.
+  timezone. While a surface is visible, poll a conditional GET at **≤2s**; pause
+  while hidden; refetch immediately on window focus. SSE on the same
+  `webServer` is the upgrade if the poll is measurable; do not ship a
+  fetch-once page.
 - **Changed while open**: a bundle that changes under the surface shows "updated
   since you opened this", not a silent re-render that looks like a different
   decision.
@@ -105,10 +139,37 @@ ctx.slots.inject('conversation.view', () => ctx.slots.register({
 - **Performance**: the projection reads a bounded set of known files; no
   directory walk, no cache with stale invalidation.
 
+## 未决问题
+
+- Human approval of the L3 scope and the one-change map (method requirement;
+  record it in the proposal's `## Approval`). Everything else is settled: the
+  `activate` API is public, C1 owns the brief schema, and the liveness mechanism
+  is the visible-surface poll above.
+
+## 下一步
+
+After `2026-10-23-decision-brief-minimum` archives, open
+`2026-10-23-cockpit-decision-surface` with
+`pnpm openspec:new 2026-10-23-cockpit-decision-surface --issue 2026-10-23-cockpit-projection-ui --count 1`,
+flip `毕业门: 已过` in that creation commit, declare `cockpit` in
+`## Capabilities`, implement, archive, then record `## 落地关联` and close this
+card.
+
+## 方案与取舍
+
+| Option | Verdict | Why |
+|---|---|---|
+| Sidebar-only, no main view | rejected | the 5-minute read needs width; the C0 readers used the whole brief, and the sidebar is a glance (D29) |
+| Main `conversation.view` tab only | rejected | the decision is usually read beside the chat; the tab replaces chat while reading |
+| Two surfaces, one projection, one store | chosen | the compact surface is a subset of the same fields, so the two cannot drift into two narratives |
+| SSE first | deferred | a conditional GET at ≤2s is bounded and keeps one transport; SSE is an upgrade only if the poll is measurable |
+
 ## 验收标准
 
-- The projection returns the documented shape for `runs/sample-1` (legacy) and
-  for a v9 run with `DECISION.json`; a non-run path is 404.
+- The projection returns the documented shape for `runs/sample-1` (legacy:
+  schema < 9, `brief: null`, no readiness word), for the C1 positive v9
+  fixture, and for a v9 run with no `DECISION.json` (`not_ready` +
+  `missing: brief`, never `legacy`); a non-run path is 404.
 - The client registers the sidebar tab and the `Decision` view; the view label
   follows `zh-CN`/`en`; the tab appears next to Chat/Trajectory.
 - Both surfaces render the same call/crux/ask from one store; one refresh updates
@@ -127,6 +188,11 @@ ctx.slots.inject('conversation.view', () => ctx.slots.register({
 
 - change_count: 1
 - changes: `2026-10-23-cockpit-decision-surface`
+- capabilities: `cockpit` (primary). The existing projection and read-only-tab
+  requirements are MODIFIED, and the `conversation.view` surface is ADDED. No
+  `host-boundary` change: `@deepseek-ai/dsh-client-ui-conversation` is already in
+  the pinned DSH release and is loaded through `dsh.client.inject`, not a pack
+  source import.
 - why_this_many: the projection, the two surfaces, and their states are one
   client contract; the content is C1 and is already separate.
 - not_split_because: the two surfaces share one store and one projection; a
