@@ -24,6 +24,14 @@ terms live in `openspec/config.yaml` and `_backlog/methods/`.
 | 人类决策 | Human Decision | Business choice or adoption, recorded append-only | `decisions/DECISIONS.md` | agent conclusion |
 | 硬停止 | Hard Stop | A protected invariant is invalid or uncertain | `bsim` status / issue | ordinary uncertainty |
 
+**Workspace and case.** `runs/` is the **workspace**: a collection and a derived
+index, never a state holder. One business question is one **case**, carried by
+one run bundle directory `runs/<slug>/`; the directory holds the case's complete
+product state. A new question is a new case; a rerun stays in its case (D20,
+D32). Case is the product word; run bundle is the technical carrier. New cases
+use `runs/case-<slug>/`; `_*` stays workspace meta, and legacy names are not
+renamed (D33).
+
 ## Naming discipline
 
 Package name, preset ids, tool wire names, event names, and slot names are

@@ -16,6 +16,9 @@ normal work; if it cannot be observed, it is not a trigger.
 | T-009 | Accept non-BP input | A real user brings a decision question plus context but no BP | revisit BP-first; create a non-BP input issue only with a real consumer | active |
 | T-010 | Carry a cross-run operator preference profile | A user runs ≥3 governed runs and repeats the same DP-*/criterion edit, or asks why a prior preference was not carried | create an operator-profile issue; do not add a cross-run store or hidden telemetry | active |
 | T-011 | Reopen a closed case in place | A closed case needs a second material round, or a user asks to keep the same case directory after close | create a reopen/rounds issue; choose in-place round vs new case + parent link; do not silently reopen | active |
+| T-012 | Refresh the case compass every turn via `ctx.systemPrompt` | A fresh-agent probe shows the injected `CURRENT.md` is skipped or stale after `bsim advance`, or the L0 read cost is still material | add a small prompt section in the pack; no new state | active |
+| T-013 | Show all cases in the Web UI (workspace home) | A user must choose among cases in the Web UI, and C2's one-run cockpit has landed with its no-root-scan contract | create a workspace-home issue/change with a host workspace projection; never add a root scan to the cockpit | active |
+| T-014 | Generate a case tree map (`MAP.md`/`bsim map`) | A fresh-agent probe still scans the tree after the static `README.md` map and the named entry skill | add a derived, non-authoritative map; do not make it a gate input | active |
 
 At change archive and phase closeout, scan this table; if a trigger fired,
 create an issue rather than silently expanding scope.
