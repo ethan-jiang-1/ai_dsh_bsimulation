@@ -30,6 +30,13 @@ decision lives in a change `design.md` or `docs/decisions.md`.
 
 - [Cockpit v1 evidence](evidence/2026-10-23-cockpit-v1/README.md) — consumer: [Cockpit v2 issue](../issues/2026-10-23-cockpit-v2-decision-surface.md).
 
+## Active reviews
+
+- [Cockpit v2 decision-surface review](reviews/2026-10-23-cockpit-v2-decision-surface-review.md)
+  — consumer: [Cockpit v2 issue](../issues/2026-10-23-cockpit-v2-decision-surface.md).
+- [C0 decision brief prototype](reviews/2026-10-23-cockpit-c0-brief-prototype.md)
+  — consumer: [Cockpit v2 issue](../issues/2026-10-23-cockpit-v2-decision-surface.md).
+
 ## Active programs
 
 None. The BizSim-on-DSH gap program closed on 2026-10-23; its 12 cards (11 gap

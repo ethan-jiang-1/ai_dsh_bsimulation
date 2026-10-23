@@ -35,6 +35,9 @@ One line per durable decision. Rationale lives in the linked change design or
 | D26 | A block is a human-routed control state; a rerun archives evidence and returns to the material basis; feedback carries a finite route | 2026-10-23 | `2026-10-22-failure-and-rerun-surface`; failure must be routable without faking progress |
 | D27 | Public research is one human-approved, exact-URL, fetch-only batch; the host guard enforces it; captured results enter the ledger reference-only until a DEC accepts them | 2026-10-23 | `2026-10-22-bounded-research-batch`; no plan, no fetch; no second HTTP stack |
 | D28 | The cockpit is one read-only host projection plus one right-sidebar client tab; the browser never reads `runs/` and the tab has no write path | 2026-10-23 | `2026-10-22-client-cockpit`; observation must not become a second authority |
+| D29 | Cockpit v2 renders one read-only projection in two native surfaces: a compact right-sidebar `Brief` tab and a full-width `conversation.view` `Decision` tab | 2026-10-23 | Amends D28's surface, not its transport invariant; no write path; [review](../_backlog/research/reviews/2026-10-23-cockpit-v2-decision-surface-review.md) |
+| D30 | The decision brief has one machine source, `assessment/DECISION.json`, rendered into ASSESSMENT/FINAL by `bsim brief --write`; gates and projection read the JSON, not Markdown tables | 2026-10-23 | One source, two renderings; no second terminal deliverable; [issue](../_backlog/issues/2026-10-23-cockpit-v2-decision-surface.md) |
+| D31 | For a run without candidates, H1 and H2 are answered by one human ask; the Lead records `review_route` and `candidate_disposition` from that answer | 2026-10-23 | One decision, two records; the candidate path keeps a second ask after PEV-C |
 
 ## See also
 

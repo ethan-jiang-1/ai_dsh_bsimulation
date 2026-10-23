@@ -14,6 +14,8 @@ normal work; if it cannot be observed, it is not a trigger.
 | T-007 | Add an advisory mode | A real user asks a question that cannot justify a governed run, and a one-paragraph answer is the honest output | create an advisory issue; do not add a hidden mode or a second output class | active |
 | T-008 | Add execution / retro | A human adopts a FINAL and asks to track execution or outcomes | create an execution/retro issue; do not fake adoption with a status field | active |
 | T-009 | Accept non-BP input | A real user brings a decision question plus context but no BP | revisit BP-first; create a non-BP input issue only with a real consumer | active |
+| T-010 | Carry a cross-run operator preference profile | A user runs ≥3 governed runs and repeats the same DP-*/criterion edit, or asks why a prior preference was not carried | create an operator-profile issue; do not add a cross-run store or hidden telemetry | active |
+| T-011 | Reopen a closed case in place | A closed case needs a second material round, or a user asks to keep the same case directory after close | create a reopen/rounds issue; choose in-place round vs new case + parent link; do not silently reopen | active |
 
 At change archive and phase closeout, scan this table; if a trigger fired,
 create an issue rather than silently expanding scope.

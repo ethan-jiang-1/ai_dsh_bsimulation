@@ -4,22 +4,25 @@
 
 ## 0. Review brief
 
-This is a **design issue**, not an implementation-ready change yet. It records
-what the live v1 cockpit exposes, why that is not enough, and a proposal for a
-decision surface with a content contract behind it.
+This is the **program index** for cockpit v2. The live detail is in three cards:
 
-What I need from review:
+- [Decision experience](2026-10-23-decision-experience.md) — the one to review
+  first: moments, two surfaces, the ask card, copy, states.
+- [Decision brief contract](2026-10-23-decision-brief-contract.md) — C1: the
+  machine source, required depth, readiness, gates, skills.
+- [Projection and surfaces](2026-10-23-cockpit-projection-ui.md) — C2: the host
+  projection and the two client renderings.
 
-1. Is the problem framing right: is the user's job **deciding**, not monitoring
-   the run?
-2. Is the proposed information architecture the right first screen, or is it
-   still too much?
-3. Is the two-change split right: **content/credibility first**, UI second?
-4. Which open question in §14 must be decided before a change is created?
+The problem, the root cause, and the principles are below; the decisions are in
+§7. The pre-decision review is on file:
+[decision-surface review](../research/reviews/2026-10-23-cockpit-v2-decision-surface-review.md)
+— verdict "revise, do not graduate". The prototype that tested the brief and the
+two cold reads:
+[C0 brief prototype](../research/reviews/2026-10-23-cockpit-c0-brief-prototype.md).
 
-What would make me reject a review: a proposal that only restyles the page,
-adds a "trust score", makes the cockpit a second writer/HITL path, or asks a
-gate to judge prose quality automatically.
+What would make me reject a proposal at any of the three cards: a restyle, a
+"trust score", a second writer/HITL path, a gate that judges prose quality, or a
+shell fork.
 
 ## 1. Problem and expected outcome
 
@@ -105,7 +108,7 @@ This is the **only live cockpit roadmap**. The two earlier cockpit artifacts are
 |---|---|---|
 | `2026-10-22-client-cockpit` | archived change + issue | v1 transport proof: host projection + one right-sidebar tab |
 | `2026-10-23-cockpit-tab-discovery` | archived change + issue | closed bug: Start capsule + reviewed `review_route` order; v2 keeps it, does not re-open it |
-| this issue | `推敲中` | v2 content contract + decision surface; the only live roadmap |
+| this program | `推敲中` | three cards: experience, brief contract, projection/UI; the only live roadmap |
 
 The closed tab-discovery issue was briefly live beside this issue; that was a
 bookkeeping mistake, not two competing designs. It is archived now and its
@@ -177,418 +180,126 @@ artifact intact. The content contract must come first.
 10. **Human ownership.** The cockpit recommends and explains; the human owns
     the decision. The UI must not imply that the model has decided.
 
-## 6. Proposed v2 information architecture
+## 6. Where the detail lives
 
-### Layer 1 — The call (30 seconds)
+This card is the program index. Each axis has one owner:
 
-```text
-┌──────────────────────────────────────────────────────────────┐
-│ CONDITIONAL GO · confidence: medium-low                     │
-│ Launch 12 seats only if B-002 cost closes before signing.   │
-│ [What would change this]            [Your call → HITL]      │
-├──────────────────────────────────────────────────────────────┤
-│ THE CRUX                                                     │
-│ B-002 unit cost is missing. Above the contribution-margin    │
-│ threshold, the launch is value-destroying. The threshold is  │
-│ not computed in this run; that is an open gap, not a footnote.│
-│ Evidence: none · Owner: founder · Route: before signature   │
-├──────────────────────────────────────────────────────────────┤
-│ THE STRONGEST CASE AGAINST                                   │
-│ Ops: churn will be higher than the base case. If right,      │
-│ runway and payback move enough to change the recommendation. │
-├──────────────────────────────────────────────────────────────┤
-│ WHY THIS IS CREDIBLE ENOUGH TO DECIDE                        │
-│ decision review · 2 ready sources · panel independent ·      │
-│ 1 source refused · 1 decision-critical gap                   │
-│ [See the audit]                                              │
-└──────────────────────────────────────────────────────────────┘
-```
-
-The sample copy is **illustrative**; every number/threshold must come from the
-run. If the run did not compute a threshold, the UI must say so rather than
-invent one.
-
-### Layer 2 — The case (5 minutes)
-
-- **Recommendation and conditions**: what must be true, owner, due, status.
-- **Crux**: 1–3 items, each with `why it matters`, `evidence status`,
-  `evidence refs`, `falsifier/threshold`, `owner`, `route`.
-- **What would change the answer**: variable, current, range, threshold, effect,
-  source/formula; "not computed" is a valid state.
-- **Case for / case against**: top claims with D-ID/source/status; panel
-  per-lens dissent; red-team kill criteria and early signals.
-- **What we don't know**: gaps ranked by decision impact, not a count.
-- **What we did / refused**: process level, gates, PEV, panel independence,
-  sources refused, tests not run.
-- **What changed**: iteration diff and changed assumptions (if iteration > 0).
-
-### Layer 3 — The audit (30 minutes)
-
-- Claim → D-ID → evidence → source (locator, hash, retrieved_at, license,
-  readiness, sensitivity) → reviewer/decision.
-- Calculation → formula → input B-* → model output.
-- Panel verdicts per lens; red-team work; gate log; PEV lanes; iteration
-  history; human decision rows; source/plan digests; timestamps.
-- Raw IDs are visible here, not in the headline.
-
-### What to remove from the first screen
-
-`phase`, `status`, `schema_version`, `Basis rows`, `pending HITL` enum,
-`candidate_disposition`, raw D-ID tables, gate counts as hero metrics. Keep
-them in the audit/navigation layer, translated into user language.
-
-### 6.1 DSH surfaces to reuse
-
-DSH already has more UI vocabulary than v1 used. v1 only used a right-sidebar
-tab and invented a raw `/bizsim/final` Markdown route. v2 should reuse the
-shipped surfaces and components instead of building a parallel shell, file
-viewer, or question UI.
-
-| DSH surface / package | Precedent | Role in v2 | Guardrail |
-|---|---|---|---|
-| `conversation.input.dock` (`ui-conversation`, `ui-goal`) | GoalBar: a compact persistent strip above the composer | **DecisionDock**: readiness, recommendation, one crux, "Open decision" | Low in the composer stack; no full memo; dismiss/compact when no run |
-| `sidebar.right.pane.tab` + `.title` (`ui-sidebar-right`, current tab) | document preview / text tabs | **Full decision memo + audit** | Keep one tab type; no new shell route |
-| `sidebar.right.tab.guide` (`ui-sidebar-right`) | Start page capsules | **BizSim Cockpit capsule** | Already landed; keep |
-| `conversation.chat.turnTail` (`ui-conversation`, `ui-deliverables`) | changed-files/delivery cards at the end of a turn | Optional **decision snapshot card** after an analysis turn | Defer; don't duplicate the tab |
-| `conversation.session.header.actions` (`ui-conversation`) | header actions | Optional compact "Decision" button | Only if the dock is not enough |
-| `ui-user-questions` (`conversation.composer`, `userQuestions` projection) | HITL question card + answer path | **Show/link the actual question; never answer** | No second HITL path |
-| `ui-deliverables` + `ui-sidebar-documentpreview` / `sidebarRight.openResource` | delivery cards open files in the right sidebar preview | **Open FINAL in the existing preview** | No custom file viewer; `/bizsim/final` is a fallback for tests/other clients |
-| `ui-plan` | plan review card/tab | Pattern for a candidate-plan review link | Don't reimplement plan review |
-| `ui-workflow-run` | phase/member disclosure rows | Process-strip disclosure pattern in the tab | Visual pattern only; the run is not a DSH workflow |
-| `ui-primitives` | cards, `PathLabel`, tokens | Visual language | Reuse; no bespoke styling system |
-| `ui-layout` / `ui-dockkit` | frame/docking | Layout and tab behavior | No shell fork |
-
-Implementation implications:
-
-- The client bundle must add the `dsh.client.inject` edges and slot injections
-  for the surfaces it uses (`ui-conversation` for the dock; `ui-deliverables`/
-  `ui-sidebar-right` for file preview; `ui-user-questions` if its projection is
-  read). Keep `slots`/`sidebarRightTabs`; add `sidebarRight` only where a file
-  preview is opened.
-- The dock is the **workflow presence**: visible while the user is working,
-  not a second full page. The tab is the **depth**; the optional turn-tail card
-  is the **after-the-turn summary**. Do not implement all three in the first
-  increment.
-- Reuse `ui-user-questions` for the actual answer; the cockpit's ask card is a
-  read-only summary plus a link. Do not add an inline answer control.
-- Reuse the document preview for FINAL; do not add a second Markdown renderer
-  or file viewer.
-- Vendor is read-only; these packages are references, not edit targets.
-
-## 7. Content contract — the real fix
-
-The v2 cockpit must render a **decision brief** authored by the Lead, not
-invent a narrative from state. Proposed minimum block in `ASSESSMENT.md` (pre-
-FINAL) and `FINAL.md` (terminal), with the same shape:
-
-```text
-## Decision brief
-
-- recommendation: go | conditional_go | no_go | insufficient_evidence
-- confidence: low | medium | high
-- confidence_reason: <why this level; what would raise/lower it>
-- decision_owner: <role/name>
-- decision_deadline: <date or trigger>
-- conditions: <condition; owner; due; evidence_ref; status>
-
-### Crux
-
-| crux_id | claim | why_it_matters | evidence_status | evidence_refs | falsifier_or_threshold | owner | route |
-|---|---|---|---|---|---|---|---|
-
-### What would change the answer
-
-| variable | current | range | threshold | effect | source_or_formula |
-|---|---|---|---|---|---|
-
-### Dissent
-
-| lens | claim | evidence | what_would_resolve | status |
-|---|---|---|---|---|
-
-### Your call
-
-- question: <the actual decision question>
-- options: <option> — <consequence>; <option> — <consequence>
-- recommended: <option>
-- next: <what happens after the decision>
-```
-
-Rules:
-
-- `recommendation` and `confidence` are required for any run that asks for a
-  decision; `insufficient_evidence` is a valid, honest answer.
-- Every crux cites at least one D-ID/source **or** says `not_verified` with
-  owner/route; no silent unknowns.
-- Every `what would change the answer` row names a threshold/effect or says
-  `not_computed`; the cockpit must show the latter as a gap.
-- Dissent is per lens, preserved verbatim enough to be actionable; a consensus
-  label alone is not enough.
-- The ask is the human question, not an enum; options carry consequences.
-- `FINAL.md` keeps its existing sections but inherits the brief; no duplicate
-  competing narrative.
-- Panel verdict JSON remains the per-lens source; `PANEL.md` is the chair's
-  synthesis, not a replacement.
-- Red-team content remains `work/red-team.md`; the brief's countercase names
-  the kill criteria/attacked assumptions.
-
-### Decision readiness
-
-A first-class derived state, not `phase`:
-
-- `not_ready`: missing recommendation, crux, or ask. The cockpit shows what is
-  missing; no fake memo.
-- `ready_with_gaps`: recommendation/crux/falsifier/ask present, but one or more
-  decision-critical gaps or unresolved dissent remain. Valid for a
-  `quick_review`; the UI must label the process level and not imply a full
-  decision review.
-- `ready`: brief complete, top claims traceable, dissent resolved or explicitly
-  owned, process/provenance present. Valid for a `decision_review`.
-
-The gate checks **structure** (fields present, refs resolve, no placeholders);
-the validator/PEV/human review checks **substance** (is this evidence actually
-enough? is the reasoning coherent?). Do not automate prose quality.
-
-## 8. Credibility model
-
-Credibility is not a confidence number. It is six inspectable things:
-
-| Source | What it looks like | Anti-pattern |
+| Axis | Card | Change |
 |---|---|---|
-| Traceability | claim → D-ID → evidence → source/hash; calculation → formula → input | a bare number with no chain |
-| Adversarialism | independent panel, red team, dissent, PEV, kill criteria | "consensus: conditional" |
-| Calibration | low/medium/high + reasons; ranges/thresholds; missing vs conflicting | "confidence 87%" |
-| Provenance | iteration, source set/digest, reviewer, time, license | undated report |
-| Refusal | what we could not verify, refused, waived, did not test | all-green dashboard |
-| Process level | quick vs decision review; panel/PEV actually run | same UI for every run |
+| The experience: moments, two surfaces, the ask card, copy, states | [Decision experience](2026-10-23-decision-experience.md) | 0 (design input) |
+| The artifact: `DECISION.json`, required depth, readiness, gates, skills | [Decision brief contract](2026-10-23-decision-brief-contract.md) | `2026-10-23-decision-brief-minimum` |
+| The implementation: projection v2, sidebar, `Decision` view, liveness | [Projection and surfaces](2026-10-23-cockpit-projection-ui.md) | `2026-10-23-cockpit-decision-surface` |
 
-The most credible sentence on the screen should be: **"We could not verify
-B-002; here is how it changes the answer."**
+The prototype that tested the brief shape and the two cold reads:
+[C0 brief prototype](../research/reviews/2026-10-23-cockpit-c0-brief-prototype.md).
+The v1 evidence stays at
+[`2026-10-23-cockpit-v1`](../research/evidence/2026-10-23-cockpit-v1/README.md).
 
-A useful external anchor: ICD 203 separates likelihood from confidence and
-requires sourcing, alternative analysis, and customer relevance — not a single
-"trust" number. [ICD 203](https://apps.dtic.mil/sti/trecms/pdf/AD1090501.pdf)
+The earlier full draft of this card (its old §6–§18) held the IA, the content
+contract, the projection, and the decisions. They moved, not disappeared: the
+experience and surface detail is in the experience card, the artifact and gate
+detail is in the contract card, and the projection/client detail is in the
+implementation card. The review snapshot keeps the pre-decision reasoning:
+[decision-surface review](../research/reviews/2026-10-23-cockpit-v2-decision-surface-review.md).
 
-## 9. Provoking the user to think
+## 7. Decisions at a glance
 
-The cockpit should ask **decision-shaped questions**, not "any questions?".
-Two or three per screen, tied to the crux/dissent:
+- **Two surfaces, one projection** — a compact sidebar `Brief` and a full-width
+  `Decision` view; one client store, two renderers; no dock, no audit drawer.
+  D29.
+- **One machine source** — `assessment/DECISION.json` renders the brief into
+  ASSESSMENT/FINAL; the projection and gates read the JSON, not tables. D30.
+- **One human ask** — for a run without candidates, H1 and H2 are one card; the
+  Lead records both rows from the answer. The candidate path keeps a second ask.
+  D31.
+- **No cross-run preference in v2** — within-run `DP-*` only; T-010 is the
+  re-open trigger.
+- **Required depth, not one shape** — the same brief at three depths by run
+  type; readiness is `completeness × evidence × judgments`, with `legacy` for
+  v7 and earlier.
 
-- "What evidence would move B-002 from missing to verified?"
-- "Ops says churn is higher; which number do you believe, and why?"
-- "If the cost threshold is X, do you still launch?"
-- "What would make you say no?"
-- "Which would you rather own: speed now, or certainty before signing?"
-- "Six months later this failed. What is the most likely reason?"
+C0 result: the five-block brief is readable (two readers, 6/6, both chose the
+recorded C2), but not yet `ready` — draft D-IDs, no PEV-A, fixture decisions.
+The failures were precision (units, scales, derived counts, provenance, codes),
+and they are C1's requirements. The full result and transcripts:
+[C0 brief prototype](../research/reviews/2026-10-23-cockpit-c0-brief-prototype.md).
 
-Use counterfactual, trade-off, pre-mortem, and falsifier framing. Show the
-**case against** next to the recommendation. Capture the user's rationale and
-conditions in the real HITL decision note (the decision ledger), not in a
-cockpit text box; the cockpit is read-only. After the decision, show the
-recorded rationale and what would reopen it.
+## 8. Program non-goals
 
-## 10. Projection and UI changes
-
-Proposed projection v2 shape (derived from artifacts; no new authority):
-
-```text
-Shape, not literal JSON:
-{
-  "run": {"id", "path", "type", "iteration", "schema", "updated_at"},
-  "readiness": "not_ready | ready_with_gaps | ready",
-  "decision": {"question", "recommendation", "confidence", "confidence_reason",
-               "conditions", "owner", "deadline"},
-  "crux": [{"claim", "why", "evidence_status", "refs", "falsifier",
-            "threshold", "owner", "route"}],
-  "case_for": [{"claim", "d_id", "evidence_grade", "source_refs", "status"}],
-  "countercase": {"panel": [...], "red_team": [...], "dissent": [...]},
-  "gaps": [{"gap", "impact", "owner", "route", "due"}],
-  "process": {"level", "steps": [...], "refusals": [...], "gates": [...]},
-  "ask": {"question", "options": [...], "recommended", "hitl_link"},
-  "provenance": {"source_digest", "sources", "reviewed_by", "updated_at"},
-  "audit": {"dids": [...], "sources": [...], "decisions": [...], "checks": [...]}
-}
-```
-
-- Read `ASSESSMENT.md`, `FINAL.md`, `panel/PANEL.md` + verdicts,
-  `work/red-team.md`, `assessment/DECISIONS.md`, `basis/*`, `scenarios/*`,
-  `decisions/DECISIONS.md`, `logs/checks.md`, `state.json`. Read-only.
-- **DecisionDock** in `conversation.input.dock` is the primary workflow
-  presence; **sidebar tab** is the depth; an optional turn-tail card is
-  deferred. One primary surface in the first increment.
-- No second narrative: the cockpit renders the brief and links to the audit;
-  it does not re-author FINAL.
-- The ask card shows the real question + options/consequences and links to the
-  existing `ui-user-questions` card/decision; no inline write and no second
-  answer path.
-- FINAL opens in the existing sidebar document preview/deliverable card; the
-  raw `/bizsim/final` route stays as a test/other-client fallback, not the
-  primary UI.
-- Remove internal vocabulary from Layer 1; keep it in audit.
-- Start-page capsule stays (v1 follow-up); no auto-open, no shell fork.
-- Responsive, keyboard-accessible, no external network; no image/model calls
-  from the client.
-
-## 11. Non-goals
-
-- No write path, no "adjust the Lead" button, no second HITL answer UI.
-- No second state file, event store, or authority.
-- No trust score / AI confidence percentage.
-- No automatic prose-quality grade; no LLM judge in the gate.
-- No chat-with-the-Lead in v2; no multi-run browser or comparison.
-- No new run schema solely for the UI; the brief is an artifact contract.
-- No raw FINAL duplication; no second terminal deliverable.
+- No second writer, event store, or authority; no new run schema solely for the
+  UI.
+- No second HITL answer path; the cockpit never answers.
+- No trust score or confidence percentage.
+- No dock or audit drawer in v2; no second file viewer or Markdown renderer.
+- No cross-run profile or hidden preference tracking.
+- No chat-with-the-Lead inside the surface; no multi-run browser.
 - No vendor edits, no global DSH change, no shell fork.
 
-## 12. Alternatives and trade-offs
+## 9. Program decomposition
 
-| Alternative | Why not |
-|---|---|
-| Restyle v1 only | Prettier hollow fields; does not fix credibility |
-| Replace cockpit with a FINAL viewer | FINAL may not exist at H2; no pre-decision support |
-| One "trust score" | False precision; hides what matters |
-| Chat with the Lead | Hard to audit; no stable comparison; later |
-| New `decision/brief.json` only | A second machine view can drift; parse the brief block instead |
-| One big change (content + UI) | Review risk; UI would land before the contract is stable |
-| Make the cockpit write the decision | Violates one authority and one answer path |
+C0 is done (the prototype and the cold read). The program is two changes:
 
-## 13. Decomposition
+1. `2026-10-23-decision-brief-minimum` — the [contract](2026-10-23-decision-brief-contract.md).
+2. `2026-10-23-cockpit-decision-surface` — the [implementation](2026-10-23-cockpit-projection-ui.md).
 
-Recommended **two changes**, in order:
+The [experience](2026-10-23-decision-experience.md) is a zero-change design
+input to both. C0 stays a research step, not a change. The deferred items (dock,
+audit drawer, turn-tail, cross-run profile) need their own issues if they
+survive.
 
-1. `decision-brief-minimum` (planned): extend `decision-brief`, `assessment`,
-   `expert-panel`; add the brief block to templates, samples, and gates/
-   validator checks; add a "hollow FINAL fails decision-ready" test. No UI.
-2. `cockpit-decision-surface` (planned): projection v2 + client Layer 1/2/3,
-   process strip, ask card, audit drawer; visual probe. Depends on 1.
+## 10. Program risks
 
-Optional later: `decision-journal` (HITL rationale, outcome follow-up,
-T-008); not in v2.
+- **Checkbox theater** — the gate checks shape; the validator, PEV, and human
+  review check substance. C1's negative fixtures are the mitigation.
+- **Two surfaces drift** — one projection, one store, one brief model; the
+  compact view is a subset. A test that both render the same call is the
+  mitigation.
+- **The UI implies more certainty than the evidence** — the instrument block and
+  the explicit gaps are the mitigation.
+- **The memo becomes the product** — the decision is made in the ask card; the
+  view is the case, not a destination.
+- **The run is too thin to brief** — `sample-1` was writable; `sample-3`
+  was not. Readiness and `legacy` must say so instead of inventing.
 
-Why not one: C1 is a content/credibility contract that other consumers
-(validator, FINAL, future exports) need; C2 is a view. If C2 lands first, it
-will invent a narrative or chase moving fields. If C1 lands alone, the user
-still sees v1, but the next UI has something credible to render.
+## 11. Review guide
+
+The experience card is the one to review first; its §0 lists the three questions
+and what would reject it. The contract and implementation cards are downstream
+and should not be reviewed before the experience is settled.
+
+Program-level check:
+
+- [ ] One live cockpit roadmap; the three cards own distinct axes.
+- [ ] No second state/event/authority/HITL path; no vendor edit.
+- [ ] The experience answers the six questions at 30s/5m.
+- [ ] The contract's matrix cannot pass a hollow brief.
+- [ ] The implementation reuses the native surfaces; no shell fork.
+- [ ] C0's findings are in C1's scope.
+- [ ] Every open question has a workable default.
 
 ## 验收标准
 
-Content/gate:
+- The three cards are linked here and each carries its own acceptance criteria.
+- C0's cold read passes (two readers, 6/6, the recorded call).
+- C1's four hollow fixtures fail with a named field; `sample-1`'s shape passes.
+- C2's read-twice hash, liveness, degraded-projection, dark/`zh-CN`, and
+  keyboard checks pass.
+- No second state/event/authority/HITL path; no vendor edit; one live roadmap.
+- `pnpm verify`, `pnpm test`, `pnpm openspec:check` green.
 
-- A FINAL/ASSESSMENT with only `Cited B-001.`/placeholder cells is
-  `not_ready` and fails the decision-readiness check.
-- A brief with recommendation/confidence/conditions/crux/falsifier/dissent/ask
-  passes; missing fields name the field.
-- Top claims resolve to D-ID/source; a `not_verified` crux carries owner/route.
-- A quick review can be `ready_with_gaps`; a decision review cannot claim
-  `ready` without its process evidence.
+## 12. References
 
-Projection/UI:
-
-- Layer 1 answers the six user questions; a reader can state recommendation,
-  crux, confidence reason, and ask in 30 seconds.
-- No `phase`/`status`/`schema`/`candidate_disposition` in Layer 1.
-- Panel dissent and the strongest countercase are visible before the audit.
-- Gaps are ranked by impact, with owner/route; no raw count as hero metric.
-- The ask shows options, consequences, and a link to the real decision.
-- FINAL link when present; pre-FINAL uses the assessment.
-- No write; a read-twice hash test leaves the bundle unchanged.
-- Visual probe at reviewed and final states; no console errors; responsive.
-- `pnpm verify`, `pnpm test`, `pnpm openspec:check` green; spec-trace proof.
-
-## 15. Risks and open questions
-
-| # | Question | Recommended default |
-|---|---|---|
-| 1 | Is decision readiness a new gate, or an extension of `assessment`/`final`? | Extend existing gates + validator; avoid a new gate unless the brief needs a new schema. |
-| 2 | Where does the brief live? | A `## Decision brief` block in `ASSESSMENT.md` and `FINAL.md`; project parses it; no new file. |
-| 3 | Does v2 need a schema bump? | Only if the brief is mandatory for new runs; legacy skips. Prefer conditional v8, not a new state store. |
-| 4 | How to prevent checkbox theater? | Structured fields + examples + validator/human review; gates check refs/placeholders, not prose. |
-| 5 | Quick review vs decision review | Show process level and readiness; no fake parity; quick review can be `ready_with_gaps`. |
-| 6 | Confidence scale | `low/medium/high` + reasons; no percentage. |
-| 7 | How much panel detail on Layer 1? | Top dissent + strongest countercase; full per-lens in Layer 2/audit. |
-| 8 | Decision note | Only in the real HITL/decision ledger; cockpit links, never writes. |
-| 9 | First increment | A static brief prototype from the demo run, reviewed before the gate/UI. |
-| 10 | Red-team ownership | Keep `work/red-team.md`; decision-brief references its kill criteria; no new capability unless needed. |
-| 11 | Primary UI surface | DecisionDock + sidebar tab in v2; optional turn-tail card later; no header action in v1. |
-| 12 | FINAL presentation | Existing file preview/deliverable card; raw `/bizsim/final` only as fallback. |
-| 13 | HITL source | Read the `ui-user-questions` projection when available; otherwise show the decision question + a link; never duplicate the answer path. |
-
-Risks:
-
-- Structured fields become a checklist; mitigate with a quality rubric and
-  human/validator review, plus a hollow-FINAL negative test.
-- The brief duplicates FINAL narrative; mitigate by making FINAL inherit the
-  brief and the cockpit link to sections, not re-author.
-- Too much on one screen; mitigate with the 30s/5m/30m layers.
-- The UI implies more certainty than the evidence; mitigate with calibrated
-  language and explicit gaps.
-- The cockpit drifts into a second workflow; keep it read-only and HITL-linked.
-- Performance/large runs; projection should read only known files and cache
-  nothing.
-
-## 16. Review guide
-
-Review checklist:
-
-- [ ] The user job is a decision, not monitoring the run.
-- [ ] Layer 1 answers the six questions; nothing internal is in the hero.
-- [ ] The content contract is the minimum for a credible brief, not a form.
-- [ ] Decision readiness/gates do not become checkbox theater.
-- [ ] The two-change split and dependency are right.
-- [ ] No second state/event/authority/HITL path, no vendor edit.
-- [ ] DSH surfaces/plugins are reused instead of inventing a shell, file viewer,
-  or question UI.
-- [ ] There is exactly one live cockpit roadmap; closed prerequisites are
-  archived and referenced.
-- [ ] Acceptance criteria are observable by another agent.
-- [ ] Every open question has a workable default.
-- [ ] C1 can be implemented from this issue without reading this conversation.
-
-Human reviewer:
-
-- Does §1/§3 describe a real user job, not an internal wish?
-- Does §6 answer the six questions, or is it still a dashboard?
-- Is §7 the right minimum, or too heavy for a quick review?
-- Is the §13 order right (content before UI)?
-- Is the DecisionDock/ tab split right, or is one surface enough for v2?
-- Which DSH surface in §6.1 is overkill?
-- Which default in §15 would you change?
-
-Agent reviewer:
-
-- Are the file/spec references accurate and enough to implement?
-- Is the projection schema derivable from current artifacts without a second
-  authority?
-- Are the acceptance criteria observable and testable?
-- Does it violate one state writer / one event source / one HITL path / no
-  vendor edits?
-- Is there a smaller first increment that still proves the value?
-
-## 17. References
-
-- v1 design: [`docs/design/40-cockpit.md`](../../docs/design/40-cockpit.md)
-- v1 spec: [`openspec/specs/cockpit/spec.md`](../../openspec/specs/cockpit/spec.md)
-- v1 change: [`_archive/issues/2026-10-22-client-cockpit.md`](../_archive/issues/2026-10-22-client-cockpit.md)
-- closed prerequisite: [`_archive/issues/2026-10-23-cockpit-tab-discovery.md`](../_archive/issues/2026-10-23-cockpit-tab-discovery.md)
-- Projection: [`src/cockpit/projection.mjs`](../../packages/bizsim-pack/src/cockpit/projection.mjs)
-- Client bundle: [`src/client/client.js`](../../packages/bizsim-pack/src/client/client.js)
-- Brief/panel specs: [`decision-brief`](../../openspec/specs/decision-brief/spec.md),
-  [`assessment`](../../openspec/specs/assessment/spec.md),
-  [`expert-panel`](../../openspec/specs/expert-panel/spec.md)
-- Templates: [`ASSESSMENT.md`](../../packages/bizsim-pack/workspace/templates/run/assessment/ASSESSMENT.md),
-  [`FINAL.template.md`](../../packages/bizsim-pack/workspace/templates/run/deliverables/FINAL.template.md),
-  [`red-team.template.md`](../../packages/bizsim-pack/workspace/templates/run/work/red-team.template.md),
-  [`verdict.template.json`](../../packages/bizsim-pack/workspace/templates/run/panel/verdict.template.json)
-- Evidence: [`2026-10-23-cockpit-v1`](../research/evidence/2026-10-23-cockpit-v1/README.md)
-- DSH slots reference: [`vendor/dsh/docs/subsystems/slots.md`](../../vendor/dsh/docs/subsystems/slots.md)
-- DSH UI precedents: [`ui-goal`](../../vendor/dsh/packages/client/ui-goal/README.md),
-  [`ui-deliverables`](../../vendor/dsh/packages/client/ui-deliverables/README.md),
-  [`ui-user-questions`](../../vendor/dsh/packages/client/ui-user-questions/README.md),
-  [`ui-plan`](../../vendor/dsh/packages/client/ui-plan/README.md),
-  [`ui-workflow-run`](../../vendor/dsh/packages/client/ui-workflow-run/README.md),
-  [`ui-sidebar-right`](../../vendor/dsh/packages/client/ui-sidebar-right/README.md),
-  [`ui-sidebar-documentpreview`](../../vendor/dsh/packages/client/ui-sidebar-documentpreview/README.md)
-- External: [ICD 203 analytic standards](https://apps.dtic.mil/sti/trecms/pdf/AD1090501.pdf)
+- Experience: [decision experience](2026-10-23-decision-experience.md)
+- Contract: [decision brief contract](2026-10-23-decision-brief-contract.md)
+- Implementation: [projection and surfaces](2026-10-23-cockpit-projection-ui.md)
+- C0: [brief prototype](../research/reviews/2026-10-23-cockpit-c0-brief-prototype.md)
+- Review: [decision-surface review](../research/reviews/2026-10-23-cockpit-v2-decision-surface-review.md)
+- v1 evidence: [2026-10-23-cockpit-v1](../research/evidence/2026-10-23-cockpit-v1/README.md)
+- v1 design/spec: [40-cockpit](../../docs/design/40-cockpit.md), [cockpit spec](../../openspec/specs/cockpit/spec.md)
+- Projection/client: [projection.mjs](../../packages/bizsim-pack/src/cockpit/projection.mjs), [client.js](../../packages/bizsim-pack/src/client/client.js)
+- Brief/panel specs: [decision-brief](../../openspec/specs/decision-brief/spec.md), [assessment](../../openspec/specs/assessment/spec.md), [expert-panel](../../openspec/specs/expert-panel/spec.md)
+- Decisions: D20 (flat runs), D28 (transport), D29–D31 (v2) in [decisions.md](../../docs/decisions.md)
+- DSH: [slots](../../vendor/dsh/docs/subsystems/slots.md), [ui-trajectory](../../vendor/dsh/packages/client/ui-trajectory/README.md), [ui-conversation](../../vendor/dsh/packages/client/ui-conversation/README.md), [ui-user-questions](../../vendor/dsh/packages/client/ui-user-questions/README.md), [ui-sidebar-right](../../vendor/dsh/packages/client/ui-sidebar-right/README.md)
 
 ## Change map
 
