@@ -88,8 +88,9 @@ Live evidence:
   (2026-10-23) covers 1280/390, dark, legacy, degraded, the 2s poll, and the
   post-fix sidebar. The sidebar has no view-selection control; the visible
   `Decision` tab is the only path. The old `Open full case` button was removed
-  because `activate` does not select a view (BUG-1). A live zh-CN screenshot and
-  a keyboard-only pass are not proven.
+  because `activate` does not select a view (BUG-1). A live zh-CN screenshot
+  (2026-10-23, bilingual work) and a keyboard-only pass (2026-10-23, Tab stop 26
+  `决策` + Enter) are proven.
 
 ## See also
 
