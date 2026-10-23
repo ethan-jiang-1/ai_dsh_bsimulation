@@ -1,6 +1,6 @@
 # Issue: brief renderer prints `undefined` for `against` and `change` rows
 
-> 立卡: 2026-10-23 | 状态: 已完备 | 类型: Bug | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-23 | 状态: 已结 | 类型: Bug | 毕业门: 已过 | 可关闭: 是
 
 ## 问题与期望结果
 
@@ -92,7 +92,7 @@ Evidence snapshots:
 ## Change map
 
 - change_count: 1
-- changes: none (propose `brief-render-contract`)
+- changes: 2026-10-23-brief-render-contract
 - why_this_many: one contract at one seam — the brief row schema shared by the
   validator, renderer, and spec.
 - not_split_because: a test without the field contract is vacuous; a contract
@@ -102,7 +102,7 @@ Evidence snapshots:
 
 ## 落地关联
 
-- change: none
+- change: `2026-10-23-brief-render-contract` (archived 2026-10-23)
 - evidence: `_backlog/_archive/research/evidence/2026-10-23-t016-lead-publish/`;
   `runs/case-acme-lead/{deliverables/FINAL.md,assessment/DECISION.json}`
 - related: T-016 (publish provenance is unaffected); F-10 digest guard is a

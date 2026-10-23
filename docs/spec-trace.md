@@ -17,6 +17,7 @@ is required.
 | decision-brief | The brief carries the required depth by run type | `tests/lib/brief.test.mjs` :: a complete v9 brief validates for every run type |
 | decision-brief | Readiness is derived, never authored | `tests/lib/brief.test.mjs` :: legacy is a schema fact; a v9 run without the brief is not_ready |
 | decision-brief | The brief gate rejects placeholders | `tests/lib/brief.test.mjs` :: a missing field is named and a placeholder is rejected |
+| decision-brief | The rendered brief names every row field | `tests/lib/brief.test.mjs` :: a legacy row shape renders its text, never undefined |
 | decision-brief | The region digest covers the rendered inputs | `tests/lib/brief.test.mjs` :: the gate passes a rendered brief and fails a stale digest |
 | assessment | D-ID rows declare settlement | `tests/lib/did-settlement.test.mjs` :: a settled D-ID needs evidence_ready and a real reviewer |
 | assessment | Only settled D-IDs support a conclusion | `tests/lib/did-settlement.test.mjs` :: a draft D-ID in the core conclusion fails |

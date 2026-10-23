@@ -37,7 +37,7 @@
 - [x] 4.1 Run the new tests, `pnpm verify`, `pnpm test`, `pnpm openspec:check`.
 - [x] 4.2 Re-read the published FINAL snapshot with the new renderer (no write);
   confirm the legacy row text would now render and record the result.
-- [ ] 4.3 Fill the Delivery Record, archive the change, update the card, and
+- [x] 4.3 Fill the Delivery Record, archive the change, update the card, and
   commit.
 
 ## Delivery Record
