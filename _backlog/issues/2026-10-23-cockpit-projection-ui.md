@@ -27,7 +27,8 @@ around it; it never writes a run file and never scans a runs root.
 ```
 
 - `brief` is the parsed `assessment/DECISION.json`, not a re-narration. If the
-  file is absent (v7 or earlier), `legacy: true`, `brief: null`, and the
+  file is absent (v8 or earlier for the brief; v8 is still a current run),
+  `legacy: true`, `brief: null`, and the
   surfaces show the FINAL link and no readiness word.
 - `missing[]` is the teaching surface: every absent field carries why it is
   absent, the file/step that owns it, and the next action. "sensitivity: not
@@ -107,7 +108,7 @@ ctx.slots.inject('conversation.view', () => ctx.slots.register({
 ## 验收标准
 
 - The projection returns the documented shape for `runs/sample-1` (legacy) and
-  for a v8 run with `DECISION.json`; a non-run path is 404.
+  for a v9 run with `DECISION.json`; a non-run path is 404.
 - The client registers the sidebar tab and the `Decision` view; the view label
   follows `zh-CN`/`en`; the tab appears next to Chat/Trajectory.
 - Both surfaces render the same call/crux/ask from one store; one refresh updates

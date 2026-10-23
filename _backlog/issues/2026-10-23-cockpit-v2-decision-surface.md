@@ -215,8 +215,8 @@ implementation card. The review snapshot keeps the pre-decision reasoning:
 - **No cross-run preference in v2** — within-run `DP-*` only; T-010 is the
   re-open trigger.
 - **Required depth, not one shape** — the same brief at three depths by run
-  type; readiness is `completeness × evidence × judgments`, with `legacy` for
-  v7 and earlier.
+  type; readiness is `completeness × evidence × judgments`, with
+  brief-`legacy` for v8 and earlier (v8 is the current on-demand boundary).
 
 C0 result: the five-block brief is readable (two readers, 6/6, both chose the
 recorded C2), but not yet `ready` — draft D-IDs, no PEV-A, fixture decisions.

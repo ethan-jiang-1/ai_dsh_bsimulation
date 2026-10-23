@@ -29,7 +29,7 @@ can tell a filled brief from a filled-looking one.
 
 `assessment/DECISION.json` is the only authored brief. `bsim brief <run>
 --write` renders a managed `## Decision brief` region into `ASSESSMENT.md` and,
-for v8+, into `FINAL.md`; the projection and the gates read the JSON, never
+for v9+, into `FINAL.md`; the projection and the gates read the JSON, never
 Markdown tables.
 
 - Schema `decision-brief/1`. Top-level: `call`, `criteria`, `crux`, `change`,
@@ -69,9 +69,14 @@ Renderer rules:
 - Derive counts (`3 critical gaps`, not hand-written), `as_of`, and
   `decisions_recorded[]`; translate codes to user language in the hero.
 - Print computed numbers as `formula = result` with units.
-- `run_schema_version` 8 for new runs. For v8+, `## Decision brief` replaces
-  `## One-minute summary` in FINAL; legacy runs keep the old section list and
-  are `legacy` in the projection.
+- `run_schema_version` 9 for new runs. For v9+, `## Decision brief` replaces
+  `## One-minute summary` in FINAL; v8 and earlier keep the old section list and
+  are `legacy` in the brief projection.
+
+  > Schema note (2026-10-23): **v8 is already taken** by the landed on-demand
+  > artifact boundary (`2026-10-23-on-demand-artifacts`). This change uses
+  > **v9** for the decision brief; a v8 run is current but has no
+  > `DECISION.json`, so it is `legacy` for the brief.
 - No `decision/brief.json`, no second terminal deliverable, no fenced JSON
   duplication between ASSESSMENT and FINAL.
 
@@ -118,12 +123,12 @@ readiness     not_ready | ready_with_gaps | ready | legacy
 - `ready`: all required depth, no unowned critical gap, dissent resolved or
   explicitly owned, and the process evidence required by the run type actually
   ran.
-- `legacy`: no `DECISION.json` (v7 and earlier). Never show a readiness word.
+- `legacy`: no `DECISION.json` (v8 and earlier for the brief; v8 is still a current on-demand run). Never show a readiness word.
 
 Placeholder rules the gate enforces: `TBD`/`TODO`/`...`/`<...>`; a body that is
 only `Cited <ID>.`; a body repeated from another row; a cell equal to its column
 name; a `not_verified` crux with no owner or route; a `not_computed` row with no
-reason; for v8+, every required FINAL section has a non-empty body. The gate
+reason; for v9+, every required FINAL section has a non-empty body. The gate
 checks this shape only; substance stays with the validator, PEV, and the human.
 
 `confidence_reason` must name a dependency (`B-*`/`D-*`/`SRC-*`) or say
@@ -165,7 +170,14 @@ The gate is a floor, not the teacher. C1 must also edit:
 - `presets/lead/agent.cordis.yml` (persona): H1 and H2 are one card for a run
   without candidates; the decision card is untimed; no `(Recommended)` tag on the
   decision options.
-- `workspace/AGENTS.md`: what the H1/H2 card must contain; the decision note.
+- `workspace/templates/run/reference/OPERATIONS.md` (A1 moved run-wide HITL
+  detail out of the 54-line router) and the `synthesize`/`deliver` skills: what
+  the H1/H2 card must contain; the decision note. Do not grow the router.
+- `src/lib/gates/structure.mjs` / `src/lib/state.mjs`: v9 and the phase-aware
+  required set. A2 (v8) landed the on-demand `structure` gate; C1 must add
+  `assessment/DECISION.json` to the `simulated`/`closed` required set and keep
+  the v8 gate for v8 runs. The brief gate and projection read the JSON, not a
+  Markdown table.
 - The ledger template header: the last column is `note`, not `evidence_ref`.
 
 ## 验收标准

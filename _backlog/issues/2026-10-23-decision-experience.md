@@ -258,7 +258,7 @@ is actionable.
 
 ### 6.1 Copy rules
 
-- **No internal codes in the hero.** `H2`, `FM-4`, `PEV-C`, `DP-*`, `v8`,
+- **No internal codes in the hero.** `H2`, `FM-4`, `PEV-C`, `DP-*`, schema version,
   `ready_with_gaps`, `iteration 0`, and candidate ids (`C1`, `C2`) are audit
   language. Use "decision not yet made", "red-team failure mode 7", "the deferral
   plan", "the capped pilot".
