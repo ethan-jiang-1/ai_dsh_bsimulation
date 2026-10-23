@@ -1,6 +1,6 @@
 # Issue: basis digest guard `cells.length >= 8` is dead code for the 7-column Sources table
 
-> 立卡: 2026-10-23 | 状态: 已完备 | 类型: Feature | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-23 | 状态: 已结 | 类型: Feature | 毕业门: 已过 | 可关闭: 是
 
 ## 问题与期望结果
 
@@ -80,7 +80,7 @@ so no existing check detects this.
 ## Change map
 
 - change_count: 1
-- changes: none (propose one change: basis digest readiness canonicalization)
+- changes: 2026-10-23-basis-digest-readiness-versioned
 - why_this_many: one localized fix in `digest.mjs` plus its regression test; no
   contract surface changes outside the digest module.
 - not_split_because: the test is meaningless without the fix, and the fix is
@@ -89,6 +89,6 @@ so no existing check detects this.
 
 ## 落地关联
 
-- change: none
+- change: `2026-10-23-basis-digest-readiness-versioned` (archived 2026-10-23)
 - evidence: `runs/case-acme-lead/basis/BASIS.md` "两条方法与结构说明 (2)";
   `runs/case-acme-ai-cost/pev/a/iter-3/DISPOSITION.md` (F-06 deferral)

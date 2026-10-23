@@ -39,7 +39,7 @@
   result.
 - [x] 4.3 Run `bsim digest` on the published T-016 run and confirm it is still
   `56b7261c…` (legacy version 1); `structure`/`final` still PASS.
-- [ ] 4.4 Fill the Delivery Record, archive, update the card, commit.
+- [x] 4.4 Fill the Delivery Record, archive, update the card, commit.
 
 ## Delivery Record
 
