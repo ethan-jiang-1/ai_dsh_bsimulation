@@ -41,7 +41,7 @@ no shell fork and no global DSH change.
 
 ## Limits
 
-- The tab is a page type, so it appears in the add-tab menu; it is not
+- The tab is a page type; it appears as the Start-page capsule and is not
   auto-opened for every session. The right sidebar layout stays user-owned.
 - The host route is a local dev read path and validates only a run bundle; it is
   not an authenticated multi-tenant API.

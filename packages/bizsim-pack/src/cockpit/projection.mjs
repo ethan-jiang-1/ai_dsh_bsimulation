@@ -49,6 +49,9 @@ function pendingHitl(runDir, state) {
   if (phase === 'candidates' && !latestDecision(runDir, 'candidate_selection')) {
     return { type: 'candidate_selection', phase, options: 'select|build_alternatives|revise' };
   }
+  if (phase === 'reviewed' && !hasDecisionType(runDir, 'review_route')) {
+    return { type: 'review_route', phase, options: 'finalize|candidates|stop' };
+  }
   if ((phase === 'reviewed' || phase === 'validated') && !latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated'])) {
     return { type: 'candidate_disposition', phase, options: 'adopt|revise|alternative|reject' };
   }

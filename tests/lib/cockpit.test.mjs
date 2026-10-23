@@ -48,7 +48,7 @@ test('the projection names the run, Basis gaps, scenarios, panel, HITL, and FINA
   assert.equal(data.panel.status, 'recorded');
   assert.match(data.panel.consensus, /conditional/);
   assert.match(data.panel.dissent, /ops/);
-  assert.equal(data.pending_hitl.type, 'candidate_disposition');
+  assert.equal(data.pending_hitl.type, 'review_route');
   assert.equal(data.blocked.requested, false);
   assert.deepEqual(data.final, { path: 'deliverables/FINAL.md', exists: true });
 });

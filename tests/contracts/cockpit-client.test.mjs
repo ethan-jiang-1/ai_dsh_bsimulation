@@ -51,6 +51,7 @@ test('the client bundle registers the cockpit type, body, and title', () => {
   assert.equal(types[0].id, 'dsh-bizsim-pack');
   assert.equal(types[0].kind, 'bizsim-cockpit');
   assert.equal(types[0].title(''), 'BizSim');
+  assert.equal(types[0].guide[0].title(), 'BizSim Cockpit');
   assert.deepEqual(registrations.map((entry) => entry.name), [
     'sidebar.right.pane.tab',
     'sidebar.right.pane.tab.title',

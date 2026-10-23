@@ -95,7 +95,17 @@ window.__ModuleLoader__.load({
 
     function apply(ctx) {
       ctx.effect(function () {
-        return ctx.sidebarRightTabs.register({ id: ID, kind: KIND, title: function () { return 'BizSim'; } });
+        return ctx.sidebarRightTabs.register({
+          id: ID,
+          kind: KIND,
+          title: function () { return 'BizSim'; },
+          guide: [{
+            id: ID,
+            order: 40,
+            title: function () { return 'BizSim Cockpit'; },
+            description: function () { return 'Read-only run state, Basis gaps, panel, HITL, and FINAL'; },
+          }],
+        });
       }, 'bizsim-cockpit: tab type');
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.right.pane.tab', function () {
