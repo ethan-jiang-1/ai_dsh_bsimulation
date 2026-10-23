@@ -36,6 +36,11 @@ is required.
 | run-protocol | Runs are listed without selecting a latest | `tests/cli/runs.test.mjs` :: list shows every run without selecting a latest |
 | run-protocol | The run index is derived data | `tests/cli/runs.test.mjs` :: index is derived and never writes state |
 | run-protocol | Legacy runs keep their contract | `tests/lib/run-record.test.mjs` :: a legacy run has no record obligation and is skipped, not passed |
+| run-protocol | The case compass is derived | `tests/lib/navigation.test.mjs` :: the compass is derived, route-aware, and byte-identical |
+| run-protocol | The entry skill resolves from the case state | `tests/lib/navigation.test.mjs` :: the resolver covers every reachable state and route |
+| run-protocol | The H0 question is the cover question | `tests/lib/navigation.test.mjs` :: the question is pending until H0 writes RUN.md |
+| run-protocol | The case entry is bounded | `tests/contracts/doc-contract.test.mjs` :: the case router stays inside the entry budget and keeps the invariants |
+| run-protocol | The reference move keeps the v7 gate | `tests/lib/run.test.mjs` :: init creates a structurally valid run |
 | run-protocol | H0 writes a confirmed frame | `tests/lib/human-control.test.mjs` :: a filled frame and a confirm row pass the frame gate |
 | run-protocol | The Basis is authorized before simulation | `tests/lib/human-control.test.mjs` :: a stale Basis authorization fails and a matching one passes |
 | run-protocol | The review route is a human decision | `tests/lib/human-control.test.mjs` :: the review gate requires a non-stop route at reviewed |

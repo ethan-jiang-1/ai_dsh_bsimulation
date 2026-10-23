@@ -1093,8 +1093,8 @@ This issue is `已完备` when:
 
 ## 落地关联
 
-- change: none yet (planned: `2026-10-23-agent-navigation`, then
-  `2026-10-23-on-demand-artifacts`)
+- change: `2026-10-23-agent-navigation` (archived 2026-10-23); planned:
+  `2026-10-23-on-demand-artifacts`
 
 ## References
 
