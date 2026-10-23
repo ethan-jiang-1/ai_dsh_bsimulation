@@ -1,54 +1,78 @@
 # 40 — Cockpit (read-only)
 
-> Read when: you are changing the client tab or its host projection.
+> Read when: you are changing the client surfaces or the host projection.
 
-One right-sidebar tab type, `BizSim Cockpit`, reads one host projection of the
-current run. It never writes a run file, never scans a runs root, never adds a
-second HITL answer path, and never duplicates the Team task board.
+One read-only projection feeds two native surfaces: a compact right-sidebar
+`Brief` and a full `conversation.view` `Decision`. The cockpit never writes a
+run file, never scans a runs root, never adds a second HITL answer path, and
+never duplicates the Team task board.
 
 ## Host projection
 
-`src/cockpit/projection.mjs` reads only `state.json`, `basis/basis.json`,
-`scenarios/SCENARIOS.md`, `panel/PANEL.md`, and the FINAL path. It returns:
+`src/cockpit/projection.mjs` reads only known bundle files and returns:
 
 ```text
-run_id, run_path, run_type, phase, status, iteration, schema_version,
-basis { total, gaps, decision_critical },
-scenarios [names],
-panel { status, consensus, dissent },
-pending_hitl { type, phase, options } | null,
-blocked { requested, text },
-final { path, exists }
+run { id, path, type, iteration, schema, updated_at, as_of },
+readiness { completeness, evidence, judgments, state },
+brief { ...the DECISION.json shape, or null... },
+missing [{ field, why, owner_file, next_action }],
+process { level, steps[], refusals[], gates[], conditions[] },
+ask { question, options, recommended, hitl, recorded },
+provenance { source_digest, sources[], reviewed_by, as_of },
+audit { dids, sources, decisions, checks },
+final { path, exists },
+legacy,
+errors[]
 ```
+
+`legacy` is `run_schema_version < 9`; a v9 run without the brief is `not_ready`
+with `missing: ["brief"]`, never legacy. A truncated `DECISION.json` returns
+`brief: null` + `errors[]`, not a 500. The projection reads no cache and writes
+nothing.
 
 `src/cockpit/routes.mjs` registers two read-only routes on the host
 webserver: `/bizsim/projection?run=<path>` (JSON) and `/bizsim/final?run=<path>`
 (markdown). The path must be an absolute directory with `state.json` and
-`RUN_RECORD.md`; anything else is 404. The projection writes nothing.
+`RUN_RECORD.md`; anything else is 404.
 
-## Client tab
+## Client surfaces
 
-`src/client/client.js` is the pack's prebuilt client bundle. It registers a page
-tab type (`dsh-bizsim-pack`, kind `bizsim-cockpit`, title `BizSim`) and its body
-and title in `sidebar.right.pane.tab` / `.title`. The body reads the session
-`cwd`, fetches `/bizsim/projection` for that one path, renders the phase/status/
-iteration, Basis gaps, scenarios, panel consensus/dissent, pending HITL, block
-request, and a FINAL link. Open it from the right-sidebar add-tab menu.
+`src/client/client.js` is the pack's prebuilt client bundle. It injects
+`slots`, `sessions`, `sidebarRightTabs`, `uiConversation`, and `locale`.
+
+- **Sidebar `Brief`**: the existing page type/Start capsule, a compact body with
+  the call, one crux, the ask, and the FINAL link; no tables and no
+  `phase`/`status`/`schema` words.
+- **`conversation.view` `Decision`**: one entry `bizsim-decision`, order 20, a
+  locale label (`决策`/`Decision`), and the full case. `Open full case` calls
+  `ctx.uiConversation.binding(sessionId).activate('bizsim-decision')`.
+- **One store**: a module-level store keyed by run path holds one projection;
+  both surfaces subscribe. A visible surface polls a conditional GET at ≤2s,
+  pauses when hidden, and refetches on focus. There is no per-surface fetch and
+  no per-session visibility predicate (the slot has none; do not unregister).
+- **Locale and tokens**: a `bizsim` namespace with `zh`/`en`; the surfaces use
+  `ui-primitives` tokens, no hardcoded hex.
 
 `dsh.client` in `packages/bizsim-pack/package.json` declares the bundle and its
-sidebar/renderer/session package edges. The pack remains the only client owner;
-no shell fork and no global DSH change.
+sidebar/renderer/session/conversation package edges. The pack remains the only
+client owner; no shell fork and no global DSH change.
 
 ## Limits
 
-- The tab is a page type; it appears as the Start-page capsule and is not
-  auto-opened for every session. The right sidebar layout stays user-owned.
+- The sidebar tab is a page type; it appears as the Start-page capsule and is
+  not auto-opened. The right sidebar layout stays user-owned.
+- The Decision view is a tab next to Chat; it replaces chat while reading, which
+  is why the compact surface stays the glance.
 - The host route is a local dev read path and validates only a run bundle; it is
   not an authenticated multi-tenant API.
-- A live screenshot probe needs a built Web client; the keyless mount smoke
-  covers the bundle's type/body/title registrations and the projection contract.
+- A root scan or a cases home is T-013, not this cockpit. A v8 run shows the
+  FINAL link and no readiness word.
+- A live screenshot probe needs a built Web client; the keyless contract covers
+  the bundle registrations, the one store, the 2s poll, and the projection.
 
 ## See also
 
 - [50-run-state](50-run-state.md)
+- [cockpit spec](../../openspec/specs/cockpit/spec.md)
 - [client-cockpit issue](../../_backlog/_archive/issues/2026-10-22-client-cockpit.md)
+- [C2 issue](../../_backlog/_archive/issues/2026-10-23-cockpit-projection-ui.md)

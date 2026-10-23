@@ -1,6 +1,6 @@
 # Issue: Decision experience — two surfaces and one decision moment
 
-> 立卡: 2026-10-23 | 状态: 已完备 | 类型: Feature | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-23 | 状态: 已结 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
 
 This is the **experience** card of the cockpit v2 program. It is the one to
 argue with. The artifact contract and the transport have their own cards; this
@@ -363,4 +363,6 @@ scope change during implementation.
 ## 落地关联
 
 - change: none (consumed by `2026-10-23-decision-brief-minimum` and
-  `2026-10-23-cockpit-decision-surface`)
+  `2026-10-23-cockpit-decision-surface`, both archived 2026-10-23)
+- verification: the defaults are implemented by both changes; C2's Deviation
+  Register records the live surface matrix that was not run.

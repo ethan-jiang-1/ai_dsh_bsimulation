@@ -31,15 +31,29 @@ test('the pack declares the client bundle and its package edges', () => {
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-sidebar-right'));
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-renderer'));
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-session'));
+  assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-conversation'));
 });
 
-test('the client bundle registers the cockpit type, body, and title', () => {
+test('the client bundle registers the sidebar tab and the Decision view', () => {
   const exported = loadBundle();
-  assert.deepEqual(exported.inject, ['slots', 'sidebarRightTabs']);
+  assert.deepEqual(exported.inject, ['slots', 'sessions', 'sidebarRightTabs', 'uiConversation', 'locale']);
   const types = [];
   const registrations = [];
+  const activated = [];
   const ctx = {
     effect: (fn) => fn(),
+    locale: {
+      bind: () => (key) => key,
+      register: () => () => {},
+    },
+    uiConversation: {
+      binding: (sessionId) => ({
+        activate: (viewId) => activated.push([sessionId, viewId]),
+      }),
+    },
+    sessions: {
+      binding: () => ({ session: { cwd: '/tmp/case' } }),
+    },
     sidebarRightTabs: { register: (definition) => { types.push(definition); return () => {}; } },
     slots: {
       inject: (_name, callback) => callback(),
@@ -55,6 +69,25 @@ test('the client bundle registers the cockpit type, body, and title', () => {
   assert.deepEqual(registrations.map((entry) => entry.name), [
     'sidebar.right.pane.tab',
     'sidebar.right.pane.tab.title',
+    'conversation.view',
   ]);
-  for (const entry of registrations) assert.equal(entry.key, 'dsh-bizsim-pack');
+  const view = registrations.find((entry) => entry.name === 'conversation.view');
+  assert.equal(view.id, 'bizsim-decision');
+  assert.equal(view.order, 20);
+  assert.equal(view.locale, 'bizsim');
+  assert.equal(view.label(), 'view.decision');
+  const injected = view.inject('session-1');
+  assert.equal(injected.cwd, '/tmp/case');
+  assert.equal(typeof injected.t, 'function');
+});
+
+test('the bundle has one store, a 2s poll, no hex, no root scan, and no answer path', () => {
+  const source = fs.readFileSync(BUNDLE, 'utf8');
+  assert.match(source, /POLL_MS = 2000/);
+  assert.match(source, /var store = \{\}/);
+  assert.doesNotMatch(source, /#[0-9a-f]{3,8}\b/i, 'the client must use ui-primitives tokens, not hex');
+  assert.doesNotMatch(source, /\bruns\//, 'the client must not scan a runs root');
+  assert.doesNotMatch(source, /method:\s*['"]POST/, 'the client must not write');
+  assert.doesNotMatch(source, /ask_user_question/, 'the client must not answer HITL');
+  assert.match(source, /activate\(VIEW_ID\)/);
 });

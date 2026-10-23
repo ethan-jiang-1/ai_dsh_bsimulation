@@ -11,6 +11,6 @@ the session.
   `Open FINAL.md`.
 - `final-raw.png` — `/bizsim/final` returns raw Markdown.
 
-These are v1 evidence for the [Cockpit v2 issue](../../../issues/2026-10-23-cockpit-v2-decision-surface.md):
+These are v1 evidence for the [Cockpit v2 issue](../../../_archive/issues/2026-10-23-cockpit-v2-decision-surface.md):
 the page is a run-state monitor, not a decision surface. The screenshots are
 runtime artifacts; the run and dev home are not committed.

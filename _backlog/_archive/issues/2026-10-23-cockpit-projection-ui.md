@@ -1,6 +1,6 @@
 # Issue: Cockpit projection and surfaces — implementation
 
-> 立卡: 2026-10-23 | 状态: 已完备 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
+> 立卡: 2026-10-23 | 状态: 已结 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
 
 This is the **implementation** card of the cockpit v2 program (C2). It owns the
 host projection and the two client renderings. The experience is the
@@ -201,4 +201,11 @@ card.
 
 ## 落地关联
 
-- change: none yet (planned: `2026-10-23-cockpit-decision-surface`)
+- change: `2026-10-23-cockpit-decision-surface` (archived 2026-10-23)
+- verification: `pnpm test` 322/322; `pnpm verify` 9/9; `pnpm openspec:check`
+  PASS; the live projection route returned the v9 shape for a fresh v9 case and
+  `legacy` for `runs/sample-3`; the page mount screenshot is
+  `runtime/e2e/c2-page.png` with 0 console errors. The full cockpit surface
+  matrix was not run; see the change's Deviation Register.
+- triggers: T-004 waits for a real BP + human reviewer; T-013 is eligible only
+  if a user must choose among cases; no other trigger fired.

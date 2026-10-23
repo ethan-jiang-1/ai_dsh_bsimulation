@@ -545,7 +545,13 @@ export function briefStatus(runDir) {
   }
   let brief = null;
   try { ({ brief } = readBrief(runDir)); } catch (error) {
-    return { ok: false, errors: [`assessment/DECISION.json: ${error.message}`], readiness: readiness(runDir, { state, brief: null }) };
+    return {
+      ok: false,
+      errors: [`assessment/DECISION.json: ${error.message}`],
+      readiness: readiness(runDir, { state, brief: null }),
+      brief: null,
+      digest: null,
+    };
   }
   const validation = brief ? validateBrief(brief, { runType: state.run_type }) : { errors: ['brief: missing assessment/DECISION.json'], missing: ['brief'] };
   const stateResult = readiness(runDir, { state, brief, validation });
