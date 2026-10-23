@@ -1,6 +1,6 @@
 # Issue: Cockpit tab discovery and reviewed HITL
 
-> 立卡: 2026-10-23 | 状态: 已完备 | 类型: Bug | 毕业门: 已过 | 可关闭: 否
+> 立卡: 2026-10-23 | 状态: 已结 | 类型: Bug | 毕业门: 已过 | 可关闭: 否
 
 ## 问题与期望结果
 
@@ -43,4 +43,4 @@ projection return `review_route` before `candidate_disposition`. One small
 
 ## 落地关联
 
-- change: none yet
+- change: `2026-10-23-cockpit-tab-discovery` (archived 2026-10-23)
