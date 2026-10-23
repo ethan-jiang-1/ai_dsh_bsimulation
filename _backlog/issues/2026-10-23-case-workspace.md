@@ -1,6 +1,6 @@
 # Issue: Case workspace — one question, one directory, one cover
 
-> 立卡: 2026-10-23 | 状态: 推敲中 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
+> 立卡: 2026-10-23 | 状态: 已结 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
 
 ## Contents
 

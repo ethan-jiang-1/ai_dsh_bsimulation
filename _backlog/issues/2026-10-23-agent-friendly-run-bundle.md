@@ -1,6 +1,6 @@
 # Issue: Agent-friendly case bundle — entry compass, phase skills, on-demand artifacts
 
-> 立卡: 2026-10-23 | 状态: 推敲中 | 类型: Feature | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-23 | 状态: 推敲中 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
 
 ## Contents
 
@@ -1093,8 +1093,11 @@ This issue is `已完备` when:
 
 ## 落地关联
 
-- change: `2026-10-23-agent-navigation` (archived 2026-10-23); planned:
-  `2026-10-23-on-demand-artifacts`
+- change: `2026-10-23-agent-navigation` (archived 2026-10-23);
+  `2026-10-23-on-demand-artifacts` (archived 2026-10-23)
+- verification: A1's clean fresh-case probe is still partial (page preset chip /
+  stale workspace); T-015 tracks the clean probe. The code, tests, and contracts
+  are landed; do not close this card until the probe is recorded.
 
 ## References
 
@@ -1119,5 +1122,5 @@ This issue is `已完备` when:
   catalog + `skill` loader.
 - [DSH system prompt](../../vendor/dsh/docs/subsystems/system-prompt.md) —
   `ctx.systemPrompt.section` for T-012.
-- [T-012/T-013/T-014](../triggers.md) — compass refresh, workspace home,
-  generated map.
+- [T-012/T-013/T-014/T-015](../triggers.md) — compass refresh, workspace
+  home, generated map, clean fresh-case probe.

@@ -19,6 +19,7 @@ normal work; if it cannot be observed, it is not a trigger.
 | T-012 | Refresh the case compass every turn via `ctx.systemPrompt` | A fresh-agent probe shows the injected `CURRENT.md` is skipped or stale after `bsim advance`, or the L0 read cost is still material | add a small prompt section in the pack; no new state | active |
 | T-013 | Show all cases in the Web UI (workspace home) | A user must choose among cases in the Web UI, and C2's one-run cockpit has landed with its no-root-scan contract | create a workspace-home issue/change with a host workspace projection; never add a root scan to the cockpit | active |
 | T-014 | Generate a case tree map (`MAP.md`/`bsim map`) | A fresh-agent probe still scans the tree after the static `README.md` map and the named entry skill | add a derived, non-authoritative map; do not make it a gate input | active |
+| T-015 | Run a clean fresh-agent probe on a new v8 case | A1's e2e page probe cannot render the preset chip or the page workspace is stale, so the new router/six-skill catalog is not live-observed | run a new probe harness on a fresh `runs/case-*`; record injected chain, catalog, loaded skill, and read set; no code change unless it fails | active |
 
 At change archive and phase closeout, scan this table; if a trigger fired,
 create an issue rather than silently expanding scope.
