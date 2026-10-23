@@ -1,0 +1,166 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Readable } from 'node:stream';
+import { MAX_CASE_PATHS } from '../../packages/bizsim-pack/src/cockpit/cases.mjs';
+import { registerCockpitRoutes } from '../../packages/bizsim-pack/src/cockpit/routes.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { BP } from '../helpers/paths.mjs';
+
+function makeRun(name, question) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cases-'));
+  const runDir = path.join(root, name);
+  initRun({ runDir, bpPath: BP, runType: 'quick_review' });
+  if (question) {
+    const file = path.join(runDir, 'RUN.md');
+    const text = fs.readFileSync(file, 'utf8').replace('TBD in H0.', question);
+    fs.writeFileSync(file, text, 'utf8');
+  }
+  return runDir;
+}
+
+function fileHashes(dir) {
+  const hashes = {};
+  const walk = (current) => {
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else hashes[path.relative(dir, full)] = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+    }
+  };
+  walk(dir);
+  return hashes;
+}
+
+function caseHandler() {
+  const routes = new Map();
+  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases']);
+  return routes.get('/bizsim/cases');
+}
+
+function responseSink() {
+  const out = { status: 0, headers: {}, body: '' };
+  return {
+    out,
+    res: {
+      writeHead: (status, headers) => { out.status = status; out.headers = headers; },
+      end: (body) => { out.body = body; },
+    },
+  };
+}
+
+async function postCases(handler, payload, { method = 'POST', raw = null } = {}) {
+  const body = raw ?? JSON.stringify(payload);
+  const req = Object.assign(Readable.from([body]), { method, url: '/bizsim/cases' });
+  const sink = responseSink();
+  await handler(req, sink.res);
+  const parsed = sink.out.body === '' ? null : JSON.parse(sink.out.body);
+  return { status: sink.out.status, headers: sink.out.headers, body: parsed };
+}
+
+test('the cases route returns run metadata and writes nothing', async () => {
+  const runDir = makeRun('case-alpha', 'Should we open a second store?');
+  const sibling = makeRun('case-beta', 'Should we expand?');
+  const nonRun = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cases-not-run-'));
+  const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+  const before = fileHashes(runDir);
+  const siblingBefore = fileHashes(sibling);
+
+  const result = await postCases(caseHandler(), { paths: [runDir, nonRun] });
+  assert.equal(result.status, 200);
+  assert.deepEqual(Object.keys(result.body), ['cases']);
+  assert.equal(result.body.cases.length, 2);
+
+  const [row, missing] = result.body.cases;
+  assert.deepEqual(Object.keys(row).sort(), ['isRun', 'path', 'phase', 'question', 'ready', 'slug', 'updatedAt']);
+  assert.equal(row.path, path.resolve(runDir));
+  assert.equal(row.isRun, true);
+  assert.equal(row.slug, 'case-alpha');
+  assert.equal(row.question, 'Should we open a second store?');
+  assert.equal(row.phase, 'intake');
+  assert.equal(row.updatedAt, state.updated_at);
+  assert.equal(row.ready, 'not_ready');
+
+  assert.deepEqual(missing, {
+    path: path.resolve(nonRun),
+    isRun: false,
+    slug: null,
+    question: null,
+    phase: null,
+    updatedAt: null,
+    ready: null,
+  });
+
+  assert.deepEqual(fileHashes(runDir), before);
+  assert.deepEqual(fileHashes(sibling), siblingBefore);
+  // The sibling run was never posted, so the route never read it into the reply.
+  assert.ok(!result.body.cases.some((entry) => entry.path === path.resolve(sibling)));
+});
+
+test('the cases route accepts at most 50 paths and denies invalid input without a 500', async () => {
+  const handler = caseHandler();
+  const fifty = Array.from({ length: MAX_CASE_PATHS }, (_, index) => path.join(os.tmpdir(), `bsim-cases-absent-${index}`));
+  const bounded = await postCases(handler, { paths: fifty });
+  assert.equal(bounded.status, 200);
+  assert.equal(bounded.body.cases.length, MAX_CASE_PATHS);
+  assert.ok(bounded.body.cases.every((row) => row.isRun === false && row.slug === null));
+
+  const over = await postCases(handler, { paths: [...fifty, path.join(os.tmpdir(), 'bsim-cases-extra')] });
+  assert.equal(over.status, 400);
+  assert.match(over.body.error, /50/);
+
+  const relative = await postCases(handler, { paths: ['relative/case'] });
+  assert.equal(relative.status, 200);
+  assert.equal(relative.body.cases[0].isRun, false);
+  assert.equal(relative.body.cases[0].path, 'relative/case');
+
+  const nonString = await postCases(handler, { paths: [42] });
+  assert.equal(nonString.status, 200);
+  assert.equal(nonString.body.cases[0].path, null);
+  assert.equal(nonString.body.cases[0].isRun, false);
+
+  const malformed = await postCases(handler, null, { raw: '{not json' });
+  assert.equal(malformed.status, 400);
+  assert.ok(malformed.body.error);
+
+  const notArray = await postCases(handler, { paths: 'not-an-array' });
+  assert.equal(notArray.status, 400);
+  assert.match(notArray.body.error, /array/);
+
+  const wrongMethod = await postCases(handler, null, { raw: '', method: 'GET' });
+  assert.equal(wrongMethod.status, 405);
+});
+
+test('a run-shaped directory with a broken state is a row, not a 500', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cases-broken-'));
+  fs.writeFileSync(path.join(dir, 'state.json'), '{not json', 'utf8');
+  fs.writeFileSync(path.join(dir, 'RUN_RECORD.md'), '# RUN RECORD\n', 'utf8');
+  fs.writeFileSync(path.join(dir, 'RUN.md'), '# CASE\n\n## Decision question\n\nIs this safe?\n', 'utf8');
+
+  const result = await postCases(caseHandler(), { paths: [dir] });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.cases[0].isRun, true);
+  assert.equal(result.body.cases[0].slug, path.basename(dir));
+  assert.equal(result.body.cases[0].question, 'Is this safe?');
+  assert.equal(result.body.cases[0].phase, null);
+  assert.equal(result.body.cases[0].updatedAt, null);
+  assert.equal(result.body.cases[0].ready, 'not_ready');
+});
+
+test('the cases route reads each case from its bundle files only', async () => {
+  const runDir = makeRun('case-gamma', 'Which route keeps the margin?');
+  const changed = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+  changed.phase = 'framed';
+  changed.updated_at = '2026-10-23T10:00:00.000Z';
+  fs.writeFileSync(path.join(runDir, 'state.json'), `${JSON.stringify(changed, null, 2)}\n`, 'utf8');
+
+  const result = await postCases(caseHandler(), { paths: [runDir] });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.cases[0].phase, 'framed');
+  assert.equal(result.body.cases[0].updatedAt, '2026-10-23T10:00:00.000Z');
+  assert.equal(result.body.cases[0].question, 'Which route keeps the margin?');
+});

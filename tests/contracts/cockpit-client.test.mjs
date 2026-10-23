@@ -32,11 +32,13 @@ test('the pack declares the client bundle and its package edges', () => {
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-renderer'));
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-session'));
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-conversation'));
+  assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-api-workspace-controller'));
+  assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-workspace'));
 });
 
 test('the client bundle registers the sidebar tab and the Decision view', () => {
   const exported = loadBundle();
-  assert.deepEqual(exported.inject, ['slots', 'sessions', 'sidebarRightTabs', 'locale']);
+  assert.deepEqual(exported.inject, ['slots', 'sessions', 'sidebarRightTabs', 'locale', 'workspaces']);
   const source = fs.readFileSync(BUNDLE, 'utf8');
   assert.doesNotMatch(source, /Open full case|uiConversation|activate\(/, 'the sidebar must not promise a view selection it cannot perform');
   const types = [];
@@ -50,7 +52,15 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
     },
     sessions: {
       list: { getSnapshot: () => ({ byId: { 'session-1': { cwd: '/tmp/case' } } }) },
+      create: () => Promise.resolve('session-1'),
     },
+    workspaces: {
+      list: {
+        getSnapshot: () => ({ items: [], phase: 'ready', state: 'idle', error: null }),
+        subscribe: () => () => {},
+      },
+    },
+    get: (name) => name === 'uiWorkspace' ? { openSession: () => {} } : undefined,
     sidebarRightTabs: { register: (definition) => { types.push(definition); return () => {}; } },
     slots: {
       inject: (_name, callback) => callback(),
@@ -58,12 +68,17 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
     },
   };
   exported.apply(ctx);
-  assert.equal(types.length, 1);
+  assert.equal(types.length, 2);
   assert.equal(types[0].id, 'dsh-bizsim-pack');
   assert.equal(types[0].kind, 'bizsim-cockpit');
   assert.equal(types[0].title(''), 'BizSim');
   assert.equal(types[0].guide[0].title(), 'BizSim Cockpit');
   assert.equal(types[0].guide[0].description(), '决策简报');
+  assert.equal(types[1].id, 'dsh-bizsim-cases');
+  assert.equal(types[1].kind, 'bizsim-cases');
+  assert.equal(types[1].title(''), 'BizSim Cases');
+  assert.equal(types[1].guide[0].title(), 'BizSim Cases');
+  assert.equal(types[1].guide[0].description(), '选择案件');
   assert.equal(dictionaries.zh['view.decision'], '决策');
   assert.equal(dictionaries.en['view.decision'], 'Decision');
   assert.deepEqual(Object.keys(dictionaries.zh).sort(), Object.keys(dictionaries.en).sort());
@@ -71,13 +86,25 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
   assert.equal(dictionaries.zh['view.evidence'], '证据');
   assert.equal(dictionaries.zh['view.recorded'], '已记录');
   assert.equal(dictionaries.en['brief.final'], 'FINAL');
+  assert.equal(dictionaries.zh['cases.open'], '打开');
+  assert.equal(dictionaries.en['cases.open'], 'Open');
+  assert.equal(dictionaries.zh['cases.title'], '案件');
+  assert.equal(dictionaries.en['cases.title'], 'Cases');
+  assert.equal(dictionaries.zh['phase.intake'], '立项');
+  assert.equal(dictionaries.en['phase.intake'], 'Intake');
   assert.deepEqual(registrations.map((entry) => entry.name), [
     'sidebar.brand.mark',
     'sidebar.brand.name',
     'sidebar.right.pane.tab',
     'sidebar.right.pane.tab.title',
+    'sidebar.right.pane.tab',
+    'sidebar.right.pane.tab.title',
     'conversation.view',
   ]);
+  assert.deepEqual(
+    registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab').map((entry) => entry.key),
+    ['dsh-bizsim-pack', 'dsh-bizsim-cases'],
+  );
   assert.match(source, /currentColor/);
   assert.doesNotMatch(source, /document\.title/);
   const view = registrations.find((entry) => entry.name === 'conversation.view');
@@ -90,13 +117,53 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
   assert.equal(typeof injected.t, 'function');
 });
 
+test('the cases page opens a lead session through the public services', async () => {
+  const exported = loadBundle();
+  assert.equal(typeof exported.openCase, 'function');
+  const calls = [];
+  const opened = [];
+  const ctx = {
+    sessions: {
+      create: (options) => {
+        calls.push(options);
+        return Promise.resolve('session-new');
+      },
+    },
+    get: (name) => name === 'uiWorkspace' ? { openSession: (sessionId) => { opened.push(sessionId); } } : undefined,
+  };
+  const sessionId = await exported.openCase(ctx, 'workspace-1');
+  assert.equal(sessionId, 'session-new');
+  assert.deepEqual(calls, [{ workspaceId: 'workspace-1', agentPreset: 'lead' }]);
+  assert.deepEqual(opened, ['session-new']);
+
+  const rejected = [];
+  await assert.rejects(
+    exported.openCase({
+      sessions: { create: () => Promise.reject(new Error('workspace refused')) },
+      get: () => ({ openSession: (id) => { rejected.push(id); } }),
+    }, 'workspace-2'),
+    /workspace refused/,
+  );
+  assert.deepEqual(rejected, [], 'a refused creation must not open a session');
+});
+
+test('the cases page posts only bounded workspace paths and never scans a runs root', () => {
+  const source = fs.readFileSync(BUNDLE, 'utf8');
+  assert.match(source, /MAX_CASE_PATHS = 50/);
+  const fetches = [...source.matchAll(/fetch\('([^']+)'/g)].map((match) => match[1]);
+  assert.deepEqual([...new Set(fetches)].sort(), ['/bizsim/cases', '/bizsim/projection?run=']);
+  assert.equal((source.match(/method:\s*['"]POST['"]/g) ?? []).length, 1);
+  assert.doesNotMatch(source, /method:\s*['"](?:PUT|PATCH|DELETE)['"]/);
+  assert.ok(source.includes("body: JSON.stringify({ paths: paths })"));
+  assert.match(source, /openSession\(sessionId\)/);
+});
+
 test('the bundle has one store, a 2s poll, no hex, no root scan, and no answer path', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
   assert.match(source, /POLL_MS = 2000/);
   assert.match(source, /var store = \{\}/);
   assert.doesNotMatch(source, /#[0-9a-f]{3,8}\b/i, 'the client must use ui-primitives tokens, not hex');
   assert.doesNotMatch(source, /\bruns\//, 'the client must not scan a runs root');
-  assert.doesNotMatch(source, /method:\s*['"]POST/, 'the client must not write');
   assert.doesNotMatch(source, /ask_user_question/, 'the client must not answer HITL');
   assert.match(source, /name: 'conversation\.view'/);
   assert.match(source, /id: VIEW_ID/);

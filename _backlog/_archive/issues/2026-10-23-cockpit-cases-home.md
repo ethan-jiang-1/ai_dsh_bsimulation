@@ -1,6 +1,6 @@
 # Issue: Cockpit cases home — choose a case from the Web UI
 
-> 立卡: 2026-10-23 | 状态: 已完备 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
+> 立卡: 2026-10-23 | 状态: 已结 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
 
 ## 问题与期望结果
 
@@ -84,4 +84,7 @@ Design sketch:
 
 ## 落地关联
 
-- change: none yet (planned: `2026-10-23-cockpit-cases-home`)
+- change: `2026-10-23-cockpit-cases-home` (archived 2026-10-23)
+- verification: host route tests 4/4; client contract 5/5; `pnpm test` 330/330; `pnpm verify` 9/9; live 1280 list (two registered cases + 9 non-run), readiness, and Open -> new `BizSim Lead` session at `sample-4`; 0 console errors.
+- boundary: the list is the DSH workspace registry filtered to run bundles; a new case must be registered or opened once. `case-acme-ai-cost` was not in the registry and is therefore absent; no root scan.
+- triggers: T-013 resolved; T-004 continues; T-001/T-003/T-005..T-014 stayed active.

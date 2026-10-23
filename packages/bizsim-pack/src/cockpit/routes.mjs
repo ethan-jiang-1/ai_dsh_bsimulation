@@ -1,6 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildProjection, isRunDir } from './projection.mjs';
+import { MAX_CASE_PATHS, readCases } from './cases.mjs';
+
+/** Raw-body ceiling for the bounded cases request. */
+const MAX_CASE_BODY_BYTES = 256 * 1024;
 
 function send(res, status, body, type = 'application/json') {
   const payload = typeof body === 'string' ? body : JSON.stringify(body);
@@ -44,11 +48,54 @@ function finalRoute(req, res) {
   send(res, 200, fs.readFileSync(file, 'utf8'), 'text/markdown; charset=utf-8');
 }
 
-/** Register the pack's two read-only cockpit routes on the host webserver. */
+/** Read the JSON body of one request under a fixed ceiling. */
+async function readJsonBody(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buffer.length;
+    if (size > MAX_CASE_BODY_BYTES) throw new Error('request body too large');
+    chunks.push(buffer);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
+/**
+ * Read-only cases projection: the client posts the workspace paths it already
+ * has, and the host validates and reads only those run bundles. A path that is
+ * not a run becomes an `isRun: false` row; a malformed request is a 400, never
+ * a 500. Nothing is written and no runs root is scanned.
+ */
+async function casesRoute(req, res) {
+  if (req.method !== undefined && req.method !== 'POST') {
+    send(res, 405, { error: 'POST required' });
+    return;
+  }
+  let payload;
+  try {
+    payload = await readJsonBody(req);
+  } catch (error) {
+    send(res, 400, { error: error.message });
+    return;
+  }
+  if (!payload || typeof payload !== 'object' || !Array.isArray(payload.paths)) {
+    send(res, 400, { error: 'paths must be an array' });
+    return;
+  }
+  if (payload.paths.length > MAX_CASE_PATHS) {
+    send(res, 400, { error: `at most ${MAX_CASE_PATHS} paths` });
+    return;
+  }
+  send(res, 200, { cases: readCases(payload.paths) });
+}
+
+/** Register the pack's three read-only routes on the host webserver. */
 export function registerCockpitRoutes(ctx) {
   const disposers = [
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/projection', handler: projectionRoute }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/final', handler: finalRoute }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases', handler: casesRoute }),
   ];
   return () => {
     for (const dispose of disposers) dispose();

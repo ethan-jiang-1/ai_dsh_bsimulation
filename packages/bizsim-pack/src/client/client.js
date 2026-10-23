@@ -8,9 +8,12 @@ window.__ModuleLoader__.load({
     var React = require('react');
     var ID = 'dsh-bizsim-pack';
     var KIND = 'bizsim-cockpit';
+    var CASES_ID = 'dsh-bizsim-cases';
+    var CASES_KIND = 'bizsim-cases';
     var VIEW_ID = 'bizsim-decision';
     var NS = 'bizsim';
     var POLL_MS = 2000;
+    var MAX_CASE_PATHS = 50;
 
     var ZH = {
       'tab.title': 'BizSim',
@@ -64,6 +67,30 @@ window.__ModuleLoader__.load({
       'view.trigger': '重开条件',
       'view.condition': '条件',
       'view.source': '来源',
+      'cases.title': '案件',
+      'cases.guide': '选择案件',
+      'cases.loading': '正在读取案件…',
+      'cases.error': '暂时读不到案件',
+      'cases.empty': '还没有案件工作区',
+      'cases.notRun': '另有工作区不是案件',
+      'cases.refresh': '刷新',
+      'cases.open': '打开',
+      'cases.opening': '正在打开…',
+      'cases.openFailed': '打开失败',
+      'cases.question': '决策问题',
+      'cases.phase': '阶段',
+      'cases.updated': '更新',
+      'cases.readiness': '就绪度',
+      'cases.pendingQuestion': 'H0 待填写',
+      'cases.noService': '工作区服务不可用',
+      'phase.intake': '立项',
+      'phase.framed': '已框定',
+      'phase.basis': '基准',
+      'phase.simulated': '已模拟',
+      'phase.reviewed': '已评审',
+      'phase.candidates': '候选',
+      'phase.validated': '已验证',
+      'phase.closed': '已关闭',
     };
 
     var EN = {
@@ -118,6 +145,30 @@ window.__ModuleLoader__.load({
       'view.trigger': 'Reopen trigger',
       'view.condition': 'Condition',
       'view.source': 'Source',
+      'cases.title': 'Cases',
+      'cases.guide': 'Choose a case',
+      'cases.loading': 'Reading cases…',
+      'cases.error': 'The cases are not available yet',
+      'cases.empty': 'No case workspaces yet',
+      'cases.notRun': 'Other workspaces are not cases',
+      'cases.refresh': 'Refresh',
+      'cases.open': 'Open',
+      'cases.opening': 'Opening…',
+      'cases.openFailed': 'Could not open the case',
+      'cases.question': 'Decision question',
+      'cases.phase': 'Phase',
+      'cases.updated': 'Updated',
+      'cases.readiness': 'Readiness',
+      'cases.pendingQuestion': 'H0 pending',
+      'cases.noService': 'The workspaces service is unavailable',
+      'phase.intake': 'Intake',
+      'phase.framed': 'Framed',
+      'phase.basis': 'Basis',
+      'phase.simulated': 'Simulated',
+      'phase.reviewed': 'Reviewed',
+      'phase.candidates': 'Candidates',
+      'phase.validated': 'Validated',
+      'phase.closed': 'Closed',
     };
 
     var TOKENS = {
@@ -132,6 +183,16 @@ window.__ModuleLoader__.load({
         padding: '10px 12px',
         marginBottom: 10,
         background: 'var(--dsw-alias-bg-layer-1)',
+      },
+      button: {
+        fontSize: 12,
+        fontFamily: 'inherit',
+        cursor: 'pointer',
+        color: 'var(--dsw-alias-brand-primary)',
+        background: 'transparent',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        borderRadius: 6,
+        padding: '2px 8px',
       },
     };
 
@@ -239,6 +300,126 @@ window.__ModuleLoader__.load({
         };
       }, [cwd]);
       return view;
+    }
+
+    function normalizePath(value) {
+      if (typeof value !== 'string' || value === '') return null;
+      var trimmed = value.replace(/\/+$/, '');
+      return trimmed === '' ? '/' : trimmed;
+    }
+
+    // The client sends only the workspace paths it already has, at most the
+    // host bound. It never scans a runs root for cases.
+    function workspacePaths(items) {
+      var seen = {};
+      var paths = [];
+      for (var i = 0; i < items.length; i += 1) {
+        var current = normalizePath(items[i] && items[i].path);
+        if (!current || seen[current]) continue;
+        seen[current] = true;
+        paths.push(current);
+        if (paths.length === MAX_CASE_PATHS) break;
+      }
+      return paths;
+    }
+
+    function workspaceSnapshot(workspaces) {
+      return workspaces && workspaces.list && typeof workspaces.list.getSnapshot === 'function'
+        ? workspaces.list.getSnapshot()
+        : null;
+    }
+
+    function useCases(workspaces, refresh) {
+      var version = React.useState(0);
+      var setVersion = version[1];
+      React.useEffect(function () {
+        var list = workspaces && workspaces.list;
+        if (!list || typeof list.subscribe !== 'function') return undefined;
+        return list.subscribe(function () { setVersion(function (value) { return value + 1; }); });
+      }, [workspaces]);
+      var snapshot = workspaceSnapshot(workspaces);
+      var items = snapshot && snapshot.items ? snapshot.items : [];
+      var paths = workspacePaths(items);
+      var key = paths.join('\n');
+      var state = React.useState({ loading: true, rows: [], error: null });
+      var view = state[0];
+      var setView = state[1];
+      React.useEffect(function () {
+        if (paths.length === 0) {
+          setView({ loading: false, rows: [], error: null });
+          return undefined;
+        }
+        if (typeof fetch !== 'function') {
+          setView({ loading: false, rows: [], error: 'fetch unavailable' });
+          return undefined;
+        }
+        var alive = true;
+        setView(function (current) { return { loading: true, rows: current.rows, error: null }; });
+        fetch('/bizsim/cases', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ paths: paths }),
+          cache: 'no-store',
+        })
+          .then(function (response) {
+            if (!response.ok) throw new Error('cases HTTP ' + response.status);
+            return response.json();
+          })
+          .then(function (data) {
+            if (!alive) return;
+            var rows = Array.isArray(data) ? data : data && Array.isArray(data.cases) ? data.cases : [];
+            setView({ loading: false, rows: rows, error: null });
+          })
+          .catch(function (error) {
+            if (!alive) return;
+            setView({ loading: false, rows: [], error: error.message });
+          });
+        return function () { alive = false; };
+      }, [key, refresh]);
+      return { view: view, items: items, paths: paths, snapshot: snapshot };
+    }
+
+    function caseReadiness(t, ready) {
+      if (ready === true) return tr(t, 'readiness.ready');
+      if (ready === false) return tr(t, 'readiness.not_ready');
+      if (typeof ready === 'string' && ready !== '') return tr(t, 'readiness.' + ready, ready);
+      return '—';
+    }
+
+    function caseQuestion(t, question) {
+      if (!question || question === '(H0 pending)') return tr(t, 'cases.pendingQuestion');
+      return question;
+    }
+
+    // Join the host rows to the workspace snapshot by canonical path. Slugs,
+    // titles, and workspace ids come from the snapshot; readiness, phase, and
+    // the question come from the bounded host read.
+    function joinCases(items, rows, paths) {
+      var byPath = {};
+      var posted = {};
+      var i;
+      for (i = 0; i < rows.length; i += 1) {
+        var rowPath = normalizePath(rows[i] && rows[i].path);
+        if (rowPath) byPath[rowPath] = rows[i];
+      }
+      for (i = 0; i < paths.length; i += 1) posted[paths[i]] = true;
+      var cases = [];
+      var notRun = 0;
+      var seen = {};
+      for (i = 0; i < items.length; i += 1) {
+        var item = items[i];
+        var path = normalizePath(item && item.path);
+        if (!path || !posted[path] || seen[path]) continue;
+        seen[path] = true;
+        var row = byPath[path];
+        if (!row) continue;
+        if (row.isRun) cases.push({ workspace: item, row: row });
+        else notRun += 1;
+      }
+      cases.sort(function (left, right) {
+        return String(right.row.updatedAt || '').localeCompare(String(left.row.updatedAt || ''));
+      });
+      return { cases: cases, notRun: notRun };
     }
 
     function Card(props) {
@@ -446,8 +627,133 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function CaseCard(props) {
+      var t = props.t;
+      var row = props.row;
+      var workspace = props.workspace;
+      var busy = props.busy;
+      var phase = row.phase ? tr(t, 'phase.' + row.phase, row.phase) : '—';
+      return React.createElement(Card, null,
+        React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' } },
+          React.createElement('strong', null, text(workspace.title, workspace.workspaceId)),
+          React.createElement('span', { style: TOKENS.muted }, text(row.slug, '—'))),
+        React.createElement(Paragraph, null,
+          React.createElement('span', { style: TOKENS.muted }, tr(t, 'cases.question') + ': '),
+          caseQuestion(t, row.question)),
+        React.createElement(Row, { label: tr(t, 'cases.phase'), value: phase }),
+        React.createElement(Row, { label: tr(t, 'cases.updated'), value: text(row.updatedAt, '—') }),
+        React.createElement(Row, { label: tr(t, 'cases.readiness'), value: caseReadiness(t, row.ready) }),
+        React.createElement('button', {
+          type: 'button',
+          disabled: busy,
+          onClick: props.open,
+          style: Object.assign({}, TOKENS.button, { marginTop: 6, opacity: busy ? 0.6 : 1 }),
+        }, busy ? tr(t, 'cases.opening') : tr(t, 'cases.open')));
+    }
+
+    function Cases(props) {
+      var t = props.t || function (key) { return key; };
+      var refreshState = React.useState(0);
+      var refresh = refreshState[0];
+      var setRefresh = refreshState[1];
+      var loaded = useCases(props.workspaces, refresh);
+      var view = loaded.view;
+      var joined = joinCases(loaded.items, view.rows, loaded.paths);
+      var snapshot = loaded.snapshot;
+      var workspaceError = snapshot && snapshot.error
+        ? text(snapshot.error.message, String(snapshot.error))
+        : null;
+      var workspacePending = !snapshot || snapshot.phase !== 'ready';
+      var openState = React.useState({ id: null, error: null });
+      var opening = openState[0];
+      var setOpening = openState[1];
+      var retry = function () { setRefresh(refresh + 1); };
+      var retryButton = React.createElement('div', { style: { marginTop: 6 } },
+        React.createElement('button', { type: 'button', onClick: retry, style: TOKENS.button }, tr(t, 'cases.refresh')));
+      function openSelected(workspaceId) {
+        if (typeof props.openCase !== 'function') {
+          setOpening({ id: null, error: tr(t, 'cases.noService') });
+          return;
+        }
+        setOpening({ id: workspaceId, error: null });
+        props.openCase(workspaceId).then(function () {
+          setOpening({ id: null, error: null });
+        }).catch(function (error) {
+          setOpening({ id: null, error: error && error.message ? error.message : String(error) });
+        });
+      }
+      var header = React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline', marginBottom: 8 } },
+        React.createElement('strong', null, tr(t, 'cases.title')),
+        React.createElement('button', { type: 'button', onClick: retry, style: TOKENS.button }, tr(t, 'cases.refresh')));
+      if (!props.workspaces) {
+        return React.createElement('div', { style: { fontSize: 13 } },
+          header,
+          React.createElement(StateBox, { error: true }, tr(t, 'cases.noService')));
+      }
+      if (workspaceError) {
+        return React.createElement('div', { style: { fontSize: 13 } },
+          header,
+          React.createElement(StateBox, { error: true }, tr(t, 'cases.error') + ': ' + workspaceError, retryButton));
+      }
+      if ((workspacePending || view.loading) && joined.cases.length === 0) {
+        return React.createElement('div', { style: { fontSize: 13 } },
+          header,
+          React.createElement(StateBox, null, tr(t, 'cases.loading')));
+      }
+      if (view.error) {
+        return React.createElement('div', { style: { fontSize: 13 } },
+          header,
+          React.createElement(StateBox, { error: true }, tr(t, 'cases.error') + ': ' + view.error, retryButton));
+      }
+      if (joined.cases.length === 0) {
+        return React.createElement('div', { style: { fontSize: 13 } },
+          header,
+          React.createElement(StateBox, null, tr(t, 'cases.empty')),
+          joined.notRun ? React.createElement('div', { style: Object.assign({}, TOKENS.muted, { fontSize: 11, marginTop: 6 }) }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null);
+      }
+      var openError = opening.error
+        ? React.createElement('div', { style: Object.assign({}, TOKENS.error, { fontSize: 11, marginBottom: 6 }) }, tr(t, 'cases.openFailed') + ': ' + opening.error)
+        : null;
+      var cards = joined.cases.map(function (item) {
+        return React.createElement(CaseCard, {
+          key: item.workspace.workspaceId,
+          t: t,
+          workspace: item.workspace,
+          row: item.row,
+          busy: opening.id === item.workspace.workspaceId,
+          open: function () { openSelected(item.workspace.workspaceId); },
+        });
+      });
+      return React.createElement('div', { style: { fontSize: 13, lineHeight: 1.45 } },
+        header,
+        openError,
+        joined.notRun ? React.createElement('div', { style: Object.assign({}, TOKENS.muted, { fontSize: 11, marginBottom: 6 }) }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null,
+        cards);
+    }
+
+    function openCase(ctx, workspaceId) {
+      var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
+      if (!sessions || typeof sessions.create !== 'function') {
+        return Promise.reject(new Error('sessions.create is unavailable'));
+      }
+      return Promise.resolve()
+        .then(function () {
+          return sessions.create({ workspaceId: workspaceId, agentPreset: 'lead' });
+        })
+        .then(function (sessionId) {
+          var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
+          if (!uiWorkspace || typeof uiWorkspace.openSession !== 'function') {
+            throw new Error('uiWorkspace.openSession is unavailable');
+          }
+          uiWorkspace.openSession(sessionId);
+          return sessionId;
+        });
+    }
+
     function apply(ctx) {
       var t = ctx.locale.bind(NS);
+      var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
+      var openSelected = function (workspaceId) { return openCase(ctx, workspaceId); };
       ctx.effect(function () {
         return ctx.locale.register(NS, { zh: ZH, en: EN });
       }, 'bizsim: locale');
@@ -487,6 +793,35 @@ window.__ModuleLoader__.load({
         });
       }, 'bizsim-cockpit: tab title');
       ctx.effect(function () {
+        return ctx.sidebarRightTabs.register({
+          id: CASES_ID,
+          kind: CASES_KIND,
+          title: function () { return 'BizSim Cases'; },
+          guide: [{
+            id: CASES_ID,
+            order: 41,
+            title: function () { return 'BizSim Cases'; },
+            description: function () { return t('cases.guide'); },
+          }],
+        });
+      }, 'bizsim-cases: tab type');
+      ctx.effect(function () {
+        return ctx.slots.inject('sidebar.right.pane.tab', function () {
+          return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: CASES_ID }, function (props) {
+            return React.createElement(Cases, Object.assign({}, props, {
+              t: t,
+              workspaces: workspaces,
+              openCase: openSelected,
+            }));
+          });
+        });
+      }, 'bizsim-cases: tab body');
+      ctx.effect(function () {
+        return ctx.slots.inject('sidebar.right.pane.tab.title', function () {
+          return ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: CASES_ID }, function () { return 'BizSim Cases'; });
+        });
+      }, 'bizsim-cases: tab title');
+      ctx.effect(function () {
         return ctx.slots.inject('conversation.view', function () {
           return ctx.slots.register({
             name: 'conversation.view',
@@ -507,7 +842,8 @@ window.__ModuleLoader__.load({
     }
 
     exports.apply = apply;
-    exports.inject = ['slots', 'sessions', 'sidebarRightTabs', 'locale'];
+    exports.openCase = openCase;
+    exports.inject = ['slots', 'sessions', 'sidebarRightTabs', 'locale', 'workspaces'];
     return module.exports;
   },
 });

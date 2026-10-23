@@ -30,19 +30,29 @@ with `missing: ["brief"]`, never legacy. A truncated `DECISION.json` returns
 `brief: null` + `errors[]`, not a 500. The projection reads no cache and writes
 nothing.
 
-`src/cockpit/routes.mjs` registers two read-only routes on the host
-webserver: `/bizsim/projection?run=<path>` (JSON) and `/bizsim/final?run=<path>`
-(markdown). The path must be an absolute directory with `state.json` and
-`RUN_RECORD.md`; anything else is 404.
+`src/cockpit/routes.mjs` registers three read-only routes on the host
+webserver: `/bizsim/projection?run=<path>` (JSON), `/bizsim/final?run=<path>`
+(markdown), and `POST /bizsim/cases` (JSON, at most 50 posted workspace paths;
+per-path run metadata; no root walk, no writes). Every run path must be an
+absolute directory with `state.json` and `RUN_RECORD.md`; anything else is a
+non-run row or 404.
 
 ## Client surfaces
 
 `src/client/client.js` is the pack's prebuilt client bundle. It injects
-`slots`, `sessions`, `sidebarRightTabs`, `uiConversation`, and `locale`.
+`slots`, `sessions`, `sidebarRightTabs`, `locale`, and `workspaces`.
 
 - **Sidebar `Brief`**: the existing page type/Start capsule, a compact body with
   the call, one crux, the ask, and the FINAL link; no tables and no
   `phase`/`status`/`schema` words.
+- **Sidebar `Cases`**: a second page type `BizSim Cases` with its own Start
+  capsule. It lists the DSH **workspace registry** rows that are run bundles,
+  joins them to the bounded host `/bizsim/cases` metadata, and opens a case with
+  `sessions.create({ workspaceId, agentPreset: 'lead' })` then
+  `uiWorkspace.openSession`. It never scans `runs/`; a new case directory must be
+  registered or opened once before it appears. The Start guide now shows both
+  `BizSim Cockpit` and `BizSim Cases` capsules. Live evidence:
+  [cases home](../../_backlog/_archive/research/evidence/2026-10-23-cockpit-cases-home/README.md).
 - **`conversation.view` `Decision`**: one entry `bizsim-decision`, order 20, a
   locale label (`决策`/`Decision`), and the full case. `Open full case` calls
   `ctx.uiConversation.binding(sessionId).activate('bizsim-decision')`.
@@ -82,7 +92,8 @@ Live evidence:
   is why the compact surface stays the glance.
 - The host route is a local dev read path and validates only a run bundle; it is
   not an authenticated multi-tenant API.
-- A root scan or a cases home is T-013, not this cockpit. A v8 run shows the
+- The cases home reads the DSH workspace registry; a new case directory must be
+  registered or opened once before it appears. No root scan. A v8 run shows the
   FINAL link and no readiness word.
 - A live screenshot probe needs a built Web client. Live E2E evidence
   (2026-10-23) covers 1280/390, dark, legacy, degraded, the 2s poll, and the
