@@ -26,7 +26,6 @@ window.__ModuleLoader__.load({
       'brief.call': '我的判断',
       'brief.crux': '关键点',
       'brief.ask': '你的决定',
-      'brief.open': '打开完整决策',
       'brief.final': 'FINAL',
       'brief.updated': '截至',
       'brief.recommended': '推荐',
@@ -81,7 +80,6 @@ window.__ModuleLoader__.load({
       'brief.call': 'The call',
       'brief.crux': 'The crux',
       'brief.ask': 'Your decision',
-      'brief.open': 'Open full case',
       'brief.final': 'FINAL',
       'brief.updated': 'As of',
       'brief.recommended': 'Recommended',
@@ -323,13 +321,7 @@ window.__ModuleLoader__.load({
           React.createElement(Paragraph, { style: TOKENS.muted },
             (ask.options || []).length + ' · ' + tr(t, 'brief.recommended') + ': ' + text(ask.recommended, tr(t, 'view.none'))),
           React.createElement('div', { style: Object.assign({}, TOKENS.muted, { fontSize: 11 }) }, tr(t, 'brief.answer'))),
-        React.createElement('div', { style: { display: 'flex', gap: 12, alignItems: 'center' } },
-          React.createElement('button', {
-            type: 'button',
-            onClick: props.onOpen,
-            style: Object.assign({}, TOKENS.accent, { background: 'none', border: 0, padding: 0, cursor: 'pointer', fontSize: 12 }),
-          }, tr(t, 'brief.open')),
-          React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') })),
+        React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') }),
       );
     }
 
@@ -450,21 +442,10 @@ window.__ModuleLoader__.load({
           }],
         });
       }, 'bizsim-cockpit: tab type');
-      var openView = function (sessionId) {
-        if (!ctx.uiConversation) return;
-        try {
-          ctx.uiConversation.binding(sessionId).activate(VIEW_ID);
-        } catch (error) {
-          // Navigation only; a missing binding leaves the sidebar usable.
-        }
-      };
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.right.pane.tab', function () {
           return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: ID }, function (props) {
-            return React.createElement(Brief, Object.assign({}, props, {
-              t: t,
-              onOpen: function () { openView(props.sessionId); },
-            }));
+            return React.createElement(Brief, Object.assign({}, props, { t: t }));
           });
         });
       }, 'bizsim-cockpit: tab body');
@@ -494,7 +475,7 @@ window.__ModuleLoader__.load({
     }
 
     exports.apply = apply;
-    exports.inject = ['slots', 'sessions', 'sidebarRightTabs', 'uiConversation', 'locale'];
+    exports.inject = ['slots', 'sessions', 'sidebarRightTabs', 'locale'];
     return module.exports;
   },
 });

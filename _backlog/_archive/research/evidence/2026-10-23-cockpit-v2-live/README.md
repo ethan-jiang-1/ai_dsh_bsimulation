@@ -28,7 +28,7 @@ Non-authoritative verification evidence for the archived C2 change
 | Truncated `DECISION.json` | pass: "The brief is not ready: Missing brief", no error page; recovered after restore | [`degraded-1280.png`](degraded-1280.png) |
 | 2s visible poll | pass: changed `call.recommendation` to `conditional_go` and re-rendered; both surfaces updated within ~4s, consistent with the ≤2s poll | [`liveness-1280.png`](liveness-1280.png) |
 | Console errors | pass: `[]` across the probe runs | logs quoted below |
-| `Open full case` CTA | **fail**: after clicking it while Chat was selected, the main pane stayed Chat; `activate` adds the view to the active set but does not select it. Bug card: [cockpit open-full-case CTA](../../../../bugs/2026-10-23-cockpit-open-full-case-cta.md) | [`cta-failure-1280.png`](cta-failure-1280.png); log lines below |
+| `Open full case` CTA | **failed at verification; fixed after**: clicking it while Chat was selected left the main pane on Chat; `activate` adds the view to the active set but does not select it. Fixed by removing the control (the `Decision` tab is the path); see Post-fix. Bug card: [cockpit open-full-case CTA](../../../bugs/2026-10-23-cockpit-open-full-case-cta.md) | [`cta-failure-1280.png`](cta-failure-1280.png); [`sidebar-1280-no-cta.png`](sidebar-1280-no-cta.png); log lines below |
 | Keyboard-only | **not proven**: Tab reached the `Decision` tab, but Enter did not activate the view in the CDP probe; a full keyboard-only pass was not completed | probe log below |
 | zh-CN live | **not run**: the shell reported `navigator.language: en-US`; `Emulation.setLocaleOverride` did not switch it and the dev profile has no locale setting. The client contract test now asserts the registered dictionaries (`决策简报` / `决策` vs `Decision brief` / `Decision`) | keyless test only |
 | `runs/sample-1` legacy | **not readable**: it has no `RUN_RECORD.md`; `isRunDir` requires it, so the projection route 404s. `sample-3` is the working legacy fixture. The C2 issue's `sample-1` acceptance is inconsistent with the cockpit spec's `state.json` + `RUN_RECORD.md` requirement | — |
@@ -50,6 +50,19 @@ The CTA failure is a real affordance defect, not a screenshot ambiguity: the
 click was dispatched on the sidebar button, the handler ran, and the selected
 view stayed Chat. The root cause and fix criteria are in the bug card.
 
+## Post-fix (2026-10-23)
+
+Change `2026-10-23-cockpit-cta-tab-only` removes the dead control; the visible
+`Decision` tab is now the only path to the full case. A post-fix live check
+showed no `Open full case` text in the sidebar, the `Decision` tab renders the
+view, and 0 console errors:
+
+- [`sidebar-1280-no-cta.png`](sidebar-1280-no-cta.png)
+- [`decision-1280-postfix.png`](decision-1280-postfix.png)
+
+BUG-1 is closed with the change. The pre-fix `cta-failure-1280.png` is kept as
+the failure record.
+
 ## Defects / gaps
 
 **Fixed during verification.** The `Decision` view first rendered "No workspace"
@@ -60,10 +73,9 @@ does not exist; the cwd is on the session-list summary
 archived C2 requirement already says the view reads the same store. Recorded as
 [BUG-2](../../../bugs/2026-10-23-cockpit-decision-view-no-workspace.md).
 
-1. **`Open full case` does not select the Decision view** — bug card
-   [2026-10-23-cockpit-open-full-case-cta](../../../../bugs/2026-10-23-cockpit-open-full-case-cta.md).
-   The C2 issue's own fallback applies if a public selection action is
-   unavailable.
+1. **`Open full case` did not select the Decision view — fixed.** The control
+   was removed by `2026-10-23-cockpit-cta-tab-only`; the `Decision` tab is the
+   path. Bug card: [2026-10-23-cockpit-open-full-case-cta](../../../bugs/2026-10-23-cockpit-open-full-case-cta.md).
 2. **Keyboard activation is not proven** — the tab is focusable, but Enter did
    not activate it in the probe. This may be a shell-owned tab behavior; do not
    claim a keyboard-only pass.
@@ -98,7 +110,8 @@ not committed. The sequence was:
 
 ## Do not claim
 
-- Do not claim the CTA switches the view; it does not.
+- The sidebar has no view-selection control; do not claim a one-click shortcut
+  from the Brief. The `Decision` tab is the path.
 - Do not claim a keyboard-only pass; only Tab reachability was observed.
 - Do not claim a live zh-CN screenshot; only the dictionary test.
 - Do not claim `runs/sample-1` is a readable legacy bundle.

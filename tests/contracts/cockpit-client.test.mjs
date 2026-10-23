@@ -36,21 +36,17 @@ test('the pack declares the client bundle and its package edges', () => {
 
 test('the client bundle registers the sidebar tab and the Decision view', () => {
   const exported = loadBundle();
-  assert.deepEqual(exported.inject, ['slots', 'sessions', 'sidebarRightTabs', 'uiConversation', 'locale']);
+  assert.deepEqual(exported.inject, ['slots', 'sessions', 'sidebarRightTabs', 'locale']);
+  const source = fs.readFileSync(BUNDLE, 'utf8');
+  assert.doesNotMatch(source, /Open full case|uiConversation|activate\(/, 'the sidebar must not promise a view selection it cannot perform');
   const types = [];
   const registrations = [];
-  const activated = [];
   let dictionaries = null;
   const ctx = {
     effect: (fn) => fn(),
     locale: {
       bind: () => (key) => (dictionaries && dictionaries.zh ? dictionaries.zh[key] : key),
       register: (_namespace, registered) => { dictionaries = registered; return () => {}; },
-    },
-    uiConversation: {
-      binding: (sessionId) => ({
-        activate: (viewId) => activated.push([sessionId, viewId]),
-      }),
     },
     sessions: {
       list: { getSnapshot: () => ({ byId: { 'session-1': { cwd: '/tmp/case' } } }) },
@@ -93,5 +89,7 @@ test('the bundle has one store, a 2s poll, no hex, no root scan, and no answer p
   assert.doesNotMatch(source, /\bruns\//, 'the client must not scan a runs root');
   assert.doesNotMatch(source, /method:\s*['"]POST/, 'the client must not write');
   assert.doesNotMatch(source, /ask_user_question/, 'the client must not answer HITL');
-  assert.match(source, /activate\(VIEW_ID\)/);
+  assert.match(source, /name: 'conversation\.view'/);
+  assert.match(source, /id: VIEW_ID/);
+  assert.doesNotMatch(source, /Open full case|uiConversation|activate\(/);
 });

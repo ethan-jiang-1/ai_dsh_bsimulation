@@ -1,7 +1,7 @@
 # BUG-1: Open full case leaves Chat selected
 
-> 严重级别: P2 | 发现: 2026-10-23 | 状态: 修就绪
-> 修复: none
+> 严重级别: P2 | 发现: 2026-10-23 | 状态: 已修 
+> 修复: 2026-10-23-cockpit-cta-tab-only
 
 ## 症状
 
@@ -9,9 +9,9 @@ In the C2 cockpit, the right-sidebar `Brief` has an `Open full case` button. Wit
 the session on Chat, clicking `Open full case` leaves Chat selected; the
 `Decision` conversation view is not shown. The `Decision` tab itself works when
 clicked directly. Live evidence:
-[`cta-failure-1280.png`](../_archive/research/evidence/2026-10-23-cockpit-v2-live/cta-failure-1280.png)
+[`cta-failure-1280.png`](../research/evidence/2026-10-23-cockpit-v2-live/cta-failure-1280.png)
 and the report
-[`2026-10-23-cockpit-v2-live`](../_archive/research/evidence/2026-10-23-cockpit-v2-live/README.md).
+[`2026-10-23-cockpit-v2-live`](../research/evidence/2026-10-23-cockpit-v2-live/README.md).
 
 ## 根因
 
@@ -52,5 +52,10 @@ satisfy the criteria. The `Decision` tab and the view itself already work.
 
 ## 修复关联
 
-- none yet. The fix needs a change (or an explicit decision to use the text-only
-  fallback with an updated cockpit requirement).
+- change: `2026-10-23-cockpit-cta-tab-only` (archived 2026-10-23). The dead
+  control was removed; the visible `Decision` tab is the only path. Live
+  post-fix check: no `Open full case` in the sidebar; the tab renders the view;
+  0 console errors. Evidence:
+  [`sidebar-1280-no-cta.png`](../research/evidence/2026-10-23-cockpit-v2-live/sidebar-1280-no-cta.png)
+  and
+  [`decision-1280-postfix.png`](../research/evidence/2026-10-23-cockpit-v2-live/decision-1280-postfix.png).

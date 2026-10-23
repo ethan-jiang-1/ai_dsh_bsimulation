@@ -81,7 +81,7 @@ The client SHALL register a `BizSim Cockpit` guide entry on the right-sidebar St
 
 ### Requirement: The client registers one Decision view
 
-The client SHALL register one `conversation.view` entry with a locale label and render the full decision case from the same store as the sidebar. Both surfaces SHALL render the same call, crux, and ask; one refresh SHALL update both; neither SHALL fetch its own copy. The view SHALL NOT write a run file, answer HITL, or scan `runs/`; `Open full case` SHALL activate the view through the public conversation binding.
+The client SHALL register one `conversation.view` entry with a locale label and render the full decision case from the same store as the sidebar. Both surfaces SHALL render the same call, crux, and ask; one refresh SHALL update both; neither SHALL fetch its own copy. The view SHALL NOT write a run file, answer HITL, or scan `runs/`. The sidebar SHALL NOT render a view-selection control; the `Decision` tab is the only selection path.
 
 #### Scenario: A view registers
 
@@ -95,8 +95,8 @@ The client SHALL register one `conversation.view` entry with a locale label and 
 
 #### Scenario: Open full case
 
-- **WHEN** the user picks `Open full case` in the sidebar
-- **THEN** the session binding's `activate('bizsim-decision')` selects the view
+- **WHEN** the sidebar renders the compact Brief
+- **THEN** it shows no view-selection control; the user selects the `Decision` tab
 
 #### Scenario: No answer control
 

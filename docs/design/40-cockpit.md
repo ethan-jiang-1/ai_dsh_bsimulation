@@ -68,10 +68,11 @@ client owner; no shell fork and no global DSH change.
 - A root scan or a cases home is T-013, not this cockpit. A v8 run shows the
   FINAL link and no readiness word.
 - A live screenshot probe needs a built Web client. Live E2E evidence
-  (2026-10-23) covers 1280/390, dark, legacy, degraded, and the 2s poll. The
-  `Open full case` CTA is a known P2 bug (it activates but does not select the
-  view); the `Decision` tab works. A live zh-CN screenshot and a keyboard-only
-  pass are not proven.
+  (2026-10-23) covers 1280/390, dark, legacy, degraded, the 2s poll, and the
+  post-fix sidebar. The sidebar has no view-selection control; the visible
+  `Decision` tab is the only path. The old `Open full case` button was removed
+  because `activate` does not select a view (BUG-1). A live zh-CN screenshot and
+  a keyboard-only pass are not proven.
 
 ## See also
 
@@ -80,4 +81,4 @@ client owner; no shell fork and no global DSH change.
 - [client-cockpit issue](../../_backlog/_archive/issues/2026-10-22-client-cockpit.md)
 - [C2 issue](../../_backlog/_archive/issues/2026-10-23-cockpit-projection-ui.md)
 - [Cockpit v2 live E2E evidence](../../_backlog/_archive/research/evidence/2026-10-23-cockpit-v2-live/README.md)
-- [Open full case CTA bug](../../_backlog/bugs/2026-10-23-cockpit-open-full-case-cta.md)
+- [Open full case CTA bug](../../_backlog/_archive/bugs/2026-10-23-cockpit-open-full-case-cta.md)

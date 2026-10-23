@@ -8,8 +8,8 @@ adds the view to the session's active set but does not select the shell's
 current view; the main pane stays Chat. The visible `Decision` tab works.
 A control that promises a switch and does nothing is worse UX than no control.
 Evidence:
-[`2026-10-23-cockpit-v2-live`](../../../_backlog/_archive/research/evidence/2026-10-23-cockpit-v2-live/README.md)
-and [BUG-1](../../../_backlog/bugs/2026-10-23-cockpit-open-full-case-cta.md).
+[`2026-10-23-cockpit-v2-live`](../../../../_backlog/_archive/research/evidence/2026-10-23-cockpit-v2-live/README.md)
+and [BUG-1](../../../../_backlog/_archive/bugs/2026-10-23-cockpit-open-full-case-cta.md).
 
 ## What Changes
 
