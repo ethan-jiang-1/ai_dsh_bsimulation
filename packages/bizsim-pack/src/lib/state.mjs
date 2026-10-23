@@ -58,6 +58,7 @@ export function newState({ runId, runType, bpSha256, createdWith = 'unknown', no
     run_id: runId,
     run_type: runType,
     run_schema_version: RUN_SCHEMA_VERSION,
+    basis_digest_version: 2,
     created_with: createdWith,
     phase: 'intake',
     status: 'draft_by_agent',
@@ -126,6 +127,9 @@ export function validateState(state) {
   if (!/^[a-f0-9]{64}$/.test(state.bp_sha256)) throw new Error('bp_sha256 must be 64 hex');
   if (state.basis_digest !== null && !/^[a-f0-9]{64}$/.test(state.basis_digest)) {
     throw new Error('basis_digest must be null or 64 hex');
+  }
+  if ('basis_digest_version' in state && ![1, 2].includes(state.basis_digest_version)) {
+    throw new Error('basis_digest_version must be 1 or 2');
   }
   for (const key of ['active_decision', 'active_candidate', 'session_id']) {
     if (state[key] !== null && typeof state[key] !== 'string') {

@@ -30,6 +30,18 @@ test('new state starts at intake with revision 0', () => {
   assert.equal(state.revision, 0);
   assert.equal(state.active_decision, null);
   assert.equal(state.session_id, null);
+  assert.equal(state.basis_digest_version, 2);
+});
+
+test('validateState accepts digest versions 1 and 2 and rejects others', () => {
+  const state = newState({ runId: 'r1', runType: 'quick_review', bpSha256: 'f'.repeat(64) });
+  assert.equal(validateState({ ...state, basis_digest_version: 1 }), true);
+  assert.equal(validateState({ ...state, basis_digest_version: 2 }), true);
+  const { basis_digest_version, ...legacy } = state;
+  assert.ok(basis_digest_version);
+  assert.equal(validateState(legacy), true, 'an absent field is legacy version 1');
+  assert.throws(() => validateState({ ...state, basis_digest_version: 3 }), /basis_digest_version/);
+  assert.throws(() => validateState({ ...state, basis_digest_version: '2' }), /basis_digest_version/);
 });
 
 test('CURRENT is derived from state', () => {

@@ -121,6 +121,7 @@ the table.
   "run_id": "string",
   "run_type": "quick_review | stress_test | decision_review",
   "run_schema_version": "8 | later",
+  "basis_digest_version": "1 | 2 (absent = 1)",
   "created_with": "dsh-bizsim-pack@0.1.0",
   "phase": "intake",
   "status": "draft_by_agent | human_review_needed | accepted_working_view | blocked | superseded",
@@ -237,6 +238,7 @@ init slug.
   closed run rejects new decisions.
 - Agent never hand-edits `state.json`.
 - `advance -> simulated` computes `basis_digest` from `basis/BASIS.md` + `basis/basis.json` (+ `basis/sources.json` when present); later material changes require a rerun.
+- New runs write `basis_digest_version: 2`; v2 locates the `readiness` column by the `## Sources` header and canonicalizes that cell, so a readiness-only promotion does not move the digest. A state without the field is version 1 and keeps the legacy positional digest, so historical authorized digests do not change.
 - Trace artifacts (`FEEDBACK.md`, `logs/checks.md`, `TRACE.md`) and their owners: [70-feedback-and-traces](70-feedback-and-traces.md).
 
 ## See also

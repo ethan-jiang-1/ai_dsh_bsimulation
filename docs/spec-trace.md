@@ -87,7 +87,7 @@ is required.
 | simulation-basis | Every Basis source has an id and a ledger | `tests/lib/sources.test.mjs` :: a valid source ledger, coverage, and Basis refs pass the sources gate |
 | simulation-basis | Source readiness and sensitivity are declared | `tests/lib/sources.test.mjs` :: a secret source fails the gate |
 | simulation-basis | Basis rows resolve source ids | `tests/lib/sources.test.mjs` :: an unknown source_ref fails and names the row |
-| simulation-basis | The Basis digest covers the source ledger | `tests/lib/sources.test.mjs` :: the Basis digest includes the source ledger |
+| simulation-basis | The Basis digest covers the source ledger | `tests/lib/sources.test.mjs` :: a v2 digest ignores a readiness-only flip on a 7-column Sources table |
 | simulation-basis | Basis constraints cite the H0 frame | `tests/lib/frame-binding.test.mjs` :: a constraint and a preference resolve to the H0 frame |
 
 The sole-writer row proves a **detectable inconsistent edit**, not authorship: a
