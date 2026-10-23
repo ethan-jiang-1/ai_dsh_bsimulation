@@ -143,8 +143,9 @@ a new phase model, a second runtime.
   3. *`MAP.md` is a new derived file and a new CLI command with no measured
      need.* Resolved: use the static, test-checked run `README.md`; reopen a
      generated map only through T-014.
-- **Reported checks:** `pnpm test` 281/281 pass; `pnpm verify` 9/9 gates pass.
-  These prove the current tree, not the proposed change.
+- **Reported checks:** at review, `pnpm test` 281/281 and `pnpm verify` 9/9.
+  After A1/A2 landed, the keyless suite is 300/300 and `pnpm verify` is 9/9;
+  these prove the landed tree, not a model behavior.
 
 ## Terms
 
@@ -1012,8 +1013,8 @@ without the compass/skill route. Both are required for the issue's outcome.
   excludes panel/PEV/candidates; a hollow/blank artifact still fails its
   content gate; v7 keeps the 19-file set.
 - Tests cover the compass, resolver, AGENTS budget, reference table, README map,
-  v7 shim/legacy, v8 on-demand set, ledgers, and the test fixtures;
-  `pnpm verify`, `pnpm test` (281), and `pnpm openspec:check` pass.
+  v7 shim/legacy, v8 on-demand set, and the fixtures; `pnpm verify`,
+  `pnpm test` (300 and growing), and `pnpm openspec:check` pass.
 - A fresh-agent probe is run and its injected chain/read set recorded; no model
   behavior is claimed from a static check.
 
@@ -1090,6 +1091,14 @@ This issue is `已完备` when:
   with init/gate/schema behavior; the router can be probed before the artifact
   set changes. The split is not by file or layer.
 - landing_order: 1/2 (entry + skills first)
+
+## Trigger scan (2026-10-23)
+
+At the A1/A2 closeout: T-004 remains active (no fresh real BP run); T-012 and
+T-014 did not fire; T-013 did not fire (no cockpit home); **T-015 fired** because
+the clean fresh-case e2e probe could not render the preset chip. T-001, T-003,
+T-005–T-011 have no trigger evidence in this program. The B change's closeout
+printed the same active-trigger list; its only relevant deferred item is T-013.
 
 ## 落地关联
 
