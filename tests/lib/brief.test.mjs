@@ -10,6 +10,7 @@ import {
   readBrief,
   readRegion,
   regionDigest,
+  renderBriefText,
   validateBrief,
   writeBrief,
 } from '../../packages/bizsim-pack/src/lib/brief.mjs';
@@ -231,3 +232,39 @@ test('a hollow FINAL with no region fails the brief gate', () => {
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /no marked decision-brief region|placeholder/);
 });
+
+test('a legacy row shape renders its text, never undefined', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  const legacy = sampleBrief(runDir);
+  legacy.against = {
+    dissent: [{ lens: 'finance', dissent: 'the cut is not the value lever' }],
+    red_team: [{ id: 'KT-1', source: 'work/red-team.md', criterion: 'backlog is unexecutable' }],
+  };
+  legacy.change = [{
+    variable: 'headcount envelope',
+    unit: 'person',
+    period: '2026',
+    effect: 'bound the irreversible action',
+    effect_kind: 'level',
+    threshold: 'no tranche before B-035 gates pass',
+  }];
+  const block = renderBriefText(legacy, 'test-digest');
+  assert.doesNotMatch(block, /\bundefined\b/);
+  assert.match(block, /the cut is not the value lever/);
+  assert.match(block, /backlog is unexecutable/);
+  assert.match(block, /not stated/);
+});
+
+test('writeBrief refuses a render that would publish undefined', () => {
+  const runDir = assessedRun();
+  ensureBrief(runDir);
+  const before = fs.readFileSync(path.join(runDir, 'assessment/ASSESSMENT.md'), 'utf8');
+  const bad = sampleBrief(runDir);
+  bad.call.owner = 'undefined';
+  writeBriefFile(runDir, bad);
+  const result = writeBrief(runDir);
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /undefined/);
+  assert.equal(fs.readFileSync(path.join(runDir, 'assessment/ASSESSMENT.md'), 'utf8'), before);
+});
+

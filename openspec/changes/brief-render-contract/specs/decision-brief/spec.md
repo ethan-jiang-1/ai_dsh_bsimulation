@@ -8,9 +8,9 @@ The renderer SHALL render `against.dissent` from `claim` and
 `what_would_resolve` (or `resolved_by`), `against.red_team` from
 `failure_mode` and `kill_criterion`, and `change` from `current` and `source`
 (or `reason`). It SHALL accept `dissent` as the claim and `criterion` as
-red-team text for older briefs, and render `(not stated)` rather than
-`undefined`. `bsim brief --write` SHALL refuse a region containing
-`undefined` or `[object Object]` and write no file.
+red-team text for older briefs, and render `(not stated)` rather than a template
+`undefined`. `bsim brief --write` SHALL refuse a region whose rendered field
+value is `undefined` or `[object Object]` and write no file.
 
 #### Scenario: A legacy row shape renders
 

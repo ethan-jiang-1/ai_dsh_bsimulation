@@ -68,7 +68,12 @@ with their own presets.
 A v9 case authors `assessment/DECISION.json` as the only brief. The blocks are
 `call`, `criteria`, `crux`, `change`, `against`, `gaps`, `instrument`, `ask`,
 and `provenance`; the `brief` gate and the `decision-brief` spec own the fields.
-Write it in `synthesize` before the reviewed advance, then
+Each rendered row names its fields: `against.dissent[]` uses `lens`, `claim`,
+and `what_would_resolve` (or `resolved_by`); `against.red_team[]` uses
+`failure_mode` and `kill_criterion`; `change[]` uses `current` and `source` (or
+`reason`). An older brief may use `dissent` / `criterion` and omit `current`;
+the renderer prints `(not stated)`, and `--write` refuses a template
+`undefined`. Write it in `synthesize` before the reviewed advance, then
 `./bin/bsim brief <this-dir> --write`. That replaces only the marked
 `## Decision brief` region in ASSESSMENT (and FINAL when present) and records the
 digest. After H2, re-render once before `check --gate brief` and `--gate final`:

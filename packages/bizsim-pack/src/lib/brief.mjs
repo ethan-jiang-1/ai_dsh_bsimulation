@@ -409,13 +409,25 @@ function renderCrux(brief) {
 }
 
 function renderChange(brief) {
-  const rows = array(brief.change).map((item) => `| ${item.variable} | ${item.current} | ${item.threshold || 'not computed'} | ${item.effect} | ${item.unit} | ${item.period} | ${item.source || item.reason || 'n/a'} |`);
+  const rows = array(brief.change).map((item) => {
+    const current = item.current ?? item.baseline ?? 'not stated';
+    const source = text(item.source) || array(item.refs).join(', ') || text(item.reason) || 'not stated';
+    return `| ${item.variable} | ${current} | ${item.threshold || 'not computed'} | ${item.effect} | ${item.unit} | ${item.period} | ${source} |`;
+  });
   return ['| variable | current | threshold | effect | unit | period | source |', '|---|---|---|---|---|---|---|', ...rows].join('\n');
 }
 
 function renderAgainst(brief) {
-  const dissent = array(brief.against?.dissent).map((item) => `- dissent ${item.lens}: ${item.claim} — resolve: ${item.what_would_resolve || item.resolved_by || 'not stated'}`);
-  const red = array(brief.against?.red_team).map((item) => `- red team: ${item.failure_mode} — kill: ${item.kill_criterion}`);
+  const dissent = array(brief.against?.dissent).map((item) => {
+    const claim = text(item.claim) || text(item.dissent) || '(not provided)';
+    const resolve = text(item.what_would_resolve) || text(item.resolved_by) || '(not stated)';
+    return `- dissent ${text(item.lens) || '(unnamed lens)'}: ${claim} — resolve: ${resolve}`;
+  });
+  const red = array(brief.against?.red_team).map((item) => {
+    const failure = text(item.failure_mode) || text(item.criterion) || '(not named)';
+    const kill = text(item.kill_criterion) || text(item.criterion) || '(not stated)';
+    return `- red team: ${failure} — kill: ${kill}`;
+  });
   return [...dissent, ...red].join('\n') || '- none recorded';
 }
 
@@ -516,6 +528,12 @@ export function writeBrief(runDir) {
   if (validation.errors.length > 0) return { ok: false, errors: validation.errors };
   const digest = briefDigest(runDir, brief);
   const block = renderBriefText(brief, digest);
+  if (/(?::|\|)\s*undefined(?:\s*[—|]|\s*$)/m.test(block) || block.includes('[object Object]')) {
+    return {
+      ok: false,
+      errors: ['rendered brief contains undefined or [object Object]; name against.dissent[].claim, against.red_team[].failure_mode/kill_criterion, and change[].current/source'],
+    };
+  }
   const targets = [assessmentPath(runDir)];
   if (fs.existsSync(finalPath(runDir))) targets.push(finalPath(runDir));
   const writes = [];

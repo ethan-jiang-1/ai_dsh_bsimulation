@@ -30,7 +30,12 @@ conclusion` citation must be a settled D-ID.
 For a v9 case (`run_schema_version: 9`), before the reviewed advance:
 
 1. Write `assessment/DECISION.json` with `call`, `criteria`, `crux`, `change`,
-   `against`, `gaps`, `instrument`, `ask`, and `provenance`. Every number
+   `against`, `gaps`, `instrument`, `ask`, and `provenance`. Name the row
+   fields: `against.dissent[]` uses `lens` + `claim` + `what_would_resolve`
+   (or `resolved_by`); `against.red_team[]` uses `failure_mode` +
+   `kill_criterion`; `change[]` uses `current` + `source` (or `reason`). An
+   older shape (`dissent`, `criterion`, no `current`) renders with `(not
+   stated)`; `--write` refuses a template `undefined`. Every number
    carries a unit and a period; every computed number a formula and inputs; an
    evidence route is not the candidate decision. The `brief` gate names a
    missing or placeholder field.
