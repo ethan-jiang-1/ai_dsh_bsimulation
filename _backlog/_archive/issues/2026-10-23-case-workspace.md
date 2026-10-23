@@ -474,7 +474,7 @@ This issue is `已完备` when:
 
 ## 落地关联
 
-- change: `2026-10-23-case-workspace-view` (archived 2026-10-23); the cover is
+- change: `2026-10-23-case-workspace-view` (archived 2026-10-23)
   delivered by `2026-10-23-agent-navigation` (archived 2026-10-23)
 
 ## References

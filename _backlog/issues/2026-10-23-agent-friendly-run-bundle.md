@@ -331,7 +331,7 @@ cost this issue targets. The static `README.md` case map is the fix; a generated
   no step that fills the field.
 
 The workspace view and the question source are shared with
-[the case workspace issue](2026-10-23-case-workspace.md); this issue owns the
+[the case workspace issue](../_archive/issues/2026-10-23-case-workspace.md); this issue owns the
 compass fields and the question parse, and that issue owns the workspace view.
 
 ### P7 — Manual drift is intentional, but the file list is incomplete
@@ -1101,7 +1101,7 @@ This issue is `已完备` when:
 
 ## References
 
-- [Case workspace issue](2026-10-23-case-workspace.md) — the unit this carrier
+- [Case workspace issue](../_archive/issues/2026-10-23-case-workspace.md) — the unit this carrier
   serves; D33 naming; the workspace view and the question column.
 - [Cockpit projection card](2026-10-23-cockpit-projection-ui.md) — the UI unit
   and its no-root-scan contract; the workspace home is T-013.
