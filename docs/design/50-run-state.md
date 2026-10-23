@@ -120,7 +120,7 @@ the table.
 {
   "run_id": "string",
   "run_type": "quick_review | stress_test | decision_review",
-  "run_schema_version": "7 | later",
+  "run_schema_version": "8 | later",
   "created_with": "dsh-bizsim-pack@0.1.0",
   "phase": "intake",
   "status": "draft_by_agent | human_review_needed | accepted_working_view | blocked | superseded",
@@ -187,6 +187,12 @@ A v3+ run also needs the H0 `frame_run confirm`, the `basis_authorize approve`
 with the current digest, and the H1 `review_route`; a legacy run skips the new
 gates. `candidates` is `decision_review`-only; `review_route: stop` stays at
 `reviewed`.
+
+For v8+, `init` creates L0, the intake `frame/GOAL.md`, the run-wide ledgers, and
+the scaffolds; a later-phase real artifact is written by the phase skill, not at
+init. `structure` requires the current phase's set (with `quick_review` /
+long-run exceptions) and keeps its state/record/freeze/FINAL checks. A v7 run
+keeps the old 19-file list; there is no migration.
 
 ## Run record, list, and legacy
 

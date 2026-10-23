@@ -8,7 +8,7 @@ import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { describeManualDrift, manualDrift } from '../../packages/bizsim-pack/src/lib/manual.mjs';
 import { mutateState, readState, writeCurrent } from '../../packages/bizsim-pack/src/lib/state.mjs';
-import { BP as bp, freshRun as makeRun, writeAssessment, writeBasis, writePevLane } from '../helpers/run.mjs';
+import { BP as bp, freshRun as makeRun, writeAssessment, writeBasis, writePevLane, writeScenarios } from '../helpers/run.mjs';
 
 function freshRun(type = 'stress_test') {
   return makeRun({ type });
@@ -28,14 +28,14 @@ test('init creates a structurally valid run', () => {
   assert.equal(fs.existsSync(path.join(runDir, 'work/market.md')), false);
 });
 
-test('blank basis and assessment templates fail their gates', () => {
+test('missing basis and assessment artifacts fail their gates', () => {
   const runDir = freshRun();
   const basis = runGate(runDir, 'basis');
   const assessment = runGate(runDir, 'assessment');
-  assert.equal(basis.ok, false, 'an untouched Basis scaffold must not pass');
-  assert.match(basis.errors.join('; '), /source_ref|B-\* row/i);
-  assert.equal(assessment.ok, false, 'an untouched assessment scaffold must not pass');
-  assert.match(assessment.errors.join('; '), /claim|D-\* row/i);
+  assert.equal(basis.ok, false, 'a v8 intake must not carry a Basis artifact');
+  assert.match(basis.errors.join('; '), /missing basis\/BASIS\.md/i);
+  assert.equal(assessment.ok, false, 'a v8 intake must not carry an assessment artifact');
+  assert.match(assessment.errors.join('; '), /missing assessment\/ASSESSMENT\.md/i);
 });
 
 test('a filled Basis and a real D-* claim pass their gates', () => {
@@ -270,7 +270,10 @@ test('decision_review at candidates needs a candidate PEV-C lane', () => {
 
 
 test('structure gate rejects a Basis changed after freeze', () => {
-  const runDir = freshRun();
+  const runDir = freshRun('quick_review');
+  writeBasis(runDir);
+  writeScenarios(runDir);
+  writeAssessment(runDir);
   const digest = basisDigest(runDir);
   mutateState(runDir, (state) => {
     state.phase = 'simulated';
@@ -285,7 +288,10 @@ test('structure gate rejects a Basis changed after freeze', () => {
 });
 
 test('structure gate rejects a missing basis_digest after simulated', () => {
-  const runDir = freshRun();
+  const runDir = freshRun('quick_review');
+  writeBasis(runDir);
+  writeScenarios(runDir);
+  writeAssessment(runDir);
   mutateState(runDir, (state) => {
     state.phase = 'simulated';
     state.basis_digest = null;

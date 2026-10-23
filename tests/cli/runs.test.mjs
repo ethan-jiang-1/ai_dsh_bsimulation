@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { BP, bsim } from '../helpers/run.mjs';
+import { BP, bsim, writeAssessment, writeBasis, writePanel, writeScenarios } from '../helpers/run.mjs';
 
 function root() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-runs-'));
@@ -17,6 +17,10 @@ function initBundle(directory, name) {
 }
 
 function makeLegacy(runDir) {
+  writeBasis(runDir);
+  writeScenarios(runDir);
+  writeAssessment(runDir);
+  writePanel(runDir);
   const file = path.join(runDir, 'state.json');
   const state = JSON.parse(fs.readFileSync(file, 'utf8'));
   delete state.run_schema_version;
@@ -50,7 +54,7 @@ test('list shows every run without selecting a latest', () => {
   assert.equal(rows.length, 2);
   assert.deepEqual(rows.map((row) => row.run_id), ['a', 'b']);
   assert.equal(rows.some((row) => 'latest' in row), false);
-  assert.equal(rows[0].run_schema_version, 7);
+  assert.equal(rows[0].run_schema_version, 8);
 });
 
 test('index is derived and never writes state', () => {
@@ -153,6 +157,7 @@ test('a legacy run is marked and the record gate reports LEGACY, not PASS', () =
 test('digest prints the current Basis digest without writing state', () => {
   const directory = root();
   const a = initBundle(directory, 'a');
+  writeBasis(a);
   const before = fs.readFileSync(path.join(a, 'state.json'), 'utf8');
   const result = bsim(['digest', a]);
   assert.equal(result.status, 0, result.stderr);

@@ -11,6 +11,11 @@ pnpm bsim init runs/case-example --bp tests/fixtures/bp/sample.md --type stress_
 pnpm bsim status runs/case-example
 ```
 
+A v8 init contains L0, the intake frame, the run-wide ledgers, and scaffolds; the
+Basis, scenarios, assessment, and panel artifacts are written by the phase skill
+when the phase starts. `structure` checks the current phase's set; v7 runs keep
+the old list.
+
 Open the dev Web GUI on a non-3080 port, choose the `runs/case-example` workspace, and
 select `BizSim Lead`. The Lead reads the injected `AGENTS.md` and `CURRENT.md`,
 then loads the entry skill that `CURRENT.md` names; `state.json` is for machine

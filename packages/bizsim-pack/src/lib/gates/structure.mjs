@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { exists, has, read } from '../md.mjs';
 import { basisDigest } from '../digest.mjs';
@@ -5,37 +6,92 @@ import { hasDecisionTypeAt } from '../ledger.mjs';
 import { readState, sha256 } from '../state.mjs';
 import { checkRecord } from './record.mjs';
 
+const LEGACY_REQUIRED = [
+  'state.json',
+  'RUN.md',
+  'AGENTS.md',
+  'NODES.md',
+  'method-library.md',
+  'question-patterns.md',
+  'bin/bsim',
+  'CURRENT.md',
+  'input/BP.md',
+  'basis/BASIS.md',
+  'scenarios/SCENARIOS.md',
+  'assessment/ASSESSMENT.md',
+  'assessment/DECISIONS.md',
+  'decisions/DECISIONS.md',
+  'human/FEEDBACK.md',
+  'logs/checks.md',
+  'journal.md',
+  'panel/RUBRIC.md',
+  'panel/brief.md',
+];
+
+const V8_BASE = [
+  'state.json',
+  'RUN.md',
+  'RUN_RECORD.md',
+  'AGENTS.md',
+  'README.md',
+  'CURRENT.md',
+  'input/BP.md',
+  'frame/GOAL.md',
+  'bin/bsim',
+  'logs/checks.md',
+  'reference/PHASES.md',
+  'decisions/DECISIONS.md',
+  'human/FEEDBACK.md',
+  'journal.md',
+];
+
+const PHASE_ORDER = ['intake', 'framed', 'basis', 'simulated', 'reviewed', 'candidates', 'validated', 'closed'];
+const LONG_RUNS = ['stress_test', 'decision_review'];
+
+function hasIteration(dir) {
+  if (!fs.existsSync(dir)) return false;
+  return fs.readdirSync(dir).some((name) => /^iter-\d+$/.test(name));
+}
+
+function v8Required(state) {
+  const required = [...V8_BASE];
+  const index = PHASE_ORDER.indexOf(state.phase);
+  if (index >= PHASE_ORDER.indexOf('basis')) {
+    required.push('basis/BASIS.md', 'basis/basis.json', 'basis/sources.json');
+  }
+  if (index >= PHASE_ORDER.indexOf('simulated')) {
+    required.push(
+      'scenarios/SCENARIOS.md',
+      'scenarios/model.json',
+      'assessment/ASSESSMENT.md',
+      'assessment/DECISIONS.md',
+    );
+    if (LONG_RUNS.includes(state.run_type)) {
+      required.push('panel/RUBRIC.md', 'panel/brief.md', 'panel/verdicts');
+    }
+  }
+  if (index >= PHASE_ORDER.indexOf('candidates') && state.active_candidate) {
+    required.push(`candidates/${state.active_candidate}/PLAN.md`);
+  }
+  if (index >= PHASE_ORDER.indexOf('validated') && state.active_candidate) {
+    required.push(`candidates/${state.active_candidate}/pev/c`);
+  }
+  if (state.phase === 'closed') required.push('deliverables/FINAL.md');
+  return required;
+}
+
 export function checkStructure(runDir) {
   const errors = [];
-  const required = [
-    'state.json',
-    'RUN.md',
-    'AGENTS.md',
-    'NODES.md',
-    'method-library.md',
-    'question-patterns.md',
-    'bin/bsim',
-    'CURRENT.md',
-    'input/BP.md',
-    'basis/BASIS.md',
-    'scenarios/SCENARIOS.md',
-    'assessment/ASSESSMENT.md',
-    'assessment/DECISIONS.md',
-    'decisions/DECISIONS.md',
-    'human/FEEDBACK.md',
-    'logs/checks.md',
-    'journal.md',
-    'panel/RUBRIC.md',
-    'panel/brief.md',
-  ];
-  for (const rel of required) {
-    if (!exists(path.join(runDir, rel))) errors.push(`missing ${rel}`);
-  }
   let state = null;
   try {
     state = readState(runDir);
   } catch (error) {
     errors.push(`state: ${error.message}`);
+  }
+  const v8 = Boolean(state && Number.isInteger(state.run_schema_version) && state.run_schema_version >= 8);
+  const required = v8 ? v8Required(state) : LEGACY_REQUIRED;
+  for (const rel of required) {
+    if (!exists(path.join(runDir, rel))) errors.push(`missing ${rel}`);
   }
   if (state) {
     if (Number.isInteger(state.run_schema_version)) {
@@ -44,6 +100,9 @@ export function checkStructure(runDir) {
       if (state.run_schema_version >= 3 && !exists(path.join(runDir, 'frame/GOAL.md'))) {
         errors.push('missing frame/GOAL.md');
       }
+    }
+    if (v8 && LONG_RUNS.includes(state.run_type) && PHASE_ORDER.indexOf(state.phase) >= PHASE_ORDER.indexOf('simulated')) {
+      if (!hasIteration(path.join(runDir, 'pev/a'))) errors.push('missing pev/a/iter-<n> for a long run');
     }
     const bp = path.join(runDir, 'input/BP.md');
     if (exists(bp)) {

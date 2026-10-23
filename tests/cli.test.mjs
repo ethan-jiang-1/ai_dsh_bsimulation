@@ -122,6 +122,7 @@ test('FINAL without a candidate_disposition row still cannot close', () => {
 
 test('a hand-edited state.json is caught by the structure gate', () => {
   const runDir = tempRun();
+  seedReviewed(runDir);
   const before = fs.readFileSync(path.join(runDir, 'state.json'), 'utf8');
   const state = JSON.parse(before);
   state.phase = 'simulated';
@@ -382,7 +383,6 @@ test('a failed check on a missing run leaves no directory', () => {
 test('a gate that hits an fs error is a FAIL with an audit row', () => {
   const runDir = tempRun();
   const basis = path.join(runDir, 'basis/BASIS.md');
-  fs.rmSync(basis);
   fs.mkdirSync(basis);
   const result = bsim(['check', runDir, '--gate', 'basis']);
   assert.equal(result.status, 1);

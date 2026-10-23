@@ -4,10 +4,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runGate, runGates, phaseGates } from '../../packages/bizsim-pack/src/lib/check.mjs';
-import { freshRun } from '../helpers/run.mjs';
+import { freshRun, writeAssessment, writeBasis, writePanel, writeScenarios } from '../helpers/run.mjs';
 
 /** Turn an initialized run into a pre-version legacy bundle. */
 function makeLegacy(runDir) {
+  writeBasis(runDir);
+  writeScenarios(runDir);
+  writeAssessment(runDir);
+  writePanel(runDir);
   const file = path.join(runDir, 'state.json');
   const state = JSON.parse(fs.readFileSync(file, 'utf8'));
   delete state.run_schema_version;
@@ -19,11 +23,11 @@ function makeLegacy(runDir) {
 test('init writes a matching identity record and a versioned state', () => {
   const runDir = freshRun({ type: 'quick_review' });
   const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
-  assert.equal(state.run_schema_version, 7);
+  assert.equal(state.run_schema_version, 8);
   assert.match(state.created_with, /^dsh-bizsim-pack@/);
   const record = fs.readFileSync(path.join(runDir, 'RUN_RECORD.md'), 'utf8');
   assert.match(record, /\| run_id \| run \|/);
-  assert.match(record, /\| run_schema_version \| 7 \|/);
+  assert.match(record, /\| run_schema_version \| 8 \|/);
   assert.match(record, /\| bp_sha256 \| [a-f0-9]{64} \|/);
   assert.equal(runGate(runDir, 'record').ok, true);
   assert.equal(runGate(runDir, 'structure').ok, true);

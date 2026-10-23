@@ -22,23 +22,11 @@ export function checkWorkspace(root) {
     'reference/method-library.md',
     'reference/question-patterns.md',
     'input/BP.md',
-    'basis/BASIS.md',
-    'basis/basis.json',
-    'basis/sources.json',
-    'scenarios/SCENARIOS.md',
-    'scenarios/model.json',
-    'research/RESEARCH_PLAN.md',
-    'research/plan.json',
-    'research/RESULTS.md',
-    'research/results.json',
-    'assessment/ASSESSMENT.md',
-    'assessment/DECISIONS.md',
     'decisions/DECISIONS.md',
     'logs/checks.md',
     'journal.md',
     'human/FEEDBACK.md',
-    'panel/RUBRIC.md',
-    'panel/brief.md',
+    'human/ANSWERS.example.json',
     'panel/verdict.template.json',
     'pev/a/PLAN.template.md',
     'pev/a/EXECUTE.template.md',
@@ -46,8 +34,31 @@ export function checkWorkspace(root) {
     'pev/a/DISPOSITION.template.md',
     'candidates/CANDIDATE.template.md',
     'deliverables/FINAL.template.md',
+    'work/market.template.md',
+    'work/finance.template.md',
+    'work/ops.template.md',
+    'work/red-team.template.md',
   ];
   for (const rel of required) if (!exists(path.join(tpl, rel))) errors.push(`missing run template ${rel}`);
+  // A v8 template must not pre-create a later-phase real artifact. These are
+  // created by the phase skill, not by init.
+  for (const rel of [
+    'basis/BASIS.md',
+    'basis/basis.json',
+    'basis/sources.json',
+    'scenarios/SCENARIOS.md',
+    'scenarios/model.json',
+    'assessment/ASSESSMENT.md',
+    'assessment/DECISIONS.md',
+    'panel/RUBRIC.md',
+    'panel/brief.md',
+    'research/RESEARCH_PLAN.md',
+    'research/plan.json',
+    'research/RESULTS.md',
+    'research/results.json',
+  ]) {
+    if (exists(path.join(tpl, rel))) errors.push(`run template must not pre-create ${rel}`);
+  }
   if (exists(path.join(tpl, 'deliverables/FINAL.md'))) errors.push('run template must not contain FINAL.md');
   return { ok: errors.length === 0, errors };
 }

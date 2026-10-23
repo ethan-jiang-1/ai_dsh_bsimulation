@@ -71,6 +71,8 @@ function writtenVerdict(overrides = {}) {
 }
 
 function writePanel(runDir, verdicts) {
+  fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'panel/RUBRIC.md'), '# Panel rubric\n', 'utf8');
   fs.writeFileSync(path.join(runDir, 'panel/PANEL.md'), '# PANEL\n', 'utf8');
   ['cfo', 'cmo', 'ops'].forEach((lens, index) => {
     fs.writeFileSync(path.join(runDir, `panel/verdicts/${lens}.json`), JSON.stringify(verdicts[index]), 'utf8');
@@ -153,12 +155,13 @@ test('panel gate fails when the rubric is removed', () => {
   assert.match(result.errors.join('; '), /panel\/RUBRIC\.md/);
 });
 
-test('panel gate rejects the untouched scaffold brief', () => {
+test('panel gate rejects an unfilled brief', () => {
   const runDir = freshRun();
   writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()]);
+  fs.writeFileSync(path.join(runDir, 'panel/brief.md'), '# Panel brief\n\n- Run: \n', 'utf8');
   const scaffold = runGate(runDir, 'panel');
   assert.equal(scaffold.ok, false, 'a brief nobody filled must not pass');
-  assert.match(scaffold.errors.join('; '), /brief\.md.*Run/);
+  assert.match(scaffold.errors.join('; '), /unfilled field|no labeled fields/);
 
   writeFilledBrief(runDir);
   const filled = runGate(runDir, 'panel');
@@ -221,6 +224,7 @@ test('basis gate names every structural hole', () => {
   assert.match(badRow.errors.join('; '), /X-9 has no source_ref/);
 
   // basis.json missing, then unparseable.
+  fs.writeFileSync(path.join(runDir, 'basis/basis.json'), '{}\n', 'utf8');
   fs.rmSync(path.join(runDir, 'basis/basis.json'));
   const noJson = runGate(runDir, 'basis');
   assert.equal(noJson.ok, false);
@@ -268,6 +272,7 @@ test('scenario gate names a missing tree, matrix, or column set', () => {
 test('assessment gate fails when the decision register is gone', () => {
   const runDir = freshRun();
   fs.writeFileSync(path.join(runDir, 'assessment/ASSESSMENT.md'), '# Assessment\n\n## Core conclusion\n\nx\n\n## Human decisions needed\n\ny\n', 'utf8');
+  fs.writeFileSync(path.join(runDir, 'assessment/DECISIONS.md'), '# Decision register\n', 'utf8');
   fs.rmSync(path.join(runDir, 'assessment/DECISIONS.md'));
   const result = runGate(runDir, 'assessment');
   assert.equal(result.ok, false);

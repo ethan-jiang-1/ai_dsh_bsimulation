@@ -19,6 +19,7 @@ export function freshRun({ type = 'quick_review' } = {}) {
 }
 
 export function writeBasis(runDir, rows = [defaultBasisRow()]) {
+  fs.mkdirSync(path.join(runDir, 'basis'), { recursive: true });
   const bpSha = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')).bp_sha256;
   const header = [
     '| basis_id | role | source_ref | value_kind | value | unit | time_scope | materiality | use_mode | status | confidence | route_or_revisit | frame_ref |',
@@ -86,6 +87,7 @@ export function defaultBasisRow(id = 'B-001') {
 }
 
 export function writeAssessment(runDir, rows = [defaultDecisionRow()]) {
+  fs.mkdirSync(path.join(runDir, 'assessment'), { recursive: true });
   const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
   fs.writeFileSync(
     path.join(runDir, 'assessment/ASSESSMENT.md'),
@@ -146,6 +148,7 @@ export const SCENARIOS = `# Scenarios
 `;
 
 export function writeScenarios(runDir) {
+  fs.mkdirSync(path.join(runDir, 'scenarios'), { recursive: true });
   fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), SCENARIOS, 'utf8');
   fs.writeFileSync(
     path.join(runDir, 'scenarios/model.json'),
@@ -196,6 +199,12 @@ export function writeFinal(runDir, { sections = FINAL_SECTIONS, body = 'Cited B-
 }
 
 export function writePanel(runDir, verdicts = [0, 1, 2]) {
+  fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true });
+  fs.writeFileSync(
+    path.join(runDir, 'panel/RUBRIC.md'),
+    '# Panel rubric\n\n| criterion | weight | what good looks like |\n|---|---|---|\n| evidence | 0.4 | cites B-* |\n',
+    'utf8',
+  );
   fs.writeFileSync(path.join(runDir, 'panel/PANEL.md'), '# PANEL\n\nConsensus: conditional. Dissent: ops.\n', 'utf8');
   // A valid panel includes a filled brief; the init scaffold is blank by
   // design and must not pass the panel gate.
@@ -441,6 +450,12 @@ export function writeFrame(runDir) {
       'balanced',
       '',
     ].join('\n'),
+    'utf8',
+  );
+  const runFile = path.join(runDir, 'RUN.md');
+  fs.writeFileSync(
+    runFile,
+    fs.readFileSync(runFile, 'utf8').replace('TBD in H0.', 'Should the plan hold?'),
     'utf8',
   );
 }

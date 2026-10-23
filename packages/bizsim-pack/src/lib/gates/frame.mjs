@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { exists, read, sectionTable } from '../md.mjs';
 import { latestDecision } from '../ledger.mjs';
+import { readQuestion } from '../navigation.mjs';
 import { readState } from '../state.mjs';
 
 function sectionBody(text, heading) {
@@ -70,6 +71,9 @@ export function checkFrame(runDir) {
     checkTable(text, 'Success measures', /^SM-\d+$/, ['measure', 'target', 'horizon', 'owner'], errors);
     checkTable(text, 'Fixed constraints', /^FC-\d+$/, ['constraint', 'source'], errors);
     checkTable(text, 'Decision preferences', /^DP-\d+$/, ['preference', 'tradeoff'], errors, { required: false });
+  }
+  if (state.run_schema_version >= 8 && readQuestion(runDir) === '(H0 pending)') {
+    errors.push('RUN.md has no decision question');
   }
   const decision = latestDecision(runDir, 'frame_run', ['intake']);
   if (!decision) errors.push('no frame_run decision at intake');

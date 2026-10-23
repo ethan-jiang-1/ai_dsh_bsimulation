@@ -69,7 +69,7 @@ test('rerun archives evidence, increments the iteration, and returns to basis', 
   assert.equal(state.active_candidate, null);
   assert.ok(fs.existsSync(path.join(runDir, 'history/iter-0/assessment')));
   assert.ok(fs.existsSync(path.join(runDir, 'history/iter-0/scenarios')));
-  assert.ok(fs.existsSync(path.join(runDir, 'assessment/ASSESSMENT.md')));
+  assert.equal(fs.existsSync(path.join(runDir, 'assessment/ASSESSMENT.md')), false, 'the live assessment is a later-phase artifact');
   assert.equal(runGate(runDir, 'structure').ok, true);
   assert.equal(runGate(runDir, 'assessment').ok, false, 'the old settled assessment is not current');
 });
