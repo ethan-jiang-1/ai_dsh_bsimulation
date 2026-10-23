@@ -98,7 +98,7 @@ export const advance = {
     }
     const next = mutateState(runDir, (draft) => {
       draft.phase = target;
-      draft.status = target === 'reviewed' ? 'human_review_needed' : 'draft_by_agent';
+      draft.status = target === 'closed' ? 'accepted_working_view' : target === 'reviewed' ? 'human_review_needed' : 'draft_by_agent';
       if (target === 'simulated') draft.basis_digest = basisDigest(runDir);
     });
     appendCheckLog(runDir, `advance:${target}`, true, gates.length ? `gates ${gates.join('+')} PASS` : 'no gate');

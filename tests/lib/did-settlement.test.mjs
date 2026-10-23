@@ -122,3 +122,15 @@ test('a legacy register keeps the old claim-only rule', () => {
   const result = runGate(runDir, 'assessment');
   assert.equal(result.ok, true, result.errors.join('; '));
 });
+
+test('a closed run records accepted_working_view', () => {
+  const runDir = atReviewed();
+  assert.equal(bsim(['decide', runDir, '--type', 'review_route', '--option', 'finalize', '--owner', 'operator']).status, 0);
+  assert.equal(bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator']).status, 0);
+  writeFinal(runDir);
+  const closed = bsim(['advance', runDir, '--to', 'closed']);
+  assert.equal(closed.status, 0, closed.stderr);
+  const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+  assert.equal(state.phase, 'closed');
+  assert.equal(state.status, 'accepted_working_view');
+});
