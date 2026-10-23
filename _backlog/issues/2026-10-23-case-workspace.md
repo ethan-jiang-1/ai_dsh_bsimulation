@@ -1,6 +1,6 @@
 # Issue: Case workspace — one question, one directory, one cover
 
-> 立卡: 2026-10-23 | 状态: 推敲中 | 类型: Feature | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-23 | 状态: 推敲中 | 类型: Feature | 毕业门: 已过 | 可关闭: 否
 
 ## Contents
 
@@ -474,8 +474,8 @@ This issue is `已完备` when:
 
 ## 落地关联
 
-- change: none yet (planned: `2026-10-23-case-workspace-view`; depends on
-  `2026-10-23-agent-navigation` for the cover)
+- change: `2026-10-23-case-workspace-view` (archived 2026-10-23); the cover is
+  delivered by `2026-10-23-agent-navigation` (archived 2026-10-23)
 
 ## References
 
