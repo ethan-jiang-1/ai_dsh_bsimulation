@@ -50,9 +50,10 @@ It is read-only and does not replace `FINAL.md`, the decision ledger, or
 
 ## 2. Current state and evidence
 
-v1 shipped as `2026-10-22-client-cockpit` (archived), with a follow-up
-`2026-10-23-cockpit-tab-discovery` for the Start-page capsule and the reviewed
-HITL order. The projection is
+v1 shipped as `2026-10-22-client-cockpit` (archived). The closed follow-up
+[`2026-10-23-cockpit-tab-discovery`](../_archive/issues/2026-10-23-cockpit-tab-discovery.md)
+landed the Start-page capsule and the reviewed HITL order; its change is
+archived. It is a prerequisite, not a parallel cockpit issue. The projection is
 [`src/cockpit/projection.mjs`](../../packages/bizsim-pack/src/cockpit/projection.mjs);
 the client is [`src/client/client.js`](../../packages/bizsim-pack/src/client/client.js);
 the design is [`docs/design/40-cockpit.md`](../../docs/design/40-cockpit.md).
@@ -95,6 +96,20 @@ already produces.**
 Even the demo FINAL used for the screenshot is mostly `Cited B-001.` and passes
 the current structural final gate. That is the root cause in §4: **a hollow
 artifact can pass, and the UI faithfully mirrors the hollow artifact.**
+
+### 2.1 One live cockpit roadmap
+
+This is the **only live cockpit roadmap**. The two earlier cockpit artifacts are prerequisites/history:
+
+| Item | Status | Relationship |
+|---|---|---|
+| `2026-10-22-client-cockpit` | archived change + issue | v1 transport proof: host projection + one right-sidebar tab |
+| `2026-10-23-cockpit-tab-discovery` | archived change + issue | closed bug: Start capsule + reviewed `review_route` order; v2 keeps it, does not re-open it |
+| this issue | `推敲中` | v2 content contract + decision surface; the only live roadmap |
+
+The closed tab-discovery issue was briefly live beside this issue; that was a
+bookkeeping mistake, not two competing designs. It is archived now and its
+change is referenced here as a prerequisite.
 
 ## 3. Users and jobs-to-be-done
 
@@ -221,6 +236,44 @@ invent one.
 `phase`, `status`, `schema_version`, `Basis rows`, `pending HITL` enum,
 `candidate_disposition`, raw D-ID tables, gate counts as hero metrics. Keep
 them in the audit/navigation layer, translated into user language.
+
+### 6.1 DSH surfaces to reuse
+
+DSH already has more UI vocabulary than v1 used. v1 only used a right-sidebar
+tab and invented a raw `/bizsim/final` Markdown route. v2 should reuse the
+shipped surfaces and components instead of building a parallel shell, file
+viewer, or question UI.
+
+| DSH surface / package | Precedent | Role in v2 | Guardrail |
+|---|---|---|---|
+| `conversation.input.dock` (`ui-conversation`, `ui-goal`) | GoalBar: a compact persistent strip above the composer | **DecisionDock**: readiness, recommendation, one crux, "Open decision" | Low in the composer stack; no full memo; dismiss/compact when no run |
+| `sidebar.right.pane.tab` + `.title` (`ui-sidebar-right`, current tab) | document preview / text tabs | **Full decision memo + audit** | Keep one tab type; no new shell route |
+| `sidebar.right.tab.guide` (`ui-sidebar-right`) | Start page capsules | **BizSim Cockpit capsule** | Already landed; keep |
+| `conversation.chat.turnTail` (`ui-conversation`, `ui-deliverables`) | changed-files/delivery cards at the end of a turn | Optional **decision snapshot card** after an analysis turn | Defer; don't duplicate the tab |
+| `conversation.session.header.actions` (`ui-conversation`) | header actions | Optional compact "Decision" button | Only if the dock is not enough |
+| `ui-user-questions` (`conversation.composer`, `userQuestions` projection) | HITL question card + answer path | **Show/link the actual question; never answer** | No second HITL path |
+| `ui-deliverables` + `ui-sidebar-documentpreview` / `sidebarRight.openResource` | delivery cards open files in the right sidebar preview | **Open FINAL in the existing preview** | No custom file viewer; `/bizsim/final` is a fallback for tests/other clients |
+| `ui-plan` | plan review card/tab | Pattern for a candidate-plan review link | Don't reimplement plan review |
+| `ui-workflow-run` | phase/member disclosure rows | Process-strip disclosure pattern in the tab | Visual pattern only; the run is not a DSH workflow |
+| `ui-primitives` | cards, `PathLabel`, tokens | Visual language | Reuse; no bespoke styling system |
+| `ui-layout` / `ui-dockkit` | frame/docking | Layout and tab behavior | No shell fork |
+
+Implementation implications:
+
+- The client bundle must add the `dsh.client.inject` edges and slot injections
+  for the surfaces it uses (`ui-conversation` for the dock; `ui-deliverables`/
+  `ui-sidebar-right` for file preview; `ui-user-questions` if its projection is
+  read). Keep `slots`/`sidebarRightTabs`; add `sidebarRight` only where a file
+  preview is opened.
+- The dock is the **workflow presence**: visible while the user is working,
+  not a second full page. The tab is the **depth**; the optional turn-tail card
+  is the **after-the-turn summary**. Do not implement all three in the first
+  increment.
+- Reuse `ui-user-questions` for the actual answer; the cockpit's ask card is a
+  read-only summary plus a link. Do not add an inline answer control.
+- Reuse the document preview for FINAL; do not add a second Markdown renderer
+  or file viewer.
+- Vendor is read-only; these packages are references, not edit targets.
 
 ## 7. Content contract — the real fix
 
@@ -360,11 +413,17 @@ Shape, not literal JSON:
 - Read `ASSESSMENT.md`, `FINAL.md`, `panel/PANEL.md` + verdicts,
   `work/red-team.md`, `assessment/DECISIONS.md`, `basis/*`, `scenarios/*`,
   `decisions/DECISIONS.md`, `logs/checks.md`, `state.json`. Read-only.
+- **DecisionDock** in `conversation.input.dock` is the primary workflow
+  presence; **sidebar tab** is the depth; an optional turn-tail card is
+  deferred. One primary surface in the first increment.
 - No second narrative: the cockpit renders the brief and links to the audit;
   it does not re-author FINAL.
-- `HITL` card is the real question + options/consequences + a link to the
-  decision; no inline write and no second answer path.
-- `FINAL` link only when it exists; pre-FINAL uses the assessment/draft.
+- The ask card shows the real question + options/consequences and links to the
+  existing `ui-user-questions` card/decision; no inline write and no second
+  answer path.
+- FINAL opens in the existing sidebar document preview/deliverable card; the
+  raw `/bizsim/final` route stays as a test/other-client fallback, not the
+  primary UI.
 - Remove internal vocabulary from Layer 1; keep it in audit.
 - Start-page capsule stays (v1 follow-up); no auto-open, no shell fork.
 - Responsive, keyboard-accessible, no external network; no image/model calls
@@ -450,6 +509,9 @@ Projection/UI:
 | 8 | Decision note | Only in the real HITL/decision ledger; cockpit links, never writes. |
 | 9 | First increment | A static brief prototype from the demo run, reviewed before the gate/UI. |
 | 10 | Red-team ownership | Keep `work/red-team.md`; decision-brief references its kill criteria; no new capability unless needed. |
+| 11 | Primary UI surface | DecisionDock + sidebar tab in v2; optional turn-tail card later; no header action in v1. |
+| 12 | FINAL presentation | Existing file preview/deliverable card; raw `/bizsim/final` only as fallback. |
+| 13 | HITL source | Read the `ui-user-questions` projection when available; otherwise show the decision question + a link; never duplicate the answer path. |
 
 Risks:
 
@@ -474,6 +536,10 @@ Review checklist:
 - [ ] Decision readiness/gates do not become checkbox theater.
 - [ ] The two-change split and dependency are right.
 - [ ] No second state/event/authority/HITL path, no vendor edit.
+- [ ] DSH surfaces/plugins are reused instead of inventing a shell, file viewer,
+  or question UI.
+- [ ] There is exactly one live cockpit roadmap; closed prerequisites are
+  archived and referenced.
 - [ ] Acceptance criteria are observable by another agent.
 - [ ] Every open question has a workable default.
 - [ ] C1 can be implemented from this issue without reading this conversation.
@@ -484,6 +550,8 @@ Human reviewer:
 - Does §6 answer the six questions, or is it still a dashboard?
 - Is §7 the right minimum, or too heavy for a quick review?
 - Is the §13 order right (content before UI)?
+- Is the DecisionDock/ tab split right, or is one surface enough for v2?
+- Which DSH surface in §6.1 is overkill?
 - Which default in §15 would you change?
 
 Agent reviewer:
@@ -501,6 +569,7 @@ Agent reviewer:
 - v1 design: [`docs/design/40-cockpit.md`](../../docs/design/40-cockpit.md)
 - v1 spec: [`openspec/specs/cockpit/spec.md`](../../openspec/specs/cockpit/spec.md)
 - v1 change: [`_archive/issues/2026-10-22-client-cockpit.md`](../_archive/issues/2026-10-22-client-cockpit.md)
+- closed prerequisite: [`_archive/issues/2026-10-23-cockpit-tab-discovery.md`](../_archive/issues/2026-10-23-cockpit-tab-discovery.md)
 - Projection: [`src/cockpit/projection.mjs`](../../packages/bizsim-pack/src/cockpit/projection.mjs)
 - Client bundle: [`src/client/client.js`](../../packages/bizsim-pack/src/client/client.js)
 - Brief/panel specs: [`decision-brief`](../../openspec/specs/decision-brief/spec.md),
@@ -511,6 +580,14 @@ Agent reviewer:
   [`red-team.template.md`](../../packages/bizsim-pack/workspace/templates/run/work/red-team.template.md),
   [`verdict.template.json`](../../packages/bizsim-pack/workspace/templates/run/panel/verdict.template.json)
 - Evidence: [`2026-10-23-cockpit-v1`](../research/evidence/2026-10-23-cockpit-v1/README.md)
+- DSH slots reference: [`vendor/dsh/docs/subsystems/slots.md`](../../vendor/dsh/docs/subsystems/slots.md)
+- DSH UI precedents: [`ui-goal`](../../vendor/dsh/packages/client/ui-goal/README.md),
+  [`ui-deliverables`](../../vendor/dsh/packages/client/ui-deliverables/README.md),
+  [`ui-user-questions`](../../vendor/dsh/packages/client/ui-user-questions/README.md),
+  [`ui-plan`](../../vendor/dsh/packages/client/ui-plan/README.md),
+  [`ui-workflow-run`](../../vendor/dsh/packages/client/ui-workflow-run/README.md),
+  [`ui-sidebar-right`](../../vendor/dsh/packages/client/ui-sidebar-right/README.md),
+  [`ui-sidebar-documentpreview`](../../vendor/dsh/packages/client/ui-sidebar-documentpreview/README.md)
 - External: [ICD 203 analytic standards](https://apps.dtic.mil/sti/trecms/pdf/AD1090501.pdf)
 
 ## Change map
