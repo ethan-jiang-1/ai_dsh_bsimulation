@@ -44,10 +44,11 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
   const types = [];
   const registrations = [];
   let dictionaries = null;
+  let active = 'zh';
   const ctx = {
     effect: (fn) => fn(),
     locale: {
-      bind: () => (key) => (dictionaries && dictionaries.zh ? dictionaries.zh[key] : key),
+      bind: () => (key) => (dictionaries && dictionaries[active] ? dictionaries[active][key] : key),
       register: (_namespace, registered) => { dictionaries = registered; return () => {}; },
     },
     sessions: {
@@ -64,20 +65,20 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
     sidebarRightTabs: { register: (definition) => { types.push(definition); return () => {}; } },
     slots: {
       inject: (_name, callback) => callback(),
-      register: (options) => { registrations.push(options); return () => {}; },
+      register: (options, component) => { registrations.push({ ...options, component }); return () => {}; },
     },
   };
   exported.apply(ctx);
   assert.equal(types.length, 2);
   assert.equal(types[0].id, 'dsh-bizsim-pack');
   assert.equal(types[0].kind, 'bizsim-cockpit');
-  assert.equal(types[0].title(''), 'BizSim');
+  assert.equal(types[0].title(''), 'BizSim', 'the product tab keeps the product name in zh');
   assert.equal(types[0].guide[0].title(), 'BizSim Cockpit');
   assert.equal(types[0].guide[0].description(), '决策简报');
   assert.equal(types[1].id, 'dsh-bizsim-cases');
   assert.equal(types[1].kind, 'bizsim-cases');
-  assert.equal(types[1].title(''), 'BizSim Cases');
-  assert.equal(types[1].guide[0].title(), 'BizSim Cases');
+  assert.equal(types[1].title(''), '案件', 'the Cases tab title must be localized in zh');
+  assert.equal(types[1].guide[0].title(), '案件', 'the Cases guide title must be localized in zh');
   assert.equal(types[1].guide[0].description(), '选择案件');
   assert.equal(dictionaries.zh['view.decision'], '决策');
   assert.equal(dictionaries.en['view.decision'], 'Decision');
@@ -105,6 +106,14 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
     registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab').map((entry) => entry.key),
     ['dsh-bizsim-pack', 'dsh-bizsim-cases'],
   );
+  const chipTitles = registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab.title');
+  assert.deepEqual(chipTitles.map((entry) => entry.key), ['dsh-bizsim-pack', 'dsh-bizsim-cases']);
+  assert.equal(chipTitles[0].component(), 'BizSim');
+  assert.equal(chipTitles[1].component(), '案件', 'the live chip title must be localized in zh');
+  assert.doesNotMatch(source, /'BizSim Cases'/, 'the Cases title must come from the dictionary, not a literal');
+  assert.match(source, /t\('cases\.title'\)/);
+  assert.match(source, /t\('tab\.title'\)/);
+  assert.match(source, /t\('tab\.guide'\)/);
   assert.match(source, /currentColor/);
   assert.doesNotMatch(source, /document\.title/);
   const view = registrations.find((entry) => entry.name === 'conversation.view');
@@ -115,6 +124,21 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
   const injected = view.inject('session-1');
   assert.equal(injected.cwd, '/tmp/case');
   assert.equal(typeof injected.t, 'function');
+  assert.equal(dictionaries.zh['cases.title'], '案件');
+  assert.equal(dictionaries.en['cases.title'], 'Cases');
+  // The same registrations under en: the locale is a live function, not a literal.
+  types.length = 0;
+  registrations.length = 0;
+  active = 'en';
+  exported.apply(ctx);
+  assert.equal(types[1].title(''), 'Cases');
+  assert.equal(types[1].guide[0].title(), 'Cases');
+  assert.equal(types[0].title(''), 'BizSim');
+  assert.equal(types[0].guide[0].title(), 'BizSim Cockpit');
+  assert.equal(
+    registrations.find((entry) => entry.name === 'sidebar.right.pane.tab.title' && entry.key === 'dsh-bizsim-cases').component(),
+    'Cases',
+  );
 });
 
 test('the cases page opens a lead session through the public services', async () => {

@@ -45,13 +45,13 @@ non-run row or 404.
 - **Sidebar `Brief`**: the existing page type/Start capsule, a compact body with
   the call, one crux, the ask, and the FINAL link; no tables and no
   `phase`/`status`/`schema` words.
-- **Sidebar `Cases`**: a second page type `BizSim Cases` with its own Start
+- **Sidebar `Cases`**: a second page type (`案件` / `Cases`) with its own Start
   capsule. It lists the DSH **workspace registry** rows that are run bundles,
   joins them to the bounded host `/bizsim/cases` metadata, and opens a case with
   `sessions.create({ workspaceId, agentPreset: 'lead' })` then
   `uiWorkspace.openSession`. It never scans `runs/`; a new case directory must be
-  registered or opened once before it appears. The Start guide now shows both
-  `BizSim Cockpit` and `BizSim Cases` capsules. Live evidence:
+  registered or opened once before it appears. The Start guide now shows the
+  `BizSim Cockpit` and `案件`/`Cases` capsules. Live evidence:
   [cases home](../../_backlog/_archive/research/evidence/2026-10-23-cockpit-cases-home/README.md).
 - **One shell**: both sidebar bodies render through `CockpitShell` — a
   100%-height flex column with a fixed 38px header and a scrolling body (16px

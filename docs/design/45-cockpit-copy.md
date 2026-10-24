@@ -23,7 +23,9 @@ stay in English. This page is the one owner of that boundary.
 5. **Both dictionaries are complete and have the same keys.** A missing key
    renders the key itself — that is a bug, not a fallback.
 6. **The product name does not translate.** `BizSim` is the same in `zh` and
-   `en`; the brand row and the tab labels use it.
+   `en`; the brand row and the product's own tab label use it. A page label
+   that is prose still translates: the cases page is `案件` in `zh`, `Cases` in
+   `en`.
 
 ## Boundary table
 
@@ -41,6 +43,7 @@ stay in English. This page is the one owner of that boundary.
 | Basis id | `B-*` | `B-*` | identifier |
 | Decision id | `DEC-*` | `DEC-*` | identifier |
 | Run / schema | `run` / `schema` | `run` / `schema` | artifact/protocol words |
+| Cases tab | 案件 | Cases | translate the page label; the cockpit tab stays `BizSim` |
 | Product | `BizSim` | `BizSim` | product name |
 
 ## Tests

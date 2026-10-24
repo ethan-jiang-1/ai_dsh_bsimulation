@@ -832,11 +832,11 @@ window.__ModuleLoader__.load({
         return ctx.sidebarRightTabs.register({
           id: ID,
           kind: KIND,
-          title: function () { return 'BizSim'; },
+          title: function () { return t('tab.title'); },
           guide: [{
             id: ID,
             order: 40,
-            title: function () { return 'BizSim Cockpit'; },
+            title: function () { return t('tab.guide'); },
             description: function () { return t('brief.title'); },
           }],
         });
@@ -850,18 +850,18 @@ window.__ModuleLoader__.load({
       }, 'bizsim-cockpit: tab body');
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.right.pane.tab.title', function () {
-          return ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: ID }, function () { return 'BizSim'; });
+          return ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: ID }, function () { return t('tab.title'); });
         });
       }, 'bizsim-cockpit: tab title');
       ctx.effect(function () {
         return ctx.sidebarRightTabs.register({
           id: CASES_ID,
           kind: CASES_KIND,
-          title: function () { return 'BizSim Cases'; },
+          title: function () { return t('cases.title'); },
           guide: [{
             id: CASES_ID,
             order: 41,
-            title: function () { return 'BizSim Cases'; },
+            title: function () { return t('cases.title'); },
             description: function () { return t('cases.guide'); },
           }],
         });
@@ -879,7 +879,7 @@ window.__ModuleLoader__.load({
       }, 'bizsim-cases: tab body');
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.right.pane.tab.title', function () {
-          return ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: CASES_ID }, function () { return 'BizSim Cases'; });
+          return ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: CASES_ID }, function () { return t('cases.title'); });
         });
       }, 'bizsim-cases: tab title');
       ctx.effect(function () {

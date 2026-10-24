@@ -2,9 +2,11 @@
 
 `client.js` is the pack's prebuilt browser bundle. It registers two
 right-sidebar page tabs: `BizSim Cockpit` fetches `/bizsim/projection?run=<session
-cwd>` and links to `/bizsim/final`; `BizSim Cases` lists the registered DSH run
-workspaces, posts their bounded paths to `/bizsim/cases`, and opens one through
-`sessions.create` + `uiWorkspace.openSession`.
+cwd>` and links to `/bizsim/final`; the `案件`/`Cases` page lists the registered
+DSH run workspaces, posts their bounded paths to `/bizsim/cases`, and opens one
+through `sessions.create` + `uiWorkspace.openSession`. Every title comes from the
+`bizsim` dictionary (`tab.title`, `tab.guide`, `cases.title`); no tab label is a
+literal.
 
 The bundle is a `window.__ModuleLoader__.load` wrapper (the format DSH client
 modules expect), uses `react.createElement` only, and has no build step. The
