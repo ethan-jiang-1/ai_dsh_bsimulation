@@ -26,6 +26,12 @@ stay in English. This page is the one owner of that boundary.
    `en`; the brand row and the product's own tab label use it. A page label
    that is prose still translates: the cases page is `案件` in `zh`, `Cases` in
    `en`.
+7. **Time is relative and localized.** A timestamp renders as locale-aware
+   relative copy (`前天`, `2 days ago`, `18 小时前`); the raw ISO stays on the
+   element's `title` so an audit reader can still copy it exactly.
+8. **State is worded, not colored.** Recommendation, confidence, phase, and
+   readiness always carry a word (or a word plus a meter); color is never the
+   only signal.
 
 ## Boundary table
 

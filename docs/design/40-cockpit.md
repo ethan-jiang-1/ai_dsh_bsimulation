@@ -60,8 +60,26 @@ non-run row or 404.
   the shell owns containment; a body branch that bypasses it is clipped again.
   Live evidence:
   [BUG-001 shell check](../../_backlog/research/evidence/2026-10-25-cockpit-shell/README.md).
+- **Visual system**: one token-only `bizsim-` stylesheet injected by
+  `apply(ctx)` (no hex, no build step). The Brief is a document: header (mark,
+  title, level, readiness `Tag`, relative time), a filled hero (recommendation
+  `Tag`, confidence meter, reason, owner/clock/review rows), hairline sections,
+  an inset ask panel, and a sticky FINAL footer. Recommendation maps `go` →
+  success, `conditional_go` → warn, `no_go` → danger,
+  `insufficient_evidence` → neutral; confidence is text plus a 3-dot meter.
+  Loading is a skeleton; error/legacy/`not_ready`/degraded use readable state
+  blocks. The Cases list uses the same header/state language with a phase dot,
+  readiness `Tag`, relative updated time, a count, and the per-case open button.
+  Timestamps are locale-aware relative copy with the raw ISO on `title`.
+- **Ask options**: the sidebar ask lists every option's label and consequence,
+  tags the recommended and recorded ones, says "未给出推荐" when none is
+  recommended, and folds past three; it never answers. The Decision view shows
+  all options expanded. The fold/marker logic is the exported `askOptions`
+  helper.
 - **`conversation.view` `Decision`**: one entry `bizsim-decision`, order 20, a
-  locale label (`决策`/`Decision`), and the full case. `Open full case` calls
+  locale label (`决策`/`Decision`), and the full case in a 720px reading column
+  with 16px padding; the change table scrolls in its own `overflow-x:auto`
+  wrapper. `Open full case` calls
   `ctx.uiConversation.binding(sessionId).activate('bizsim-decision')`.
 - **One store**: a module-level store keyed by run path holds one projection;
   both surfaces subscribe. A visible surface polls a conditional GET at ≤2s,

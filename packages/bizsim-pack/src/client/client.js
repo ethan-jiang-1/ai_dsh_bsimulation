@@ -68,6 +68,11 @@ window.__ModuleLoader__.load({
       'view.condition': '条件',
       'view.source': '来源',
       'cases.title': '案件',
+      'cases.found': '{n} 个案件',
+      'brief.retry': '重试',
+      'ask.noRecommendation': '未给出推荐',
+      'ask.showAll': '查看全部选项',
+      'ask.showLess': '收起选项',
       'cases.guide': '选择案件',
       'cases.loading': '正在读取案件…',
       'cases.error': '暂时读不到案件',
@@ -146,6 +151,11 @@ window.__ModuleLoader__.load({
       'view.condition': 'Condition',
       'view.source': 'Source',
       'cases.title': 'Cases',
+      'cases.found': '{n} cases',
+      'brief.retry': 'Retry',
+      'ask.noRecommendation': 'No recommendation given',
+      'ask.showAll': 'Show all options',
+      'ask.showLess': 'Show fewer options',
       'cases.guide': 'Choose a case',
       'cases.loading': 'Reading cases…',
       'cases.error': 'The cases are not available yet',
@@ -422,33 +432,108 @@ window.__ModuleLoader__.load({
       return { cases: cases, notRun: notRun };
     }
 
-    function Card(props) {
-      return React.createElement('div', { style: TOKENS.card }, props.children);
+    function Tag(props) {
+      return React.createElement('span', { className: 'bsim-tag bsim-tag--' + (props.tone || 'neutral') }, props.children);
+    }
+    function Meter(props) {
+      var level = props.level === 'high' ? 3 : (props.level === 'medium' ? 2 : (props.level === 'low' ? 1 : 0));
+      var dots = [];
+      for (var index = 1; index <= 3; index += 1) {
+        dots.push(React.createElement('span', { key: index, className: 'bsim-meter-dot' + (index <= level ? ' bsim-meter-dot--on' : '') }));
+      }
+      return React.createElement('span', { className: 'bsim-meter', title: props.label || '', 'aria-label': props.label || '' }, dots);
+    }
+    function Section(props) {
+      return React.createElement('section', { className: 'bsim-section' },
+        props.title ? React.createElement('div', { className: 'bsim-section-title' }, props.title) : null,
+        props.children);
     }
     function Row(props) {
-      return React.createElement(
-        'div',
-        { style: { display: 'flex', justifyContent: 'space-between', gap: 12, padding: '2px 0', fontSize: 12 } },
-        React.createElement('span', { style: TOKENS.muted }, props.label),
-        React.createElement('strong', { style: { textAlign: 'right' } }, text(props.value, '—')),
-      );
+      return React.createElement('div', { className: 'bsim-row' },
+        React.createElement('span', { className: 'bsim-row-label' }, props.label),
+        React.createElement('strong', { className: 'bsim-row-value' }, text(props.value, '—')));
     }
     function Paragraph(props) {
-      return React.createElement('p', { style: { margin: '4px 0 0', fontSize: 12, lineHeight: 1.5 } }, props.children);
+      return React.createElement('p', { className: 'bsim-note' + (props.muted ? ' bsim-note--muted' : '') }, props.children);
     }
     function FinalLink(props) {
-      return React.createElement(
-        'a',
-        { href: '/bizsim/final?run=' + encodeURIComponent(props.cwd), target: '_blank', rel: 'noreferrer', style: Object.assign({}, TOKENS.accent, { fontSize: 12 }) },
-        props.label,
-      );
+      return React.createElement('a', {
+        className: 'bsim-link',
+        href: '/bizsim/final?run=' + encodeURIComponent(props.cwd),
+        target: '_blank',
+        rel: 'noreferrer',
+      }, props.label);
     }
     function StateBox(props) {
-      return React.createElement(
-        'div',
-        { style: Object.assign({}, TOKENS.card, props.error ? TOKENS.error : TOKENS.muted, { fontSize: 12, lineHeight: 1.5 }) },
-        props.children,
-      );
+      return React.createElement('div', { className: 'bsim-state' + (props.error ? ' bsim-state--error' : '') }, props.children);
+    }
+    function Skeleton() {
+      return React.createElement('div', { className: 'bsim-skeleton', 'aria-hidden': 'true' },
+        React.createElement('div', { className: 'bsim-skeleton-line', style: { width: '72%' } }),
+        React.createElement('div', { className: 'bsim-skeleton-line', style: { width: '94%' } }),
+        React.createElement('div', { className: 'bsim-skeleton-line', style: { width: '58%' } }));
+    }
+    function SurfaceHeader(props) {
+      var asOf = props.asOf ? relativeTime(props.asOf, localeOf(props)) : null;
+      return React.createElement('div', { style: SHELL.headerRow },
+        React.createElement('div', { className: 'bsim-header-id' },
+          React.createElement(BizSimMark, { size: 16 }),
+          React.createElement('strong', { className: 'bsim-header-title', style: SHELL.headerTitle }, props.title),
+          props.level ? React.createElement('span', { className: 'bsim-header-level' }, props.level) : null,
+          props.readiness ? React.createElement(Tag, { tone: props.readiness.tone }, props.readiness.label) : null),
+        React.createElement('div', { className: 'bsim-header-meta' },
+          asOf ? React.createElement('time', { className: 'bsim-time', dateTime: props.asOf, title: props.asOf }, asOf) : null,
+          props.actions || null));
+    }
+    function chipNode(label) {
+      return React.createElement('span', { className: 'bsim-chip' },
+        React.createElement(BizSimMark, { size: 16 }),
+        React.createElement('span', { className: 'bsim-chip-label' }, label));
+    }
+    function AskOptions(props) {
+      var t = props.t;
+      var state = React.useState(!!props.expanded);
+      var expanded = state[0];
+      var setExpanded = state[1];
+      var view = askOptions(props.ask, expanded);
+      var nodes = [];
+      if (view.total === 0) {
+        nodes.push(React.createElement('p', { key: 'none', className: 'bsim-note' }, tr(t, 'view.none')));
+      } else {
+        nodes.push(React.createElement('ol', { key: 'list', className: 'bsim-options' },
+          view.items.map(function (item) {
+            var tags = [];
+            if (item.recommended) tags.push(React.createElement(Tag, { key: 'rec', tone: 'success' }, tr(t, 'view.recommended')));
+            if (item.recorded) tags.push(React.createElement(Tag, { key: 'done', tone: 'neutral' }, '✓ ' + tr(t, 'view.recorded')));
+            return React.createElement('li', { key: item.index, className: 'bsim-option' },
+              React.createElement('span', { className: 'bsim-option-index' }, item.index),
+              React.createElement('div', null,
+                React.createElement('div', { className: 'bsim-option-label' }, item.label),
+                item.consequence ? React.createElement('div', { className: 'bsim-option-consequence' }, item.consequence) : null,
+                tags.length ? React.createElement('div', { className: 'bsim-option-tags' }, tags) : null));
+          })));
+        nodes.push(React.createElement('p', { key: 'rec', className: 'bsim-note' },
+          view.recommended ? tr(t, 'view.recommended') + ': ' + view.recommended : tr(t, 'ask.noRecommendation')));
+        if (view.hidden > 0) {
+          nodes.push(React.createElement('button', {
+            key: 'more',
+            type: 'button',
+            className: 'bsim-button',
+            onClick: function () { setExpanded(true); },
+          }, tr(t, 'ask.showAll') + ' (' + view.total + ')'));
+        } else if (expanded && view.total > ASK_LIMIT) {
+          nodes.push(React.createElement('button', {
+            key: 'less',
+            type: 'button',
+            className: 'bsim-button',
+            onClick: function () { setExpanded(false); },
+          }, tr(t, 'ask.showLess')));
+        }
+      }
+      if (props.footnote) {
+        nodes.push(React.createElement('p', { key: 'note', className: 'bsim-note bsim-note--muted' }, props.footnote));
+      }
+      return React.createElement('div', null, nodes);
     }
 
     // The sidebar hands a tab body `.tabBody` (flex column, height 100%,
@@ -510,6 +595,165 @@ window.__ModuleLoader__.load({
       );
     }
 
+
+    // Token-only surface stylesheet. No hex: every color, border, and fill is a
+    // DSH alias so light/dark follow the host theme. Layout invariants stay in
+    // SHELL (and in the shell contract test); this sheet owns the visual system.
+    var SURFACE_CSS = [
+      '.bsim-header { border-bottom: 1px solid var(--dsw-alias-border-l2); }',
+      '.bsim-header-id { display: flex; align-items: center; gap: 6px; min-width: 0; }',
+      '.bsim-header-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-primary); }',
+      '.bsim-header-level { color: var(--dsw-alias-label-tertiary); font-size: 11px; white-space: nowrap; }',
+      '.bsim-header-meta { display: flex; align-items: center; gap: 8px; flex-shrink: 0; color: var(--dsw-alias-label-tertiary); font-size: 11px; white-space: nowrap; }',
+      '.bsim-time { font-variant-numeric: tabular-nums; }',
+      '.bsim-doc { padding-bottom: 4px; }',
+      '.bsim-hero { border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; padding: 12px 14px; background: var(--dsw-alias-bg-layer-1); }',
+      '.bsim-hero-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }',
+      '.bsim-hero-confidence { display: inline-flex; align-items: center; gap: 5px; color: var(--dsw-alias-label-secondary); font-size: 12px; }',
+      '.bsim-hero-reason { margin: 6px 0 8px; font-size: 13px; line-height: 1.5; color: var(--dsw-alias-label-primary); }',
+      '.bsim-tag { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 1px 8px; font-size: 11px; line-height: 18px; border: 1px solid transparent; white-space: nowrap; }',
+      '.bsim-tag--neutral { color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2); border-color: var(--dsw-alias-border-l2); }',
+      '.bsim-tag--success { color: var(--dsw-alias-state-success-primary); background: var(--dsw-alias-state-success-secondary); border-color: var(--dsw-alias-state-success-tertiary); }',
+      '.bsim-tag--warn { color: var(--dsw-alias-state-warn-label); background: var(--dsw-alias-state-warn-secondary); border-color: var(--dsw-alias-state-warn-tertiary); }',
+      '.bsim-tag--danger { color: var(--dsw-alias-label-error); background: var(--dsw-alias-state-error-secondary); border-color: var(--dsw-alias-state-error-primary); }',
+      '.bsim-meter { display: inline-flex; gap: 3px; vertical-align: middle; }',
+      '.bsim-meter-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--dsw-alias-border-l3); }',
+      '.bsim-meter-dot--on { background: var(--dsw-alias-brand-primary); }',
+      '.bsim-section { border-top: 1px solid var(--dsw-alias-border-l2); margin-top: 14px; padding-top: 10px; }',
+      '.bsim-section-title { margin-bottom: 6px; font-size: 11px; letter-spacing: 0.02em; color: var(--dsw-alias-label-tertiary); }',
+      '.bsim-row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; font-size: 12px; }',
+      '.bsim-row-label { color: var(--dsw-alias-label-tertiary); white-space: nowrap; }',
+      '.bsim-row-value { text-align: right; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }',
+      '.bsim-crux { padding: 2px 0; }',
+      '.bsim-crux-claim { font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-primary); }',
+      '.bsim-crux-why { margin: 2px 0 0; font-size: 11px; line-height: 1.45; color: var(--dsw-alias-label-tertiary); }',
+      '.bsim-ask { border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; padding: 12px 14px; background: var(--dsw-alias-bg-layer-1); }',
+      '.bsim-ask-question { margin: 0 0 6px; font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--dsw-alias-label-primary); }',
+      '.bsim-options { list-style: none; margin: 0; padding: 0; }',
+      '.bsim-option { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 2px 8px; padding: 8px 0; border-top: 1px solid var(--dsw-alias-border-l1); }',
+      '.bsim-option:first-child { border-top: 0; }',
+      '.bsim-option-index { padding-top: 1px; font-size: 11px; color: var(--dsw-alias-label-tertiary); font-variant-numeric: tabular-nums; }',
+      '.bsim-option-label { font-size: 12px; line-height: 1.45; color: var(--dsw-alias-label-primary); }',
+      '.bsim-option-consequence { font-size: 11px; line-height: 1.45; color: var(--dsw-alias-label-secondary); }',
+      '.bsim-option-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }',
+      '.bsim-note { margin: 8px 0 0; font-size: 11px; line-height: 1.45; color: var(--dsw-alias-label-secondary); }',
+      '.bsim-note--muted { color: var(--dsw-alias-label-tertiary); }',
+      '.bsim-footer { position: sticky; bottom: 0; margin-top: 14px; padding: 10px 0 6px; background: linear-gradient(to top, var(--dsw-alias-bg-base) 65%, transparent); }',
+      '.bsim-link { color: var(--dsw-alias-brand-primary); font-size: 12px; text-decoration: none; }',
+      '.bsim-link:hover { text-decoration: underline; }',
+      '.bsim-state { border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; padding: 10px 12px; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1); }',
+      '.bsim-state--error { color: var(--dsw-alias-label-error); border-color: var(--dsw-alias-state-error-primary); }',
+      '.bsim-skeleton { display: grid; gap: 8px; padding: 6px 0; }',
+      '.bsim-skeleton-line { height: 10px; border-radius: 999px; background: var(--dsw-alias-label-shimmer); opacity: 0.45; animation: bsim-pulse 1.4s ease-in-out infinite; }',
+      '@keyframes bsim-pulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.65; } }',
+      '.bsim-list { display: grid; gap: 10px; }',
+      '.bsim-case { border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; padding: 12px 14px; background: var(--dsw-alias-bg-layer-1); }',
+      '.bsim-case:hover { background: var(--dsw-alias-bg-layer-2); }',
+      '.bsim-case:focus-within { border-color: var(--dsw-alias-brand-primary); }',
+      '.bsim-case-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }',
+      '.bsim-case-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }',
+      '.bsim-case-slug { flex-shrink: 0; font-size: 11px; color: var(--dsw-alias-label-tertiary); }',
+      '.bsim-case-question { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 4px 0 8px; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); }',
+      '.bsim-case-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; color: var(--dsw-alias-label-tertiary); }',
+      '.bsim-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dsw-alias-brand-primary); }',
+      '.bsim-button { font-family: inherit; font-size: 12px; cursor: pointer; color: var(--dsw-alias-brand-primary); background: transparent; border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; padding: 3px 8px; }',
+      '.bsim-button:hover { background: var(--dsw-alias-interactive-bg-hover); }',
+      '.bsim-button:disabled { cursor: default; opacity: 0.6; }',
+      '.bsim-button--primary { margin-left: auto; }',
+      '.bsim-button:focus-visible, .bsim-link:focus-visible, .bsim-chip:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }',
+      '.bsim-chip { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }',
+      '.bsim-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
+      '.bsim-view { box-sizing: border-box; width: 100%; max-width: 720px; margin: 0 auto; padding: 16px; font-size: 13px; line-height: 1.45; }',
+      '.bsim-table-wrap { overflow-x: auto; }',
+      '.bsim-table { width: 100%; border-collapse: collapse; font-size: 12px; }',
+      '.bsim-table th { padding: 4px 6px; border-bottom: 1px solid var(--dsw-alias-border-l2); text-align: left; font-weight: 600; white-space: nowrap; color: var(--dsw-alias-label-tertiary); }',
+      '.bsim-table td { padding: 4px 6px; border-bottom: 1px solid var(--dsw-alias-border-l1); vertical-align: top; color: var(--dsw-alias-label-secondary); }',
+      '@media (prefers-reduced-motion: reduce) { .bsim-skeleton-line { animation: none; } .bsim-case, .bsim-button, .bsim-link { transition: none; } }',
+    ].join('\n');
+
+    function injectSurfaceStyles() {
+      if (typeof document === 'undefined' || !document.head) return undefined;
+      if (document.getElementById('bizsim-surface')) return undefined;
+      var style = document.createElement('style');
+      style.id = 'bizsim-surface';
+      style.textContent = SURFACE_CSS;
+      document.head.appendChild(style);
+      return function () {
+        if (style.parentNode) style.parentNode.removeChild(style);
+      };
+    }
+
+    var ASK_LIMIT = 3;
+
+    function localeOf(props) {
+      var value = props && props.locale;
+      return typeof value === 'function' ? value() : (value || 'zh');
+    }
+
+    // Locale-aware relative copy. Returns null for an unparseable value so the
+    // caller can fall back to the raw string; the raw ISO always stays on the
+    // element's title.
+    function relativeTime(iso, locale, now) {
+      var time = Date.parse(iso);
+      if (!isFinite(time)) return null;
+      if (typeof Intl === 'undefined' || typeof Intl.RelativeTimeFormat !== 'function') return null;
+      var current = typeof now === 'number' ? now : Date.now();
+      var diff = time - current;
+      var abs = Math.abs(diff);
+      var formatter = new Intl.RelativeTimeFormat(locale || 'zh', { numeric: 'auto' });
+      if (abs < 45000) return formatter.format(0, 'second');
+      var minutes = Math.round(diff / 60000);
+      if (Math.abs(minutes) < 60) return formatter.format(minutes, 'minute');
+      var hours = Math.round(minutes / 60);
+      if (Math.abs(hours) < 24) return formatter.format(hours, 'hour');
+      var days = Math.round(hours / 24);
+      if (Math.abs(days) < 30) return formatter.format(days, 'day');
+      var months = Math.round(days / 30);
+      if (Math.abs(months) < 12) return formatter.format(months, 'month');
+      return formatter.format(Math.round(months / 12), 'year');
+    }
+
+    // Pure fold/marker logic for the ask so the shape is testable without a DOM.
+    function askOptions(ask, expanded, limit) {
+      var options = ask && Array.isArray(ask.options) ? ask.options : [];
+      var recommended = ask && ask.recommended ? String(ask.recommended) : null;
+      var recorded = ask && ask.recorded && ask.recorded.option ? String(ask.recorded.option) : null;
+      var max = typeof limit === 'number' ? limit : ASK_LIMIT;
+      var visible = expanded ? options : options.slice(0, max);
+      return {
+        total: options.length,
+        expanded: !!expanded,
+        hidden: Math.max(0, options.length - visible.length),
+        recommended: recommended,
+        recorded: recorded,
+        items: visible.map(function (item, index) {
+          var label = text(item && item.label, '');
+          var protocol = text(item && item.protocol_option, '');
+          return {
+            index: index + 1,
+            label: label,
+            consequence: text(item && item.consequence, ''),
+            protocol: protocol,
+            recommended: !!recommended && (recommended === label || recommended === protocol),
+            recorded: !!recorded && (recorded === label || recorded === protocol),
+          };
+        }),
+      };
+    }
+
+    function toneForRecommendation(value) {
+      if (value === 'go') return 'success';
+      if (value === 'conditional_go') return 'warn';
+      if (value === 'no_go') return 'danger';
+      return 'neutral';
+    }
+
+    function toneForReadiness(value) {
+      if (value === 'ready') return 'success';
+      if (value === 'ready_with_gaps') return 'warn';
+      return 'neutral';
+    }
+
     function BizSimMark(props) {
       var size = props && props.size ? props.size : 24;
       return React.createElement(
@@ -541,87 +785,123 @@ window.__ModuleLoader__.load({
         })
         : undefined;
       var view = useProjection(cwd);
-      var level = null;
-      var panel = function (body) {
-        return React.createElement(CockpitShell, {
-          kind: 'cockpit',
-          header: React.createElement('div', { style: SHELL.headerRow },
-            React.createElement('strong', { style: SHELL.headerTitle }, tr(t, 'brief.title')),
-            level ? React.createElement('span', { style: SHELL.headerMeta }, level) : null),
-          children: body,
-        });
-      };
-      if (!cwd) return panel(React.createElement(StateBox, null, tr(t, 'brief.noWorkspace')));
-      if (view.loading && !view.data) return panel(React.createElement(StateBox, null, tr(t, 'brief.loading')));
-      if (!view.data) return panel(React.createElement(StateBox, { error: true }, tr(t, 'brief.error') + (view.error ? ': ' + view.error : '')));
       var p = view.data;
-      var degraded = p.errors && p.errors.length > 0;
-      level = p.process && p.process.level ? tr(t, 'level.' + p.process.level, p.process.level) : null;
-      if (p.legacy) {
-        return panel(React.createElement('div', null,
+      var level = null;
+      var readiness = null;
+      var body = null;
+      if (p) {
+        level = p.process && p.process.level ? tr(t, 'level.' + p.process.level, p.process.level) : null;
+        readiness = p.readiness && p.readiness.state
+          ? { label: tr(t, 'readiness.' + p.readiness.state, p.readiness.state), tone: toneForReadiness(p.readiness.state) }
+          : null;
+      }
+      if (!cwd) {
+        body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
+      } else if (view.loading && !p) {
+        body = React.createElement(Skeleton, null);
+      } else if (!p) {
+        body = React.createElement(StateBox, { error: true }, tr(t, 'brief.error') + (view.error ? ': ' + view.error : ''));
+      } else if (p.legacy) {
+        body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
-          React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') })));
-      }
-      if (p.readiness.state === 'not_ready') {
+          React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') }));
+      } else if (p.readiness.state === 'not_ready') {
         var missing = (p.missing || []).map(function (item) { return item.field; }).join(', ');
-        return panel(React.createElement('div', null,
+        body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.notReady') + (missing ? ': ' + tr(t, 'brief.missing') + ' ' + missing : '')),
-          React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') })));
+          React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') }));
+      } else {
+        body = briefDocument({ t: t, p: p, cwd: cwd });
       }
-      var call = p.brief && p.brief.call ? p.brief.call : {};
-      var crux = p.brief && p.brief.crux && p.brief.crux[0] ? p.brief.crux[0] : null;
-      var ask = p.brief && p.brief.ask ? p.brief.ask : {};
-      return panel(React.createElement('div', null,
-        React.createElement('div', { style: Object.assign({}, TOKENS.muted, { fontSize: 11, marginBottom: 8 }) },
-          tr(t, 'brief.updated') + ' ' + text(p.run.as_of, '—')),
-        degraded ? React.createElement('div', { style: Object.assign({}, TOKENS.error, { fontSize: 11, marginBottom: 6 }) }, tr(t, 'brief.degraded')) : null,
-        React.createElement(Card, null,
-          React.createElement('div', { style: TOKENS.muted }, tr(t, 'brief.call')),
-          React.createElement('div', { style: { fontSize: 15, fontWeight: 600, margin: '2px 0 4px' } },
-            tr(t, 'recommendation.' + call.recommendation, call.recommendation) + ' · ' + tr(t, 'confidence.' + call.confidence, call.confidence)),
-          React.createElement(Paragraph, null, text(call.confidence_reason, '')),
-          React.createElement(Paragraph, { style: TOKENS.muted }, tr(t, 'view.owner') + ': ' + text(call.owner, '—') + ' · ' + tr(t, 'view.clock') + ': ' + text(call.clock, '—'))),
-        crux ? React.createElement(Card, null,
-          React.createElement('div', { style: TOKENS.muted }, tr(t, 'brief.crux')),
-          React.createElement(Paragraph, null, text(crux.claim, '')),
-          React.createElement(Paragraph, { style: TOKENS.muted }, text(crux.why, ''))) : null,
-        React.createElement(Card, null,
-          React.createElement('div', { style: TOKENS.muted }, tr(t, 'brief.ask')),
-          React.createElement(Paragraph, null, text(ask.question, '')),
-          React.createElement(Paragraph, { style: TOKENS.muted },
-            (ask.options || []).length + ' · ' + tr(t, 'brief.recommended') + ': ' + text(ask.recommended, tr(t, 'view.none'))),
-          React.createElement('div', { style: Object.assign({}, TOKENS.muted, { fontSize: 11 }) }, tr(t, 'brief.answer'))),
-        React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') })));
+      return React.createElement(CockpitShell, {
+        kind: 'cockpit',
+        header: React.createElement(SurfaceHeader, {
+          t: t,
+          title: tr(t, 'brief.title'),
+          level: level,
+          readiness: readiness,
+          asOf: p && p.run ? p.run.as_of : null,
+          locale: props.locale,
+        }),
+        children: body,
+      });
+    }
+
+    function briefDocument(props) {
+      var t = props.t;
+      var p = props.p;
+      var cwd = props.cwd;
+      var b = p.brief || {};
+      var call = b.call || {};
+      var crux = b.crux || [];
+      var ask = b.ask || {};
+      var degraded = p.errors && p.errors.length > 0;
+      var recommendation = call.recommendation ? tr(t, 'recommendation.' + call.recommendation, call.recommendation) : null;
+      var confidence = call.confidence ? tr(t, 'confidence.' + call.confidence, call.confidence) : null;
+      return React.createElement('div', { className: 'bsim-doc' },
+        degraded ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'brief.degraded')) : null,
+        React.createElement('section', { className: 'bsim-hero' },
+          React.createElement('div', { className: 'bsim-hero-meta' },
+            recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null,
+            confidence ? React.createElement('span', { className: 'bsim-hero-confidence' }, confidence, React.createElement(Meter, { level: call.confidence, label: confidence })) : null),
+          React.createElement('p', { className: 'bsim-hero-reason' }, text(call.confidence_reason, '')),
+          React.createElement(Row, { label: tr(t, 'view.owner'), value: call.owner }),
+          React.createElement(Row, { label: tr(t, 'view.clock'), value: call.clock }),
+          call.reversibility ? React.createElement(Row, { label: tr(t, 'view.reversibility'), value: call.reversibility }) : null,
+          call.review_date ? React.createElement(Row, { label: tr(t, 'view.review'), value: call.review_date }) : null,
+          call.trigger ? React.createElement(Row, { label: tr(t, 'view.trigger'), value: call.trigger }) : null),
+        crux.length ? React.createElement(Section, { title: tr(t, 'brief.crux') },
+          crux.map(function (item, index) {
+            return React.createElement('div', { key: index, className: 'bsim-crux' },
+              React.createElement('div', { className: 'bsim-crux-claim' }, text(item.claim, '')),
+              item.why ? React.createElement('p', { className: 'bsim-crux-why' }, text(item.why, '')) : null);
+          })) : null,
+        React.createElement(Section, { title: tr(t, 'brief.ask') },
+          React.createElement('div', { className: 'bsim-ask' },
+            React.createElement('p', { className: 'bsim-ask-question' }, text(ask.question, '')),
+            React.createElement(AskOptions, { t: t, ask: ask, footnote: tr(t, 'brief.answer') }))),
+        React.createElement('div', { className: 'bsim-footer' },
+          React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') })));
     }
 
     function DecisionView(props) {
       var t = props.t || function (key) { return key; };
       var cwd = props.cwd;
       var view = useProjection(cwd);
-      if (!cwd) return React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
-      if (view.loading && !view.data) return React.createElement(StateBox, null, tr(t, 'brief.loading'));
-      if (!view.data) return React.createElement(StateBox, { error: true }, tr(t, 'brief.error') + (view.error ? ': ' + view.error : ''));
       var p = view.data;
-      if (p.legacy) {
-        return React.createElement(StateBox, null,
+      var body = null;
+      if (!cwd) {
+        body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
+      } else if (view.loading && !p) {
+        body = React.createElement(Skeleton, null);
+      } else if (!p) {
+        body = React.createElement(StateBox, { error: true }, tr(t, 'brief.error') + (view.error ? ': ' + view.error : ''));
+      } else if (p.legacy) {
+        body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
           React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') }));
-      }
-      if (p.readiness.state === 'not_ready') {
+      } else if (p.readiness.state === 'not_ready') {
         var missing = (p.missing || []).map(function (item) { return item.field; }).join(', ');
-        return React.createElement(StateBox, null,
+        body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.notReady') + (missing ? ': ' + tr(t, 'brief.missing') + ' ' + missing : '')),
           React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') }));
+      } else {
+        body = decisionDocument({ t: t, p: p, cwd: cwd });
       }
+      return React.createElement('div', { className: 'bsim-view' }, body);
+    }
+
+    function decisionDocument(props) {
+      var t = props.t;
+      var p = props.p;
+      var cwd = props.cwd;
       var b = p.brief || {};
       var call = b.call || {};
-      var section = function (title, children, key) {
-        return React.createElement(Card, { key: key },
-          React.createElement('div', { style: Object.assign({}, TOKENS.muted, { marginBottom: 4 }) }, title),
-          children);
-      };
+      var ask = b.ask || {};
+      var recommendation = call.recommendation ? tr(t, 'recommendation.' + call.recommendation, call.recommendation) : null;
+      var confidence = call.confidence ? tr(t, 'confidence.' + call.confidence, call.confidence) : null;
       var rows = function (items, key) {
-        if (!items || items.length === 0) return React.createElement(Paragraph, { style: TOKENS.muted }, tr(t, 'view.none'));
+        if (!items || items.length === 0) return React.createElement(Paragraph, { muted: true }, tr(t, 'view.none'));
         return React.createElement('div', null, items.map(function (item, index) {
           return React.createElement(Paragraph, { key: key + '-' + index }, item);
         }));
@@ -634,63 +914,62 @@ window.__ModuleLoader__.load({
           React.createElement('td', null, text(item.effect, '') + ' ' + text(item.unit, '') + ' / ' + text(item.period, '')),
           React.createElement('td', null, text(item.source, text(item.reason, ''))));
       });
-      return React.createElement('div', { style: { fontSize: 13, lineHeight: 1.45, padding: '4px 2px' } },
-        React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8 } },
+      return React.createElement('div', { className: 'bsim-doc' },
+        p.errors && p.errors.length ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'brief.degraded')) : null,
+        React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline', marginBottom: 10 } },
           React.createElement('strong', null, tr(t, 'view.decision') + ' · ' + text(p.run.id, '')),
-          React.createElement('span', { style: TOKENS.muted }, tr(t, 'brief.updated') + ' ' + text(p.run.as_of, '—'))),
-        p.errors && p.errors.length ? React.createElement('div', { style: Object.assign({}, TOKENS.error, { fontSize: 11, margin: '4px 0' }) }, tr(t, 'brief.degraded')) : null,
-        section(tr(t, 'view.call'),
-          React.createElement('div', null,
-            React.createElement('div', { style: { fontSize: 15, fontWeight: 600 } },
-              tr(t, 'recommendation.' + call.recommendation, call.recommendation) + ' · ' + tr(t, 'confidence.' + call.confidence, call.confidence)),
-            React.createElement(Paragraph, null, text(call.confidence_reason, '')),
-            React.createElement(Row, { label: tr(t, 'view.owner'), value: call.owner }),
-            React.createElement(Row, { label: tr(t, 'view.clock'), value: call.clock }),
-            React.createElement(Row, { label: tr(t, 'view.reversibility'), value: call.reversibility }),
-            React.createElement(Row, { label: tr(t, 'view.review'), value: call.review_date }),
-            call.trigger ? React.createElement(Row, { label: tr(t, 'view.trigger'), value: call.trigger }) : null), 'call'),
-        section(tr(t, 'view.crux'), rows((b.crux || []).map(function (item) {
-          return text(item.claim, '') + ' — ' + text(item.why, '') + ' (' + (item.refs || []).join(', ') + ')';
-        }), 'crux'), 'crux'),
-        section(tr(t, 'view.change'),
-          React.createElement('table', { style: { width: '100%', borderCollapse: 'collapse', fontSize: 12 } },
-            React.createElement('thead', null, React.createElement('tr', null,
-              React.createElement('th', { style: { textAlign: 'left' } }, 'variable'),
-              React.createElement('th', { style: { textAlign: 'left' } }, 'current'),
-              React.createElement('th', { style: { textAlign: 'left' } }, 'threshold'),
-              React.createElement('th', { style: { textAlign: 'left' } }, 'effect'),
-              React.createElement('th', { style: { textAlign: 'left' } }, tr(t, 'view.source')))),
-            React.createElement('tbody', null, changeRows)), 'change'),
-        section(tr(t, 'view.against'), rows([]
-          .concat((b.against && b.against.dissent ? b.against.dissent : []).map(function (item) {
-            return 'dissent ' + text(item.lens, '') + ': ' + text(item.claim, '') + ' — resolve: ' + text(item.what_would_resolve, text(item.resolved_by, tr(t, 'view.none')));
-          }))
-          .concat((b.against && b.against.red_team ? b.against.red_team : []).map(function (item) {
-            return 'red team: ' + text(item.failure_mode, '') + ' — kill: ' + text(item.kill_criterion, '');
-          })), 'against'), 'against'),
-        section(tr(t, 'view.gaps'), rows((b.gaps || []).map(function (item) {
-          return text(item.gap, '') + (item.critical ? ' (critical)' : '') + ' — ' + text(item.owner, '') + ' / ' + text(item.route, '') + ' / ' + text(item.due, '');
-        }), 'gaps'), 'gaps'),
-        section(tr(t, 'view.instrument'),
+          React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'brief.updated') + ' ' + text(p.run.as_of, '—'))),
+        React.createElement('section', { className: 'bsim-hero' },
+          React.createElement('div', { className: 'bsim-hero-meta' },
+            recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null,
+            confidence ? React.createElement('span', { className: 'bsim-hero-confidence' }, confidence, React.createElement(Meter, { level: call.confidence, label: confidence })) : null),
+          React.createElement('p', { className: 'bsim-hero-reason' }, text(call.confidence_reason, '')),
+          React.createElement(Row, { label: tr(t, 'view.owner'), value: call.owner }),
+          React.createElement(Row, { label: tr(t, 'view.clock'), value: call.clock }),
+          call.reversibility ? React.createElement(Row, { label: tr(t, 'view.reversibility'), value: call.reversibility }) : null,
+          call.review_date ? React.createElement(Row, { label: tr(t, 'view.review'), value: call.review_date }) : null,
+          call.trigger ? React.createElement(Row, { label: tr(t, 'view.trigger'), value: call.trigger }) : null),
+        React.createElement(Section, { title: tr(t, 'view.crux') },
+          rows((b.crux || []).map(function (item) {
+            return text(item.claim, '') + ' — ' + text(item.why, '') + ' (' + (item.refs || []).join(', ') + ')';
+          }), 'crux')),
+        React.createElement(Section, { title: tr(t, 'view.change') },
+          React.createElement('div', { className: 'bsim-table-wrap' },
+            React.createElement('table', { className: 'bsim-table' },
+              React.createElement('thead', null, React.createElement('tr', null,
+                React.createElement('th', null, 'variable'),
+                React.createElement('th', null, 'current'),
+                React.createElement('th', null, 'threshold'),
+                React.createElement('th', null, 'effect'),
+                React.createElement('th', null, tr(t, 'view.source')))),
+              React.createElement('tbody', null, changeRows)))),
+        React.createElement(Section, { title: tr(t, 'view.against') },
+          rows([]
+            .concat((b.against && b.against.dissent ? b.against.dissent : []).map(function (item) {
+              return 'dissent ' + text(item.lens, '') + ': ' + text(item.claim, '') + ' — resolve: ' + text(item.what_would_resolve, text(item.resolved_by, tr(t, 'view.none')));
+            }))
+            .concat((b.against && b.against.red_team ? b.against.red_team : []).map(function (item) {
+              return 'red team: ' + text(item.failure_mode, '') + ' — kill: ' + text(item.kill_criterion, '');
+            })), 'against')),
+        React.createElement(Section, { title: tr(t, 'view.gaps') },
+          rows((b.gaps || []).map(function (item) {
+            return text(item.gap, '') + (item.critical ? ' (critical)' : '') + ' — ' + text(item.owner, '') + ' / ' + text(item.route, '') + ' / ' + text(item.due, '');
+          }), 'gaps')),
+        React.createElement(Section, { title: tr(t, 'view.instrument') },
           React.createElement('div', null,
             rows((p.process.steps || []).map(function (step) { return step.id + ': ' + step.state; }), 'step'),
-            React.createElement(Paragraph, { style: TOKENS.muted }, text(b.instrument && b.instrument.not_done, ''))), 'instrument'),
-        section(tr(t, 'view.ask'),
-          React.createElement('div', null,
-            React.createElement(Paragraph, null, text(b.ask && b.ask.question, '')),
-            rows((b.ask && b.ask.options ? b.ask.options : []).map(function (item) {
-              return text(item.label, '') + ' — ' + text(item.consequence, '') + ' (' + text(item.protocol_option, '') + ')';
-            }), 'option'),
-            React.createElement(Row, { label: tr(t, 'view.recommended'), value: b.ask && b.ask.recommended }),
-            React.createElement(Row, { label: tr(t, 'view.recorded'), value: p.ask.recorded ? p.ask.recorded.option : tr(t, 'view.none') }),
-            React.createElement(Paragraph, { style: TOKENS.muted }, tr(t, 'view.answerInComposer'))), 'ask'),
-        section(tr(t, 'view.evidence'),
+            React.createElement(Paragraph, { muted: true }, text(b.instrument && b.instrument.not_done, '')))),
+        React.createElement(Section, { title: tr(t, 'view.ask') },
+          React.createElement('div', { className: 'bsim-ask' },
+            React.createElement('p', { className: 'bsim-ask-question' }, text(ask.question, '')),
+            React.createElement(AskOptions, { t: t, ask: ask, expanded: true, footnote: tr(t, 'view.answerInComposer') }))),
+        React.createElement(Section, { title: tr(t, 'view.evidence') },
           React.createElement('div', null,
             React.createElement(Row, { label: tr(t, 'view.source'), value: (p.provenance.sources || []).join(', ') }),
             React.createElement(Row, { label: 'D-ID', value: p.audit.dids }),
             React.createElement(Row, { label: 'DEC', value: p.audit.decisions }),
-            React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') })), 'evidence'),
-      );
+            React.createElement('p', { className: 'bsim-footer' },
+              React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') })))));
     }
 
     function CaseCard(props) {
@@ -699,22 +978,23 @@ window.__ModuleLoader__.load({
       var workspace = props.workspace;
       var busy = props.busy;
       var phase = row.phase ? tr(t, 'phase.' + row.phase, row.phase) : '—';
-      return React.createElement(Card, null,
-        React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' } },
-          React.createElement('strong', null, text(workspace.title, workspace.workspaceId)),
-          React.createElement('span', { style: TOKENS.muted }, text(row.slug, '—'))),
-        React.createElement(Paragraph, null,
-          React.createElement('span', { style: TOKENS.muted }, tr(t, 'cases.question') + ': '),
-          caseQuestion(t, row.question)),
-        React.createElement(Row, { label: tr(t, 'cases.phase'), value: phase }),
-        React.createElement(Row, { label: tr(t, 'cases.updated'), value: text(row.updatedAt, '—') }),
-        React.createElement(Row, { label: tr(t, 'cases.readiness'), value: caseReadiness(t, row.ready) }),
-        React.createElement('button', {
-          type: 'button',
-          disabled: busy,
-          onClick: props.open,
-          style: Object.assign({}, TOKENS.button, { marginTop: 6, opacity: busy ? 0.6 : 1 }),
-        }, busy ? tr(t, 'cases.opening') : tr(t, 'cases.open')));
+      var updated = relativeTime(row.updatedAt, localeOf(props)) || text(row.updatedAt, '—');
+      return React.createElement('div', { className: 'bsim-case' },
+        React.createElement('div', { className: 'bsim-case-head' },
+          React.createElement('span', { className: 'bsim-case-title' }, text(workspace.title, workspace.workspaceId)),
+          React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—'))),
+        React.createElement('p', { className: 'bsim-case-question' }, caseQuestion(t, row.question)),
+        React.createElement('div', { className: 'bsim-case-meta' },
+          React.createElement('span', { className: 'bsim-dot' }),
+          React.createElement('span', null, phase),
+          React.createElement('time', { className: 'bsim-time', dateTime: text(row.updatedAt, ''), title: text(row.updatedAt, '') }, updated),
+          React.createElement(Tag, { tone: 'neutral' }, caseReadiness(t, row.ready)),
+          React.createElement('button', {
+            type: 'button',
+            disabled: busy,
+            onClick: props.open,
+            className: 'bsim-button bsim-button--primary',
+          }, busy ? tr(t, 'cases.opening') : tr(t, 'cases.open'))));
     }
 
     function Cases(props) {
@@ -735,7 +1015,7 @@ window.__ModuleLoader__.load({
       var setOpening = openState[1];
       var retry = function () { setRefresh(refresh + 1); };
       var retryButton = React.createElement('div', { style: { marginTop: 6 } },
-        React.createElement('button', { type: 'button', onClick: retry, style: TOKENS.button }, tr(t, 'cases.refresh')));
+        React.createElement('button', { type: 'button', onClick: retry, className: 'bsim-button' }, tr(t, 'cases.refresh')));
       function openSelected(workspaceId) {
         if (typeof props.openCase !== 'function') {
           setOpening({ id: null, error: tr(t, 'cases.noService') });
@@ -748,9 +1028,19 @@ window.__ModuleLoader__.load({
           setOpening({ id: null, error: error && error.message ? error.message : String(error) });
         });
       }
-      var header = React.createElement('div', { style: SHELL.headerRow },
-        React.createElement('strong', { style: SHELL.headerTitle }, tr(t, 'cases.title')),
-        React.createElement('button', { type: 'button', onClick: retry, style: Object.assign({}, TOKENS.button, { flexShrink: 0 }) }, tr(t, 'cases.refresh')));
+      var count = joined.cases.length;
+      var header = React.createElement(SurfaceHeader, {
+        t: t,
+        title: tr(t, 'cases.title'),
+        level: count ? tr(t, 'cases.found').replace('{n}', String(count)) : null,
+        locale: props.locale,
+        actions: React.createElement('button', {
+          type: 'button',
+          onClick: retry,
+          className: 'bsim-button',
+          style: { flexShrink: 0 },
+        }, tr(t, 'cases.refresh')),
+      });
       var panel = function (body) {
         return React.createElement(CockpitShell, { kind: 'cases', header: header, children: body });
       };
@@ -762,7 +1052,7 @@ window.__ModuleLoader__.load({
           React.createElement(StateBox, { error: true }, tr(t, 'cases.error') + ': ' + workspaceError, retryButton)));
       }
       if ((workspacePending || view.loading) && joined.cases.length === 0) {
-        return panel(React.createElement(StateBox, null, tr(t, 'cases.loading')));
+        return panel(React.createElement(Skeleton, null));
       }
       if (view.error) {
         return panel(React.createElement('div', null,
@@ -771,15 +1061,16 @@ window.__ModuleLoader__.load({
       if (joined.cases.length === 0) {
         return panel(React.createElement('div', null,
           React.createElement(StateBox, null, tr(t, 'cases.empty')),
-          joined.notRun ? React.createElement('div', { style: Object.assign({}, TOKENS.muted, { fontSize: 11, marginTop: 6 }) }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null));
+          joined.notRun ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null));
       }
       var openError = opening.error
-        ? React.createElement('div', { style: Object.assign({}, TOKENS.error, { fontSize: 11, marginBottom: 6 }) }, tr(t, 'cases.openFailed') + ': ' + opening.error)
+        ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'cases.openFailed') + ': ' + opening.error)
         : null;
       var cards = joined.cases.map(function (item) {
         return React.createElement(CaseCard, {
           key: item.workspace.workspaceId,
           t: t,
+          locale: props.locale,
           workspace: item.workspace,
           row: item.row,
           busy: opening.id === item.workspace.workspaceId,
@@ -788,8 +1079,8 @@ window.__ModuleLoader__.load({
       });
       return panel(React.createElement('div', null,
         openError,
-        joined.notRun ? React.createElement('div', { style: Object.assign({}, TOKENS.muted, { fontSize: 11, marginBottom: 6 }) }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null,
-        cards));
+        joined.notRun ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null,
+        React.createElement('div', { className: 'bsim-list' }, cards)));
     }
 
     function openCase(ctx, workspaceId) {
@@ -815,9 +1106,20 @@ window.__ModuleLoader__.load({
       var t = ctx.locale.bind(NS);
       var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
       var openSelected = function (workspaceId) { return openCase(ctx, workspaceId); };
+      var localeId = function () {
+        try {
+          var snapshot = ctx.locale && typeof ctx.locale.getLocale === 'function' ? ctx.locale.getLocale() : null;
+          return snapshot && snapshot.id ? snapshot.id : 'zh';
+        } catch (error) {
+          return 'zh';
+        }
+      };
       ctx.effect(function () {
         return ctx.locale.register(NS, { zh: ZH, en: EN });
       }, 'bizsim: locale');
+      ctx.effect(function () {
+        return injectSurfaceStyles();
+      }, 'bizsim: surface styles');
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.brand.mark', function () {
           return ctx.slots.register({ name: 'sidebar.brand.mark' }, BizSimMark);
@@ -844,13 +1146,15 @@ window.__ModuleLoader__.load({
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.right.pane.tab', function () {
           return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: ID }, function (props) {
-            return React.createElement(Brief, Object.assign({}, props, { t: t }));
+            return React.createElement(Brief, Object.assign({}, props, { t: t, locale: localeId }));
           });
         });
       }, 'bizsim-cockpit: tab body');
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.right.pane.tab.title', function () {
-          return ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: ID }, function () { return t('tab.title'); });
+          return ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: ID }, function () {
+            return chipNode(t('tab.title'));
+          });
         });
       }, 'bizsim-cockpit: tab title');
       ctx.effect(function () {
@@ -871,6 +1175,7 @@ window.__ModuleLoader__.load({
           return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: CASES_ID }, function (props) {
             return React.createElement(Cases, Object.assign({}, props, {
               t: t,
+              locale: localeId,
               workspaces: workspaces,
               openCase: openSelected,
             }));
@@ -879,7 +1184,9 @@ window.__ModuleLoader__.load({
       }, 'bizsim-cases: tab body');
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.right.pane.tab.title', function () {
-          return ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: CASES_ID }, function () { return t('cases.title'); });
+          return ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: CASES_ID }, function () {
+            return chipNode(t('cases.title'));
+          });
         });
       }, 'bizsim-cases: tab title');
       ctx.effect(function () {
@@ -895,7 +1202,7 @@ window.__ModuleLoader__.load({
                 ? ctx.sessions.list.getSnapshot()
                 : null;
               var summary = list && list.byId ? list.byId[sessionId] : null;
-              return { cwd: summary ? summary.cwd : undefined, t: t };
+              return { cwd: summary ? summary.cwd : undefined, t: t, locale: localeId };
             },
           }, DecisionView);
         });
@@ -906,6 +1213,9 @@ window.__ModuleLoader__.load({
     exports.openCase = openCase;
     exports.CockpitShell = CockpitShell;
     exports.SHELL = SHELL;
+    exports.SURFACE_CSS = SURFACE_CSS;
+    exports.askOptions = askOptions;
+    exports.relativeTime = relativeTime;
     exports.inject = ['slots', 'sessions', 'sidebarRightTabs', 'locale', 'workspaces'];
     return module.exports;
   },

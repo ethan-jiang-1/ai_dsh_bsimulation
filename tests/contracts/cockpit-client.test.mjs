@@ -6,6 +6,13 @@ import path from 'node:path';
 const PACKAGE = path.resolve('packages/bizsim-pack/package.json');
 const BUNDLE = path.resolve('packages/bizsim-pack/src/client/client.js');
 
+function textOf(node) {
+  if (node === null || node === undefined) return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join('');
+  return (node.kids ?? []).map(textOf).join('');
+}
+
 function loadBundle() {
   const source = fs.readFileSync(BUNDLE, 'utf8');
   let exported;
@@ -14,7 +21,7 @@ function loadBundle() {
       load: ({ factory }) => {
         exported = factory((id) => {
           assert.equal(id, 'react');
-          return {};
+          return { createElement: (type, props, ...kids) => ({ type, props: props ?? {}, kids }) };
         });
       },
     },
@@ -108,8 +115,8 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
   );
   const chipTitles = registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab.title');
   assert.deepEqual(chipTitles.map((entry) => entry.key), ['dsh-bizsim-pack', 'dsh-bizsim-cases']);
-  assert.equal(chipTitles[0].component(), 'BizSim');
-  assert.equal(chipTitles[1].component(), '案件', 'the live chip title must be localized in zh');
+  assert.equal(textOf(chipTitles[0].component()), 'BizSim');
+  assert.equal(textOf(chipTitles[1].component()), '案件', 'the live chip title must be localized in zh');
   assert.doesNotMatch(source, /'BizSim Cases'/, 'the Cases title must come from the dictionary, not a literal');
   assert.match(source, /t\('cases\.title'\)/);
   assert.match(source, /t\('tab\.title'\)/);
@@ -136,7 +143,7 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
   assert.equal(types[0].title(''), 'BizSim');
   assert.equal(types[0].guide[0].title(), 'BizSim Cockpit');
   assert.equal(
-    registrations.find((entry) => entry.name === 'sidebar.right.pane.tab.title' && entry.key === 'dsh-bizsim-cases').component(),
+    textOf(registrations.find((entry) => entry.name === 'sidebar.right.pane.tab.title' && entry.key === 'dsh-bizsim-cases').component()),
     'Cases',
   );
 });
