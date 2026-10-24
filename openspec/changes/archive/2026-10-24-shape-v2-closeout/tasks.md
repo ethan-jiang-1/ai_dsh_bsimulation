@@ -45,5 +45,5 @@
 
 ## Deviation Register
 
-- none: no deviation; the gate tightened schema/class/content as planned, and the 40 archived changes remain v1 and un-graded.
+- born-in-git: the change was opened and archived inside one working session and committed once; the method's open → land → archive three-commit sequence was not observed. Basis: the closeout ran before the first commit. Landing: this note plus the archive README's grandfather rule. The change's conclusion and the gate behavior are unchanged.
 
