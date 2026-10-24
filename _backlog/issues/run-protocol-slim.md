@@ -1,6 +1,6 @@
 # Issue: run-protocol-slim — 清掉五条混合的 v7/v8/legacy 条款
 
-> 立卡: 2026-10-24 | 状态: 已完备 | 类型: Task | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-24 | 状态: 已完备 | 类型: Task | 毕业门: 已过 | 可关闭: 否
 
 ## 问题与期望结果
 
@@ -65,4 +65,4 @@
 
 - change: `2026-10-24-run-protocol-slim-state` (archived 2026-10-24)
 - change: `2026-10-25-run-protocol-slim-gates` (archived 2026-10-25)
-- change: `run-protocol-slim-brief` (planned)
+- change: `run-protocol-slim-brief` (2026-10-25, proposed)
