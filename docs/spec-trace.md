@@ -53,7 +53,7 @@ is required.
 | legacy-runs | A v8 case starts without later-phase artifacts | `tests/lib/on-demand.test.mjs` :: a v8 init has no later-phase real artifacts |
 | legacy-runs | The v8 structure gate follows the current phase | `tests/lib/on-demand.test.mjs` :: the current structure gate follows the current phase and run type |
 | legacy-runs | The v8 frame carries the H0 question | `tests/lib/on-demand.test.mjs` :: the v8 frame gate requires the H0 question |
-| run-protocol | A v9 case requires the decision brief | `tests/lib/brief.test.mjs` :: structure requires the brief at simulated for v9 |
+| run-protocol | A case at the current schema requires the decision brief | `tests/lib/brief.test.mjs` :: structure requires the brief at simulated for v9 |
 | run-protocol | H0 writes a confirmed frame | `tests/lib/human-control.test.mjs` :: a filled frame and a confirm row pass the frame gate |
 | run-protocol | The Basis is authorized before simulation | `tests/lib/human-control.test.mjs` :: a stale Basis authorization fails and a matching one passes |
 | run-protocol | The review route is a human decision | `tests/lib/human-control.test.mjs` :: the review gate requires a non-stop route at reviewed |
@@ -89,6 +89,9 @@ is required.
 | simulation-basis | Basis rows resolve source ids | `tests/lib/sources.test.mjs` :: an unknown source_ref fails and names the row |
 | simulation-basis | The Basis digest covers the source ledger | `tests/lib/sources.test.mjs` :: a v2 digest ignores a readiness-only flip on a 7-column Sources table |
 | simulation-basis | Basis constraints cite the H0 frame | `tests/lib/frame-binding.test.mjs` :: a constraint and a preference resolve to the H0 frame |
+| legacy-runs | A v7 case keeps the 19-file structure gate | `tests/lib/on-demand.test.mjs` :: the v7 structure gate keeps the 19-file list |
+| legacy-runs | A v8 case keeps its pre-v9 structure set | `tests/lib/on-demand.test.mjs` :: a v8 run keeps its structure gate without the brief |
+| legacy-runs | A v8 case keeps its pre-v9 FINAL | `tests/lib/brief.test.mjs` :: a v8 FINAL keeps the twelve-section list and needs no region |
 | legacy-runs | A legacy run keeps the pre-v7 validated gate set | `tests/lib/run-record.test.mjs` :: a legacy decision_review keeps the pre-v7 validated set |
 | legacy-runs | A legacy run delegates research | `tests/lib/egress.test.mjs` :: a legacy run delegates |
 | legacy-runs | A legacy run has no identity-record obligation | `tests/lib/run-record.test.mjs` :: a legacy run has no record obligation and is skipped, not passed |
