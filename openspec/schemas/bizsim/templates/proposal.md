@@ -45,13 +45,16 @@
 
 ## Approval
 
-<!-- contract: write `- none: not a protected surface`; the gate plus the delivery record stand in.
-     protected: name the human and the words they approved. -->
+<!-- contract: write `- none: not a protected surface` and delete the approval fields.
+     protected: delete the `none` line; write `approver: human: <name>`, `decision: approved`,
+     and a `decision_id: D<n>` that resolves in docs/decisions.md. -->
 
+- none: not a protected surface
 - approver:
 - date:
-- decision: approved | rejected
+- decision: approved
 - conditions:
+- decision_id:
 
 ## Routing
 

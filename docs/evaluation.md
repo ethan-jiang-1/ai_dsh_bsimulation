@@ -6,7 +6,7 @@ Five independent faces. **A green face never compensates for a red one.**
 
 | Face | Proves | Owner | Minimum check |
 |---|---|---|---|
-| L0 structure | repo/pack/preset/docs structure | repo gates | `pnpm verify` + `pnpm test` + `pnpm openspec:check`; `pnpm test:coverage` holds the floor (90% lines / 75% branches / 90% functions) |
+| L0 structure | repo/pack/preset/docs structure | repo gates | `pnpm verify` + `pnpm test` + `pnpm openspec:check`; after an archive, `pnpm openspec:index`; `pnpm test:coverage` holds the floor (90% lines / 75% branches / 90% functions) |
 | L1 mount + page | the Web accepts the preset and a real turn completes on the real page | probes | `node probes/e2e/session.mjs` (needs a built dist + a model; writes `runtime/e2e/turn.png`); static render: `probes/cdp/page-probe.mjs`; headless turn without a page: `probes/session/follow-probe.mjs`. Observed: [headless follow](../_backlog/_archive/research/evidence/2026-10-21-l1-headless-follow-evidence.md), [UI turn](../_backlog/_archive/research/evidence/2026-10-21-l1-ui-turn-evidence.md) |
 | L2 install | the tarball installs into a clean profile | release | `source dev/env.sh && pnpm dsh plugin --profile <p> add file:<tarball>` + a headless turn; observed 2026-10-22 in `bizsim-l2c` — [install evidence](../_backlog/_archive/research/evidence/2026-10-21-l2-install-evidence.md); a full release smoke does not exist yet |
 | L3 domain | Basis/scenario/panel/PEV contracts hold | tests | keyless contract tests + the fixture BP; observed on a real BP: [sample-1 evidence](../_backlog/_archive/research/evidence/2026-10-21-sample-1-evidence.md) |
@@ -36,6 +36,7 @@ numbers are right. Those need L3/L4 and human review.
 pnpm verify
 pnpm test
 pnpm openspec:check
+pnpm openspec:index                    # after archive: regenerate archive/INDEX.md
 node probes/e2e/session.mjs            # real page + real turn; not a keyless gate
 ```
 

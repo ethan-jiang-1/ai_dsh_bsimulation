@@ -27,6 +27,7 @@ A problem.
 ## What Changes
 
 - One behavior.
+- 明确不做：no product behavior.
 
 ## Capabilities
 
@@ -38,7 +39,9 @@ A problem.
 
 ## Impact
 
-- Owner files: check.mjs.
+- Owner files: check.mjs
+- Compatibility: none
+- Acceptance: shape test
 
 ## Decomposition
 
@@ -51,20 +54,35 @@ A problem.
 ## Change Focus
 
 - primary owner: check.mjs
+- seam: gate
+- bounded question: can the gate prove it?
+- adjacent contracts: config.yaml
+- evidence seam: tests/checks/openspec-flow.test.mjs
+- not in scope: product gates
 - triggered policies: none: test fixture
 
 ## Approval
 
-- approver: operator
-- date: 2026-10-22
-- decision: approved
-- conditions: none
+- none: not a protected surface
 
 ## Routing
 
 - class: contract
+- single home: check.mjs
+- discovery entry: test fixture
+- earliest capture layer: test fixture
 `;
   return body;
+}
+
+function protectedProposal({ approver = 'human: Alice', decision = 'approved', decisionId = 'D1', date = '2026-10-22', conditions = 'approved the shape' } = {}) {
+  const decisionLine = decisionId ? `\n- decision_id: ${decisionId}` : '';
+  return proposal()
+    .replace('- class: contract', '- class: protected')
+    .replace(
+      '- none: not a protected surface',
+      `- approver: ${approver}\n- date: ${date}\n- decision: ${decision}\n- conditions: ${conditions}${decisionLine}`,
+    );
 }
 
 const TASKS = `# Tasks
@@ -75,11 +93,14 @@ const TASKS = `# Tasks
 
 ## Delivery Record
 
-- 外部行为:
+- 外部行为: a test
+- 影响面: none
+- 实际跑了什么: node --test
+- 未执行的检查: none
 
 ## Deviation Register
 
-- none: pending
+- none: no deviation
 `;
 
 const DESIGN = `# Design
@@ -105,12 +126,13 @@ d
 r
 `;
 
-function makeChange(root, name, { proposalText = proposal(), tasks = TASKS, design = DESIGN, delta = '## ADDED Requirements\n\n### Requirement: x\n\nText.\n\n#### Scenario: y\n\n- **WHEN** a\n- **THEN** b\n' } = {}) {
+function makeChange(root, name, { proposalText = proposal(), tasks = TASKS, design = DESIGN, delta = '## ADDED Requirements\n\n### Requirement: x\n\nText.\n\n#### Scenario: y\n\n- **WHEN** a\n- **THEN** b\n', metadata = 'schema: bizsim\n' } = {}) {
   const dir = path.join(root, 'openspec/changes', name);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'proposal.md'), proposalText, 'utf8');
   fs.writeFileSync(path.join(dir, 'tasks.md'), tasks, 'utf8');
   if (design !== null) fs.writeFileSync(path.join(dir, 'design.md'), design, 'utf8');
+  fs.writeFileSync(path.join(dir, '.openspec.yaml'), metadata, 'utf8');
   if (delta !== null) write(root, `openspec/changes/${name}/specs/run-protocol/spec.md`, delta);
   return dir;
 }
@@ -170,10 +192,14 @@ test('a dangling source_issue is reported', () => {
 test('a behavior change without a delta spec is reported, and skip_specs excuses it', () => {
   const root = tempRoot();
   makeCard(root, 'card-1');
-  const dir = makeChange(root, 'change-1', { delta: null });
+  const skip = proposal().replace(
+    '### Modified Capabilities\n\n- `run-protocol`: one requirement.',
+    '### Modified Capabilities\n\n- none: no spec-level behavior',
+  );
+  const dir = makeChange(root, 'change-1', { delta: null, proposalText: skip });
   assert.match(checkChangeShape(root, dir).join('; '), /no delta spec/);
 
-  write(root, 'openspec/changes/change-1/.openspec.yaml', 'schema: spec-driven\nskip_specs: true\n');
+  write(root, 'openspec/changes/change-1/.openspec.yaml', 'schema: bizsim\nskip_specs: true\n');
   assert.deepEqual(checkChangeShape(root, dir), []);
 });
 
@@ -207,6 +233,17 @@ test('a graduated card cannot claim zero changes and name one', () => {
   makeCard(root, 'card-1', { graduated: true, changeCount: '0', changes: '`change-1`' });
   const file = path.join(root, '_backlog/issues/card-1.md');
   assert.match(checkCardShape(root, file).join('; '), /change_count: 0 but names changes/);
+});
+
+test('a graduated card resolves a dated archived change', () => {
+  const root = tempRoot();
+  makeChange(root, 'change-1');
+  const archived = path.join(root, 'openspec/changes/archive/2026-10-22-change-1');
+  fs.mkdirSync(path.dirname(archived), { recursive: true });
+  fs.renameSync(path.join(root, 'openspec/changes/change-1'), archived);
+  makeCard(root, 'card-1', { graduated: true, changes: '`change-1`' });
+  const file = path.join(root, '_backlog/issues/card-1.md');
+  assert.deepEqual(checkCardShape(root, file), []);
 });
 
 test('a bug card without repro or fix criteria is reported', () => {
@@ -274,30 +311,127 @@ test('the gate prefers the locally pinned CLI', () => {
   assert.equal(resolveCli(tempRoot()), 'openspec');
 });
 
-test('approval names a real approver when it is not waived', () => {
+test('a change must use the project schema', () => {
   const root = tempRoot();
   makeCard(root, 'card-1');
-  const pending = makeChange(root, 'change-a', { proposalText: proposal().replace('- approver: operator', '- approver: pending') });
-  assert.match(checkChangeShape(root, pending).join('; '), /Approval\.approver must name a person/);
+  const dir = makeChange(root, 'change-1', { metadata: 'schema: spec-driven\n' });
+  assert.match(checkChangeShape(root, dir).join('; '), /schema must be bizsim/);
+});
+
+test('a contract change needs `- none:` and rejects a named approval', () => {
+  const root = tempRoot();
+  makeCard(root, 'card-1');
+  const withApproval = makeChange(root, 'change-a', {
+    proposalText: proposal().replace(
+      '- none: not a protected surface',
+      '- approver: human: Alice\n- date: 2026-10-22\n- decision: approved\n- conditions: approved\n- decision_id: D1',
+    ),
+  });
+  assert.match(checkChangeShape(root, withApproval).join('; '), /contract change must write `- none:/);
+});
+
+test('a protected change rejects operator, agent, placeholder, and missing D', () => {
+  const root = tempRoot();
+  makeCard(root, 'card-1');
+  write(root, 'docs/decisions.md', '| D1 | x | 2026-10-22 | `shape-v2-closeout` |\n');
+
+  const operator = makeChange(root, 'change-op', { proposalText: protectedProposal({ approver: 'human: operator' }) });
+  assert.match(checkChangeShape(root, operator).join('; '), /must be a human, not an operator\/agent/);
+
+  const agent = makeChange(root, 'change-agent', { proposalText: protectedProposal({ approver: 'agent' }) });
+  assert.match(checkChangeShape(root, agent).join('; '), /approver: human:/);
+
+  const placeholder = makeChange(root, 'change-placeholder', { proposalText: protectedProposal({ decision: 'approved | rejected' }) });
+  assert.match(checkChangeShape(root, placeholder).join('; '), /decision: approved/);
+
+  const missing = makeChange(root, 'change-missing', { proposalText: protectedProposal({ decisionId: '' }) });
+  assert.match(checkChangeShape(root, missing).join('; '), /Approval\.decision_id is empty/);
+});
+
+test('a protected change with a human and a resolvable D line passes', () => {
+  const root = tempRoot();
+  makeCard(root, 'card-1');
+  write(root, 'docs/decisions.md', '| D1 | x | 2026-10-22 | `shape-v2-closeout` |\n');
+  const dir = makeChange(root, 'change-human', { proposalText: protectedProposal() });
+  assert.deepEqual(checkChangeShape(root, dir), []);
 });
 
 test('class picks the approval rule', () => {
   const root = tempRoot();
   makeCard(root, 'card-1');
 
-  const waived = proposal().replace(
-    '- approver: operator\n- date: 2026-10-22\n- decision: approved\n- conditions: none',
-    '- none: not a protected surface',
-  );
-  assert.deepEqual(checkChangeShape(root, makeChange(root, 'change-ok', { proposalText: waived })), []);
+  assert.deepEqual(checkChangeShape(root, makeChange(root, 'change-ok')), []);
 
   const protectedNone = makeChange(root, 'change-protected', {
-    proposalText: waived.replace('- class: contract', '- class: protected'),
+    proposalText: proposal().replace('- class: contract', '- class: protected'),
   });
   assert.match(checkChangeShape(root, protectedNone).join('; '), /protected change needs a named approval/);
 
   const badClass = makeChange(root, 'change-class', { proposalText: proposal().replace('- class: contract', '- class: L2') });
   assert.match(checkChangeShape(root, badClass).join('; '), /Routing\.class must be contract or protected/);
+});
+
+test('a comment-only design is rejected', () => {
+  const root = tempRoot();
+  makeCard(root, 'card-1');
+  const design = `# Design
+
+## Context
+
+<!-- todo -->
+
+## Goals / Non-Goals
+
+<!-- todo -->
+
+## Decisions
+
+<!-- todo -->
+
+## Alternatives
+
+<!-- todo -->
+
+## Risks / Trade-offs
+
+<!-- todo -->
+`;
+  const dir = makeChange(root, 'change-empty-design', { design });
+  const errors = checkChangeShape(root, dir).join('; ');
+  assert.match(errors, /design\.md empty section: Context/);
+  assert.match(errors, /design\.md empty section: Alternatives/);
+});
+
+test('a placeholder non-scope, impact, and capability declaration are reported', () => {
+  const root = tempRoot();
+  makeCard(root, 'card-1');
+  const dir = makeChange(root, 'change-placeholders', {
+    proposalText: proposal()
+      .replace('- 明确不做：no product behavior.', '- 明确不做：<non-scope>')
+      .replace('- Compatibility: none', '- Compatibility: <compatibility>')
+      .replace('- `run-protocol`: one requirement.', '- `<capability>`: a placeholder'),
+  });
+  const errors = checkChangeShape(root, dir).join('; ');
+  assert.match(errors, /What Changes non-scope is empty or a placeholder/);
+  assert.match(errors, /Impact\.Compatibility is a placeholder/);
+  assert.match(errors, /Capabilities contains a placeholder/);
+});
+
+test('a declared capability without a delta, and a delta without a declaration, are reported', () => {
+  const root = tempRoot();
+  makeCard(root, 'card-1');
+  const missingDelta = makeChange(root, 'change-missing-delta', {
+    proposalText: proposal().replace('- `run-protocol`: one requirement.', '- `legacy-runs`: one requirement'),
+  });
+  assert.match(checkChangeShape(root, missingDelta).join('; '), /declared capability has no delta spec: legacy-runs/);
+
+  const missingDeclaration = makeChange(root, 'change-missing-decl', {
+    proposalText: proposal().replace(
+      '### Modified Capabilities\n\n- `run-protocol`: one requirement.',
+      '### Modified Capabilities\n\n- none: no spec-level behavior',
+    ),
+  });
+  assert.match(checkChangeShape(root, missingDeclaration).join('; '), /delta capability is not declared in proposal: run-protocol/);
 });
 
 test('a design without its required sections is reported', () => {

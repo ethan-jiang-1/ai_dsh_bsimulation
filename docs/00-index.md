@@ -16,6 +16,8 @@
 | How do I see the real page and a real turn? | `node probes/e2e/session.mjs` ([README](../probes/e2e/README.md)) |
 | How many OpenSpec changes does this issue need? | [`_backlog/methods/issues-to-openspec.md`](../_backlog/methods/issues-to-openspec.md) |
 | Is the intent → contract bridge healthy? | `pnpm openspec:check` |
+| Which change shape is current? | `openspec/schemas/bizsim/` + [`_backlog/methods/issues-to-openspec.md`](../_backlog/methods/issues-to-openspec.md) |
+| How do I query the archive? | [`openspec/changes/archive/INDEX.md`](../openspec/changes/archive/INDEX.md) (`pnpm openspec:index`) |
 | Which deferred decisions can re-open? | [_backlog/triggers.md](../_backlog/triggers.md) |
 | Which tests or gates prove the repo? | [tests/README](../tests/README.md) + [checks/README](../checks/README.md) |
 | What "done" means | [evaluation.md](evaluation.md) |
@@ -28,8 +30,10 @@
 | Host | `vendor/dsh/` | read-only; mechanism source |
 | Product | `packages/bizsim-pack/` | code/config |
 | Behavior contract | `openspec/specs/` | **authoritative** when documents disagree |
+| Change shape | `openspec/schemas/bizsim/` | template + gate; active changes are v2 |
 | Explanation | `docs/design/` + `docs/guides/` | derived; must match the specs |
 | Pending contract | `openspec/changes/` | authoritative while active |
+| Archive history | `openspec/changes/archive/` | history; `INDEX.md` is generated |
 | Intent / analysis | `_backlog/` | non-authoritative |
 | Decisions | `openspec/changes/<id>/design.md` + [decisions.md](decisions.md) | rationale / index |
 | Evidence | `tests/`, `checks/`, `probes/`, `snapshots/` | proof, not prose |
@@ -52,8 +56,11 @@
 - [62-plugin-authoring.md](guides/62-plugin-authoring.md)
 - [63-dev-environment.md](guides/63-dev-environment.md)
 
-No `INDEX.md` files in subdirectories: this page is the map; each `docs/`
-document links its neighbours in a final `## See also` block.
+No hand-written `INDEX.md` files in `docs/` subdirectories: this page is the
+map; each `docs/` document links its neighbours in a final `## See also` block.
+The one generated query surface is
+[`openspec/changes/archive/INDEX.md`](../openspec/changes/archive/INDEX.md): it
+is derived by `pnpm openspec:index` and checked for staleness, not hand-edited.
 
 **Precedence:** `openspec/specs/` is normative for behavior. A design doc or guide
 explains it and must not disagree; when they do, the spec wins and the doc is a
@@ -65,6 +72,13 @@ Review snapshots are history, not onboarding. The latest seven-dimension review
 is the [fresh-agent sweep](../_backlog/_archive/research/reviews/2026-10-22-fresh-agent-sweep.md);
 it is evidence, not authority. All landed reviews live in
 `_backlog/_archive/research/`; do not read them before the current contracts.
+
+The archive has a query surface, not a second authority:
+[`openspec/changes/archive/INDEX.md`](../openspec/changes/archive/INDEX.md) lists
+capability, requirement count, why, and decision line for every archived change.
+The 40 changes before `shape-v2-closeout` (2026-10-24) are shape v1
+(`Routing.level`); active changes are v2 (`Routing.class`). The archive is not
+re-graded; D51 records the boundary.
 
 The active research program — old-harness gap map, project-goal review, and the
 promoted issue set — is the

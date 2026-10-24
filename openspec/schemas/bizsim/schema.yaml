@@ -25,8 +25,12 @@ artifacts:
         task, or owner.
       - **Change Focus**: primary owner, seam, bounded question, adjacent
         contracts, evidence seam, not in scope, triggered policies.
-      - **Approval**: a `protected` change names the human and the words they
-        approved; a `contract` change writes `- none: not a protected surface`.
+      - **Approval**: a `contract` change writes
+        `- none: not a protected surface` and no named approval; a `protected`
+        change writes `approver: human: <name>`, `date`, `decision: approved`,
+        `conditions`, and `decision_id: D<n>` that resolves in
+        `docs/decisions.md`. `operator`/`agent`, a placeholder
+        `approved | rejected`, and a missing D-line fail.
       - **Routing**: class (contract | protected), single home, discovery
         entry, earliest capture layer.
 
@@ -186,7 +190,8 @@ artifacts:
     template: design.md
     instruction: |
       Create design.md for every change; `pnpm openspec:check` checks its
-      sections.
+      sections. An HTML comment or a pure `<placeholder>` does not count as
+      content: the gate strips both before it tests a section.
 
       Sections:
       - **Context**: only the current state and constraints that explain the

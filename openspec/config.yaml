@@ -28,8 +28,10 @@ context: |-
 
   Every change declares `class: contract | protected`. Protected means it moves
   state semantics, a human decision row, FINAL provenance, identity or digest
-  versioning, or the vendor boundary. A protected change needs a named human
-  approval quoting what they approved, and one `D*` line. A contract change
+  versioning, or the vendor boundary. A protected change writes
+  `approver: human: <name>`, `date`, `decision: approved`, `conditions`, and
+  `decision_id: D<n>` that resolves in `docs/decisions.md`; operator/agent/
+  system, `approved | rejected`, and a missing D-line fail. A contract change
   writes `- none: not a protected surface` under Approval and stands on the
   gate plus the delivery record.
 
@@ -46,6 +48,9 @@ context: |-
     check structure and provable provenance, never taste.
   - A tightening that invalidates history: if a published or archived artifact
     would fail a re-check, version the contract instead of raising the floor.
+  - A new carrier with no lifecycle: no `notes/`, no `_backlog/plans/`; a method
+    lives in `_backlog/methods/` and a decision lives in a change design plus
+    one `docs/decisions.md` line.
 
   ## Writing an artifact
 
@@ -58,9 +63,12 @@ context: |-
   capability: run `openspec list --specs` and read the owning spec in full
   before writing a delta.
 
-  Create the change with `pnpm openspec:new <name> --issue <card>`. The stock
-  `openspec new change` renders the package proposal (four sections) and cannot
-  pass `pnpm openspec:check` (eight sections).
+  Create the change with `pnpm openspec:new <name> --issue <card>`. It calls
+  `openspec new change --schema bizsim` (the stock CLI creates only
+  `.openspec.yaml`) and renders `openspec/schemas/bizsim/templates/`, so the
+  proposal already carries the eight sections and the source_issue. Do not
+  create the directory by hand: `openspec status` and `archive` read its
+  `.openspec.yaml`.
 
   A page or end-to-end claim needs a live observation. Evidence that was not
   collected is named as not collected.
@@ -83,4 +91,4 @@ operations:
   archive:
     guidance:
       - "Before archiving, scan `_backlog/triggers.md` and record why each active trigger does not fire."
-      - "Closeout order: `pnpm openspec:check` → `openspec archive <id> --yes` → close the card → one `D*` line in `docs/decisions.md`."
+      - "Closeout order: `pnpm openspec:check` → add the `D*` line in `docs/decisions.md` → `openspec archive <id> --yes` → `pnpm openspec:index` → close the card."

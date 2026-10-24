@@ -37,6 +37,7 @@ pnpm test
 pnpm openspec:check          # the intent -> contract bridge alone
 pnpm openspec:audit          # archived changes: no open box, four-field record
 pnpm openspec:new <name> --issue <card-id>
+pnpm openspec:index          # regenerate archive/INDEX.md after archive
 pnpm backlog:status          # live cards, triggers, in-flight changes
 pnpm backlog:move <id> --status <state> [--change <id>] [--archive]
 pnpm bsim --help
@@ -63,7 +64,9 @@ compensates for a red one.
 - decision entry added or linked;
 - tests/gates actually run (not "should pass");
 - `pnpm verify` + `pnpm test` green; `pnpm test:coverage` above its floor when
-  you touched library code.
+  you touched library code;
+- after archive, `pnpm openspec:index` regenerates the archive index and
+  `pnpm openspec:check` is green again.
 
 ## Feedback → test → trace
 

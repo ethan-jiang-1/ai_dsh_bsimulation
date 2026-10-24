@@ -20,6 +20,24 @@ const DECOMPOSITION_FIELDS = ['source_issue', 'change_count', 'why_this_many', '
 
 const DESIGN_SECTIONS = ['Context', 'Goals / Non-Goals', 'Decisions', 'Alternatives', 'Risks / Trade-offs'];
 
+const FOCUS_FIELDS = [
+  'primary owner',
+  'seam',
+  'bounded question',
+  'adjacent contracts',
+  'evidence seam',
+  'not in scope',
+  'triggered policies',
+];
+
+const ROUTING_FIELDS = ['single home', 'discovery entry', 'earliest capture layer'];
+
+const DELIVERY_FIELDS = ['外部行为', '影响面', '实际跑了什么', '未执行的检查'];
+
+const SEAMS = ['config', 'skill', 'protocol', 'state', 'gate', 'ui', 'distribution'];
+
+const NON_HUMAN = /^(operator|agent|assistant|model|ai|system|bot)\b/i;
+
 // One change must stay reviewable as one contract. The archive's p90 is two
 // capabilities and four delta requirements; above that it is a programme, and
 // a programme cannot land or be reviewed in one pass.
@@ -39,8 +57,30 @@ const CARD_POOLS = [
 const ISSUE_STATES = ['推敲中', '已完备', '需要人', '已结'];
 const BUG_STATES = ['调查中', '修就绪', '已落修', '已修'];
 
+function stripComments(text) {
+  return String(text).replace(/<!--[\s\S]*?-->/g, '');
+}
+
+/**
+ * True for an empty value, an angle-bracket placeholder, the template's choice
+ * list, and the known "not filled yet" markers. A real value that starts with a
+ * known word (a sentence beginning "pending review") is not guessed at: the
+ * checks that need a human use explicit patterns instead.
+ */
+function isPlaceholderValue(value) {
+  if (value === null || value === undefined) return true;
+  const text = String(value).replaceAll('`', '').trim();
+  if (!text) return true;
+  if (/^<[^>]*>(\s*:.*)?$/.test(text)) return true;
+  if (/^<[^>]*>(\s*\|\s*<[^>]*>)*$/.test(text)) return true;
+  if (/^(approved\s*\|\s*rejected)$/i.test(text)) return true;
+  if (/^(pending|tbd|n\/a)\b/i.test(text)) return true;
+  if (new RegExp(`^(?:${SEAMS.join('|')})(?:\\s*\\|\\s*(?:${SEAMS.join('|')}))+$`, 'i').test(text)) return true;
+  return false;
+}
+
 function section(text, name) {
-  const lines = text.split('\n');
+  const lines = String(text).split('\n');
   const start = lines.findIndex((line) => new RegExp(`^##\\s+${name}\\s*$`, 'i').test(line.trim()));
   if (start < 0) return null;
   const out = [];
@@ -51,13 +91,51 @@ function section(text, name) {
   return out.join('\n');
 }
 
+function subSection(text, name) {
+  const lines = String(text ?? '').split('\n');
+  const start = lines.findIndex((line) => new RegExp(`^###\\s+${name}\\s*$`, 'i').test(line.trim()));
+  if (start < 0) return null;
+  const out = [];
+  for (let i = start + 1; i < lines.length; i += 1) {
+    if (/^#{2,3}\s+/.test(lines[i])) break;
+    out.push(lines[i]);
+  }
+  return out.join('\n');
+}
+
+/**
+ * Section body with comments and pure placeholders removed. Markdown
+ * subheadings do not count as content; otherwise an empty `## Capabilities`
+ * with only `### New Capabilities` would look non-empty.
+ */
+function cleanSection(text, name) {
+  const body = section(text, name);
+  if (body === null) return null;
+  return stripComments(body)
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .filter((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return false;
+      if (/^#{3,6}\s+/.test(trimmed)) return false;
+      const value = trimmed.replace(/^[-*]\s*/, '').replace(/^[A-Za-z][\w /-]*:\s*/, '').trim();
+      return !isPlaceholderValue(value);
+    })
+    .join('\n');
+}
+
+function hasContent(text, name) {
+  const clean = cleanSection(text, name);
+  return Boolean(clean && clean.trim());
+}
+
 /** First `- key: value` in a section, including indented continuation lines. */
 function field(body, key) {
   if (!body) return null;
-  const match = body.match(new RegExp(`^[-*][ \\t]*${key}:[ \\t]*(.*)$`, 'm'));
+  const match = String(body).match(new RegExp(`^[-*][ \\t]*${key}:[ \\t]*(.*)$`, 'm'));
   if (!match) return null;
   let value = match[1].trim();
-  const rest = body.slice(body.indexOf(match[0]) + match[0].length).split('\n');
+  const rest = String(body).slice(String(body).indexOf(match[0]) + match[0].length).split('\n');
   for (const line of rest) {
     if (/^\s{2,}\S/.test(line)) value += ` ${line.trim()}`;
     else break;
@@ -67,9 +145,41 @@ function field(body, key) {
 
 function tokens(value) {
   if (!value) return [];
-  return (value.match(/`[^`]+`/g) ?? value.split(/[,;]/))
-    .map((token) => token.replaceAll('`', '').trim())
-    .filter((token) => token && token.toLowerCase() !== 'none' && token.toLowerCase() !== 'n/a');
+  return (String(value).match(/`[^`]+`/g) ?? String(value).split(/[,;]/))
+    .map((token) => token.replaceAll('`', '').trim().replace(/^[-*]\s*/, '').trim())
+    .filter((token) => token && !/^none(?:\s*:|$)/i.test(token) && token.toLowerCase() !== 'n/a');
+}
+
+/** Capability declarations are list lines, not comma-separated prose: a
+ * semicolon inside "none: ..." must not become a capability. */
+function capabilityTokens(body) {
+  const out = [];
+  for (const line of stripComments(body ?? '').split('\n')) {
+    const item = line.trim().match(/^[-*]\s+(.*)$/);
+    if (!item) continue;
+    const value = item[1].trim();
+    if (!value || /^none(?:\s*:|$)/i.test(value)) continue;
+    const backtick = value.match(/`([^`]+)`/);
+    if (backtick) {
+      out.push(backtick[1].trim());
+      continue;
+    }
+    out.push(value.split(/[;:]/)[0].trim());
+  }
+  return out.filter(Boolean);
+}
+
+function nonScope(proposal) {
+  const body = section(proposal, 'What Changes');
+  if (body === null) return null;
+  const match = stripComments(body).match(/^[-*]\s*明确不做[：:]\s*(.*)$/m);
+  return match ? match[1].trim() : null;
+}
+
+function decisionExists(root, id) {
+  const file = path.join(root, 'docs/decisions.md');
+  if (!exists(file)) return false;
+  return new RegExp(`^\\|\\s*${id}\\s*\\|`, 'm').test(fs.readFileSync(file, 'utf8'));
 }
 
 function cardExists(root, id) {
@@ -79,24 +189,42 @@ function cardExists(root, id) {
 
 function changeExists(root, id) {
   const dir = path.join(root, 'openspec/changes');
-  return exists(path.join(dir, id)) || exists(path.join(dir, 'archive', id));
+  if (exists(path.join(dir, id))) return true;
+  const archive = path.join(dir, 'archive');
+  if (!exists(archive)) return false;
+  return fs.readdirSync(archive).some((name) => name === id || name.endsWith(`-${id}`));
+}
+
+function capabilityOf(specsDir, file) {
+  return path.relative(specsDir, file).split(path.sep).slice(0, -1).join('/');
 }
 
 /** Shape of one active change directory. Returns a list of human-readable errors. */
 export function checkChangeShape(root, changeDir) {
   const errors = [];
-  const proposal = exists(path.join(changeDir, 'proposal.md')) ? fs.readFileSync(path.join(changeDir, 'proposal.md'), 'utf8') : null;
+  const proposalFile = path.join(changeDir, 'proposal.md');
+  const proposal = exists(proposalFile) ? fs.readFileSync(proposalFile, 'utf8') : null;
   if (!proposal) return ['missing proposal.md'];
 
+  const metadataFile = path.join(changeDir, '.openspec.yaml');
+  const metadata = exists(metadataFile) ? fs.readFileSync(metadataFile, 'utf8') : '';
+  if (!exists(metadataFile)) errors.push('missing .openspec.yaml');
+  else if (!/^schema:\s*bizsim\s*$/m.test(metadata)) {
+    errors.push('.openspec.yaml schema must be bizsim (the project schema owns the change shape)');
+  }
+  const skipSpecs = /^skip_specs:\s*true/m.test(metadata);
+
   for (const name of PROPOSAL_SECTIONS) {
-    if (!section(proposal, name)?.trim()) errors.push(`proposal.md missing section: ${name}`);
+    if (section(proposal, name) === null) errors.push(`proposal.md missing section: ${name}`);
+    else if (!hasContent(proposal, name)) errors.push(`proposal.md empty section: ${name}`);
   }
 
-  const decomposition = section(proposal, 'Decomposition');
+  const decomposition = stripComments(section(proposal, 'Decomposition') ?? '');
   const fields = {};
   for (const name of DECOMPOSITION_FIELDS) {
     fields[name] = field(decomposition, name);
     if (!fields[name]) errors.push(`Decomposition.${name} is empty`);
+    else if (isPlaceholderValue(fields[name])) errors.push(`Decomposition.${name} is a placeholder`);
   }
   if (fields.change_count && !/^(0|1|N|\d+)$/.test(fields.change_count)) {
     errors.push(`Decomposition.change_count must be 0, 1, N, or a number (got ${fields.change_count})`);
@@ -109,94 +237,166 @@ export function checkChangeShape(root, changeDir) {
     if (!cardExists(root, source)) errors.push(`source_issue does not resolve: ${source}`);
   }
 
-  const routing = section(proposal, 'Routing') ?? '';
+  const whatChanges = section(proposal, 'What Changes');
+  if (whatChanges !== null) {
+    const scope = nonScope(proposal);
+    if (scope === null) errors.push('What Changes must carry `- 明确不做：<non-scope>`');
+    else if (!scope || isPlaceholderValue(scope)) errors.push('What Changes non-scope is empty or a placeholder');
+  }
+
+  const impact = stripComments(section(proposal, 'Impact') ?? '');
+  for (const name of ['Owner files', 'Compatibility', 'Acceptance']) {
+    const value = field(impact, name);
+    if (!value) errors.push(`Impact.${name} is empty`);
+    else if (isPlaceholderValue(value)) errors.push(`Impact.${name} is a placeholder`);
+  }
+
+  const routing = stripComments(section(proposal, 'Routing') ?? '');
   const changeClass = field(routing, 'class');
   if (!changeClass) errors.push('Routing.class is empty');
   else if (!/^(contract|protected)$/.test(changeClass)) {
     errors.push(`Routing.class must be contract or protected (got ${changeClass})`);
   }
-
-  const approval = section(proposal, 'Approval') ?? '';
-  const approvalWaived = /^[-*]\s*none:/m.test(approval);
-  if (changeClass === 'protected' && approvalWaived) {
-    errors.push('a protected change needs a named approval, not `none`');
+  for (const name of ROUTING_FIELDS) {
+    const value = field(routing, name);
+    if (!value) errors.push(`Routing.${name} is empty`);
+    else if (isPlaceholderValue(value)) errors.push(`Routing.${name} is a placeholder`);
   }
-  if (!approvalWaived) {
-    for (const name of ['approver', 'date', 'decision', 'conditions']) {
-      if (!field(approval, name)) errors.push(`Approval.${name} is empty`);
+
+  const approval = stripComments(section(proposal, 'Approval') ?? '');
+  const noneMatch = approval.match(/^[-*]\s*none[：:]\s*(.*)$/m);
+  const approvalNone = noneMatch ? noneMatch[1].trim() : null;
+
+  if (changeClass === 'contract') {
+    if (approvalNone === null) {
+      errors.push('a contract change must write `- none: not a protected surface`; a named approval belongs to protected');
+    } else if (!approvalNone || isPlaceholderValue(approvalNone)) {
+      errors.push('Approval.none needs a real reason');
     }
-    if (!/^[-*]\s*decision:/m.test(approval)) errors.push('Approval.decision is missing');
-    else if (/^[-*]\s*decision:\s*rejected/im.test(approval)) errors.push('Approval.decision is rejected');
+  }
+
+  if (changeClass === 'protected') {
+    if (approvalNone !== null) errors.push('a protected change needs a named approval, not `none`');
     const approver = field(approval, 'approver');
-    if (approver && /^(pending|tbd|n\/a)\b/i.test(approver)) {
-      errors.push('Approval.approver must name a person or a real instruction, not pending/TBD/n/a');
+    if (!approver) errors.push('Approval.approver is empty');
+    else if (!/^human:\s*\S+/i.test(approver)) errors.push('a protected change needs `approver: human: <name>`');
+    else if (NON_HUMAN.test(approver.replace(/^human:\s*/i, ''))) {
+      errors.push('Approval.approver must be a human, not an operator/agent/system');
+    } else if (/^(human:\s*)?(pending|tbd|n\/a)\b/i.test(approver)) {
+      errors.push('Approval.approver must name a human, not pending/TBD/n/a');
     }
+    const decision = field(approval, 'decision');
+    if (!decision) errors.push('Approval.decision is empty');
+    else if (decision !== 'approved') errors.push('a protected change needs `decision: approved`');
     const approvalDate = field(approval, 'date');
-    if (approvalDate && !/^\d{4}-\d{2}-\d{2}$/.test(approvalDate)) {
-      errors.push('Approval.date must be YYYY-MM-DD');
-    }
+    if (!approvalDate) errors.push('Approval.date is empty');
+    else if (!/^\d{4}-\d{2}-\d{2}$/.test(approvalDate)) errors.push('Approval.date must be YYYY-MM-DD');
+    const conditions = field(approval, 'conditions');
+    if (!conditions) errors.push('Approval.conditions is empty');
+    else if (isPlaceholderValue(conditions)) errors.push('Approval.conditions is a placeholder');
+    const decisionId = field(approval, 'decision_id');
+    if (!decisionId) errors.push('Approval.decision_id is empty; a protected change needs a `D<n>` line');
+    else if (!/^D\d+$/.test(decisionId)) errors.push('Approval.decision_id must be D<n>');
+    else if (!decisionExists(root, decisionId)) errors.push(`Approval.decision_id does not resolve: ${decisionId}`);
   }
 
-  const focus = section(proposal, 'Change Focus') ?? '';
+  const focus = stripComments(section(proposal, 'Change Focus') ?? '');
+  for (const name of FOCUS_FIELDS) {
+    const value = field(focus, name);
+    if (!value) errors.push(`Change Focus.${name} is empty`);
+    else if (isPlaceholderValue(value)) errors.push(`Change Focus.${name} is a placeholder`);
+  }
+  const seam = field(focus, 'seam');
+  if (seam && !SEAMS.includes(seam)) errors.push(`Change Focus.seam must be one of ${SEAMS.join('|')}`);
   const policies = field(focus, 'triggered[_ ]policies');
-  if (!policies) {
-    errors.push('Change Focus.triggered policies is empty; name a policy or `none: <reason>`');
-  } else if (!/^none\b/i.test(policies)) {
+  if (policies && !/^none\b/i.test(policies)) {
     for (const rel of tokens(policies)) {
       if (!exists(path.join(root, rel))) errors.push(`triggered policy does not resolve: ${rel}`);
     }
   }
 
-  const tasks = exists(path.join(changeDir, 'tasks.md')) ? fs.readFileSync(path.join(changeDir, 'tasks.md'), 'utf8') : null;
+  const tasksFile = path.join(changeDir, 'tasks.md');
+  const tasks = exists(tasksFile) ? fs.readFileSync(tasksFile, 'utf8') : null;
   if (!tasks) {
     errors.push('missing tasks.md');
   } else {
     if (!/^- \[[ x]\]/m.test(tasks)) errors.push('tasks.md has no task checkbox');
     const delivery = section(tasks, 'Delivery Record');
     if (delivery === null) errors.push('tasks.md missing Delivery Record');
-    else if (!delivery.trim()) errors.push('tasks.md Delivery Record is empty');
+    else {
+      for (const label of DELIVERY_FIELDS) {
+        const value = field(stripComments(delivery), label);
+        if (!value) errors.push(`Delivery Record.${label} is empty`);
+        else if (isPlaceholderValue(value)) errors.push(`Delivery Record.${label} is a placeholder`);
+      }
+    }
     const deviation = section(tasks, 'Deviation Register');
     if (deviation === null) errors.push('tasks.md missing Deviation Register');
-    else if (!deviation.trim()) errors.push('tasks.md Deviation Register is empty');
+    else if (!hasContent(tasks, 'Deviation Register')) errors.push('tasks.md Deviation Register is empty');
   }
 
-  const design = exists(path.join(changeDir, 'design.md')) ? fs.readFileSync(path.join(changeDir, 'design.md'), 'utf8') : null;
+  const designFile = path.join(changeDir, 'design.md');
+  const design = exists(designFile) ? fs.readFileSync(designFile, 'utf8') : null;
   if (!design) {
     errors.push('missing design.md');
   } else {
     for (const name of DESIGN_SECTIONS) {
-      if (!section(design, name)?.trim()) errors.push(`design.md missing section: ${name}`);
+      if (section(design, name) === null) errors.push(`design.md missing section: ${name}`);
+      else if (!hasContent(design, name)) errors.push(`design.md empty section: ${name}`);
     }
   }
 
-  const metadata = exists(path.join(changeDir, '.openspec.yaml')) ? fs.readFileSync(path.join(changeDir, '.openspec.yaml'), 'utf8') : '';
-  const skipSpecs = /^skip_specs:\s*true/m.test(metadata);
-  if (!skipSpecs) {
-    const specsDir = path.join(changeDir, 'specs');
-    const specFiles = exists(specsDir)
-      ? fs.readdirSync(specsDir, { recursive: true }).filter((file) => String(file).endsWith('spec.md')).map((file) => path.join(specsDir, String(file)))
-      : [];
-    if (specFiles.length === 0) {
-      errors.push('no delta spec under specs/ (set skip_specs: true in .openspec.yaml for a docs/tooling change)');
-    } else if (!specFiles.some((file) => /^##\s+(ADDED|MODIFIED|REMOVED|RENAMED) Requirements/m.test(fs.readFileSync(file, 'utf8')))) {
-      errors.push('delta spec has no ADDED/MODIFIED/REMOVED/RENAMED Requirements heading');
-    } else {
-      const capabilities = new Set(specFiles.map((file) => path.relative(specsDir, file).split(path.sep)[0]));
-      if (capabilities.size > MAX_DELTA_CAPABILITIES) {
-        errors.push(`delta spans ${capabilities.size} capabilities (${[...capabilities].sort().join(', ')}); at most ${MAX_DELTA_CAPABILITIES} — split at a landing boundary`);
-      }
-      let requirements = 0;
-      for (const file of specFiles) {
-        for (const block of fs.readFileSync(file, 'utf8').split(/^## /m).slice(1)) {
-          if (!/^(ADDED|MODIFIED)\s+Requirements/i.test(block.split('\n', 1)[0].trim())) continue;
-          requirements += (block.match(/^### Requirement:/gm) ?? []).length;
-        }
-      }
-      if (requirements > MAX_DELTA_REQUIREMENTS) {
-        errors.push(`delta carries ${requirements} added/modified requirements; at most ${MAX_DELTA_REQUIREMENTS} — split or re-scope the issue`);
+  const specsDir = path.join(changeDir, 'specs');
+  const specFiles = exists(specsDir)
+    ? fs.readdirSync(specsDir, { recursive: true })
+      .filter((file) => String(file).endsWith('spec.md'))
+      .map((file) => path.join(specsDir, String(file)))
+    : [];
+  const deltaCapabilities = new Set(specFiles.map((file) => capabilityOf(specsDir, file)));
+
+  const capabilitiesBody = section(proposal, 'Capabilities') ?? '';
+  const declaredTokens = [
+    ...capabilityTokens(subSection(capabilitiesBody, 'New Capabilities')),
+    ...capabilityTokens(subSection(capabilitiesBody, 'Modified Capabilities')),
+  ];
+  const declared = new Set();
+  for (const capability of declaredTokens) {
+    if (isPlaceholderValue(capability)) {
+      errors.push(`Capabilities contains a placeholder: ${capability}`);
+      continue;
+    }
+    declared.add(capability);
+  }
+
+  if (skipSpecs) {
+    if (specFiles.length > 0) errors.push('skip_specs change has delta specs; remove them or drop skip_specs');
+    if (declared.size > 0) errors.push('skip_specs change declares capabilities; a tooling change must declare none');
+  } else if (specFiles.length === 0) {
+    errors.push('no delta spec under specs/ (set skip_specs: true in .openspec.yaml for a docs/tooling change)');
+  } else if (!specFiles.some((file) => /^##\s+(ADDED|MODIFIED|REMOVED|RENAMED) Requirements/m.test(fs.readFileSync(file, 'utf8')))) {
+    errors.push('delta spec has no ADDED/MODIFIED/REMOVED/RENAMED Requirements heading');
+  } else {
+    if (deltaCapabilities.size > MAX_DELTA_CAPABILITIES) {
+      errors.push(`delta spans ${deltaCapabilities.size} capabilities (${[...deltaCapabilities].sort().join(', ')}); at most ${MAX_DELTA_CAPABILITIES} — split at a landing boundary`);
+    }
+    for (const capability of declared) {
+      if (!deltaCapabilities.has(capability)) errors.push(`declared capability has no delta spec: ${capability}`);
+    }
+    for (const capability of deltaCapabilities) {
+      if (!declared.has(capability)) errors.push(`delta capability is not declared in proposal: ${capability}`);
+    }
+    let requirements = 0;
+    for (const file of specFiles) {
+      for (const block of fs.readFileSync(file, 'utf8').split(/^## /m).slice(1)) {
+        if (!/^(ADDED|MODIFIED)\s+Requirements/i.test(block.split('\n', 1)[0].trim())) continue;
+        requirements += (block.match(/^### Requirement:/gm) ?? []).length;
       }
     }
+    if (requirements > MAX_DELTA_REQUIREMENTS) {
+      errors.push(`delta carries ${requirements} added/modified requirements; at most ${MAX_DELTA_REQUIREMENTS} — split or re-scope the issue`);
+    }
   }
+
   return errors;
 }
 
@@ -253,8 +453,8 @@ export function resolveCli(root) {
 
 /**
  * Repository gate for the intent → contract bridge: the OpenSpec CLI must be
- * present and green, every active change must carry the repo's shape, and every
- * live card must be actionable.
+ * present and green, the project schema must validate, every active change must
+ * carry the repo's shape, and every live card must be actionable.
  */
 export function checkOpenSpec(root) {
   const errors = [];
@@ -266,6 +466,21 @@ export function checkOpenSpec(root) {
     if (!/^1\.14\./.test(version)) warnings.push(`openspec ${version} (expected 1.14.x)`);
   } catch {
     errors.push('openspec CLI not found; run `pnpm install` (the CLI is a pinned devDependency)');
+  }
+
+  if (errors.length === 0) {
+    try {
+      execFileSync(cli, ['schema', 'validate', 'bizsim'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (error) {
+      const detail = `${error.stdout ?? ''}${error.stderr ?? ''}`
+        .trim()
+        .split('\n')
+        .filter(Boolean)
+        .slice(0, 6)
+        .map((line) => (line.length > 240 ? `${line.slice(0, 240)}…` : line))
+        .join(' | ');
+      errors.push(`openspec schema validate bizsim failed: ${detail || error.message}`);
+    }
   }
 
   if (errors.length === 0) {

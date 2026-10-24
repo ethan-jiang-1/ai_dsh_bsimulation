@@ -70,6 +70,47 @@ test('process gate catches a missing intent carrier', () => {
   expectError(checkProcess(root), /missing _backlog\/issues/, 'process');
 });
 
+function processRoot() {
+  const root = tempRoot();
+  for (const rel of ['_backlog/issues', '_backlog/bugs', '_backlog/research', '_backlog/methods']) {
+    fs.mkdirSync(path.join(root, rel), { recursive: true });
+  }
+  write(root, '_backlog/triggers.md', '# triggers\n');
+  write(root, '_backlog/README.md', '# backlog\n');
+  write(root, '_backlog/issues/README.md', '## Change map\n');
+  write(root, 'openspec/specs/run-protocol/spec.md', '# run protocol\n');
+  write(root, 'openspec/schemas/bizsim/templates/proposal.md', '## Decomposition\n');
+  write(root, 'openspec/config.yaml', '## Change cardinality\n');
+  write(root, 'docs/00-index.md', '# index\n');
+  write(root, 'docs/evaluation.md', '# evaluation\n');
+  write(root, '_backlog/methods/issues-to-openspec.md', `# Method
+
+## Step 2 — decide the capability
+
+| Behavior | Capability |
+|---|---|
+| phases, state, transitions, HITL | \`run-protocol\` |
+
+## Step 2.5 — decide the change set
+
+Change cardinality. Change map.
+`);
+  return root;
+}
+
+test('process gate checks the capability table in both directions', () => {
+  const root = processRoot();
+  assert.deepEqual(checkProcess(root).errors, []);
+
+  fs.rmSync(path.join(root, 'openspec/specs/run-protocol'), { recursive: true, force: true });
+  expectError(checkProcess(root), /capability map names run-protocol but openspec\/specs\/run-protocol\/spec\.md is missing/, 'process missing spec');
+
+  const rowRoot = processRoot();
+  const method = path.join(rowRoot, '_backlog/methods/issues-to-openspec.md');
+  fs.writeFileSync(method, fs.readFileSync(method, 'utf8').replace(/^\| phases, state, transitions, HITL \| `run-protocol` \|\n/m, ''));
+  expectError(checkProcess(rowRoot), /issues-to-openspec capability map missing: run-protocol/, 'process missing row');
+});
+
 test('dev-isolation gate catches a global-home reference', () => {
   const root = tempRoot();
   write(root, 'dev/env.sh', 'export DSH_HOME="runtime/harness-home"\n');

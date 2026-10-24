@@ -45,7 +45,7 @@ if (fs.existsSync(dir)) {
 const cli = path.join(root, 'node_modules/.bin/openspec');
 const schema = path.join(root, 'openspec/schemas/bizsim');
 const template = (name) => fs.readFileSync(path.join(schema, 'templates', name), 'utf8');
-const replacement = issue ? `\`${issue}\`` : 'none: no card (record why)';
+const replacement = issue ? `\`${issue}\`` : 'none';
 const count = flag('--count', issue ? '1' : '0');
 
 execFileSync(cli, ['new', 'change', changeId, '--schema', 'bizsim'], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });

@@ -10,7 +10,8 @@ business decision.
 > Lean presets, workspace templates, `bsim` CLI and gates, trace/feedback, a
 > one-command page-turn probe, the read-only cockpit (host projection + client
 > tab), and the OpenSpec bridge (`openspec:check`, `openspec:new`,
-> `backlog:status`, `backlog:move`) are in place. Real-model fixture runs have
+> `openspec:index`, `openspec:audit`, `backlog:status`, `backlog:move`) are in
+> place. Real-model fixture runs have
 > been observed. Open: the Agent Team H1 adjudication (human), a fresh
 > end-to-end BP under the current gates (T-004), a live cockpit screenshot
 > probe on a built Web client, and npm publish. This block is the only status
