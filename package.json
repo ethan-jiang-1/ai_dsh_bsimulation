@@ -12,6 +12,7 @@
     "verify": "node checks/verify/verify.mjs",
     "openspec:check": "node checks/verify/openspec.mjs",
     "openspec:new": "node checks/openspec/new-change.mjs",
+    "openspec:archive": "node checks/openspec/archive-change.mjs",
     "openspec:audit": "node checks/audit/archive.mjs",
     "openspec:index": "node checks/openspec/archive-index.mjs",
     "backlog:status": "node checks/audit/backlog.mjs",

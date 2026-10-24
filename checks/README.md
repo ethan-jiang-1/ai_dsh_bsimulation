@@ -5,7 +5,7 @@
 | `verify/` | aggregate L0 entry (`pnpm verify`) |
 | `gates/` | root, vendor, pack, workspace, process, dev-isolation, host-boundary, docs-links, openspec |
 | `audit/` | run-bundle audit (`runs.mjs`), backlog report (`backlog.mjs`), archived-change closeout (`archive.mjs`) |
-| `openspec/` | change scaffolder (`pnpm openspec:new`) and archive index (`pnpm openspec:index`) |
+| `openspec/` | change scaffolder (`pnpm openspec:new`), archive wrapper (`pnpm openspec:archive`), and archive index (`pnpm openspec:index`) |
 | `verify/openspec.mjs` | the bridge gate alone (`pnpm openspec:check`) |
 
 Real-entry L1/L2 smokes are not implemented; use `probes/` and

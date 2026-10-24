@@ -3,7 +3,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { auditArchive } from '../audit/archive.mjs';
 import { archiveIndexErrors } from '../openspec/archive-index.mjs';
-import { exists } from './lib.mjs';
+import { exists, resolveChange } from './lib.mjs';
 
 const PROPOSAL_SECTIONS = [
   'Why',
@@ -188,11 +188,7 @@ function cardExists(root, id) {
 }
 
 function changeExists(root, id) {
-  const dir = path.join(root, 'openspec/changes');
-  if (exists(path.join(dir, id))) return true;
-  const archive = path.join(dir, 'archive');
-  if (!exists(archive)) return false;
-  return fs.readdirSync(archive).some((name) => name === id || name.endsWith(`-${id}`));
+  return Boolean(resolveChange(root, id));
 }
 
 function capabilityOf(specsDir, file) {

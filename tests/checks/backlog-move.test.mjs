@@ -63,6 +63,53 @@ test('archiving moves the card into its pool and keeps the other bullets', () =>
   assert.match(text, /- note: keep me/);
 });
 
+test('a dated archived change resolves by its stem', () => {
+  const root = tempRoot();
+  fs.mkdirSync(path.join(root, 'openspec/changes/archive/2026-10-22-change-a'), { recursive: true });
+  issue(root, 'card-a');
+  const result = moveCard(root, { id: 'card-a', status: '已结', change: 'change-a', archive: true, date: '2026-10-23' });
+  const text = fs.readFileSync(result.file, 'utf8');
+  assert.match(text, /- change: `change-a` \(archived 2026-10-22\)/);
+});
+
+test('a multi-change card keeps every link when one more change closes', () => {
+  const root = tempRoot();
+  for (const id of ['change-a', 'change-b', 'change-c']) {
+    fs.mkdirSync(path.join(root, 'openspec/changes', id), { recursive: true });
+  }
+  const file = write(root, '_backlog/issues/card-m.md', `# Issue: card-m
+
+> 立卡: 2026-10-22 | 状态: 已完备 | 类型: Task | 毕业门: 已过 | 可关闭: 否
+
+## 落地关联
+
+- change: \`change-a\` (archived 2026-10-22)
+- change: \`change-b\` (archived 2026-10-22)
+`);
+  moveCard(root, { id: 'card-m', status: '已完备', change: 'change-a,change-b,change-c' });
+  const once = fs.readFileSync(file, 'utf8');
+  assert.match(once, /- change: `change-a`/);
+  assert.match(once, /- change: `change-b`/);
+  assert.match(once, /- change: `change-c` \(proposed\)/);
+  moveCard(root, { id: 'card-m', status: '已完备', change: 'change-a,change-b,change-c' });
+  const twice = fs.readFileSync(file, 'utf8');
+  assert.equal((twice.match(/^- change:/gm) ?? []).length, 3, 'a repeated close must not duplicate links');
+  assert.equal((twice.match(/`change-c`/g) ?? []).length, 1, 'a repeated close must not duplicate change-c');
+});
+
+test('archiving refuses to overwrite an existing archived card', () => {
+  const root = tempRoot();
+  fs.mkdirSync(path.join(root, 'openspec/changes/change-a'), { recursive: true });
+  issue(root, 'card-a');
+  const archived = write(root, '_backlog/_archive/issues/card-a.md', 'OLD CARD\n');
+  assert.throws(
+    () => moveCard(root, { id: 'card-a', status: '已结', change: 'change-a', archive: true }),
+    /already exists|refus/i,
+  );
+  assert.equal(fs.readFileSync(archived, 'utf8'), 'OLD CARD\n');
+  assert.equal(fs.existsSync(path.join(root, '_backlog/issues/card-a.md')), true);
+});
+
 test('a named change must exist', () => {
   const root = tempRoot();
   issue(root, 'card-a');

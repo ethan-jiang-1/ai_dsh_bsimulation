@@ -223,18 +223,25 @@ Delivery Record). Do not retype the shapes here: a second copy drifts.
 ## Step 5 — archive and close
 
 ```sh
-openspec validate <change-name> --strict
-openspec archive <change-name> --yes
-pnpm openspec:index
+pnpm openspec:archive <change-name> --skip-specs [--issue <card-id>] [--close]
 ```
 
-`pnpm openspec:index` regenerates `openspec/changes/archive/INDEX.md`;
-`pnpm openspec:check` fails while it is stale, so the archive stays queryable.
+The wrapper runs `pnpm openspec:check`, `openspec archive` (with
+`--skip-specs` when the change is tooling/docs), regenerates
+`openspec/changes/archive/INDEX.md`, and links the owning card. Without
+`--issue` it only archives. `--issue` links the card but keeps it live;
+`--close` archives the card only after every named change exists. For a
+multi-change card, call it once per change and use `--close` on the last one.
 
-Then update the issue's `## 落地关联` with the change name, date, and status,
-and close the card with
-`pnpm backlog:move <card-id> --status 已结 --change <change-id> --archive`
-(a bug reaches `已修` first). References use the stem, not the path.
+`pnpm openspec:index` is the index-only command; `pnpm openspec:check` fails
+while the index is stale. A dated archive name is resolved by its stem, so the
+caller never passes `YYYY-MM-DD-<id>` by hand. The raw
+`openspec archive <change-name> [--skip-specs]` remains the escape hatch; it
+does not run the repository gate.
+
+A bug reaches `已修` before its card is archived; the wrapper does that
+transition with `--close` when `--issue` names a bug. References use the stem,
+not the path.
 
 Before archiving, scan [`_backlog/triggers.md`](../triggers.md) and record in the
 change or card why each active trigger does not fire. `backlog:move` prints the

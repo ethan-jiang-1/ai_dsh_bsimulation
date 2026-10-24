@@ -37,9 +37,10 @@ pnpm test
 pnpm openspec:check          # the intent -> contract bridge alone
 pnpm openspec:audit          # archived changes: no open box, four-field record
 pnpm openspec:new <name> --issue <card-id>
+pnpm openspec:archive <name> --skip-specs [--issue <card-id>] [--close]
 pnpm openspec:index          # regenerate archive/INDEX.md after archive
 pnpm backlog:status          # live cards, triggers, in-flight changes
-pnpm backlog:move <id> --status <state> [--change <id>] [--archive]
+pnpm backlog:move <id> --status <state> [--change <id>]... [--archive]
 pnpm bsim --help
 ```
 
