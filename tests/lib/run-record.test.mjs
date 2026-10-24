@@ -61,6 +61,11 @@ test('gate applicability follows the run schema version', () => {
   assert.deepEqual(phaseGates('quick_review', 'closed', null), ['structure', 'brief', 'record', 'final', 'review']);
 });
 
+test('a legacy decision_review keeps the pre-v7 validated set', () => {
+  assert.ok(!phaseGates('decision_review', 'validated', 0).includes('plan'));
+  assert.ok(phaseGates('decision_review', 'validated', 9).includes('plan'));
+});
+
 test('a missing state fails the record gate instead of skipping it', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-record-'));
   const missing = path.join(root, 'missing');
