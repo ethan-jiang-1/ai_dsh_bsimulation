@@ -1,6 +1,6 @@
 # Issue: run-protocol 拆分 — 先搬 legacy
 
-> 立卡: 2026-10-24 | 状态: 已完备 | 类型: Task | 毕业门: 已过 | 可关闭: 否
+> 立卡: 2026-10-24 | 状态: 已结 | 类型: Task | 毕业门: 已过 | 可关闭: 是
 
 ## 问题与期望结果
 
@@ -62,4 +62,21 @@ MODIFIED 拆句；`run-protocol-slim` 必须单独处理，不能塞进本卡的
 ## 落地关联
 
 - change: `2026-10-24-legacy-runs-core` (archived 2026-10-24)
-- change: `legacy-runs-frame` (2026-10-24, proposed)
+- change: `2026-10-24-legacy-runs-frame` (archived 2026-10-24)
+
+## Trigger scan (closeout 2026-10-24)
+
+None fired; this is a spec/capability move, not a run, page, BP, or model behavior.
+
+- T-001 Finance preset: not fired — no Finance calculator need.
+- T-003 Monte Carlo: not fired — no distribution request.
+- T-005 model-free replay: not fired — no page regression.
+- T-006 project baseline: not fired — no second question or corrected BP.
+- T-007 advisory mode: not fired — no real advisory request.
+- T-008 execution/retro: not fired — no adopted FINAL or execution request.
+- T-009 non-BP input: not fired — no real non-BP request.
+- T-010 operator profile: not fired — no ≥3-run repeated preference.
+- T-011 reopen closed case: not fired — no closed case needs a second round.
+- T-012 compass refresh: not fired — no fresh-agent probe showing stale CURRENT.
+- T-014 case tree map: not fired — no fresh-agent probe scanning the tree.
+

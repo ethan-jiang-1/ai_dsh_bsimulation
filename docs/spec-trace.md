@@ -50,9 +50,9 @@ is required.
 | legacy-runs | The reference move keeps the v7 gate | `tests/lib/run.test.mjs` :: init creates a structurally valid run |
 | run-protocol | The workspace view uses case language | `tests/cli/runs.test.mjs` :: the workspace view says case and keeps run_id in JSON |
 | run-protocol | The workspace index is manual and derived | `tests/cli/runs.test.mjs` :: index is derived and never writes state |
-| run-protocol | A v8 case starts without later-phase artifacts | `tests/lib/on-demand.test.mjs` :: a v8 init has no later-phase real artifacts |
+| legacy-runs | A v8 case starts without later-phase artifacts | `tests/lib/on-demand.test.mjs` :: a v8 init has no later-phase real artifacts |
 | legacy-runs | The v8 structure gate follows the current phase | `tests/lib/on-demand.test.mjs` :: the current structure gate follows the current phase and run type |
-| run-protocol | The v8 frame carries the H0 question | `tests/lib/on-demand.test.mjs` :: the v8 frame gate requires the H0 question |
+| legacy-runs | The v8 frame carries the H0 question | `tests/lib/on-demand.test.mjs` :: the v8 frame gate requires the H0 question |
 | run-protocol | A v9 case requires the decision brief | `tests/lib/brief.test.mjs` :: structure requires the brief at simulated for v9 |
 | run-protocol | H0 writes a confirmed frame | `tests/lib/human-control.test.mjs` :: a filled frame and a confirm row pass the frame gate |
 | run-protocol | The Basis is authorized before simulation | `tests/lib/human-control.test.mjs` :: a stale Basis authorization fails and a matching one passes |
