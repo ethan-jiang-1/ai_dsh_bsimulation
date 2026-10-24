@@ -1,6 +1,6 @@
 # BUG-003: bridge close cannot resolve an archived change or preserve a multi-change card
 
-> 严重级别: P1 | 发现: 2026-10-25 | 状态: 修就绪
+> 严重级别: P1 | 发现: 2026-10-25 | 状态: 已修 
 > 修复: bridge-closeout
 
 ## 症状

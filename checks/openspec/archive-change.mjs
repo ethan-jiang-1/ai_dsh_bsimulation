@@ -39,6 +39,14 @@ function defaultIndex(root) {
   fs.writeFileSync(path.join(root, 'openspec/changes/archive/INDEX.md'), renderArchiveIndex(root), 'utf8');
 }
 
+/** The active change's own closeout must be complete before the rename. */
+function assertNoOpenTasks(root, id) {
+  const file = path.join(root, 'openspec/changes', id, 'tasks.md');
+  if (!fs.existsSync(file)) throw new Error(`cannot archive ${id}: missing tasks.md`);
+  const open = fs.readFileSync(file, 'utf8').split('\n').filter((line) => /^\s*-\s*\[ \]/.test(line));
+  if (open.length > 0) throw new Error(`cannot archive ${id}: ${open.length} open task box(es)`);
+}
+
 export function closeout(root, {
   id,
   skipSpecs = false,
@@ -63,6 +71,7 @@ export function closeout(root, {
   const gate = gateFn(root);
   if (!gate.ok) throw new Error(`repository gate failed: ${(gate.errors ?? []).join('; ')}`);
 
+  assertNoOpenTasks(root, id);
   archiveFn(root, id, { skipSpecs });
   indexFn(root);
 

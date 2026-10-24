@@ -39,6 +39,10 @@ function activeChange(root, id) {
   fs.mkdirSync(path.join(root, 'openspec/changes', id), { recursive: true });
 }
 
+function tasks(root, id, open = false) {
+  return write(root, `openspec/changes/${id}/tasks.md`, `# Tasks\n\n- [${open ? ' ' : 'x'}] 1.1 x\n`);
+}
+
 function archiveChange(root, id, date = '2026-10-22') {
   const active = path.join(root, 'openspec/changes', id);
   const archived = path.join(root, 'openspec/changes/archive', `${date}-${id}`);
@@ -52,6 +56,7 @@ const noIndex = () => {};
 test('a single-change card closes after the archive is dated', () => {
   const root = tempRoot();
   activeChange(root, 'change-a');
+  tasks(root, 'change-a');
   card(root, 'card-a', ['change-a']);
   const result = closeout(root, {
     id: 'change-a',
@@ -72,6 +77,7 @@ test('a single-change card closes after the archive is dated', () => {
 test('a multi-change card refuses to close while a named change is missing', () => {
   const root = tempRoot();
   activeChange(root, 'change-a');
+  tasks(root, 'change-a');
   card(root, 'card-m', ['change-a', 'change-b']);
   let archived = false;
   assert.throws(
@@ -91,6 +97,7 @@ test('a multi-change card refuses to close while a named change is missing', () 
 test('a gate failure aborts before the archive', () => {
   const root = tempRoot();
   activeChange(root, 'change-a');
+  tasks(root, 'change-a');
   card(root, 'card-a', ['change-a']);
   let archived = false;
   assert.throws(
@@ -110,6 +117,7 @@ test('a gate failure aborts before the archive', () => {
 test('link-only leaves the card live and records the archived change', () => {
   const root = tempRoot();
   activeChange(root, 'change-a');
+  tasks(root, 'change-a');
   const file = card(root, 'card-a', ['change-a']);
   closeout(root, {
     id: 'change-a',
@@ -121,4 +129,24 @@ test('link-only leaves the card live and records the archived change', () => {
   });
   assert.equal(fs.existsSync(file), true);
   assert.match(fs.readFileSync(file, 'utf8'), /- change: `change-a` \(archived 2026-10-22\)/);
+});
+
+test('an open task box refuses the archive', () => {
+  const root = tempRoot();
+  activeChange(root, 'change-a');
+  tasks(root, 'change-a', true);
+  card(root, 'card-a', ['change-a']);
+  let archived = false;
+  assert.throws(
+    () => closeout(root, {
+      id: 'change-a',
+      issue: 'card-a',
+      close: true,
+      gateFn: gateOk,
+      indexFn: noIndex,
+      archiveFn: () => { archived = true; },
+    }),
+    /open task box/,
+  );
+  assert.equal(archived, false);
 });
