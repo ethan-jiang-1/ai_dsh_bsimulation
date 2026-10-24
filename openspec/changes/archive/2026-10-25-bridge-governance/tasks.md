@@ -32,3 +32,4 @@
 ## Deviation Register
 
 - none: no deviation; the one definitional change (RENAMED is not counted as a contract block) is recorded in the design.
+- deviation: the process/index/envelope tests were written during implementation; the pre-change counts were observed but no red run was captured. Basis: this is not a red-first record. Landing: `tests/checks/repo-gates.test.mjs`, `tests/checks/archive-index.test.mjs`, `tests/checks/openspec-flow.test.mjs`; recorded at closeout.

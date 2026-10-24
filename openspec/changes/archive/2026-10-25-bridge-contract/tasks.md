@@ -36,3 +36,4 @@
 
 - deviation: test helper `makeChange` syncs the fixture card map to the change name by default; tests that exercise a mismatch pass `syncCard: false`. Basis: keep negative tests explicit. Landing: `tests/checks/openspec-flow.test.mjs`.
 - none: otherwise.
+- deviation: the state-matrix tests were written after the first gate implementation; no red run was captured for them. Basis: the live-card ambiguity and pre-change behavior were observed, but this is not a red-first record. Landing: `tests/checks/openspec-flow.test.mjs`; recorded at closeout.
