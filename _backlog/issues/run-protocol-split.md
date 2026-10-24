@@ -58,3 +58,7 @@ MODIFIED 拆句；`run-protocol-slim` 必须单独处理，不能塞进本卡的
 - `run-protocol` no longer carries a headline v7/v8 requirement; the five embedded clauses are listed in the `run-protocol-slim` card and are not claimed by this card.
 - `docs/spec-trace.md` still has exactly one row per requirement, including the five moved rows.
 - `pnpm openspec:check`, `pnpm test`, and `pnpm verify` green after each change; `pnpm openspec:index` after each archive.
+
+## 落地关联
+
+- change: `legacy-runs-core` (2026-10-24, proposed)
