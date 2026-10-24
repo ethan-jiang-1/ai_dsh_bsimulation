@@ -68,6 +68,7 @@ Create a new capability only when no current owner exists.
 |---|---|
 | DSH pin, public packages, compatibility | `host-boundary` |
 | phases, state, transitions, HITL | `run-protocol` |
+| v7/v8 compatibility, legacy gate skips | `legacy-runs` |
 | B-* rows, gaps, freeze | `simulation-basis` |
 | driver tree, scenarios, calculator | `scenario-model` |
 | D-* register, settlement, decision sources | `assessment` |

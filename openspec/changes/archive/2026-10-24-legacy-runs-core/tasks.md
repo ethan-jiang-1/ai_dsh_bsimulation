@@ -12,22 +12,22 @@
 
 ## 3. Archive: main spec + trace
 
-- [ ] 3.1 Archive `legacy-runs-core`; verify `openspec/specs/legacy-runs/spec.md` exists with the Purpose and the three blocks, and `run-protocol` no longer has them.
-- [ ] 3.2 Add the `legacy-runs` row to the method Step 2 table and move the three `docs/spec-trace.md` rows; verify the process gate and the `spec-trace` guard.
-- [ ] 3.3 Run `pnpm openspec:index`, `pnpm openspec:check`, `pnpm verify`, and `pnpm test`; fill the Delivery Record with the real results.
+- [x] 3.1 Archive `legacy-runs-core`; verify `openspec/specs/legacy-runs/spec.md` exists with the Purpose and the three blocks, and `run-protocol` no longer has them.
+- [x] 3.2 Add the `legacy-runs` row to the method Step 2 table and move the three `docs/spec-trace.md` rows; verify the process gate and the `spec-trace` guard.
+- [x] 3.3 Run `pnpm openspec:index`, `pnpm openspec:check`, `pnpm verify`, and `pnpm test`; fill the Delivery Record with the real results.
 
 ## 4. Closeout
 
-- [ ] 4.1 Update the `run-protocol-split` card's `## 落地关联` with the archived core change; leave `毕业门: 未过` until `legacy-runs-frame` exists.
-- [ ] 4.2 Commit the archive/closeout with the generated spec, method row, trace rows, and index.
+- [x] 4.1 Update the `run-protocol-split` card's `## 落地关联` with the archived core change; leave `毕业门: 未过` until `legacy-runs-frame` exists.
+- [x] 4.2 Commit the archive/closeout with the generated spec, method row, trace rows, and index.
 
 ## Delivery Record
 
 - 外部行为: moves three v7/v8 headline requirements from `run-protocol` to the new `legacy-runs` capability; no gate, command, test, or run behavior changes.
 - 影响面: `openspec/specs/run-protocol/spec.md`, the new `openspec/specs/legacy-runs/spec.md`, `docs/spec-trace.md`, the method Step 2 table, and `openspec/changes/archive/INDEX.md`.
-- 实际跑了什么: to be filled at closeout; this task list is the plan.
+- 实际跑了什么: `openspec validate legacy-runs-core --strict` valid; `openspec archive legacy-runs-core --yes` applied 3 added / 3 removed; `pnpm openspec:index` wrote the index; `pnpm openspec:check` PASS; `pnpm verify` PASS (9 gates); `pnpm test` 359/359 pass.
 - 未执行的检查: no real DSH session, no product `bsim` run, and no `pnpm test:coverage`; the move is spec/trace only.
 
 ## Deviation Register
 
-- none: no deviation planned; any deviation will name its basis and landing place.
+- none: no deviation; the change followed open → land → archive commits, and the three requirements moved verbatim.

@@ -61,4 +61,5 @@ MODIFIED 拆句；`run-protocol-slim` 必须单独处理，不能塞进本卡的
 
 ## 落地关联
 
-- change: `legacy-runs-core` (2026-10-24, proposed)
+- change: `2026-10-24-legacy-runs-core` (archived 2026-10-24)
+- change: `legacy-runs-frame` (planned; not opened yet)
