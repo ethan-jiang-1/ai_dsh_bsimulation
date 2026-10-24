@@ -39,7 +39,7 @@ is required.
 | run-protocol | A failed standalone check is audited | `tests/cli.test.mjs` :: a failing check appends an audit row and touches no state; a pass stays silent |
 | run-protocol | H2 disposition is recorded at the review route | `tests/cli.test.mjs` :: a candidate_disposition at intake is rejected and seeds no H2 row |
 | run-protocol | The trace gate requires a completed turn with provable provenance | `tests/cli.test.mjs` :: trace gate rejects a failed last turn and a missing cwd |
-| run-protocol | A run carries a write-once identity record | `tests/lib/run-record.test.mjs` :: init writes a matching identity record and a versioned state |
+| run-protocol | A run's identity record is write-once | `tests/lib/run-record.test.mjs` :: init writes a matching identity record and a versioned state |
 | run-protocol | Runs are listed without selecting a latest | `tests/cli/runs.test.mjs` :: list shows every run without selecting a latest |
 | run-protocol | The run index is derived data | `tests/cli/runs.test.mjs` :: index is derived and never writes state |
 | legacy-runs | Legacy runs keep their contract | `tests/lib/run-record.test.mjs` :: a legacy run has no record obligation and is skipped, not passed |
@@ -64,7 +64,7 @@ is required.
 | run-protocol | Candidate decisions are finite and name a real candidate | `tests/lib/iteration-binding.test.mjs` :: candidate decisions are finite and name a real active candidate |
 | run-protocol | The validated phase requires the candidate plan gate | `tests/lib/candidate-plan.test.mjs` :: validated requires a passing plan and a PEV source set |
 | run-protocol | A block is a human-routed control state | `tests/lib/failure-rerun.test.mjs` :: only a human block_disposition changes the blocked status |
-| run-protocol | A rerun is a material iteration | `tests/lib/failure-rerun.test.mjs` :: rerun archives evidence, increments the iteration, and returns to basis |
+| run-protocol | A current run's rerun is a material iteration | `tests/lib/failure-rerun.test.mjs` :: rerun archives evidence, increments the iteration, and returns to basis |
 | run-protocol | Feedback carries a finite route | `tests/lib/failure-rerun.test.mjs` :: feedback routes are finite |
 | run-protocol | Research is one approved, frozen batch | `tests/lib/egress.test.mjs` :: only an exact approved URL is allowed before H1 |
 | run-protocol | Research results are recorded with provenance | `tests/lib/research.test.mjs` :: plan, approve, record, and accept form one auditable batch |
@@ -89,6 +89,8 @@ is required.
 | simulation-basis | Basis rows resolve source ids | `tests/lib/sources.test.mjs` :: an unknown source_ref fails and names the row |
 | simulation-basis | The Basis digest covers the source ledger | `tests/lib/sources.test.mjs` :: a v2 digest ignores a readiness-only flip on a 7-column Sources table |
 | simulation-basis | Basis constraints cite the H0 frame | `tests/lib/frame-binding.test.mjs` :: a constraint and a preference resolve to the H0 frame |
+| legacy-runs | A legacy run has no identity-record obligation | `tests/lib/run-record.test.mjs` :: a legacy run has no record obligation and is skipped, not passed |
+| legacy-runs | A legacy rerun fails and points to a new run | `tests/lib/failure-rerun.test.mjs` :: rerun is refused on a legacy run and outside the material phases |
 
 The sole-writer row proves a **detectable inconsistent edit**, not authorship: a
 coherent edit that also repairs `CURRENT.md` and the digests is not

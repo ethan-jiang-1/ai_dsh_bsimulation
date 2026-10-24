@@ -1,6 +1,6 @@
 # Issue: run-protocol-slim — 清掉五条混合的 v7/v8/legacy 条款
 
-> 立卡: 2026-10-24 | 状态: 推敲中 | 类型: Task | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-24 | 状态: 已完备 | 类型: Task | 毕业门: 未过 | 可关闭: 否
 
 ## 问题与期望结果
 
@@ -13,33 +13,56 @@
 4. `Research is one approved, frozen batch`（legacy delegate）
 5. `A v9 case requires the decision brief`（v7/v8 fallback）
 
-它们不能用 REMOVED + ADDED 原文搬家，只能用 MODIFIED 把兼容子句拆出去。目标是
-`run-protocol` 不再含任何 v7/v8/legacy 子句，兼容行为归 `legacy-runs`，当前行为
-留在原 capability。
+每条用 MODIFIED 保留当前行为的 header 和 scenario，把兼容子句拆成 `legacy-runs`
+的 ADDED requirement。拆出的兼容 requirement 共七条：
+
+- `A legacy run has no identity-record obligation`
+- `A legacy rerun fails and points to a new run`
+- `A legacy run keeps the pre-v7 validated gate set`
+- `A legacy run delegates research`
+- `A v7 case keeps the 19-file structure gate`
+- `A v8 case keeps its pre-v9 structure set`
+- `A v8 case keeps its pre-v9 FINAL`
+
+目标是 `run-protocol` 不再含任何 v7/v8/legacy 子句；兼容行为归 `legacy-runs`，
+当前行为留在 `run-protocol`。不改 v9 行为。
 
 ## 方案与取舍
 
-- 逐条用 MODIFIED 保留当前行为的 header 和 scenario，把兼容子句拆成 `legacy-runs`
-  的 ADDED requirement，或删除并在 Migration 指向新位置。
-- 每条先确定“当前行为”和“兼容行为”的边界；不把整条 requirement 搬走。
-- 一个 change 最多 4 条 added/modified；五条可能需要 2 个 change（3+2）或按
-  capability 边界拆。
-- 不碰 `legacy-runs` 的五条 headline requirement；不重新搬 `run-gates` /
+- OpenSpec 不接受会丢 scenario 的 MODIFIED，也不接受同名 REMOVED+ADDED：当前
+  requirement 用当前-only 新名字（identity/rerun 已用 `current` 前缀）REMOVED +
+  ADDED，正文和 scenario 保持；兼容子句用新名字进 `legacy-runs`。这不是名称
+  美化，是 OpenSpec 的硬约束。
+- 每条拆出的兼容行为进 `legacy-runs` 的 ADDED；文本和 scenario 从原 requirement
+  搬出并保持语义不变。
+- 兼容 requirement 是 7 条，不是 5 条：v9 那条同时含 v7 structure、v8 structure、
+  v8 FINAL 三个兼容子句，拆成三条才不会被一个 narrow test 代表。
+- envelope 是 4 条 added/modified，而每对“当前 MODIFIED + 兼容 ADDED”占 2 条：
+  两个 pair 就是 4 条。因此必须三个 change（2+2+1 pair；最后一个 1+3=4 条）。
+- 不碰 `legacy-runs` 已有的五条 headline requirement；不重新搬 `run-gates` /
   `case-artifacts`。
 
 ## Change map
 
-- change_count: 0
-- changes: none
-- why_this_many: 待逐条判断；预计 2 个 change（3+2）
-- not_split_because: 五条共享一个“清掉混合子句”的目标，但每条边界不同
-- landing_order: 未定；先逐条列兼容子句
+- change_count: 3
+- changes: `run-protocol-slim-state`, `run-protocol-slim-gates`, `run-protocol-slim-brief`
+- why_this_many: the envelope is 4 added/modified; each current/compatibility pair costs 2, so two pairs per change; the v9 pair splits into three compatibility requirements
+- not_split_because: they share one target (no v7/v8/legacy clause in run-protocol) and the same spec-trace/legacy-runs capability; splitting per requirement would make a change factory
+- landing_order: state (identity + rerun) → gates (validated + research) → brief (v9 + v7/v8 structure/FINAL)
 
 ## 验收标准
 
 - `run-protocol` 的 requirement 文本和 scenario 不再出现 v7/v8/legacy 子句；
-  `legacy-runs` 承载对应的兼容行为。
+  `legacy-runs` 承载对应的七条兼容 requirement。
 - `docs/spec-trace.md` 一 requirement 一行；`pnpm openspec:check`、`pnpm test`、
   `pnpm verify` 绿。
 - 不改当前 v9 行为；`tests/lib/run-record.test.mjs`、`candidate-plan.test.mjs`、
   `failure-rerun.test.mjs`、`research.test.mjs`、`brief.test.mjs` 仍通过。
+- 三个 change 都走 open → land → archive；card 在三个 change 都存在后
+  `毕业门: 已过`，archive 后关闭。
+
+## 落地关联
+
+- change: `2026-10-24-run-protocol-slim-state` (archived 2026-10-24)
+- change: `run-protocol-slim-gates` (planned)
+- change: `run-protocol-slim-brief` (planned)
