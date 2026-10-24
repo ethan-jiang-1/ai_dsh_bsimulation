@@ -33,7 +33,9 @@ context: |-
   `decision_id: D<n>` that resolves in `docs/decisions.md`; operator/agent/
   system, `approved | rejected`, and a missing D-line fail. A contract change
   writes `- none: not a protected surface` under Approval and stands on the
-  gate plus the delivery record.
+  gate plus the delivery record. The author declares `class`; the gate checks
+  the approval consequence, not whether the delta touches a protected surface —
+  a reviewer re-checks state/FINAL/identity/vendor.
 
   ## Admission checks
 

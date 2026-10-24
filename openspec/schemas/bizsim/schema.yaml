@@ -32,7 +32,9 @@ artifacts:
         `docs/decisions.md`. `operator`/`agent`, a placeholder
         `approved | rejected`, and a missing D-line fail.
       - **Routing**: class (contract | protected), single home, discovery
-        entry, earliest capture layer.
+        entry, earliest capture layer. The author declares class; the gate
+        checks the approval consequence, not the classification, so a reviewer
+        re-checks the surface.
 
       The gate rejects a change that spans more than two capabilities or
       carries more than four added/modified requirements: that is a programme,

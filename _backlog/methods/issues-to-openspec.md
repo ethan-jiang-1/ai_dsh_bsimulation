@@ -180,8 +180,10 @@ why_this_many, not_split_because, landing_order. Anything missing is named by
 `approver: human: <name>`, `date`, `decision: approved`, `conditions`, and
 `decision_id: D<n>` that resolves in `docs/decisions.md`. The gate strips HTML
 comments and pure placeholders before it tests a section, so a heading with
-`<!-- todo -->` is empty. These rules apply to active changes; the 40 archived
-changes are shape v1 and are not re-graded (D51).
+`<!-- todo -->` is empty. `class` is self-declared: the gate checks the approval
+consequence, not whether the delta touches state/FINAL/identity/vendor; a
+reviewer re-checks that surface. These rules apply to active changes; the 40
+archived changes are shape v1 and are not re-graded (D51).
 
 ### delta spec
 
