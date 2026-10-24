@@ -103,12 +103,29 @@ test('process gate checks the capability table in both directions', () => {
   assert.deepEqual(checkProcess(root).errors, []);
 
   fs.rmSync(path.join(root, 'openspec/specs/run-protocol'), { recursive: true, force: true });
-  expectError(checkProcess(root), /capability map names run-protocol but openspec\/specs\/run-protocol\/spec\.md is missing/, 'process missing spec');
+  expectError(checkProcess(root), /capability map names run-protocol but no openspec\/specs\/run-protocol\/spec\.md or active delta exists/, 'process missing spec');
 
   const rowRoot = processRoot();
   const method = path.join(rowRoot, '_backlog/methods/issues-to-openspec.md');
   fs.writeFileSync(method, fs.readFileSync(method, 'utf8').replace(/^\| phases, state, transitions, HITL \| `run-protocol` \|\n/m, ''));
   expectError(checkProcess(rowRoot), /issues-to-openspec capability map missing: run-protocol/, 'process missing row');
+});
+
+
+test('process gate accepts a capability registered by an active delta', () => {
+  const root = processRoot();
+  write(root, 'openspec/changes/new-change/specs/new-cap/spec.md', '## ADDED Requirements\n\n### Requirement: x\n\nText.\n\n#### Scenario: y\n\n- **WHEN** a\n- **THEN** b\n');
+  expectError(checkProcess(root), /capability map missing: new-cap/, 'process active delta missing row');
+
+  const method = path.join(root, '_backlog/methods/issues-to-openspec.md');
+  fs.writeFileSync(
+    method,
+    fs.readFileSync(method, 'utf8').replace(
+      '| phases, state, transitions, HITL | `run-protocol` |',
+      '| phases, state, transitions, HITL | `run-protocol` |\n| new capability | `new-cap` |',
+    ),
+  );
+  assert.deepEqual(checkProcess(root).errors, []);
 });
 
 test('dev-isolation gate catches a global-home reference', () => {

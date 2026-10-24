@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repoRoot } from '../gates/lib.mjs';
+import { deltaCounts } from './delta.mjs';
 
 const INDEX_REL = 'openspec/changes/archive/INDEX.md';
 const HEADER = `# Archive index
@@ -22,7 +23,7 @@ const HEADER = `# Archive index
 > the archive is history, so a shape change is recorded here, not rewritten into
 > the archive. Regenerate with \`pnpm openspec:index\`; do not hand-edit.
 
-| Change | Date | Capabilities | Requirements | Why | D |
+| Change | Date | Capabilities | Added | Modified | Removed | Why | D |
 |---|---|---|---|---|---|
 `;
 
@@ -61,17 +62,6 @@ function specFiles(changeDir) {
     .map((file) => path.join(specsDir, String(file)));
 }
 
-function requirementCount(changeDir) {
-  let count = 0;
-  for (const file of specFiles(changeDir)) {
-    for (const block of fs.readFileSync(file, 'utf8').split(/^## /m).slice(1)) {
-      if (!/^(ADDED|MODIFIED)\s+Requirements/i.test(block.split('\n', 1)[0].trim())) continue;
-      count += (block.match(/^### Requirement:/gm) ?? []).length;
-    }
-  }
-  return count;
-}
-
 /** Render the index text for the current archive. */
 export function renderArchiveIndex(root = repoRoot()) {
   const dir = path.join(root, 'openspec/changes/archive');
@@ -88,6 +78,7 @@ export function renderArchiveIndex(root = repoRoot()) {
       .map((file) => path.relative(path.join(changeDir, 'specs'), file).split(path.sep).slice(0, -1).join('/'))
       .filter(Boolean)
       .sort();
+    const counts = deltaCounts(changeDir);
     const why = section(proposal, 'Why');
     const shortWhy = why.length > 150 ? `${why.slice(0, 149)}…` : why;
     const bare = name.replace(/^\d{4}-\d{2}-\d{2}-/, '');
@@ -99,7 +90,7 @@ export function renderArchiveIndex(root = repoRoot()) {
         || row.text.includes(`\`${name}\``))
       .map((row) => row.id);
     rows.push(
-      `| [${name}](${name}/proposal.md) | ${date} | ${cell(capabilities.join(', ') || '—')} | ${requirementCount(changeDir)} | ${cell(shortWhy || '—')} | ${related.join(', ') || '—'} |`,
+      `| [${name}](${name}/proposal.md) | ${date} | ${cell(capabilities.join(', ') || '—')} | ${counts.added} | ${counts.modified} | ${counts.removed} | ${cell(shortWhy || '—')} | ${related.join(', ') || '—'} |`,
     );
   }
   return `${HEADER}${rows.join('\n')}${rows.length > 0 ? '\n' : ''}`;

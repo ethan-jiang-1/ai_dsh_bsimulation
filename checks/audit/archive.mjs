@@ -48,6 +48,9 @@ export function auditArchive(root = repoRoot()) {
     const changeDir = path.join(dir, name);
     if (!fs.statSync(changeDir).isDirectory()) continue;
     const tasksFile = path.join(changeDir, 'tasks.md');
+    const proposalFile = path.join(changeDir, 'proposal.md');
+    const proposal = fs.existsSync(proposalFile) ? fs.readFileSync(proposalFile, 'utf8') : '';
+    const version = /^[-*]\s*class:/m.test(proposal) ? 'v2' : 'v1';
     const errors = [];
     if (!fs.existsSync(tasksFile)) {
       errors.push('missing tasks.md');
@@ -66,7 +69,7 @@ export function auditArchive(root = repoRoot()) {
         }
       }
     }
-    results.push({ name, errors });
+    results.push({ name, version, errors });
   }
   return results;
 }

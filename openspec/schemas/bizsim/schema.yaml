@@ -20,9 +20,9 @@ artifacts:
           REQUIREMENTS change, at its exact path.
       - **Impact**: owner files, compatibility, acceptance.
       - **Decomposition**: source_issue (an existing card stem), change_count,
-        why_this_many, not_split_because, landing_order. Default one change;
-        split only at a capability or landing boundary, never by file, layer,
-        task, or owner.
+        this_change, carried_issues, why_this_many, not_split_because,
+        landing_order. Default one change; split only at a capability, landing,
+        or review/approval boundary, never by file, layer, task, or owner.
       - **Change Focus**: primary owner, seam, bounded question, adjacent
         contracts, evidence seam, not in scope, triggered policies.
       - **Approval**: a `contract` change writes
@@ -36,9 +36,9 @@ artifacts:
         checks the approval consequence, not the classification, so a reviewer
         re-checks the surface.
 
-      The gate rejects a change that spans more than two capabilities or
-      carries more than four added/modified requirements: that is a programme,
-      so split it before writing.
+      The gate rejects a change that spans more than two capabilities, carries
+      more than four added/modified requirements, or moves more than six total
+      A+M+R blocks: that is a programme, so split it before writing.
 
       IMPORTANT: The Capabilities section is critical. It creates the contract between
       proposal and specs phases. Research existing specs before filling this in:

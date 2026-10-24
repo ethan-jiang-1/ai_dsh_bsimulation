@@ -40,7 +40,7 @@ test('a current archive index passes and names the change, capability, and why',
   const rendered = renderArchiveIndex(root);
   assert.match(rendered, /2026-10-22-a/);
   assert.match(rendered, /run-protocol/);
-  assert.match(rendered, /\| 1 \| one \| D8 \|/);
+  assert.match(rendered, /\| 1 \| 0 \| 0 \| one \| D8 \|/);
   assert.doesNotMatch(rendered, /D7/);
   fs.writeFileSync(path.join(root, INDEX), rendered, 'utf8');
   assert.deepEqual(archiveIndexErrors(root), []);
@@ -52,4 +52,39 @@ test('a stale archive index is reported', () => {
   fs.writeFileSync(path.join(root, INDEX), renderArchiveIndex(root), 'utf8');
   archive(root, '2026-10-23-b', 'two');
   assert.match(archiveIndexErrors(root).join('; '), /stale/);
+});
+
+test('the index shows added, modified, and removed separately', () => {
+  const root = tempRoot();
+  const dir = path.join(root, 'openspec/changes/archive/2026-10-24-move');
+  fs.mkdirSync(path.join(dir, 'specs/run-protocol'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'proposal.md'), '# Proposal: move\n\n## Why\n\nmove\n', 'utf8');
+  fs.writeFileSync(
+    path.join(dir, 'specs/run-protocol/spec.md'),
+    `## ADDED Requirements
+
+### Requirement: a
+
+Text.
+
+## MODIFIED Requirements
+
+### Requirement: b
+
+Text.
+
+## REMOVED Requirements
+
+### Requirement: c
+
+Text.
+
+### Requirement: d
+
+Text.
+`,
+    'utf8',
+  );
+  const rendered = renderArchiveIndex(root);
+  assert.match(rendered, /\| 1 \| 1 \| 2 \| move \|/);
 });

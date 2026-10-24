@@ -53,3 +53,13 @@ test('a complete archived change passes', () => {
   const [result] = auditArchive(root);
   assert.deepEqual(result.errors, []);
 });
+
+test('a proposal class marks a v2 closeout, absent class marks v1', () => {
+  const root = tempRoot();
+  writeTasks(root, 'change-v1', COMPLETE);
+  writeTasks(root, 'change-v2', COMPLETE);
+  fs.writeFileSync(path.join(root, 'openspec/changes/archive/change-v2/proposal.md'), '# Proposal\n\n## Routing\n\n- class: contract\n', 'utf8');
+  const results = auditArchive(root);
+  assert.equal(results.find((result) => result.name === 'change-v1').version, 'v1');
+  assert.equal(results.find((result) => result.name === 'change-v2').version, 'v2');
+});

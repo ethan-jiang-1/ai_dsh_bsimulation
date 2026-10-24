@@ -667,3 +667,20 @@ test('a carried_issues proposal and a matching carried_by card pass', () => {
   });
   assert.deepEqual(checkChangeShape(root, dir), []);
 });
+
+test('the envelope counts removed blocks as well as added and modified', () => {
+  const root = tempRoot();
+  makeCard(root, 'card-1');
+  const requirement = (name) => `### Requirement: ${name}\n\nText.\n\n#### Scenario: s\n\n- **WHEN** a\n- **THEN** b`;
+  const ten = Array.from({ length: 10 }, (_, i) => requirement(`removed-${i}`)).join('\n\n');
+  const removed = makeChange(root, 'change-removed', {
+    delta: `## REMOVED Requirements\n\n${ten}\n`,
+  });
+  assert.match(checkChangeShape(root, removed).join('; '), /10 requirement blocks .*at most 6/);
+
+  const six = ['a', 'b', 'c'].map(requirement).join('\n\n');
+  const move = makeChange(root, 'change-move', {
+    delta: `## ADDED Requirements\n\n${six}\n\n## REMOVED Requirements\n\n${six}\n`,
+  });
+  assert.deepEqual(checkChangeShape(root, move), []);
+});

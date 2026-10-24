@@ -75,7 +75,7 @@ it is evidence, not authority. All landed reviews live in
 
 The archive has a query surface, not a second authority:
 [`openspec/changes/archive/INDEX.md`](../openspec/changes/archive/INDEX.md) lists
-capability, requirement count, why, and decision line for every archived change.
+capability, added/modified/removed counts, why, and decision line for every archived change.
 The 40 changes before `shape-v2-closeout` (2026-10-24) are shape v1
 (`Routing.level`); active changes are v2 (`Routing.class`). The archive is not
 re-graded; D51 records the boundary.

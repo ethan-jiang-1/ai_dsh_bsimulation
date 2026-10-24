@@ -3,6 +3,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { auditArchive } from '../audit/archive.mjs';
 import { archiveIndexErrors } from '../openspec/archive-index.mjs';
+import { deltaCounts } from '../openspec/delta.mjs';
 import { exists, resolveChange } from './lib.mjs';
 import { isGenericPlaceholder, landingLines, parseChangeMap, parseHeader, readCard } from '../backlog/card.mjs';
 
@@ -44,6 +45,7 @@ const NON_HUMAN = /^(operator|agent|assistant|model|ai|system|bot)\b/i;
 // a programme cannot land or be reviewed in one pass.
 const MAX_DELTA_CAPABILITIES = 2;
 const MAX_DELTA_REQUIREMENTS = 4;
+const MAX_DELTA_BLOCKS = 6;
 
 const ISSUE_STATES = ['推敲中', '已完备', '需要人', '已结'];
 const BUG_STATES = ['调查中', '修就绪', '已落修', '已修'];
@@ -443,15 +445,13 @@ export function checkChangeShape(root, changeDir) {
     for (const capability of deltaCapabilities) {
       if (!declared.has(capability)) errors.push(`delta capability is not declared in proposal: ${capability}`);
     }
-    let requirements = 0;
-    for (const file of specFiles) {
-      for (const block of fs.readFileSync(file, 'utf8').split(/^## /m).slice(1)) {
-        if (!/^(ADDED|MODIFIED)\s+Requirements/i.test(block.split('\n', 1)[0].trim())) continue;
-        requirements += (block.match(/^### Requirement:/gm) ?? []).length;
-      }
-    }
+    const counts = deltaCounts(changeDir);
+    const requirements = counts.added + counts.modified;
     if (requirements > MAX_DELTA_REQUIREMENTS) {
       errors.push(`delta carries ${requirements} added/modified requirements; at most ${MAX_DELTA_REQUIREMENTS} — split or re-scope the issue`);
+    }
+    if (counts.total > MAX_DELTA_BLOCKS) {
+      errors.push(`delta carries ${counts.total} requirement blocks (A/M/R ${counts.added}/${counts.modified}/${counts.removed}); at most ${MAX_DELTA_BLOCKS} — split or re-scope the issue`);
     }
   }
 
@@ -631,7 +631,10 @@ export function checkOpenSpec(root) {
   // boxes is not trustworthy. This is the pre-archive check applied after the
   // fact; it is green today and goes red on the next incomplete archive.
   for (const result of auditArchive(root)) {
-    for (const error of result.errors) errors.push(`archive ${result.name}: ${error}`);
+    for (const error of result.errors) {
+      if (result.version === 'v1') warnings.push(`archive ${result.name}: ${error}`);
+      else errors.push(`archive ${result.name}: ${error}`);
+    }
   }
 
   for (const error of archiveIndexErrors(root)) errors.push(`archive index: ${error}`);

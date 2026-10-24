@@ -1,6 +1,6 @@
 # Issue: bridge-repair — 把 backlog→OpenSpec 的状态、链接和治理收口
 
-> 立卡: 2026-10-25 | 状态: 已完备 | 类型: Task
+> 立卡: 2026-10-25 | 状态: 已结 | 类型: Task
 
 ## 问题与期望结果
 
@@ -50,6 +50,7 @@
 
 - change: `bridge-closeout` (archived 2026-10-25)
 - change: `bridge-contract` (archived 2026-10-25)
+- change: `bridge-governance` (archived 2026-10-25)
 
 ## 下一步
 

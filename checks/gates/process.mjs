@@ -3,8 +3,8 @@ import path from 'node:path';
 import { exists, has } from './lib.mjs';
 
 /**
- * Rows of the Step 2 capability table. The table is the owner of the map:
- * a capability with no row, or a row with no `spec.md`, is a hole.
+ * Rows of the Step 2 capability table. The table is a process contract and
+ * a gate input: a capability with no row, or a row with no spec/delta, is a hole.
  */
 function capabilityRows(method) {
   const start = method.search(/^##\s+Step 2\b/m);
@@ -20,13 +20,27 @@ function capabilityRows(method) {
   return rows;
 }
 
-function capabilitySpecs(specsDir) {
-  if (!exists(specsDir)) return [];
-  return fs
-    .readdirSync(specsDir, { recursive: true })
-    .filter((file) => String(file).endsWith('spec.md'))
-    .map((file) => String(file).split(path.sep).slice(0, -1).join('/'))
-    .filter(Boolean);
+function capabilitySpecs(root, specsDir) {
+  const capabilities = new Set();
+  const collect = (dir) => {
+    if (!exists(dir)) return;
+    for (const file of fs.readdirSync(dir, { recursive: true })) {
+      if (!String(file).endsWith('spec.md')) continue;
+      const capability = String(file).split(path.sep).slice(0, -1).join('/');
+      if (capability) capabilities.add(capability);
+    }
+  };
+  collect(specsDir);
+  const changesDir = path.join(root, 'openspec/changes');
+  if (exists(changesDir)) {
+    for (const name of fs.readdirSync(changesDir)) {
+      if (name === 'archive' || name.startsWith('.')) continue;
+      const changeDir = path.join(changesDir, name);
+      if (!fs.statSync(changeDir).isDirectory()) continue;
+      collect(path.join(changeDir, 'specs'));
+    }
+  }
+  return [...capabilities];
 }
 
 export function checkProcess(root) {
@@ -51,9 +65,9 @@ export function checkProcess(root) {
         errors.push('issues-to-openspec Step 2 capability table not found');
       } else {
         const rowSet = new Set(rows);
-        const specSet = new Set(capabilitySpecs(specsDir));
+        const specSet = new Set(capabilitySpecs(root, specsDir));
         for (const capability of rowSet) {
-          if (!specSet.has(capability)) errors.push(`capability map names ${capability} but openspec/specs/${capability}/spec.md is missing`);
+          if (!specSet.has(capability)) errors.push(`capability map names ${capability} but no openspec/specs/${capability}/spec.md or active delta exists`);
         }
         for (const capability of specSet) {
           if (!rowSet.has(capability)) errors.push(`issues-to-openspec capability map missing: ${capability}`);

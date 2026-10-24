@@ -130,9 +130,10 @@ stays the primary card. A multi-change card's proposals carry
 warns, the human decides.
 
 The human approves the **change set** for a `protected` change, not just the
-first change. Each
-change's proposal repeats the map in `## Decomposition`, so the reason survives
-after the issue is archived.
+first change. Each change's proposal repeats the map in `## Decomposition`, so
+the reason survives after the issue is archived. A multi-change protected
+program still records one D-line per protected change; a set-level approval is
+a human note in `conditions`, not a stored field.
 
 
 ## Step 3 — write the change
@@ -173,10 +174,9 @@ It is part of `pnpm verify`, so a half-written change makes the repo red.
 ### proposal.md / design.md / tasks.md shapes
 
 The templates in `openspec/schemas/bizsim/templates/` are the **one owner** of
-the file shapes (`pnpm openspec:new` renders them; do not retype them here). The proposal needs
-Why / What Changes / Capabilities / Impact / Decomposition / Change Focus /
-Approval / Routing; `Decomposition` carries source_issue, change_count,
-this_change, carried_issues, why_this_many, not_split_because, landing_order.
+the file shapes (`pnpm openspec:new` renders them; do not retype them here).
+`Decomposition` carries source_issue, change_count, this_change, carried_issues,
+why_this_many, not_split_because, landing_order.
 `this_change` is required when the source card owns more than one change;
 `carried_issues` lists cards whose `carried_by` names this change. Anything
 missing is named by `pnpm openspec:check`, so the gate — not this page — is the
@@ -189,8 +189,8 @@ authority on shape.
 comments and pure placeholders before it tests a section, so a heading with
 `<!-- todo -->` is empty. `class` is self-declared: the gate checks the approval
 consequence, not whether the delta touches state/FINAL/identity/vendor; a
-reviewer re-checks that surface. These rules apply to active changes; the 40
-archived changes are shape v1 and are not re-graded (D51).
+reviewer re-checks that surface. These rules apply to active changes; changes
+archived before `shape-v2-closeout` are shape v1 and are not re-graded (D51).
 
 ### delta spec
 
@@ -224,6 +224,8 @@ Delivery Record). Do not retype the shapes here: a second copy drifts.
 - Run `pnpm verify`, `pnpm test`, and the narrowest behavior check.
 - Update `docs/` to now; add a line to `docs/decisions.md` if the tradeoff is
   durable.
+- Add, modify, or remove the `docs/spec-trace.md` row for every changed
+  requirement; `pnpm test` requires exactly one row per requirement.
 - Fill `Delivery Record` with what actually ran. "Should pass" is not a result.
 
 ## Step 5 — archive and close
@@ -251,8 +253,7 @@ not the path.
 
 Before archiving, scan [`_backlog/triggers.md`](../triggers.md) and record in the
 change or card why each active trigger does not fire. `backlog:move` prints the
-active trigger ids on archive; treat that line as a required acknowledgment, not
-noise.
+active trigger ids on archive as a convention/reminder; it is not a gate.
 
 ## Stop conditions
 

@@ -74,8 +74,9 @@ the policy owns the admission rule.
 ## 7. Intent → contract is a narrow bridge, and the record is complete
 
 - **Invariant:** one issue maps to the fewest changes; a change lands one
-  observable behavior; tasks and the delivery record are complete before
-  archive.
+  bounded contract question / reviewable slice (typically 2–4 requirements,
+  at most 2 capabilities and 6 total A+M+R blocks); tasks and the delivery
+  record are complete before archive.
 - **Owner:** [issues-to-openspec](_backlog/methods/issues-to-openspec.md).
 - **Detector:** `pnpm openspec:check` + the archive audit.
 - **Anti-pattern:** a card as a second spec, a change that is only a file list,

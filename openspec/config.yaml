@@ -1,4 +1,4 @@
-# Prompt input for `openspec instructions` — not an authority and not a gate.
+# Prompt input for `openspec instructions` and the process rules the gate reads.
 # Shape is owned by `pnpm openspec:check`; process by
 # `_backlog/methods/issues-to-openspec.md`. Every line below is a lesson this
 # repo already paid for; keep it that way.
@@ -15,14 +15,16 @@ context: |-
 
   ## Change cardinality
 
-  One issue maps to the fewest changes: 0 for tooling/docs, 1 by default, N only
-  at an independent capability or landing boundary — never by file, layer, task,
-  or owner. Past three changes, re-scope the issue instead of opening a factory.
+  One issue maps to the fewest changes: pending while the capability boundary is
+  open, 0 for a direct edit/decision, 1 by default, N only at an independent
+  capability, landing, or review/approval boundary — never by file, layer, task,
+  or owner. A routed tooling/docs change is 1 with `skip_specs: true`. Past three
+  changes, re-scope the issue instead of opening a factory.
 
   One change carries one bounded question and lands once. The healthy envelope
   is ~2 requirements in 1 capability; the ceiling is 4 added/modified
-  requirements in 2 capabilities. Above it the change is a programme, not a
-  change — the gate rejects it, so split before writing.
+  requirements in 2 capabilities and 6 total A+M+R blocks. Above it the change
+  is a programme, not a change — the gate rejects it, so split before writing.
 
   ## Change class
 
