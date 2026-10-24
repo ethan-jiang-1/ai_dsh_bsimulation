@@ -4,7 +4,7 @@
 
 | Intent | Carrier | Lifecycle | Not |
 |---|---|---|---|
-| Unclear problem | `_backlog/issues/` | `推敲中` → `已完备` (or `需要人`) → `已结`; then archive | spec |
+| Unclear problem | `_backlog/issues/` | `推敲中` → `已完备` (or `需要人`) → `已结`; `## Change map` is `pending`, `0`, `1..N`, or `carried_by` | spec |
 | Long analysis / blueprint | `_backlog/research/` | living; link from issue/change | authority |
 | Defect | `_backlog/bugs/` | `调查中` → `修就绪` → `已落修` → `已修` | change |
 | Method | `_backlog/methods/` | living; `issues-to-openspec` is the bridge | task queue |

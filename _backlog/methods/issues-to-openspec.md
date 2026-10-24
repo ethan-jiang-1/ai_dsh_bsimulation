@@ -24,29 +24,19 @@ implementation or doc/tooling-only, skip the delta spec: the rule, the metadata
 shape (`schema: bizsim` + `skip_specs: true`), and the archive flag live in
 the 0-change row of the Step 2.5 table below — one owner, not two.
 
-## Step 1 — graduate the issue
+## Step 1 — ready the issue
 
 Set the issue header:
 
 ```markdown
-> 立卡: YYYY-MM-DD | 状态: 推敲中 | 类型: Feature/Task/未定 | 毕业门: 未过 | 可关闭: 否
+> 立卡: YYYY-MM-DD | 状态: 推敲中 | 类型: Feature/Task/未定
 ```
 
-When the card is content-complete, set `状态: 已完备`. The graduation flag stays
-`未过` while no change exists.
-
-When the first change directory exists:
-
-```markdown
-> 毕业门: 已过 | 可关闭: 否
-```
-
-`毕业门: 已过` records that the card is actionable: every change it names exists
-(the card gate rejects a graduated card that names a missing change), or it
-names none because it is a human decision rather than a change. It is not a
-general readiness signal; `状态: 已完备` is. A ready card therefore carries
-`状态: 已完备` + `毕业门: 未过` until its change is opened, and flips `毕业门` in
-the same commit that adds the change.
+When the card is clarified, set `状态: 已完备`. A `## Change map` is optional
+while the card is `推敲中` / `需要人`; it is required at `已完备` and `已结`.
+There is no `毕业门` field: whether a card has an open or archived change is
+derived from its map and the change directories. `backlog:status` prints that
+derived state.
 
 Add:
 
@@ -87,7 +77,7 @@ Do this **after** the capability is identified and **before** writing any
 
 | Outcome | Changes | Action |
 |---|---|---|
-| No OpenSpec-managed contract change: pure implementation, test, wording, formatting, tooling/docs | **0** | Direct edit with the narrowest evidence. If it must be routed through OpenSpec, omit the delta and write `.openspec.yaml` as `schema: bizsim` + `skip_specs: true` (`schema` is required; without it validate rejects the marker), then archive with `openspec archive <id> --skip-specs`. A behavior change still needs a delta spec. |
+| No OpenSpec-managed change: direct edit, test, wording, formatting, a decision | **0** | No change directory. Record the direct edit or decision in `## 落地关联` as `- change: none (<reason>)` when the card closes. A routed tooling/docs change is **1**, not 0: use `.openspec.yaml` `schema: bizsim` + `skip_specs: true` and archive with `--skip-specs`. A behavior change still needs a delta spec. |
 | One observable behavior owned by one capability | **1** | Default. One proposal, one delta spec, one landing. |
 | Several independently landable observable behaviors, or a prerequisite + dependent change | **N** | Exceptional. Each change needs its own proposal, delta spec, approval, and landing order. |
 
@@ -122,12 +112,22 @@ Record this in the issue before the first change is written:
 
 ```markdown
 ## Change map
-- change_count: 0 | 1 | N
+- change_count: pending | 0 | 1 | N
 - changes: none | <change-name>, ...
+- carried_by: <change-name>          # only with 0 + none
 - why_this_many:
 - not_split_because:
 - landing_order:
 ```
+
+`pending` is the legal "not decided" state: it names no changes and its
+`why_this_many` says which capability boundary is still open. `0` means no
+OpenSpec change (direct edit or decision). A card delivered by another card's
+change uses `change_count: 0`, `changes: none`, and `carried_by: <change>`;
+the carrier proposal lists it under `carried_issues` while `source_issue`
+stays the primary card. A multi-change card's proposals carry
+`this_change: n/N` in `## Decomposition`. `N > 3` is a smell; `backlog:status`
+warns, the human decides.
 
 The human approves the **change set** for a `protected` change, not just the
 first change. Each
@@ -138,11 +138,14 @@ after the issue is archived.
 ## Step 3 — write the change
 
 ```sh
-pnpm openspec:new <change-name> --issue <card-id> [--count 1] [--no-spec]
+pnpm openspec:new <change-name> --issue <card-id> [--carried <card-id>]...   [--count N] [--this-change n/N] [--no-spec]
 ```
 
 The script creates the directory through `openspec new change --schema bizsim`,
-then renders `openspec/schemas/bizsim/templates/` and resolves `source_issue`.
+then renders `openspec/schemas/bizsim/templates/` and resolves `source_issue` /
+`carried_issues`. It refuses a source card that is not `已完备` (or a bug that is
+not `修就绪`/`已落修`), a `pending` map, or a change the card does not name.
+`--carried` is for co-delivery; the carried card must set `carried_by` first.
 Do not create the directory by hand: `.openspec.yaml` is what `openspec status`
 and `archive` read.
 
@@ -173,8 +176,11 @@ The templates in `openspec/schemas/bizsim/templates/` are the **one owner** of
 the file shapes (`pnpm openspec:new` renders them; do not retype them here). The proposal needs
 Why / What Changes / Capabilities / Impact / Decomposition / Change Focus /
 Approval / Routing; `Decomposition` carries source_issue, change_count,
-why_this_many, not_split_because, landing_order. Anything missing is named by
-`pnpm openspec:check`, so the gate — not this page — is the authority on shape.
+this_change, carried_issues, why_this_many, not_split_because, landing_order.
+`this_change` is required when the source card owns more than one change;
+`carried_issues` lists cards whose `carried_by` names this change. Anything
+missing is named by `pnpm openspec:check`, so the gate — not this page — is the
+authority on shape.
 
 `Routing.class` selects the approval path. `contract` writes
 `- none: not a protected surface`; `protected` writes

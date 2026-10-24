@@ -19,6 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repoRoot } from '../gates/index.mjs';
 import { resolveChange } from '../gates/lib.mjs';
+import { readCard } from './card.mjs';
 import { auditBacklog } from '../audit/backlog.mjs';
 
 const POOLS = ['issues', 'bugs', 'research'];
@@ -59,6 +60,28 @@ function resolveChanges(root, value) {
     if (!change) throw new Error(`change not found: ${id}`);
     return change;
   });
+}
+
+
+function assertChangeAllowed(root, card, changes, archive) {
+  if (card.pool === 'bugs') return;
+  const map = readCard(root, card.id)?.map;
+  if (!map) return;
+  if (map.count === 'pending') {
+    throw new Error(`cannot ${archive ? 'archive' : 'link'} ${card.id}: Change map is pending`);
+  }
+  for (const change of changes) {
+    const owned = map.changes.some((id) => id === change.id || resolveChange(root, id)?.id === change.id)
+      || (map.carriedBy && (map.carriedBy.replaceAll('`', '').trim() === change.id
+        || resolveChange(root, map.carriedBy)?.id === change.id));
+    if (!owned) throw new Error(`change not in ${card.id}'s Change map: ${change.id}`);
+  }
+  if (archive) {
+    const needed = [...map.changes, ...(map.carriedBy ? [map.carriedBy] : [])];
+    for (const id of needed) {
+      if (!resolveChange(root, id)) throw new Error(`cannot archive ${card.id}: change not found: ${id}`);
+    }
+  }
 }
 
 function setHeaderStatus(text, status) {
@@ -143,6 +166,7 @@ export function linkCard(root, { id, change, date = new Date().toISOString().sli
   if (!card) throw new Error(`card not found: ${id}`);
   const changes = resolveChanges(root, change);
   if (changes.length === 0) throw new Error('missing --change');
+  assertChangeAllowed(root, card, changes, false);
   let text = fs.readFileSync(card.file, 'utf8');
   text = applyChangeRecord(text, card, changes, date);
   fs.writeFileSync(card.file, text, 'utf8');
@@ -187,6 +211,7 @@ export function moveCard(root, { id, status, change = null, archive = false, dat
     }
   }
   const changes = resolveChanges(root, change);
+  assertChangeAllowed(root, card, changes, archive);
 
   let text = fs.readFileSync(card.file, 'utf8');
   if (card.pool !== 'research') text = setHeaderStatus(text, status);

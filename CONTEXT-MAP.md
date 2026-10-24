@@ -21,9 +21,9 @@ This repo contains three vocabularies that must not bleed into each other.
 
 ## Governance invariants
 
-- One issue maps to the **fewest** OpenSpec changes (0/1/N); capability and
-  landing boundaries decide, not files or tasks. The procedure and the
-  `## Change map` / `## Decomposition` fields live in
+- One issue maps to the **fewest** OpenSpec changes (pending/0/1/N or
+  `carried_by`); capability, landing, and review boundaries decide, not files or
+  tasks. The procedure and the `## Change map` / `## Decomposition` fields live in
   [`_backlog/methods/issues-to-openspec.md`](_backlog/methods/issues-to-openspec.md).
 
 ## Common misreadings

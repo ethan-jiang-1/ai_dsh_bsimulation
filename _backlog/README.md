@@ -7,7 +7,7 @@ problem, a design analysis, a defect, or a method is clarified before a change.
 
 | Pool | Holds | Lifecycle |
 |---|---|---|
-| `issues/` | unclear problem, design question, decision proposal | `推敲中` → `已完备` (or `需要人`) → `已结`; the separate `毕业门` header field marks readiness to spawn a change |
+| `issues/` | unclear problem, design question, decision proposal | `推敲中` → `已完备` (or `需要人`) → `已结`; `## Change map` is required at `已完备` and may be `pending` while the capability boundary is open |
 | `bugs/` | observed defect | `调查中` → `修就绪` → `已落修` → `已修` |
 | `research/` | active multi-file research programs; landed evidence/reviews move to `_archive/research/` | living; [research index](research/README.md); candidates are promoted only after review |
 | `methods/` | repeatable procedure | living; `issues-to-openspec.md` is the bridge |
@@ -19,13 +19,16 @@ belongs in the change's `Delivery Record`, not a separate pool.
 
 ## Rules
 
-- **Position is state; filenames are immutable.** `pnpm backlog:move <id> --status <state>` rewrites the header; add `--archive` (and `--change <id>` when a change landed) to move the card into its pool under `_archive/`.
+- **Position is state; filenames are immutable.** `pnpm backlog:move <id> --status <state>` rewrites the header; add `--archive` and repeat `--change <id>` for each landed change to move the card into its pool under `_archive/`.
 - **One index.** This README is the only index; do not maintain per-pool
   counters or Next IDs by hand.
 - **Fewest changes.** One issue maps to 0, 1, or N OpenSpec changes; default 1.
-  Split only at OpenSpec capability/contract or independent-landing boundaries;
-  record the reason in the issue's `## Change map`. See
+  Split only at OpenSpec capability/contract, independent-landing, or review/
+  approval boundaries; record the reason in the issue's `## Change map`. See
   [methods/issues-to-openspec.md](methods/issues-to-openspec.md).
+- **Change map vocabulary.** `pending` means not decided; `0` means no OpenSpec
+  change; `1..N` are owned changes; `carried_by` means another card's change
+  delivers this card. `毕业门` and `可关闭` are retired from live cards.
 - **Graduate, don't promote.** An issue's conclusion is absorbed by a change;
   the issue closes with a `## 落地关联` line. A bug's fix reference points to the
   change that fixed it.

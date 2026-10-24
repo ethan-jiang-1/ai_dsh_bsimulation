@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { auditArchive } from '../audit/archive.mjs';
 import { archiveIndexErrors } from '../openspec/archive-index.mjs';
 import { exists, resolveChange } from './lib.mjs';
+import { isGenericPlaceholder, landingLines, parseChangeMap, parseHeader, readCard } from '../backlog/card.mjs';
 
 const PROPOSAL_SECTIONS = [
   'Why',
@@ -43,16 +44,6 @@ const NON_HUMAN = /^(operator|agent|assistant|model|ai|system|bot)\b/i;
 // a programme cannot land or be reviewed in one pass.
 const MAX_DELTA_CAPABILITIES = 2;
 const MAX_DELTA_REQUIREMENTS = 4;
-
-const CARD_POOLS = [
-  '_backlog/issues',
-  '_backlog/bugs',
-  '_backlog/research',
-  '_backlog/_archive',
-  '_backlog/_archive/issues',
-  '_backlog/_archive/bugs',
-  '_backlog/_archive/research',
-];
 
 const ISSUE_STATES = ['推敲中', '已完备', '需要人', '已结'];
 const BUG_STATES = ['调查中', '修就绪', '已落修', '已修'];
@@ -182,11 +173,6 @@ function decisionExists(root, id) {
   return new RegExp(`^\\|\\s*${id}\\s*\\|`, 'm').test(fs.readFileSync(file, 'utf8'));
 }
 
-function cardExists(root, id) {
-  const stem = path.basename(String(id).replaceAll('`', '').trim()).replace(/\.md$/, '');
-  return CARD_POOLS.some((pool) => exists(path.join(root, pool, `${stem}.md`)));
-}
-
 function changeExists(root, id) {
   return Boolean(resolveChange(root, id));
 }
@@ -198,6 +184,7 @@ function capabilityOf(specsDir, file) {
 /** Shape of one active change directory. Returns a list of human-readable errors. */
 export function checkChangeShape(root, changeDir) {
   const errors = [];
+  const changeId = path.basename(changeDir);
   const proposalFile = path.join(changeDir, 'proposal.md');
   const proposal = exists(proposalFile) ? fs.readFileSync(proposalFile, 'utf8') : null;
   if (!proposal) return ['missing proposal.md'];
@@ -229,8 +216,83 @@ export function checkChangeShape(root, changeDir) {
   if (fields.change_count && fields.change_count !== '0' && sources.length === 0) {
     errors.push('Decomposition.source_issue is empty for a non-zero change');
   }
+  if (sources.length > 1) {
+    errors.push('Decomposition.source_issue names more than one card; use carried_issues for co-delivery');
+  }
+
   for (const source of sources) {
-    if (!cardExists(root, source)) errors.push(`source_issue does not resolve: ${source}`);
+    const card = readCard(root, source);
+    if (!card) {
+      errors.push(`source_issue does not resolve: ${source}`);
+      continue;
+    }
+    const { header, map } = card;
+    if (header.severity !== null) {
+      if (!['修就绪', '已落修'].includes(header.status)) {
+        errors.push(`source bug ${source} is not ready (status ${header.status ?? 'missing'})`);
+      }
+      const fix = (header.fix ?? '').replaceAll('`', '').trim();
+      if (fix && !/^none\b/i.test(fix) && fix !== changeId && resolveChange(root, fix)?.id !== changeId) {
+        errors.push(`source bug ${source} names a different fix: ${fix}`);
+      }
+      continue;
+    }
+    if (header.status !== '已完备') {
+      errors.push(`source issue ${source} is not 已完备 (status ${header.status ?? 'missing'})`);
+    }
+    if (!map) {
+      errors.push(`source issue ${source} has no Change map`);
+      continue;
+    }
+    if (map.count === 'pending') {
+      errors.push(`source issue ${source} has a pending Change map; decide it before opening a change`);
+      continue;
+    }
+    if (map.count === '0') {
+      errors.push(`source issue ${source} claims no owned change; use carried_by for co-delivery`);
+      continue;
+    }
+    const ownsChange = map.changes.some((id) => id === changeId || resolveChange(root, id)?.id === changeId);
+    if (!ownsChange) errors.push(`source issue ${source} does not name this change in its Change map`);
+    if (fields.change_count && map.count && fields.change_count !== map.count) {
+      errors.push(`Decomposition.change_count ${fields.change_count} does not match source issue ${source} count ${map.count}`);
+    }
+    if (/^\d+$/.test(map.count ?? '') && Number(map.count) > 1) {
+      const thisChange = field(decomposition, 'this_change');
+      if (!thisChange) {
+        errors.push('Decomposition.this_change is empty for a multi-change source');
+      } else {
+        const match = thisChange.match(/^(\d+)\/(\d+|N)$/);
+        if (!match) errors.push(`Decomposition.this_change must be n/N (got ${thisChange})`);
+        else if (match[2] !== 'N' && Number(match[2]) !== Number(map.count)) {
+          errors.push(`Decomposition.this_change denominator ${match[2]} does not match source count ${map.count}`);
+        } else if (Number(match[1]) < 1 || (match[2] !== 'N' && Number(match[1]) > Number(match[2]))) {
+          errors.push(`Decomposition.this_change is outside 1..${match[2]}`);
+        }
+      }
+    }
+  }
+
+  const carried = tokens(field(decomposition, 'carried_issues'));
+  for (const id of carried) {
+    const card = readCard(root, id);
+    if (!card) {
+      errors.push(`carried_issues does not resolve: ${id}`);
+      continue;
+    }
+    if (card.header.status !== '已完备') {
+      errors.push(`carried issue ${id} is not 已完备 (status ${card.header.status ?? 'missing'})`);
+    }
+    if (!card.map) {
+      errors.push(`carried issue ${id} has no Change map`);
+      continue;
+    }
+    if (card.map.count !== '0' || card.map.changes.length > 0) {
+      errors.push(`carried issue ${id} must use change_count: 0 with changes: none`);
+    }
+    if ((card.map.carriedBy ?? '').replaceAll('`', '').trim() !== changeId) {
+      errors.push(`carried issue ${id} must name carried_by: ${changeId}`);
+    }
   }
 
   const whatChanges = section(proposal, 'What Changes');
@@ -400,42 +462,93 @@ export function checkChangeShape(root, changeDir) {
 export function checkCardShape(root, file) {
   const errors = [];
   const text = fs.readFileSync(file, 'utf8');
-  const head = text.split('\n').slice(0, 6).join('\n');
-  const isBug = /严重级别:/.test(head);
+  const header = parseHeader(text);
+  const isBug = header.severity !== null;
   if (isBug) {
-    const status = head.match(/状态:\s*([^|\n]+)/)?.[1]?.trim();
-    if (!status) errors.push('bug card missing 状态');
-    else if (!BUG_STATES.includes(status)) errors.push(`bug status "${status}" is not one of ${BUG_STATES.join('|')}`);
+    if (!header.status) errors.push('bug card missing 状态');
+    else if (!BUG_STATES.includes(header.status)) errors.push(`bug status "${header.status}" is not one of ${BUG_STATES.join('|')}`);
     for (const sectionName of ['症状', '根因', '复现', '修好判据', '修复关联']) {
       if (!new RegExp(`^##\\s+${sectionName}`, 'm').test(text)) errors.push(`bug card missing ${sectionName}`);
     }
     return errors;
   }
 
-  if (!/立卡:/.test(head)) errors.push('issue card missing 立卡');
-  if (!/类型:/.test(head)) errors.push('issue card missing 类型');
-  const status = head.match(/状态:\s*([^|\n]+)/)?.[1]?.trim();
-  if (!status) errors.push('issue card missing 状态');
-  else if (!ISSUE_STATES.includes(status)) errors.push(`issue status "${status}" is not one of ${ISSUE_STATES.join('|')}`);
-  const changeMap = section(text, 'Change map');
-  if (!changeMap) {
-    errors.push('issue card missing ## Change map');
-  } else {
-    const count = field(changeMap, 'change_count');
-    const named = tokens(field(changeMap, 'changes'));
-    if (!count) errors.push('Change map.change_count is empty');
-    if (!field(changeMap, 'changes') && count !== '0') errors.push('Change map.changes is empty for a non-zero change');
-    if (count === '0' && named.length > 0) errors.push('Change map.change_count: 0 but names changes');
-    if (/^\d+$/.test(count ?? '') && Number(count) !== named.length) {
-      errors.push(`Change map.change_count is ${count} but names ${named.length} change(s)`);
-    }
-    if (count === 'N' && named.length < 2) errors.push('Change map.change_count: N needs at least two changes');
-  }
-  if (!section(text, '验收标准')?.trim()) errors.push('issue card missing 验收标准');
+  if (!header.created) errors.push('issue card missing 立卡');
+  if (!header.type) errors.push('issue card missing 类型');
+  if (!header.status) errors.push('issue card missing 状态');
+  else if (!ISSUE_STATES.includes(header.status)) errors.push(`issue status "${header.status}" is not one of ${ISSUE_STATES.join('|')}`);
 
-  const graduated = /毕业门:\s*已过/.test(head);
-  if (graduated && changeMap) {
-    for (const id of tokens(field(changeMap, 'changes'))) {
+  const needsMap = ['已完备', '已结'].includes(header.status);
+  const map = parseChangeMap(text);
+  if (!map && needsMap) errors.push('issue card missing ## Change map');
+
+  if (map) {
+    const fields = [
+      ['change_count', map.count],
+      ['changes', field(map.body, 'changes')],
+      ['why_this_many', map.whyThisMany],
+      ['not_split_because', map.notSplitBecause],
+      ['landing_order', map.landingOrder],
+    ];
+    for (const [name, value] of fields) {
+      if (!value) errors.push(`Change map.${name} is empty`);
+    }
+    const count = map.count;
+    if (count && !/^(pending|0|1|N|\d+)$/.test(count)) {
+      errors.push(`Change map.change_count must be pending, 0, 1, N, or a number (got ${count})`);
+    }
+    if (count === 'pending') {
+      if (map.changes.length > 0) errors.push('Change map.change_count: pending must not name changes');
+      if (map.carriedBy) errors.push('Change map.change_count: pending must not carry a change');
+      if (isGenericPlaceholder(map.whyThisMany)) errors.push('Change map.pending needs a real reason in why_this_many');
+    } else if (count === '0') {
+      if (map.changes.length > 0) errors.push('Change map.change_count: 0 but names changes');
+      if (isGenericPlaceholder(map.whyThisMany)) errors.push('Change map.change_count: 0 needs a direct/decision reason');
+    } else if (count === 'N') {
+      if (map.changes.length < 2) errors.push('Change map.change_count: N needs at least two changes');
+    } else if (/^\d+$/.test(count ?? '')) {
+      if (Number(count) !== map.changes.length) {
+        errors.push(`Change map.change_count is ${count} but names ${map.changes.length} change(s)`);
+      }
+    }
+    if (map.carriedBy && count !== '0') {
+      errors.push('Change map.carried_by is only valid with change_count: 0 and changes: none');
+    }
+    for (const [name, value] of [['why_this_many', map.whyThisMany], ['not_split_because', map.notSplitBecause], ['landing_order', map.landingOrder]]) {
+      if (value && count !== 'pending' && isGenericPlaceholder(value)) {
+        errors.push(`Change map.${name} is a placeholder for a decided map`);
+      }
+    }
+  }
+
+  if (!hasContent(text, '验收标准')) errors.push('issue card missing 验收标准');
+  if (needsMap && !hasContent(text, '问题与期望结果')) errors.push('issue card missing 问题与期望结果');
+
+  if (header.status === '已结') {
+    const lines = landingLines(text);
+    if (lines.length === 0) errors.push('closed issue card missing ## 落地关联 change line');
+    if (map) {
+      if (map.count === 'pending') errors.push('closed issue card still has a pending Change map');
+      const needed = [...map.changes, ...(map.carriedBy ? [map.carriedBy] : [])];
+      for (const id of needed) {
+        if (!changeExists(root, id)) errors.push(`closed issue card names a missing change: ${id}`);
+      }
+      if (map.count === '0' && !map.carriedBy) {
+        const none = lines.find((item) => /^[-*]\s*change:\s*none\b/i.test(item.line));
+        if (!none) errors.push('closed issue with 0 changes needs `- change: none (<reason>)`');
+        else if (!/^[-*]\s*change:\s*none\s*[（(].+[)）]\s*$/i.test(none.line)) {
+          errors.push('closed issue with 0 changes needs a reason on `- change: none (...)`');
+        }
+      }
+    }
+  }
+
+  // Legacy compatibility: archived cards and old live cards may still carry
+  // `毕业门`. It no longer drives the state model, but a card that claims it
+  // must still name changes that exist.
+  const graduated = /毕业门:\s*已过/.test(header.head);
+  if (graduated && map) {
+    for (const id of map.changes) {
       if (!changeExists(root, id)) errors.push(`graduated issue names a missing change: ${id}`);
     }
   }

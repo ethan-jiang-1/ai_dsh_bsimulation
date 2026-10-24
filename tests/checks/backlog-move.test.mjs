@@ -165,3 +165,67 @@ test('a research note moves without a status', () => {
   const result = moveCard(root, { id: 'note-a', archive: true });
   assert.equal(result.file, path.join(root, '_backlog/_archive/research/note-a.md'));
 });
+
+function mapCard(root, id, { count = '1', changes = '`change-a`', carriedBy = null, status = '已完备' } = {}) {
+  return write(root, `_backlog/issues/${id}.md`, `# Issue: ${id}
+
+> 立卡: 2026-10-22 | 状态: ${status} | 类型: Task
+
+## 问题与期望结果
+
+x
+
+## Change map
+
+- change_count: ${count}
+- changes: ${changes}
+${carriedBy ? `- carried_by: ${carriedBy}\n` : ''}- why_this_many: one
+- not_split_because: one
+- landing_order: 1/1
+
+## 验收标准
+
+- x
+`);
+}
+
+test('a change not named by the card map is refused', () => {
+  const root = tempRoot();
+  fs.mkdirSync(path.join(root, 'openspec/changes/change-a'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'openspec/changes/change-b'), { recursive: true });
+  const file = mapCard(root, 'card-a');
+  assert.throws(
+    () => moveCard(root, { id: 'card-a', status: '已完备', change: 'change-b' }),
+    /not in card-a's Change map/,
+  );
+  assert.equal(fs.readFileSync(file, 'utf8').includes('change-b'), false);
+});
+
+test('archiving a multi-change card requires every named change', () => {
+  const root = tempRoot();
+  fs.mkdirSync(path.join(root, 'openspec/changes/change-a'), { recursive: true });
+  const file = mapCard(root, 'card-m', { count: '2', changes: '`change-a`, `change-b`' });
+  assert.throws(
+    () => moveCard(root, { id: 'card-m', status: '已结', change: 'change-a', archive: true }),
+    /cannot archive card-m: change not found: change-b/,
+  );
+  assert.equal(fs.existsSync(file), true);
+});
+
+test('a pending map refuses a link', () => {
+  const root = tempRoot();
+  fs.mkdirSync(path.join(root, 'openspec/changes/change-a'), { recursive: true });
+  mapCard(root, 'card-p', { count: 'pending', changes: 'none' });
+  assert.throws(
+    () => moveCard(root, { id: 'card-p', status: '已完备', change: 'change-a' }),
+    /Change map is pending/,
+  );
+});
+
+test('a carried card may link its carrier', () => {
+  const root = tempRoot();
+  fs.mkdirSync(path.join(root, 'openspec/changes/carrier'), { recursive: true });
+  const file = mapCard(root, 'card-c', { count: '0', changes: 'none', carriedBy: 'carrier' });
+  moveCard(root, { id: 'card-c', status: '已完备', change: 'carrier' });
+  assert.match(fs.readFileSync(file, 'utf8'), /- change: `carrier` \(proposed\)/);
+});

@@ -35,3 +35,45 @@ test('the scaffolder --no-issue source_issue passes the shape gate', () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('the scaffolder refuses an unready or pending source card', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-new-change-pending-'));
+  try {
+    fs.cpSync(path.join(root, 'checks'), path.join(tmp, 'checks'), { recursive: true });
+    fs.cpSync(path.join(root, 'openspec/schemas'), path.join(tmp, 'openspec/schemas'), { recursive: true });
+    fs.copyFileSync(path.join(root, 'openspec/config.yaml'), path.join(tmp, 'openspec/config.yaml'));
+    fs.symlinkSync(path.join(root, 'node_modules'), path.join(tmp, 'node_modules'), 'dir');
+    fs.mkdirSync(path.join(tmp, '_backlog/issues'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, '_backlog/issues/card.md'), `# Issue: card
+
+> 立卡: 2026-10-25 | 状态: 推敲中 | 类型: Task
+
+## 问题与期望结果
+
+x
+
+## Change map
+
+- change_count: pending
+- changes: none
+- why_this_many: capability boundary is not decided
+- not_split_because: not applicable yet
+- landing_order: not applicable yet
+
+## 验收标准
+
+- x
+`, 'utf8');
+    assert.throws(
+      () => execFileSync(process.execPath, ['checks/openspec/new-change.mjs', 'probe', '--issue', 'card', '--no-spec'], {
+        cwd: tmp,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }),
+      (error) => /not 已完备/.test(error.stderr),
+    );
+    assert.equal(fs.existsSync(path.join(tmp, 'openspec/changes/probe')), false);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

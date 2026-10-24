@@ -11,28 +11,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repoRoot } from '../gates/index.mjs';
-
-function head(text) {
-  return text.split('\n').slice(0, 6).join('\n');
-}
-
-function pick(text, pattern) {
-  return text.match(pattern)?.[1]?.trim() ?? null;
-}
-
-function changeExists(root, id) {
-  return fs.existsSync(path.join(root, 'openspec/changes', id))
-    || fs.existsSync(path.join(root, 'openspec/changes/archive', id));
-}
-
-function namedChanges(value) {
-  if (!value) return [];
-  const backticked = value.match(/`([^`]+)`/g);
-  const tokens = backticked
-    ? backticked.map((token) => token.slice(1, -1))
-    : String(value).split(',').map((token) => token.trim().replaceAll('`', ''));
-  return tokens.filter((token) => token && !/^none$/i.test(token));
-}
+import { resolveChange } from '../gates/lib.mjs';
+import { readCard } from '../backlog/card.mjs';
 
 export function auditBacklog(root = repoRoot()) {
   const cards = [];
@@ -41,19 +21,25 @@ export function auditBacklog(root = repoRoot()) {
     if (!fs.existsSync(dir)) continue;
     for (const name of fs.readdirSync(dir)) {
       if (!name.endsWith('.md') || name === 'README.md') continue;
-      const text = fs.readFileSync(path.join(dir, name), 'utf8');
-      const top = head(text);
-      const changes = pick(text, /^[-*]\s*changes:\s*([^\n]+)/m);
+      const id = name.replace(/\.md$/, '');
+      const data = readCard(root, id);
+      if (!data) continue;
+      const { header, map } = data;
+      const planned = map
+        ? [...map.changes, ...(map.carriedBy ? [map.carriedBy] : [])].filter((change) => !resolveChange(root, change))
+        : [];
       cards.push({
         pool,
-        id: name.replace(/\.md$/, ''),
-        status: pick(top, /状态:\s*([^|\n]+)/),
-        graduation: pick(top, /毕业门:\s*([^|\n]+)/),
-        severity: pick(top, /严重级别:\s*([^|\n]+)/),
-        fix: pick(top, /修复:\s*([^|\n]+)/),
-        changeCount: pick(text, /change_count:\s*([^|\n]+)/),
-        changes,
-        planned: namedChanges(changes).filter((id) => !changeExists(root, id)),
+        id,
+        status: header.status,
+        severity: header.severity,
+        fix: header.fix,
+        changeCount: map?.count ?? null,
+        changes: map ? map.changes.join(', ') : null,
+        carriedBy: map?.carriedBy ?? null,
+        pending: map?.count === 'pending',
+        whyThisMany: map?.whyThisMany ?? null,
+        planned,
       });
     }
   }
@@ -101,13 +87,21 @@ function main() {
   process.stdout.write('Live cards\n');
   if (report.cards.length === 0) process.stdout.write('  (none)\n');
   for (const card of report.cards) {
-    const state = card.pool === 'bugs' ? `${card.severity ?? '?'} ${card.status ?? '?'}` : `${card.status ?? '?'} · 毕业门 ${card.graduation ?? '?'}`;
-    const change = card.pool === 'bugs'
-      ? card.fix ?? '?'
-      : card.planned.length > 0
-        ? `planned: ${card.planned.join(', ')} (no change dir yet)`
-        : `${card.changeCount ?? '?'} change(s): ${card.changes ?? '?'}`;
-    process.stdout.write(`  ${card.pool.padEnd(6)} ${card.id.padEnd(46)} ${state.padEnd(26)} ${change}\n`);
+    const state = card.pool === 'bugs' ? `${card.severity ?? '?'} ${card.status ?? '?'}` : `${card.status ?? '?'}`;
+    let change;
+    if (card.pool === 'bugs') change = card.fix ?? '?';
+    else if (card.pending) change = `pending: ${card.whyThisMany ?? 'no reason'}`;
+    else if (card.carriedBy) {
+      const carrierPlanned = card.planned.includes(card.carriedBy);
+      change = `carried by ${card.carriedBy}${carrierPlanned ? ' (planned)' : ''}`;
+    } else if (card.changeCount === '0') change = '0 changes (direct/decision)';
+    else if (card.planned.length > 0 && card.changeCount === null) change = 'no Change map';
+    else {
+      change = `${card.changeCount ?? '?'} change(s): ${card.changes || 'none'}`;
+      if (card.planned.length > 0) change += ` · planned: ${card.planned.join(', ')}`;
+    }
+    const warn = /^\d+$/.test(card.changeCount ?? '') && Number(card.changeCount) > 3 ? ' [warn: >3 changes]' : '';
+    process.stdout.write(`  ${card.pool.padEnd(6)} ${card.id.padEnd(46)} ${state.padEnd(26)} ${change}${warn}\n`);
   }
 
   process.stdout.write('\nActive triggers\n');

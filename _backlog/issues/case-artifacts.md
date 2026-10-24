@@ -1,6 +1,6 @@
 # Issue: case-artifacts — identity / evidence / index / brief 归位
 
-> 立卡: 2026-10-24 | 状态: 推敲中 | 类型: Task | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-24 | 状态: 推敲中 | 类型: Task
 
 ## 问题与期望结果
 
@@ -20,11 +20,11 @@
 
 ## Change map
 
-- change_count: 0
+- change_count: pending
 - changes: none
-- why_this_many: 待盘点后决定；预计 1-2 个 change
-- not_split_because: 目前只有一个能力边界，未到拆分点
-- landing_order: 未定；先完成盘点
+- why_this_many: the capability boundary and change set are not decided; this card only scopes the future case-artifacts capability.
+- not_split_because: not applicable until the capability boundary and change set are decided.
+- landing_order: not applicable until the change set is decided.
 
 ## 验收标准
 

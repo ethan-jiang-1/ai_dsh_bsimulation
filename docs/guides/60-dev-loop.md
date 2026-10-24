@@ -17,15 +17,15 @@ A delivery is one vertical slice: code/config + test + docs (current contract)
 | Change | Carrier |
 |---|---|
 | Requirement-level behavior, preset/skill structure, run protocol, gates, schemas | `openspec/changes/<id>/` |
-| Pure implementation, tests, wording | direct edit + minimum evidence; `skip_specs: true` if routed through OpenSpec |
+| Pure implementation, tests, wording, a decision | direct edit + minimum evidence; 0 changes. A routed tooling/docs change is 1 with `skip_specs: true` |
 | Problem/analysis | `_backlog/issues/` or `_backlog/research/` |
 | Durable decision | change `design.md` + one line in [decisions.md](../decisions.md) |
 
 ## Change cardinality
 
-Default **1**; **0** for pure implementation/doc-only; **N** only at OpenSpec
-capability/contract or independent-landing boundaries. The owner, the split
-tests, and the `## Change map` fields live in
+Default **1**; **pending** while the capability boundary is open; **0** for a
+direct edit/decision; **N** only at capability/contract, landing, or review
+boundaries. The owner, the split tests, and the `## Change map` fields live in
 [`_backlog/methods/issues-to-openspec.md`](../../_backlog/methods/issues-to-openspec.md);
 this guide links the rule instead of restating its parameters.
 

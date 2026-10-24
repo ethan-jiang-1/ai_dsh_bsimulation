@@ -1,5 +1,5 @@
 # Issue: 决策简报应显示 ask 的真实选项
-> 立卡: 2026-10-24 | 状态: 推敲中 | 类型: Task | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-24 | 状态: 已完备 | 类型: Task
 
 ## 问题与期望结果
 
@@ -67,9 +67,10 @@ rides in `cockpit-surface`'s ask section.
 
 - change_count: 0
 - changes: none
-- why_this_many: 0 own changes；ask section 由 `cockpit-surface` 承载；单独开 change 会变成纯组件/文案 change，且两套样式会漂移。
-- not_split_because: 选项、推荐、已记录、折叠是同一个 ask 组件的行为，拆开会产生重复状态。
-- landing_order: 在 BUG-001 之后、`cockpit-surface` 的 ask section 内；队列 5/5。
+- carried_by: cockpit-surface
+- why_this_many: no own change; the ask section is delivered by the cockpit-surface change.
+- not_split_because: the options, recommendation, recorded state, and fold are one ask component; splitting would duplicate state and styles.
+- landing_order: carried in cockpit-surface after BUG-001.
 
 ## 落地关联
 

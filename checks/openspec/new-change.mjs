@@ -12,7 +12,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { repoRoot } from '../gates/lib.mjs';
+import { repoRoot, resolveChange } from '../gates/lib.mjs';
+import { readCard } from '../backlog/card.mjs';
 
 const root = repoRoot();
 const [changeId, ...rest] = process.argv.slice(2);
@@ -20,10 +21,23 @@ const flag = (name, fallback) => {
   const index = rest.indexOf(name);
   return index >= 0 ? rest[index + 1] ?? fallback : fallback;
 };
+const flagValues = (name) => {
+  const values = [];
+  for (let i = 0; i < rest.length; i += 1) {
+    if (rest[i] !== name) continue;
+    const value = rest[i + 1];
+    if (!value || value.startsWith('--')) {
+      console.error(`missing value for ${name}`);
+      process.exit(2);
+    }
+    values.push(value);
+  }
+  return values;
+};
 const has = (name) => rest.includes(name);
 
 if (!changeId || changeId.startsWith('-')) {
-  console.error('usage: node checks/openspec/new-change.mjs <change-id> --issue <card-id> [--count 1] [--no-spec]');
+  console.error('usage: node checks/openspec/new-change.mjs <change-id> --issue <card-id> [--carried <card-id>]... [--count N] [--this-change n/N] [--no-spec]');
   process.exit(2);
 }
 if (!/^[a-z0-9][a-z0-9-]*$/.test(changeId)) {
@@ -31,9 +45,67 @@ if (!/^[a-z0-9][a-z0-9-]*$/.test(changeId)) {
   process.exit(2);
 }
 const issue = flag('--issue', null);
+const carried = flagValues('--carried');
 if (!issue && !has('--no-issue')) {
   console.error('missing --issue <card-id>; pass --no-issue only when no card exists');
   process.exit(2);
+}
+if (!issue && carried.length > 0) {
+  console.error('--carried needs a primary --issue');
+  process.exit(2);
+}
+
+const card = issue ? readCard(root, issue) : null;
+if (issue && !card) {
+  console.error(`card not found: ${issue}`);
+  process.exit(2);
+}
+if (card) {
+  const isBug = card.header.severity !== null;
+  if (isBug) {
+    if (!['修就绪', '已落修'].includes(card.header.status)) {
+      console.error(`bug ${issue} is not ready (status ${card.header.status ?? 'missing'})`);
+      process.exit(2);
+    }
+  } else {
+    if (card.header.status !== '已完备') {
+      console.error(`issue ${issue} is not 已完备 (status ${card.header.status ?? 'missing'})`);
+      process.exit(2);
+    }
+    if (!card.map) {
+      console.error(`issue ${issue} has no Change map`);
+      process.exit(2);
+    }
+    if (['pending', '0'].includes(card.map.count)) {
+      console.error(`issue ${issue} has no owned change (change_count: ${card.map.count}); decide the map first`);
+      process.exit(2);
+    }
+    const owns = card.map.changes.some((id) => id === changeId || resolveChange(root, id)?.id === changeId);
+    if (!owns) {
+      console.error(`issue ${issue} does not name ${changeId} in its Change map`);
+      process.exit(2);
+    }
+  }
+}
+
+for (const id of carried) {
+  const carriedCard = readCard(root, id);
+  if (!carriedCard) {
+    console.error(`carried card not found: ${id}`);
+    process.exit(2);
+  }
+  if (carriedCard.header.status !== '已完备') {
+    console.error(`carried card ${id} is not 已完备`);
+    process.exit(2);
+  }
+  if (!carriedCard.map || carriedCard.map.count !== '0' || carriedCard.map.changes.length > 0) {
+    console.error(`carried card ${id} must use change_count: 0 with changes: none`);
+    process.exit(2);
+  }
+  if ((carriedCard.map.carriedBy ?? '').replaceAll('`', '').trim() !== changeId) {
+    console.error(`carried card ${id} must set carried_by: ${changeId}`);
+    process.exit(2);
+  }
 }
 
 const dir = path.join(root, 'openspec/changes', changeId);
@@ -46,14 +118,24 @@ const cli = path.join(root, 'node_modules/.bin/openspec');
 const schema = path.join(root, 'openspec/schemas/bizsim');
 const template = (name) => fs.readFileSync(path.join(schema, 'templates', name), 'utf8');
 const replacement = issue ? `\`${issue}\`` : 'none';
-const count = flag('--count', issue ? '1' : '0');
+let count = flag('--count', null);
+if (!count && card?.map && /^(\d+|N)$/.test(card.map.count)) count = card.map.count;
+if (!count) count = issue ? '1' : '0';
+const thisChange = flag('--this-change', null);
+if (Number(count) > 1 && !thisChange) {
+  console.error(`--this-change n/${count} is required for a ${count}-change card`);
+  process.exit(2);
+}
+const carriedValue = carried.length > 0 ? carried.map((id) => `\`${id}\``).join(', ') : 'none';
 
 execFileSync(cli, ['new', 'change', changeId, '--schema', 'bizsim'], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
 
 const proposal = template('proposal.md')
   .replaceAll('<change-name>', changeId)
   .replaceAll('- source_issue:', `- source_issue: ${replacement}`)
-  .replaceAll('change_count: 1', `change_count: ${count}`);
+  .replaceAll('change_count: 1', `change_count: ${count}`)
+  .replaceAll('- this_change: none', `- this_change: ${thisChange ?? 'none'}`)
+  .replaceAll('- carried_issues: none', `- carried_issues: ${carriedValue}`);
 
 fs.mkdirSync(path.join(dir, 'specs'), { recursive: true });
 fs.writeFileSync(path.join(dir, 'proposal.md'), proposal, 'utf8');
