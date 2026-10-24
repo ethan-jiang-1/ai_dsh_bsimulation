@@ -1,6 +1,6 @@
 # Issue: run-protocol 拆分 — 先搬 legacy
 
-> 立卡: 2026-10-24 | 状态: 已完备 | 类型: Task | 毕业门: 未过 | 可关闭: 否
+> 立卡: 2026-10-24 | 状态: 已完备 | 类型: Task | 毕业门: 已过 | 可关闭: 否
 
 ## 问题与期望结果
 
@@ -62,4 +62,4 @@ MODIFIED 拆句；`run-protocol-slim` 必须单独处理，不能塞进本卡的
 ## 落地关联
 
 - change: `2026-10-24-legacy-runs-core` (archived 2026-10-24)
-- change: `legacy-runs-frame` (planned; not opened yet)
+- change: `legacy-runs-frame` (2026-10-24, proposed)
