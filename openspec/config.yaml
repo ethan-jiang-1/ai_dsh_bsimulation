@@ -1,49 +1,76 @@
+# Prompt input for `openspec instructions` — not an authority and not a gate.
+# Shape is owned by `pnpm openspec:check`; process by
+# `_backlog/methods/issues-to-openspec.md`. Every line below is a lesson this
+# repo already paid for; keep it that way.
+
 schema: spec-driven
 
 context: |-
   ## Project
 
-  This is a DSH-native BizSim plugin. DSH is the host and skeleton; the pack is a
-  domain layer. The authoritative host source is the pinned `vendor/dsh` git
-  submodule (gitlink mode `160000`) at the tag and commit recorded in
-  `vendor/MANIFEST.json`; a first clone runs
-  `git submodule update --init --recursive`.
-
-  ## Layers
-
-  - `openspec/specs/` — current behavior contracts.
-  - `openspec/changes/` — pending changes; implementation goes through a change.
-  - `_backlog/` — intent, analysis, defects, methods; non-authoritative.
-  - `docs/` — current architecture, guides, evaluation.
-  - `runs/<slug>/` — product run data; not repository documentation.
-
-  ## Rules
-
-  - Only requirement-level, observable behavior gets a delta spec.
-  - Requirements stay short; edge cases go in scenarios.
-  - No `notes/` lifecycle and no `_backlog/plans/`; use the issue → change method
-    in `_backlog/methods/issues-to-openspec.md`.
+  A DSH-native BizSim plugin: a business plan becomes a governed what-if
+  simulation, an expert panel, and a decision brief. DSH is the host and
+  skeleton; `vendor/dsh` is a pinned git submodule (gitlink `160000`) and
+  read-only. The pack is the only publish unit.
 
   ## Change cardinality
-  One issue maps to the fewest changes. The owner is
-  `_backlog/methods/issues-to-openspec.md`; this context does not restate the
-  parameters. Doc-only changes set `skip_specs: true` in `.openspec.yaml` (with
-  `schema: spec-driven`) and archive with `--skip-specs`.
 
-# Projection for the OpenSpec CLI: the templates own the file shapes and the
-# method owns the process; a rule found here and in a template is a duplicate.
+  One issue maps to the fewest changes: 0 for tooling/docs, 1 by default, N only
+  at an independent capability or landing boundary — never by file, layer, task,
+  or owner. Past three changes, re-scope the issue instead of opening a factory.
+
+  One change carries one bounded question and lands once. The healthy envelope
+  is ~2 requirements in 1 capability; past 4 requirements or 3 capabilities the
+  change is a programme, not a change — split it before writing.
+
+  ## Admission checks
+
+  Four failure modes this repo has rejected repeatedly:
+
+  - A second source: state file, ledger, digest, read path, or terminal
+    artifact. One writer, one source; a second needs its own consumer and the
+    failure it prevents. No `notes/`, no `_backlog/plans/`.
+  - A new layer with no current consumer: package, gate, tool, command, or
+    scheduler. Add it when the second consumer exists.
+  - A gate that judges judgment: completeness, prose quality, strategy. Gates
+    check structure and provable provenance, never taste.
+  - A tightening that invalidates history: if a published or archived artifact
+    would fail a re-check, version the contract instead of raising the floor.
+
+  ## Writing an artifact
+
+  Language: every OpenSpec artifact is written in English — requirements
+  (`SHALL`), scenarios, designs, tasks. `_backlog` cards are Chinese.
+  Identifiers stay English in both.
+
+  Only requirement-level, observable behavior gets a delta spec; implementation
+  detail belongs in design and tasks. `openspec/specs/` is one directory per
+  capability: run `openspec list --specs` and read the owning spec in full
+  before writing a delta.
+
+  Create the change with `pnpm openspec:new <name> --issue <card>`. The stock
+  `openspec new change` renders the package proposal (four sections) and cannot
+  pass `pnpm openspec:check` (eight sections).
+
+  A page or end-to-end claim needs a live observation. Evidence that was not
+  collected is named as not collected.
+
 rules:
   proposal:
-    - "Use `# Proposal: <name>` and include Why, What Changes, Capabilities, Impact, Decomposition, Change Focus, Approval, Routing."
-    - "Change Focus names the primary owner, seam, bounded question, adjacent contracts, evidence seam, and not-in-scope."
-    - "Decomposition declares source_issue, change_count, why_this_many, and not_split_because; split only at capability/contract or independent-landing boundaries."
-    - "Approval records approver, date, decision, and conditions. L2/L3 changes without approval are not ready."
-  specs:
-    - "Each requirement states one observable behavior and stays under 500 characters; details belong in scenarios."
-    - "Use ADDED/MODIFIED/REMOVED/RENAMED only for requirement-level behavior; doc-only changes use `.openspec.yaml` skip_specs: true and archive with --skip-specs."
+    - "`Decomposition.source_issue` resolves to an existing card stem under `_backlog/issues/` or `_backlog/bugs/`."
+    - "`What Changes` ends with the explicit non-scope (明确不做) and names concrete things, not `none`."
   design:
-    - "Design must include Context, Goals/Non-Goals, Decisions, Alternatives, and Risks."
-    - "Alternatives records real rejected options; when none exist, write `none: <reason>`."
+    - "Name the options that actually lost and the failure each would cause. When none exist, write `none: <reason>`."
   tasks:
-    - "Tasks start with a red test, then implementation, then docs/decision."
-    - "Tasks include Delivery Record (what ran, what did not) and Deviation Register (or none)."
+    - "The Delivery Record reports what ran. An unrun check is named unrun, never omitted."
+    - "A deviation is registered with its basis and landing place; `none` is a claim to verify, not a default."
+
+operations:
+  apply:
+    guidance:
+      - "Red test first. If the red run was not captured, say so in the Deviation Register instead of claiming it."
+      - "Run `pnpm verify`, `pnpm test`, and the narrowest behavior check; `bsim check` is a different claim."
+  archive:
+    guidance:
+      - "Before archiving, scan `_backlog/triggers.md` and record why each active trigger does not fire."
+      - "Closeout order: `pnpm openspec:check` → `openspec archive <id> --yes` → close the card → one `D*` line in `docs/decisions.md`."
