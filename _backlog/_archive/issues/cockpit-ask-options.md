@@ -1,5 +1,5 @@
 # Issue: 决策简报应显示 ask 的真实选项
-> 立卡: 2026-10-24 | 状态: 已完备 | 类型: Task
+> 立卡: 2026-10-24 | 状态: 已结 | 类型: Task
 
 ## 问题与期望结果
 
@@ -74,5 +74,5 @@ rides in `cockpit-surface`'s ask section.
 
 ## 落地关联
 
-- change: `cockpit-surface` (planned，承载 ask section)
+- change: `cockpit-surface` (archived 2026-10-25，承载 ask section)
 - 队列: 5/5

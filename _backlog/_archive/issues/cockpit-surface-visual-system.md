@@ -1,5 +1,5 @@
 # Issue: Cockpit 视觉体系与信息层级
-> 立卡: 2026-10-24 | 状态: 已完备 | 类型: Task
+> 立卡: 2026-10-24 | 状态: 已结 | 类型: Task
 
 ## 问题与期望结果
 
@@ -84,5 +84,5 @@ as well as the shell/tokens.
 
 ## 落地关联
 
-- change: `cockpit-surface` (planned)
+- change: `cockpit-surface` (archived 2026-10-25)
 - 队列: 4/5
