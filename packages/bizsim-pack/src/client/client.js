@@ -451,6 +451,65 @@ window.__ModuleLoader__.load({
       );
     }
 
+    // The sidebar hands a tab body `.tabBody` (flex column, height 100%,
+    // overflow hidden). The body must own its scroll: a plain block child is
+    // clipped, not scrollable. One shell serves Brief and Cases; the visual
+    // system on top of it is a separate change.
+    var SHELL = {
+      root: {
+        height: '100%',
+        minHeight: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        fontSize: 13,
+        lineHeight: 1.45,
+      },
+      header: {
+        flex: '0 0 38px',
+        height: '38px',
+        minHeight: '38px',
+        display: 'flex',
+        alignItems: 'center',
+        boxSizing: 'border-box',
+        padding: '0 16px',
+      },
+      headerRow: {
+        display: 'flex',
+        alignItems: 'baseline',
+        justifyContent: 'space-between',
+        gap: 8,
+        width: '100%',
+        minWidth: 0,
+      },
+      headerTitle: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+      headerMeta: { flexShrink: 0, opacity: 0.65, fontSize: 11, whiteSpace: 'nowrap' },
+      body: {
+        flex: '1 1 auto',
+        minHeight: 0,
+        overflowY: 'auto',
+        overscrollBehavior: 'contain',
+        scrollbarGutter: 'stable',
+      },
+      content: {
+        boxSizing: 'border-box',
+        width: '100%',
+        maxWidth: 720,
+        margin: '0 auto',
+        padding: '8px 16px 16px',
+        overflowWrap: 'anywhere',
+      },
+    };
+
+    function CockpitShell(props) {
+      return React.createElement(
+        'div',
+        { style: SHELL.root, 'data-bizsim-shell': props.kind || 'cockpit' },
+        props.header ? React.createElement('div', { style: SHELL.header }, props.header) : null,
+        React.createElement('div', { style: SHELL.body, 'data-bizsim-body': '' },
+          React.createElement('div', { style: SHELL.content }, props.children)),
+      );
+    }
+
     function BizSimMark(props) {
       var size = props && props.size ? props.size : 24;
       return React.createElement(
@@ -482,29 +541,37 @@ window.__ModuleLoader__.load({
         })
         : undefined;
       var view = useProjection(cwd);
-      if (!cwd) return React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
-      if (view.loading && !view.data) return React.createElement(StateBox, null, tr(t, 'brief.loading'));
-      if (!view.data) return React.createElement(StateBox, { error: true }, tr(t, 'brief.error') + (view.error ? ': ' + view.error : ''));
+      var level = null;
+      var panel = function (body) {
+        return React.createElement(CockpitShell, {
+          kind: 'cockpit',
+          header: React.createElement('div', { style: SHELL.headerRow },
+            React.createElement('strong', { style: SHELL.headerTitle }, tr(t, 'brief.title')),
+            level ? React.createElement('span', { style: SHELL.headerMeta }, level) : null),
+          children: body,
+        });
+      };
+      if (!cwd) return panel(React.createElement(StateBox, null, tr(t, 'brief.noWorkspace')));
+      if (view.loading && !view.data) return panel(React.createElement(StateBox, null, tr(t, 'brief.loading')));
+      if (!view.data) return panel(React.createElement(StateBox, { error: true }, tr(t, 'brief.error') + (view.error ? ': ' + view.error : '')));
       var p = view.data;
       var degraded = p.errors && p.errors.length > 0;
+      level = p.process && p.process.level ? tr(t, 'level.' + p.process.level, p.process.level) : null;
       if (p.legacy) {
-        return React.createElement(StateBox, null,
+        return panel(React.createElement('div', null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
-          React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') })));
       }
       if (p.readiness.state === 'not_ready') {
         var missing = (p.missing || []).map(function (item) { return item.field; }).join(', ');
-        return React.createElement(StateBox, null,
+        return panel(React.createElement('div', null,
           React.createElement('div', null, tr(t, 'brief.notReady') + (missing ? ': ' + tr(t, 'brief.missing') + ' ' + missing : '')),
-          React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') })));
       }
       var call = p.brief && p.brief.call ? p.brief.call : {};
       var crux = p.brief && p.brief.crux && p.brief.crux[0] ? p.brief.crux[0] : null;
       var ask = p.brief && p.brief.ask ? p.brief.ask : {};
-      return React.createElement('div', { style: { fontSize: 13, lineHeight: 1.45 } },
-        React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' } },
-          React.createElement('strong', null, tr(t, 'brief.title')),
-          React.createElement('span', { style: TOKENS.muted }, tr(t, 'level.' + p.process.level, p.process.level))),
+      return panel(React.createElement('div', null,
         React.createElement('div', { style: Object.assign({}, TOKENS.muted, { fontSize: 11, marginBottom: 8 }) },
           tr(t, 'brief.updated') + ' ' + text(p.run.as_of, '—')),
         degraded ? React.createElement('div', { style: Object.assign({}, TOKENS.error, { fontSize: 11, marginBottom: 6 }) }, tr(t, 'brief.degraded')) : null,
@@ -524,8 +591,7 @@ window.__ModuleLoader__.load({
           React.createElement(Paragraph, { style: TOKENS.muted },
             (ask.options || []).length + ' · ' + tr(t, 'brief.recommended') + ': ' + text(ask.recommended, tr(t, 'view.none'))),
           React.createElement('div', { style: Object.assign({}, TOKENS.muted, { fontSize: 11 }) }, tr(t, 'brief.answer'))),
-        React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') }),
-      );
+        React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') })));
     }
 
     function DecisionView(props) {
@@ -682,34 +748,30 @@ window.__ModuleLoader__.load({
           setOpening({ id: null, error: error && error.message ? error.message : String(error) });
         });
       }
-      var header = React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline', marginBottom: 8 } },
-        React.createElement('strong', null, tr(t, 'cases.title')),
-        React.createElement('button', { type: 'button', onClick: retry, style: TOKENS.button }, tr(t, 'cases.refresh')));
+      var header = React.createElement('div', { style: SHELL.headerRow },
+        React.createElement('strong', { style: SHELL.headerTitle }, tr(t, 'cases.title')),
+        React.createElement('button', { type: 'button', onClick: retry, style: Object.assign({}, TOKENS.button, { flexShrink: 0 }) }, tr(t, 'cases.refresh')));
+      var panel = function (body) {
+        return React.createElement(CockpitShell, { kind: 'cases', header: header, children: body });
+      };
       if (!props.workspaces) {
-        return React.createElement('div', { style: { fontSize: 13 } },
-          header,
-          React.createElement(StateBox, { error: true }, tr(t, 'cases.noService')));
+        return panel(React.createElement(StateBox, { error: true }, tr(t, 'cases.noService')));
       }
       if (workspaceError) {
-        return React.createElement('div', { style: { fontSize: 13 } },
-          header,
-          React.createElement(StateBox, { error: true }, tr(t, 'cases.error') + ': ' + workspaceError, retryButton));
+        return panel(React.createElement('div', null,
+          React.createElement(StateBox, { error: true }, tr(t, 'cases.error') + ': ' + workspaceError, retryButton)));
       }
       if ((workspacePending || view.loading) && joined.cases.length === 0) {
-        return React.createElement('div', { style: { fontSize: 13 } },
-          header,
-          React.createElement(StateBox, null, tr(t, 'cases.loading')));
+        return panel(React.createElement(StateBox, null, tr(t, 'cases.loading')));
       }
       if (view.error) {
-        return React.createElement('div', { style: { fontSize: 13 } },
-          header,
-          React.createElement(StateBox, { error: true }, tr(t, 'cases.error') + ': ' + view.error, retryButton));
+        return panel(React.createElement('div', null,
+          React.createElement(StateBox, { error: true }, tr(t, 'cases.error') + ': ' + view.error, retryButton)));
       }
       if (joined.cases.length === 0) {
-        return React.createElement('div', { style: { fontSize: 13 } },
-          header,
+        return panel(React.createElement('div', null,
           React.createElement(StateBox, null, tr(t, 'cases.empty')),
-          joined.notRun ? React.createElement('div', { style: Object.assign({}, TOKENS.muted, { fontSize: 11, marginTop: 6 }) }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null);
+          joined.notRun ? React.createElement('div', { style: Object.assign({}, TOKENS.muted, { fontSize: 11, marginTop: 6 }) }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null));
       }
       var openError = opening.error
         ? React.createElement('div', { style: Object.assign({}, TOKENS.error, { fontSize: 11, marginBottom: 6 }) }, tr(t, 'cases.openFailed') + ': ' + opening.error)
@@ -724,11 +786,10 @@ window.__ModuleLoader__.load({
           open: function () { openSelected(item.workspace.workspaceId); },
         });
       });
-      return React.createElement('div', { style: { fontSize: 13, lineHeight: 1.45 } },
-        header,
+      return panel(React.createElement('div', null,
         openError,
         joined.notRun ? React.createElement('div', { style: Object.assign({}, TOKENS.muted, { fontSize: 11, marginBottom: 6 }) }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null,
-        cards);
+        cards));
     }
 
     function openCase(ctx, workspaceId) {
@@ -843,6 +904,8 @@ window.__ModuleLoader__.load({
 
     exports.apply = apply;
     exports.openCase = openCase;
+    exports.CockpitShell = CockpitShell;
+    exports.SHELL = SHELL;
     exports.inject = ['slots', 'sessions', 'sidebarRightTabs', 'locale', 'workspaces'];
     return module.exports;
   },

@@ -62,6 +62,7 @@ One line per durable decision. Rationale lives in the linked change design or
 | D53 | The `issues-to-openspec` method is a process contract and gate input; the capability map is checked against `openspec/specs` plus active change deltas | 2026-10-25 | New capabilities must register at birth, not in a post-archive cleanup; [change](../openspec/changes/archive/2026-10-25-bridge-governance/proposal.md) |
 | D54 | The review metric shows A/M/R and the envelope caps A/M at 4 and total A+M+R at 6 | 2026-10-25 | Splits were under-counted (A3/R3 shown as 3); a pure removal passed with 0; [change](../openspec/changes/archive/2026-10-25-bridge-governance/proposal.md) |
 | D55 | `pnpm openspec:archive` owns check → archive → index → card link; a change id resolves through its dated archive, and multi-change links update by id | 2026-10-25 | The documented close path failed after archive and overwrote the first multi-change link; [change](../openspec/changes/archive/2026-10-25-bridge-closeout/proposal.md) |
+| D56 | The sidebar tab body owns its scroll through one `CockpitShell` (38px header, 16px inset, 720px column); the host `.tabBody` clips and never scrolls a body | 2026-10-25 | A plain block child in `.tabBody` loses everything below the fold with no scroller; [live check](../_backlog/research/evidence/2026-10-25-cockpit-shell/README.md) |
 
 ## See also
 

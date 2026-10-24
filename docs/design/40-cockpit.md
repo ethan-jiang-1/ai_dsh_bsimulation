@@ -53,6 +53,13 @@ non-run row or 404.
   registered or opened once before it appears. The Start guide now shows both
   `BizSim Cockpit` and `BizSim Cases` capsules. Live evidence:
   [cases home](../../_backlog/_archive/research/evidence/2026-10-23-cockpit-cases-home/README.md).
+- **One shell**: both sidebar bodies render through `CockpitShell` — a
+  100%-height flex column with a fixed 38px header and a scrolling body (16px
+  inset, 720px reading column, `overscroll-behavior:contain`,
+  `scrollbar-gutter:stable`). The host `.tabBody` clips and never scrolls, so
+  the shell owns containment; a body branch that bypasses it is clipped again.
+  Live evidence:
+  [BUG-001 shell check](../../_backlog/research/evidence/2026-10-25-cockpit-shell/README.md).
 - **`conversation.view` `Decision`**: one entry `bizsim-decision`, order 20, a
   locale label (`决策`/`Decision`), and the full case. `Open full case` calls
   `ctx.uiConversation.binding(sessionId).activate('bizsim-decision')`.
