@@ -15,14 +15,21 @@ export function checkProcess(root) {
     for (const needle of ['Change cardinality', 'Change map', 'Step 2.5']) {
       if (!has(method, needle)) errors.push(`issues-to-openspec method missing: ${needle}`);
     }
+    const specsDir = path.join(root, 'openspec/specs');
+    if (exists(specsDir)) {
+      for (const name of fs.readdirSync(specsDir)) {
+        if (!fs.statSync(path.join(specsDir, name)).isDirectory()) continue;
+        if (!method.includes(`\`${name}\``)) errors.push(`issues-to-openspec capability map missing: ${name}`);
+      }
+    }
   }
   const issueReadme = path.join(root, '_backlog/issues/README.md');
   if (!exists(issueReadme) || !has(fs.readFileSync(issueReadme, 'utf8'), 'Change map')) {
     errors.push('_backlog/issues/README.md missing Change map');
   }
-  const proposalTemplate = path.join(root, 'openspec/templates/proposal-template.md');
+  const proposalTemplate = path.join(root, 'openspec/schemas/bizsim/templates/proposal.md');
   if (!exists(proposalTemplate) || !has(fs.readFileSync(proposalTemplate, 'utf8'), 'Decomposition')) {
-    errors.push('openspec/templates/proposal-template.md missing Decomposition');
+    errors.push('openspec/schemas/bizsim/templates/proposal.md missing Decomposition');
   }
   const configFile = path.join(root, 'openspec/config.yaml');
   if (!exists(configFile) || !has(fs.readFileSync(configFile, 'utf8'), 'Change cardinality')) {

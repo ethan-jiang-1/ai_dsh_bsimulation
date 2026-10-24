@@ -13,6 +13,7 @@
     "openspec:check": "node checks/verify/openspec.mjs",
     "openspec:new": "node checks/openspec/new-change.mjs",
     "openspec:audit": "node checks/audit/archive.mjs",
+    "openspec:index": "node checks/openspec/archive-index.mjs",
     "backlog:status": "node checks/audit/backlog.mjs",
     "backlog:move": "node checks/backlog/move.mjs",
     "test": "node --test --test-reporter=spec tests/lib/*.test.mjs tests/contracts/*.test.mjs tests/checks/*.test.mjs tests/cli/*.test.mjs tests/cli.test.mjs",

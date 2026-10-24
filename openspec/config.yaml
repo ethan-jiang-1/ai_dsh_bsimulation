@@ -3,7 +3,7 @@
 # `_backlog/methods/issues-to-openspec.md`. Every line below is a lesson this
 # repo already paid for; keep it that way.
 
-schema: spec-driven
+schema: bizsim
 
 context: |-
   ## Project
@@ -20,8 +20,18 @@ context: |-
   or owner. Past three changes, re-scope the issue instead of opening a factory.
 
   One change carries one bounded question and lands once. The healthy envelope
-  is ~2 requirements in 1 capability; past 4 requirements or 3 capabilities the
-  change is a programme, not a change — split it before writing.
+  is ~2 requirements in 1 capability; the ceiling is 4 added/modified
+  requirements in 2 capabilities. Above it the change is a programme, not a
+  change — the gate rejects it, so split before writing.
+
+  ## Change class
+
+  Every change declares `class: contract | protected`. Protected means it moves
+  state semantics, a human decision row, FINAL provenance, identity or digest
+  versioning, or the vendor boundary. A protected change needs a named human
+  approval quoting what they approved, and one `D*` line. A contract change
+  writes `- none: not a protected surface` under Approval and stands on the
+  gate plus the delivery record.
 
   ## Admission checks
 
@@ -29,7 +39,7 @@ context: |-
 
   - A second source: state file, ledger, digest, read path, or terminal
     artifact. One writer, one source; a second needs its own consumer and the
-    failure it prevents. No `notes/`, no `_backlog/plans/`.
+    failure it prevents.
   - A new layer with no current consumer: package, gate, tool, command, or
     scheduler. Add it when the second consumer exists.
   - A gate that judges judgment: completeness, prose quality, strategy. Gates

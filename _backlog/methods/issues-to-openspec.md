@@ -17,7 +17,7 @@ Use it when **all** are true:
 - the change is **requirement-level** (observable, testable behavior), **or**
   the issue explicitly says it is implementation-only;
 - an owner file / capability is identifiable;
-- a human has approved the change scope when L2/L3.
+- a human has approved the change scope when the change is `protected`;
 
 If the issue is still unclear, stay in `_backlog`. If the change is pure
 implementation or doc/tooling-only, skip the delta spec: the rule, the metadata
@@ -70,8 +70,14 @@ Create a new capability only when no current owner exists.
 | phases, state, transitions, HITL | `run-protocol` |
 | B-* rows, gaps, freeze | `simulation-basis` |
 | driver tree, scenarios, calculator | `scenario-model` |
+| D-* register, settlement, decision sources | `assessment` |
+| PLAN.md, plan levels, candidate sections | `candidate-plan` |
 | panel rubric, verdicts, dissent | `expert-panel` |
 | FINAL sections, provenance, present | `decision-brief` |
+| projection, tabs, cases home, locale, brand | `cockpit` |
+
+`pnpm verify` checks that every directory under `openspec/specs/` has a row
+here: adding a capability without naming it fails the process gate.
 
 ## Step 2.5 — decide the change set
 
@@ -92,9 +98,10 @@ Start from 1. Split only when at least one is true:
   in two or more capabilities, each with its own delta spec and acceptance.
 - **Independent landing** — one part can be implemented, verified, and archived
   without the other; a prerequisite/dependent pair.
-- **Review or approval boundary** — one part is L2 contract work and another is
-  L3 deployment/security/UI, or the combined delta is too large to review as one
-  coherent behavior.
+- **Review or approval boundary** — one part is a `contract` change and another
+  is `protected` (state semantics, human decisions, FINAL provenance, identity
+  or digest versioning, the vendor boundary), or the combined delta is too large
+  to review as one coherent behavior.
 
 Do **not** split by file, module, layer, task, test, owner, agent parallelism, or
 "one requirement per change". Those are implementation details, not OpenSpec
@@ -121,7 +128,8 @@ Record this in the issue before the first change is written:
 - landing_order:
 ```
 
-The human approves the **change set** for L2/L3, not just the first change. Each
+The human approves the **change set** for a `protected` change, not just the
+first change. Each
 change's proposal repeats the map in `## Decomposition`, so the reason survives
 after the issue is archived.
 
@@ -132,10 +140,10 @@ after the issue is archived.
 pnpm openspec:new <change-name> --issue <card-id> [--count 1] [--no-spec]
 ```
 
-The script renders `openspec/templates/` and writes `.openspec.yaml`. Do not use
-`openspec new change`: it renders the installed package's template, which has no
-`Decomposition`, `Change Focus`, `Approval`, or `Routing`, so its output can
-never pass `pnpm openspec:check`.
+The script creates the directory through `openspec new change --schema bizsim`,
+then renders `openspec/schemas/bizsim/templates/` and resolves `source_issue`.
+Do not create the directory by hand: `.openspec.yaml` is what `openspec status`
+and `archive` read.
 
 **The change lives in git from birth.** Commit the filled change directory at
 creation (open), again at landing, and once more at archive — one change per
@@ -158,8 +166,8 @@ It is part of `pnpm verify`, so a half-written change makes the repo red.
 
 ### proposal.md / design.md / tasks.md shapes
 
-The templates in `openspec/templates/` are the **one owner** of the file shapes
-(`pnpm openspec:new` renders them; do not retype them here). The proposal needs
+The templates in `openspec/schemas/bizsim/templates/` are the **one owner** of
+the file shapes (`pnpm openspec:new` renders them; do not retype them here). The proposal needs
 Why / What Changes / Capabilities / Impact / Decomposition / Change Focus /
 Approval / Routing; `Decomposition` carries source_issue, change_count,
 why_this_many, not_split_because, landing_order. Anything missing is named by
@@ -184,8 +192,8 @@ than 500 characters fails `openspec validate --strict`.
 
 ### design.md / tasks.md
 
-The shapes live in `openspec/templates/design-template.md` and
-`openspec/templates/tasks-template.md`; `pnpm openspec:new` renders them. The
+The shapes live in `openspec/schemas/bizsim/templates/design.md` and
+`openspec/schemas/bizsim/templates/tasks.md`; `pnpm openspec:new` renders them. The
 gate (`pnpm openspec:check`) names missing sections and fields, and
 `pnpm openspec:audit` checks the archived closeout (no open box, four-field
 Delivery Record). Do not retype the shapes here: a second copy drifts.
@@ -204,7 +212,11 @@ Delivery Record). Do not retype the shapes here: a second copy drifts.
 ```sh
 openspec validate <change-name> --strict
 openspec archive <change-name> --yes
+pnpm openspec:index
 ```
+
+`pnpm openspec:index` regenerates `openspec/changes/archive/INDEX.md`;
+`pnpm openspec:check` fails while it is stale, so the archive stays queryable.
 
 Then update the issue's `## 落地关联` with the change name, date, and status,
 and close the card with
@@ -222,7 +234,7 @@ Stop and return to the issue when:
 
 - no observable behavior can be named;
 - the capability owner is ambiguous;
-- approval is missing for L2/L3;
+- approval is missing on a `protected` change;
 - acceptance cannot be observed;
 - the change would create a second state/authority;
 - the implementation requires editing `vendor/dsh`.

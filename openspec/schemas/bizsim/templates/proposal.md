@@ -45,6 +45,9 @@
 
 ## Approval
 
+<!-- contract: write `- none: not a protected surface`; the gate plus the delivery record stand in.
+     protected: name the human and the words they approved. -->
+
 - approver:
 - date:
 - decision: approved | rejected
@@ -52,8 +55,7 @@
 
 ## Routing
 
-- level: L2 | L3
-- owner files:
+- class: contract | protected
 - single home:
 - discovery entry:
 - earliest capture layer:

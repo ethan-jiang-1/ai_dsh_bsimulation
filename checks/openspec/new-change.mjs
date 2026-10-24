@@ -4,13 +4,14 @@
  *
  *   node checks/openspec/new-change.mjs <change-id> --issue <card-id> [--count 1] [--no-spec]
  *
- * The `openspec new change` CLI renders the installed package's template, which
- * has none of the sections this repo requires (Decomposition, Change Focus,
- * Approval, Routing). This script reads `openspec/templates/` instead, so the
- * templates are the one owner of the shape.
+ * `openspec new change` creates the directory and `.openspec.yaml` from the
+ * project schema (`openspec/schemas/bizsim/`), then stops; artifacts are written
+ * by the agent. This wrapper creates through the CLI, renders the schema's own
+ * templates, and resolves `source_issue` so the shape has one owner.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { repoRoot } from '../gates/lib.mjs';
 
 const root = repoRoot();
@@ -41,22 +42,24 @@ if (fs.existsSync(dir)) {
   process.exit(2);
 }
 
-const template = (name) => fs.readFileSync(path.join(root, 'openspec/templates', name), 'utf8');
+const cli = path.join(root, 'node_modules/.bin/openspec');
+const schema = path.join(root, 'openspec/schemas/bizsim');
+const template = (name) => fs.readFileSync(path.join(schema, 'templates', name), 'utf8');
 const replacement = issue ? `\`${issue}\`` : 'none: no card (record why)';
 const count = flag('--count', issue ? '1' : '0');
 
-const proposal = template('proposal-template.md')
+execFileSync(cli, ['new', 'change', changeId, '--schema', 'bizsim'], { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] });
+
+const proposal = template('proposal.md')
   .replaceAll('<change-name>', changeId)
   .replaceAll('- source_issue:', `- source_issue: ${replacement}`)
   .replaceAll('change_count: 1', `change_count: ${count}`);
 
 fs.mkdirSync(path.join(dir, 'specs'), { recursive: true });
 fs.writeFileSync(path.join(dir, 'proposal.md'), proposal, 'utf8');
-fs.writeFileSync(path.join(dir, 'design.md'), template('design-template.md'), 'utf8');
-fs.writeFileSync(path.join(dir, 'tasks.md'), template('tasks-template.md'), 'utf8');
-const metadata = ['schema: spec-driven', `created: ${new Date().toISOString().slice(0, 10)}`];
-if (has('--no-spec')) metadata.push('skip_specs: true');
-fs.writeFileSync(path.join(dir, '.openspec.yaml'), `${metadata.join('\n')}\n`, 'utf8');
+fs.writeFileSync(path.join(dir, 'design.md'), template('design.md'), 'utf8');
+fs.writeFileSync(path.join(dir, 'tasks.md'), template('tasks.md'), 'utf8');
+if (has('--no-spec')) fs.appendFileSync(path.join(dir, '.openspec.yaml'), 'skip_specs: true\n');
 
 console.log(`created ${path.relative(root, dir)}`);
 console.log(has('--no-spec')

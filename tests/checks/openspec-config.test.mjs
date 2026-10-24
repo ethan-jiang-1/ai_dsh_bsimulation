@@ -25,7 +25,8 @@ async function instructions(artifact) {
     const changeDir = path.join(tmp, 'openspec/changes/probe');
     fs.mkdirSync(changeDir, { recursive: true });
     fs.copyFileSync(path.join(root, 'openspec/config.yaml'), path.join(tmp, 'openspec/config.yaml'));
-    fs.writeFileSync(path.join(changeDir, '.openspec.yaml'), 'schema: spec-driven\n');
+    fs.cpSync(path.join(root, 'openspec/schemas'), path.join(tmp, 'openspec/schemas'), { recursive: true });
+    fs.writeFileSync(path.join(changeDir, '.openspec.yaml'), 'schema: bizsim\n');
     fs.writeFileSync(path.join(changeDir, 'proposal.md'), '# Proposal: probe\n\n## Why\n\nprobe\n');
     const { stdout, stderr } = await run(cli, ['instructions', artifact, '--change', 'probe', '--json'], {
       cwd: tmp,
