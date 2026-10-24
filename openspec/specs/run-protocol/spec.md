@@ -440,25 +440,6 @@ For a v4+ run, PEV-A `PLAN.md`/`VALIDATE.md` SHALL name the current `source_iter
 - **WHEN** a quick_review records `candidate_disposition adopt` with no candidate
 - **THEN** the row records `none` and the final gate accepts it
 
-### Requirement: The validated phase requires the candidate plan gate
-
-For a v7+ decision_review, the `validated` phase SHALL require `plan` in addition to `structure` and `pev`. A `quick_review`/`stress_test` SHALL report `plan` as not-applicable. PEV-C `VALIDATE.md` SHALL name `PLAN.md` in its source set; a legacy run SHALL keep the old set.
-
-#### Scenario: A candidate without a plan
-
-- **WHEN** a decision_review at `candidates` requests `validated` with a passing PEV-C lane but a plan that fails the `plan` gate
-- **THEN** the advance fails naming `plan` and state is unchanged
-
-#### Scenario: A validator source set
-
-- **WHEN** PEV-C `VALIDATE.md` omits `PLAN.md`
-- **THEN** the PEV gate fails
-
-#### Scenario: A non-candidate run
-
-- **WHEN** `bsim check --gate plan` runs on a quick_review
-- **THEN** it reports not-applicable, not FAIL
-
 ### Requirement: A block is a human-routed control state
 
 `bsim block` SHALL append a `human_decision`/`pending` feedback row and a journal entry without changing `status`. A human `block_disposition` (`block|resume|supersede`) SHALL set `blocked`, clear it, or set a terminal `superseded`. While blocked, `advance` and every other decision type SHALL fail; only `block_disposition` SHALL be accepted. A superseded run SHALL refuse advance, decisions, and publish.
@@ -491,25 +472,6 @@ For a v7+ decision_review, the `validated` phase SHALL require `plan` in additio
 
 - **WHEN** a feedback row names `rerun`
 - **THEN** the route is recorded for the human/Lead to act on
-
-### Requirement: Research is one approved, frozen batch
-
-A v2+ run SHALL execute public research only from `research/plan.json` with `status: approved`, exact URLs, and a `research_approve approve` row at `intake` or `framed`. The host guard SHALL deny `web_fetch` for an unapproved URL, any `web_search`, a restricted/secret run, or a phase at/after `reviewed`; a missing/malformed plan SHALL fail closed. A legacy run SHALL delegate.
-
-#### Scenario: An unapproved URL
-
-- **WHEN** the Lead calls `web_fetch` on a URL absent from the approved plan
-- **THEN** the host guard denies it
-
-#### Scenario: A post-H1 fetch
-
-- **WHEN** the run is at `reviewed` and `web_fetch` runs
-- **THEN** the guard denies the frozen batch
-
-#### Scenario: No plan
-
-- **WHEN** a v2+ run has no `research/plan.json`
-- **THEN** `web_fetch` is denied, not silently allowed
 
 ### Requirement: Research results are recorded with provenance
 
@@ -681,3 +643,41 @@ For a v4+ run at `simulated|reviewed|validated`, `bsim rerun` SHALL move `assess
 
 - **WHEN** a v4+ run at `simulated` reruns
 - **THEN** the phase is `basis`, the iteration is incremented, and the old evidence is under `history/iter-<old>/`
+
+### Requirement: The current validated phase requires the candidate plan gate
+
+For a `decision_review`, the `validated` phase SHALL require `plan` in addition to `structure` and `pev`. A `quick_review`/`stress_test` SHALL report `plan` as not-applicable. PEV-C `VALIDATE.md` SHALL name `PLAN.md` in its source set.
+
+#### Scenario: A candidate without a plan
+
+- **WHEN** a decision_review at `candidates` requests `validated` with a passing PEV-C lane but a plan that fails the `plan` gate
+- **THEN** the advance fails naming `plan` and state is unchanged
+
+#### Scenario: A validator source set
+
+- **WHEN** PEV-C `VALIDATE.md` omits `PLAN.md`
+- **THEN** the PEV gate fails
+
+#### Scenario: A non-candidate run
+
+- **WHEN** `bsim check --gate plan` runs on a quick_review
+- **THEN** it reports not-applicable, not FAIL
+
+### Requirement: Current research is one approved, frozen batch
+
+A v2+ run SHALL execute public research only from `research/plan.json` with `status: approved`, exact URLs, and a `research_approve approve` row at `intake` or `framed`. The host guard SHALL deny `web_fetch` for an unapproved URL, any `web_search`, a restricted/secret run, or a phase at/after `reviewed`; a missing/malformed plan SHALL fail closed.
+
+#### Scenario: An unapproved URL
+
+- **WHEN** the Lead calls `web_fetch` on a URL absent from the approved plan
+- **THEN** the host guard denies it
+
+#### Scenario: A post-H1 fetch
+
+- **WHEN** the run is at `reviewed` and `web_fetch` runs
+- **THEN** the guard denies the frozen batch
+
+#### Scenario: No plan
+
+- **WHEN** a v2+ run has no `research/plan.json`
+- **THEN** `web_fetch` is denied, not silently allowed

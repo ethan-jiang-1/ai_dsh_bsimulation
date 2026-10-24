@@ -62,11 +62,11 @@ is required.
 | run-protocol | PEV follows the active candidate | `tests/lib/iteration-binding.test.mjs` :: PEV follows the active candidate and binds its plan digest |
 | run-protocol | PEV binds the digest it verified | `tests/lib/iteration-binding.test.mjs` :: a stale PEV-A basis digest fails |
 | run-protocol | Candidate decisions are finite and name a real candidate | `tests/lib/iteration-binding.test.mjs` :: candidate decisions are finite and name a real active candidate |
-| run-protocol | The validated phase requires the candidate plan gate | `tests/lib/candidate-plan.test.mjs` :: validated requires a passing plan and a PEV source set |
+| run-protocol | The current validated phase requires the candidate plan gate | `tests/lib/candidate-plan.test.mjs` :: validated requires a passing plan and a PEV source set |
 | run-protocol | A block is a human-routed control state | `tests/lib/failure-rerun.test.mjs` :: only a human block_disposition changes the blocked status |
 | run-protocol | A current run's rerun is a material iteration | `tests/lib/failure-rerun.test.mjs` :: rerun archives evidence, increments the iteration, and returns to basis |
 | run-protocol | Feedback carries a finite route | `tests/lib/failure-rerun.test.mjs` :: feedback routes are finite |
-| run-protocol | Research is one approved, frozen batch | `tests/lib/egress.test.mjs` :: only an exact approved URL is allowed before H1 |
+| run-protocol | Current research is one approved, frozen batch | `tests/lib/egress.test.mjs` :: only an exact approved URL is allowed before H1 |
 | run-protocol | Research results are recorded with provenance | `tests/lib/research.test.mjs` :: plan, approve, record, and accept form one auditable batch |
 | simulation-basis | Captured research is a reference-only source until accepted | `tests/lib/research.test.mjs` :: plan, approve, record, and accept form one auditable batch |
 | cockpit | The cockpit reads one host projection | `tests/lib/cockpit.test.mjs` :: the projection returns the v2 run, readiness, brief, ask, and FINAL |
@@ -89,6 +89,8 @@ is required.
 | simulation-basis | Basis rows resolve source ids | `tests/lib/sources.test.mjs` :: an unknown source_ref fails and names the row |
 | simulation-basis | The Basis digest covers the source ledger | `tests/lib/sources.test.mjs` :: a v2 digest ignores a readiness-only flip on a 7-column Sources table |
 | simulation-basis | Basis constraints cite the H0 frame | `tests/lib/frame-binding.test.mjs` :: a constraint and a preference resolve to the H0 frame |
+| legacy-runs | A legacy run keeps the pre-v7 validated gate set | `tests/lib/run-record.test.mjs` :: a legacy decision_review keeps the pre-v7 validated set |
+| legacy-runs | A legacy run delegates research | `tests/lib/egress.test.mjs` :: a legacy run delegates |
 | legacy-runs | A legacy run has no identity-record obligation | `tests/lib/run-record.test.mjs` :: a legacy run has no record obligation and is skipped, not passed |
 | legacy-runs | A legacy rerun fails and points to a new run | `tests/lib/failure-rerun.test.mjs` :: rerun is refused on a legacy run and outside the material phases |
 

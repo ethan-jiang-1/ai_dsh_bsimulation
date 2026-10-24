@@ -64,5 +64,5 @@
 ## 落地关联
 
 - change: `2026-10-24-run-protocol-slim-state` (archived 2026-10-24)
-- change: `run-protocol-slim-gates` (2026-10-25, proposed)
+- change: `2026-10-25-run-protocol-slim-gates` (archived 2026-10-25)
 - change: `run-protocol-slim-brief` (planned)
