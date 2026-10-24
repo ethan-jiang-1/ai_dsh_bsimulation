@@ -49,6 +49,7 @@
 ## 落地关联
 
 - change: `bridge-closeout` (archived 2026-10-25)
+- change: `bridge-contract` (archived 2026-10-25)
 
 ## 下一步
 
