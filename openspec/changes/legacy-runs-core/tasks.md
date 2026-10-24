@@ -2,13 +2,13 @@
 
 ## 1. Open: the three blocks
 
-- [ ] 1.1 Extract the three headline blocks from `openspec/specs/run-protocol/spec.md` and write the `legacy-runs` ADDED delta and the `run-protocol` REMOVED delta; verify the text and scenarios are byte-identical.
-- [ ] 1.2 Run `openspec validate legacy-runs-core --strict` and `pnpm openspec:check`; verify the 2-capability / 3-requirement envelope and the declared-vs-delta match.
+- [x] 1.1 Extract the three headline blocks from `openspec/specs/run-protocol/spec.md` and write the `legacy-runs` ADDED delta and the `run-protocol` REMOVED delta; verify the text and scenarios are byte-identical.
+- [x] 1.2 Run `openspec validate legacy-runs-core --strict` and `pnpm openspec:check`; verify the 2-capability / 3-requirement envelope and the declared-vs-delta match.
 
 ## 2. Land: prove the move
 
-- [ ] 2.1 Run `pnpm verify` and `pnpm test` with the delta still active; verify the existing three spec-trace tests still pass and no main spec changed yet.
-- [ ] 2.2 Re-read the two deltas against the card's five headline names; verify the frame pair and the five embedded clauses are not in this change.
+- [x] 2.1 Run `pnpm verify` and `pnpm test` with the delta still active; verify the existing three spec-trace tests still pass and no main spec changed yet.
+- [x] 2.2 Re-read the two deltas against the card's five headline names; verify the frame pair and the five embedded clauses are not in this change.
 
 ## 3. Archive: main spec + trace
 
