@@ -27,8 +27,7 @@
             name: '@deepseek-ai/dsh-skill-filesystem'
             config:
               includeDefaultRoots: false
-              customSkillDirs:
-                - !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('node_modules/dsh-bizsim-pack/presets/validator/skills/', baseUrl))"
+              bundledSkillDir: !!js "process.getBuiltinModule('node:url').fileURLToPath(new URL('node_modules/dsh-bizsim-pack/presets/validator/skills/', baseUrl))"
 
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'

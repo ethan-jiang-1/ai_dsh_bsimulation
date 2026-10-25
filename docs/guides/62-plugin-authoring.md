@@ -17,14 +17,14 @@ bundle patch; install it into a profile.
 packages/bizsim-pack/
   package.json          dsh.bundle.patch / peerDependencies / compatibility
   cordis.patch.yml      host-shared rows; new rows use `- insert:`
-  presets/<role>/       agent.cordis.yml + skills/
+  presets/<role>/       preset.patch.yml + skills/
   workspace/            run manual + templates
   scripts/bsim/         product CLI
   src/                  host half + pure libs
 ```
 
 Presets are self-contained: every tool row a role needs must be declared in its
-`agent.cordis.yml`. Teammates inherit the Lead composition; only root sessions
+`preset.patch.yml`. Teammates inherit the Lead composition; only root sessions
 and `subagent(agent_preset=…)` mount a different preset.
 
 ## Bundle patch rules

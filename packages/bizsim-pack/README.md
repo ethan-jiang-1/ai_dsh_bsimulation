@@ -6,7 +6,7 @@ The only publish unit. It contains:
 
 - `cordis.patch.yml` — bundle rows: preset registry default, Agent Teams,
   subagent controls, `tool-present`;
-- `presets/<role>/agent.cordis.yml` + `skills/` — Lean roster: `lead`,
+- `presets/<role>/preset.patch.yml` + `skills/` — Lean roster: `lead`,
   `analyst`, `critic`, `panelist`, `validator`;
 - `workspace/` — case manual, reference, and run templates;
 - `scripts/bsim/` — the product CLI (`setup/doctor/init/status/list/index/digest/calc/check/advance/decide/session/feedback/trace/publish`);
@@ -100,6 +100,44 @@ recorded version before continuing it.
   `accepted_working_view`.
 - Gates are structural and fail-closed; they do not replace human H1/H2
   judgment. Face-by-face limits: [evaluation](../../docs/evaluation.md).
+
+## Data
+
+- **Case data**: one case directory under `BSIM_CASES` (or an explicit path).
+  The pack never writes into its own install directory; `bsim init` writes the
+  case only.
+- **Pack identity**: a v10 case records `agent_pack {name, version, digest}` in
+  `state.json` and `RUN_RECORD.md`. A mismatch warns on reads and fails closed
+  on writes.
+- **Host state**: `bsim setup` writes `$DSH_HOME/bizsim/setup.json` as
+  deployment metadata, and a `workspace-controller` row in the profile patch
+  to keep DSH's first-use workspace under the home. These are not model-visible
+  business state.
+- **Session**: `state.json#session_id` links the case to the DSH session. The
+  raw log stays under `$DSH_HOME/sessions`; it is never copied into the case.
+  `TRACE.md` is derived and not authority.
+- **Case scaffolding**: `bin/bsim` is a generated launcher that resolves an
+  installed pack; it is not a copy of the CLI. `AGENTS.md` and `reference/` are
+  read-only snapshots of the run manual/templates; drift is warned, not used as
+  authority.
+- **Cache**: none.
+- **Secrets**: none; provider credentials are DSH's concern.
+
+Upgrade/uninstall replaces the installed pack but leaves the case, its agent
+identity, and its artifacts. A v9 case without `agent_pack` is reported as
+unpinned, not migrated.
+
+## Compatibility
+
+- **DSH**: `engines.dsh: ">=0.2.1-rc.2 <0.3.0"`; tested against the pinned
+  `dsh-v0.2.1-rc.2` host.
+- **Node**: `^22.19.0 || >=24.0.0`.
+- **Artifact**: tarball from `pnpm pack`. The pack is source-mode (`.js`/`.mjs`;
+  no `lib/` build) and is not published to npm yet.
+- **Surface**: presets mount in Web; headless bypasses preset composition.
+  Agent Teams is one-of-two; `bsim doctor --profile <p>` names conflicts.
+- **Dependencies**: shared DSH packages are peer dependencies; the pack imports
+  no DSH package at runtime.
 
 ## Feedback and trace
 

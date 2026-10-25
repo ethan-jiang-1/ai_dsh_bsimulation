@@ -35,7 +35,7 @@ const EVIDENCE_BINARY = [
 ];
 
 const IMAGE = /\.(png|jpe?g|webp|gif|pdf|svg)$/;
-const IMAGE_ALLOWED = [/^snapshots\/visual\//, /^docs\/assets\//];
+const IMAGE_ALLOWED = [/^snapshots\/visual\//, /^docs\/assets\//, /^packages\/bizsim-pack\/icon\.svg$/];
 const BINARY_DATA = /\.(pdf|xlsx?|docx?|pptx?|zip|tar|gz|zst|sqlite|db|bin|dmg|exe)$/;
 
 // Tracked placeholders: the gitignore keeps these so the local directories

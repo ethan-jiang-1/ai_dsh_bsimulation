@@ -154,6 +154,7 @@ test('hygiene gate rejects tracked local data and evidence binaries', () => {
     'packages/bizsim-pack/debug.log',
     'snapshots/session/lead-l1.v1.jsonl',
     'snapshots/visual/dev-gui-3110.png',
+    'packages/bizsim-pack/icon.svg',
     'docs/guides/64-repo-hygiene.md',
   ]);
   const joined = errors.join('\n');
@@ -166,6 +167,7 @@ test('hygiene gate rejects tracked local data and evidence binaries', () => {
   assert.match(joined, /debug\.log/);
   assert.doesNotMatch(joined, /lead-l1\.v1\.jsonl/);
   assert.doesNotMatch(joined, /dev-gui-3110\.png/);
+  assert.doesNotMatch(joined, /packages\/bizsim-pack\/icon\.svg/);
   assert.doesNotMatch(joined, /64-repo-hygiene\.md/);
 });
 

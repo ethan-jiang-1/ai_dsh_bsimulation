@@ -26,8 +26,17 @@ export function checkPack(root) {
   if (typeof manifest?.license !== 'string' || manifest.license.trim() === '') errors.push('license missing');
   if (typeof manifest?.repository?.url !== 'string' || manifest.repository.url.trim() === '') errors.push('repository.url missing');
   if (!manifest?.bin?.bsim) errors.push('bin.bsim missing');
-  for (const rel of ['presets/**', 'workspace/**', 'scripts/**', 'src/**', 'cordis.patch.yml', 'LICENSE']) {
+  for (const rel of ['presets/**', 'workspace/**', 'scripts/**', 'src/**', 'cordis.patch.yml', 'LICENSE', 'icon.svg', 'locale/*.json']) {
     if (!Array.isArray(manifest?.files) || !manifest.files.includes(rel)) errors.push(`files missing ${rel}`);
+  }
+  if (manifest?.icon !== './icon.svg' || !exists(path.join(pack, 'icon.svg'))) errors.push('icon.svg missing or manifest.icon is not ./icon.svg');
+  if (!manifest?.exports?.['./locale/*.json']) errors.push('exports[\'./locale/*.json\'] missing');
+  for (const locale of ['en', 'zh']) {
+    const file = path.join(pack, 'locale', `${locale}.json`);
+    if (!exists(file)) { errors.push(`locale/${locale}.json missing`); continue; }
+    const data = readJson(file);
+    if (typeof data?.meta?.title !== 'string' || data.meta.title.trim() === '') errors.push(`locale/${locale}.json meta.title missing`);
+    if (typeof data?.meta?.description !== 'string' || data.meta.description.trim() === '') errors.push(`locale/${locale}.json meta.description missing`);
   }
   for (const key of ['@deepseek-ai/dsh-agent-preset', '@deepseek-ai/dsh-tool-subagent', '@deepseek-ai/dsh-tool-present']) {
     if (!manifest?.peerDependencies?.[key]) errors.push(`peerDependencies missing ${key}`);
@@ -39,7 +48,7 @@ export function checkPack(root) {
     for (const role of fs.readdirSync(presets)) {
       const dir = path.join(presets, role);
       if (!fs.statSync(dir).isDirectory()) continue;
-      if (!exists(path.join(dir, 'agent.cordis.yml'))) errors.push(`preset ${role} missing agent.cordis.yml`);
+      if (!exists(path.join(dir, 'preset.patch.yml'))) errors.push(`preset ${role} missing preset.patch.yml`);
       const skills = path.join(dir, 'skills');
       if (!exists(skills)) {
         errors.push(`preset ${role} missing skills/`);

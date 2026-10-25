@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -16,6 +17,26 @@ const pack = path.join(root, 'packages/bizsim-pack');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bizsim-profile-smoke-'));
 const home = path.join(tmp, 'home');
 const keep = process.argv.includes('--keep');
+
+function packHash() {
+  const hash = crypto.createHash('sha256');
+  const walk = (dir, rel = '') => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (entry.name === 'node_modules' || entry.name === '.DS_Store' || entry.name.endsWith('.tgz')) continue;
+      const child = path.join(dir, entry.name);
+      const childRel = path.posix.join(rel, entry.name);
+      if (entry.isDirectory()) walk(child, childRel);
+      else {
+        hash.update(childRel, 'utf8');
+        hash.update('\0');
+        hash.update(fs.readFileSync(child));
+        hash.update('\0');
+      }
+    }
+  };
+  walk(pack);
+  return hash.digest('hex');
+}
 
 function run(file, args, env = {}, cwd = root) {
   return execFileSync(file, args, {
@@ -80,6 +101,7 @@ process.exit(result.status ?? 1);
   process.stdout.write(`standalone smoke: PASS (${rows} rows, uninstall kept case, home=${standaloneHome})\n`);
 }
 
+const packBefore = packHash();
 try {
   run('pnpm', ['pack', '--pack-destination', tmp], {}, pack);
   const tarball = path.join(tmp, `dsh-bizsim-pack-${JSON.parse(fs.readFileSync(path.join(pack, 'package.json'), 'utf8')).version}.tgz`);
@@ -91,6 +113,7 @@ try {
   const rows = assertRows(config, 'tarball profile');
   process.stdout.write(`profile smoke: PASS (${rows} rows, home=${home})\n`);
   standaloneSmoke();
+  if (packHash() !== packBefore) throw new Error('install/setup wrote into the pack directory');
 } finally {
   if (!keep) fs.rmSync(tmp, { recursive: true, force: true });
   else process.stdout.write(`profile smoke: kept ${tmp}\n`);

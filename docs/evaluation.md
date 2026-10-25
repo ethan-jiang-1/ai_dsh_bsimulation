@@ -30,6 +30,13 @@ Five independent faces. **A green face never compensates for a red one. A keyles
   outside its original data root ran `./bin/bsim status .` with `BSIM_PACK` and
   returned `BIZSIM-MOVED-OK`; the Lead preset and cwd were read from the
   product session log in both.
+- **Bundled skills**: a real Lead turn loaded `intake` with the `skill` tool;
+  the tool result named the skill resource under the installed pack's
+  `presets/lead/skills/intake`, proving `bundledSkillDir` resolution.
+- **Display metadata**: the tarball now carries `icon.svg` and
+  `locale/{en,zh}.json`; the pack and artifact gates check them.
+- **No pack writes**: the install smoke hashes the pack tree before and after
+  tarball install, standalone setup, init, and uninstall; the hashes match.
 - **Mismatch and lifecycle**: a dirty copied pack produced a status warning,
   `check --gate pack` FAIL, and `advance` exit 2 with phase unchanged. Remove
   then reinstall of the pack left the case and `bsim status` working; the

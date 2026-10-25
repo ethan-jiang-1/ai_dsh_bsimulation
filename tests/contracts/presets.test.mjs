@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(new URL('../..', import.meta.url).pathname);
-const preset = (role) => fs.readFileSync(path.join(root, `packages/bizsim-pack/presets/${role}/agent.cordis.yml`), 'utf8');
+const preset = (role) => fs.readFileSync(path.join(root, `packages/bizsim-pack/presets/${role}/preset.patch.yml`), 'utf8');
 
 test('only the Lead has the web tool face', () => {
   assert.doesNotMatch(preset('analyst'), /dsh-tool-web/, 'analyst must request research through the Lead');
@@ -18,7 +18,8 @@ test('the Lead injects the case compass and keeps the custom skill root', () => 
   assert.match(lead, /- CURRENT\.md/);
   assert.match(lead, /- AGENTS\.md/);
   assert.match(lead, /includeDefaultRoots: false/);
-  assert.match(lead, /customSkillDirs:/);
+  assert.match(lead, /bundledSkillDir:/);
+  assert.doesNotMatch(lead, /customSkillDirs:/);
   assert.match(lead, /tool-skill/);
 });
 

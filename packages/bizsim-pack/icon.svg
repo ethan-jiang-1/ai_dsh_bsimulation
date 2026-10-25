@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="BizSim">
+  <rect width="64" height="64" rx="14" fill="#0f172a"/>
+  <path d="M16 20h10v10H16zm22 0h10v10H38zM16 38h10v10H16z" fill="#38bdf8"/>
+  <path d="M38 38h10v10H38z" fill="#fbbf24"/>
+  <path d="M26 25h12M21 30v8M43 30v8M21 43h17" stroke="#e2e8f0" stroke-width="2" stroke-linecap="round"/>
+</svg>

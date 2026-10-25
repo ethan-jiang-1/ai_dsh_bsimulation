@@ -10,12 +10,16 @@
     "scripts/**",
     "src/**",
     "cordis.patch.yml",
-    "LICENSE"
+    "LICENSE",
+    "icon.svg",
+    "locale/*.json"
   ],
   "exports": {
     ".": "./src/index.js",
     "./package.json": "./package.json",
-    "./client": "./src/client/client.js"
+    "./client": "./src/client/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-agent-instructions": ">=0.2.1-rc.2 <0.3.0",
@@ -40,11 +44,11 @@
     "bundle": {
       "patch": [
         "./cordis.patch.yml",
-        "./presets/lead/agent.cordis.yml",
-        "./presets/analyst/agent.cordis.yml",
-        "./presets/critic/agent.cordis.yml",
-        "./presets/panelist/agent.cordis.yml",
-        "./presets/validator/agent.cordis.yml"
+        "./presets/lead/preset.patch.yml",
+        "./presets/analyst/preset.patch.yml",
+        "./presets/critic/preset.patch.yml",
+        "./presets/panelist/preset.patch.yml",
+        "./presets/validator/preset.patch.yml"
       ]
     },
     "client": {
@@ -78,5 +82,6 @@
   },
   "bin": {
     "bsim": "./scripts/bsim/cli.mjs"
-  }
+  },
+  "icon": "./icon.svg"
 }
