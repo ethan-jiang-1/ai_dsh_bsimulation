@@ -1,6 +1,6 @@
 # Issue: run-gates — 从 run-protocol 拆出执行门
 
-> 立卡: 2026-10-24 | 状态: 已完备 | 类型: Task
+> 立卡: 2026-10-24 | 状态: 已结 | 类型: Task
 
 ## 问题与期望结果
 
@@ -64,3 +64,4 @@ requirement costs one REMOVED block plus one ADDED block (D54 envelope:
 
 - change: `run-gates-1` (archived 2026-10-25)
 - change: `run-gates-2` (archived 2026-10-25)
+- change: `run-gates-3` (archived 2026-10-25)

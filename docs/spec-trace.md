@@ -47,7 +47,6 @@ is required.
 | legacy-runs | A v8 case starts without later-phase artifacts | `tests/lib/on-demand.test.mjs` :: a v8 init has no later-phase real artifacts |
 | legacy-runs | The v8 structure gate follows the current phase | `tests/lib/on-demand.test.mjs` :: the current structure gate follows the current phase and run type |
 | legacy-runs | The v8 frame carries the H0 question | `tests/lib/on-demand.test.mjs` :: the v8 frame gate requires the H0 question |
-| run-protocol | A case at the current schema requires the decision brief | `tests/lib/brief.test.mjs` :: structure requires the brief at simulated for v9 |
 | run-protocol | H0 writes a confirmed frame | `tests/lib/human-control.test.mjs` :: a filled frame and a confirm row pass the frame gate |
 | run-protocol | The Basis is authorized before simulation | `tests/lib/human-control.test.mjs` :: a stale Basis authorization fails and a matching one passes |
 | run-protocol | The review route is a human decision | `tests/lib/human-control.test.mjs` :: the review gate requires a non-stop route at reviewed |
@@ -56,7 +55,6 @@ is required.
 | run-protocol | PEV follows the active candidate | `tests/lib/iteration-binding.test.mjs` :: PEV follows the active candidate and binds its plan digest |
 | run-protocol | PEV binds the digest it verified | `tests/lib/iteration-binding.test.mjs` :: a stale PEV-A basis digest fails |
 | run-protocol | Candidate decisions are finite and name a real candidate | `tests/lib/iteration-binding.test.mjs` :: candidate decisions are finite and name a real active candidate |
-| run-protocol | The current validated phase requires the candidate plan gate | `tests/lib/candidate-plan.test.mjs` :: validated requires a passing plan and a PEV source set |
 | run-protocol | A block is a human-routed control state | `tests/lib/failure-rerun.test.mjs` :: only a human block_disposition changes the blocked status |
 | run-protocol | A current run's rerun is a material iteration | `tests/lib/failure-rerun.test.mjs` :: rerun archives evidence, increments the iteration, and returns to basis |
 | run-protocol | Feedback carries a finite route | `tests/lib/failure-rerun.test.mjs` :: feedback routes are finite |
@@ -84,6 +82,8 @@ is required.
 | run-gates | Publishing requires a present record | `tests/lib/publish.test.mjs` :: publishing requires a present record for FINAL |
 | run-gates | A failed standalone check is audited | `tests/cli.test.mjs` :: a failing check appends an audit row and touches no state; a pass stays silent |
 | run-gates | The trace gate requires a completed turn with provable provenance | `tests/cli.test.mjs` :: trace gate rejects a failed last turn and a missing cwd |
+| run-gates | A case at the current schema requires the decision brief | `tests/lib/brief.test.mjs` :: structure requires the brief at simulated for v9 |
+| run-gates | The current validated phase requires the candidate plan gate | `tests/lib/candidate-plan.test.mjs` :: validated requires a passing plan and a PEV source set |
 | simulation-basis | Every run owns one Basis ledger | `tests/lib/run.test.mjs` :: init creates a structurally valid run |
 | simulation-basis | Basis rows declare role, use, and readiness | `tests/lib/run.test.mjs` :: basis gate rejects blank row fields and a bad decision-critical route |
 | simulation-basis | Every Basis source has an id and a ledger | `tests/lib/sources.test.mjs` :: a valid source ledger, coverage, and Basis refs pass the sources gate |
