@@ -1,6 +1,6 @@
 # Issue: pack 目录独立启动 — 独立 home/profile、数据根、first-run
 
-> 立卡: 2026-10-25 | 状态: 已完备 | 类型: Task
+> 立卡: 2026-10-25 | 状态: 已结 | 类型: Task
 
 ## 问题与期望结果
 
@@ -49,4 +49,4 @@
 
 ## 落地关联
 
-- change: standalone-bootstrap (2026-10-25, proposed)
+- change: `standalone-bootstrap` (archived 2026-10-25)

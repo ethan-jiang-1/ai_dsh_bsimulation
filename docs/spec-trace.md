@@ -113,3 +113,10 @@ the honest limit recorded in [CHARTER §2](../CHARTER.md); do not read the row a
 | distribution | The release artifact is reproducible and data-free | `tests/checks/release-artifact.test.mjs` :: a complete artifact passes the shape check |
 | distribution | A clean profile installs the release artifact | human: the keyless profile smoke is a controlled observation; a model turn is a separate, unrun check |
 | distribution | Installation into an existing profile is explicit | `tests/cli/setup.test.mjs` :: doctor passes a clean setup and fails a conflict or a missing pack |
+| run-protocol | A run records and enforces its agent pack | `tests/lib/agent-pack.test.mjs` :: a v10 run records the pack and passes the pack gate |
+| run-protocol | A case entry and discovery are relocatable | `tests/lib/portability.test.mjs` :: a moved case runs with BSIM_PACK and names a bad one |
+| run-protocol | A closed run is unpublished until publish | `tests/lib/publish.test.mjs` :: a v10 closed run must be closed_unpublished before publish |
+| run-gates | The pack gate fails a mismatched agent pack | `tests/lib/agent-pack.test.mjs` :: a pack mismatch fails the gate and refuses a state write |
+| deployment | Setup creates an isolated home and web profile | `tests/cli/setup.test.mjs` :: setup creates an isolated home, web profile, data root, and setup.json |
+| deployment | Doctor reports environment readiness | `tests/cli/setup.test.mjs` :: doctor passes a clean setup and fails a conflict or a missing pack |
+| deployment | Case data stays outside the pack | `tests/lib/portability.test.mjs` :: BSIM_CASES resolves the list root |

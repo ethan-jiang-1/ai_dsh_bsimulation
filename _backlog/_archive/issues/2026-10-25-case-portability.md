@@ -1,6 +1,6 @@
 # Issue: case 可迁移 — 数据不指回代码，版本与证据边界可判定
 
-> 立卡: 2026-10-25 | 状态: 已完备 | 类型: Task
+> 立卡: 2026-10-25 | 状态: 已结 | 类型: Task
 
 ## 问题与期望结果
 
@@ -48,4 +48,4 @@
 
 ## 落地关联
 
-- change: case-portability (2026-10-25, proposed)
+- change: `case-portability` (archived 2026-10-25)
