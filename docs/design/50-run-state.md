@@ -183,10 +183,10 @@ appends a FAIL row.
 |---|---|---|
 | `framed` | `frame` | `frame` |
 | `simulated` | `basis` + `sources` + `authorize` | `basis` + `sources` + `authorize` |
-| `reviewed` | `structure` + `brief` + `assessment` + `scenario` | `structure` + `brief` + `assessment` + `scenario` + `panel` + `pev` |
+| `reviewed` | `authorize` + `structure` + `brief` + `assessment` + `scenario` | `authorize` + `structure` + `brief` + `assessment` + `scenario` + `panel` + `pev` |
 | `candidates` | `review` | `review` |
 | `validated` | `structure` + `pev` + `plan` | `structure` + `pev` + `plan` |
-| `closed` | `structure` + `brief` + `record` + `final` + `review` | `structure` + `brief` + `record` + `final` + `review` + `panel` + `pev` |
+| `closed` | `authorize` + `structure` + `brief` + `record` + `final` + `review` | `authorize` + `structure` + `brief` + `record` + `final` + `review` + `panel` + `pev` |
 
 A `quick_review` has no PEV lane, so its `pev` gate reports not-applicable rather
 than failing; `--gate all` still lists it, because `all` is the maximal audit.

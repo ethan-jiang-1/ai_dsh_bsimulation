@@ -47,7 +47,7 @@ export function apply(ctx) {
     if (typeof runDir !== 'string') return next();
     const batch = readHeadlessAnswerBatch(runDir, request.questions);
     return batch ?? next();
-  });
+  }, { prepend: true });
 
   // A v2+ run with a restricted/secret source denies web tools for every role;
   // the analyst/critic also lose the tool face, so this is the second half.

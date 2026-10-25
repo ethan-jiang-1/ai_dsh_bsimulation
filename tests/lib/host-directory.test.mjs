@@ -49,15 +49,17 @@ test('the HITL listener reads answers from the service directory, not the header
   }), 'utf8');
 
   const handlers = {};
+  const registrations = [];
   const ctx = {
     get: (name) => name === 'workingDirectory' ? { get: () => serviceDir } : null,
     inject: (_names, callback) => callback({
       webServer: { register: () => () => {} },
       effect: (fn) => { const dispose = fn(); return () => dispose?.(); },
     }),
-    on: (type, fn) => { handlers[type] = fn; return () => {}; },
+    on: (type, fn, options) => { handlers[type] = fn; registrations.push({ type, options }); return () => {}; },
   };
   apply(ctx);
+  assert.equal(registrations.find((r) => r.type === 'user-questions/request')?.options?.prepend, true);
 
   const questions = [{ id: 'h0-frame', question: 'Confirm?', options: [{ label: 'Confirm' }, { label: 'Revise' }] }];
   const result = await handlers['user-questions/request'](

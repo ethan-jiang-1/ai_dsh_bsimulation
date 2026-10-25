@@ -129,11 +129,11 @@ export function nextGate(state) {
   if (state.phase === 'framed') return { target: 'basis', gates: [] };
   if (state.phase === 'basis') return { target: 'simulated', gates: ['basis', 'sources', 'authorize'] };
   if (state.phase === 'simulated') {
-    return { target: 'reviewed', gates: ['structure', 'assessment', 'scenario', ...panelPev] };
+    return { target: 'reviewed', gates: ['authorize', 'structure', 'assessment', 'scenario', ...panelPev] };
   }
   if (state.phase === 'candidates') return { target: 'validated', gates: ['structure', 'pev', 'plan'] };
   if (state.phase === 'validated') {
-    return { target: 'closed', gates: ['structure', 'record', 'final', 'review', ...panelPev] };
+    return { target: 'closed', gates: ['authorize', 'structure', 'record', 'final', 'review', ...panelPev] };
   }
   if (state.phase === 'reviewed') {
     // The caller renders the decision branch; without facts, no advance gate.
@@ -149,7 +149,7 @@ export function reviewedGate(state, facts = {}) {
   const panelPev = long ? ['panel', 'pev'] : [];
   if (facts.reviewRoute === 'stop') return { target: null, gates: [] };
   if (facts.reviewRoute === 'finalize' || facts.candidateDisposition) {
-    return { target: 'closed', gates: ['structure', 'record', 'final', 'review', ...panelPev] };
+    return { target: 'closed', gates: ['authorize', 'structure', 'record', 'final', 'review', ...panelPev] };
   }
   if (facts.reviewRoute === 'candidates') return { target: 'candidates', gates: ['review'] };
   return { target: null, gates: [] };

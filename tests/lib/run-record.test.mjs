@@ -58,7 +58,7 @@ test('a legacy run has no record obligation and is skipped, not passed', () => {
 test('gate applicability follows the run schema version', () => {
   assert.deepEqual(phaseGates('quick_review', 'closed', 0), ['structure', 'final']);
   assert.deepEqual(phaseGates('quick_review', 'closed', 1), ['structure', 'record', 'final']);
-  assert.deepEqual(phaseGates('quick_review', 'closed', null), ['structure', 'brief', 'record', 'final', 'review']);
+  assert.deepEqual(phaseGates('quick_review', 'closed', null), ['authorize', 'structure', 'brief', 'record', 'final', 'review']);
 });
 
 test('a legacy decision_review keeps the pre-v7 validated set', () => {

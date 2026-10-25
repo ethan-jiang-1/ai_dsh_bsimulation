@@ -10,7 +10,28 @@ Five independent faces. **A green face never compensates for a red one. A keyles
 | L1 mount + page | the Web accepts the preset and a real turn completes on the real page | probes | `node probes/e2e/session.mjs` (needs a built dist + a model; writes `runtime/e2e/turn.png`); static render: `probes/cdp/page-probe.mjs`; headless turn without a page: `probes/session/follow-probe.mjs`. Observed: [headless follow](../_backlog/_archive/research/evidence/2026-10-21-l1-headless-follow-evidence.md), [UI turn](../_backlog/_archive/research/evidence/2026-10-21-l1-ui-turn-evidence.md) |
 | L2 install | the tarball installs into a clean profile, composes the pack rows, and `bsim setup` builds a second isolated home | release | `pnpm verify` (`pack-install` gate) and `pnpm run release:smoke` (keyless: temp `DSH_HOME`, `web` profile, real tarball, `--dump-config`, standalone setup/doctor); a model turn is a separate controlled observation, not part of the keyless claim. Historical 2026-10-22 evidence: [install evidence](../_backlog/_archive/research/evidence/2026-10-21-l2-install-evidence.md) |
 | L3 domain | Basis/scenario/panel/PEV contracts hold | tests | keyless contract tests + the fixture BP; observed on a real BP: [sample-1 evidence](../_backlog/_archive/research/evidence/2026-10-21-sample-1-evidence.md) |
-| L4 delivery | a real BP produces a reviewable brief | run | **historical**: `runs/sample-1` reached `closed` on 2026-10-21, before the current structure gate; it now fails `structure` (null `basis_digest`) and is not re-runnable evidence — [decision closeout](../_backlog/_archive/research/evidence/2026-10-22-g7-decision-closeout-evidence.md). A fresh end-to-end BP run is deferred by trigger T-004 |
+| L4 delivery | a real BP produces a reviewable brief | run | **historical**: `runs/sample-1` reached `closed` on 2026-10-21, before the current structure gate; it now fails `structure` (null `basis_digest`) and is not re-runnable evidence — [decision closeout](../_backlog/_archive/research/evidence/2026-10-22-g7-decision-closeout-evidence.md). A fresh end-to-end BP run was exercised on 2026-10-26 (see the L4 observation below); a clean single-session run is still the stronger form |
+
+## T-004 controlled run (2026-10-26)
+
+- **What ran**: a fresh synthetic BP (Northstar Desk, EUR 250k DACH subscription
+  pilot) in `runtime/t004-20261026` reached `closed` and was published as
+  `accepted_working_view`; the case has H0, an authorized numeric Basis, three
+  scenarios, an assessment with a no_go recommendation, FINAL, an H2 adopt, a
+  present record, and a publish record.
+- **Evidence**: `case-northstar2/state.json` (phase closed / accepted_working_view),
+  `assessment/ASSESSMENT.md`, `deliverables/FINAL.md`, `decisions/DECISIONS.md`,
+  `TRACE`/session log; all under the gitignored `runtime/t004-20261026`.
+- **Two defects exposed and fixed**: (1) the headless H0 answerer was registered
+  after the Web answerer, so a Web profile ignored `human/ANSWERS.json`; it now
+  registers with `prepend: true`; (2) a Basis could be edited after
+  `basis_authorize` without blocking `reviewed`/`closed` advances; the
+  `authorize` gate is now part of both transitions. Regression tests cover both.
+- **Honest limit**: the first case (`case-northstar`) mutated its Basis after
+  authorization. The final case reuses the model-authored H0/Basis artifacts
+  from that run after the freeze defect was fixed; simulated, assessment,
+  delivery, present, and publish are continuous in the final case. A clean
+  single-session rerun is the next T-004 form, not claimed here.
 
 ## Distribution observations (2026-10-25)
 
@@ -45,8 +66,8 @@ Five independent faces. **A green face never compensates for a red one. A keyles
   then reinstall of the pack left the case and `bsim status` working; the
   PATH-only wrapper resolved `bsim` after the source pack was moved away.
 - **Not run**: clicking the workspace control to open a case in the page (the
-  case-selection step is explicit and documented), and a full H0-to-closed BP
-  run under the current gates.
+  case-selection step is explicit and documented). A controlled H0-to-closed run
+  was executed on 2026-10-26; its carried-Basis caveat is in the T-004 section.
 
 
 ## Four inequalities

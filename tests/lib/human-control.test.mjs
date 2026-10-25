@@ -110,3 +110,18 @@ test('unknown options and wrong phases append no row', () => {
   assert.equal(bsim(['decide', runDir, '--type', 'review_route', '--option', 'finalize']).status, 2);
   assert.equal(decisions(runDir), before);
 });
+
+
+test('a Basis mutation after authorization blocks the reviewed advance', () => {
+  const runDir = atBasis();
+  writeBasis(runDir);
+  assert.equal(bsim(['decide', runDir, '--type', 'basis_authorize', '--option', 'approve', '--digest', basisDigest(runDir), '--owner', 'operator']).status, 0);
+  assert.equal(bsim(['advance', runDir, '--to', 'simulated']).status, 0);
+  const file = path.join(runDir, 'basis/sources.json');
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  data.sources[0].note = 'changed after authorization';
+  fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  const result = bsim(['advance', runDir, '--to', 'reviewed']);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /authorize/);
+});

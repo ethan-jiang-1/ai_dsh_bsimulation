@@ -17,11 +17,11 @@ test('the gate module exposes four names, not eight check functions', () => {
 test('phase gate matrix follows the run type', () => {
   assert.deepEqual(phaseGates('quick_review', 'framed'), ['frame']);
   assert.deepEqual(phaseGates('quick_review', 'simulated'), ['basis', 'sources', 'authorize']);
-  assert.deepEqual(phaseGates('quick_review', 'reviewed'), ['structure', 'brief', 'assessment', 'scenario']);
-  assert.deepEqual(phaseGates('stress_test', 'reviewed'), ['structure', 'brief', 'assessment', 'scenario', 'panel', 'pev']);
-  assert.deepEqual(phaseGates('decision_review', 'reviewed'), ['structure', 'brief', 'assessment', 'scenario', 'panel', 'pev']);
+  assert.deepEqual(phaseGates('quick_review', 'reviewed'), ['authorize', 'structure', 'brief', 'assessment', 'scenario']);
+  assert.deepEqual(phaseGates('stress_test', 'reviewed'), ['authorize', 'structure', 'brief', 'assessment', 'scenario', 'panel', 'pev']);
+  assert.deepEqual(phaseGates('decision_review', 'reviewed'), ['authorize', 'structure', 'brief', 'assessment', 'scenario', 'panel', 'pev']);
   assert.deepEqual(phaseGates('quick_review', 'candidates'), ['review']);
-  assert.deepEqual(phaseGates('stress_test', 'closed'), ['structure', 'brief', 'record', 'final', 'review', 'panel', 'pev']);
+  assert.deepEqual(phaseGates('stress_test', 'closed'), ['authorize', 'structure', 'brief', 'record', 'final', 'review', 'panel', 'pev']);
   assert.deepEqual(phaseGates('quick_review', 'validated'), ['structure', 'pev', 'plan']);
 });
 

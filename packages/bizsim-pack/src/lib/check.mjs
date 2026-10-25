@@ -89,10 +89,10 @@ const PHASE_GATES = {
   framed: { all: ['frame'] },
   basis: { all: [] },
   simulated: { all: ['basis', 'sources', 'authorize'] },
-  reviewed: { all: ['structure', 'brief', 'assessment', 'scenario'], long: ['panel', 'pev'] },
+  reviewed: { all: ['authorize', 'structure', 'brief', 'assessment', 'scenario'], long: ['panel', 'pev'] },
   candidates: { all: ['review'] },
   validated: { all: ['structure', 'pev', 'plan'] },
-  closed: { all: ['structure', 'brief', 'record', 'final', 'review'], long: ['panel', 'pev'] },
+  closed: { all: ['authorize', 'structure', 'brief', 'record', 'final', 'review'], long: ['panel', 'pev'] },
 };
 
 /**
