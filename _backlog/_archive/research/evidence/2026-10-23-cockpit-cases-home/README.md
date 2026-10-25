@@ -1,3 +1,6 @@
+> Screenshots in this note are local-only and not committed; the
+> measurements are the durable record.
+
 # Cases home live check — 2026-10-23
 
 Evidence for change `2026-10-23-cockpit-cases-home` (T-013).
@@ -11,13 +14,13 @@ Evidence for change `2026-10-23-cockpit-cases-home` (T-013).
 
 ## Results
 
-- Guide: [`cases-guide-1280.png`](cases-guide-1280.png) — both capsules.
-- Cases page: [`cases-list-1280.png`](cases-list-1280.png) — `案件`; two
+- Guide: `cases-guide-1280.png` — both capsules.
+- Cases page: `cases-list-1280.png` — `案件`; two
   registered run workspaces:
   - `sample-4`: phase `已评审`, readiness `有已记录的缺口`, Open;
   - `sample-3`: phase `已评审`, readiness `旧版`, Open;
   - `另有工作区不是案件: 9` (registered workspaces without a run bundle).
-- Open: [`cases-open-1280.png`](cases-open-1280.png) — a new `BizSim Lead`
+- Open: `cases-open-1280.png` — a new `BizSim Lead`
   session opened at `sample-4` (Start page with the case workspace).
 - 0 console errors.
 

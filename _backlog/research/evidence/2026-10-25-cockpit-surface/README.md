@@ -3,6 +3,9 @@ topic: cockpit surface visual system
 intent: Live evidence for the token-only cockpit surface, ask options, chip mark, and Decision view inset (cockpit-surface)
 ---
 
+> Screenshots in this note are local-only and not committed; the
+> measurements are the durable record.
+
 # Cockpit surface live check — 2026-10-25
 
 Evidence for the `cockpit-surface` change (issue
@@ -42,14 +45,14 @@ overflow. All runs report `overflowX: 0`.
 | Decision | dark | 1280 | main pane | — | — | hero `rgb(35,35,36)`, radius 12px |
 | Decision | light | 390 | main pane | — | — | view 327px, table wraps, page overflow 0 |
 
-Screenshots: [light 390](cases-light-390.png) / [light 575](cases-light-575.png)
-/ [light 920](cases-light-920.png), [dark 390](cases-dark-390.png) /
-[dark 575](cases-dark-575.png) / [dark 920](cases-dark-920.png);
-[brief light 575](brief-light-575.png) / [brief dark 575](brief-dark-575.png) /
-[brief light 390](brief-light-390.png);
-[decision light 1280](decision-light-1280.png) /
-[decision dark 1280](decision-dark-1280.png) /
-[decision light 390](decision-light-390.png).
+Screenshots: light 390 / light 575
+/ light 920, dark 390 /
+dark 575 / dark 920;
+brief light 575 / brief dark 575 /
+brief light 390;
+decision light 1280 /
+decision dark 1280 /
+decision light 390.
 
 ## Surfaces
 
@@ -74,14 +77,14 @@ Screenshots: [light 390](cases-light-390.png) / [light 575](cases-light-575.png)
 ## Interaction and motion
 
 - **Hover**: a case row changes background from `rgb(35,35,36)` to
-  `rgb(44,44,46)` — [screenshot](cases-hover.png).
+  `rgb(44,44,46)` — screenshot.
 - **Keyboard focus**: Tab reaches the Cases refresh button with
-  `outline: solid 2px <brand token>` — [screenshot](cases-focus.png).
+  `outline: solid 2px <brand token>` — screenshot.
 - **Reduced motion**: with `prefers-reduced-motion: reduce` emulated, a
   `.bsim-skeleton-line` reports `animation-name: none` and `matchMedia` matches.
 - **Forms**: docked (920), fullscreen (1279), and split (two panes) all keep the
-  shell and the 5-case list — [fullscreen](cases-fullscreen.png),
-  [split](cases-split.png). No in-app floating affordance exists in this build
+  shell and the 5-case list — fullscreen,
+  split. No in-app floating affordance exists in this build
   and a headless session cannot drag a tab out; floating is not claimed.
 
 ## Boundaries

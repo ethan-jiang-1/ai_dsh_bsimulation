@@ -1,3 +1,6 @@
+> Screenshots in this note are local-only and not committed; the
+> measurements are the durable record.
+
 # Cockpit v2 live E2E — 2026-10-23
 
 Non-authoritative verification evidence for the archived C2 change
@@ -20,15 +23,15 @@ Non-authoritative verification evidence for the archived C2 change
 
 | Check | Result | Evidence |
 |---|---|---|
-| 1280 sidebar `Brief` + Chat | pass | [`sidebar-1280.png`](sidebar-1280.png) |
-| 1280 `Decision` view | pass | [`decision-1280.png`](decision-1280.png) |
-| 390 `Decision` view (sidebar collapsed) | pass | [`decision-390.png`](decision-390.png) |
-| 1280 dark (`prefers-color-scheme: dark`) | pass | [`decision-1280-dark.png`](decision-1280-dark.png) |
-| v7 legacy run (`sample-3`) | pass: "This case predates the decision brief; FINAL is available", no readiness word | [`legacy-1280.png`](legacy-1280.png) |
-| Truncated `DECISION.json` | pass: "The brief is not ready: Missing brief", no error page; recovered after restore | [`degraded-1280.png`](degraded-1280.png) |
-| 2s visible poll | pass: changed `call.recommendation` to `conditional_go` and re-rendered; both surfaces updated within ~4s, consistent with the ≤2s poll | [`liveness-1280.png`](liveness-1280.png) |
+| 1280 sidebar `Brief` + Chat | pass | `sidebar-1280.png` |
+| 1280 `Decision` view | pass | `decision-1280.png` |
+| 390 `Decision` view (sidebar collapsed) | pass | `decision-390.png` |
+| 1280 dark (`prefers-color-scheme: dark`) | pass | `decision-1280-dark.png` |
+| v7 legacy run (`sample-3`) | pass: "This case predates the decision brief; FINAL is available", no readiness word | `legacy-1280.png` |
+| Truncated `DECISION.json` | pass: "The brief is not ready: Missing brief", no error page; recovered after restore | `degraded-1280.png` |
+| 2s visible poll | pass: changed `call.recommendation` to `conditional_go` and re-rendered; both surfaces updated within ~4s, consistent with the ≤2s poll | `liveness-1280.png` |
 | Console errors | pass: `[]` across the probe runs | logs quoted below |
-| `Open full case` CTA | **failed at verification; fixed after**: clicking it while Chat was selected left the main pane on Chat; `activate` adds the view to the active set but does not select it. Fixed by removing the control (the `Decision` tab is the path); see Post-fix. Bug card: [cockpit open-full-case CTA](../../../bugs/2026-10-23-cockpit-open-full-case-cta.md) | [`cta-failure-1280.png`](cta-failure-1280.png); [`sidebar-1280-no-cta.png`](sidebar-1280-no-cta.png); log lines below |
+| `Open full case` CTA | **failed at verification; fixed after**: clicking it while Chat was selected left the main pane on Chat; `activate` adds the view to the active set but does not select it. Fixed by removing the control (the `Decision` tab is the path); see Post-fix. Bug card: [cockpit open-full-case CTA](../../../bugs/2026-10-23-cockpit-open-full-case-cta.md) | `cta-failure-1280.png`; `sidebar-1280-no-cta.png`; log lines below |
 | Keyboard-only | **proven 2026-10-23**: from a fresh load, Tab stop 24 `对话`, 25 `轨迹`, 26 `决策`; Enter opened the view. The earlier failure clicked Chat first and tabbed from the composer. [Keyboard evidence](../2026-10-23-keyboard-decision/README.md) | `keyboard-tabstop.log`; screenshot |
 | zh-CN live | **not run**: the shell reported `navigator.language: en-US`; `Emulation.setLocaleOverride` did not switch it and the dev profile has no locale setting. The client contract test now asserts the registered dictionaries (`决策简报` / `决策` vs `Decision brief` / `Decision`) | keyless test only |
 | `runs/sample-1` legacy | **not readable**: it has no `RUN_RECORD.md`; `isRunDir` requires it, so the projection route 404s. `sample-3` is the working legacy fixture. The C2 issue's `sample-1` acceptance is inconsistent with the cockpit spec's `state.json` + `RUN_RECORD.md` requirement | — |
@@ -57,8 +60,8 @@ Change `2026-10-23-cockpit-cta-tab-only` removes the dead control; the visible
 showed no `Open full case` text in the sidebar, the `Decision` tab renders the
 view, and 0 console errors:
 
-- [`sidebar-1280-no-cta.png`](sidebar-1280-no-cta.png)
-- [`decision-1280-postfix.png`](decision-1280-postfix.png)
+- `sidebar-1280-no-cta.png`
+- `decision-1280-postfix.png`
 
 BUG-1 is closed with the change. The pre-fix `cta-failure-1280.png` is kept as
 the failure record.

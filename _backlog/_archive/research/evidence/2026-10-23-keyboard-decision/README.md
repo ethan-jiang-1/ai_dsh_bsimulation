@@ -1,3 +1,6 @@
+> Screenshots in this note are local-only and not committed; the
+> measurements are the durable record.
+
 # Keyboard-only Decision view — 2026-10-23
 
 Proof for the C2 keyboard gap: a pure keyboard path reaches the `Decision` tab
@@ -21,7 +24,7 @@ tabs. That was a probe-path error, not a product gap.
 ## Files
 
 - [`keyboard-tabstop.log`](keyboard-tabstop.log) — the 26 tab stops.
-- [`keyboard-enter-1280.png`](keyboard-enter-1280.png) — the view after Enter.
+- `keyboard-enter-1280.png` — the view after Enter.
 
 No code or spec change: the host tab is keyboard-activatable once focus reaches
 it. The C2 evidence and the design Limits are updated to state the pass.

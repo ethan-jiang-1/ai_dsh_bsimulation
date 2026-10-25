@@ -1,3 +1,6 @@
+> Screenshots in this note are local-only and not committed; the
+> measurements are the durable record.
+
 # Bilingual locale live check — 2026-10-23
 
 Non-authoritative evidence for change `2026-10-23-bilingual-locale`.
@@ -9,7 +12,7 @@ Non-authoritative evidence for change `2026-10-23-bilingual-locale`.
 - Shell: `新会话`, `插件`, `自动化任务`, `工作区`, `对话` / `轨迹` / `决策`, `更多`.
 - Cockpit: `决策简报`, `判断`, `关键点`, `你的决定`, `证据`; identifiers stay English
   (`BizSim`, `FINAL`, `B-001`, `run`, `basis`/`scenario`/`assessment`).
-- Screenshot: [`zh-default-1280.png`](zh-default-1280.png).
+- Screenshot: `zh-default-1280.png`.
 - The synthetic brief's data strings remain English by design; they are data,
   not UI copy.
 
@@ -17,7 +20,7 @@ Non-authoritative evidence for change `2026-10-23-bilingual-locale`.
 
 - Profile patch: `- id: locale`, `config.preference: en`.
 - `document.documentElement.lang`: `en`; no CJK; shell and cockpit English.
-- Screenshot: [`en-override-1280.png`](en-override-1280.png).
+- Screenshot: `en-override-1280.png`.
 - The profile patch was restored afterwards; the pack default remains `zh`.
 
 ## Notes

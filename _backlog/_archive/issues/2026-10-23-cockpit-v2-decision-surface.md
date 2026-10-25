@@ -68,11 +68,11 @@ the design is [`docs/design/40-cockpit.md`](../../docs/design/40-cockpit.md).
 Live evidence from the real dev Web profile (2026-10-23, workspace
 `runs/sample-3`, one short model turn):
 
-![v1 Start page with the cockpit capsule](../research/evidence/2026-10-23-cockpit-v1/start.png)
+v1 Start page with the cockpit capsule (local screenshot, not committed)
 
-![v1 cockpit: pending HITL](../research/evidence/2026-10-23-cockpit-v1/cockpit-pending.png)
+v1 cockpit: pending HITL (local screenshot, not committed)
 
-![v1 cockpit: FINAL exists](../research/evidence/2026-10-23-cockpit-v1/cockpit-final.png)
+v1 cockpit: FINAL exists (local screenshot, not committed)
 
 These screenshots are kept under
 [`_backlog/research/evidence/2026-10-23-cockpit-v1/`](../research/evidence/2026-10-23-cockpit-v1/README.md).

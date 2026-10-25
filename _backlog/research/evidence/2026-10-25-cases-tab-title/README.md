@@ -3,6 +3,9 @@ topic: cases tab title localization
 intent: Live zh/en evidence that the Cases tab chip and guide capsule come from the dictionary (BUG-002)
 ---
 
+> Screenshots in this note are local-only and not committed; the
+> measurements are the durable record.
+
 # Cases tab title live check — 2026-10-25
 
 Evidence for
@@ -31,8 +34,8 @@ both locales (the body header was already `案件` via `cases.title`).
 | Start guide capsule | 案件 · 选择案件 | Cases · Choose a case |
 | Page body header | 案件 | Cases |
 
-Screenshots: [zh guide](zh-guide.png) / [zh cases](zh-cases.png),
-[en guide](en-guide.png) / [en cases](en-cases.png). The chip is the first item
+Screenshots: zh guide / zh cases,
+en guide / en cases. The chip is the first item
 in each strip; the guide capsule is the third card under `BizSim Cockpit`.
 
 Both locales were reached by switching the GUI language and reloading, which is

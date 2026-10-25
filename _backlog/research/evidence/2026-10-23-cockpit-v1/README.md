@@ -1,3 +1,6 @@
+> Screenshots in this note are local-only and not committed; the
+> measurements are the durable record.
+
 # Cockpit v1 evidence — 2026-10-23
 
 Captured from a real dev Web profile (`runtime/harness-home`, linked pack) at

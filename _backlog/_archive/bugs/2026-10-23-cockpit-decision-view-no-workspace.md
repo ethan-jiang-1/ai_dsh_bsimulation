@@ -27,9 +27,9 @@ field; the cwd is on the client session-list summary
 
 The `Decision` view renders the same case as the sidebar `Brief` from one store.
 Live evidence:
-[`decision-1280.png`](../_archive/research/evidence/2026-10-23-cockpit-v2-live/decision-1280.png)
+`decision-1280.png`
 and
-[`decision-390.png`](../_archive/research/evidence/2026-10-23-cockpit-v2-live/decision-390.png).
+`decision-390.png`.
 
 ## 修复关联
 

@@ -1,3 +1,6 @@
+> Screenshots in this note are local-only and not committed; the
+> measurements are the durable record.
+
 # Post-T-004 end-to-end check — 2026-10-23
 
 Independent verification of the current state after T-004, T-013, the brand/locale
@@ -34,17 +37,17 @@ work, the CTA removal, and the H2 fix.
 - Dev GUI `127.0.0.1:3135`, `DSH_HOME=runtime/harness-home`, zh-CN, brand **BizSim**.
 - `BizSim Cases`: `sample-4` and `sample-3` listed and openable;
   `case-acme-ai-cost` **absent** (T-016 registered-workspace boundary);
-  `另有工作区不是案件: 9`. Screenshots: [`cases-1280.png`](cases-1280.png),
-  [`cases-open-1280.png`](cases-open-1280.png).
+  `另有工作区不是案件: 9`. Screenshots: `cases-1280.png`,
+  `cases-open-1280.png`.
 - Cockpit Brief: `决策简报`, `有条件进入 · 中`, `FINAL`; the
   `Open full case`/`打开完整决策` control is **absent**. Screenshot:
-  [`cockpit-1280.png`](cockpit-1280.png).
+  `cockpit-1280.png`.
 - Decision view: `最可能改变判断的` renders. Screenshot:
-  [`decision-1280.png`](decision-1280.png).
+  `decision-1280.png`.
 - Keyboard-only: from the page start, tab stops 24 `对话`, 25 `轨迹`, 26 `决策`;
-  Enter opens the view. Screenshot: [`keyboard-1280.png`](keyboard-1280.png).
-- 390: [`decision-390.png`](decision-390.png); dark:
-  [`decision-dark-1280.png`](decision-dark-1280.png).
+  Enter opens the view. Screenshot: `keyboard-1280.png`.
+- 390: `decision-390.png`; dark:
+  `decision-dark-1280.png`.
 - Console errors: `[]`. No client `runs/` scan; the cases page posts the bounded
   registered workspace paths.
 

@@ -3,6 +3,9 @@ topic: cockpit tab body scroll
 intent: Live before/after evidence that one CockpitShell makes the Brief and Cases bodies reachable (BUG-001)
 ---
 
+> Screenshots in this note are local-only and not committed; the
+> measurements are the durable record.
+
 # Cockpit shell live check — 2026-10-25
 
 Evidence for
@@ -59,12 +62,12 @@ scrolling. The tab's own `scrollHeight/clientHeight` shows whether the host
 After the fix, in every row: `overflowY:auto`, `scrollbar-gutter:stable`,
 `overscroll-behavior:contain`, header 38px, title inset 16px, and
 `document`/`tab` horizontal overflow 0. Screenshots:
-[before 1280×757](before-cases-1280x757.png) /
-[after 1280×757](after-cases-1280x757.png),
-[before 1280×520](before-cases-1280x520.png) /
-[after 1280×520](after-cases-1280x520.png),
-[before 320](before-cases-320.png) / [after 320](after-cases-320.png),
-[before 920](before-cases-920.png) / [after 920](after-cases-920.png).
+before 1280×757 /
+after 1280×757,
+before 1280×520 /
+after 1280×520,
+before 320 / after 320,
+before 920 / after 920.
 
 ## Results — Brief (v9 case, short window)
 
@@ -73,18 +76,18 @@ After the fix, in every row: `overflowY:auto`, `scrollbar-gutter:stable`,
 | 1280×380 | 575×342 | 386 / 342 | 407–422, outside the 380px pane, unreachable | none | 391 / 304 | 87 | 347–362, reachable | 16px |
 | 1280×757 | 575×719 | 719 / 719 | 407–422, visible | none | fits | 0 | visible | 16px |
 
-Screenshots: [before](before-brief-1280x380.png) /
-[after](after-brief-1280x380.png). Before the fix the title starts at the pane's
+Screenshots: before /
+after. Before the fix the title starts at the pane's
 left edge (`insetLeft: 0`); after it is 16px in on every surface.
 
 ## Forms
 
 - **Docked** (pane 575×719): measured above.
 - **Fullscreen** (`全屏`, pane 1279×719): body 764/681, `scrollTop` 83,
-  horizontal overflow 0 — [screenshot](after-cases-fullscreen.png).
+  horizontal overflow 0 — screenshot.
 - **Split** (two panes, 639 + 640): the Cases pane still has the shell, body
   764/681, `scrollTop` 83, last card reachable, horizontal overflow 0 —
-  [screenshot](after-cases-split.png).
+  screenshot.
 - **Floating**: not verified. This build exposes no in-app affordance for a
   floating sidebar panel, and a headless session cannot drag a tab out. The
   shell targets the same `.tabBody` host in every pane, so the measured docked,
