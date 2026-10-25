@@ -67,6 +67,8 @@ Create a new capability only when no current owner exists.
 | panel rubric, verdicts, dissent | `expert-panel` |
 | FINAL sections, provenance, present | `decision-brief` |
 | projection, tabs, cases home, locale, brand | `cockpit` |
+| artifact manifest, install/upgrade/uninstall, host compatibility | `distribution` |
+| standalone bootstrap, data root, environment doctor | `deployment` |
 
 `pnpm verify` checks that every directory under `openspec/specs/` has a row
 here: adding a capability without naming it fails the process gate.
