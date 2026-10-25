@@ -83,6 +83,7 @@ the platform default as one branch among several.
 - images outside `snapshots/visual/` and `docs/assets/`;
 - tracked evidence binaries and `*.snapshot.md` under `_backlog/`;
 - absolute home paths in tracked text, including Windows `…:\Users\…`;
+- Markdown links into the gitignored `runs/` or `runtime/` trees (use code text);
 - CRLF in tracked `*.sh`, and a missing/unpinned `.gitattributes`;
 - a missing `engines.node` or `packageManager` in `package.json`;
 - tracked files over 1 MiB (the lockfile is exempt).
