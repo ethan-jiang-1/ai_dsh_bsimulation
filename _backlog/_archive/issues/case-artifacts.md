@@ -1,6 +1,6 @@
 # Issue: case-artifacts — identity / evidence / index / brief 归位
 
-> 立卡: 2026-10-24 | 状态: 推敲中 | 类型: Task
+> 立卡: 2026-10-24 | 状态: 已结 | 类型: Task
 
 ## 问题与期望结果
 
@@ -16,15 +16,15 @@
 - 新增 `case-artifacts` Purpose；`run-protocol` 用 REMOVED + Migration 搬家。
 - 不把 `decision-brief` 去重：FINAL 的交付合同仍归 `decision-brief`；本卡只搬
   run-protocol 里的 case 产物身份/导航/索引部分。
-- 不搬 `legacy-runs` 已有五条，也不碰 `run-protocol-slim` 的混合条款。
+- 不搬 `legacy-runs` 已有的 12 条，也不碰 `run-protocol-slim` 的混合条款。
 
 ## Change map
 
-- change_count: pending
+- change_count: 0
 - changes: none
-- why_this_many: the capability boundary and change set are not decided; this card only scopes the future case-artifacts capability.
-- not_split_because: not applicable until the capability boundary and change set are decided.
-- landing_order: not applicable until the change set is decided.
+- why_this_many: the remaining groups are either already owned (`decision-brief` owns FINAL) or too interleaved with phase/state to move without a 4+ change programme; a split with no observable behavior does not earn four review cycles.
+- not_split_because: not applicable; no change is opened. The resume condition is trigger T-017.
+- landing_order: none.
 
 ## 验收标准
 
@@ -33,3 +33,7 @@
 - `docs/spec-trace.md` 一 requirement 一行；`pnpm openspec:check`、`pnpm test`、
   `pnpm verify` 绿。
 - 不改 `bsim` 行为；现有 navigation / run-record / brief 测试仍通过。
+
+## 落地关联
+
+- change: none (covered by `decision-brief` + `run-protocol`; a 4+ change split with no observable behavior does not earn the review cost; resume per T-017)

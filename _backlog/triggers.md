@@ -24,3 +24,4 @@ normal work; if it cannot be observed, it is not a trigger.
 
 At change archive and phase closeout, scan this table; if a trigger fired,
 create an issue rather than silently expanding scope.
+| T-017 | Split case identity/navigation/index out of `run-protocol` | A second consumer needs the case-artifact contract by name, or one `run-protocol` change has to pass two unrelated reviews | open `case-artifacts` with the mapping table from `_backlog/_archive/issues/case-artifacts.md` | active |

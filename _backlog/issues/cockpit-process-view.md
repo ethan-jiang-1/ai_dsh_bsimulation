@@ -1,5 +1,5 @@
 # Issue: 推演过程 tab — 把 workflow 变成可审计界面
-> 立卡: 2026-10-24 | 状态: 推敲中 | 类型: Feature
+> 立卡: 2026-10-24 | 状态: 已完备 | 类型: Feature
 
 ## 问题与期望结果
 
@@ -41,17 +41,24 @@ intake → framed → basis → simulated → reviewed → candidates → valida
 - 现有 `/bizsim/projection` 只有 5 个 `ran/missing` 和一段文字；没有 process detail，也不需要第二 route。
 - 既没有“实际路径”也没有“分歧/验证/口径”，所以看起来像“一个模型给了一个答案”，而不是“一个受治理的推演”。
 
-## Base note (2026-10-25)
+## Base note (2026-10-25, refreshed after the surface landing)
 
-- Change shape v2 and the run-protocol split: `run-protocol` is 37
-  requirements with no v7/v8/legacy; `legacy-runs` owns 12 compatibility
-  requirements; `run-gates` / `case-artifacts` are still `推敲中`, so this card
-  does not pre-assign their requirements.
-- The `cockpit` spec's **one host projection** is still the base: this card
-  extends `/bizsim/projection` with a read-only `process` detail and adds a tab;
-  it does not add a second `/bizsim/workflow` route, scan `runs/`, or write.
-- The `legacy` fixture means `legacy-runs`; the cockpit's `legacy` UI flag is
-  still `run_schema_version < 9`.
+- `cockpit-surface` and the two BUG fixes have landed. Reuse `CockpitShell`, the
+  token-only `bsim-*` stylesheet (`SURFACE_CSS`), `Tag`/`Section`/`relativeTime`,
+  and D56/D57. Do not add a second style system, a `ui-primitives` require edge,
+  or a vendor UI import: `StateDot` becomes a token dot plus text, and
+  `ui-workflow-run` is a design reference only.
+- `/bizsim/projection` is the one read path and is `Cache-Control: no-store`,
+  polled every 2s by the Brief/Decision store. The process detail must be lazy:
+  `?detail=process` on the same route, fetched only while the process tab is
+  visible or focused, never on the 2s poll.
+- `run-protocol` is 37 requirements; `legacy-runs` owns 12. `run-gates` and
+  `case-artifacts` have not landed; do not block on them. Cite whichever
+  capability owns the gate contract when it lands.
+- `buildProjection(runDir)` is the builder; `runGates`/`phaseGates` live in
+  `src/lib/check.mjs` and are pure (they never write `logs/checks.md`).
+- Snapshot counts elsewhere in this card (e.g. `checks.md` 86) have drifted;
+  W0 derives every count from the bundle at read time, never hardcodes it.
 
 ## 未决问题
 
@@ -132,12 +139,12 @@ intake → framed → basis → simulated → reviewed → candidates → valida
 - changes: `cockpit-process`
 - why_this_many: 1 个 `cockpit` change 承载 one-projection 的 `process` detail + process tab + 验收；不按 UI 小块拆。
 - not_split_because: route、阶段模型、credibility board 共用同一份 projection 数据契约；拆开会让“流程/证据/口径”各自漂移。
-- landing_order: BUG-001 之后；与 `cockpit-surface` 共享 shell/token；在 `run-gates`/`case-artifacts` 落地后只读消费它们的合同，不搬 requirement。
+- landing_order: 现在（BUG-001/002 与 `cockpit-surface` 均已落地）；不等 `run-gates`/`case-artifacts`，gate 展示引用当时的 owner。
 
 ## 落地关联
 
 - change: `cockpit-process` (planned)
-- 队列: 3/5（BUG-001/002 之后，先做 W0–W2）
+- 队列: 1/3（process → run-gates → case-artifacts 收口）
 
 ## 外部参考
 
