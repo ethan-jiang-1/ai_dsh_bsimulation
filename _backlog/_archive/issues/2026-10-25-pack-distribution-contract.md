@@ -1,6 +1,6 @@
 # Issue: pack 分发契约 — 从 dev install 到可交付 artifact
 
-> 立卡: 2026-10-25 | 状态: 已完备 | 类型: Task
+> 立卡: 2026-10-25 | 状态: 已结 | 类型: Task
 
 ## 问题与期望结果
 
@@ -45,4 +45,4 @@
 
 ## 落地关联
 
-- change: pack-distribution (2026-10-25, proposed)
+- change: `pack-distribution` (archived 2026-10-25)

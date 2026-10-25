@@ -109,3 +109,7 @@ the honest limit recorded in [CHARTER §2](../CHARTER.md); do not read the row a
 
 - What the faces mean: [evaluation](evaluation.md)
 - Where the contracts live: [openspec specs](../openspec/specs/run-protocol/spec.md)
+| distribution | The pack manifest declares host compatibility and publish metadata | `tests/checks/framework.test.mjs` :: pack manifest, presets, and skills are complete |
+| distribution | The release artifact is reproducible and data-free | `tests/checks/release-artifact.test.mjs` :: a complete artifact passes the shape check |
+| distribution | A clean profile installs the release artifact | human: the keyless profile smoke is a controlled observation; a model turn is a separate, unrun check |
+| distribution | Installation into an existing profile is explicit | `tests/cli/setup.test.mjs` :: doctor passes a clean setup and fails a conflict or a missing pack |
