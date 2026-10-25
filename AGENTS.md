@@ -12,6 +12,7 @@ Start here; load the next doc only when the task needs it:
 |---|---|
 | every task starts here | this file — layout, commands, rules |
 | you are about to change behavior or accept a change | [CHARTER.md](CHARTER.md) — invariants, owners, detectors |
+| you are publishing, changing presets/skills, or moving data | [docs/guides/67-dsh-pack-conformance.md](docs/guides/67-dsh-pack-conformance.md) — DSH bundle/data-plane rules |
 | a product term is ambiguous, or you are naming an artifact | [CONTEXT-MAP.md](CONTEXT-MAP.md) + [docs/CONTEXT.md](docs/CONTEXT.md) |
 | you need to locate a fact | [docs/00-index.md](docs/00-index.md) |
 | you are about to edit code, tests, or docs | [docs/guides/60-dev-loop.md](docs/guides/60-dev-loop.md) |

@@ -1,0 +1,118 @@
+# 67 — DSH pack conformance: publish, presets, data planes
+
+> Read when: you publish the pack, add a preset/skill/tool, or change where
+> state/data lives. This page is the durable summary; the source study is
+> `_faq_on_digested/24_plugin-publish-and-agent-data-planes` in the DSH FAQ
+> workspace (baseline `dsh-v0.2.1-rc.3`; this repo pins `rc.2`).
+
+## 1. One publishable form
+
+DSH auto-selects exactly one author-side form into a profile: a **bundle** — an
+npm package whose `package.json` declares `dsh.bundle.patch`. A **profile** is
+the user's composition, not something we publish. A **preset** is a row in a
+bundle patch, not an executable or a directory. A **skill** is a read-only
+asset discovered through a provider/root. A **client** is a `dsh.client` module
+mounted by an enabled Host row.
+
+Our pack therefore ships:
+
+- `dsh.bundle.patch` → `cordis.patch.yml` + five `presets/<role>/preset.patch.yml`;
+- Host half → `src/index.js` (HITL answerer, egress guard, cockpit routes);
+- presets → `@deepseek-ai/dsh-agent-preset` rows with complete `plugins` lists;
+- skills → bundled `presets/<role>/skills/` via `bundledSkillDir`;
+- client → `exports["./client"]` + `dsh.client`;
+- display metadata → `icon.svg` + `locale/{en,zh}.json`;
+- read-only run assets → `workspace/` templates/manual.
+
+## 2. Six publish checks
+
+| Check | Hard failure? | Our proof |
+|---|---|---|
+| Entry form (`apply`, no mixed default) | load-time break | `src/index.js` exports `apply`; host row loads it |
+| Patch exists/parses; `dsh.bundle.patch` | install skip/reject | `checks/gates/pack.mjs` + `pnpm pack` |
+| Self-contained entry/client/patch | post-install break | `pack-artifact` + `pack-install` |
+| `engines.dsh` or DSH peers | install/activation reject | `engines.dsh` + pack gate |
+| Declared `Config` validates | row skipped | no `Config` on the Host half; presets are static rows |
+| Display metadata | quality only | `icon.svg` + `locale/*.json` checked by pack gate |
+
+Do not re-derive: `dsh.compatibility` is not read; `agent.cordis.yml` as a
+preset directory is retired; our files are **patch files** named
+`preset.patch.yml`. `pnpm verify` runs the gates; `pnpm run release:smoke`
+runs the keyless install/standalone/uninstall path.
+
+## 3. Data planes (6 + 2)
+
+| Plane | What lives there | Our carrier | Written by |
+|---|---|---|---|
+| D definition | bundle patch, preset rows, Config defaults | `presets/*/preset.patch.yml`, `cordis.patch.yml` | pack author; read-only at runtime |
+| C code | host half, client, CLI | `src/`, `scripts/bsim/`, prebuilt `src/client/client.js` | pack author; replaced on upgrade |
+| W workspace | case files, state, artifacts | `<BSIM_CASES>/<case>/` | `bsim` (single state writer), agents for artifacts |
+| U home | profile, user settings/skills | `$DSH_HOME/profiles/...`, `$DSH_HOME/workspace-documents` | `dsh plugin`, `bsim setup` |
+| S session | event log, projections, preset choice | `$DSH_HOME/sessions/...`; case stores only `session_id` | DSH host |
+| H host state | workspace records, sidecar metadata | profile/workspace documents; `setup.json` is deployment metadata | DSH / `bsim setup` |
+| K cache | rebuildable data | none | — |
+| X credentials | tokens/keys | DSH credential service; pack contains none | user |
+
+Rules we keep:
+
+- **R1 package is not data.** `bsim init` writes the case, not the pack;
+  `pack-install` hashes the pack tree before/after install/setup/uninstall.
+- **R2 one fact, one home.** `state.json` is the case authority; session log is
+  execution evidence; `TRACE.md` is derived.
+- **R3 model-visible ⇒ reconstructable.** We add no session event types.
+- **R6 paths explicit.** `BSIM_CASES`/explicit root; `bin/bsim` resolves
+  `BSIM_PACK`/PATH/repo; no absolute path is written into a case.
+- **R7 experience is not packaged.** Skills/templates are version-bound; user
+  edits belong in project/home skill roots or `AGENTS.md`.
+
+## 4. Deliberate exceptions (do not "fix" without a product decision)
+
+These are documented product-shape choices, not accidental coupling:
+
+1. **`bsim` CLI and `bin`.** It is a domain data/state CLI, not a second agent
+   runtime; it never starts a server or copies DSH. FAQ 24's "no new executable
+   entry" is a quality line we consciously trade for standalone operability.
+2. **Case-local `bin/bsim`.** A generated resolver, not a code copy; a moved
+   case needs `BSIM_PACK`, PATH, or the repo fallback.
+3. **Copied run manual/reference.** Read-only snapshots of the run contract for
+   old/portable cases; `agent_pack` + manual-drift warning prevent them from
+   being treated as current authority.
+4. **`setup.json`.** Deployment metadata under `$DSH_HOME/bizsim/`, not runtime
+   host state; `bsim` is outside the Host service tree, so it cannot use
+   `ctx.storageDomain`.
+5. **Source-mode tarball.** All runtime files are runnable `.js`/`.mjs`; no
+   `lib/` build and no npm publish yet. If npm is approved, add a build first.
+
+## 5. Tests that keep this honest
+
+| Claim | Evidence |
+|---|---|
+| Bundle metadata/patch/icon/locale | `checks/gates/pack.mjs` + `tests/checks/framework.test.mjs` |
+| Tarball contents | `checks/release/artifact.mjs` + `tests/checks/release-artifact.test.mjs` |
+| Clean install + standalone + uninstall + no pack writes | `checks/release/profile-smoke.mjs` + `tests/checks/install-gate.test.mjs` |
+| Preset patch layout / bundled skills | `tests/contracts/presets.test.mjs` + real `skill` turn |
+| Pack identity / mismatch / moved case | `tests/lib/agent-pack.test.mjs`, `portability.test.mjs` |
+| closed vs published | `tests/lib/publish.test.mjs` |
+| case isolation | `tests/lib/isolation.test.mjs` |
+| host effective directory | `tests/lib/host-directory.test.mjs` |
+| setup tarball path | `tests/cli/setup.test.mjs` + install gate |
+
+Live page/model turns are **controlled observations**, not CI gates. `pnpm
+verify` includes `pack-install` (keyless); a real model turn is separate.
+
+## 6. Publishing checklist
+
+- [ ] `pnpm verify` (13 gates) and `pnpm test` green.
+- [ ] `pnpm run release:smoke` green.
+- [ ] `pnpm pack --dry-run` contains icon/locale/preset patches/client/HITL.
+- [ ] `bsim doctor --profile <p>` clean; one-of-two resolved.
+- [ ] `setup --from-tarball` tested when changing install.
+- [ ] README Data/Compatibility still matches the code.
+- [ ] No case data, secrets, or absolute machine paths in the tarball.
+
+## See also
+
+- Authoring: [62-plugin-authoring](62-plugin-authoring.md)
+- Release: [65-release](65-release.md)
+- Standalone: [66-standalone](66-standalone.md)
+- Pack README: [packages/bizsim-pack/README](../../packages/bizsim-pack/README.md)
