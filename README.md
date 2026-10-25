@@ -6,16 +6,18 @@ business decision.
 
 ## Status
 
-> **Status: P1/P2 framework, flow tooling in place.** The host submodule, pack,
-> Lean presets, workspace templates, `bsim` CLI and gates, trace/feedback, a
-> one-command page-turn probe, the read-only cockpit (host projection + client
-> tab), and the OpenSpec bridge (`openspec:check`, `openspec:new`,
-> `openspec:index`, `openspec:audit`, `backlog:status`, `backlog:move`) are in
-> place. Real-model fixture runs have
-> been observed. Open: the Agent Team H1 adjudication (human), a fresh
-> end-to-end BP under the current gates (T-004), a live cockpit screenshot
-> probe on a built Web client, and npm publish. This block is the only status
-> statement; other docs link here.
+> **Status: P1/P2 framework, flow tooling, and distribution closeout in place.**
+> The host submodule, pack, Lean presets, workspace templates, `bsim` CLI and
+> gates, trace/feedback, a one-command page-turn probe, the read-only cockpit
+> (host projection + client tab), and the OpenSpec bridge (`openspec:check`,
+> `openspec:new`, `openspec:index`, `openspec:audit`, `backlog:status`,
+> `backlog:move`) are in place. The pack now has a tarball artifact contract and
+> keyless clean-profile smoke, v10 case identity/relocatable entry/`closed_unpublished`,
+> and standalone `bsim setup`/`doctor` for a copied pack. Real-model fixture runs
+> have been observed. Open: the Agent Team H1 adjudication (human), a fresh
+> end-to-end BP under the current gates (T-004), a live cockpit screenshot probe
+> on a built Web client, a real Web model turn from a standalone profile, and npm
+> publish. This block is the only status statement; other docs link here.
 
 ## What it does
 

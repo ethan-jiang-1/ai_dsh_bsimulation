@@ -23,11 +23,16 @@ terms live in `openspec/config.yaml` and `_backlog/methods/`.
 | 推演轮次 | Iteration | One material cycle in a run | `state.json#iteration` | chat turn |
 | 人类决策 | Human Decision | Business choice or adoption, recorded append-only | `decisions/DECISIONS.md` | agent conclusion |
 | 硬停止 | Hard Stop | A protected invariant is invalid or uncertain | `bsim` status / issue | ordinary uncertainty |
+| 智能体包 | Agent Pack | The installed pack identity (name, version, digest) a v10 case was created with | `state.json#agent_pack` + `RUN_RECORD.md` | plugin, code copy |
+| 未发布关闭 | Closed Unpublished | A closed case whose FINAL has not been published with a present record | `state.json#status` | published, accepted |
+| 发布件 | Release Artifact | The tarball produced from one commit and installed into a profile | `dsh-bizsim-pack-<version>.tgz` | npm only |
+| 独立部署 | Standalone | L2 topology: a copied pack creates its own home/profile and keeps cases outside the pack | `bsim setup` / `bsim doctor` | plugin-as-app |
 
 **Workspace and case.** `runs/` is the **workspace**: a collection and a derived
 index, never a state holder. One business question is one **case**, carried by
-one run bundle directory `runs/<slug>/`; the directory holds the case's complete
-product state. A new question is a new case; a rerun stays in its case (D20,
+one run bundle directory `runs/<slug>/`; the directory holds the case's product
+state. Execution evidence (the DSH session log) stays in the DSH home and is
+not copied into the case (D59). A new question is a new case; a rerun stays in its case (D20,
 D32). Case is the product word; run bundle is the technical carrier. New cases
 use `runs/case-<slug>/`; `_*` stays workspace meta, and legacy names are not
 renamed (D33).
