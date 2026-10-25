@@ -71,7 +71,9 @@ pnpm --dir vendor/dsh install && bash dev/vendor-build.sh
   authorization. See [guides/63-dev-environment.md](docs/guides/63-dev-environment.md).
 - **Portable by default.** Track a file only if a fresh clone needs it to build,
   test, review, or continue the work. `runtime/`, `runs/`, `.dsh/`, `.agents/`,
-  `.pi/`, build output, logs, and observation evidence stay local. See
+  `.pi/`, build output, logs, and observation evidence stay local. Assume a
+  different OS, shell, Chrome path, and no `~/.dsh`; branch on the platform
+  instead of hardcoding one. See
   [guides/64-repo-hygiene.md](docs/guides/64-repo-hygiene.md).
 - **One state writer.** Product state is `runs/<slug>/state.json`, written only by
   `bsim`. The DSH session log is the execution event source, not business state.

@@ -23,7 +23,9 @@ Prerequisites, and why each one bites:
 
 - a built `vendor/dsh/apps/web/dist` — a fresh client build is still blocked
   (`dev/README.md`); the probe reports `composer did not mount` when it is absent;
-- Chrome at the default macOS path, or `--chrome <path>`;
+- Chrome, resolved in this order: `--chrome <path>`, `CHROME_PATH`, `CHROME_BIN`,
+  the platform default (macOS app bundle / `chrome.exe` on PATH / `google-chrome`
+  on Linux). Pass `--chrome` when Chrome is not where the platform puts it;
 - a model the profile can resolve. The openrouter overlay is a fallback: with
   `OPENROUTER_API_KEY` unset the probe warns and the turn relies on the primary
   provider (a green run was observed in exactly that state); without any

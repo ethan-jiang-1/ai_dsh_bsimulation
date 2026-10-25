@@ -1,1 +1,16 @@
+# Normalize text in the repository and check out LF everywhere, so a clone
+# behaves the same on macOS, Linux, and Windows.
 * text=auto eol=lf
+
+# Executables must stay LF on every OS.
+*.sh text eol=lf
+
+# Binary evidence/fixture assets: never text-normalize (kept local unless the
+# hygiene guide says otherwise).
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.zst binary
+*.tgz binary

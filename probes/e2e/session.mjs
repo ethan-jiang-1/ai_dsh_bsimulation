@@ -17,12 +17,25 @@
  * itself, so one command is the whole loop.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { resolveSessionLog, summarizeSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.mjs';
+
+/**
+ * Chrome is an environment fact, not a repo constant: prefer an explicit flag
+ * or env var, then the platform default, then PATH lookup.
+ */
+function defaultChrome() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  if (process.env.CHROME_BIN) return process.env.CHROME_BIN;
+  if (process.platform === 'darwin') return '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  if (process.platform === 'win32') return 'chrome.exe';
+  return 'google-chrome';
+}
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const flag = (name, fallback) => {
@@ -38,7 +51,7 @@ const presetId = flag('--preset-id', 'lead');
 const workspace = flag('--workspace', null);
 const timeoutMs = Number(flag('--timeout-ms', '180000'));
 const out = path.resolve(flag('--out', 'runtime/e2e/turn.png'));
-const chromeBin = flag('--chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
+const chromeBin = flag('--chrome', defaultChrome());
 const profile = flag('--profile', 'bizsim');
 // The repo rule is that dev work never writes the global home. Default to the
 // in-repo home and ignore an inherited DSH_HOME unless it is passed explicitly.
@@ -47,7 +60,7 @@ const dshHome = explicitHome ? path.resolve(explicitHome) : path.join(ROOT, 'run
 if (!explicitHome && process.env.DSH_HOME && path.resolve(process.env.DSH_HOME) !== dshHome) {
   process.stderr.write(`e2e: ignoring inherited DSH_HOME=${process.env.DSH_HOME}; using ${dshHome}\n`);
 }
-if (path.resolve(dshHome) === path.resolve(process.env.HOME ?? '/nonexistent', '.dsh')) {
+if (path.resolve(dshHome) === path.resolve(os.homedir(), '.dsh')) {
   // Built by concatenation so the dev-isolation gate does not read this guard as a use.
   process.stderr.write(`e2e: refusing to run against the global ${['~', '.dsh'].join('/')} home\n`);
   process.exit(2);

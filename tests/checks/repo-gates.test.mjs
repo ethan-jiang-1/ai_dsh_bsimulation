@@ -6,6 +6,7 @@ import path from 'node:path';
 import {
   checkDevIsolation,
   checkDocsLinks,
+  checkHygiene,
   checkHostBoundary,
   checkPack,
   checkProcess,
@@ -169,4 +170,22 @@ test('hygiene gate rejects tracked local data and evidence binaries', () => {
 test('hygiene gate rejects a tracked file over the size budget', () => {
   const errors = hygieneViolations(['_backlog/big.png'], { largeFiles: ['_backlog/big.png'] });
   assert.ok(errors.some((error) => /over 1 MiB/.test(error)));
+});
+
+test('hygiene gate rejects archived data', () => {
+  const errors = hygieneViolations(['docs/export.pdf', 'notes/data.sqlite', 'bundle.zip']);
+  const joined = errors.join('\n');
+  assert.match(joined, /export\.pdf/);
+  assert.match(joined, /data\.sqlite/);
+  assert.match(joined, /bundle\.zip/);
+});
+
+test('hygiene gate requires pinned line endings and a pinned toolchain', () => {
+  const root = tempRoot();
+  write(root, 'AGENTS.md', 'Portable by default\n');
+  write(root, 'docs/guides/64-repo-hygiene.md', '# guide\n');
+  const result = checkHygiene(root);
+  const joined = result.errors.join('\n');
+  assert.match(joined, /gitattributes/);
+  assert.match(joined, /package\.json/);
 });

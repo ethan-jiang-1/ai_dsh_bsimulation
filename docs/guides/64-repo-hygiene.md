@@ -38,7 +38,11 @@ a session id.
    sibling checkout, or a session UUID.
 5. **Do not track generated output.** Anything `pnpm install`, a build, or a
    run produces is local by default.
-6. **Check history, not only the working tree, before a public release.**
+6. **Do not assume one environment.** Open source means macOS, Linux, Windows,
+   different shells, and no `~/.dsh` credentials. Branch on `process.platform`
+   when a default differs; prefer an env var or an explicit flag over a host
+   path; never make one machine's layout the only option.
+7. **Check history, not only the working tree, before a public release.**
    Personal author metadata and deleted-but-committed data remain public:
 
    ```sh
@@ -48,19 +52,51 @@ a session id.
      | awk '$1=="blob" && $2>1048576'
    ```
 
+## Environments are not identical
+
+A clone is not this machine. These are the assumptions that break first, and
+where the repo handles them:
+
+| Assumption | Rule in this repo |
+|---|---|
+| Home directory | never in tracked text; use `os.homedir()`, `<repo>`, env vars |
+| Line endings | `.gitattributes`: `* text=auto eol=lf`, `*.sh text eol=lf`; no CRLF in tracked scripts |
+| Shell | `dev/env.sh` is the POSIX entry; on another shell set `DSH_HOME=<repo>/runtime/harness-home` explicitly. Tracked scripts are portable `bash` |
+| Chrome | `--chrome`, then `CHROME_PATH`/`CHROME_BIN`, then the platform default (see `probes/e2e/README.md`) |
+| DSH home / port | `runtime/harness-home` and a non-3080 port; the dev-isolation gate enforces it |
+| Credentials | environment variables only; `.env*` and `*.credentials.yaml` are ignored |
+| Overlays | `dev/overlays/*.yml` are opt-in dev patches (this host's Seatbelt workaround); never assume they apply elsewhere |
+| Toolchain | `package.json` pins `engines.node` and `packageManager`; `pnpm-lock.yaml` is tracked |
+| Native addons | optional; the build step is documented, the binary is never committed |
+
+If a probe or script needs a host fact, expose it as a flag or env var and keep
+the platform default as one branch among several.
+
 ## Enforcement
 
 `pnpm verify` runs `checks/gates/hygiene.mjs`, which rejects:
 
 - tracked files under local runtime paths (`runtime/`, `runs/`, `.dsh/`,
   `.agents/`, `.pi/`, `node_modules/`, caches);
-- logs, tarballs, `*.tsbuildinfo`, env files, and credentials;
+- logs, tarballs, `*.tsbuildinfo`, archives (`*.zip`, `*.sqlite`, `*.pdf`, …),
+  env files, and credentials;
 - images outside `snapshots/visual/` and `docs/assets/`;
 - tracked evidence binaries and `*.snapshot.md` under `_backlog/`;
-- absolute home paths in tracked text;
+- absolute home paths in tracked text, including Windows `…:\Users\…`;
+- CRLF in tracked `*.sh`, and a missing/unpinned `.gitattributes`;
+- a missing `engines.node` or `packageManager` in `package.json`;
 - tracked files over 1 MiB (the lockfile is exempt).
 
 It warns on a full session id in tracked text.
+
+## The gate is the rule, not memory
+
+When a new local artifact type appears, change its `.gitignore` entry **and** its
+`hygiene` check in the same commit, with a negative test. A rule that lives only
+in a document regresses the next time someone runs `git add -A`; a rule the
+gate cannot express is a review question, not a rule. `pnpm verify` already runs
+in the pre-commit hook, so the feedback arrives before the commit — not in a
+later cleanup pass.
 
 ## Recovering a local file
 

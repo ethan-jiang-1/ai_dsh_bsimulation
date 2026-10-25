@@ -36,6 +36,7 @@ const EVIDENCE_BINARY = [
 
 const IMAGE = /\.(png|jpe?g|webp|gif|pdf|svg)$/;
 const IMAGE_ALLOWED = [/^snapshots\/visual\//, /^docs\/assets\//];
+const BINARY_DATA = /\.(pdf|xlsx?|docx?|pptx?|zip|tar|gz|zst|sqlite|db|bin|dmg|exe)$/;
 
 // Tracked placeholders: the gitignore keeps these so the local directories
 // exist after a clone. They carry no run data.
@@ -47,7 +48,7 @@ const LOCAL_ALLOWED = new Set([
 ]);
 
 const TEXT = /\.(md|mjs|js|ts|json|jsonl|ya?ml|sh|txt)$/;
-const HOME_PATH = /\/Users\/[A-Za-z0-9._-]+\/|\/home\/[A-Za-z0-9._-]+\//;
+const HOME_PATH = /\/Users\/[A-Za-z0-9._-]+\/|\/home\/[A-Za-z0-9._-]+\/|[A-Za-z]:\\Users\\/;
 const SESSION_ID = /session-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/;
 const MAX_TRACKED_BYTES = 1024 * 1024;
 
@@ -73,6 +74,9 @@ export function hygieneViolations(files, { largeFiles = [] } = {}) {
     } else if (IMAGE.test(rel) && !IMAGE_ALLOWED.some((re) => re.test(rel))) {
       errors.push(`${rel}: image outside snapshots/visual or docs/assets must stay local`);
     }
+    if (BINARY_DATA.test(rel)) {
+      errors.push(`${rel}: binary or archived data must stay local`);
+    }
   }
   for (const rel of largeFiles) {
     errors.push(`${rel}: tracked file over 1 MiB; keep bulk data local`);
@@ -88,6 +92,26 @@ export function checkHygiene(root) {
   const agents = path.join(root, 'AGENTS.md');
   if (!exists(agents) || !fs.readFileSync(agents, 'utf8').includes('Portable by default')) {
     errors.push('AGENTS.md missing "Portable by default" rule');
+  }
+  const attrs = path.join(root, '.gitattributes');
+  if (!exists(attrs)) {
+    errors.push('missing .gitattributes (line endings must be pinned)');
+  } else {
+    const text = fs.readFileSync(attrs, 'utf8');
+    if (!text.includes('text=auto')) errors.push('.gitattributes must set text=auto');
+    if (!text.includes('*.sh text eol=lf')) errors.push('.gitattributes must pin *.sh to LF');
+  }
+  const pkgFile = path.join(root, 'package.json');
+  if (!exists(pkgFile)) {
+    errors.push('missing package.json');
+  } else {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(pkgFile, 'utf8'));
+      if (!pkg.engines?.node) errors.push('package.json missing engines.node');
+      if (!pkg.packageManager) errors.push('package.json missing packageManager');
+    } catch {
+      errors.push('package.json is not valid JSON');
+    }
   }
 
   if (!exists(path.join(root, '.git'))) {
@@ -126,6 +150,9 @@ export function checkHygiene(root) {
     if (homeLine >= 0) errors.push(`${rel}:${homeLine + 1}: absolute home path in tracked text`);
     const sessionLine = lines.findIndex((line) => SESSION_ID.test(line));
     if (sessionLine >= 0) warnings.push(`${rel}:${sessionLine + 1}: session id in tracked text (use a placeholder)`);
+    if (rel.endsWith('.sh') && text.includes('\r')) {
+      errors.push(`${rel}: CRLF line endings; .gitattributes must keep scripts LF`);
+    }
   }
 
   return { ok: errors.length === 0, errors, warnings };

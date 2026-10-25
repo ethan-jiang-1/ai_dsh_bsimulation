@@ -1,0 +1,5 @@
+# Canonical identity for this repository.
+# Keep history readable even if a machine has a different user.name/user.email.
+ethan1 <ethan1.jiang@gmail.com> ethanmac <ethanmac@mac.com>
+ethan1 <ethan1.jiang@gmail.com> <ethanmac@mac.com>
+ethan1 <ethan1.jiang@gmail.com> ethan jiang <ethan1.jiang@gmail.com>
