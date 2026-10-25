@@ -5,9 +5,9 @@
  *   node checks/backlog/move.mjs <card-id> --status <state> [--change <id>]... [--archive]
  *
  * Examples:
- *   pnpm backlog:move bridge-repair --status 已完备
- *   pnpm backlog:move bridge-repair --status 已结 --change bridge-closeout --archive
- *   pnpm backlog:move run-protocol-slim --status 已结 --change state --change gates --change brief --archive
+ *   pnpm backlog:move 2026-10-25-bridge-repair --status 已完备
+ *   pnpm backlog:move 2026-10-25-bridge-repair --status 已结 --change bridge-closeout --archive
+ *   pnpm backlog:move 2026-10-24-run-protocol-slim --status 已结 --change state --change gates --change brief --archive
  *
  * The id is the filename stem, so the same command works before and after a
  * move. A change id resolves in `openspec/changes/<id>` or in

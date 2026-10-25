@@ -29,10 +29,10 @@ decision lives in a change `design.md` or `docs/decisions.md`.
 ## Active evidence
 
 - [Cockpit v1 evidence](evidence/2026-10-23-cockpit-v1/README.md) — consumer: [Cockpit v2 issue](../_archive/issues/2026-10-23-cockpit-v2-decision-surface.md).
-- [Cockpit shell live check](evidence/2026-10-25-cockpit-shell/README.md) — consumer: [BUG-001](../_archive/bugs/cockpit-tab-body-loses-content.md).
-- [Cases tab title live check](evidence/2026-10-25-cases-tab-title/README.md) — consumer: [BUG-002](../_archive/bugs/cockpit-cases-title-not-localized.md).
-- [Cockpit surface live check](evidence/2026-10-25-cockpit-surface/README.md) — consumer: [cockpit-surface issue](../_archive/issues/cockpit-surface-visual-system.md).
-- [Run provenance live check](evidence/2026-10-25-cockpit-process/README.md) — consumer: [cockpit-process-view](../_archive/issues/cockpit-process-view.md).
+- [Cockpit shell live check](evidence/2026-10-25-cockpit-shell/README.md) — consumer: [BUG-001](../_archive/bugs/2026-10-24-cockpit-tab-body-loses-content.md).
+- [Cases tab title live check](evidence/2026-10-25-cases-tab-title/README.md) — consumer: [BUG-002](../_archive/bugs/2026-10-24-cockpit-cases-title-not-localized.md).
+- [Cockpit surface live check](evidence/2026-10-25-cockpit-surface/README.md) — consumer: [cockpit-surface issue](../_archive/issues/2026-10-24-cockpit-surface-visual-system.md).
+- [Run provenance live check](evidence/2026-10-25-cockpit-process/README.md) — consumer: [cockpit-process-view](../_archive/issues/2026-10-24-cockpit-process-view.md).
 
 ## Active reviews
 

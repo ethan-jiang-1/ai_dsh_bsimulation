@@ -9,7 +9,7 @@ intent: Live zh/en evidence that the Cases tab chip and guide capsule come from 
 # Cases tab title live check — 2026-10-25
 
 Evidence for
-[BUG-002](../../../_archive/bugs/cockpit-cases-title-not-localized.md), a 0-change
+[BUG-002](../../../_archive/bugs/2026-10-24-cockpit-cases-title-not-localized.md), a 0-change
 implementation fix in `packages/bizsim-pack/src/client/client.js`. No spec delta,
 no new dictionary key.
 

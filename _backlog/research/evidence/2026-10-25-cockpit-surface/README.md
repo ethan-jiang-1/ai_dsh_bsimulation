@@ -9,7 +9,7 @@ intent: Live evidence for the token-only cockpit surface, ask options, chip mark
 # Cockpit surface live check — 2026-10-25
 
 Evidence for the `cockpit-surface` change (issue
-`cockpit-surface-visual-system`, carried card `cockpit-ask-options`). No vendor
+`2026-10-24-cockpit-surface-visual-system`, carried card `2026-10-24-cockpit-ask-options`). No vendor
 edit, no run-bundle change, no write path.
 
 ## Environment

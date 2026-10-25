@@ -8,7 +8,7 @@ intent: Live evidence for the bounded process document and the read-only process
 
 # Run provenance live check — 2026-10-25
 
-Evidence for the `cockpit-process` change (issue `cockpit-process-view`). The
+Evidence for the `cockpit-process` change (issue `2026-10-24-cockpit-process-view`). The
 document is read-only and lazy; the tab reuses the landed shell and tokens.
 
 ## Environment
