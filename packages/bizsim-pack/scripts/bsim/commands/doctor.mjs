@@ -82,6 +82,9 @@ export const doctor = {
     const bin = path.join(profileDir(home, profile), 'node_modules', '.bin', 'bsim');
     add('pack-bin', fs.existsSync(bin), bin);
 
+    const workspaceDocuments = setup?.workspaceDocuments ?? path.join(home, 'workspace-documents');
+    add('workspace-documents', writable(workspaceDocuments), workspaceDocuments);
+
     const casesRoot = setup?.casesRoot ?? process.env.BSIM_CASES ?? path.join(home, 'cases');
     add('cases-root', writable(casesRoot), casesRoot);
     if (setup?.casesRoot && process.env.BSIM_CASES && path.resolve(setup.casesRoot) !== path.resolve(process.env.BSIM_CASES)) {

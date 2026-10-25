@@ -14,17 +14,30 @@ Five independent faces. **A green face never compensates for a red one. A keyles
 
 ## Distribution observations (2026-10-25)
 
-- Keyless clean-profile smoke: `pnpm run release:smoke` PASS (temporary
+- **Keyless release smoke**: `pnpm run release:smoke` PASS (temporary
   `DSH_HOME`, `web` profile, current tarball, five BizSim rows).
-- Standalone setup + doctor: a copied pack with a temporary home created a
-  `web` profile, installed itself, wrote `setup.json`, and `bsim doctor`
-  passed (home, dsh, profile, pack, one-of-two, pack bin, case root; port
-  skipped).
-- Uninstall: after `DSH_HOME=<profile-home> dsh plugin --profile bizsim remove dsh-bizsim-pack`, the
-  profile bundle list no longer named the pack and a case under the external
-  data root still loaded with `bsim status`.
-- Not run: a real Web model turn from either profile; provider credentials
-  are deployment-specific.
+- **Real Web page turn, standalone copied pack**: a copied pack installed with
+  `bsim setup` opened a case (`case-live`) in the Web UI; the page showed
+  `BizSim Lead`, the session cwd exactly matched the case, the last assistant
+  text carried `BIZSIM-WEB-OK`, and the screenshot is local evidence under
+  `runtime/live-closeout-20261025/e2e.png`.
+- **Real Web page turn, fresh setup first-use workspace**: a second setup home
+  opened DSH's default workspace under `<home>/workspace-documents`, not OS
+  Documents; the answer was `BIZSIM-DEFAULT-HOME-OK` and the session cwd
+  matched that default path.
+- **Real RPC model turns**: a tarball-installed profile ran `./bin/bsim status`
+  in a v10 case and returned `BIZSIM-TARBALL-CASE-OK`; a moved case copied
+  outside its original data root ran `./bin/bsim status .` with `BSIM_PACK` and
+  returned `BIZSIM-MOVED-OK`; the Lead preset and cwd were read from the
+  product session log in both.
+- **Mismatch and lifecycle**: a dirty copied pack produced a status warning,
+  `check --gate pack` FAIL, and `advance` exit 2 with phase unchanged. Remove
+  then reinstall of the pack left the case and `bsim status` working; the
+  PATH-only wrapper resolved `bsim` after the source pack was moved away.
+- **Not run**: clicking the workspace control to open a case in the page (the
+  case-selection step is explicit and documented), and a full H0-to-closed BP
+  run under the current gates.
+
 
 ## Four inequalities
 

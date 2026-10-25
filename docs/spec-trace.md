@@ -120,3 +120,4 @@ the honest limit recorded in [CHARTER §2](../CHARTER.md); do not read the row a
 | deployment | Setup creates an isolated home and web profile | `tests/cli/setup.test.mjs` :: setup creates an isolated home, web profile, data root, and setup.json |
 | deployment | Doctor reports environment readiness | `tests/cli/setup.test.mjs` :: doctor passes a clean setup and fails a conflict or a missing pack |
 | deployment | Case data stays outside the pack | `tests/lib/portability.test.mjs` :: BSIM_CASES resolves the list root |
+| deployment | Setup confines the first-use workspace to the standalone home | `tests/cli/setup.test.mjs` :: setup creates an isolated home, web profile, data root, and setup.json |

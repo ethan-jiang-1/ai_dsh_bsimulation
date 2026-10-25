@@ -58,10 +58,11 @@ export PATH="$DSH_HOME/profiles/bizsim/node_modules/.bin:$PATH"
 dsh --profile bizsim --port 3132 --no-open
 ```
 
-`bsim setup` creates a `web` profile, installs the pack, and writes
+`bsim setup` creates a `web` profile, installs the pack, confines DSH's
+first-use workspace to `$DSH_HOME/workspace-documents`, and writes
 `$DSH_HOME/bizsim/setup.json`. It never starts a server and never puts case data
 inside the pack. `bsim doctor` checks the home, profile, one-of-two, pack
-version, case root, and port. See
+version, workspace-documents, case root, and port. See
 [66-standalone](../../docs/guides/66-standalone.md).
 
 ## Role roster

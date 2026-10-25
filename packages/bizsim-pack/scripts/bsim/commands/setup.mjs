@@ -23,6 +23,30 @@ function numberFlag(flags, name, fallback) {
   return value;
 }
 
+
+function documentsDirectoryOf(patch) {
+  const match = patch.match(/^\s*documentsDirectory:\s*(.+?)\s*$/m);
+  if (!match) return null;
+  const raw = match[1].replace(/\s+#.*$/, '').trim();
+  return raw.replace(/^['"]|['"]$/g, '');
+}
+
+/** Confine DSH's first-use workspace to this home, unless the user set a row. */
+function ensureWorkspaceDocuments(home, profile) {
+  const docs = path.join(home, 'workspace-documents');
+  fs.mkdirSync(docs, { recursive: true });
+  const patchFile = path.join(profileDir(home, profile), 'cordis.patch.yml');
+  let patch = fs.existsSync(patchFile) ? fs.readFileSync(patchFile, 'utf8') : '';
+  if (/^- id:\s*workspace-controller\b/m.test(patch)) {
+    const configured = documentsDirectoryOf(patch);
+    return { path: configured ? path.resolve(configured) : docs, added: false, configured: Boolean(configured) };
+  }
+  patch = patch.replace(/^\s*\[\]\s*$/m, '');
+  patch = `${patch.trimEnd()}\n\n- id: workspace-controller\n  name: '@deepseek-ai/dsh-api-workspace-controller'\n  config:\n    documentsDirectory: ${JSON.stringify(docs)}\n`;
+  fs.mkdirSync(path.dirname(patchFile), { recursive: true });
+  fs.writeFileSync(patchFile, patch, 'utf8');
+  return { path: docs, added: true, configured: true };
+}
 function ensureWebProfile(invocation, home, profile, env) {
   const manifestFile = path.join(profileDir(home, profile), 'package.json');
   if (!fs.existsSync(manifestFile)) {
@@ -62,6 +86,7 @@ export const setup = {
     runDsh(invocation, ['plugin', '--profile', profile, 'add', spec], { env });
     const installed = path.join(profileDir(home, profile), 'node_modules', 'dsh-bizsim-pack', 'package.json');
     if (!fs.existsSync(installed)) throw new Error(`install finished but ${installed} is missing`);
+    const workspaceDocuments = ensureWorkspaceDocuments(home, profile).path;
     const binDir = path.join(profileDir(home, profile), 'node_modules', '.bin');
 
     const record = {
@@ -74,6 +99,7 @@ export const setup = {
       pack: pack.identity,
       dsh: invocation.file,
       binDir,
+      workspaceDocuments,
       installedAt: new Date().toISOString(),
       allowGlobal: flags['allow-global'] === true,
     };
@@ -93,6 +119,7 @@ export const setup = {
       `export DSH_HOME=${home}`,
       `export BSIM_CASES=${data}`,
       `export PATH=${binDir}:$PATH`,
+      `workspace documents: ${workspaceDocuments}`,
       `${invocation.file} --profile ${profile} --port ${port} --no-open`,
       `bsim init ${data}/case-<slug> --bp <bp> --type quick_review`,
       `bsim doctor --home ${home} --profile ${profile}`,

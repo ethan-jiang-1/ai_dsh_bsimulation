@@ -31,10 +31,12 @@ node scripts/bsim/cli.mjs setup \
 
 1. refuses the global DSH home unless `--allow-global` is explicit;
 2. refuses a home or case root inside the pack;
-3. creates the home and case root;
+3. creates the home, case root, and `<home>/workspace-documents`;
 4. initializes a `web` profile if it does not exist;
 5. installs the pack with `file:` (a profile-owned copy) unless `--link`;
-6. writes `<home>/bizsim/setup.json` and prints the start command.
+6. adds a `workspace-controller` row confining DSH's first-use workspace to
+   `<home>/workspace-documents` (unless you already set that row);
+7. writes `<home>/bizsim/setup.json` and prints the start command.
 
 It does not start a server, bind a port, copy credentials, or write the pack.
 
@@ -60,8 +62,11 @@ cd "$BSIM_CASES/case-<slug>"
 ./bin/bsim status .
 ```
 
-Open that directory as a DSH workspace in the Web UI. A case is the directory;
-`BSIM_CASES` is only the default root for `bsim list`/`index`.
+A fresh profile's first page opens DSH's default workspace under
+`<home>/workspace-documents/deepseek-harness/default-workspace`, not the case.
+Use the page's `选择工作区`/`Choose workspace` control to add the case directory.
+A case is the directory; `BSIM_CASES` is only the default root for `bsim
+list`/`index`.
 
 ## Limits
 

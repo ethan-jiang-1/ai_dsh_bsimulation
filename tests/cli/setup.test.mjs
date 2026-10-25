@@ -60,10 +60,15 @@ test('setup creates an isolated home, web profile, data root, and setup.json', (
   const setup = JSON.parse(fs.readFileSync(path.join(home, 'bizsim/setup.json'), 'utf8'));
   assert.equal(setup.profile, 'bizsim');
   assert.equal(setup.casesRoot, data);
+  assert.equal(setup.workspaceDocuments, path.join(home, 'workspace-documents'));
   assert.match(setup.pack.digest, /^[a-f0-9]{64}$/);
   assert.equal(fs.existsSync(data), true);
   const manifest = JSON.parse(fs.readFileSync(path.join(home, 'profiles/bizsim/package.json'), 'utf8'));
   assert.ok(manifest.dsh.profile.bundles.includes('dsh-bizsim-pack'));
+  const patch = fs.readFileSync(path.join(home, 'profiles/bizsim/cordis.patch.yml'), 'utf8');
+  assert.match(patch, /id: workspace-controller/);
+  assert.match(patch, /documentsDirectory: "[^"]*workspace-documents"/);
+  assert.equal(fs.existsSync(path.join(home, 'workspace-documents')), true);
 });
 
 test('setup refuses the global home and a data root inside the pack', () => {
@@ -83,6 +88,7 @@ test('doctor passes a clean setup and fails a conflict or a missing pack', () =>
   const clean = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
   assert.equal(clean.status, 0, clean.stdout + clean.stderr);
   assert.match(clean.stdout, /doctor: PASS/);
+  assert.match(clean.stdout, /PASS workspace-documents/);
 
   const manifestFile = path.join(home, 'profiles/bizsim/package.json');
   const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
@@ -112,4 +118,22 @@ test('setup defaults the case root outside the pack and refuses a missing dsh', 
   const missing = bsim(['setup', '--home', path.join(root, 'other'), '--dsh', path.join(root, 'nope')]);
   assert.equal(missing.status, 2);
   assert.match(missing.stderr, /dsh not found/);
+});
+
+
+test('setup does not override an existing workspace-controller row', () => {
+  const { root, dsh } = temp();
+  const home = path.join(root, 'home');
+  assert.equal(bsim(['setup', '--home', home, '--dsh', dsh]).status, 0);
+  const patchFile = path.join(home, 'profiles/bizsim/cordis.patch.yml');
+  const custom = path.join(root, 'custom-documents');
+  fs.mkdirSync(custom, { recursive: true });
+  const original = fs.readFileSync(patchFile, 'utf8');
+  fs.writeFileSync(patchFile, original.replace(/documentsDirectory: .*/, `documentsDirectory: ${JSON.stringify(custom)}`));
+  const again = bsim(['setup', '--home', home, '--dsh', dsh, '--json']);
+  assert.equal(again.status, 0, again.stderr);
+  const setup = JSON.parse(fs.readFileSync(path.join(home, 'bizsim/setup.json'), 'utf8'));
+  assert.equal(setup.workspaceDocuments, custom);
+  const patch = fs.readFileSync(patchFile, 'utf8');
+  assert.equal((patch.match(/id: workspace-controller/g) ?? []).length, 1);
 });
