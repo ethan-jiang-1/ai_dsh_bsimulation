@@ -521,8 +521,8 @@ pre-decision snapshot.
 - Projection: [`src/cockpit/projection.mjs`](../../../packages/bizsim-pack/src/cockpit/projection.mjs)
 - Client: [`src/client/client.js`](../../../packages/bizsim-pack/src/client/client.js)
 - Design: [`docs/design/40-cockpit.md`](../../../docs/design/40-cockpit.md)
-- Golden artifact: [`runs/sample-1/deliverables/FINAL.md`](../../../runs/sample-1/deliverables/FINAL.md)
-- Thin fixture: [`runs/sample-3`](../../../runs/sample-3)
+- Golden artifact: `runs/sample-1/deliverables/FINAL.md` (local run data)
+- Thin fixture: `runs/sample-3` (local run data)
 - Lead skills: [`synthesize`](../../../packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md),
   [`deliver`](../../../packages/bizsim-pack/presets/lead/skills/deliver/SKILL.md),
   [`intake`](../../../packages/bizsim-pack/presets/lead/skills/intake/SKILL.md)

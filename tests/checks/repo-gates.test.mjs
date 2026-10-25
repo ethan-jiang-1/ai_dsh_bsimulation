@@ -14,6 +14,7 @@ import {
   checkVendor,
   checkWorkspace,
   hygieneViolations,
+  localMarkdownLinks,
 } from '../../checks/gates/index.mjs';
 
 function tempRoot() {
@@ -188,4 +189,13 @@ test('hygiene gate requires pinned line endings and a pinned toolchain', () => {
   const joined = result.errors.join('\n');
   assert.match(joined, /gitattributes/);
   assert.match(joined, /package\.json/);
+});
+
+test('hygiene gate finds links into local run data', () => {
+  assert.deepEqual(
+    localMarkdownLinks('_backlog/review.md', '[FINAL](../runs/case-a/deliverables/FINAL.md)'),
+    ['runs/case-a/deliverables/FINAL.md'],
+  );
+  assert.deepEqual(localMarkdownLinks('docs/a.md', '[README](../README.md)'), []);
+  assert.deepEqual(localMarkdownLinks('docs/a.md', '[web](https://example.com/runs/x)'), []);
 });

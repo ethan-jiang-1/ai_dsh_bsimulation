@@ -2,7 +2,7 @@ import { repoRoot } from './lib.mjs';
 import { checkDevIsolation } from './dev-isolation.mjs';
 import { checkDocsLinks } from './docs-links.mjs';
 import { checkHostBoundary } from './host-boundary.mjs';
-import { checkHygiene, hygieneViolations } from './hygiene.mjs';
+import { checkHygiene, hygieneViolations, localMarkdownLinks } from './hygiene.mjs';
 import { checkOpenSpec } from './openspec.mjs';
 import { checkPack } from './pack.mjs';
 import { checkProcess } from './process.mjs';
@@ -23,6 +23,7 @@ export {
   checkHygiene,
   checkOpenSpec,
   hygieneViolations,
+  localMarkdownLinks,
 };
 
 export function runAllGates(root = repoRoot()) {

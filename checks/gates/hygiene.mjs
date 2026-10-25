@@ -84,6 +84,24 @@ export function hygieneViolations(files, { largeFiles = [] } = {}) {
   return errors;
 }
 
+/**
+ * Markdown links whose resolved target lives in the gitignored run/data
+ * directories. They render as broken links on a fresh clone, so local paths
+ * must be code text, not links.
+ */
+export function localMarkdownLinks(rel, text) {
+  const out = [];
+  const re = /\]\(([^)]+)\)/g;
+  let match;
+  while ((match = re.exec(text))) {
+    const target = match[1].split('#')[0];
+    if (!target || /^(https?:|mailto:)/.test(target) || target.includes('{{')) continue;
+    const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(rel), target));
+    if (/^(runs|runtime)\//.test(resolved)) out.push(resolved);
+  }
+  return out;
+}
+
 export function checkHygiene(root) {
   const errors = [];
   const warnings = [];
@@ -152,6 +170,11 @@ export function checkHygiene(root) {
     if (sessionLine >= 0) warnings.push(`${rel}:${sessionLine + 1}: session id in tracked text (use a placeholder)`);
     if (rel.endsWith('.sh') && text.includes('\r')) {
       errors.push(`${rel}: CRLF line endings; .gitattributes must keep scripts LF`);
+    }
+    if (rel.endsWith('.md')) {
+      for (const target of localMarkdownLinks(rel, text)) {
+        errors.push(`${rel}: link into local ${target.split('/')[0]}/ data (use code text)`);
+      }
     }
   }
 
