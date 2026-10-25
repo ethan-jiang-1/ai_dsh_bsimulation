@@ -83,7 +83,9 @@ export const doctor = {
     add('pack-bin', fs.existsSync(bin), bin);
 
     const workspaceDocuments = setup?.workspaceDocuments ?? path.join(home, 'workspace-documents');
-    add('workspace-documents', writable(workspaceDocuments), workspaceDocuments);
+    // A recorded setup owns this as an error; a manual profile only gets a
+    // warning so the distribution doctor does not fail an existing profile.
+    add('workspace-documents', fs.existsSync(workspaceDocuments) && writable(workspaceDocuments), workspaceDocuments, setup?.workspaceDocuments ? 'error' : 'warning');
 
     const casesRoot = setup?.casesRoot ?? process.env.BSIM_CASES ?? path.join(home, 'cases');
     add('cases-root', writable(casesRoot), casesRoot);

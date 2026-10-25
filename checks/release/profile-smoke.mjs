@@ -23,13 +23,61 @@ function run(file, args, env = {}, cwd = root) {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     timeout: 300000,
-    env: { ...process.env, ...env },
+    env: { ...process.env, NODE_V8_COVERAGE: '', ...env },
   });
 }
 
 function dsh(args, env) {
   if (process.env.DSH_BIN) return run(process.env.DSH_BIN, args, env);
   return run(process.execPath, ['--import', 'tsx/esm', path.join(root, 'vendor/dsh/apps/cli/src/bin.ts'), ...args], env);
+}
+
+function assertRows(config, label) {
+  const required = ['preset-lead', 'preset-analyst', 'agent-team', 'tool-agent-team', 'bizsim-hitl-answerer'];
+  const missing = required.filter((row) => !config.includes(`id: ${row}`) && !config.includes(`id: '${row}'`));
+  if (missing.length > 0) throw new Error(`${label} is missing: ${missing.join(', ')}`);
+  return required.length;
+}
+
+function standaloneSmoke() {
+  const standaloneHome = path.join(tmp, 'standalone-home');
+  const standaloneCases = path.join(tmp, 'standalone-cases');
+  const wrapper = path.join(tmp, 'dsh.mjs');
+  const cli = path.join(root, 'vendor/dsh/apps/cli/src/bin.ts');
+  fs.writeFileSync(wrapper, `#!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
+const result = spawnSync(process.execPath, ['--import', 'tsx/esm', ${JSON.stringify(cli)}, ...process.argv.slice(2)], { stdio: 'inherit' });
+process.exit(result.status ?? 1);
+`, 'utf8');
+  const setup = JSON.parse(run(process.execPath, [
+    path.join(pack, 'scripts/bsim/cli.mjs'), 'setup',
+    '--home', standaloneHome,
+    '--data', standaloneCases,
+    '--dsh', wrapper,
+    '--json',
+  ], {}, root));
+  if (setup.workspaceDocuments !== path.join(standaloneHome, 'workspace-documents')) {
+    throw new Error(`setup workspaceDocuments is ${setup.workspaceDocuments}`);
+  }
+  if (!fs.existsSync(setup.workspaceDocuments)) throw new Error('setup did not create workspace-documents');
+  const patch = fs.readFileSync(path.join(standaloneHome, 'profiles/bizsim/cordis.patch.yml'), 'utf8');
+  if (!/id: workspace-controller/.test(patch) || !/documentsDirectory:/.test(patch)) {
+    throw new Error('setup did not write the workspace-controller row');
+  }
+  const installed = path.join(standaloneHome, 'profiles/bizsim/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs');
+  run(process.execPath, [installed, 'doctor', '--home', standaloneHome, '--profile', 'bizsim', '--dsh', wrapper, '--no-port'], {}, root);
+  const config = dsh(['--profile', 'bizsim', '--dump-config'], { DSH_HOME: standaloneHome });
+  const rows = assertRows(config, 'standalone profile');
+
+  const caseDir = path.join(standaloneCases, 'case-smoke');
+  run(process.execPath, [installed, 'init', caseDir, '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review'], {}, root);
+  dsh(['plugin', '--profile', 'bizsim', 'remove', 'dsh-bizsim-pack'], { DSH_HOME: standaloneHome });
+  const after = JSON.parse(fs.readFileSync(path.join(standaloneHome, 'profiles/bizsim/package.json'), 'utf8'));
+  if ((after?.dsh?.profile?.bundles ?? []).includes('dsh-bizsim-pack')) throw new Error('uninstall left the pack bundle selected');
+  if (!fs.existsSync(path.join(caseDir, 'state.json'))) throw new Error('uninstall removed the case');
+  const status = run(process.execPath, [path.join(pack, 'scripts/bsim/cli.mjs'), 'status', caseDir], { BSIM_PACK: pack }, root);
+  if (!status.includes('case-smoke')) throw new Error('case is not readable after uninstall');
+  process.stdout.write(`standalone smoke: PASS (${rows} rows, uninstall kept case, home=${standaloneHome})\n`);
 }
 
 try {
@@ -40,10 +88,9 @@ try {
   dsh(['--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], env);
   dsh(['plugin', '--profile', 'bizsim', 'add', `file:${tarball}`], env);
   const config = dsh(['--profile', 'bizsim', '--dump-config'], env);
-  const required = ['preset-lead', 'preset-analyst', 'agent-team', 'tool-agent-team', 'bizsim-hitl-answerer'];
-  const missing = required.filter((row) => !config.includes(`id: ${row}`) && !config.includes(`id: '${row}'`));
-  if (missing.length > 0) throw new Error(`composed profile is missing: ${missing.join(', ')}`);
-  process.stdout.write(`profile smoke: PASS (${required.length} rows, home=${home})\n`);
+  const rows = assertRows(config, 'tarball profile');
+  process.stdout.write(`profile smoke: PASS (${rows} rows, home=${home})\n`);
+  standaloneSmoke();
 } finally {
   if (!keep) fs.rmSync(tmp, { recursive: true, force: true });
   else process.stdout.write(`profile smoke: kept ${tmp}\n`);

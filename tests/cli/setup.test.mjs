@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import net from 'node:net';
 import { bsim, ROOT } from '../helpers/run.mjs';
 
 const PACK = path.join(ROOT, 'packages/bizsim-pack');
@@ -12,6 +13,7 @@ function fakeDsh(root) {
   fs.writeFileSync(file, `#!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import net from 'node:net';
 const args = process.argv.slice(2);
 const home = process.env.DSH_HOME;
 if (args.includes('--version')) { process.stdout.write('0.2.1-rc.2\\n'); process.exit(0); }
@@ -136,4 +138,37 @@ test('setup does not override an existing workspace-controller row', () => {
   assert.equal(setup.workspaceDocuments, custom);
   const patch = fs.readFileSync(patchFile, 'utf8');
   assert.equal((patch.match(/id: workspace-controller/g) ?? []).length, 1);
+});
+
+
+test('doctor fails when the configured port is in use', async () => {
+  const { root, dsh } = temp();
+  const home = path.join(root, 'home');
+  assert.equal(bsim(['setup', '--home', home, '--dsh', dsh, '--json']).status, 0);
+  const server = net.createServer();
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const port = server.address().port;
+  try {
+    const result = bsim(['doctor', '--home', home, '--dsh', dsh, '--profile', 'bizsim', '--port', String(port)]);
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /FAIL port/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+
+test('doctor warns, not fails, when a manual profile has no recorded workspace documents', () => {
+  const { root, dsh } = temp();
+  const home = path.join(root, 'home');
+  assert.equal(bsim(['setup', '--home', home, '--dsh', dsh]).status, 0);
+  fs.rmSync(path.join(home, 'bizsim/setup.json'));
+  fs.rmSync(path.join(home, 'workspace-documents'), { recursive: true, force: true });
+  const result = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /WARN workspace-documents/);
+  assert.match(result.stdout, /doctor: PASS/);
 });

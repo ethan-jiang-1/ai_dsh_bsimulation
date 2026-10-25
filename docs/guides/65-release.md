@@ -24,8 +24,9 @@ version.
 - The manifest declares `engines.dsh: ">=0.2.1-rc.2 <0.3.0"`, `license`,
   `repository`, and a `bin` entry. `dsh.compatibility.dshReleases` is gone: DSH
   reads `engines.dsh` (or dsh peer ranges), not that field.
-- `pnpm verify` includes the `pack-artifact` gate; `pnpm run release:smoke`
-  installs a fresh tarball into a temporary clean profile.
+- `pnpm verify` includes the `pack-artifact` and `pack-install` gates;
+  `pack-install` runs the same script as `pnpm run release:smoke` and also
+  exercises `bsim setup`/`doctor` in a second temporary home.
 
 ## Cutting a release
 
@@ -47,7 +48,8 @@ pnpm --dir packages/bizsim-pack pack
 
 The `pack-artifact` gate runs `pnpm pack --dry-run --json` and rejects a missing
 client/cockpit/HITL, a case/runtime path, a nested tarball, a stale filename, or
-an undeclared top-level file. The clean-profile smoke installs the real tarball:
+an undeclared top-level file. `pack-install` / the clean-profile smoke installs
+the real tarball and then runs the standalone setup path:
 
 ```sh
 pnpm run release:smoke

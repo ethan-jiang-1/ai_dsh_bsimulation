@@ -35,6 +35,12 @@ test('a moved case runs with BSIM_PACK and names a bad one', () => {
   });
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(ok.stdout, /"run_id": "run"/);
+  const check = bsim(['check', moved, '--gate', 'pack'], { BSIM_PACK: PACK });
+  assert.equal(check.status, 0, check.stderr);
+  assert.match(check.stdout, /PASS pack/);
+  const list = bsim(['list', path.dirname(moved)], { BSIM_PACK: PACK });
+  assert.equal(list.status, 0, list.stderr);
+  assert.match(list.stdout, /case-x/);
   const bad = spawnSync('sh', [path.join(moved, 'bin/bsim'), 'status', moved], {
     encoding: 'utf8',
     env: { ...process.env, BSIM_PACK: '/no/such/pack' },

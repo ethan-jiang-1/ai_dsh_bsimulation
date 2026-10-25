@@ -6,6 +6,7 @@ import { checkHygiene, hygieneViolations, localMarkdownLinks } from './hygiene.m
 import { checkOpenSpec } from './openspec.mjs';
 import { checkPack } from './pack.mjs';
 import { checkPackArtifact } from '../release/artifact.mjs';
+import { checkPackInstall } from '../release/install.mjs';
 import { checkProcess } from './process.mjs';
 import { checkRelease, releaseViolations } from './release.mjs';
 import { checkRoot } from './root.mjs';
@@ -18,6 +19,7 @@ export {
   checkVendor,
   checkPack,
   checkPackArtifact,
+  checkPackInstall,
   checkWorkspace,
   checkProcess,
   checkDevIsolation,
@@ -37,6 +39,7 @@ export function runAllGates(root = repoRoot()) {
     ['vendor', checkVendor],
     ['pack', checkPack],
     ['pack-artifact', checkPackArtifact],
+    ['pack-install', checkPackInstall],
     ['workspace', checkWorkspace],
     ['process', checkProcess],
     ['dev-isolation', checkDevIsolation],
