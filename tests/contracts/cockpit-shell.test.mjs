@@ -72,6 +72,6 @@ test('the cockpit shell renders a fixed header and a scrolling body', () => {
 test('both sidebar tab bodies render through the shell', () => {
   const { source } = loadBundle();
   const uses = [...source.matchAll(/createElement\(CockpitShell/g)];
-  assert.equal(uses.length, 2, 'Brief and Cases must both render through CockpitShell');
+  assert.equal(uses.length, 3, 'Brief, Cases, and Process must all render through CockpitShell');
   assert.doesNotMatch(source, /padding:\s*0\b[^}]*\}\s*,\s*React\.createElement\('div'/, 'the tab root must not render with zero inset');
 });

@@ -319,7 +319,7 @@ which is already a devDependency — the capability is one probe away.
 ### F2 (P1) The trace gate blames the wrong thing
 
 With the ambient `DSH_HOME=~/.dsh`, `bsim check --gate trace` says
-"session log not found … (DSH_HOME=<home>/.dsh)" for runs whose logs
+"session log not found … (DSH_HOME=<the global home>)" for runs whose logs
 exist. The message shows the env var but not the resolved
 `<home>/sessions/<group>/<id>` path or the fix (`source dev/env.sh`). Same run,
 `DSH_HOME=runtime/harness-home` → PASS.

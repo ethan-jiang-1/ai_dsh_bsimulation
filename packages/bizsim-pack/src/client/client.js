@@ -10,6 +10,8 @@ window.__ModuleLoader__.load({
     var KIND = 'bizsim-cockpit';
     var CASES_ID = 'dsh-bizsim-cases';
     var CASES_KIND = 'bizsim-cases';
+    var PROCESS_ID = 'dsh-bizsim-process';
+    var PROCESS_KIND = 'bizsim-process';
     var VIEW_ID = 'bizsim-decision';
     var NS = 'bizsim';
     var POLL_MS = 2000;
@@ -69,6 +71,31 @@ window.__ModuleLoader__.load({
       'view.source': '来源',
       'cases.title': '案件',
       'cases.found': '{n} 个案件',
+      'process.title': '过程',
+      'process.guide': '推演过程',
+      'process.guideDesc': '看这个结论怎么被生产出来',
+      'process.error': '暂时读不到过程',
+      'process.phases': '阶段',
+      'process.verdicts': '评审意见',
+      'process.pev': '验证',
+      'process.hitl': '人工决策',
+      'process.checks': '校验历史',
+      'process.findings': '发现',
+      'process.dissent': '分歧',
+      'process.gaps': '缺口',
+      'process.noChecks': '没有校验记录',
+      'process.truncated': '已截断',
+      'process.na': '不适用',
+      'process.done': '完成',
+      'process.current': '当前',
+      'process.pending': '待走',
+      'process.skipped': '未走',
+      'process.blocked': '阻塞',
+      'process.scopeSimulated': '模拟操作席位',
+      'process.scopeHuman': '人工决策',
+      'process.scopeMixed': '混合：{o} 模拟 / {u} 人工',
+      'process.scopeUnknown': '口径未记录',
+      'process.notBoard': '不是真实董事会决定',
       'brief.retry': '重试',
       'ask.noRecommendation': '未给出推荐',
       'ask.showAll': '查看全部选项',
@@ -152,6 +179,31 @@ window.__ModuleLoader__.load({
       'view.source': 'Source',
       'cases.title': 'Cases',
       'cases.found': '{n} cases',
+      'process.title': 'Process',
+      'process.guide': 'Run process',
+      'process.guideDesc': 'How this conclusion was produced',
+      'process.error': 'The process is not available yet',
+      'process.phases': 'Phases',
+      'process.verdicts': 'Panel verdicts',
+      'process.pev': 'PEV',
+      'process.hitl': 'HITL records',
+      'process.checks': 'Check history',
+      'process.findings': 'findings',
+      'process.dissent': 'Dissent',
+      'process.gaps': 'Gaps',
+      'process.noChecks': 'No check records',
+      'process.truncated': 'Truncated',
+      'process.na': 'N/A',
+      'process.done': 'Done',
+      'process.current': 'Current',
+      'process.pending': 'Pending',
+      'process.skipped': 'Skipped',
+      'process.blocked': 'Blocked',
+      'process.scopeSimulated': 'Simulated operator',
+      'process.scopeHuman': 'Human decisions',
+      'process.scopeMixed': 'Mixed: {o} operator / {u} human',
+      'process.scopeUnknown': 'Scope not recorded',
+      'process.notBoard': 'Not a real board decision',
       'brief.retry': 'Retry',
       'ask.noRecommendation': 'No recommendation given',
       'ask.showAll': 'Show all options',
@@ -337,6 +389,42 @@ window.__ModuleLoader__.load({
       return workspaces && workspaces.list && typeof workspaces.list.getSnapshot === 'function'
         ? workspaces.list.getSnapshot()
         : null;
+    }
+
+    // The process document is heavy; fetch it lazily for the visible tab only,
+    // never on the Brief/Decision 2s poll. Focus refreshes it.
+    function useProcess(cwd) {
+      var state = React.useState({ loading: Boolean(cwd), data: null, error: null });
+      var view = state[0];
+      var setView = state[1];
+      React.useEffect(function () {
+        if (!cwd) {
+          setView({ loading: false, data: null, error: 'no-workspace' });
+          return undefined;
+        }
+        var alive = true;
+        var fetchProcess = function () {
+          fetch('/bizsim/projection?run=' + encodeURIComponent(cwd) + '&detail=process', { cache: 'no-store' })
+            .then(function (response) {
+              if (!response.ok) throw new Error('process HTTP ' + response.status);
+              return response.json();
+            })
+            .then(function (data) {
+              if (alive) setView({ loading: false, data: data, error: null });
+            })
+            .catch(function (error) {
+              if (alive) setView({ loading: false, data: null, error: error && error.message ? error.message : String(error) });
+            });
+        };
+        fetchProcess();
+        var focus = function () { fetchProcess(); };
+        if (typeof window !== 'undefined') window.addEventListener('focus', focus);
+        return function () {
+          alive = false;
+          if (typeof window !== 'undefined') window.removeEventListener('focus', focus);
+        };
+      }, [cwd]);
+      return view;
     }
 
     function useCases(workspaces, refresh) {
@@ -638,7 +726,7 @@ window.__ModuleLoader__.load({
       '.bsim-option-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }',
       '.bsim-note { margin: 8px 0 0; font-size: 11px; line-height: 1.45; color: var(--dsw-alias-label-secondary); }',
       '.bsim-note--muted { color: var(--dsw-alias-label-tertiary); }',
-      '.bsim-footer { position: sticky; bottom: 0; margin-top: 14px; padding: 10px 0 6px; background: linear-gradient(to top, var(--dsw-alias-bg-base) 65%, transparent); }',
+      '.bsim-footer { position: sticky; bottom: 0; margin-top: 14px; padding: 8px 0 6px; border-top: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); }',
       '.bsim-link { color: var(--dsw-alias-brand-primary); font-size: 12px; text-decoration: none; }',
       '.bsim-link:hover { text-decoration: underline; }',
       '.bsim-state { border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; padding: 10px 12px; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1); }',
@@ -668,6 +756,18 @@ window.__ModuleLoader__.load({
       '.bsim-table { width: 100%; border-collapse: collapse; font-size: 12px; }',
       '.bsim-table th { padding: 4px 6px; border-bottom: 1px solid var(--dsw-alias-border-l2); text-align: left; font-weight: 600; white-space: nowrap; color: var(--dsw-alias-label-tertiary); }',
       '.bsim-table td { padding: 4px 6px; border-bottom: 1px solid var(--dsw-alias-border-l1); vertical-align: top; color: var(--dsw-alias-label-secondary); }',
+      '.bsim-rail { display: grid; gap: 2px; }',
+      '.bsim-phase { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 2px 8px; padding: 6px 0; border-top: 1px solid var(--dsw-alias-border-l1); }',
+      '.bsim-phase:first-child { border-top: 0; }',
+      '.bsim-phase--current { margin: 0 -8px; padding: 6px 8px; border-radius: 8px; background: var(--dsw-alias-bg-layer-1); }',
+      '.bsim-phase-id { font-size: 12px; color: var(--dsw-alias-label-primary); }',
+      '.bsim-phase-meta { grid-column: 2 / span 2; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 11px; color: var(--dsw-alias-label-tertiary); }',
+      '.bsim-dot--done { background: var(--dsw-alias-state-success-primary); }',
+      '.bsim-dot--current { background: var(--dsw-alias-brand-primary); }',
+      '.bsim-dot--pending, .bsim-dot--skipped, .bsim-dot--na { background: var(--dsw-alias-border-l3); }',
+      '.bsim-dot--blocked { background: var(--dsw-alias-label-error); }',
+      '.bsim-verdict { padding: 6px 0; border-top: 1px solid var(--dsw-alias-border-l1); }',
+      '.bsim-verdict:first-child { border-top: 0; }',
       '@media (prefers-reduced-motion: reduce) { .bsim-skeleton-line { animation: none; } .bsim-case, .bsim-button, .bsim-link { transition: none; } }',
     ].join('\n');
 
@@ -1102,6 +1202,173 @@ window.__ModuleLoader__.load({
         });
     }
 
+    function ProcessTab(props) {
+      var t = props.t;
+      var cwd = props.useSessions
+        ? props.useSessions(function (state) {
+          var session = state && state.byId ? state.byId[props.sessionId] : undefined;
+          return session ? session.cwd : undefined;
+        })
+        : undefined;
+      var base = useProjection(cwd);
+      var detail = useProcess(cwd);
+      var p = base.data;
+      var d = detail.data;
+      var level = p && p.run ? p.run.id : null;
+      var readiness = p && p.readiness && p.readiness.state
+        ? { label: tr(t, 'readiness.' + p.readiness.state, p.readiness.state), tone: toneForReadiness(p.readiness.state) }
+        : null;
+      var body = null;
+      if (!cwd) {
+        body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
+      } else if (base.loading && !p) {
+        body = React.createElement(Skeleton, null);
+      } else if (!p) {
+        body = React.createElement(StateBox, { error: true }, tr(t, 'brief.error') + (base.error ? ': ' + base.error : ''));
+      } else if (p.legacy) {
+        body = React.createElement(StateBox, null,
+          React.createElement('div', null, tr(t, 'brief.legacy')),
+          React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') }));
+      } else if (p.readiness.state === 'not_ready') {
+        body = React.createElement(StateBox, null,
+          React.createElement('div', null, tr(t, 'brief.notReady')),
+          React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') }));
+      } else if (detail.loading && !d) {
+        body = React.createElement(Skeleton, null);
+      } else if (!d) {
+        body = React.createElement(StateBox, { error: true }, tr(t, 'process.error') + (detail.error ? ': ' + detail.error : ''));
+      } else {
+        body = processDocument({ t: t, p: p, d: d, cwd: cwd, locale: props.locale });
+      }
+      return React.createElement(CockpitShell, {
+        kind: 'process',
+        header: React.createElement(SurfaceHeader, {
+          t: t,
+          title: tr(t, 'process.title'),
+          level: level,
+          readiness: readiness,
+          asOf: p && p.run ? p.run.as_of : null,
+          locale: props.locale,
+        }),
+        children: body,
+      });
+    }
+
+    function processDocument(props) {
+      var t = props.t;
+      var p = props.p;
+      var d = props.d;
+      var scope = d.scope || { kind: 'unknown', counts: {} };
+      var scopeText = scope.kind === 'simulated'
+        ? tr(t, 'process.scopeSimulated')
+        : scope.kind === 'human'
+          ? tr(t, 'process.scopeHuman')
+          : scope.kind === 'mixed'
+            ? tr(t, 'process.scopeMixed').replace('{o}', String((scope.counts && scope.counts.operator) || 0)).replace('{u}', String((scope.counts && scope.counts.user) || 0))
+            : tr(t, 'process.scopeUnknown');
+      var scopeTone = scope.kind === 'simulated' || scope.kind === 'mixed' ? 'warn' : 'neutral';
+      var stateLabel = function (value) {
+        return tr(t, value === 'n/a' ? 'process.na' : 'process.' + value, value);
+      };
+      var dotClass = function (value) {
+        return 'bsim-dot bsim-dot--' + String(value).replace(/[^a-z]/g, '');
+      };
+      var gaps = (p.brief && p.brief.gaps) || [];
+      var trigger = p.brief && p.brief.call ? p.brief.call.trigger : null;
+      return React.createElement('div', { className: 'bsim-doc' },
+        React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 } },
+          React.createElement(Tag, { tone: scopeTone }, scopeText),
+          React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'process.notBoard'))),
+        React.createElement(Section, { title: tr(t, 'process.phases') },
+          React.createElement('div', { className: 'bsim-rail' },
+            d.phases.map(function (phase) {
+              return React.createElement('div', {
+                key: phase.id,
+                className: 'bsim-phase' + (phase.state === 'current' ? ' bsim-phase--current' : ''),
+              },
+              React.createElement('span', { className: dotClass(phase.state), style: { marginTop: 5 } }),
+              React.createElement('span', { className: 'bsim-phase-id' }, tr(t, 'phase.' + phase.id, phase.id)),
+              React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, stateLabel(phase.state)),
+              React.createElement('div', { className: 'bsim-phase-meta' },
+                (phase.artifacts || []).map(function (artifact) {
+                  return React.createElement('span', { key: artifact.id },
+                    artifact.id + (artifact.na ? ' · ' + tr(t, 'process.na') : (artifact.present ? ' ✓' : ' —')));
+                }),
+                phase.gates && phase.gates.length
+                  ? React.createElement('span', null, phase.gates.map(function (gate) {
+                    return gate.gate + ' ' + gate.last + ' (' + gate.attempts + ')';
+                  }).join(' · '))
+                  : null));
+            }))),
+        d.verdicts && d.verdicts.length
+          ? React.createElement(Section, { title: tr(t, 'process.verdicts') },
+            d.verdicts.map(function (verdict) {
+              return React.createElement('div', { key: verdict.lens, className: 'bsim-verdict' },
+                React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                  React.createElement('strong', null, verdict.lens),
+                  React.createElement(Tag, { tone: verdict.verdict === 'conditional' ? 'warn' : 'neutral' }, verdict.verdict || '—'),
+                  verdict.confidence !== null && verdict.confidence !== undefined
+                    ? React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, String(verdict.confidence) + ' / 5')
+                    : null),
+                verdict.dissent
+                  ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'process.dissent') + ': ' + verdict.dissent)
+                  : null);
+            }))
+          : null,
+        d.pev && d.pev.iteration
+          ? React.createElement(Section, { title: tr(t, 'process.pev') },
+            React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+              React.createElement(Tag, { tone: d.pev.verdict === 'pass' ? 'success' : 'danger' }, d.pev.verdict || '—'),
+              React.createElement('span', { className: 'bsim-note', style: { margin: 0 } },
+                d.pev.iteration + ' · ' + tr(t, 'process.findings') + ' ' + d.pev.findings.total
+                + ' (' + d.pev.findings.minor + ' minor / ' + d.pev.findings.major + ' major / ' + d.pev.findings.critical + ' critical)')),
+            d.pev.items && d.pev.items.length
+              ? React.createElement('div', { style: { marginTop: 6 } }, d.pev.items.map(function (item) {
+                return React.createElement(Paragraph, { key: item.id, muted: true },
+                  item.id + ' ' + item.severity + ' — ' + item.summary);
+              }))
+              : null)
+          : null,
+        d.hitl && d.hitl.length
+          ? React.createElement(Section, { title: tr(t, 'process.hitl') },
+            d.hitl.map(function (row) {
+              return React.createElement(Row, {
+                key: row.id,
+                label: row.id + ' · ' + row.type,
+                value: row.option + ' · ' + row.owner + ' · ' + row.status,
+              });
+            }))
+          : null,
+        React.createElement(Section, { title: tr(t, 'process.checks') },
+          React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+            React.createElement('span', { className: 'bsim-note', style: { margin: 0 } },
+              d.checks.total + ' → ' + d.checks.shown),
+            d.truncated ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'process.truncated')) : null),
+          d.checks.rows && d.checks.rows.length
+            ? React.createElement('div', { style: { marginTop: 4 } },
+              d.checks.rows.slice(-10).reverse().map(function (row) {
+                return React.createElement(Row, {
+                  key: row.at + row.gate + row.result,
+                  label: row.gate,
+                  value: row.result + ' · ' + (relativeTime(row.at, localeOf(props)) || row.at),
+                });
+              }))
+            : React.createElement(Paragraph, { muted: true }, tr(t, 'process.noChecks'))),
+        gaps.length
+          ? React.createElement(Section, { title: tr(t, 'process.gaps') },
+            gaps.map(function (item) {
+              return React.createElement(Paragraph, { key: item.gap, muted: true },
+                text(item.gap, '') + (item.critical ? ' (critical)' : '') + ' — ' + text(item.owner, ''));
+            }))
+          : null,
+        trigger
+          ? React.createElement(Section, { title: tr(t, 'view.trigger') },
+            React.createElement(Paragraph, null, trigger))
+          : null,
+        React.createElement('div', { className: 'bsim-footer' },
+          React.createElement(FinalLink, { cwd: props.cwd, label: tr(t, 'brief.final') })));
+    }
+
     function apply(ctx) {
       var t = ctx.locale.bind(NS);
       var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
@@ -1189,6 +1456,33 @@ window.__ModuleLoader__.load({
           });
         });
       }, 'bizsim-cases: tab title');
+      ctx.effect(function () {
+        return ctx.sidebarRightTabs.register({
+          id: PROCESS_ID,
+          kind: PROCESS_KIND,
+          title: function () { return t('process.title'); },
+          guide: [{
+            id: PROCESS_ID,
+            order: 42,
+            title: function () { return t('process.guide'); },
+            description: function () { return t('process.guideDesc'); },
+          }],
+        });
+      }, 'bizsim-process: tab type');
+      ctx.effect(function () {
+        return ctx.slots.inject('sidebar.right.pane.tab', function () {
+          return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: PROCESS_ID }, function (props) {
+            return React.createElement(ProcessTab, Object.assign({}, props, { t: t, locale: localeId }));
+          });
+        });
+      }, 'bizsim-process: tab body');
+      ctx.effect(function () {
+        return ctx.slots.inject('sidebar.right.pane.tab.title', function () {
+          return ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: PROCESS_ID }, function () {
+            return chipNode(t('process.title'));
+          });
+        });
+      }, 'bizsim-process: tab title');
       ctx.effect(function () {
         return ctx.slots.inject('conversation.view', function () {
           return ctx.slots.register({

@@ -3,7 +3,7 @@
 | Dir | Role |
 |---|---|
 | `verify/` | aggregate L0 entry (`pnpm verify`) |
-| `gates/` | root, vendor, pack, workspace, process, dev-isolation, host-boundary, docs-links, openspec |
+| `gates/` | root, vendor, pack, workspace, process, dev-isolation, hygiene, host-boundary, docs-links, openspec |
 | `audit/` | run-bundle audit (`runs.mjs`), backlog report (`backlog.mjs`), archived-change closeout (`archive.mjs`) |
 | `openspec/` | change scaffolder (`pnpm openspec:new`), archive wrapper (`pnpm openspec:archive`), and archive index (`pnpm openspec:index`) |
 | `verify/openspec.mjs` | the bridge gate alone (`pnpm openspec:check`) |
@@ -17,9 +17,12 @@ decorative. Reports list only checks actually run.
 The OpenSpec CLI is a pinned devDependency: `pnpm install` provides
 `node_modules/.bin/openspec`, and the gate prefers it over a global install.
 
-The eight structural gates have negative tests in
+The structural gates have negative tests in
 `tests/checks/repo-gates.test.mjs`; the process gate has a two-way test for the
-Step 2 capability table. The `openspec` gate runs
+Step 2 capability table. The `hygiene` gate rejects tracked local runtime,
+build, evidence, and home-path content (see
+[docs/guides/64-repo-hygiene.md](../docs/guides/64-repo-hygiene.md)). The
+`openspec` gate runs
 `openspec schema validate bizsim`, `openspec validate --all --strict`, and the
 change/card shape checks in `checks/gates/openspec.mjs`; its negative tests live
 in `tests/checks/openspec-flow.test.mjs`, and the archive-index checker has its

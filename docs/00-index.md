@@ -13,6 +13,7 @@
 | Product terms | [CONTEXT.md](CONTEXT.md) |
 | How to change and verify | [guides/60-dev-loop.md](guides/60-dev-loop.md) |
 | How do I keep dev runs isolated from the global DSH? | [guides/63-dev-environment.md](guides/63-dev-environment.md) |
+| What belongs in git and what stays local? | [guides/64-repo-hygiene.md](guides/64-repo-hygiene.md) |
 | How do I see the real page and a real turn? | `node probes/e2e/session.mjs` ([README](../probes/e2e/README.md)) |
 | How many OpenSpec changes does this issue need? | [`_backlog/methods/issues-to-openspec.md`](../_backlog/methods/issues-to-openspec.md) |
 | Is the intent → contract bridge healthy? | `pnpm openspec:check` |
@@ -55,6 +56,7 @@
 - [61-run-playbook.md](guides/61-run-playbook.md)
 - [62-plugin-authoring.md](guides/62-plugin-authoring.md)
 - [63-dev-environment.md](guides/63-dev-environment.md)
+- [64-repo-hygiene.md](guides/64-repo-hygiene.md)
 
 No hand-written `INDEX.md` files in `docs/` subdirectories: this page is the
 map; each `docs/` document links its neighbours in a final `## See also` block.

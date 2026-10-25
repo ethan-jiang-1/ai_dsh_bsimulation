@@ -5,7 +5,7 @@
 
 ## 症状
 
-The real T-004 acme v9 run is at `simulated`. The scenario gate requires a
+A real v9 case run is at `simulated`. The scenario gate requires a
 `## Derived Metrics` row with a registered `formula_ref`, but the deterministic
 calculator registers only EUR SaaS formulas (`calc.revenue.v1`,
 `calc.cac.v1`, `calc.ltv.v1`, `calc.runway.v1`). The case's core metric — 人效 =
@@ -21,7 +21,7 @@ v9 derived-metrics gate.
 
 ## 复现
 
-1. `runs/case-acme-ai-cost` (v9, `simulated`, Basis approved).
+1. `runs/<case>` (v9, `simulated`, Basis approved).
 2. Write a `## Derived Metrics` row for 人效; the only registered formulas
    require `customers/arpu`, `spend/customers`, `arpu/margin/lifetime`, or
    `cash/monthly_burn`, and all return `EUR`.
@@ -31,15 +31,15 @@ v9 derived-metrics gate.
 ## 修好判据
 
 - Register `calc.human_efficiency.v1` with parameters `revenue`, `headcount`,
-  unit `CNY/person`, decimals `0`; `computeMetric` returns 250000 for
-  200,000,000 / 800 and fails on missing/extra/non-numeric inputs.
+  unit `CNY/person`, decimals `0`; `computeMetric` returns the expected integer for a
+  CNY revenue / headcount pair and fails on missing/extra/non-numeric inputs.
 - Existing formulas and their units/decimals are unchanged.
-- The v9 acme scenario can name this formula with `B-*` inputs and pass the
+- The v9 case scenario can name this formula with `B-*` inputs and pass the
   `scenario` gate without hand-written outputs.
 - Keyless test covers the new formula; `pnpm test`/`pnpm verify` green.
 
 ## 修复关联
 
 - change: `2026-10-23-calc-cny-efficiency` (archived 2026-10-23)
-- verification: calc tests 4/4; `bsim calc` on the acme Basis -> `M-1 calc.human_efficiency.v1 = 250000 CNY/person`; `bsim check --gate scenario` PASS; `pnpm test` 330/330; `pnpm verify` 9/9.
+- verification: calc tests 4/4; `bsim calc` on the case Basis -> `M-1 calc.human_efficiency.v1 = 250000 CNY/person`; `bsim check --gate scenario` PASS; `pnpm test` 330/330; `pnpm verify` 9/9.
 - also fixed: `bsim calc` no longer requires every `B-*` value to be numeric; it skips rules/statements/gaps via the shared `numericBasisValues`, matching the scenario gate.

@@ -1,5 +1,5 @@
 # Issue: 推演过程 tab — 把 workflow 变成可审计界面
-> 立卡: 2026-10-24 | 状态: 已完备 | 类型: Feature
+> 立卡: 2026-10-24 | 状态: 已结 | 类型: Feature
 
 ## 问题与期望结果
 
@@ -143,7 +143,7 @@ intake → framed → basis → simulated → reviewed → candidates → valida
 
 ## 落地关联
 
-- change: `cockpit-process` (planned)
+- change: `cockpit-process` (archived 2026-10-25)
 - 队列: 1/3（process → run-gates → case-artifacts 收口）
 
 ## 外部参考

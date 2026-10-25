@@ -76,7 +76,7 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
     },
   };
   exported.apply(ctx);
-  assert.equal(types.length, 2);
+  assert.equal(types.length, 3);
   assert.equal(types[0].id, 'dsh-bizsim-pack');
   assert.equal(types[0].kind, 'bizsim-cockpit');
   assert.equal(types[0].title(''), 'BizSim', 'the product tab keeps the product name in zh');
@@ -87,6 +87,12 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
   assert.equal(types[1].title(''), '案件', 'the Cases tab title must be localized in zh');
   assert.equal(types[1].guide[0].title(), '案件', 'the Cases guide title must be localized in zh');
   assert.equal(types[1].guide[0].description(), '选择案件');
+  assert.equal(types[2].id, 'dsh-bizsim-process');
+  assert.equal(types[2].kind, 'bizsim-process');
+  assert.equal(types[2].title(''), '过程');
+  assert.equal(types[2].guide[0].order, 42);
+  assert.equal(types[2].guide[0].title(), '推演过程');
+  assert.equal(types[2].guide[0].description(), '看这个结论怎么被生产出来');
   assert.equal(dictionaries.zh['view.decision'], '决策');
   assert.equal(dictionaries.en['view.decision'], 'Decision');
   assert.deepEqual(Object.keys(dictionaries.zh).sort(), Object.keys(dictionaries.en).sort());
@@ -107,20 +113,27 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
     'sidebar.right.pane.tab.title',
     'sidebar.right.pane.tab',
     'sidebar.right.pane.tab.title',
+    'sidebar.right.pane.tab',
+    'sidebar.right.pane.tab.title',
     'conversation.view',
   ]);
   assert.deepEqual(
     registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab').map((entry) => entry.key),
-    ['dsh-bizsim-pack', 'dsh-bizsim-cases'],
+    ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process'],
   );
   const chipTitles = registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab.title');
-  assert.deepEqual(chipTitles.map((entry) => entry.key), ['dsh-bizsim-pack', 'dsh-bizsim-cases']);
+  assert.deepEqual(chipTitles.map((entry) => entry.key), ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process']);
   assert.equal(textOf(chipTitles[0].component()), 'BizSim');
   assert.equal(textOf(chipTitles[1].component()), '案件', 'the live chip title must be localized in zh');
+  assert.equal(textOf(chipTitles[2].component()), '过程');
   assert.doesNotMatch(source, /'BizSim Cases'/, 'the Cases title must come from the dictionary, not a literal');
   assert.match(source, /t\('cases\.title'\)/);
   assert.match(source, /t\('tab\.title'\)/);
   assert.match(source, /t\('tab\.guide'\)/);
+  assert.match(source, /detail=process/);
+  const processHook = source.slice(source.indexOf('function useProcess'), source.indexOf('function useCases'));
+  assert.ok(processHook.length > 0, 'the bundle must keep a useProcess hook');
+  assert.doesNotMatch(processHook, /POLL_MS|setTimeout|schedule\(/, 'the process detail must not ride the 2s poll');
   assert.match(source, /currentColor/);
   assert.doesNotMatch(source, /document\.title/);
   const view = registrations.find((entry) => entry.name === 'conversation.view');
@@ -145,6 +158,10 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
   assert.equal(
     textOf(registrations.find((entry) => entry.name === 'sidebar.right.pane.tab.title' && entry.key === 'dsh-bizsim-cases').component()),
     'Cases',
+  );
+  assert.equal(
+    textOf(registrations.find((entry) => entry.name === 'sidebar.right.pane.tab.title' && entry.key === 'dsh-bizsim-process').component()),
+    'Process',
   );
 });
 

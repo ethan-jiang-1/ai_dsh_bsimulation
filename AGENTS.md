@@ -69,6 +69,10 @@ pnpm --dir vendor/dsh install && bash dev/vendor-build.sh
   never install/enable/disable global plugins, and never bind or reconfigure the
   `3080` GUI. The global home is read-only; a global change needs explicit user
   authorization. See [guides/63-dev-environment.md](docs/guides/63-dev-environment.md).
+- **Portable by default.** Track a file only if a fresh clone needs it to build,
+  test, review, or continue the work. `runtime/`, `runs/`, `.dsh/`, `.agents/`,
+  `.pi/`, build output, logs, and observation evidence stay local. See
+  [guides/64-repo-hygiene.md](docs/guides/64-repo-hygiene.md).
 - **One state writer.** Product state is `runs/<slug>/state.json`, written only by
   `bsim`. The DSH session log is the execution event source, not business state.
 - **Two ledgers, one implementation channel.** `_backlog` is intent/analysis;

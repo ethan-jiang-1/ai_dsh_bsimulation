@@ -42,6 +42,28 @@ runs/*
 .dsh/
 .agents/
 
+# Local agent/tool state (not repo content)
+.pi/
+.cache/
+.turbo/
+
+# Build metadata
+*.tsbuildinfo
+
+# Local overlay/credential overrides; tracked overlays carry env-var names only
+dev/overlays/*.local.yml
+dev/overlays/*.private.yml
+
+# Observation evidence is local: measurements live in Markdown, binaries and
+# run snapshots do not. See docs/guides/64-repo-hygiene.md.
+_backlog/**/evidence/**/*.png
+_backlog/**/evidence/**/*.jpg
+_backlog/**/evidence/**/*.jpeg
+_backlog/**/evidence/**/*.webp
+_backlog/**/evidence/**/*.log
+_backlog/**/evidence/**/*.json
+_backlog/**/evidence/**/*.snapshot.md
+
 # OS/editor noise
 .DS_Store
 .vscode/

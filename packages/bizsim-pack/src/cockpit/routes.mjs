@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildProjection, isRunDir } from './projection.mjs';
+import { buildProcessDetail } from './process.mjs';
+import { readState } from '../lib/state.mjs';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
 
 /** Raw-body ceiling for the bounded cases request. */
@@ -22,12 +24,18 @@ function runFrom(req) {
 }
 
 function projectionRoute(req, res) {
-  const run = runFrom(req);
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  const run = url.searchParams.get('run');
+  const detail = url.searchParams.get('detail');
   if (!run || !isRunDir(run)) {
     send(res, 404, { error: 'run bundle not found' });
     return;
   }
   try {
+    if (detail === 'process') {
+      send(res, 200, buildProcessDetail(run, readState(run)));
+      return;
+    }
     send(res, 200, buildProjection(run));
   } catch (error) {
     send(res, 400, { error: error.message });

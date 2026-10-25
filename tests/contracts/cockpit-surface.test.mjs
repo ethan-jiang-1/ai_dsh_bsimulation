@@ -116,7 +116,7 @@ test('the chip renders the 16px mark plus the dictionary label', () => {
   };
   exported.apply(ctx);
   const chips = registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab.title');
-  assert.equal(chips.length, 2);
+  assert.equal(chips.length, 3);
   const casesChip = chips.find((entry) => entry.key === 'dsh-bizsim-cases');
   const node = casesChip.component();
   assert.equal(textOf(node), '案件');
@@ -125,6 +125,9 @@ test('the chip renders the 16px mark plus the dictionary label', () => {
   assert.equal(typeof mark.type, 'function');
   const cockpitChip = chips.find((entry) => entry.key === 'dsh-bizsim-pack');
   assert.equal(textOf(cockpitChip.component()), 'BizSim');
+  const processChip = chips.find((entry) => entry.key === 'dsh-bizsim-process');
+  assert.equal(textOf(processChip.component()), '过程');
+  assert.equal(processChip.component().kids[0].props.size, 16);
 });
 
 test('the surface stylesheet is token-only, focus-visible, and motion-aware', () => {

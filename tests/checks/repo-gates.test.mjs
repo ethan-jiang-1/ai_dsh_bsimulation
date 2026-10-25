@@ -12,6 +12,7 @@ import {
   checkRoot,
   checkVendor,
   checkWorkspace,
+  hygieneViolations,
 } from '../../checks/gates/index.mjs';
 
 function tempRoot() {
@@ -137,4 +138,35 @@ test('dev-isolation gate catches a global-home reference', () => {
   write(root, 'package.json', JSON.stringify({ scripts: { dsh: 'node vendor/dsh/apps/cli/src/bin.ts' } }));
   write(root, 'probes/bad.mjs', 'const home = "~/.dsh";\n');
   expectError(checkDevIsolation(root), /references the global home/, 'dev-isolation');
+});
+
+test('hygiene gate rejects tracked local data and evidence binaries', () => {
+  const errors = hygieneViolations([
+    'runs/case-x/state.json',
+    'runtime/harness-home/sessions/x.jsonl',
+    '_backlog/research/evidence/2026-10-25-check/shot.png',
+    '_backlog/research/evidence/2026-10-25-check/state.snapshot.json',
+    'packages/bizsim-pack/lib/client.js',
+    'packages/bizsim-pack/dsh-bizsim-pack-0.1.0.tgz',
+    'packages/bizsim-pack/debug.log',
+    'snapshots/session/lead-l1.v1.jsonl',
+    'snapshots/visual/dev-gui-3110.png',
+    'docs/guides/64-repo-hygiene.md',
+  ]);
+  const joined = errors.join('\n');
+  assert.match(joined, /runs\/case-x\/state\.json/);
+  assert.match(joined, /runtime\/harness-home/);
+  assert.match(joined, /shot\.png/);
+  assert.match(joined, /state\.snapshot\.json/);
+  assert.match(joined, /packages\/bizsim-pack\/lib\/client\.js/);
+  assert.match(joined, /\.tgz/);
+  assert.match(joined, /debug\.log/);
+  assert.doesNotMatch(joined, /lead-l1\.v1\.jsonl/);
+  assert.doesNotMatch(joined, /dev-gui-3110\.png/);
+  assert.doesNotMatch(joined, /64-repo-hygiene\.md/);
+});
+
+test('hygiene gate rejects a tracked file over the size budget', () => {
+  const errors = hygieneViolations(['_backlog/big.png'], { largeFiles: ['_backlog/big.png'] });
+  assert.ok(errors.some((error) => /over 1 MiB/.test(error)));
 });

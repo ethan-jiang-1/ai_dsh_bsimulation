@@ -76,6 +76,8 @@ is required.
 | cockpit | The client identifies the pack in the sidebar | `tests/contracts/cockpit-client.test.mjs` :: the client bundle registers the sidebar tab and the Decision view |
 | cockpit | Chinese copy keeps identifiers in English | `tests/contracts/cockpit-client.test.mjs` :: the client bundle registers the sidebar tab and the Decision view |
 | cockpit | The cockpit has a cases home | `tests/lib/cockpit-cases.test.mjs` :: the cases route returns run metadata and writes nothing |
+| cockpit | The cockpit projects a bounded process document | `tests/lib/cockpit-process.test.mjs` :: the process document carries the eight phases and the finalize skips |
+| cockpit | The process tab is read-only and auditable | `tests/contracts/cockpit-client.test.mjs` :: the client bundle registers the sidebar tab and the Decision view |
 | candidate-plan | Candidate plans declare a level and its minimum rows | `tests/lib/candidate-plan.test.mjs` :: a thin plan, a placeholder owner, and a missing candidate section fail |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/scenario.test.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/scenario.test.mjs` :: derived metrics need a formula and a B-* input |

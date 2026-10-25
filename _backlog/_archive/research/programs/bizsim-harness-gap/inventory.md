@@ -10,9 +10,9 @@ intent: concept-by-concept comparison of the old harness and the current repo
 
 ## Method
 
-- **Sources:** the old harness at `<home>/<old-harness>/<old-harness>`,
+- **Sources:** an older local harness checkout,
   the archived blueprint in this repo, the current product/specs/tests, and
-  `<home>/<local-research>` as a presentation/research-structure
+  a separate local research checkout as a presentation/research-structure
   reference.
 - **Lens:** product goal → human control → evidence → knowledge/research →
   scenario/plan → runtime/ops → DSH carriers.
