@@ -62,4 +62,4 @@ requirement costs one REMOVED block plus one ADDED block (D54 envelope:
 
 ## 落地关联
 
-- change: `run-gates-1`, `run-gates-2`, `run-gates-3` (planned)
+- change: `run-gates-1` (archived 2026-10-25)

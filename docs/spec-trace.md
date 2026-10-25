@@ -30,12 +30,9 @@ is required.
 | run-protocol | Phases advance only through bsim | `tests/cli.test.mjs` :: a hand-edited state.json is caught by the structure gate |
 | run-protocol | state.json has exactly one writer | `tests/cli.test.mjs` :: a hand-edited state.json is caught by the structure gate |
 | run-protocol | BP and Basis are frozen | `tests/lib/run.test.mjs` :: structure gate rejects a Basis changed after freeze |
-| run-protocol | PEV gate requires a passing verdict | `tests/lib/run.test.mjs` :: pev gate reads iterations numerically, not lexicographically |
 | run-protocol | Headless HITL answers are run-scoped and fail closed | `tests/lib/hitl.test.mjs` :: headless HITL fails closed when the answer file is absent |
-| run-protocol | Advance enforces the phase acceptance gates | `tests/cli/lifecycle.test.mjs` :: reviewed without FINAL stays reviewed, and the failure names the gate |
 | run-protocol | Decisions carry provenance | `tests/cli.test.mjs` :: decide records who supplied the decision |
 | run-protocol | Publishing requires a present record | `tests/lib/publish.test.mjs` :: publishing requires a present record for FINAL |
-| run-protocol | bsim check evaluates one named gate | `tests/cli.test.mjs` :: check requires --gate and never prints a bare PASS |
 | run-protocol | A failed standalone check is audited | `tests/cli.test.mjs` :: a failing check appends an audit row and touches no state; a pass stays silent |
 | run-protocol | H2 disposition is recorded at the review route | `tests/cli.test.mjs` :: a candidate_disposition at intake is rejected and seeds no H2 row |
 | run-protocol | The trace gate requires a completed turn with provable provenance | `tests/cli.test.mjs` :: trace gate rejects a failed last turn and a missing cwd |
@@ -84,6 +81,9 @@ is required.
 | scenario-model | Derived metrics use a registered formula | `tests/lib/calc.test.mjs` :: the registered formulas compute their declared values |
 | scenario-model | The calculator includes a human-efficiency formula | `tests/lib/calc.test.mjs` :: the registered formulas compute their declared values |
 | run-protocol | bsim calc reads only numeric basis values | `tests/lib/calc.test.mjs` :: numericBasisValues skips rules, statements, and gaps |
+| run-gates | PEV gate requires a passing verdict | `tests/lib/run.test.mjs` :: pev gate reads iterations numerically, not lexicographically |
+| run-gates | Advance enforces the phase acceptance gates | `tests/cli/lifecycle.test.mjs` :: reviewed without FINAL stays reviewed, and the failure names the gate |
+| run-gates | bsim check evaluates one named gate | `tests/cli.test.mjs` :: check requires --gate and never prints a bare PASS |
 | simulation-basis | Every run owns one Basis ledger | `tests/lib/run.test.mjs` :: init creates a structurally valid run |
 | simulation-basis | Basis rows declare role, use, and readiness | `tests/lib/run.test.mjs` :: basis gate rejects blank row fields and a bad decision-critical route |
 | simulation-basis | Every Basis source has an id and a ledger | `tests/lib/sources.test.mjs` :: a valid source ledger, coverage, and Basis refs pass the sources gate |
