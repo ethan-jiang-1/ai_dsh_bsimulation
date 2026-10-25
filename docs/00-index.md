@@ -23,6 +23,7 @@
 | Which tests or gates prove the repo? | [tests/README](../tests/README.md) + [checks/README](../checks/README.md) |
 | What "done" means | [evaluation.md](evaluation.md) |
 | How do I cut a release? | [guides/65-release.md](guides/65-release.md) |
+| How do I start the pack in its own environment? | [guides/66-standalone.md](guides/66-standalone.md) |
 | Which test proves which requirement? | [spec-trace.md](spec-trace.md) |
 
 ## Layers
@@ -59,6 +60,7 @@
 - [63-dev-environment.md](guides/63-dev-environment.md)
 - [64-repo-hygiene.md](guides/64-repo-hygiene.md)
 - [65-release.md](guides/65-release.md)
+- [66-standalone.md](guides/66-standalone.md)
 
 No hand-written `INDEX.md` files in `docs/` subdirectories: this page is the
 map; each `docs/` document links its neighbours in a final `## See also` block.

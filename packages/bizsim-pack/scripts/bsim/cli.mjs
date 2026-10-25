@@ -7,9 +7,11 @@ import { advance, init, publish, status } from './commands/lifecycle.mjs';
 import { decide, block, feedback, session, trace } from './commands/ledger.mjs';
 import { research } from './commands/research.mjs';
 import { digest, index, list } from './commands/runs.mjs';
+import { doctor } from './commands/doctor.mjs';
+import { setup } from './commands/setup.mjs';
 import { rerun } from './commands/rerun.mjs';
 
-const COMMANDS = { init, status, digest, list, index, calc, check, brief, advance, decide, block, rerun, research, session, feedback, trace, publish };
+const COMMANDS = { init, setup, doctor, status, digest, list, index, calc, check, brief, advance, decide, block, rerun, research, session, feedback, trace, publish };
 
 const HELP = `bsim — BizSim run CLI
 
@@ -19,7 +21,7 @@ ${Object.values(COMMANDS).map((command) => `  ${command.usage}`).join('\n')}
 The CLI is the only writer of state.json. Checkers are read-only.
 `;
 
-function main() {
+async function main() {
   const { positional, flags } = parse(process.argv.slice(2));
   const name = positional[0];
   if (!name || name === 'help' || flags.help) {
@@ -28,12 +30,12 @@ function main() {
   }
   const command = COMMANDS[name];
   if (!command) throw new Error(`unknown command: ${name}`);
-  return command.run({ positional, flags });
+  return await command.run({ positional, flags });
 }
 
-try {
-  process.exitCode = main();
-} catch (error) {
+main().then((code) => {
+  process.exitCode = code;
+}).catch((error) => {
   process.stderr.write(`bsim: ${error.message}\n`);
   process.exitCode = 2;
-}
+});

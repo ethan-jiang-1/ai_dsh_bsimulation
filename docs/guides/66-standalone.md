@@ -1,0 +1,87 @@
+# 66 — Standalone: run the pack directory in its own environment
+
+> Read when: you copy `packages/bizsim-pack` to another machine and do not want
+> to use this repository's dev environment.
+
+The standalone topology is **L2**: the pack orchestrates a dedicated DSH home,
+a `web` profile, and a case root outside the pack. It is not a second runtime;
+it calls the native `dsh` profile and plugin commands.
+
+## Layout
+
+```text
+<bizsim-home>/                 DSH_HOME for this install
+  profiles/bizsim/             generated web profile + installed pack
+  bizsim/setup.json            profile, pack identity, cases root, port
+<cases-root>/                  case data, never inside the pack
+  case-<slug>/                 one business question
+<somewhere>/dsh-bizsim-pack/   the copied pack (read-only during setup)
+```
+
+## Bootstrap
+
+```sh
+cd /path/to/dsh-bizsim-pack
+node scripts/bsim/cli.mjs setup \
+  --home /path/to/bizsim-home \
+  --data /path/to/cases
+```
+
+`bsim setup`:
+
+1. refuses the global DSH home unless `--allow-global` is explicit;
+2. refuses a home or case root inside the pack;
+3. creates the home and case root;
+4. initializes a `web` profile if it does not exist;
+5. installs the pack with `file:` (a profile-owned copy) unless `--link`;
+6. writes `<home>/bizsim/setup.json` and prints the start command.
+
+It does not start a server, bind a port, copy credentials, or write the pack.
+
+## Start and inspect
+
+```sh
+export DSH_HOME=/path/to/bizsim-home
+export BSIM_CASES=/path/to/cases
+export PATH="$DSH_HOME/profiles/bizsim/node_modules/.bin:$PATH"
+dsh --profile bizsim --port 3132 --no-open
+bsim doctor --home "$DSH_HOME" --profile bizsim
+```
+
+`bsim doctor` checks the `dsh` binary, home, profile, pack install, the
+one-of-two Agent Teams composition, case-root writability, and port. It is
+read-only and exits non-zero on an error.
+
+## First case
+
+```sh
+bsim init "$BSIM_CASES/case-<slug>" --bp /path/to/bp.md --type quick_review
+cd "$BSIM_CASES/case-<slug>"
+./bin/bsim status .
+```
+
+Open that directory as a DSH workspace in the Web UI. A case is the directory;
+`BSIM_CASES` is only the default root for `bsim list`/`index`.
+
+## Limits
+
+- **Single-user Web.** The launch URL is a process credential; do not share a
+  running server as a multi-user service. Shared Web/tenant access is a
+  non-goal; use a reverse proxy with its own authentication if you need one.
+- **Local execution evidence.** The DSH session log lives under `$DSH_HOME`.
+  Moving a case to another home lets you read, check, and continue it with a
+  compatible pack, but `publish` cannot re-prove the original present record.
+- **Pack version.** A v10 case records the pack identity. A mismatch is a
+  warning for reads and a fail-closed write; install the recorded pack or start
+  a new case.
+- **No provider credentials in the pack.** Configure the model/provider through
+  DSH settings or the environment as usual.
+- **No `--patch` direct start.** Preset skill roots and bundle rows assume an
+  installed package; use the profile path above.
+
+## See also
+
+- Install and tarball: [65-release](65-release.md)
+- Dev isolation: [63-dev-environment](63-dev-environment.md)
+- Pack README: [packages/bizsim-pack/README](../../packages/bizsim-pack/README.md)
+- Run manual: [workspace/AGENTS](../../packages/bizsim-pack/workspace/AGENTS.md)
