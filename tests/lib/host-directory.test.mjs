@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sessionDirectoryOf } from '../../packages/bizsim-pack/src/index.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { apply, sessionDirectoryOf } from '../../packages/bizsim-pack/src/index.js';
 
 function agent(cwd = '/header/case') {
   return { session: { header: { cwd } } };
@@ -29,4 +32,37 @@ test('a ctx.get failure falls back without failing the turn', () => {
 test('no session or no cwd returns null', () => {
   assert.equal(sessionDirectoryOf({}, {}), null);
   assert.equal(sessionDirectoryOf({}, { session: { header: {} } }), null);
+});
+
+
+test('the HITL listener reads answers from the service directory, not the header', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-host-listener-'));
+  const serviceDir = path.join(root, 'service-case');
+  const headerDir = path.join(root, 'header-case');
+  fs.mkdirSync(path.join(serviceDir, 'human'), { recursive: true });
+  fs.mkdirSync(path.join(headerDir, 'human'), { recursive: true });
+  fs.writeFileSync(path.join(serviceDir, 'state.json'), JSON.stringify({ phase: 'intake' }), 'utf8');
+  fs.writeFileSync(path.join(serviceDir, 'human/ANSWERS.json'), JSON.stringify({
+    schema: 1,
+    operatorSupplied: true,
+    answers: { 'h0-frame': { selected: ['Confirm'] } },
+  }), 'utf8');
+
+  const handlers = {};
+  const ctx = {
+    get: (name) => name === 'workingDirectory' ? { get: () => serviceDir } : null,
+    inject: (_names, callback) => callback({
+      webServer: { register: () => () => {} },
+      effect: (fn) => { const dispose = fn(); return () => dispose?.(); },
+    }),
+    on: (type, fn) => { handlers[type] = fn; return () => {}; },
+  };
+  apply(ctx);
+
+  const questions = [{ id: 'h0-frame', question: 'Confirm?', options: [{ label: 'Confirm' }, { label: 'Revise' }] }];
+  const result = await handlers['user-questions/request'](
+    { agent: { session: { header: { cwd: headerDir } } }, questions },
+    () => 'next',
+  );
+  assert.deepEqual(result, { answers: [{ id: 'h0-frame', selected: ['Confirm'] }] });
 });

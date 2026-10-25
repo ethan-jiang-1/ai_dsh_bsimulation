@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
+import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.mjs';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -86,7 +87,12 @@ process.exit(result.status ?? 1);
   if (!/id: workspace-controller/.test(patch) || !/documentsDirectory:/.test(patch)) {
     throw new Error('setup did not write the workspace-controller row');
   }
-  const installed = path.join(standaloneHome, 'profiles/bizsim/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs');
+  const installedRoot = path.join(standaloneHome, 'profiles/bizsim/node_modules/dsh-bizsim-pack');
+  const installedIdentity = packIdentity(installedRoot);
+  if (JSON.stringify(setup.pack) !== JSON.stringify(installedIdentity)) {
+    throw new Error('setup.json pack identity does not match the installed package');
+  }
+  const installed = path.join(installedRoot, 'scripts/bsim/cli.mjs');
   run(process.execPath, [installed, 'doctor', '--home', standaloneHome, '--profile', 'bizsim', '--dsh', wrapper, '--no-port'], {}, root);
   const config = dsh(['--profile', 'bizsim', '--dump-config'], { DSH_HOME: standaloneHome });
   const rows = assertRows(config, 'standalone profile');
