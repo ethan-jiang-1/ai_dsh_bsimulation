@@ -35,17 +35,25 @@ and `subagent(agent_preset=…)` mount a different preset.
 - `dsh.client.inject` is informational; the client bundle still needs the right
   exports and loader wrapper.
 
-## Install shapes (later)
+## Install shapes
 
 ```sh
 source dev/env.sh
 pnpm dsh plugin --profile <p> add link:./packages/bizsim-pack   # dev
 pnpm dsh plugin --profile <p> add file:./packages/bizsim-pack   # real copy
-pnpm dsh plugin --profile <p> add <tarball>                     # release
+pnpm dsh plugin --profile <p> add file:<tarball>                # release
 ```
 
+A release tarball is produced by `pnpm --dir packages/bizsim-pack pack`; it is
+the first-class artifact. `bsim doctor --profile <p>` checks the installed pack,
+the one-of-two Agent Teams layer, and the version before a first run.
+
+For a copied pack directory, use `bsim setup --home <dir> --data <dir>`; it
+creates a `web` profile, installs the pack, and keeps case data outside the
+pack. See [66-standalone](66-standalone.md).
+
 The `source dev/env.sh` prefix is not decorative: a bare `dsh plugin` call can
-write the global `~/.dsh` profile, which this repo forbids
+write the global home, which this repo forbids
 ([63-dev-environment](63-dev-environment.md)).
 
 Validate on the Web surface; headless bypasses preset composition.

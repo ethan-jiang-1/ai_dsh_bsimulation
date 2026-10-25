@@ -9,7 +9,8 @@
     "workspace/**",
     "scripts/**",
     "src/**",
-    "cordis.patch.yml"
+    "cordis.patch.yml",
+    "LICENSE"
   ],
   "exports": {
     ".": "./src/index.js",
@@ -46,11 +47,6 @@
         "./presets/validator/agent.cordis.yml"
       ]
     },
-    "compatibility": {
-      "dshReleases": [
-        "dsh-v0.2.1-rc.2"
-      ]
-    },
     "client": {
       "platform": "web",
       "inject": [
@@ -65,5 +61,22 @@
   },
   "scripts": {
     "bsim": "node scripts/bsim/cli.mjs"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ethan-jiang-1/ai_dsh_bsimulation.git",
+    "directory": "packages/bizsim-pack"
+  },
+  "homepage": "https://github.com/ethan-jiang-1/ai_dsh_bsimulation#readme",
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0",
+    "dsh": ">=0.2.1-rc.2 <0.3.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "bsim": "./scripts/bsim/cli.mjs"
   }
 }

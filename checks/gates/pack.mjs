@@ -13,9 +13,21 @@ export function checkPack(root) {
   for (const rel of patches ?? []) {
     if (!exists(path.join(pack, rel))) errors.push(`bundle patch missing: ${rel}`);
   }
-  const compat = manifest?.dsh?.compatibility?.dshReleases;
-  if (!Array.isArray(compat) || !compat.includes('dsh-v0.2.1-rc.2')) {
-    errors.push('dsh.compatibility.dshReleases must include dsh-v0.2.1-rc.2');
+  if (manifest?.dsh?.compatibility) {
+    errors.push('dsh.compatibility is not a host field; declare engines.dsh instead');
+  }
+  const hostTag = exists(path.join(root, 'vendor/MANIFEST.json'))
+    ? readJson(path.join(root, 'vendor/MANIFEST.json')).tag
+    : 'dsh-v0.2.1-rc.2';
+  const hostVersion = String(hostTag).replace(/^dsh-v/, '');
+  if (typeof manifest?.engines?.dsh !== 'string' || !manifest.engines.dsh.includes(hostVersion)) {
+    errors.push(`engines.dsh must include the pinned host ${hostVersion}`);
+  }
+  if (typeof manifest?.license !== 'string' || manifest.license.trim() === '') errors.push('license missing');
+  if (typeof manifest?.repository?.url !== 'string' || manifest.repository.url.trim() === '') errors.push('repository.url missing');
+  if (!manifest?.bin?.bsim) errors.push('bin.bsim missing');
+  for (const rel of ['presets/**', 'workspace/**', 'scripts/**', 'src/**', 'cordis.patch.yml', 'LICENSE']) {
+    if (!Array.isArray(manifest?.files) || !manifest.files.includes(rel)) errors.push(`files missing ${rel}`);
   }
   for (const key of ['@deepseek-ai/dsh-agent-preset', '@deepseek-ai/dsh-tool-subagent', '@deepseek-ai/dsh-tool-present']) {
     if (!manifest?.peerDependencies?.[key]) errors.push(`peerDependencies missing ${key}`);

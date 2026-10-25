@@ -21,7 +21,8 @@
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-lines=90 --test-coverage-branches=75 --test-coverage-functions=90 tests/lib/*.test.mjs tests/contracts/*.test.mjs tests/checks/*.test.mjs tests/cli/*.test.mjs tests/cli.test.mjs",
     "dsh": "node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts",
     "bsim": "node packages/bizsim-pack/scripts/bsim/cli.mjs",
-    "vendor:build": "bash dev/vendor-build.sh"
+    "vendor:build": "bash dev/vendor-build.sh",
+    "release:smoke": "node checks/release/profile-smoke.mjs"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:*",

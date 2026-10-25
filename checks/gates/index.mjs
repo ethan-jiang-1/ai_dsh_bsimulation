@@ -5,6 +5,7 @@ import { checkHostBoundary } from './host-boundary.mjs';
 import { checkHygiene, hygieneViolations, localMarkdownLinks } from './hygiene.mjs';
 import { checkOpenSpec } from './openspec.mjs';
 import { checkPack } from './pack.mjs';
+import { checkPackArtifact } from '../release/artifact.mjs';
 import { checkProcess } from './process.mjs';
 import { checkRelease, releaseViolations } from './release.mjs';
 import { checkRoot } from './root.mjs';
@@ -16,6 +17,7 @@ export {
   checkRoot,
   checkVendor,
   checkPack,
+  checkPackArtifact,
   checkWorkspace,
   checkProcess,
   checkDevIsolation,
@@ -34,6 +36,7 @@ export function runAllGates(root = repoRoot()) {
     ['root', checkRoot],
     ['vendor', checkVendor],
     ['pack', checkPack],
+    ['pack-artifact', checkPackArtifact],
     ['workspace', checkWorkspace],
     ['process', checkProcess],
     ['dev-isolation', checkDevIsolation],
