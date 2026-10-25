@@ -12,6 +12,20 @@ Five independent faces. **A green face never compensates for a red one. A keyles
 | L3 domain | Basis/scenario/panel/PEV contracts hold | tests | keyless contract tests + the fixture BP; observed on a real BP: [sample-1 evidence](../_backlog/_archive/research/evidence/2026-10-21-sample-1-evidence.md) |
 | L4 delivery | a real BP produces a reviewable brief | run | **historical**: `runs/sample-1` reached `closed` on 2026-10-21, before the current structure gate; it now fails `structure` (null `basis_digest`) and is not re-runnable evidence — [decision closeout](../_backlog/_archive/research/evidence/2026-10-22-g7-decision-closeout-evidence.md). A fresh end-to-end BP run is deferred by trigger T-004 |
 
+## Distribution observations (2026-10-25)
+
+- Keyless clean-profile smoke: `pnpm run release:smoke` PASS (temporary
+  `DSH_HOME`, `web` profile, current tarball, five BizSim rows).
+- Standalone setup + doctor: a copied pack with a temporary home created a
+  `web` profile, installed itself, wrote `setup.json`, and `bsim doctor`
+  passed (home, dsh, profile, pack, one-of-two, pack bin, case root; port
+  skipped).
+- Uninstall: after `DSH_HOME=<profile-home> dsh plugin --profile bizsim remove dsh-bizsim-pack`, the
+  profile bundle list no longer named the pack and a case under the external
+  data root still loaded with `bsim status`.
+- Not run: a real Web model turn from either profile; provider credentials
+  are deployment-specific.
+
 ## Four inequalities
 
 **mounts ≠ behaves ≠ installs ≠ approved.** Each is observed separately.
