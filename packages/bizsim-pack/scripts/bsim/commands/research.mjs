@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { allowFlags, optionalText, requireDir, requireText } from '../args.mjs';
+import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
 import { appendDecision, appendJournal } from '../../../src/lib/ledger.mjs';
 import {
   appendSourceRow,
@@ -20,6 +21,7 @@ import { nowIso, readState } from '../../../src/lib/state.mjs';
 function planCommand({ positional, flags }) {
   allowFlags(flags, ['file']);
   const runDir = requireDir(positional[1]);
+  assertAgentPack(runDir);
   const file = path.resolve(requireText(flags, 'file'));
   const plan = JSON.parse(fs.readFileSync(file, 'utf8'));
   validatePlan(plan);
@@ -53,6 +55,7 @@ function approveCommand({ positional, flags }) {
 function recordCommand({ positional, flags }) {
   allowFlags(flags, ['url', 'sha256', 'retrieved-at', 'license', 'freshness', 'quality', 'note']);
   const runDir = requireDir(positional[1]);
+  assertAgentPack(runDir);
   const url = requireText(flags, 'url');
   const sha256 = requireText(flags, 'sha256');
   const retrievedAt = requireText(flags, 'retrieved-at');
@@ -96,6 +99,7 @@ function recordCommand({ positional, flags }) {
 function acceptCommand({ positional, flags }) {
   allowFlags(flags, ['source', 'reviewer']);
   const runDir = requireDir(positional[1]);
+  assertAgentPack(runDir);
   const sourceId = requireText(flags, 'source');
   const reviewer = requireText(flags, 'reviewer');
   if (!/^DEC-\d+$/.test(reviewer)) throw new Error('--reviewer must be a DEC-* id');

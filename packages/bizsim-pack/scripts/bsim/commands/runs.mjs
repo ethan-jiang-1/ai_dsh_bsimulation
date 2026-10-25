@@ -8,7 +8,7 @@ import { readState } from '../../../src/lib/state.mjs';
 const COLUMNS = ['case', 'run_type', 'phase', 'status', 'schema', 'updated_at', 'question'];
 
 function runsRootOf(positional) {
-  return path.resolve(positional[1] ?? 'runs');
+  return path.resolve(positional[1] ?? process.env.BSIM_CASES ?? 'runs');
 }
 
 /**
@@ -74,7 +74,7 @@ export const digest = {
 };
 
 export const list = {
-  usage: 'bsim list [runsRoot] [--json]',
+  usage: 'bsim list [runsRoot] [--json]   # default: $BSIM_CASES or ./runs',
   run({ positional, flags }) {
     allowFlags(flags, ['json']);
     const rows = listRuns(runsRootOf(positional));
@@ -88,7 +88,7 @@ export const list = {
 };
 
 export const index = {
-  usage: 'bsim index [runsRoot]',
+  usage: 'bsim index [runsRoot]   # default: $BSIM_CASES or ./runs',
   run({ positional, flags }) {
     allowFlags(flags, []);
     const runsRoot = runsRootOf(positional);

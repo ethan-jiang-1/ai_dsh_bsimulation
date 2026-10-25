@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { allowFlags, requireDir } from '../args.mjs';
+import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
 import { computeMetric, numericBasisValues } from '../../../src/lib/calc.mjs';
 
 export const calc = {
@@ -8,6 +9,7 @@ export const calc = {
   run({ positional, flags }) {
     allowFlags(flags, []);
     const runDir = requireDir(positional[1]);
+    assertAgentPack(runDir);
     const modelFile = path.join(runDir, 'scenarios/model.json');
     const basisFile = path.join(runDir, 'basis/basis.json');
     const model = JSON.parse(fs.readFileSync(modelFile, 'utf8'));

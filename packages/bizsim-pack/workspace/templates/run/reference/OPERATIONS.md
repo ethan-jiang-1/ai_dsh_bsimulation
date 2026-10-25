@@ -57,11 +57,20 @@ with their own presets.
   is a new case, not a rerun.
 - The BP digest is frozen at `framed`; the Basis digest is frozen before
   `simulated`.
+- A v10 case records the agent pack identity. `bsim status` warns on a
+  mismatch; `advance`, `decide`, `publish`, `rerun`, `brief --write`, and `calc`
+  refuse to write. Install the recorded pack or start a new case.
+- `advance --to closed` writes `closed_unpublished`; only `publish` writes
+  `accepted_working_view`. A closed-unpublished run still needs `present` plus
+  `publish`.
 - One case answers one question. A new decision question or corrected BP is a
   new `runs/<slug>`; there is no project tree. A material rerun keeps the same
   question. D20 records this; T-006 is the re-open condition.
 - Write `FINAL.md` after H2 and before `advance --to closed`; call `present`
-  before `publish`; publish verifies the session log.
+  before `publish`; publish verifies the session log and writes
+  `accepted_working_view`. The log is local execution evidence: a case moved to
+  another DSH home can be read and checked, but its publish cannot be re-proven
+  there.
 
 ## Decision brief (v9)
 
@@ -83,16 +92,18 @@ carries the rationale.
 
 ## Commands
 
-`./bin/bsim` is the run-local CLI; `bsim` in prose means it.
+`./bin/bsim` is the run-local CLI; it resolves `BSIM_PACK`, then `bsim` on
+`PATH`, then the repository copy. `bsim` in prose means it. `bsim list`
+defaults to `$BSIM_CASES` or `./runs`.
 
 ```sh
 ./bin/bsim status <this-dir>
 ./bin/bsim digest <this-dir>
 ./bin/bsim calc <this-dir>
 ./bin/bsim research plan|approve|record|accept <this-dir> ...
-./bin/bsim list <runsRoot> [--json]
+./bin/bsim list [runsRoot] [--json]   # default $BSIM_CASES or ./runs
 ./bin/bsim index <runsRoot>
-./bin/bsim check <this-dir> --gate <structure|record|frame|basis|sources|authorize|assessment|brief|scenario|panel|pev|plan|final|review|trace|all|full>
+./bin/bsim check <this-dir> --gate <structure|pack|record|frame|basis|sources|authorize|assessment|brief|scenario|panel|pev|plan|final|review|trace|all|full>
 ./bin/bsim brief <this-dir> [--write] [--json]
 ./bin/bsim advance <this-dir> --to <phase>
 ./bin/bsim block <this-dir> --reason <text>

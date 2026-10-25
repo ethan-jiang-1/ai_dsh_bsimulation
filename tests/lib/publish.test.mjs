@@ -19,6 +19,7 @@ function freshClosedRun() {
   initRun({ runDir, bpPath: bp, runType: 'quick_review' });
   mutateState(runDir, (state) => {
     state.phase = 'closed';
+    state.status = 'closed_unpublished';
   });
   fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n\nbody\n', 'utf8');
   withHome(undefined, () => attachSession(runDir, SESSION));
@@ -51,6 +52,9 @@ test('publishing requires a present record for FINAL', () => {
   const state = withHome(home, () => publishRun(runDir));
   assert.equal(state.status, 'accepted_working_view');
   assert.match(checkLog(runDir), /\| publish \| PASS \|/);
+  assert.doesNotMatch(checkLog(runDir), /\/Users\//);
+  assert.doesNotMatch(checkLog(runDir), /deliverables\/FINAL\.md.*deliverables\/FINAL\.md/);
+  assert.throws(() => withHome(home, () => publishRun(runDir)), /already accepted_working_view/);
 });
 
 test('a log without a present record fails and keeps status', () => {
@@ -139,4 +143,13 @@ test('publish resolves a present path through a symlinked run dir', () => {
   const home = path.join(path.dirname(link), 'home');
   const state = withHome(home, () => publishRun(link));
   assert.equal(state.status, 'accepted_working_view');
+});
+
+
+test('a v10 closed run must be closed_unpublished before publish', () => {
+  const runDir = freshClosedRun();
+  mutateState(runDir, (state) => {
+    state.status = 'draft_by_agent';
+  });
+  assert.throws(() => publishRun(runDir), /expected closed_unpublished/);
 });

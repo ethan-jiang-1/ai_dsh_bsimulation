@@ -11,6 +11,13 @@ The DSH session log is the canonical execution trace. It records model-visible
 messages, tool calls and results, HITL questions/answers, and `present`. We do
 not copy it into the run bundle and we do not invent a parallel event stream.
 
+Execution evidence is **local to the DSH home**. A case can be copied to another
+machine with a compatible pack and read, checked, and continued, but the
+original session log does not travel with it: `bsim publish` fails with a
+local-evidence message rather than claiming provenance, and `TRACE.md` remains a
+derived projection. A handoff carries FINAL, decisions, checks, and the case
+artifacts; it does not carry the raw log.
+
 The run bundle stores only **pointers and curation**:
 
 | Artifact | Role | Writer |

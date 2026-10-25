@@ -11,6 +11,8 @@ const FIELDS = [
   'bp_sha256',
 ];
 
+const PACK_FIELDS = ['agent_pack_name', 'agent_pack_version', 'agent_pack_digest'];
+
 /**
  * Cross-check the write-once identity record against the mutable state.
  *
@@ -41,8 +43,15 @@ export function checkRecord(runDir) {
     run_type: state.run_type,
     bp_sha256: state.bp_sha256,
   };
+  const required = [...FIELDS];
+  if (state.agent_pack) {
+    expected.agent_pack_name = state.agent_pack.name;
+    expected.agent_pack_version = state.agent_pack.version;
+    expected.agent_pack_digest = state.agent_pack.digest;
+    required.push(...PACK_FIELDS);
+  }
   const errors = [];
-  for (const field of FIELDS) {
+  for (const field of required) {
     const actual = data.get(field);
     if (actual !== expected[field]) {
       errors.push(`RUN_RECORD.${field} is ${actual ?? 'missing'}, expected ${expected[field]}`);

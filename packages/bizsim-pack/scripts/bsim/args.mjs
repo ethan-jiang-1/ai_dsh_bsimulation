@@ -59,6 +59,7 @@ export function statusOf(state) {
     phase: state.phase,
     status: state.status,
     run_schema_version: state.run_schema_version ?? null,
+    agent_pack: state.agent_pack ?? null,
     iteration: state.iteration,
     revision: state.revision,
     active_decision: state.active_decision,

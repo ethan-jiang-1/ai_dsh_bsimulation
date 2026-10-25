@@ -55,7 +55,9 @@ candidate but no H2 is still a `candidate` step; H2 is the discriminator.
 - `closed`: `FINAL.md` has required sections and an H2 `candidate_disposition`
   row recorded at `reviewed`/`validated`; the H1 route is finalize or a
   validated decision_review candidates route; `./bin/bsim check --gate final`
-  PASS; `present` observed; `./bin/bsim publish` PASS.
+  PASS. The phase starts as `closed_unpublished`; `present` and
+  `./bin/bsim publish` are the separate terminal step that writes
+  `accepted_working_view`.
 
 ## Candidate PEV path
 

@@ -21,7 +21,7 @@ intake -> framed -> basis -> simulated -> reviewed -> closed
 | `reviewed` | H1 reviewed the assessment; FINAL may be written from here | H1 (and H2 for a `quick_review`) |
 | `candidates` | optional candidate plans | no |
 | `validated` | PEV-C complete; H2 disposition for a candidate run | H2 for a candidate run |
-| `closed` | FINAL written, presented, and published | no (terminal) |
+| `closed` | FINAL written and accepted; publish pending or done | no (terminal) |
 
 H2 is the `candidate_disposition` row: record it at the review route
 (`validated` for a candidate run, `reviewed` for a `quick_review`). FINAL may
@@ -84,6 +84,7 @@ evidence-ready. The plan/results schemas are independent of the run schema.
 | `init` | `draft_by_agent` |
 | `advance --to reviewed` | `human_review_needed` |
 | `decide` | `human_review_needed` |
+| `advance --to closed` | `closed_unpublished` |
 | any other `advance` | `draft_by_agent` |
 | `publish` | `accepted_working_view` |
 
@@ -94,7 +95,9 @@ human: `bsim block` records a request without changing status; `block` sets
 accepted. An agent never self-declares either status.
 
 A `closed` run rejects every new decision: `publish` is the terminal status
-write for the decision ledger. H2 is recorded only at `reviewed` or `validated`;
+write for the decision ledger. A closed run is `closed_unpublished` until
+`publish` observes the FINAL present record; `accepted_working_view` means
+published, not merely closed. H2 is recorded only at `reviewed` or `validated`;
 a row written at `intake`, `framed`, `basis`, `simulated`, or `candidates` does
 not satisfy the final gate.
 
@@ -120,11 +123,12 @@ the table.
 {
   "run_id": "string",
   "run_type": "quick_review | stress_test | decision_review",
-  "run_schema_version": "8 | later",
+  "run_schema_version": "9 | 10",
   "basis_digest_version": "1 | 2 (absent = 1)",
   "created_with": "dsh-bizsim-pack@0.1.0",
+  "agent_pack": { "name": "dsh-bizsim-pack", "version": "0.1.0", "digest": "64-hex" },
   "phase": "intake",
-  "status": "draft_by_agent | human_review_needed | accepted_working_view | blocked | superseded",
+  "status": "draft_by_agent | human_review_needed | closed_unpublished | accepted_working_view | blocked | superseded",
   "iteration": 0,
   "bp_sha256": "64-hex",
   "basis_digest": "64-hex | null",
@@ -140,14 +144,16 @@ the table.
 ## Commands
 
 ```sh
+bsim setup --home <dir> [--profile <name>] [--data <dir>]
+bsim doctor [--home <dir>] [--profile <name>]
 bsim init <runDir> --bp <path> --type <type>
 bsim status <runDir>
 bsim digest <runDir>
 bsim calc <runDir>
 bsim research plan|approve|record|accept <runDir> ...
-bsim list [runsRoot] [--json]
+bsim list [runsRoot] [--json]   # default $BSIM_CASES or ./runs
 bsim index [runsRoot]
-bsim check <runDir> --gate <structure|record|frame|basis|sources|authorize|assessment|brief|scenario|panel|pev|plan|final|review|trace|all|full>   # required
+bsim check <runDir> --gate <structure|pack|record|frame|basis|sources|authorize|assessment|brief|scenario|panel|pev|plan|final|review|trace|all|full>   # required
 bsim brief <runDir> [--write] [--json]
 bsim advance <runDir> --to <phase>
 bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...> [--owner human|operator]
@@ -196,18 +202,21 @@ init. `structure` requires the current phase's set (with `quick_review` /
 long-run exceptions) and keeps its state/record/freeze/FINAL checks. A v7 run
 keeps the old 19-file list; there is no migration.
 
-For v9, `RUN_SCHEMA_VERSION` is 9 and the same on-demand init applies. A v9 case
-authors `assessment/DECISION.json`; `structure` requires it at `simulated`+ (the
+For v9, the same on-demand init applies; `RUN_SCHEMA_VERSION` is now 10. A v9
+or v10 case authors `assessment/DECISION.json`; `structure` requires it at `simulated`+ (the
 same set as ASSESSMENT), and the `brief` gate checks it at `reviewed`/`closed`.
 `bsim brief <run> [--write]` renders the marked `## Decision brief` region and
 records its digest; the v9 FINAL replaces `## One-minute summary` with that
 region, while v8 keeps the twelve sections. A run with schema < 9 is
-brief-legacy: the gate reports `legacy` and `--write` refuses it. No migration.
+brief-legacy: the gate reports `legacy` and `--write` refuses it. v10 adds the
+agent-pack identity and the `closed_unpublished` status; the brief contract is
+unchanged. No migration.
 
 ## Run record, list, and legacy
 
 `RUN_RECORD.md` is the write-once identity page written by `init` (`run_id`,
-`run_schema_version`, `created_with`, `created_at`, `run_type`, `bp_sha256`);
+`run_schema_version`, `created_with`, `agent_pack_name/version/digest`,
+`created_at`, `run_type`, `bp_sha256`);
 `bsim` never rewrites it, and the structure gate fails a record that disagrees
 with `state.json`. `bsim list` reports every case without choosing a latest; the
 human table and `INDEX.md` label the directory `case` and keep `run_id` in
@@ -217,7 +226,9 @@ A list row's question is `RUN.md` `## Decision question`; a fresh case shows
 `(H0 pending)` until H0 writes it. `CURRENT.md` is the compass for the same
 question and next action.
 
-A run without `run_schema_version` is **legacy**. A gate declares the minimum
+A run without `run_schema_version` is **legacy**. A v9 run has no
+`agent_pack`; the pack gate reports it as `unpinned`, not PASS. A v10 run
+requires the pack identity and fails a write on a mismatch. A gate declares the minimum
 version it needs; a gate above the run’s version is reported as
 `legacy: skipped <gate> (requires vN)` and is never PASS. `advance` uses only the
 applicable gates. There is no migration: a run that needs the new contract starts
@@ -231,7 +242,10 @@ init slug.
 - Basis digest is frozen before `simulated`.
 - No phase skips; no `reviewed -> validated`.
 - `bsim publish` requires `deliverables/FINAL.md` and a
-  `deliverables/presented` record naming it in the session log.
+  `deliverables/presented` record naming it in the session log; only publish
+  writes `accepted_working_view`.
+- A v10 case records the agent pack; `status` warns and write commands fail on
+  a mismatch. The pack digest covers the agent/CLI surface, not docs or data.
 - Every decision row names its owner: `user` for a human checkpoint, `operator`
   for a prepared operator answer. Operator-supplied is not a human review.
 - H2 (`candidate_disposition`) is recorded at `reviewed` or `validated`; a

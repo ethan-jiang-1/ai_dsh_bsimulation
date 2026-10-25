@@ -9,14 +9,27 @@ function isDirEmpty(dir) {
   return fs.readdirSync(dir).length === 0;
 }
 
-/** Create a run-local `bin/bsim` wrapper so a session cwd is self-sufficient. */
+/** Create a run-local `bin/bsim` resolver so a moved case is self-sufficient. */
 function writeRunCli(runDir) {
   const binDir = path.join(runDir, 'bin');
   fs.mkdirSync(binDir, { recursive: true });
-  const cli = path.join(packRoot(), 'scripts/bsim/cli.mjs');
-  const quoted = `'${cli.replaceAll("'", "'\\''")}'`;
   const wrapper = path.join(binDir, 'bsim');
-  fs.writeFileSync(wrapper, `#!/usr/bin/env sh\nset -eu\nexec node ${quoted} "$@"\n`, 'utf8');
+  const script = `#!/usr/bin/env sh
+set -eu
+if [ -n "\${BSIM_PACK:-}" ]; then
+  cli="\$BSIM_PACK/scripts/bsim/cli.mjs"
+  if [ -f "\$cli" ]; then exec node "\$cli" "\$@"; fi
+  echo "bsim: BSIM_PACK points at \$BSIM_PACK, but scripts/bsim/cli.mjs is missing" >&2
+  exit 127
+fi
+if command -v bsim >/dev/null 2>&1; then exec bsim "\$@"; fi
+here=\$(CDPATH= cd "\$(dirname "\$0")" && pwd)
+pack=\$(CDPATH= cd "\$here/../.." 2>/dev/null && pwd)/packages/bizsim-pack
+if [ -f "\$pack/scripts/bsim/cli.mjs" ]; then exec node "\$pack/scripts/bsim/cli.mjs" "\$@"; fi
+echo "bsim: no pack found; set BSIM_PACK to the dsh-bizsim-pack directory or put bsim on PATH" >&2
+exit 127
+`;
+  fs.writeFileSync(wrapper, script, 'utf8');
   fs.chmodSync(wrapper, 0o755);
 }
 
@@ -107,6 +120,9 @@ function writeRunRecord(runDir, state) {
     .replaceAll('{{RUN_ID}}', state.run_id)
     .replaceAll('{{RUN_SCHEMA_VERSION}}', String(state.run_schema_version))
     .replaceAll('{{CREATED_WITH}}', state.created_with)
+    .replaceAll('{{AGENT_PACK_NAME}}', state.agent_pack.name)
+    .replaceAll('{{AGENT_PACK_VERSION}}', state.agent_pack.version)
+    .replaceAll('{{AGENT_PACK_DIGEST}}', state.agent_pack.digest)
     .replaceAll('{{CREATED_AT}}', state.created_at)
     .replaceAll('{{RUN_TYPE}}', state.run_type)
     .replaceAll('{{BP_SHA256}}', state.bp_sha256);

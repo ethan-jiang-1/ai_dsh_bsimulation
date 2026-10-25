@@ -39,6 +39,7 @@ const STATUS_LABEL = {
   draft_by_agent: 'agent working',
   human_review_needed: 'waiting for a human decision',
   accepted_working_view: 'accepted working view (published)',
+  closed_unpublished: 'closed, awaiting publish',
   blocked: 'blocked',
   superseded: 'superseded',
 };

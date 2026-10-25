@@ -33,13 +33,18 @@ DSH host: session / tools / agent-team / ask-user / present / client slots
 `runs/` is the **workspace**: a container and a derived index, never a state
 holder. One business question is one **case** directory, `runs/<slug>/`; the
 directory is the unit of isolation, identity, portability, and delivery. It
-holds the whole product state of that question — input, Basis, scenarios, work,
+holds the product state of that question — input, Basis, scenarios, work,
 panel, assessment, candidates, PEV, deliverables, decisions, human feedback,
 logs, journal, and archived iterations under `history/iter-N/`. There is no
 shared mutable state between cases and no project tree: a new question starts a
 new case, and a rerun stays in its case (D20, D32). `state.json` remains the
-only mutable state and `bsim` the only writer; the DSH session log stays
-execution state, linked by `state.json#session_id`, never copied in.
+only mutable state and `bsim` the only writer.
+
+The case is portable, but not self-executing: a v10 case records the agent pack
+identity, `bin/bsim` resolves an installed pack rather than an absolute path,
+and `BSIM_CASES` names the case root. The DSH session log stays execution state,
+linked by `state.json#session_id`, never copied in; execution evidence is local
+to the DSH home (D59).
 
 New cases use a `case-<slug>/` directory — lowercase ASCII kebab-case, with the
 prefix part of the case id, e.g. `runs/case-dach-entry/`. `_*` names stay

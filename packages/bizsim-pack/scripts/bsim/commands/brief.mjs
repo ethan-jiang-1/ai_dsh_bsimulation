@@ -1,4 +1,5 @@
 import { allowFlags, requireDir } from '../args.mjs';
+import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
 import { briefDigest, briefStatus, renderBriefText, writeBrief } from '../../../src/lib/brief.mjs';
 
 export const brief = {
@@ -7,6 +8,7 @@ export const brief = {
     allowFlags(flags, ['write', 'json']);
     const runDir = requireDir(positional[1]);
     if (flags.write) {
+      assertAgentPack(runDir);
       const result = writeBrief(runDir);
       if (!result.ok) throw new Error(result.errors.join('; '));
       process.stdout.write(`${result.digest}\n`);

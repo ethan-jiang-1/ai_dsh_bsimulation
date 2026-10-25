@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { deriveCompass } from './navigation.mjs';
+import { packIdentity } from './pack-id.mjs';
 
 export const PHASES = [
   'intake',
@@ -28,15 +29,23 @@ export const TRANSITIONS = {
 export const RUN_TYPES = ['quick_review', 'stress_test', 'decision_review'];
 
 /** Current run-contract version; bumped when a new required artifact/gate lands. */
-export const RUN_SCHEMA_VERSION = 9;
+export const RUN_SCHEMA_VERSION = 10;
 
 export const STATUSES = [
   'draft_by_agent',
   'human_review_needed',
   'accepted_working_view',
+  'closed_unpublished',
   'blocked',
   'superseded',
 ];
+
+function isAgentPack(value) {
+  return Boolean(value)
+    && typeof value.name === 'string' && value.name !== ''
+    && typeof value.version === 'string' && value.version !== ''
+    && typeof value.digest === 'string' && /^[a-f0-9]{64}$/.test(value.digest);
+}
 
 export function nowIso() {
   return new Date().toISOString();
@@ -50,7 +59,7 @@ export function isTransitionAllowed(from, to) {
   return Boolean(TRANSITIONS[from]?.includes(to));
 }
 
-export function newState({ runId, runType, bpSha256, createdWith = 'unknown', now = nowIso() }) {
+export function newState({ runId, runType, bpSha256, createdWith = 'unknown', agentPack = packIdentity(), now = nowIso() }) {
   if (!RUN_TYPES.includes(runType)) {
     throw new Error(`invalid run type: ${runType}`);
   }
@@ -60,6 +69,7 @@ export function newState({ runId, runType, bpSha256, createdWith = 'unknown', no
     run_schema_version: RUN_SCHEMA_VERSION,
     basis_digest_version: 2,
     created_with: createdWith,
+    agent_pack: agentPack,
     phase: 'intake',
     status: 'draft_by_agent',
     iteration: 0,
@@ -113,6 +123,9 @@ export function validateState(state) {
   // A run without run_schema_version predates the record contract and is
   // evaluated as legacy. When the field exists, both it and created_with must
   // be honest; a half-written version pair is a malformed state.
+  if (state.run_schema_version >= 10 && !isAgentPack(state.agent_pack)) {
+    throw new Error('agent_pack must name, version, and digest the pack for run_schema_version 10');
+  }
   if ('run_schema_version' in state) {
     if (!Number.isInteger(state.run_schema_version) || state.run_schema_version < 1) {
       throw new Error('run_schema_version must be a positive integer');
@@ -243,7 +256,7 @@ const NEXT_ACTION = {
   reviewed: 'H1 route: record review_route finalize/candidates/stop; then advance or stop.',
   candidates: 'Run PEV-C on the selected candidate; then advance to validated.',
   validated: 'H2: adopt, revise, choose an alternative, or reject; then close.',
-  closed: 'FINAL is published. Present it and hand off.',
+  closed: 'Present FINAL and run `bsim publish`; publish is the terminal status write.',
 };
 
 export function deriveCurrent(state) {
@@ -255,6 +268,7 @@ export function deriveCurrent(state) {
     `- run: ${state.run_id}`,
     `- run_type: ${state.run_type}`,
     `- run_schema_version: ${state.run_schema_version ?? 'legacy'}`,
+    `- agent_pack: ${state.agent_pack ? `${state.agent_pack.name}@${state.agent_pack.version} (${state.agent_pack.digest.slice(0, 12)})` : 'unpinned'}`,
     `- phase: ${state.phase}`,
     `- status: ${state.status}`,
     `- iteration: ${state.iteration}`,

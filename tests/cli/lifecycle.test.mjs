@@ -96,7 +96,7 @@ test('a closed run publishes after present, and refuses without it', () => {
   const refused = bsim(['publish', noPresent], { DSH_HOME: plainHome });
   assert.equal(refused.status, 2);
   assert.match(refused.stderr, /present/);
-  assert.equal(readState(noPresent).status, 'accepted_working_view');
+  assert.equal(readState(noPresent).status, 'closed_unpublished');
 });
 
 test('reviewed without FINAL stays reviewed, and the failure names the gate', () => {

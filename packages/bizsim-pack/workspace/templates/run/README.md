@@ -32,7 +32,7 @@ only when lost. It is not a second state or a gate input.
 | `history/` | archived iterations | on demand | no | rerun |
 | `journal.md` | curated run diary | Ref | yes | init |
 | `TRACE.md` | derived execution projection | Ref | no | `bsim trace --write` |
-| `bin/` | run-local `bsim` wrapper | when running commands | no | init |
+| `bin/` | run-local `bsim` resolver (`BSIM_PACK`/`PATH`/repo) | when running commands | no | init |
 
 Templates are scaffolds (`*.template.md`, `*.template.json`, `.example.json`):
 copy one when the skill says so; a template is never evidence and never a pass.

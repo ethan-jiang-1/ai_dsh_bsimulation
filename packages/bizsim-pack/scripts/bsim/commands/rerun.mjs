@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { allowFlags, requireDir, requireText, statusOf } from '../args.mjs';
+import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
 import { appendCheckLog, appendJournal } from '../../../src/lib/ledger.mjs';
 import { templateDir } from '../../../src/lib/paths.mjs';
 import { mutateState, readState, withLock } from '../../../src/lib/state.mjs';
@@ -13,6 +14,7 @@ export const rerun = {
     allowFlags(flags, ['reason']);
     const runDir = requireDir(positional[1]);
     const reason = requireText(flags, 'reason');
+    assertAgentPack(runDir);
     return withLock(runDir, () => {
       const state = readState(runDir);
       if (!Number.isInteger(state.run_schema_version) || state.run_schema_version < 4) {

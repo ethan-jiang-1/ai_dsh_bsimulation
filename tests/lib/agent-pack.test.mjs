@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { assertAgentPack, checkAgentPack } from '../../packages/bizsim-pack/src/lib/gates/agent-pack.mjs';
+import { readState, mutateState, writeCurrent } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { bsim, freshRun } from '../helpers/run.mjs';
+
+test('a v10 run records the pack and passes the pack gate', () => {
+  const runDir = freshRun();
+  const state = readState(runDir);
+  assert.equal(state.run_schema_version, 10);
+  assert.equal(state.agent_pack.name, 'dsh-bizsim-pack');
+  assert.match(state.agent_pack.digest, /^[a-f0-9]{64}$/);
+  const gate = checkAgentPack(runDir);
+  assert.equal(gate.ok, true, gate.errors.join('; '));
+  const cli = bsim(['check', runDir, '--gate', 'pack']);
+  assert.equal(cli.status, 0, cli.stderr);
+  assert.match(cli.stdout, /PASS pack/);
+  const record = fs.readFileSync(path.join(runDir, 'RUN_RECORD.md'), 'utf8');
+  assert.match(record, /\| agent_pack_digest \| [a-f0-9]{64} \|/);
+});
+
+test('a pack mismatch fails the gate and refuses a state write', () => {
+  const runDir = freshRun();
+  mutateState(runDir, (state) => {
+    state.agent_pack.version = '9.9.9';
+  });
+  writeCurrent(runDir);
+  const gate = checkAgentPack(runDir);
+  assert.equal(gate.ok, false);
+  assert.match(gate.errors.join('; '), /agent pack mismatch/);
+  assert.throws(() => assertAgentPack(runDir), /agent pack mismatch/);
+  const status = bsim(['status', runDir]);
+  assert.match(status.stderr, /agent pack mismatch/);
+  const result = bsim(['advance', runDir, '--to', 'framed']);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /agent pack mismatch/);
+  assert.equal(readState(runDir).phase, 'intake');
+});
+
+test('a v9 run is unpinned, not passed as compatible', () => {
+  const runDir = freshRun();
+  const file = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  delete state.agent_pack;
+  state.run_schema_version = 9;
+  fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`);
+  writeCurrent(runDir);
+  const gate = checkAgentPack(runDir);
+  assert.equal(gate.ok, true);
+  assert.equal(gate.legacy, true);
+  assert.match(gate.note, /unpinned/);
+  assert.doesNotThrow(() => assertAgentPack(runDir));
+  const status = bsim(['status', runDir]);
+  assert.match(status.stderr, /unpinned/);
+});

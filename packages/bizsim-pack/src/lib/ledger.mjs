@@ -7,6 +7,7 @@ import {
   hasDecisionTypeAt,
   latestDecision,
 } from './decisions.mjs';
+import { assertAgentPack } from './gates/agent-pack.mjs';
 import { mutateState, nowIso, readState, withLock } from './state.mjs';
 
 export { decisionNoteValue, decisionRows, hasDecisionType, hasDecisionTypeAt, latestDecision };
@@ -67,6 +68,7 @@ const DECISION_PHASES = {
 };
 
 export function appendDecision(runDir, { type, option, candidate = 'none', note = '', owner = 'human', digest = null }) {
+  assertAgentPack(runDir);
   if (!DECISION_TYPES.includes(type)) {
     throw new Error(`unknown decision type: ${type} (expected ${DECISION_TYPES.join('|')})`);
   }

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { checkAgentPack } from './gates/agent-pack.mjs';
 import { checkAssessment } from './gates/assessment.mjs';
 import { checkAuthorize } from './gates/authorize.mjs';
 import { checkBasis } from './gates/basis.mjs';
@@ -19,6 +20,7 @@ import { RUN_SCHEMA_VERSION } from './state.mjs';
 
 const CHECKS = {
   structure: checkStructure,
+  pack: checkAgentPack,
   record: checkRecord,
   frame: checkFrame,
   basis: checkBasis,

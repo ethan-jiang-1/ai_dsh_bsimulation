@@ -1,5 +1,7 @@
 import path from 'node:path';
 import { allowFlags, requireDir, requireText, statusOf } from '../args.mjs';
+import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
+import { compareAgentPack, describeAgentPack } from '../../../src/lib/pack-id.mjs';
 import { basisDigest } from '../../../src/lib/digest.mjs';
 import { initRun } from '../../../src/lib/init.mjs';
 import { appendCheckLog, latestDecision, pendingBlockRequest } from '../../../src/lib/ledger.mjs';
@@ -34,6 +36,8 @@ export const status = {
       writeCurrent(runDir, current);
       return current;
     });
+    const pack = compareAgentPack(state.agent_pack);
+    if (pack.status !== 'match') process.stderr.write(`bsim: ${describeAgentPack(pack)}\n`);
     if (state.phase !== 'closed') {
       const drift = describeManualDrift(runDir);
       if (drift) process.stderr.write(`bsim: ${drift}\n`);
@@ -57,6 +61,7 @@ export const advance = {
     allowFlags(flags, ['to']);
     const runDir = requireDir(positional[1]);
     const state = readState(runDir);
+    assertAgentPack(runDir);
     const target = requireText(flags, 'to');
     if (!PHASES.includes(target)) throw new Error(`unknown phase: ${target}`);
     if (state.status === 'blocked') {
@@ -101,7 +106,7 @@ export const advance = {
     }
     const next = mutateState(runDir, (draft) => {
       draft.phase = target;
-      draft.status = target === 'closed' ? 'accepted_working_view' : target === 'reviewed' ? 'human_review_needed' : 'draft_by_agent';
+      draft.status = target === 'closed' ? 'closed_unpublished' : target === 'reviewed' ? 'human_review_needed' : 'draft_by_agent';
       if (target === 'simulated') draft.basis_digest = basisDigest(runDir);
     });
     appendCheckLog(runDir, `advance:${target}`, true, gates.length ? `gates ${gates.join('+')} PASS` : 'no gate');
@@ -115,6 +120,7 @@ export const publish = {
   run({ positional, flags }) {
     allowFlags(flags, []);
     const runDir = requireDir(positional[1]);
+    assertAgentPack(runDir);
     const current = readState(runDir);
     if (current.status === 'blocked' || current.status === 'superseded') {
       throw new Error(`cannot publish a ${current.status} run`);

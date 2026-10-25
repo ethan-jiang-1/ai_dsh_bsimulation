@@ -34,7 +34,7 @@ test('the projection returns the v2 run, readiness, brief, ask, and FINAL', () =
   const data = buildProjection(runDir);
   assert.equal(data.run.id, path.basename(runDir));
   assert.equal(data.run.type, 'quick_review');
-  assert.equal(data.run.schema, 9);
+  assert.equal(data.run.schema, 10);
   assert.equal(data.legacy, false);
   assert.equal(data.readiness.state, 'ready_with_gaps');
   assert.equal(data.readiness.completeness, 'complete');

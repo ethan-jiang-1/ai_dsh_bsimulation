@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { bsim, freshRun, ROOT } from '../helpers/run.mjs';
+
+const PACK = path.join(ROOT, 'packages/bizsim-pack');
+
+function walk(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(file, out);
+    else out.push(file);
+  }
+  return out;
+}
+
+test('bin/bsim is a resolver, not an absolute pointer', () => {
+  const runDir = freshRun();
+  const wrapper = fs.readFileSync(path.join(runDir, 'bin/bsim'), 'utf8');
+  assert.match(wrapper, /BSIM_PACK/);
+  assert.match(wrapper, /command -v bsim/);
+  assert.doesNotMatch(wrapper, new RegExp(ROOT.replaceAll('/', '\\/')));
+});
+
+test('a moved case runs with BSIM_PACK and names a bad one', () => {
+  const runDir = freshRun();
+  const moved = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-moved-')), 'case-x');
+  fs.cpSync(runDir, moved, { recursive: true });
+  const ok = spawnSync('sh', [path.join(moved, 'bin/bsim'), 'status', moved], {
+    encoding: 'utf8',
+    env: { ...process.env, BSIM_PACK: PACK },
+  });
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /"run_id": "run"/);
+  const bad = spawnSync('sh', [path.join(moved, 'bin/bsim'), 'status', moved], {
+    encoding: 'utf8',
+    env: { ...process.env, BSIM_PACK: '/no/such/pack' },
+  });
+  assert.notEqual(bad.status, 0);
+  assert.match(bad.stderr, /BSIM_PACK/);
+});
+
+test('a moved case contains no creating-machine path', () => {
+  const runDir = freshRun();
+  const moved = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-relative-')), 'case-x');
+  fs.cpSync(runDir, moved, { recursive: true });
+  for (const file of walk(moved)) {
+    const text = fs.readFileSync(file, 'utf8');
+    assert.doesNotMatch(text, new RegExp(ROOT.replaceAll('/', '\\/')), file);
+    assert.doesNotMatch(text, /\/Users\//, file);
+  }
+});
+
+test('BSIM_CASES resolves the list root', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cases-'));
+  const first = path.join(root, 'case-a');
+  const second = path.join(root, 'case-b');
+  const { initRun } = await import('../../packages/bizsim-pack/src/lib/init.mjs');
+  initRun({ runDir: first, bpPath: path.join(ROOT, 'tests/fixtures/bp/sample.md'), runType: 'quick_review' });
+  initRun({ runDir: second, bpPath: path.join(ROOT, 'tests/fixtures/bp/sample.md'), runType: 'quick_review' });
+  const listed = bsim(['list'], { BSIM_CASES: root });
+  assert.equal(listed.status, 0, listed.stderr);
+  assert.match(listed.stdout, /case-a/);
+  assert.match(listed.stdout, /case-b/);
+});

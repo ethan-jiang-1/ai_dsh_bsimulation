@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendCheckLog } from './ledger.mjs';
+import { assertAgentPack } from './gates/agent-pack.mjs';
 import { describeSessionLookup, readEvents } from './session-log.mjs';
 import { mutateState, readState } from './state.mjs';
 
@@ -32,9 +33,16 @@ function hasPresentedFinal(events, finalPath, runDir) {
 }
 
 export function publishRun(runDir) {
+  assertAgentPack(runDir);
   const state = readState(runDir);
+  if (state.status === 'accepted_working_view') {
+    fail(runDir, 'cannot publish: run is already accepted_working_view (published)');
+  }
   if (state.phase !== 'closed') {
     fail(runDir, `cannot publish: phase is ${state.phase}, expected closed`);
+  }
+  if (state.run_schema_version >= 10 && state.status !== 'closed_unpublished') {
+    fail(runDir, `cannot publish: status is ${state.status}, expected closed_unpublished`);
   }
   const final = path.join(runDir, 'deliverables/FINAL.md');
   if (!fs.existsSync(final)) {
@@ -48,7 +56,7 @@ export function publishRun(runDir) {
     fail(runDir, 'cannot publish: DSH_HOME is unset; set it to the home that ran this session');
   }
   if (!lookup.log) {
-    fail(runDir, `cannot publish: session log not found under ${lookup.sessions} for ${state.session_id}`);
+    fail(runDir, `cannot publish: session log not found under $DSH_HOME/sessions for ${state.session_id}; execution evidence is local to the home that ran the session`);
   }
   let events;
   try {
@@ -59,12 +67,12 @@ export function publishRun(runDir) {
   if (!hasPresentedFinal(events, final, runDir)) {
     fail(
       runDir,
-      `cannot publish: no deliverables/presented record for ${path.resolve(final)} in ${state.session_id}; call present on FINAL, then publish`,
+      `cannot publish: no deliverables/presented record for deliverables/FINAL.md in ${state.session_id}; call present on FINAL, then publish`,
     );
   }
   const next = mutateState(runDir, (draft) => {
     draft.status = 'accepted_working_view';
   });
-  appendCheckLog(runDir, 'publish', true, `FINAL presented: ${path.resolve(final)}`);
+  appendCheckLog(runDir, 'publish', true, 'FINAL presented: deliverables/FINAL.md');
   return next;
 }
