@@ -11,13 +11,16 @@ node probes/e2e/session.mjs --out runtime/e2e/turn.png
 It starts the dev GUI itself (with the documented `dev-fullaccess` and
 `dev-openrouter` overlays), scrapes the printed token URL, starts headless
 Chrome against a fresh CDP port, types into the composer, sends, and waits for a
-**completed** turn (the page adds a `Usage … tok` line and the expected answer;
-the prompt echo alone does not count).
+**completed** turn (the page adds a `Usage … tok` / `用量 … tok` line and the
+expected answer; the prompt echo alone does not count).
 
 Flags: `--port`, `--cdp-port`, `--prompt`, `--expect`, `--preset-id`,
 `--workspace`, `--timeout-ms`, `--out`, `--chrome`, `--profile`, `--dsh-home`.
-Pass `--workspace runs/<slug>` when the claim is about a specific run; without
-it the probe can only compare the workspace chip's basename.
+Pass `--workspace /abs/case` when the claim is about a specific run; the probe
+**asserts** that the session cwd matches it, but it does not select the
+workspace. A fresh profile opens DSH's default workspace; use the page's
+`选择工作区`/`Choose workspace` control first, or expect a provenance failure.
+Without `--workspace`, the probe compares the workspace chip's basename only.
 
 Prerequisites, and why each one bites:
 
@@ -33,7 +36,10 @@ Prerequisites, and why each one bites:
   `no adapter registered for provider "openrouter"`;
 - the page remembers its last workspace. If that directory was moved, the first
   turn fails with `working-directory: directory does not exist`; the probe
-  creates the path and retries once.
+  creates the path and retries once. A resumed session updates its log file,
+  not the session directory, so the probe uses the newer mtime.
+- the page is Chinese by default. The probe dismisses the Developer Preview
+  notice and accepts both `发送消息`/`Send message` and `用量`/`Usage` markers.
 
 The report also **joins the page to the trace**: it finds the newest session
 directory in the dev home, reads it with the product reader, and fails when the

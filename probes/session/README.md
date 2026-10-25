@@ -3,7 +3,7 @@
 | Probe | Proves | Does not prove |
 |---|---|---|
 | `preset-mount-probe.mjs` | Web `session/create` accepts `agentPreset` and returns a session id | persona/skills/tools in a turn |
-| `lead-turn-probe.mjs` | RPC prompt queue + log polling, when a client drives the session | a turn without a connected Web client |
+| `lead-turn-probe.mjs` | a real turn from the Web RPC, read with the product session reader (preset, cwd, tools, system persona, assistant text) | a turn without a connected Web client, or the page |
 | `follow-probe.mjs` | headless `session/follow` mux drives a real turn (no UI) | answer quality or business correctness |
 | `session-trace-probe.mjs` | raw DSH session log contains preset, tools, persona, assistant text, turn end | answer quality or business correctness |
 

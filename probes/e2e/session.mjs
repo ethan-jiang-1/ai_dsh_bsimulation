@@ -111,8 +111,15 @@ function newestSession(dshHome, since) {
       } catch {
         continue;
       }
-      if (stat.mtimeMs < since) continue;
-      if (!best || stat.mtimeMs > best.mtimeMs) best = { id, dir, mtimeMs: stat.mtimeMs };
+      // A turn appended to an existing session updates the log file, not the
+      // directory; use the newer of the two so a resumed session is found.
+      const candidateLog = resolveSessionLog(dir);
+      let mtimeMs = stat.mtimeMs;
+      if (candidateLog) {
+        try { mtimeMs = Math.max(mtimeMs, fs.statSync(candidateLog).mtimeMs); } catch { /* skip */ }
+      }
+      if (mtimeMs < since) continue;
+      if (!best || mtimeMs > best.mtimeMs) best = { id, dir, mtimeMs };
     }
   }
   if (!best) return null;
@@ -245,11 +252,38 @@ try {
   }
   if (!composerReady) throw new Error('composer did not mount; is the Web client built? see dev/README.md');
 
-  report.preset = await evaluate(`document.querySelector('[title="Choose the agent preset for your new task"]')?.innerText?.trim() ?? null`);
-  report.workspace = await evaluate(`document.querySelector('[aria-label="Choose workspace"]')?.innerText?.trim() ?? null`);
-  if (!report.preset) throw new Error('page preset chip did not render');
+  // A fresh profile shows the Developer Preview notice above the composer.
+  // Dismiss the visible continue button before reading the preset chip; the
+  // notice is normal onboarding, not a pack failure.
+  const dismissed = await evaluate(`(() => {
+    const button = [...document.querySelectorAll('button')]
+      .find((item) => /^(继续|Continue)$/.test((item.innerText || '').trim()));
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`);
+  if (dismissed) await sleep(800);
 
-  const usageCount = (value) => (String(value).match(/Usage \d+(\.\d+)?K? tok/g) ?? []).length;
+  // The header controls are native buttons without stable test ids. Prefer the
+  // documented title, then fall back to the visible chip text; a selector miss
+  // is not a turn failure, because the session log is the provenance authority.
+  report.preset = await evaluate(`(() => {
+    const titled = document.querySelector('[title="Choose the agent preset for your new task"]');
+    if (titled) return titled.innerText.trim();
+    const button = [...document.querySelectorAll('button')]
+      .find((item) => /BizSim|Lead/.test(item.innerText || ''));
+    return button ? button.innerText.trim() : null;
+  })()`);
+  report.workspace = await evaluate(`(() => {
+    const titled = document.querySelector('[aria-label="Choose workspace"]');
+    if (titled) return titled.innerText.trim();
+    const button = [...document.querySelectorAll('button')]
+      .find((item) => /case-|runs/.test(item.innerText || ''));
+    return button ? button.innerText.trim() : null;
+  })()`);
+  if (!report.preset) log('preset chip not read; continuing with the session log as provenance');
+
+  const usageCount = (value) => (String(value).match(/(?:Usage|用量) \d+(\.\d+)?K? tok/g) ?? []).length;
   let attempt = 0;
   let sentAt = 0;
   let text = '';
@@ -259,11 +293,14 @@ try {
     await evaluate(`document.querySelector('[contenteditable="true"][data-composer-input]').focus()`);
     await send('Input.insertText', { text: prompt });
     await sleep(300);
-    const enabled = await evaluate(`!document.querySelector('button[aria-label="Send message"]').disabled`);
-    if (!enabled) throw new Error('send button stayed disabled after typing');
+    const enabled = await evaluate(`!document.querySelector('button[aria-label="发送消息"], button[aria-label="Send message"]').disabled`);
+    if (!enabled) {
+      const buttons = await evaluate(`[...document.querySelectorAll('button')].map((item) => ({ label: item.getAttribute('aria-label'), disabled: item.disabled, ariaDisabled: item.getAttribute('aria-disabled'), text: (item.innerText || '').trim().slice(0, 40) })).filter((item) => item.label || item.text)`);
+      throw new Error(`send button stayed disabled after typing: ${JSON.stringify(buttons)}`);
+    }
     const usageBefore = usageCount(await evaluate(`document.body.innerText`));
     sentAt = Date.now();
-    await evaluate(`document.querySelector('button[aria-label="Send message"]').click()`);
+    await evaluate(`document.querySelector('button[aria-label="发送消息"], button[aria-label="Send message"]').click()`);
 
     const turnStart = Date.now();
     let marker = false;
@@ -298,7 +335,7 @@ try {
   }
 
   report.answer = null;
-  report.turnState = /Completed in/.test(text) ? 'completed' : 'unknown';
+  report.turnState = /Completed in|已完成/.test(text) ? 'completed' : 'unknown';
   report.elapsedMs = Date.now() - sentAt;
   report.consoleErrors = exceptions;
 

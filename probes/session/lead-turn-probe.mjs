@@ -3,17 +3,24 @@
  * L1 model-turn probe: create a lead session, send one short prompt, wait for
  * the session log, and report the model-visible surface it can observe.
  *
- * What it proves: a real turn ran with the requested preset, and the log
- * contains the request tool list and system/assistant text.
- * What it does not prove: answer quality or business correctness.
+ * It reads the product session reader (the same one the trace gate uses), so
+ * the summary is about the log the host actually wrote, not a second parser.
+ *
+ * What it proves: a real turn ran with the requested preset, the log carries
+ * the Lead preset/cwd, and the model used its tools. What it does not prove:
+ * answer quality or business correctness.
  *
  * Usage:
  *   node probes/session/lead-turn-probe.mjs --port 3104 --token <token> [--prompt "..."]
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { join } from 'node:path';
-import * as zlib from 'node:zlib';
+import {
+  findSessionDir,
+  readEvents,
+  resolveSessionLog,
+  summarizeSessionLog,
+} from '../../packages/bizsim-pack/src/lib/session-log.mjs';
 
 function flag(name, fallback) {
   const index = process.argv.indexOf(name);
@@ -26,7 +33,6 @@ const preset = flag('--preset', 'lead');
 const workspacePath = path.resolve(flag('--workspace', 'runs/l1-workspace'));
 const prompt = flag('--prompt', 'This is an L1 smoke. Reply with exactly: BIZSIM-L1-OK. Do not read files, call tools, or ask questions.');
 const timeoutMs = Number(flag('--timeout-ms', '90000'));
-const sessionsRoot = path.join(process.env.DSH_HOME ?? '', 'sessions');
 if (!token) {
   console.error('lead-turn-probe: missing --token');
   process.exit(2);
@@ -56,79 +62,6 @@ async function rpc(method, args) {
   return body.result.value;
 }
 
-function findSessionDir(sessionId) {
-  if (!fs.existsSync(sessionsRoot)) return null;
-  for (const group of fs.readdirSync(sessionsRoot)) {
-    const dir = join(sessionsRoot, group, sessionId);
-    if (fs.existsSync(dir)) return dir;
-  }
-  return null;
-}
-
-const LOG_CANDIDATES = ['session.v4.jsonl.zstd', 'session.v4.jsonl', 'session.v3.jsonl.zstd', 'session.v3.jsonl'];
-function resolveLog(dir) {
-  for (const name of LOG_CANDIDATES) {
-    const p = join(dir, name);
-    if (fs.existsSync(p)) return p;
-  }
-  return null;
-}
-
-const ZSTD_MAGIC = 0xfd2fb528;
-function scanFrames(buf) {
-  const frames = [];
-  let offset = 0;
-  while (offset < buf.length) {
-    const start = offset;
-    if (buf.length - offset < 5 || buf.readUInt32LE(offset) !== ZSTD_MAGIC) return null;
-    offset += 4;
-    const descriptor = buf[offset++];
-    if ((descriptor & 0x18) !== 0) return null;
-    const contentSizeFlag = descriptor >>> 6;
-    const singleSegment = (descriptor & 0x20) !== 0;
-    const checksum = (descriptor & 0x04) !== 0;
-    const dictionaryFlag = descriptor & 0x03;
-    const dictionaryBytes = dictionaryFlag === 3 ? 4 : dictionaryFlag;
-    const contentSizeBytes = contentSizeFlag === 0 ? (singleSegment ? 1 : 0) : 1 << contentSizeFlag;
-    offset += (singleSegment ? 0 : 1) + dictionaryBytes + contentSizeBytes;
-    let last = false;
-    while (!last) {
-      if (buf.length - offset < 3) return null;
-      const header = buf.readUIntLE(offset, 3);
-      offset += 3;
-      last = (header & 1) !== 0;
-      const blockType = (header >>> 1) & 0x03;
-      if (blockType === 3) return null;
-      offset += blockType === 1 ? 1 : header >>> 3;
-    }
-    if (checksum) offset += 4;
-    frames.push([start, offset]);
-  }
-  return frames;
-}
-
-function readLog(logPath) {
-  const raw = fs.readFileSync(logPath);
-  if (!/\.zstd$/.test(logPath)) return raw.toString('utf8');
-  if (typeof zlib.zstdDecompressSync !== 'function') throw new Error('zstd decompression unavailable');
-  const frames = scanFrames(raw);
-  if (!frames) throw new Error('bad zstd framing');
-  return Buffer.concat(frames.map(([a, b]) => zlib.zstdDecompressSync(raw.subarray(a, b)))).toString('utf8');
-}
-
-function textOf(value, depth = 0) {
-  if (depth > 4 || value === null || value === undefined) return '';
-  if (typeof value === 'string') return value;
-  if (Array.isArray(value)) return value.map((v) => textOf(v, depth + 1)).join(' ');
-  if (typeof value === 'object') {
-    return Object.entries(value)
-      .map(([key, v]) => (key === 'text' || key === 'content' || key === 'message' ? textOf(v, depth + 1) : ''))
-      .filter(Boolean)
-      .join(' ');
-  }
-  return '';
-}
-
 const workspace = await rpc('workspace/create', { request: { path: workspacePath } });
 const workspaceId = workspace?.workspace?.workspaceId ?? workspace?.workspaceId;
 const created = await rpc('session/create', { request: { workspaceId, agentPreset: preset } });
@@ -139,54 +72,51 @@ console.error(`lead-turn-probe: prompt queued for ${sessionId}`);
 
 const deadline = Date.now() + timeoutMs;
 let logPath = null;
-let text = null;
+let summary = null;
 let events = [];
 while (Date.now() < deadline) {
   const dir = findSessionDir(sessionId);
-  logPath = dir ? resolveLog(dir) : null;
+  logPath = dir ? resolveSessionLog(dir) : null;
   if (logPath) {
     try {
-      text = readLog(logPath);
-      events = text.split('\n').filter((line) => line.trim()).map((line) => {
-        try { return JSON.parse(line); } catch { return null; }
-      }).filter(Boolean);
-      const ended = events.some((e) => /turn\/(end|failed|aborted)/.test(String(e.type ?? e.kind ?? '')));
-      if (ended) break;
+      events = readEvents(logPath);
+      summary = summarizeSessionLog(logPath);
+      if (events.some((event) => /turn\/(end|failed|aborted)/.test(String(event.type ?? '')))) break;
     } catch {
-      // Log may be mid-write; retry.
+      // The log may be mid-write; retry.
     }
   }
   await new Promise((resolve) => setTimeout(resolve, 1000));
 }
 
-if (!logPath) {
-  console.error(`lead-turn-probe: no session log within ${timeoutMs}ms`);
+if (!logPath || !summary) {
+  console.error(`lead-turn-probe: no readable session log within ${timeoutMs}ms`);
   process.exit(1);
 }
 
-const types = [...new Set(events.map((e) => String(e.type ?? e.kind ?? e.event ?? 'unknown')))];
-let tools = [];
-let systemText = '';
-let assistantText = '';
+const types = [...new Set(events.map((event) => String(event.type ?? 'unknown')))];
+const tools = [];
 for (const event of events) {
-  const serialized = JSON.stringify(event);
-  if (!tools.length && Array.isArray(event.tools)) tools = event.tools;
-  if (!tools.length && Array.isArray(event.request?.tools)) tools = event.request.tools;
-  if (!tools.length && Array.isArray(event.payload?.tools)) tools = event.payload.tools;
-  const type = String(event.type ?? event.kind ?? '');
-  if (/system\/message|message\/system/i.test(type)) systemText += `\n${textOf(event)}`;
-  if (/assistant\/message|message\/assistant/i.test(type)) assistantText += `\n${textOf(event)}`;
-  if (!systemText && serialized.includes('BizSim')) systemText += '\n' + serialized.slice(0, 2000);
+  if (event.type !== 'request/header') continue;
+  const headerTools = event?.data?.header?.tools;
+  if (!Array.isArray(headerTools)) continue;
+  for (const tool of headerTools) if (typeof tool?.name === 'string') tools.push(tool.name);
 }
+const systemText = events
+  .filter((event) => event.type === 'system/message')
+  .map((event) => (event?.data?.message?.content ?? []).map((block) => block?.text ?? '').join('\n'))
+  .join('\n');
 
-const summary = {
+console.log(JSON.stringify({
   sessionId,
   logPath,
+  cwd: summary.cwd,
+  agentPreset: summary.agentPreset,
   eventCount: events.length,
   types,
-  tools: tools.slice(0, 80),
+  tools,
   systemHasBizSim: /BizSim|推演主编|商业推演/.test(systemText),
-  assistantText: assistantText.trim().slice(0, 800),
-  note: 'tools come from the request header when present; persona markers are searched in system text',
-};
-console.log(JSON.stringify(summary, null, 2));
+  assistantText: (summary.lastAssistant ?? '').slice(0, 1200),
+  counts: summary.counts,
+  note: 'product session reader; assistantText is the last assistant message',
+}, null, 2));
