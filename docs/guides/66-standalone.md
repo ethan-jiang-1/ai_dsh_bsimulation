@@ -24,7 +24,8 @@ it calls the native `dsh` profile and plugin commands.
 cd /path/to/dsh-bizsim-pack
 node scripts/bsim/cli.mjs setup \
   --home /path/to/bizsim-home \
-  --data /path/to/cases
+  --data /path/to/cases \
+  [--from-tarball /path/to/dsh-bizsim-pack-0.1.0.tgz]
 ```
 
 `bsim setup`:
@@ -34,6 +35,7 @@ node scripts/bsim/cli.mjs setup \
 3. creates the home, case root, and `<home>/workspace-documents`;
 4. initializes a `web` profile if it does not exist;
 5. installs the pack with `file:` (a profile-owned copy) unless `--link`;
+   `--from-tarball` installs the release tarball instead of the source directory;
 6. adds a `workspace-controller` row confining DSH's first-use workspace to
    `<home>/workspace-documents` (unless you already set that row);
 7. writes `<home>/bizsim/setup.json` and prints the start command.

@@ -121,3 +121,5 @@ the honest limit recorded in [CHARTER §2](../CHARTER.md); do not read the row a
 | deployment | Doctor reports environment readiness | `tests/cli/setup.test.mjs` :: doctor passes a clean setup and fails a conflict or a missing pack |
 | deployment | Case data stays outside the pack | `tests/lib/portability.test.mjs` :: BSIM_CASES resolves the list root |
 | deployment | Setup confines the first-use workspace to the standalone home | `tests/cli/setup.test.mjs` :: setup creates an isolated home, web profile, data root, and setup.json |
+| host-boundary | The host half reads the effective session directory from the public service | `tests/lib/host-directory.test.mjs` :: the public working-directory service wins over the session header |
+| deployment | Setup can install a release tarball | `tests/cli/setup.test.mjs` :: setup --from-tarball installs the artifact and records the installed identity |

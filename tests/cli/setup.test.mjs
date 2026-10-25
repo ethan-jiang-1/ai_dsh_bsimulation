@@ -172,3 +172,29 @@ test('doctor warns, not fails, when a manual profile has no recorded workspace d
   assert.match(result.stdout, /WARN workspace-documents/);
   assert.match(result.stdout, /doctor: PASS/);
 });
+
+
+test('setup --from-tarball installs the artifact and records the installed identity', () => {
+  const { root, dsh } = temp();
+  const home = path.join(root, 'home');
+  const tarball = path.join(root, 'dsh-bizsim-pack-0.1.0.tgz');
+  fs.writeFileSync(tarball, 'fake tarball');
+  const result = bsim(['setup', '--home', home, '--from-tarball', tarball, '--dsh', dsh, '--json']);
+  assert.equal(result.status, 0, result.stderr);
+  const setup = JSON.parse(fs.readFileSync(path.join(home, 'bizsim/setup.json'), 'utf8'));
+  assert.equal(setup.installSpec, `file:${tarball}`);
+  assert.equal(setup.pack.name, 'dsh-bizsim-pack');
+  assert.match(setup.pack.digest, /^[a-f0-9]{64}$/);
+});
+
+test('setup --from-tarball refuses a missing file and --link', () => {
+  const { root, dsh } = temp();
+  const missing = bsim(['setup', '--home', path.join(root, 'h1'), '--from-tarball', path.join(root, 'nope.tgz'), '--dsh', dsh]);
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /tarball not found/);
+  const tarball = path.join(root, 'pack.tgz');
+  fs.writeFileSync(tarball, 'fake');
+  const conflict = bsim(['setup', '--home', path.join(root, 'h2'), '--from-tarball', tarball, '--link', '--dsh', dsh]);
+  assert.equal(conflict.status, 2);
+  assert.match(conflict.stderr, /cannot be combined/);
+});

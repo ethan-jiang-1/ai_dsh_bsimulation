@@ -56,7 +56,7 @@ pnpm run release:smoke
 ```
 
 It creates a temporary `DSH_HOME`, initializes a `web` profile, installs the
-tarball, and asserts the composed BizSim rows. It does not need a model and does
+tarball (including `bsim setup --from-tarball`), and asserts the composed BizSim rows. It does not need a model and does
 not bind a port. A real model turn is a separate controlled observation; it is
 not claimed by the keyless smoke.
 

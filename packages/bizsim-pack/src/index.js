@@ -9,6 +9,33 @@ import { readHeadlessAnswerBatch } from './hitl/answers.mjs';
 import { webEgressDecision } from './hitl/egress.mjs';
 import { registerCockpitRoutes } from './cockpit/routes.mjs';
 
+
+/**
+ * The effective run directory for host-side lookups.
+ *
+ * DSH owns the current directory in `workingDirectory`; the session header is
+ * only the immutable original project. Use the public service when it is
+ * mounted and fall back to the header for headless/test contexts.
+ */
+export function sessionDirectoryOf(ctx, agent) {
+  const session = agent?.session;
+  let service = null;
+  try {
+    service = typeof ctx?.get === 'function' ? ctx.get('workingDirectory') : null;
+  } catch {
+    service = null;
+  }
+  if (session && service && typeof service.get === 'function') {
+    try {
+      const directory = service.get(session);
+      if (typeof directory === 'string' && directory.trim() !== '') return directory;
+    } catch {
+      // Fall through to the header; a broken optional service must not break a turn.
+    }
+  }
+  return typeof session?.header?.cwd === 'string' ? session.header.cwd : null;
+}
+
 export function apply(ctx) {
   // The cockpit route is optional: a headless profile has no webserver.
   ctx.inject(['webServer'], (child) => {
@@ -16,7 +43,7 @@ export function apply(ctx) {
   });
 
   ctx.on('user-questions/request', async (request, next) => {
-    const runDir = request?.agent?.session?.header?.cwd;
+    const runDir = sessionDirectoryOf(ctx, request?.agent);
     if (typeof runDir !== 'string') return next();
     const batch = readHeadlessAnswerBatch(runDir, request.questions);
     return batch ?? next();
@@ -25,7 +52,7 @@ export function apply(ctx) {
   // A v2+ run with a restricted/secret source denies web tools for every role;
   // the analyst/critic also lose the tool face, so this is the second half.
   ctx.on('tools/pre-execute', async (exec, next) => {
-    const runDir = exec?.agent?.session?.header?.cwd;
+    const runDir = sessionDirectoryOf(ctx, exec?.agent);
     if (typeof runDir !== 'string') return next();
     const decision = webEgressDecision(runDir, exec.name, exec.arguments);
     return decision ?? next();

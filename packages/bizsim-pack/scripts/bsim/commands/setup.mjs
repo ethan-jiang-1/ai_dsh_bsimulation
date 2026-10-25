@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { allowFlags, optionalText } from '../args.mjs';
+import { packIdentity } from '../../../src/lib/pack-id.mjs';
 import {
   DEFAULT_PORT,
   DEFAULT_PROFILE,
@@ -61,9 +62,9 @@ function ensureWebProfile(invocation, home, profile, env) {
 }
 
 export const setup = {
-  usage: 'bsim setup --home <dir> [--profile <name>] [--data <dir>] [--port <n>] [--dsh <path>] [--link] [--allow-global] [--json]',
+  usage: 'bsim setup --home <dir> [--profile <name>] [--data <dir>] [--port <n>] [--dsh <path>] [--from-tarball <tgz>] [--link] [--allow-global] [--json]',
   async run({ flags }) {
-    allowFlags(flags, ['home', 'profile', 'data', 'port', 'dsh', 'link', 'allow-global', 'json']);
+    allowFlags(flags, ['home', 'profile', 'data', 'port', 'dsh', 'link', 'from-tarball', 'allow-global', 'json']);
     const home = resolveHome(flags);
     if (isGlobalHome(home) && flags['allow-global'] !== true) {
       throw new Error('refusing to write the global DSH home; pass --allow-global only if this home is the intended target');
@@ -73,6 +74,12 @@ export const setup = {
     const profile = optionalText(flags, 'profile', DEFAULT_PROFILE);
     const data = path.resolve(optionalText(flags, 'data', path.join(home, 'cases')));
     if (inside(pack.root, data)) throw new Error(`case root ${data} is inside the pack; case data must stay outside ${pack.root}`);
+    if (flags['from-tarball'] === true) throw new Error('missing --from-tarball <tgz>');
+    const tarball = flags['from-tarball'] === undefined ? null : path.resolve(String(flags['from-tarball']));
+    if (tarball && flags.link === true) throw new Error('--from-tarball and --link cannot be combined');
+    if (tarball && (!fs.existsSync(tarball) || !fs.statSync(tarball).isFile())) {
+      throw new Error(`tarball not found: ${tarball}`);
+    }
     const port = numberFlag(flags, 'port', DEFAULT_PORT);
     const invocation = dshInvocation(flags);
     const version = dshVersion(invocation);
@@ -82,10 +89,12 @@ export const setup = {
     fs.mkdirSync(data, { recursive: true });
     const env = { ...process.env, DSH_HOME: home, BSIM_CASES: data };
     ensureWebProfile(invocation, home, profile, env);
-    const spec = flags.link === true ? `link:${pack.root}` : `file:${pack.root}`;
+    const spec = tarball ? `file:${tarball}` : flags.link === true ? `link:${pack.root}` : `file:${pack.root}`;
     runDsh(invocation, ['plugin', '--profile', profile, 'add', spec], { env });
-    const installed = path.join(profileDir(home, profile), 'node_modules', 'dsh-bizsim-pack', 'package.json');
+    const installedRoot = path.join(profileDir(home, profile), 'node_modules', 'dsh-bizsim-pack');
+    const installed = path.join(installedRoot, 'package.json');
     if (!fs.existsSync(installed)) throw new Error(`install finished but ${installed} is missing`);
+    const installedIdentity = packIdentity(installedRoot);
     const workspaceDocuments = ensureWorkspaceDocuments(home, profile).path;
     const binDir = path.join(profileDir(home, profile), 'node_modules', '.bin');
 
@@ -96,7 +105,7 @@ export const setup = {
       casesRoot: data,
       port,
       installSpec: spec,
-      pack: pack.identity,
+      pack: installedIdentity,
       dsh: invocation.file,
       binDir,
       workspaceDocuments,

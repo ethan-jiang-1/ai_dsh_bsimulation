@@ -60,7 +60,7 @@ function assertRows(config, label) {
   return required.length;
 }
 
-function standaloneSmoke() {
+function standaloneSmoke(tarball) {
   const standaloneHome = path.join(tmp, 'standalone-home');
   const standaloneCases = path.join(tmp, 'standalone-cases');
   const wrapper = path.join(tmp, 'dsh.mjs');
@@ -75,6 +75,7 @@ process.exit(result.status ?? 1);
     '--home', standaloneHome,
     '--data', standaloneCases,
     '--dsh', wrapper,
+    '--from-tarball', tarball,
     '--json',
   ], {}, root));
   if (setup.workspaceDocuments !== path.join(standaloneHome, 'workspace-documents')) {
@@ -112,7 +113,7 @@ try {
   const config = dsh(['--profile', 'bizsim', '--dump-config'], env);
   const rows = assertRows(config, 'tarball profile');
   process.stdout.write(`profile smoke: PASS (${rows} rows, home=${home})\n`);
-  standaloneSmoke();
+  standaloneSmoke(tarball);
   if (packHash() !== packBefore) throw new Error('install/setup wrote into the pack directory');
 } finally {
   if (!keep) fs.rmSync(tmp, { recursive: true, force: true });
