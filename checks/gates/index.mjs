@@ -6,6 +6,7 @@ import { checkHygiene, hygieneViolations, localMarkdownLinks } from './hygiene.m
 import { checkOpenSpec } from './openspec.mjs';
 import { checkPack } from './pack.mjs';
 import { checkProcess } from './process.mjs';
+import { checkRelease, releaseViolations } from './release.mjs';
 import { checkRoot } from './root.mjs';
 import { checkVendor } from './vendor.mjs';
 import { checkWorkspace } from './workspace.mjs';
@@ -22,8 +23,10 @@ export {
   checkDocsLinks,
   checkHygiene,
   checkOpenSpec,
+  checkRelease,
   hygieneViolations,
   localMarkdownLinks,
+  releaseViolations,
 };
 
 export function runAllGates(root = repoRoot()) {
@@ -37,6 +40,7 @@ export function runAllGates(root = repoRoot()) {
     ['hygiene', checkHygiene],
     ['host-boundary', checkHostBoundary],
     ['docs-links', checkDocsLinks],
+    ['release', checkRelease],
     ['openspec', checkOpenSpec],
   ];
   const results = gates.map(([name, fn]) => ({ name, ...fn(root) }));

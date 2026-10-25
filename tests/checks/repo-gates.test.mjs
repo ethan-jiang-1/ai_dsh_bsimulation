@@ -15,6 +15,7 @@ import {
   checkWorkspace,
   hygieneViolations,
   localMarkdownLinks,
+  releaseViolations,
 } from '../../checks/gates/index.mjs';
 
 function tempRoot() {
@@ -198,4 +199,26 @@ test('hygiene gate finds links into local run data', () => {
   );
   assert.deepEqual(localMarkdownLinks('docs/a.md', '[README](../README.md)'), []);
   assert.deepEqual(localMarkdownLinks('docs/a.md', '[web](https://example.com/runs/x)'), []);
+});
+
+test('release gate keeps the tag and both package versions aligned', () => {
+  const tag = { name: '0.1.0', rootVersion: '0.1.0', packVersion: '0.1.0', annotated: true };
+  assert.deepEqual(releaseViolations({ rootVersion: '0.1.0', packVersion: '0.1.0', tags: [tag] }).errors, []);
+
+  const drift = releaseViolations({ rootVersion: '0.1.0', packVersion: '0.1.1', tags: [] });
+  assert.match(drift.errors.join('\n'), /root 0\.1\.0 != pack 0\.1\.1/);
+
+  const prefixed = releaseViolations({
+    rootVersion: '0.2.0',
+    packVersion: '0.2.0',
+    tags: [{ name: 'v0.2.0', rootVersion: '0.2.0', packVersion: '0.2.0', annotated: true }],
+  });
+  assert.match(prefixed.errors.join('\n'), /drop the v prefix/);
+
+  const stale = releaseViolations({
+    rootVersion: '0.2.0',
+    packVersion: '0.2.0',
+    tags: [{ name: '0.2.0', rootVersion: '0.1.0', packVersion: '0.1.0', annotated: true }],
+  });
+  assert.match(stale.errors.join('\n'), /tag 0\.2\.0: pack version 0\.1\.0 != 0\.2\.0/);
 });

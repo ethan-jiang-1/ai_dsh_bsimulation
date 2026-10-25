@@ -3,7 +3,7 @@
 | Dir | Role |
 |---|---|
 | `verify/` | aggregate L0 entry (`pnpm verify`) |
-| `gates/` | root, vendor, pack, workspace, process, dev-isolation, hygiene, host-boundary, docs-links, openspec |
+| `gates/` | root, vendor, pack, workspace, process, dev-isolation, hygiene, host-boundary, docs-links, release, openspec |
 | `audit/` | run-bundle audit (`runs.mjs`), backlog report (`backlog.mjs`), archived-change closeout (`archive.mjs`) |
 | `openspec/` | change scaffolder (`pnpm openspec:new`), archive wrapper (`pnpm openspec:archive`), and archive index (`pnpm openspec:index`) |
 | `verify/openspec.mjs` | the bridge gate alone (`pnpm openspec:check`) |
@@ -22,7 +22,9 @@ The structural gates have negative tests in
 Step 2 capability table. The `hygiene` gate rejects tracked local runtime,
 build, evidence, and home-path content (see
 [docs/guides/64-repo-hygiene.md](../docs/guides/64-repo-hygiene.md)). The
-`openspec` gate runs
+`release` gate keeps the root and pack versions equal and every version-like
+tag aligned with both (see
+[docs/guides/65-release.md](../docs/guides/65-release.md)). The `openspec` gate runs
 `openspec schema validate bizsim`, `openspec validate --all --strict`, and the
 change/card shape checks in `checks/gates/openspec.mjs`; its negative tests live
 in `tests/checks/openspec-flow.test.mjs`, and the archive-index checker has its

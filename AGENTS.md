@@ -75,6 +75,10 @@ pnpm --dir vendor/dsh install && bash dev/vendor-build.sh
   different OS, shell, Chrome path, and no `~/.dsh`; branch on the platform
   instead of hardcoding one. See
   [guides/64-repo-hygiene.md](docs/guides/64-repo-hygiene.md).
+- **One version, one tag.** `packages/bizsim-pack/package.json` is the canonical
+  version; the root mirrors it; a release tag is the same string without `v`.
+  `pnpm verify` rejects drift. See
+  [guides/65-release.md](docs/guides/65-release.md).
 - **One state writer.** Product state is `runs/<slug>/state.json`, written only by
   `bsim`. The DSH session log is the execution event source, not business state.
 - **Two ledgers, one implementation channel.** `_backlog` is intent/analysis;
