@@ -39,6 +39,18 @@ version.
 7. Create the GitHub Release from the tag. Notes: archive index +
    `README.md#status`.
 
+## The handoff directory
+
+```sh
+pnpm export-dist
+```
+
+`_dist/` is the only handoff directory. It contains the current tarball
+(ignored) and the generated `安装手册.md` (tracked; the only tracked file under
+`_dist/`). The manual pins three rows: version, tarball name, and DSH baseline.
+`pnpm verify` fails if any row drifts or if another `_dist/` file is tracked.
+The date row is informational and is not gated.
+
 ## The artifact
 
 ```sh

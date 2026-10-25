@@ -22,7 +22,8 @@
     "dsh": "node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts",
     "bsim": "node packages/bizsim-pack/scripts/bsim/cli.mjs",
     "vendor:build": "bash dev/vendor-build.sh",
-    "release:smoke": "node checks/release/profile-smoke.mjs"
+    "release:smoke": "node checks/release/profile-smoke.mjs",
+    "export-dist": "node checks/release/export-dist.mjs"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:*",

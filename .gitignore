@@ -38,6 +38,10 @@ runs/*
 *.pem
 *.key
 
+# Distribution export: tarball is generated, only the install manual is tracked
+_dist/*
+!_dist/安装手册.md
+
 # Harness-mounted skill catalogs (local, not repo content)
 .dsh/
 .agents/

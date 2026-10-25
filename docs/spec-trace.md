@@ -123,3 +123,4 @@ the honest limit recorded in [CHARTER §2](../CHARTER.md); do not read the row a
 | deployment | Setup confines the first-use workspace to the standalone home | `tests/cli/setup.test.mjs` :: setup creates an isolated home, web profile, data root, and setup.json |
 | host-boundary | The host half reads the effective session directory from the public service | `tests/lib/host-directory.test.mjs` :: the public working-directory service wins over the session header |
 | deployment | Setup can install a release tarball | `tests/cli/setup.test.mjs` :: setup --from-tarball installs the artifact and records the installed identity |
+| distribution | The repository exposes one generated handoff directory | `tests/checks/repo-gates.test.mjs` :: dist manual pins version, tarball name, and host baseline |

@@ -103,7 +103,7 @@ verify` includes `pack-install` (keyless); a real model turn is separate.
 ## 6. Publishing checklist
 
 - [ ] `pnpm verify` (13 gates) and `pnpm test` green.
-- [ ] `pnpm run release:smoke` green.
+- [ ] `pnpm run release:smoke` green; `pnpm export-dist` regenerates `_dist/` and only its manual is tracked.
 - [ ] `pnpm pack --dry-run` contains icon/locale/preset patches/client/HITL.
 - [ ] `bsim doctor --profile <p>` clean; one-of-two resolved.
 - [ ] `setup --from-tarball` tested when changing install.

@@ -8,7 +8,7 @@ import { checkPack } from './pack.mjs';
 import { checkPackArtifact } from '../release/artifact.mjs';
 import { checkPackInstall } from '../release/install.mjs';
 import { checkProcess } from './process.mjs';
-import { checkRelease, releaseViolations } from './release.mjs';
+import { checkRelease, distManualProblems, releaseViolations } from './release.mjs';
 import { checkRoot } from './root.mjs';
 import { checkVendor } from './vendor.mjs';
 import { checkWorkspace } from './workspace.mjs';
@@ -30,6 +30,7 @@ export {
   checkRelease,
   hygieneViolations,
   localMarkdownLinks,
+  distManualProblems,
   releaseViolations,
 };
 

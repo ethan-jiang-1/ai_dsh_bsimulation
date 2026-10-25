@@ -30,6 +30,9 @@ Five independent faces. **A green face never compensates for a red one. A keyles
   outside its original data root ran `./bin/bsim status .` with `BSIM_PACK` and
   returned `BIZSIM-MOVED-OK`; the Lead preset and cwd were read from the
   product session log in both.
+- **Handoff export**: `pnpm export-dist` produced `_dist/dsh-bizsim-pack-0.1.0.tgz`
+  (ignored) and `_dist/安装手册.md` (tracked); the release gate pins the
+  manual's version, tarball name, and DSH baseline.
 - **Bundled skills**: a real Lead turn loaded `intake` with the `skill` tool;
   the tool result named the skill resource under the installed pack's
   `presets/lead/skills/intake`, proving `bundledSkillDir` resolution.

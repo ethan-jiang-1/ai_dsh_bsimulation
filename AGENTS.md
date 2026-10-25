@@ -26,6 +26,7 @@ task-specific diff without reading every design doc first.
 ```text
 vendor/dsh/                  pinned DSH submodule (gitlink; init before use)
 packages/bizsim-pack/        the only publish unit: presets/skills/workspace/bsim/client
+_dist/                      generated handoff: tarball (ignored) + tracked 安装手册.md
 dev/                         tracked dev env: env.sh, vendor-build.sh, hooks
 runtime/                     gitignored dev DSH home and smoke residue
 runs/                        gitignored product run bundles
@@ -51,7 +52,8 @@ pnpm dsh --version           # submodule source CLI; full client build is option
 pnpm verify                  # L0 structure gates
 pnpm test                    # keyless tests
 pnpm openspec:check          # openspec validate + change/card shape
-pnpm bsim --help             # product CLI: init/status/check/advance/decide/session/feedback/trace/publish
+pnpm bsim --help             # product CLI: init/setup/doctor/status/check/advance/decide/session/feedback/trace/publish
+pnpm export-dist             # pack -> _dist/ tarball + generated 安装手册.md
 pnpm dsh --profile bizsim --port 3132   # dev Web surface; never the default 3080
 
 # Full host/client build (client UI or clean profile install; later round):
@@ -76,6 +78,7 @@ pnpm --dir vendor/dsh install && bash dev/vendor-build.sh
   different OS, shell, Chrome path, and no `~/.dsh`; branch on the platform
   instead of hardcoding one. See
   [guides/64-repo-hygiene.md](docs/guides/64-repo-hygiene.md).
+- **One handoff directory.** `_dist/` holds the generated tarball and the generated install manual; only `_dist/安装手册.md` may be tracked. See [65-release](docs/guides/65-release.md).
 - **One version, one tag.** `packages/bizsim-pack/package.json` is the canonical
   version; the root mirrors it; a release tag is the same string without `v`.
   `pnpm verify` rejects drift. See

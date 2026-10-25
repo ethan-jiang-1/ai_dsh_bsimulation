@@ -40,7 +40,10 @@ pnpm dsh --version    # submodule source CLI; no full client build needed
 pnpm verify
 pnpm test
 pnpm bsim --help
+pnpm export-dist    # _dist/ tarball + generated install manual
 ```
+
+Install handoff: [`_dist/安装手册.md`](_dist/安装手册.md).
 
 Full host/client artifacts (client UI or a clean profile install) need the vendor
 tree's own devDependencies; the build uses the vendored toolchain and native addon:

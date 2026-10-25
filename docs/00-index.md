@@ -23,6 +23,7 @@
 | Which tests or gates prove the repo? | [tests/README](../tests/README.md) + [checks/README](../checks/README.md) |
 | What "done" means | [evaluation.md](evaluation.md) |
 | How do I cut a release? | [guides/65-release.md](guides/65-release.md) |
+| How does a recipient install the pack? | [`_dist/安装手册.md`](../_dist/安装手册.md) |
 | How do I start the pack in its own environment? | [guides/66-standalone.md](guides/66-standalone.md) |
 | How does the pack conform to DSH publish/data rules? | [guides/67-dsh-pack-conformance.md](guides/67-dsh-pack-conformance.md) |
 | Which test proves which requirement? | [spec-trace.md](spec-trace.md) |

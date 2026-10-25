@@ -44,6 +44,32 @@ export function releaseViolations({ rootVersion, packVersion, tags = [] }) {
   return { errors, warnings };
 }
 
+/**
+ * The generated `_dist/安装手册.md` is the one tracked handoff file. Its
+ * version/tarball rows and DSH baseline must match the package and vendor pin;
+ * the date is informational.
+ */
+export function distManualProblems({ manualPath, manifest, vendorTag }) {
+  if (!exists(manualPath)) return ['missing _dist/安装手册.md (run `pnpm export-dist`)'];
+  const text = fs.readFileSync(manualPath, 'utf8');
+  const version = /^\| 版本 \| `?([^`|\n]+?)`? \|$/m.exec(text)?.[1]?.trim();
+  const problems = [];
+  if (version !== manifest.version) {
+    problems.push(`manual 版本 row says ${version ?? 'nothing'}, package.json says ${manifest.version}; rerun pnpm export-dist`);
+  }
+  const expected = `${manifest.name}-${manifest.version}.tgz`;
+  const tarball = /^\| 安装包 \| `([^`]+)`/m.exec(text)?.[1]?.trim();
+  if (tarball !== expected) {
+    problems.push(`manual 安装包 row says ${tarball ?? 'nothing'}, expected ${expected}`);
+  }
+  const baseline = /^\| 验证基线 \| DSH `([^`|]+)`/m.exec(text)?.[1]?.trim();
+  if (!baseline) problems.push('manual 验证基线 row is missing; rerun pnpm export-dist');
+  else if (vendorTag && baseline !== vendorTag) {
+    problems.push(`manual 验证基线 row says ${baseline}, vendor/MANIFEST.json pins ${vendorTag}; rerun pnpm export-dist`);
+  }
+  return problems;
+}
+
 export function checkRelease(root) {
   const errors = [];
   const warnings = [];
@@ -86,8 +112,31 @@ export function checkRelease(root) {
   }
 
   const result = releaseViolations({ rootVersion, packVersion, tags });
+
+  const manifest = (() => {
+    try { return JSON.parse(fs.readFileSync(path.join(root, 'packages/bizsim-pack/package.json'), 'utf8')); }
+    catch { return null; }
+  })();
+  const vendorTag = (() => {
+    try { return JSON.parse(fs.readFileSync(path.join(root, 'vendor/MANIFEST.json'), 'utf8')).tag; }
+    catch { return null; }
+  })();
+  if (manifest) {
+    errors.push(...distManualProblems({
+      manualPath: path.join(root, '_dist', '安装手册.md'),
+      manifest,
+      vendorTag,
+    }));
+  }
+  if (exists(path.join(root, '.git')) && exists(path.join(root, '_dist'))) {
+    const tracked = git(root, ['-c', 'core.quotePath=false', 'ls-files', '_dist']).split('\n').filter(Boolean);
+    for (const rel of tracked) {
+      if (rel !== '_dist/安装手册.md') errors.push(`${rel}: only _dist/安装手册.md may be tracked under _dist/`);
+    }
+  }
+
   return {
-    ok: result.errors.length === 0,
+    ok: errors.length === 0 && result.errors.length === 0,
     errors: [...errors, ...result.errors],
     warnings: [...warnings, ...result.warnings],
   };

@@ -23,8 +23,9 @@ pnpm dsh plugin --profile <p> add link:./packages/bizsim-pack   # dev
 pnpm dsh plugin --profile <p> add file:./packages/bizsim-pack   # real copy
 ```
 
-Outside this repo, point `DSH_HOME` at the profile you mean to change. A release
-tarball is the distribution artifact:
+The handoff directory [`_dist/`](../../_dist/安装手册.md) contains the current
+tarball and the generated install manual. A release tarball is the distribution
+artifact:
 
 ```sh
 pnpm --dir packages/bizsim-pack pack

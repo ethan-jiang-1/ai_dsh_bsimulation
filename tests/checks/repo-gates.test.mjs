@@ -13,6 +13,7 @@ import {
   checkRoot,
   checkVendor,
   checkWorkspace,
+  distManualProblems,
   hygieneViolations,
   localMarkdownLinks,
   releaseViolations,
@@ -201,6 +202,26 @@ test('hygiene gate finds links into local run data', () => {
   );
   assert.deepEqual(localMarkdownLinks('docs/a.md', '[README](../README.md)'), []);
   assert.deepEqual(localMarkdownLinks('docs/a.md', '[web](https://example.com/runs/x)'), []);
+});
+
+test('dist manual pins version, tarball name, and host baseline', () => {
+  const root = tempRoot();
+  const manifest = { name: 'dsh-bizsim-pack', version: '0.1.0' };
+  const manual = [
+    '# manual',
+    '',
+    '| | |',
+    '|---|---|',
+    '| 版本 | 0.1.0 |',
+    '| 安装包 | `dsh-bizsim-pack-0.1.0.tgz`（与本手册同目录） |',
+    '| 验证基线 | DSH `dsh-v0.2.1-rc.2`（Node 22.19+） |',
+    '',
+  ].join('\n');
+  const file = write(root, '_dist/安装手册.md', manual);
+  assert.deepEqual(distManualProblems({ manualPath: file, manifest, vendorTag: 'dsh-v0.2.1-rc.2' }), []);
+  assert.match(distManualProblems({ manualPath: file, manifest: { ...manifest, version: '0.2.0' }, vendorTag: 'dsh-v0.2.1-rc.2' }).join('\n'), /版本 row/);
+  assert.match(distManualProblems({ manualPath: file, manifest, vendorTag: 'dsh-v0.2.1-rc.3' }).join('\n'), /验证基线/);
+  assert.match(distManualProblems({ manualPath: path.join(root, 'nope.md'), manifest, vendorTag: 'x' }).join('\n'), /missing/);
 });
 
 test('release gate keeps the tag and both package versions aligned', () => {
