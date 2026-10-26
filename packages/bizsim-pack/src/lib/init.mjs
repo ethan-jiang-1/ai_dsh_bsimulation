@@ -22,8 +22,21 @@ if [ -n "\${BSIM_PACK:-}" ]; then
   echo "bsim: BSIM_PACK points at \$BSIM_PACK, but scripts/bsim/cli.mjs is missing" >&2
   exit 127
 fi
-if command -v bsim >/dev/null 2>&1; then exec bsim "\$@"; fi
 here=\$(CDPATH= cd "\$(dirname "\$0")" && pwd)
+self="\$here/\$(basename "\$0")"
+old_ifs=\$IFS
+IFS=:
+for dir in \$PATH; do
+  [ -n "\$dir" ] || dir=.
+  candidate="\$dir/bsim"
+  [ -x "\$candidate" ] || continue
+  candidate_abs=\$(CDPATH= cd "\$dir" 2>/dev/null && pwd)/bsim
+  if [ "\$candidate_abs" != "\$self" ]; then
+    IFS=\$old_ifs
+    exec "\$candidate" "\$@"
+  fi
+done
+IFS=\$old_ifs
 pack=\$(CDPATH= cd "\$here/../../.." 2>/dev/null && pwd)/packages/bizsim-pack
 if [ -f "\$pack/scripts/bsim/cli.mjs" ]; then exec node "\$pack/scripts/bsim/cli.mjs" "\$@"; fi
 echo "bsim: no pack found; set BSIM_PACK to the dsh-bizsim-pack directory or put bsim on PATH" >&2

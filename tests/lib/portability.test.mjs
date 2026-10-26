@@ -21,7 +21,7 @@ test('bin/bsim is a resolver, not an absolute pointer', () => {
   const runDir = freshRun();
   const wrapper = fs.readFileSync(path.join(runDir, 'bin/bsim'), 'utf8');
   assert.match(wrapper, /BSIM_PACK/);
-  assert.match(wrapper, /command -v bsim/);
+  assert.match(wrapper, /candidate_abs/);
   assert.doesNotMatch(wrapper, new RegExp(ROOT.replaceAll('/', '\\/')));
 });
 
@@ -113,4 +113,24 @@ test('a fresh case ships a Windows cmd shim and a Node resolver', () => {
   assert.match(cmd, /node "%~dp0bsim\.mjs" %\*/);
   assert.match(node, /BSIM_PACK/);
   assert.doesNotMatch(node, new RegExp(ROOT.replaceAll('/', '\\/')));
+});
+
+test('bin/bsim skips itself and finds the next bsim on PATH', () => {
+  const runDir = freshRun();
+  const fakeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-fake-path-'));
+  const fake = path.join(fakeDir, 'bsim');
+  fs.writeFileSync(fake, '#!/bin/sh\nprintf "external-bsim\\n"\n', { mode: 0o755 });
+  fs.chmodSync(fake, 0o755);
+  const env = {
+    ...process.env,
+    BSIM_PACK: '',
+    PATH: `${path.join(runDir, 'bin')}:${fakeDir}:${path.dirname(process.execPath)}:/usr/bin:/bin`,
+  };
+  const result = spawnSync('sh', [path.join(runDir, 'bin/bsim'), 'status', runDir], {
+    encoding: 'utf8',
+    env,
+    timeout: 5000,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /external-bsim/);
 });
