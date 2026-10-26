@@ -1,12 +1,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendCheckLog } from './ledger.mjs';
-import { packRoot, templateDir } from './paths.mjs';
+import { insidePath, packRoot, templateDir } from './paths.mjs';
 import { RUN_TYPES, newState, sha256, writeCurrent, writeStateAtomic } from './state.mjs';
 
 function isDirEmpty(dir) {
   if (!fs.existsSync(dir)) return true;
   return fs.readdirSync(dir).length === 0;
+}
+
+/** The case is data, never package or profile state. */
+function assertRunLocation(dir) {
+  if (insidePath(packRoot(), dir)) {
+    throw new Error(`run directory ${dir} is inside the pack; case data must stay outside ${packRoot()}`);
+  }
+  const home = (process.env.BSIM_HOME || '').trim() || (process.env.DSH_HOME || '').trim();
+  if (home && insidePath(path.join(home, 'profiles'), dir)) {
+    throw new Error(`run directory ${dir} is inside the DSH profiles tree; case data must stay outside it`);
+  }
 }
 
 /** Create a run-local `bin/bsim` resolver so a moved case is self-sufficient. */
@@ -31,10 +42,16 @@ for dir in \$PATH; do
   candidate="\$dir/bsim"
   [ -x "\$candidate" ] || continue
   candidate_abs=\$(CDPATH= cd "\$dir" 2>/dev/null && pwd)/bsim
-  if [ "\$candidate_abs" != "\$self" ]; then
-    IFS=\$old_ifs
-    exec "\$candidate" "\$@"
+  if [ "\$candidate_abs" = "\$self" ]; then
+    continue
   fi
+  # Another case's bin is a resolver too; chaining two of them can cycle.
+  case_root=\$(CDPATH= cd "\$dir/.." 2>/dev/null && pwd)
+  if [ -f "\$case_root/state.json" ] && [ -f "\$dir/bsim.mjs" ]; then
+    continue
+  fi
+  IFS=\$old_ifs
+  exec "\$candidate" "\$@"
 done
 IFS=\$old_ifs
 pack=\$(CDPATH= cd "\$here/../../.." 2>/dev/null && pwd)/packages/bizsim-pack
@@ -62,6 +79,7 @@ export function initRun({ runDir, bpPath, runType }) {
   if (!fs.existsSync(bp) || !fs.statSync(bp).isFile()) {
     throw new Error(`BP not found: ${bp}`);
   }
+  assertRunLocation(dir);
   if (!isDirEmpty(dir)) {
     throw new Error(`run directory is not empty: ${dir}`);
   }

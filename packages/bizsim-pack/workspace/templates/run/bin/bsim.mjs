@@ -28,9 +28,13 @@ const repoCli = path.resolve(here, '../../..', 'packages/bizsim-pack/scripts/bsi
 if (fs.existsSync(repoCli)) viaNode(repoCli);
 
 const extensions = process.platform === 'win32' ? ['.cmd', '.exe', ''] : [''];
+const isCaseBin = (dir) => fs.existsSync(path.join(dir, '..', 'state.json'))
+  && fs.existsSync(path.join(dir, 'bsim.mjs'));
 for (const dir of String(process.env.PATH ?? '').split(path.delimiter)) {
   if (!dir) continue;
   if (path.resolve(dir) === path.resolve(here)) continue;
+  // Another case's bin is a resolver too; chaining two of them can cycle.
+  if (isCaseBin(path.resolve(dir))) continue;
   for (const extension of extensions) {
     const candidate = path.join(dir, `bsim${extension}`);
     if (!fs.existsSync(candidate) || !fs.statSync(candidate).isFile()) continue;

@@ -7,12 +7,12 @@ const ROOT = path.resolve(new URL('../..', import.meta.url).pathname);
 const PATCH = path.join(ROOT, 'packages/bizsim-pack/cordis.patch.yml');
 const CLIENT = path.join(ROOT, 'packages/bizsim-pack/src/client/client.js');
 
-test('the bundle defaults the locale to zh', () => {
+test('the bundle leaves locale choice to the profile', () => {
   const patch = fs.readFileSync(PATCH, 'utf8');
-  assert.match(
+  assert.doesNotMatch(
     patch,
     /^- id: locale\n  name: '@deepseek-ai\/dsh-client-locale'\n  config:\n    preference: zh$/m,
-    'the pack bundle must default the locale entry to zh',
+    'the shared bundle must not force a locale; dedicated setup adds it per profile',
   );
 });
 

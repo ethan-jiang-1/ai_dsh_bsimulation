@@ -72,6 +72,10 @@ test('setup creates an isolated home, web profile, data root, and setup.json', (
   assert.ok(manifest.dsh.profile.bundles.includes('dsh-bizsim-pack'));
   const patch = fs.readFileSync(path.join(home, 'profiles/bizsim/cordis.patch.yml'), 'utf8');
   assert.match(patch, /id: workspace-controller/);
+  assert.match(patch, /id: agent-preset-registry/);
+  assert.match(patch, /default: lead/);
+  assert.match(patch, /id: locale/);
+  assert.match(patch, /preference: zh/);
   assert.match(patch, /documentsDirectory: "[^"]*workspace-documents"/);
   assert.equal(fs.existsSync(path.join(home, 'workspace-documents')), true);
   if (process.platform !== 'win32') {
@@ -179,7 +183,7 @@ test('setup defaults the case root outside the pack and refuses a missing dsh', 
 });
 
 
-test('setup does not override an existing workspace-controller row', () => {
+test('dedicated setup refuses an outside workspace row; shared setup records it without duplicating', () => {
   const { root, dsh } = temp();
   const home = path.join(root, 'home');
   assert.equal(bsim(['setup', '--home', home, '--dsh', dsh]).status, 0);
@@ -188,12 +192,19 @@ test('setup does not override an existing workspace-controller row', () => {
   fs.mkdirSync(custom, { recursive: true });
   const original = fs.readFileSync(patchFile, 'utf8');
   fs.writeFileSync(patchFile, original.replace(/documentsDirectory: .*/, `documentsDirectory: ${JSON.stringify(custom)}`));
-  const again = bsim(['setup', '--home', home, '--dsh', dsh, '--json']);
-  assert.equal(again.status, 0, again.stderr);
+
+  const dedicated = bsim(['setup', '--home', home, '--dsh', dsh, '--json']);
+  assert.equal(dedicated.status, 2);
+  assert.match(dedicated.stderr, /dedicated mode/);
+  assert.equal((fs.readFileSync(patchFile, 'utf8').match(/id: workspace-controller/g) ?? []).length, 1);
+
+  const shared = bsim(['setup', '--home', home, '--dsh', dsh, '--profile-mode', 'shared', '--json']);
+  assert.equal(shared.status, 0, shared.stderr);
   const setup = JSON.parse(fs.readFileSync(path.join(home, 'bizsim/setup.json'), 'utf8'));
   assert.equal(setup.workspaceDocuments, custom);
-  const patch = fs.readFileSync(patchFile, 'utf8');
-  assert.equal((patch.match(/id: workspace-controller/g) ?? []).length, 1);
+  assert.equal(setup.profileMode, 'shared');
+  assert.equal(setup.workspaceConfined, false);
+  assert.equal((fs.readFileSync(patchFile, 'utf8').match(/id: workspace-controller/g) ?? []).length, 1);
 });
 
 

@@ -38,10 +38,15 @@ Never write the global home by accident; see
 in the **Web** surface; a headless run bypasses preset composition.
 
 **Agent Teams composition is one-of-two.** This pack inserts `agent-team` and
-`tool-agent-team` itself and disables the global `tool-subagent*` rows. Do not
-also install `@deepseek-ai/dsh-experimental-agent-team-profile` in the same
-profile; that layer would insert the same rows again. `bsim doctor --profile <p>`
-names the conflict.
+`tool-agent-team` itself. Do not also install
+`@deepseek-ai/dsh-experimental-agent-team-profile` in the same profile; that
+layer would insert the same rows again. `bsim setup` preflights the conflict and
+`bsim doctor --profile <p>` names it.
+
+The bundle is a polite profile guest: it does not set the profile default
+preset or locale, and it does not disable host subagent rows. Dedicated setup
+adds the Lead default and Chinese locale; shared setup leaves the profile's
+existing choices alone.
 
 The pack is source-mode: `exports["."]` points at `src/index.js`. DSH loads it
 directly. A `lib/` build and npm publication remain later decisions; the release
@@ -59,13 +64,18 @@ export PATH="$DSH_HOME/profiles/bizsim/node_modules/.bin:$PATH"
 dsh --profile bizsim --port 3132 --no-open
 ```
 
-`bsim setup` creates a `web` profile, installs the pack (the source directory by
-default, or a release tarball with `--from-tarball <tgz>`), confines DSH's
-first-use workspace to `$DSH_HOME/workspace-documents`, and writes
-`$DSH_HOME/bizsim/setup.json`. It never starts a server and never puts case data
-inside the pack. `bsim doctor` checks the home, profile, one-of-two, pack
-version, workspace-documents, case root, and port. See
-[66-standalone](../../docs/guides/66-standalone.md).
+`bsim setup` creates a `web` profile when needed, installs the pack (the source
+directory by default, or a release tarball with `--from-tarball <tgz>`), and
+writes `$DSH_HOME/bizsim/setup.json`. It auto-detects a **dedicated** profile
+(only base/web/pack, no user patch) or a **shared** profile (another bundle or
+user patch); `--profile-mode dedicated|shared` overrides. Dedicated setup
+confines DSH's first-use workspace to `$DSH_HOME/workspace-documents` and adds
+the Lead default and Chinese locale. Shared setup leaves default preset,
+locale, and workspace controller alone; it records `workspaceConfined: false`
+and doctor warns unless `--confine-workspace` is passed. Setup never starts a
+server and never puts case data inside the pack or profile. `bsim doctor` checks
+the home/profile/pack identity, mode, one-of-two, workspace status, case root,
+and port. See [66-standalone](../../docs/guides/66-standalone.md).
 
 ## Role roster
 
@@ -106,15 +116,16 @@ recorded version before continuing it.
 ## Data
 
 - **Case data**: one case directory under `BSIM_CASES` (or an explicit path).
-  The pack never writes into its own install directory; `bsim init` writes the
-  case only.
+  `bsim init`/`index` refuse the pack and the DSH profiles tree; the pack never
+  writes case data into its own install directory.
 - **Pack identity**: a v10 case records `agent_pack {name, version, digest}` in
   `state.json` and `RUN_RECORD.md`. A mismatch warns on reads and fails closed
   on writes.
 - **Host state**: `bsim setup` writes `$DSH_HOME/bizsim/setup.json` as
-  deployment metadata, and a `workspace-controller` row in the profile patch
-  to keep DSH's first-use workspace under the home. These are not model-visible
-  business state.
+  deployment metadata. Dedicated setup also writes a `workspace-controller` row
+  to keep DSH's first-use workspace under the home; shared setup leaves an
+  existing row alone and records `workspaceConfined: false`. These are not
+  model-visible business state.
 - **Session**: `state.json#session_id` links the case to the DSH session. The
   raw log stays under `$DSH_HOME/sessions`; it is never copied into the case.
   `TRACE.md` is derived and not authority.
@@ -131,8 +142,9 @@ unpinned, not migrated.
 
 ## Compatibility
 
-- **DSH**: `engines.dsh: ">=0.2.1-rc.2 <0.3.0"`; tested against the pinned
-  `dsh-v0.2.1-rc.2` host.
+- **DSH**: `engines.dsh: ">=0.2.1-rc.2 <0.3.0"`; keyless install/doctor has been
+  exercised against the pinned `dsh-v0.2.1-rc.2` source and npm `0.2.1-rc.3`.
+  A real page/model turn is separate evidence.
 - **Node**: `^22.19.0 || >=24.0.0`.
 - **Artifact**: tarball from `pnpm pack`. The pack is source-mode (`.js`/`.mjs`;
   no `lib/` build) and is not published to npm yet.

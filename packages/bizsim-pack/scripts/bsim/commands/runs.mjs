@@ -3,12 +3,24 @@ import path from 'node:path';
 import { allowFlags, requireDir } from '../args.mjs';
 import { basisDigest } from '../../../src/lib/digest.mjs';
 import { readQuestion } from '../../../src/lib/navigation.mjs';
+import { insidePath, packRoot } from '../../../src/lib/paths.mjs';
 import { readState } from '../../../src/lib/state.mjs';
 
 const COLUMNS = ['case', 'run_type', 'phase', 'status', 'schema', 'updated_at', 'question'];
 
 function runsRootOf(positional) {
-  return path.resolve(positional[1] ?? process.env.BSIM_CASES ?? 'runs');
+  const env = (process.env.BSIM_CASES || '').trim();
+  return path.resolve(positional[1] ?? (env || 'runs'));
+}
+
+function assertIndexRoot(runsRoot) {
+  if (insidePath(packRoot(), runsRoot)) {
+    throw new Error(`refusing to write an index inside the pack: ${runsRoot}`);
+  }
+  const home = (process.env.BSIM_HOME || '').trim() || (process.env.DSH_HOME || '').trim();
+  if (home && insidePath(path.join(home, 'profiles'), runsRoot)) {
+    throw new Error(`refusing to write an index inside the DSH profiles tree: ${runsRoot}`);
+  }
 }
 
 /**
@@ -92,6 +104,7 @@ export const index = {
   run({ positional, flags }) {
     allowFlags(flags, []);
     const runsRoot = runsRootOf(positional);
+    assertIndexRoot(runsRoot);
     const rows = listRuns(runsRoot);
     const lines = [
       '# Cases (derived)',

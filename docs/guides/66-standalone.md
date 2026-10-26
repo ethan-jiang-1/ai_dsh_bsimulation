@@ -31,14 +31,18 @@ node scripts/bsim/cli.mjs setup \
 `bsim setup`:
 
 1. refuses the global DSH home unless `--allow-global` is explicit;
-2. refuses a home or case root inside the pack;
-3. creates the home, case root, and `<home>/workspace-documents`;
+2. refuses a home or case root inside the pack, and a case root inside the
+   profile, sessions, workspace-documents, or bizsim metadata;
+3. resolves the home with DSH's rules (blank env is unset, `~` expands);
 4. initializes a `web` profile if it does not exist;
-5. installs the pack with `file:` (a profile-owned copy) unless `--link`;
+5. detects a **dedicated** or **shared** profile (`--profile-mode` overrides);
+6. installs the pack with `file:` (a profile-owned copy) unless `--link`;
    `--from-tarball` installs the release tarball instead of the source directory;
-6. adds a `workspace-controller` row confining DSH's first-use workspace to
-   `<home>/workspace-documents` (unless you already set that row);
-7. writes `<home>/bizsim/setup.json` and prints the start command.
+7. for dedicated setup, adds a `workspace-controller` row confining DSH's
+   first-use workspace to `<home>/workspace-documents`, plus the Lead default
+   and Chinese locale; shared setup leaves existing defaults and workspace rows
+   alone and records `workspaceConfined: false` unless `--confine-workspace`;
+8. writes `<home>/bizsim/setup.json` and prints the start command.
 
 It does not start a server, bind a port, copy credentials, or write the pack.
 
@@ -52,9 +56,10 @@ dsh --profile bizsim --port 3132 --no-open
 bsim doctor --home "$DSH_HOME" --profile bizsim
 ```
 
-`bsim doctor` checks the `dsh` binary, home, profile, pack install, the
-one-of-two Agent Teams composition, case-root writability, and port. It is
-read-only and exits non-zero on an error.
+`bsim doctor` checks the `dsh` binary, home/profile identity, mode, pack
+version/digest, the one-of-two Agent Teams composition, workspace confinement,
+case-root type/boundary, and port. It is read-only and exits non-zero on an
+error; a shared profile without confinement is a WARN.
 
 ## First case
 
@@ -64,11 +69,12 @@ cd "$BSIM_CASES/case-<slug>"
 ./bin/bsim status .
 ```
 
-A fresh profile's first page opens DSH's default workspace under
+A dedicated profile's first page opens DSH's default workspace under
 `<home>/workspace-documents/deepseek-harness/default-workspace`, not the case.
-Use the page's `选择工作区`/`Choose workspace` control to add the case directory.
-A case is the directory; `BSIM_CASES` is only the default root for `bsim
-list`/`index`.
+A shared profile may keep DSH's OS Documents default unless
+`--confine-workspace` was passed; doctor reports a WARN. Use the page's
+`选择工作区`/`Choose workspace` control to add the case directory. A case is the
+directory; `BSIM_CASES` is only the default root for `bsim list`/`index`.
 
 ## Limits
 
@@ -81,6 +87,10 @@ list`/`index`.
 - **Pack version.** A v10 case records the pack identity. A mismatch is a
   warning for reads and a fail-closed write; install the recorded pack or start
   a new case.
+- **Profile mode.** Dedicated setup adds Lead/Chinese and workspace
+  confinement. Shared setup intentionally leaves existing defaults and host
+  tools alone; choose the BizSim Lead preset explicitly and use
+  `--confine-workspace` if you want the home workspace rule.
 - **No provider credentials in the pack.** Configure the model/provider through
   DSH settings or the environment as usual.
 - **No `--patch` direct start.** Preset skill roots and bundle rows assume an

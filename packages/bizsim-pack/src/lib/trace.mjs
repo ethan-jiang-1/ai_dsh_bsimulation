@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendJournal } from './ledger.mjs';
+import { insidePath } from './paths.mjs';
 import {
   describeSessionLookup,
   readSessionHeader,
@@ -181,9 +182,10 @@ export function findWorkspaceSessions(runDir) {
   const found = [];
   for (const group of fs.readdirSync(root)) {
     const groupDir = path.join(root, group);
-    if (!fs.statSync(groupDir).isDirectory()) continue;
+    if (!insidePath(root, groupDir) || !fs.statSync(groupDir).isDirectory()) continue;
     for (const id of fs.readdirSync(groupDir)) {
       const dir = path.join(groupDir, id);
+      if (!insidePath(root, dir)) continue;
       let stat;
       try {
         stat = fs.statSync(dir);

@@ -18,10 +18,10 @@ version.
 
 ## Current state
 
-- The working tree is `0.1.2` (release candidate, untagged) with deployment
+- The working tree is `0.1.3` (release candidate, untagged) with deployment
   metadata/path hardening, private setup/index modes, a Windows run-local
   resolver, and the case-index overwrite guard. Both package files agree on
-  `0.1.2`; tag/cut when approved.
+  `0.1.3`; tag/cut when approved.
 - Tag `0.1.1` is the current annotated release. Tag `0.1.0` is **defective**:
   it predates the distribution artifact (`bin`, `LICENSE`, icon/locale exports).
   Installing from that tag produces no `bsim` command. Do not use it.
@@ -81,8 +81,10 @@ pnpm --dir packages/bizsim-pack pack
 
 The `pack-artifact` gate runs `pnpm pack --dry-run --json` and rejects a missing
 client/cockpit/HITL, a case/runtime path, a nested tarball, a stale filename, or
-an undeclared top-level file. `pack-install` / the clean-profile smoke installs
-the real tarball and then runs the standalone setup path:
+an untracked file under the declared surface. The expected set comes from
+`git ls-files`; a dirty working tree cannot produce the release artifact.
+`pack-install` / the clean-profile smoke installs the real tarball and then runs
+the standalone setup path:
 
 ```sh
 pnpm run release:smoke

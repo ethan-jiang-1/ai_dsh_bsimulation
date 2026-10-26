@@ -1,20 +1,27 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as zlib from 'node:zlib';
+import { insidePath } from './paths.mjs';
 
 const LOG_CANDIDATES = ['session.v4.jsonl.zstd', 'session.v4.jsonl', 'session.v3.jsonl.zstd', 'session.v3.jsonl'];
+const SESSION_ID = /^session-[A-Za-z0-9-]+$/;
+
+export function validSessionId(sessionId) {
+  return typeof sessionId === 'string' && SESSION_ID.test(sessionId);
+}
 
 export function sessionsRoot() {
   const home = process.env.DSH_HOME;
-  if (!home) throw new Error('DSH_HOME is required to read DSH session logs');
-  return path.join(home, 'sessions');
+  if (typeof home !== 'string' || home.trim() === '') throw new Error('DSH_HOME is required to read DSH session logs');
+  return path.resolve(home, 'sessions');
 }
 
 export function findSessionDir(sessionId, root = sessionsRoot()) {
-  if (!fs.existsSync(root)) return null;
+  if (!validSessionId(sessionId) || !fs.existsSync(root)) return null;
   for (const group of fs.readdirSync(root)) {
     const dir = path.join(root, group, sessionId);
-    if (fs.existsSync(dir)) return dir;
+    if (!fs.existsSync(dir) || !insidePath(root, dir)) continue;
+    return dir;
   }
   return null;
 }
@@ -22,7 +29,8 @@ export function findSessionDir(sessionId, root = sessionsRoot()) {
 export function resolveSessionLog(dir) {
   for (const name of LOG_CANDIDATES) {
     const candidate = path.join(dir, name);
-    if (fs.existsSync(candidate)) return candidate;
+    if (!fs.existsSync(candidate) || !insidePath(dir, candidate)) continue;
+    return candidate;
   }
   return null;
 }
@@ -39,8 +47,8 @@ function findSessionLog(sessionId, root = sessionsRoot()) {
  */
 export function describeSessionLookup(sessionId) {
   const home = process.env.DSH_HOME;
-  if (!home) return { home: null, sessions: null, dir: null, log: null };
-  const sessions = path.join(home, 'sessions');
+  if (typeof home !== 'string' || home.trim() === '') return { home: null, sessions: null, dir: null, log: null };
+  const sessions = path.resolve(home, 'sessions');
   const dir = findSessionDir(sessionId, sessions);
   return { home, sessions, dir, log: dir ? resolveSessionLog(dir) : null };
 }

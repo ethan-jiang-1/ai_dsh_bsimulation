@@ -17,6 +17,9 @@ mounted by an enabled Host row.
 Our pack therefore ships:
 
 - `dsh.bundle.patch` → `cordis.patch.yml` + five `presets/<role>/preset.patch.yml`;
+  the bundle inserts only the Agent Teams host rows and the BizSim HITL row. It
+  does not set a global default preset/locale or disable host tools; dedicated
+  setup adds defaults, shared setup leaves them alone.
 - Host half → `src/index.js` (HITL answerer, egress guard, cockpit routes);
 - presets → `@deepseek-ai/dsh-agent-preset` rows with complete `plugins` lists;
 - skills → bundled `presets/<role>/skills/` via `bundledSkillDir`;
@@ -55,13 +58,15 @@ runs the keyless install/standalone/uninstall path.
 
 Rules we keep:
 
-- **R1 package is not data.** `bsim init` writes the case, not the pack;
-  `pack-install` hashes the pack tree before/after install/setup/uninstall.
+- **R1 package is not data.** `bsim init` and `bsim index` refuse the pack and
+  the DSH profiles tree; `pack-install` hashes the pack tree before/after
+  install/setup/uninstall. The release gate also requires a tracked surface.
 - **R2 one fact, one home.** `state.json` is the case authority; session log is
   execution evidence; `TRACE.md` is derived.
 - **R3 model-visible ⇒ reconstructable.** We add no session event types.
 - **R6 paths explicit.** `BSIM_CASES`/explicit root; `bin/bsim` resolves
-  `BSIM_PACK`/PATH/repo; no absolute path is written into a case.
+  `BSIM_PACK`/PATH/repo and skips every case-local wrapper; no absolute path is
+  written into a case. Session lookup is contained under `$DSH_HOME/sessions`.
 - **R7 experience is not packaged.** Skills/templates are version-bound; user
   edits belong in project/home skill roots or `AGENTS.md`.
 
@@ -88,7 +93,7 @@ These are documented product-shape choices, not accidental coupling:
 | Claim | Evidence |
 |---|---|
 | Bundle metadata/patch/icon/locale | `checks/gates/pack.mjs` + `tests/checks/framework.test.mjs` |
-| Tarball contents | `checks/release/artifact.mjs` + `tests/checks/release-artifact.test.mjs` |
+| Tarball contents / tracked surface | `checks/release/artifact.mjs` + `tests/checks/release-artifact.test.mjs` + `tests/installation/artifact-clean.test.mjs` |
 | Clean install + standalone + uninstall + no pack writes | `checks/release/profile-smoke.mjs` + `tests/checks/install-gate.test.mjs` |
 | Preset patch layout / bundled skills | `tests/contracts/presets.test.mjs` + real `skill` turn |
 | Pack identity / mismatch / moved case | `tests/lib/agent-pack.test.mjs`, `portability.test.mjs` |
@@ -96,6 +101,9 @@ These are documented product-shape choices, not accidental coupling:
 | case isolation | `tests/lib/isolation.test.mjs` |
 | host effective directory | `tests/lib/host-directory.test.mjs` |
 | setup tarball path | `tests/cli/setup.test.mjs` + install gate |
+| Home/data/doctor boundaries | `tests/installation/home-resolution.test.mjs`, `setup-doctor-boundaries.test.mjs` |
+| Profile coexistence (dedicated/shared) | `checks/release/profile-smoke.mjs` shared smoke + `tests/installation/setup-doctor-boundaries.test.mjs` |
+| Case/local resolver/session containment | `tests/installation/case-boundaries.test.mjs` |
 
 Live page/model turns are **controlled observations**, not CI gates. `pnpm
 verify` includes `pack-install` (keyless); a real model turn is separate.

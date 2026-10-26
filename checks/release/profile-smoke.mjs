@@ -111,6 +111,45 @@ process.exit(result.status ?? 1);
   process.stdout.write(`standalone smoke: PASS (${rows} rows, uninstall kept case, home=${standaloneHome})\n`);
 }
 
+function sharedSmoke(tarball) {
+  const sharedHome = path.join(tmp, 'shared-home');
+  const env = { DSH_HOME: sharedHome };
+  dsh(['--profile', 'shared', '--from-default-profile', 'web', '--dump-config'], env);
+  const profile = path.join(sharedHome, 'profiles/shared');
+  fs.writeFileSync(path.join(profile, 'cordis.patch.yml'), "- id: locale\n  name: '@deepseek-ai/dsh-client-locale'\n  config:\n    preference: en\n");
+  const rowBlock = (text, id) => {
+    const lines = text.split('\n');
+    const start = lines.findIndex((line) => line === `- id: ${id}`);
+    if (start < 0) return '';
+    const out = [];
+    for (let i = start + 1; i < lines.length; i += 1) {
+      if (/^- id:/.test(lines[i])) break;
+      out.push(lines[i]);
+    }
+    return out.join('\n');
+  };
+  const before = dsh(['--profile', 'shared', '--dump-config'], env);
+  dsh(['plugin', '--profile', 'shared', 'add', `file:${tarball}`], env);
+  const config = dsh(['--profile', 'shared', '--dump-config'], env);
+  assertRows(config, 'shared profile');
+  if (!config.includes('preference: en')) throw new Error('shared profile lost its locale preference');
+  if (rowBlock(config, 'agent-preset-registry') !== rowBlock(before, 'agent-preset-registry')) {
+    throw new Error('shared install changed the default preset row');
+  }
+  if (rowBlock(config, 'locale') !== rowBlock(before, 'locale')) {
+    throw new Error('shared install changed the locale row');
+  }
+  if (/disabled:\s*true/.test(rowBlock(config, 'tool-subagent'))
+    !== /disabled:\s*true/.test(rowBlock(before, 'tool-subagent'))) {
+    throw new Error('shared install changed a host subagent row');
+  }
+  if (config.split('\n').filter((line) => line === '- id: tool-present').length
+    !== before.split('\n').filter((line) => line === '- id: tool-present').length) {
+    throw new Error('shared install changed the host tool-present row');
+  }
+  process.stdout.write(`shared smoke: PASS (locale/default/host tools preserved, home=${sharedHome})\n`);
+}
+
 const packBefore = packHash();
 try {
   run('pnpm', ['pack', '--pack-destination', tmp], {}, pack);
@@ -128,6 +167,7 @@ try {
   const config = dsh(['--profile', 'bizsim', '--dump-config'], env);
   const rows = assertRows(config, 'tarball profile');
   process.stdout.write(`profile smoke: PASS (${rows} rows, identity stable, home=${home})\n`);
+  sharedSmoke(tarball);
   standaloneSmoke(tarball);
   if (packHash() !== packBefore) throw new Error('install/setup wrote into the pack directory');
 } finally {

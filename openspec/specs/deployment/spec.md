@@ -42,17 +42,16 @@ credentials.
 
 ### Requirement: Doctor reports environment readiness
 
-`bsim doctor` SHALL read `setup.json`, the profile manifest, the installed pack
-manifest, `BSIM_CASES`, and a port probe. It SHALL report the DSH binary, home,
-profile, pack identity, the one-of-two Agent Teams composition, data-root
-writability, and port availability. It SHALL exit 0 only when no error-level
-finding remains and SHALL NOT write or install anything.
+`bsim doctor` SHALL verify the recorded home, profile, pack identity, root
+directories, workspace confinement, and port against the live deployment, report
+the DSH binary/mode/composition, and exit 0 only when no error remains; it SHALL
+NOT write or install anything.
 
 #### Scenario: A clean setup
 
-- **WHEN** setup completed and the data root is writable
-- **THEN** `bsim doctor` exits 0 and names the profile, pack version, and case
-  root
+- **WHEN** setup completed and its recorded paths and identity match the live state
+- **THEN** `bsim doctor` exits 0 and names the mode, profile, pack version, case
+  root, and workspace status
 
 #### Scenario: Missing pack
 
@@ -68,6 +67,27 @@ finding remains and SHALL NOT write or install anything.
 
 - **WHEN** the configured case root cannot be written
 - **THEN** doctor exits non-zero and names the path and the permission failure
+
+#### Scenario: Copied home
+
+- **WHEN** `setup.json.home` does not resolve to the selected home
+- **THEN** doctor exits non-zero and names the stale home and the rerun remedy
+
+#### Scenario: Tampered same-version pack
+
+- **WHEN** the installed pack identity digest differs from `setup.json#pack`
+- **THEN** doctor exits non-zero and names the digest mismatch
+
+#### Scenario: File or missing root
+
+- **WHEN** `casesRoot` or `workspaceDocuments` is a file, or a setup-owned
+  `casesRoot` is missing
+- **THEN** doctor exits non-zero and names the path and the expected directory
+
+#### Scenario: Invalid CLI port
+
+- **WHEN** `--port` is not an integer from 1 through 65535
+- **THEN** doctor exits non-zero with a `FAIL port` line, not a raw Node error
 
 ### Requirement: Case data stays outside the pack
 
@@ -93,36 +113,44 @@ root inside the pack. Reinstalling or removing the pack SHALL NOT delete a case.
 
 ### Requirement: Setup confines the first-use workspace to the standalone home
 
-`bsim setup` SHALL ensure the profile's `workspace-controller` row sets
-`documentsDirectory` to `<home>/workspace-documents` when the profile patch does
-not already name that row, create the directory, and record
-`workspaceDocuments` in `setup.json`. `bsim doctor` SHALL check the recorded
-directory is writable. The row SHALL quote the path and SHALL NOT override a
-user-authored `workspace-controller` row.
+`bsim setup` SHALL parse the effective `workspace-controller` row as block YAML
+and never append a duplicate. Dedicated mode SHALL require the directory under
+`<home>/workspace-documents`; shared mode SHALL leave an existing row unchanged
+and record `workspaceConfined: false` unless `--confine-workspace` opts in. It
+SHALL record the effective path and `profileMode`; `bsim doctor` SHALL verify
+the path is a directory and, when confined, that the enabled row names it.
 
 #### Scenario: A fresh setup
 
-- **WHEN** `bsim setup --home <home>` creates a web profile
-- **THEN** the profile patch has a `workspace-controller` row with
+- **WHEN** `bsim setup --home <home>` creates a dedicated web profile
+- **THEN** the profile patch has one enabled `workspace-controller` row with
   `documentsDirectory` under `<home>`, the directory exists, and
-  `setup.json#workspaceDocuments` names it
+  `setup.json` records it as confined
 
 #### Scenario: An existing user row
 
-- **WHEN** the profile patch already has a `workspace-controller` row
-- **THEN** setup leaves it unchanged and reports that it did not add another
+- **WHEN** the profile patch already has a usable `workspace-controller` row
+- **THEN** setup leaves it unchanged, records its path, and shared mode marks it
+  unconfined when the path is outside `<home>/workspace-documents`
 
 #### Scenario: Doctor checks the documents root
 
-- **WHEN** the recorded workspace-documents directory is missing or not
-  writable
-- **THEN** `bsim doctor` exits non-zero and names the path
+- **WHEN** the recorded workspace-documents directory is missing, is a file, or
+  the confined row is disabled/does not match
+- **THEN** `bsim doctor` exits non-zero and names the path and condition
 
 #### Scenario: The first-use path
 
-- **WHEN** DSH initializes its first-use workspace for this profile
+- **WHEN** DSH initializes its first-use workspace for a confined profile
 - **THEN** it resolves under the home's workspace-documents directory, not the
   OS Documents directory
+
+#### Scenario: Unusable user row
+
+- **WHEN** the existing row is disabled, lacks `documentsDirectory`, or uses an
+  unsupported flow shape
+- **THEN** setup exits non-zero with an actionable message and does not append a
+  second row
 
 ### Requirement: Setup can install a release tarball
 
@@ -153,3 +181,34 @@ tarball before writing.
 
 - **WHEN** `bsim setup` runs without `--from-tarball`
 - **THEN** the existing `file:<packRoot>` behavior is unchanged
+
+### Requirement: Setup resolves the host home and validates data roots
+
+`bsim setup` and `bsim doctor` SHALL resolve the home with DSH's precedence and
+normalization: explicit home, `BSIM_HOME`, `DSH_HOME`, then `~/.dsh`; blank
+environment values are unset; `~` expands; relative values resolve against the
+cwd. Setup SHALL refuse a case root inside the pack, profile, or session state
+before writing.
+
+#### Scenario: Blank environment
+
+- **WHEN** `DSH_HOME` is empty or whitespace and no `--home`/`BSIM_HOME` is given
+- **THEN** the resolved home is `~/.dsh`, and setup refuses it without
+  `--allow-global` instead of writing the cwd
+
+#### Scenario: Tilde home
+
+- **WHEN** `DSH_HOME='~/bizsim-home'` is passed
+- **THEN** setup and doctor use the expanded OS-home path, not a literal `~`
+  directory
+
+#### Scenario: Root inside the profile
+
+- **WHEN** `--data` resolves under `<home>/profiles/<profile>/node_modules`
+- **THEN** setup exits non-zero and names the profile/data separation rule; no
+  profile, pack install, or setup record is written
+
+#### Scenario: Root inside session state
+
+- **WHEN** `--data` resolves under `<home>/sessions` or `<home>/bizsim`
+- **THEN** setup exits non-zero before writing

@@ -149,6 +149,9 @@ export function validateState(state) {
       throw new Error(`${key} must be a string or null`);
     }
   }
+  if (state.session_id !== null && !/^session-[A-Za-z0-9-]+$/.test(state.session_id)) {
+    throw new Error('session_id must be a session-* identifier');
+  }
   for (const key of ['created_at', 'updated_at']) {
     if (typeof state[key] !== 'string' || Number.isNaN(Date.parse(state[key]))) {
       throw new Error(`${key} must be an ISO-8601 timestamp`);

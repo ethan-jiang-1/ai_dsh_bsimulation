@@ -2,12 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { allowFlags, optionalText } from '../args.mjs';
 import { packIdentity } from '../../../src/lib/pack-id.mjs';
+import { appendRows, findBlockRow, hasBlockRow, hasPatchContent } from '../profile-patch.mjs';
 import {
   DEFAULT_PORT,
   DEFAULT_PROFILE,
   currentPack,
   dshInvocation,
   dshVersion,
+  expandHome,
   inside,
   isGlobalHome,
   profileDir,
@@ -16,6 +18,9 @@ import {
   runDsh,
   setupPath,
 } from '../env.mjs';
+
+const SHIPPED_WEB_PROFILES = new Set(['web']);
+const RESERVED_PROFILES = new Set(['desktop']);
 
 function numberFlag(flags, name, fallback) {
   if (flags[name] === undefined) return fallback;
@@ -38,50 +43,175 @@ function ensureDirectory(dir, label, mode = 0o700) {
   }
 }
 
-
-function documentsDirectoryOf(patch) {
-  const match = patch.match(/^\s*documentsDirectory:\s*(.+?)\s*$/m);
-  if (!match) return null;
-  const raw = match[1].replace(/\s+#.*$/, '').trim();
-  return raw.replace(/^['"]|['"]$/g, '');
+function writeAtomic(file, text, mode) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
+  try {
+    fs.writeFileSync(tmp, text, { encoding: 'utf8', mode });
+    fs.renameSync(tmp, file);
+    fs.chmodSync(file, mode);
+  } finally {
+    if (fs.existsSync(tmp)) fs.rmSync(tmp, { force: true });
+  }
 }
 
-/** Confine DSH's first-use workspace to this home, unless the user set a row. */
-function ensureWorkspaceDocuments(home, profile) {
-  const docs = path.join(home, 'workspace-documents');
-  if (!fs.existsSync(docs)) {
-    fs.mkdirSync(docs, { recursive: true, mode: 0o700 });
-    fs.chmodSync(docs, 0o700);
-  }
-  const patchFile = path.join(profileDir(home, profile), 'cordis.patch.yml');
-  let patch = fs.existsSync(patchFile) ? fs.readFileSync(patchFile, 'utf8') : '';
-  if (/^- id:\s*workspace-controller\b/m.test(patch)) {
-    const configured = documentsDirectoryOf(patch);
-    return { path: configured ? path.resolve(configured) : docs, added: false, configured: Boolean(configured) };
-  }
-  patch = patch.replace(/^\s*\[\]\s*$/m, '');
-  patch = `${patch.trimEnd()}\n\n- id: workspace-controller\n  name: '@deepseek-ai/dsh-api-workspace-controller'\n  config:\n    documentsDirectory: ${JSON.stringify(docs)}\n`;
-  fs.mkdirSync(path.dirname(patchFile), { recursive: true });
-  fs.writeFileSync(patchFile, patch, 'utf8');
-  return { path: docs, added: true, configured: true };
+function patchFile(home, profile) {
+  return path.join(profileDir(home, profile), 'cordis.patch.yml');
 }
+
+function readPatch(home, profile) {
+  const file = patchFile(home, profile);
+  return { file, text: fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '' };
+}
+
+function writePatch(file, text) {
+  const mode = fs.existsSync(file) ? fs.statSync(file).mode & 0o777 : 0o644;
+  writeAtomic(file, text, mode);
+}
+
+function shellQuote(value) {
+  return `'${String(value).replaceAll("'", "'\\''")}'`;
+}
+
+function commandOf(invocation, args) {
+  return [invocation.file, ...invocation.args, ...args].map(shellQuote).join(' ');
+}
+
+function parseProfileMode(value) {
+  if (value === undefined) return 'auto';
+  if (typeof value !== 'string' || !['auto', 'dedicated', 'shared'].includes(value)) {
+    throw new Error('--profile-mode must be auto, dedicated, or shared');
+  }
+  return value;
+}
+
+function profileBundles(manifest) {
+  const bundles = manifest?.dsh?.profile?.bundles;
+  if (!Array.isArray(bundles)) throw new Error('profile manifest has no dsh.profile.bundles array');
+  return bundles;
+}
+
+/** Create or verify a web profile; returns whether this run created it. */
 function ensureWebProfile(invocation, home, profile, env) {
   const manifestFile = path.join(profileDir(home, profile), 'package.json');
   if (!fs.existsSync(manifestFile)) {
-    runDsh(invocation, ['--profile', profile, '--from-default-profile', 'web', '--dump-config'], { env });
-    return;
+    if (RESERVED_PROFILES.has(profile)) {
+      throw new Error(`profile ${profile} is reserved by the DSH application; choose a custom profile`);
+    }
+    if (SHIPPED_WEB_PROFILES.has(profile)) {
+      runDsh(invocation, ['--profile', profile, '--dump-config'], { env });
+    } else {
+      runDsh(invocation, ['--profile', profile, '--from-default-profile', 'web', '--dump-config'], { env });
+    }
+    if (!fs.existsSync(manifestFile)) throw new Error(`profile ${profile} was not created by DSH`);
+    return { created: true, manifest: readJson(manifestFile) };
   }
   const manifest = readJson(manifestFile);
-  const bundles = manifest?.dsh?.profile?.bundles ?? [];
-  if (!bundles.includes('@deepseek-ai/dsh-web-app')) {
+  if (!profileBundles(manifest).includes('@deepseek-ai/dsh-web-app')) {
     throw new Error(`profile ${profile} exists without @deepseek-ai/dsh-web-app; create a web profile or install that bundle first`);
+  }
+  return { created: false, manifest };
+}
+
+function detectProfileMode({ requested, existingSetup, manifest, patch }) {
+  if (requested !== 'auto') return requested;
+  if (existingSetup?.profileMode === 'dedicated' || existingSetup?.profileMode === 'shared') {
+    return existingSetup.profileMode;
+  }
+  const bundles = profileBundles(manifest).filter((name) => ![
+    '@deepseek-ai/dsh-base',
+    '@deepseek-ai/dsh-web-app',
+    'dsh-bizsim-pack',
+  ].includes(name));
+  return bundles.length === 0 && !hasPatchContent(patch) ? 'dedicated' : 'shared';
+}
+
+/**
+ * Resolve the effective workspace-controller row. The row must be a block
+ * entry with an absolute documentsDirectory; an existing row is never
+ * duplicated, and an unusable row fails instead of becoming a false "confined".
+ */
+function ensureWorkspaceDocuments(home, profile, mode, confineRequested) {
+  const docs = path.join(home, 'workspace-documents');
+  const { file, text } = readPatch(home, profile);
+  const row = findBlockRow(text, 'workspace-controller');
+  if (row.unsupported) throw new Error(`unsupported profile patch: ${row.unsupported}`);
+
+  if (row.found) {
+    if (row.disabled) {
+      throw new Error('the workspace-controller row is disabled; enable it or remove it before bsim setup');
+    }
+    if (!row.documentsDirectory) {
+      throw new Error('the workspace-controller row has no documentsDirectory; add one or remove the row before bsim setup');
+    }
+    const expanded = expandHome(row.documentsDirectory);
+    if (!path.isAbsolute(expanded)) {
+      throw new Error(`the workspace-controller documentsDirectory must be absolute: ${row.documentsDirectory}`);
+    }
+    const configured = path.resolve(expanded);
+    const confined = inside(docs, configured);
+    if ((mode === 'dedicated' || confineRequested) && !confined) {
+      throw new Error(`the workspace-controller documentsDirectory must be under ${docs} in dedicated mode`);
+    }
+    if (mode === 'dedicated' || confineRequested) ensureDirectory(docs, 'workspace documents');
+    return { path: configured, confined, added: false, mode };
+  }
+
+  if (mode === 'shared' && !confineRequested) {
+    return { path: docs, confined: false, added: false, mode };
+  }
+
+  ensureDirectory(docs, 'workspace documents');
+  const updated = appendRows(text, `- id: workspace-controller
+  name: '@deepseek-ai/dsh-api-workspace-controller'
+  config:
+    documentsDirectory: ${JSON.stringify(docs)}`);
+  writePatch(file, updated);
+
+  const verify = findBlockRow(updated, 'workspace-controller');
+  if (verify.unsupported || !verify.found || verify.disabled
+    || path.resolve(expandHome(verify.documentsDirectory ?? '')) !== docs) {
+    throw new Error('setup wrote the workspace-controller row but it is not effective');
+  }
+  return { path: docs, confined: true, added: true, mode };
+}
+
+/** Dedicated profiles get BizSim's default preset and language; shared ones do not. */
+function ensureDedicatedDefaults(home, profile, mode) {
+  if (mode !== 'dedicated') return;
+  const { file, text } = readPatch(home, profile);
+  const rows = [];
+  if (!hasBlockRow(text, 'agent-preset-registry')) {
+    rows.push(`- id: agent-preset-registry
+  name: '@deepseek-ai/dsh-agent-preset-registry'
+  config:
+    default: lead`);
+  }
+  if (!hasBlockRow(text, 'locale')) {
+    rows.push(`- id: locale
+  name: '@deepseek-ai/dsh-client-locale'
+  config:
+    preference: zh`);
+  }
+  if (rows.length === 0) return;
+  writePatch(file, appendRows(text, rows.join('\n\n')));
+}
+
+function existingSetup(home) {
+  try {
+    const file = setupPath(home);
+    if (!fs.existsSync(file)) return null;
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
   }
 }
 
 export const setup = {
-  usage: 'bsim setup --home <dir> [--profile <name>] [--data <dir>] [--port <n>] [--dsh <path>] [--from-tarball <tgz>] [--link] [--allow-global] [--json]',
+  usage: 'bsim setup --home <dir> [--profile <name>] [--profile-mode auto|dedicated|shared] [--data <dir>] [--port <n>] [--dsh <path>] [--from-tarball <tgz>] [--link] [--confine-workspace] [--allow-global] [--json]',
   async run({ flags }) {
-    allowFlags(flags, ['home', 'profile', 'data', 'port', 'dsh', 'link', 'from-tarball', 'allow-global', 'json']);
+    allowFlags(flags, ['home', 'profile', 'profile-mode', 'data', 'port', 'dsh', 'link', 'from-tarball', 'allow-global', 'confine-workspace', 'json']);
+    const requestedMode = parseProfileMode(flags['profile-mode']);
     const home = resolveHome(flags);
     if (isGlobalHome(home) && flags['allow-global'] !== true) {
       throw new Error('refusing to write the global DSH home; pass --allow-global only if this home is the intended target');
@@ -89,13 +219,32 @@ export const setup = {
     const pack = currentPack();
     if (inside(pack.root, home)) throw new Error(`home ${home} is inside the pack; choose a directory outside ${pack.root}`);
     const profile = optionalText(flags, 'profile', DEFAULT_PROFILE);
+    profileDir(home, profile);
+    if (RESERVED_PROFILES.has(profile)) {
+      throw new Error(`profile ${profile} is reserved by the DSH application; choose a custom profile`);
+    }
     const data = path.resolve(optionalText(flags, 'data', path.join(home, 'cases')));
     if (inside(pack.root, data)) throw new Error(`case root ${data} is inside the pack; case data must stay outside ${pack.root}`);
+    const profileRoot = profileDir(home, profile);
+    for (const [label, guarded] of [
+      ['target profile', profileRoot],
+      ['profiles tree', path.join(home, 'profiles')],
+      ['session state', path.join(home, 'sessions')],
+      ['workspace documents', path.join(home, 'workspace-documents')],
+      ['deployment metadata', path.join(home, 'bizsim')],
+    ]) {
+      if (inside(guarded, data)) throw new Error(`case root ${data} is inside the ${label}; choose a directory outside it`);
+    }
+    if (path.resolve(data) === path.resolve(home)) throw new Error('case root must not be the home itself');
+    if (inside(data, home)) throw new Error(`home ${home} is inside the case root ${data}; choose a separate directory`);
     if (flags['from-tarball'] === true) throw new Error('missing --from-tarball <tgz>');
     const tarball = flags['from-tarball'] === undefined ? null : path.resolve(String(flags['from-tarball']));
     if (tarball && flags.link === true) throw new Error('--from-tarball and --link cannot be combined');
     if (tarball && (!fs.existsSync(tarball) || !fs.statSync(tarball).isFile())) {
       throw new Error(`tarball not found: ${tarball}`);
+    }
+    if (flags['confine-workspace'] !== undefined && flags['confine-workspace'] !== true) {
+      throw new Error('--confine-workspace takes no value');
     }
     const port = numberFlag(flags, 'port', DEFAULT_PORT);
     const invocation = dshInvocation(flags);
@@ -105,54 +254,85 @@ export const setup = {
     ensureDirectory(home, 'home');
     ensureDirectory(data, 'case root');
     const env = { ...process.env, DSH_HOME: home, BSIM_CASES: data };
-    ensureWebProfile(invocation, home, profile, env);
+    const { manifest } = ensureWebProfile(invocation, home, profile, env);
+    const bundles = profileBundles(manifest);
+    if (bundles.includes('@deepseek-ai/dsh-experimental-agent-team-profile')) {
+      throw new Error('the profile also selects @deepseek-ai/dsh-experimental-agent-team-profile; remove one Agent Teams layer before setup');
+    }
+
+    const patchBefore = readPatch(home, profile).text;
+    if (hasBlockRow(patchBefore, 'bizsim-hitl-answerer') && !bundles.includes('dsh-bizsim-pack')) {
+      throw new Error('the profile already has a bizsim-hitl-answerer row; remove it or install into a clean profile');
+    }
+    const mode = detectProfileMode({
+      requested: requestedMode,
+      existingSetup: existingSetup(home),
+      manifest,
+      patch: patchBefore,
+    });
+    const workspace = ensureWorkspaceDocuments(home, profile, mode, flags['confine-workspace'] === true);
+    ensureDedicatedDefaults(home, profile, mode);
+
     const spec = tarball ? `file:${tarball}` : flags.link === true ? `link:${pack.root}` : `file:${pack.root}`;
     runDsh(invocation, ['plugin', '--profile', profile, 'add', spec], { env });
     const installedRoot = path.join(profileDir(home, profile), 'node_modules', 'dsh-bizsim-pack');
     const installed = path.join(installedRoot, 'package.json');
     if (!fs.existsSync(installed)) throw new Error(`install finished but ${installed} is missing`);
     const installedIdentity = packIdentity(installedRoot);
-    const workspaceDocuments = ensureWorkspaceDocuments(home, profile).path;
-    const binDir = path.join(profileDir(home, profile), 'node_modules', '.bin');
+    if (installedIdentity.name !== 'dsh-bizsim-pack') {
+      throw new Error(`install finished but the installed package is ${installedIdentity.name}, not dsh-bizsim-pack`);
+    }
 
+    const verifiedRow = findBlockRow(readPatch(home, profile).text, 'workspace-controller');
+    if (verifiedRow.unsupported) throw new Error(`unsupported profile patch after install: ${verifiedRow.unsupported}`);
+    if (workspace.confined && (!verifiedRow.found || verifiedRow.disabled
+      || path.resolve(expandHome(verifiedRow.documentsDirectory ?? '')) !== workspace.path)) {
+      throw new Error('workspace-controller row changed during install; refusing to record a false confinement');
+    }
+
+    const binDir = path.join(profileDir(home, profile), 'node_modules', '.bin');
     const record = {
       schema: 1,
       home,
       profile,
+      profileMode: mode,
+      workspaceConfined: workspace.confined,
       casesRoot: data,
       port,
       installSpec: spec,
       pack: installedIdentity,
       dsh: invocation.file,
+      dshArgs: invocation.args,
+      dshCommand: commandOf(invocation, ['--profile', profile, '--port', String(port), '--no-open']),
       binDir,
-      workspaceDocuments,
+      workspaceDocuments: workspace.path,
       installedAt: new Date().toISOString(),
       allowGlobal: flags['allow-global'] === true,
     };
     const setupDir = path.dirname(setupPath(home));
-    if (!fs.existsSync(setupDir)) fs.mkdirSync(setupDir, { recursive: true, mode: 0o700 });
+    ensureDirectory(setupDir, 'setup metadata directory');
     fs.chmodSync(setupDir, 0o700);
     const setupFile = setupPath(home);
-    fs.writeFileSync(setupFile, `${JSON.stringify(record, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
-    fs.chmodSync(setupFile, 0o600);
+    writeAtomic(setupFile, `${JSON.stringify(record, null, 2)}\n`, 0o600);
 
     if (flags.json === true) {
       process.stdout.write(`${JSON.stringify(record, null, 2)}\n`);
       return 0;
     }
+    const confinement = workspace.confined ? `confined: ${workspace.path}` : `not confined (${mode} profile)`;
     process.stdout.write([
       `setup: ${home}`,
-      `profile: ${profile}`,
-      `pack: ${pack.identity.name}@${pack.identity.version}`,
+      `profile: ${profile} (${mode})`,
+      `pack: ${installedIdentity.name}@${installedIdentity.version}`,
       `cases: ${data}`,
+      `workspace documents: ${confinement}`,
       '',
-      `export DSH_HOME=${home}`,
-      `export BSIM_CASES=${data}`,
-      `export PATH=${binDir}:$PATH`,
-      `workspace documents: ${workspaceDocuments}`,
-      `${invocation.file} --profile ${profile} --port ${port} --no-open`,
-      `bsim init ${data}/case-<slug> --bp <bp> --type quick_review`,
-      `bsim doctor --home ${home} --profile ${profile}`,
+      `export DSH_HOME=${shellQuote(home)}`,
+      `export BSIM_CASES=${shellQuote(data)}`,
+      `export PATH=${shellQuote(binDir)}:$PATH`,
+      record.dshCommand,
+      `bsim init ${shellQuote(path.join(data, 'case-<slug>'))} --bp <bp> --type quick_review`,
+      `bsim doctor --home ${shellQuote(home)} --profile ${shellQuote(profile)}`,
       '',
     ].join('\n'));
     return 0;

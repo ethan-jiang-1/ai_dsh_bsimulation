@@ -26,7 +26,7 @@ is required.
 | expert-panel | The chair preserves dissent | human: PANEL.md is prose; the H1 reviewer decides whether dissent survived, and the gate only requires the file. |
 | host-boundary | The pack imports only public DSH packages | `tests/checks/repo-gates.test.mjs` :: host-boundary gate catches a vendor/dsh import |
 | host-boundary | DSH source is a pinned submodule | `tests/checks/framework.test.mjs` :: vendor/dsh is a pinned submodule, not tracked source |
-| host-boundary | The BizSim bundle defaults the GUI to Chinese | `tests/contracts/locale-default.test.mjs` :: the bundle defaults the locale to zh |
+| host-boundary | The BizSim bundle defaults the GUI to Chinese | `tests/contracts/locale-default.test.mjs` :: the bundle leaves locale choice to the profile |
 | run-protocol | Phases advance only through bsim | `tests/cli.test.mjs` :: a hand-edited state.json is caught by the structure gate |
 | run-protocol | state.json has exactly one writer | `tests/cli.test.mjs` :: a hand-edited state.json is caught by the structure gate |
 | run-protocol | BP and Basis are frozen | `tests/lib/run.test.mjs` :: structure gate rejects a Basis changed after freeze |
@@ -110,7 +110,7 @@ the honest limit recorded in [CHARTER §2](../CHARTER.md); do not read the row a
 - What the faces mean: [evaluation](evaluation.md)
 - Where the contracts live: [openspec specs](../openspec/specs/run-protocol/spec.md)
 | distribution | The pack manifest declares host compatibility and publish metadata | `tests/checks/framework.test.mjs` :: pack manifest, presets, and skills are complete |
-| distribution | The release artifact is reproducible and data-free | `tests/checks/release-artifact.test.mjs` :: a complete artifact passes the shape check |
+| distribution | The release artifact is reproducible and data-free | `tests/installation/artifact-clean.test.mjs` :: a clean tracked surface passes, an untracked packed file fails |
 | distribution | A clean profile installs the release artifact | `tests/checks/install-gate.test.mjs` :: the install gate packs, installs, and composes the tarball and standalone profiles |
 | distribution | Installation into an existing profile is explicit | `tests/cli/setup.test.mjs` :: doctor passes a clean setup and fails a conflict or a missing pack |
 | run-protocol | A run records and enforces its agent pack | `tests/lib/agent-pack.test.mjs` :: a v10 run records the pack and passes the pack gate |
@@ -118,8 +118,9 @@ the honest limit recorded in [CHARTER §2](../CHARTER.md); do not read the row a
 | run-protocol | A closed run is unpublished until publish | `tests/lib/publish.test.mjs` :: a v10 closed run must be closed_unpublished before publish |
 | run-gates | The pack gate fails a mismatched agent pack | `tests/lib/agent-pack.test.mjs` :: a pack mismatch fails the gate and refuses a state write |
 | deployment | Setup creates an isolated home and web profile | `tests/cli/setup.test.mjs` :: setup creates an isolated home, web profile, data root, and setup.json |
+| deployment | Setup resolves the host home and validates data roots | `tests/installation/setup-doctor-boundaries.test.mjs` :: a blank home resolves to the global default and a profile case root is refused |
 | deployment | Doctor reports environment readiness | `tests/cli/setup.test.mjs` :: doctor passes a clean setup and fails a conflict or a missing pack |
-| deployment | Case data stays outside the pack | `tests/lib/portability.test.mjs` :: BSIM_CASES resolves the list root |
+| deployment | Case data stays outside the pack | `tests/installation/case-boundaries.test.mjs` :: init and index refuse to write inside the pack |
 | deployment | Setup confines the first-use workspace to the standalone home | `tests/cli/setup.test.mjs` :: setup creates an isolated home, web profile, data root, and setup.json |
 | host-boundary | The host half reads the effective session directory from the public service | `tests/lib/host-directory.test.mjs` :: the public working-directory service wins over the session header |
 | deployment | Setup can install a release tarball | `tests/cli/setup.test.mjs` :: setup --from-tarball installs the artifact and records the installed identity |

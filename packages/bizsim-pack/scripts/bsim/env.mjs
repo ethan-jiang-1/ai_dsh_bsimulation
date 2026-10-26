@@ -12,9 +12,18 @@ export function resolveHome(flags = {}) {
   if (flags.home !== undefined && (typeof flags.home !== 'string' || flags.home.trim() === '')) {
     throw new Error('missing --home <dir>');
   }
-  const env = process.env.BSIM_HOME || process.env.DSH_HOME;
+  // Match @deepseek-ai/dsh-home-paths: blank values are unset, not the cwd.
+  const env = [process.env.BSIM_HOME, process.env.DSH_HOME]
+    .find((value) => typeof value === 'string' && value.trim() !== '');
   const value = flags.home ?? env ?? path.join(os.homedir(), '.dsh');
-  return path.resolve(value);
+  return path.resolve(expandHome(value));
+}
+
+/** Expand the same narrow tilde forms DSH accepts; leave other values alone. */
+export function expandHome(value) {
+  if (value === '~') return os.homedir();
+  if (value.startsWith('~/') || value.startsWith('~\\')) return path.join(os.homedir(), value.slice(2));
+  return value;
 }
 
 /**
@@ -79,6 +88,15 @@ export function readSetup(home) {
   if (!value.pack || typeof value.pack !== 'object' || Array.isArray(value.pack)) throw invalid('missing pack');
   if (typeof value.pack.name !== 'string' || typeof value.pack.version !== 'string' || !/^[a-f0-9]{64}$/.test(String(value.pack.digest ?? ''))) {
     throw invalid('pack must name, version, and digest the installed package');
+  }
+  if (value.profileMode !== undefined && !['dedicated', 'shared', 'legacy'].includes(value.profileMode)) {
+    throw invalid('profileMode must be dedicated, shared, or legacy');
+  }
+  if (value.workspaceConfined !== undefined && typeof value.workspaceConfined !== 'boolean') {
+    throw invalid('workspaceConfined must be a boolean');
+  }
+  if (value.dshArgs !== undefined && (!Array.isArray(value.dshArgs) || value.dshArgs.some((arg) => typeof arg !== 'string'))) {
+    throw invalid('dshArgs must be an array of strings');
   }
   return value;
 }
