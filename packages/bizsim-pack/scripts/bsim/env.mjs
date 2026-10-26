@@ -43,6 +43,10 @@ export function isGlobalHome(home) {
 }
 
 export function profileDir(home, profile = DEFAULT_PROFILE) {
+  if (typeof profile !== 'string' || profile === '' || profile === '.' || profile === '..'
+    || profile.includes('/') || profile.includes('\\') || profile === 'node_modules') {
+    throw new Error(`invalid profile name: ${JSON.stringify(profile)}`);
+  }
   return path.join(home, 'profiles', profile);
 }
 
@@ -57,7 +61,26 @@ export function readJson(file) {
 export function readSetup(home) {
   const file = setupPath(home);
   if (!fs.existsSync(file)) return null;
-  return readJson(file);
+  const invalid = (detail) => new Error(`invalid setup.json at ${file}: ${detail}`);
+  let value;
+  try {
+    value = readJson(file);
+  } catch (error) {
+    throw invalid(error.message);
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid('expected an object');
+  if (value.schema !== 1) throw invalid(`unsupported schema ${JSON.stringify(value.schema)}`);
+  for (const key of ['home', 'profile', 'casesRoot', 'workspaceDocuments', 'binDir', 'installSpec']) {
+    if (typeof value[key] !== 'string' || value[key].trim() === '') throw invalid(`missing ${key}`);
+  }
+  if (!Number.isInteger(value.port) || value.port < 1 || value.port > 65535) {
+    throw invalid('port must be an integer between 1 and 65535');
+  }
+  if (!value.pack || typeof value.pack !== 'object' || Array.isArray(value.pack)) throw invalid('missing pack');
+  if (typeof value.pack.name !== 'string' || typeof value.pack.version !== 'string' || !/^[a-f0-9]{64}$/.test(String(value.pack.digest ?? ''))) {
+    throw invalid('pack must name, version, and digest the installed package');
+  }
+  return value;
 }
 
 export function profileManifest(home, profile = DEFAULT_PROFILE) {

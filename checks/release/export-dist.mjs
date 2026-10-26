@@ -169,6 +169,8 @@ dsh plugin --profile bizsim remove ${manifest.name}
 | 首次安装/离线失败 | 先联网跑一次，或设置带缓存的 \`COREPACK_HOME\` |
 | 移动 home 后 doctor 报 workspace-documents | 重新跑 \`setup\`；\`setup.json\` 记录绝对路径 |
 | \`WARN setup-pack\` | \`setup.json\` 记录与已安装 pack 不同；重跑 \`bsim setup --from-tarball\` |
+| \`invalid setup.json\` | 修正/删除 \`$DSH_HOME/bizsim/setup.json\`，或重跑 \`bsim setup\` |
+| \`home ... is not a directory\` | \`--home\`/\`--data\` 指向了文件；换一个目录 |
 | 3132 被占用 | \`doctor --port <空闲>\` / \`dsh --port <空闲>\` |
 
 ---

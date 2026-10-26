@@ -164,3 +164,13 @@ test('digest prints the current Basis digest without writing state', () => {
   assert.match(result.stdout, /^[a-f0-9]{64}\n$/);
   assert.equal(fs.readFileSync(path.join(a, 'state.json'), 'utf8'), before);
 });
+
+test('index refuses to overwrite a non-derived INDEX.md', () => {
+  const directory = root();
+  const file = path.join(directory, 'INDEX.md');
+  fs.writeFileSync(file, 'user data\n');
+  const result = bsim(['index', directory]);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /refusing to overwrite/);
+  assert.equal(fs.readFileSync(file, 'utf8'), 'user data\n');
+});

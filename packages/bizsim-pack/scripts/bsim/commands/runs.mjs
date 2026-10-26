@@ -109,8 +109,16 @@ export const index = {
       }),
       '',
     ];
-    fs.mkdirSync(runsRoot, { recursive: true });
     const file = path.join(runsRoot, 'INDEX.md');
+    if (fs.existsSync(file)) {
+      const stat = fs.lstatSync(file);
+      if (!stat.isFile()) throw new Error(`refusing to overwrite ${file}: not a regular file`);
+      const current = fs.readFileSync(file, 'utf8');
+      if (!current.startsWith('# Cases (derived)\n')) {
+        throw new Error(`refusing to overwrite ${file}: not a generated case index; move it or choose another root`);
+      }
+    }
+    fs.mkdirSync(runsRoot, { recursive: true });
     fs.writeFileSync(file, lines.join('\n'), 'utf8');
     process.stdout.write(`wrote ${file} (${rows.length} case(s))\n`);
     return 0;

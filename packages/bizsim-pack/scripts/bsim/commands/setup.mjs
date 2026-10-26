@@ -24,6 +24,17 @@ function numberFlag(flags, name, fallback) {
   return value;
 }
 
+function ensureDirectory(dir, label) {
+  let stat = null;
+  try {
+    stat = fs.statSync(dir);
+  } catch {
+    // Missing is fine; mkdir below creates it.
+  }
+  if (stat && !stat.isDirectory()) throw new Error(`${label} ${dir} exists but is not a directory`);
+  fs.mkdirSync(dir, { recursive: true });
+}
+
 
 function documentsDirectoryOf(patch) {
   const match = patch.match(/^\s*documentsDirectory:\s*(.+?)\s*$/m);
@@ -85,8 +96,8 @@ export const setup = {
     const version = dshVersion(invocation);
     if (!version) throw new Error('dsh not found; install DSH or pass --dsh <path> (or set DSH_BIN)');
 
-    fs.mkdirSync(home, { recursive: true });
-    fs.mkdirSync(data, { recursive: true });
+    ensureDirectory(home, 'home');
+    ensureDirectory(data, 'case root');
     const env = { ...process.env, DSH_HOME: home, BSIM_CASES: data };
     ensureWebProfile(invocation, home, profile, env);
     const spec = tarball ? `file:${tarball}` : flags.link === true ? `link:${pack.root}` : `file:${pack.root}`;

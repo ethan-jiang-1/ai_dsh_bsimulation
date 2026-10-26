@@ -18,11 +18,12 @@ version.
 
 ## Current state
 
+- The working tree is `0.1.2` (release candidate, untagged) with deployment
+  metadata/path hardening and the case-index overwrite guard. Both package files
+  agree on `0.1.2`; tag/cut when approved.
 - Tag `0.1.1` is the current annotated release. Tag `0.1.0` is **defective**:
   it predates the distribution artifact (`bin`, `LICENSE`, icon/locale exports).
   Installing from that tag produces no `bsim` command. Do not use it.
-- Both package files agree on `0.1.1`; the release-build brand-slot, setup
-  path-guard, canonical pack-identity, and setup-record fixes are in this tree.
 - The pack is source-mode and private. npm publication is still a separate
   decision; the tarball is the release artifact.
 - The manifest declares `engines.dsh: ">=0.2.1-rc.2 <0.3.0"`, `license`,

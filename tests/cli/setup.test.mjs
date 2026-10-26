@@ -248,3 +248,59 @@ test('setup --from-tarball refuses a missing file and --link', () => {
   assert.equal(conflict.status, 2);
   assert.match(conflict.stderr, /cannot be combined/);
 });
+
+test('doctor rejects corrupt or incomplete setup.json with a named error', () => {
+  const { root, dsh } = temp();
+  const home = path.join(root, 'home');
+  assert.equal(bsim(['setup', '--home', home, '--dsh', dsh]).status, 0);
+  const file = path.join(home, 'bizsim/setup.json');
+  const valid = JSON.parse(fs.readFileSync(file, 'utf8'));
+
+  fs.writeFileSync(file, '{ not json\n');
+  const corrupt = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
+  assert.equal(corrupt.status, 2);
+  assert.match(corrupt.stderr, /invalid setup\.json/);
+
+  const missing = { ...valid };
+  delete missing.casesRoot;
+  fs.writeFileSync(file, `${JSON.stringify(missing)}\n`);
+  const incomplete = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
+  assert.equal(incomplete.status, 2);
+  assert.match(incomplete.stderr, /casesRoot/);
+
+  fs.writeFileSync(file, `${JSON.stringify({ ...valid, port: 'abc' })}\n`);
+  const port = bsim(['doctor', '--home', home, '--dsh', dsh]);
+  assert.equal(port.status, 2);
+  assert.match(port.stderr, /port/);
+
+  fs.writeFileSync(file, '{}\n');
+  const empty = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
+  assert.equal(empty.status, 2);
+  assert.match(empty.stderr, /schema/);
+});
+
+test('setup rejects a home or case root that is a file', () => {
+  const { root, dsh } = temp();
+  const homeFile = path.join(root, 'home-file');
+  fs.writeFileSync(homeFile, 'not a directory\n');
+  const home = bsim(['setup', '--home', homeFile, '--dsh', dsh]);
+  assert.equal(home.status, 2);
+  assert.match(home.stderr, /not a directory/);
+
+  const dataFile = path.join(root, 'data-file');
+  fs.writeFileSync(dataFile, 'not a directory\n');
+  const data = bsim(['setup', '--home', path.join(root, 'home'), '--data', dataFile, '--dsh', dsh]);
+  assert.equal(data.status, 2);
+  assert.match(data.stderr, /not a directory/);
+});
+
+test('setup and doctor reject an invalid profile name before touching DSH', () => {
+  const { root, dsh } = temp();
+  const home = path.join(root, 'home');
+  const setup = bsim(['setup', '--profile', '../escape', '--home', home, '--dsh', dsh]);
+  assert.equal(setup.status, 2);
+  assert.match(setup.stderr, /invalid profile name/);
+  const doctor = bsim(['doctor', '--profile', '../escape', '--home', home, '--dsh', dsh, '--no-port']);
+  assert.equal(doctor.status, 2);
+  assert.match(doctor.stderr, /invalid profile name/);
+});
