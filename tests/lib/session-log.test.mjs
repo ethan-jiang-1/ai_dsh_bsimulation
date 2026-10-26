@@ -114,3 +114,24 @@ test('sessionTimeline includes prompts, tool arguments, and present records', ()
   assert.equal(summary.lastTurnOutcome, 'failed');
   assert.equal(summary.turnEnded, false);
 });
+
+test('a reasoning block is not mistaken for the visible assistant answer', () => {
+  const file = tempFile('session.v4.jsonl');
+  const events = [
+    {
+      type: 'assistant/message',
+      data: {
+        message: {
+          content: [
+            { type: 'reasoning', text: 'The user asked for a token; I should answer exactly.' },
+            { type: 'text', text: 'BIZSIM-VISIBLE-OK' },
+          ],
+        },
+      },
+    },
+  ];
+  fs.writeFileSync(file, `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+  const summary = summarizeSessionLog(file);
+  assert.equal(summary.lastAssistant, 'BIZSIM-VISIBLE-OK');
+  assert.equal(summary.assistantText, 'BIZSIM-VISIBLE-OK');
+});

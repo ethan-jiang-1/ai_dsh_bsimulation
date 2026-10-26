@@ -182,6 +182,12 @@ dsh plugin --profile bizsim remove ${manifest.name}
 会报 \`WARN setup-pack\`；同版本但不同 digest 会报 \`FAIL setup-pack-digest\`。
 要更新部署记录，重跑 \`bsim setup --from-tarball <新 tarball>\`。
 
+**0.1.2 → 0.1.5 升级注意**：默认 preset 和中文 locale 已从 bundle 移到 dedicated
+setup。从 0.1.2 的 dedicated profile 直接 \`dsh plugin add\` 会暂时回到
+\`standard\`/无 locale；\`bsim doctor\` 会报 \`WARN profile-defaults\`。重跑
+\`bsim setup --from-tarball <0.1.5 tgz> --profile-mode dedicated\`（旧 setup
+记录也会被识别为 dedicated）即可恢复。
+
 ## 六、故障排查
 
 | 现象 | 处理 |
@@ -197,6 +203,7 @@ dsh plugin --profile bizsim remove ${manifest.name}
 | \`FAIL setup-home\` | home 被移动/复制；重跑 \`bsim setup\`，不要只搬目录 |
 | \`FAIL setup-pack-digest\` | 安装包内容与 setup 记录不同；重装记录的 tarball 或重跑 setup |
 | \`FAIL cases-root\` | case root 缺失/是文件/在 profile 等受保护目录；换独立目录并重跑 setup |
+| \`WARN profile-defaults\` | 0.1.2 dedicated profile 升级后默认/locale 尚未迁移；重跑 \`bsim setup --profile-mode dedicated\` |
 | 首次安装/离线失败 | 先联网跑一次，或设置带缓存的 \`COREPACK_HOME\` |
 | 移动 home 后 doctor 报 workspace-documents | 重新跑 \`setup\`；\`setup.json\` 记录绝对路径 |
 | \`WARN setup-pack\` | \`setup.json\` 记录与已安装 pack 不同；重跑 \`bsim setup --from-tarball\` |

@@ -70,6 +70,29 @@ Five independent faces. **A green face never compensates for a red one. A keyles
   was executed on 2026-10-26; its carried-Basis caveat is in the T-004 section.
 
 
+## npm DSH page/model observations (2026-10-27)
+
+- **Host**: installed npm `dsh 0.2.1-rc.3` (not the vendored source launcher),
+  Chrome headless, `probes/e2e/session.mjs --dsh-bin ... --no-overlays`.
+- **Dedicated profile**: `bsim setup` from the 0.1.5 tarball; the real page
+  mounted `BizSim Lead`, completed a turn, and the session log's cwd exactly
+  matched the case; 1 turn, 0 tool errors.
+- **Case read**: a second turn called `read CURRENT.md`, got a successful tool
+  result, and answered `BIZSIM-CASE-OK`; this proves the page/model path, not
+  business quality.
+- **Shared profile**: a user-authored `locale: en` / `default: lead` /
+  `workspace-controller` profile installed in shared mode kept those rows and
+  completed a Lead turn in the same case.
+- **Reinstall**: uninstall/reinstall kept the case and a subsequent turn
+  completed.
+- **Upgrade**: a 0.1.2 → 0.1.3 experiment showed a direct profile package upgrade moves
+  the bundle defaults away; `doctor` reports `WARN profile-defaults`; rerunning
+  `bsim setup` (legacy record auto-detected as dedicated) restores `lead`/`zh`,
+  after which a page turn completes. The final 0.1.5 artifact keeps the same
+  legacy setup detection. The old case remains read-only on mismatch.
+- **Evidence**: [npm DSH page turns](../_backlog/research/evidence/2026-10-27-npm-dsh-page-turns.md);
+  screenshots and session logs are local under `runtime/`, not tracked.
+
 ## Four inequalities
 
 **mounts ≠ behaves ≠ installs ≠ approved.** Each is observed separately.

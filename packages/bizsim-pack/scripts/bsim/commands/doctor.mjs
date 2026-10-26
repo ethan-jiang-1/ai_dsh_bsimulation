@@ -145,6 +145,15 @@ export const doctor = {
     add('pack-bin', isFile(bin), bin);
 
     const patch = patchText(home, profile);
+    const setupOwned = Boolean(setup) && (setup.profileMode === 'dedicated'
+      || setup.workspaceConfined === true || setup.profileMode === undefined);
+    if (setupOwned) {
+      const hasLead = /^- id: agent-preset-registry\s*$[\s\S]*?^\s+default:\s*lead\s*$/m.test(patch);
+      const hasZh = /^- id: locale\s*$[\s\S]*?^\s+preference:\s*zh\s*$/m.test(patch);
+      add('profile-defaults', hasLead && hasZh, hasLead && hasZh
+        ? 'dedicated defaults present'
+        : 'dedicated profile has no lead/zh defaults; rerun bsim setup --profile-mode dedicated', 'warning');
+    }
     const workspaceRow = findBlockRow(patch, 'workspace-controller');
     const workspaceDocuments = setup?.workspaceDocuments ?? path.join(home, 'workspace-documents');
     const workspaceIsDir = isDirectory(workspaceDocuments);

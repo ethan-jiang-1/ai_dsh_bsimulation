@@ -7,6 +7,7 @@
  *       [--prompt "…"] [--expect BIZSIM-E2E-OK] [--preset-id lead]
  *       [--workspace runs/<slug>] [--timeout-ms 180000]
  *       [--out runtime/e2e/turn.png] [--dsh-home <path>]
+ *       [--dsh-bin <installed dsh>] [--no-overlays] [--chrome-profile <dir>]
  *
  * Artifacts always land next to --out: the JSON report as report.json, the
  * success screenshot at --out, and a failure screenshot as <out>.failed.png
@@ -52,7 +53,12 @@ const workspace = flag('--workspace', null);
 const timeoutMs = Number(flag('--timeout-ms', '180000'));
 const out = path.resolve(flag('--out', 'runtime/e2e/turn.png'));
 const chromeBin = flag('--chrome', defaultChrome());
+const chromeProfile = path.resolve(flag('--chrome-profile', 'runtime/e2e/chrome'));
 const profile = flag('--profile', 'bizsim');
+// An installed (e.g. npm) dsh lets the probe exercise the release build rather
+// than the vendored source launcher. --no-overlays drops the dev-only patches.
+const dshBin = flag('--dsh-bin', null);
+const overlays = !process.argv.includes('--no-overlays');
 // The repo rule is that dev work never writes the global home. Default to the
 // in-repo home and ignore an inherited DSH_HOME unless it is passed explicitly.
 const explicitHome = flag('--dsh-home', null);
@@ -68,7 +74,7 @@ if (path.resolve(dshHome) === path.resolve(os.homedir(), '.dsh')) {
 // Preflight note: the openrouter overlay is a fallback; the primary provider
 // may carry its own credentials, so an unset key does not doom the run (a real
 // e2e turn completed with the key unset on 2026-10-22). Warn, do not block.
-if (!process.env.OPENROUTER_API_KEY) {
+if (overlays && !process.env.OPENROUTER_API_KEY) {
   process.stderr.write('e2e: OPENROUTER_API_KEY is unset; the openrouter fallback is unavailable and the turn depends on the primary provider\n');
 }
 
@@ -157,11 +163,11 @@ async function waitForServer(child) {
   while (Date.now() < deadline) {
     const match = output.match(/http:\/\/127\.0\.0\.1:(\d+)\/\?token=([A-Za-z0-9_-]+)/);
     if (match) return { url: match[0], token: match[2] };
-    if (child.spawnError) throw new Error(`dev server failed to start: ${child.spawnError.message}`);
-    if (child.exitCode !== null) throw new Error(`dev server exited (${child.exitCode}): ${output.slice(-500)}`);
+    if (child.spawnError) throw new Error(`DSH server failed to start: ${child.spawnError.message}`);
+    if (child.exitCode !== null) throw new Error(`DSH server exited (${child.exitCode}): ${output.slice(-500)}`);
     await sleep(400);
   }
-  throw new Error(`dev server printed no token URL: ${output.slice(-800)}`);
+  throw new Error(`DSH server printed no token URL: ${output.slice(-800)}`);
 }
 
 async function waitForCdp() {
@@ -208,7 +214,7 @@ async function connect() {
   return { ws, send, evaluate, exceptions };
 }
 
-const report = { ok: false, startedAt: new Date().toISOString(), finishedAt: null, argv: process.argv.slice(2), dshHome, url: null, preset: null, presetId, workspace: null, workspaceArg: workspace, prompt, expected: expect, elapsedMs: null, answer: null, turnState: null, consoleErrors: [], screenshot: null, failureScreenshot: null, failureReport: null, session: null, sessionPreset: null, provenance: null, error: null };
+const report = { ok: false, startedAt: new Date().toISOString(), finishedAt: null, argv: process.argv.slice(2), dshHome, dshBin: dshBin ? path.resolve(dshBin) : null, overlays, chromeProfile, url: null, preset: null, presetId, workspace: null, workspaceArg: workspace, prompt, expected: expect, elapsedMs: null, answer: null, turnState: null, consoleErrors: [], screenshot: null, failureScreenshot: null, failureReport: null, session: null, sessionPreset: null, provenance: null, error: null };
 
 let server = null;
 let chrome = null;
@@ -219,21 +225,22 @@ try {
   if (!(await portFree(port))) throw new Error(`port ${port} is in use; pass --port <free port>`);
   if (!(await portFree(cdpPort))) throw new Error(`CDP port ${cdpPort} is in use; pass --cdp-port <free port>`);
 
-  log(`starting dev GUI on ${port} (DSH_HOME=${dshHome})`);
-  server = spawnGroup(process.execPath, [
-    '--import', 'tsx/esm', 'vendor/dsh/apps/cli/src/bin.ts',
+  log(`starting DSH GUI on ${port} (DSH_HOME=${dshHome}${dshBin ? `, dsh=${path.resolve(dshBin)}` : ', source launcher'})`);
+  const launchArgs = [
     '--profile', profile,
-    '--patch', 'dev/overlays/dev-fullaccess.yml',
-    '--patch', 'dev/overlays/dev-openrouter.yml',
+    ...(overlays ? ['--patch', 'dev/overlays/dev-fullaccess.yml', '--patch', 'dev/overlays/dev-openrouter.yml'] : []),
     '--port', String(port), '--no-open',
-  ], { cwd: ROOT, env: { ...process.env, DSH_HOME: dshHome } });
+  ];
+  server = dshBin
+    ? spawnGroup(path.resolve(dshBin), launchArgs, { cwd: ROOT, env: { ...process.env, DSH_HOME: dshHome } })
+    : spawnGroup(process.execPath, ['--import', 'tsx/esm', 'vendor/dsh/apps/cli/src/bin.ts', ...launchArgs], { cwd: ROOT, env: { ...process.env, DSH_HOME: dshHome } });
   const { url } = await waitForServer(server);
   report.url = url.replace(/token=[^&]+/, 'token=***');
 
   log('starting headless Chrome');
   chrome = spawnGroup(chromeBin, [
     '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-crash-reporter',
-    `--user-data-dir=${path.join(ROOT, 'runtime/e2e/chrome')}`,
+    `--user-data-dir=${chromeProfile}`,
     `--remote-debugging-port=${cdpPort}`, 'about:blank',
   ], { cwd: ROOT });
   await waitForCdp();
@@ -290,13 +297,16 @@ try {
   let failureText = null;
   for (;;) {
     attempt += 1;
-    await evaluate(`document.querySelector('[contenteditable="true"][data-composer-input]').focus()`);
+    await evaluate(`(() => { const el = document.querySelector('[contenteditable="true"][data-composer-input]'); el.click(); el.focus(); })()`);
     await send('Input.insertText', { text: prompt });
     await sleep(300);
+    const composerText = await evaluate(`document.querySelector('[contenteditable="true"][data-composer-input]').innerText`);
     const enabled = await evaluate(`!document.querySelector('button[aria-label="发送消息"], button[aria-label="Send message"]').disabled`);
     if (!enabled) {
       const buttons = await evaluate(`[...document.querySelectorAll('button')].map((item) => ({ label: item.getAttribute('aria-label'), disabled: item.disabled, ariaDisabled: item.getAttribute('aria-disabled'), text: (item.innerText || '').trim().slice(0, 40) })).filter((item) => item.label || item.text)`);
-      throw new Error(`send button stayed disabled after typing: ${JSON.stringify(buttons)}`);
+      const modal = await evaluate(`(() => { const b=[...document.querySelectorAll('button')].find((x)=>/^(继续|Continue)$/.test((x.innerText||'').trim())); if(!b) return null; const root=b.closest('[role=dialog],dialog,section,div'); return { button:b.outerHTML, parent:root?root.outerHTML:null, body:document.body.innerText.slice(0,2000) }; })()`);
+      fs.writeFileSync(path.join(path.dirname(out), 'modal-debug.json'), JSON.stringify({ buttons, modal }, null, 2));
+      throw new Error(`send button stayed disabled after typing (composer=${JSON.stringify(composerText)}): ${JSON.stringify(buttons).slice(0, 2000)}`);
     }
     const usageBefore = usageCount(await evaluate(`document.body.innerText`));
     sentAt = Date.now();

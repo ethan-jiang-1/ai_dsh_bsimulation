@@ -71,8 +71,8 @@ test('a session id cannot escape the sessions root', () => {
     iteration: 0, bp_sha256: 'a'.repeat(64), basis_digest: null, active_decision: null,
     active_candidate: null, session_id: '../../../outside',
     created_at: new Date().toISOString(), updated_at: new Date().toISOString(), revision: 0,
-    run_schema_version: 10, created_with: 'dsh-bizsim-pack@0.1.3',
-    agent_pack: { name: 'dsh-bizsim-pack', version: '0.1.3', digest: 'b'.repeat(64) },
+    run_schema_version: 10, created_with: 'dsh-bizsim-pack@0.1.5',
+    agent_pack: { name: 'dsh-bizsim-pack', version: '0.1.5', digest: 'b'.repeat(64) },
   };
   assert.throws(() => validateState(state), /session_id must be a session-/);
 });

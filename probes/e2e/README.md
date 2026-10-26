@@ -15,7 +15,12 @@ Chrome against a fresh CDP port, types into the composer, sends, and waits for a
 expected answer; the prompt echo alone does not count).
 
 Flags: `--port`, `--cdp-port`, `--prompt`, `--expect`, `--preset-id`,
-`--workspace`, `--timeout-ms`, `--out`, `--chrome`, `--profile`, `--dsh-home`.
+`--workspace`, `--timeout-ms`, `--out`, `--chrome`, `--chrome-profile`,
+`--profile`, `--dsh-home`, `--dsh-bin`, `--no-overlays`.
+
+Use `--dsh-bin "$(command -v dsh)" --no-overlays` to exercise an installed
+npm DSH release instead of the vendored source launcher. `--chrome-profile`
+keeps browser state (and the remembered workspace) out of another run.
 Pass `--workspace /abs/case` when the claim is about a specific run; the probe
 **asserts** that the session cwd matches it, but it does not select the
 workspace. A fresh profile opens DSH's default workspace; use the page's

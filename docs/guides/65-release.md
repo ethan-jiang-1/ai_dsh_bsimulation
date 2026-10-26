@@ -18,10 +18,14 @@ version.
 
 ## Current state
 
-- The working tree is `0.1.3` (release candidate, untagged) with deployment
-  metadata/path hardening, private setup/index modes, a Windows run-local
-  resolver, and the case-index overwrite guard. Both package files agree on
-  `0.1.3`; tag/cut when approved.
+- The working tree is `0.1.5` (release candidate, untagged) with deployment
+  metadata/path hardening, dedicated/shared profile coexistence, a tracked
+  release-artifact gate, and a Windows run-local resolver (best-effort/not
+  gated). Both package files agree on `0.1.5`; tag/cut when approved.
+- Upgrade note: 0.1.5 moves the default preset and Chinese locale from the
+  bundle into dedicated setup. A 0.1.2 dedicated profile upgraded with
+  `dsh plugin add` needs `bsim setup --profile-mode dedicated` to restore them;
+  doctor reports `WARN profile-defaults` until then.
 - Tag `0.1.1` is the current annotated release. Tag `0.1.0` is **defective**:
   it predates the distribution artifact (`bin`, `LICENSE`, icon/locale exports).
   Installing from that tag produces no `bsim` command. Do not use it.

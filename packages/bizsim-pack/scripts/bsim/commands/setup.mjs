@@ -113,7 +113,7 @@ function ensureWebProfile(invocation, home, profile, env) {
   return { created: false, manifest };
 }
 
-function detectProfileMode({ requested, existingSetup, manifest, patch }) {
+function detectProfileMode({ requested, existingSetup, profile, manifest, patch }) {
   if (requested !== 'auto') return requested;
   if (existingSetup?.profileMode === 'dedicated' || existingSetup?.profileMode === 'shared') {
     return existingSetup.profileMode;
@@ -123,6 +123,13 @@ function detectProfileMode({ requested, existingSetup, manifest, patch }) {
     '@deepseek-ai/dsh-web-app',
     'dsh-bizsim-pack',
   ].includes(name));
+  // A 0.1.2 setup record has no profileMode but owns the workspace row. Treat
+  // that profile as dedicated so rerunning setup can restore the defaults that
+  // moved out of the bundle in 0.1.3.
+  if (!existingSetup?.profileMode && existingSetup?.profile === profile
+    && bundles.length === 0 && hasBlockRow(patch, 'workspace-controller')) {
+    return 'dedicated';
+  }
   return bundles.length === 0 && !hasPatchContent(patch) ? 'dedicated' : 'shared';
 }
 
@@ -267,6 +274,7 @@ export const setup = {
     const mode = detectProfileMode({
       requested: requestedMode,
       existingSetup: existingSetup(home),
+      profile,
       manifest,
       patch: patchBefore,
     });

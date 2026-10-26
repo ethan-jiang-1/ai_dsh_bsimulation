@@ -91,6 +91,10 @@ directory; `BSIM_CASES` is only the default root for `bsim list`/`index`.
   confinement. Shared setup intentionally leaves existing defaults and host
   tools alone; choose the BizSim Lead preset explicitly and use
   `--confine-workspace` if you want the home workspace rule.
+- **0.1.2 → 0.1.3 upgrade.** The dedicated defaults moved from the bundle to
+  setup. After a direct `dsh plugin add`, rerun
+  `bsim setup --profile-mode dedicated`; doctor reports `WARN profile-defaults`
+  until then. Old setup records are auto-detected as dedicated on rerun.
 - **No provider credentials in the pack.** Configure the model/provider through
   DSH settings or the environment as usual.
 - **No `--patch` direct start.** Preset skill roots and bundle rows assume an

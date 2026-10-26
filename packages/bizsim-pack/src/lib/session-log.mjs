@@ -131,7 +131,13 @@ export function readSessionHeader(logPath) {
 function contentText(value, depth = 0) {
   if (depth > 5 || value === null || value === undefined) return '';
   if (typeof value === 'string') return value;
-  if (Array.isArray(value)) return value.map((item) => contentText(item, depth + 1)).join(' ');
+  if (Array.isArray(value)) {
+    const visible = value
+      .filter((item) => item && typeof item === 'object' && item.type === 'text' && typeof item.text === 'string')
+      .map((item) => item.text);
+    if (visible.length > 0) return visible.join(' ');
+    return value.map((item) => contentText(item, depth + 1)).join(' ');
+  }
   if (typeof value === 'object') {
     if (typeof value.text === 'string') return value.text;
     if (value.content !== undefined) return contentText(value.content, depth + 1);

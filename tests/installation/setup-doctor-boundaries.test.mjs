@@ -163,3 +163,29 @@ test('a blank home resolves to the global default and a profile case root is ref
   assert.equal(inside.status, 2);
   assert.match(inside.stderr, /inside the target profile/);
 });
+
+test('a legacy setup-owned profile is re-detected as dedicated and restores defaults', () => {
+  const { root, dsh } = temp();
+  const home = path.join(root, 'home');
+  assert.equal(runSetup(root, dsh).status, 0);
+  const patchFile = path.join(home, 'profiles/bizsim/cordis.patch.yml');
+  const setupFile = path.join(home, 'bizsim/setup.json');
+  const record = JSON.parse(fs.readFileSync(setupFile, 'utf8'));
+  delete record.profileMode;
+  delete record.workspaceConfined;
+  fs.writeFileSync(setupFile, `${JSON.stringify(record, null, 2)}\n`);
+  fs.writeFileSync(patchFile, fs.readFileSync(patchFile, 'utf8')
+    .replace(/\n- id: agent-preset-registry\n(?:  .*\n)*/m, '\n')
+    .replace(/\n- id: locale\n(?:  .*\n)*/m, '\n'));
+  const warning = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--dsh', dsh, '--no-port']);
+  assert.equal(warning.status, 0, warning.stdout + warning.stderr);
+  assert.match(warning.stdout, /WARN profile-defaults/);
+
+  const again = runSetup(root, dsh, ['--json']);
+  assert.equal(again.status, 0, again.stderr);
+  const restored = JSON.parse(fs.readFileSync(setupFile, 'utf8'));
+  assert.equal(restored.profileMode, 'dedicated');
+  const patch = fs.readFileSync(patchFile, 'utf8');
+  assert.match(patch, /default: lead/);
+  assert.match(patch, /preference: zh/);
+});
