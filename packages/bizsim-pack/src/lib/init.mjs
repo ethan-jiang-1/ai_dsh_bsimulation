@@ -24,7 +24,7 @@ if [ -n "\${BSIM_PACK:-}" ]; then
 fi
 if command -v bsim >/dev/null 2>&1; then exec bsim "\$@"; fi
 here=\$(CDPATH= cd "\$(dirname "\$0")" && pwd)
-pack=\$(CDPATH= cd "\$here/../.." 2>/dev/null && pwd)/packages/bizsim-pack
+pack=\$(CDPATH= cd "\$here/../../.." 2>/dev/null && pwd)/packages/bizsim-pack
 if [ -f "\$pack/scripts/bsim/cli.mjs" ]; then exec node "\$pack/scripts/bsim/cli.mjs" "\$@"; fi
 echo "bsim: no pack found; set BSIM_PACK to the dsh-bizsim-pack directory or put bsim on PATH" >&2
 exit 127

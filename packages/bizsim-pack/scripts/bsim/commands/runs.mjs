@@ -119,7 +119,8 @@ export const index = {
       }
     }
     fs.mkdirSync(runsRoot, { recursive: true });
-    fs.writeFileSync(file, lines.join('\n'), 'utf8');
+    fs.writeFileSync(file, lines.join('\n'), { encoding: 'utf8', mode: 0o600 });
+    fs.chmodSync(file, 0o600);
     process.stdout.write(`wrote ${file} (${rows.length} case(s))\n`);
     return 0;
   },

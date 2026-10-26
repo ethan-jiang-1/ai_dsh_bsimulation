@@ -19,8 +19,9 @@ version.
 ## Current state
 
 - The working tree is `0.1.2` (release candidate, untagged) with deployment
-  metadata/path hardening and the case-index overwrite guard. Both package files
-  agree on `0.1.2`; tag/cut when approved.
+  metadata/path hardening, private setup/index modes, a Windows run-local
+  resolver, and the case-index overwrite guard. Both package files agree on
+  `0.1.2`; tag/cut when approved.
 - Tag `0.1.1` is the current annotated release. Tag `0.1.0` is **defective**:
   it predates the distribution artifact (`bin`, `LICENSE`, icon/locale exports).
   Installing from that tag produces no `bsim` command. Do not use it.
@@ -38,8 +39,8 @@ version.
 
 1. Pick the number (semver; the pack is the publish unit).
 2. Bump **both** `package.json` versions to the same string in one commit.
-3. Run `pnpm verify`, `pnpm test`, `pnpm run release:smoke`, and
-   `pnpm run release:upgrade-smoke`.
+3. Run `pnpm verify`, `pnpm test`, `pnpm run release:smoke`,
+   `pnpm run release:home-canary`, and `pnpm run release:upgrade-smoke`.
 4. Commit as `Release X.Y.Z`.
 5. Tag the release commit: `git tag -a X.Y.Z -m "BizSim on DSH X.Y.Z"`.
 6. **Before pushing**, verify the tag is an installable artifact, not just a

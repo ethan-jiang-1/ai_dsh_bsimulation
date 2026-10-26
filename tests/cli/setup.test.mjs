@@ -74,6 +74,12 @@ test('setup creates an isolated home, web profile, data root, and setup.json', (
   assert.match(patch, /id: workspace-controller/);
   assert.match(patch, /documentsDirectory: "[^"]*workspace-documents"/);
   assert.equal(fs.existsSync(path.join(home, 'workspace-documents')), true);
+  if (process.platform !== 'win32') {
+    assert.equal(fs.statSync(home).mode & 0o777, 0o700);
+    assert.equal(fs.statSync(data).mode & 0o777, 0o700);
+    assert.equal(fs.statSync(path.join(home, 'bizsim/setup.json')).mode & 0o777, 0o600);
+    assert.equal(fs.statSync(path.join(home, 'workspace-documents')).mode & 0o777, 0o700);
+  }
 });
 
 test('setup refuses the global home and a data root inside the pack', () => {

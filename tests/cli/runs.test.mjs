@@ -68,6 +68,9 @@ test('index is derived and never writes state', () => {
   assert.match(index, /Cases \(derived\)/);
   assert.match(index, /\| a \|/);
   assert.match(index, /\| b \|/);
+  if (process.platform !== 'win32') {
+    assert.equal(fs.statSync(path.join(directory, 'INDEX.md')).mode & 0o777, 0o600);
+  }
   assert.equal(fs.readFileSync(path.join(a, 'state.json'), 'utf8'), before);
 });
 

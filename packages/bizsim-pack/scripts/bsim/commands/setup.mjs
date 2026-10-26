@@ -24,7 +24,7 @@ function numberFlag(flags, name, fallback) {
   return value;
 }
 
-function ensureDirectory(dir, label) {
+function ensureDirectory(dir, label, mode = 0o700) {
   let stat = null;
   try {
     stat = fs.statSync(dir);
@@ -32,7 +32,10 @@ function ensureDirectory(dir, label) {
     // Missing is fine; mkdir below creates it.
   }
   if (stat && !stat.isDirectory()) throw new Error(`${label} ${dir} exists but is not a directory`);
-  fs.mkdirSync(dir, { recursive: true });
+  if (!stat) {
+    fs.mkdirSync(dir, { recursive: true, mode });
+    fs.chmodSync(dir, mode);
+  }
 }
 
 
@@ -46,7 +49,10 @@ function documentsDirectoryOf(patch) {
 /** Confine DSH's first-use workspace to this home, unless the user set a row. */
 function ensureWorkspaceDocuments(home, profile) {
   const docs = path.join(home, 'workspace-documents');
-  fs.mkdirSync(docs, { recursive: true });
+  if (!fs.existsSync(docs)) {
+    fs.mkdirSync(docs, { recursive: true, mode: 0o700 });
+    fs.chmodSync(docs, 0o700);
+  }
   const patchFile = path.join(profileDir(home, profile), 'cordis.patch.yml');
   let patch = fs.existsSync(patchFile) ? fs.readFileSync(patchFile, 'utf8') : '';
   if (/^- id:\s*workspace-controller\b/m.test(patch)) {
@@ -123,8 +129,12 @@ export const setup = {
       installedAt: new Date().toISOString(),
       allowGlobal: flags['allow-global'] === true,
     };
-    fs.mkdirSync(path.dirname(setupPath(home)), { recursive: true });
-    fs.writeFileSync(setupPath(home), `${JSON.stringify(record, null, 2)}\n`, 'utf8');
+    const setupDir = path.dirname(setupPath(home));
+    if (!fs.existsSync(setupDir)) fs.mkdirSync(setupDir, { recursive: true, mode: 0o700 });
+    fs.chmodSync(setupDir, 0o700);
+    const setupFile = setupPath(home);
+    fs.writeFileSync(setupFile, `${JSON.stringify(record, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+    fs.chmodSync(setupFile, 0o600);
 
     if (flags.json === true) {
       process.stdout.write(`${JSON.stringify(record, null, 2)}\n`);

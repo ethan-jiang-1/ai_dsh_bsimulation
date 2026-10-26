@@ -34,8 +34,8 @@ procedure. Do not infer the phase from the directory listing.
 - A v7 run keeps its copied manual; a drift warning is a snapshot warning, not
   a migration request.
 ## Commands
-`./bin/bsim` is the run-local CLI. It resolves `BSIM_PACK`, then `bsim` on
-`PATH`, then the repository copy. A moved case needs one of those. `bsim list`
+`./bin/bsim` is the run-local CLI: `BSIM_PACK`, then `bsim` on `PATH`, then the
+repository copy. Windows: `bin\bsim.cmd` (or `node bin/bsim.mjs`). `bsim list`
 defaults to `$BSIM_CASES` or `./runs`.
 ```sh
 ./bin/bsim status <this-dir>

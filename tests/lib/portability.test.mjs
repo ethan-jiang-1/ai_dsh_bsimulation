@@ -88,3 +88,29 @@ test('BSIM_CASES resolves the list root', async () => {
   assert.match(listed.stdout, /case-a/);
   assert.match(listed.stdout, /case-b/);
 });
+
+test('the run-local resolver finds the repo pack three levels up', { skip: process.platform === 'win32' }, async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-repo-fallback-'));
+  const runDir = path.join(root, 'runs', 'case');
+  fs.mkdirSync(path.join(root, 'packages'), { recursive: true });
+  fs.symlinkSync(PACK, path.join(root, 'packages', 'bizsim-pack'), 'dir');
+  const { initRun } = await import('../../packages/bizsim-pack/src/lib/init.mjs');
+  initRun({ runDir, bpPath: path.join(ROOT, 'tests/fixtures/bp/sample.md'), runType: 'quick_review' });
+  const cleanPath = `${path.dirname(process.execPath)}:/usr/bin:/bin`;
+  const env = { ...process.env, BSIM_PACK: '', PATH: cleanPath };
+  const shell = spawnSync('sh', [path.join(runDir, 'bin/bsim'), 'status', runDir], { encoding: 'utf8', env });
+  assert.equal(shell.status, 0, shell.stderr);
+  assert.match(shell.stdout, /"run_id": "case"/);
+  const node = spawnSync(process.execPath, [path.join(runDir, 'bin/bsim.mjs'), 'status', runDir], { encoding: 'utf8', env });
+  assert.equal(node.status, 0, node.stderr);
+  assert.match(node.stdout, /"run_id": "case"/);
+});
+
+test('a fresh case ships a Windows cmd shim and a Node resolver', () => {
+  const runDir = freshRun();
+  const cmd = fs.readFileSync(path.join(runDir, 'bin/bsim.cmd'), 'utf8');
+  const node = fs.readFileSync(path.join(runDir, 'bin/bsim.mjs'), 'utf8');
+  assert.match(cmd, /node "%~dp0bsim\.mjs" %\*/);
+  assert.match(node, /BSIM_PACK/);
+  assert.doesNotMatch(node, new RegExp(ROOT.replaceAll('/', '\\/')));
+});

@@ -26,6 +26,7 @@
     "release:tag-manifest": "node checks/release/tag-manifest.mjs",
     "release:tag-smoke": "node checks/release/tag-smoke.mjs",
     "release:upgrade-smoke": "node checks/release/upgrade-smoke.mjs",
+    "release:home-canary": "node checks/release/home-canary-smoke.mjs",
     "export-dist": "node checks/release/export-dist.mjs"
   },
   "devDependencies": {
