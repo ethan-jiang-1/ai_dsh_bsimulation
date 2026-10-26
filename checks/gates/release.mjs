@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { exists, git } from './lib.mjs';
+import { tagManifestProblems } from '../release/tag-manifest.mjs';
 
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const VERSION_TAG = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
@@ -112,6 +113,19 @@ export function checkRelease(root) {
   }
 
   const result = releaseViolations({ rootVersion, packVersion, tags });
+
+  // A version tag is a release carrier, not just a version string: only check
+  // the tag that matches the current version, so a known-bad historical tag
+  // such as 0.1.0 does not keep the working tree red forever.
+  const currentTag = tags.find((tag) => tag.name === String(packVersion));
+  if (currentTag) {
+    try {
+      const taggedManifest = JSON.parse(git(root, ['show', `${currentTag.name}:packages/bizsim-pack/package.json`]));
+      errors.push(...tagManifestProblems(taggedManifest, currentTag.name).map((problem) => `tag ${currentTag.name}: ${problem}`));
+    } catch (error) {
+      errors.push(`tag ${currentTag.name}: cannot read pack manifest: ${String(error.message).trim()}`);
+    }
+  }
 
   const manifest = (() => {
     try { return JSON.parse(fs.readFileSync(path.join(root, 'packages/bizsim-pack/package.json'), 'utf8')); }

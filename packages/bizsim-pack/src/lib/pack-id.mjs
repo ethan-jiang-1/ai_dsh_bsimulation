@@ -30,6 +30,10 @@ function collect(root, rel, out) {
  * The pack's identity as its consumers should see it: name, version, and a
  * digest of the agent/CLI surface. The digest excludes README, node_modules,
  * tarballs, and build output, so a case is not invalidated by a doc edit.
+ *
+ * `package.json` is hashed as canonical JSON, not raw bytes: pnpm rewrites its
+ * key order and trailing newline on install, and the identity must describe the
+ * semantic surface rather than the packager's formatting.
  */
 export function packIdentity(root = packRoot()) {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -40,10 +44,20 @@ export function packIdentity(root = packRoot()) {
   for (const rel of files) {
     hash.update(rel, 'utf8');
     hash.update('\0');
-    hash.update(fs.readFileSync(path.join(root, rel)));
+    if (rel === 'package.json') hash.update(canonicalJson(manifest));
+    else hash.update(fs.readFileSync(path.join(root, rel)));
     hash.update('\0');
   }
   return { name: manifest.name, version: manifest.version, digest: hash.digest('hex') };
+}
+
+/** Stable JSON: recursively sort object keys; arrays keep their order. */
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
 }
 
 function samePack(recorded, current) {

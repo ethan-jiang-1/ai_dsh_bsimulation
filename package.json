@@ -1,6 +1,6 @@
 {
   "name": "ai-dsh-bizsim",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "DSH-native BizSim plugin: BP -> Simulation Basis -> scenarios -> expert panel -> decision brief. Vendor source is a pinned DSH git submodule (gitlink mode 160000).",
@@ -23,6 +23,9 @@
     "bsim": "node packages/bizsim-pack/scripts/bsim/cli.mjs",
     "vendor:build": "bash dev/vendor-build.sh",
     "release:smoke": "node checks/release/profile-smoke.mjs",
+    "release:tag-manifest": "node checks/release/tag-manifest.mjs",
+    "release:tag-smoke": "node checks/release/tag-smoke.mjs",
+    "release:upgrade-smoke": "node checks/release/upgrade-smoke.mjs",
     "export-dist": "node checks/release/export-dist.mjs"
   },
   "devDependencies": {

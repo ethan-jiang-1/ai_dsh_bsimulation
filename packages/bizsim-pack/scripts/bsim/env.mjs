@@ -9,12 +9,37 @@ export const DEFAULT_PROFILE = 'bizsim';
 export const DEFAULT_PORT = 3132;
 
 export function resolveHome(flags = {}) {
-  const value = flags.home ?? process.env.BSIM_HOME ?? process.env.DSH_HOME ?? path.join(os.homedir(), '.dsh');
-  return path.resolve(String(value));
+  if (flags.home !== undefined && (typeof flags.home !== 'string' || flags.home.trim() === '')) {
+    throw new Error('missing --home <dir>');
+  }
+  const env = process.env.BSIM_HOME || process.env.DSH_HOME;
+  const value = flags.home ?? env ?? path.join(os.homedir(), '.dsh');
+  return path.resolve(value);
+}
+
+/**
+ * Resolve symlinks before path containment checks. macOS exposes `/tmp` as
+ * `/private/tmp`; comparing the two spellings without realpath lets a target
+ * "inside the pack" look outside it (and the reverse).
+ */
+function canonicalPath(value) {
+  let absolute = path.resolve(value);
+  const missing = [];
+  for (;;) {
+    try {
+      const real = fs.realpathSync.native(absolute);
+      return missing.length > 0 ? path.join(real, ...missing) : real;
+    } catch {
+      const parent = path.dirname(absolute);
+      if (parent === absolute) return path.resolve(value);
+      missing.unshift(path.basename(absolute));
+      absolute = parent;
+    }
+  }
 }
 
 export function isGlobalHome(home) {
-  return path.resolve(home) === path.resolve(os.homedir(), '.dsh');
+  return canonicalPath(home) === canonicalPath(path.join(os.homedir(), '.dsh'));
 }
 
 export function profileDir(home, profile = DEFAULT_PROFILE) {
@@ -75,7 +100,7 @@ export function dshVersion(invocation) {
 }
 
 export function inside(parent, child) {
-  const rel = path.relative(path.resolve(parent), path.resolve(child));
+  const rel = path.relative(canonicalPath(parent), canonicalPath(child));
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 

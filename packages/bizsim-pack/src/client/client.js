@@ -1389,12 +1389,12 @@ window.__ModuleLoader__.load({
       }, 'bizsim: surface styles');
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.brand.mark', function () {
-          return ctx.slots.register({ name: 'sidebar.brand.mark' }, BizSimMark);
+          return ctx.slots.register({ name: 'sidebar.brand.mark', priority: -1 }, BizSimMark);
         });
       }, 'bizsim: brand mark');
       ctx.effect(function () {
         return ctx.slots.inject('sidebar.brand.name', function () {
-          return ctx.slots.register({ name: 'sidebar.brand.name' }, BizSimName);
+          return ctx.slots.register({ name: 'sidebar.brand.name', priority: -1 }, BizSimName);
         });
       }, 'bizsim: brand name');
       ctx.effect(function () {

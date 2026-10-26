@@ -117,6 +117,14 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
     'sidebar.right.pane.tab.title',
     'conversation.view',
   ]);
+  // npm release hosts register their official brand at priority 0; a same-priority
+  // registration is rejected as a duplicate single slot. Shadow it explicitly.
+  assert.deepEqual(
+    registrations
+      .filter((entry) => entry.name === 'sidebar.brand.mark' || entry.name === 'sidebar.brand.name')
+      .map((entry) => entry.priority),
+    [-1, -1],
+  );
   assert.deepEqual(
     registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab').map((entry) => entry.key),
     ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process'],

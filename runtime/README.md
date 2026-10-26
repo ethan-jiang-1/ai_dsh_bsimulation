@@ -1,6 +1,23 @@
-# runtime — dev home (gitignored)
+# runtime — local dev home and scratch (gitignored)
 
-- `harness-home/` — `DSH_HOME` for this repo; sessions, credentials, profiles.
-- `smoke-workspace/` — smoke runs and the pnpm store.
+Everything here is local. Only this README is tracked.
+
+| Path | What | Keep? |
+|---|---|---|
+| `harness-home/` | `DSH_HOME` for this repo; profiles, sessions, credentials | keep |
+| `e2e/` | output of `probes/e2e/session.mjs` (`turn.png`, `report.json`); `e2e/chrome/` is the probe profile and is regenerated | disposable |
+| `evidence-local/` | local-only screenshots and moved originals cited by evidence notes | keep local |
+| `live-closeout-20261025/` | observed 2026-10-25 release closeout; `e2e.png` is cited by `docs/evaluation.md` | keep while cited |
+| `t004-20261026/` | current T-004 run bundle and `drive.mjs` | keep while active |
+| `scratch/` | one-off probe scripts, by month | delete when the task closes |
+| `sim-*/` | dated release simulation reports and logs | keep until the release decision |
+| `logs/` | dev Web server log and pid | disposable |
+| `smoke-workspace/` | smoke runs and the pnpm store | disposable |
 
 Never point `DSH_HOME` at `~/.dsh` while developing this pack.
+
+A cleanup is safe when no probe is running: delete `e2e/chrome/`, `logs/`, the
+current `scratch/` month, and any closeout run no note cites. Keep
+`harness-home/` and anything `evidence-local/` or a tracked note points at.
+History-rewrite clones and their backup bundles do not belong here once the
+rewrite has landed.

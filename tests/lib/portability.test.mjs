@@ -60,6 +60,22 @@ test('a moved case contains no creating-machine path', () => {
   }
 });
 
+test('a copied case with a non-ASCII path stays readable', () => {
+  const runDir = freshRun();
+  const moved = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-unicode-')), 'case-客户 2026');
+  fs.cpSync(runDir, moved, { recursive: true });
+  const status = spawnSync('sh', [path.join(moved, 'bin/bsim'), 'status', moved], {
+    encoding: 'utf8',
+    env: { ...process.env, BSIM_PACK: PACK },
+  });
+  assert.equal(status.status, 0, status.stderr);
+  assert.match(status.stdout, /"run_id": "run"/);
+  assert.match(status.stderr, /renamed/);
+  const list = bsim(['list', path.dirname(moved)], { BSIM_PACK: PACK });
+  assert.equal(list.status, 0, list.stderr);
+  assert.match(list.stdout, /case-客户 2026/);
+});
+
 test('BSIM_CASES resolves the list root', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cases-'));
   const first = path.join(root, 'case-a');

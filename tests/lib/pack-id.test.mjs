@@ -39,6 +39,20 @@ test('a skill or template change moves the digest, a README change does not', ()
   assert.equal(packIdentity(root).digest, afterLib);
 });
 
+test('package.json formatting and key order do not move the digest', () => {
+  const root = copyPack();
+  const before = packIdentity(root);
+  const file = path.join(root, 'package.json');
+  const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const reversed = Object.fromEntries(Object.keys(manifest).reverse().map((key) => [key, manifest[key]]));
+  fs.writeFileSync(file, JSON.stringify(reversed, null, 4));
+  assert.deepEqual(packIdentity(root), before, 'a packager rewrite must not change identity');
+
+  reversed.engines = { ...reversed.engines, dsh: '>=9.0.0' };
+  fs.writeFileSync(file, JSON.stringify(reversed));
+  assert.notEqual(packIdentity(root).digest, before.digest, 'a semantic package change must move identity');
+});
+
 test('compareAgentPack distinguishes match, mismatch, and unpinned', () => {
   const current = { name: 'dsh-bizsim-pack', version: '0.1.0', digest: 'a'.repeat(64) };
   assert.equal(compareAgentPack({ ...current }, current).status, 'match');

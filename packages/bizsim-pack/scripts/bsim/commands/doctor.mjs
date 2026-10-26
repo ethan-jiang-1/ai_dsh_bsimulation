@@ -75,6 +75,13 @@ export const doctor = {
       } else {
         add('pack-version', true, `matches this bsim (${current.version})`);
       }
+      if (setup?.pack) {
+        const recorded = `${setup.pack.name}@${setup.pack.version}`;
+        const same = setup.pack.name === 'dsh-bizsim-pack' && setup.pack.version === installedVersion;
+        add('setup-pack', same, same
+          ? `setup.json records ${recorded}`
+          : `setup.json records ${recorded}, installed ${installedVersion}; rerun bsim setup`, 'warning');
+      }
     } else {
       add('pack-installed', false, `${installedManifest} missing; reinstall the pack`);
     }

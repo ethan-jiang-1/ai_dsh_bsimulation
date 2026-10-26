@@ -92,6 +92,9 @@ process.exit(result.status ?? 1);
   if (JSON.stringify(setup.pack) !== JSON.stringify(installedIdentity)) {
     throw new Error('setup.json pack identity does not match the installed package');
   }
+  if (JSON.stringify(installedIdentity) !== JSON.stringify(packIdentity(pack))) {
+    throw new Error('standalone install changed pack identity');
+  }
   const installed = path.join(installedRoot, 'scripts/bsim/cli.mjs');
   run(process.execPath, [installed, 'doctor', '--home', standaloneHome, '--profile', 'bizsim', '--dsh', wrapper, '--no-port'], {}, root);
   const config = dsh(['--profile', 'bizsim', '--dump-config'], { DSH_HOME: standaloneHome });
@@ -116,9 +119,15 @@ try {
   const env = { DSH_HOME: home };
   dsh(['--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], env);
   dsh(['plugin', '--profile', 'bizsim', 'add', `file:${tarball}`], env);
+  const installedRoot = path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack');
+  const sourceIdentity = packIdentity(pack);
+  const installedIdentity = packIdentity(installedRoot);
+  if (JSON.stringify(sourceIdentity) !== JSON.stringify(installedIdentity)) {
+    throw new Error(`tarball install changed pack identity: source ${sourceIdentity.digest}, installed ${installedIdentity.digest}`);
+  }
   const config = dsh(['--profile', 'bizsim', '--dump-config'], env);
   const rows = assertRows(config, 'tarball profile');
-  process.stdout.write(`profile smoke: PASS (${rows} rows, home=${home})\n`);
+  process.stdout.write(`profile smoke: PASS (${rows} rows, identity stable, home=${home})\n`);
   standaloneSmoke(tarball);
   if (packHash() !== packBefore) throw new Error('install/setup wrote into the pack directory');
 } finally {

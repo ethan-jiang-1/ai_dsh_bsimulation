@@ -18,7 +18,11 @@ version.
 
 ## Current state
 
-- Tag `0.1.0` is annotated; both package files are `0.1.0`.
+- Tag `0.1.1` is the current annotated release. Tag `0.1.0` is **defective**:
+  it predates the distribution artifact (`bin`, `LICENSE`, icon/locale exports).
+  Installing from that tag produces no `bsim` command. Do not use it.
+- Both package files agree on `0.1.1`; the release-build brand-slot, setup
+  path-guard, canonical pack-identity, and setup-record fixes are in this tree.
 - The pack is source-mode and private. npm publication is still a separate
   decision; the tarball is the release artifact.
 - The manifest declares `engines.dsh: ">=0.2.1-rc.2 <0.3.0"`, `license`,
@@ -26,17 +30,32 @@ version.
   reads `engines.dsh` (or dsh peer ranges), not that field.
 - `pnpm verify` includes the `pack-artifact` and `pack-install` gates;
   `pack-install` runs the same script as `pnpm run release:smoke` and also
-  exercises `bsim setup`/`doctor` in a second temporary home.
+  exercises `bsim setup`/`doctor` in a second temporary home. When a tag matches
+  the current version, the `release` gate also checks that tag's pack manifest.
 
 ## Cutting a release
 
 1. Pick the number (semver; the pack is the publish unit).
 2. Bump **both** `package.json` versions to the same string in one commit.
-3. Run `pnpm verify`, `pnpm test`, and `pnpm run release:smoke`.
+3. Run `pnpm verify`, `pnpm test`, `pnpm run release:smoke`, and
+   `pnpm run release:upgrade-smoke`.
 4. Commit as `Release X.Y.Z`.
 5. Tag the release commit: `git tag -a X.Y.Z -m "BizSim on DSH X.Y.Z"`.
-6. Push the branch and the tag.
-7. Create the GitHub Release from the tag. Notes: archive index +
+6. **Before pushing**, verify the tag is an installable artifact, not just a
+   version string:
+
+   ```sh
+   pnpm release:tag-manifest X.Y.Z
+   pnpm release:tag-smoke X.Y.Z
+   pnpm verify
+   ```
+
+   `tag-manifest` catches a tag missing `bin`/client/license/icon/locale/engines;
+   `tag-smoke` extracts the tag, packs it, installs it, and proves `bsim --help`
+   mounts. The `pnpm verify` `release` gate checks the current-version tag's
+   manifest when that tag exists.
+7. Push the branch and the tag.
+8. Create the GitHub Release from the tag. Notes: archive index +
    `README.md#status`.
 
 ## The handoff directory

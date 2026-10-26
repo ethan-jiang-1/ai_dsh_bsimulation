@@ -5,11 +5,14 @@ import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import { bsim, ROOT } from '../helpers/run.mjs';
+import { inside, resolveHome } from '../../packages/bizsim-pack/scripts/bsim/env.mjs';
 
 const PACK = path.join(ROOT, 'packages/bizsim-pack');
+const LINK_TYPE = process.platform === 'win32' ? 'junction' : 'dir';
 
 function fakeDsh(root) {
   const file = path.join(root, 'dsh.mjs');
+  const version = JSON.parse(fs.readFileSync(path.join(PACK, 'package.json'), 'utf8')).version;
   fs.writeFileSync(file, `#!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
@@ -35,7 +38,7 @@ if (args[0] === 'plugin') {
   write(manifest);
   const installed = path.join(dir, 'node_modules', 'dsh-bizsim-pack');
   fs.mkdirSync(installed, { recursive: true });
-  fs.writeFileSync(path.join(installed, 'package.json'), JSON.stringify({ name: 'dsh-bizsim-pack', version: '0.1.0' }));
+  fs.writeFileSync(path.join(installed, 'package.json'), JSON.stringify({ name: 'dsh-bizsim-pack', version: ${JSON.stringify(version)} }));
   const bin = path.join(dir, 'node_modules', '.bin');
   fs.mkdirSync(bin, { recursive: true });
   fs.writeFileSync(path.join(bin, 'bsim'), '#!/bin/sh\\nexit 0\\n');
@@ -81,6 +84,22 @@ test('setup refuses the global home and a data root inside the pack', () => {
   const inside = bsim(['setup', '--home', path.join(root, 'home'), '--data', path.join(PACK, 'cases'), '--dsh', dsh]);
   assert.equal(inside.status, 2);
   assert.match(inside.stderr, /inside the pack/);
+  const link = path.join(root, 'pack-link');
+  fs.symlinkSync(PACK, link, LINK_TYPE);
+  const viaLink = bsim(['setup', '--home', path.join(link, 'inside'), '--dsh', dsh]);
+  assert.equal(viaLink.status, 2);
+  assert.match(viaLink.stderr, /inside the pack/);
+});
+
+test('setup path guards canonicalize symlinks and reject a missing --home value', () => {
+  assert.throws(() => resolveHome({ home: true }), /missing --home <dir>/);
+  assert.throws(() => resolveHome({ home: '   ' }), /missing --home <dir>/);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-inside-'));
+  const link = path.join(root, 'pack-link');
+  fs.symlinkSync(PACK, link, LINK_TYPE);
+  assert.equal(inside(PACK, path.join(link, 'cases')), true);
+  assert.equal(inside(PACK, path.join(PACK, 'cases')), true);
+  assert.equal(inside(PACK, path.join(root, 'cases')), false);
 });
 
 test('doctor passes a clean setup and fails a conflict or a missing pack', () => {
@@ -90,6 +109,7 @@ test('doctor passes a clean setup and fails a conflict or a missing pack', () =>
   const clean = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
   assert.equal(clean.status, 0, clean.stdout + clean.stderr);
   assert.match(clean.stdout, /doctor: PASS/);
+  assert.match(clean.stdout, /PASS setup-pack/);
   assert.match(clean.stdout, /PASS workspace-documents/);
 
   const manifestFile = path.join(home, 'profiles/bizsim/package.json');
@@ -106,6 +126,36 @@ test('doctor passes a clean setup and fails a conflict or a missing pack', () =>
   const missing = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
   assert.equal(missing.status, 1);
   assert.match(missing.stdout, /pack-installed/);
+});
+
+
+test('doctor warns when setup.json records a different pack version', () => {
+  const { root, dsh } = temp();
+  const home = path.join(root, 'home');
+  assert.equal(bsim(['setup', '--home', home, '--dsh', dsh]).status, 0);
+  const file = path.join(home, 'bizsim/setup.json');
+  const setup = JSON.parse(fs.readFileSync(file, 'utf8'));
+  setup.pack.version = '0.0.1';
+  fs.writeFileSync(file, `${JSON.stringify(setup, null, 2)}\n`);
+  const result = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /WARN setup-pack/);
+  assert.match(result.stdout, /doctor: PASS/);
+});
+
+test('setup supports a custom profile and the --link spec', () => {
+  const { root, dsh } = temp();
+  const home = path.join(root, 'home');
+  const data = path.join(root, 'cases');
+  const result = bsim(['setup', '--profile', 'acme', '--home', home, '--data', data, '--link', '--dsh', dsh, '--json']);
+  assert.equal(result.status, 0, result.stderr);
+  const setup = JSON.parse(fs.readFileSync(path.join(home, 'bizsim/setup.json'), 'utf8'));
+  assert.equal(setup.profile, 'acme');
+  assert.match(setup.installSpec, /^link:/);
+  assert.equal(fs.existsSync(path.join(home, 'profiles/acme/node_modules/dsh-bizsim-pack/package.json')), true);
+  const doctor = bsim(['doctor', '--home', home, '--profile', 'acme', '--dsh', dsh, '--no-port']);
+  assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
+  assert.match(doctor.stdout, /doctor: PASS/);
 });
 
 
