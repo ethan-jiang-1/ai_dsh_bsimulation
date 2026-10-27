@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { mutateState, readState } from '../packages/bizsim-pack/src/lib/state.mjs';
+import { mutateState, readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
 import {
   BP,
   CLI,
@@ -17,7 +17,7 @@ import {
   writePanel,
   writePevLane,
   writeScenarios,
-} from './helpers/run.mjs';
+} from '../helpers/run.mjs';
 
 function tempRun(type = 'quick_review') {
   return initViaCli(type);

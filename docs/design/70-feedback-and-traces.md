@@ -96,11 +96,15 @@ subagent sessions). Symptoms are evidence of what happened, not a verdict.
   `probes/cdp/page-probe.mjs` (static page render + screenshot).
 - Page replay is a dev probe, not a gate: `probes/e2e/page-replay.mjs` opens an
   existing sidebar session and its Decision view, then screenshots the rendered
-  projection with no prompt and no model. Page evidence is a PNG plus the
-  probe's JSON report under `runtime/e2e/`; freeze it into `snapshots/visual/`
-  only when the page contract changes. The model-free surface replay is
-  `tests/contracts/cockpit-documents.test.mjs`: it renders Brief, Decision, and
-  Process documents from a fixture projection, with no Chrome and no model.
+  projection with no prompt and no model. It refuses a legacy, error, not-ready,
+  or no-workspace surface, and matches `--expect` inside the rendered
+  `.bsim-doc` rather than the whole page: a legacy notice also contains
+  `FINAL`, so body-text matching alone can go green on a fallback. Page evidence
+  is a PNG plus the probe's JSON report under `runtime/e2e/`; freeze it into
+  `snapshots/visual/` only when the page contract changes. The model-free
+  surface replay is `tests/contracts/cockpit-documents.test.mjs`: it renders
+  Brief, Decision, and Process documents from a fixture projection, with no
+  Chrome and no model.
 - `--workspace` is a claim, and the page probe tries to make it true: it reads
   the workspace chip, selects a registered target through the page picker, and
   refuses before typing when the target is not listed. A stale remembered

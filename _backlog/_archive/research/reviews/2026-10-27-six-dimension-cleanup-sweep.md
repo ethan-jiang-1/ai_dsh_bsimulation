@@ -46,7 +46,7 @@ intent: Find and fix documentation/code disclosure, layering, context rot, test-
 - `docs/00-index.md` 把 `40-cockpit` 描述为 “UI, deferred to P5”，但 cockpit 早已落地（D28/D29、`docs/design/40-cockpit.md`、client tests）。索引是入口地图，这种过期描述会把 fresh agent 引向错误判断。→ 本轮已修。
 - `docs/guides/61-run-playbook.md` 的 `## See also` 出现在文档中部，后面还有 “Failure, block, and rerun” 和 “Bounded public research” 两节；读者按 footer 停车会漏掉后半篇。→ 本轮已修。
 - `docs/design/45-cockpit-copy.md` 没有 `## See also`，`docs/design/80-case-data.md` 用的是 `## Links`；而 `00-index` 自己声明“每个 docs 文档以 final `## See also` 收尾”。→ 本轮已修，并加了结构测试。
-- 代码侧没有 `src` 级地图：`src/lib` 30 个模块、`scripts/bsim/commands` 15 个文件只能靠 `ls` 和 import 探索。→ 本轮新增 [`src/README.md`](../../../packages/bizsim-pack/src/README.md)，并用测试防止新模块漏登记。
+- 代码侧没有 `src` 级地图：`src/lib` 30 个模块、`scripts/bsim/commands` 15 个文件只能靠 `ls` 和 import 探索。→ 本轮新增 [`src/README.md`](../../../../packages/bizsim-pack/src/README.md)，并用测试防止新模块漏登记。
 - `probes/cdp/README.md`、`probes/session/README.md`、`checks/audit/README.md` 原先没有 live 入链（只能靠目录浏览）；`probes/README.md` 现在直接链三个子目录，`checks/README.md` 链 `audit/`。→ 本轮已修。
 
 ### 2. 代码与测试的分层
@@ -146,7 +146,7 @@ intent: Find and fix documentation/code disclosure, layering, context rot, test-
 
 ## See also
 
-- 入口链：[AGENTS](../../../AGENTS.md)、[00-index](../../../docs/00-index.md)
-- 验收面：[evaluation](../../../docs/evaluation.md)、[spec-trace](../../../docs/spec-trace.md)
-- 反馈与 trace：[70-feedback-and-traces](../../../docs/design/70-feedback-and-traces.md)
-- 探针：[probes](../../../probes/README.md)
+- 入口链：[AGENTS](../../../../AGENTS.md)、[00-index](../../../../docs/00-index.md)
+- 验收面：[evaluation](../../../../docs/evaluation.md)、[spec-trace](../../../../docs/spec-trace.md)
+- 反馈与 trace：[70-feedback-and-traces](../../../../docs/design/70-feedback-and-traces.md)
+- 探针：[probes](../../../../probes/README.md)

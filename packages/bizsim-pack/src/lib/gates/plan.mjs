@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { exists, read, sectionTable } from '../md.mjs';
+import { exists, headerValue, read, sectionBody, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
 
 const LEVELS = ['sketch', 'draft', 'candidate'];
@@ -19,24 +19,6 @@ const TABLES = {
 };
 
 const PLACEHOLDER = /(^|\b)(tbd|todo|as needed|pending|n\/a)(\b|$)/i;
-
-function headerValue(text, key) {
-  const match = text.match(new RegExp(`^\\s*-\\s*${key}:\\s*(\\S+)\\s*$`, 'im'));
-  return match?.[1] ?? null;
-}
-
-function sectionBody(text, heading) {
-  const lines = text.split('\n');
-  const pattern = new RegExp(`^##\\s+${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i');
-  const start = lines.findIndex((line) => pattern.test(line.trim()));
-  if (start < 0) return null;
-  const body = [];
-  for (let i = start + 1; i < lines.length; i += 1) {
-    if (/^##\s+/.test(lines[i])) break;
-    body.push(lines[i]);
-  }
-  return body.join('\n').trim();
-}
 
 function badCell(value) {
   const text = String(value ?? '').trim();

@@ -25,8 +25,11 @@ cd /path/to/dsh-bizsim-pack
 node scripts/bsim/cli.mjs setup \
   --home /path/to/bizsim-home \
   [--data /path/to/cases] \
-  [--from-tarball /path/to/dsh-bizsim-pack-0.1.0.tgz]
+  [--from-tarball /path/to/dsh-bizsim-pack-<version>.tgz]
 ```
+
+`<version>` is the release version; the generated
+[`_dist/安装手册.md`](../../_dist/安装手册.md) carries the current one.
 
 `bsim setup`:
 

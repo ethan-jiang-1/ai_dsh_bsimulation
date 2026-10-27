@@ -9,9 +9,9 @@
  *       [--out runtime/e2e/turn.png] [--dsh-home <path>]
  *       [--dsh-bin <installed dsh>] [--no-overlays] [--chrome-profile <dir>]
  *
- * Artifacts always land next to --out: the JSON report as report.json, the
- * success screenshot at --out, and a failure screenshot as <out>.failed.png
- * when the page connection survived the failure.
+ * Artifacts always land next to --out: the JSON report as report.json plus a
+ * dated copy under reports/, the success screenshot at --out, and a failure
+ * screenshot as <out>.failed.png when the page connection survived the failure.
  *
  * This is a dev probe, not a gate: it needs a built Web client, Chrome, and a
  * model provider. `pnpm test` never runs it. It starts and stops both processes
@@ -25,7 +25,8 @@ import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { resolveSessionLog, summarizeSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.mjs';
-import { workspaceArgError, workspaceChipError } from './preflight.mjs';
+import { probePrerequisiteError, workspaceArgError, workspaceChipError } from './preflight.mjs';
+import { writeProbeReport } from './report.mjs';
 
 /**
  * Chrome is an environment fact, not a repo constant: prefer an explicit flag
@@ -223,6 +224,8 @@ let conn = null;
 try {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.mkdirSync(dshHome, { recursive: true });
+  const prerequisite = probePrerequisiteError({ dshBin, chromeBin, root: ROOT });
+  if (prerequisite) throw new Error(prerequisite);
   const workspaceError = workspaceArgError(workspace);
   if (workspaceError) throw new Error(workspaceError);
   if (!(await portFree(port))) throw new Error(`port ${port} is in use; pass --port <free port>`);
@@ -260,7 +263,7 @@ try {
     if (composerReady) break;
     await sleep(400);
   }
-  if (!composerReady) throw new Error('composer did not mount; is the Web client built? see dev/README.md');
+  if (!composerReady) throw new Error('composer did not mount; is the Web client built? see dev/README.md, or pass --dsh-bin <installed dsh> --no-overlays');
 
   // The seat is the new-task chip, not the running session's preset. Read it
   // as page context; `sessionPreset` from the log is the provenance authority.
@@ -435,6 +438,7 @@ try {
   report.ok = true;
 
   const shot = await send('Page.captureScreenshot', { format: 'png' });
+  fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, Buffer.from(shot.data, 'base64'));
   report.screenshot = path.relative(ROOT, out);
   ws.close();
@@ -473,10 +477,8 @@ try {
   stop(server);
 }
 
-const reportPath = path.join(path.dirname(out), 'report.json');
-fs.mkdirSync(path.dirname(reportPath), { recursive: true });
 report.finishedAt = new Date().toISOString();
-fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+const written = writeProbeReport(out, report);
 process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 if (report.error) process.stderr.write(`e2e: ${report.error}\n`);
-process.stderr.write(`e2e: report saved to ${path.relative(ROOT, reportPath)}\n`);
+process.stderr.write(`e2e: report saved to ${path.relative(ROOT, written.latest)}\n`);

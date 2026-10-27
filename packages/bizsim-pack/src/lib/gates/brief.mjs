@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { sectionBody } from '../md.mjs';
 import { readState } from '../state.mjs';
 import {
   BRIEF_SCHEMA_VERSION,
@@ -13,19 +14,6 @@ import {
 import { V9_FINAL_SECTIONS } from './final.mjs';
 
 const PLACEHOLDER_LINE = /^(?:\*|-\s*)?(?:Cited\s+[A-Z]+-\d+\.?|TBD|TODO|\.\.\.|pending:.*|\(pending:.*\)|<[^>]*>|not set)$/i;
-
-function sectionBody(text, heading) {
-  const lines = text.split('\n');
-  const pattern = new RegExp(`^##\\s+${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i');
-  const start = lines.findIndex((line) => pattern.test(line.trim()));
-  if (start < 0) return null;
-  const body = [];
-  for (let i = start + 1; i < lines.length; i += 1) {
-    if (/^##\s+/.test(lines[i])) break;
-    body.push(lines[i]);
-  }
-  return body.join('\n').trim();
-}
 
 function regionErrors(runDir, file, label, digest, errors) {
   if (!fs.existsSync(file)) {

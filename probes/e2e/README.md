@@ -35,10 +35,13 @@ probe compares the workspace chip's basename only after the turn.
 Prerequisites, and why each one bites:
 
 - a built `vendor/dsh/apps/web/dist` — a fresh client build is still blocked
-  (`dev/README.md`); the probe reports `composer did not mount` when it is absent;
+  (`dev/README.md`); the probe checks it (or an explicit `--dsh-bin`) before
+  spawning and reports the missing prerequisite instead of waiting for
+  `composer did not mount`;
 - Chrome, resolved in this order: `--chrome <path>`, `CHROME_PATH`, `CHROME_BIN`,
   the platform default (macOS app bundle / `chrome.exe` on PATH / `google-chrome`
-  on Linux). Pass `--chrome` when Chrome is not where the platform puts it;
+  on Linux). An explicit path is checked before spawn; pass `--chrome` when
+  Chrome is not where the platform puts it;
 - a model the profile can resolve. The openrouter overlay is a fallback: with
   `OPENROUTER_API_KEY` unset the probe warns and the turn relies on the primary
   provider (a green run was observed in exactly that state); without any
@@ -66,9 +69,11 @@ the page turn belongs to that workspace and preset. An empty workspace still
 proves the page path, not a product run. What it does not prove: answer quality,
 a fresh-clone build, or a human review.
 
-Artifacts always land next to `--out`: the JSON report as `report.json`, the
-success screenshot at `--out`, and — when the page connection survived — a
-failure screenshot as `<out>.failed.png`. A failure also keeps a dated copy under
+Artifacts always land next to `--out`: the JSON report as `report.json`, a
+dated copy under `<out-dir>/reports/<ISO>.json` for every run (a second probe in
+the same directory cannot erase the first run's evidence), the success
+screenshot at `--out`, and — when the page connection survived — a failure
+screenshot as `<out>.failed.png`. A failure also keeps a dated copy under
 `<out-dir>/failures/<ISO>.json`, so a later success does not erase the evidence.
 A spawn failure (for example a bad `--chrome` path) is caught, the server is
 stopped, and the report still lands. A run that ends in a page-level failure is
@@ -83,16 +88,21 @@ access:
 
 ```sh
 node probes/e2e/page-replay.mjs \
-  --workspace runs/cockpit-smoke \
-  --session "BIZSIM-E2E-OK test reply" \
-  --expect FINAL \
+  --workspace runs/case-<v9> \
+  --session "<sidebar session title>" \
+  --expect "Conditional go" \
   --out runtime/e2e/replay/page.png
 ```
 
 `--session` is a substring of a sidebar session title already present in the
-dev home. The probe opens `Search sessions`, clicks that row, clicks
-`决策`/`Decision`, waits for `--expect`, and writes `report.json` plus the PNG.
-It does not create a session; use `session.mjs` (or the page) when a new turn is
-actually required. The document-layer replay
+dev home. Use a v9+ case with an authored brief: the probe fails when the
+Decision tab renders the legacy, error, not-ready, or no-workspace state. Those
+states also contain `FINAL`, so `--expect FINAL` alone is not proof that the
+brief rendered. The expectation is matched inside the rendered `.bsim-doc`
+surface, and a successful report carries `surface: "document"`. The probe opens
+`Search sessions`, clicks that row, clicks `决策`/`Decision`, waits for
+`--expect`, and writes `report.json` plus the PNG. It does not create a session;
+use `session.mjs` (or the page) when a new turn is actually required. The
+document-layer replay
 [`tests/contracts/cockpit-documents.test.mjs`](../../tests/contracts/cockpit-documents.test.mjs)
 covers the Brief/Decision/Process trees in `pnpm test`.

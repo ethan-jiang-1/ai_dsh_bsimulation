@@ -58,6 +58,7 @@ pnpm export-dist             # pack -> _dist/ tarball + generated 安装手册.m
 pnpm dsh --profile bizsim --port 3132   # dev Web surface; never the default 3080
 
 # Full host/client build (client UI or clean profile install; later round):
+# the client bundle step is currently blocked; see dev/README.md
 pnpm --dir vendor/dsh install && bash dev/vendor-build.sh
 ```
 

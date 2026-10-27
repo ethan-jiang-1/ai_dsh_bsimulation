@@ -41,8 +41,8 @@ decision lives in a change `design.md` or `docs/decisions.md`.
   — consumer: [Cockpit v2 issue](../_archive/issues/2026-10-23-cockpit-v2-decision-surface.md).
 - [C0 decision brief prototype](reviews/2026-10-23-cockpit-c0-brief-prototype.md)
   — consumer: [Cockpit v2 issue](../_archive/issues/2026-10-23-cockpit-v2-decision-surface.md).
-- [Six-dimension cleanup sweep](reviews/2026-10-27-six-dimension-cleanup-sweep.md)
-  — consumer: this cleanup; archive it when the open P1 items close.
+- [Six-dimension second sweep](reviews/2026-10-28-six-dimension-second-sweep.md)
+  — consumer: this cleanup; archive it when the open items close.
 
 ## Active programs
 
@@ -53,6 +53,8 @@ issues + cockpit) are `已结` and landed through archived OpenSpec changes.
 
 Landed evidence (L1/L2/BP/G7/G8/HITL) and the 2026-10-22 fresh-agent review have
 moved to [`_backlog/_archive/research/`](../_archive/research/). The
+2026-10-27 six-dimension cleanup sweep moved there after its landing work
+closed. The
 [BizSim-on-DSH gap program](../_archive/research/programs/bizsim-harness-gap/README.md)
 moved there with its landing record and closed issue cards. The archive is
 history; do not read it before the current contracts. `docs/evaluation.md` and

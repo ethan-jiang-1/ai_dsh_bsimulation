@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { decisionRows } from '../ledger.mjs';
-import { exists, has, read } from '../md.mjs';
+import { exists, has, headerValue, read, sectionBody } from '../md.mjs';
 import { readState } from '../state.mjs';
 
 const STATUSES = ['draft', 'accepted', 'revised', 'rejected'];
@@ -12,24 +12,6 @@ function decisionRowsOf(text) {
     .split('\n')
     .filter((line) => /^\|\s*D-\d+\s*\|/.test(line.trim()))
     .map((line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim()));
-}
-
-function headerValue(text, key) {
-  const match = text.match(new RegExp(`^\\s*-\\s*${key}:\\s*(\\S+)\\s*$`, 'im'));
-  return match?.[1] ?? null;
-}
-
-function sectionBody(text, heading) {
-  const lines = text.split('\n');
-  const pattern = new RegExp(`^##\\s+${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i');
-  const start = lines.findIndex((line) => pattern.test(line.trim()));
-  if (start < 0) return null;
-  const body = [];
-  for (let i = start + 1; i < lines.length; i += 1) {
-    if (/^##\s+/.test(lines[i])) break;
-    body.push(lines[i]);
-  }
-  return body.join('\n').trim();
 }
 
 function sourceLedger(runDir) {

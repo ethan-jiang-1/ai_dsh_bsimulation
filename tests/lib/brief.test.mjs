@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   REGION_END,
   REGION_START,
@@ -91,6 +92,114 @@ test('readiness becomes ready_with_gaps for an owned critical gap', () => {
   assert.match(state.evidence, /gaps:/);
 });
 
+test('readiness names invalid fields and still catches an unowned critical gap', () => {
+  const runDir = assessedRun();
+  const body = readBrief(runDir).brief;
+
+  const invalid = structuredClone(body);
+  invalid.call.owner = '';
+  const notReady = readiness(runDir, { brief: invalid });
+  assert.equal(notReady.state, 'not_ready');
+  assert.match(notReady.completeness, /^missing:/);
+  assert.ok(notReady.missing.some((item) => item.field === 'call.owner'));
+
+  const unowned = structuredClone(body);
+  unowned.gaps[0] = { ...unowned.gaps[0], critical: true, owner: '', route: '' };
+  const gap = readiness(runDir, { brief: unowned, validation: { errors: [], missing: [] } });
+  assert.equal(gap.state, 'not_ready');
+  assert.equal(gap.completeness, 'complete');
+  assert.match(gap.evidence, /^gaps:/);
+  assert.equal(gap.missing[0].field, 'gaps.owner');
+});
+
+test('run-type depth rules name the missing trigger, falsifier, dissent, and refs', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  const brief = sampleBrief(runDir);
+
+  const noTrigger = structuredClone(brief);
+  noTrigger.call.trigger = '';
+  assert.match(validateBrief(noTrigger).errors.join('; '), /call\.trigger/);
+
+  const stress = structuredClone(brief);
+  stress.crux[0].falsifier = '';
+  stress.against = { dissent: [], red_team: [] };
+  const stressErrors = validateBrief(stress, { runType: 'stress_test' }).errors.join('; ');
+  assert.match(stressErrors, /crux\.falsifier/);
+  assert.match(stressErrors, /against/);
+
+  const decision = structuredClone(brief);
+  decision.crux[0].refs = [];
+  decision.crux[0].owner = '';
+  decision.crux[0].route = '';
+  decision.against.red_team = [];
+  const decisionErrors = validateBrief(decision, { runType: 'decision_review' }).errors.join('; ');
+  assert.match(decisionErrors, /crux\[0\]\.refs/);
+  assert.match(decisionErrors, /against/);
+});
+
+test('validation names invalid enums, empty depth, and provenance', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  const brief = sampleBrief(runDir);
+  const invalid = structuredClone(brief);
+  invalid.call.reversibility = 'sometimes';
+  invalid.criteria.used = [];
+  invalid.criteria.risk_posture = '';
+  invalid.crux[0].status = 'verified';
+  invalid.crux[0].refs = [];
+  invalid.crux[0].formula_ref = '';
+  invalid.change[0].threshold = '';
+  invalid.change[0].verification_step = '';
+  invalid.ask.recommended = 'missing';
+  invalid.provenance.source_basis_digest = 'abc';
+
+  const errors = validateBrief(invalid, { runType: 'stress_test' }).errors.join('; ');
+  for (const pattern of [
+    /call\.reversibility/,
+    /criteria\.used/,
+    /crux\[0\]\.refs/,
+    /change\[0\]\.threshold/,
+    /ask\.recommended/,
+    /provenance\.source_basis_digest/,
+  ]) {
+    assert.match(errors, pattern);
+  }
+});
+
+test('validation reports shallow shape errors without throwing', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  const base = sampleBrief(runDir);
+  const cases = [
+    ['missing top-level', (brief) => { delete brief.call; }, /call: is required/],
+    ['empty top-level', (brief) => { brief.call = null; }, /call: is empty/],
+    ['call not an object', (brief) => { brief.call = 'x'; }, /call\.recommendation/],
+    ['clock not a string', (brief) => { brief.call.clock = 42; }, /call\.clock: must be a string/],
+    ['criteria.used not an array', (brief) => { brief.criteria.used = 'x'; }, /criteria\.used: must be an array/],
+    ['crux item not an object', (brief) => { brief.crux = [null]; }, /crux\[0\]: must be an object/],
+    ['duplicate crux claim', (brief) => { brief.crux.push(structuredClone(brief.crux[0])); }, /crux\[1\]\.claim: repeats/],
+    ['change item not an object', (brief) => { brief.change = [null]; }, /change\[0\]: must be an object/],
+    ['duplicate change variable', (brief) => { brief.change.push(structuredClone(brief.change[0])); }, /change\[1\]\.variable: repeats/],
+    ['not_computed without reason', (brief) => { brief.change[0].not_computed = true; brief.change[0].reason = ''; }, /change\[0\]\.reason: a not_computed/],
+    ['gap item not an object', (brief) => { brief.gaps = [null]; }, /gaps\[0\]: must be an object/],
+    ['gap critical not a boolean', (brief) => { brief.gaps[0].critical = 'yes'; }, /gaps\[0\]\.critical: must be a boolean/],
+    ['gap route kind invalid', (brief) => { brief.gaps[0].route_kind = 'maybe'; }, /gaps\[0\]\.route_kind/],
+    ['instrument missing', (brief) => { delete brief.instrument; }, /instrument: must be an object/],
+    ['panel missing', (brief) => { brief.instrument.panel = null; }, /instrument\.panel: must be an object/],
+    ['condition severity invalid', (brief) => { brief.instrument.validation.conditions[0].severity = 'blocker'; }, /conditions\[0\]\.severity/],
+    ['ask has too few options', (brief) => { brief.ask.options = []; }, /ask\.options: needs at least two/],
+    ['option field missing', (brief) => { delete brief.ask.options[0].label; }, /ask\.options\[0\]\.label: is required/],
+    ['provenance date invalid', (brief) => { brief.provenance.as_of = 'yesterday'; }, /provenance\.as_of: must be an ISO instant/],
+    ['provenance decisions not an array', (brief) => { brief.provenance.decisions_recorded = 'H0'; }, /provenance\.decisions_recorded: must be an array/],
+    ['source iteration not an integer', (brief) => { brief.provenance.source_iteration = '1'; }, /provenance\.source_iteration: must be an integer/],
+    ['a value placeholder', (brief) => { brief.ask.question = 'TBD'; }, /placeholder value "TBD"/],
+  ];
+  assert.match(validateBrief(null).errors.join('; '), /must be a JSON object/);
+  for (const [label, mutate, pattern] of cases) {
+    const brief = structuredClone(base);
+    mutate(brief);
+    assert.match(validateBrief(brief).errors.join('; '), pattern, label);
+  }
+});
+
 test('the gate passes a rendered brief and fails a stale digest', () => {
   const runDir = assessedRun();
   const passed = runGate(runDir, 'brief');
@@ -133,6 +242,13 @@ test('the renderer replaces only the region and is idempotent', () => {
   assert.equal(readRegion(after).body, readRegion(before).body);
 });
 
+test('the renderer handles an empty brief without undefined text', () => {
+  const text = renderBriefText({}, '0'.repeat(64));
+  assert.match(text, /## Decision brief/);
+  assert.doesNotMatch(text, /undefined|\[object Object\]/);
+  assert.match(text, /missing/);
+});
+
 test('the renderer refuses a missing marker and writes nothing', () => {
   const runDir = freshRun({ type: 'quick_review' });
   fs.mkdirSync(path.join(runDir, 'assessment'), { recursive: true });
@@ -162,7 +278,7 @@ test('the final gate requires the v9 brief region', () => {
 });
 
 test('the v9 template, skills, persona, and ledger carry the contract', () => {
-  const root = path.resolve(new URL('../..', import.meta.url).pathname);
+  const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
   const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
   const template = read('packages/bizsim-pack/workspace/templates/run/deliverables/FINAL.template.md');
   assert.match(template, /## Decision brief/);
@@ -216,7 +332,7 @@ test('a v8 FINAL keeps the twelve-section list and needs no region', () => {
 });
 
 test('the committed brief corpus fails with named fields', () => {
-  const root = path.resolve(new URL('../..', import.meta.url).pathname);
+  const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
   const parse = (name) => JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/brief', name), 'utf8'));
   assert.deepEqual(validateBrief(parse('valid.json'), { runType: 'quick_review' }).errors, []);
   assert.match(validateBrief(parse('hollow.json'), { runType: 'quick_review' }).errors.join('; '), /placeholder/);

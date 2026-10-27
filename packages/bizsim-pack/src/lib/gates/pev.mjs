@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { planDigest } from '../digest.mjs';
-import { exists, read } from '../md.mjs';
+import { exists, headerValue, read } from '../md.mjs';
 import { readState } from '../state.mjs';
 
 const LANE_FILES = ['PLAN.md', 'EXECUTE.md', 'VALIDATE.md', 'DISPOSITION.md'];
@@ -13,11 +13,6 @@ export const CANDIDATE_PEV_PATH = 'candidates/C*/pev/c/iter-<n>';
 function iterationNumber(name) {
   const match = /^iter-(\d+)$/.exec(name);
   return match ? Number(match[1]) : null;
-}
-
-function headerValue(text, key) {
-  const match = text.match(new RegExp(`^\\s*-\\s*${key}:\\s*(\\S+)\\s*$`, 'im'));
-  return match?.[1] ?? null;
 }
 
 function checkLaneHeaders(errors, rel, name, iterDir, expected) {

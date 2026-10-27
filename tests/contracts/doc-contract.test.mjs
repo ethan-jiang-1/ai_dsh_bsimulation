@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { GATES, phaseGates } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { FINAL_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/final.mjs';
 import { CANDIDATE_PEV_PATH } from '../../packages/bizsim-pack/src/lib/gates/pev.mjs';
 import { CASE_MAP_PATHS } from '../../packages/bizsim-pack/src/lib/navigation.mjs';
 
-const root = path.resolve(new URL('../..', import.meta.url).pathname);
+const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
 function read(rel) {
   return fs.readFileSync(path.join(root, rel), 'utf8');
@@ -191,5 +192,19 @@ test('every dsh plugin example selects the isolated home', () => {
     if (!text.includes('dsh plugin')) continue;
     assert.ok(/source dev\/env\.sh|DSH_HOME=/.test(text), `${rel} mentions dsh plugin without the dev-home bootstrap`);
     assert.doesNotMatch(text, /(^|\n)\s*dsh plugin\b/, `${rel} uses a bare dsh plugin; use pnpm dsh after source dev/env.sh`);
+  }
+});
+
+test('the entry chain keeps its disclosure budget', () => {
+  const budgets = {
+    'AGENTS.md': 130,
+    'README.md': 130,
+    'CHARTER.md': 130,
+    'CONTEXT-MAP.md': 80,
+    'docs/00-index.md': 130,
+  };
+  for (const [rel, max] of Object.entries(budgets)) {
+    const lines = read(rel).split('\n').length;
+    assert.ok(lines <= max, `${rel} has ${lines} lines (budget ${max})`);
   }
 });

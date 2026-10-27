@@ -8,8 +8,7 @@ child process with a temp run bundle.
 | `lib/` | pure state/run/check logic |
 | `contracts/` | product contracts: specs, docs↔code tables, module surfaces, authority text |
 | `checks/` | the dev gates and audits themselves (`checks/` infra) |
-| `cli/` | end-to-end `bsim` sequences (including init → closed) |
-| `cli.test.mjs` | one test per CLI command or flag |
+| `cli/` | end-to-end `bsim` sequences (including init → closed); `surface.test.mjs` holds one test per command or flag |
 | `helpers/` | shared run builder, fixtures, CLI runner |
 | `fixtures/bp/` | sample BP for keyless runs |
 
@@ -26,7 +25,7 @@ set of files, not a mandate to read every test.
 | case identity, portability, export | `lib/pack-id.test.mjs`, `lib/compat.test.mjs`, `lib/portability.test.mjs`, `lib/case-tar.test.mjs`, `cli/export.test.mjs` |
 | trace and session log | `lib/trace.test.mjs`, `lib/trace-run.test.mjs`, `lib/session-log.test.mjs`, `lib/session-adapter.test.mjs` |
 | cockpit | `lib/cockpit.test.mjs`, `lib/cockpit-process.test.mjs`, `contracts/cockpit-*.test.mjs` |
-| CLI surface and lifecycle | `cli.test.mjs`, `cli/lifecycle.test.mjs`, `cli/runs.test.mjs` |
+| CLI surface and lifecycle | `cli/surface.test.mjs`, `cli/lifecycle.test.mjs`, `cli/runs.test.mjs` |
 | setup, doctor, clean | `cli/setup.test.mjs`, `cli/setup-data.test.mjs`, `installation/setup-doctor-boundaries.test.mjs` |
 | dev gates and audits | `checks/*.test.mjs` |
 | install and release artifact | `installation/*.test.mjs`, `checks/install-gate.test.mjs` |

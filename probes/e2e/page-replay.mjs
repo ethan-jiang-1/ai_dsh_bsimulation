@@ -5,12 +5,14 @@
  * projection. It never types a prompt and never calls a model.
  *
  *   node probes/e2e/page-replay.mjs \
- *     --workspace runs/cockpit-smoke \
- *     --session "BIZSIM-E2E-OK test reply" \
- *     --expect FINAL --out runtime/e2e/replay/page.png
+ *     --workspace runs/case-<v9> \
+ *     --session "<sidebar title>" \
+ *     --expect "Conditional go" --out runtime/e2e/replay/page.png
  *
  * The session title is the sidebar label of a session log already in the dev
  * home. This is a dev probe, not a gate: it needs a built Web client and Chrome.
+ * It fails when the Decision tab renders a legacy/error/not-ready state; a
+ * `FINAL` expectation alone is not enough because those states also name FINAL.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,7 +20,8 @@ import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
-import { workspaceArgError, workspaceChipError } from './preflight.mjs';
+import { decisionSurfaceError, probePrerequisiteError, workspaceArgError, workspaceChipError } from './preflight.mjs';
+import { writeProbeReport } from './report.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const flag = (name, fallback) => {
@@ -138,6 +141,8 @@ let conn = null;
 try {
   if (!workspace) throw new Error('--workspace is required for a page replay');
   if (!sessionTitle) throw new Error('--session is required (a sidebar session title substring)');
+  const prerequisite = probePrerequisiteError({ dshBin, chromeBin, root: ROOT });
+  if (prerequisite) throw new Error(prerequisite);
   const workspaceError = workspaceArgError(workspace);
   if (workspaceError) throw new Error(workspaceError);
   fs.mkdirSync(path.dirname(out), { recursive: true });
@@ -168,7 +173,7 @@ try {
     if (mounted) break;
     await sleep(400);
   }
-  if (!mounted) throw new Error('composer did not mount; is the Web client built?');
+  if (!mounted) throw new Error('composer did not mount; is the Web client built? see dev/README.md, or pass --dsh-bin <installed dsh> --no-overlays');
   await evaluate(`(() => {
     const button = [...document.querySelectorAll('button')].find((item) => /^(继续|Continue)$/.test((item.innerText || '').trim()));
     if (button) button.click();
@@ -238,15 +243,34 @@ try {
   if (!clicked.clicked) throw new Error(`Decision tab not found; visible labels: ${JSON.stringify(clicked.labels)}`);
 
   const deadline = Date.now() + timeoutMs;
-  let text = '';
+  let surface = { kind: 'none', text: '' };
+  let problem = null;
   while (Date.now() < deadline) {
     await sleep(500);
-    text = (await evaluate('document.body.innerText')) ?? '';
-    if (text.includes(expect)) { report.found = true; break; }
+    // Read only the Decision surface. `document.body.innerText` also contains
+    // the sidebar, chat history, and the legacy notice, so it cannot prove the
+    // authored brief rendered.
+    surface = await evaluate(`(() => {
+      const visible = (node) => node.getClientRects().length > 0;
+      const doc = [...document.querySelectorAll('.bsim-doc')].find(visible);
+      if (doc) return { kind: 'document', text: doc.innerText };
+      const states = [...document.querySelectorAll('.bsim-state')].filter(visible);
+      if (states.length) return { kind: 'state', text: states.map((node) => node.innerText).join('\\n') };
+      return { kind: 'none', text: '' };
+    })()`);
+    problem = decisionSurfaceError(surface);
+    if (problem) break;
+    if (surface.text.includes(expect)) { report.found = true; break; }
   }
-  if (!report.found) throw new Error(`page did not show ${JSON.stringify(expect)} within ${timeoutMs}ms: ${text.slice(0, 800)}`);
+  report.surface = surface.kind;
+  if (problem) throw new Error(problem);
+  if (surface.kind === 'none') {
+    throw new Error(`Decision view did not render a surface within ${timeoutMs}ms; the tab may still be loading or the session has no cockpit`);
+  }
+  if (!report.found) throw new Error(`page did not show ${JSON.stringify(expect)} in the decision brief within ${timeoutMs}ms: ${surface.text.slice(0, 800)}`);
 
   const shot = await send('Page.captureScreenshot', { format: 'png' });
+  fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, Buffer.from(shot.data, 'base64'));
   report.screenshot = path.relative(ROOT, out);
   report.ok = true;
@@ -267,9 +291,8 @@ try {
   stop(server);
 }
 
-const reportPath = path.join(path.dirname(out), 'report.json');
-fs.mkdirSync(path.dirname(reportPath), { recursive: true });
 report.finishedAt = new Date().toISOString();
-fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+const written = writeProbeReport(out, report);
 process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 if (report.error) process.stderr.write(`replay: ${report.error}\n`);
+process.stderr.write(`replay: report saved to ${path.relative(ROOT, written.latest)}\n`);

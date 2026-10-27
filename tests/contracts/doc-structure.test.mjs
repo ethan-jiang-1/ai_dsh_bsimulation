@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(new URL('../..', import.meta.url).pathname);
+const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
 function read(rel) {
   return fs.readFileSync(path.join(root, rel), 'utf8');
@@ -103,4 +104,15 @@ test('the src map names every source module', () => {
       return !map.includes(inner) && !map.includes(path.basename(inner));
     });
   assert.deepEqual(missing, [], `modules missing from ${source}/README.md: ${missing.join(', ')}`);
+});
+
+/** The flat lib suite stays discoverable only if every file is on the map. */
+test('the tests/lib map names every suite', () => {
+  const dir = 'tests/lib';
+  const files = fs.readdirSync(path.join(root, dir))
+    .filter((name) => name.endsWith('.test.mjs'))
+    .map((name) => name.replace(/\.test\.mjs$/, ''));
+  const map = read(`${dir}/README.md`);
+  const missing = files.filter((name) => !map.includes(`\`${name}\``));
+  assert.deepEqual(missing, [], `suites missing from ${dir}/README.md: ${missing.join(', ')}`);
 });

@@ -1,0 +1,264 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { latestDecision } from './decisions.mjs';
+import { sha256 } from './state.mjs';
+
+/** The authored brief schema; v9 is the schema that owns it. */
+export const BRIEF_SCHEMA = 'decision-brief/1';
+export const BRIEF_SCHEMA_VERSION = 9;
+export const REGION_START = '<!-- bizsim:brief:start -->';
+export const REGION_END = '<!-- bizsim:brief:end -->';
+
+export const RECOMMENDATIONS = ['go', 'conditional_go', 'no_go', 'insufficient_evidence'];
+export const CONFIDENCES = ['low', 'medium', 'high'];
+export const CRUX_STATUSES = ['verified', 'not_verified', 'rejected'];
+export const EFFECT_KINDS = ['delta', 'ending_cash', 'level', 'ratio', 'duration'];
+export const ROUTE_KINDS = ['evidence', 'decision'];
+export const SEVERITIES = ['critical', 'major', 'minor'];
+
+const TOP_LEVEL = ['call', 'criteria', 'crux', 'change', 'against', 'gaps', 'instrument', 'ask', 'provenance'];
+const PLACEHOLDER = [
+  /\b(TBD|TODO)\b/i,
+  /^\.\.\.$/,
+  /^<[^>]*>$/,
+  /^Cited\s+[A-Z]+-\d+\.?$/i,
+  /^pending\b/i,
+  /^not set$/i,
+];
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+
+export function briefPath(runDir) {
+  return path.join(runDir, 'assessment/DECISION.json');
+}
+
+export function assessmentPath(runDir) {
+  return path.join(runDir, 'assessment/ASSESSMENT.md');
+}
+
+export function finalPath(runDir) {
+  return path.join(runDir, 'deliverables/FINAL.md');
+}
+
+/** A deterministic JSON form, used by the digest and the tests. */
+export function stableStringify(value) {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function withoutBriefDigest(value) {
+  if (Array.isArray(value)) return value.map(withoutBriefDigest);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [key, nested] of Object.entries(value)) {
+      if (key !== 'brief_digest') out[key] = withoutBriefDigest(nested);
+    }
+    return out;
+  }
+  return value;
+}
+
+/** Latest H2 row, or none; the digest binds the render to the recorded call. */
+export function dispositionSignature(runDir) {
+  const row = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated', 'closed']);
+  if (!row) return 'none';
+  return [row.type, row.option, row.candidate, row.note].join('|');
+}
+
+/** The digest over the authored brief plus the decision row it rendered. */
+export function briefDigest(runDir, brief) {
+  return sha256(`${stableStringify(withoutBriefDigest(brief))}\n${dispositionSignature(runDir)}`);
+}
+
+export function readBrief(runDir) {
+  const file = briefPath(runDir);
+  if (!fs.existsSync(file)) return { brief: null, text: null };
+  const text = fs.readFileSync(file, 'utf8');
+  return { brief: JSON.parse(text), text };
+}
+
+function isObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+export function text(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+export function array(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function placeholder(value, key = '') {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (PLACEHOLDER.some((pattern) => pattern.test(trimmed))) return true;
+  // A cell that just repeats its column name is a placeholder, not a value.
+  return key !== '' && trimmed.toLowerCase() === key.toLowerCase();
+}
+
+/** Validate one brief and return `{errors, missing}`; no prose grading. */
+export function validateBrief(brief, { runType = 'quick_review' } = {}) {
+  const errors = [];
+  const missing = [];
+  const fail = (field, message) => {
+    errors.push(`${field}: ${message}`);
+    missing.push(field);
+  };
+
+  if (!isObject(brief)) return { errors: ['brief: must be a JSON object'], missing: ['brief'] };
+  if (brief.schema !== BRIEF_SCHEMA) fail('schema', `must be ${BRIEF_SCHEMA}`);
+  for (const key of TOP_LEVEL) {
+    if (!(key in brief)) fail(key, 'is required');
+    else if (brief[key] === null || brief[key] === '') fail(key, 'is empty');
+  }
+
+  const call = isObject(brief.call) ? brief.call : {};
+  if (!RECOMMENDATIONS.includes(call.recommendation)) fail('call.recommendation', `must be ${RECOMMENDATIONS.join('|')}`);
+  if (!CONFIDENCES.includes(call.confidence)) fail('call.confidence', `must be ${CONFIDENCES.join('|')}`);
+  if (!text(call.confidence_reason)) fail('call.confidence_reason', 'is required');
+  if (!text(call.owner)) fail('call.owner', 'is required');
+  if (call.clock !== undefined && typeof call.clock !== 'string') fail('call.clock', 'must be a string');
+  if (call.reversibility !== undefined && !['one_way', 'two_way', 'not_declared'].includes(call.reversibility)) {
+    fail('call.reversibility', 'must be one_way|two_way|not_declared');
+  }
+  if (runType !== 'quick_review') {
+    if (!text(call.clock) || call.clock === 'not_declared') fail('call.clock', 'a stress_test/decision_review needs a clock');
+    if (!['one_way', 'two_way'].includes(call.reversibility)) fail('call.reversibility', 'a stress_test/decision_review needs one_way|two_way');
+  }
+  if (runType === 'decision_review' && !text(call.review_date)) fail('call.review_date', 'a decision_review needs a review date');
+  if (call.recommendation === 'no_go' && !text(call.trigger)) fail('call.trigger', 'a no_go needs a reopen trigger');
+
+  const criteria = isObject(brief.criteria) ? brief.criteria : {};
+  if (!text(criteria.opposite_branch)) fail('criteria.opposite_branch', 'is required');
+  if (!Array.isArray(criteria.used)) fail('criteria.used', 'must be an array');
+  else if (criteria.used.length === 0 && runType !== 'quick_review' && !text(criteria.risk_posture)) {
+    fail('criteria.used', 'a stress_test/decision_review needs a declared criterion or risk posture');
+  }
+
+  const crux = array(brief.crux);
+  if (crux.length === 0) fail('crux', 'needs at least one item');
+  const claims = new Set();
+  for (const [index, item] of crux.entries()) {
+    const where = `crux[${index}]`;
+    if (!isObject(item)) { fail(where, 'must be an object'); continue; }
+    for (const key of ['id', 'claim', 'why', 'status']) if (!text(item[key])) fail(`${where}.${key}`, 'is required');
+    if (!CRUX_STATUSES.includes(item.status)) fail(`${where}.status`, `must be ${CRUX_STATUSES.join('|')}`);
+    if (claims.has(text(item.claim))) fail(`${where}.claim`, 'repeats another row');
+    claims.add(text(item.claim));
+    if (item.status === 'verified' && array(item.refs).length === 0 && !text(item.formula_ref)) {
+      fail(`${where}.refs`, 'a verified crux needs refs or a formula_ref');
+    }
+    if (item.status === 'not_verified' && !text(item.owner) && !text(item.route)) {
+      fail(`${where}.owner`, 'a not_verified crux needs an owner or a route');
+    }
+    if (runType === 'decision_review' && array(item.refs).length === 0 && !(text(item.owner) && text(item.route))) {
+      fail(`${where}.refs`, 'a decision_review crux needs refs or owner+route');
+    }
+  }
+  if (runType === 'stress_test' && !crux.some((item) => isObject(item) && text(item.falsifier))) {
+    fail('crux.falsifier', 'a stress_test needs at least one falsifier');
+  }
+
+  const change = array(brief.change);
+  if (change.length === 0) fail('change', 'needs at least one row');
+  const variables = new Set();
+  for (const [index, item] of change.entries()) {
+    const where = `change[${index}]`;
+    if (!isObject(item)) { fail(where, 'must be an object'); continue; }
+    for (const key of ['variable', 'unit', 'period', 'effect']) if (!text(String(item[key] ?? ''))) fail(`${where}.${key}`, 'is required');
+    if (!EFFECT_KINDS.includes(item.effect_kind)) fail(`${where}.effect_kind`, `must be ${EFFECT_KINDS.join('|')}`);
+    if (variables.has(text(item.variable))) fail(`${where}.variable`, 'repeats another row');
+    variables.add(text(item.variable));
+    if (item.not_computed === true && !text(item.reason)) fail(`${where}.reason`, 'a not_computed row needs a reason');
+    if (runType !== 'quick_review' && !text(item.threshold) && !text(item.verification_step)) {
+      fail(`${where}.threshold`, 'a stress_test/decision_review row needs a threshold or a verification step');
+    }
+  }
+
+  const against = isObject(brief.against) ? brief.against : {};
+  const dissent = array(against.dissent);
+  const redTeam = array(against.red_team);
+  if (runType === 'stress_test' && dissent.length === 0 && redTeam.length === 0) {
+    fail('against', 'a stress_test needs one dissent or red-team kill criterion');
+  }
+  if (runType === 'decision_review' && (dissent.length === 0 || redTeam.length === 0)) {
+    fail('against', 'a decision_review needs per-lens dissent and red-team kill criteria');
+  }
+
+  const gaps = array(brief.gaps);
+  for (const [index, item] of gaps.entries()) {
+    const where = `gaps[${index}]`;
+    if (!isObject(item)) { fail(where, 'must be an object'); continue; }
+    for (const key of ['gap', 'impact', 'owner', 'route', 'due']) if (!text(item[key])) fail(`${where}.${key}`, 'is required');
+    if (typeof item.critical !== 'boolean') fail(`${where}.critical`, 'must be a boolean');
+    if (!ROUTE_KINDS.includes(item.route_kind)) fail(`${where}.route_kind`, `must be ${ROUTE_KINDS.join('|')}`);
+    if (item.route_kind === 'evidence' && /^candidate[:_]/i.test(text(item.route))) {
+      fail(`${where}.route`, 'an evidence route cannot be the candidate decision');
+    }
+  }
+
+  const instrument = isObject(brief.instrument) ? brief.instrument : null;
+  if (!instrument) fail('instrument', 'must be an object');
+  else {
+    if (!text(instrument.inputs)) fail('instrument.inputs', 'is required');
+    if (!text(instrument.analysis)) fail('instrument.analysis', 'is required');
+    if (!text(instrument.not_done)) fail('instrument.not_done', 'is required');
+    const panel = isObject(instrument.panel) ? instrument.panel : null;
+    if (!panel) fail('instrument.panel', 'must be an object');
+    else {
+      if (!text(panel.nature)) fail('instrument.panel.nature', 'is required');
+      if (!Number.isFinite(panel.confidence)) fail('instrument.panel.confidence', 'must be a number');
+      if (!text(panel.scale)) fail('instrument.panel.scale', 'is required');
+    }
+    const validation = isObject(instrument.validation) ? instrument.validation : null;
+    if (!validation) fail('instrument.validation', 'must be an object');
+    else {
+      if (!text(validation.assessment)) fail('instrument.validation.assessment', 'is required');
+      if (!text(validation.candidate)) fail('instrument.validation.candidate', 'is required');
+      for (const [index, condition] of array(validation.conditions).entries()) {
+        const where = `instrument.validation.conditions[${index}]`;
+        for (const key of ['id', 'severity', 'status', 'text']) if (!text(condition?.[key])) fail(`${where}.${key}`, 'is required');
+        if (!SEVERITIES.includes(condition?.severity)) fail(`${where}.severity`, `must be ${SEVERITIES.join('|')}`);
+      }
+    }
+  }
+
+  const ask = isObject(brief.ask) ? brief.ask : {};
+  if (!text(ask.question)) fail('ask.question', 'is required');
+  const options = array(ask.options);
+  if (options.length < 2) fail('ask.options', 'needs at least two options');
+  for (const [index, option] of options.entries()) {
+    const where = `ask.options[${index}]`;
+    for (const key of ['label', 'consequence', 'protocol_option']) if (!text(option?.[key])) fail(`${where}.${key}`, 'is required');
+  }
+  if (ask.recommended !== undefined && ask.recommended !== null) {
+    const labels = options.map((option) => text(option?.label));
+    if (!labels.includes(text(ask.recommended)) && !Number.isInteger(ask.recommended)) {
+      fail('ask.recommended', 'must name an option label or index');
+    }
+  }
+
+  const provenance = isObject(brief.provenance) ? brief.provenance : {};
+  if (!ISO_INSTANT.test(text(provenance.as_of))) fail('provenance.as_of', 'must be an ISO instant');
+  if (!Array.isArray(provenance.decisions_recorded)) fail('provenance.decisions_recorded', 'must be an array');
+  if (!Number.isInteger(provenance.source_iteration)) fail('provenance.source_iteration', 'must be an integer');
+  if (provenance.source_basis_digest !== null && !/^[a-f0-9]{64}$/.test(text(provenance.source_basis_digest))) {
+    fail('provenance.source_basis_digest', 'must be null or 64 hex');
+  }
+
+  // Placeholders anywhere a string is a value, and a cell equal to its key.
+  const walk = (value, key) => {
+    if (typeof value === 'string') {
+      if (placeholder(value, key)) fail(key || 'value', `placeholder value "${value}"`);
+      return;
+    }
+    if (Array.isArray(value)) { value.forEach((item) => walk(item, key)); return; }
+    if (isObject(value)) for (const [nestedKey, nested] of Object.entries(value)) walk(nested, nestedKey);
+  };
+  walk(brief, '');
+  return { errors, missing };
+}

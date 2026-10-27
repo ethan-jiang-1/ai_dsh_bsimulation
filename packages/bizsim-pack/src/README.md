@@ -20,7 +20,7 @@ behavior, then follow its imports; do not read all of `src/`.
 | Run state | `state.mjs`, `check.mjs`, `init.mjs`, `ledger.mjs`, `decisions.mjs`, `digest.mjs`, `paths.mjs` | phases, one writer, decisions, init, canonical paths |
 | Gates | `gates/*.mjs` (one file per gate) | the run-gate checks; registry is `check.mjs` |
 | Case identity | `pack-id.mjs`, `compat.mjs`, `case-export.mjs`, `case-tar.mjs`, `case-archive.mjs` | pack identity, accept/migrate, export/import, archive |
-| Delivery | `publish.mjs`, `brief.mjs`, `manual.mjs` | FINAL/publish readiness, decision brief, run-manual drift |
+| Delivery | `publish.mjs`, `brief.mjs` (public facade), `brief-core.mjs`, `brief-readiness.mjs`, `brief-render.mjs`, `manual.mjs` | FINAL/publish readiness, brief schema/validation, derived readiness, rendering, run-manual drift |
 | Navigation | `navigation.mjs` | `CURRENT.md`, route-aware entry skill |
 | Evidence | `session-log.mjs`, `trace.mjs`, `present-receipt.mjs` | log adapter, derived TRACE, portable receipt |
 | Method | `research.mjs`, `calc.mjs`, `md.mjs` | approved research, formula registry, markdown helpers |

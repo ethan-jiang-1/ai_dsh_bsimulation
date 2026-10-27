@@ -72,19 +72,19 @@ so a reader can load one capability block instead of scanning the whole table.
 | legacy-runs | A v8 case keeps its pre-v9 FINAL | `tests/lib/brief.test.mjs` :: a v8 FINAL keeps the twelve-section list and needs no region |
 | run-gates | PEV gate requires a passing verdict | `tests/lib/run.test.mjs` :: pev gate reads iterations numerically, not lexicographically |
 | run-gates | Advance enforces the phase acceptance gates | `tests/cli/lifecycle.test.mjs` :: reviewed without FINAL stays reviewed, and the failure names the gate |
-| run-gates | bsim check evaluates one named gate | `tests/cli.test.mjs` :: check requires --gate and never prints a bare PASS |
-| run-gates | A failed standalone check is audited | `tests/cli.test.mjs` :: a failing check appends an audit row and touches no state; a pass stays silent |
-| run-gates | The trace gate requires a completed turn with provable provenance | `tests/cli.test.mjs` :: trace gate rejects a failed last turn and a missing cwd |
+| run-gates | bsim check evaluates one named gate | `tests/cli/surface.test.mjs` :: check requires --gate and never prints a bare PASS |
+| run-gates | A failed standalone check is audited | `tests/cli/surface.test.mjs` :: a failing check appends an audit row and touches no state; a pass stays silent |
+| run-gates | The trace gate requires a completed turn with provable provenance | `tests/cli/surface.test.mjs` :: trace gate rejects a failed last turn and a missing cwd |
 | run-gates | Publishing requires a present record | `tests/lib/publish.test.mjs` :: publishing requires a present record for FINAL |
 | run-gates | The current validated phase requires the candidate plan gate | `tests/lib/candidate-plan.test.mjs` :: validated requires a passing plan and a PEV source set |
 | run-gates | A case at the current schema requires the decision brief | `tests/lib/brief.test.mjs` :: structure requires the brief at simulated for v9 |
 | run-gates | The pack gate fails a mismatched agent pack | `tests/lib/agent-pack.test.mjs` :: a pack mismatch fails the gate and refuses a state write |
-| run-protocol | Phases advance only through bsim | `tests/cli.test.mjs` :: advance refuses a phase jump and leaves state unchanged |
-| run-protocol | state.json has exactly one writer | `tests/cli.test.mjs` :: a hand-edited state.json is caught by the structure gate |
+| run-protocol | Phases advance only through bsim | `tests/cli/surface.test.mjs` :: advance refuses a phase jump and leaves state unchanged |
+| run-protocol | state.json has exactly one writer | `tests/cli/surface.test.mjs` :: a hand-edited state.json is caught by the structure gate |
 | run-protocol | BP and Basis are frozen | `tests/lib/run.test.mjs` :: structure gate rejects a Basis changed after freeze |
 | run-protocol | Headless HITL answers are run-scoped and fail closed | `tests/lib/hitl.test.mjs` :: headless HITL fails closed when the answer file is absent |
-| run-protocol | Decisions carry provenance | `tests/cli.test.mjs` :: decide records who supplied the decision |
-| run-protocol | H2 disposition is recorded at the review route | `tests/cli.test.mjs` :: a candidate_disposition at intake is rejected and seeds no H2 row |
+| run-protocol | Decisions carry provenance | `tests/cli/surface.test.mjs` :: decide records who supplied the decision |
+| run-protocol | H2 disposition is recorded at the review route | `tests/cli/surface.test.mjs` :: a candidate_disposition at intake is rejected and seeds no H2 row |
 | run-protocol | Runs are listed without selecting a latest | `tests/cli/runs.test.mjs` :: list shows every run without selecting a latest |
 | run-protocol | The run index is derived data | `tests/cli/runs.test.mjs` :: index is derived and never writes state |
 | run-protocol | H0 writes a confirmed frame | `tests/lib/human-control.test.mjs` :: a filled frame and a confirm row pass the frame gate |
@@ -143,3 +143,4 @@ the honest limit recorded in [CHARTER §2](../CHARTER.md); do not read the row a
 
 - What the faces mean: [evaluation](evaluation.md)
 - Where the contracts live: [openspec specs](../openspec/specs/run-protocol/spec.md)
+- A concern-grouped reading map: [15-run-protocol-map](design/15-run-protocol-map.md)

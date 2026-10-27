@@ -29,9 +29,12 @@ artifact:
 
 ```sh
 pnpm --dir packages/bizsim-pack pack
-DSH_HOME=<profile-home> dsh plugin --profile <p> add file:./dsh-bizsim-pack-0.1.0.tgz
+DSH_HOME=<profile-home> dsh plugin --profile <p> add file:./dsh-bizsim-pack-<version>.tgz
 bsim doctor --profile <p>
 ```
+
+Replace `<version>` with the release version; the generated
+[`_dist/安装手册.md`](../../_dist/安装手册.md) carries the current one.
 
 Never write the global home by accident; see
 [63-dev-environment](../../docs/guides/63-dev-environment.md). Presets mount only

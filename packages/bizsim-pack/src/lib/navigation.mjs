@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { latestDecision } from './decisions.mjs';
+import { sectionBody } from './md.mjs';
 
 const PANEL_RUN_TYPES = ['stress_test', 'decision_review'];
 
@@ -153,19 +154,6 @@ export function reviewedGate(state, facts = {}) {
   }
   if (facts.reviewRoute === 'candidates') return { target: 'candidates', gates: ['review'] };
   return { target: null, gates: [] };
-}
-
-function sectionBody(text, heading) {
-  const lines = text.split('\n');
-  const pattern = new RegExp(`^##\\s+${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i');
-  const start = lines.findIndex((line) => pattern.test(line.trim()));
-  if (start < 0) return null;
-  const body = [];
-  for (let i = start + 1; i < lines.length; i += 1) {
-    if (/^##\s+/.test(lines[i])) break;
-    body.push(lines[i]);
-  }
-  return body.join('\n').trim();
 }
 
 /** The exact H0 question from RUN.md, or the pending marker. */

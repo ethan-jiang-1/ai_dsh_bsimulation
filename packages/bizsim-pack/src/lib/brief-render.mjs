@@ -1,0 +1,202 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { readState } from './state.mjs';
+import {
+  BRIEF_SCHEMA,
+  BRIEF_SCHEMA_VERSION,
+  REGION_END,
+  REGION_START,
+  array,
+  assessmentPath,
+  briefDigest,
+  briefPath,
+  finalPath,
+  readBrief,
+  text,
+  validateBrief,
+} from './brief-core.mjs';
+
+/** The marked region in a rendered document, or null. */
+export function readRegion(documentText) {
+  const start = documentText.indexOf(REGION_START);
+  if (start < 0) return null;
+  const end = documentText.indexOf(REGION_END, start + REGION_START.length);
+  if (end < 0) return null;
+  return { start, end: end + REGION_END.length, body: documentText.slice(start + REGION_START.length, end).trim() };
+}
+
+export function regionDigest(documentText) {
+  const region = readRegion(documentText);
+  if (!region) return null;
+  return region.body.match(/^- brief_digest:\s*([a-f0-9]{64})\s*$/m)?.[1] ?? null;
+}
+
+function list(value) {
+  return array(value).map((item) => String(item)).filter(Boolean).join(', ') || 'none';
+}
+
+function renderCall(brief) {
+  const call = brief.call ?? {};
+  return [
+    `- recommendation: ${call.recommendation ?? 'missing'}`,
+    `- confidence: ${call.confidence ?? 'missing'} — ${call.confidence_reason ?? 'missing reason'}`,
+    `- owner: ${call.owner ?? 'missing'}`,
+    `- clock: ${call.clock || 'not declared'}`,
+    `- reversibility: ${call.reversibility || 'not declared'}`,
+    `- review date: ${call.review_date || 'not set'}`,
+  ].join('\n');
+}
+
+function renderCrux(brief) {
+  return array(brief.crux).map((item) => {
+    const refs = array(item.refs).join(', ') || item.formula_ref || 'no ref';
+    return `- [${item.status}] ${item.claim} — ${item.why} (${refs}; ${item.owner || 'no owner'}/${item.route || 'no route'})`;
+  }).join('\n');
+}
+
+function renderChange(brief) {
+  const rows = array(brief.change).map((item) => {
+    const current = item.current ?? item.baseline ?? 'not stated';
+    const source = text(item.source) || array(item.refs).join(', ') || text(item.reason) || 'not stated';
+    return `| ${item.variable} | ${current} | ${item.threshold || 'not computed'} | ${item.effect} | ${item.unit} | ${item.period} | ${source} |`;
+  });
+  return ['| variable | current | threshold | effect | unit | period | source |', '|---|---|---|---|---|---|---|', ...rows].join('\n');
+}
+
+function renderAgainst(brief) {
+  const dissent = array(brief.against?.dissent).map((item) => {
+    const claim = text(item.claim) || text(item.dissent) || '(not provided)';
+    const resolve = text(item.what_would_resolve) || text(item.resolved_by) || '(not stated)';
+    return `- dissent ${text(item.lens) || '(unnamed lens)'}: ${claim} — resolve: ${resolve}`;
+  });
+  const red = array(brief.against?.red_team).map((item) => {
+    const failure = text(item.failure_mode) || text(item.criterion) || '(not named)';
+    const kill = text(item.kill_criterion) || text(item.criterion) || '(not stated)';
+    return `- red team: ${failure} — kill: ${kill}`;
+  });
+  return [...dissent, ...red].join('\n') || '- none recorded';
+}
+
+function renderGaps(brief) {
+  return array(brief.gaps).map((item) => `- ${item.gap}${item.critical ? ' (critical)' : ''} — ${item.impact}; owner ${item.owner}; route ${item.route_kind}:${item.route}; due ${item.due}`).join('\n') || '- none';
+}
+
+function renderInstrument(brief) {
+  const instrument = brief.instrument ?? {};
+  const panel = instrument.panel ?? {};
+  const validation = instrument.validation ?? {};
+  const conditions = array(validation.conditions).map((item) => `${item.id} ${item.severity} ${item.status}: ${item.text}`).join('; ') || 'none';
+  return [
+    `- inputs: ${instrument.inputs ?? 'missing'}`,
+    `- analysis: ${instrument.analysis ?? 'missing'}`,
+    `- panel: ${panel.nature ?? 'missing'}; ${panel.confidence ?? '?'} on ${panel.scale ?? 'missing scale'}`,
+    `- validation: assessment ${validation.assessment ?? 'missing'}; candidate ${validation.candidate ?? 'missing'}; conditions ${conditions}`,
+    `- decisions recorded: ${list(instrument.decisions)}`,
+    `- not done: ${instrument.not_done ?? 'missing'}`,
+  ].join('\n');
+}
+
+function renderAsk(brief) {
+  const ask = brief.ask ?? {};
+  const options = array(ask.options).map((item) => `- ${item.label} — ${item.consequence} (protocol: ${item.protocol_option})`).join('\n');
+  return [`Question: ${ask.question ?? 'missing'}`, '', options, '', `Recommended: ${ask.recommended ?? 'not stated'}`].join('\n');
+}
+
+export function renderBriefText(brief, digest) {
+  return [
+    REGION_START,
+    '',
+    '## Decision brief',
+    '',
+    `- brief_digest: ${digest}`,
+    `- as_of: ${brief.provenance?.as_of ?? 'missing'}`,
+    `- schema: ${brief.schema ?? BRIEF_SCHEMA}`,
+    '',
+    '### The call',
+    '',
+    renderCall(brief),
+    '',
+    '### The crux',
+    '',
+    renderCrux(brief),
+    '',
+    '### What would change the answer',
+    '',
+    renderChange(brief),
+    '',
+    '### The case against',
+    '',
+    renderAgainst(brief),
+    '',
+    "### What we don't know",
+    '',
+    renderGaps(brief),
+    '',
+    '### How this run was made',
+    '',
+    renderInstrument(brief),
+    '',
+    '### Your call',
+    '',
+    renderAsk(brief),
+    '',
+    '### Provenance',
+    '',
+    `- decisions recorded: ${list(brief.provenance?.decisions_recorded)}`,
+    `- source iteration: ${brief.provenance?.source_iteration ?? 'missing'}`,
+    `- source basis digest: ${brief.provenance?.source_basis_digest ?? 'null'}`,
+    '',
+    REGION_END,
+  ].join('\n');
+}
+
+function replaceRegion(documentText, block) {
+  const region = readRegion(documentText);
+  if (!region) return null;
+  return `${documentText.slice(0, region.start)}${block}${documentText.slice(region.end)}`;
+}
+
+/**
+ * Render the brief into ASSESSMENT (required) and FINAL (when it exists).
+ * Returns the digest and the files written; refuses before writing anything.
+ */
+export function writeBrief(runDir) {
+  const { brief } = readBrief(runDir);
+  if (!brief) return { ok: false, errors: ['assessment/DECISION.json is missing'] };
+  const state = readState(runDir);
+  if (!Number.isInteger(state.run_schema_version) || state.run_schema_version < BRIEF_SCHEMA_VERSION) {
+    return {
+      ok: false,
+      errors: [`run_schema_version ${state.run_schema_version ?? 'legacy'} is brief-legacy; --write requires v${BRIEF_SCHEMA_VERSION} and does not migrate`],
+    };
+  }
+  const validation = validateBrief(brief, { runType: state.run_type });
+  if (validation.errors.length > 0) return { ok: false, errors: validation.errors };
+  const digest = briefDigest(runDir, brief);
+  const block = renderBriefText(brief, digest);
+  if (/(?::|\|)\s*undefined(?:\s*[—|]|\s*$)/m.test(block) || block.includes('[object Object]')) {
+    return {
+      ok: false,
+      errors: ['rendered brief contains undefined or [object Object]; name against.dissent[].claim, against.red_team[].failure_mode/kill_criterion, and change[].current/source'],
+    };
+  }
+  const targets = [assessmentPath(runDir)];
+  if (fs.existsSync(finalPath(runDir))) targets.push(finalPath(runDir));
+  const writes = [];
+  for (const file of targets) {
+    if (!fs.existsSync(file)) return { ok: false, errors: [`${path.relative(runDir, file)} is missing; write the document before rendering the brief`] };
+    const text = fs.readFileSync(file, 'utf8');
+    const replaced = replaceRegion(text, block);
+    if (replaced === null) return { ok: false, errors: [`${path.relative(runDir, file)} has no marked ${REGION_START} region`] };
+    writes.push([file, replaced]);
+  }
+  for (const [file, text] of writes) fs.writeFileSync(file, text, 'utf8');
+  writeBriefDigest(runDir, brief, digest);
+  return { ok: true, digest, files: targets.map((file) => path.relative(runDir, file)) };
+}
+
+/** Store the derived digest in the authored JSON so the file names its render. */
+function writeBriefDigest(runDir, brief, digest) {
+  const next = { ...brief, provenance: { ...(brief.provenance ?? {}), brief_digest: digest } };
+  fs.writeFileSync(briefPath(runDir), `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+}

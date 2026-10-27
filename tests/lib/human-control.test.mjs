@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
+import { appendDecision } from '../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { checkReview } from '../../packages/bizsim-pack/src/lib/gates/review.mjs';
 import { bsim, initViaCli, seedReviewed, syncEvidenceHeaders, writeBasis, writeFrame } from '../helpers/run.mjs';
@@ -56,6 +57,29 @@ test('a stale Basis authorization fails and a matching one passes', () => {
   const stale = runGate(runDir, 'authorize');
   assert.equal(stale.ok, false);
   assert.match(stale.errors.join('; '), /does not match/);
+});
+
+test('authorize names missing state, legacy schema, no row, refusal, and unavailable basis', () => {
+  const empty = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-auth-')), 'missing');
+  assert.match(runGate(empty, 'authorize').errors.join('; '), /state/);
+
+  const legacyDir = initViaCli();
+  const legacyFile = path.join(legacyDir, 'state.json');
+  const legacy = JSON.parse(fs.readFileSync(legacyFile, 'utf8'));
+  delete legacy.run_schema_version;
+  fs.writeFileSync(legacyFile, JSON.stringify(legacy));
+  const legacyResult = runGate(legacyDir, 'authorize');
+  assert.equal(legacyResult.ok, true);
+  assert.equal(legacyResult.legacy, true);
+
+  const runDir = atBasis();
+  writeBasis(runDir);
+  assert.match(runGate(runDir, 'authorize').errors.join('; '), /no basis_authorize/);
+  appendDecision(runDir, { type: 'basis_authorize', option: 'stop', owner: 'operator' });
+  assert.match(runGate(runDir, 'authorize').errors.join('; '), /not approve/);
+  appendDecision(runDir, { type: 'basis_authorize', option: 'approve', owner: 'operator', digest: 'a'.repeat(64) });
+  fs.unlinkSync(path.join(runDir, 'basis/BASIS.md'));
+  assert.match(runGate(runDir, 'authorize').errors.join('; '), /basis digest unavailable/);
 });
 
 test('a missing authorization fails the simulated advance', () => {

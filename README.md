@@ -21,10 +21,10 @@ business decision.
 > have been observed. The installed npm DSH `0.2.1-rc.3` has also mounted the
 > pack on the real Web page and completed Lead-preset turns against a standalone
 > case ([evidence](_backlog/research/evidence/2026-10-27-npm-dsh-page-turns.md)).
-> Open: the Agent Team H1 adjudication (human), a clean single-session T-004
-> rerun (the 2026-10-26 controlled run reused model-authored artifacts), a fresh
-> cockpit screenshot pass on the built Web client, and npm publish. This block
-> is the only status statement; other docs link here.
+> Open: the Agent Team H1 adjudication (human), a clean single-session L4 rerun
+> (the stronger T-004 form; the 2026-10-26 controlled run reused model-authored
+> artifacts), a fresh cockpit screenshot pass on the built Web client, and npm
+> publish. This block is the only status statement; other docs link here.
 
 ## What it does
 
@@ -59,6 +59,12 @@ tree's own devDependencies; the build uses the vendored toolchain and native add
 pnpm --dir vendor/dsh install
 bash dev/vendor-build.sh
 ```
+
+The client bundle step is currently blocked in this environment
+([dev/README](dev/README.md)); a dev home with a prebuilt
+`vendor/dsh/apps/web/dist` can still run the page probes. To exercise an
+installed npm DSH instead, pass `--dsh-bin "$(command -v dsh)" --no-overlays`
+to the e2e probes.
 
 The BizSim Web surface is a dev profile. Source `dev/env.sh`, create the profile
 once in the dev home, then start it:

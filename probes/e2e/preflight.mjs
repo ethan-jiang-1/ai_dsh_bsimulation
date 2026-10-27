@@ -26,3 +26,45 @@ export function workspaceChipError(workspaceArg, chipText) {
   if (!actual || path.basename(actual) === expected) return null;
   return `workspace not selected: page shows ${JSON.stringify(actual)}, expected ${expected}; select it in the page or omit --workspace`;
 }
+
+/**
+ * A Decision tab can render a terminal state (legacy, error, not-ready, no
+ * workspace) instead of the authored brief. The legacy notice and a not-ready
+ * state both contain `FINAL`, so a body-text expectation can go green without a
+ * projection. Only a rendered document surface is evidence; this classifies the
+ * surface the probe found and names the refusal.
+ *
+ * @param {{ kind: 'document'|'state'|'none', text?: string }|null} surface
+ * @returns {string|null}
+ */
+export function decisionSurfaceError(surface) {
+  if (!surface || surface.kind === 'none') return null;
+  if (surface.kind === 'state') {
+    const text = String(surface.text ?? '').replace(/\s+/g, ' ').trim();
+    return `Decision view rendered a state, not the decision brief: ${text.slice(0, 300)}`;
+  }
+  return null;
+}
+
+/**
+ * Fail before spawning a server or Chrome when a required binary is absent.
+ * The probe cannot build the vendored Web client; a missing dist is a
+ * prerequisite, not a page failure, and the caller can use --dsh-bin instead.
+ *
+ * @param {{ dshBin?: string|null, chromeBin?: string|null, root?: string|null }} options
+ * @returns {string|null}
+ */
+export function probePrerequisiteError({ dshBin = null, chromeBin = null, root = null } = {}) {
+  if (dshBin && !fs.existsSync(dshBin)) return `--dsh-bin does not exist: ${dshBin}`;
+  if (!dshBin && root) {
+    const dist = path.join(root, 'vendor/dsh/apps/web/dist/index.html');
+    if (!fs.existsSync(dist)) {
+      return `vendored Web dist is missing: ${dist}; build it (see dev/README.md) or pass --dsh-bin <installed dsh> --no-overlays`;
+    }
+  }
+  // A bare command name is resolved by spawn; only an explicit path can be checked.
+  if (chromeBin && /[/\\]/.test(chromeBin) && !fs.existsSync(chromeBin)) {
+    return `Chrome not found: ${chromeBin}; pass --chrome <path> or set CHROME_PATH`;
+  }
+  return null;
+}

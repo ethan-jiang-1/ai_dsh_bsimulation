@@ -19,6 +19,7 @@
 | Is the intent → contract bridge healthy? | `pnpm openspec:check` |
 | Which change shape is current? | `openspec/schemas/bizsim/` + [`_backlog/methods/issues-to-openspec.md`](../_backlog/methods/issues-to-openspec.md) |
 | How do I query the archive? | [`openspec/changes/archive/INDEX.md`](../openspec/changes/archive/INDEX.md) (`pnpm openspec:index`) |
+| I need one run-protocol requirement, not the whole spec | [design/15-run-protocol-map.md](design/15-run-protocol-map.md) |
 | Which deferred decisions can re-open? | [_backlog/triggers.md](../_backlog/triggers.md) |
 | Which tests or gates prove the repo? | [tests/README](../tests/README.md) + [checks/README](../checks/README.md) |
 | What "done" means | [evaluation.md](evaluation.md) |
@@ -48,9 +49,11 @@
 ## Design docs
 
 - [10-architecture.md](design/10-architecture.md) — DSH-first layering, repo shape
+- [15-run-protocol-map.md](design/15-run-protocol-map.md) — 41 run-protocol requirements grouped by concern; read one group, not 829 lines
 - [20-roles.md](design/20-roles.md) — Lean roster, Agent Team, PEV v2
 - [30-simulation-method.md](design/30-simulation-method.md) — BP → Basis → scenarios → brief
 - [40-cockpit.md](design/40-cockpit.md) — cockpit surfaces, host projection, limits
+- [45-cockpit-copy.md](design/45-cockpit-copy.md) — Chinese copy rules and brand boundary
 - [50-run-state.md](design/50-run-state.md) — phases, `state.json`, `bsim`
 - [60-intent-carriers.md](design/60-intent-carriers.md) — which carrier for which intent
 - [70-feedback-and-traces.md](design/70-feedback-and-traces.md) — feedback, DSH session trace, gate log, derived TRACE
@@ -80,23 +83,23 @@ bug. `_backlog/` never outranks either.
 ## History
 
 Review snapshots are history, not onboarding. The latest six-dimension review is
-the [2026-10-27 cleanup sweep](../_backlog/research/reviews/2026-10-27-six-dimension-cleanup-sweep.md);
+the [2026-10-28 second sweep](../_backlog/research/reviews/2026-10-28-six-dimension-second-sweep.md);
 it is evidence, not authority. Landed reviews move to
 `_backlog/_archive/research/`; do not read them before the current contracts.
 
 The archive has a query surface, not a second authority:
 [`openspec/changes/archive/INDEX.md`](../openspec/changes/archive/INDEX.md) lists
 capability, added/modified/removed counts, why, and decision line for every archived change.
-The 40 changes before `shape-v2-closeout` (2026-10-24) are shape v1
+The changes before `shape-v2-closeout` (2026-10-24) are shape v1
 (`Routing.level`); active changes are v2 (`Routing.class`). The archive is not
 re-graded; D51 records the boundary.
 
-The active research program — old-harness gap map, project-goal review, and the
-promoted issue set — is the
+The research program that produced the old-harness gap map, project-goal review,
+and the promoted issue set closed on 2026-10-23: the
 [BizSim-on-DSH gap program](../_backlog/_archive/research/programs/bizsim-harness-gap/README.md).
 Its eleven candidates were promoted to `_backlog/issues/` on 2026-10-23; the
 [sequencing note](../_backlog/_archive/research/programs/bizsim-harness-gap/sequencing.md)
-owns the landing order and the resolved forks. Research here is not authority.
+records the landing order and the resolved forks. Research here is not authority.
 
 ## See also
 

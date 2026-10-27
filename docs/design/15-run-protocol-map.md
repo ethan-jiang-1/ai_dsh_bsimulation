@@ -1,0 +1,87 @@
+# 15 — Run-protocol reading map
+
+> Read when: you need one `run-protocol` requirement but do not want to scan the
+> 829-line spec.
+
+This is a **derived reading map**, not authority. The normative text is
+[openspec/specs/run-protocol/spec.md](../../openspec/specs/run-protocol/spec.md);
+the requirement→proof table is [spec-trace](../spec-trace.md). The map groups the
+41 requirements by the concern a task usually starts from, so a reader can load
+one section and then open only the named requirement(s).
+
+## State, phase, and identity
+
+Read with [50-run-state](50-run-state.md).
+
+- `Phases advance only through bsim`
+- `state.json has exactly one writer`
+- `BP and Basis are frozen`
+- `Runs are listed without selecting a latest`
+- `The run index is derived data`
+- `The workspace index is manual and derived`
+- `A run's identity record is write-once`
+- `A current run's rerun is a material iteration`
+
+## Human control and decisions
+
+Read with [50-run-state](50-run-state.md) and [20-roles](20-roles.md).
+
+- `Headless HITL answers are run-scoped and fail closed`
+- `Decisions carry provenance`
+- `H2 disposition is recorded at the review route`
+- `H0 writes a confirmed frame`
+- `The Basis is authorized before simulation`
+- `The review route is a human decision`
+- `Decision options are finite and phase-bound`
+- `Candidate decisions are finite and name a real candidate`
+- `A block is a human-routed control state`
+
+## Case entry and navigation
+
+Read with the case manual, [workspace/AGENTS.md](../../packages/bizsim-pack/workspace/AGENTS.md).
+
+- `The case compass is derived`
+- `The entry skill resolves from the case state`
+- `The H0 question is the cover question`
+- `The case entry is bounded`
+- `The workspace view uses case language`
+
+## Evidence, PEV, research, and feedback
+
+Read with [70-feedback-and-traces](70-feedback-and-traces.md).
+
+- `Evidence names the iteration and digest it used`
+- `PEV follows the active candidate`
+- `PEV binds the digest it verified`
+- `Feedback carries a finite route`
+- `Research results are recorded with provenance`
+- `Current research is one approved, frozen batch`
+- `Session-log access uses one supported-generation adapter`
+- `The trace gate identifies a Lead run without prompt prose`
+
+## Portability, pack, and publish
+
+Read with [80-case-data](80-case-data.md) and [66-standalone](../guides/66-standalone.md).
+
+- `A run records and enforces its agent pack`
+- `A case entry and discovery are relocatable`
+- `A closed run is unpublished until publish`
+- `Publish accepts a portable present receipt`
+- `A case continues under a compatible pack by explicit acceptance`
+- `A case migrates by copy-forward`
+- `A case cannot be created inside a DSH-owned root`
+
+## Lifecycle and method
+
+Read with [66-standalone](../guides/66-standalone.md) and [65-release](../guides/65-release.md).
+
+- `bsim calc reads only numeric basis values`
+- `Export writes a verifiable case package`
+- `Import verifies a package and creates a new case`
+- `Archive, restore, and purge are explicit lifecycle commands`
+
+## See also
+
+- The normative spec: [run-protocol](../../openspec/specs/run-protocol/spec.md)
+- The requirement-to-proof table: [spec-trace](../spec-trace.md)
+- Phases and the state writer: [50-run-state](50-run-state.md)

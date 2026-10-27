@@ -20,6 +20,13 @@ test('brief --json reports readiness and --write renders', () => {
   assert.match(check.stdout, /PASS brief/);
 });
 
+test('brief names a missing assessment/DECISION.json', () => {
+  const runDir = initViaCli('quick_review');
+  const result = bsim(['brief', runDir]);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /assessment\/DECISION\.json|missing/);
+});
+
 test('brief refuses an unknown flag', () => {
   const runDir = initViaCli('quick_review', { seed: true });
   const result = bsim(['brief', runDir, '--nope']);

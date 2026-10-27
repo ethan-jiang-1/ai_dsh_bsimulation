@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { hasDecisionTypeAt, latestDecision } from '../ledger.mjs';
-import { exists, read, sectionTable } from '../md.mjs';
+import { exists, headerValue, read, sectionBody, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
 import { briefDigest, readBrief, readRegion, regionDigest } from '../brief.mjs';
 
@@ -30,25 +30,6 @@ const OUTCOME = {
 };
 
 const SETTLED = ['accepted', 'revised'];
-
-/** Body of one `## <heading>` section, or null when the heading is absent. */
-function sectionBody(text, heading) {
-  const lines = text.split('\n');
-  const pattern = new RegExp(`^##\\s+${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i');
-  const start = lines.findIndex((line) => pattern.test(line.trim()));
-  if (start < 0) return null;
-  const body = [];
-  for (let i = start + 1; i < lines.length; i += 1) {
-    if (/^##\s+/.test(lines[i])) break;
-    body.push(lines[i]);
-  }
-  return body.join('\n').trim();
-}
-
-function headerValue(text, key) {
-  const match = text.match(new RegExp(`^\\s*-\\s*${key}:\\s*(\\S+)\\s*$`, 'im'));
-  return match?.[1] ?? null;
-}
 
 const EVIDENCE_REFERENCE = /B-\d+|D-\d+|DEC-\d+|`[^`]+`|[\w./-]+\.(md|json|ya?ml|csv)/;
 

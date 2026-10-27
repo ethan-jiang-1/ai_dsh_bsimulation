@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { compareAgentPack, packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.mjs';
 
-const PACK = path.resolve(new URL('../..', import.meta.url).pathname, 'packages/bizsim-pack');
+const PACK = path.resolve(fileURLToPath(new URL('../..', import.meta.url)), 'packages/bizsim-pack');
 
 function copyPack() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-pack-id-'));

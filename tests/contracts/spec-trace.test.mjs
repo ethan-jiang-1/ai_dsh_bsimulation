@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(new URL('../..', import.meta.url).pathname);
+const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
 function read(rel) {
   return fs.readFileSync(path.join(root, rel), 'utf8');
@@ -55,4 +56,15 @@ test('every proof names an existing test or a human review reason', () => {
     assert.ok(fs.existsSync(path.join(root, file)), `${label} names a missing file: ${file}`);
     assert.ok(read(file).includes(testName), `${label} names a test that ${file} does not contain: ${testName}`);
   }
+});
+
+test('the run-protocol map names every requirement exactly once', () => {
+  const map = read('docs/design/15-run-protocol-map.md');
+  const names = requirements()
+    .filter((row) => row.capability === 'run-protocol')
+    .map((row) => row.requirement);
+  const missing = names.filter((name) => !map.includes(`\`${name}\``));
+  const duplicated = names.filter((name) => map.split(`\`${name}\``).length - 1 !== 1);
+  assert.deepEqual(missing, [], `run-protocol map is missing: ${missing.join('; ')}`);
+  assert.deepEqual(duplicated, [], `run-protocol map repeats: ${duplicated.join('; ')}`);
 });
