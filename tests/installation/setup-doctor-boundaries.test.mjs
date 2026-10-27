@@ -13,6 +13,22 @@ function temp() {
   return { root, dsh: makeFakeDsh(root, PACK) };
 }
 
+
+function readRecord(home, profile = 'bizsim') {
+  const file = path.join(home, 'bizsim/setup.json');
+  const value = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (value.schema === 2) return value.profiles[profile];
+  return value;
+}
+
+function writeRecord(home, record, profile = 'bizsim') {
+  const file = path.join(home, 'bizsim/setup.json');
+  const value = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (value.schema === 2) value.profiles[profile] = record;
+  else Object.assign(value, record);
+  fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+}
+
 function runSetup(root, dsh, args = []) {
   return bsim(['setup', '--home', path.join(root, 'home'), '--data', path.join(root, 'cases'), '--dsh', dsh, ...args]);
 }
@@ -22,7 +38,7 @@ test('a dedicated setup writes one workspace row and the lead/zh defaults', () =
   const home = path.join(root, 'home');
   const result = runSetup(root, dsh, ['--json']);
   assert.equal(result.status, 0, result.stderr);
-  const record = JSON.parse(fs.readFileSync(path.join(home, 'bizsim/setup.json'), 'utf8'));
+  const record = readRecord(home);
   assert.equal(record.profileMode, 'dedicated');
   assert.equal(record.workspaceConfined, true);
   const patch = fs.readFileSync(path.join(home, 'profiles/bizsim/cordis.patch.yml'), 'utf8');
@@ -48,7 +64,7 @@ test('a shared profile keeps its locale/default and records no confinement', () 
   fs.writeFileSync(path.join(profile, 'cordis.patch.yml'), "- id: locale\n  name: '@deepseek-ai/dsh-client-locale'\n  config:\n    preference: en\n");
   const result = runSetup(root, dsh, ['--profile', 'shared', '--json']);
   assert.equal(result.status, 0, result.stderr);
-  const record = JSON.parse(fs.readFileSync(path.join(home, 'bizsim/setup.json'), 'utf8'));
+  const record = readRecord(home, 'shared');
   assert.equal(record.profileMode, 'shared');
   assert.equal(record.workspaceConfined, false);
   const patch = fs.readFileSync(path.join(profile, 'cordis.patch.yml'), 'utf8');
@@ -137,9 +153,9 @@ test('doctor fails a copied home, a tampered pack, a file root, and port zero', 
   fs.rmSync(path.join(root, 'cases'), { recursive: true, force: true });
   fs.writeFileSync(path.join(root, 'cases'), 'not a directory\n');
   const setupFile = path.join(home, 'bizsim/setup.json');
-  const record = JSON.parse(fs.readFileSync(setupFile, 'utf8'));
+  const record = readRecord(home);
   record.casesRoot = path.join(root, 'cases');
-  fs.writeFileSync(setupFile, `${JSON.stringify(record, null, 2)}\n`);
+  writeRecord(home, record);
   const fileRoot = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--dsh', dsh, '--no-port']);
   assert.equal(fileRoot.status, 1);
   assert.match(fileRoot.stdout, /FAIL cases-root/);
@@ -170,10 +186,10 @@ test('a legacy setup-owned profile is re-detected as dedicated and restores defa
   assert.equal(runSetup(root, dsh).status, 0);
   const patchFile = path.join(home, 'profiles/bizsim/cordis.patch.yml');
   const setupFile = path.join(home, 'bizsim/setup.json');
-  const record = JSON.parse(fs.readFileSync(setupFile, 'utf8'));
+  const record = readRecord(home);
   delete record.profileMode;
   delete record.workspaceConfined;
-  fs.writeFileSync(setupFile, `${JSON.stringify(record, null, 2)}\n`);
+  writeRecord(home, record);
   fs.writeFileSync(patchFile, fs.readFileSync(patchFile, 'utf8')
     .replace(/\n- id: agent-preset-registry\n(?:  .*\n)*/m, '\n')
     .replace(/\n- id: locale\n(?:  .*\n)*/m, '\n'));
@@ -183,7 +199,7 @@ test('a legacy setup-owned profile is re-detected as dedicated and restores defa
 
   const again = runSetup(root, dsh, ['--json']);
   assert.equal(again.status, 0, again.stderr);
-  const restored = JSON.parse(fs.readFileSync(setupFile, 'utf8'));
+  const restored = readRecord(home);
   assert.equal(restored.profileMode, 'dedicated');
   const patch = fs.readFileSync(patchFile, 'utf8');
   assert.match(patch, /default: lead/);

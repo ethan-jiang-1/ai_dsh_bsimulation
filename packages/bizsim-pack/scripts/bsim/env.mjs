@@ -63,22 +63,26 @@ export function setupPath(home) {
   return path.join(home, 'bizsim', 'setup.json');
 }
 
+/**
+ * The user-visible case root a new setup uses when nothing is configured. It
+ * is a sibling of the DSH home, so `~/.dsh` gives `~/BizSim/cases`; a custom
+ * home keeps its cases outside the home instead of putting deliverables inside
+ * the disposable app state.
+ */
+export function defaultCasesRoot(home) {
+  const resolved = path.resolve(home);
+  const parent = path.dirname(resolved);
+  if (parent === resolved) return path.join(os.homedir(), 'BizSim', 'cases');
+  return path.join(parent, 'BizSim', 'cases');
+}
+
 export function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 
-export function readSetup(home) {
-  const file = setupPath(home);
-  if (!fs.existsSync(file)) return null;
+function validateSetupRecord(home, value, file) {
   const invalid = (detail) => new Error(`invalid setup.json at ${file}: ${detail}`);
-  let value;
-  try {
-    value = readJson(file);
-  } catch (error) {
-    throw invalid(error.message);
-  }
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid('expected an object');
-  if (value.schema !== 1) throw invalid(`unsupported schema ${JSON.stringify(value.schema)}`);
   for (const key of ['home', 'profile', 'casesRoot', 'workspaceDocuments', 'binDir', 'installSpec']) {
     if (typeof value[key] !== 'string' || value[key].trim() === '') throw invalid(`missing ${key}`);
   }
@@ -99,6 +103,151 @@ export function readSetup(home) {
     throw invalid('dshArgs must be an array of strings');
   }
   return value;
+}
+
+/**
+ * Read the setup file as a registry. Schema 1 is the old one-record file; it
+ * is accepted as one profile entry so a deployment can upgrade on the next
+ * write without a forced migration.
+ */
+export function readSetupRegistry(home) {
+  const file = setupPath(home);
+  if (!fs.existsSync(file)) return null;
+  const invalid = (detail) => new Error(`invalid setup.json at ${file}: ${detail}`);
+  let value;
+  try {
+    value = readJson(file);
+  } catch (error) {
+    throw invalid(error.message);
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid('expected an object');
+  if (value.schema === 1) {
+    const record = validateSetupRecord(home, value, file);
+    return { schema: 1, file, record };
+  }
+  if (value.schema !== 2) throw invalid(`unsupported schema ${JSON.stringify(value.schema)}`);
+  if (!value.profiles || typeof value.profiles !== 'object' || Array.isArray(value.profiles)) {
+    throw invalid('schema 2 needs a profiles object');
+  }
+  const profiles = {};
+  for (const [name, record] of Object.entries(value.profiles)) {
+    if (typeof name !== 'string' || name === '' || name.includes('/') || name.includes('\\')) {
+      throw invalid(`invalid profile key ${JSON.stringify(name)}`);
+    }
+    if (record && (record.profile === undefined || record.profile === name)) {
+      profiles[name] = { ...validateSetupRecord(home, { ...record, profile: name }, file), profile: name };
+    } else {
+      throw invalid(`profile ${name} record does not name that profile`);
+    }
+  }
+  return { schema: 2, file, profiles };
+}
+
+/** Every profile entry, schema 1 included, as `{profile, record}` rows. */
+export function setupProfiles(home) {
+  const registry = readSetupRegistry(home);
+  if (!registry) return [];
+  if (registry.schema === 1) return [{ profile: registry.record.profile, record: registry.record }];
+  return Object.entries(registry.profiles)
+    .map(([profile, record]) => ({ profile, record }))
+    .sort((a, b) => a.profile.localeCompare(b.profile));
+}
+
+/**
+ * The selected profile's record. Without a profile, a single entry is
+ * unambiguous and the default profile wins over a multi-entry registry; a
+ * caller that needs to reject ambiguity uses `setupProfiles`/`resolveSetupProfile`.
+ */
+export function readSetup(home, profile) {
+  const entries = setupProfiles(home);
+  if (entries.length === 0) return null;
+  if (profile) return entries.find((entry) => entry.profile === profile)?.record ?? null;
+  if (entries.length === 1) return entries[0].record;
+  return entries.find((entry) => entry.profile === DEFAULT_PROFILE)?.record ?? null;
+}
+
+/** The profile a command should use when none was passed explicitly. */
+export function resolveSetupProfile(home, requested) {
+  if (requested) return requested;
+  const entries = setupProfiles(home);
+  if (entries.length === 1) return entries[0].profile;
+  if (entries.some((entry) => entry.profile === DEFAULT_PROFILE)) return DEFAULT_PROFILE;
+  return DEFAULT_PROFILE;
+}
+
+function writeSetupRegistry(home, registry) {
+  const file = setupPath(home);
+  const dir = path.dirname(file);
+  if (fs.existsSync(dir) && fs.lstatSync(dir).isSymbolicLink()) {
+    throw new Error(`refusing to write ${dir}: it is a symbolic link`);
+  }
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  try {
+    fs.chmodSync(dir, 0o700);
+  } catch {
+    /* an existing directory keeps its mode */
+  }
+  const tmp = path.join(dir, `.setup.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
+  try {
+    fs.writeFileSync(tmp, `${JSON.stringify(registry, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+    fs.renameSync(tmp, file);
+    fs.chmodSync(file, 0o600);
+  } finally {
+    if (fs.existsSync(tmp)) fs.rmSync(tmp, { force: true });
+  }
+}
+
+/** Merge one profile record into the registry, upgrading schema 1 on write. */
+export function writeSetup(home, record) {
+  if (!record || typeof record !== 'object' || typeof record.profile !== 'string' || record.profile === '') {
+    throw new Error('writeSetup needs a record with a profile');
+  }
+  const registry = readSetupRegistry(home);
+  const profiles = registry
+    ? (registry.schema === 1 ? { [registry.record.profile]: registry.record } : { ...registry.profiles })
+    : {};
+  const { schema, ...clean } = record;
+  profiles[record.profile] = { ...clean, profile: record.profile };
+  writeSetupRegistry(home, { schema: 2, profiles });
+  return profiles[record.profile];
+}
+
+/** Remove one profile entry; `profile` omitted removes the whole registry. */
+export function removeSetup(home, profile) {
+  const file = setupPath(home);
+  if (!fs.existsSync(file)) return { removed: [], file };
+  const dir = path.dirname(file);
+  if (fs.lstatSync(dir).isSymbolicLink()) throw new Error(`refusing to remove through a symbolic link: ${dir}`);
+  if (!profile) {
+    fs.rmSync(file, { force: true });
+    try {
+      if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+    } catch {
+      /* another file keeps the directory */
+    }
+    return { removed: ['*'], file };
+  }
+  const registry = readSetupRegistry(home);
+  if (!registry) return { removed: [], file };
+  if (registry.schema === 1) {
+    if (registry.record.profile !== profile) return { removed: [], file };
+    fs.rmSync(file, { force: true });
+    return { removed: [profile], file };
+  }
+  if (!registry.profiles[profile]) return { removed: [], file };
+  const profiles = { ...registry.profiles };
+  delete profiles[profile];
+  if (Object.keys(profiles).length === 0) {
+    fs.rmSync(file, { force: true });
+    try {
+      if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+    } catch {
+      /* another file keeps the directory */
+    }
+  } else {
+    writeSetupRegistry(home, { schema: 2, profiles });
+  }
+  return { removed: [profile], file };
 }
 
 export function profileManifest(home, profile = DEFAULT_PROFILE) {

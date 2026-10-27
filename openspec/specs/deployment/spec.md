@@ -212,3 +212,135 @@ before writing.
 
 - **WHEN** `--data` resolves under `<home>/sessions` or `<home>/bizsim`
 - **THEN** setup exits non-zero before writing
+
+### Requirement: Setup defaults the case root outside the DSH home
+
+`bsim setup` SHALL resolve the case root in the order explicit `--data`,
+`BSIM_CASES`, then `<home>/../BizSim/cases`. The default SHALL be outside
+`$DSH_HOME` and outside the pack root. An existing setup record's recorded
+`casesRoot` SHALL win on a rerun unless `--data` or `BSIM_CASES` is given.
+
+#### Scenario: A default setup
+
+- **WHEN** `bsim setup --home /tmp/home --profile bizsim` runs without `--data`
+  and without `BSIM_CASES`
+- **THEN** `setup.json#casesRoot` is `<home>/../BizSim/cases`, not
+  `<home>/cases`, and the directory exists
+
+#### Scenario: An environment root
+
+- **WHEN** `BSIM_CASES=/tmp/cases` and no `--data` is given
+- **THEN** setup records `/tmp/cases` as the case root
+
+#### Scenario: An existing record
+
+- **WHEN** a setup record already names `<home>/cases` and setup runs again
+  without `--data` or `BSIM_CASES`
+- **THEN** the recorded root is kept and no case is moved
+
+### Requirement: Doctor exposes the deployment data inventory
+
+`bsim doctor --data` SHALL print one row per deployment fact (home, profile,
+setup record, cases root, workspace documents, sessions, installed pack, and
+profile patch) with its path, existence, file mode when it exists, owner, and
+delete instruction. It SHALL NOT write. `--json` SHALL carry the same rows
+under `data`. `doctor` SHALL warn when the case root is inside `$DSH_HOME`.
+
+#### Scenario: A clean deployment
+
+- **WHEN** setup completed and `bsim doctor --data` runs
+- **THEN** every row names a path and an owner, and the exit code is zero
+
+#### Scenario: A case root inside the home
+
+- **WHEN** `setup.json#casesRoot` is `<home>/cases`
+- **THEN** doctor prints `WARN cases-root-in-home` and names the deletion risk
+
+#### Scenario: A missing record
+
+- **WHEN** the home has no setup record
+- **THEN** `doctor --data` reports the record as absent without failing the
+  whole deployment check
+
+### Requirement: Clean removes only deployment metadata
+
+`bsim clean --home <dir> [--profile <name>] --yes` SHALL delete the deployment
+record under `$DSH_HOME/bizsim` and the empty `bizsim` directory. It SHALL NOT
+delete a case, a session, a profile, a workspace document, or the installed
+pack. Without `--yes` it SHALL fail before writing. It SHALL refuse the global
+home unless `--allow-global` is passed and SHALL refuse a path outside the
+resolved home.
+
+#### Scenario: A clean run
+
+- **WHEN** a case and a session exist and `clean --home <home> --yes` runs
+- **THEN** the setup record is gone and the case and session are unchanged
+
+#### Scenario: No confirmation
+
+- **WHEN** `clean --home <home>` runs without `--yes`
+- **THEN** it exits non-zero and removes nothing
+
+#### Scenario: A path outside the home
+
+- **WHEN** `--home` resolves outside the requested record root
+- **THEN** the command refuses and names the resolved home
+
+### Requirement: The setup record is a per-profile registry
+
+`$DSH_HOME/bizsim/setup.json` SHALL store one record per profile under a
+`schema: 2` registry (`profiles: {<name>: record}`). `bsim setup` and `bsim
+doctor` SHALL read and write only the selected profile's entry. A schema-1
+record SHALL remain readable when its `profile` matches; a setup or clean write
+SHALL upgrade the file to schema 2 and keep every existing entry. `bsim doctor`
+SHALL report a missing entry for the selected profile rather than using another
+profile's record.
+
+#### Scenario: Two profiles in one home
+
+- **WHEN** setup runs for `bizsim` and then for `bizsim-dev` in the same home
+- **THEN** the registry holds both entries and neither overwrites the other
+
+#### Scenario: A legacy record
+
+- **WHEN** a schema-1 record names `bizsim` and doctor selects `bizsim`
+- **THEN** doctor reads it and the next setup writes a schema-2 registry
+
+#### Scenario: Another profile's record
+
+- **WHEN** a schema-1 record names `bizsim` and doctor selects `bizsim-dev`
+- **THEN** doctor reports the legacy record as belonging to a different profile
+
+#### Scenario: Clean one profile
+
+- **WHEN** `bsim clean --home <home> --profile bizsim --yes` runs
+- **THEN** the `bizsim` entry is removed and `bizsim-dev` remains
+
+### Requirement: Case-root discovery consults the setup record
+
+`bsim list` and `bsim index` SHALL resolve the case root in the order explicit
+positional root, `BSIM_CASES`, the selected setup record's `casesRoot`, then
+`./runs` with a warning. When more than one profile record exists and no
+explicit or environment root is given, the command SHALL fail and name the
+profiles. It SHALL NOT scan for cases.
+
+#### Scenario: A setup-only shell
+
+- **WHEN** setup recorded `/tmp/cases` and `bsim list` runs without a positional
+  root or `BSIM_CASES`
+- **THEN** it lists `/tmp/cases`
+
+#### Scenario: An explicit root
+
+- **WHEN** a positional root and `BSIM_CASES` disagree
+- **THEN** the positional root wins
+
+#### Scenario: Two profiles
+
+- **WHEN** the registry holds `bizsim` and `bizsim-dev` and no root is given
+- **THEN** the command fails and names both profiles
+
+#### Scenario: No record
+
+- **WHEN** no setup record exists and no root is given
+- **THEN** the command uses `./runs` and prints a warning

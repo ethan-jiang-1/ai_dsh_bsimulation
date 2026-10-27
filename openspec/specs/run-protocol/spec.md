@@ -564,3 +564,174 @@ state. The compass and status label SHALL distinguish the two states.
 
 - **WHEN** a v9 run is already `closed` with `accepted_working_view`
 - **THEN** it remains readable and is not rewritten by this contract
+
+### Requirement: Publish accepts a portable present receipt
+
+`bsim publish` SHALL accept a matching `logs/present.jsonl` receipt as evidence
+that FINAL was presented when the DSH session log is absent, unreadable, or
+records a stale absolute path. The receipt SHALL match the case's
+`state.session_id` and a case-relative FINAL path. The session log SHALL remain
+the primary evidence; when a readable log contains the present record, publish
+SHALL use it. If neither a matching receipt nor a matching log exists, publish
+SHALL fail with both locations named.
+
+#### Scenario: A moved case with a receipt
+
+- **WHEN** a closed-unpublished case is copied to another directory and its
+  `logs/present.jsonl` names the linked session and `deliverables/FINAL.md`
+- **THEN** `bsim publish` sets `accepted_working_view` without the original
+  session log
+
+#### Scenario: A receipt for another session
+
+- **WHEN** the receipt names a different session id
+- **THEN** publish ignores it and falls back to the log; with no matching log
+  it fails and names the receipt path
+
+#### Scenario: A receipt for another file
+
+- **WHEN** the receipt names `deliverables/OTHER.md`
+- **THEN** publish does not accept it as FINAL evidence
+
+#### Scenario: Log only
+
+- **WHEN** no receipt exists and the original log contains a matching
+  `deliverables/presented` event
+- **THEN** publish succeeds exactly as before
+
+#### Scenario: Neither source
+
+- **WHEN** no matching receipt exists and no readable log is available
+- **THEN** publish fails and names the receipt path and the session log path
+
+### Requirement: A case continues under a compatible pack by explicit acceptance
+
+A state write SHALL continue under a different pack only after the current
+identity is accepted for a `run_schema_version` within the supported range. A
+same-schema digest difference SHALL fail and name `bsim accept-pack`; a schema
+outside the range SHALL fail closed and name the range.
+
+#### Scenario: Same schema, different pack
+
+- **WHEN** a v10 case runs under a pack with a different behavior digest and no
+  `pack_accept`
+- **THEN** `bsim advance` fails and names `bsim accept-pack`
+
+#### Scenario: The accept record
+
+- **WHEN** `bsim accept-pack` succeeds
+- **THEN** `state.pack_accept` carries the digest, behavior digest, assets
+  digest, version, schema, and time, and `logs/checks.md` gains a row
+
+#### Scenario: Accept then continue
+
+- **WHEN** the same case runs `bsim accept-pack` and then `bsim advance`
+- **THEN** `pack_accept` records the current identity and the write continues
+
+#### Scenario: Unsupported schema
+
+- **WHEN** a case's `run_schema_version` is below the supported minimum
+- **THEN** every state-writing command fails and names the supported range
+
+#### Scenario: A legacy case
+
+- **WHEN** a case has no `run_schema_version` and no `agent_pack`
+- **THEN** it remains `unpinned` and is not reported as a mismatch
+
+### Requirement: A case migrates by copy-forward
+
+`bsim migrate-case <old> <new>` SHALL copy a case to a new directory and write a
+new identity: the target basename as `run_id`, a fresh `created_at`, a cleared
+`session_id`, the current pack identity, no `pack_accept`, and a
+`migrated_from` record naming the source run id, schema, digest, session, and
+time. It SHALL NOT modify the source case. It SHALL refuse a non-empty target,
+a target inside the source, and an unsupported source schema.
+
+#### Scenario: A clean migration
+
+- **WHEN** a supported v10 case migrates to an empty target
+- **THEN** the new case has the new run id, no session, a `migrated_from` row,
+  and the source `state.json` is byte-identical
+
+#### Scenario: A non-empty target
+
+- **WHEN** the target contains a file
+- **THEN** the command fails before writing and the source is unchanged
+
+#### Scenario: An unsupported source
+
+- **WHEN** the source schema is outside the pack's supported range
+- **THEN** the command fails and names the range
+
+### Requirement: A case cannot be created inside a DSH-owned root
+
+`bsim init` and `bsim index` SHALL refuse a case root inside the pack, the
+profiles tree, `$DSH_HOME/sessions`, `$DSH_HOME/bizsim`,
+`workspace-documents`, or the home root itself. A case under the OS home but
+outside those roots SHALL be allowed.
+
+#### Scenario: A session-state path
+
+- **WHEN** `bsim init $DSH_HOME/sessions/x --bp ... --type ...` runs
+- **THEN** it fails before writing and names the session root
+
+#### Scenario: A user case root
+
+- **WHEN** a case is initialized under `<OS home>/BizSim/cases/case-x`
+- **THEN** it succeeds
+
+#### Scenario: An index inside a protected root
+
+- **WHEN** `bsim index $DSH_HOME/bizsim` runs
+- **THEN** it fails before writing `INDEX.md`
+
+### Requirement: Session-log access uses one supported-generation adapter
+
+`bsim` SHALL read DSH session logs through one adapter that declares the
+supported generations. A directory whose only log is another `session.vN`
+generation SHALL fail with the supported list and the pack's host range. A
+header read SHALL decompress frames only until the `session` event. Session cwd
+comparisons SHALL use canonical paths.
+
+#### Scenario: A v4 log
+
+- **WHEN** a case links a session whose log is v4
+- **THEN** the link and trace resolve it as before
+
+#### Scenario: An unsupported generation
+
+- **WHEN** the session directory contains only `session.v5.jsonl`
+- **THEN** the command fails and names the supported v3/v4 generations
+
+#### Scenario: A multi-frame header
+
+- **WHEN** the `session` event is in the second frame of a zstd log
+- **THEN** the header is read without decompressing the remaining frames
+
+#### Scenario: A symlinked case
+
+- **WHEN** the case directory is a symlink to the session cwd
+- **THEN** the cwd comparison matches by canonical path
+
+### Requirement: The trace gate identifies a Lead run without prompt prose
+
+The `trace` gate SHALL pass when the linked log has `agentPreset: lead`, the
+Lead tool face (`ask_user_question`, `present`, `spawn_teammate`), an assistant
+message, and a last `turn/end`. It SHALL NOT require a specific system-prompt
+string.
+
+#### Scenario: A Lead run without the prose marker
+
+- **WHEN** the log has the Lead preset and tool face but the system text does
+  not contain a BizSim persona string
+- **THEN** the trace gate passes
+
+#### Scenario: A missing tool face
+
+- **WHEN** the log omits `present`
+- **THEN** the trace gate fails and names the missing tool
+
+#### Scenario: A non-Lead preset
+
+- **WHEN** the log records another preset
+- **THEN** the trace gate fails

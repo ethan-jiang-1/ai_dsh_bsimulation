@@ -1,23 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendCheckLog } from './ledger.mjs';
-import { insidePath, packRoot, templateDir } from './paths.mjs';
+import { assertCaseRoot, packRoot, templateDir } from './paths.mjs';
 import { RUN_TYPES, newState, sha256, writeCurrent, writeStateAtomic } from './state.mjs';
 
 function isDirEmpty(dir) {
   if (!fs.existsSync(dir)) return true;
   return fs.readdirSync(dir).length === 0;
-}
-
-/** The case is data, never package or profile state. */
-function assertRunLocation(dir) {
-  if (insidePath(packRoot(), dir)) {
-    throw new Error(`run directory ${dir} is inside the pack; case data must stay outside ${packRoot()}`);
-  }
-  const home = (process.env.BSIM_HOME || '').trim() || (process.env.DSH_HOME || '').trim();
-  if (home && insidePath(path.join(home, 'profiles'), dir)) {
-    throw new Error(`run directory ${dir} is inside the DSH profiles tree; case data must stay outside it`);
-  }
 }
 
 /** Create a run-local `bin/bsim` resolver so a moved case is self-sufficient. */
@@ -79,7 +68,7 @@ export function initRun({ runDir, bpPath, runType }) {
   if (!fs.existsSync(bp) || !fs.statSync(bp).isFile()) {
     throw new Error(`BP not found: ${bp}`);
   }
-  assertRunLocation(dir);
+  assertCaseRoot(dir);
   if (!isDirEmpty(dir)) {
     throw new Error(`run directory is not empty: ${dir}`);
   }
@@ -131,7 +120,7 @@ export function initRun({ runDir, bpPath, runType }) {
   }
 }
 
-function writeRunMd(runDir, state) {
+export function writeRunMd(runDir, state, question = 'TBD in H0.') {
   const file = path.join(runDir, 'RUN.md');
   const template = fs.readFileSync(file, 'utf8');
   const text = template
@@ -139,12 +128,12 @@ function writeRunMd(runDir, state) {
     .replaceAll('{{RUN_TYPE}}', state.run_type)
     .replaceAll('{{CREATED_AT}}', state.created_at)
     .replaceAll('{{BP_SHA256}}', state.bp_sha256)
-    .replaceAll('{{DECISION_QUESTION}}', 'TBD in H0.');
+    .replaceAll('{{DECISION_QUESTION}}', question);
   fs.writeFileSync(file, text, 'utf8');
 }
 
 /** Fill the write-once identity template once; no command rewrites it later. */
-function writeRunRecord(runDir, state) {
+export function writeRunRecord(runDir, state) {
   const file = path.join(runDir, 'RUN_RECORD.md');
   const template = fs.readFileSync(file, 'utf8');
   const text = template
@@ -154,6 +143,8 @@ function writeRunRecord(runDir, state) {
     .replaceAll('{{AGENT_PACK_NAME}}', state.agent_pack.name)
     .replaceAll('{{AGENT_PACK_VERSION}}', state.agent_pack.version)
     .replaceAll('{{AGENT_PACK_DIGEST}}', state.agent_pack.digest)
+    .replaceAll('{{AGENT_PACK_BEHAVIOR_DIGEST}}', state.agent_pack.behaviorDigest ?? '')
+    .replaceAll('{{AGENT_PACK_ASSETS_DIGEST}}', state.agent_pack.assetsDigest ?? '')
     .replaceAll('{{CREATED_AT}}', state.created_at)
     .replaceAll('{{RUN_TYPE}}', state.run_type)
     .replaceAll('{{BP_SHA256}}', state.bp_sha256);

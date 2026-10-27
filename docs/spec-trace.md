@@ -99,6 +99,20 @@ is required.
 | legacy-runs | A legacy run has no identity-record obligation | `tests/lib/run-record.test.mjs` :: a legacy run has no record obligation and is skipped, not passed |
 | legacy-runs | A legacy rerun fails and points to a new run | `tests/lib/failure-rerun.test.mjs` :: rerun is refused on a legacy run and outside the material phases |
 
+| deployment | Setup defaults the case root outside the DSH home | `tests/cli/setup.test.mjs` :: setup defaults the case root outside the pack and refuses a missing dsh |
+| deployment | Doctor exposes the deployment data inventory | `tests/cli/setup-data.test.mjs` :: doctor --data prints the deployment inventory and its deletion note |
+| deployment | Clean removes only deployment metadata | `tests/cli/setup-data.test.mjs` :: clean removes only deployment metadata and needs --yes |
+| deployment | The setup record is a per-profile registry | `tests/cli/setup-data.test.mjs` :: two profiles keep two records and clean --profile removes one |
+| deployment | Case-root discovery consults the setup record | `tests/cli/setup-data.test.mjs` :: list falls back to the setup record and refuses an ambiguous multi-profile home |
+| run-protocol | Publish accepts a portable present receipt | `tests/lib/publish.test.mjs` :: a receipt publishes a moved case when the original log is gone |
+| run-protocol | A case continues under a compatible pack by explicit acceptance | `tests/lib/compat.test.mjs` :: a same-schema drift is refused until accept-pack records the current identity |
+| run-protocol | A case migrates by copy-forward | `tests/lib/compat.test.mjs` :: migrate-case copies forward and never rewrites the source |
+| run-protocol | A case cannot be created inside a DSH-owned root | `tests/cli/setup-data.test.mjs` :: init and index refuse DSH-owned roots |
+| run-protocol | Session-log access uses one supported-generation adapter | `tests/lib/session-adapter.test.mjs` :: an unknown generation is reported as unsupported |
+| run-protocol | The trace gate identifies a Lead run without prompt prose | `tests/lib/trace.test.mjs` :: trace gate accepts a session without the prose persona marker |
+| host-boundary | The host half records a portable present receipt | `tests/lib/host-receipt.test.mjs` :: a presented file in a case gets one relative receipt |
+| distribution | Pack identity records behavior and assets separately | `tests/lib/pack-id.test.mjs` :: behavior and asset digests move independently |
+
 The sole-writer row proves a **detectable inconsistent edit**, not authorship: a
 coherent edit that also repairs `CURRENT.md` and the digests is not
 distinguishable from a legitimate write without a trusted external log. That is

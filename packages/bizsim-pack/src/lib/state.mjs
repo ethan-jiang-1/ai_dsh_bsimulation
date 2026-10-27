@@ -70,6 +70,8 @@ export function newState({ runId, runType, bpSha256, createdWith = 'unknown', ag
     basis_digest_version: 2,
     created_with: createdWith,
     agent_pack: agentPack,
+    pack_accept: null,
+    migrated_from: null,
     phase: 'intake',
     status: 'draft_by_agent',
     iteration: 0,
@@ -125,6 +127,24 @@ export function validateState(state) {
   // be honest; a half-written version pair is a malformed state.
   if (state.run_schema_version >= 10 && !isAgentPack(state.agent_pack)) {
     throw new Error('agent_pack must name, version, and digest the pack for run_schema_version 10');
+  }
+  for (const key of ['behaviorDigest', 'assetsDigest']) {
+    const value = state.agent_pack?.[key];
+    if (value !== undefined && !/^[a-f0-9]{64}$/.test(value)) {
+      throw new Error(`agent_pack.${key} must be 64 hex when present`);
+    }
+  }
+  if (state.pack_accept !== null && state.pack_accept !== undefined) {
+    if (typeof state.pack_accept !== 'object' || Array.isArray(state.pack_accept)
+      || !/^[a-f0-9]{64}$/.test(String(state.pack_accept.digest ?? ''))) {
+      throw new Error('pack_accept must be null or carry a 64-hex digest');
+    }
+  }
+  if (state.migrated_from !== null && state.migrated_from !== undefined) {
+    if (typeof state.migrated_from !== 'object' || Array.isArray(state.migrated_from)
+      || typeof state.migrated_from.run_id !== 'string') {
+      throw new Error('migrated_from must be null or name the source run_id');
+    }
   }
   if ('run_schema_version' in state) {
     if (!Number.isInteger(state.run_schema_version) || state.run_schema_version < 1) {
@@ -271,7 +291,7 @@ export function deriveCurrent(state) {
     `- run: ${state.run_id}`,
     `- run_type: ${state.run_type}`,
     `- run_schema_version: ${state.run_schema_version ?? 'legacy'}`,
-    `- agent_pack: ${state.agent_pack ? `${state.agent_pack.name}@${state.agent_pack.version} (${state.agent_pack.digest.slice(0, 12)})` : 'unpinned'}`,
+    `- agent_pack: ${state.agent_pack ? `${state.agent_pack.name}@${state.agent_pack.version} (${state.agent_pack.digest.slice(0, 12)}${state.agent_pack.behaviorDigest ? `, behavior ${state.agent_pack.behaviorDigest.slice(0, 12)}` : ''})` : 'unpinned'}`,
     `- phase: ${state.phase}`,
     `- status: ${state.status}`,
     `- iteration: ${state.iteration}`,

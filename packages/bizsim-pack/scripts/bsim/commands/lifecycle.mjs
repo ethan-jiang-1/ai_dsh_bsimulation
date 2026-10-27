@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { allowFlags, requireDir, requireText, statusOf } from '../args.mjs';
-import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
-import { compareAgentPack, describeAgentPack } from '../../../src/lib/pack-id.mjs';
+import { assertAgentPack, checkAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
 import { basisDigest } from '../../../src/lib/digest.mjs';
 import { initRun } from '../../../src/lib/init.mjs';
 import { appendCheckLog, latestDecision, pendingBlockRequest } from '../../../src/lib/ledger.mjs';
@@ -36,8 +35,12 @@ export const status = {
       writeCurrent(runDir, current);
       return current;
     });
-    const pack = compareAgentPack(state.agent_pack);
-    if (pack.status !== 'match') process.stderr.write(`bsim: ${describeAgentPack(pack)}\n`);
+    const pack = checkAgentPack(runDir);
+    if (!pack.ok) {
+      for (const error of pack.errors) process.stderr.write(`bsim: ${error}\n`);
+    } else if (pack.note) {
+      process.stderr.write(`bsim: ${pack.note}\n`);
+    }
     if (state.phase !== 'closed') {
       const drift = describeManualDrift(runDir);
       if (drift) process.stderr.write(`bsim: ${drift}\n`);

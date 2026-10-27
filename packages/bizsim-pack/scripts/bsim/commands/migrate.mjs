@@ -1,0 +1,97 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { allowFlags, statusOf } from '../args.mjs';
+import { describeSchemaRange, isSupportedSchema } from '../../../src/lib/compat.mjs';
+import { appendCheckLog } from '../../../src/lib/ledger.mjs';
+import { readQuestion } from '../../../src/lib/navigation.mjs';
+import { packIdentity } from '../../../src/lib/pack-id.mjs';
+import { assertCaseRoot, insidePath, templateDir } from '../../../src/lib/paths.mjs';
+import { writeRunMd, writeRunRecord } from '../../../src/lib/init.mjs';
+import { nowIso, readState, writeCurrent, writeStateAtomic } from '../../../src/lib/state.mjs';
+
+const SKIP = new Set(['state.json', 'RUN.md', 'RUN_RECORD.md', 'CURRENT.md', '.bsim.lock']);
+
+function copyTree(source, target) {
+  fs.mkdirSync(target, { recursive: true });
+  for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
+    if (SKIP.has(entry.name) || entry.name.endsWith('.tmp')) continue;
+    const from = path.join(source, entry.name);
+    const to = path.join(target, entry.name);
+    if (entry.isSymbolicLink()) {
+      fs.symlinkSync(fs.readlinkSync(from), to);
+    } else if (entry.isDirectory()) {
+      copyTree(from, to);
+    } else if (entry.isFile()) {
+      fs.copyFileSync(from, to);
+    }
+  }
+}
+
+function refuse(message) {
+  throw new Error(`cannot migrate case: ${message}`);
+}
+
+/** Copy a case forward to a new directory and a new identity; never edit the source. */
+export const migrateCase = {
+  usage: 'bsim migrate-case <oldRunDir> <newRunDir>',
+  run({ positional, flags }) {
+    allowFlags(flags, []);
+    if (!positional[1] || !positional[2]) throw new Error('usage: bsim migrate-case <oldRunDir> <newRunDir>');
+    const source = path.resolve(positional[1]);
+    const target = path.resolve(positional[2]);
+    if (!fs.existsSync(source) || !fs.statSync(source).isDirectory()) refuse(`source ${source} is not a directory`);
+    if (insidePath(source, target)) refuse('the target is inside the source');
+    if (insidePath(target, source)) refuse('the source is inside the target');
+    assertCaseRoot(target);
+    if (fs.existsSync(target)) {
+      if (!fs.statSync(target).isDirectory()) refuse(`target ${target} is not a directory`);
+      if (fs.readdirSync(target).length > 0) refuse(`target ${target} is not empty`);
+    }
+    const state = readState(source);
+    if (!isSupportedSchema(state.run_schema_version)) {
+      refuse(`source schema v${state.run_schema_version} is outside this pack's supported range ${describeSchemaRange()}`);
+    }
+    const current = packIdentity();
+    const parent = path.dirname(target);
+    fs.mkdirSync(parent, { recursive: true });
+    const staging = fs.mkdtempSync(path.join(parent, `.${path.basename(target)}.migrate-`));
+    try {
+      copyTree(source, staging);
+      for (const name of ['RUN.md', 'RUN_RECORD.md']) {
+        fs.copyFileSync(path.join(templateDir(), name), path.join(staging, name));
+      }
+      const at = nowIso();
+      const next = {
+        ...state,
+        run_id: path.basename(target),
+        run_schema_version: state.run_schema_version,
+        created_with: `${current.name}@${current.version}`,
+        agent_pack: current,
+        pack_accept: null,
+        migrated_from: {
+          run_id: state.run_id,
+          schema: state.run_schema_version ?? null,
+          digest: state.agent_pack?.digest ?? null,
+          session_id: state.session_id ?? null,
+          at,
+        },
+        session_id: null,
+        created_at: at,
+        updated_at: at,
+        revision: state.revision + 1,
+      };
+      writeStateAtomic(staging, next);
+      writeRunMd(staging, next, readQuestion(source));
+      writeRunRecord(staging, next);
+      writeCurrent(staging, next);
+      appendCheckLog(staging, 'migrate', true, `source=${state.run_id} schema=${state.run_schema_version ?? 'legacy'} pack=${current.version}`);
+      if (fs.existsSync(target)) fs.rmdirSync(target);
+      fs.renameSync(staging, target);
+      process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`);
+      return 0;
+    } catch (error) {
+      fs.rmSync(staging, { recursive: true, force: true });
+      throw error;
+    }
+  },
+};

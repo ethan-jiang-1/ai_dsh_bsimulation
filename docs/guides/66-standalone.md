@@ -12,8 +12,8 @@ it calls the native `dsh` profile and plugin commands.
 ```text
 <bizsim-home>/                 DSH_HOME for this install
   profiles/bizsim/             generated web profile + installed pack
-  bizsim/setup.json            profile, pack identity, cases root, port
-<cases-root>/                  case data, never inside the pack
+  bizsim/setup.json            per-profile registry: profile, pack identity, cases root, port
+<home>/../BizSim/cases/        default case root, never inside the DSH home
   case-<slug>/                 one business question
 <somewhere>/dsh-bizsim-pack/   the copied pack (read-only during setup)
 ```
@@ -24,7 +24,7 @@ it calls the native `dsh` profile and plugin commands.
 cd /path/to/dsh-bizsim-pack
 node scripts/bsim/cli.mjs setup \
   --home /path/to/bizsim-home \
-  --data /path/to/cases \
+  [--data /path/to/cases] \
   [--from-tarball /path/to/dsh-bizsim-pack-0.1.0.tgz]
 ```
 
@@ -42,7 +42,7 @@ node scripts/bsim/cli.mjs setup \
    first-use workspace to `<home>/workspace-documents`, plus the Lead default
    and Chinese locale; shared setup leaves existing defaults and workspace rows
    alone and records `workspaceConfined: false` unless `--confine-workspace`;
-8. writes `<home>/bizsim/setup.json` and prints the start command.
+8. writes the per-profile `<home>/bizsim/setup.json` registry and prints the start command. Without `--data` or `BSIM_CASES`, the case root is a sibling of the home: `<home>/../BizSim/cases` (for `~/.dsh`, `~/BizSim/cases`).
 
 It does not start a server, bind a port, copy credentials, or write the pack.
 
@@ -59,7 +59,9 @@ bsim doctor --home "$DSH_HOME" --profile bizsim
 `bsim doctor` checks the `dsh` binary, home/profile identity, mode, pack
 version/digest, the one-of-two Agent Teams composition, workspace confinement,
 case-root type/boundary, and port. It is read-only and exits non-zero on an
-error; a shared profile without confinement is a WARN.
+error; a shared profile without confinement is a WARN. `bsim doctor --data`
+prints every deployment path with its owner and deletion command; `bsim clean
+--home <dir> [--profile <p>] --yes` removes only the setup record.
 
 ## First case
 
@@ -74,7 +76,8 @@ A dedicated profile's first page opens DSH's default workspace under
 A shared profile may keep DSH's OS Documents default unless
 `--confine-workspace` was passed; doctor reports a WARN. Use the page's
 `选择工作区`/`Choose workspace` control to add the case directory. A case is the
-directory; `BSIM_CASES` is only the default root for `bsim list`/`index`.
+directory; `bsim list`/`index` resolve an explicit root, then `BSIM_CASES`, then
+the setup record, then `./runs` with a warning.
 
 ## Limits
 

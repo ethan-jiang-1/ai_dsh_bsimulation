@@ -8,6 +8,7 @@
 import { readHeadlessAnswerBatch } from './hitl/answers.mjs';
 import { webEgressDecision } from './hitl/egress.mjs';
 import { registerCockpitRoutes } from './cockpit/routes.mjs';
+import { installPresentReceipts } from './host/receipts.mjs';
 
 
 /**
@@ -37,6 +38,9 @@ export function sessionDirectoryOf(ctx, agent) {
 }
 
 export function apply(ctx) {
+  // Present receipts travel with the case; the log remains the fallback.
+  installPresentReceipts(ctx);
+
   // The cockpit route is optional: a headless profile has no webserver.
   ctx.inject(['webServer'], (child) => {
     child.effect(() => registerCockpitRoutes(child), 'bizsim: cockpit routes');

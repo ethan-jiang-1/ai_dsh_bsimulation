@@ -78,10 +78,10 @@ test('the case router stays inside the entry budget and keeps the invariants', (
     'CURRENT.md',
     'reference/PHASES.md',
     'state.json` is written only by `bsim',
-    'H0, H1, and H2',
-    'publish verifies the DSH session log',
+    'H0/H1/H2',
+    'publish accepts the case-relative present receipt',
     'cockpit is read-only',
-    'repository `AGENTS.md`',
+    '`AGENTS.md` is development context',
   ]) {
     assert.ok(text.includes(marker), `AGENTS.md lost marker: ${marker}`);
   }
@@ -97,6 +97,27 @@ test('the static README map covers every top-level case path', () => {
   );
   const expected = new Set(CASE_MAP_PATHS.map((rel) => rel.replace(/\/$/, '')));
   assert.deepEqual([...actual].sort(), [...expected].sort(), 'README.md map and CASE_MAP_PATHS differ');
+});
+
+test('the case data card names every persisted class and its commands', () => {
+  const card = read('docs/design/80-case-data.md');
+  for (const token of [
+    'state.json',
+    'RUN_RECORD.md',
+    'input/BP.md',
+    'deliverables/FINAL.md',
+    'logs/present.jsonl',
+    'TRACE.md',
+    'setup.json',
+    '$DSH_HOME/sessions',
+    'workspace-documents',
+    'node_modules/dsh-bizsim-pack',
+  ]) {
+    assert.ok(card.includes(token), `data card lost ${token}`);
+  }
+  assert.match(card, /bsim doctor --data/);
+  assert.match(card, /bsim clean/);
+  assert.match(card, /never rewritten/);
 });
 
 test('the reference phase table names every entry skill', () => {

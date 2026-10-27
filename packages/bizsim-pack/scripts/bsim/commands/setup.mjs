@@ -7,6 +7,7 @@ import {
   DEFAULT_PORT,
   DEFAULT_PROFILE,
   currentPack,
+  defaultCasesRoot,
   dshInvocation,
   dshVersion,
   expandHome,
@@ -14,9 +15,10 @@ import {
   isGlobalHome,
   profileDir,
   readJson,
+  readSetup,
   resolveHome,
   runDsh,
-  setupPath,
+  writeSetup,
 } from '../env.mjs';
 
 const SHIPPED_WEB_PROFILES = new Set(['web']);
@@ -204,16 +206,6 @@ function ensureDedicatedDefaults(home, profile, mode) {
   writePatch(file, appendRows(text, rows.join('\n\n')));
 }
 
-function existingSetup(home) {
-  try {
-    const file = setupPath(home);
-    if (!fs.existsSync(file)) return null;
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return null;
-  }
-}
-
 export const setup = {
   usage: 'bsim setup --home <dir> [--profile <name>] [--profile-mode auto|dedicated|shared] [--data <dir>] [--port <n>] [--dsh <path>] [--from-tarball <tgz>] [--link] [--confine-workspace] [--allow-global] [--json]',
   async run({ flags }) {
@@ -230,7 +222,10 @@ export const setup = {
     if (RESERVED_PROFILES.has(profile)) {
       throw new Error(`profile ${profile} is reserved by the DSH application; choose a custom profile`);
     }
-    const data = path.resolve(optionalText(flags, 'data', path.join(home, 'cases')));
+    const existing = readSetup(home, profile);
+    const envCases = (process.env.BSIM_CASES || '').trim();
+    const defaultCases = existing?.casesRoot ?? defaultCasesRoot(home);
+    const data = path.resolve(optionalText(flags, 'data', envCases || defaultCases));
     if (inside(pack.root, data)) throw new Error(`case root ${data} is inside the pack; case data must stay outside ${pack.root}`);
     const profileRoot = profileDir(home, profile);
     for (const [label, guarded] of [
@@ -273,7 +268,7 @@ export const setup = {
     }
     const mode = detectProfileMode({
       requested: requestedMode,
-      existingSetup: existingSetup(home),
+      existingSetup: existing,
       profile,
       manifest,
       patch: patchBefore,
@@ -317,11 +312,7 @@ export const setup = {
       installedAt: new Date().toISOString(),
       allowGlobal: flags['allow-global'] === true,
     };
-    const setupDir = path.dirname(setupPath(home));
-    ensureDirectory(setupDir, 'setup metadata directory');
-    fs.chmodSync(setupDir, 0o700);
-    const setupFile = setupPath(home);
-    writeAtomic(setupFile, `${JSON.stringify(record, null, 2)}\n`, 0o600);
+    writeSetup(home, record);
 
     if (flags.json === true) {
       process.stdout.write(`${JSON.stringify(record, null, 2)}\n`);

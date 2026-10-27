@@ -1,0 +1,156 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { makeFakeDsh } from '../helpers/fake-dsh.mjs';
+import { bsim, ROOT, BP } from '../helpers/run.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+
+const PACK = path.join(ROOT, 'packages/bizsim-pack');
+
+function temp() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-data-'));
+  return { root, dsh: makeFakeDsh(root, PACK), home: path.join(root, 'home'), data: path.join(root, 'cases') };
+}
+
+function setup(root, dsh, home, data, extra = []) {
+  return bsim(['setup', '--home', home, '--data', data, '--dsh', dsh, ...extra]);
+}
+
+function registry(home) {
+  return JSON.parse(fs.readFileSync(path.join(home, 'bizsim/setup.json'), 'utf8'));
+}
+
+test('doctor --data prints the deployment inventory and its deletion note', () => {
+  const { root, dsh, home, data } = temp();
+  assert.equal(setup(root, dsh, home, data).status, 0);
+  const result = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port', '--data', '--json']);
+  assert.equal(result.status, 0, result.stderr);
+  const payload = JSON.parse(result.stdout);
+  assert.ok(Array.isArray(payload.data));
+  const ids = payload.data.map((row) => row.id);
+  for (const id of ['home', 'setup-record', 'cases-root', 'sessions', 'profile', 'pack']) {
+    assert.ok(ids.includes(id), `missing ${id}`);
+  }
+  const cases = payload.data.find((row) => row.id === 'cases-root');
+  assert.equal(cases.path, data);
+  assert.equal(cases.owner, 'user content');
+  assert.match(cases.delete, /never deletes a case/);
+});
+
+test('doctor warns when the case root is inside the DSH home', () => {
+  const { root, dsh, home } = temp();
+  const inside = path.join(home, 'cases');
+  assert.equal(setup(root, dsh, home, inside).status, 0);
+  const result = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /WARN cases-root-in-home/);
+});
+
+test('clean removes only deployment metadata and needs --yes', () => {
+  const { root, dsh, home, data } = temp();
+  assert.equal(setup(root, dsh, home, data).status, 0);
+  const caseDir = path.join(data, 'case-keep');
+  fs.mkdirSync(caseDir, { recursive: true });
+  fs.writeFileSync(path.join(caseDir, 'state.json'), '{}');
+  const session = path.join(home, 'sessions', '--group--', 'session-keep-0001');
+  fs.mkdirSync(session, { recursive: true });
+  fs.writeFileSync(path.join(session, 'session.v4.jsonl'), '{}\n');
+
+  const no = bsim(['clean', '--home', home]);
+  assert.equal(no.status, 2);
+  assert.match(no.stderr, /--yes/);
+  assert.equal(fs.existsSync(path.join(home, 'bizsim/setup.json')), true);
+
+  const yes = bsim(['clean', '--home', home, '--yes']);
+  assert.equal(yes.status, 0, yes.stderr);
+  assert.equal(fs.existsSync(path.join(home, 'bizsim/setup.json')), false);
+  assert.equal(fs.existsSync(path.join(caseDir, 'state.json')), true);
+  assert.equal(fs.existsSync(path.join(session, 'session.v4.jsonl')), true);
+});
+
+test('two profiles keep two records and clean --profile removes one', () => {
+  const { root, dsh, home, data } = temp();
+  const dataTwo = path.join(root, 'cases-two');
+  assert.equal(setup(root, dsh, home, data).status, 0);
+  assert.equal(setup(root, dsh, home, dataTwo, ['--profile', 'acme']).status, 0);
+  const value = registry(home);
+  assert.equal(value.schema, 2);
+  assert.deepEqual(Object.keys(value.profiles).sort(), ['acme', 'bizsim']);
+  assert.equal(value.profiles.bizsim.casesRoot, data);
+  assert.equal(value.profiles.acme.casesRoot, dataTwo);
+  const doctor = bsim(['doctor', '--home', home, '--profile', 'acme', '--dsh', dsh, '--no-port']);
+  assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
+
+  const cleaned = bsim(['clean', '--home', home, '--profile', 'bizsim', '--yes']);
+  assert.equal(cleaned.status, 0, cleaned.stderr);
+  const after = registry(home);
+  assert.deepEqual(Object.keys(after.profiles), ['acme']);
+  assert.equal(fs.existsSync(path.join(home, 'bizsim/setup.json')), true);
+});
+
+test('a second profile does not inherit the first profile mode', () => {
+  const { root, dsh, home } = temp();
+  const sharedProfile = path.join(home, 'profiles/shared');
+  fs.mkdirSync(sharedProfile, { recursive: true });
+  fs.writeFileSync(path.join(sharedProfile, 'package.json'), JSON.stringify({
+    name: 'dsh-profile-shared',
+    private: true,
+    dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'] } },
+  }, null, 2));
+  fs.writeFileSync(path.join(sharedProfile, 'cordis.patch.yml'), "- id: locale\n  name: '@deepseek-ai/dsh-client-locale'\n  config:\n    preference: en\n");
+  assert.equal(setup(root, dsh, home, path.join(root, 'cases-shared'), ['--profile', 'shared']).status, 0);
+  assert.equal(setup(root, dsh, home, path.join(root, 'cases-acme'), ['--profile', 'acme']).status, 0);
+  const value = registry(home);
+  assert.equal(value.profiles.shared.profileMode, 'shared');
+  assert.equal(value.profiles.acme.profileMode, 'dedicated');
+});
+
+test('a schema-1 record is read and upgraded on the next setup', () => {
+  const { root, dsh, home, data } = temp();
+  assert.equal(setup(root, dsh, home, data).status, 0);
+  const file = path.join(home, 'bizsim/setup.json');
+  const value = registry(home);
+  const legacy = { schema: 1, ...value.profiles.bizsim };
+  fs.writeFileSync(file, `${JSON.stringify(legacy, null, 2)}\n`);
+  const doctor = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
+  assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
+  assert.equal(setup(root, dsh, home, data).status, 0);
+  assert.equal(registry(home).schema, 2);
+  assert.equal(registry(home).profiles.bizsim.casesRoot, data);
+});
+
+test('list falls back to the setup record and refuses an ambiguous multi-profile home', () => {
+  const { root, dsh, home, data } = temp();
+  assert.equal(setup(root, dsh, home, data).status, 0);
+  const runDir = path.join(data, 'case-listed');
+  const previous = process.env.DSH_HOME;
+  process.env.DSH_HOME = home;
+  try {
+    initRun({ runDir, bpPath: BP, runType: 'quick_review' });
+  } finally {
+    if (previous === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = previous;
+  }
+  const listed = bsim(['list'], { DSH_HOME: home, BSIM_CASES: '' });
+  assert.equal(listed.status, 0, listed.stderr);
+  assert.match(listed.stdout, /case-listed/);
+
+  assert.equal(setup(root, dsh, home, path.join(root, 'cases-two'), ['--profile', 'acme']).status, 0);
+  const ambiguous = bsim(['list'], { DSH_HOME: home, BSIM_CASES: '' });
+  assert.equal(ambiguous.status, 2);
+  assert.match(ambiguous.stderr, /multiple setup records.*acme, bizsim/);
+});
+
+test('init and index refuse DSH-owned roots', () => {
+  const { root, dsh, home } = temp();
+  assert.equal(setup(root, dsh, home, path.join(root, 'cases')).status, 0);
+  const init = bsim(['init', path.join(home, 'sessions', 'case-x'), '--bp', BP, '--type', 'quick_review'], { DSH_HOME: home });
+  assert.equal(init.status, 2);
+  assert.match(init.stderr, /session state/);
+  fs.mkdirSync(path.join(home, 'bizsim'), { recursive: true });
+  const index = bsim(['index', path.join(home, 'bizsim')], { DSH_HOME: home });
+  assert.equal(index.status, 2);
+  assert.match(index.stderr, /deployment metadata/);
+});

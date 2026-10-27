@@ -49,6 +49,11 @@ export function checkRecord(runDir) {
     expected.agent_pack_version = state.agent_pack.version;
     expected.agent_pack_digest = state.agent_pack.digest;
     required.push(...PACK_FIELDS);
+    if (state.agent_pack.behaviorDigest) {
+      expected.agent_pack_behavior_digest = state.agent_pack.behaviorDigest;
+      expected.agent_pack_assets_digest = state.agent_pack.assetsDigest;
+      required.push('agent_pack_behavior_digest', 'agent_pack_assets_digest');
+    }
   }
   const errors = [];
   for (const field of required) {

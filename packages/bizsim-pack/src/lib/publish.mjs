@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { appendCheckLog } from './ledger.mjs';
 import { assertAgentPack } from './gates/agent-pack.mjs';
+import { findPresentReceipt, receiptPath } from './present-receipt.mjs';
 import { describeSessionLookup, readEvents } from './session-log.mjs';
 import { mutateState, readState } from './state.mjs';
 
@@ -32,6 +33,14 @@ function hasPresentedFinal(events, finalPath, runDir) {
   });
 }
 
+function accept(runDir, source) {
+  const next = mutateState(runDir, (draft) => {
+    draft.status = 'accepted_working_view';
+  });
+  appendCheckLog(runDir, 'publish', true, `FINAL presented: deliverables/FINAL.md (${source})`);
+  return next;
+}
+
 export function publishRun(runDir) {
   assertAgentPack(runDir);
   const state = readState(runDir);
@@ -51,28 +60,30 @@ export function publishRun(runDir) {
   if (!state.session_id) {
     fail(runDir, 'cannot publish: session_id not linked; run bsim session <run> --id <sessionId>');
   }
+  const receipt = findPresentReceipt(runDir, state.session_id, 'deliverables/FINAL.md');
+  if (receipt) return accept(runDir, 'receipt');
+  const receiptFile = receiptPath(runDir);
   const lookup = describeSessionLookup(state.session_id);
   if (!lookup.home) {
-    fail(runDir, 'cannot publish: DSH_HOME is unset; set it to the home that ran this session');
+    fail(runDir, `cannot publish: no matching receipt at ${receiptFile} and DSH_HOME is unset; link the case to a session that presented FINAL, or run with the home that ran it`);
+  }
+  if (lookup.unsupported?.length) {
+    fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session ${state.session_id} uses an unsupported log generation (${lookup.unsupported.join(', ')}); this pack supports v4/v3`);
   }
   if (!lookup.log) {
-    fail(runDir, `cannot publish: session log not found under $DSH_HOME/sessions for ${state.session_id}; execution evidence is local to the home that ran the session`);
+    fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session log not found under $DSH_HOME/sessions for ${state.session_id}; execution evidence is local to the home that ran the session`);
   }
   let events;
   try {
     events = readEvents(lookup.log);
   } catch (error) {
-    fail(runDir, `cannot publish: session log unreadable: ${error.message}`);
+    fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session log unreadable: ${error.message}`);
   }
   if (!hasPresentedFinal(events, final, runDir)) {
     fail(
       runDir,
-      `cannot publish: no deliverables/presented record for deliverables/FINAL.md in ${state.session_id}; call present on FINAL, then publish`,
+      `cannot publish: no matching receipt at ${receiptFile} and no deliverables/presented record for deliverables/FINAL.md in ${state.session_id}; call present on FINAL, then publish`,
     );
   }
-  const next = mutateState(runDir, (draft) => {
-    draft.status = 'accepted_working_view';
-  });
-  appendCheckLog(runDir, 'publish', true, 'FINAL presented: deliverables/FINAL.md');
-  return next;
+  return accept(runDir, 'session log');
 }

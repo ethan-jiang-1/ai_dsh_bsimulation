@@ -3,8 +3,14 @@ import path from 'node:path';
 import * as zlib from 'node:zlib';
 import { insidePath } from './paths.mjs';
 
-const LOG_CANDIDATES = ['session.v4.jsonl.zstd', 'session.v4.jsonl', 'session.v3.jsonl.zstd', 'session.v3.jsonl'];
+/** Newest first; a generation is a contract with the DSH session format. */
+export const SUPPORTED_GENERATIONS = ['v4', 'v3'];
+export const LOG_CANDIDATES = SUPPORTED_GENERATIONS.flatMap((generation) => [
+  `session.${generation}.jsonl.zstd`,
+  `session.${generation}.jsonl`,
+]);
 const SESSION_ID = /^session-[A-Za-z0-9-]+$/;
+const LOG_NAME = /^session\.(v\d+)\.jsonl(?:\.zstd)?$/;
 
 export function validSessionId(sessionId) {
   return typeof sessionId === 'string' && SESSION_ID.test(sessionId);
@@ -45,12 +51,30 @@ function findSessionLog(sessionId, root = sessionsRoot()) {
  * Describe where a session log would be found. Never throws when DSH_HOME is
  * unset: the caller needs to report the path it searched, not a stack trace.
  */
+function unsupportedIn(dir) {
+  if (!dir || !fs.existsSync(dir)) return [];
+  const seen = new Set();
+  for (const name of fs.readdirSync(dir)) {
+    const match = name.match(LOG_NAME);
+    if (match && !SUPPORTED_GENERATIONS.includes(match[1])) seen.add(match[1]);
+  }
+  return [...seen].sort();
+}
+
+/**
+ * Describe where a session log would be found. Never throws when DSH_HOME is
+ * unset: the caller needs to report the path it searched, not a stack trace.
+ * `unsupported` names a generation this pack cannot read, so the caller can
+ * fail loud instead of reporting "not found".
+ */
 export function describeSessionLookup(sessionId) {
   const home = process.env.DSH_HOME;
-  if (typeof home !== 'string' || home.trim() === '') return { home: null, sessions: null, dir: null, log: null };
+  if (typeof home !== 'string' || home.trim() === '') {
+    return { home: null, sessions: null, dir: null, log: null, unsupported: [] };
+  }
   const sessions = path.resolve(home, 'sessions');
   const dir = findSessionDir(sessionId, sessions);
-  return { home, sessions, dir, log: dir ? resolveSessionLog(dir) : null };
+  return { home, sessions, dir, log: dir ? resolveSessionLog(dir) : null, unsupported: unsupportedIn(dir) };
 }
 
 const ZSTD_MAGIC = 0xfd2fb528;
@@ -114,9 +138,8 @@ export function readEvents(logPath) {
   return readEventsDetailed(logPath).events;
 }
 
-/** The first `session` event of a log, or null — a cheap provenance probe. */
-export function readSessionHeader(logPath) {
-  for (const line of readSessionText(logPath).split('\n')) {
+function firstSessionEvent(text) {
+  for (const line of text.split('\n')) {
     if (!line.trim()) continue;
     try {
       const event = JSON.parse(line);
@@ -124,6 +147,24 @@ export function readSessionHeader(logPath) {
     } catch {
       /* skip unreadable lines; the header is the first well-formed session row */
     }
+  }
+  return null;
+}
+
+/**
+ * The first `session` event of a log, or null. A zstd log is decompressed frame
+ * by frame and stops at the header, so an orphan scan does not pay for the
+ * whole transcript.
+ */
+export function readSessionHeader(logPath) {
+  const raw = fs.readFileSync(logPath);
+  if (!/\.zstd$/.test(logPath)) return firstSessionEvent(raw.toString('utf8'));
+  if (typeof zlib.zstdDecompressSync !== 'function') throw new Error('zstd decompression unavailable');
+  const frames = scanFrames(raw);
+  if (!frames) throw new Error('bad zstd framing');
+  for (const [start, end] of frames) {
+    const event = firstSessionEvent(zlib.zstdDecompressSync(raw.subarray(start, end)).toString('utf8'));
+    if (event) return event;
   }
   return null;
 }

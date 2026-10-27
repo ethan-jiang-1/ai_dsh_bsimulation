@@ -126,7 +126,9 @@ the table.
   "run_schema_version": "9 | 10",
   "basis_digest_version": "1 | 2 (absent = 1)",
   "created_with": "dsh-bizsim-pack@0.1.0",
-  "agent_pack": { "name": "dsh-bizsim-pack", "version": "0.1.0", "digest": "64-hex" },
+  "agent_pack": { "name": "dsh-bizsim-pack", "version": "0.1.0", "digest": "64-hex", "behaviorDigest": "64-hex", "assetsDigest": "64-hex" },
+  "pack_accept": "null | { digest, behavior_digest, assets_digest, version, schema, at, previous_digest, previous_version }",
+  "migrated_from": "null | { run_id, schema, digest, session_id, at }",
   "phase": "intake",
   "status": "draft_by_agent | human_review_needed | closed_unpublished | accepted_working_view | blocked | superseded",
   "iteration": 0,
@@ -151,7 +153,7 @@ bsim status <runDir>
 bsim digest <runDir>
 bsim calc <runDir>
 bsim research plan|approve|record|accept <runDir> ...
-bsim list [runsRoot] [--json]   # default $BSIM_CASES or ./runs
+bsim list [runsRoot] [--json]   # default $BSIM_CASES, setup record, or ./runs
 bsim index [runsRoot]
 bsim check <runDir> --gate <structure|pack|record|frame|basis|sources|authorize|assessment|brief|scenario|panel|pev|plan|final|review|trace|all|full>   # required
 bsim brief <runDir> [--write] [--json]
@@ -228,12 +230,14 @@ question and next action.
 
 A run without `run_schema_version` is **legacy**. A v9 run has no
 `agent_pack`; the pack gate reports it as `unpinned`, not PASS. A v10 run
-requires the pack identity and fails a write on a mismatch. A gate declares the minimum
-version it needs; a gate above the run’s version is reported as
-`legacy: skipped <gate> (requires vN)` and is never PASS. `advance` uses only the
-applicable gates. There is no migration: a run that needs the new contract starts
-a new run. A renamed directory is warned by `bsim status`; `run_id` stays the
-init slug.
+requires the pack identity. The pack gate supports `v7..v10`; a same-schema
+digest difference is refused until `bsim accept-pack <case>` records the current
+identity in `state.pack_accept`, and an unsupported schema stays fail-closed.
+`bsim migrate-case <old> <new>` copies a case forward; the old directory is
+never rewritten. A gate declares the minimum version it needs; a gate above the
+run’s version is reported as `legacy: skipped <gate> (requires vN)` and is never
+PASS. `advance` uses only the applicable gates. A renamed directory is warned by
+`bsim status`; `run_id` stays the init slug.
 
 ## Invariants
 
@@ -241,11 +245,12 @@ init slug.
 - BP digest is frozen at `framed`.
 - Basis digest is frozen before `simulated`.
 - No phase skips; no `reviewed -> validated`.
-- `bsim publish` requires `deliverables/FINAL.md` and a
-  `deliverables/presented` record naming it in the session log; only publish
-  writes `accepted_working_view`.
-- A v10 case records the agent pack; `status` warns and write commands fail on
-  a mismatch. The pack digest covers the agent/CLI surface, not docs or data.
+- `bsim publish` requires `deliverables/FINAL.md` and a matching present
+  receipt or `deliverables/presented` record naming it in the session log; only
+  publish writes `accepted_working_view`.
+- A case records the agent pack; `status` names a same-schema drift and the
+  write asks for `bsim accept-pack` or `bsim migrate-case`. The behavior digest
+  covers code/skills/presets, not `workspace/` docs or case data.
 - Every decision row names its owner: `user` for a human checkpoint, `operator`
   for a prepared operator answer. Operator-supplied is not a human review.
 - H2 (`candidate_disposition`) is recorded at `reviewed` or `validated`; a

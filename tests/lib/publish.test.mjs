@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 import { publishRun } from '../../packages/bizsim-pack/src/lib/publish.mjs';
+import { appendPresentReceipt, makePresentReceipt } from '../../packages/bizsim-pack/src/lib/present-receipt.mjs';
 import { mutateState, readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
 import { attachSession } from '../../packages/bizsim-pack/src/lib/trace.mjs';
 import { withHome } from '../helpers/run.mjs';
@@ -152,4 +153,35 @@ test('a v10 closed run must be closed_unpublished before publish', () => {
     state.status = 'draft_by_agent';
   });
   assert.throws(() => publishRun(runDir), /expected closed_unpublished/);
+});
+
+test('a receipt publishes a moved case when the original log is gone', () => {
+  const runDir = freshClosedRun();
+  const receipt = makePresentReceipt({
+    sessionId: SESSION,
+    seq: 3,
+    callId: 'call-1',
+    turn: 1,
+    caseDir: runDir,
+    file: path.join(runDir, 'deliverables/FINAL.md'),
+    pack: 'dsh-bizsim-pack@0.1.5',
+  });
+  appendPresentReceipt(runDir, receipt);
+  const moved = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-moved-')), 'case-moved');
+  fs.cpSync(runDir, moved, { recursive: true });
+  const state = withHome(undefined, () => publishRun(moved));
+  assert.equal(state.status, 'accepted_working_view');
+  assert.match(checkLog(moved), /FINAL presented: deliverables\/FINAL\.md \(receipt\)/);
+});
+
+test('a receipt for another session does not publish', () => {
+  const runDir = freshClosedRun();
+  appendPresentReceipt(runDir, makePresentReceipt({
+    sessionId: 'session-other-0001',
+    seq: 3,
+    caseDir: runDir,
+    file: path.join(runDir, 'deliverables/FINAL.md'),
+  }));
+  assert.throws(() => withHome(undefined, () => publishRun(runDir)), /no matching receipt.*DSH_HOME is unset/);
+  assert.equal(readState(runDir).status, 'closed_unpublished');
 });

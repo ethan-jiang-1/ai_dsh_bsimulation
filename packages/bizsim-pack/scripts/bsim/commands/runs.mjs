@@ -3,24 +3,48 @@ import path from 'node:path';
 import { allowFlags, requireDir } from '../args.mjs';
 import { basisDigest } from '../../../src/lib/digest.mjs';
 import { readQuestion } from '../../../src/lib/navigation.mjs';
-import { insidePath, packRoot } from '../../../src/lib/paths.mjs';
+import { assertCaseRoot } from '../../../src/lib/paths.mjs';
 import { readState } from '../../../src/lib/state.mjs';
+import { expandHome, setupProfiles } from '../env.mjs';
 
 const COLUMNS = ['case', 'run_type', 'phase', 'status', 'schema', 'updated_at', 'question'];
 
-function runsRootOf(positional) {
+/**
+ * One case-root resolver. A positional root wins, then BSIM_CASES, then the
+ * unique setup record (or the default profile's entry), then the repository
+ * `./runs` with a warning. More than one profile without an explicit root is
+ * an error: picking one silently would list or index another profile's cases.
+ */
+export function resolveCasesRoot(positional) {
+  if (positional[1]) return { root: path.resolve(positional[1]), source: 'argument', warning: null };
   const env = (process.env.BSIM_CASES || '').trim();
-  return path.resolve(positional[1] ?? (env || 'runs'));
-}
-
-function assertIndexRoot(runsRoot) {
-  if (insidePath(packRoot(), runsRoot)) {
-    throw new Error(`refusing to write an index inside the pack: ${runsRoot}`);
+  if (env) return { root: path.resolve(env), source: 'env', warning: null };
+  const rawHome = (process.env.BSIM_HOME || '').trim() || (process.env.DSH_HOME || '').trim();
+  if (rawHome) {
+    const home = path.resolve(expandHome(rawHome));
+    let entries = [];
+    try {
+      entries = setupProfiles(home);
+    } catch (error) {
+      return {
+        root: path.resolve('runs'),
+        source: 'cwd',
+        warning: `setup record at ${home} is unreadable (${error.message}); using ./runs`,
+      };
+    }
+    if (entries.length === 1) {
+      return { root: path.resolve(entries[0].record.casesRoot), source: `setup:${entries[0].profile}`, warning: null };
+    }
+    if (entries.length > 1) {
+      const names = entries.map((entry) => entry.profile).join(', ');
+      throw new Error(`multiple setup records (${names}); pass a case root or set BSIM_CASES`);
+    }
   }
-  const home = (process.env.BSIM_HOME || '').trim() || (process.env.DSH_HOME || '').trim();
-  if (home && insidePath(path.join(home, 'profiles'), runsRoot)) {
-    throw new Error(`refusing to write an index inside the DSH profiles tree: ${runsRoot}`);
-  }
+  return {
+    root: path.resolve('runs'),
+    source: 'cwd',
+    warning: 'no setup record; using ./runs (pass a root or set BSIM_CASES for a deployed home)',
+  };
 }
 
 /**
@@ -86,10 +110,12 @@ export const digest = {
 };
 
 export const list = {
-  usage: 'bsim list [runsRoot] [--json]   # default: $BSIM_CASES or ./runs',
+  usage: 'bsim list [runsRoot] [--json]   # default: $BSIM_CASES, the setup record, or ./runs',
   run({ positional, flags }) {
     allowFlags(flags, ['json']);
-    const rows = listRuns(runsRootOf(positional));
+    const resolved = resolveCasesRoot(positional);
+    if (resolved.warning) process.stderr.write(`bsim: ${resolved.warning}\n`);
+    const rows = listRuns(resolved.root);
     if (flags.json) {
       process.stdout.write(`${JSON.stringify(rows, null, 2)}\n`);
       return 0;
@@ -100,11 +126,13 @@ export const list = {
 };
 
 export const index = {
-  usage: 'bsim index [runsRoot]   # default: $BSIM_CASES or ./runs',
+  usage: 'bsim index [runsRoot]   # default: $BSIM_CASES, the setup record, or ./runs',
   run({ positional, flags }) {
     allowFlags(flags, []);
-    const runsRoot = runsRootOf(positional);
-    assertIndexRoot(runsRoot);
+    const resolved = resolveCasesRoot(positional);
+    if (resolved.warning) process.stderr.write(`bsim: ${resolved.warning}\n`);
+    const runsRoot = resolved.root;
+    assertCaseRoot(runsRoot);
     const rows = listRuns(runsRoot);
     const lines = [
       '# Cases (derived)',

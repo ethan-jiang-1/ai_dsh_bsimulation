@@ -25,18 +25,24 @@ test('pack identity is deterministic over the agent surface', () => {
   assert.deepEqual(second, first);
 });
 
-test('a skill or template change moves the digest, a README change does not', () => {
+test('behavior and asset digests move independently', () => {
   const root = copyPack();
   const before = packIdentity(root);
   fs.appendFileSync(path.join(root, 'presets/lead/skills/intake/SKILL.md'), '\nchanged\n');
   const afterSkill = packIdentity(root);
-  assert.notEqual(afterSkill.digest, before.digest);
-  const beforeLib = packIdentity(root).digest;
+  assert.notEqual(afterSkill.behaviorDigest, before.behaviorDigest);
+  assert.equal(afterSkill.assetsDigest, before.assetsDigest);
+  const beforeLib = packIdentity(root).behaviorDigest;
   fs.appendFileSync(path.join(root, 'src/lib/state.mjs'), '\n// identity check\n');
-  const afterLib = packIdentity(root).digest;
+  const afterLib = packIdentity(root).behaviorDigest;
   assert.notEqual(afterLib, beforeLib);
+  const beforeAsset = packIdentity(root);
+  fs.appendFileSync(path.join(root, 'workspace/AGENTS.md'), '\nchanged\n');
+  const afterAsset = packIdentity(root);
+  assert.notEqual(afterAsset.assetsDigest, beforeAsset.assetsDigest);
+  assert.equal(afterAsset.behaviorDigest, beforeAsset.behaviorDigest);
   fs.writeFileSync(path.join(root, 'README.md'), 'not part of the surface\n');
-  assert.equal(packIdentity(root).digest, afterLib);
+  assert.equal(packIdentity(root).digest, afterAsset.digest);
 });
 
 test('package.json formatting and key order do not move the digest', () => {
@@ -54,8 +60,11 @@ test('package.json formatting and key order do not move the digest', () => {
 });
 
 test('compareAgentPack distinguishes match, mismatch, and unpinned', () => {
-  const current = { name: 'dsh-bizsim-pack', version: '0.1.0', digest: 'a'.repeat(64) };
+  const current = { name: 'dsh-bizsim-pack', version: '0.1.0', digest: 'a'.repeat(64), behaviorDigest: 'c'.repeat(64), assetsDigest: 'd'.repeat(64) };
   assert.equal(compareAgentPack({ ...current }, current).status, 'match');
   assert.equal(compareAgentPack({ ...current, version: '0.2.0' }, current).status, 'mismatch');
   assert.equal(compareAgentPack(undefined, current).status, 'unpinned');
+  const accepted = { digest: 'b'.repeat(64), behavior_digest: 'c'.repeat(64) };
+  assert.equal(compareAgentPack({ ...current, behaviorDigest: 'a'.repeat(64) }, current, accepted).status, 'accepted');
+  assert.equal(compareAgentPack({ ...current, behaviorDigest: 'a'.repeat(64) }, current, null).status, 'mismatch');
 });

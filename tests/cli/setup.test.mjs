@@ -10,6 +10,24 @@ import { inside, resolveHome } from '../../packages/bizsim-pack/scripts/bsim/env
 const PACK = path.join(ROOT, 'packages/bizsim-pack');
 const LINK_TYPE = process.platform === 'win32' ? 'junction' : 'dir';
 
+function setupFile(home) {
+  return path.join(home, 'bizsim/setup.json');
+}
+
+function readRecord(home, profile = 'bizsim') {
+  const value = JSON.parse(fs.readFileSync(setupFile(home), 'utf8'));
+  if (value.schema === 2) return value.profiles[profile];
+  return value;
+}
+
+function writeRecord(home, record, profile = 'bizsim') {
+  const file = setupFile(home);
+  const value = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (value.schema === 2) value.profiles[profile] = record;
+  else Object.assign(value, record);
+  fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+}
+
 function fakeDsh(root) {
   const file = path.join(root, 'dsh.mjs');
   const version = JSON.parse(fs.readFileSync(path.join(PACK, 'package.json'), 'utf8')).version;
@@ -62,7 +80,7 @@ test('setup creates an isolated home, web profile, data root, and setup.json', (
   const data = path.join(root, 'cases');
   const result = bsim(['setup', '--home', home, '--data', data, '--dsh', dsh, '--json']);
   assert.equal(result.status, 0, result.stderr);
-  const setup = JSON.parse(fs.readFileSync(path.join(home, 'bizsim/setup.json'), 'utf8'));
+  const setup = readRecord(home);
   assert.equal(setup.profile, 'bizsim');
   assert.equal(setup.casesRoot, data);
   assert.equal(setup.workspaceDocuments, path.join(home, 'workspace-documents'));
@@ -143,10 +161,9 @@ test('doctor warns when setup.json records a different pack version', () => {
   const { root, dsh } = temp();
   const home = path.join(root, 'home');
   assert.equal(bsim(['setup', '--home', home, '--dsh', dsh]).status, 0);
-  const file = path.join(home, 'bizsim/setup.json');
-  const setup = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const setup = readRecord(home);
   setup.pack.version = '0.0.1';
-  fs.writeFileSync(file, `${JSON.stringify(setup, null, 2)}\n`);
+  writeRecord(home, setup);
   const result = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /WARN setup-pack/);
@@ -159,9 +176,9 @@ test('setup supports a custom profile and the --link spec', () => {
   const data = path.join(root, 'cases');
   const result = bsim(['setup', '--profile', 'acme', '--home', home, '--data', data, '--link', '--dsh', dsh, '--json']);
   assert.equal(result.status, 0, result.stderr);
-  const setup = JSON.parse(fs.readFileSync(path.join(home, 'bizsim/setup.json'), 'utf8'));
-  assert.equal(setup.profile, 'acme');
-  assert.match(setup.installSpec, /^link:/);
+  const acme = readRecord(home, 'acme');
+  assert.equal(acme.profile, 'acme');
+  assert.match(acme.installSpec, /^link:/);
   assert.equal(fs.existsSync(path.join(home, 'profiles/acme/node_modules/dsh-bizsim-pack/package.json')), true);
   const doctor = bsim(['doctor', '--home', home, '--profile', 'acme', '--dsh', dsh, '--no-port']);
   assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
@@ -174,8 +191,8 @@ test('setup defaults the case root outside the pack and refuses a missing dsh', 
   const home = path.join(root, 'home');
   const result = bsim(['setup', '--home', home, '--dsh', dsh, '--json']);
   assert.equal(result.status, 0, result.stderr);
-  const setup = JSON.parse(fs.readFileSync(path.join(home, 'bizsim/setup.json'), 'utf8'));
-  assert.equal(setup.casesRoot, path.join(home, 'cases'));
+  const setup = readRecord(home);
+  assert.equal(setup.casesRoot, path.join(root, 'BizSim', 'cases'));
   assert.equal(fs.existsSync(path.join(PACK, 'cases')), false);
   const missing = bsim(['setup', '--home', path.join(root, 'other'), '--dsh', path.join(root, 'nope')]);
   assert.equal(missing.status, 2);
@@ -200,7 +217,7 @@ test('dedicated setup refuses an outside workspace row; shared setup records it 
 
   const shared = bsim(['setup', '--home', home, '--dsh', dsh, '--profile-mode', 'shared', '--json']);
   assert.equal(shared.status, 0, shared.stderr);
-  const setup = JSON.parse(fs.readFileSync(path.join(home, 'bizsim/setup.json'), 'utf8'));
+  const setup = readRecord(home);
   assert.equal(setup.workspaceDocuments, custom);
   assert.equal(setup.profileMode, 'shared');
   assert.equal(setup.workspaceConfined, false);
@@ -248,10 +265,10 @@ test('setup --from-tarball installs the artifact and records the installed ident
   fs.writeFileSync(tarball, 'fake tarball');
   const result = bsim(['setup', '--home', home, '--from-tarball', tarball, '--dsh', dsh, '--json']);
   assert.equal(result.status, 0, result.stderr);
-  const setup = JSON.parse(fs.readFileSync(path.join(home, 'bizsim/setup.json'), 'utf8'));
-  assert.equal(setup.installSpec, `file:${tarball}`);
-  assert.equal(setup.pack.name, 'dsh-bizsim-pack');
-  assert.match(setup.pack.digest, /^[a-f0-9]{64}$/);
+  const tgz = readRecord(home);
+  assert.equal(tgz.installSpec, `file:${tarball}`);
+  assert.equal(tgz.pack.name, 'dsh-bizsim-pack');
+  assert.match(tgz.pack.digest, /^[a-f0-9]{64}$/);
 });
 
 test('setup --from-tarball refuses a missing file and --link', () => {
@@ -278,14 +295,16 @@ test('doctor rejects corrupt or incomplete setup.json with a named error', () =>
   assert.equal(corrupt.status, 2);
   assert.match(corrupt.stderr, /invalid setup\.json/);
 
-  const missing = { ...valid };
-  delete missing.casesRoot;
+  const missing = { ...valid, profiles: { ...valid.profiles } };
+  missing.profiles.bizsim = { ...missing.profiles.bizsim };
+  delete missing.profiles.bizsim.casesRoot;
   fs.writeFileSync(file, `${JSON.stringify(missing)}\n`);
   const incomplete = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
   assert.equal(incomplete.status, 2);
   assert.match(incomplete.stderr, /casesRoot/);
 
-  fs.writeFileSync(file, `${JSON.stringify({ ...valid, port: 'abc' })}\n`);
+  const badPort = { ...valid, profiles: { ...valid.profiles, bizsim: { ...valid.profiles.bizsim, port: 'abc' } } };
+  fs.writeFileSync(file, `${JSON.stringify(badPort)}\n`);
   const port = bsim(['doctor', '--home', home, '--dsh', dsh]);
   assert.equal(port.status, 2);
   assert.match(port.stderr, /port/);

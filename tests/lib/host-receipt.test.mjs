@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { installPresentReceipts, recordPresentEvent } from '../../packages/bizsim-pack/src/host/receipts.mjs';
+import { readPresentReceipts } from '../../packages/bizsim-pack/src/lib/present-receipt.mjs';
+import { freshRun } from '../helpers/run.mjs';
+
+const SESSION = 'session-host-0001';
+
+function eventFor(runDir, name = 'deliverables/FINAL.md') {
+  return {
+    type: 'deliverables/presented',
+    seq: 11,
+    data: { turn: 1, callId: 'call-9', files: [{ path: path.join(runDir, name) }] },
+  };
+}
+
+test('a presented file in a case gets one relative receipt', () => {
+  const runDir = freshRun();
+  const written = recordPresentEvent({ session: { header: { id: SESSION } }, event: eventFor(runDir) });
+  assert.equal(written.length, 1);
+  const rows = readPresentReceipts(runDir);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].session_id, SESSION);
+  assert.equal(rows[0].path, 'deliverables/FINAL.md');
+  assert.equal(rows[0].seq, 11);
+});
+
+test('a file outside a case is ignored', () => {
+  const runDir = freshRun();
+  const outside = path.join(path.dirname(runDir), 'not-a-case');
+  fs.mkdirSync(outside, { recursive: true });
+  const written = recordPresentEvent({ session: { header: { id: SESSION } }, event: eventFor(outside, 'FINAL.md') });
+  assert.deepEqual(written, []);
+});
+
+test('a non-present event is ignored', () => {
+  const runDir = freshRun();
+  const written = recordPresentEvent({ session: { header: { id: SESSION } }, event: { type: 'turn/end', seq: 1 } });
+  assert.deepEqual(written, []);
+});
+
+test('the listener is best-effort when the case is read-only', (t) => {
+  if (process.platform === 'win32') return t.skip('POSIX permissions only');
+  const runDir = freshRun();
+  fs.mkdirSync(path.join(runDir, 'logs'), { recursive: true });
+  fs.chmodSync(path.join(runDir, 'logs'), 0o500);
+  const warnings = [];
+  let listener = null;
+  installPresentReceipts({ on: (name, fn) => { listener = fn; }, logger: { warn: (line) => warnings.push(line) } });
+  try {
+    assert.doesNotThrow(() => listener({ header: { id: SESSION } }, eventFor(runDir)));
+    assert.equal(readPresentReceipts(runDir).length, 0);
+    assert.equal(warnings.length, 1);
+  } finally {
+    fs.chmodSync(path.join(runDir, 'logs'), 0o700);
+  }
+});

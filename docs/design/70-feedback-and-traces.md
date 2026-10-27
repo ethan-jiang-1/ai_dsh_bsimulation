@@ -11,12 +11,13 @@ The DSH session log is the canonical execution trace. It records model-visible
 messages, tool calls and results, HITL questions/answers, and `present`. We do
 not copy it into the run bundle and we do not invent a parallel event stream.
 
-Execution evidence is **local to the DSH home**. A case can be copied to another
-machine with a compatible pack and read, checked, and continued, but the
-original session log does not travel with it: `bsim publish` fails with a
-local-evidence message rather than claiming provenance, and `TRACE.md` remains a
-derived projection. A handoff carries FINAL, decisions, checks, and the case
-artifacts; it does not carry the raw log.
+Execution evidence is **local to the DSH home**, but a case is portable. When
+the host half observes `present`, it writes one case-relative row to
+`logs/present.jsonl`; `bsim publish` prefers that receipt and falls back to the
+original log. A case moved with a receipt can publish; without one, the log is
+the only source, `TRACE.md` remains a derived projection, and a handoff still
+carries FINAL, decisions, checks, the receipt, and the case artifacts rather
+than the raw log.
 
 The run bundle stores only **pointers and curation**:
 
@@ -25,6 +26,7 @@ The run bundle stores only **pointers and curation**:
 | `state.json#session_id` | links the run to its DSH session | `bsim session` |
 | `human/FEEDBACK.md` | curated human/system feedback rows | `bsim feedback` |
 | `logs/checks.md` | product gate audit (append-only) | `bsim init`/`advance`/`publish`; a failing `bsim check` |
+| `logs/present.jsonl` | portable present receipt (checkpoint) | the host half on `deliverables/presented` |
 | `journal.md` | human-readable run diary | agents |
 | `TRACE.md` | **derived** projection; never authority | `bsim trace --write` (needs `DSH_HOME` to resolve the log path) |
 | `deliverables/FINAL.md` | terminal deliverable | Lead, then `present`; `bsim publish` verifies the presented record |
@@ -65,11 +67,13 @@ Examples:
 - `human review` — a named human accepts the judgment.
 
 `bsim check --gate trace` proves the session link resolves, the log's
-`session.cwd` is this run directory, the log contains `agentPreset: lead`, the
-BizSim persona, the Lead tool face (`ask_user_question`, `present`,
+`session.cwd` is this run directory by canonical path, the log contains
+`agentPreset: lead`, the Lead tool face (`ask_user_question`, `present`,
 `spawn_teammate`), an assistant message, and a last turn that ended with
-`turn/end`. A log bound to another workspace, a missing `cwd`, or a failed last
-turn fails: one session belongs to one run. The normative requirement is
+`turn/end`. A log bound to another workspace, a missing `cwd`, a failed last
+turn, or an unsupported log generation fails: one session belongs to one run.
+The gate does not depend on system-prompt prose; the prose remains a `bsim
+trace` output, not a gate input. The normative requirement is
 [run-protocol §trace gate](../../openspec/specs/run-protocol/spec.md); this page
 explains it. It does not prove answer quality or that the feedback is true.
 

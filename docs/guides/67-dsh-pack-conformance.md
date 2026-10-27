@@ -49,24 +49,31 @@ runs the keyless install/standalone/uninstall path.
 |---|---|---|---|
 | D definition | bundle patch, preset rows, Config defaults | `presets/*/preset.patch.yml`, `cordis.patch.yml` | pack author; read-only at runtime |
 | C code | host half, client, CLI | `src/`, `scripts/bsim/`, prebuilt `src/client/client.js` | pack author; replaced on upgrade |
-| W workspace | case files, state, artifacts | `<BSIM_CASES>/<case>/` | `bsim` (single state writer), agents for artifacts |
+| W workspace | case files, state, artifacts | `<case root>/<case>/` (default `<home>/../BizSim/cases`) | `bsim` (single state writer), agents for artifacts, host half for `logs/present.jsonl` |
 | U home | profile, user settings/skills | `$DSH_HOME/profiles/...`, `$DSH_HOME/workspace-documents` | `dsh plugin`, `bsim setup` |
-| S session | event log, projections, preset choice | `$DSH_HOME/sessions/...`; case stores only `session_id` | DSH host |
-| H host state | workspace records, sidecar metadata | profile/workspace documents; `setup.json` is deployment metadata | DSH / `bsim setup` |
+| S session | event log, projections, preset choice | `$DSH_HOME/sessions/...`; case stores `session_id` and a present receipt | DSH host / host half |
+| H host state | workspace records, deployment metadata | profile/workspace documents; per-profile `setup.json` registry | DSH / `bsim setup` |
 | K cache | rebuildable data | none | — |
 | X credentials | tokens/keys | DSH credential service; pack contains none | user |
 
 Rules we keep:
 
-- **R1 package is not data.** `bsim init` and `bsim index` refuse the pack and
-  the DSH profiles tree; `pack-install` hashes the pack tree before/after
-  install/setup/uninstall. The release gate also requires a tracked surface.
-- **R2 one fact, one home.** `state.json` is the case authority; session log is
-  execution evidence; `TRACE.md` is derived.
+- **R1 package is not data.** `bsim init` and `bsim index` refuse the pack, the
+  DSH profiles tree, sessions, `bizsim`, workspace-documents, and the home root;
+  `pack-install` hashes the pack tree before/after install/setup/uninstall. The
+  release gate also requires a tracked surface.
+- **R2 one fact, one home.** `state.json` is the case authority; the session log
+  is execution evidence; a present receipt is a checkpoint; `TRACE.md` is
+  derived. `RUN_RECORD.md` is the write-once identity and the record gate
+  reconciles its copy in `state.json`.
 - **R3 model-visible ⇒ reconstructable.** We add no session event types.
-- **R6 paths explicit.** `BSIM_CASES`/explicit root; `bin/bsim` resolves
-  `BSIM_PACK`/PATH/repo and skips every case-local wrapper; no absolute path is
-  written into a case. Session lookup is contained under `$DSH_HOME/sessions`.
+- **R6 paths explicit.** `BSIM_CASES`/explicit root/setup record; `bin/bsim`
+  resolves `BSIM_PACK`/PATH/repo and skips every case-local wrapper; no absolute
+  path is written into a case. Session lookup is contained under
+  `$DSH_HOME/sessions`, and an unknown generation fails loud.
+- **R8 deployment is per profile.** `setup.json` is a schema-2 registry keyed by
+  profile; `bsim clean` removes only that record. The canonical fact table is
+  [80-case-data](../design/80-case-data.md).
 - **R7 experience is not packaged.** Skills/templates are version-bound; user
   edits belong in project/home skill roots or `AGENTS.md`.
 
@@ -82,9 +89,11 @@ These are documented product-shape choices, not accidental coupling:
 3. **Copied run manual/reference.** Read-only snapshots of the run contract for
    old/portable cases; `agent_pack` + manual-drift warning prevent them from
    being treated as current authority.
-4. **`setup.json`.** Deployment metadata under `$DSH_HOME/bizsim/`, not runtime
-   host state; `bsim` is outside the Host service tree, so it cannot use
-   `ctx.storageDomain`.
+4. **`setup.json`.** A per-profile deployment registry under
+   `$DSH_HOME/bizsim/`, not runtime host state and not a data root; `bsim` is
+   outside the Host service tree, so it cannot use `ctx.storageDomain`.
+   `bsim doctor --data` names every path and `bsim clean` removes only this
+   record.
 5. **Source-mode tarball.** All runtime files are runnable `.js`/`.mjs`; no
    `lib/` build and no npm publish yet. If npm is approved, add a build first.
 

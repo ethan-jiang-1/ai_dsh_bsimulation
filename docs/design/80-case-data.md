@@ -1,0 +1,99 @@
+# 80 — Case data card
+
+> Read when: you change where a case or deployment fact lives, add a persisted
+> field, or answer "what does uninstall leave?". This is the durable card; the
+> runtime expression is `bsim doctor --data`, and the behavior contracts are
+> `run-protocol` and `deployment`.
+
+## The promise
+
+A BizSim case is **P2 project content**: one directory that a user can open,
+read, copy, audit, and delete. `state.json` is plugin state inside that
+directory (the Obsidian `data.json` shape), not a home ledger. Execution
+evidence stays in DSH's history home; the case stores a pointer and, when the
+host half is mounted, a one-row present receipt.
+
+The deployment record is **P4 configuration**: where the home, profile, case
+root, and installed pack are. It is not business state.
+
+## Case facts
+
+| fact | authority | location | scope / key | lifetime | visible | delete | migrate |
+|---|---|---|---|---|---|---|---|
+| phase, status, iteration, digests | `bsim` | `<case>/state.json` | case dir / `run_id` | until the case is deleted | user + agent (read) | delete the case directory | `run_schema_version`; no in-place rewrite |
+| identity (write-once) | `bsim` | `<case>/RUN_RECORD.md` | case dir | same | user | with the case | legacy cases may lack it |
+| human decisions / feedback | human + `bsim` append | `<case>/decisions/`, `human/` | case dir | same | user + agent | with the case | append-only |
+| gate audit / journal | `bsim` / agents | `<case>/logs/`, `journal.md` | case dir | same | user | with the case | no rotation; user-controlled |
+| input BP | user (frozen copy) | `<case>/input/BP.md` | `bp_sha256` | with the case | user + agent | with the case | source edits do not follow |
+| deliverables | user | `<case>/deliverables/FINAL.md` | case dir | until the user deletes it | user | with the case | `present` is path-only |
+| present receipt | host half (checkpoint) | `<case>/logs/present.jsonl` | session id + case-relative path | with the case | user | delete it to fall back to the log | one row per present |
+| compass / trace / index | none (derived) | `CURRENT.md`, `TRACE.md`, `<root>/INDEX.md` | case / root | rebuildable | user | regenerate or delete | none |
+| session pointer | `bsim` | `state.json#session_id` | session id | with the case | agent | with the case | re-link; no log copy |
+| session log | DSH | `$DSH_HOME/sessions/...` | session | DSH keeps it | model / host | not from `bsim` | DSH format generations |
+
+`RUN_RECORD.md` is the write-once identity authority; `state.json` carries a
+copy for machine use, and the structure/record gate fails when they disagree.
+`TRACE.md` is a derived projection; it is never a gate input.
+
+## Deployment facts
+
+| fact | authority | location | scope | lifetime | delete |
+|---|---|---|---|---|---|
+| home | DSH | `$DSH_HOME` | machine/account | until removed | delete the home after copying cases and the pack |
+| profile | DSH | `$DSH_HOME/profiles/<p>/` | profile | until removed | `dsh plugin remove dsh-bizsim-pack` |
+| profile patch | DSH + `bsim setup` rows | `$DSH_HOME/profiles/<p>/cordis.patch.yml` | profile | until edited | edit the patch or remove the pack |
+| setup record | `bsim` | `$DSH_HOME/bizsim/setup.json` | profile (schema 2 registry) | until cleaned | `bsim clean --home <dir> [--profile <p>] --yes` |
+| case root | user | configured path | machine/profile | until changed | delete individual cases manually |
+| first-use workspace | DSH | `<home>/workspace-documents` | home | until removed | move files, then remove the directory |
+| installed pack | npm/profile | `profiles/<p>/node_modules/dsh-bizsim-pack` | profile | until reinstall | remove the pack from the profile |
+| case-local `bin/bsim` | generated | `<case>/bin/` | case | with the case | with the case |
+
+## Default placement
+
+`bsim setup` resolves the case root as `--data`, then `BSIM_CASES`, then the
+existing profile record, then a sibling of the home: `<home>/../BizSim/cases`.
+For the default `~/.dsh` this is `~/BizSim/cases`, outside the disposable app
+home. An explicit root inside `$DSH_HOME` is allowed, and `bsim doctor` warns
+that deleting the home deletes the cases.
+
+## Uninstall and deletion
+
+- Removing the pack removes the profile rows; it does **not** delete a case.
+- `bsim clean` removes only deployment metadata; it never touches a case, a
+  session, a profile, a workspace document, or the installed pack.
+- A case is deleted by deleting its directory. There is no archive/trash
+  command in this contract; `history/` and `logs/` are user-controlled.
+- DSH session logs have no delete API. Do not delete them from `bsim`; an
+  orphan scan reports them, it does not remove them.
+
+## Migration and compatibility
+
+- `run_schema_version` is the hard compatibility unit. The pack supports
+  `v7..v10`; a case outside the range fails closed.
+- A same-schema behavior-digest difference is refused until
+  `bsim accept-pack <case>` records the current identity in `state.pack_accept`.
+- `bsim migrate-case <old> <new>` copies a case forward: new run id, cleared
+  session, current pack identity, `migrated_from`, and the old directory is
+  never rewritten.
+- `agent_pack` records the full, behavior, and assets digests. `workspace/`
+  changes move assets, not behavior; a case's copied manual remains a snapshot.
+
+## Trust model and limits
+
+- `state.json`, the decision rows, and the receipt are editable by the user;
+  the gates detect inconsistency, not authorship. A receipt is a checkpoint,
+  not a signature.
+- The case directory is `0700` when created; sharing it is a user decision.
+- The host half and the cockpit read local directories; remote/SSH workspaces
+  are not supported.
+- No secret belongs in a case. Provider credentials stay in DSH.
+
+## Links
+
+- Runtime contract: [run-protocol](../../openspec/specs/run-protocol/spec.md),
+  [deployment](../../openspec/specs/deployment/spec.md),
+  [distribution](../../openspec/specs/distribution/spec.md).
+- Decisions: [D32](../decisions.md) (case is the directory), D59 (pack identity), D67 (placement),
+  D68 (receipt), D69 (schema compatibility), D70 (per-profile record), D71
+  (root resolution), D72 (session adapter).
+- Inventory command: `bsim doctor --data [--json]`.

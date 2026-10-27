@@ -3,8 +3,12 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { packRoot } from './paths.mjs';
 
-/** Paths whose bytes identify the agent/CLI surface, not the case or docs. */
+/** Paths whose bytes identify the complete installed surface. */
 const SURFACE = ['package.json', 'cordis.patch.yml', 'presets', 'workspace', 'src', 'scripts'];
+/** Behavior surfaces a case depends on; docs/templates are snapshotted. */
+const BEHAVIOR_SURFACE = ['package.json', 'cordis.patch.yml', 'presets', 'src', 'scripts'];
+/** Read-only assets copied into a case; their drift is warned, not gated. */
+const ASSETS_SURFACE = ['workspace'];
 
 function collect(root, rel, out) {
   const abs = path.join(root, rel);
@@ -35,10 +39,9 @@ function collect(root, rel, out) {
  * key order and trailing newline on install, and the identity must describe the
  * semantic surface rather than the packager's formatting.
  */
-export function packIdentity(root = packRoot()) {
-  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+function digestOf(root, manifest, surface) {
   const files = [];
-  for (const rel of SURFACE) collect(root, rel, files);
+  for (const rel of surface) collect(root, rel, files);
   files.sort();
   const hash = crypto.createHash('sha256');
   for (const rel of files) {
@@ -48,7 +51,18 @@ export function packIdentity(root = packRoot()) {
     else hash.update(fs.readFileSync(path.join(root, rel)));
     hash.update('\0');
   }
-  return { name: manifest.name, version: manifest.version, digest: hash.digest('hex') };
+  return hash.digest('hex');
+}
+
+export function packIdentity(root = packRoot()) {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  return {
+    name: manifest.name,
+    version: manifest.version,
+    digest: digestOf(root, manifest, SURFACE),
+    behaviorDigest: digestOf(root, manifest, BEHAVIOR_SURFACE),
+    assetsDigest: digestOf(root, manifest, ASSETS_SURFACE),
+  };
 }
 
 /** Stable JSON: recursively sort object keys; arrays keep their order. */
@@ -60,31 +74,53 @@ function canonicalJson(value) {
   return JSON.stringify(value);
 }
 
-function samePack(recorded, current) {
-  return Boolean(recorded)
-    && recorded.name === current.name
-    && recorded.version === current.version
-    && recorded.digest === current.digest;
+/**
+ * The digest a case actually depends on. A case created after the split uses
+ * `behaviorDigest`; a v10 case created before it keeps the full digest, so its
+ * old behavior is unchanged.
+ */
+function caseDigest(recorded, current) {
+  return recorded.behaviorDigest
+    ? { recorded: recorded.behaviorDigest, current: current.behaviorDigest, kind: 'behavior' }
+    : { recorded: recorded.digest, current: current.digest, kind: 'full' };
+}
+
+function acceptedMatches(accepted, recorded, current) {
+  if (!accepted) return false;
+  if (recorded.behaviorDigest) {
+    return accepted.behavior_digest === current.behaviorDigest || accepted.digest === current.digest;
+  }
+  return accepted.digest === current.digest;
 }
 
 /**
- * Compare a run's recorded pack with the current one. `unpinned` is a real
- * state (a v9 run), not a pass; `mismatch` carries both identities so a caller
- * can print the actionable difference.
+ * Compare a case identity with the running pack. `match` is the same digest,
+ * `accepted` is an explicit `bsim accept-pack` of the current identity, and
+ * `mismatch` needs that command. `unpinned` is a legacy case without identity.
  */
-export function compareAgentPack(recorded, current = packIdentity()) {
+export function compareAgentPack(recorded, current = packIdentity(), accepted = null) {
   if (!recorded) return { status: 'unpinned', current };
-  if (samePack(recorded, current)) return { status: 'match', recorded, current };
-  return { status: 'mismatch', recorded, current };
+  const digest = caseDigest(recorded, current);
+  if (digest.recorded === digest.current && recorded.version === current.version) {
+    return { status: 'match', recorded, current, digest: digest.kind };
+  }
+  if (acceptedMatches(accepted, recorded, current)) {
+    return { status: 'accepted', recorded, current, accepted, digest: digest.kind };
+  }
+  return { status: 'mismatch', recorded, current, digest: digest.kind };
 }
 
-/** One actionable line for a mismatch or an unpinned run, or null on a match. */
+/** One actionable line for a mismatch/accepted/unpinned run, or null on a match. */
 export function describeAgentPack(result) {
   if (result.status === 'match') return null;
-  if (result.status === 'unpinned') {
-    return `agent pack is unpinned (legacy run); current ${result.current.name}@${result.current.version}`;
-  }
   const a = result.recorded;
   const b = result.current;
-  return `agent pack mismatch: case ${a.name}@${a.version} (${a.digest.slice(0, 12)}), current ${b.name}@${b.version} (${b.digest.slice(0, 12)}); install the case's pack or start a new run`;
+  const short = (value) => (typeof value === 'string' ? value.slice(0, 12) : 'missing');
+  if (result.status === 'unpinned') {
+    return `agent pack is unpinned (legacy run); current ${b.name}@${b.version}`;
+  }
+  if (result.status === 'accepted') {
+    return `agent pack accepted: case ${a.name}@${a.version}, current ${b.name}@${b.version} (${short(result.accepted?.digest ?? b.digest)}); writes continue under the accepted identity`;
+  }
+  return `agent pack mismatch: case ${a.name}@${a.version} (${short(a.behaviorDigest ?? a.digest)}), current ${b.name}@${b.version} (${short(b.behaviorDigest ?? b.digest)}); run bsim accept-pack <case> to continue under this pack, or install the case's pack`;
 }

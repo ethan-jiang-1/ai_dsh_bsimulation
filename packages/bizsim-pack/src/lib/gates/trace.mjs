@@ -1,6 +1,7 @@
 import path from 'node:path';
+import { canonicalPath } from '../paths.mjs';
 import { exists } from '../md.mjs';
-import { describeSessionLookup, summarizeSessionLog } from '../session-log.mjs';
+import { LOG_CANDIDATES, SUPPORTED_GENERATIONS, describeSessionLookup, summarizeSessionLog } from '../session-log.mjs';
 import { readState } from '../state.mjs';
 
 export function checkTrace(runDir) {
@@ -21,23 +22,24 @@ export function checkTrace(runDir) {
       errors.push(
         `session log not found for ${state.session_id}: no directory under ${lookup.sessions} (DSH_HOME=${lookup.home}); set DSH_HOME to the home that ran this session`,
       );
+    } else if (lookup.unsupported.length > 0) {
+      errors.push(
+        `session ${state.session_id} uses an unsupported log generation (${lookup.unsupported.join(', ')}); this pack supports ${SUPPORTED_GENERATIONS.join('/')}`,
+      );
     } else if (!lookup.log) {
-      errors.push(`session log not found for ${state.session_id}: ${lookup.dir} has no session.v4.jsonl[.zstd]`);
+      errors.push(`session log not found for ${state.session_id}: ${lookup.dir} has none of ${LOG_CANDIDATES.join(', ')}`);
     } else {
       try {
         const summary = summarizeSessionLog(lookup.log);
         if (!summary.cwd) {
           errors.push(`session ${state.session_id} has no session.cwd; cannot prove which run it belongs to`);
-        } else if (path.resolve(summary.cwd) !== path.resolve(runDir)) {
+        } else if (canonicalPath(summary.cwd) !== canonicalPath(runDir)) {
           errors.push(
-            `session ${state.session_id} belongs to ${summary.cwd}, not ${path.resolve(runDir)}; link this run to its own session`,
+            `session ${state.session_id} belongs to ${summary.cwd}, not ${runDir}; link this run to its own session`,
           );
         }
         if (summary.agentPreset !== 'lead') {
           errors.push(`session preset ${summary.agentPreset ?? 'missing'}, expected lead`);
-        }
-        if (!/BizSim|推演主编|商业推演/.test(summary.systemText)) {
-          errors.push('system message does not contain the BizSim Lead persona');
         }
         if (!summary.assistantText.trim()) errors.push('session has no assistant message');
         if (summary.lastTurnOutcome !== 'end') {

@@ -28,7 +28,7 @@ only when lost. It is not a second state or a gate input.
 | `deliverables/` | FINAL | L2 | yes | closed |
 | `decisions/` | human decision ledger | Ref | yes | init/H0 |
 | `human/` | feedback and headless answers | Ref | yes | init |
-| `logs/` | gate audit | Ref | yes | init |
+| `logs/` | gate audit + present receipt | Ref | yes | init |
 | `history/` | archived iterations | on demand | no | rerun |
 | `journal.md` | curated run diary | Ref | yes | init |
 | `TRACE.md` | derived execution projection | Ref | no | `bsim trace --write` |

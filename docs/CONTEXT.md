@@ -23,10 +23,11 @@ terms live in `openspec/config.yaml` and `_backlog/methods/`.
 | 推演轮次 | Iteration | One material cycle in a run | `state.json#iteration` | chat turn |
 | 人类决策 | Human Decision | Business choice or adoption, recorded append-only | `decisions/DECISIONS.md` | agent conclusion |
 | 硬停止 | Hard Stop | A protected invariant is invalid or uncertain | `bsim` status / issue | ordinary uncertainty |
-| 智能体包 | Agent Pack | The installed pack identity (name, version, digest) a v10 case was created with | `state.json#agent_pack` + `RUN_RECORD.md` | plugin, code copy |
-| 未发布关闭 | Closed Unpublished | A closed case whose FINAL has not been published with a present record | `state.json#status` | published, accepted |
+| 智能体包 | Agent Pack | The installed pack identity (name, version, full/behavior/assets digest) a case was created under; a same-schema drift needs `bsim accept-pack` | `state.json#agent_pack` + `RUN_RECORD.md` + `bsim accept-pack` | plugin, code copy |
+| 未发布关闭 | Closed Unpublished | A closed case whose FINAL has not been published with a present receipt or log record | `state.json#status` + `logs/present.jsonl` | published, accepted |
 | 发布件 | Release Artifact | The tarball produced from one commit and installed into a profile | `dsh-bizsim-pack-<version>.tgz` | npm only |
-| 独立部署 | Standalone | L2 topology: a copied pack creates its own home/profile and keeps cases outside the pack | `bsim setup` / `bsim doctor` | plugin-as-app |
+| 独立部署 | Standalone | L2 topology: a copied pack creates its own home/profile and keeps cases outside the pack | `bsim setup` / `bsim doctor` / `bsim clean` | plugin-as-app |
+| 数据卡 | Data Card | One table naming every case/deployment fact's authority, location, lifetime, deletion, and migration | `docs/design/80-case-data.md` + `bsim doctor --data` | prose-only README |
 
 **Workspace and case.** `runs/` is the **workspace**: a collection and a derived
 index, never a state holder. One business question is one **case**, carried by

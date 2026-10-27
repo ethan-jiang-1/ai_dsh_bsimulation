@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendJournal } from './ledger.mjs';
-import { insidePath } from './paths.mjs';
+import { canonicalPath, insidePath } from './paths.mjs';
 import {
   describeSessionLookup,
   readSessionHeader,
@@ -33,7 +33,7 @@ export function attachSession(runDir, sessionId) {
     if (!summary.cwd) {
       throw new Error(`session ${sessionId} has no session.cwd; cannot prove it belongs to ${path.resolve(runDir)}`);
     }
-    if (path.resolve(summary.cwd) !== path.resolve(runDir)) {
+    if (canonicalPath(summary.cwd) !== canonicalPath(runDir)) {
       throw new Error(
         `session ${sessionId} belongs to ${summary.cwd}, not ${path.resolve(runDir)}; refusing to link two runs to one session`,
       );
@@ -82,7 +82,7 @@ export function traceFacts(runDir) {
       lastTurnOutcome: summary.lastTurnOutcome,
     },
     logError,
-    cwdMismatch: Boolean(summary?.cwd && path.resolve(summary.cwd) !== path.resolve(runDir)),
+    cwdMismatch: Boolean(summary?.cwd && canonicalPath(summary.cwd) !== canonicalPath(runDir)),
   };
 }
 
@@ -178,7 +178,7 @@ export function traceEvents(runDir, options = {}) {
 export function findWorkspaceSessions(runDir) {
   const root = sessionsRoot();
   if (!fs.existsSync(root)) return [];
-  const target = path.resolve(runDir);
+  const target = canonicalPath(runDir);
   const found = [];
   for (const group of fs.readdirSync(root)) {
     const groupDir = path.join(root, group);
@@ -197,7 +197,7 @@ export function findWorkspaceSessions(runDir) {
       if (!log) continue;
       try {
         const header = readSessionHeader(log);
-        if (typeof header?.cwd === 'string' && path.resolve(header.cwd) === target) {
+        if (typeof header?.cwd === 'string' && canonicalPath(header.cwd) === target) {
           found.push({ id, mtimeMs: stat.mtimeMs });
         }
       } catch {

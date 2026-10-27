@@ -46,7 +46,7 @@ test('trace gate reports a session directory without a log', () => {
   assert.equal(result.ok, false);
   const text = result.errors.join('; ');
   assert.ok(text.includes(dir), text);
-  assert.match(text, /no session\.v4\.jsonl/);
+  assert.match(text, /none of session\.v4\.jsonl/);
 });
 
 function writeSessionLog(home, sessionId, cwd, overrides = {}) {
@@ -99,13 +99,12 @@ test('trace gate rejects a session run under a different preset', () => {
   assert.match(result.errors.join('; '), /session preset analyst, expected lead/);
 });
 
-test('trace gate rejects a session without the Lead persona', () => {
+test('trace gate accepts a session without the prose persona marker', () => {
   const runDir = freshRun();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
   writeSessionLog(home, 'session-missing-0001', runDir, { persona: 'a generic assistant' });
   const result = withHome(home, () => runGate(runDir, 'trace'));
-  assert.equal(result.ok, false);
-  assert.match(result.errors.join('; '), /system message does not contain the BizSim Lead persona/);
+  assert.equal(result.ok, true, result.errors.join('; '));
 });
 
 test('trace gate rejects a session missing a Lead tool', () => {

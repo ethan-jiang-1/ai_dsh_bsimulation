@@ -8,6 +8,7 @@ import {
   DEFAULT_PORT,
   DEFAULT_PROFILE,
   currentPack,
+  defaultCasesRoot,
   dshInvocation,
   dshVersion,
   inside,
@@ -17,6 +18,9 @@ import {
   readJson,
   readSetup,
   resolveHome,
+  resolveSetupProfile,
+  setupPath,
+  setupProfiles,
 } from '../env.mjs';
 
 function portFree(port) {
@@ -46,6 +50,15 @@ function isFile(file) {
   return Boolean(stat?.isFile());
 }
 
+function modeOf(file) {
+  const stat = statOf(file);
+  return stat ? `0o${(stat.mode & 0o777).toString(8)}` : null;
+}
+
+function dataRow(id, file, owner, deletion) {
+  return { id, path: file, exists: fs.existsSync(file), mode: modeOf(file), owner, delete: deletion };
+}
+
 function writableParent(dir) {
   try {
     fs.accessSync(fs.existsSync(dir) ? dir : path.dirname(dir), fs.constants.W_OK);
@@ -61,12 +74,13 @@ function patchText(home, profile) {
 }
 
 export const doctor = {
-  usage: 'bsim doctor [--home <dir>] [--profile <name>] [--port <n>] [--dsh <path>] [--no-port] [--json]',
+  usage: 'bsim doctor [--home <dir>] [--profile <name>] [--port <n>] [--dsh <path>] [--no-port] [--json] [--data]',
   async run({ flags }) {
-    allowFlags(flags, ['home', 'profile', 'port', 'dsh', 'no-port', 'json']);
+    allowFlags(flags, ['home', 'profile', 'port', 'dsh', 'no-port', 'json', 'data']);
     const home = resolveHome(flags);
-    const setup = readSetup(home);
-    const profile = flags.profile ?? setup?.profile ?? DEFAULT_PROFILE;
+    const setup = readSetup(home, flags.profile);
+    const profile = flags.profile ?? setup?.profile ?? resolveSetupProfile(home, null) ?? DEFAULT_PROFILE;
+    const allProfiles = setupProfiles(home);
     const checks = [];
     const add = (id, ok, detail, level = 'error') => checks.push({ id, ok, detail, level });
 
@@ -84,6 +98,10 @@ export const doctor = {
       add('setup-profile', sameProfile, sameProfile
         ? setup.profile
         : `setup.json records profile ${setup.profile}, selected ${profile}; rerun bsim setup`);
+    } else if (allProfiles.length > 0) {
+      add('setup-record', false,
+        `no setup record for profile ${profile}; recorded: ${allProfiles.map((entry) => entry.profile).join(', ')}; rerun bsim setup`,
+        'warning');
     }
 
     const dir = profileDir(home, profile);
@@ -172,7 +190,7 @@ export const doctor = {
       add('workspace-documents', workspaceIsDir && writableParent(workspaceDocuments), workspaceDocuments, 'warning');
     }
 
-    const casesRoot = setup?.casesRoot ?? process.env.BSIM_CASES ?? path.join(home, 'cases');
+    const casesRoot = setup?.casesRoot ?? process.env.BSIM_CASES ?? defaultCasesRoot(home);
     const casesIsDir = isDirectory(casesRoot);
     if (setup?.casesRoot) {
       add('cases-root', casesIsDir, casesIsDir ? casesRoot : `${casesRoot} is missing or not a directory`);
@@ -194,12 +212,29 @@ export const doctor = {
       }
     }
     if (inside(casesRoot, home)) add('cases-boundary', false, `home ${home} is inside the case root ${casesRoot}`);
+    if (inside(home, casesRoot)) {
+      add('cases-root-in-home', false,
+        `${casesRoot} is inside the DSH home; deleting or reinstalling the home deletes the cases; move it outside ${home}`,
+        'warning');
+    }
     if (setup?.casesRoot && process.env.BSIM_CASES && process.env.BSIM_CASES.trim() !== ''
       && path.resolve(setup.casesRoot) !== path.resolve(process.env.BSIM_CASES)) {
       add('cases-env', false, `BSIM_CASES=${process.env.BSIM_CASES} differs from setup ${setup.casesRoot}`, 'warning');
     } else {
       add('cases-env', true, process.env.BSIM_CASES?.trim() || 'not set; using setup/default');
     }
+
+    const dataRows = flags.data === true ? [
+      dataRow('home', home, 'DSH home', `deleting it removes sessions, profiles, and the setup record; cases outside it survive`),
+      dataRow('setup-record', setupPath(home), 'bsim deployment metadata', `bsim clean --home ${home} --yes`),
+      dataRow('cases-root', casesRoot, 'user content', 'delete one case directory manually; bsim never deletes a case'),
+      dataRow('workspace-documents', workspaceDocuments, 'DSH first-use workspace', 'move any file out, then remove the directory or the home'),
+      dataRow('sessions', path.join(home, 'sessions'), 'DSH session logs', 'do not delete from bsim; DSH has no session delete API'),
+      dataRow('profile', dir, 'DSH profile', 'dsh plugin remove dsh-bizsim-pack; the profile stays'),
+      dataRow('profile-patch', path.join(dir, 'cordis.patch.yml'), 'DSH config; setup owns its rows', 'edit the profile patch or remove the pack'),
+      dataRow('pack', installed, 'installed package', 'dsh plugin remove dsh-bizsim-pack'),
+      dataRow('bin', bin, 'profile bin', 'remove the pack from the profile'),
+    ] : null;
 
     if (flags['no-port'] === true) {
       add('port', true, 'skipped by --no-port');
@@ -217,11 +252,21 @@ export const doctor = {
     const errors = checks.filter((check) => !check.ok && check.level === 'error');
     const warnings = checks.filter((check) => !check.ok && check.level === 'warning');
     if (flags.json === true) {
-      process.stdout.write(`${JSON.stringify({ home, profile, mode: setup?.profileMode ?? null, pack: installedVersion, casesRoot, port: setup?.port ?? DEFAULT_PORT, checks, ok: errors.length === 0 }, null, 2)}\n`);
+      const payload = { home, profile, mode: setup?.profileMode ?? null, pack: installedVersion, casesRoot, port: setup?.port ?? DEFAULT_PORT, checks, ok: errors.length === 0 };
+      if (dataRows) payload.data = dataRows;
+      process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
     } else {
       for (const check of checks) {
         const mark = check.ok ? 'PASS' : check.level === 'warning' ? 'WARN' : 'FAIL';
         process.stdout.write(`${mark} ${check.id}: ${check.detail}\n`);
+      }
+      if (dataRows) {
+        process.stdout.write('\ndata:\n');
+        for (const row of dataRows) {
+          const state = row.exists ? `exists${row.mode ? ` ${row.mode}` : ''}` : 'missing';
+          process.stdout.write(`  ${row.id}: ${row.path} (${state}) — ${row.owner}\n    delete: ${row.delete}\n`);
+        }
+        process.stdout.write('\n');
       }
       process.stdout.write(`doctor: ${errors.length === 0 ? 'PASS' : 'FAIL'}${warnings.length ? ` (${warnings.length} warning(s))` : ''}\n`);
     }

@@ -98,9 +98,14 @@ bsim doctor --profile <p>
 DSH_HOME=<profile-home> dsh plugin --profile <p> remove dsh-bizsim-pack
 ```
 
-Removing the pack does not delete a case. A v10 case records the pack identity;
-`bsim status` warns and write commands fail on a mismatch, so install the
-recorded version before continuing it.
+Removing the pack does not delete a case. A case records the pack identity;
+`bsim status` names a same-schema drift, and a write command asks for
+`bsim accept-pack <case>` (an explicit, logged acceptance) before continuing.
+A case whose schema the pack does not support stays fail-closed; use
+`bsim migrate-case <old> <new>` to copy it forward. Install the recorded
+version if you do not want the new code to touch the case at all. To remove
+the deployment metadata without touching a case:
+`bsim clean --home <home> --yes`.
 
 ## Known limits
 
@@ -115,20 +120,31 @@ recorded version before continuing it.
 
 ## Data
 
-- **Case data**: one case directory under `BSIM_CASES` (or an explicit path).
-  `bsim init`/`index` refuse the pack and the DSH profiles tree; the pack never
-  writes case data into its own install directory.
-- **Pack identity**: a v10 case records `agent_pack {name, version, digest}` in
-  `state.json` and `RUN_RECORD.md`. A mismatch warns on reads and fails closed
-  on writes.
-- **Host state**: `bsim setup` writes `$DSH_HOME/bizsim/setup.json` as
-  deployment metadata. Dedicated setup also writes a `workspace-controller` row
-  to keep DSH's first-use workspace under the home; shared setup leaves an
-  existing row alone and records `workspaceConfined: false`. These are not
-  model-visible business state.
+The canonical promise, authority, lifetime, deletion, and migration table is
+[docs/design/80-case-data.md](../../docs/design/80-case-data.md). The runtime
+inventory is `bsim doctor --data [--json]`.
+
+- **Case data**: one self-contained directory. New setups default the root to
+  `<home>/../BizSim/cases` (`~/.dsh` gives `~/BizSim/cases`), outside the
+  disposable DSH home; `--data` and `BSIM_CASES` override it. `bsim init`/`index`
+  refuse the pack, the profiles tree, sessions, `bizsim`, workspace-documents,
+  and the home itself. A root inside the home is allowed but `bsim doctor`
+  warns that removing the home deletes the cases.
+- **Pack identity**: a case records `agent_pack {name, version, digest,
+  behaviorDigest, assetsDigest}` in `state.json` and `RUN_RECORD.md`.
+  `run_schema_version` is the hard compatibility gate; a same-schema digest
+  difference names `bsim accept-pack <case>`, and `bsim migrate-case <old>
+  <new>` copies a case forward without rewriting the old directory.
+- **Host state**: `bsim setup` writes a per-profile registry at
+  `$DSH_HOME/bizsim/setup.json` as deployment metadata. Dedicated setup also
+  writes a `workspace-controller` row to keep DSH's first-use workspace under
+  the home; shared setup leaves an existing row alone. `bsim clean --home <dir>
+  [--profile <p>] --yes` removes only this record.
 - **Session**: `state.json#session_id` links the case to the DSH session. The
   raw log stays under `$DSH_HOME/sessions`; it is never copied into the case.
-  `TRACE.md` is derived and not authority.
+  A mounted host half writes a one-row `logs/present.jsonl` receipt; `publish`
+  prefers the receipt and falls back to the log. `TRACE.md` is derived and not
+  authority.
 - **Case scaffolding**: `bin/bsim` is a generated launcher that resolves an
   installed pack; it is not a copy of the CLI. `AGENTS.md` and `reference/` are
   read-only snapshots of the run manual/templates; drift is warned, not used as
@@ -137,8 +153,9 @@ recorded version before continuing it.
 - **Secrets**: none; provider credentials are DSH's concern.
 
 Upgrade/uninstall replaces the installed pack but leaves the case, its agent
-identity, and its artifacts. A v9 case without `agent_pack` is reported as
-unpinned, not migrated.
+identity, and its artifacts. A case without `agent_pack` is reported as
+unpinned, not migrated. Removing the pack does not delete a case or the setup
+record; `bsim clean` removes the record and nothing else.
 
 ## Compatibility
 

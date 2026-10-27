@@ -7,11 +7,14 @@ import { advance, init, publish, status } from './commands/lifecycle.mjs';
 import { decide, block, feedback, session, trace } from './commands/ledger.mjs';
 import { research } from './commands/research.mjs';
 import { digest, index, list } from './commands/runs.mjs';
+import { clean } from './commands/clean.mjs';
 import { doctor } from './commands/doctor.mjs';
 import { setup } from './commands/setup.mjs';
 import { rerun } from './commands/rerun.mjs';
+import { acceptPack } from './commands/compat.mjs';
+import { migrateCase } from './commands/migrate.mjs';
 
-const COMMANDS = { init, setup, doctor, status, digest, list, index, calc, check, brief, advance, decide, block, rerun, research, session, feedback, trace, publish };
+const COMMANDS = { init, setup, doctor, clean, status, digest, list, index, calc, check, brief, advance, decide, block, rerun, research, session, feedback, trace, publish, 'accept-pack': acceptPack, 'migrate-case': migrateCase };
 
 const HELP = `bsim — BizSim run CLI
 

@@ -57,9 +57,10 @@ with their own presets.
   is a new case, not a rerun.
 - The BP digest is frozen at `framed`; the Basis digest is frozen before
   `simulated`.
-- A v10 case records the agent pack identity. `bsim status` warns on a
-  mismatch; `advance`, `decide`, `publish`, `rerun`, `brief --write`, and `calc`
-  refuse to write. Install the recorded pack or start a new case.
+- A case records its agent pack identity. `bsim status` names a same-schema
+  drift; `advance`, `decide`, `publish`, `rerun`, `brief --write`, and `calc`
+  refuse to write until `bsim accept-pack <case>` records the current identity.
+  A different schema fails closed; use `bsim migrate-case <old> <new>`.
 - `advance --to closed` writes `closed_unpublished`; only `publish` writes
   `accepted_working_view`. A closed-unpublished run still needs `present` plus
   `publish`.
@@ -67,10 +68,10 @@ with their own presets.
   new `runs/<slug>`; there is no project tree. A material rerun keeps the same
   question. D20 records this; T-006 is the re-open condition.
 - Write `FINAL.md` after H2 and before `advance --to closed`; call `present`
-  before `publish`; publish verifies the session log and writes
-  `accepted_working_view`. The log is local execution evidence: a case moved to
-  another DSH home can be read and checked, but its publish cannot be re-proven
-  there.
+  before `publish`; publish accepts a case-relative `logs/present.jsonl`
+  receipt or the session log and writes `accepted_working_view`. A case moved
+  with a receipt can publish; without one, the log is local execution evidence
+  and publish cannot be re-proven on another home.
 
 ## Decision brief (v9)
 

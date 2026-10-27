@@ -18,11 +18,19 @@ version.
 
 ## Current state
 
-- The working tree is `0.1.5` (release candidate, untagged) with deployment
-  metadata/path hardening, dedicated/shared profile coexistence, a tracked
-  release-artifact gate, and a Windows run-local resolver (best-effort/not
-  gated). Both package files agree on `0.1.5`; tag/cut when approved.
-- Upgrade note: 0.1.5 moves the default preset and Chinese locale from the
+- The working tree is `0.1.6` (release candidate, untagged) with the FAQ 26
+  data-model landing: a canonical data card, a default case root outside the
+  DSH home, `bsim doctor --data`/`clean`, a portable present receipt, a
+  per-profile setup registry, schema-based accept/migrate, and a session
+  evidence adapter. Both package files agree on `0.1.6`; tag/cut when approved.
+- Upgrade note: 0.1.6 changes new setups only for the case root (a sibling
+  `BizSim/cases` directory); an existing setup record keeps its root. The setup
+  file upgrades to a schema-2 per-profile registry on the next write. A
+  same-schema case under a newer pack needs `bsim accept-pack <case>`; a
+  different schema uses `bsim migrate-case <old> <new>`. A case without the new
+  behavior digest keeps the full-digest comparison, so 0.1.5 cases are not
+  rewritten.
+- Previous note: 0.1.5 moved the default preset and Chinese locale from the
   bundle into dedicated setup. A 0.1.2 dedicated profile upgraded with
   `dsh plugin add` needs `bsim setup --profile-mode dedicated` to restore them;
   doctor reports `WARN profile-defaults` until then.
