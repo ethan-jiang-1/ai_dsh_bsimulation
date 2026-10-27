@@ -101,8 +101,9 @@ DSH_HOME=<profile-home> dsh plugin --profile <p> remove dsh-bizsim-pack
 Removing the pack does not delete a case. A case records the pack identity;
 `bsim status` names a same-schema drift, and a write command asks for
 `bsim accept-pack <case>` (an explicit, logged acceptance) before continuing.
-A case whose schema the pack does not support stays fail-closed; use
-`bsim migrate-case <old> <new>` to copy it forward. Install the recorded
+A case whose schema the pack does not support stays fail-closed.
+`bsim migrate-case <old> <new>` copies a **supported** case forward under a new
+identity; it does not transform an unsupported schema. Install the recorded
 version if you do not want the new code to touch the case at all. To remove
 the deployment metadata without touching a case:
 `bsim clean --home <home> --yes`.

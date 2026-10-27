@@ -24,6 +24,8 @@ test('traceRun projects symptoms from a real session log', () => {
 
   const text = withHome(home, () => traceRun(runDir));
   assert.match(text, /## Execution symptoms/);
+  assert.match(text, /session cwd: this case/);
+  assert.ok(!text.includes(runDir), 'TRACE must not write an absolute case path');
   assert.match(text, /tool errors: 1/);
   assert.match(text, /missing file: basis\.json/);
   assert.match(text, /Could not read the basis/);

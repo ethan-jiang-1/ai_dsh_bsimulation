@@ -174,6 +174,22 @@ test('a receipt publishes a moved case when the original log is gone', () => {
   assert.match(checkLog(moved), /FINAL presented: deliverables\/FINAL\.md \(receipt\)/);
 });
 
+test('a moved case publishes with a receipt even under a different DSH home', () => {
+  const runDir = freshClosedRun();
+  appendPresentReceipt(runDir, makePresentReceipt({
+    sessionId: SESSION,
+    seq: 4,
+    caseDir: runDir,
+    file: path.join(runDir, 'deliverables/FINAL.md'),
+  }));
+  const moved = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-moved-home-')), 'case-moved');
+  fs.cpSync(runDir, moved, { recursive: true });
+  const otherHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-other-home-'));
+  const state = withHome(otherHome, () => publishRun(moved));
+  assert.equal(state.status, 'accepted_working_view');
+  assert.match(checkLog(moved), /\(receipt\)/);
+});
+
 test('a receipt for another session does not publish', () => {
   const runDir = freshClosedRun();
   appendPresentReceipt(runDir, makePresentReceipt({

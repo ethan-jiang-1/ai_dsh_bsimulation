@@ -29,9 +29,9 @@ procedure. Do not infer the phase from the directory listing.
   `publish` writes `accepted_working_view`.
 - A case records its agent pack. If `bsim status` names a same-schema drift,
   run `bsim accept-pack <this-dir>` (an explicit, logged acceptance) or install
-  the recorded pack. A different schema: `bsim migrate-case <this-dir>
-  <new-dir>`; never hand-edit the old case. The session log is local evidence;
-  never copy it in.
+  the recorded pack. A different schema stays fail-closed; `migrate-case`
+  copies a supported case forward, not the schema. Never hand-edit the old
+  case. The session log is local evidence; never copy it in.
 - The cockpit is read-only; never use it as a write surface or second answer.
 - A v7 run keeps its copied manual; drift is a warning, not a migration.
 ## Commands

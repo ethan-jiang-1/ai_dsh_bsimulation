@@ -60,7 +60,7 @@ with their own presets.
 - A case records its agent pack identity. `bsim status` names a same-schema
   drift; `advance`, `decide`, `publish`, `rerun`, `brief --write`, and `calc`
   refuse to write until `bsim accept-pack <case>` records the current identity.
-  A different schema fails closed; use `bsim migrate-case <old> <new>`.
+  A different schema fails closed; `bsim migrate-case <old> <new>` copies a supported case forward but does not transform an unsupported schema.
 - `advance --to closed` writes `closed_unpublished`; only `publish` writes
   `accepted_working_view`. A closed-unpublished run still needs `present` plus
   `publish`.

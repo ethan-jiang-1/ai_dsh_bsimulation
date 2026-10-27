@@ -48,6 +48,20 @@ test('a schema outside the supported range fails closed', () => {
   assert.match(advance.stderr, /v7\.\.v10/);
 });
 
+test('accept-pack is a no-op error when the pack already matches or is accepted', () => {
+  const runDir = freshRun();
+  const match = bsim(['accept-pack', runDir]);
+  assert.equal(match.status, 2);
+  assert.match(match.stderr, /already matches/);
+  mutateState(runDir, (state) => {
+    state.agent_pack.behaviorDigest = 'c'.repeat(64);
+  });
+  assert.equal(bsim(['accept-pack', runDir]).status, 0);
+  const second = bsim(['accept-pack', runDir]);
+  assert.equal(second.status, 2);
+  assert.match(second.stderr, /already accepted/);
+});
+
 test('migrate-case copies forward and never rewrites the source', () => {
   const runDir = freshRun();
   mutateState(runDir, (state) => {
@@ -67,6 +81,17 @@ test('migrate-case copies forward and never rewrites the source', () => {
   assert.match(fs.readFileSync(path.join(target, 'logs/checks.md'), 'utf8'), /migrate/);
   const record = bsim(['check', target, '--gate', 'record']);
   assert.equal(record.status, 0, record.stdout + record.stderr);
+});
+
+test('migrate-case accepts an existing empty target and preserves the source', () => {
+  const runDir = freshRun();
+  const target = path.join(path.dirname(runDir), 'case-empty');
+  fs.mkdirSync(target);
+  const before = fs.readFileSync(path.join(runDir, 'state.json'), 'utf8');
+  const result = bsim(['migrate-case', runDir, target]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(readState(target).run_id, 'case-empty');
+  assert.equal(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), before);
 });
 
 test('migrate-case refuses a non-empty target and an unsupported source', () => {

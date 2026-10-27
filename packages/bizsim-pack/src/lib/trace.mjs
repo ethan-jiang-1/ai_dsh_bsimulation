@@ -107,9 +107,9 @@ export function traceRun(runDir) {
     `- revision: ${state.revision}`,
     `- session_id: ${state.session_id ?? 'not linked'}`,
     `- session log: ${logLine}`,
-    ...(summary ? [`- session cwd: ${summary.cwd ?? 'unknown'}`, `- session preset: ${summary.agentPreset ?? 'unknown'}`] : []),
+    ...(summary ? [`- session cwd: ${cwdMismatch ? 'another directory (see warning)' : 'this case'}`, `- session preset: ${summary.agentPreset ?? 'unknown'}`] : []),
     ...(cwdMismatch
-      ? ['', `> WARNING: this session belongs to ${summary.cwd}, not this run. The symptoms and timeline below are NOT this run's.`, '']
+      ? ['', '> WARNING: this session belongs to another directory, not this run. The symptoms and timeline below are NOT this run\'s.', '']
       : []),
     `- FINAL: ${fs.existsSync(final) ? 'present' : 'absent'}`,
     '',

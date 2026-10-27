@@ -40,6 +40,20 @@ test('a multi-frame zstd log exposes its header without a full read', () => {
   assert.equal(header.cwd, runDir);
 });
 
+test('a header in the first frame stops before a malformed later frame', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-session-home-'));
+  const dir = path.join(home, 'sessions', '--group--', SESSION);
+  fs.mkdirSync(dir, { recursive: true });
+  const headerEvent = { type: 'session', id: SESSION, agentPreset: 'lead', cwd: runDir };
+  const body = Buffer.concat([zstdFrame([headerEvent]), zstdFrame(['{ not json'])]);
+  const file = path.join(dir, 'session.v4.jsonl.zstd');
+  fs.writeFileSync(file, body);
+  const header = readSessionHeader(file);
+  assert.equal(header.id, SESSION);
+  assert.equal(header.type, 'session');
+});
+
 test('an unknown generation is reported as unsupported', () => {
   const runDir = freshRun();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-session-home-'));

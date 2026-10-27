@@ -37,6 +37,18 @@ test('doctor --data prints the deployment inventory and its deletion note', () =
   assert.equal(cases.path, data);
   assert.equal(cases.owner, 'user content');
   assert.match(cases.delete, /never deletes a case/);
+  const human = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port', '--data']);
+  assert.equal(human.status, 0, human.stderr);
+  assert.match(human.stdout, /^data:/m);
+  assert.match(human.stdout, /delete: /);
+});
+
+test('setup honors BSIM_CASES when --data is absent', () => {
+  const { root, dsh, home } = temp();
+  const envData = path.join(root, 'env-cases');
+  const result = bsim(['setup', '--home', home, '--dsh', dsh], { BSIM_CASES: envData });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(registry(home).profiles.bizsim.casesRoot, envData);
 });
 
 test('doctor warns when the case root is inside the DSH home', () => {
@@ -46,6 +58,18 @@ test('doctor warns when the case root is inside the DSH home', () => {
   const result = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /WARN cases-root-in-home/);
+});
+
+test('clean is quiet when there is nothing to remove and supports --json', () => {
+  const { root, dsh, home } = temp();
+  assert.equal(setup(root, dsh, home, path.join(root, 'cases')).status, 0);
+  fs.rmSync(path.join(home, 'bizsim/setup.json'));
+  const none = bsim(['clean', '--home', home, '--yes', '--json']);
+  assert.equal(none.status, 0, none.stderr);
+  assert.deepEqual(JSON.parse(none.stdout).removed, []);
+  const missingProfile = bsim(['clean', '--home', home, '--profile', 'nope', '--yes']);
+  assert.equal(missingProfile.status, 0, missingProfile.stderr);
+  assert.match(missingProfile.stdout, /no setup record for profile nope/);
 });
 
 test('clean removes only deployment metadata and needs --yes', () => {
@@ -146,9 +170,15 @@ test('list falls back to the setup record and refuses an ambiguous multi-profile
 test('init and index refuse DSH-owned roots', () => {
   const { root, dsh, home } = temp();
   assert.equal(setup(root, dsh, home, path.join(root, 'cases')).status, 0);
-  const init = bsim(['init', path.join(home, 'sessions', 'case-x'), '--bp', BP, '--type', 'quick_review'], { DSH_HOME: home });
-  assert.equal(init.status, 2);
-  assert.match(init.stderr, /session state/);
+  for (const [dir, pattern] of [
+    [path.join(home, 'sessions', 'case-x'), /session state/],
+    [path.join(home, 'workspace-documents', 'case-x'), /workspace documents/],
+    [home, /DSH home itself/],
+  ]) {
+    const init = bsim(['init', dir, '--bp', BP, '--type', 'quick_review'], { DSH_HOME: home });
+    assert.equal(init.status, 2, `${dir}: ${init.stdout}`);
+    assert.match(init.stderr, pattern);
+  }
   fs.mkdirSync(path.join(home, 'bizsim'), { recursive: true });
   const index = bsim(['index', path.join(home, 'bizsim')], { DSH_HOME: home });
   assert.equal(index.status, 2);

@@ -26,7 +26,7 @@ root, and installed pack are. It is not business state.
 | gate audit / journal | `bsim` / agents | `<case>/logs/`, `journal.md` | case dir | same | user | with the case | no rotation; user-controlled |
 | input BP | user (frozen copy) | `<case>/input/BP.md` | `bp_sha256` | with the case | user + agent | with the case | source edits do not follow |
 | deliverables | user | `<case>/deliverables/FINAL.md` | case dir | until the user deletes it | user | with the case | `present` is path-only |
-| present receipt | host half (checkpoint) | `<case>/logs/present.jsonl` | session id + case-relative path | with the case | user | delete it to fall back to the log | one row per present |
+| present receipt | host half (portable declaration) | `<case>/logs/present.jsonl` | session id + case-relative path | with the case | user | delete it to fall back to the log | one row per present |
 | compass / trace / index | none (derived) | `CURRENT.md`, `TRACE.md`, `<root>/INDEX.md` | case / root | rebuildable | user | regenerate or delete | none |
 | session pointer | `bsim` | `state.json#session_id` | session id | with the case | agent | with the case | re-link; no log copy |
 | session log | DSH | `$DSH_HOME/sessions/...` | session | DSH keeps it | model / host | not from `bsim` | DSH format generations |
@@ -34,6 +34,12 @@ root, and installed pack are. It is not business state.
 `RUN_RECORD.md` is the write-once identity authority; `state.json` carries a
 copy for machine use, and the structure/record gate fails when they disagree.
 `TRACE.md` is a derived projection; it is never a gate input.
+
+The present **declaration** and the session log are two records of one event,
+with different jobs: `publish` uses the matching receipt when the case travels;
+the log is the execution record and the fallback when no receipt exists. A
+receipt is not a derived cache (the log may be gone), and it is not a
+signature (a user can edit it). That is the deliberate portability trade.
 
 ## Deployment facts
 
@@ -47,6 +53,12 @@ copy for machine use, and the structure/record gate fails when they disagree.
 | first-use workspace | DSH | `<home>/workspace-documents` | home | until removed | move files, then remove the directory |
 | installed pack | npm/profile | `profiles/<p>/node_modules/dsh-bizsim-pack` | profile | until reinstall | remove the pack from the profile |
 | case-local `bin/bsim` | generated | `<case>/bin/` | case | with the case | with the case |
+
+The setup record is a deployment **audit**, not the installed-pack authority:
+`profiles/<p>/node_modules/dsh-bizsim-pack` is what runs, and `bsim doctor`
+names a version/digest mismatch rather than treating the record as a second
+pack identity. `state.json#agent_pack` is a checked copy of the write-once
+identity in `RUN_RECORD.md`.
 
 ## Default placement
 
@@ -72,17 +84,20 @@ that deleting the home deletes the cases.
   `v7..v10`; a case outside the range fails closed.
 - A same-schema behavior-digest difference is refused until
   `bsim accept-pack <case>` records the current identity in `state.pack_accept`.
-- `bsim migrate-case <old> <new>` copies a case forward: new run id, cleared
-  session, current pack identity, `migrated_from`, and the old directory is
-  never rewritten.
+- `bsim migrate-case <old> <new>` copies a **supported** case forward: new run
+  id, cleared session, current pack identity, `migrated_from`, and the old
+  directory is never rewritten. It does not transform artifacts or raise
+  `run_schema_version`; an unsupported schema stays fail-closed until a pack
+  with a real migration for it exists.
 - `agent_pack` records the full, behavior, and assets digests. `workspace/`
   changes move assets, not behavior; a case's copied manual remains a snapshot.
 
 ## Trust model and limits
 
 - `state.json`, the decision rows, and the receipt are editable by the user;
-  the gates detect inconsistency, not authorship. A receipt is a checkpoint,
-  not a signature.
+  the gates detect inconsistency, not authorship. A receipt is a portable
+  declaration, not a signature; `publish` prefers a matching receipt and the
+  log remains the execution evidence and fallback.
 - The case directory is `0700` when created; sharing it is a user decision.
 - The host half and the cockpit read local directories; remote/SSH workspaces
   are not supported.

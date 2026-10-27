@@ -27,7 +27,8 @@ version.
   `BizSim/cases` directory); an existing setup record keeps its root. The setup
   file upgrades to a schema-2 per-profile registry on the next write. A
   same-schema case under a newer pack needs `bsim accept-pack <case>`; a
-  different schema uses `bsim migrate-case <old> <new>`. A case without the new
+  different schema stays fail-closed until a pack with a real migration exists.
+  `bsim migrate-case <old> <new>` only copies a supported case forward. A case without the new
   behavior digest keeps the full-digest comparison, so 0.1.5 cases are not
   rewritten.
 - Previous note: 0.1.5 moved the default preset and Chinese locale from the
