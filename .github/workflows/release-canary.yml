@@ -26,6 +26,26 @@ jobs:
       - run: pnpm verify
       - run: pnpm test
 
+  dom-smoke:
+    name: real DOM smoke (no model)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: node probes/e2e/dom-replay.mjs --out runtime/e2e/dom/replay.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dom-replay
+          path: runtime/e2e/dom/
+
   windows:
     name: windows data-path canary (optional, non-blocking)
     runs-on: windows-latest

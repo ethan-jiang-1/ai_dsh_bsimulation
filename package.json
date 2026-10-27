@@ -29,7 +29,8 @@
     "release:windows-canary": "node checks/release/windows-canary.mjs",
     "release:preflight": "node checks/release/preflight.mjs",
     "release:home-canary": "node checks/release/home-canary-smoke.mjs",
-    "export-dist": "node checks/release/export-dist.mjs"
+    "export-dist": "node checks/release/export-dist.mjs",
+    "test:page": "node probes/e2e/dom-replay.mjs"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:*",

@@ -106,3 +106,20 @@ use `session.mjs` (or the page) when a new turn is actually required. The
 document-layer replay
 [`tests/contracts/cockpit-documents.test.mjs`](../../tests/contracts/cockpit-documents.test.mjs)
 covers the Brief/Decision/Process trees in `pnpm test`.
+
+## Real DOM replay (no DSH, no model)
+
+`dom-replay.mjs` renders the actual client `decisionDocument` with
+React/ReactDOMServer, loads the result in headless Chrome, and asserts the DOM
+(`.bsim-doc`, the case id, the recommendation, no `undefined`). It writes
+`replay.html`, `report.json`, and a PNG.
+
+```sh
+pnpm test:page
+# or: node probes/e2e/dom-replay.mjs --out runtime/e2e/dom/replay.png
+```
+
+It needs Chrome only; it does not start DSH or call a model, and it uses the
+tracked `tests/fixtures/brief/valid.json`. The P3a full-page spike is still
+blocked by the host onboarding/session cache; this gate proves the real browser
+DOM/CSS of the document, not DSH slot hydration. CI runs it as `dom-smoke`.

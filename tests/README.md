@@ -22,6 +22,7 @@ child process with a temp run bundle.
 | installation | `installation/` | `pnpm test` | temp `DSH_HOME`/pack |
 | dev-gate | `checks/` | `pnpm test` | temp repo fixtures |
 | live probe | `../probes/` | manual / scheduled | Chrome and/or a model; **not** part of `pnpm test` |
+| real DOM | `../probes/e2e/dom-replay.mjs` | `pnpm test:page` | Chrome only; no DSH/model |
 
 ## Find the suite
 
