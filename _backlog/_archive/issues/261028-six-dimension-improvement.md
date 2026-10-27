@@ -1,6 +1,6 @@
 # Issue: 六维大扫除：入口、证据与测试结构
 
-> 立卡: 2026-10-28 | 状态: 已完备 | 类型: Task
+> 立卡: 2026-10-28 | 状态: 已结 | 类型: Task
 
 ## 问题与期望结果
 
@@ -45,3 +45,7 @@
 - why_this_many: 只有 tooling/docs 一个交付面；没有独立的 capability/contract 或 landing 边界。
 - not_split_because: 全部产物共享同一份交付证据和同一组门禁；按文件拆会制造无验收意义的小 change。
 - landing_order: `2026-10-28-six-dimension-improvement`
+
+## 落地关联
+
+- change: `2026-10-28-six-dimension-improvement` (archived 2026-10-28)
