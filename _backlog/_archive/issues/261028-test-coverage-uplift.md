@@ -1,6 +1,6 @@
 # Issue: 测试类型矩阵与分支覆盖提升（A− Phase 2）
 
-> 立卡: 2026-10-28 | 状态: 已完备 | 类型: Task
+> 立卡: 2026-10-28 | 状态: 已结 | 类型: Task
 
 ## 问题与期望结果
 
@@ -45,3 +45,7 @@ lifecycle、session log、brief 命令的错误分支；加无依赖的 property
 - why_this_many: 类型矩阵、错误分支测试和 coverage floor 共享同一验收面；没有独立 capability/landing 边界。
 - not_split_because: 按模块拆会留下半套 coverage floor 和无意义的 change 记录。
 - landing_order: `2026-10-28-test-coverage-uplift`
+
+## 落地关联
+
+- change: `2026-10-28-test-coverage-uplift` (archived 2026-10-28)
