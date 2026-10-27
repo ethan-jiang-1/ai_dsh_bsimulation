@@ -275,3 +275,39 @@ test('the bundle has one store, a 2s poll, no hex, no root scan, and no answer p
   assert.match(source, /id: VIEW_ID/);
   assert.doesNotMatch(source, /Open full case|uiConversation|activate\(/);
 });
+
+test('the client section map names every section and pins the public exports', () => {
+  const source = fs.readFileSync(BUNDLE, 'utf8');
+  const sections = [...source.matchAll(/^ {4}\/\/ --- (.+?) ---$/gm)].map((match) => match[1]);
+  assert.equal(sections.length, 6, `expected six sections, found: ${sections.join(' | ')}`);
+  const map = source.match(/\/\/ Section map:([\s\S]*?)\n\s*var React/)?.[1] ?? '';
+  assert.ok(map.length > 0, 'the client lost its section map');
+
+  const aliases = [
+    ['Dictionaries', /dictionaries/i],
+    ['Style tokens and small markup primitives', /UI primitives|style tokens/i],
+    ['Host bridge', /host bridge/i],
+    ['Pure helpers', /pure helpers/i],
+    ['Surface renderers', /surface renderers/i],
+    ['Slot registration', /slot registration/i],
+  ];
+  for (const [section, pattern] of aliases) {
+    assert.ok(sections.some((title) => title.split(':')[0].trim() === section), `section missing: ${section}`);
+    assert.match(map, pattern, `section map does not name: ${section}`);
+  }
+
+  const exported = Object.keys(loadBundle()).sort();
+  assert.deepEqual(exported, [
+    'CockpitShell',
+    'SHELL',
+    'SURFACE_CSS',
+    'apply',
+    'askOptions',
+    'briefDocument',
+    'decisionDocument',
+    'inject',
+    'openCase',
+    'processDocument',
+    'relativeTime',
+  ]);
+});
