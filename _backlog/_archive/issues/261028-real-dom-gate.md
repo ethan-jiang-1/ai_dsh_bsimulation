@@ -1,6 +1,6 @@
 # Issue: 真实 DOM 页面 gate（A− Phase 3）
 
-> 立卡: 2026-10-28 | 状态: 已完备 | 类型: Task
+> 立卡: 2026-10-28 | 状态: 已结 | 类型: Task
 
 ## 问题与期望结果
 
@@ -44,3 +44,7 @@ React/ReactDOM 渲染 `client.js` 导出的 `decisionDocument`，在真实 Chrom
 - why_this_many: 一个 test-infra 交付面；P3a/P3b 是同一 gate 的两个候选，不拆成两个 change。
 - not_split_because: script、CI、报告和文档共享同一验收；拆开会留下半个 gate。
 - landing_order: `2026-10-28-real-dom-gate`
+
+## 落地关联
+
+- change: `2026-10-28-real-dom-gate` (archived 2026-10-28)
