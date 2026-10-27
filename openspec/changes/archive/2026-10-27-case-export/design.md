@@ -25,9 +25,10 @@ assets digests. The CLI has no zip dependency and must work on macOS/Linux.
   `kind: bizsim-case`, `created_at`, `tool`, `case {run_id, run_schema_version,
   run_type}`, `pack {name, version, digest, behaviorDigest, assetsDigest}`, and
   `files [{path, bytes, sha256}]`. The manifest itself is not hashed.
-- **Deterministic order, no mtimes in the manifest.** Files are sorted by
-  relative path; the tar header uses a fixed mtime (epoch) so the same case
-  produces the same bytes. The manifest has no absolute path.
+- **Deterministic order, fixed header mtime.** Files are sorted by relative
+  path and the tar header uses a fixed mtime (epoch). The manifest carries one
+  export timestamp, so two exports are verifiable but not byte-identical. The
+  manifest has no absolute path.
 - **Export scope.** Include all regular files under the case except `.bsim.lock`,
   `*.tmp`, `*.tar`, `*.tgz`, `.git/`, `node_modules/`, and (with `--no-history`)
   `history/`. Symlinks are refused: a case is a project directory, and a symlink

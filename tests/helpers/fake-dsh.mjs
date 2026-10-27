@@ -13,6 +13,7 @@ export function makeFakeDsh(root, pack) {
 import fs from 'node:fs';
 import path from 'node:path';
 const args = process.argv.slice(2);
+if (args.includes('--version')) { process.stdout.write(${JSON.stringify(version)} + '\\n'); process.exit(0); }
 const home = process.env.DSH_HOME;
 if (!home) { console.error('fake dsh: DSH_HOME unset'); process.exit(2); }
 const p = args.indexOf('--profile');
@@ -21,7 +22,6 @@ const dir = path.join(home, 'profiles', profile);
 const manifestFile = path.join(dir, 'package.json');
 const read = () => JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
 const write = (value) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(manifestFile, JSON.stringify(value, null, 2)); };
-if (args.includes('--version')) { process.stdout.write(${JSON.stringify(version)} + '\\n'); process.exit(0); }
 if (args.includes('--from-default-profile')) {
   write({ name: 'dsh-profile-' + profile, private: true, dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'] } } });
   const patch = path.join(dir, 'cordis.patch.yml');

@@ -92,6 +92,33 @@ test('import refuses a hash mismatch, a traversal entry, and a non-empty target'
   assert.equal(fs.readFileSync(path.join(nonempty, 'keep.txt'), 'utf8'), 'x');
 });
 
+test('import rejects a manifest and state run-id mismatch', () => {
+  const runDir = withCase();
+  const out = path.join(path.dirname(runDir), 'case-id.tar');
+  assert.equal(bsim(['export', runDir, '--out', out]).status, 0);
+  const files = readTar(out);
+  const manifest = JSON.parse(files.get('manifest.json').toString('utf8'));
+  manifest.case.run_id = 'other';
+  const tampered = path.join(path.dirname(runDir), 'case-id-tampered.tar');
+  writeTar(tampered, [...files].map(([name, data]) => ({
+    path: name,
+    data: name === 'manifest.json' ? Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`) : data,
+  })));
+  const result = bsim(['import', tampered, path.join(path.dirname(runDir), 'case-id-import')]);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /run id/);
+});
+
+test('export refuses a symlink in the case', () => {
+  const runDir = withCase();
+  fs.symlinkSync(path.join(runDir, 'deliverables/FINAL.md'), path.join(runDir, 'deliverables/alias.md'));
+  const out = path.join(path.dirname(runDir), 'case-symlink.tar');
+  const result = bsim(['export', runDir, '--out', out]);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /symlink/);
+  assert.equal(fs.existsSync(out), false);
+});
+
 test('export refuses an output inside the case', () => {
   const runDir = withCase();
   const result = bsim(['export', runDir, '--out', path.join(runDir, 'inside.tar')]);

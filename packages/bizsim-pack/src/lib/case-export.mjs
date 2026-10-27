@@ -120,6 +120,15 @@ export function importCase(archiveFile, targetDir) {
   if (!entries.has('state.json') || !entries.has('RUN_RECORD.md')) {
     throw new Error('archive is not a case: state.json and RUN_RECORD.md are required');
   }
+  let state;
+  try {
+    state = JSON.parse(entries.get('state.json').toString('utf8'));
+  } catch (error) {
+    throw new Error(`archive state.json is not valid JSON: ${error.message}`);
+  }
+  if (state.run_id !== manifest.case.run_id) {
+    throw new Error(`manifest run id ${manifest.case.run_id} does not match state run id ${state.run_id}`);
+  }
   const parent = path.dirname(target);
   fs.mkdirSync(parent, { recursive: true });
   const staging = fs.mkdtempSync(path.join(parent, `.${path.basename(target)}.import-`));
