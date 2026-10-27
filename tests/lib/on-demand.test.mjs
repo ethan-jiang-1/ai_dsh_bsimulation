@@ -139,6 +139,21 @@ test('the v7 structure gate keeps the 19-file list', () => {
   assert.match(missing.errors.join('; '), /missing panel\/RUBRIC\.md/);
 });
 
+test('the reference move keeps the v7 root shims beside reference/', () => {
+  const v7 = freshRun({ type: 'quick_review' });
+  for (const rel of [
+    'NODES.md',
+    'method-library.md',
+    'question-patterns.md',
+    'reference/PHASES.md',
+    'reference/OPERATIONS.md',
+    'reference/method-library.md',
+    'reference/question-patterns.md',
+  ]) {
+    assert.equal(fs.existsSync(path.join(v7, rel)), true, `a new case must carry both the root shim and ${rel}`);
+  }
+});
+
 test('a blank real Basis passes the shape but fails the content gate', () => {
   const runDir = freshRun({ type: 'quick_review' });
   fs.mkdirSync(path.join(runDir, 'basis'), { recursive: true });

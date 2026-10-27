@@ -74,6 +74,16 @@ test('index is derived and never writes state', () => {
   assert.equal(fs.readFileSync(path.join(a, 'state.json'), 'utf8'), before);
 });
 
+test('the workspace index is manual and byte-identical when nothing changed', () => {
+  const directory = root();
+  initBundle(directory, 'a');
+  assert.equal(bsim(['index', directory]).status, 0);
+  const first = fs.readFileSync(path.join(directory, 'INDEX.md'), 'utf8');
+  assert.match(first, /Cases \(derived\)/);
+  assert.equal(bsim(['index', directory]).status, 0);
+  assert.equal(fs.readFileSync(path.join(directory, 'INDEX.md'), 'utf8'), first);
+});
+
 test('the workspace view says case and keeps run_id in JSON', () => {
   const directory = root();
   initBundle(directory, 'case-a');

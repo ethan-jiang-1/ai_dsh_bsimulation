@@ -4,12 +4,14 @@
 |---|---|
 | `verify/` | aggregate L0 entry (`pnpm verify`) |
 | `gates/` | root, vendor, pack, workspace, process, dev-isolation, hygiene, host-boundary, docs-links, release, openspec |
-| `audit/` | run-bundle audit (`runs.mjs`), backlog report (`backlog.mjs`), archived-change closeout (`archive.mjs`) |
+| [`audit/`](audit/README.md) | run-bundle audit (`runs.mjs`), backlog report (`backlog.mjs`), archived-change closeout (`archive.mjs`) |
 | `openspec/` | change scaffolder (`pnpm openspec:new`), archive wrapper (`pnpm openspec:archive`), and archive index (`pnpm openspec:index`) |
 | `verify/openspec.mjs` | the bridge gate alone (`pnpm openspec:check`) |
 
-Real-entry L1/L2 smokes are not implemented; use `probes/` and
-[docs/evaluation.md](../docs/evaluation.md) for those faces.
+The keyless suite stops at L0. L1 (page + real turn) lives in
+`probes/e2e/session.mjs`; L2's keyless install half is `pnpm run release:smoke`
+and the real model turn is a controlled observation, not a repository gate.
+See [docs/evaluation.md](../docs/evaluation.md).
 
 A gate must be able to go red. If a new gate has never caught a violation, it is
 decorative. Reports list only checks actually run.

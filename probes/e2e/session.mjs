@@ -25,6 +25,7 @@ import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { resolveSessionLog, summarizeSessionLog } from '../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { workspaceArgError, workspaceChipError } from './preflight.mjs';
 
 /**
  * Chrome is an environment fact, not a repo constant: prefer an explicit flag
@@ -214,7 +215,7 @@ async function connect() {
   return { ws, send, evaluate, exceptions };
 }
 
-const report = { ok: false, startedAt: new Date().toISOString(), finishedAt: null, argv: process.argv.slice(2), dshHome, dshBin: dshBin ? path.resolve(dshBin) : null, overlays, chromeProfile, url: null, preset: null, presetId, workspace: null, workspaceArg: workspace, prompt, expected: expect, elapsedMs: null, answer: null, turnState: null, consoleErrors: [], screenshot: null, failureScreenshot: null, failureReport: null, session: null, sessionPreset: null, provenance: null, error: null };
+const report = { ok: false, startedAt: new Date().toISOString(), finishedAt: null, argv: process.argv.slice(2), dshHome, dshBin: dshBin ? path.resolve(dshBin) : null, overlays, chromeProfile, url: null, presetSeat: null, presetId, workspace: null, workspaceSelection: null, workspaceArg: workspace, prompt, expected: expect, elapsedMs: null, answer: null, turnState: null, consoleErrors: [], screenshot: null, failureScreenshot: null, failureReport: null, session: null, sessionPreset: null, provenance: null, error: null };
 
 let server = null;
 let chrome = null;
@@ -222,6 +223,8 @@ let conn = null;
 try {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.mkdirSync(dshHome, { recursive: true });
+  const workspaceError = workspaceArgError(workspace);
+  if (workspaceError) throw new Error(workspaceError);
   if (!(await portFree(port))) throw new Error(`port ${port} is in use; pass --port <free port>`);
   if (!(await portFree(cdpPort))) throw new Error(`CDP port ${cdpPort} is in use; pass --cdp-port <free port>`);
 
@@ -259,8 +262,10 @@ try {
   }
   if (!composerReady) throw new Error('composer did not mount; is the Web client built? see dev/README.md');
 
+  // The seat is the new-task chip, not the running session's preset. Read it
+  // as page context; `sessionPreset` from the log is the provenance authority.
   // A fresh profile shows the Developer Preview notice above the composer.
-  // Dismiss the visible continue button before reading the preset chip; the
+  // Dismiss the visible continue button before reading the chip; the
   // notice is normal onboarding, not a pack failure.
   const dismissed = await evaluate(`(() => {
     const button = [...document.querySelectorAll('button')]
@@ -274,21 +279,61 @@ try {
   // The header controls are native buttons without stable test ids. Prefer the
   // documented title, then fall back to the visible chip text; a selector miss
   // is not a turn failure, because the session log is the provenance authority.
-  report.preset = await evaluate(`(() => {
+  report.presetSeat = await evaluate(`(() => {
     const titled = document.querySelector('[title="Choose the agent preset for your new task"]');
     if (titled) return titled.innerText.trim();
     const button = [...document.querySelectorAll('button')]
       .find((item) => /BizSim|Lead/.test(item.innerText || ''));
     return button ? button.innerText.trim() : null;
   })()`);
-  report.workspace = await evaluate(`(() => {
+  const readWorkspaceChip = `(() => {
     const titled = document.querySelector('[aria-label="Choose workspace"]');
     if (titled) return titled.innerText.trim();
     const button = [...document.querySelectorAll('button')]
       .find((item) => /case-|runs/.test(item.innerText || ''));
     return button ? button.innerText.trim() : null;
-  })()`);
-  if (!report.preset) log('preset chip not read; continuing with the session log as provenance');
+  })()`;
+  report.workspace = await evaluate(readWorkspaceChip);
+  // Refuse before typing: the page remembers its last workspace, and a turn in
+  // the wrong case leaves an orphan session in that case's log. If the target
+  // is already a registered workspace, the picker menu can select it; a target
+  // it does not list stays a clear failure, never a turn in the wrong case.
+  const chipError = workspaceChipError(workspace, report.workspace);
+  if (chipError) {
+    const expected = path.basename(path.resolve(workspace));
+    log(`workspace chip is ${report.workspace}; trying to select ${expected}`);
+    const opened = await evaluate(`(() => {
+      const trigger = document.querySelector('[aria-label="Choose workspace"]');
+      if (!trigger) return false;
+      trigger.click();
+      return true;
+    })()`);
+    if (opened) await sleep(500);
+    const selection = opened ? await evaluate(`(() => {
+      const target = ${JSON.stringify(expected)};
+      const nodes = [...document.querySelectorAll('[role="menuitem"], [role="menu"] button, button')];
+      const labels = [...new Set(nodes.map((node) => (node.innerText || '').trim()).filter(Boolean))];
+      const hit = nodes.find((node) => (node.innerText || '').trim() === target);
+      if (!hit) return { clicked: false, candidates: labels.slice(0, 30) };
+      hit.click();
+      return { clicked: true };
+    })()`) : { clicked: false, candidates: [] };
+    report.workspaceSelection = { attempted: true, clicked: Boolean(selection.clicked), candidates: selection.candidates ?? [] };
+    if (!selection.clicked) {
+      await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true`);
+      report.provenance = `${chipError}; the workspace picker did not list ${expected}`;
+      throw new Error(report.provenance);
+    }
+    await sleep(900);
+    report.workspace = await evaluate(readWorkspaceChip);
+    const after = workspaceChipError(workspace, report.workspace);
+    if (after) {
+      report.provenance = after;
+      throw new Error(after);
+    }
+    log(`selected workspace ${expected}`);
+  }
+  if (!report.presetSeat) log('preset seat not read; continuing with the session log as provenance');
 
   const usageCount = (value) => (String(value).match(/(?:Usage|用量) \d+(\.\d+)?K? tok/g) ?? []).length;
   let attempt = 0;
@@ -360,7 +405,7 @@ try {
   }
   report.sessionPreset = session.agentPreset;
   if (session.agentPreset !== presetId) {
-    report.provenance = `preset mismatch: page ${report.preset ?? 'unknown'}, session ${session.agentPreset ?? 'missing'}`;
+    report.provenance = `preset mismatch: page seat ${report.presetSeat ?? 'unknown'}, session ${session.agentPreset ?? 'missing'}`;
     throw new Error(`session preset ${session.agentPreset ?? 'missing'}, expected ${presetId}`);
   }
   if (!session.cwd) {

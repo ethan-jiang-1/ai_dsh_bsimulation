@@ -1,15 +1,19 @@
 # src/client — cockpit
 
-`client.js` is the pack's prebuilt browser bundle. It registers two
+`client.js` is the pack's prebuilt browser bundle. It registers three
 right-sidebar page tabs: `BizSim Cockpit` fetches `/bizsim/projection?run=<session
 cwd>` and links to `/bizsim/final`; the `案件`/`Cases` page lists the registered
 DSH run workspaces, posts their bounded paths to `/bizsim/cases`, and opens one
-through `sessions.create` + `uiWorkspace.openSession`. Every title comes from the
+through `sessions.create` + `uiWorkspace.openSession`; the `过程`/`Process` page
+reads the bounded process projection. Every title comes from the
 `bizsim` dictionary (`tab.title`, `tab.guide`, `cases.title`); no tab label is a
 literal.
 
 The bundle is a `window.__ModuleLoader__.load` wrapper (the format DSH client
-modules expect), uses `react.createElement` only, and has no build step. The
+modules expect), uses `react.createElement` only, and has no build step. Its top
+comment carries a section map (dictionaries → host bridge → primitives/shell →
+pure helpers → surface renderers → registration), so a reader can load one
+group instead of scanning the bundle. The
 host half is `src/cockpit/projection.mjs` + `src/cockpit/routes.mjs`; the
 projection is read-only and the client has no write control.
 
@@ -25,5 +29,6 @@ through the shell. Live evidence:
 
 Tests: `tests/lib/cockpit.test.mjs` (projection/route),
 `tests/lib/cockpit-cases.test.mjs` (cases route),
-`tests/contracts/cockpit-client.test.mjs` (bundle registration smoke), and
+`tests/contracts/cockpit-client.test.mjs` (bundle registration smoke),
+`tests/contracts/cockpit-documents.test.mjs` (model-free document replay), and
 `tests/contracts/cockpit-shell.test.mjs` (shell height/overflow/inset).

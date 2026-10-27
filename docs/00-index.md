@@ -14,7 +14,7 @@
 | How to change and verify | [guides/60-dev-loop.md](guides/60-dev-loop.md) |
 | How do I keep dev runs isolated from the global DSH? | [guides/63-dev-environment.md](guides/63-dev-environment.md) |
 | What belongs in git and what stays local? | [guides/64-repo-hygiene.md](guides/64-repo-hygiene.md) |
-| How do I see the real page and a real turn? | `node probes/e2e/session.mjs` ([README](../probes/e2e/README.md)) |
+| How do I see the real page and a real turn? | `node probes/e2e/session.mjs` ([README](../probes/e2e/README.md)); model-free page replay: `probes/e2e/page-replay.mjs` |
 | How many OpenSpec changes does this issue need? | [`_backlog/methods/issues-to-openspec.md`](../_backlog/methods/issues-to-openspec.md) |
 | Is the intent → contract bridge healthy? | `pnpm openspec:check` |
 | Which change shape is current? | `openspec/schemas/bizsim/` + [`_backlog/methods/issues-to-openspec.md`](../_backlog/methods/issues-to-openspec.md) |
@@ -50,7 +50,7 @@
 - [10-architecture.md](design/10-architecture.md) — DSH-first layering, repo shape
 - [20-roles.md](design/20-roles.md) — Lean roster, Agent Team, PEV v2
 - [30-simulation-method.md](design/30-simulation-method.md) — BP → Basis → scenarios → brief
-- [40-cockpit.md](design/40-cockpit.md) — UI, deferred to P5
+- [40-cockpit.md](design/40-cockpit.md) — cockpit surfaces, host projection, limits
 - [50-run-state.md](design/50-run-state.md) — phases, `state.json`, `bsim`
 - [60-intent-carriers.md](design/60-intent-carriers.md) — which carrier for which intent
 - [70-feedback-and-traces.md](design/70-feedback-and-traces.md) — feedback, DSH session trace, gate log, derived TRACE
@@ -79,9 +79,9 @@ bug. `_backlog/` never outranks either.
 
 ## History
 
-Review snapshots are history, not onboarding. The latest seven-dimension review
-is the [fresh-agent sweep](../_backlog/_archive/research/reviews/2026-10-22-fresh-agent-sweep.md);
-it is evidence, not authority. All landed reviews live in
+Review snapshots are history, not onboarding. The latest six-dimension review is
+the [2026-10-27 cleanup sweep](../_backlog/research/reviews/2026-10-27-six-dimension-cleanup-sweep.md);
+it is evidence, not authority. Landed reviews move to
 `_backlog/_archive/research/`; do not read them before the current contracts.
 
 The archive has a query surface, not a second authority:

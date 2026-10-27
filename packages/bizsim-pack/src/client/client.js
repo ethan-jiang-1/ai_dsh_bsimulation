@@ -5,6 +5,9 @@ window.__ModuleLoader__.load({
     var exports = module.exports;
     Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
 
+    // Section map: dictionaries -> host bridge -> UI primitives/shell ->
+    // pure helpers -> surface renderers -> slot registration. Read one group
+    // at a time; the exported helpers are at the end of the factory.
     var React = require('react');
     var ID = 'dsh-bizsim-pack';
     var KIND = 'bizsim-cockpit';
@@ -17,6 +20,7 @@ window.__ModuleLoader__.load({
     var POLL_MS = 2000;
     var MAX_CASE_PATHS = 50;
 
+    // --- Dictionaries: every user-facing label; identifiers stay English ---
     var ZH = {
       'tab.title': 'BizSim',
       'tab.guide': 'BizSim Cockpit',
@@ -233,6 +237,7 @@ window.__ModuleLoader__.load({
       'phase.closed': 'Closed',
     };
 
+    // --- Style tokens and small markup primitives ---
     var TOKENS = {
       text: { color: 'var(--dsw-alias-fg)' },
       muted: { opacity: 0.65 },
@@ -268,6 +273,7 @@ window.__ModuleLoader__.load({
     }
 
     // One store per run path. Both surfaces subscribe; one fetch feeds both.
+    // --- Host bridge: one store, conditional fetch, polling hooks ---
     var store = {};
     function entry(key) {
       if (!store[key]) {
@@ -783,6 +789,7 @@ window.__ModuleLoader__.load({
       };
     }
 
+    // --- Pure helpers: time, ask fold, tone, brand marks ---
     var ASK_LIMIT = 3;
 
     function localeOf(props) {
@@ -876,6 +883,7 @@ window.__ModuleLoader__.load({
       return React.createElement('span', { style: { fontWeight: 600, letterSpacing: '0.01em' } }, 'BizSim');
     }
 
+    // --- Surface renderers: Brief, Decision, Cases, Process ---
     function Brief(props) {
       var t = props.t;
       var cwd = props.useSessions
@@ -1369,6 +1377,7 @@ window.__ModuleLoader__.load({
           React.createElement(FinalLink, { cwd: props.cwd, label: tr(t, 'brief.final') })));
     }
 
+    // --- Slot registration: three sidebar tabs, brand, one Decision view ---
     function apply(ctx) {
       var t = ctx.locale.bind(NS);
       var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
@@ -1510,6 +1519,11 @@ window.__ModuleLoader__.load({
     exports.SURFACE_CSS = SURFACE_CSS;
     exports.askOptions = askOptions;
     exports.relativeTime = relativeTime;
+    // Pure document builders are exported for the model-free surface replay;
+    // they take a projection and return an element tree, with no fetch or hooks.
+    exports.briefDocument = briefDocument;
+    exports.decisionDocument = decisionDocument;
+    exports.processDocument = processDocument;
     exports.inject = ['slots', 'sessions', 'sidebarRightTabs', 'locale', 'workspaces'];
     return module.exports;
   },

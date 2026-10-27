@@ -138,6 +138,16 @@ test('a hand-edited state.json is caught by the structure gate', () => {
   assert.notEqual(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), before);
 });
 
+test('advance refuses a phase jump and leaves state unchanged', () => {
+  const runDir = tempRun();
+  const before = fs.readFileSync(path.join(runDir, 'state.json'), 'utf8');
+  const result = bsim(['advance', runDir, '--to', 'closed']);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /illegal transition/);
+  assert.equal(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), before);
+  assert.equal(readState(runDir).phase, 'intake');
+});
+
 test('stress_test cannot reach reviewed without panel and PEV', () => {
   const runDir = tempRun('stress_test');
   seedReviewed(runDir);
@@ -255,6 +265,14 @@ test('trace --orphans lists workspace sessions the run does not link', () => {
   assert.match(result.stdout, /^session-orph-0002  /m);
   assert.doesNotMatch(result.stdout, /session-orph-0003/);
   assert.match(result.stdout, /the run links session-orph-0001/, 'the summary names the linked session');
+
+  const json = bsim(['trace', runDir, '--orphans', '--json'], { DSH_HOME: home });
+  assert.equal(json.status, 0, json.stderr);
+  const report = JSON.parse(json.stdout);
+  assert.equal(report.linked_session_id, 'session-orph-0001');
+  assert.equal(report.count, 1);
+  assert.deepEqual(report.orphans.map((row) => row.id), ['session-orph-0002']);
+  assert.match(report.orphans[0].mtime, /^\d{4}-\d{2}-\d{2}T/);
 
   const noHome = bsim(['trace', runDir, '--orphans'], { DSH_HOME: '' });
   assert.equal(noHome.status, 2);

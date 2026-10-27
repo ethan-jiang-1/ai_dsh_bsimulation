@@ -125,7 +125,7 @@ that deleting the home deletes the cases.
   are not supported.
 - No secret belongs in a case. Provider credentials stay in DSH.
 
-## Links
+## See also
 
 - Runtime contract: [run-protocol](../../openspec/specs/run-protocol/spec.md),
   [deployment](../../openspec/specs/deployment/spec.md),

@@ -5,10 +5,23 @@
 `tests/contracts/spec-trace.test.mjs` keeps this table honest: every requirement
 in `openspec/specs/` must have exactly one row, and the named proof must exist.
 A `human:` entry is a declared judgment that no keyless test can make; the reason
-is required.
+is required. Rows are grouped by capability and follow the spec's requirement order,
+so a reader can load one capability block instead of scanning the whole table.
 
 | Capability | Requirement | Proof |
 |---|---|---|
+| assessment | D-ID rows declare settlement | `tests/lib/did-settlement.test.mjs` :: a settled D-ID needs evidence_ready and a real reviewer |
+| assessment | Only settled D-IDs support a conclusion | `tests/lib/did-settlement.test.mjs` :: a draft D-ID in the core conclusion fails |
+| candidate-plan | Candidate plans declare a level and its minimum rows | `tests/lib/candidate-plan.test.mjs` :: a thin plan, a placeholder owner, and a missing candidate section fail |
+| cockpit | The cockpit reads one host projection | `tests/lib/cockpit.test.mjs` :: the projection returns the v2 run, readiness, brief, ask, and FINAL |
+| cockpit | The client tab is read-only and session-local | `tests/contracts/cockpit-client.test.mjs` :: the client registers three read-only sidebar tabs and their chips |
+| cockpit | The cockpit tab is discoverable and names the next HITL | `tests/contracts/cockpit-client.test.mjs` :: the cockpit tab is discoverable and carries the next HITL ask |
+| cockpit | The client registers one Decision view | `tests/contracts/cockpit-client.test.mjs` :: the client registers one Decision view and its session-local injection |
+| cockpit | The client identifies the pack in the sidebar | `tests/contracts/cockpit-client.test.mjs` :: the client identifies the pack in the sidebar without owning the document title |
+| cockpit | Chinese copy keeps identifiers in English | `tests/contracts/cockpit-client.test.mjs` :: Chinese copy translates prose and keeps identifiers in English |
+| cockpit | The cockpit has a cases home | `tests/lib/cockpit-cases.test.mjs` :: the cases route returns run metadata and writes nothing |
+| cockpit | The cockpit projects a bounded process document | `tests/lib/cockpit-process.test.mjs` :: the process document carries the eight phases and the finalize skips |
+| cockpit | The process tab is read-only and auditable | `tests/contracts/cockpit-client.test.mjs` :: the process tab is read-only and does not poll |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.test.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/artifact-gates.test.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/did-settlement.test.mjs` :: FINAL outcome cannot contradict the disposition |
@@ -17,36 +30,63 @@ is required.
 | decision-brief | The brief carries the required depth by run type | `tests/lib/brief.test.mjs` :: a complete v9 brief validates for every run type |
 | decision-brief | Readiness is derived, never authored | `tests/lib/brief.test.mjs` :: legacy is a schema fact; a v9 run without the brief is not_ready |
 | decision-brief | The brief gate rejects placeholders | `tests/lib/brief.test.mjs` :: a missing field is named and a placeholder is rejected |
-| decision-brief | The rendered brief names every row field | `tests/lib/brief.test.mjs` :: a legacy row shape renders its text, never undefined |
 | decision-brief | The region digest covers the rendered inputs | `tests/lib/brief.test.mjs` :: the gate passes a rendered brief and fails a stale digest |
-| assessment | D-ID rows declare settlement | `tests/lib/did-settlement.test.mjs` :: a settled D-ID needs evidence_ready and a real reviewer |
-| assessment | Only settled D-IDs support a conclusion | `tests/lib/did-settlement.test.mjs` :: a draft D-ID in the core conclusion fails |
+| decision-brief | The rendered brief names every row field | `tests/lib/brief.test.mjs` :: a legacy row shape renders its text, never undefined |
+| deployment | Setup creates an isolated home and web profile | `tests/cli/setup.test.mjs` :: setup creates an isolated home, web profile, data root, and setup.json |
+| deployment | Doctor reports environment readiness | `tests/cli/setup.test.mjs` :: doctor passes a clean setup and fails a conflict or a missing pack |
+| deployment | Case data stays outside the pack | `tests/installation/case-boundaries.test.mjs` :: init and index refuse to write inside the pack |
+| deployment | Setup confines the first-use workspace to the standalone home | `tests/cli/setup.test.mjs` :: setup confines the first-use workspace to the standalone home |
+| deployment | Setup can install a release tarball | `tests/cli/setup.test.mjs` :: setup --from-tarball installs the artifact and records the installed identity |
+| deployment | Setup resolves the host home and validates data roots | `tests/installation/setup-doctor-boundaries.test.mjs` :: a blank home resolves to the global default and a profile case root is refused |
+| deployment | Setup defaults the case root outside the DSH home | `tests/cli/setup.test.mjs` :: setup defaults the case root outside the pack and refuses a missing dsh |
+| deployment | Doctor exposes the deployment data inventory | `tests/cli/setup-data.test.mjs` :: doctor --data prints the deployment inventory and its deletion note |
+| deployment | Clean removes only deployment metadata | `tests/cli/setup-data.test.mjs` :: clean removes only deployment metadata and needs --yes |
+| deployment | The setup record is a per-profile registry | `tests/cli/setup-data.test.mjs` :: two profiles keep two records and clean --profile removes one |
+| deployment | Case-root discovery consults the setup record | `tests/cli/setup-data.test.mjs` :: list falls back to the setup record and refuses an ambiguous multi-profile home |
+| deployment | The case archive lives under the case root | `tests/cli/archive.test.mjs` :: purge needs the archived run id, --yes, and leaves a session log alone |
+| distribution | The pack manifest declares host compatibility and publish metadata | `tests/checks/framework.test.mjs` :: pack manifest, presets, and skills are complete |
+| distribution | The release artifact is reproducible and data-free | `tests/installation/artifact-clean.test.mjs` :: a clean tracked surface passes, an untracked packed file fails |
+| distribution | A clean profile installs the release artifact | `tests/checks/install-gate.test.mjs` :: the install gate packs, installs, and composes the tarball and standalone profiles |
+| distribution | Installation into an existing profile is explicit | `tests/cli/setup.test.mjs` :: dedicated setup refuses an outside workspace row; shared setup records it without duplicating |
+| distribution | The repository exposes one generated handoff directory | `tests/checks/repo-gates.test.mjs` :: dist manual pins version, tarball name, and host baseline |
+| distribution | Pack identity records behavior and assets separately | `tests/lib/pack-id.test.mjs` :: behavior and asset digests move independently |
 | expert-panel | Rubric precedes verdicts | `tests/lib/artifact-gates.test.mjs` :: panel gate requires the brief to name Basis and scenario inputs |
 | expert-panel | Verdicts are independent and structured | `tests/lib/artifact-gates.test.mjs` :: panel gate rejects content-free verdicts |
 | expert-panel | The chair preserves dissent | human: PANEL.md is prose; the H1 reviewer decides whether dissent survived, and the gate only requires the file. |
 | host-boundary | The pack imports only public DSH packages | `tests/checks/repo-gates.test.mjs` :: host-boundary gate catches a vendor/dsh import |
 | host-boundary | DSH source is a pinned submodule | `tests/checks/framework.test.mjs` :: vendor/dsh is a pinned submodule, not tracked source |
 | host-boundary | The BizSim bundle defaults the GUI to Chinese | `tests/contracts/locale-default.test.mjs` :: the bundle leaves locale choice to the profile |
-| run-protocol | Phases advance only through bsim | `tests/cli.test.mjs` :: a hand-edited state.json is caught by the structure gate |
+| host-boundary | The host half reads the effective session directory from the public service | `tests/lib/host-directory.test.mjs` :: the public working-directory service wins over the session header |
+| host-boundary | The host half records a portable present receipt | `tests/lib/host-receipt.test.mjs` :: a presented file in a case gets one relative receipt |
+| legacy-runs | Legacy runs keep their contract | `tests/cli/runs.test.mjs` :: a legacy run is marked and the record gate reports LEGACY, not PASS |
+| legacy-runs | The reference move keeps the v7 gate | `tests/lib/on-demand.test.mjs` :: the reference move keeps the v7 root shims beside reference/ |
+| legacy-runs | The v8 structure gate follows the current phase | `tests/lib/on-demand.test.mjs` :: the current structure gate follows the current phase and run type |
+| legacy-runs | A v8 case starts without later-phase artifacts | `tests/lib/on-demand.test.mjs` :: a v8 init has no later-phase real artifacts |
+| legacy-runs | The v8 frame carries the H0 question | `tests/lib/on-demand.test.mjs` :: the v8 frame gate requires the H0 question |
+| legacy-runs | A legacy run has no identity-record obligation | `tests/lib/run-record.test.mjs` :: a legacy run has no record obligation and is skipped, not passed |
+| legacy-runs | A legacy rerun fails and points to a new run | `tests/lib/failure-rerun.test.mjs` :: rerun is refused on a legacy run and outside the material phases |
+| legacy-runs | A legacy run keeps the pre-v7 validated gate set | `tests/lib/run-record.test.mjs` :: a legacy decision_review keeps the pre-v7 validated set |
+| legacy-runs | A legacy run delegates research | `tests/lib/egress.test.mjs` :: a legacy run delegates |
+| legacy-runs | A v7 case keeps the 19-file structure gate | `tests/lib/on-demand.test.mjs` :: the v7 structure gate keeps the 19-file list |
+| legacy-runs | A v8 case keeps its pre-v9 structure set | `tests/lib/on-demand.test.mjs` :: a v8 run keeps its structure gate without the brief |
+| legacy-runs | A v8 case keeps its pre-v9 FINAL | `tests/lib/brief.test.mjs` :: a v8 FINAL keeps the twelve-section list and needs no region |
+| run-gates | PEV gate requires a passing verdict | `tests/lib/run.test.mjs` :: pev gate reads iterations numerically, not lexicographically |
+| run-gates | Advance enforces the phase acceptance gates | `tests/cli/lifecycle.test.mjs` :: reviewed without FINAL stays reviewed, and the failure names the gate |
+| run-gates | bsim check evaluates one named gate | `tests/cli.test.mjs` :: check requires --gate and never prints a bare PASS |
+| run-gates | A failed standalone check is audited | `tests/cli.test.mjs` :: a failing check appends an audit row and touches no state; a pass stays silent |
+| run-gates | The trace gate requires a completed turn with provable provenance | `tests/cli.test.mjs` :: trace gate rejects a failed last turn and a missing cwd |
+| run-gates | Publishing requires a present record | `tests/lib/publish.test.mjs` :: publishing requires a present record for FINAL |
+| run-gates | The current validated phase requires the candidate plan gate | `tests/lib/candidate-plan.test.mjs` :: validated requires a passing plan and a PEV source set |
+| run-gates | A case at the current schema requires the decision brief | `tests/lib/brief.test.mjs` :: structure requires the brief at simulated for v9 |
+| run-gates | The pack gate fails a mismatched agent pack | `tests/lib/agent-pack.test.mjs` :: a pack mismatch fails the gate and refuses a state write |
+| run-protocol | Phases advance only through bsim | `tests/cli.test.mjs` :: advance refuses a phase jump and leaves state unchanged |
 | run-protocol | state.json has exactly one writer | `tests/cli.test.mjs` :: a hand-edited state.json is caught by the structure gate |
 | run-protocol | BP and Basis are frozen | `tests/lib/run.test.mjs` :: structure gate rejects a Basis changed after freeze |
 | run-protocol | Headless HITL answers are run-scoped and fail closed | `tests/lib/hitl.test.mjs` :: headless HITL fails closed when the answer file is absent |
 | run-protocol | Decisions carry provenance | `tests/cli.test.mjs` :: decide records who supplied the decision |
 | run-protocol | H2 disposition is recorded at the review route | `tests/cli.test.mjs` :: a candidate_disposition at intake is rejected and seeds no H2 row |
-| run-protocol | A run's identity record is write-once | `tests/lib/run-record.test.mjs` :: init writes a matching identity record and a versioned state |
 | run-protocol | Runs are listed without selecting a latest | `tests/cli/runs.test.mjs` :: list shows every run without selecting a latest |
 | run-protocol | The run index is derived data | `tests/cli/runs.test.mjs` :: index is derived and never writes state |
-| legacy-runs | Legacy runs keep their contract | `tests/lib/run-record.test.mjs` :: a legacy run has no record obligation and is skipped, not passed |
-| run-protocol | The case compass is derived | `tests/lib/navigation.test.mjs` :: the compass is derived, route-aware, and byte-identical |
-| run-protocol | The entry skill resolves from the case state | `tests/lib/navigation.test.mjs` :: the resolver covers every reachable state and route |
-| run-protocol | The H0 question is the cover question | `tests/lib/navigation.test.mjs` :: the question is pending until H0 writes RUN.md |
-| run-protocol | The case entry is bounded | `tests/contracts/doc-contract.test.mjs` :: the case router stays inside the entry budget and keeps the invariants |
-| legacy-runs | The reference move keeps the v7 gate | `tests/lib/run.test.mjs` :: init creates a structurally valid run |
-| run-protocol | The workspace view uses case language | `tests/cli/runs.test.mjs` :: the workspace view says case and keeps run_id in JSON |
-| run-protocol | The workspace index is manual and derived | `tests/cli/runs.test.mjs` :: index is derived and never writes state |
-| legacy-runs | A v8 case starts without later-phase artifacts | `tests/lib/on-demand.test.mjs` :: a v8 init has no later-phase real artifacts |
-| legacy-runs | The v8 structure gate follows the current phase | `tests/lib/on-demand.test.mjs` :: the current structure gate follows the current phase and run type |
-| legacy-runs | The v8 frame carries the H0 question | `tests/lib/on-demand.test.mjs` :: the v8 frame gate requires the H0 question |
 | run-protocol | H0 writes a confirmed frame | `tests/lib/human-control.test.mjs` :: a filled frame and a confirm row pass the frame gate |
 | run-protocol | The Basis is authorized before simulation | `tests/lib/human-control.test.mjs` :: a stale Basis authorization fails and a matching one passes |
 | run-protocol | The review route is a human decision | `tests/lib/human-control.test.mjs` :: the review gate requires a non-stop route at reviewed |
@@ -56,34 +96,34 @@ is required.
 | run-protocol | PEV binds the digest it verified | `tests/lib/iteration-binding.test.mjs` :: a stale PEV-A basis digest fails |
 | run-protocol | Candidate decisions are finite and name a real candidate | `tests/lib/iteration-binding.test.mjs` :: candidate decisions are finite and name a real active candidate |
 | run-protocol | A block is a human-routed control state | `tests/lib/failure-rerun.test.mjs` :: only a human block_disposition changes the blocked status |
-| run-protocol | A current run's rerun is a material iteration | `tests/lib/failure-rerun.test.mjs` :: rerun archives evidence, increments the iteration, and returns to basis |
 | run-protocol | Feedback carries a finite route | `tests/lib/failure-rerun.test.mjs` :: feedback routes are finite |
-| run-protocol | Current research is one approved, frozen batch | `tests/lib/egress.test.mjs` :: only an exact approved URL is allowed before H1 |
 | run-protocol | Research results are recorded with provenance | `tests/lib/research.test.mjs` :: plan, approve, record, and accept form one auditable batch |
-| simulation-basis | Captured research is a reference-only source until accepted | `tests/lib/research.test.mjs` :: plan, approve, record, and accept form one auditable batch |
-| cockpit | The cockpit reads one host projection | `tests/lib/cockpit.test.mjs` :: the projection returns the v2 run, readiness, brief, ask, and FINAL |
-| cockpit | The client tab is read-only and session-local | `tests/contracts/cockpit-client.test.mjs` :: the client bundle registers the sidebar tab and the Decision view |
-| cockpit | The cockpit tab is discoverable and names the next HITL | `tests/contracts/cockpit-client.test.mjs` :: the client bundle registers the sidebar tab and the Decision view |
-| cockpit | The client registers one Decision view | `tests/contracts/cockpit-client.test.mjs` :: the client bundle registers the sidebar tab and the Decision view |
-| cockpit | The client identifies the pack in the sidebar | `tests/contracts/cockpit-client.test.mjs` :: the client bundle registers the sidebar tab and the Decision view |
-| cockpit | Chinese copy keeps identifiers in English | `tests/contracts/cockpit-client.test.mjs` :: the client bundle registers the sidebar tab and the Decision view |
-| cockpit | The cockpit has a cases home | `tests/lib/cockpit-cases.test.mjs` :: the cases route returns run metadata and writes nothing |
-| cockpit | The cockpit projects a bounded process document | `tests/lib/cockpit-process.test.mjs` :: the process document carries the eight phases and the finalize skips |
-| cockpit | The process tab is read-only and auditable | `tests/contracts/cockpit-client.test.mjs` :: the client bundle registers the sidebar tab and the Decision view |
-| candidate-plan | Candidate plans declare a level and its minimum rows | `tests/lib/candidate-plan.test.mjs` :: a thin plan, a placeholder owner, and a missing candidate section fail |
+| run-protocol | The case compass is derived | `tests/lib/navigation.test.mjs` :: the compass is derived, route-aware, and byte-identical |
+| run-protocol | The entry skill resolves from the case state | `tests/lib/navigation.test.mjs` :: the resolver covers every reachable state and route |
+| run-protocol | The H0 question is the cover question | `tests/lib/navigation.test.mjs` :: the question is pending until H0 writes RUN.md |
+| run-protocol | The case entry is bounded | `tests/contracts/doc-contract.test.mjs` :: the case router stays inside the entry budget and keeps the invariants |
+| run-protocol | The workspace view uses case language | `tests/cli/runs.test.mjs` :: the workspace view says case and keeps run_id in JSON |
+| run-protocol | The workspace index is manual and derived | `tests/cli/runs.test.mjs` :: the workspace index is manual and byte-identical when nothing changed |
+| run-protocol | bsim calc reads only numeric basis values | `tests/lib/calc.test.mjs` :: numericBasisValues skips rules, statements, and gaps |
+| run-protocol | A run's identity record is write-once | `tests/lib/run-record.test.mjs` :: init writes a matching identity record and a versioned state |
+| run-protocol | A current run's rerun is a material iteration | `tests/lib/failure-rerun.test.mjs` :: rerun archives evidence, increments the iteration, and returns to basis |
+| run-protocol | Current research is one approved, frozen batch | `tests/lib/egress.test.mjs` :: only an exact approved URL is allowed before H1 |
+| run-protocol | A run records and enforces its agent pack | `tests/lib/agent-pack.test.mjs` :: a v10 run records the pack and passes the pack gate |
+| run-protocol | A case entry and discovery are relocatable | `tests/lib/portability.test.mjs` :: a moved case runs with BSIM_PACK and names a bad one |
+| run-protocol | A closed run is unpublished until publish | `tests/lib/publish.test.mjs` :: a v10 closed run must be closed_unpublished before publish |
+| run-protocol | Publish accepts a portable present receipt | `tests/lib/publish.test.mjs` :: a receipt publishes a moved case when the original log is gone |
+| run-protocol | A case continues under a compatible pack by explicit acceptance | `tests/lib/compat.test.mjs` :: a same-schema drift is refused until accept-pack records the current identity |
+| run-protocol | A case migrates by copy-forward | `tests/lib/compat.test.mjs` :: migrate-case copies forward and never rewrites the source |
+| run-protocol | A case cannot be created inside a DSH-owned root | `tests/cli/setup-data.test.mjs` :: init and index refuse DSH-owned roots |
+| run-protocol | Session-log access uses one supported-generation adapter | `tests/lib/session-adapter.test.mjs` :: an unknown generation is reported as unsupported |
+| run-protocol | The trace gate identifies a Lead run without prompt prose | `tests/lib/trace.test.mjs` :: trace gate accepts a session without the prose persona marker |
+| run-protocol | Export writes a verifiable case package | `tests/cli/export.test.mjs` :: export writes a manifest-first tar with hashes and no session log |
+| run-protocol | Import verifies a package and creates a new case | `tests/cli/export.test.mjs` :: import round-trips a case and leaves the source unchanged |
+| run-protocol | Archive, restore, and purge are explicit lifecycle commands | `tests/cli/archive.test.mjs` :: archive requires --yes, moves under .archive, and list hides it |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/scenario.test.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/scenario.test.mjs` :: derived metrics need a formula and a B-* input |
 | scenario-model | Derived metrics use a registered formula | `tests/lib/calc.test.mjs` :: the registered formulas compute their declared values |
-| scenario-model | The calculator includes a human-efficiency formula | `tests/lib/calc.test.mjs` :: the registered formulas compute their declared values |
-| run-protocol | bsim calc reads only numeric basis values | `tests/lib/calc.test.mjs` :: numericBasisValues skips rules, statements, and gaps |
-| run-gates | PEV gate requires a passing verdict | `tests/lib/run.test.mjs` :: pev gate reads iterations numerically, not lexicographically |
-| run-gates | Advance enforces the phase acceptance gates | `tests/cli/lifecycle.test.mjs` :: reviewed without FINAL stays reviewed, and the failure names the gate |
-| run-gates | bsim check evaluates one named gate | `tests/cli.test.mjs` :: check requires --gate and never prints a bare PASS |
-| run-gates | Publishing requires a present record | `tests/lib/publish.test.mjs` :: publishing requires a present record for FINAL |
-| run-gates | A failed standalone check is audited | `tests/cli.test.mjs` :: a failing check appends an audit row and touches no state; a pass stays silent |
-| run-gates | The trace gate requires a completed turn with provable provenance | `tests/cli.test.mjs` :: trace gate rejects a failed last turn and a missing cwd |
-| run-gates | A case at the current schema requires the decision brief | `tests/lib/brief.test.mjs` :: structure requires the brief at simulated for v9 |
-| run-gates | The current validated phase requires the candidate plan gate | `tests/lib/candidate-plan.test.mjs` :: validated requires a passing plan and a PEV source set |
+| scenario-model | The calculator includes a human-efficiency formula | `tests/lib/calc.test.mjs` :: the human-efficiency formula is registered and computes CNY per person |
 | simulation-basis | Every run owns one Basis ledger | `tests/lib/run.test.mjs` :: init creates a structurally valid run |
 | simulation-basis | Basis rows declare role, use, and readiness | `tests/lib/run.test.mjs` :: basis gate rejects blank row fields and a bad decision-critical route |
 | simulation-basis | Every Basis source has an id and a ledger | `tests/lib/sources.test.mjs` :: a valid source ledger, coverage, and Basis refs pass the sources gate |
@@ -91,32 +131,7 @@ is required.
 | simulation-basis | Basis rows resolve source ids | `tests/lib/sources.test.mjs` :: an unknown source_ref fails and names the row |
 | simulation-basis | The Basis digest covers the source ledger | `tests/lib/sources.test.mjs` :: a v2 digest ignores a readiness-only flip on a 7-column Sources table |
 | simulation-basis | Basis constraints cite the H0 frame | `tests/lib/frame-binding.test.mjs` :: a constraint and a preference resolve to the H0 frame |
-| legacy-runs | A v7 case keeps the 19-file structure gate | `tests/lib/on-demand.test.mjs` :: the v7 structure gate keeps the 19-file list |
-| legacy-runs | A v8 case keeps its pre-v9 structure set | `tests/lib/on-demand.test.mjs` :: a v8 run keeps its structure gate without the brief |
-| legacy-runs | A v8 case keeps its pre-v9 FINAL | `tests/lib/brief.test.mjs` :: a v8 FINAL keeps the twelve-section list and needs no region |
-| legacy-runs | A legacy run keeps the pre-v7 validated gate set | `tests/lib/run-record.test.mjs` :: a legacy decision_review keeps the pre-v7 validated set |
-| legacy-runs | A legacy run delegates research | `tests/lib/egress.test.mjs` :: a legacy run delegates |
-| legacy-runs | A legacy run has no identity-record obligation | `tests/lib/run-record.test.mjs` :: a legacy run has no record obligation and is skipped, not passed |
-| legacy-runs | A legacy rerun fails and points to a new run | `tests/lib/failure-rerun.test.mjs` :: rerun is refused on a legacy run and outside the material phases |
-
-| deployment | Setup defaults the case root outside the DSH home | `tests/cli/setup.test.mjs` :: setup defaults the case root outside the pack and refuses a missing dsh |
-| deployment | Doctor exposes the deployment data inventory | `tests/cli/setup-data.test.mjs` :: doctor --data prints the deployment inventory and its deletion note |
-| deployment | Clean removes only deployment metadata | `tests/cli/setup-data.test.mjs` :: clean removes only deployment metadata and needs --yes |
-| deployment | The setup record is a per-profile registry | `tests/cli/setup-data.test.mjs` :: two profiles keep two records and clean --profile removes one |
-| deployment | Case-root discovery consults the setup record | `tests/cli/setup-data.test.mjs` :: list falls back to the setup record and refuses an ambiguous multi-profile home |
-| run-protocol | Publish accepts a portable present receipt | `tests/lib/publish.test.mjs` :: a receipt publishes a moved case when the original log is gone |
-| run-protocol | A case continues under a compatible pack by explicit acceptance | `tests/lib/compat.test.mjs` :: a same-schema drift is refused until accept-pack records the current identity |
-| run-protocol | A case migrates by copy-forward | `tests/lib/compat.test.mjs` :: migrate-case copies forward and never rewrites the source |
-| run-protocol | A case cannot be created inside a DSH-owned root | `tests/cli/setup-data.test.mjs` :: init and index refuse DSH-owned roots |
-| run-protocol | Session-log access uses one supported-generation adapter | `tests/lib/session-adapter.test.mjs` :: an unknown generation is reported as unsupported |
-| run-protocol | The trace gate identifies a Lead run without prompt prose | `tests/lib/trace.test.mjs` :: trace gate accepts a session without the prose persona marker |
-| host-boundary | The host half records a portable present receipt | `tests/lib/host-receipt.test.mjs` :: a presented file in a case gets one relative receipt |
-| distribution | Pack identity records behavior and assets separately | `tests/lib/pack-id.test.mjs` :: behavior and asset digests move independently |
-
-| run-protocol | Export writes a verifiable case package | `tests/cli/export.test.mjs` :: export writes a manifest-first tar with hashes and no session log |
-| run-protocol | Import verifies a package and creates a new case | `tests/cli/export.test.mjs` :: import round-trips a case and leaves the source unchanged |
-| run-protocol | Archive, restore, and purge are explicit lifecycle commands | `tests/cli/archive.test.mjs` :: archive requires --yes, moves under .archive, and list hides it |
-| deployment | The case archive lives under the case root | `tests/cli/archive.test.mjs` :: purge needs the archived run id, --yes, and leaves a session log alone |
+| simulation-basis | Captured research is a reference-only source until accepted | `tests/lib/research.test.mjs` :: captured research is reference-only until a human accepts it |
 
 The sole-writer row proves a **detectable inconsistent edit**, not authorship: a
 coherent edit that also repairs `CURRENT.md` and the digests is not
@@ -128,19 +143,3 @@ the honest limit recorded in [CHARTER §2](../CHARTER.md); do not read the row a
 
 - What the faces mean: [evaluation](evaluation.md)
 - Where the contracts live: [openspec specs](../openspec/specs/run-protocol/spec.md)
-| distribution | The pack manifest declares host compatibility and publish metadata | `tests/checks/framework.test.mjs` :: pack manifest, presets, and skills are complete |
-| distribution | The release artifact is reproducible and data-free | `tests/installation/artifact-clean.test.mjs` :: a clean tracked surface passes, an untracked packed file fails |
-| distribution | A clean profile installs the release artifact | `tests/checks/install-gate.test.mjs` :: the install gate packs, installs, and composes the tarball and standalone profiles |
-| distribution | Installation into an existing profile is explicit | `tests/cli/setup.test.mjs` :: doctor passes a clean setup and fails a conflict or a missing pack |
-| run-protocol | A run records and enforces its agent pack | `tests/lib/agent-pack.test.mjs` :: a v10 run records the pack and passes the pack gate |
-| run-protocol | A case entry and discovery are relocatable | `tests/lib/portability.test.mjs` :: a moved case runs with BSIM_PACK and names a bad one |
-| run-protocol | A closed run is unpublished until publish | `tests/lib/publish.test.mjs` :: a v10 closed run must be closed_unpublished before publish |
-| run-gates | The pack gate fails a mismatched agent pack | `tests/lib/agent-pack.test.mjs` :: a pack mismatch fails the gate and refuses a state write |
-| deployment | Setup creates an isolated home and web profile | `tests/cli/setup.test.mjs` :: setup creates an isolated home, web profile, data root, and setup.json |
-| deployment | Setup resolves the host home and validates data roots | `tests/installation/setup-doctor-boundaries.test.mjs` :: a blank home resolves to the global default and a profile case root is refused |
-| deployment | Doctor reports environment readiness | `tests/cli/setup.test.mjs` :: doctor passes a clean setup and fails a conflict or a missing pack |
-| deployment | Case data stays outside the pack | `tests/installation/case-boundaries.test.mjs` :: init and index refuse to write inside the pack |
-| deployment | Setup confines the first-use workspace to the standalone home | `tests/cli/setup.test.mjs` :: setup creates an isolated home, web profile, data root, and setup.json |
-| host-boundary | The host half reads the effective session directory from the public service | `tests/lib/host-directory.test.mjs` :: the public working-directory service wins over the session header |
-| deployment | Setup can install a release tarball | `tests/cli/setup.test.mjs` :: setup --from-tarball installs the artifact and records the installed identity |
-| distribution | The repository exposes one generated handoff directory | `tests/checks/repo-gates.test.mjs` :: dist manual pins version, tarball name, and host baseline |

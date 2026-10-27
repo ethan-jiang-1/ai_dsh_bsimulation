@@ -2,7 +2,9 @@
 
 One command drives a real turn through the real Web page and records what a
 human would see. This is a **dev probe, not a gate**: it needs a built Web
-client, Chrome, and a model provider, so it never runs in `pnpm test`.
+client, Chrome, and a model provider, so it never runs in `pnpm test`. For a
+no-model view regression, use `tests/contracts/cockpit-documents.test.mjs`
+(document-layer replay).
 
 ```sh
 node probes/e2e/session.mjs --out runtime/e2e/turn.png
@@ -21,11 +23,14 @@ Flags: `--port`, `--cdp-port`, `--prompt`, `--expect`, `--preset-id`,
 Use `--dsh-bin "$(command -v dsh)" --no-overlays` to exercise an installed
 npm DSH release instead of the vendored source launcher. `--chrome-profile`
 keeps browser state (and the remembered workspace) out of another run.
-Pass `--workspace /abs/case` when the claim is about a specific run; the probe
-**asserts** that the session cwd matches it, but it does not select the
-workspace. A fresh profile opens DSH's default workspace; use the page's
-`选择工作区`/`Choose workspace` control first, or expect a provenance failure.
-Without `--workspace`, the probe compares the workspace chip's basename only.
+Pass `--workspace /abs/case` when the claim is about a specific run. Before
+typing, the probe reads the page's workspace chip. If it differs and the target
+is already a registered DSH workspace, the probe opens `选择工作区`/`Choose
+workspace` and clicks that menu row; if the target is not listed it refuses,
+so a stale remembered workspace cannot send the turn into another case and leave
+an orphan session there. Keep a profile that remembers the case, select it
+first, or omit `--workspace` for a page-path-only run. Without `--workspace`, the
+probe compares the workspace chip's basename only after the turn.
 
 Prerequisites, and why each one bites:
 
@@ -52,7 +57,8 @@ session's `cwd` does not match the workspace chip (or the exact `--workspace`),
 when its `agentPreset` is not `--preset-id`, or when its last assistant text does
 not contain the expected answer. It prints the session id, preset, cwd, event
 count, turns, and tool errors. The report's `answer` comes from the session log,
-not from `--expect`.
+not from `--expect`; `presetSeat` is only the page's new-task chip, while
+`sessionPreset` from the log is the provenance authority.
 
 What it proves: the page mounts, the composer accepts input, the send path works,
 a model turn completes, the answer is on screen **and** in the session log, and
@@ -67,3 +73,26 @@ failure screenshot as `<out>.failed.png`. A failure also keeps a dated copy unde
 A spawn failure (for example a bad `--chrome` path) is caught, the server is
 stopped, and the report still lands. A run that ends in a page-level failure is
 still evidence: the report carries the failure text and a screenshot.
+
+## Model-free page replay
+
+`page-replay.mjs` opens an **existing** session in the page, switches to its
+`Decision` view, and screenshots the rendered projection. It sends no prompt and
+calls no model, so it can reproduce a UI/projection regression without provider
+access:
+
+```sh
+node probes/e2e/page-replay.mjs \
+  --workspace runs/cockpit-smoke \
+  --session "BIZSIM-E2E-OK test reply" \
+  --expect FINAL \
+  --out runtime/e2e/replay/page.png
+```
+
+`--session` is a substring of a sidebar session title already present in the
+dev home. The probe opens `Search sessions`, clicks that row, clicks
+`决策`/`Decision`, waits for `--expect`, and writes `report.json` plus the PNG.
+It does not create a session; use `session.mjs` (or the page) when a new turn is
+actually required. The document-layer replay
+[`tests/contracts/cockpit-documents.test.mjs`](../../tests/contracts/cockpit-documents.test.mjs)
+covers the Brief/Decision/Process trees in `pnpm test`.

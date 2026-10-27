@@ -21,9 +21,10 @@ business decision.
 > have been observed. The installed npm DSH `0.2.1-rc.3` has also mounted the
 > pack on the real Web page and completed Lead-preset turns against a standalone
 > case ([evidence](_backlog/research/evidence/2026-10-27-npm-dsh-page-turns.md)).
-> Open: the Agent Team H1 adjudication (human), a fresh end-to-end BP under the
-> current gates (T-004), a live cockpit screenshot probe on a built Web client,
-> and npm publish. This block is the only status statement; other docs link here.
+> Open: the Agent Team H1 adjudication (human), a clean single-session T-004
+> rerun (the 2026-10-26 controlled run reused model-authored artifacts), a fresh
+> cockpit screenshot pass on the built Web client, and npm publish. This block
+> is the only status statement; other docs link here.
 
 ## What it does
 

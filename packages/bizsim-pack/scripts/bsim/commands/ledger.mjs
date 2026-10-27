@@ -78,6 +78,15 @@ export const trace = {
         return 2;
       }
       const orphans = sessions.filter((session) => session.id !== state.session_id);
+      if (flags.json) {
+        process.stdout.write(`${JSON.stringify({
+          run_id: state.run_id,
+          linked_session_id: state.session_id ?? null,
+          count: orphans.length,
+          orphans: orphans.map((session) => ({ id: session.id, mtime: new Date(session.mtimeMs).toISOString() })),
+        }, null, 2)}\n`);
+        return 0;
+      }
       if (orphans.length === 0) {
         process.stdout.write('no unlinked sessions in this workspace\n');
         return 0;

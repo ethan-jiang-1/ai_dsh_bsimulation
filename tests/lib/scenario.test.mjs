@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { mutateState } from '../../packages/bizsim-pack/src/lib/state.mjs';
 import { BP } from '../helpers/paths.mjs';
 import { writeBasis } from '../helpers/run.mjs';
 
@@ -167,4 +168,98 @@ test('a non-numeric Basis input fails', () => {
   const result = runGate(runDir, 'scenario');
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /missing or non-numeric/);
+});
+
+test('missing or malformed machine views fail with the file named', () => {
+  const runDir = freshRun();
+  write(runDir, FILLED);
+  const modelFile = path.join(runDir, 'scenarios/model.json');
+  fs.rmSync(modelFile);
+  const noModel = runGate(runDir, 'scenario');
+  assert.equal(noModel.ok, false);
+  assert.match(noModel.errors.join('; '), /missing scenarios\/model\.json/);
+
+  fs.writeFileSync(modelFile, '{', 'utf8');
+  const badModel = runGate(runDir, 'scenario');
+  assert.equal(badModel.ok, false);
+  assert.match(badModel.errors.join('; '), /scenarios\/model\.json:/);
+
+  const noInputs = { ...MODEL, derived: [{ ...MODEL.derived[0], inputs: {} }] };
+  write(runDir, FILLED, noInputs);
+  const emptyInputs = runGate(runDir, 'scenario');
+  assert.equal(emptyInputs.ok, false);
+  assert.match(emptyInputs.errors.join('; '), /no inputs object/);
+
+  const badId = { ...MODEL, derived: [{ ...MODEL.derived[0], inputs: { cash: 'X', monthly_burn: 'B-001' } }] };
+  write(runDir, FILLED, badId);
+  const notBasis = runGate(runDir, 'scenario');
+  assert.equal(notBasis.ok, false);
+  assert.match(notBasis.errors.join('; '), /not a B-\* id/);
+
+  const wrongUnit = `${FILLED.replace('| 1 | months | month 1-12 |', '| 1 | EUR | month 1-12 |')}`;
+  write(runDir, wrongUnit, MODEL);
+  const unit = runGate(runDir, 'scenario');
+  assert.equal(unit.ok, false);
+  assert.match(unit.errors.join('; '), /unit EUR != months/);
+
+  const wrongJson = { ...MODEL, derived: [{ ...MODEL.derived[0], output: 2 }] };
+  write(runDir, FILLED, wrongJson);
+  const jsonOutput = runGate(runDir, 'scenario');
+  assert.equal(jsonOutput.ok, false);
+  assert.match(jsonOutput.errors.join('; '), /model\.json output 2 != computed 1/);
+
+  write(runDir, FILLED);
+  fs.rmSync(path.join(runDir, 'basis/basis.json'));
+  const noBasis = runGate(runDir, 'scenario');
+  assert.equal(noBasis.ok, false);
+  assert.match(noBasis.errors.join('; '), /missing basis\/basis\.json/);
+
+  write(runDir, FILLED);
+  fs.writeFileSync(path.join(runDir, 'basis/basis.json'), '{', 'utf8');
+  const badBasis = runGate(runDir, 'scenario');
+  assert.equal(badBasis.ok, false);
+  assert.match(badBasis.errors.join('; '), /basis\.json:/);
+});
+
+test('the scenario gate names missing tables, columns, and legacy shape', () => {
+  const runDir = freshRun();
+  write(runDir, FILLED);
+  const noRows = `${FILLED.split('## Derived Metrics')[0]}## Derived Metrics\n\n| metric_id | formula | formula_ref | input_basis_refs | output | unit | time_scope |\n|---|---|---|---|---|---|---|\n\n## Scenario Matrix${FILLED.split('## Scenario Matrix')[1]}`;
+  write(runDir, noRows);
+  const empty = runGate(runDir, 'scenario');
+  assert.equal(empty.ok, false);
+  assert.match(empty.errors.join('; '), /Derived Metrics has no row/);
+
+  write(runDir, FILLED.replace('## Driver Tree', '## Driver Tree Renamed'));
+  const noTree = runGate(runDir, 'scenario');
+  assert.equal(noTree.ok, false);
+  assert.match(noTree.errors.join('; '), /missing ## Driver Tree table/);
+
+  write(runDir, FILLED.replace('## Scenario Matrix', '## Scenario Matrix Renamed'));
+  const noMatrix = runGate(runDir, 'scenario');
+  assert.equal(noMatrix.ok, false);
+  assert.match(noMatrix.errors.join('; '), /missing ## Scenario Matrix table/);
+
+  write(runDir, FILLED.replace('| driver_id | formula / relation | input_basis_refs | output | unit | time_scope | sensitivity |', '| driver_id | output | unit |'));
+  const noDriverColumns = runGate(runDir, 'scenario');
+  assert.equal(noDriverColumns.ok, false);
+  assert.match(noDriverColumns.errors.join('; '), /Driver Tree needs formula and input_basis_refs columns/);
+
+  write(runDir, FILLED.replace('| scenario | purpose | key_drivers | outputs | sensitivity | trigger | human_owner | no_alternative_reason |', '| scenario | purpose |'));
+  const noMatrixColumns = runGate(runDir, 'scenario');
+  assert.equal(noMatrixColumns.ok, false);
+  assert.match(noMatrixColumns.errors.join('; '), /Scenario Matrix needs scenario, trigger, and human_owner columns/);
+
+  const legacyDir = freshRun();
+  write(legacyDir, FILLED);
+  mutateState(legacyDir, (state) => { state.run_schema_version = 5; });
+  const legacy = runGate(legacyDir, 'scenario');
+  assert.equal(legacy.ok, true, legacy.errors.join('; '));
+
+  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-scenario-state-'));
+  fs.mkdirSync(path.join(stateDir, 'scenarios'), { recursive: true });
+  fs.writeFileSync(path.join(stateDir, 'scenarios/SCENARIOS.md'), FILLED, 'utf8');
+  const noState = runGate(stateDir, 'scenario');
+  assert.equal(noState.ok, false);
+  assert.match(noState.errors.join('; '), /state/);
 });

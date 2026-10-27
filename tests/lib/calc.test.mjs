@@ -11,6 +11,13 @@ test('the registered formulas compute their declared values', () => {
   assert.equal(computeMetric('calc.human_efficiency.v1', { revenue: 250000000, headcount: 700 }).value, 357143);
 });
 
+test('the human-efficiency formula is registered and computes CNY per person', () => {
+  const result = computeMetric('calc.human_efficiency.v1', { revenue: 250000000, headcount: 700 });
+  assert.equal(result.value, 357143);
+  assert.equal(result.unit, 'CNY/person');
+  assert.equal(result.decimals, 0);
+});
+
 test('the registry declares params, units, and decimals', () => {
   for (const [ref, formula] of Object.entries(FORMULAS)) {
     assert.ok(/^calc\.[a-z_]+\.v1$/.test(ref), ref);

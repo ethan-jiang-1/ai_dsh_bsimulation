@@ -52,6 +52,16 @@ test('plan, approve, record, and accept form one auditable batch', () => {
   assert.equal(runGate(runDir, 'sources').ok, true);
 });
 
+test('captured research is reference-only until a human accepts it', () => {
+  const runDir = plannedAtBasis();
+  const record = bsim(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', '2026-10-22', '--quality', 'primary']);
+  assert.equal(record.status, 0, record.stderr);
+  const sources = JSON.parse(fs.readFileSync(path.join(runDir, 'basis/sources.json'), 'utf8'));
+  const captured = sources.sources.find((source) => source.locator === URL_A);
+  assert.equal(captured.readiness, 'reference_only');
+  assert.equal(runGate(runDir, 'sources').ok, true);
+});
+
 test('record rejects a missing hash and an unapproved URL', () => {
   const runDir = plannedAtBasis();
   const noHash = bsim(['research', 'record', runDir, '--url', URL_A, '--sha256', 'nope', '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);

@@ -105,7 +105,11 @@ function checkSourceTable(runDir, ids, errors) {
 }
 
 function checkCoverage(runDir, errors) {
-  const table = sectionTable(read(path.join(runDir, 'basis/BASIS.md')), 'Coverage');
+  const file = path.join(runDir, 'basis/BASIS.md');
+  // `checkSourceTable` already names a missing BASIS; do not crash the gate
+  // with a raw ENOENT on the follow-up read.
+  if (!exists(file)) return;
+  const table = sectionTable(read(file), 'Coverage');
   if (!table) {
     errors.push('missing ## Coverage table');
     return;

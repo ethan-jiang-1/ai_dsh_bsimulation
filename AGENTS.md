@@ -33,6 +33,7 @@ runs/                        gitignored product run bundles
 checks/                      dev gates and audits
 probes/                      live observation (page render, page turn, session log)
 tests/                       keyless tests
+snapshots/                   tracked observation fixtures (page and session log)
 docs/                        current contracts, design, guides
 _backlog/                    issues / bugs / research / methods / triggers (non-authoritative)
 openspec/                    capability specs and changes (authoritative contracts)

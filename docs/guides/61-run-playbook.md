@@ -107,13 +107,6 @@ reported as `LEGACY`/`legacy: skipped`, never PASS, and the old gates decide its
 advances. There is no migration; a run that needs the new contract starts a new
 run.
 
-## See also
-
-- Gate matrix and status: [50-run-state](../design/50-run-state.md)
-- The phase I/O contract: [PHASES](../../packages/bizsim-pack/workspace/templates/run/reference/PHASES.md)
-- The case manual: [AGENTS](../../packages/bizsim-pack/workspace/AGENTS.md)
-- Acceptance faces: [evaluation](../evaluation.md)
-
 ## Failure, block, and rerun
 
 A failed gate names the owning artifact; fix it, then re-run the gate. The
@@ -162,3 +155,10 @@ row. At `reviewed`, `bsim research accept --source SRC-n --reviewer DEC-n` makes
 it `evidence_ready`; only then can a settled D-ID cite it. A plan is frozen at
 H1; after a rerun, write a new plan. A redirect within public hosts is a residual
 risk, not a product promise.
+
+## See also
+
+- Gate matrix and status: [50-run-state](../design/50-run-state.md)
+- The phase I/O contract: [PHASES](../../packages/bizsim-pack/workspace/templates/run/reference/PHASES.md)
+- The case manual: [AGENTS](../../packages/bizsim-pack/workspace/AGENTS.md)
+- Acceptance faces: [evaluation](../evaluation.md)

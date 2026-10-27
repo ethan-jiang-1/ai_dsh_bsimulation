@@ -183,7 +183,7 @@ record; `bsim clean` removes the record and nothing else.
 ```sh
 bsim session <run> --id session-…   # link the run to the DSH session log
 bsim feedback <run> --text "…"      # append a curated feedback row
-bsim trace <run> [--write] [--json] [--events] # summary, symptoms, timeline
+bsim trace <run> [--write] [--json] [--events] [--orphans] # summary, symptoms, timeline, unlinked sessions
 bsim check <run> --gate trace       # session link + feedback file present
 ```
 

@@ -104,6 +104,19 @@ test('setup creates an isolated home, web profile, data root, and setup.json', (
   }
 });
 
+test('setup confines the first-use workspace to the standalone home', () => {
+  const { root, dsh } = temp();
+  const home = path.join(root, 'home');
+  const result = bsim(['setup', '--home', home, '--data', path.join(root, 'cases'), '--dsh', dsh, '--json']);
+  assert.equal(result.status, 0, result.stderr);
+  const patch = fs.readFileSync(path.join(home, 'profiles/bizsim/cordis.patch.yml'), 'utf8');
+  assert.match(patch, /documentsDirectory: "[^"]*workspace-documents"/);
+  assert.equal(fs.existsSync(path.join(home, 'workspace-documents')), true);
+  if (process.platform !== 'win32') {
+    assert.equal(fs.statSync(path.join(home, 'workspace-documents')).mode & 0o777, 0o700);
+  }
+});
+
 test('setup refuses the global home and a data root inside the pack', () => {
   const { root, dsh } = temp();
   const global = bsim(['setup', '--home', path.join(os.homedir(), '.dsh'), '--dsh', dsh]);

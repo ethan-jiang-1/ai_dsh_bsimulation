@@ -89,14 +89,27 @@ subagent sessions). Symptoms are evidence of what happened, not a verdict.
 
 ## Known gaps
 
-- No session cockpit yet; live observation is the DSH Web UI,
+- No dedicated replay UI; live observation is the DSH Web UI,
   `probes/e2e/session.mjs` (start GUI + Chrome, drive a turn, assert the page's
   session matches the log's `cwd`, screenshot the completed answer),
   `probes/session/` (headless turn + raw trace), and
   `probes/cdp/page-probe.mjs` (static page render + screenshot).
-- No session replay yet; page evidence is a PNG plus the probe's JSON report
-  under `runtime/e2e/`. Freeze it into `snapshots/visual/` only when the page
-  contract changes; a fresh run is not a regression fixture.
+- Page replay is a dev probe, not a gate: `probes/e2e/page-replay.mjs` opens an
+  existing sidebar session and its Decision view, then screenshots the rendered
+  projection with no prompt and no model. Page evidence is a PNG plus the
+  probe's JSON report under `runtime/e2e/`; freeze it into `snapshots/visual/`
+  only when the page contract changes. The model-free surface replay is
+  `tests/contracts/cockpit-documents.test.mjs`: it renders Brief, Decision, and
+  Process documents from a fixture projection, with no Chrome and no model.
+- `--workspace` is a claim, and the page probe tries to make it true: it reads
+  the workspace chip, selects a registered target through the page picker, and
+  refuses before typing when the target is not listed. A stale remembered
+  workspace cannot send the turn into another case. The report's `presetSeat` is
+  page context, and `sessionPreset` is authority.
+- A workspace can accumulate unlinked sessions from probes and teammates.
+  `bsim trace --orphans [--json]` lists them with ids and mtimes; it never
+  deletes or rewrites a log and writes nothing into the case. Cleanup stays a
+  human decision; T-018 is case retention, not session-log retention.
 - `bsim trace` is a summary, not an event replay. The session log is the replay
   source.
 

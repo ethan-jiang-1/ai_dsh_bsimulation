@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
@@ -154,3 +155,106 @@ test('a v1 digest keeps the legacy readiness sensitivity', () => {
   assert.notEqual(basisDigest(runDir), before);
 });
 
+
+test('malformed source ledgers fail with named errors, not a gate crash', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+
+  fs.rmSync(path.join(runDir, 'basis/sources.json'));
+  const missing = runGate(runDir, 'sources');
+  assert.equal(missing.ok, false);
+  assert.match(missing.errors.join('; '), /missing basis\/sources\.json/);
+
+  writeBasis(runDir);
+  write(runDir, 'basis/sources.json', '{');
+  const badJson = runGate(runDir, 'sources');
+  assert.equal(badJson.ok, false);
+  assert.match(badJson.errors.join('; '), /basis\/sources\.json:/);
+
+  writeBasis(runDir);
+  write(runDir, 'basis/sources.json', `${JSON.stringify({ schema: 1, sources: [] }, null, 2)}\n`);
+  const empty = runGate(runDir, 'sources');
+  assert.equal(empty.ok, false);
+  assert.match(empty.errors.join('; '), /needs a non-empty sources array/);
+
+  writeBasis(runDir);
+  const notObject = readJson(runDir, 'basis/sources.json');
+  notObject.sources = [null];
+  write(runDir, 'basis/sources.json', `${JSON.stringify(notObject, null, 2)}\n`);
+  const object = runGate(runDir, 'sources');
+  assert.equal(object.ok, false);
+  assert.match(object.errors.join('; '), /sources\[0\] is not an object/);
+
+  writeBasis(runDir);
+  const badId = readJson(runDir, 'basis/sources.json');
+  badId.sources[0].source_id = 'bad';
+  write(runDir, 'basis/sources.json', `${JSON.stringify(badId, null, 2)}\n`);
+  const id = runGate(runDir, 'sources');
+  assert.equal(id.ok, false);
+  assert.match(id.errors.join('; '), /has no SRC-\* source_id/);
+
+  writeBasis(runDir);
+  const duplicate = readJson(runDir, 'basis/sources.json');
+  duplicate.sources.push({ ...duplicate.sources[0] });
+  write(runDir, 'basis/sources.json', `${JSON.stringify(duplicate, null, 2)}\n`);
+  const dup = runGate(runDir, 'sources');
+  assert.equal(dup.ok, false);
+  assert.match(dup.errors.join('; '), /duplicated/);
+
+  writeBasis(runDir);
+  const badHash = readJson(runDir, 'basis/sources.json');
+  badHash.sources[0].sha256 = 'nope';
+  write(runDir, 'basis/sources.json', `${JSON.stringify(badHash, null, 2)}\n`);
+  const hash = runGate(runDir, 'sources');
+  assert.equal(hash.ok, false);
+  assert.match(hash.errors.join('; '), /sha256 must be 64 hex/);
+
+  writeBasis(runDir);
+  fs.rmSync(path.join(runDir, 'basis/BASIS.md'));
+  const noTable = runGate(runDir, 'sources');
+  assert.equal(noTable.ok, false);
+  assert.match(noTable.errors.join('; '), /missing basis\/BASIS\.md/);
+  assert.doesNotMatch(noTable.errors.join('; '), /gate crashed/);
+
+  writeBasis(runDir);
+  write(runDir, 'basis/BASIS.md', read(runDir, 'basis/BASIS.md').replace('## Sources', '## Sources Renamed'));
+  const noSources = runGate(runDir, 'sources');
+  assert.equal(noSources.ok, false);
+  assert.match(noSources.errors.join('; '), /missing ## Sources table/);
+
+  writeBasis(runDir);
+  write(runDir, 'basis/BASIS.md', read(runDir, 'basis/BASIS.md').replace('## Coverage', '## Coverage Renamed'));
+  const noCoverage = runGate(runDir, 'sources');
+  assert.equal(noCoverage.ok, false);
+  assert.match(noCoverage.errors.join('; '), /missing ## Coverage table/);
+
+  writeBasis(runDir);
+  write(runDir, 'basis/BASIS.md', read(runDir, 'basis/BASIS.md').replace('| SRC-1 | bp |', '| SRC-1 |  |'));
+  const blankCell = runGate(runDir, 'sources');
+  assert.equal(blankCell.ok, false);
+  assert.match(blankCell.errors.join('; '), /has no kind in ## Sources/);
+
+  writeBasis(runDir);
+  const badBasis = readJson(runDir, 'basis/basis.json');
+  badBasis.items[0].source_ref = 'nope';
+  write(runDir, 'basis/basis.json', `${JSON.stringify(badBasis, null, 2)}\n`);
+  const token = runGate(runDir, 'sources');
+  assert.equal(token.ok, false);
+  assert.match(token.errors.join('; '), /not a SRC-\* id/);
+
+  writeBasis(runDir);
+  write(runDir, 'basis/basis.json', '{');
+  const brokenBasis = runGate(runDir, 'sources');
+  assert.equal(brokenBasis.ok, true, 'the basis gate owns the JSON error; sources only resolves tokens');
+
+  const emptyDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-sources-')), 'missing');
+  const noState = runGate(emptyDir, 'sources');
+  assert.equal(noState.ok, false);
+  assert.match(noState.errors.join('; '), /state/);
+
+  writeBasis(runDir);
+  mutateState(runDir, (state) => { delete state.run_schema_version; });
+  const legacy = runGate(runDir, 'sources');
+  assert.equal(legacy.ok, true);
+  assert.equal(legacy.legacy, true);
+});

@@ -1,6 +1,6 @@
 # 45 — Cockpit copy (Chinese prose, English identifiers)
 
-> Read when changing user-facing copy or a `bizsim` dictionary.
+> Read when: changing user-facing copy or a `bizsim` dictionary.
 
 The cockpit is Chinese-first, English-selectable, and mixed by design: the
 prose is translated; the identifiers that audits, files, and searches depend on
@@ -60,3 +60,9 @@ stay in English. This page is the one owner of that boundary.
   asserts key parity plus `FINAL`, `D-ID`/`DEC`, and the Chinese prose examples.
 - A missing translation is a test failure when it breaks key parity; a
   deliberately English identifier is not.
+
+## See also
+
+- The cockpit surfaces: [40-cockpit](40-cockpit.md)
+- The locale default: [D42](../decisions.md)
+- The bundle tests: [cockpit-client.test.mjs](../../tests/contracts/cockpit-client.test.mjs)

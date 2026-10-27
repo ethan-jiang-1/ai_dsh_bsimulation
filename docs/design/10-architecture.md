@@ -83,6 +83,7 @@ our own, no second state authority.
 
 ## See also
 
+- The code map: [src/README](../../packages/bizsim-pack/src/README.md)
 - Phases and the state writer: [50-run-state](50-run-state.md)
 - Roles and the roster rule: [20-roles](20-roles.md)
 - The host contract: [host-boundary spec](../../openspec/specs/host-boundary/spec.md)

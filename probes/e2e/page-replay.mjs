@@ -1,0 +1,275 @@
+#!/usr/bin/env node
+/**
+ * Model-free page replay: open the real Web page, open an existing session from
+ * the sidebar, switch to its Decision view, and screenshot the rendered
+ * projection. It never types a prompt and never calls a model.
+ *
+ *   node probes/e2e/page-replay.mjs \
+ *     --workspace runs/cockpit-smoke \
+ *     --session "BIZSIM-E2E-OK test reply" \
+ *     --expect FINAL --out runtime/e2e/replay/page.png
+ *
+ * The session title is the sidebar label of a session log already in the dev
+ * home. This is a dev probe, not a gate: it needs a built Web client and Chrome.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import net from 'node:net';
+import { fileURLToPath } from 'node:url';
+import WebSocket from 'ws';
+import { workspaceArgError, workspaceChipError } from './preflight.mjs';
+
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const flag = (name, fallback) => {
+  const index = process.argv.indexOf(name);
+  return index >= 0 ? process.argv[index + 1] ?? fallback : fallback;
+};
+const has = (name) => process.argv.includes(name);
+
+const port = Number(flag('--port', '3167'));
+const cdpPort = Number(flag('--cdp-port', '9239'));
+const workspace = flag('--workspace', null);
+const sessionTitle = flag('--session', null);
+const expect = flag('--expect', 'FINAL');
+const timeoutMs = Number(flag('--timeout-ms', '60000'));
+const out = path.resolve(flag('--out', 'runtime/e2e/replay/page.png'));
+const profile = flag('--profile', 'bizsim');
+const dshBin = flag('--dsh-bin', null);
+const overlays = !has('--no-overlays');
+const explicitHome = flag('--dsh-home', null);
+const dshHome = explicitHome ? path.resolve(explicitHome) : path.join(ROOT, 'runtime/harness-home');
+const chromeProfile = path.resolve(flag('--chrome-profile', 'runtime/e2e/replay-chrome'));
+const chromeBin = flag('--chrome', process.env.CHROME_PATH ?? process.env.CHROME_BIN ?? (process.platform === 'darwin'
+  ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+  : process.platform === 'win32' ? 'chrome.exe' : 'google-chrome'));
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const log = (message) => process.stderr.write(`replay: ${message}\n`);
+
+function portFree(value) {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    server.once('error', () => resolve(false));
+    server.once('listening', () => server.close(() => resolve(true)));
+    server.listen(value, '127.0.0.1');
+  });
+}
+
+function spawnGroup(command, args, options) {
+  const child = spawn(command, args, { ...options, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  child.stdout.setEncoding('utf8');
+  child.stderr.setEncoding('utf8');
+  child.spawnError = null;
+  child.on('error', (error) => { child.spawnError = error; });
+  return child;
+}
+
+function stop(child) {
+  if (!child || child.killed) return;
+  try { process.kill(-child.pid, 'SIGTERM'); } catch { try { child.kill('SIGTERM'); } catch { /* gone */ } }
+  setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ } }, 1500).unref();
+}
+
+async function waitForServer(child) {
+  let output = '';
+  child.stdout.on('data', (chunk) => { output += chunk; });
+  child.stderr.on('data', (chunk) => { output += chunk; });
+  const deadline = Date.now() + 90000;
+  while (Date.now() < deadline) {
+    const match = output.match(/http:\/\/127\.0\.0\.1:(\d+)\/\?token=([A-Za-z0-9_-]+)/);
+    if (match) return match[0];
+    if (child.spawnError) throw new Error(`DSH server failed to start: ${child.spawnError.message}`);
+    if (child.exitCode !== null) throw new Error(`DSH server exited (${child.exitCode}): ${output.slice(-500)}`);
+    await sleep(400);
+  }
+  throw new Error(`DSH server printed no token URL: ${output.slice(-800)}`);
+}
+
+async function waitForCdp() {
+  const deadline = Date.now() + 30000;
+  while (Date.now() < deadline) {
+    if (chrome?.spawnError) throw new Error(`Chrome failed to start: ${chrome.spawnError.message}`);
+    try { if ((await fetch(`http://127.0.0.1:${cdpPort}/json/version`)).ok) return; } catch { /* not up */ }
+    await sleep(300);
+  }
+  throw new Error(`Chrome CDP did not answer on ${cdpPort}; install Chrome or pass --chrome`);
+}
+
+async function connect() {
+  const targets = await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json();
+  const page = targets.find((target) => target.type === 'page');
+  if (!page?.webSocketDebuggerUrl) throw new Error('no page target in Chrome');
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  const pending = new Map();
+  const exceptions = [];
+  let nextId = 0;
+  ws.on('message', (raw) => {
+    const message = JSON.parse(String(raw));
+    if (message.id && pending.has(message.id)) {
+      const entry = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) entry.reject(new Error(message.error.message));
+      else entry.resolve(message.result);
+    } else if (message.method === 'Runtime.exceptionThrown') {
+      exceptions.push(message.params.exceptionDetails?.exception?.description ?? message.params.exceptionDetails?.text ?? 'exception');
+    }
+  });
+  await new Promise((resolve, reject) => { ws.once('open', resolve); ws.once('error', reject); });
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++nextId;
+    pending.set(id, { resolve, reject });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+  const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.value;
+  return { ws, send, evaluate, exceptions };
+}
+
+const report = {
+  ok: false, mode: 'page-replay', startedAt: new Date().toISOString(), finishedAt: null,
+  dshHome, workspaceArg: workspace, sessionTitle, expected: expect, url: null,
+  workspace: null, workspaceSelection: null, sessionClicked: false, decisionClicked: false,
+  found: false, screenshot: null, error: null,
+};
+let server = null;
+let chrome = null;
+let conn = null;
+
+try {
+  if (!workspace) throw new Error('--workspace is required for a page replay');
+  if (!sessionTitle) throw new Error('--session is required (a sidebar session title substring)');
+  const workspaceError = workspaceArgError(workspace);
+  if (workspaceError) throw new Error(workspaceError);
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  if (!(await portFree(port))) throw new Error(`port ${port} is in use; pass --port <free port>`);
+  if (!(await portFree(cdpPort))) throw new Error(`CDP port ${cdpPort} is in use; pass --cdp-port <free port>`);
+
+  const args = ['--profile', profile, ...(overlays ? ['--patch', 'dev/overlays/dev-fullaccess.yml', '--patch', 'dev/overlays/dev-openrouter.yml'] : []), '--port', String(port), '--no-open'];
+  server = dshBin
+    ? spawnGroup(path.resolve(dshBin), args, { cwd: ROOT, env: { ...process.env, DSH_HOME: dshHome } })
+    : spawnGroup(process.execPath, ['--import', 'tsx/esm', 'vendor/dsh/apps/cli/src/bin.ts', ...args], { cwd: ROOT, env: { ...process.env, DSH_HOME: dshHome } });
+  const url = await waitForServer(server);
+  report.url = url.replace(/token=[^&]+/, 'token=***');
+
+  chrome = spawnGroup(chromeBin, [
+    '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-crash-reporter',
+    `--user-data-dir=${chromeProfile}`, `--remote-debugging-port=${cdpPort}`, 'about:blank',
+  ], { cwd: ROOT });
+  await waitForCdp();
+
+  const { ws, send, evaluate } = conn = await connect();
+  await send('Page.enable');
+  await send('Runtime.enable');
+  await send('Page.navigate', { url });
+  const started = Date.now();
+  let mounted = false;
+  while (Date.now() - started < 30000) {
+    mounted = await evaluate(`Boolean(document.querySelector('[contenteditable="true"][data-composer-input]'))`);
+    if (mounted) break;
+    await sleep(400);
+  }
+  if (!mounted) throw new Error('composer did not mount; is the Web client built?');
+  await evaluate(`(() => {
+    const button = [...document.querySelectorAll('button')].find((item) => /^(继续|Continue)$/.test((item.innerText || '').trim()));
+    if (button) button.click();
+    return true;
+  })()`);
+  await sleep(800);
+
+  const readChip = `(() => {
+    const titled = document.querySelector('[aria-label="Choose workspace"]');
+    if (titled) return titled.innerText.trim();
+    const button = [...document.querySelectorAll('button')].find((item) => /case-|runs/.test(item.innerText || ''));
+    return button ? button.innerText.trim() : null;
+  })()`;
+  report.workspace = await evaluate(readChip);
+  const chipError = workspaceChipError(workspace, report.workspace);
+  if (chipError) {
+    const expectedBase = path.basename(path.resolve(workspace));
+    const opened = await evaluate(`(() => {
+      const trigger = document.querySelector('[aria-label="Choose workspace"]');
+      if (!trigger) return false;
+      trigger.click();
+      return true;
+    })()`);
+    if (opened) await sleep(500);
+    const selection = opened ? await evaluate(`(() => {
+      const target = ${JSON.stringify(expectedBase)};
+      const nodes = [...document.querySelectorAll('[role="menuitem"], [role="menu"] button, button')];
+      const labels = [...new Set(nodes.map((node) => (node.innerText || '').trim()).filter(Boolean))];
+      const hit = nodes.find((node) => (node.innerText || '').trim() === target);
+      if (!hit) return { clicked: false, candidates: labels.slice(0, 30) };
+      hit.click();
+      return { clicked: true };
+    })()`) : { clicked: false, candidates: [] };
+    report.workspaceSelection = { attempted: true, clicked: Boolean(selection.clicked), candidates: selection.candidates ?? [] };
+    if (!selection.clicked) throw new Error(`${chipError}; the workspace picker did not list ${expectedBase}`);
+    await sleep(900);
+    report.workspace = await evaluate(readChip);
+    const after = workspaceChipError(workspace, report.workspace);
+    if (after) throw new Error(after);
+  }
+
+  // Open the sidebar and its session list. Clicking the session row restores
+  // its conversation and the Chat/Trajectory/Decision tabs without a model.
+  await evaluate(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.getAttribute('aria-label') === 'Search sessions'); if (b) b.click(); return true; })()`);
+  await sleep(1000);
+  const openedSession = await evaluate(`(() => {
+    const target = ${JSON.stringify(sessionTitle)};
+    const rows = [...document.querySelectorAll('[role="treeitem"]')];
+    const labels = rows.map((row) => (row.innerText || '').trim()).filter(Boolean).slice(0, 40);
+    const hit = rows.find((row) => (row.innerText || '').includes(target));
+    if (!hit) return { clicked: false, labels };
+    hit.click();
+    return { clicked: true };
+  })()`);
+  report.sessionClicked = Boolean(openedSession.clicked);
+  if (!openedSession.clicked) throw new Error(`session ${JSON.stringify(sessionTitle)} not found; sidebar labels: ${JSON.stringify(openedSession.labels)}`);
+  await sleep(1800);
+
+  const clicked = await evaluate(`(() => {
+    const nodes = [...document.querySelectorAll('button, [role="tab"], a')];
+    const hit = nodes.find((node) => /^(决策|Decision)$/.test((node.innerText || '').trim()));
+    if (!hit) return { clicked: false, labels: [...new Set(nodes.map((node) => (node.innerText || '').trim()).filter(Boolean))].slice(0, 40) };
+    hit.click();
+    return { clicked: true };
+  })()`);
+  report.decisionClicked = Boolean(clicked.clicked);
+  if (!clicked.clicked) throw new Error(`Decision tab not found; visible labels: ${JSON.stringify(clicked.labels)}`);
+
+  const deadline = Date.now() + timeoutMs;
+  let text = '';
+  while (Date.now() < deadline) {
+    await sleep(500);
+    text = (await evaluate('document.body.innerText')) ?? '';
+    if (text.includes(expect)) { report.found = true; break; }
+  }
+  if (!report.found) throw new Error(`page did not show ${JSON.stringify(expect)} within ${timeoutMs}ms: ${text.slice(0, 800)}`);
+
+  const shot = await send('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(out, Buffer.from(shot.data, 'base64'));
+  report.screenshot = path.relative(ROOT, out);
+  report.ok = true;
+  ws.close();
+} catch (error) {
+  report.error = error.message;
+  process.exitCode = 1;
+  if (conn?.ws?.readyState === WebSocket.OPEN) {
+    try {
+      const failed = out.replace(/(\.[^./]+)?$/, '.failed$1');
+      const shot = await conn.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(failed, Buffer.from(shot.data, 'base64'));
+      report.failureScreenshot = path.relative(ROOT, failed);
+    } catch { /* no page */ }
+  }
+} finally {
+  stop(chrome);
+  stop(server);
+}
+
+const reportPath = path.join(path.dirname(out), 'report.json');
+fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+report.finishedAt = new Date().toISOString();
+fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+if (report.error) process.stderr.write(`replay: ${report.error}\n`);

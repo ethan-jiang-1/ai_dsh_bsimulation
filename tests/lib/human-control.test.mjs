@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { basisDigest } from '../../packages/bizsim-pack/src/lib/digest.mjs';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
+import { checkReview } from '../../packages/bizsim-pack/src/lib/gates/review.mjs';
 import { bsim, initViaCli, seedReviewed, syncEvidenceHeaders, writeBasis, writeFrame } from '../helpers/run.mjs';
 
 function decisions(runDir) {
@@ -124,4 +126,33 @@ test('a Basis mutation after authorization blocks the reviewed advance', () => {
   const result = bsim(['advance', runDir, '--to', 'reviewed']);
   assert.equal(result.status, 2);
   assert.match(result.stderr, /authorize/);
+});
+
+test('the review gate reports a missing state, a legacy schema, and an unknown route', () => {
+  const empty = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-review-')), 'missing');
+  const noState = runGate(empty, 'review');
+  assert.equal(noState.ok, false);
+  assert.match(noState.errors.join('; '), /state/);
+
+  const legacyDir = initViaCli();
+  const legacyFile = path.join(legacyDir, 'state.json');
+  const legacy = JSON.parse(fs.readFileSync(legacyFile, 'utf8'));
+  delete legacy.run_schema_version;
+  fs.writeFileSync(legacyFile, `${JSON.stringify(legacy, null, 2)}\n`, 'utf8');
+  const legacyGate = runGate(legacyDir, 'review');
+  assert.equal(legacyGate.ok, true);
+  assert.equal(legacyGate.legacy, true);
+  assert.equal(checkReview(legacyDir).legacy, true, 'the gate itself returns the legacy skip');
+
+  const runDir = initViaCli();
+  const stateFile = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  state.phase = 'reviewed';
+  fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  assert.equal(bsim(['decide', runDir, '--type', 'review_route', '--option', 'finalize', '--owner', 'operator']).status, 0);
+  const file = path.join(runDir, 'decisions/DECISIONS.md');
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('| finalize |', '| bogus |'), 'utf8');
+  const unknown = runGate(runDir, 'review');
+  assert.equal(unknown.ok, false);
+  assert.match(unknown.errors.join('; '), /unknown review_route option bogus/);
 });

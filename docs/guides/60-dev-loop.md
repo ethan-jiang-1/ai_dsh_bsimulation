@@ -78,5 +78,6 @@ artifact names, writers, and which one is authority live in
 ## See also
 
 - Where facts live: [00-index](../00-index.md)
+- The code map: [src/README](../../packages/bizsim-pack/src/README.md)
 - The bridge procedure: [issues-to-openspec](../../_backlog/methods/issues-to-openspec.md)
 - Acceptance faces: [evaluation](../evaluation.md)

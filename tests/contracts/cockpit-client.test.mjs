@@ -43,19 +43,17 @@ test('the pack declares the client bundle and its package edges', () => {
   assert.ok(pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-workspace'));
 });
 
-test('the client bundle registers the sidebar tab and the Decision view', () => {
+function boot(active = 'zh') {
   const exported = loadBundle();
-  assert.deepEqual(exported.inject, ['slots', 'sessions', 'sidebarRightTabs', 'locale', 'workspaces']);
   const source = fs.readFileSync(BUNDLE, 'utf8');
-  assert.doesNotMatch(source, /Open full case|uiConversation|activate\(/, 'the sidebar must not promise a view selection it cannot perform');
   const types = [];
   const registrations = [];
   let dictionaries = null;
-  let active = 'zh';
+  let locale = active;
   const ctx = {
     effect: (fn) => fn(),
     locale: {
-      bind: () => (key) => (dictionaries && dictionaries[active] ? dictionaries[active][key] : key),
+      bind: () => (key) => (dictionaries && dictionaries[locale] ? dictionaries[locale][key] : key),
       register: (_namespace, registered) => { dictionaries = registered; return () => {}; },
     },
     sessions: {
@@ -76,37 +74,34 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
     },
   };
   exported.apply(ctx);
-  assert.equal(types.length, 3);
-  assert.equal(types[0].id, 'dsh-bizsim-pack');
-  assert.equal(types[0].kind, 'bizsim-cockpit');
-  assert.equal(types[0].title(''), 'BizSim', 'the product tab keeps the product name in zh');
-  assert.equal(types[0].guide[0].title(), 'BizSim Cockpit');
-  assert.equal(types[0].guide[0].description(), '决策简报');
-  assert.equal(types[1].id, 'dsh-bizsim-cases');
-  assert.equal(types[1].kind, 'bizsim-cases');
-  assert.equal(types[1].title(''), '案件', 'the Cases tab title must be localized in zh');
-  assert.equal(types[1].guide[0].title(), '案件', 'the Cases guide title must be localized in zh');
-  assert.equal(types[1].guide[0].description(), '选择案件');
-  assert.equal(types[2].id, 'dsh-bizsim-process');
-  assert.equal(types[2].kind, 'bizsim-process');
-  assert.equal(types[2].title(''), '过程');
-  assert.equal(types[2].guide[0].order, 42);
-  assert.equal(types[2].guide[0].title(), '推演过程');
-  assert.equal(types[2].guide[0].description(), '看这个结论怎么被生产出来');
-  assert.equal(dictionaries.zh['view.decision'], '决策');
-  assert.equal(dictionaries.en['view.decision'], 'Decision');
-  assert.deepEqual(Object.keys(dictionaries.zh).sort(), Object.keys(dictionaries.en).sort());
-  assert.equal(dictionaries.zh['brief.final'], 'FINAL');
-  assert.equal(dictionaries.zh['view.evidence'], '证据');
-  assert.equal(dictionaries.zh['view.recorded'], '已记录');
-  assert.equal(dictionaries.en['brief.final'], 'FINAL');
-  assert.equal(dictionaries.zh['cases.open'], '打开');
-  assert.equal(dictionaries.en['cases.open'], 'Open');
-  assert.equal(dictionaries.zh['cases.title'], '案件');
-  assert.equal(dictionaries.en['cases.title'], 'Cases');
-  assert.equal(dictionaries.zh['phase.intake'], '立项');
-  assert.equal(dictionaries.en['phase.intake'], 'Intake');
-  assert.deepEqual(registrations.map((entry) => entry.name), [
+  return {
+    exported,
+    source,
+    types,
+    registrations,
+    dictionaries: () => dictionaries,
+    type: (id) => types.find((entry) => entry.id === id),
+    registration: (name, key) => registrations.find((entry) => entry.name === name && (key === undefined || entry.key === key)),
+  };
+}
+
+test('the client registers three read-only sidebar tabs and their chips', () => {
+  const b = boot();
+  assert.deepEqual(b.exported.inject, ['slots', 'sessions', 'sidebarRightTabs', 'locale', 'workspaces']);
+  assert.equal(b.types.length, 3);
+  assert.deepEqual(b.types.map((entry) => entry.id), ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process']);
+  assert.deepEqual(b.types.map((entry) => entry.kind), ['bizsim-cockpit', 'bizsim-cases', 'bizsim-process']);
+  assert.equal(b.type('dsh-bizsim-pack').title(''), 'BizSim', 'the product tab keeps the product name in zh');
+  assert.equal(b.type('dsh-bizsim-pack').guide[0].title(), 'BizSim Cockpit');
+  assert.equal(b.type('dsh-bizsim-pack').guide[0].description(), '决策简报');
+  assert.equal(b.type('dsh-bizsim-cases').title(''), '案件', 'the Cases tab title must be localized in zh');
+  assert.equal(b.type('dsh-bizsim-cases').guide[0].title(), '案件', 'the Cases guide title must be localized in zh');
+  assert.equal(b.type('dsh-bizsim-cases').guide[0].description(), '选择案件');
+  assert.equal(b.type('dsh-bizsim-process').title(''), '过程');
+  assert.equal(b.type('dsh-bizsim-process').guide[0].order, 42);
+  assert.equal(b.type('dsh-bizsim-process').guide[0].title(), '推演过程');
+  assert.equal(b.type('dsh-bizsim-process').guide[0].description(), '看这个结论怎么被生产出来');
+  assert.deepEqual(b.registrations.map((entry) => entry.name), [
     'sidebar.brand.mark',
     'sidebar.brand.name',
     'sidebar.right.pane.tab',
@@ -117,34 +112,61 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
     'sidebar.right.pane.tab.title',
     'conversation.view',
   ]);
-  // npm release hosts register their official brand at priority 0; a same-priority
-  // registration is rejected as a duplicate single slot. Shadow it explicitly.
   assert.deepEqual(
-    registrations
-      .filter((entry) => entry.name === 'sidebar.brand.mark' || entry.name === 'sidebar.brand.name')
-      .map((entry) => entry.priority),
-    [-1, -1],
-  );
-  assert.deepEqual(
-    registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab').map((entry) => entry.key),
+    b.registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab').map((entry) => entry.key),
     ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process'],
   );
-  const chipTitles = registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab.title');
+  const chipTitles = b.registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab.title');
   assert.deepEqual(chipTitles.map((entry) => entry.key), ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process']);
   assert.equal(textOf(chipTitles[0].component()), 'BizSim');
   assert.equal(textOf(chipTitles[1].component()), '案件', 'the live chip title must be localized in zh');
   assert.equal(textOf(chipTitles[2].component()), '过程');
-  assert.doesNotMatch(source, /'BizSim Cases'/, 'the Cases title must come from the dictionary, not a literal');
-  assert.match(source, /t\('cases\.title'\)/);
-  assert.match(source, /t\('tab\.title'\)/);
-  assert.match(source, /t\('tab\.guide'\)/);
-  assert.match(source, /detail=process/);
-  const processHook = source.slice(source.indexOf('function useProcess'), source.indexOf('function useCases'));
-  assert.ok(processHook.length > 0, 'the bundle must keep a useProcess hook');
-  assert.doesNotMatch(processHook, /POLL_MS|setTimeout|schedule\(/, 'the process detail must not ride the 2s poll');
-  assert.match(source, /currentColor/);
-  assert.doesNotMatch(source, /document\.title/);
-  const view = registrations.find((entry) => entry.name === 'conversation.view');
+  assert.doesNotMatch(b.source, /'BizSim Cases'/, 'the Cases title must come from the dictionary, not a literal');
+  assert.match(b.source, /t\('cases\.title'\)/);
+  assert.match(b.source, /t\('tab\.title'\)/);
+  assert.match(b.source, /t\('tab\.guide'\)/);
+  assert.doesNotMatch(b.source, /ask_user_question|\bruns\//, 'the tab is read-only and never scans a runs root');
+});
+
+test('the cockpit tab is discoverable and carries the next HITL ask', () => {
+  const b = boot();
+  const guide = b.type('dsh-bizsim-pack').guide[0];
+  assert.equal(guide.title(), 'BizSim Cockpit');
+  assert.equal(guide.description(), '决策简报');
+  const ask = {
+    question: 'Which route?',
+    hitl: { type: 'review_route' },
+    options: [
+      { label: 'Finalize', protocol_option: 'finalize', consequence: 'Close the case' },
+      { label: 'Stop', protocol_option: 'stop', consequence: 'Stay reviewed' },
+      { label: 'Candidates', protocol_option: 'candidates', consequence: 'Add PEV-C' },
+      { label: 'Other', protocol_option: 'other', consequence: 'Not recommended' },
+    ],
+    recommended: 'finalize',
+    recorded: null,
+  };
+  const folded = b.exported.askOptions(ask, false, 3);
+  assert.equal(folded.total, 4);
+  assert.equal(folded.items.length, 3);
+  assert.equal(folded.hidden, 1);
+  assert.equal(folded.items[0].label, 'Finalize');
+  assert.equal(folded.items[0].consequence, 'Close the case');
+  assert.equal(folded.items[0].recommended, true);
+  assert.equal(folded.items[1].recommended, false);
+  const expanded = b.exported.askOptions({ ...ask, recorded: { option: 'stop' } }, true, 3);
+  assert.equal(expanded.items.length, 4);
+  assert.equal(expanded.hidden, 0);
+  assert.equal(expanded.items[1].recorded, true);
+  const empty = b.exported.askOptions({ options: [], recommended: null }, false, 3);
+  assert.equal(empty.recommended, null);
+  assert.equal(empty.items.length, 0);
+});
+
+test('the client registers one Decision view and its session-local injection', () => {
+  const b = boot();
+  const views = b.registrations.filter((entry) => entry.name === 'conversation.view');
+  assert.equal(views.length, 1);
+  const [view] = views;
   assert.equal(view.id, 'bizsim-decision');
   assert.equal(view.order, 20);
   assert.equal(view.locale, 'bizsim');
@@ -152,25 +174,53 @@ test('the client bundle registers the sidebar tab and the Decision view', () => 
   const injected = view.inject('session-1');
   assert.equal(injected.cwd, '/tmp/case');
   assert.equal(typeof injected.t, 'function');
+  assert.doesNotMatch(b.source, /Open full case|uiConversation|activate\(/, 'the sidebar must not promise a view selection it cannot perform');
+});
+
+test('the client identifies the pack in the sidebar without owning the document title', () => {
+  const b = boot();
+  const brands = b.registrations.filter((entry) => entry.name === 'sidebar.brand.mark' || entry.name === 'sidebar.brand.name');
+  assert.deepEqual(brands.map((entry) => entry.name), ['sidebar.brand.mark', 'sidebar.brand.name']);
+  assert.deepEqual(brands.map((entry) => entry.priority), [-1, -1], 'npm release hosts register their brand at priority 0; shadow it explicitly');
+  assert.equal(textOf(b.registration('sidebar.brand.name').component()), 'BizSim');
+  assert.match(b.source, /currentColor/);
+  assert.doesNotMatch(b.source, /document\.title/);
+});
+
+test('Chinese copy translates prose and keeps identifiers in English', () => {
+  const zh = boot('zh');
+  const en = boot('en');
+  const dictionaries = zh.dictionaries();
+  assert.deepEqual(Object.keys(dictionaries.zh).sort(), Object.keys(dictionaries.en).sort());
+  assert.equal(dictionaries.zh['view.decision'], '决策');
+  assert.equal(dictionaries.en['view.decision'], 'Decision');
+  assert.equal(dictionaries.zh['brief.final'], 'FINAL');
+  assert.equal(dictionaries.en['brief.final'], 'FINAL');
+  assert.equal(dictionaries.zh['view.evidence'], '证据');
+  assert.equal(dictionaries.zh['view.recorded'], '已记录');
+  assert.equal(dictionaries.zh['cases.open'], '打开');
+  assert.equal(dictionaries.en['cases.open'], 'Open');
   assert.equal(dictionaries.zh['cases.title'], '案件');
   assert.equal(dictionaries.en['cases.title'], 'Cases');
-  // The same registrations under en: the locale is a live function, not a literal.
-  types.length = 0;
-  registrations.length = 0;
-  active = 'en';
-  exported.apply(ctx);
-  assert.equal(types[1].title(''), 'Cases');
-  assert.equal(types[1].guide[0].title(), 'Cases');
-  assert.equal(types[0].title(''), 'BizSim');
-  assert.equal(types[0].guide[0].title(), 'BizSim Cockpit');
-  assert.equal(
-    textOf(registrations.find((entry) => entry.name === 'sidebar.right.pane.tab.title' && entry.key === 'dsh-bizsim-cases').component()),
-    'Cases',
-  );
-  assert.equal(
-    textOf(registrations.find((entry) => entry.name === 'sidebar.right.pane.tab.title' && entry.key === 'dsh-bizsim-process').component()),
-    'Process',
-  );
+  assert.equal(dictionaries.zh['phase.intake'], '立项');
+  assert.equal(dictionaries.en['phase.intake'], 'Intake');
+  assert.equal(zh.type('dsh-bizsim-cases').title(''), '案件');
+  assert.equal(en.type('dsh-bizsim-cases').title(''), 'Cases');
+  assert.equal(textOf(en.registration('sidebar.right.pane.tab.title', 'dsh-bizsim-cases').component()), 'Cases');
+  assert.equal(textOf(en.registration('sidebar.right.pane.tab.title', 'dsh-bizsim-process').component()), 'Process');
+});
+
+test('the process tab is read-only and does not poll', () => {
+  const b = boot();
+  const processTab = b.type('dsh-bizsim-process');
+  assert.equal(processTab.title(''), '过程');
+  assert.equal(processTab.guide[0].title(), '推演过程');
+  assert.match(b.source, /detail=process/);
+  const processHook = b.source.slice(b.source.indexOf('function useProcess'), b.source.indexOf('function useCases'));
+  assert.ok(processHook.length > 0, 'the bundle must keep a useProcess hook');
+  assert.doesNotMatch(processHook, /POLL_MS|setTimeout|schedule\(/, 'the process detail must not ride the 2s poll');
+  assert.doesNotMatch(b.source, /ask_user_question/, 'the client must not answer HITL');
+  assert.doesNotMatch(b.source, /\bruns\//, 'the client must not scan a runs root');
 });
 
 test('the cases page opens a lead session through the public services', async () => {
