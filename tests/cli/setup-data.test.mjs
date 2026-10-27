@@ -94,6 +94,17 @@ test('clean removes only deployment metadata and needs --yes', () => {
   assert.equal(fs.existsSync(path.join(session, 'session.v4.jsonl')), true);
 });
 
+test('clean refuses the global home and an invalid profile', () => {
+  const { root, dsh, home } = temp();
+  assert.equal(setup(root, dsh, home, path.join(root, 'cases')).status, 0);
+  const global = bsim(['clean', '--home', path.join(os.homedir(), '.dsh'), '--yes']);
+  assert.equal(global.status, 2);
+  assert.match(global.stderr, /global DSH home/);
+  const profile = bsim(['clean', '--home', home, '--profile', '../escape', '--yes']);
+  assert.equal(profile.status, 2);
+  assert.match(profile.stderr, /invalid profile name/);
+});
+
 test('two profiles keep two records and clean --profile removes one', () => {
   const { root, dsh, home, data } = temp();
   const dataTwo = path.join(root, 'cases-two');
