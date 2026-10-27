@@ -15,9 +15,10 @@ intent: Re-audit disclosure, layering, acceptance, context rot, test assets, and
 | 检查 | 结果 |
 |---|---|
 | `pnpm verify` | PASS，13 gates |
-| `pnpm test` / `pnpm test:coverage` | PASS，583/583；95.35 行 / 81.21 分支 / 95.59 函数 |
+| `pnpm test` / `pnpm test:coverage` | PASS，646/646；96.07 行 / 85.06 分支 / 96.11 函数（floor 85） |
+| `pnpm test:page` | PASS：真实 Chrome 渲染 client decision document；`runtime/e2e/dom/report.json` + PNG |
 | `pnpm openspec:check` | PASS（在 verify 内） |
-| `pnpm openspec:audit` | 70 archived，70 complete，0 incomplete |
+| `pnpm openspec:audit` | 75 archived，75 complete，0 incomplete |
 | `pnpm backlog:status` | 0 live cards，0 in-flight change |
 | `pnpm run release:smoke` | PASS：5 rows、shared、standalone 三段 |
 | `probes/e2e/page-replay.mjs`（v9 case） | **真的打开了页面并渲染 Decision brief**：`report.surface=document`，截图 `runtime/e2e/audit-20261028b/decision-v9.png` |
@@ -25,15 +26,27 @@ intent: Re-audit disclosure, layering, acceptance, context rot, test assets, and
 | `probes/e2e/session.mjs`（真实模型轮次） | PASS：页面出现 `BIZSIM-AUDIT-OK`，session cwd 精确匹配，1 turn / 0 tool error，3.0s |
 | `bsim trace runs/case-haitai-lead` | 1721 events、12 turns / 312 steps、7 tool errors；能定位 last tool error |
 
+## A− closeout（2026-10-28）
+
+三轮落地把两个 B+ 维度抬到 A−：
+
+| Phase | 交付 | 证据 |
+|---|---|---|
+| 1 | tests/lib 7 组；run helper 拆 bundle + barrel | 645 tests；archive 2026-10-28-test-tree-layering |
+| 2 | 测试类型矩阵；错误分支；branch floor 85 | 646 tests；96.07/85.06/96.11；archive 2026-10-28-test-coverage-uplift |
+| 3 | 真实 Chrome DOM gate；pnpm test:page；CI dom-smoke | report/PNG；archive 2026-10-28-real-dom-gate |
+| 4 | client section/export 守卫 | archive 2026-10-28-client-section-guard |
+
+最终六个维度均达到 A−；产品行为未变。
 ## 评分
 
 | # | 维度 | 等级 | 一句话结论 |
 |---|---|---|---|
 | 1 | 文档/代码的清晰度与渐进披露 | **A−** | 入口链、`Read when`、src/tests 地图、case 60 行预算都在；`run-protocol` 829 行由 15 号 map 承接，D75 决定不按行数拆 |
-| 2 | 代码与测试的结构层次 | **B+** | CLI→commands→lib→gates 干净、无环；10 个重复 helper 已收口，`brief` 已拆 3 个 seam；`tests/lib` 平铺与 `client.js` 仍是债务 |
+| 2 | 代码与测试的结构层次 | **A−** | CLI→commands→lib→gates 干净、无环；helpers 已拆；tests/lib 按 7 组分层；client.js 是预构建 bundle 但有 section/export 守卫 |
 | 3 | 文档-执行-验收整体结构 | **A−** | 权威链、L0–L4、122/122 spec-trace 都在；L1 依赖本机已构建 dist，是 fresh clone 的主要摩擦 |
 | 4 | 上下文腐化/偏移 | **A−** | 腐化是局部的、已修；真正的根因是“事实写进散文，守卫只抓短语” |
-| 5 | 测试资产的组织与覆盖 | **B+** | 583 个 keyless 测试、95/81/96；L1 真实浏览器 probe 有前置/表面守卫，keyless 无 DOM gate；`authorize` 92.86%、`brief-core` 87.20% |
+| 5 | 测试资产的组织与覆盖 | **A−** | 646 个 keyless 测试、96/85/96；六类测试矩阵；真实 Chrome DOM gate（`pnpm test:page` + CI `dom-smoke`）；错误分支与 floor 85 |
 | 6 | 反馈通路（日志/端到端/复现） | **A−** | 真页面 + 真模型轮次 + session log 对得上；本轮修掉 page replay 的假绿与 report 互相覆盖 |
 
 ## 发现与证据
@@ -55,7 +68,7 @@ skills 20–55 行；`src/README.md` 用 5 个入口 + 7 个 lib 组收口，`te
 - `openspec/specs/run-protocol/spec.md` 829 行、41 条 requirement，覆盖 state、
   decisions、PEV、case identity、trace、export、publish、archive、research、calc。
   spec-trace 能一行定位，但直接读 spec 的人要扫 829 行。本轮新增
-  [15-run-protocol-map](../../../docs/design/15-run-protocol-map.md)，41 条按 6 个 concern 分组，
+  [15-run-protocol-map](../../../../docs/design/15-run-protocol-map.md)，41 条按 6 个 concern 分组，
   并由测试守住 1:1；D75 决定按行为/owner 而不是行数拆，T-017 只是 trigger。
 
 ### 2. 代码与测试的分层
@@ -203,14 +216,16 @@ skills 20–55 行；`src/README.md` 用 5 个入口 + 7 个 lib 组收口，`te
    15-map 是当前阅读面。
 2. **L4 clean single-session rerun**。这是人的/真实模型的长流程，不是本轮能补的
    静态证据；README 已如实保留 Open。
+3. **P3a 完整 DSH 页面**。spike 被 onboarding/session cache 挡住；P3b 已提供真实
+   DOM document gate，P3a 保留为后续观察，不冒充已覆盖。
 
-## 已决定的边界（[D75](../../../docs/decisions.md)）
+## 已决定的边界（[D75](../../../../docs/decisions.md)）
 
 - **run-protocol**：保持一个 behavior/ownership capability，不按 829 行拆；15-map
   + 1:1 guard 是阅读与新鲜度面，T-017 只是 trigger。
-- **page evidence**：L1 是真实浏览器 probe，不是 keyless fake-DOM gate；缺
-  dist / dsh / chrome 在 spawn 前 fail-fast，报告和截图仍保留。引入 jsdom 类依赖
-  不是长期正确解。
+- **page evidence**：L1 是真实浏览器 probe，缺 dist/dsh/chrome 在 spawn 前 fail-fast；
+  P3b 用真实 Chrome + React 渲染 client decision document（`pnpm test:page`，CI
+  `dom-smoke`），不引入 jsdom。P3a 完整 DSH 页面仍待 onboarding/session fixture。
 - **为什么不是 trade-off**：这两个都是边界决定，不是“文档太大就拆”或“为了 CI
   绿就造 DOM”的折中；真正剩余的长期项是 L4 clean run（人/真实模型）。
 
@@ -219,14 +234,16 @@ skills 20–55 行；`src/README.md` 用 5 个入口 + 7 个 lib 组收口，`te
 - 本轮没有重跑 T-004 的 clean single-session L4；只观察了 L1 页面/模型轮次和
   既有的 T-004 证据。
 - 页面证据是本机 `runtime/` 下的 PNG + JSON；不跟踪，不替代 human review。
-- 583 个测试不能证明 brief 的 prose 质量；spec-trace 仍只校验 proof 名称存在，
+- 646 个测试不能证明 brief 的 prose 质量；spec-trace 仍只校验 proof 名称存在，
   不解析断言内容（CHARTER §4 的诚实 limit）。
 - 本轮修复的是“可观测的假绿/腐化”，不是全仓语义新鲜度的自动保证。
+- P3b 证明的是 client document/CSS 在真实 Chrome 中渲染，不是 DSH slot/host 的完整
+  页面；完整页面仍由 `page-replay` 人工探针负责。
 
 ## See also
 
-- 入口链：[AGENTS](../../../AGENTS.md)、[00-index](../../../docs/00-index.md)
-- 验收面：[evaluation](../../../docs/evaluation.md)、[spec-trace](../../../docs/spec-trace.md)
-- 反馈与 trace：[70-feedback-and-traces](../../../docs/design/70-feedback-and-traces.md)
-- 探针：[probes](../../../probes/README.md)
-- 上一轮：[2026-10-27 cleanup sweep](../../_archive/research/reviews/2026-10-27-six-dimension-cleanup-sweep.md)
+- 入口链：[AGENTS](../../../../AGENTS.md)、[00-index](../../../../docs/00-index.md)
+- 验收面：[evaluation](../../../../docs/evaluation.md)、[spec-trace](../../../../docs/spec-trace.md)
+- 反馈与 trace：[70-feedback-and-traces](../../../../docs/design/70-feedback-and-traces.md)
+- 探针：[probes](../../../../probes/README.md)
+- 上一轮：[2026-10-27 cleanup sweep](../2026-10-27-six-dimension-cleanup-sweep.md)
