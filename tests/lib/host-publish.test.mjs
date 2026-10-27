@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { apply } from '../../packages/bizsim-pack/src/index.js';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { readPresentReceipts } from '../../packages/bizsim-pack/src/lib/present-receipt.mjs';
+import { publishRun } from '../../packages/bizsim-pack/src/lib/publish.mjs';
+import { mutateState, readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { withHome } from '../helpers/run.mjs';
+import { BP } from '../helpers/paths.mjs';
+
+const SESSION = 'session-host-publish-0001';
+
+test('a simulated host present event produces the receipt that publish consumes', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-host-publish-'));
+  const runDir = path.join(root, 'case');
+  initRun({ runDir, bpPath: BP, runType: 'quick_review' });
+  fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n\nbody\n');
+  mutateState(runDir, (state) => {
+    state.phase = 'closed';
+    state.status = 'closed_unpublished';
+    state.session_id = SESSION;
+  });
+
+  let presentListener = null;
+  const ctx = {
+    on: (name, fn) => {
+      if (name === 'session/event') presentListener = fn;
+      return () => {};
+    },
+    inject: () => {},
+    get: () => null,
+  };
+  apply(ctx);
+  assert.equal(typeof presentListener, 'function', 'host half did not register session/event');
+  presentListener({ header: { id: SESSION } }, {
+    type: 'deliverables/presented',
+    seq: 12,
+    data: {
+      turn: 1,
+      callId: 'call-simulated',
+      files: [{ path: path.join(runDir, 'deliverables/FINAL.md') }],
+    },
+  });
+
+  const rows = readPresentReceipts(runDir);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].session_id, SESSION);
+  assert.equal(rows[0].path, 'deliverables/FINAL.md');
+
+  const state = withHome(undefined, () => publishRun(runDir));
+  assert.equal(state.status, 'accepted_working_view');
+  assert.match(fs.readFileSync(path.join(runDir, 'logs/checks.md'), 'utf8'), /FINAL presented: deliverables\/FINAL\.md \(receipt\)/);
+  assert.equal(readState(runDir).status, 'accepted_working_view');
+});

@@ -60,11 +60,16 @@ function dataRow(id, file, owner, deletion) {
 }
 
 function writableParent(dir) {
-  try {
-    fs.accessSync(fs.existsSync(dir) ? dir : path.dirname(dir), fs.constants.W_OK);
-    return true;
-  } catch {
-    return false;
+  let probe = fs.existsSync(dir) ? dir : path.dirname(dir);
+  for (;;) {
+    try {
+      fs.accessSync(probe, fs.constants.W_OK);
+      return true;
+    } catch {
+      const parent = path.dirname(probe);
+      if (parent === probe) return false;
+      probe = parent;
+    }
   }
 }
 

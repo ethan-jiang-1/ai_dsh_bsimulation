@@ -51,6 +51,13 @@ test('setup honors BSIM_CASES when --data is absent', () => {
   assert.equal(registry(home).profiles.bizsim.casesRoot, envData);
 });
 
+test('doctor accepts a missing default root when an ancestor is writable', () => {
+  const { dsh, home } = temp();
+  fs.mkdirSync(home, { recursive: true });
+  const result = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
+  assert.match(result.stdout, /PASS cases-root/);
+});
+
 test('doctor warns when the case root is inside the DSH home', () => {
   const { root, dsh, home } = temp();
   const inside = path.join(home, 'cases');
