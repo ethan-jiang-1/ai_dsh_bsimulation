@@ -149,6 +149,25 @@ test('a second profile does not inherit the first profile mode', () => {
   assert.equal(value.profiles.acme.profileMode, 'dedicated');
 });
 
+test('a schema-1 record for another profile is reported, not used', () => {
+  const { root, dsh, home, data } = temp();
+  assert.equal(setup(root, dsh, home, data).status, 0);
+  const file = path.join(home, 'bizsim/setup.json');
+  const value = registry(home);
+  fs.writeFileSync(file, `${JSON.stringify({ schema: 1, ...value.profiles.bizsim }, null, 2)}\n`);
+  const doctor = bsim(['doctor', '--home', home, '--profile', 'acme', '--dsh', dsh, '--no-port']);
+  assert.match(doctor.stdout, /WARN setup-record/);
+});
+
+test('list warns and falls back when the setup record is unreadable', () => {
+  const { root, dsh, home, data } = temp();
+  assert.equal(setup(root, dsh, home, data).status, 0);
+  fs.writeFileSync(path.join(home, 'bizsim/setup.json'), '{ not json\n');
+  const listed = bsim(['list'], { DSH_HOME: home, BSIM_CASES: '' });
+  assert.equal(listed.status, 0, listed.stderr);
+  assert.match(listed.stderr, /setup record .*unreadable/);
+});
+
 test('a schema-1 record is read and upgraded on the next setup', () => {
   const { root, dsh, home, data } = temp();
   assert.equal(setup(root, dsh, home, data).status, 0);

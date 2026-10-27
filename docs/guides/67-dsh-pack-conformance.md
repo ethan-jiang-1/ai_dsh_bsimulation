@@ -125,7 +125,7 @@ verify` includes `pack-install` (keyless); a real model turn is separate.
 
 ## 6. Publishing checklist
 
-- [ ] `pnpm verify` (13 gates) and `pnpm test` green.
+- [ ] `pnpm verify` (13 gates) and `pnpm test` green; `pnpm release:preflight --previous-ref <ref>` green on macOS/Linux.
 - [ ] `pnpm run release:smoke` green; `pnpm run release:upgrade-smoke -- --ref <previous-release-ref>` green; `pnpm export-dist` regenerates `_dist/` and only its manual is tracked.
 - [ ] `pnpm pack --dry-run` contains icon/locale/preset patches/client/HITL.
 - [ ] `bsim doctor --profile <p>` clean; one-of-two resolved.

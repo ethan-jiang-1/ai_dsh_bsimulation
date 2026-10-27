@@ -57,13 +57,21 @@ proves the code path, not model behavior; label it as such.
 |---|---|---|
 | Host `present` → `logs/present.jsonl` → `publish` | `tests/lib/host-publish.test.mjs` (real host `apply`, fake event bus) | a real model turn chose to call `present` |
 | 0.1.5 → current case | `pnpm run release:upgrade-smoke -- --ref 8b58cda` (real historical pack) | a user's live deployment/upgrade |
-| Windows paths | not simulated; needs a Windows CI/machine | anything on Windows |
+| Linux | `.github/workflows/release-canary.yml` (`ubuntu-latest`: `pnpm verify` + `pnpm test`) | not run on this macOS host; CI is the evidence |
+| Windows paths | optional `release:windows-canary` + non-blocking CI job | anything on Windows; not a release blocker |
 
 Run the historical upgrade with the previous release ref, not a version
 override, when the previous artifact is known:
 
 ```sh
 pnpm run release:upgrade-smoke -- --ref <previous-release-ref>
+```
+
+The whole preflight is one command; it refuses a dirty tree and fail-fasts:
+
+```sh
+pnpm release:preflight --previous-ref <previous-release-ref>
+# optional: --skip-coverage --with-windows --with-dist
 ```
 
 `upgrade-smoke` now asserts the old case fails closed before `accept-pack`,
@@ -74,9 +82,9 @@ fast mechanic check; it is not a historical compatibility claim.
 
 1. Pick the number (semver; the pack is the publish unit).
 2. Bump **both** `package.json` versions to the same string in one commit.
-3. Run `pnpm verify`, `pnpm test`, `pnpm test:coverage`, `pnpm run release:smoke`,
-   `pnpm run release:home-canary`, and
-   `pnpm run release:upgrade-smoke -- --ref <previous-release-ref>`.
+3. Run `pnpm release:preflight --previous-ref <previous-release-ref>`. The
+   optional Windows canary is non-blocking (`--with-windows`); Linux is the
+   `ubuntu-latest` CI job.
 4. Commit as `Release X.Y.Z`.
 5. Tag the release commit: `git tag -a X.Y.Z -m "BizSim on DSH X.Y.Z"`.
 6. **Before pushing**, verify the tag is an installable artifact, not just a

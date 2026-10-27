@@ -94,6 +94,18 @@ test('migrate-case accepts an existing empty target and preserves the source', (
   assert.equal(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), before);
 });
 
+test('migrate-case refuses a target inside the source and a source inside the target', () => {
+  const runDir = freshRun();
+  const nested = path.join(runDir, 'nested');
+  const inside = bsim(['migrate-case', runDir, nested]);
+  assert.equal(inside.status, 2);
+  assert.match(inside.stderr, /inside the source/);
+  const parent = path.dirname(runDir);
+  const contains = bsim(['migrate-case', runDir, parent]);
+  assert.equal(contains.status, 2);
+  assert.match(contains.stderr, /inside the target/);
+});
+
 test('migrate-case refuses a non-empty target and an unsupported source', () => {
   const runDir = freshRun();
   const target = path.join(path.dirname(runDir), 'case-nonempty');

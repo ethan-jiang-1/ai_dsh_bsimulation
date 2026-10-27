@@ -283,7 +283,7 @@ export function runDsh(invocation, args, options = {}) {
 
 export function dshVersion(invocation) {
   try {
-    return runDsh(invocation, ['--version'], { timeout: 30000 }).trim();
+    return runDsh(invocation, ['--version'], { timeout: 90000 }).trim();
   } catch (error) {
     return null;
   }
