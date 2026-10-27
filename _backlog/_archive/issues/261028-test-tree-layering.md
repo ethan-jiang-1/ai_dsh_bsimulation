@@ -1,6 +1,6 @@
 # Issue: 测试树与 helper 分层（A− Phase 1）
 
-> 立卡: 2026-10-28 | 状态: 已完备 | 类型: Task
+> 立卡: 2026-10-28 | 状态: 已结 | 类型: Task
 
 ## 问题与期望结果
 
@@ -44,3 +44,7 @@ proof 路径与测试地图。行为、测试数量和产品代码不变。
 - why_this_many: 测试树、helper 拆分和地图守卫共享同一验收和同一组测试；没有独立 capability/landing 边界。
 - not_split_because: 按文件或按目录拆会制造无独立验收的 change；一次迁移才能保持 proof 路径一致。
 - landing_order: `2026-10-28-test-tree-layering`
+
+## 落地关联
+
+- change: `2026-10-28-test-tree-layering` (archived 2026-10-28)
