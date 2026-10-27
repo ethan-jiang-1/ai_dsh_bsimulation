@@ -1,0 +1,66 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { bsim } from './env.mjs';
+
+/** A filled H0 frame; the negative tests write their own broken variants. */
+export function writeFrame(runDir) {
+  fs.writeFileSync(
+    path.join(runDir, 'frame/GOAL.md'),
+    [
+      '# GOAL — fixture',
+      '',
+      '## Objective',
+      '',
+      'Decide whether the plan holds.',
+      '',
+      '## Intended outcome',
+      '',
+      'A defensible go/no-go.',
+      '',
+      '## Success measures',
+      '',
+      '| id | measure | target | horizon | owner |',
+      '|---|---|---|---|---|',
+      '| SM-1 | gross margin | 0.4 | 12 months | founder |',
+      '',
+      '## Fixed constraints',
+      '',
+      '| id | constraint | source |',
+      '|---|---|---|',
+      '| FC-1 | budget | BP |',
+      '',
+      '## Decision preferences',
+      '',
+      '| id | preference | tradeoff |',
+      '|---|---|---|',
+      '| DP-1 | speed | cost |',
+      '',
+      '## Decision owner',
+      '',
+      'founder',
+      '',
+      '## Non-goals',
+      '',
+      '- hiring',
+      '',
+      '## Risk posture',
+      '',
+      'balanced',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  const runFile = path.join(runDir, 'RUN.md');
+  fs.writeFileSync(
+    runFile,
+    fs.readFileSync(runFile, 'utf8').replace('TBD in H0.', 'Should the plan hold?'),
+    'utf8',
+  );
+}
+
+/** A filled H0 frame plus a confirmed frame_run, for happy-path advances. */
+export function confirmFrame(runDir) {
+  writeFrame(runDir);
+  const result = bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']);
+  if (result.status !== 0) throw new Error(`frame_run: ${result.stderr}`);
+}

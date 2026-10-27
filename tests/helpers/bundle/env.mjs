@@ -1,0 +1,44 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
+import { ROOT, BP } from '../paths.mjs';
+
+export { ROOT, BP };
+export const CLI = path.join(ROOT, 'packages/bizsim-pack/scripts/bsim/cli.mjs');
+
+/** Fresh run bundle in a temp dir. The caller may leave it behind. */
+export function freshRun({ type = 'quick_review' } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-fixture-'));
+  const runDir = path.join(root, 'run');
+  initRun({ runDir, bpPath: BP, runType: type });
+  return runDir;
+}
+
+/** Run the product CLI; never throws, and keeps stderr on success too. */
+export function bsim(args, env = {}) {
+  const result = spawnSync(process.execPath, [CLI, ...args], {
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  return {
+    status: result.status ?? -1,
+    stdout: String(result.stdout ?? ''),
+    stderr: String(result.stderr ?? ''),
+  };
+}
+
+/** Swap DSH_HOME for one call; `undefined` unsets it. */
+export function withHome(home, fn) {
+  const previous = process.env.DSH_HOME;
+  if (home === undefined) delete process.env.DSH_HOME;
+  else process.env.DSH_HOME = home;
+  try {
+    return fn();
+  } finally {
+    if (previous === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = previous;
+  }
+}

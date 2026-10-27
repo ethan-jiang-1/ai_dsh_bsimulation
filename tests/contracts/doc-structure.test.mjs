@@ -106,13 +106,34 @@ test('the src map names every source module', () => {
   assert.deepEqual(missing, [], `modules missing from ${source}/README.md: ${missing.join(', ')}`);
 });
 
-/** The flat lib suite stays discoverable only if every file is on the map. */
+/** The grouped lib suite stays discoverable only if every file is on the map. */
 test('the tests/lib map names every suite', () => {
   const dir = 'tests/lib';
-  const files = fs.readdirSync(path.join(root, dir))
-    .filter((name) => name.endsWith('.test.mjs'))
-    .map((name) => name.replace(/\.test\.mjs$/, ''));
+  const files = [];
+  for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    for (const name of fs.readdirSync(path.join(root, dir, entry.name))) {
+      if (name.endsWith('.test.mjs')) files.push(name.replace(/\.test\.mjs$/, ''));
+    }
+  }
   const map = read(`${dir}/README.md`);
   const missing = files.filter((name) => !map.includes(`\`${name}\``));
   assert.deepEqual(missing, [], `suites missing from ${dir}/README.md: ${missing.join(', ')}`);
+});
+
+test('the tests/helpers map names every bundle module', () => {
+  const dir = 'tests/helpers/bundle';
+  const files = fs.readdirSync(path.join(root, dir)).filter((name) => name.endsWith('.mjs'));
+  const map = read('tests/helpers/README.md');
+  const missing = files.filter((name) => !map.includes(`bundle/${name}`));
+  assert.deepEqual(missing, [], `bundle modules missing from tests/helpers/README.md: ${missing.join(', ')}`);
+});
+
+test('tests/lib has no flat suites and only the declared concern groups', () => {
+  const dir = 'tests/lib';
+  const entries = fs.readdirSync(path.join(root, dir), { withFileTypes: true });
+  const flat = entries.filter((entry) => entry.isFile() && entry.name.endsWith('.test.mjs')).map((entry) => entry.name);
+  const groups = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+  assert.deepEqual(flat, [], `flat suites under ${dir}/: ${flat.join(', ')}`);
+  assert.deepEqual(groups, ['case', 'cockpit', 'core', 'evidence', 'gates', 'host', 'state']);
 });

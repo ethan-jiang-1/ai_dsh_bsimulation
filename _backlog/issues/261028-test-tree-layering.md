@@ -19,7 +19,7 @@ proof 路径与测试地图。行为、测试数量和产品代码不变。
 - `tests/helpers/run.mjs` 519 行，导出 run/basis/assessment/panel/PEV/candidate/final/frame 构造。
 - `docs/spec-trace.md` 的 proof 路径直接写 `tests/lib/<file>.test.mjs`。
 - `package.json` 的 test glob 是 `tests/lib/*.test.mjs`。
-- 当前 583 tests；spec-trace 1:1；verify 13 gates。
+- 当前 585 tests；spec-trace 1:1；verify 13 gates。
 
 ## 方案与取舍
 
@@ -35,7 +35,7 @@ proof 路径与测试地图。行为、测试数量和产品代码不变。
 - `tests/lib/` 下没有 `.test.mjs` 平铺；7 个目录覆盖全部 43 个 suite。
 - `tests/helpers/run.mjs` 只保留 re-export；每个 bundle 模块只承担一个 artifact family。
 - `docs/spec-trace.md` 的 43 条 lib proof 路径更新；`spec-trace` 1:1 通过。
-- `pnpm test` 仍为 583；`pnpm verify` 13 gates；无产品行为变化。
+- `pnpm test` 仍为 585；`pnpm verify` 13 gates；无产品行为变化。
 - layout/map 守卫在新增平铺文件或漏登记时变红。
 
 ## Change map

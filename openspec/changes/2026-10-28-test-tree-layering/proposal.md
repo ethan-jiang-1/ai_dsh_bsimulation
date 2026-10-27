@@ -36,7 +36,7 @@ code/test layering.
 - Owner files: `tests/lib/`, `tests/helpers/`, `tests/README.md`,
   `docs/spec-trace.md`, `package.json`.
 - Compatibility: none; all test names and 583 tests stay the same.
-- Acceptance: `pnpm verify` 13 gates; `pnpm test` 583; `spec-trace` 1:1;
+- Acceptance: `pnpm verify` 13 gates; `pnpm test` 585; `spec-trace` 1:1;
   layout/map guards green.
 
 ## Decomposition

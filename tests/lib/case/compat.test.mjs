@@ -1,0 +1,125 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { checkAgentPack } from '../../../packages/bizsim-pack/src/lib/gates/agent-pack.mjs';
+import { readState, mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { bsim, freshRun } from '../../helpers/run.mjs';
+
+const SESSION = 'session-compat-0001';
+
+function driftedRun() {
+  const runDir = freshRun();
+  mutateState(runDir, (state) => {
+    state.agent_pack.behaviorDigest = 'b'.repeat(64);
+  });
+  return runDir;
+}
+
+test('a same-schema drift is refused until accept-pack records the current identity', () => {
+  const runDir = driftedRun();
+  const gate = checkAgentPack(runDir);
+  assert.equal(gate.ok, false);
+  assert.match(gate.errors.join('; '), /accept-pack/);
+  const check = bsim(['check', runDir, '--gate', 'pack']);
+  assert.equal(check.status, 1);
+  const accepted = bsim(['accept-pack', runDir]);
+  assert.equal(accepted.status, 0, accepted.stderr);
+  const state = readState(runDir);
+  assert.match(state.pack_accept.digest, /^[a-f0-9]{64}$/);
+  assert.equal(state.pack_accept.behavior_digest, readState(runDir).pack_accept.behavior_digest);
+  const after = checkAgentPack(runDir);
+  assert.equal(after.ok, true);
+  assert.match(after.note, /accepted/);
+  assert.match(fs.readFileSync(path.join(runDir, 'logs/checks.md'), 'utf8'), /accept-pack/);
+});
+
+test('a schema outside the supported range fails closed', () => {
+  const runDir = freshRun();
+  mutateState(runDir, (state) => {
+    state.run_schema_version = 6;
+  });
+  const gate = checkAgentPack(runDir);
+  assert.equal(gate.ok, false);
+  assert.match(gate.errors.join('; '), /v7\.\.v10/);
+  const advance = bsim(['advance', runDir, '--to', 'framed']);
+  assert.equal(advance.status, 2);
+  assert.match(advance.stderr, /v7\.\.v10/);
+});
+
+test('accept-pack is a no-op error when the pack already matches or is accepted', () => {
+  const runDir = freshRun();
+  const match = bsim(['accept-pack', runDir]);
+  assert.equal(match.status, 2);
+  assert.match(match.stderr, /already matches/);
+  mutateState(runDir, (state) => {
+    state.agent_pack.behaviorDigest = 'c'.repeat(64);
+  });
+  assert.equal(bsim(['accept-pack', runDir]).status, 0);
+  const second = bsim(['accept-pack', runDir]);
+  assert.equal(second.status, 2);
+  assert.match(second.stderr, /already accepted/);
+});
+
+test('migrate-case copies forward and never rewrites the source', () => {
+  const runDir = freshRun();
+  mutateState(runDir, (state) => {
+    state.session_id = SESSION;
+  });
+  const before = fs.readFileSync(path.join(runDir, 'state.json'), 'utf8');
+  const target = path.join(path.dirname(runDir), 'case-migrated');
+  const result = bsim(['migrate-case', runDir, target]);
+  assert.equal(result.status, 0, result.stderr);
+  const state = readState(target);
+  assert.equal(state.run_id, 'case-migrated');
+  assert.equal(state.session_id, null);
+  assert.equal(state.migrated_from.run_id, 'run');
+  assert.equal(state.migrated_from.session_id, SESSION);
+  assert.equal(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), before);
+  assert.match(fs.readFileSync(path.join(target, 'RUN_RECORD.md'), 'utf8'), /agent_pack_behavior_digest/);
+  assert.match(fs.readFileSync(path.join(target, 'logs/checks.md'), 'utf8'), /migrate/);
+  const record = bsim(['check', target, '--gate', 'record']);
+  assert.equal(record.status, 0, record.stdout + record.stderr);
+});
+
+test('migrate-case accepts an existing empty target and preserves the source', () => {
+  const runDir = freshRun();
+  const target = path.join(path.dirname(runDir), 'case-empty');
+  fs.mkdirSync(target);
+  const before = fs.readFileSync(path.join(runDir, 'state.json'), 'utf8');
+  const result = bsim(['migrate-case', runDir, target]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(readState(target).run_id, 'case-empty');
+  assert.equal(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), before);
+});
+
+test('migrate-case refuses a target inside the source and a source inside the target', () => {
+  const runDir = freshRun();
+  const nested = path.join(runDir, 'nested');
+  const inside = bsim(['migrate-case', runDir, nested]);
+  assert.equal(inside.status, 2);
+  assert.match(inside.stderr, /inside the source/);
+  const parent = path.dirname(runDir);
+  const contains = bsim(['migrate-case', runDir, parent]);
+  assert.equal(contains.status, 2);
+  assert.match(contains.stderr, /inside the target/);
+});
+
+test('migrate-case refuses a non-empty target and an unsupported source', () => {
+  const runDir = freshRun();
+  const target = path.join(path.dirname(runDir), 'case-nonempty');
+  fs.mkdirSync(target, { recursive: true });
+  fs.writeFileSync(path.join(target, 'keep.txt'), 'x');
+  const blocked = bsim(['migrate-case', runDir, target]);
+  assert.equal(blocked.status, 2);
+  assert.match(blocked.stderr, /not empty/);
+  assert.equal(fs.readFileSync(path.join(target, 'keep.txt'), 'utf8'), 'x');
+
+  mutateState(runDir, (state) => {
+    state.run_schema_version = 6;
+  });
+  const unsupported = bsim(['migrate-case', runDir, path.join(path.dirname(runDir), 'case-unsupported')]);
+  assert.equal(unsupported.status, 2);
+  assert.match(unsupported.stderr, /supported range/);
+});

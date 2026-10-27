@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { webEgressDecision } from '../../../packages/bizsim-pack/src/hitl/egress.mjs';
+import { freshRun, writeBasis } from '../../helpers/run.mjs';
+
+const URL_A = 'https://example.test/a';
+const URL_B = 'https://example.test/b';
+
+function writePlan(runDir, status = 'approved') {
+  fs.mkdirSync(path.join(runDir, 'research'), { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'research/plan.json'), `${JSON.stringify({
+    schema: 1,
+    plan_id: 'RP-1',
+    gap_basis_refs: ['B-001'],
+    purpose: 'resolve a gap',
+    urls: [{ url: URL_A, purpose: 'fact' }],
+    limits: { max_requests: 1 },
+    output_handling: 'metadata only',
+    status,
+    approved_by: status === 'approved' ? 'DEC-001' : null,
+    approved_at: status === 'approved' ? '2026-10-23T00:00:00.000Z' : null,
+  }, null, 2)}\n`, 'utf8');
+}
+
+test('a v2+ run without an approved plan denies fetch and search', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+  assert.match(webEgressDecision(runDir, 'web_fetch', { url: URL_A })?.reason, /no approved research plan|not approved/);
+  assert.match(webEgressDecision(runDir, 'web_search', { queries: ['x'] })?.reason, /fetch-only/);
+  assert.equal(webEgressDecision(runDir, 'read_file', {}), null);
+});
+
+test('only an exact approved URL is allowed before H1', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+  writePlan(runDir);
+  assert.equal(webEgressDecision(runDir, 'web_fetch', { url: URL_A }), null);
+  assert.match(webEgressDecision(runDir, 'web_fetch', { url: URL_B })?.reason, /not in the approved/);
+
+  const stateFile = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  state.phase = 'reviewed';
+  fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  assert.match(webEgressDecision(runDir, 'web_fetch', { url: URL_A })?.reason, /frozen/);
+});
+
+test('an unapproved plan denies fetch', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+  writePlan(runDir, 'draft');
+  assert.match(webEgressDecision(runDir, 'web_fetch', { url: URL_A })?.reason, /not approved/);
+});
+
+test('a restricted source denies web even with a plan', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+  writePlan(runDir);
+  const file = path.join(runDir, 'basis/sources.json');
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  data.sources.push({
+    source_id: 'SRC-2',
+    kind: 'local_file',
+    locator: 'private/finance.xlsx',
+    owner: 'lead',
+    sha256: 'not_available',
+    readiness: 'evidence_ready',
+    sensitivity: 'restricted',
+    note: 'internal only',
+  });
+  fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  assert.match(webEgressDecision(runDir, 'web_fetch', { url: URL_A })?.reason, /restricted/);
+});
+
+test('a legacy run delegates', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  const file = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  delete state.run_schema_version;
+  delete state.created_with;
+  fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  assert.equal(webEgressDecision(runDir, 'web_fetch', { url: URL_A }), null);
+});

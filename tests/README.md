@@ -5,7 +5,7 @@ child process with a temp run bundle.
 
 | Dir | Role |
 |---|---|
-| `lib/` | pure state/run/check logic |
+| `lib/` | grouped state/run/check logic (`state/`, `gates/`, `evidence/`, `case/`, `host/`, `cockpit/`, `core/`) |
 | `contracts/` | product contracts: specs, docs↔code tables, module surfaces, authority text |
 | `checks/` | the dev gates and audits themselves (`checks/` infra) |
 | `cli/` | end-to-end `bsim` sequences (including init → closed); `surface.test.mjs` holds one test per command or flag |
@@ -19,12 +19,12 @@ set of files, not a mandate to read every test.
 
 | Concern | Start here |
 |---|---|
-| run state, phases, decisions | `lib/state.test.mjs`, `lib/run.test.mjs`, `lib/human-control.test.mjs`, `lib/phase-graph.test.mjs` |
-| gates and artifact shape | `lib/gates.test.mjs`, `lib/artifact-gates.test.mjs`, `lib/brief.test.mjs`, `lib/candidate-plan.test.mjs` |
-| Basis, sources, scenarios, research | `lib/sources.test.mjs`, `lib/scenario.test.mjs`, `lib/calc.test.mjs`, `lib/research.test.mjs`, `lib/egress.test.mjs` |
-| case identity, portability, export | `lib/pack-id.test.mjs`, `lib/compat.test.mjs`, `lib/portability.test.mjs`, `lib/case-tar.test.mjs`, `cli/export.test.mjs` |
-| trace and session log | `lib/trace.test.mjs`, `lib/trace-run.test.mjs`, `lib/session-log.test.mjs`, `lib/session-adapter.test.mjs` |
-| cockpit | `lib/cockpit.test.mjs`, `lib/cockpit-process.test.mjs`, `contracts/cockpit-*.test.mjs` |
+| run state, phases, decisions | `lib/state/` |
+| gates and artifact shape | `lib/gates/` |
+| Basis, sources, scenarios, research | `lib/gates/sources.test.mjs`, `lib/gates/scenario.test.mjs`, `lib/core/calc.test.mjs`, `lib/evidence/research.test.mjs`, `lib/evidence/egress.test.mjs` |
+| case identity, portability, export | `lib/case/`, `cli/export.test.mjs` |
+| trace and session log | `lib/evidence/` |
+| cockpit | `lib/cockpit/`, `contracts/cockpit-*.test.mjs` |
 | CLI surface and lifecycle | `cli/surface.test.mjs`, `cli/lifecycle.test.mjs`, `cli/runs.test.mjs` |
 | setup, doctor, clean | `cli/setup.test.mjs`, `cli/setup-data.test.mjs`, `installation/setup-doctor-boundaries.test.mjs` |
 | dev gates and audits | `checks/*.test.mjs` |
@@ -41,7 +41,7 @@ pnpm test:coverage   # same suite with a floor: 90% lines, 75% branches, 90% fun
 Every file resolves fixtures from `tests/helpers/paths.mjs`, never from
 `process.cwd()`. A new suite must keep that property.
 
-The per-file map for the flat `lib/` suite: [tests/lib/README.md](lib/README.md).
+The per-group map for `lib/`: [tests/lib/README.md](lib/README.md).
 
 Which test proves which requirement: [docs/spec-trace.md](../docs/spec-trace.md)
 (kept 1:1 with `openspec/specs/` by `contracts/spec-trace.test.mjs`). A real

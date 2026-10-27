@@ -1,0 +1,137 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { readEvents, readSessionText, sessionTimeline, summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
+
+const events = [
+  { type: 'session', agentPreset: 'lead' },
+  { type: 'system/message', data: { message: { content: [{ type: 'text', text: '你是 BizSim 的推演主编（Lead）。' }] } } },
+  { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'spawn_teammate' }] } } },
+  { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'OK' }] } } },
+  { type: 'turn/end' },
+];
+const body = `${events.map((event) => JSON.stringify(event)).join('\n')}\n`;
+
+function tempFile(name) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-session-'));
+  return path.join(dir, name);
+}
+
+test('reads a multi-frame zstd session log', () => {
+  const file = tempFile('session.v4.jsonl.zstd');
+  const first = zlib.zstdCompressSync(Buffer.from(body.slice(0, 40)));
+  const second = zlib.zstdCompressSync(Buffer.from(body.slice(40)));
+  fs.writeFileSync(file, Buffer.concat([first, second]));
+
+  assert.equal(readSessionText(file), body);
+  assert.equal(readEvents(file).length, events.length);
+
+  const summary = summarizeSessionLog(file);
+  assert.equal(summary.agentPreset, 'lead');
+  assert.equal(summary.turnEnded, true);
+  assert.match(summary.systemText, /BizSim|推演主编/);
+  assert.equal(summary.assistantText.trim(), 'OK');
+});
+
+test('rejects a zstd file with bad framing', () => {
+  const file = tempFile('bad.zstd');
+  fs.writeFileSync(file, Buffer.from('not a zstd frame at all'));
+  assert.throws(() => readSessionText(file), /bad zstd framing/);
+});
+
+test('summarizes execution symptoms and reports skipped lines', () => {
+  const file = tempFile('session.v4.jsonl');
+  const noisy = [
+    { type: 'session', agentPreset: 'lead', cwd: '/tmp/run' },
+    { type: 'turn/start' },
+    { type: 'tool/result', data: { message: { isError: true } } },
+    { type: 'tool/result', data: { message: { isError: false } } },
+    { type: 'llm/retry' },
+    { type: 'permission/preset' },
+    { type: 'turn/end' },
+    { type: 'turn/end' },
+  ];
+  fs.writeFileSync(file, `${noisy.map((event) => JSON.stringify(event)).join('\n')}\n{not json\n`, 'utf8');
+
+  const summary = summarizeSessionLog(file);
+  assert.equal(summary.skippedLines, 1);
+  assert.equal(summary.counts.toolErrors, 1);
+  assert.equal(summary.counts.retries, 1);
+  assert.equal(summary.counts.permissions, 1);
+  assert.equal(summary.counts.turns, 2);
+  assert.equal(summary.cwd, '/tmp/run');
+});
+
+test('summaries keep the last assistant text and the last tool error', () => {
+  const file = tempFile('session.v4.jsonl');
+  const events = [
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'first' }] } } },
+    { type: 'tool/result', data: { message: { isError: true, content: [{ type: 'text', text: 'file not found: x.md' }] } } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'second' }] } } },
+  ];
+  fs.writeFileSync(file, `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+  const summary = summarizeSessionLog(file);
+  assert.equal(summary.lastAssistant, 'second');
+  assert.match(summary.lastError, /file not found/);
+  assert.equal(summary.counts.toolErrors, 1);
+});
+
+test('sessionTimeline keeps the symptom rows and tags tool errors', () => {
+  const file = tempFile('session.v4.jsonl');
+  const events = [
+    { type: 'session', cwd: '/tmp/run' },
+    { type: 'turn/start' },
+    { type: 'tool/call', data: { message: { name: 'read_file' } } },
+    { type: 'tool/result', data: { message: { isError: true, content: [{ type: 'text', text: 'no such file' }] } } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'Giving up.' }] } } },
+    { type: 'turn/end' },
+    { type: 'step/start' },
+  ];
+  fs.writeFileSync(file, `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+  const rows = sessionTimeline(file);
+  assert.deepEqual(rows.map((row) => row.type), ['session', 'turn/start', 'tool/call', 'tool/result', 'assistant/message', 'turn/end']);
+  assert.match(rows.find((row) => row.type === 'tool/result').detail, /^ERROR no such file/);
+  assert.match(rows.find((row) => row.type === 'tool/call').detail, /read_file/);
+});
+
+test('sessionTimeline includes prompts, tool arguments, and present records', () => {
+  const file = tempFile('session.v4.jsonl');
+  const events = [
+    { type: 'user/message', data: { message: { content: [{ type: 'text', text: 'answer A' }] } } },
+    { type: 'tool/call', data: { message: { name: 'read_file', input: { path: 'basis/BASIS.md' } } } },
+    { type: 'deliverables/presented', data: { files: [{ path: '/run/deliverables/FINAL.md' }] } },
+    { type: 'turn/failed' },
+  ];
+  fs.writeFileSync(file, `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+  const rows = sessionTimeline(file);
+  assert.ok(rows.some((row) => row.type === 'user/message' && /answer A/.test(row.detail)));
+  assert.ok(rows.some((row) => row.type === 'tool/call' && /basis\/BASIS\.md/.test(row.detail)));
+  assert.ok(rows.some((row) => row.type === 'deliverables/presented' && /FINAL\.md/.test(row.detail)));
+  const summary = summarizeSessionLog(file);
+  assert.equal(summary.lastTurnOutcome, 'failed');
+  assert.equal(summary.turnEnded, false);
+});
+
+test('a reasoning block is not mistaken for the visible assistant answer', () => {
+  const file = tempFile('session.v4.jsonl');
+  const events = [
+    {
+      type: 'assistant/message',
+      data: {
+        message: {
+          content: [
+            { type: 'reasoning', text: 'The user asked for a token; I should answer exactly.' },
+            { type: 'text', text: 'BIZSIM-VISIBLE-OK' },
+          ],
+        },
+      },
+    },
+  ];
+  fs.writeFileSync(file, `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+  const summary = summarizeSessionLog(file);
+  assert.equal(summary.lastAssistant, 'BIZSIM-VISIBLE-OK');
+  assert.equal(summary.assistantText, 'BIZSIM-VISIBLE-OK');
+});
