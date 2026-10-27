@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { archiveCase, purgeCase, restoreCase } from '../../../packages/bizsim-pack/src/lib/case-archive.mjs';
+import { freshRun } from '../../helpers/run.mjs';
+
+function caseDir() {
+  const runDir = freshRun();
+  fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n\nbody\n');
+  return runDir;
+}
+
+test('archive refuses no-yes, a missing path, a file, a lock, and a double archive', () => {
+  const runDir = caseDir();
+  assert.throws(() => archiveCase(runDir), /--yes/);
+  assert.throws(() => archiveCase(path.join(path.dirname(runDir), 'missing'), { yes: true }), /not found/);
+  const file = path.join(path.dirname(runDir), 'not-a-case');
+  fs.writeFileSync(file, 'x');
+  assert.throws(() => archiveCase(file, { yes: true }), /not found/);
+  fs.writeFileSync(path.join(runDir, '.bsim.lock'), 'x');
+  assert.throws(() => archiveCase(runDir, { yes: true }), /locked/);
+  fs.rmSync(path.join(runDir, '.bsim.lock'));
+  const archived = archiveCase(runDir, { yes: true });
+  assert.equal(fs.existsSync(runDir), false);
+  assert.equal(fs.existsSync(archived.to), true);
+  assert.equal(fs.existsSync(archived.sidecar), true);
+  assert.throws(() => archiveCase(archived.to, { yes: true }), /already archived/);
+});
+
+test('restore refuses missing, non-archived, bad sidecar, file target, and non-empty target', () => {
+  const runDir = caseDir();
+  assert.throws(() => restoreCase(runDir), /not an archived case/);
+  assert.throws(() => restoreCase(path.join(path.dirname(runDir), 'missing')), /not found/);
+
+  const archived = archiveCase(runDir, { yes: true });
+  fs.writeFileSync(archived.sidecar, '{bad json');
+  assert.throws(() => restoreCase(archived.to), /invalid archive sidecar/);
+
+  const root = path.dirname(path.dirname(archived.to));
+  fs.writeFileSync(archived.sidecar, JSON.stringify({ original_basename: 'run' }));
+  fs.writeFileSync(path.join(root, 'run'), 'x');
+  assert.throws(() => restoreCase(archived.to), /not a directory/);
+  fs.rmSync(path.join(root, 'run'));
+
+  fs.mkdirSync(path.join(root, 'run'));
+  fs.writeFileSync(path.join(root, 'run', 'keep'), 'x');
+  assert.throws(() => restoreCase(archived.to), /not empty/);
+  fs.rmSync(path.join(root, 'run'), { recursive: true });
+
+  fs.writeFileSync(archived.sidecar, JSON.stringify({ original_basename: 'run' }));
+  const restored = restoreCase(archived.to);
+  assert.equal(restored.to, path.join(root, 'run'));
+  assert.equal(fs.existsSync(path.join(restored.to, 'state.json')), true);
+});
+
+test('restore falls back to the sidecar basename and an empty --to target', () => {
+  const runDir = caseDir();
+  const archived = archiveCase(runDir, { yes: true });
+  fs.rmSync(archived.sidecar, { force: true });
+  const root = path.dirname(path.dirname(archived.to));
+  const target = path.join(root, 'case-restored');
+  fs.mkdirSync(target);
+  const restored = restoreCase(archived.to, { to: target });
+  assert.equal(restored.to, target);
+  assert.equal(fs.existsSync(restored.to), true);
+});
+
+test('purge refuses no-yes, no-id, non-archived, and a wrong id; then writes the audit', () => {
+  const runDir = caseDir();
+  assert.throws(() => purgeCase(runDir, { id: 'run' }), /--yes/);
+  assert.throws(() => purgeCase(runDir, { id: '', yes: true }), /--id/);
+  assert.throws(() => purgeCase(runDir, { id: 'run', yes: true }), /non-archived/);
+  assert.throws(() => purgeCase(path.join(path.dirname(runDir), 'missing'), { id: 'run', yes: true }), /not found/);
+
+  const archived = archiveCase(runDir, { yes: true });
+  assert.throws(() => purgeCase(archived.to, { id: 'other', yes: true }), /mismatch/);
+  const purged = purgeCase(archived.to, { id: archived.runId, yes: true });
+  assert.equal(purged.runId, 'run');
+  assert.equal(fs.existsSync(archived.to), false);
+  assert.equal(fs.existsSync(archived.sidecar), false);
+  const audit = path.join(path.dirname(archived.to), '_audit.jsonl');
+  assert.match(fs.readFileSync(audit, 'utf8'), /"run_id":"run"/);
+});

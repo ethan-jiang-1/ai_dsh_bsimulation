@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { readEvents, readSessionText, sessionTimeline, summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { readEvents, readSessionHeader, readSessionText, sessionTimeline, summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
 
 const events = [
   { type: 'session', agentPreset: 'lead' },
@@ -134,4 +134,33 @@ test('a reasoning block is not mistaken for the visible assistant answer', () =>
   const summary = summarizeSessionLog(file);
   assert.equal(summary.lastAssistant, 'BIZSIM-VISIBLE-OK');
   assert.equal(summary.assistantText, 'BIZSIM-VISIBLE-OK');
+});
+
+test('readSessionHeader skips junk and returns null without a session row', () => {
+  const file = tempFile('session.v4.jsonl');
+  fs.writeFileSync(file, 'not json\n{"type":"turn/start"}\n{"type":"session","agentPreset":"lead"}\n');
+  assert.equal(readSessionHeader(file).agentPreset, 'lead');
+
+  fs.writeFileSync(file, '{"type":"turn/start"}\n');
+  assert.equal(readSessionHeader(file), null);
+
+  const bad = tempFile('session.v4.jsonl.zstd');
+  fs.writeFileSync(bad, 'not zstd');
+  assert.throws(() => readSessionHeader(bad), /bad zstd framing/);
+});
+
+test('summary walks nested content shapes and an aborted turn', () => {
+  const file = tempFile('session.v4.jsonl');
+  const events = [
+    { type: 'assistant/message', data: { message: { content: { text: 'object text' } } } },
+    { type: 'assistant/message', data: { message: { content: { content: [{ type: 'text', text: 'nested text' }] } } } },
+    { type: 'assistant/message', data: { message: { message: 'message text' } } },
+    { type: 'assistant/message', data: { message: { content: [{ type: 'reasoning', text: 'only reasoning' }] } } },
+    { type: 'turn/aborted' },
+  ];
+  fs.writeFileSync(file, `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+  const summary = summarizeSessionLog(file);
+  assert.equal(summary.lastAssistant, 'only reasoning');
+  assert.equal(summary.lastTurnOutcome, 'aborted');
+  assert.equal(summary.counts.aborted, 1);
 });

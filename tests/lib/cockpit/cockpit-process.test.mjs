@@ -210,3 +210,73 @@ test('the base projection is unchanged by the detail helper', () => {
   const data = buildProjection(runDir);
   assert.deepEqual(Object.keys(data.process).sort(), ['conditions', 'gates', 'level', 'refusals', 'steps']);
 });
+
+test('the process document reports unreadable and oversized evidence instead of throwing', () => {
+  const unreadable = freshRun();
+  fs.rmSync(path.join(unreadable, 'logs/checks.md'), { recursive: true, force: true });
+  fs.mkdirSync(path.join(unreadable, 'logs/checks.md'), { recursive: true });
+  fs.rmSync(path.join(unreadable, 'panel/verdicts'), { recursive: true, force: true });
+  fs.writeFileSync(path.join(unreadable, 'panel/verdicts'), 'x');
+  fs.rmSync(path.join(unreadable, 'pev/a'), { recursive: true, force: true });
+  fs.writeFileSync(path.join(unreadable, 'pev/a'), 'x');
+  const broken = buildProcessDetail(unreadable, stateOf(unreadable));
+  assert.match(broken.errors.join('; '), /checks\.md/);
+  assert.match(broken.errors.join('; '), /panel\/verdicts/);
+  assert.match(broken.errors.join('; '), /pev\/a/);
+
+  const oversized = freshRun();
+  fs.rmSync(path.join(oversized, 'logs/checks.md'), { recursive: true, force: true });
+  fs.mkdirSync(path.join(oversized, 'logs'), { recursive: true });
+  fs.writeFileSync(path.join(oversized, 'logs/checks.md'), 'x'.repeat(1024 * 1024 + 1));
+  const large = buildProcessDetail(oversized, stateOf(oversized));
+  assert.match(large.errors.join('; '), /larger than/);
+});
+
+test('the process document reports empty checks and bounds the verdict list', () => {
+  const runDir = freshRun();
+  write(path.join(runDir, 'logs/checks.md'), '| when | gate | result |\n|---|---|---|');
+  for (let index = 0; index < 13; index += 1) {
+    write(path.join(runDir, 'panel/verdicts', `lens-${index}.json`), index === 0 ? '{bad' : JSON.stringify({
+      verdict: 'conditional',
+      confidence: 0.5,
+      top_risks: [],
+    }));
+  }
+  const data = buildProcessDetail(runDir, stateOf(runDir));
+  assert.match(data.errors.join('; '), /no readable rows/);
+  assert.equal(data.verdicts.length, 11);
+  assert.equal(data.truncated, true);
+  assert.ok(data.errors.some((error) => /lens-0\.json/.test(error)));
+});
+
+test('the process document marks truncated PEV lanes and ignores an oversized VALIDATE', () => {
+  const runDir = freshRun();
+  for (let index = 0; index <= 50; index += 1) {
+    const lane = path.join(runDir, 'pev/a', `iter-${index}`);
+    fs.mkdirSync(lane, { recursive: true });
+    fs.writeFileSync(path.join(lane, 'VALIDATE.md'), `# VALIDATE\n\nvalidation_verdict: ${index === 50 ? 'pass' : 'fail'}\n`);
+  }
+  fs.writeFileSync(path.join(runDir, 'pev/a/iter-50/VALIDATE.md'), 'x'.repeat(1024 * 1024 + 1));
+  const data = buildProcessDetail(runDir, stateOf(runDir));
+  assert.equal(data.truncated, true);
+  assert.equal(data.pev.iteration, 'iter-50');
+  assert.match(data.errors.join('; '), /larger than/);
+});
+
+test('the process document aggregates repeated gate attempts and failures', () => {
+  const runDir = freshRun();
+  write(path.join(runDir, 'logs/checks.md'), [
+    '| at | gate | result |',
+    '|---|---|---|',
+    '| 2026-10-28T00:00:00Z | check:basis | PASS |',
+    '| 2026-10-28T00:01:00Z | check:basis | FAIL |',
+    '| malformed | row |',
+    '| 2026-10-28T00:02:00Z |  | PASS |',
+    '| 2026-10-28T00:03:00Z | check:frame | PASS |',
+  ].join('\n'));
+  const data = buildProcessDetail(runDir, stateOf(runDir));
+  const basis = data.gates.find((gate) => gate.gate === 'check:basis');
+  assert.equal(basis.attempts, 2);
+  assert.equal(basis.fails, 1);
+  assert.equal(basis.last, 'FAIL');
+});

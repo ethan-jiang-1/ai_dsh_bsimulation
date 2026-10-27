@@ -15,7 +15,7 @@ lifecycle、session log、brief 命令的错误分支；加无依赖的 property
 
 ## 当前情况
 
-- 585 tests；coverage 95.37/81.24/95.56；branch floor 75。
+- 645 tests；coverage 96.07/85.06/96.11；branch floor 85。
 - 测试类型散在 README 的描述里，没有可验收的矩阵。
 - `case-archive`/`case-export` 的拒绝路径主要靠 CLI happy-path 测试，单元级
   error branches 覆盖不足；session log 的 malformed/skip 分支也不足。

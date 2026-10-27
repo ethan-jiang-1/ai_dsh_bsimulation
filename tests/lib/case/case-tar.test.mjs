@@ -41,3 +41,15 @@ test('a bad checksum is rejected', () => {
   fs.writeFileSync(file, raw);
   assert.throws(() => readTar(file), /checksum/);
 });
+
+test('a tar path with no usable prefix split is refused', () => {
+  const dir = tmp();
+  const tooLong = `${'a'.repeat(160)}/file.txt`;
+  assert.throws(
+    () => writeTar(path.join(dir, 'too-long.tar'), [{ path: tooLong, data: Buffer.from('x') }]),
+    /tar path is too long/,
+  );
+  assert.equal(safeArchivePath(''), false);
+  assert.equal(safeArchivePath('a\0b'), false);
+  assert.equal(safeArchivePath('a/./b'), false);
+});

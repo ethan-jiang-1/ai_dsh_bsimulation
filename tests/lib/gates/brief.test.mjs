@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   REGION_END,
   REGION_START,
   briefDigest,
+  briefStatus,
   readiness,
   readBrief,
   readRegion,
@@ -16,11 +18,12 @@ import {
   writeBrief,
 } from '../../../packages/bizsim-pack/src/lib/brief.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { finalBriefErrors } from '../../../packages/bizsim-pack/src/lib/gates/brief.mjs';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { FINAL_SECTIONS, V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/final.mjs';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { mutateState, readState, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.mjs';
-import { bsim, freshRun, writeAssessment, writeBasis, writeFinal, writeScenarios } from '../../helpers/run.mjs';
+import { bsim, freshRun, writeAssessment, writeBasis, writeFinal, writePanel, writePevLane, writeScenarios } from '../../helpers/run.mjs';
 import { ensureBrief, sampleBrief, writeBriefFile } from '../../helpers/brief.mjs';
 
 function assessedRun(type = 'quick_review') {
@@ -384,3 +387,115 @@ test('writeBrief refuses a render that would publish undefined', () => {
   assert.equal(fs.readFileSync(path.join(runDir, 'assessment/ASSESSMENT.md'), 'utf8'), before);
 });
 
+
+test('the brief gate names missing state, a missing brief, and a not-ready brief', () => {
+  const missing = runGate(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-brief-gate-')), 'missing'), 'brief');
+  assert.equal(missing.ok, false);
+  assert.match(missing.errors.join('; '), /state/);
+
+  const absent = runGate(freshRun(), 'brief');
+  assert.equal(absent.ok, false);
+  assert.match(absent.errors.join('; '), /DECISION\.json|missing/);
+
+  const runDir = assessedRun();
+  fs.writeFileSync(path.join(runDir, 'assessment/DECISION.json'), '{}\n');
+  const invalid = runGate(runDir, 'brief');
+  assert.equal(invalid.ok, false);
+  assert.match(invalid.errors.join('; '), /not_ready|schema|required/);
+});
+
+test('briefStatus names a missing state and a non-quick process gap', () => {
+  const missing = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-brief-status-')), 'missing');
+  const absent = briefStatus(missing);
+  assert.equal(absent.ok, false);
+  assert.equal(absent.readiness.state, 'not_ready');
+
+  const runDir = assessedRun('stress_test');
+  const status = briefStatus(runDir);
+  assert.equal(status.ok, true);
+  assert.equal(status.readiness.state, 'ready_with_gaps');
+  assert.match(status.readiness.completeness, /complete/);
+});
+
+test('readiness names a missing state and an explicit validation error', () => {
+  const missing = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-readiness-')), 'missing');
+  const absent = readiness(missing);
+  assert.equal(absent.state, 'not_ready');
+  assert.equal(absent.completeness, 'missing:brief');
+
+  const runDir = assessedRun();
+  const body = readBrief(runDir).brief;
+  const invalid = readiness(runDir, {
+    brief: body,
+    validation: { errors: ['call.owner: is required'], missing: ['call.owner'] },
+  });
+  assert.equal(invalid.state, 'not_ready');
+  assert.match(invalid.completeness, /missing:call\.owner/);
+  assert.equal(invalid.missing[0].field, 'call.owner');
+});
+
+test('readiness reaches ready when evidence, process, and judgments are all settled', () => {
+  const runDir = assessedRun();
+  const body = readBrief(runDir).brief;
+  const clean = structuredClone(body);
+  clean.gaps = [];
+  clean.against = {
+    dissent: [{ ...body.against.dissent[0], resolved_by: 'evidence' }],
+    red_team: body.against.red_team,
+  };
+  const result = readiness(runDir, { brief: clean });
+  assert.equal(result.state, 'ready');
+  assert.equal(result.evidence, 'supported');
+});
+
+test('the renderer names absent change and against fields instead of undefined', () => {
+  const digest = '0'.repeat(64);
+  const text = renderBriefText({
+    provenance: { as_of: '2026-10-28T00:00:00Z', decisions_recorded: [] },
+    change: [{ variable: 'v', effect: 1, unit: 'u', period: 'p' }],
+    against: { dissent: [{ dissent: 'claim' }], red_team: [{ criterion: 'kill' }] },
+    ask: { question: 'q', options: [] },
+  }, digest);
+  assert.doesNotMatch(text, /undefined|\[object Object\]/);
+  assert.match(text, /not stated/);
+  assert.equal(regionDigest(text), digest);
+  assert.equal(readRegion(`${REGION_START}\nno end`), null);
+});
+
+test('readiness keeps an explicit legacy state and a region without a digest', () => {
+  const runDir = assessedRun();
+  const legacy = readiness(runDir, { state: { run_schema_version: 8 } });
+  assert.equal(legacy.state, 'legacy');
+  assert.equal(regionDigest('no markers here'), null);
+  assert.equal(readRegion(`${REGION_START}\nmissing end`), null);
+});
+
+
+test('the final brief check names a missing state, region, and authored brief', () => {
+  const missing = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-final-brief-')), 'missing');
+  assert.deepEqual(finalBriefErrors(missing, 'x'), []);
+  const runDir = assessedRun();
+  assert.match(finalBriefErrors(runDir, 'no markers').join('; '), /no marked decision-brief region/);
+  const body = readBrief(runDir).brief;
+  const rendered = renderBriefText(body, briefDigest(runDir, body));
+  assert.deepEqual(finalBriefErrors(runDir, rendered), []);
+  fs.rmSync(path.join(runDir, 'assessment/DECISION.json'));
+  assert.match(finalBriefErrors(runDir, rendered).join('; '), /cannot be checked/);
+});
+
+
+test('readiness treats a completed stress process as ran', () => {
+  const runDir = assessedRun('stress_test');
+  writePanel(runDir);
+  writePevLane(runDir, 'pev/a', 0, 'pass');
+  const body = readBrief(runDir).brief;
+  const clean = structuredClone(body);
+  clean.gaps = [];
+  clean.against = {
+    dissent: [{ ...body.against.dissent[0], resolved_by: 'evidence' }],
+    red_team: body.against.red_team,
+  };
+  const result = readiness(runDir, { brief: clean });
+  assert.equal(result.state, 'ready');
+  assert.equal(result.evidence, 'supported');
+});

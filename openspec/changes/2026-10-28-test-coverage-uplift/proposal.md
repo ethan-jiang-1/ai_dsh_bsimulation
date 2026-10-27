@@ -38,7 +38,7 @@ does not exercise the failure paths is not a sufficient A− test asset.
 - Owner files: `tests/README.md`, `tests/lib/case/`, `tests/lib/evidence/`,
   `tests/lib/gates/`, `tests/cli/brief.test.mjs`, `package.json`.
 - Compatibility: none; public behavior unchanged.
-- Acceptance: branch coverage ≥85%; `pnpm test` green; `pnpm verify` 13 gates;
+- Acceptance: branch coverage ≥85% (96.07/85.06/96.11 at landing); `pnpm test` green; `pnpm verify` 13 gates;
   type matrix matches the directories; `spec-trace` 1:1.
 
 ## Decomposition

@@ -1,0 +1,151 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { MANIFEST_NAME, exportCase, importCase } from '../../../packages/bizsim-pack/src/lib/case-export.mjs';
+import { readTar, writeTar } from '../../../packages/bizsim-pack/src/lib/case-tar.mjs';
+import { freshRun } from '../../helpers/run.mjs';
+
+function caseDir() {
+  const runDir = freshRun();
+  fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n\nbody\n');
+  fs.mkdirSync(path.join(runDir, 'history/iter-0'), { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'history/iter-0/old.md'), '# old\n');
+  return runDir;
+}
+
+function sha256(data) {
+  return crypto.createHash('sha256').update(data).digest('hex');
+}
+
+function target() {
+  return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-import-')), 'case');
+}
+
+function variant(entries, manifest, mutate) {
+  const map = new Map(entries);
+  if (mutate) mutate(map, manifest);
+  if (manifest !== undefined) map.set(MANIFEST_NAME, Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-variant-'));
+  const file = path.join(dir, 'case.tar');
+  writeTar(file, [...map].map(([name, data]) => ({ path: name, data })));
+  return file;
+}
+
+function updateRow(manifest, name, data) {
+  const row = manifest.files.find((file) => file.path === name);
+  row.bytes = data.length;
+  row.sha256 = sha256(data);
+}
+
+test('export refuses an inside target, an existing target, and a symlink', () => {
+  const runDir = caseDir();
+  assert.throws(() => exportCase(runDir, { out: path.join(runDir, 'inside.tar') }), /inside the case/);
+  const out = path.join(path.dirname(runDir), 'case.tar');
+  fs.writeFileSync(out, 'x');
+  assert.throws(() => exportCase(runDir, { out }), /exists/);
+  assert.equal(exportCase(runDir, { out, force: true }).manifest.kind, 'bizsim-case');
+
+  fs.symlinkSync(path.join(runDir, 'deliverables/FINAL.md'), path.join(runDir, 'deliverables/alias.md'));
+  assert.throws(() => exportCase(runDir, { out: path.join(path.dirname(runDir), 'symlink.tar') }), /symlink/);
+});
+
+test('export can exclude history without dropping the required case files', () => {
+  const runDir = caseDir();
+  const out = path.join(path.dirname(runDir), 'case-lean.tar');
+  const result = exportCase(runDir, { out, noHistory: true });
+  const names = [...readTar(out).keys()];
+  assert.ok(names.includes('state.json'));
+  assert.ok(names.includes('RUN_RECORD.md'));
+  assert.ok(!names.some((name) => name.startsWith('history/')));
+  assert.ok(result.manifest.files.every((file) => !file.path.startsWith('history/')));
+});
+
+test('import rejects an absent or malformed manifest', () => {
+  const runDir = caseDir();
+  const out = path.join(path.dirname(runDir), 'case-valid.tar');
+  exportCase(runDir, { out });
+  const entries = readTar(out);
+  const manifest = JSON.parse(entries.get(MANIFEST_NAME).toString('utf8'));
+
+  const noManifest = variant(new Map([...entries].filter(([name]) => name !== MANIFEST_NAME)), undefined, null);
+  assert.throws(() => importCase(noManifest, target()), /no manifest/);
+
+  const cases = [
+    ['not an object', null, /not an object/],
+    ['wrong schema', { ...manifest, schema: 2 }, /unsupported manifest schema/],
+    ['wrong kind', { ...manifest, kind: 'x' }, /unexpected manifest kind/],
+    ['no case id', { ...manifest, case: {} }, /no case\.run_id/],
+    ['no files', { ...manifest, files: {} }, /no files array/],
+    ['bad row', { ...manifest, files: [{}] }, /malformed file row/],
+    ['self listed', { ...manifest, files: [...manifest.files, { path: MANIFEST_NAME, bytes: 1, sha256: '0'.repeat(64) }] }, /must not list itself/],
+  ];
+  for (const [label, bad, pattern] of cases) {
+    const file = variant(entries, bad);
+    assert.throws(() => importCase(file, target()), pattern, label);
+  }
+});
+
+test('import rejects missing, mismatched, and unlisted entries', () => {
+  const runDir = caseDir();
+  const out = path.join(path.dirname(runDir), 'case-valid2.tar');
+  exportCase(runDir, { out });
+  const entries = readTar(out);
+  const manifest = JSON.parse(entries.get(MANIFEST_NAME).toString('utf8'));
+
+  const missing = variant(entries, manifest, (map) => map.delete('state.json'));
+  assert.throws(() => importCase(missing, target()), /missing file: state\.json/);
+
+  const size = variant(entries, manifest, (map) => map.set('state.json', Buffer.from('x')));
+  assert.throws(() => importCase(size, target()), /size mismatch/);
+
+  const unlisted = variant(entries, manifest, (map) => map.set('extra.txt', Buffer.from('x')));
+  assert.throws(() => importCase(unlisted, target()), /unlisted file: extra\.txt/);
+});
+
+test('import rejects a missing case core, an invalid state, and a run-id mismatch', () => {
+  const runDir = caseDir();
+  const out = path.join(path.dirname(runDir), 'case-valid3.tar');
+  exportCase(runDir, { out });
+  const entries = readTar(out);
+  const manifest = JSON.parse(entries.get(MANIFEST_NAME).toString('utf8'));
+
+  const empty = variant(entries, { ...manifest, files: [] }, (map) => {
+    for (const name of [...map.keys()]) if (name !== MANIFEST_NAME) map.delete(name);
+  });
+  assert.throws(() => importCase(empty, target()), /not a case/);
+
+  const invalid = variant(entries, manifest, (map) => {
+    const data = Buffer.from('not json\n');
+    map.set('state.json', data);
+    updateRow(manifest, 'state.json', data);
+  });
+  assert.throws(() => importCase(invalid, target()), /not valid JSON/);
+
+  const mismatch = variant(entries, manifest, (map) => {
+    const state = JSON.parse(map.get('state.json').toString('utf8'));
+    state.run_id = 'other';
+    const data = Buffer.from(`${JSON.stringify(state, null, 2)}\n`);
+    map.set('state.json', data);
+    updateRow(manifest, 'state.json', data);
+  });
+  assert.throws(() => importCase(mismatch, target()), /run id .* does not match state run id/);
+});
+
+test('import refuses a file target and a non-empty target', () => {
+  const runDir = caseDir();
+  const out = path.join(path.dirname(runDir), 'case-valid4.tar');
+  exportCase(runDir, { out });
+
+  const file = target();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, 'x');
+  assert.throws(() => importCase(out, file), /not a directory/);
+
+  const nonempty = target();
+  fs.mkdirSync(nonempty, { recursive: true });
+  fs.writeFileSync(path.join(nonempty, 'keep'), 'x');
+  assert.throws(() => importCase(out, nonempty), /not empty/);
+});

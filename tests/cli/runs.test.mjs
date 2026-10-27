@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { resolveCasesRoot, listRuns } from '../../packages/bizsim-pack/scripts/bsim/commands/runs.mjs';
 import { BP, bsim, writeAssessment, writeBasis, writePanel, writeScenarios } from '../helpers/run.mjs';
 
 function root() {
@@ -186,4 +187,45 @@ test('index refuses to overwrite a non-derived INDEX.md', () => {
   assert.equal(result.status, 2);
   assert.match(result.stderr, /refusing to overwrite/);
   assert.equal(fs.readFileSync(file, 'utf8'), 'user data\n');
+});
+
+test('resolveCasesRoot follows argument, env, and cwd precedence', () => {
+  const rootDir = root();
+  const previousCases = process.env.BSIM_CASES;
+  const previousHome = process.env.DSH_HOME;
+  try {
+    delete process.env.BSIM_CASES;
+    delete process.env.DSH_HOME;
+    const cwd = resolveCasesRoot(['list']);
+    assert.equal(cwd.source, 'cwd');
+    assert.match(cwd.warning, /no setup record/);
+
+    process.env.BSIM_CASES = rootDir;
+    const env = resolveCasesRoot(['list']);
+    assert.equal(env.root, path.resolve(rootDir));
+    assert.equal(env.source, 'env');
+
+    const argument = resolveCasesRoot(['list', rootDir]);
+    assert.equal(argument.source, 'argument');
+  } finally {
+    if (previousCases === undefined) delete process.env.BSIM_CASES;
+    else process.env.BSIM_CASES = previousCases;
+    if (previousHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = previousHome;
+  }
+});
+
+test('listRuns skips hidden and stateless dirs and reports an invalid state', () => {
+  const directory = root();
+  const good = path.join(directory, 'case-good');
+  fs.mkdirSync(good);
+  fs.writeFileSync(path.join(good, 'state.json'), JSON.stringify({ run_id: 'good' }));
+  fs.mkdirSync(path.join(directory, 'case-empty'));
+  fs.mkdirSync(path.join(directory, '.hidden'));
+  const bad = path.join(directory, 'case-bad');
+  fs.mkdirSync(bad);
+  fs.writeFileSync(path.join(bad, 'state.json'), '{bad');
+  const rows = listRuns(directory);
+  assert.deepEqual(rows.map((row) => row.dir), ['case-bad', 'case-good']);
+  assert.match(rows.find((row) => row.dir === 'case-bad').error, /JSON|state/);
 });

@@ -1,0 +1,133 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { brief } from '../../packages/bizsim-pack/scripts/bsim/commands/brief.mjs';
+import { calc } from '../../packages/bizsim-pack/scripts/bsim/commands/calc.mjs';
+import { check } from '../../packages/bizsim-pack/scripts/bsim/commands/check.mjs';
+import { clean } from '../../packages/bizsim-pack/scripts/bsim/commands/clean.mjs';
+import { status } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs';
+import { archive, purge, restore } from '../../packages/bizsim-pack/scripts/bsim/commands/archive.mjs';
+import { exportCaseCommand, importCaseCommand } from '../../packages/bizsim-pack/scripts/bsim/commands/export.mjs';
+import { freshRun, writeAssessment, writeBasis, writeScenarios } from '../helpers/run.mjs';
+
+test('calc names a missing dir, a missing model, and a missing formula input', () => {
+  assert.throws(() => calc.run({ positional: ['calc'], flags: {} }), /missing run directory/);
+  const runDir = freshRun();
+  assert.throws(() => calc.run({ positional: ['calc', runDir], flags: {} }), /ENOENT|no such file/);
+  writeBasis(runDir);
+  writeScenarios(runDir);
+  assert.equal(calc.run({ positional: ['calc', runDir], flags: {} }), 0);
+
+  const modelFile = path.join(runDir, 'scenarios/model.json');
+  const model = JSON.parse(fs.readFileSync(modelFile, 'utf8'));
+  model.derived[0].inputs = { cash: 'B-999' };
+  fs.writeFileSync(modelFile, `${JSON.stringify(model, null, 2)}\n`);
+  assert.throws(() => calc.run({ positional: ['calc', runDir], flags: {} }), /missing or non-numeric/);
+
+  model.derived[0].inputs = { cash: 'B-001' };
+  model.derived[0].formula_ref = 'calc.nope.v1';
+  fs.writeFileSync(modelFile, `${JSON.stringify(model, null, 2)}\n`);
+  assert.throws(() => calc.run({ positional: ['calc', runDir], flags: {} }), /unknown formula/);
+});
+
+test('check names a missing gate and reports pass and fail', () => {
+  const runDir = freshRun();
+  assert.throws(() => check.run({ positional: ['check', runDir], flags: {} }), /missing --gate/);
+  assert.throws(() => check.run({ positional: ['check', runDir], flags: { gate: 'nope' } }), /unknown gate/);
+  assert.equal(check.run({ positional: ['check', runDir], flags: { gate: 'basis' } }), 1);
+  assert.equal(check.run({ positional: ['check', runDir], flags: { gate: 'frame' } }), 1);
+});
+
+test('brief names a missing brief and supports --json', () => {
+  assert.throws(() => brief.run({ positional: ['brief'], flags: {} }), /missing run directory/);
+  const runDir = freshRun();
+  assert.throws(() => brief.run({ positional: ['brief', runDir], flags: {} }), /DECISION\.json|missing/);
+  assert.equal(brief.run({ positional: ['brief', runDir], flags: { json: true } }), 0);
+  assert.throws(() => brief.run({ positional: ['brief', runDir], flags: { write: true } }), /DECISION\.json|missing/);
+  assert.throws(() => brief.run({ positional: ['brief', runDir], flags: { nope: true } }), /unknown flag/);
+});
+
+test('clean names no-yes, a missing home, and a no-record home', () => {
+  assert.throws(() => clean.run({ flags: {} }), /--yes/);
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-clean-'));
+  assert.equal(clean.run({ flags: { home, yes: true } }), 0);
+  assert.equal(clean.run({ flags: { home, yes: true, json: true } }), 0);
+  assert.throws(() => clean.run({ flags: { home: path.join(home, 'missing'), yes: true } }), /not a directory/);
+});
+
+test('case commands name missing dirs, approvals, ids, and import arguments', () => {
+  const runDir = freshRun();
+  assert.throws(() => archive.run({ positional: ['archive', runDir], flags: {} }), /--yes/);
+  assert.throws(() => restore.run({ positional: ['restore', runDir], flags: {} }), /not an archived case/);
+  assert.throws(() => purge.run({ positional: ['purge', runDir], flags: {} }), /missing --id/);
+  assert.throws(() => exportCaseCommand.run({ positional: ['export'], flags: {} }), /missing run directory/);
+  assert.throws(() => importCaseCommand.run({ positional: ['import'], flags: {} }), /usage: bsim import/);
+  const out = path.join(path.dirname(runDir), 'case-command.tar');
+  assert.equal(exportCaseCommand.run({ positional: ['export', runDir], flags: { out, json: true } }), 0);
+  assert.equal(fs.existsSync(out), true);
+});
+
+test('brief renders and reports a seeded v9 run', () => {
+  const runDir = freshRun();
+  writeBasis(runDir);
+  writeScenarios(runDir);
+  writeAssessment(runDir);
+  assert.equal(brief.run({ positional: ['brief', runDir], flags: { write: true } }), 0);
+  assert.equal(brief.run({ positional: ['brief', runDir], flags: { json: true } }), 0);
+  assert.equal(brief.run({ positional: ['brief', runDir], flags: {} }), 0);
+});
+
+
+
+test('clean requires --yes and refuses the global home', () => {
+  assert.throws(() => clean.run({ flags: {} }), /--yes/);
+  assert.throws(() => clean.run({ flags: { home: path.join(os.homedir(), '.dsh'), yes: true } }), /global DSH home/);
+});
+
+test('export defaults the archive path and archive/restore round-trips', () => {
+  const runDir = freshRun();
+  assert.equal(exportCaseCommand.run({ positional: ['export', runDir], flags: {} }), 0);
+  const out = path.join(path.dirname(runDir), 'run.tar');
+  assert.equal(fs.existsSync(out), true);
+
+  const archived = archive.run({ positional: ['archive', runDir], flags: { yes: true, json: true } });
+  assert.equal(archived, 0);
+  const archivedDir = fs.readdirSync(path.join(path.dirname(runDir), '.archive'))[0];
+  const target = path.join(path.dirname(runDir), '.archive', archivedDir);
+  assert.equal(restore.run({ positional: ['restore', target], flags: { json: true } }), 0);
+});
+
+test('check reports a failed audit append without changing the gate result', () => {
+  const runDir = freshRun();
+  const checks = path.join(runDir, 'logs/checks.md');
+  fs.rmSync(checks, { recursive: true, force: true });
+  fs.mkdirSync(checks, { recursive: true });
+  assert.equal(check.run({ positional: ['check', runDir], flags: { gate: 'basis' } }), 1);
+});
+
+test('brief --write refuses a legacy run without a brief', () => {
+  const runDir = freshRun();
+  const file = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  state.run_schema_version = 8;
+  fs.writeFileSync(file, JSON.stringify(state, null, 2));
+  assert.throws(() => brief.run({ positional: ['brief', runDir], flags: { write: true } }), /DECISION\.json|legacy|requires/);
+});
+
+test('check prints LEGACY for a legacy brief gate', () => {
+  const runDir = freshRun();
+  const file = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  state.run_schema_version = 8;
+  fs.writeFileSync(file, JSON.stringify(state, null, 2));
+  assert.equal(check.run({ positional: ['check', runDir], flags: { gate: 'brief' } }), 0);
+});
+
+
+test('status reports a fresh run and regenerates CURRENT', () => {
+  const runDir = freshRun();
+  assert.equal(status.run({ positional: ['status', runDir], flags: {} }), 0);
+  assert.equal(fs.existsSync(path.join(runDir, 'CURRENT.md')), true);
+});

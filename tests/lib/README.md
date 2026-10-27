@@ -9,10 +9,10 @@ behavior, then register it here and in `docs/spec-trace.md`.
 | `state/` | `state`, `run`, `phase-graph`, `human-control`, `on-demand`, `navigation`, `hitl`, `failure-rerun`, `h2-no-candidate` | phases, state writer, route, HITL, rerun |
 | `gates/` | `gates`, `artifact-gates`, `brief`, `candidate-plan`, `did-settlement`, `frame-binding`, `iteration-binding`, `agent-pack`, `publish`, `present-receipt`, `scenario`, `sources` | run gates and artifact contracts |
 | `evidence/` | `trace`, `trace-run`, `session-log`, `session-adapter`, `research`, `egress` | trace, log adapter, research |
-| `case/` | `pack-id`, `compat`, `portability`, `case-tar` | identity and portability |
+| `case/` | `pack-id`, `compat`, `portability`, `case-tar`, `case-archive`, `case-export` | identity, portability, archive/export |
 | `host/` | `host-apply`, `host-directory`, `host-publish`, `host-receipt` | host-half wiring |
 | `cockpit/` | `cockpit`, `cockpit-cases`, `cockpit-process` | projection and documents |
-| `core/` | `md`, `permissions`, `isolation`, `calc`, `run-record` | shared helpers and safety |
+| `core/` | `md`, `permissions`, `isolation`, `calc`, `run-record`, `env` | shared helpers and safety |
 
 All files carry the `.test.mjs` suffix and run from the repository root:
 

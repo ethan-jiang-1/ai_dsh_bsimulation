@@ -7,7 +7,7 @@ import path from 'node:path';
 import { buildProjection, isRunDir } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
-import { advanceViaCli, initViaCli, writeFinal } from '../../helpers/run.mjs';
+import { advanceViaCli, freshRun, initViaCli, writeFinal } from '../../helpers/run.mjs';
 
 function reviewedRun() {
   const runDir = initViaCli('quick_review', { seed: true });
@@ -123,4 +123,95 @@ test('the host routes return a projection, FINAL, and 404 for a non-run', () => 
   assert.equal(final.out.status, 200);
   assert.match(final.out.body, /# FINAL/);
   assert.match(final.out.headers['Content-Type'], /text\/markdown/);
+});
+
+test('the projection names the next HITL by phase and degrades malformed sources', () => {
+  const runDir = initViaCli('decision_review');
+  assert.equal(buildProjection(runDir).ask.hitl.type, 'frame_run');
+
+  mutateState(runDir, (state) => { state.phase = 'framed'; });
+  assert.equal(buildProjection(runDir).ask.hitl.type, 'basis_authorize');
+
+  mutateState(runDir, (state) => { state.phase = 'candidates'; });
+  assert.equal(buildProjection(runDir).ask.hitl.type, 'candidate_selection');
+
+  mutateState(runDir, (state) => { state.phase = 'reviewed'; });
+  assert.equal(buildProjection(runDir).ask.hitl.type, 'review_route');
+
+  mutateState(runDir, (state) => { state.phase = 'validated'; });
+  assert.equal(buildProjection(runDir).ask.hitl.type, 'candidate_disposition');
+
+  fs.mkdirSync(path.join(runDir, 'basis'), { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'basis/sources.json'), '{bad');
+  const degraded = buildProjection(runDir);
+  assert.match(degraded.errors.join('; '), /sources\.json/);
+  assert.equal(isRunDir('relative/path'), false);
+});
+
+test('the host routes reject malformed cases requests and missing FINAL', async () => {
+  const routes = new Map();
+  const ctx = { webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } };
+  const dispose = registerCockpitRoutes(ctx);
+  const response = () => {
+    const out = { status: 0, headers: {}, body: '' };
+    return { out, res: { writeHead: (status, headers) => { out.status = status; out.headers = headers; }, end: (body) => { out.body = body; } } };
+  };
+
+  const get = response();
+  await routes.get('/bizsim/cases')({ method: 'GET', url: '/bizsim/cases' }, get.res);
+  assert.equal(get.out.status, 405);
+
+  const badJson = response();
+  await routes.get('/bizsim/cases')({
+    method: 'POST',
+    async *[Symbol.asyncIterator]() { yield Buffer.from('{bad'); },
+  }, badJson.res);
+  assert.equal(badJson.out.status, 400);
+
+  const notArray = response();
+  await routes.get('/bizsim/cases')({
+    method: 'POST',
+    async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify({ paths: 'nope' })); },
+  }, notArray.res);
+  assert.equal(notArray.out.status, 400);
+
+  const tooMany = response();
+  await routes.get('/bizsim/cases')({
+    method: 'POST',
+    async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify({ paths: Array.from({ length: 51 }, (_, i) => `/tmp/${i}`) })); },
+  }, tooMany.res);
+  assert.equal(tooMany.out.status, 400);
+
+  const empty = response();
+  await routes.get('/bizsim/cases')({
+    method: 'POST',
+    async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify({ paths: [] })); },
+  }, empty.res);
+  assert.equal(empty.out.status, 200);
+
+  const runDir = freshRun();
+  const final = response();
+  routes.get('/bizsim/final')({ url: `/bizsim/final?run=${encodeURIComponent(runDir)}` }, final.res);
+  assert.equal(final.out.status, 404);
+  dispose();
+});
+
+test('the projection route returns 400 for a malformed run and 404 for no run', () => {
+  const routes = new Map();
+  const ctx = { webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } };
+  registerCockpitRoutes(ctx);
+  const response = () => {
+    const out = { status: 0, headers: {}, body: '' };
+    return { out, res: { writeHead: (status, headers) => { out.status = status; out.headers = headers; }, end: (body) => { out.body = body; } } };
+  };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-bad-run-'));
+  fs.writeFileSync(path.join(dir, 'state.json'), '{bad');
+  fs.writeFileSync(path.join(dir, 'RUN_RECORD.md'), '# record\n');
+  const broken = response();
+  routes.get('/bizsim/projection')({ url: `/bizsim/projection?run=${encodeURIComponent(dir)}` }, broken.res);
+  assert.equal(broken.out.status, 400);
+
+  const noRun = response();
+  routes.get('/bizsim/final')({ url: '/bizsim/final' }, noRun.res);
+  assert.equal(noRun.out.status, 404);
 });

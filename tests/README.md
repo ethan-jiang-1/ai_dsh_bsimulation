@@ -12,6 +12,17 @@ child process with a temp run bundle.
 | `helpers/` | shared run builder, fixtures, CLI runner |
 | `fixtures/bp/` | sample BP for keyless runs |
 
+## Test types
+
+| Type | Directory | Runner | Needs |
+|---|---|---|---|
+| unit | `lib/` | `pnpm test` | none |
+| contract | `contracts/` | `pnpm test` | none |
+| CLI | `cli/` | `pnpm test` | a temp run bundle |
+| installation | `installation/` | `pnpm test` | temp `DSH_HOME`/pack |
+| dev-gate | `checks/` | `pnpm test` | temp repo fixtures |
+| live probe | `../probes/` | manual / scheduled | Chrome and/or a model; **not** part of `pnpm test` |
+
 ## Find the suite
 
 Load the one row that matches the change; each row is a directory or a small
