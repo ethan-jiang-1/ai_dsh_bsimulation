@@ -1,6 +1,6 @@
 # Issue: client.js section 完整性守卫（A− Phase 4）
 
-> 立卡: 2026-10-28 | 状态: 已完备 | 类型: Task
+> 立卡: 2026-10-28 | 状态: 已结 | 类型: Task
 
 ## 问题与期望结果
 
@@ -40,3 +40,7 @@ renderers、slot registration。当前没有测试保证：
 - why_this_many: 一个 contract test；没有独立 capability/landing 边界。
 - not_split_because: 守卫与 map/alias 必须一起落地，否则没有意义。
 - landing_order: `2026-10-28-client-section-guard`
+
+## 落地关联
+
+- change: `2026-10-28-client-section-guard` (archived 2026-10-28)
