@@ -60,6 +60,7 @@ export function statusOf(state) {
     status: state.status,
     run_schema_version: state.run_schema_version ?? null,
     agent_pack: state.agent_pack ?? null,
+    pack_accept: state.pack_accept ?? null,
     iteration: state.iteration,
     revision: state.revision,
     active_decision: state.active_decision,

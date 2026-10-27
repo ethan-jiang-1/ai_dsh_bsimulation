@@ -35,8 +35,8 @@ export const acceptPack = {
         version: current.version,
         schema: state.run_schema_version ?? null,
         at,
-        previous_digest: state.agent_pack?.digest ?? null,
-        previous_version: state.agent_pack?.version ?? null,
+        previous_digest: state.pack_accept?.digest ?? state.agent_pack?.digest ?? null,
+        previous_version: state.pack_accept?.version ?? state.agent_pack?.version ?? null,
       };
     });
     appendCheckLog(runDir, 'accept-pack', true,

@@ -292,6 +292,8 @@ export function deriveCurrent(state) {
     `- run_type: ${state.run_type}`,
     `- run_schema_version: ${state.run_schema_version ?? 'legacy'}`,
     `- agent_pack: ${state.agent_pack ? `${state.agent_pack.name}@${state.agent_pack.version} (${state.agent_pack.digest.slice(0, 12)}${state.agent_pack.behaviorDigest ? `, behavior ${state.agent_pack.behaviorDigest.slice(0, 12)}` : ''})` : 'unpinned'}`,
+    ...(state.pack_accept ? [`- pack_accept: ${state.pack_accept.version ?? 'unknown'} (${String(state.pack_accept.digest).slice(0, 12)})`] : []),
+    ...(state.migrated_from ? [`- migrated_from: ${state.migrated_from.run_id} (${state.migrated_from.schema ?? 'legacy'})`] : []),
     `- phase: ${state.phase}`,
     `- status: ${state.status}`,
     `- iteration: ${state.iteration}`,

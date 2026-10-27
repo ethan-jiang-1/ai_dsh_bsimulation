@@ -113,6 +113,12 @@ These are documented product-shape choices, not accidental coupling:
 | Home/data/doctor boundaries | `tests/installation/home-resolution.test.mjs`, `setup-doctor-boundaries.test.mjs` |
 | Profile coexistence (dedicated/shared) | `checks/release/profile-smoke.mjs` shared smoke + `tests/installation/setup-doctor-boundaries.test.mjs` |
 | Case/local resolver/session containment | `tests/installation/case-boundaries.test.mjs` |
+| Case data card / doctor inventory / clean | `tests/cli/setup-data.test.mjs` + `tests/contracts/doc-contract.test.mjs` |
+| Setup record per profile | `tests/cli/setup-data.test.mjs` + `tests/installation/setup-doctor-boundaries.test.mjs` |
+| Portable present receipt | `tests/lib/present-receipt.test.mjs`, `host-receipt.test.mjs`, `publish.test.mjs` |
+| Schema compatibility / accept / migrate | `tests/lib/compat.test.mjs`, `pack-id.test.mjs`, `agent-pack.test.mjs` |
+| Session-log adapter / canonical path | `tests/lib/session-adapter.test.mjs`, `session-log.test.mjs` |
+| Case-root resolution / DSH-owned guards | `tests/cli/setup-data.test.mjs`, `tests/lib/portability.test.mjs` |
 
 Live page/model turns are **controlled observations**, not CI gates. `pnpm
 verify` includes `pack-install` (keyless); a real model turn is separate.
