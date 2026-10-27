@@ -1,0 +1,141 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { assertCaseRoot, insidePath } from './paths.mjs';
+import { packIdentity } from './pack-id.mjs';
+import { readState } from './state.mjs';
+import { readTar, writeTar } from './case-tar.mjs';
+
+export const MANIFEST_NAME = 'manifest.json';
+export const MANIFEST_SCHEMA = 1;
+
+const SKIP_NAMES = new Set(['.bsim.lock', '.git', 'node_modules', 'manifest.json']);
+const SKIP_SUFFIX = ['.tmp', '.tar', '.tgz'];
+
+function sha256(buffer) {
+  return crypto.createHash('sha256').update(buffer).digest('hex');
+}
+
+function collect(runDir, rel = '', options = {}) {
+  const dir = path.join(runDir, rel);
+  const entries = [];
+  for (const name of fs.readdirSync(dir).sort()) {
+    const childRel = rel ? `${rel}/${name}` : name;
+    if (SKIP_NAMES.has(name) || SKIP_SUFFIX.some((suffix) => name.endsWith(suffix))) continue;
+    if (options.noHistory && (childRel === 'history' || childRel.startsWith('history/'))) continue;
+    const abs = path.join(runDir, childRel);
+    const stat = fs.lstatSync(abs);
+    if (stat.isSymbolicLink()) throw new Error(`refusing to export a symlink: ${childRel}`);
+    if (stat.isDirectory()) {
+      entries.push(...collect(runDir, childRel, options));
+    } else if (stat.isFile()) {
+      entries.push({ path: childRel, data: fs.readFileSync(abs) });
+    }
+  }
+  return entries;
+}
+
+function validateManifest(manifest) {
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) throw new Error('manifest is not an object');
+  if (manifest.schema !== MANIFEST_SCHEMA) throw new Error(`unsupported manifest schema: ${JSON.stringify(manifest.schema)}`);
+  if (manifest.kind !== 'bizsim-case') throw new Error(`unexpected manifest kind: ${JSON.stringify(manifest.kind)}`);
+  if (!manifest.case || typeof manifest.case.run_id !== 'string') throw new Error('manifest has no case.run_id');
+  if (!Array.isArray(manifest.files)) throw new Error('manifest has no files array');
+  for (const file of manifest.files) {
+    if (!file || typeof file.path !== 'string' || !Number.isInteger(file.bytes) || !/^[a-f0-9]{64}$/.test(String(file.sha256))) {
+      throw new Error('manifest has a malformed file row');
+    }
+  }
+  return manifest;
+}
+
+/**
+ * Export one case to a deterministic tar with a schema-1 manifest. The source
+ * is read-only; the default output is a sibling `<case>.tar`.
+ */
+export function exportCase(runDir, { out = null, noHistory = false, force = false } = {}) {
+  const source = path.resolve(runDir);
+  const state = readState(source);
+  const target = out ? path.resolve(out) : path.join(path.dirname(source), `${path.basename(source)}.tar`);
+  if (insidePath(source, target)) throw new Error(`export target is inside the case: ${target}`);
+  if (fs.existsSync(target) && !force) throw new Error(`export target exists: ${target}; pass --force to replace it`);
+  const files = collect(source, '', { noHistory });
+  const manifest = {
+    schema: MANIFEST_SCHEMA,
+    kind: 'bizsim-case',
+    created_at: new Date().toISOString(),
+    tool: (() => { const pack = packIdentity(); return `${pack.name}@${pack.version}`; })(),
+    case: {
+      run_id: state.run_id,
+      run_schema_version: state.run_schema_version ?? null,
+      run_type: state.run_type,
+    },
+    pack: state.agent_pack
+      ? {
+        name: state.agent_pack.name,
+        version: state.agent_pack.version,
+        digest: state.agent_pack.digest,
+        behaviorDigest: state.agent_pack.behaviorDigest ?? null,
+        assetsDigest: state.agent_pack.assetsDigest ?? null,
+      }
+      : null,
+    files: files.map((file) => ({ path: file.path, bytes: file.data.length, sha256: sha256(file.data) })),
+    excluded: ['session-log', '.bsim.lock', 'tmp'],
+  };
+  const manifestData = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  const entries = [{ path: MANIFEST_NAME, data: manifestData }, ...files];
+  const file = writeTar(target, entries);
+  return { out: file, manifest, entries: entries.length };
+}
+
+/** Read an exported archive, verify it, and create a new case directory. */
+export function importCase(archiveFile, targetDir) {
+  const target = path.resolve(targetDir);
+  assertCaseRoot(target);
+  if (fs.existsSync(target)) {
+    if (!fs.statSync(target).isDirectory()) throw new Error(`import target is not a directory: ${target}`);
+    if (fs.readdirSync(target).length > 0) throw new Error(`import target is not empty: ${target}`);
+  }
+  const entries = readTar(archiveFile);
+  const manifestData = entries.get(MANIFEST_NAME);
+  if (!manifestData) throw new Error(`archive has no ${MANIFEST_NAME}`);
+  let manifest;
+  try {
+    manifest = validateManifest(JSON.parse(manifestData.toString('utf8')));
+  } catch (error) {
+    throw new Error(`invalid case manifest: ${error.message}`);
+  }
+  const listed = new Set();
+  for (const file of manifest.files) {
+    if (file.path === MANIFEST_NAME) throw new Error('manifest must not list itself');
+    if (!entries.has(file.path)) throw new Error(`manifest names a missing file: ${file.path}`);
+    const data = entries.get(file.path);
+    if (data.length !== file.bytes) throw new Error(`file size mismatch: ${file.path}`);
+    if (sha256(data) !== file.sha256) throw new Error(`file hash mismatch: ${file.path}`);
+    listed.add(file.path);
+  }
+  for (const rel of entries.keys()) {
+    if (rel !== MANIFEST_NAME && !listed.has(rel)) throw new Error(`archive contains an unlisted file: ${rel}`);
+  }
+  if (!entries.has('state.json') || !entries.has('RUN_RECORD.md')) {
+    throw new Error('archive is not a case: state.json and RUN_RECORD.md are required');
+  }
+  const parent = path.dirname(target);
+  fs.mkdirSync(parent, { recursive: true });
+  const staging = fs.mkdtempSync(path.join(parent, `.${path.basename(target)}.import-`));
+  try {
+    fs.chmodSync(staging, 0o700);
+    for (const file of manifest.files) {
+      const filePath = path.join(staging, file.path);
+      fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
+      const mode = file.path === 'bin/bsim' ? 0o755 : 0o644;
+      fs.writeFileSync(filePath, entries.get(file.path), { mode });
+    }
+    if (fs.existsSync(target)) fs.rmdirSync(target);
+    fs.renameSync(staging, target);
+  } catch (error) {
+    fs.rmSync(staging, { recursive: true, force: true });
+    throw error;
+  }
+  return { target, manifest };
+}

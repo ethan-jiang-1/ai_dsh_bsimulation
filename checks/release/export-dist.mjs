@@ -167,6 +167,8 @@ dedicated 若遇到已有但不可用/在 home 外的 workspace-controller row�
 - mount 了 host half 时，\`present\` 会在 case 内写 \`logs/present.jsonl\`
   （相对路径、session、seq）；\`publish\` 优先用 receipt，没有时才读日志。
   带 receipt 的 case 移动后仍可 publish；receipt 是可伪造的 checkpoint，不是签名。
+- \`bsim export <case> [--out <file>]\` 生成 USTAR tar + manifest（pack identity、case identity、文件哈希）；\`bsim import\` 校验后在新目录创建同一 \`run_id\` 的 case，不覆盖旧目录。导出不包含 session log、\`.bsim.lock\` 或临时文件。
+- \`bsim archive <case> --yes\` 把 case 移到 \`<root>/.archive/\`；\`restore\` 恢复；\`purge --id <run_id> --yes\` 只删除 archived case 并写审计。没有自动 retention/prune，\`history/\` 和 \`logs/\` 由用户管理。
 - \`bsim setup\` 的 \`$DSH_HOME/bizsim/setup.json\` 是部署元数据，不是模型可见业务状态；
   \`bsim clean --home <dir> [--profile <p>] --yes\` 只删这个记录。
 - session log 是本地执行证据；没有 receipt 且换 home 时，publish 会明确失败并给出两条路径。

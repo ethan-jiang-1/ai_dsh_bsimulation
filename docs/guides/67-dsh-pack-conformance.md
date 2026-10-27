@@ -49,7 +49,7 @@ runs the keyless install/standalone/uninstall path.
 |---|---|---|---|
 | D definition | bundle patch, preset rows, Config defaults | `presets/*/preset.patch.yml`, `cordis.patch.yml` | pack author; read-only at runtime |
 | C code | host half, client, CLI | `src/`, `scripts/bsim/`, prebuilt `src/client/client.js` | pack author; replaced on upgrade |
-| W workspace | case files, state, artifacts | `<case root>/<case>/` (default `<home>/../BizSim/cases`) | `bsim` (single state writer), agents for artifacts, host half for `logs/present.jsonl` |
+| W workspace | case files, state, artifacts, export packages, `.archive` | `<case root>/<case>/`, `<root>/.archive/`, `--out` tar (default sibling) | `bsim` (single state writer), agents for artifacts, host half for `logs/present.jsonl`; export/archive are copies/moves |
 | U home | profile, user settings/skills | `$DSH_HOME/profiles/...`, `$DSH_HOME/workspace-documents` | `dsh plugin`, `bsim setup` |
 | S session | event log, projections, preset choice | `$DSH_HOME/sessions/...`; case stores `session_id` and a present receipt | DSH host / host half |
 | H host state | workspace records, deployment metadata | profile/workspace documents; per-profile `setup.json` registry | DSH / `bsim setup` |
@@ -71,6 +71,7 @@ Rules we keep:
   resolves `BSIM_PACK`/PATH/repo and skips every case-local wrapper; no absolute
   path is written into a case. Session lookup is contained under
   `$DSH_HOME/sessions`, and an unknown generation fails loud.
+- **R9 lifecycle is explicit.** `bsim export` is a verifiable tar+manifest; `bsim import` creates a new directory; `bsim archive` is a reversible move; `bsim purge` needs the archived run id, `--yes`, and an audit row. No automatic retention/prune; no session log in any of these.
 - **R8 deployment is per profile.** `setup.json` is a schema-2 registry keyed by
   profile; `bsim clean` removes only that record. The canonical fact table is
   [80-case-data](../design/80-case-data.md).
@@ -119,6 +120,8 @@ These are documented product-shape choices, not accidental coupling:
 | Schema compatibility / accept / migrate | `tests/lib/compat.test.mjs`, `pack-id.test.mjs`, `agent-pack.test.mjs` |
 | Session-log adapter / canonical path | `tests/lib/session-adapter.test.mjs`, `session-log.test.mjs` |
 | Case-root resolution / DSH-owned guards | `tests/cli/setup-data.test.mjs`, `tests/lib/portability.test.mjs` |
+| Export/import tar and manifest | `tests/lib/case-tar.test.mjs`, `tests/cli/export.test.mjs` |
+| Archive/restore/purge | `tests/cli/archive.test.mjs` |
 
 Live page/model turns are **controlled observations**, not CI gates. `pnpm
 verify` includes `pack-install` (keyless); a real model turn is separate.

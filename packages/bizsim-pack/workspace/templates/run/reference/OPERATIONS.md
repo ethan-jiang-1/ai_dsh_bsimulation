@@ -102,7 +102,7 @@ defaults to `$BSIM_CASES` or `./runs`.
 ./bin/bsim digest <this-dir>
 ./bin/bsim calc <this-dir>
 ./bin/bsim research plan|approve|record|accept <this-dir> ...
-./bin/bsim list [runsRoot] [--json]   # default $BSIM_CASES or ./runs
+./bin/bsim list [runsRoot] [--json]   # default $BSIM_CASES, setup record, or ./runs
 ./bin/bsim index <runsRoot>
 ./bin/bsim check <this-dir> --gate <structure|pack|record|frame|basis|sources|authorize|assessment|brief|scenario|panel|pev|plan|final|review|trace|all|full>
 ./bin/bsim brief <this-dir> [--write] [--json]
@@ -114,9 +114,27 @@ defaults to `$BSIM_CASES` or `./runs`.
 ./bin/bsim feedback <this-dir> --text <text>
 ./bin/bsim trace <this-dir> [--write] [--json] [--events] [--orphans]
 ./bin/bsim publish <this-dir>
+./bin/bsim export <this-dir> --out <file> [--no-history]
+./bin/bsim import <archive.tar> <new-dir>
+./bin/bsim archive <this-dir> --yes
+./bin/bsim restore <archived-dir> [--to <dir>]
+./bin/bsim purge <archived-dir> --id <run_id> --yes
 ```
 
 `--gate` is required; `all` and `full` evaluate every gate, not the phase set.
+
+## Export and archive
+
+- `bsim export` is a portable copy: USTAR tar + `manifest.json` (pack identity,
+  case identity, file hashes). It never includes a DSH session log,
+  `.bsim.lock`, or temporary files. `--no-history` leaves `history/` out.
+- `bsim import` verifies the manifest and every hash, refuses absolute/`..`
+  paths, and creates a new directory with the same `run_id`; the directory name
+  may differ, so `bsim status` warns as for any renamed case.
+- `bsim archive` moves the case to `<root>/.archive/`; `restore` returns it;
+  `purge --id <run_id> --yes` removes only an archived case and appends an audit
+  row. There is no automatic retention/prune; `history/` and `logs/` are
+  user-controlled.
 
 ## Feedback, traces, logs
 

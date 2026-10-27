@@ -735,3 +735,95 @@ string.
 
 - **WHEN** the log records another preset
 - **THEN** the trace gate fails
+
+### Requirement: Export writes a verifiable case package
+
+`bsim export <case> [--out <file>] [--no-history] [--force] [--json]` SHALL
+write one USTAR tar whose first entry is a schema-1 `manifest.json`. The
+manifest SHALL name the case run id/schema/type, the pack identity and digests,
+and every included file's relative path, bytes, and SHA-256. The export SHALL
+exclude `.bsim.lock`, `*.tmp`, `*.tar`, `*.tgz`, `.git/`, `node_modules/`, and
+(with `--no-history`) `history/`, and SHALL NOT include a DSH session log.
+
+#### Scenario: A default export
+
+- **WHEN** `bsim export <case>` runs on a case with FINAL, a receipt, and a history iteration
+- **THEN** the tar contains `manifest.json` first, the receipt, and the history files, and every manifest hash matches
+
+#### Scenario: A lean export
+
+- **WHEN** `--no-history` is passed
+- **THEN** the history entries are absent and the manifest files list matches the tar
+
+#### Scenario: An unsafe output
+
+- **WHEN** `--out` points inside the case or an existing file without `--force`
+- **THEN** the command fails and leaves the case unchanged
+
+#### Scenario: A symlink in the case
+
+- **WHEN** the case contains a symlink
+- **THEN** export refuses it instead of packaging an escaping path
+
+### Requirement: Import verifies a package and creates a new case
+
+`bsim import <archive.tar> <new-dir>` SHALL read the manifest, reject an
+absolute or `..` path, verify every file's bytes and SHA-256, require
+`state.json` and `RUN_RECORD.md`, and create the case in a staging directory
+before the final rename. It SHALL refuse a missing or non-empty target and SHALL
+NOT overwrite an existing case.
+
+#### Scenario: A roundtrip
+
+- **WHEN** a case is exported and imported into a new directory
+- **THEN** `bsim status` reads the new case, the source is unchanged, and the manifest files are present
+
+#### Scenario: A hash mismatch
+
+- **WHEN** an archive file's bytes do not match the manifest
+- **THEN** import fails, writes no case, and names the file
+
+#### Scenario: A traversal path
+
+- **WHEN** an archive entry is `../escape` or an absolute path
+- **THEN** import rejects it before writing outside the target
+
+#### Scenario: An existing target
+
+- **WHEN** the target directory is non-empty
+- **THEN** import fails and leaves the target untouched
+
+### Requirement: Archive, restore, and purge are explicit lifecycle commands
+
+The case lifecycle SHALL expose explicit archive, restore, and purge
+commands. Archive is a reversible move under the case root; restore returns it
+to a non-existing target; purge removes only an archived case whose run id
+matches and is explicitly confirmed. None of the three SHALL read or delete a
+DSH session log.
+
+#### Scenario: Archive and restore
+
+- **WHEN** `bsim archive <case> --yes` and then `bsim restore <archived>` run
+- **THEN** the case moves under `.archive` with a sidecar, `bsim list` hides it,
+  and restore returns the sidecar's original basename
+
+#### Scenario: The archive row
+
+- **WHEN** archive or restore succeeds
+- **THEN** the case's `logs/checks.md` gains an `archive` or `restore` row
+
+#### Scenario: A live lock
+
+- **WHEN** `bsim archive` runs while `.bsim.lock` exists
+- **THEN** it fails and the case stays in place
+
+#### Scenario: Purge confirmation
+
+- **WHEN** purge lacks `--yes` or names a different run id
+- **THEN** it fails and the archived case remains
+- **AND** a successful purge appends a row to `.archive/_audit.jsonl`
+
+#### Scenario: No session log
+
+- **WHEN** a case is archived or purged
+- **THEN** no file under `$DSH_HOME/sessions` is read or removed

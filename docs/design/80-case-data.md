@@ -60,6 +60,22 @@ names a version/digest mismatch rather than treating the record as a second
 pack identity. `state.json#agent_pack` is a checked copy of the write-once
 identity in `RUN_RECORD.md`.
 
+## Export and archive
+
+| fact | authority | location | lifetime | delete | notes |
+|---|---|---|---|---|---|
+| case export | user (package copy) | `--out` or `<case>.tar` next to the case | user keeps it | delete the file | USTAR + `manifest.json`; hashes; no session log |
+| archive | the case root | `<root>/.archive/<basename>__<utc>/` + sidecar `.json` | until restore/purge | `bsim restore` / `bsim purge` | reversible move; list/index ignore dot dirs |
+| purge audit | `bsim` | `<root>/.archive/_audit.jsonl` | with the archive root | user deletes the file | one row per purge; no session log |
+
+`bsim export` is a copy, not a second authority; the case directory remains the
+source. The manifest records the pack identity and file hashes, so a recipient
+can detect corruption, not malicious edits. `bsim import` verifies the manifest
+and hashes and creates a new directory with the same `run_id` (the directory
+name may differ; `bsim status` warns as for any renamed case). `archive` is a
+move, not a delete; `purge` is explicit and audited. Automatic retention/prune
+is out of scope; `history/` and `logs/` stay user-controlled.
+
 ## Default placement
 
 `bsim setup` resolves the case root as `--data`, then `BSIM_CASES`, then the
@@ -73,8 +89,13 @@ that deleting the home deletes the cases.
 - Removing the pack removes the profile rows; it does **not** delete a case.
 - `bsim clean` removes only deployment metadata; it never touches a case, a
   session, a profile, a workspace document, or the installed pack.
-- A case is deleted by deleting its directory. There is no archive/trash
-  command in this contract; `history/` and `logs/` are user-controlled.
+- A case is removed from the active set with `bsim archive <case> --yes`; it
+  returns with `bsim restore`, and only an archived case can be destroyed with
+  `bsim purge <archived> --id <run_id> --yes`. Manual directory deletion is
+  still possible but bypasses the audit.
+- `bsim export` is the portable handoff; it never copies a DSH session log and
+  never includes `.bsim.lock`/tmp files.
+- `history/` and `logs/` have no automatic retention; the user owns them.
 - DSH session logs have no delete API. Do not delete them from `bsim`; an
   orphan scan reports them, it does not remove them.
 
@@ -97,7 +118,8 @@ that deleting the home deletes the cases.
 - `state.json`, the decision rows, and the receipt are editable by the user;
   the gates detect inconsistency, not authorship. A receipt is a portable
   declaration, not a signature; `publish` prefers a matching receipt and the
-  log remains the execution evidence and fallback.
+  log remains the execution evidence and fallback. Export hashes detect
+  accidental corruption, not a malicious editor.
 - The case directory is `0700` when created; sharing it is a user decision.
 - The host half and the cockpit read local directories; remote/SSH workspaces
   are not supported.

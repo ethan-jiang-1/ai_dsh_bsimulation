@@ -113,6 +113,11 @@ is required.
 | host-boundary | The host half records a portable present receipt | `tests/lib/host-receipt.test.mjs` :: a presented file in a case gets one relative receipt |
 | distribution | Pack identity records behavior and assets separately | `tests/lib/pack-id.test.mjs` :: behavior and asset digests move independently |
 
+| run-protocol | Export writes a verifiable case package | `tests/cli/export.test.mjs` :: export writes a manifest-first tar with hashes and no session log |
+| run-protocol | Import verifies a package and creates a new case | `tests/cli/export.test.mjs` :: import round-trips a case and leaves the source unchanged |
+| run-protocol | Archive, restore, and purge are explicit lifecycle commands | `tests/cli/archive.test.mjs` :: archive requires --yes, moves under .archive, and list hides it |
+| deployment | The case archive lives under the case root | `tests/cli/archive.test.mjs` :: purge needs the archived run id, --yes, and leaves a session log alone |
+
 The sole-writer row proves a **detectable inconsistent edit**, not authorship: a
 coherent edit that also repairs `CURRENT.md` and the digests is not
 distinguishable from a legitimate write without a trusted external log. That is

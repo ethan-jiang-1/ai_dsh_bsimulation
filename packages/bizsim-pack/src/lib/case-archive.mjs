@@ -1,0 +1,116 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { appendCheckLog } from './ledger.mjs';
+import { readState } from './state.mjs';
+
+export const ARCHIVE_DIR = '.archive';
+const SIDECAR_SCHEMA = 1;
+
+function stamp() {
+  return new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+}
+
+export function archiveRoot(caseDir) {
+  return path.join(path.dirname(path.resolve(caseDir)), ARCHIVE_DIR);
+}
+
+export function isArchivedDir(dir) {
+  return path.basename(path.dirname(path.resolve(dir))) === ARCHIVE_DIR;
+}
+
+function sidecarFor(archivedDir) {
+  return `${path.resolve(archivedDir)}.json`;
+}
+
+function appendAudit(archiveDir, row) {
+  fs.mkdirSync(archiveDir, { recursive: true, mode: 0o700 });
+  fs.appendFileSync(path.join(archiveDir, '_audit.jsonl'), `${JSON.stringify(row)}\n`, { encoding: 'utf8', mode: 0o600 });
+}
+
+/** Move a case under <root>/.archive; reversible and non-destructive. */
+export function archiveCase(caseDir, { yes = false } = {}) {
+  if (yes !== true) throw new Error('refusing to archive without --yes');
+  const source = path.resolve(caseDir);
+  if (!fs.existsSync(source) || !fs.statSync(source).isDirectory()) throw new Error(`case not found: ${source}`);
+  if (isArchivedDir(source)) throw new Error(`case is already archived: ${source}`);
+  const state = readState(source);
+  if (fs.existsSync(path.join(source, '.bsim.lock'))) {
+    throw new Error(`refusing to archive a locked case; wait for bsim to finish: ${path.join(source, '.bsim.lock')}`);
+  }
+  const root = path.dirname(source);
+  const archiveDir = path.join(root, ARCHIVE_DIR);
+  fs.mkdirSync(archiveDir, { recursive: true, mode: 0o700 });
+  const base = path.basename(source);
+  let name = `${base}__${stamp()}`;
+  let suffix = 2;
+  while (fs.existsSync(path.join(archiveDir, name)) || fs.existsSync(`${path.join(archiveDir, name)}.json`)) {
+    name = `${base}__${stamp()}-${suffix}`;
+    suffix += 1;
+  }
+  const target = path.join(archiveDir, name);
+  const sidecar = path.join(archiveDir, `${name}.json`);
+  fs.writeFileSync(sidecar, `${JSON.stringify({
+    schema: SIDECAR_SCHEMA,
+    original_basename: base,
+    run_id: state.run_id,
+    archived_at: new Date().toISOString(),
+  }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+  try {
+    fs.renameSync(source, target);
+  } catch (error) {
+    fs.rmSync(sidecar, { force: true });
+    throw new Error(`archive move failed: ${error.message}`);
+  }
+  appendCheckLog(target, 'archive', true, `to=.archive/${name}`);
+  return { from: source, to: target, sidecar, runId: state.run_id };
+}
+
+/** Move an archived case back to its original basename or an explicit target. */
+export function restoreCase(archivedDir, { to = null } = {}) {
+  const source = path.resolve(archivedDir);
+  if (!fs.existsSync(source) || !fs.statSync(source).isDirectory()) throw new Error(`archived case not found: ${source}`);
+  if (!isArchivedDir(source)) throw new Error(`not an archived case (parent must be ${ARCHIVE_DIR}): ${source}`);
+  const state = readState(source);
+  const sidecarFile = sidecarFor(source);
+  let sidecar = null;
+  if (fs.existsSync(sidecarFile)) {
+    try {
+      sidecar = JSON.parse(fs.readFileSync(sidecarFile, 'utf8'));
+    } catch (error) {
+      throw new Error(`invalid archive sidecar: ${error.message}`);
+    }
+  }
+  const original = sidecar?.original_basename ?? path.basename(source).split('__')[0] ?? state.run_id;
+  const target = to ? path.resolve(to) : path.join(path.dirname(path.dirname(source)), original);
+  if (fs.existsSync(target)) {
+    if (!fs.statSync(target).isDirectory()) throw new Error(`restore target is not a directory: ${target}`);
+    if (fs.readdirSync(target).length > 0) throw new Error(`restore target is not empty: ${target}`);
+  }
+  if (fs.existsSync(target)) fs.rmdirSync(target);
+  fs.renameSync(source, target);
+  appendCheckLog(target, 'restore', true, `to=${path.basename(target)}`);
+  if (fs.existsSync(sidecarFile)) fs.rmSync(sidecarFile, { force: true });
+  return { from: source, to: target, runId: state.run_id };
+}
+
+/** Remove one archived case after an explicit run-id match; never a session log. */
+export function purgeCase(archivedDir, { id, yes = false } = {}) {
+  if (yes !== true) throw new Error('refusing to purge without --yes');
+  if (typeof id !== 'string' || id.trim() === '') throw new Error('purge needs --id <run_id>');
+  const source = path.resolve(archivedDir);
+  if (!fs.existsSync(source) || !fs.statSync(source).isDirectory()) throw new Error(`archived case not found: ${source}`);
+  if (!isArchivedDir(source)) throw new Error(`refusing to purge a non-archived case: ${source}`);
+  const state = readState(source);
+  if (state.run_id !== id) throw new Error(`run id mismatch: ${state.run_id} != ${id}`);
+  const archiveDir = path.dirname(source);
+  fs.rmSync(source, { recursive: true, force: true });
+  appendAudit(archiveDir, {
+    schema: 1,
+    run_id: state.run_id,
+    basename: path.basename(source),
+    purged_at: new Date().toISOString(),
+  });
+  const sidecarFile = sidecarFor(source);
+  if (fs.existsSync(sidecarFile)) fs.rmSync(sidecarFile, { force: true });
+  return { purged: source, runId: state.run_id };
+}

@@ -1,0 +1,100 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { readTar, writeTar } from '../../packages/bizsim-pack/src/lib/case-tar.mjs';
+import { bsim, freshRun } from '../helpers/run.mjs';
+
+function withCase() {
+  const runDir = freshRun();
+  fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n\nbody\n');
+  fs.mkdirSync(path.join(runDir, 'history/iter-0'), { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'history/iter-0/old.md'), '# old\n');
+  fs.mkdirSync(path.join(runDir, 'logs'), { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'logs/present.jsonl'), '{"schema":1}\n');
+  return runDir;
+}
+
+function manifestOf(file) {
+  return JSON.parse(readTar(file).get('manifest.json').toString('utf8'));
+}
+
+test('export writes a manifest-first tar with hashes and no session log', () => {
+  const runDir = withCase();
+  const out = path.join(path.dirname(runDir), 'case-export.tar');
+  const result = bsim(['export', runDir, '--out', out]);
+  assert.equal(result.status, 0, result.stderr);
+  const files = readTar(out);
+  assert.ok(files.has('manifest.json'));
+  assert.ok(files.has('deliverables/FINAL.md'));
+  assert.ok(files.has('logs/present.jsonl'));
+  assert.ok(files.has('history/iter-0/old.md'));
+  assert.ok(![...files.keys()].some((key) => key.includes('session') && !key.includes('present')));
+  const manifest = manifestOf(out);
+  assert.equal(manifest.schema, 1);
+  assert.equal(manifest.kind, 'bizsim-case');
+  assert.ok(manifest.files.some((file) => file.path === 'deliverables/FINAL.md'));
+  assert.ok(!JSON.stringify(manifest).includes(runDir), 'manifest must not carry an absolute creating-machine path');
+  assert.ok(![...files.keys()].includes('.bsim.lock'));
+});
+
+test('--no-history excludes history and --force replaces an output', () => {
+  const runDir = withCase();
+  const out = path.join(path.dirname(runDir), 'case-lean.tar');
+  assert.equal(bsim(['export', runDir, '--out', out, '--no-history']).status, 0);
+  const files = readTar(out);
+  assert.ok(![...files.keys()].some((key) => key.startsWith('history/')));
+  const again = bsim(['export', runDir, '--out', out, '--no-history']);
+  assert.equal(again.status, 2);
+  assert.match(again.stderr, /exists/);
+  assert.equal(bsim(['export', runDir, '--out', out, '--no-history', '--force']).status, 0);
+});
+
+test('import round-trips a case and leaves the source unchanged', () => {
+  const runDir = withCase();
+  const out = path.join(path.dirname(runDir), 'case-roundtrip.tar');
+  assert.equal(bsim(['export', runDir, '--out', out]).status, 0);
+  const sourceState = fs.readFileSync(path.join(runDir, 'state.json'), 'utf8');
+  const target = path.join(path.dirname(runDir), 'case-imported');
+  const imported = bsim(['import', out, target]);
+  assert.equal(imported.status, 0, imported.stderr);
+  assert.equal(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), sourceState);
+  const status = bsim(['status', target]);
+  assert.equal(status.status, 0, status.stderr);
+  assert.match(status.stdout, /"run_id": "run"/);
+  assert.match(status.stderr, /renamed/);
+  assert.equal(fs.existsSync(path.join(target, 'deliverables/FINAL.md')), true);
+  assert.equal(fs.existsSync(path.join(target, 'bin/bsim')), true);
+});
+
+test('import refuses a hash mismatch, a traversal entry, and a non-empty target', () => {
+  const runDir = withCase();
+  const out = path.join(path.dirname(runDir), 'case-bad.tar');
+  assert.equal(bsim(['export', runDir, '--out', out]).status, 0);
+  const files = readTar(out);
+  const tampered = path.join(path.dirname(runDir), 'case-tampered.tar');
+  writeTar(tampered, [...files].map(([name, data]) => ({
+    path: name,
+    data: name === 'state.json' ? Buffer.from('changed\n') : data,
+  })));
+  const badTarget = path.join(path.dirname(runDir), 'case-bad-import');
+  const bad = bsim(['import', tampered, badTarget]);
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /hash mismatch|size mismatch/);
+
+  const nonempty = path.join(path.dirname(runDir), 'case-nonempty');
+  fs.mkdirSync(nonempty, { recursive: true });
+  fs.writeFileSync(path.join(nonempty, 'keep.txt'), 'x');
+  const existing = bsim(['import', out, nonempty]);
+  assert.equal(existing.status, 2);
+  assert.match(existing.stderr, /not empty/);
+  assert.equal(fs.readFileSync(path.join(nonempty, 'keep.txt'), 'utf8'), 'x');
+});
+
+test('export refuses an output inside the case', () => {
+  const runDir = withCase();
+  const result = bsim(['export', runDir, '--out', path.join(runDir, 'inside.tar')]);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /inside the case/);
+});

@@ -9,7 +9,7 @@ The only publish unit. It contains:
 - `presets/<role>/preset.patch.yml` + `skills/` — Lean roster: `lead`,
   `analyst`, `critic`, `panelist`, `validator`;
 - `workspace/` — case manual, reference, and run templates;
-- `scripts/bsim/` — the product CLI (`setup/doctor/init/status/list/index/digest/calc/check/advance/decide/session/feedback/trace/publish`);
+- `scripts/bsim/` — the product CLI (`setup/doctor/init/status/list/index/digest/calc/check/advance/decide/session/feedback/trace/publish/export/import/archive/restore/purge`);
 - `src/` — host half (thin), pure libraries, and the prebuilt cockpit client;
 - `LICENSE` — MIT.
 
@@ -111,6 +111,7 @@ the deployment metadata without touching a case:
 ## Known limits
 
 - Source-mode: no `lib/` build and no npm publish yet.
+- No automatic case retention/prune; `history/` and `logs/` remain user-controlled.
 - Presets mount only in Web; headless bypasses role composition.
 - The run template carries `FINAL.template.md`; FINAL may be written from
   `reviewed` onward after the H2 `candidate_disposition` row. `advance --to
@@ -146,6 +147,12 @@ inventory is `bsim doctor --data [--json]`.
   A mounted host half writes a one-row `logs/present.jsonl` receipt; `publish`
   prefers the receipt and falls back to the log. `TRACE.md` is derived and not
   authority.
+- **Export / archive**: `bsim export` writes one USTAR tar with a schema-1
+  manifest, pack identity, and file hashes; `bsim import` verifies it and
+  creates a new directory with the same `run_id`. `bsim archive` moves a case
+  under `<root>/.archive`; `restore` returns it; `purge --id <run_id> --yes`
+  removes only an archived case and writes an audit row. No automatic retention;
+  no session log in any of these.
 - **Case scaffolding**: `bin/bsim` is a generated launcher that resolves an
   installed pack; it is not a copy of the CLI. `AGENTS.md` and `reference/` are
   read-only snapshots of the run manual/templates; drift is warned, not used as

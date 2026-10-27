@@ -16,7 +16,8 @@ business decision.
 > and standalone `bsim setup`/`doctor` for a copied pack. 0.1.6 lands the
 > FAQ 26 data model: a canonical data card, a case root outside the DSH home,
 > `bsim doctor --data`/`clean`, a portable present receipt, a per-profile setup
-> registry, and schema-based `accept-pack`/`migrate-case`. Real-model fixture runs
+> registry, schema-based `accept-pack`/`migrate-case`, a verifiable case export
+> (USTAR + manifest), and archive/restore/purge with an audit row. Real-model fixture runs
 > have been observed. The installed npm DSH `0.2.1-rc.3` has also mounted the
 > pack on the real Web page and completed Lead-preset turns against a standalone
 > case ([evidence](_backlog/research/evidence/2026-10-27-npm-dsh-page-turns.md)).
