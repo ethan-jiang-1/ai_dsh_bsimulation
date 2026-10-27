@@ -28,12 +28,12 @@ intent: Find and fix documentation/code disclosure, layering, context rot, test-
 
 | # | 维度 | 等级 | 一句话结论 |
 |---|---|---|---|
-| 1 | 文档/代码的清晰度与渐进披露 | **A−** | 路由链和 `Read when` 已成型；但索引有一处过期，代码侧缺一张 `src` 地图，测试侧只能按目录猜 |
+| 1 | 文档/代码的清晰度与渐进披露 | **A−** | 路由链、`Read when`、src/test 地图、结构守卫都在；剩余是 `client.js` 单文件与语义新鲜度没有 gate |
 | 2 | 代码与测试的结构层次 | **A−** | 分层干净、无反向 import；`client.js` 有分段地图，`tests/lib` 用地图+D74 明确保留平铺 |
 | 3 | 文档-执行-验收整体结构 | **A** | 权威链、L0–L4、spec-trace 1:1 都在；122 条 requirement 现有 122 个不同 proof |
-| 4 | 上下文腐化/偏移 | **B** | 三处 footer/表格断裂 + 单状态源与索引过期 + 10 个已修 bug 仍留在 live 池；守卫只覆盖了 decisions，没有覆盖同类文件 |
+| 4 | 上下文腐化/偏移 | **A−** | footer/表格断裂、状态源、bug 滞留都已修复并有通用守卫；剩余是“语义过期”仍靠人和短语检查 |
 | 5 | 测试资产的组织与覆盖 | **A−** | 567 个测试、覆盖率 94.99/79.22/95.31；document-layer replay 与弱门分支已补 |
-| 6 | 反馈通路（日志/端到端/复现） | **A−** | 真页面可自动选 workspace 并完成轮次；document-layer replay 无模型；full-page replay 仍需 session selector |
+| 6 | 反馈通路（日志/端到端/复现） | **A−** | 真页面自动选 workspace + 无模型 full-page replay；replay 依赖既有 session，且不进 CI gate |
 
 ## 发现与证据
 
