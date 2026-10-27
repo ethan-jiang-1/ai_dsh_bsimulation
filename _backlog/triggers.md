@@ -25,3 +25,5 @@ normal work; if it cannot be observed, it is not a trigger.
 At change archive and phase closeout, scan this table; if a trigger fired,
 create an issue rather than silently expanding scope.
 | T-017 | Split case identity/navigation/index out of `run-protocol` | A second consumer needs the case-artifact contract by name, or one `run-protocol` change has to pass two unrelated reviews | open `2026-10-24-case-artifacts` with the mapping table from `_backlog/_archive/issues/2026-10-24-case-artifacts.md` | active |
+| T-018 | Add automatic case retention/prune | A case's `history/iter-*` or `logs/` exceeds an agreed size budget, or a user asks why old iterations are kept | create a retention issue; choose a `bsim prune` policy; never auto-delete a case or a DSH session log | active |
+| T-019 | Make Windows a supported release surface | A Windows user needs install/export/archive, or the optional windows canary failure blocks a release | fix the `bsim init` `RUN.md` copy on Windows, rerun `release:windows-canary`, and make the job blocking | active |
