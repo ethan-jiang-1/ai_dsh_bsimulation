@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as zlib from 'node:zlib';
+import { StringDecoder } from 'node:string_decoder';
 import { insidePath } from './paths.mjs';
 
 /** Newest first; a generation is a contract with the DSH session format. */
@@ -120,17 +121,88 @@ export function readSessionText(logPath) {
   return Buffer.concat(frames.map(([start, end]) => zlib.zstdDecompressSync(raw.subarray(start, end)))).toString('utf8');
 }
 
+const READ_CHUNK = 1024 * 1024;
+/** Keep the summary's text fields bounded on a very long transcript. */
+const MAX_SUMMARY_TEXT = 1024 * 1024;
+
+/**
+ * Visit every parsed event without materializing the log. A line that spans
+ * read chunks or zstd frames is carried until it is complete. Returning `false`
+ * from the visitor stops the scan. The compressed buffer is read whole (it is
+ * much smaller than the text); the decompressed log is never held at once.
+ */
+export function forEachSessionEvent(logPath, visit) {
+  let carry = '';
+  let count = 0;
+  let skipped = 0;
+  let stopped = false;
+  const feed = (text, final = false) => {
+    if (stopped) return;
+    const lines = (carry + text).split('\n');
+    carry = final ? '' : lines.pop();
+    for (const line of lines) {
+      if (stopped) return;
+      if (!line.trim()) continue;
+      let event;
+      try {
+        event = JSON.parse(line);
+      } catch {
+        skipped += 1;
+        continue;
+      }
+      count += 1;
+      if (visit(event) === false) {
+        stopped = true;
+        return;
+      }
+    }
+  };
+
+  if (!/\.zstd$/.test(logPath)) {
+    const fd = fs.openSync(logPath, 'r');
+    const buffer = Buffer.allocUnsafe(READ_CHUNK);
+    const decoder = new StringDecoder('utf8');
+    try {
+      for (;;) {
+        const read = fs.readSync(fd, buffer, 0, READ_CHUNK, null);
+        if (read === 0) break;
+        feed(decoder.write(buffer.subarray(0, read)));
+        if (stopped) break;
+      }
+      if (!stopped) feed(decoder.end(), true);
+    } finally {
+      fs.closeSync(fd);
+    }
+  } else {
+    const raw = fs.readFileSync(logPath);
+    if (typeof zlib.zstdDecompressSync !== 'function') throw new Error('zstd decompression unavailable');
+    const frames = scanFrames(raw);
+    if (!frames) throw new Error('bad zstd framing');
+    for (const [start, end] of frames) {
+      feed(zlib.zstdDecompressSync(raw.subarray(start, end)).toString('utf8'));
+      if (stopped) break;
+    }
+    if (!stopped) feed('', true);
+  }
+  return { events: count, skipped, stopped };
+}
+
+/** The first event matching `predicate`, or null; stops reading on a match. */
+export function findSessionEvent(logPath, predicate) {
+  let found = null;
+  forEachSessionEvent(logPath, (event) => {
+    if (!predicate(event)) return true;
+    found = event;
+    return false;
+  });
+  return found;
+}
+
 function readEventsDetailed(logPath) {
   const events = [];
-  let skipped = 0;
-  for (const line of readSessionText(logPath).split('\n')) {
-    if (!line.trim()) continue;
-    try {
-      events.push(JSON.parse(line));
-    } catch {
-      skipped += 1;
-    }
-  }
+  const { skipped } = forEachSessionEvent(logPath, (event) => {
+    events.push(event);
+  });
   return { events, skipped };
 }
 
@@ -196,9 +268,9 @@ const TIMELINE_TYPES = new Set([
 /** Compact event timeline for reproducing a symptom without a model call. */
 export function sessionTimeline(logPath, { limit = 50 } = {}) {
   const rows = [];
-  for (const event of readEvents(logPath)) {
+  forEachSessionEvent(logPath, (event) => {
     const type = String(event.type ?? '');
-    if (!TIMELINE_TYPES.has(type)) continue;
+    if (!TIMELINE_TYPES.has(type)) return;
     const data = event.data ?? {};
     let detail = '';
     if (type === 'tool/call') {
@@ -220,14 +292,15 @@ export function sessionTimeline(logPath, { limit = 50 } = {}) {
     if (type === 'team/member') detail = String(data.agentPreset ?? data.member?.agentPreset ?? '');
     if (type === 'session') detail = String(event.cwd ?? '');
     rows.push({ type, time: event.time ?? null, detail });
-  }
-  return rows.slice(-limit);
+    if (rows.length > limit) rows.shift();
+  });
+  return rows;
 }
 
 export function summarizeSessionLog(logPath) {
-  const { events, skipped } = readEventsDetailed(logPath);
   const counts = { toolErrors: 0, retries: 0, aborted: 0, permissions: 0, turns: 0, steps: 0, teamMembers: 0 };
-  const types = [...new Set(events.map((event) => String(event.type ?? event.kind ?? event.event ?? 'unknown')))];
+  const typeSet = new Set();
+  let eventCount = 0;
   let tools = [];
   let agentPreset = null;
   let cwd = null;
@@ -237,8 +310,10 @@ export function summarizeSessionLog(logPath) {
   let lastError = null;
   let turnEnded = false;
   let lastTurnOutcome = null;
-  for (const event of events) {
+  const { skipped } = forEachSessionEvent(logPath, (event) => {
+    eventCount += 1;
     const type = String(event.type ?? event.kind ?? '');
+    typeSet.add(String(event.type ?? event.kind ?? event.event ?? 'unknown'));
     const data = event.data ?? {};
     if (type === 'session') {
       if (typeof event.agentPreset === 'string') agentPreset = event.agentPreset;
@@ -252,10 +327,14 @@ export function summarizeSessionLog(logPath) {
     if (!tools.length) {
       tools = data.tools ?? data.header?.tools ?? data.request?.tools ?? event.tools ?? event.request?.tools ?? [];
     }
-    if (type === 'system/message') systemText += `\n${contentText(data.message ?? data.content)}`;
+    if (type === 'system/message') {
+      systemText += `\n${contentText(data.message ?? data.content)}`;
+      if (systemText.length > MAX_SUMMARY_TEXT) systemText = systemText.slice(-MAX_SUMMARY_TEXT);
+    }
     if (type === 'assistant/message') {
       const text = contentText(data.message ?? data.content).trim();
       assistantText += `\n${text}`;
+      if (assistantText.length > MAX_SUMMARY_TEXT) assistantText = assistantText.slice(-MAX_SUMMARY_TEXT);
       if (text) lastAssistant = text.slice(0, 240);
     }
     if (type === 'turn/end') {
@@ -277,12 +356,12 @@ export function summarizeSessionLog(logPath) {
     if (type === 'turn/end') counts.turns += 1;
     if (type === 'step/end') counts.steps += 1;
     if (type === 'team/member') counts.teamMembers += 1;
-  }
+  });
   return {
-    eventCount: events.length,
+    eventCount,
     skippedLines: skipped,
     counts,
-    types,
+    types: [...typeSet],
     agentPreset,
     cwd,
     tools: Array.isArray(tools) ? tools.slice(0, 100) : [],

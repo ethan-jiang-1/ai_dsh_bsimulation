@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { readEvents, readSessionHeader, readSessionText, sessionTimeline, summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { findSessionEvent, forEachSessionEvent, readEvents, readSessionHeader, readSessionText, sessionTimeline, summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
 
 const events = [
   { type: 'session', agentPreset: 'lead' },
@@ -163,4 +163,44 @@ test('summary walks nested content shapes and an aborted turn', () => {
   assert.equal(summary.lastAssistant, 'only reasoning');
   assert.equal(summary.lastTurnOutcome, 'aborted');
   assert.equal(summary.counts.aborted, 1);
+});
+
+test('the streaming reader visits in order and stops early', () => {
+  const file = tempFile('session.v4.jsonl');
+  fs.writeFileSync(file, body, 'utf8');
+  const seen = [];
+  const result = forEachSessionEvent(file, (event) => {
+    seen.push(event.type);
+    return seen.length < 3;
+  });
+  assert.deepEqual(seen, ['session', 'system/message', 'request/header']);
+  assert.equal(result.stopped, true);
+  assert.equal(result.events, 3);
+
+  assert.equal(findSessionEvent(file, (event) => event.type === 'turn/end')?.type, 'turn/end');
+});
+
+test('a line longer than the read chunk parses once', () => {
+  const file = tempFile('session.v4.jsonl');
+  const huge = 'x'.repeat(1536 * 1024);
+  const line = JSON.stringify({ type: 'tool/result', seq: 1, data: { text: huge } });
+  fs.writeFileSync(file, `${JSON.stringify({ type: 'session', agentPreset: 'lead' })}\n${line}\n`, 'utf8');
+  const summary = summarizeSessionLog(file);
+  assert.equal(summary.eventCount, 2);
+  assert.equal(summary.skippedLines, 0);
+});
+
+test('a line split across zstd frames parses once', () => {
+  const file = tempFile('session.v4.jsonl.zstd');
+  const line = `${JSON.stringify({ type: 'tool/result', seq: 7, data: { text: 'split-me' } })}\n`;
+  const cut = Math.floor(line.length / 2);
+  const first = zlib.zstdCompressSync(Buffer.from(line.slice(0, cut)));
+  const second = zlib.zstdCompressSync(Buffer.from(line.slice(cut)));
+  fs.writeFileSync(file, Buffer.concat([first, second]));
+  const seen = [];
+  const result = forEachSessionEvent(file, (event) => {
+    seen.push(event.seq);
+  });
+  assert.equal(result.events, 1);
+  assert.deepEqual(seen, [7]);
 });

@@ -724,9 +724,11 @@ outside those roots SHALL be allowed.
 
 `bsim` SHALL read DSH session logs through one adapter that declares the
 supported generations. A directory whose only log is another `session.vN`
-generation SHALL fail with the supported list and the pack's host range. A
-header read SHALL decompress frames only until the `session` event. Session cwd
-comparisons SHALL use canonical paths.
+SHALL fail with the supported list and the host range. A header read SHALL
+decompress only until the `session` event. Summary, timeline, and present scans
+SHALL process events incrementally, so memory is bounded by the largest event; a
+line split across chunks or frames SHALL parse once. Session cwd comparisons
+SHALL use canonical paths.
 
 #### Scenario: A v4 log
 
@@ -747,6 +749,16 @@ comparisons SHALL use canonical paths.
 
 - **WHEN** the case directory is a symlink to the session cwd
 - **THEN** the cwd comparison matches by canonical path
+
+#### Scenario: A line split across frames
+
+- **WHEN** one JSON line spans two zstd frames
+- **THEN** the adapter parses it once
+
+#### Scenario: A scan stops at the first match
+
+- **WHEN** a present event appears before the end of a long log
+- **THEN** the scan stops there instead of reading the rest
 
 ### Requirement: The trace gate identifies a Lead run without prompt prose
 

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { appendCheckLog } from './ledger.mjs';
 import { assertAgentPack } from './gates/agent-pack.mjs';
 import { findPresentReceipt, receiptPath } from './present-receipt.mjs';
-import { describeSessionLookup, readEvents } from './session-log.mjs';
+import { describeSessionLookup, findSessionEvent } from './session-log.mjs';
 import { mutateState, readState } from './state.mjs';
 
 function fail(runDir, message) {
@@ -19,18 +19,16 @@ function realpathOrResolve(file) {
   }
 }
 
-function hasPresentedFinal(events, finalPath, runDir) {
+function isPresentedFinal(event, finalPath, runDir) {
+  if (String(event?.type) !== 'deliverables/presented') return false;
   const target = realpathOrResolve(finalPath);
   // `present` normally records an absolute path; a relative one is relative to
   // the session cwd, which is the run directory, not this process. The host
   // stores realpaths, so compare resolved files rather than path strings.
   const resolve = (file) => realpathOrResolve(path.isAbsolute(file) ? file : path.resolve(runDir, file));
-  return events.some((event) => {
-    if (String(event?.type) !== 'deliverables/presented') return false;
-    const files = event?.data?.files;
-    return Array.isArray(files)
-      && files.some((file) => typeof file?.path === 'string' && resolve(file.path) === target);
-  });
+  const files = event?.data?.files;
+  return Array.isArray(files)
+    && files.some((file) => typeof file?.path === 'string' && resolve(file.path) === target);
 }
 
 function accept(runDir, source) {
@@ -46,14 +44,20 @@ function accept(runDir, source) {
  * survives a case move, unlike the absolute path `present` stored. `call_id` is
  * compared only when both sides carry one: older logs may omit it.
  */
-function reconciledEvent(receipt, events) {
-  const seq = receipt?.seq;
-  if (!Number.isInteger(seq)) return null;
-  const event = events.find((candidate) => Number.isInteger(candidate?.seq) && candidate.seq === seq);
-  if (!event || String(event?.type) !== 'deliverables/presented') return null;
+function reconciles(receipt, event) {
+  if (!Number.isInteger(receipt?.seq) || !event) return false;
+  if (String(event?.type) !== 'deliverables/presented') return false;
   const callId = event?.data?.callId ?? event?.data?.callID ?? null;
-  if (receipt.call_id && callId && receipt.call_id !== callId) return null;
-  return event;
+  return !(receipt.call_id && callId && receipt.call_id !== callId);
+}
+
+/** Run one streaming scan; a read error is a result, not a thrown control path. */
+function scan(logPath, predicate) {
+  try {
+    return { event: findSessionEvent(logPath, predicate) };
+  } catch (error) {
+    return { error };
+  }
 }
 
 export function publishRun(runDir) {
@@ -82,15 +86,10 @@ export function publishRun(runDir) {
 
   // A readable log is the evidence; a receipt only has to corroborate it.
   if (lookup.log) {
-    let events;
-    try {
-      events = readEvents(lookup.log);
-    } catch (error) {
-      if (receipt) return accept(runDir, 'receipt-only; session log unreadable');
-      fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session log unreadable: ${error.message}`);
-    }
     if (receipt) {
-      if (!reconciledEvent(receipt, events)) {
+      const found = scan(lookup.log, (event) => Number.isInteger(event?.seq) && event.seq === receipt.seq);
+      if (found.error) return accept(runDir, 'receipt-only; session log unreadable');
+      if (!reconciles(receipt, found.event)) {
         fail(
           runDir,
           `cannot publish: receipt at ${receiptFile} does not reconcile with the session log ${lookup.log}; `
@@ -99,7 +98,11 @@ export function publishRun(runDir) {
       }
       return accept(runDir, 'session log');
     }
-    if (!hasPresentedFinal(events, final, runDir)) {
+    const found = scan(lookup.log, (event) => isPresentedFinal(event, final, runDir));
+    if (found.error) {
+      fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session log unreadable: ${found.error.message}`);
+    }
+    if (!found.event) {
       fail(
         runDir,
         `cannot publish: no matching receipt at ${receiptFile} and no deliverables/presented record for deliverables/FINAL.md in ${state.session_id}; call present on FINAL, then publish`,

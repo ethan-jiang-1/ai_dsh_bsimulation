@@ -13,7 +13,7 @@ import * as hitl from '../../packages/bizsim-pack/src/hitl/answers.mjs';
 // deliberate edit, not an accident.
 const SURFACES = [
   ['state', state, ['PHASES', 'RUN_SCHEMA_VERSION', 'RUN_TYPES', 'STATUSES', 'TRANSITIONS', 'deriveCurrent', 'isTransitionAllowed', 'mutateState', 'newState', 'nowIso', 'readState', 'sha256', 'validateState', 'withLock', 'writeCurrent', 'writeStateAtomic']],
-  ['session-log', sessionLog, ['LOG_CANDIDATES', 'SUPPORTED_GENERATIONS', 'describeSessionLookup', 'findSessionDir', 'readEvents', 'readSessionHeader', 'readSessionText', 'resolveSessionLog', 'sessionTimeline', 'sessionsRoot', 'summarizeSessionLog', 'validSessionId']],
+  ['session-log', sessionLog, ['LOG_CANDIDATES', 'SUPPORTED_GENERATIONS', 'describeSessionLookup', 'findSessionDir', 'findSessionEvent', 'forEachSessionEvent', 'readEvents', 'readSessionHeader', 'readSessionText', 'resolveSessionLog', 'sessionTimeline', 'sessionsRoot', 'summarizeSessionLog', 'validSessionId']],
   ['init', init, ['initRun', 'writeRunMd', 'writeRunRecord']],
   ['ledger', ledger, ['DECISION_TYPES', 'FEEDBACK_DISPOSITIONS', 'FEEDBACK_ROUTES', 'FEEDBACK_SOURCES', 'appendCheckLog', 'appendDecision', 'appendFeedback', 'appendJournal', 'decisionNoteValue', 'decisionRows', 'hasDecisionType', 'hasDecisionTypeAt', 'latestDecision', 'pendingBlockRequest']],
   ['trace', trace, ['attachSession', 'findWorkspaceSessions', 'traceEvents', 'traceFacts', 'traceRun', 'writeTrace']],
