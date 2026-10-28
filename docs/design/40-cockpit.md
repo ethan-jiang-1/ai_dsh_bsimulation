@@ -89,6 +89,11 @@ non-run row or 404.
   Loading is a skeleton; error/legacy/`not_ready`/degraded use readable state
   blocks. The Cases list uses the same header/state language with a phase dot,
   readiness `Tag`, relative updated time, a count, and the per-case open button.
+  **Theme**: the bundle never pins a palette; every color is a `--dsw-alias-*`
+  token, and a dedicated profile keeps `ui-theme preference: system` so light
+  and dark follow the browser. Status tags are colored outlines (transparent
+  fill, 1px colored border, same-color text), which stays legible on both
+  palettes.
   Timestamps are locale-aware relative copy with the raw ISO on `title`.
 - **New simulation entry**: a fourth tab type (`新建推演`, order 39) opens a form
   for the decision question, BP text or file content, and run type. Submit posts
