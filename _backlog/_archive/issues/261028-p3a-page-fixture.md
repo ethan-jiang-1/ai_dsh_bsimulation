@@ -1,6 +1,6 @@
 # Issue: P3a 真实 DSH 页面 fixture gate
 
-> 立卡: 2026-10-28 | 状态: 已完备 | 类型: Task
+> 立卡: 2026-10-28 | 状态: 已结 | 类型: Task
 
 ## 问题与期望结果
 
@@ -47,3 +47,7 @@ Decision 文档：用隔离 home、合成 case、一个**无业务内容的 sani
 - why_this_many: 一个 fixture+probe 交付；page-replay 的 aria 修复与 gate 共享验收。
 - not_split_because: fixture、gate、report 必须一起才能复跑。
 - landing_order: `2026-10-28-p3a-page-fixture`
+
+## 落地关联
+
+- change: `2026-10-28-p3a-page-fixture` (archived 2026-10-28)
