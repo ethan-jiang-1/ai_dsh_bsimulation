@@ -24,6 +24,8 @@ normal work; if it cannot be observed, it is not a trigger.
 | T-017 | Split case identity/navigation/index out of `run-protocol` | A second consumer needs the case-artifact contract by name, or one `run-protocol` change has to pass two unrelated reviews | open `2026-10-24-case-artifacts` with the mapping table from `_backlog/_archive/issues/2026-10-24-case-artifacts.md` | active |
 | T-018 | Add automatic case retention/prune | A case's `history/iter-*` or `logs/` exceeds an agreed size budget, or a user asks why old iterations are kept | create a retention issue; choose a `bsim prune` policy; never auto-delete a case or a DSH session log | active |
 | T-019 | Make Windows a supported release surface | A Windows user needs install/export/archive, or the optional windows canary failure blocks a release | fix the `bsim init` `RUN.md` copy on Windows, rerun `release:windows-canary`, and make the job blocking | active |
+| T-020 | Record the composition a case ran under (preset id + profile patch fingerprint) | A case is shown to behave differently under two profiles, or a user asks why a case changed after a profile edit | open a composition-identity change; add a non-gating `linked_profile` audit field; never fold profile config into `behaviorDigest` | active |
+| T-021 | Open a first-class user skill root for house methods | A user edits the same case method snapshot across two cases, or asks how to reuse a house method | open a change adding `customSkillDirs` plus a visible identity note; do not enable project/user default roots | active |
 
 At change archive and phase closeout, scan this table; if a trigger fired,
 create an issue rather than silently expanding scope.

@@ -52,7 +52,7 @@ runs the keyless install/standalone/uninstall path.
 | W workspace | case files, state, artifacts, export packages, `.archive` | `<case root>/<case>/`, `<root>/.archive/`, `--out` tar (default sibling) | `bsim` (single state writer), agents for artifacts, host half for `logs/present.jsonl`; export/archive are copies/moves |
 | U home | profile, user settings/skills | `$DSH_HOME/profiles/...`, `$DSH_HOME/workspace-documents` | `dsh plugin`, `bsim setup` |
 | S session | event log, projections, preset choice | `$DSH_HOME/sessions/...`; case stores `session_id` and a present receipt | DSH host / host half |
-| H host state | workspace records, deployment metadata | profile/workspace documents; per-profile `setup.json` registry | DSH / `bsim setup` |
+| H host state | workspace records, deployment metadata | profile/workspace documents; per-profile `setup.json` registry (H-plane file, P4 promise) | DSH / `bsim setup` |
 | K cache | rebuildable data | none | — |
 | X credentials | tokens/keys | DSH credential service; pack contains none | user |
 
@@ -63,20 +63,28 @@ Rules we keep:
   `pack-install` hashes the pack tree before/after install/setup/uninstall. The
   release gate also requires a tracked surface.
 - **R2 one fact, one home.** `state.json` is the case authority; the session log
-  is execution evidence; a present receipt is a checkpoint; `TRACE.md` is
-  derived. `RUN_RECORD.md` is the write-once identity and the record gate
-  reconciles its copy in `state.json`.
+  is execution evidence; a present receipt is a portable declaration that must
+  reconcile to the log by `seq`/`call_id` when the log is reachable, and is the
+  evidence (`receipt-only`) only when it is not; `TRACE.md` is derived.
+  `RUN_RECORD.md` is the write-once identity and the record gate reconciles its
+  copy in `state.json`. The behavior digest is **pack-level**: it pins the
+  installed pack's files, not the profile or a user skill root (D78).
 - **R3 model-visible ⇒ reconstructable.** We add no session event types.
 - **R6 paths explicit.** `BSIM_CASES`/explicit root/setup record; `bin/bsim`
   resolves `BSIM_PACK`/PATH/repo and skips every case-local wrapper; no absolute
-  path is written into a case. Session lookup is contained under
-  `$DSH_HOME/sessions`, and an unknown generation fails loud.
+  path is written into a case. Evidence text persisted into a case
+  (`logs/checks.md`, `TRACE.md`) passes through `portableCaseText`, so it names
+  `.`, `$DSH_HOME`, and `~`; the operator's stdout keeps the real path. Session
+  lookup is contained under `$DSH_HOME/sessions`, and an unknown generation
+  fails loud.
 - **R9 lifecycle is explicit.** `bsim export` is a verifiable tar+manifest; `bsim import` creates a new directory; `bsim archive` is a reversible move; `bsim purge` needs the archived run id, `--yes`, and an audit row. No automatic retention/prune; no session log in any of these.
 - **R8 deployment is per profile.** `setup.json` is a schema-2 registry keyed by
   profile; `bsim clean` removes only that record. The canonical fact table is
   [80-case-data](../design/80-case-data.md).
-- **R7 experience is not packaged.** Skills/templates are version-bound; user
-  edits belong in project/home skill roots or `AGENTS.md`.
+- **R7 experience is not packaged.** Skills/templates are version-bound; a
+  user's method belongs in the case snapshot (`AGENTS.md` or the method copy) or
+  in a profile-level skill row the deployer adds (D77). The pack never writes a
+  user skill root, and the case never records one.
 
 ## 4. Deliberate exceptions (do not "fix" without a product decision)
 
@@ -97,6 +105,46 @@ These are documented product-shape choices, not accidental coupling:
    record.
 5. **Source-mode tarball.** All runtime files are runnable `.js`/`.mjs`; no
    `lib/` build and no npm publish yet. If npm is approved, add a build first.
+6. **Four DSH format adapters.** `bsim` runs outside the Host process, so the
+   in-process services that would make these facts DSH-native are unreachable:
+
+   | private copy | module | DSH service it stands in for | why unreachable |
+   |---|---|---|---|
+   | session log layout, generations, zstd framing | `src/lib/session-log.mjs` | `ctx.sessionPersistence` / `ctx.sessionQuery` | `dsh` CLI has no session read |
+   | profile `cordis.patch.yml` block rows | `scripts/bsim/profile-patch.mjs` | settings / `Config.volatile()` | `dsh` CLI has no config write |
+   | home/profile resolution | `scripts/bsim/env.mjs` | `resolveDshHome()` / `resolveAgentsHome()` | zero-runtime-dependency pack (standalone) |
+   | case receipt write | `src/host/receipts.mjs` | `ctx.fs.writeText` | no atomic append; the case may not be the session workspace |
+
+   One boundary, four call sites. An unknown session generation fails loud (D72);
+   the profile patch refuses an unsupported shape instead of appending a second
+   row. The receipt write is the one host-side case write: `ctx.fs` offers
+   atomic whole-file `writeText` with version guards, not an append, so a
+   read+replace would risk `FS_STALE_VERSION` and lose a best-effort row; the
+   case also cannot be assumed to be the current workspace. A DSH upgrade that
+   changes any of these is a **pack compatibility event**,
+   not silent drift. The gap is tracked in
+   [`2026-10-28-data-plane-doc-debts`](../../_backlog/_archive/issues/2026-10-28-data-plane-doc-debts.md)
+   until DSH offers an out-of-process read/write surface.
+
+7. **User and project skill roots stay closed.** Every preset sets
+   `includeDefaultRoots: false` and points `bundledSkillDir` at the pack, so a
+   run's procedure is version-bound (D77). A user's own method has exactly two
+   extension points: the case's `AGENTS.md` / method snapshot (a per-case
+   snapshot, not a library), or a profile-level
+   `@deepseek-ai/dsh-skill-filesystem` row with `includeDefaultRoots: true` or
+   `customSkillDirs`, added by the deployer. The second is a deployment
+   override: it changes behavior without changing the pack digest, and the case
+   records neither. Revisit this only when T-021 fires.
+
+8. **Two experimental DSH plugins are a release dependency.** `agent-team` and
+   `tool-agent-team` live under `packages/experimental/`, which 24/26 say to
+   reference rather than depend on. They are a product decision (D4): a full
+   run's collaboration channel, inserted by the bundle patch and declared as
+   peers. Mitigations: `engines.dsh` gates the whole host range; `bsim setup`
+   preflights the one-of-two conflict; the pack imports neither at runtime (they
+   are rows, not code imports); a DSH release that removes or renames them is a
+   **pack compatibility event**. Revisit if they leave `experimental/`, or if a
+   team-less profile must be supported.
 
 ## 5. Tests that keep this honest
 
@@ -105,22 +153,25 @@ These are documented product-shape choices, not accidental coupling:
 | Bundle metadata/patch/icon/locale | `checks/gates/pack.mjs` + `tests/checks/framework.test.mjs` |
 | Tarball contents / tracked surface | `checks/release/artifact.mjs` + `tests/checks/release-artifact.test.mjs` + `tests/installation/artifact-clean.test.mjs` |
 | Clean install + standalone + uninstall + no pack writes | `checks/release/profile-smoke.mjs` + `tests/checks/install-gate.test.mjs` |
-| Preset patch layout / bundled skills | `tests/contracts/presets.test.mjs` + real `skill` turn |
-| Pack identity / mismatch / moved case | `tests/lib/agent-pack.test.mjs`, `portability.test.mjs` |
-| closed vs published | `tests/lib/publish.test.mjs` |
-| case isolation | `tests/lib/isolation.test.mjs` |
-| host effective directory | `tests/lib/host-directory.test.mjs` |
+| Preset layout / bundled skill root resolves (keyless) | `tests/contracts/presets.test.mjs` :: every preset bundledSkillDir resolves to a real skill root |
+| Pack identity / mismatch / moved case | `tests/lib/gates/agent-pack.test.mjs`, `tests/lib/case/portability.test.mjs` |
+| closed vs published | `tests/lib/gates/publish.test.mjs` |
+| case isolation | `tests/lib/core/isolation.test.mjs` |
+| Concurrent single writer (fail closed, exactly once) | `tests/cli/concurrency.test.mjs` |
+| Setup home roots (whitelist diff) | `tests/cli/setup-data.test.mjs` |
+| host effective directory | `tests/lib/host/host-directory.test.mjs` |
 | setup tarball path | `tests/cli/setup.test.mjs` + install gate |
 | Home/data/doctor boundaries | `tests/installation/home-resolution.test.mjs`, `setup-doctor-boundaries.test.mjs` |
 | Profile coexistence (dedicated/shared) | `checks/release/profile-smoke.mjs` shared smoke + `tests/installation/setup-doctor-boundaries.test.mjs` |
 | Case/local resolver/session containment | `tests/installation/case-boundaries.test.mjs` |
 | Case data card / doctor inventory / clean | `tests/cli/setup-data.test.mjs` + `tests/contracts/doc-contract.test.mjs` |
 | Setup record per profile | `tests/cli/setup-data.test.mjs` + `tests/installation/setup-doctor-boundaries.test.mjs` |
-| Portable present receipt | `tests/lib/present-receipt.test.mjs`, `host-receipt.test.mjs`, `publish.test.mjs` |
-| Schema compatibility / accept / migrate | `tests/lib/compat.test.mjs`, `pack-id.test.mjs`, `agent-pack.test.mjs` |
-| Session-log adapter / canonical path | `tests/lib/session-adapter.test.mjs`, `session-log.test.mjs` |
-| Case-root resolution / DSH-owned guards | `tests/cli/setup-data.test.mjs`, `tests/lib/portability.test.mjs` |
-| Export/import tar and manifest | `tests/lib/case-tar.test.mjs`, `tests/cli/export.test.mjs` |
+| Portable present receipt (log-first, `receipt-only` fallback) | `tests/lib/gates/present-receipt.test.mjs`, `tests/lib/host/host-receipt.test.mjs`, `tests/lib/gates/publish.test.mjs` |
+| BP provenance note (basename, digest, no machine path) | `tests/lib/core/bp-source.test.mjs` |
+| Schema compatibility / accept / migrate | `tests/lib/case/compat.test.mjs`, `tests/lib/case/pack-id.test.mjs`, `tests/lib/gates/agent-pack.test.mjs` |
+| Session-log adapter / canonical path | `tests/lib/evidence/session-adapter.test.mjs`, `tests/lib/evidence/session-log.test.mjs` |
+| Case-root resolution / DSH-owned guards | `tests/cli/setup-data.test.mjs`, `tests/lib/case/portability.test.mjs` |
+| Export/import tar and manifest | `tests/lib/case/case-tar.test.mjs`, `tests/cli/export.test.mjs` |
 | Archive/restore/purge | `tests/cli/archive.test.mjs` |
 
 Live page/model turns are **controlled observations**, not CI gates. `pnpm

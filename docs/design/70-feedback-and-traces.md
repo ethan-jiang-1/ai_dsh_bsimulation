@@ -13,11 +13,12 @@ not copy it into the run bundle and we do not invent a parallel event stream.
 
 Execution evidence is **local to the DSH home**, but a case is portable. When
 the host half observes `present`, it writes one case-relative row to
-`logs/present.jsonl`; `bsim publish` prefers that receipt and falls back to the
-original log. A case moved with a receipt can publish; without one, the log is
-the only source, `TRACE.md` remains a derived projection, and a handoff still
-carries FINAL, decisions, checks, the receipt, and the case artifacts rather
-than the raw log.
+`logs/present.jsonl`. `bsim publish` treats a readable log as the evidence and
+requires the receipt to reconcile to it by `seq`/`call_id`; only when no log is
+reachable is the receipt the evidence (`receipt-only`). A case moved with a
+receipt can publish; without one, the log is the only source, `TRACE.md` remains
+a derived projection, and a handoff still carries FINAL, decisions, checks, the
+receipt, and the case artifacts rather than the raw log.
 
 The run bundle stores only **pointers and curation**:
 

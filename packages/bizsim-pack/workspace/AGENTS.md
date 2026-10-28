@@ -24,9 +24,10 @@ procedure. Do not infer the phase from the directory listing.
 - Panel verdicts are evidence, not a vote; preserve dissent. The Validator
   never reads `EXECUTE.md` reasoning.
 - Write `FINAL.md` only after the H2 `candidate_disposition`; call `present`
-  before `publish`; publish accepts the case-relative present receipt or the
-  DSH session log. `advance --to closed` leaves `closed_unpublished`; only
-  `publish` writes `accepted_working_view`.
+  before `publish`; publish takes the session log when readable, otherwise the
+  receipt. `advance --to
+  closed` leaves `closed_unpublished`; only `publish` writes
+  `accepted_working_view`.
 - A case records its agent pack. If `bsim status` names a same-schema drift,
   run `bsim accept-pack <this-dir>` (an explicit, logged acceptance) or install
   the recorded pack. A different schema stays fail-closed; `migrate-case`

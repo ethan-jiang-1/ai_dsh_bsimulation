@@ -6,6 +6,7 @@ import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { attachSession, traceEvents, writeTrace } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
+import { portableCaseText } from '../../../packages/bizsim-pack/src/lib/paths.mjs';
 import { withHome } from '../../helpers/run.mjs';
 import { BP } from '../../helpers/paths.mjs';
 
@@ -147,4 +148,28 @@ test('traceEvents degrades to an empty timeline when the log is unreadable', () 
   withHome(home, () => {
     assert.deepEqual(traceEvents(runDir), []);
   });
+});
+
+test('the derived trace keeps the machine out of the case', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-trace-home-'));
+  const file = withHome(home, () => writeTrace(runDir));
+  const text = fs.readFileSync(file, 'utf8');
+  assert.match(text, /\$DSH_HOME\/sessions/);
+  assert.equal(text.includes(home), false, 'TRACE.md carries the absolute DSH home');
+  assert.equal(text.includes(os.homedir()), false, 'TRACE.md carries the OS home');
+});
+
+test('portableCaseText rewrites the case root, the DSH home, and the OS home', () => {
+  const runDir = '/tmp/bsim-portable-case';
+  const previous = process.env.DSH_HOME;
+  try {
+    process.env.DSH_HOME = '/tmp/bsim-portable-home';
+    assert.equal(portableCaseText(runDir, `${runDir}/state.json`), './state.json');
+    assert.equal(portableCaseText(runDir, '/tmp/bsim-portable-home/sessions/a'), '$DSH_HOME/sessions/a');
+    assert.equal(portableCaseText(runDir, path.join(os.homedir(), 'notes.md')), '~/notes.md');
+  } finally {
+    if (previous === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = previous;
+  }
 });

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,6 +32,23 @@ export function canonicalPath(value) {
 export function insidePath(parent, child) {
   const rel = path.relative(canonicalPath(parent), canonicalPath(child));
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+/**
+ * Machine roots in text that is persisted inside a case become portable tokens:
+ * the case root is `.`, the DSH home is `$DSH_HOME`, the OS home is `~`.
+ * Callers keep the real path in what they print; only the on-disk copy travels.
+ */
+export function portableCaseText(runDir, text) {
+  let out = String(text ?? '');
+  for (const root of new Set([path.resolve(runDir), canonicalPath(runDir)])) {
+    if (typeof root === 'string' && root.length > 1) out = out.split(root).join('.');
+  }
+  const home = dshHome();
+  if (home) out = out.split(home).join('$DSH_HOME');
+  const userHome = os.homedir();
+  if (userHome && userHome.length > 1) out = out.split(userHome).join('~');
+  return out;
 }
 
 /** The explicitly configured DSH home, or null when the caller did not set one. */

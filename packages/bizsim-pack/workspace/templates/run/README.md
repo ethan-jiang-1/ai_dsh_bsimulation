@@ -16,7 +16,7 @@ only when lost. It is not a second state or a gate input.
 | `NODES.md` | v7 shim | old links only | no | init |
 | `method-library.md` | v7 shim | old links only | no | init |
 | `question-patterns.md` | v7 shim | old links only | no | init |
-| `input/` | BP copy | L2 | yes | init |
+| `input/` | BP copy + provenance note (`BP.source.json`) | L2 | yes | init |
 | `frame/` | H0 goal and frame | L2 | yes | init |
 | `basis/` | B-* ledger and sources | L2 | yes | basis |
 | `scenarios/` | driver tree and scenarios | L2 | yes | simulated |

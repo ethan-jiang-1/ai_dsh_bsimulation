@@ -12,7 +12,7 @@ behavior, then register it here and in `docs/spec-trace.md`.
 | `case/` | `pack-id`, `compat`, `portability`, `case-tar`, `case-archive`, `case-export` | identity, portability, archive/export |
 | `host/` | `host-apply`, `host-directory`, `host-publish`, `host-receipt` | host-half wiring |
 | `cockpit/` | `cockpit`, `cockpit-cases`, `cockpit-process` | projection and documents |
-| `core/` | `md`, `permissions`, `isolation`, `calc`, `run-record`, `env` | shared helpers and safety |
+| `core/` | `md`, `permissions`, `isolation`, `calc`, `run-record`, `env`, `bp-source` | shared helpers and safety |
 
 All files carry the `.test.mjs` suffix and run from the repository root:
 

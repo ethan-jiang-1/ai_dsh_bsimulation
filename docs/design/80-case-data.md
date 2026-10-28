@@ -24,7 +24,7 @@ root, and installed pack are. It is not business state.
 | identity (write-once) | `bsim` | `<case>/RUN_RECORD.md` | case dir | same | user | with the case | legacy cases may lack it |
 | human decisions / feedback | human + `bsim` append | `<case>/decisions/`, `human/` | case dir | same | user + agent | with the case | append-only |
 | gate audit / journal | `bsim` / agents | `<case>/logs/`, `journal.md` | case dir | same | user | with the case | no rotation; user-controlled |
-| input BP | user (frozen copy) | `<case>/input/BP.md` | `bp_sha256` | with the case | user + agent | with the case | source edits do not follow |
+| input BP | user (frozen copy) | `<case>/input/BP.md` + `input/BP.source.json` | `bp_sha256` | with the case | user + agent | with the case | source edits do not follow |
 | deliverables | user | `<case>/deliverables/FINAL.md` | case dir | until the user deletes it | user | with the case | `present` is path-only |
 | present receipt | host half (portable declaration) | `<case>/logs/present.jsonl` | session id + case-relative path | with the case | user | delete it to fall back to the log | one row per present |
 | compass / trace / index | none (derived) | `CURRENT.md`, `TRACE.md`, `<root>/INDEX.md` | case / root | rebuildable | user | regenerate or delete | none |
@@ -34,12 +34,18 @@ root, and installed pack are. It is not business state.
 `RUN_RECORD.md` is the write-once identity authority; `state.json` carries a
 copy for machine use, and the structure/record gate fails when they disagree.
 `TRACE.md` is a derived projection; it is never a gate input.
+`input/BP.source.json` is a provenance label, not an identity: it carries
+`schema: 1`, the BP basename, `bp_sha256`, and `captured_at`. It never carries a
+machine path, and a case without it stays valid.
 
 The present **declaration** and the session log are two records of one event,
-with different jobs: `publish` uses the matching receipt when the case travels;
-the log is the execution record and the fallback when no receipt exists. A
-receipt is not a derived cache (the log may be gone), and it is not a
-signature (a user can edit it). That is the deliberate portability trade.
+with different jobs. **The readable log is the evidence.** A receipt only
+corroborates it: `publish` finds the `deliverables/presented` event at the
+receipt's `seq` (and compares `call_id` when both carry one). A receipt that
+does not reconcile fails closed and names both paths. When no log is reachable
+(absent, unreadable, or an unsupported generation), the receipt is the evidence
+that travelled with the case, and the check-log row says `receipt-only`. That is
+the deliberate portability trade: a receipt is a declaration, not a signature.
 
 ## Deployment facts
 
@@ -48,7 +54,7 @@ signature (a user can edit it). That is the deliberate portability trade.
 | home | DSH | `$DSH_HOME` | machine/account | until removed | delete the home after copying cases and the pack |
 | profile | DSH | `$DSH_HOME/profiles/<p>/` | profile | until removed | `dsh plugin remove dsh-bizsim-pack` |
 | profile patch | DSH + `bsim setup` rows | `$DSH_HOME/profiles/<p>/cordis.patch.yml` | profile | until edited | edit the patch or remove the pack |
-| setup record | `bsim` | `$DSH_HOME/bizsim/setup.json` | profile (schema 2 registry) | until cleaned | `bsim clean --home <dir> [--profile <p>] --yes` |
+| setup record | `bsim` (H-plane file, P4 promise) | `$DSH_HOME/bizsim/setup.json` | profile (schema 2 registry) | until cleaned | `bsim clean --home <dir> [--profile <p>] --yes` |
 | case root | user | configured path | machine/profile | until changed | delete individual cases manually |
 | first-use workspace | DSH | `<home>/workspace-documents` | home | until removed | move files, then remove the directory |
 | installed pack | npm/profile | `profiles/<p>/node_modules/dsh-bizsim-pack` | profile | until reinstall | remove the pack from the profile |
@@ -59,6 +65,14 @@ The setup record is a deployment **audit**, not the installed-pack authority:
 names a version/digest mismatch rather than treating the record as a second
 pack identity. `state.json#agent_pack` is a checked copy of the write-once
 identity in `RUN_RECORD.md`.
+
+**Plane and promise are two axes.** `setup.json` lives on the H plane (a
+schema-checked, model-invisible home file) and makes a P4 (profile configuration)
+promise. It records *where the deployment is*, nothing else: any user-tunable
+knob belongs in `Config`/`.volatile()` or a preset row, not here, so the file
+cannot grow into a settings bag. `bsim` is outside the Host service tree, so
+`ctx.storageDomain` is not reachable; the private schema plus `bsim clean` is the
+declared cost.
 
 ## Export and archive
 
@@ -112,18 +126,45 @@ that deleting the home deletes the cases.
   with a real migration for it exists.
 - `agent_pack` records the full, behavior, and assets digests. `workspace/`
   changes move assets, not behavior; a case's copied manual remains a snapshot.
+  The behavior digest covers the installed pack's `package.json`,
+  `cordis.patch.yml`, `presets/`, `src/`, and `scripts/` — **it pins the pack,
+  not the profile or the resolved composition.** A profile-level `preset-lead`
+  override changes behavior without changing the digest or tripping
+  `accept-pack`; that is a deployment choice the user owns, and recording it is
+  deferred until a real cross-profile incident (D78, T-020).
 
 ## Trust model and limits
 
 - `state.json`, the decision rows, and the receipt are editable by the user;
   the gates detect inconsistency, not authorship. A receipt is a portable
-  declaration, not a signature; `publish` prefers a matching receipt and the
-  log remains the execution evidence and fallback. Export hashes detect
+  declaration, not a signature. A readable session log is the evidence; a
+  receipt must reconcile to it by `seq`/`call_id`, and only an unreachable log
+  makes the receipt the evidence (`receipt-only`). Export hashes detect
   accidental corruption, not a malicious editor.
+- **A case is the session working directory, or under it.** DSH's file sandbox
+  is `workspace-write`: a model turn cannot write a case that lives outside the
+  session workspace. Start DSH at the case (or at its root) as
+  [66-standalone](../guides/66-standalone.md) shows; creating a case from the
+  repository is an operator action through `bsim init`, not a model action.
 - The case directory is `0700` when created; sharing it is a user decision.
+- `state.json` has one writer at a time: a second `bsim` waits briefly, then
+  fails closed without changing state; `revision` advances by exactly one per
+  accepted write.
+- Evidence text written into a case is portable: `logs/checks.md` rows and
+  `TRACE.md` name `.`, `$DSH_HOME`, and `~` instead of machine paths, while the
+  operator's stdout keeps the real path.
 - The host half and the cockpit read local directories; remote/SSH workspaces
   are not supported.
 - No secret belongs in a case. Provider credentials stay in DSH.
+
+**User extension has exactly two doors** (D77). The first is inside the case:
+`AGENTS.md` and the method copy are a snapshot, editable per case and never a
+library. The second is the profile: a deployer may add a
+`@deepseek-ai/dsh-skill-filesystem` row with `includeDefaultRoots: true` or
+`customSkillDirs`. The pack's own presets keep those roots closed so a run's
+procedure is version-bound; a profile override changes behavior without changing
+the pack digest, and the case records neither. Opening a first-class user root
+is deferred until T-021 fires.
 
 ## See also
 
@@ -132,5 +173,6 @@ that deleting the home deletes the cases.
   [distribution](../../openspec/specs/distribution/spec.md).
 - Decisions: [D32](../decisions.md) (case is the directory), D59 (pack identity), D67 (placement),
   D68 (receipt), D69 (schema compatibility), D70 (per-profile record), D71
-  (root resolution), D72 (session adapter).
+  (root resolution), D72 (session adapter), D76 (log-first publish evidence),
+  D77 (user method doors), D78 (pack-level identity).
 - Inventory command: `bsim doctor --data [--json]`.

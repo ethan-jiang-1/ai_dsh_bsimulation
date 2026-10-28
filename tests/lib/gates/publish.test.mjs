@@ -43,6 +43,26 @@ function presentEvent(file) {
   return { type: 'deliverables/presented', data: { files: [{ path: file, description: 'brief' }] } };
 }
 
+/** A persisted event with the `seq` the log and the receipt both carry. */
+function presentedAt(seq, file, callId = null) {
+  return {
+    seq,
+    type: 'deliverables/presented',
+    data: { callId, turn: 1, files: [{ path: file, description: 'brief' }] },
+  };
+}
+
+function receiptFor(runDir, { seq = 1, callId = null, file = 'deliverables/FINAL.md', sessionId = SESSION } = {}) {
+  return makePresentReceipt({
+    sessionId,
+    seq,
+    callId,
+    turn: 1,
+    caseDir: runDir,
+    file: path.join(runDir, file),
+  });
+}
+
 function checkLog(runDir) {
   return fs.readFileSync(path.join(runDir, 'logs/checks.md'), 'utf8');
 }
@@ -171,7 +191,7 @@ test('a receipt publishes a moved case when the original log is gone', () => {
   fs.cpSync(runDir, moved, { recursive: true });
   const state = withHome(undefined, () => publishRun(moved));
   assert.equal(state.status, 'accepted_working_view');
-  assert.match(checkLog(moved), /FINAL presented: deliverables\/FINAL\.md \(receipt\)/);
+  assert.match(checkLog(moved), /FINAL presented: deliverables\/FINAL\.md \(receipt-only\)/);
 });
 
 test('a moved case publishes with a receipt even under a different DSH home', () => {
@@ -187,7 +207,7 @@ test('a moved case publishes with a receipt even under a different DSH home', ()
   const otherHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-other-home-'));
   const state = withHome(otherHome, () => publishRun(moved));
   assert.equal(state.status, 'accepted_working_view');
-  assert.match(checkLog(moved), /\(receipt\)/);
+  assert.match(checkLog(moved), /\(receipt-only\)/);
 });
 
 test('a receipt for another session does not publish', () => {
@@ -200,4 +220,66 @@ test('a receipt for another session does not publish', () => {
   }));
   assert.throws(() => withHome(undefined, () => publishRun(runDir)), /no matching receipt.*DSH_HOME is unset/);
   assert.equal(readState(runDir).status, 'closed_unpublished');
+});
+
+test('a receipt that agrees with the log publishes on the log', () => {
+  const runDir = freshClosedRun();
+  appendPresentReceipt(runDir, receiptFor(runDir, { seq: 7, callId: 'call-7' }));
+  const home = writeSession(runDir, [presentedAt(7, path.join(runDir, 'deliverables/FINAL.md'), 'call-7')]);
+  const state = withHome(home, () => publishRun(runDir));
+  assert.equal(state.status, 'accepted_working_view');
+  assert.match(checkLog(runDir), /\(session log\)/);
+  assert.doesNotMatch(checkLog(runDir), /receipt-only/);
+});
+
+test('a receipt that disagrees with a readable log fails closed', () => {
+  const runDir = freshClosedRun();
+  appendPresentReceipt(runDir, receiptFor(runDir, { seq: 9, callId: 'call-9' }));
+  const home = writeSession(runDir, [presentedAt(7, path.join(runDir, 'deliverables/FINAL.md'), 'call-7')]);
+  assert.throws(
+    () => withHome(home, () => publishRun(runDir)),
+    (error) => {
+      assert.match(error.message, /does not reconcile/);
+      assert.match(error.message, /logs\/present\.jsonl/);
+      assert.match(error.message, /session\.v4\.jsonl/);
+      assert.ok(error.message.includes(path.join(home, 'sessions')), 'the operator keeps the real log path');
+      return true;
+    },
+  );
+  assert.equal(readState(runDir).status, 'closed_unpublished');
+  const log = checkLog(runDir);
+  assert.match(log, /\| publish \| FAIL \|/);
+  assert.match(log, /\.\/logs\/present\.jsonl/);
+  assert.match(log, /\$DSH_HOME\/sessions/);
+  assert.equal(log.includes(runDir), false, 'the FAIL row carries the case path');
+  assert.equal(log.includes(home), false, 'the FAIL row carries the absolute DSH home');
+});
+
+test('a receipt without a seq cannot reconcile against a readable log', () => {
+  const runDir = freshClosedRun();
+  const row = receiptFor(runDir, { seq: 3 });
+  delete row.seq;
+  appendPresentReceipt(runDir, row);
+  const home = writeSession(runDir, [presentedAt(3, path.join(runDir, 'deliverables/FINAL.md'))]);
+  assert.throws(() => withHome(home, () => publishRun(runDir)), /does not reconcile/);
+  assert.equal(readState(runDir).status, 'closed_unpublished');
+});
+
+test('a receipt alone is labelled receipt-only', () => {
+  const runDir = freshClosedRun();
+  appendPresentReceipt(runDir, receiptFor(runDir, { seq: 3 }));
+  const state = withHome(undefined, () => publishRun(runDir));
+  assert.equal(state.status, 'accepted_working_view');
+  assert.match(checkLog(runDir), /\(receipt-only\)/);
+});
+
+test('a moved case still reconciles through the log by seq', () => {
+  const runDir = freshClosedRun();
+  appendPresentReceipt(runDir, receiptFor(runDir, { seq: 5, callId: 'call-5' }));
+  const home = writeSession(runDir, [presentedAt(5, path.join(runDir, 'deliverables/FINAL.md'), 'call-5')]);
+  const moved = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-moved-reconcile-')), 'case-moved');
+  fs.cpSync(runDir, moved, { recursive: true });
+  const state = withHome(home, () => publishRun(moved));
+  assert.equal(state.status, 'accepted_working_view');
+  assert.match(checkLog(moved), /\(session log\)/);
 });

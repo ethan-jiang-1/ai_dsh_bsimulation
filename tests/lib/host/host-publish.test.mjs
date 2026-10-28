@@ -52,6 +52,6 @@ test('a simulated host present event produces the receipt that publish consumes'
 
   const state = withHome(undefined, () => publishRun(runDir));
   assert.equal(state.status, 'accepted_working_view');
-  assert.match(fs.readFileSync(path.join(runDir, 'logs/checks.md'), 'utf8'), /FINAL presented: deliverables\/FINAL\.md \(receipt\)/);
+  assert.match(fs.readFileSync(path.join(runDir, 'logs/checks.md'), 'utf8'), /FINAL presented: deliverables\/FINAL\.md \(receipt-only\)/);
   assert.equal(readState(runDir).status, 'accepted_working_view');
 });

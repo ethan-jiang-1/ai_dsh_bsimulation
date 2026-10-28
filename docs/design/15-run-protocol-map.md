@@ -16,6 +16,7 @@ Read with [50-run-state](50-run-state.md).
 - `Phases advance only through bsim`
 - `state.json has exactly one writer`
 - `BP and Basis are frozen`
+- `A frozen BP copy names its source`
 - `Runs are listed without selecting a latest`
 - `The run index is derived data`
 - `The workspace index is manual and derived`
@@ -70,6 +71,7 @@ Read with [80-case-data](80-case-data.md) and [66-standalone](../guides/66-stand
 - `A case continues under a compatible pack by explicit acceptance`
 - `A case migrates by copy-forward`
 - `A case cannot be created inside a DSH-owned root`
+- `Persisted case evidence carries portable paths`
 
 ## Lifecycle and method
 

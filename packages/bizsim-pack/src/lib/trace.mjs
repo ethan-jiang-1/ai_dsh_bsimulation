@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendJournal } from './ledger.mjs';
-import { canonicalPath, insidePath } from './paths.mjs';
+import { canonicalPath, insidePath, portableCaseText } from './paths.mjs';
 import {
   describeSessionLookup,
   readSessionHeader,
@@ -211,7 +211,7 @@ export function findWorkspaceSessions(runDir) {
 export function writeTrace(runDir) {
   const file = path.join(runDir, 'TRACE.md');
   const tmp = `${file}.tmp`;
-  fs.writeFileSync(tmp, traceRun(runDir), 'utf8');
+  fs.writeFileSync(tmp, portableCaseText(runDir, traceRun(runDir)), 'utf8');
   fs.renameSync(tmp, file);
   return file;
 }

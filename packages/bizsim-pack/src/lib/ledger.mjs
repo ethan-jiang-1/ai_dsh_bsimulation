@@ -8,6 +8,7 @@ import {
   latestDecision,
 } from './decisions.mjs';
 import { assertAgentPack } from './gates/agent-pack.mjs';
+import { portableCaseText } from './paths.mjs';
 import { mutateState, nowIso, readState, withLock } from './state.mjs';
 
 export { decisionNoteValue, decisionRows, hasDecisionType, hasDecisionTypeAt, latestDecision };
@@ -19,7 +20,7 @@ function cell(value) {
 export function appendCheckLog(runDir, gate, ok, detail = '') {
   const file = path.join(runDir, 'logs/checks.md');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const row = `| ${nowIso()} | ${gate} | ${ok ? 'PASS' : 'FAIL'} | ${cell(detail)} |\n`;
+  const row = `| ${nowIso()} | ${gate} | ${ok ? 'PASS' : 'FAIL'} | ${cell(portableCaseText(runDir, detail))} |\n`;
   fs.appendFileSync(file, row, 'utf8');
 }
 

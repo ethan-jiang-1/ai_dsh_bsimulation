@@ -139,7 +139,12 @@ inventory is `bsim doctor --data [--json]`.
   behaviorDigest, assetsDigest}` in `state.json` and `RUN_RECORD.md`.
   `run_schema_version` is the hard compatibility gate; a same-schema digest
   difference names `bsim accept-pack <case>`, and `bsim migrate-case <old>
-  <new>` copies a case forward without rewriting the old directory.
+  <new>` copies a case forward without rewriting the old directory. The digest
+  pins the installed pack, not the profile: a profile-level preset override
+  changes behavior without changing it.
+- **BP provenance**: `bsim init` writes `input/BP.source.json` (schema 1) beside
+  the frozen `input/BP.md`: the BP basename, `bp_sha256`, and `captured_at`. It
+  never records a machine path, and a case without it stays valid.
 - **Host state**: `bsim setup` writes a per-profile registry at
   `$DSH_HOME/bizsim/setup.json` as deployment metadata. Dedicated setup also
   writes a `workspace-controller` row to keep DSH's first-use workspace under
@@ -148,8 +153,9 @@ inventory is `bsim doctor --data [--json]`.
 - **Session**: `state.json#session_id` links the case to the DSH session. The
   raw log stays under `$DSH_HOME/sessions`; it is never copied into the case.
   A mounted host half writes a one-row `logs/present.jsonl` receipt; `publish`
-  prefers the receipt and falls back to the log. `TRACE.md` is derived and not
-  authority.
+  treats a readable log as the evidence and requires the receipt to reconcile to
+  it, falling back to `receipt-only` only when no log is reachable. `TRACE.md`
+  is derived and not authority.
 - **Export / archive**: `bsim export` writes one USTAR tar with a schema-1
   manifest, pack identity, and file hashes; `bsim import` verifies it and
   creates a new directory with the same `run_id`. `bsim archive` moves a case
@@ -161,7 +167,11 @@ inventory is `bsim doctor --data [--json]`.
   read-only snapshots of the run manual/templates; drift is warned, not used as
   authority.
 - **Cache**: none.
-- **Secrets**: none; provider credentials are DSH's concern.
+- **Secrets**: none; provider credentials are DSH's concern. Web fetches are
+  denied by the host half when a run has a `restricted` or `secret` source.
+- **Configuration**: no row `Config`; the rows are static and constants (for
+  example the receipt walk-up depth of 8) live in code. Add `Config` only
+  when a value is genuinely user-tunable.
 
 Upgrade/uninstall replaces the installed pack but leaves the case, its agent
 identity, and its artifacts. A case without `agent_pack` is reported as
@@ -177,7 +187,9 @@ record; `bsim clean` removes the record and nothing else.
 - **Artifact**: tarball from `pnpm pack`. The pack is source-mode (`.js`/`.mjs`;
   no `lib/` build) and is not published to npm yet.
 - **Surface**: presets mount in Web; headless bypasses preset composition.
-  Agent Teams is one-of-two; `bsim doctor --profile <p>` names conflicts.
+  Agent Teams is one-of-two and depends on two experimental DSH plugins (see
+  [67 §4](../../docs/guides/67-dsh-pack-conformance.md)); `bsim doctor --profile
+  <p>` names conflicts.
 - **Dependencies**: shared DSH packages are peer dependencies; the pack imports
   no DSH package at runtime.
 

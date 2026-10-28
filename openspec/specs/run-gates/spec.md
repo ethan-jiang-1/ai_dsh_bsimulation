@@ -138,11 +138,12 @@ failed or aborted last turn, or an unreadable log SHALL fail the gate.
 
 ### Requirement: Publishing requires a present record
 
-`bsim publish` SHALL set `accepted_working_view` only when
-`deliverables/FINAL.md` exists and the linked DSH session log contains a
-`deliverables/presented` event whose `files[].path` resolves to that file. A
-missing session link, unset `DSH_HOME`, missing log, or absent present record
-SHALL fail without changing status.
+`bsim publish` SHALL set `accepted_working_view` only when FINAL exists and
+present evidence resolves to it. Evidence SHALL be a `deliverables/presented`
+record in a readable session log, or a matching `logs/present.jsonl` receipt
+when the log is absent, unreadable, or of an unsupported generation. A readable
+log SHALL be the evidence. Missing evidence or a failing reconciliation SHALL
+fail without changing status.
 
 #### Scenario: Present recorded for FINAL
 
@@ -152,9 +153,9 @@ SHALL fail without changing status.
 
 #### Scenario: No present record
 
-- **WHEN** the closed run’s log has no present event for FINAL
-- **THEN** publish fails naming the missing record, status is unchanged, and a
-  FAIL row is appended
+- **WHEN** the closed run has neither a matching receipt nor a log record
+- **THEN** publish fails naming both locations, status is unchanged, and a FAIL
+  row is appended
 
 #### Scenario: Present names another file
 
@@ -163,8 +164,20 @@ SHALL fail without changing status.
 
 #### Scenario: Unset DSH_HOME
 
-- **WHEN** `DSH_HOME` is unset at publish time
-- **THEN** publish fails with an actionable message and status is unchanged
+- **WHEN** `DSH_HOME` is unset and a matching receipt exists
+- **THEN** publish accepts the receipt instead of failing on the missing home
+
+#### Scenario: Receipt without a readable log
+
+- **WHEN** no session log is readable and `logs/present.jsonl` has a receipt for
+  the linked session and FINAL
+- **THEN** `bsim publish` sets `accepted_working_view`
+
+#### Scenario: Receipt disagrees with the log
+
+- **WHEN** a readable log exists and the receipt's `seq` does not match a
+  `deliverables/presented` event for the linked session
+- **THEN** publish fails closed and names the receipt path and the log path
 
 ### Requirement: The current validated phase requires the candidate plan gate
 

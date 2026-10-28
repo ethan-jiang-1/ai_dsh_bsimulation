@@ -74,6 +74,12 @@ cd "$BSIM_CASES/case-<slug>"
 ./bin/bsim status .
 ```
 
+The case must be the session's working directory, or live under it. DSH's file
+sandbox is `workspace-write`: a model turn cannot write a case outside the
+session workspace, so `bsim init` from the repository is an **operator** action
+and the session that drives the case starts at the case directory (or at
+`$BSIM_CASES`).
+
 A dedicated profile's first page opens DSH's default workspace under
 `<home>/workspace-documents/deepseek-harness/default-workspace`, not the case.
 A shared profile may keep DSH's OS Documents default unless

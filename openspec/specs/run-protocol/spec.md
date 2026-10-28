@@ -18,13 +18,27 @@ A run SHALL advance only along the declared phase graph, and only through
 
 ### Requirement: state.json has exactly one writer
 
-`runs/<slug>/state.json` SHALL be written only by `bsim`. Agents SHALL NOT edit
-it directly, and `CURRENT.md` SHALL be derived from it.
+`runs/<slug>/state.json` SHALL be written only by `bsim`. Writers SHALL
+serialize on a per-case lock; a writer that cannot acquire it within the bounded
+wait SHALL fail without changing state, and `revision` SHALL advance by exactly
+one per accepted write. Agents SHALL NOT edit it directly, and `CURRENT.md`
+SHALL be derived from it.
 
 #### Scenario: Agent edits state
 
 - **WHEN** an agent changes `state.json` without `bsim`
 - **THEN** the next `bsim check` or `bsim advance` reports a mismatch and does not proceed
+
+#### Scenario: A held lock fails the second writer closed
+
+- **WHEN** one process holds the case lock past the wait window and a second
+  `bsim advance` starts
+- **THEN** the second command fails naming the lock and `state.json` is unchanged
+
+#### Scenario: A waiting writer proceeds after release
+
+- **WHEN** the holder releases within the wait window
+- **THEN** the waiting writer completes and `revision` advances by exactly one
 
 ### Requirement: BP and Basis are frozen
 
@@ -567,26 +581,26 @@ state. The compass and status label SHALL distinguish the two states.
 
 ### Requirement: Publish accepts a portable present receipt
 
-`bsim publish` SHALL accept a matching `logs/present.jsonl` receipt as evidence
-that FINAL was presented when the DSH session log is absent, unreadable, or
-records a stale absolute path. The receipt SHALL match the case's
-`state.session_id` and a case-relative FINAL path. The session log SHALL remain
-the primary evidence; when a readable log contains the present record, publish
-SHALL use it. If neither a matching receipt nor a matching log exists, publish
-SHALL fail with both locations named.
+`bsim publish` SHALL accept a matching `logs/present.jsonl` receipt only when
+the session log is absent, unreadable, or an unsupported generation. A readable
+log SHALL be the evidence, and a receipt SHALL reconcile to it by `seq`, plus
+`call_id` when both carry one; a failing reconciliation SHALL fail closed and
+name both locations. A receipt-only acceptance SHALL be recorded in the check
+log as `receipt-only`. With neither source, publish SHALL fail and name both.
 
 #### Scenario: A moved case with a receipt
 
 - **WHEN** a closed-unpublished case is copied to another directory and its
-  `logs/present.jsonl` names the linked session and `deliverables/FINAL.md`
-- **THEN** `bsim publish` sets `accepted_working_view` without the original
-  session log
+  `logs/present.jsonl` names the linked session and `deliverables/FINAL.md`, and
+  no log is readable
+- **THEN** `bsim publish` sets `accepted_working_view` and the check-log row
+  names `receipt-only`
 
 #### Scenario: A receipt for another session
 
 - **WHEN** the receipt names a different session id
-- **THEN** publish ignores it and falls back to the log; with no matching log
-  it fails and names the receipt path
+- **THEN** publish ignores it and falls back to the log; with no matching log it
+  fails and names the receipt path
 
 #### Scenario: A receipt for another file
 
@@ -603,6 +617,27 @@ SHALL fail with both locations named.
 
 - **WHEN** no matching receipt exists and no readable log is available
 - **THEN** publish fails and names the receipt path and the session log path
+
+#### Scenario: A moved case whose log still exists
+
+- **WHEN** the copied case's receipt matches an event `seq` in the readable log,
+  whose recorded path is the pre-move absolute path
+- **THEN** publish succeeds on the log and the check-log row names
+  `session log`
+
+#### Scenario: A receipt that does not reconcile
+
+- **WHEN** a readable log has no `deliverables/presented` event at the receipt's
+  `seq`, or the `call_id` differs where both carry one
+- **THEN** publish fails closed, names the receipt path and the log path, and
+  status is unchanged
+
+#### Scenario: An unsupported generation
+
+- **WHEN** the linked session directory holds only a `session.vN` generation this
+  pack does not read, and a matching receipt exists
+- **THEN** publish accepts the receipt and the row names `receipt-only` plus the
+  generation
 
 ### Requirement: A case continues under a compatible pack by explicit acceptance
 
@@ -827,3 +862,64 @@ DSH session log.
 
 - **WHEN** a case is archived or purged
 - **THEN** no file under `$DSH_HOME/sessions` is read or removed
+
+### Requirement: A frozen BP copy names its source
+
+`bsim init` SHALL write `input/BP.source.json` next to the frozen copy with
+`schema: 1`, `name`, `sha256`, and `captured_at`. `name` SHALL be the basename
+of the operator's BP path, `sha256` SHALL equal `state.bp_sha256`, and the note
+SHALL NOT contain an absolute path. A case without the note SHALL remain
+readable and SHALL NOT fail any gate.
+
+#### Scenario: A new case records the BP name
+
+- **WHEN** `bsim init` creates a case from an absolute path ending in
+  `acme-bp.md`
+- **THEN** `input/BP.source.json` has `schema: 1`, `name: acme-bp.md`,
+  `sha256` equal to `state.bp_sha256`, and an ISO `captured_at`
+
+#### Scenario: The note never leaks a machine path
+
+- **WHEN** the operator passes an absolute BP path
+- **THEN** the note contains no directory separator and no home prefix
+
+#### Scenario: A legacy case without the note
+
+- **WHEN** an existing case has no `input/BP.source.json`
+- **THEN** `bsim status` and `bsim check` behave as before
+
+### Requirement: Persisted case evidence carries portable paths
+
+Text that `bsim` writes into a case as evidence SHALL use the case root as `.`
+and the DSH home as `$DSH_HOME` (or `~` when the home is unresolved), never the
+absolute path of the case, the DSH home, or the OS home. This covers
+`logs/checks.md` rows from any producer, including `bsim check` and
+`bsim publish`, and the derived `TRACE.md`. Errors printed to the operator
+SHALL keep the real path.
+
+#### Scenario: A failure row names the case, not the machine
+
+- **WHEN** `bsim publish` appends a FAIL row naming the receipt under the case
+- **THEN** the row shows `./logs/present.jsonl` and no absolute case path
+
+#### Scenario: A check row names the home as a token
+
+- **WHEN** `bsim check --gate trace` fails and names the searched sessions root
+- **THEN** the row shows `$DSH_HOME/sessions`, not the absolute home
+
+#### Scenario: A derived trace names the home, not the machine
+
+- **WHEN** `bsim trace --write` resolves a session log under `$DSH_HOME`
+- **THEN** `TRACE.md` names `$DSH_HOME/sessions/…` and contains no absolute home
+  path
+
+#### Scenario: An unset home falls back to the token
+
+- **WHEN** `DSH_HOME` is unset while the trace is written
+- **THEN** `TRACE.md` uses `~` or `DSH_HOME unset`, never the expanded home path
+
+#### Scenario: The operator still sees the real path
+
+- **WHEN** a command fails and names the receipt or log file
+- **THEN** the thrown error keeps the absolute path while the persisted row uses
+  the portable form

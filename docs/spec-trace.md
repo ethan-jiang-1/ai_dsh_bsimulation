@@ -80,8 +80,10 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-gates | A case at the current schema requires the decision brief | `tests/lib/gates/brief.test.mjs` :: structure requires the brief at simulated for v9 |
 | run-gates | The pack gate fails a mismatched agent pack | `tests/lib/gates/agent-pack.test.mjs` :: a pack mismatch fails the gate and refuses a state write |
 | run-protocol | Phases advance only through bsim | `tests/cli/surface.test.mjs` :: advance refuses a phase jump and leaves state unchanged |
-| run-protocol | state.json has exactly one writer | `tests/cli/surface.test.mjs` :: a hand-edited state.json is caught by the structure gate |
+| run-protocol | state.json has exactly one writer | `tests/cli/concurrency.test.mjs` :: a held lock fails a second writer closed, then the writer proceeds |
 | run-protocol | BP and Basis are frozen | `tests/lib/state/run.test.mjs` :: structure gate rejects a Basis changed after freeze |
+| run-protocol | A frozen BP copy names its source | `tests/lib/core/bp-source.test.mjs` :: init records the BP basename, digest, and capture time |
+| run-protocol | Persisted case evidence carries portable paths | `tests/lib/evidence/trace.test.mjs` :: the derived trace keeps the machine out of the case |
 | run-protocol | Headless HITL answers are run-scoped and fail closed | `tests/lib/state/hitl.test.mjs` :: headless HITL fails closed when the answer file is absent |
 | run-protocol | Decisions carry provenance | `tests/cli/surface.test.mjs` :: decide records who supplied the decision |
 | run-protocol | H2 disposition is recorded at the review route | `tests/cli/surface.test.mjs` :: a candidate_disposition at intake is rejected and seeds no H2 row |
@@ -111,7 +113,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-protocol | A run records and enforces its agent pack | `tests/lib/gates/agent-pack.test.mjs` :: a v10 run records the pack and passes the pack gate |
 | run-protocol | A case entry and discovery are relocatable | `tests/lib/case/portability.test.mjs` :: a moved case runs with BSIM_PACK and names a bad one |
 | run-protocol | A closed run is unpublished until publish | `tests/lib/gates/publish.test.mjs` :: a v10 closed run must be closed_unpublished before publish |
-| run-protocol | Publish accepts a portable present receipt | `tests/lib/gates/publish.test.mjs` :: a receipt publishes a moved case when the original log is gone |
+| run-protocol | Publish accepts a portable present receipt | `tests/lib/gates/publish.test.mjs` :: a receipt that disagrees with a readable log fails closed |
 | run-protocol | A case continues under a compatible pack by explicit acceptance | `tests/lib/case/compat.test.mjs` :: a same-schema drift is refused until accept-pack records the current identity |
 | run-protocol | A case migrates by copy-forward | `tests/lib/case/compat.test.mjs` :: migrate-case copies forward and never rewrites the source |
 | run-protocol | A case cannot be created inside a DSH-owned root | `tests/cli/setup-data.test.mjs` :: init and index refuse DSH-owned roots |

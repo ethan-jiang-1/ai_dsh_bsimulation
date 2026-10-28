@@ -245,9 +245,10 @@ PASS. `advance` uses only the applicable gates. A renamed directory is warned by
 - BP digest is frozen at `framed`.
 - Basis digest is frozen before `simulated`.
 - No phase skips; no `reviewed -> validated`.
-- `bsim publish` requires `deliverables/FINAL.md` and a matching present
-  receipt or `deliverables/presented` record naming it in the session log; only
-  publish writes `accepted_working_view`.
+- `bsim publish` requires `deliverables/FINAL.md` and present evidence naming
+  it: a `deliverables/presented` record in a readable session log, or a matching
+  receipt when no log is reachable; a receipt that does not reconcile fails
+  closed. Only publish writes `accepted_working_view`.
 - A case records the agent pack; `status` names a same-schema drift and the
   write asks for `bsim accept-pack` or `bsim migrate-case`. The behavior digest
   covers code/skills/presets, not `workspace/` docs or case data.

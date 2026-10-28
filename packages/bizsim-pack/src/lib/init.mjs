@@ -57,6 +57,21 @@ function packVersion() {
   return JSON.parse(fs.readFileSync(path.join(packRoot(), 'package.json'), 'utf8')).version;
 }
 
+/**
+ * A provenance label beside the frozen copy. The digest is the identity; the
+ * basename is a human label. A directory component would leak the operator's
+ * machine and would be wrong after a move, so it is never written.
+ */
+function writeBpSource(runDir, state, source) {
+  const note = {
+    schema: 1,
+    name: path.basename(source),
+    sha256: state.bp_sha256,
+    captured_at: state.created_at,
+  };
+  fs.writeFileSync(path.join(runDir, 'input/BP.source.json'), `${JSON.stringify(note, null, 2)}\n`, 'utf8');
+}
+
 export function initRun({ runDir, bpPath, runType }) {
   const dir = path.resolve(runDir);
   const bp = path.resolve(bpPath);
@@ -103,6 +118,7 @@ export function initRun({ runDir, bpPath, runType }) {
       createdWith: `dsh-bizsim-pack@${packVersion()}`,
     });
     writeStateAtomic(staging, state);
+    writeBpSource(staging, state, bp);
     writeRunMd(staging, state);
     writeRunRecord(staging, state);
     writeCurrent(staging, state);

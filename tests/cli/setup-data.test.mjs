@@ -221,3 +221,33 @@ test('init and index refuse DSH-owned roots', () => {
   assert.equal(index.status, 2);
   assert.match(index.stderr, /deployment metadata/);
 });
+
+function homePaths(dir) {
+  const out = new Set();
+  const visit = (abs, rel) => {
+    if (!fs.existsSync(abs)) return;
+    for (const name of fs.readdirSync(abs)) {
+      const childRel = rel ? `${rel}/${name}` : name;
+      out.add(childRel);
+      if (fs.lstatSync(path.join(abs, name)).isDirectory()) visit(path.join(abs, name), childRel);
+    }
+  };
+  visit(dir, '');
+  return out;
+}
+
+test('setup writes only inside its declared home roots', () => {
+  const { root, dsh, home, data } = temp();
+  const before = homePaths(home);
+  const result = setup(root, dsh, home, data);
+  assert.equal(result.status, 0, result.stderr);
+  const added = [...homePaths(home)].filter((rel) => !before.has(rel));
+  assert.ok(added.length > 0, 'setup created nothing');
+  for (const rel of added) {
+    assert.match(
+      rel,
+      /^(profiles|bizsim|workspace-documents)(\/|$)/,
+      `setup wrote outside its declared roots: ${rel}`,
+    );
+  }
+});

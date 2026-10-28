@@ -41,6 +41,21 @@ function accept(runDir, source) {
   return next;
 }
 
+/**
+ * The log event a receipt claims, or null. `seq` is the event identity and it
+ * survives a case move, unlike the absolute path `present` stored. `call_id` is
+ * compared only when both sides carry one: older logs may omit it.
+ */
+function reconciledEvent(receipt, events) {
+  const seq = receipt?.seq;
+  if (!Number.isInteger(seq)) return null;
+  const event = events.find((candidate) => Number.isInteger(candidate?.seq) && candidate.seq === seq);
+  if (!event || String(event?.type) !== 'deliverables/presented') return null;
+  const callId = event?.data?.callId ?? event?.data?.callID ?? null;
+  if (receipt.call_id && callId && receipt.call_id !== callId) return null;
+  return event;
+}
+
 export function publishRun(runDir) {
   assertAgentPack(runDir);
   const state = readState(runDir);
@@ -60,30 +75,52 @@ export function publishRun(runDir) {
   if (!state.session_id) {
     fail(runDir, 'cannot publish: session_id not linked; run bsim session <run> --id <sessionId>');
   }
+
   const receipt = findPresentReceipt(runDir, state.session_id, 'deliverables/FINAL.md');
-  if (receipt) return accept(runDir, 'receipt');
   const receiptFile = receiptPath(runDir);
   const lookup = describeSessionLookup(state.session_id);
+
+  // A readable log is the evidence; a receipt only has to corroborate it.
+  if (lookup.log) {
+    let events;
+    try {
+      events = readEvents(lookup.log);
+    } catch (error) {
+      if (receipt) return accept(runDir, 'receipt-only; session log unreadable');
+      fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session log unreadable: ${error.message}`);
+    }
+    if (receipt) {
+      if (!reconciledEvent(receipt, events)) {
+        fail(
+          runDir,
+          `cannot publish: receipt at ${receiptFile} does not reconcile with the session log ${lookup.log}; `
+            + 'the receipt seq must name a deliverables/presented event for this session, and a shared call id must match',
+        );
+      }
+      return accept(runDir, 'session log');
+    }
+    if (!hasPresentedFinal(events, final, runDir)) {
+      fail(
+        runDir,
+        `cannot publish: no matching receipt at ${receiptFile} and no deliverables/presented record for deliverables/FINAL.md in ${state.session_id}; call present on FINAL, then publish`,
+      );
+    }
+    return accept(runDir, 'session log');
+  }
+
+  // No readable log: the receipt is the evidence that travelled with the case.
+  if (receipt) {
+    const generation = lookup.unsupported?.length
+      ? `; unsupported session generation ${lookup.unsupported.join(', ')}`
+      : '';
+    return accept(runDir, `receipt-only${generation}`);
+  }
+
   if (!lookup.home) {
     fail(runDir, `cannot publish: no matching receipt at ${receiptFile} and DSH_HOME is unset; link the case to a session that presented FINAL, or run with the home that ran it`);
   }
   if (lookup.unsupported?.length) {
     fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session ${state.session_id} uses an unsupported log generation (${lookup.unsupported.join(', ')}); this pack supports v4/v3`);
   }
-  if (!lookup.log) {
-    fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session log not found under $DSH_HOME/sessions for ${state.session_id}; execution evidence is local to the home that ran the session`);
-  }
-  let events;
-  try {
-    events = readEvents(lookup.log);
-  } catch (error) {
-    fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session log unreadable: ${error.message}`);
-  }
-  if (!hasPresentedFinal(events, final, runDir)) {
-    fail(
-      runDir,
-      `cannot publish: no matching receipt at ${receiptFile} and no deliverables/presented record for deliverables/FINAL.md in ${state.session_id}; call present on FINAL, then publish`,
-    );
-  }
-  return accept(runDir, 'session log');
+  fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session log not found under $DSH_HOME/sessions for ${state.session_id}; execution evidence is local to the home that ran the session`);
 }

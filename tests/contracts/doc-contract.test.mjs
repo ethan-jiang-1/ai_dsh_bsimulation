@@ -80,7 +80,7 @@ test('the case router stays inside the entry budget and keeps the invariants', (
     'reference/PHASES.md',
     'state.json` is written only by `bsim',
     'H0/H1/H2',
-    'publish accepts the case-relative present receipt',
+    'publish takes the session log when readable',
     'cockpit is read-only',
     '`AGENTS.md` is development context',
   ]) {
@@ -206,5 +206,14 @@ test('the entry chain keeps its disclosure budget', () => {
   for (const [rel, max] of Object.entries(budgets)) {
     const lines = read(rel).split('\n').length;
     assert.ok(lines <= max, `${rel} has ${lines} lines (budget ${max})`);
+  }
+});
+
+test('the conformance proof table names tests that exist', () => {
+  const text = read('docs/guides/67-dsh-pack-conformance.md');
+  const cited = [...new Set([...text.matchAll(/`(tests\/[^`]+?\.mjs)`/g)].map((match) => match[1]))];
+  assert.ok(cited.length > 0, 'guide 67 cites no tests');
+  for (const rel of cited) {
+    assert.ok(fs.existsSync(path.join(root, rel)), `guide 67 names a missing test: ${rel}`);
   }
 });
