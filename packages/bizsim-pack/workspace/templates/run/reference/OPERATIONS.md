@@ -103,18 +103,18 @@ defaults to `$BSIM_CASES` or `./runs`.
 ./bin/bsim calc <this-dir>
 ./bin/bsim research plan|approve|record|accept <this-dir> ...
 ./bin/bsim list [runsRoot] [--json]   # default $BSIM_CASES, setup record, or ./runs
-./bin/bsim index <runsRoot>
+./bin/bsim index [runsRoot]
 ./bin/bsim check <this-dir> --gate <structure|pack|record|frame|basis|sources|authorize|assessment|brief|scenario|panel|pev|plan|final|review|trace|all|full>
 ./bin/bsim brief <this-dir> [--write] [--json]
 ./bin/bsim advance <this-dir> --to <phase>
 ./bin/bsim block <this-dir> --reason <text>
 ./bin/bsim rerun <this-dir> --reason <text>
-./bin/bsim decide <this-dir> --type <...> --option <...> [--digest <64-hex>] [--owner human|operator]
+./bin/bsim decide <this-dir> --type <...> --option <...> [--candidate <id>] [--digest <64-hex>] [--owner human|operator] [--note <text>]
 ./bin/bsim session <this-dir> --id <sessionId>
-./bin/bsim feedback <this-dir> --text <text>
-./bin/bsim trace <this-dir> [--write] [--json] [--events] [--orphans]
+./bin/bsim feedback <this-dir> --text <text> [--source human|system] [--disposition <state>] [--route <route>] [--evidence <ref>]
+./bin/bsim trace <this-dir> [--write] [--json] [--events] [--orphans] [--tail <n>]
 ./bin/bsim publish <this-dir>
-./bin/bsim export <this-dir> --out <file> [--no-history]
+./bin/bsim export <this-dir> [--out <file>] [--no-history] [--force] [--json]
 ./bin/bsim import <archive.tar> <new-dir>
 ./bin/bsim archive <this-dir> --yes
 ./bin/bsim restore <archived-dir> [--to <dir>]
@@ -126,8 +126,9 @@ defaults to `$BSIM_CASES` or `./runs`.
 ## Export and archive
 
 - `bsim export` is a portable copy: USTAR tar + `manifest.json` (pack identity,
-  case identity, file hashes). It never includes a DSH session log,
-  `.bsim.lock`, or temporary files. `--no-history` leaves `history/` out.
+  case identity, file hashes). It never includes a DSH session log, `.git/`,
+  `node_modules/`, `manifest.json`, `*.tmp`, `*.tar`, or `*.tgz`. `--no-history`
+  leaves `history/` out; `--force` replaces an existing output.
 - `bsim import` verifies the manifest and every hash, refuses absolute/`..`
   paths, and creates a new directory with the same `run_id`; the directory name
   may differ, so `bsim status` warns as for any renamed case.
