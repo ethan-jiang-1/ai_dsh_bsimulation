@@ -39,7 +39,7 @@ Decision 文档：用隔离 home、合成 case、一个**无业务内容的 sani
 - `pnpm test:page:dsh` 在真实 Chrome+npm dsh 下绿，report `surface=document`，
   PNG 可见 Decision 文档。
 - fixture 不含真实 BP/凭据；可在 fresh clone 重生成。
-- `pnpm test` 646、`pnpm verify` 13 gates 不变；P3b 不回归。
+- `pnpm test` 647、`pnpm verify` 13 gates 不变；P3b 不回归。
 
 ## Change map
 - change_count: 1

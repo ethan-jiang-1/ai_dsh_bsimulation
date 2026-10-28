@@ -33,7 +33,7 @@ fixture reproducible and removes the manual cache/session setup.
 - Owner files: `probes/e2e/dsh-page.mjs`, `tests/fixtures/page/`,
   `probes/e2e/page-replay.mjs`, `package.json`, workflow.
 - Compatibility: none; P3b `pnpm test:page` remains.
-- Acceptance: `pnpm test:page:dsh` green with report/PNG; 646 tests; 13 gates.
+- Acceptance: `pnpm test:page:dsh` green with report/PNG; 647 tests; 13 gates.
 
 ## Decomposition
 

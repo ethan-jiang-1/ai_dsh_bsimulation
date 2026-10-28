@@ -123,3 +123,23 @@ It needs Chrome only; it does not start DSH or call a model, and it uses the
 tracked `tests/fixtures/brief/valid.json`. The P3a full-page spike is still
 blocked by the host onboarding/session cache; this gate proves the real browser
 DOM/CSS of the document, not DSH slot hydration. CI runs it as `dom-smoke`.
+
+## Real DSH page (P3a, no model)
+
+`dsh-page.mjs` creates an isolated `bsim setup` home/profile, a synthetic case,
+and a sanitized session log/cache, then opens the **real DSH page** and asserts
+the Decision document. It does not use a model or credentials.
+
+```sh
+DSH_BIN="$(command -v dsh)" pnpm test:page:dsh
+```
+
+It needs the npm `dsh` executable and Chrome. The gate writes
+`runtime/e2e/dsh-page/report.json` and `replay.png`; `--keep` retains the temp
+home/case. CI runs it only on manual `workflow_dispatch` because npm dsh and
+Chrome are not keyless dependencies.
+
+The session fixture is multi-frame: the header must be its own zstd frame, or
+DSH treats the log as corrupt and drops the session. The gate also rewrites the
+cache `workingDirectory` and the inbox prompt so the sidebar title and workspace
+match.

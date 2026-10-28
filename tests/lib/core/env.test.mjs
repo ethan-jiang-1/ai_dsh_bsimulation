@@ -6,6 +6,8 @@ import path from 'node:path';
 import {
   DEFAULT_PORT,
   dshInvocation,
+  dshVersion,
+  profileManifest,
   expandHome,
   inside,
   isGlobalHome,
@@ -117,4 +119,12 @@ test('dshInvocation distinguishes ts, mjs, and a bare command', () => {
   assert.equal(inside('/a', '/a/b'), true);
   assert.equal(inside('/a', '/a'), true);
   assert.equal(inside('/a', '/b'), false);
+});
+
+
+test('missing setup/profile values return empty instead of throwing', () => {
+  const dir = home();
+  assert.deepEqual(setupProfiles(dir), []);
+  assert.equal(profileManifest(dir, 'bizsim'), null);
+  assert.equal(dshVersion({ file: path.join(dir, 'missing-dsh'), args: [] }), null);
 });

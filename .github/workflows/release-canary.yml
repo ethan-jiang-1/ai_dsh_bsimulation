@@ -46,6 +46,28 @@ jobs:
           name: dom-replay
           path: runtime/e2e/dom/
 
+  dsh-page:
+    name: real DSH page (manual, no model)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: npm install -g @deepseek-ai/dsh@0.2.1-rc.3
+      - run: DSH_BIN="$(command -v dsh)" pnpm test:page:dsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dsh-page
+          path: runtime/e2e/dsh-page/
+
   windows:
     name: windows data-path canary (optional, non-blocking)
     runs-on: windows-latest

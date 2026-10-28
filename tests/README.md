@@ -23,6 +23,7 @@ child process with a temp run bundle.
 | dev-gate | `checks/` | `pnpm test` | temp repo fixtures |
 | live probe | `../probes/` | manual / scheduled | Chrome and/or a model; **not** part of `pnpm test` |
 | real DOM | `../probes/e2e/dom-replay.mjs` | `pnpm test:page` | Chrome only; no DSH/model |
+| real DSH page | `../probes/e2e/dsh-page.mjs` | `pnpm test:page:dsh` | npm dsh + Chrome; no model |
 
 ## Find the suite
 
@@ -58,3 +59,5 @@ The per-group map for `lib/`: [tests/lib/README.md](lib/README.md).
 Which test proves which requirement: [docs/spec-trace.md](../docs/spec-trace.md)
 (kept 1:1 with `openspec/specs/` by `contracts/spec-trace.test.mjs`). A real
 session-log fixture also lives at [snapshots/session](../snapshots/session/).
+
+Coverage excludes generated `bsim-data-*` temporary fixture trees; they are copies, not source.

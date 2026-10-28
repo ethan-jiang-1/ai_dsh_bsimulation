@@ -171,6 +171,12 @@ try {
   while (Date.now() - started < 30000) {
     mounted = await evaluate(`Boolean(document.querySelector('[contenteditable="true"][data-composer-input]'))`);
     if (mounted) break;
+    // A fresh home opens the onboarding/login dialog before the composer.
+    await evaluate(`(() => {
+      const hit = [...document.querySelectorAll('button')].find((item) => /^(Close|关闭|✕|×)$/i.test((item.getAttribute('aria-label') || item.innerText || '').trim()));
+      if (hit) { hit.click(); return true; }
+      return false;
+    })()`);
     await sleep(400);
   }
   if (!mounted) throw new Error('composer did not mount; is the Web client built? see dev/README.md, or pass --dsh-bin <installed dsh> --no-overlays');
@@ -217,7 +223,7 @@ try {
 
   // Open the sidebar and its session list. Clicking the session row restores
   // its conversation and the Chat/Trajectory/Decision tabs without a model.
-  await evaluate(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.getAttribute('aria-label') === 'Search sessions'); if (b) b.click(); return true; })()`);
+  await evaluate(`(() => { const b = [...document.querySelectorAll('button')].find((x) => ['Search sessions', '搜索会话'].includes(x.getAttribute('aria-label'))); if (b) b.click(); return true; })()`);
   await sleep(1000);
   const openedSession = await evaluate(`(() => {
     const target = ${JSON.stringify(sessionTitle)};
@@ -287,6 +293,7 @@ try {
     } catch { /* no page */ }
   }
 } finally {
+  try { conn?.ws?.close(); } catch { /* no page */ }
   stop(chrome);
   stop(server);
 }
@@ -296,3 +303,4 @@ const written = writeProbeReport(out, report);
 process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 if (report.error) process.stderr.write(`replay: ${report.error}\n`);
 process.stderr.write(`replay: report saved to ${path.relative(ROOT, written.latest)}\n`);
+process.exit(report.error ? 1 : 0);
