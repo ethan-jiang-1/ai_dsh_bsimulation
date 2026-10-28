@@ -128,6 +128,17 @@ The procedure and the artifact table live in
 the DSH session log is the raw trace, `TRACE.md` is derived and never authority,
 and a page screenshot is evidence of rendering and input, not of model quality.
 
+
+## L4 clean single-session observation (2026-10-28)
+
+A synthetic Nordic Desk `decision_review` was driven by **one** case-cwd Lead
+session (`session-a7dc8521-3c6f-421a-a5a6-5a9545289a02`) from H0 to closed; the
+session used four explicitly **simulated-operator** decisions, not a human
+review. FINAL was presented in that session, `bsim publish` PASSed, and the
+trace gate PASSed after `turn/end`. The case is local under
+`runs/l4-lead-20261028`; the evidence note records the boundary and commands:
+[2026-10-28 L4 clean single-session observation](../_backlog/research/evidence/2026-10-28-l4-clean-single-session.md).
+
 ## See also
 
 - The change-and-verify loop: [60-dev-loop](guides/60-dev-loop.md)

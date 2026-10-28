@@ -5,9 +5,12 @@
  *
  *   node probes/e2e/session.mjs [--port 3141] [--cdp-port 9223]
  *       [--prompt "…"] [--expect BIZSIM-E2E-OK] [--preset-id lead]
- *       [--workspace runs/<slug>] [--timeout-ms 180000]
+ *       [--workspace runs/<slug>] [--session <existing title>] [--timeout-ms 180000]
  *       [--out runtime/e2e/turn.png] [--dsh-home <path>]
  *       [--dsh-bin <installed dsh>] [--no-overlays] [--chrome-profile <dir>]
+ *
+ * With --session, the probe opens that existing session instead of creating a new
+ * one; this is how a follow-up turn stays in the same DSH session.
  *
  * Artifacts always land next to --out: the JSON report as report.json plus a
  * dated copy under reports/, the success screenshot at --out, and a failure
@@ -52,6 +55,7 @@ const prompt = flag('--prompt', 'Reply with exactly BIZSIM-E2E-OK and stop. Do n
 const expect = flag('--expect', 'BIZSIM-E2E-OK');
 const presetId = flag('--preset-id', 'lead');
 const workspace = flag('--workspace', null);
+const sessionTitle = flag('--session', null);
 const timeoutMs = Number(flag('--timeout-ms', '180000'));
 const out = path.resolve(flag('--out', 'runtime/e2e/turn.png'));
 const chromeBin = flag('--chrome', defaultChrome());
@@ -216,7 +220,7 @@ async function connect() {
   return { ws, send, evaluate, exceptions };
 }
 
-const report = { ok: false, startedAt: new Date().toISOString(), finishedAt: null, argv: process.argv.slice(2), dshHome, dshBin: dshBin ? path.resolve(dshBin) : null, overlays, chromeProfile, url: null, presetSeat: null, presetId, workspace: null, workspaceSelection: null, workspaceArg: workspace, prompt, expected: expect, elapsedMs: null, answer: null, turnState: null, consoleErrors: [], screenshot: null, failureScreenshot: null, failureReport: null, session: null, sessionPreset: null, provenance: null, error: null };
+const report = { ok: false, startedAt: new Date().toISOString(), finishedAt: null, argv: process.argv.slice(2), dshHome, dshBin: dshBin ? path.resolve(dshBin) : null, overlays, chromeProfile, url: null, presetSeat: null, presetId, workspace: null, workspaceSelection: null, workspaceArg: workspace, prompt, expected: expect, elapsedMs: null, answer: null, turnState: null, consoleErrors: [], screenshot: null, failureScreenshot: null, failureReport: null, session: null, sessionPreset: null, sessionTitle, sessionOpened: null, provenance: null, error: null };
 
 let server = null;
 let chrome = null;
@@ -282,13 +286,34 @@ try {
   // The header controls are native buttons without stable test ids. Prefer the
   // documented title, then fall back to the visible chip text; a selector miss
   // is not a turn failure, because the session log is the provenance authority.
-  report.presetSeat = await evaluate(`(() => {
+  const readPresetSeat = `(() => {
     const titled = document.querySelector('[title="Choose the agent preset for your new task"]');
     if (titled) return titled.innerText.trim();
     const button = [...document.querySelectorAll('button')]
       .find((item) => /BizSim|Lead/.test(item.innerText || ''));
     return button ? button.innerText.trim() : null;
-  })()`);
+  })()`;
+  report.presetSeat = await evaluate(readPresetSeat);
+  if (presetId === 'lead' && !/Lead/i.test(report.presetSeat ?? '')) {
+    const opened = await evaluate(`(() => {
+      const seat = document.querySelector('[title="Choose the agent preset for your new task"]');
+      if (!seat) return false;
+      seat.click();
+      return true;
+    })()`);
+    if (opened) await sleep(500);
+    const chosen = await evaluate(`(() => {
+      const nodes = [...document.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="option"], button')];
+      const labels = [...new Set(nodes.map((item) => (item.innerText || '').trim()).filter(Boolean))];
+      const hit = nodes.find((item) => /^BizSim Lead/i.test((item.innerText || '').trim()));
+      if (!hit) return { clicked: false, labels };
+      hit.click();
+      return { clicked: true };
+    })()`);
+    if (!chosen.clicked) throw new Error(`Lead preset not found in the new-task seat; candidates: ${JSON.stringify(chosen.labels.slice(0, 30))}`);
+    await sleep(700);
+    report.presetSeat = await evaluate(readPresetSeat);
+  }
   const readWorkspaceChip = `(() => {
     const titled = document.querySelector('[aria-label="Choose workspace"]');
     if (titled) return titled.innerText.trim();
@@ -335,6 +360,21 @@ try {
       throw new Error(after);
     }
     log(`selected workspace ${expected}`);
+  }
+  if (sessionTitle) {
+    await evaluate(`(() => { const b = [...document.querySelectorAll('button')].find((x) => ['Search sessions', '搜索会话'].includes(x.getAttribute('aria-label'))); if (b) b.click(); return true; })()`);
+    await sleep(900);
+    const opened = await evaluate(`(() => {
+      const target = ${JSON.stringify(sessionTitle)};
+      const rows = [...document.querySelectorAll('[role="treeitem"]')];
+      const hit = rows.find((row) => (row.innerText || '').includes(target));
+      if (!hit) return { clicked: false, labels: rows.map((row) => (row.innerText || '').trim()).filter(Boolean).slice(0, 40) };
+      hit.click();
+      return { clicked: true };
+    })()`);
+    report.sessionOpened = opened;
+    if (!opened.clicked) throw new Error(`session ${JSON.stringify(sessionTitle)} not found; sidebar labels: ${JSON.stringify(opened.labels)}`);
+    await sleep(1500);
   }
   if (!report.presetSeat) log('preset seat not read; continuing with the session log as provenance');
 

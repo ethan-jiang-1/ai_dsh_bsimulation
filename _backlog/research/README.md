@@ -34,6 +34,7 @@ decision lives in a change `design.md` or `docs/decisions.md`.
 - [Cockpit surface live check](evidence/2026-10-25-cockpit-surface/README.md) — consumer: [cockpit-surface issue](../_archive/issues/2026-10-24-cockpit-surface-visual-system.md).
 - [Run provenance live check](evidence/2026-10-25-cockpit-process/README.md) — consumer: [cockpit-process-view](../_archive/issues/2026-10-24-cockpit-process-view.md).
 - [npm DSH page/model turns](evidence/2026-10-27-npm-dsh-page-turns.md) — consumer: [evaluation](../../docs/evaluation.md) and the README status.
+- [L4 clean single-session observation](evidence/2026-10-28-l4-clean-single-session.md) — consumer: [evaluation](../../docs/evaluation.md) and the README status.
 
 ## Active reviews
 
