@@ -201,6 +201,10 @@ that deleting the home deletes the cases.
 - The host half and the cockpit read local directories; remote/SSH workspaces
   are not supported.
 - No secret belongs in a case. Provider credentials stay in DSH.
+- Session-log reads are whole-file: a very large log costs memory in proportion
+  to its size (a 42 MiB synthetic log summarized in ~27 ms at ~336 MiB RSS).
+  DSH spills large tool output, so real logs stay smaller; there is no
+  streaming path.
 - A run with a `restricted` source denies the web tools and fences `bash` to the
   case CLI (`./bin/bsim …`); shell chaining is denied. A public run is not fenced.
 
