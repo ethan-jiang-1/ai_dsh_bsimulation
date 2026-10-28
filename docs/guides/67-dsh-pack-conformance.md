@@ -153,11 +153,13 @@ These are documented product-shape choices, not accidental coupling:
 | Bundle metadata/patch/icon/locale | `checks/gates/pack.mjs` + `tests/checks/framework.test.mjs` |
 | Tarball contents / tracked surface | `checks/release/artifact.mjs` + `tests/checks/release-artifact.test.mjs` + `tests/installation/artifact-clean.test.mjs` |
 | Clean install + standalone + uninstall + no pack writes | `checks/release/profile-smoke.mjs` + `tests/checks/install-gate.test.mjs` |
+| Real activation (boot, port accepts, no activation error) | `checks/release/profile-smoke.mjs` (boot) + `tests/checks/install-gate.test.mjs` |
 | Preset layout / bundled skill root resolves (keyless) | `tests/contracts/presets.test.mjs` :: every preset bundledSkillDir resolves to a real skill root |
 | Pack identity / mismatch / moved case | `tests/lib/gates/agent-pack.test.mjs`, `tests/lib/case/portability.test.mjs` |
 | closed vs published | `tests/lib/gates/publish.test.mjs` |
 | case isolation | `tests/lib/core/isolation.test.mjs` |
 | Concurrent single writer (fail closed, exactly once) | `tests/cli/concurrency.test.mjs` |
+| Model-visible request rebuilds from a fixture log | `tests/lib/evidence/replay.test.mjs` |
 | Setup home roots (whitelist diff) | `tests/cli/setup-data.test.mjs` |
 | host effective directory | `tests/lib/host/host-directory.test.mjs` |
 | setup tarball path | `tests/cli/setup.test.mjs` + install gate |
@@ -176,6 +178,14 @@ These are documented product-shape choices, not accidental coupling:
 
 Live page/model turns are **controlled observations**, not CI gates. `pnpm
 verify` includes `pack-install` (keyless); a real model turn is separate.
+
+**Why not `--dump-config-schema`.** On this host version it exits 1 for any
+profile that carries preset rows, with `unrecognized Loader tree carrier` at the
+preset entries (reproduced on a clean temp profile). The schema proxy walks the
+nested `plugins` lists inside a preset config and loses the EntryGroup identity.
+The pack therefore proves activation with a real boot instead: start the
+installed profile, wait for the port to accept, assert no activation error, stop
+it. Revisit the schema route if the host fixes the proxy.
 
 ## 6. Publishing checklist
 

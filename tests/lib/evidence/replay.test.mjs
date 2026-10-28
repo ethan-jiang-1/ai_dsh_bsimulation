@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { readEvents, readSessionHeader, summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
+import { ROOT } from '../../helpers/paths.mjs';
+
+const FIXTURE = path.join(ROOT, 'snapshots/session/lead-l1.v1.jsonl');
+
+test('the session header rebuilds the preset and cwd', () => {
+  const header = readSessionHeader(FIXTURE);
+  assert.equal(header.id, 'session-fixture-l1');
+  assert.equal(header.agentPreset, 'lead');
+  assert.equal(header.cwd, '/fixture/l1-workspace');
+});
+
+test('the model-visible request rebuilds from the recorded events', () => {
+  const events = readEvents(FIXTURE);
+  assert.deepEqual(
+    events.map((event) => event.type),
+    ['session', 'system/message', 'request/header', 'assistant/message', 'turn/end'],
+  );
+
+  const request = events.find((event) => event.type === 'request/header');
+  assert.deepEqual(
+    request.data.header.tools.map((tool) => tool.name),
+    ['ask_user_question', 'present', 'spawn_teammate', 'bash', 'skill'],
+  );
+  assert.equal(request.data.header.config.provider, 'fixture');
+
+  const system = events.find((event) => event.type === 'system/message');
+  const systemText = system.data.message.content.map((part) => part.text ?? '').join('');
+  assert.match(systemText, /You are an AI agent powered by DeepSeek Harness/);
+  assert.match(systemText, /BizSim 的推演主编/);
+
+  const assistant = events.find((event) => event.type === 'assistant/message');
+  assert.equal(assistant.data.message.content[0].text, 'BIZSIM-L1-OK');
+});
+
+test('the summary agrees with the rebuilt facts', () => {
+  const summary = summarizeSessionLog(FIXTURE);
+  assert.equal(summary.agentPreset, 'lead');
+  assert.equal(summary.cwd, '/fixture/l1-workspace');
+  assert.equal(summary.eventCount, 5);
+  assert.equal(summary.lastAssistant, 'BIZSIM-L1-OK');
+});

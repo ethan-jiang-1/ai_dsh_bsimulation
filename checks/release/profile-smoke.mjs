@@ -3,12 +3,14 @@
  * Keyless clean-profile smoke: pack the current tree, install it into a
  * temporary DSH_HOME/web profile, and assert the BizSim rows compose.
  *
- * It never reads or writes the user's global DSH home and never starts a server.
+ * It never reads or writes the user's global DSH home. It boots the installed
+ * profile once to prove real activation, then stops the server.
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import net from 'node:net';
+import { execFileSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.mjs';
 import { fileURLToPath } from 'node:url';
@@ -59,6 +61,63 @@ function assertRows(config, label) {
   const missing = required.filter((row) => !config.includes(`id: ${row}`) && !config.includes(`id: '${row}'`));
   if (missing.length > 0) throw new Error(`${label} is missing: ${missing.join(', ')}`);
   return required.length;
+}
+
+/**
+ * Resolve once something accepts TCP on the port. Reject if the child exits
+ * first or the budget runs out, naming the child's output so a CI failure is
+ * diagnosable.
+ */
+function waitForPort(port, child, output, timeoutMs = 45000) {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const attempt = () => {
+      if (child.exitCode !== null) {
+        reject(new Error(`profile exited (${child.exitCode}) before port ${port} opened: ${output().slice(-600)}`));
+        return;
+      }
+      const socket = net.connect(port, '127.0.0.1');
+      socket.once('connect', () => { socket.destroy(); resolve(); });
+      socket.once('error', () => {
+        socket.destroy();
+        if (Date.now() - started > timeoutMs) {
+          reject(new Error(`port ${port} did not open in ${timeoutMs}ms: ${output().slice(-600)}`));
+        } else setTimeout(attempt, 250);
+      });
+    };
+    attempt();
+  });
+}
+
+/**
+ * Start the installed profile's web app, wait until the port accepts, assert no
+ * activation error, then stop it. `--dump-config` proves composition; this
+ * proves the tree actually mounts.
+ */
+async function bootProfile(homeDir) {
+  const port = 3200 + (process.pid % 200);
+  const child = spawn(process.execPath, [
+    '--import', 'tsx/esm',
+    path.join(root, 'vendor/dsh/apps/cli/src/bin.ts'),
+    '--profile', 'bizsim', '--port', String(port), '--no-open',
+  ], {
+    cwd: root,
+    env: { ...process.env, NODE_V8_COVERAGE: '', DSH_HOME: homeDir },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  child.stdout.on('data', (chunk) => { output += chunk; });
+  child.stderr.on('data', (chunk) => { output += chunk; });
+  const exited = new Promise((resolve) => child.once('exit', (code, signal) => resolve({ code, signal })));
+  try {
+    await waitForPort(port, child, () => output);
+    if (/activation (failed|error)|failed to load|cannot find module/i.test(output)) {
+      throw new Error(`boot reported an activation error: ${output.slice(-600)}`);
+    }
+  } finally {
+    child.kill('SIGTERM');
+    await exited;
+  }
 }
 
 function standaloneSmoke(tarball) {
@@ -166,6 +225,7 @@ try {
   }
   const config = dsh(['--profile', 'bizsim', '--dump-config'], env);
   const rows = assertRows(config, 'tarball profile');
+  await bootProfile(home);
   process.stdout.write(`profile smoke: PASS (${rows} rows, identity stable, home=${home})\n`);
   sharedSmoke(tarball);
   standaloneSmoke(tarball);
