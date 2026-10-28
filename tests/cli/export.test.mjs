@@ -36,6 +36,9 @@ test('export writes a manifest-first tar with hashes and no session log', () => 
   assert.equal(manifest.kind, 'bizsim-case');
   assert.ok(manifest.files.some((file) => file.path === 'deliverables/FINAL.md'));
   assert.ok(!JSON.stringify(manifest).includes(runDir), 'manifest must not carry an absolute creating-machine path');
+  for (const expected of ['.bsim.lock', '.git', 'node_modules', 'manifest.json', '*.tar', '*.tgz', '*.tmp', 'session-log']) {
+    assert.ok(manifest.excluded.includes(expected), `manifest.excluded is missing ${expected}`);
+  }
   assert.ok(![...files.keys()].includes('.bsim.lock'));
 });
 

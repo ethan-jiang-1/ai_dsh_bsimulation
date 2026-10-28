@@ -21,6 +21,7 @@ only when lost. It is not a second state or a gate input.
 | `basis/` | B-* ledger and sources | L2 | yes | basis |
 | `scenarios/` | driver tree and scenarios | L2 | yes | simulated |
 | `work/` | analyst lenses and red team | L2 | yes | simulated |
+| `research/` | approved research batch | L2 | yes | init |
 | `panel/` | rubric, brief, verdicts | L2/L3 | yes | simulated |
 | `assessment/` | assessment and D-* register | L2 | yes | simulated |
 | `candidates/` | optional candidate plans and PEV-C | L2 | yes | candidates |

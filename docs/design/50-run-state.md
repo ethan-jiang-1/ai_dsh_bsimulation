@@ -169,7 +169,8 @@ bsim publish <runDir>
 the phase set; a `quick_review` therefore reports `panel` and `trace` as not met
 by design. `check` never writes `state.json` or `CURRENT.md`; a failing `check`
 appends one FAIL row to `logs/checks.md` under `check:<gate>` (a pass appends
-nothing). `logs/checks.md` is append-only and is written by `init`, `advance`,
+nothing). `logs/checks.md` is append-only and is written by `init`, `advance`, `rerun`,
+`archive`/`restore`, `accept-pack`, `migrate-case`,
 `publish`, and a failing `check`. `advance` validates the transition and rewrites
 `state.json` atomically + `CURRENT.md`. `decide` appends a decision row with its
 owner. `publish` verifies FINAL + the session log's `deliverables/presented`

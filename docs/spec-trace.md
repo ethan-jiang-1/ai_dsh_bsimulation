@@ -84,6 +84,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-protocol | BP and Basis are frozen | `tests/lib/state/run.test.mjs` :: structure gate rejects a Basis changed after freeze |
 | run-protocol | A frozen BP copy names its source | `tests/lib/core/bp-source.test.mjs` :: init records the BP basename, digest, and capture time |
 | run-protocol | Persisted case evidence carries portable paths | `tests/lib/evidence/trace.test.mjs` :: the derived trace keeps the machine out of the case |
+| run-protocol | The effective agent preset is the last selection event | `tests/lib/evidence/trace.test.mjs` :: a later seat selection satisfies the Lead preset gate |
 | run-protocol | Headless HITL answers are run-scoped and fail closed | `tests/lib/state/hitl.test.mjs` :: headless HITL fails closed when the answer file is absent |
 | run-protocol | Decisions carry provenance | `tests/cli/surface.test.mjs` :: decide records who supplied the decision |
 | run-protocol | H2 disposition is recorded at the review route | `tests/cli/surface.test.mjs` :: a candidate_disposition at intake is rejected and seeds no H2 row |

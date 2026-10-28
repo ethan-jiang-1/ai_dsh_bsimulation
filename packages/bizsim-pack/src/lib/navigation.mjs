@@ -22,6 +22,7 @@ export const CASE_MAP_PATHS = [
   'basis/',
   'scenarios/',
   'work/',
+  'research/',
   'panel/',
   'assessment/',
   'candidates/',

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { readEvents, readSessionHeader, summarizeSessionLog } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
 import { ROOT } from '../../helpers/paths.mjs';
@@ -34,6 +36,23 @@ test('the model-visible request rebuilds from the recorded events', () => {
 
   const assistant = events.find((event) => event.type === 'assistant/message');
   assert.equal(assistant.data.message.content[0].text, 'BIZSIM-L1-OK');
+});
+
+test('a later seat selection outranks the creation header', () => {
+  const runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-preset-'));
+  const file = path.join(runDir, 'session.v4.jsonl');
+  const events = [
+    { type: 'session', version: 4, id: 'session-seat-0001', cwd: runDir, agentPreset: 'standard' },
+    { type: 'agent-preset/selected', seq: 4, data: { agentPreset: 'lead' } },
+    { type: 'turn/end', seq: 5 },
+  ];
+  fs.writeFileSync(file, `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+  try {
+    assert.equal(readSessionHeader(file).agentPreset, 'standard');
+    assert.equal(summarizeSessionLog(file).agentPreset, 'lead');
+  } finally {
+    fs.rmSync(runDir, { recursive: true, force: true });
+  }
 });
 
 test('the summary agrees with the rebuilt facts', () => {

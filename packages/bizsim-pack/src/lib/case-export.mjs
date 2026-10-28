@@ -80,7 +80,7 @@ export function exportCase(runDir, { out = null, noHistory = false, force = fals
       }
       : null,
     files: files.map((file) => ({ path: file.path, bytes: file.data.length, sha256: sha256(file.data) })),
-    excluded: ['session-log', '.bsim.lock', 'tmp'],
+    excluded: ['session-log', ...[...SKIP_NAMES].sort(), ...SKIP_SUFFIX.map((suffix) => `*${suffix}`)],
   };
   const manifestData = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   const entries = [{ path: MANIFEST_NAME, data: manifestData }, ...files];

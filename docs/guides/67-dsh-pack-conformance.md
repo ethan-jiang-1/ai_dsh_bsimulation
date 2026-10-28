@@ -71,10 +71,11 @@ Rules we keep:
   installed pack's files, not the profile or a user skill root (D78).
 - **R3 model-visible ⇒ reconstructable.** We add no session event types.
 - **R6 paths explicit.** `BSIM_CASES`/explicit root/setup record; `bin/bsim`
-  resolves `BSIM_PACK`/PATH/repo and skips every case-local wrapper; no absolute
-  path is written into a case. Evidence text persisted into a case
-  (`logs/checks.md`, `TRACE.md`) passes through `portableCaseText`, so it names
-  `.`, `$DSH_HOME`, and `~`; the operator's stdout keeps the real path. Session
+  resolves `BSIM_PACK`/PATH/repo and skips every case-local wrapper. No absolute
+  machine path in the gate/evidence text `bsim` writes: `logs/checks.md` rows and
+  `TRACE.md` pass through `portableCaseText` and name `.`, `$DSH_HOME`, and `~`,
+  while the operator's stdout keeps the real path. User-authored `journal.md` and
+  `human/FEEDBACK.md` text is kept verbatim (a path there is the user's). Session
   lookup is contained under `$DSH_HOME/sessions`, and an unknown generation
   fails loud.
 - **R9 lifecycle is explicit.** `bsim export` is a verifiable tar+manifest; `bsim import` creates a new directory; `bsim archive` is a reversible move; `bsim purge` needs the archived run id, `--yes`, and an audit row. No automatic retention/prune; no session log in any of these.
@@ -160,6 +161,7 @@ These are documented product-shape choices, not accidental coupling:
 | case isolation | `tests/lib/core/isolation.test.mjs` |
 | Concurrent single writer (fail closed, exactly once) | `tests/cli/concurrency.test.mjs` |
 | Model-visible request rebuilds from a fixture log | `tests/lib/evidence/replay.test.mjs` |
+| Effective preset = last seat selection | `tests/lib/evidence/replay.test.mjs`, `tests/lib/evidence/trace.test.mjs` |
 | Setup home roots (whitelist diff) | `tests/cli/setup-data.test.mjs` |
 | host effective directory | `tests/lib/host/host-directory.test.mjs` |
 | setup tarball path | `tests/cli/setup.test.mjs` + install gate |

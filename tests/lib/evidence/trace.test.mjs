@@ -58,6 +58,7 @@ function writeSessionLog(home, sessionId, cwd, overrides = {}) {
     { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: overrides.persona ?? '你是 BizSim 的推演主编（Lead）。' }] } } },
     { type: 'request/header', data: { header: { tools: overrides.tools ?? [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'spawn_teammate' }] } } },
     { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'OK' }] } } },
+    ...(overrides.selection ? [{ type: 'agent-preset/selected', seq: 4, data: { agentPreset: overrides.selection } }] : []),
     { type: 'turn/end' },
   ];
   fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
@@ -98,6 +99,14 @@ test('trace gate rejects a session run under a different preset', () => {
   const result = withHome(home, () => runGate(runDir, 'trace'));
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /session preset analyst, expected lead/);
+});
+
+test('a later seat selection satisfies the Lead preset gate', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  writeSessionLog(home, 'session-missing-0001', runDir, { agentPreset: 'standard', selection: 'lead' });
+  const result = withHome(home, () => runGate(runDir, 'trace'));
+  assert.equal(result.ok, true, result.errors.join('; '));
 });
 
 test('trace gate accepts a session without the prose persona marker', () => {

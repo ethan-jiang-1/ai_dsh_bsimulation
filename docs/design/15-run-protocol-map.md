@@ -58,6 +58,7 @@ Read with [70-feedback-and-traces](70-feedback-and-traces.md).
 - `Research results are recorded with provenance`
 - `Current research is one approved, frozen batch`
 - `Session-log access uses one supported-generation adapter`
+- `The effective agent preset is the last selection event`
 - `The trace gate identifies a Lead run without prompt prose`
 
 ## Portability, pack, and publish

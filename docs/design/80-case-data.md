@@ -36,7 +36,7 @@ root, and installed pack are. It is not business state.
 copy for machine use, and the structure/record gate fails when they disagree.
 `TRACE.md` is a derived projection; it is never a gate input.
 `input/BP.source.json` is a provenance label, not an identity: it carries
-`schema: 1`, the BP basename, `bp_sha256`, and `captured_at`. It never carries a
+`schema: 1`, the BP basename, `sha256`, and `captured_at`. It never carries a
 machine path, and a case without it stays valid.
 
 The present **declaration** and the session log are two records of one event,
@@ -52,19 +52,22 @@ the deliberate portability trade: a receipt is a declaration, not a signature.
 
 These are the analysis body of a case — the largest part of the directory. The
 run protocol owns their shape; the named gate is the authority for "present and
-complete". Agents write them. `bsim` reads them and writes only two things back:
-the marked brief region (below) and `history/` on a rerun.
+complete". Agents author them. `bsim` writes back only the derived edges:
+`calc` rewrites `scenarios/model.json`, `research` writes `research/*` and the
+`## Sources` table plus `basis/sources.json`, `brief --write` replaces its marked
+region and stores `brief_digest`, and `rerun` moves the old iteration into
+`history/`. It never rewrites the authored prose.
 
 | fact | writer | location | authority | lifetime |
 |---|---|---|---|---|
 | H0 frame | Lead | `frame/GOAL.md` | `frame` gate; the BP digest freezes at `framed` | case |
-| Baseline ledger and sources | agents | `basis/BASIS.md`, `basis/basis.json`, `basis/sources.json` | `basis` + `sources`; the digest freezes at `authorize` | case; material change is a rerun |
-| Scenario model | agents | `scenarios/SCENARIOS.md`, `scenarios/model.json` | `scenario` gate; numbers re-derived by `bsim calc` | case |
-| Assessment and decision source | agents | `assessment/ASSESSMENT.md`, `assessment/DECISION.json` | `assessment` gate; the D-* register is settled there | case |
+| Baseline ledger and sources | agents; `bsim research` updates the Sources table + `sources.json` | `basis/BASIS.md`, `basis/basis.json`, `basis/sources.json` | `basis` + `sources`; the digest freezes at `authorize` | case; material change is a rerun |
+| Scenario model | agents; `bsim calc` rewrites `model.json` | `scenarios/SCENARIOS.md`, `scenarios/model.json` | `scenario` gate; numbers re-derived by `bsim calc` | case |
+| Assessment and decision source | agents; `brief --write` adds `brief_digest` | `assessment/ASSESSMENT.md`, `assessment/DECISIONS.md`, `assessment/DECISION.json` | `assessment` + `structure` gates; the D-* register is settled there | case |
 | Decision brief | `bsim brief --write` | the marked region of `assessment/ASSESSMENT.md` and `deliverables/FINAL.md`; `brief_digest` in `DECISION.json` | `brief` gate | case |
-| Candidates and PEV | agents | `candidates/`, `pev/a/`, `pev/c/` | `candidate-plan` + `pev` gates | case |
-| Panel verdicts | panelists | `panel/PANEL.md`, `panel/RUBRIC.md`, `panel/verdicts/` | `panel` gate; dissent is preserved, never averaged | case |
-| Research batch | Lead / agents | `research/RESEARCH_PLAN.md`, `research/plan.json`, `research/RESULTS.md`, `research/results.json` | plan → approve → record → accept; captured text is reference-only | case |
+| Candidates and PEV | agents | `candidates/`, `pev/a/`, `candidates/<id>/pev/c/iter-<n>/` | `plan` + `pev` + `structure` gates | case |
+| Panel verdicts | panelists | `panel/PANEL.md`, `panel/RUBRIC.md`, `panel/brief.md`, `panel/verdicts/` | `panel` gate; dissent is preserved, never averaged | case |
+| Research batch | `bsim research plan|record|accept` (Lead-triggered) | `research/RESEARCH_PLAN.md`, `research/plan.json`, `research/RESULTS.md`, `research/results.json`; updates `basis/sources.json` + the Sources table | plan → approve → record → accept; captured text is reference-only | case |
 | Work notes | analysts / critics | `work/` | none; working evidence, still exported | case; user may prune |
 | Iteration history | `bsim rerun` | `history/iter-<n>/` | none; old iterations stay readable | case; no auto-retention |
 
@@ -72,10 +75,12 @@ Rules:
 
 - **A phase artifact is authoritative only through its gate.** A chat summary or
   a `work/` note is not evidence; the gate reads the file.
-- **`bsim brief --write` is the only bsim write into authored files.** It replaces
-  its marked region in `ASSESSMENT.md` (and `FINAL.md` when present) and stores
-  `brief_digest` in `DECISION.json`; it validates and refuses before writing
-  anything.
+- **`bsim` writes back only the derived edges named above.** `calc` rewrites
+  `model.json`; `research` writes the plan/results files and updates
+  `basis/sources.json` plus the Sources table; `brief --write` replaces its
+  marked region in `ASSESSMENT.md` (and `FINAL.md` when present) and stores
+  `brief_digest` in `DECISION.json`, validating before writing anything; `rerun`
+  moves `history/`.
 - **`history/` is a move, not a copy.** A rerun keeps the old iteration readable
   and exported unless `--no-history`; there is no automatic retention.
 - **`work/` and `research/` have no gate.** They are working evidence: user-owned,
@@ -104,7 +109,9 @@ identity in `RUN_RECORD.md`.
 schema-checked, model-invisible home file) and makes a P4 (profile configuration)
 promise. It records *where the deployment is*, nothing else: any user-tunable
 knob belongs in `Config`/`.volatile()` or a preset row, not here, so the file
-cannot grow into a settings bag. `bsim` is outside the Host service tree, so
+cannot grow into a settings bag. `bsim setup` also creates the
+home and the configured case root (an empty directory) before install; the home
+whitelist proof covers the home, and the case root is outside it by design. `bsim` is outside the Host service tree, so
 `ctx.storageDomain` is not reachable; the private schema plus `bsim clean` is the
 declared cost.
 
@@ -142,7 +149,8 @@ that deleting the home deletes the cases.
   `bsim purge <archived> --id <run_id> --yes`. Manual directory deletion is
   still possible but bypasses the audit.
 - `bsim export` is the portable handoff; it never copies a DSH session log and
-  never includes `.bsim.lock`/tmp files.
+  skips `.bsim.lock`, `.git/`, `node_modules/`, `manifest.json`, `*.tmp`,
+  `*.tar`, and `*.tgz`. The manifest's `excluded` field names the same set.
 - `history/` and `logs/` have no automatic retention; the user owns them.
 - DSH session logs have no delete API. Do not delete them from `bsim`; an
   orphan scan reports them, it does not remove them.
@@ -184,6 +192,9 @@ that deleting the home deletes the cases.
 - `state.json` has one writer at a time: a second `bsim` waits briefly, then
   fails closed without changing state; `revision` advances by exactly one per
   accepted write.
+- The preset named by the trace is the **last** `agent-preset/selected` event,
+  not the `session` header (the page can switch the seat after creation);
+  a log without a selection falls back to the header.
 - Evidence text written into a case is portable: `logs/checks.md` rows and
   `TRACE.md` name `.`, `$DSH_HOME`, and `~` instead of machine paths, while the
   operator's stdout keeps the real path.

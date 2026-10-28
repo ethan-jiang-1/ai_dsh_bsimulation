@@ -244,6 +244,11 @@ export function summarizeSessionLog(logPath) {
       if (typeof event.agentPreset === 'string') agentPreset = event.agentPreset;
       if (typeof event.cwd === 'string') cwd = event.cwd;
     }
+    // The page can switch the seat after the session exists; the header keeps
+    // the creation default, so the last selection is the effective preset.
+    if (type === 'agent-preset/selected' && typeof data.agentPreset === 'string' && data.agentPreset.trim() !== '') {
+      agentPreset = data.agentPreset;
+    }
     if (!tools.length) {
       tools = data.tools ?? data.header?.tools ?? data.request?.tools ?? event.tools ?? event.request?.tools ?? [];
     }
