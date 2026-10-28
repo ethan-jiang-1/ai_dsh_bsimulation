@@ -35,6 +35,7 @@ decision lives in a change `design.md` or `docs/decisions.md`.
 - [Run provenance live check](evidence/2026-10-25-cockpit-process/README.md) — consumer: [cockpit-process-view](../_archive/issues/2026-10-24-cockpit-process-view.md).
 - [npm DSH page/model turns](evidence/2026-10-27-npm-dsh-page-turns.md) — consumer: [evaluation](../../docs/evaluation.md) and the README status.
 - [L4 clean single-session observation](evidence/2026-10-28-l4-clean-single-session.md) — consumer: [evaluation](../../docs/evaluation.md) and the README status.
+- [Executive UX live checks](evidence/2026-10-28-executive-ux-live/README.md) — consumer: [executive-ux issue](../issues/2026-10-28-executive-ux.md).
 
 ## Active reviews
 
@@ -42,6 +43,13 @@ decision lives in a change `design.md` or `docs/decisions.md`.
   — consumer: [Cockpit v2 issue](../_archive/issues/2026-10-23-cockpit-v2-decision-surface.md).
 - [C0 decision brief prototype](reviews/2026-10-23-cockpit-c0-brief-prototype.md)
   — consumer: [Cockpit v2 issue](../_archive/issues/2026-10-23-cockpit-v2-decision-surface.md).
+
+## Active design notes
+
+- [Executive UX — from engineering console to decision table](2026-10-28-executive-ux.md)
+  — consumer: review; expected to become three OpenSpec changes
+  (`executive-language`, `executive-cockpit`, `decision-pack`). Not authority;
+  no behavior change until a change lands.
 
 ## Active programs
 
