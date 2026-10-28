@@ -11,7 +11,7 @@ behavior, then register it here and in `docs/spec-trace.md`.
 | `evidence/` | `trace`, `trace-run`, `session-log`, `session-adapter`, `replay`, `research`, `egress` | trace, log adapter, replay, research |
 | `case/` | `pack-id`, `compat`, `portability`, `case-tar`, `case-archive`, `case-export` | identity, portability, archive/export |
 | `host/` | `host-apply`, `host-directory`, `host-publish`, `host-receipt` | host-half wiring |
-| `cockpit/` | `cockpit`, `cockpit-cases`, `cockpit-process` | projection and documents |
+| `cockpit/` | `cockpit`, `cockpit-cases`, `cockpit-process`, `new-case` | projection, documents, new-case entry |
 | `core/` | `md`, `permissions`, `isolation`, `calc`, `run-record`, `env`, `bp-source`, `pack` | shared helpers, safety, one-page pack |
 
 All files carry the `.test.mjs` suffix and run from the repository root:

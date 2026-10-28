@@ -2,11 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { buildProjection, isRunDir } from './projection.mjs';
 import { buildProcessDetail } from './process.mjs';
+import { MAX_BP_BYTES, createCase } from './new-case.mjs';
 import { readState } from '../lib/state.mjs';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
 
 /** Raw-body ceiling for the bounded cases request. */
 const MAX_CASE_BODY_BYTES = 256 * 1024;
+/** Create request carries the BP text; leave JSON overhead headroom. */
+const MAX_CREATE_BODY_BYTES = MAX_BP_BYTES + 64 * 1024;
 
 function send(res, status, body, type = 'application/json') {
   const payload = typeof body === 'string' ? body : JSON.stringify(body);
@@ -57,13 +60,13 @@ function finalRoute(req, res) {
 }
 
 /** Read the JSON body of one request under a fixed ceiling. */
-async function readJsonBody(req) {
+async function readJsonBody(req, limit = MAX_CASE_BODY_BYTES) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     size += buffer.length;
-    if (size > MAX_CASE_BODY_BYTES) throw new Error('request body too large');
+    if (size > limit) throw new Error('request body too large');
     chunks.push(buffer);
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -98,12 +101,46 @@ async function casesRoute(req, res) {
   send(res, 200, { cases: readCases(payload.paths) });
 }
 
+/**
+ * Host write path for one new simulation. The case root, slug, BP size, and
+ * init are validated in `createCase`; the client never writes the case.
+ */
+async function newCaseRoute(req, res) {
+  if (req.method !== undefined && req.method !== 'POST') {
+    send(res, 405, { error: 'POST required' });
+    return;
+  }
+  let payload;
+  try {
+    payload = await readJsonBody(req, MAX_CREATE_BODY_BYTES);
+  } catch (error) {
+    send(res, 400, { error: error.message });
+    return;
+  }
+  if (!payload || typeof payload !== 'object') {
+    send(res, 400, { error: 'expected a JSON object' });
+    return;
+  }
+  try {
+    const created = createCase({
+      question: payload.question,
+      slug: payload.slug,
+      bpText: payload.bpText,
+      runType: payload.runType,
+    });
+    send(res, 201, created);
+  } catch (error) {
+    send(res, 400, { error: error.message });
+  }
+}
+
 /** Register the pack's three read-only routes on the host webserver. */
 export function registerCockpitRoutes(ctx) {
   const disposers = [
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/projection', handler: projectionRoute }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/final', handler: finalRoute }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases', handler: casesRoute }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases/new', handler: newCaseRoute }),
   ];
   return () => {
     for (const dispose of disposers) dispose();

@@ -90,6 +90,14 @@ non-run row or 404.
   blocks. The Cases list uses the same header/state language with a phase dot,
   readiness `Tag`, relative updated time, a count, and the per-case open button.
   Timestamps are locale-aware relative copy with the raw ISO on `title`.
+- **New simulation entry**: a fourth tab type (`新建推演`, order 39) opens a form
+  for the decision question, BP text or file content, and run type. Submit posts
+  `POST /bizsim/cases/new`; the host creates `case-<slug>` under the configured
+  root, writes the BP, and runs `initRun`. The client then registers the
+  workspace (`workspaces.create`) and opens a Lead session. A failed create shows
+  the host error and opens no session. The same form is reachable from the Cases
+  page header. A new case renders `not_ready`; an existing case keeps its
+  records.
 - **Process tab**: one rail of eight phases rendered from `stage` and
   `summary { key, params }`; an unresolved `exception` moves to the top block.
   Gate names, attempts, and the raw `checks` rows live under a collapsed

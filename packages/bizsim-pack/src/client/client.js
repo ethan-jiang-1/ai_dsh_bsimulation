@@ -16,6 +16,8 @@ window.__ModuleLoader__.load({
     var PROCESS_ID = 'dsh-bizsim-process';
     var PROCESS_KIND = 'bizsim-process';
     var VIEW_ID = 'bizsim-decision';
+    var NEW_ID = 'bizsim-new';
+    var NEW_KIND = 'bizsim-new';
     var NS = 'bizsim';
     var POLL_MS = 2000;
     var MAX_CASE_PATHS = 50;
@@ -227,6 +229,21 @@ window.__ModuleLoader__.load({
       'cases.closed': '已关闭',
       'cases.pending': '待你决定',
       'cases.current': '当前',
+      'new.title': '新建推演',
+      'new.guide': '新建推演',
+      'new.guideDesc': '提出问题并提供 BP，创建一个新案件',
+      'new.question': '决策问题',
+      'new.questionHint': '一句话说明要决定什么',
+      'new.slug': '案件短名（可选）',
+      'new.bp': '商业计划（粘贴文本）',
+      'new.bpFile': '或选择文件',
+      'new.type': '评审类型',
+      'new.submit': '创建并开始',
+      'new.submitting': '正在创建…',
+      'new.failed': '创建失败',
+      'new.created': '已创建案件 {id}',
+      'new.cancel': '取消',
+      'new.open': '新建推演',
     };
 
     var EN = {
@@ -435,6 +452,21 @@ window.__ModuleLoader__.load({
       'cases.closed': 'Closed',
       'cases.pending': 'Needs you',
       'cases.current': 'Current',
+      'new.title': 'New simulation',
+      'new.guide': 'New simulation',
+      'new.guideDesc': 'Ask a question and provide the BP to create a new case',
+      'new.question': 'Decision question',
+      'new.questionHint': 'One sentence: what must be decided',
+      'new.slug': 'Case slug (optional)',
+      'new.bp': 'Business plan (paste text)',
+      'new.bpFile': 'or choose a file',
+      'new.type': 'Review type',
+      'new.submit': 'Create and start',
+      'new.submitting': 'Creating…',
+      'new.failed': 'Create failed',
+      'new.created': 'Created case {id}',
+      'new.cancel': 'Cancel',
+      'new.open': 'New simulation',
     };
 
     // --- Style tokens and small markup primitives ---
@@ -990,11 +1022,11 @@ window.__ModuleLoader__.load({
       '.bsim-hero-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }',
       '.bsim-hero-confidence { display: inline-flex; align-items: center; gap: 5px; color: var(--dsw-alias-label-secondary); font-size: 12px; }',
       '.bsim-hero-reason { margin: 6px 0 8px; font-size: 13px; line-height: 1.5; color: var(--dsw-alias-label-primary); }',
-      '.bsim-tag { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 1px 8px; font-size: 11px; line-height: 18px; border: 1px solid transparent; white-space: nowrap; }',
-      '.bsim-tag--neutral { color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2); border-color: var(--dsw-alias-border-l2); }',
-      '.bsim-tag--success { color: var(--dsw-alias-state-success-primary); background: var(--dsw-alias-state-success-secondary); border-color: var(--dsw-alias-state-success-tertiary); }',
-      '.bsim-tag--warn { color: var(--dsw-alias-state-warn-label); background: var(--dsw-alias-state-warn-secondary); border-color: var(--dsw-alias-state-warn-tertiary); }',
-      '.bsim-tag--danger { color: var(--dsw-alias-label-error); background: var(--dsw-alias-state-error-secondary); border-color: var(--dsw-alias-state-error-primary); }',
+      '.bsim-tag { display: inline-flex; align-items: center; gap: 4px; border-radius: 4px; padding: 0 6px; font-size: 11px; line-height: 18px; border: 1px solid; background: transparent; white-space: nowrap; }',
+      '.bsim-tag--neutral { color: var(--dsw-alias-label-secondary); border-color: var(--dsw-alias-border-l3); }',
+      '.bsim-tag--success { color: var(--dsw-alias-state-success-primary); border-color: var(--dsw-alias-state-success-primary); }',
+      '.bsim-tag--warn { color: var(--dsw-alias-state-warn-label); border-color: var(--dsw-alias-state-warn-label); }',
+      '.bsim-tag--danger { color: var(--dsw-alias-label-error); border-color: var(--dsw-alias-label-error); }',
       '.bsim-meter { display: inline-flex; gap: 3px; vertical-align: middle; }',
       '.bsim-meter-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--dsw-alias-border-l3); }',
       '.bsim-meter-dot--on { background: var(--dsw-alias-brand-primary); }',
@@ -1069,6 +1101,12 @@ window.__ModuleLoader__.load({
       '.bsim-dot--blocked { background: var(--dsw-alias-label-error); }',
       '.bsim-verdict { padding: 6px 0; border-top: 1px solid var(--dsw-alias-border-l1); }',
       '.bsim-verdict:first-child { border-top: 0; }',
+      '.bsim-form { display: grid; gap: 10px; }',
+      '.bsim-field { display: grid; gap: 4px; font-size: 12px; color: var(--dsw-alias-label-secondary); }',
+      '.bsim-field input, .bsim-field textarea, .bsim-field select { font: inherit; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1); border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; padding: 6px 8px; }',
+      '.bsim-field input:focus-visible, .bsim-field textarea:focus-visible, .bsim-field select:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }',
+      '.bsim-field textarea { min-height: 140px; resize: vertical; }',
+      '.bsim-form-actions { display: flex; justify-content: flex-end; }',
       '@media (prefers-reduced-motion: reduce) { .bsim-skeleton-line { animation: none; } .bsim-case, .bsim-button, .bsim-link { transition: none; } }',
     ].join('\n');
 
@@ -1449,6 +1487,79 @@ window.__ModuleLoader__.load({
           }, busy ? tr(t, 'cases.opening') : tr(t, 'cases.open'))));
     }
 
+    function NewCaseForm(props) {
+      var t = props.t;
+      var state = React.useState({ question: '', slug: '', bpText: '', runType: 'decision_review', busy: false, error: null, created: null });
+      var form = state[0];
+      var setForm = state[1];
+      var update = function (patch) {
+        setForm(function (current) { return Object.assign({}, current, patch); });
+      };
+      var submit = function (event) {
+        if (event && typeof event.preventDefault === 'function') event.preventDefault();
+        if (form.busy || !form.question.trim() || !form.bpText.trim()) return undefined;
+        update({ busy: true, error: null });
+        return props.onCreate({ question: form.question, slug: form.slug, bpText: form.bpText, runType: form.runType })
+          .then(function (created) { update({ busy: false, created: created }); })
+          .catch(function (error) { update({ busy: false, error: error && error.message ? error.message : String(error) }); });
+      };
+      var readFile = function (event) {
+        var file = event && event.target && event.target.files ? event.target.files[0] : null;
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () { update({ bpText: String(reader.result || '') }); };
+        reader.readAsText(file);
+      };
+      return React.createElement('form', { className: 'bsim-form', onSubmit: submit },
+        React.createElement('label', { className: 'bsim-field' },
+          React.createElement('span', null, tr(t, 'new.question')),
+          React.createElement('input', {
+            value: form.question,
+            placeholder: tr(t, 'new.questionHint'),
+            onChange: function (event) { update({ question: event.target.value }); },
+          })),
+        React.createElement('label', { className: 'bsim-field' },
+          React.createElement('span', null, tr(t, 'new.slug')),
+          React.createElement('input', {
+            value: form.slug,
+            placeholder: 'dach-2026',
+            onChange: function (event) { update({ slug: event.target.value }); },
+          })),
+        React.createElement('label', { className: 'bsim-field' },
+          React.createElement('span', null, tr(t, 'new.bp')),
+          React.createElement('textarea', {
+            value: form.bpText,
+            onChange: function (event) { update({ bpText: event.target.value }); },
+          }),
+          React.createElement('input', { type: 'file', accept: '.md,.markdown,.txt,text/plain', onChange: readFile })),
+        React.createElement('label', { className: 'bsim-field' },
+          React.createElement('span', null, tr(t, 'new.type')),
+          React.createElement('select', {
+            value: form.runType,
+            onChange: function (event) { update({ runType: event.target.value }); },
+          },
+          React.createElement('option', { value: 'decision_review' }, tr(t, 'level.decision')),
+          React.createElement('option', { value: 'stress_test' }, tr(t, 'level.stress')),
+          React.createElement('option', { value: 'quick_review' }, tr(t, 'level.quick')))),
+        form.error ? React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'new.failed') + ': ' + form.error) : null,
+        form.created ? React.createElement('p', { className: 'bsim-note' }, trParams(t, 'new.created', { id: form.created.runId })) : null,
+        React.createElement('div', { className: 'bsim-form-actions' },
+          React.createElement('button', {
+            type: 'submit',
+            className: 'bsim-button bsim-button--primary',
+            disabled: form.busy || !form.question.trim() || !form.bpText.trim(),
+          }, form.busy ? tr(t, 'new.submitting') : tr(t, 'new.submit'))));
+    }
+
+    function NewCaseTab(props) {
+      var t = props.t;
+      return React.createElement(CockpitShell, {
+        kind: 'cockpit',
+        header: React.createElement(SurfaceHeader, { t: t, title: tr(t, 'new.title'), locale: props.locale }),
+        children: React.createElement(NewCaseForm, { t: t, onCreate: props.onCreate }),
+      });
+    }
+
     function Cases(props) {
       var t = props.t || function (key) { return key; };
       var currentCwd = props.useSessions
@@ -1458,6 +1569,9 @@ window.__ModuleLoader__.load({
         })
         : undefined;
       var refreshState = React.useState(0);
+      var creatingState = React.useState(false);
+      var creating = creatingState[0];
+      var setCreating = creatingState[1];
       var refresh = refreshState[0];
       var setRefresh = refreshState[1];
       var loaded = useCases(props.workspaces, refresh);
@@ -1492,16 +1606,24 @@ window.__ModuleLoader__.load({
         title: tr(t, 'cases.title'),
         level: count ? tr(t, 'cases.found').replace('{n}', String(count)) : null,
         locale: props.locale,
-        actions: React.createElement('button', {
-          type: 'button',
-          onClick: retry,
-          className: 'bsim-button',
-          style: { flexShrink: 0 },
-        }, tr(t, 'cases.refresh')),
+        actions: React.createElement('div', { style: { display: 'flex', gap: 6, flexShrink: 0 } },
+          React.createElement('button', {
+            type: 'button',
+            onClick: function () { setCreating(true); },
+            className: 'bsim-button',
+          }, tr(t, 'new.open')),
+          React.createElement('button', {
+            type: 'button',
+            onClick: retry,
+            className: 'bsim-button',
+          }, tr(t, 'cases.refresh'))),
       });
       var panel = function (body) {
         return React.createElement(CockpitShell, { kind: 'cases', header: header, children: body });
       };
+      if (creating) {
+        return panel(React.createElement(NewCaseForm, { t: t, onCreate: props.onCreate }));
+      }
       if (!props.workspaces) {
         return panel(React.createElement(StateBox, { error: true }, tr(t, 'cases.noService')));
       }
@@ -1566,6 +1688,41 @@ window.__ModuleLoader__.load({
           uiWorkspace.openSession(sessionId);
           return sessionId;
         });
+    }
+
+    function createNewCase(ctx, input) {
+      return fetch('/bizsim/cases/new', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+        cache: 'no-store',
+      }).then(function (response) {
+        return response.json().then(function (body) {
+          if (!response.ok) throw new Error(body && body.error ? body.error : 'HTTP ' + response.status);
+          return body;
+        });
+      }).then(function (created) {
+        var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
+        if (!workspaces || typeof workspaces.create !== 'function') {
+          throw new Error('workspaces.create is unavailable');
+        }
+        return workspaces.create({ path: created.casePath }).then(function (workspace) {
+          var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
+          if (!sessions || typeof sessions.create !== 'function') {
+            throw new Error('sessions.create is unavailable');
+          }
+          var workspaceId = workspace && (workspace.workspaceId || workspace.id);
+          if (!workspaceId) throw new Error('workspace id is unavailable');
+          return sessions.create({ workspaceId: workspaceId, agentPreset: 'lead' }).then(function (sessionId) {
+            var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
+            if (!uiWorkspace || typeof uiWorkspace.openSession !== 'function') {
+              throw new Error('uiWorkspace.openSession is unavailable');
+            }
+            uiWorkspace.openSession(sessionId);
+            return Object.assign({}, created, { sessionId: sessionId });
+          });
+        });
+      });
     }
 
     function ProcessTab(props) {
@@ -1830,6 +1987,7 @@ window.__ModuleLoader__.load({
               locale: localeId,
               workspaces: workspaces,
               openCase: openSelected,
+              onCreate: function (input) { return createNewCase(ctx, input); },
             }));
           });
         });
@@ -1868,6 +2026,37 @@ window.__ModuleLoader__.load({
           });
         });
       }, 'bizsim-process: tab title');
+      ctx.effect(function () {
+        return ctx.sidebarRightTabs.register({
+          id: NEW_ID,
+          kind: NEW_KIND,
+          title: function () { return t('new.title'); },
+          guide: [{
+            id: NEW_ID,
+            order: 39,
+            title: function () { return t('new.guide'); },
+            description: function () { return t('new.guideDesc'); },
+          }],
+        });
+      }, 'bizsim-new: tab type');
+      ctx.effect(function () {
+        return ctx.slots.inject('sidebar.right.pane.tab', function () {
+          return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: NEW_ID }, function (props) {
+            return React.createElement(NewCaseTab, Object.assign({}, props, {
+              t: t,
+              locale: localeId,
+              onCreate: function (input) { return createNewCase(ctx, input); },
+            }));
+          });
+        });
+      }, 'bizsim-new: tab body');
+      ctx.effect(function () {
+        return ctx.slots.inject('sidebar.right.pane.tab.title', function () {
+          return ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: NEW_ID }, function () {
+            return chipNode(t('new.title'));
+          });
+        });
+      }, 'bizsim-new: tab title');
       ctx.effect(function () {
         return ctx.slots.inject('conversation.view', function () {
           return ctx.slots.register({

@@ -12,6 +12,7 @@ behavior, then follow its imports; do not read all of `src/`.
 | `scripts/bsim/cli.mjs` | product CLI; commands orchestrate, `lib/` owns logic |
 | `client/client.js` | prebuilt browser bundle; see [client/README](client/README.md) |
 | `cockpit/projection.mjs` | read-only case projection for the two UI surfaces |
+| `cockpit/new-case.mjs` | host entry that creates a case under the configured root and runs `initRun` |
 
 ## lib — pure Node modules
 

@@ -85,12 +85,12 @@ function boot(active = 'zh') {
   };
 }
 
-test('the client registers three read-only sidebar tabs and their chips', () => {
+test('the client registers four sidebar tabs and their chips', () => {
   const b = boot();
   assert.deepEqual(b.exported.inject, ['slots', 'sessions', 'sidebarRightTabs', 'locale', 'workspaces']);
-  assert.equal(b.types.length, 3);
-  assert.deepEqual(b.types.map((entry) => entry.id), ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process']);
-  assert.deepEqual(b.types.map((entry) => entry.kind), ['bizsim-cockpit', 'bizsim-cases', 'bizsim-process']);
+  assert.equal(b.types.length, 4);
+  assert.deepEqual(b.types.map((entry) => entry.id), ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process', 'bizsim-new']);
+  assert.deepEqual(b.types.map((entry) => entry.kind), ['bizsim-cockpit', 'bizsim-cases', 'bizsim-process', 'bizsim-new']);
   assert.equal(b.type('dsh-bizsim-pack').title(''), 'BizSim', 'the product tab keeps the product name in zh');
   assert.equal(b.type('dsh-bizsim-pack').guide[0].title(), 'BizSim Cockpit');
   assert.equal(b.type('dsh-bizsim-pack').guide[0].description(), '决策简报');
@@ -101,9 +101,13 @@ test('the client registers three read-only sidebar tabs and their chips', () => 
   assert.equal(b.type('dsh-bizsim-process').guide[0].order, 42);
   assert.equal(b.type('dsh-bizsim-process').guide[0].title(), '推演过程');
   assert.equal(b.type('dsh-bizsim-process').guide[0].description(), '看这个结论怎么被生产出来');
+  assert.equal(b.type('bizsim-new').title(''), '新建推演');
+  assert.equal(b.type('bizsim-new').guide[0].title(), '新建推演');
   assert.deepEqual(b.registrations.map((entry) => entry.name), [
     'sidebar.brand.mark',
     'sidebar.brand.name',
+    'sidebar.right.pane.tab',
+    'sidebar.right.pane.tab.title',
     'sidebar.right.pane.tab',
     'sidebar.right.pane.tab.title',
     'sidebar.right.pane.tab',
@@ -114,13 +118,14 @@ test('the client registers three read-only sidebar tabs and their chips', () => 
   ]);
   assert.deepEqual(
     b.registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab').map((entry) => entry.key),
-    ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process'],
+    ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process', 'bizsim-new'],
   );
   const chipTitles = b.registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab.title');
-  assert.deepEqual(chipTitles.map((entry) => entry.key), ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process']);
+  assert.deepEqual(chipTitles.map((entry) => entry.key), ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process', 'bizsim-new']);
   assert.equal(textOf(chipTitles[0].component()), 'BizSim');
   assert.equal(textOf(chipTitles[1].component()), '案件', 'the live chip title must be localized in zh');
   assert.equal(textOf(chipTitles[2].component()), '过程');
+  assert.equal(textOf(chipTitles[3].component()), '新建推演');
   assert.doesNotMatch(b.source, /'BizSim Cases'/, 'the Cases title must come from the dictionary, not a literal');
   assert.match(b.source, /t\('cases\.title'\)/);
   assert.match(b.source, /t\('tab\.title'\)/);
@@ -257,8 +262,8 @@ test('the cases page posts only bounded workspace paths and never scans a runs r
   const source = fs.readFileSync(BUNDLE, 'utf8');
   assert.match(source, /MAX_CASE_PATHS = 50/);
   const fetches = [...source.matchAll(/fetch\('([^']+)'/g)].map((match) => match[1]);
-  assert.deepEqual([...new Set(fetches)].sort(), ['/bizsim/cases', '/bizsim/projection?run=']);
-  assert.equal((source.match(/method:\s*['"]POST['"]/g) ?? []).length, 1);
+  assert.deepEqual([...new Set(fetches)].sort(), ['/bizsim/cases', '/bizsim/cases/new', '/bizsim/projection?run=']);
+  assert.equal((source.match(/method:\s*['"]POST['"]/g) ?? []).length, 2);
   assert.doesNotMatch(source, /method:\s*['"](?:PUT|PATCH|DELETE)['"]/);
   assert.ok(source.includes("body: JSON.stringify({ paths: paths })"));
   assert.match(source, /openSession\(sessionId\)/);

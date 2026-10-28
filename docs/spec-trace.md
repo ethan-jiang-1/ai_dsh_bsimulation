@@ -14,7 +14,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | assessment | Only settled D-IDs support a conclusion | `tests/lib/gates/did-settlement.test.mjs` :: a draft D-ID in the core conclusion fails |
 | candidate-plan | Candidate plans declare a level and its minimum rows | `tests/lib/gates/candidate-plan.test.mjs` :: a thin plan, a placeholder owner, and a missing candidate section fail |
 | cockpit | The cockpit reads one host projection | `tests/lib/cockpit/cockpit.test.mjs` :: the projection returns the v2 run, readiness, brief, ask, and FINAL |
-| cockpit | The client tab is read-only and session-local | `tests/contracts/cockpit-client.test.mjs` :: the client registers three read-only sidebar tabs and their chips |
+| cockpit | The client tab is read-only and session-local | `tests/contracts/cockpit-client.test.mjs` :: the client registers four sidebar tabs and their chips |
 | cockpit | The cockpit tab is discoverable and names the next HITL | `tests/contracts/cockpit-client.test.mjs` :: the cockpit tab is discoverable and carries the next HITL ask |
 | cockpit | The client registers one Decision view | `tests/contracts/cockpit-client.test.mjs` :: the client registers one Decision view and its session-local injection |
 | cockpit | The client identifies the pack in the sidebar | `tests/contracts/cockpit-client.test.mjs` :: the client identifies the pack in the sidebar without owning the document title |

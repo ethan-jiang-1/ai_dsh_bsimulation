@@ -103,7 +103,7 @@ test('the host routes return a projection, FINAL, and 404 for a non-run', () => 
   const routes = new Map();
   const ctx = { webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } };
   registerCockpitRoutes(ctx);
-  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases']);
+  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new']);
 
   const response = () => {
     const out = { status: 0, headers: {}, body: '' };
