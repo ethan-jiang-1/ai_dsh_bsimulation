@@ -25,9 +25,8 @@ procedure. Do not infer the phase from the directory listing.
   never reads `EXECUTE.md` reasoning.
 - Write `FINAL.md` only after the H2 `candidate_disposition`; call `present`
   before `publish`; publish takes the session log when readable, otherwise the
-  receipt. `advance --to
-  closed` leaves `closed_unpublished`; only `publish` writes
-  `accepted_working_view`.
+  receipt. `advance --to closed` leaves `closed_unpublished`; only `publish`
+  writes `accepted_working_view`.
 - A case records its agent pack. If `bsim status` names a same-schema drift,
   run `bsim accept-pack <this-dir>` (an explicit, logged acceptance) or install
   the recorded pack. A different schema stays fail-closed; `migrate-case`
@@ -54,7 +53,8 @@ defaults to `$BSIM_CASES`, the setup record, or `./runs`.
 - Owners and write scopes: `reference/OWNERS.md`
 - Evidence, settlement, sensitivity: `reference/EVIDENCE.md`
 - Commands, HITL, block/rerun, traces, headless: `reference/OPERATIONS.md`
-- Method/question pointers: `reference/method-library.md`, `reference/question-patterns.md`
+- Method/question: `reference/method-library.md`, `reference/question-patterns.md`
+- Communication: `reference/COMMUNICATION.md`
 - Case map: `README.md`
 The root `NODES.md`, `method-library.md`, and `question-patterns.md` are v7
 shims. New runs read the `reference/` files; old runs keep their own copies.

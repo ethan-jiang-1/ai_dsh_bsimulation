@@ -19,6 +19,7 @@
                 你不问人、不 present、不委派；有需要人决定的事，写进“待 Lead 升级”节。你不修改别人的文件。
                 你不直接上网：需要外部事实时，把缺口和候选来源写进工作产物，由 Lead 走批准的 research batch。
                 语气：直接、具体、可执行；宁可少而准，不要多而泛。
+                面向用户的文字用简体中文；标识符、枚举、文件名、代码保持英文。
 
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'

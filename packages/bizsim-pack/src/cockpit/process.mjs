@@ -214,6 +214,110 @@ function scopeOf(hitl, state) {
   return { kind, owners, counts, status: state.status ?? null };
 }
 
+function basisSummary(runDir) {
+  const file = path.join(runDir, 'basis/basis.json');
+  if (!exists(file)) return null;
+  try {
+    const items = JSON.parse(fs.readFileSync(file, 'utf8')).items;
+    if (!Array.isArray(items)) return null;
+    const count = (status) => items.filter((item) => item && item.status === status).length;
+    return {
+      total: items.length,
+      usable: count('usable'),
+      conditional: count('conditional'),
+      missing: count('missing'),
+      conflicting: count('conflicting'),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function verdictDistribution(verdicts) {
+  const out = { support: 0, conditional: 0, oppose: 0, other: 0 };
+  for (const verdict of verdicts) {
+    if (verdict.verdict === 'support' || verdict.verdict === 'strong_support') out.support += 1;
+    else if (verdict.verdict === 'conditional') out.conditional += 1;
+    else if (verdict.verdict === 'oppose' || verdict.verdict === 'strong_oppose') out.oppose += 1;
+    else out.other += 1;
+  }
+  return out;
+}
+
+/** One manager-facing stage, kept separate from the machine `state`. */
+function stageOf(phase) {
+  if (phase.state === 'n/a') return 'na';
+  if (phase.state === 'skipped') return 'skipped';
+  if (phase.state === 'blocked') return 'blocked';
+  if (phase.state === 'pending') return 'pending';
+  const gates = phase.gates || [];
+  if (phase.state === 'current') {
+    return gates.some((gate) => /FAIL/i.test(gate.last)) ? 'blocked' : 'active';
+  }
+  return gates.some((gate) => gate.fails > 0) ? 'rework' : 'done';
+}
+
+/** A translated summary recipe; the client owns the words, the projection owns the numbers. */
+function summaryOf(phase, context) {
+  const present = (id) => (phase.artifacts || []).some((artifact) => artifact.id === id && artifact.present);
+  switch (phase.id) {
+    case 'intake':
+      return present('frame') ? { key: 'intakeConfirmed' } : { key: 'intakePending' };
+    case 'framed':
+      return phase.state === 'done' ? { key: 'framedFrozen' } : { key: 'framedPending' };
+    case 'basis':
+      return context.basis ? { key: 'basisStats', params: context.basis } : { key: 'basisUnknown' };
+    case 'simulated':
+      return phase.state === 'done' ? { key: 'simulatedDone' } : { key: 'simulatedPending' };
+    case 'reviewed': {
+      if (phase.state === 'n/a') return null;
+      if (!context.verdicts.length) {
+        return context.quick ? { key: 'reviewedQuick' } : { key: 'reviewedNone' };
+      }
+      const distribution = context.distribution;
+      return {
+        key: 'reviewedStats',
+        params: {
+          seats: context.verdicts.length,
+          support: distribution.support,
+          conditional: distribution.conditional,
+          oppose: distribution.oppose,
+        },
+      };
+    }
+    case 'candidates':
+      return phase.state === 'n/a'
+        ? null
+        : phase.state === 'skipped'
+          ? { key: 'candidatesSkipped' }
+          : phase.state === 'pending'
+            ? { key: 'candidatesPending' }
+            : { key: 'candidatesDone' };
+    case 'validated':
+      return phase.state === 'n/a'
+        ? null
+        : phase.state === 'skipped'
+          ? { key: 'validatedSkipped' }
+          : phase.state === 'pending'
+            ? { key: 'validatedPending' }
+            : { key: 'validatedDone' };
+    case 'closed':
+      if (phase.state === 'pending' || phase.state === 'current') return { key: 'closedPending' };
+      return present('final') ? { key: 'closedDelivered' } : { key: 'closedPending' };
+    default:
+      return { key: 'unknown' };
+  }
+}
+
+function exceptionOf(phase, state, pev) {
+  if (phase.id === 'reviewed' && pev && pev.verdict === 'fail') {
+    return { key: 'validation', params: { iteration: pev.iteration } };
+  }
+  if (state.status === 'blocked') return { key: 'blocked' };
+  if (phase.stage === 'blocked') return { key: 'gate' };
+  return null;
+}
+
 /**
  * Build the bounded process document for one run.
  * @param {string} runDir absolute run bundle directory.
@@ -230,11 +334,22 @@ export function buildProcessDetail(runDir, state) {
   const { verdicts, truncated: verdictsTruncated } = readVerdicts(runDir, errors);
   const pev = readPev(runDir, errors);
   const artifacts = phaseArtifacts(runDir, state, verdicts, pev);
-  const phases = phaseStates(state, hitl).map((phase) => ({
-    ...phase,
-    artifacts: artifacts[phase.id] ?? [],
-    gates: gates.filter((gate) => (PHASE_GATES[phase.id] ?? []).includes(gate.gate)),
-  }));
+  const basis = basisSummary(runDir);
+  const distribution = verdictDistribution(verdicts);
+  const phases = phaseStates(state, hitl).map((phase) => {
+    const withGates = {
+      ...phase,
+      artifacts: artifacts[phase.id] ?? [],
+      gates: gates.filter((gate) => (PHASE_GATES[phase.id] ?? []).includes(gate.gate)),
+    };
+    const stage = stageOf(withGates);
+    return {
+      ...withGates,
+      stage,
+      summary: summaryOf(withGates, { basis, verdicts, distribution, quick: state.run_type === 'quick_review' }),
+      exception: exceptionOf({ ...withGates, stage }, state, pev),
+    };
+  });
   const shown = checks.slice(-MAX_CHECKS);
   const checksTruncated = checks.length > MAX_CHECKS;
   return {

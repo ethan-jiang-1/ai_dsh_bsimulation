@@ -12,7 +12,7 @@ only when lost. It is not a second state or a gate input.
 | `RUN.md` | identity + decision question | entry if the question is missing | question | init/H0 |
 | `RUN_RECORD.md` | write-once identity | on demand | yes | init |
 | `state.json` | machine state | on demand | yes | init |
-| `reference/` | phase, owners, evidence, operations | Ref / L1.5 | contract | init |
+| `reference/` | phase, owners, evidence, operations, communication | Ref / L1.5 | contract | init |
 | `NODES.md` | v7 shim | old links only | no | init |
 | `method-library.md` | v7 shim | old links only | no | init |
 | `question-patterns.md` | v7 shim | old links only | no | init |

@@ -2,7 +2,7 @@ import path from 'node:path';
 import { briefStatus } from '../lib/brief.mjs';
 import { readQuestion } from '../lib/navigation.mjs';
 import { readState } from '../lib/state.mjs';
-import { isRunDir } from './projection.mjs';
+import { isRunDir, pendingHitl } from './projection.mjs';
 
 /** The client-side workspace bound the cases route accepts. */
 export const MAX_CASE_PATHS = 50;
@@ -16,6 +16,7 @@ function emptyCase(pathValue) {
     phase: null,
     updatedAt: null,
     ready: null,
+    pending: null,
   };
 }
 
@@ -56,6 +57,7 @@ export function readCase(pathValue) {
   const runDir = path.resolve(pathValue);
   if (!isRunDir(runDir)) return emptyCase(runDir);
   const state = stateOf(runDir);
+  const pending = state ? pendingHitl(runDir, state) : null;
   return {
     path: runDir,
     isRun: true,
@@ -64,6 +66,7 @@ export function readCase(pathValue) {
     phase: state?.phase ?? null,
     updatedAt: state?.updated_at ?? null,
     ready: readinessOf(runDir),
+    pending: pending ? pending.type : null,
   };
 }
 

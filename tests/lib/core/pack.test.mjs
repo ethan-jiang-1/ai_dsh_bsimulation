@@ -1,0 +1,138 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.mjs';
+import { bsim, freshRun } from '../../helpers/run.mjs';
+
+const BRIEF = {
+  schema: 'decision-brief/1',
+  call: {
+    recommendation: 'conditional_go',
+    confidence: 'medium',
+    confidence_reason: '四个条件支持，一个反对；反对点是不可逆',
+    owner: 'board',
+    clock: '2026-11-30',
+    reversibility: 'two_way',
+    review_date: '2026-11-30',
+    trigger: '止损线未定或基线未冻结',
+  },
+  criteria: {
+    used: ['balanced risk'],
+    risk_posture: 'balanced',
+    opposite_branch: '改为分阶段执行',
+  },
+  crux: [
+    { id: 'K1', claim: '30 万是收入时点函数', why: '150+2.1亿/Q1 = 30.55万', status: 'verified', refs: ['B-001'], falsifier: '董事会换口径', owner: 'board', route: 'decision' },
+    { id: 'K2', claim: '裁员是单向的', why: 'B-045 缺失', status: 'verified', refs: ['B-002'], falsifier: '补上止损线', owner: 'board', route: 'decision' },
+    { id: 'K3', claim: '4.83 亿是合同履约', why: 'B-019', status: 'verified', refs: ['B-003'], falsifier: '签署收入确认比例', owner: 'finance', route: 'evidence' },
+    { id: 'K4', claim: 'AI 无法在 60 天证明', why: '无基线', status: 'not_verified', refs: ['B-004'], falsifier: '完成全周期项目', owner: 'ai_lead', route: 'evidence' },
+  ],
+  change: [],
+  against: {
+    dissent: [{ lens: 'outside_director', claim: '反对当前形态', what_would_resolve: 'T0-only 批准' }],
+    red_team: [{ failure_mode: '把履约当收入', kill_criterion: '4.83 亿进入收入口径' }],
+  },
+  gaps: [
+    { gap: '止损线/权限未定', critical: true, owner: 'board', route: 'evidence', due: '2026-11-30' },
+    { gap: '遣散现金成本未定', critical: true, owner: 'finance', route: 'evidence', due: '2026-11-30' },
+  ],
+  ask: {
+    question: '是否采纳"T0 先行 + 150 人/2.1 亿/Q1"？',
+    options: [
+      { label: '采纳（附三个条件）', protocol_option: 'adopt', consequence: '进入执行，但受止损线约束' },
+      { label: '拒绝', protocol_option: 'reject', consequence: '记录理由，转复盘' },
+    ],
+    recommended: '采纳（附三个条件）',
+  },
+  instrument: { validation: { conditions: [] }, not_done: '没有真实台账' },
+  provenance: { source_basis_digest: 'abc123' },
+};
+
+function write(file, content) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, content, 'utf8');
+}
+
+function hashes(dir) {
+  const out = {};
+  const walk = (current) => {
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else out[path.relative(dir, full)] = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+function packRun({ schema = 10, brief = true } = {}) {
+  const runDir = freshRun({ type: 'decision_review' });
+  const stateFile = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  state.phase = 'closed';
+  state.status = 'accepted_working_view';
+  state.run_schema_version = schema;
+  fs.writeFileSync(stateFile, JSON.stringify(state, null, 2));
+  write(path.join(runDir, 'RUN.md'), '# RUN\n\n## Decision question\n\n是否采纳 T0 + 150 人？\n');
+  if (brief) write(path.join(runDir, 'assessment/DECISION.json'), JSON.stringify(BRIEF, null, 2));
+  write(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n\n结论：有条件进入。\n');
+  write(path.join(runDir, 'basis/basis.json'), JSON.stringify({
+    items: [
+      { basis_id: 'B-001', status: 'usable' },
+      { basis_id: 'B-002', status: 'missing' },
+    ],
+  }));
+  write(path.join(runDir, 'scenarios/SCENARIOS.md'), '# Scenarios\n\n| scenario | output |\n|---|---|\n| base | 30.55 |\n');
+  write(path.join(runDir, 'panel/verdicts/finance.json'), JSON.stringify({
+    lens: 'finance',
+    verdict: 'conditional',
+    confidence: 4,
+    dissent_note: '现金时序有异议',
+  }));
+  write(path.join(runDir, 'pev/a/iter-1/VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: pass\n');
+  return runDir;
+}
+
+test('the pack renders one page with the appendix and provenance', () => {
+  const runDir = packRun();
+  const pack = renderDecisionPack(runDir);
+  assert.equal(pack.degraded, false);
+  const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+  for (const marker of ['决策包', '是否采纳', '有条件进入', '三条理由', '最大风险', '还不知道的', '你的决定', '复查', '附录', 'FINAL', state.run_id, state.updated_at]) {
+    assert.ok(pack.markdown.includes(marker), `pack is missing ${marker}`);
+  }
+});
+
+test('the pack never writes the case', () => {
+  const runDir = packRun();
+  const before = hashes(runDir);
+  renderDecisionPack(runDir);
+  assert.deepEqual(hashes(runDir), before);
+});
+
+test('a legacy case degrades to the FINAL link', () => {
+  const runDir = packRun({ schema: 8 });
+  const pack = renderDecisionPack(runDir);
+  assert.equal(pack.degraded, true);
+  assert.match(pack.markdown, /旧版/);
+  assert.doesNotMatch(pack.markdown, /有条件进入/);
+});
+
+test('a case without a brief says what is missing', () => {
+  const runDir = packRun({ brief: false });
+  const pack = renderDecisionPack(runDir);
+  assert.equal(pack.degraded, true);
+  assert.match(pack.markdown, /未就绪/);
+});
+
+test('bsim pack writes stdout and leaves the case byte-identical', () => {
+  const runDir = packRun();
+  const before = hashes(runDir);
+  const result = bsim(['pack', runDir]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /决策包/);
+  assert.deepEqual(hashes(runDir), before);
+});

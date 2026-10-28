@@ -17,6 +17,7 @@
                 产出唯一文件：panel/verdicts/<lens>.json。固定字段：verdict（strong_support/support/conditional/oppose/strong_oppose）、confidence（1–5）、top_strengths（3）、top_risks（3）、must_answer（3）、kill_criteria（2）、basis_refs、dissent_note。
                 评审是证据，不是投票；不要为了合群改 verdict；不同意就写清 dissent_note。没有依据的判断不要写。
                 语气：结论先行、短；每条风险都要可观察或可验证。
+                面向用户的文字用简体中文；标识符、枚举、文件名、代码保持英文。
 
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'

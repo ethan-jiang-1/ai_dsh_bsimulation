@@ -22,6 +22,98 @@ function sourceIds(runDir) {
   }
 }
 
+function basisStats(runDir, errors) {
+  const file = path.join(runDir, 'basis/basis.json');
+  if (!exists(file)) return null;
+  try {
+    const items = JSON.parse(read(file)).items;
+    if (!Array.isArray(items)) return null;
+    const count = (status) => items.filter((item) => item && item.status === status).length;
+    return {
+      total: items.length,
+      usable: count('usable'),
+      conditional: count('conditional'),
+      missing: count('missing'),
+      conflicting: count('conflicting'),
+    };
+  } catch (error) {
+    errors.push(`basis/basis.json: ${error.message}`);
+    return null;
+  }
+}
+
+function panelStats(runDir, errors) {
+  const dir = path.join(runDir, 'panel/verdicts');
+  if (!exists(dir)) return null;
+  let names = [];
+  try {
+    names = fs.readdirSync(dir).filter((name) => name.endsWith('.json'));
+  } catch (error) {
+    errors.push(`panel/verdicts: ${error.message}`);
+    return null;
+  }
+  const distribution = { support: 0, conditional: 0, oppose: 0, other: 0 };
+  for (const name of names) {
+    try {
+      const verdict = JSON.parse(read(path.join(dir, name))).verdict;
+      if (verdict === 'support' || verdict === 'strong_support') distribution.support += 1;
+      else if (verdict === 'conditional') distribution.conditional += 1;
+      else if (verdict === 'oppose' || verdict === 'strong_oppose') distribution.oppose += 1;
+      else distribution.other += 1;
+    } catch (error) {
+      errors.push(`panel/verdicts/${name}: ${error.message}`);
+    }
+  }
+  return { seats: names.length, distribution };
+}
+
+/** Latest `validation_verdict` across the assessment (a) and candidate (c) lanes. */
+function latestValidation(runDir) {
+  let best = null;
+  for (const lane of ['a', 'c']) {
+    const dir = path.join(runDir, 'pev', lane);
+    if (!exists(dir)) continue;
+    let names = [];
+    try {
+      names = fs.readdirSync(dir).filter((name) => /^iter-\d+$/.test(name));
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      const file = path.join(dir, name, 'VALIDATE.md');
+      if (!exists(file)) continue;
+      const match = read(file).match(/validation_verdict:\s*([a-z_]+)/i);
+      if (!match) continue;
+      const candidate = { verdict: match[1].toLowerCase(), iteration: name, lane };
+      const rank = (item) => Number(item.iteration.slice(5));
+      if (!best || rank(candidate) > rank(best) || (rank(candidate) === rank(best) && lane === 'c')) best = candidate;
+    }
+  }
+  return best;
+}
+
+function reliability(runDir, state, errors) {
+  const quick = state.run_type === 'quick_review';
+  const basis = basisStats(runDir, errors);
+  const panel = panelStats(runDir, errors);
+  const validation = latestValidation(runDir);
+  return {
+    evidence: basis
+      ? { ...basis, state: basis.missing + basis.conflicting > 0 ? 'gaps' : 'ok' }
+      : { state: 'unknown' },
+    panel: quick
+      ? { state: 'na' }
+      : panel && panel.seats > 0
+        ? { ...panel, state: 'ok' }
+        : { state: 'missing' },
+    validation: quick
+      ? { state: 'na' }
+      : validation
+        ? { ...validation, state: validation.verdict }
+        : { state: 'missing' },
+  };
+}
+
 function hasIteration(dir) {
   if (!exists(dir)) return false;
   return fs.readdirSync(dir).some((name) => /^iter-\d+$/.test(name));
@@ -48,7 +140,8 @@ function processLevel(runType) {
   return 'decision';
 }
 
-function pendingHitl(runDir, state) {
+/** The checkpoint a human still owes, or null; exported for the cases home. */
+export function pendingHitl(runDir, state) {
   const phase = state.phase;
   if (phase === 'intake' && !latestDecision(runDir, 'frame_run')) {
     return { type: 'frame_run', phase, options: 'confirm|revise|stop' };
@@ -136,6 +229,7 @@ export function buildProjection(runDir) {
       reviewed_by: record?.owner ?? null,
       as_of: state.updated_at,
     },
+    reliability: reliability(runDir, state, errors),
     audit: {
       dids: tableRows(path.join(runDir, 'assessment/DECISIONS.md'), /^\|\s*D-\d+\s*\|/),
       sources: sources?.length ?? 0,

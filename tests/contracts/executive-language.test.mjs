@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const PRESETS = ['lead', 'analyst', 'critic', 'panelist', 'validator'];
+const PRESET_DIR = path.resolve('packages/bizsim-pack/presets');
+const REFERENCE = path.resolve('packages/bizsim-pack/workspace/templates/run/reference/COMMUNICATION.md');
+const WORKSPACE_MANUAL = path.resolve('packages/bizsim-pack/workspace/AGENTS.md');
+
+function read(file) {
+  assert.ok(fs.existsSync(file), `missing file: ${path.relative(process.cwd(), file)}`);
+  return fs.readFileSync(file, 'utf8');
+}
+
+test('the five presets carry the Chinese output rule', () => {
+  for (const preset of PRESETS) {
+    const file = path.join(PRESET_DIR, preset, 'preset.patch.yml');
+    const text = read(file);
+    assert.match(
+      text,
+      /面向用户的文字用简体中文/u,
+      `${preset} preset does not require Chinese user-facing prose`,
+    );
+    assert.match(
+      text,
+      /标识符、枚举、文件名、代码保持英文/u,
+      `${preset} preset does not keep identifiers English`,
+    );
+  }
+});
+
+test('the communication reference carries the five-line brief and three cards', () => {
+  const text = read(REFERENCE);
+  for (const label of ['进度', '结论', '依据', '待定', '可靠性']) {
+    assert.ok(text.includes(label), `communication reference is missing the "${label}" brief line`);
+  }
+  for (const checkpoint of ['H0', 'H1', 'H2']) {
+    assert.ok(text.includes(checkpoint), `communication reference is missing ${checkpoint}`);
+  }
+  assert.match(text, /ask_user_question/u, 'communication reference does not name the checkpoint tool');
+  assert.match(text, /\(Recommended\)/u, 'communication reference does not keep the recommended marker');
+  assert.match(text, /禁用/u, 'communication reference does not carry the banned-word list');
+});
+
+test('the Lead names the communication reference', () => {
+  const lead = read(path.join(PRESET_DIR, 'lead', 'preset.patch.yml'));
+  assert.match(lead, /reference\/COMMUNICATION\.md/u, 'Lead persona does not point at the communication reference');
+  const manual = read(WORKSPACE_MANUAL);
+  assert.match(manual, /COMMUNICATION\.md/u, 'the case manual detail index does not name the communication reference');
+});

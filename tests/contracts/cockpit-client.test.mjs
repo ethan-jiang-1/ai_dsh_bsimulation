@@ -305,6 +305,7 @@ test('the client section map names every section and pins the public exports', (
     'askOptions',
     'briefDocument',
     'decisionDocument',
+    'groupCases',
     'inject',
     'openCase',
     'processDocument',

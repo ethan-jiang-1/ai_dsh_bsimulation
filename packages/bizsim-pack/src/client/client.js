@@ -73,6 +73,17 @@ window.__ModuleLoader__.load({
       'view.trigger': '重开条件',
       'view.condition': '条件',
       'view.source': '来源',
+      'view.variable': '变量',
+      'view.currentValue': '当前',
+      'view.threshold': '阈值',
+      'view.effect': '影响',
+      'view.resolve': '解决',
+      'view.kill': '止损',
+      'view.notProvided': '未提供',
+      'view.route': '路径',
+      'reversibility.two_way': '可逆',
+      'reversibility.one_way': '不可逆',
+      'reversibility.irreversible': '不可逆',
       'cases.title': '案件',
       'cases.found': '{n} 个案件',
       'process.title': '过程',
@@ -127,6 +138,95 @@ window.__ModuleLoader__.load({
       'phase.candidates': '候选',
       'phase.validated': '已验证',
       'phase.closed': '已关闭',
+      'process.stage.done': '完成',
+      'process.stage.active': '进行中',
+      'process.stage.rework': '返工',
+      'process.stage.blocked': '阻塞',
+      'process.stage.pending': '待走',
+      'process.stage.skipped': '未走',
+      'process.stage.na': '不适用',
+      'process.summary.intakeConfirmed': '问题、边界与成功标准已确认',
+      'process.summary.intakePending': '待确认立项',
+      'process.summary.framedFrozen': '框架已冻结',
+      'process.summary.framedPending': '待冻结框架',
+      'process.summary.basisStats': '数据 {total} 条：可用 {usable} / 有条件 {conditional} / 缺 {missing} / 冲突 {conflicting}',
+      'process.summary.basisUnknown': '数据与假设未统计',
+      'process.summary.simulatedDone': '情景与评估已生成',
+      'process.summary.simulatedPending': '情景与评估待生成',
+      'process.summary.reviewedStats': '{seats} 席独立评审：支持 {support} / 有条件 {conditional} / 反对 {oppose}',
+      'process.summary.reviewedNone': '评审未跑',
+      'process.summary.candidatesSkipped': '未走候选流程',
+      'process.summary.candidatesPending': '待走候选',
+      'process.summary.candidatesDone': '候选已生成',
+      'process.summary.validatedSkipped': '未走验证流程',
+      'process.summary.validatedPending': '待验证',
+      'process.summary.validatedDone': '验证已完成',
+      'process.summary.closedDelivered': '已关闭并交付',
+      'process.summary.closedPending': '待关闭与交付',
+      'process.summary.unknown': '状态未记录',
+      'process.summary.reviewedNa': '不适用',
+      'process.summary.reviewedQuick': '快速评审：无需独立评审',
+      'process.summary.candidatesNa': '不适用',
+      'process.summary.validatedNa': '不适用',
+      'process.exception.validation': '验证未通过（{iteration}）：需人工裁决或重跑',
+      'process.exception.blocked': '运行已暂停：需人工处置',
+      'process.exception.gate': '最后一步校验未通过：修复后重跑',
+      'process.exceptionTitle': '需要处理',
+      'process.techDetail': '技术明细',
+      'process.techSummary': '{attempts} 次校验，{fails} 次未通过',
+      'process.reliability': '可靠性',
+      'process.reliabilityEvidence': '证据 {usable}/{total}',
+      'process.reliabilityPanel': '独立评审 {seats} 席',
+      'process.reliabilityValidation': '验证 {verdict}',
+      'process.reliabilityUnknown': '证据未统计',
+      'process.reliabilityMissing': '未跑',
+      'process.reliabilityNa': '不适用',
+      'process.verdict.pass': '通过',
+      'process.verdict.fail': '未通过',
+      'process.verdict.human_review_required': '需人工',
+      'process.critical': '关键',
+      'process.verdict.missing': '未跑',
+      'verdict.support': '支持',
+      'verdict.conditional': '有条件',
+      'verdict.oppose': '反对',
+      'verdict.other': '其他',
+      'crux.verified': '已验证',
+      'crux.not_verified': '未验证',
+      'crux.rejected': '被推翻',
+      'brief.falsifier': '什么会推翻',
+      'brief.against': '反方',
+      'brief.noAgainst': '无已记录的反方',
+      'brief.againstDissent': '反对',
+      'brief.againstRedTeam': '红队',
+      'brief.gaps': '还不知道的',
+      'brief.noGaps': '无已记录缺口',
+      'brief.impact': '影响',
+      'brief.gapOwner': '负责人',
+      'brief.gapDue': '期限',
+      'brief.next': '下一步',
+      'brief.hitl': '待你决定：{type}',
+      'brief.noHuman': '无需你操作',
+      'hitl.frame_run': '立项确认',
+      'hitl.review_route': '路线选择',
+      'hitl.candidate_disposition': '采纳决定',
+      'hitl.option.confirm': '确认',
+      'hitl.option.approve': '批准',
+      'hitl.option.finalize': '继续采纳',
+      'hitl.option.candidates': '先看候选',
+      'hitl.option.stop': '停',
+      'hitl.option.adopt': '采纳',
+      'hitl.option.revise': '修订',
+      'hitl.option.alternative': '选替代',
+      'hitl.option.reject': '拒绝',
+      'hitl.owner.user': '人工',
+      'hitl.owner.operator': '模拟',
+      'hitl.status.confirmed': '已确认',
+      'hitl.basis_authorize': '基准授权',
+      'cases.needsYou': '待你决定',
+      'cases.active': '进行中',
+      'cases.closed': '已关闭',
+      'cases.pending': '待你决定',
+      'cases.current': '当前',
     };
 
     var EN = {
@@ -181,6 +281,17 @@ window.__ModuleLoader__.load({
       'view.trigger': 'Reopen trigger',
       'view.condition': 'Condition',
       'view.source': 'Source',
+      'view.variable': 'Variable',
+      'view.currentValue': 'Current',
+      'view.threshold': 'Threshold',
+      'view.effect': 'Effect',
+      'view.resolve': 'Resolve',
+      'view.kill': 'Kill',
+      'view.notProvided': 'Not provided',
+      'view.route': 'Route',
+      'reversibility.two_way': 'Two-way',
+      'reversibility.one_way': 'One-way',
+      'reversibility.irreversible': 'Irreversible',
       'cases.title': 'Cases',
       'cases.found': '{n} cases',
       'process.title': 'Process',
@@ -235,6 +346,95 @@ window.__ModuleLoader__.load({
       'phase.candidates': 'Candidates',
       'phase.validated': 'Validated',
       'phase.closed': 'Closed',
+      'process.stage.done': 'Done',
+      'process.stage.active': 'In progress',
+      'process.stage.rework': 'Reworked',
+      'process.stage.blocked': 'Blocked',
+      'process.stage.pending': 'Not started',
+      'process.stage.skipped': 'Skipped',
+      'process.stage.na': 'Not applicable',
+      'process.summary.intakeConfirmed': 'Question, boundary, and success measures confirmed',
+      'process.summary.intakePending': 'Framing not confirmed',
+      'process.summary.framedFrozen': 'Frame frozen',
+      'process.summary.framedPending': 'Frame not frozen',
+      'process.summary.basisStats': '{total} data rows: {usable} usable / {conditional} conditional / {missing} missing / {conflicting} conflicting',
+      'process.summary.basisUnknown': 'Data and assumptions not counted',
+      'process.summary.simulatedDone': 'Scenarios and assessment produced',
+      'process.summary.simulatedPending': 'Scenarios and assessment pending',
+      'process.summary.reviewedStats': '{seats} independent reviews: {support} support / {conditional} conditional / {oppose} oppose',
+      'process.summary.reviewedNone': 'Review not run',
+      'process.summary.candidatesSkipped': 'Candidate path skipped',
+      'process.summary.candidatesPending': 'Candidate path pending',
+      'process.summary.candidatesDone': 'Candidates produced',
+      'process.summary.validatedSkipped': 'Validation skipped',
+      'process.summary.validatedPending': 'Validation pending',
+      'process.summary.validatedDone': 'Validation complete',
+      'process.summary.closedDelivered': 'Closed and delivered',
+      'process.summary.closedPending': 'Close and delivery pending',
+      'process.summary.unknown': 'State not recorded',
+      'process.summary.reviewedNa': 'Not applicable',
+      'process.summary.reviewedQuick': 'Quick review: no separate panel',
+      'process.summary.candidatesNa': 'Not applicable',
+      'process.summary.validatedNa': 'Not applicable',
+      'process.exception.validation': 'Validation failed ({iteration}): human review or rerun needed',
+      'process.exception.blocked': 'Run paused: a human decision is needed',
+      'process.exception.gate': 'The last check did not pass: fix and rerun',
+      'process.exceptionTitle': 'Needs attention',
+      'process.techDetail': 'Technical detail',
+      'process.techSummary': '{attempts} checks, {fails} failed',
+      'process.reliability': 'Reliability',
+      'process.reliabilityEvidence': 'Evidence {usable}/{total}',
+      'process.reliabilityPanel': '{seats} independent reviews',
+      'process.reliabilityValidation': 'Validation {verdict}',
+      'process.reliabilityUnknown': 'Evidence not counted',
+      'process.reliabilityMissing': 'Not run',
+      'process.reliabilityNa': 'Not applicable',
+      'process.verdict.pass': 'passed',
+      'process.verdict.fail': 'failed',
+      'process.verdict.human_review_required': 'needs a human',
+      'process.critical': 'critical',
+      'process.verdict.missing': 'not run',
+      'verdict.support': 'Support',
+      'verdict.conditional': 'Conditional',
+      'verdict.oppose': 'Oppose',
+      'verdict.other': 'Other',
+      'crux.verified': 'Verified',
+      'crux.not_verified': 'Not verified',
+      'crux.rejected': 'Rejected',
+      'brief.falsifier': 'What would falsify it',
+      'brief.against': 'The case against',
+      'brief.noAgainst': 'No recorded countercase',
+      'brief.againstDissent': 'Dissent',
+      'brief.againstRedTeam': 'Red team',
+      'brief.gaps': 'What we do not know',
+      'brief.noGaps': 'No recorded gaps',
+      'brief.impact': 'Impact',
+      'brief.gapOwner': 'Owner',
+      'brief.gapDue': 'Due',
+      'brief.next': 'Next step',
+      'brief.hitl': 'Waiting on you: {type}',
+      'brief.noHuman': 'No action needed from you',
+      'hitl.frame_run': 'framing',
+      'hitl.review_route': 'route choice',
+      'hitl.candidate_disposition': 'adoption',
+      'hitl.option.confirm': 'Confirm',
+      'hitl.option.approve': 'Approve',
+      'hitl.option.finalize': 'Finalize',
+      'hitl.option.candidates': 'Candidates',
+      'hitl.option.stop': 'Stop',
+      'hitl.option.adopt': 'Adopt',
+      'hitl.option.revise': 'Revise',
+      'hitl.option.alternative': 'Alternative',
+      'hitl.option.reject': 'Reject',
+      'hitl.owner.user': 'Human',
+      'hitl.owner.operator': 'Simulated',
+      'hitl.status.confirmed': 'Confirmed',
+      'hitl.basis_authorize': 'basis authorization',
+      'cases.needsYou': 'Needs you',
+      'cases.active': 'In progress',
+      'cases.closed': 'Closed',
+      'cases.pending': 'Needs you',
+      'cases.current': 'Current',
     };
 
     // --- Style tokens and small markup primitives ---
@@ -270,6 +470,66 @@ window.__ModuleLoader__.load({
     function tr(t, key, fallback) {
       var value = t ? t(key) : null;
       return value && value !== key ? value : text(fallback, key);
+    }
+
+    function fill(template, params) {
+      var out = template;
+      for (var key in (params || {})) {
+        if (Object.prototype.hasOwnProperty.call(params, key)) out = out.split('{' + key + '}').join(String(params[key]));
+      }
+      return out;
+    }
+
+    function trParams(t, key, params, fallback) {
+      return fill(tr(t, key, fallback), params);
+    }
+
+    function reliabilityText(t, reliability) {
+      if (!reliability) return tr(t, 'process.reliabilityUnknown');
+      var parts = [];
+      var evidence = reliability.evidence || {};
+      if (evidence.state === 'ok' || evidence.state === 'gaps') {
+        parts.push(trParams(t, 'process.reliabilityEvidence', {
+          usable: Number(evidence.usable || 0) + Number(evidence.conditional || 0),
+          total: evidence.total || 0,
+        }));
+      } else {
+        parts.push(tr(t, 'process.reliabilityUnknown'));
+      }
+      var panel = reliability.panel || {};
+      if (panel.state === 'na') parts.push(tr(t, 'process.reliabilityNa'));
+      else if (panel.state === 'ok') parts.push(trParams(t, 'process.reliabilityPanel', { seats: panel.seats || 0 }));
+      else parts.push(tr(t, 'process.reliabilityMissing'));
+      var validation = reliability.validation || {};
+      if (validation.state === 'na') {
+        if (panel.state !== 'na') parts.push(tr(t, 'process.reliabilityNa'));
+      } else if (validation.state && validation.state !== 'missing') {
+        parts.push(trParams(t, 'process.reliabilityValidation', { verdict: tr(t, 'process.verdict.' + validation.state, validation.state) }));
+      } else parts.push(tr(t, 'process.reliabilityMissing'));
+      return parts.join(' · ');
+    }
+
+    function summaryText(t, summary) {
+      if (!summary || !summary.key) return '';
+      return trParams(t, 'process.summary.' + summary.key, summary.params || {}, summary.key);
+    }
+
+    function exceptionText(t, exception) {
+      if (!exception || !exception.key) return '';
+      return trParams(t, 'process.exception.' + exception.key, exception.params || {}, exception.key);
+    }
+
+    function verdictLabel(t, verdict) {
+      if (!verdict) return '—';
+      if (verdict === 'support' || verdict === 'strong_support') return tr(t, 'verdict.support');
+      if (verdict === 'conditional') return tr(t, 'verdict.conditional');
+      if (verdict === 'oppose' || verdict === 'strong_oppose') return tr(t, 'verdict.oppose');
+      return tr(t, 'verdict.other');
+    }
+
+    function reversibilityLabel(t, value) {
+      if (!value) return '—';
+      return tr(t, 'reversibility.' + value, value);
     }
 
     // One store per run path. Both surfaces subscribe; one fetch feeds both.
@@ -353,6 +613,7 @@ window.__ModuleLoader__.load({
           setView({ loading: false, data: null, error: 'no-workspace' });
           return undefined;
         }
+        setView({ loading: true, data: null, error: null });
         var unsubscribe = subscribe(cwd, function (next) { setView(next); });
         var focus = function () { load(cwd); };
         var visibility = function () {
@@ -408,6 +669,7 @@ window.__ModuleLoader__.load({
           setView({ loading: false, data: null, error: 'no-workspace' });
           return undefined;
         }
+        setView({ loading: true, data: null, error: null });
         var alive = true;
         var fetchProcess = function () {
           fetch('/bizsim/projection?run=' + encodeURIComponent(cwd) + '&detail=process', { cache: 'no-store' })
@@ -526,6 +788,26 @@ window.__ModuleLoader__.load({
       return { cases: cases, notRun: notRun };
     }
 
+    function groupCases(cases, currentCwd) {
+      var groups = { needsYou: [], active: [], closed: [] };
+      var current = normalizePath(currentCwd);
+      for (var index = 0; index < cases.length; index += 1) {
+        var item = cases[index];
+        if (item.row && item.row.pending) groups.needsYou.push(item);
+        else if (item.row && item.row.phase === 'closed') groups.closed.push(item);
+        else groups.active.push(item);
+      }
+      for (var key in groups) {
+        groups[key].sort(function (left, right) {
+          var leftCurrent = normalizePath(left.row && left.row.path) === current ? 0 : 1;
+          var rightCurrent = normalizePath(right.row && right.row.path) === current ? 0 : 1;
+          if (leftCurrent !== rightCurrent) return leftCurrent - rightCurrent;
+          return String(right.row && right.row.updatedAt).localeCompare(String(left.row && left.row.updatedAt));
+        });
+      }
+      return groups;
+    }
+
     function Tag(props) {
       return React.createElement('span', { className: 'bsim-tag bsim-tag--' + (props.tone || 'neutral') }, props.children);
     }
@@ -606,8 +888,11 @@ window.__ModuleLoader__.load({
                 item.consequence ? React.createElement('div', { className: 'bsim-option-consequence' }, item.consequence) : null,
                 tags.length ? React.createElement('div', { className: 'bsim-option-tags' }, tags) : null));
           })));
-        nodes.push(React.createElement('p', { key: 'rec', className: 'bsim-note' },
-          view.recommended ? tr(t, 'view.recommended') + ': ' + view.recommended : tr(t, 'ask.noRecommendation')));
+        var recommendedShown = view.items.some(function (item) { return item.recommended; });
+        if (!recommendedShown) {
+          nodes.push(React.createElement('p', { key: 'rec', className: 'bsim-note' },
+            view.recommended ? tr(t, 'view.recommended') + ': ' + view.recommended : tr(t, 'ask.noRecommendation')));
+        }
         if (view.hidden > 0) {
           nodes.push(React.createElement('button', {
             key: 'more',
@@ -768,8 +1053,18 @@ window.__ModuleLoader__.load({
       '.bsim-phase--current { margin: 0 -8px; padding: 6px 8px; border-radius: 8px; background: var(--dsw-alias-bg-layer-1); }',
       '.bsim-phase-id { font-size: 12px; color: var(--dsw-alias-label-primary); }',
       '.bsim-phase-meta { grid-column: 2 / span 2; display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 11px; color: var(--dsw-alias-label-tertiary); }',
+      '.bsim-phase--blocked { background: var(--dsw-alias-state-error-secondary); border-radius: 8px; }',
+      '.bsim-exception { color: var(--dsw-alias-label-error); }',
+      '.bsim-tech { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--dsw-alias-border-l2); font-size: 11px; color: var(--dsw-alias-label-tertiary); }',
+      '.bsim-tech summary { cursor: pointer; color: var(--dsw-alias-label-secondary); }',
+      '.bsim-tech summary:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }',
+      '.bsim-tech-phase { margin-top: 6px; }',
+      '.bsim-reliability { padding-top: 6px; border-top: 1px solid var(--dsw-alias-border-l1); }',
+      '.bsim-next { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-primary); }',
+      '.bsim-crux-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }',
       '.bsim-dot--done { background: var(--dsw-alias-state-success-primary); }',
-      '.bsim-dot--current { background: var(--dsw-alias-brand-primary); }',
+      '.bsim-dot--active, .bsim-dot--current { background: var(--dsw-alias-brand-primary); }',
+      '.bsim-dot--rework { background: var(--dsw-alias-state-warn-primary); }',
       '.bsim-dot--pending, .bsim-dot--skipped, .bsim-dot--na { background: var(--dsw-alias-border-l3); }',
       '.bsim-dot--blocked { background: var(--dsw-alias-label-error); }',
       '.bsim-verdict { padding: 6px 0; border-top: 1px solid var(--dsw-alias-border-l1); }',
@@ -921,12 +1216,13 @@ window.__ModuleLoader__.load({
       } else {
         body = briefDocument({ t: t, p: p, cwd: cwd });
       }
+      var caseId = p && p.run ? p.run.id : null;
       return React.createElement(CockpitShell, {
         kind: 'cockpit',
         header: React.createElement(SurfaceHeader, {
           t: t,
           title: tr(t, 'brief.title'),
-          level: level,
+          level: [level, caseId].filter(Boolean).join(' · ') || null,
           readiness: readiness,
           asOf: p && p.run ? p.run.as_of : null,
           locale: props.locale,
@@ -943,9 +1239,29 @@ window.__ModuleLoader__.load({
       var call = b.call || {};
       var crux = b.crux || [];
       var ask = b.ask || {};
+      var against = b.against || {};
+      var gaps = b.gaps || [];
       var degraded = p.errors && p.errors.length > 0;
       var recommendation = call.recommendation ? tr(t, 'recommendation.' + call.recommendation, call.recommendation) : null;
       var confidence = call.confidence ? tr(t, 'confidence.' + call.confidence, call.confidence) : null;
+      var counter = [];
+      (against.dissent || []).slice(0, 2).forEach(function (item) {
+        counter.push({
+          label: tr(t, 'brief.againstDissent') + ' ' + text(item.lens, ''),
+          body: text(item.claim, '') + (item.what_would_resolve || item.resolved_by ? ' — ' + tr(t, 'view.resolve', 'resolve') + ': ' + text(item.what_would_resolve, item.resolved_by) : ''),
+        });
+      });
+      if (counter.length === 0) {
+        (against.red_team || []).slice(0, 2).forEach(function (item) {
+          counter.push({
+            label: tr(t, 'brief.againstRedTeam'),
+            body: text(item.failure_mode, '') + (item.kill_criterion ? ' — ' + tr(t, 'view.trigger') + ': ' + text(item.kill_criterion, '') : ''),
+          });
+        });
+      }
+      var next = p.ask && p.ask.hitl
+        ? trParams(t, 'brief.hitl', { type: tr(t, 'hitl.' + p.ask.hitl.type, p.ask.hitl.type) })
+        : tr(t, 'brief.noHuman');
       return React.createElement('div', { className: 'bsim-doc' },
         degraded ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'brief.degraded')) : null,
         React.createElement('section', { className: 'bsim-hero' },
@@ -955,19 +1271,45 @@ window.__ModuleLoader__.load({
           React.createElement('p', { className: 'bsim-hero-reason' }, text(call.confidence_reason, '')),
           React.createElement(Row, { label: tr(t, 'view.owner'), value: call.owner }),
           React.createElement(Row, { label: tr(t, 'view.clock'), value: call.clock }),
-          call.reversibility ? React.createElement(Row, { label: tr(t, 'view.reversibility'), value: call.reversibility }) : null,
+          call.reversibility ? React.createElement(Row, { label: tr(t, 'view.reversibility'), value: reversibilityLabel(t, call.reversibility) }) : null,
           call.review_date ? React.createElement(Row, { label: tr(t, 'view.review'), value: call.review_date }) : null,
-          call.trigger ? React.createElement(Row, { label: tr(t, 'view.trigger'), value: call.trigger }) : null),
+          call.trigger ? React.createElement(Row, { label: tr(t, 'view.trigger'), value: call.trigger }) : null,
+          React.createElement('p', { className: 'bsim-note bsim-reliability' },
+            React.createElement('strong', null, tr(t, 'process.reliability') + ': '),
+            reliabilityText(t, p.reliability))),
         crux.length ? React.createElement(Section, { title: tr(t, 'brief.crux') },
-          crux.map(function (item, index) {
+          crux.slice(0, 3).map(function (item, index) {
+            var status = item.status ? tr(t, 'crux.' + item.status, item.status) : null;
             return React.createElement('div', { key: index, className: 'bsim-crux' },
-              React.createElement('div', { className: 'bsim-crux-claim' }, text(item.claim, '')),
-              item.why ? React.createElement('p', { className: 'bsim-crux-why' }, text(item.why, '')) : null);
+              React.createElement('div', { className: 'bsim-crux-head' },
+                React.createElement('span', { className: 'bsim-crux-claim' }, text(item.claim, '')),
+                status ? React.createElement(Tag, { tone: item.status === 'verified' ? 'success' : (item.status === 'rejected' ? 'danger' : 'neutral') }, status) : null),
+              item.why ? React.createElement('p', { className: 'bsim-crux-why' }, text(item.why, '')) : null,
+              item.falsifier ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'brief.falsifier') + ': ' + text(item.falsifier, '')) : null);
           })) : null,
+        React.createElement(Section, { title: tr(t, 'brief.against') },
+          counter.length
+            ? React.createElement('div', null, counter.map(function (item, index) {
+              return React.createElement(Paragraph, { key: index, muted: true }, item.label + ': ' + item.body);
+            }))
+            : React.createElement(Paragraph, { muted: true }, tr(t, 'brief.noAgainst'))),
+        React.createElement(Section, { title: tr(t, 'brief.gaps') },
+          gaps.length
+            ? React.createElement('div', null, gaps.slice(0, 3).map(function (item, index) {
+              var impact = text(item.impact, text(item.why, tr(t, 'view.notProvided')));
+              return React.createElement(Paragraph, { key: index, muted: true },
+                text(item.gap, '') + ' — ' + tr(t, 'brief.impact') + ': ' + impact
+                + (item.route ? ' · ' + tr(t, 'view.route') + ': ' + text(item.route, '') : '')
+                + (item.owner ? ' · ' + tr(t, 'brief.gapOwner') + ': ' + text(item.owner, '') : '')
+                + (item.due ? ' · ' + tr(t, 'brief.gapDue') + ': ' + text(item.due, '') : ''));
+            }))
+            : React.createElement(Paragraph, { muted: true }, tr(t, 'brief.noGaps'))),
         React.createElement(Section, { title: tr(t, 'brief.ask') },
           React.createElement('div', { className: 'bsim-ask' },
             React.createElement('p', { className: 'bsim-ask-question' }, text(ask.question, '')),
             React.createElement(AskOptions, { t: t, ask: ask, footnote: tr(t, 'brief.answer') }))),
+        React.createElement('p', { className: 'bsim-next' },
+          React.createElement('strong', null, tr(t, 'brief.next') + ': '), next),
         React.createElement('div', { className: 'bsim-footer' },
           React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') })));
     }
@@ -1034,7 +1376,7 @@ window.__ModuleLoader__.load({
           React.createElement('p', { className: 'bsim-hero-reason' }, text(call.confidence_reason, '')),
           React.createElement(Row, { label: tr(t, 'view.owner'), value: call.owner }),
           React.createElement(Row, { label: tr(t, 'view.clock'), value: call.clock }),
-          call.reversibility ? React.createElement(Row, { label: tr(t, 'view.reversibility'), value: call.reversibility }) : null,
+          call.reversibility ? React.createElement(Row, { label: tr(t, 'view.reversibility'), value: reversibilityLabel(t, call.reversibility) }) : null,
           call.review_date ? React.createElement(Row, { label: tr(t, 'view.review'), value: call.review_date }) : null,
           call.trigger ? React.createElement(Row, { label: tr(t, 'view.trigger'), value: call.trigger }) : null),
         React.createElement(Section, { title: tr(t, 'view.crux') },
@@ -1045,19 +1387,19 @@ window.__ModuleLoader__.load({
           React.createElement('div', { className: 'bsim-table-wrap' },
             React.createElement('table', { className: 'bsim-table' },
               React.createElement('thead', null, React.createElement('tr', null,
-                React.createElement('th', null, 'variable'),
-                React.createElement('th', null, 'current'),
-                React.createElement('th', null, 'threshold'),
-                React.createElement('th', null, 'effect'),
+                React.createElement('th', null, tr(t, 'view.variable', 'variable')),
+                React.createElement('th', null, tr(t, 'view.currentValue', 'current')),
+                React.createElement('th', null, tr(t, 'view.threshold', 'threshold')),
+                React.createElement('th', null, tr(t, 'view.effect', 'effect')),
                 React.createElement('th', null, tr(t, 'view.source')))),
               React.createElement('tbody', null, changeRows)))),
         React.createElement(Section, { title: tr(t, 'view.against') },
           rows([]
             .concat((b.against && b.against.dissent ? b.against.dissent : []).map(function (item) {
-              return 'dissent ' + text(item.lens, '') + ': ' + text(item.claim, '') + ' — resolve: ' + text(item.what_would_resolve, text(item.resolved_by, tr(t, 'view.none')));
+              return tr(t, 'brief.againstDissent') + ' ' + text(item.lens, '') + ': ' + text(item.claim, '') + ' — ' + tr(t, 'view.resolve', 'resolve') + ': ' + text(item.what_would_resolve, text(item.resolved_by, tr(t, 'view.none')));
             }))
             .concat((b.against && b.against.red_team ? b.against.red_team : []).map(function (item) {
-              return 'red team: ' + text(item.failure_mode, '') + ' — kill: ' + text(item.kill_criterion, '');
+              return tr(t, 'brief.againstRedTeam') + ': ' + text(item.failure_mode, '') + ' — ' + tr(t, 'view.kill', 'kill') + ': ' + text(item.kill_criterion, '');
             })), 'against')),
         React.createElement(Section, { title: tr(t, 'view.gaps') },
           rows((b.gaps || []).map(function (item) {
@@ -1096,6 +1438,8 @@ window.__ModuleLoader__.load({
           React.createElement('span', { className: 'bsim-dot' }),
           React.createElement('span', null, phase),
           React.createElement('time', { className: 'bsim-time', dateTime: text(row.updatedAt, ''), title: text(row.updatedAt, '') }, updated),
+          row.pending ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.pending')) : null,
+          props.current ? React.createElement(Tag, { tone: 'success' }, tr(t, 'cases.current')) : null,
           React.createElement(Tag, { tone: 'neutral' }, caseReadiness(t, row.ready)),
           React.createElement('button', {
             type: 'button',
@@ -1107,6 +1451,12 @@ window.__ModuleLoader__.load({
 
     function Cases(props) {
       var t = props.t || function (key) { return key; };
+      var currentCwd = props.useSessions
+        ? props.useSessions(function (state) {
+          var session = state && state.byId ? state.byId[props.sessionId] : undefined;
+          return session ? session.cwd : undefined;
+        })
+        : undefined;
       var refreshState = React.useState(0);
       var refresh = refreshState[0];
       var setRefresh = refreshState[1];
@@ -1174,21 +1524,29 @@ window.__ModuleLoader__.load({
       var openError = opening.error
         ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'cases.openFailed') + ': ' + opening.error)
         : null;
-      var cards = joined.cases.map(function (item) {
-        return React.createElement(CaseCard, {
-          key: item.workspace.workspaceId,
-          t: t,
-          locale: props.locale,
-          workspace: item.workspace,
-          row: item.row,
-          busy: opening.id === item.workspace.workspaceId,
-          open: function () { openSelected(item.workspace.workspaceId); },
-        });
-      });
+      var groups = groupCases(joined.cases, currentCwd);
+      var renderGroup = function (key, label, items) {
+        if (!items.length) return null;
+        return React.createElement(Section, { key: key, title: label },
+          React.createElement('div', { className: 'bsim-list' }, items.map(function (item) {
+            return React.createElement(CaseCard, {
+              key: item.workspace.workspaceId,
+              t: t,
+              locale: props.locale,
+              workspace: item.workspace,
+              row: item.row,
+              current: normalizePath(item.row.path) === normalizePath(currentCwd),
+              busy: opening.id === item.workspace.workspaceId,
+              open: function () { openSelected(item.workspace.workspaceId); },
+            });
+          })));
+      };
       return panel(React.createElement('div', null,
         openError,
         joined.notRun ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null,
-        React.createElement('div', { className: 'bsim-list' }, cards)));
+        renderGroup('needsYou', tr(t, 'cases.needsYou'), groups.needsYou),
+        renderGroup('active', tr(t, 'cases.active'), groups.active),
+        renderGroup('closed', tr(t, 'cases.closed'), groups.closed)));
     }
 
     function openCase(ctx, workspaceId) {
@@ -1272,49 +1630,78 @@ window.__ModuleLoader__.load({
         : scope.kind === 'human'
           ? tr(t, 'process.scopeHuman')
           : scope.kind === 'mixed'
-            ? tr(t, 'process.scopeMixed').replace('{o}', String((scope.counts && scope.counts.operator) || 0)).replace('{u}', String((scope.counts && scope.counts.user) || 0))
+            ? trParams(t, 'process.scopeMixed', { o: (scope.counts && scope.counts.operator) || 0, u: (scope.counts && scope.counts.user) || 0 })
             : tr(t, 'process.scopeUnknown');
       var scopeTone = scope.kind === 'simulated' || scope.kind === 'mixed' ? 'warn' : 'neutral';
-      var stateLabel = function (value) {
-        return tr(t, value === 'n/a' ? 'process.na' : 'process.' + value, value);
-      };
-      var dotClass = function (value) {
-        return 'bsim-dot bsim-dot--' + String(value).replace(/[^a-z]/g, '');
-      };
       var gaps = (p.brief && p.brief.gaps) || [];
       var trigger = p.brief && p.brief.call ? p.brief.call.trigger : null;
+      var exceptions = (d.phases || []).filter(function (phase) { return phase.exception; });
+      var attempts = (d.gates || []).reduce(function (sum, gate) { return sum + (gate.attempts || 0); }, 0);
+      var fails = (d.gates || []).reduce(function (sum, gate) { return sum + (gate.fails || 0); }, 0);
+      var techTitle = tr(t, 'process.techDetail') + ' · ' + trParams(t, 'process.techSummary', { attempts: attempts, fails: fails });
       return React.createElement('div', { className: 'bsim-doc' },
         React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 } },
           React.createElement(Tag, { tone: scopeTone }, scopeText),
           React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'process.notBoard'))),
+        exceptions.length
+          ? React.createElement(Section, { title: tr(t, 'process.exceptionTitle') },
+            exceptions.map(function (phase) {
+              return React.createElement('p', { key: phase.id, className: 'bsim-exception' },
+                tr(t, 'phase.' + phase.id, phase.id) + ': ' + exceptionText(t, phase.exception));
+            }))
+          : null,
         React.createElement(Section, { title: tr(t, 'process.phases') },
           React.createElement('div', { className: 'bsim-rail' },
             d.phases.map(function (phase) {
+              var stage = phase.stage || phase.state;
+              var stageLabel = tr(t, 'process.stage.' + stage, stage);
               return React.createElement('div', {
                 key: phase.id,
-                className: 'bsim-phase' + (phase.state === 'current' ? ' bsim-phase--current' : ''),
+                className: 'bsim-phase' + (stage === 'active' ? ' bsim-phase--current' : '') + (stage === 'blocked' ? ' bsim-phase--blocked' : ''),
               },
-              React.createElement('span', { className: dotClass(phase.state), style: { marginTop: 5 } }),
+              React.createElement('span', { className: 'bsim-dot bsim-dot--' + String(stage).replace(/[^a-z]/g, ''), style: { marginTop: 5 } }),
               React.createElement('span', { className: 'bsim-phase-id' }, tr(t, 'phase.' + phase.id, phase.id)),
-              React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, stateLabel(phase.state)),
+              React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, stageLabel),
               React.createElement('div', { className: 'bsim-phase-meta' },
-                (phase.artifacts || []).map(function (artifact) {
-                  return React.createElement('span', { key: artifact.id },
-                    artifact.id + (artifact.na ? ' · ' + tr(t, 'process.na') : (artifact.present ? ' ✓' : ' —')));
-                }),
-                phase.gates && phase.gates.length
-                  ? React.createElement('span', null, phase.gates.map(function (gate) {
-                    return gate.gate + ' ' + gate.last + ' (' + gate.attempts + ')';
-                  }).join(' · '))
+                React.createElement('span', null, summaryText(t, phase.summary)),
+                phase.exception
+                  ? React.createElement('span', { className: 'bsim-exception' }, exceptionText(t, phase.exception))
                   : null));
             }))),
+        React.createElement('details', { className: 'bsim-tech' },
+          React.createElement('summary', null, techTitle),
+          React.createElement('div', { style: { marginTop: 6 } },
+            (d.phases || []).map(function (phase) {
+              return React.createElement('div', { key: phase.id, className: 'bsim-tech-phase' },
+                React.createElement('strong', null, tr(t, 'phase.' + phase.id, phase.id)),
+                (phase.gates || []).map(function (gate) {
+                  return React.createElement(Row, {
+                    key: gate.gate,
+                    label: gate.gate,
+                    value: gate.last + ' · ' + gate.attempts + ' / ' + gate.fails,
+                  });
+                }));
+            }),
+            React.createElement('div', null,
+              React.createElement('span', { className: 'bsim-note' }, d.checks.total + ' → ' + d.checks.shown),
+              d.truncated ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'process.truncated')) : null),
+            d.checks.rows && d.checks.rows.length
+              ? React.createElement('div', { style: { marginTop: 4 } },
+                d.checks.rows.slice(-10).reverse().map(function (row) {
+                  return React.createElement(Row, {
+                    key: row.at + row.gate + row.result,
+                    label: row.gate,
+                    value: row.result + ' · ' + (relativeTime(row.at, localeOf(props)) || row.at),
+                  });
+                }))
+              : React.createElement(Paragraph, { muted: true }, tr(t, 'process.noChecks')))),
         d.verdicts && d.verdicts.length
           ? React.createElement(Section, { title: tr(t, 'process.verdicts') },
             d.verdicts.map(function (verdict) {
               return React.createElement('div', { key: verdict.lens, className: 'bsim-verdict' },
                 React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
                   React.createElement('strong', null, verdict.lens),
-                  React.createElement(Tag, { tone: verdict.verdict === 'conditional' ? 'warn' : 'neutral' }, verdict.verdict || '—'),
+                  React.createElement(Tag, { tone: verdict.verdict === 'conditional' ? 'warn' : (verdict.verdict === 'oppose' || verdict.verdict === 'strong_oppose' ? 'danger' : 'neutral') }, verdictLabel(t, verdict.verdict)),
                   verdict.confidence !== null && verdict.confidence !== undefined
                     ? React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, String(verdict.confidence) + ' / 5')
                     : null),
@@ -1326,7 +1713,7 @@ window.__ModuleLoader__.load({
         d.pev && d.pev.iteration
           ? React.createElement(Section, { title: tr(t, 'process.pev') },
             React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-              React.createElement(Tag, { tone: d.pev.verdict === 'pass' ? 'success' : 'danger' }, d.pev.verdict || '—'),
+              React.createElement(Tag, { tone: d.pev.verdict === 'pass' ? 'success' : 'danger' }, tr(t, 'process.verdict.' + d.pev.verdict, d.pev.verdict || '—')),
               React.createElement('span', { className: 'bsim-note', style: { margin: 0 } },
                 d.pev.iteration + ' · ' + tr(t, 'process.findings') + ' ' + d.pev.findings.total
                 + ' (' + d.pev.findings.minor + ' minor / ' + d.pev.findings.major + ' major / ' + d.pev.findings.critical + ' critical)')),
@@ -1342,31 +1729,20 @@ window.__ModuleLoader__.load({
             d.hitl.map(function (row) {
               return React.createElement(Row, {
                 key: row.id,
-                label: row.id + ' · ' + row.type,
-                value: row.option + ' · ' + row.owner + ' · ' + row.status,
+                label: row.id + ' · ' + tr(t, 'hitl.' + row.type, row.type),
+                value: tr(t, 'hitl.option.' + row.option, row.option) + ' · ' + tr(t, 'hitl.owner.' + row.owner, row.owner) + ' · ' + tr(t, 'hitl.status.' + row.status, row.status),
               });
             }))
           : null,
-        React.createElement(Section, { title: tr(t, 'process.checks') },
-          React.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
-            React.createElement('span', { className: 'bsim-note', style: { margin: 0 } },
-              d.checks.total + ' → ' + d.checks.shown),
-            d.truncated ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'process.truncated')) : null),
-          d.checks.rows && d.checks.rows.length
-            ? React.createElement('div', { style: { marginTop: 4 } },
-              d.checks.rows.slice(-10).reverse().map(function (row) {
-                return React.createElement(Row, {
-                  key: row.at + row.gate + row.result,
-                  label: row.gate,
-                  value: row.result + ' · ' + (relativeTime(row.at, localeOf(props)) || row.at),
-                });
-              }))
-            : React.createElement(Paragraph, { muted: true }, tr(t, 'process.noChecks'))),
         gaps.length
           ? React.createElement(Section, { title: tr(t, 'process.gaps') },
             gaps.map(function (item) {
+              var impact = text(item.impact, text(item.why, tr(t, 'view.notProvided')));
               return React.createElement(Paragraph, { key: item.gap, muted: true },
-                text(item.gap, '') + (item.critical ? ' (critical)' : '') + ' — ' + text(item.owner, ''));
+                text(item.gap, '') + (item.critical ? ' (' + tr(t, 'process.critical', 'critical') + ')' : '')
+                + ' — ' + tr(t, 'brief.impact') + ': ' + impact
+                + (item.route ? ' · ' + tr(t, 'view.route') + ': ' + text(item.route, '') : '')
+                + (item.owner ? ' · ' + tr(t, 'brief.gapOwner') + ': ' + text(item.owner, '') : ''));
             }))
           : null,
         trigger
@@ -1519,6 +1895,7 @@ window.__ModuleLoader__.load({
     exports.SURFACE_CSS = SURFACE_CSS;
     exports.askOptions = askOptions;
     exports.relativeTime = relativeTime;
+    exports.groupCases = groupCases;
     // Pure document builders are exported for the model-free surface replay;
     // they take a projection and return an element tree, with no fetch or hooks.
     exports.briefDocument = briefDocument;

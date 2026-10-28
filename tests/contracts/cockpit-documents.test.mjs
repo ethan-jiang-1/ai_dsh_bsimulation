@@ -10,7 +10,7 @@ function textOf(node) {
   if (node === null || node === undefined) return '';
   if (typeof node === 'string' || typeof node === 'number') return String(node);
   if (Array.isArray(node)) return node.map(textOf).join(' ');
-  const children = [node.props?.children, node.props?.label, node.props?.value]
+  const children = [node.props?.children, node.props?.label, node.props?.value, node.props?.title]
     .filter((child) => typeof child === 'string' || typeof child === 'number');
   return [...(node.kids ?? []), ...children].map(textOf).join(' ');
 }
@@ -83,7 +83,7 @@ test('the Decision view document renders call, dissent, gaps, and evidence', () 
   const text = textOf(tree);
   assert.match(text, /case-a/);
   assert.match(text, /pricing holds/);
-  assert.match(text, /dissent finance: too rich/);
+  assert.match(text, /finance: too rich/);
   assert.match(text, /churn sample \(critical\)/);
   assert.match(text, /FINAL/);
   assert.match(text, /SRC-1/);
@@ -98,4 +98,131 @@ test('the process document renders phases, verdicts, PEV, HITL, and checks', () 
   assert.match(text, /F-1 major — fix the unit/);
   assert.match(text, /DEC-1/);
   assert.match(text, /5 → 5/);
+});
+
+const executiveDict = {
+  'process.stage.rework': '返工',
+  'process.stage.done': '完成',
+  'process.summary.basisStats': '数据 {total} 条：可用 {usable} / 有条件 {conditional} / 缺 {missing} / 冲突 {conflicting}',
+  'process.techDetail': '技术明细',
+  'process.techSummary': '{attempts} 次校验，{fails} 次未通过',
+  'process.reliability': '可靠性',
+  'process.reliabilityEvidence': '证据 {usable}/{total}',
+  'process.reliabilityPanel': '独立评审 {seats} 席',
+  'process.reliabilityValidation': '验证 {verdict}',
+  'process.verdict.fail': '未通过',
+  'brief.against': '反方',
+  'brief.againstDissent': '反对',
+  'brief.gaps': '还不知道的',
+  'brief.impact': '影响',
+  'brief.gapOwner': '负责人',
+  'brief.gapDue': '期限',
+  'brief.next': '下一步',
+  'brief.hitl': '待你决定：{type}',
+  'brief.falsifier': '什么会推翻',
+  'crux.verified': '已验证',
+  'hitl.candidate_disposition': '采纳决定',
+  'hitl.option.finalize': '继续采纳',
+  'hitl.owner.user': '人工',
+  'hitl.status.confirmed': '已确认',
+  'reversibility.two_way': '可逆',
+};
+const executiveT = (key) => executiveDict[key] ?? key;
+
+function textWithoutDetails(node) {
+  if (node === null || node === undefined) return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textWithoutDetails).join(' ');
+  if (node.type === 'details') return '';
+  return (node.kids ?? []).map(textWithoutDetails).join(' ');
+}
+
+test('the executive brief carries the countercase, gaps, reliability, and the next step', () => {
+  const b = loadBundle();
+  const p = {
+    ...projection,
+    reliability: {
+      evidence: { total: 4, usable: 2, conditional: 1, missing: 1, state: 'gaps' },
+      panel: { seats: 3, state: 'ok', distribution: { support: 1, conditional: 1, oppose: 1, other: 0 } },
+      validation: { verdict: 'fail', iteration: 'iter-1', state: 'fail' },
+    },
+    brief: {
+      ...projection.brief,
+      crux: [{ claim: 'pricing holds', status: 'verified', falsifier: 'a price cut', why: 'two paid pilots' }],
+    },
+    ask: { ...projection.brief.ask, hitl: { type: 'candidate_disposition', phase: 'reviewed', options: '' } },
+  };
+  const text = textOf(b.briefDocument({ t: executiveT, p, cwd: '/tmp/case' }));
+  assert.match(text, /反方/);
+  assert.match(text, /反对 finance/);
+  assert.match(text, /还不知道的/);
+  assert.match(text, /churn sample/);
+  assert.match(text, /可靠性/);
+  assert.match(text, /证据 3\/4/);
+  assert.match(text, /独立评审 3 席/);
+  assert.match(text, /验证 未通过/);
+  assert.match(text, /已验证/);
+  assert.match(text, /什么会推翻/);
+  assert.match(text, /下一步/);
+  assert.match(text, /待你决定：采纳决定/);
+});
+
+test('the process document keeps gate detail out of the main list', () => {
+  const b = loadBundle();
+  const d = {
+    ...process,
+    phases: [{
+      id: 'basis',
+      state: 'done',
+      stage: 'rework',
+      summary: { key: 'basisStats', params: { total: 4, usable: 2, conditional: 1, missing: 1, conflicting: 0 } },
+      exception: null,
+      artifacts: [],
+      gates: [{ gate: 'check:basis', last: 'PASS', attempts: 2, fails: 1 }],
+    }],
+    gates: [{ gate: 'check:basis', last: 'PASS', attempts: 2, fails: 1 }],
+  };
+  const tree = b.processDocument({ t: executiveT, p: projection, d });
+  const main = textWithoutDetails(tree);
+  assert.match(main, /返工/);
+  assert.match(main, /数据 4 条/);
+  assert.doesNotMatch(main, /check:/);
+  assert.doesNotMatch(main, /PASS|FAIL/);
+  const detail = textOf(tree);
+  assert.match(detail, /check:basis/);
+  assert.match(detail, /技术明细/);
+});
+
+test('the cases home groups by what the manager must do', () => {
+  const b = loadBundle();
+  const groups = b.groupCases([
+    { row: { pending: 'candidate_disposition', phase: 'reviewed' } },
+    { row: { pending: null, phase: 'simulated' } },
+    { row: { pending: null, phase: 'closed' } },
+  ]);
+  assert.equal(groups.needsYou.length, 1);
+  assert.equal(groups.active.length, 1);
+  assert.equal(groups.closed.length, 1);
+});
+
+test('the process tab translates HITL enums and hides an empty summary', () => {
+  const b = loadBundle();
+  const d = {
+    ...process,
+    phases: [{ id: 'candidates', state: 'n/a', stage: 'na', summary: null, exception: null, artifacts: [], gates: [] }],
+  };
+  const text = textOf(b.processDocument({ t: executiveT, p: projection, d }));
+  assert.match(text, /继续采纳 · 人工 · 已确认/);
+  assert.doesNotMatch(text, /候选已生成/);
+});
+
+test('the brief translates reversibility and does not repeat the recommendation', () => {
+  const b = loadBundle();
+  const p = {
+    ...projection,
+    brief: { ...projection.brief, call: { ...projection.brief.call, reversibility: 'two_way' } },
+  };
+  const text = textOf(b.briefDocument({ t: executiveT, p, cwd: '/tmp/case' }));
+  assert.match(text, /可逆/);
+  assert.doesNotMatch(text, /推荐: /);
 });

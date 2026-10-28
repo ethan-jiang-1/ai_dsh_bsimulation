@@ -22,6 +22,10 @@ so a reader can load one capability block instead of scanning the whole table.
 | cockpit | The cockpit has a cases home | `tests/lib/cockpit/cockpit-cases.test.mjs` :: the cases route returns run metadata and writes nothing |
 | cockpit | The cockpit projects a bounded process document | `tests/lib/cockpit/cockpit-process.test.mjs` :: the process document carries the eight phases and the finalize skips |
 | cockpit | The process tab is read-only and auditable | `tests/contracts/cockpit-client.test.mjs` :: the process tab is read-only and does not poll |
+| cockpit | The cockpit derives one reliability line from case evidence | `tests/lib/cockpit/cockpit-process.test.mjs` :: the projection derives reliability from case evidence |
+| cockpit | The process tab narrates phases and folds gate detail | `tests/lib/cockpit/cockpit-process.test.mjs` :: the process document narrates stages and keeps gate detail |
+| cockpit | The decision brief carries the countercase, gaps, and the next step | `tests/contracts/cockpit-documents.test.mjs` :: the executive brief carries the countercase, gaps, reliability, and the next step |
+| cockpit | The cases home groups cases by what the manager must do | `tests/contracts/cockpit-documents.test.mjs` :: the cases home groups by what the manager must do |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.test.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.test.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.test.mjs` :: FINAL outcome cannot contradict the disposition |
@@ -32,6 +36,8 @@ so a reader can load one capability block instead of scanning the whole table.
 | decision-brief | The brief gate rejects placeholders | `tests/lib/gates/brief.test.mjs` :: a missing field is named and a placeholder is rejected |
 | decision-brief | The region digest covers the rendered inputs | `tests/lib/gates/brief.test.mjs` :: the gate passes a rendered brief and fails a stale digest |
 | decision-brief | The rendered brief names every row field | `tests/lib/gates/brief.test.mjs` :: a legacy row shape renders its text, never undefined |
+| decision-brief | The decision pack renders one page from case files | `tests/lib/core/pack.test.mjs` :: the pack renders one page with the appendix and provenance |
+| decision-brief | The decision pack degrades explicitly instead of inventing | `tests/lib/core/pack.test.mjs` :: a legacy case degrades to the FINAL link |
 | deployment | Setup creates an isolated home and web profile | `tests/cli/setup.test.mjs` :: setup creates an isolated home, web profile, data root, and setup.json |
 | deployment | Doctor reports environment readiness | `tests/cli/setup.test.mjs` :: doctor passes a clean setup and fails a conflict or a missing pack |
 | deployment | Case data stays outside the pack | `tests/installation/case-boundaries.test.mjs` :: init and index refuse to write inside the pack |
@@ -123,6 +129,9 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-protocol | Export writes a verifiable case package | `tests/cli/export.test.mjs` :: export writes a manifest-first tar with hashes and no session log |
 | run-protocol | Import verifies a package and creates a new case | `tests/cli/export.test.mjs` :: import round-trips a case and leaves the source unchanged |
 | run-protocol | Archive, restore, and purge are explicit lifecycle commands | `tests/cli/archive.test.mjs` :: archive requires --yes, moves under .archive, and list hides it |
+| run-protocol | User-facing run output is Chinese with English identifiers | `tests/contracts/executive-language.test.mjs` :: the five presets carry the Chinese output rule |
+| run-protocol | Each completed phase ends with a five-line executive brief | human: 2026-10-28 单 turn 证明 5 行格式；完整 H0–H2 走查移交 issue 后置人工验收 |
+| run-protocol | Each human checkpoint is one decision card | human: 完整 H0–H2 的三张卡走查尚未执行，移交 issue 后置人工验收 |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/gates/scenario.test.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/gates/scenario.test.mjs` :: derived metrics need a formula and a B-* input |
 | scenario-model | Derived metrics use a registered formula | `tests/lib/core/calc.test.mjs` :: the registered formulas compute their declared values |

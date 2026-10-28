@@ -76,7 +76,8 @@ test('the cases route returns run metadata and writes nothing', async () => {
   assert.equal(result.body.cases.length, 2);
 
   const [row, missing] = result.body.cases;
-  assert.deepEqual(Object.keys(row).sort(), ['isRun', 'path', 'phase', 'question', 'ready', 'slug', 'updatedAt']);
+  assert.deepEqual(Object.keys(row).sort(), ['isRun', 'path', 'pending', 'phase', 'question', 'ready', 'slug', 'updatedAt']);
+  assert.equal(row.pending, 'frame_run');
   assert.equal(row.path, path.resolve(runDir));
   assert.equal(row.isRun, true);
   assert.equal(row.slug, 'case-alpha');
@@ -93,6 +94,7 @@ test('the cases route returns run metadata and writes nothing', async () => {
     phase: null,
     updatedAt: null,
     ready: null,
+    pending: null,
   });
 
   assert.deepEqual(fileHashes(runDir), before);

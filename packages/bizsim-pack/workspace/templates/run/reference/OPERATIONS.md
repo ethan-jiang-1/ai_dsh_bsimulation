@@ -106,6 +106,7 @@ defaults to `$BSIM_CASES` or `./runs`.
 ./bin/bsim index [runsRoot]
 ./bin/bsim check <this-dir> --gate <structure|pack|record|frame|basis|sources|authorize|assessment|brief|scenario|panel|pev|plan|final|review|trace|all|full>
 ./bin/bsim brief <this-dir> [--write] [--json]
+./bin/bsim pack <this-dir> [--out <file>] [--json]   # one-page decision pack
 ./bin/bsim advance <this-dir> --to <phase>
 ./bin/bsim block <this-dir> --reason <text>
 ./bin/bsim rerun <this-dir> --reason <text>

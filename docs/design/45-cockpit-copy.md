@@ -32,6 +32,17 @@ stay in English. This page is the one owner of that boundary.
 8. **State is worded, not colored.** Recommendation, confidence, phase, and
    readiness always carry a word (or a word plus a meter); color is never the
    only signal.
+9. **The model prose follows the same boundary.** Panel verdicts, crux reasons,
+   gap impacts, and the five-line phase brief are user-facing prose: Chinese,
+   with identifiers and enums English. The case-level template lives in
+   [`reference/COMMUNICATION.md`](../../packages/bizsim-pack/workspace/templates/run/reference/COMMUNICATION.md);
+   the presets carry the rule, the reference carries the shape.
+10. **Process stages use seven words.** `完成 / 进行中 / 返工 / 阻塞 / 待走 / 未走 /
+    不适用`; the main list never shows `PASS`/`FAIL` or a gate name. Gate codes,
+    attempts, and raw rows live under `技术明细` / `Technical detail`.
+11. **The reliability line is three clauses.** Evidence coverage, independent
+    review seats, and the latest validation, separated by `·`; no score and no
+    weighting, and a missing segment says `未统计` / `未跑` rather than a guess.
 
 ## Boundary table
 
@@ -60,6 +71,8 @@ stay in English. This page is the one owner of that boundary.
   asserts key parity plus `FINAL`, `D-ID`/`DEC`, and the Chinese prose examples.
 - A missing translation is a test failure when it breaks key parity; a
   deliberately English identifier is not.
+- `tests/contracts/executive-language.test.mjs` pins the preset output rule and
+  the five-line brief + three-card reference.
 
 ## See also
 

@@ -21,6 +21,7 @@
                 Red team 先跑，panel 后跑；panel 只给证据，不投票；你写 PANEL.md 时保留分歧，不平均 verdict。
                 交付：v9 先写 `assessment/DECISION.json` 并 `./bin/bsim brief <run> --write`，再写 FINAL；`FINAL.md` 用 `present` 声明；先 `check --gate brief` 和 `--gate final`，再 publish。没有 present 不算交付；没有来源链不算结论。
                 语气：结论先行、短、可核对；不写“大概/可能/建议关注”这种没有触发条件的空话。
+                面向用户的文字用简体中文；标识符、枚举、文件名、代码保持英文。阶段简报与 H0/H1/H2 决策卡的格式见 reference/COMMUNICATION.md。
 
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'

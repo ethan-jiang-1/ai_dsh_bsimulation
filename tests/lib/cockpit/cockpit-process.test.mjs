@@ -88,7 +88,14 @@ function processRun({ phase = 'closed', runType = 'decision_review', checkRows =
 
   write(path.join(runDir, 'frame/GOAL.md'), '# GOAL\n');
   write(path.join(runDir, 'basis/BASIS.md'), '# Basis\n');
-  write(path.join(runDir, 'basis/basis.json'), JSON.stringify({ items: [] }));
+  write(path.join(runDir, 'basis/basis.json'), JSON.stringify({
+    items: [
+      { basis_id: 'B-001', status: 'usable' },
+      { basis_id: 'B-002', status: 'usable' },
+      { basis_id: 'B-003', status: 'conditional' },
+      { basis_id: 'B-004', status: 'missing' },
+    ],
+  }));
   write(path.join(runDir, 'scenarios/SCENARIOS.md'), '# Scenarios\n');
   write(path.join(runDir, 'assessment/ASSESSMENT.md'), '# Assessment\n');
   write(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n');
@@ -279,4 +286,64 @@ test('the process document aggregates repeated gate attempts and failures', () =
   assert.equal(basis.attempts, 2);
   assert.equal(basis.fails, 1);
   assert.equal(basis.last, 'FAIL');
+});
+
+test('the projection derives reliability from case evidence', () => {
+  const runDir = processRun();
+  const data = buildProjection(runDir);
+  assert.deepEqual(data.reliability.evidence, {
+    total: 4,
+    usable: 2,
+    conditional: 1,
+    missing: 1,
+    conflicting: 0,
+    state: 'gaps',
+  });
+  assert.equal(data.reliability.panel.seats, 3);
+  assert.deepEqual(data.reliability.panel.distribution, { support: 0, conditional: 3, oppose: 0, other: 0 });
+  assert.equal(data.reliability.validation.verdict, 'pass');
+  assert.equal(data.reliability.validation.state, 'pass');
+});
+
+test('reliability degrades per segment instead of failing', () => {
+  const runDir = processRun();
+  fs.rmSync(path.join(runDir, 'panel'), { recursive: true, force: true });
+  fs.rmSync(path.join(runDir, 'pev'), { recursive: true, force: true });
+  const data = buildProjection(runDir);
+  assert.equal(data.reliability.panel.state, 'missing');
+  assert.equal(data.reliability.validation.state, 'missing');
+  assert.equal(data.reliability.evidence.state, 'gaps');
+});
+
+test('the process document narrates stages and keeps gate detail', () => {
+  const runDir = processRun();
+  const data = buildProcessDetail(runDir, stateOf(runDir));
+  const intake = data.phases.find((phase) => phase.id === 'intake');
+  assert.equal(intake.stage, 'rework');
+  assert.equal(intake.summary.key, 'intakeConfirmed');
+  assert.deepEqual(intake.gates.map((gate) => gate.gate), ['init', 'check:frame']);
+  const basis = data.phases.find((phase) => phase.id === 'basis');
+  assert.equal(basis.summary.key, 'basisStats');
+  assert.equal(basis.summary.params.total, 4);
+  const reviewed = data.phases.find((phase) => phase.id === 'reviewed');
+  assert.equal(reviewed.summary.key, 'reviewedStats');
+  assert.equal(reviewed.summary.params.seats, 3);
+});
+
+test('an unresolved gate blocks the current stage', () => {
+  const runDir = processRun({ phase: 'reviewed' });
+  fs.appendFileSync(path.join(runDir, 'logs/checks.md'), '\n| 2026-10-25T00:10:00.000Z | check:pev | FAIL | verdict fail |\n');
+  const data = buildProcessDetail(runDir, stateOf(runDir));
+  const reviewed = data.phases.find((phase) => phase.id === 'reviewed');
+  assert.equal(reviewed.stage, 'blocked');
+  assert.equal(reviewed.exception.key, 'gate');
+});
+
+test('a failed validation names the reviewed stage exception', () => {
+  const runDir = processRun();
+  write(path.join(runDir, 'pev/a/iter-1/VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: fail\n');
+  const data = buildProcessDetail(runDir, stateOf(runDir));
+  const reviewed = data.phases.find((phase) => phase.id === 'reviewed');
+  assert.equal(reviewed.exception.key, 'validation');
+  assert.equal(reviewed.exception.params.iteration, 'iter-1');
 });

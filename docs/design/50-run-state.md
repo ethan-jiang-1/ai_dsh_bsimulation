@@ -157,6 +157,7 @@ bsim list [runsRoot] [--json]   # default $BSIM_CASES, setup record, or ./runs
 bsim index [runsRoot]
 bsim check <runDir> --gate <structure|pack|record|frame|basis|sources|authorize|assessment|brief|scenario|panel|pev|plan|final|review|trace|all|full>   # required
 bsim brief <runDir> [--write] [--json]
+bsim pack <runDir> [--out <file>] [--json]   # one-page decision pack (read-only)
 bsim advance <runDir> --to <phase>
 bsim decide <runDir> --type <frame_run|review_route|candidate_selection|candidate_disposition> --option <...> [--owner human|operator]
 bsim session <runDir> --id <sessionId>

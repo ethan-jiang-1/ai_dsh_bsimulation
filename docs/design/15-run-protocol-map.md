@@ -83,6 +83,12 @@ Read with [66-standalone](../guides/66-standalone.md) and [65-release](../guides
 - `Import verifies a package and creates a new case`
 - `Archive, restore, and purge are explicit lifecycle commands`
 
+## Human-facing protocol
+
+- `User-facing run output is Chinese with English identifiers`
+- `Each completed phase ends with a five-line executive brief`
+- `Each human checkpoint is one decision card`
+
 ## See also
 
 - The normative spec: [run-protocol](../../openspec/specs/run-protocol/spec.md)

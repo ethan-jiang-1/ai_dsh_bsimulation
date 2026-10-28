@@ -19,6 +19,9 @@ missing [{ field, why, owner_file, next_action }],
 process { level, steps[], refusals[], gates[], conditions[] },
 ask { question, options, recommended, hitl, recorded },
 provenance { source_digest, sources[], reviewed_by, as_of },
+reliability { evidence { total, usable, conditional, missing, conflicting, state },
+              panel { seats, distribution, state },
+              validation { verdict, iteration, lane, state } },
 audit { dids, sources, decisions, checks },
 final { path, exists },
 legacy,
@@ -29,6 +32,18 @@ errors[]
 with `missing: ["brief"]`, never legacy. A truncated `DECISION.json` returns
 `brief: null` + `errors[]`, not a 500. The projection reads no cache and writes
 nothing.
+
+`reliability` is derived, never authored: evidence counts come from
+`basis/basis.json`, seats and the verdict distribution from
+`panel/verdicts/*.json`, and the latest verdict from `pev/{a,c}/iter-*/VALIDATE.md`.
+A missing input degrades its own segment (`unknown` / `missing` / `na`), not the
+whole projection.
+
+The process detail document (`buildProcessDetail`) adds `stage`
+(`done|active|rework|blocked|pending|skipped|na`), `summary { key, params }`, and
+`exception { key, params } | null` per phase. The machine `state`
+(`done|current|pending|skipped|n/a|blocked`) stays for compatibility; the client
+renders `stage`, and the raw gate attempts stay under `gates[]`.
 
 `src/cockpit/routes.mjs` registers three read-only routes on the host
 webserver: `/bizsim/projection?run=<path>` (JSON), `/bizsim/final?run=<path>`
@@ -43,15 +58,19 @@ non-run row or 404.
 `slots`, `sessions`, `sidebarRightTabs`, `locale`, and `workspaces`.
 
 - **Sidebar `Brief`**: the existing page type/Start capsule, a compact body with
-  the call, one crux, the ask, and the FINAL link; no tables and no
-  `phase`/`status`/`schema` words.
+  the call, up to three crux items (status and falsifier), up to two countercase
+  lines, up to three gaps with impact/owner/due, one reliability line, the ask,
+  the next step, and the FINAL link; no tables and no `phase`/`status`/`schema`
+  words. The whole first screen is a glance; the Decision view carries the rest.
 - **Sidebar `Cases`**: a second page type (`案件` / `Cases`) with its own Start
   capsule. It lists the DSH **workspace registry** rows that are run bundles,
   joins them to the bounded host `/bizsim/cases` metadata, and opens a case with
   `sessions.create({ workspaceId, agentPreset: 'lead' })` then
   `uiWorkspace.openSession`. It never scans `runs/`; a new case directory must be
   registered or opened once before it appears. The Start guide now shows the
-  `BizSim Cockpit` and `案件`/`Cases` capsules. Live evidence:
+  `BizSim Cockpit` and `案件`/`Cases` capsules. Rows group as `待你决定` (a pending
+  HITL), `进行中`, and `已关闭`, in that order; each card carries a `待你决定` tag
+  when the projection names a checkpoint. Live evidence:
   [cases home](../../_backlog/_archive/research/evidence/2026-10-23-cockpit-cases-home/README.md).
 - **One shell**: both sidebar bodies render through `CockpitShell` — a
   100%-height flex column with a fixed 38px header and a scrolling body (16px
@@ -71,6 +90,12 @@ non-run row or 404.
   blocks. The Cases list uses the same header/state language with a phase dot,
   readiness `Tag`, relative updated time, a count, and the per-case open button.
   Timestamps are locale-aware relative copy with the raw ISO on `title`.
+- **Process tab**: one rail of eight phases rendered from `stage` and
+  `summary { key, params }`; an unresolved `exception` moves to the top block.
+  Gate names, attempts, and the raw `checks` rows live under a collapsed
+  `<details>` ("技术明细"), so the main list never shows `check:*`, `PASS`, or
+  `FAIL`. Verdicts, PEV, HITL, gaps, and the reopen trigger stay outside the
+  fold, with verdict values translated.
 - **Ask options**: the sidebar ask lists every option's label and consequence,
   tags the recommended and recorded ones, says "未给出推荐" when none is
   recommended, and folds past three; it never answers. The Decision view shows
