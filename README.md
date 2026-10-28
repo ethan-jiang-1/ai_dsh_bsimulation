@@ -23,8 +23,10 @@ business decision.
 > case ([evidence](_backlog/research/evidence/2026-10-27-npm-dsh-page-turns.md)).
 > Open: the Agent Team H1 adjudication (human), a clean single-session L4 rerun
 > (the stronger T-004 form; the 2026-10-26 controlled run reused model-authored
-> artifacts), a fresh cockpit screenshot pass on the built Web client, and npm
-> publish. This block is the only status statement; other docs link here.
+> artifacts), and npm publish. P3a now has a repeatable real-DSH page gate
+> (`pnpm test:page:dsh`, isolated home/case/session, no model); P3b covers the
+> client document in real Chrome. This block is the only status statement; other
+> docs link here.
 
 ## What it does
 
