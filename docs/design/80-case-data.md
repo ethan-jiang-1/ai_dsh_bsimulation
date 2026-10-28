@@ -201,6 +201,8 @@ that deleting the home deletes the cases.
 - The host half and the cockpit read local directories; remote/SSH workspaces
   are not supported.
 - No secret belongs in a case. Provider credentials stay in DSH.
+- A run with a `restricted` source denies the web tools and fences `bash` to the
+  case CLI (`./bin/bsim …`); shell chaining is denied. A public run is not fenced.
 
 **User extension has exactly two doors** (D77). The first is inside the case:
 `AGENTS.md` and the method copy are a snapshot, editable per case and never a

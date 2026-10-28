@@ -135,6 +135,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | simulation-basis | The Basis digest covers the source ledger | `tests/lib/gates/sources.test.mjs` :: a v2 digest ignores a readiness-only flip on a 7-column Sources table |
 | simulation-basis | Basis constraints cite the H0 frame | `tests/lib/gates/frame-binding.test.mjs` :: a constraint and a preference resolve to the H0 frame |
 | simulation-basis | Captured research is a reference-only source until accepted | `tests/lib/evidence/research.test.mjs` :: captured research is reference-only until a human accepts it |
+| simulation-basis | A restricted run fences the shell | `tests/lib/evidence/egress.test.mjs` :: a restricted run fences the shell to the case CLI |
 
 The sole-writer row proves a **detectable inconsistent edit**, not authorship: a
 coherent edit that also repairs `CURRENT.md` and the digests is not

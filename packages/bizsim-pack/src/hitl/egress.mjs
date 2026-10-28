@@ -14,6 +14,44 @@ const FROZEN_PHASES = ['reviewed', 'candidates', 'validated', 'closed'];
  * A missing/malformed plan fails closed on a v2+ run. A legacy run or a session
  * without a run delegates. The event wiring stays thin in `src/index.js`.
  */
+const SHELL_ALLOW = [
+  /^(?:\.\/)?bin\/bsim(?:\s[^;&|`$]*)?$/,
+  /^bsim(?:\s[^;&|`$]*)?$/,
+  /^node\s+(?:\.\/)?bin\/bsim\.mjs(?:\s[^;&|`$]*)?$/,
+  /^node\s+\S*\/scripts\/bsim\/cli\.mjs(?:\s[^;&|`$]*)?$/,
+];
+const SHELL_CHAIN = /[;|`]|&&|\$\(/;
+
+/** The restricted/secret source a readable ledger declares, or null. */
+function restrictedSourceOf(runDir) {
+  if (typeof runDir !== 'string' || runDir.trim() === '') return null;
+  try {
+    const ledger = JSON.parse(fs.readFileSync(path.join(runDir, 'basis/sources.json'), 'utf8'));
+    const sources = Array.isArray(ledger?.sources) ? ledger.sources : [];
+    return sources.find((source) => source?.sensitivity === 'restricted' || source?.sensitivity === 'secret') ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The shell half of the restricted-run fence: only the case CLI may run. A
+ * missing ledger means no restricted source is declared, so an intake run can
+ * still call `bsim`.
+ */
+export function shellEgressDecision(runDir, toolName, args = {}) {
+  if (toolName !== 'bash') return null;
+  const blocked = restrictedSourceOf(runDir);
+  if (!blocked) return null;
+  const label = `${blocked.source_id ?? 'a source'} is ${blocked.sensitivity}`;
+  const command = typeof args?.command === 'string' ? args.command.trim() : '';
+  if (SHELL_CHAIN.test(command)) {
+    return { kind: 'deny', reason: `shell access denied: ${label}; shell chaining or substitution is not allowed` };
+  }
+  if (command !== '' && SHELL_ALLOW.some((pattern) => pattern.test(command))) return null;
+  return { kind: 'deny', reason: `shell access denied: ${label}; only the case CLI (./bin/bsim) may run` };
+}
+
 export function webEgressDecision(runDir, toolName, args = {}) {
   if (!WEB_TOOLS.has(toolName)) return null;
   if (typeof runDir !== 'string' || runDir.trim() === '') return null;

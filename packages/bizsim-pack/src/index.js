@@ -6,7 +6,7 @@
  * `bizsim-hitl-answerer` row in cordis.patch.yml.
  */
 import { readHeadlessAnswerBatch } from './hitl/answers.mjs';
-import { webEgressDecision } from './hitl/egress.mjs';
+import { shellEgressDecision, webEgressDecision } from './hitl/egress.mjs';
 import { registerCockpitRoutes } from './cockpit/routes.mjs';
 import { installPresentReceipts } from './host/receipts.mjs';
 
@@ -58,7 +58,8 @@ export function apply(ctx) {
   ctx.on('tools/pre-execute', async (exec, next) => {
     const runDir = sessionDirectoryOf(ctx, exec?.agent);
     if (typeof runDir !== 'string') return next();
-    const decision = webEgressDecision(runDir, exec.name, exec.arguments);
+    const decision = shellEgressDecision(runDir, exec.name, exec.arguments)
+      ?? webEgressDecision(runDir, exec.name, exec.arguments);
     return decision ?? next();
   });
 }

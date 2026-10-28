@@ -162,6 +162,7 @@ These are documented product-shape choices, not accidental coupling:
 | Concurrent single writer (fail closed, exactly once) | `tests/cli/concurrency.test.mjs` |
 | Model-visible request rebuilds from a fixture log | `tests/lib/evidence/replay.test.mjs` |
 | Effective preset = last seat selection | `tests/lib/evidence/replay.test.mjs`, `tests/lib/evidence/trace.test.mjs` |
+| Restricted run fences the shell to the case CLI | `tests/lib/evidence/egress.test.mjs` |
 | Setup home roots (whitelist diff) | `tests/cli/setup-data.test.mjs` |
 | host effective directory | `tests/lib/host/host-directory.test.mjs` |
 | setup tarball path | `tests/cli/setup.test.mjs` + install gate |
