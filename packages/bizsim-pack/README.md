@@ -145,6 +145,10 @@ inventory is `bsim doctor --data [--json]`.
 - **BP provenance**: `bsim init` writes `input/BP.source.json` (schema 1) beside
   the frozen `input/BP.md`: the BP basename, `bp_sha256`, and `captured_at`. It
   never records a machine path, and a case without it stays valid.
+- **Analysis artifacts**: `frame/`, `basis/`, `scenarios/`, `assessment/`,
+  `candidates/`, `panel/`, `pev/`, `research/`, `work/`, and `history/` are the
+  case body; the owning gate and the writer for each are in the data card. `bsim`
+  rewrites only the marked brief region and moves `history/` on a rerun.
 - **Host state**: `bsim setup` writes a per-profile registry at
   `$DSH_HOME/bizsim/setup.json` as deployment metadata. Dedicated setup also
   writes a `workspace-controller` row to keep DSH's first-use workspace under

@@ -25,6 +25,7 @@ root, and installed pack are. It is not business state.
 | human decisions / feedback | human + `bsim` append | `<case>/decisions/`, `human/` | case dir | same | user + agent | with the case | append-only |
 | gate audit / journal | `bsim` / agents | `<case>/logs/`, `journal.md` | case dir | same | user | with the case | no rotation; user-controlled |
 | input BP | user (frozen copy) | `<case>/input/BP.md` + `input/BP.source.json` | `bp_sha256` | with the case | user + agent | with the case | source edits do not follow |
+| run scaffolding | pack assets, copied by `bsim init` | `RUN.md`, `README.md`, `AGENTS.md`, `NODES.md`, `method-library.md`, `question-patterns.md`, `reference/` | case dir | with the case | user + agent | with the case | snapshot; drift is warned, never authority |
 | deliverables | user | `<case>/deliverables/FINAL.md` | case dir | until the user deletes it | user | with the case | `present` is path-only |
 | present receipt | host half (portable declaration) | `<case>/logs/present.jsonl` | session id + case-relative path | with the case | user | delete it to fall back to the log | one row per present |
 | compass / trace / index | none (derived) | `CURRENT.md`, `TRACE.md`, `<root>/INDEX.md` | case / root | rebuildable | user | regenerate or delete | none |
@@ -46,6 +47,39 @@ does not reconcile fails closed and names both paths. When no log is reachable
 (absent, unreadable, or an unsupported generation), the receipt is the evidence
 that travelled with the case, and the check-log row says `receipt-only`. That is
 the deliberate portability trade: a receipt is a declaration, not a signature.
+
+## Phase artifacts
+
+These are the analysis body of a case — the largest part of the directory. The
+run protocol owns their shape; the named gate is the authority for "present and
+complete". Agents write them. `bsim` reads them and writes only two things back:
+the marked brief region (below) and `history/` on a rerun.
+
+| fact | writer | location | authority | lifetime |
+|---|---|---|---|---|
+| H0 frame | Lead | `frame/GOAL.md` | `frame` gate; the BP digest freezes at `framed` | case |
+| Baseline ledger and sources | agents | `basis/BASIS.md`, `basis/basis.json`, `basis/sources.json` | `basis` + `sources`; the digest freezes at `authorize` | case; material change is a rerun |
+| Scenario model | agents | `scenarios/SCENARIOS.md`, `scenarios/model.json` | `scenario` gate; numbers re-derived by `bsim calc` | case |
+| Assessment and decision source | agents | `assessment/ASSESSMENT.md`, `assessment/DECISION.json` | `assessment` gate; the D-* register is settled there | case |
+| Decision brief | `bsim brief --write` | the marked region of `assessment/ASSESSMENT.md` and `deliverables/FINAL.md`; `brief_digest` in `DECISION.json` | `brief` gate | case |
+| Candidates and PEV | agents | `candidates/`, `pev/a/`, `pev/c/` | `candidate-plan` + `pev` gates | case |
+| Panel verdicts | panelists | `panel/PANEL.md`, `panel/RUBRIC.md`, `panel/verdicts/` | `panel` gate; dissent is preserved, never averaged | case |
+| Research batch | Lead / agents | `research/RESEARCH_PLAN.md`, `research/plan.json`, `research/RESULTS.md`, `research/results.json` | plan → approve → record → accept; captured text is reference-only | case |
+| Work notes | analysts / critics | `work/` | none; working evidence, still exported | case; user may prune |
+| Iteration history | `bsim rerun` | `history/iter-<n>/` | none; old iterations stay readable | case; no auto-retention |
+
+Rules:
+
+- **A phase artifact is authoritative only through its gate.** A chat summary or
+  a `work/` note is not evidence; the gate reads the file.
+- **`bsim brief --write` is the only bsim write into authored files.** It replaces
+  its marked region in `ASSESSMENT.md` (and `FINAL.md` when present) and stores
+  `brief_digest` in `DECISION.json`; it validates and refuses before writing
+  anything.
+- **`history/` is a move, not a copy.** A rerun keeps the old iteration readable
+  and exported unless `--no-history`; there is no automatic retention.
+- **`work/` and `research/` have no gate.** They are working evidence: user-owned,
+  exported, and never an authority.
 
 ## Deployment facts
 
