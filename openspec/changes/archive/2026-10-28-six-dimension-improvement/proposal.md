@@ -42,7 +42,7 @@ it does not claim a product behavior change.
 
 ## Decomposition
 
-- source_issue: `261028-six-dimension-improvement`
+- source_issue: `2026-10-28-six-dimension-improvement`
 - change_count: 1
 - this_change: none
 - carried_issues: none
@@ -72,5 +72,5 @@ it does not claim a product behavior change.
 
 - class: contract
 - single home: `probes/e2e/` (feedback) with tests/docs as supporting owners
-- discovery entry: `_backlog/issues/261028-six-dimension-improvement.md`
+- discovery entry: `_backlog/issues/2026-10-28-six-dimension-improvement.md`
 - earliest capture layer: the probe report and its surface field

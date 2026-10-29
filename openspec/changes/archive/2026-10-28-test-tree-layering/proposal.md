@@ -41,7 +41,7 @@ code/test layering.
 
 ## Decomposition
 
-- source_issue: `261028-test-tree-layering`
+- source_issue: `2026-10-28-test-tree-layering`
 - change_count: 1
 - this_change: none
 - carried_issues: none

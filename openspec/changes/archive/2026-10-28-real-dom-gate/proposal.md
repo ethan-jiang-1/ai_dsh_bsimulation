@@ -41,7 +41,7 @@ DSH host.
 
 ## Decomposition
 
-- source_issue: `261028-real-dom-gate`
+- source_issue: `2026-10-28-real-dom-gate`
 - change_count: 1
 - this_change: none
 - carried_issues: none

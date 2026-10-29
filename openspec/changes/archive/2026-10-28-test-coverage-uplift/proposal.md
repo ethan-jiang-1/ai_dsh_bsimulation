@@ -43,7 +43,7 @@ does not exercise the failure paths is not a sufficient A− test asset.
 
 ## Decomposition
 
-- source_issue: `261028-test-coverage-uplift`
+- source_issue: `2026-10-28-test-coverage-uplift`
 - change_count: 1
 - this_change: none
 - carried_issues: none

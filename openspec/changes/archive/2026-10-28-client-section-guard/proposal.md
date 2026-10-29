@@ -33,7 +33,7 @@ the bundle is navigable only by trust.
 
 ## Decomposition
 
-- source_issue: `261028-client-section-guard`
+- source_issue: `2026-10-28-client-section-guard`
 - change_count: 1
 - this_change: none
 - carried_issues: none

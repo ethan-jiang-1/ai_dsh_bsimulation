@@ -37,7 +37,7 @@ fixture reproducible and removes the manual cache/session setup.
 
 ## Decomposition
 
-- source_issue: `261028-p3a-page-fixture`
+- source_issue: `2026-10-28-p3a-page-fixture`
 - change_count: 1
 - this_change: none
 - carried_issues: none
