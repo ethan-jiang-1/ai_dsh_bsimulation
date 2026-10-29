@@ -15,6 +15,9 @@ intent: Unify positioning, intake, case entry, DSH-native workflow, and executiv
 
 - [Input and boundary scenarios](scenarios.md)
 - [DSH-native composition and ownership](dsh-composition.md)
+- [Review diagrams: journey, state branches, owners](diagrams.md)
+- [Review plan, delivery slices and questions](review-plan.md)
+- [Prototype experiments and findings](experiments.md)
 - [Product decisions pending](decision-register.md)
 
 ## 0. 研究结论
@@ -96,7 +99,7 @@ H0 必须确认或明确标记：
 - decision owner、non-goals、risk posture；
 - top unknowns、研究需求和材料缺口。
 
-缺少这些字段不等于输入必须被拒绝。若缺口仍能让问题被识别，可进入 H0；若缺口是决定关键事实，必须显示 `human_now` / `hard_stop` 路由，不能继续生成看似确定的推荐。
+缺少这些字段不等于输入必须被拒绝。若缺口仍能让问题被识别，可进入 H0；若缺口是决策关键事实，必须显示 `human_now` / `hard_stop` 路由并限制 recommendation：无条件 `go` 不允许；只有可核验且未满足前能阻断相关行动的前置条件才可表达 `conditional_go`；条件无法核验或无法落实时必须使用 `insufficient_evidence`。这是已确认策略，当前 schema/readiness/H2 gates 尚未完整 enforce。
 
 ### 2.3 产品体验成功标准
 
@@ -140,7 +143,7 @@ H0 必须确认或明确标记：
 - 置信度是证据/判断状态的描述，不是成功概率或模型校准概率。
 - 独立评审是 AI lenses，不是真人外部专家或董事会投票。
 - panel/PEV PASS 是流程证据，不是业务正确性或人类同意。
-- 推荐可以是条件推进、不推进、修订或没有推荐；缺关键证据时可 `conditional` / `insufficient evidence` / `hard stop`。
+- 关键缺口不允许无条件 `go`。只有可核验、且未满足前能阻断相关行动的前置条件，才可表达 `conditional_go`；条件不可核验或无法阻断行动时必须使用 `insufficient_evidence`。不允许用置信度或 panel/PEV PASS 绕过缺口。此策略已确认，但当前 brief schema/readiness/H2 gates 尚未完整 enforce guard。
 - DSH 壳中的 token、速度、Trajectory 由宿主拥有，BizSim 不承诺隐藏它们；产品层只控制自己的 surfaces。
 
 ## 4. 输入契约：三层而不是一个表单
@@ -172,9 +175,9 @@ H0 必须确认或明确标记：
 - 哪些是事实、条件假设、模型推导、待人裁决；
 - 结论依赖和什么会推翻它。
 
-## 5. 候选路径政策：先解决最大的歧义
+## 5. 候选路径政策（用户策略已确认；runtime 未实现完整 enforcement）
 
-“有限候选比较”不能作为无条件承诺，必须先定候选来源和上限。研究推荐以下可逆的两档政策：
+候选来源、授权、确认和上限的**产品策略**已由用户确认；不要将它们误认为当前 `candidate_selection`/PEV 单 active-candidate 协议已支持完整候选集合。当前阶段、Ask owner、候选 PLAN 生成与确认时点仍需协议 owner review，详见 [decision register P-07–P-10](decision-register.md)。
 
 ### 5.1 已有候选优先
 
@@ -188,14 +191,14 @@ H0 必须确认或明确标记：
 
 - 标成 `draft`，说明由材料推导而来；
 - 说明推导依据和未覆盖部分；
-- 由用户在 H1 前确认、删除或修订；
-- 未被人确认的候选不能成为 H2 的采纳对象。
+- 必须由用户在进入候选比较前确认、删除或修订；具体 Ask checkpoint 与 ledger carrier 待协议 review；
+- 未被人确认的候选不能进入比较、PEV-C 或 H2 采纳对象。
 
 Agent 不得默默生成 A/B/C 再把其中一个当成推荐。若用户不授权，输出可以是单方案的条件评审或“证据不足/不建议推进”，不能伪造比较完整度。
 
-### 5.3 首版上限建议
+### 5.3 首版比较上限（已确认）
 
-首版先固定“最多 3 个用户候选 + 可选 1 个明确标注的基准/不行动路径”，并把比较上限显示在输入/改写指引中。这个数值是待产品确认的建议，不应在实现前当成已定契约。
+**已确认的产品策略：**每次最多比较 3 个用户候选；基准/不行动路径另计。超出时必须请用户选子集或分批处理，不得静默截断。UI 和改写指引要在提交前显示上限。**当前运行协议的 active-candidate/PEV 路径尚未实现一个 3 项 comparison set，也没有 validator 对上限做 enforce；详见 P-08。**
 
 ## 6. 硬拒绝、软引导、混合请求
 
@@ -252,12 +255,15 @@ Start / Right Sidebar guide
 - Host 创建 case、写 BP、初始化 run；Client 只注册已存在目录和打开 Lead session。
 - `state.json` 是 case 业务状态唯一写者；workspace registry 只是导航；session log 只是执行证据。
 - 创建完成后必须显式设置 `state.json#session_id`，否则 trace/publish 可能无法证明本次 Lead session 驱动了 case。
+- proposed question 写入现有 `RUN.md## Decision question`；Cases/CURRENT 按 H0 ledger 是否已确认显示“待 H0 确认”或正式问题。H0 改写时更新同一字段；不新增 `REQUEST.json`。
+- 这与当前 `run-protocol` 将任何非占位 RUN.md 文本当正式 question 的约定有冲突：未来 change 必须同时定义 derived confirmation status，并覆盖 `bsim list`、CURRENT、Cases projection 和 frame gate；H0 缺少 `frame_run confirm` 时必须禁止推进。
 - workspace 注册失败应告诉用户“case 已创建，可从打开已有案件/选择工作区恢复”，不能把已创建的 case 显示成完全失败。
 
 ### 7.3 Lead / H0
 
 - 新 case 打开后不把 `not_ready` 当错误；给清楚的 next action：“回到对话，开始立项确认”。
-- Lead 读取 `CURRENT.md` 和 entry skill，H0 使用一张原生 `ask_user_question` 卡确认目标、范围、缺口和研究计划。
+- Lead 读取 `CURRENT.md` 和 entry skill，H0 以原生 `ask_user_question` 确认目标、范围、缺口和研究计划。
+- 已确认策略要求候选草拟必须先有用户显式 H0 授权；但当前 `frame_run` 只有 `confirm|revise|stop`，授权 carrier/card wording 尚待协议设计。不得将 H0 默认确认或推荐选项预选解释成授权。
 - 普通缺口不在阶段中反复打断；决策关键缺口显示 `human_now` / `hard_stop`。
 - Basis authorization 要么定义为同一 H0/Basis 控制动作的一部分，要么明确它是额外的证据授权，不得一边宣称只有三次打断一边无声增加第四次业务确认。
 
@@ -304,16 +310,9 @@ Start / Right Sidebar guide
 2. Brief/Process/Decision/FINAL 的首屏层级和闭合/发布语言。
 3. 做一次真实 BP、真人 H0/H1/H2、1280/390/暗色走查；不把 operator L4 或静态测试当真人 UX 证据。
 
-## 10. 需要产品拍板的事项
+## 10. 待用户 Review 的协议与实施决策
 
-1. 首版是否固定 Decision Review；推荐是。
-2. 没有候选时是否默认允许单方案评审；推荐允许，但明确不做候选比较。
-3. 是否允许 BizSim 起草候选；推荐仅 H0 显式授权，候选以 draft 出现，H1 前由人确认。
-4. 候选最大比较数；建议最多 3 个用户候选 + 可选 1 个基准/不行动路径，尚未拍板。
-5. 关键缺口是否 hard stop；推荐：若决策关键则 hard stop，否则带 owner/route 继续。
-6. Basis authorization 是否计入“三次业务 checkpoint”；必须明确后再写文案和验收。
-7. 支持的附件格式、编码、1 MiB 上限、敏感材料提示和不可读文件恢复路径。
-8. `new-simulation-entry` 的问题持久化、root/race、session link 由哪个 change 落地；建议作为 case-entry owner 统一承载，定位研究只定义契约。
+P-01 到 P-06 的产品策略已确认，不在这里重新询问；但多项尚未落到 schema/gates/CLI/UI。剩余协议、载体和范围决策统一维护在 [decision-register.md P-07–P-18](decision-register.md) 与 [review-plan.md](review-plan.md)，尤其包括：H0 授权记录、候选先确认后比较的 checkpoint、单方案 H2 结果、conditional guard enforcement、question pending 派生、Ask 卡数、Basis authorization、附件生命周期，以及现有 `new-simulation-entry` 的唯一 change owner。
 
 ## 11. Change decomposition recommendation
 

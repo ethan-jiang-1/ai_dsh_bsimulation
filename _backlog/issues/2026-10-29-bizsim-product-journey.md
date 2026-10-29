@@ -42,7 +42,10 @@ BizSim 应统一定位为：
 研究文件：
 
 - [主结论与端到端旅程](../research/programs/2026-10-29-bizsim-product-journey/README.md)
+- [Review plan 与拍板问题](../research/programs/2026-10-29-bizsim-product-journey/review-plan.md)
 - [输入与边界场景矩阵](../research/programs/2026-10-29-bizsim-product-journey/scenarios.md)
+- [旅程、状态与责任 Mermaid 图](../research/programs/2026-10-29-bizsim-product-journey/diagrams.md)
+- [交互状态原型实验记录](../research/programs/2026-10-29-bizsim-product-journey/experiments.md)
 - [待产品拍板项](../research/programs/2026-10-29-bizsim-product-journey/decision-register.md)
 
 本卡在产品拍板前保持 `推敲中`，不直接打开新的实现 change。研究明确但尚未批准的内容写成推荐，不当成已经生效的契约。
@@ -55,7 +58,9 @@ BizSim 应统一定位为：
 - new-case change 还存在 case root 预检、同 slug 并发清理、session↔case 关联等实现风险，需由唯一 owner 统一收口。
 - 现有 Brief/Process/Decision 表面已经有相当多表达能力，但完整真人 H0–H2、窄屏/暗色和三人走查仍未完成；operator L4 不是真人业务验收。
 
-## 统一产品契约（推荐，待拍板）
+## 已确认产品策略与待实现契约
+
+以下 Decision Review 策略已确认；schema、ledger、gate、UI 与 live acceptance 仍需后续批准的 OpenSpec changes。
 
 ### 用户任务
 
@@ -78,14 +83,14 @@ BizSim 应统一定位为：
 
 - 用户提供 A/B/C 时，系统只比较用户给的集合，不擅自添加、删除或排序。
 - 只有一个方案时，允许单方案评审，但必须明确“未进行候选比较”。
-- 只有 H0 显式授权时，Lead 才能起草有限候选；草案必须标记为 draft，并在 H1 前由人确认。
-- “有限”数量尚未拍板；建议最多 3 个用户候选，加一个明确的基准/不行动路径。
+- 只有 H0 获得用户明确授权时，Lead 才能起草有限候选；授权必须可审计，当前如何保存尚未落地。
+- H0 授权后草案仍是 draft；用户必须在进入比较前确认 comparison set。比较最多 3 个用户候选，baseline/no-action 另计；当前 single-active-candidate/PEV-C 流程尚不表示支持完整多候选比较，细节待协议设计。超出上限由用户选子集/分批处理，不静默截断。
 
 ### 硬拒绝与软引导
 
 硬拒绝：无材料、无可识别单一决策、明确要求预测/概率/Monte Carlo/自动执行、从零生成完整 BP、法律税务审计结论、多个互不相关决策。
 
-软引导：缺时限、成功标准、约束、候选、来源、owner 或数据冲突。可创建并进入 H0，但必须显式缺口和影响，不生成默认数字；决策关键缺口进入 `human_now`/`hard_stop`。
+软引导：缺时限、成功标准、约束、候选、来源、owner 或数据冲突。可创建并进入 H0，但必须显式缺口和影响，不生成默认数字。关键缺口时不允许无条件 `go`；只有可核验且未满足前能阻断相关行动的前置条件，才可用 `conditional_go`，否则为 `insufficient_evidence`。这是已确认策略；当前 brief schema/readiness/H2 gates 没有完整 enforcement，需由未来 protocol change 实现。
 
 混合请求不自动截断：提示不支持子请求，要求用户确认收窄后再创建。
 
@@ -106,7 +111,7 @@ BizSim 应统一定位为：
 
 ## 下一步
 
-1. 产品拍板 `decision-register.md` 的 P-01 到 P-12，至少先决定候选政策、checkpoint 口径、附件边界和 change owner。
+1. Review `review-plan.md` 和 SVG 图；P-01 到 P-06 是已确认的产品策略，不重开。Review `decision-register.md` P-07 到 P-18 的协议/载体问题，优先决定 H0 授权、候选确认与比较、H1/H2 结果/卡数、guard enforcement、question pending 派生、附件边界及唯一 change owner。
 2. 核对 `new-simulation-entry` 当前 active change 与本研究的 case-entry owner，修正重复/遗漏的 proposal、tasks 和 spec。
 3. 依据 OpenSpec capability/landing/review boundaries 决定最少的 changes，不按文件、前后端或 agent 数拆分。
 4. 先修 P0 事实链：proposed question、case root/race、session link、H0 next action；再做首屏/预检；最后做 manager surfaces 和真人走查。

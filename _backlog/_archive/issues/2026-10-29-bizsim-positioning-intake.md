@@ -1,8 +1,8 @@
 # Issue: BizSim 产品定位与输入准入 — 先把一个决策问题说清楚
 
-> 统一研究入口：[`2026-10-29-bizsim-product-journey`](../research/programs/2026-10-29-bizsim-product-journey/README.md)。本卡的初步定位与准入分析已并入统一主卡，保持为历史候选，不单独开 implementation change。
+> 统一研究入口：[`2026-10-29-bizsim-product-journey`](../../research/programs/2026-10-29-bizsim-product-journey/README.md)。本卡的初步定位与准入分析已并入统一主卡，保持为历史候选，不单独开 implementation change。
 
-> 立卡: 2026-10-29 | 状态: 推敲中 | 类型: Feature
+> 立卡: 2026-10-29 | 状态: 已结 | 类型: Feature
 
 ## 问题与期望结果
 
@@ -30,7 +30,7 @@
 - 现有 `new-simulation-entry` change 解决了“新问题创建新 case”的入口问题，但不等于解决了产品 onboarding 和输入准入；其 proposal/tasks 对旧 case session marker 的范围也不一致。
 - case 内部已经有 H0 frame、Basis/source ledger、scenario、panel/PEV、Decision Brief 和 H0/H1/H2 人工决策契约，可作为产品说明的事实基础。
 
-详细证据与推荐见 [`_backlog/research/2026-10-29-bizsim-product-positioning.md`](../research/2026-10-29-bizsim-product-positioning.md)。
+详细证据与推荐已合并至 [`bizsim-product-journey` research program](../../research/programs/2026-10-29-bizsim-product-journey/README.md)。
 
 ## 未决问题
 
@@ -123,12 +123,12 @@ Decision Brief 第一屏必须让用户能回答：
 
 ## Change map
 
-- change_count: pending
+- change_count: 0
 - changes: none
-- why_this_many: 三张相关 issue 需要先统一产品定位、用户任务和体验闭环；暂不按 UI、host、测试或文档预拆 change。
-- not_split_because: 研究尚未完成 capability/landing/review 边界确认，先保留一个统一问题入口。
-- landing_order: unified research -> product decision -> change decomposition
+- why_this_many: 本卡的定位/准入分析已被统一 research program 和 `2026-10-29-bizsim-product-journey` 主 issue 接管；本卡不拥有独立实现 change。
+- not_split_because: 不把同一产品问题复制成平行实现入口；后续 change 从统一主 issue 按 capability/landing/review boundary 决定。
+- landing_order: superseded by unified product journey
 
 ## 落地关联
 
-- change: none (research and product decision pending)
+- change: none (superseded by the unified `2026-10-29-bizsim-product-journey` research and issue; no implementation change was opened from this duplicate card)
