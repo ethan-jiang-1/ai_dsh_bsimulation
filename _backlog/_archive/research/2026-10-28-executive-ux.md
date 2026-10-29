@@ -60,13 +60,13 @@
 
 | 层 | 现状 | 证据 |
 |---|---|---|
-| 宿主壳 | 英文：`Completed in 1s`、`Trajectory`、`Message or run a task`、`tok/s`、`Cache hit` | [e2e-turn.png](../../snapshots/visual/e2e-turn.png) |
-| 产品界面 | 中文：`决策简报`、`案件`、`过程`、`阶段` | cockpit 字典，见 [45-cockpit-copy](../../docs/design/45-cockpit-copy.md) |
+| 宿主壳 | 英文：`Completed in 1s`、`Trajectory`、`Message or run a task`、`tok/s`、`Cache hit` | [e2e-turn.png](../../../snapshots/visual/e2e-turn.png) |
+| 产品界面 | 中文：`决策简报`、`案件`、`过程`、`阶段` | cockpit 字典，见 [45-cockpit-copy](../../../docs/design/45-cockpit-copy.md) |
 | 模型输出 | 英文为主：panel verdict 的 `rationale`、`FINAL.md` 的 brief 区 | `runs/case-haitai-ai-cost/deliverables/FINAL.md` 前 100 行；`panel/verdicts/*.json` |
 
-壳语言由 profile/浏览器决定；BizSim 的共享 bundle 按 D65 不强制 locale，专属 profile 由 `bsim setup` 写入 `preference: zh`（[setup.mjs](../../packages/bizsim-pack/scripts/bsim/commands/setup.mjs)）。所以"壳英文"不是产品缺陷，但**部署默认值需要说清楚**。
+壳语言由 profile/浏览器决定；BizSim 的共享 bundle 按 D65 不强制 locale，专属 profile 由 `bsim setup` 写入 `preference: zh`（[setup.mjs](../../../packages/bizsim-pack/scripts/bsim/commands/setup.mjs)）。所以"壳英文"不是产品缺陷，但**部署默认值需要说清楚**。
 
-模型输出英文是缺陷：5 个 preset 的人设全是中文，却没有一条"面向用户的文字用中文"的硬规则（[lead](../../packages/bizsim-pack/presets/lead/preset.patch.yml)、[panelist](../../packages/bizsim-pack/presets/panelist/preset.patch.yml)）。
+模型输出英文是缺陷：5 个 preset 的人设全是中文，却没有一条"面向用户的文字用中文"的硬规则（[lead](../../../packages/bizsim-pack/presets/lead/preset.patch.yml)、[panelist](../../../packages/bizsim-pack/presets/panelist/preset.patch.yml)）。
 
 ### 2.2 视角错位：会话页是工程控制台
 
@@ -92,7 +92,7 @@ check:basis FAIL (13) · check:sources FAIL (2) · advance:basis PASS (1) · che
 ### 2.4 可靠性有数据、没结论
 
 - 就绪度、缺口、校验、评审分散在 Brief/Decision/Process 三个面。
-- Brief 侧栏展示推荐、理由、负责人/截止/复查、3 条 crux、ask；**反方意见、缺口、独立验证结果不在 glance 里**（[briefDocument](../../packages/bizsim-pack/src/client/client.js)）。
+- Brief 侧栏展示推荐、理由、负责人/截止/复查、3 条 crux、ask；**反方意见、缺口、独立验证结果不在 glance 里**（[briefDocument](../../../packages/bizsim-pack/src/client/client.js)）。
 - Decision 视图把 `dissent ... resolve ...` 和 `variable/current/threshold/effect` 直接拼成英文行，仍是审计语言。
 - 没有一句话回答："这个结论我该信几分、凭什么、什么情况下会变。"
 
@@ -134,7 +134,7 @@ L4 审计层     证据、日志、决策记录、指纹（默认收起）
 - `案件`：按"待我决定 / 进行中 / 已关闭"分组，不是按更新时间平铺。
 - `过程`：阶段叙事 + 异常优先 + 技术明细折叠。
 
-`conversation.view` 的 `决策` 全页保留，作为"展开读"的形态；不追求自动切换（当前 `activate` 不能可靠选视图，见 [40-cockpit](../../docs/design/40-cockpit.md) 的 Limits）。
+`conversation.view` 的 `决策` 全页保留，作为"展开读"的形态；不追求自动切换（当前 `activate` 不能可靠选视图，见 [40-cockpit](../../../docs/design/40-cockpit.md) 的 Limits）。
 
 ### 4.3 默认路径
 
@@ -514,7 +514,7 @@ L4 审计层     证据、日志、决策记录、指纹（默认收起）
 
 ### 7.1 规则
 
-沿用 [45-cockpit-copy](../../docs/design/45-cockpit-copy.md)：**中文字面，英文标识符**。新增三条：
+沿用 [45-cockpit-copy](../../../docs/design/45-cockpit-copy.md)：**中文字面，英文标识符**。新增三条：
 
 1. 管理者视图禁用：`run`、`schema`、`gate`、`PEV`、`H0/H1/H2`、`check`、`digest`、`token`、`trajectory`、`phase`。
 2. 句式：结论 + 依据 + 影响 + 下一步；不用形容词堆叠。
@@ -621,7 +621,7 @@ slot 证据（2026-10-28 live 查询）：`conversation.view`、`conversation.he
 
 1. 给 5 个 preset 各加一条输出语言规则（中文文字、英文标识符）。
 2. 新增 `workspace/reference/COMMUNICATION.md`（管理者沟通规范），在 Lead 的入口技能里按需加载，避免 persona 膨胀。
-3. 术语表并入 [45-cockpit-copy](../../docs/design/45-cockpit-copy.md)，补第 7.2 节的替换表。
+3. 术语表并入 [45-cockpit-copy](../../../docs/design/45-cockpit-copy.md)，补第 7.2 节的替换表。
 4. 安装手册明确：共享 profile 需要手动在 设置 → 通用 → 语言 切换；专属 profile 默认中文。
 5. 测试：locale 契约测试保持；新增一条 preset 文本断言（"面向用户的文字用中文"存在）。
 

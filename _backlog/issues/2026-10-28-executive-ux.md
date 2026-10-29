@@ -12,7 +12,7 @@
 
 期望：一个**决策台**，不是管理后台。默认一屏给出判断、依据、风险、缺口与待决；过程可核但不打扰；交付物是能带到会上的一页纸。管理者被打断的次数上限为 3 次（H0/H1/H2），H2 必须由决策人回答。
 
-完整方案与证据见 [research/2026-10-28-executive-ux.md](../research/2026-10-28-executive-ux.md)。
+完整方案与证据见 [research/2026-10-28-executive-ux.md](../_archive/research/2026-10-28-executive-ux.md)。
 
 ## 当前情况
 
@@ -74,4 +74,4 @@
 - [ ] 过程页 live render：1280/390、暗色；主视图无 `check:`/`PASS`/`FAIL`。
 - [ ] 三人走查：30 秒说出结论/风险/下一步；3 分钟找到 3 条证据与 2 个缺口；5 项至少 4 项一次通过。
 
-已记录的证据见 [_backlog/research/evidence/2026-10-28-executive-ux-live](../research/evidence/2026-10-28-executive-ux-live/README.md)（单 turn、页面加载、真实案例一页纸）。
+已记录的证据见 [_backlog/_archive/research/evidence/2026-10-28-executive-ux-live](../_archive/research/evidence/2026-10-28-executive-ux-live/README.md)（单 turn、页面加载、真实案例一页纸）。

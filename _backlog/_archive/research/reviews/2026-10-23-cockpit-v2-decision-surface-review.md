@@ -7,7 +7,7 @@ intent: Review the cockpit-v2 issue as a decision experience, not as a report la
 
 - date: 2026-10-23 (Asia/Shanghai)
 - kind: **review snapshot**, not authority; gate claims were run, the rest cite file:line
-- reviewed: [`2026-10-23-cockpit-v2-decision-surface`](../../_archive/issues/2026-10-23-cockpit-v2-decision-surface.md)
+- reviewed: [`2026-10-23-cockpit-v2-decision-surface`](../../issues/2026-10-23-cockpit-v2-decision-surface.md)
 - also read: projection, client bundle, cockpit spec/design, brief/assessment/panel
   specs, Lead skills, frame template, demo runs, DSH slot packages
 - verdict: **revise, do not graduate.** The problem framing is right; the
@@ -16,7 +16,7 @@ intent: Review the cockpit-v2 issue as a decision experience, not as a report la
 
 **Decisions taken after this review (2026-10-23):** the issue's three cards — two surfaces over
 one projection, one machine brief source, no cross-run preference, one human
-decision ask, and a required-depth matrix; D29–D31 in [`docs/decisions.md`](../../../docs/decisions.md).
+decision ask, and a required-depth matrix; D29–D31 in [`docs/decisions.md`](../../../../docs/decisions.md).
 This snapshot predates them; the open questions below are kept as the record.
 
 ## 0. Verdict in one page
@@ -178,7 +178,7 @@ surface and without making the cockpit write anything.
 ## 6. Surface assignment — use the native surface for each job
 
 > Decided 2026-10-23: both the compact sidebar and the full `conversation.view`
-> tab are in v2 ([decision experience](../../_archive/issues/2026-10-23-decision-experience.md)).
+> tab are in v2 ([decision experience](../../issues/2026-10-23-decision-experience.md)).
 > The trade-off below is kept as the pre-decision
 > reasoning; "defer" for the view tab no longer applies.
 
@@ -255,7 +255,7 @@ Plus a fixed header: `run_type`, process level, `reversibility`, `input`,
 
 > Decided 2026-10-23: `assessment/DECISION.json` + a `bsim brief --write`
 > managed region; projection and gates read the JSON
-> ([contract](../../_archive/issues/2026-10-23-decision-brief-contract.md)). Option A
+> ([contract](../../issues/2026-10-23-decision-brief-contract.md)). Option A
 > below is the decision, with the renderer writing a marked region into both
 > documents.
 
@@ -391,7 +391,7 @@ Concrete v1 defects to fix in C2 (all observed):
 ## 10. Learning and preference: input, not telemetry
 
 > Decided 2026-10-23: no cross-run preference in v2
-> ([parent §7](../../_archive/issues/2026-10-23-cockpit-v2-decision-surface.md)); T-010 is the
+> ([parent §7](../../issues/2026-10-23-cockpit-v2-decision-surface.md)); T-010 is the
 > re-open condition. The three carriers below remain the design after that.
 
 The issue defers `decision-journal` and treats preference as out of scope. But
@@ -446,7 +446,7 @@ the teacher.
 ## 12. Decomposition — add a zero-change prototype
 
 > Decided 2026-10-23: C0 stays; C1 and C2 keep the two-change map, and C2
-> includes both surfaces ([parent §9](../../_archive/issues/2026-10-23-cockpit-v2-decision-surface.md)).
+> includes both surfaces ([parent §9](../../issues/2026-10-23-cockpit-v2-decision-surface.md)).
 
 The two-change split is right; the first increment is wrong.
 
@@ -517,18 +517,18 @@ pre-decision snapshot.
 
 ## 16. References
 
-- Issue: [`2026-10-23-cockpit-v2-decision-surface`](../../_archive/issues/2026-10-23-cockpit-v2-decision-surface.md)
-- Projection: [`src/cockpit/projection.mjs`](../../../packages/bizsim-pack/src/cockpit/projection.mjs)
-- Client: [`src/client/client.js`](../../../packages/bizsim-pack/src/client/client.js)
-- Design: [`docs/design/40-cockpit.md`](../../../docs/design/40-cockpit.md)
+- Issue: [`2026-10-23-cockpit-v2-decision-surface`](../../issues/2026-10-23-cockpit-v2-decision-surface.md)
+- Projection: [`src/cockpit/projection.mjs`](../../../../packages/bizsim-pack/src/cockpit/projection.mjs)
+- Client: [`src/client/client.js`](../../../../packages/bizsim-pack/src/client/client.js)
+- Design: [`docs/design/40-cockpit.md`](../../../../docs/design/40-cockpit.md)
 - Golden artifact: `runs/sample-1/deliverables/FINAL.md` (local run data)
 - Thin fixture: `runs/sample-3` (local run data)
-- Lead skills: [`synthesize`](../../../packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md),
-  [`deliver`](../../../packages/bizsim-pack/presets/lead/skills/deliver/SKILL.md),
-  [`intake`](../../../packages/bizsim-pack/presets/lead/skills/intake/SKILL.md)
-- Frame: [`GOAL.md`](../../../packages/bizsim-pack/workspace/templates/run/frame/GOAL.md)
-- DSH view tab: [`ui-conversation` slots](../../../vendor/dsh/packages/client/ui-conversation/src/client/contract/slots.ts),
-  [`ui-trajectory` registration](../../../vendor/dsh/packages/client/ui-trajectory/src/client/index.ts)
-- DSH sidebar: [`ui-sidebar-right`](../../../vendor/dsh/packages/client/ui-sidebar-right/README.md)
-- Decisions: D20 (flat runs), D28 (cockpit transport) in [`docs/decisions.md`](../../../docs/decisions.md)
+- Lead skills: [`synthesize`](../../../../packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md),
+  [`deliver`](../../../../packages/bizsim-pack/presets/lead/skills/deliver/SKILL.md),
+  [`intake`](../../../../packages/bizsim-pack/presets/lead/skills/intake/SKILL.md)
+- Frame: [`GOAL.md`](../../../../packages/bizsim-pack/workspace/templates/run/frame/GOAL.md)
+- DSH view tab: [`ui-conversation` slots](../../../../vendor/dsh/packages/client/ui-conversation/src/client/contract/slots.ts),
+  [`ui-trajectory` registration](../../../../vendor/dsh/packages/client/ui-trajectory/src/client/index.ts)
+- DSH sidebar: [`ui-sidebar-right`](../../../../vendor/dsh/packages/client/ui-sidebar-right/README.md)
+- Decisions: D20 (flat runs), D28 (cockpit transport) in [`docs/decisions.md`](../../../../docs/decisions.md)
 - Evidence: [`2026-10-23-cockpit-v1`](../evidence/2026-10-23-cockpit-v1/README.md)

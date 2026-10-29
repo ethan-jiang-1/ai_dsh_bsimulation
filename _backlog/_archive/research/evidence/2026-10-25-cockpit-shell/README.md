@@ -9,7 +9,7 @@ intent: Live before/after evidence that one CockpitShell makes the Brief and Cas
 # Cockpit shell live check — 2026-10-25
 
 Evidence for
-[BUG-001](../../../_archive/bugs/2026-10-24-cockpit-tab-body-loses-content.md), a
+[BUG-001](../../../bugs/2026-10-24-cockpit-tab-body-loses-content.md), a
 0-change implementation fix in `packages/bizsim-pack/src/client/client.js`. No
 vendor edit, no spec delta.
 

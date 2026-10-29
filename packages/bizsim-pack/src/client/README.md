@@ -25,7 +25,7 @@ centered. The host `.tabBody` only clips (`overflow:hidden`); it never scrolls a
 tab body, so a plain block child loses everything below the fold. Every body
 branch — loading, error, legacy, not ready, and the loaded surface — goes
 through the shell. Live evidence:
-[BUG-001](../../../../_backlog/research/evidence/2026-10-25-cockpit-shell/README.md).
+[BUG-001](../../../../_backlog/_archive/research/evidence/2026-10-25-cockpit-shell/README.md).
 
 Tests: `tests/lib/cockpit.test.mjs` (projection/route),
 `tests/lib/cockpit-cases.test.mjs` (cases route),

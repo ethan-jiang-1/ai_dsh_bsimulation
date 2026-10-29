@@ -90,7 +90,7 @@ Five independent faces. **A green face never compensates for a red one. A keyles
   `bsim setup` (legacy record auto-detected as dedicated) restores `lead`/`zh`,
   after which a page turn completes. The final 0.1.5 artifact keeps the same
   legacy setup detection. The old case remains read-only on mismatch.
-- **Evidence**: [npm DSH page turns](../_backlog/research/evidence/2026-10-27-npm-dsh-page-turns.md);
+- **Evidence**: [npm DSH page turns](../_backlog/_archive/research/evidence/2026-10-27-npm-dsh-page-turns.md);
   screenshots and session logs are local under `runtime/`, not tracked.
 
 ## Four inequalities
@@ -137,7 +137,7 @@ session used four explicitly **simulated-operator** decisions, not a human
 review. FINAL was presented in that session, `bsim publish` PASSed, and the
 trace gate PASSed after `turn/end`. The case is local under
 `runs/l4-lead-20261028`; the evidence note records the boundary and commands:
-[2026-10-28 L4 clean single-session observation](../_backlog/research/evidence/2026-10-28-l4-clean-single-session.md).
+[2026-10-28 L4 clean single-session observation](../_backlog/_archive/research/evidence/2026-10-28-l4-clean-single-session.md).
 
 ## See also
 

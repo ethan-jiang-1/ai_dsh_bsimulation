@@ -51,7 +51,7 @@ and lands the carried ask-options behavior.
   `tests/contracts/cockpit-client.test.mjs`,
   `tests/contracts/cockpit-shell.test.mjs` (unchanged guard),
   `docs/design/40-cockpit.md`, `docs/design/45-cockpit-copy.md`, and live
-  evidence under `_backlog/research/evidence/2026-10-25-cockpit-surface/`.
+  evidence under `_backlog/_archive/research/evidence/2026-10-25-cockpit-surface/`.
 - Compatibility: no run-bundle, state, or route change; the one store, the 2s
   poll, the no-root-scan contract, and the read-only boundary are unchanged; the
   BUG-001 shell contract still pins `height/overflow/inset`.

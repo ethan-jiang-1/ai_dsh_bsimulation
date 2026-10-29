@@ -21,7 +21,7 @@
 
 ## 4. 验证与走查
 
-- [x] 4.1a 单 turn 真实 Lead turn 抽查 5 行模板（2026-10-28，证据 `_backlog/research/evidence/2026-10-28-executive-ux-live/README.md`）
+- [x] 4.1a 单 turn 真实 Lead turn 抽查 5 行模板（2026-10-28，证据 `_backlog/_archive/research/evidence/2026-10-28-executive-ux-live/README.md`）
 - [x] 4.1b 完整 H0–H2 的三张卡走查移交 issue 后置人工验收（本 change 不声称已执行）
 - [x] 4.2 跑 `pnpm test`（674 pass）、`pnpm verify`（13 gates PASS）、`pnpm openspec:check`（PASS）
 - [x] 4.3 更新 Delivery Record（只写实际跑过的）

@@ -9,7 +9,7 @@ projection then mirrors the hollow artifact: a cockpit built first would make
 the hollow brief prettier, not decidable.
 
 C0
-([brief prototype and transcripts](../../../../_backlog/research/reviews/2026-10-23-cockpit-c0-brief-prototype.md))
+([brief prototype and transcripts](../../../../_backlog/_archive/research/reviews/2026-10-23-cockpit-c0-brief-prototype.md))
 hand-wrote the five-block brief from `runs/sample-1` and cold-read it with two
 independent readers: both scored 6/6 and chose the recorded call. The failures
 were precision — units, scales, derived counts, provenance, codes — and every

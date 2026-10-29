@@ -6,7 +6,7 @@
 
 同时，对话里的阶段汇报没有固定结构：有时是一段过程叙述，有时是工具调用后的空白，有时把内部阶段号和 gate 名直接抛给用户。管理者无法在 30 秒内判断"走到哪、结论是什么、需要我做什么"。
 
-触发来自 [issue 2026-10-28-executive-ux](../../../../_backlog/issues/2026-10-28-executive-ux.md) 与 [方案第 2、5.4、5.5、7 节](../../../../_backlog/research/2026-10-28-executive-ux.md)。本 change 只改"人读到的文字与对话形态"，不改界面渲染（C2）与一页纸导出（C3）。
+触发来自 [issue 2026-10-28-executive-ux](../../../../_backlog/issues/2026-10-28-executive-ux.md) 与 [方案第 2、5.4、5.5、7 节](../../../../_backlog/_archive/research/2026-10-28-executive-ux.md)。本 change 只改"人读到的文字与对话形态"，不改界面渲染（C2）与一页纸导出（C3）。
 
 ## What Changes
 

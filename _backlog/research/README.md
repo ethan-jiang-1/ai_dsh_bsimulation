@@ -28,28 +28,16 @@ decision lives in a change `design.md` or `docs/decisions.md`.
 
 ## Active evidence
 
-- [Cockpit v1 evidence](evidence/2026-10-23-cockpit-v1/README.md) — consumer: [Cockpit v2 issue](../_archive/issues/2026-10-23-cockpit-v2-decision-surface.md).
-- [Cockpit shell live check](evidence/2026-10-25-cockpit-shell/README.md) — consumer: [BUG-001](../_archive/bugs/2026-10-24-cockpit-tab-body-loses-content.md).
-- [Cases tab title live check](evidence/2026-10-25-cases-tab-title/README.md) — consumer: [BUG-002](../_archive/bugs/2026-10-24-cockpit-cases-title-not-localized.md).
-- [Cockpit surface live check](evidence/2026-10-25-cockpit-surface/README.md) — consumer: [cockpit-surface issue](../_archive/issues/2026-10-24-cockpit-surface-visual-system.md).
-- [Run provenance live check](evidence/2026-10-25-cockpit-process/README.md) — consumer: [cockpit-process-view](../_archive/issues/2026-10-24-cockpit-process-view.md).
-- [npm DSH page/model turns](evidence/2026-10-27-npm-dsh-page-turns.md) — consumer: [evaluation](../../docs/evaluation.md) and the README status.
-- [L4 clean single-session observation](evidence/2026-10-28-l4-clean-single-session.md) — consumer: [evaluation](../../docs/evaluation.md) and the README status.
-- [Executive UX live checks](evidence/2026-10-28-executive-ux-live/README.md) — consumer: [executive-ux issue](../issues/2026-10-28-executive-ux.md).
+None. Completed observations live under [`_backlog/_archive/research/evidence/`](../_archive/research/evidence/); their historical consumers link there directly.
 
 ## Active reviews
 
-- [Cockpit v2 decision-surface review](reviews/2026-10-23-cockpit-v2-decision-surface-review.md)
-  — consumer: [Cockpit v2 issue](../_archive/issues/2026-10-23-cockpit-v2-decision-surface.md).
-- [C0 decision brief prototype](reviews/2026-10-23-cockpit-c0-brief-prototype.md)
-  — consumer: [Cockpit v2 issue](../_archive/issues/2026-10-23-cockpit-v2-decision-surface.md).
+None.
 
 ## Active design notes
 
-- [Executive UX — from engineering console to decision table](2026-10-28-executive-ux.md)
-  — consumer: review; expected to become three OpenSpec changes
-  (`executive-language`, `executive-cockpit`, `decision-pack`). Not authority;
-  no behavior change until a change lands.
+- [BizSim product positioning and intake](2026-10-29-bizsim-product-positioning.md)
+  — consumer: [positioning/intake issue](../issues/2026-10-29-bizsim-positioning-intake.md); product decision and implementation scope remain open.
 
 ## Active programs
 
@@ -58,14 +46,15 @@ issues + cockpit) are `已结` and landed through archived OpenSpec changes.
 
 ## Archived
 
-Landed evidence (L1/L2/BP/G7/G8/HITL) and the 2026-10-22 fresh-agent review have
-moved to [`_backlog/_archive/research/`](../_archive/research/). The
-2026-10-27 six-dimension cleanup sweep and the 2026-10-28 second sweep moved
+Landed evidence (L1/L2/BP/G7/G8/HITL), the cockpit implementation reviews and
+observations, the run-bundle and case-lifecycle design notes, and the completed
+executive UX design have moved to [`_backlog/_archive/research/`](../_archive/research/).
+The 2026-10-27 six-dimension cleanup sweep and the 2026-10-28 second sweep moved
 there after their landing work closed; the second sweep reached all six A−. The
 [BizSim-on-DSH gap program](../_archive/research/programs/bizsim-harness-gap/README.md)
 moved there with its landing record and closed issue cards. The archive is
-history; do not read it before the current contracts. `docs/evaluation.md` and
-`docs/decisions.md` keep direct links to the specific evidence they cite.
+history; do not read it before the current contracts. Current status/evaluation
+pages keep direct links only to evidence that still has an active consumer.
 
 ## See also
 

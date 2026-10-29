@@ -78,7 +78,7 @@ non-run row or 404.
   `scrollbar-gutter:stable`). The host `.tabBody` clips and never scrolls, so
   the shell owns containment; a body branch that bypasses it is clipped again.
   Live evidence:
-  [BUG-001 shell check](../../_backlog/research/evidence/2026-10-25-cockpit-shell/README.md).
+  [BUG-001 shell check](../../_backlog/_archive/research/evidence/2026-10-25-cockpit-shell/README.md).
 - **Visual system**: one token-only `bizsim-` stylesheet injected by
   `apply(ctx)` (no hex, no build step). The Brief is a document: header (mark,
   title, level, readiness `Tag`, relative time), a filled hero (recommendation

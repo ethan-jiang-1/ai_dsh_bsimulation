@@ -3,7 +3,7 @@
 ## Why
 
 A real page turn on 2026-10-28 (evidence
-`_backlog/research/evidence/2026-10-28-live-single-turn.md`) recorded
+`_backlog/_archive/research/evidence/2026-10-28-live-single-turn.md`) recorded
 `agentPreset: "standard"` in the session header and
 `agent-preset/selected: "lead"` at seq 4. The system prompt was the BizSim Lead
 persona and the tool face was the Lead set. Our summary read only the header, so

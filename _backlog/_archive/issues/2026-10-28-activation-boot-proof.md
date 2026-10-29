@@ -16,7 +16,7 @@ FAQ 24 §07 的 T2 要求"组合/激活"有可重复证明：patch 被装载、�
   `--dump-config-schema`，不 boot。
 - 实测 `dsh --dump-config-schema` 需要 `--profile`，所以它只能放在已经有
   profile 的 `profile-smoke` 里，不能当纯 keyless 单测。
-- 真 boot 只在 L4 手工探针里发生过（`_backlog/research/evidence/`），不是 gate。
+- 真 boot 只在 L4 手工探针里发生过（`_backlog/_archive/research/evidence/`），不是 gate。
 - 没有 disposer/HMR 卸载残留检查。
 
 ## 未决问题

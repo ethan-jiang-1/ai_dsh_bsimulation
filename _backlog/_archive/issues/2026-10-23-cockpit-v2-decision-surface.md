@@ -75,7 +75,7 @@ v1 cockpit: pending HITL (local screenshot, not committed)
 v1 cockpit: FINAL exists (local screenshot, not committed)
 
 These screenshots are kept under
-[`_backlog/research/evidence/2026-10-23-cockpit-v1/`](../research/evidence/2026-10-23-cockpit-v1/README.md).
+[`_backlog/_archive/research/evidence/2026-10-23-cockpit-v1/`](../research/evidence/2026-10-23-cockpit-v1/README.md).
 
 What the projection currently returns: `run_id`, `run_path`, `run_type`,
 `phase`, `status`, `iteration`, `schema_version`, Basis total/gaps/critical,
