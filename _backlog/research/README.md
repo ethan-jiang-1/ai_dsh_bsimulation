@@ -37,12 +37,17 @@ None.
 ## Active design notes
 
 - [BizSim product positioning and intake](2026-10-29-bizsim-product-positioning.md)
-  — consumer: [positioning/intake issue](../issues/2026-10-29-bizsim-positioning-intake.md); product decision and implementation scope remain open.
+  — preliminary note; superseded as the canonical product journey by the active
+  [program](programs/2026-10-29-bizsim-product-journey/README.md).
 
 ## Active programs
 
-None. The BizSim-on-DSH gap program closed on 2026-10-23; its 12 cards (11 gap
-issues + cockpit) are `已结` and landed through archived OpenSpec changes.
+- [BizSim product definition and decision journey](programs/2026-10-29-bizsim-product-journey/README.md)
+  — canonical research for the three related issue cards; product decisions and
+  change decomposition remain open.
+
+The BizSim-on-DSH gap program closed on 2026-10-23; its 12 cards (11 gap issues
++ cockpit) are `已结` and landed through archived OpenSpec changes.
 
 ## Archived
 

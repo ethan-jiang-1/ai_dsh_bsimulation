@@ -3,7 +3,8 @@
 - date: 2026-10-29
 - status: research complete; recommendation captured; no implementation
 - owner: product / intake / cockpit
-- consumers: product decision, `bizsim-positioning-intake` candidate issue
+- consumers: unified product journey program and `2026-10-29-bizsim-product-journey` issue
+- superseded_by: `../programs/2026-10-29-bizsim-product-journey/README.md`
 - evidence: repository contracts and source inspection; no live UI or test run collected in this research
 
 ---

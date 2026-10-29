@@ -1,5 +1,7 @@
 # Issue: 新建推演入口 — 新问题必须新建 case，而不是在旧 case 里开新会话
 
+> 统一产品旅程研究：[`2026-10-29-bizsim-product-journey`](../research/programs/2026-10-29-bizsim-product-journey/README.md)。本卡继续承载现有 case-entry change；其 question persistence、session link、root/race 边界必须与统一研究对齐，禁止平行定义。
+
 > 立卡: 2026-10-29 | 状态: 已完备 | 类型: Feature
 
 ## 问题与期望结果

@@ -1,5 +1,7 @@
 # Issue: 管理者 UX — 从工程控制台到决策台
 
+> 统一产品旅程研究：[`2026-10-29-bizsim-product-journey`](../research/programs/2026-10-29-bizsim-product-journey/README.md)。本卡保留已落地 changes 与未完成真人验收的历史记录；后续 manager surfaces 以统一研究为准。
+
 > 立卡: 2026-10-28 | 状态: 已完备 | 类型: Feature
 
 ## 问题与期望结果

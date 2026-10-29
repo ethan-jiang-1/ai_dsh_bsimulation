@@ -1,5 +1,7 @@
 # Issue: BizSim 产品定位与输入准入 — 先把一个决策问题说清楚
 
+> 统一研究入口：[`2026-10-29-bizsim-product-journey`](../research/programs/2026-10-29-bizsim-product-journey/README.md)。本卡的初步定位与准入分析已并入统一主卡，保持为历史候选，不单独开 implementation change。
+
 > 立卡: 2026-10-29 | 状态: 推敲中 | 类型: Feature
 
 ## 问题与期望结果
