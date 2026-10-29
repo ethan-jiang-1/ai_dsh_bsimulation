@@ -12,28 +12,27 @@
 
 期望：一个动作完成“新问题 → 新建 case 目录 → `bsim init` → 注册 workspace → 打开 Lead 会话”。右侧栏随后显示这个新 case 的空态（`not_ready`），而不是上一个 case 的记录。继续案件则走“打开已有案件”，并明确标注“已有记录”。
 
-## 当前情况
+## 原 change 已实现的范围
 
-- `src/cockpit/routes.mjs` 只有只读路由；没有创建 case 的 host 写入口。
-- `bsim init` 需要 `--bp <path> --type <...>`，不能凭空立项。
-- 客户端有 `workspaces.create({ path })`（注册已存在目录）、`sessions.create({ workspaceId, agentPreset })`、`uiWorkspace.openSession`；没有“建目录 + init”的能力。
-- Cases 页只有“打开”，没有“新建”。
-- 右侧栏在会话未开始时无法区分“已有记录”和“本次产出”。
+`new-simulation-entry` 已新增 Host `POST /bizsim/cases/new` 和 Start/Cases 创建入口；表单收 question、BP、slug、run type，成功后注册 workspace、创建并打开 Lead session。原 change 的 keyless tests 和 live E2E 记录见 `openspec/changes/new-simulation-entry/tasks.md`。本卡不再把以上行为写成“尚未存在”。
 
-## 未决问题（记录假设）
+这张 issue 继续记录唯一 case-entry owner 和尚未闭合的入口完整性；它不拥有与 `new-simulation-entry` 并行的第二条创建路由。产品定位、输入政策、拒绝/引导、manager journey 及跨能力验收由 `2026-10-29-bizsim-product-journey` 主 issue 统一管理。
 
-1. BP 输入方式：**浏览器读文件内容或粘贴文本，POST 给 host 写入 `input/BP.md`**；不要求用户提供服务器绝对路径。
-2. case 根目录：沿用 `BSIM_CASES` / setup 记录的 `casesRoot`；未配置时拒绝创建并提示 `bsim setup`，不回退到任意目录。
-3. slug：用户可填，缺省由问题或时间生成；只允许 `[a-z0-9-]`，冲突则拒绝，不覆盖。
-4. 先立项后补 BP：**不做**。`bsim init` 需要 BP，避免出现“空 case”。
+## 当前未闭合的 case-entry 缺口
+
+- 表单收集的 question 尚未由 `createCase()` 传入 `initRun()`；新 RUN 仍显示 `TBD in H0.`。P-06 已确定目标为单一 `RUN.md## Decision question` 保存 proposed question，再由 H0 确认/原位修订；H0 pending 必须由 `frame_run` 决策派生。此行为未实现，需与主 issue 的 run-protocol change scope 对齐。
+- New Simulation 暴露 `quick_review|stress_test|decision_review` 运行类型；统一研究正在 review 是否让首屏默认 Decision Review，并将执行深度降级为 advanced。首版入口政策由主 issue 拥有，不由本卡重复定义。
+- Host 与 Client 已串起 case/workspace/Lead session，但当前 create/open path 没有显式 `bsim session <case> --id <session>` link 的证据；trace/publish 链接闭环需补验。
+- `createCase()` 有目标目录检查和失败清理；同 slug 并发/cleanup 所有权仍需审计，不能假定败者清理不会删除胜者创建的目录。
+- 当前 change 的验收记录证明 form→case→workspace/session 与新 case not_ready；它不证明 question 已写入 RUN、H0-derived status 或 case/session trace link。
+- OpenSpec task 4.3（归档 requirement/spec-trace）仍未完成；当前 change 仍 active，不能把已实现的 route 等同于 active change 已归档。
 
 ## 下一步
 
-1. 立 `new-simulation-entry` change。
-2. host：`POST /bizsim/cases/new`，校验根目录、slug、BP 大小，写 BP，调用 `bsim init`，返回 `{ casePath, runId }`；失败不留半成品。
-3. 客户端：Start 页与 Cases 页“新建推演”入口；表单（问题、BP 文本/文件、评审类型）；成功后 `workspaces.create` + `sessions.create` + `openSession`。
-4. 右侧栏：会话未开始时标注“案件已有记录，本次会话尚未开始”；新 case 显示 `not_ready` 空态。
-5. live E2E：新建 → 右侧栏是新 case → 旧 case 不受影响。
+1. 与 BizSim product-journey 主 issue 对齐 P0：question persistence/H0-derived status、same-slug race、session link、root guard。
+2. 在该 owner 下决定 `new-simulation-entry` 的 reconciliation：更新现有 active change，或由主 issue 提出一个明确 carried/adjacent change；不并行重定义 Host create route。
+3. 仅在需求/验收稳定后关闭或归档本卡，并保留原 change Delivery Record 和 live E2E 证据。
+
 
 ## 方案与取舍
 
@@ -51,14 +50,23 @@
 - 已有 case 不被覆盖；slug 冲突、缺 BP、根目录未配置时拒绝且不留半成品。
 - keyless 测试覆盖 host 创建与拒绝路径；live E2E 覆盖入口到会话。
 
+### 未被原 change 验收证明
+
+- `RUN.md## Decision question` 是否保存表单 question，并在 frame_run 未确认时显示 pending。
+- 同 slug 并发失败方是否绝不删除成功方创建的 case。
+- `state.json#session_id` 是否链接刚创建的 Lead session，并让 trace/publish 证明该 session 驱动 case。
+
+这些跨入 run-protocol/state/trace 的剩余验收由统一 product journey issue 组织；case-create route 仍由本 change 拥有。
+
 ## Change map
 
 - change_count: 1
 - changes: new-simulation-entry
 - why_this_many: 一个入口、一条 host 写路径、一个客户端表单，属于同一可观察行为；拆开会让“创建”与“打开”各自半套。
-- not_split_because: 不按 host/客户端/文案拆；验收是一条完整路径。
+- not_split_because: 不按 host/客户端/文案拆；初始验收是一条完整路径。后续新增 question/status/session/race 要求先回统一 product-journey issue 协调，不由此卡平行开路由 change。
 - landing_order: new-simulation-entry
 
 ## 落地关联
 
-- change: none (proposal not yet created)
+- change: `new-simulation-entry` (proposal/tasks and live evidence recorded; active change still has task 4.3 open)
+- follow-up: none opened; P0 residuals are listed above and carried for product/change-boundary review by `2026-10-29-bizsim-product-journey`.

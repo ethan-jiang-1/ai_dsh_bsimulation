@@ -5,9 +5,10 @@
 ## 已确认的用户策略
 
 - **任务：Decision Review。** 用已有业务材料评审一个具体经营选择；即使没有备选，也允许单方案评审，并明确“未进行候选比较”。
-- **候选草拟须授权。** Lead 只有在 H0 得到用户明确授权后才能起草。授权后的内容仍是草案；必须在人确认后、进入候选比较前成为有效比较对象。H0 授权和之后的候选确认是两个不同意图。
-- **比较上限：** 每案最多 3 个经用户确认的候选，baseline/no-action 另计；超出时由用户选择子集或另开/分批处理，不能静默截断。
-- **关键缺口：** 关键证据缺失时不允许无条件 `go`。只有可核验的前置条件能阻断未满足前的行动时才可 `conditional_go`；否则 `insufficient_evidence`。未经条件核验，不应把条件推荐当作可执行/已采纳。
+- **候选草拟与授权记录：** Lead 仅在 H0 收到用户明确授权后才起草。授权与 H0 frame 同一个 Ask answer 完成，授权本身留下可审计字段；不新增独立授权 Ask。授权草案仍不等于已确认 comparison set。
+- **候选比较与验证：** H1 checkpoint 确认完整 comparison set（最多 3 个用户候选，baseline/no-action 另计），按同一 criteria/scenarios 并排比较；随后每个已确认候选逐一 PEV-C。H1 是否以一张 composite Ask 同时记录 `review_route` 与 set，另见 P-19；PEV-C 结果不替代 H2 人的采纳决定。
+- **单方案结果：** 无候选 `finalize` 的 H2 支持 `adopt|revise|alternative|reject`，由 CLI、gates 和 FINAL 保持一致。
+- **关键缺口：** 不允许无条件 `go`。只有可核验 guard 未满足前能阻断 BizSim 内部 adoption/progression 时才 `conditional_go`；否则 `insufficient_evidence`。BizSim 不承诺阻止外部签约/付款等执行。
 - **问题字段：** 建案时把 question 写入唯一的 `RUN.md## Decision question`；Cases/CURRENT 显示待 H0；H0 原位确认/修订同一字段；不建 `REQUEST.json`。
 
 这些是用户策略决定；它们尚未全部被 BizSim 的当前 schema、ledger、projection、CLI gate 或 Host 路由实现。
@@ -24,6 +25,9 @@
 
 ## 当前实现断点（静态源码/规范核对）
 
+用户已对 P-07/08/09/10/12/15/16 作出选择，见 decision register。剩余 P-11、P-13、P-14、P-17 至 P-21 是协议映射、数据生命周期、跨 issue change scope 与 live surface 的未决项，不应重问已经确认的候选和 guard 产品策略。
+
+
 ### Question persistence / status
 
 用户已确认单一 `RUN.md## Decision question` 字段。当前 New Simulation 的 question 没有传入 `initRun()`，RUN 仍由 `initRun()` 写成 `TBD in H0.`。`readQuestion()`、`bsim list` 和 CURRENT 以 question 是否空白/placeholder 判断 pending；当前 normative spec 也把非空 question 当正式问题。目标要求变更 `createCase/initRun` 持久化、question status 派生、Cases/CURRENT/list 与 frame gate；H0 缺少 `frame_run confirm` 时不得推进。不新增 `REQUEST.json`。
@@ -34,17 +38,17 @@
 
 ### Candidate route / comparison set
 
-normative spec/ledger 要求 `candidate_selection` 在 `reviewed`，CLI 接受 `select|build_alternatives|revise`；projection 却只在 phase `candidates` 报 pending。candidate skill 在 H1 route 之后才建 candidate PLAN，并没有明确的原生 Ask producer。产品要求候选在进入比较前经人确认，因此必须核定：候选草案何时生成/展示、用户确认发生在哪一个业务 checkpoint、它与 `review_route` 如何映射 ledger rows，以及同一案最多 3 个候选如何比较。当前 `state.active_candidate` 和 PEV-C 只绑定单个 PLAN；单个候选的 PEV-C 不等于对全部已确认候选完成比较或验证。
+normative spec/ledger 要求 `candidate_selection` 在 `reviewed`，CLI 接受 `select|build_alternatives|revise`；projection 却只在 phase `candidates` 报 pending。candidate skill 在 H1 route 之后才建 candidate PLAN，并没有明确的原生 Ask producer。用户已决定：H1 一次确认完整 comparison set，按同一 criteria/scenarios 并排比较，随后逐个 PEV-C。必须核定候选草案何时生成/展示、H1 如何将 `review_route` 和 comparison set 确认映射到 ledger rows，以及每个候选的 PLAN digest/PEV verdict 怎样成组保留。当前 `state.active_candidate` 和 PEV-C 只绑定单个 PLAN；单个 active lane 不足以实现逐一验证。
 
 不应假设再加一张 `candidate_selection` Ask 卡即可解决：这可能变成 H1 checkpoint 中途追问，违反“一个 checkpoint 一张 card”。候选子流程的真实 root Lead 负责 Ask；不能让 child agent 问用户，也不能以 `--owner operator` 假称人已确认。
 
 ### H1/H2 and no-candidate disposition
 
-通用 `run-protocol` 条文要求 H0/H1/H2 分别一张 Ask card；OPERATIONS/synthesize/deliver 又规定无候选 `finalize` 时 H1/H2 合并一张卡，COMMUNICATION 仍保留分开的 H1 与 H2 模板。与此同时，无 active candidate 的 `decision_review` ledger 当前只允许 H1=`finalize` + H2=`adopt`；`revise|alternative|reject` 会被 CLI 拒绝，尽管 deliver skill/FINAL enum 显示支持四种结果。单方案任务若不能合法记录拒绝或修订，就没有完整闭环。必须在写 UI/prompt 前统一 spec、skill、ledger gate、projection 和测试。
+通用 `run-protocol` 条文要求 H0/H1/H2 各一张 Ask card；OPERATIONS/synthesize/deliver 又规定无候选 `finalize` 时 H1/H2 合并一张卡，COMMUNICATION 仍保留分开的模板。用户已决定 no-candidate H2 也支持 `adopt|revise|alternative|reject`，但当前无 active candidate 的 CLI 仅接受 `finalize + adopt`。必须在改 UI/prompt 前统一 spec、skill、ledger gate、projection/card mapping 与测试，使一次对应用户 answer 能正确记下 H1/H2 需要的 ledger rows。
 
 ### Conditional guard enforcement
 
-目前 brief schema/readiness 检查 recommendation enum 与普通条件字段，不验证 critical-gap → recommendation 的绑定、条件可核验性、owner、核验时点、验证证据或“未满足前不得行动”的执行阻断；H2 adoption gate 也不验证条件是否已满足。`conditional_go` 不能只靠文案成为安全闸。future change 要定义结构化字段、readiness/final/decision gate 和失败场景；还要区分 BizSim 内部记录与真实业务系统是否被阻止执行。
+目前 brief schema/readiness 检查 recommendation enum 与普通条件字段，不验证 critical-gap → recommendation 绑定、条件可核验性、owner、核验时点/证据或条件未满足状态；H2 adoption gate 也不验证。本产品决策已明确范围：未来 gate 必须在 BizSim 内部、guard 满足前阻止 adoption/progression；不承诺拦截外部业务系统或人员执行。change 需定义结构化字段、readiness/final/decision gate 和反例测试，确保不是只有 prompt 文案。
 
 ### Case creation/evidence
 
@@ -52,22 +56,25 @@ normative spec/ledger 要求 `candidate_selection` 在 `reviewed`，CLI 接受 `
 
 ## Delivery Plan（供 Review，先不执行）
 
-1. **产品/协议 Review：** 先确认本页策略、candidate authorization carrier、candidate set confirmation timing、H1/H2 卡数、no-candidate H2 outcomes、conditional guard schema/enforcement。将每个 confirmed policy 和 runtime gap 分开记录。
-2. **Reconcile issue/change ownership：** `new-simulation-entry` 继续 owns case create route；统一主 issue owns intake/manager journey 和 cross-capability acceptance；executive-ux 保留其历史 changes 与真人验收缺口。只有 capability/landing/review boundary 确认后才定 0/1/N OpenSpec changes。
-3. **P0 data integrity：** question 单字段持久化与 H0-derived pending；禁止未确认推进；same-slug/root failure 不破坏既有成功 case；case-session link 可被 trace/publish 验证；提供 Workspace 注册失败恢复。
-4. **P1 intake：** 统一 Decision Review 定位、输入/输出/非目标、文本格式/大小/敏感性/保存删除提示；机械预检、软缺口和用户确认收窄；不让 slug/run type/执行深度成为首要任务。
-5. **P2 decision protocol：** 按用户拍板的候选授权/比较/H1/H2 与 guard 策略，更新 schema/ledger/gate/skill/prompt/projection/locale/tests，确保 Ask answer 是唯一业务写入路径。
-6. **P3 manager surfaces：** 同一 projection 的 Brief/Process/Decision；标出“未比较候选”、critical gaps、guard/verification/owner/next action；FINAL、present、publish 语义一致。
-7. **验证：** 静态 gates + keyless scenario matrix；至少 5 位目标用户做首屏 30 秒复述；至少 8 个输入场景 live；一条真实 BP、真实 H0/H1/H2 到 FINAL/present/publish；1280/390、light/dark。Operator L4 不代替真人决定。
+1. **产品/协议 Review：** 已确认 P-07/08/09/10/12/15/16；先决定 remaining P-11、P-13、P-14、P-17 至 P-21。将 policy 和 runtime gap 分开记录。
+2. **Reconcile issue/change ownership：** `new-simulation-entry` 保留现有 case-create route owner；统一主 issue owns intake/manager journey 与 cross-capability acceptance；executive-ux 保留已交付 changes 与真人验收缺口。能力/landing/review boundary 核准后再定 0/1/N OpenSpec changes。
+3. **P0 data integrity：** question 单字段持久化与 H0-derived pending；禁止未确认推进；same-slug/root failure 不破坏既有成功 case；case-session link 可由 trace/publish 验证；Workspace 注册失败提供恢复。
+4. **P1 intake：** Decision Review 定位、输入/输出/非目标、UTF-8 可读文本/Markdown、≤1 MiB、保存/删除/敏感信息提示；机械预检、软缺口、混合请求用户收窄；首屏不让用户先选 run type。
+5. **P2 decision protocol：** 一个 H0 answer 保存可审计候选授权；H1 answer 确认完整 comparison set；同标准全组对照；每个候选逐一绑定 PLAN digest 和 PEV-C；单方案 H2 四态；critical guard gate；更新 schema/ledger/gate/skill/prompt/projection/UI/tests。
+6. **P3 manager surfaces：** 单一只读 projection 的 Brief/Process/Decision；显示“未比较候选”、critical gaps、guard/verification/owner/next action；FINAL、present、publish 语义一致。
+7. **验证：** keyless negative/positive gate matrix；至少 5 位目标用户做首屏 30 秒复述；至少 8 个输入场景 live；一条真实 BP、真实人类 H0/H1/H2 到 FINAL/present/publish；1280/390、light/dark。Operator L4 不代替真人决定。
 
-## 用户 Review 清单
+## 剩余 Review 清单
 
-1. 上面五项已确认的产品策略是否准确？候选草拟只能在用户明确 H0 授权后发生，但 `frame_run` 当前没有 authorization option/field；authorization carrier 是 P-07 的协议决定，不是已实现能力。条件 `conditional_go` 必须“未满足前不行动”，无 guard 就 `insufficient_evidence`。
-2. H0 如何记录候选草拟授权：扩展 `frame_run`/frame 字段，还是同一 H0 Ask 的另一个可审计决策事实？**授权本身必须来自用户明确回答。**
-3. 候选草案何时展示并由人确认，才能严格早于 H1/比较？现有 candidate PLAN 在 H1 route 之后生成，需要重排还是定义不同的“草案/正式 PLAN”？
-4. H1 route 与候选集合确认能否在一张 Ask 里表达并映射成所需 ledger rows？若不能，是否接受新增 checkpoint 并修改 H0/H1/H2 规范？
-5. H1 确认的最多 3 个候选需在统一 criteria/scenarios 下并排比较；比较后是否只选择一个 active candidate 做 PEV-C，还是逐个候选验证？当前 active-candidate/PEV-C 模型一次只绑定一个 PLAN，不能代表所有已确认候选都完成了验证。
-6. 无候选 single-plan H2 是否须支持 `adopt|revise|alternative|reject` 四种 disposition？应修 CLI 约束、改变合同，还是给非-adopt 人类决定明确的合法恢复路径？
-7. P-05 guard 要哪些字段：条件阈值、证据来源/验证方法、owner、deadline、满足状态、阻断哪些动作？BizSim 能否只阻止其自身写入，还是也期待外部 execution integration？
-8. 是否接受把 H0/H1/H2 定义为业务 checkpoint，不保证 Basis authorization/research approval/异常恢复总共只有三次交互？
-9. New Simulation 的附件/保存路径首版边界以及 DSH host shell UI 责任是否同意 review-plan 中的建议？
+P-07、P-08、P-09、P-10、P-12、P-15、P-16 已由用户选择，见 `decision-register.md`。后续讨论只聚焦尚未决定的映射/范围（P-11、P-13、P-14、P-17、P-18、P-19、P-20、P-21），不重开已确认策略：
+
+1. **P-11 question status：** `frame_run revise` 后是否继续显示 pending，直到用户对原位修订后的 question 显式 confirm？legacy run（无 H0 row 但已有非空 RUN question）是迁移为 confirmed，还是显示“status unknown”？
+2. **P-13 Basis authorization：** 是否仍需一张原生 Ask 卡，还是由 root Lead 在当前 Basis digest/材料摘要之后同回合要求明确 approve？超时/pending 必须不产生授权 row。
+3. **P-14 refusal/sensitivity：** 是否认可 scenarios 的支持边界、混合请求先经用户收窄和 secret 声明拒绝策略？哪些 8 个输入场景作为首轮真人试验最小集？
+4. **P-17 change set：** P0 residuals 由更新现有 `new-simulation-entry` change（task 4.3 之后）承载，还是另有一个与 UI entry 独立 review 的 `run-protocol` change？不允许两个 proposal 同时 owns `/bizsim/cases/new`/question persistence。
+5. **P-18 privacy/retention：** case 默认存放、导出/删除、备份/保留时间向用户怎样说明？restricted/secret 材料策略与操作 owner 是谁？
+6. **P-19 no-candidate H1/H2：** 如何令一张业务 answer 合法映射到 `review_route` + 四态 `candidate_disposition` ledger rows，且 timeout/skip 不产生任何 row？
+7. **P-20 repeated candidate PEV：** 每项怎样绑定 PLAN digest/iteration/verdict、由哪个 role 负责修订 failed PLAN、重试上限是多少？prototype 的 revision/new-digest retry 是实验假设，非已批准恢复 policy。PEV fail 不可静默忽略。
+8. **P-21 DSH shell：** 是否接受不隐藏/不重排宿主 Composer、Trajectory、token 的责任声明？需哪些 live surface evidence？
+
+实现前应先写对应 OpenSpec change draft，并让产品 review 确认 capability/landing/review boundary；本页尚不代表获批 change set。

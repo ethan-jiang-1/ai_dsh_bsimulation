@@ -15,23 +15,28 @@ flowchart TD
   F -->|继续| G
   G --> H[目标：写同一 question 到 RUN.md\n状态应由 frame_run 是否存在派生]
   H --> I[注册 DSH workspace\n创建 Lead session 并关联 case]
-  I --> J[Lead H0：回显问题/材料/缺口\n人确认、修订或停止]
+  I --> J[Lead H0：回显问题/材料/缺口\n同一 answer 可含显式候选授权]
   J -->|修订| J
   J -->|确认| K[Basis + 来源 + 情景 + 分工评审]
+  J -->|授权候选| DRAFT[评审前形成 draft\n授权 carrier / 阶段待实现]
+  DRAFT --> K
   K --> L[Brief：一屏判断/依据/风险/下一步]
   K --> M[Process：阶段/异常/评审/验证\n默认第二层]
   K --> N[Decision：完整只读案件]
-  L --> O{H1 路线}
+  L --> O{H1 checkpoint\nroute + set mapping 待核]
   N --> O
   M --> O
-  O -->|finalize，无候选| P[同一张 H1/H2 人类决策卡\n规则待与 normative spec 核齐]
-  O -->|candidates| Q[H1 后形成候选集\n来源与用户确认时点待 review]
-  Q --> R[候选验证 PEV-C]
-  R --> S[独立 H2 人类决定]
+  O -->|finalize，无候选| P[H1/H2 card mapping 待规范 reconciliation]
+  O -->|candidates| Q[H1 answer 确认完整 comparison set]
+  Q --> R[同标准对全组并排比较]
+  R --> V[每个候选逐一 PEV-C\n绑定各自 PLAN digest]
+  V -->|有 fail| W[阻断 H2\nrevision/new digest/retry 假设待 P-20]
+  W --> V
+  V -->|每一项 PEV-C pass| S[H2：人的最终 disposition]
   P --> T[FINAL]
   S --> T
   T --> U[DSH present]
-  U --> V[bsim publish 验证并发布]
+  U --> X[bsim publish 验证并发布]
 ```
 
 图中最重要的体验约束：
@@ -67,8 +72,9 @@ stateDiagram-v2
   SingleRoute --> CombinedCard: finalize 路线
   CombinedCard --> HumanDisposition: 一张卡同时记录路线和 disposition
   CandidateRoute --> CandidateSet: 候选草案先提供；H1 answer 确认 comparison set
-  CandidateSet --> CandidateValidation: 人确认 set 后全组比较；PEV-C target 另选
-  CandidateValidation --> SeparateH2: 选定的 active candidate 过 PEV-C 后独立 H2
+  CandidateSet --> CandidateValidation: 同标准对照全组；各候选逐一 PEV-C
+  CandidateValidation --> CandidateSet: PEV fail block；prototype 假设 revision/new digest/retry，不能直接 H2 或静默移除；P-20
+  CandidateValidation --> SeparateH2: 全组逐项 PEV-C pass 后，人作 disposition
   HumanDisposition --> Final: H2 已记录
   SeparateH2 --> Final: H2 已记录
   Final --> Presented
@@ -78,8 +84,8 @@ stateDiagram-v2
 
 ### 这张状态图有意标出的待定点
 
-- **候选授权与候选选择不是同一件事。** 已确认：Lead 只能在 H0 获得用户明确授权后起草；未确认授权怎样记录进现有 H0 card/decision ledger。候选最多 3 个用户候选，基准另计。之后 `review_route candidates`、`candidate_selection`、candidate PLAN 和 H2 的所有权/阶段仍需对齐 normative spec、ledger、projection 和 skills。
-- **H1/H2 卡数？** `OPERATIONS.md` / synthesize / deliver 说无候选 finalize 时合并为一张卡；`run-protocol` 的通用要求措辞是 H0/H1/H2 每个 checkpoint 一张卡。需以规范和实际 ledger 行为核准，并修正沟通模板，不在本图假装已经解决。
+- **候选授权、比较和验证是不同控制。** 已确认：同一 H0 answer 中用户明确授权且形成可审计事实，之后才能起草；H1 answer 确认完整 comparison set；全组按相同 criteria/scenarios 比较，随后对每项逐一 PEV-C。baseline/no-action 另计，不超过 3 个用户候选。当前授权 carrier、comparison-set schema、repeated active-candidate/PEV-C 绑定与 H1/H2 ledger mapping 尚未实现。
+- **H1/H2 卡数映射仍待核。** 用户已决定 H1 对 candidates 的一个 answer 应同时确认完整 comparison set；no-candidate H2 有四种 outcome。但规范的 one-card-per-checkpoint、OPERATIONS 的 no-candidate H1/H2 合并说法、COMMUNICATION 的分开模板和 CLI 写 row 能力仍不一致。
 - **Basis authorization 是否第四次打扰？** 它有独立 digest-bound ledger row，且需显式 approve；不能把它当成普通技术细节隐藏。研究需确认它是必要控制确认还是产品决策 checkpoint，并按真实 UI 说明，不作“所有人工打扰最多三次”承诺。
 - **关键缺口 recommendation 护栏已确认**：`conditional_go` 必须带可验证前置条件，条件未满足前不得行动；没有可执行条件时 `insufficient_evidence`。当前 validator 只校验 recommendation enum 和部分字段，是否需要新结构/gate 尚未决定。
 
@@ -150,8 +156,8 @@ flowchart LR
 ## 4. 供 review 的核心问题
 
 1. 单方案评审的 H1/H2 合并卡与现有 normative `run-protocol` 一致吗？若不一致，应该改文档还是明确升级 protocol？
-2. candidate route 中，用户在 H0 授权“可起草”，但最终候选集的确认应发生在 H1 的哪一张卡、哪个 ledger row？
-3. `conditional_go` 的可验证前置条件应使用现有 `call.conditions[]` 表达，还是需要独立 decision field？是否必须由 gate 检查可验证 owner/evidence？
+2. 用户已决定 H0/H1 carriers：H0 answer 留可审计授权；H1 answer 确认完整 comparison set。具体 ledger rows/field schema 如何映射，需在 change 设计中展示给用户 review。
+3. P-10 已确认 BizSim 内部硬 gate、外部执行不承诺。剩余技术设计：guard 的 threshold/evidence/owner/deadline/status 字段和逐候选 PEV-C 如何 bound 到该 guard，以及拒绝路径怎样测试。
 4. Basis authorization 是一张可见的单独控制卡、还是在 Basis summary 后由人执行的技术授权？无论哪种都不能静默自动 approve。
 5. DSH shell 的 Composer、right sidebar 和用户可见 token/trajectory 要如何说明/安排，才能让用户知道回到哪里继续，而不承诺插件能隐藏宿主 UI？
 6. 创建失败但 case 已写成/Workspace 注册失败时，哪个恢复动作最清楚？“打开已有案件”是否足够？

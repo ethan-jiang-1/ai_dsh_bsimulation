@@ -177,7 +177,7 @@ H0 必须确认或明确标记：
 
 ## 5. 候选路径政策（用户策略已确认；runtime 未实现完整 enforcement）
 
-候选来源、授权、确认和上限的**产品策略**已由用户确认；不要将它们误认为当前 `candidate_selection`/PEV 单 active-candidate 协议已支持完整候选集合。当前阶段、Ask owner、候选 PLAN 生成与确认时点仍需协议 owner review，详见 [decision register P-07–P-10](decision-register.md)。
+候选授权、comparison-set 确认、上限和逐项 PEV-C 的**产品策略**已由用户确认；不要将它们误认为当前 `candidate_selection`/single active-candidate 协议已支持完整集合。H0/H1 的 card-to-ledger mapping、草案生成/展示时点、每候选 PLAN digest/PEV result 存储与失败恢复还需协议 owner review，详见 [decision register P-19/P-20](decision-register.md)。
 
 ### 5.1 已有候选优先
 
@@ -198,7 +198,7 @@ Agent 不得默默生成 A/B/C 再把其中一个当成推荐。若用户不授�
 
 ### 5.3 首版比较上限（已确认）
 
-**已确认的产品策略：**每次最多比较 3 个用户候选；基准/不行动路径另计。超出时必须请用户选子集或分批处理，不得静默截断。UI 和改写指引要在提交前显示上限。**当前运行协议的 active-candidate/PEV 路径尚未实现一个 3 项 comparison set，也没有 validator 对上限做 enforce；详见 P-08。**
+**已确认的产品策略：**每次最多比较 3 个用户候选；基准/不行动路径另计。超出时必须请用户选子集或分批处理，不得静默截断。UI 和改写指引要在提交前显示上限。**当前运行协议的 active-candidate/PEV 路径尚未实现 3 项 comparison set 或 max-3 gate；逐项 PEV-C 的 PLAN digest/verdict 绑定仍缺方案，见 P-20。**
 
 ## 6. 硬拒绝、软引导、混合请求
 
@@ -312,7 +312,7 @@ Start / Right Sidebar guide
 
 ## 10. 待用户 Review 的协议与实施决策
 
-P-01 到 P-06 的产品策略已确认，不在这里重新询问；但多项尚未落到 schema/gates/CLI/UI。剩余协议、载体和范围决策统一维护在 [decision-register.md P-07–P-18](decision-register.md) 与 [review-plan.md](review-plan.md)，尤其包括：H0 授权记录、候选先确认后比较的 checkpoint、单方案 H2 结果、conditional guard enforcement、question pending 派生、Ask 卡数、Basis authorization、附件生命周期，以及现有 `new-simulation-entry` 的唯一 change owner。
+P-01 至 P-10、P-12、P-15、P-16 的用户策略已确认；它们尚未全部落到 schema/gates/CLI/UI。尚待核的兼容、权限、卡数/ledger mapping、case/change owner、逐项 PEV-C/recovery、privacy 与 DSH host surface 问题分别列于 [decision-register.md P-11、P-13、P-14、P-17–P-21](decision-register.md) 和 [review-plan.md](review-plan.md)。
 
 ## 11. Change decomposition recommendation
 

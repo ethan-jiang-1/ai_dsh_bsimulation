@@ -15,7 +15,8 @@
 
 - 最新 inline script `node --check`：通过。
 - Updated in-memory reducer sequence：关键缺口下无 guard 的 `go` 被拒；无 guard 的 `conditional_go` 被拒；条件标为 verified 前 adopt 被拒；原型核验后单方案 adopt → FINAL → present → publish：通过。
-- Candidate hypothesis path：未经 H0 authorization 的 draft 被拒；授权后 draft → review → 单张 H1 composite answer 确认 2 个候选 → 原型全组对照 → 人选择一个 PEV-C target → H2 adopt：通过。四个候选触发 cap rejection。
+- Candidate hypothesis path（prototype 内存 boolean 模拟 H0 authorization；生产授权仍需可审计字段）：未授权 draft 被拒；授权后 draft → review → 一张 H1 composite answer 确认 2 个候选 → 原型同标准全组对照 → 两个候选各自记录 PEV-C pass → H2 adopt：通过。刚执行的 trace 验证首项 pass/另一项 verdict 缺失时 H2 被拒；PEV-C fail 时 H2 被拒且未登记 revision-ready 时 retry 被拒；登记 revision/new-digest-ready 假设、重试且全组 pass 后 H2 才通过。四个候选 cap refusal 由前次 reducer trace 验证。
+- Fail recovery 的 prototype 假设为 failed PLAN 先进入 revision action，再登记“新 digest ready”状态后重跑 PEV-C；prototype 未实际修订 PLAN、计算 digest 或生成 PEV artifact。生产流程尚未定稿，P-20 仍需规定 revision owner、真实 digest/iteration row、retry 上限以及用户能否显式移出候选和相应 H2 后果。不得静默忽略 fail。原型没有由真实 parser 计算 PLAN digest 或写 PEV artifact。
 - `git check-ignore runtime/prototypes/bizsim-decision-flow-prototype.html`：通过（原型被 runtime ignore 规则排除，不进产品包）。
 - 这些断言只覆盖 prototype reducer。H0 authorization carrier、H1 composite mapping、comparison semantics、evidence verification 都不是生产实现；没有真人用户、真实 BP、DSH Host/Client 或模型 session 参与。
 
@@ -31,6 +32,6 @@
 ## 下一步实验
 
 1. 先让产品 owner review `review-plan.md`，决定 H0 authorization carrier、候选确认必须早于比较的时序和 no-candidate H2 行为。
-2. 按选定时序调整 logic prototype，独立测试拒绝路径：未授权草拟、未确认比较、候选 >3、条件未核验采纳、无候选 H2 revise/reject。
+2. 产品策略已明确逐一 PEV-C；剩余模型实验聚焦 P-20：每个 PLAN digest/iteration/result 的绑定，failed PEV 后的 revision owner、retry limit 与显式移出 comparison set 的用户决定及 H2/FINAL 映射。再测试未授权草拟、未确认不得比较、候选 >3、遗漏/失败 PEV 不得 H2、guard 未核验不得 adopt、no-candidate 四态 H2。
 3. 再对 New Simulation wireframe 做三种信息架构版本；完成 5 位目标用户的 30 秒复述测试。
 4. 在 change boundary 统一后，才做真实 BP DSH walkthrough，记录 human vs operator evidence 和 session/case linkage。

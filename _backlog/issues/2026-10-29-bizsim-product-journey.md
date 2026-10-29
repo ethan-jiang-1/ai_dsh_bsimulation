@@ -55,8 +55,9 @@ BizSim 应统一定位为：
 - README/CONTEXT/方法文档已经支持 BP → Basis → scenarios → panel/validation → Decision Brief 的治理链，但入口只呈现“问题 + BP + 评审类型”。
 - DSH 原生骨架可以承载完整旅程：Start guide、workspace picker/registry、Lead session、原生 `ask_user_question`、Agent Team/subagent、Brief/Process/Decision、`present` 和 `bsim publish`。
 - 新建表单的 `question` 目前在 `createCase()` → `initRun()` 之间丢失，`RUN.md` 仍是 `TBD in H0.`；这是事实缺陷，不应由文案掩盖。
-- new-case change 还存在 case root 预检、同 slug 并发清理、session↔case 关联等实现风险，需由唯一 owner 统一收口。
-- 现有 Brief/Process/Decision 表面已经有相当多表达能力，但完整真人 H0–H2、窄屏/暗色和三人走查仍未完成；operator L4 不是真人业务验收。
+- 当前 active `new-simulation-entry` 已提供 POST case-create route 与 Start/Cases 入口；本 issue 不再描述其为“没有创建能力”。
+- 未闭合的 P0：question 尚未持久化到 RUN.md、pending 未按 frame_run 派生；new-case failure cleanup 的 same-slug/race ownership 未证明；Client 开 Lead session 后没有已验证的 case↔session `bsim session` link。
+- 现有 Brief/Process/Decision 表面具备部分表达能力，但完整真人 H0–H2、窄屏/暗色和统一场景用户走查仍未完成；operator L4 不是真人业务验收。
 
 ## 已确认产品策略与待实现契约
 
@@ -84,7 +85,7 @@ BizSim 应统一定位为：
 - 用户提供 A/B/C 时，系统只比较用户给的集合，不擅自添加、删除或排序。
 - 只有一个方案时，允许单方案评审，但必须明确“未进行候选比较”。
 - 只有 H0 获得用户明确授权时，Lead 才能起草有限候选；授权必须可审计，当前如何保存尚未落地。
-- H0 授权后草案仍是 draft；用户必须在进入比较前确认 comparison set。比较最多 3 个用户候选，baseline/no-action 另计；当前 single-active-candidate/PEV-C 流程尚不表示支持完整多候选比较，细节待协议设计。超出上限由用户选子集/分批处理，不静默截断。
+- H0 授权后草案仍是 draft；H1 answer 确认最多 3 个用户候选的完整 comparison set，baseline/no-action 另计；按统一 criteria/scenarios 比较后，每个已确认候选逐一 PEV-C，全组 pass 才可 H2。当前 single-active-candidate/PEV-C 生产协议未实现这个逐项集合；任何失败项都阻断 H2，revision/retry 或显式移除规则待 P-20。超出上限由用户选子集/分批处理，不静默截断。
 
 ### 硬拒绝与软引导
 
@@ -111,7 +112,7 @@ BizSim 应统一定位为：
 
 ## 下一步
 
-1. Review `review-plan.md` 和 SVG 图；P-01 到 P-06 是已确认的产品策略，不重开。Review `decision-register.md` P-07 到 P-18 的协议/载体问题，优先决定 H0 授权、候选确认与比较、H1/H2 结果/卡数、guard enforcement、question pending 派生、附件边界及唯一 change owner。
+1. Review `review-plan.md` 和 Mermaid 图；已确认的策略不重开。Review `decision-register.md` 仍待决定的 P-11、P-13、P-14、P-17、P-18、P-19、P-20、P-21：question compatibility、Basis consent、refusal/sensitivity、change ownership、privacy/retention、card-ledger mapping、PEV-C iteration/recovery 与 DSH host surfaces。
 2. 核对 `new-simulation-entry` 当前 active change 与本研究的 case-entry owner，修正重复/遗漏的 proposal、tasks 和 spec。
 3. 依据 OpenSpec capability/landing/review boundaries 决定最少的 changes，不按文件、前后端或 agent 数拆分。
 4. 先修 P0 事实链：proposed question、case root/race、session link、H0 next action；再做首屏/预检；最后做 manager surfaces 和真人走查。
@@ -135,6 +136,7 @@ BizSim 应统一定位为：
 - `proposed_question`、BP digest、case identity、正式 H0 question、Cases projection、Lead session link 的 owner 和生命周期不冲突；创建问题不再丢失。
 - 新问题不会复用旧 case；旧案件继续路径不混入新问题；失败创建不破坏既有或并发成功 case。
 - Brief/Process/Decision/FINAL 的层级表达一致；主视图不以 `check/PASS/FAIL` 作为业务叙事；HITL 仍只在原生对话卡中回答。
+- 候选路线对已确认的 comparison set 统一 criteria/scenarios 并排比较；每个候选须绑定独立 PLAN digest 和 PEV-C verdict。缺少 verdict、任一非 pass 或失败恢复未按已批准协议记录，都不能进入 H2。fail recovery 不得静默略过；修订/retry 或显式移出比较集的 policy 仍待 P-20 核准。H2 answer 前用户对全组作最终 disposition。
 - 真人走完目标 run，记录 H0/H1/H2（按最终 checkpoint policy）、Brief、Process、FINAL、present、publish 的实际证据；operator 证据与 human 证据分开标注。
 
 ## Change map
