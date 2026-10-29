@@ -314,6 +314,8 @@ Start / Right Sidebar guide
 
 P-01 至 P-10、P-12、P-15、P-16 的用户策略已确认；它们尚未全部落到 schema/gates/CLI/UI。尚待核的兼容、权限、卡数/ledger mapping、case/change owner、逐项 PEV-C/recovery、privacy 与 DSH host surface 问题分别列于 [decision-register.md P-11、P-13、P-14、P-17–P-21](decision-register.md) 和 [review-plan.md](review-plan.md)。
 
+输入准入矩阵有 16 个 intake 场景；critical recommendation 的三个单独 guard 场景是 #17–19，不能把它们合并漏测。
+
 ## 11. Change decomposition recommendation
 
 先不要把三张 issue 各自开成独立产品 change。研究完成后建议按真实 capability boundary 重新决定：

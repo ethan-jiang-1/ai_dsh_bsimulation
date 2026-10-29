@@ -132,11 +132,11 @@ BizSim 应统一定位为：
 ## 验收标准
 
 - 用户在首次使用走查中能在 30 秒内说出评审任务、合格输入、输出和拍板人。
-- 16 个研究场景（含混合请求、单方案、候选授权、冲突数字、不可读附件、敏感材料）都有明确接受/拒绝/软引导结果；至少 8 个真人输入场景完成 live 验证。
+- `scenarios.md` 的 16 个 intake 场景与 3 个 recommendation-critical 场景均有明确接受/拒绝/软引导或 guard outcome；真人测试覆盖的 live 场景数在 P-14/验证计划 review 后确定，至少覆盖主路径、混合请求、关键缺口/guard、候选确认、冲突/敏感输入。
 - `proposed_question`、BP digest、case identity、正式 H0 question、Cases projection、Lead session link 的 owner 和生命周期不冲突；创建问题不再丢失。
 - 新问题不会复用旧 case；旧案件继续路径不混入新问题；失败创建不破坏既有或并发成功 case。
 - Brief/Process/Decision/FINAL 的层级表达一致；主视图不以 `check/PASS/FAIL` 作为业务叙事；HITL 仍只在原生对话卡中回答。
-- 候选路线对已确认的 comparison set 统一 criteria/scenarios 并排比较；每个候选须绑定独立 PLAN digest 和 PEV-C verdict。缺少 verdict、任一非 pass 或失败恢复未按已批准协议记录，都不能进入 H2。fail recovery 不得静默略过；修订/retry 或显式移出比较集的 policy 仍待 P-20 核准。H2 answer 前用户对全组作最终 disposition。
+- 候选路线对已确认的 comparison set 统一 criteria/scenarios 并排比较；每个候选须绑定独立 PLAN digest 和 PEV-C verdict。缺少 verdict、任一非 pass 或失败恢复未按已批准协议记录，都不能进入 H2。任何 PEV fail 都阻断 H2、不得静默略过；P-20 尚待确定失败项的责任人/重试上限，以及用户能否显式移出比较集和 H2 后果。H2 answer 前用户对全组作最终 disposition。
 - 真人走完目标 run，记录 H0/H1/H2（按最终 checkpoint policy）、Brief、Process、FINAL、present、publish 的实际证据；operator 证据与 human 证据分开标注。
 
 ## Change map

@@ -84,7 +84,7 @@ stateDiagram-v2
 
 ### 这张状态图有意标出的待定点
 
-- **候选授权、比较和验证是不同控制。** 已确认：同一 H0 answer 中用户明确授权且形成可审计事实，之后才能起草；H1 answer 确认完整 comparison set；全组按相同 criteria/scenarios 比较，随后对每项逐一 PEV-C。baseline/no-action 另计，不超过 3 个用户候选。当前授权 carrier、comparison-set schema、repeated active-candidate/PEV-C 绑定与 H1/H2 ledger mapping 尚未实现。
+- **候选授权、比较和验证是不同控制。** 已确认：同一 H0 answer 中用户明确授权且形成可审计事实，之后才能起草；H1 answer 确认完整 comparison set；全组按相同 criteria/scenarios 比较，随后对每项逐一 PEV-C，PEV fail 阻断 H2。baseline/no-action 另计，不超过 3 个用户候选。当前授权 carrier、comparison-set schema、每候选 PLAN/PEV 绑定、失败处理与 H1/H2 ledger mapping 尚未实现。
 - **H1/H2 卡数映射仍待核。** 用户已决定 H1 对 candidates 的一个 answer 应同时确认完整 comparison set；no-candidate H2 有四种 outcome。但规范的 one-card-per-checkpoint、OPERATIONS 的 no-candidate H1/H2 合并说法、COMMUNICATION 的分开模板和 CLI 写 row 能力仍不一致。
 - **Basis authorization 是否第四次打扰？** 它有独立 digest-bound ledger row，且需显式 approve；不能把它当成普通技术细节隐藏。研究需确认它是必要控制确认还是产品决策 checkpoint，并按真实 UI 说明，不作“所有人工打扰最多三次”承诺。
 - **关键缺口 recommendation 护栏已确认**：`conditional_go` 必须带可验证前置条件，条件未满足前不得行动；没有可执行条件时 `insufficient_evidence`。当前 validator 只校验 recommendation enum 和部分字段，是否需要新结构/gate 尚未决定。
