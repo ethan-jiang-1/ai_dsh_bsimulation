@@ -139,7 +139,43 @@ program still records one D-line per protected change; a set-level approval is
 a human note in `conditions`, not a stored field.
 
 
-## Step 3 — write the change
+## Step 3 — prepare and review artifact content
+
+A ready issue supplies intent and acceptance; it is not a second spec or a complete technical design. Before creating the change, confirm that another reader can recover:
+
+- **Problem and result:** the observable situation that prompted the work and the user-visible outcome sought.
+- **Boundary:** included behavior, concrete non-scope, and important compatibility or failure constraints.
+- **Acceptance means:** what observation would distinguish success from failure, including negative or complementary cases when the behavior is conditional. Name a credible evidence route when known; do not claim evidence has already been collected.
+- **Authority and ownership:** confirmed capability owner and change set, plus any required human approval. Separate confirmed facts, assumptions, recommendations, and unresolved human judgments; confirmation of an assumption does not make it a fact.
+
+Do not require every implementation choice to be settled. Resolve an unknown before opening the change when its answer could change observable behavior, scope, capability/change boundaries, protected approval, or acceptance. Investigate answerable technical facts from code, tests, docs, or a bounded probe. Ask the human for business choices, acceptable risk, taste, or authorization. Keep the dependent conclusion open while either is unresolved. A technical choice that does not change the agreed contract or acceptance may be decided in `design.md`, with its rationale and actual alternatives.
+
+### Carry intent into the BizSim artifacts
+
+Follow `openspec/schemas/bizsim/schema.yaml` and its templates for exact shapes; this mapping describes responsibility, not a copy operation:
+
+| Issue material | OpenSpec artifact | Carry forward |
+|---|---|---|
+| Trigger, current state, intended result | `proposal.md` — Why / What Changes | Concise motivation and observable scope, ending with concrete non-scope; link the source issue. Keep implementation mechanics out of the rationale. |
+| Requirement-level behavior and acceptance intent | `specs/<capability>/spec.md` | For each changed capability, state one normative observable behavior and scenarios with WHEN/THEN. Scenarios make the pass/fail case concrete, including relevant errors, boundaries, or complementary states. Preserve the complete existing requirement when modifying it. Do not invent a delta for documentation/tooling-only work; use the repository's `skip_specs` rule. |
+| Technical approach and constraints | `design.md` | Explain how the behavior fits current owners/seams, decisions and rationale, actual alternatives that lost and their failure modes, risks, and migration/rollback where relevant. Leave only choices that cannot change the agreed contract unresolved. |
+| Implementation and verification | `tasks.md` | Order bounded work by dependencies; each task names its completion check. Cover the requirements and any needed docs in the group that implements them. The Delivery Record reports only checks actually run; name unrun checks explicitly. |
+
+The source issue remains linked as intent and acceptance history; do not paste it wholesale into a proposal or duplicate the full spec there. A requirement should trace from the agreed outcome to a spec scenario, then to a task-level check when implementation is in scope. For `skip_specs` changes, state why there is no behavior delta and make each task verify its documentation/tooling result instead.
+
+### Semantic review before handoff
+
+Before treating the change as ready for review, check that:
+
+- the proposal solves the issue at the approved size, names the existing/new capability owner accurately, and makes the non-scope concrete;
+- every load-bearing behavior is either represented by a requirement/scenario or explicitly outside this change, and scenarios can distinguish pass from failure;
+- important rejection, failure, recovery, or complementary cases are included where relevant; assumptions have not become normative requirements without confirmation;
+- design explains technical decisions without smuggling in new product choices, and tasks cover the proposed behavior with credible checks rather than unrelated work;
+- claims match their evidence owner and limits: structural validation proves shape, not semantic correctness or user acceptance; live/page claims need live evidence, and uncollected evidence remains uncollected.
+
+This is a human review, not a new prose-quality gate. A green `openspec status` only means configured artifact outputs exist; run the existing strict OpenSpec and repository checks and make any remaining human judgment explicit.
+
+## Step 4 — write the change
 
 ```sh
 pnpm openspec:new <change-name> --issue <card-id> [--carried <card-id>]...   [--count N] [--this-change n/N] [--no-spec]
@@ -220,7 +256,7 @@ gate (`pnpm openspec:check`) names missing sections and fields, and
 `pnpm openspec:audit` checks the archived closeout (no open box, four-field
 Delivery Record). Do not retype the shapes here: a second copy drifts.
 
-## Step 4 — implement and verify
+## Step 5 — implement and verify
 
 - Narrow diff; change only the owner files.
 - Red test first; then implementation.
@@ -231,7 +267,7 @@ Delivery Record). Do not retype the shapes here: a second copy drifts.
   requirement; `pnpm test` requires exactly one row per requirement.
 - Fill `Delivery Record` with what actually ran. "Should pass" is not a result.
 
-## Step 5 — archive and close
+## Step 6 — archive and close
 
 ```sh
 pnpm openspec:archive <change-name> --skip-specs [--issue <card-id>] [--close]
