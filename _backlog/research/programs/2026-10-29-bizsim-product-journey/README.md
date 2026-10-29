@@ -177,7 +177,7 @@ H0 必须确认或明确标记：
 
 ## 5. 候选路径政策（用户策略已确认；runtime 未实现完整 enforcement）
 
-候选授权、comparison-set 确认、上限和逐项 PEV-C 的**产品策略**已由用户确认；不要将它们误认为当前 `candidate_selection`/single active-candidate 协议已支持完整集合。H0/H1 的 card-to-ledger mapping、草案生成/展示时点、每候选 PLAN digest/PEV result 存储与失败恢复还需协议 owner review，详见 [decision register P-19/P-20](decision-register.md)。
+候选授权、comparison-set 确认、上限和逐项 PEV-C 的**产品策略**已由用户确认；不要将它们误认为当前 active-candidate/PEV 协议已支持完整集合；当前单 active slot 是未实现的 gap，不是目标策略。H0/H1 的 card-to-ledger mapping、草案生成/展示时点、每候选 PLAN digest/PEV result 存储与失败恢复还需协议 owner review，详见 [decision register P-19/P-20](decision-register.md)。
 
 ### 5.1 已有候选优先
 

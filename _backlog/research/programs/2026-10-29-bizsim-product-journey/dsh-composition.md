@@ -56,12 +56,12 @@ question 规则的实现前提：修改 `createCase -> initRun` 的持久化；`
 
 以下是源码/spec 对照，不是已批准产品卡片设计：
 
-- H0 `frame_run` 的现有选项是 `confirm|revise|stop`；没有候选草拟授权字段。产品决策已要求“必须在 H0 获得显式用户授权后才能起草候选”，但授权具体放在同一 H0 Ask 的哪个答案、如何进 ledger/Session log 仍待决定。
+- H0 `frame_run` 的现有选项是 `confirm|revise|stop`；没有候选草拟授权字段。已确认的 P-07 要求在同一个 H0 Ask answer 中取得明确授权并留下可审计事实、不增加单独授权 Ask；具体 answer/card schema、ledger row 和 session provenance 如何承载仍待协议实现设计。
 - H1 `review_route` 在 `reviewed`，选项为 `finalize|candidates|stop`。候选路线只允许 `decision_review`。
-- `candidate_selection` 的规范和 ledger phase 是 `reviewed`，选项为 `select|build_alternatives|revise`；CLI 可记为 human 或 operator。candidate skill 先创建 candidate PLAN，再要求 select/revise，但没有说明相应用户 Ask 的 owner/schema。
+- `candidate_selection` 的规范和 ledger phase 是 `reviewed`，选项为 `select|build_alternatives|revise`；CLI 可记为 human 或 operator。candidate skill 先创建 candidate PLAN，再要求 select/revise，但没有说明与已确认的 H1 完整 comparison-set answer 如何对齐；当前 owner/schema 不足以证明该选择来自用户。
 - cockpit `pendingHitl()` 却只在 phase=`candidates` 时提示 `candidate_selection`；该提示 phase 与 CLI/spec 允许写入的 `reviewed` 不一致。
-- Candidate skill 在 H1 route 后建 PLAN，随后 PEV-C、`validated` 和独立 H2。产品已确认候选比较集进入比较前需要人确认；具体候选计划是否必须先展示，再以同一 H1 card 确认、或存在独立确认 checkpoint，需要产品 review。
-- 通用 `run-protocol` 说 H0/H1/H2 各一个 Ask card；OPERATIONS/synthesize/deliver 说无候选 finalize 时 H1/H2 合并一张卡。无候选 `decision_review` 的 H2 CLI 目前只允许 `adopt`，而 deliver skill / FINAL enum 仍表示四种 disposition 都可用。
+- Candidate skill 当前在 H1 route 后建 PLAN，随后 PEV-C、`validated` 和独立 H2。已确认的 P-08 要求 H1 answer 确认完整 comparison set，并按统一 criteria/scenarios 比较所有项、再逐项 PEV-C；待解决的是候选 PLAN 何时形成/展示、H1 answer/card 如何映射完整 set，以及从单 active PLAN 转为版本化逐候选 PEV history/aggregate gate。
+- 通用 `run-protocol` 说 H0/H1/H2 各一个 Ask card；OPERATIONS/synthesize/deliver 说无候选 finalize 时 H1/H2 合并一张卡，二者仍不一致。已确认无候选 H2 应支持 `adopt|revise|alternative|reject`，但 CLI 目前只允许 `adopt`，而 deliver skill / FINAL enum 表示四种 disposition 都可用；H1/H2 answer/card-to-ledger mapping 由 P-19 统一。
 - Basis digest authorization 是独立 decision row/gate。Gate 验 digest/phase/option，不证明真的有用户回答；Lead 配置的 Ask timeout 可能返回 pending，pending 不是同意。
 
 因此不能对用户声称目前已有一致的“三次打扰”流程，也不能把 `candidate_selection` projection 显示成可执行的人类决定。候选路由方案 A/B/C 的本地 SVG 预览为 `candidate-routing-options.svg`（仅当前 workspace）；跟踪的 Mermaid 协议图和决策边界见 [diagrams.md](diagrams.md)、[review-plan.md](review-plan.md) 与 [decision-register.md](decision-register.md)。

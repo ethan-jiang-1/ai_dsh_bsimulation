@@ -74,7 +74,7 @@ P-07、P-08、P-09、P-10、P-12、P-15、P-16 已由用户选择，见 `decisio
 4. **P-17 change set：** P0 residuals 由更新现有 `new-simulation-entry` change（task 4.3 之后）承载，还是另有一个与 UI entry 独立 review 的 `run-protocol` change？不允许两个 proposal 同时 owns `/bizsim/cases/new`/question persistence。
 5. **P-18 privacy/retention：** case 默认存放、导出/删除、备份/保留时间向用户怎样说明？restricted/secret 材料策略与操作 owner 是谁？
 6. **P-19 no-candidate H1/H2：** 如何令一张业务 answer 合法映射到 `review_route` + 四态 `candidate_disposition` ledger rows，且 timeout/skip 不产生任何 row？
-7. **P-20 repeated candidate PEV：** 每项怎样绑定 PLAN digest/iteration/verdict、由哪个 role 负责修订 failed PLAN、重试上限是多少？prototype 的 revision/new-digest retry 是实验假设，非已批准恢复 policy。PEV fail 不可静默忽略。
+7. **P-20 repeated candidate PEV：** 每项怎样绑定 PLAN digest/iteration/verdict、由哪个 role 负责修订 failed PLAN、重试上限是多少？prototype 的 revision-number/new-digest-ready retry 是实验假设，非已批准恢复 policy；该原型没有实际计算 digest。PEV fail 不可静默忽略。
 8. **P-21 DSH shell：** 是否接受不隐藏/不重排宿主 Composer、Trajectory、token 的责任声明？需哪些 live surface evidence？
 
 实现前应先写对应 OpenSpec change draft，并让产品 review 确认 capability/landing/review boundary；本页尚不代表获批 change set。
