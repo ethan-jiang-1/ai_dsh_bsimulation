@@ -11,6 +11,12 @@ intent: Unify positioning, intake, case entry, DSH-native workflow, and executiv
 - source issues: `2026-10-28-executive-ux`, `2026-10-29-new-simulation-entry`, `2026-10-29-bizsim-positioning-intake`
 - evidence boundary: repository source/spec inspection and delegated static research; no fresh live Web/model/BP walkthrough in this program yet
 
+## Research Files
+
+- [Input and boundary scenarios](scenarios.md)
+- [DSH-native composition and ownership](dsh-composition.md)
+- [Product decisions pending](decision-register.md)
+
 ## 0. 研究结论
 
 BizSim 的唯一核心用户任务应该是：
