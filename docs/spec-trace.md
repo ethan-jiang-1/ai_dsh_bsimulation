@@ -20,6 +20,8 @@ so a reader can load one capability block instead of scanning the whole table.
 | cockpit | The client identifies the pack in the sidebar | `tests/contracts/cockpit-client.test.mjs` :: the client identifies the pack in the sidebar without owning the document title |
 | cockpit | Chinese copy keeps identifiers in English | `tests/contracts/cockpit-client.test.mjs` :: Chinese copy translates prose and keeps identifiers in English |
 | cockpit | The cockpit has a cases home | `tests/lib/cockpit/cockpit-cases.test.mjs` :: the cases route returns run metadata and writes nothing |
+| cockpit | The client offers one new-simulation entry | `tests/contracts/cockpit-client.test.mjs` :: the client registers four sidebar tabs and their chips |
+| cockpit | A newly created case opens its own empty state | human: the live E2E opened the newly created case and showed `not_ready` without prior case data; narrow-screen/dark live checks remain unrun |
 | cockpit | The cockpit projects a bounded process document | `tests/lib/cockpit/cockpit-process.test.mjs` :: the process document carries the eight phases and the finalize skips |
 | cockpit | The process tab is read-only and auditable | `tests/contracts/cockpit-client.test.mjs` :: the process tab is read-only and does not poll |
 | cockpit | The cockpit derives one reliability line from case evidence | `tests/lib/cockpit/cockpit-process.test.mjs` :: the projection derives reliability from case evidence |
@@ -45,6 +47,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | deployment | Setup can install a release tarball | `tests/cli/setup.test.mjs` :: setup --from-tarball installs the artifact and records the installed identity |
 | deployment | Setup resolves the host home and validates data roots | `tests/installation/setup-doctor-boundaries.test.mjs` :: a blank home resolves to the global default and a profile case root is refused |
 | deployment | Setup defaults the case root outside the DSH home | `tests/cli/setup.test.mjs` :: setup defaults the case root outside the pack and refuses a missing dsh |
+| deployment | The new-case route writes only under the configured case root | `tests/lib/cockpit/new-case.test.mjs` :: createCase initializes one case under the configured root |
 | deployment | Doctor exposes the deployment data inventory | `tests/cli/setup-data.test.mjs` :: doctor --data prints the deployment inventory and its deletion note |
 | deployment | Clean removes only deployment metadata | `tests/cli/setup-data.test.mjs` :: clean removes only deployment metadata and needs --yes |
 | deployment | The setup record is a per-profile registry | `tests/cli/setup-data.test.mjs` :: two profiles keep two records and clean --profile removes one |

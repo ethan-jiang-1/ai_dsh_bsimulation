@@ -19,20 +19,19 @@
 | P-12 | H0/H1/H2 是三类业务决策 checkpoint；不承诺 Basis authorization、research approval、异常恢复等所有人工 Ask 合计不超过三次 | 用户选择区分业务与控制确认 |
 | P-15 | Goal UI 与 Agent Team UI 按当前 composition 实际挂载情况表达；首版不承诺二者为必需或必然可见的 UI，Team/Goal 可作为内部执行能力 | 用户选择“按 composition 实际挂载” |
 | P-16 | 首版文件输入限可读文本/Markdown，UTF-8、≤1 MiB；不可读内容明确失败并给粘贴/文本提取恢复；不承诺 PDF/DOCX/OCR | 用户选择“可读文本/Markdown，UTF-8 + 1 MiB” |
+| P-11 | 所有 run（含 legacy、H0 revise 后）只要没有明确 H0 confirm row 就显示 pending 并阻断推进 | 用户选择一律 pending 到明确 confirm |
+| P-13 | 当前 Basis digest/材料摘要后使用独立原生 Ask 明确 approve；pending/timeout 不写授权 row | 用户选择单独原生 Ask |
+| P-14 | 按 16 个 intake + 3 个 recommendation/guard 场景矩阵执行；越界才硬拒绝、混合请求须用户收窄、引用词不触发拒绝、secret 不入案、restricted 本地处理禁用 web | 用户批准 scenarios 的输入/敏感材料矩阵；真人最小场景数另纳入验证计划 |
+| P-17 | case-entry 与 run-protocol 是两个 capability changes：现有 `new-simulation-entry` owns form/create/race/session link；BizSim run-protocol owns question/H0 status、decision rows 与 gates | 用户选择两个 capability changes，入口仍只有一个 route owner |
+| P-18 | case 用户可查看并显式删除；说明本地存储与 DSH/model processing 边界；不自动 TTL/prune | 用户选择用户管理、不自动删除 |
+| P-19 | 每个 H0/H1/H2 checkpoint 独立一张 Ask；candidate H1 answer 同卡确认 route + 完整 set；无候选 H1 route 和 H2 四态 disposition 分卡；Basis authorization 独立 Ask | 用户选择每 checkpoint 独立卡与 candidate composite H1 answer |
+| P-21 | BizSim 按当前 Host composition 实际挂载说明宿主 UI surfaces；不承诺隐藏/重排，且不作为 BizSim 首版必备 surfaces | 用户选择按 Host 实际挂载说明 |
 
 ## 尚待协议/范围决策
 
 | ID | 决策问题 | 推荐 | 尚未决定/当前证据 |
 |---|---|---|---|
-| P-11 | P-06 的 H0 pending 如何落实到所有读路径？ | `frame_run` 未确认时 derived pending；CURRENT、`bsim list`、Cases、frame gate 同源 | 用户已确认可观察策略；legacy run 的兼容和 `revise` 后的 pending 规则需在 run-protocol change 设计。当前 spec 仍按 RUN question 空白/placeholder 判 pending |
-| P-13 | `basis_authorize` 如何作为独立控制确认呈现？ | 明示它是针对当前 Basis digest 快照的授权/准入，不伪装为方案采纳 | 它是独立 ledger row/gate；业务 checkpoint 不受“三次交互”上限约束，但 UI、timeout 和 consent provenance 仍待核 |
-| P-14 | 哪些输入硬拒绝、哪些软引导，以及敏感声明如何处理？ | 只硬拒绝明确产品越界；混合请求先由用户确认收窄；引用词不触发拒绝；语义不清时说明边界并交 H0 | scenario matrix 有预期话术；语义误判、敏感/secret 声明、真人输入仍需 review 和验证 |
-| P-17 | `executive-ux`、`new-simulation-entry` 与本主 issue 如何决定后续 change set？ | `new-simulation-entry` 保留现有 case-create route owner；本主 issue owns intake/manager journey 与跨能力验收；仅按 capability/landing/review boundary 另拆 | active entry change 与 P-06、race、session link 的 gap 尚需 reconciliation；task 4.3 仍未完成 |
-| P-19 | H0/H1/H2 各业务 checkpoint 的 actual Ask card / answer ids / ledger rows mapping 是什么？ | H1 单次 answer 可表达 route + comparison set，并写明对应 rows；no-candidate H1/H2 answer 写两行；timeout/skip 不产生 row | 通用 spec 要求 H0/H1/H2 各一张 card；OPERATIONS 等说 no-candidate H1/H2 合并，但 COMMUNICATION 仍有两套模板。H0 authorization carrier（P-07）及 H1 composite card 都需在 spec/skill/card schema/projection/tests 统一；no-candidate 四态 H2 已确认支持但尚未实现 |
-| P-20 | 多候选的 PLAN digest/PEV iteration/verdict 与 retry 如何绑定？ | comparison set 每项有 PLAN revision identity 与独立 PEV-C history；当前 revision 全组 pass 后才 H2 | 用户已决定逐一 PEV-C；当前 state 仅有一个 active-candidate slot，PEV gate 只读一个 PLAN，是与目标不匹配的 production gap。需设计可重复、可追溯的多候选验证记录和聚合 gate；failed candidate 不得静默忽略。prototype 仅假设 failed PLAN 先由责任人发起修订、内存 revision counter 加一、然后 retry；没有修改 PLAN 文件或计算 digest。这不是用户已选择的恢复政策。revision owner、重试上限、是否可经用户决定移除候选及其 H2/FINAL 映射待 change design。 |
-| P-18 | case 保存、敏感级别、留存和删除如何告知？ | 用户可读、能找到并删除其 case；提交前说明本地存储与处理限制 | P-16 已决定格式/大小；数据保留期、restricted/secret 材料策略和删除流程尚未批准/live 验证 |
-| P-21 | DSH shell 的 Composer/Trajectory/token 如何说明？ | 明确这些由宿主控制，BizSim 只负责自己的 guide、case surfaces、原生 Ask 内容和业务交付 | 当前 live slots/props 尚未核验；不承诺 BizSim 可隐藏或重排宿主 UI |
-
+| P-20 | 多候选的 PLAN revision/digest/PEV history 与失败恢复如何实现？ | 每个 H1-confirmed comparison set item 绑定 PLAN revision identity、digest 和不可覆盖 PEV history；fail 阻断 H2。Owner 产出 revision 后，用户须以新 H1 Ask 重新确认完整 comparison set，再重跑全组对照和所有当前 revision 的 PEV-C；每候选最多两次 retry，超限本 run 候选路线终止/不进入 H2。不得在同一 run 静默移除失败候选 | 用户确认上述失败/重新确认/重比重验/两次 retry 策略。待定仅为 schema/ledger row identity、retry counter 持久化和超限后的终态/重开承载；当前单 active slot 与单 PLAN PEV gate 不符合目标。Prototype 的 revision counter/PEV history 是内存实验，不修改 PLAN 或计算真实 digest。 |
 ## 当前冻结的非目标
 
 - forecast、probability、Monte Carlo；

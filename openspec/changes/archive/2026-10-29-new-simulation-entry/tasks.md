@@ -24,7 +24,7 @@
 
 - [x] 4.1 `docs/design/40-cockpit.md` 记录入口、路由、根目录与失败语义
 - [x] 4.2 `docs/decisions.md` 加 D80：新问题 = 新 case = 新 workspace，host 建目录并 init
-- [ ] 4.3 归档时写入 3 条 requirement，更新 `docs/spec-trace.md`
+- [x] 4.3 将 3 条已实现 requirement 同步到 `cockpit`/`deployment` 主 spec，并更新 `docs/spec-trace.md`
 
 ## 5. 验证
 
@@ -36,7 +36,7 @@
 
 - 外部行为: Start/案件页“新建推演”创建新 case、注册 workspace、打开 Lead 会话；新 case 显示 `not_ready`，旧 case 不被覆盖
 - 影响面: 新增 `POST /bizsim/cases/new`、`src/cockpit/new-case.mjs`、客户端表单与第四个右侧栏 tab；不改 `bsim` 状态写入口、不改 schema/gate
-- 实际跑了什么: `node --test tests/lib/cockpit/new-case.test.mjs`（3 pass）；`pnpm test`（692 pass）；`pnpm verify`（13 gates PASS，pack-artifact 在 git add 后）；live E2E 创建 `case-e2e-dach` 并打开，Brief 显示 `未就绪 / 简报还没准备好: 还缺 brief`
+- 实际跑了什么: `node --test tests/lib/cockpit/new-case.test.mjs`（3 pass）；`pnpm test`（692 pass）；`pnpm verify`（13 gates PASS，pack-artifact 在 git add 后）；live E2E 创建 `case-e2e-dach` 并打开，Brief 显示 `未就绪 / 简报还没准备好: 还缺 brief`；归档前追加 requirement trace 后 `node --test tests/contracts/spec-trace.test.mjs`（3 pass）、`pnpm openspec:check`（PASS）
 - 未执行的检查: 旧 case 新会话的“已有记录”提示（已拆出）；390 窄屏与暗色
 
 ## Deviation Register

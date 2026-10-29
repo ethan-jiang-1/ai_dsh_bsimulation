@@ -68,5 +68,5 @@
 
 ## 落地关联
 
-- change: `new-simulation-entry` (proposal/tasks and live evidence recorded; active change still has task 4.3 open)
+- change: `new-simulation-entry` (archived 2026-10-29)
 - follow-up: none opened; P0 residuals are listed above and carried for product/change-boundary review by `2026-10-29-bizsim-product-journey`.
