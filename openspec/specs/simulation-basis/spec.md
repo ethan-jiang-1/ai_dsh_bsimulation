@@ -190,7 +190,7 @@ A captured research result SHALL enter `basis/sources.json` as a `SRC-*` with `k
 #### Scenario: A raw result is not evidence
 
 - **WHEN** a D-ID cites a reference-only research source as settled
-- **THEN** the assessment gate fails (I5)
+- **THEN** the assessment gate fails (assessment)
 
 ### Requirement: A restricted run fences the shell
 

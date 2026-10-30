@@ -68,7 +68,6 @@ so a reader can load one capability block instead of scanning the whole table.
 | host-boundary | The host half records a portable present receipt | `tests/lib/host/host-receipt.test.mjs` :: a presented file in a case gets one relative receipt |
 | host-boundary | A dedicated bsim setup defaults the GUI to Chinese | `tests/contracts/locale-default.test.mjs` :: the bundle leaves locale choice to the profile |
 | legacy-runs | Legacy runs keep their contract | `tests/cli/frame-decision.test.mjs` :: a legacy run without H0 confirm stays pending and cannot advance |
-| legacy-runs | The reference move keeps the v7 gate | `tests/lib/state/on-demand.test.mjs` :: the reference move keeps the v7 root shims beside reference/ |
 | legacy-runs | The v8 structure gate follows the current phase | `tests/lib/state/on-demand.test.mjs` :: the current structure gate follows the current phase and run type |
 | legacy-runs | A v8 case starts without later-phase artifacts | `tests/lib/state/on-demand.test.mjs` :: a v8 init has no later-phase real artifacts |
 | legacy-runs | The v8 frame carries the H0 question | `tests/lib/state/on-demand.test.mjs` :: the v8 frame gate requires the H0 question |
@@ -79,6 +78,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | legacy-runs | A v7 case keeps the 19-file structure gate | `tests/lib/state/on-demand.test.mjs` :: the v7 structure gate keeps the 19-file list |
 | legacy-runs | A v8 case keeps its pre-v9 structure set | `tests/lib/state/on-demand.test.mjs` :: a v8 run keeps its structure gate without the brief |
 | legacy-runs | A v8 case keeps its pre-v9 FINAL | `tests/lib/gates/brief.test.mjs` :: a v8 FINAL keeps the twelve-section list and needs no region |
+| legacy-runs | A v7 case keeps its root shims | `tests/lib/state/on-demand.test.mjs` :: the reference move keeps the v7 root shims beside reference/ |
 | run-gates | PEV gate requires a passing verdict | `tests/lib/state/comparison-set.test.mjs` :: the third failed attempt exhausts the retry cap and terminal-blocks the route |
 | run-gates | Advance enforces the phase acceptance gates | `tests/cli/lifecycle.test.mjs` :: reviewed without FINAL stays reviewed, and the failure names the gate |
 | run-gates | bsim check evaluates one named gate | `tests/cli/surface.test.mjs` :: check requires --gate and never prints a bare PASS |
