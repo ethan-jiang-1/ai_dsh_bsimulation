@@ -28,6 +28,8 @@ so a reader can load one capability block instead of scanning the whole table.
 | cockpit | The process tab narrates phases and folds gate detail | `tests/lib/cockpit/cockpit-process.test.mjs` :: the process document narrates stages and keeps gate detail |
 | cockpit | The decision brief carries the countercase, gaps, and the next step | `tests/contracts/cockpit-documents.test.mjs` :: the executive brief carries the countercase, gaps, reliability, and the next step |
 | cockpit | The cases home groups cases by what the manager must do | `tests/contracts/cockpit-documents.test.mjs` :: the cases home groups by what the manager must do |
+| cockpit | The new-simulation entry states the task before asking for input | `tests/contracts/cockpit-client.test.mjs` :: the new-case form states the task before asking for input |
+| cockpit | A blocked new-case submission names the missing input | `tests/contracts/cockpit-client.test.mjs` :: a blocked new-case submission names the missing input |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.test.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.test.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.test.mjs` :: FINAL outcome cannot contradict the disposition |

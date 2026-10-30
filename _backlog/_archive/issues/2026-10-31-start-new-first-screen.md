@@ -1,6 +1,6 @@
 # Issue: Start/New 首屏没有任务定位 — 管理者说不出它评估什么、交付什么、谁拍板
 
-> 立卡: 2026-10-31 | 状态: 已完备 | 类型: Feature
+> 立卡: 2026-10-31 | 状态: 已结 | 类型: Feature
 
 > 来由：2026-10-31 的 L4 五项代理走查（research `2026-10-30-live-observations` §6）第 1 项未过：
 > 新建推演只有字段标签，没有任务定位、输出承诺与拍板人；第 3 项也缺「什么算合格输入」。
@@ -75,4 +75,4 @@
 
 ## 落地关联
 
-- change: pending
+- change: `start-new-first-screen` (archived 2026-10-31)
