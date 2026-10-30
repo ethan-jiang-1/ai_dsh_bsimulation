@@ -7,17 +7,37 @@ Own the gate contract: which gates a phase advance enforces, how a failed check 
 
 ### Requirement: PEV gate requires a passing verdict
 
-`bsim check --gate pev` SHALL fail unless every lane it inspects has an
-iteration whose `VALIDATE.md` records `validation_verdict: pass`. The newest
-iteration SHALL be selected by its numeric suffix, not by lexicographic order. A
-`decision_review` run at `candidates` SHALL also have a candidate PEV-C lane;
-PEV-A alone SHALL NOT satisfy the gate. A failure SHALL name the lane and the
-iteration it judged.
+`bsim check --gate pev` SHALL fail unless every applicable lane's newest numeric iteration records `validation_verdict: pass`. On a candidate route it SHALL require that pass for every member of the confirmed comparison set, bound to the member's current PLAN digest and comparison round. A failure SHALL name candidate, round, and iteration, and SHALL block advancement, H2, and FINAL. An unsatisfied critical guard SHALL block adoption.
+
+#### Scenario: One candidate lacks a passing current-round result
+
+- **WHEN** a two-candidate set has a current-round pass for one candidate and no verdict for the other
+- **THEN** `bsim check --gate pev` fails naming the missing candidate and `bsim advance` does not proceed
+
+#### Scenario: A non-active candidate fails
+
+- **WHEN** one member of the confirmed set records a current PLAN revision PEV-C failure while another member passes
+- **THEN** the gate fails for the failed member even if a different candidate was validated earlier
+
+#### Scenario: A stale PLAN digest is presented
+
+- **WHEN** a PEV-C history row names a PLAN digest or revision different from the current candidate PLAN
+- **THEN** the gate fails naming the candidate and both identities
+
+#### Scenario: A later failure after an earlier pass
+
+- **WHEN** a candidate has an earlier PEV-C pass and a newer numeric iteration for the same current PLAN revision fails
+- **THEN** the newest iteration fails the gate
+
+#### Scenario: H2 attempted while a critical guard is unsatisfied
+
+- **WHEN** H2 requests adoption or controlled progression while a critical guard is unverified or unsatisfied
+- **THEN** the gate fails and `state.json` remains unchanged
 
 #### Scenario: Failed PEV validation
 
-- **WHEN** the newest iteration of a PEV lane records `validation_verdict: fail`
-- **THEN** `bsim check --gate pev` fails and `bsim advance` does not proceed
+- **WHEN** the newest candidate PEV-C iteration records `validation_verdict: fail`
+- **THEN** `bsim check --gate pev` fails and advancement does not proceed
 
 #### Scenario: A later failing iteration
 
@@ -26,9 +46,18 @@ iteration it judged.
 
 #### Scenario: Candidate lane missing
 
-- **WHEN** a `decision_review` at `candidates` has a PEV-A lane but no candidate
-  PEV-C iteration
-- **THEN** the PEV gate fails naming the missing candidate lane
+- **WHEN** an H1-confirmed candidate has a PEV-A lane but no PEV-C history
+- **THEN** the PEV gate fails naming that missing candidate lane
+
+#### Scenario: A retry-exhausted route
+
+- **WHEN** a candidate has the initial failure and two failed retry iterations
+- **THEN** the run remains blocked, H2 and FINAL fail closed, and the complete failure history is retained
+
+#### Scenario: Non-candidate run
+
+- **WHEN** `bsim check --gate pev` runs on a `quick_review` or another run type without candidate PEV-C applicability
+- **THEN** it reports the candidate lane as not applicable and retains the run's existing PEV-A contract
 
 ### Requirement: Advance enforces the phase acceptance gates
 

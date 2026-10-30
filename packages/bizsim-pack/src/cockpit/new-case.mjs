@@ -13,6 +13,23 @@ function defaultSlug(now = new Date()) {
   return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
 }
 
+/** True when the marker's recorded creator process is still alive. */
+function markerOwnerAlive(markerPath) {
+  let pid = Number.NaN;
+  try {
+    pid = Number.parseInt(fs.readFileSync(markerPath, 'utf8').trim(), 10);
+  } catch {
+    return false;
+  }
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
 /**
  * The configured case root: `BSIM_CASES` first, then the DSH home's setup
  * record. No fallback to `./runs` — a deployment without a configured root
@@ -34,7 +51,8 @@ export function resolveCaseRoot(env = process.env) {
  * Host-only: the client never writes the case. On any failure the partially
  * created directory and the temporary BP are removed.
  */
-export function createCase({ question, slug, bpText, runType = 'decision_review' } = {}) {
+export function createCase({ question, slug, bpText, runType = 'decision_review' } = {}, deps = {}) {
+  const initRunFn = deps.initRun ?? initRun;
   if (typeof question !== 'string' || question.trim() === '') {
     throw new Error('missing decision question');
   }
@@ -55,18 +73,51 @@ export function createCase({ question, slug, bpText, runType = 'decision_review'
   if (!root) throw new Error('no case root configured; run bsim setup first (or set BSIM_CASES)');
   fs.mkdirSync(root, { recursive: true });
   const runDir = path.join(root, `case-${finalSlug}`);
-  if (fs.existsSync(runDir)) throw new Error(`case already exists: ${runDir}`);
 
-  const staging = fs.mkdtempSync(path.join(root, '.new-'));
+  // Single-point claim: the marker file is created atomically (wx) BEFORE the
+  // directory, so there is no window between "claimed" and "visible". A live
+  // creator's marker rejects a concurrent loser outright regardless of load
+  // (pid liveness, not wall clock). A dead creator's marker, or no marker at
+  // all (pre-marker residue), allows reclaiming an empty, stateless directory.
+  // A directory with files is a committed case and is never touched.
+  const claimMarker = path.join(root, `.new-${finalSlug}.claim`);
+  try {
+    fs.writeFileSync(claimMarker, `${process.pid}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    if (markerOwnerAlive(claimMarker)) {
+      throw new Error(`case already exists: ${runDir}`);
+    }
+  }
+  // Renew a reclaimed marker so a further loser sees a live owner.
+  fs.writeFileSync(claimMarker, `${process.pid}\n`, { encoding: 'utf8', mode: 0o600 });
+  let claimed = false;
+  try {
+    fs.mkdirSync(runDir, { recursive: false });
+    claimed = true;
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    const residue = fs.readdirSync(runDir);
+    if (residue.length > 0) throw new Error(`case already exists: ${runDir}`);
+    claimed = true;
+  }
+
+  const staging = fs.mkdtempSync(path.join(root, `.new-`));
   const bpPath = path.join(staging, 'BP.md');
   fs.writeFileSync(bpPath, bpText, { encoding: 'utf8', mode: 0o600 });
   let created = false;
   try {
-    initRun({ runDir, bpPath, runType });
+    initRunFn({ runDir, bpPath, runType, question });
     created = true;
   } finally {
     fs.rmSync(staging, { recursive: true, force: true });
-    if (!created) fs.rmSync(runDir, { recursive: true, force: true });
+    // Ownership-safe cleanup: this request removes only its own reservation.
+    // A non-empty directory is a committed case from another request (or real
+    // data) and is never deleted here.
+    if (!created && claimed && fs.existsSync(runDir) && fs.readdirSync(runDir).length === 0) {
+      fs.rmdirSync(runDir);
+    }
+    fs.rmSync(claimMarker, { force: true });
   }
   const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
   return { casePath: runDir, runId: state.run_id, slug: finalSlug };

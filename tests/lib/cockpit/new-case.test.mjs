@@ -5,6 +5,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { MAX_BP_BYTES, createCase, resolveCaseRoot } from '../../../packages/bizsim-pack/src/cockpit/new-case.mjs';
+import { registerCockpitRoutes } from "../../../packages/bizsim-pack/src/cockpit/routes.mjs";
+import { Readable } from "node:stream";
+import { readQuestion } from '../../../packages/bizsim-pack/src/lib/navigation.mjs';
+import { fileURLToPath } from 'node:url';
 
 const BP = '# BP\n\nA test business plan.\n';
 
@@ -54,6 +58,15 @@ test('createCase initializes one case under the configured root', () => withRoot
   assert.equal(state.run_type, 'decision_review');
 }));
 
+test('createCase forwards the submitted question to the run initializer', () => withRoot(() => {
+  const question = 'Should we enter DACH?';
+  const result = createCase({ question, slug: 'handoff', bpText: BP });
+  const runFile = path.join(result.casePath, 'RUN.md');
+  assert.ok(fs.readFileSync(runFile, 'utf8').includes(question), 'the submitted question must reach RUN.md');
+  // The question stays pending until an explicit H0 confirm (protocol owner).
+  assert.equal(readQuestion(result.casePath), '(H0 pending)');
+}));
+
 test('createCase refuses a taken slug and does not touch the existing case', () => withRoot(() => {
   const first = createCase({ question: 'Q1?', slug: 'beta', bpText: BP });
   const before = hashes(first.casePath);
@@ -81,3 +94,112 @@ test('createCase refuses a missing root, bad slug, and oversized BP', () => with
   assert.throws(() => createCase({ question: 'Q?', slug: 'delta', bpText: 'x'.repeat(MAX_BP_BYTES + 1) }), /larger/);
 }));
 
+
+test('createCase reclaims an empty stale reservation but never a committed case', () => withRoot((root) => {
+  // A dead process leaves an empty reservation: no state.json, no files.
+  const stale = path.join(root, 'case-stale');
+  fs.mkdirSync(stale);
+  const reclaimed = createCase({ question: 'Q?', slug: 'stale', bpText: BP });
+  assert.ok(fs.existsSync(path.join(reclaimed.casePath, 'state.json')));
+
+  // A committed case (state.json present) is never reclaimed.
+  const committed = createCase({ question: 'Q?', slug: 'taken', bpText: BP });
+  const before = hashes(committed.casePath);
+  assert.throws(() => createCase({ question: 'Q?', slug: 'taken', bpText: BP }), /already exists/);
+  assert.deepEqual(hashes(committed.casePath), before);
+}));
+
+test('a failed create removes only its own empty reservation', () => withRoot((root) => {
+  const committed = createCase({ question: 'Q?', slug: 'winner', bpText: BP });
+  const before = hashes(committed.casePath);
+  // A committed case is rejected at the claim step; no initRun ever runs.
+  assert.throws(() => createCase({ question: 'Q?', slug: 'winner', bpText: BP }), /already exists/);
+  assert.deepEqual(hashes(committed.casePath), before, 'a failed attempt must not touch the committed case');
+
+  const failingInit = () => { throw new Error('injected init failure'); };
+  // On a reclaimed stale reservation: failure leaves the name empty again.
+  fs.mkdirSync(path.join(root, 'case-stale-fail'));
+  assert.throws(
+    () => createCase({ question: 'Q?', slug: 'stale-fail', bpText: BP }, { initRun: failingInit }),
+    /injected init failure/,
+  );
+  assert.equal(fs.existsSync(path.join(root, 'case-stale-fail')), false, 'a failed reclaim leaves no partial directory');
+
+  // On a fresh name: failure leaves no partial directory.
+  assert.throws(
+    () => createCase({ question: 'Q?', slug: 'fresh-fail', bpText: BP }, { initRun: failingInit }),
+    /injected init failure/,
+  );
+  assert.equal(fs.existsSync(path.join(root, 'case-fresh-fail')), false);
+}));
+
+test('two concurrent same-slug creates produce exactly one committed case', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-new-case-race-'));
+  const previous = {
+    BSIM_CASES: process.env.BSIM_CASES,
+    BSIM_HOME: process.env.BSIM_HOME,
+    DSH_HOME: process.env.DSH_HOME,
+  };
+  process.env.BSIM_CASES = root;
+  delete process.env.BSIM_HOME;
+  delete process.env.DSH_HOME;
+  try {
+    const { spawn } = await import('node:child_process');
+    const cliPath = fileURLToPath(new URL('../../../packages/bizsim-pack/src/cockpit/new-case.mjs', import.meta.url));
+    const childScript = `(async () => {
+      const { createCase } = await import(${JSON.stringify(cliPath)});
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      try {
+        const result = createCase({ question: 'Q?', slug: 'race', bpText: ${JSON.stringify(BP)} });
+        console.log(JSON.stringify({ ok: true, path: result.casePath }));
+      } catch (error) {
+        console.log(JSON.stringify({ ok: false, message: error.message }));
+      }
+    })()`;
+    const children = [0, 1].map(() => spawn(process.execPath, ['--input-type=module', '-e', childScript]));
+    const outputs = await Promise.all(children.map((child) => new Promise((resolve, reject) => {
+      let out = '';
+      child.stdout.on('data', (chunk) => { out += chunk; });
+      child.on('close', (code) => code === 0 ? resolve(out.trim()) : reject(new Error(`child exited ${code}`)));
+    })));
+    const results = outputs.map((line) => JSON.parse(line.split('\n').at(-1)));
+    const winners = results.filter((entry) => entry.ok);
+    assert.equal(winners.length, 1, `exactly one create succeeds: ${JSON.stringify(results)}`);
+    assert.equal(results.filter((entry) => /already exists/.test(entry.message)).length, 1);
+    const caseDir = path.join(root, 'case-race');
+    assert.ok(fs.existsSync(path.join(caseDir, 'state.json')));
+    assert.equal(fs.readdirSync(root).filter((name) => name.startsWith('.new-')).length, 0, 'no staging residue');
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the new-case route reports the case as pending session link', async () => {
+  const routes = new Map();
+  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  const handler = routes.get('/bizsim/cases/new');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-new-route-'));
+  const previous = process.env.BSIM_CASES;
+  process.env.BSIM_CASES = root;
+  const body = [];
+  const sink = { status: 0, out: '' };
+  const req = Object.assign(Readable.from([JSON.stringify({ question: 'Q?', slug: 'route-pending', bpText: BP })]), { method: 'POST' });
+  const res = {
+    writeHead: (status) => { sink.status = status; },
+    end: (text) => { sink.out = text ?? ''; },
+  };
+  try {
+    await handler(req, res);
+  } finally {
+    if (previous === undefined) delete process.env.BSIM_CASES;
+    else process.env.BSIM_CASES = previous;
+  }
+  assert.equal(sink.status, 201, sink.out);
+  const payload = JSON.parse(sink.out);
+  assert.equal(payload.session, 'pending');
+  assert.ok(fs.existsSync(path.join(payload.casePath, 'state.json')));
+});

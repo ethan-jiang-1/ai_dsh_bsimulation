@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
     var NS = 'bizsim';
     var POLL_MS = 2000;
     var MAX_CASE_PATHS = 50;
+    var MAX_NEW_BP_BYTES = 1024 * 1024;
 
     // --- Dictionaries: every user-facing label; identifiers stay English ---
     var ZH = {
@@ -124,6 +125,8 @@ window.__ModuleLoader__.load({
       'cases.notRun': '另有工作区不是案件',
       'cases.refresh': '刷新',
       'cases.open': '打开',
+      'cases.linked': '会话已挂接',
+      'cases.unlinked': '会话未挂接',
       'cases.opening': '正在打开…',
       'cases.openFailed': '打开失败',
       'cases.question': '决策问题',
@@ -211,6 +214,7 @@ window.__ModuleLoader__.load({
       'hitl.frame_run': '立项确认',
       'hitl.review_route': '路线选择',
       'hitl.candidate_disposition': '采纳决定',
+      'hitl.blocked': '已阻塞，待人工复核',
       'hitl.option.confirm': '确认',
       'hitl.option.approve': '批准',
       'hitl.option.finalize': '继续采纳',
@@ -228,6 +232,7 @@ window.__ModuleLoader__.load({
       'cases.active': '进行中',
       'cases.closed': '已关闭',
       'cases.pending': '待你决定',
+      'cases.blocked': '已阻塞',
       'cases.current': '当前',
       'new.title': '新建推演',
       'new.guide': '新建推演',
@@ -238,6 +243,15 @@ window.__ModuleLoader__.load({
       'new.bp': '商业计划（粘贴文本）',
       'new.bpFile': '或选择文件',
       'new.type': '评审类型',
+      'new.advanced': '高级：更换评审类型',
+      'new.sensitivity': '材料敏感度',
+      'new.secretBlocked': '已声明 secret：本工具不受理，请改用受限环境线下处理',
+      'new.restrictedNotice': '已声明 restricted：仅本地处理，全程禁用外部网页访问',
+      'new.storageNote': '案件只保存在本机案例目录；可用 bsim archive/purge 归档或删除，不会自动外发',
+      'new.mixedConfirm': '请求中可能包含本工具不受理的内容（如预测/专业意见）。确认只保留决策评审部分并继续？',
+      'new.tooLarge': '材料超过 1 MiB 上限：请拆分，或只粘贴与决策相关的文本',
+      'new.readFailed': '文件无法读取：请粘贴关键文字，或换可读取版本；材料不会因此被误判为缺失',
+      'new.pendingLink': '案件已创建（{id}）；Lead 会话建立后自动挂接，当前：等待挂接',
       'new.submit': '创建并开始',
       'new.submitting': '正在创建…',
       'new.failed': '创建失败',
@@ -347,6 +361,8 @@ window.__ModuleLoader__.load({
       'cases.notRun': 'Other workspaces are not cases',
       'cases.refresh': 'Refresh',
       'cases.open': 'Open',
+      'cases.linked': 'Session linked',
+      'cases.unlinked': 'Session not linked',
       'cases.opening': 'Opening…',
       'cases.openFailed': 'Could not open the case',
       'cases.question': 'Decision question',
@@ -434,6 +450,7 @@ window.__ModuleLoader__.load({
       'hitl.frame_run': 'framing',
       'hitl.review_route': 'route choice',
       'hitl.candidate_disposition': 'adoption',
+      'hitl.blocked': 'Blocked, needs human review',
       'hitl.option.confirm': 'Confirm',
       'hitl.option.approve': 'Approve',
       'hitl.option.finalize': 'Finalize',
@@ -451,6 +468,7 @@ window.__ModuleLoader__.load({
       'cases.active': 'In progress',
       'cases.closed': 'Closed',
       'cases.pending': 'Needs you',
+      'cases.blocked': 'Blocked',
       'cases.current': 'Current',
       'new.title': 'New simulation',
       'new.guide': 'New simulation',
@@ -461,6 +479,15 @@ window.__ModuleLoader__.load({
       'new.bp': 'Business plan (paste text)',
       'new.bpFile': 'or choose a file',
       'new.type': 'Review type',
+      'new.advanced': 'Advanced: change review type',
+      'new.sensitivity': 'Material sensitivity',
+      'new.secretBlocked': 'Declared secret: not accepted here; use a restricted environment offline',
+      'new.restrictedNotice': 'Declared restricted: local processing only; external web access stays disabled',
+      'new.storageNote': 'Cases stay in the local case root; use bsim archive/purge to archive or delete. Nothing is sent out automatically',
+      'new.mixedConfirm': 'The request may include out-of-scope content (forecasts, professional advice). Keep only the decision-review part and continue?',
+      'new.tooLarge': 'The material exceeds the 1 MiB limit: split it, or paste only decision-relevant text',
+      'new.readFailed': 'The file could not be read: paste the key text or use a readable copy; it will not be treated as missing material',
+      'new.pendingLink': 'Case created ({id}); it links automatically once the Lead session exists. Current: awaiting link',
       'new.submit': 'Create and start',
       'new.submitting': 'Creating…',
       'new.failed': 'Create failed',
@@ -1298,7 +1325,9 @@ window.__ModuleLoader__.load({
         });
       }
       var next = p.ask && p.ask.hitl
-        ? trParams(t, 'brief.hitl', { type: tr(t, 'hitl.' + p.ask.hitl.type, p.ask.hitl.type) })
+        ? (p.ask.hitl.type === 'blocked'
+          ? tr(t, 'hitl.blocked') + (p.ask.hitl.reason ? ' — ' + p.ask.hitl.reason : '')
+          : trParams(t, 'brief.hitl', { type: tr(t, 'hitl.' + p.ask.hitl.type, p.ask.hitl.type) }))
         : tr(t, 'brief.noHuman');
       return React.createElement('div', { className: 'bsim-doc' },
         degraded ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'brief.degraded')) : null,
@@ -1476,9 +1505,12 @@ window.__ModuleLoader__.load({
           React.createElement('span', { className: 'bsim-dot' }),
           React.createElement('span', null, phase),
           React.createElement('time', { className: 'bsim-time', dateTime: text(row.updatedAt, ''), title: text(row.updatedAt, '') }, updated),
-          row.pending ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.pending')) : null,
+          row.pending === 'blocked'
+            ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.blocked'))
+            : row.pending ? React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.pending')) : null,
           props.current ? React.createElement(Tag, { tone: 'success' }, tr(t, 'cases.current')) : null,
           React.createElement(Tag, { tone: 'neutral' }, caseReadiness(t, row.ready)),
+          React.createElement(Tag, { tone: row.session === 'linked' ? 'success' : 'warn' }, tr(t, row.session === 'linked' ? 'cases.linked' : 'cases.unlinked')),
           React.createElement('button', {
             type: 'button',
             disabled: busy,
@@ -1489,15 +1521,25 @@ window.__ModuleLoader__.load({
 
     function NewCaseForm(props) {
       var t = props.t;
-      var state = React.useState({ question: '', slug: '', bpText: '', runType: 'decision_review', busy: false, error: null, created: null });
+      var state = React.useState({ question: '', slug: '', bpText: '', runType: 'decision_review', sensitivity: 'public', advanced: false, busy: false, error: null, created: null });
       var form = state[0];
       var setForm = state[1];
       var update = function (patch) {
         setForm(function (current) { return Object.assign({}, current, patch); });
       };
+      var byteLength = function (text) { return new TextEncoder().encode(text).length; };
       var submit = function (event) {
         if (event && typeof event.preventDefault === 'function') event.preventDefault();
         if (form.busy || !form.question.trim() || !form.bpText.trim()) return undefined;
+        if (form.sensitivity === 'secret') {
+          update({ error: tr(t, 'new.secretBlocked') });
+          return undefined;
+        }
+        if (form.sensitivity === 'mixed' && !window.confirm(tr(t, 'new.mixedConfirm'))) return undefined;
+        if (byteLength(form.bpText) > MAX_NEW_BP_BYTES) {
+          update({ error: tr(t, 'new.tooLarge') });
+          return undefined;
+        }
         update({ busy: true, error: null });
         return props.onCreate({ question: form.question, slug: form.slug, bpText: form.bpText, runType: form.runType })
           .then(function (created) { update({ busy: false, created: created }); })
@@ -1507,32 +1549,65 @@ window.__ModuleLoader__.load({
         var file = event && event.target && event.target.files ? event.target.files[0] : null;
         if (!file) return;
         var reader = new FileReader();
-        reader.onload = function () { update({ bpText: String(reader.result || '') }); };
+        reader.onload = function () {
+          var text = String(reader.result || '');
+          if (byteLength(text) > MAX_NEW_BP_BYTES) {
+            update({ bpText: '', error: tr(t, 'new.tooLarge') });
+            return;
+          }
+          update({ bpText: text, error: null });
+        };
+        reader.onerror = function () {
+          update({ bpText: '', error: tr(t, 'new.readFailed') });
+        };
         reader.readAsText(file);
       };
-      return React.createElement('form', { className: 'bsim-form', onSubmit: submit },
-        React.createElement('label', { className: 'bsim-field' },
+      var children = [
+        React.createElement('label', { className: 'bsim-field', key: 'q' },
           React.createElement('span', null, tr(t, 'new.question')),
           React.createElement('input', {
             value: form.question,
             placeholder: tr(t, 'new.questionHint'),
             onChange: function (event) { update({ question: event.target.value }); },
           })),
-        React.createElement('label', { className: 'bsim-field' },
+        React.createElement('label', { className: 'bsim-field', key: 'slug' },
           React.createElement('span', null, tr(t, 'new.slug')),
           React.createElement('input', {
             value: form.slug,
             placeholder: 'dach-2026',
             onChange: function (event) { update({ slug: event.target.value }); },
           })),
-        React.createElement('label', { className: 'bsim-field' },
+        React.createElement('label', { className: 'bsim-field', key: 'bp' },
           React.createElement('span', null, tr(t, 'new.bp')),
           React.createElement('textarea', {
             value: form.bpText,
             onChange: function (event) { update({ bpText: event.target.value }); },
           }),
           React.createElement('input', { type: 'file', accept: '.md,.markdown,.txt,text/plain', onChange: readFile })),
-        React.createElement('label', { className: 'bsim-field' },
+        React.createElement('p', { className: 'bsim-note', key: 'storage' }, tr(t, 'new.storageNote')),
+        React.createElement('label', { className: 'bsim-field', key: 'sens' },
+          React.createElement('span', null, tr(t, 'new.sensitivity')),
+          React.createElement('select', {
+            value: form.sensitivity,
+            onChange: function (event) { update({ sensitivity: event.target.value }); },
+          },
+          React.createElement('option', { value: 'public' }, 'public'),
+          React.createElement('option', { value: 'restricted' }, 'restricted'),
+          React.createElement('option', { value: 'mixed' }, 'mixed'),
+          React.createElement('option', { value: 'secret' }, 'secret'))),
+      ];
+      if (form.sensitivity === 'restricted') {
+        children.push(React.createElement('p', { className: 'bsim-note', key: 'restricted' }, tr(t, 'new.restrictedNotice')));
+      }
+      children.push(React.createElement('label', { className: 'bsim-field', key: 'advanced' },
+        React.createElement('span', null, tr(t, 'new.advanced')),
+        React.createElement('input', {
+          type: 'checkbox',
+          checked: form.advanced,
+          onChange: function (event) { update({ advanced: event.target.checked }); },
+        })));
+      if (form.advanced) {
+        children.push(React.createElement('label', { className: 'bsim-field', key: 'type' },
           React.createElement('span', null, tr(t, 'new.type')),
           React.createElement('select', {
             value: form.runType,
@@ -1540,15 +1615,24 @@ window.__ModuleLoader__.load({
           },
           React.createElement('option', { value: 'decision_review' }, tr(t, 'level.decision')),
           React.createElement('option', { value: 'stress_test' }, tr(t, 'level.stress')),
-          React.createElement('option', { value: 'quick_review' }, tr(t, 'level.quick')))),
-        form.error ? React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'new.failed') + ': ' + form.error) : null,
-        form.created ? React.createElement('p', { className: 'bsim-note' }, trParams(t, 'new.created', { id: form.created.runId })) : null,
-        React.createElement('div', { className: 'bsim-form-actions' },
-          React.createElement('button', {
-            type: 'submit',
-            className: 'bsim-button bsim-button--primary',
-            disabled: form.busy || !form.question.trim() || !form.bpText.trim(),
-          }, form.busy ? tr(t, 'new.submitting') : tr(t, 'new.submit'))));
+          React.createElement('option', { value: 'quick_review' }, tr(t, 'level.quick')))));
+      }
+      if (form.error) {
+        children.push(React.createElement('p', { className: 'bsim-state bsim-state--error', key: 'error' }, form.error));
+      }
+      if (form.created) {
+        children.push(React.createElement('p', { className: 'bsim-note', key: 'created' },
+          form.created.session === 'pending'
+            ? trParams(t, 'new.pendingLink', { id: form.created.runId })
+            : trParams(t, 'new.created', { id: form.created.runId })));
+      }
+      children.push(React.createElement('div', { className: 'bsim-form-actions', key: 'actions' },
+        React.createElement('button', {
+          type: 'submit',
+          className: 'bsim-button bsim-button--primary',
+          disabled: form.busy || !form.question.trim() || !form.bpText.trim() || form.sensitivity === 'secret',
+        }, form.busy ? tr(t, 'new.submitting') : tr(t, 'new.submit'))));
+      return React.createElement('form', { className: 'bsim-form', onSubmit: submit }, children);
     }
 
     function NewCaseTab(props) {

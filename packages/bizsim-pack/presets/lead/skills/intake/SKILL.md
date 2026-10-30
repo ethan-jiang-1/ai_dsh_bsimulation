@@ -21,9 +21,12 @@ description: Use when a new BP arrives and the Lead must run H0 — write the fr
    approval; `web_search` is unavailable and `web_fetch` is exact-URL only.
 6. Ask one H0 card with: run type, decision question, the frame summary (success
    measures, fixed constraints, decision preferences, owner, non-goals), horizon
-   and risk appetite, output format, the research preview (if any), and the BP
-   summary + top gaps. Recommended option first.
+   and risk appetite, output format, the research preview (if any), the BP
+   summary + top gaps, and an optional candidate-drafting authorization choice.
+   Recommended option first.
 7. On confirm: `./bin/bsim decide <run> --type frame_run --option confirm`
-   (`--owner operator` when the answer came from `human/ANSWERS.json`); then
-   `./bin/bsim advance <run> --to framed`.
+   (`--owner operator` when the answer came from `human/ANSWERS.json`). Add
+   `--authorize-candidates` only when the human explicitly chose to authorize
+   candidate drafting in that same H0 answer; never from an operator-prepared
+   answer or an omitted/timed-out one. Then `./bin/bsim advance <run> --to framed`.
 8. Do not read unrelated files or start analysis before H0 is confirmed.

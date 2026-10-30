@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { latestDecision } from './decisions.mjs';
+import { comparisonSet, latestDecision, retryExhausted } from './decisions.mjs';
 import { sectionBody } from './md.mjs';
 
 const PANEL_RUN_TYPES = ['stress_test', 'decision_review'];
@@ -82,12 +82,21 @@ export function phaseSkill(state, facts = {}) {
   return SKILL[state.phase] ?? null;
 }
 
+/** True when the confirmed comparison set has used up its retry budget. */
+export function routeExhausted(runDir) {
+  const members = comparisonSet(runDir);
+  return members !== null && retryExhausted(runDir, members);
+}
+
 export function statusLabel(status) {
   return STATUS_LABEL[status] ?? status;
 }
 
 /** One-line next action for the compass. */
 export function nextAction(state, facts = {}) {
+  if (facts.routeExhausted) {
+    return 'The candidate route is terminal-blocked (retry cap exhausted): record no H2 or FINAL; hand off to human review or start a new case.';
+  }
   if (state.status === 'blocked') return 'Record block_disposition block|resume|supersede.';
   if (state.status === 'superseded') return 'Terminal; no further action.';
   if (state.phase === 'intake') {
@@ -100,7 +109,11 @@ export function nextAction(state, facts = {}) {
   if (state.phase === 'simulated') {
     return 'Continue analysis, red team, panel, and PEV-A; when complete load synthesize, write the assessment, and advance to reviewed.';
   }
-  if (state.phase === 'candidates') return 'Run PEV-C on the active candidate; then advance to validated.';
+  if (state.phase === 'candidates') {
+    return Number.isInteger(state.comparison_round) && state.comparison_round >= 1
+      ? `Run PEV-C for every confirmed set member (comparison round ${state.comparison_round}); the gate needs a current-round pass for each; then advance to validated.`
+      : 'Run PEV-C on the active candidate; then advance to validated.';
+  }
   if (state.phase === 'validated') return 'H2: record candidate_disposition; write FINAL; then advance to closed.';
   if (state.phase === 'closed') {
     return state.status === 'accepted_working_view'
@@ -161,6 +174,8 @@ export function reviewedGate(state, facts = {}) {
 export function readQuestion(runDir) {
   const file = path.join(runDir, 'RUN.md');
   if (!fs.existsSync(file)) return '(H0 pending)';
+  const confirmation = latestDecision(runDir, 'frame_run', ['intake']);
+  if (confirmation?.option !== 'confirm') return '(H0 pending)';
   const body = sectionBody(fs.readFileSync(file, 'utf8'), 'Decision question');
   if (!body) return '(H0 pending)';
   const text = body.replace(/\s+/g, ' ').trim();
@@ -171,7 +186,7 @@ export function readQuestion(runDir) {
 /** Derived case compass; never authority; never a second writer. */
 export function deriveCompass(runDir, state = null) {
   const current = state ?? JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
-  const facts = readCompassFacts(runDir);
+  const facts = { ...readCompassFacts(runDir), routeExhausted: routeExhausted(runDir) };
   const skill = phaseSkill(current, facts);
   const action = nextAction(current, facts);
   const gate = current.phase === 'reviewed' ? reviewedGate(current, facts) : nextGate(current);

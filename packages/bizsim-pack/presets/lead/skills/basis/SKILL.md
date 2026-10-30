@@ -47,8 +47,16 @@ Rules:
   `bsim calc` writes the computed output, not the model.
 - Then run `./bin/bsim check <run> --gate basis` and
   `./bin/bsim check <run> --gate sources`.
-- Authorize the material basis before simulation:
+- Authorize the material basis before simulation, as its own control Ask
+  outside the H0/H1/H2 checkpoint cards. First compute and show the current
+  digest and a material summary (B-* row count, decision-critical gaps and
+  their routes), then ask one independent native `ask_user_question` whose only
+  question is whether the user approves this exact Basis snapshot. Record the
+  approval only after an explicit approve answer; a pending, skipped, or
+  timed-out answer writes no row — re-ask or stop instead of assuming consent:
   `DIGEST=$(./bin/bsim digest <run>)`;
   `./bin/bsim decide <run> --type basis_authorize --option approve --digest "$DIGEST"`;
   then `./bin/bsim advance <run> --to simulated`.
+  If the Basis or sources change afterwards, recompute the digest and ask
+  again; a stale digest fails the authorize gate.
 - Do not write scenarios or conclusions here.

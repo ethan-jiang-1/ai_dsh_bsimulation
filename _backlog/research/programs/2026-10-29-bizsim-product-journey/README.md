@@ -9,7 +9,7 @@ intent: Unify positioning, intake, case entry, DSH-native workflow, and executiv
 - status: active research; implementation intentionally paused
 - owner: product / UX / cockpit / run protocol
 - source issues: `2026-10-28-executive-ux`, `2026-10-29-new-simulation-entry`, `2026-10-29-bizsim-positioning-intake`
-- evidence boundary: repository source/spec inspection and delegated static research; no fresh live Web/model/BP walkthrough in this program yet
+- evidence boundary: repository source/spec inspection + delegated static research, **plus** live observations recorded on 2026-10-30 ([live observations](evidence/2026-10-30-live-observations.md)): real GUI turn, session auto-link, trace PASS, and the four read-only surfaces under a terminal-blocked route. A real human acceptance (L4) is still outstanding — see §11.2
 
 ## Research Files
 
@@ -177,7 +177,7 @@ H0 必须确认或明确标记：
 
 ## 5. 候选路径政策（用户策略已确认；runtime 未实现完整 enforcement）
 
-候选授权、comparison-set 确认、上限和逐项 PEV-C 的**产品策略**已由用户确认；不要将它们误认为当前 active-candidate/PEV 协议已支持完整集合；当前单 active slot 是未实现的 gap，不是目标策略。H0/H1 的 card-to-ledger mapping、草案生成/展示时点、每候选 PLAN digest/PEV result 存储与失败恢复还需协议 owner review，详见 [decision register P-19/P-20](decision-register.md)。
+候选授权、comparison-set 确认、上限、逐项 PEV-C 与失败恢复的**产品策略**已由用户确认；当前 single active slot 是与目标不符的 production gap。经批准的 checkpoint/card-row mapping 由 `bizsim-question-checkpoints` 实现，版本化 PEV history 与 terminal 转换由 `bizsim-candidate-pev` 实现（两者均已归档）；P-22 的 durable 表达随之落定。
 
 ### 5.1 已有候选优先
 
@@ -198,7 +198,7 @@ Agent 不得默默生成 A/B/C 再把其中一个当成推荐。若用户不授�
 
 ### 5.3 首版比较上限（已确认）
 
-**已确认的产品策略：**每次最多比较 3 个用户候选；基准/不行动路径另计。超出时必须请用户选子集或分批处理，不得静默截断。UI 和改写指引要在提交前显示上限。**当前运行协议的 active-candidate/PEV 路径尚未实现 3 项 comparison set 或 max-3 gate；逐项 PEV-C 的 PLAN digest/verdict 绑定仍缺方案，见 P-20。**
+**已确认的产品策略：**每次最多比较 3 个用户候选；基准/不行动路径另计。超出时必须请用户选子集或分批处理，不得静默截断。UI 和改写指引要在提交前显示上限。**该策略已由 `bizsim-candidate-pev`（2026-10-30 归档）落地**：集合行、comparison_round、逐候选 PLAN digest/verdict history、两次 retry 上限与 terminal-blocked、聚合 gate。
 
 ## 6. 硬拒绝、软引导、混合请求
 
@@ -310,24 +310,44 @@ Start / Right Sidebar guide
 2. Brief/Process/Decision/FINAL 的首屏层级和闭合/发布语言。
 3. 做一次真实 BP、真人 H0/H1/H2、1280/390/暗色走查；不把 operator L4 或静态测试当真人 UX 证据。
 
-## 10. 待用户 Review 的协议与实施决策
+## 10. 已批准的 change set 与剩余实现映射
 
-P-01 至 P-10、P-12、P-15、P-16 的用户策略已确认；它们尚未全部落到 schema/gates/CLI/UI。尚待核的兼容、权限、卡数/ledger mapping、case/change owner、逐项 PEV-C/recovery、privacy 与 DSH host surface 问题分别列于 [decision-register.md P-11、P-13、P-14、P-17–P-21](decision-register.md) 和 [review-plan.md](review-plan.md)。
+P-01–P-21 的产品策略及 change set 已确认；只剩 P-22 的实现映射：retry history/round identity 的持久化形状、terminal-blocked state 与 `blocked`→新 H1 transition。不得重新询问产品行为或更改批准的 change set。
 
-输入准入矩阵有 16 个 intake 场景；critical recommendation 的三个单独 guard 场景是 #17–19，不能把它们合并漏测。
+场景矩阵为 16 个 intake + 3 个 recommendation/guard scenarios（共 19），必须保留完整覆盖。
 
-## 11. Change decomposition recommendation
+## 11. Change decomposition
 
-先不要把三张 issue 各自开成独立产品 change。研究完成后建议按真实 capability boundary 重新决定：
+D81/D83–D85 批准三项 protected changes、两条 issue owners，均不增加新的 case-create route：
 
-- **Case entry / identity**：新问题、新 case、question persistence、workspace/session link、root/race hardening；与现有 `new-simulation-entry` 合并/更新。
-- **Decision Review intake**：定位、预检、硬拒绝/软缺口、候选政策、默认入口；归 `cockpit`，必要时与 case entry 同一 landing 但不同 review boundary。
-- **Manager surfaces / protocol language**：Brief/Process/Decision 分层、H0/H1/H2/Basis authorization 口径、FINAL/present/publish 表达；已有 executive UX 三个 changes 只在未完成 live acceptance 的地方补缺。
+- **`bizsim-question-checkpoints`**（本主 issue）：`run-protocol`，4 项以内；RUN question/H0 confirm+authorization、Basis digest Ask、H0/H1/H2 card-to-ledger contract。
+- **`case-entry-integrity`**（`2026-10-29-new-simulation-entry`）：`cockpit` + `deployment`，4 项以内；现有 Decision Review entry preflight/notice、question payload handoff、race-safe create 与 recoverable case/session linkage。
+- **`bizsim-candidate-pev`**（本主 issue，depends on `bizsim-question-checkpoints`）：`run-protocol` + `run-gates`，4 项以内；complete comparison set identity、per-candidate PLAN/PEV history、H1 reconfirm after revision、two retries、terminal block and aggregate gates.
 
-不按文件、前端/后端或 agent 人数拆分；每个 change 要能独立验收并有自己的 evidence seam。N > 3 时回到研究重新收缩。
+现有 cockpit Brief/Process/Decision 保持只读消费者，不新增第三 cockpit change。若将来有独立的 per-candidate display acceptance，再另行批准 UI change。
+
+## 11.1 实现落地状态（2026-10-30）
+
+三件 protected changes 的实际落地：
+
+| change | 状态 | 证据 |
+|---|---|---|
+| `bizsim-question-checkpoints` | **已归档** `2026-10-30-bizsim-question-checkpoints` | RUN question 持久化 + 显式 H0 confirm 派生 pending（含 legacy 全 schema 边界）、同答候选授权 provenance、Basis 独立 Ask（skill 契约）、无候选 H2 四态；`pnpm test` 全绿 |
+| `case-entry-integrity` | **已归档** `2026-10-30-case-entry-integrity` | 预检/披露/敏感度阻断、payload 交接、原子 claim（pid 存活回收死残留、绝不删已提交 case）、client 挂接态、session 自动挂接；**live E2E 实证**：真实 GUI 轮次 + 自动挂接 + `bsim check --gate trace` PASS（`runtime/e2e/live-link-proven.json`） |
+| `bizsim-candidate-pev` | **已归档** `2026-10-30-bizsim-candidate-pev` | 完整集合行（1–3、replay/成员变更拒绝）、comparison_round、逐候选 PLAN/PEV 历史与 owner 头、revision 门控的同集重确认、两次 retry 上限 + terminal-blocked、聚合 gate 逐成员完整性、critical guard 阻断 adopt、compass/投影阻塞态说真话；L4 人类验收见 §11.2（change 本身已按 L0/L1/L3 证据归档） |
+
+实证产物（gitignored，本机）：`runtime/e2e/live-link-proven.json`（会话时序与自动挂接）、`runtime/e2e/pev-live-walkthrough.json`（真实 case 的重试全生命周期）、`runtime/e2e/cases.png` 与 `turn.png`（真实 GUI 截图）。
+
+## 11.2 待办：L4 人类交付验收（唯一未完成项）
+
+契约层（L0/L1/L3）已全部落地并归档；剩下一项属于 `docs/evaluation.md` 的 **L4 delivery** face，只能由真人完成：
+
+- **做什么**：`node probes/e2e/acceptance-setup.mjs` 生成阻塞态真实案件（已预置 `runs/case-acceptance`），在 GUI 的 BizSim 案件中查看该行标签、打开案件看下一步提示、再试 `bsim decide … candidate_disposition` 确认被拒；然后回答一句：**这些提示对管理者是否可懂**。
+- **为什么不能自动化**：`4.4b` 要的是“人理解了”这一判断；数据面（HTTP 投影 `hitl=blocked`）、像素面（`runtime/e2e/cockpit-blocked.png` 显示「已阻塞」）、契约（client 测试）都已具备，唯独判断需要一个真人。
+- **另有一条更完整的 L4 形态**（可选，成本更高）：用真实 BP 从 H0 走到 published，覆盖 H0/H1/H2 与交付。
 
 ## 12. 证据边界
 
 本研究基于仓库 README、CONTEXT、OpenSpec specs、BizSim client/host/presets、pinned DSH client docs/source 和五个静态 delegated reviews。当前 live page 的 Client slot occupants/props 未完成确认（Inspect 查询超时），Goal UI 在当前 Config 目录显示 `absent`，Team UI 是否启用也未确认。没有把历史 Delivery Record、operator L4、通用 DSH screenshots 当作本轮真人 UX 证明。
 
-下一步是把三张 issue 的交叉内容按上面的统一契约整理成一张主 issue，并将本研究拆成可实施但彼此不重复的 OpenSpec change；在产品拍板前不改运行代码。
+已批准的三-change implementation map 与证据边界见上文；planning artifacts 正在按 source issue owners 生成。生成/评审阶段不改生产代码或 authoritative main specs。

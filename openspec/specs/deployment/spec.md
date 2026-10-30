@@ -91,22 +91,37 @@ NOT write or install anything.
 
 ### Requirement: The new-case route writes only under the configured case root
 
-`POST /bizsim/cases/new` SHALL resolve the case root from the setup record or `BSIM_CASES`, SHALL reject a missing root, an invalid or occupied slug, and a BP over the size bound, and SHALL leave no partial case directory on failure. It SHALL write `input/BP.md`, run `bsim init`, and return `{ casePath, runId }`.
+`POST /bizsim/cases/new` SHALL resolve the case root from the setup record or `BSIM_CASES`, require a non-empty question and a supported payload, and reject a missing root, invalid or occupied slug, unreadable/empty/oversized BP, or unsupported run type. It SHALL claim the target exclusively before initialization and clean up only its own reservation or staging on failure. It SHALL return `{ casePath, runId }` only after successful initialization.
 
 #### Scenario: A valid create
 
-- **WHEN** the root exists, the slug is free, and the BP is under the bound
-- **THEN** the directory contains `state.json`, `RUN_RECORD.md`, and `input/BP.md`
+- **WHEN** the root exists, the slug is free, the question is non-empty, and the BP is readable and under the bound
+- **THEN** exactly one case is created under the configured root with `state.json`, `RUN_RECORD.md`, `RUN.md`, and `input/BP.md`, and the submitted question reaches the protocol initializer
+
+#### Scenario: Concurrent requests use the same slug
+
+- **WHEN** two create requests concurrently reserve the same `case-<slug>` target
+- **THEN** exactly one request succeeds and the other fails without deleting or changing the successful case
+
+#### Scenario: Initialization fails after reservation
+
+- **WHEN** `bsim init` fails after this request acquired the target reservation
+- **THEN** this request removes only its own reservation/staging data and leaves no partial case directory
 
 #### Scenario: A taken slug
 
-- **WHEN** `case-<slug>` already exists
+- **WHEN** `case-<slug>` already exists before the request
 - **THEN** the route rejects and does not modify the existing directory
 
 #### Scenario: A missing root
 
 - **WHEN** no setup record or `BSIM_CASES` resolves
 - **THEN** the route rejects with an actionable message and writes nothing
+
+#### Scenario: Invalid entry payload
+
+- **WHEN** the question is blank, the BP is unreadable/empty/oversized, or the run type is unsupported
+- **THEN** the route returns an actionable error and writes no case data
 
 ### Requirement: Case data stays outside the pack
 

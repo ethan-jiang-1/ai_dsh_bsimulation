@@ -19,7 +19,20 @@ description: Use when the H1 route is candidates and the Lead must build or revi
    `as needed`, `pending`, `-`, or `n/a`. Use `unknown — owner: ...; route: ...`
    only when a real validation owner and route exist.
 4. Run `./bin/bsim check <run> --gate plan`; fix the named section/row.
-5. Select/revise the candidate, write the PEV-C lane, and have the validator name
-   `PLAN.md` in `VALIDATE.md`. Then `./bin/bsim check <run> --gate pev` and advance
-   to `validated`.
-6. Do not judge whether the strategy is good; PEV-C and the human H2 do that.
+5. The H1 answer records the complete comparison set in one command; never
+   split it across answers or change its membership afterwards:
+   `./bin/bsim decide <run> --type candidate_selection --option select --candidates <id,id,id>`
+   (1-3 distinct existing candidate ids; baseline/no-action is recorded outside
+   this set and never counts toward the cap).
+6. Write the PEV-C lane for a set member and have the validator name `PLAN.md`
+   in `VALIDATE.md` with the current `plan_digest` and `comparison_round`. Then
+   `./bin/bsim check <run> --gate pev`; it passes only when every confirmed
+   member has a current-round pass.
+7. On a member's failed PEV-C: the owner revises that PLAN (new digest), then
+   the root Lead re-asks H1 and the user reconfirms the unchanged comparison
+   set (`--candidates` with exactly the same ids); `comparison_round` advances
+   and the whole set is re-compared and revalidated. A candidate gets the
+   initial attempt plus at most two retries; a third failed attempt exhausts
+   the route — it stays terminal-blocked with no H2 or FINAL, and only human
+   review or a new case can proceed.
+8. Do not judge whether the strategy is good; PEV-C and the human H2 do that.

@@ -42,7 +42,13 @@ export function checkFrame(runDir) {
     return { ok: false, errors: [`state: ${error.message}`] };
   }
   if (!Number.isInteger(state.run_schema_version)) {
-    return { ok: true, errors: [], legacy: true, note: 'legacy: no run_schema_version' };
+    // The explicit-H0-confirm boundary applies to every schema: a legacy run
+    // without a confirm row stays pending and cannot advance. No migration.
+    const decision = latestDecision(runDir, 'frame_run', ['intake']);
+    if (decision?.option !== 'confirm') {
+      return { ok: false, legacy: true, errors: ['legacy run: no frame_run confirm at intake; the question stays pending'] };
+    }
+    return { ok: true, errors: [], legacy: true, note: 'legacy: no run_schema_version; H0 confirm verified' };
   }
   const errors = [];
   const file = path.join(runDir, 'frame/GOAL.md');
@@ -60,7 +66,7 @@ export function checkFrame(runDir) {
     checkTable(text, 'Decision preferences', /^DP-\d+$/, ['preference', 'tradeoff'], errors, { required: false });
   }
   if (state.run_schema_version >= 8 && readQuestion(runDir) === '(H0 pending)') {
-    errors.push('RUN.md has no decision question');
+    errors.push('RUN.md decision question is missing or pending H0 confirmation');
   }
   const decision = latestDecision(runDir, 'frame_run', ['intake']);
   if (!decision) errors.push('no frame_run decision at intake');

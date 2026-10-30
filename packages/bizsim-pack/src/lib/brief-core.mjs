@@ -16,6 +16,19 @@ export const EFFECT_KINDS = ['delta', 'ending_cash', 'level', 'ratio', 'duration
 export const ROUTE_KINDS = ['evidence', 'decision'];
 export const SEVERITIES = ['critical', 'major', 'minor'];
 
+/**
+ * The critical guards a conditional_go adoption still owes: severity critical
+ * conditions whose status is anything but satisfied. Empty for every other
+ * recommendation or when all critical guards are satisfied.
+ */
+export function adoptionGuardsOpen(brief) {
+  if (!brief || brief.recommendation !== 'conditional_go') return [];
+  const conditions = Array.isArray(brief.instrument?.validation?.conditions)
+    ? brief.instrument.validation.conditions
+    : [];
+  return conditions.filter((condition) => condition?.severity === 'critical' && condition?.status !== 'satisfied');
+}
+
 const TOP_LEVEL = ['call', 'criteria', 'crux', 'change', 'against', 'gaps', 'instrument', 'ask', 'provenance'];
 const PLACEHOLDER = [
   /\b(TBD|TODO)\b/i,

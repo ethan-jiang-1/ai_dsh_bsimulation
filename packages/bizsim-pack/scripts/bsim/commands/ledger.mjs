@@ -4,16 +4,18 @@ import { readState } from '../../../src/lib/state.mjs';
 import { attachSession, findWorkspaceSessions, traceEvents, traceFacts, traceRun, writeTrace } from '../../../src/lib/trace.mjs';
 
 export const decide = {
-  usage: 'bsim decide <runDir> --type <frame_run|basis_authorize|review_route|block_disposition|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--digest <64-hex>] [--owner human|operator] [--note <text>]',
+  usage: 'bsim decide <runDir> --type <frame_run|basis_authorize|review_route|block_disposition|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--candidates <id,id,id>]   # candidates: one H1 answer, 1-3 distinct ids, [--digest <64-hex>] [--owner human|operator] [--note <text>] [--authorize-candidates]   # authorize-candidates: frame_run confirm only, owner human',
   run({ positional, flags }) {
-    allowFlags(flags, ['type', 'option', 'candidate', 'digest', 'owner', 'note']);
+    allowFlags(flags, ['type', 'option', 'candidate', 'candidates', 'digest', 'owner', 'note', 'authorize-candidates']);
     const id = appendDecision(requireDir(positional[1]), {
       type: requireText(flags, 'type'),
       option: requireText(flags, 'option'),
       candidate: optionalText(flags, 'candidate', 'none'),
+      candidates: optionalText(flags, 'candidates', null),
       owner: optionalText(flags, 'owner', 'human'),
       note: optionalText(flags, 'note', ''),
       digest: optionalText(flags, 'digest', null),
+      authorizeCandidates: flags['authorize-candidates'] === true,
     });
     process.stdout.write(`${id}\n`);
     return 0;

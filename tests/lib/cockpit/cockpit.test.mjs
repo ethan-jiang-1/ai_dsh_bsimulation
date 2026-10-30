@@ -215,3 +215,41 @@ test('the projection route returns 400 for a malformed run and 404 for no run', 
   routes.get('/bizsim/final')({ url: '/bizsim/final' }, noRun.res);
   assert.equal(noRun.out.status, 404);
 });
+
+test('the projection exposes the session link state', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  const unlinked = buildProjection(runDir);
+  assert.equal(unlinked.session, 'unlinked');
+  mutateState(runDir, (state) => { state.session_id = 'session-link-0010'; });
+  assert.equal(buildProjection(runDir).session, 'linked');
+});
+
+test('a retry-exhausted case is projected as blocked, not as a pending H2', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  mutateState(runDir, (state) => {
+    state.phase = 'validated';
+    state.status = 'blocked';
+    state.comparison_round = 3;
+  });
+  // One confirmed member whose lanes record three failed PEV-C attempts.
+  fs.mkdirSync(path.join(runDir, 'candidates/C1'), { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'candidates/C1/PLAN.md'), '# PLAN\n', 'utf8');
+  fs.mkdirSync(path.join(runDir, 'decisions'), { recursive: true });
+  fs.writeFileSync(
+    path.join(runDir, 'decisions/DECISIONS.md'),
+    '| DEC-001 | candidate_selection | reviewed | select | C1 | user | confirmed | |\n',
+    'utf8',
+  );
+  for (const iteration of [1, 2, 3]) {
+    const lane = path.join(runDir, `candidates/C1/pev/c/iter-${iteration}`);
+    fs.mkdirSync(lane, { recursive: true });
+    fs.writeFileSync(path.join(lane, 'VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: fail\n', 'utf8');
+  }
+
+  const projection = buildProjection(runDir);
+  assert.equal(projection.ask.hitl.type, 'blocked', 'an exhausted route must not offer an H2 card');
+  assert.equal(projection.ask.hitl.options, '');
+  assert.match(projection.ask.hitl.reason, /retry cap exhausted/);
+  assert.ok(projection.process.refusals.some((line) => /retry cap exhausted/.test(line)),
+    `refusals must name the block, got ${JSON.stringify(projection.process.refusals)}`);
+});

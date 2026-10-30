@@ -93,25 +93,22 @@ SHALL reject an unknown owner without writing a row.
 
 ### Requirement: H2 disposition is recorded at the review route
 
-`bsim decide --type candidate_disposition` SHALL be accepted only when the run
-is at `reviewed` or `validated`, and the decision row SHALL record that phase in
-its `node` column. At any other phase it SHALL fail without appending a row. A
-`closed` run SHALL reject every new decision and keep its published status. The
-final and structure gates SHALL accept only a `candidate_disposition` row whose
-recorded node is `reviewed` or `validated`.
+`bsim decide --type candidate_disposition` SHALL be accepted only at `reviewed` or `validated`, recorded in the row's `node` column; any other phase SHALL fail without a row, and a `closed` run SHALL reject every new decision. The final and structure gates SHALL accept only a disposition row recorded at those phases. A no-candidate `decision_review` with `review_route finalize` SHALL accept all four dispositions, asked separately from the H1 route answer.
 
 #### Scenario: Disposition at intake
 
-- **WHEN** a run at `intake` requests
-  `bsim decide --type candidate_disposition`
-- **THEN** the command exits non-zero, appends no row, and a FINAL that would
-  otherwise pass still fails the final gate
+- **WHEN** a run at `intake` requests `bsim decide --type candidate_disposition`
+- **THEN** the command exits non-zero, appends no row, and a FINAL that would otherwise pass still fails the final gate
 
 #### Scenario: Disposition at the review route
 
-- **WHEN** a run at `reviewed` or `validated` records a
-  `candidate_disposition`
+- **WHEN** a run at `reviewed` or `validated` records a `candidate_disposition`
 - **THEN** the row's node is that phase and the final gate accepts it
+
+#### Scenario: No-candidate finalize disposition
+
+- **WHEN** a `decision_review` has `review_route finalize`, no active candidate, and the human selects any one of `adopt`, `revise`, `alternative`, or `reject` on the separate H2 card
+- **THEN** `bsim decide` records the selected no-candidate disposition at the approved H2 phase
 
 #### Scenario: Decision after publish
 
@@ -153,30 +150,40 @@ recorded node is `reviewed` or `validated`.
 
 ### Requirement: H0 writes a confirmed frame
 
-A v3+ run SHALL write `frame/GOAL.md` with objective, intended outcome, success measures (`SM-*`), fixed constraints (`FC-*`), decision preferences (`DP-*`), decision owner, non-goals, and risk posture. `advance --to framed` SHALL require a `frame_run` row at `intake` whose latest option is `confirm` and a frame with no placeholder value.
+A v3+ run SHALL write a complete `frame/GOAL.md` and SHALL seed the sole `RUN.md## Decision question` field with the submitted question or a pending placeholder. Only a latest `frame_run confirm` at `intake` SHALL confirm the exact RUN question; optional candidate-draft authorization SHALL ride the same H0 answer provenance, default false. `advance --to framed` SHALL require the latest row to be `confirm`, a non-placeholder question, and a complete frame.
 
 #### Scenario: A confirmed frame
 
-- **WHEN** the frame is filled and `frame_run confirm` is recorded at intake
-- **THEN** `bsim advance --to framed` passes the `frame` gate
+- **WHEN** a case is initialized with a proposed question and H0 confirms that exact question
+- **THEN** `RUN.md` retains the question and `advance --to framed` passes the frame gate
 
 #### Scenario: No frame decision
 
-- **WHEN** the frame is filled but no `frame_run` row exists
-- **THEN** `advance --to framed` fails naming the missing decision and state is unchanged
+- **WHEN** a case has a complete frame and non-empty question but no `frame_run confirm`
+- **THEN** the question remains H0 pending and advancement fails without changing state
 
 #### Scenario: A placeholder frame
 
 - **WHEN** a required frame field is empty or still a `<...>` placeholder
 - **THEN** the `frame` gate fails naming the section or row
 
+#### Scenario: Revised question
+
+- **WHEN** H0 records `revise` for the current question
+- **THEN** the revised RUN question remains pending until a later explicit `confirm`
+
+#### Scenario: Candidate authorization is optional and auditable
+
+- **WHEN** H0 confirms a frame with candidate-draft authorization explicitly selected
+- **THEN** the same H0 answer provenance records that authorization; an omitted or negative value records no authorization
+
 ### Requirement: The Basis is authorized before simulation
 
-A v3+ run SHALL record `basis_authorize` at `basis` with option `approve` and a note `basis_digest=<64-hex>` equal to the current `basisDigest`. `advance --to simulated` SHALL refuse a missing row, a non-approve option, or a stale digest.
+A v3+ run SHALL record `basis_authorize` at `basis` with option `approve` and a note `basis_digest=<64-hex>` equal to the current `basisDigest`. The root Lead SHALL issue one independent native `ask_user_question` after showing the current Basis digest and material summary. Missing, skipped, or timed-out answers SHALL append no authorization row. `advance --to simulated` SHALL refuse a missing row, a non-approve option, or a stale digest.
 
 #### Scenario: A matching authorization
 
-- **WHEN** `basis_authorize approve` carries the current digest
+- **WHEN** the user answers the Basis authorization Ask with approve and the row carries the current digest
 - **THEN** `advance --to simulated` passes the `authorize` gate
 
 #### Scenario: A stale digest
@@ -188,6 +195,11 @@ A v3+ run SHALL record `basis_authorize` at `basis` with option `approve` and a 
 
 - **WHEN** the run is at `basis` with no `basis_authorize` row
 - **THEN** `advance --to simulated` fails and state is unchanged
+
+#### Scenario: A pending authorization answer
+
+- **WHEN** the Basis Ask answer is absent, skipped, or times out
+- **THEN** no `basis_authorize` row is appended and advancement remains blocked
 
 ### Requirement: The review route is a human decision
 
@@ -243,17 +255,62 @@ For a v4+ run, `assessment/ASSESSMENT.md` and the active candidate `PLAN.md` SHA
 
 ### Requirement: PEV follows the active candidate
 
-For a v4+ run, the PEV gate SHALL inspect `pev/a` and only `candidates/<state.active_candidate>/pev/c`. A non-active candidate lane SHALL be reported as superseded and SHALL NOT block or satisfy the run. At `candidates` with no active candidate the gate SHALL fail.
+For a v4+ run, PEV-C SHALL be read per confirmed set member, each with an append-only history keyed by candidate, PLAN digest, comparison round, iteration, and verdict. H2 SHALL wait for a current-round pass on every member. A PLAN revision SHALL invalidate that member's pass and require an H1 answer confirming unchanged membership, then full-set re-comparison. Each candidate SHALL get one attempt plus two retries; after both fail the run stays blocked with no disposition, H2, or FINAL.
+
+#### Scenario: One candidate remains unvalidated
+
+- **WHEN** one member of a two-candidate set has passed current-round PEV-C and the other has no current-round verdict
+- **THEN** the candidate set is not validated and H2 is rejected
+
+#### Scenario: A failed PLAN is revised
+
+- **WHEN** a candidate's current PLAN fails PEV-C and its owner records a new revision
+- **THEN** the run becomes blocked pending a new H1 answer that reconfirms the exact set before another comparison round can start
+
+#### Scenario: A revised PLAN is not re-compared
+
+- **WHEN** the comparison snapshot names an older PLAN revision than a set member's current PLAN
+- **THEN** no PEV-C for that round can satisfy H2
+
+#### Scenario: Full set passes
+
+- **WHEN** every confirmed candidate's current PLAN revision has a passing PEV-C in the latest comparison round
+- **THEN** the candidate set may advance to H2
 
 #### Scenario: An unselected failing lane
 
-- **WHEN** a non-active candidate lane records `fail` and the active lane records `pass`
-- **THEN** the PEV gate passes and reports the non-active lane as superseded
+- **WHEN** a candidate directory outside the H1-confirmed comparison set has a failing PEV-C lane
+- **THEN** it is not applicable to this set and SHALL NOT supersede or satisfy any confirmed member's PEV-C requirement
 
 #### Scenario: No active candidate
 
-- **WHEN** a `decision_review` is at `candidates` with no `active_candidate`
-- **THEN** the PEV gate fails naming the missing selection
+- **WHEN** a run at `candidates` requests a PEV-C check without selecting a member of the confirmed comparison set for the next attempt
+- **THEN** the PEV gate fails naming the missing target attempt
+
+#### Scenario: A changed candidate plan after PEV-C
+
+- **WHEN** a candidate PLAN digest differs from the digest named by its latest PEV-C pass
+- **THEN** that pass is stale and cannot satisfy H2
+
+#### Scenario: First retry remains available
+
+- **WHEN** a candidate's initial PEV-C fails
+- **THEN** one owner revision and unchanged-set H1 reconfirmation may start retry one
+
+#### Scenario: Second retry remains available
+
+- **WHEN** a candidate's first retry fails
+- **THEN** one more owner revision and unchanged-set H1 reconfirmation may start retry two
+
+#### Scenario: Retry cap exhausted
+
+- **WHEN** a candidate's initial PEV-C attempt and both allowed retries have failed
+- **THEN** status remains `blocked`, the current phase and complete failure history are retained, and no candidate disposition/H2/FINAL can be recorded in this run
+
+#### Scenario: Failure is not removed from the set
+
+- **WHEN** an H1 retry answer attempts to drop or replace the failed candidate
+- **THEN** the answer is rejected and the full set remains in the run history
 
 ### Requirement: PEV binds the digest it verified
 
@@ -271,7 +328,27 @@ For a v4+ run, PEV-A `PLAN.md`/`VALIDATE.md` SHALL name the current `source_iter
 
 ### Requirement: Candidate decisions are finite and name a real candidate
 
-`candidate_selection` SHALL accept only `select`, `build_alternatives`, `revise` at `reviewed`; `candidate_disposition` SHALL accept only `adopt`, `revise`, `alternative`, `reject` at `reviewed`/`validated`. A named candidate SHALL be a `candidates/<id>/` directory; `select` needs one. A `decision_review` disposition SHALL use `active_candidate`; a non-candidate run SHALL record `none`. An unknown option, missing directory, or invalid candidate SHALL fail without a row.
+`candidate_selection` at `reviewed` SHALL record the complete H1-confirmed set as one to three distinct existing candidate ids in one row; baseline and no-action SHALL stay outside that set and its cap. Missing, duplicate, unknown, added, removed, or replaced members SHALL be rejected, as SHALL a second set answer not opened by an owner PLAN revision. A candidate-route disposition SHALL be accepted only at `validated` for a set member; a `finalize` route SHALL record `none` at `reviewed`.
+
+#### Scenario: A complete H1 set
+
+- **WHEN** the user confirms route `candidates` and a set of two existing candidate ids
+- **THEN** one H1 answer records the complete set and its answer provenance
+
+#### Scenario: Candidate cap
+
+- **WHEN** the H1 answer contains four user candidates
+- **THEN** it fails without truncating or recording a partial set
+
+#### Scenario: Duplicate or unknown member
+
+- **WHEN** the H1 answer repeats a candidate id or names a missing candidate directory
+- **THEN** it fails without writing a comparison-set row
+
+#### Scenario: A retry changes membership
+
+- **WHEN** a failed candidate PLAN has been revised and the retry H1 answer omits, replaces, or adds a member
+- **THEN** the answer is rejected and the recorded comparison set remains unchanged
 
 #### Scenario: An unknown option
 
@@ -280,17 +357,27 @@ For a v4+ run, PEV-A `PLAN.md`/`VALIDATE.md` SHALL name the current `source_iter
 
 #### Scenario: A missing candidate
 
-- **WHEN** `candidate_selection select --candidate C9` runs and `candidates/C9/` does not exist
+- **WHEN** a candidate-selection answer names an id with no candidate directory
 - **THEN** it fails and appends no row
 
 #### Scenario: A non-active disposition
 
-- **WHEN** the active candidate is C1 and a decision_review disposition names C2
+- **WHEN** an H2 disposition names a candidate outside the H1-confirmed set
 - **THEN** it fails and appends no row
+
+#### Scenario: A candidate disposition before validation
+
+- **WHEN** a candidate route attempts `candidate_disposition` at `reviewed`
+- **THEN** the command fails without appending a row
+
+#### Scenario: A no-candidate disposition after H1 finalize
+
+- **WHEN** a `decision_review` has `review_route finalize`, no active candidate, and records `candidate_disposition adopt` at `reviewed`
+- **THEN** the row records candidate `none` and is valid for the no-candidate H2 path
 
 #### Scenario: A quick review disposition
 
-- **WHEN** a quick_review records `candidate_disposition adopt` with no candidate
+- **WHEN** a `quick_review` records `candidate_disposition adopt` with no candidate
 - **THEN** the row records `none` and the final gate accepts it
 
 ### Requirement: A block is a human-routed control state

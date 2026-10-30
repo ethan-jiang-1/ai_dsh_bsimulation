@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { planDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
+import { readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { bsim, initViaCli, writeCandidate } from '../../helpers/run.mjs';
+
+function candidatesPhaseRun(ids) {
+  const runDir = initViaCli('decision_review');
+  const stateFile = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  state.phase = 'reviewed';
+  state.status = 'human_review_needed';
+  fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  for (const id of ids) writeCandidate(runDir, id);
+  const selected = bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidates', ids.join(',')]);
+  assert.equal(selected.status, 0, selected.stderr);
+  const next = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  next.phase = 'candidates';
+  next.status = 'draft_by_agent';
+  next.basis_digest = 'c'.repeat(64);
+  fs.writeFileSync(stateFile, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+  // The fixture PLAN headers carry a TBD basis digest; align them so only the
+  // round binding varies in these tests.
+  for (const id of ids) {
+    const plan = path.join(runDir, 'candidates', id, 'PLAN.md');
+    fs.writeFileSync(plan, fs.readFileSync(plan, 'utf8').replace('source_basis_digest: TBD', `source_basis_digest: ${'c'.repeat(64)}`), 'utf8');
+  }
+  return runDir;
+}
+
+function writeRoundLane(runDir, candidate, { round, verdict = 'pass' }) {
+  const state = readState(runDir);
+  const lane = path.join(runDir, 'candidates', candidate, 'pev/c', 'iter-1');
+  fs.mkdirSync(lane, { recursive: true });
+  const headers = [
+    `- source_iteration: ${state.iteration}`,
+    `- plan_digest: ${planDigest(runDir, candidate)}`,
+    `- comparison_round: ${round}`,
+    '- validated_by: validator',
+    '- source_set: PLAN.md',
+  ].join('\n');
+  for (const name of ['PLAN.md', 'EXECUTE.md', 'DISPOSITION.md']) {
+    fs.writeFileSync(path.join(lane, name), name === 'PLAN.md' ? `# PLAN\n\n${headers}\n` : `# ${name}\n`, 'utf8');
+  }
+  fs.writeFileSync(path.join(lane, 'VALIDATE.md'), `# VALIDATE\n\n${headers}\n\nvalidation_verdict: ${verdict}\n`, 'utf8');
+}
+
+test('a confirmed set stamps comparison round 1', () => {
+  const runDir = candidatesPhaseRun(['C1', 'C2']);
+  assert.equal(readState(runDir).comparison_round, 1);
+});
+
+test('a candidate PEV-C iteration must carry the open comparison round', () => {
+  const runDir = candidatesPhaseRun(['C1', 'C2']);
+  writeRoundLane(runDir, 'C1', { round: 2 });
+  const result = runGate(runDir, 'pev');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /comparison_round 2 does not match 1/);
+
+  const strict = [...fs.readdirSync(path.join(runDir, 'candidates/C1/pev/c/iter-1'))];
+  assert.ok(strict.includes('VALIDATE.md'));
+  for (const name of ['PLAN.md', 'VALIDATE.md']) {
+    const file = path.join(runDir, 'candidates/C1/pev/c/iter-1', name);
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('comparison_round: 2', 'comparison_round: 1'), 'utf8');
+  }
+  // Aggregate completeness: C2 still owes its current-round lane.
+  writeRoundLane(runDir, 'C2', { round: 1, verdict: 'pass' });
+  assert.equal(runGate(runDir, 'pev').ok, true, runGate(runDir, 'pev').errors.join('; '));
+});
+
+test('the pev gate aggregates every confirmed member in the current round', () => {
+  const runDir = candidatesPhaseRun(['C1', 'C2']);
+  writeRoundLane(runDir, 'C1', { round: 1, verdict: 'pass' });
+
+  // C2 has no lane at all: the set is incomplete.
+  const missing = runGate(runDir, 'pev');
+  assert.equal(missing.ok, false);
+  assert.match(missing.errors.join('; '), /C2.*has no current-round PEV-C/);
+
+  // C2 presents a stale-round pass: still not a current-round result.
+  writeRoundLane(runDir, 'C2', { round: 2, verdict: 'pass' });
+  const stale = runGate(runDir, 'pev');
+  assert.equal(stale.ok, false);
+  assert.match(stale.errors.join('; '), /comparison_round 2 does not match 1/);
+
+  // C2 presents the current round: the set passes.
+  const iter2 = path.join(runDir, 'candidates/C2/pev/c/iter-1');
+  for (const name of ['PLAN.md', 'VALIDATE.md']) {
+    const file = path.join(iter2, name);
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('comparison_round: 2', 'comparison_round: 1'), 'utf8');
+  }
+  const complete = runGate(runDir, 'pev');
+  assert.equal(complete.ok, true, complete.errors.join('; '));
+
+  // A newest failing iteration on C2 fails the set even with an earlier pass.
+  writeRoundLane(runDir, 'C2', { round: 1, verdict: 'fail' });
+  const lane = path.join(runDir, 'candidates/C2/pev/c/iter-2');
+  fs.mkdirSync(lane, { recursive: true });
+  for (const name of ['PLAN.md', 'EXECUTE.md', 'DISPOSITION.md', 'VALIDATE.md']) {
+    fs.copyFileSync(path.join(iter2, name), path.join(lane, name));
+  }
+  const validate = path.join(lane, 'VALIDATE.md');
+  fs.writeFileSync(validate, `${fs.readFileSync(validate, 'utf8').replace('validation_verdict: pass', 'validation_verdict: fail')}`, 'utf8');
+  const regressed = runGate(runDir, 'pev');
+  assert.equal(regressed.ok, false);
+  assert.match(regressed.errors.join('; '), /iter-2 validation_verdict is fail/);
+});

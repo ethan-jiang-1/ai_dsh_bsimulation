@@ -317,3 +317,56 @@ test('the client section map names every section and pins the public exports', (
     'relativeTime',
   ]);
 });
+
+test('the new-case form preflights sensitivity, size, storage, and link state', () => {
+  const src = fs.readFileSync(BUNDLE, 'utf8');
+  assert.match(src, /MAX_NEW_BP_BYTES/, 'the client bounds the BP before POST');
+  assert.match(src, /byteLength/, 'the size guard measures bytes');
+  assert.match(src, /new\.sensitivity/, 'the form asks the declared sensitivity');
+  assert.match(src, /sensitivity === 'secret'/, 'a declared secret blocks submission before the POST');
+  assert.match(src, /new\.secretBlocked/, 'the secret refusal is explained');
+  assert.match(src, /new\.restrictedNotice/, 'restricted discloses local-only processing');
+  assert.match(src, /new\.storageNote/, 'the form discloses local storage and deletion');
+  assert.match(src, /new\.mixedConfirm/, 'a mixed task asks the user to confirm narrowing');
+  assert.match(src, /window\.confirm/, 'narrowing confirmation is an explicit user step');
+  assert.match(src, /new\.tooLarge/, 'an oversized file is explained before POST');
+  assert.match(src, /new\.advanced/, 'non-primary run depth sits behind an advanced control');
+  assert.match(src, /form\.advanced/, 'the run-type choice is not a first-screen task');
+  assert.match(src, /new\.pendingLink/, 'a created case shows the pending-link state');
+  assert.match(src, /session === 'pending'/, 'the created panel distinguishes unlinked from linked');
+});
+
+test('the entry form covers the preflight-affected intake scenarios', () => {
+  const src = fs.readFileSync(BUNDLE, 'utf8');
+  // Scenario 3: no decidable question -> submit stays disabled (no POST).
+  assert.match(src, /!form\.question\.trim\(\) \|\| !form\.bpText\.trim\(\) return undefined|!form\.question\.trim\(\)/);
+  // Scenario 7: mixed narrowing confirmation before POST.
+  assert.match(src, /new\.mixedConfirm/);
+  // Scenario 12: unreadable file reports recovery instead of treating it as missing.
+  assert.match(src, /onerror/);
+  assert.match(src, /new\.readFailed/);
+  // Scenario 14: a short one-line question with a BP is accepted (no length gate on question).
+  assert.doesNotMatch(src, /question\.trim\(\)\.length < \d+/);
+  // Scenario 16: declared secret blocks before POST; restricted allows with notice.
+  assert.match(src, /sensitivity === 'secret'/);
+  assert.match(src, /new\.restrictedNotice/);
+});
+
+test('the cases page shows whether each case is linked to its Lead session', () => {
+  const src = fs.readFileSync(BUNDLE, 'utf8');
+  assert.match(src, /cases\.linked/);
+  assert.match(src, /cases\.unlinked/);
+  assert.match(src, /row\.session === 'linked'/);
+});
+
+test('the client renders the blocked route instead of a pending decision', () => {
+  const src = fs.readFileSync(BUNDLE, 'utf8');
+  assert.match(src, /hitl\.blocked/, 'a blocked route needs its own copy');
+  assert.match(src, /p\.ask\.hitl\.type === 'blocked'/, 'the blocked branch must bypass the pending template');
+});
+
+test('the cases row distinguishes a blocked route from a pending decision', () => {
+  const src = fs.readFileSync(BUNDLE, 'utf8');
+  assert.match(src, /cases\.blocked/, 'a blocked case needs its own row tag');
+  assert.match(src, /row\.pending === 'blocked'/, 'the blocked tag must not reuse the pending copy');
+});

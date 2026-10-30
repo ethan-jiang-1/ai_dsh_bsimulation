@@ -52,7 +52,7 @@ export function writePevLane(runDir, laneRel, iteration, verdict) {
   const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
   const candidate = laneRel.startsWith('candidates/');
   const headers = candidate
-    ? `- source_iteration: ${state.iteration}\n- plan_digest: TBD\n- source_set: PLAN.md`
+    ? `- source_iteration: ${state.iteration}\n- plan_digest: TBD\n- validated_by: validator\n- source_set: PLAN.md`
     : `- source_iteration: ${state.iteration}\n- source_basis_digest: ${state.basis_digest ?? 'TBD'}`;
   for (const name of ['PLAN.md', 'EXECUTE.md', 'DISPOSITION.md']) {
     fs.writeFileSync(path.join(lane, name), name === 'PLAN.md' ? `# PLAN\n\n${headers}\n` : `# ${name}\n`, 'utf8');

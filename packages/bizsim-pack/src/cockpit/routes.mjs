@@ -128,7 +128,9 @@ async function newCaseRoute(req, res) {
       bpText: payload.bpText,
       runType: payload.runType,
     });
-    send(res, 201, created);
+    // The case exists; session linking happens asynchronously through the
+    // public session/created event, so the client must not claim a live link.
+    send(res, 201, { ...created, session: 'pending' });
   } catch (error) {
     send(res, 400, { error: error.message });
   }

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { comparisonSet, retryExhausted } from '../lib/decisions.mjs';
 
 /**
  * Read-only process document for the cockpit. It reads only known bundle files,
@@ -185,7 +186,7 @@ function phaseArtifacts(runDir, state, verdicts, pev) {
   };
 }
 
-function phaseStates(state, hitl) {
+function phaseStates(state, hitl, exhausted = false) {
   const current = PHASES.indexOf(state.phase);
   const finalize = hitl.some((row) => row.type === 'review_route' && row.option === 'finalize');
   const quick = state.run_type === 'quick_review';
@@ -195,7 +196,9 @@ function phaseStates(state, hitl) {
       if (finalize && value !== 'current') value = 'skipped';
       if (quick) value = 'n/a';
     }
-    if (value === 'current' && state.status === 'blocked') value = 'blocked';
+    // An exhausted candidate route is terminal even when the status label was
+    // never flipped: show it as blocked rather than as work in progress.
+    if (value === 'current' && (state.status === 'blocked' || exhausted)) value = 'blocked';
     return { id, state: value };
   });
 }
@@ -336,7 +339,9 @@ export function buildProcessDetail(runDir, state) {
   const artifacts = phaseArtifacts(runDir, state, verdicts, pev);
   const basis = basisSummary(runDir);
   const distribution = verdictDistribution(verdicts);
-  const phases = phaseStates(state, hitl).map((phase) => {
+  const members = comparisonSet(runDir);
+  const exhausted = members !== null && retryExhausted(runDir, members);
+  const phases = phaseStates(state, hitl, exhausted).map((phase) => {
     const withGates = {
       ...phase,
       artifacts: artifacts[phase.id] ?? [],

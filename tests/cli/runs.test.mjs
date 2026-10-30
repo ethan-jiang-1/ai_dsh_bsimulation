@@ -114,6 +114,7 @@ test('the question appears in list and index after H0', () => {
   const a = initBundle(directory, 'case-a');
   const runFile = path.join(a, 'RUN.md');
   fs.writeFileSync(runFile, fs.readFileSync(runFile, 'utf8').replace('TBD in H0.', 'Should we enter DACH?'), 'utf8');
+  assert.equal(bsim(['decide', a, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']).status, 0);
   const listed = bsim(['list', directory]);
   assert.equal(listed.status, 0, listed.stderr);
   assert.match(listed.stdout, /Should we enter DACH\?/);
@@ -121,6 +122,32 @@ test('the question appears in list and index after H0', () => {
   bsim(['index', directory]);
   const index = fs.readFileSync(path.join(directory, 'INDEX.md'), 'utf8');
   assert.match(index, /Should we enter DACH\?/);
+});
+
+test('init preserves the submitted question but lists it as pending before H0 confirmation', () => {
+  const directory = root();
+  const runDir = path.join(directory, 'case-question');
+  const question = 'Should we enter DACH?';
+  const created = bsim(['init', runDir, '--bp', BP, '--type', 'quick_review', '--question', question]);
+  assert.equal(created.status, 0, created.stderr);
+  assert.ok(fs.readFileSync(path.join(runDir, 'RUN.md'), 'utf8').includes(question));
+
+  const pending = JSON.parse(bsim(['list', directory, '--json']).stdout);
+  assert.equal(pending[0].question, '(H0 pending)');
+
+  assert.equal(bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']).status, 0);
+  const confirmed = JSON.parse(bsim(['list', directory, '--json']).stdout);
+  assert.equal(confirmed[0].question, question);
+
+  const empty = bsim(['init', path.join(directory, 'invalid-empty'), '--bp', BP, '--type', 'quick_review', '--question', '']);
+  assert.equal(empty.status, 2);
+  assert.match(empty.stderr, /missing --question <value>/);
+  assert.equal(fs.existsSync(path.join(directory, 'invalid-empty')), false);
+
+  const multiline = bsim(['init', path.join(directory, 'invalid-lines'), '--bp', BP, '--type', 'quick_review', '--question', 'two lines\nare not one question']);
+  assert.equal(multiline.status, 2);
+  assert.match(multiline.stderr, /question must be a non-empty single line/);
+  assert.equal(fs.existsSync(path.join(directory, 'invalid-lines')), false);
 });
 
 test('a copied case lists without a sibling and keeps its state', () => {

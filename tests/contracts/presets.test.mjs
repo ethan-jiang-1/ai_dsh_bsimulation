@@ -14,6 +14,16 @@ test('only the Lead has the web tool face', () => {
   assert.match(preset('lead'), /dsh-tool-web/, 'the Lead owns the approved batch');
 });
 
+test('the Basis authorization is an independent root-Lead Ask', () => {
+  const skill = fs.readFileSync(path.join(root, 'packages/bizsim-pack/presets/lead/skills/basis/SKILL.md'), 'utf8');
+  const authorize = skill.slice(skill.indexOf('Authorize the material basis'));
+  assert.match(authorize, /ask_user_question/, 'authorization must be one independent native Ask');
+  assert.match(authorize, /digest/i, 'the Ask must show the current Basis digest');
+  assert.match(authorize, /material summary|材料摘要/i, 'the Ask must show a material summary');
+  assert.match(authorize, /pending|timed out|timeout|未答|超时/i, 'a pending or timed-out answer writes no row');
+  assert.doesNotMatch(skill, /H0 card|与 H0 合并|merge.*H0/i);
+});
+
 test('the Lead injects the case compass and keeps the custom skill root', () => {
   const lead = preset('lead');
   assert.match(lead, /instructionFileCandidates:/);
@@ -74,4 +84,14 @@ test('every preset bundledSkillDir resolves to a real skill root', () => {
       fs.rmSync(profile, { recursive: true, force: true });
     }
   }
+});
+
+test('the candidate and deliver skills carry the set/retry/H2 contract', () => {
+  const candidate = fs.readFileSync(path.join(root, 'packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md'), 'utf8');
+  assert.match(candidate, /--candidates/, 'H1 confirmation records the complete set in one answer');
+  assert.match(candidate, /unchanged comparison set|不变集合|原完整集合|exactly the same ids/, 'retry reconfirmation must keep membership unchanged');
+  assert.match(candidate, /two retries|两次重试|两次 retry/, 'the per-candidate cap is stated');
+  const deliver = fs.readFileSync(path.join(root, 'packages/bizsim-pack/presets/lead/skills/deliver/SKILL.md'), 'utf8');
+  assert.match(deliver, /validated/, 'candidate-route H2 is recorded only at validated');
+  assert.match(deliver, /terminal-blocked|人工复核|另建新 case|new case/, 'exhaustion hands off to human review or a new case');
 });

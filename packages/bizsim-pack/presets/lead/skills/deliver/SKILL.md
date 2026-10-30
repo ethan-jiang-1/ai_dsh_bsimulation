@@ -9,14 +9,20 @@ description: Use when the human has decided to close or adopt and the Lead must 
    after the case reaches `validated`. If it is `stop`, do not deliver. If the
    case is already `closed`, skip to step 6 (present/publish); do not record H2
    again.
-2. At `reviewed` or `validated`, record H2 first, for every run type:
+2. Record H2 only at the route's allowed phase: a candidate route at
+   `validated` after the aggregate PEV gate passes for every confirmed member;
+   a no-candidate `finalize` route at `reviewed` (see step 2b). A
+   retry-exhausted candidate route is terminal-blocked: record no H2 and hand
+   off to human review or a new case.
    `./bin/bsim decide <run> --type candidate_disposition --option <adopt|revise|alternative|reject>`
    (`--owner operator` when the answer was prepared). Pass the optional
    "what tipped it" rationale as `--note <text>`. For `decision_review`, run
    PEV-C on the active candidate and record the disposition without a second
    `--candidate` unless it is the active one; a non-candidate run records `none`.
-   For a run without candidates, H1 and H2 are one card; record both rows from
-   that answer.
+   For a run without candidates, H1 route and H2 disposition are separate
+   cards: after the H1 `finalize` answer, ask one independent H2 card offering
+   `adopt|revise|alternative|reject`, then record that row with candidate
+   `none`. A pending or timed-out H2 answer writes no row.
 3. Write `deliverables/FINAL.md` from the v9 template (the `## Decision brief`
    region is already marked) and run `./bin/bsim brief <run> --write` so the
    region reflects the H2 row. For a v8 or earlier case, write the twelve

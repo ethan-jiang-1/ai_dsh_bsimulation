@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { allowFlags, requireDir, requireText, statusOf } from '../args.mjs';
+import { allowFlags, optionalText, requireDir, requireText, statusOf } from '../args.mjs';
 import { assertAgentPack, checkAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
 import { basisDigest } from '../../../src/lib/digest.mjs';
 import { initRun } from '../../../src/lib/init.mjs';
@@ -10,13 +10,14 @@ import { PHASES, isTransitionAllowed, mutateState, readState, withLock, writeCur
 import { phaseGates, runGates } from '../../../src/lib/check.mjs';
 
 export const init = {
-  usage: 'bsim init <runDir> --bp <path> --type <quick_review|stress_test|decision_review>',
+  usage: 'bsim init <runDir> --bp <path> --type <quick_review|stress_test|decision_review> [--question <text>]',
   run({ positional, flags }) {
-    allowFlags(flags, ['bp', 'type']);
+    allowFlags(flags, ['bp', 'type', 'question']);
     const state = initRun({
       runDir: requireDir(positional[1]),
       bpPath: requireText(flags, 'bp'),
       runType: requireText(flags, 'type'),
+      question: optionalText(flags, 'question', 'TBD in H0.'),
     });
     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`);
     return 0;
@@ -78,6 +79,18 @@ export const advance = {
     // (e.g. a legacy `closed` run left at `draft_by_agent`).
     if (target !== state.phase && !isTransitionAllowed(state.phase, target)) {
       throw new Error(`illegal transition: ${state.phase} -> ${target}`);
+    }
+    // The explicit-H0-confirm boundary applies to every schema, including
+    // legacy runs whose filtered gate set skips the frame gate.
+    if (target === 'framed') {
+      const decision = latestDecision(runDir, 'frame_run', ['intake']);
+      if (decision?.option !== 'confirm') {
+        const message = decision
+          ? `latest frame_run option is ${decision.option}, not confirm`
+          : 'no frame_run confirm at intake; the question stays pending';
+        appendCheckLog(runDir, 'advance:framed', false, message);
+        throw new Error(message);
+      }
     }
     const gates = phaseGates(state.run_type, target, state.run_schema_version ?? 0);
     if (gates.length > 0) {

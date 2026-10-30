@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { planDigest } from '../digest.mjs';
+import { comparisonSet } from '../decisions.mjs';
 import { exists, headerValue, read } from '../md.mjs';
 import { readState } from '../state.mjs';
 
@@ -42,7 +43,22 @@ export function checkPev(runDir) {
   const active = state.active_candidate;
 
   const lanes = [{ rel: 'pev/a', dir: path.join(runDir, 'pev/a'), kind: 'assessment' }];
-  if (active) {
+  const setMembers = Number.isInteger(state.comparison_round) && state.comparison_round >= 1
+    ? (comparisonSet(runDir) ?? [])
+    : null;
+  const memberLanes = new Set(setMembers ?? []);
+  if (setMembers) {
+    // A confirmed comparison set is the lane set: every member is inspected;
+    // there is no single active slot in the set flow.
+    for (const id of setMembers) {
+      lanes.push({
+        rel: `candidates/${id}/pev/c`,
+        dir: path.join(runDir, 'candidates', id, 'pev/c'),
+        kind: 'candidate',
+        candidate: id,
+      });
+    }
+  } else if (active) {
     lanes.push({
       rel: `candidates/${active}/pev/c`,
       dir: path.join(runDir, 'candidates', active, 'pev/c'),
@@ -55,7 +71,7 @@ export function checkPev(runDir) {
   const candidatesRoot = path.join(runDir, 'candidates');
   if (exists(candidatesRoot)) {
     for (const entry of fs.readdirSync(candidatesRoot)) {
-      if (entry === active) continue;
+      if (entry === active || memberLanes.has(entry)) continue;
       const lane = path.join(candidatesRoot, entry, 'pev/c');
       if (exists(lane)) superseded.push(entry);
     }
@@ -63,8 +79,10 @@ export function checkPev(runDir) {
 
   let inspected = 0;
   let candidateLanes = 0;
+  const inspectedMembers = new Set();
   for (const lane of lanes) {
     if (!exists(lane.dir)) continue;
+    if (lane.kind === 'candidate') inspectedMembers.add(lane.candidate);
     const iters = fs.readdirSync(lane.dir).filter((entry) => entry.startsWith('iter-'));
     if (iters.length === 0) continue;
 
@@ -112,7 +130,14 @@ export function checkPev(runDir) {
         checkLaneHeaders(errors, lane.rel, newest, iterDir, {
           source_iteration: String(state.iteration),
           plan_digest: digest,
+          ...(Number.isInteger(state.comparison_round) && state.comparison_round >= 1
+            ? { comparison_round: String(state.comparison_round) }
+            : {}),
         });
+        const validator = headerValue(read(validate), 'validated_by');
+        if (!validator) {
+          errors.push(`${lane.rel}/${newest}/VALIDATE.md missing validated_by (who ran this PEV-C)`);
+        }
         const plan = path.join(runDir, 'candidates', lane.candidate, 'PLAN.md');
         if (exists(plan)) {
           const planText = read(plan);
@@ -129,6 +154,17 @@ export function checkPev(runDir) {
     }
   }
 
+  // Aggregate completeness: every confirmed member needs a current-round lane.
+  // A member whose newest iteration is not a current-round pass already fails
+  // through the per-lane checks above; a member with no lane at all fails here.
+  if (setMembers) {
+    for (const id of setMembers) {
+      if (!inspectedMembers.has(id)) {
+        errors.push(`candidates/${id}/pev/c has no current-round PEV-C iteration for comparison round ${state.comparison_round}`);
+      }
+    }
+  }
+
   if (inspected === 0) {
     if (errors.length === 0 && state?.run_type === 'quick_review') {
       return { ok: true, errors, note: 'quick_review: no PEV lane required' };
@@ -136,9 +172,11 @@ export function checkPev(runDir) {
     errors.push('no PEV lane with iter-* (expected PEV-A or PEV-C)');
   }
   if (state?.run_type === 'decision_review' && state.phase === 'candidates' && candidateLanes === 0) {
-    errors.push(active
-      ? `decision_review at candidates needs a candidate PEV-C lane (${CANDIDATE_PEV_PATH})`
-      : 'decision_review at candidates needs an active candidate; select one first');
+    errors.push(setMembers
+      ? 'decision_review at candidates needs a current-round PEV-C lane for every confirmed set member'
+      : active
+        ? `decision_review at candidates needs a candidate PEV-C lane (${CANDIDATE_PEV_PATH})`
+        : 'decision_review at candidates needs an active candidate; select one first');
   }
   return {
     ok: errors.length === 0,

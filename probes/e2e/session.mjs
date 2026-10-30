@@ -267,6 +267,34 @@ try {
     if (composerReady) break;
     await sleep(400);
   }
+  // A disabled composer usually means no workspace is selected yet. The page
+  // renders the workspace picker on the seat; pick the requested workspace in
+  // the page (its own hint says to select it there), then wait again.
+  if (!composerReady && workspace) {
+    const wanted = path.basename(workspace);
+    log(`composer idle; selecting workspace "${wanted}" in the page`);
+    const picked = await evaluate(`(async () => {
+      const wanted = ${JSON.stringify(wanted)};
+      const clickables = [...document.querySelectorAll('button, [role=button], label, div, span')]
+        .filter((el) => /选择工作区|Select workspace/i.test((el.textContent || '').slice(0, 30)));
+      if (clickables.length === 0) return 'no-picker';
+      clickables[0].click();
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      const items = [...document.querySelectorAll('[role=menuitem], [role=option], li, div')]
+        .filter((el) => el.childElementCount === 0 && (el.textContent || '').trim() === wanted);
+      if (items.length === 0) return 'no-item';
+      items[items.length - 1].click();
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      return 'picked';
+    })()`);
+    log(`workspace pick: ${picked}`);
+    const retryStart = Date.now();
+    while (Date.now() - retryStart < 20000) {
+      composerReady = await evaluate(`Boolean(document.querySelector('[contenteditable="true"][data-composer-input]'))`);
+      if (composerReady) break;
+      await sleep(400);
+    }
+  }
   if (!composerReady) throw new Error('composer did not mount; is the Web client built? see dev/README.md, or pass --dsh-bin <installed dsh> --no-overlays');
 
   // The seat is the new-task chip, not the running session's preset. Read it

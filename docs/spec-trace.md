@@ -20,8 +20,8 @@ so a reader can load one capability block instead of scanning the whole table.
 | cockpit | The client identifies the pack in the sidebar | `tests/contracts/cockpit-client.test.mjs` :: the client identifies the pack in the sidebar without owning the document title |
 | cockpit | Chinese copy keeps identifiers in English | `tests/contracts/cockpit-client.test.mjs` :: Chinese copy translates prose and keeps identifiers in English |
 | cockpit | The cockpit has a cases home | `tests/lib/cockpit/cockpit-cases.test.mjs` :: the cases route returns run metadata and writes nothing |
-| cockpit | The client offers one new-simulation entry | `tests/contracts/cockpit-client.test.mjs` :: the client registers four sidebar tabs and their chips |
-| cockpit | A newly created case opens its own empty state | human: the live E2E opened the newly created case and showed `not_ready` without prior case data; narrow-screen/dark live checks remain unrun |
+| cockpit | The client offers one new-simulation entry | `tests/contracts/cockpit-client.test.mjs` :: the new-case form preflights sensitivity, size, storage, and link state |
+| cockpit | A newly created case opens its own empty state | `tests/lib/host/host-session-link.test.mjs` :: a session created on a case workspace links through the bsim writer |
 | cockpit | The cockpit projects a bounded process document | `tests/lib/cockpit/cockpit-process.test.mjs` :: the process document carries the eight phases and the finalize skips |
 | cockpit | The process tab is read-only and auditable | `tests/contracts/cockpit-client.test.mjs` :: the process tab is read-only and does not poll |
 | cockpit | The cockpit derives one reliability line from case evidence | `tests/lib/cockpit/cockpit-process.test.mjs` :: the projection derives reliability from case evidence |
@@ -47,7 +47,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | deployment | Setup can install a release tarball | `tests/cli/setup.test.mjs` :: setup --from-tarball installs the artifact and records the installed identity |
 | deployment | Setup resolves the host home and validates data roots | `tests/installation/setup-doctor-boundaries.test.mjs` :: a blank home resolves to the global default and a profile case root is refused |
 | deployment | Setup defaults the case root outside the DSH home | `tests/cli/setup.test.mjs` :: setup defaults the case root outside the pack and refuses a missing dsh |
-| deployment | The new-case route writes only under the configured case root | `tests/lib/cockpit/new-case.test.mjs` :: createCase initializes one case under the configured root |
+| deployment | The new-case route writes only under the configured case root | `tests/lib/cockpit/new-case.test.mjs` :: the new-case route reports the case as pending session link |
 | deployment | Doctor exposes the deployment data inventory | `tests/cli/setup-data.test.mjs` :: doctor --data prints the deployment inventory and its deletion note |
 | deployment | Clean removes only deployment metadata | `tests/cli/setup-data.test.mjs` :: clean removes only deployment metadata and needs --yes |
 | deployment | The setup record is a per-profile registry | `tests/cli/setup-data.test.mjs` :: two profiles keep two records and clean --profile removes one |
@@ -67,7 +67,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | host-boundary | The BizSim bundle defaults the GUI to Chinese | `tests/contracts/locale-default.test.mjs` :: the bundle leaves locale choice to the profile |
 | host-boundary | The host half reads the effective session directory from the public service | `tests/lib/host/host-directory.test.mjs` :: the public working-directory service wins over the session header |
 | host-boundary | The host half records a portable present receipt | `tests/lib/host/host-receipt.test.mjs` :: a presented file in a case gets one relative receipt |
-| legacy-runs | Legacy runs keep their contract | `tests/cli/runs.test.mjs` :: a legacy run is marked and the record gate reports LEGACY, not PASS |
+| legacy-runs | Legacy runs keep their contract | `tests/cli/frame-decision.test.mjs` :: a legacy run without H0 confirm stays pending and cannot advance |
 | legacy-runs | The reference move keeps the v7 gate | `tests/lib/state/on-demand.test.mjs` :: the reference move keeps the v7 root shims beside reference/ |
 | legacy-runs | The v8 structure gate follows the current phase | `tests/lib/state/on-demand.test.mjs` :: the current structure gate follows the current phase and run type |
 | legacy-runs | A v8 case starts without later-phase artifacts | `tests/lib/state/on-demand.test.mjs` :: a v8 init has no later-phase real artifacts |
@@ -79,7 +79,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | legacy-runs | A v7 case keeps the 19-file structure gate | `tests/lib/state/on-demand.test.mjs` :: the v7 structure gate keeps the 19-file list |
 | legacy-runs | A v8 case keeps its pre-v9 structure set | `tests/lib/state/on-demand.test.mjs` :: a v8 run keeps its structure gate without the brief |
 | legacy-runs | A v8 case keeps its pre-v9 FINAL | `tests/lib/gates/brief.test.mjs` :: a v8 FINAL keeps the twelve-section list and needs no region |
-| run-gates | PEV gate requires a passing verdict | `tests/lib/state/run.test.mjs` :: pev gate reads iterations numerically, not lexicographically |
+| run-gates | PEV gate requires a passing verdict | `tests/lib/state/comparison-set.test.mjs` :: the third failed attempt exhausts the retry cap and terminal-blocks the route |
 | run-gates | Advance enforces the phase acceptance gates | `tests/cli/lifecycle.test.mjs` :: reviewed without FINAL stays reviewed, and the failure names the gate |
 | run-gates | bsim check evaluates one named gate | `tests/cli/surface.test.mjs` :: check requires --gate and never prints a bare PASS |
 | run-gates | A failed standalone check is audited | `tests/cli/surface.test.mjs` :: a failing check appends an audit row and touches no state; a pass stays silent |
@@ -96,23 +96,23 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-protocol | The effective agent preset is the last selection event | `tests/lib/evidence/trace.test.mjs` :: a later seat selection satisfies the Lead preset gate |
 | run-protocol | Headless HITL answers are run-scoped and fail closed | `tests/lib/state/hitl.test.mjs` :: headless HITL fails closed when the answer file is absent |
 | run-protocol | Decisions carry provenance | `tests/cli/surface.test.mjs` :: decide records who supplied the decision |
-| run-protocol | H2 disposition is recorded at the review route | `tests/cli/surface.test.mjs` :: a candidate_disposition at intake is rejected and seeds no H2 row |
+| run-protocol | H2 disposition is recorded at the review route | `tests/lib/state/h2-no-candidate.test.mjs` :: a no-candidate finalize H2 accepts all four dispositions |
 | run-protocol | Runs are listed without selecting a latest | `tests/cli/runs.test.mjs` :: list shows every run without selecting a latest |
 | run-protocol | The run index is derived data | `tests/cli/runs.test.mjs` :: index is derived and never writes state |
-| run-protocol | H0 writes a confirmed frame | `tests/lib/state/human-control.test.mjs` :: a filled frame and a confirm row pass the frame gate |
+| run-protocol | H0 writes a confirmed frame | `tests/cli/frame-decision.test.mjs` :: confirm after revise reveals the exact question and advances |
 | run-protocol | The Basis is authorized before simulation | `tests/lib/state/human-control.test.mjs` :: a stale Basis authorization fails and a matching one passes |
 | run-protocol | The review route is a human decision | `tests/lib/state/human-control.test.mjs` :: the review gate requires a non-stop route at reviewed |
 | run-protocol | Decision options are finite and phase-bound | `tests/lib/state/human-control.test.mjs` :: unknown options and wrong phases append no row |
 | run-protocol | Evidence names the iteration and digest it used | `tests/lib/gates/iteration-binding.test.mjs` :: a stale assessment iteration or digest fails the assessment gate |
-| run-protocol | PEV follows the active candidate | `tests/lib/gates/iteration-binding.test.mjs` :: PEV follows the active candidate and binds its plan digest |
+| run-protocol | PEV follows the active candidate | `tests/lib/gates/comparison-round.test.mjs` :: the pev gate aggregates every confirmed member in the current round |
 | run-protocol | PEV binds the digest it verified | `tests/lib/gates/iteration-binding.test.mjs` :: a stale PEV-A basis digest fails |
-| run-protocol | Candidate decisions are finite and name a real candidate | `tests/lib/gates/iteration-binding.test.mjs` :: candidate decisions are finite and name a real active candidate |
+| run-protocol | Candidate decisions are finite and name a real candidate | `tests/lib/state/comparison-set.test.mjs` :: retry reconfirmation opens after an owner PLAN revision, with unchanged membership |
 | run-protocol | A block is a human-routed control state | `tests/lib/state/failure-rerun.test.mjs` :: only a human block_disposition changes the blocked status |
 | run-protocol | Feedback carries a finite route | `tests/lib/state/failure-rerun.test.mjs` :: feedback routes are finite |
 | run-protocol | Research results are recorded with provenance | `tests/lib/evidence/research.test.mjs` :: plan, approve, record, and accept form one auditable batch |
 | run-protocol | The case compass is derived | `tests/lib/state/navigation.test.mjs` :: the compass is derived, route-aware, and byte-identical |
 | run-protocol | The entry skill resolves from the case state | `tests/lib/state/navigation.test.mjs` :: the resolver covers every reachable state and route |
-| run-protocol | The H0 question is the cover question | `tests/lib/state/navigation.test.mjs` :: the question is pending until H0 writes RUN.md |
+| run-protocol | The H0 question is the cover question | `tests/lib/state/navigation.test.mjs` :: the question is pending until H0 explicitly confirms RUN.md |
 | run-protocol | The case entry is bounded | `tests/contracts/doc-contract.test.mjs` :: the case router stays inside the entry budget and keeps the invariants |
 | run-protocol | The workspace view uses case language | `tests/cli/runs.test.mjs` :: the workspace view says case and keeps run_id in JSON |
 | run-protocol | The workspace index is manual and derived | `tests/cli/runs.test.mjs` :: the workspace index is manual and byte-identical when nothing changed |

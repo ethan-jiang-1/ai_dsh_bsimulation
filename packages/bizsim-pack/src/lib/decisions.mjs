@@ -1,6 +1,40 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+/** Numeric iteration suffix of `iter-<n>`; null otherwise. */
+function iterationNumber(name) {
+  const match = /^iter-(\d+)$/.exec(name);
+  return match ? Number(match[1]) : null;
+}
+
+/**
+ * All recorded PEV-C attempts for one candidate: [{iteration, verdict}] in
+ * numeric order. Append-only lane files are the history; nothing else counts.
+ */
+export function pevAttempts(runDir, candidate) {
+  const lane = path.join(runDir, 'candidates', candidate, 'pev/c');
+  if (!fs.existsSync(lane)) return [];
+  const attempts = [];
+  for (const name of fs.readdirSync(lane)) {
+    const iteration = iterationNumber(name);
+    if (iteration === null) continue;
+    const validate = path.join(lane, name, 'VALIDATE.md');
+    if (!fs.existsSync(validate)) continue;
+    const verdict = fs.readFileSync(validate, 'utf8')
+      .match(/^\s*validation_verdict:\s*(\S+)\s*$/im)?.[1]?.toLowerCase() ?? 'unreadable';
+    attempts.push({ iteration, verdict });
+  }
+  return attempts.sort((a, b) => a.iteration - b.iteration);
+}
+
+/**
+ * The approved cap: an initial attempt plus at most two owner-revision
+ * retries. A third failed attempt exhausts the candidate route.
+ */
+export function retryExhausted(runDir, candidates) {
+  return candidates.some((id) => pevAttempts(runDir, id).filter((attempt) => attempt.verdict === 'fail').length >= 3);
+}
+
 /** Parse the decision ledger into rows; the note is optional. */
 export function decisionRows(runDir) {
   const file = path.join(runDir, 'decisions/DECISIONS.md');
@@ -34,6 +68,32 @@ export function latestDecision(runDir, type, phases = null) {
 export function decisionNoteValue(note, key) {
   const match = String(note ?? '').match(new RegExp(`${key}=([^;\\s]+)`));
   return match?.[1] ?? null;
+}
+
+/**
+ * The latest H1-confirmed comparison set: the candidate column of the newest
+ * `candidate_selection select` row, split back into ids. Baseline/no-action is
+ * recorded outside this column and never counts toward the user-candidate cap.
+ * Null when no select row exists yet.
+ */
+export function comparisonSet(runDir) {
+  const row = [...decisionRows(runDir)]
+    .reverse()
+    .find((entry) => entry.type === 'candidate_selection' && entry.option === 'select');
+  if (!row || row.candidate === 'none') return null;
+  return row.candidate.split(',').map((id) => id.trim()).filter(Boolean);
+}
+
+/**
+ * The latest H0 answer's candidate-drafting authorization fact. Only an
+ * explicit human `frame_run confirm` row whose provenance records
+ * `candidate_drafting=authorized` grants drafting; every other state is false.
+ */
+export function candidateDraftingAuthorized(runDir) {
+  const row = latestDecision(runDir, 'frame_run', ['intake']);
+  return row?.owner === 'user'
+    && row.option === 'confirm'
+    && decisionNoteValue(row.note, 'candidate_drafting') === 'authorized';
 }
 
 /** True when the run's decision ledger holds a row of the given decision type. */

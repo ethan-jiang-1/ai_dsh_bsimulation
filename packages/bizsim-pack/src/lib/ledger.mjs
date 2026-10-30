@@ -1,12 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  comparisonSet,
+  retryExhausted,
   decisionNoteValue,
   decisionRows,
   hasDecisionType,
   hasDecisionTypeAt,
   latestDecision,
 } from './decisions.mjs';
+import { adoptionGuardsOpen } from './brief-core.mjs';
+import { planDigest } from './digest.mjs';
+import { headerValue } from './md.mjs';
 import { assertAgentPack } from './gates/agent-pack.mjs';
 import { portableCaseText } from './paths.mjs';
 import { mutateState, nowIso, readState, withLock } from './state.mjs';
@@ -68,10 +73,16 @@ const DECISION_PHASES = {
   candidate_disposition: ['reviewed', 'validated'],
 };
 
-export function appendDecision(runDir, { type, option, candidate = 'none', note = '', owner = 'human', digest = null }) {
+export function appendDecision(runDir, { type, option, candidate = 'none', candidates = null, note = '', owner = 'human', digest = null, authorizeCandidates = false }) {
   assertAgentPack(runDir);
   if (!DECISION_TYPES.includes(type)) {
     throw new Error(`unknown decision type: ${type} (expected ${DECISION_TYPES.join('|')})`);
+  }
+  if (authorizeCandidates && (type !== 'frame_run' || option !== 'confirm')) {
+    throw new Error('--authorize-candidates is only valid for frame_run confirm');
+  }
+  if (authorizeCandidates && owner !== 'human') {
+    throw new Error('candidate drafting authorization requires owner human');
   }
   const allowedOptions = DECISION_OPTIONS[type];
   if (allowedOptions && !allowedOptions.includes(option)) {
@@ -87,7 +98,10 @@ export function appendDecision(runDir, { type, option, candidate = 'none', note 
   }
   const ownerColumn = owner === 'human' ? 'user' : owner === 'operator' ? 'operator' : null;
   if (!ownerColumn) throw new Error(`unknown decision owner: ${owner} (expected human|operator)`);
-  const noteText = digest ? [note, `basis_digest=${digest}`].filter(Boolean).join('; ') : note;
+  const facts = [];
+  if (digest) facts.push(`basis_digest=${digest}`);
+  if (type === 'frame_run') facts.push(`candidate_drafting=${authorizeCandidates ? 'authorized' : 'not_authorized'}`);
+  const noteText = [note, ...facts].filter(Boolean).join('; ');
   return withLock(runDir, () => {
     const decisions = path.join(runDir, 'decisions/DECISIONS.md');
     const state = readState(runDir);
@@ -110,10 +124,48 @@ export function appendDecision(runDir, { type, option, candidate = 'none', note 
     }
     let effectiveCandidate = candidate;
     if (type === 'candidate_selection') {
-      if (option === 'select' && candidate === 'none') {
-        throw new Error('candidate_selection select requires --candidate <id>');
+      if (option === 'select' && candidate === 'none' && !candidates) {
+        throw new Error('candidate_selection select requires --candidate <id> or --candidates <id,id,id>');
       }
-      if (candidate !== 'none') {
+      if (candidates) {
+        // One H1 answer records the complete comparison set: 1-3 distinct,
+        // existing candidate ids in one row. Baseline/no-action lives outside
+        // this column and never counts toward the cap. Only the retry flow may
+        // open another round: an unchanged-set H1 reconfirmation, allowed only
+        // after an owner PLAN revision that invalidated a recorded PEV-C
+        // digest for at least one member.
+        const ids = String(candidates).split(',').map((id) => id.trim()).filter(Boolean);
+        const prior = comparisonSet(runDir);
+        if (prior) {
+          if (ids.join(',') !== prior.join(',')) {
+            throw new Error('retry confirmation must reconfirm the unchanged comparison set');
+          }
+          if (retryExhausted(runDir, ids)) {
+            throw new Error('retry cap exhausted for the comparison set; the candidate route is terminal-blocked with no H2 or FINAL');
+          }
+          const revised = ids.some((id) => {
+            const recorded = latestPevDigest(runDir, id);
+            return recorded !== null && recorded !== planDigest(runDir, id);
+          });
+          if (!revised) {
+            throw new Error('comparison set already confirmed; a retry needs an owner PLAN revision that invalidates a recorded PEV-C digest');
+          }
+        }
+        if (ids.length < 1 || ids.length > 3) {
+          throw new Error('the comparison set allows at most 3 user candidates');
+        }
+        if (new Set(ids).size !== ids.length) {
+          throw new Error('comparison set members must be distinct candidate ids');
+        }
+        for (const id of ids) {
+          if (!/^[A-Za-z0-9._-]+$/.test(id)) throw new Error(`invalid candidate id: ${id}`);
+          const dir = path.join(runDir, 'candidates', id);
+          if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+            throw new Error(`candidate ${id} has no candidates/${id}/ directory`);
+          }
+        }
+        effectiveCandidate = ids.join(',');
+      } else if (option === 'select' && candidate !== 'none') {
         if (!/^[A-Za-z0-9._-]+$/.test(candidate)) throw new Error(`invalid candidate id: ${candidate}`);
         const dir = path.join(runDir, 'candidates', candidate);
         if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
@@ -122,13 +174,34 @@ export function appendDecision(runDir, { type, option, candidate = 'none', note 
       }
     }
     if (type === 'candidate_disposition') {
+      if (option === 'adopt') {
+        const briefFile = path.join(runDir, 'assessment/DECISION.json');
+        if (fs.existsSync(briefFile)) {
+          let brief = null;
+          try {
+            brief = JSON.parse(fs.readFileSync(briefFile, 'utf8'));
+          } catch {
+            brief = null;
+          }
+          const open = adoptionGuardsOpen(brief);
+          if (open.length > 0) {
+            throw new Error(`critical guard unsatisfied; adoption requires verified guard evidence (${open.map((guard) => guard.id).join(', ')})`);
+          }
+        }
+      }
       if (state.run_type === 'decision_review') {
+        const setMembers = comparisonSet(runDir);
+        if (setMembers && retryExhausted(runDir, setMembers)) {
+          throw new Error('candidate route is terminal-blocked: the retry cap is exhausted, so no H2 disposition or FINAL can be recorded');
+        }
         if (!state.active_candidate) {
-          // A finalize route has no candidate: H1 finalize + H2 adopt records
-          // candidate=none. The candidates route still requires an active candidate.
+          // A finalize route has no candidate: H1 finalize is followed by a
+          // separate H2 card whose answer is one of the four dispositions,
+          // recorded with candidate=none. The candidates route still requires
+          // an active candidate.
           const route = latestDecision(runDir, 'review_route', ['reviewed', 'validated', 'closed']);
-          if (!route || route.option !== 'finalize' || option !== 'adopt') {
-            throw new Error('candidate_disposition requires an active candidate unless H1 finalize is recorded and the option is adopt');
+          if (!route || route.option !== 'finalize') {
+            throw new Error('candidate_disposition requires an active candidate unless H1 finalize is recorded');
           }
           effectiveCandidate = 'none';
         } else {
@@ -148,7 +221,19 @@ export function appendDecision(runDir, { type, option, candidate = 'none', note 
     fs.appendFileSync(decisions, row, 'utf8');
     mutateState(runDir, (next) => {
       next.active_decision = id;
-      if (candidate !== 'none') next.active_candidate = candidate;
+      // A multi-member set is the H1 fact; the single-slot active candidate is
+      // only set by a one-member selection (the legacy single-candidate path).
+      if (type === 'candidate_selection') {
+        if (candidates) {
+          const ids = effectiveCandidate.split(',');
+          if (ids.length === 1) next.active_candidate = ids[0];
+          next.comparison_round = (next.comparison_round ?? 0) + 1;
+        } else if (candidate !== 'none') {
+          next.active_candidate = candidate;
+        }
+      } else if (candidate !== 'none') {
+        next.active_candidate = candidate;
+      }
       if (type === 'block_disposition') {
         if (option === 'block') next.status = 'blocked';
         else if (option === 'supersede') next.status = 'superseded';
@@ -159,6 +244,19 @@ export function appendDecision(runDir, { type, option, candidate = 'none', note 
     });
     return id;
   });
+}
+
+/** The plan_digest recorded by the newest PEV-C iteration of one candidate. */
+function latestPevDigest(runDir, candidate) {
+  const lane = path.join(runDir, 'candidates', candidate, 'pev/c');
+  if (!fs.existsSync(lane)) return null;
+  const iters = fs.readdirSync(lane)
+    .filter((name) => /^iter-(\d+)$/.test(name))
+    .sort((a, b) => Number(a.slice(5)) - Number(b.slice(5)));
+  if (iters.length === 0) return null;
+  const validate = path.join(lane, iters.at(-1), 'VALIDATE.md');
+  if (!fs.existsSync(validate)) return null;
+  return headerValue(fs.readFileSync(validate, 'utf8'), 'plan_digest');
 }
 
 /** Append one curated feedback row. The DSH session log remains the raw trace. */

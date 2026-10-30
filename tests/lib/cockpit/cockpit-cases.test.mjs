@@ -18,6 +18,13 @@ function makeRun(name, question) {
     const file = path.join(runDir, 'RUN.md');
     const text = fs.readFileSync(file, 'utf8').replace('TBD in H0.', question);
     fs.writeFileSync(file, text, 'utf8');
+    // The question is visible only after an explicit H0 confirmation row.
+    fs.mkdirSync(path.join(runDir, 'decisions'), { recursive: true });
+    fs.writeFileSync(
+      path.join(runDir, 'decisions/DECISIONS.md'),
+      '| DEC-001 | frame_run | intake | confirm | none | user | confirmed | |\n',
+      'utf8',
+    );
   }
   return runDir;
 }
@@ -76,8 +83,9 @@ test('the cases route returns run metadata and writes nothing', async () => {
   assert.equal(result.body.cases.length, 2);
 
   const [row, missing] = result.body.cases;
-  assert.deepEqual(Object.keys(row).sort(), ['isRun', 'path', 'pending', 'phase', 'question', 'ready', 'slug', 'updatedAt']);
-  assert.equal(row.pending, 'frame_run');
+  assert.deepEqual(Object.keys(row).sort(), ['isRun', 'path', 'pending', 'phase', 'question', 'ready', 'session', 'slug', 'updatedAt']);
+  assert.equal(row.session, 'unlinked');
+  assert.equal(row.pending, null);
   assert.equal(row.path, path.resolve(runDir));
   assert.equal(row.isRun, true);
   assert.equal(row.slug, 'case-alpha');
@@ -142,6 +150,12 @@ test('a run-shaped directory with a broken state is a row, not a 500', async () 
   fs.writeFileSync(path.join(dir, 'state.json'), '{not json', 'utf8');
   fs.writeFileSync(path.join(dir, 'RUN_RECORD.md'), '# RUN RECORD\n', 'utf8');
   fs.writeFileSync(path.join(dir, 'RUN.md'), '# CASE\n\n## Decision question\n\nIs this safe?\n', 'utf8');
+  fs.mkdirSync(path.join(dir, 'decisions'), { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'decisions/DECISIONS.md'),
+    '| DEC-001 | frame_run | intake | confirm | none | user | confirmed | |\n',
+    'utf8',
+  );
 
   const result = await postCases(caseHandler(), { paths: [dir] });
   assert.equal(result.status, 200);
@@ -165,4 +179,16 @@ test('the cases route reads each case from its bundle files only', async () => {
   assert.equal(result.body.cases[0].phase, 'framed');
   assert.equal(result.body.cases[0].updatedAt, '2026-10-23T10:00:00.000Z');
   assert.equal(result.body.cases[0].question, 'Which route keeps the margin?');
+});
+
+test('the cases route exposes the session link state per case', async () => {
+  const runDir = makeRun('case-link', 'Q?');
+  const result = await postCases(caseHandler(), { paths: [runDir] });
+  assert.equal(result.body.cases[0].session, 'unlinked');
+  const stateFile = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  state.session_id = 'session-link-0009';
+  fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  const linked = await postCases(caseHandler(), { paths: [runDir] });
+  assert.equal(linked.body.cases[0].session, 'linked');
 });

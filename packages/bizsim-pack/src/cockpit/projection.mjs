@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { exists, read } from '../lib/md.mjs';
+import { comparisonSet, retryExhausted } from '../lib/decisions.mjs';
 import { latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
 import { readState } from '../lib/state.mjs';
 import { phaseGates } from '../lib/check.mjs';
@@ -155,6 +156,18 @@ export function pendingHitl(runDir, state) {
   if (phase === 'reviewed' && !latestDecision(runDir, 'review_route')) {
     return { type: 'review_route', phase, options: 'finalize|candidates|stop' };
   }
+  // An exhausted candidate route must never look like a pending H2: the CLI
+  // refuses the disposition, so presenting the four options would mislead.
+  const members = comparisonSet(runDir);
+  const exhausted = members !== null && retryExhausted(runDir, members);
+  if (exhausted && (phase === 'reviewed' || phase === 'validated')) {
+    return {
+      type: 'blocked',
+      phase,
+      options: '',
+      reason: 'retry cap exhausted: the candidate route is terminal-blocked; a human must review or start a new case',
+    };
+  }
   if ((phase === 'reviewed' || phase === 'validated') && !latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated'])) {
     return { type: 'candidate_disposition', phase, options: 'adopt|revise|alternative|reject' };
   }
@@ -166,6 +179,10 @@ function refusal(runDir, state) {
   if (block) return ['block requested: a human must record block_disposition'];
   const route = latestDecision(runDir, 'review_route');
   if (route?.option === 'stop') return ['review_route: stop'];
+  const members = comparisonSet(runDir);
+  if (members && retryExhausted(runDir, members)) {
+    return ['retry cap exhausted: the candidate route is terminal-blocked; no H2 or FINAL in this run (human review or a new case)'];
+  }
   return [];
 }
 
@@ -237,6 +254,7 @@ export function buildProjection(runDir) {
       checks: tableRows(path.join(runDir, 'logs/checks.md'), /^\|/),
     },
     final: { path: 'deliverables/FINAL.md', exists: exists(path.join(runDir, 'deliverables/FINAL.md')) },
+    session: state.session_id ? 'linked' : 'unlinked',
     legacy: readiness.state === 'legacy',
     errors,
   };

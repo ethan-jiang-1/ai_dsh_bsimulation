@@ -1,14 +1,16 @@
 # Issue: BizSim 产品定义与决策旅程 — 把三张卡统一成一个用户任务
 
-> 立卡: 2026-10-29 | 状态: 推敲中 | 类型: Feature
+> 立卡: 2026-10-29 | 状态: 已完备 | 类型: Feature
 
 ## 问题与期望结果
 
-目前有三张相关 issue：
+这张主 issue 统一已有三类产品研究问题：
 
-- `2026-10-28-executive-ux`：管理者看不懂过程、结果和可靠性；
-- `2026-10-29-new-simulation-entry`：新问题会复用旧 workspace，缺少独立 case 入口；
-- `2026-10-29-bizsim-positioning-intake`：用户不知道 BizSim 评审什么、要交什么、缺信息怎么办。
+- `2026-10-28-executive-ux`：管理者理解过程、结果和可靠性；已交付的三个 changes 保留，未完成真人验收由本卡承接。
+- `2026-10-29-new-simulation-entry`：原始独立入口 change 已归档；剩余入口完整性由该卡的 `case-entry-integrity` change 拥有，不再表示“没有 case 创建入口”。
+- `2026-10-29-bizsim-positioning-intake`：初步定位、输入准入与拒绝/引导研究并入本卡。
+
+本 issue 拥有两个顺序执行的受保护 OpenSpec changes：`bizsim-question-checkpoints` 与 `bizsim-candidate-pev`。入口完整性由相邻的 `2026-10-29-new-simulation-entry` issue 通过 `case-entry-integrity` 独立落地；D81/D83–D85 授权整个三-change set。
 
 这三张卡描述的是同一条断裂旅程，而不是三个独立产品：
 
@@ -48,26 +50,28 @@ BizSim 应统一定位为：
 - [交互状态原型实验记录](../research/programs/2026-10-29-bizsim-product-journey/experiments.md)
 - [待产品拍板项](../research/programs/2026-10-29-bizsim-product-journey/decision-register.md)
 
-本卡在产品拍板前保持 `推敲中`，不直接打开新的实现 change。研究明确但尚未批准的内容写成推荐，不当成已经生效的契约。
+本卡的策略和 D81/D84/D85 change set 已批准并进入 OpenSpec planning。Planning artifacts 评审通过后再进入 apply；本阶段不直接改生产实现或 authoritative main specs。
 
 ## 当前情况
 
 - README/CONTEXT/方法文档已经支持 BP → Basis → scenarios → panel/validation → Decision Brief 的治理链，但入口只呈现“问题 + BP + 评审类型”。
 - DSH 原生骨架可以承载完整旅程：Start guide、workspace picker/registry、Lead session、原生 `ask_user_question`、Agent Team/subagent、Brief/Process/Decision、`present` 和 `bsim publish`。
-- 新建表单的 `question` 目前在 `createCase()` → `initRun()` 之间丢失，`RUN.md` 仍是 `TBD in H0.`；这是事实缺陷，不应由文案掩盖。
-- 当前 active `new-simulation-entry` 已提供 POST case-create route 与 Start/Cases 入口；本 issue 不再描述其为“没有创建能力”。
-- 未闭合的 P0：question 尚未持久化到 RUN.md、pending 未按 frame_run 派生；new-case failure cleanup 的 same-slug/race ownership 未证明；Client 开 Lead session 后没有已验证的 case↔session `bsim session` link。
+- 新建表单的 `question` 目前未传入 `initRun()`，`RUN.md` 仍是 `TBD in H0.`；case 可能已创建但用户问题未持久化，这是已证实的事实缺陷。
+- `new-simulation-entry` 已归档，提供唯一 POST case-create route 与 Start/Cases 入口；不新增平行创建路由。它的 race/session-link 完整性由独立入口 issue 持续跟踪。
+- P0 分属两个 issue owners、三个 changes：`bizsim-question-checkpoints` 持久化 RUN.md question、派生 H0 pending 并阻断未确认推进；`case-entry-integrity` 验证 preflight、same-slug race 与 case/session handoff；`bizsim-candidate-pev` 之后扩展逐候选验证。
 - 现有 Brief/Process/Decision 表面具备部分表达能力，但完整真人 H0–H2、窄屏/暗色和统一场景用户走查仍未完成；operator L4 不是真人业务验收。
 
 ## 已确认产品策略与待实现契约
 
-以下 Decision Review 策略已确认；schema、ledger、gate、UI 与 live acceptance 仍需后续批准的 OpenSpec changes。
+以下 Decision Review 策略已确认；schema、ledger、gate 与批准范围内的 entry preflight/session behavior 仍需分别落实到 `bizsim-question-checkpoints`、`bizsim-candidate-pev` 与 `case-entry-integrity`。不在此 set 内新增 cockpit change。
 
 ### 用户任务
 
 ```text
 已有业务材料 + 一个要作出的经营选择
-  -> 有界条件评审 / what-if
+  -> Decision Review preflight：边界、敏感级别、本地处理说明
+  -> 一题一 case，问题写入唯一 RUN.md question，H0 确认后进入 run-protocol
+  -> 有界条件评审 / what-if；全组比较与逐项 PEV-C
   -> 依据、反方、缺口、触发条件
   -> 人选择推进、修订、替代、停止或拒绝
 ```
@@ -85,7 +89,7 @@ BizSim 应统一定位为：
 - 用户提供 A/B/C 时，系统只比较用户给的集合，不擅自添加、删除或排序。
 - 只有一个方案时，允许单方案评审，但必须明确“未进行候选比较”。
 - 只有 H0 获得用户明确授权时，Lead 才能起草有限候选；授权必须可审计，当前如何保存尚未落地。
-- H0 授权后草案仍是 draft；H1 answer 确认最多 3 个用户候选的完整 comparison set，baseline/no-action 另计；按统一 criteria/scenarios 比较后，每个已确认候选逐一 PEV-C，全组 pass 才可 H2。当前 single-active-candidate/PEV-C 生产协议未实现这个逐项集合；任何失败项都阻断 H2，revision/retry 或显式移除规则待 P-20。超出上限由用户选子集/分批处理，不静默截断。
+- H0 同一 answer 中显式授权并留下可审计事实后，Lead 才能起草；草案仍为 draft。H1 单个 answer 确认最多 3 个用户候选的完整 comparison set，baseline/no-action 另计；按统一 criteria/scenarios 比较后，每个已确认候选逐一 PEV-C，全组当前 PLAN revision pass 才可 H2。PEV fail 阻断 H2；owner 修订后该 run 进入 block/H1-reopen handoff，新 H1 answer 必须重确认原完整 set membership（不加/删/换项）、再全组重比和逐项重验。每候选最多两次 retry；耗尽后保持 H2 blocked，交人工复核或另开新 case；此 run 不得 candidate H2/FINAL。当前 production 协议不支持多候选记录/聚合，属于本 change 目标。超出候选上限由用户另选比较集或分批处理，不静默截断。
 
 ### 硬拒绝与软引导
 
@@ -107,16 +111,22 @@ BizSim 应统一定位为：
 ## 三张旧 issue 的关系
 
 - `2026-10-28-executive-ux`：保留已落地 changes 和未完成真人验收的历史记录；后续 manager surfaces 以本卡研究结论为准。
-- `2026-10-29-new-simulation-entry`：继续作为现有 case-entry change 的实现载体；其 question persistence、root/race、session link 需与本卡统一，不再由另一个入口 change 平行定义。
+- `2026-10-29-new-simulation-entry`：原始入口 change 已归档；该卡的 `case-entry-integrity` follow-up 唯一拥有 POST create route 的 preflight/race/session-link 行为。本卡的 `bizsim-question-checkpoints` 拥有 question/H0 pending/auth 与 Ask-row semantics，`bizsim-candidate-pev` 拥有多候选 validation lifecycle，不复制创建路由。
 - `2026-10-29-bizsim-positioning-intake`：其初步定位和输入研究并入本卡的 program；在本卡拍板前不单独开新的 positioning implementation change。
+
+## 方案与取舍
+
+- **三个 protected changes、两个 issue owners。** `case-entry-integrity` 由入口 issue 拥有，只加固唯一 `/bizsim/cases/new` path 的 preflight/data notice、question payload handoff、race-safe create 与 case/session recovery；不添加第二 create route，也不写 H0 decision semantics。`bizsim-question-checkpoints` 与 `bizsim-candidate-pev` 由本卡依序拥有，分别落 RUN question/H0/Basis/checkpoint rows，以及完整 set/PLAN/PEV history/retry terminal state/gates。每项最多四条 requirement blocks，引用 D81 set approval 与各自 D83/D84/D85 decision line。
+- **不先开 cockpit change。** brief/process/decision 已有只读 projection 与 renderer；P20 只改变 run contract 和 gate。若后续验收要求展示 per-candidate history/H2 block reason，再基于该消费者开窄 cockpit change。
+- **失败恢复固定。** PEV fail 阻断 H2 和进入 validated；owner 修订 PLAN 并产生新 digest 后，系统允许有条件地从 candidates 回到 reviewed，由 root Lead 用新 H1 Ask 重确认原完整 set membership，再重比/重验全组；不允许增删/替换比较项。每候选最多两次 retry；耗尽才持久化 `blocked` terminal state，交人工复核或另开新 case；本 run 无 H2/FINAL。`candidates`→`reviewed` 的 gate/row precondition 和 counters 是 P-22 implementation mapping，不改既定策略。
 
 ## 下一步
 
-1. Review `review-plan.md` 和 Mermaid 图；已确认的策略不重开。Review `decision-register.md` 仍待决定的 P-11、P-13、P-14、P-17、P-18、P-19、P-20、P-21：question compatibility、Basis consent、refusal/sensitivity、change ownership、privacy/retention、card-ledger mapping、PEV-C iteration/recovery 与 DSH host surfaces。
-2. 核对 `new-simulation-entry` 当前 active change 与本研究的 case-entry owner，修正重复/遗漏的 proposal、tasks 和 spec。
-3. 依据 OpenSpec capability/landing/review boundaries 决定最少的 changes，不按文件、前后端或 agent 数拆分。
-4. 先修 P0 事实链：proposed question、case root/race、session link、H0 next action；再做首屏/预检；最后做 manager surfaces 和真人走查。
-5. 收集一次真实 BP + 真人 H0/H1/H2 + Brief/Process/FINAL/present/publish 证据；未采集的检查保持明确未执行。
+1. 生成并审阅三项 OpenSpec planning artifacts：`bizsim-question-checkpoints`、`case-entry-integrity`、`bizsim-candidate-pev`；它们均按 issue owner 生成，不能用一个通用 protocol proposal 覆盖入口缺陷。
+2. 依赖顺序：先 apply `bizsim-question-checkpoints` 定义 question/H0/Basis/H1/H2 row contract；再 apply `case-entry-integrity` 验证入口 payload/竞态/session handoff；最后 apply `bizsim-candidate-pev` 落地完整 set、retry 状态与 gates。
+3. 每条变更 test-first，更新其 `docs/spec-trace.md` rows，独立跑 focused behavior tests、`pnpm verify`、`pnpm test`、`pnpm openspec:check`。
+4. 每条变更按 test-first 完成、跑 `pnpm verify`/`pnpm test`/`pnpm openspec:check`；若 README/landing 的拒绝行为或首屏选择存在未明确边界，先限制到已批准 P14 matrix，不发明额外 policy。
+5. 提案合并后再做真人 BP + H0/H1/H2 + Brief/Process/FINAL/present/publish live walkthrough；未执行的 UI/真人证据保持明确未完成。
 
 ## 明确不做
 
@@ -132,21 +142,24 @@ BizSim 应统一定位为：
 ## 验收标准
 
 - 用户在首次使用走查中能在 30 秒内说出评审任务、合格输入、输出和拍板人。
-- `scenarios.md` 的 16 个 intake 场景和 3 个 recommendation-critical/guard 场景（共 19）均有明确预期 outcome；真人测试的最少 live case 数由 P-14/验证计划确定，并覆盖主路径、混合请求、候选授权+逐项 PEV-C、关键缺口/guard、冲突和敏感声明。
+- `scenarios.md` 的 16 个 intake 场景和 3 个 recommendation-critical/guard 场景（共 19）均有明确预期 outcome；入口 preflight 实现至少以这 19 项矩阵做 keyless decision table 验证，确保受影响的 creation/refusal 分支覆盖。真人 live case 数仍由验证计划确定，并覆盖主路径、混合请求、候选授权+逐项 PEV-C、关键缺口/guard、冲突和敏感声明。
 - `proposed_question`、BP digest、case identity、正式 H0 question、Cases projection、Lead session link 的 owner 和生命周期不冲突；创建问题不再丢失。
 - 新问题不会复用旧 case；旧案件继续路径不混入新问题；失败创建不破坏既有或并发成功 case。
 - Brief/Process/Decision/FINAL 的层级表达一致；主视图不以 `check/PASS/FAIL` 作为业务叙事；HITL 仍只在原生对话卡中回答。
-- 候选路线对已确认的 comparison set 统一 criteria/scenarios 并排比较；每个候选须绑定独立 PLAN revision/digest 与可追溯 PEV-C history；H2 要求 comparison set 每项的当前 PLAN revision 均有 pass。缺少 verdict、任一非 pass 或失败恢复未按已批准协议记录，都不能进入 H2。任何 PEV fail 都阻断 H2、不得静默略过；P-20 尚待确定失败项的责任人/重试上限，以及用户能否显式移出比较集和 H2 后果。H2 answer 前用户对全组作最终 disposition。
+- 候选路线对已确认的 comparison set 统一 criteria/scenarios 并排比较；每个候选须绑定独立 PLAN revision/digest 与可追溯 PEV-C history；H2 要求 comparison set 每项的当前 PLAN revision 均有 pass。缺少 verdict、任一非 pass 或失败恢复未按已批准协议记录，都不能进入 H2。任何 PEV fail 都阻断 H2、不得静默略过；owner revision 后须新 H1 重确认完整 set、重跑全组 compare/PEV-C，每候选最多两次 retry，超限进入持久化 terminal-blocked，无 H2/FINAL；只可人工复核或另建 case。H2 answer 前用户对全组作最终 disposition。
 - 真人走完目标 run，记录 H0/H1/H2（按最终 checkpoint policy）、Brief、Process、FINAL、present、publish 的实际证据；operator 证据与 human 证据分开标注。
 
 ## Change map
 
-- change_count: pending
-- changes: none
-- why_this_many: 三张 issue 的 capability、landing 和 review 边界尚未在研究/产品拍板前收敛；先用一张统一主卡和 research program 保持一个产品问题。
-- not_split_because: 不按 UI、host、preset、skill、测试、文档或 agent 并行度拆；先确定唯一 case-entry owner、intake owner 和 manager-surface landing boundaries。
-- landing_order: research -> product decisions -> case-entry reconciliation -> intake contract -> manager surfaces -> live acceptance
+- change_count: 2
+- changes: `bizsim-question-checkpoints`, `bizsim-candidate-pev`
+- why_this_many: The protected run-protocol envelope is split into two reviewable landings under the four A/M requirement ceiling: question/H0/Basis/checkpoint row ownership first; complete candidate-set/PEV history, retry terminal state, and run-gates enforcement second.
+- not_split_because: Both changes modify the existing `run-protocol` capability and land in sequence: H1 complete-set confirmation/ledger rows are prerequisite data for candidate validation. Entry integrity is separately owned by `2026-10-29-new-simulation-entry`; existing cockpit surfaces stay read-only and unchanged.
+- landing_order: `bizsim-question-checkpoints` -> `case-entry-integrity` validates the shared payload/identity boundary -> `bizsim-candidate-pev`
 
 ## 落地关联
 
-- change: none (unified research and product decision pending)
+- change: `new-simulation-entry` (archived 2026-10-29; original entry baseline)
+- change: `case-entry-integrity` (archived 2026-10-30 as `2026-10-30-case-entry-integrity`; owned by `2026-10-29-new-simulation-entry`, protected approval D83)
+- change: `bizsim-question-checkpoints` (archived 2026-10-30)
+- change: `bizsim-candidate-pev` (archived 2026-10-30)

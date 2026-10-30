@@ -66,6 +66,7 @@ export function readCase(pathValue) {
     phase: state?.phase ?? null,
     updatedAt: state?.updated_at ?? null,
     ready: readinessOf(runDir),
+    session: state?.session_id ? 'linked' : 'unlinked',
     pending: pending ? pending.type : null,
   };
 }

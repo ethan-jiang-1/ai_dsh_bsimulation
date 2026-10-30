@@ -72,13 +72,16 @@ function writeBpSource(runDir, state, source) {
   fs.writeFileSync(path.join(runDir, 'input/BP.source.json'), `${JSON.stringify(note, null, 2)}\n`, 'utf8');
 }
 
-export function initRun({ runDir, bpPath, runType }) {
+export function initRun({ runDir, bpPath, runType, question = 'TBD in H0.' }) {
   const dir = path.resolve(runDir);
   const bp = path.resolve(bpPath);
   // Validate every input before the first write: a usage typo must not leave a
   // half-initialized directory that refuses a retry.
   if (!RUN_TYPES.includes(runType)) {
     throw new Error(`invalid run type: ${runType}; expected ${RUN_TYPES.join('|')}`);
+  }
+  if (typeof question !== 'string' || question.trim() === '' || /[\r\n]/.test(question)) {
+    throw new Error('question must be a non-empty single line');
   }
   if (!fs.existsSync(bp) || !fs.statSync(bp).isFile()) {
     throw new Error(`BP not found: ${bp}`);
@@ -119,7 +122,7 @@ export function initRun({ runDir, bpPath, runType }) {
     });
     writeStateAtomic(staging, state);
     writeBpSource(staging, state, bp);
-    writeRunMd(staging, state);
+    writeRunMd(staging, state, question);
     writeRunRecord(staging, state);
     writeCurrent(staging, state);
     appendCheckLog(staging, 'init', true, `run_type=${runType} bp_sha256=${bpSha}`);

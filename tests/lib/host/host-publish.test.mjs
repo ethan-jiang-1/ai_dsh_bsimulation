@@ -24,18 +24,20 @@ test('a simulated host present event produces the receipt that publish consumes'
     state.session_id = SESSION;
   });
 
-  let presentListener = null;
+  // Cordis allows several handlers per event; the host registers one for
+  // receipts and one for session linking, so the mock must keep them all.
+  const eventListeners = [];
   const ctx = {
     on: (name, fn) => {
-      if (name === 'session/event') presentListener = fn;
+      if (name === 'session/event') eventListeners.push(fn);
       return () => {};
     },
     inject: () => {},
     get: () => null,
   };
   apply(ctx);
-  assert.equal(typeof presentListener, 'function', 'host half did not register session/event');
-  presentListener({ header: { id: SESSION } }, {
+  assert.ok(eventListeners.length >= 1, 'host half did not register session/event');
+  for (const listener of eventListeners) listener({ header: { id: SESSION } }, {
     type: 'deliverables/presented',
     seq: 12,
     data: {

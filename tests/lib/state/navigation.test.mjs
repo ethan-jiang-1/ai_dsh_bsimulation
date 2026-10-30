@@ -84,7 +84,7 @@ test('the next gate matches the phase graph for short and long runs', () => {
   });
 });
 
-test('the question is pending until H0 writes RUN.md', () => {
+test('the question is pending until H0 explicitly confirms RUN.md', () => {
   const runDir = freshRun({ type: 'quick_review' });
   assert.equal(readQuestion(runDir), '(H0 pending)');
   const before = deriveCompass(runDir, readState(runDir));
@@ -93,6 +93,8 @@ test('the question is pending until H0 writes RUN.md', () => {
 
   const runFile = path.join(runDir, 'RUN.md');
   fs.writeFileSync(runFile, fs.readFileSync(runFile, 'utf8').replace('TBD in H0.', 'Should we enter DACH?'), 'utf8');
+  assert.equal(readQuestion(runDir), '(H0 pending)');
+  assert.equal(bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']).status, 0);
   assert.equal(readQuestion(runDir), 'Should we enter DACH?');
   const after = deriveCompass(runDir, readState(runDir));
   assert.match(after, /Should we enter DACH\?/);
@@ -127,4 +129,46 @@ test('the compass names the next skill when the route is known', () => {
   const text = deriveCompass(runDir, readState(runDir));
   assert.match(text, /Entry skill: `deliver`/);
   assert.match(text, /H2|FINAL/);
+});
+
+test('the candidates next action names the confirmed set and its round', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  mutateState(runDir, (state) => {
+    state.phase = 'candidates';
+    state.status = 'draft_by_agent';
+    state.comparison_round = 2;
+  });
+  const text = nextAction(readState(runDir));
+  assert.match(text, /every confirmed set member/);
+  assert.match(text, /comparison round 2/);
+  assert.doesNotMatch(text, /the active candidate/);
+});
+
+test('an exhausted candidate route is not told to record H2', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  const fsx = fs;
+  mutateState(runDir, (state) => {
+    state.phase = 'validated';
+    state.status = 'blocked';
+    state.comparison_round = 3;
+  });
+  fsx.mkdirSync(path.join(runDir, 'candidates/C1/pev/c'), { recursive: true });
+  fsx.writeFileSync(path.join(runDir, 'candidates/C1/PLAN.md'), '# PLAN\n', 'utf8');
+  fsx.mkdirSync(path.join(runDir, 'decisions'), { recursive: true });
+  fsx.writeFileSync(
+    path.join(runDir, 'decisions/DECISIONS.md'),
+    '| DEC-001 | candidate_selection | reviewed | select | C1 | user | confirmed | |\n',
+    'utf8',
+  );
+  for (const iteration of [1, 2, 3]) {
+    const lane = path.join(runDir, `candidates/C1/pev/c/iter-${iteration}`);
+    fsx.mkdirSync(lane, { recursive: true });
+    fsx.writeFileSync(path.join(lane, 'VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: fail\n', 'utf8');
+  }
+  // The compass is the surface a human actually reads; it must not point at a
+  // decision the CLI refuses.
+  const compass = deriveCompass(runDir, readState(runDir));
+  assert.match(compass, /terminal-blocked/i);
+  assert.doesNotMatch(compass, /record candidate_disposition/);
+  assert.match(nextAction(readState(runDir), { routeExhausted: true }), /terminal-blocked/i);
 });

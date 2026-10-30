@@ -19,6 +19,7 @@
 | P-12 | H0/H1/H2 是三类业务决策 checkpoint；不承诺 Basis authorization、research approval、异常恢复等所有人工 Ask 合计不超过三次 | 用户选择区分业务与控制确认 |
 | P-15 | Goal UI 与 Agent Team UI 按当前 composition 实际挂载情况表达；首版不承诺二者为必需或必然可见的 UI，Team/Goal 可作为内部执行能力 | 用户选择“按 composition 实际挂载” |
 | P-16 | 首版文件输入限可读文本/Markdown，UTF-8、≤1 MiB；不可读内容明确失败并给粘贴/文本提取恢复；不承诺 PDF/DOCX/OCR | 用户选择“可读文本/Markdown，UTF-8 + 1 MiB” |
+| P-20 | 每项 PLAN revision 均有可追溯 PEV-C history；fail 阻断 H2。Owner 修订后同一 run 退回新 H1，由用户重确认原完整 comparison-set membership，再全组重比/逐项重验；每候选最多两次 retry，不允许重试时静默移项。超限时将 candidate route 持久化为 terminal-blocked，不产生 H2/FINAL；只允许人工复核或另开 case | 用户明确批准失败恢复、重确认、全组重比重验和两次 retry cap |
 | P-11 | 所有 run（含 legacy、H0 revise 后）只要没有明确 H0 confirm row 就显示 pending 并阻断推进 | 用户选择一律 pending 到明确 confirm |
 | P-13 | 当前 Basis digest/材料摘要后使用独立原生 Ask 明确 approve；pending/timeout 不写授权 row | 用户选择单独原生 Ask |
 | P-14 | 按 16 个 intake + 3 个 recommendation/guard 场景矩阵执行；越界才硬拒绝、混合请求须用户收窄、引用词不触发拒绝、secret 不入案、restricted 本地处理禁用 web | 用户批准 scenarios 的输入/敏感材料矩阵；真人最小场景数另纳入验证计划 |
@@ -31,7 +32,7 @@
 
 | ID | 决策问题 | 推荐 | 尚未决定/当前证据 |
 |---|---|---|---|
-| P-20 | 多候选的 PLAN revision/digest/PEV history 与失败恢复如何实现？ | 每个 H1-confirmed comparison set item 绑定 PLAN revision identity、digest 和不可覆盖 PEV history；fail 阻断 H2。Owner 产出 revision 后，用户须以新 H1 Ask 重新确认完整 comparison set，再重跑全组对照和所有当前 revision 的 PEV-C；每候选最多两次 retry，超限本 run 候选路线终止/不进入 H2。不得在同一 run 静默移除失败候选 | 用户确认上述失败/重新确认/重比重验/两次 retry 策略。待定仅为 schema/ledger row identity、retry counter 持久化和超限后的终态/重开承载；当前单 active slot 与单 PLAN PEV gate 不符合目标。Prototype 的 revision counter/PEV history 是内存实验，不修改 PLAN 或计算真实 digest。 |
+| P-22 | 如何将已确认的 PEV history 和 H1 retry-round 映射到持久化 rows/phase transitions？ | 每候选保存完整 PLAN revision/digest + PEV iteration/verdict history；retry count 由记录可派生或持久化且一致 | 产品语义已由 P-20 确认。待定仅是 schema/ledger row identity、revision digest 更新和 retry counter 是显式字段还是从 history 派生，以及 `blocked`→新 H1 的合法 transition。当前实现只有一个 active slot。Prototype 只有内存递增 revision/history，没有写 PLAN 或算真实 digest。 |
 ## 当前冻结的非目标
 
 - forecast、probability、Monte Carlo；
