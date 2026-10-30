@@ -1,6 +1,6 @@
 # Issue: research 研究题形状没有门禁 — 题名页与索引会再次腐烂
 
-> 立卡: 2026-10-30 | 状态: 已完备 | 类型: Task
+> 立卡: 2026-10-30 | 状态: 已结 | 类型: Task
 
 > 来由：2026-10-30 把 `_backlog/research/` 改成「研究题 = 目录 + 题名页」后，形状只靠人守。
 > 上一版（按材料类型分 `evidence/` / `reviews/` / `programs/`）就是这样烂掉的：shelf 根落平铺
@@ -80,3 +80,7 @@
 - why_this_many: 一条规则集、一个 owner、一次落地；五条检查共享同一份规则与同一批测试夹具。
 - not_split_because: 拆开只会让规则漂移；`backlog:status` 的目录扫描修正已在 2026-10-30 与其他改动一起完成，不在本 change 内。
 - landing_order: `research-shelf-gate`
+
+## 落地关联
+
+- change: `research-shelf-gate` (archived 2026-10-30)

@@ -3,7 +3,7 @@
 ## Context
 
 `_backlog/research/` 在 2026-10-30 被重整成「研究题 = 目录 + 题名页」，归档区同步改成 37 个题名页
-目录。形状规则写在 [`_backlog/research/README.md`](../../../_backlog/research/README.md)，但只是约定；
+目录。形状规则写在 [`_backlog/research/README.md`](../../../../_backlog/research/README.md)，但只是约定；
 `pnpm openspec:check` 只校验 `_backlog/issues` 与 `_backlog/bugs` 的卡形状（`checkCardShape`）。
 
 同一天盘面实测（规则设计的事实基线）：活跃 shelf 1 个题名目录、9 份材料；归档 shelf 37 个题名目录、

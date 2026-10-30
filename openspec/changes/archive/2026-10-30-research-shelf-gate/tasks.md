@@ -23,14 +23,14 @@
 
 - [x] 4.1 `pnpm verify`：13 门 PASS，且对真实仓库零告警（活跃 1 题 + 归档 37 题）。
 - [x] 4.2 `pnpm test`：750/750 绿，含新增 8 条用例。
-- [ ] 4.3 `pnpm openspec:check` PASS；`pnpm openspec:archive research-shelf-gate --skip-specs --issue 2026-10-30-research-thread-shape-gate --close`。
-- [ ] 4.4 归档后 `pnpm verify` 再跑一次，确认卡搬入 `_archive/issues/` 后链接未断。
+- [x] 4.3 `pnpm openspec:check` PASS；`pnpm openspec:archive research-shelf-gate --skip-specs --issue 2026-10-30-research-thread-shape-gate --close`。
+- [x] 4.4 归档后 `pnpm verify` 再跑一次，确认卡搬入 `_archive/issues/` 后链接未断。
 
 ## Delivery Record
 
 - 外部行为: `pnpm verify` / `pnpm openspec:check` 新增 research shelf 形状检查：活跃区与归档区同一套五条规则（根只放 README、每题有题名页与三行头、索引点名每个题目录、题名页逐份点名根级 `.md`），错误信息点名 shelf 相对路径与规则；对今日真实仓库零告警。
 - 影响面: `checks/gates/research.mjs`（新增，规则 owner）、`checks/gates/openspec.mjs`（import、`checkOpenSpec` 接线、文档串）、`tests/checks/research-shape.test.mjs`（新增 8 条用例）、`_backlog/README.md`（Rules 一条）、`_backlog/research/README.md`（维护段指向门禁）、`docs/decisions.md`（D87）。不新增 gate 名称，`runAllGates` 仍 13 门。
-- 实际跑了什么: 先红——`node --test tests/checks/research-shape.test.mjs` 在模块缺失时报 `ERR_MODULE_NOT_FOUND`；实现后 8/8 绿。负向 sanity：真实仓库临时放 `_backlog/research/zz-probe.md`，`pnpm openspec:check` FAIL 并点名该文件，删除后恢复 PASS。`pnpm verify` 13 门 PASS；`pnpm test` 750/750；`pnpm openspec:check` PASS；定向 29 条（research-shape + repo-gates + backlog-audit）全绿。
+- 实际跑了什么: 先红——`node --test tests/checks/research-shape.test.mjs` 在模块缺失时报 `ERR_MODULE_NOT_FOUND`；实现后 8/8 绿。负向 sanity：真实仓库临时放 `_backlog/research/zz-probe.md`，`pnpm openspec:check` FAIL 并点名该文件，删除后恢复 PASS。`pnpm verify` 13 门 PASS；`pnpm test` 750/750；`pnpm openspec:check` PASS；定向 29 条（research-shape + repo-gates + backlog-audit）全绿。归档：`pnpm openspec:archive research-shelf-gate --skip-specs --issue … --close` 成功，change 落 `archive/2026-10-30-research-shelf-gate`，卡落 `_archive/issues/2026-10-30-research-thread-shape-gate.md`；归档后 `pnpm verify` 复跑 13 门 PASS（修复了归档后两处相对链接）。
 - 未执行的检查: 未在 CI 或非 macOS 上跑；未验证 Windows 路径分隔（规则只用 `path.join` 与相对路径）；未对归档历史正文做任何断言；未做浏览器/页面观察（本 change 无 UI 面）。
 
 ## Deviation Register
