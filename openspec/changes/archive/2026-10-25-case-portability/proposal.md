@@ -1,5 +1,11 @@
 # Proposal: case-portability
 
+> **Archive status: partially superseded (2026-10-30).** History, not current
+> authority. The digest-match compatibility unit was revised by D69: a
+> same-schema case may continue after `bsim accept-pack`, and a different schema
+> fails closed. The v10 identity and relocatable entry survive. See
+> [STATUS.md](../STATUS.md).
+
 ## Why
 
 A case still depends on the machine that created it. Its `bin/bsim` contains an

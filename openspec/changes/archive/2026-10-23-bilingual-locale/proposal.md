@@ -1,5 +1,10 @@
 # Proposal: 2026-10-23-bilingual-locale
 
+> **Archive status: partially superseded (2026-10-30).** History, not current
+> authority. The bundle no longer sets `locale.preference: zh`; D65 gives that
+> default to a dedicated `bsim setup` and leaves shared profiles untouched. The
+> Chinese-copy rule survives. See [STATUS.md](../STATUS.md).
+
 ## Why
 
 A fresh BizSim profile opens in English: DSH's locale service falls back to the

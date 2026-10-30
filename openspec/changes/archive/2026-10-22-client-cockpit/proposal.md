@@ -1,5 +1,10 @@
 # Proposal: 2026-10-22-client-cockpit
 
+> **Archive status: partially superseded (2026-10-30).** History, not current
+> authority. “One right-sidebar tab” describes the first cockpit only; the pack
+> now registers cockpit, Cases, Process, and 新建推演 tabs plus the Decision
+> view. The one-projection/no-write rule survives. See [STATUS.md](../STATUS.md).
+
 ## Why
 
 `src/client/README.md` is a P5 placeholder; `docs/design/40` is deferred. The

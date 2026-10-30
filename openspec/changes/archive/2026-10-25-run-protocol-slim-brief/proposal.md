@@ -1,5 +1,9 @@
 # Proposal: run-protocol-slim-brief
 
+> **Archive status: partially superseded (2026-10-30).** History, not current
+> authority. “New runs are v9” is an era fact; the current schema is v10. The
+> current-only brief requirement survives. See [STATUS.md](../STATUS.md).
+
 ## Why
 
 The last mixed requirement is the v9 decision brief. The current behavior is

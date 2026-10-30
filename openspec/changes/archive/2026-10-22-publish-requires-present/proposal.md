@@ -1,5 +1,11 @@
 # Proposal: publish-requires-present
 
+> **Archive status: partially superseded (2026-10-30).** History, not current
+> authority. The log-only rule and “unset DSH_HOME fails” were replaced by
+> D68/D76: a readable log is the evidence, and a matching receipt is accepted
+> only when the log is unreachable. Close → present → publish survives. See
+> [STATUS.md](../STATUS.md).
+
 ## Why
 
 `bsim publish` sets `accepted_working_view` after checking only the phase and

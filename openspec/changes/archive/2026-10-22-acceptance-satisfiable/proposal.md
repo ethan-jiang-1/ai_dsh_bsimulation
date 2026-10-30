@@ -1,5 +1,10 @@
 # Proposal: acceptance-satisfiable
 
+> **Archive status: partially superseded (2026-10-30).** History, not current
+> authority. This record placed FINAL only at `validated`/`closed`; current
+> `decision-brief` allows it from `reviewed` once H2 exists. The final-gate
+> disposition rule survives. See [STATUS.md](../STATUS.md).
+
 ## Why
 
 Two normative requirements contradict each other, so the documented terminal

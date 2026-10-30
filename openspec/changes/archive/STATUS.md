@@ -1,0 +1,111 @@
+# Archive status — history, not current authority
+
+> Read this first. `openspec/specs/` is the current contract. This directory is a
+> dated record of what each change concluded when it landed; a later decision may
+> replace a clause here without editing the archived text. When this file and
+> `openspec/specs/` disagree, the specs win.
+
+## How to read an archived change
+
+- “New runs are vN” is an era fact, not a current rule. The current run schema is
+  v10; the pack supports v7..v10.
+- A change with `Removed: 0` can still have been superseded by a later change.
+- Do not copy an archived requirement into a new proposal. Cite the current spec.
+- Do not edit an archived conclusion. Add a row here or a banner on the affected
+  proposal instead; the conclusion stays as landed.
+
+## Run-schema eras
+
+| Era | Landed | Representative change | What it added |
+|---|---|---|---|
+| v1 | 2026-10-22 | `2026-10-22-run-record-and-index` | write-once identity record and schema version |
+| v2 | 2026-10-22 | `2026-10-22-source-ledger-and-handling` | source ledger and `SRC-*` ids |
+| v3 | 2026-10-22 | `2026-10-22-human-control-gates` | H0/H1/H2 human gates |
+| v4 | 2026-10-22 | `2026-10-22-artifact-iteration-binding` | iteration and digest headers |
+| v5 | 2026-10-22 | `2026-10-22-assessment-did-settlement` | D-ID settlement rule |
+| v6 | 2026-10-22 | `2026-10-22-deterministic-calculator` | formula registry and calculator |
+| v7 | 2026-10-22 | `2026-10-22-candidate-plan-minimum` | candidate plan levels |
+| v8 | 2026-10-23 | `2026-10-23-on-demand-artifacts` | phase-aware init and structure |
+| v9 | 2026-10-23 | `2026-10-23-decision-brief-minimum` | authored `DECISION.json` and rendered brief |
+| v10 | 2026-10-25 | `2026-10-25-case-portability` | pack identity, relocatable entry, `closed_unpublished` |
+
+`v1..v6` are historical contracts; `v7..v10` remain in the support range. The
+era table is a reading aid, not a second compatibility table.
+
+## Superseded or amended
+
+The successor column is the authority to follow. “What no longer holds” names the
+part that was replaced; the surviving conclusion is still useful provenance.
+
+| Change | Status | Superseded / amended by | What no longer holds | What still holds |
+|---|---|---|---|---|
+| `2026-10-22-acceptance-satisfiable` | partial | D12; current `decision-brief` | FINAL only at `validated`/`closed` | final gate requires the H2 disposition; FINAL is allowed from `reviewed` |
+| `2026-10-22-client-cockpit` | partial | D29/D39/D43/D57 | one right-sidebar tab as the whole cockpit surface | one projection, no browser scan, no write path |
+| `2026-10-22-gate-contract-run-protocol` | partial | current `run-protocol`; D84 | trace “BizSim Lead persona”; no-candidate H2 folded into H1 | gate provenance and phase checks |
+| `2026-10-22-gate-spec-conformance` | partial | current `scenario-model` | base plus alternative is always required | open-gaps and top-strengths fixes |
+| `2026-10-22-human-control-gates` | partial | D84 | H0 seeding, Basis Ask, and no-candidate H2 as landed | H0/H1/H2 decision rows |
+| `2026-10-22-publish-requires-present` | partial | D68/D76 | log-only evidence; unset `DSH_HOME` fails | close → present → publish |
+| `2026-10-23-agent-navigation` | partial | D84 | init seeds a pending question and H0 always replaces it | compass, entry skill, bounded entry |
+| `2026-10-23-bilingual-locale` | partial | D65 | bundle sets `locale.preference: zh` | Chinese copy with English identifiers |
+| `2026-10-23-case-workspace-view` | partial | D43 | no cockpit cases home | case language and manual derived index |
+| `2026-10-23-decision-brief-minimum` | partial | v10 | new runs use `run_schema_version: 9` | v9 brief, render, readiness boundary |
+| `2026-10-24-legacy-runs-core` | partial | D84 | legacy H0 without explicit confirmation | legacy gate skip and no-migration |
+| `2026-10-25-case-portability` | partial | D69 | digest match as the compatibility unit | v10 identity, relocatable entry, `closed_unpublished` |
+| `2026-10-25-cockpit-process` | partial | `2026-10-28-executive-cockpit` | process tab renders gate names/results in the main list | process document, no answer control |
+| `2026-10-25-run-gates-2` | partial | D76 | log-only publish evidence | failure ledger and trace gate |
+| `2026-10-25-run-protocol-slim-brief` | partial | v10 | new runs use v9 | current-only brief requirement |
+| `2026-10-25-standalone-bootstrap` | partial | D67 | default case root `<home>/cases` | isolated home/profile, doctor, data outside pack |
+| `2026-10-27-session-evidence-adapter` | amended | D76; `2026-10-28-streaming-session-log` | D72’s receipt-preferred wording (not the adapter) | v3/v4 adapter, no prompt-prose trace |
+| `2026-10-29-new-simulation-entry` | partial | D83 / `2026-10-30-case-entry-integrity` | cleanup could remove a winner's completed case | route, entry UI, `not_ready` state |
+
+Rows marked “partial” keep a current contribution. Do not discard the whole
+change just because one clause moved.
+
+## Process-only archive
+
+These changes have no spec delta. They define how the repository works, not how a
+case runs; keep them for provenance and do not read them as runtime contract.
+
+- `2026-10-22-backlog-change-cardinality` — D9 card cardinality.
+- `2026-10-24-shape-v2-closeout` — D51 change-shape boundary.
+- `2026-10-25-bridge-closeout` — D55 archive bridge.
+- `2026-10-25-bridge-contract` — D52 card states.
+- `2026-10-25-bridge-governance` — D53/D54 bridge gates.
+- `2026-10-26-pack-conformance` — D62 / guide 67.
+- `2026-10-28-client-section-guard` — client section guard.
+- `2026-10-28-p3a-page-fixture` — page fixture probe.
+- `2026-10-28-real-dom-gate` — real DOM gate.
+- `2026-10-28-six-dimension-improvement` — D75 review and fixes.
+- `2026-10-28-test-coverage-uplift` — coverage floor.
+- `2026-10-28-test-tree-layering` — test tree layout.
+- `2026-10-30-issue-to-openspec-readiness` — D82 readiness.
+
+## Load-bearing history — do not move
+
+These records are the only explanation of a current behavior or boundary. A
+future cleanup may relabel them, but must keep them discoverable.
+
+- `2026-10-28-publish-evidence-authority` — log-first reconciliation, `seq`/`call_id`, `receipt-only`.
+- `2026-10-27-case-compat-and-migration` — `accept-pack`, `migrate-case`, behavior vs asset identity.
+- `2026-10-27-portable-present-evidence` — receipt fields and moved-case rationale.
+- `2026-10-29-new-simulation-entry` + `2026-10-30-case-entry-integrity` — the create-route contract.
+- `2026-10-30-bizsim-question-checkpoints` — which H0/Basis/H2 clauses it rewrote.
+- `2026-10-30-bizsim-candidate-pev` — the confirmed-set, per-candidate PEV history, retry cap, and aggregate gate (D85).
+- `2026-10-28-executive-cockpit` — why the process tab hides gate detail.
+- `2026-10-25-cockpit-surface` — token-only stylesheet rule (D57).
+- `2026-10-22-host-boundary-vendor-mode` — why the old “no submodule” rule was removed.
+- `2026-10-26-pack-conformance` — the DSH FAQ 24 conformance lines.
+
+## Current-spec debt
+
+The archive is not the only layer with drift. Current `openspec/specs/` has known
+merge debt: case-root default and resolver order, v9-as-current, the trace
+persona, the pack gate’s accepted identity, cockpit tab count, the locale title,
+Basis-on-init, and I5 leftovers. It is tracked in
+[`_backlog/issues/2026-10-30-openspec-authority-reconciliation.md`](../../../_backlog/issues/2026-10-30-openspec-authority-reconciliation.md)
+and must be fixed in capability-scoped changes after the current landing, not by
+editing this archive.
+
+If this file and a current spec disagree, the spec wins. If a decision line and a
+spec disagree, the decision is amended or the spec is wrong; open a reconciliation
+change rather than choosing one silently.

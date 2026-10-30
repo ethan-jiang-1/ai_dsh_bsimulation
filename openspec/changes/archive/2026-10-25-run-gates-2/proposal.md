@@ -1,5 +1,10 @@
 # Proposal: run-gates-2
 
+> **Archive status: partially superseded (2026-10-30).** History, not current
+> authority. This relocation carried log-only publish evidence; D76 made publish
+> log-first with a receipt fallback. The failure-ledger and trace-gate move
+> survives. See [STATUS.md](../STATUS.md).
+
 ## Why
 
 `run-gates` now owns the first three gate requirements. The failure ledger, the

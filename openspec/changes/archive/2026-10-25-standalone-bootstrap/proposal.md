@@ -1,5 +1,10 @@
 # Proposal: standalone-bootstrap
 
+> **Archive status: partially superseded (2026-10-30).** History, not current
+> authority. The default case root is now `<home>/../BizSim/cases` (D67), not
+> `<home>/cases`; the isolated home/profile and doctor survive. See
+> [STATUS.md](../STATUS.md).
+
 ## Why
 
 The pack can only be started from this repository's `dev/env.sh`, which forces

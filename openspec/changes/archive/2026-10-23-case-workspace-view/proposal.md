@@ -1,5 +1,10 @@
 # Proposal: 2026-10-23-case-workspace-view
 
+> **Archive status: partially superseded (2026-10-30).** History, not current
+> authority. The “no cockpit cases home” clause was replaced by D43; the
+> case-language and manual derived index survive, and the Cases page still does
+> not scan `runs/`. See [STATUS.md](../STATUS.md).
+
 ## Why
 
 `bsim list` and `bsim index` exist, but they speak "run": the human table and

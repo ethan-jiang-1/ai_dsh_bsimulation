@@ -1,5 +1,9 @@
 # Proposal: 2026-10-23-decision-brief-minimum
 
+> **Archive status: partially superseded (2026-10-30).** History, not current
+> authority. “New runs are v9” is an era fact; the current schema is v10. The
+> v9 brief/render/readiness contract survives. See [STATUS.md](../STATUS.md).
+
 ## Why
 
 A case can close with a brief that has headings but no judgment. On 2026-10-23,

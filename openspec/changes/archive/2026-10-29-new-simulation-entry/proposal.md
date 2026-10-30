@@ -1,5 +1,10 @@
 # Proposal: new-simulation-entry
 
+> **Archive status: partially superseded (2026-10-30).** History, not current
+> authority. The original create cleanup could remove a winner’s completed case;
+> D83 / `case-entry-integrity` replaced it with a reservation-safe path. The sole
+> route and `not_ready` entry survive. See [STATUS.md](../STATUS.md).
+
 ## Why
 
 管理者点“新会话”时，DSH 默认沿用上一个 workspace。这个 workspace 通常就是一个已经跑完的 case 目录，于是右侧栏立刻显示旧 case 的 `DECISION.json` / `state.json`，看起来像“还没开始跑就有内容”。用户无法区分“继续一个案件”和“研究一个新问题”，也不知道该不该新建 workspace。
