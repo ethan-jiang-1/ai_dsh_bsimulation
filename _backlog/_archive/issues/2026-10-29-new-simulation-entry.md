@@ -1,8 +1,13 @@
 # Issue: 新建推演入口 — 新问题必须新建 case，而不是在旧 case 里开新会话
 
-> 统一产品旅程研究：[`2026-10-29-bizsim-product-journey`](../research/2026-10-29-bizsim-product-journey/README.md)。原始 `new-simulation-entry` change 已归档；本卡是已有 `/bizsim/cases/new` route 的完整性 follow-up owner，不得再开平行创建路由。Question/H0 decision semantics 归主 issue 的 `bizsim-question-checkpoints`；候选 PEV/retry 归主 issue 的 `bizsim-candidate-pev`。
+> 统一产品旅程研究：[`2026-10-29-bizsim-product-journey`](../../research/2026-10-29-bizsim-product-journey/README.md)。原始 `new-simulation-entry` change 已归档；本卡是已有 `/bizsim/cases/new` route 的完整性 follow-up owner，不得再开平行创建路由。Question/H0 decision semantics 归主 issue 的 `bizsim-question-checkpoints`；候选 PEV/retry 归主 issue 的 `bizsim-candidate-pev`。
 
-> 立卡: 2026-10-29 | 状态: 已完备 | 类型: Feature
+> 立卡: 2026-10-29 | 状态: 已结 | 类型: Feature
+
+> 关账（2026-10-30）：`case-entry-integrity` 已归档，前文列出的 case-entry 缺口均由其落地；
+> live E2E 已补证自动挂接与 `bsim check --gate trace` PASS（research `2026-10-30-live-observations`）。
+> 该 change 的 Delivery Record 仍记「12/14」与「暗色/窄屏未验」——这两项属 L4 视觉走查，
+> 由 `2026-10-29-bizsim-product-journey` 承接，不当作本卡已通过。
 
 ## 问题与期望结果
 

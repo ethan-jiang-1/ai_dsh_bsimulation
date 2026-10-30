@@ -103,7 +103,7 @@ The archive is not the only layer with drift. Current `openspec/specs/` has know
 merge debt: case-root default and resolver order, v9-as-current, the trace
 persona, the pack gate’s accepted identity, cockpit tab count, the locale title,
 Basis-on-init, and I5 leftovers. It is tracked in
-[`_backlog/issues/2026-10-30-openspec-authority-reconciliation.md`](../../../_backlog/issues/2026-10-30-openspec-authority-reconciliation.md)
+[`_backlog/_archive/issues/2026-10-30-openspec-authority-reconciliation.md`](../../../_backlog/_archive/issues/2026-10-30-openspec-authority-reconciliation.md)
 and must be fixed in capability-scoped changes after the current landing, not by
 editing this archive.
 

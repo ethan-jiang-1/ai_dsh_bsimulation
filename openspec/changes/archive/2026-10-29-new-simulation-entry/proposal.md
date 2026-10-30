@@ -9,7 +9,7 @@
 
 管理者点“新会话”时，DSH 默认沿用上一个 workspace。这个 workspace 通常就是一个已经跑完的 case 目录，于是右侧栏立刻显示旧 case 的 `DECISION.json` / `state.json`，看起来像“还没开始跑就有内容”。用户无法区分“继续一个案件”和“研究一个新问题”，也不知道该不该新建 workspace。
 
-产品缺的不是提示，是一个**新建推演入口**：把“新问题 → 新 case 目录 → `bsim init` → 注册 workspace → 打开 Lead 会话”做成一个动作。来源是 [issue 2026-10-29-new-simulation-entry](../../../../_backlog/issues/2026-10-29-new-simulation-entry.md)。
+产品缺的不是提示，是一个**新建推演入口**：把“新问题 → 新 case 目录 → `bsim init` → 注册 workspace → 打开 Lead 会话”做成一个动作。来源是 [issue 2026-10-29-new-simulation-entry](../../../../_backlog/_archive/issues/2026-10-29-new-simulation-entry.md)。
 
 ## What Changes
 

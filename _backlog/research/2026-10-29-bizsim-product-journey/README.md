@@ -2,7 +2,7 @@
 
 > 问题：BizSim 的核心用户任务是什么；一份 BP / 方案怎样通过输入准入；一条问题怎样从「新建推演」
 >   走到 Decision Brief 与 FINAL，哪些决定必须留给人？
-> 消费者：[2026-10-29-bizsim-product-journey](../../issues/2026-10-29-bizsim-product-journey.md)、[2026-10-28-executive-ux](../../issues/2026-10-28-executive-ux.md)、[2026-10-29-new-simulation-entry](../../issues/2026-10-29-new-simulation-entry.md)；历史 [2026-10-29-bizsim-positioning-intake](../../_archive/issues/2026-10-29-bizsim-positioning-intake.md)
+> 消费者：[2026-10-29-bizsim-product-journey](../../issues/2026-10-29-bizsim-product-journey.md)、[2026-10-28-executive-ux](../../_archive/issues/2026-10-28-executive-ux.md)、[2026-10-29-new-simulation-entry](../../_archive/issues/2026-10-29-new-simulation-entry.md)；历史 [2026-10-29-bizsim-positioning-intake](../../_archive/issues/2026-10-29-bizsim-positioning-intake.md)
 > 产出的卡：—（结论直接落进 change，本轮没有新立 issue 卡）
 > 归档：—（未归档）
 

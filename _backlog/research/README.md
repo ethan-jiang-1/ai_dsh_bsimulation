@@ -59,7 +59,7 @@ research/
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-10-29-bizsim-product-journey/](2026-10-29-bizsim-product-journey/README.md) · BizSim 产品定义、输入准入与决策旅程 | 核心用户任务、输入准入、从新建到 FINAL 的旅程 | [product-journey](../issues/2026-10-29-bizsim-product-journey.md)、[executive-ux](../issues/2026-10-28-executive-ux.md)、[new-simulation-entry](../issues/2026-10-29-new-simulation-entry.md) | 9 份 + `*.svg` |
+| [2026-10-29-bizsim-product-journey/](2026-10-29-bizsim-product-journey/README.md) · BizSim 产品定义、输入准入与决策旅程 | 核心用户任务、输入准入、从新建到 FINAL 的旅程 | [product-journey](../issues/2026-10-29-bizsim-product-journey.md)、[executive-ux](../_archive/issues/2026-10-28-executive-ux.md)、[new-simulation-entry](../_archive/issues/2026-10-29-new-simulation-entry.md) | 9 份 + `*.svg` |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)；本页只列活跃题名，不重复逐文件清单。
 

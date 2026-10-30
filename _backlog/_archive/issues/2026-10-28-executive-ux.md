@@ -1,8 +1,13 @@
 # Issue: 管理者 UX — 从工程控制台到决策台
 
-> 统一产品旅程研究：[`2026-10-29-bizsim-product-journey`](../research/2026-10-29-bizsim-product-journey/README.md)。本卡保留已落地 changes 与未完成真人验收的历史记录；后续 manager surfaces 以统一研究为准。
+> 统一产品旅程研究：[`2026-10-29-bizsim-product-journey`](../../research/2026-10-29-bizsim-product-journey/README.md)。本卡保留已落地 changes 与未完成真人验收的历史记录；后续 manager surfaces 以统一研究为准。
 
-> 立卡: 2026-10-28 | 状态: 已完备 | 类型: Feature
+> 立卡: 2026-10-28 | 状态: 已结 | 类型: Feature
+
+> 关账（2026-10-30）：三个 change 均已归档。剩余三项后置人工验收——完整 H0–H2 三张决策卡、
+> 1280/390 暗色 live render、三人走查——按卡头声明承接给
+> [`2026-10-29-bizsim-product-journey`](../../issues/2026-10-29-bizsim-product-journey.md) 的 L4 delivery face
+> （research `2026-10-29-bizsim-product-journey` §11.2）。本卡不宣称这三项已经通过。
 
 ## 问题与期望结果
 

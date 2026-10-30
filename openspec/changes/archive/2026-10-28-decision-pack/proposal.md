@@ -4,7 +4,7 @@
 
 管理者会前需要一页纸，能独立读懂、能带到会上、能打印。当前只有 162 行的 `FINAL.md` 和机器可读的 `DECISION.json`：前者适合审计，不适合 30 分钟阅读；后者不是给成人读的。Cockpit 的 Brief 解决"在系统里看"，但没有"离开系统也能带走"的形态。
 
-触发来自 [issue 2026-10-28-executive-ux](../../../../_backlog/issues/2026-10-28-executive-ux.md) 与 [方案第 5.6 节](../../../../_backlog/_archive/research/2026-10-28-executive-ux/2026-10-28-executive-ux.md)。本 change 只新增一个只读导出命令，不改状态、不改 gate、不改 FINAL 的权威地位。
+触发来自 [issue 2026-10-28-executive-ux](../../../../_backlog/_archive/issues/2026-10-28-executive-ux.md) 与 [方案第 5.6 节](../../../../_backlog/_archive/research/2026-10-28-executive-ux/2026-10-28-executive-ux.md)。本 change 只新增一个只读导出命令，不改状态、不改 gate、不改 FINAL 的权威地位。
 
 ## What Changes
 
