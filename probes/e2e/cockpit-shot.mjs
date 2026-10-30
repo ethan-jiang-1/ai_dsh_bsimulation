@@ -1,13 +1,17 @@
 #!/usr/bin/env node
 /**
- * Live UI evidence for the case list link state, without a model turn.
+ * Live UI evidence for the cockpit, without a model turn.
  *
  *   node probes/e2e/cockpit-shot.mjs --workspace runs/<slug> [--out runtime/e2e/cases.png]
+ *     [--view cases|process] [--width 1280] [--height 820] [--dark]
  *
  * Starts the real Web GUI on the isolated dev home, opens the requested
- * workspace, switches to the BizSim Cases tab, and screenshots what a human
- * sees. It never sends a message, so no provider key is needed; the session
- * link shown is whatever the host already recorded.
+ * workspace, switches to the BizSim tab, and screenshots what a human sees at
+ * the requested viewport and theme. It also writes a sibling JSON report with
+ * the visible text and the `check:` / `PASS` / `FAIL` tokens found in it, so an
+ * acceptance claim can say what was actually on screen. `--view process` opens
+ * the case and its Process tab first. It never sends a message, so no provider
+ * key is needed; the session link shown is whatever the host already recorded.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,6 +27,11 @@ const flag = (name, fallback) => {
 };
 const workspace = path.resolve(flag('--workspace', 'runs/case-live-e2e'));
 const out = path.resolve(flag('--out', 'runtime/e2e/cases.png'));
+const view = flag('--view', 'cases');
+const width = Number(flag('--width', '1280'));
+const height = Number(flag('--height', '820'));
+const dark = process.argv.includes('--dark');
+const reportOut = path.resolve(flag('--json-out', `${out.replace(/\.png$/i, '')}.json`));
 const port = Number(flag('--port', '3151'));
 const cdpPort = Number(flag('--cdp-port', '9233'));
 const dshHome = path.resolve(flag('--dsh-home', 'runtime/harness-home'));
@@ -107,11 +116,15 @@ try {
   const url = await waitForUrl(server);
   console.log('step: url ready');
 
+  // A fresh profile per run: a reused one restores the previous window, its
+  // open BizSim tab, and an already-open sidebar, which makes every selector
+  // below depend on the last run instead of on the page.
+  const profileDir = fs.mkdtempSync(path.join(ROOT, 'runtime/e2e', 'chrome-shot-'));
   const chrome = launch(chromeBin, [
     '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-crash-reporter',
     '--disable-extensions', '--disable-component-extensions-with-background-pages',
-    `--user-data-dir=${path.resolve('runtime/e2e/chrome-shot')}`,
-    `--remote-debugging-port=${cdpPort}`, '--window-size=1200,820',
+    `--user-data-dir=${profileDir}`,
+    `--remote-debugging-port=${cdpPort}`, `--window-size=${width},${height}`,
     'about:blank',
   ]);
   console.log('step: chrome launched');
@@ -159,12 +172,23 @@ try {
   });
   const evaluate = async (expression) => {
     const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (result.exceptionDetails) {
+      const detail = result.exceptionDetails.exception?.description ?? result.exceptionDetails.text ?? 'evaluate failed';
+      throw new Error(detail.split('\n').slice(0, 3).join(' | '));
+    }
     return result.result?.value;
   };
 
   await send('Page.enable');
   await send('Runtime.enable');
-  console.log('step: cdp ready, navigating');
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 });
+  if (dark) {
+    await send('Emulation.setEmulatedMedia', {
+      media: 'screen',
+      features: [{ name: 'prefers-color-scheme', value: 'dark' }],
+    });
+  }
+  console.log(`step: cdp ready, navigating (${width}x${height}${dark ? ', dark' : ''})`);
   await send('Page.navigate', { url });
   console.log('step: navigated');
 
@@ -193,7 +217,7 @@ try {
     let items = [];
     for (let attempt = 0; attempt < 24; attempt += 1) {
       items = [...document.querySelectorAll('[role=menuitem], [role=option], li, div')]
-        .filter((el) => el.childElementCount === 0 && (el.textContent || '').trim() === wanted);
+        .filter((el) => (el.textContent || '').trim() === wanted);
       if (items.length > 0) break;
       await sleep(500);
     }
@@ -261,6 +285,84 @@ try {
       : 'cases:' + body.slice(0, 200).replace(/\\s+/g, ' ');
   })()`);
   console.log('cases tab:', opened);
+
+  // Optional deep link: open the case row, then its Process tab, so the scan
+  // covers the page the acceptance item talks about rather than the case list.
+  if (view === 'process') {
+    // A lingering workspace popover would swallow the row click.
+    for (let i = 0; i < 2; i += 1) {
+      await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+      await sleep(400);
+    }
+    const detail = await evaluate(`(async () => {
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const wanted = ${JSON.stringify(path.basename(workspace))};
+      // The row is the smallest container that names the case and owns a 打开
+      // button; clicking the label cell alone does not open anything.
+      const rows = [...document.querySelectorAll('div, article, li, section, tr')]
+        .filter((el) => (el.textContent || '').includes(wanted)
+          && [...el.querySelectorAll('button, [role=button]')].some((b) => /^(打开|Open)$/.test((b.textContent || '').trim())))
+        .sort((a, b) => (a.textContent || '').length - (b.textContent || '').length);
+      if (rows.length === 0) return 'no-case-row';
+      const button = [...rows[0].querySelectorAll('button, [role=button]')]
+        .find((b) => /^(打开|Open)$/.test((b.textContent || '').trim()));
+      button.click();
+      await sleep(3000);
+      // Opening a case switches the main view to its chat and drops the right
+      // pane; bring the pane back so its tab list is reachable.
+      const toggle = document.querySelector('[aria-label="打开右侧边栏"], [aria-label="Open right sidebar"]');
+      if (toggle) {
+        toggle.click();
+        await sleep(1500);
+      }
+      // The pane lists its tab types; the Process one is titled 推演过程 / 过程.
+      const isProcess = (el) => /^(推演过程|过程|Process|Process detail)$/.test((el.textContent || '').trim());
+      let tabs = [...document.querySelectorAll('[role=tab], button, [role=button], a, li, div')].filter(isProcess);
+      if (tabs.length === 0) {
+        const adders = [...document.querySelectorAll('button, [role=button], [aria-label]')]
+          .filter((el) => /添加|新建标签|新增|\\+/.test(el.getAttribute('aria-label') || (el.textContent || '').trim()));
+        if (adders.length > 0) {
+          adders[adders.length - 1].click();
+          await sleep(1200);
+          tabs = [...document.querySelectorAll('[role=menuitem], [role=option], button, [role=button], a, li, div')].filter(isProcess);
+        }
+      }
+      if (tabs.length === 0) {
+        const seen = [...document.querySelectorAll('[aria-label], [role=tab], button, [role=button]')]
+          .map((el) => (el.getAttribute('aria-label') || '') + '/' + ((el.textContent || '').trim()))
+          .filter((value) => value !== '/')
+          .slice(-24);
+        return 'no-process-tab:' + seen.join('|');
+      }
+      tabs[tabs.length - 1].click();
+      await sleep(2500);
+      return 'process-open';
+    })()`);
+    console.log('process view:', detail);
+  }
+
+  // Record what a human actually sees: tokens are evidence of absence only.
+  const visible = await evaluate(`(() => {
+    const text = document.body.innerText || '';
+    const tokens = text.match(/check:[a-z-]+|\\bPASS\\b|\\bFAIL\\b/g) || [];
+    return JSON.stringify({ tokens, text: text.replace(/\\s+/g, ' ').slice(0, 6000) });
+  })()`);
+  const seen = JSON.parse(visible);
+  const report = {
+    workspace: path.basename(workspace),
+    view,
+    width,
+    height,
+    dark,
+    tokens: seen.tokens,
+    tokenKinds: [...new Set(seen.tokens)].sort(),
+    text: seen.text,
+  };
+  fs.mkdirSync(path.dirname(reportOut), { recursive: true });
+  fs.writeFileSync(reportOut, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+  console.log(`tokens: ${report.tokens.length}${report.tokens.length ? ` (${report.tokenKinds.join(', ')})` : ''}`);
+  console.log('report:', reportOut);
 
   const shot = await send('Page.captureScreenshot', { format: 'png' });
   fs.writeFileSync(out, Buffer.from(shot.data, 'base64'));

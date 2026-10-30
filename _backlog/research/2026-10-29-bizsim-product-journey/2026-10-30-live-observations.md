@@ -45,3 +45,24 @@ node probes/e2e/session.mjs --dsh-home "$PWD/runtime/harness-home" --prompt "Rep
 ```
 
 `probes/e2e/cockpit-shot.mjs` 只读页面、不发送消息；`session.mjs` 会真实发送一轮消息并写报告。
+
+## 5. 管理者验收的渲染证据（2026-10-31）
+
+`probes/e2e/cockpit-shot.mjs` 现在支持 `--view process --width --height --dark`，并在截图旁写同名
+`.json`（整页可见文本 + `check:` / `PASS` / `FAIL` token 计数），所以「看过」这件事可以说清楚。
+采集对象是真实案件 `runs/case-acceptance`（retry 用尽的阻塞态），BizSim 右侧栏的「过程」标签：
+
+| 视图 | 视口 | 产物 | 主视图 token |
+|---|---|---|---|
+| 过程 | 1280×820 | `runtime/e2e/process-1280-light.png` | 0 |
+| 过程 | 1280×820（`--dark`） | `runtime/e2e/process-1280-dark.png`（与上一张 sha256 相同） | 0 |
+| 过程 | 390×844（`--dark`） | `runtime/e2e/process-390-dark.png` | 0 |
+
+- 390 窄屏下过程页没有塌：缺口 chip、`人工决策，不是真实董事会决定`、8 行「需要处理」、阶段轨
+  （立项 → 已验证阻塞）都在首屏，无横向裁切。
+- **暗色是壳的默认主题，不是媒体查询**：打开 `prefers-color-scheme: dark` 模拟后，1280 两张截图
+  sha256 完全相同（`ad3798fd…`）。即「暗色」成立，但不是模拟生效，而是这个 build 本来就渲染暗色；
+  亮色需要在壳/插件里切主题，当前没有入口，未验。
+- token 扫描范围是 `document.body.innerText`（含侧栏的整页可见文本）。0 个 `check:`/`PASS`/`FAIL`
+  说明校验语言没有漏到界面上；它不证明排版审美、可读性，也不证明管理者理解。
+- 仍未观察：真人判断（`docs/evaluation.md` L4）、亮色主题、非 macOS 的字体与断点。

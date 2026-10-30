@@ -339,6 +339,32 @@ D81/D83–D85 批准三项 protected changes、两条 issue owners，均不增�
 - **为什么不能自动化**：`4.4b` 要的是“人理解了”这一判断；数据面（HTTP 投影 `hitl=blocked`）、像素面（`runtime/e2e/cockpit-blocked.png` 显示「已阻塞」）、契约（client 测试）都已具备，唯独判断需要一个真人。
 - **另有一条更完整的 L4 形态**（可选，成本更高）：用真实 BP 从 H0 走到 published，覆盖 H0/H1/H2 与交付。
 
+### 11.2.1 进展（2026-10-31）：视觉面已采，只差真人判断
+
+- **已采**：过程页 1280×820 与 390×844（暗色）三张，主视图 `check:`/`PASS`/`FAIL` token 均为 0，
+  窄屏未塌。命令、产物与边界见 [`2026-10-30-live-observations.md`](2026-10-30-live-observations.md) §5。
+  这一项从「未观察」变成「有证据」；暗色是这个 build 的默认主题（媒体模拟不生效，两张 1280 字节相同）。
+- **仍未采**：真人理解判断。下面是 15 分钟脚本，三人各自独立做一遍：
+
+```sh
+source dev/env.sh
+node probes/e2e/acceptance-setup.mjs                    # 复用已备好的 runs/case-acceptance
+node probes/e2e/cockpit-shot.mjs --workspace runs/case-acceptance --view process \
+  --out runtime/e2e/process-walkthrough.png             # 或直接开 GUI 看同一页
+```
+
+  对照 `product-definition` §2.3 的 5 项，逐项记「过 / 不过」与原话：
+
+  1. 30 秒内说出：它评估什么、需要什么、交付什么、谁拍板。
+  2. 能区分「新建一个问题」和「继续一个案件」。
+  3. 能解释一个输入为什么被拒绝，或缺什么之后仍可继续。
+  4. Brief 首屏说出判断、依据、主要风险、缺口、下一步。
+  5. 过程第二层看到阶段与例外，而不是先被 `check/PASS/FAIL` 打断。
+
+  5 项过 4 项即达标；把三人原话追加到 `2026-10-30-live-observations.md` §5，再把
+  `_backlog/issues/2026-10-29-bizsim-product-journey.md` 置 `已结` 并归档。
+- **仍未做**：真实 BP 从 H0 到 published 的更完整形态（可选）。
+
 ## 12. 证据边界
 
 本研究基于仓库 README、CONTEXT、OpenSpec specs、BizSim client/host/presets、pinned DSH client docs/source 和五个静态 delegated reviews。当前 live page 的 Client slot occupants/props 未完成确认（Inspect 查询超时），Goal UI 在当前 Config 目录显示 `absent`，Team UI 是否启用也未确认。没有把历史 Delivery Record、operator L4、通用 DSH screenshots 当作本轮真人 UX 证明。
