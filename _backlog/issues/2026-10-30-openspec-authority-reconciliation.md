@@ -83,7 +83,7 @@ staged landing。共 22 条高置信度 conflict（另有 4 条 borderline，见
 22. `run-protocol:153` vs `:476` — 153 说 init 写入提交的问题或 placeholder，
     476 说 init 只写 pending、H0 替换；以 153 为准，删除 476 的旧说法。
 
-### Borderline（不列入 21，但顺手对账）
+### Borderline（不列入 22，但顺手对账）
 
 - `cockpit:65` 只举了两个 chip 标签（`BizSim`、`案件`），实际还有 `过程`、
   `新建推演`；规则不假，例子不全。
@@ -101,8 +101,8 @@ staged landing。共 22 条高置信度 conflict（另有 4 条 borderline，见
   当前规则。
 - 已新增 `openspec/changes/archive/STATUS.md`，并给 11 个高风险 proposal 加了
   supersession banner；INDEX 头部指向 STATUS。
-- 已给 D29/D31/D36/D42/D59/D68/D72/D75 加 supersession 注记，并补 D69/D76 的
-  archive 链接。
+- 已给 D29/D31/D36/D42/D59/D68/D72 加 supersession 注记，D75 加措辞修正注记，
+  并补 D69/D76 的 archive 链接。
 
 ## 未决问题
 
@@ -110,7 +110,8 @@ staged landing。共 22 条高置信度 conflict（另有 4 条 borderline，见
   “case root / schema & gates / UI & locale / Basis & history” 切？
 - 是否要把 13 个 process-only 和 4 个已吸收的 archive 移到
   `_backlog/_archive/`？当前建议只贴标签，不移动。
-- 当前 staged landing 何时收口？在它提交/归档前，不改 specs，避免 diff 冲突。
+- 当前 staged landing 已收口（`9a2c51a` 落地、`3f522ec` 贴标签）；可以开始切
+  reconciliation change。
 
 ## 方案与取舍
 
@@ -125,7 +126,7 @@ staged landing。共 22 条高置信度 conflict（另有 4 条 borderline，见
 
 ## 验收标准
 
-- `openspec/specs` 中同一行为只有一个 owner；21 条 conflict 全部消除或明确
+- `openspec/specs` 中同一行为只有一个 owner；22 条 conflict 全部消除或明确
   标注为 legacy boundary。
 - `docs/spec-trace.md` 每个 requirement 仍恰好一行；被删除/合并的 requirement
   行同步删除/改名。

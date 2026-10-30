@@ -4,10 +4,10 @@
  *
  *   node checks/openspec/archive-index.mjs           # write the index
  *
- * The archive is write-only without this: forty changes and one hand-written
- * README is not a query surface. The index is generated, never edited; the
- * repository gate fails when it is stale. The archive itself is history: this
- * file records it, it does not invite edits to it.
+ * The archive is write-only without this: a directory of changes and one
+ * hand-written README is not a query surface. The index is generated, never
+ * edited; the repository gate fails when it is stale. The archive itself is
+ * history: this file records it, it does not invite edits to it.
  */
 import fs from 'node:fs';
 import path from 'node:path';

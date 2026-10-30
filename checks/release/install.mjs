@@ -5,7 +5,7 @@ import { repoRoot } from '../gates/lib.mjs';
 /**
  * Keyless install gate: pack the current tree, install the tarball into a
  * temporary profile, and run the standalone setup/doctor path in a second
- * temporary home. No model, no port, no global home.
+ * temporary home. No model, no product port, no global home.
  */
 export function checkPackInstall(root = repoRoot()) {
   try {
