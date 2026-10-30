@@ -64,7 +64,7 @@ question 规则的实现前提：修改 `createCase -> initRun` 的持久化；`
 - 通用 `run-protocol` 说 H0/H1/H2 各一个 Ask card；OPERATIONS/synthesize/deliver 说无候选 finalize 时 H1/H2 合并一张卡，二者仍不一致。已确认无候选 H2 应支持 `adopt|revise|alternative|reject`，但 CLI 目前只允许 `adopt`，而 deliver skill / FINAL enum 表示四种 disposition 都可用；H1/H2 answer/card-to-ledger mapping 由 P-19 统一。
 - Basis digest authorization 是独立 decision row/gate。Gate 验 digest/phase/option，不证明真的有用户回答；Lead 配置的 Ask timeout 可能返回 pending，pending 不是同意。
 
-因此不能对用户声称目前已有一致的“三次打扰”流程，也不能把 `candidate_selection` projection 显示成可执行的人类决定。候选路由方案 A/B/C 的本地 SVG 预览为 `candidate-routing-options.svg`（仅当前 workspace）；跟踪的 Mermaid 协议图和决策边界见 [diagrams.md](diagrams.md)、[review-plan.md](review-plan.md) 与 [decision-register.md](decision-register.md)。
+因此不能对用户声称目前已有一致的“三次打扰”流程，也不能把 `candidate_selection` projection 显示成可执行的人类决定。候选路由方案 A/B/C 的预览图见 [candidate-routing-options.svg](candidate-routing-options.svg)；跟踪的 Mermaid 协议图和决策边界见 [diagrams.md](diagrams.md)、[review-plan.md](review-plan.md) 与 [decision-register.md](decision-register.md)。
 
 ## 5. 只读结果层
 

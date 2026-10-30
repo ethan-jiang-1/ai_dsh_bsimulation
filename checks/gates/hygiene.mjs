@@ -27,15 +27,24 @@ const SECRETS = [
   /\.(pem|key|p12)$/,
 ];
 
-// Observation evidence is a record of a local run: keep the Markdown
-// measurements, not the binaries or run snapshots.
+// Run residue is local: measurements live in Markdown, raw run snapshots and
+// logs do not. Figures are exempt — see IMAGE_ALLOWED.
 const EVIDENCE_BINARY = [
-  /^_backlog\/.*\/evidence\/.*\.(png|jpe?g|webp|gif|log|json)$/,
+  /^_backlog\/.*\/evidence\/.*\.(log|json)$/,
   /^_backlog\/.*\/evidence\/.*\.snapshot\.md$/,
 ];
 
 const IMAGE = /\.(png|jpe?g|webp|gif|pdf|svg)$/;
-const IMAGE_ALLOWED = [/^snapshots\/visual\//, /^docs\/assets\//, /^packages\/bizsim-pack\/icon\.svg$/];
+// Research material may ship its own diagrams and screenshots: a figure that a
+// tracked note cites is part of the argument, not run residue. Run evidence has
+// its own narrower rule below (paths under `evidence/` stay local) and the size
+// budget still applies.
+const IMAGE_ALLOWED = [
+  /^snapshots\/visual\//,
+  /^docs\/assets\//,
+  /^_backlog\//,
+  /^packages\/bizsim-pack\/icon\.svg$/,
+];
 const BINARY_DATA = /\.(pdf|xlsx?|docx?|pptx?|zip|tar|gz|zst|sqlite|db|bin|dmg|exe)$/;
 
 // Tracked placeholders: the gitignore keeps these so the local directories

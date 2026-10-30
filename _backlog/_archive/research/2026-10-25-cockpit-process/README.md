@@ -10,4 +10,4 @@
 | 文件 | 作用 | 日期 |
 |---|---|---|
 | [observation.md](observation.md) | 观察记录 | 2026-10-25 |
-| `process-1280.png` `process-320.png` `process-390.png` `process-575.png` `process-920.png` `process-dark-1280.png` `process-focus.png` | 截图 / 产物，按 hygiene 规则不入库 | 2026-10-25 |
+| `process-1280.png` `process-320.png` `process-390.png` `process-575.png` `process-920.png` `process-dark-1280.png` `process-focus.png` | 响应宽度与主题截图，已入库 | 2026-10-25 |

@@ -16,13 +16,25 @@ to be open-sourced: everything tracked — including history — is published.
 |---|---|---|
 | Source and contract | `packages/`, `openspec/`, `docs/`, `checks/`, `tests/`, `probes/`, `dev/`, `_backlog/` prose | yes |
 | Synthetic fixtures | `snapshots/session/lead-l1.v1.jsonl`, `snapshots/visual/*.png`, `tests/fixtures/` | yes — small, redacted, reproducible |
+| Research figures | `_backlog/**/*.svg`, `_backlog/**/*.png`, `docs/assets/**` | yes — a figure is part of the argument |
 | Local runtime | `runtime/`, `runs/`, `.dsh/`, `.agents/`, `.pi/`, `node_modules/`, build output, logs, tarballs | never |
-| Observation evidence | live screenshots, published `FINAL`/`DECISIONS` snapshots, run `state.json`, session ids | never — keep the Markdown measurements |
+| Run residue | `_backlog/**/evidence/**` logs, `state.json`, session ids, `*.snapshot.md` | never — keep the Markdown measurements |
 
 The dividing line is **reproducibility**, not importance. A measurement table
-plus the probe command is durable; the screenshot that proved it on one machine
-is not, and it can carry a case name, a customer question, a workspace list, or
-a session id.
+plus the probe command is durable; a raw run snapshot that proved it on one
+machine is not, and it can carry a case name, a customer question, a workspace
+list, or a session id.
+
+A **figure is the opposite**: a hand-drawn SVG or a screenshot that a tracked
+note cites is the argument, not the evidence trail. It renders the same on every
+clone and carries only what its author drew. So `_backlog/` may track its own
+figures, while run residue (`evidence/` logs, `state.json`, session ids) stays
+local. Figures elsewhere in the tree still stay local — the allowlist is
+`snapshots/visual/`, `docs/assets/`, `_backlog/`, and the pack icon.
+
+When a figure *is* run residue — a live GUI capture carrying a case name or a
+workspace list — keep it next to the run under `runtime/` and record the
+measurement in Markdown instead.
 
 ## Rules
 
@@ -30,9 +42,10 @@ a session id.
    necessary, the rule or the file is wrong; fix that instead.
 2. **Fixtures are synthetic.** A fixture may look like a run, but it carries no
    real case name, BP text, figure, digest, session id, or workspace id.
-3. **Evidence is local.** A research note keeps the table, the command, and the
-   conclusion. Screenshots and run snapshots live under `runtime/` (this repo
-   keeps the moved originals in `runtime/evidence-local/`).
+3. **Run residue is local.** A research note keeps the table, the command, and
+   the conclusion. Logs, `state.json`, and session ids live under `runtime/`
+   (this repo keeps the moved originals in `runtime/evidence-local/`). Figures a
+   tracked note cites may be tracked alongside it, subject to the 1 MiB budget.
 4. **No machine coordinates in tracked text.** Write `<repo>`, `<case>`,
    `<session>`, `<global home>` instead of an absolute home path, a private
    sibling checkout, or a session UUID.
@@ -80,8 +93,9 @@ the platform default as one branch among several.
   `.agents/`, `.pi/`, `node_modules/`, caches);
 - logs, tarballs, `*.tsbuildinfo`, archives (`*.zip`, `*.sqlite`, `*.pdf`, …),
   env files, and credentials;
-- images outside `snapshots/visual/` and `docs/assets/`;
-- tracked evidence binaries and `*.snapshot.md` under `_backlog/`;
+- images outside `snapshots/visual/`, `docs/assets/`, `_backlog/`, and the pack
+  icon;
+- tracked run residue under `_backlog/**/evidence/` (logs, JSON, `*.snapshot.md`);
 - absolute home paths in tracked text, including Windows `…:\Users\…`;
 - Markdown links into the gitignored `runs/` or `runtime/` trees (use code text);
 - CRLF in tracked `*.sh`, and a missing/unpinned `.gitattributes`;
@@ -101,10 +115,10 @@ later cleanup pass.
 
 ## Recovering a local file
 
-The evidence notes stayed; their binaries were moved to
-`runtime/evidence-local/` on this machine. A clone will not have them by
-design — regenerate with the probe or with a fresh run. Do not restore them
-with `git add -f`.
+The evidence notes stayed; their run residue moved to
+`runtime/evidence-local/` on this machine. A clone will not have it by design —
+regenerate with the probe or with a fresh run. Do not restore it with
+`git add -f`.
 
 ## See also
 

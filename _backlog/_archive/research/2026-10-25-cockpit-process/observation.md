@@ -3,8 +3,8 @@ topic: run provenance surface
 intent: Live evidence for the bounded process document and the read-only process tab (cockpit-process)
 ---
 
-> Screenshots for this note are local-only (`runtime/evidence-local/2026-10-25-cockpit-process/`)
-> and not committed; the measurements are the durable record.
+> Screenshots for this note are committed alongside it; the measurements remain
+> the durable record. Run residue (logs, `state.json`, session ids) stays local.
 
 # Run provenance live check — 2026-10-25
 

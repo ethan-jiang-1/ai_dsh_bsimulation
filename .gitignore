@@ -58,8 +58,9 @@ _dist/*
 dev/overlays/*.local.yml
 dev/overlays/*.private.yml
 
-# Observation evidence is local: measurements live in Markdown, binaries and
-# run snapshots do not. See docs/guides/64-repo-hygiene.md.
+# Observation evidence under an `evidence/` directory is local: measurements
+# live in Markdown, raw run residue does not. Figures cited by a tracked note are
+# research material and do track — see docs/guides/64-repo-hygiene.md.
 _backlog/**/evidence/**/*.png
 _backlog/**/evidence/**/*.jpg
 _backlog/**/evidence/**/*.jpeg

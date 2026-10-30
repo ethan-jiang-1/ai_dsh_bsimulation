@@ -144,12 +144,12 @@ test('dev-isolation gate catches a global-home reference', () => {
   expectError(checkDevIsolation(root), /references the global home/, 'dev-isolation');
 });
 
-test('hygiene gate rejects tracked local data and evidence binaries', () => {
+test('hygiene gate rejects tracked local data and run residue', () => {
   const errors = hygieneViolations([
     'runs/case-x/state.json',
     'runtime/harness-home/sessions/x.jsonl',
-    '_backlog/research/evidence/2026-10-25-check/shot.png',
     '_backlog/research/evidence/2026-10-25-check/state.snapshot.json',
+    '_backlog/research/evidence/2026-10-25-check/run.log',
     'packages/bizsim-pack/lib/client.js',
     'packages/bizsim-pack/dsh-bizsim-pack-0.1.0.tgz',
     'packages/bizsim-pack/debug.log',
@@ -157,12 +157,16 @@ test('hygiene gate rejects tracked local data and evidence binaries', () => {
     'snapshots/visual/dev-gui-3110.png',
     'packages/bizsim-pack/icon.svg',
     'docs/guides/64-repo-hygiene.md',
+    // Research figures track wherever a tracked note cites them.
+    '_backlog/research/2026-10-29-bizsim-product-journey/journey-map.svg',
+    '_backlog/_archive/research/2026-10-25-cockpit-process/process-1280.png',
+    '_backlog/research/evidence/2026-10-25-check/shot.png',
   ]);
   const joined = errors.join('\n');
   assert.match(joined, /runs\/case-x\/state\.json/);
   assert.match(joined, /runtime\/harness-home/);
-  assert.match(joined, /shot\.png/);
   assert.match(joined, /state\.snapshot\.json/);
+  assert.match(joined, /run\.log/);
   assert.match(joined, /packages\/bizsim-pack\/lib\/client\.js/);
   assert.match(joined, /\.tgz/);
   assert.match(joined, /debug\.log/);
@@ -170,6 +174,23 @@ test('hygiene gate rejects tracked local data and evidence binaries', () => {
   assert.doesNotMatch(joined, /dev-gui-3110\.png/);
   assert.doesNotMatch(joined, /packages\/bizsim-pack\/icon\.svg/);
   assert.doesNotMatch(joined, /64-repo-hygiene\.md/);
+  assert.doesNotMatch(joined, /journey-map\.svg/);
+  assert.doesNotMatch(joined, /process-1280\.png/);
+  assert.doesNotMatch(joined, /shot\.png/);
+});
+
+test('hygiene gate still rejects figures outside _backlog', () => {
+  const errors = hygieneViolations([
+    'docs/sketch.png',
+    'notes/diagram.svg',
+    'probes/out/shot.png',
+    'tests/fixtures/logo.svg',
+  ]);
+  const joined = errors.join('\n');
+  assert.match(joined, /docs\/sketch\.png/);
+  assert.match(joined, /notes\/diagram\.svg/);
+  assert.match(joined, /probes\/out\/shot\.png/);
+  assert.match(joined, /tests\/fixtures\/logo\.svg/);
 });
 
 test('hygiene gate rejects a tracked file over the size budget', () => {
