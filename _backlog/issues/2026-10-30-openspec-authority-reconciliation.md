@@ -155,5 +155,6 @@ staged landing。共 22 条高置信度 conflict（另有 4 条 borderline，见
 - change: `2026-10-30-spec-run-protocol-init` (archived 2026-10-30)
 - change: `2026-10-30-spec-run-gates` (archived 2026-10-30)
 - change: `2026-10-30-spec-cockpit-locale` (archived 2026-10-30)
+- change: `2026-10-30-spec-basis-lifecycle` (archived 2026-10-30)
 - archive-status: `openspec/changes/archive/STATUS.md` (2026-10-30)
 - decision-ledger: D29/D31/D36/D42/D59/D68/D72 supersession 注记，D75 措辞修正，2026-10-30
