@@ -2,8 +2,9 @@
 
 ## Purpose
 
-Define the read-only cockpit: one host run projection and one right-sidebar
-client tab, with no browser filesystem scan and no write path.
+Define the read-only cockpit: one host run projection, four right-sidebar tabs
+(`BizSim Cockpit`, `Cases`, `Process`, and `新建推演`), and one Decision view,
+with no browser filesystem scan and no write path.
 
 ## Requirements
 
@@ -43,26 +44,26 @@ A read-only cockpit SHALL obtain one host projection, not a browser scan. It SHA
 
 ### Requirement: The client tab is read-only and session-local
 
-The client SHALL register one right-sidebar tab type, body, and title; the body SHALL fetch only the projection for the session cwd and SHALL link to FINAL. It SHALL NOT scan a runs root, write a run file, add a second HITL answer path, or fork the Web shell.
+The client SHALL register each BizSim sidebar tab (`BizSim Cockpit`, `Cases`, `Process`, `新建推演`) with its own type, body, and title; each body SHALL fetch only the projection or case route for the session cwd and SHALL link to FINAL where applicable. No tab SHALL scan a runs root, write a run file, add a second HITL answer path, or fork the Web shell.
 
 #### Scenario: A tab type
 
 - **WHEN** the client bundle applies with the slot and sidebar services
-- **THEN** it registers the cockpit type, body, and title
+- **THEN** it registers each cockpit tab type, body, and title
 
 #### Scenario: A session cwd
 
-- **WHEN** the body renders for a session
+- **WHEN** a body renders for a session
 - **THEN** it fetches `/bizsim/projection` for that cwd only
 
 #### Scenario: A write attempt
 
-- **WHEN** the cockpit is open
+- **WHEN** a cockpit tab is open
 - **THEN** no control writes a run file
 
 ### Requirement: The cockpit tab is discoverable and names the next HITL
 
-The client SHALL register a `BizSim Cockpit` guide entry on the right-sidebar Start page, and picking it SHALL open the existing cockpit tab. Each BizSim tab chip SHALL show the 16px product mark plus the localized label from the `bizsim` dictionary (`BizSim`, `案件`/`Cases`), never a literal. At `reviewed`, the projection SHALL report `review_route` until that decision is recorded, then `candidate_disposition`.
+The client SHALL register a `BizSim Cockpit` guide entry on the right-sidebar Start page, and picking it SHALL open the existing cockpit tab. Each BizSim tab chip SHALL show the 16px product mark plus the localized label from the `bizsim` dictionary (`BizSim`, `案件`/`Cases`, `过程`/`Process`, `新建推演`/`New`), never a literal. At `reviewed`, the projection SHALL report `review_route` until that decision is recorded, then `candidate_disposition`.
 
 #### Scenario: The Start page
 
@@ -78,6 +79,11 @@ The client SHALL register a `BizSim Cockpit` guide entry on the right-sidebar St
 
 - **WHEN** the active locale is `zh` and the Cases tab is open
 - **THEN** its chip shows the 16px mark and `案件`, not an English literal
+
+#### Scenario: The process chip
+
+- **WHEN** the active locale is `zh` and the Process tab is open
+- **THEN** its chip shows the 16px mark and `过程`, not an English literal
 
 #### Scenario: Reviewed HITL
 

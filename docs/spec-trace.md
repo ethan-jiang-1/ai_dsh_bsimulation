@@ -64,9 +64,9 @@ so a reader can load one capability block instead of scanning the whole table.
 | expert-panel | The chair preserves dissent | human: PANEL.md is prose; the H1 reviewer decides whether dissent survived, and the gate only requires the file. |
 | host-boundary | The pack imports only public DSH packages | `tests/checks/repo-gates.test.mjs` :: host-boundary gate catches a vendor/dsh import |
 | host-boundary | DSH source is a pinned submodule | `tests/checks/framework.test.mjs` :: vendor/dsh is a pinned submodule, not tracked source |
-| host-boundary | The BizSim bundle defaults the GUI to Chinese | `tests/contracts/locale-default.test.mjs` :: the bundle leaves locale choice to the profile |
 | host-boundary | The host half reads the effective session directory from the public service | `tests/lib/host/host-directory.test.mjs` :: the public working-directory service wins over the session header |
 | host-boundary | The host half records a portable present receipt | `tests/lib/host/host-receipt.test.mjs` :: a presented file in a case gets one relative receipt |
+| host-boundary | A dedicated bsim setup defaults the GUI to Chinese | `tests/contracts/locale-default.test.mjs` :: the bundle leaves locale choice to the profile |
 | legacy-runs | Legacy runs keep their contract | `tests/cli/frame-decision.test.mjs` :: a legacy run without H0 confirm stays pending and cannot advance |
 | legacy-runs | The reference move keeps the v7 gate | `tests/lib/state/on-demand.test.mjs` :: the reference move keeps the v7 root shims beside reference/ |
 | legacy-runs | The v8 structure gate follows the current phase | `tests/lib/state/on-demand.test.mjs` :: the current structure gate follows the current phase and run type |
