@@ -146,9 +146,10 @@ or `CURRENT.md` under any outcome.
 
 `bsim check --gate trace` SHALL require the linked session log to carry an
 `agentPreset: lead` header whose `session.cwd` resolves to the run directory,
-the BizSim Lead persona, the Lead tool face, an assistant message, and a last
-turn that ended with `turn/end`. A missing `cwd`, a different run's `cwd`, a
-failed or aborted last turn, or an unreadable log SHALL fail the gate.
+the Lead tool face, an assistant message, and a last turn that ended with
+`turn/end`. It SHALL NOT require prompt prose or a persona string. A missing
+`cwd`, a different run's `cwd`, a failed or aborted last turn, or an unreadable
+log SHALL fail the gate.
 
 #### Scenario: Failed last turn
 
@@ -167,12 +168,7 @@ failed or aborted last turn, or an unreadable log SHALL fail the gate.
 
 ### Requirement: Publishing requires a present record
 
-`bsim publish` SHALL set `accepted_working_view` only when FINAL exists and
-present evidence resolves to it. Evidence SHALL be a `deliverables/presented`
-record in a readable session log, or a matching `logs/present.jsonl` receipt
-when the log is absent, unreadable, or of an unsupported generation. A readable
-log SHALL be the evidence. Missing evidence or a failing reconciliation SHALL
-fail without changing status.
+`bsim publish` SHALL set `accepted_working_view` only when FINAL exists and present evidence resolves to it. The evidence contract (log, receipt, reconciliation, `receipt-only`) is owned by `run-protocol` `Publish accepts a portable present receipt`; this gate SHALL pass only on that contract's accept result. Missing evidence or a failing reconciliation SHALL fail without changing status.
 
 #### Scenario: Present recorded for FINAL
 
@@ -227,26 +223,9 @@ For a `decision_review`, the `validated` phase SHALL require `plan` in addition 
 - **WHEN** `bsim check --gate plan` runs on a quick_review
 - **THEN** it reports not-applicable, not FAIL
 
-### Requirement: A case at the current schema requires the decision brief
-
-A v9 case SHALL require `assessment/DECISION.json` at the same phase set as ASSESSMENT (`simulated` and later), and the v9 final gate SHALL require `## Decision brief`. New runs SHALL use `run_schema_version: 9`.
-
-#### Scenario: A v9 simulated case
-
-- **WHEN** a v9 `decision_review` reaches `simulated` and `assessment/DECISION.json` is absent
-- **THEN** the structure gate fails and names the brief
-
-#### Scenario: A v9 reviewed advance
-
-- **WHEN** a v9 run advances to `reviewed` without the brief
-- **THEN** the advance fails on `structure` and no phase change is recorded
-
 ### Requirement: The pack gate fails a mismatched agent pack
 
-`bsim check --gate pack` SHALL pass only when the current pack identity matches
-the run's recorded `agent_pack`. It SHALL fail with both identities on a
-mismatch, report `unpinned` for a v9 run without the field, and be included in
-`--gate all`/`--gate full`. The gate SHALL NOT write state.
+`bsim check --gate pack` SHALL pass when the current pack identity matches the run's recorded `agent_pack` or the run carries a matching `pack_accept`, and SHALL fail closed when the case schema is outside the supported range. It SHALL fail with both identities on an unaccepted mismatch, report `unpinned` for a v9 run without the field, and be included in `--gate all`/`--gate full`. The gate SHALL NOT write state.
 
 #### Scenario: Matching identity
 
@@ -256,8 +235,14 @@ mismatch, report `unpinned` for a v9 run without the field, and be included in
 
 #### Scenario: Mismatched identity
 
-- **WHEN** the current pack digest differs from the run's recorded digest
+- **WHEN** the current pack digest differs from the run's recorded digest and no
+  `pack_accept` matches
 - **THEN** the gate fails naming both digests and `bsim advance` does not proceed
+
+#### Scenario: Accepted identity
+
+- **WHEN** a same-schema case carries `pack_accept` for the current identity
+- **THEN** the gate passes and the result names the acceptance
 
 #### Scenario: Legacy identity
 
@@ -268,3 +253,17 @@ mismatch, report `unpinned` for a v9 run without the field, and be included in
 
 - **WHEN** `bsim check --gate all` runs
 - **THEN** the result part list includes `pack`
+
+### Requirement: A current-schema case requires the decision brief
+
+A case at the current schema SHALL require `assessment/DECISION.json` at the same phase set as ASSESSMENT (`simulated` and later), and the final gate SHALL require `## Decision brief`. New runs SHALL use the current `run_schema_version` (v10).
+
+#### Scenario: A current-schema simulated case
+
+- **WHEN** a v10 `decision_review` reaches `simulated` and `assessment/DECISION.json` is absent
+- **THEN** the structure gate fails and names the brief
+
+#### Scenario: A current-schema reviewed advance
+
+- **WHEN** a v10 run advances to `reviewed` without the brief
+- **THEN** the advance fails on `structure` and no phase change is recorded

@@ -86,8 +86,8 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-gates | The trace gate requires a completed turn with provable provenance | `tests/cli/surface.test.mjs` :: trace gate rejects a failed last turn and a missing cwd |
 | run-gates | Publishing requires a present record | `tests/lib/gates/publish.test.mjs` :: publishing requires a present record for FINAL |
 | run-gates | The current validated phase requires the candidate plan gate | `tests/lib/gates/candidate-plan.test.mjs` :: validated requires a passing plan and a PEV source set |
-| run-gates | A case at the current schema requires the decision brief | `tests/lib/gates/brief.test.mjs` :: structure requires the brief at simulated for v9 |
 | run-gates | The pack gate fails a mismatched agent pack | `tests/lib/gates/agent-pack.test.mjs` :: a pack mismatch fails the gate and refuses a state write |
+| run-gates | A current-schema case requires the decision brief | `tests/lib/gates/brief.test.mjs` :: structure requires the brief at simulated for v9 |
 | run-protocol | Phases advance only through bsim | `tests/cli/surface.test.mjs` :: advance refuses a phase jump and leaves state unchanged |
 | run-protocol | state.json has exactly one writer | `tests/cli/concurrency.test.mjs` :: a held lock fails a second writer closed, then the writer proceeds |
 | run-protocol | BP and Basis are frozen | `tests/lib/state/run.test.mjs` :: structure gate rejects a Basis changed after freeze |
