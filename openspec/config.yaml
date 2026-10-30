@@ -95,4 +95,4 @@ operations:
   archive:
     guidance:
       - "Before archiving, scan `_backlog/triggers.md` and record why each active trigger does not fire."
-      - "Closeout order: `pnpm openspec:check` → add the `D*` line in `docs/decisions.md` → `openspec archive <id> --yes` → `pnpm openspec:index` → close the card."
+      - "Closeout order: `pnpm openspec:check` → add the `D*` line in `docs/decisions.md` → `openspec archive <id> --yes` → `pnpm openspec:index` → update `openspec/changes/archive/STATUS.md` when the change is superseded, process-only, or load-bearing → close the card."

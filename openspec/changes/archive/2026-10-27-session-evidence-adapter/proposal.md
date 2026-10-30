@@ -1,5 +1,11 @@
 # Proposal: 2026-10-27-session-evidence-adapter
 
+> **Archive status: amended (2026-10-30).** History, not current authority.
+> D76 and the streaming-log change replaced the receipt-preferred wording with
+> log-first evidence. The v3/v4 adapter and the no-prompt-prose trace rule
+> survive. See [STATUS.md](../STATUS.md).
+
+
 ## Why
 
 The CLI reads DSH session logs directly: it hard-codes v3/v4 candidates,

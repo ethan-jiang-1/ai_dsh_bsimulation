@@ -1,5 +1,11 @@
 # Proposal: legacy-runs-core
 
+> **Archive status: partially superseded (2026-10-30).** History, not current
+> authority. Legacy H0 without explicit confirmation no longer holds; D84
+> requires explicit confirmation for legacy and new cases. The legacy gate skip
+> and no-migration rule survive. See [STATUS.md](../STATUS.md).
+
+
 ## Why
 
 `run-protocol` carries 42 requirements and mixes the current phase protocol with

@@ -1,5 +1,11 @@
 # Proposal: cockpit-process
 
+> **Archive status: partially superseded (2026-10-30).** History, not current
+> authority. The process tab no longer renders gate names and results in the
+> main list; the later executive cockpit folds gate detail. The process
+> document and the no-answer-control rule survive. See [STATUS.md](../STATUS.md).
+
+
 ## Why
 
 The cockpit shows `basis: ran / panel: ran` and almost nothing else. The run

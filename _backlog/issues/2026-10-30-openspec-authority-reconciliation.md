@@ -1,6 +1,6 @@
 # Issue: OpenSpec 权威分层与当前 spec 合并债务
 
-> 立卡: 2026-10-30 | 状态: 推敲中 | 类型: Task
+> 立卡: 2026-10-30 | 状态: 已完备 | 类型: Task
 
 > 先做 `openspec/changes/archive/STATUS.md` 的历史标签；当前 spec 的文本对账等
 > staged landing 收口后，按 capability 边界开 3–5 个小 change。不要在一个
@@ -28,6 +28,9 @@ change 经常只加新条款、不退休旧条款，导致当前契约与代码�
 
 审计范围：13 个 capability spec、91 个 archived change、D1–D85，以及当前
 staged landing。共 22 条高置信度 conflict（另有 4 条 borderline，见下）。
+
+2026-10-30 `ec1a56a` 先修正了标签层：00-index 指向 STATUS、run-protocol map
+的 47/1,092 数字、两处注释，以及本卡的 21/22 口径。
 
 ### 最高风险的几条
 
@@ -106,20 +109,20 @@ staged landing。共 22 条高置信度 conflict（另有 4 条 borderline，见
 
 ## 未决问题
 
-- 3–5 个 reconciliation change 的具体切法：按 capability pair 切，还是按
-  “case root / schema & gates / UI & locale / Basis & history” 切？
+- 切法已定：8 个 change（7 个 reconciliation + 1 个 tooling），见 Change map；
+  每个 ≤2 capability / 4 requirement。
 - 是否要把 13 个 process-only 和 4 个已吸收的 archive 移到
   `_backlog/_archive/`？当前建议只贴标签，不移动。
-- 当前 staged landing 已收口（`9a2c51a` 落地、`3f522ec` 贴标签）；可以开始切
-  reconciliation change。
+- 当前 staged landing 已收口（`9a2c51a` 落地、`3f522ec` 贴标签）；reconciliation
+  可以直接开始。
 
 ## 方案与取舍
 
 - **只贴标签，不修 specs（已选的第一步）**：历史可读、当前契约不动；缺点是
   specs 仍带 merge debt。
-- **标签 + 分小 change 对账（建议的第二步）**：每个 change ≤2 capability /
-  4 requirement，保持仓库自己的 review envelope；缺点是 3–5 个 change 的
-  协调成本。
+- **标签 + 分小 change 对账（已选）**：每个 change ≤2 capability /
+  4 requirement；实际切成 7 个 reconciliation change + 1 个 tooling change，
+  见 Change map。
 - **一次大 change 全修**：违反 2/4 envelope，review 不可控；不采用。
 - **把旧 archive 移出 openspec**：会破坏 D-line 链接和 `openspec archive`
   约定；只在确认“不再需要 provenance”时做。
@@ -138,14 +141,15 @@ staged landing。共 22 条高置信度 conflict（另有 4 条 borderline，见
 
 ## Change map
 
-- change_count: pending
-- changes: none
-- why_this_many: 22 条是文本对账，不是行为变更；等当前 landing 收口后按 capability 边界切 3–5 个小 change（每个 ≤2 capability / 4 requirement），不制造一个跨 10 capability 的大 change。
-- not_split_because: 统一目标是把当前 spec 与已落代码对齐，不新增行为；分组只为满足审阅上限和 owner 边界。
-- landing_order: 当前 landing 收口 -> deployment/run-protocol（case root + resolver）-> run-gates（v9/trace/pack/publish）-> cockpit/host-boundary（tabs/locale）-> simulation-basis/legacy/expert-panel/decision-brief（Basis/I5/history）-> template guard.
+- change_count: 8
+- changes: `2026-10-30-openspec-status-audit`, `2026-10-30-spec-deployment-data`, `2026-10-30-spec-run-protocol-init`, `2026-10-30-spec-run-gates`, `2026-10-30-spec-cockpit-locale`, `2026-10-30-spec-basis-lifecycle`, `2026-10-30-spec-legacy-history`, `2026-10-30-spec-brief-panel`
+- why_this_many: 22 条分布在 8 个 capability；按 2 capability / 4 requirement 的 envelope，7 个 reconciliation change 是能力边界与审阅上限的下界（deployment+distribution、run-protocol、run-gates、cockpit+host-boundary、simulation-basis、legacy-runs、decision-brief+expert-panel），再加 1 个 tooling change 让 STATUS 可校验。3–5 个的早期估计低估了 capability 数。
+- not_split_because: 每个 change 的目标相同（让 specs 与已落代码、D-line、测试一致），不新增行为；分开只为满足 capability/owner 边界和审阅上限，不是按文件数切。
+- landing_order: status-audit -> deployment/distribution（case root + resolver + doctor 去重）-> run-protocol（init question + resolver 引用）-> run-gates（v9/trace/pack/publish）-> cockpit/host-boundary（tabs/locale）-> simulation-basis（Basis/I5/restricted）-> legacy-runs（reference move/19-file）-> decision-brief/expert-panel（FINAL timing/scaffold）。
 
 ## 落地关联
 
-- change: pending (尚未开 change；先等当前 staged landing 收口)
+- change: 见 Change map；`2026-10-30-openspec-status-audit` 先落，其余按 landing_order。
+- change: `2026-10-30-openspec-status-audit` (archived 2026-10-30)
 - archive-status: `openspec/changes/archive/STATUS.md` (2026-10-30)
-- decision-ledger: D29/D31/D36/D42/D59/D68/D72/D75 annotated 2026-10-30
+- decision-ledger: D29/D31/D36/D42/D59/D68/D72 supersession 注记，D75 措辞修正，2026-10-30

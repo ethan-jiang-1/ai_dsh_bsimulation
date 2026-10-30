@@ -3,6 +3,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { auditArchive } from '../audit/archive.mjs';
 import { archiveIndexErrors } from '../openspec/archive-index.mjs';
+import { statusAuditErrors } from '../openspec/status-audit.mjs';
 import { deltaCounts } from '../openspec/delta.mjs';
 import { exists, resolveChange } from './lib.mjs';
 import { isGenericPlaceholder, landingLines, parseChangeMap, parseHeader, readCard } from '../backlog/card.mjs';
@@ -638,6 +639,7 @@ export function checkOpenSpec(root) {
   }
 
   for (const error of archiveIndexErrors(root)) errors.push(`archive index: ${error}`);
+  for (const error of statusAuditErrors(root)) errors.push(`archive status: ${error}`);
 
   return { ok: errors.length === 0, errors, warnings };
 }

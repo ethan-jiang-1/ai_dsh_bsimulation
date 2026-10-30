@@ -7,7 +7,9 @@
  *     [--issue <card-id>] [--close]
  *
  * `--issue` only links the card; `--close` archives the card after the last
- * named change exists. The raw `openspec archive` command remains available as
+ * named change exists. When the archived change is superseded, process-only, or
+ * load-bearing, update `openspec/changes/archive/STATUS.md`; the closeout prints
+ * a reminder when the map drifts and `pnpm openspec:check` audits it. The raw `openspec archive` command remains available as
  * the escape hatch, but it does not run `pnpm openspec:check`.
  */
 import fs from 'node:fs';
@@ -17,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { repoRoot } from '../gates/lib.mjs';
 import { checkOpenSpec, resolveCli } from '../gates/openspec.mjs';
 import { renderArchiveIndex } from './archive-index.mjs';
+import { statusAuditErrors } from './status-audit.mjs';
 import { findCard, linkCard, moveCard } from '../backlog/move.mjs';
 import { resolveChange } from '../gates/lib.mjs';
 
@@ -74,6 +77,14 @@ export function closeout(root, {
   assertNoOpenTasks(root, id);
   archiveFn(root, id, { skipSpecs });
   indexFn(root);
+
+  const statusFile = path.join(root, 'openspec/changes/archive/STATUS.md');
+  if (fs.existsSync(statusFile)) {
+    const gaps = statusAuditErrors(root);
+    if (gaps.length > 0) {
+      process.stderr.write(`archive status: update openspec/changes/archive/STATUS.md — ${gaps.join('; ')}\n`);
+    }
+  }
 
   if (issue) {
     if (close) {

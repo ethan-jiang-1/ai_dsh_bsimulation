@@ -1,5 +1,11 @@
 # Proposal: 2026-10-22-human-control-gates
 
+> **Archive status: partially superseded (2026-10-30).** History, not current
+> authority. H0 seeding, the original Basis Ask, and the no-candidate H2 as
+> landed were rewritten by D84. The H0/H1/H2 decision rows survive. See
+> [STATUS.md](../STATUS.md).
+
+
 ## Why
 
 The phase names exist, but the human control does not: `advance --to framed` has

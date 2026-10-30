@@ -1,5 +1,11 @@
 # Proposal: gate-spec-conformance
 
+> **Archive status: partially superseded (2026-10-30).** History, not current
+> authority. The “base plus alternative is always required” rule no longer
+> holds; the scenario model now allows a base-only reason. The open-gaps and
+> top-strengths fixes survive. See [STATUS.md](../STATUS.md).
+
+
 ## Why
 
 The specs and the gates disagree in four places. `decision-brief` requires an

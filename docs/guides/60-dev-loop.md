@@ -67,7 +67,10 @@ compensates for a red one.
 - `pnpm verify` + `pnpm test` green; `pnpm test:coverage` above its floor when
   you touched library code;
 - after archive, `pnpm openspec:index` regenerates the archive index and
-  `pnpm openspec:check` is green again.
+  `pnpm openspec:check` is green again;
+- when the archived change is superseded/amended, process-only, or load-bearing,
+  update `openspec/changes/archive/STATUS.md`; the gate audits its names,
+  banners, process-only set, successor decisions, and links.
 
 ## Feedback → test → trace
 

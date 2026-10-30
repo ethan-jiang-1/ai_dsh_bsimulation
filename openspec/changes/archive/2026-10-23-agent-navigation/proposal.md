@@ -1,5 +1,12 @@
 # Proposal: 2026-10-23-agent-navigation
 
+> **Archive status: partially superseded (2026-10-30).** History, not current
+> authority. init no longer seeds a pending question that H0 always replaces;
+> D84 persists the proposed question and derives H0-pending from explicit
+> confirmation. The compass, entry skill, and bounded entry survive. See
+> [STATUS.md](../STATUS.md).
+
+
 ## Why
 
 A fresh case starts with 49 files and a 2,322-word entry read: `AGENTS.md`,

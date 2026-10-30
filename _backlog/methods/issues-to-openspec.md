@@ -280,6 +280,10 @@ The wrapper runs `pnpm openspec:check`, `openspec archive` (with
 `--close` archives the card only after every named change exists. For a
 multi-change card, call it once per change and use `--close` on the last one.
 
+If the archived change is superseded/amended, process-only, or load-bearing,
+update `openspec/changes/archive/STATUS.md`; `pnpm openspec:check` audits its
+names, banners, process-only set, successor decisions, and links.
+
 `pnpm openspec:index` is the index-only command; `pnpm openspec:check` fails
 while the index is stale. A dated archive name is resolved by its stem, so the
 caller never passes `YYYY-MM-DD-<id>` by hand. The raw

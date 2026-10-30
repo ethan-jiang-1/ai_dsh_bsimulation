@@ -79,6 +79,7 @@ case runs; keep them for provenance and do not read them as runtime contract.
 - `2026-10-28-test-coverage-uplift` — coverage floor.
 - `2026-10-28-test-tree-layering` — test tree layout.
 - `2026-10-30-issue-to-openspec-readiness` — D82 readiness.
+- `2026-10-30-openspec-status-audit` — D86 STATUS audit (names, banners, process-only set, successor decisions, links).
 
 ## Load-bearing history — do not move
 

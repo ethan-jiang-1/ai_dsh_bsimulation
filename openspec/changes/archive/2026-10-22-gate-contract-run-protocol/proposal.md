@@ -1,5 +1,11 @@
 # Proposal: 2026-10-22-gate-contract-run-protocol
 
+> **Archive status: partially superseded (2026-10-30).** History, not current
+> authority. The trace “BizSim Lead persona” requirement and the no-candidate H2
+> folded into H1 were rewritten; D84 records the H2 disposition as a separate
+> card. The gate provenance and phase checks survive. See [STATUS.md](../STATUS.md).
+
+
 ## Why
 
 The run-protocol gates are greener than the contract they name:
