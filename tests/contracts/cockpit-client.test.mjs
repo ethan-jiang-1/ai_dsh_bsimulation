@@ -13,6 +13,36 @@ function textOf(node) {
   return (node.kids ?? []).map(textOf).join('');
 }
 
+function findNode(node, predicate) {
+  if (node === null || node === undefined || typeof node !== 'object') return null;
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const hit = findNode(child, predicate);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  if (predicate(node)) return node;
+  for (const kid of node.kids ?? []) {
+    const hit = findNode(kid, predicate);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/**
+ * Expand function components into the element tree they return. The fake React
+ * produces a bare element for a component, so a render assertion has to call it
+ * the way the renderer would. Hooks keep their initial state (one render).
+ */
+function expand(node) {
+  if (node === null || node === undefined) return node;
+  if (typeof node === 'string' || typeof node === 'number') return node;
+  if (Array.isArray(node)) return node.map(expand);
+  if (typeof node.type === 'function') return expand(node.type(node.props));
+  return { ...node, kids: (node.kids ?? []).map(expand) };
+}
+
 function loadBundle() {
   const source = fs.readFileSync(BUNDLE, 'utf8');
   let exported;
@@ -21,7 +51,16 @@ function loadBundle() {
       load: ({ factory }) => {
         exported = factory((id) => {
           assert.equal(id, 'react');
-          return { createElement: (type, props, ...kids) => ({ type, props: props ?? {}, kids }) };
+          return {
+            createElement: (type, props, ...kids) => ({ type, props: props ?? {}, kids }),
+            // Just enough hooks to render a form component once: state keeps its
+            // initial value, effects do not run, and memo just evaluates.
+            useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}],
+            useEffect: () => {},
+            useMemo: (fn) => fn(),
+            useCallback: (fn) => fn,
+            useRef: () => ({ current: null }),
+          };
         });
       },
     },
@@ -312,6 +351,7 @@ test('the client section map names every section and pins the public exports', (
     'decisionDocument',
     'groupCases',
     'inject',
+    'newCaseMissing',
     'openCase',
     'processDocument',
     'relativeTime',
@@ -350,6 +390,34 @@ test('the entry form covers the preflight-affected intake scenarios', () => {
   // Scenario 16: declared secret blocks before POST; restricted allows with notice.
   assert.match(src, /sensitivity === 'secret'/);
   assert.match(src, /new\.restrictedNotice/);
+});
+
+test('the new-case form states the task before asking for input', () => {
+  const b = boot();
+  const dict = b.dictionaries().zh;
+  const t = (key) => dict[key] ?? key;
+  const registration = b.registration('sidebar.right.pane.tab', 'bizsim-new');
+  assert.ok(registration, 'the new-case tab is registered');
+  const text = textOf(expand(registration.component({ t, locale: 'zh', onCreate: () => Promise.resolve({}) })));
+  for (const needle of ['评审一个已有业务方案里的具体决策', '需要：一个决策问题', '交付：决策简报', '拍板：你', '不做预测']) {
+    assert.ok(text.includes(needle), `the first screen must state: ${needle}`);
+  }
+  const en = b.dictionaries().en;
+  assert.deepEqual(Object.keys(dict).sort(), Object.keys(en).sort(), 'both locales carry the same keys');
+});
+
+test('a blocked new-case submission names the missing input', () => {
+  const b = boot();
+  const dict = b.dictionaries().zh;
+  const t = (key) => dict[key] ?? key;
+  assert.deepEqual(b.exported.newCaseMissing(t, { question: '', bpText: '' }), ['决策问题', '商业计划']);
+  assert.deepEqual(b.exported.newCaseMissing(t, { question: 'should we pilot?', bpText: '' }), ['商业计划']);
+  assert.deepEqual(b.exported.newCaseMissing(t, { question: 'should we pilot?', bpText: '# BP' }), []);
+  const tree = expand(b.registration('sidebar.right.pane.tab', 'bizsim-new')
+    .component({ t, locale: 'zh', onCreate: () => Promise.resolve({}) }));
+  assert.match(textOf(tree), /还不能提交：还缺 决策问题、商业计划/);
+  const submit = findNode(tree, (node) => node.props && node.props.type === 'submit');
+  assert.equal(submit.props.disabled, true, 'the empty form cannot submit');
 });
 
 test('the cases page shows whether each case is linked to its Lead session', () => {

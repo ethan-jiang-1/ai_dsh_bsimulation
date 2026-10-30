@@ -239,6 +239,12 @@ window.__ModuleLoader__.load({
       'new.guideDesc': '提出问题并提供 BP，创建一个新案件',
       'new.question': '决策问题',
       'new.questionHint': '一句话说明要决定什么',
+      'new.task': 'BizSim 评审一个已有业务方案里的具体决策',
+      'new.taskDetail': '需要：一个决策问题 + 可读的商业计划。交付：决策简报与一页纸 FINAL，带出处。拍板：你——系统只给建议，不代替你采纳。',
+      'new.nonGoals': '不做预测、不代替专业签字、不自动采纳。',
+      'new.missing': '还不能提交：还缺 {fields}。',
+      'new.needQuestion': '决策问题',
+      'new.needBp': '商业计划',
       'new.slug': '案件短名（可选）',
       'new.bp': '商业计划（粘贴文本）',
       'new.bpFile': '或选择文件',
@@ -475,6 +481,12 @@ window.__ModuleLoader__.load({
       'new.guideDesc': 'Ask a question and provide the BP to create a new case',
       'new.question': 'Decision question',
       'new.questionHint': 'One sentence: what must be decided',
+      'new.task': 'BizSim reviews one specific decision inside an existing business plan',
+      'new.taskDetail': 'Needs: one decision question plus a readable business plan. Delivers: a decision brief and a one-page FINAL with provenance. Decides: you; the system only recommends.',
+      'new.nonGoals': 'No forecast, no professional sign-off, no automatic adoption.',
+      'new.missing': 'Not yet submittable: missing {fields}.',
+      'new.needQuestion': 'decision question',
+      'new.needBp': 'business plan',
       'new.slug': 'Case slug (optional)',
       'new.bp': 'Business plan (paste text)',
       'new.bpFile': 'or choose a file',
@@ -1519,6 +1531,18 @@ window.__ModuleLoader__.load({
           }, busy ? tr(t, 'cases.opening') : tr(t, 'cases.open'))));
     }
 
+    /**
+     * The inputs the entry still needs before it can submit. Kept pure so the
+     * contract test can prove the copy names the missing input, not just that a
+     * button is disabled.
+     */
+    function newCaseMissing(t, form) {
+      var missing = [];
+      if (!String((form && form.question) || '').trim()) missing.push(tr(t, 'new.needQuestion'));
+      if (!String((form && form.bpText) || '').trim()) missing.push(tr(t, 'new.needBp'));
+      return missing;
+    }
+
     function NewCaseForm(props) {
       var t = props.t;
       var state = React.useState({ question: '', slug: '', bpText: '', runType: 'decision_review', sensitivity: 'public', advanced: false, busy: false, error: null, created: null });
@@ -1527,6 +1551,7 @@ window.__ModuleLoader__.load({
       var update = function (patch) {
         setForm(function (current) { return Object.assign({}, current, patch); });
       };
+      var missing = newCaseMissing(t, form);
       var byteLength = function (text) { return new TextEncoder().encode(text).length; };
       var submit = function (event) {
         if (event && typeof event.preventDefault === 'function') event.preventDefault();
@@ -1563,6 +1588,10 @@ window.__ModuleLoader__.load({
         reader.readAsText(file);
       };
       var children = [
+        React.createElement('div', { className: 'bsim-note', key: 'task' },
+          React.createElement('p', null, tr(t, 'new.task')),
+          React.createElement('p', null, tr(t, 'new.taskDetail')),
+          React.createElement('p', null, tr(t, 'new.nonGoals'))),
         React.createElement('label', { className: 'bsim-field', key: 'q' },
           React.createElement('span', null, tr(t, 'new.question')),
           React.createElement('input', {
@@ -1626,6 +1655,10 @@ window.__ModuleLoader__.load({
             ? trParams(t, 'new.pendingLink', { id: form.created.runId })
             : trParams(t, 'new.created', { id: form.created.runId })));
       }
+      if (missing.length > 0) {
+        children.push(React.createElement('p', { className: 'bsim-note', key: 'missing' },
+          trParams(t, 'new.missing', { fields: missing.join(props.locale === 'en' ? ', ' : '、') })));
+      }
       children.push(React.createElement('div', { className: 'bsim-form-actions', key: 'actions' },
         React.createElement('button', {
           type: 'submit',
@@ -1640,7 +1673,7 @@ window.__ModuleLoader__.load({
       return React.createElement(CockpitShell, {
         kind: 'cockpit',
         header: React.createElement(SurfaceHeader, { t: t, title: tr(t, 'new.title'), locale: props.locale }),
-        children: React.createElement(NewCaseForm, { t: t, onCreate: props.onCreate }),
+        children: React.createElement(NewCaseForm, { t: t, locale: props.locale, onCreate: props.onCreate }),
       });
     }
 
@@ -1725,6 +1758,7 @@ window.__ModuleLoader__.load({
       if (joined.cases.length === 0) {
         return panel(React.createElement('div', null,
           React.createElement(StateBox, null, tr(t, 'cases.empty')),
+          React.createElement('p', { className: 'bsim-note' }, tr(t, 'new.taskDetail')),
           joined.notRun ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null));
       }
       var openError = opening.error
@@ -2167,6 +2201,7 @@ window.__ModuleLoader__.load({
     exports.SHELL = SHELL;
     exports.SURFACE_CSS = SURFACE_CSS;
     exports.askOptions = askOptions;
+    exports.newCaseMissing = newCaseMissing;
     exports.relativeTime = relativeTime;
     exports.groupCases = groupCases;
     // Pure document builders are exported for the model-free surface replay;
