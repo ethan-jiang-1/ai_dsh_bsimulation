@@ -114,7 +114,7 @@ the light-manifest sketch so a future issue does not re-derive it.
 - Depends on: none. This is a scope lock and runs before I1.
 - Unlocks: I1’s run record does not need project/revision fields; I8’s rerun
   routing says “changed question = new run; changed context = new run”.
-- See [sequencing](../research/programs/bizsim-harness-gap/sequencing.md) §1–§4.
+- See [sequencing](../research/bizsim-harness-gap/sequencing.md) §1–§4.
 
 ## Change map
 

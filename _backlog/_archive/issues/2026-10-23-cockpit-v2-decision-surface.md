@@ -15,10 +15,10 @@ This is the **program index** for cockpit v2. The live detail is in three cards:
 
 The problem, the root cause, and the principles are below; the decisions are in
 §7. The pre-decision review is on file:
-[decision-surface review](../research/reviews/2026-10-23-cockpit-v2-decision-surface-review.md)
+[decision-surface review](../research/2026-10-23-cockpit-v2-decision-surface-review/2026-10-23-cockpit-v2-decision-surface-review.md)
 — verdict "revise, do not graduate". The prototype that tested the brief and the
 two cold reads:
-[C0 brief prototype](../research/reviews/2026-10-23-cockpit-c0-brief-prototype.md).
+[C0 brief prototype](../research/2026-10-23-cockpit-c0-brief-prototype/2026-10-23-cockpit-c0-brief-prototype.md).
 
 The review's blocking findings were closed on 2026-10-23 by the three cards and
 D29–D31; the verdict line is the pre-decision record, not the current state. The
@@ -75,7 +75,7 @@ v1 cockpit: pending HITL (local screenshot, not committed)
 v1 cockpit: FINAL exists (local screenshot, not committed)
 
 These screenshots are kept under
-[`_backlog/_archive/research/evidence/2026-10-23-cockpit-v1/`](../research/evidence/2026-10-23-cockpit-v1/README.md).
+[`_backlog/_archive/research/2026-10-23-cockpit-v1/`](../research/2026-10-23-cockpit-v1/observation.md).
 
 What the projection currently returns: `run_id`, `run_path`, `run_type`,
 `phase`, `status`, `iteration`, `schema_version`, Basis total/gaps/critical,
@@ -195,16 +195,16 @@ This card is the program index. Each axis has one owner:
 | The implementation: projection v2, sidebar, `Decision` view, liveness | [Projection and surfaces](../_archive/issues/2026-10-23-cockpit-projection-ui.md) | `2026-10-23-cockpit-decision-surface` |
 
 The prototype that tested the brief shape and the two cold reads:
-[C0 brief prototype](../research/reviews/2026-10-23-cockpit-c0-brief-prototype.md).
+[C0 brief prototype](../research/2026-10-23-cockpit-c0-brief-prototype/2026-10-23-cockpit-c0-brief-prototype.md).
 The v1 evidence stays at
-[`2026-10-23-cockpit-v1`](../research/evidence/2026-10-23-cockpit-v1/README.md).
+[`2026-10-23-cockpit-v1`](../research/2026-10-23-cockpit-v1/observation.md).
 
 The earlier full draft of this card (its old §6–§18) held the IA, the content
 contract, the projection, and the decisions. They moved, not disappeared: the
 experience and surface detail is in the experience card, the artifact and gate
 detail is in the contract card, and the projection/client detail is in the
 implementation card. The review snapshot keeps the pre-decision reasoning:
-[decision-surface review](../research/reviews/2026-10-23-cockpit-v2-decision-surface-review.md).
+[decision-surface review](../research/2026-10-23-cockpit-v2-decision-surface-review/2026-10-23-cockpit-v2-decision-surface-review.md).
 
 ## 7. Decisions at a glance
 
@@ -226,7 +226,7 @@ C0 result: the five-block brief is readable (two readers, 6/6, both chose the
 recorded C2), but not yet `ready` — draft D-IDs, no PEV-A, fixture decisions.
 The failures were precision (units, scales, derived counts, provenance, codes),
 and they are C1's requirements. The full result and transcripts:
-[C0 brief prototype](../research/reviews/2026-10-23-cockpit-c0-brief-prototype.md).
+[C0 brief prototype](../research/2026-10-23-cockpit-c0-brief-prototype/2026-10-23-cockpit-c0-brief-prototype.md).
 
 ## 8. Program non-goals
 
@@ -337,9 +337,9 @@ Program-level check:
 - Experience: [decision experience](2026-10-23-decision-experience.md)
 - Contract: [decision brief contract](../_archive/issues/2026-10-23-decision-brief-contract.md)
 - Implementation: [projection and surfaces](../_archive/issues/2026-10-23-cockpit-projection-ui.md)
-- C0: [brief prototype](../research/reviews/2026-10-23-cockpit-c0-brief-prototype.md)
-- Review: [decision-surface review](../research/reviews/2026-10-23-cockpit-v2-decision-surface-review.md)
-- v1 evidence: [2026-10-23-cockpit-v1](../research/evidence/2026-10-23-cockpit-v1/README.md)
+- C0: [brief prototype](../research/2026-10-23-cockpit-c0-brief-prototype/2026-10-23-cockpit-c0-brief-prototype.md)
+- Review: [decision-surface review](../research/2026-10-23-cockpit-v2-decision-surface-review/2026-10-23-cockpit-v2-decision-surface-review.md)
+- v1 evidence: [2026-10-23-cockpit-v1](../research/2026-10-23-cockpit-v1/observation.md)
 - v1 design/spec: [40-cockpit](../../docs/design/40-cockpit.md), [cockpit spec](../../openspec/specs/cockpit/spec.md)
 - Projection/client: [projection.mjs](../../packages/bizsim-pack/src/cockpit/projection.mjs), [client.js](../../packages/bizsim-pack/src/client/client.js)
 - Brief/panel specs: [decision-brief](../../openspec/specs/decision-brief/spec.md), [assessment](../../openspec/specs/assessment/spec.md), [expert-panel](../../openspec/specs/expert-panel/spec.md)

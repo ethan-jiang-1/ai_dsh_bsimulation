@@ -148,7 +148,7 @@ still says “closed only”.
   settlement rows of the inventory.
 - Must follow I4. The FINAL outcome needs the disposition options; the D-ID
   readiness rule needs the source ledger.
-- See [sequencing](../research/programs/bizsim-harness-gap/sequencing.md) §2–§4.
+- See [sequencing](../research/bizsim-harness-gap/sequencing.md) §2–§4.
 
 ## Change map
 

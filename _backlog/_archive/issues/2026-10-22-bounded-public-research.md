@@ -165,7 +165,7 @@ stubbed; a live fetch remains a controlled observation.
 - Must follow I2 and I3. A plan without a source ledger has nowhere to put the
   result; an approval without H0 has no frame to approve against.
 - L2/L3 approval: network/security behavior; the human approves the change set.
-- See [sequencing](../research/programs/bizsim-harness-gap/sequencing.md) §2–§5.
+- See [sequencing](../research/bizsim-harness-gap/sequencing.md) §2–§5.
 
 ## Change map
 

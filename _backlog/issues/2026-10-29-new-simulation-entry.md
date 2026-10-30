@@ -1,6 +1,6 @@
 # Issue: 新建推演入口 — 新问题必须新建 case，而不是在旧 case 里开新会话
 
-> 统一产品旅程研究：[`2026-10-29-bizsim-product-journey`](../research/programs/2026-10-29-bizsim-product-journey/README.md)。原始 `new-simulation-entry` change 已归档；本卡是已有 `/bizsim/cases/new` route 的完整性 follow-up owner，不得再开平行创建路由。Question/H0 decision semantics 归主 issue 的 `bizsim-question-checkpoints`；候选 PEV/retry 归主 issue 的 `bizsim-candidate-pev`。
+> 统一产品旅程研究：[`2026-10-29-bizsim-product-journey`](../research/2026-10-29-bizsim-product-journey/README.md)。原始 `new-simulation-entry` change 已归档；本卡是已有 `/bizsim/cases/new` route 的完整性 follow-up owner，不得再开平行创建路由。Question/H0 decision semantics 归主 issue 的 `bizsim-question-checkpoints`；候选 PEV/retry 归主 issue 的 `bizsim-candidate-pev`。
 
 > 立卡: 2026-10-29 | 状态: 已完备 | 类型: Feature
 

@@ -80,7 +80,7 @@ projection and a client mount smoke; land one small panel first.
 - Unlocks: a human can observe a run without reading files; it does not block the
   gap-closing waves.
 - I10 is deliberately last; a UI before I5 would chase a moving contract.
-- See [sequencing](../research/programs/bizsim-harness-gap/sequencing.md) §3.
+- See [sequencing](../research/bizsim-harness-gap/sequencing.md) §3.
 
 ## Change map
 

@@ -42,7 +42,7 @@
 
 - change: none（0-change implementation fix，P1）
 - 落修（2026-10-25）：`client.js` 新增 `SHELL` + `CockpitShell`（root `height:100%`/`min-height:0`/flex column；38px header；body `overflow-y:auto`/`overscroll-behavior:contain`/`scrollbar-gutter:stable`；16px inset + 720px 居中列），包住 `Brief` / `Cases` 的全部分支（no workspace / loading / error / degraded / legacy / not_ready / 主视图）。`SHELL` 与 `CockpitShell` 由 bundle 导出，`tests/contracts/cockpit-shell.test.mjs` 钉住这组值；`pnpm verify` 9 gates PASS、`pnpm test` 390 pass / 0 fail。
-- 证据：[2026-10-25-cockpit-shell](../../research/evidence/2026-10-25-cockpit-shell/README.md) 记录 before/after 数字与截图：Cases 1280×757 从 `scrollHeight 771 / clientHeight 719`、无 scroller、最后一张卡 765–788 不可达 → shell body `782 / 681`、`scrollTop 101`、最后一张卡 697–720 可达；320/390/575/920 宽同样可达且横向溢出 0；Brief 1280×380 的 FINAL 从 407–422（pane 底 380）不可达 → 347–362 可达。header 标题 inset 从 0 变为 16。
+- 证据：[2026-10-25-cockpit-shell](../research/2026-10-25-cockpit-shell/README.md) 记录 before/after 数字与截图：Cases 1280×757 从 `scrollHeight 771 / clientHeight 719`、无 scroller、最后一张卡 765–788 不可达 → shell body `782 / 681`、`scrollTop 101`、最后一张卡 697–720 可达；320/390/575/920 宽同样可达且横向溢出 0；Brief 1280×380 的 FINAL 从 407–422（pane 底 380）不可达 → 347–362 可达。header 标题 inset 从 0 变为 16。
 - 形态：docked / fullscreen / split 实测；floating 在当前 dev GUI 无入口、headless 不能拖拽，未验——shell 面向同一个 `.tabBody` 宿主，已验三形态覆盖同一容纳规则。
 - 未做（留给 `cockpit-surface`）：视觉层级 / token / `Tag` / 相对时间 / chip mark，以及 `DecisionView` 的统一 inset 与宽表横向滚动。
 - 处理顺序: 1/5（先 BUG-001，再 BUG-002，然后 process / surface / ask）

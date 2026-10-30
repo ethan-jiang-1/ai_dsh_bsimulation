@@ -151,7 +151,7 @@ reserved-status paragraph and the rerun edge), `docs/design/70` (route table),
 - Unlocks: a run can fail honestly and restart at the material basis; I1’s
   continuation path gains the rerun branch.
 - Must follow I4. A rerun before I4 increments a number no artifact reads.
-- See [sequencing](../research/programs/bizsim-harness-gap/sequencing.md) §2–§4.
+- See [sequencing](../research/bizsim-harness-gap/sequencing.md) §2–§4.
 
 ## Change map
 

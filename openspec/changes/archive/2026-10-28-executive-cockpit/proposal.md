@@ -8,7 +8,7 @@ Cockpit 已经有决策简报、案件页和过程页，但三个面都是按"�
 - Brief 侧栏有推荐、置信、负责人、3 条关键点和 ask，但没有反方摘要、缺口影响、独立验证结果，也没有一句可核对的可靠性。
 - 案件页按更新时间平铺，没有"待我决定"的优先序；空态仍是宿主的"描述你想要构建的内容"。
 
-本 change 只改投影与渲染，不改运行状态、不改 gate、不做一页纸导出（C3）。来源是 [issue 2026-10-28-executive-ux](../../../../_backlog/issues/2026-10-28-executive-ux.md) 与 [方案第 5.2、5.3、5.7 节](../../../../_backlog/_archive/research/2026-10-28-executive-ux.md)。
+本 change 只改投影与渲染，不改运行状态、不改 gate、不做一页纸导出（C3）。来源是 [issue 2026-10-28-executive-ux](../../../../_backlog/issues/2026-10-28-executive-ux.md) 与 [方案第 5.2、5.3、5.7 节](../../../../_backlog/_archive/research/2026-10-28-executive-ux/2026-10-28-executive-ux.md)。
 
 ## What Changes
 

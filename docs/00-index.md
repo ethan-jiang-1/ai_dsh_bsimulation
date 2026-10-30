@@ -87,10 +87,11 @@ bug. `_backlog/` never outranks either.
 ## History
 
 Review snapshots are history, not onboarding. The latest six-dimension review is
-the [2026-10-28 second sweep](../_backlog/_archive/research/reviews/2026-10-28-six-dimension-second-sweep.md)
+the [2026-10-28 second sweep](../_backlog/_archive/research/2026-10-28-six-dimension-second-sweep/2026-10-28-six-dimension-second-sweep.md)
 (archived after the A− closeout);
 it is evidence, not authority. Landed reviews move to
-`_backlog/_archive/research/`; do not read them before the current contracts.
+[`_backlog/_archive/research/`](../_backlog/_archive/research/README.md); do not read
+them before the current contracts.
 
 The archive has a reading map and a query surface, not a second authority:
 [`STATUS.md`](../openspec/changes/archive/STATUS.md) names the eras, supersessions,
@@ -103,9 +104,9 @@ re-graded; D51 records the boundary.
 
 The research program that produced the old-harness gap map, project-goal review,
 and the promoted issue set closed on 2026-10-23: the
-[BizSim-on-DSH gap program](../_backlog/_archive/research/programs/bizsim-harness-gap/README.md).
+[BizSim-on-DSH gap program](../_backlog/_archive/research/bizsim-harness-gap/gap-analysis.md).
 Its eleven candidates were promoted to `_backlog/issues/` on 2026-10-23; the
-[sequencing note](../_backlog/_archive/research/programs/bizsim-harness-gap/sequencing.md)
+[sequencing note](../_backlog/_archive/research/bizsim-harness-gap/sequencing.md)
 records the landing order and the resolved forks. Research here is not authority.
 
 ## See also

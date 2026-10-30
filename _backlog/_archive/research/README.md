@@ -1,0 +1,84 @@
+# research — 已归档的研究题
+
+研究题不再服务活跃卡、缺陷或已授权工作时，整目录从 [`_backlog/research/`](../../research/README.md)
+迁入此处；slug、题名页与正文原样保留。本页是**题名索引**：一题一行；问题、历史消费者与材料明细
+住在各题的题名页（`<slug>/README.md`）。
+
+归档是**冻结证据**，不是实施授权；引用归档材料不使研究「复活」。
+
+## 怎么读
+
+1. 先在下面找到与当前卡相关的题名；
+2. 打开题名页，读问题、历史消费者与材料清单；
+3. 再按材料表进入具体正文。需要引用时链**具体材料**，不链本页。
+
+## 迁移规则
+
+`git mv _backlog/research/<slug>/ _backlog/_archive/research/<slug>/`，slug 不变；题名页补
+`> 归档：YYYY-MM-DD`，本表加一行。正文不重写，只修搬迁所需的相对链接。
+
+2026-10-30 之前按材料类型归档的旧形态（shelf 根平铺、`evidence/`、`reviews/`、`programs/`）已整批
+改为题名目录：单材料题的目录名与材料名同 stem——stem 就是这轮研究的档案标识，改名会丢引用。
+唯一例外是 `bizsim-harness-gap/`，它本来就没有日期前缀，保留原名。
+
+## 蓝图与审计（7）
+
+| 题名 | 问题 | 材料 | 历史消费者 | 归档 |
+|---|---|---|---|---|
+| [2026-10-21-dsh-bizsim-plugin-blueprint/](2026-10-21-dsh-bizsim-plugin-blueprint/README.md) · DSH BizSim 插件 — 立项蓝图（Draft v0.1） | 插件该长成什么形态：DSH 原生能力怎么用、设计资产住哪、哪些东西不做？ | 1 份 | [host-boundary 缺陷](../bugs/2026-10-22-host-boundary-spec-vendor-mode.md) | 2026-10-22 |
+| [2026-10-22-repo-hygiene-audit/](2026-10-22-repo-hygiene-audit/README.md) · Repo hygiene audit — six axes | 结构、测试、文档、证据、发布与边界六个轴上，仓库的真实状态是什么？ | 1 份 | [host-boundary](../bugs/2026-10-22-host-boundary-spec-vendor-mode.md)、[agent-friendly-run-bundle](../issues/2026-10-23-agent-friendly-run-bundle.md)、[gate-spec-conformance](../issues/2026-10-22-gate-spec-conformance.md)、[publish-requires-present](../issues/2026-10-22-publish-requires-present.md)、[scenario-calc-wording](../issues/2026-10-22-scenario-calc-wording.md)、[acceptance-integrity](../issues/2026-10-22-acceptance-integrity.md) | 2026-10-22 |
+| [2026-10-22-second-pass-audit/](2026-10-22-second-pass-audit/README.md) · Second-pass audit — after the acceptance and flow fixes | 修掉验收与流程问题之后，还剩哪些轴不达标？ | 1 份 | — | 2026-10-23 |
+| [2026-10-22-a-review/](2026-10-22-a-review/README.md) · A review — the seven dimensions against a published bar | 按已发布的验收标准逐维打分，仓库到底到没到那条线？ | 1 份 | — | 2026-10-23 |
+| [2026-10-22-fresh-agent-sweep/](2026-10-22-fresh-agent-sweep/README.md) · Fresh-agent sweep — seven-dimension deep review | 一个不带上下文的 agent 从零接手时，七维深审会卡在哪？ | 1 份 | [panel-gate-blank-content](../bugs/2026-10-22-panel-gate-blank-content.md)、[check-failure-no-trace](../bugs/2026-10-22-check-failure-no-trace.md) | 2026-10-23 |
+| [2026-10-27-six-dimension-cleanup-sweep/](2026-10-27-six-dimension-cleanup-sweep/README.md) · 六维大扫除 — fresh-agent 审计与清理（2026-10-27） | 第一轮六维审计发现了什么、清掉了什么？ | 1 份 | [第二轮](2026-10-28-six-dimension-second-sweep/README.md) | 2026-10-28 |
+| [2026-10-28-six-dimension-second-sweep/](2026-10-28-six-dimension-second-sweep/README.md) · 六维大扫除第二轮 — fresh-agent 审计（2026-10-28） | 第二轮审计是否把六项都推到 A−，还剩什么？ | 1 份 | [00-index History](../../../docs/00-index.md) | 2026-10-28 |
+
+## 运行协议与证据（15）
+
+| 题名 | 问题 | 材料 | 历史消费者 | 归档 |
+|---|---|---|---|---|
+| [2026-10-23-run-bundle-concept/](2026-10-23-run-bundle-concept/README.md) · Run bundle: plugin concept, not host carrier | run bundle 该由 DSH host 承载，还是插件自己的概念？ | 1 份 | [D32](../../../docs/decisions.md) | 2026-10-29 |
+| [2026-10-23-t004-real-case-evidence/](2026-10-23-t004-real-case-evidence/README.md) · T-004 — a real-BP decision review (v9) | 一个真实 BP 走完决策评审后，产出是否可验收？ | 1 份 | — | 2026-10-25 |
+| [2026-10-23-t016-publish-evidence/](2026-10-23-t016-publish-evidence/README.md) · T-016 — publish provenance from the run own Lead session | 正式发布能否由 run 自己的 Lead session 产生，并从 trace 取证？ | 1 份 | [T-016](../../triggers.md)、[brief-render 缺陷](../issues/2026-10-23-brief-render-field-contract.md) | 2026-10-25 |
+| [2026-10-21-l1-headless-follow-evidence/](2026-10-21-l1-headless-follow-evidence/README.md) · L1 headless follow evidence — BizSim Lead | 没有页面时，一个 turn 能不能在 headless 下跟到底？ | 1 份 | [evaluation L1](../../../docs/evaluation.md) | 2026-10-23 |
+| [2026-10-21-l1-ui-turn-evidence/](2026-10-21-l1-ui-turn-evidence/README.md) · L1 UI turn evidence — BizSim Lead | 真实页面上跑一个 turn，preset 挂载与回合是否成立？ | 1 份 | [evaluation L1](../../../docs/evaluation.md) | 2026-10-23 |
+| [2026-10-21-l2-install-evidence/](2026-10-21-l2-install-evidence/README.md) · L2 install evidence — tarball into a clean profile | tarball 装进干净 profile 后，pack 行与 setup 是否成立？ | 1 份 | [evaluation L2](../../../docs/evaluation.md) | 2026-10-23 |
+| [2026-10-21-sample-1-evidence/](2026-10-21-sample-1-evidence/README.md) · Fixture BP slice evidence — H0 to Basis to Assessment | fixture BP 从 H0 走到 Basis 与 Assessment，契约是否成立？ | 1 份 | [evaluation L3](../../../docs/evaluation.md) | 2026-10-23 |
+| [2026-10-22-g7-decision-closeout-evidence/](2026-10-22-g7-decision-closeout-evidence/README.md) · G7 decision closeout evidence — sample-1 | sample-1 的决策收口能否作为可验收的交付面？ | 1 份 | [evaluation L4](../../../docs/evaluation.md) | 2026-10-23 |
+| [2026-10-22-g8-agent-team-partial/](2026-10-22-g8-agent-team-partial/README.md) · G8 Agent Team partial evidence — sample-2 | Agent Teams 作为全量运行的主通道，证据到哪一步？ | 1 份 | [D4](../../../docs/decisions.md) | 2026-10-23 |
+| [2026-10-22-headless-hitl-evidence/](2026-10-22-headless-hitl-evidence/README.md) · Headless HITL answerer evidence | headless 下 H0 答案只能来自 run 内 `human/ANSWERS.json`，是否成立？ | 1 份 | [D11](../../../docs/decisions.md) | 2026-10-23 |
+| [2026-10-27-npm-dsh-page-turns/](2026-10-27-npm-dsh-page-turns/README.md) · npm DSH 0.2.1-rc.3 page/model turns (2026-10-27) | 用 npm 安装的 DSH 跑页面与模型 turn，行为是否一致？ | 1 份 | [evaluation](../../../docs/evaluation.md)、[README](../../README.md) | 2026-10-29 |
+| [2026-10-28-l4-clean-single-session/](2026-10-28-l4-clean-single-session/README.md) · L4 clean single-session observation — 2026-10-28 | 一个干净的单 session 能否从 H0 走到可交付？ | 1 份 | [evaluation](../../../docs/evaluation.md)、[README](../../README.md) | 2026-10-29 |
+| [2026-10-28-live-single-turn/](2026-10-28-live-single-turn/README.md) · Evidence: one real model turn (2026-10-28) | 一次真实模型 turn 里，session 实际用的是哪个 preset？ | 1 份 | [session-effective-preset](../issues/2026-10-28-session-effective-preset.md) | 2026-10-29 |
+| [2026-10-23-e2e-post-t004/](2026-10-23-e2e-post-t004/README.md) · Post-T-004 end-to-end check — 2026-10-23 | T-004 之后整条链路还能端到端走通吗？ | 1 份 | [closed-status-draft](../bugs/2026-10-23-closed-status-draft.md) | 2026-10-23 |
+| [bizsim-harness-gap/](bizsim-harness-gap/README.md) · Research program: BizSim-on-DSH vs the old Harness | 旧 Harness 的能力图谱与 BizSim-on-DSH 的差距在哪，按什么顺序补？ | 6 份 | [00-index](../../../docs/00-index.md) | 2026-10-23 |
+
+## Cockpit 与管理者面（14）
+
+| 题名 | 问题 | 材料 | 历史消费者 | 归档 |
+|---|---|---|---|---|
+| [2026-10-23-cockpit-v1/](2026-10-23-cockpit-v1/README.md) · Cockpit v1 evidence — 2026-10-23 | Cockpit v1 的只读投影在真实页面上成立吗？ | 1 份 | [cockpit-v2-decision-surface](../issues/2026-10-23-cockpit-v2-decision-surface.md) | 2026-10-29 |
+| [2026-10-23-cockpit-v2-live/](2026-10-23-cockpit-v2-live/README.md) · Cockpit v2 live E2E — 2026-10-23 | Cockpit v2 两个原生面在 live 下是否都只读、都不写状态？ | 1 份 | [40-cockpit](../../../docs/design/40-cockpit.md)、[keyboard 路径](2026-10-23-keyboard-decision/README.md) | 2026-10-23 |
+| [2026-10-23-cockpit-brand/](2026-10-23-cockpit-brand/README.md) · Cockpit brand live check — 2026-10-23 | 品牌与视觉标识在真实页面上是否按设计出现？ | 1 份 | [40-cockpit](../../../docs/design/40-cockpit.md) | 2026-10-23 |
+| [2026-10-23-cockpit-cases-home/](2026-10-23-cockpit-cases-home/README.md) · Cases home live check — 2026-10-23 | Cases 首页能否一眼说清有哪些案件、该点哪个？ | 1 份 | [40-cockpit](../../../docs/design/40-cockpit.md) | 2026-10-23 |
+| [2026-10-23-bilingual-locale/](2026-10-23-bilingual-locale/README.md) · Bilingual locale live check — 2026-10-23 | 中英切换后界面文案是否真的跟着换？ | 1 份 | [40-cockpit](../../../docs/design/40-cockpit.md) | 2026-10-23 |
+| [2026-10-25-cases-tab-title/](2026-10-25-cases-tab-title/README.md) · Cases tab title live check — 2026-10-25 | Cases tab 的标题、chip 与引导语在 zh/en 下是否都本地化？ | 1 份 | [cases-title 缺陷](../bugs/2026-10-24-cockpit-cases-title-not-localized.md) | 2026-10-29 |
+| [2026-10-23-keyboard-decision/](2026-10-23-keyboard-decision/README.md) · Keyboard-only Decision view — 2026-10-23 | 不碰鼠标，只靠 Tab / Enter 能不能走到 Decision 视图？ | 1 份 + 本地资产 | [cockpit-v2-live](2026-10-23-cockpit-v2-live/README.md) | 2026-10-23 |
+| [2026-10-25-cockpit-shell/](2026-10-25-cockpit-shell/README.md) · Cockpit shell live check — 2026-10-25 | 谁拥有滚动：host 的 tab body，还是一个 CockpitShell？ | 1 份 | [D56](../../../docs/decisions.md)、[40-cockpit](../../../docs/design/40-cockpit.md) | 2026-10-29 |
+| [2026-10-25-cockpit-surface/](2026-10-25-cockpit-surface/README.md) · Cockpit surface live check — 2026-10-25 | 只用 token 的样式表能否撑起一个 DSH 原生面板？ | 1 份 | [D57](../../../docs/decisions.md) | 2026-10-29 |
+| [2026-10-25-cockpit-process/](2026-10-25-cockpit-process/README.md) · Run provenance live check — 2026-10-25 | run 的溯源面能否在不读日志的前提下展示阶段与门禁结果？ | 1 份 + 本地资产 | [executive UX 方案](2026-10-28-executive-ux/README.md) | 2026-10-29 |
+| [2026-10-23-cockpit-c0-brief-prototype/](2026-10-23-cockpit-c0-brief-prototype/README.md) · C0 — decision brief prototype from runs/sample-1 | 从真实 case 能否产出一份管理者读得懂的决策简报？ | 1 份 | [cockpit-v2-decision-surface](../issues/2026-10-23-cockpit-v2-decision-surface.md)、[decision-brief-contract](../issues/2026-10-23-decision-brief-contract.md) | 2026-10-29 |
+| [2026-10-23-cockpit-v2-decision-surface-review/](2026-10-23-cockpit-v2-decision-surface-review/README.md) · Cockpit v2 — decision-surface review | 一个只读投影、两个原生面，这个决定站得住吗？ | 1 份 | [D29](../../../docs/decisions.md) | 2026-10-29 |
+| [2026-10-28-executive-ux/](2026-10-28-executive-ux/README.md) · 管理者 UX 方案 — 从工程控制台到决策台 | 不读工程日志的管理者，怎样看懂判断、风险、缺口与下一步？ | 1 份 | [executive-ux](../../issues/2026-10-28-executive-ux.md) | 2026-10-29 |
+| [2026-10-28-executive-ux-live/](2026-10-28-executive-ux-live/README.md) · Executive UX — live checks | 管理者 UX 的五层表达在真实页面上是否兑现？ | 1 份 | [executive-ux](../../issues/2026-10-28-executive-ux.md) | 2026-10-29 |
+
+## 设计与演进（1）
+
+| 题名 | 问题 | 材料 | 历史消费者 | 归档 |
+|---|---|---|---|---|
+| [2026-10-27-case-export-archive-design/](2026-10-27-case-export-archive-design/README.md) · Case export / archive / retention — design notes | 一个 case 离开 DSH 之后怎样带走、保留多久、谁能读？ | 1 份 | — | 2026-10-29 |
+
+## 维护
+
+- 新归档只用题名目录形态；本页一题一行，逐文件清单住在题名页。
+- 本页是导航，不是权威；结论、证据边界与未完成项住在各材料里。

@@ -30,4 +30,4 @@ label.
 - none: 0-change; tests `tests/lib/did-settlement.test.mjs :: a closed run
   records accepted_working_view` and `tests/cli/lifecycle.test.mjs :: a closed
   run publishes after present...`. E2E evidence
-  `_backlog/_archive/research/evidence/2026-10-23-e2e-post-t004/`.
+  `_backlog/_archive/research/2026-10-23-e2e-post-t004/`.

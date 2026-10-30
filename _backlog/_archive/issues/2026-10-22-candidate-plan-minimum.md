@@ -142,7 +142,7 @@ skill, and `docs/design/20`/`50` where the candidate step is described.
   active candidate’s plan level.
 - Must follow I4 and I6. A plan gate without an active candidate validates the
   wrong directory; without a calculator it forces mental math.
-- See [sequencing](../research/programs/bizsim-harness-gap/sequencing.md) §2–§4.
+- See [sequencing](../research/bizsim-harness-gap/sequencing.md) §2–§4.
 
 ## Change map
 

@@ -5,7 +5,7 @@
 ## 问题与期望结果
 
 一次真实页面 turn（见
-[evidence](../research/evidence/2026-10-28-live-single-turn.md)）暴露了 provenance
+[evidence](../research/2026-10-28-live-single-turn/2026-10-28-live-single-turn.md)）暴露了 provenance
 错误：session 的 header 记 `agentPreset: standard`，但同一份日志在 seq 4 有
 `agent-preset/selected: lead`，system prompt 与工具面都是 Lead 组合。
 

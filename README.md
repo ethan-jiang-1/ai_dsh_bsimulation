@@ -20,10 +20,10 @@ business decision.
 > (USTAR + manifest), and archive/restore/purge with an audit row. Real-model fixture runs
 > have been observed. The installed npm DSH `0.2.1-rc.3` has also mounted the
 > pack on the real Web page and completed Lead-preset turns against a standalone
-> case ([evidence](_backlog/_archive/research/evidence/2026-10-27-npm-dsh-page-turns.md)).
+> case ([evidence](_backlog/_archive/research/2026-10-27-npm-dsh-page-turns/2026-10-27-npm-dsh-page-turns.md)).
 > Open: the Agent Team H1 adjudication (human) and npm publish. A clean
 > single-session L4 observation now exists
-> ([evidence](_backlog/_archive/research/evidence/2026-10-28-l4-clean-single-session.md)):
+> ([evidence](_backlog/_archive/research/2026-10-28-l4-clean-single-session/2026-10-28-l4-clean-single-session.md)):
 > one Lead session drove a synthetic BP from H0 to closed with simulated-operator
 > HITL, present, publish, and trace PASS. P3a also has a repeatable real-DSH page
 > gate (`pnpm test:page:dsh`, no model); P3b covers the client document in real

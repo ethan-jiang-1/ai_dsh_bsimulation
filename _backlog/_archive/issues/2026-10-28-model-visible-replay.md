@@ -18,7 +18,7 @@ FAQ 24 §07 的 T4 要求"模型可见 ⟺ 可从日志重建"有一条回放证
 - `probes/e2e/page-replay.mjs` 回放的是页面 DOM，不是模型请求。
 - `snapshots/session/` 有会话日志 fixture，但没有"回放这些事件 → 重建请求"的
   消费者。
-- 真实 turn 的观测在 `_backlog/_archive/research/evidence/`，是 controlled observation。
+- 真实 turn 的观测在 `_backlog/_archive/research/`，是 controlled observation。
 
 ## 未决问题
 

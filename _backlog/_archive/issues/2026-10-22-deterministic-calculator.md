@@ -127,7 +127,7 @@ four formulas), the `SCENARIOS.md` template, `scenarios/model.json`, and the
 - Unlocks: I7 (candidate KPI/guardrail values are computed, not narrated).
 - Must precede I7. A candidate minimum that enforces numbers without a
   calculator would force the model to hand-calculate.
-- See [sequencing](../research/programs/bizsim-harness-gap/sequencing.md) §2–§4.
+- See [sequencing](../research/bizsim-harness-gap/sequencing.md) §2–§4.
 
 ## Change map
 

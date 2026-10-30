@@ -61,16 +61,19 @@ export function auditBacklog(root = repoRoot()) {
     ? fs.readdirSync(changesDir).filter((name) => name !== 'archive' && !name.startsWith('.') && fs.statSync(path.join(changesDir, name)).isDirectory())
     : [];
 
-  const programsDir = path.join(root, '_backlog/research/programs');
-  const research = fs.existsSync(programsDir)
-    ? fs.readdirSync(programsDir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
+  // Research is one directory per thread (`_backlog/research/<slug>/README.md` is
+  // the title page); candidate drafts live in the thread's `candidates/`. Report a
+  // thread even when it has none, so a live thread never reads as absent.
+  const researchDir = path.join(root, '_backlog/research');
+  const research = fs.existsSync(researchDir)
+    ? fs.readdirSync(researchDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
       .map((entry) => {
-        const candidatesDir = path.join(programsDir, entry.name, 'candidates');
+        const candidatesDir = path.join(researchDir, entry.name, 'candidates');
         const candidates = fs.existsSync(candidatesDir)
           ? fs.readdirSync(candidatesDir).filter((name) => name.endsWith('.md')).map((name) => name.replace(/\.md$/, ''))
           : [];
-        return { program: entry.name, candidates };
+        return { thread: entry.name, candidates };
       })
     : [];
 
@@ -113,12 +116,12 @@ function main() {
   process.stdout.write('\nActive changes\n');
   process.stdout.write(report.changes.length === 0 ? '  (none)\n' : `  ${report.changes.join('\n  ')}\n`);
 
-  process.stdout.write('\nResearch programs\n');
+  process.stdout.write('\nResearch threads\n');
   if (report.research.length === 0) process.stdout.write('  (none)\n');
-  for (const program of report.research) {
-    process.stdout.write(`  ${program.program}  candidates: ${program.candidates.length}\n`);
-    if (program.candidates.length > 0) {
-      for (const candidate of program.candidates) process.stdout.write(`    - ${candidate}\n`);
+  for (const thread of report.research) {
+    process.stdout.write(`  ${thread.thread}  candidates: ${thread.candidates.length}\n`);
+    if (thread.candidates.length > 0) {
+      for (const candidate of thread.candidates) process.stdout.write(`    - ${candidate}\n`);
     }
   }
 }

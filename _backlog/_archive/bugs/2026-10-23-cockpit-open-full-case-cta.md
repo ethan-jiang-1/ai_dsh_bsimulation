@@ -11,7 +11,7 @@ the session on Chat, clicking `Open full case` leaves Chat selected; the
 clicked directly. Live evidence:
 `cta-failure-1280.png`
 and the report
-[`2026-10-23-cockpit-v2-live`](../research/evidence/2026-10-23-cockpit-v2-live/README.md).
+[`2026-10-23-cockpit-v2-live`](../research/2026-10-23-cockpit-v2-live/observation.md).
 
 ## 根因
 

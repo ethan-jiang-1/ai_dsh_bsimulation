@@ -7,10 +7,10 @@ Five independent faces. **A green face never compensates for a red one. A keyles
 | Face | Proves | Owner | Minimum check |
 |---|---|---|---|
 | L0 structure | repo/pack/preset/docs structure | repo gates | `pnpm verify` + `pnpm test` + `pnpm openspec:check`; after an archive, `pnpm openspec:index`; `pnpm test:coverage` holds the floor (90% lines / 75% branches / 90% functions) |
-| L1 mount + page | the Web accepts the preset and a real turn completes on the real page | probes | `node probes/e2e/session.mjs` (needs a built dist + a model; writes `runtime/e2e/turn.png`); model-free page replay: `probes/e2e/page-replay.mjs` (a v9+ brief; refuses a legacy/error surface); static render: `probes/cdp/page-probe.mjs`; headless turn without a page: `probes/session/follow-probe.mjs`. If the vendored Web build is unavailable, add `--dsh-bin "$(command -v dsh)" --no-overlays` to exercise an installed npm DSH. Observed: [headless follow](../_backlog/_archive/research/evidence/2026-10-21-l1-headless-follow-evidence.md), [UI turn](../_backlog/_archive/research/evidence/2026-10-21-l1-ui-turn-evidence.md) |
-| L2 install | the tarball installs into a clean profile, composes the pack rows, and `bsim setup` builds a second isolated home | release | `pnpm verify` (`pack-install` gate) and `pnpm run release:smoke` (keyless: temp `DSH_HOME`, `web` profile, real tarball, `--dump-config`, standalone setup/doctor); a model turn is a separate controlled observation, not part of the keyless claim. Historical 2026-10-22 evidence: [install evidence](../_backlog/_archive/research/evidence/2026-10-21-l2-install-evidence.md) |
-| L3 domain | Basis/scenario/panel/PEV contracts hold | tests | keyless contract tests + the fixture BP; observed on a real BP: [sample-1 evidence](../_backlog/_archive/research/evidence/2026-10-21-sample-1-evidence.md) |
-| L4 delivery | a real BP produces a reviewable brief | run | **historical**: `runs/sample-1` reached `closed` on 2026-10-21, before the current structure gate; it now fails `structure` (null `basis_digest`) and is not re-runnable evidence — [decision closeout](../_backlog/_archive/research/evidence/2026-10-22-g7-decision-closeout-evidence.md). A fresh end-to-end BP run was exercised on 2026-10-26 (see the L4 observation below); a clean single-session run is still the stronger form |
+| L1 mount + page | the Web accepts the preset and a real turn completes on the real page | probes | `node probes/e2e/session.mjs` (needs a built dist + a model; writes `runtime/e2e/turn.png`); model-free page replay: `probes/e2e/page-replay.mjs` (a v9+ brief; refuses a legacy/error surface); static render: `probes/cdp/page-probe.mjs`; headless turn without a page: `probes/session/follow-probe.mjs`. If the vendored Web build is unavailable, add `--dsh-bin "$(command -v dsh)" --no-overlays` to exercise an installed npm DSH. Observed: [headless follow](../_backlog/_archive/research/2026-10-21-l1-headless-follow-evidence/2026-10-21-l1-headless-follow-evidence.md), [UI turn](../_backlog/_archive/research/2026-10-21-l1-ui-turn-evidence/2026-10-21-l1-ui-turn-evidence.md) |
+| L2 install | the tarball installs into a clean profile, composes the pack rows, and `bsim setup` builds a second isolated home | release | `pnpm verify` (`pack-install` gate) and `pnpm run release:smoke` (keyless: temp `DSH_HOME`, `web` profile, real tarball, `--dump-config`, standalone setup/doctor); a model turn is a separate controlled observation, not part of the keyless claim. Historical 2026-10-22 evidence: [install evidence](../_backlog/_archive/research/2026-10-21-l2-install-evidence/2026-10-21-l2-install-evidence.md) |
+| L3 domain | Basis/scenario/panel/PEV contracts hold | tests | keyless contract tests + the fixture BP; observed on a real BP: [sample-1 evidence](../_backlog/_archive/research/2026-10-21-sample-1-evidence/2026-10-21-sample-1-evidence.md) |
+| L4 delivery | a real BP produces a reviewable brief | run | **historical**: `runs/sample-1` reached `closed` on 2026-10-21, before the current structure gate; it now fails `structure` (null `basis_digest`) and is not re-runnable evidence — [decision closeout](../_backlog/_archive/research/2026-10-22-g7-decision-closeout-evidence/2026-10-22-g7-decision-closeout-evidence.md). A fresh end-to-end BP run was exercised on 2026-10-26 (see the L4 observation below); a clean single-session run is still the stronger form |
 
 ## T-004 controlled run (2026-10-26)
 
@@ -90,7 +90,7 @@ Five independent faces. **A green face never compensates for a red one. A keyles
   `bsim setup` (legacy record auto-detected as dedicated) restores `lead`/`zh`,
   after which a page turn completes. The final 0.1.5 artifact keeps the same
   legacy setup detection. The old case remains read-only on mismatch.
-- **Evidence**: [npm DSH page turns](../_backlog/_archive/research/evidence/2026-10-27-npm-dsh-page-turns.md);
+- **Evidence**: [npm DSH page turns](../_backlog/_archive/research/2026-10-27-npm-dsh-page-turns/2026-10-27-npm-dsh-page-turns.md);
   screenshots and session logs are local under `runtime/`, not tracked.
 
 ## Four inequalities
@@ -137,7 +137,7 @@ session used four explicitly **simulated-operator** decisions, not a human
 review. FINAL was presented in that session, `bsim publish` PASSed, and the
 trace gate PASSed after `turn/end`. The case is local under
 `runs/l4-lead-20261028`; the evidence note records the boundary and commands:
-[2026-10-28 L4 clean single-session observation](../_backlog/_archive/research/evidence/2026-10-28-l4-clean-single-session.md).
+[2026-10-28 L4 clean single-session observation](../_backlog/_archive/research/2026-10-28-l4-clean-single-session/2026-10-28-l4-clean-single-session.md).
 
 ## See also
 

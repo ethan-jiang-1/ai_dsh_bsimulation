@@ -37,7 +37,7 @@ scope.
   stays a documentation response unless harness work is separately invoked),
   `charter/RUN_STATE_SCHEMA.md` (`assessment_only`/`sketch_to_plan`/
   `plan_finalization`/`execution_retro`), and the archived blueprint §1.2/§1.3.
-- The [project-goals](../research/programs/bizsim-harness-gap/project-goals.md)
+- The [project-goals](../research/bizsim-harness-gap/project-goals.md)
   research note already maps the missing goal candidates.
 
 ## 决议
@@ -122,7 +122,7 @@ If a trigger fires, create one issue at a time:
 - Depends on: none. This is a scope lock and runs before I1.
 - Unlocks: I1/I6/I7/I9 must not assume advisory or execution/retro; the trigger
   table is the hand-off.
-- See [sequencing](../research/programs/bizsim-harness-gap/sequencing.md) §1–§3.
+- See [sequencing](../research/bizsim-harness-gap/sequencing.md) §1–§3.
 
 ## Change map
 

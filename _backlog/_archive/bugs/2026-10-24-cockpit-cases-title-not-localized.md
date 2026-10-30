@@ -34,7 +34,7 @@
 
 - change: none（0-change implementation fix，P2）
 - 落修（2026-10-25）：`client.js` 里 Cases 的 type title、guide title、keyed chip title 全部改用 `t('cases.title')`；Brief 的 chip/guide 改用 `t('tab.title')` / `t('tab.guide')`。三个 key 都已存在，没有新增，`tab.guide` 从死 key 变成在用；字典 parity 不变。
-- 证据：[2026-10-25-cases-tab-title](../../research/evidence/2026-10-25-cases-tab-title/README.md)：zh 下 chip / type / guide / 正文标题都是 `案件`（guide 胶囊为 `案件 · 选择案件`），en 下都是 `Cases`；用 GUI 语言开关切换并刷新验证。`pnpm test` 390 pass / 0 fail、`pnpm verify` 9 gates PASS。
+- 证据：[2026-10-25-cases-tab-title](../research/2026-10-25-cases-tab-title/README.md)：zh 下 chip / type / guide / 正文标题都是 `案件`（guide 胶囊为 `案件 · 选择案件`），en 下都是 `Cases`；用 GUI 语言开关切换并刷新验证。`pnpm test` 390 pass / 0 fail、`pnpm verify` 9 gates PASS。
 - 文档同步：[45-cockpit-copy.md](../../../docs/design/45-cockpit-copy.md) 规则 6 收窄为"品牌行与产品自身 tab 标签用 `BizSim`，cases 页标签按 prose 翻译"，boundary table 加 `案件`/`Cases` 一行；[40-cockpit.md](../../../docs/design/40-cockpit.md) 与 [client/README.md](../../../packages/bizsim-pack/src/client/README.md) 的 `BizSim Cases` 表述改为 `案件`/`Cases`。
 - 未做（留给 `cockpit-surface`）：chip 的 16px mark / 留白 / 宽度。过渡态：zh chip 现在是"`案件` 无 mark"。
 - 处理顺序: 2/5（BUG-001 之后）

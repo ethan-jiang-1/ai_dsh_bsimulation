@@ -1,6 +1,6 @@
 # Issue: BizSim 产品定位与输入准入 — 先把一个决策问题说清楚
 
-> 统一研究入口：[`2026-10-29-bizsim-product-journey`](../../research/programs/2026-10-29-bizsim-product-journey/README.md)。本卡的初步定位与准入分析已并入统一主卡，保持为历史候选，不单独开 implementation change。
+> 统一研究入口：[`2026-10-29-bizsim-product-journey`](../../research/2026-10-29-bizsim-product-journey/README.md)。本卡的初步定位与准入分析已并入统一主卡，保持为历史候选，不单独开 implementation change。
 
 > 立卡: 2026-10-29 | 状态: 已结 | 类型: Feature
 
@@ -30,7 +30,7 @@
 - 现有 `new-simulation-entry` change 解决了“新问题创建新 case”的入口问题，但不等于解决了产品 onboarding 和输入准入；其 proposal/tasks 对旧 case session marker 的范围也不一致。
 - case 内部已经有 H0 frame、Basis/source ledger、scenario、panel/PEV、Decision Brief 和 H0/H1/H2 人工决策契约，可作为产品说明的事实基础。
 
-详细证据与推荐已合并至 [`bizsim-product-journey` research program](../../research/programs/2026-10-29-bizsim-product-journey/README.md)。
+详细证据与推荐已合并至 [`bizsim-product-journey` 研究题](../../research/2026-10-29-bizsim-product-journey/README.md)。
 
 ## 未决问题
 

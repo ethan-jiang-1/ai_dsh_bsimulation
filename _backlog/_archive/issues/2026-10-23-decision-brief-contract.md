@@ -169,7 +169,7 @@ checks this shape only; substance stays with the validator, PEV, and the human.
 
 ## 4. C0 findings that become requirements
 
-C0 ([prototype and transcripts](../research/reviews/2026-10-23-cockpit-c0-brief-prototype.md))
+C0 ([prototype and transcripts](../research/2026-10-23-cockpit-c0-brief-prototype/2026-10-23-cockpit-c0-brief-prototype.md))
 hand-wrote the brief from `runs/sample-1` and cold-read it with two independent
 readers: both scored 6/6 and both chose C2, the recorded decision. The failures
 were precision, and each one is a field:

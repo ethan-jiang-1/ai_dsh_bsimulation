@@ -6,7 +6,7 @@ Closed issues, fixed bugs, and retired research. History, not current authority.
 |---|---|
 | `issues/` | issues that graduated into a change or were settled |
 | `bugs/` | defects whose fix criteria were met |
-| `research/` | analyses whose last consumer closed |
+| `research/` | analyses whose last consumer closed; [research index](research/README.md) |
 
 Move a card with `git mv` (or `mv` for an untracked card) into the directory that
 matches its pool. Do not rewrite an archived card to make a past decision look

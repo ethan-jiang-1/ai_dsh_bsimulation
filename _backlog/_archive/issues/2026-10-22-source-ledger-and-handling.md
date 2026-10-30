@@ -139,7 +139,7 @@ preset/host guard and the skill/docs updates. Red tests first:
   source ids), I9 (research results enter the ledger).
 - Must precede I3. Do not land I3 first: it would authorize a digest that I2
   changes.
-- See [sequencing](../research/programs/bizsim-harness-gap/sequencing.md) §2–§4.
+- See [sequencing](../research/bizsim-harness-gap/sequencing.md) §2–§4.
 
 ## Change map
 

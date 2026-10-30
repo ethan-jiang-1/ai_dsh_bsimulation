@@ -39,16 +39,16 @@ BizSim 应统一定位为：
 
 ## 研究状态
 
-统一 research program：[`2026-10-29-bizsim-product-journey`](../research/programs/2026-10-29-bizsim-product-journey/README.md)
+统一研究题：[`2026-10-29-bizsim-product-journey`](../research/2026-10-29-bizsim-product-journey/README.md)（题名页：问题 / 消费者 / 产出的卡 / 材料）
 
 研究文件：
 
-- [主结论与端到端旅程](../research/programs/2026-10-29-bizsim-product-journey/README.md)
-- [Review plan 与拍板问题](../research/programs/2026-10-29-bizsim-product-journey/review-plan.md)
-- [输入与边界场景矩阵](../research/programs/2026-10-29-bizsim-product-journey/scenarios.md)
-- [旅程、状态与责任 Mermaid 图](../research/programs/2026-10-29-bizsim-product-journey/diagrams.md)
-- [交互状态原型实验记录](../research/programs/2026-10-29-bizsim-product-journey/experiments.md)
-- [待产品拍板项](../research/programs/2026-10-29-bizsim-product-journey/decision-register.md)
+- [主结论与端到端旅程](../research/2026-10-29-bizsim-product-journey/product-definition.md)
+- [Review plan 与拍板问题](../research/2026-10-29-bizsim-product-journey/review-plan.md)
+- [输入与边界场景矩阵](../research/2026-10-29-bizsim-product-journey/scenarios.md)
+- [旅程、状态与责任 Mermaid 图](../research/2026-10-29-bizsim-product-journey/diagrams.md)
+- [交互状态原型实验记录](../research/2026-10-29-bizsim-product-journey/experiments.md)
+- [待产品拍板项](../research/2026-10-29-bizsim-product-journey/decision-register.md)
 
 本卡的策略和 D81/D84/D85 change set 已批准并进入 OpenSpec planning。Planning artifacts 评审通过后再进入 apply；本阶段不直接改生产实现或 authoritative main specs。
 

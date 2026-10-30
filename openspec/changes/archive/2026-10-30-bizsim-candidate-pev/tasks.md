@@ -28,7 +28,7 @@
 - [x] 4.2 Update `docs/spec-trace.md` for each changed run-protocol/run-gates requirement.
 - [x] 4.3 Run focused tests, `pnpm verify`, `pnpm test`, and `pnpm openspec:check`.
 - [x] 4.4a Live system walkthrough on a real case: fail -> owner revision -> unchanged-set H1 reconfirm (round advances) -> repeated fail -> retry cap exhaustion -> H2/FINAL refused. Evidence: `runtime/e2e/pev-live-walkthrough.json` (real `runs/case-pev-live`, real ledger: 3 set rows, 0 disposition rows).
-- [x] 4.4b Re-scoped, not skipped: per `docs/evaluation.md` a human delivery walkthrough is the **L4 run-stage face**, not a contract-landing gate. This change lands on L0/L1/L3 evidence (unit+gate matrix, keyless contracts, real GUI turn, trace PASS, four read-only surfaces verified). The L4 human acceptance is carried as an open program item in `_backlog/research/programs/2026-10-29-bizsim-product-journey/README.md` §11.2.
+- [x] 4.4b Re-scoped, not skipped: per `docs/evaluation.md` a human delivery walkthrough is the **L4 run-stage face**, not a contract-landing gate. This change lands on L0/L1/L3 evidence (unit+gate matrix, keyless contracts, real GUI turn, trace PASS, four read-only surfaces verified). The L4 human acceptance is carried as an open program item in `_backlog/research/2026-10-29-bizsim-product-journey/product-definition.md` §11.2.
 
 ## Delivery Record
 

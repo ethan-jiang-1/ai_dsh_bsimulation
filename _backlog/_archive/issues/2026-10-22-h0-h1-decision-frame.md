@@ -159,7 +159,7 @@ route). The playbook H1 card becomes `finalize | candidates | stop` until I8.
   research preview is approved).
 - Landing order is fixed: change 1, then change 2. The second change would be a
   dangling reference without the frame ids from the first.
-- See [sequencing](../research/programs/bizsim-harness-gap/sequencing.md) §2–§4.
+- See [sequencing](../research/bizsim-harness-gap/sequencing.md) §2–§4.
 
 ## Change map
 

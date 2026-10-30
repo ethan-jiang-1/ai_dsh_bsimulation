@@ -149,7 +149,7 @@ Update the skills/templates: `simulate` (headers, active candidate, PEV-A/C),
   `plan_digest`), I8 (rerun increments the iteration that these headers read).
 - Must precede I8. A rerun command before this issue would increment a number no
   artifact reads.
-- See [sequencing](../research/programs/bizsim-harness-gap/sequencing.md) §2–§4.
+- See [sequencing](../research/bizsim-harness-gap/sequencing.md) §2–§4.
 
 ## Change map
 

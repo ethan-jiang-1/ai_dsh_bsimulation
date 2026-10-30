@@ -1,69 +1,73 @@
-# research — active research programs
+# research — 研究题与活跃材料
 
-Non-authoritative. Research explains, challenges, or prepares an issue; it never
-authorizes implementation. Current behavior lives in `openspec/specs/`, and a
-decision lives in a change `design.md` or `docs/decisions.md`.
+研究按**研究题**组织：一个研究题 = 一个目录 + 一张题名页（`README.md`）。题名页是这轮的
+**名头**：回答「研究什么、服务谁、长出了哪些卡、有哪些材料」。材料住在题目录内；研究收结、
+最后一个消费者离开后，整个目录原样迁入 [`_archive/research/`](../_archive/research/README.md)。
 
-## Contract
+非权威。研究只解释、质疑或准备 issue；它不授权实现。当前行为住 `openspec/specs/`，决定住
+change 的 `design.md` 或 `docs/decisions.md`。总流程见 [_backlog 入口](../README.md)。
 
-- **Single-topic evidence** lives in `evidence/` only while it has an active
-  consumer; a landed observation moves to `_backlog/_archive/research/evidence/`.
-- **Dated review snapshots** live in `reviews/` only while they are the current
-  review; once their landing work closes, they move to
-  `_backlog/_archive/research/reviews/`.
-- **Multi-file research** goes in `programs/<topic>/`: one `README.md` for the
-  question and index, plus analysis files and (optionally) `candidates/` for
-  issue drafts. A program is how we think before we promote anything.
-- **Naming:** `YYYY-MM-DD-<slug>.md`; program dirs are kebab-case.
-- **Frontmatter for new evidence, reviews, and program notes:** `topic: <short
-  topic>` and `intent: <one line>`; no `status` field. A promoted issue keeps the
-  issue header, not this frontmatter.
-- **Every active file is indexed below** with its consumer. A program's README
-  indexes its own files; this page links the program, not every file inside it.
-- **Lifecycle:** when the last consumer closes, `git mv` the material to
-  `_backlog/_archive/research/`, preserving its relative topic path and body.
-  A program's `candidates/` files are **not issues**: only after review is one
-  promoted with `git mv` to `_backlog/issues/`, keeping the same body and
-  removing the research-candidate banner.
+## 一个研究题长什么样
 
-## Active evidence
+```text
+research/
+  README.md                          ← 本页：活跃题名索引（shelf 根不放材料）
+  YYYY-MM-DD-<slug>/                 ← 研究题（目录名 = 首份材料日期 + slug）
+    README.md                        ← 题名页（不是研究正文）
+    <slug>.md                        ← 活文档：会反复修订的分析
+    YYYY-MM-DD-<slug>.md             ← 时点记录：一次观察、一轮快照
+    diagrams/  ux/                   ← 资产组：≥2 个文件同组时才建子目录
+```
 
-None. Completed observations live under [`_backlog/_archive/research/evidence/`](../_archive/research/evidence/); their historical consumers link there directly.
+题名页模板（`> 归档：` 活跃时写 `—`，归档后填日期）：
 
-## Active reviews
+```markdown
+# <名头>：<一句话>
 
-None.
+> 问题：这轮研究要回答什么
+> 消费者：<发起 / 使用它的 issue、bug 或 change；写链接>
+> 产出的卡：<研究结论落地后新立的卡；没有写 —>
+> 归档：—（未归档）
 
-## Active design notes
+## 材料
+| 文件 | 作用 | 日期 |
+```
 
-- [BizSim product positioning and intake](2026-10-29-bizsim-product-positioning.md)
-  — preliminary note; superseded as the canonical product journey by the active
-  [program](programs/2026-10-29-bizsim-product-journey/README.md).
+## 约定
 
-## Active programs
+- **单位是题，不是材料类型。** shelf 不再有 `evidence/`、`reviews/`、`programs/` 这类按文件
+  类型分的子目录——按类型分回答不了「谁还在用这份材料」，归档时只能猜。归档区同样是题名目录，
+  见[归档索引](../_archive/research/README.md)。
+- **slug**：小写 kebab-case；目录名 = 首份材料日期 + slug，与本仓 issue / bug 卡片同一习惯；
+  归档不改名。
+- **材料两种**：`<slug>.md` 是活文档（`scenarios.md` 这种会一直改，名里带日期反而撒谎）；
+  `YYYY-MM-DD-<slug>.md` 是时点记录，日期 = 首写日。材料一律平铺在题目录下，材料表才能一行一份。
+- **frontmatter**：材料的首字段 `topic`、第二字段 `intent`，**不写 `status`**——题的状态由它在
+  活跃区还是归档区表达，`> 归档：` 行是唯一的生命周期记号。
+- **资产子目录**按内容命名（`diagrams/`、`ux/`），只在 ≥2 个文件同组时才建；单文件直接拍平。
+  二进制资产按仓库 hygiene 规则不入库，题名页按组点名即可。
+- **消费者与产出的卡**：消费者 = 谁委托 / 使用这轮研究；产出的卡 = 研究结束后由它长出来的
+  issue / bug 卡。两者都写相对链接，没有就写 —。卡正文里再链回题名页，形成双向可回溯。
+- **材料表必须逐份点名 `.md`**；题名页与盘上不一致就是名头没交代清楚。
+- **收什么 / 不收什么**：收服务活跃卡、值得保留的调研材料，半成品合法；不收抛弃型草稿（留在
+  树外），也不收价值越过所有卡的留存型参考（那归 [00-index](../../docs/00-index.md)）。
+- **归档**：`git mv` 整个题名目录到 `_archive/research/<slug>/`，slug 不变；题名页补
+  `> 归档：YYYY-MM-DD`，归档索引只加一行。正文不重写，只修搬迁所需的相对链接。归档后仍可被
+  活跃卡引用；引用不等于让研究「复活」。
 
-- [BizSim product definition and decision journey](programs/2026-10-29-bizsim-product-journey/README.md)
-  — canonical research for the three related issue cards; product decisions and
-  change decomposition remain open.
+## 索引
 
-The BizSim-on-DSH gap program closed on 2026-10-23; its 12 cards (11 gap issues
-+ cockpit) are `已结` and landed through archived OpenSpec changes.
+| 名头 | 问题 | 消费者 | 材料 |
+|---|---|---|---|
+| [2026-10-29-bizsim-product-journey/](2026-10-29-bizsim-product-journey/README.md) · BizSim 产品定义、输入准入与决策旅程 | 核心用户任务、输入准入、从新建到 FINAL 的旅程 | [product-journey](../issues/2026-10-29-bizsim-product-journey.md)、[executive-ux](../issues/2026-10-28-executive-ux.md)、[new-simulation-entry](../issues/2026-10-29-new-simulation-entry.md) | 9 份 + `*.svg` |
 
-## Archived
+归档题名见 [_archive/research/README.md](../_archive/research/README.md)；本页只列活跃题名，不重复逐文件清单。
 
-Landed evidence (L1/L2/BP/G7/G8/HITL), the cockpit implementation reviews and
-observations, the run-bundle and case-lifecycle design notes, and the completed
-executive UX design have moved to [`_backlog/_archive/research/`](../_archive/research/).
-The 2026-10-27 six-dimension cleanup sweep and the 2026-10-28 second sweep moved
-there after their landing work closed; the second sweep reached all six A−. The
-[BizSim-on-DSH gap program](../_archive/research/programs/bizsim-harness-gap/README.md)
-moved there with its landing record and closed issue cards. The archive is
-history; do not read it before the current contracts. Current status/evaluation
-pages keep direct links only to evidence that still has an active consumer.
+## 维护
 
-## See also
-
-- The backlog rules: [_backlog README](../README.md)
-- The archive contract: [_archive README](../_archive/README.md)
-- The invariant index: [CHARTER](../../CHARTER.md)
-- Where facts live: [00-index](../../docs/00-index.md)
+- 新研究先建题名目录与题名页，再写材料；不要先在 shelf 根落文件。
+- 题名页的「消费者 / 产出的卡」随卡的生命周期更新；卡片归档时，若研究已无活跃消费者，整目录迁走。
+- 本页一题一行；归档索引一题一行。逐文件清单不在两个索引里重复。
+- `pnpm backlog:status` 的 `Research threads` 段按目录列题与 `candidates/`；形状本身仍靠人守——
+  `pnpm openspec:check` 只校验 issue / bug 卡，research 还没有门禁，见
+  [2026-10-30-research-thread-shape-gate](../issues/2026-10-30-research-thread-shape-gate.md)。

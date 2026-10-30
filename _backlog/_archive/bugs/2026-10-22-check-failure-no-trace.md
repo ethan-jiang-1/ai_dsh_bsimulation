@@ -22,7 +22,7 @@ read-only" without qualification, and the `docs/design/70` writer table omits
 ## 复现
 
 Observed during the fresh-agent sweep
-(`_backlog/_archive/research/reviews/2026-10-22-fresh-agent-sweep.md`, dimension 6, finding 1):
+(`_backlog/_archive/research/2026-10-22-fresh-agent-sweep/2026-10-22-fresh-agent-sweep.md`, dimension 6, finding 1):
 
 1. `bsim check runs/sample-2 --gate panel` → exit 1, two named errors.
 2. `cat runs/sample-2/logs/checks.md` → no row for the failed check.

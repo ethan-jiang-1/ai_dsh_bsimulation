@@ -39,7 +39,7 @@ renders its authored content. A published deliverable must never contain a bare
   therefore invisible to every gate.
 
 Evidence snapshots:
-`_backlog/_archive/research/2026-10-23-t016-publish-evidence.md`
+`_backlog/_archive/research/2026-10-23-t016-publish-evidence/2026-10-23-t016-publish-evidence.md`
 (`FINAL.snapshot.md`, `publish.log`).
 
 ## 未决问题
@@ -103,7 +103,7 @@ Evidence snapshots:
 ## 落地关联
 
 - change: `2026-10-23-brief-render-contract` (archived 2026-10-23)
-- evidence: `_backlog/_archive/research/2026-10-23-t016-publish-evidence.md`;
+- evidence: `_backlog/_archive/research/2026-10-23-t016-publish-evidence/2026-10-23-t016-publish-evidence.md`;
   `runs/case-acme-lead/{deliverables/FINAL.md,assessment/DECISION.json}`
 - related: T-016 (publish provenance is unaffected); F-10 digest guard is a
   separate product defect, recorded in `runs/case-acme-lead/basis/DIGEST.md`.

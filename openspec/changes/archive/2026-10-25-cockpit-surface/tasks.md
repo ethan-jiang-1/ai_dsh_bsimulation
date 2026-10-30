@@ -40,7 +40,7 @@
 ## Delivery Record
 
 - 外部行为: 右栏 Brief / Cases 与 Decision view 采用一套 token 化的 DSH 文档面板语言（38px header + hairline + 16px inset + 720px 列）；Brief 显示 ask 的真实选项（推荐/已记录/无推荐文案/超过 3 个折叠），时间改为本地化相对时间（ISO 保留在 `title`）；chip 带 16px 标与本地化标题；Decision view 有 inset/720 列，宽表在自己的 wrapper 里滚动；loading/error/not_ready/legacy/degraded 均为可读状态块。
-- 影响面: `packages/bizsim-pack/src/client/client.js`（样式、组件、纯函数、字典），`tests/contracts/cockpit-surface.test.mjs`（新增 6 项），`tests/contracts/cockpit-client.test.mjs`（chip 元素），`docs/design/40-cockpit.md`、`docs/design/45-cockpit-copy.md`、`_backlog/_archive/research/evidence/2026-10-25-cockpit-surface/`；不改 run bundle、状态、路由、只读边界或 vendor。
+- 影响面: `packages/bizsim-pack/src/client/client.js`（样式、组件、纯函数、字典），`tests/contracts/cockpit-surface.test.mjs`（新增 6 项），`tests/contracts/cockpit-client.test.mjs`（chip 元素），`docs/design/40-cockpit.md`、`docs/design/45-cockpit-copy.md`、`_backlog/_archive/research/2026-10-25-cockpit-surface/`；不改 run bundle、状态、路由、只读边界或 vendor。
 - 实际跑了什么: `pnpm verify`（9 gates PASS）、`pnpm test`（396 pass / 0 fail）、`pnpm test:coverage`（95.71% lines / 80.51% branches / 95.94% functions）、`pnpm openspec:check` PASS。活体（3110 + CDP）：light/dark × 390/575/920 的 Cases 与 Brief；Decision view 1280/390；5 个案件；docked/fullscreen/split；hover 背景 35,35,36 → 44,44,46；键盘 focus 2px brand outline；`prefers-reduced-motion` 下 skeleton `animation-name: none`；所有尺寸 `overflowX: 0`；最终运行 0 console errors。
 - 未执行的检查: 没有可用的 5+ option ask，折叠逻辑由 `askOptions` keyless 测试覆盖；floating 面板在当前 build 无入口（无 in-app affordance，headless 不能拖拽），未验；真实模型运行与 publish 不在此 change 范围内。
 

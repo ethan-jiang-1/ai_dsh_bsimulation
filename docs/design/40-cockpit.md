@@ -71,14 +71,14 @@ non-run row or 404.
   `BizSim Cockpit` and `案件`/`Cases` capsules. Rows group as `待你决定` (a pending
   HITL), `进行中`, and `已关闭`, in that order; each card carries a `待你决定` tag
   when the projection names a checkpoint. Live evidence:
-  [cases home](../../_backlog/_archive/research/evidence/2026-10-23-cockpit-cases-home/README.md).
+  [cases home](../../_backlog/_archive/research/2026-10-23-cockpit-cases-home/observation.md).
 - **One shell**: both sidebar bodies render through `CockpitShell` — a
   100%-height flex column with a fixed 38px header and a scrolling body (16px
   inset, 720px reading column, `overscroll-behavior:contain`,
   `scrollbar-gutter:stable`). The host `.tabBody` clips and never scrolls, so
   the shell owns containment; a body branch that bypasses it is clipped again.
   Live evidence:
-  [BUG-001 shell check](../../_backlog/_archive/research/evidence/2026-10-25-cockpit-shell/README.md).
+  [BUG-001 shell check](../../_backlog/_archive/research/2026-10-25-cockpit-shell/observation.md).
 - **Visual system**: one token-only `bizsim-` stylesheet injected by
   `apply(ctx)` (no hex, no build step). The Brief is a document: header (mark,
   title, level, readiness `Tag`, relative time), a filled hero (recommendation
@@ -136,7 +136,7 @@ The pack occupies DSH's root-scoped `sidebar.brand.mark` and `sidebar.brand.name
 slots: a compass mark and `BizSim` in the expanded sidebar and the collapsed
 rail. The host document title stays `DSH Local Build`; no shell fork, no vendor
 edit. Live evidence:
-[brand check](../../_backlog/_archive/research/evidence/2026-10-23-cockpit-brand/README.md).
+[brand check](../../_backlog/_archive/research/2026-10-23-cockpit-brand/observation.md).
 
 ## Language
 
@@ -145,7 +145,7 @@ config entry; a profile/user preference is applied after the bundle and wins.
 English remains selectable in Settings → General. Copy is Chinese prose with
 English identifiers; the boundary is owned by [45-cockpit-copy](45-cockpit-copy.md).
 Live evidence:
-[bilingual check](../../_backlog/_archive/research/evidence/2026-10-23-bilingual-locale/README.md).
+[bilingual check](../../_backlog/_archive/research/2026-10-23-bilingual-locale/observation.md).
 
 ## Limits
 
@@ -173,5 +173,5 @@ Live evidence:
 - [Cockpit copy](45-cockpit-copy.md)
 - [client-cockpit issue](../../_backlog/_archive/issues/2026-10-22-client-cockpit.md)
 - [C2 issue](../../_backlog/_archive/issues/2026-10-23-cockpit-projection-ui.md)
-- [Cockpit v2 live E2E evidence](../../_backlog/_archive/research/evidence/2026-10-23-cockpit-v2-live/README.md)
+- [Cockpit v2 live E2E evidence](../../_backlog/_archive/research/2026-10-23-cockpit-v2-live/observation.md)
 - [Open full case CTA bug](../../_backlog/_archive/bugs/2026-10-23-cockpit-open-full-case-cta.md)

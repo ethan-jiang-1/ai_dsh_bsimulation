@@ -137,7 +137,7 @@ One `run-protocol`/CLI change, additive. Red tests first:
   rerun routing).
 - This is the pilot issue: it is the only promoted issue that adds a capability
   without changing an existing contract.
-- See [sequencing](../research/programs/bizsim-harness-gap/sequencing.md) §2–§4.
+- See [sequencing](../research/bizsim-harness-gap/sequencing.md) §2–§4.
 
 ## Change map
 

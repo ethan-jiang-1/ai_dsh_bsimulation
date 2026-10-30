@@ -109,3 +109,23 @@ x
   assert.equal(carried.carriedBy, 'carrier');
   assert.deepEqual(carried.planned, []);
 });
+
+test('audit lists research threads and their candidate drafts', () => {
+  const root = tempRoot();
+  write(root, '_backlog/research/README.md', '# research\n');
+  write(root, '_backlog/research/2026-10-29-topic/README.md', `# topic
+
+> 问题：q
+> 消费者：—
+`);
+  write(root, '_backlog/research/2026-10-29-topic/2026-10-29-analysis.md', '# body\n');
+  write(root, '_backlog/research/2026-10-29-topic/candidates/2026-10-29-candidate-a.md', '# a\n');
+  write(root, '_backlog/research/2026-10-29-quiet/README.md', '# quiet\n');
+
+  const report = auditBacklog(root);
+  assert.deepEqual(report.research.map((thread) => thread.thread).sort(), ['2026-10-29-quiet', '2026-10-29-topic']);
+  const topic = report.research.find((thread) => thread.thread === '2026-10-29-topic');
+  assert.deepEqual(topic.candidates, ['2026-10-29-candidate-a']);
+  const quiet = report.research.find((thread) => thread.thread === '2026-10-29-quiet');
+  assert.deepEqual(quiet.candidates, []);
+});
