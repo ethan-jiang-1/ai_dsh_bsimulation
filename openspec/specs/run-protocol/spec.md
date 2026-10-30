@@ -473,16 +473,21 @@ For a v4+ run, PEV-A `PLAN.md`/`VALIDATE.md` SHALL name the current `source_iter
 
 ### Requirement: The H0 question is the cover question
 
-`bsim init` SHALL seed `RUN.md` with a pending decision question. H0 SHALL replace it with the exact decision question. `CURRENT.md` and `bsim list` SHALL read `RUN.md` `## Decision question` and SHALL show `(H0 pending)` only while the field is empty or a placeholder.
+`bsim init` SHALL seed `RUN.md` with the submitted question or a pending placeholder. Only a `frame_run confirm` at `intake` SHALL record the exact decision question. `CURRENT.md` and `bsim list` SHALL read `RUN.md` `## Decision question` and SHALL show `(H0 pending)` only while the field is empty, a placeholder, or unconfirmed.
 
 #### Scenario: Before H0
 
 - **WHEN** a fresh case is listed
 - **THEN** its question is `(H0 pending)`
 
+#### Scenario: A submitted question before H0
+
+- **WHEN** `bsim init` receives a proposed question but no `frame_run confirm` exists
+- **THEN** `CURRENT.md` and `bsim list` still show `(H0 pending)`
+
 #### Scenario: After H0
 
-- **WHEN** H0 writes the exact question to `RUN.md`
+- **WHEN** H0 confirms the exact question in `RUN.md`
 - **THEN** `CURRENT.md` and `bsim list` show that question
 
 ### Requirement: The case entry is bounded
@@ -612,8 +617,9 @@ without the field SHALL be reported as unpinned, not passed as compatible.
 
 `bin/bsim` SHALL resolve `BSIM_PACK`, then `bsim` on `PATH`, then the repository
 fallback, and SHALL NOT contain an absolute path to the creating machine. `bsim
-list` and `bsim index` SHALL resolve an explicit root, then `BSIM_CASES`, then
-`./runs`. Any path written into the case SHALL be relative to the case.
+list` and `bsim index` SHALL resolve the case root as `deployment` specifies:
+explicit root, `BSIM_CASES`, setup record, then `./runs`. Any path written into
+the case SHALL be relative to the case.
 
 #### Scenario: A moved case
 
