@@ -68,6 +68,9 @@ research/
 - 新研究先建题名目录与题名页，再写材料；不要先在 shelf 根落文件。
 - 题名页的「消费者 / 产出的卡」随卡的生命周期更新；卡片归档时，若研究已无活跃消费者，整目录迁走。
 - 本页一题一行；归档索引一题一行。逐文件清单不在两个索引里重复。
-- `pnpm backlog:status` 的 `Research threads` 段按目录列题与 `candidates/`；形状本身仍靠人守——
-  `pnpm openspec:check` 只校验 issue / bug 卡，research 还没有门禁，见
-  [2026-10-30-research-thread-shape-gate](../issues/2026-10-30-research-thread-shape-gate.md)。
+- `pnpm backlog:status` 的 `Research threads` 段按目录列题与 `candidates/`；`candidates/` 与二进制
+  资产不算材料（资产常是本地产物，fresh clone 里可能不存在）。
+- 形状由 `pnpm openspec:check` 校验，规则体在
+  [`checks/gates/research.mjs`](../../checks/gates/research.mjs)：活跃区与归档区同一套规则——shelf 根
+  只放 `README.md`、每题有题名页与三行头、索引点名每个题目录、题名页逐份点名根级 `.md` 材料。
+  门禁只证形状，不证证据质量。

@@ -20,6 +20,11 @@ belongs in the change's `Delivery Record`, not a separate pool.
 ## Rules
 
 - **Position is state; filenames are immutable.** `pnpm backlog:move <id> --status <state>` rewrites the header; add `--archive` and repeat `--change <id>` for each landed change to move the card into its pool under `_archive/`.
+- **Research shelves are gated.** `pnpm openspec:check` (and so `pnpm verify`) checks both
+  `research/` and `_archive/research/` for the thread shape: shelf root holds only `README.md`,
+  every thread has a title page with the three `> 问题：` / `> 消费者：` / `> 产出的卡：` lines,
+  the shelf index names every thread, and each title page names every root-level `.md` material.
+  `checks/gates/research.mjs` owns the rules; `candidates/` and binary assets are not materials.
 - **One index per shelf, not counters.** Card indexes are generated, never
   hand-maintained. `research/` keeps one hand-written row per thread (名头 / 问题 /
   消费者 / 材料) because consumer attribution is not derivable from the files; it lists

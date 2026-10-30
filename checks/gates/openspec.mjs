@@ -7,6 +7,7 @@ import { statusAuditErrors } from '../openspec/status-audit.mjs';
 import { deltaCounts } from '../openspec/delta.mjs';
 import { exists, resolveChange } from './lib.mjs';
 import { isGenericPlaceholder, landingLines, parseChangeMap, parseHeader, readCard } from '../backlog/card.mjs';
+import { checkResearchShape } from './research.mjs';
 
 const PROPOSAL_SECTIONS = [
   'Why',
@@ -564,7 +565,9 @@ export function resolveCli(root) {
 /**
  * Repository gate for the intent → contract bridge: the OpenSpec CLI must be
  * present and green, the project schema must validate, every active change must
- * carry the repo's shape, and every live card must be actionable.
+ * carry the repo's shape, every live card must be actionable, and both research
+ * shelves must keep the thread index / title page shape that makes a thread's
+ * archive criterion decidable.
  */
 export function checkOpenSpec(root) {
   const errors = [];
@@ -627,6 +630,10 @@ export function checkOpenSpec(root) {
       for (const error of checkCardShape(root, file)) errors.push(`${pool}/${name}: ${error}`);
     }
   }
+
+  // The research shelf is the other half of the `_backlog` shape contract: a
+  // thread's title page is what makes "the last consumer left" decidable.
+  for (const error of checkResearchShape(root).errors) errors.push(error);
 
   // Archived changes are history, but an archived record with open closeout
   // boxes is not trustworthy. This is the pre-archive check applied after the
