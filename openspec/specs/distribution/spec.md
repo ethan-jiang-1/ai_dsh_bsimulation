@@ -76,31 +76,6 @@ home or bind a port.
 - **WHEN** the smoke would resolve `DSH_HOME` to the user's `~/.dsh`
 - **THEN** it refuses before installing
 
-### Requirement: Installation into an existing profile is explicit
-
-`bsim doctor --profile <p>` SHALL read the named profile and the installed pack
-and SHALL report: the pack version, the one-of-two Agent Teams composition, and
-any missing pack row. A clean profile SHALL exit 0; a conflict or missing row
-SHALL exit non-zero with the reason. Install, upgrade, and uninstall SHALL be
-documented, and uninstall SHALL NOT delete a case.
-
-#### Scenario: A clean profile
-
-- **WHEN** the profile has the pack and no vendor Agent Teams profile
-- **THEN** `bsim doctor --profile <p>` exits 0 and names the pack version
-
-#### Scenario: One-of-two conflict
-
-- **WHEN** the profile also selects
-  `@deepseek-ai/dsh-experimental-agent-team-profile`
-- **THEN** the doctor exits non-zero and names the duplicate layer
-
-#### Scenario: Uninstall keeps cases
-
-- **WHEN** the pack is removed from the profile
-- **THEN** the profile rows disappear and an existing case directory still
-  opens read-only with `bsim status`
-
 ### Requirement: The repository exposes one generated handoff directory
 
 The repository SHALL provide `_dist/` containing the current release tarball and
@@ -157,3 +132,18 @@ assets and full digests but not the behavior digest. A change under `presets/`,
 
 - **WHEN** the same tree is hashed twice
 - **THEN** every digest is identical
+
+### Requirement: An existing profile installs the pack explicitly
+
+Installing the pack into an existing profile SHALL be explicit: `dsh plugin --profile <p> add file:<tarball>` SHALL install it without a global install, and install, upgrade, and uninstall SHALL be documented. Uninstall SHALL NOT delete a case.
+
+#### Scenario: An existing profile
+
+- **WHEN** the plugin add command runs on a profile with other bundles
+- **THEN** only that profile gains the pack and the global home is unchanged
+
+#### Scenario: Uninstall keeps cases
+
+- **WHEN** the pack is removed from the profile
+- **THEN** the profile rows disappear and an existing case directory still
+  opens read-only with `bsim status`

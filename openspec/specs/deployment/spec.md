@@ -9,12 +9,7 @@ and a read-only environment doctor.
 
 ### Requirement: Setup creates an isolated home and web profile
 
-`bsim setup` SHALL require an explicit home, refuse a home resolving to the
-user's `~/.dsh` unless `--allow-global` is passed, create a `web` profile if it
-does not exist, install the pack into that profile, choose a case root outside
-the pack root, write `setup.json` under the home, and print the start command.
-It SHALL NOT start a server, bind a port, write the pack tree, or copy provider
-credentials.
+`bsim setup` SHALL resolve the home through the precedence owned by *Setup resolves the host home and validates data roots*, refuse a home resolving to the user's `~/.dsh` unless `--allow-global` is passed, create a `web` profile if absent, install the pack there, choose a case root outside the pack root, write `setup.json` under the home, and print the start command. It SHALL NOT start a server, bind a port, write the pack tree, or copy provider credentials.
 
 #### Scenario: A copied pack
 
@@ -125,15 +120,12 @@ NOT write or install anything.
 
 ### Requirement: Case data stays outside the pack
 
-The standalone layout SHALL place the case root outside the pack root. `bsim
-list` and `bsim index` SHALL resolve an explicit root, then `BSIM_CASES`, then
-`./runs`. Setup SHALL record the chosen root in `setup.json` and SHALL refuse a
-root inside the pack. Reinstalling or removing the pack SHALL NOT delete a case.
+The standalone layout SHALL place the case root outside the pack root. Setup SHALL record the chosen root in `setup.json` and SHALL refuse a root inside the pack. Reinstalling or removing the pack SHALL NOT delete a case.
 
 #### Scenario: Setup default
 
 - **WHEN** setup runs without `--data`
-- **THEN** the case root is `<home>/cases`, outside the pack
+- **THEN** the case root is `<home>/../BizSim/cases`, outside the pack
 
 #### Scenario: Environment override
 
@@ -196,7 +188,7 @@ tarball before writing.
 
 #### Scenario: A clean tarball setup
 
-- **WHEN** `bsim setup --from-tarball ./dsh-bizsim-pack-0.1.0.tgz` runs in a
+- **WHEN** `bsim setup --from-tarball ./dsh-bizsim-pack-<version>.tgz` runs in a
   temporary home
 - **THEN** the profile contains the installed pack, `setup.json#pack` names the
   installed version/digest, and `bsim doctor` passes
