@@ -59,7 +59,7 @@ A keyless smoke SHALL create a temporary `DSH_HOME`, initialize a `web` profile,
 install the tarball with `dsh plugin --profile <p> add file:<tarball>`, and SHALL
 assert that `--dump-config` contains the BizSim preset rows, `agent-team`,
 `tool-agent-team`, and `bizsim-hitl-answerer`. It SHALL NOT write the global
-home or bind a port.
+home or bind a product port.
 
 #### Scenario: Fresh install
 

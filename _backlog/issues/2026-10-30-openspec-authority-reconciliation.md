@@ -1,6 +1,6 @@
 # Issue: OpenSpec 权威分层与当前 spec 合并债务
 
-> 立卡: 2026-10-30 | 状态: 已完备 | 类型: Task
+> 立卡: 2026-10-30 | 状态: 已结 | 类型: Task
 
 > 先做 `openspec/changes/archive/STATUS.md` 的历史标签；当前 spec 的文本对账等
 > staged landing 收口后，按 capability 边界开 3–5 个小 change。不要在一个
@@ -109,12 +109,10 @@ staged landing。共 22 条高置信度 conflict（另有 4 条 borderline，见
 
 ## 未决问题
 
-- 切法已定：8 个 change（7 个 reconciliation + 1 个 tooling），见 Change map；
-  每个 ≤2 capability / 4 requirement。
-- 是否要把 13 个 process-only 和 4 个已吸收的 archive 移到
-  `_backlog/_archive/`？当前建议只贴标签，不移动。
-- 当前 staged landing 已收口（`9a2c51a` 落地、`3f522ec` 贴标签）；reconciliation
-  可以直接开始。
+- 切法已定并全部落地：8 个 change（7 个 reconciliation + 1 个 tooling），见
+  Change map。
+- process-only archive 只贴标签、不移动；STATUS 由 `pnpm openspec:check` 审计。
+- staged landing 已收口；reconciliation 已完成。
 
 ## 方案与取舍
 
@@ -126,6 +124,18 @@ staged landing。共 22 条高置信度 conflict（另有 4 条 borderline，见
 - **一次大 change 全修**：违反 2/4 envelope，review 不可控；不采用。
 - **把旧 archive 移出 openspec**：会破坏 D-line 链接和 `openspec archive`
   约定；只在确认“不再需要 provenance”时做。
+
+## 验收结果
+
+- 22 条 conflict 全部落到 7 个 reconciliation change；borderline 的 chip、marker、
+  port 文案已修（port 为单句直接修正，不改 requirement 语义）。
+- `docs/spec-trace.md` 138 行 = 138 requirement；新增/改名行已同步。
+- `pnpm openspec:check`、`pnpm verify`（13 gates）、`pnpm test`（740 pass）、
+  `pnpm openspec:audit`（91/91）全绿。
+- STATUS 由 `openspec:check` 审计；`status-audit` 单测 5 pass。
+- 没有运行行为变化；没有新增 gate、state 字段或第二个 authority。
+- 残项：`run-gates` 的 gate-list borderline 未改判；按 capability 读 Purpose
+  仍成立。
 
 ## 验收标准
 
@@ -149,7 +159,6 @@ staged landing。共 22 条高置信度 conflict（另有 4 条 borderline，见
 
 ## 落地关联
 
-- change: 见 Change map；`2026-10-30-openspec-status-audit` 先落，其余按 landing_order。
 - change: `2026-10-30-openspec-status-audit` (archived 2026-10-30)
 - change: `2026-10-30-spec-deployment-data` (archived 2026-10-30)
 - change: `2026-10-30-spec-run-protocol-init` (archived 2026-10-30)
@@ -157,5 +166,6 @@ staged landing。共 22 条高置信度 conflict（另有 4 条 borderline，见
 - change: `2026-10-30-spec-cockpit-locale` (archived 2026-10-30)
 - change: `2026-10-30-spec-basis-lifecycle` (archived 2026-10-30)
 - change: `2026-10-30-spec-legacy-history` (archived 2026-10-30)
+- change: `2026-10-30-spec-brief-panel` (archived 2026-10-30)
 - archive-status: `openspec/changes/archive/STATUS.md` (2026-10-30)
 - decision-ledger: D29/D31/D36/D42/D59/D68/D72 supersession 注记，D75 措辞修正，2026-10-30

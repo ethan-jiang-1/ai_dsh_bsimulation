@@ -22,8 +22,7 @@ value, and on a brief that names neither a Basis nor a scenario input.
 
 #### Scenario: Untouched scaffold brief
 
-- **WHEN** `panel/brief.md` is the init scaffold with an empty `- Run:` or
-  `- Decision question:` line
+- **WHEN** `panel/brief.md` has an empty `- Run:` or `- Decision question:` line
 - **THEN** `bsim check --gate panel` fails naming the unfilled field
 
 #### Scenario: Brief does not name frozen inputs

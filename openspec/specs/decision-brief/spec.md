@@ -88,7 +88,7 @@ For a v5+ run, FINAL SHALL carry `- outcome_kind: adopted | revised | alternativ
 
 ### Requirement: FINAL carries a source map and settled judgments
 
-For a v5+ run, `## Evidence map` SHALL be a `claim | basis | judgment | decision | evidence` table with at least one row and a non-empty claim. Every `D-*` in the source map and in `## Key judgments` SHALL be known and accepted/revised; every `DEC-*` SHALL exist. FINAL SHALL be allowed from `reviewed` once H2 exists, not only at `closed`.
+For a v5+ run, `## Evidence map` SHALL be a `claim | basis | judgment | decision | evidence` table with at least one row and a non-empty claim. Every `D-*` in the source map and in `## Key judgments` SHALL be known and accepted/revised; every `DEC-*` SHALL exist.
 
 #### Scenario: An unknown judgment
 
@@ -215,7 +215,7 @@ value is `undefined` or `[object Object]` and write no file.
 
 ### Requirement: The decision pack degrades explicitly instead of inventing
 
-A `legacy` case, a `not_ready` case, or a page field the brief does not carry SHALL render an explicit marker (`旧版：仅 FINAL` / `未就绪：缺 <fields>` / `未提供`) and SHALL NOT write a fabricated number, recommendation, or owner.
+A `legacy` case, a `not_ready` case, or a page field the brief does not carry SHALL render an explicit marker (`旧版（schema < 9）` / `未就绪` with `- 缺：<field>` / `未提供`) and SHALL NOT write a fabricated number, recommendation, or owner.
 
 #### Scenario: A legacy case
 
