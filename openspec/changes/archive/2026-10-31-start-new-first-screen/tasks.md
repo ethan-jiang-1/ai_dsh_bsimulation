@@ -30,7 +30,7 @@
 
 - 外部行为: 新案件首屏在字段之前显示三行任务陈述（评估什么 / 需要与交付 / 非目标），问题或商业计划为空时在动作区上方点名缺项，cases 空态复用同一句定位；中英字典各新增 6 个键，`newCaseMissing` 作为纯函数导出供契约测试断言。
 - 影响面: `packages/bizsim-pack/src/client/client.js`（`NewCaseForm`、`NewCaseTab` 传 locale、`Cases` 空态、zh/en 字典、`newCaseMissing` 导出）、`tests/contracts/cockpit-client.test.mjs`（假 React 加 hook、`expand()`、2 条新用例、导出清单加 `newCaseMissing`）、`docs/spec-trace.md`（归档后两行）、`docs/decisions.md`（D88）。
-- 实际跑了什么: 先红——两条新用例在实现前失败（首屏缺四问文案；`newCaseMissing` 不存在），其余 15 条绿。实现后 `node --test tests/contracts/cockpit-client.test.mjs` 18/18；`pnpm test` 752/752（重跑两次确认；首次全量运行出现过一条非本改动的失败，随后连续两轮全绿，按仓库已知的满载 flake 观察记录）；`pnpm verify` 13 门 PASS；`pnpm openspec:check` PASS。
+- 实际跑了什么: 先红——两条新用例在实现前失败（首屏缺四问文案；`newCaseMissing` 不存在），其余 15 条绿。实现后 `node --test tests/contracts/cockpit-client.test.mjs` 18/18；`pnpm test` 752/752（重跑两次确认；首次全量运行出现过一条非本改动的失败，随后连续两轮全绿，按仓库已知的满载 flake 观察记录）；`pnpm verify` 13 门 PASS；`pnpm openspec:check` PASS。归档：`pnpm openspec:archive start-new-first-screen --issue … --close` 成功，`openspec/specs/cockpit/spec.md` 末尾合并两条 requirement，trace 两行随后补齐，归档后 `pnpm verify` 13 门 PASS、`pnpm test` 752/752。重拍：`runtime/e2e/new-1280-after.png` 首屏可见四问与非目标，动作区显示「还不能提交：还缺 决策问题、商业计划」；代理五项走查重跑 5/5（research §6.1）。
 - 未执行的检查: 未在非 macOS / 其他 Chrome 上截图；未验证英文首屏在 390 宽下的换行；未做真人走查（代理走查结果见 research §6）。
 
 ## Deviation Register
