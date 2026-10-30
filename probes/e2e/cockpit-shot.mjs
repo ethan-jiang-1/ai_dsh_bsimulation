@@ -271,20 +271,57 @@ try {
   })()`);
   console.log('right sidebar:', sidebar);
 
-  // Open the BizSim Cases tab from the sidebar guide.
-  const opened = await evaluate(`(async () => {
-    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    const entry = [...document.querySelectorAll('button, [role=button], a, [aria-label]')]
-      .filter((el) => /BizSim Cockpit|BizSim Cases|案件/i.test(el.getAttribute('aria-label') || el.textContent || ''));
-    if (entry.length === 0) return 'no-entry';
-    entry[entry.length - 1].click();
-    await sleep(2500);
-    const body = document.body.innerText || '';
-    return body.includes('会话已挂接') || body.includes('Session linked') ? 'linked-visible'
-      : body.includes('会话未挂接') || body.includes('Session not linked') ? 'unlinked-visible'
-      : 'cases:' + body.slice(0, 200).replace(/\\s+/g, ' ');
-  })()`);
-  console.log('cases tab:', opened);
+  // Open the BizSim Cases tab from the sidebar guide. `new` and `brief` go
+  // straight to their own guide entry, because clicking 案件 first replaces the
+  // guide list with the case panel.
+  if (view !== 'new' && view !== 'brief') {
+    const opened = await evaluate(`(async () => {
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const entry = [...document.querySelectorAll('button, [role=button], a, [aria-label]')]
+        .filter((el) => /BizSim Cockpit|BizSim Cases|案件/i.test(el.getAttribute('aria-label') || el.textContent || ''));
+      if (entry.length === 0) return 'no-entry';
+      entry[entry.length - 1].click();
+      await sleep(2500);
+      const body = document.body.innerText || '';
+      return body.includes('会话已挂接') || body.includes('Session linked') ? 'linked-visible'
+        : body.includes('会话未挂接') || body.includes('Session not linked') ? 'unlinked-visible'
+        : 'cases:' + body.slice(0, 200).replace(/\\s+/g, ' ');
+    })()`);
+    console.log('cases tab:', opened);
+  }
+
+  // Other cockpit tabs are entries in the same right-pane guide list: the new
+  // case form and the main BizSim cockpit (Brief / Decision / FINAL).
+  if (view === 'new' || view === 'brief') {
+    const label = view === 'new' ? '新建推演' : 'BizSim Cockpit';
+    const picked = await evaluate(`(async () => {
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const label = ${JSON.stringify(label)};
+      const entries = [...document.querySelectorAll('button, [role=button], a, li, div')]
+        .filter((el) => (el.textContent || '').trim() === label);
+      if (entries.length === 0) return 'no-entry';
+      entries[entries.length - 1].click();
+      await sleep(2500);
+      return 'opened:' + label;
+    })()`);
+    console.log('extra view:', picked);
+  }
+
+  // Live failure path for the entry: submit an empty form and record what the
+  // page says. This is evidence of the preflight's wording, not of correctness.
+  if (view === 'new' && process.argv.includes('--try-submit')) {
+    const result = await evaluate(`(async () => {
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const submit = [...document.querySelectorAll('button, [role=button]')]
+        .find((el) => /^(创建并开始|Create and start)$/.test((el.textContent || '').trim()));
+      if (!submit) return 'no-submit';
+      submit.click();
+      await sleep(1500);
+      const body = document.body.innerText || '';
+      return 'after-submit:' + body.replace(/\\s+/g, ' ').slice(-500);
+    })()`);
+    console.log('submit:', result);
+  }
 
   // Optional deep link: open the case row, then its Process tab, so the scan
   // covers the page the acceptance item talks about rather than the case list.
