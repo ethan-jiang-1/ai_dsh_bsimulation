@@ -6,6 +6,7 @@ import { readQuestion } from '../../../src/lib/navigation.mjs';
 import { assertCaseRoot } from '../../../src/lib/paths.mjs';
 import { readState } from '../../../src/lib/state.mjs';
 import { expandHome, setupProfiles } from '../env.mjs';
+import { qualifiesAsRunSet } from '../workspace.mjs';
 
 const COLUMNS = ['case', 'run_type', 'phase', 'status', 'schema', 'updated_at', 'question'];
 
@@ -15,8 +16,22 @@ const COLUMNS = ['case', 'run_type', 'phase', 'status', 'schema', 'updated_at', 
  * `./runs` with a warning. More than one profile without an explicit root is
  * an error: picking one silently would list or index another profile's cases.
  */
+/**
+ * Reads classify a path without inventing behaviour: a `runs/` container with a
+ * real run (or marker) is a workspace, anything else is the run set itself, so
+ * an explicit legacy root and a bare directory keep their old meaning.
+ */
+function classifyReadTarget(input, source) {
+  const dir = path.resolve(expandHome(input));
+  const nested = path.join(dir, 'runs');
+  if (qualifiesAsRunSet(nested)) return { root: nested, source, warning: null };
+  return { root: dir, source, warning: null };
+}
+
 export function resolveCasesRoot(positional) {
-  if (positional[1]) return { root: path.resolve(positional[1]), source: 'argument', warning: null };
+  if (positional[1]) return classifyReadTarget(positional[1], 'argument');
+  const envWorkspace = (process.env.BSIM_WORKSPACE || '').trim();
+  if (envWorkspace) return classifyReadTarget(envWorkspace, 'env');
   const env = (process.env.BSIM_CASES || '').trim();
   if (env) return { root: path.resolve(env), source: 'env', warning: null };
   const rawHome = (process.env.BSIM_HOME || '').trim() || (process.env.DSH_HOME || '').trim();
@@ -33,7 +48,14 @@ export function resolveCasesRoot(positional) {
       };
     }
     if (entries.length === 1) {
-      return { root: path.resolve(entries[0].record.casesRoot), source: `setup:${entries[0].profile}`, warning: null };
+      const record = entries[0].record;
+      if (record?.workspace?.path) return classifyReadTarget(record.workspace.path, `setup:${entries[0].profile}`);
+      if (record?.casesRoot) return { root: path.resolve(record.casesRoot), source: `setup:${entries[0].profile}`, warning: null };
+      return {
+        root: path.resolve('runs'),
+        source: 'cwd',
+        warning: `setup record for ${entries[0].profile} has no workspace; using ./runs`,
+      };
     }
     if (entries.length > 1) {
       const names = entries.map((entry) => entry.profile).join(', ');

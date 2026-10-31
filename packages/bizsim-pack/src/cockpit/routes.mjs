@@ -3,6 +3,7 @@ import path from 'node:path';
 import { buildProjection, isRunDir } from './projection.mjs';
 import { buildProcessDetail } from './process.mjs';
 import { MAX_BP_BYTES, createCase } from './new-case.mjs';
+import { enterSession, resolveRunForSession } from '../host/workspace.mjs';
 import { readState } from '../lib/state.mjs';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
 
@@ -23,12 +24,20 @@ function send(res, status, body, type = 'application/json') {
 
 function runFrom(req) {
   const url = new URL(req.url ?? '/', 'http://localhost');
-  return url.searchParams.get('run');
+  const value = url.searchParams.get('run');
+  // The client sends the session cwd (the workspace). A workspace path is not a
+  // run bundle, so resolve the session's run from it: the single-run rule keeps
+  // today's client working without it ever learning a run path.
+  if (value && fs.existsSync(value) && !fs.existsSync(path.join(value, 'state.json'))) {
+    const resolved = resolveRunForSession({ header: { cwd: value } }, {});
+    if (resolved?.run) return resolved.run;
+  }
+  return value;
 }
 
 function projectionRoute(req, res) {
   const url = new URL(req.url ?? '/', 'http://localhost');
-  const run = url.searchParams.get('run');
+  const run = runFrom(req);
   const detail = url.searchParams.get('detail');
   if (!run || !isRunDir(run)) {
     send(res, 404, { error: 'run bundle not found' });
@@ -127,6 +136,7 @@ async function newCaseRoute(req, res) {
       slug: payload.slug,
       bpText: payload.bpText,
       runType: payload.runType,
+      workspace: payload.workspace,
     });
     // The case exists; session linking happens asynchronously through the
     // public session/created event, so the client must not claim a live link.
@@ -139,12 +149,93 @@ async function newCaseRoute(req, res) {
 /** Register the pack's three read-only routes on the host webserver. */
 export function registerCockpitRoutes(ctx) {
   const disposers = [
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/projection', handler: projectionRoute }),
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/final', handler: finalRoute }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/projection', handler: bindRoute(ctx, projectionRoute) }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/final', handler: bindRoute(ctx, finalRoute) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases', handler: casesRoute }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases/new', handler: newCaseRoute }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/session/enter', handler: sessionEnterRoute(ctx) }),
   ];
   return () => {
     for (const dispose of disposers) dispose();
   };
+}
+
+
+/**
+ * Host write path for one session binding. The session id travels in the body so
+ * the route stays an exact path; every refusal is a 4xx with a readable error.
+ */
+function sessionEnterRoute(ctx) {
+  return async function sessionEnter(req, res) {
+    if (req.method !== undefined && req.method !== 'POST') {
+      send(res, 405, { error: 'POST required' });
+      return;
+    }
+    let payload;
+    try {
+      payload = await readJsonBody(req, 64 * 1024);
+    } catch (error) {
+      send(res, 400, { error: error.message });
+      return;
+    }
+    if (!payload || typeof payload !== 'object') {
+      send(res, 400, { error: 'expected a JSON object' });
+      return;
+    }
+    const result = await enterSession(ctx, { sessionId: payload.sessionId, run: payload.run });
+    send(res, result.error ? 400 : 200, result);
+  };
+}
+
+
+/**
+ * Read routes accept `?session=<id>` and resolve the bound run, so a client that
+ * opened a session on a workspace never has to know the run path itself.
+ */
+export function boundRunForUrl(ctx, url) {
+  if (!url || /[?&]run=/.test(url) || !/[?&]session=/.test(url)) return null;
+  const parsed = new URL(url, 'http://localhost');
+  const sessionId = parsed.searchParams.get('session');
+  let agent = null;
+  try {
+    agent = ctx.get?.('agents')?.get?.(sessionId) ?? null;
+  } catch {
+    agent = null;
+  }
+  if (!agent) return null;
+  const resolved = resolveRunForSession(agent.session, { workingDirectory: safeService(ctx) });
+  return resolved?.run ?? null;
+}
+
+function bindRoute(ctx, handler) {
+  return function bound(req, res) {
+    if (req.url && !/[?&]run=/.test(req.url) && /[?&]session=/.test(req.url)) {
+      const url = new URL(req.url, 'http://localhost');
+      const sessionId = url.searchParams.get('session');
+      let agent = null;
+      try {
+        agent = ctx.get?.('agents')?.get?.(sessionId) ?? null;
+      } catch {
+        agent = null;
+      }
+      const resolved = agent
+        ? resolveRunForSession(agent.session, { workingDirectory: safeService(ctx) })
+        : null;
+      if (resolved?.run) {
+        url.searchParams.set('run', resolved.run);
+        url.searchParams.delete('session');
+        req.url = `${url.pathname}?${url.searchParams.toString()}`;
+      }
+    }
+    return handler(req, res);
+  };
+}
+
+function safeService(ctx) {
+  try {
+    const service = ctx.get?.('workingDirectory');
+    return service && typeof service.get === 'function' ? service : null;
+  } catch {
+    return null;
+  }
 }

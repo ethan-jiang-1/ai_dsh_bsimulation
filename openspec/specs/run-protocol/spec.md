@@ -506,32 +506,40 @@ The case `AGENTS.md` SHALL be a router of at most 60 lines and 500 words and SHA
 
 ### Requirement: The workspace view uses case language
 
-`bsim list`'s human table and `INDEX.md` SHALL label each case directory as `case` and SHALL show its question, phase, status, and last activity. `bsim list --json` SHALL keep `run_id` as the technical identifier. Neither view SHALL select or imply a latest case.
+`bsim list`'s human table and `INDEX.md` SHALL label each case directory as
+`case` and SHALL show its question, phase, status, and last activity. `bsim
+list --json` SHALL keep `run_id` as the technical identifier. Neither view SHALL
+select or imply a latest case.
 
 #### Scenario: Two cases
 
-- **WHEN** a workspace holds two cases
+- **WHEN** a run set holds two cases
 - **THEN** the human table and `INDEX.md` show both, with neither marked latest
 - **AND** the JSON rows still carry `run_id`
 
 #### Scenario: A renamed directory
 
 - **WHEN** a case directory is renamed
-- **THEN** the human row shows the directory as `case` and the recorded `run_id` as a note, and no state is rewritten
+- **THEN** the human row shows the directory as `case` and the recorded
+  `run_id` as a note, and no state is rewritten
 
 ### Requirement: The workspace index is manual and derived
 
-`bsim index` SHALL write only `INDEX.md` and SHALL NOT write a case's `state.json`. An `init` or `advance` SHALL NOT refresh a root index. A directory without `state.json`, a dot-directory, or a `_*` directory SHALL NOT be a case.
+`bsim index` SHALL write only `INDEX.md` in the run set and SHALL NOT write a
+case's `state.json`. An `init` or `advance` SHALL NOT refresh a run-set index. A
+directory without `state.json`, a dot-directory, or a `_*` directory SHALL NOT
+be a case.
 
 #### Scenario: Indexing a workspace
 
 - **WHEN** `bsim index <workspace>` runs
-- **THEN** it writes one derived `INDEX.md` and leaves every case state unchanged
+- **THEN** it writes one derived `INDEX.md` under `<workspace>/runs/` and leaves
+  every case state unchanged
 
 #### Scenario: A non-case directory
 
-- **WHEN** the workspace contains a directory without `state.json`
-- **THEN** `bsim list` skips it and the root has no state file
+- **WHEN** the run set contains a directory without `state.json`
+- **THEN** `bsim list` skips it and the run set has no state file
 
 ### Requirement: bsim calc reads only numeric basis values
 
@@ -616,10 +624,10 @@ without the field SHALL be reported as unpinned, not passed as compatible.
 ### Requirement: A case entry and discovery are relocatable
 
 `bin/bsim` SHALL resolve `BSIM_PACK`, then `bsim` on `PATH`, then the repository
-fallback, and SHALL NOT contain an absolute path to the creating machine. `bsim
-list` and `bsim index` SHALL resolve the case root as `deployment` specifies:
-explicit root, `BSIM_CASES`, setup record, then `./runs`. Any path written into
-the case SHALL be relative to the case.
+fallback, and SHALL NOT contain an absolute path to the creating machine. Entry
+and discovery SHALL resolve a workspace as `deployment` specifies; `bsim adopt`
+SHALL copy a legacy case into `<workspace>/runs/` and record the source. Any path
+written into the case SHALL be relative to the case.
 
 #### Scenario: A moved case
 
@@ -634,13 +642,18 @@ the case SHALL be relative to the case.
 
 #### Scenario: A configured data root
 
-- **WHEN** `BSIM_CASES` names a directory with two cases and no positional root
-  is given
-- **THEN** `bsim list` reports those two cases
+- **WHEN** `BSIM_CASES` names a legacy run set and no workspace is given
+- **THEN** `bsim list` reports its runs
+
+#### Scenario: An adopted case
+
+- **WHEN** `bsim adopt /old/cases/case-x --workspace W` runs
+- **THEN** `W/runs/case-x` holds a copy, the source is unchanged, and
+  `logs/migration.json` names the source
 
 #### Scenario: No absolute path
 
-- **WHEN** a case is initialized and advanced
+- **WHEN** a case is initialized, adopted, and advanced
 - **THEN** no file under the case contains the creating machine's absolute path
 
 ### Requirement: A closed run is unpublished until publish
@@ -793,20 +806,21 @@ a target inside the source, and an unsupported source schema.
 
 ### Requirement: A case cannot be created inside a DSH-owned root
 
-`bsim init` and `bsim index` SHALL refuse a case root inside the pack, the
+`bsim init` and `bsim index` SHALL refuse a workspace inside the pack, the
 profiles tree, `$DSH_HOME/sessions`, `$DSH_HOME/bizsim`,
-`workspace-documents`, or the home root itself. A case under the OS home but
-outside those roots SHALL be allowed.
+`workspace-documents`, or the home root itself, and SHALL create a run bundle
+only under `<workspace>/runs/`. A workspace under the OS home but outside those
+roots SHALL be allowed.
 
 #### Scenario: A session-state path
 
-- **WHEN** `bsim init $DSH_HOME/sessions/x --bp ... --type ...` runs
+- **WHEN** `bsim init --workspace $DSH_HOME/sessions/x --bp ... --type ...` runs
 - **THEN** it fails before writing and names the session root
 
 #### Scenario: A user case root
 
-- **WHEN** a case is initialized under `<OS home>/BizSim/cases/case-x`
-- **THEN** it succeeds
+- **WHEN** a run is initialized in a workspace under `<OS home>/project`
+- **THEN** it succeeds at `<OS home>/project/runs/case-<slug>`
 
 #### Scenario: An index inside a protected root
 
@@ -935,11 +949,10 @@ NOT overwrite an existing case.
 
 ### Requirement: Archive, restore, and purge are explicit lifecycle commands
 
-The case lifecycle SHALL expose explicit archive, restore, and purge
-commands. Archive is a reversible move under the case root; restore returns it
-to a non-existing target; purge removes only an archived case whose run id
-matches and is explicitly confirmed. None of the three SHALL read or delete a
-DSH session log.
+The case lifecycle SHALL expose explicit archive, restore, and purge commands.
+Archive is a reversible move under the case's run set; restore returns it to a
+non-existing target; purge removes only an archived case whose run id matches and
+is explicitly confirmed. None of the three SHALL read or delete a DSH session log.
 
 #### Scenario: Archive and restore
 

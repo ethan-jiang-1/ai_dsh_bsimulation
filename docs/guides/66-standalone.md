@@ -38,6 +38,8 @@ node scripts/bsim/cli.mjs setup \
    profile, sessions, workspace-documents, or bizsim metadata;
 3. resolves the home with DSH's rules (blank env is unset, `~` expands);
 4. initializes a `web` profile if it does not exist;
+4b. records `--workspace <dir>` when given: the project whose `runs/` holds every
+    run bundle (a legacy `--data` root stays readable and warns, T-022);
 5. detects a **dedicated** or **shared** profile (`--profile-mode` overrides);
 6. installs the pack with `file:` (a profile-owned copy) unless `--link`;
    `--from-tarball` installs the release tarball instead of the source directory;

@@ -13,6 +13,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | assessment | D-ID rows declare settlement | `tests/lib/gates/did-settlement.test.mjs` :: a settled D-ID needs evidence_ready and a real reviewer |
 | assessment | Only settled D-IDs support a conclusion | `tests/lib/gates/did-settlement.test.mjs` :: a draft D-ID in the core conclusion fails |
 | candidate-plan | Candidate plans declare a level and its minimum rows | `tests/lib/gates/candidate-plan.test.mjs` :: a thin plan, a placeholder owner, and a missing candidate section fail |
+| host-boundary | The host half binds a session to its run bundle | `tests/lib/host/host-workspace.test.mjs` :: enterSession binds a contained run and reports every refusal |
 | cockpit | The cockpit reads one host projection | `tests/lib/cockpit/cockpit.test.mjs` :: the projection returns the v2 run, readiness, brief, ask, and FINAL |
 | cockpit | The client tab is read-only and session-local | `tests/contracts/cockpit-client.test.mjs` :: the client registers four sidebar tabs and their chips |
 | cockpit | The cockpit tab is discoverable and names the next HITL | `tests/contracts/cockpit-client.test.mjs` :: the cockpit tab is discoverable and carries the next HITL ask |
@@ -48,12 +49,10 @@ so a reader can load one capability block instead of scanning the whole table.
 | deployment | Setup confines the first-use workspace to the standalone home | `tests/cli/setup.test.mjs` :: setup confines the first-use workspace to the standalone home |
 | deployment | Setup can install a release tarball | `tests/cli/setup.test.mjs` :: setup --from-tarball installs the artifact and records the installed identity |
 | deployment | Setup resolves the host home and validates data roots | `tests/installation/setup-doctor-boundaries.test.mjs` :: a blank home resolves to the global default and a profile case root is refused |
-| deployment | Setup defaults the case root outside the DSH home | `tests/cli/setup.test.mjs` :: setup defaults the case root outside the pack and refuses a missing dsh |
 | deployment | The new-case route writes only under the configured case root | `tests/lib/cockpit/new-case.test.mjs` :: the new-case route reports the case as pending session link |
 | deployment | Doctor exposes the deployment data inventory | `tests/cli/setup-data.test.mjs` :: doctor --data prints the deployment inventory and its deletion note |
 | deployment | Clean removes only deployment metadata | `tests/cli/setup-data.test.mjs` :: clean removes only deployment metadata and needs --yes |
 | deployment | The setup record is a per-profile registry | `tests/cli/setup-data.test.mjs` :: two profiles keep two records and clean --profile removes one |
-| deployment | Case-root discovery consults the setup record | `tests/cli/setup-data.test.mjs` :: list falls back to the setup record and refuses an ambiguous multi-profile home |
 | deployment | The case archive lives under the case root | `tests/cli/archive.test.mjs` :: purge needs the archived run id, --yes, and leaves a session log alone |
 | distribution | The pack manifest declares host compatibility and publish metadata | `tests/checks/framework.test.mjs` :: pack manifest, presets, and skills are complete |
 | distribution | The release artifact is reproducible and data-free | `tests/installation/artifact-clean.test.mjs` :: a clean tracked surface passes, an untracked packed file fails |
@@ -90,6 +89,9 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-gates | The current validated phase requires the candidate plan gate | `tests/lib/gates/candidate-plan.test.mjs` :: validated requires a passing plan and a PEV source set |
 | run-gates | The pack gate fails a mismatched agent pack | `tests/lib/gates/agent-pack.test.mjs` :: a pack mismatch fails the gate and refuses a state write |
 | run-gates | A current-schema case requires the decision brief | `tests/lib/gates/brief.test.mjs` :: structure requires the brief at simulated for v9 |
+| deployment | Setup resolves the default workspace | `tests/cli/setup.test.mjs` :: setup records a workspace and creates no data root |
+| deployment | Run-set discovery resolves a workspace | `tests/cli/read-path.test.mjs` :: an explicit workspace resolves to its runs container |
+| deployment | bsim start resolves a workspace and launches the profile | `tests/cli/start.test.mjs` :: start --dry-run plans the native profile launch with BSIM_WORKSPACE |
 | run-protocol | Phases advance only through bsim | `tests/cli/surface.test.mjs` :: advance refuses a phase jump and leaves state unchanged |
 | run-protocol | state.json has exactly one writer | `tests/cli/concurrency.test.mjs` :: a held lock fails a second writer closed, then the writer proceeds |
 | run-protocol | BP and Basis are frozen | `tests/lib/state/run.test.mjs` :: structure gate rejects a Basis changed after freeze |

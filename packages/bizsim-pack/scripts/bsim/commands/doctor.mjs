@@ -195,9 +195,13 @@ export const doctor = {
       add('workspace-documents', workspaceIsDir && writableParent(workspaceDocuments), workspaceDocuments, 'warning');
     }
 
-    const casesRoot = setup?.casesRoot ?? process.env.BSIM_CASES ?? defaultCasesRoot(home);
+    // A workspace record resolves to its runs container; the legacy case root
+    // stays readable until the data card moves in workspace-launch.
+    const casesRoot = setup?.workspace?.path
+      ? path.join(setup.workspace.path, 'runs')
+      : (setup?.casesRoot ?? process.env.BSIM_CASES ?? defaultCasesRoot(home));
     const casesIsDir = isDirectory(casesRoot);
-    if (setup?.casesRoot) {
+    if (setup?.casesRoot || setup?.workspace?.path) {
       add('cases-root', casesIsDir, casesIsDir ? casesRoot : `${casesRoot} is missing or not a directory`);
     } else {
       add('cases-root', casesIsDir || writableParent(casesRoot), casesRoot);
@@ -232,6 +236,10 @@ export const doctor = {
     const dataRows = flags.data === true ? [
       dataRow('home', home, 'DSH home', `deleting it removes sessions, profiles, and the setup record; cases outside it survive`),
       dataRow('setup-record', setupPath(home), 'bsim deployment metadata', `bsim clean --home ${home} --yes`),
+      ...(setup?.workspace?.path ? [
+        dataRow('workspace', setup.workspace.path, 'your project; the product creates only runs/', 'delete nothing here; remove runs/ yourself if you want the space back'),
+        dataRow('run-set', path.join(setup.workspace.path, 'runs'), 'product data inside your project', 'delete one case directory manually; bsim never deletes a case'),
+      ] : []),
       dataRow('cases-root', casesRoot, 'user content', 'delete one case directory manually; bsim never deletes a case'),
       dataRow('workspace-documents', workspaceDocuments, 'DSH first-use workspace', 'move any file out, then remove the directory or the home'),
       dataRow('sessions', path.join(home, 'sessions'), 'DSH session logs', 'do not delete from bsim; DSH has no session delete API'),

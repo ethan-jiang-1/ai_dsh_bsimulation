@@ -36,7 +36,7 @@ one file uses twice.
 |---|---|
 | `cockpit/` | `projection.mjs` (read model), `routes.mjs` (three read-only routes), `cases.mjs`, `process.mjs` |
 | `hitl/` | `answers.mjs` (run-scoped H0 answers), `egress.mjs` (restricted/secret source guard) |
-| `host/` | `receipts.mjs` (host half writes `logs/present.jsonl`), `session-link.mjs` (auto-links a `session/created` event through the bsim writer) |
+| `host/` | `receipts.mjs` (host half writes `logs/present.jsonl`), `session-link.mjs` (auto-links a `session/created` event through the bsim writer), `workspace.mjs` (resolves and binds the session's run bundle) |
 
 `client/client.js` is a single prebuilt loader wrapper; its source map and UI
 rules live in [client/README](client/README.md) and

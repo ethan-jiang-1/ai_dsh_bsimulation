@@ -16,7 +16,7 @@ function tempDir() {
 }
 
 test('lifecycle commands refuse missing positional and flag values', () => {
-  assert.throws(() => init.run({ positional: ['init'], flags: {} }), /missing run directory/);
+  assert.throws(() => init.run({ positional: ['init'], flags: {} }), /missing --workspace/);
   const runDir = path.join(tempDir(), 'run');
   assert.throws(() => init.run({ positional: ['init', runDir], flags: {} }), /missing --bp/);
   assert.throws(() => status.run({ positional: ['status'], flags: {} }), /missing run directory/);

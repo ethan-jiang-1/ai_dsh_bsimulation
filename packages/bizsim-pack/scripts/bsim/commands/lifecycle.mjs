@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { allowFlags, optionalText, requireDir, requireText, statusOf } from '../args.mjs';
 import { assertAgentPack, checkAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
@@ -8,13 +9,48 @@ import { describeManualDrift } from '../../../src/lib/manual.mjs';
 import { publishRun } from '../../../src/lib/publish.mjs';
 import { PHASES, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.mjs';
 import { phaseGates, runGates } from '../../../src/lib/check.mjs';
+import { assertWorkspace } from '../workspace.mjs';
+
+function initSlug(now = new Date()) {
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+}
 
 export const init = {
-  usage: 'bsim init <runDir> --bp <path> --type <quick_review|stress_test|decision_review> [--question <text>]',
+  usage: 'bsim init --workspace <dir> [--slug <s>] --bp <path> --type <quick_review|stress_test|decision_review> [--question <text>]',
   run({ positional, flags }) {
-    allowFlags(flags, ['bp', 'type', 'question']);
+    allowFlags(flags, ['workspace', 'slug', 'bp', 'type', 'question']);
+    if (positional[1] && flags.workspace === undefined) {
+      process.stderr.write('bsim: positional init is deprecated; pass --workspace <project dir> (0.3.0 removes the positional form)\n');
+      const legacy = initRun({
+        runDir: requireDir(positional[1]),
+        bpPath: requireText(flags, 'bp'),
+        runType: requireText(flags, 'type'),
+        question: optionalText(flags, 'question', 'TBD in H0.'),
+      });
+      process.stdout.write(`${JSON.stringify(statusOf(legacy), null, 2)}\n`);
+      return 0;
+    }
+    if (flags.workspace === undefined || String(flags.workspace).trim() === '') {
+      throw new Error('missing --workspace <project dir>');
+    }
+    const home = (process.env.BSIM_HOME || process.env.DSH_HOME || '').trim();
+    const workspace = assertWorkspace(path.resolve(String(flags.workspace)), { home: home === '' ? undefined : path.resolve(home) });
+    const runs = path.join(workspace, 'runs');
+    fs.mkdirSync(runs, { recursive: true, mode: 0o700 });
+    const gitignore = path.join(runs, '.gitignore');
+    if (!fs.existsSync(gitignore)) fs.writeFileSync(gitignore, '*\n', { encoding: 'utf8', mode: 0o600 });
+    const marker = path.join(runs, '.bizsim.json');
+    if (!fs.existsSync(marker)) {
+      const pack = JSON.parse(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '../../../package.json'), 'utf8'));
+      fs.writeFileSync(marker, `${JSON.stringify({ schema: 1, created_at: new Date().toISOString(), pack: { name: pack.name, version: pack.version } }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+    }
+    const slug = optionalText(flags, 'slug', initSlug());
+    if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(slug)) throw new Error('slug must match [a-z0-9][a-z0-9-]{0,40}');
+    const runDir = path.join(runs, `case-${slug}`);
+    if (fs.existsSync(runDir)) throw new Error(`case-${slug} already exists in ${runs}; choose another --slug`);
     const state = initRun({
-      runDir: requireDir(positional[1]),
+      runDir,
       bpPath: requireText(flags, 'bp'),
       runType: requireText(flags, 'type'),
       question: optionalText(flags, 'question', 'TBD in H0.'),

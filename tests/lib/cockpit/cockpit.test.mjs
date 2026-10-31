@@ -103,7 +103,7 @@ test('the host routes return a projection, FINAL, and 404 for a non-run', () => 
   const routes = new Map();
   const ctx = { webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } };
   registerCockpitRoutes(ctx);
-  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new']);
+  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new', '/bizsim/session/enter']);
 
   const response = () => {
     const out = { status: 0, headers: {}, body: '' };
@@ -252,4 +252,26 @@ test('a retry-exhausted case is projected as blocked, not as a pending H2', () =
   assert.match(projection.ask.hitl.reason, /retry cap exhausted/);
   assert.ok(projection.process.refusals.some((line) => /retry cap exhausted/.test(line)),
     `refusals must name the block, got ${JSON.stringify(projection.process.refusals)}`);
+});
+
+test('a workspace path resolves to its single run on the read routes', async () => {
+  const { registerCockpitRoutes } = await import('../../../packages/bizsim-pack/src/cockpit/routes.mjs');
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-readws-'));
+  test.after(() => fs.rmSync(ws, { recursive: true, force: true }));
+  const run = path.join(ws, 'runs', 'case-a');
+  fs.mkdirSync(run, { recursive: true });
+  fs.writeFileSync(path.join(run, 'state.json'), JSON.stringify({ run_id: 'a', run_schema_version: 8 }));
+  fs.writeFileSync(path.join(run, 'RUN_RECORD.md'), '# run\n');
+  const routes = new Map();
+  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  let status = 0;
+  let body = '';
+  const res = { writeHead: (code) => { status = code; }, end: (payload) => { body = payload; } };
+  await routes.get('/bizsim/projection')({ url: `/bizsim/projection?run=${encodeURIComponent(ws)}` }, res);
+  // 404 means "not a run bundle": the workspace path itself is not one, so a
+  // non-404 proves the route resolved the single run inside `runs/`.
+  assert.notEqual(status, 404, body);
 });

@@ -9,11 +9,14 @@ and a read-only environment doctor.
 
 ### Requirement: Setup creates an isolated home and web profile
 
-`bsim setup` SHALL resolve the home through the precedence owned by *Setup resolves the host home and validates data roots*, refuse a home resolving to the user's `~/.dsh` unless `--allow-global` is passed, create a `web` profile if absent, install the pack there, choose a case root outside the pack root, write `setup.json` under the home, and print the start command. It SHALL NOT start a server, bind a port, write the pack tree, or copy provider credentials.
+`bsim setup` SHALL resolve the home, refuse `~/.dsh` without `--allow-global`, create a
+`web` profile if absent, install the pack, record the workspace, write `setup.json`,
+and print the start command; `--create` SHALL create a missing workspace. It SHALL
+NOT start a server, bind a port, write the pack, or copy credentials.
 
 #### Scenario: A copied pack
 
-- **WHEN** `bsim setup --home /tmp/home --profile bizsim --data /tmp/cases`
+- **WHEN** `bsim setup --home /tmp/home --profile bizsim --workspace /tmp/project`
   runs from a copied pack with `dsh` available
 - **THEN** it creates the profile, installs the pack, writes `setup.json`, and
   prints a start command; the pack directory is unchanged
@@ -26,7 +29,7 @@ and a read-only environment doctor.
 
 #### Scenario: Data root inside the pack
 
-- **WHEN** `--data` resolves inside the pack root
+- **WHEN** `--workspace` resolves inside the pack root
 - **THEN** setup exits non-zero and names the code/data separation rule
 
 #### Scenario: Existing profile
@@ -38,15 +41,15 @@ and a read-only environment doctor.
 ### Requirement: Doctor reports environment readiness
 
 `bsim doctor` SHALL verify the recorded home, profile, pack identity, root
-directories, workspace confinement, and port against the live deployment, report
-the DSH binary/mode/composition, and exit 0 only when no error remains; it SHALL
-NOT write or install anything.
+directories, workspace or run-set type and boundary, workspace confinement, and
+port against the live deployment, report the DSH binary/mode/composition, and
+exit 0 only when no error remains; it SHALL NOT write or install anything.
 
 #### Scenario: A clean setup
 
 - **WHEN** setup completed and its recorded paths and identity match the live state
-- **THEN** `bsim doctor` exits 0 and names the mode, profile, pack version, case
-  root, and workspace status
+- **THEN** `bsim doctor` exits 0 and names the mode, profile, pack version,
+  workspace or run set, and port
 
 #### Scenario: Missing pack
 
@@ -60,7 +63,7 @@ NOT write or install anything.
 
 #### Scenario: Unwritable data root
 
-- **WHEN** the configured case root cannot be written
+- **WHEN** the resolved workspace or run set cannot be written
 - **THEN** doctor exits non-zero and names the path and the permission failure
 
 #### Scenario: Copied home
@@ -75,8 +78,8 @@ NOT write or install anything.
 
 #### Scenario: File or missing root
 
-- **WHEN** `casesRoot` or `workspaceDocuments` is a file, or a setup-owned
-  `casesRoot` is missing
+- **WHEN** the recorded workspace or `workspaceDocuments` is a file, or a
+  setup-owned run set is missing
 - **THEN** doctor exits non-zero and names the path and the expected directory
 
 #### Scenario: Invalid CLI port
@@ -86,22 +89,31 @@ NOT write or install anything.
 
 ### Requirement: The new-case route writes only under the configured case root
 
-`POST /bizsim/cases/new` SHALL resolve the case root from the setup record or `BSIM_CASES`, require a non-empty question and a supported payload, and reject a missing root, invalid or occupied slug, unreadable/empty/oversized BP, or unsupported run type. It SHALL claim the target exclusively before initialization and clean up only its own reservation or staging on failure. It SHALL return `{ casePath, runId }` only after successful initialization.
+`POST /bizsim/cases/new` SHALL require a `workspace` outside the pack, the home, and
+every DSH-owned root, and SHALL write only under `<workspace>/runs/`. It SHALL
+reject a missing or invalid workspace, an invalid or occupied slug, a bad BP, or an
+unsupported run type, claim the target exclusively, and return `{ casePath, runId }`
+only after initialization.
 
 #### Scenario: A valid create
 
-- **WHEN** the root exists, the slug is free, the question is non-empty, and the BP is readable and under the bound
-- **THEN** exactly one case is created under the configured root with `state.json`, `RUN_RECORD.md`, `RUN.md`, and `input/BP.md`, and the submitted question reaches the protocol initializer
+- **WHEN** the workspace exists, the slug is free, the question is non-empty, and
+  the BP is readable and under the bound
+- **THEN** exactly one case is created under `<workspace>/runs/` with
+  `state.json`, `RUN_RECORD.md`, `RUN.md`, and `input/BP.md`, and the submitted
+  question reaches the protocol initializer
 
 #### Scenario: Concurrent requests use the same slug
 
 - **WHEN** two create requests concurrently reserve the same `case-<slug>` target
-- **THEN** exactly one request succeeds and the other fails without deleting or changing the successful case
+- **THEN** exactly one request succeeds and the other fails without deleting or
+  changing the successful case
 
 #### Scenario: Initialization fails after reservation
 
 - **WHEN** `bsim init` fails after this request acquired the target reservation
-- **THEN** this request removes only its own reservation/staging data and leaves no partial case directory
+- **THEN** this request removes only its own reservation/staging data and leaves
+  no partial case directory
 
 #### Scenario: A taken slug
 
@@ -110,32 +122,48 @@ NOT write or install anything.
 
 #### Scenario: A missing root
 
-- **WHEN** no setup record or `BSIM_CASES` resolves
+- **WHEN** the request names no workspace or a workspace that does not exist
 - **THEN** the route rejects with an actionable message and writes nothing
 
 #### Scenario: Invalid entry payload
 
-- **WHEN** the question is blank, the BP is unreadable/empty/oversized, or the run type is unsupported
+- **WHEN** the question is blank, the BP is unreadable/empty/oversized, or the run
+  type is unsupported
 - **THEN** the route returns an actionable error and writes no case data
 
 ### Requirement: Case data stays outside the pack
 
-The standalone layout SHALL place the case root outside the pack root. Setup SHALL record the chosen root in `setup.json` and SHALL refuse a root inside the pack. Reinstalling or removing the pack SHALL NOT delete a case.
+A run bundle SHALL live inside a user-owned workspace, outside the pack root and
+outside `$DSH_HOME`. Setup SHALL record the workspace rather than a data root,
+and `bsim init` SHALL refuse a workspace inside the pack, the home, or a
+DSH-owned root. Reinstalling or removing the pack SHALL NOT delete a run.
 
 #### Scenario: Setup default
 
-- **WHEN** setup runs without `--data`
-- **THEN** the case root is `<home>/../BizSim/cases`, outside the pack
+- **WHEN** setup runs without `--workspace`, `BSIM_WORKSPACE`, or a prior record
+- **THEN** it records no workspace and creates no data root
 
 #### Scenario: Environment override
 
-- **WHEN** `BSIM_CASES` names a directory and no positional root is given
-- **THEN** `bsim list` reports cases under that directory
+- **WHEN** `BSIM_CASES` names a directory whose children hold `state.json` and no
+  positional root is given
+- **THEN** `bsim list` reports those cases
+
+#### Scenario: A workspace outside the app home
+
+- **WHEN** a workspace under the OS home but outside `$DSH_HOME` is used
+- **THEN** the run bundle is created under `<workspace>/runs/` and survives a
+  pack reinstall
+
+#### Scenario: A legacy root stays readable
+
+- **WHEN** `BSIM_CASES` names an old case root and no workspace is given
+- **THEN** `bsim list` still reports those cases
 
 #### Scenario: Pack reinstall
 
 - **WHEN** the pack is removed and reinstalled in the profile
-- **THEN** the configured case root and its cases still exist
+- **THEN** the workspace, the run set, and every run still exist
 
 ### Requirement: Setup confines the first-use workspace to the standalone home
 
@@ -213,8 +241,9 @@ tarball before writing.
 `bsim setup` and `bsim doctor` SHALL resolve the home with DSH's precedence and
 normalization: explicit home, `BSIM_HOME`, `DSH_HOME`, then `~/.dsh`; blank
 environment values are unset; `~` expands; relative values resolve against the
-cwd. Setup SHALL refuse a case root inside the pack, profile, or session state
-before writing.
+cwd. Setup SHALL refuse a workspace inside the pack, the profile tree, the
+session state, the deployment metadata, the workspace documents, or the home
+itself before writing.
 
 #### Scenario: Blank environment
 
@@ -230,56 +259,33 @@ before writing.
 
 #### Scenario: Root inside the profile
 
-- **WHEN** `--data` resolves under `<home>/profiles/<profile>/node_modules`
+- **WHEN** `--workspace` resolves under `<home>/profiles/<profile>/node_modules`
 - **THEN** setup exits non-zero and names the profile/data separation rule; no
   profile, pack install, or setup record is written
 
 #### Scenario: Root inside session state
 
-- **WHEN** `--data` resolves under `<home>/sessions` or `<home>/bizsim`
+- **WHEN** `--workspace` resolves under `<home>/sessions` or `<home>/bizsim`
 - **THEN** setup exits non-zero before writing
-
-### Requirement: Setup defaults the case root outside the DSH home
-
-`bsim setup` SHALL resolve the case root in the order explicit `--data`,
-`BSIM_CASES`, then `<home>/../BizSim/cases`. The default SHALL be outside
-`$DSH_HOME` and outside the pack root. An existing setup record's recorded
-`casesRoot` SHALL win on a rerun unless `--data` or `BSIM_CASES` is given.
-
-#### Scenario: A default setup
-
-- **WHEN** `bsim setup --home /tmp/home --profile bizsim` runs without `--data`
-  and without `BSIM_CASES`
-- **THEN** `setup.json#casesRoot` is `<home>/../BizSim/cases`, not
-  `<home>/cases`, and the directory exists
-
-#### Scenario: An environment root
-
-- **WHEN** `BSIM_CASES=/tmp/cases` and no `--data` is given
-- **THEN** setup records `/tmp/cases` as the case root
-
-#### Scenario: An existing record
-
-- **WHEN** a setup record already names `<home>/cases` and setup runs again
-  without `--data` or `BSIM_CASES`
-- **THEN** the recorded root is kept and no case is moved
 
 ### Requirement: Doctor exposes the deployment data inventory
 
-`bsim doctor --data` SHALL print one row per deployment fact (home, profile,
-setup record, cases root, workspace documents, sessions, installed pack, and
-profile patch) with its path, existence, file mode when it exists, owner, and
-delete instruction. It SHALL NOT write. `--json` SHALL carry the same rows
-under `data`. `doctor` SHALL warn when the case root is inside `$DSH_HOME`.
+`bsim doctor --data` SHALL print one row per deployment fact — home, profile,
+setup record, workspace, run set, legacy cases root, workspace documents,
+sessions, installed pack, profile patch — with its path, existence, file mode
+when it exists, owner, and delete instruction. It SHALL NOT write. `--json`
+SHALL carry the same rows under `data`. It SHALL warn when data lives inside
+`$DSH_HOME`.
 
 #### Scenario: A clean deployment
 
-- **WHEN** setup completed and `bsim doctor --data` runs
-- **THEN** every row names a path and an owner, and the exit code is zero
+- **WHEN** setup completed with a workspace and `bsim doctor --data` runs
+- **THEN** every row names a path and an owner, the workspace and run-set rows
+  are present, and the exit code is zero
 
 #### Scenario: A case root inside the home
 
-- **WHEN** `setup.json#casesRoot` is `<home>/cases`
+- **WHEN** a legacy `setup.json#casesRoot` is `<home>/cases`
 - **THEN** doctor prints `WARN cases-root-in-home` and names the deletion risk
 
 #### Scenario: A missing record
@@ -342,48 +348,102 @@ profile's record.
 - **WHEN** `bsim clean --home <home> --profile bizsim --yes` runs
 - **THEN** the `bizsim` entry is removed and `bizsim-dev` remains
 
-### Requirement: Case-root discovery consults the setup record
-
-`bsim list` and `bsim index` SHALL resolve the case root in the order explicit
-positional root, `BSIM_CASES`, the selected setup record's `casesRoot`, then
-`./runs` with a warning. When more than one profile record exists and no
-explicit or environment root is given, the command SHALL fail and name the
-profiles. It SHALL NOT scan for cases.
-
-#### Scenario: A setup-only shell
-
-- **WHEN** setup recorded `/tmp/cases` and `bsim list` runs without a positional
-  root or `BSIM_CASES`
-- **THEN** it lists `/tmp/cases`
-
-#### Scenario: An explicit root
-
-- **WHEN** a positional root and `BSIM_CASES` disagree
-- **THEN** the positional root wins
-
-#### Scenario: Two profiles
-
-- **WHEN** the registry holds `bizsim` and `bizsim-dev` and no root is given
-- **THEN** the command fails and names both profiles
-
-#### Scenario: No record
-
-- **WHEN** no setup record exists and no root is given
-- **THEN** the command uses `./runs` and prints a warning
-
 ### Requirement: The case archive lives under the case root
 
-The archive SHALL be `<case-root>/.archive/<basename>__<utc>/` with a sidecar
-`<basename>__<utc>.json`. `bsim list` and `bsim index` SHALL keep ignoring dot
-directories, so an archived case is not an active case. The archive SHALL NOT
-be a new case root or a second state store.
+The archive SHALL be `<workspace>/runs/.archive/<basename>__<utc>/` with a
+sidecar `<basename>__<utc>.json`. `bsim list` and `bsim index` SHALL keep
+ignoring dot directories, so an archived case is not an active case. The archive
+SHALL NOT be a new workspace or a second state store.
 
 #### Scenario: List after archive
 
-- **WHEN** a case is archived under the case root
-- **THEN** `bsim list` does not show it and the case root has no new state file
+- **WHEN** a case is archived under the workspace's run set
+- **THEN** `bsim list` does not show it and the run set has no new state file
 
 #### Scenario: Restore target
 
 - **WHEN** the original basename already exists
 - **THEN** restore fails and leaves the archived case in `.archive`
+
+### Requirement: Setup resolves the default workspace
+
+`bsim setup` SHALL resolve a default workspace from `--workspace`, then
+`BSIM_WORKSPACE`, then the selected setup record, and SHALL record it as
+`workspace {path}` on that profile's entry. Without any of the three it SHALL
+record no workspace and create no data directory. It SHALL refuse a path that is
+missing, a file, or inside the pack, the home, or a DSH-owned root.
+
+#### Scenario: An explicit workspace
+
+- **WHEN** `bsim setup --home H --profile bizsim --workspace W` runs and `W` is
+  an existing directory outside the protected roots
+- **THEN** `setup.json#profiles.bizsim.workspace.path` is `W` and no case root is
+  created
+
+#### Scenario: No workspace given
+
+- **WHEN** setup runs with no flag, no `BSIM_WORKSPACE`, and no prior record
+- **THEN** it completes without a `workspace` field and creates no directory
+
+#### Scenario: A refused path
+
+- **WHEN** `--workspace` names a file, a missing path, or a directory inside
+  `$DSH_HOME`
+- **THEN** setup exits non-zero, names the path and the rule, and writes no
+  record change
+
+### Requirement: Run-set discovery resolves a workspace
+
+`bsim list`, `bsim index`, and `bsim doctor` SHALL resolve one target in the
+order explicit path, `BSIM_WORKSPACE`, the selected setup record's `workspace`,
+then the nearest ancestor directory whose `runs/` qualifies as a run set, and
+SHALL fail with the three actionable commands when none resolves. More than one
+profile record with no explicit target SHALL fail and name the profiles.
+
+#### Scenario: An explicit workspace
+
+- **WHEN** `bsim list --workspace W` runs and `W/runs` is a run set
+- **THEN** it lists the runs under `W/runs`
+
+#### Scenario: An explicit run set
+
+- **WHEN** `bsim list /tmp/cases` names a directory whose children hold
+  `state.json`
+- **THEN** it lists those runs, so a legacy root stays readable
+
+#### Scenario: From inside a run
+
+- **WHEN** `bsim list` runs in `<ws>/runs/case-x/basis` with no flag or env
+- **THEN** the resolved workspace is `<ws>` and the lists are its runs
+
+#### Scenario: Nothing resolves
+
+- **WHEN** no explicit path, environment value, record, or qualifying ancestor
+  exists
+- **THEN** the command exits non-zero and prints `--workspace`,
+  `BSIM_WORKSPACE`, and `bsim setup --workspace` as the next steps
+
+### Requirement: bsim start resolves a workspace and launches the profile
+
+`bsim start` SHALL resolve the workspace from `--workspace`, then
+`BSIM_WORKSPACE`, then the selected setup record, and SHALL exec the native
+`dsh --profile <p> --port <n>` with `BSIM_WORKSPACE` set when a workspace
+resolved. Without a workspace it SHALL still launch and leave the choice to the
+page. It SHALL forward termination signals, propagate the child's exit status,
+and SHALL NOT create a profile, choose a port, or write a run.
+
+#### Scenario: A planned launch
+
+- **WHEN** `bsim start --workspace W --port 3210 --dry-run` runs
+- **THEN** it prints the resolved workspace, profile, port, and the exact argv,
+  and executes nothing
+
+#### Scenario: No workspace
+
+- **WHEN** no workspace resolves from flag, environment, record, or ancestor
+- **THEN** the launch still plans the profile and omits `BSIM_WORKSPACE`
+
+#### Scenario: An invalid port
+
+- **WHEN** `--port` is not a TCP port
+- **THEN** the command exits non-zero before spawning

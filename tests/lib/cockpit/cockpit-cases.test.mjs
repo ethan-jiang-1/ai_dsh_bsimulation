@@ -45,7 +45,7 @@ function fileHashes(dir) {
 function caseHandler() {
   const routes = new Map();
   registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
-  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new']);
+  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new', '/bizsim/session/enter']);
   return routes.get('/bizsim/cases');
 }
 

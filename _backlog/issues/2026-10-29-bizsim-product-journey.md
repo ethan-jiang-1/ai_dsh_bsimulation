@@ -16,6 +16,14 @@
 > 只差真人那一遍——按 research §11.2.1 的脚本，看 `runtime/e2e/new-1280-after.png` 与真实 GUI，
 > 记录三人原话，再置 `已结` 归档。代理判断不替代真人。
 
+> 状态（2026-11-01）：入口与首屏正被「workspace 即产品边界」程序改写
+> （[research](../research/2026-11-01-workspace-as-product/README.md) ·
+> [落地计划](../research/2026-11-01-workspace-as-product/landing-plan.md) P4/P5）：新建流程从「问题 + BP」前移为
+> 「选/确认项目目录 → 在该目录建 run」。因此**本卡 L4 真人走查的基线随之更新**：P5 之前不按旧基线跑真人那一遍
+> （会验证一个即将被替换的流程），本卡保持 `需要人`。新首屏必须保留 D88 的三行任务陈述与缺项提示，
+> 这一条已写进 `workspace-entry` 的验收。本卡**不被吸收**进 workspace 程序：它拥有产品定义与 H0/H1/H2 语义，
+> workspace 程序只改入口载体与验收基线；两边是支撑关系，不是替代关系。
+
 ## 问题与期望结果
 
 这张主 issue 统一已有三类产品研究问题：
@@ -177,3 +185,4 @@ BizSim 应统一定位为：
 - change: `case-entry-integrity` (archived 2026-10-30 as `2026-10-30-case-entry-integrity`; owned by `2026-10-29-new-simulation-entry`, protected approval D83)
 - change: `bizsim-question-checkpoints` (archived 2026-10-30)
 - change: `bizsim-candidate-pev` (archived 2026-10-30)
+- issue: `2026-11-01-workspace-placement` / `2026-11-01-workspace-session` / `2026-11-01-workspace-launch`（入口与交付面的载体；本卡 L4 基线由它们改写，见落地计划 P4/P5）

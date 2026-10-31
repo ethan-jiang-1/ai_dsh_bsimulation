@@ -26,6 +26,6 @@ normal work; if it cannot be observed, it is not a trigger.
 | T-019 | Make Windows a supported release surface | A Windows user needs install/export/archive, or the optional windows canary failure blocks a release | fix the `bsim init` `RUN.md` copy on Windows, rerun `release:windows-canary`, and make the job blocking | active |
 | T-020 | Record the composition a case ran under (preset id + profile patch fingerprint) | A case is shown to behave differently under two profiles, or a user asks why a case changed after a profile edit | open a composition-identity change; add a non-gating `linked_profile` audit field; never fold profile config into `behaviorDigest` | active |
 | T-021 | Open a first-class user skill root for house methods | A user edits the same case method snapshot across two cases, or asks how to reuse a house method | open a change adding `customSkillDirs` plus a visible identity note; do not enable project/user default roots | active |
-
+| T-022 | Remove the deprecated legacy root flags | `--data`/`BSIM_CASES` still appear in a user's or CI script after 0.2.x ships, or the 0.3.0 line is cut | open a small change deleting both and the legacy-resolver branch; keep `adopt` | active |
 At change archive and phase closeout, scan this table; if a trigger fired,
 create an issue rather than silently expanding scope.

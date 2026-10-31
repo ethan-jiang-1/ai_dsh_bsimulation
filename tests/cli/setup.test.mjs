@@ -310,11 +310,11 @@ test('doctor rejects corrupt or incomplete setup.json with a named error', () =>
 
   const missing = { ...valid, profiles: { ...valid.profiles } };
   missing.profiles.bizsim = { ...missing.profiles.bizsim };
-  delete missing.profiles.bizsim.casesRoot;
+  delete missing.profiles.bizsim.workspaceDocuments;
   fs.writeFileSync(file, `${JSON.stringify(missing)}\n`);
   const incomplete = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
   assert.equal(incomplete.status, 2);
-  assert.match(incomplete.stderr, /casesRoot/);
+  assert.match(incomplete.stderr, /workspaceDocuments/);
 
   const badPort = { ...valid, profiles: { ...valid.profiles, bizsim: { ...valid.profiles.bizsim, port: 'abc' } } };
   fs.writeFileSync(file, `${JSON.stringify(badPort)}\n`);
@@ -352,4 +352,33 @@ test('setup and doctor reject an invalid profile name before touching DSH', () =
   const doctor = bsim(['doctor', '--profile', '../escape', '--home', home, '--dsh', dsh, '--no-port']);
   assert.equal(doctor.status, 2);
   assert.match(doctor.stderr, /invalid profile name/);
+});
+
+test('setup records a workspace and creates no data root', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-wssetup-'));
+  test.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const home = path.join(base, 'home');
+  const workspace = path.join(base, 'project');
+  fs.mkdirSync(workspace);
+  const dsh = fakeDsh(base);
+  const result = bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh, '--json']);
+  assert.equal(result.status, 0, result.stderr);
+  const record = readRecord(home);
+  assert.equal(record.workspace.path, fs.realpathSync(workspace));
+  assert.equal(record.casesRoot, undefined);
+  assert.equal(fs.existsSync(path.join(base, 'BizSim', 'cases')), false);
+});
+
+test('setup --create makes a missing workspace and refuses without it', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-create-'));
+  test.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const dsh = fakeDsh(base);
+  const home = path.join(base, 'home');
+  const missing = path.join(base, 'fresh');
+  const refused = bsim(['setup', '--home', home, '--workspace', missing, '--dsh', dsh]);
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stderr, /does not exist/);
+  const created = bsim(['setup', '--home', home, '--workspace', missing, '--create', '--dsh', dsh, '--json']);
+  assert.equal(created.status, 0, created.stderr);
+  assert.equal(readRecord(home).workspace.path, fs.realpathSync(missing));
 });

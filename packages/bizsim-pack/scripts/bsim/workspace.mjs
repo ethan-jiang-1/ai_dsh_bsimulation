@@ -1,0 +1,97 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { canonicalPath, insidePath } from '../../src/lib/paths.mjs';
+
+/** A run set is `<something>/runs`-shaped content: a marker or a real run child. */
+export function qualifiesAsRunSet(dir) {
+  try {
+    if (!fs.statSync(dir).isDirectory()) return false;
+  } catch {
+    return false;
+  }
+  if (fs.existsSync(path.join(dir, '.bizsim.json'))) return true;
+  try {
+    return fs.readdirSync(dir, { withFileTypes: true })
+      .some((entry) => entry.isDirectory() && fs.existsSync(path.join(dir, entry.name, 'state.json')));
+  } catch {
+    return false;
+  }
+}
+
+/** A workspace is a directory whose `runs/` qualifies. */
+export function qualifiesAsWorkspace(dir) {
+  return qualifiesAsRunSet(path.join(dir, 'runs'));
+}
+
+function requireDirectory(value, label) {
+  const resolved = canonicalPath(value);
+  let stat = null;
+  try {
+    stat = fs.statSync(resolved);
+  } catch {
+    throw new Error(`${label} ${value} does not exist; create it first or pass an existing directory`);
+  }
+  if (!stat.isDirectory()) throw new Error(`${label} ${value} is not a directory`);
+  return resolved;
+}
+
+/**
+ * One classifier for every read path. Explicit input wins, then the env value,
+ * then the recorded workspace, then the nearest qualifying ancestor. Returns
+ * { kind, workspace, runSet, source } or throws with actionable commands.
+ */
+export function resolveTarget({
+  explicit = null,
+  env = process.env.BSIM_WORKSPACE ?? null,
+  record = null,
+  cwd = process.cwd(),
+} = {}) {
+  const candidates = [];
+  if (typeof explicit === 'string' && explicit.trim() !== '') candidates.push([explicit, 'argument']);
+  else if (typeof env === 'string' && env.trim() !== '') candidates.push([env, 'env']);
+  else if (typeof record === 'string' && record.trim() !== '') candidates.push([record, 'setup']);
+
+  for (const [value, source] of candidates) {
+    const resolved = requireDirectory(value, 'target');
+    if (fs.existsSync(path.join(resolved, 'state.json'))) {
+      return { kind: 'run', run: resolved, runSet: path.dirname(resolved), source };
+    }
+    if (qualifiesAsRunSet(resolved)) return { kind: 'runSet', runSet: resolved, source };
+    return { kind: 'workspace', workspace: resolved, runSet: path.join(resolved, 'runs'), source };
+  }
+
+  let dir = canonicalPath(cwd);
+  for (;;) {
+    if (qualifiesAsWorkspace(dir)) {
+      return { kind: 'workspace', workspace: dir, runSet: path.join(dir, 'runs'), source: 'ancestor' };
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  throw new Error('no workspace resolved; pass --workspace <dir>, set BSIM_WORKSPACE, or run bsim setup --workspace <dir>');
+}
+
+/** Refuse a workspace inside the pack, the home, or a DSH-owned root. */
+export function assertWorkspace(dir, { packRoot, home } = {}) {
+  const target = requireDirectory(dir, 'workspace');
+  if (packRoot && insidePath(packRoot, target)) {
+    throw new Error(`workspace ${target} is inside the pack (${packRoot}); choose a project directory outside it`);
+  }
+  if (home) {
+    if (insidePath(home, target)) {
+      throw new Error(`workspace ${target} is inside the DSH home (${home}); choose a project directory outside it`);
+    }
+    for (const [label, guarded] of [
+      ['profiles tree', path.join(home, 'profiles')],
+      ['session state', path.join(home, 'sessions')],
+      ['deployment metadata', path.join(home, 'bizsim')],
+      ['workspace documents', path.join(home, 'workspace-documents')],
+    ]) {
+      if (insidePath(guarded, target)) {
+        throw new Error(`workspace ${target} is inside the ${label} (${guarded}); choose a project directory outside it`);
+      }
+    }
+  }
+  return target;
+}

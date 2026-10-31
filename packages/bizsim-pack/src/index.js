@@ -10,6 +10,7 @@ import { shellEgressDecision, webEgressDecision } from './hitl/egress.mjs';
 import { registerCockpitRoutes } from './cockpit/routes.mjs';
 import { installPresentReceipts } from './host/receipts.mjs';
 import { installSessionLink } from './host/session-link.mjs';
+import { resolveRunForSession } from './host/workspace.mjs';
 
 
 /**
@@ -33,6 +34,14 @@ export function sessionDirectoryOf(ctx, agent) {
       if (typeof directory === 'string' && directory.trim() !== '') return directory;
     } catch {
       // Fall through to the header; a broken optional service must not break a turn.
+    }
+  }
+  if (session) {
+    try {
+      const resolved = resolveRunForSession(session, { workingDirectory: service });
+      if (typeof resolved.run === 'string') return resolved.run;
+    } catch {
+      /* fall through to the legacy header value */
     }
   }
   return typeof session?.header?.cwd === 'string' ? session.header.cwd : null;

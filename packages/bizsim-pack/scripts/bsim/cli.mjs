@@ -15,9 +15,11 @@ import { acceptPack } from './commands/compat.mjs';
 import { exportCaseCommand, importCaseCommand } from './commands/export.mjs';
 import { archive, purge, restore } from './commands/archive.mjs';
 import { migrateCase } from './commands/migrate.mjs';
+import { adopt } from './commands/adopt.mjs';
+import { start } from './commands/start.mjs';
 import { pack } from './commands/pack.mjs';
 
-const COMMANDS = { init, setup, doctor, clean, status, digest, list, index, calc, check, brief, pack, advance, decide, block, rerun, research, session, feedback, trace, publish, 'accept-pack': acceptPack, 'migrate-case': migrateCase, export: exportCaseCommand, import: importCaseCommand, archive, restore, purge };
+const COMMANDS = { init, setup, doctor, clean, status, digest, list, index, calc, check, brief, pack, advance, decide, block, rerun, research, session, feedback, trace, publish, 'accept-pack': acceptPack, 'migrate-case': migrateCase, export: exportCaseCommand, import: importCaseCommand, archive, restore, purge, adopt, start };
 
 const HELP = `bsim — BizSim run CLI
 

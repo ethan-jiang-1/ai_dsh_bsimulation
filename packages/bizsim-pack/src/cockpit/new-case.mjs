@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { initRun } from '../lib/init.mjs';
+import { assertWorkspace } from '../../scripts/bsim/workspace.mjs';
 import { readSetup } from '../../scripts/bsim/env.mjs';
 
 /** A manager-supplied BP stays small enough to read and quote. */
@@ -51,7 +52,7 @@ export function resolveCaseRoot(env = process.env) {
  * Host-only: the client never writes the case. On any failure the partially
  * created directory and the temporary BP are removed.
  */
-export function createCase({ question, slug, bpText, runType = 'decision_review' } = {}, deps = {}) {
+export function createCase({ question, slug, bpText, runType = 'decision_review', workspace = null } = {}, deps = {}) {
   const initRunFn = deps.initRun ?? initRun;
   if (typeof question !== 'string' || question.trim() === '') {
     throw new Error('missing decision question');
@@ -69,8 +70,19 @@ export function createCase({ question, slug, bpText, runType = 'decision_review'
   if (!SLUG_PATTERN.test(finalSlug)) {
     throw new Error('slug must match [a-z0-9][a-z0-9-]{0,40}');
   }
-  const root = resolveCaseRoot();
-  if (!root) throw new Error('no case root configured; run bsim setup first (or set BSIM_CASES)');
+  let root;
+  if (workspace !== null && workspace !== undefined) {
+    if (typeof workspace !== 'string' || workspace.trim() === '') throw new Error('workspace must be a directory path');
+    const rawHome = (process.env.BSIM_HOME || process.env.DSH_HOME || '').trim();
+    const resolved = assertWorkspace(path.resolve(workspace), { home: rawHome === '' ? undefined : path.resolve(rawHome) });
+    root = path.join(resolved, 'runs');
+    fs.mkdirSync(root, { recursive: true, mode: 0o700 });
+    const gitignore = path.join(root, '.gitignore');
+    if (!fs.existsSync(gitignore)) fs.writeFileSync(gitignore, '*\n', { encoding: 'utf8', mode: 0o600 });
+  } else {
+    root = resolveCaseRoot();
+  }
+  if (!root) throw new Error('no workspace configured; pass workspace, run bsim setup --workspace first, or set BSIM_CASES');
   fs.mkdirSync(root, { recursive: true });
   const runDir = path.join(root, `case-${finalSlug}`);
 

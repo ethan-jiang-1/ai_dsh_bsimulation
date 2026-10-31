@@ -1,0 +1,55 @@
+import { spawn } from 'node:child_process';
+import path from 'node:path';
+import { allowFlags } from '../args.mjs';
+import { DEFAULT_PORT, DEFAULT_PROFILE, dshInvocation, readSetup, resolveHome } from '../env.mjs';
+import { resolveTarget } from '../workspace.mjs';
+
+export const start = {
+  usage: 'bsim start [--workspace <dir>] [--profile <name>] [--port <n>] [--dsh <path>] [--dry-run]',
+  run({ flags }) {
+    allowFlags(flags, ['workspace', 'profile', 'port', 'dsh', 'dry-run']);
+    const profile = typeof flags.profile === 'string' && flags.profile.trim() !== '' ? flags.profile : DEFAULT_PROFILE;
+    const port = flags.port === undefined ? DEFAULT_PORT : Number(flags.port);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('--port must be a TCP port');
+    const home = resolveHome({});
+    let workspace = null;
+    try {
+      workspace = resolveTarget({
+        explicit: typeof flags.workspace === 'string' ? flags.workspace : null,
+        env: process.env.BSIM_WORKSPACE ?? null,
+        record: (() => {
+          try {
+            return readSetup(home, profile)?.workspace?.path ?? null;
+          } catch {
+            return null;
+          }
+        })(),
+      }).workspace ?? null;
+    } catch {
+      workspace = null;
+    }
+    const invocation = dshInvocation(flags);
+    const args = [...invocation.args, '--profile', profile, '--port', String(port), '--no-open'];
+    const env = { ...process.env, ...(workspace ? { BSIM_WORKSPACE: workspace } : {}) };
+    if (flags['dry-run'] === true) {
+      process.stdout.write(`${JSON.stringify({ file: invocation.file, args, workspace, profile, port }, null, 2)}\n`);
+      return 0;
+    }
+    const child = spawn(invocation.file, args, { stdio: 'inherit', env });
+    for (const signal of ['SIGINT', 'SIGTERM']) {
+      process.on(signal, () => {
+        try {
+          child.kill(signal);
+        } catch {
+          /* the child may have exited already */
+        }
+      });
+    }
+    child.on('exit', (code, signal) => {
+      process.exitCode = signal ? 128 : (code ?? 0);
+    });
+    return new Promise((resolve) => {
+      child.on('close', (code, signal) => resolve(signal ? 128 : (code ?? 0)));
+    });
+  },
+};

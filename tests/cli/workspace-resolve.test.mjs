@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { qualifiesAsRunSet, qualifiesAsWorkspace, resolveTarget, assertWorkspace } from '../../packages/bizsim-pack/scripts/bsim/workspace.mjs';
+
+function tmp() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-ws-'));
+  test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+function makeRunSet(dir, names = ['case-a']) {
+  fs.mkdirSync(dir, { recursive: true });
+  for (const name of names) {
+    fs.mkdirSync(path.join(dir, name), { recursive: true });
+    fs.writeFileSync(path.join(dir, name, 'state.json'), '{"run_id":"x"}');
+  }
+}
+
+test('a run set needs a marker or a run child', () => {
+  const base = tmp();
+  const empty = path.join(base, 'empty');
+  fs.mkdirSync(empty);
+  assert.equal(qualifiesAsRunSet(empty), false);
+  fs.writeFileSync(path.join(empty, '.bizsim.json'), '{}');
+  assert.equal(qualifiesAsRunSet(empty), true);
+  const real = path.join(base, 'real');
+  makeRunSet(real);
+  assert.equal(qualifiesAsRunSet(real), true);
+  assert.equal(qualifiesAsRunSet(path.join(base, 'missing')), false);
+});
+
+test('a workspace is a directory whose runs/ qualifies', () => {
+  const ws = tmp();
+  assert.equal(qualifiesAsWorkspace(ws), false);
+  makeRunSet(path.join(ws, 'runs'));
+  assert.equal(qualifiesAsWorkspace(ws), true);
+});
+
+test('explicit workspace, run set and run all classify', () => {
+  const ws = tmp();
+  makeRunSet(path.join(ws, 'runs'));
+  assert.equal(resolveTarget({ explicit: ws }).kind, 'workspace');
+  assert.equal(resolveTarget({ explicit: path.join(ws, 'runs') }).kind, 'runSet');
+  assert.equal(resolveTarget({ explicit: path.join(ws, 'runs', 'case-a') }).kind, 'run');
+});
+
+test('env and record are consulted before the ancestor walk', () => {
+  const ws = tmp();
+  makeRunSet(path.join(ws, 'runs'));
+  assert.equal(resolveTarget({ env: ws, cwd: os.tmpdir() }).source, 'env');
+  assert.equal(resolveTarget({ record: ws, cwd: os.tmpdir() }).source, 'setup');
+});
+
+test('the nearest qualifying ancestor wins from inside a run', () => {
+  const outer = tmp();
+  makeRunSet(path.join(outer, 'runs'));
+  const inner = path.join(outer, 'runs', 'case-a', 'basis');
+  fs.mkdirSync(inner, { recursive: true });
+  const resolved = resolveTarget({ cwd: inner });
+  assert.equal(resolved.kind, 'workspace');
+  assert.equal(fs.realpathSync(resolved.workspace), fs.realpathSync(outer));
+});
+
+test('nothing resolving names the three commands', () => {
+  const empty = tmp();
+  assert.throws(() => resolveTarget({ cwd: empty }), /--workspace.*BSIM_WORKSPACE.*bsim setup --workspace/s);
+});
+
+test('a missing or non-directory explicit target fails', () => {
+  const base = tmp();
+  const file = path.join(base, 'file.txt');
+  fs.writeFileSync(file, 'x');
+  assert.throws(() => resolveTarget({ explicit: path.join(base, 'nope') }), /does not exist/);
+  assert.throws(() => resolveTarget({ explicit: file }), /not a directory/);
+});
+
+test('protected roots are refused', () => {
+  const home = tmp();
+  const ws = path.join(home, 'project');
+  fs.mkdirSync(ws);
+  assert.throws(() => assertWorkspace(ws, { home }), /inside the DSH home/);
+  const outside = tmp();
+  fs.mkdirSync(path.join(outside, 'project'));
+  assert.equal(assertWorkspace(path.join(outside, 'project'), { home }), fs.realpathSync(path.join(outside, 'project')));
+});

@@ -133,6 +133,11 @@ is out of scope; `history/` and `logs/` stay user-controlled.
 
 ## Default placement
 
+New deployments record a **workspace** (`setup.json#workspace.path`) instead
+of a case root; runs live under `<workspace>/runs/`. A legacy `casesRoot` stays
+readable and moves only through `bsim adopt`. See
+[workspace-placement](../../openspec/changes/archive/2026-11-01-workspace-placement/proposal.md).
+
 `bsim setup` resolves the case root as `--data`, then `BSIM_CASES`, then the
 existing profile record, then a sibling of the home: `<home>/../BizSim/cases`.
 For the default `~/.dsh` this is `~/BizSim/cases`, outside the disposable app

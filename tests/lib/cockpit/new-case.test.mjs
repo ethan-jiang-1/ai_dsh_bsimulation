@@ -81,7 +81,7 @@ test('createCase refuses a missing root, bad slug, and oversized BP', () => with
   process.env.BSIM_HOME = emptyHome;
   try {
     assert.equal(resolveCaseRoot(), null);
-    assert.throws(() => createCase({ question: 'Q?', slug: 'gamma', bpText: BP }), /no case root/);
+    assert.throws(() => createCase({ question: 'Q?', slug: 'gamma', bpText: BP }), /no workspace configured/);
   } finally {
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[key];
@@ -202,4 +202,28 @@ test('the new-case route reports the case as pending session link', async () => 
   const payload = JSON.parse(sink.out);
   assert.equal(payload.session, 'pending');
   assert.ok(fs.existsSync(path.join(payload.casePath, 'state.json')));
+});
+
+test('createCase writes under a named workspace and refuses one inside the home', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-newcase-ws-'));
+  test.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const workspace = path.join(base, 'project');
+  fs.mkdirSync(workspace);
+  const created = createCase({ question: 'Q?', slug: 'ws-one', bpText: BP, workspace });
+  assert.equal(path.dirname(path.dirname(created.casePath)), fs.realpathSync(workspace));
+  assert.ok(fs.existsSync(path.join(workspace, 'runs', '.gitignore')));
+  const home = path.join(base, 'home');
+  const inside = path.join(home, 'project');
+  fs.mkdirSync(inside, { recursive: true });
+  const previous = { BSIM_HOME: process.env.BSIM_HOME, DSH_HOME: process.env.DSH_HOME };
+  process.env.BSIM_HOME = home;
+  delete process.env.DSH_HOME;
+  try {
+    assert.throws(() => createCase({ question: 'Q?', slug: 'ws-two', bpText: BP, workspace: inside }), /inside the DSH home/);
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 });

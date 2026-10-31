@@ -10,7 +10,7 @@ behavior, then register it here and in `docs/spec-trace.md`.
 | `gates/` | `gates`, `artifact-gates`, `brief`, `candidate-plan`, `did-settlement`, `frame-binding`, `iteration-binding`, `agent-pack`, `publish`, `present-receipt`, `scenario`, `sources` | run gates and artifact contracts |
 | `evidence/` | `trace`, `trace-run`, `session-log`, `session-adapter`, `replay`, `research`, `egress` | trace, log adapter, replay, research |
 | `case/` | `pack-id`, `compat`, `portability`, `case-tar`, `case-archive`, `case-export` | identity, portability, archive/export |
-| `host/` | `host-apply`, `host-directory`, `host-publish`, `host-receipt`, `host-session-link` | host-half wiring |
+| `host/` | `host-apply`, `host-directory`, `host-publish`, `host-receipt`, `host-session-link`, `host-workspace` | host-half wiring |
 | `cockpit/` | `cockpit`, `cockpit-cases`, `cockpit-process`, `new-case` | projection, documents, new-case entry |
 | `core/` | `md`, `permissions`, `isolation`, `calc`, `run-record`, `env`, `bp-source`, `pack` | shared helpers, safety, one-page pack |
 

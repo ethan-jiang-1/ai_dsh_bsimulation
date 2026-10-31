@@ -1,6 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { attachSession } from '../lib/trace.mjs';
+import { resolveRunForSession } from './workspace.mjs';
 
 function sessionIdOf(session) {
   return session?.header?.id ?? session?.id ?? null;
@@ -20,6 +21,15 @@ function effectiveCwd(ctx, session) {
     /* a broken optional service must not break the session event */
   }
   return typeof session?.header?.cwd === 'string' ? session.header.cwd : null;
+}
+
+function workingDirectoryOf(ctx) {
+  try {
+    const service = typeof ctx?.get === 'function' ? ctx.get('workingDirectory') : null;
+    return service && typeof service.get === 'function' ? service : null;
+  } catch {
+    return null;
+  }
 }
 
 function caseDirForWorkspace(cwd) {
@@ -57,7 +67,7 @@ export function installSessionLink(ctx) {
     try {
       const sessionId = sessionIdOf(session);
       if (!sessionId || settled.has(sessionId)) return;
-      const caseDir = caseDirForWorkspace(effectiveCwd(ctx, session));
+      const caseDir = resolveRunForSession(session, { workingDirectory: workingDirectoryOf(ctx) }).run ?? null;
       if (!caseDir) {
         // Not a case workspace: nothing to link, and no later retry is useful.
         if (remember) settled.add(sessionId);

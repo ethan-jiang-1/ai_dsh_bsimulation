@@ -59,6 +59,7 @@ research/
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-11-01-workspace-as-product/](2026-11-01-workspace-as-product/README.md) · Workspace 即产品边界 | 独立 profile 启动后，产物如何落在用户的 workspace 内；目录、解析、绑定、归属与迁移 | [workspace-placement](../_archive/issues/2026-11-01-workspace-placement.md)、[workspace-session](../issues/2026-11-01-workspace-session.md)、[workspace-launch](../_archive/issues/2026-11-01-workspace-launch.md) | 8 份 |
 | [2026-10-29-bizsim-product-journey/](2026-10-29-bizsim-product-journey/README.md) · BizSim 产品定义、输入准入与决策旅程 | 核心用户任务、输入准入、从新建到 FINAL 的旅程 | [product-journey](../issues/2026-10-29-bizsim-product-journey.md)、[executive-ux](../_archive/issues/2026-10-28-executive-ux.md)、[new-simulation-entry](../_archive/issues/2026-10-29-new-simulation-entry.md) | 9 份 + `*.svg` |
 
 归档题名见 [_archive/research/README.md](../_archive/research/README.md)；本页只列活跃题名，不重复逐文件清单。

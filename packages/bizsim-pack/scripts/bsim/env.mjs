@@ -83,8 +83,15 @@ export function readJson(file) {
 function validateSetupRecord(home, value, file) {
   const invalid = (detail) => new Error(`invalid setup.json at ${file}: ${detail}`);
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid('expected an object');
-  for (const key of ['home', 'profile', 'casesRoot', 'workspaceDocuments', 'binDir', 'installSpec']) {
+  for (const key of ['home', 'profile', 'workspaceDocuments', 'binDir', 'installSpec']) {
     if (typeof value[key] !== 'string' || value[key].trim() === '') throw invalid(`missing ${key}`);
+  }
+  if (value.casesRoot !== undefined && (typeof value.casesRoot !== 'string' || value.casesRoot.trim() === '')) {
+    throw invalid('casesRoot must be a non-empty string when present');
+  }
+  if (value.workspace !== undefined) {
+    if (!value.workspace || typeof value.workspace !== 'object' || Array.isArray(value.workspace)) throw invalid('workspace must be an object');
+    if (typeof value.workspace.path !== 'string' || value.workspace.path.trim() === '') throw invalid('workspace.path must be a non-empty string');
   }
   if (!Number.isInteger(value.port) || value.port < 1 || value.port > 65535) {
     throw invalid('port must be an integer between 1 and 65535');
