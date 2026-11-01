@@ -24,6 +24,19 @@
 > 这一条已写进 `workspace-entry` 的验收。本卡**不被吸收**进 workspace 程序：它拥有产品定义与 H0/H1/H2 语义，
 > workspace 程序只改入口载体与验收基线；两边是支撑关系，不是替代关系。
 
+> 状态（2026-11-01，workspace 程序收口后）：入口与首屏的改写**已经落地并归档**——
+> `workspace-placement` / `workspace-creation` / `workspace-lifecycle` /
+> `workspace-session` / `workspace-entry` / `workspace-launch` 六个 change 全部
+> archived，三张子卡（placement / session / launch）均已结。因此上面那条
+> 「P5 之前不按旧基线跑」的闸门**已经到期**：L4 真人走查的基线现在是终态，可以直接跑。
+>
+> 与旧基线的唯一差别在第一步：**先在页面里选/确认项目目录（或在 `bsim setup` 时用
+> `--workspace` 指定），再新建评审**；之后仍是「问题 + BP + 类型 → H0/H1/H2 →
+> FINAL/present/publish」。D88 的三行任务陈述仍在同一屏（`cockpit-first-screen` 5 项守住）。
+>
+> 本卡仍置 `需要人`，原因只有一个：**真人那一遍还没跑**。可核验的机器部分已全绿
+> （`pnpm verify` 13 gates、`pnpm test` 794 pass、13/13 spec strict），代理证据不替代真人。
+
 ## 问题与期望结果
 
 这张主 issue 统一已有三类产品研究问题：
@@ -185,4 +198,5 @@ BizSim 应统一定位为：
 - change: `case-entry-integrity` (archived 2026-10-30 as `2026-10-30-case-entry-integrity`; owned by `2026-10-29-new-simulation-entry`, protected approval D83)
 - change: `bizsim-question-checkpoints` (archived 2026-10-30)
 - change: `bizsim-candidate-pev` (archived 2026-10-30)
-- issue: `2026-11-01-workspace-placement` / `2026-11-01-workspace-session` / `2026-11-01-workspace-launch`（入口与交付面的载体；本卡 L4 基线由它们改写，见落地计划 P4/P5）
+- issue: `2026-11-01-workspace-placement` / `2026-11-01-workspace-session` / `2026-11-01-workspace-launch`（入口与交付面的载体；三张卡均已结）
+- change: `workspace-placement`、`workspace-creation`、`workspace-lifecycle`、`workspace-session`、`workspace-entry`、`workspace-launch`（2026-11-01 archived；本卡 L4 的新基线由这六个 change 交付）

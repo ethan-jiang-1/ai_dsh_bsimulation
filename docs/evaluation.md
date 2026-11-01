@@ -139,6 +139,31 @@ trace gate PASSed after `turn/end`. The case is local under
 `runs/l4-lead-20261028`; the evidence note records the boundary and commands:
 [2026-10-28 L4 clean single-session observation](../_backlog/_archive/research/2026-10-28-l4-clean-single-session/2026-10-28-l4-clean-single-session.md).
 
+## L4 walkthrough on the workspace entry (2026-11-01 baseline)
+
+The entry moved: a review now starts from the user's project folder instead of a
+pathless form. The human walkthrough for
+[the journey card](../_backlog/issues/2026-10-29-bizsim-product-journey.md) runs
+on this baseline:
+
+1. **Choose the project.** Open the BizSim tab with no registered workspace; the
+   Cases home offers `选择项目目录`. Pick an existing project folder. Canceling
+   must write nothing (no workspace, no session, no file).
+2. **Start the review from that workspace.** The new-simulation screen must still
+   state, before any field, what BizSim evaluates, what it needs, what it
+   delivers, and who decides; a blocked submit must name the missing input.
+3. **Drive one run to delivery.** Question + BP + type → H0/H1/H2 → `FINAL.md` →
+   `present` → `publish`, with the artifacts landing under
+   `<workspace>/runs/case-<slug>/`.
+
+Record: the three spoken answers within 30 seconds (item 1 of the journey card),
+the screenshots or logs for each step, and any deviation. Operator evidence and
+human evidence are labeled separately; an agent walkthrough never substitutes for
+the human one. The delivery boundary (what the run may touch) is in
+[80-case-data](design/80-case-data.md); the binding behind step 2 is described in
+the [landing plan](../_backlog/research/2026-11-01-workspace-as-product/landing-plan.md).
+
+
 ## See also
 
 - The change-and-verify loop: [60-dev-loop](guides/60-dev-loop.md)
