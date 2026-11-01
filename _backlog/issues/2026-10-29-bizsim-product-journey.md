@@ -157,11 +157,23 @@ BizSim 应统一定位为：
 
 ## 下一步
 
-1. 生成并审阅三项 OpenSpec planning artifacts：`bizsim-question-checkpoints`、`case-entry-integrity`、`bizsim-candidate-pev`；它们均按 issue owner 生成，不能用一个通用 protocol proposal 覆盖入口缺陷。
-2. 依赖顺序：先 apply `bizsim-question-checkpoints` 定义 question/H0/Basis/H1/H2 row contract；再 apply `case-entry-integrity` 验证入口 payload/竞态/session handoff；最后 apply `bizsim-candidate-pev` 落地完整 set、retry 状态与 gates。
-3. 每条变更 test-first，更新其 `docs/spec-trace.md` rows，独立跑 focused behavior tests、`pnpm verify`、`pnpm test`、`pnpm openspec:check`。
-4. 每条变更按 test-first 完成、跑 `pnpm verify`/`pnpm test`/`pnpm openspec:check`；若 README/landing 的拒绝行为或首屏选择存在未明确边界，先限制到已批准 P14 matrix，不发明额外 policy。
-5. 提案合并后再做真人 BP + H0/H1/H2 + Brief/Process/FINAL/present/publish live walkthrough；未执行的 UI/真人证据保持明确未完成。
+1. **变更集已闭合：剩余 0 个 change。** 本卡拥有的 `bizsim-question-checkpoints`、`bizsim-candidate-pev` 已归档；入口与交付面由 workspace 程序的六个 change 交付（三张子卡均已结）。`pnpm verify` 13 gates、`pnpm test` 794 pass、13/13 spec strict 全绿。**没有新的 OpenSpec change 要为本卡开启——剩下的是验收，不是实现。**
+2. **真人 L4（唯一未完成项）**：按 [docs/evaluation.md](../../docs/evaluation.md) 的「L4 walkthrough on the workspace entry」三步走——选/确认项目目录（取消必须零写入）→ 新建评审（D88 三行陈述仍在）→ 驱动到 FINAL/present/publish。30 秒三问、每步证据、operator 与 human 分开标注。
+3. **填下面的验收记录**，然后置 `已结` 并用 `pnpm backlog:move <id> --status 已结 --archive` 归档。
+4. 若走查暴露实现缺陷：**另开 bug 卡**（缺陷有独立泳道），不在本卡里顺手改代码；若暴露的是产品判断变化，先改 `docs/decisions.md` 再开 change。
+
+## 验收记录（真人走查后填写）
+
+| 项 | 值 |
+|---|---|
+| 日期 | — |
+| 参与者（三人姓名） | — |
+| 30 秒三问：评审什么 / 需要什么 / 交付什么与谁拍板 | — |
+| 入口三步：选目录成立 / 取消零写入 / D88 陈述在首屏 | — |
+| H0 / H1 / H2 三张决策卡 | — |
+| FINAL / present / publish | — |
+| 证据路径（截图、session、case 目录） | — |
+| 偏差与结论 | — |
 
 ## 明确不做
 
