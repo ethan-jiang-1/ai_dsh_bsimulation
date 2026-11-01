@@ -11,11 +11,19 @@ const PACK = path.join(ROOT, 'packages/bizsim-pack');
 
 function temp() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-data-'));
-  return { root, dsh: makeFakeDsh(root, PACK), home: path.join(root, 'home'), data: path.join(root, 'cases') };
+  const workspace = path.join(root, 'project');
+  fs.mkdirSync(workspace, { recursive: true });
+  return {
+    root,
+    dsh: makeFakeDsh(root, PACK),
+    home: path.join(root, 'home'),
+    workspace,
+    runs: path.join(workspace, 'runs'),
+  };
 }
 
-function setup(root, dsh, home, data, extra = []) {
-  return bsim(['setup', '--home', home, '--data', data, '--dsh', dsh, ...extra]);
+function setup(dsh, home, workspace, extra = []) {
+  return bsim(['setup', '--install', '--home', home, '--workspace', workspace, '--dsh', dsh, ...extra]);
 }
 
 function registry(home) {
@@ -23,53 +31,78 @@ function registry(home) {
 }
 
 test('doctor --data prints the deployment inventory and its deletion note', () => {
-  const { root, dsh, home, data } = temp();
-  assert.equal(setup(root, dsh, home, data).status, 0);
+  const { dsh, home, workspace } = temp();
+  assert.equal(setup(dsh, home, workspace).status, 0);
   const result = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port', '--data', '--json']);
   assert.equal(result.status, 0, result.stderr);
   const payload = JSON.parse(result.stdout);
   assert.ok(Array.isArray(payload.data));
   const ids = payload.data.map((row) => row.id);
-  for (const id of ['home', 'setup-record', 'cases-root', 'sessions', 'profile', 'pack']) {
+  for (const id of ['home', 'setup-record', 'workspace', 'run-set', 'sessions', 'profile', 'pack']) {
     assert.ok(ids.includes(id), `missing ${id}`);
   }
-  const cases = payload.data.find((row) => row.id === 'cases-root');
-  assert.equal(cases.path, data);
-  assert.equal(cases.owner, 'user content');
-  assert.match(cases.delete, /never deletes a case/);
+  const workspaceRow = payload.data.find((row) => row.id === 'workspace');
+  assert.equal(workspaceRow.path, fs.realpathSync.native(workspace));
+  assert.match(workspaceRow.owner, /your project/);
+  const runSet = payload.data.find((row) => row.id === 'run-set');
+  assert.equal(runSet.path, path.join(fs.realpathSync.native(workspace), 'runs'));
+  assert.match(runSet.delete, /never deletes a run/);
+  assert.equal(ids.includes('cases-root'), false, 'the legacy cases-root row is gone');
   const human = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port', '--data']);
   assert.equal(human.status, 0, human.stderr);
   assert.match(human.stdout, /^data:/m);
   assert.match(human.stdout, /delete: /);
 });
 
-test('setup honors BSIM_CASES when --data is absent', () => {
-  const { root, dsh, home } = temp();
-  const envData = path.join(root, 'env-cases');
-  const result = bsim(['setup', '--home', home, '--dsh', dsh], { BSIM_CASES: envData });
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(registry(home).profiles.bizsim.casesRoot, envData);
+test('setup rejects the removed --data flag and records a workspace', () => {
+  const { root, dsh, home, workspace } = temp();
+  const legacy = path.join(root, 'cases');
+  const rejected = bsim(['setup', '--install', '--home', home, '--data', legacy, '--dsh', dsh]);
+  assert.equal(rejected.status, 2);
+  assert.match(rejected.stderr, /--data was removed in 0\.3\.0/);
+  assert.equal(fs.existsSync(path.join(home, 'bizsim/setup.json')), false);
+  assert.equal(fs.existsSync(legacy), false);
+
+  const record = setup(dsh, home, workspace);
+  assert.equal(record.status, 0, record.stderr);
+  const stored = registry(home).profiles.bizsim;
+  assert.equal(stored.workspace.path, fs.realpathSync(workspace));
+  assert.equal(stored.casesRoot, undefined, 'setup never records a case root');
 });
 
-test('doctor accepts a missing default root when an ancestor is writable', () => {
-  const { dsh, home } = temp();
+test('doctor passes a workspace and fails when none is given', () => {
+  const { root, dsh, home, workspace } = temp();
   fs.mkdirSync(home, { recursive: true });
-  const result = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
-  assert.match(result.stdout, /PASS cases-root/);
+  const missing = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
+  assert.equal(missing.status, 1);
+  assert.match(missing.stdout, /FAIL workspace/);
+  assert.match(missing.stdout, /no workspace; pass --workspace/);
+  assert.equal(setup(dsh, home, workspace).status, 0);
+  const result = bsim(['doctor', '--home', home, '--dsh', dsh, '--workspace', workspace, '--no-port']);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /PASS workspace/);
+  assert.match(result.stdout, /PASS run-set/);
+  const fromRecord = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
+  assert.equal(fromRecord.status, 0, fromRecord.stdout + fromRecord.stderr);
+  assert.match(fromRecord.stdout, /PASS workspace/);
 });
 
-test('doctor warns when the case root is inside the DSH home', () => {
-  const { root, dsh, home } = temp();
-  const inside = path.join(home, 'cases');
-  assert.equal(setup(root, dsh, home, inside).status, 0);
-  const result = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /WARN cases-root-in-home/);
+test('doctor warns when the workspace is inside the DSH home', () => {
+  const { root, dsh, home, workspace } = temp();
+  assert.equal(setup(dsh, home, workspace).status, 0);
+  const inside = path.join(home, 'project');
+  fs.mkdirSync(inside, { recursive: true });
+  const result = bsim(['doctor', '--home', home, '--dsh', dsh, '--workspace', inside, '--no-port']);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /WARN workspace-in-home/);
+  const rejected = bsim(['setup', '--install', '--home', home, '--workspace', inside, '--dsh', dsh]);
+  assert.equal(rejected.status, 2);
+  assert.match(rejected.stderr, /inside the DSH home/);
 });
 
 test('clean is quiet when there is nothing to remove and supports --json', () => {
-  const { root, dsh, home } = temp();
-  assert.equal(setup(root, dsh, home, path.join(root, 'cases')).status, 0);
+  const { root, dsh, home, workspace } = temp();
+  assert.equal(setup(dsh, home, workspace).status, 0);
   fs.rmSync(path.join(home, 'bizsim/setup.json'));
   const none = bsim(['clean', '--home', home, '--yes', '--json']);
   assert.equal(none.status, 0, none.stderr);
@@ -80,9 +113,9 @@ test('clean is quiet when there is nothing to remove and supports --json', () =>
 });
 
 test('clean removes only deployment metadata and needs --yes', () => {
-  const { root, dsh, home, data } = temp();
-  assert.equal(setup(root, dsh, home, data).status, 0);
-  const caseDir = path.join(data, 'case-keep');
+  const { root, dsh, home, workspace, runs } = temp();
+  assert.equal(setup(dsh, home, workspace).status, 0);
+  const caseDir = path.join(runs, 'case-keep');
   fs.mkdirSync(caseDir, { recursive: true });
   fs.writeFileSync(path.join(caseDir, 'state.json'), '{}');
   const session = path.join(home, 'sessions', '--group--', 'session-keep-0001');
@@ -102,8 +135,8 @@ test('clean removes only deployment metadata and needs --yes', () => {
 });
 
 test('clean refuses the global home and an invalid profile', () => {
-  const { root, dsh, home } = temp();
-  assert.equal(setup(root, dsh, home, path.join(root, 'cases')).status, 0);
+  const { root, dsh, home, workspace } = temp();
+  assert.equal(setup(dsh, home, workspace).status, 0);
   const global = bsim(['clean', '--home', path.join(os.homedir(), '.dsh'), '--yes']);
   assert.equal(global.status, 2);
   assert.match(global.stderr, /global DSH home/);
@@ -113,16 +146,17 @@ test('clean refuses the global home and an invalid profile', () => {
 });
 
 test('two profiles keep two records and clean --profile removes one', () => {
-  const { root, dsh, home, data } = temp();
-  const dataTwo = path.join(root, 'cases-two');
-  assert.equal(setup(root, dsh, home, data).status, 0);
-  assert.equal(setup(root, dsh, home, dataTwo, ['--profile', 'acme']).status, 0);
+  const { root, dsh, home, workspace } = temp();
+  const workspaceTwo = path.join(root, 'project-two');
+  fs.mkdirSync(workspaceTwo, { recursive: true });
+  assert.equal(setup(dsh, home, workspace).status, 0);
+  assert.equal(setup(dsh, home, workspaceTwo, ['--profile', 'acme']).status, 0);
   const value = registry(home);
   assert.equal(value.schema, 2);
   assert.deepEqual(Object.keys(value.profiles).sort(), ['acme', 'bizsim']);
-  assert.equal(value.profiles.bizsim.casesRoot, data);
-  assert.equal(value.profiles.acme.casesRoot, dataTwo);
-  const doctor = bsim(['doctor', '--home', home, '--profile', 'acme', '--dsh', dsh, '--no-port']);
+  assert.equal(value.profiles.bizsim.workspace.path, fs.realpathSync(workspace));
+  assert.equal(value.profiles.acme.workspace.path, fs.realpathSync(workspaceTwo));
+  const doctor = bsim(['doctor', '--home', home, '--profile', 'acme', '--workspace', workspaceTwo, '--dsh', dsh, '--no-port']);
   assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
 
   const cleaned = bsim(['clean', '--home', home, '--profile', 'bizsim', '--yes']);
@@ -133,7 +167,7 @@ test('two profiles keep two records and clean --profile removes one', () => {
 });
 
 test('a second profile does not inherit the first profile mode', () => {
-  const { root, dsh, home } = temp();
+  const { root, dsh, home, workspace } = temp();
   const sharedProfile = path.join(home, 'profiles/shared');
   fs.mkdirSync(sharedProfile, { recursive: true });
   fs.writeFileSync(path.join(sharedProfile, 'package.json'), JSON.stringify({
@@ -142,50 +176,58 @@ test('a second profile does not inherit the first profile mode', () => {
     dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'] } },
   }, null, 2));
   fs.writeFileSync(path.join(sharedProfile, 'cordis.patch.yml'), "- id: locale\n  name: '@deepseek-ai/dsh-client-locale'\n  config:\n    preference: en\n");
-  assert.equal(setup(root, dsh, home, path.join(root, 'cases-shared'), ['--profile', 'shared']).status, 0);
-  assert.equal(setup(root, dsh, home, path.join(root, 'cases-acme'), ['--profile', 'acme']).status, 0);
+  const workspaceShared = path.join(root, 'project-shared');
+  const workspaceAcme = path.join(root, 'project-acme');
+  fs.mkdirSync(workspaceShared, { recursive: true });
+  fs.mkdirSync(workspaceAcme, { recursive: true });
+  assert.equal(setup(dsh, home, workspaceShared, ['--profile', 'shared']).status, 0);
+  assert.equal(setup(dsh, home, workspaceAcme, ['--profile', 'acme']).status, 0);
   const value = registry(home);
   assert.equal(value.profiles.shared.profileMode, 'shared');
   assert.equal(value.profiles.acme.profileMode, 'dedicated');
 });
 
 test('a schema-1 record for another profile is reported, not used', () => {
-  const { root, dsh, home, data } = temp();
-  assert.equal(setup(root, dsh, home, data).status, 0);
+  const { root, dsh, home, workspace } = temp();
+  assert.equal(setup(dsh, home, workspace).status, 0);
   const file = path.join(home, 'bizsim/setup.json');
   const value = registry(home);
   fs.writeFileSync(file, `${JSON.stringify({ schema: 1, ...value.profiles.bizsim }, null, 2)}\n`);
-  const doctor = bsim(['doctor', '--home', home, '--profile', 'acme', '--dsh', dsh, '--no-port']);
+  const doctor = bsim(['doctor', '--home', home, '--profile', 'acme', '--workspace', workspace, '--dsh', dsh, '--no-port']);
   assert.match(doctor.stdout, /WARN setup-record/);
 });
 
-test('list warns and falls back when the setup record is unreadable', () => {
-  const { root, dsh, home, data } = temp();
-  assert.equal(setup(root, dsh, home, data).status, 0);
+test('list names an unreadable setup record and works with an explicit workspace', () => {
+  const { root, dsh, home, workspace, runs } = temp();
+  assert.equal(setup(dsh, home, workspace).status, 0);
+  initRun({ runDir: path.join(runs, 'case-listed'), bpPath: BP, runType: 'quick_review' });
   fs.writeFileSync(path.join(home, 'bizsim/setup.json'), '{ not json\n');
-  const listed = bsim(['list'], { DSH_HOME: home, BSIM_CASES: '' });
-  assert.equal(listed.status, 0, listed.stderr);
-  assert.match(listed.stderr, /setup record .*unreadable/);
+  const listed = bsim(['list'], { DSH_HOME: home, BSIM_WORKSPACE: '', BSIM_CASES: '' });
+  assert.equal(listed.status, 2);
+  assert.match(listed.stderr, /invalid setup\.json/);
+  const explicit = bsim(['list', '--workspace', workspace], { DSH_HOME: home, BSIM_WORKSPACE: '', BSIM_CASES: '' });
+  assert.equal(explicit.status, 0, explicit.stderr);
+  assert.match(explicit.stdout, /case-listed/);
 });
 
 test('a schema-1 record is read and upgraded on the next setup', () => {
-  const { root, dsh, home, data } = temp();
-  assert.equal(setup(root, dsh, home, data).status, 0);
+  const { root, dsh, home, workspace } = temp();
+  assert.equal(setup(dsh, home, workspace).status, 0);
   const file = path.join(home, 'bizsim/setup.json');
   const value = registry(home);
   const legacy = { schema: 1, ...value.profiles.bizsim };
   fs.writeFileSync(file, `${JSON.stringify(legacy, null, 2)}\n`);
-  const doctor = bsim(['doctor', '--home', home, '--dsh', dsh, '--no-port']);
+  const doctor = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
   assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
-  assert.equal(setup(root, dsh, home, data).status, 0);
+  assert.equal(setup(dsh, home, workspace).status, 0);
   assert.equal(registry(home).schema, 2);
-  assert.equal(registry(home).profiles.bizsim.casesRoot, data);
+  assert.equal(registry(home).profiles.bizsim.workspace.path, fs.realpathSync(workspace));
 });
 
 test('list falls back to the setup record and refuses an ambiguous multi-profile home', () => {
-  const { root, dsh, home, data } = temp();
-  assert.equal(setup(root, dsh, home, data).status, 0);
-  const runDir = path.join(data, 'case-listed');
+  const { root, dsh, home, workspace, runs } = temp();
+  assert.equal(setup(dsh, home, workspace).status, 0);
+  const runDir = path.join(runs, 'case-listed');
   const previous = process.env.DSH_HOME;
   process.env.DSH_HOME = home;
   try {
@@ -194,30 +236,34 @@ test('list falls back to the setup record and refuses an ambiguous multi-profile
     if (previous === undefined) delete process.env.DSH_HOME;
     else process.env.DSH_HOME = previous;
   }
-  const listed = bsim(['list'], { DSH_HOME: home, BSIM_CASES: '' });
+  const listed = bsim(['list'], { DSH_HOME: home, BSIM_WORKSPACE: '', BSIM_CASES: '' });
   assert.equal(listed.status, 0, listed.stderr);
   assert.match(listed.stdout, /case-listed/);
 
-  assert.equal(setup(root, dsh, home, path.join(root, 'cases-two'), ['--profile', 'acme']).status, 0);
-  const ambiguous = bsim(['list'], { DSH_HOME: home, BSIM_CASES: '' });
+  const workspaceTwo = path.join(root, 'project-two');
+  fs.mkdirSync(workspaceTwo, { recursive: true });
+  assert.equal(setup(dsh, home, workspaceTwo, ['--profile', 'acme']).status, 0);
+  const ambiguous = bsim(['list'], { DSH_HOME: home, BSIM_WORKSPACE: '', BSIM_CASES: '' });
   assert.equal(ambiguous.status, 2);
   assert.match(ambiguous.stderr, /multiple setup records.*acme, bizsim/);
 });
 
 test('init and index refuse DSH-owned roots', () => {
-  const { root, dsh, home } = temp();
-  assert.equal(setup(root, dsh, home, path.join(root, 'cases')).status, 0);
-  for (const [dir, pattern] of [
-    [path.join(home, 'sessions', 'case-x'), /session state/],
-    [path.join(home, 'workspace-documents', 'case-x'), /workspace documents/],
-    [home, /DSH home itself/],
-  ]) {
-    const init = bsim(['init', dir, '--bp', BP, '--type', 'quick_review'], { DSH_HOME: home });
-    assert.equal(init.status, 2, `${dir}: ${init.stdout}`);
-    assert.match(init.stderr, pattern);
-  }
+  const { root, dsh, home, workspace } = temp();
+  assert.equal(setup(dsh, home, workspace).status, 0);
+  const sessionWorkspace = path.join(home, 'sessions', 'case-x');
+  fs.mkdirSync(sessionWorkspace, { recursive: true });
+  const init = bsim(['init', '--workspace', sessionWorkspace, '--bp', BP, '--type', 'quick_review'], { DSH_HOME: home });
+  assert.equal(init.status, 2, init.stdout);
+  assert.match(init.stderr, /inside the DSH home/);
+  assert.equal(fs.existsSync(path.join(sessionWorkspace, 'runs')), false);
+
+  const homeInit = bsim(['init', '--workspace', home, '--bp', BP, '--type', 'quick_review'], { DSH_HOME: home });
+  assert.equal(homeInit.status, 2);
+  assert.match(homeInit.stderr, /inside the DSH home/);
+
   fs.mkdirSync(path.join(home, 'bizsim'), { recursive: true });
-  const index = bsim(['index', path.join(home, 'bizsim')], { DSH_HOME: home });
+  const index = bsim(['index', '--workspace', path.join(home, 'bizsim')], { DSH_HOME: home });
   assert.equal(index.status, 2);
   assert.match(index.stderr, /deployment metadata/);
 });
@@ -237,9 +283,9 @@ function homePaths(dir) {
 }
 
 test('setup writes only inside its declared home roots', () => {
-  const { root, dsh, home, data } = temp();
+  const { root, dsh, home, workspace } = temp();
   const before = homePaths(home);
-  const result = setup(root, dsh, home, data);
+  const result = setup(dsh, home, workspace);
   assert.equal(result.status, 0, result.stderr);
   const added = [...homePaths(home)].filter((rel) => !before.has(rel));
   assert.ok(added.length > 0, 'setup created nothing');

@@ -16,13 +16,13 @@ const REQUIRED = [
   'locale/en.json',
   'locale/zh.json',
   'presets/lead/skills/intake/SKILL.md',
-  'workspace/AGENTS.md',
-  'workspace/templates/run/state.json',
+  'scaffold/AGENTS.md',
+  'scaffold/templates/run/state.json',
 ];
 
 const FORBIDDEN_PREFIXES = ['runs/', 'runtime/', 'node_modules/', '_backlog/', 'openspec/'];
 const FORBIDDEN_SUFFIXES = ['.tgz', '.log', '.DS_Store'];
-const DECLARED_PREFIXES = ['presets/', 'workspace/', 'scripts/', 'src/'];
+const DECLARED_PREFIXES = ['presets/', 'scaffold/', 'scripts/', 'src/'];
 const DECLARED_FILES = new Set(['package.json', 'cordis.patch.yml', 'LICENSE', 'icon.svg']);
 const NPM_UNCONDITIONAL = new Set(['package.json', 'README.md', 'LICENSE']);
 

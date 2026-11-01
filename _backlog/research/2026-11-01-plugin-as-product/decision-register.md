@@ -93,7 +93,7 @@ intent: Put every choice that changes observable behavior or the product's publi
 | **A（推荐）** | 改 `scaffold/`：`package.json files`、`ASSETS_SURFACE`、`checks/gates/workspace.mjs`、`initRun`、测试、文档同步；`assetsDigest` 变化，在途 run 需 `accept-pack` |
 | B | 保留名字，只在文档解释“这是 pack 资产，不是用户 workspace” |
 
-推荐 A：`packages/bizsim-pack/workspace/` 和用户 workspace 同名，是这一轮术语混乱的物理根源；改名一次，后面少解释十次。
+推荐 A：`packages/bizsim-pack/scaffold/` 和用户 workspace 同名，是这一轮术语混乱的物理根源；改名一次，后面少解释十次。
 
 ### DR-6 · run set 簿记位置
 
@@ -180,4 +180,4 @@ intent: Put every choice that changes observable behavior or the product's publi
 - 模型：[plugin-product-model](plugin-product-model.md)
 - 证据：[gap-audit](gap-audit.md)
 - 计划：[landing-plan](landing-plan.md)
-- 程序卡：[2026-11-01-plugin-as-product](../../issues/2026-11-01-plugin-as-product.md)
+- 程序卡：[2026-11-01-plugin-as-product](../../_archive/issues/2026-11-01-plugin-as-product.md)

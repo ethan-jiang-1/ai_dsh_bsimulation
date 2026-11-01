@@ -301,10 +301,10 @@ test('the cases page posts only bounded workspace paths and never scans a runs r
   const source = fs.readFileSync(BUNDLE, 'utf8');
   assert.match(source, /MAX_CASE_PATHS = 50/);
   const fetches = [...source.matchAll(/fetch\('([^']+)'/g)].map((match) => match[1]);
-  assert.deepEqual([...new Set(fetches)].sort(), ['/bizsim/cases', '/bizsim/cases/new', '/bizsim/session/enter']);
+  assert.deepEqual([...new Set(fetches)].sort(), ['/bizsim/cases', '/bizsim/cases/new', '/bizsim/session/enter', '/bizsim/workspace']);
   assert.match(source, /\/bizsim\/projection\?run=/, 'the projection helper still builds the run form');
   assert.match(source, /\/bizsim\/projection\?session=/, 'and the session form');
-  assert.equal((source.match(/method:\s*['"]POST['"]/g) ?? []).length, 3);
+  assert.equal((source.match(/method:\s*['"]POST['"]/g) ?? []).length, 4);
   assert.doesNotMatch(source, /method:\s*['"](?:PUT|PATCH|DELETE)['"]/);
   assert.ok(source.includes("body: JSON.stringify({ paths: paths })"));
   assert.match(source, /openSession\(sessionId\)/);

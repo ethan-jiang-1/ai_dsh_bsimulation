@@ -65,7 +65,7 @@ test('import round-trips a case and leaves the source unchanged', () => {
   assert.equal(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), sourceState);
   const status = bsim(['status', target]);
   assert.equal(status.status, 0, status.stderr);
-  assert.match(status.stdout, /"run_id": "run"/);
+  assert.match(status.stdout, new RegExp(`"run_id": "${path.basename(runDir)}"`));
   assert.match(status.stderr, /renamed/);
   assert.equal(fs.existsSync(path.join(target, 'deliverables/FINAL.md')), true);
   assert.equal(fs.existsSync(path.join(target, 'bin/bsim')), true);

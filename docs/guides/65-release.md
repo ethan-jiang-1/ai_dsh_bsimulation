@@ -18,28 +18,33 @@ version.
 
 ## Current state
 
-- The working tree is `0.1.6` (release candidate, untagged) with the FAQ 26
-  data-model landing: a canonical data card, a default case root outside the
-  DSH home, `bsim doctor --data`/`clean`, a portable present receipt, a
-  per-profile setup registry, schema-based accept/migrate, and a session
-  evidence adapter. Both package files agree on `0.1.6`; tag/cut when approved.
-- Upgrade note: 0.1.6 changes new setups only for the case root (a sibling
-  `BizSim/cases` directory); an existing setup record keeps its root. The setup
-  file upgrades to a schema-2 per-profile registry on the next write. A
-  same-schema case under a newer pack needs `bsim accept-pack <case>`; a
-  different schema stays fail-closed until a pack with a real migration exists.
-  `bsim migrate-case <old> <new>` only copies a supported case forward. A case without the new
-  behavior digest keeps the full-digest comparison, so 0.1.5 cases are not
-  rewritten.
-- Previous note: 0.1.5 moved the default preset and Chinese locale from the
-  bundle into dedicated setup. A 0.1.2 dedicated profile upgraded with
-  `dsh plugin add` needs `bsim setup --profile-mode dedicated` to restore them;
-  doctor reports `WARN profile-defaults` until then.
-- Tag `0.1.1` is the current annotated release. Tag `0.1.0` is **defective**:
-  it predates the distribution artifact (`bin`, `LICENSE`, icon/locale exports).
-  Installing from that tag produces no `bsim` command. Do not use it.
+- The working tree is `0.3.0` (release candidate, untagged). This is the
+  plugin-as-product correction: one pack, one named `bizsim` profile, and the
+  user's project as the workspace; runs live at
+  `<workspace>/runs/case-<slug>/`. A Lead session is created on the project
+  workspace (`header.cwd`) and bound to the run as its effective working
+  directory. Both package files agree on `0.3.0`; tag/cut when approved.
+- Compatibility: `BSIM_CASES`, the setup/data-root `--data`, and `casesRoot` are
+  removed in 0.3.0. A legacy setup record fails with a migration message; an old
+  case root is not discovered. Rerun `bsim setup --workspace <project>` and copy
+  each old run in with `bsim adopt <old-case> --workspace <project>` (copy by
+  default; `--move` is explicit). A cwd-is-run session no longer passes the
+  trace gate: open a new session on the project and bind the run. A same-schema
+  run under a newer pack needs `bsim accept-pack <run>`; a different schema
+  stays fail-closed until a pack with a real migration exists.
+- Install goes through the in-app **Plugins** page (local tarball/absolute path)
+  or CLI `dsh plugin --profile <p> add <spec>` (web automation). The pack is not
+  published to npm yet, so the package-name form is not available; the local
+  tarball path is. `bsim setup --profile bizsim --workspace <project>` records
+  the workspace/defaults and skips install when the pack is already a layer.
 - The pack is source-mode and private. npm publication is still a separate
   decision; the tarball is the release artifact.
+- Historical notes (pre-0.3.0): 0.1.5 moved the default preset and Chinese
+  locale from the bundle into dedicated setup; a 0.1.2 dedicated profile
+  upgraded with `dsh plugin add` needed `bsim setup --profile-mode dedicated`
+  to restore them. Tag `0.1.1` was the latest annotated release then; tag
+  `0.1.0` is **defective** (it predates the distribution artifact, so a tag
+  install produces no `bsim` command). Do not use it.
 - The manifest declares `engines.dsh: ">=0.2.1-rc.2 <0.3.0"`, `license`,
   `repository`, and a `bin` entry. `dsh.compatibility.dshReleases` is gone: DSH
   reads `engines.dsh` (or dsh peer ranges), not that field.
@@ -56,7 +61,7 @@ proves the code path, not model behavior; label it as such.
 | Behavior | Simulation | What it does not prove |
 |---|---|---|
 | Host `present` → `logs/present.jsonl` → `publish` | `tests/lib/host-publish.test.mjs` (real host `apply`, fake event bus) | a real model turn chose to call `present` |
-| 0.1.5 → current case | `pnpm run release:upgrade-smoke -- --ref 8b58cda` (real historical pack) | a user's live deployment/upgrade |
+| previous release → current run | `pnpm run release:upgrade-smoke -- --ref <previous-release-ref>` (real historical pack) | a user's live deployment/upgrade |
 | Linux | `.github/workflows/release-canary.yml` (`ubuntu-latest`: `pnpm verify` + `pnpm test`) | not run on this macOS host; CI is the evidence |
 | Windows paths | optional `release:windows-canary` + non-blocking CI job | anything on Windows; not a release blocker |
 
@@ -74,9 +79,9 @@ pnpm release:preflight --previous-ref <previous-release-ref>
 # optional: --skip-coverage --with-windows --with-dist
 ```
 
-`upgrade-smoke` now asserts the old case fails closed before `accept-pack`,
-continues after it, and forks with `migrate-case`. The default 0.0.9 path is a
-fast mechanic check; it is not a historical compatibility claim.
+`upgrade-smoke` asserts the old run fails closed before `accept-pack`,
+continues after it, and forks with `migrate-case`. A default ref is a fast
+mechanic check; it is not a historical compatibility claim.
 
 ## Cutting a release
 
@@ -124,7 +129,7 @@ pnpm --dir packages/bizsim-pack pack
 ```
 
 The `pack-artifact` gate runs `pnpm pack --dry-run --json` and rejects a missing
-client/cockpit/HITL, a case/runtime path, a nested tarball, a stale filename, or
+client/cockpit/HITL, a run/runtime path, a nested tarball, a stale filename, or
 an untracked file under the declared surface. The expected set comes from
 `git ls-files`; a dirty working tree cannot produce the release artifact.
 `pack-install` / the clean-profile smoke installs the real tarball and then runs
@@ -134,10 +139,11 @@ the standalone setup path:
 pnpm run release:smoke
 ```
 
-It creates a temporary `DSH_HOME`, initializes a `web` profile, installs the
-tarball (including `bsim setup --from-tarball`), and asserts the composed BizSim rows. It does not need a model and does
-not bind a port. A real model turn is a separate controlled observation; it is
-not claimed by the keyless smoke.
+It creates a temporary `DSH_HOME`, creates the `bizsim` profile, installs the
+tarball with `bsim setup --from-tarball --workspace <project>`, and asserts the
+composed BizSim rows. It does not need a model and does not bind a port. A real
+model turn is a separate controlled observation; it is not claimed by the
+keyless smoke.
 
 ## If npm publication is approved later
 
@@ -152,7 +158,7 @@ tarball-first.
 
 ## Tag rules
 
-- **Exact string.** `0.1.0` is correct; `v0.1.0` fails the release gate.
+- **Exact string.** `0.3.0` is correct; `v0.3.0` fails the release gate.
 - **Annotated.** A lightweight tag warns.
 - **Immutable.** Never move or delete a pushed tag; cut a new patch.
 - **One commit.** The tag points at the commit whose two `package.json` files

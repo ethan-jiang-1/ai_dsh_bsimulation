@@ -5,8 +5,8 @@ import path from 'node:path';
 
 const PRESETS = ['lead', 'analyst', 'critic', 'panelist', 'validator'];
 const PRESET_DIR = path.resolve('packages/bizsim-pack/presets');
-const REFERENCE = path.resolve('packages/bizsim-pack/workspace/templates/run/reference/COMMUNICATION.md');
-const WORKSPACE_MANUAL = path.resolve('packages/bizsim-pack/workspace/AGENTS.md');
+const REFERENCE = path.resolve('packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md');
+const WORKSPACE_MANUAL = path.resolve('packages/bizsim-pack/scaffold/AGENTS.md');
 
 function read(file) {
   assert.ok(fs.existsSync(file), `missing file: ${path.relative(process.cwd(), file)}`);

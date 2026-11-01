@@ -10,8 +10,8 @@ const valid = [
   'package.json', 'README.md', 'cordis.patch.yml', 'LICENSE',
   'src/index.js', 'src/client/client.js', 'src/cockpit/routes.mjs', 'src/hitl/answers.mjs',
   'scripts/bsim/cli.mjs', 'presets/lead/preset.patch.yml', 'icon.svg', 'locale/en.json', 'locale/zh.json',
-  'presets/lead/skills/intake/SKILL.md', 'workspace/AGENTS.md',
-  'workspace/templates/run/state.json',
+  'presets/lead/skills/intake/SKILL.md', 'scaffold/AGENTS.md',
+  'scaffold/templates/run/state.json',
   ...Array.from({ length: 10 }, (_, i) => `presets/lead/skills/s${i}/SKILL.md`),
 ];
 

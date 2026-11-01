@@ -1,22 +1,30 @@
-# 66 — Standalone: run the pack directory in its own environment
+# 66 — Standalone: run the pack in its own home and profile
 
-> Read when: you copy `packages/bizsim-pack` to another machine and do not want
-> to use this repository's dev environment.
+> Read when: you copy `packages/bizsim-pack` (or its tarball) to another machine
+> and do not want to use this repository's dev environment.
 
-The standalone topology is **L2**: the pack orchestrates a dedicated DSH home,
-a `web` profile, and a case root outside the pack. It is not a second runtime;
-it calls the native `dsh` profile and plugin commands.
+The standalone topology is **L2**: the pack creates or repairs a DSH home and
+its named `bizsim` profile, and points the product at the user's project
+workspace. It is not a second runtime; it calls the native `dsh` profile and
+plugin commands.
 
 ## Layout
 
 ```text
 <bizsim-home>/                 DSH_HOME for this install
-  profiles/bizsim/             generated web profile + installed pack
-  bizsim/setup.json            per-profile registry: profile, pack identity, cases root, port
-<home>/../BizSim/cases/        default case root, never inside the DSH home
-  case-<slug>/                 one business question
-<somewhere>/dsh-bizsim-pack/   the copied pack (read-only during setup)
+  profiles/bizsim/             web profile + installed pack (read-only)
+  bizsim/setup.json            per-profile record: profile, pack identity, workspace, port
+  sessions/                    DSH execution evidence
+  workspace-documents/         DSH first-use workspace, not the project
+<project>/                     the user's project workspace (user-owned)
+  runs/                        run set: the only directory the product creates here
+    case-<slug>/               one run bundle: state + artifacts
+<somewhere>/dsh-bizsim-pack/   the copied pack or unpacked tarball (read-only during setup)
 ```
+
+The pack is read-only, the profile is the launch composition, and the user's
+project is the workspace. The product creates only `runs/` in the project; it
+never creates a default case root or a second data directory.
 
 ## Bootstrap
 
@@ -24,71 +32,92 @@ it calls the native `dsh` profile and plugin commands.
 cd /path/to/dsh-bizsim-pack
 node scripts/bsim/cli.mjs setup \
   --home /path/to/bizsim-home \
-  [--data /path/to/cases] \
-  [--from-tarball /path/to/dsh-bizsim-pack-<version>.tgz]
+  --profile bizsim \
+  --workspace /path/to/project
 ```
 
 `<version>` is the release version; the generated
-[`_dist/安装手册.md`](../../_dist/安装手册.md) carries the current one.
+[`_dist/安装手册.md`](../../_dist/安装手册.md) carries the current one. Install the pack through the in-app **Plugins** page (local tarball or unpacked
+absolute path) or, for web automation, `dsh plugin --profile <p> add <spec>`.
+The pack is not published to npm yet, so the package-name form is not available;
+the local tarball/path is.
 
 `bsim setup`:
 
 1. refuses the global DSH home unless `--allow-global` is explicit;
-2. refuses a home or case root inside the pack, and a case root inside the
-   profile, sessions, workspace-documents, or bizsim metadata;
+2. refuses a home or workspace inside the pack, and a workspace inside the
+   home, profiles, sessions, workspace-documents, or `bizsim` metadata;
 3. resolves the home with DSH's rules (blank env is unset, `~` expands);
-4. initializes a `web` profile if it does not exist;
-4b. records `--workspace <dir>` when given: the project whose `runs/` holds every
-    run bundle (a legacy `--data` root stays readable and warns, T-022);
+4. creates or repairs a `web` profile if needed, installs the pack, and records
+   `--workspace <dir>` when given; `--create` creates a missing project, while
+   without it the project must already exist;
 5. detects a **dedicated** or **shared** profile (`--profile-mode` overrides);
-6. installs the pack with `file:` (a profile-owned copy) unless `--link`;
-   `--from-tarball` installs the release tarball instead of the source directory;
-7. for dedicated setup, adds a `workspace-controller` row confining DSH's
-   first-use workspace to `<home>/workspace-documents`, plus the Lead default
-   and Chinese locale; shared setup leaves existing defaults and workspace rows
-   alone and records `workspaceConfined: false` unless `--confine-workspace`;
-8. writes the per-profile `<home>/bizsim/setup.json` registry and prints the start command. Without `--data` or `BSIM_CASES`, the case root is a sibling of the home: `<home>/../BizSim/cases` (for `~/.dsh`, `~/BizSim/cases`).
+   dedicated mode (or `--confine-workspace`) adds the `workspace-controller`
+   row, and dedicated mode adds the Lead default and Chinese locale;
+6. writes the per-profile `<home>/bizsim/setup.json` record and prints the start
+   command.
 
-It does not start a server, bind a port, copy credentials, or write the pack.
+Without `--workspace`, `BSIM_WORKSPACE`, or an existing record, setup records no
+workspace and creates no data directory. It does not start a server, bind a
+port, copy credentials, or write the pack.
 
 ## Start and inspect
 
 ```sh
 export DSH_HOME=/path/to/bizsim-home
-export BSIM_CASES=/path/to/cases
 export PATH="$DSH_HOME/profiles/bizsim/node_modules/.bin:$PATH"
-dsh --profile bizsim --port 3132 --no-open
-bsim doctor --home "$DSH_HOME" --profile bizsim
+bsim start --workspace /path/to/project --port 3132
+bsim doctor --home "$DSH_HOME" --profile bizsim --workspace /path/to/project
 ```
+
+`bsim start` is a thin bootstrap: it resolves the workspace, sets
+`BSIM_WORKSPACE`, and execs the native
+`dsh --profile bizsim --port <n> --no-open`. Without a workspace it still starts
+and the page asks for one.
 
 `bsim doctor` checks the `dsh` binary, home/profile identity, mode, pack
 version/digest, the one-of-two Agent Teams composition, workspace confinement,
-case-root type/boundary, and port. It is read-only and exits non-zero on an
-error; a shared profile without confinement is a WARN. `bsim doctor --data`
-prints every deployment path with its owner and deletion command; `bsim clean
---home <dir> [--profile <p>] --yes` removes only the setup record.
+workspace/run-set type and boundary, and port. It is read-only and exits non-zero
+on an error; a shared profile without confinement is a WARN. `bsim doctor
+--data` prints every deployment path with its owner and deletion command;
+`bsim clean --home <dir> [--profile <p>] --yes` removes only the setup record.
 
-## First case
+## First run
 
 ```sh
-bsim init "$BSIM_CASES/case-<slug>" --bp /path/to/bp.md --type quick_review
-cd "$BSIM_CASES/case-<slug>"
+bsim init --workspace /path/to/project --bp /path/to/bp.md --type quick_review \
+  --question "Which entry should we fund?"
+cd /path/to/project/runs/case-<slug>
 ./bin/bsim status .
 ```
 
-The case must be the session's working directory, or live under it. DSH's file
-sandbox is `workspace-write`: a model turn cannot write a case outside the
-session workspace, so `bsim init` from the repository is an **operator** action
-and the session that drives the case starts at the case directory (or at
-`$BSIM_CASES`).
+`bsim init` creates `runs/`, the run-set marker and `.gitignore`, and one
+`case-<slug>/` bundle with `state.json`, `RUN_RECORD.md`, and the intake frame.
+It is an operator CLI action; the page's new-simulation route creates the same
+run through the host. `bsim list --workspace /path/to/project` and
+`bsim index --workspace /path/to/project` read the run set; the index is
+derived.
 
-A dedicated profile's first page opens DSH's default workspace under
-`<home>/workspace-documents/deepseek-harness/default-workspace`, not the case.
-A shared profile may keep DSH's OS Documents default unless
-`--confine-workspace` was passed; doctor reports a WARN. Use the page's
-`选择工作区`/`Choose workspace` control to add the case directory. A case is the
-directory; `bsim list`/`index` resolve an explicit root, then `BSIM_CASES`, then
-the setup record, then `./runs` with a warning.
+A new Lead session is created on the **project workspace** (`header.cwd`), then
+`POST /bizsim/session/enter` binds the run as its effective working directory.
+The run is never registered as a DSH workspace. A session whose cwd is the run
+is legacy and rejected. DSH's file sandbox is `workspace-write`, so the project
+(and the run beneath it) is writable by the model; the project directory is the
+one to open, not the run.
+
+The page reads the startup workspace from `GET /bizsim/workspace`
+(`BSIM_WORKSPACE` → the setup record → `null`) and asks with the picker when it
+is empty. A dedicated profile's first page opens DSH's default workspace under
+`<home>/workspace-documents/...`, not the project; that directory is DSH's
+first-use workspace, not your data. `bsim list`, `bsim index`, `bsim doctor`,
+and `bsim start` resolve `--workspace` → `BSIM_WORKSPACE` → the setup record →
+the nearest ancestor whose `runs/` qualifies, and fail with the three next
+commands when none resolves.
+
+An old case root is not a discovery source. Copy one run in with
+`bsim adopt /old/cases/case-x --workspace /path/to/project`; the source is
+unchanged unless `--move` is passed, and the copy records
+`logs/migration.json`.
 
 ## Limits
 
@@ -96,19 +125,23 @@ the setup record, then `./runs` with a warning.
   running server as a multi-user service. Shared Web/tenant access is a
   non-goal; use a reverse proxy with its own authentication if you need one.
 - **Local execution evidence.** The DSH session log lives under `$DSH_HOME`.
-  Moving a case to another home lets you read, check, and continue it with a
+  Moving a run to another home lets you read, check, and continue it with a
   compatible pack, but `publish` cannot re-prove the original present record.
-- **Pack version.** A v10 case records the pack identity. A mismatch is a
+- **Pack version.** A v10 run records the pack identity. A mismatch is a
   warning for reads and a fail-closed write; install the recorded pack or start
-  a new case.
+  a new run.
 - **Profile mode.** Dedicated setup adds Lead/Chinese and workspace
   confinement. Shared setup intentionally leaves existing defaults and host
   tools alone; choose the BizSim Lead preset explicitly and use
   `--confine-workspace` if you want the home workspace rule.
-- **0.1.2 → 0.1.3 upgrade.** The dedicated defaults moved from the bundle to
-  setup. After a direct `dsh plugin add`, rerun
-  `bsim setup --profile-mode dedicated`; doctor reports `WARN profile-defaults`
-  until then. Old setup records are auto-detected as dedicated on rerun.
+- **Registry publication.** The pack is not on npm yet; the Plugins page accepts
+  a local tarball/absolute path, and the package-name form becomes available
+  after publication.
+- **Historical (pre-0.3.0).** The 0.1.2 → 0.1.3 upgrade moved dedicated
+  defaults from the bundle to setup; a direct `dsh plugin add` then needed
+  `bsim setup --profile-mode dedicated` and doctor reported
+  `WARN profile-defaults` until it ran. That path is historical; the current
+  setup command above owns the defaults.
 - **No provider credentials in the pack.** Configure the model/provider through
   DSH settings or the environment as usual.
 - **No `--patch` direct start.** Preset skill roots and bundle rows assume an
@@ -119,4 +152,5 @@ the setup record, then `./runs` with a warning.
 - Install and tarball: [65-release](65-release.md)
 - Dev isolation: [63-dev-environment](63-dev-environment.md)
 - Pack README: [packages/bizsim-pack/README](../../packages/bizsim-pack/README.md)
-- Run manual: [workspace/AGENTS](../../packages/bizsim-pack/workspace/AGENTS.md)
+- Run manual: [workspace/AGENTS](../../packages/bizsim-pack/scaffold/AGENTS.md) (pack `workspace/` scaffold; rename pending)
+- Data card: [80-case-data](../design/80-case-data.md)

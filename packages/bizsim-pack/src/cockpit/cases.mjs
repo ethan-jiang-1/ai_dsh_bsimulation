@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { briefStatus } from '../lib/brief.mjs';
 import { readQuestion } from '../lib/navigation.mjs';
@@ -71,7 +72,35 @@ export function readCase(pathValue) {
   };
 }
 
-/** Read the client-posted paths, in order; no runs-root walk and no writes. */
+/** Read one client-posted project workspace and its runs. */
+export function readWorkspace(pathValue) {
+  if (typeof pathValue !== 'string') {
+    return { path: null, isWorkspace: false, runs: [], error: 'workspace must be an absolute path' };
+  }
+  if (!path.isAbsolute(pathValue)) {
+    return { path: pathValue, isWorkspace: false, runs: [], error: 'workspace must be an absolute path' };
+  }
+  const dir = path.resolve(pathValue);
+  if (isRunDir(dir)) {
+    return { path: dir, isWorkspace: false, runs: [], legacyRun: true };
+  }
+  const runsDir = path.join(dir, 'runs');
+  let entries = [];
+  try {
+    entries = fs.readdirSync(runsDir, { withFileTypes: true });
+  } catch {
+    return { path: dir, isWorkspace: false, runs: [] };
+  }
+  const runs = entries
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && !entry.name.startsWith('_'))
+    .map((entry) => path.join(runsDir, entry.name))
+    .filter(isRunDir)
+    .map(readCase);
+  const marked = fs.existsSync(path.join(runsDir, '.bizsim.json'));
+  return { path: dir, isWorkspace: marked || runs.length > 0, runs };
+}
+
+/** Read the client-posted project paths, in order; no browser root walk. */
 export function readCases(paths) {
-  return paths.map(readCase);
+  return paths.map(readWorkspace);
 }

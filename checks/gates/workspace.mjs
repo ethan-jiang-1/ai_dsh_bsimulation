@@ -3,9 +3,9 @@ import { exists } from './lib.mjs';
 
 export function checkWorkspace(root) {
   const errors = [];
-  const ws = path.join(root, 'packages/bizsim-pack/workspace');
+  const ws = path.join(root, 'packages/bizsim-pack/scaffold');
   for (const rel of ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-patterns.md']) {
-    if (!exists(path.join(ws, rel))) errors.push(`missing workspace/${rel}`);
+    if (!exists(path.join(ws, rel))) errors.push(`missing scaffold/${rel}`);
   }
   const tpl = path.join(ws, 'templates/run');
   const required = [

@@ -8,7 +8,6 @@ import {
   DEFAULT_PORT,
   DEFAULT_PROFILE,
   currentPack,
-  defaultCasesRoot,
   dshInvocation,
   dshVersion,
   expandHome,
@@ -210,7 +209,7 @@ function ensureDedicatedDefaults(home, profile, mode) {
 export const setup = {
   usage: 'bsim setup --home <dir> [--profile <name>] [--profile-mode auto|dedicated|shared] [--workspace <dir>] [--port <n>] [--dsh <path>] [--from-tarball <tgz>] [--link] [--confine-workspace] [--allow-global] [--json]',
   async run({ flags }) {
-    allowFlags(flags, ['home', 'profile', 'profile-mode', 'workspace', 'create', 'data', 'port', 'dsh', 'link', 'from-tarball', 'allow-global', 'confine-workspace', 'json']);
+    allowFlags(flags, ['home', 'profile', 'profile-mode', 'workspace', 'create', 'data', 'install', 'port', 'dsh', 'link', 'from-tarball', 'allow-global', 'confine-workspace', 'json']);
     const requestedMode = parseProfileMode(flags['profile-mode']);
     const home = resolveHome(flags);
     if (isGlobalHome(home) && flags['allow-global'] !== true) {
@@ -235,25 +234,8 @@ export const setup = {
       if (flags.create === true && !fs.existsSync(candidate)) fs.mkdirSync(candidate, { recursive: true, mode: 0o700 });
       wsTarget = assertWorkspace(candidate, { packRoot: pack.root, home });
     }
-    const envCases = (process.env.BSIM_CASES || '').trim();
-    const legacyData = flags.data !== undefined
-      ? path.resolve(String(flags.data))
-      : (envCases !== '' ? path.resolve(envCases) : (existing?.casesRoot ? path.resolve(existing.casesRoot) : null));
-    if (legacyData && flags.data !== undefined) process.stderr.write('bsim: --data is deprecated; runs now live under <workspace>/runs (0.3.0 removes --data)\n');
-    const data = legacyData ?? (wsTarget ? null : path.resolve(defaultCasesRoot(home)));
-    if (data && inside(pack.root, data)) throw new Error(`case root ${data} is inside the pack; case data must stay outside ${pack.root}`);
+    if (flags.data !== undefined) throw new Error('--data was removed in 0.3.0; pass --workspace <project directory>');
     const profileRoot = profileDir(home, profile);
-    for (const [label, guarded] of [
-      ['target profile', profileRoot],
-      ['profiles tree', path.join(home, 'profiles')],
-      ['session state', path.join(home, 'sessions')],
-      ['workspace documents', path.join(home, 'workspace-documents')],
-      ['deployment metadata', path.join(home, 'bizsim')],
-    ]) {
-      if (data && inside(guarded, data)) throw new Error(`case root ${data} is inside the ${label}; choose a directory outside it`);
-    }
-    if (data && path.resolve(data) === path.resolve(home)) throw new Error('case root must not be the home itself');
-    if (data && inside(data, home)) throw new Error(`home ${home} is inside the case root ${data}; choose a separate directory`);
     if (flags['from-tarball'] === true) throw new Error('missing --from-tarball <tgz>');
     const tarball = flags['from-tarball'] === undefined ? null : path.resolve(String(flags['from-tarball']));
     if (tarball && flags.link === true) throw new Error('--from-tarball and --link cannot be combined');
@@ -269,8 +251,7 @@ export const setup = {
     if (!version) throw new Error('dsh not found; install DSH or pass --dsh <path> (or set DSH_BIN)');
 
     ensureDirectory(home, 'home');
-    if (data) ensureDirectory(data, 'case root');
-    const env = { ...process.env, DSH_HOME: home, ...(wsTarget ? { BSIM_WORKSPACE: wsTarget } : {}), ...(data ? { BSIM_CASES: data } : {}) };
+    const env = { ...process.env, DSH_HOME: home, ...(wsTarget ? { BSIM_WORKSPACE: wsTarget } : {}) };
     const { manifest } = ensureWebProfile(invocation, home, profile, env);
     const bundles = profileBundles(manifest);
     if (bundles.includes('@deepseek-ai/dsh-experimental-agent-team-profile')) {
@@ -291,14 +272,27 @@ export const setup = {
     const workspace = ensureWorkspaceDocuments(home, profile, mode, flags['confine-workspace'] === true);
     ensureDedicatedDefaults(home, profile, mode);
 
-    const spec = tarball ? `file:${tarball}` : flags.link === true ? `link:${pack.root}` : `file:${pack.root}`;
-    runDsh(invocation, ['plugin', '--profile', profile, 'add', spec], { env });
     const installedRoot = path.join(profileDir(home, profile), 'node_modules', 'dsh-bizsim-pack');
     const installed = path.join(installedRoot, 'package.json');
-    if (!fs.existsSync(installed)) throw new Error(`install finished but ${installed} is missing`);
+    const packAlreadyInstalled = bundles.includes('dsh-bizsim-pack') && fs.existsSync(installed);
+    const wantsInstall = flags.install === true || tarball !== null || flags.link === true;
+    if (!packAlreadyInstalled && !wantsInstall) {
+      throw new Error('pack is not installed; install it in the DSH Plugins page (or pass --install for automation)');
+    }
+    const spec = packAlreadyInstalled
+      ? 'already-installed'
+      : (tarball ? `file:${tarball}` : flags.link === true ? `link:${pack.root}` : `file:${pack.root}`);
+    if (!packAlreadyInstalled) {
+      runDsh(invocation, ['plugin', '--profile', profile, 'add', spec], { env });
+      if (!fs.existsSync(installed)) throw new Error(`install finished but ${installed} is missing`);
+    }
     const installedIdentity = packIdentity(installedRoot);
     if (installedIdentity.name !== 'dsh-bizsim-pack') {
       throw new Error(`install finished but the installed package is ${installedIdentity.name}, not dsh-bizsim-pack`);
+    }
+    const installedBundles = profileBundles(readJson(path.join(profileRoot, 'package.json')));
+    if (!installedBundles.includes('dsh-bizsim-pack')) {
+      throw new Error('install finished but dsh-bizsim-pack is not in dsh.profile.bundles; rerun dsh plugin add');
     }
 
     const verifiedRow = findBlockRow(readPatch(home, profile).text, 'workspace-controller');
@@ -315,7 +309,6 @@ export const setup = {
       profile,
       profileMode: mode,
       workspaceConfined: workspace.confined,
-      ...(data ? { casesRoot: data } : {}),
       ...(wsTarget ? { workspace: { path: wsTarget } } : {}),
       port,
       installSpec: spec,
@@ -340,15 +333,12 @@ export const setup = {
       `profile: ${profile} (${mode})`,
       `pack: ${installedIdentity.name}@${installedIdentity.version}`,
       `workspace: ${wsTarget ?? '(none)'}`,
-      `cases: ${data ?? '(none)'}`,
       `workspace documents: ${confinement}`,
       '',
       `export DSH_HOME=${shellQuote(home)}`,
-      ...(data ? [`export BSIM_CASES=${shellQuote(data)}`] : []),
       ...(wsTarget ? [`export BSIM_WORKSPACE=${shellQuote(wsTarget)}`] : []),
       `export PATH=${shellQuote(binDir)}:$PATH`,
       record.dshCommand,
-      ...(data ? [`bsim init ${shellQuote(path.join(data, 'case-<slug>'))} --bp <bp> --type quick_review`] : []),
       ...(wsTarget ? [`bsim init --workspace ${shellQuote(wsTarget)} --bp <bp> --type quick_review`] : []),
       `bsim doctor --home ${shellQuote(home)} --profile ${shellQuote(profile)}`,
       '',

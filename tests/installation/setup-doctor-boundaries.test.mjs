@@ -29,8 +29,14 @@ function writeRecord(home, record, profile = 'bizsim') {
   fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 }
 
+function workspaceOf(root) {
+  const workspace = path.join(root, 'project');
+  fs.mkdirSync(workspace, { recursive: true });
+  return workspace;
+}
+
 function runSetup(root, dsh, args = []) {
-  return bsim(['setup', '--home', path.join(root, 'home'), '--data', path.join(root, 'cases'), '--dsh', dsh, ...args]);
+  return bsim(['setup', '--install', '--home', path.join(root, 'home'), '--workspace', workspaceOf(root), '--dsh', dsh, ...args]);
 }
 
 test('a dedicated setup writes one workspace row and the lead/zh defaults', () => {
@@ -45,7 +51,7 @@ test('a dedicated setup writes one workspace row and the lead/zh defaults', () =
   assert.equal((patch.match(/id: workspace-controller/g) ?? []).length, 1);
   assert.match(patch, /default: lead/);
   assert.match(patch, /preference: zh/);
-  const doctor = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--dsh', dsh, '--no-port']);
+  const doctor = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--workspace', workspaceOf(root), '--dsh', dsh, '--no-port']);
   assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
   assert.match(doctor.stdout, /PASS setup-home/);
   assert.match(doctor.stdout, /PASS setup-pack-digest/);
@@ -71,7 +77,7 @@ test('a shared profile keeps its locale/default and records no confinement', () 
   assert.doesNotMatch(patch, /default: lead/);
   assert.doesNotMatch(patch, /preference: zh/);
   assert.doesNotMatch(patch, /id: workspace-controller/);
-  const doctor = bsim(['doctor', '--home', home, '--profile', 'shared', '--dsh', dsh, '--no-port']);
+  const doctor = bsim(['doctor', '--home', home, '--profile', 'shared', '--workspace', workspaceOf(root), '--dsh', dsh, '--no-port']);
   assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
   assert.match(doctor.stdout, /WARN workspace-documents/);
 });
@@ -120,17 +126,20 @@ test('unusable workspace rows fail instead of becoming false confinement', () =>
   }
 });
 
-test('setup refuses a case root inside the profile before creating the home', () => {
+test('setup refuses a workspace inside the home before installing', () => {
   const { root, dsh } = temp();
   const home = path.join(root, 'home');
+  const inside = path.join(home, 'profiles/bizsim/node_modules/project');
+  fs.mkdirSync(inside, { recursive: true });
   const result = bsim([
     'setup', '--home', home,
-    '--data', path.join(home, 'profiles/bizsim/node_modules/cases'),
+    '--workspace', inside,
     '--dsh', dsh,
   ]);
   assert.equal(result.status, 2);
-  assert.match(result.stderr, /inside the target profile/);
-  assert.equal(fs.existsSync(home), false);
+  assert.match(result.stderr, /inside the DSH home/);
+  assert.equal(fs.existsSync(path.join(home, 'bizsim/setup.json')), false);
+  assert.equal(fs.existsSync(path.join(home, 'profiles')), true);
 });
 
 test('doctor fails a copied home, a tampered pack, a file root, and port zero', () => {
@@ -138,27 +147,27 @@ test('doctor fails a copied home, a tampered pack, a file root, and port zero', 
   const home = path.join(root, 'home');
   assert.equal(runSetup(root, dsh).status, 0);
 
+  const ws = workspaceOf(root);
   const copy = path.join(root, 'home-copy');
   fs.cpSync(home, copy, { recursive: true });
-  const copied = bsim(['doctor', '--home', copy, '--profile', 'bizsim', '--dsh', dsh, '--no-port']);
+  const copied = bsim(['doctor', '--home', copy, '--profile', 'bizsim', '--workspace', ws, '--dsh', dsh, '--no-port']);
   assert.equal(copied.status, 1);
   assert.match(copied.stdout, /FAIL setup-home/);
 
   const installed = path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack/src/index.js');
   fs.appendFileSync(installed, '\n// tampered\n');
-  const tampered = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--dsh', dsh, '--no-port']);
+  const tampered = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--workspace', ws, '--dsh', dsh, '--no-port']);
   assert.equal(tampered.status, 1);
   assert.match(tampered.stdout, /FAIL setup-pack-digest/);
 
-  fs.rmSync(path.join(root, 'cases'), { recursive: true, force: true });
-  fs.writeFileSync(path.join(root, 'cases'), 'not a directory\n');
-  const setupFile = path.join(home, 'bizsim/setup.json');
+  const fileWorkspace = path.join(root, 'workspace-file');
+  fs.writeFileSync(fileWorkspace, 'not a directory\n');
   const record = readRecord(home);
-  record.casesRoot = path.join(root, 'cases');
+  record.workspace = { path: fileWorkspace };
   writeRecord(home, record);
   const fileRoot = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--dsh', dsh, '--no-port']);
   assert.equal(fileRoot.status, 1);
-  assert.match(fileRoot.stdout, /FAIL cases-root/);
+  assert.match(fileRoot.stdout, /FAIL workspace/);
 
   const zero = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--dsh', dsh, '--port', '0']);
   assert.equal(zero.status, 1);
@@ -166,18 +175,20 @@ test('doctor fails a copied home, a tampered pack, a file root, and port zero', 
   assert.doesNotMatch(zero.stderr, /RangeError/);
 });
 
-test('a blank home resolves to the global default and a profile case root is refused', () => {
+test('a blank home resolves to the global default and a workspace inside it is refused', () => {
   const { root, dsh } = temp();
-  const blank = bsim(['setup', '--dsh', dsh, '--json'], { DSH_HOME: '', BSIM_HOME: '' });
+  const blank = bsim(['setup', '--install', '--dsh', dsh, '--json'], { DSH_HOME: '', BSIM_HOME: '' });
   assert.equal(blank.status, 2);
   assert.match(blank.stderr, /global DSH home/);
+  const insideWorkspace = path.join(root, 'home/profiles/bizsim/node_modules/project');
+  fs.mkdirSync(insideWorkspace, { recursive: true });
   const inside = bsim([
     'setup', '--home', path.join(root, 'home'),
-    '--data', path.join(root, 'home/profiles/bizsim/node_modules/cases'),
+    '--workspace', insideWorkspace,
     '--dsh', dsh,
   ]);
   assert.equal(inside.status, 2);
-  assert.match(inside.stderr, /inside the target profile/);
+  assert.match(inside.stderr, /inside the DSH home/);
 });
 
 test('a legacy setup-owned profile is re-detected as dedicated and restores defaults', () => {
@@ -193,7 +204,7 @@ test('a legacy setup-owned profile is re-detected as dedicated and restores defa
   fs.writeFileSync(patchFile, fs.readFileSync(patchFile, 'utf8')
     .replace(/\n- id: agent-preset-registry\n(?:  .*\n)*/m, '\n')
     .replace(/\n- id: locale\n(?:  .*\n)*/m, '\n'));
-  const warning = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--dsh', dsh, '--no-port']);
+  const warning = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--workspace', workspaceOf(root), '--dsh', dsh, '--no-port']);
   assert.equal(warning.status, 0, warning.stdout + warning.stderr);
   assert.match(warning.stdout, /WARN profile-defaults/);
 

@@ -7,7 +7,7 @@ but H1/H2 remain human decisions.
 
 ```sh
 source dev/env.sh
-pnpm bsim init runs/case-example --bp tests/fixtures/bp/sample.md --type stress_test
+pnpm bsim init --workspace . --slug example --bp tests/fixtures/bp/sample.md --type stress_test
 pnpm bsim status runs/case-example
 ```
 
@@ -16,11 +16,12 @@ Basis, scenarios, assessment, and panel artifacts are written by the phase skill
 when the phase starts. `structure` checks the current phase's set; v7 runs keep
 the old list.
 
-Open the dev Web GUI on a non-3080 port, choose the `runs/case-example` workspace, and
-select `BizSim Lead`. The Lead reads the injected `AGENTS.md` and `CURRENT.md`,
-then loads the entry skill that `CURRENT.md` names; `state.json` is for machine
-fields only. The case map is `README.md`; the phase contract is
-`reference/PHASES.md`.
+Open the dev Web GUI on a non-3080 port with the project directory selected as
+the workspace, open `runs/case-example` from the Cases view, and select
+`BizSim Lead`. The Lead session is created on the project workspace and bound to
+the run. It reads the injected `AGENTS.md` and `CURRENT.md`, then loads the entry
+skill that `CURRENT.md` names; `state.json` is for machine fields only. The run
+map is `README.md`; the phase contract is `reference/PHASES.md`.
 
 Flow:
 
@@ -81,25 +82,30 @@ the sections/rows for that level and rejects `TBD`/`TODO`/empty cells (use
 names `PLAN.md`.
 
 One run answers one question. A new decision question or a corrected BP is a new
-run (`bsim init`), not an edit of an existing bundle. The flat model is
-deliberate (D20); T-006 is the re-open condition for a project baseline. A
-material rerun on the same question is not a new question.
+run (`bsim init --workspace <project>`), not an edit of an existing bundle. The
+flat model is deliberate (D20); T-006 is the re-open condition for a project
+baseline. A material rerun on the same question is not a new question.
 
 ## Continue an existing run
 
 From the repo root:
 
 ```sh
-pnpm bsim list                 # every case; it never picks a "latest"
-pnpm bsim list --json
-pnpm bsim index                # writes runs/INDEX.md (derived, not state)
+pnpm bsim list --workspace .   # every case; it never picks a "latest"
+pnpm bsim list --workspace . --json
+pnpm bsim index --workspace .  # writes runs/INDEX.md (derived, not state)
 ```
 
 Read `RUN_RECORD.md` for identity, `state.json` for machine fields, and
 `CURRENT.md` for the question, entry skill, and next action. Choose the case by
 its question and BP hash, not by mtime. A fresh case's list question is
 `(H0 pending)` until H0 writes `RUN.md` `## Decision question`. From inside a
-case, `./bin/bsim list ..` points at the runs root.
+run, `./bin/bsim list` walks to the enclosing workspace's `runs/`;
+`--workspace <project>` names it explicitly.
+
+An old case root is not a discovery source. Copy one run into the workspace
+with `bsim adopt /old/cases/case-x --workspace .`; the source is unchanged
+unless `--move` is passed, and the copied run records `logs/migration.json`.
 
 A renamed directory is warned by `bsim status`; `run_id` stays the init slug. A
 run without `run_schema_version` is **legacy**: the record and any newer gate are
@@ -159,6 +165,6 @@ risk, not a product promise.
 ## See also
 
 - Gate matrix and status: [50-run-state](../design/50-run-state.md)
-- The phase I/O contract: [PHASES](../../packages/bizsim-pack/workspace/templates/run/reference/PHASES.md)
-- The case manual: [AGENTS](../../packages/bizsim-pack/workspace/AGENTS.md)
+- The phase I/O contract: [PHASES](../../packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md) (pack `workspace/` scaffold; rename pending)
+- The run manual: [AGENTS](../../packages/bizsim-pack/scaffold/AGENTS.md) (pack `workspace/` scaffold; rename pending)
 - Acceptance faces: [evaluation](../evaluation.md)

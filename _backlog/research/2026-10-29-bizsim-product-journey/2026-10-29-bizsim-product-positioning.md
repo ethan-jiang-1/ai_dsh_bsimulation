@@ -52,7 +52,7 @@ BizSim 不是一个“把 BP 丢给 AI 让它分析”的插件，也不是预�
 - [`README.md`](../../../README.md) 的产品描述和 `What it does`。
 - [`docs/design/30-simulation-method.md`](../../../docs/design/30-simulation-method.md) 的 BP -> Basis -> Scenario -> Brief 方法。
 - [`docs/CONTEXT.md`](../../../docs/CONTEXT.md) 的 Business Simulation、Scenario、Candidate、Decision Brief 定义。
-- [`packages/bizsim-pack/workspace/templates/run/reference/PHASES.md`](../../../packages/bizsim-pack/workspace/templates/run/reference/PHASES.md) 的阶段最小合同。
+- [`packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md`](../../../packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md) 的阶段最小合同。
 - [`openspec/specs/decision-brief/spec.md`](../../../openspec/specs/decision-brief/spec.md) 的终端输出契约。
 
 ### 1.2 case 不是聊天会话
@@ -62,7 +62,7 @@ BizSim 不是一个“把 BP 丢给 AI 让它分析”的插件，也不是预�
 证据：
 
 - [`docs/CONTEXT.md`](../../../docs/CONTEXT.md) 的 Workspace and case。
-- [`packages/bizsim-pack/workspace/AGENTS.md`](../../../packages/bizsim-pack/workspace/AGENTS.md) 的 case invariant。
+- [`packages/bizsim-pack/scaffold/AGENTS.md`](../../../packages/bizsim-pack/scaffold/AGENTS.md) 的 case invariant。
 - [`docs/design/10-architecture.md`](../../../docs/design/10-architecture.md) 的 Workspace and case。
 
 这意味着用户入口不应叫“新会话”或暗示它只是聊天；入口应表达为“新建推演/评审一个新问题”，继续已有问题则必须打开已有案件。
@@ -108,7 +108,7 @@ README 和内部方法要求用户最终确认：
 
 内部 roster 和 gate 差异存在，但不是用户可理解的选择说明。证据：
 
-- [`packages/bizsim-pack/workspace/templates/run/reference/OPERATIONS.md`](../../../packages/bizsim-pack/workspace/templates/run/reference/OPERATIONS.md) 的 roster。
+- [`packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md`](../../../packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md) 的 roster。
 - [`docs/design/20-roles.md`](../../../docs/design/20-roles.md) 的 run-type roster。
 - [`packages/bizsim-pack/src/lib/check.mjs`](../../../packages/bizsim-pack/src/lib/check.mjs) 的 phase gates。
 - 表单文案在 [`packages/bizsim-pack/src/client/client.js`](../../../packages/bizsim-pack/src/client/client.js) 的 `level.*` 和 `new.type`。

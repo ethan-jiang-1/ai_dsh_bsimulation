@@ -39,7 +39,7 @@ Read with [50-run-state](50-run-state.md) and [20-roles](20-roles.md).
 
 ## Case entry and navigation
 
-Read with the case manual, [workspace/AGENTS.md](../../packages/bizsim-pack/workspace/AGENTS.md).
+Read with the case manual, [scaffold/AGENTS.md](../../packages/bizsim-pack/scaffold/AGENTS.md).
 
 - `The case compass is derived`
 - `The entry skill resolves from the case state`

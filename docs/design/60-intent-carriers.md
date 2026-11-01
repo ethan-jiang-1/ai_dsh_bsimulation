@@ -14,7 +14,7 @@
 | Decision rationale | `openspec/changes/<id>/design.md` | change-scoped | docs/design |
 | Decision index | `docs/decisions.md` | one line per D-* | rationale dump |
 | Current architecture/guide | `docs/design/`, `docs/guides/` | now only | history |
-| Product run | `runs/<slug>/` | gitignored data | docs |
+| Product run | `<workspace>/runs/case-<slug>/` | gitignored data | docs |
 
 There is no `notes/` lifecycle directory and no `_backlog/plans/`. An issue
 graduates to a change through

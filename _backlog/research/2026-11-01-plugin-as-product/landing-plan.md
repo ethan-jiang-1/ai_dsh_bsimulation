@@ -206,7 +206,7 @@ P4 发布 + 真人 L4
 - `CONTEXT-MAP.md`、`docs/design/10-architecture.md`（三层拓扑 + header.cwd → working dir）、`docs/design/40-cockpit.md`、`docs/design/50-run-state.md`（命令面）、`docs/design/70-feedback-and-traces.md`（trace 判据）、`docs/00-index.md`、`AGENTS.md`、`CHARTER.md` 统一术语/路径。
 - `docs/guides/60-67` 逐篇改受影响段；新增 `docs/guides/68-plugin-product.md` 作为“启动—profile—workspace—run”唯一说明页（可选但推荐，避免规则散落）。
 - `packages/bizsim-pack/workspace/` → `scaffold/`；更新 `package.json files`、`ASSETS_SURFACE`、`checks/gates/workspace.mjs`、`initRun` 复制路径、测试、文档。
-- `packages/bizsim-pack/workspace/AGENTS.md`、`presets/*/preset.patch.yml`、`templates/run/reference/OPERATIONS.md`：项目根是 workspace，当前工作目录是 run；只写 run，不改项目其它；用户 `AGENTS.md` 优先；run 手册是流程权威；删 “or a user-provided directory”/“there is no project tree” 的旧口径。
+- `packages/bizsim-pack/scaffold/AGENTS.md`、`presets/*/preset.patch.yml`、`templates/run/reference/OPERATIONS.md`：项目根是 workspace，当前工作目录是 run；只写 run，不改项目其它；用户 `AGENTS.md` 优先；run 手册是流程权威；删 “or a user-provided directory”/“there is no project tree” 的旧口径。
 - `docs/decisions.md`：D20/D32/D36/D61/D67/D71/D80 加 “Superseded/Amended by D89”；D89 加一句“数据面保留，框架修正为 plugin-as-product”；新增 D 行（session 身份、安装面、pack 改名）。
 - `_backlog/triggers.md` T-006：resolve/re-scope，不能继续 active 地禁止 project tree。
 - `docs/guides/65-release.md`：0.1.6 → 0.2.0/当前版本；删“case root sibling”作为当前状态。
@@ -310,4 +310,4 @@ P4 发布 + 真人 L4
 - 证据：[gap-audit](gap-audit.md)
 - 详细 review：[review-plan](review-plan.md)
 - 拍板：[decision-register](decision-register.md)
-- 程序卡：[2026-11-01-plugin-as-product](../../issues/2026-11-01-plugin-as-product.md)
+- 程序卡：[2026-11-01-plugin-as-product](../../_archive/issues/2026-11-01-plugin-as-product.md)

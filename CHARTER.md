@@ -17,7 +17,9 @@ the policy owns the admission rule.
 
 ## 2. One state writer — with an honest limit
 
-- **Invariant:** `runs/<slug>/state.json` is written by `bsim` only.
+- **Invariant:** `<workspace>/runs/case-<slug>/state.json` is written by `bsim` only.
+  The Lead session is created on the project workspace, not the run; the run is
+  its bound effective working directory.
 - **Owner:** [run-protocol spec](openspec/specs/run-protocol/spec.md).
 - **Detector:** structure gate + the CLI tamper test.
 - **Limit:** a coherent hand edit that also repairs `CURRENT.md` and the
@@ -53,7 +55,7 @@ the policy owns the admission rule.
 
 - **Invariant:** a failed check, turn, or publish leaves a durable row or
   report; an end-to-end claim names the screenshot, the report, the session id,
-  and the cwd match.
+  and the project-workspace + bound-run match.
 - **Owner:** [feedback and traces](docs/design/70-feedback-and-traces.md)
   (design-owned; no `run-protocol` requirement yet — that is a known gap, not a
   second authority).
@@ -96,7 +98,7 @@ the policy owns the admission rule.
 
 - **Invariant:** a run's manual is a versioned copy; when it drifts from the
   pack, `bsim status` warns before an agent trusts it.
-- **Owner:** run-protocol + [run manual](packages/bizsim-pack/workspace/AGENTS.md).
+- **Owner:** run-protocol + [run manual](packages/bizsim-pack/scaffold/AGENTS.md) (pack scaffold).
 - **Detector:** the manual-drift warning and the run audit.
 - **Anti-pattern:** a reviewed run still following a manual that says FINAL
   exists only at `closed`.

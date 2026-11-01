@@ -6,7 +6,7 @@ read independently.
 
 | Module | Owns |
 |---|---|
-| `bundle/env.mjs` | `ROOT`, `BP`, CLI path, temp run, `bsim`, `withHome` |
+| `bundle/env.mjs` | `ROOT`, `BP`, CLI path, temp workspace + `runs/case-*` run, `workspaceOf`, `bsim`, `withHome` |
 | `bundle/basis.mjs` | Basis markdown/json/sources, default B row |
 | `bundle/assessment.mjs` | ASSESSMENT and D register, scenarios |
 | `bundle/final.mjs` | FINAL sections and evidence headers |

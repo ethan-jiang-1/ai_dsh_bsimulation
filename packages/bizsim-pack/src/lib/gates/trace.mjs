@@ -31,11 +31,26 @@ export function checkTrace(runDir) {
     } else {
       try {
         const summary = summarizeSessionLog(lookup.log);
+        const runPath = canonicalPath(runDir);
+        const parent = path.dirname(runPath);
+        const workspace = path.basename(parent) === 'runs' ? path.dirname(parent) : parent;
         if (!summary.cwd) {
-          errors.push(`session ${state.session_id} has no session.cwd; cannot prove which run it belongs to`);
-        } else if (canonicalPath(summary.cwd) !== canonicalPath(runDir)) {
+          errors.push(`session ${state.session_id} has no session.cwd; cannot prove which workspace it belongs to`);
+        } else if (canonicalPath(summary.cwd) === runPath) {
           errors.push(
-            `session ${state.session_id} belongs to ${summary.cwd}, not ${runDir}; link this run to its own session`,
+            `legacy-cwd-is-run: session ${state.session_id} was created on ${summary.cwd}; open a new session on ${workspace}`,
+          );
+        } else if (canonicalPath(summary.cwd) !== workspace) {
+          errors.push(
+            `session ${state.session_id} belongs to workspace ${summary.cwd}, not ${workspace}; link this run to its own session`,
+          );
+        } else if (!summary.workingDirectory) {
+          errors.push(
+            `session ${state.session_id} has no working-directory/change; it is not bound to ${runDir}`,
+          );
+        } else if (canonicalPath(summary.workingDirectory) !== runPath) {
+          errors.push(
+            `session ${state.session_id} is working in ${summary.workingDirectory}, not ${runDir}; link this run to its own session`,
           );
         }
         if (summary.agentPreset !== 'lead') {

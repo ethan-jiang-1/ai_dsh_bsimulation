@@ -122,7 +122,8 @@ async function bootProfile(homeDir) {
 
 function standaloneSmoke(tarball) {
   const standaloneHome = path.join(tmp, 'standalone-home');
-  const standaloneCases = path.join(tmp, 'standalone-cases');
+  const standaloneWorkspace = path.join(tmp, 'standalone-project');
+  fs.mkdirSync(standaloneWorkspace, { recursive: true });
   const wrapper = path.join(tmp, 'dsh.mjs');
   const cli = path.join(root, 'vendor/dsh/apps/cli/src/bin.ts');
   fs.writeFileSync(wrapper, `#!/usr/bin/env node
@@ -131,9 +132,9 @@ const result = spawnSync(process.execPath, ['--import', 'tsx/esm', ${JSON.string
 process.exit(result.status ?? 1);
 `, 'utf8');
   const setup = JSON.parse(run(process.execPath, [
-    path.join(pack, 'scripts/bsim/cli.mjs'), 'setup',
+    path.join(pack, 'scripts/bsim/cli.mjs'), 'setup', '--install',
     '--home', standaloneHome,
-    '--data', standaloneCases,
+    '--workspace', standaloneWorkspace,
     '--dsh', wrapper,
     '--from-tarball', tarball,
     '--json',
@@ -159,8 +160,8 @@ process.exit(result.status ?? 1);
   const config = dsh(['--profile', 'bizsim', '--dump-config'], { DSH_HOME: standaloneHome });
   const rows = assertRows(config, 'standalone profile');
 
-  const caseDir = path.join(standaloneCases, 'case-smoke');
-  run(process.execPath, [installed, 'init', caseDir, '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review'], {}, root);
+  run(process.execPath, [installed, 'init', '--workspace', standaloneWorkspace, '--slug', 'smoke', '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review'], {}, root);
+  const caseDir = path.join(standaloneWorkspace, 'runs', 'case-smoke');
   dsh(['plugin', '--profile', 'bizsim', 'remove', 'dsh-bizsim-pack'], { DSH_HOME: standaloneHome });
   const after = JSON.parse(fs.readFileSync(path.join(standaloneHome, 'profiles/bizsim/package.json'), 'utf8'));
   if ((after?.dsh?.profile?.bundles ?? []).includes('dsh-bizsim-pack')) throw new Error('uninstall left the pack bundle selected');

@@ -103,7 +103,7 @@ test('the host routes return a projection, FINAL, and 404 for a non-run', () => 
   const routes = new Map();
   const ctx = { webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } };
   registerCockpitRoutes(ctx);
-  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new', '/bizsim/session/enter']);
+  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new', '/bizsim/workspace', '/bizsim/session/enter']);
 
   const response = () => {
     const out = { status: 0, headers: {}, body: '' };
@@ -193,6 +193,53 @@ test('the host routes reject malformed cases requests and missing FINAL', async 
   const final = response();
   routes.get('/bizsim/final')({ url: `/bizsim/final?run=${encodeURIComponent(runDir)}` }, final.res);
   assert.equal(final.out.status, 404);
+  dispose();
+});
+
+test('the cases route reads a project workspace and the startup route resolves env/none', async () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cases-ws-'));
+  test.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const ws = path.join(base, 'project');
+  const run = path.join(ws, 'runs', 'case-a');
+  fs.mkdirSync(run, { recursive: true });
+  fs.writeFileSync(path.join(run, 'state.json'), JSON.stringify({ run_id: 'case-a', run_schema_version: 10 }));
+  fs.writeFileSync(path.join(run, 'RUN_RECORD.md'), '# run\n');
+  const routes = new Map();
+  const dispose = registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  const response = () => {
+    const out = { status: 0, headers: {}, body: '' };
+    return { out, res: { writeHead: (status, headers) => { out.status = status; out.headers = headers; }, end: (body) => { out.body = body; } } };
+  };
+  const post = response();
+  await routes.get('/bizsim/cases')({
+    method: 'POST',
+    async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify({ paths: [ws, run] })); },
+  }, post.res);
+  assert.equal(post.out.status, 200);
+  const body = JSON.parse(post.out.body);
+  assert.equal(body.cases[0].isWorkspace, true);
+  assert.equal(body.cases[0].runs.length, 1);
+  assert.equal(body.cases[0].runs[0].path, run);
+  assert.equal(body.cases[1].isWorkspace, false);
+  assert.equal(body.cases[1].legacyRun, true);
+
+  const previousHome = process.env.BSIM_HOME;
+  const previousWorkspace = process.env.BSIM_WORKSPACE;
+  try {
+    process.env.BSIM_HOME = base;
+    process.env.BSIM_WORKSPACE = ws;
+    const env = response();
+    routes.get('/bizsim/workspace')({ method: 'GET', url: '/bizsim/workspace' }, env.res);
+    assert.equal(env.out.status, 200);
+    assert.deepEqual(JSON.parse(env.out.body), { workspace: ws, source: 'env', exists: true });
+    delete process.env.BSIM_WORKSPACE;
+    const none = response();
+    routes.get('/bizsim/workspace')({ method: 'GET', url: '/bizsim/workspace' }, none.res);
+    assert.deepEqual(JSON.parse(none.out.body), { workspace: null, source: null, exists: false });
+  } finally {
+    if (previousHome === undefined) delete process.env.BSIM_HOME; else process.env.BSIM_HOME = previousHome;
+    if (previousWorkspace === undefined) delete process.env.BSIM_WORKSPACE; else process.env.BSIM_WORKSPACE = previousWorkspace;
+  }
   dispose();
 });
 

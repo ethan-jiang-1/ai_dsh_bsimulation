@@ -8,12 +8,24 @@ import { ROOT, BP } from '../paths.mjs';
 export { ROOT, BP };
 export const CLI = path.join(ROOT, 'packages/bizsim-pack/scripts/bsim/cli.mjs');
 
-/** Fresh run bundle in a temp dir. The caller may leave it behind. */
+/**
+ * Fresh run bundle in a temp dir, shaped like a real project workspace:
+ * `<root>/project/runs/case-run`. The caller may leave it behind.
+ */
 export function freshRun({ type = 'quick_review' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-fixture-'));
-  const runDir = path.join(root, 'run');
+  const workspace = path.join(root, 'project');
+  fs.mkdirSync(path.join(workspace, 'runs'), { recursive: true });
+  const runDir = path.join(workspace, 'runs', 'case-run');
   initRun({ runDir, bpPath: BP, runType: type });
   return runDir;
+}
+
+/** The project workspace a run directory belongs to (`runs/case-<slug>`). */
+export function workspaceOf(runDir) {
+  const resolved = path.resolve(runDir);
+  const parent = path.dirname(resolved);
+  return path.basename(parent) === 'runs' ? path.dirname(parent) : parent;
 }
 
 /** Run the product CLI; never throws, and keeps stderr on success too. */

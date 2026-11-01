@@ -17,7 +17,7 @@ function goodManifest(overrides = {}) {
       './icon': './icon.svg',
     },
     files: [
-      'presets/**', 'workspace/**', 'scripts/**', 'src/**', 'cordis.patch.yml',
+      'presets/**', 'scaffold/**', 'scripts/**', 'src/**', 'cordis.patch.yml',
       'LICENSE', 'icon.svg', 'locale/*.json',
     ],
     engines: { node: '^22.19.0 || >=24.0.0', dsh: '>=0.2.1-rc.2 <0.3.0' },
@@ -34,7 +34,7 @@ test('the 0.1.0 tag shape fails: no bin, no license/icon/locale exports', () => 
     version: '0.1.0',
     bin: undefined,
     exports: { '.': './src/index.js', './package.json': './package.json', './client': './src/client/client.js' },
-    files: ['presets/**', 'workspace/**', 'scripts/**', 'src/**', 'cordis.patch.yml'],
+    files: ['presets/**', 'scaffold/**', 'scripts/**', 'src/**', 'cordis.patch.yml'],
   }), '0.1.0');
   const text = problems.join('\n');
   assert.match(text, /bin\.bsim/);

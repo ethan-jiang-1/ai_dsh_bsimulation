@@ -11,20 +11,20 @@ The DSH session log is the canonical execution trace. It records model-visible
 messages, tool calls and results, HITL questions/answers, and `present`. We do
 not copy it into the run bundle and we do not invent a parallel event stream.
 
-Execution evidence is **local to the DSH home**, but a case is portable. When
-the host half observes `present`, it writes one case-relative row to
+Execution evidence is **local to the DSH home**, but a run bundle is portable.
+When the host half observes `present`, it writes one run-relative row to
 `logs/present.jsonl`. `bsim publish` treats a readable log as the evidence and
 requires the receipt to reconcile to it by `seq`/`call_id`; only when no log is
-reachable is the receipt the evidence (`receipt-only`). A case moved with a
+reachable is the receipt the evidence (`receipt-only`). A run moved with a
 receipt can publish; without one, the log is the only source, `TRACE.md` remains
 a derived projection, and a handoff still carries FINAL, decisions, checks, the
-receipt, and the case artifacts rather than the raw log.
+receipt, and the run artifacts rather than the raw log.
 
 The run bundle stores only **pointers and curation**:
 
 | Artifact | Role | Writer |
 |---|---|---|
-| `state.json#session_id` | links the run to its DSH session | `bsim session` |
+| `state.json#session_id` | links the run to its DSH session; the session is created on the project workspace and bound to the run | `bsim session` |
 | `human/FEEDBACK.md` | curated human/system feedback rows | `bsim feedback` |
 | `logs/checks.md` | product gate audit (append-only) | `bsim init`/`advance`/`rerun`/`archive`/`restore`/`accept-pack`/`migrate-case`/`publish`; a failing `bsim check` |
 | `logs/present.jsonl` | portable present declaration | the host half on `deliverables/presented` |
@@ -67,12 +67,14 @@ Examples:
 - `controlled observation` — a real UI/model/probe run; not a regression gate.
 - `human review` — a named human accepts the judgment.
 
-`bsim check --gate trace` proves the session link resolves, the log's
-`session.cwd` is this run directory by canonical path, the log contains
+`bsim check --gate trace` proves the session link resolves, the log's `session`
+header `cwd` is the run's project workspace by canonical path, and the log's
+last `working-directory/change` is the run directory. It also requires
 `agentPreset: lead`, the Lead tool face (`ask_user_question`, `present`,
 `spawn_teammate`), an assistant message, and a last turn that ended with
-`turn/end`. A log bound to another workspace, a missing `cwd`, a failed last
-turn, or an unsupported log generation fails: one session belongs to one run.
+`turn/end`. A cwd-is-run session is legacy and rejected; a log bound to another
+workspace, a missing or foreign `working-directory/change`, a failed last turn,
+or an unsupported log generation fails. One session belongs to one run.
 The gate does not depend on system-prompt prose; the prose remains a `bsim
 trace` output, not a gate input. The normative requirement is
 [run-protocol §trace gate](../../openspec/specs/run-protocol/spec.md); this page
@@ -92,7 +94,7 @@ subagent sessions). Symptoms are evidence of what happened, not a verdict.
 
 - No dedicated replay UI; live observation is the DSH Web UI,
   `probes/e2e/session.mjs` (start GUI + Chrome, drive a turn, assert the page's
-  session matches the log's `cwd`, screenshot the completed answer),
+  session matches the log's workspace `cwd`, screenshot the completed answer),
   `probes/session/` (headless turn + raw trace), and
   `probes/cdp/page-probe.mjs` (static page render + screenshot).
 - Page replay is a dev probe, not a gate: `probes/e2e/page-replay.mjs` opens an
@@ -106,15 +108,17 @@ subagent sessions). Symptoms are evidence of what happened, not a verdict.
   surface replay is `tests/contracts/cockpit-documents.test.mjs`: it renders
   Brief, Decision, and Process documents from a fixture projection, with no
   Chrome and no model.
-- `--workspace` is a claim, and the page probe tries to make it true: it reads
-  the workspace chip, selects a registered target through the page picker, and
-  refuses before typing when the target is not listed. A stale remembered
-  workspace cannot send the turn into another case. The report's `presetSeat` is
+- `--workspace` is a claim, and the page probe tries to make it true for the
+  **project**: it reads the workspace chip, selects a registered target through
+  the page picker, and refuses before typing when the target is not listed. A
+  stale remembered workspace cannot send the turn into another project. A
+  run-level claim still needs the bound `working-directory/change` from
+  `bsim trace`; the probe does not yet assert it. The report's `presetSeat` is
   page context, and `sessionPreset` is authority.
-- A workspace can accumulate unlinked sessions from probes and teammates.
-  `bsim trace --orphans [--json]` lists them with ids and mtimes; it never
-  deletes or rewrites a log and writes nothing into the case. Cleanup stays a
-  human decision; T-018 is case retention, not session-log retention.
+- A project workspace can accumulate unlinked sessions from probes and
+  teammates. `bsim trace --orphans [--json]` lists them with ids and mtimes; it
+  never deletes or rewrites a log and writes nothing into the run. Cleanup stays
+  a human decision; T-018 is run retention, not session-log retention.
 - `bsim trace` is a summary, not an event replay. The session log is the replay
   source.
 

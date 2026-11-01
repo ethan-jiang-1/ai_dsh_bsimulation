@@ -41,21 +41,22 @@ function read(file) {
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bizsim-windows-'));
 const home = path.join(tmp, 'home with space');
-const data = path.join(tmp, 'cases 空格');
+const workspace = path.join(tmp, 'project 空格');
+fs.mkdirSync(workspace, { recursive: true });
 try {
   const dsh = makeFakeDsh(tmp, pack);
-  const setup = JSON.parse(run(['setup', '--home', home, '--data', data, '--dsh', dsh, '--json']));
-  if (path.resolve(setup.casesRoot) !== path.resolve(data)) throw new Error(`setup recorded ${setup.casesRoot}`);
+  const setup = JSON.parse(run(['setup', '--install', '--home', home, '--workspace', workspace, '--dsh', dsh, '--json']));
+  if (path.resolve(setup.workspace.path) !== fs.realpathSync(workspace)) throw new Error(`setup recorded ${setup.workspace?.path}`);
   if (!fs.existsSync(path.join(home, 'bizsim/setup.json'))) throw new Error('setup record missing');
 
   const doctor = JSON.parse(run(['doctor', '--home', home, '--profile', 'bizsim', '--dsh', dsh, '--no-port', '--data', '--json']));
   if (!doctor.ok) throw new Error(`doctor failed: ${JSON.stringify(doctor.checks)}`);
-  if (!Array.isArray(doctor.data) || !doctor.data.some((row) => row.id === 'cases-root')) {
+  if (!Array.isArray(doctor.data) || !doctor.data.some((row) => row.id === 'run-set')) {
     throw new Error('doctor --data inventory missing');
   }
 
-  const caseDir = path.join(data, 'case-windows');
-  run(['init', caseDir, '--bp', bp, '--type', 'quick_review']);
+  run(['init', '--workspace', workspace, '--slug', 'windows', '--bp', bp, '--type', 'quick_review']);
+  const caseDir = path.join(workspace, 'runs', 'case-windows');
   const status = run(['status', caseDir]);
   if (!status.includes('case-windows')) throw new Error('status did not name the case');
   const listed = run(['list'], { DSH_HOME: home, BSIM_CASES: '' });

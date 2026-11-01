@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { bsim, freshRun } from '../helpers/run.mjs';
+import { bsim, freshRun, workspaceOf } from '../helpers/run.mjs';
 
 function withCase() {
   const runDir = freshRun();
@@ -20,16 +20,16 @@ test('archive requires --yes, moves under .archive, and list hides it', () => {
   const yes = bsim(['archive', runDir, '--yes', '--json']);
   assert.equal(yes.status, 0, yes.stderr);
   const result = JSON.parse(yes.stdout);
-  assert.equal(result.runId, 'run');
+  assert.equal(result.runId, path.basename(runDir));
   assert.ok(result.to.includes(`${path.sep}.archive${path.sep}`));
   assert.equal(fs.existsSync(runDir), false);
   assert.equal(fs.existsSync(path.join(result.to, 'state.json')), true);
   assert.equal(fs.existsSync(`${result.to}.json`), true);
-  const listed = bsim(['list', root]);
+  const listed = bsim(['list', '--workspace', workspaceOf(runDir)]);
   assert.equal(listed.status, 0, listed.stderr);
   assert.doesNotMatch(listed.stdout, /\brun\b/);
-  assert.equal(bsim(['index', root]).status, 0);
-  assert.doesNotMatch(fs.readFileSync(path.join(root, 'INDEX.md'), 'utf8'), /\brun\b/);
+  assert.equal(bsim(['index', '--workspace', workspaceOf(runDir)]).status, 0);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'INDEX.md'), 'utf8'), /case-run/);
 });
 
 test('restore returns the original basename and appends a row', () => {
@@ -53,7 +53,7 @@ test('archive refuses a live lock and a non-archived purge', () => {
   assert.equal(locked.status, 2);
   assert.match(locked.stderr, /locked/);
   fs.rmSync(path.join(runDir, '.bsim.lock'));
-  const purge = bsim(['purge', runDir, '--id', 'run', '--yes']);
+  const purge = bsim(['purge', runDir, '--id', path.basename(runDir), '--yes']);
   assert.equal(purge.status, 2);
   assert.match(purge.stderr, /non-archived/);
 });
@@ -70,14 +70,14 @@ test('purge needs the archived run id, --yes, and leaves a session log alone', (
   assert.equal(noId.status, 2);
   const wrongId = bsim(['purge', archived.to, '--id', 'other', '--yes'], { DSH_HOME: home });
   assert.equal(wrongId.status, 2);
-  const noYes = bsim(['purge', archived.to, '--id', 'run'], { DSH_HOME: home });
+  const noYes = bsim(['purge', archived.to, '--id', path.basename(runDir)], { DSH_HOME: home });
   assert.equal(noYes.status, 2);
-  const purged = bsim(['purge', archived.to, '--id', 'run', '--yes', '--json'], { DSH_HOME: home });
+  const purged = bsim(['purge', archived.to, '--id', path.basename(runDir), '--yes', '--json'], { DSH_HOME: home });
   assert.equal(purged.status, 0, purged.stderr);
   assert.equal(fs.existsSync(archived.to), false);
   assert.equal(fs.existsSync(path.join(session, 'session.v4.jsonl')), true);
   const audit = fs.readFileSync(path.join(root, '.archive/_audit.jsonl'), 'utf8');
-  assert.match(audit, /"run_id":"run"/);
+  assert.match(audit, new RegExp(`"run_id":"${path.basename(runDir)}"`));
 });
 
 test('restore refuses an existing target and --to moves to a chosen name', () => {

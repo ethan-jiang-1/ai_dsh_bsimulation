@@ -1,78 +1,79 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { allowFlags, requireDir } from '../args.mjs';
 import { basisDigest } from '../../../src/lib/digest.mjs';
 import { readQuestion } from '../../../src/lib/navigation.mjs';
 import { assertCaseRoot } from '../../../src/lib/paths.mjs';
 import { readState } from '../../../src/lib/state.mjs';
-import { expandHome, setupProfiles } from '../env.mjs';
-import { qualifiesAsRunSet } from '../workspace.mjs';
+import { expandHome, readSetup, setupProfiles } from '../env.mjs';
+import { qualifiesAsWorkspace } from '../workspace.mjs';
 
 const COLUMNS = ['case', 'run_type', 'phase', 'status', 'schema', 'updated_at', 'question'];
 
 /**
- * One case-root resolver. A positional root wins, then BSIM_CASES, then the
- * unique setup record (or the default profile's entry), then the repository
- * `./runs` with a warning. More than one profile without an explicit root is
- * an error: picking one silently would list or index another profile's cases.
+ * The one workspace resolver for read commands. Explicit `--workspace` wins,
+ * then `BSIM_WORKSPACE`, then the selected setup record's workspace, then the
+ * nearest ancestor whose `runs/` qualifies. `BSIM_CASES` and `casesRoot` were
+ * removed in 0.3.0: they fail with a migration message instead of becoming a
+ * third discovery contract.
  */
-/**
- * Reads classify a path without inventing behaviour: a `runs/` container with a
- * real run (or marker) is a workspace, anything else is the run set itself, so
- * an explicit legacy root and a bare directory keep their old meaning.
- */
-function classifyReadTarget(input, source) {
-  const dir = path.resolve(expandHome(input));
-  const nested = path.join(dir, 'runs');
-  if (qualifiesAsRunSet(nested)) return { root: nested, source, warning: null };
-  return { root: dir, source, warning: null };
-}
-
-export function resolveCasesRoot(positional) {
-  if (positional[1]) return classifyReadTarget(positional[1], 'argument');
+export function resolveWorkspace({ explicit = null } = {}) {
+  if (typeof explicit === 'string' && explicit.trim() !== '') {
+    return workspaceAt(explicit, 'argument');
+  }
   const envWorkspace = (process.env.BSIM_WORKSPACE || '').trim();
-  if (envWorkspace) return classifyReadTarget(envWorkspace, 'env');
-  const env = (process.env.BSIM_CASES || '').trim();
-  if (env) return { root: path.resolve(env), source: 'env', warning: null };
-  const rawHome = (process.env.BSIM_HOME || '').trim() || (process.env.DSH_HOME || '').trim();
-  if (rawHome) {
-    const home = path.resolve(expandHome(rawHome));
+  if (envWorkspace !== '') return workspaceAt(envWorkspace, 'env');
+  if ((process.env.BSIM_CASES || '').trim() !== '') {
+    throw new Error('BSIM_CASES was removed in 0.3.0; pass --workspace <project directory> or set BSIM_WORKSPACE');
+  }
+  const home = path.resolve(expandHome(
+    (process.env.BSIM_HOME || process.env.DSH_HOME || '').trim() || path.join(os.homedir(), '.dsh'),
+  ));
+  if (process.env.BSIM_HOME || process.env.DSH_HOME) {
     let entries = [];
     try {
       entries = setupProfiles(home);
-    } catch (error) {
-      return {
-        root: path.resolve('runs'),
-        source: 'cwd',
-        warning: `setup record at ${home} is unreadable (${error.message}); using ./runs`,
-      };
-    }
-    if (entries.length === 1) {
-      const record = entries[0].record;
-      if (record?.workspace?.path) return classifyReadTarget(record.workspace.path, `setup:${entries[0].profile}`);
-      if (record?.casesRoot) return { root: path.resolve(record.casesRoot), source: `setup:${entries[0].profile}`, warning: null };
-      return {
-        root: path.resolve('runs'),
-        source: 'cwd',
-        warning: `setup record for ${entries[0].profile} has no workspace; using ./runs`,
-      };
+    } catch {
+      entries = [];
     }
     if (entries.length > 1) {
-      const names = entries.map((entry) => entry.profile).join(', ');
-      throw new Error(`multiple setup records (${names}); pass a case root or set BSIM_CASES`);
+      throw new Error(`multiple setup records (${entries.map((entry) => entry.profile).join(', ')}); pass --workspace <project directory>`);
+    }
+    const record = readSetup(home);
+    if (record?.workspace?.path) return workspaceAt(record.workspace.path, `setup:${record.profile}`);
+    if (record?.casesRoot) {
+      throw new Error('the setup record still points at a legacy casesRoot; rerun bsim setup --workspace <project directory>');
     }
   }
-  return {
-    root: path.resolve('runs'),
-    source: 'cwd',
-    warning: 'no setup record; using ./runs (pass a root or set BSIM_CASES for a deployed home)',
-  };
+  let dir = path.resolve(process.cwd());
+  for (;;) {
+    if (qualifiesAsWorkspace(dir)) {
+      return { workspace: dir, root: path.join(dir, 'runs'), source: 'ancestor' };
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  throw new Error('no workspace resolved; pass --workspace <dir> or set BSIM_WORKSPACE');
+}
+
+function workspaceAt(value, source) {
+  const resolved = path.resolve(expandHome(value));
+  let stat = null;
+  try {
+    stat = fs.statSync(resolved);
+  } catch {
+    throw new Error(`workspace ${value} does not exist; create it first or pass an existing directory`);
+  }
+  if (!stat.isDirectory()) throw new Error(`workspace ${value} is not a directory`);
+  return { workspace: resolved, root: path.join(resolved, 'runs'), source };
 }
 
 /**
- * Read-only bundle enumeration. A directory without `state.json` is a probe
- * workspace and is skipped; a malformed bundle is reported as invalid, never
- * fixed and never selected as latest.
+ * Read-only bundle enumeration. A directory without `state.json` is skipped; a
+ * malformed bundle is reported as invalid, never fixed and never selected as
+ * latest.
  */
 export function listRuns(runsRoot) {
   if (!fs.existsSync(runsRoot)) return [];
@@ -132,27 +133,25 @@ export const digest = {
 };
 
 export const list = {
-  usage: 'bsim list [runsRoot] [--json]   # default: $BSIM_CASES, the setup record, or ./runs',
-  run({ positional, flags }) {
-    allowFlags(flags, ['json']);
-    const resolved = resolveCasesRoot(positional);
-    if (resolved.warning) process.stderr.write(`bsim: ${resolved.warning}\n`);
+  usage: 'bsim list --workspace <dir> [--json]',
+  run({ flags }) {
+    allowFlags(flags, ['workspace', 'json']);
+    const resolved = resolveWorkspace({ explicit: flags.workspace });
     const rows = listRuns(resolved.root);
     if (flags.json) {
       process.stdout.write(`${JSON.stringify(rows, null, 2)}\n`);
       return 0;
     }
-    process.stdout.write(rows.length === 0 ? '(no cases)\n' : `${table(rows)}\n`);
+    process.stdout.write(rows.length === 0 ? '(no runs)\n' : `${table(rows)}\n`);
     return 0;
   },
 };
 
 export const index = {
-  usage: 'bsim index [runsRoot]   # default: $BSIM_CASES, the setup record, or ./runs',
-  run({ positional, flags }) {
-    allowFlags(flags, []);
-    const resolved = resolveCasesRoot(positional);
-    if (resolved.warning) process.stderr.write(`bsim: ${resolved.warning}\n`);
+  usage: 'bsim index --workspace <dir>',
+  run({ flags }) {
+    allowFlags(flags, ['workspace']);
+    const resolved = resolveWorkspace({ explicit: flags.workspace });
     const runsRoot = resolved.root;
     assertCaseRoot(runsRoot);
     const rows = listRuns(runsRoot);
@@ -178,7 +177,7 @@ export const index = {
       if (!stat.isFile()) throw new Error(`refusing to overwrite ${file}: not a regular file`);
       const current = fs.readFileSync(file, 'utf8');
       if (!current.startsWith('# Cases (derived)\n')) {
-        throw new Error(`refusing to overwrite ${file}: not a generated case index; move it or choose another root`);
+        throw new Error(`refusing to overwrite ${file}: not a generated case index; move it or choose another workspace`);
       }
     }
     fs.mkdirSync(runsRoot, { recursive: true });

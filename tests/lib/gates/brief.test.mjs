@@ -283,12 +283,12 @@ test('the final gate requires the v9 brief region', () => {
 test('the v9 template, skills, persona, and ledger carry the contract', () => {
   const root = path.resolve(fileURLToPath(new URL('../../..', import.meta.url)));
   const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
-  const template = read('packages/bizsim-pack/workspace/templates/run/deliverables/FINAL.template.md');
+  const template = read('packages/bizsim-pack/scaffold/templates/run/deliverables/FINAL.template.md');
   assert.match(template, /## Decision brief/);
   assert.match(template, /bizsim:brief:start/);
   assert.equal(template.includes('## One-minute summary'), false);
 
-  const ledger = read('packages/bizsim-pack/workspace/templates/run/decisions/DECISIONS.md');
+  const ledger = read('packages/bizsim-pack/scaffold/templates/run/decisions/DECISIONS.md');
   assert.match(ledger, /\| note \|/);
 
   const synthesize = read('packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md');

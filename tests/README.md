@@ -1,7 +1,7 @@
 # tests — keyless
 
 `node:test` only. No model and no browser; the CLI suites spawn `bsim` as a
-child process with a temp run bundle.
+child process with a temp workspace and one `runs/case-<slug>` run bundle.
 
 | Dir | Role |
 |---|---|
@@ -18,7 +18,7 @@ child process with a temp run bundle.
 |---|---|---|---|
 | unit | `lib/` | `pnpm test` | none |
 | contract | `contracts/` | `pnpm test` | none |
-| CLI | `cli/` | `pnpm test` | a temp run bundle |
+| CLI | `cli/` | `pnpm test` | a temp workspace + run |
 | installation | `installation/` | `pnpm test` | temp `DSH_HOME`/pack |
 | dev-gate | `checks/` | `pnpm test` | temp repo fixtures |
 | live probe | `../probes/` | manual / scheduled | Chrome and/or a model; **not** part of `pnpm test` |

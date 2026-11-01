@@ -16,7 +16,7 @@ Start here; load the next doc only when the task needs it:
 | a product term is ambiguous, or you are naming an artifact | [CONTEXT-MAP.md](CONTEXT-MAP.md) + [docs/CONTEXT.md](docs/CONTEXT.md) |
 | you need to locate a fact | [docs/00-index.md](docs/00-index.md) |
 | you are about to edit code, tests, or docs | [docs/guides/60-dev-loop.md](docs/guides/60-dev-loop.md) |
-| you are running the product | [workspace/AGENTS.md](packages/bizsim-pack/workspace/AGENTS.md), the run manual |
+| you are running the product | [scaffold/AGENTS.md](packages/bizsim-pack/scaffold/AGENTS.md), the run manual copied from the pack's run scaffold assets |
 
 The chain is a budget, not a checklist: a fresh agent should reach a narrow,
 task-specific diff without reading every design doc first.
@@ -25,11 +25,11 @@ task-specific diff without reading every design doc first.
 
 ```text
 vendor/dsh/                  pinned DSH submodule (gitlink; init before use)
-packages/bizsim-pack/        the only publish unit: presets/skills/workspace/bsim/client
+packages/bizsim-pack/        the only publish unit: presets/skills/run scaffold/bsim/client
 _dist/                      generated handoff: tarball (ignored) + tracked 安装手册.md
 dev/                         tracked dev env: env.sh, vendor-build.sh, hooks
 runtime/                     gitignored dev DSH home and smoke residue
-runs/                        gitignored product run bundles
+runs/                        this repo's gitignored dev run set (a workspace)
 checks/                      dev gates and audits
 probes/                      live observation (page render, page turn, session log)
 tests/                       keyless tests
@@ -53,7 +53,7 @@ pnpm dsh --version           # submodule source CLI; full client build is option
 pnpm verify                  # L0 structure gates
 pnpm test                    # keyless tests
 pnpm openspec:check          # openspec validate + change/card shape
-pnpm bsim --help             # product CLI: init/setup/doctor/status/check/advance/decide/session/feedback/trace/publish
+pnpm bsim --help             # product CLI: setup/init/list/index/start/adopt/doctor/status/check/...
 pnpm export-dist             # pack -> _dist/ tarball + generated 安装手册.md
 pnpm dsh --profile bizsim --port 3132   # dev Web surface; never the default 3080
 
@@ -85,8 +85,10 @@ pnpm --dir vendor/dsh install && bash dev/vendor-build.sh
   version; the root mirrors it; a release tag is the same string without `v`.
   `pnpm verify` rejects drift. See
   [guides/65-release.md](docs/guides/65-release.md).
-- **One state writer.** Product state is `runs/<slug>/state.json`, written only by
-  `bsim`. The DSH session log is the execution event source, not business state.
+- **One state writer.** Product state is `<workspace>/runs/case-<slug>/state.json`,
+  written only by `bsim`. The DSH session log is the execution event source, not
+  business state. The Lead session is created on the project workspace and bound
+  to the run; a cwd-is-run session is legacy.
 - **Two ledgers, one implementation channel.** `_backlog` is intent/analysis;
   `openspec` is authority/contract; implementation goes through a change.
 - **Minimal change set.** 0/1/N changes or a `carried_by` relation per issue,

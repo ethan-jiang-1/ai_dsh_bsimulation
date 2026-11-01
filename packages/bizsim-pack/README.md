@@ -8,7 +8,7 @@ The only publish unit. It contains:
   subagent controls, `tool-present`;
 - `presets/<role>/preset.patch.yml` + `skills/` — Lean roster: `lead`,
   `analyst`, `critic`, `panelist`, `validator`;
-- `workspace/` — case manual, reference, and run templates;
+- `scaffold/` — run manual, reference, and run templates (pack assets, not a workspace);
 - `scripts/bsim/` — the product CLI (`setup/doctor/init/status/list/index/digest/calc/check/advance/decide/session/feedback/trace/publish/export/import/archive/restore/purge`);
 - `src/` — host half (thin), pure libraries, and the prebuilt cockpit client;
 - `LICENSE` — MIT.
@@ -55,30 +55,33 @@ The pack is source-mode: `exports["."]` points at `src/index.js`. DSH loads it
 directly. A `lib/` build and npm publication remain later decisions; the release
 artifact is the tarball.
 
-## Standalone
+## Product install / standalone
 
-For a copied pack directory and a dedicated home, use:
+The pack is a normal DSH bundle. Install it through the in-app **Plugins** page
+(web and Desktop use the current profile): create the dedicated profile once,
+start it, then add the local tarball or an unpacked absolute path. The current
+release is a source-mode tarball; npm publication is not done yet.
 
 ```sh
-bsim setup --home /path/to/bizsim-home --data /path/to/cases
+dsh --profile bizsim --from-default-profile web --dump-config   # once
+dsh --profile bizsim --port 3132 --no-open
+# Plugins → Add plugin → /path/to/dsh-bizsim-pack-0.3.0.tgz
+bsim setup --profile bizsim --workspace ~/projects/acme         # records defaults
 export DSH_HOME=/path/to/bizsim-home
-export BSIM_CASES=/path/to/cases
+export BSIM_WORKSPACE=~/projects/acme
 export PATH="$DSH_HOME/profiles/bizsim/node_modules/.bin:$PATH"
 dsh --profile bizsim --port 3132 --no-open
 ```
 
-`bsim setup` creates a `web` profile when needed, installs the pack (the source
-directory by default, or a release tarball with `--from-tarball <tgz>`), and
-writes `$DSH_HOME/bizsim/setup.json`. It auto-detects a **dedicated** profile
-(only base/web/pack, no user patch) or a **shared** profile (another bundle or
-user patch); `--profile-mode dedicated|shared` overrides. Dedicated setup
-confines DSH's first-use workspace to `$DSH_HOME/workspace-documents` and adds
-the Lead default and Chinese locale. Shared setup leaves default preset,
-locale, and workspace controller alone; it records `workspaceConfined: false`
-and doctor warns unless `--confine-workspace` is passed. Setup never starts a
-server and never puts case data inside the pack or profile. `bsim doctor` checks
-the home/profile/pack identity, mode, one-of-two, workspace status, case root,
-and port. See [66-standalone](../../docs/guides/66-standalone.md).
+`bsim setup` does not reset an existing profile and does not install again when
+the pack is already in `dsh.profile.bundles`; it records the workspace in
+`$DSH_HOME/bizsim/setup.json`, adds the Lead/Chinese defaults for a dedicated
+profile, and writes the workspace-controller row. Shared setup leaves default
+preset, locale, and workspace controller alone; it records `workspaceConfined:
+false` and doctor warns unless `--confine-workspace` is passed. `bsim doctor`
+checks the home/profile/pack identity, roster, workspace, run set, and port.
+CLI automation is web-only (`dsh plugin --profile <p> add <spec>`); never
+`--profile desktop`. See [66-standalone](../../docs/guides/66-standalone.md).
 
 ## Role roster
 
@@ -129,12 +132,13 @@ The canonical promise, authority, lifetime, deletion, and migration table is
 [docs/design/80-case-data.md](../../docs/design/80-case-data.md). The runtime
 inventory is `bsim doctor --data [--json]`.
 
-- **Case data**: one self-contained directory. New setups default the root to
-  `<home>/../BizSim/cases` (`~/.dsh` gives `~/BizSim/cases`), outside the
-  disposable DSH home; `--data` and `BSIM_CASES` override it. `bsim init`/`index`
-  refuse the pack, the profiles tree, sessions, `bizsim`, workspace-documents,
-  and the home itself. A root inside the home is allowed but `bsim doctor`
-  warns that removing the home deletes the cases.
+- **Run data**: one self-contained run at `<workspace>/runs/case-<slug>/`. The
+  workspace is the user's project; the product creates only `runs/` there and
+  never edits the rest of the project. `bsim init`/`index` refuse the pack, the
+  profiles tree, sessions, `bizsim`, workspace-documents, and the home itself.
+  A workspace inside the home is allowed but `bsim doctor` warns that removing
+  the home deletes the runs. The legacy `BSIM_CASES`/`--data`/`casesRoot` path
+  was removed in 0.3.0; `bsim adopt` is a one-way copy tool for old cases.
 - **Pack identity**: a case records `agent_pack {name, version, digest,
   behaviorDigest, assetsDigest}` in `state.json` and `RUN_RECORD.md`.
   `run_schema_version` is the hard compatibility gate; a same-schema digest
@@ -163,8 +167,8 @@ inventory is `bsim doctor --data [--json]`.
   is derived and not authority.
 - **Export / archive**: `bsim export` writes one USTAR tar with a schema-1
   manifest, pack identity, and file hashes; `bsim import` verifies it and
-  creates a new directory with the same `run_id`. `bsim archive` moves a case
-  under `<root>/.archive`; `restore` returns it; `purge --id <run_id> --yes`
+  creates a new directory with the same `run_id`. `bsim archive` moves a run
+  under `<workspace>/runs/.archive`; `restore` returns it; `purge --id <run_id> --yes`
   removes only an archived case and writes an audit row. No automatic retention;
   no session log in any of these.
 - **Case scaffolding**: `bin/bsim` is a generated launcher that resolves an
@@ -186,11 +190,14 @@ record; `bsim clean` removes the record and nothing else.
 ## Compatibility
 
 - **DSH**: `engines.dsh: ">=0.2.1-rc.2 <0.3.0"`; keyless install/doctor has been
-  exercised against the pinned `dsh-v0.2.1-rc.2` source and npm `0.2.1-rc.3`.
-  A real page/model turn is separate evidence.
+  exercised against the pinned `dsh-v0.2.1-rc.2` source. The FAQ baseline is
+  `dsh-v0.2.1-rc.3`; a real page/model turn is separate evidence and is not
+  claimed by this pack.
 - **Node**: `^22.19.0 || >=24.0.0`.
 - **Artifact**: tarball from `pnpm pack`. The pack is source-mode (`.js`/`.mjs`;
-  no `lib/` build) and is not published to npm yet.
+  no `lib/` build) and is not published to npm yet; the Plugins page accepts a
+  local tarball/absolute path, and the package name becomes usable after
+  publication.
 - **Surface**: presets mount in Web; headless bypasses preset composition.
   Agent Teams is one-of-two and depends on two experimental DSH plugins (see
   [67 §4](../../docs/guides/67-dsh-pack-conformance.md)); `bsim doctor --profile
@@ -215,5 +222,5 @@ into the run bundle.
 ## See also
 
 - Acceptance faces: [evaluation](../../docs/evaluation.md)
-- The run manual: [workspace/AGENTS](workspace/AGENTS.md)
+- The run manual: [scaffold/AGENTS](scaffold/AGENTS.md)
 - Standalone: [66-standalone](../../docs/guides/66-standalone.md)

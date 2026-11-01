@@ -176,39 +176,36 @@ When the active locale is Chinese, cockpit copy SHALL translate prose, actions, 
 
 ### Requirement: The cockpit has a cases home
 
-The cockpit SHALL list BizSim workspaces — directories whose `runs/` holds a
-marker or at least one run — and the runs inside the selected workspace, read
-through the host projection only. It SHALL NOT scan a runs root in the browser,
-and it SHALL offer the first-run picker when no workspace is registered.
+The cockpit SHALL list project workspaces — user project directories whose `runs/` holds a marker or at least one run — and the runs inside each, read through the host projection only. It SHALL treat a run directory as a run, never as a project workspace; a registry row whose path is a run SHALL be ignored or labeled legacy. It SHALL NOT scan a runs root in the browser, and it SHALL offer the first-run picker when no project workspace is known.
 
 #### Scenario: Cases list
 
-- **WHEN** a registered workspace holds two runs
-- **THEN** the home lists both with their phase and question
+- **WHEN** a registered project workspace holds two runs, and the registry also
+  holds a row whose path is a run
+- **THEN** the home lists the project and both runs with their phase and question,
+  and does not treat the run row as a project
 
 #### Scenario: Open a case
 
 - **WHEN** the manager opens a run
-- **THEN** the client creates a session on that workspace, calls
+- **THEN** the client creates a session on that project workspace, calls
   `POST /bizsim/session/enter`, and the projection reads that run
 
 #### Scenario: No root scan
 
-- **WHEN** no workspace is known
+- **WHEN** no project workspace is known
 - **THEN** the home shows the picker and reads no directory
 
 ### Requirement: The client offers one new-simulation entry
 
-The client SHALL offer one new-simulation entry that first confirms the target
-workspace, then asks for the decision question, the BP, and the run type, and
-SHALL keep the D88 statement of what is evaluated, needed, delivered, and decided
-plus the secret/restricted preflight on the same surface. A blocked submit SHALL
-name the missing input.
+The client SHALL offer one new-simulation entry that first confirms the target project workspace, then asks for the decision question, the BP, and the run type, keeping D88 and the secret/restricted preflight. On submit it SHALL create one run under `<workspace>/runs/`, create the Lead session on the project workspace, bind it to the run, and only then open it; it SHALL NOT register the run as a DSH workspace. A blocked submit SHALL name the missing input.
 
 #### Scenario: A manager starts a new question
 
 - **WHEN** a workspace is selected and the manager submits a question with a BP
-- **THEN** one run is created under that workspace and the session opens on it
+- **THEN** one run is created under `<workspace>/runs/`, the session is created
+  on the project workspace, and the run is bound before the session opens; the
+  run path is not registered as a workspace
 
 #### Scenario: The host refuses
 
@@ -243,37 +240,45 @@ name the missing input.
 
 ### Requirement: A newly created case opens its own empty state
 
-The Client SHALL create/open the Lead session on the new case workspace and SHALL expose whether the case is not-ready, linked, or awaiting link recovery. On a session event the Host SHALL verify a readable log whose cwd matches the case, then link it through the existing `bsim session <case> --id <session>` contract; an absent or mismatched cwd SHALL stay unlinked with a retry action on the same case/session, and SHALL NOT duplicate the case or claim a trace.
+The Client SHALL create/open the Lead session on the project workspace and bind it to the new run, exposing not-ready/linked/awaiting-recovery. The Host SHALL verify the session's workspace contains the run and that its effective directory or binding is the run, then link through `bsim session <run> --id <session>`. A header cwd that is the run SHALL fail with a migration message; no duplicate case or claimed trace.
 
 #### Scenario: A new case
 
-- **WHEN** a session is opened on a freshly created case
+- **WHEN** a session is opened on a freshly created run
 - **THEN** the Brief shows `not_ready` and no previous case call or data
 
 #### Scenario: An existing case
 
-- **WHEN** the manager opens an existing case
-- **THEN** the Brief shows that case's existing records
+- **WHEN** the manager opens an existing run
+- **THEN** the Brief shows that run's existing records
 
 #### Scenario: Linked Lead session
 
-- **WHEN** the new case's Lead session has a readable DSH log whose header cwd is that case
-- **THEN** the run is linked through the bsim session contract, the trace gate can prove the cwd match, and the new case remains `not_ready` until H0 begins
+- **WHEN** the run's Lead session has a readable DSH log whose header cwd is the
+  project workspace and whose effective directory is the run
+- **THEN** the run is linked through the bsim session contract, the trace gate
+  can prove the binding, and the run remains `not_ready` until H0 begins
 
 #### Scenario: Session header is not yet readable
 
 - **WHEN** the Lead session is created but no readable session header/log is available yet
-- **THEN** the case remains explicitly unlinked/pending recovery and the Client does not claim trace linkage
+- **THEN** the run remains explicitly unlinked/pending recovery and the Client
+  does not claim trace linkage
 
 #### Scenario: Session belongs to another case
 
-- **WHEN** the session header cwd does not match the new case directory
-- **THEN** linking fails closed, the session is not attached to that case, and recovery keeps the original case intact
+- **WHEN** the session's binding or effective directory is another run, or its
+  header cwd is the run directory
+- **THEN** linking fails closed, the session is not attached to that run, and
+  recovery keeps the original run intact; a cwd-is-run session gets a migration
+  message
 
 #### Scenario: Retry linkage
 
-- **WHEN** the same Lead session later has a readable header with the matching case cwd
-- **THEN** the Client/Host can complete the existing case's link without creating a second case or session
+- **WHEN** the same Lead session later has a readable header and binding for the
+  run
+- **THEN** the Client/Host can complete the existing run's link without creating
+  a second case or session
 
 ### Requirement: The cockpit projects a bounded process document
 

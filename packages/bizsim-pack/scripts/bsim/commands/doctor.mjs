@@ -8,7 +8,6 @@ import {
   DEFAULT_PORT,
   DEFAULT_PROFILE,
   currentPack,
-  defaultCasesRoot,
   dshInvocation,
   dshVersion,
   inside,
@@ -79,9 +78,9 @@ function patchText(home, profile) {
 }
 
 export const doctor = {
-  usage: 'bsim doctor [--home <dir>] [--profile <name>] [--port <n>] [--dsh <path>] [--no-port] [--json] [--data]',
+  usage: 'bsim doctor [--home <dir>] [--profile <name>] [--workspace <dir>] [--port <n>] [--dsh <path>] [--no-port] [--json] [--data]',
   async run({ flags }) {
-    allowFlags(flags, ['home', 'profile', 'port', 'dsh', 'no-port', 'json', 'data']);
+    allowFlags(flags, ['home', 'profile', 'workspace', 'port', 'dsh', 'no-port', 'json', 'data']);
     const home = resolveHome(flags);
     const setup = readSetup(home, flags.profile);
     const profile = flags.profile ?? setup?.profile ?? resolveSetupProfile(home, null) ?? DEFAULT_PROFILE;
@@ -195,52 +194,48 @@ export const doctor = {
       add('workspace-documents', workspaceIsDir && writableParent(workspaceDocuments), workspaceDocuments, 'warning');
     }
 
-    // A workspace record resolves to its runs container; the legacy case root
-    // stays readable until the data card moves in workspace-launch.
-    const casesRoot = setup?.workspace?.path
-      ? path.join(setup.workspace.path, 'runs')
-      : (setup?.casesRoot ?? process.env.BSIM_CASES ?? defaultCasesRoot(home));
-    const casesIsDir = isDirectory(casesRoot);
-    if (setup?.casesRoot || setup?.workspace?.path) {
-      add('cases-root', casesIsDir, casesIsDir ? casesRoot : `${casesRoot} is missing or not a directory`);
-    } else {
-      add('cases-root', casesIsDir || writableParent(casesRoot), casesRoot);
+    const envWorkspace = (process.env.BSIM_WORKSPACE || '').trim();
+    const workspace = flags.workspace !== undefined
+      ? path.resolve(String(flags.workspace))
+      : (envWorkspace !== '' ? path.resolve(envWorkspace) : (setup?.workspace?.path ? path.resolve(setup.workspace.path) : null));
+    const casesRoot = workspace ? path.join(workspace, 'runs') : null;
+    if ((process.env.BSIM_CASES || '').trim() !== '') {
+      add('BSIM_CASES', false, 'BSIM_CASES was removed in 0.3.0; pass --workspace <project directory>');
     }
-    const forbidden = [
-      ['pack', currentPack().root],
-      ['profile', profileDir(home, profile)],
-      ['profiles tree', path.join(home, 'profiles')],
-      ['session state', path.join(home, 'sessions')],
-      ['workspace documents', path.join(home, 'workspace-documents')],
-      ['deployment metadata', path.join(home, 'bizsim')],
-    ];
-    for (const [label, guarded] of forbidden) {
-      if (inside(guarded, casesRoot)) {
-        add('cases-boundary', false, `${casesRoot} is inside the ${label}; choose a case root outside it`);
-        break;
+    if (!workspace) {
+      add('workspace', false, 'no workspace; pass --workspace <dir> or rerun bsim setup --workspace <dir>');
+    } else {
+      add('workspace', isDirectory(workspace), workspace);
+      add('run-set', isDirectory(casesRoot) || writableParent(casesRoot), casesRoot);
+      const forbidden = [
+        ['pack', currentPack().root],
+        ['profile', profileDir(home, profile)],
+        ['profiles tree', path.join(home, 'profiles')],
+        ['session state', path.join(home, 'sessions')],
+        ['workspace documents', path.join(home, 'workspace-documents')],
+        ['deployment metadata', path.join(home, 'bizsim')],
+      ];
+      for (const [label, guarded] of forbidden) {
+        if (inside(guarded, workspace)) {
+          add('workspace-boundary', false, `${workspace} is inside the ${label}; choose a project directory outside it`);
+          break;
+        }
       }
-    }
-    if (inside(casesRoot, home)) add('cases-boundary', false, `home ${home} is inside the case root ${casesRoot}`);
-    if (inside(home, casesRoot)) {
-      add('cases-root-in-home', false,
-        `${casesRoot} is inside the DSH home; deleting or reinstalling the home deletes the cases; move it outside ${home}`,
-        'warning');
-    }
-    if (setup?.casesRoot && process.env.BSIM_CASES && process.env.BSIM_CASES.trim() !== ''
-      && path.resolve(setup.casesRoot) !== path.resolve(process.env.BSIM_CASES)) {
-      add('cases-env', false, `BSIM_CASES=${process.env.BSIM_CASES} differs from setup ${setup.casesRoot}`, 'warning');
-    } else {
-      add('cases-env', true, process.env.BSIM_CASES?.trim() || 'not set; using setup/default');
+      if (inside(workspace, home)) add('workspace-boundary', false, `home ${home} is inside the workspace ${workspace}`);
+      if (inside(home, workspace)) {
+        add('workspace-in-home', false,
+          `${workspace} is inside the DSH home; deleting or reinstalling the home deletes the runs; move it outside ${home}`,
+          'warning');
+      }
     }
 
     const dataRows = flags.data === true ? [
       dataRow('home', home, 'DSH home', `deleting it removes sessions, profiles, and the setup record; cases outside it survive`),
       dataRow('setup-record', setupPath(home), 'bsim deployment metadata', `bsim clean --home ${home} --yes`),
-      ...(setup?.workspace?.path ? [
-        dataRow('workspace', setup.workspace.path, 'your project; the product creates only runs/', 'delete nothing here; remove runs/ yourself if you want the space back'),
-        dataRow('run-set', path.join(setup.workspace.path, 'runs'), 'product data inside your project', 'delete one case directory manually; bsim never deletes a case'),
+      ...(workspace ? [
+        dataRow('workspace', workspace, 'your project; the product creates only runs/', 'delete nothing here; remove runs/ yourself if you want the space back'),
+        dataRow('run-set', casesRoot, 'product data inside your project', 'delete one run directory manually; bsim never deletes a run'),
       ] : []),
-      dataRow('cases-root', casesRoot, 'user content', 'delete one case directory manually; bsim never deletes a case'),
       dataRow('workspace-documents', workspaceDocuments, 'DSH first-use workspace', 'move any file out, then remove the directory or the home'),
       dataRow('sessions', path.join(home, 'sessions'), 'DSH session logs', 'do not delete from bsim; DSH has no session delete API'),
       dataRow('profile', dir, 'DSH profile', 'dsh plugin remove dsh-bizsim-pack; the profile stays'),

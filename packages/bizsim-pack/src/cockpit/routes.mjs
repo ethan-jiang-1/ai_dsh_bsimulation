@@ -3,9 +3,10 @@ import path from 'node:path';
 import { buildProjection, isRunDir } from './projection.mjs';
 import { buildProcessDetail } from './process.mjs';
 import { MAX_BP_BYTES, createCase } from './new-case.mjs';
-import { enterSession, resolveRunForSession } from '../host/workspace.mjs';
+import { enterSession, resolveRunForSession, resolveStartupWorkspace } from '../host/workspace.mjs';
 import { readState } from '../lib/state.mjs';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
+import { readSetup, resolveHome } from '../../scripts/bsim/env.mjs';
 
 /** Raw-body ceiling for the bounded cases request. */
 const MAX_CASE_BODY_BYTES = 256 * 1024;
@@ -147,12 +148,40 @@ async function newCaseRoute(req, res) {
 }
 
 /** Register the pack's three read-only routes on the host webserver. */
+/**
+ * Read-only startup workspace lookup. The client cannot read the host process
+ * env or `setup.json`; this route is the bridge. It never creates a directory.
+ */
+function workspaceRoute(req, res) {
+  if (req.method !== undefined && req.method !== 'GET') {
+    send(res, 405, { error: 'GET required' });
+    return;
+  }
+  let record = null;
+  try {
+    record = readSetup(resolveHome({}));
+  } catch {
+    record = null;
+  }
+  const resolved = resolveStartupWorkspace({ env: process.env.BSIM_WORKSPACE, record });
+  let exists = false;
+  if (resolved.workspace) {
+    try {
+      exists = fs.statSync(resolved.workspace).isDirectory();
+    } catch {
+      exists = false;
+    }
+  }
+  send(res, 200, { ...resolved, exists });
+}
+
 export function registerCockpitRoutes(ctx) {
   const disposers = [
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/projection', handler: bindRoute(ctx, projectionRoute) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/final', handler: bindRoute(ctx, finalRoute) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases', handler: casesRoute }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases/new', handler: newCaseRoute }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace', handler: workspaceRoute }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/session/enter', handler: sessionEnterRoute(ctx) }),
   ];
   return () => {

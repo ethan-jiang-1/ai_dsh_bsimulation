@@ -89,7 +89,7 @@ test('clean requires --yes and refuses the global home', () => {
 test('export defaults the archive path and archive/restore round-trips', () => {
   const runDir = freshRun();
   assert.equal(exportCaseCommand.run({ positional: ['export', runDir], flags: {} }), 0);
-  const out = path.join(path.dirname(runDir), 'run.tar');
+  const out = path.join(path.dirname(runDir), `${path.basename(runDir)}.tar`);
   assert.equal(fs.existsSync(out), true);
 
   const archived = archive.run({ positional: ['archive', runDir], flags: { yes: true, json: true } });

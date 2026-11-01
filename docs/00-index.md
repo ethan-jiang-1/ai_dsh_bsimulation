@@ -27,7 +27,7 @@
 | How does a recipient install the pack? | [`_dist/安装手册.md`](../_dist/安装手册.md) |
 | How do I start the pack in its own environment? | [guides/66-standalone.md](guides/66-standalone.md) |
 | How does the pack conform to DSH publish/data rules? | [guides/67-dsh-pack-conformance.md](guides/67-dsh-pack-conformance.md) |
-| Where does a case/deployment fact live, and what does uninstall leave? | [design/80-case-data.md](design/80-case-data.md) + `bsim doctor --data` |
+| Where does a run/deployment fact live, and what does uninstall leave? | [design/80-case-data.md](design/80-case-data.md) + `bsim doctor --data` |
 | Which test proves which requirement? | [spec-trace.md](spec-trace.md) |
 
 ## Layers
@@ -44,11 +44,11 @@
 | Intent / analysis | `_backlog/` | non-authoritative |
 | Decisions | `openspec/changes/<id>/design.md` + [decisions.md](decisions.md) | rationale / index |
 | Evidence | `tests/`, `checks/`, `probes/`, `snapshots/` | proof, not prose |
-| Product data | `runs/<slug>/` | runtime, gitignored |
+| Product data | `<workspace>/runs/case-<slug>/` | runtime, gitignored |
 
 ## Design docs
 
-- [10-architecture.md](design/10-architecture.md) — DSH-first layering, repo shape
+- [10-architecture.md](design/10-architecture.md) — pack → profile → workspace layering, session binding, repo shape
 - [15-run-protocol-map.md](design/15-run-protocol-map.md) — 47 run-protocol requirements grouped by concern; read one group, not 1,092 lines
 - [20-roles.md](design/20-roles.md) — Lean roster, Agent Team, PEV v2
 - [30-simulation-method.md](design/30-simulation-method.md) — BP → Basis → scenarios → brief
@@ -57,7 +57,7 @@
 - [50-run-state.md](design/50-run-state.md) — phases, `state.json`, `bsim`
 - [60-intent-carriers.md](design/60-intent-carriers.md) — which carrier for which intent
 - [70-feedback-and-traces.md](design/70-feedback-and-traces.md) — feedback, DSH session trace, gate log, derived TRACE
-- [80-case-data.md](design/80-case-data.md) — case/deployment data card, ownership, deletion, migration
+- [80-case-data.md](design/80-case-data.md) — run/deployment data card, ownership, deletion, migration
 
 ## Guides
 

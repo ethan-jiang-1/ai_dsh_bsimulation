@@ -45,7 +45,7 @@ function advanceMatrix(text) {
 }
 
 test('every documented --gate list equals GATES', () => {
-  for (const rel of ['packages/bizsim-pack/workspace/AGENTS.md', 'docs/design/50-run-state.md']) {
+  for (const rel of ['packages/bizsim-pack/scaffold/AGENTS.md', 'docs/design/50-run-state.md']) {
     assert.deepEqual(gateList(read(rel)), GATES, `${rel} documents a different gate list`);
   }
 });
@@ -65,12 +65,12 @@ test('the documented advance matrix equals phaseGates', () => {
 });
 
 test('the case manual names the candidate lane the PEV gate scans', () => {
-  const phases = read('packages/bizsim-pack/workspace/templates/run/reference/PHASES.md');
+  const phases = read('packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md');
   assert.ok(phases.includes(CANDIDATE_PEV_PATH), `reference/PHASES.md must document ${CANDIDATE_PEV_PATH}`);
 });
 
 test('the case router stays inside the entry budget and keeps the invariants', () => {
-  const text = read('packages/bizsim-pack/workspace/AGENTS.md').trim();
+  const text = read('packages/bizsim-pack/scaffold/AGENTS.md').trim();
   const lines = text.split('\n').length;
   const words = text.split(/\s+/).filter(Boolean).length;
   assert.ok(lines <= 60, `AGENTS.md has ${lines} lines (budget 60)`);
@@ -89,7 +89,7 @@ test('the case router stays inside the entry budget and keeps the invariants', (
 });
 
 test('the static README map covers every top-level case path', () => {
-  const lines = read('packages/bizsim-pack/workspace/templates/run/README.md').split('\n');
+  const lines = read('packages/bizsim-pack/scaffold/templates/run/README.md').split('\n');
   const rows = lines.filter((line) => line.trim().startsWith('|')).map(cells);
   const header = rows.findIndex((row) => row[0].toLowerCase() === 'path');
   assert.ok(header >= 0, 'README.md has no path table');
@@ -122,7 +122,7 @@ test('the case data card names every persisted class and its commands', () => {
 });
 
 test('the reference phase table names every entry skill', () => {
-  const phases = read('packages/bizsim-pack/workspace/templates/run/reference/PHASES.md');
+  const phases = read('packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md');
   for (const skill of ['intake', 'basis', 'simulate', 'synthesize', 'candidate', 'deliver']) {
     assert.ok(phases.includes(`\`${skill}\``), `reference/PHASES.md is missing ${skill}`);
   }

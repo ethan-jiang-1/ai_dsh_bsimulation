@@ -20,9 +20,9 @@ so a reader can load one capability block instead of scanning the whole table.
 | cockpit | The client registers one Decision view | `tests/contracts/cockpit-client.test.mjs` :: the client registers one Decision view and its session-local injection |
 | cockpit | The client identifies the pack in the sidebar | `tests/contracts/cockpit-client.test.mjs` :: the client identifies the pack in the sidebar without owning the document title |
 | cockpit | Chinese copy keeps identifiers in English | `tests/contracts/cockpit-client.test.mjs` :: Chinese copy translates prose and keeps identifiers in English |
-| cockpit | The cockpit has a cases home | `tests/lib/cockpit/cockpit-cases.test.mjs` :: the cases route returns run metadata and writes nothing |
-| cockpit | The client offers one new-simulation entry | `tests/contracts/cockpit-client.test.mjs` :: the new-case form preflights sensitivity, size, storage, and link state |
-| cockpit | A newly created case opens its own empty state | `tests/lib/host/host-session-link.test.mjs` :: a session created on a case workspace links through the bsim writer |
+| cockpit | The cockpit has a cases home | `tests/lib/cockpit/cockpit-cases.test.mjs` :: the cases route returns project metadata and writes nothing |
+| cockpit | The client offers one new-simulation entry | `tests/contracts/cockpit-first-screen.test.mjs` :: the new-run form carries the project workspace and never the run path |
+| cockpit | A newly created case opens its own empty state | `tests/lib/host/host-session-link.test.mjs` :: a session created on the project workspace links through the bsim writer |
 | cockpit | The cockpit projects a bounded process document | `tests/lib/cockpit/cockpit-process.test.mjs` :: the process document carries the eight phases and the finalize skips |
 | cockpit | The process tab is read-only and auditable | `tests/contracts/cockpit-client.test.mjs` :: the process tab is read-only and does not poll |
 | cockpit | The cockpit derives one reliability line from case evidence | `tests/lib/cockpit/cockpit-process.test.mjs` :: the projection derives reliability from case evidence |
@@ -43,13 +43,14 @@ so a reader can load one capability block instead of scanning the whole table.
 | decision-brief | The rendered brief names every row field | `tests/lib/gates/brief.test.mjs` :: a legacy row shape renders its text, never undefined |
 | decision-brief | The decision pack renders one page from case files | `tests/lib/core/pack.test.mjs` :: the pack renders one page with the appendix and provenance |
 | decision-brief | The decision pack degrades explicitly instead of inventing | `tests/lib/core/pack.test.mjs` :: a legacy case degrades to the FINAL link |
-| deployment | Setup creates an isolated home and web profile | `tests/cli/setup.test.mjs` :: setup creates an isolated home, web profile, data root, and setup.json |
+| deployment | The product profile is the launch composition | `tests/cli/setup.test.mjs` :: setup creates an isolated home, web profile, workspace record, and setup.json |
+| deployment | Setup creates an isolated home and web profile | `tests/cli/setup.test.mjs` :: setup creates an isolated home, web profile, workspace record, and setup.json |
 | deployment | Doctor reports environment readiness | `tests/cli/setup.test.mjs` :: doctor passes a clean setup and fails a conflict or a missing pack |
 | deployment | Case data stays outside the pack | `tests/installation/case-boundaries.test.mjs` :: init and index refuse to write inside the pack |
 | deployment | Setup confines the first-use workspace to the standalone home | `tests/cli/setup.test.mjs` :: setup confines the first-use workspace to the standalone home |
 | deployment | Setup can install a release tarball | `tests/cli/setup.test.mjs` :: setup --from-tarball installs the artifact and records the installed identity |
-| deployment | Setup resolves the host home and validates data roots | `tests/installation/setup-doctor-boundaries.test.mjs` :: a blank home resolves to the global default and a profile case root is refused |
-| deployment | The new-case route writes only under the configured case root | `tests/lib/cockpit/new-case.test.mjs` :: the new-case route reports the case as pending session link |
+| deployment | Setup resolves the host home and validates data roots | `tests/installation/setup-doctor-boundaries.test.mjs` :: a blank home resolves to the global default and a workspace inside it is refused |
+| deployment | The new-case route writes only under the workspace's run set | `tests/lib/cockpit/new-case.test.mjs` :: the new-case route reports the case as pending session link |
 | deployment | Doctor exposes the deployment data inventory | `tests/cli/setup-data.test.mjs` :: doctor --data prints the deployment inventory and its deletion note |
 | deployment | Clean removes only deployment metadata | `tests/cli/setup-data.test.mjs` :: clean removes only deployment metadata and needs --yes |
 | deployment | The setup record is a per-profile registry | `tests/cli/setup-data.test.mjs` :: two profiles keep two records and clean --profile removes one |

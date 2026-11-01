@@ -8,7 +8,7 @@ export function packRoot() {
 }
 
 export function templateDir() {
-  return path.join(packRoot(), 'workspace/templates/run');
+  return path.join(packRoot(), 'scaffold/templates/run');
 }
 
 /** Canonicalize the deepest existing ancestor, then restore missing segments. */

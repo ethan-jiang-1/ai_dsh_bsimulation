@@ -7,7 +7,7 @@ intent: Give the reviewer a concrete, file-level, evidence-backed plan to approv
 
 - date: 2026-11-01
 - 状态：**待 review**；未开 change、未改产品代码
-- 关联：[反省](retrospective.md) · [模型](plugin-product-model.md) · [证据](gap-audit.md) · [执行顺序](landing-plan.md) · [拍板](decision-register.md) · [程序卡](../../issues/2026-11-01-plugin-as-product.md)
+- 关联：[反省](retrospective.md) · [模型](plugin-product-model.md) · [证据](gap-audit.md) · [执行顺序](landing-plan.md) · [拍板](decision-register.md) · [程序卡](../../_archive/issues/2026-11-01-plugin-as-product.md)
 - 读法：先看 §0–§2（要批什么、目标态、边界），再看 §3–§5（三个 change 的细节），最后看 §6–§10（证据、review 门、风险、48 小时）。
 
 ## 0. 你这次要批的是什么
@@ -209,7 +209,7 @@ bsim session <run> --id <session>          → state.session_id（只有 bsim �
 |---|---|---|---|
 | 3.1 | `The product profile is the launch composition` | A | `bsim setup` 创建/修复 base+web+pack；记录 roster；不重置；`bsim start` 薄 bootstrap；不 `--profile desktop` |
 | 3.2 | `Doctor reports environment readiness` | M | 四层读回 + 真启动诊断（`did not activate`/`skipping bundle`）；不 false green |
-| 3.3 | `The repository exposes one generated handoff directory` | M | `_dist` 手册 + README + pack README 同口径；Plugins 页/CLI/自托管；profile/workspace/data/upgrade/troubleshooting |
+| 3.3 | `The repository exposes one generated handoff directory` | M | `_dist` 手册 + README + pack README 同口径；Plugins 页（本地 tarball）/CLI；profile/workspace/data/upgrade/troubleshooting |
 
 计数：2 capability / 1A+2M。
 
@@ -353,4 +353,4 @@ human: bowhead 已授权按本计划执行，并明确“做对最重要，不�
 - [证据](gap-audit.md)
 - [执行顺序](landing-plan.md)
 - [拍板](decision-register.md)
-- [程序卡](../../issues/2026-11-01-plugin-as-product.md)
+- [程序卡](../../_archive/issues/2026-11-01-plugin-as-product.md)

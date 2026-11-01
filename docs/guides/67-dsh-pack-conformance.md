@@ -25,7 +25,8 @@ Our pack therefore ships:
 - skills → bundled `presets/<role>/skills/` via `bundledSkillDir`;
 - client → `exports["./client"]` + `dsh.client`;
 - display metadata → `icon.svg` + `locale/{en,zh}.json`;
-- read-only run assets → `workspace/` templates/manual.
+- read-only run assets → the pack's run scaffold assets (`workspace/`; rename to
+  `scaffold/` pending), copied into each run by `bsim init`.
 
 ## 2. Six publish checks
 
@@ -45,47 +46,58 @@ runs the keyless install/standalone/uninstall path.
 
 ## 3. Data planes (6 + 2)
 
+The layer model is **pack → profile → workspace**: the pack is read-only, the
+profile is the user-owned launch composition, and the workspace is the user's
+project. The run bundle is inside the workspace, not the workspace itself.
+
 | Plane | What lives there | Our carrier | Written by |
 |---|---|---|---|
 | D definition | bundle patch, preset rows, Config defaults | `presets/*/preset.patch.yml`, `cordis.patch.yml` | pack author; read-only at runtime |
 | C code | host half, client, CLI | `src/`, `scripts/bsim/`, prebuilt `src/client/client.js` | pack author; replaced on upgrade |
-| W workspace | case files, state, artifacts, export packages, `.archive` | `<case root>/<case>/`, `<root>/.archive/`, `--out` tar (default sibling) | `bsim` (single state writer), agents for artifacts, host half for `logs/present.jsonl`; export/archive are copies/moves |
-| U home | profile, user settings/skills | `$DSH_HOME/profiles/...`, `$DSH_HOME/workspace-documents` | `dsh plugin`, `bsim setup` |
-| S session | event log, projections, preset choice | `$DSH_HOME/sessions/...`; case stores `session_id` and a present receipt | DSH host / host half |
+| W workspace | run files, state, artifacts, export packages, run-set bookkeeping | `<workspace>/runs/case-<slug>/`, `runs/.bizsim.json`, `runs/INDEX.md`, `runs/.archive/`, `--out` tar | `bsim` (single state writer), agents for artifacts, host half for `logs/present.jsonl`; export/archive are copies/moves |
+| U home | profile, user settings/skills, first-use workspace | `$DSH_HOME/profiles/...`, `$DSH_HOME/workspace-documents` | `dsh plugin`, `bsim setup` |
+| S session | event log, projections, preset choice | `$DSH_HOME/sessions/...`; the run stores `session_id` and a present receipt | DSH host / host half |
 | H host state | workspace records, deployment metadata | profile/workspace documents; per-profile `setup.json` registry (H-plane file, P4 promise) | DSH / `bsim setup` |
 | K cache | rebuildable data | none | — |
 | X credentials | tokens/keys | DSH credential service; pack contains none | user |
 
 Rules we keep:
 
-- **R1 package is not data.** `bsim init` and `bsim index` refuse the pack, the
-  DSH profiles tree, sessions, `bizsim`, workspace-documents, and the home root;
-  `pack-install` hashes the pack tree before/after install/setup/uninstall. The
-  release gate also requires a tracked surface.
-- **R2 one fact, one home.** `state.json` is the case authority; the session log
+- **R1 package is not data.** `bsim init` and `bsim index` refuse a workspace
+  inside the pack, the DSH profiles tree, sessions, `bizsim`,
+  workspace-documents, and the home root. `bsim init` creates only
+  `<workspace>/runs/`; `pack-install` hashes the pack tree before/after
+  install/setup/uninstall. The release gate also requires a tracked surface.
+- **R2 one fact, one home.** `state.json` is the run authority; the session log
   is execution evidence; a present receipt is a portable declaration that must
   reconcile to the log by `seq`/`call_id` when the log is reachable, and is the
   evidence (`receipt-only`) only when it is not; `TRACE.md` is derived.
   `RUN_RECORD.md` is the write-once identity and the record gate reconciles its
   copy in `state.json`. The behavior digest is **pack-level**: it pins the
-  installed pack's files, not the profile or a user skill root (D78).
+  installed pack's files, not the profile or a user skill root (D78). The Lead
+  session is created on the project workspace and bound to the run as its
+  effective working directory; the run is never a DSH workspace.
 - **R3 model-visible ⇒ reconstructable.** We add no session event types.
-- **R6 paths explicit.** `BSIM_CASES`/explicit root/setup record; `bin/bsim`
-  resolves `BSIM_PACK`/PATH/repo and skips every case-local wrapper. No absolute
-  machine path in the gate/evidence text `bsim` writes: `logs/checks.md` rows and
-  `TRACE.md` pass through `portableCaseText` and name `.`, `$DSH_HOME`, and `~`,
-  while the operator's stdout keeps the real path. User-authored `journal.md` and
-  `human/FEEDBACK.md` text is kept verbatim (a path there is the user's). Session
-  lookup is contained under `$DSH_HOME/sessions`, and an unknown generation
-  fails loud.
-- **R9 lifecycle is explicit.** `bsim export` is a verifiable tar+manifest; `bsim import` creates a new directory; `bsim archive` is a reversible move; `bsim purge` needs the archived run id, `--yes`, and an audit row. No automatic retention/prune; no session log in any of these.
+- **R6 paths explicit.** A workspace resolves from `--workspace`,
+  `BSIM_WORKSPACE`, the selected setup record's `workspace.path`, then the
+  nearest ancestor whose `runs/` qualifies; the removed `BSIM_CASES`, `--data`,
+  and `casesRoot` fail with a migration message and old runs enter only through
+  `bsim adopt`. `bin/bsim` resolves `BSIM_PACK`/PATH/repo and skips every
+  run-local wrapper. No absolute machine path in the gate/evidence text `bsim`
+  writes: `logs/checks.md` rows and `TRACE.md` pass through `portableCaseText`
+  and name `.`, `$DSH_HOME`, and `~`, while the operator's stdout keeps the real
+  path. User-authored `journal.md` and `human/FEEDBACK.md` text is kept verbatim
+  (a path there is the user's). Session lookup is contained under
+  `$DSH_HOME/sessions`, and an unknown generation fails loud.
+- **R9 lifecycle is explicit.** `bsim export` is a verifiable tar+manifest; `bsim import` creates a new directory; `bsim archive` is a reversible move under `<workspace>/runs/.archive/`; `bsim purge` needs the archived run id, `--yes`, and an audit row. No automatic retention/prune; no session log in any of these.
 - **R8 deployment is per profile.** `setup.json` is a schema-2 registry keyed by
-  profile; `bsim clean` removes only that record. The canonical fact table is
+  profile; it records the workspace path, not a case root. `bsim clean` removes
+  only that record. The canonical fact table is
   [80-case-data](../design/80-case-data.md).
 - **R7 experience is not packaged.** Skills/templates are version-bound; a
-  user's method belongs in the case snapshot (`AGENTS.md` or the method copy) or
+  user's method belongs in the run snapshot (`AGENTS.md` or the method copy) or
   in a profile-level skill row the deployer adds (D77). The pack never writes a
-  user skill root, and the case never records one.
+  user skill root, and the run never records one.
 
 ## 4. Deliberate exceptions (do not "fix" without a product decision)
 
@@ -94,16 +106,16 @@ These are documented product-shape choices, not accidental coupling:
 1. **`bsim` CLI and `bin`.** It is a domain data/state CLI, not a second agent
    runtime; it never starts a server or copies DSH. FAQ 24's "no new executable
    entry" is a quality line we consciously trade for standalone operability.
-2. **Case-local `bin/bsim`.** A generated resolver, not a code copy; a moved
-   case needs `BSIM_PACK`, PATH, or the repo fallback.
+2. **Run-local `bin/bsim`.** A generated resolver, not a code copy; a moved
+   run needs `BSIM_PACK`, PATH, or the repo fallback.
 3. **Copied run manual/reference.** Read-only snapshots of the run contract for
-   old/portable cases; `agent_pack` + manual-drift warning prevent them from
+   old/portable runs; `agent_pack` + manual-drift warning prevent them from
    being treated as current authority.
 4. **`setup.json`.** A per-profile deployment registry under
-   `$DSH_HOME/bizsim/`, not runtime host state and not a data root; `bsim` is
-   outside the Host service tree, so it cannot use `ctx.storageDomain`.
-   `bsim doctor --data` names every path and `bsim clean` removes only this
-   record.
+   `$DSH_HOME/bizsim/`, not runtime host state and not a workspace or data root;
+   it records which project is the workspace. `bsim` is outside the Host service
+   tree, so it cannot use `ctx.storageDomain`. `bsim doctor --data` names every
+   path and `bsim clean` removes only this record.
 5. **Source-mode tarball.** All runtime files are runnable `.js`/`.mjs`; no
    `lib/` build and no npm publish yet. If npm is approved, add a build first.
 6. **Four DSH format adapters.** `bsim` runs outside the Host process, so the
@@ -114,14 +126,15 @@ These are documented product-shape choices, not accidental coupling:
    | session log layout, generations, zstd framing | `src/lib/session-log.mjs` | `ctx.sessionPersistence` / `ctx.sessionQuery` | `dsh` CLI has no session read |
    | profile `cordis.patch.yml` block rows | `scripts/bsim/profile-patch.mjs` | settings / `Config.volatile()` | `dsh` CLI has no config write |
    | home/profile resolution | `scripts/bsim/env.mjs` | `resolveDshHome()` / `resolveAgentsHome()` | zero-runtime-dependency pack (standalone) |
-   | case receipt write | `src/host/receipts.mjs` | `ctx.fs.writeText` | no atomic append; the case may not be the session workspace |
+   | run receipt write | `src/host/receipts.mjs` | `ctx.fs.writeText` | no atomic append; the run is the bound working directory, not the session's header workspace |
 
    One boundary, four call sites. An unknown session generation fails loud (D72);
    the profile patch refuses an unsupported shape instead of appending a second
-   row. The receipt write is the one host-side case write: `ctx.fs` offers
+   row. The receipt write is the one host-side run write: `ctx.fs` offers
    atomic whole-file `writeText` with version guards, not an append, so a
    read+replace would risk `FS_STALE_VERSION` and lose a best-effort row; the
-   case also cannot be assumed to be the current workspace. A DSH upgrade that
+   run is the session's bound effective working directory, not its `header.cwd`
+   workspace. A DSH upgrade that
    changes any of these is a **pack compatibility event**,
    not silent drift. The gap is tracked in
    [`2026-10-28-data-plane-doc-debts`](../../_backlog/_archive/issues/2026-10-28-data-plane-doc-debts.md)
@@ -130,11 +143,11 @@ These are documented product-shape choices, not accidental coupling:
 7. **User and project skill roots stay closed.** Every preset sets
    `includeDefaultRoots: false` and points `bundledSkillDir` at the pack, so a
    run's procedure is version-bound (D77). A user's own method has exactly two
-   extension points: the case's `AGENTS.md` / method snapshot (a per-case
+   extension points: the run's `AGENTS.md` / method snapshot (a per-run
    snapshot, not a library), or a profile-level
    `@deepseek-ai/dsh-skill-filesystem` row with `includeDefaultRoots: true` or
    `customSkillDirs`, added by the deployer. The second is a deployment
-   override: it changes behavior without changing the pack digest, and the case
+   override: it changes behavior without changing the pack digest, and the run
    records neither. Revisit this only when T-021 fires.
 
 8. **Two experimental DSH plugins are a release dependency.** `agent-team` and
@@ -156,26 +169,26 @@ These are documented product-shape choices, not accidental coupling:
 | Clean install + standalone + uninstall + no pack writes | `checks/release/profile-smoke.mjs` + `tests/checks/install-gate.test.mjs` |
 | Real activation (boot, port accepts, no activation error) | `checks/release/profile-smoke.mjs` (boot) + `tests/checks/install-gate.test.mjs` |
 | Preset layout / bundled skill root resolves (keyless) | `tests/contracts/presets.test.mjs` :: every preset bundledSkillDir resolves to a real skill root |
-| Pack identity / mismatch / moved case | `tests/lib/gates/agent-pack.test.mjs`, `tests/lib/case/portability.test.mjs` |
+| Pack identity / mismatch / moved run | `tests/lib/gates/agent-pack.test.mjs`, `tests/lib/case/portability.test.mjs` |
 | closed vs published | `tests/lib/gates/publish.test.mjs` |
-| case isolation | `tests/lib/core/isolation.test.mjs` |
+| run isolation | `tests/lib/core/isolation.test.mjs` |
 | Concurrent single writer (fail closed, exactly once) | `tests/cli/concurrency.test.mjs` |
 | Model-visible request rebuilds from a fixture log | `tests/lib/evidence/replay.test.mjs` |
 | Effective preset = last seat selection | `tests/lib/evidence/replay.test.mjs`, `tests/lib/evidence/trace.test.mjs` |
-| Restricted run fences the shell to the case CLI | `tests/lib/evidence/egress.test.mjs` |
+| Restricted run fences the shell to the run CLI | `tests/lib/evidence/egress.test.mjs` |
 | Setup home roots (whitelist diff) | `tests/cli/setup-data.test.mjs` |
 | host effective directory | `tests/lib/host/host-directory.test.mjs` |
 | setup tarball path | `tests/cli/setup.test.mjs` + install gate |
 | Home/data/doctor boundaries | `tests/installation/home-resolution.test.mjs`, `setup-doctor-boundaries.test.mjs` |
 | Profile coexistence (dedicated/shared) | `checks/release/profile-smoke.mjs` shared smoke + `tests/installation/setup-doctor-boundaries.test.mjs` |
-| Case/local resolver/session containment | `tests/installation/case-boundaries.test.mjs` |
-| Case data card / doctor inventory / clean | `tests/cli/setup-data.test.mjs` + `tests/contracts/doc-contract.test.mjs` |
+| Workspace/run resolver/session containment | `tests/installation/case-boundaries.test.mjs` |
+| Run/deployment data card / doctor inventory / clean | `tests/cli/setup-data.test.mjs` + `tests/contracts/doc-contract.test.mjs` |
 | Setup record per profile | `tests/cli/setup-data.test.mjs` + `tests/installation/setup-doctor-boundaries.test.mjs` |
 | Portable present receipt (log-first, `receipt-only` fallback) | `tests/lib/gates/present-receipt.test.mjs`, `tests/lib/host/host-receipt.test.mjs`, `tests/lib/gates/publish.test.mjs` |
 | BP provenance note (basename, digest, no machine path) | `tests/lib/core/bp-source.test.mjs` |
 | Schema compatibility / accept / migrate | `tests/lib/case/compat.test.mjs`, `tests/lib/case/pack-id.test.mjs`, `tests/lib/gates/agent-pack.test.mjs` |
 | Session-log adapter / canonical path | `tests/lib/evidence/session-adapter.test.mjs`, `tests/lib/evidence/session-log.test.mjs` |
-| Case-root resolution / DSH-owned guards | `tests/cli/setup-data.test.mjs`, `tests/lib/case/portability.test.mjs` |
+| Workspace resolution / DSH-owned guards | `tests/cli/setup-data.test.mjs`, `tests/lib/case/portability.test.mjs` |
 | Export/import tar and manifest | `tests/lib/case/case-tar.test.mjs`, `tests/cli/export.test.mjs` |
 | Archive/restore/purge | `tests/cli/archive.test.mjs` |
 
@@ -195,10 +208,10 @@ it. Revisit the schema route if the host fixes the proxy.
 - [ ] `pnpm verify` (13 gates) and `pnpm test` green; `pnpm release:preflight --previous-ref <ref>` green on macOS/Linux.
 - [ ] `pnpm run release:smoke` green; `pnpm run release:upgrade-smoke -- --ref <previous-release-ref>` green; `pnpm export-dist` regenerates `_dist/` and only its manual is tracked.
 - [ ] `pnpm pack --dry-run` contains icon/locale/preset patches/client/HITL.
-- [ ] `bsim doctor --profile <p>` clean; one-of-two resolved.
+- [ ] `bsim doctor --profile <p> --workspace <dir>` clean; one-of-two resolved.
 - [ ] `setup --from-tarball` tested when changing install.
 - [ ] README Data/Compatibility still matches the code.
-- [ ] No case data, secrets, or absolute machine paths in the tarball.
+- [ ] No run data, secrets, or absolute machine paths in the tarball.
 
 ## See also
 

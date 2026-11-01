@@ -1,12 +1,12 @@
 {
   "name": "dsh-bizsim-pack",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "DSH-native BizSim pack: Lean role presets, run-bundle workspace, thin bsim CLI, and OpenSpec-governed simulation contracts.",
+  "description": "DSH-native BizSim pack: Lean role presets, run-bundle scaffold, thin bsim CLI, and OpenSpec-governed simulation contracts.",
   "files": [
     "presets/**",
-    "workspace/**",
+    "scaffold/**",
     "scripts/**",
     "src/**",
     "cordis.patch.yml",

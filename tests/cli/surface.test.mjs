@@ -11,6 +11,7 @@ import {
   bsim,
   initViaCli,
   seedReviewed,
+  workspaceOf,
   writeAssessment,
   writeBasis,
   writeFinal,
@@ -40,7 +41,7 @@ test('status prints the run state and regenerates CURRENT', () => {
   const result = bsim(['status', runDir]);
   assert.equal(result.status, 0, result.stderr);
   const parsed = JSON.parse(result.stdout);
-  assert.equal(parsed.run_id, 'run');
+  assert.equal(parsed.run_id, path.basename(runDir));
   assert.equal(parsed.phase, 'intake');
   assert.equal(parsed.revision, 0);
   assert.match(fs.readFileSync(path.join(runDir, 'CURRENT.md'), 'utf8'), /- phase: intake/);
@@ -213,7 +214,8 @@ test('session link, feedback, trace, and the trace gate are wired', () => {
   const sessionDir = path.join(home, 'sessions', '--test-group--', 'session-test-1234');
   fs.mkdirSync(sessionDir, { recursive: true });
   const events = [
-    { type: 'session', id: 'session-test-1234', agentPreset: 'lead', cwd: runDir },
+    { type: 'session', id: 'session-test-1234', agentPreset: 'lead', cwd: workspaceOf(runDir) },
+    { type: 'working-directory/change', data: { cwd: runDir } },
     { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: '你是 BizSim 的推演主编（Lead）。' }] } } },
     { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'spawn_teammate' }] } } },
     { type: 'assistant/message', time: '2026-10-22T10:00:00.000Z', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'OK' }] } } },

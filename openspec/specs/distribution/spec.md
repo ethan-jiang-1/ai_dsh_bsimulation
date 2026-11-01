@@ -78,13 +78,12 @@ home or bind a product port.
 
 ### Requirement: The repository exposes one generated handoff directory
 
-`_dist/` SHALL hold the generated tarball (ignored) and the generated
-`安装手册.md` (tracked, the only tracked file). The manual SHALL be produced by
-`pnpm export-dist` from the packaged manifest, describe the workspace product
-model (pack, profile, workspace, `runs/`), the three ways to name a workspace,
-the start command, the data card, and the upgrade path into the current version.
-Its version, package name, and host baseline rows SHALL match the manifest and
-the pinned vendor.
+`_dist/` SHALL hold the generated tarball (ignored) and `安装手册.md` (tracked,
+the only tracked file). `pnpm export-dist` SHALL generate the manual from the
+manifest with the plugin product, install surfaces (Plugins page with a local
+tarball/path; CLI web-only; package name after publication; setup configures an
+installed profile), workspace, run bundle, data card, and upgrade/uninstall. Its
+version, package name, and host baseline SHALL match the manifest and vendor pin.
 
 #### Scenario: A fresh export
 

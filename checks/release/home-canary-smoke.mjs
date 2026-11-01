@@ -83,8 +83,8 @@ try {
   const version = JSON.parse(fs.readFileSync(path.join(pack, 'package.json'), 'utf8')).version;
   const tarball = path.join(tmp, `dsh-bizsim-pack-${version}.tgz`);
   run(process.execPath, [
-    path.join(pack, 'scripts/bsim/cli.mjs'), 'setup',
-    '--home', home, '--data', cases, '--dsh', wrapper, '--from-tarball', tarball,
+    path.join(pack, 'scripts/bsim/cli.mjs'), 'setup', '--install',
+    '--home', home, '--workspace', cases, '--dsh', wrapper, '--from-tarball', tarball,
   ], env, root);
 
   const after = snapshot();
@@ -105,8 +105,8 @@ try {
   }
 
   const installedBsim = path.join(home, `profiles/bizsim/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs`);
-  run(process.execPath, [installedBsim, 'init', path.join(cases, 'case-canary'), '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review']);
-  if (!fs.existsSync(path.join(cases, 'case-canary/state.json'))) throw new Error('case was not created outside the home');
+  run(process.execPath, [installedBsim, 'init', '--workspace', cases, '--slug', 'canary', '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review']);
+  if (!fs.existsSync(path.join(cases, 'runs/case-canary/state.json'))) throw new Error('run was not created outside the home');
   const afterInit = snapshot();
   for (const [key, digest] of after) {
     if (afterInit.has(key) && afterInit.get(key) !== digest) throw new Error(`install changed after init: ${key}`);

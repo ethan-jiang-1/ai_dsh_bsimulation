@@ -4,11 +4,11 @@ import crypto from 'node:crypto';
 import { packRoot } from './paths.mjs';
 
 /** Paths whose bytes identify the complete installed surface. */
-const SURFACE = ['package.json', 'cordis.patch.yml', 'presets', 'workspace', 'src', 'scripts'];
+const SURFACE = ['package.json', 'cordis.patch.yml', 'presets', 'scaffold', 'src', 'scripts'];
 /** Behavior surfaces a case depends on; docs/templates are snapshotted. */
 const BEHAVIOR_SURFACE = ['package.json', 'cordis.patch.yml', 'presets', 'src', 'scripts'];
 /** Read-only assets copied into a case; their drift is warned, not gated. */
-const ASSETS_SURFACE = ['workspace'];
+const ASSETS_SURFACE = ['scaffold'];
 
 function collect(root, rel, out) {
   const abs = path.join(root, rel);

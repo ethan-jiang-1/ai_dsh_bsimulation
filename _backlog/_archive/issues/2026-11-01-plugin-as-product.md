@@ -1,6 +1,6 @@
 # Issue: 把 BizSim 从「数据落在 workspace」修正为「插件是产品、workspace 是用户项目」
 
-> 立卡: 2026-11-01 | 状态: 已完备 | 类型: Feature
+> 立卡: 2026-11-01 | 状态: 已结 | 类型: Feature
 
 研究：[2026-11-01-plugin-as-product](../research/2026-11-01-plugin-as-product/README.md) · 反省 [retrospective](../research/2026-11-01-plugin-as-product/retrospective.md) · 模型 [plugin-product-model](../research/2026-11-01-plugin-as-product/plugin-product-model.md) · 证据 [gap-audit](../research/2026-11-01-plugin-as-product/gap-audit.md) · 计划 [landing-plan](../research/2026-11-01-plugin-as-product/landing-plan.md) · review [review-plan](../research/2026-11-01-plugin-as-product/review-plan.md) · 拍板 [decision-register](../research/2026-11-01-plugin-as-product/decision-register.md)
 
@@ -122,4 +122,6 @@ human: bowhead 授权按 [review-plan](../research/2026-11-01-plugin-as-product/
 
 ## 落地关联
 
-- change: none (research + plan; no change opened)
+- change: `workspace-session-identity` (archived 2026-11-01)
+- change: `workspace-path-provenance` (archived 2026-11-01)
+- change: `plugin-product-surface` (archived 2026-11-01)

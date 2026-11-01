@@ -8,7 +8,9 @@ terms live in `openspec/config.yaml` and `_backlog/methods/`.
 | Term | English | Definition | Carrier | Avoid |
 |---|---|---|---|---|
 | 商业推演 | Business Simulation | What-if reasoning over a BP, not a forecast | product capability | prediction, simulator engine |
-| 推演包 | Run Bundle | One simulation instance, all variables | `runs/<slug>/` | project folder |
+| 工作区 | Workspace | The user's project directory; the product creates only `runs/` in it | `<workspace>/` (user-owned) | case root, data root |
+| 推演集 | Run Set | The `runs/` directory inside a workspace: a collection and a derived index, never a state holder | `<workspace>/runs/` | workspace |
+| 推演包 | Run Bundle | One business question's simulation instance: state plus artifacts | `<workspace>/runs/case-<slug>/` | workspace, project folder |
 | 推演依据 | Simulation Basis | Declared-use ledger of BP claims, numbers, assumptions, gaps | `basis/BASIS.md` + `basis.json` | evidence source, truth source |
 | 依据条目 | Basis Item (B-*) | One row: role, value, materiality, use_mode, status, revisit route | `basis/BASIS.md` | fact, assumption |
 | 证据缺口 | Evidence Gap | A missing input that blocks or conditions a conclusion | B-* `status: missing` | guess, default |
@@ -23,20 +25,28 @@ terms live in `openspec/config.yaml` and `_backlog/methods/`.
 | 推演轮次 | Iteration | One material cycle in a run | `state.json#iteration` | chat turn |
 | 人类决策 | Human Decision | Business choice or adoption, recorded append-only | `decisions/DECISIONS.md` | agent conclusion |
 | 硬停止 | Hard Stop | A protected invariant is invalid or uncertain | `bsim` status / issue | ordinary uncertainty |
-| 智能体包 | Agent Pack | The installed pack identity (name, version, full/behavior/assets digest) a case was created under; a same-schema drift needs `bsim accept-pack` | `state.json#agent_pack` + `RUN_RECORD.md` + `bsim accept-pack` | plugin, code copy |
+| 智能体包 | Agent Pack | The installed pack identity (name, version, full/behavior/assets digest) a run was created under; a same-schema drift needs `bsim accept-pack` | `state.json#agent_pack` + `RUN_RECORD.md` + `bsim accept-pack` | plugin, code copy |
 | 未发布关闭 | Closed Unpublished | A closed case whose FINAL has no present evidence yet: a readable session log record, or a receipt that reconciles to it (or stands alone when no log is reachable) | `state.json#status` + `logs/present.jsonl` | published, accepted |
 | 发布件 | Release Artifact | The tarball produced from one commit and installed into a profile | `dsh-bizsim-pack-<version>.tgz` | npm only |
-| 独立部署 | Standalone | L2 topology: a copied pack creates its own home/profile and keeps cases outside the pack | `bsim setup` / `bsim doctor` / `bsim clean` | plugin-as-app |
-| 数据卡 | Data Card | One table naming every case/deployment fact's authority, location, lifetime, deletion, and migration | `docs/design/80-case-data.md` + `bsim doctor --data` | prose-only README |
+| 独立部署 | Standalone | L2 topology: a copied pack plus its own home/profile, installed through the Plugins page or CLI, keeps runs in the user's project workspace | `bsim setup --workspace` / `bsim doctor` / `bsim clean` | plugin-as-app |
+| 数据卡 | Data Card | One table naming every layer and run/deployment fact's authority, location, lifetime, deletion, and migration | `docs/design/80-case-data.md` + `bsim doctor --data` | prose-only README |
 
-**Workspace and case.** `runs/` is the **workspace**: a collection and a derived
-index, never a state holder. One business question is one **case**, carried by
-one run bundle directory `runs/<slug>/`; the directory holds the case's product
-state. Execution evidence (the DSH session log) stays in the DSH home and is
-not copied into the case (D59). A new question is a new case; a rerun stays in its case (D20,
-D32). Case is the product word; run bundle is the technical carrier. New cases
-use `runs/case-<slug>/`; `_*` stays workspace meta, and legacy names are not
-renamed (D33).
+**Workspace, run set, and case.** The **workspace** is the user's project
+directory; the product creates only `runs/` in it. The **run set** is
+`<workspace>/runs/`: a collection and a derived index, never a state holder.
+One business question is one **case**, carried by one **run bundle** directory
+`runs/case-<slug>/`; the directory holds the case's product state. Execution
+evidence (the DSH session log) stays in the DSH home and is not copied into the
+case (D59). A new question is a new case; a rerun stays in its case (D20, D32).
+Case is the product word; run bundle is the technical carrier. `_*` stays
+run-set meta, and legacy names are not renamed (D33).
+
+A new Lead session is created on the project workspace (`header.cwd`), then
+bound to the run as its effective working directory through
+`POST /bizsim/session/enter`; the run is never registered as a DSH workspace.
+A session whose `cwd` is the run is legacy and rejected. Old case roots are not
+a discovery source: `bsim adopt <case> --workspace <dir>` copies one run in
+once (D90).
 
 The case **compass** is `CURRENT.md`: question, phase, plain-language status,
 next action, entry skill, gate, and FINAL path, derived by `bsim`. The question

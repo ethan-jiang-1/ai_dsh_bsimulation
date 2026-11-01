@@ -40,10 +40,11 @@ NOT start a server, bind a port, write the pack, or copy credentials.
 
 ### Requirement: Doctor reports environment readiness
 
-`bsim doctor` SHALL verify the recorded home, profile, pack identity, root
-directories, workspace or run-set type and boundary, workspace confinement, and
-port against the live deployment, report the DSH binary/mode/composition, and
-exit 0 only when no error remains; it SHALL NOT write or install anything.
+`bsim doctor` SHALL verify the recorded home, profile, package dependency,
+`dsh.profile.bundles` roster, installed pack identity, workspace or run-set type
+and boundary, workspace confinement, and port against the live deployment, and
+report the DSH binary/mode. It SHALL exit 0 only when no error remains; it SHALL
+NOT write or install anything.
 
 #### Scenario: A clean setup
 
@@ -87,19 +88,20 @@ exit 0 only when no error remains; it SHALL NOT write or install anything.
 - **WHEN** `--port` is not an integer from 1 through 65535
 - **THEN** doctor exits non-zero with a `FAIL port` line, not a raw Node error
 
-### Requirement: The new-case route writes only under the configured case root
+### Requirement: The new-case route writes only under the workspace's run set
 
-`POST /bizsim/cases/new` SHALL require a `workspace` outside the pack, the home, and
-every DSH-owned root, and SHALL write only under `<workspace>/runs/`. It SHALL
-reject a missing or invalid workspace, an invalid or occupied slug, a bad BP, or an
-unsupported run type, claim the target exclusively, and return `{ casePath, runId }`
-only after initialization.
+`POST /bizsim/cases/new` SHALL require a `workspace` outside the pack, the home,
+and every DSH-owned root, and SHALL write only under `<workspace>/runs/`. It
+SHALL reject a missing or invalid workspace, an invalid or occupied slug, a bad
+BP, or an unsupported run type, claim the target exclusively, and return
+`{ casePath, runId }` only after initialization. It SHALL NOT read
+`BSIM_CASES`, `--data`, or a recorded `casesRoot`.
 
 #### Scenario: A valid create
 
 - **WHEN** the workspace exists, the slug is free, the question is non-empty, and
   the BP is readable and under the bound
-- **THEN** exactly one case is created under `<workspace>/runs/` with
+- **THEN** exactly one run is created under `<workspace>/runs/` with
   `state.json`, `RUN_RECORD.md`, `RUN.md`, and `input/BP.md`, and the submitted
   question reaches the protocol initializer
 
@@ -107,13 +109,13 @@ only after initialization.
 
 - **WHEN** two create requests concurrently reserve the same `case-<slug>` target
 - **THEN** exactly one request succeeds and the other fails without deleting or
-  changing the successful case
+  changing the successful run
 
 #### Scenario: Initialization fails after reservation
 
 - **WHEN** `bsim init` fails after this request acquired the target reservation
 - **THEN** this request removes only its own reservation/staging data and leaves
-  no partial case directory
+  no partial run directory
 
 #### Scenario: A taken slug
 
@@ -122,14 +124,15 @@ only after initialization.
 
 #### Scenario: A missing root
 
-- **WHEN** the request names no workspace or a workspace that does not exist
-- **THEN** the route rejects with an actionable message and writes nothing
+- **WHEN** the request names no workspace, a workspace that does not exist, or
+  the legacy `BSIM_CASES`/`casesRoot` value
+- **THEN** the route returns a 400 with an actionable message and writes nothing
 
 #### Scenario: Invalid entry payload
 
 - **WHEN** the question is blank, the BP is unreadable/empty/oversized, or the run
   type is unsupported
-- **THEN** the route returns an actionable error and writes no case data
+- **THEN** the route returns an actionable error and writes no run data
 
 ### Requirement: Case data stays outside the pack
 
@@ -394,11 +397,11 @@ missing, a file, or inside the pack, the home, or a DSH-owned root.
 
 ### Requirement: Run-set discovery resolves a workspace
 
-`bsim list`, `bsim index`, and `bsim doctor` SHALL resolve one target in the
-order explicit path, `BSIM_WORKSPACE`, the selected setup record's `workspace`,
-then the nearest ancestor directory whose `runs/` qualifies as a run set, and
-SHALL fail with the three actionable commands when none resolves. More than one
-profile record with no explicit target SHALL fail and name the profiles.
+`bsim list`, `bsim index`, `bsim doctor`, and `bsim start` SHALL resolve one
+workspace: `--workspace`, `BSIM_WORKSPACE`, the setup record's `workspace.path`,
+then the nearest qualifying ancestor. `BSIM_CASES`, `--data`, and `casesRoot`
+SHALL fail with a removal message. No match or multiple profiles SHALL fail with
+actionable commands.
 
 #### Scenario: An explicit workspace
 
@@ -407,9 +410,9 @@ profile record with no explicit target SHALL fail and name the profiles.
 
 #### Scenario: An explicit run set
 
-- **WHEN** `bsim list /tmp/cases` names a directory whose children hold
-  `state.json`
-- **THEN** it lists those runs, so a legacy root stays readable
+- **WHEN** `bsim list /tmp/cases` or `BSIM_CASES=/tmp/cases bsim list` runs
+- **THEN** it exits non-zero and explains that the legacy root was removed and
+  `--workspace` is the replacement
 
 #### Scenario: From inside a run
 
@@ -447,3 +450,36 @@ and SHALL NOT create a profile, choose a port, or write a run.
 
 - **WHEN** `--port` is not a TCP port
 - **THEN** the command exits non-zero before spawning
+
+### Requirement: The product profile is the launch composition
+
+`bsim setup` SHALL create or repair a web profile with base, web-app and the
+pack in `dsh.profile.bundles`, add the pack's defaults only for a dedicated
+profile, record the workspace, and read the roster back after install. It SHALL
+NOT reset an existing profile, write `--profile desktop`, or install a pack that
+did not become a profile layer. `bsim start` SHALL remain a thin bootstrap that
+execs the named profile.
+
+#### Scenario: A fresh profile
+
+- **WHEN** `bsim setup --workspace W --from-tarball <tgz>` runs against a missing
+  profile
+- **THEN** the profile is created, the pack is in `dsh.profile.bundles`, and the
+  workspace is recorded
+
+#### Scenario: An existing profile
+
+- **WHEN** the target profile already has another bundle or user patch
+- **THEN** setup keeps its existing roster/patch and adds the pack without
+  resetting it
+
+#### Scenario: The pack is not a layer
+
+- **WHEN** the install command exits 0 but the pack is not in
+  `dsh.profile.bundles`
+- **THEN** setup fails and asks for a real profile-layer install
+
+#### Scenario: Desktop
+
+- **WHEN** the requested profile is `desktop`
+- **THEN** setup refuses and names the reserved profile

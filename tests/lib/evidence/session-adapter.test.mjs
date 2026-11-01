@@ -10,7 +10,7 @@ import {
 } from '../../../packages/bizsim-pack/src/lib/session-log.mjs';
 import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
-import { bsim, freshRun, withHome } from '../../helpers/run.mjs';
+import { bsim, freshRun, withHome, workspaceOf } from '../../helpers/run.mjs';
 
 const SESSION = 'session-adapter-0001';
 
@@ -21,11 +21,14 @@ function zstdFrame(events) {
 function writeLog(home, runDir, { split = false, generation = 'v4' } = {}) {
   const dir = path.join(home, 'sessions', '--group--', SESSION);
   fs.mkdirSync(dir, { recursive: true });
-  const header = { type: 'session', id: SESSION, agentPreset: 'lead', cwd: runDir };
+  const parent = path.dirname(runDir);
+  const workspace = path.basename(parent) === 'runs' ? path.dirname(parent) : parent;
+  const header = { type: 'session', id: SESSION, agentPreset: 'lead', cwd: workspace };
+  const change = { type: 'working-directory/change', data: { cwd: runDir } };
   const tool = { type: 'turn/end' };
   const body = split
-    ? Buffer.concat([zstdFrame([{ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'hi' }] } } }]), zstdFrame([header, tool])])
-    : zstdFrame([header, tool]);
+    ? Buffer.concat([zstdFrame([{ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'hi' }] } } }]), zstdFrame([header, change, tool])])
+    : zstdFrame([header, change, tool]);
   const file = path.join(dir, `session.${generation}.jsonl.zstd`);
   fs.writeFileSync(file, body);
   return { dir, file };
@@ -37,7 +40,7 @@ test('a multi-frame zstd log exposes its header without a full read', () => {
   const { file } = writeLog(home, runDir, { split: true });
   const header = readSessionHeader(file);
   assert.equal(header.id, SESSION);
-  assert.equal(header.cwd, runDir);
+  assert.equal(header.cwd, workspaceOf(runDir));
 });
 
 test('a header in the first frame stops before a malformed later frame', () => {

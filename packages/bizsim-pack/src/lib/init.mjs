@@ -100,7 +100,7 @@ export function initRun({ runDir, bpPath, runType, question = 'TBD in H0.' }) {
   try {
     fs.cpSync(templateDir(), staging, { recursive: true, force: false });
     for (const name of ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-patterns.md']) {
-      fs.copyFileSync(path.join(packRoot(), 'workspace', name), path.join(staging, name));
+      fs.copyFileSync(path.join(packRoot(), 'scaffold', name), path.join(staging, name));
     }
     // Empty phase dirs are not artifacts, but they keep the skill's write path
     // simple. The real files are created by the agent at the phase.

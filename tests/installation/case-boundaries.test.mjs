@@ -18,16 +18,15 @@ function caseDir(root, name) {
 }
 
 test('init and index refuse to write inside the pack', () => {
-  const runDir = path.join(PACK, 'src', '.test-case');
-  const init = bsim(['init', runDir, '--bp', BP, '--type', 'quick_review']);
+  const init = bsim(['init', '--workspace', path.join(PACK, 'src'), '--slug', 'test-case', '--bp', BP, '--type', 'quick_review']);
   assert.equal(init.status, 2);
   assert.match(init.stderr, /inside the pack/);
-  assert.equal(fs.existsSync(runDir), false);
+  assert.equal(fs.existsSync(path.join(PACK, 'src', 'runs')), false);
 
-  const index = bsim(['index', PACK]);
+  const index = bsim(['index', '--workspace', PACK], { BSIM_WORKSPACE: '' });
   assert.equal(index.status, 2);
   assert.match(index.stderr, /inside the pack/);
-  assert.equal(fs.existsSync(path.join(PACK, 'INDEX.md')), false);
+  assert.equal(fs.existsSync(path.join(PACK, 'runs', 'INDEX.md')), false);
 });
 
 test('two case bins on PATH resolve an external bsim instead of cycling', { skip: process.platform === 'win32' }, () => {

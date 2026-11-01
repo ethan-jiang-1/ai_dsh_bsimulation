@@ -41,10 +41,10 @@ export function sessionDirectoryOf(ctx, agent) {
       const resolved = resolveRunForSession(session, { workingDirectory: service });
       if (typeof resolved.run === 'string') return resolved.run;
     } catch {
-      /* fall through to the legacy header value */
+      /* no run: the host consumer must not treat the project as a run */
     }
   }
-  return typeof session?.header?.cwd === 'string' ? session.header.cwd : null;
+  return null;
 }
 
 export function apply(ctx) {

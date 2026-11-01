@@ -25,13 +25,42 @@ export function runsIn(workspace) {
 }
 
 /**
- * Which run a session belongs to. Order: an explicit binding (or a retry
- * intent), then a legacy session whose effective directory is itself a run,
- * then the single run in the workspace. Never "the latest".
+ * The workspace the product should open for a new client: the explicit
+ * environment value, then the selected setup record. It never writes and never
+ * creates a directory; a missing path is returned as-is so the client can ask
+ * the user to re-select instead of silently falling back.
+ */
+export function resolveStartupWorkspace({ env = null, record = null } = {}) {
+  if (typeof env === 'string' && env.trim() !== '') {
+    return { workspace: path.resolve(env), source: 'env' };
+  }
+  const recorded = record?.workspace?.path;
+  if (typeof recorded === 'string' && recorded.trim() !== '') {
+    return { workspace: path.resolve(recorded), source: 'setup' };
+  }
+  return { workspace: null, source: null };
+}
+
+/**
+ * Which run a session belongs to. Order: an explicit binding, then the
+ * effective working directory when it is a run, then the single run in the
+ * session's project workspace. A session whose header cwd is a run is a
+ * legacy session and is rejected: the new model always puts the project in the
+ * header and the run in the working directory.
  */
 export function resolveRunForSession(session, { workingDirectory = null, bound = null } = {}) {
   if (typeof bound === 'string' && bound !== '') {
     return isRunDir(bound) ? { run: bound, source: 'binding' } : { error: `bound run ${bound} is gone`, runs: [] };
+  }
+  const workspace = session?.header?.cwd;
+  if (typeof workspace !== 'string' || workspace.trim() === '') {
+    return { error: 'session has no project workspace', runs: [] };
+  }
+  if (isRunDir(workspace)) {
+    return {
+      error: `legacy-cwd-is-run: session was created on ${workspace}; open a new session on the project workspace`,
+      runs: [],
+    };
   }
   let effective = null;
   try {
@@ -39,12 +68,14 @@ export function resolveRunForSession(session, { workingDirectory = null, bound =
   } catch {
     effective = null;
   }
-  const candidate = effective ?? session?.header?.cwd ?? null;
-  if (candidate && isRunDir(candidate)) return { run: candidate, source: 'cwd' };
-  const workspace = session?.header?.cwd ?? null;
+  if (typeof effective === 'string' && isRunDir(effective)) {
+    return { run: effective, source: 'binding' };
+  }
   const runs = runsIn(workspace);
   if (runs.length === 1) return { run: runs[0], source: 'single' };
-  if (runs.length > 1) return { error: 'multiple runs in this workspace; bind one with /bizsim/session/<id>/enter', runs };
+  if (runs.length > 1) {
+    return { error: 'multiple runs in this workspace; bind one with /bizsim/session/enter', runs };
+  }
   return { error: 'no run bundle in this workspace', runs: [] };
 }
 

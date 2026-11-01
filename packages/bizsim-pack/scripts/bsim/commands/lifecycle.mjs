@@ -9,6 +9,7 @@ import { describeManualDrift } from '../../../src/lib/manual.mjs';
 import { publishRun } from '../../../src/lib/publish.mjs';
 import { PHASES, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.mjs';
 import { phaseGates, runGates } from '../../../src/lib/check.mjs';
+import { packRoot } from '../../../src/lib/paths.mjs';
 import { assertWorkspace } from '../workspace.mjs';
 
 function initSlug(now = new Date()) {
@@ -35,7 +36,10 @@ export const init = {
       throw new Error('missing --workspace <project dir>');
     }
     const home = (process.env.BSIM_HOME || process.env.DSH_HOME || '').trim();
-    const workspace = assertWorkspace(path.resolve(String(flags.workspace)), { home: home === '' ? undefined : path.resolve(home) });
+    const workspace = assertWorkspace(path.resolve(String(flags.workspace)), {
+      packRoot: packRoot(),
+      home: home === '' ? undefined : path.resolve(home),
+    });
     const runs = path.join(workspace, 'runs');
     fs.mkdirSync(runs, { recursive: true, mode: 0o700 });
     const gitignore = path.join(runs, '.gitignore');

@@ -74,7 +74,7 @@ test('migrate-case copies forward and never rewrites the source', () => {
   const state = readState(target);
   assert.equal(state.run_id, 'case-migrated');
   assert.equal(state.session_id, null);
-  assert.equal(state.migrated_from.run_id, 'run');
+  assert.equal(state.migrated_from.run_id, path.basename(runDir));
   assert.equal(state.migrated_from.session_id, SESSION);
   assert.equal(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'), before);
   assert.match(fs.readFileSync(path.join(target, 'RUN_RECORD.md'), 'utf8'), /agent_pack_behavior_digest/);

@@ -45,12 +45,14 @@ The process detail document (`buildProcessDetail`) adds `stage`
 (`done|current|pending|skipped|n/a|blocked`) stays for compatibility; the client
 renders `stage`, and the raw gate attempts stay under `gates[]`.
 
-`src/cockpit/routes.mjs` registers three read-only routes on the host
-webserver: `/bizsim/projection?run=<path>` (JSON), `/bizsim/final?run=<path>`
-(markdown), and `POST /bizsim/cases` (JSON, at most 50 posted workspace paths;
-per-path run metadata; no root walk, no writes). Every run path must be an
-absolute directory with `state.json` and `RUN_RECORD.md`; anything else is a
-non-run row or 404.
+`src/cockpit/routes.mjs` registers four read-only routes and one write route on
+the host webserver: `/bizsim/projection?run=<path>` (JSON),
+`/bizsim/final?run=<path>` (markdown), `POST /bizsim/cases` (JSON, at most 50
+posted **project** paths; returns each project's runs; no root walk, no writes),
+`GET /bizsim/workspace` (env → setup record → null; read-only), and
+`POST /bizsim/cases/new`. Every run path must be an absolute directory with
+`state.json` and `RUN_RECORD.md`; anything else is a non-run row or 404. A
+registry row whose path is a run is legacy and is not a project workspace.
 
 ## Client surfaces
 
@@ -63,14 +65,15 @@ non-run row or 404.
   the next step, and the FINAL link; no tables and no `phase`/`status`/`schema`
   words. The whole first screen is a glance; the Decision view carries the rest.
 - **Sidebar `Cases`**: a second page type (`案件` / `Cases`) with its own Start
-  capsule. It lists the DSH **workspace registry** rows that are run bundles,
-  joins them to the bounded host `/bizsim/cases` metadata, and opens a case with
-  `sessions.create({ workspaceId, agentPreset: 'lead' })` then
-  `uiWorkspace.openSession`. It never scans `runs/`; a new case directory must be
-  registered or opened once before it appears. The Start guide now shows the
-  `BizSim Cockpit` and `案件`/`Cases` capsules. Rows group as `待你决定` (a pending
-  HITL), `进行中`, and `已关闭`, in that order; each card carries a `待你决定` tag
-  when the projection names a checkpoint. Live evidence:
+  capsule. It lists **project workspaces** (directories whose `runs/` holds a
+  marker or at least one run), joins each project to the bounded host
+  `/bizsim/cases` response, and lists its runs. Opening a run creates the Lead
+  session on the **project** (`sessions.create({ workspaceId, agentPreset:
+  'lead' })`), calls `POST /bizsim/session/enter` to bind the run, then
+  `uiWorkspace.openSession`. It never scans `runs/` and never registers a run as
+  a workspace. Rows group as `待你决定` (a pending HITL), `进行中`, and `已关闭`,
+  in that order; each card carries a `待你决定` tag when the projection names a
+  checkpoint. Live evidence:
   [cases home](../../_backlog/_archive/research/2026-10-23-cockpit-cases-home/observation.md).
 - **One shell**: both sidebar bodies render through `CockpitShell` — a
   100%-height flex column with a fixed 38px header and a scrolling body (16px
@@ -96,13 +99,14 @@ non-run row or 404.
   palettes.
   Timestamps are locale-aware relative copy with the raw ISO on `title`.
 - **New simulation entry**: a fourth tab type (`新建推演`, order 39) opens a form
-  for the decision question, BP text or file content, and run type. Submit posts
-  `POST /bizsim/cases/new`; the host creates `case-<slug>` under the configured
-  root, writes the BP, and runs `initRun`. The client then registers the
-  workspace (`workspaces.create`) and opens a Lead session. A failed create shows
-  the host error and opens no session. The same form is reachable from the Cases
-  page header. A new case renders `not_ready`; an existing case keeps its
-  records.
+  for the project workspace, the decision question, BP text or file content, and
+  run type. Submit posts `POST /bizsim/cases/new`; the host creates
+  `case-<slug>` under `<workspace>/runs/`, writes the BP, and runs `initRun`. The
+  client then creates the Lead session on the **project workspace**, calls
+  `POST /bizsim/session/enter` to bind the run, and opens it; it never registers
+  the run as a workspace. A failed create shows the host error and opens no
+  session. The same form is reachable from the Cases page header. A new run
+  renders `not_ready`; an existing run keeps its records.
 - **Process tab**: one rail of eight phases rendered from `stage` and
   `summary { key, params }`; an unresolved `exception` moves to the top block.
   Gate names, attempts, and the raw `checks` rows live under a collapsed
@@ -155,9 +159,10 @@ Live evidence:
   is why the compact surface stays the glance.
 - The host route is a local dev read path and validates only a run bundle; it is
   not an authenticated multi-tenant API.
-- The cases home reads the DSH workspace registry; a new case directory must be
-  registered or opened once before it appears. No root scan. A v8 run shows the
-  FINAL link and no readiness word.
+- The cases home reads project workspaces registered in the DSH workspace
+  registry; a new project must be registered (picker or `bsim setup`) before its
+  runs appear. A run is not a workspace; no root scan. A v8 run shows the FINAL
+  link and no readiness word.
 - A live screenshot probe needs a built Web client. Live E2E evidence
   (2026-10-23) covers 1280/390, dark, legacy, degraded, the 2s poll, and the
   post-fix sidebar. The sidebar has no view-selection control; the visible

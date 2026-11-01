@@ -144,12 +144,12 @@ or `CURRENT.md` under any outcome.
 
 ### Requirement: The trace gate requires a completed turn with provable provenance
 
-`bsim check --gate trace` SHALL require the linked session log to carry an
-`agentPreset: lead` header whose `session.cwd` resolves to the run directory,
-the Lead tool face, an assistant message, and a last turn that ended with
-`turn/end`. It SHALL NOT require prompt prose or a persona string. A missing
-`cwd`, a different run's `cwd`, a failed or aborted last turn, or an unreadable
-log SHALL fail the gate.
+`bsim check --gate trace` SHALL require a `lead` session whose log has a
+`session` header `cwd` = project workspace and a `working-directory/change`
+`cwd` = run, plus the Lead tool face, an assistant message, and `turn/end`. It
+SHALL NOT require prompt prose. A missing or foreign workspace or working
+directory, cwd-is-run, a failed/aborted turn, or an unreadable log SHALL fail
+with a diagnostic.
 
 #### Scenario: Failed last turn
 
@@ -158,8 +158,11 @@ log SHALL fail the gate.
 
 #### Scenario: Missing or foreign cwd
 
-- **WHEN** the session header has no `cwd`, or its `cwd` is another run
-- **THEN** the trace gate fails and does not accept the session as provenance
+- **WHEN** the session header has no `cwd`, its `cwd` is not the project
+  workspace, its working directory is not the run, or its `cwd` is the run
+  itself (legacy cwd-is-run)
+- **THEN** the trace gate fails, names the missing/foreign value, and does not
+  accept the session as provenance
 
 #### Scenario: Unreadable log
 

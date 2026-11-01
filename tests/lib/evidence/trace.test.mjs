@@ -50,11 +50,12 @@ test('trace gate reports a session directory without a log', () => {
   assert.match(text, /none of session\.v4\.jsonl/);
 });
 
-function writeSessionLog(home, sessionId, cwd, overrides = {}) {
+function writeSessionLog(home, sessionId, workspace, run, overrides = {}) {
   const dir = path.join(home, 'sessions', '--group--', sessionId);
   fs.mkdirSync(dir, { recursive: true });
   const events = [
-    { type: 'session', id: sessionId, agentPreset: overrides.agentPreset ?? 'lead', cwd },
+    { type: 'session', id: sessionId, agentPreset: overrides.agentPreset ?? 'lead', cwd: workspace },
+    { type: 'working-directory/change', data: { cwd: run } },
     { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: overrides.persona ?? '你是 BizSim 的推演主编（Lead）。' }] } } },
     { type: 'request/header', data: { header: { tools: overrides.tools ?? [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'spawn_teammate' }] } } },
     { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'OK' }] } } },
@@ -67,27 +68,27 @@ function writeSessionLog(home, sessionId, cwd, overrides = {}) {
 test('trace gate rejects a session bound to another run directory', () => {
   const runDir = freshRun();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
-  writeSessionLog(home, 'session-missing-0001', path.join(path.dirname(runDir), 'other-run'));
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), path.join(path.dirname(runDir), 'other-run'));
   const result = withHome(home, () => runGate(runDir, 'trace'));
   assert.equal(result.ok, false);
   const text = result.errors.join('; ');
-  assert.match(text, /belongs to .*other-run/);
+  assert.match(text, /other-run/);
   assert.ok(text.includes(path.resolve(runDir)), text);
 });
 
 test('attachSession refuses a session owned by another workspace', () => {
   const runDir = freshRun();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
-  writeSessionLog(home, 'session-other-0002', path.join(path.dirname(runDir), 'other-run'));
+  writeSessionLog(home, 'session-other-0002', path.dirname(runDir), path.join(path.dirname(runDir), 'other-run'));
   withHome(home, () => {
-    assert.throws(() => attachSession(runDir, 'session-other-0002'), /belongs to .*other-run/);
+    assert.throws(() => attachSession(runDir, 'session-other-0002'), /other-run/);
   });
 });
 
 test('trace gate accepts a session bound to this run directory', () => {
   const runDir = freshRun();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
-  writeSessionLog(home, 'session-missing-0001', runDir);
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir);
   const result = withHome(home, () => runGate(runDir, 'trace'));
   assert.equal(result.ok, true, result.errors.join('; '));
 });
@@ -95,7 +96,7 @@ test('trace gate accepts a session bound to this run directory', () => {
 test('trace gate rejects a session run under a different preset', () => {
   const runDir = freshRun();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
-  writeSessionLog(home, 'session-missing-0001', runDir, { agentPreset: 'analyst' });
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, { agentPreset: 'analyst' });
   const result = withHome(home, () => runGate(runDir, 'trace'));
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /session preset analyst, expected lead/);
@@ -104,7 +105,7 @@ test('trace gate rejects a session run under a different preset', () => {
 test('a later seat selection satisfies the Lead preset gate', () => {
   const runDir = freshRun();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
-  writeSessionLog(home, 'session-missing-0001', runDir, { agentPreset: 'standard', selection: 'lead' });
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, { agentPreset: 'standard', selection: 'lead' });
   const result = withHome(home, () => runGate(runDir, 'trace'));
   assert.equal(result.ok, true, result.errors.join('; '));
 });
@@ -112,7 +113,7 @@ test('a later seat selection satisfies the Lead preset gate', () => {
 test('trace gate accepts a session without the prose persona marker', () => {
   const runDir = freshRun();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
-  writeSessionLog(home, 'session-missing-0001', runDir, { persona: 'a generic assistant' });
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, { persona: 'a generic assistant' });
   const result = withHome(home, () => runGate(runDir, 'trace'));
   assert.equal(result.ok, true, result.errors.join('; '));
 });
@@ -120,7 +121,7 @@ test('trace gate accepts a session without the prose persona marker', () => {
 test('trace gate rejects a session missing a Lead tool', () => {
   const runDir = freshRun();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
-  writeSessionLog(home, 'session-missing-0001', runDir, { tools: [{ name: 'present' }, { name: 'spawn_teammate' }] });
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, { tools: [{ name: 'present' }, { name: 'spawn_teammate' }] });
   const result = withHome(home, () => runGate(runDir, 'trace'));
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /lead tool face missing: ask_user_question/);

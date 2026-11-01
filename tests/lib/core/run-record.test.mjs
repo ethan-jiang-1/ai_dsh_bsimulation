@@ -26,7 +26,7 @@ test('init writes a matching identity record and a versioned state', () => {
   assert.equal(state.run_schema_version, 10);
   assert.match(state.created_with, /^dsh-bizsim-pack@/);
   const record = fs.readFileSync(path.join(runDir, 'RUN_RECORD.md'), 'utf8');
-  assert.match(record, /\| run_id \| run \|/);
+  assert.match(record, new RegExp(`\\| run_id \\| ${path.basename(runDir)} \\|`));
   assert.match(record, /\| run_schema_version \| 10 \|/);
   assert.match(record, /\| bp_sha256 \| [a-f0-9]{64} \|/);
   assert.equal(runGate(runDir, 'record').ok, true);
@@ -36,7 +36,7 @@ test('init writes a matching identity record and a versioned state', () => {
 test('the structure gate rejects a record that disagrees with state', () => {
   const runDir = freshRun({ type: 'quick_review' });
   const file = path.join(runDir, 'RUN_RECORD.md');
-  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('| run_id | run |', '| run_id | other |'), 'utf8');
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(`| run_id | ${path.basename(runDir)} |`, '| run_id | other |'), 'utf8');
   const result = runGate(runDir, 'structure');
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /RUN_RECORD\.run_id/);

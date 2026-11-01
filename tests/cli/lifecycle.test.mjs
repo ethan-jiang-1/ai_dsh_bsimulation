@@ -65,8 +65,11 @@ function sessionHome(runDir, { presented = true } = {}) {
   const home = path.join(path.dirname(runDir), 'home');
   const dir = path.join(home, 'sessions', '--group--', 'session-e2e-0001');
   fs.mkdirSync(dir, { recursive: true });
+  const parent = path.dirname(runDir);
+  const workspace = path.basename(parent) === 'runs' ? path.dirname(parent) : parent;
   const events = [
-    { type: 'session', id: 'session-e2e-0001', agentPreset: 'lead', cwd: runDir },
+    { type: 'session', id: 'session-e2e-0001', agentPreset: 'lead', cwd: workspace },
+    { type: 'working-directory/change', data: { cwd: runDir } },
     { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: '你是 BizSim 的推演主编（Lead）。' }] } } },
     { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'spawn_teammate' }] } } },
     { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'FINAL delivered.' }] } } },

@@ -5,44 +5,53 @@ import os from 'node:os';
 import path from 'node:path';
 import { apply, sessionDirectoryOf } from '../../../packages/bizsim-pack/src/index.js';
 
-function agent(cwd = '/header/case') {
+function fixture() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-host-listener-'));
+  const workspace = path.join(root, 'project');
+  const run = path.join(workspace, 'runs', 'case-x');
+  fs.mkdirSync(run, { recursive: true });
+  fs.writeFileSync(path.join(run, 'state.json'), JSON.stringify({ run_id: 'case-x', phase: 'intake' }), 'utf8');
+  return { root, workspace, run };
+}
+
+function agent(cwd) {
   return { session: { header: { cwd } } };
 }
 
 test('the public working-directory service wins over the session header', () => {
-  const ctx = { get: (name) => name === 'workingDirectory' ? { get: () => '/service/case' } : null };
-  assert.equal(sessionDirectoryOf(ctx, agent()), '/service/case');
+  const ctx = { get: (name) => name === 'workingDirectory' ? { get: () => '/service/run' } : null };
+  assert.equal(sessionDirectoryOf(ctx, agent('/header/project')), '/service/run');
 });
 
-test('a missing service falls back to the session header', () => {
-  assert.equal(sessionDirectoryOf({}, agent('/header/case')), '/header/case');
-  assert.equal(sessionDirectoryOf({ get: () => null }, agent('/header/case')), '/header/case');
+test('a missing service resolves the single run under the project workspace', () => {
+  const { workspace, run } = fixture();
+  assert.equal(sessionDirectoryOf({}, agent(workspace)), run);
+  assert.equal(sessionDirectoryOf({ get: () => null }, agent(workspace)), run);
 });
 
-test('a throwing service falls back without failing the turn', () => {
+test('a throwing service falls back to the single run without failing the turn', () => {
+  const { workspace, run } = fixture();
   const ctx = { get: () => ({ get: () => { throw new Error('not ready'); } }) };
-  assert.equal(sessionDirectoryOf(ctx, agent('/header/case')), '/header/case');
+  assert.equal(sessionDirectoryOf(ctx, agent(workspace)), run);
 });
 
-test('a ctx.get failure falls back without failing the turn', () => {
+test('a ctx.get failure falls back to the single run without failing the turn', () => {
+  const { workspace, run } = fixture();
   const ctx = { get: () => { throw new Error('no services'); } };
-  assert.equal(sessionDirectoryOf(ctx, agent('/header/case')), '/header/case');
+  assert.equal(sessionDirectoryOf(ctx, agent(workspace)), run);
 });
 
-test('no session or no cwd returns null', () => {
+test('a header cwd that is a run is rejected, and no session or no cwd returns null', () => {
+  const { run } = fixture();
+  assert.equal(sessionDirectoryOf({}, agent(run)), null);
   assert.equal(sessionDirectoryOf({}, {}), null);
   assert.equal(sessionDirectoryOf({}, { session: { header: {} } }), null);
 });
 
-
 test('the HITL listener reads answers from the service directory, not the header', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-host-listener-'));
-  const serviceDir = path.join(root, 'service-case');
-  const headerDir = path.join(root, 'header-case');
-  fs.mkdirSync(path.join(serviceDir, 'human'), { recursive: true });
-  fs.mkdirSync(path.join(headerDir, 'human'), { recursive: true });
-  fs.writeFileSync(path.join(serviceDir, 'state.json'), JSON.stringify({ phase: 'intake' }), 'utf8');
-  fs.writeFileSync(path.join(serviceDir, 'human/ANSWERS.json'), JSON.stringify({
+  const { root, workspace, run } = fixture();
+  fs.mkdirSync(path.join(run, 'human'), { recursive: true });
+  fs.writeFileSync(path.join(run, 'human/ANSWERS.json'), JSON.stringify({
     schema: 1,
     operatorSupplied: true,
     answers: { 'h0-frame': { selected: ['Confirm'] } },
@@ -51,7 +60,7 @@ test('the HITL listener reads answers from the service directory, not the header
   const handlers = {};
   const registrations = [];
   const ctx = {
-    get: (name) => name === 'workingDirectory' ? { get: () => serviceDir } : null,
+    get: (name) => name === 'workingDirectory' ? { get: () => run } : null,
     inject: (_names, callback) => callback({
       webServer: { register: () => () => {} },
       effect: (fn) => { const dispose = fn(); return () => dispose?.(); },
@@ -63,8 +72,9 @@ test('the HITL listener reads answers from the service directory, not the header
 
   const questions = [{ id: 'h0-frame', question: 'Confirm?', options: [{ label: 'Confirm' }, { label: 'Revise' }] }];
   const result = await handlers['user-questions/request'](
-    { agent: { session: { header: { cwd: headerDir } } }, questions },
+    { agent: { session: { header: { cwd: workspace } } }, questions },
     () => 'next',
   );
   assert.deepEqual(result, { answers: [{ id: 'h0-frame', selected: ['Confirm'] }] });
+  fs.rmSync(root, { recursive: true, force: true });
 });

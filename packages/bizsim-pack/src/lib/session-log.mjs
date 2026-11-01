@@ -304,6 +304,7 @@ export function summarizeSessionLog(logPath) {
   let tools = [];
   let agentPreset = null;
   let cwd = null;
+  let workingDirectory = null;
   let systemText = '';
   let assistantText = '';
   let lastAssistant = '';
@@ -318,6 +319,9 @@ export function summarizeSessionLog(logPath) {
     if (type === 'session') {
       if (typeof event.agentPreset === 'string') agentPreset = event.agentPreset;
       if (typeof event.cwd === 'string') cwd = event.cwd;
+    }
+    if (type === 'working-directory/change' && typeof data.cwd === 'string') {
+      workingDirectory = data.cwd;
     }
     // The page can switch the seat after the session exists; the header keeps
     // the creation default, so the last selection is the effective preset.
@@ -364,6 +368,7 @@ export function summarizeSessionLog(logPath) {
     types: [...typeSet],
     agentPreset,
     cwd,
+    workingDirectory,
     tools: Array.isArray(tools) ? tools.slice(0, 100) : [],
     systemText: systemText.trim(),
     assistantText: assistantText.trim(),

@@ -30,7 +30,7 @@ export function manualDrift(runDir) {
       missing.push(name);
       continue;
     }
-    const packFile = path.join(packRoot(), 'workspace', name);
+    const packFile = path.join(packRoot(), 'scaffold', name);
     if (!fs.existsSync(packFile)) continue;
     if (fs.readFileSync(runFile, 'utf8') !== fs.readFileSync(packFile, 'utf8')) stale.push(name);
   }
@@ -38,7 +38,7 @@ export function manualDrift(runDir) {
     for (const name of REFERENCE_FILES) {
       const rel = `reference/${name}`;
       const runFile = path.join(runDir, rel);
-      const packFile = path.join(packRoot(), 'workspace/templates/run', rel);
+      const packFile = path.join(packRoot(), 'scaffold/templates/run', rel);
       if (!fs.existsSync(runFile)) {
         missing.push(rel);
         continue;
@@ -57,5 +57,5 @@ export function describeManualDrift(runDir) {
   const parts = [];
   if (stale.length > 0) parts.push(`stale ${stale.join(', ')}`);
   if (missing.length > 0) parts.push(`missing ${missing.join(', ')}`);
-  return `run manual does not match the pack (${parts.join('; ')}); compare packages/bizsim-pack/workspace before trusting this run`;
+  return `run manual does not match the pack (${parts.join('; ')}); compare packages/bizsim-pack/scaffold before trusting this run`;
 }

@@ -33,9 +33,27 @@ export function attachSession(runDir, sessionId) {
     if (!summary.cwd) {
       throw new Error(`session ${sessionId} has no session.cwd; cannot prove it belongs to ${path.resolve(runDir)}`);
     }
-    if (canonicalPath(summary.cwd) !== canonicalPath(runDir)) {
+    const runPath = path.resolve(runDir);
+    const parent = path.dirname(runPath);
+    const workspace = path.basename(parent) === 'runs' ? path.dirname(parent) : parent;
+    if (canonicalPath(summary.cwd) === canonicalPath(runDir)) {
       throw new Error(
-        `session ${sessionId} belongs to ${summary.cwd}, not ${path.resolve(runDir)}; refusing to link two runs to one session`,
+        `legacy-cwd-is-run: session ${sessionId} was created on ${summary.cwd}; open a new session on ${workspace}`,
+      );
+    }
+    if (canonicalPath(summary.cwd) !== canonicalPath(workspace)) {
+      throw new Error(
+        `session ${sessionId} belongs to workspace ${summary.cwd}, not ${workspace}; refusing to link two projects to one session`,
+      );
+    }
+    if (!summary.workingDirectory) {
+      throw new Error(
+        `session ${sessionId} has no working-directory/change; it is not yet bound to ${path.resolve(runDir)}`,
+      );
+    }
+    if (canonicalPath(summary.workingDirectory) !== canonicalPath(runDir)) {
+      throw new Error(
+        `session ${sessionId} is working in ${summary.workingDirectory}, not ${path.resolve(runDir)}; refusing to link two runs to one session`,
       );
     }
   }

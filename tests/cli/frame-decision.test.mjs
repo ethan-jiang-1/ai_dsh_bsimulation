@@ -6,19 +6,19 @@ import { readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
 import { BP, bsim, writeFrame } from '../helpers/run.mjs';
 
 function freshCase(directory, name, question = 'Should we enter DACH?') {
-  const runDir = path.join(directory, name);
-  const created = bsim(['init', runDir, '--bp', BP, '--type', 'quick_review', '--question', question]);
+  const slug = name.replace(/^case-/, '');
+  const created = bsim(['init', '--workspace', directory, '--slug', slug, '--bp', BP, '--type', 'quick_review', '--question', question]);
   assert.equal(created.status, 0, created.stderr);
-  return runDir;
+  return path.join(directory, 'runs', `case-${slug}`);
 }
 
 test('revise and stop keep the question pending and block framed', () => {
-  const directory = fs.mkdtempSync(path.join('runtime', 'test-frame-'));
+  const directory = path.resolve(fs.mkdtempSync(path.join('runtime', 'test-frame-')));
   try {
     for (const option of ['revise', 'stop']) {
       const runDir = freshCase(directory, `case-${option}`);
       assert.equal(bsim(['decide', runDir, '--type', 'frame_run', '--option', option, '--owner', 'operator']).status, 0);
-      assert.equal(JSON.parse(bsim(['list', directory, '--json']).stdout).find((row) => row.run_id === `case-${option}`).question, '(H0 pending)');
+      assert.equal(JSON.parse(bsim(['list', '--workspace', directory, '--json']).stdout).find((row) => row.run_id === `case-${option}`).question, '(H0 pending)');
 
       writeFrame(runDir);
       const blocked = bsim(['advance', runDir, '--to', 'framed']);
@@ -32,13 +32,13 @@ test('revise and stop keep the question pending and block framed', () => {
 });
 
 test('confirm after revise reveals the exact question and advances', () => {
-  const directory = fs.mkdtempSync(path.join('runtime', 'test-frame-'));
+  const directory = path.resolve(fs.mkdtempSync(path.join('runtime', 'test-frame-')));
   try {
     const runDir = freshCase(directory, 'case-revise-confirm');
     assert.equal(bsim(['decide', runDir, '--type', 'frame_run', '--option', 'revise', '--owner', 'operator']).status, 0);
     writeFrame(runDir);
     assert.equal(bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']).status, 0);
-    assert.equal(JSON.parse(bsim(['list', directory, '--json']).stdout)[0].question, 'Should we enter DACH?');
+    assert.equal(JSON.parse(bsim(['list', '--workspace', directory, '--json']).stdout)[0].question, 'Should we enter DACH?');
     const advanced = bsim(['advance', runDir, '--to', 'framed']);
     assert.equal(advanced.status, 0, advanced.stderr);
     assert.equal(readState(runDir).phase, 'framed');
@@ -48,7 +48,7 @@ test('confirm after revise reveals the exact question and advances', () => {
 });
 
 test('confirm without a real question stays blocked', () => {
-  const directory = fs.mkdtempSync(path.join('runtime', 'test-frame-'));
+  const directory = path.resolve(fs.mkdtempSync(path.join('runtime', 'test-frame-')));
   try {
     const runDir = freshCase(directory, 'case-placeholder', 'TBD in H0.');
     writeFrame(runDir);
@@ -66,7 +66,7 @@ test('confirm without a real question stays blocked', () => {
   }
 });
 
-test('H0 authorization provenance is explicit and human-owned', async () => {  const directory = fs.mkdtempSync(path.join('runtime', 'test-frame-'));
+test('H0 authorization provenance is explicit and human-owned', async () => {  const directory = path.resolve(fs.mkdtempSync(path.join('runtime', 'test-frame-')));
   try {
     const authorizedDir = freshCase(directory, 'case-auth-yes');
     assert.equal(bsim(['decide', authorizedDir, '--type', 'frame_run', '--option', 'confirm', '--authorize-candidates']).status, 0);
@@ -89,7 +89,7 @@ test('H0 authorization provenance is explicit and human-owned', async () => {  c
 });
 
 test('a legacy run without H0 confirm stays pending and cannot advance', () => {
-  const directory = fs.mkdtempSync(path.join('runtime', 'test-frame-'));
+  const directory = path.resolve(fs.mkdtempSync(path.join('runtime', 'test-frame-')));
   try {
     const runDir = freshCase(directory, 'case-legacy');
     writeFrame(runDir);
@@ -105,15 +105,15 @@ test('a legacy run without H0 confirm stays pending and cannot advance', () => {
     const blocked = bsim(['advance', runDir, '--to', 'framed']);
     assert.equal(blocked.status, 2);
     assert.match(blocked.stderr, /confirm/);
-    assert.equal(JSON.parse(bsim(['list', directory, '--json']).stdout)[0].run_schema_version, null);
-    assert.equal(JSON.parse(bsim(['list', directory, '--json']).stdout)[0].question, '(H0 pending)');
+    assert.equal(JSON.parse(bsim(['list', '--workspace', directory, '--json']).stdout)[0].run_schema_version, null);
+    assert.equal(JSON.parse(bsim(['list', '--workspace', directory, '--json']).stdout)[0].question, '(H0 pending)');
     assert.equal(fs.readFileSync(path.join(runDir, 'RUN.md'), 'utf8'), runBefore);
     assert.equal('run_schema_version' in JSON.parse(fs.readFileSync(stateFile, 'utf8')), false);
 
     assert.equal(bsim(['decide', runDir, '--type', 'frame_run', '--option', 'confirm', '--owner', 'operator']).status, 0);
     const advanced = bsim(['advance', runDir, '--to', 'framed']);
     assert.equal(advanced.status, 0, advanced.stderr);
-    assert.equal(JSON.parse(bsim(['list', directory, '--json']).stdout)[0].question, 'Should we enter DACH?');
+    assert.equal(JSON.parse(bsim(['list', '--workspace', directory, '--json']).stdout)[0].question, 'Should we enter DACH?');
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }

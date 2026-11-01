@@ -35,7 +35,7 @@ stay in English. This page is the one owner of that boundary.
 9. **The model prose follows the same boundary.** Panel verdicts, crux reasons,
    gap impacts, and the five-line phase brief are user-facing prose: Chinese,
    with identifiers and enums English. The case-level template lives in
-   [`reference/COMMUNICATION.md`](../../packages/bizsim-pack/workspace/templates/run/reference/COMMUNICATION.md);
+   [`reference/COMMUNICATION.md`](../../packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md);
    the presets carry the rule, the reference carries the shape.
 10. **Process stages use seven words.** `完成 / 进行中 / 返工 / 阻塞 / 待走 / 未走 /
     不适用`; the main list never shows `PASS`/`FAIL` or a gate name. Gate codes,

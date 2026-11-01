@@ -9,7 +9,7 @@ import { doctor } from '../../packages/bizsim-pack/scripts/bsim/commands/doctor.
 import { setup } from '../../packages/bizsim-pack/scripts/bsim/commands/setup.mjs';
 import { acceptPack } from '../../packages/bizsim-pack/scripts/bsim/commands/compat.mjs';
 import { migrateCase } from '../../packages/bizsim-pack/scripts/bsim/commands/migrate.mjs';
-import { freshRun } from '../helpers/run.mjs';
+import { bsim, freshRun } from '../helpers/run.mjs';
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-command-'));
@@ -44,20 +44,18 @@ test('setup rejects invalid profile, data, port, tarball, and dsh before install
   await assert.rejects(setup.run({ flags: { 'profile-mode': 'other' } }), /profile-mode/);
   await assert.rejects(setup.run({ flags: { home: path.resolve('packages/bizsim-pack') } }), /inside the pack/);
   await assert.rejects(setup.run({ flags: { home: dir, profile: 'desktop' } }), /reserved/);
-  await assert.rejects(setup.run({ flags: { home: dir, data: path.join(dir, 'profiles/bizsim') } }), /inside the target profile/);
+  await assert.rejects(setup.run({ flags: { home: dir, data: path.join(dir, 'profiles/bizsim') } }), /--data was removed in 0\.3\.0/);
   await assert.rejects(setup.run({ flags: { home: dir, 'from-tarball': true } }), /missing --from-tarball/);
   await assert.rejects(setup.run({ flags: { home: dir, port: 0 } }), /TCP port/);
   await assert.rejects(setup.run({ flags: { home: dir, dsh: path.join(dir, 'missing') } }), /dsh not found/);
   await assert.rejects(setup.run({ flags: { home: dir, dsh: path.join(dir, 'missing'), port: 3132 } }), /dsh not found/);
-  await assert.rejects(setup.run({ flags: { home: dir, data: dir } }), /must not be the home itself/);
+  fs.mkdirSync(path.join(dir, 'project'));
+  await assert.rejects(setup.run({ flags: { home: dir, workspace: path.join(dir, 'project') } }), /inside the DSH home/);
   await assert.rejects(setup.run({ flags: { home: dir, 'from-tarball': path.join(dir, 'x.tgz'), link: true } }), /cannot be combined/);
   await assert.rejects(setup.run({ flags: { home: dir, 'confine-workspace': 'yes' } }), /takes no value/);
-  await assert.rejects(setup.run({ flags: { home: dir, data: path.join(dir, 'sessions') } }), /session state/);
-  await assert.rejects(setup.run({ flags: { home: dir, data: path.join(dir, 'workspace-documents') } }), /workspace documents/);
-  await assert.rejects(setup.run({ flags: { home: dir, data: path.join(dir, 'bizsim') } }), /deployment metadata/);
-  await assert.rejects(setup.run({ flags: { home: dir, data: path.join(dir, 'profiles') } }), /profiles tree/);
+  await assert.rejects(setup.run({ flags: { home: dir, data: dir } }), /--data was removed in 0\.3\.0/);
   const parent = tempDir();
-  await assert.rejects(setup.run({ flags: { home: path.join(parent, 'home'), data: parent } }), /inside the case root/);
+  await assert.rejects(setup.run({ flags: { home: path.join(parent, 'home'), workspace: path.resolve('packages/bizsim-pack') } }), /inside the pack/);
   await assert.rejects(setup.run({ flags: { home: dir, 'from-tarball': path.join(dir, 'missing.tgz') } }), /tarball not found/);
 });
 
@@ -78,7 +76,7 @@ test('doctor reads a recorded profile even when the pack is not installed', asyn
   const record = {
     home,
     profile: 'bizsim',
-    casesRoot: path.join(home, 'cases'),
+    workspace: { path: path.join(home, 'project') },
     workspaceDocuments: path.join(home, 'workspace-documents'),
     binDir: path.join(profile, 'node_modules/.bin'),
     installSpec: 'file:/tmp/pack',
@@ -144,13 +142,14 @@ test('setup refuses a profile patch that already has the answerer without the pa
   await assert.rejects(setup.run({ flags: { home, profile: 'bizsim' } }), /already has a bizsim-hitl-answerer/);
 });
 
-test('doctor flags a cases root inside the home and a differing BSIM_CASES', async () => {
+test('doctor flags a removed BSIM_CASES and a workspace inside the home', () => {
   const home = tempDir();
-  const casesRoot = path.join(home, 'sessions/cases');
+  const workspace = path.join(home, 'sessions/cases');
+  fs.mkdirSync(workspace, { recursive: true });
   const record = {
     home,
     profile: 'bizsim',
-    casesRoot,
+    workspace: { path: workspace },
     workspaceDocuments: path.join(home, 'workspace-documents'),
     binDir: path.join(home, 'profiles/bizsim/node_modules/.bin'),
     installSpec: 'file:/tmp/pack',
@@ -159,15 +158,17 @@ test('doctor flags a cases root inside the home and a differing BSIM_CASES', asy
   };
   fs.mkdirSync(path.join(home, 'bizsim'), { recursive: true });
   fs.writeFileSync(path.join(home, 'bizsim/setup.json'), JSON.stringify({ schema: 2, profiles: { bizsim: record } }, null, 2));
-  const previous = process.env.BSIM_CASES;
-  process.env.BSIM_CASES = path.join(home, 'other-cases');
-  try {
-    const code = await doctor.run({ flags: { home, profile: 'bizsim', 'no-port': true, json: true } });
-    assert.ok(code === 0 || code === 1);
-  } finally {
-    if (previous === undefined) delete process.env.BSIM_CASES;
-    else process.env.BSIM_CASES = previous;
-  }
+  const result = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--no-port', '--json'], {
+    BSIM_CASES: path.join(home, 'other-cases'),
+    BSIM_WORKSPACE: '',
+  });
+  const payload = JSON.parse(result.stdout);
+  const byId = new Map(payload.checks.map((check) => [check.id, check]));
+  assert.equal(byId.get('BSIM_CASES').ok, false);
+  assert.match(byId.get('BSIM_CASES').detail, /BSIM_CASES was removed in 0\.3\.0/);
+  assert.equal(byId.get('workspace-in-home').ok, false);
+  assert.equal(byId.get('workspace-in-home').level, 'warning');
+  assert.match(byId.get('workspace-in-home').detail, /inside the DSH home/);
 });
 
 test('setup refuses an existing profile that is not a web profile', async () => {
@@ -204,7 +205,7 @@ test('doctor reports an installed pack version that differs from the current pac
   const record = {
     home,
     profile: 'bizsim',
-    casesRoot: path.join(home, 'cases'),
+    workspace: { path: path.join(home, 'project') },
     workspaceDocuments: path.join(home, 'workspace-documents'),
     binDir: path.join(profile, 'node_modules/.bin'),
     installSpec: 'file:/tmp/pack',

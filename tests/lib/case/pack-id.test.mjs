@@ -10,7 +10,7 @@ const PACK = path.resolve(fileURLToPath(new URL('../../..', import.meta.url)), '
 
 function copyPack() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-pack-id-'));
-  for (const rel of ['package.json', 'cordis.patch.yml', 'presets', 'workspace', 'src', 'scripts']) {
+  for (const rel of ['package.json', 'cordis.patch.yml', 'presets', 'scaffold', 'src', 'scripts']) {
     fs.cpSync(path.join(PACK, rel), path.join(root, rel), { recursive: true });
   }
   return root;
@@ -38,7 +38,7 @@ test('behavior and asset digests move independently', () => {
   const afterLib = packIdentity(root).behaviorDigest;
   assert.notEqual(afterLib, beforeLib);
   const beforeAsset = packIdentity(root);
-  fs.appendFileSync(path.join(root, 'workspace/AGENTS.md'), '\nchanged\n');
+  fs.appendFileSync(path.join(root, 'scaffold/AGENTS.md'), '\nchanged\n');
   const afterAsset = packIdentity(root);
   assert.notEqual(afterAsset.assetsDigest, beforeAsset.assetsDigest);
   assert.equal(afterAsset.behaviorDigest, beforeAsset.behaviorDigest);

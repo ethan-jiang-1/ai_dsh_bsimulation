@@ -18,7 +18,7 @@ packages/bizsim-pack/
   package.json          dsh.bundle.patch / peerDependencies / compatibility
   cordis.patch.yml      host-shared rows; new rows use `- insert:`
   presets/<role>/       preset.patch.yml + skills/
-  workspace/            run manual + templates
+  workspace/            run scaffold: manual + templates (rename to scaffold/ pending)
   scripts/bsim/         product CLI
   src/                  host half + pure libs
 ```
@@ -45,12 +45,17 @@ pnpm dsh plugin --profile <p> add file:<tarball>                # release
 ```
 
 A release tarball is produced by `pnpm --dir packages/bizsim-pack pack`; it is
-the first-class artifact. `bsim doctor --profile <p>` checks the installed pack,
-the one-of-two Agent Teams layer, and the version before a first run.
+the first-class artifact. `bsim doctor --profile <p> --workspace <dir>` checks
+the installed pack, the one-of-two Agent Teams layer, the workspace, and the
+version before a first run.
 
-For a copied pack directory, use `bsim setup --home <dir> --data <dir>`; it
-creates a `web` profile, installs the pack, and keeps case data outside the
-pack. See [66-standalone](66-standalone.md).
+Install the pack through the in-app **Plugins** page (local tarball or unpacked
+absolute path) or, for web automation, `dsh plugin --profile <p> add <spec>`.
+Then `bsim setup --profile bizsim --workspace <project>` records the project
+whose `runs/` will hold every run bundle; it does not install again when the
+pack is already a profile layer. The pack is not published to npm yet, but the
+Plugins page accepts the local tarball/path. See
+[66-standalone](66-standalone.md).
 
 The `source dev/env.sh` prefix is not decorative: a bare `dsh plugin` call can
 write the global home, which this repo forbids

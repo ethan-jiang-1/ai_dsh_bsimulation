@@ -16,10 +16,18 @@ const EVENTS = [
   { type: 'turn/end' },
 ];
 
-function writeSessionLog(home, sessionId, cwd) {
+function writeSessionLog(home, sessionId, workspace, run) {
   const dir = path.join(home, 'sessions', '--group--', sessionId);
   fs.mkdirSync(dir, { recursive: true });
-  const events = EVENTS.map((event) => (event.type === 'session' ? { ...event, cwd } : event));
+  const events = [];
+  for (const event of EVENTS) {
+    if (event.type === 'session') {
+      events.push({ ...event, cwd: workspace });
+      events.push({ type: 'working-directory/change', data: { cwd: run } });
+    } else {
+      events.push(event);
+    }
+  }
   fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
 }
 
@@ -44,76 +52,72 @@ function withHome(home, fn) {
   }
 }
 
-test('a session created on a case workspace links through the bsim writer', () => {
+function project() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-link-'));
-  const home = path.join(root, 'home');
-  const caseDir = path.join(root, 'case-lead');
-  initRun({ runDir: caseDir, bpPath: BP, runType: 'decision_review', question: 'Q?' });
-  writeSessionLog(home, 'session-link-0001', caseDir);
+  const workspace = path.join(root, 'project');
+  const run = path.join(workspace, 'runs', 'case-lead');
+  fs.mkdirSync(workspace, { recursive: true });
+  initRun({ runDir: run, bpPath: BP, runType: 'decision_review', question: 'Q?' });
+  return { root, workspace, run, home: path.join(root, 'home') };
+}
+
+test('a session created on the project workspace links through the bsim writer', () => {
+  const { workspace, run, home } = project();
+  writeSessionLog(home, 'session-link-0001', workspace, run);
   const { ctx, handlers } = harness();
   installSessionLink(ctx);
 
   assert.equal(typeof handlers.get('session/created'), 'function', 'the module registers one session/created handler');
-  withHome(home, () => handlers.get('session/created')({ header: { id: 'session-link-0001', cwd: caseDir } }));
-  assert.equal(readState(caseDir).session_id, 'session-link-0001');
+  withHome(home, () => handlers.get('session/created')({ header: { id: 'session-link-0001', cwd: workspace } }));
+  assert.equal(readState(run).session_id, 'session-link-0001');
 });
 
-test('a wrong or unreadable cwd stays unlinked with a warning and never throws', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-link-'));
-  const home = path.join(root, 'home');
-  const caseDir = path.join(root, 'case-lead');
-  initRun({ runDir: caseDir, bpPath: BP, runType: 'decision_review', question: 'Q?' });
-
+test('a wrong workspace or working directory stays unlinked with a warning and never throws', () => {
+  const { workspace, run, home, root } = project();
   const elsewhere = path.join(root, 'elsewhere');
   fs.mkdirSync(elsewhere, { recursive: true });
-  writeSessionLog(home, 'session-link-0002', elsewhere);
+  writeSessionLog(home, 'session-link-0002', elsewhere, path.join(elsewhere, 'runs', 'case-other'));
 
   const { ctx, handlers, warnings } = harness();
   installSessionLink(ctx);
   withHome(home, () => {
-    handlers.get('session/created')({ header: { id: 'session-link-0002', cwd: caseDir } });
-    handlers.get('session/created')({ header: { id: 'session-link-0003', cwd: caseDir } });
+    handlers.get('session/created')({ header: { id: 'session-link-0002', cwd: workspace } });
+    handlers.get('session/created')({ header: { id: 'session-link-0003', cwd: workspace } });
     handlers.get('session/created')({ header: {} });
   });
-  assert.equal(readState(caseDir).session_id ?? null, null, 'no link without a provable cwd match');
+  assert.equal(readState(run).session_id ?? null, null, 'no link without a provable workspace + run match');
   assert.ok(warnings.length >= 2, `expected recovery warnings, got ${JSON.stringify(warnings)}`);
 });
 
 test('repeated created events attach the same session idempotently', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-link-'));
-  const home = path.join(root, 'home');
-  const caseDir = path.join(root, 'case-lead');
-  initRun({ runDir: caseDir, bpPath: BP, runType: 'decision_review', question: 'Q?' });
-  writeSessionLog(home, 'session-link-0004', caseDir);
+  const { workspace, run, home } = project();
+  writeSessionLog(home, 'session-link-0004', workspace, run);
   const { ctx, handlers } = harness();
   installSessionLink(ctx);
   withHome(home, () => {
-    handlers.get('session/created')({ header: { id: 'session-link-0004', cwd: caseDir } });
-    handlers.get('session/created')({ header: { id: 'session-link-0004', cwd: caseDir } });
+    handlers.get('session/created')({ header: { id: 'session-link-0004', cwd: workspace } });
+    handlers.get('session/created')({ header: { id: 'session-link-0004', cwd: workspace } });
   });
-  assert.equal(readState(caseDir).session_id, 'session-link-0004');
+  assert.equal(readState(run).session_id, 'session-link-0004');
 });
 
 test('a session created before its log exists links on the first session event', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-link-'));
-  const home = path.join(root, 'home');
-  const caseDir = path.join(root, 'case-lead');
-  initRun({ runDir: caseDir, bpPath: BP, runType: 'decision_review', question: 'Q?' });
+  const { workspace, run, home } = project();
   const { ctx, handlers, warnings } = harness();
   installSessionLink(ctx);
-  const session = { header: { id: 'session-order-0001', cwd: caseDir } };
+  const session = { header: { id: 'session-order-0001', cwd: workspace } };
 
   // 1. session/created fires before the log is readable: stays unlinked, warns.
   withHome(home, () => handlers.get('session/created')(session));
-  assert.equal(readState(caseDir).session_id ?? null, null);
+  assert.equal(readState(run).session_id ?? null, null);
   assert.ok(warnings.some((text) => /session link pending/.test(text)), 'the pending state is reported, not swallowed');
 
   // 2. The log lands; the first session event retries and links.
-  writeSessionLog(home, 'session-order-0001', caseDir);
+  writeSessionLog(home, 'session-order-0001', workspace, run);
   withHome(home, () => handlers.get('session/event')(session, { type: 'turn/start' }));
-  assert.equal(readState(caseDir).session_id, 'session-order-0001');
+  assert.equal(readState(run).session_id, 'session-order-0001');
 
   // 3. Later events are no-ops (settled).
   withHome(home, () => handlers.get('session/event')(session, { type: 'turn/end' }));
-  assert.equal(readState(caseDir).session_id, 'session-order-0001');
+  assert.equal(readState(run).session_id, 'session-order-0001');
 });

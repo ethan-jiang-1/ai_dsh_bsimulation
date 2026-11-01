@@ -19,9 +19,11 @@ export function seedReviewed(runDir) {
 /** Temp run bundle created through the real CLI `init` (optionally seeded). */
 export function initViaCli(type = 'quick_review', { seed = false } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cli-'));
-  const runDir = path.join(root, 'run');
-  const init = bsim(['init', runDir, '--bp', BP, '--type', type]);
+  const workspace = path.join(root, 'project');
+  fs.mkdirSync(workspace, { recursive: true });
+  const init = bsim(['init', '--workspace', workspace, '--slug', 'run', '--bp', BP, '--type', type]);
   if (init.status !== 0) throw new Error(`init failed: ${init.stderr}`);
+  const runDir = path.join(workspace, 'runs', 'case-run');
   if (seed) seedReviewed(runDir);
   return runDir;
 }

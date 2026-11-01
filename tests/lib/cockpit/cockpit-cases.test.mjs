@@ -12,7 +12,7 @@ import { BP } from '../../helpers/paths.mjs';
 
 function makeRun(name, question) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cases-'));
-  const runDir = path.join(root, name);
+  const runDir = path.join(root, 'runs', name);
   initRun({ runDir, bpPath: BP, runType: 'quick_review' });
   if (question) {
     const file = path.join(runDir, 'RUN.md');
@@ -27,6 +27,18 @@ function makeRun(name, question) {
     );
   }
   return runDir;
+}
+
+function projectOf(runDir) {
+  return path.dirname(path.dirname(runDir));
+}
+
+function runRow(result, runDir) {
+  for (const workspace of result.body.cases) {
+    const row = (workspace.runs || []).find((entry) => entry.path === path.resolve(runDir));
+    if (row) return row;
+  }
+  return null;
 }
 
 function fileHashes(dir) {
@@ -45,7 +57,7 @@ function fileHashes(dir) {
 function caseHandler() {
   const routes = new Map();
   registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
-  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new', '/bizsim/session/enter']);
+  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new', '/bizsim/workspace', '/bizsim/session/enter']);
   return routes.get('/bizsim/cases');
 }
 
@@ -69,46 +81,43 @@ async function postCases(handler, payload, { method = 'POST', raw = null } = {})
   return { status: sink.out.status, headers: sink.out.headers, body: parsed };
 }
 
-test('the cases route returns run metadata and writes nothing', async () => {
+test('the cases route returns project metadata and writes nothing', async () => {
   const runDir = makeRun('case-alpha', 'Should we open a second store?');
   const sibling = makeRun('case-beta', 'Should we expand?');
-  const nonRun = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cases-not-run-'));
+  const project = projectOf(runDir);
+  const siblingProject = projectOf(sibling);
+  const nonProject = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cases-not-project-'));
   const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
   const before = fileHashes(runDir);
   const siblingBefore = fileHashes(sibling);
 
-  const result = await postCases(caseHandler(), { paths: [runDir, nonRun] });
+  const result = await postCases(caseHandler(), { paths: [project, nonProject] });
   assert.equal(result.status, 200);
   assert.deepEqual(Object.keys(result.body), ['cases']);
   assert.equal(result.body.cases.length, 2);
 
   const [row, missing] = result.body.cases;
-  assert.deepEqual(Object.keys(row).sort(), ['isRun', 'path', 'pending', 'phase', 'question', 'ready', 'session', 'slug', 'updatedAt']);
-  assert.equal(row.session, 'unlinked');
-  assert.equal(row.pending, null);
-  assert.equal(row.path, path.resolve(runDir));
-  assert.equal(row.isRun, true);
-  assert.equal(row.slug, 'case-alpha');
-  assert.equal(row.question, 'Should we open a second store?');
-  assert.equal(row.phase, 'intake');
-  assert.equal(row.updatedAt, state.updated_at);
-  assert.equal(row.ready, 'not_ready');
+  assert.deepEqual(Object.keys(row).sort(), ['isWorkspace', 'path', 'runs']);
+  assert.equal(row.path, path.resolve(project));
+  assert.equal(row.isWorkspace, true);
+  assert.equal(row.runs.length, 1);
+  const run = row.runs[0];
+  assert.deepEqual(Object.keys(run).sort(), ['isRun', 'path', 'pending', 'phase', 'question', 'ready', 'session', 'slug', 'updatedAt']);
+  assert.equal(run.session, 'unlinked');
+  assert.equal(run.pending, null);
+  assert.equal(run.path, path.resolve(runDir));
+  assert.equal(run.isRun, true);
+  assert.equal(run.slug, 'case-alpha');
+  assert.equal(run.question, 'Should we open a second store?');
+  assert.equal(run.phase, 'intake');
+  assert.equal(run.updatedAt, state.updated_at);
+  assert.equal(run.ready, 'not_ready');
 
-  assert.deepEqual(missing, {
-    path: path.resolve(nonRun),
-    isRun: false,
-    slug: null,
-    question: null,
-    phase: null,
-    updatedAt: null,
-    ready: null,
-    pending: null,
-  });
+  assert.deepEqual(missing, { path: path.resolve(nonProject), isWorkspace: false, runs: [] });
 
   assert.deepEqual(fileHashes(runDir), before);
   assert.deepEqual(fileHashes(sibling), siblingBefore);
-  // The sibling run was never posted, so the route never read it into the reply.
-  assert.ok(!result.body.cases.some((entry) => entry.path === path.resolve(sibling)));
+  assert.equal(runRow(result, sibling), null, 'the sibling project was never posted');
 });
 
 test('the cases route accepts at most 50 paths and denies invalid input without a 500', async () => {
@@ -117,7 +126,7 @@ test('the cases route accepts at most 50 paths and denies invalid input without 
   const bounded = await postCases(handler, { paths: fifty });
   assert.equal(bounded.status, 200);
   assert.equal(bounded.body.cases.length, MAX_CASE_PATHS);
-  assert.ok(bounded.body.cases.every((row) => row.isRun === false && row.slug === null));
+  assert.ok(bounded.body.cases.every((row) => row.isWorkspace === false && row.runs.length === 0));
 
   const over = await postCases(handler, { paths: [...fifty, path.join(os.tmpdir(), 'bsim-cases-extra')] });
   assert.equal(over.status, 400);
@@ -125,13 +134,14 @@ test('the cases route accepts at most 50 paths and denies invalid input without 
 
   const relative = await postCases(handler, { paths: ['relative/case'] });
   assert.equal(relative.status, 200);
-  assert.equal(relative.body.cases[0].isRun, false);
+  assert.equal(relative.body.cases[0].isWorkspace, false);
   assert.equal(relative.body.cases[0].path, 'relative/case');
+  assert.match(relative.body.cases[0].error, /absolute/);
 
   const nonString = await postCases(handler, { paths: [42] });
   assert.equal(nonString.status, 200);
   assert.equal(nonString.body.cases[0].path, null);
-  assert.equal(nonString.body.cases[0].isRun, false);
+  assert.equal(nonString.body.cases[0].isWorkspace, false);
 
   const malformed = await postCases(handler, null, { raw: '{not json' });
   assert.equal(malformed.status, 400);
@@ -145,8 +155,10 @@ test('the cases route accepts at most 50 paths and denies invalid input without 
   assert.equal(wrongMethod.status, 405);
 });
 
-test('a run-shaped directory with a broken state is a row, not a 500', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cases-broken-'));
+test('a run-shaped directory with a broken state is a legacy row, not a 500', async () => {
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cases-broken-'));
+  const dir = path.join(project, 'runs', 'case-broken');
+  fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'state.json'), '{not json', 'utf8');
   fs.writeFileSync(path.join(dir, 'RUN_RECORD.md'), '# RUN RECORD\n', 'utf8');
   fs.writeFileSync(path.join(dir, 'RUN.md'), '# CASE\n\n## Decision question\n\nIs this safe?\n', 'utf8');
@@ -157,38 +169,42 @@ test('a run-shaped directory with a broken state is a row, not a 500', async () 
     'utf8',
   );
 
-  const result = await postCases(caseHandler(), { paths: [dir] });
+  const result = await postCases(caseHandler(), { paths: [project] });
   assert.equal(result.status, 200);
-  assert.equal(result.body.cases[0].isRun, true);
-  assert.equal(result.body.cases[0].slug, path.basename(dir));
-  assert.equal(result.body.cases[0].question, 'Is this safe?');
-  assert.equal(result.body.cases[0].phase, null);
-  assert.equal(result.body.cases[0].updatedAt, null);
-  assert.equal(result.body.cases[0].ready, 'not_ready');
+  const warnings = result.body.cases[0].runs;
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0].isRun, true);
+  assert.equal(warnings[0].slug, path.basename(dir));
+  assert.equal(warnings[0].question, 'Is this safe?');
+  assert.equal(warnings[0].phase, null);
+  assert.equal(warnings[0].updatedAt, null);
+  assert.equal(warnings[0].ready, 'not_ready');
 });
 
-test('the cases route reads each case from its bundle files only', async () => {
+test('the cases route reads each run from its bundle files only', async () => {
   const runDir = makeRun('case-gamma', 'Which route keeps the margin?');
   const changed = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
   changed.phase = 'framed';
   changed.updated_at = '2026-10-23T10:00:00.000Z';
   fs.writeFileSync(path.join(runDir, 'state.json'), `${JSON.stringify(changed, null, 2)}\n`, 'utf8');
 
-  const result = await postCases(caseHandler(), { paths: [runDir] });
+  const result = await postCases(caseHandler(), { paths: [projectOf(runDir)] });
   assert.equal(result.status, 200);
-  assert.equal(result.body.cases[0].phase, 'framed');
-  assert.equal(result.body.cases[0].updatedAt, '2026-10-23T10:00:00.000Z');
-  assert.equal(result.body.cases[0].question, 'Which route keeps the margin?');
+  const row = result.body.cases[0].runs[0];
+  assert.equal(row.phase, 'framed');
+  assert.equal(row.updatedAt, '2026-10-23T10:00:00.000Z');
+  assert.equal(row.question, 'Which route keeps the margin?');
 });
 
 test('the cases route exposes the session link state per case', async () => {
   const runDir = makeRun('case-link', 'Q?');
-  const result = await postCases(caseHandler(), { paths: [runDir] });
-  assert.equal(result.body.cases[0].session, 'unlinked');
+  const project = projectOf(runDir);
+  const result = await postCases(caseHandler(), { paths: [project] });
+  assert.equal(result.body.cases[0].runs[0].session, 'unlinked');
   const stateFile = path.join(runDir, 'state.json');
   const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
   state.session_id = 'session-link-0009';
   fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
-  const linked = await postCases(caseHandler(), { paths: [runDir] });
-  assert.equal(linked.body.cases[0].session, 'linked');
+  const linked = await postCases(caseHandler(), { paths: [project] });
+  assert.equal(linked.body.cases[0].runs[0].session, 'linked');
 });

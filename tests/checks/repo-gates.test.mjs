@@ -67,7 +67,7 @@ test('pack gate catches an empty bundle patch list', () => {
 
 test('workspace gate catches a missing run template', () => {
   const root = tempRoot();
-  expectError(checkWorkspace(root), /missing workspace\/AGENTS\.md/, 'workspace');
+  expectError(checkWorkspace(root), /missing scaffold\/AGENTS\.md/, 'workspace');
 });
 
 test('process gate catches a missing intent carrier', () => {

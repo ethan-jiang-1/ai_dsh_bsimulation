@@ -27,18 +27,20 @@ test('bin/bsim is a resolver, not an absolute pointer', () => {
 
 test('a moved case runs with BSIM_PACK and names a bad one', () => {
   const runDir = freshRun();
-  const moved = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-moved-')), 'case-x');
+  const movedWorkspace = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-moved-')), 'project');
+  const moved = path.join(movedWorkspace, 'runs', 'case-x');
+  fs.mkdirSync(path.dirname(moved), { recursive: true });
   fs.cpSync(runDir, moved, { recursive: true });
   const ok = spawnSync('sh', [path.join(moved, 'bin/bsim'), 'status', moved], {
     encoding: 'utf8',
     env: { ...process.env, BSIM_PACK: PACK },
   });
   assert.equal(ok.status, 0, ok.stderr);
-  assert.match(ok.stdout, /"run_id": "run"/);
+  assert.match(ok.stdout, /"run_id": "case-run"/);
   const check = bsim(['check', moved, '--gate', 'pack'], { BSIM_PACK: PACK });
   assert.equal(check.status, 0, check.stderr);
   assert.match(check.stdout, /PASS pack/);
-  const list = bsim(['list', path.dirname(moved)], { BSIM_PACK: PACK });
+  const list = bsim(['list', '--workspace', movedWorkspace], { BSIM_PACK: PACK, BSIM_WORKSPACE: '' });
   assert.equal(list.status, 0, list.stderr);
   assert.match(list.stdout, /case-x/);
   const bad = spawnSync('sh', [path.join(moved, 'bin/bsim'), 'status', moved], {
@@ -62,31 +64,36 @@ test('a moved case contains no creating-machine path', () => {
 
 test('a copied case with a non-ASCII path stays readable', () => {
   const runDir = freshRun();
-  const moved = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-unicode-')), 'case-客户 2026');
+  const movedWorkspace = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-unicode-')), 'project-客户');
+  const moved = path.join(movedWorkspace, 'runs', 'case-客户 2026');
+  fs.mkdirSync(path.dirname(moved), { recursive: true });
   fs.cpSync(runDir, moved, { recursive: true });
   const status = spawnSync('sh', [path.join(moved, 'bin/bsim'), 'status', moved], {
     encoding: 'utf8',
     env: { ...process.env, BSIM_PACK: PACK },
   });
   assert.equal(status.status, 0, status.stderr);
-  assert.match(status.stdout, /"run_id": "run"/);
+  assert.match(status.stdout, /"run_id": "case-run"/);
   assert.match(status.stderr, /renamed/);
-  const list = bsim(['list', path.dirname(moved)], { BSIM_PACK: PACK });
+  const list = bsim(['list', '--workspace', movedWorkspace], { BSIM_PACK: PACK, BSIM_WORKSPACE: '' });
   assert.equal(list.status, 0, list.stderr);
   assert.match(list.stdout, /case-客户 2026/);
 });
 
-test('BSIM_CASES resolves the list root', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cases-'));
-  const first = path.join(root, 'case-a');
-  const second = path.join(root, 'case-b');
+test('BSIM_WORKSPACE resolves the list root and BSIM_CASES is rejected', async () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cases-'));
+  const first = path.join(workspace, 'runs', 'case-a');
+  const second = path.join(workspace, 'runs', 'case-b');
   const { initRun } = await import('../../../packages/bizsim-pack/src/lib/init.mjs');
   initRun({ runDir: first, bpPath: path.join(ROOT, 'tests/fixtures/bp/sample.md'), runType: 'quick_review' });
   initRun({ runDir: second, bpPath: path.join(ROOT, 'tests/fixtures/bp/sample.md'), runType: 'quick_review' });
-  const listed = bsim(['list'], { BSIM_CASES: root });
+  const listed = bsim(['list'], { BSIM_WORKSPACE: workspace, BSIM_CASES: '' });
   assert.equal(listed.status, 0, listed.stderr);
   assert.match(listed.stdout, /case-a/);
   assert.match(listed.stdout, /case-b/);
+  const removed = bsim(['list'], { BSIM_CASES: workspace, BSIM_WORKSPACE: '' });
+  assert.equal(removed.status, 2);
+  assert.match(removed.stderr, /BSIM_CASES was removed in 0\.3\.0/);
 });
 
 test('the run-local resolver finds the repo pack three levels up', { skip: process.platform === 'win32' }, async () => {

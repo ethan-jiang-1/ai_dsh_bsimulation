@@ -68,17 +68,18 @@ test('restore falls back to the sidecar basename and an empty --to target', () =
 
 test('purge refuses no-yes, no-id, non-archived, and a wrong id; then writes the audit', () => {
   const runDir = caseDir();
-  assert.throws(() => purgeCase(runDir, { id: 'run' }), /--yes/);
+  const runId = path.basename(runDir);
+  assert.throws(() => purgeCase(runDir, { id: runId }), /--yes/);
   assert.throws(() => purgeCase(runDir, { id: '', yes: true }), /--id/);
-  assert.throws(() => purgeCase(runDir, { id: 'run', yes: true }), /non-archived/);
-  assert.throws(() => purgeCase(path.join(path.dirname(runDir), 'missing'), { id: 'run', yes: true }), /not found/);
+  assert.throws(() => purgeCase(runDir, { id: runId, yes: true }), /non-archived/);
+  assert.throws(() => purgeCase(path.join(path.dirname(runDir), 'missing'), { id: runId, yes: true }), /not found/);
 
   const archived = archiveCase(runDir, { yes: true });
   assert.throws(() => purgeCase(archived.to, { id: 'other', yes: true }), /mismatch/);
   const purged = purgeCase(archived.to, { id: archived.runId, yes: true });
-  assert.equal(purged.runId, 'run');
+  assert.equal(purged.runId, runId);
   assert.equal(fs.existsSync(archived.to), false);
   assert.equal(fs.existsSync(archived.sidecar), false);
   const audit = path.join(path.dirname(archived.to), '_audit.jsonl');
-  assert.match(fs.readFileSync(audit, 'utf8'), /"run_id":"run"/);
+  assert.match(fs.readFileSync(audit, 'utf8'), new RegExp(`"run_id":"${runId}"`));
 });

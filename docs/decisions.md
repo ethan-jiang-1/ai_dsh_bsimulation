@@ -96,6 +96,25 @@ One line per durable decision. Rationale lives in the linked change design or
 | D87 | Research shelf shape is enforced by `checkOpenSpec()` for both `research/` and `_archive/research/`: shelf root holds only `README.md`, every thread has a title page with the 问题/消费者/产出的卡 lines, the index names every thread, and each title page names every root-level `.md` material. Material frontmatter is not gated | 2026-10-30 | `pnpm verify` already runs that gate, so one rule set serves both entry points; the title page is what makes "the last consumer left" decidable. Frontmatter has no consumer and would force 7 active or 42 archived edits; binaries stay ungated because a fresh clone may not have them | [change](../openspec/changes/archive/2026-10-30-research-shelf-gate/design.md) |
 | D88 | The new-simulation first screen states, before any field, what BizSim evaluates, what it needs, what it delivers, and who decides, plus the non-goals; a blocked submit names the missing input instead of only disabling the button. The cases home empty state reuses the same statement | 2026-10-31 | The L4 walkthrough failed item 1 on a structural gap: the copy did not exist anywhere, and explaining it later in H0 cannot satisfy a 30-second first-screen test. Copy-only keeps the entry route, fields, and Host request unchanged | [change](../openspec/changes/archive/2026-10-31-start-new-first-screen/design.md) |
 | D89 | Approve the workspace-as-product change set: a run bundle lives at `<workspace>/runs/case-<slug>` inside a user-owned project directory; the workspace is the session's immutable `header.cwd` and the run bundle is its effective working directory; the product creates only `runs/` in a user project; the legacy case root is readable and enters a workspace only through an explicit `adopt`. Conditions: DR-1/DR-2/DR-3/DR-6/DR-7/DR-9/DR-10 take the recommended values recorded in the research decision register; `setup.json` stays schema 2 with an optional `workspace` field. Amended 2026-11-01: `--data` and `BSIM_CASES` both stay readable through 0.2.x with a one-line deprecation warning and are removed in 0.3.0 (T-022), because a 30-assertion legacy-path test surface is real compatibility, not dead code | 2026-11-01 | The product's artifacts must land in the user's project while the pack stays read-only; profile is a startup composition, not a data boundary, so the directory contract and ownership rules are the only real boundary. Protected because it moves where authoritative product state lives and revises D67/D71. Approved with the landing plan on 2026-11-01 (human: bowhead) | [research](../_backlog/research/2026-11-01-workspace-as-product/landing-plan.md) |
+| D90 | Session identity correction: a new Lead session SHALL be created on the user project workspace (`header.cwd`), then bound to `<workspace>/runs/case-<slug>` as its effective working directory; the run SHALL NOT be registered as a DSH workspace; a cwd-is-run session is legacy and rejected. D89's data plane is retained, but its 0.2.x legacy window is closed: 0.3.0 removes `BSIM_CASES`, `--data` and `casesRoot` (no compatibility; `adopt` is a one-way migration only) | 2026-11-01 | The previous round moved the data but left the session on the run, so the product could not act on the user's project; the trace gate and the page both encoded the old identity. The user explicitly chose "do it right, no compatibility" on 2026-11-01 | [change](../openspec/changes/archive/2026-11-01-workspace-session-identity/proposal.md) |
+
+## Superseded / amended
+
+- **D20** (flat runs, no project tree) is superseded by D89/D90: the project
+  tree is the user workspace, with runs under `<workspace>/runs/`.
+- **D32** (case directory, `runs/` as workspace index) is vocabulary-amended by
+  D89/D90: `runs/` is the run set; one run is a run bundle.
+- **D36** (workspace view) and **D43** (DSH-registered run workspaces) are
+  superseded by D90: the cases home lists project workspaces, not runs.
+- **D61** (first-use workspace / case root separate) is amended by D89/D90:
+  the product workspace is the user project; the DSH first-use documents
+  directory is a separate DSH setting.
+- **D67** (default case root) and **D71** (root resolver) are superseded by
+  D89/D90: no default case root; one workspace resolver; legacy flags removed.
+- **D80** (new case under the configured root) is amended by D90: the run is
+  created under `<workspace>/runs/`, the session is on the project workspace.
+- **T-006** is re-scoped: the project tree is now the workspace/run set; it no
+  longer forbids the product's directory structure.
 
 ## See also
 

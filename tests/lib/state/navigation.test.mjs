@@ -12,7 +12,7 @@ import {
 } from '../../../packages/bizsim-pack/src/lib/navigation.mjs';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
-import { bsim, freshRun } from '../../helpers/run.mjs';
+import { bsim, freshRun, workspaceOf } from '../../helpers/run.mjs';
 
 function at(runDir, phase, status = 'draft_by_agent') {
   mutateState(runDir, (state) => {
@@ -100,7 +100,7 @@ test('the question is pending until H0 explicitly confirms RUN.md', () => {
   assert.match(after, /Should we enter DACH\?/);
   assert.doesNotMatch(after, /\(H0 pending\)/);
 
-  const listed = bsim(['list', path.dirname(runDir)]);
+  const listed = bsim(['list', '--workspace', workspaceOf(runDir)]);
   assert.equal(listed.status, 0, listed.stderr);
   assert.match(listed.stdout, /Should we enter DACH\?/);
 });
@@ -109,7 +109,7 @@ test('the compass is derived, route-aware, and byte-identical', () => {
   const runDir = freshRun({ type: 'stress_test' });
   const state = readState(runDir);
   const text = deriveCompass(runDir, state);
-  assert.match(text, /^# CASE — run$/m);
+  assert.match(text, new RegExp(`^# CASE — ${path.basename(runDir)}$`, 'm'));
   assert.match(text, /- phase: intake/);
   assert.match(text, /- status: agent working \(draft_by_agent\)/);
   assert.match(text, /- run_type: stress_test/);

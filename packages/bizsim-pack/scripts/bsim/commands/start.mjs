@@ -5,28 +5,26 @@ import { DEFAULT_PORT, DEFAULT_PROFILE, dshInvocation, readSetup, resolveHome } 
 import { resolveTarget } from '../workspace.mjs';
 
 export const start = {
-  usage: 'bsim start [--workspace <dir>] [--profile <name>] [--port <n>] [--dsh <path>] [--dry-run]',
+  usage: 'bsim start [--workspace <dir>] [--home <dir>] [--profile <name>] [--port <n>] [--dsh <path>] [--dry-run]',
   run({ flags }) {
-    allowFlags(flags, ['workspace', 'profile', 'port', 'dsh', 'dry-run']);
+    allowFlags(flags, ['workspace', 'home', 'profile', 'port', 'dsh', 'dry-run']);
     const profile = typeof flags.profile === 'string' && flags.profile.trim() !== '' ? flags.profile : DEFAULT_PROFILE;
     const port = flags.port === undefined ? DEFAULT_PORT : Number(flags.port);
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('--port must be a TCP port');
-    const home = resolveHome({});
+    if ((process.env.BSIM_CASES || '').trim() !== '') {
+      throw new Error('BSIM_CASES was removed in 0.3.0; pass --workspace <project directory>');
+    }
+    const home = resolveHome(flags);
     let workspace = null;
     try {
       workspace = resolveTarget({
         explicit: typeof flags.workspace === 'string' ? flags.workspace : null,
         env: process.env.BSIM_WORKSPACE ?? null,
-        record: (() => {
-          try {
-            return readSetup(home, profile)?.workspace?.path ?? null;
-          } catch {
-            return null;
-          }
-        })(),
+        record: readSetup(home, profile)?.workspace?.path ?? null,
       }).workspace ?? null;
-    } catch {
-      workspace = null;
+    } catch (error) {
+      if (flags.workspace !== undefined) throw error;
+      process.stderr.write(`bsim: ${error.message}\n`);
     }
     const invocation = dshInvocation(flags);
     const args = [...invocation.args, '--profile', profile, '--port', String(port), '--no-open'];

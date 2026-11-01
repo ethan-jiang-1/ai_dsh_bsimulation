@@ -12,7 +12,8 @@ This repo contains three vocabularies that must not bleed into each other.
 
 | Word | DSH Host meaning | BizSim meaning |
 |---|---|---|
-| `bundle` | the installable unit declared by `dsh.bundle.patch` | **run bundle**: one simulation instance under `runs/<slug>/` |
+| `bundle` | the installable unit declared by `dsh.bundle.patch` | **run bundle**: one simulation instance under `<workspace>/runs/case-<slug>/` |
+| `workspace` | a registered DSH workspace; the session's `header.cwd` | the user's project directory; the product creates only `runs/` in it |
 | `preset` | a named composition of persona/skills/tools | a role blueprint (`lead`, `analyst`, …) |
 | `state` | session log / runtime state | `state.json` in a run bundle, written only by `bsim` |
 | `gate` | a host check or dev gate | `bsim check` product gate, or `pnpm verify` dev gate |
@@ -31,7 +32,10 @@ This repo contains three vocabularies that must not bleed into each other.
 - "Test green" ≠ quality; L0 green does not prove the simulation is good.
 - "Mounts" ≠ "behaves" ≠ "installs" ≠ "approved".
 - `vendor/dsh` is a pinned submodule (a gitlink), not a normal source directory.
-- `runs/<slug>/` is product data, not repo documentation.
+- `<workspace>/runs/` is product data, not repo documentation; this repo's own
+  `runs/` is its dev run set.
+- A run is not a workspace: the Lead session is created on the project
+  workspace and the run is its bound effective working directory.
 - `_backlog` is not a queue and not an authority.
 - `runtime/harness-home` is the dev data plane; `~/.dsh` is the daily global home.
   They are not interchangeable, and dev work never writes the global home or

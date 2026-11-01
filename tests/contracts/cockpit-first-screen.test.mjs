@@ -37,9 +37,11 @@ test('onboarding reuses the DSH picker and cancels without writing', () => {
   assert.ok(pickIndex >= 0 && createIndex > pickIndex, 'the workspace is created only after a path is picked');
 });
 
-test('the new-run form carries the session workspace', () => {
+test('the new-run form carries the project workspace and never the run path', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
-  assert.match(source, /currentCwd \? \{ workspace: currentCwd \} : \{\}/);
+  assert.match(source, /var workspace = currentCwd \|\| picking\.workspace/);
+  assert.match(source, /workspace: effectiveWorkspace/);
+  assert.doesNotMatch(source, /workspaces\.create\(\{ path: created\.casePath \}\)/);
 });
 
 test('opening a run binds the session before opening it', () => {

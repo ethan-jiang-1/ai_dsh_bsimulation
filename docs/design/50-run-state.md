@@ -2,8 +2,10 @@
 
 > Read when: you are changing phases, gates, or `bsim` state.
 
-`runs/<slug>/state.json` is the only mutable product state. Only `bsim` writes
-it. `CURRENT.md` is derived; `decisions/DECISIONS.md` is append-only.
+`<workspace>/runs/case-<slug>/state.json` is the only mutable product state.
+Only `bsim` writes it. `CURRENT.md` is derived; `decisions/DECISIONS.md` is
+append-only. The workspace is the user's project; the run bundle is the bound
+session's effective working directory.
 
 ## Phases
 
@@ -146,15 +148,17 @@ the table.
 ## Commands
 
 ```sh
-bsim setup --home <dir> [--profile <name>] [--data <dir>]
-bsim doctor [--home <dir>] [--profile <name>]
-bsim init <runDir> --bp <path> --type <type>
+bsim setup --home <dir> [--profile <name>] [--workspace <dir>] [--create] [--from-tarball <tgz>]
+bsim doctor [--home <dir>] [--profile <name>] [--workspace <dir>]
+bsim init --workspace <dir> [--slug <s>] --bp <path> --type <type> [--question <text>]
 bsim status <runDir>
 bsim digest <runDir>
 bsim calc <runDir>
 bsim research plan|approve|record|accept <runDir> ...
-bsim list [runsRoot] [--json]   # default $BSIM_CASES, setup record, or ./runs
-bsim index [runsRoot]
+bsim list --workspace <dir> [--json]
+bsim index --workspace <dir>
+bsim adopt <caseDir> --workspace <dir> [--move] [--slug <s>]
+bsim start [--workspace <dir>] [--home <dir>] [--profile <name>] [--port <n>] [--dry-run]
 bsim check <runDir> --gate <structure|pack|record|frame|basis|sources|authorize|assessment|brief|scenario|panel|pev|plan|final|review|trace|all|full>   # required
 bsim brief <runDir> [--write] [--json]
 bsim pack <runDir> [--out <file>] [--json]   # one-page decision pack (read-only)
@@ -165,6 +169,14 @@ bsim feedback <runDir> --text <text> [--source human|system] [--disposition ...]
 bsim trace <runDir> [--write] [--json] [--events] [--orphans]
 bsim publish <runDir>
 ```
+
+`list`, `index`, `doctor`, and `start` resolve a workspace from `--workspace`,
+then `BSIM_WORKSPACE`, then the selected setup record, then the nearest ancestor
+whose `runs/` qualifies, and fail with the next commands when none resolves.
+`init` requires `--workspace`, and `setup` records an existing project.
+`BSIM_CASES`, the setup/data-root `--data`, and `casesRoot` were removed in
+0.3.0; a legacy run enters a workspace only through `bsim adopt` (copy by
+default, `--move` explicit).
 
 `--gate` is required. `all` and `full` evaluate every gate (a maximal audit), not
 the phase set; a `quick_review` therefore reports `panel` and `trace` as not met
@@ -222,10 +234,12 @@ unchanged. No migration.
 `run_schema_version`, `created_with`, `agent_pack_name/version/digest`,
 `created_at`, `run_type`, `bp_sha256`);
 `bsim` never rewrites it, and the structure gate fails a record that disagrees
-with `state.json`. `bsim list` reports every case without choosing a latest; the
-human table and `INDEX.md` label the directory `case` and keep `run_id` in
-`--json`. `bsim index` regenerates `runs/INDEX.md` as derived data. Neither
-writes state.
+with `state.json`. `bsim list` reports every case in the resolved workspace
+without choosing a latest; the human table and `INDEX.md` label the directory
+`case` and keep `run_id` in `--json`. `bsim index` regenerates
+`<workspace>/runs/INDEX.md` as derived data. Neither writes state. A legacy run
+copied in with `bsim adopt` is listed like any other; the old case root is not
+a discovery source.
 A list row's question is `RUN.md` `## Decision question`; a fresh case shows
 `(H0 pending)` until H0 writes it. `CURRENT.md` is the compass for the same
 question and next action.
@@ -251,9 +265,10 @@ PASS. `advance` uses only the applicable gates. A renamed directory is warned by
   it: a `deliverables/presented` record in a readable session log, or a matching
   receipt when no log is reachable; a receipt that does not reconcile fails
   closed. Only publish writes `accepted_working_view`.
-- A case records the agent pack; `status` names a same-schema drift and the
+- A run records the agent pack; `status` names a same-schema drift and the
   write asks for `bsim accept-pack` or `bsim migrate-case`. The behavior digest
-  covers code/skills/presets, not `workspace/` docs or case data.
+  covers code/skills/presets, not the pack's run scaffold assets (`workspace/`;
+  a rename to `scaffold/` is pending) or run data.
 - Every decision row names its owner: `user` for a human checkpoint, `operator`
   for a prepared operator answer. Operator-supplied is not a human review.
 - H2 (`candidate_disposition`) is recorded at `reviewed` or `validated`; a
@@ -267,5 +282,5 @@ PASS. `advance` uses only the applicable gates. A renamed directory is warned by
 
 - The normative protocol: [run-protocol spec](../../openspec/specs/run-protocol/spec.md)
 - A concern-grouped reading map: [15-run-protocol-map](15-run-protocol-map.md)
-- The run-facing contract: [PHASES](../../packages/bizsim-pack/workspace/templates/run/reference/PHASES.md)
-- The case manual: [AGENTS](../../packages/bizsim-pack/workspace/AGENTS.md)
+- The run-facing contract: [PHASES](../../packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md) (pack `workspace/` scaffold; rename pending)
+- The run manual: [AGENTS](../../packages/bizsim-pack/scaffold/AGENTS.md) (pack `workspace/` scaffold; rename pending)

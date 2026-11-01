@@ -2,8 +2,8 @@
 
 > Read when: you need the layering, the vendor strategy, or the non-goals.
 
-**DSH is the skeleton.** The product is a bundle + presets + skills + a run
-workspace + a thin CLI. It is not a second runtime.
+**DSH is the skeleton.** The product is one pack + its named `bizsim` profile +
+the user's project workspace + a thin CLI. It is not a second runtime.
 
 ## Layers
 
@@ -11,45 +11,69 @@ workspace + a thin CLI. It is not a second runtime.
 DSH host: session / tools / agent-team / ask-user / present / client slots
         ▲
         │ bundle rows + preset rows + client inject
-┌───────┴────────────────────────────────────────────┐
-│ packages/bizsim-pack/                              │
-│  cordis.patch.yml   host-shared rows               │
-│  presets/<role>/    persona + skills + tool face   │
-│  workspace/         run manual + reference + templates │
-│  src/lib/           pure state / check logic       │
-│  scripts/bsim/      product CLI                    │
-└───────┬────────────────────────────────────────────┘
-        │ session cwd
-┌───────┴────────────────────────────────────────────┐
-│ runs/<slug>/        one run bundle                 │
-│  state.json         only mutable state (bsim)      │
-│  basis/ scenarios/ work/ panel/ assessment/ pev/   │
-│  candidates/ deliverables/ decisions/              │
-└────────────────────────────────────────────────────┘
+┌───────┴─────────────────────────────────────────────┐
+│ pack: packages/bizsim-pack/  (read-only)            │
+│  cordis.patch.yml   host-shared rows                │
+│  presets/<role>/    persona + skills + tool face    │
+│  scaffold/          run scaffold assets             │
+│  src/               host half + client + pure libs  │
+│  scripts/bsim/      product CLI                     │
+└───────┬─────────────────────────────────────────────┘
+        │ installed into
+┌───────┴─────────────────────────────────────────────┐
+│ profile: dsh --profile bizsim                       │
+│  bundle roster + user-owned launch composition      │
+│  setup record: $DSH_HOME/bizsim/setup.json          │
+└───────┬─────────────────────────────────────────────┘
+        │ session created on the project workspace
+┌───────┴─────────────────────────────────────────────┐
+│ workspace: <project>/  (user-owned)                 │
+│  runs/                 run set + derived INDEX.md   │
+│   case-<slug>/         one run bundle; the bound    │
+│                        session's working directory  │
+│    state.json          only mutable state (bsim)    │
+└─────────────────────────────────────────────────────┘
 ```
 
-## Workspace and case
+The pack is the read-only product. The profile is a user-owned launch
+composition, not a data boundary: `bsim setup` creates or repairs it and records
+where the deployment is. The workspace is the user's project. The product
+creates only `runs/` in that project, and a run bundle under `runs/` is where
+product state and artifacts live.
 
-`runs/` is the **workspace**: a container and a derived index, never a state
-holder. One business question is one **case** directory, `runs/<slug>/`; the
-directory is the unit of isolation, identity, portability, and delivery. It
-holds the product state of that question — input, Basis, scenarios, work,
-panel, assessment, candidates, PEV, deliverables, decisions, human feedback,
-logs, journal, and archived iterations under `history/iter-N/`. There is no
-shared mutable state between cases and no project tree: a new question starts a
-new case, and a rerun stays in its case (D20, D32). `state.json` remains the
-only mutable state and `bsim` the only writer.
+## Workspace, run set, and session
 
-The case is portable, but not self-executing: a v10 case records the agent pack
-identity, `bin/bsim` resolves an installed pack rather than an absolute path,
-and `BSIM_CASES` names the case root. The DSH session log stays execution state,
-linked by `state.json#session_id`, never copied in; execution evidence is local
-to the DSH home (D59).
+The **workspace** is the user's project directory. The **run set** is
+`<workspace>/runs/`: a collection and a derived index, never a state holder.
+One business question is one **case**, carried by one **run bundle** directory,
+`runs/case-<slug>/`; that directory is the unit of isolation, identity,
+portability, and delivery. It holds the product state of that question — input,
+Basis, scenarios, work, panel, assessment, candidates, PEV, deliverables,
+decisions, human feedback, logs, journal, and archived iterations under
+`history/iter-N/`. The product creates only `runs/` in the project; `_*` names
+and dot directories are run-set meta.
 
-New cases use a `case-<slug>/` directory — lowercase ASCII kebab-case, with the
-prefix part of the case id, e.g. `runs/case-dach-entry/`. `_*` names stay
-reserved for workspace meta (`_attic`, `_staging`); legacy run directories keep
-their names and are not renamed.
+A new Lead session is created on the **project workspace** (`header.cwd`), then
+bound to the run as its **effective working directory** through
+`POST /bizsim/session/enter`. The run is never registered as a DSH workspace.
+That split is what lets the product act on the project while the run keeps its
+own instructions and artifacts. A session whose `header.cwd` is the run is a
+legacy session and is rejected; there is no compatibility branch.
+
+`state.json` remains the only mutable state and `bsim` the only writer. There is
+no shared mutable state between runs: a new question starts a new run, and a
+rerun stays in its run (D20, D32).
+
+The run is portable, but not self-executing: a v10 run records the agent pack
+identity, and `bin/bsim` resolves an installed pack rather than an absolute
+path. The DSH session log stays execution state, linked by
+`state.json#session_id`, never copied in; execution evidence is local to the DSH
+home (D59). Old case roots are not a discovery source: `bsim adopt` copies a
+legacy run into `<workspace>/runs/` once, and legacy run directory names are not
+renamed.
+
+The pack's run scaffold assets still live under `packages/bizsim-pack/scaffold/`
+(a rename to `scaffold/` is pending); `bsim init` copies them into a new run.
 
 ## Product boundaries
 
@@ -61,6 +85,8 @@ their names and are not renamed.
 | Collaboration | Agent Teams / subagent | custom message bus |
 | Human decisions | `ask_user_question` + decisions file | agent inference |
 | Delivery | `present` + `FINAL.md` | a second report |
+| Launch composition | profile (`dsh --profile bizsim`) | a data store |
+| Run data | `<workspace>/runs/` | a product-owned project tree |
 | Run state | `state.json` + `bsim` | session chat history |
 | Execution events | DSH session log | business state |
 
@@ -85,5 +111,6 @@ our own, no second state authority.
 
 - The code map: [src/README](../../packages/bizsim-pack/src/README.md)
 - Phases and the state writer: [50-run-state](50-run-state.md)
+- The data card: [80-case-data](80-case-data.md)
 - Roles and the roster rule: [20-roles](20-roles.md)
 - The host contract: [host-boundary spec](../../openspec/specs/host-boundary/spec.md)

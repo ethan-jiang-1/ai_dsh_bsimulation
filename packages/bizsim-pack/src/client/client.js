@@ -241,6 +241,9 @@ window.__ModuleLoader__.load({
       'new.title': '新建推演',
       'new.guide': '新建推演',
       'new.guideDesc': '提出问题并提供 BP，创建一个新案件',
+      'new.workspace': '项目目录',
+      'new.pickWorkspace': '选择项目目录',
+      'new.workspaceRequired': '先选一个已存在的项目目录；产品只会在其中创建 run 目录',
       'new.question': '决策问题',
       'new.questionHint': '一句话说明要决定什么',
       'new.task': 'BizSim 评审一个已有业务方案里的具体决策',
@@ -487,6 +490,9 @@ window.__ModuleLoader__.load({
       'new.title': 'New simulation',
       'new.guide': 'New simulation',
       'new.guideDesc': 'Ask a question and provide the BP to create a new case',
+      'new.workspace': 'Project folder',
+      'new.pickWorkspace': 'Choose project folder',
+      'new.workspaceRequired': 'Choose an existing project folder first; the product only creates its run folder inside it',
       'new.question': 'Decision question',
       'new.questionHint': 'One sentence: what must be decided',
       'new.task': 'BizSim reviews one specific decision inside an existing business plan',
@@ -847,9 +853,8 @@ window.__ModuleLoader__.load({
       return question;
     }
 
-    // Join the host rows to the workspace snapshot by canonical path. Slugs,
-    // titles, and workspace ids come from the snapshot; readiness, phase, and
-    // the question come from the bounded host read.
+    // Join the host project rows to the workspace snapshot by canonical path.
+    // A row is a project workspace with its runs; a run is never a project.
     function joinCases(items, rows, paths) {
       var byPath = {};
       var posted = {};
@@ -869,8 +874,13 @@ window.__ModuleLoader__.load({
         seen[path] = true;
         var row = byPath[path];
         if (!row) continue;
-        if (row.isRun) cases.push({ workspace: item, row: row });
-        else notRun += 1;
+        if (!row.isWorkspace || !Array.isArray(row.runs)) {
+          notRun += 1;
+          continue;
+        }
+        for (var runIndex = 0; runIndex < row.runs.length; runIndex += 1) {
+          cases.push({ workspace: item, row: row.runs[runIndex] });
+        }
       }
       cases.sort(function (left, right) {
         return String(right.row.updatedAt || '').localeCompare(String(left.row.updatedAt || ''));
@@ -1568,17 +1578,34 @@ window.__ModuleLoader__.load({
 
     function NewCaseForm(props) {
       var t = props.t;
-      var state = React.useState({ question: '', slug: '', bpText: '', runType: 'decision_review', sensitivity: 'public', advanced: false, busy: false, error: null, created: null });
+      var state = React.useState({ question: '', slug: '', bpText: '', runType: 'decision_review', sensitivity: 'public', advanced: false, busy: false, error: null, created: null, workspace: props.workspace || '' });
       var form = state[0];
       var setForm = state[1];
       var update = function (patch) {
         setForm(function (current) { return Object.assign({}, current, patch); });
       };
+      var effectiveWorkspace = (form.workspace || props.workspace || '').trim();
       var missing = newCaseMissing(t, form);
       var byteLength = function (text) { return new TextEncoder().encode(text).length; };
+      var pickWorkspace = function () {
+        if (typeof props.pickProject !== 'function') {
+          update({ error: tr(t, 'cases.noService') });
+          return undefined;
+        }
+        update({ busy: true, error: null });
+        return Promise.resolve(props.pickProject()).then(function (picked) {
+          update({ busy: false, workspace: picked || form.workspace });
+        }).catch(function (error) {
+          update({ busy: false, error: error && error.message ? error.message : String(error) });
+        });
+      };
       var submit = function (event) {
         if (event && typeof event.preventDefault === 'function') event.preventDefault();
         if (form.busy || !form.question.trim() || !form.bpText.trim()) return undefined;
+        if (!effectiveWorkspace) {
+          update({ error: tr(t, 'new.workspaceRequired') });
+          return undefined;
+        }
         if (form.sensitivity === 'secret') {
           update({ error: tr(t, 'new.secretBlocked') });
           return undefined;
@@ -1589,7 +1616,7 @@ window.__ModuleLoader__.load({
           return undefined;
         }
         update({ busy: true, error: null });
-        return props.onCreate({ question: form.question, slug: form.slug, bpText: form.bpText, runType: form.runType })
+        return props.onCreate({ question: form.question, slug: form.slug, bpText: form.bpText, runType: form.runType, workspace: effectiveWorkspace })
           .then(function (created) { update({ busy: false, created: created }); })
           .catch(function (error) { update({ busy: false, error: error && error.message ? error.message : String(error) }); });
       };
@@ -1615,6 +1642,16 @@ window.__ModuleLoader__.load({
           React.createElement('p', null, tr(t, 'new.task')),
           React.createElement('p', null, tr(t, 'new.taskDetail')),
           React.createElement('p', null, tr(t, 'new.nonGoals'))),
+        React.createElement('div', { className: 'bsim-field', key: 'workspace' },
+          React.createElement('span', null, tr(t, 'new.workspace')),
+          React.createElement('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
+            React.createElement('code', null, effectiveWorkspace || tr(t, 'new.workspaceRequired')),
+            React.createElement('button', {
+              type: 'button',
+              className: 'bsim-button',
+              disabled: form.busy || typeof props.pickProject !== 'function',
+              onClick: pickWorkspace,
+            }, tr(t, 'new.pickWorkspace')))),
         React.createElement('label', { className: 'bsim-field', key: 'q' },
           React.createElement('span', null, tr(t, 'new.question')),
           React.createElement('input', {
@@ -1693,10 +1730,36 @@ window.__ModuleLoader__.load({
 
     function NewCaseTab(props) {
       var t = props.t;
+      var currentCwd = props.useSessions
+        ? props.useSessions(function (state) {
+          var session = state && state.byId ? state.byId[props.sessionId] : undefined;
+          return session ? session.cwd : undefined;
+        })
+        : undefined;
+      var state = React.useState(currentCwd || '');
+      var workspace = state[0];
+      var setWorkspace = state[1];
+      React.useEffect(function () {
+        if (workspace || typeof fetch !== 'function') return undefined;
+        var alive = true;
+        fetch('/bizsim/workspace', { cache: 'no-store' })
+          .then(function (response) { return response.ok ? response.json() : null; })
+          .then(function (data) {
+            if (alive && data && data.workspace && data.exists) setWorkspace(data.workspace);
+          })
+          .catch(function () { /* the picker is the fallback */ });
+        return function () { alive = false; };
+      }, [workspace]);
       return React.createElement(CockpitShell, {
         kind: 'cockpit',
         header: React.createElement(SurfaceHeader, { t: t, title: tr(t, 'new.title'), locale: props.locale }),
-        children: React.createElement(NewCaseForm, { t: t, locale: props.locale, onCreate: props.onCreate }),
+        children: React.createElement(NewCaseForm, {
+          t: t,
+          locale: props.locale,
+          workspace: workspace,
+          pickProject: props.pickProject,
+          onCreate: props.onCreate,
+        }),
       });
     }
 
@@ -1725,7 +1788,7 @@ window.__ModuleLoader__.load({
       var openState = React.useState({ id: null, error: null });
       var opening = openState[0];
       var setOpening = openState[1];
-      var pickState = React.useState({ busy: false, error: null, canceled: false });
+      var pickState = React.useState({ busy: false, error: null, canceled: false, workspace: null });
       var picking = pickState[0];
       var setPicking = pickState[1];
       var retry = function () { setRefresh(refresh + 1); };
@@ -1768,8 +1831,11 @@ window.__ModuleLoader__.load({
         return panel(React.createElement(NewCaseForm, {
           t: t,
           locale: props.locale,
+          workspace: currentCwd || picking.workspace,
+          pickProject: props.pickProject,
           onCreate: function (input) {
-            return props.onCreate(Object.assign({}, input, currentCwd ? { workspace: currentCwd } : {}));
+            var workspace = currentCwd || picking.workspace || input.workspace;
+            return props.onCreate(Object.assign({}, input, workspace ? { workspace: workspace } : {}));
           },
         }));
       }
@@ -1799,12 +1865,12 @@ window.__ModuleLoader__.load({
               disabled: picking.busy || typeof props.pickProject !== 'function',
               onClick: function () {
                 if (typeof props.pickProject !== 'function') return;
-                setPicking({ busy: true, error: null, canceled: false });
+                setPicking({ busy: true, error: null, canceled: false, workspace: picking.workspace });
                 Promise.resolve(props.pickProject()).then(function (picked) {
-                  setPicking({ busy: false, error: null, canceled: picked === null });
+                  setPicking({ busy: false, error: null, canceled: picked === null, workspace: picked || picking.workspace });
                   if (picked) retry();
                 }).catch(function (error) {
-                  setPicking({ busy: false, error: error && error.message ? error.message : String(error), canceled: false });
+                  setPicking({ busy: false, error: error && error.message ? error.message : String(error), canceled: false, workspace: picking.workspace });
                 });
               },
             }, picking.busy ? tr(t, 'new.submitting') : tr(t, 'cases.pickProject'))),
@@ -1876,34 +1942,34 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * First-run onboarding: reuse DSH's directory picker, register the project
-     * as a workspace (idempotent), and open a Lead session on it. A cancel is a
-     * no-op: no workspace, no session, no write.
+     * First-run onboarding: reuse DSH's directory picker and register the
+     * project as a workspace (idempotent). It does not create a session or a
+     * run; the new-simulation entry creates both after the user submits.
+     * A cancel is a no-op: no workspace, no session, no write.
      */
     function chooseProject(ctx) {
       var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
       var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
-      var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
       if (!uiWorkspace || typeof uiWorkspace.pickDirectory !== 'function') {
         return Promise.reject(new Error('directory picker is unavailable'));
       }
-      if (!workspaces || typeof workspaces.create !== 'function' || !sessions || typeof sessions.create !== 'function') {
-        return Promise.reject(new Error('workspaces or sessions service is unavailable'));
+      if (!workspaces || typeof workspaces.create !== 'function') {
+        return Promise.reject(new Error('workspaces.create is unavailable'));
       }
       return Promise.resolve(uiWorkspace.pickDirectory()).then(function (picked) {
         if (!picked) return null;
         return workspaces.create({ path: picked }).then(function (workspace) {
           var id = workspace && (workspace.workspaceId || workspace.id);
           if (!id) throw new Error('workspace id is unavailable');
-          return sessions.create({ workspaceId: id, agentPreset: 'lead' }).then(function (sessionId) {
-            if (typeof uiWorkspace.openSession === 'function') uiWorkspace.openSession(sessionId);
-            return sessionId;
-          });
+          return picked;
         });
       });
     }
 
     function createNewCase(ctx, input) {
+      if (!input || typeof input.workspace !== 'string' || input.workspace.trim() === '') {
+        return Promise.reject(new Error('a project workspace is required before creating a run'));
+      }
       return fetch('/bizsim/cases/new', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1916,23 +1982,37 @@ window.__ModuleLoader__.load({
         });
       }).then(function (created) {
         var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
+        var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
         if (!workspaces || typeof workspaces.create !== 'function') {
           throw new Error('workspaces.create is unavailable');
         }
-        return workspaces.create({ path: created.casePath }).then(function (workspace) {
-          var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
-          if (!sessions || typeof sessions.create !== 'function') {
-            throw new Error('sessions.create is unavailable');
-          }
+        if (!sessions || typeof sessions.create !== 'function') {
+          throw new Error('sessions.create is unavailable');
+        }
+        // Register the project (idempotent), never the run. The session's
+        // header.cwd must be the project; the run is its effective directory.
+        return workspaces.create({ path: input.workspace }).then(function (workspace) {
           var workspaceId = workspace && (workspace.workspaceId || workspace.id);
           if (!workspaceId) throw new Error('workspace id is unavailable');
           return sessions.create({ workspaceId: workspaceId, agentPreset: 'lead' }).then(function (sessionId) {
-            var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
-            if (!uiWorkspace || typeof uiWorkspace.openSession !== 'function') {
-              throw new Error('uiWorkspace.openSession is unavailable');
-            }
-            uiWorkspace.openSession(sessionId);
-            return Object.assign({}, created, { sessionId: sessionId });
+            return fetch('/bizsim/session/enter', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ sessionId: sessionId, run: created.casePath }),
+              cache: 'no-store',
+            }).then(function (response) {
+              if (!response.ok) {
+                return response.json().then(function (body) {
+                  throw new Error(body && body.error ? body.error : 'HTTP ' + response.status);
+                });
+              }
+              var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
+              if (!uiWorkspace || typeof uiWorkspace.openSession !== 'function') {
+                throw new Error('uiWorkspace.openSession is unavailable');
+              }
+              uiWorkspace.openSession(sessionId);
+              return Object.assign({}, created, { sessionId: sessionId });
+            });
           });
         });
       });

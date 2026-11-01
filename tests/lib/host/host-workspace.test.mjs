@@ -28,12 +28,12 @@ test('a run is a directory with state.json; runsIn skips dot and underscore', ()
   assert.deepEqual(runsIn(ws), [a]);
 });
 
-test('a legacy session whose cwd is the run resolves through cwd', () => {
+test('a legacy session whose cwd is the run is rejected with a migration message', () => {
   const ws = tmp();
   const a = run(ws, 'case-a');
   const resolved = resolveRunForSession(sessionOn(a), { workingDirectory: { get: () => a } });
-  assert.equal(resolved.source, 'cwd');
-  assert.equal(resolved.run, a);
+  assert.match(resolved.error, /legacy-cwd-is-run/);
+  assert.equal(resolved.run, undefined);
 });
 
 test('a session on the workspace resolves the single run', () => {

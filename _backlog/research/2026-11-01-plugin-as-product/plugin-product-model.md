@@ -215,7 +215,7 @@ FAQ 37 把“从拿到到第一次成功”拆成四段；本产品每一段都�
 | 部署记录 | `$DSH_HOME/bizsim/setup.json` | 产品部署状态 | `bsim setup` |
 | session log | `$DSH_HOME/sessions/**` | DSH 执行证据 | DSH |
 
-**命名**：`packages/bizsim-pack/workspace/` 建议改 `scaffold/`（DR-5）。它现在的名字和用户的 workspace 正面冲突，是上一轮术语没让位留下的坑。改名会动 `assetsDigest`，在途 run 需要 `bsim accept-pack`；`run_schema_version` 不变。
+**命名**：`packages/bizsim-pack/scaffold/` 建议改 `scaffold/`（DR-5）。它现在的名字和用户的 workspace 正面冲突，是上一轮术语没让位留下的坑。改名会动 `assetsDigest`，在途 run 需要 `bsim accept-pack`；`run_schema_version` 不变。
 
 **“所有插件内容在插件内部”** 的严格读法：pack 里不出现用户数据；run 里的模板快照是**该 run 的产物**，不是 pack 的运行时副本；推演集簿记是 run set 的数据，不是插件内容。数据卡要把这三句话写死，否则下一轮又会把 `INDEX.md` 当插件状态。
 
