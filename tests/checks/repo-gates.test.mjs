@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   checkDevIsolation,
+  checkDevParity,
   checkDocsLinks,
   checkHygiene,
   checkHostBoundary,
@@ -268,4 +269,25 @@ test('release gate keeps the tag and both package versions aligned', () => {
     tags: [{ name: '0.2.0', rootVersion: '0.1.0', packVersion: '0.1.0', annotated: true }],
   });
   assert.match(stale.errors.join('\n'), /tag 0\.2\.0: pack version 0\.1\.0 != 0\.2\.0/);
+});
+
+test('the parity table is required and its rows name evidence', () => {
+  const root = tempRoot();
+  const readme = (rows) => ['# dev', '', '## Dev/product parity', '', '| # | Mechanism | Dev | Product | Allowed? | Evidence |', '|---|---|---|---|---|---|', ...rows, ''].join('\n');
+  const all = [
+    '| P1 | a | b | c | yes | `tests/cli/resolver.test.mjs` |',
+    '| P2 | a | b | c | no | `checks/gates/pack.mjs` |',
+    '| P3 | a | b | c | yes | `dev/env.sh` |',
+    '| P4 | a | b | c | yes | `checks/release/profile-smoke.mjs` |',
+    '| P5 | a | b | c | yes | `checks/release/profile-smoke.mjs` |',
+    '| P6 | a | b | c | yes | `docs/guides/64-repo-hygiene.md` |',
+  ];
+  write(root, 'dev/README.md', readme(all));
+  assert.deepEqual(checkDevParity(root).errors, []);
+  write(root, 'dev/README.md', readme(all.slice(0, 5)));
+  assert.match(checkDevParity(root).errors.join('\n'), /missing row P6/);
+  write(root, 'dev/README.md', readme([all[0].replace('`tests/cli/resolver.test.mjs`', 'somewhere'), ...all.slice(1)]));
+  assert.match(checkDevParity(root).errors.join('\n'), /no evidence/);
+  write(root, 'dev/README.md', '# dev\n');
+  assert.match(checkDevParity(root).errors.join('\n'), /no "## Dev\/product parity" section/);
 });

@@ -1,5 +1,6 @@
 import { repoRoot } from './lib.mjs';
 import { checkDevIsolation } from './dev-isolation.mjs';
+import { checkDevParity } from './dev-parity.mjs';
 import { checkDocsLinks } from './docs-links.mjs';
 import { checkHostBoundary } from './host-boundary.mjs';
 import { checkHygiene, hygieneViolations, localMarkdownLinks } from './hygiene.mjs';
@@ -23,6 +24,7 @@ export {
   checkWorkspace,
   checkProcess,
   checkDevIsolation,
+  checkDevParity,
   checkHostBoundary,
   checkDocsLinks,
   checkHygiene,
@@ -44,6 +46,7 @@ export function runAllGates(root = repoRoot()) {
     ['workspace', checkWorkspace],
     ['process', checkProcess],
     ['dev-isolation', checkDevIsolation],
+    ['dev-parity', checkDevParity],
     ['hygiene', checkHygiene],
     ['host-boundary', checkHostBoundary],
     ['docs-links', checkDocsLinks],

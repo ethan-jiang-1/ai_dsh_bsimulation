@@ -37,25 +37,39 @@ and `subagent(agent_preset=…)` mount a different preset.
 
 ## Install shapes
 
+The product path is the host's own three commands; anything else is a development
+convenience and says so.
+
 ```sh
-source dev/env.sh
-pnpm dsh plugin --profile <p> add link:./packages/bizsim-pack   # dev
-pnpm dsh plugin --profile <p> add file:./packages/bizsim-pack   # real copy
-pnpm dsh plugin --profile <p> add file:<tarball>                # release
+source dev/env.sh                     # this repo: pinned host, isolated home
+
+# product shape: what a user runs
+pnpm dsh --profile <p> --from-default-profile web
+pnpm dsh plugin --profile <p> add dsh-bizsim-pack@<version>     # registry
+pnpm dsh plugin --profile <p> add file:<tarball>                # release artifact
+pnpm dsh --profile <p> --port 3132
+
+# development only: the profile points at this checkout, so edits reload
+pnpm dsh plugin --profile <p> add link:./packages/bizsim-pack
 ```
 
 A release tarball is produced by `pnpm --dir packages/bizsim-pack pack`; it is
-the first-class artifact. `bsim doctor --profile <p> --workspace <dir>` checks
-the installed pack, the one-of-two Agent Teams layer, the workspace, and the
-version before a first run.
+the first-class artifact. **A linked install is not evidence for a release**: it
+resolves through the checkout, so it sees the pack's own `node_modules` and any
+untracked file, while the tarball ships only `files`. Anything you claim about
+an install is collected with a tarball (or a registry version), never with
+`link:`. The `pack-artifact` and `pack-install` gates and
+`checks/release/profile-smoke.mjs` are the evidence path.
 
-Install the pack through the in-app **Plugins** page (local tarball or unpacked
-absolute path) or, for web automation, `dsh plugin --profile <p> add <spec>`.
-Then `bsim setup --profile bizsim --workspace <project>` records the project
-whose `runs/` will hold every run bundle; it does not install again when the
-pack is already a profile layer. The pack is not published to npm yet, but the
-Plugins page accepts the local tarball/path. See
-[66-standalone](66-standalone.md).
+`bsim doctor --profile <p> --workspace <dir>` checks the installed pack, the
+one-of-two Agent Teams layer, the workspace, and the version before a first run.
+`bsim --which` prints which resolver branch you are on; quote it when a dev result
+is supposed to stand for a product one (see [dev/README](../../dev/README.md)).
+
+The pack is not published to npm yet, so the package-name form becomes available
+with the first release; the in-app **Plugins** page accepts the tarball path
+meanwhile. See [66-standalone](66-standalone.md) and
+[65-release](65-release.md).
 
 The `source dev/env.sh` prefix is not decorative: a bare `dsh plugin` call can
 write the global home, which this repo forbids

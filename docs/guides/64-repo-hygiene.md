@@ -78,7 +78,7 @@ where the repo handles them:
 | Chrome | `--chrome`, then `CHROME_PATH`/`CHROME_BIN`, then the platform default (see `probes/e2e/README.md`) |
 | DSH home / port | `runtime/harness-home` and a non-3080 port; the dev-isolation gate enforces it |
 | Credentials | environment variables only; `.env*` and `*.credentials.yaml` are ignored |
-| Overlays | `dev/overlays/*.yml` are opt-in dev patches (this host's Seatbelt workaround); never assume they apply elsewhere |
+| Overlays | `dev/overlays/*.yml` are opt-in dev patches (this host's Seatbelt workaround); never assume they apply elsewhere. **A run with an overlay is not a product result**: re-collect the conclusion without it (parity table P6 in [dev/README](../../dev/README.md)) |
 | Toolchain | `package.json` pins `engines.node` and `packageManager`; `pnpm-lock.yaml` is tracked |
 | Native addons | optional; the build step is documented, the binary is never committed |
 

@@ -25,6 +25,31 @@ Run data lives in `runtime/` (gitignored); product runs live in `runs/`
 - Measure it with `pnpm verify` (`dev-isolation` gate). Full guide:
   [docs/guides/63-dev-environment.md](../docs/guides/63-dev-environment.md).
 
+## Dev/product parity
+
+Dev installs the pack the way a user does (`dsh plugin add`), but four mechanism
+points are deliberately different. **A difference outside this table is a defect,
+not a preference**: the `dev-parity` gate keeps the table present and checks that
+the documents still describe the product path first.
+
+| # | Mechanism | Dev | Product | Allowed? | Evidence |
+|---|---|---|---|---|---|
+| P1 | run-local `bin/bsim` resolution | `REPO_FALLBACK` when `bsim` is not on `PATH` | `PATH` (the profile's `.bin`) | yes — a moved run needs a fallback (67 §4.2), but both resolvers must pick the **same** branch | `tests/cli/resolver.test.mjs`; `bsim --which` |
+| P2 | install shape | `link:./packages/bizsim-pack` for edit-and-reload | `name@version` from a registry, or a tarball | **no** for release claims — a linked install exposes the checkout (including its `node_modules`); the tarball ships only `files` | `pack-artifact` + `pack-install` gates; `docs/guides/62-plugin-authoring.md` |
+| P3 | runtime and home | vendored source (`pnpm dsh`, tsx) under `runtime/harness-home` | installed `dsh`, the user's own `DSH_HOME` | yes — isolation requires it (63) | `dev-isolation` gate; `dev/env.sh` |
+| P4 | rebuild | `rm -rf runtime/harness-home/profiles/<p>` | `dsh plugin add/remove` then restart | yes — but the incremental path is what users hit, so `profile-smoke` exercises it | `checks/release/profile-smoke.mjs` |
+| P5 | `bsim setup --dsh` | an explicit wrapper path | the `dsh` on `PATH` | yes — CI has no installed CLI | `checks/release/profile-smoke.mjs` |
+| P6 | overlays | `dev/overlays/*.yml` passed with `--patch` | none | yes — a green run **with an overlay** is not a product result; re-collect it without one | `docs/guides/64-repo-hygiene.md` |
+
+Two rules follow from the table:
+
+- **A dev-green claim names the branch it exercised.** `bsim --which` prints
+  `bsim: branch=<BSIM_PACK|PATH|REPO_FALLBACK|DIRECT> cli=<abs path>`; quote it
+  with the claim.
+- **A pre-existing run keeps its resolver.** `bsim init` writes `bin/bsim` once,
+  and the run's behaviour digest pins it. `--which` answers for runs created after
+  2026-11-02; an older run can still be pointed with `BSIM_PACK`.
+
 ## Vendor full build (Web/preview)
 
 ```sh

@@ -16,9 +16,20 @@ function writeRunCli(runDir) {
   const wrapper = path.join(binDir, 'bsim');
   const script = `#!/usr/bin/env sh
 set -eu
+# The cross-platform resolver (bin/bsim.mjs, used by bsim.cmd) keeps this order:
+# BSIM_PACK, then PATH, then the repository fallback. --which names the branch.
+which_branch() {
+  echo "bsim: branch=$1 cli=$2"
+  exit 0
+}
+is_which=no
+[ "\${1:-}" = "--which" ] && is_which=yes
 if [ -n "\${BSIM_PACK:-}" ]; then
   cli="\$BSIM_PACK/scripts/bsim/cli.mjs"
-  if [ -f "\$cli" ]; then exec node "\$cli" "\$@"; fi
+  if [ -f "\$cli" ]; then
+    [ "\$is_which" = yes ] && which_branch BSIM_PACK "\$cli"
+    exec node "\$cli" "\$@"
+  fi
   echo "bsim: BSIM_PACK points at \$BSIM_PACK, but scripts/bsim/cli.mjs is missing" >&2
   exit 127
 fi
@@ -40,11 +51,15 @@ for dir in \$PATH; do
     continue
   fi
   IFS=\$old_ifs
+  [ "\$is_which" = yes ] && which_branch PATH "\$candidate_abs"
   exec "\$candidate" "\$@"
 done
 IFS=\$old_ifs
 pack=\$(CDPATH= cd "\$here/../../.." 2>/dev/null && pwd)/packages/bizsim-pack
-if [ -f "\$pack/scripts/bsim/cli.mjs" ]; then exec node "\$pack/scripts/bsim/cli.mjs" "\$@"; fi
+if [ -f "\$pack/scripts/bsim/cli.mjs" ]; then
+  [ "\$is_which" = yes ] && which_branch REPO_FALLBACK "\$pack/scripts/bsim/cli.mjs"
+  exec node "\$pack/scripts/bsim/cli.mjs" "\$@"
+fi
 echo "bsim: no pack found; set BSIM_PACK to the dsh-bizsim-pack directory or put bsim on PATH" >&2
 exit 127
 `;

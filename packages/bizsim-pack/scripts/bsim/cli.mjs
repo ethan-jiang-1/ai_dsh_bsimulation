@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { fileURLToPath } from 'node:url';
 import { parse } from './args.mjs';
 import { brief } from './commands/brief.mjs';
 import { calc } from './commands/calc.mjs';
@@ -31,7 +32,13 @@ The CLI is the only writer of state.json. Checkers are read-only.
 `;
 
 async function main() {
-  const { positional, flags } = parse(process.argv.slice(2));
+  const raw = process.argv.slice(2);
+  if (raw[0] === '--which') {
+    // Called without a run-local resolver: name this file and stop.
+    process.stdout.write(`bsim: branch=DIRECT cli=${fileURLToPath(import.meta.url)}\n`);
+    return 0;
+  }
+  const { positional, flags } = parse(raw);
   const name = positional[0];
   if (!name || name === 'help' || flags.help) {
     process.stdout.write(HELP);
