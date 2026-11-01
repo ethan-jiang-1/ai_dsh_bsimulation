@@ -27,12 +27,13 @@ const flag = (name, fallback) => {
   return index >= 0 ? process.argv[index + 1] ?? fallback : fallback;
 };
 const slug = flag('--slug', 'acceptance');
-const casesRoot = process.env.BSIM_CASES ? path.resolve(process.env.BSIM_CASES) : path.join(ROOT, 'runs');
-process.env.BSIM_CASES = casesRoot;
+const workspace = process.env.BSIM_WORKSPACE ? path.resolve(process.env.BSIM_WORKSPACE) : path.join(ROOT, 'runtime/acceptance-workspace');
+fs.mkdirSync(workspace, { recursive: true });
+process.env.BSIM_WORKSPACE = workspace;
 
 // Reuse a prepared case instead of failing on the second run: the walkthrough
 // may be interrupted and resumed.
-const existing = path.join(casesRoot, `case-${slug}`);
+const existing = path.join(workspace, 'runs', `case-${slug}`);
 if (fs.existsSync(path.join(existing, 'state.json'))) {
   console.log(`reusing the prepared case: ${existing}\n(delete it first to rebuild from scratch)`);
   process.exit(0);
@@ -43,10 +44,11 @@ const created = createCase({
   slug,
   bpText: '# BP\n\nPilot with a capped budget and a stop rule.\n',
   runType: 'decision_review',
+  workspace,
 });
 const runDir = created.casePath;
 
-// Register the case as a workspace in the isolated dev home so the GUI lists it.
+// Register the project workspace in the isolated dev home so the GUI lists its runs.
 // This is the repository's own dev environment (runtime/harness-home); the
 // user-level DSH profile is out of bounds for this repo.
 const home = process.env.DSH_HOME ? path.resolve(process.env.DSH_HOME) : path.join(ROOT, 'runtime/harness-home');
@@ -55,11 +57,11 @@ if (fs.existsSync(registry)) {
   try {
     const doc = JSON.parse(fs.readFileSync(registry, 'utf8'));
     const rows = doc.tables?.workspaces ?? {};
-    const already = Object.values(rows).some((row) => path.resolve(row.path ?? '') === runDir);
+    const already = Object.values(rows).some((row) => path.resolve(row.path ?? '') === workspace);
     if (!already) {
       const id = crypto.randomUUID();
       const now = new Date().toISOString();
-      rows[id] = { path: runDir, title: path.basename(runDir), sessionIds: [], createdAt: now, updatedAt: now };
+      rows[id] = { path: workspace, title: path.basename(workspace), sessionIds: [], createdAt: now, updatedAt: now };
       doc.global.workspaceIds = [id, ...(doc.global.workspaceIds ?? [])];
       fs.writeFileSync(registry, JSON.stringify(doc, null, 2), 'utf8');
       console.log(`workspace registered in ${path.relative(ROOT, registry)}`);

@@ -88,7 +88,7 @@ function main() {
   const caseDir = path.join(cases, 'case-fixture');
   fs.mkdirSync(cases, { recursive: true });
 
-  run(process.execPath, [SETUP, 'setup', '--home', home, '--data', cases, '--dsh', dshBin, '--link', '--json']);
+  run(process.execPath, [SETUP, 'setup', '--install', '--home', home, '--workspace', cases, '--dsh', dshBin, '--link', '--json']);
   const runDir = freshRun({ type: 'decision_review' });
   writeBasis(runDir);
   writeScenarios(runDir);

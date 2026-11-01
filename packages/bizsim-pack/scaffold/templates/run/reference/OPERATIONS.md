@@ -94,16 +94,16 @@ carries the rationale.
 ## Commands
 
 `./bin/bsim` is the run-local CLI; it resolves `BSIM_PACK`, then `bsim` on
-`PATH`, then the repository copy. `bsim` in prose means it. `bsim list`
-defaults to `$BSIM_CASES` or `./runs`.
+`PATH`, then the repository copy. `bsim` in prose means it. `bsim list --workspace <project>`
+reads the project's `runs/`; the legacy `BSIM_CASES` path was removed in 0.3.0.
 
 ```sh
 ./bin/bsim status <this-dir>
 ./bin/bsim digest <this-dir>
 ./bin/bsim calc <this-dir>
 ./bin/bsim research plan|approve|record|accept <this-dir> ...
-./bin/bsim list [runsRoot] [--json]   # default $BSIM_CASES, setup record, or ./runs
-./bin/bsim index [runsRoot]
+./bin/bsim list --workspace <project> [--json]
+./bin/bsim index --workspace <project>
 ./bin/bsim check <this-dir> --gate <structure|pack|record|frame|basis|sources|authorize|assessment|brief|scenario|panel|pev|plan|final|review|trace|all|full>
 ./bin/bsim brief <this-dir> [--write] [--json]
 ./bin/bsim pack <this-dir> [--out <file>] [--json]   # one-page decision pack

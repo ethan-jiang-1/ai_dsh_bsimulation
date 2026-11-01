@@ -54,7 +54,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | deployment | Doctor exposes the deployment data inventory | `tests/cli/setup-data.test.mjs` :: doctor --data prints the deployment inventory and its deletion note |
 | deployment | Clean removes only deployment metadata | `tests/cli/setup-data.test.mjs` :: clean removes only deployment metadata and needs --yes |
 | deployment | The setup record is a per-profile registry | `tests/cli/setup-data.test.mjs` :: two profiles keep two records and clean --profile removes one |
-| deployment | The case archive lives under the case root | `tests/cli/archive.test.mjs` :: purge needs the archived run id, --yes, and leaves a session log alone |
+| deployment | The case archive lives under the workspace's run set | `tests/cli/archive.test.mjs` :: purge needs the archived run id, --yes, and leaves a session log alone |
 | distribution | The pack manifest declares host compatibility and publish metadata | `tests/checks/framework.test.mjs` :: pack manifest, presets, and skills are complete |
 | distribution | The release artifact is reproducible and data-free | `tests/installation/artifact-clean.test.mjs` :: a clean tracked surface passes, an untracked packed file fails |
 | distribution | A clean profile installs the release artifact | `tests/checks/install-gate.test.mjs` :: the install gate packs, installs, and composes the tarball and standalone profiles |
@@ -119,8 +119,8 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-protocol | The entry skill resolves from the case state | `tests/lib/state/navigation.test.mjs` :: the resolver covers every reachable state and route |
 | run-protocol | The H0 question is the cover question | `tests/lib/state/navigation.test.mjs` :: the question is pending until H0 explicitly confirms RUN.md |
 | run-protocol | The case entry is bounded | `tests/contracts/doc-contract.test.mjs` :: the case router stays inside the entry budget and keeps the invariants |
-| run-protocol | The workspace view uses case language | `tests/cli/runs.test.mjs` :: the workspace view says case and keeps run_id in JSON |
-| run-protocol | The workspace index is manual and derived | `tests/cli/runs.test.mjs` :: the workspace index is manual and byte-identical when nothing changed |
+| run-protocol | The run-set view uses case language | `tests/cli/runs.test.mjs` :: the run-set view says case and keeps run_id in JSON |
+| run-protocol | The run-set index is manual and derived | `tests/cli/runs.test.mjs` :: the run-set index is manual and byte-identical when nothing changed |
 | run-protocol | bsim calc reads only numeric basis values | `tests/lib/core/calc.test.mjs` :: numericBasisValues skips rules, statements, and gaps |
 | run-protocol | A run's identity record is write-once | `tests/lib/core/run-record.test.mjs` :: init writes a matching identity record and a versioned state |
 | run-protocol | A current run's rerun is a material iteration | `tests/lib/state/failure-rerun.test.mjs` :: rerun archives evidence, increments the iteration, and returns to basis |

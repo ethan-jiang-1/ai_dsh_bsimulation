@@ -1,9 +1,9 @@
 # deployment Specification
 
 ## Purpose
-Define a standalone deployment of the pack: an isolated DSH home and web
-profile created from the pack directory, a verified case root outside the pack,
-and a read-only environment doctor.
+Define a deployment of the pack: an isolated DSH home and web profile, a
+user-owned workspace whose `runs/` holds the run set, and a read-only
+environment doctor.
 
 ## Requirements
 
@@ -146,11 +146,11 @@ DSH-owned root. Reinstalling or removing the pack SHALL NOT delete a run.
 - **WHEN** setup runs without `--workspace`, `BSIM_WORKSPACE`, or a prior record
 - **THEN** it records no workspace and creates no data root
 
-#### Scenario: Environment override
+#### Scenario: Environment override removed
 
-- **WHEN** `BSIM_CASES` names a directory whose children hold `state.json` and no
-  positional root is given
-- **THEN** `bsim list` reports those cases
+- **WHEN** `BSIM_CASES` is set
+- **THEN** `bsim list` exits non-zero and explains that the legacy root was
+  removed in favor of `--workspace`
 
 #### Scenario: A workspace outside the app home
 
@@ -158,10 +158,11 @@ DSH-owned root. Reinstalling or removing the pack SHALL NOT delete a run.
 - **THEN** the run bundle is created under `<workspace>/runs/` and survives a
   pack reinstall
 
-#### Scenario: A legacy root stays readable
+#### Scenario: A legacy root is not read
 
-- **WHEN** `BSIM_CASES` names an old case root and no workspace is given
-- **THEN** `bsim list` still reports those cases
+- **WHEN** an old case root is named through `BSIM_CASES` or `casesRoot`
+- **THEN** the command fails with a removal message; `bsim adopt` is the only
+  explicit import path
 
 #### Scenario: Pack reinstall
 
@@ -351,7 +352,7 @@ profile's record.
 - **WHEN** `bsim clean --home <home> --profile bizsim --yes` runs
 - **THEN** the `bizsim` entry is removed and `bizsim-dev` remains
 
-### Requirement: The case archive lives under the case root
+### Requirement: The case archive lives under the workspace's run set
 
 The archive SHALL be `<workspace>/runs/.archive/<basename>__<utc>/` with a
 sidecar `<basename>__<utc>.json`. `bsim list` and `bsim index` SHALL keep
@@ -360,7 +361,7 @@ SHALL NOT be a new workspace or a second state store.
 
 #### Scenario: List after archive
 
-- **WHEN** a case is archived under the workspace's run set
+- **WHEN** a run is archived under the workspace's run set
 - **THEN** `bsim list` does not show it and the run set has no new state file
 
 #### Scenario: Restore target

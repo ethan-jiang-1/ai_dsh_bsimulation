@@ -19,7 +19,7 @@ Read with [50-run-state](50-run-state.md).
 - `A frozen BP copy names its source`
 - `Runs are listed without selecting a latest`
 - `The run index is derived data`
-- `The workspace index is manual and derived`
+- `The run-set index is manual and derived`
 - `A run's identity record is write-once`
 - `A current run's rerun is a material iteration`
 
@@ -45,7 +45,7 @@ Read with the case manual, [scaffold/AGENTS.md](../../packages/bizsim-pack/scaff
 - `The entry skill resolves from the case state`
 - `The H0 question is the cover question`
 - `The case entry is bounded`
-- `The workspace view uses case language`
+- `The run-set view uses case language`
 
 ## Evidence, PEV, research, and feedback
 

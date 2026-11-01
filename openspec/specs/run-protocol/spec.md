@@ -504,7 +504,7 @@ The case `AGENTS.md` SHALL be a router of at most 60 lines and 500 words and SHA
 - **WHEN** a top-level path is added without a `README.md` row
 - **THEN** the doc-contract test fails
 
-### Requirement: The workspace view uses case language
+### Requirement: The run-set view uses case language
 
 `bsim list`'s human table and `INDEX.md` SHALL label each case directory as
 `case` and SHALL show its question, phase, status, and last activity. `bsim
@@ -523,7 +523,7 @@ select or imply a latest case.
 - **THEN** the human row shows the directory as `case` and the recorded
   `run_id` as a note, and no state is rewritten
 
-### Requirement: The workspace index is manual and derived
+### Requirement: The run-set index is manual and derived
 
 `bsim index` SHALL write only `INDEX.md` in the run set and SHALL NOT write a
 case's `state.json`. An `init` or `advance` SHALL NOT refresh a run-set index. A
@@ -532,7 +532,7 @@ be a case.
 
 #### Scenario: Indexing a workspace
 
-- **WHEN** `bsim index <workspace>` runs
+- **WHEN** `bsim index --workspace <dir>` runs
 - **THEN** it writes one derived `INDEX.md` under `<workspace>/runs/` and leaves
   every case state unchanged
 
@@ -640,10 +640,10 @@ written into the case SHALL be relative to the case.
 - **WHEN** no `BSIM_PACK`, `bsim` on `PATH`, or repository fallback resolves
 - **THEN** `bin/bsim` exits non-zero and names the install/`BSIM_PACK` action
 
-#### Scenario: A configured data root
+#### Scenario: A configured data root is removed
 
-- **WHEN** `BSIM_CASES` names a legacy run set and no workspace is given
-- **THEN** `bsim list` reports its runs
+- **WHEN** `BSIM_CASES` is set
+- **THEN** `bsim list` fails with a removal message; use `--workspace`
 
 #### Scenario: An adopted case
 
@@ -817,7 +817,7 @@ roots SHALL be allowed.
 - **WHEN** `bsim init --workspace $DSH_HOME/sessions/x --bp ... --type ...` runs
 - **THEN** it fails before writing and names the session root
 
-#### Scenario: A user case root
+#### Scenario: A user workspace
 
 - **WHEN** a run is initialized in a workspace under `<OS home>/project`
 - **THEN** it succeeds at `<OS home>/project/runs/case-<slug>`
@@ -1008,7 +1008,7 @@ readable and SHALL NOT fail any gate.
 
 ### Requirement: Persisted case evidence carries portable paths
 
-Text that `bsim` writes into a case as evidence SHALL use the case root as `.`
+Text that `bsim` writes into a case as evidence SHALL use the case directory as `.`
 and the DSH home as `$DSH_HOME` (or `~` when the home is unresolved), never the
 absolute path of the case, the DSH home, or the OS home. This covers
 `logs/checks.md` rows from any producer, including `bsim check` and
