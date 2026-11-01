@@ -11,8 +11,8 @@ passed. An empty profile patch SHALL NOT imply ownership.
 
 #### Scenario: A shipped profile is left alone
 
-- **WHEN** `bsim setup --profile web` runs against a freshly initialized shipped
-  `web` profile without `--profile-mode`
+- **WHEN** `bsim setup` targets the shipped `web` profile the host initialized,
+  without `--profile-mode`
 - **THEN** the profile patch is byte-identical afterwards, no
   `agent-preset-registry`, `locale`, or `workspace-controller` row is added, and
   `setup.json` records shared mode

@@ -135,5 +135,5 @@ G1/G2/G3 是现有 `distribution` / `deployment` 能力的缺口，不是新产�
 
 ## 落地关联
 
-- change: pack-profile-ownership (2026-11-01, proposed)
+- change: `pack-profile-ownership` (archived 2026-11-02)
 - change: pack-publish-clean (2026-11-01, proposed)
