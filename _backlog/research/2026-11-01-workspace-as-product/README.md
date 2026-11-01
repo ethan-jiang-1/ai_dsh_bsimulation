@@ -36,6 +36,13 @@
 
 **下一棒从这里接**：`workspace-entry` 的三处客户端锚点写在它的 `tasks.md`（Cases :1660-1790、投影 :642/:746/:909、`createNewCase` :1811 原样转发），先写测试再接线。
 
+> **2026-11-01 修正**：本程序的**数据面结论继续有效**（run 落 `<workspace>/runs/case-<slug>/`、
+> `setup.json` schema 2 加可选 `workspace`、`bsim adopt` 只读旧根）。但把这一轮命名为
+> “workspace as product” 是框架错位：产品是插件 + 它自己的启动 profile，workspace 只是产品工作的
+> 用户项目。会话身份、启动桥、证据门与安装面的修正见
+> [plugin-as-product](../2026-11-01-plugin-as-product/README.md)。本页保留为数据面阶段记录，
+> 不再作为当前模型入口。
+
 ## 一句话
 
 **profile 是启动组合，workspace 是用户的项目，`<workspace>/runs/` 是产品唯一创建的数据面，run bundle 是其中一个问题的一份产物。** 插件内容不出包；产物不出 workspace；两者之间的桥是「启动时解析 workspace、会话里把工作目录绑到 run bundle」。
