@@ -1,6 +1,6 @@
 # Issue: 插件生命周期收口 — 从"能装进 profile"到"能被社区市场正确安装"
 
-> 立卡: 2026-11-01 | 状态: 已完备 | 类型: Feature
+> 立卡: 2026-11-01 | 状态: 已结 | 类型: Feature
 
 > 研究：[2026-11-01-plugin-lifecycle-conformance](../research/2026-11-01-plugin-lifecycle-conformance/README.md)
 > （[实测](../research/2026-11-01-plugin-lifecycle-conformance/2026-11-01-install-lifecycle-probes.md) ·
@@ -136,4 +136,4 @@ G1/G2/G3 是现有 `distribution` / `deployment` 能力的缺口，不是新产�
 ## 落地关联
 
 - change: `pack-profile-ownership` (archived 2026-11-02)
-- change: pack-publish-clean (2026-11-01, proposed)
+- change: `pack-publish-clean` (archived 2026-11-02)

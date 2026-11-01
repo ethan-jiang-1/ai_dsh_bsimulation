@@ -3,7 +3,7 @@
 > 问题：为什么上一轮已经把 pack 做成了 bundle、`dsh plugin add` 也能装能跑，`_dist/` 看起来仍与"DSH 推荐的分发/安装/初始化"差一截？差距是文档措辞，还是插件在打包、发布、安装、初始化、卸载上仍有设计层面的错位？如果是后者，错在哪一段、代价是什么、按什么顺序修才能让"发布到社区市场"变成顺手的一步。
 > 消费者：[2026-11-01-plugin-lifecycle-release](../../issues/2026-11-01-plugin-lifecycle-release.md)（本轮的方案卡）；上游产品定义 [2026-10-29-bizsim-product-journey](../../issues/2026-10-29-bizsim-product-journey.md)。
 > 产出的卡：[2026-11-01-plugin-lifecycle-release](../../issues/2026-11-01-plugin-lifecycle-release.md)。
-> 归档：—（未归档）
+> 归档：2026-11-02
 
 ## 材料
 

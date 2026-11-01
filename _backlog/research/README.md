@@ -59,7 +59,6 @@ research/
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-11-01-plugin-lifecycle-conformance/](2026-11-01-plugin-lifecycle-conformance/README.md) · 插件生命周期一致性：从"能装进 profile"到"能被社区市场正确安装" | 包形已是 bundle、`dsh plugin add` 也跑得通，为什么 `_dist/` 仍与宿主的分发/安装/初始化/卸载约定差一截；差距与修的顺序 | [plugin-lifecycle-release](../issues/2026-11-01-plugin-lifecycle-release.md) | 3 份 |
 | [2026-11-01-plugin-as-product/](2026-11-01-plugin-as-product/README.md) · Plugin as product：插件是产品，workspace 是用户项目 | 上一轮“数据搬了、会话没搬”的修正：插件/profile/workspace/run bundle 的身份、启动解析、会话身份、证据门、安装面与全仓术语 | [plugin-as-product](../_archive/issues/2026-11-01-plugin-as-product.md)、[product-journey](../issues/2026-10-29-bizsim-product-journey.md) | 6 份 |
 | [2026-11-01-workspace-as-product/](2026-11-01-workspace-as-product/README.md) · Workspace 即产品边界 | 独立 profile 启动后，产物如何落在用户的 workspace 内；目录、解析、绑定、归属与迁移 | [workspace-placement](../_archive/issues/2026-11-01-workspace-placement.md)、[workspace-session](../_archive/issues/2026-11-01-workspace-session.md)、[workspace-launch](../_archive/issues/2026-11-01-workspace-launch.md) | 8 份 |
 | [2026-10-29-bizsim-product-journey/](2026-10-29-bizsim-product-journey/README.md) · BizSim 产品定义、输入准入与决策旅程 | 核心用户任务、输入准入、从新建到 FINAL 的旅程 | [product-journey](../issues/2026-10-29-bizsim-product-journey.md)、[executive-ux](../_archive/issues/2026-10-28-executive-ux.md)、[new-simulation-entry](../_archive/issues/2026-10-29-new-simulation-entry.md) | 9 份 + `*.svg` |
