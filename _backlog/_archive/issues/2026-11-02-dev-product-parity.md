@@ -1,6 +1,6 @@
 # Issue: dev 通道与产品安装路径对齐 — 同机制 + 有界差异，且差异可对账
 
-> 立卡: 2026-11-02 | 状态: 已完备 | 类型: Task
+> 立卡: 2026-11-02 | 状态: 已结 | 类型: Task
 
 > 参照：姊妹仓 `ai_dsh_deep_research` 的 issue `2026-11-02-dev-product-path-parity`
 > （推敲：dev 通道与产品安装路径对齐——同机制、有界差异）。同一个思路：
@@ -100,4 +100,4 @@ PATH 命中文件）。不改解析优先级（67 已把 fallback 定为 deliber
 
 ## 落地关联
 
-- change: dev-product-parity (2026-11-02, proposed)
+- change: `dev-product-parity` (archived 2026-11-02)

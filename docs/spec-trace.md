@@ -100,6 +100,8 @@ so a reader can load one capability block instead of scanning the whole table.
 | deployment | bsim start resolves a workspace and launches the profile | `tests/cli/start.test.mjs` :: start --dry-run plans the native profile launch with BSIM_WORKSPACE |
 | deployment | Setup claims a profile only when it is the product's own | `tests/cli/setup.test.mjs` :: setup treats a shipped web profile as shared and leaves its patch alone |
 | deployment | Uninstall removes the product's profile rows and record | `tests/cli/uninstall.test.mjs` :: uninstall removes exactly the rows setup wrote and the setup record |
+| deployment | The run-local resolvers agree on one branch | `tests/cli/resolver.test.mjs` :: both resolvers name the same branch for each condition |
+| deployment | bsim names the branch it resolved | `tests/cli/resolver.test.mjs` :: the CLI answers DIRECT when nothing resolved it |
 | run-protocol | Phases advance only through bsim | `tests/cli/surface.test.mjs` :: advance refuses a phase jump and leaves state unchanged |
 | run-protocol | state.json has exactly one writer | `tests/cli/concurrency.test.mjs` :: a held lock fails a second writer closed, then the writer proceeds |
 | run-protocol | BP and Basis are frozen | `tests/lib/state/run.test.mjs` :: structure gate rejects a Basis changed after freeze |
