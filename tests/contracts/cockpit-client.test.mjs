@@ -259,7 +259,7 @@ test('the process tab is read-only and does not poll', () => {
   const processTab = b.type('dsh-bizsim-process');
   assert.equal(processTab.title(''), '过程');
   assert.equal(processTab.guide[0].title(), '推演过程');
-  assert.match(b.source, /detail=process/);
+  assert.match(b.source, /projectionUrl\([A-Za-z]+, 'process'\)|detail=process/);
   const processHook = b.source.slice(b.source.indexOf('function useProcess'), b.source.indexOf('function useCases'));
   assert.ok(processHook.length > 0, 'the bundle must keep a useProcess hook');
   assert.doesNotMatch(processHook, /POLL_MS|setTimeout|schedule\(/, 'the process detail must not ride the 2s poll');
@@ -301,8 +301,10 @@ test('the cases page posts only bounded workspace paths and never scans a runs r
   const source = fs.readFileSync(BUNDLE, 'utf8');
   assert.match(source, /MAX_CASE_PATHS = 50/);
   const fetches = [...source.matchAll(/fetch\('([^']+)'/g)].map((match) => match[1]);
-  assert.deepEqual([...new Set(fetches)].sort(), ['/bizsim/cases', '/bizsim/cases/new', '/bizsim/projection?run=']);
-  assert.equal((source.match(/method:\s*['"]POST['"]/g) ?? []).length, 2);
+  assert.deepEqual([...new Set(fetches)].sort(), ['/bizsim/cases', '/bizsim/cases/new', '/bizsim/session/enter']);
+  assert.match(source, /\/bizsim\/projection\?run=/, 'the projection helper still builds the run form');
+  assert.match(source, /\/bizsim\/projection\?session=/, 'and the session form');
+  assert.equal((source.match(/method:\s*['"]POST['"]/g) ?? []).length, 3);
   assert.doesNotMatch(source, /method:\s*['"](?:PUT|PATCH|DELETE)['"]/);
   assert.ok(source.includes("body: JSON.stringify({ paths: paths })"));
   assert.match(source, /openSession\(sessionId\)/);

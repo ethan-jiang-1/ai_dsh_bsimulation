@@ -20,15 +20,16 @@ Nothing else in your project is created, edited, or deleted.
 
 ## Status
 
-> **Status: workspace product model landed in code; page entry and the install
-> manual are the remaining closeout.** `bsim setup --workspace`, `bsim init
-> --workspace`, `bsim list/index`, `bsim adopt`, `bsim start`, the host
-> session→run binding (`POST /bizsim/session/enter`), and the read-route workspace
-> resolution are implemented and tested. The cockpit's first-run picker and home
-> grouping (change `workspace-entry`) and this README's companion install manual
-> (`workspace-launch`) are still open; the journey card's human L4 walkthrough is
-> re-baselined onto the new entry. This block is the only status statement;
-> other docs link here.
+> **Status: the workspace product model has landed (all six changes archived).**
+> `bsim setup --workspace`, `bsim init --workspace`, `bsim list/index`, `bsim
+> adopt`, and `bsim start` are implemented and tested; the host binds a session
+> to its run (`POST /bizsim/session/enter`), read routes resolve the bound run,
+> the cockpit offers first-run onboarding through DSH's directory picker, and
+> the README plus the generated install manual describe the 0.2.0 model. Open:
+> the human L4 walkthrough on the new entry (`2026-10-29-bizsim-product-journey`),
+> a sandbox write-boundary observation on a host with a usable backend, and the
+> page probe (no built Web client in this environment). This block is the only
+> status statement; other docs link here.
 
 ## Quick start
 

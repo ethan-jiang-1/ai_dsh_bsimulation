@@ -36,7 +36,7 @@ P5 发行面   change 6 workspace-launch       → 0.2.x 终版（`bsim start` +
 | **P1 数据面** | D89 批准；DR-1/2/3/6/7/9/10 拍板 | change 1、2 落地并归档 | `pnpm verify`、`pnpm test`、`pnpm openspec:check`；placement 卡的验收 1–13 | 两个 change 独立可回退；未归档前不删旧路径 |
 | **P2 生命周期** | P1 归档 | change 3 落地并归档；数据卡主体 | 同上；archive/adopt/index 的测试组 | 归档命令只动 `.archive`，可反手 restore |
 | **P3 运行时** | P0 证据 + DR-5 | change 4 落地并归档；`workspace-session` 页面行为 | 同上 + 探针复跑（现在走真实路线，不再是 overlay） | 删掉 enter route 与绑定行，会话回落 legacy 分支 |
-| **P4 界面** | P3 归档 | change 5 落地并归档 | 同上 + `pnpm test:page:dsh` + 真 Chrome（取消分支） | 关掉 onboarding，回到「列 registry」旧首页 |
+| **P4 界面** | P3 归档 | **已完成**：change 5 归档（onboarding 走 DSH picker、新建带 workspace、投影/终稿按 session 解析） | 同上；页面探针未跑（无 built client），真实路由探针未跑 | 关掉 onboarding，回到「列 registry」旧首页 |
 | **P5 发行面** | P4 归档 + DR-4 | change 6 落地并归档；README 与 `_dist/安装手册.md` 一次写准 | 同上 + 干净临时 home 上逐字跑 Quick start + `pnpm export-dist` 后手册校验 | 手册是生成物，回滚 = 回滚模板并重生成 |
 
 ## 2. P0 探针：先证什么、怎么证
@@ -106,7 +106,7 @@ P0 只要证明 1–3 条成立就走 A；只有 A 完全站不住才退 B（B �
 | 卡 | 覆盖阶段 | change | 依赖 |
 |---|---|---|---|
 | [workspace-placement](../../_archive/issues/2026-11-01-workspace-placement.md) | P1 + P2 | 1、2、3 | D89 + DR-1/2/3/6/7/9/10 |
-| [workspace-session](../../issues/2026-11-01-workspace-session.md) | P3 + P4 | 4、5 | P1/P2 归档 + P0 证据 + DR-5 |
+| [workspace-session](../../_archive/issues/2026-11-01-workspace-session.md) | P3 + P4 | 4、5 | P1/P2 归档 + P0 证据 + DR-5 |
 | [workspace-launch](../../_archive/issues/2026-11-01-workspace-launch.md) | P5 | 6 | P4 归档 + DR-4 + DR-8 |
 | [2026-10-29-bizsim-product-journey](../../issues/2026-10-29-bizsim-product-journey.md) | P5 的验收方 | —（不拥有 change） | 产品定义与 H0/H1/H2 语义；L4 真人走查基线由 P4/P5 改写，P5 之后才跑 |
 

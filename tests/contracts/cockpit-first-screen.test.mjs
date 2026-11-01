@@ -27,3 +27,26 @@ test('the entry offers a workspace step without dropping the statement', () => {
   assert.match(source, /workspaces\.create/);
   assert.match(source, /new\.guide/);
 });
+
+test('onboarding reuses the DSH picker and cancels without writing', () => {
+  const source = fs.readFileSync(BUNDLE, 'utf8');
+  assert.match(source, /uiWorkspace\.pickDirectory\(\)/, 'the picker must be the DSH one');
+  assert.match(source, /if \(!picked\) return null;/, 'a cancel must return before any create');
+  const pickIndex = source.indexOf('uiWorkspace.pickDirectory()');
+  const createIndex = source.indexOf('workspaces.create({ path: picked })');
+  assert.ok(pickIndex >= 0 && createIndex > pickIndex, 'the workspace is created only after a path is picked');
+});
+
+test('the new-run form carries the session workspace', () => {
+  const source = fs.readFileSync(BUNDLE, 'utf8');
+  assert.match(source, /currentCwd \? \{ workspace: currentCwd \} : \{\}/);
+});
+
+test('opening a run binds the session before opening it', () => {
+  const source = fs.readFileSync(BUNDLE, 'utf8');
+  const enter = source.indexOf("fetch('/bizsim/session/enter'");
+  const open = source.indexOf('uiWorkspace.openSession(sessionId)', enter);
+  assert.ok(enter > 0, 'the client must call the enter route');
+  assert.ok(open > enter, 'the session opens only after the binding request');
+  assert.match(source, /openSelected\(item\.workspace\.workspaceId, item\.row\.path\)/);
+});

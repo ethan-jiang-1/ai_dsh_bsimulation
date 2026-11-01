@@ -1,7 +1,7 @@
 # 2026-11-01-workspace-as-product：产品边界从 case root 移到用户的 workspace
 
 > 问题：BizSim 以独立 profile 启动之后，怎样把「插件全部内容在包内、产物（run bundle）在用户 workspace 内」写成可实现、可验收的契约——目录、启动解析、会话绑定、数据归属、迁移、发行面分别由谁拥有？
-> 消费者：[2026-11-01-workspace-placement](../../_archive/issues/2026-11-01-workspace-placement.md)、[2026-11-01-workspace-session](../../issues/2026-11-01-workspace-session.md)、[2026-11-01-workspace-launch](../../_archive/issues/2026-11-01-workspace-launch.md)；验收方 [2026-10-29-bizsim-product-journey](../../issues/2026-10-29-bizsim-product-journey.md)（它的 L4 基线由本程序的 P4/P5 改写）
+> 消费者：[2026-11-01-workspace-placement](../../_archive/issues/2026-11-01-workspace-placement.md)、[2026-11-01-workspace-session](../../_archive/issues/2026-11-01-workspace-session.md)、[2026-11-01-workspace-launch](../../_archive/issues/2026-11-01-workspace-launch.md)；验收方 [2026-10-29-bizsim-product-journey](../../issues/2026-10-29-bizsim-product-journey.md)（它的 L4 基线由本程序的 P4/P5 改写）
 > 产出的卡：上述三张 issue（其中 `workspace-placement` 是 protected，需 D89 授权后才能开 change）
 > 归档：—（未归档）
 
@@ -27,12 +27,12 @@
 | `workspace-lifecycle` | 归档 | archive + runs 19/19（词汇对齐，无行为变化） |
 | `workspace-session` | 归档 | host-workspace 8/8、session-link 4/4、cockpit 38/38、P0 探针 |
 | `workspace-launch` | 归档（卡 3 已结） | start 3/3、setup-data 15/15、doc-contract 15/15、0.2.0 手册 |
-| `workspace-entry` | **open** | D88 契约 3/3；Home 分组、表单带 workspace、投影 `?session=`、页面探针**未做** |
+| `workspace-entry` | 归档（卡 2 已结） | D88 契约 5/5、client 18/18、cockpit 48/48；真实路由探针与页面探针未跑（见 Deviation Register） |
 
 - 版本：**0.2.0**（pack + root），`_dist/安装手册.md` 已按新模型重写并由 `pnpm export-dist` 生成。
 - 全量：`pnpm test` 791 pass / 0 fail（连续两次）；`pnpm verify` 13 gates；13/13 spec strict。
 - 已知未验证：沙箱写围栏（本机无后端）、`CURRENT.md` 的组合层注入（preset 级已有测试）、页面级 onboarding。
-- 卡 2（`2026-11-01-workspace-session`）仍 live：它的 `workspace-entry` 是唯一未归档的 change；旅程卡的 L4 基线已改，等该 change 关闭后再跑真人。
+- 三张卡均已结（placement、session、launch）。旅程卡的 L4 基线已改，真人那一遍仍未跑。
 
 **下一棒从这里接**：`workspace-entry` 的三处客户端锚点写在它的 `tasks.md`（Cases :1660-1790、投影 :642/:746/:909、`createNewCase` :1811 原样转发），先写测试再接线。
 

@@ -1,6 +1,6 @@
 # Issue: 会话绑定到 workspace 里的 run bundle，cockpit 以项目目录为入口
 
-> 立卡: 2026-11-01 | 状态: 已完备 | 类型: Feature
+> 立卡: 2026-11-01 | 状态: 已结 | 类型: Feature
 
 研究：[2026-11-01-workspace-as-product](../research/2026-11-01-workspace-as-product/README.md) · 机制证据 [dsh-mechanisms](../research/2026-11-01-workspace-as-product/dsh-mechanisms.md) · 待拍板 [decision-register](../research/2026-11-01-workspace-as-product/decision-register.md)
 
@@ -91,3 +91,4 @@
 ## 落地关联
 
 - change: `workspace-session` (archived 2026-11-01)
+- change: `workspace-entry` (archived 2026-11-01)

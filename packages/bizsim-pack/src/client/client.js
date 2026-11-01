@@ -122,6 +122,10 @@ window.__ModuleLoader__.load({
       'cases.loading': '正在读取案件…',
       'cases.error': '暂时读不到案件',
       'cases.empty': '还没有案件工作区',
+      'cases.pickProject': '选择项目目录',
+      'cases.pickHint': '选择一个已存在的项目文件夹；产品只会在里面创建自己的运行目录，不会改动其它文件。',
+      'cases.pickFailed': '选择或登记项目目录失败',
+      'cases.pickCanceled': '已取消，没有写入任何内容',
       'cases.notRun': '另有工作区不是案件',
       'cases.refresh': '刷新',
       'cases.open': '打开',
@@ -364,6 +368,10 @@ window.__ModuleLoader__.load({
       'cases.loading': 'Reading cases…',
       'cases.error': 'The cases are not available yet',
       'cases.empty': 'No case workspaces yet',
+      'cases.pickProject': 'Choose a project folder',
+      'cases.pickHint': 'Pick an existing project folder; the product only creates its own run folder inside it and touches nothing else.',
+      'cases.pickFailed': 'Could not choose or register the project folder',
+      'cases.pickCanceled': 'Canceled; nothing was written',
       'cases.notRun': 'Other workspaces are not cases',
       'cases.refresh': 'Refresh',
       'cases.open': 'Open',
@@ -630,6 +638,14 @@ window.__ModuleLoader__.load({
       if (current.timer) clearTimeout(current.timer);
       current.timer = null;
     }
+    // A key is either a run path or `session:<id>`; the host resolves the
+    // session's bound run, so the client never has to know a run path.
+    function projectionUrl(key, detail) {
+      var base = /^session:/.test(key)
+        ? '/bizsim/projection?session=' + encodeURIComponent(key.slice('session:'.length))
+        : '/bizsim/projection?run=' + encodeURIComponent(key);
+      return detail ? base + '&detail=' + detail : base;
+    }
     function load(key) {
       var current = entry(key);
       if (current.loading && !current.data) notify(current);
@@ -639,7 +655,7 @@ window.__ModuleLoader__.load({
         notify(current);
         return;
       }
-      fetch('/bizsim/projection?run=' + encodeURIComponent(key), { cache: 'no-store' })
+      fetch(projectionUrl(key), { cache: 'no-store' })
         .then(function (response) {
           if (!response.ok) throw new Error('projection HTTP ' + response.status);
           return response.json();
@@ -674,6 +690,9 @@ window.__ModuleLoader__.load({
           pause(key);
         }
       };
+    }
+    function cwdKey(props, cwd) {
+      return props && props.sessionId ? 'session:' + props.sessionId : cwd;
     }
     function useProjection(cwd) {
       var state = React.useState({ loading: Boolean(cwd), data: null, error: null });
@@ -743,7 +762,7 @@ window.__ModuleLoader__.load({
         setView({ loading: true, data: null, error: null });
         var alive = true;
         var fetchProcess = function () {
-          fetch('/bizsim/projection?run=' + encodeURIComponent(cwd) + '&detail=process', { cache: 'no-store' })
+          fetch(projectionUrl(cwd, 'process'), { cache: 'no-store' })
             .then(function (response) {
               if (!response.ok) throw new Error('process HTTP ' + response.status);
               return response.json();
@@ -906,7 +925,9 @@ window.__ModuleLoader__.load({
     function FinalLink(props) {
       return React.createElement('a', {
         className: 'bsim-link',
-        href: '/bizsim/final?run=' + encodeURIComponent(props.cwd),
+        href: props.sessionId
+          ? '/bizsim/final?session=' + encodeURIComponent(props.sessionId)
+          : '/bizsim/final?run=' + encodeURIComponent(props.cwd),
         target: '_blank',
         rel: 'noreferrer',
       }, props.label);
@@ -1264,7 +1285,8 @@ window.__ModuleLoader__.load({
           return session ? session.cwd : undefined;
         })
         : undefined;
-      var view = useProjection(cwd);
+      var key = cwdKey(props, cwd);
+      var view = useProjection(key);
       var p = view.data;
       var level = null;
       var readiness = null;
@@ -1284,12 +1306,12 @@ window.__ModuleLoader__.load({
       } else if (p.legacy) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
-          React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
       } else if (p.readiness.state === 'not_ready') {
         var missing = (p.missing || []).map(function (item) { return item.field; }).join(', ');
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.notReady') + (missing ? ': ' + tr(t, 'brief.missing') + ' ' + missing : '')),
-          React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
       } else {
         body = briefDocument({ t: t, p: p, cwd: cwd });
       }
@@ -1390,13 +1412,14 @@ window.__ModuleLoader__.load({
         React.createElement('p', { className: 'bsim-next' },
           React.createElement('strong', null, tr(t, 'brief.next') + ': '), next),
         React.createElement('div', { className: 'bsim-footer' },
-          React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') })));
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') })));
     }
 
     function DecisionView(props) {
       var t = props.t || function (key) { return key; };
       var cwd = props.cwd;
-      var view = useProjection(cwd);
+      var key = cwdKey(props, cwd);
+      var view = useProjection(key);
       var p = view.data;
       var body = null;
       if (!cwd) {
@@ -1408,12 +1431,12 @@ window.__ModuleLoader__.load({
       } else if (p.legacy) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
-          React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
       } else if (p.readiness.state === 'not_ready') {
         var missing = (p.missing || []).map(function (item) { return item.field; }).join(', ');
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.notReady') + (missing ? ': ' + tr(t, 'brief.missing') + ' ' + missing : '')),
-          React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
       } else {
         body = decisionDocument({ t: t, p: p, cwd: cwd });
       }
@@ -1498,7 +1521,7 @@ window.__ModuleLoader__.load({
             React.createElement(Row, { label: 'D-ID', value: p.audit.dids }),
             React.createElement(Row, { label: 'DEC', value: p.audit.decisions }),
             React.createElement('p', { className: 'bsim-footer' },
-              React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') })))));
+              React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') })))));
     }
 
     function CaseCard(props) {
@@ -1702,16 +1725,19 @@ window.__ModuleLoader__.load({
       var openState = React.useState({ id: null, error: null });
       var opening = openState[0];
       var setOpening = openState[1];
+      var pickState = React.useState({ busy: false, error: null, canceled: false });
+      var picking = pickState[0];
+      var setPicking = pickState[1];
       var retry = function () { setRefresh(refresh + 1); };
       var retryButton = React.createElement('div', { style: { marginTop: 6 } },
         React.createElement('button', { type: 'button', onClick: retry, className: 'bsim-button' }, tr(t, 'cases.refresh')));
-      function openSelected(workspaceId) {
+      function openSelected(workspaceId, runPath) {
         if (typeof props.openCase !== 'function') {
           setOpening({ id: null, error: tr(t, 'cases.noService') });
           return;
         }
         setOpening({ id: workspaceId, error: null });
-        props.openCase(workspaceId).then(function () {
+        props.openCase(workspaceId, runPath).then(function () {
           setOpening({ id: null, error: null });
         }).catch(function (error) {
           setOpening({ id: null, error: error && error.message ? error.message : String(error) });
@@ -1739,7 +1765,13 @@ window.__ModuleLoader__.load({
         return React.createElement(CockpitShell, { kind: 'cases', header: header, children: body });
       };
       if (creating) {
-        return panel(React.createElement(NewCaseForm, { t: t, onCreate: props.onCreate }));
+        return panel(React.createElement(NewCaseForm, {
+          t: t,
+          locale: props.locale,
+          onCreate: function (input) {
+            return props.onCreate(Object.assign({}, input, currentCwd ? { workspace: currentCwd } : {}));
+          },
+        }));
       }
       if (!props.workspaces) {
         return panel(React.createElement(StateBox, { error: true }, tr(t, 'cases.noService')));
@@ -1759,6 +1791,25 @@ window.__ModuleLoader__.load({
         return panel(React.createElement('div', null,
           React.createElement(StateBox, null, tr(t, 'cases.empty')),
           React.createElement('p', { className: 'bsim-note' }, tr(t, 'new.taskDetail')),
+          React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.pickHint')),
+          React.createElement('div', { style: { marginTop: 8 } },
+            React.createElement('button', {
+              type: 'button',
+              className: 'bsim-button bsim-button--primary',
+              disabled: picking.busy || typeof props.pickProject !== 'function',
+              onClick: function () {
+                if (typeof props.pickProject !== 'function') return;
+                setPicking({ busy: true, error: null, canceled: false });
+                Promise.resolve(props.pickProject()).then(function (picked) {
+                  setPicking({ busy: false, error: null, canceled: picked === null });
+                  if (picked) retry();
+                }).catch(function (error) {
+                  setPicking({ busy: false, error: error && error.message ? error.message : String(error), canceled: false });
+                });
+              },
+            }, picking.busy ? tr(t, 'new.submitting') : tr(t, 'cases.pickProject'))),
+          picking.canceled ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.pickCanceled')) : null,
+          picking.error ? React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'cases.pickFailed') + ': ' + picking.error) : null,
           joined.notRun ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null));
       }
       var openError = opening.error
@@ -1777,7 +1828,7 @@ window.__ModuleLoader__.load({
               row: item.row,
               current: normalizePath(item.row.path) === normalizePath(currentCwd),
               busy: opening.id === item.workspace.workspaceId,
-              open: function () { openSelected(item.workspace.workspaceId); },
+              open: function () { openSelected(item.workspace.workspaceId, item.row.path); },
             });
           })));
       };
@@ -1789,7 +1840,7 @@ window.__ModuleLoader__.load({
         renderGroup('closed', tr(t, 'cases.closed'), groups.closed)));
     }
 
-    function openCase(ctx, workspaceId) {
+    function openCase(ctx, workspaceId, runPath) {
       var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
       if (!sessions || typeof sessions.create !== 'function') {
         return Promise.reject(new Error('sessions.create is unavailable'));
@@ -1799,6 +1850,22 @@ window.__ModuleLoader__.load({
           return sessions.create({ workspaceId: workspaceId, agentPreset: 'lead' });
         })
         .then(function (sessionId) {
+          // Bind the session to its run before opening, so the host resolves the
+          // projection from the binding rather than guessing among runs.
+          if (!runPath) return sessionId;
+          return fetch('/bizsim/session/enter', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sessionId: sessionId, run: runPath }),
+            cache: 'no-store',
+          }).then(function (response) {
+            if (response.ok) return sessionId;
+            return response.json().then(function (body) {
+              throw new Error(body && body.error ? body.error : 'HTTP ' + response.status);
+            });
+          });
+        })
+        .then(function (sessionId) {
           var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
           if (!uiWorkspace || typeof uiWorkspace.openSession !== 'function') {
             throw new Error('uiWorkspace.openSession is unavailable');
@@ -1806,6 +1873,34 @@ window.__ModuleLoader__.load({
           uiWorkspace.openSession(sessionId);
           return sessionId;
         });
+    }
+
+    /**
+     * First-run onboarding: reuse DSH's directory picker, register the project
+     * as a workspace (idempotent), and open a Lead session on it. A cancel is a
+     * no-op: no workspace, no session, no write.
+     */
+    function chooseProject(ctx) {
+      var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
+      var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
+      var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
+      if (!uiWorkspace || typeof uiWorkspace.pickDirectory !== 'function') {
+        return Promise.reject(new Error('directory picker is unavailable'));
+      }
+      if (!workspaces || typeof workspaces.create !== 'function' || !sessions || typeof sessions.create !== 'function') {
+        return Promise.reject(new Error('workspaces or sessions service is unavailable'));
+      }
+      return Promise.resolve(uiWorkspace.pickDirectory()).then(function (picked) {
+        if (!picked) return null;
+        return workspaces.create({ path: picked }).then(function (workspace) {
+          var id = workspace && (workspace.workspaceId || workspace.id);
+          if (!id) throw new Error('workspace id is unavailable');
+          return sessions.create({ workspaceId: id, agentPreset: 'lead' }).then(function (sessionId) {
+            if (typeof uiWorkspace.openSession === 'function') uiWorkspace.openSession(sessionId);
+            return sessionId;
+          });
+        });
+      });
     }
 
     function createNewCase(ctx, input) {
@@ -1851,8 +1946,9 @@ window.__ModuleLoader__.load({
           return session ? session.cwd : undefined;
         })
         : undefined;
-      var base = useProjection(cwd);
-      var detail = useProcess(cwd);
+      var key = cwdKey(props, cwd);
+      var base = useProjection(key);
+      var detail = useProcess(key);
       var p = base.data;
       var d = detail.data;
       var level = p && p.run ? p.run.id : null;
@@ -1869,11 +1965,11 @@ window.__ModuleLoader__.load({
       } else if (p.legacy) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
-          React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
       } else if (p.readiness.state === 'not_ready') {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.notReady')),
-          React.createElement(FinalLink, { cwd: cwd, label: tr(t, 'brief.final') }));
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
       } else if (detail.loading && !d) {
         body = React.createElement(Skeleton, null);
       } else if (!d) {
@@ -2106,6 +2202,7 @@ window.__ModuleLoader__.load({
               workspaces: workspaces,
               openCase: openSelected,
               onCreate: function (input) { return createNewCase(ctx, input); },
+              pickProject: function () { return chooseProject(ctx); },
             }));
           });
         });
@@ -2164,6 +2261,7 @@ window.__ModuleLoader__.load({
               t: t,
               locale: localeId,
               onCreate: function (input) { return createNewCase(ctx, input); },
+              pickProject: function () { return chooseProject(ctx); },
             }));
           });
         });

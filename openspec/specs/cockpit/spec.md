@@ -176,61 +176,70 @@ When the active locale is Chinese, cockpit copy SHALL translate prose, actions, 
 
 ### Requirement: The cockpit has a cases home
 
-The client SHALL provide a BizSim Cases page that lists run workspaces from the public `workspaces` snapshot and a bounded host projection, and SHALL open a selected case through `sessions.create` plus `uiWorkspace.openSession`. The page SHALL NOT scan `runs/`; the host projection SHALL read only the posted workspace paths, return case metadata, and write nothing.
+The cockpit SHALL list BizSim workspaces — directories whose `runs/` holds a
+marker or at least one run — and the runs inside the selected workspace, read
+through the host projection only. It SHALL NOT scan a runs root in the browser,
+and it SHALL offer the first-run picker when no workspace is registered.
 
 #### Scenario: Cases list
 
-- **WHEN** the Cases page opens with at least one run workspace
-- **THEN** it shows the case question, phase, updated time, and readiness from the host projection
+- **WHEN** a registered workspace holds two runs
+- **THEN** the home lists both with their phase and question
 
 #### Scenario: Open a case
 
-- **WHEN** the user selects a case
-- **THEN** a session is created or reused in that workspace and opened through `uiWorkspace.openSession`
+- **WHEN** the manager opens a run
+- **THEN** the client creates a session on that workspace, calls
+  `POST /bizsim/session/enter`, and the projection reads that run
 
 #### Scenario: No root scan
 
-- **WHEN** the Cases page fetches metadata
-- **THEN** the client posts only the workspace paths it has; the host reads those paths and performs no recursive `runs/` walk
+- **WHEN** no workspace is known
+- **THEN** the home shows the picker and reads no directory
 
 ### Requirement: The client offers one new-simulation entry
 
-The client SHALL offer one `新建推演` action from Start and Cases. Its preflight SHALL present Decision Review as the primary task, readable inputs up to 1 MiB, local storage/deletion information, and sensitivity boundaries: `secret` rejected pre-creation, `restricted` disclosed as local-only with web disabled, mixed requests narrowed. The entry SHALL carry the question and `decision_review` type into one Host request and keep other run types behind an advanced control.
+The client SHALL offer one new-simulation entry that first confirms the target
+workspace, then asks for the decision question, the BP, and the run type, and
+SHALL keep the D88 statement of what is evaluated, needed, delivered, and decided
+plus the secret/restricted preflight on the same surface. A blocked submit SHALL
+name the missing input.
 
 #### Scenario: A manager starts a new question
 
-- **WHEN** the manager submits the form with a question, BP text, and `decision_review`
-- **THEN** the host creates the case and the client opens a Lead session whose workspace is that case
+- **WHEN** a workspace is selected and the manager submits a question with a BP
+- **THEN** one run is created under that workspace and the session opens on it
 
 #### Scenario: The host refuses
 
-- **WHEN** the host returns an error for a missing root, slug conflict, or oversized BP
-- **THEN** the form shows the host error and no session is opened
+- **WHEN** the host rejects the create request
+- **THEN** the form keeps the input and shows the host's message
 
 #### Scenario: Supported Decision Review input
 
-- **WHEN** the user submits one business question and a readable supported BP
-- **THEN** the preflight shows the Decision Review boundary and sends the question and `decision_review` to the existing Host route
+- **WHEN** the manager provides a question, a BP, and at least one action
+- **THEN** the entry accepts it without an extra mode choice
 
 #### Scenario: Secret declared before submission
 
-- **WHEN** the user declares the input sensitivity as `secret`
-- **THEN** the Client blocks submission and the Host case-create route is not called
+- **WHEN** the manager marks a source secret
+- **THEN** the entry warns before submission and the run refuses that source
 
 #### Scenario: Restricted declared before submission
 
-- **WHEN** the user declares `restricted` sensitivity and confirms local processing
-- **THEN** the preflight states that web access is disabled and allows the same case-create route
-
-#### Scenario: Mixed request
-
-- **WHEN** the request includes a supported Decision Review plus unsupported forecast or professional advice
-- **THEN** the Client asks the user to confirm narrowing and submits nothing until confirmation
+- **WHEN** the manager marks a source restricted
+- **THEN** the entry states the web denial before submission
 
 #### Scenario: An unreadable or oversized file
 
 - **WHEN** the selected file is unreadable or exceeds the supported size bound
-- **THEN** the Client explains the limit and provides the approved text-extraction/paste recovery without creating a case
+- **THEN** the Client explains the limit and provides the approved
+  text-extraction/paste recovery without creating a case
+
+#### Scenario: Mixed request
+
+- **WHEN** the manager asks for several unrelated decisions at once
+- **THEN** the entry names the unsupported sub-request and asks to narrow it
 
 ### Requirement: A newly created case opens its own empty state
 
@@ -358,17 +367,19 @@ The Brief surface SHALL show, on its first screen: the recommendation, confidenc
 
 ### Requirement: The cases home groups cases by what the manager must do
 
-The Cases surface SHALL group rows as `待你决定`, `进行中`, and `已关闭`, in that order. A case with a pending HITL decision SHALL be in `待你决定`; a closed case SHALL be in `已关闭`; the empty state SHALL offer `提交 BP` and `打开已有案件`.
+The home SHALL group runs by which human action is due (a pending HITL, an
+active run, a closed run) and SHALL state the workspace each run belongs to. It
+SHALL NOT mark any run as latest.
 
 #### Scenario: A case waiting on H2
 
-- **WHEN** a case has a pending `candidate_disposition`
-- **THEN** it appears under `待你决定` before any active case
+- **WHEN** a run has a pending human decision
+- **THEN** it appears in the needs-you group with that decision named
 
 #### Scenario: No cases
 
-- **WHEN** the workspace registry has no run bundle
-- **THEN** the surface shows the two entry actions and no empty table
+- **WHEN** the workspace holds no run
+- **THEN** the home states the first action and offers the new-simulation entry
 
 ### Requirement: The new-simulation entry states the task before asking for input
 
