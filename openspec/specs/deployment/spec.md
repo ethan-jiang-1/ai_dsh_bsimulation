@@ -275,9 +275,9 @@ itself before writing.
 ### Requirement: Doctor exposes the deployment data inventory
 
 `bsim doctor --data` SHALL print one row per deployment fact — home, profile,
-setup record, workspace, run set, legacy cases root, workspace documents,
-sessions, installed pack, profile patch — with its path, existence, file mode
-when it exists, owner, and delete instruction. It SHALL NOT write. `--json`
+setup record, workspace, run set, workspace documents, sessions, installed pack,
+profile patch — with its path, existence, file mode when it exists, owner, and
+delete instruction. It SHALL NOT write. `--json`
 SHALL carry the same rows under `data`. It SHALL warn when data lives inside
 `$DSH_HOME`.
 
@@ -287,10 +287,11 @@ SHALL carry the same rows under `data`. It SHALL warn when data lives inside
 - **THEN** every row names a path and an owner, the workspace and run-set rows
   are present, and the exit code is zero
 
-#### Scenario: A case root inside the home
+#### Scenario: A legacy casesRoot record
 
-- **WHEN** a legacy `setup.json#casesRoot` is `<home>/cases`
-- **THEN** doctor prints `WARN cases-root-in-home` and names the deletion risk
+- **WHEN** a setup record still carries `casesRoot` and no workspace
+- **THEN** doctor reports no workspace and does not treat `casesRoot` as a run
+  set; the record is not a discovery source
 
 #### Scenario: A missing record
 
@@ -381,7 +382,7 @@ missing, a file, or inside the pack, the home, or a DSH-owned root.
 
 - **WHEN** `bsim setup --home H --profile bizsim --workspace W` runs and `W` is
   an existing directory outside the protected roots
-- **THEN** `setup.json#profiles.bizsim.workspace.path` is `W` and no case root is
+- **THEN** `setup.json#profiles.bizsim.workspace.path` is `W` and no run set is
   created
 
 #### Scenario: No workspace given
