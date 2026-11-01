@@ -96,6 +96,7 @@ DSH 明确把两件事分开：
 
 这是**机制层 T**；组合层仍是 C，靠 [landing-plan](landing-plan.md) 的 P0 一次运行关闭。
 
+| `packages/sandbox/sandbox-local/tests/{local,packed-workspace-closure}.spec.ts` | **41 passed**（4.57s） | `workspace-write` 的三种后端策略都把 workspace root 加进允许集合（bwrap 还加临时区），且 root 会被 canonical 化 | 本机 Seatbelt 的实际执行（后端不可用，见下） |
 | `probes/e2e/workspace-session.mjs` 的前身（`runtime/p0/`，2026-11-01） | **PASS** | 组合层：`header.cwd`=workspace、`set` 后工具 cwd=run、run 的 `AGENTS.md` 注入、项目与 run 手册共存；mock LLM 驱动，keyless | 沙箱围栏（本机无后端）、`CURRENT.md`（preset 级）、真实模型行为 |
 
 ## 4. 未验证项与关闭方式

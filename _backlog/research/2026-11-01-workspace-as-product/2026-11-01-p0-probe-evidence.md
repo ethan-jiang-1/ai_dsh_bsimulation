@@ -42,7 +42,7 @@ node --import tsx runtime/p0/run.mjs \
 | 1 | `workingDirectory.set` 生效 | **PASS** | session log 有 `working-directory/change`，`cwd=<ws>/runs/case-p0` |
 | 2 | 指令链落在 run 上 | **PASS** | 注入的 workspace instructions 含 run 的 `AGENTS.md`（`BizSim case manual`） |
 | 3 | 工具进程的 cwd = run | **PASS** | bash 结果第一行 `pwd` = `<ws>/runs/case-p0`；`inside.txt` 落在 run 内 |
-| 4 | 写根是整个 workspace | **PARTIAL** | `<ws>/note.txt` 写入成功（`wsroot=0`）；**围栏本身不可测**：本机无可用沙箱后端，探针用 `danger-full-access`，所以 `../../../outside.txt` 也成功 |
+| 4 | 写根是整个 workspace | **PARTIAL → 机制层已证** | `<ws>/note.txt` 写入成功（`wsroot=0`）；**围栏本身不可测**：本机无可用沙箱后端，探针用 `danger-full-access`，所以 `../../../outside.txt` 也成功 |
 | 5 | 用户/项目手册与 run 手册共存 | **PASS** | 同一 baseline 同时含仓库根 `AGENTS.md` 与 run 的 `AGENTS.md`，broad→specific |
 
 补充观察（比预期更好）：`set` 会**自动**入队一条上下文消息，模型能看到
@@ -51,7 +51,8 @@ node --import tsx runtime/p0/run.mjs \
 ## 3. 这份证据不证明什么
 
 - **`CURRENT.md` 的注入**：headless 不挂载 pack 的 preset，只有 base 的候选（`AGENTS.md`/`CLAUDE.md`）。`CURRENT.md` 是 Lead preset 的 `instructionFileCandidates` 配置，已由 preset 测试覆盖；组合层的再证留到 P3 的探针复跑（走 Web surface）。
-- **沙箱围栏**：本机不可测。重跑条件：有 bubblewrap/Landlock（Linux）或可用 Seatbelt 的 macOS。
+- **沙箱围栏（组合层）**：本机不可测。重跑条件：有 bubblewrap/Landlock（Linux）或可用 Seatbelt 的 macOS。
+- **但围栏的机制层已有运行证据**：`vendor/dsh` 的 `sandbox-local` 测试实跑 **41 passed**，断言 `workspace-write` 在 bwrap/Landlock/Seatbelt 三种后端下都会把 **workspace root**（并临时区）加入允许集合。所以"写根 = session 的 `header.cwd`"这一层是 T，缺的只是本机 OS 后端的执行。
 - **真实模型行为**：mock 只回脚本化的工具调用与文本，用来证明机械链路，不证明模型会按手册行动。
 - **用户项目（非 git）的链形态**：本次 workspace 在仓库内，项目根是仓库；真实用户目录没有 `.git` 时链的起点会更高，行为由 `projectRootMarkers` 决定，P3 复跑时用一个裸目录再证。
 
