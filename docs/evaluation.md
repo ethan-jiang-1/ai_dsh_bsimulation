@@ -141,9 +141,17 @@ trace gate PASSed after `turn/end`. The case is local under
 
 ## L4 walkthrough on the workspace entry (2026-11-01 baseline)
 
+**Status 2026-11-02: not collected.** The procedure below is ready and the machine
+faces behind it are green (`pnpm verify`, `pnpm test`, the intake matrix and the
+first-screen contracts). The human run is tracked by trigger
+[T-023](../_backlog/triggers.md); the journey card
+[2026-10-29-bizsim-product-journey](../_backlog/_archive/issues/2026-10-29-bizsim-product-journey.md)
+is closed for its delivery, not for this face. Do not read the card's closure as
+an L4 pass.
+
 The entry moved: a review now starts from the user's project folder instead of a
 pathless form. The human walkthrough for
-[the journey card](../_backlog/issues/2026-10-29-bizsim-product-journey.md) runs
+[the journey card](../_backlog/_archive/issues/2026-10-29-bizsim-product-journey.md) runs
 on this baseline:
 
 1. **Choose the project.** Open the BizSim tab with no registered workspace; the
@@ -161,7 +169,7 @@ the screenshots or logs for each step, and any deviation. Operator evidence and
 human evidence are labeled separately; an agent walkthrough never substitutes for
 the human one. The delivery boundary (what the run may touch) is in
 [80-case-data](design/80-case-data.md); the binding behind step 2 is described in
-the [landing plan](../_backlog/research/2026-11-01-workspace-as-product/landing-plan.md).
+the [landing plan](../_backlog/_archive/research/2026-11-01-workspace-as-product/landing-plan.md).
 
 
 ## See also

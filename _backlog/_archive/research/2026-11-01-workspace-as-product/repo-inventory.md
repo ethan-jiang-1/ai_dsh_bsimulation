@@ -87,25 +87,25 @@ intent: Count and name every place the current case-root model is baked in, so t
 | 文件 | 为什么动 |
 |---|---|
 | [README.md](../../../README.md) | 产品叙事整篇：profile → workspace → runs/；quick start；Status；Layout |
-| [AGENTS.md](../../../AGENTS.md) / [CHARTER.md](../../../CHARTER.md) | layout、规则、不变量 |
-| [CONTEXT-MAP.md](../../../CONTEXT-MAP.md) / [docs/CONTEXT.md](../../../docs/CONTEXT.md) | 术语让位（workspace vs 推演集） |
-| [docs/00-index.md](../../../docs/00-index.md) | 入口表与文档清单 |
-| [docs/design/10-architecture.md](../../../docs/design/10-architecture.md) | L2 拓扑图与「runs/ 是 workspace」段落 |
-| [docs/design/40-cockpit.md](../../../docs/design/40-cockpit.md) / [45](../../../docs/design/45-cockpit-copy.md) | 首页与 new 入口语义、文案 |
-| [docs/design/50-run-state.md](../../../docs/design/50-run-state.md) | run 的位置与绑定 |
-| [docs/design/80-case-data.md](../../../docs/design/80-case-data.md) | 数据卡整篇（权威位置 / 归属 / 删除） |
-| [docs/guides/60..67](../../../docs/guides/) | 路径、命令、环境变量、发行 |
+| [AGENTS.md](../../../../AGENTS.md) / [CHARTER.md](../../../../CHARTER.md) | layout、规则、不变量 |
+| [CONTEXT-MAP.md](../../../../CONTEXT-MAP.md) / [docs/CONTEXT.md](../../../../docs/CONTEXT.md) | 术语让位（workspace vs 推演集） |
+| [docs/00-index.md](../../../../docs/00-index.md) | 入口表与文档清单 |
+| [docs/design/10-architecture.md](../../../../docs/design/10-architecture.md) | L2 拓扑图与「runs/ 是 workspace」段落 |
+| [docs/design/40-cockpit.md](../../../../docs/design/40-cockpit.md) / [45](../../../../docs/design/45-cockpit-copy.md) | 首页与 new 入口语义、文案 |
+| [docs/design/50-run-state.md](../../../../docs/design/50-run-state.md) | run 的位置与绑定 |
+| [docs/design/80-case-data.md](../../../../docs/design/80-case-data.md) | 数据卡整篇（权威位置 / 归属 / 删除） |
+| [docs/guides/60..67](../../../../docs/guides/) | 路径、命令、环境变量、发行 |
 | 新增 `docs/guides/68-workspace.md` | 启动—选择—绑定的唯一说明页 |
-| [docs/decisions.md](../../../docs/decisions.md) | 新增 D 行（D89+） |
-| [docs/spec-trace.md](../../../docs/spec-trace.md) | 每条改动 requirement 的 proof 行 |
-| [packages/bizsim-pack/README.md](../../../packages/bizsim-pack/README.md) | 包自述与 Data/Compatibility 段 |
+| [docs/decisions.md](../../../../docs/decisions.md) | 新增 D 行（D89+） |
+| [docs/spec-trace.md](../../../../docs/spec-trace.md) | 每条改动 requirement 的 proof 行 |
+| [packages/bizsim-pack/README.md](../../../../packages/bizsim-pack/README.md) | 包自述与 Data/Compatibility 段 |
 | `workspace/AGENTS.md` + `templates/run/reference/OPERATIONS.md` | run 手册里的路径与「你在 workspace 的 runs/case-x」 |
 | `presets/*/preset.patch.yml` | persona 里「工作目录就是一个 case」 |
 
 ## 5. `_dist` 层
 
-- 手册是**生成物**：模板硬编码在 [checks/release/export-dist.mjs](../../../checks/release/export-dist.mjs)（约 188 行模板），`pnpm export-dist` 生成 [_dist/安装手册.md](../../../_dist/安装手册.md)。
-- [checks/gates/release.mjs](../../../checks/gates/release.mjs) 校验手册的「版本 / 安装包 / 验证基线」三行与 `package.json`、`vendor/MANIFEST.json` 一致；`_dist` 下只允许这一份被跟踪。
+- 手册是**生成物**：模板硬编码在 [checks/release/export-dist.mjs](../../../../checks/release/export-dist.mjs)（约 188 行模板），`pnpm export-dist` 生成 [_dist/安装手册.md](../../../../_dist/安装手册.md)。
+- [checks/gates/release.mjs](../../../../checks/gates/release.mjs) 校验手册的「版本 / 安装包 / 验证基线」三行与 `package.json`、`vendor/MANIFEST.json` 一致；`_dist` 下只允许这一份被跟踪。
 - 需要重写的章节：产品形态（新增）、安装（保留）、启动与选择工作区（重写）、数据与兼容（重写）、升级与卸载（重写 + 0.1.x→0.2.0）、排障（新增 6 行）。
 
 ## 6. 测试 / 探针 / 门禁

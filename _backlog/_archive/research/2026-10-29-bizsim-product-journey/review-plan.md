@@ -19,7 +19,7 @@
 
 ## 图示
 
-跟踪在 research 中的用户旅程、状态分支与事实归属 Mermaid 图见 [diagrams.md](diagrams.md)。同内容的 hand-drawn 预览图已入库：[journey-map.svg](journey-map.svg)、[new-simulation-wireframe.svg](new-simulation-wireframe.svg)、[ownership-map.svg](ownership-map.svg)、[decision-flow.svg](decision-flow.svg)、[candidate-routing-options.svg](candidate-routing-options.svg)。它们纯文本可 diff，属于本研究会题图，而非运行痕迹（见 [guides/64](../../../docs/guides/64-repo-hygiene.md)）。
+跟踪在 research 中的用户旅程、状态分支与事实归属 Mermaid 图见 [diagrams.md](diagrams.md)。同内容的 hand-drawn 预览图已入库：[journey-map.svg](journey-map.svg)、[new-simulation-wireframe.svg](new-simulation-wireframe.svg)、[ownership-map.svg](ownership-map.svg)、[decision-flow.svg](decision-flow.svg)、[candidate-routing-options.svg](candidate-routing-options.svg)。它们纯文本可 diff，属于本研究会题图，而非运行痕迹（见 [guides/64](../../../../docs/guides/64-repo-hygiene.md)）。
 
 ## 原型实验边界
 

@@ -6,7 +6,7 @@ intent: Prove from host source that a session opened on a workspace can be moved
 # 绑定缝：从 workspace 到 run bundle
 
 - date: 2026-11-01
-- 服务：[workspace-session](../../_archive/issues/2026-11-01-workspace-session.md)（change `workspace-session`）
+- 服务：[workspace-session](../../issues/2026-11-01-workspace-session.md)（change `workspace-session`）
 - 证据：**C**（宿主源码阅读）。运行证据待 U-1/U-2/U-3/U-5 探针；本页第 6 节给出探针的断言清单。
 
 ## 0. 结论

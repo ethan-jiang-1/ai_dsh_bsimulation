@@ -116,6 +116,6 @@ Start at [docs/00-index.md](docs/00-index.md), then:
 - [docs/design/30-simulation-method.md](docs/design/30-simulation-method.md)
 - [docs/design/50-run-state.md](docs/design/50-run-state.md)
 - [docs/design/80-case-data.md](docs/design/80-case-data.md) — where every fact lives
-- [plugin-as-product research](_backlog/research/2026-11-01-plugin-as-product/README.md) — the model and its landing order
+- [plugin-as-product research](_backlog/_archive/research/2026-11-01-plugin-as-product/README.md) — the model and its landing order
 ## Non-goals (v1)
 No forecast, no automatic decision, no Monte Carlo, no audit/legal/tax opinion.

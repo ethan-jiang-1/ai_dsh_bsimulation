@@ -1,9 +1,9 @@
 # 2026-11-01-workspace-as-product：产品边界从 case root 移到用户的 workspace
 
 > 问题：BizSim 以独立 profile 启动之后，怎样把「插件全部内容在包内、产物（run bundle）在用户 workspace 内」写成可实现、可验收的契约——目录、启动解析、会话绑定、数据归属、迁移、发行面分别由谁拥有？
-> 消费者：[2026-11-01-workspace-placement](../../_archive/issues/2026-11-01-workspace-placement.md)、[2026-11-01-workspace-session](../../_archive/issues/2026-11-01-workspace-session.md)、[2026-11-01-workspace-launch](../../_archive/issues/2026-11-01-workspace-launch.md)；验收方 [2026-10-29-bizsim-product-journey](../../issues/2026-10-29-bizsim-product-journey.md)（它的 L4 基线由本程序的 P4/P5 改写）
+> 消费者：[2026-11-01-workspace-placement](../../issues/2026-11-01-workspace-placement.md)、[2026-11-01-workspace-session](../../issues/2026-11-01-workspace-session.md)、[2026-11-01-workspace-launch](../../issues/2026-11-01-workspace-launch.md)；验收方 [2026-10-29-bizsim-product-journey](../../issues/2026-10-29-bizsim-product-journey.md)（它的 L4 基线由本程序的 P4/P5 改写）
 > 产出的卡：上述三张 issue（其中 `workspace-placement` 是 protected，需 D89 授权后才能开 change）
-> 归档：—（未归档）
+> 归档：2026-11-02
 
 ## 材料
 

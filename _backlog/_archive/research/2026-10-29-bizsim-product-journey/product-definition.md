@@ -362,7 +362,7 @@ node probes/e2e/cockpit-shot.mjs --workspace runs/case-acceptance --view process
   5. 过程第二层看到阶段与例外，而不是先被 `check/PASS/FAIL` 打断。
 
   5 项过 4 项即达标；把三人原话追加到 `2026-10-30-live-observations.md` §5，再把
-  `_backlog/issues/2026-10-29-bizsim-product-journey.md` 置 `已结` 并归档。
+  `_backlog/_archive/issues/2026-10-29-bizsim-product-journey.md` 置 `已结` 并归档。
 - **仍未做**：真实 BP 从 H0 到 published 的更完整形态（可选）。
 
 ## 12. 证据边界

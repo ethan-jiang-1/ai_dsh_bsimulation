@@ -310,4 +310,4 @@ P4 发布 + 真人 L4
 - 证据：[gap-audit](gap-audit.md)
 - 详细 review：[review-plan](review-plan.md)
 - 拍板：[decision-register](decision-register.md)
-- 程序卡：[2026-11-01-plugin-as-product](../../_archive/issues/2026-11-01-plugin-as-product.md)
+- 程序卡：[2026-11-01-plugin-as-product](../../issues/2026-11-01-plugin-as-product.md)

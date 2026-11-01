@@ -108,6 +108,6 @@ D3/D4 是关键的一步：它们把"产品是产品、profile 是用户的"从�
 
 ## 6. 与既有研究/卡的关系
 
-- 本轮不重开 [2026-11-01-plugin-as-product](../../../research/2026-11-01-plugin-as-product/README.md) 的数据面结论（run 在 `<workspace>/runs/`、session 开在项目 workspace）。那份研究的 P0-10 已指出"手册把 CLI 当默认、缺 Plugins 页/Desktop/验收"；本轮把它推进成**生命周期契约**，并给出发布身份的判定。
+- 本轮不重开 [2026-11-01-plugin-as-product](../2026-11-01-plugin-as-product/README.md) 的数据面结论（run 在 `<workspace>/runs/`、session 开在项目 workspace）。那份研究的 P0-10 已指出"手册把 CLI 当默认、缺 Plugins 页/Desktop/验收"；本轮把它推进成**生命周期契约**，并给出发布身份的判定。
 - 与 [2026-10-29-bizsim-product-journey](../../issues/2026-10-29-bizsim-product-journey.md) 的 L4 真人走查：G3/G4 修好之前，走查对象是"开发者把 tarball 塞进去"的路径，不是用户路径；**建议真人走查排在 P0 之后**。
 - 上游权威：`openspec/specs/distribution/spec.md`、`openspec/specs/deployment/spec.md`。G1/G2/G3 应在这两个能力里补需求，而不是新造一个能力。

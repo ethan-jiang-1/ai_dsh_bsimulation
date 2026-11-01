@@ -180,4 +180,4 @@ intent: Put every choice that changes observable behavior or the product's publi
 - 模型：[plugin-product-model](plugin-product-model.md)
 - 证据：[gap-audit](gap-audit.md)
 - 计划：[landing-plan](landing-plan.md)
-- 程序卡：[2026-11-01-plugin-as-product](../../_archive/issues/2026-11-01-plugin-as-product.md)
+- 程序卡：[2026-11-01-plugin-as-product](../../issues/2026-11-01-plugin-as-product.md)

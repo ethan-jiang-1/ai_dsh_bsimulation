@@ -6,7 +6,7 @@ intent: Fix the exact command surface, directory classifier, protected roots, se
 # CLI 契约：workspace 下的命令面
 
 - date: 2026-11-01
-- 服务：[workspace-placement](../../_archive/issues/2026-11-01-workspace-placement.md)（`workspace-placement` / `workspace-creation` / `workspace-lifecycle`）、[workspace-launch](../../_archive/issues/2026-11-01-workspace-launch.md)（`workspace-launch`）
+- 服务：[workspace-placement](../../issues/2026-11-01-workspace-placement.md)（`workspace-placement` / `workspace-creation` / `workspace-lifecycle`）、[workspace-launch](../../issues/2026-11-01-workspace-launch.md)（`workspace-launch`）
 - 证据：**C**（本仓 `scripts/bsim/**`、`src/lib/**` 阅读 + 现有测试）。落地前只需表驱动测试，不需要新的宿主证据。
 
 ## 0. 一句话

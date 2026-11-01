@@ -1,9 +1,9 @@
 # Plugin as product：插件是产品，workspace 是它工作的用户项目
 
 > 问题：上一轮把 run bundle 移进 `<workspace>/runs/` 之后，为什么产品能力仍只覆盖 run、启动时页面拿不到 workspace、README/手册与 spec 仍各说一套？本轮要定清 plugin product / profile / workspace / run bundle 的身份、启动解析、会话身份、数据归属与安装面，并给出可落地的修正计划。
-> 消费者：[2026-11-01-plugin-as-product](../../_archive/issues/2026-11-01-plugin-as-product.md)；上游产品定义 [2026-10-29-bizsim-product-journey](../../issues/2026-10-29-bizsim-product-journey.md)。
-> 产出的卡：[2026-11-01-plugin-as-product](../../_archive/issues/2026-11-01-plugin-as-product.md)（program card，`已结`）。
-> 归档：—（未归档）
+> 消费者：[2026-11-01-plugin-as-product](../../issues/2026-11-01-plugin-as-product.md)；上游产品定义 [2026-10-29-bizsim-product-journey](../../issues/2026-10-29-bizsim-product-journey.md)。
+> 产出的卡：[2026-11-01-plugin-as-product](../../issues/2026-11-01-plugin-as-product.md)（program card，`已结`）。
+> 归档：2026-11-02
 
 ## 材料
 

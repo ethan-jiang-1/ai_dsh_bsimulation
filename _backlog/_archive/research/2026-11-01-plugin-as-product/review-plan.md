@@ -7,7 +7,7 @@ intent: Give the reviewer a concrete, file-level, evidence-backed plan to approv
 
 - date: 2026-11-01
 - 状态：**待 review**；未开 change、未改产品代码
-- 关联：[反省](retrospective.md) · [模型](plugin-product-model.md) · [证据](gap-audit.md) · [执行顺序](landing-plan.md) · [拍板](decision-register.md) · [程序卡](../../_archive/issues/2026-11-01-plugin-as-product.md)
+- 关联：[反省](retrospective.md) · [模型](plugin-product-model.md) · [证据](gap-audit.md) · [执行顺序](landing-plan.md) · [拍板](decision-register.md) · [程序卡](../../issues/2026-11-01-plugin-as-product.md)
 - 读法：先看 §0–§2（要批什么、目标态、边界），再看 §3–§5（三个 change 的细节），最后看 §6–§10（证据、review 门、风险、48 小时）。
 
 ## 0. 你这次要批的是什么
@@ -353,4 +353,4 @@ human: bowhead 已授权按本计划执行，并明确“做对最重要，不�
 - [证据](gap-audit.md)
 - [执行顺序](landing-plan.md)
 - [拍板](decision-register.md)
-- [程序卡](../../_archive/issues/2026-11-01-plugin-as-product.md)
+- [程序卡](../../issues/2026-11-01-plugin-as-product.md)

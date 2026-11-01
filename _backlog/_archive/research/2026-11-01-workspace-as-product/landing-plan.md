@@ -105,9 +105,9 @@ P0 只要证明 1–3 条成立就走 A；只有 A 完全站不住才退 B（B �
 
 | 卡 | 覆盖阶段 | change | 依赖 |
 |---|---|---|---|
-| [workspace-placement](../../_archive/issues/2026-11-01-workspace-placement.md) | P1 + P2 | 1、2、3 | D89 + DR-1/2/3/6/7/9/10 |
-| [workspace-session](../../_archive/issues/2026-11-01-workspace-session.md) | P3 + P4 | 4、5 | P1/P2 归档 + P0 证据 + DR-5 |
-| [workspace-launch](../../_archive/issues/2026-11-01-workspace-launch.md) | P5 | 6 | P4 归档 + DR-4 + DR-8 |
+| [workspace-placement](../../issues/2026-11-01-workspace-placement.md) | P1 + P2 | 1、2、3 | D89 + DR-1/2/3/6/7/9/10 |
+| [workspace-session](../../issues/2026-11-01-workspace-session.md) | P3 + P4 | 4、5 | P1/P2 归档 + P0 证据 + DR-5 |
+| [workspace-launch](../../issues/2026-11-01-workspace-launch.md) | P5 | 6 | P4 归档 + DR-4 + DR-8 |
 | [2026-10-29-bizsim-product-journey](../../issues/2026-10-29-bizsim-product-journey.md) | P5 的验收方 | —（不拥有 change） | 产品定义与 H0/H1/H2 语义；L4 真人走查基线由 P4/P5 改写，P5 之后才跑 |
 
 ## 8. 什么时候算"整个事情落地"

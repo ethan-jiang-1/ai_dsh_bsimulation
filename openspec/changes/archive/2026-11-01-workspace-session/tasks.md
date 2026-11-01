@@ -31,4 +31,4 @@
 
 ## Deviation Register
 
-- task 3.4 (probe rerun through the real `/bizsim/session/enter` route) moved to `workspace-entry`, because only the client can call it with a live session; the P0 evidence ([2026-11-01-p0-probe-evidence](../../../../_backlog/research/2026-11-01-workspace-as-product/2026-11-01-p0-probe-evidence.md)) covers the mechanism, not the route.
+- task 3.4 (probe rerun through the real `/bizsim/session/enter` route) moved to `workspace-entry`, because only the client can call it with a live session; the P0 evidence ([2026-11-01-p0-probe-evidence](../../../../_backlog/_archive/research/2026-11-01-workspace-as-product/2026-11-01-p0-probe-evidence.md)) covers the mechanism, not the route.

@@ -1,12 +1,12 @@
 # Issue: 管理者 UX — 从工程控制台到决策台
 
-> 统一产品旅程研究：[`2026-10-29-bizsim-product-journey`](../../research/2026-10-29-bizsim-product-journey/README.md)。本卡保留已落地 changes 与未完成真人验收的历史记录；后续 manager surfaces 以统一研究为准。
+> 统一产品旅程研究：[`2026-10-29-bizsim-product-journey`](../research/2026-10-29-bizsim-product-journey/README.md)。本卡保留已落地 changes 与未完成真人验收的历史记录；后续 manager surfaces 以统一研究为准。
 
 > 立卡: 2026-10-28 | 状态: 已结 | 类型: Feature
 
 > 关账（2026-10-30）：三个 change 均已归档。剩余三项后置人工验收——完整 H0–H2 三张决策卡、
 > 1280/390 暗色 live render、三人走查——按卡头声明承接给
-> [`2026-10-29-bizsim-product-journey`](../../issues/2026-10-29-bizsim-product-journey.md) 的 L4 delivery face
+> [`2026-10-29-bizsim-product-journey`](2026-10-29-bizsim-product-journey.md) 的 L4 delivery face
 > （research `2026-10-29-bizsim-product-journey` §11.2）。本卡不宣称这三项已经通过。
 
 ## 问题与期望结果
@@ -19,7 +19,7 @@
 
 期望：一个**决策台**，不是管理后台。默认一屏给出判断、依据、风险、缺口与待决；过程可核但不打扰；交付物是能带到会上的一页纸。原方案以 H0/H1/H2 描述三类业务决策 checkpoint；这不应被解读为所有人工交互最多三次。实际 ask-card count、H1/H2 合并规则与 Basis/research authorization 现由统一产品旅程研究复核。
 
-完整方案与证据见 [research/2026-10-28-executive-ux.md](../_archive/research/2026-10-28-executive-ux/2026-10-28-executive-ux.md)。
+完整方案与证据见 [research/2026-10-28-executive-ux.md](../research/2026-10-28-executive-ux/2026-10-28-executive-ux.md)。
 
 ## 当前情况
 
@@ -81,4 +81,4 @@
 - [ ] 过程页 live render：1280/390、暗色；主视图无 `check:`/`PASS`/`FAIL`。
 - [ ] 三人走查：30 秒说出结论/风险/下一步；3 分钟找到 3 条证据与 2 个缺口；5 项至少 4 项一次通过。
 
-已记录的证据见 [_backlog/_archive/research/2026-10-28-executive-ux-live](../_archive/research/2026-10-28-executive-ux-live/observation.md)（单 turn、页面加载、真实案例一页纸）。
+已记录的证据见 [_backlog/_archive/research/2026-10-28-executive-ux-live](../research/2026-10-28-executive-ux-live/observation.md)（单 turn、页面加载、真实案例一页纸）。

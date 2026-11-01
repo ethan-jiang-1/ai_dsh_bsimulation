@@ -50,10 +50,10 @@ BizSim 不是一个“把 BP 丢给 AI 让它分析”的插件，也不是预�
 证据：
 
 - [`README.md`](../../../README.md) 的产品描述和 `What it does`。
-- [`docs/design/30-simulation-method.md`](../../../docs/design/30-simulation-method.md) 的 BP -> Basis -> Scenario -> Brief 方法。
-- [`docs/CONTEXT.md`](../../../docs/CONTEXT.md) 的 Business Simulation、Scenario、Candidate、Decision Brief 定义。
-- [`packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md`](../../../packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md) 的阶段最小合同。
-- [`openspec/specs/decision-brief/spec.md`](../../../openspec/specs/decision-brief/spec.md) 的终端输出契约。
+- [`docs/design/30-simulation-method.md`](../../../../docs/design/30-simulation-method.md) 的 BP -> Basis -> Scenario -> Brief 方法。
+- [`docs/CONTEXT.md`](../../../../docs/CONTEXT.md) 的 Business Simulation、Scenario、Candidate、Decision Brief 定义。
+- [`packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md`](../../../../packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md) 的阶段最小合同。
+- [`openspec/specs/decision-brief/spec.md`](../../../../openspec/specs/decision-brief/spec.md) 的终端输出契约。
 
 ### 1.2 case 不是聊天会话
 
@@ -61,9 +61,9 @@ BizSim 不是一个“把 BP 丢给 AI 让它分析”的插件，也不是预�
 
 证据：
 
-- [`docs/CONTEXT.md`](../../../docs/CONTEXT.md) 的 Workspace and case。
-- [`packages/bizsim-pack/scaffold/AGENTS.md`](../../../packages/bizsim-pack/scaffold/AGENTS.md) 的 case invariant。
-- [`docs/design/10-architecture.md`](../../../docs/design/10-architecture.md) 的 Workspace and case。
+- [`docs/CONTEXT.md`](../../../../docs/CONTEXT.md) 的 Workspace and case。
+- [`packages/bizsim-pack/scaffold/AGENTS.md`](../../../../packages/bizsim-pack/scaffold/AGENTS.md) 的 case invariant。
+- [`docs/design/10-architecture.md`](../../../../docs/design/10-architecture.md) 的 Workspace and case。
 
 这意味着用户入口不应叫“新会话”或暗示它只是聊天；入口应表达为“新建推演/评审一个新问题”，继续已有问题则必须打开已有案件。
 
@@ -92,9 +92,9 @@ README 和内部方法要求用户最终确认：
 
 证据：
 
-- 入口表单在 [`packages/bizsim-pack/src/client/client.js`](../../../packages/bizsim-pack/src/client/client.js) 的 `NewCaseForm`。
-- Host 校验在 [`packages/bizsim-pack/src/cockpit/new-case.mjs`](../../../packages/bizsim-pack/src/cockpit/new-case.mjs)。
-- H0 实际需要的内容在 [`packages/bizsim-pack/presets/lead/skills/intake/SKILL.md`](../../../packages/bizsim-pack/presets/lead/skills/intake/SKILL.md)。
+- 入口表单在 [`packages/bizsim-pack/src/client/client.js`](../../../../packages/bizsim-pack/src/client/client.js) 的 `NewCaseForm`。
+- Host 校验在 [`packages/bizsim-pack/src/cockpit/new-case.mjs`](../../../../packages/bizsim-pack/src/cockpit/new-case.mjs)。
+- H0 实际需要的内容在 [`packages/bizsim-pack/presets/lead/skills/intake/SKILL.md`](../../../../packages/bizsim-pack/presets/lead/skills/intake/SKILL.md)。
 
 用户看见的是“请提供 BP”，但不知道 BP 至少要支持哪一个决定，也不知道输出会如何比较方案。
 
@@ -108,10 +108,10 @@ README 和内部方法要求用户最终确认：
 
 内部 roster 和 gate 差异存在，但不是用户可理解的选择说明。证据：
 
-- [`packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md`](../../../packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md) 的 roster。
-- [`docs/design/20-roles.md`](../../../docs/design/20-roles.md) 的 run-type roster。
-- [`packages/bizsim-pack/src/lib/check.mjs`](../../../packages/bizsim-pack/src/lib/check.mjs) 的 phase gates。
-- 表单文案在 [`packages/bizsim-pack/src/client/client.js`](../../../packages/bizsim-pack/src/client/client.js) 的 `level.*` 和 `new.type`。
+- [`packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md`](../../../../packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md) 的 roster。
+- [`docs/design/20-roles.md`](../../../../docs/design/20-roles.md) 的 run-type roster。
+- [`packages/bizsim-pack/src/lib/check.mjs`](../../../../packages/bizsim-pack/src/lib/check.mjs) 的 phase gates。
+- 表单文案在 [`packages/bizsim-pack/src/client/client.js`](../../../../packages/bizsim-pack/src/client/client.js) 的 `level.*` 和 `new.type`。
 
 这会让用户误以为三种类型只是“分析深浅”，却不知道它们决定输出是否有候选方案比较和独立验证。
 
@@ -126,9 +126,9 @@ README 和内部方法要求用户最终确认：
 
 证据：
 
-- [`packages/bizsim-pack/src/cockpit/new-case.mjs`](../../../packages/bizsim-pack/src/cockpit/new-case.mjs) 的 `createCase()`。
-- [`packages/bizsim-pack/src/lib/init.mjs`](../../../packages/bizsim-pack/src/lib/init.mjs) 的 `initRun()` 和 `writeRunMd()`。
-- [`tests/lib/cockpit/new-case.test.mjs`](../../../tests/lib/cockpit/new-case.test.mjs) 当前只断言产物存在，没有断言 question 落盘。
+- [`packages/bizsim-pack/src/cockpit/new-case.mjs`](../../../../packages/bizsim-pack/src/cockpit/new-case.mjs) 的 `createCase()`。
+- [`packages/bizsim-pack/src/lib/init.mjs`](../../../../packages/bizsim-pack/src/lib/init.mjs) 的 `initRun()` 和 `writeRunMd()`。
+- [`tests/lib/cockpit/new-case.test.mjs`](../../../../tests/lib/cockpit/new-case.test.mjs) 当前只断言产物存在，没有断言 question 落盘。
 
 这是行为缺陷，不是文案问题。
 

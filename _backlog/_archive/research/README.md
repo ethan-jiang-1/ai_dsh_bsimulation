@@ -69,8 +69,8 @@
 | [2026-10-25-cockpit-process/](2026-10-25-cockpit-process/README.md) · Run provenance live check — 2026-10-25 | run 的溯源面能否在不读日志的前提下展示阶段与门禁结果？ | 1 份 + 本地资产 | [executive UX 方案](2026-10-28-executive-ux/README.md) | 2026-10-29 |
 | [2026-10-23-cockpit-c0-brief-prototype/](2026-10-23-cockpit-c0-brief-prototype/README.md) · C0 — decision brief prototype from runs/sample-1 | 从真实 case 能否产出一份管理者读得懂的决策简报？ | 1 份 | [cockpit-v2-decision-surface](../issues/2026-10-23-cockpit-v2-decision-surface.md)、[decision-brief-contract](../issues/2026-10-23-decision-brief-contract.md) | 2026-10-29 |
 | [2026-10-23-cockpit-v2-decision-surface-review/](2026-10-23-cockpit-v2-decision-surface-review/README.md) · Cockpit v2 — decision-surface review | 一个只读投影、两个原生面，这个决定站得住吗？ | 1 份 | [D29](../../../docs/decisions.md) | 2026-10-29 |
-| [2026-10-28-executive-ux/](2026-10-28-executive-ux/README.md) · 管理者 UX 方案 — 从工程控制台到决策台 | 不读工程日志的管理者，怎样看懂判断、风险、缺口与下一步？ | 1 份 | [executive-ux](../../issues/2026-10-28-executive-ux.md) | 2026-10-29 |
-| [2026-10-28-executive-ux-live/](2026-10-28-executive-ux-live/README.md) · Executive UX — live checks | 管理者 UX 的五层表达在真实页面上是否兑现？ | 1 份 | [executive-ux](../../issues/2026-10-28-executive-ux.md) | 2026-10-29 |
+| [2026-10-28-executive-ux/](2026-10-28-executive-ux/README.md) · 管理者 UX 方案 — 从工程控制台到决策台 | 不读工程日志的管理者，怎样看懂判断、风险、缺口与下一步？ | 1 份 | [executive-ux](../issues/2026-10-28-executive-ux.md) | 2026-10-29 |
+| [2026-10-28-executive-ux-live/](2026-10-28-executive-ux-live/README.md) · Executive UX — live checks | 管理者 UX 的五层表达在真实页面上是否兑现？ | 1 份 | [executive-ux](../issues/2026-10-28-executive-ux.md) | 2026-10-29 |
 
 ## 设计与演进（1）
 
@@ -78,6 +78,9 @@
 |---|---|---|---|---|
 | [2026-10-27-case-export-archive-design/](2026-10-27-case-export-archive-design/README.md) · Case export / archive / retention — design notes | 一个 case 离开 DSH 之后怎样带走、保留多久、谁能读？ | 1 份 | — | 2026-10-29 |
 | [2026-11-01-plugin-lifecycle-conformance/](2026-11-01-plugin-lifecycle-conformance/README.md) · 插件生命周期一致性：从“能装进 profile”到“能被社区市场正确安装” | 包形已是 bundle，为什么 `_dist/` 仍与宿主的分发/安装/初始化/卸载约定差一截；差距与修的顺序 | 3 份 | [plugin-lifecycle-release](../issues/2026-11-01-plugin-lifecycle-release.md) | 2026-11-02 |
+| [2026-10-29-bizsim-product-journey/](2026-10-29-bizsim-product-journey/README.md) · BizSim product journey：产品定义、输入准入与决策旅程 | 核心用户任务、输入准入、从新建到 FINAL 的旅程；结论落进 `bizsim-question-checkpoints` / `bizsim-candidate-pev` | 9 份 + `*.svg` | [product-journey](../issues/2026-10-29-bizsim-product-journey.md) | 2026-11-02 |
+| [2026-11-01-plugin-as-product/](2026-11-01-plugin-as-product/README.md) · Plugin as product：插件是产品，workspace 是它工作的用户项目 | 插件/profile/workspace/run bundle 的身份、启动解析、会话身份、安装面；驱动 workspace 程序六个 change | 6 份 | [plugin-as-product](../issues/2026-11-01-plugin-as-product.md) | 2026-11-02 |
+| [2026-11-01-workspace-as-product/](2026-11-01-workspace-as-product/README.md) · Workspace 即产品边界 | 独立 profile 启动后产物如何落在用户 workspace；目录、解析、绑定、归属与迁移 | 8 份 | [workspace-placement](../issues/2026-11-01-workspace-placement.md) 等三张 | 2026-11-02 |
 
 ## 维护
 

@@ -1,6 +1,23 @@
 # Issue: BizSim 产品定义与决策旅程 — 把三张卡统一成一个用户任务
 
-> 立卡: 2026-10-29 | 状态: 需要人 | 类型: Feature
+> 立卡: 2026-10-29 | 状态: 已结 | 类型: Feature
+
+> 收结（2026-11-02）：本卡拥有的交付**已全部归档**——`bizsim-question-checkpoints`、
+> `bizsim-candidate-pev`（`run-protocol`，D84/D85）、入口完整性 `case-entry-integrity`（D83），
+> 以及 workspace 程序的六个 change（placement/creation/lifecycle/session/entry/launch）。
+> 机器可核验的验收面全绿：`pnpm verify` 13 gates、`pnpm test` 817 pass，19 项 intake 矩阵由
+> `tests/contracts/cockpit-client.test.mjs` 的 `the entry form covers the preflight-affected intake
+> scenarios` 覆盖，首屏三行陈述与「缺项点名」由 `cockpit-first-screen` / `cockpit-client` 契约守住。
+>
+> **本卡唯一没有、也无法由 agent 完成的，是 L4 的真人面**：`docs/evaluation.md` 的
+> 「L4 walkthrough on the workspace entry (2026-11-01 baseline)」三步（选/确认项目目录 →
+> 新建评审 → 驱动到 FINAL/present/publish），需要管理者与两位业务同事在场。它不是实现工作，
+> 也不该由一张永久开着的卡承载。
+>
+> 因此本卡按 [evaluation contract](../../../docs/evaluation.md) 收结：**L4 真人面未采集**，
+> 已转成可观察触发 [T-023](../../triggers.md)（条件：真人可用；动作：按三步走查、回填下方
+> 验收记录、给 L4 面记日期）。`已结` 的含义是「本卡的交付与机器验收完成」，**不是 L4 通过**；
+> 代理走查从不替代真人。下方 2026-10-30 → 2026-11-01 的历史状态原样保留。
 
 > 状态（2026-10-30）：两个 change 均已归档，契约层（L0/L1/L3）完成。唯一未完成项是
 > `docs/evaluation.md` 的 L4 delivery face——真人走查，因此本卡置 `需要人`。
@@ -158,15 +175,18 @@ BizSim 应统一定位为：
 ## 下一步
 
 1. **变更集已闭合：剩余 0 个 change。** 本卡拥有的 `bizsim-question-checkpoints`、`bizsim-candidate-pev` 已归档；入口与交付面由 workspace 程序的六个 change 交付（三张子卡均已结）。`pnpm verify` 13 gates、`pnpm test` 794 pass、13/13 spec strict 全绿。**没有新的 OpenSpec change 要为本卡开启——剩下的是验收，不是实现。**
-2. **真人 L4（唯一未完成项）**：按 [docs/evaluation.md](../../docs/evaluation.md) 的「L4 walkthrough on the workspace entry」三步走——选/确认项目目录（取消必须零写入）→ 新建评审（D88 三行陈述仍在）→ 驱动到 FINAL/present/publish。30 秒三问、每步证据、operator 与 human 分开标注。
-3. **填下面的验收记录**，然后置 `已结` 并用 `pnpm backlog:move <id> --status 已结 --archive` 归档。
+2. **真人 L4（唯一未完成项，已转触发 [T-023](../../triggers.md)）**：条件满足时按 [docs/evaluation.md](../../../docs/evaluation.md) 的「L4 walkthrough on the workspace entry」三步走——选/确认项目目录（取消必须零写入）→ 新建评审（D88 三行陈述仍在）→ 驱动到 FINAL/present/publish。30 秒三问、每步证据、operator 与 human 分开标注。
+3. **不再开 change**：机器面已全绿；跑完走查后回填验收记录、给 L4 面记日期，并在 T-023 上写 resolved。
 4. 若走查暴露实现缺陷：**另开 bug 卡**（缺陷有独立泳道），不在本卡里顺手改代码；若暴露的是产品判断变化，先改 `docs/decisions.md` 再开 change。
 
-## 验收记录（真人走查后填写）
+## 验收记录（真人走查后填写；截至 2026-11-02 未采集）
+
+状态：**L4 真人面未采集**。本卡按交付收结，走查由触发 [T-023](../../triggers.md) 承接；
+下表保留原样，供执行人回填后再给 L4 面记日期。
 
 | 项 | 值 |
 |---|---|
-| 日期 | — |
+| 日期 | —（未采集） |
 | 参与者（三人姓名） | — |
 | 30 秒三问：评审什么 / 需要什么 / 交付什么与谁拍板 | — |
 | 入口三步：选目录成立 / 取消零写入 / D88 陈述在首屏 | — |
@@ -212,3 +232,4 @@ BizSim 应统一定位为：
 - change: `bizsim-candidate-pev` (archived 2026-10-30)
 - issue: `2026-11-01-workspace-placement` / `2026-11-01-workspace-session` / `2026-11-01-workspace-launch`（入口与交付面的载体；三张卡均已结）
 - change: `workspace-placement`、`workspace-creation`、`workspace-lifecycle`、`workspace-session`、`workspace-entry`、`workspace-launch`（2026-11-01 archived；本卡 L4 的新基线由这六个 change 交付）
+- change: none（收结 2026-11-02：本卡无剩余实现；L4 真人面未采集，改由评估契约 + 触发 T-023 跟踪）

@@ -17,7 +17,7 @@ intent: Replace the side-placed case root with a user-owned workspace whose runs
 2. **workspace 必须是 session 的不可变 `header.cwd`。** DSH 的 `workspace-write` 写根来自它（`sandbox.md`）；否则模型只能写 run bundle，碰不到用户项目里的其它文件，产品能力就只覆盖了半个 workspace。
 3. **run bundle 必须同时对模型「可注入」。** 指令链跟着*有效 working directory*走（`working-directory.md`），不跟 `header.cwd`。所以目标态是：`header.cwd = workspace`，**有效工作目录 = run bundle**，用公开服务在首个请求之前设置。
 4. **`<workspace>/runs/` 是产品在用户项目里唯一创建的东西。** 一个 workspace 可含多个 run bundle；run bundle 仍是可移动、可导出、可归档的单位；归属关系靠包含关系，不在 `state.json` 里加字段。
-5. **术语必须让位。** 现在三份文档把 `runs/` 叫 workspace（[docs/CONTEXT.md](../../../docs/CONTEXT.md)、[CONTEXT-MAP](../../../CONTEXT-MAP.md)、[10-architecture](../../../docs/design/10-architecture.md)）。这个用法和你说的 workspace 正面冲突，必须先改名，否则每个后来者都会写错。
+5. **术语必须让位。** 现在三份文档把 `runs/` 叫 workspace（[docs/CONTEXT.md](../../../../docs/CONTEXT.md)、[CONTEXT-MAP](../../../../CONTEXT-MAP.md)、[10-architecture](../../../../docs/design/10-architecture.md)）。这个用法和你说的 workspace 正面冲突，必须先改名，否则每个后来者都会写错。
 6. **这是 6 个 change、3 张 issue、1 个 protected 授权的量级。** 单 change 的硬上限（2 capability / 4 条 A+M / 6 block）决定了不能再压成 1–2 个；`N > 3` 的 smell 决定了不能再挂在一张卡上。
 
 ## 1. 现状
@@ -150,7 +150,7 @@ sessions.create({ workspaceId | cwd: <workspace>, agentPreset: 'lead' })
 
 ## 5. 数据卡（目标态）
 
-替代 [docs/design/80-case-data.md](../../../docs/design/80-case-data.md) 的「Case facts / Deployment facts」两张表。
+替代 [docs/design/80-case-data.md](../../../../docs/design/80-case-data.md) 的「Case facts / Deployment facts」两张表。
 
 | 事实 | 权威 | 位置 | scope | 谁写 | 删除 / 迁移 |
 |---|---|---|---|---|---|
