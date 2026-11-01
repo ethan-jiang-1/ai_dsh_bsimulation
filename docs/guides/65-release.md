@@ -117,9 +117,16 @@ pnpm export-dist
 
 `_dist/` is the only handoff directory. It contains the current tarball
 (ignored) and the generated `安装手册.md` (tracked; the only tracked file under
-`_dist/`). The manual pins three rows: version, tarball name, and DSH baseline.
-`pnpm verify` fails if any row drifts or if another `_dist/` file is tracked.
-The date row is informational and is not gated.
+`_dist/`). The manual pins four rows: version, tarball name, the tarball's
+SHA-256, and the DSH baseline. `pnpm verify` fails if any row drifts, if the
+digest does not describe the tarball beside it, or if another `_dist/` file is
+tracked. The date row is informational and is not gated.
+
+Every value a release can change is rendered from
+`checks/release/manual-facts.mjs`: the package name, version, tarball, engine
+range, baseline, digest, profile name, and port. Prose stays in the template;
+changing a fact is one edit, and `tests/checks/manual-facts.test.mjs` fails when
+the tracked manual stops repeating it.
 
 ## The artifact
 
@@ -130,7 +137,8 @@ pnpm --dir packages/bizsim-pack pack
 
 The `pack-artifact` gate runs `pnpm pack --dry-run --json` and rejects a missing
 client/cockpit/HITL, a run/runtime path, a nested tarball, a stale filename, or
-an untracked file under the declared surface. The expected set comes from
+an untracked file under the declared surface. The tarball also carries
+`CHANGELOG.md`: the upgrade notes a person reads before reinstalling. The expected set comes from
 `git ls-files`; a dirty working tree cannot produce the release artifact.
 `pack-install` / the clean-profile smoke installs the real tarball and then runs
 the standalone setup path:
@@ -145,16 +153,32 @@ composed BizSim rows. It does not need a model and does not bind a port. A real
 model turn is a separate controlled observation; it is not claimed by the
 keyless smoke.
 
-## If npm publication is approved later
+## Publishing (the artifact is ready; the publish is a human step)
 
-1. Remove `"private": true`.
-2. Add a `lib/` build (or explicitly publish source-mode with that limit in the
-   README); the official DSH norm is a built `main`/`exports`.
-3. Keep the same version, tag, and tarball contents.
-4. Add a release record naming the registry and the exact package version.
+The manifest is publish-clean: no `private`, an `author`, `keywords`, a
+user-facing `description`, an npm-style `bin` path, and `engines.dsh` stating a
+**floor** (`>=0.2.1-rc.2`) rather than a ceiling. A ceiling turns every DSH minor
+into "cannot install" for every user, and the plugin market evaluates exactly
+this range.
 
-Do not publish to npm as a side effect of this guide. The current decision is
-tarball-first.
+1. Publish the reviewed tarball: `npm publish _dist/<tarball>` (needs registry
+   credentials; nothing else in this repo does it).
+2. Generate the market index for that exact version:
+
+   ```sh
+   node checks/release/market-index.mjs --published-at <unix-seconds> --out market/index.json
+   ```
+
+   The generator copies `engines.dsh` unchanged and emits `name@version` as the
+   install target. Validate before hosting:
+   `tests/checks/market-index.test.mjs` runs the pinned host's own
+   `parseMarketIndex` over the generated document.
+3. Host the JSON as a static file and point DSH at it (Discover → index URL, or
+   `pluginMarket.setIndexes`). The index is metadata only; DSH installs
+   `name@version` from the registry.
+
+Keep the version, tag, and tarball identical across all three. `_dist/` stays the
+offline channel after publication; the registry becomes the main path.
 
 ## Tag rules
 

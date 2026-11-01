@@ -1,15 +1,15 @@
 {
   "name": "dsh-bizsim-pack",
   "version": "0.3.0",
-  "private": true,
   "type": "module",
-  "description": "DSH-native BizSim pack: Lean role presets, run-bundle scaffold, thin bsim CLI, and OpenSpec-governed simulation contracts.",
+  "description": "DSH-native business-plan simulation: a BP in, a governed what-if simulation, expert panel, and decision brief out.",
   "files": [
     "presets/**",
     "scaffold/**",
     "scripts/**",
     "src/**",
     "cordis.patch.yml",
+    "CHANGELOG.md",
     "LICENSE",
     "icon.svg",
     "locale/*.json"
@@ -75,13 +75,21 @@
   "homepage": "https://github.com/ethan-jiang-1/ai_dsh_bsimulation#readme",
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.2.1-rc.2 <0.3.0"
+    "dsh": ">=0.2.1-rc.2"
   },
   "publishConfig": {
     "access": "public"
   },
   "bin": {
-    "bsim": "./scripts/bsim/cli.mjs"
+    "bsim": "scripts/bsim/cli.mjs"
   },
-  "icon": "./icon.svg"
+  "icon": "./icon.svg",
+  "author": "BizSim on DSH contributors",
+  "keywords": [
+    "dsh-plugin",
+    "business-plan",
+    "simulation",
+    "decision-brief",
+    "agent-team"
+  ]
 }

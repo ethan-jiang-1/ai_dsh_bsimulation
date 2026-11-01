@@ -2,6 +2,24 @@
 
 > Read when: you install the pack, author a preset, or need its limits.
 
+**What it is.** A DSH plugin bundle for governed business-plan simulation: a BP
+goes in; a Basis, scenarios, a calculator pass, an expert panel, a decision
+brief, and a `present` receipt come out. It does not price, fund, hire, or
+decide for you, and it is Web-only — the Desktop `desktop` profile belongs to
+the Electron application.
+
+## Plugin card
+
+| Question | Answer |
+|---|---|
+| Is this a plugin or a dependency? | A **bundle**: `package.json` declares `dsh.bundle.patch`, so it contributes one configuration layer. Installing it inserts the `agent-team`, `tool-agent-team`, and `bizsim-hitl-answerer` host rows plus the `preset-lead`/`analyst`/`critic`/`panelist`/`validator` rows. |
+| Which profile? | Its own **`bizsim`** profile (the manual's dedicated flow), or any Web profile you already run. A shared profile gets no default preset, locale, or workspace row from this pack. |
+| Prerequisites | DSH `>=0.2.1-rc.2` (declared as `engines.dsh`), Node `^22.19.0 \|\| >=24.0.0`, pnpm available to DSH. |
+| How do I know it works? | `dsh --profile <p> --dump-config` contains the rows above; `bsim doctor --profile <p>` exits 0; the page shows the BizSim Lead preset. |
+| Where does configuration live? | Defaults that ship with the bundle live in `cordis.patch.yml`; user changes live in the profile's `cordis.patch.yml`; a dedicated setup adds Lead/Chinese/workspace-confinement rows. There is no second settings store. |
+| Upgrade and rollback? | Reinstall the newer artifact and restart the profile. DSH has no command-level rollback: rollback is reinstalling the older version; record the current version first. |
+| Uninstall removes what? | `bsim uninstall` takes back the rows setup wrote; `dsh plugin remove` removes the package and its layer. Runs, sessions, and your project files are never removed. |
+
 The only publish unit. It contains:
 
 - `cordis.patch.yml` — bundle rows: preset registry default, Agent Teams,
@@ -13,7 +31,7 @@ The only publish unit. It contains:
 - `src/` — host half (thin), pure libraries, and the prebuilt cockpit client;
 - `LICENSE` — MIT.
 
-## Install
+## Development install
 
 In this repo, always install through the isolated dev home:
 

@@ -225,7 +225,7 @@ test('hygiene gate finds links into local run data', () => {
   assert.deepEqual(localMarkdownLinks('docs/a.md', '[web](https://example.com/runs/x)'), []);
 });
 
-test('dist manual pins version, tarball name, and host baseline', () => {
+test('dist manual pins version, tarball name, digest, and host baseline', () => {
   const root = tempRoot();
   const manifest = { name: 'dsh-bizsim-pack', version: '0.1.0' };
   const manual = [
@@ -235,6 +235,7 @@ test('dist manual pins version, tarball name, and host baseline', () => {
     '|---|---|',
     '| 版本 | 0.1.0 |',
     '| 安装包 | `dsh-bizsim-pack-0.1.0.tgz`（与本手册同目录） |',
+    '| SHA-256 | `' + 'a'.repeat(64) + '` |',
     '| 验证基线 | DSH `dsh-v0.2.1-rc.2`（Node 22.19+） |',
     '',
   ].join('\n');
@@ -242,6 +243,8 @@ test('dist manual pins version, tarball name, and host baseline', () => {
   assert.deepEqual(distManualProblems({ manualPath: file, manifest, vendorTag: 'dsh-v0.2.1-rc.2' }), []);
   assert.match(distManualProblems({ manualPath: file, manifest: { ...manifest, version: '0.2.0' }, vendorTag: 'dsh-v0.2.1-rc.2' }).join('\n'), /版本 row/);
   assert.match(distManualProblems({ manualPath: file, manifest, vendorTag: 'dsh-v0.2.1-rc.3' }).join('\n'), /验证基线/);
+  const noDigest = manual.replace(/^\| SHA-256 .*\n/m, '');
+  assert.match(distManualProblems({ manualPath: write(root, '_dist/安装手册.md', noDigest), manifest, vendorTag: 'dsh-v0.2.1-rc.2' }).join('\n'), /SHA-256 row is missing/);
   assert.match(distManualProblems({ manualPath: path.join(root, 'nope.md'), manifest, vendorTag: 'x' }).join('\n'), /missing/);
 });
 

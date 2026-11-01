@@ -99,12 +99,12 @@ market 的 `title/description/icon` 由生成器从 **locale meta + manifest** �
 |---|---|---|
 | **D1 分发身份** | 发 npm（scoped 或裸名），market index 用 `name@version`；tarball 退为**离线/内网**通道 | `docs/guides/65` "If npm publication is approved later" |
 | **D2 市场** | 从 manifest + locale 生成 format-1 index，托管为静态 JSON；用户在 Discover 填 URL | `vendor/dsh/packages/boot/plugin-market/README.md` |
-| **D3 初始化** | 产品默认值全部进 **bundle patch**；`bsim setup` 只写 `setup.json`，不再碰用户补丁；"dedicated 默认值"改为显式 opt-in，绝不从"空补丁"推断所有权 | `openspec/specs/deployment/spec.md` |
+| **D3 初始化** | ~~产品默认值全部进 bundle patch~~ **已修正**：`docs/decisions.md` D65 明确 bundle 是礼貌访客，默认值搬进 bundle 会在共享 profile 上劫持用户默认值。真正的缺陷是 **dedicated 由"空补丁"推断**；修推断（显式 flag / 已记录 mode / 产品自有 profile 名），保留 D65 的归属，并给产品一条能收回自己写入的 `bsim uninstall` | `openspec/specs/deployment/spec.md`、D65、D91 |
 | **D4 卸载** | 产品**要么不写**用户补丁，要么提供 `bsim uninstall`（按 id 幂等移除自己写过的行 + 记录），并把 `bsim clean` 写进卸载节 | 同上 |
 | **D5 启动/CLI** | `bsim` 仍是薄 bootstrap，但安装文档给的调用必须**装完即可用**，不要求用户改 PATH | `vendor/dsh/apps/cli/README.md` |
 | **D6 文档** | 手册事实收敛成一个数据模块，模板只负责排版；加"手册 vs 实际行为"的对齐测试；README 改写成七问形 | `docs/guides/65`、`docs/guides/67` |
 
-D3 是关键的一步：它把"产品是产品、profile 是用户的"从一句设计原则变成**代码不做某些事**。做完 D3，D4 的大部分问题自动消失（不写就不用回收）。
+D3/D4 是关键的一步：它们把"产品是产品、profile 是用户的"从一句设计原则变成**代码在什么证据下才动手、动过之后能收回**（已由 D91 落地）。
 
 ## 6. 与既有研究/卡的关系
 

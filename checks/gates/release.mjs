@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { exists, git } from './lib.mjs';
@@ -62,6 +63,18 @@ export function distManualProblems({ manualPath, manifest, vendorTag }) {
   const tarball = /^\| 安装包 \| `([^`]+)`/m.exec(text)?.[1]?.trim();
   if (tarball !== expected) {
     problems.push(`manual 安装包 row says ${tarball ?? 'nothing'}, expected ${expected}`);
+  }
+  const digest = /^\| SHA-256 \| `([0-9a-f]{64})`/m.exec(text)?.[1]?.trim();
+  if (!digest) {
+    problems.push('manual SHA-256 row is missing; rerun pnpm export-dist');
+  } else {
+    const artifact = path.join(path.dirname(manualPath), expected);
+    if (exists(artifact)) {
+      const actual = crypto.createHash('sha256').update(fs.readFileSync(artifact)).digest('hex');
+      if (actual !== digest) {
+        problems.push(`manual SHA-256 row says ${digest}, ${path.basename(artifact)} hashes to ${actual}; rerun pnpm export-dist`);
+      }
+    }
   }
   const baseline = /^\| 验证基线 \| DSH `([^`|]+)`/m.exec(text)?.[1]?.trim();
   if (!baseline) problems.push('manual 验证基线 row is missing; rerun pnpm export-dist');

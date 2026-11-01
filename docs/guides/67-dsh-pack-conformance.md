@@ -35,7 +35,7 @@ Our pack therefore ships:
 | Entry form (`apply`, no mixed default) | load-time break | `src/index.js` exports `apply`; host row loads it |
 | Patch exists/parses; `dsh.bundle.patch` | install skip/reject | `checks/gates/pack.mjs` + `pnpm pack` |
 | Self-contained entry/client/patch | post-install break | `pack-artifact` + `pack-install` |
-| `engines.dsh` or DSH peers | install/activation reject | `engines.dsh` + pack gate |
+| `engines.dsh` or DSH peers | install/activation reject | `engines.dsh` (a floor, never a ceiling: the plugin market evaluates this exact range) + pack gate |
 | Declared `Config` validates | row skipped | no `Config` on the Host half; presets are static rows |
 | Display metadata | quality only | `icon.svg` + `locale/*.json` checked by pack gate |
 
@@ -116,8 +116,11 @@ These are documented product-shape choices, not accidental coupling:
    it records which project is the workspace. `bsim` is outside the Host service
    tree, so it cannot use `ctx.storageDomain`. `bsim doctor --data` names every
    path and `bsim clean` removes only this record.
-5. **Source-mode tarball.** All runtime files are runnable `.js`/`.mjs`; no
-   `lib/` build and no npm publish yet. If npm is approved, add a build first.
+5. **Source-mode tarball.** All runtime files are runnable `.js`/`.mjs`; there is
+   no `lib/` build, and the manifest stays publish-ready (no `private`, `author`,
+   `keywords`, npm-style `bin`, floor-only `engines.dsh`). Publishing is the
+   human step described in [65-release](65-release.md); the market index is
+   generated from the same manifest by `checks/release/market-index.mjs`.
 6. **Four DSH format adapters.** `bsim` runs outside the Host process, so the
    in-process services that would make these facts DSH-native are unreachable:
 
@@ -167,6 +170,8 @@ These are documented product-shape choices, not accidental coupling:
 | Bundle metadata/patch/icon/locale | `checks/gates/pack.mjs` + `tests/checks/framework.test.mjs` |
 | Tarball contents / tracked surface | `checks/release/artifact.mjs` + `tests/checks/release-artifact.test.mjs` + `tests/installation/artifact-clean.test.mjs` |
 | Clean install + standalone + uninstall + no pack writes | `checks/release/profile-smoke.mjs` + `tests/checks/install-gate.test.mjs` |
+| Market index is a valid format-1 document | `tests/checks/market-index.test.mjs` (pinned host `parseMarketIndex`) |
+| Generated manual repeats the release facts | `tests/checks/manual-facts.test.mjs` + `checks/gates/release.mjs` digest row |
 | Real activation (boot, port accepts, no activation error) | `checks/release/profile-smoke.mjs` (boot) + `tests/checks/install-gate.test.mjs` |
 | Preset layout / bundled skill root resolves (keyless) | `tests/contracts/presets.test.mjs` :: every preset bundledSkillDir resolves to a real skill root |
 | Pack identity / mismatch / moved run | `tests/lib/gates/agent-pack.test.mjs`, `tests/lib/case/portability.test.mjs` |
