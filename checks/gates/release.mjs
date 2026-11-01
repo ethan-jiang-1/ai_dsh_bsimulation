@@ -84,6 +84,33 @@ export function distManualProblems({ manualPath, manifest, vendorTag }) {
   return problems;
 }
 
+/**
+ * The repository-root market index, when it exists, describes exactly the pack
+ * in this commit: same name, same version, same engine range. An index entry is
+ * a promise that the version is installable, so it is generated at publish time
+ * and never hand-edited ahead of one.
+ */
+export function marketIndexProblems({ indexPath, manifest }) {
+  if (!exists(indexPath)) return [];
+  let doc;
+  try {
+    doc = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
+  } catch (error) {
+    return [`market-index.json is unreadable: ${error.message}`];
+  }
+  const problems = [];
+  if (doc.format !== 1) problems.push(`market-index.json format is ${JSON.stringify(doc.format)}, expected 1`);
+  const plugin = Array.isArray(doc.plugins) ? doc.plugins.find((item) => item?.name === manifest.name) : undefined;
+  if (!plugin) return [...problems, `market-index.json does not list ${manifest.name}`];
+  const version = (plugin.versions ?? []).find((item) => item?.version === manifest.version);
+  if (!version) {
+    problems.push(`market-index.json lists no version ${manifest.version}; regenerate it with the release`);
+  } else if (version.engines?.dsh !== manifest.engines?.dsh) {
+    problems.push(`market-index.json version ${manifest.version} says engines.dsh ${JSON.stringify(version.engines?.dsh)}, manifest says ${JSON.stringify(manifest.engines?.dsh)}`);
+  }
+  return problems;
+}
+
 export function checkRelease(root) {
   const errors = [];
   const warnings = [];
@@ -149,6 +176,7 @@ export function checkRelease(root) {
     catch { return null; }
   })();
   if (manifest) {
+    errors.push(...marketIndexProblems({ indexPath: path.join(root, 'market-index.json'), manifest }));
     errors.push(...distManualProblems({
       manualPath: path.join(root, '_dist', '安装手册.md'),
       manifest,

@@ -17,7 +17,25 @@ import { repoRoot } from '../gates/lib.mjs';
 const MARKET = {
   title: { en: 'BizSim DSH plugins', zh: 'BizSim DSH 插件' },
   description: { en: 'DSH-native business-plan simulation', zh: 'DSH 原生的商业计划推演' },
+  categories: {
+    business: { title: { en: 'Business planning', zh: '商业计划' } },
+  },
+  labels: {
+    'dsh-plugin': { title: { en: 'DSH plugin', zh: 'DSH 插件' } },
+    simulation: { title: { en: 'Simulation', zh: '推演' } },
+  },
+  sortKeys: {
+    published: { title: { en: 'Published', zh: '发布时间' }, order: 'desc' },
+  },
 };
+
+/** An inline icon reference, the form the index uses to avoid an extra request. */
+export function inlineIcon(file, type = 'image/svg+xml') {
+  if (!file || !fs.existsSync(file)) return undefined;
+  const bytes = fs.readFileSync(file);
+  if (bytes.length > 32 * 1024) return undefined;
+  return `data:${type};base64,${bytes.toString('base64')}`;
+}
 
 /** A web address for the source repository: no `git+`, no `.git` suffix. */
 function webRepository(url) {
@@ -38,7 +56,7 @@ function localized(primary, fallback) {
  * @param {number} input.publishedAt Unix seconds the version was published
  * @param {string} [input.registry] registry the version lives on, when not the default
  */
-export function buildMarketIndex({ manifest, locales = {}, publishedAt, registry }) {
+export function buildMarketIndex({ manifest, locales = {}, publishedAt, registry, icon }) {
   const engines = manifest?.engines?.dsh;
   if (typeof engines !== 'string' || engines.trim() === '') {
     throw new Error('the pack manifest declares no engines.dsh; a market version must declare one');
@@ -61,10 +79,16 @@ export function buildMarketIndex({ manifest, locales = {}, publishedAt, registry
     name: manifest.name,
     title: localized(title, zh.title),
     ...(description ? { description: localized(description, zh.description) } : {}),
+    ...(icon ? { icon } : {}),
     ...(manifest.homepage ? { homepage: manifest.homepage } : {}),
     ...(repository ? { repository } : {}),
     ...(author ? { author } : {}),
-    metadata: { keywords: manifest.keywords ?? [] },
+    metadata: {
+      category: 'business',
+      labels: ['dsh-plugin', 'simulation'],
+      keywords: manifest.keywords ?? [],
+      sortKeys: { published: publishedAt },
+    },
     'dist-tags': { latest: manifest.version },
     versions: [{
       version: manifest.version,
@@ -73,7 +97,13 @@ export function buildMarketIndex({ manifest, locales = {}, publishedAt, registry
       engines: { dsh: engines },
     }],
   };
-  return { format: 1, ...MARKET, plugins: [plugin] };
+  return {
+    format: 1,
+    title: MARKET.title,
+    description: MARKET.description,
+    metadata: { categories: MARKET.categories, labels: MARKET.labels, sortKeys: MARKET.sortKeys },
+    plugins: [plugin],
+  };
 }
 
 function readJson(file) {
@@ -91,6 +121,7 @@ function main(argv) {
   if (!Number.isInteger(publishedAt)) {
     throw new Error('usage: market-index.mjs --published-at <unix-seconds> [--out <file>] [--registry <url>]');
   }
+  const icon = inlineIcon(path.join(pack, 'icon.svg'));
   const locales = Object.fromEntries(['en', 'zh'].map((lang) => {
     const file = path.join(pack, 'locale', `${lang}.json`);
     return [lang, fs.existsSync(file) ? readJson(file) : {}];
@@ -100,8 +131,9 @@ function main(argv) {
     locales,
     publishedAt,
     registry: flag('--registry'),
+    icon,
   });
-  const out = flag('--out');
+  const out = flag('--out') ?? path.join(root, 'market-index.json');
   const text = `${JSON.stringify(index, null, 2)}\n`;
   if (out) {
     fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });

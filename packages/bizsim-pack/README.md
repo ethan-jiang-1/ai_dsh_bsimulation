@@ -73,36 +73,65 @@ The pack is source-mode: `exports["."]` points at `src/index.js`. DSH loads it
 directly. A `lib/` build and npm publication remain later decisions; the release
 artifact is the tarball.
 
-## Product install / standalone
+## Install (DSH-native, three commands)
 
-The pack is a normal DSH bundle. Install it through the in-app **Plugins** page
-(web and Desktop use the current profile): create the dedicated profile once,
-start it, then add the local tarball or an unpacked absolute path. The current
-release is a source-mode tarball; npm publication is not done yet.
+The pack is a normal DSH bundle: one profile, `dsh plugin add`, `dsh --profile`.
+Nothing else is required to open the product.
 
 ```sh
-dsh --profile bizsim --from-default-profile web --dump-config   # once
-dsh --profile bizsim --port 3132 --no-open
-# Plugins → Add plugin → /path/to/dsh-bizsim-pack-0.3.0.tgz
-export DSH_HOME=/path/to/bizsim-home
-export BSIM_WORKSPACE=~/projects/acme
-"$DSH_HOME/profiles/bizsim/node_modules/.bin/bsim" setup --profile bizsim --workspace ~/projects/acme
-# setup prints the resolved `bsim:` path; use that form, no PATH edit needed
-dsh --profile bizsim --port 3132 --no-open
+source dev/env.sh          # this repo only: pinned host + isolated DSH_HOME
+
+# 1) profile from the shipped web template
+pnpm dsh --profile bizsim --from-default-profile web
+
+# 2) install (registry once published; a local tarball works today)
+pnpm dsh plugin --profile bizsim add dsh-bizsim-pack@<version>            # registry
+pnpm dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-<version>.tgz  # local
+
+# 3) start
+pnpm dsh --profile bizsim --port 3132
 ```
 
-`bsim setup` does not reset an existing profile and does not install again when
-the pack is already in `dsh.profile.bundles`; it records the workspace in
-`$DSH_HOME/bizsim/setup.json`, adds the Lead/Chinese defaults for a dedicated
-profile, and writes the workspace-controller row. A profile is dedicated only for
-an explicit `--profile-mode dedicated`, a mode already recorded for it, or the
-product's own name `bizsim`; every other profile (a shipped `web` included) is
-shared, and shared setup leaves default preset, locale, and workspace controller
-alone. It records `workspaceConfined: false` and doctor warns unless
-`--confine-workspace` is passed. `bsim doctor`
-checks the home/profile/pack identity, roster, workspace, run set, and port.
-CLI automation is web-only (`dsh plugin --profile <p> add <spec>`); never
-`--profile desktop`. See [66-standalone](../../docs/guides/66-standalone.md).
+In this checkout, prefix every command with `source dev/env.sh` and `pnpm dsh`
+(the pinned host, an isolated home). An installed user runs the same three
+commands as `dsh --profile …`; the generated
+[manual](../../_dist/安装手册.md) shows that form.
+
+Open the printed `http://127.0.0.1:3132/?token=…`; the first screen asks for your
+project folder. That is the whole install. Restart the profile after step 2 —
+bundle membership changes apply at startup.
+
+### From the plugin market (Discover)
+
+DSH has no hosted market; a market is an **index source** you add once:
+
+1. Sidebar **Plugins** → enable **custom plugin market** (experimental bundle),
+   then reopen the page: a **Discover** tab appears.
+2. **Discover** → **Add index source** → paste this repository's
+   `market-index.json` raw URL (jsDelivr or `raw.githubusercontent.com`).
+3. Search `BizSim` → install; the index pins the version and the registry.
+
+The index is generated from this manifest at publish time
+(`pnpm market:index --published-at <unix>`); it lists only versions that exist in
+the registry, so it appears with the release that publishes them.
+
+### Optional: record the workspace once
+
+`bsim setup` is **not required to start**. It writes one per-profile record
+(`$DSH_HOME/bizsim/setup.json`) so later `bsim` commands and a fresh page resolve
+the same project without asking, and a dedicated profile (explicit
+`--profile-mode dedicated`, a recorded mode, or the profile name `bizsim`) also
+gets Lead/Chinese defaults and the workspace-document confinement:
+
+```sh
+"$DSH_HOME/profiles/bizsim/node_modules/.bin/bsim" setup --profile bizsim --workspace ~/projects/acme
+```
+
+Upgrade/uninstall: reinstall the newer artifact and restart; remove with
+`dsh plugin --profile bizsim remove dsh-bizsim-pack` (run `bsim uninstall` first
+to take back the rows setup wrote). Deleting the pack never deletes a run. See
+[66-standalone](../../docs/guides/66-standalone.md) for the standalone home and
+the data boundaries.
 
 ## Role roster
 

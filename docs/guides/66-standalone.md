@@ -37,10 +37,13 @@ node scripts/bsim/cli.mjs setup \
 ```
 
 `<version>` is the release version; the generated
-[`_dist/安装手册.md`](../../_dist/安装手册.md) carries the current one. Install the pack through the in-app **Plugins** page (local tarball or unpacked
-absolute path) or, for web automation, `dsh plugin --profile <p> add <spec>`.
-The pack is not published to npm yet, so the package-name form is not available;
-the local tarball/path is.
+[`_dist/安装手册.md`](../../_dist/安装手册.md) carries the current one. The
+whole install is the host's own three commands: create the profile from the
+shipped `web` template, `dsh plugin --profile <p> add <spec>`, then
+`dsh --profile <p>`. The spec is a registry name once published, a git address, or
+a local tarball path (also accepted by the in-app **Plugins** page). `bsim setup`
+below is optional: starting the product does not require it, and the first screen
+asks for the project folder when no record exists.
 
 `bsim setup`:
 

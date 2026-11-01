@@ -64,6 +64,8 @@ so a reader can load one capability block instead of scanning the whole table.
 | distribution | The pack manifest is publishable and its engine range is a floor | `tests/checks/manual-facts.test.mjs` :: the manual template hardcodes neither the profile name nor the port |
 | distribution | The generated manual names the artifact digest from one fact source | `tests/checks/manual-facts.test.mjs` :: the manual digest matches the packed tarball when that file is present |
 | distribution | A published version yields a valid market index | `tests/checks/market-index.test.mjs` :: a generated index validates against the pinned host and installs a version |
+| distribution | The install surface is the host's own | `tests/checks/install-surface.test.mjs` :: README opens its install section with the three host commands |
+| distribution | A repository market index matches the manifest or is absent | `tests/checks/market-index.test.mjs` :: a committed market-index.json matches the manifest when it exists |
 | expert-panel | Rubric precedes verdicts | `tests/lib/gates/artifact-gates.test.mjs` :: panel gate requires the brief to name Basis and scenario inputs |
 | expert-panel | Verdicts are independent and structured | `tests/lib/gates/artifact-gates.test.mjs` :: panel gate rejects content-free verdicts |
 | expert-panel | The chair preserves dissent | human: PANEL.md is prose; the H1 reviewer decides whether dissent survived, and the gate only requires the file. |

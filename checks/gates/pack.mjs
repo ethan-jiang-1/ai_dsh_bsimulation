@@ -41,6 +41,8 @@ export function checkPack(root) {
   for (const key of ['@deepseek-ai/dsh-agent-preset', '@deepseek-ai/dsh-tool-subagent', '@deepseek-ai/dsh-tool-present']) {
     if (!manifest?.peerDependencies?.[key]) errors.push(`peerDependencies missing ${key}`);
   }
+  // A common installer entry: npm and older resolvers read `main`, the host reads `exports`.
+  if (typeof manifest?.main !== 'string' || manifest.main.trim() === '') errors.push('manifest main missing');
   const presets = path.join(pack, 'presets');
   if (!exists(presets)) {
     errors.push('presets/ missing');

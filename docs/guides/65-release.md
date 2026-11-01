@@ -163,16 +163,20 @@ this range.
 
 1. Publish the reviewed tarball: `npm publish _dist/<tarball>` (needs registry
    credentials; nothing else in this repo does it).
-2. Generate the market index for that exact version:
+2. Generate the market index for that exact version and commit it with the
+   release:
 
    ```sh
-   node checks/release/market-index.mjs --published-at <unix-seconds> --out market/index.json
+   pnpm market:index --published-at <unix-seconds>   # writes ./market-index.json
    ```
 
-   The generator copies `engines.dsh` unchanged and emits `name@version` as the
-   install target. Validate before hosting:
-   `tests/checks/market-index.test.mjs` runs the pinned host's own
-   `parseMarketIndex` over the generated document.
+   The generator copies `engines.dsh` unchanged, emits `name@version` as the
+   install target, and carries the inline icon plus the declared
+   category/labels/sort keys. `tests/checks/market-index.test.mjs` runs the
+   pinned host's own `parseMarketIndex` over the generated document, and
+   `pnpm verify` refuses a committed index whose version or engine range no
+   longer matches the manifest (an absent file is accepted until the first
+   publish).
 3. Host the JSON as a static file and point DSH at it (Discover → index URL, or
    `pluginMarket.setIndexes`). The index is metadata only; DSH installs
    `name@version` from the registry.

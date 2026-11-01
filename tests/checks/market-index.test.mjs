@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT } from '../helpers/run.mjs';
-import { buildMarketIndex } from '../../checks/release/market-index.mjs';
+import { buildMarketIndex, inlineIcon } from '../../checks/release/market-index.mjs';
 
 const PACK = path.join(ROOT, 'packages/bizsim-pack');
 const manifest = JSON.parse(fs.readFileSync(path.join(PACK, 'package.json'), 'utf8'));
@@ -52,11 +52,34 @@ test('the listed version copies the manifest engine range and names npm as its s
   assert.equal(plugin.repository.url, manifest.repository.url.replace(/^git\+/, '').replace(/\.git$/, ''));
 });
 
+test('the index carries an inline icon and declared market metadata', () => {
+  const icon = inlineIcon(path.join(PACK, 'icon.svg'));
+  const index = buildMarketIndex({ manifest, locales, publishedAt: 1762000000, icon });
+  const plugin = index.plugins[0];
+  assert.match(plugin.icon, /^data:image\/svg\+xml;base64,/);
+  assert.equal(index.metadata.categories[plugin.metadata.category] !== undefined, true);
+  for (const label of plugin.metadata.labels) assert.ok(index.metadata.labels[label], `undeclared label ${label}`);
+  assert.equal(index.metadata.sortKeys.published !== undefined, true);
+  validateWithHost(index);
+});
+
 test('the index carries the localized title and description the market shows', () => {
   const index = buildMarketIndex({ manifest, locales, publishedAt: 1762000000 });
   assert.equal(index.plugins[0].title.en, locales.en.meta.title);
   assert.equal(index.plugins[0].title.zh, locales.zh.meta.title);
   assert.equal(index.plugins[0].description.zh, locales.zh.meta.description);
+});
+
+test('a committed market-index.json matches the manifest when it exists', () => {
+  const file = path.join(ROOT, 'market-index.json');
+  if (!fs.existsSync(file)) return;
+  const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+  validateWithHost(doc);
+  const plugin = doc.plugins.find((item) => item.name === manifest.name);
+  assert.ok(plugin, 'market-index.json does not list the pack');
+  const version = plugin.versions.find((item) => item.version === manifest.version);
+  assert.ok(version, `market-index.json lists no version ${manifest.version}`);
+  assert.equal(version.engines.dsh, manifest.engines.dsh);
 });
 
 test('a manifest without engines.dsh cannot be listed', () => {
