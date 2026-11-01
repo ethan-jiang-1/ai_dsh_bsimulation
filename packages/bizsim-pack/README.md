@@ -66,19 +66,22 @@ release is a source-mode tarball; npm publication is not done yet.
 dsh --profile bizsim --from-default-profile web --dump-config   # once
 dsh --profile bizsim --port 3132 --no-open
 # Plugins → Add plugin → /path/to/dsh-bizsim-pack-0.3.0.tgz
-bsim setup --profile bizsim --workspace ~/projects/acme         # records defaults
 export DSH_HOME=/path/to/bizsim-home
 export BSIM_WORKSPACE=~/projects/acme
-export PATH="$DSH_HOME/profiles/bizsim/node_modules/.bin:$PATH"
+"$DSH_HOME/profiles/bizsim/node_modules/.bin/bsim" setup --profile bizsim --workspace ~/projects/acme
+# setup prints the resolved `bsim:` path; use that form, no PATH edit needed
 dsh --profile bizsim --port 3132 --no-open
 ```
 
 `bsim setup` does not reset an existing profile and does not install again when
 the pack is already in `dsh.profile.bundles`; it records the workspace in
 `$DSH_HOME/bizsim/setup.json`, adds the Lead/Chinese defaults for a dedicated
-profile, and writes the workspace-controller row. Shared setup leaves default
-preset, locale, and workspace controller alone; it records `workspaceConfined:
-false` and doctor warns unless `--confine-workspace` is passed. `bsim doctor`
+profile, and writes the workspace-controller row. A profile is dedicated only for
+an explicit `--profile-mode dedicated`, a mode already recorded for it, or the
+product's own name `bizsim`; every other profile (a shipped `web` included) is
+shared, and shared setup leaves default preset, locale, and workspace controller
+alone. It records `workspaceConfined: false` and doctor warns unless
+`--confine-workspace` is passed. `bsim doctor`
 checks the home/profile/pack identity, roster, workspace, run set, and port.
 CLI automation is web-only (`dsh plugin --profile <p> add <spec>`); never
 `--profile desktop`. See [66-standalone](../../docs/guides/66-standalone.md).
@@ -102,7 +105,13 @@ required (see `docs/decisions.md` D3 and `_backlog/triggers.md` T-001).
 DSH_HOME=<profile-home> dsh plugin --profile <p> add file:<new-tarball>   # upgrade; profile copy wins
 bsim doctor --profile <p>
 DSH_HOME=<profile-home> dsh plugin --profile <p> remove dsh-bizsim-pack
+"$DSH_HOME/profiles/<p>/node_modules/.bin/bsim" uninstall --profile <p>   # before the remove
 ```
+
+`bsim uninstall` takes back only the rows setup wrote while their text is
+unchanged, names any row you edited, and deletes that profile's setup record; it
+touches no case, run, or session file. Run it before the package removal so the
+`bsim` it calls still exists.
 
 Removing the pack does not delete a case. A case records the pack identity;
 `bsim status` names a same-schema drift, and a write command asks for
@@ -111,12 +120,14 @@ A case whose schema the pack does not support stays fail-closed.
 `bsim migrate-case <old> <new>` copies a **supported** case forward under a new
 identity; it does not transform an unsupported schema. Install the recorded
 version if you do not want the new code to touch the case at all. To remove
-the deployment metadata without touching a case:
+the deployment record without touching a case:
 `bsim clean --home <home> --yes`.
 
 ## Known limits
 
 - Source-mode: no `lib/` build and no npm publish yet.
+- Web-only: the `desktop` profile belongs to the Electron application, so both
+  the install documentation and `bsim setup` refuse it.
 - No automatic case retention/prune; `history/` and `logs/` remain user-controlled.
 - Presets mount only in Web; headless bypasses role composition.
 - The run template carries `FINAL.template.md`; FINAL may be written from

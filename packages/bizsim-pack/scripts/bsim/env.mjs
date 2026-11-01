@@ -257,6 +257,32 @@ export function removeSetup(home, profile) {
   return { removed: [profile], file };
 }
 
+/** The profile's user patch file. */
+export function profilePatchFile(home, profile = DEFAULT_PROFILE) {
+  return path.join(profileDir(home, profile), 'cordis.patch.yml');
+}
+
+/** Read the profile patch as text; a missing file reads as empty. */
+export function readProfilePatch(home, profile = DEFAULT_PROFILE) {
+  const file = profilePatchFile(home, profile);
+  return { file, text: fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '' };
+}
+
+/** Replace the profile patch atomically, keeping its mode. */
+export function writeProfilePatch(file, text) {
+  const mode = fs.existsSync(file) ? fs.statSync(file).mode & 0o777 : 0o644;
+  const dir = path.dirname(file);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = path.join(dir, `.${path.basename(file)}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
+  try {
+    fs.writeFileSync(tmp, text, { encoding: 'utf8', mode });
+    fs.renameSync(tmp, file);
+    fs.chmodSync(file, mode);
+  } finally {
+    if (fs.existsSync(tmp)) fs.rmSync(tmp, { force: true });
+  }
+}
+
 export function profileManifest(home, profile = DEFAULT_PROFILE) {
   const file = path.join(profileDir(home, profile), 'package.json');
   if (!fs.existsSync(file)) return null;

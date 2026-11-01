@@ -394,3 +394,68 @@ test('setup --create makes a missing workspace and refuses without it', () => {
   assert.equal(created.status, 0, created.stderr);
   assert.equal(readRecord(home).workspace.path, fs.realpathSync(missing));
 });
+
+function webProfile(home, profile) {
+  const dir = path.join(home, 'profiles', profile);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({
+    name: `dsh-profile-${profile}`,
+    private: true,
+    dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'] } },
+  }, null, 2));
+  const patch = path.join(dir, 'cordis.patch.yml');
+  fs.writeFileSync(patch, '# Your patch layer for this dsh profile.\n[]\n');
+  return { dir, patch };
+}
+
+test('setup treats a shipped web profile as shared and leaves its patch alone', () => {
+  const { root, dsh } = temp();
+  const home = path.join(root, 'home');
+  const { patch } = webProfile(home, 'web');
+  const before = fs.readFileSync(patch, 'utf8');
+  const result = bsim(['setup', '--install', '--home', home, '--profile', 'web', '--dsh', dsh, '--json']);
+  assert.equal(result.status, 0, result.stderr);
+  const record = readRecord(home, 'web');
+  assert.equal(record.profileMode, 'shared');
+  assert.equal(record.workspaceConfined, false);
+  assert.equal(fs.readFileSync(patch, 'utf8'), before);
+});
+
+test('a custom profile name is shared unless it asks to be dedicated', () => {
+  const auto = temp();
+  const autoHome = path.join(auto.root, 'home');
+  const autoPatch = webProfile(autoHome, 'acme').patch;
+  const autoBefore = fs.readFileSync(autoPatch, 'utf8');
+  const autoRun = bsim(['setup', '--install', '--home', autoHome, '--profile', 'acme', '--dsh', auto.dsh, '--json']);
+  assert.equal(autoRun.status, 0, autoRun.stderr);
+  assert.equal(readRecord(autoHome, 'acme').profileMode, 'shared');
+  assert.equal(fs.readFileSync(autoPatch, 'utf8'), autoBefore);
+
+  const forced = temp();
+  const forcedHome = path.join(forced.root, 'home');
+  const forcedRun = bsim(['setup', '--install', '--home', forcedHome, '--profile', 'acme', '--profile-mode', 'dedicated', '--dsh', forced.dsh, '--json']);
+  assert.equal(forcedRun.status, 0, forcedRun.stderr);
+  assert.equal(readRecord(forcedHome, 'acme').profileMode, 'dedicated');
+});
+
+test('an explicit shared mode overrides the product profile name', () => {
+  const { root, dsh } = temp();
+  const home = path.join(root, 'home');
+  const { patch } = webProfile(home, 'bizsim');
+  const before = fs.readFileSync(patch, 'utf8');
+  const result = bsim(['setup', '--install', '--home', home, '--profile', 'bizsim', '--profile-mode', 'shared', '--dsh', dsh, '--json']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(readRecord(home, 'bizsim').profileMode, 'shared');
+  assert.equal(fs.readFileSync(patch, 'utf8'), before);
+});
+
+test('a recorded dedicated profile stays dedicated on a rerun', () => {
+  const { root, dsh } = temp();
+  const home = path.join(root, 'home');
+  const first = bsim(['setup', '--install', '--home', home, '--profile', 'probe', '--profile-mode', 'dedicated', '--dsh', dsh, '--json']);
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(readRecord(home, 'probe').profileMode, 'dedicated');
+  const second = bsim(['setup', '--install', '--home', home, '--profile', 'probe', '--dsh', dsh, '--json']);
+  assert.equal(second.status, 0, second.stderr);
+  assert.equal(readRecord(home, 'probe').profileMode, 'dedicated');
+});

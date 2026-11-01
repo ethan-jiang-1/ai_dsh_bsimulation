@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { bsim } from '../helpers/run.mjs';
+
+const HEADER = `# Your patch layer for this dsh profile, applied after every bundle layer:
+# a top-level YAML array of loader patch entries (id-targeted config
+# overrides, disables, and insert lists; \`!!js\` expressions allowed).`;
+
+function record(home, docs) {
+  return {
+    schema: 2,
+    profiles: {
+      bizsim: {
+        home,
+        profile: 'bizsim',
+        workspaceDocuments: docs,
+        binDir: path.join(home, 'profiles/bizsim/node_modules/.bin'),
+        installSpec: 'file:/tmp/pack.tgz',
+        port: 3132,
+        pack: { name: 'dsh-bizsim-pack', version: '0.3.0', digest: 'a'.repeat(64) },
+      },
+    },
+  };
+}
+
+function temp() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-uninstall-'));
+  const home = path.join(root, 'home');
+  const profile = path.join(home, 'profiles/bizsim');
+  const docs = path.join(home, 'workspace-documents');
+  fs.mkdirSync(profile, { recursive: true });
+  fs.writeFileSync(path.join(profile, 'package.json'), JSON.stringify({
+    name: 'dsh-profile-bizsim',
+    private: true,
+    dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', 'dsh-bizsim-pack'] } },
+  }, null, 2));
+  const rows = [
+    `- id: workspace-controller\n  name: '@deepseek-ai/dsh-api-workspace-controller'\n  config:\n    documentsDirectory: ${JSON.stringify(docs)}`,
+    `- id: agent-preset-registry\n  name: '@deepseek-ai/dsh-agent-preset-registry'\n  config:\n    default: lead`,
+    `- id: locale\n  name: '@deepseek-ai/dsh-client-locale'\n  config:\n    preference: zh`,
+  ];
+  fs.writeFileSync(path.join(profile, 'cordis.patch.yml'), `${HEADER}\n\n${rows.join('\n\n')}\n`);
+  fs.mkdirSync(path.join(home, 'bizsim'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'bizsim/setup.json'), `${JSON.stringify(record(home, docs), null, 2)}\n`);
+  return { root, home, profile, docs, patch: path.join(profile, 'cordis.patch.yml') };
+}
+
+function readPatch(file) {
+  return fs.readFileSync(file, 'utf8');
+}
+
+test('uninstall removes exactly the rows setup wrote and the setup record', () => {
+  const { home, profile, patch } = temp();
+  const result = bsim(['uninstall', '--home', home, '--profile', 'bizsim', '--json']);
+  assert.equal(result.status, 0, result.stderr);
+  const output = JSON.parse(result.stdout);
+  assert.deepEqual(output.rowsRemoved.sort(), ['agent-preset-registry', 'locale', 'workspace-controller']);
+  assert.deepEqual(output.rowsKept, []);
+  assert.equal(output.setupRecord, 'removed');
+  const after = readPatch(patch);
+  assert.match(after, /# Your patch layer for this dsh profile/);
+  assert.doesNotMatch(after, /id: workspace-controller|id: agent-preset-registry|id: locale/);
+  // The host refuses a comments-only overlay, so an emptied patch keeps `[]`.
+  assert.equal(after.trimEnd().endsWith('[]'), true);
+  assert.equal(fs.existsSync(path.join(home, 'bizsim/setup.json')), false);
+  assert.equal(fs.existsSync(profile), true);
+});
+
+test('uninstall keeps a row the user edited and names it', () => {
+  const { home, docs, patch } = temp();
+  const edited = path.join(docs, 'somewhere-else');
+  fs.writeFileSync(patch, readPatch(patch).replace(docs, edited));
+  const result = bsim(['uninstall', '--home', home, '--profile', 'bizsim', '--json']);
+  assert.equal(result.status, 0, result.stderr);
+  const output = JSON.parse(result.stdout);
+  assert.deepEqual(output.rowsRemoved.sort(), ['agent-preset-registry', 'locale']);
+  assert.deepEqual(output.rowsKept, ['workspace-controller']);
+  const after = readPatch(patch);
+  assert.match(after, /id: workspace-controller/);
+  assert.match(after, /somewhere-else/);
+});
+
+test('uninstall keeps user-owned rows and is idempotent', () => {
+  const { home, patch } = temp();
+  fs.writeFileSync(patch, `${readPatch(patch)}\n- id: tool-web\n  name: '@deepseek-ai/dsh-tool-web'\n`);
+  const first = bsim(['uninstall', '--home', home, '--profile', 'bizsim', '--json']);
+  assert.equal(first.status, 0, first.stderr);
+  const afterFirst = readPatch(patch);
+  assert.match(afterFirst, /id: tool-web/);
+  const second = bsim(['uninstall', '--home', home, '--profile', 'bizsim', '--json']);
+  assert.equal(second.status, 0, second.stderr);
+  assert.deepEqual(JSON.parse(second.stdout).rowsRemoved, []);
+  assert.equal(readPatch(patch), afterFirst);
+});
+
+test('uninstall leaves workspace runs and sessions alone', () => {
+  const { root, home } = temp();
+  const run = path.join(root, 'project/runs/case-kept');
+  fs.mkdirSync(run, { recursive: true });
+  fs.writeFileSync(path.join(run, 'state.json'), '{"kind":"kept"}\n');
+  const result = bsim(['uninstall', '--home', home, '--profile', 'bizsim', '--json']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(JSON.parse(result.stdout).pluginRemoveCommand, /dsh plugin --profile bizsim remove dsh-bizsim-pack/);
+  assert.equal(fs.readFileSync(path.join(run, 'state.json'), 'utf8'), '{"kind":"kept"}\n');
+});
+
+test('uninstall refuses the global home without --allow-global', () => {
+  const global = path.join(os.homedir(), '.dsh');
+  const result = bsim(['uninstall', '--home', global, '--profile', 'bizsim'], { DSH_HOME: '' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /global DSH home/);
+});

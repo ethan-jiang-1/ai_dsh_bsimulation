@@ -51,9 +51,12 @@ the local tarball/path is.
 4. creates or repairs a `web` profile if needed, installs the pack, and records
    `--workspace <dir>` when given; `--create` creates a missing project, while
    without it the project must already exist;
-5. detects a **dedicated** or **shared** profile (`--profile-mode` overrides);
-   dedicated mode (or `--confine-workspace`) adds the `workspace-controller`
-   row, and dedicated mode adds the Lead default and Chinese locale;
+5. decides the profile mode from evidence it owns: `--profile-mode` wins, then a
+   mode already recorded for that profile, then the product profile name
+   `bizsim`. Every other profile — including a freshly initialized shipped
+   `web` — is **shared** and receives no product row. Dedicated mode (or
+   `--confine-workspace`) adds the `workspace-controller` row, and dedicated mode
+   adds the Lead default and Chinese locale;
 6. writes the per-profile `<home>/bizsim/setup.json` record and prints the start
    command.
 
@@ -65,8 +68,8 @@ port, copy credentials, or write the pack.
 
 ```sh
 export DSH_HOME=/path/to/bizsim-home
-export PATH="$DSH_HOME/profiles/bizsim/node_modules/.bin:$PATH"
-bsim start --workspace /path/to/project --port 3132
+bsim="$DSH_HOME/profiles/bizsim/node_modules/.bin/bsim"   # the path setup prints
+"$bsim" start --workspace /path/to/project --port 3132
 bsim doctor --home "$DSH_HOME" --profile bizsim --workspace /path/to/project
 ```
 
@@ -81,6 +84,13 @@ workspace/run-set type and boundary, and port. It is read-only and exits non-zer
 on an error; a shared profile without confinement is a WARN. `bsim doctor
 --data` prints every deployment path with its owner and deletion command;
 `bsim clean --home <dir> [--profile <p>] --yes` removes only the setup record.
+
+`bsim uninstall --home <dir> --profile <p>` takes back what setup wrote into that
+profile: it removes the `workspace-controller`, `agent-preset-registry`, and
+`locale` rows only while their text still equals what setup wrote, leaves (and
+names) any row you edited, deletes that profile's setup record, and prints the
+`dsh plugin --profile <p> remove dsh-bizsim-pack` command. It is idempotent and
+touches no workspace, run, or session file.
 
 ## First run
 
@@ -131,9 +141,12 @@ unchanged unless `--move` is passed, and the copy records
   warning for reads and a fail-closed write; install the recorded pack or start
   a new run.
 - **Profile mode.** Dedicated setup adds Lead/Chinese and workspace
-  confinement. Shared setup intentionally leaves existing defaults and host
-  tools alone; choose the BizSim Lead preset explicitly and use
-  `--confine-workspace` if you want the home workspace rule.
+  confinement, and only the product's own profile name (`bizsim`) or an explicit
+  `--profile-mode dedicated` makes a profile dedicated. Shared setup
+  intentionally leaves existing defaults and host tools alone; choose the BizSim
+  Lead preset explicitly and use `--confine-workspace` if you want the home
+  workspace rule. A custom profile name that relied on the old empty-patch
+  inference needs one `--profile-mode dedicated` to keep its defaults.
 - **Registry publication.** The pack is not on npm yet; the Plugins page accepts
   a local tarball/absolute path, and the package-name form becomes available
   after publication.

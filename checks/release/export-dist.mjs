@@ -107,14 +107,17 @@ DSH 会先读 spec、再安装；装完启用，必要时重启 profile。当前
 
 ### 2.3 写部署记录与默认值
 
-pack 已经安装后，再运行配置命令（它只写记录与默认值，不重复安装）：
+pack 已经安装后，再运行配置命令（它只写记录与默认值，不重复安装）。
+命令会打印装好的 \`bsim\` 绝对路径，下面用它，不必改 \`PATH\`：
 
 \`\`\`sh
-bsim setup --profile bizsim --workspace ~/projects/acme
+"$DSH_HOME/profiles/bizsim/node_modules/.bin/bsim" setup --profile bizsim --workspace ~/projects/acme
 \`\`\`
 
 \`bsim setup\` 在 pack 已安装时只写 workspace 记录、workspace-controller、Lead
-默认和中文 locale；它不重置已有 profile，也不写 \`--profile desktop\`。
+默认和中文 locale，且只对**产品自己的** profile（\`bizsim\`）或显式
+\`--profile-mode dedicated\` 生效；其它 profile 一律按共享处理，不改它的补丁。
+它不重置已有 profile，也不写 \`--profile desktop\`。
 
 ### 2.4 CLI 自动化（仅 web/headless/sdk）
 
@@ -143,7 +146,7 @@ CLI 是面绑定的：可管理 web/headless/sdk 显式 profile，**不能** \`-
 ## 四、启动
 
 \`\`\`sh
-bsim start --workspace ~/projects/acme --port 3132
+"$DSH_HOME/profiles/bizsim/node_modules/.bin/bsim" start --workspace ~/projects/acme --port 3132
 # 等价于 dsh --profile bizsim --port 3132 --no-open，并带上 BSIM_WORKSPACE
 \`\`\`
 
@@ -191,9 +194,13 @@ bsim list --workspace ~/projects/acme
 # 升级：先停 profile，再装新 tarball，再启动
 dsh plugin --profile bizsim add /path/to/${tarballName}
 bsim doctor --profile bizsim --workspace ~/projects/acme
-# 卸载：profile 行消失，run 不动
+# 卸载：先收回产品写进 profile 的行与部署记录，再移除包；run 不动
+"$DSH_HOME/profiles/bizsim/node_modules/.bin/bsim" uninstall --profile bizsim
 dsh plugin --profile bizsim remove dsh-bizsim-pack
 \`\`\`
+
+\`bsim uninstall\` 只移除仍与 setup 写入值逐字一致的三行（\`workspace-controller\`、
+\`agent-preset-registry\`、\`locale\`），并删掉该 profile 的部署记录；你改过的行会留下并被点名。
 
 **0.2.x → ${manifest.version}**：session 身份改为“项目 workspace + bound run”；
 旧 cwd=run session 不再通过 trace gate，请在新 session 上继续。旧 case root /
@@ -204,7 +211,7 @@ dsh plugin --profile bizsim remove dsh-bizsim-pack
 
 | 现象 | 处理 |
 |---|---|
-| \`bsim: command not found\` | 把 \`$DSH_HOME/profiles/bizsim/node_modules/.bin\` 加进 PATH，或直接用 \`bsim setup\` 打印的路径 |
+| \`bsim: command not found\` | 用 \`bsim setup\` 打印的 \`bsim: '<绝对路径>'\`（即 \`$DSH_HOME/profiles/<profile>/node_modules/.bin/bsim\`），不必改 PATH |
 | 页面没有 BizSim Lead | 确认 profile 有 \`preset-lead\`；重启 Web 并硬刷新；preset 只在 Web 挂载 |
 | 首个页面不是我的项目 | DSH 首用会建一个 Documents 下的默认 workspace，它不是你的项目；用 BizSim 标签里的选择/打开 |
 | \`no workspace resolved\` | \`bsim start --workspace <dir>\`，或 \`BSIM_WORKSPACE=<dir>\`，或 \`bsim setup --workspace <dir>\` |
@@ -222,6 +229,7 @@ dsh plugin --profile bizsim remove dsh-bizsim-pack
 
 - 当前 pack 是 source-mode tarball，未发布 npm；Plugins 页可选本地 tarball/路径。
 - 只支持 Web preset 组合；headless/SDK 不走 preset/cockpit。
+- 只支持 Web 面：Desktop 的 \`desktop\` profile 由 Electron 独占，安装与 \`bsim setup\` 都不写它。
 - 本环境没有 built Web client，页面/真人证据未采集；不要把手冊当页面验收。
 - Agent Teams 是 one-of-two，依赖两个实验插件；\`bsim doctor\` 会点名冲突。
 

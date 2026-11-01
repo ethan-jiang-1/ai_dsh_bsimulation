@@ -181,7 +181,7 @@ test('a second profile does not inherit the first profile mode', () => {
   fs.mkdirSync(workspaceShared, { recursive: true });
   fs.mkdirSync(workspaceAcme, { recursive: true });
   assert.equal(setup(dsh, home, workspaceShared, ['--profile', 'shared']).status, 0);
-  assert.equal(setup(dsh, home, workspaceAcme, ['--profile', 'acme']).status, 0);
+  assert.equal(setup(dsh, home, workspaceAcme, ['--profile', 'acme', '--profile-mode', 'dedicated']).status, 0);
   const value = registry(home);
   assert.equal(value.profiles.shared.profileMode, 'shared');
   assert.equal(value.profiles.acme.profileMode, 'dedicated');

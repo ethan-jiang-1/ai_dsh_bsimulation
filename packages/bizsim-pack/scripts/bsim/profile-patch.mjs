@@ -105,6 +105,63 @@ export function hasPatchContent(patch) {
     .length > 0;
 }
 
+/** Split a block patch into its header lines and its top-level rows. */
+function splitRows(patch) {
+  const head = [];
+  const blocks = [];
+  let current = null;
+  for (const line of String(patch ?? '').split('\n')) {
+    if (indentation(line) === 0 && /^-\s+/.test(line)) {
+      current = { lines: [line] };
+      blocks.push(current);
+      continue;
+    }
+    if (current) current.lines.push(line);
+    else head.push(line);
+  }
+  return { head, blocks };
+}
+
+function joinRows(head, blocks) {
+  const header = head.join('\n').trimEnd();
+  const body = blocks.map((block) => block.lines.join('\n').trimEnd()).filter(Boolean).join('\n\n');
+  // An emptied patch must stay a top-level array: the host refuses a comments-only
+  // overlay with "must be a top-level YAML array of loader patch entries".
+  if (!body) return `${header ? `${header}\n` : ''}[]\n`;
+  return `${header ? `${header}\n\n` : ''}${body}\n`;
+}
+
+/**
+ * Remove the top-level rows `shouldRemove(id, blockText)` accepts and keep every
+ * other line as written. Returns the new text plus the ids removed and kept; the
+ * caller decides whether to write, so an unchanged patch never touches disk.
+ */
+export function removeRows(patch, shouldRemove) {
+  if (nonEmptyFlowArray(patch)) throw new Error('unsupported profile patch: root is a non-empty flow array; use block entries');
+  const { head, blocks } = splitRows(patch);
+  const remaining = [];
+  const removed = [];
+  const kept = [];
+  for (const block of blocks) {
+    const id = entryId(block.lines[0]);
+    if (id === null) {
+      remaining.push(block);
+      continue;
+    }
+    if (shouldRemove(id, block.lines.join('\n').trimEnd())) {
+      removed.push(id);
+      continue;
+    }
+    kept.push(id);
+    remaining.push(block);
+  }
+  return {
+    text: removed.length === 0 ? String(patch ?? '') : joinRows(head, remaining),
+    removed,
+    kept,
+  };
+}
+
 /** Append block entries, removing the template's lone `[]` root. */
 export function appendRows(patch, rows) {
   if (nonEmptyFlowArray(patch)) throw new Error('unsupported profile patch: root is a non-empty flow array; use block entries');

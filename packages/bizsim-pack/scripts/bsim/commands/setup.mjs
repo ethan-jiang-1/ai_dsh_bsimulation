@@ -3,7 +3,7 @@ import path from 'node:path';
 import { allowFlags, optionalText } from '../args.mjs';
 import { assertWorkspace } from '../workspace.mjs';
 import { packIdentity } from '../../../src/lib/pack-id.mjs';
-import { appendRows, findBlockRow, hasBlockRow, hasPatchContent } from '../profile-patch.mjs';
+import { appendRows, findBlockRow, hasBlockRow } from '../profile-patch.mjs';
 import {
   DEFAULT_PORT,
   DEFAULT_PROFILE,
@@ -15,9 +15,11 @@ import {
   isGlobalHome,
   profileDir,
   readJson,
+  readProfilePatch,
   readSetup,
   resolveHome,
   runDsh,
+  writeProfilePatch,
   writeSetup,
 } from '../env.mjs';
 
@@ -43,32 +45,6 @@ function ensureDirectory(dir, label, mode = 0o700) {
     fs.mkdirSync(dir, { recursive: true, mode });
     fs.chmodSync(dir, mode);
   }
-}
-
-function writeAtomic(file, text, mode) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
-  try {
-    fs.writeFileSync(tmp, text, { encoding: 'utf8', mode });
-    fs.renameSync(tmp, file);
-    fs.chmodSync(file, mode);
-  } finally {
-    if (fs.existsSync(tmp)) fs.rmSync(tmp, { force: true });
-  }
-}
-
-function patchFile(home, profile) {
-  return path.join(profileDir(home, profile), 'cordis.patch.yml');
-}
-
-function readPatch(home, profile) {
-  const file = patchFile(home, profile);
-  return { file, text: fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '' };
-}
-
-function writePatch(file, text) {
-  const mode = fs.existsSync(file) ? fs.statSync(file).mode & 0o777 : 0o644;
-  writeAtomic(file, text, mode);
 }
 
 function shellQuote(value) {
@@ -115,24 +91,20 @@ function ensureWebProfile(invocation, home, profile, env) {
   return { created: false, manifest };
 }
 
-function detectProfileMode({ requested, existingSetup, profile, manifest, patch }) {
+function detectProfileMode({ requested, existingSetup, profile, patch }) {
   if (requested !== 'auto') return requested;
   if (existingSetup?.profileMode === 'dedicated' || existingSetup?.profileMode === 'shared') {
     return existingSetup.profileMode;
   }
-  const bundles = profileBundles(manifest).filter((name) => ![
-    '@deepseek-ai/dsh-base',
-    '@deepseek-ai/dsh-web-app',
-    'dsh-bizsim-pack',
-  ].includes(name));
-  // A 0.1.2 setup record has no profileMode but owns the workspace row. Treat
-  // that profile as dedicated so rerunning setup can restore the defaults that
-  // moved out of the bundle in 0.1.3.
-  if (!existingSetup?.profileMode && existingSetup?.profile === profile
-    && bundles.length === 0 && hasBlockRow(patch, 'workspace-controller')) {
+  // A 0.1.2 setup record has no profileMode but owns the workspace row. Both
+  // facts are ours, so the profile is still the product's.
+  if (existingSetup?.profile === profile && hasBlockRow(patch, 'workspace-controller')) {
     return 'dedicated';
   }
-  return bundles.length === 0 && !hasPatchContent(patch) ? 'dedicated' : 'shared';
+  // The product's own profile name is evidence; an empty patch is not. A shipped
+  // `web` profile is empty after first use, and writing defaults there made the
+  // product guess an ownership it never had.
+  return profile === DEFAULT_PROFILE ? 'dedicated' : 'shared';
 }
 
 /**
@@ -142,7 +114,7 @@ function detectProfileMode({ requested, existingSetup, profile, manifest, patch 
  */
 function ensureWorkspaceDocuments(home, profile, mode, confineRequested) {
   const docs = path.join(home, 'workspace-documents');
-  const { file, text } = readPatch(home, profile);
+  const { file, text } = readProfilePatch(home, profile);
   const row = findBlockRow(text, 'workspace-controller');
   if (row.unsupported) throw new Error(`unsupported profile patch: ${row.unsupported}`);
 
@@ -175,7 +147,7 @@ function ensureWorkspaceDocuments(home, profile, mode, confineRequested) {
   name: '@deepseek-ai/dsh-api-workspace-controller'
   config:
     documentsDirectory: ${JSON.stringify(docs)}`);
-  writePatch(file, updated);
+  writeProfilePatch(file, updated);
 
   const verify = findBlockRow(updated, 'workspace-controller');
   if (verify.unsupported || !verify.found || verify.disabled
@@ -188,7 +160,7 @@ function ensureWorkspaceDocuments(home, profile, mode, confineRequested) {
 /** Dedicated profiles get BizSim's default preset and language; shared ones do not. */
 function ensureDedicatedDefaults(home, profile, mode) {
   if (mode !== 'dedicated') return;
-  const { file, text } = readPatch(home, profile);
+  const { file, text } = readProfilePatch(home, profile);
   const rows = [];
   if (!hasBlockRow(text, 'agent-preset-registry')) {
     rows.push(`- id: agent-preset-registry
@@ -203,7 +175,7 @@ function ensureDedicatedDefaults(home, profile, mode) {
     preference: zh`);
   }
   if (rows.length === 0) return;
-  writePatch(file, appendRows(text, rows.join('\n\n')));
+  writeProfilePatch(file, appendRows(text, rows.join('\n\n')));
 }
 
 export const setup = {
@@ -258,7 +230,7 @@ export const setup = {
       throw new Error('the profile also selects @deepseek-ai/dsh-experimental-agent-team-profile; remove one Agent Teams layer before setup');
     }
 
-    const patchBefore = readPatch(home, profile).text;
+    const patchBefore = readProfilePatch(home, profile).text;
     if (hasBlockRow(patchBefore, 'bizsim-hitl-answerer') && !bundles.includes('dsh-bizsim-pack')) {
       throw new Error('the profile already has a bizsim-hitl-answerer row; remove it or install into a clean profile');
     }
@@ -266,7 +238,6 @@ export const setup = {
       requested: requestedMode,
       existingSetup: existing,
       profile,
-      manifest,
       patch: patchBefore,
     });
     const workspace = ensureWorkspaceDocuments(home, profile, mode, flags['confine-workspace'] === true);
@@ -295,7 +266,7 @@ export const setup = {
       throw new Error('install finished but dsh-bizsim-pack is not in dsh.profile.bundles; rerun dsh plugin add');
     }
 
-    const verifiedRow = findBlockRow(readPatch(home, profile).text, 'workspace-controller');
+    const verifiedRow = findBlockRow(readProfilePatch(home, profile).text, 'workspace-controller');
     if (verifiedRow.unsupported) throw new Error(`unsupported profile patch after install: ${verifiedRow.unsupported}`);
     if (workspace.confined && (!verifiedRow.found || verifiedRow.disabled
       || path.resolve(expandHome(verifiedRow.documentsDirectory ?? '')) !== workspace.path)) {
@@ -338,6 +309,7 @@ export const setup = {
       `export DSH_HOME=${shellQuote(home)}`,
       ...(wsTarget ? [`export BSIM_WORKSPACE=${shellQuote(wsTarget)}`] : []),
       `export PATH=${shellQuote(binDir)}:$PATH`,
+      `bsim: ${shellQuote(path.join(binDir, 'bsim'))}`,
       record.dshCommand,
       ...(wsTarget ? [`bsim init --workspace ${shellQuote(wsTarget)} --bp <bp> --type quick_review`] : []),
       `bsim doctor --home ${shellQuote(home)} --profile ${shellQuote(profile)}`,
