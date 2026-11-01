@@ -21,17 +21,6 @@ export const init = {
   usage: 'bsim init --workspace <dir> [--slug <s>] --bp <path> --type <quick_review|stress_test|decision_review> [--question <text>]',
   run({ positional, flags }) {
     allowFlags(flags, ['workspace', 'slug', 'bp', 'type', 'question']);
-    if (positional[1] && flags.workspace === undefined) {
-      process.stderr.write('bsim: positional init is deprecated; pass --workspace <project dir> (0.3.0 removes the positional form)\n');
-      const legacy = initRun({
-        runDir: requireDir(positional[1]),
-        bpPath: requireText(flags, 'bp'),
-        runType: requireText(flags, 'type'),
-        question: optionalText(flags, 'question', 'TBD in H0.'),
-      });
-      process.stdout.write(`${JSON.stringify(statusOf(legacy), null, 2)}\n`);
-      return 0;
-    }
     if (flags.workspace === undefined || String(flags.workspace).trim() === '') {
       throw new Error('missing --workspace <project dir>');
     }
@@ -40,6 +29,14 @@ export const init = {
       packRoot: packRoot(),
       home: home === '' ? undefined : path.resolve(home),
     });
+    // Validate every input before the first write: a usage typo must not leave
+    // a run set (or a marker) in the user's project.
+    const bpPath = path.resolve(requireText(flags, 'bp'));
+    if (!fs.existsSync(bpPath) || !fs.statSync(bpPath).isFile()) throw new Error(`BP not found: ${bpPath}`);
+    const runType = requireText(flags, 'type');
+    if (!['quick_review', 'stress_test', 'decision_review'].includes(runType)) {
+      throw new Error(`invalid run type: ${runType}; expected quick_review|stress_test|decision_review`);
+    }
     const runs = path.join(workspace, 'runs');
     fs.mkdirSync(runs, { recursive: true, mode: 0o700 });
     const gitignore = path.join(runs, '.gitignore');
@@ -55,8 +52,8 @@ export const init = {
     if (fs.existsSync(runDir)) throw new Error(`case-${slug} already exists in ${runs}; choose another --slug`);
     const state = initRun({
       runDir,
-      bpPath: requireText(flags, 'bp'),
-      runType: requireText(flags, 'type'),
+      bpPath,
+      runType,
       question: optionalText(flags, 'question', 'TBD in H0.'),
     });
     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`);

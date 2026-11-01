@@ -335,10 +335,11 @@ test('the CLI rejects a missing value and an unknown flag', () => {
   assert.match(unknownFlag.stderr, /unknown flag/);
 
   const sibling = path.join(path.dirname(runDir), 'second');
-  const missingBp = bsim(['init', sibling, '--type', 'quick_review']);
+  fs.mkdirSync(sibling, { recursive: true });
+  const missingBp = bsim(['init', '--workspace', sibling, '--type', 'quick_review']);
   assert.equal(missingBp.status, 2);
   assert.match(missingBp.stderr, /missing --bp/);
-  assert.equal(fs.existsSync(sibling), false, 'a rejected init must not create the run');
+  assert.equal(fs.existsSync(path.join(sibling, 'runs')), false, 'a rejected init must not create the run set');
 
   const ledger = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8');
   assert.equal(/undefined/.test(ledger), false, 'a rejected decide must not write a row');

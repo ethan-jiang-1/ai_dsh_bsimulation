@@ -52,13 +52,13 @@ test('init refuses a workspace inside the DSH home', () => {
   assert.match(result.stderr, /inside the DSH home/);
 });
 
-test('the positional form still works but warns', () => {
+test('the positional form is removed', () => {
   const base = tmp();
   const run = path.join(base, 'case-legacy');
   const bp = path.join(base, 'bp.md');
   fs.writeFileSync(bp, '# bp\n');
   const result = bsim(['init', run, '--bp', bp, '--type', 'quick_review']);
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stderr, /deprecated/);
-  assert.ok(fs.existsSync(path.join(run, 'state.json')));
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /missing --workspace/);
+  assert.equal(fs.existsSync(path.join(run, 'state.json')), false);
 });

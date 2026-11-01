@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { BP } from '../helpers/paths.mjs';
 
 const CLI = path.join('packages', 'bizsim-pack', 'scripts', 'bsim', 'cli.mjs');
 function bsim(args, env = {}) {
@@ -31,10 +33,7 @@ function hashTree(dir) {
 }
 function makeRun(base, name = 'case-old') {
   const run = path.join(base, name);
-  const bp = path.join(base, 'bp.md');
-  fs.writeFileSync(bp, '# bp\n');
-  const init = bsim(['init', run, '--bp', bp, '--type', 'quick_review', '--question', 'q']);
-  assert.equal(init.status, 0, init.stderr);
+  initRun({ runDir: run, bpPath: BP, runType: 'quick_review', question: 'q' });
   return run;
 }
 
