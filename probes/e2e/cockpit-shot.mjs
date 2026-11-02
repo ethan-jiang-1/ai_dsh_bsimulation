@@ -323,6 +323,35 @@ try {
     console.log('submit:', result);
   }
 
+  // The Decision view is a *conversation* view (a main-area tab), not a right-pane
+  // tab. Reaching it is the only way to see what a session with no case shows.
+  if (view === 'decision') {
+    const opened = await evaluate(`(async () => {
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const isDecision = (el) => /^(决策|Decision)$/.test((el.textContent || '').trim());
+      let tabs = [...document.querySelectorAll('[role=tab], button, [role=button], a, li')].filter(isDecision);
+      if (tabs.length === 0) {
+        // Some builds hide the view switcher behind an overflow or a + menu.
+        const adders = [...document.querySelectorAll('button, [role=button], [aria-label]')]
+          .filter((el) => /添加|新增|更多|\\+|more/i.test((el.getAttribute('aria-label') || '') + (el.textContent || '')));
+        if (adders.length > 0) {
+          adders[adders.length - 1].click();
+          await sleep(1200);
+          tabs = [...document.querySelectorAll('[role=menuitem], [role=option], button, [role=button], a, li')].filter(isDecision);
+        }
+      }
+      if (tabs.length === 0) {
+        const seen = [...document.querySelectorAll('[role=tab], button, [role=button], a')]
+          .map((el) => (el.textContent || '').trim()).filter(Boolean).slice(0, 30);
+        return 'no-decision-tab:' + seen.join('|');
+      }
+      tabs[tabs.length - 1].click();
+      await sleep(3000);
+      return 'decision-open';
+    })()`);
+    console.log('decision view:', opened);
+  }
+
   // Optional deep link: open the case row, then its Process tab, so the scan
   // covers the page the acceptance item talks about rather than the case list.
   if (view === 'process') {

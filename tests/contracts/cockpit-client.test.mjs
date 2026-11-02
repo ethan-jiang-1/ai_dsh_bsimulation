@@ -476,3 +476,13 @@ test('every cockpit panel has the no-case branch wired', () => {
     assert.match(body, /brief\.noCase/, `${panel} has no no-case copy`);
   }
 });
+
+
+test('the store snapshot carries the classified failure', () => {
+  // The panels branch on view.failure.code; a snapshot that drops it silently
+  // turns every refusal into the error branch — which is exactly the bug.
+  const source = fs.readFileSync(BUNDLE, 'utf8');
+  const snapshot = source.match(/function snapshot\(current\) \{([\s\S]*?)\n    \}/)?.[1] ?? '';
+  assert.ok(snapshot.length > 0, 'projection store lost its snapshot()');
+  assert.match(snapshot, /failure:\s*current\.failure/, 'snapshot() drops the failure code');
+});

@@ -1,6 +1,6 @@
 # Bug: 决策/Brief/过程 tab 在还没案件的会话里显示 `projection HTTP 404`
 
-> 严重级别: P1 | 发现: 2026-11-02 | 状态: 已落修
+> 严重级别: P1 | 发现: 2026-11-02 | 状态: 已修
 > 修复: cockpit-empty-projection
 
 > 现象（用户原文）：「暂时读不到这个案件: projection HTTP 404 / 发现 Bug: 换到决策 tab，里头出现这么个东西」
@@ -29,12 +29,15 @@
 | 4 | 同文件 `projectionRoute` | `!run` → `404 { error: 'run bundle not found' }`。 |
 | 5 | `client.js:1315 / :1438 / :2044` | `!p` → 错误框，拼上 `view.error`，而它是 `load()` 抛出的 `'projection HTTP 404'`。 |
 
-拆开是两个独立缺陷：
+拆开是三个独立缺陷：
 
 - **甲（语义）**：宿主把"这个会话没有绑定案件"与"你给了一个不是 run 的路径"回成同一个 404，
   客户端无法区分空状态与失败。
 - **乙（呈现）**：客户端把 HTTP 状态码直接展示给终端用户。即使是真的故障，`projection HTTP 500`
   也不是给管理者看的话。
+- **丙（接线）**：第一版修复在 store 里记了 `failure`，但 `snapshot()` 只挑
+  `loading/data/error` 三个字段发给订阅者 —— code 被丢在中间。**页面上一看还是红框**，
+  这正是"只跑单测不够、必须看屏幕"的例子（见下方证据第二轮）。
 
 ## 复现
 
@@ -60,6 +63,21 @@ curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:3132/bizsim/projectio
 4. 三个 tab 的空状态与错误态各有 keyless 测试；页面证据：无案件会话切到决策 tab 出现空状态。
 5. `pnpm verify` / `pnpm test` 全绿。
 
+**实际证据（2026-11-02，本地 3132 真机 + headless Chrome CDP）：**
+
+| 轮次 | 页面文本 | 判定 |
+|---|---|---|
+| 修复前 | `暂时读不到这个案件: projection HTTP 404`，红色框 | 复现 |
+| 第一版修复后 | `暂时读不到这个案件，请稍后重试`，仍是红色框 | **未达标**：状态码没了，但空状态没生效（丙） |
+| 补 `snapshot()` 后 | `这个会话还没有打开案件` / `从 Cases 打开一个，或新建推演；这里会显示它的决策简报`，中性色 | 达标 |
+
+截图：`runtime/e2e/decision-empty-after2.png`（gitignored，本地证据）；探针
+`probes/e2e/cockpit-shot.mjs --view decision`。
+
 ## 修复关联
 
-- change: `cockpit-empty-projection` (2026-11-02, applied)
+- change: `cockpit-empty-projection` (2026-11-02, archived)
+- 追修：`snapshot()` 未携带 `failure`，在第一版修复后用页面复看发现；补字段 +
+  `tests/contracts/cockpit-client.test.mjs` 的 `the store snapshot carries the classified failure`
+  钉住它（同一 change 范围内的落地补丁，未另开 change —— 它不改变契约，只让契约真的生效）。
+- 探针：`probes/e2e/cockpit-shot.mjs` 增 `--view decision`，主区域视图 tab 才能被驱动到。

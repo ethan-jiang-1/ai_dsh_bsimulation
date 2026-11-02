@@ -626,12 +626,14 @@ window.__ModuleLoader__.load({
     var store = {};
     function entry(key) {
       if (!store[key]) {
-        store[key] = { data: null, error: null, loading: true, listeners: [], timer: null, started: false };
+        store[key] = { data: null, error: null, failure: null, loading: true, listeners: [], timer: null, started: false };
       }
       return store[key];
     }
     function snapshot(current) {
-      return { loading: current.loading, data: current.data, error: current.error };
+      // `failure` is the classified refusal; dropping it here is what let the
+      // panels fall back to the error branch for every non-200.
+      return { loading: current.loading, data: current.data, error: current.error, failure: current.failure };
     }
     function notify(current) {
       var next = snapshot(current);
