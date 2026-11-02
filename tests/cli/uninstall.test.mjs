@@ -41,6 +41,7 @@ function temp() {
     `- id: workspace-controller\n  name: '@deepseek-ai/dsh-api-workspace-controller'\n  config:\n    documentsDirectory: ${JSON.stringify(docs)}`,
     `- id: agent-preset-registry\n  name: '@deepseek-ai/dsh-agent-preset-registry'\n  config:\n    default: lead`,
     `- id: locale\n  name: '@deepseek-ai/dsh-client-locale'\n  config:\n    preference: zh`,
+    `- id: ui-trajectory\n  disabled: true`,
   ];
   fs.writeFileSync(path.join(profile, 'cordis.patch.yml'), `${HEADER}\n\n${rows.join('\n\n')}\n`);
   fs.mkdirSync(path.join(home, 'bizsim'), { recursive: true });
@@ -57,12 +58,12 @@ test('uninstall removes exactly the rows setup wrote and the setup record', () =
   const result = bsim(['uninstall', '--home', home, '--profile', 'bizsim', '--json']);
   assert.equal(result.status, 0, result.stderr);
   const output = JSON.parse(result.stdout);
-  assert.deepEqual(output.rowsRemoved.sort(), ['agent-preset-registry', 'locale', 'workspace-controller']);
+  assert.deepEqual(output.rowsRemoved.sort(), ['agent-preset-registry', 'locale', 'ui-trajectory', 'workspace-controller']);
   assert.deepEqual(output.rowsKept, []);
   assert.equal(output.setupRecord, 'removed');
   const after = readPatch(patch);
   assert.match(after, /# Your patch layer for this dsh profile/);
-  assert.doesNotMatch(after, /id: workspace-controller|id: agent-preset-registry|id: locale/);
+  assert.doesNotMatch(after, /id: workspace-controller|id: agent-preset-registry|id: locale|id: ui-trajectory/);
   // The host refuses a comments-only overlay, so an emptied patch keeps `[]`.
   assert.equal(after.trimEnd().endsWith('[]'), true);
   assert.equal(fs.existsSync(path.join(home, 'bizsim/setup.json')), false);
@@ -76,7 +77,7 @@ test('uninstall keeps a row the user edited and names it', () => {
   const result = bsim(['uninstall', '--home', home, '--profile', 'bizsim', '--json']);
   assert.equal(result.status, 0, result.stderr);
   const output = JSON.parse(result.stdout);
-  assert.deepEqual(output.rowsRemoved.sort(), ['agent-preset-registry', 'locale']);
+  assert.deepEqual(output.rowsRemoved.sort(), ['agent-preset-registry', 'locale', 'ui-trajectory']);
   assert.deepEqual(output.rowsKept, ['workspace-controller']);
   const after = readPatch(patch);
   assert.match(after, /id: workspace-controller/);

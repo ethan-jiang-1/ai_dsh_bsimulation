@@ -174,6 +174,12 @@ function ensureDedicatedDefaults(home, profile, mode) {
   config:
     preference: zh`);
   }
+  // The host's Trajectory tab is a debugging ledger; the product's own profile
+  // does not show it. Shared profiles keep the host default (D65).
+  if (!hasBlockRow(text, 'ui-trajectory')) {
+    rows.push(`- id: ui-trajectory
+  disabled: true`);
+  }
   if (rows.length === 0) return;
   writeProfilePatch(file, appendRows(text, rows.join('\n\n')));
 }

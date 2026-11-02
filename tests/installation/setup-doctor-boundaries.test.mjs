@@ -51,6 +51,8 @@ test('a dedicated setup writes one workspace row and the lead/zh defaults', () =
   assert.equal((patch.match(/id: workspace-controller/g) ?? []).length, 1);
   assert.match(patch, /default: lead/);
   assert.match(patch, /preference: zh/);
+  // The host's debugging ledger tab is off in the product's own profile.
+  assert.match(patch, /- id: ui-trajectory\n  disabled: true/);
   const doctor = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--workspace', workspaceOf(root), '--dsh', dsh, '--no-port']);
   assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
   assert.match(doctor.stdout, /PASS setup-home/);
@@ -77,6 +79,7 @@ test('a shared profile keeps its locale/default and records no confinement', () 
   assert.doesNotMatch(patch, /default: lead/);
   assert.doesNotMatch(patch, /preference: zh/);
   assert.doesNotMatch(patch, /id: workspace-controller/);
+  assert.doesNotMatch(patch, /id: ui-trajectory/);
   const doctor = bsim(['doctor', '--home', home, '--profile', 'shared', '--workspace', workspaceOf(root), '--dsh', dsh, '--no-port']);
   assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
   assert.match(doctor.stdout, /WARN workspace-documents/);

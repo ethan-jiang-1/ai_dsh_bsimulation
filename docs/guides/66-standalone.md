@@ -58,8 +58,10 @@ asks for the project folder when no record exists.
    mode already recorded for that profile, then the product profile name
    `bizsim`. Every other profile — including a freshly initialized shipped
    `web` — is **shared** and receives no product row. Dedicated mode (or
-   `--confine-workspace`) adds the `workspace-controller` row, and dedicated mode
-   adds the Lead default and Chinese locale;
+   `--confine-workspace`) adds the `workspace-controller` row; dedicated mode
+   adds the Lead default, the Chinese locale, and disables the host's
+   **Trajectory** tab (a debugging ledger the product does not show). A shared
+   profile keeps the host default, including that tab;
 6. writes the per-profile `<home>/bizsim/setup.json` record and prints the start
    command.
 

@@ -27,6 +27,8 @@ function productRows(home) {
   name: '@deepseek-ai/dsh-client-locale'
   config:
     preference: zh`],
+    ['ui-trajectory', `- id: ui-trajectory
+  disabled: true`],
   ]);
 }
 
