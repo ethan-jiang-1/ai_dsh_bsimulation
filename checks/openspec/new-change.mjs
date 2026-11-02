@@ -14,6 +14,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { repoRoot, resolveChange } from '../gates/lib.mjs';
 import { readCard } from '../backlog/card.mjs';
+import { linkCard } from '../backlog/move.mjs';
 
 const root = repoRoot();
 const [changeId, ...rest] = process.argv.slice(2);
@@ -61,15 +62,15 @@ if (issue && !card) {
   process.exit(2);
 }
 if (card) {
-  const isBug = card.header.severity !== null;
-  if (isBug) {
-    if (!['修就绪', '已落修'].includes(card.header.status)) {
-      console.error(`bug ${issue} is not ready (status ${card.header.status ?? 'missing'})`);
+  const status = card.header.status;
+  if (card.pool === 'bugs') {
+    if (!['修就绪', '已落修', '需要人'].includes(status)) {
+      console.error(`bug ${issue} is not ready (status ${status ?? 'missing'})`);
       process.exit(2);
     }
   } else {
-    if (card.header.status !== '已完备') {
-      console.error(`issue ${issue} is not 已完备 (status ${card.header.status ?? 'missing'})`);
+    if (!['待落地', '需要人'].includes(status)) {
+      console.error(`issue ${issue} is not 待落地 (status ${status ?? 'missing'})`);
       process.exit(2);
     }
     if (!card.map) {
@@ -94,8 +95,8 @@ for (const id of carried) {
     console.error(`carried card not found: ${id}`);
     process.exit(2);
   }
-  if (carriedCard.header.status !== '已完备') {
-    console.error(`carried card ${id} is not 已完备`);
+  if (!['待落地', '需要人'].includes(carriedCard.header.status)) {
+    console.error(`carried card ${id} is not 待落地 (status ${carriedCard.header.status ?? 'missing'})`);
     process.exit(2);
   }
   if (!carriedCard.map || carriedCard.map.count !== '0' || carriedCard.map.changes.length > 0) {
@@ -143,7 +144,12 @@ fs.writeFileSync(path.join(dir, 'design.md'), template('design.md'), 'utf8');
 fs.writeFileSync(path.join(dir, 'tasks.md'), template('tasks.md'), 'utf8');
 if (has('--no-spec')) fs.appendFileSync(path.join(dir, '.openspec.yaml'), 'skip_specs: true\n');
 
+if (issue) {
+  linkCard(root, { id: issue, change: changeId });
+  for (const id of carried) linkCard(root, { id, change: changeId });
+}
+
 console.log(`created ${path.relative(root, dir)}`);
 console.log(has('--no-spec')
-  ? 'next: fill proposal/design/tasks; archive with --skip-specs'
+  ? 'next: fill proposal/design/tasks; downstream lifecycle: openspec/AGENTS.md; archive with --skip-specs'
   : `next: add specs/<capability>/spec.md, then node checks/verify/verify.mjs`);

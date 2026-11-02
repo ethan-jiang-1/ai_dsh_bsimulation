@@ -1,0 +1,124 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { readCard, reviewErrors } from '../../checks/backlog/card.mjs';
+import { parseFrontmatter, setFrontmatter } from '../../checks/backlog/frontmatter.mjs';
+
+function tempRoot() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-backlog-card-'));
+}
+
+function write(root, rel, text) {
+  const file = path.join(root, rel);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text, 'utf8');
+  return file;
+}
+
+function change(root, id, { klass = 'contract', skip = false, delta = true } = {}) {
+  const dir = path.join(root, 'openspec/changes', id);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, '.openspec.yaml'), `schema: bizsim\n${skip ? 'skip_specs: true\n' : ''}`, 'utf8');
+  fs.writeFileSync(path.join(dir, 'proposal.md'), `# Proposal\n\n## Routing\n\n- class: ${klass}\n`, 'utf8');
+  if (delta) write(root, `openspec/changes/${id}/specs/run-protocol/spec.md`, '## ADDED Requirements\n\n### Requirement: x\n\nText.\n');
+}
+
+function issueCard(changes = ['change-a']) {
+  return {
+    pool: 'issues',
+    fm: { status: '已结', opened: '2026-10-22', type: 'Task' },
+    map: { changes, carriedBy: null },
+    header: { status: '已结' },
+  };
+}
+
+test('frontmatter parsing ignores blank lines and reports malformed keys', () => {
+  const parsed = parseFrontmatter(`---
+status: 待落地
+opened: 2026-10-22
+
+type: Task
+not a key
+---
+# body
+`);
+  assert.equal(parsed.data.status, '待落地');
+  assert.equal(parsed.data.type, 'Task');
+  assert.match(parsed.errors.join('; '), /not key: value/);
+});
+
+test('the writer preserves unknown keys and order and can remove a key', () => {
+  const text = `---
+status: 推敲中
+opened: 2026-10-22
+custom: keep me
+---
+
+# Card
+`;
+  const updated = setFrontmatter(text, { status: '待落地', review: 'agent' }, ['opened']);
+  assert.match(updated, /^status: 待落地$/m);
+  assert.match(updated, /^custom: keep me$/m);
+  assert.match(updated, /^review: agent$/m);
+  assert.doesNotMatch(updated, /^opened:/m);
+  assert.match(updated, /# Card/);
+});
+
+test('a legacy header is read but is not frontmatter', () => {
+  const root = tempRoot();
+  write(root, '_backlog/issues/legacy.md', `# Issue: legacy
+
+> 立卡: 2026-10-20 | 状态: 推敲中 | 类型: Task
+
+## 问题与期望结果
+
+x
+`);
+  const card = readCard(root, 'legacy');
+  assert.equal(card.hasFrontmatter, false);
+  assert.equal(card.header.status, '推敲中');
+  assert.equal(card.header.type, 'Task');
+});
+
+test('a contract change with a delta requires agent|user, not a skip', () => {
+  const root = tempRoot();
+  change(root, 'change-a');
+  const card = issueCard();
+  assert.deepEqual(reviewErrors(root, card, {
+    review: 'agent', reviewed: '2026-10-22', reviewer: 'agent', review_note: 'checked',
+  }), []);
+  assert.match(reviewErrors(root, card, {
+    review: 'skipped', reviewed: '2026-10-22', review_note: 'docs only',
+  }).join('; '), /contract change requires review: agent\|user/);
+});
+
+test('a protected change requires a human reviewer', () => {
+  const root = tempRoot();
+  change(root, 'change-a', { klass: 'protected' });
+  const card = issueCard();
+  assert.match(reviewErrors(root, card, {
+    review: 'agent', reviewed: '2026-10-22', reviewer: 'agent', review_note: 'x',
+  }).join('; '), /protected change requires review: user/);
+  assert.deepEqual(reviewErrors(root, card, {
+    review: 'user', reviewed: '2026-10-22', reviewer: 'human:bowhead', review_note: 'approved',
+  }), []);
+});
+
+test('skip_specs and 0-change cards may skip with a reason', () => {
+  const root = tempRoot();
+  change(root, 'change-a', { skip: true, delta: false });
+  const card = issueCard();
+  assert.deepEqual(reviewErrors(root, card, {
+    review: 'skipped', reviewed: '2026-10-22', review_note: 'docs/tooling only',
+  }), []);
+
+  const zero = { pool: 'issues', fm: { status: '已结' }, map: { changes: [], carriedBy: null }, header: { status: '已结' } };
+  assert.deepEqual(reviewErrors(root, zero, {
+    review: 'skipped', reviewed: '2026-10-22', review_note: 'direct edit',
+  }), []);
+  assert.match(reviewErrors(root, zero, {
+    review: 'skipped', reviewed: '2026-10-22',
+  }).join('; '), /needs review_note/);
+});

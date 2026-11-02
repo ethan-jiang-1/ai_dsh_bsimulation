@@ -1,3 +1,13 @@
+---
+status: 已结
+opened: 2026-11-02
+type: Feature
+review: agent
+reviewed: 2026-11-02
+reviewer: agent
+review_note: migration review of the three archived distribution changes and the card's recorded verify/test evidence; no fresh page or model run
+---
+
 # Issue: 按 FAQ 26 把「插件发行」收敛成一份完整可控的 DSH 发行版
 
 > 立卡: 2026-11-02 | 状态: 已结 | 类型: Feature

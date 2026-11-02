@@ -154,14 +154,30 @@ function makeChange(root, name, { proposalText = proposal(), tasks = TASKS, desi
   return dir;
 }
 
-function makeCard(root, name, { graduated = false, status = '已完备', changeCount = '1', changes = '`change-1`', body = '' } = {}) {
-  write(root, `_backlog/issues/${name}.md`, `# Issue: ${name}
+function makeCard(root, name, { status = '待落地', changeCount = '1', changes = '`change-1`', body = '', type = 'Task', review = null, archived = false } = {}) {
+  const reviewFields = review
+    ? `review: ${review}\nreviewed: 2026-10-22\nreviewer: agent\nreview_note: reviewed\n`
+    : '';
+  const dir = archived ? '_backlog/_archive/issues' : '_backlog/issues';
+  return write(root, `${dir}/${name}.md`, `---
+status: ${status}
+opened: 2026-10-22
+type: ${type}
+${reviewFields}---
 
-> 立卡: 2026-10-22 | 状态: ${status} | 类型: Task | 毕业门: ${graduated ? '已过' : '未过'} | 可关闭: 否
+# Issue: ${name}
 
 ## 问题与期望结果
 
 Something.
+
+## 方案与取舍
+
+One option lost: complexity.
+
+## 验收标准
+
+- Something observable.
 
 ## Change map
 
@@ -170,10 +186,6 @@ Something.
 - why_this_many: one
 - not_split_because: one
 - landing_order: 1/1
-
-## 验收标准
-
-- Something observable.
 
 ${body}`);
 }
@@ -229,71 +241,116 @@ test('tasks without a Delivery Record are reported', () => {
 
 test('a live issue card without a Change map is reported', () => {
   const root = tempRoot();
-  const file = write(root, '_backlog/issues/bare.md', '# Issue: bare\n\n> 立卡: 2026-10-22 | 状态: 已完备 | 类型: Task | 毕业门: 未过\n\n## 验收标准\n\n- x\n');
+  const file = write(root, '_backlog/issues/bare.md', `---
+status: 待落地
+opened: 2026-10-22
+type: Task
+---
+
+# Issue: bare
+
+## 问题与期望结果
+
+x
+
+## 方案与取舍
+
+y
+
+## 验收标准
+
+z
+`);
   assert.match(checkCardShape(root, file).join('; '), /Change map/);
 });
 
-test('a graduated card must name an existing change', () => {
+test('a closed card must be archived, name an archived change, and carry a landing line', () => {
   const root = tempRoot();
-  makeCard(root, 'card-1', { graduated: true, changes: '`missing-change`' });
-  const file = path.join(root, '_backlog/issues/card-1.md');
-  assert.match(checkCardShape(root, file).join('; '), /missing change: missing-change/);
+  const live = makeCard(root, 'closed-card', { status: '已结', review: 'agent' });
+  assert.match(checkCardShape(root, live).join('; '), /must be archived/);
 
-  makeChange(root, 'change-1');
-  makeCard(root, 'card-1', { graduated: true, changes: '`change-1`' });
-  assert.deepEqual(checkCardShape(root, file), []);
+  const archived = makeCard(root, 'closed-card', { status: '已结', review: 'agent', archived: true });
+  assert.match(checkCardShape(root, archived).join('; '), /named change not found: change-1/);
+
+  fs.mkdirSync(path.join(root, 'openspec/changes/archive/2026-10-22-change-1'), { recursive: true });
+  const withLanding = makeCard(root, 'closed-card', {
+    status: '已结',
+    review: 'agent',
+    archived: true,
+    body: '\n## 落地关联\n\n- change: `change-1` (archived 2026-10-22)\n',
+  });
+  assert.deepEqual(checkCardShape(root, withLanding), []);
 });
 
-test('a graduated card cannot claim zero changes and name one', () => {
+test('a closed card cannot claim zero changes and name one', () => {
   const root = tempRoot();
-  makeChange(root, 'change-1');
-  makeCard(root, 'card-1', { graduated: true, changeCount: '0', changes: '`change-1`' });
-  const file = path.join(root, '_backlog/issues/card-1.md');
+  fs.mkdirSync(path.join(root, 'openspec/changes/archive/2026-10-22-change-1'), { recursive: true });
+  const file = makeCard(root, 'card-1', {
+    status: '已结',
+    review: 'agent',
+    archived: true,
+    changeCount: '0',
+    body: '\n## 落地关联\n\n- change: `change-1` (archived 2026-10-22)\n',
+  });
   assert.match(checkCardShape(root, file).join('; '), /change_count: 0 but names changes/);
-});
-
-test('a graduated card resolves a dated archived change', () => {
-  const root = tempRoot();
-  makeChange(root, 'change-1');
-  const archived = path.join(root, 'openspec/changes/archive/2026-10-22-change-1');
-  fs.mkdirSync(path.dirname(archived), { recursive: true });
-  fs.renameSync(path.join(root, 'openspec/changes/change-1'), archived);
-  makeCard(root, 'card-1', { graduated: true, changes: '`change-1`' });
-  const file = path.join(root, '_backlog/issues/card-1.md');
-  assert.deepEqual(checkCardShape(root, file), []);
 });
 
 test('a bug card without repro or fix criteria is reported', () => {
   const root = tempRoot();
-  const file = write(root, '_backlog/bugs/b.md', '# BUG: x\n\n> 严重级别: P1 | 发现: 2026-10-22 | 状态: 调查中\n\n## 症状\n\nNothing.\n');
+  const file = write(root, '_backlog/bugs/b.md', `---
+status: 调查中
+opened: 2026-10-22
+severity: P1
+fix: none
+---
+
+# BUG: x
+
+## 症状
+
+Nothing.
+`);
   const errors = checkCardShape(root, file).join('; ');
   assert.match(errors, /missing 复现/);
   assert.match(errors, /missing 修好判据/);
+  assert.match(errors, /missing 根因/);
 });
 
 test('an unknown issue status is reported', () => {
   const root = tempRoot();
-  const file = write(root, '_backlog/issues/bad-status.md', `# Issue: bad
+  const file = write(root, '_backlog/issues/bad-status.md', `---
+status: 随便
+opened: 2026-10-22
+type: Task
+---
 
-> 立卡: 2026-10-22 | 状态: 随便 | 类型: Task | 毕业门: 未过 | 可关闭: 否
+# Issue: bad
 
-## Change map
+## 问题与期望结果
 
-- change_count: 0
-- changes: none
+x
+
+## 方案与取舍
+
+y
 
 ## 验收标准
 
-- x
+z
 `);
   assert.match(checkCardShape(root, file).join('; '), /status "随便" is not one of/);
 });
 
 test('an unknown bug status and a missing root cause are reported', () => {
   const root = tempRoot();
-  const file = write(root, '_backlog/bugs/bad.md', `# BUG: x
+  const file = write(root, '_backlog/bugs/bad.md', `---
+status: 待看
+opened: 2026-10-22
+severity: P1
+fix: none
+---
 
-> 严重级别: P1 | 发现: 2026-10-22 | 状态: 待看
+# BUG: x
 
 ## 症状
 
@@ -314,7 +371,7 @@ F.
 
 test('source_issue resolves inside the typed archive', () => {
   const root = tempRoot();
-  write(root, '_backlog/_archive/bugs/card-2.md', '# BUG: x\n\n> 严重级别: P1 | 发现: 2026-10-22 | 状态: 修就绪\n\n## 症状\n\nS.\n\n## 根因\n\nR.\n\n## 复现\n\nR.\n\n## 修好判据\n\nF.\n');
+  write(root, '_backlog/_archive/bugs/card-2.md', '# BUG: x\n\n> 严重级别: P1 | 发现: 2026-10-22 | 状态: 修就绪\n\n## 症状\n\nS.\n\n## 根因\n\nR.\n\n## 复现\n\nR.\n\n## 修好判据\n\nF.\n\n## 修复关联\n\nE.\n');
   const dir = makeChange(root, 'change-2', { proposalText: proposal({ sourceIssue: '`card-2`' }) });
   assert.deepEqual(checkChangeShape(root, dir), []);
 });
@@ -483,39 +540,42 @@ test('a triggered policy path must resolve', () => {
   assert.match(checkChangeShape(root, dir).join('; '), /triggered policy does not resolve/);
 });
 
-test('change_count must equal the number of named changes', () => {
-  const root = tempRoot();
-  const file = write(root, '_backlog/issues/card-count.md', `# Issue: card-count
+function cardWithMap(root, id, {
+  status = '待落地',
+  count = '1',
+  changes = '`change-1`',
+  carriedBy = null,
+  why = 'one seam',
+  notSplit = 'one landing',
+  order = '1/1',
+  acceptance = '- Something observable.',
+  landing = '',
+  review = null,
+  archived = false,
+} = {}) {
+  const reviewFields = review
+    ? `review: ${review}\nreviewed: 2026-10-22\nreviewer: agent\nreview_note: reviewed\n`
+    : '';
+  const dir = archived ? '_backlog/_archive/issues' : '_backlog/issues';
+  return write(root, `${dir}/${id}.md`, `---
+status: ${status}
+opened: 2026-10-22
+type: Task
+${reviewFields}---
 
-> 立卡: 2026-10-22 | 状态: 推敲中 | 类型: Task | 毕业门: 未过 | 可关闭: 否
-
-## 问题与期望结果
-
-x
-
-## Change map
-
-- change_count: 1
-- changes: \`a\`, \`b\`
-- why_this_many: x
-- not_split_because: y
-- landing_order: 1/1
-
-## 验收标准
-
-- x
-`);
-  assert.match(checkCardShape(root, file).join('; '), /change_count is 1 but names 2/);
-});
-
-function cardWithMap(root, id, { status = '已完备', count = '1', changes = '`change-1`', carriedBy = null, why = 'one seam', notSplit = 'one landing', order = '1/1', acceptance = '- Something observable.', landing = '' } = {}) {
-  return write(root, `_backlog/issues/${id}.md`, `# Issue: ${id}
-
-> 立卡: 2026-10-22 | 状态: ${status} | 类型: Task
+# Issue: ${id}
 
 ## 问题与期望结果
 
 Something.
+
+## 方案与取舍
+
+One option lost.
+
+## 验收标准
+
+${acceptance}
 
 ## Change map
 
@@ -525,9 +585,6 @@ ${carriedBy ? `- carried_by: ${carriedBy}\n` : ''}- why_this_many: ${why}
 - not_split_because: ${notSplit}
 - landing_order: ${order}
 
-## 验收标准
-
-${acceptance}
 ${landing}`);
 }
 
@@ -548,6 +605,8 @@ test('a pending map cannot close a card', () => {
   const root = tempRoot();
   const card = cardWithMap(root, 'pending-card', {
     status: '已结',
+    archived: true,
+    review: 'agent',
     count: 'pending',
     changes: 'none',
     why: 'capability boundary inventory is not decided',
@@ -555,7 +614,7 @@ test('a pending map cannot close a card', () => {
     order: 'not applicable yet',
     landing: '\n## 落地关联\n\n- change: none (not applicable)\n',
   });
-  assert.match(checkCardShape(root, card).join('; '), /pending Change map/);
+  assert.match(checkCardShape(root, card).join('; '), /Change map is pending/);
 });
 
 test('a carried card is legal before its carrier exists, but not at close', () => {
@@ -572,25 +631,29 @@ test('a carried card is legal before its carrier exists, but not at close', () =
 
   const close = cardWithMap(root, 'carried-card', {
     status: '已结',
+    archived: true,
+    review: 'agent',
     count: '0',
     changes: 'none',
     carriedBy: 'carrier',
     why: 'delivered by the carrier card',
     notSplit: 'one component',
     order: 'carried by carrier',
-    landing: '\n## 落地关联\n\n- change: `carrier` (planned)\n',
+    landing: '\n## 落地关联\n\n- change: `carrier` (archived 2026-10-22)\n',
   });
-  assert.match(checkCardShape(root, close).join('; '), /missing change: carrier/);
+  assert.match(checkCardShape(root, close).join('; '), /named change not found: carrier/);
 });
 
 test('a closed card needs a landing line and every named change', () => {
   const root = tempRoot();
-  fs.mkdirSync(path.join(root, 'openspec/changes/change-1'), { recursive: true });
-  const noLanding = cardWithMap(root, 'closed-card', { status: '已结', landing: '' });
+  fs.mkdirSync(path.join(root, 'openspec/changes/archive/2026-10-22-change-1'), { recursive: true });
+  const noLanding = cardWithMap(root, 'closed-card', { status: '已结', archived: true, review: 'agent', landing: '' });
   assert.match(checkCardShape(root, noLanding).join('; '), /落地关联/);
 
   const withLanding = cardWithMap(root, 'closed-card', {
     status: '已结',
+    archived: true,
+    review: 'agent',
     landing: '\n## 落地关联\n\n- change: `change-1` (archived 2026-10-22)\n',
   });
   assert.deepEqual(checkCardShape(root, withLanding), []);
@@ -601,7 +664,7 @@ test('a map without its rationale is not a map', () => {
   const card = cardWithMap(root, 'thin-map', {
     count: '0',
     changes: 'none',
-    why: 'direct fix',
+    why: 'direct: no behavior delta',
     notSplit: '',
     order: '',
   });
@@ -625,7 +688,7 @@ test('a comment-only acceptance and a TBD rationale are rejected', () => {
 
 test('a pending source card cannot open a change', () => {
   const root = tempRoot();
-  const card = cardWithMap(root, 'pending-source', {
+  cardWithMap(root, 'pending-source', {
     status: '推敲中',
     count: 'pending',
     changes: 'none',
@@ -635,7 +698,7 @@ test('a pending source card cannot open a change', () => {
   });
   const dir = makeChange(root, 'change-x', { proposalText: proposal({ sourceIssue: '`pending-source`' }), syncCard: false });
   const errors = checkChangeShape(root, dir).join('; ');
-  assert.match(errors, /source issue pending-source is not 已完备/);
+  assert.match(errors, /source issue pending-source is not 待落地/);
   assert.match(errors, /source issue pending-source has a pending Change map/);
 });
 

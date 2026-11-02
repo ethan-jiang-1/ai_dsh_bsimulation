@@ -6,7 +6,7 @@ This repo contains three vocabularies that must not bleed into each other.
 |---|---|---|
 | **DSH Host** | `vendor/dsh/` (read-only) | bundle, profile, preset registry, session, services, tools, client slots, event names |
 | **BizSim domain pack** | `packages/bizsim-pack/` + `docs/CONTEXT.md` | run bundle, Simulation Basis, D-ID, scenario, panel, PEV, decision brief |
-| **OpenSpec Governance** | `openspec/` + `_backlog/methods/` | capability, change, delta spec, proposal, design, tasks, issue, trigger |
+| **OpenSpec Governance** | `openspec/` + `_backlog/AGENTS.md` + `_backlog/methods/` | capability, change, delta spec, proposal, design, tasks, issue, trigger, card state, review record |
 
 The delivery unit is a **distribution** (发行版): the pack plus the profile that
 starts it, the runtime it needs, the app surface it exposes, its Harness home
@@ -33,6 +33,10 @@ a noun for one object in this repo.
   `carried_by`); capability, landing, and review boundaries decide, not files or
   tasks. The procedure and the `## Change map` / `## Decomposition` fields live in
   [`_backlog/methods/issues-to-openspec.md`](_backlog/methods/issues-to-openspec.md).
+- A card's `待落地`/`修就绪` is not authorization; the change and its
+  `class`/Approval authorize. The card and its carrier archive in one closeout;
+  review is a recorded guard, not a state. See
+  [`_backlog/AGENTS.md`](_backlog/AGENTS.md) and [`openspec/AGENTS.md`](openspec/AGENTS.md).
 
 ## Common misreadings
 
@@ -46,6 +50,8 @@ a noun for one object in this repo.
   workspace and the run is its bound effective working directory.
 - `_backlog` is not a queue and not an authority; the archive is history, not a
   design source. A live page that needs a reason cites a decision, not a card.
+- A card's status is not implementation authorization; `待落地`/`修就绪` only
+  selects a carrier. The change's `class`/Approval is the authorization.
 - `runtime/harness-home` is the dev runtime home; `~/.dsh` is the daily global home.
   They are not interchangeable, and dev work never writes the global home or
   the `3080` GUI.

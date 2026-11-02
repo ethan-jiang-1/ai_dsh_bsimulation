@@ -16,18 +16,53 @@ function write(root, rel, text = '') {
   return file;
 }
 
-function titlePage(heading, materials = []) {
-  return `# ${heading}
+function titlePage(heading, {
+  status = '调研中',
+  conclusion = '—',
+  archive = '—',
+  materials = [],
+  consumers = '—',
+} = {}) {
+  return `---
+status: ${status}
+opened: 2026-10-30
+---
+
+# ${heading}
 
 > 问题：这轮研究要回答什么
-> 消费者：—（还没有卡）
+> 消费者：${consumers}
 > 产出的卡：—
+> 结论：${conclusion}
+> 归档：${archive}
 
 ## 材料
 
 | 文件 | 作用 | 日期 |
 |---|---|---|
 ${materials.map((name) => `| [${name}](${name}) | 材料 | 2026-10-30 |`).join('\n')}
+`;
+}
+
+function legacyTitlePage(heading) {
+  return `# ${heading}
+
+> 问题：这轮研究要回答什么
+> 消费者：—（还没有卡）
+> 产出的卡：—
+> 归档：2026-10-30
+
+## 材料
+`;
+}
+
+function material(topic = 'topic', intent = 'analysis') {
+  return `---
+topic: ${topic}
+intent: ${intent}
+---
+
+# body
 `;
 }
 
@@ -56,19 +91,31 @@ test('shelf root may only hold README.md', () => {
 test('every research thread needs a title page', () => {
   const root = tempRoot();
   write(root, '_backlog/research/README.md', indexPage(['2026-10-30-thread']));
-  write(root, '_backlog/research/2026-10-30-thread/material.md', '# material\n');
+  write(root, '_backlog/research/2026-10-30-thread/material.md', material());
   expectError(checkResearchShape(root), /2026-10-30-thread: missing title page README\.md/, 'missing title page');
 });
 
-test('a title page must carry the three header lines', () => {
+test('a live title page must carry frontmatter and the banner lines', () => {
   const root = tempRoot();
   write(root, '_backlog/research/README.md', indexPage(['2026-10-30-thread']));
   write(root, '_backlog/research/2026-10-30-thread/README.md', `# thread
 
-> 问题：这轮研究要回答什么
+> 问题：q
 > 产出的卡：—
 `);
+  expectError(checkResearchShape(root), /missing frontmatter/, 'missing frontmatter');
+
+  write(root, '_backlog/research/2026-10-30-thread/README.md', titlePage('thread').replace('> 消费者：—\n', ''));
   expectError(checkResearchShape(root), /missing "> 消费者："/, 'missing header line');
+});
+
+test('已定性 needs a real conclusion', () => {
+  const root = tempRoot();
+  write(root, '_backlog/research/README.md', indexPage(['2026-10-30-thread']));
+  write(root, '_backlog/research/2026-10-30-thread/README.md', titlePage('thread', { status: '已定性' }));
+  expectError(checkResearchShape(root), /已定性 needs a real > 结论： line/, 'empty conclusion');
+  write(root, '_backlog/research/2026-10-30-thread/README.md', titlePage('thread', { status: '已定性', conclusion: '答案是 x' }));
+  assert.deepEqual(checkResearchShape(root).errors, []);
 });
 
 test('the shelf index must name every thread', () => {
@@ -82,26 +129,42 @@ test('the shelf index must name every thread', () => {
 test('a title page must name every material at its root', () => {
   const root = tempRoot();
   write(root, '_backlog/research/README.md', indexPage(['2026-10-30-thread']));
-  write(root, '_backlog/research/2026-10-30-thread/README.md', titlePage('thread', ['named.md']));
-  write(root, '_backlog/research/2026-10-30-thread/named.md', '# named\n');
-  write(root, '_backlog/research/2026-10-30-thread/unnamed.md', '# unnamed\n');
+  write(root, '_backlog/research/2026-10-30-thread/README.md', titlePage('thread', { materials: ['named.md'] }));
+  write(root, '_backlog/research/2026-10-30-thread/named.md', material());
+  write(root, '_backlog/research/2026-10-30-thread/unnamed.md', material());
   expectError(checkResearchShape(root), /does not name material unnamed\.md/, 'material');
 });
 
-test('the archive shelf follows the same rules', () => {
+test('live materials need topic/intent and carry no status', () => {
+  const root = tempRoot();
+  write(root, '_backlog/research/README.md', indexPage(['2026-10-30-thread']));
+  write(root, '_backlog/research/2026-10-30-thread/README.md', titlePage('thread', { materials: ['a.md'] }));
+  write(root, '_backlog/research/2026-10-30-thread/a.md', '# no frontmatter\n');
+  expectError(checkResearchShape(root), /missing frontmatter \(topic, intent\)/, 'material frontmatter');
+  write(root, '_backlog/research/2026-10-30-thread/a.md', `---\ntopic: t\nintent: i\nstatus: 调研中\n---\n# body\n`);
+  expectError(checkResearchShape(root), /materials carry no status/, 'material status');
+});
+
+test('an archived thread needs a date, and legacy threads are not rewritten', () => {
   const root = tempRoot();
   write(root, '_backlog/_archive/research/README.md', indexPage(['2026-10-30-old']));
-  write(root, '_backlog/_archive/research/2026-10-30-old/README.md', titlePage('old'));
-  write(root, '_backlog/_archive/research/old-note.md', '# stray\n');
-  expectError(checkResearchShape(root), /_archive\/research: shelf root may only hold README\.md/, 'archive flat file');
+  write(root, '_backlog/_archive/research/2026-10-30-old/README.md', legacyTitlePage('old'));
+  assert.deepEqual(checkResearchShape(root).errors, []);
+
+  write(root, '_backlog/_archive/research/2026-10-30-new/README.md', titlePage('new', { archive: '—' }));
+  write(root, '_backlog/_archive/research/README.md', indexPage(['2026-10-30-old', '2026-10-30-new']));
+  expectError(checkResearchShape(root), /archived thread needs > 归档：YYYY-MM-DD/, 'archive date');
 });
 
 test('a compliant shelf passes, and candidates/ or binary assets are not materials', () => {
   const root = tempRoot();
   for (const shelf of ['_backlog/research', '_backlog/_archive/research']) {
     write(root, `${shelf}/README.md`, indexPage(['2026-10-30-thread']));
-    write(root, `${shelf}/2026-10-30-thread/README.md`, titlePage('thread', ['analysis.md']));
-    write(root, `${shelf}/2026-10-30-thread/analysis.md`, '# analysis\n');
+    write(root, `${shelf}/2026-10-30-thread/README.md`, titlePage('thread', {
+      materials: ['analysis.md'],
+      archive: shelf.includes('_archive') ? '2026-10-30' : '—',
+    }));
+    write(root, `${shelf}/2026-10-30-thread/analysis.md`, shelf.includes('_archive') ? '# analysis\n' : material());
     write(root, `${shelf}/2026-10-30-thread/candidates/kept.md`, '# candidate draft\n');
     write(root, `${shelf}/2026-10-30-thread/shot.png`, 'not a material');
   }

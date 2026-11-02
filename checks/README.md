@@ -6,6 +6,7 @@
 | `gates/` | root, vendor, pack, workspace, process, dev-isolation, hygiene, host-boundary, docs-links, release, openspec |
 | `release/` | pack artifact/install gates (`pack-artifact`, `pack-install`) plus release smoke, tag, upgrade, and canary scripts |
 | [`audit/`](audit/README.md) | run-bundle audit (`runs.mjs`), backlog report (`backlog.mjs`), archived-change closeout (`archive.mjs`) |
+| `backlog/` | `pnpm backlog:new` scaffold, `pnpm backlog:move` state transitions, frontmatter/card model, templates |
 | `openspec/` | change scaffolder (`pnpm openspec:new`), archive wrapper (`pnpm openspec:archive`), and archive index (`pnpm openspec:index`) |
 | `verify/openspec.mjs` | the bridge gate alone (`pnpm openspec:check`) |
 
@@ -19,6 +20,13 @@ decorative. Reports list only checks actually run.
 
 The OpenSpec CLI is a pinned devDependency: `pnpm install` provides
 `node_modules/.bin/openspec`, and the gate prefers it over a global install.
+
+The `openspec` gate also owns the live `_backlog` shape: frontmatter status per
+track, the `待落地`/`修就绪` guards, the terminal review record, and the
+card/change archive agreement. The state machine is
+[`_backlog/AGENTS.md`](../_backlog/AGENTS.md); the change lifecycle is
+[`openspec/AGENTS.md`](../openspec/AGENTS.md). The process gate enforces both
+manuals' presence/anchors and the doc budgets.
 
 The structural gates have negative tests in
 `tests/checks/repo-gates.test.mjs`; the process gate has a two-way test for the

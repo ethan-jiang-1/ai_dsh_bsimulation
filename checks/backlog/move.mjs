@@ -1,34 +1,30 @@
 #!/usr/bin/env node
 /**
- * Move one backlog card through its pool lifecycle, and archive it when done.
+ * Move one `_backlog` work item through its five gates.
  *
- *   node checks/backlog/move.mjs <card-id> --status <state> [--change <id>]... [--archive]
+ *   node checks/backlog/move.mjs <card-id> --status <state> [--change <id>]... \
+ *     [--review agent|user|skipped --reviewer <who> --note <why>] \
+ *     [--reviewed YYYY-MM-DD] [--blocked-by human:<name>] [--archive]
  *
- * Examples:
- *   pnpm backlog:move 2026-10-25-bridge-repair --status 已完备
- *   pnpm backlog:move 2026-10-25-bridge-repair --status 已结 --change bridge-closeout --archive
- *   pnpm backlog:move 2026-10-24-run-protocol-slim --status 已结 --change state --change gates --change brief --archive
+ * Issues: 推敲中 → 待落地 → 已结 (+需要人)
+ * Bugs:   调查中 → 修就绪 → 已落修 → 已修 (+不修 +需要人)
+ * Research threads: 调研中 → 已定性 (archive stays `git mv` + index)
  *
- * The id is the filename stem, so the same command works before and after a
- * move. A change id resolves in `openspec/changes/<id>` or in
- * `openspec/changes/archive/[YYYY-MM-DD-]<id>`; links are updated by id, never
- * by line position, so a multi-change card keeps every landing link.
+ * A terminal issue/bug is archived by this command. A review record is required
+ * at the terminal gate; its level comes from the change class (see card.mjs).
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../gates/index.mjs';
-import { resolveChange } from '../gates/lib.mjs';
-import { readCard } from './card.mjs';
+import { repoRoot, resolveChange } from '../gates/lib.mjs';
+import {
+  STATES, TERMINAL, REVIEWED, landingLines, namedChangesOf, parseChangeMap, readCard, reviewErrors, section,
+} from './card.mjs';
+import { setFrontmatter } from './frontmatter.mjs';
 import { auditBacklog } from '../audit/backlog.mjs';
 
 const POOLS = ['issues', 'bugs', 'research'];
-const STATES = {
-  issues: ['推敲中', '已完备', '需要人', '已结'],
-  bugs: ['调查中', '修就绪', '已落修', '已修'],
-  research: [],
-};
-const TERMINAL = { issues: '已结', bugs: '已修', research: null };
+const REVIEW_KEYS = ['review', 'reviewed', 'reviewer', 'review_note'];
 
 function poolDir(root, pool, archived) {
   return path.join(root, '_backlog', archived ? path.join('_archive', pool) : pool);
@@ -36,10 +32,12 @@ function poolDir(root, pool, archived) {
 
 /** Locate a card by stem in the live pools and the typed archive. */
 export function findCard(root, id) {
+  const stem = String(id).replaceAll('`', '').trim().replace(/\.md$/, '');
   for (const archived of [false, true]) {
     for (const pool of POOLS) {
-      const file = path.join(poolDir(root, pool, archived), `${id}.md`);
-      if (fs.existsSync(file)) return { id, pool, archived, file };
+      const dir = poolDir(root, pool, archived);
+      const file = pool === 'research' ? path.join(dir, stem, 'README.md') : path.join(dir, `${stem}.md`);
+      if (fs.existsSync(file)) return { id: stem, pool, archived, file };
     }
   }
   return null;
@@ -56,17 +54,23 @@ function changeIds(value) {
 
 function resolveChanges(root, value) {
   return changeIds(value).map((id) => {
+    if (id === 'direct') return { id: 'direct', archived: false, date: null, direct: true };
     const change = resolveChange(root, id);
     if (!change) throw new Error(`change not found: ${id}`);
     return change;
   });
 }
 
-
 function assertChangeAllowed(root, card, changes, archive) {
-  if (card.pool === 'bugs') return;
-  const map = readCard(root, card.id)?.map;
-  if (!map) return;
+  if (card.pool === 'research') return;
+  if (card.pool === 'bugs') {
+    if (changes.filter((change) => !change.direct).length > 1) {
+      throw new Error('a bug names one fix change');
+    }
+    return;
+  }
+  const map = parseChangeMap(fs.readFileSync(card.file, 'utf8'));
+  if (!map) throw new Error(`${card.id} has no Change map`);
   if (map.count === 'pending') {
     throw new Error(`cannot ${archive ? 'archive' : 'link'} ${card.id}: Change map is pending`);
   }
@@ -82,11 +86,6 @@ function assertChangeAllowed(root, card, changes, archive) {
       if (!resolveChange(root, id)) throw new Error(`cannot archive ${card.id}: change not found: ${id}`);
     }
   }
-}
-
-function setHeaderStatus(text, status) {
-  if (!/状态:/.test(text)) throw new Error('card has no 状态 field');
-  return text.replace(/(状态:\s*)[^|\n]+/, `$1${status} `);
 }
 
 function isChangeBullet(line) {
@@ -157,9 +156,268 @@ export function setChangeLink(text, changes, date) {
   return [...lines.slice(0, start + 1), ...body, ...lines.slice(end)].join('\n');
 }
 
+function hasText(text, name) {
+  const body = section(text, name);
+  if (!body) return false;
+  return body.split('\n').some((line) => {
+    const value = line.trim().replace(/^[-*]\s*/, '');
+    return Boolean(value) && !/^(pending|tbd|n\/a|待定|未定)\b/i.test(value) && !/^<!--/.test(value);
+  });
+}
+
+function legacyToFrontmatter(card, text) {
+  if (card.hasFrontmatter) return text;
+  const updates = { status: card.header.status, opened: card.header.created };
+  if (card.pool === 'issues') updates.type = card.header.type;
+  if (card.pool === 'bugs') {
+    updates.severity = card.header.severity;
+    updates.fix = card.header.fix ?? 'none';
+  }
+  return setFrontmatter(text, updates);
+}
+
+function reviewFields(card, options, date) {
+  const current = card.fm ?? {};
+  const fields = { ...current };
+  if (options.review) {
+    fields.review = options.review;
+    fields.reviewed = options.reviewed ?? date;
+    fields.reviewer = options.reviewer ?? null;
+    fields.review_note = options.note ?? null;
+  }
+  return fields;
+}
+
+function guardReadyIssue(text, card) {
+  const map = parseChangeMap(text);
+  if (!map) throw new Error(`${card.id}: 待落地 needs a ## Change map`);
+  if (map.count === 'pending') throw new Error(`${card.id}: decide the Change map before 待落地`);
+  if (!hasText(text, '问题与期望结果')) throw new Error(`${card.id}: 待落地 needs ## 问题与期望结果`);
+  if (!hasText(text, '验收标准')) throw new Error(`${card.id}: 待落地 needs ## 验收标准`);
+  if (!hasText(text, '方案与取舍')) throw new Error(`${card.id}: 待落地 needs ## 方案与取舍`);
+  if (map.count === '0' && !map.carriedBy && !/^(direct|none)\s*:/i.test(map.whyThisMany ?? '')) {
+    throw new Error(`${card.id}: a 0-change map needs why_this_many starting with direct: or none:`);
+  }
+}
+
+function guardBugReady(text, card) {
+  if (!hasText(text, '根因')) throw new Error(`${card.id}: 修就绪 needs ## 根因`);
+  if (!hasText(text, '修好判据')) throw new Error(`${card.id}: 修就绪 needs ## 修好判据`);
+}
+
+function guardBugLanded(text, card, provided) {
+  const direct = provided.some((change) => change.direct)
+    || String(card.fm?.fix ?? '').replaceAll('`', '').trim() === 'direct';
+  const fix = provided.find((change) => !change.direct)?.id
+    ?? String(card.fm?.fix ?? '').replaceAll('`', '').trim();
+  if (!fix && !direct) {
+    throw new Error(`${card.id}: 已落修 needs fix: <change-id> or fix: direct`);
+  }
+  if (fix === 'none' && !direct) {
+    throw new Error(`${card.id}: 已落修 needs fix: <change-id> or fix: direct`);
+  }
+}
+
+function guardBugFixed(text, card, provided) {
+  const direct = provided.some((change) => change.direct)
+    || String(card.fm?.fix ?? '').replaceAll('`', '').trim() === 'direct';
+  if (!direct) guardBugLanded(text, card, provided);
+}
+
+function transitions(pool) {
+  if (pool === 'issues') {
+    return {
+      推敲中: ['待落地', '需要人', '已结'],
+      待落地: ['需要人', '已结'],
+      需要人: ['推敲中', '待落地', '已结'],
+      已结: [],
+    };
+  }
+  if (pool === 'bugs') {
+    return {
+      调查中: ['修就绪', '需要人', '不修'],
+      修就绪: ['已落修', '需要人', '不修'],
+      已落修: ['已修', '需要人', '不修'],
+      需要人: ['调查中', '修就绪', '已落修', '已修', '不修'],
+      已修: [],
+      不修: [],
+    };
+  }
+  return { 调研中: ['已定性'], 已定性: [] };
+}
+
 /**
- * Write the change link for a card without changing its status. Used by the
- * archive wrapper after `openspec archive` has dated the directory.
+ * Apply one transition. Returns { file, pool, archived, status, changes } or
+ * throws with an actionable message.
+ */
+export function moveCard(root, {
+  id,
+  status,
+  change = null,
+  archive = false,
+  review = null,
+  reviewed = null,
+  reviewer = null,
+  note = null,
+  blockedBy = null,
+  date = new Date().toISOString().slice(0, 10),
+}) {
+  const card = findCard(root, id);
+  if (!card) throw new Error(`card not found: ${id}`);
+  let text = fs.readFileSync(card.file, 'utf8');
+  const current = readCard(root, card.id);
+  const pool = card.pool;
+
+  if (pool === 'research') {
+    if (!status) throw new Error('missing --status; one of 调研中|已定性');
+    if (!STATES.research.includes(status)) {
+      throw new Error(`research status "${status}" is not one of ${STATES.research.join('|')}`);
+    }
+    if (archive) throw new Error('research archives with `git mv` + the archive index; this command only moves status');
+    const allowed = transitions('research')[current.header.status] ?? [];
+    if (current.header.status && !allowed.includes(status)) {
+      throw new Error(`research ${card.id}: ${current.header.status} → ${status} is not a legal transition`);
+    }
+    if (status === '已定性') {
+      const conclusion = text.match(/^>\s*结论[:：]\s*(.*)$/m)?.[1]?.trim() ?? '';
+      if (!conclusion || conclusion === '—') throw new Error(`${card.id}: 已定性 needs a > 结论： line`);
+      const fields = reviewFields(current, { review, reviewed, reviewer, note }, date);
+      const errors = reviewErrors(root, current, fields);
+      if (errors.length > 0) throw new Error(`${card.id}: ${errors.join('; ')}`);
+      text = setFrontmatter(text, { status }, []);
+      text = setFrontmatter(text, {
+        review: fields.review,
+        reviewed: fields.reviewed,
+        reviewer: fields.reviewer ?? '',
+        review_note: fields.review_note ?? '',
+      }, REVIEW_KEYS.filter((key) => !(key in fields)));
+    } else {
+      text = setFrontmatter(text, { status }, REVIEW_KEYS);
+    }
+    fs.writeFileSync(card.file, text, 'utf8');
+    return { file: card.file, pool, archived: false, status, changes: [] };
+  }
+
+  if (!status) throw new Error(`missing --status; one of ${STATES[pool].join('|')}`);
+  if (!STATES[pool].includes(status)) {
+    throw new Error(`${pool} status "${status}" is not one of ${STATES[pool].join('|')}`);
+  }
+  const terminal = TERMINAL[pool].includes(status);
+  if (terminal) archive = true;
+  if (archive && !terminal) throw new Error(`${card.id}: only a terminal state archives`);
+  if (current.header.status === status) {
+    if (!(terminal && archive)) throw new Error(`${card.id} is already ${status}`);
+  } else {
+    const allowed = transitions(pool)[current.header.status] ?? [];
+    if (current.header.status && !allowed.includes(status)) {
+      throw new Error(`${card.id}: ${current.header.status} → ${status} is not a legal transition`);
+    }
+  }
+  if (current.header.status === '需要人' && status !== '需要人' && !note) {
+    throw new Error(`${card.id}: leaving 需要人 needs --note with the user's answer`);
+  }
+
+  const provided = resolveChanges(root, change);
+  const named = namedChangesOf(current);
+  let changes = provided;
+  if (terminal) {
+    changes = named.map((id) => {
+      if (id === 'direct') return { id: 'direct', archived: false, date: null, direct: true };
+      const resolved = resolveChange(root, id);
+      if (!resolved) throw new Error(`cannot close ${card.id}: change not found: ${id}`);
+      if (!resolved.archived) throw new Error(`cannot close ${card.id}: change not archived: ${id}`);
+      return resolved;
+    });
+    if (changes.length === 0) changes = [];
+  }
+  assertChangeAllowed(root, card, changes, terminal);
+
+  if (status === '待落地') guardReadyIssue(text, current);
+  if (status === '修就绪') guardBugReady(text, current);
+  if (status === '已落修') guardBugLanded(text, current, provided);
+  if (status === '已修') guardBugFixed(text, current, provided);
+  if (status === '不修') {
+    if (!note && !String(current.fm?.review_note ?? '').trim()) {
+      throw new Error(`${card.id}: 不修 needs --note with the reason`);
+    }
+  }
+
+  text = legacyToFrontmatter(current, text);
+  const updates = { status };
+  let removals = [];
+  if (status === '需要人') {
+    const human = blockedBy ?? current.fm?.blocked_by ?? null;
+    if (!human) throw new Error(`${card.id}: 需要人 needs --blocked-by human:<name>`);
+    updates.blocked_by = human;
+  } else {
+    removals.push('blocked_by');
+  }
+
+  if (terminal) {
+    const fields = reviewFields(current, { review, reviewed, reviewer, note }, date);
+    const errors = reviewErrors(root, { ...current, fm: fields }, fields);
+    if (errors.length > 0) throw new Error(`${card.id}: ${errors.join('; ')}`);
+    for (const key of REVIEW_KEYS) {
+      if (fields[key]) updates[key] = fields[key];
+      else removals.push(key);
+    }
+    if (status === '不修') updates.review_note = note ?? fields.review_note ?? '';
+  } else {
+    removals.push(...REVIEW_KEYS);
+  }
+
+  text = setFrontmatter(text, updates, removals);
+  if (changes.length > 0) {
+    if (pool === 'bugs') {
+      const direct = changes.find((item) => item.direct);
+      text = setFrontmatter(text, { fix: direct ? 'direct' : changes[0].id }, []);
+    } else {
+      text = setChangeLink(text, changes, date);
+      if (changes.length === 0) {
+        const map = parseChangeMap(text);
+        if (map?.count === '0' && landingLines(text).length === 0) {
+          const reason = map.whyThisMany ?? 'none: no OpenSpec change';
+          text = `${text.replace(/\s+$/, '')}\n\n## 落地关联\n\n- change: none (${reason})\n`;
+        }
+      }
+    }
+  }
+  if (terminal && pool === 'issues' && changes.length === 0) {
+    const map = parseChangeMap(text);
+    if (map?.count === '0' && landingLines(text).length === 0) {
+      const reason = map.whyThisMany ?? '';
+      if (!reason) throw new Error(`${card.id}: 0-change close needs a reason`);
+      text = `${text.replace(/\s+$/, '')}\n\n## 落地关联\n\n- change: none (${reason})\n`;
+    }
+  }
+
+  let file = card.file;
+  let archived = card.archived;
+  if (archive && !card.archived) {
+    const target = path.join(poolDir(root, pool, true), `${card.id}.md`);
+    if (fs.existsSync(target)) throw new Error(`archive target already exists: ${path.relative(root, target)}`);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(card.file, text, 'utf8');
+    fs.renameSync(card.file, target);
+    file = target;
+    archived = true;
+  } else {
+    fs.writeFileSync(card.file, text, 'utf8');
+  }
+
+  return {
+    file,
+    pool,
+    archived,
+    status,
+    changes: changes.map((item) => item.id),
+  };
+}
+
+/**
+ * Write the change link for a card without changing its status. Used by
+ * `openspec:new` at creation and by the archive wrapper after `openspec archive`
+ * has dated the directory.
  */
 export function linkCard(root, { id, change, date = new Date().toISOString().slice(0, 10) }) {
   const card = findCard(root, id);
@@ -168,71 +426,15 @@ export function linkCard(root, { id, change, date = new Date().toISOString().sli
   if (changes.length === 0) throw new Error('missing --change');
   assertChangeAllowed(root, card, changes, false);
   let text = fs.readFileSync(card.file, 'utf8');
-  text = applyChangeRecord(text, card, changes, date);
+  text = legacyToFrontmatter(readCard(root, card.id), text);
+  if (card.pool === 'bugs') {
+    const direct = changes.find((item) => item.direct);
+    text = setFrontmatter(text, { fix: direct ? 'direct' : changes[0].id }, []);
+  } else if (card.pool === 'issues') {
+    text = setChangeLink(text, changes, date);
+  }
   fs.writeFileSync(card.file, text, 'utf8');
   return { file: card.file, pool: card.pool, changes: changes.map((item) => item.id) };
-}
-
-function applyChangeRecord(text, card, changes, date) {
-  if (card.pool === 'bugs') {
-    return text.replace(/(> 修复:\s*)[^\n]+/, `$1${changes.map((item) => item.id).join(', ')}`);
-  }
-  return setChangeLink(text, changes, date);
-}
-
-/**
- * Apply one transition. Returns { file, pool, archived, status, changes } or
- * throws with an actionable message.
- */
-export function moveCard(root, { id, status, change = null, archive = false, date = new Date().toISOString().slice(0, 10) }) {
-  const card = findCard(root, id);
-  if (!card) throw new Error(`card not found: ${id}`);
-
-  if (card.pool !== 'research') {
-    if (!status) throw new Error(`missing --status; one of ${STATES[card.pool].join('|')}`);
-    if (!STATES[card.pool].includes(status)) {
-      throw new Error(`${card.pool} status "${status}" is not one of ${STATES[card.pool].join('|')}`);
-    }
-  } else if (status) {
-    throw new Error('research cards have no status');
-  }
-
-  // Validate every precondition before the first write: a rejected close must
-  // not rewrite the card or half-move it into the archive.
-  let target = null;
-  if (archive && !card.archived) {
-    const terminal = TERMINAL[card.pool];
-    if (terminal && status !== terminal) {
-      throw new Error(`cannot archive a ${card.pool} card in "${status}"; reach ${terminal} first`);
-    }
-    target = path.join(poolDir(root, card.pool, true), `${id}.md`);
-    if (fs.existsSync(target)) {
-      throw new Error(`archive target already exists: ${path.relative(root, target)}`);
-    }
-  }
-  const changes = resolveChanges(root, change);
-  assertChangeAllowed(root, card, changes, archive);
-
-  let text = fs.readFileSync(card.file, 'utf8');
-  if (card.pool !== 'research') text = setHeaderStatus(text, status);
-  if (changes.length > 0) text = applyChangeRecord(text, card, changes, date);
-  fs.writeFileSync(card.file, text, 'utf8');
-
-  let file = card.file;
-  let archived = card.archived;
-  if (archive && !card.archived) {
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.renameSync(card.file, target);
-    file = target;
-    archived = true;
-  }
-  return {
-    file,
-    pool: card.pool,
-    archived,
-    status: status ?? null,
-    changes: changes.map((item) => item.id),
-  };
 }
 
 function main() {
@@ -252,7 +454,7 @@ function main() {
     return values;
   };
   if (!id || id.startsWith('-')) {
-    console.error('usage: node checks/backlog/move.mjs <card-id> --status <state> [--change <id>]... [--archive]');
+    console.error('usage: node checks/backlog/move.mjs <card-id> --status <state> [--change <id>]... [--review agent|user|skipped --reviewer <who> --note <why>] [--blocked-by <who>] [--archive]');
     process.exit(2);
   }
   try {
@@ -261,6 +463,11 @@ function main() {
       status: flag('--status'),
       change: flagValues('--change'),
       archive: rest.includes('--archive'),
+      review: flag('--review'),
+      reviewed: flag('--reviewed'),
+      reviewer: flag('--reviewer'),
+      note: flag('--note'),
+      blockedBy: flag('--blocked-by'),
     });
     const links = result.changes.length > 0 ? ` changes=${result.changes.join(',')}` : '';
     process.stdout.write(`${path.relative(repoRoot(), result.file)}  pool=${result.pool}${result.archived ? ' archived' : ''}${result.status ? ` status=${result.status}` : ''}${links}\n`);

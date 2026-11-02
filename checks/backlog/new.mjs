@@ -1,0 +1,132 @@
+#!/usr/bin/env node
+/**
+ * Scaffold one `_backlog` work item from the shape templates.
+ *
+ *   node checks/backlog/new.mjs issue|bug|research --slug <slug> [flags]
+ *
+ *   issue:    [--title "..."] [--type Feature|Task|未定]
+ *   bug:      [--title "..."] [--severity P0|P1|P2]
+ *   research: [--title "..."] [--question "..."] [--consumer <card-id>]...
+ *
+ * The stem is `YYYY-MM-DD-<slug>` unless the slug already starts with a date.
+ * Templates live in `checks/backlog/templates/`; this command is the only
+ * scaffolder, so the initial status and section skeleton cannot drift.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { repoRoot } from '../gates/lib.mjs';
+
+const KINDS = ['issue', 'bug', 'research'];
+const TYPES = ['Feature', 'Task', '未定'];
+const SEVERITIES = ['P0', 'P1', 'P2'];
+const TEMPLATES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'templates');
+
+function fail(message) {
+  process.stderr.write(`backlog:new: ${message}\n`);
+  process.exitCode = 2;
+}
+
+function parse(argv) {
+  const [kind, ...rest] = argv;
+  const flag = (name, fallback = null) => {
+    const index = rest.indexOf(name);
+    if (index < 0) return fallback;
+    const value = rest[index + 1];
+    if (!value || value.startsWith('--')) throw new Error(`missing value for ${name}`);
+    return value;
+  };
+  const values = (name) => {
+    const out = [];
+    for (let i = 0; i < rest.length; i += 1) {
+      if (rest[i] !== name) continue;
+      const value = rest[i + 1];
+      if (!value || value.startsWith('--')) throw new Error(`missing value for ${name}`);
+      out.push(value);
+    }
+    return out;
+  };
+  return { kind, slug: flag('--slug'), title: flag('--title'), type: flag('--type'), severity: flag('--severity'), question: flag('--question'), consumers: values('--consumer') };
+}
+
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function cell(value) {
+  return String(value).replaceAll('|', '\\|').replace(/\s*\n\s*/g, ' ').trim();
+}
+
+function appendResearchIndex(root, stem, question, consumers) {
+  const file = path.join(root, '_backlog/research/README.md');
+  if (!fs.existsSync(file)) return false;
+  const lines = fs.readFileSync(file, 'utf8').split('\n');
+  const header = lines.findIndex((line) => /^\|\s*名头\s*\|\s*问题\s*\|\s*消费者\s*\|\s*材料\s*\|/.test(line.trim()));
+  if (header < 0) return false;
+  let insertAt = header + 1;
+  if (/^\|[\s:|-]+\|$/.test(lines[insertAt]?.trim() ?? '')) insertAt += 1;
+  lines.splice(insertAt, 0, `| [${stem}/](${stem}/README.md) | ${cell(question)} | ${cell(consumers)} | — |`);
+  fs.writeFileSync(file, lines.join('\n'), 'utf8');
+  return true;
+}
+
+function main() {
+  const args = parse(process.argv.slice(2));
+  if (!KINDS.includes(args.kind)) throw new Error(`kind must be one of ${KINDS.join('|')}`);
+  if (!args.slug) throw new Error('missing --slug');
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(args.slug)) throw new Error(`invalid slug: ${args.slug} (use kebab-case)`);
+  const stem = /^\d{4}-\d{2}-\d{2}-/.test(args.slug) ? args.slug : `${today()}-${args.slug}`;
+  const title = args.title ?? args.slug;
+  const root = repoRoot();
+
+  if (args.kind === 'issue' || args.kind === 'bug') {
+    const pool = args.kind === 'issue' ? 'issues' : 'bugs';
+    const dir = path.join(root, '_backlog', pool);
+    const file = path.join(dir, `${stem}.md`);
+    if (fs.existsSync(file)) throw new Error(`card already exists: ${path.relative(root, file)}`);
+    fs.mkdirSync(dir, { recursive: true });
+    let template;
+    if (args.kind === 'issue') {
+      const type = args.type ?? '未定';
+      if (!TYPES.includes(type)) throw new Error(`--type must be one of ${TYPES.join('|')}`);
+      template = fs.readFileSync(path.join(TEMPLATES, 'issue.md'), 'utf8')
+        .replaceAll('{{date}}', today())
+        .replaceAll('{{type}}', type)
+        .replaceAll('{{title}}', title);
+    } else {
+      const severity = args.severity ?? 'P1';
+      if (!SEVERITIES.includes(severity)) throw new Error(`--severity must be one of ${SEVERITIES.join('|')}`);
+      template = fs.readFileSync(path.join(TEMPLATES, 'bug.md'), 'utf8')
+        .replaceAll('{{date}}', today())
+        .replaceAll('{{severity}}', severity)
+        .replaceAll('{{title}}', title);
+    }
+    fs.writeFileSync(file, template, 'utf8');
+    process.stdout.write(`created ${path.relative(root, file)} (${args.kind === 'issue' ? '推敲中' : '调查中'})\n`);
+    process.stdout.write(`next: fill the evidence sections, then pnpm backlog:move ${stem} --status ${args.kind === 'issue' ? '待落地' : '修就绪'}\n`);
+    return;
+  }
+
+  const question = args.question ?? title;
+  const consumers = args.consumers.length > 0 ? args.consumers.join('、') : '—';
+  const dir = path.join(root, '_backlog/research', stem);
+  const file = path.join(dir, 'README.md');
+  if (fs.existsSync(dir)) throw new Error(`thread already exists: ${path.relative(root, dir)}`);
+  fs.mkdirSync(dir, { recursive: true });
+  const template = fs.readFileSync(path.join(TEMPLATES, 'research.md'), 'utf8')
+    .replaceAll('{{date}}', today())
+    .replaceAll('{{title}}', title)
+    .replaceAll('{{question}}', question)
+    .replaceAll('{{consumers}}', consumers);
+  fs.writeFileSync(file, template, 'utf8');
+  const indexed = appendResearchIndex(root, stem, question, consumers);
+  process.stdout.write(`created ${path.relative(root, file)} (调研中)\n`);
+  if (!indexed) process.stdout.write(`warning: add the ${stem} row to _backlog/research/README.md\n`);
+  process.stdout.write(`next: write materials, then pnpm backlog:move ${stem} --status 已定性\n`);
+}
+
+try {
+  main();
+} catch (error) {
+  fail(error.message);
+}

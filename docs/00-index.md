@@ -16,8 +16,9 @@
 | What belongs in git and what stays local? | [guides/64-repo-hygiene.md](guides/64-repo-hygiene.md) |
 | How do I see the real page and a real turn? | `node probes/e2e/session.mjs` ([README](../probes/e2e/README.md)); model-free page replay: `probes/e2e/page-replay.mjs` |
 | How many OpenSpec changes does this issue need? | [`_backlog/methods/issues-to-openspec.md`](../_backlog/methods/issues-to-openspec.md) |
+| How does a card become a change and get archived? | [AGENTS](../AGENTS.md#workflow) + [`_backlog/AGENTS.md`](../_backlog/AGENTS.md) + [`openspec/AGENTS.md`](../openspec/AGENTS.md) |
 | Is the intent → contract bridge healthy? | `pnpm openspec:check` |
-| Which change shape is current? | `openspec/schemas/bizsim/` + [`_backlog/methods/issues-to-openspec.md`](../_backlog/methods/issues-to-openspec.md) |
+| Which change shape is current? | `openspec/schemas/bizsim/` + [`openspec/AGENTS.md`](../openspec/AGENTS.md) |
 | How do I read the archive? | [STATUS.md](../openspec/changes/archive/STATUS.md) first (eras, supersessions, load-bearing history); query [INDEX.md](../openspec/changes/archive/INDEX.md) (`pnpm openspec:index`) |
 | I need one run-protocol requirement, not the whole spec | [design/15-run-protocol-map.md](design/15-run-protocol-map.md) |
 | Which deferred decisions can re-open? | [_backlog/triggers.md](../_backlog/triggers.md) |

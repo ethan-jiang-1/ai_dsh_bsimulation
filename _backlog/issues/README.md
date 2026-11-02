@@ -1,39 +1,64 @@
 # Issues
 
-An issue is a clarified problem or design question, not an authorization.
+An issue is a clarified problem or design question, not an authorization. The
+state machine, review matrix, and commands are in [../AGENTS.md](../AGENTS.md);
+the bridge to a change is [../methods/issues-to-openspec.md](../methods/issues-to-openspec.md).
 
-Template:
+## Template
 
-```markdown
-# Issue: <short title>
-> 立卡: YYYY-MM-DD | 状态: 推敲中 | 类型: Feature/Task/未定
+New cards come from `pnpm backlog:new issue --slug <slug> --title "..."`. The
+shape is owned by [`checks/backlog/templates/issue.md`](../../checks/backlog/templates/issue.md);
+do not hand-copy a template that can drift.
+
+```yaml
+---
+status: 推敲中
+opened: YYYY-MM-DD
+type: Feature | Task | 未定
+---
 ```
 
-`状态` is one of `推敲中`, `已完备`, `需要人` (blocked on a named human),
-`已结`. `pnpm openspec:check` rejects anything else. `## Change map` is optional
-while `推敲中` / `需要人` and required at `已完备` / `已结`.
+Sections: `## 问题与期望结果`, `## 当前情况`, `## 未决问题`, `## 下一步`,
+`## 方案与取舍`, `## 验收标准`. Add `## Change map` when the capability boundary
+is decided.
+
+## States
+
+`推敲中` → `待落地` → `已结`, plus `需要人` (blocked on a named human). There is
+no `落地中` and no `待审`: the card is a judgment record, not a task tracker; the
+change's tasks/session todo carry execution, and review is a record, not a state.
+
+## Ready guard (`待落地`)
+
+- `## 问题与期望结果`, `## 验收标准`, and `## 方案与取舍` have content.
+- `## Change map` exists and is decided (not `pending`). A 0-change map's
+  `why_this_many` starts with `direct:` or `none:`; a 0-change card closes from
+  `待落地` or `推敲中` with `- change: none (<reason>)`.
+- `待落地` is **not** authorization. The change and its `class`/Approval authorize.
+
+## Close guard (`已结`)
+
+- `review: agent|user|skipped` + `reviewed` + `reviewer` + `review_note` recorded.
+  The level comes from the change: protected → user; contract → agent|user;
+  skip_specs/0-change → skipped is allowed with a reason.
+- Every named change exists and is archived; the `## 落地关联` names each one
+  (`- change: <id> (archived ...)`) or `- change: none (<reason>)`.
+- The card and the change archive in the same closeout:
+  `pnpm openspec:archive <change> --issue <card> --close --review ...`.
+- `已结` is terminal; a new question is a new card referencing the old one.
+
+## Change map
 
 ```markdown
-## 问题与期望结果
-## 当前情况
-## 未决问题
-## 下一步
-## 方案与取舍
-## 验收标准
 ## Change map
 - change_count: pending | 0 | 1 | N
 - changes: none | <change-name>, ...
-- carried_by: <change-name>          # optional; only with 0 + none
+- carried_by: <change-name>          # only with 0 + none
 - why_this_many:
 - not_split_because:
 - landing_order:
-
-## 落地关联
-- change: none
 ```
 
-`pending` is a legal not-decided state; `0` means no OpenSpec change; `1..N`
-are owned changes; `carried_by` means another card's change delivers this one.
-A closed card needs a `- change: ...` or `- change: none (<reason>)` line.
-
-Graduation: see [../methods/issues-to-openspec.md](../methods/issues-to-openspec.md).
+`pending` is legal while the capability boundary is open; it is not legal at
+`待落地`/`已结`. The cardinality procedure and split boundaries live in the
+method; this README does not repeat them.

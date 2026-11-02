@@ -1,7 +1,15 @@
-# Bug: 决策/Brief/过程 tab 在还没案件的会话里显示 `projection HTTP 404`
+---
+status: 已修
+opened: 2026-11-02
+severity: P1
+fix: cockpit-empty-projection
+review: agent
+reviewed: 2026-11-02
+reviewer: agent
+review_note: reviewed the archived cockpit-empty-projection Delivery Record and the card's three-round page/test evidence; no fresh page or model run
+---
 
-> 严重级别: P1 | 发现: 2026-11-02 | 状态: 已修
-> 修复: cockpit-empty-projection
+# Bug: 决策/Brief/过程 tab 在还没案件的会话里显示 `projection HTTP 404`
 
 > 现象（用户原文）：「暂时读不到这个案件: projection HTTP 404 / 发现 Bug: 换到决策 tab，里头出现这么个东西」
 

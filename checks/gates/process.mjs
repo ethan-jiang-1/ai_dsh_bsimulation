@@ -45,8 +45,40 @@ function capabilitySpecs(root, specsDir) {
 
 export function checkProcess(root) {
   const errors = [];
-  for (const rel of ['_backlog/issues', '_backlog/bugs', '_backlog/research', '_backlog/methods', '_backlog/triggers.md', '_backlog/README.md']) {
+  for (const rel of ['_backlog/issues', '_backlog/bugs', '_backlog/research', '_backlog/methods', '_backlog/triggers.md', '_backlog/README.md', '_backlog/AGENTS.md', 'openspec/AGENTS.md']) {
     if (!exists(path.join(root, rel))) errors.push(`missing ${rel}`);
+  }
+  const upstream = path.join(root, '_backlog/AGENTS.md');
+  if (exists(upstream)) {
+    const text = fs.readFileSync(upstream, 'utf8');
+    for (const needle of ['Five gates', '待落地', '修就绪', 'review']) {
+      if (!has(text, needle)) errors.push(`_backlog/AGENTS.md missing: ${needle}`);
+    }
+  }
+  const downstream = path.join(root, 'openspec/AGENTS.md');
+  if (exists(downstream)) {
+    const text = fs.readFileSync(downstream, 'utf8');
+    for (const needle of ['Change lifecycle', 'proposed', 'archived', 'review']) {
+      if (!has(text, needle)) errors.push(`openspec/AGENTS.md missing: ${needle}`);
+    }
+  }
+  for (const template of ['issue.md', 'bug.md', 'research.md']) {
+    if (!exists(path.join(root, 'checks/backlog/templates', template))) {
+      errors.push(`missing checks/backlog/templates/${template}`);
+    }
+  }
+  const budgets = [
+    ['AGENTS.md', 140],
+    ['_backlog/AGENTS.md', 55],
+    ['openspec/AGENTS.md', 60],
+  ];
+  for (const [rel, budget] of budgets) {
+    const file = path.join(root, rel);
+    if (!exists(file)) continue;
+    const lines = fs.readFileSync(file, 'utf8').split('\n').filter((line) => line.trim() !== '').length;
+    if (lines > budget) {
+      errors.push(`${rel} has ${lines} non-empty lines (budget ${budget}); compress or raise the budget with a reason`);
+    }
   }
   const methodFile = path.join(root, '_backlog/methods/issues-to-openspec.md');
   if (!exists(methodFile)) {

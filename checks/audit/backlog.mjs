@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Read-only intake report: what is live in `_backlog`, what a trigger would
- * re-open, and which OpenSpec changes are in flight.
+ * re-open, which OpenSpec changes are in flight, and what the next action is.
  *
  *   node checks/audit/backlog.mjs [--json]
  *
@@ -12,7 +12,33 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repoRoot } from '../gates/index.mjs';
 import { resolveChange } from '../gates/lib.mjs';
-import { readCard } from '../backlog/card.mjs';
+import { namedChangesOf, readCard } from '../backlog/card.mjs';
+import { parseFrontmatter } from '../backlog/frontmatter.mjs';
+
+function issueNext(card) {
+  if (card.status === '需要人') return `blocked on ${card.blockedBy ?? 'a human'}`;
+  if (card.status === '推敲中') return 'next: research, then 待落地 (or a 0-change close if deferred/rejected)';
+  if (card.status !== '待落地') return '';
+  if (!card.map) return 'next: write ## Change map';
+  if (card.map.count === 'pending') return 'next: decide the Change map';
+  const named = namedChangesOf(card);
+  if (named.length === 0) return 'next: direct edit, then 已结 with --review';
+  const facts = named.map((id) => ({ id, change: resolveChange(card.root, id) }));
+  const missing = facts.filter((fact) => !fact.change).map((fact) => fact.id);
+  if (missing.length > 0) return `next: pnpm openspec:new ${missing[0]} --issue ${card.id}`;
+  const active = facts.filter((fact) => !fact.change.archived).map((fact) => fact.id);
+  if (active.length > 0) return `next: apply/verify ${active.join(', ')}`;
+  if (!card.review) return 'next: review, then close with --close --review';
+  return 'next: close (all changes archived)';
+}
+
+function bugNext(card) {
+  if (card.status === '需要人') return `blocked on ${card.blockedBy ?? 'a human'}`;
+  if (card.status === '调查中') return 'next: root cause + fix, then 修就绪';
+  if (card.status === '修就绪') return 'next: openspec:new <change> --issue <bug> (or direct fix), then 已落修';
+  if (card.status === '已落修') return card.review ? 'next: close as 已修' : 'next: review + criteria, then 已修';
+  return '';
+}
 
 export function auditBacklog(root = repoRoot()) {
   const cards = [];
@@ -28,19 +54,27 @@ export function auditBacklog(root = repoRoot()) {
       const planned = map
         ? [...map.changes, ...(map.carriedBy ? [map.carriedBy] : [])].filter((change) => !resolveChange(root, change))
         : [];
-      cards.push({
+      const card = {
         pool,
         id,
         status: header.status,
         severity: header.severity,
         fix: header.fix,
+        review: data.fm?.review ?? null,
+        blockedBy: data.fm?.blocked_by ?? null,
         changeCount: map?.count ?? null,
         changes: map ? map.changes.join(', ') : null,
         carriedBy: map?.carriedBy ?? null,
         pending: map?.count === 'pending',
         whyThisMany: map?.whyThisMany ?? null,
         planned,
-      });
+      };
+      card.root = root;
+      card.map = map;
+      card.next = pool === 'issues' ? issueNext(card) : bugNext(card);
+      delete card.root;
+      delete card.map;
+      cards.push(card);
     }
   }
 
@@ -61,19 +95,31 @@ export function auditBacklog(root = repoRoot()) {
     ? fs.readdirSync(changesDir).filter((name) => name !== 'archive' && !name.startsWith('.') && fs.statSync(path.join(changesDir, name)).isDirectory())
     : [];
 
-  // Research is one directory per thread (`_backlog/research/<slug>/README.md` is
-  // the title page); candidate drafts live in the thread's `candidates/`. Report a
-  // thread even when it has none, so a live thread never reads as absent.
+  // Research is one directory per thread; `README.md` is the title page. Report
+  // a thread even when it has no candidates, so a live thread never reads as absent.
   const researchDir = path.join(root, '_backlog/research');
   const research = fs.existsSync(researchDir)
     ? fs.readdirSync(researchDir, { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
       .map((entry) => {
-        const candidatesDir = path.join(researchDir, entry.name, 'candidates');
+        const threadDir = path.join(researchDir, entry.name);
+        const titleFile = path.join(threadDir, 'README.md');
+        const title = fs.existsSync(titleFile) ? fs.readFileSync(titleFile, 'utf8') : '';
+        const fm = parseFrontmatter(title)?.data ?? {};
+        const question = title.match(/^>\s*问题[:：]\s*(.*)$/m)?.[1]?.trim() ?? '';
+        const candidatesDir = path.join(threadDir, 'candidates');
         const candidates = fs.existsSync(candidatesDir)
           ? fs.readdirSync(candidatesDir).filter((name) => name.endsWith('.md')).map((name) => name.replace(/\.md$/, ''))
           : [];
-        return { thread: entry.name, candidates };
+        return {
+          thread: entry.name,
+          status: fm.status ?? null,
+          question,
+          candidates,
+          next: fm.status === '已定性'
+            ? 'next: archive when the last consumer leaves (git mv + index row)'
+            : 'next: research, then 已定性',
+        };
       })
     : [];
 
@@ -91,20 +137,19 @@ function main() {
   if (report.cards.length === 0) process.stdout.write('  (none)\n');
   for (const card of report.cards) {
     const state = card.pool === 'bugs' ? `${card.severity ?? '?'} ${card.status ?? '?'}` : `${card.status ?? '?'}`;
-    let change;
-    if (card.pool === 'bugs') change = card.fix ?? '?';
-    else if (card.pending) change = `pending: ${card.whyThisMany ?? 'no reason'}`;
-    else if (card.carriedBy) {
-      const carrierPlanned = card.planned.includes(card.carriedBy);
-      change = `carried by ${card.carriedBy}${carrierPlanned ? ' (planned)' : ''}`;
-    } else if (card.changeCount === '0') change = '0 changes (direct/decision)';
-    else if (card.planned.length > 0 && card.changeCount === null) change = 'no Change map';
-    else {
-      change = `${card.changeCount ?? '?'} change(s): ${card.changes || 'none'}`;
-      if (card.planned.length > 0) change += ` · planned: ${card.planned.join(', ')}`;
-    }
+    const review = card.review ? ` review=${card.review}` : '';
+    const map = card.pool === 'bugs'
+      ? `fix: ${card.fix ?? 'none'}`
+      : card.pending
+        ? `pending: ${card.whyThisMany ?? 'no reason'}`
+        : card.carriedBy
+          ? `carried by ${card.carriedBy}`
+          : card.changeCount === '0'
+            ? '0 changes'
+            : `${card.changeCount ?? '?'} change(s): ${card.changes || 'none'}`;
     const warn = /^\d+$/.test(card.changeCount ?? '') && Number(card.changeCount) > 3 ? ' [warn: >3 changes]' : '';
-    process.stdout.write(`  ${card.pool.padEnd(6)} ${card.id.padEnd(46)} ${state.padEnd(26)} ${change}${warn}\n`);
+    process.stdout.write(`  ${card.pool.padEnd(6)} ${card.id.padEnd(46)} ${state.padEnd(24)}${review.padEnd(16)} ${map}${warn}\n`);
+    if (card.next) process.stdout.write(`         ${card.next}\n`);
   }
 
   process.stdout.write('\nActive triggers\n');
@@ -119,10 +164,12 @@ function main() {
   process.stdout.write('\nResearch threads\n');
   if (report.research.length === 0) process.stdout.write('  (none)\n');
   for (const thread of report.research) {
-    process.stdout.write(`  ${thread.thread}  candidates: ${thread.candidates.length}\n`);
+    process.stdout.write(`  ${thread.thread}  ${thread.status ?? '?'}  candidates: ${thread.candidates.length}\n`);
+    if (thread.question) process.stdout.write(`      ${thread.question}\n`);
     if (thread.candidates.length > 0) {
       for (const candidate of thread.candidates) process.stdout.write(`    - ${candidate}\n`);
     }
+    process.stdout.write(`      ${thread.next}\n`);
   }
 }
 

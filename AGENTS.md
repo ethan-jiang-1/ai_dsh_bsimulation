@@ -16,11 +16,13 @@ Start here; load the next doc only when the task needs it:
 | you are changing the package form (bundle/preset/skill/client) | [docs/guides/67-dsh-pack-conformance.md](docs/guides/67-dsh-pack-conformance.md) — the plugin-publish contract |
 | a product term is ambiguous, or you are naming an artifact | [CONTEXT-MAP.md](CONTEXT-MAP.md) + [docs/CONTEXT.md](docs/CONTEXT.md) |
 | you need to locate a fact | [docs/00-index.md](docs/00-index.md) |
+| you are capturing, qualifying, landing, or closing a `_backlog` card | [_backlog/AGENTS.md](_backlog/AGENTS.md) — five gates, three tracks, commands |
+| you are opening, applying, or archiving an OpenSpec change | [openspec/AGENTS.md](openspec/AGENTS.md) — change lifecycle, artifact owners, closeout |
+| you are deciding the change set for a ready card | [issues-to-openspec](_backlog/methods/issues-to-openspec.md) — capability, cardinality, intent carry |
 | you are about to edit code, tests, or docs | [docs/guides/60-dev-loop.md](docs/guides/60-dev-loop.md) |
 | you are running the product | [scaffold/AGENTS.md](packages/bizsim-pack/scaffold/AGENTS.md), the run manual copied from the pack's run scaffold assets |
 
-The chain is a budget, not a checklist: a fresh agent should reach a narrow,
-task-specific diff without reading every design doc first.
+The chain is a budget: reach a narrow, task-specific diff without reading every design doc.
 
 ## Layout
 
@@ -36,16 +38,40 @@ probes/                      live observation (page render, page turn, session l
 tests/                       keyless tests
 snapshots/                   tracked observation fixtures (page and session log)
 docs/                        current contracts, design, guides
-_backlog/                    issues / bugs / research / methods / triggers (non-authoritative)
-openspec/                    capability specs and changes (authoritative contracts)
+_backlog/                    intent: issues / bugs / research / methods / triggers; manual `_backlog/AGENTS.md`
+openspec/                    contract: specs / changes / templates; manual `openspec/AGENTS.md`
 ```
-
 No `notes/` lifecycle directory. No `_backlog/plans/`. A change's design
 reasoning lives in `openspec/changes/<id>/design.md`; cross-change decisions
 get one line in [docs/decisions.md](docs/decisions.md).
 
-## Commands
+## Workflow
 
+Intent lives in `_backlog`, the contract in `openspec`, delivery in code. Three
+tracks share five gates; `ready` selects a carrier, it does not authorize.
+
+```text
+研究 → 定性/ready → 落地 → 审查/验收 → 归档
+```
+
+| Track | States | Carrier |
+|---|---|---|
+| issue | `推敲中 → 待落地 → 已结` (+`需要人`) | `## Change map` → OpenSpec change |
+| bug | `调查中 → 修就绪 → 已落修 → 已修` (+`不修`/`需要人`) | fix change |
+| research | `调研中 → 已定性`; archive by directory | produced cards |
+
+- A ready card plus a decided `## Change map` goes to the method; `openspec:new`
+  creates the change and links it. The card stays in its gate until archive; a
+  direct user assignment may execute without a card, but a change names its card.
+- Review is a guard, not a state: mechanical checks never skip; `protected`
+  needs a human; docs/tooling may skip with a recorded reason.
+- The card and its carrier archive in one closeout:
+  `pnpm openspec:archive <change> --issue <card> --close --review ...`.
+- Upstream [_backlog/AGENTS.md](_backlog/AGENTS.md); downstream
+  [openspec/AGENTS.md](openspec/AGENTS.md); change set
+  [issues-to-openspec](_backlog/methods/issues-to-openspec.md).
+
+## Commands
 ```sh
 git submodule update --init --recursive  # fetch pinned vendor/dsh
 pnpm install                 # install root + vendor workspace deps
@@ -54,6 +80,11 @@ pnpm dsh --version           # submodule source CLI; full client build is option
 pnpm verify                  # L0 structure gates
 pnpm test                    # keyless tests
 pnpm openspec:check          # openspec validate + change/card shape
+pnpm backlog:new issue|bug|research --slug <slug>   # scaffold a card
+pnpm backlog:status          # live cards + next action
+pnpm backlog:move <id> --status <state> [--review ...]
+pnpm openspec:new <change> --issue <card>
+pnpm openspec:archive <change> --issue <card> --close --review ...
 pnpm bsim --help             # product CLI: setup/init/list/index/start/adopt/doctor/status/check/...
 pnpm export-dist             # pack -> _dist/ tarball + generated 安装手册.md
 pnpm dsh --profile bizsim --port 3132   # dev Web surface; never the default 3080
@@ -92,18 +123,12 @@ pnpm --dir vendor/dsh install && bash dev/vendor-build.sh
   written only by `bsim`. The DSH session log is the execution event source, not
   business state. The Lead session is created on the project workspace and bound
   to the run; a cwd-is-run session is legacy.
-- **Two ledgers, one implementation channel.** `_backlog` is intent/analysis;
-  `openspec` is authority/contract; implementation goes through a change.
-- **Minimal change set.** 0/1/N changes or a `carried_by` relation per issue,
-  decided by capability/landing/review boundaries and recorded in
-  `## Change map` / `## Decomposition`. Procedure:
-  [issues-to-openspec](_backlog/methods/issues-to-openspec.md).
 - **One vocabulary.** Coined and retired words live in
   [docs/CONTEXT.md](docs/CONTEXT.md); the `terms` gate fails a live carrier that
   reintroduces a retired word. Do not coin a second name for the same object.
 - **No notes layer.** Decisions: `openspec/changes/<id>/design.md` + one-line
-  `docs/decisions.md` entries. Issues graduate to changes via
-  `_backlog/methods/issues-to-openspec.md`.
+  `docs/decisions.md` entries. Cards graduate via the method; the change and the
+  card archive together.
 - **Product gate ≠ dev gate.** `bsim check` is a run gate; `pnpm verify` and
   `pnpm test` are repository gates. Both must stay honest.
 - **Report only checks actually run.** Never claim a run or a model behavior

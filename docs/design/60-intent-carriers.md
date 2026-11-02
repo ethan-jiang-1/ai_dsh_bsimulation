@@ -4,20 +4,22 @@
 
 | Intent | Carrier | Lifecycle | Not |
 |---|---|---|---|
-| Unclear problem | `_backlog/issues/` | `推敲中` → `已完备` (or `需要人`) → `已结`; `## Change map` is `pending`, `0`, `1..N`, or `carried_by` | spec |
-| Long analysis / blueprint | `_backlog/research/` | living; link from issue/change | authority |
-| Defect | `_backlog/bugs/` | `调查中` → `修就绪` → `已落修` → `已修` | change |
+| Unclear problem | `_backlog/issues/` | `推敲中` → `待落地` (or `需要人`) → `已结`; a decided `## Change map` at `待落地`; `review` recorded at close | spec |
+| Long analysis / blueprint | `_backlog/research/` | `调研中` → `已定性`; archive the whole thread by directory | authority |
+| Defect | `_backlog/bugs/` | `调查中` → `修就绪` → `已落修` → `已修` (+`不修`/`需要人`); `fix` names the change or `direct` | change |
 | Method | `_backlog/methods/` | living; `issues-to-openspec` is the bridge | task queue |
 | Revisit condition | `_backlog/triggers.md` | active → fired/retired | decision |
-| Capability contract | `openspec/specs/<cap>/spec.md` | current; changes via delta | docs |
-| Change proposal/design/tasks | `openspec/changes/<id>/` | proposed → applied → archived (convention; no stored field) | backlog |
+| Capability contract | `openspec/specs/<cap>/spec.md` | current; changes only via archive | docs |
+| Change proposal/design/tasks | `openspec/changes/<id>/` | proposed → applied → archived (convention; no stored field); manual `openspec/AGENTS.md` | backlog |
+| Review record | card/title-page frontmatter | `review: agent|user|skipped`, `reviewed`, `reviewer`, `review_note`; a guard, not a state | state machine |
 | Decision rationale | `openspec/changes/<id>/design.md` | change-scoped | docs/design |
 | Decision index | `docs/decisions.md` | one line per D-* | rationale dump |
 | Current architecture/guide | `docs/design/`, `docs/guides/` | now only | history |
 | Product run | `<workspace>/runs/case-<slug>/` | gitignored data | docs |
 
-There is no `notes/` lifecycle directory and no `_backlog/plans/`. An issue
-graduates to a change through
+There is no `notes/` lifecycle directory and no `_backlog/plans/`. The card state
+machine is [_backlog/AGENTS.md](../../_backlog/AGENTS.md); the change lifecycle is
+[openspec/AGENTS.md](../../openspec/AGENTS.md); the bridge is
 [`_backlog/methods/issues-to-openspec.md`](../../_backlog/methods/issues-to-openspec.md).
 
 ## See also

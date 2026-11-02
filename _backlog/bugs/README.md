@@ -1,23 +1,55 @@
 # Bugs
 
-Template:
+A bug is an observed defect, not a task list. The state machine, review matrix,
+and commands are in [../AGENTS.md](../AGENTS.md).
 
-```markdown
-# BUG-NNN: <one-line symptom>
-> 严重级别: P0/P1/P2 | 发现: YYYY-MM-DD | 状态: 调查中
-> 修复: <change-name or none>
+## Template
 
-## 症状
-## 根因
-## 复现
-## 修好判据
-## 修复关联
+New cards come from `pnpm backlog:new bug --slug <slug> --title "..." --severity P1`.
+The shape is owned by [`checks/backlog/templates/bug.md`](../../checks/backlog/templates/bug.md).
+
+```yaml
+---
+status: 调查中
+opened: YYYY-MM-DD
+severity: P0 | P1 | P2
+fix: none | direct | <change-id>
+---
 ```
 
-Status: `调查中` → `修就绪` (root cause + fix plan + criteria) → `已落修`
-(change landed) → `已修` (criteria met + evidence). That is the whole enum;
-`pnpm openspec:check` rejects anything else. Fixed bugs are never reopened; a
-regression is a new bug that references the old one.
+Sections: `## 症状`, `## 根因`, `## 复现`, `## 修好判据`, `## 修复关联`. The
+`fix` pointer is frontmatter; the section carries evidence, not a second pointer.
 
-A bug card needs `## 症状`, `## 根因`, `## 复现`, `## 修好判据`, and
-`## 修复关联` (or an explicit `none`); the check enforces the shapes, not the prose.
+## States
+
+`调查中` → `修就绪` → `已落修` → `已修`, plus `不修` (won't fix / rejected) and
+`需要人` (blocked on a named human). There is no `待审`; review is a record, not a
+state. `已修` and `不修` are terminal; a regression is a new bug referencing the
+old one.
+
+## Guards
+
+- `修就绪`: `## 根因` and `## 修好判据` have content; the fix is in the tree or
+  planned. A P0 or a change touching a protected surface gets a `protected`
+  change with human Approval, not a card rule.
+- `已落修`: `fix` names the change or `direct`; the fix is in the tree; the
+  change may still be active.
+- `已修`: the fix change is archived (or `fix: direct`); `## 修复关联` has
+  evidence; `review` recorded; the bug is archived.
+- `不修`: `review: user|skipped` + a reason in `review_note`; archived.
+- `需要人`: `blocked_by: human:<name>`; only a user answer moves it.
+
+## Fix pointer
+
+- `fix: <change-id>`: the fix lands through an OpenSpec change; `openspec:new`
+  sets it, and the same change archives with the bug.
+- `fix: direct`: a bounded direct fix (test/wording/narrow implementation) with
+  the evidence in `## 修复关联`.
+- `fix: none`: not yet chosen; legal only before `已落修`.
+
+## Closeout
+
+The bug and its fix change archive in one closeout:
+`pnpm openspec:archive <change> --issue <bug> --close --review ...`. The closeout
+sets `已修` and archives the card. A direct fix closes with
+`pnpm backlog:move <bug> --status 已修 --review ...`.

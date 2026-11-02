@@ -1,7 +1,7 @@
 # Prompt input for `openspec instructions` and the process rules the gate reads.
-# Shape is owned by `pnpm openspec:check`; process by
-# `_backlog/methods/issues-to-openspec.md`. Every line below is a lesson this
-# repo already paid for; keep it that way.
+# Shape: `pnpm openspec:check` + `schemas/bizsim/templates/`. Local lifecycle:
+# `openspec/AGENTS.md`. Bridge: `_backlog/methods/issues-to-openspec.md`. This
+# file is a prompt cache; the manual and gate win on conflict.
 
 schema: bizsim
 
@@ -70,16 +70,17 @@ context: |-
   Create the change with `pnpm openspec:new <name> --issue <card>`. It calls
   `openspec new change --schema bizsim` (the stock CLI creates only
   `.openspec.yaml`) and renders `openspec/schemas/bizsim/templates/`, so the
-  proposal already carries the eight sections and the source_issue. Do not
-  create the directory by hand: `openspec status` and `archive` read its
-  `.openspec.yaml`.
+  proposal already carries the eight sections and the source_issue. It links the
+  card (sets a bug `fix`) but does not move the card: the issue stays `待落地`,
+  the bug stays `修就绪` until the fix lands. Do not create the directory by
+  hand: `openspec status` and `archive` read its `.openspec.yaml`.
 
   A page or end-to-end claim needs a live observation. Evidence that was not
   collected is named as not collected.
 
 rules:
   proposal:
-    - "`Decomposition.source_issue` resolves to an existing card stem under `_backlog/issues/` or `_backlog/bugs/`."
+    - "`Decomposition.source_issue` resolves to a `待落地` issue or a `修就绪|已落修` bug under `_backlog/`."
     - "`What Changes` ends with the explicit non-scope (明确不做) and names concrete things, not `none`."
   design:
     - "Name the options that actually lost and the failure each would cause. When none exist, write `none: <reason>`."
@@ -92,7 +93,9 @@ operations:
     guidance:
       - "Red test first. If the red run was not captured, say so in the Deviation Register instead of claiming it."
       - "Run `pnpm verify`, `pnpm test`, and the narrowest behavior check; `bsim check` is a different claim."
+      - "After apply: the issue stays `待落地`; move the bug to `已落修`. Record what actually ran in the Delivery Record."
   archive:
     guidance:
       - "Before archiving, scan `_backlog/triggers.md` and record why each active trigger does not fire."
-      - "Closeout order: `pnpm openspec:check` → add the `D*` line in `docs/decisions.md` → `openspec archive <id> --yes` → `pnpm openspec:index` → update `openspec/changes/archive/STATUS.md` when the change is superseded, process-only, or load-bearing → close the card."
+      - "Review is a guard, not a state: protected → user; contract → agent|user; skip_specs/0-change → skipped with a note."
+      - "Closeout: `pnpm openspec:check` → add the `D*` line when the tradeoff is durable → `pnpm openspec:archive <id> --issue <card> --close --review ...` (the wrapper archives and closes the card in one closeout) → update `openspec/changes/archive/STATUS.md` when the change is superseded, process-only, or load-bearing."

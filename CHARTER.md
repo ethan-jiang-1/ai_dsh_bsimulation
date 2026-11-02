@@ -78,11 +78,13 @@ the policy owns the admission rule.
 - **Invariant:** one issue maps to the fewest changes; a change lands one
   bounded contract question / reviewable slice (typically 2–4 requirements,
   at most 2 capabilities and 6 total A+M+R blocks); tasks and the delivery
-  record are complete before archive.
-- **Owner:** [issues-to-openspec](_backlog/methods/issues-to-openspec.md).
-- **Detector:** `pnpm openspec:check` + the archive audit.
+  record are complete before archive. A card and its carrier archive in one
+  closeout; review is a guard recorded at close, not a state.
+- **Owner:** [issues-to-openspec](_backlog/methods/issues-to-openspec.md) +
+  [_backlog/AGENTS.md](_backlog/AGENTS.md) + [openspec/AGENTS.md](openspec/AGENTS.md).
+- **Detector:** `pnpm openspec:check` + the archive audit + the card's review record.
 - **Anti-pattern:** a card as a second spec, a change that is only a file list,
-  or an archived change with open tasks.
+  an archived change with open tasks, or "card closed, change alive".
 - **Policy:** [simple reliable control](openspec/policies/simple-reliable-control.md).
 
 ## 8. Disclosure is a budget

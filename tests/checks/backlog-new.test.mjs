@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { repoRoot } from '../../checks/gates/lib.mjs';
+
+const root = repoRoot();
+
+function tempRoot() {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-backlog-new-'));
+  fs.cpSync(path.join(root, 'checks'), path.join(tmp, 'checks'), { recursive: true });
+  for (const pool of ['issues', 'bugs', 'research']) {
+    fs.mkdirSync(path.join(tmp, '_backlog', pool), { recursive: true });
+  }
+  fs.writeFileSync(path.join(tmp, '_backlog/research/README.md'), `# research
+
+| 名头 | 问题 | 消费者 | 材料 |
+|---|---|---|---|
+`, 'utf8');
+  return tmp;
+}
+
+function run(tmp, args) {
+  return execFileSync(process.execPath, ['checks/backlog/new.mjs', ...args], {
+    cwd: tmp,
+    encoding: 'utf8',
+  });
+}
+
+function onlyFile(dir, suffix = '.md') {
+  return fs.readdirSync(dir).filter((name) => name.endsWith(suffix))[0];
+}
+
+test('backlog:new scaffolds an issue with frontmatter and the ready sections', () => {
+  const tmp = tempRoot();
+  try {
+    const out = run(tmp, ['issue', '--slug', 'demo', '--title', 'Demo issue', '--type', 'Task']);
+    assert.match(out, /created _backlog\/issues\/\d{4}-\d{2}-\d{2}-demo\.md/);
+    const name = onlyFile(path.join(tmp, '_backlog/issues'));
+    const text = fs.readFileSync(path.join(tmp, '_backlog/issues', name), 'utf8');
+    assert.match(text, /^status: 推敲中$/m);
+    assert.match(text, /^opened: \d{4}-\d{2}-\d{2}$/m);
+    assert.match(text, /^type: Task$/m);
+    assert.match(text, /## 方案与取舍/);
+    assert.match(text, /## 验收标准/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('backlog:new scaffolds a bug with severity and fix:none', () => {
+  const tmp = tempRoot();
+  try {
+    run(tmp, ['bug', '--slug', 'crash', '--title', 'Crash', '--severity', 'P2']);
+    const name = onlyFile(path.join(tmp, '_backlog/bugs'));
+    const text = fs.readFileSync(path.join(tmp, '_backlog/bugs', name), 'utf8');
+    assert.match(text, /^status: 调查中$/m);
+    assert.match(text, /^severity: P2$/m);
+    assert.match(text, /^fix: none$/m);
+    assert.match(text, /## 修好判据/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('backlog:new scaffolds a research thread and appends its index row', () => {
+  const tmp = tempRoot();
+  try {
+    run(tmp, ['research', '--slug', 'topic', '--title', 'Topic', '--question', 'why?', '--consumer', 'card-a']);
+    const dirs = fs.readdirSync(path.join(tmp, '_backlog/research')).filter((name) => name !== 'README.md');
+    assert.equal(dirs.length, 1);
+    const title = fs.readFileSync(path.join(tmp, '_backlog/research', dirs[0], 'README.md'), 'utf8');
+    assert.match(title, /^status: 调研中$/m);
+    assert.match(title, /> 问题：why\?/);
+    assert.match(title, /> 消费者：card-a/);
+    const index = fs.readFileSync(path.join(tmp, '_backlog/research/README.md'), 'utf8');
+    assert.match(index, new RegExp(`${dirs[0]}\\/README\\.md`));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('backlog:new refuses a duplicate stem', () => {
+  const tmp = tempRoot();
+  try {
+    run(tmp, ['issue', '--slug', 'demo']);
+    assert.throws(
+      () => run(tmp, ['issue', '--slug', 'demo']),
+      (error) => /already exists/.test(error.stderr),
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

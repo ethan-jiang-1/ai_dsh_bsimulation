@@ -18,8 +18,11 @@ A delivery is one vertical slice: code/config + test + docs (current contract)
 |---|---|
 | Requirement-level behavior, preset/skill structure, run protocol, gates, schemas | `openspec/changes/<id>/` |
 | Pure implementation, tests, wording, a decision | direct edit + minimum evidence; 0 changes. A routed tooling/docs change is 1 with `skip_specs: true` |
-| Problem/analysis | `_backlog/issues/` or `_backlog/research/` |
+| Problem/analysis | `_backlog/issues/` or `_backlog/research/`; new cards with `pnpm backlog:new` |
 | Durable decision | change `design.md` + one line in [decisions.md](../decisions.md) |
+
+The card state machine is [`_backlog/AGENTS.md`](../../_backlog/AGENTS.md); the
+change lifecycle is [`openspec/AGENTS.md`](../../openspec/AGENTS.md).
 
 ## Change cardinality
 
@@ -37,10 +40,12 @@ pnpm test
 pnpm openspec:check          # the intent -> contract bridge alone
 pnpm openspec:audit          # archived changes: no open box, four-field record
 pnpm openspec:new <name> --issue <card-id>
-pnpm openspec:archive <name> --skip-specs [--issue <card-id>] [--close]
+pnpm openspec:archive <name> [--skip-specs] [--issue <card-id>] \
+  [--close --review agent|user|skipped --reviewer <who> --note <why>]
 pnpm openspec:index          # regenerate archive/INDEX.md after archive
-pnpm backlog:status          # live cards, triggers, in-flight changes
-pnpm backlog:move <id> --status <state> [--change <id>]... [--archive]
+pnpm backlog:new issue|bug|research --slug <slug>
+pnpm backlog:status          # live cards, next action, triggers, in-flight changes
+pnpm backlog:move <id> --status <state> [--change <id>]... [--review ...]
 pnpm bsim --help
 ```
 
@@ -66,6 +71,10 @@ compensates for a red one.
 - tests/gates actually run (not "should pass");
 - `pnpm verify` + `pnpm test` green; `pnpm test:coverage` above its floor when
   you touched library code;
+- review recorded on the card (`review: agent|user|skipped` + `reviewed` +
+  `reviewer` + `review_note`); `skipped` never written as verified;
+- the card and its carrier archive in one closeout:
+  `pnpm openspec:archive <change> --issue <card> --close --review ...`;
 - after archive, `pnpm openspec:index` regenerates the archive index and
   `pnpm openspec:check` is green again;
 - when the archived change is superseded/amended, process-only, or load-bearing,
@@ -82,5 +91,7 @@ artifact names, writers, and which one is authority live in
 
 - Where facts live: [00-index](../00-index.md)
 - The code map: [src/README](../../packages/bizsim-pack/src/README.md)
+- Card states: [_backlog/AGENTS.md](../../_backlog/AGENTS.md)
+- Change lifecycle: [openspec/AGENTS.md](../../openspec/AGENTS.md)
 - The bridge procedure: [issues-to-openspec](../../_backlog/methods/issues-to-openspec.md)
 - Acceptance faces: [evaluation](../evaluation.md)

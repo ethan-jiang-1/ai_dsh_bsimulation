@@ -4,33 +4,24 @@
  * generated archive index, and (optionally) the owning backlog card.
  *
  *   node checks/openspec/archive-change.mjs <change-id> [--skip-specs] \
- *     [--issue <card-id>] [--close]
+ *     [--issue <card-id>] [--close --review agent|user|skipped \
+ *      --reviewer <who> --note <why>] [--reviewed YYYY-MM-DD]
  *
- * `--issue` only links the card; `--close` archives the card after the last
- * named change exists. When the archived change is superseded, process-only, or
- * load-bearing, update `openspec/changes/archive/STATUS.md`; the closeout prints
- * a reminder when the map drifts and `pnpm openspec:check` audits it. The raw `openspec archive` command remains available as
- * the escape hatch, but it does not run `pnpm openspec:check`.
+ * `--issue` only links the card; `--close` requires a review record, archives
+ * the change, and closes/archives the card in the same closeout. An already
+ * archived change still supports `--close` for the card (idempotent). See
+ * `openspec/AGENTS.md`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../gates/lib.mjs';
+import { repoRoot, resolveChange } from '../gates/lib.mjs';
 import { checkOpenSpec, resolveCli } from '../gates/openspec.mjs';
 import { renderArchiveIndex } from './archive-index.mjs';
 import { statusAuditErrors } from './status-audit.mjs';
 import { findCard, linkCard, moveCard } from '../backlog/move.mjs';
-import { resolveChange } from '../gates/lib.mjs';
-
-function namedChanges(card) {
-  const text = fs.readFileSync(card.file, 'utf8');
-  const value = text.match(/^[-*]\s*changes:\s*(.*)$/m)?.[1] ?? '';
-  const tokens = value.match(/`[^`]+`/g);
-  return (tokens ?? value.split(','))
-    .map((token) => token.replaceAll('`', '').trim())
-    .filter((token) => token && !/^none(?:\s*:|$)/i.test(token) && token.toLowerCase() !== 'n/a');
-}
+import { namedChangesOf, readCard, reviewErrors } from '../backlog/card.mjs';
 
 function defaultArchive(root, id, { skipSpecs = false } = {}) {
   const args = ['archive', id, '--yes'];
@@ -50,46 +41,125 @@ function assertNoOpenTasks(root, id) {
   if (open.length > 0) throw new Error(`cannot archive ${id}: ${open.length} open task box(es)`);
 }
 
+function archivedCard(card) {
+  return String(card?.file ?? '').includes(`${path.sep}_archive${path.sep}`);
+}
+
+function carriedCards(root, changeId) {
+  const dir = path.join(root, '_backlog/issues');
+  if (!fs.existsSync(dir)) return [];
+  const out = [];
+  for (const name of fs.readdirSync(dir)) {
+    if (!name.endsWith('.md') || name === 'README.md') continue;
+    const card = readCard(root, name.replace(/\.md$/, ''));
+    const by = String(card?.map?.carriedBy ?? '').replaceAll('`', '').trim();
+    if (!by) continue;
+    if (by === changeId || resolveChange(root, by)?.id === changeId) out.push(card);
+  }
+  return out;
+}
+
 export function closeout(root, {
   id,
   skipSpecs = false,
   issue = null,
   close = false,
+  review = null,
+  reviewed = null,
+  reviewer = null,
+  note = null,
   date = new Date().toISOString().slice(0, 10),
   gateFn = checkOpenSpec,
   archiveFn = defaultArchive,
   indexFn = defaultIndex,
+  reviewFn = reviewErrors,
 } = {}) {
   if (!id) throw new Error('missing change id');
   if (close && !issue) throw new Error('--close needs --issue <card-id>');
-  const card = issue ? findCard(root, issue) : null;
-  if (issue && !card) throw new Error(`card not found: ${issue}`);
+  const located = issue ? findCard(root, issue) : null;
+  if (issue && !located) throw new Error(`card not found: ${issue}`);
+  const card = issue ? readCard(root, issue) : null;
+  if (close && archivedCard(card)) {
+    return { id, issue, closed: false, already: true };
+  }
 
-  // Refuse a destructive archive when the requested close can never complete.
+  const change = resolveChange(root, id);
+  const activeChange = Boolean(change && !change.archived);
+
   if (close) {
-    const missing = namedChanges(card).filter((change) => !resolveChange(root, change));
+    const expected = card.pool === 'bugs' ? '已落修' : '待落地';
+    if (card.header.status !== expected) {
+      throw new Error(`${issue} is ${card.header.status ?? 'missing'}; expected ${expected} before --close`);
+    }
+    if (!review) throw new Error('--close needs --review agent|user|skipped');
+    const fields = {
+      review,
+      reviewed: reviewed ?? date,
+      reviewer: reviewer ?? null,
+      review_note: note ?? null,
+    };
+    const errors = reviewFn(root, card, fields);
+    if (errors.length > 0) throw new Error(`review for ${issue}: ${errors.join('; ')}`);
+    const named = namedChangesOf(card);
+    const missing = named.filter((changeId) => !resolveChange(root, changeId));
     if (missing.length > 0) throw new Error(`cannot close ${issue}: change not found: ${missing.join(', ')}`);
+    const activeOther = named.filter((changeId) => {
+      const found = resolveChange(root, changeId);
+      return found && !found.archived && found.id !== change?.id;
+    });
+    if (activeOther.length > 0) {
+      throw new Error(`cannot close ${issue}: archive the other changes first: ${activeOther.join(', ')}`);
+    }
   }
 
   const gate = gateFn(root);
   if (!gate.ok) throw new Error(`repository gate failed: ${(gate.errors ?? []).join('; ')}`);
 
-  assertNoOpenTasks(root, id);
-  archiveFn(root, id, { skipSpecs });
-  indexFn(root);
-
-  const statusFile = path.join(root, 'openspec/changes/archive/STATUS.md');
-  if (fs.existsSync(statusFile)) {
-    const gaps = statusAuditErrors(root);
-    if (gaps.length > 0) {
-      process.stderr.write(`archive status: update openspec/changes/archive/STATUS.md — ${gaps.join('; ')}\n`);
+  if (activeChange) {
+    assertNoOpenTasks(root, id);
+    archiveFn(root, id, { skipSpecs });
+    indexFn(root);
+    const statusFile = path.join(root, 'openspec/changes/archive/STATUS.md');
+    if (fs.existsSync(statusFile)) {
+      const gaps = statusAuditErrors(root);
+      if (gaps.length > 0) {
+        process.stderr.write(`archive status: update openspec/changes/archive/STATUS.md — ${gaps.join('; ')}\n`);
+      }
     }
   }
 
   if (issue) {
     if (close) {
       const status = card.pool === 'bugs' ? '已修' : '已结';
-      moveCard(root, { id: issue, status, change: id, archive: true, date });
+      moveCard(root, {
+        id: issue,
+        status,
+        change: id,
+        archive: true,
+        review,
+        reviewed: reviewed ?? date,
+        reviewer,
+        note,
+        date,
+      });
+      for (const carried of carriedCards(root, id)) {
+        if (archivedCard(carried)) continue;
+        try {
+          moveCard(root, {
+            id: carried.id,
+            status: '已结',
+            change: id,
+            archive: true,
+            review,
+            reviewed: reviewed ?? date,
+            reviewer,
+            note,
+            date,
+          });
+        } catch (error) {
+          process.stderr.write(`carried card ${carried.id} not closed: ${error.message}\n`);
+        }
+      }
     } else {
       linkCard(root, { id: issue, change: id, date });
     }
@@ -104,7 +174,7 @@ function main() {
     return index >= 0 ? rest[index + 1] ?? null : null;
   };
   if (!id || id.startsWith('-')) {
-    console.error('usage: node checks/openspec/archive-change.mjs <change-id> [--skip-specs] [--issue <card-id>] [--close]');
+    console.error('usage: node checks/openspec/archive-change.mjs <change-id> [--skip-specs] [--issue <card-id>] [--close --review agent|user|skipped --reviewer <who> --note <why>]');
     process.exit(2);
   }
   try {
@@ -113,8 +183,12 @@ function main() {
       skipSpecs: rest.includes('--skip-specs'),
       issue: flag('--issue'),
       close: rest.includes('--close'),
+      review: flag('--review'),
+      reviewed: flag('--reviewed'),
+      reviewer: flag('--reviewer'),
+      note: flag('--note'),
     });
-    process.stdout.write(`archived ${result.id}${result.issue ? `; card ${result.issue} ${result.closed ? 'closed' : 'linked'}` : ''}\n`);
+    process.stdout.write(`archived ${result.id}${result.issue ? `; card ${result.issue} ${result.closed ? 'closed' : 'linked'}` : ''}${result.already ? ' (already archived)' : ''}\n`);
   } catch (error) {
     process.stderr.write(`openspec:archive: ${error.message}\n`);
     process.exitCode = 2;

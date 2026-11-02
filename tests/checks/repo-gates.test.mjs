@@ -83,7 +83,12 @@ function processRoot() {
   }
   write(root, '_backlog/triggers.md', '# triggers\n');
   write(root, '_backlog/README.md', '# backlog\n');
+  write(root, '_backlog/AGENTS.md', '# upstream\n\n## Five gates\n\n- 待落地\n- 修就绪\n- review\n');
   write(root, '_backlog/issues/README.md', '## Change map\n');
+  write(root, 'openspec/AGENTS.md', '# downstream\n\n## Change lifecycle\n\n- proposed\n- archived\n- review\n');
+  for (const template of ['issue.md', 'bug.md', 'research.md']) {
+    write(root, `checks/backlog/templates/${template}`, '# template\n');
+  }
   write(root, 'openspec/specs/run-protocol/spec.md', '# run protocol\n');
   write(root, 'openspec/schemas/bizsim/templates/proposal.md', '## Decomposition\n');
   write(root, 'openspec/config.yaml', '## Change cardinality\n');

@@ -70,9 +70,57 @@ x
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
       }),
-      (error) => /not 已完备/.test(error.stderr),
+      (error) => /not 待落地/.test(error.stderr),
     );
     assert.equal(fs.existsSync(path.join(tmp, 'openspec/changes/probe')), false);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('the scaffolder links a ready issue but leaves it 待落地', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-new-change-ready-'));
+  try {
+    fs.cpSync(path.join(root, 'checks'), path.join(tmp, 'checks'), { recursive: true });
+    fs.cpSync(path.join(root, 'openspec/schemas'), path.join(tmp, 'openspec/schemas'), { recursive: true });
+    fs.copyFileSync(path.join(root, 'openspec/config.yaml'), path.join(tmp, 'openspec/config.yaml'));
+    fs.symlinkSync(path.join(root, 'node_modules'), path.join(tmp, 'node_modules'), 'dir');
+    fs.mkdirSync(path.join(tmp, '_backlog/issues'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, '_backlog/issues/card.md'), `---
+status: 待落地
+opened: 2026-10-25
+type: Task
+---
+
+# Issue: card
+
+## 问题与期望结果
+
+x
+
+## 方案与取舍
+
+y
+
+## 验收标准
+
+- observable
+
+## Change map
+
+- change_count: 1
+- changes: \`probe\`
+- why_this_many: one boundary
+- not_split_because: one landing
+- landing_order: 1/1
+`, 'utf8');
+    execFileSync(process.execPath, ['checks/openspec/new-change.mjs', 'probe', '--issue', 'card', '--no-spec'], {
+      cwd: tmp,
+      encoding: 'utf8',
+    });
+    const text = fs.readFileSync(path.join(tmp, '_backlog/issues/card.md'), 'utf8');
+    assert.match(text, /^status: 待落地$/m);
+    assert.match(text, /- change: `probe` \(proposed\)/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

@@ -82,6 +82,7 @@ case runs; keep them for provenance and do not read them as runtime contract.
 - `2026-10-30-openspec-status-audit` — D86 STATUS audit (names, banners, process-only set, successor decisions, links).
 - `2026-10-30-research-shelf-gate` — D87 research shelf shape gate (`checkOpenSpec`).
 - `2026-11-02-docs-conformance` — D95 data card, manual shape, archive citation, history pruning.
+- `2026-11-02-backlog-lifecycle` — D96 five-gate/three-track card lifecycle, `openspec/AGENTS.md`, review closeout.
 
 ## Load-bearing history — do not move
 

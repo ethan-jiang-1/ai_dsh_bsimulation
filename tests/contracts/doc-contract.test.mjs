@@ -203,7 +203,9 @@ test('every dev dsh plugin example selects the isolated home', () => {
 
 test('the entry chain keeps its disclosure budget', () => {
   const budgets = {
-    'AGENTS.md': 130,
+    // The root bus grew by the Workflow section in backlog-lifecycle (D96);
+    // 140 matches the process gate. Compress before raising either again.
+    'AGENTS.md': 140,
     'README.md': 130,
     'CHARTER.md': 130,
     'CONTEXT-MAP.md': 80,

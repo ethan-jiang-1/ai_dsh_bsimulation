@@ -16,27 +16,51 @@ function write(root, rel, text) {
   return file;
 }
 
-function card(root, id, changes) {
-  return write(root, `_backlog/issues/${id}.md`, `# Issue: ${id}
+function card(root, id, changes, status = '待落地') {
+  return write(root, `_backlog/issues/${id}.md`, `---
+status: ${status}
+opened: 2026-10-25
+type: Task
+---
 
-> 立卡: 2026-10-25 | 状态: 已完备 | 类型: Task | 毕业门: 未过 | 可关闭: 否
+# Issue: ${id}
 
-## 落地关联
+## 问题与期望结果
 
-- change: none
+x
+
+## 方案与取舍
+
+y
+
+## 验收标准
+
+- observable
 
 ## Change map
 
 - change_count: ${changes.length}
 - changes: ${changes.map((change) => `\`${change}\``).join(', ')}
-- why_this_many: x
-- not_split_because: y
+- why_this_many: one boundary
+- not_split_because: one landing
 - landing_order: 1/${changes.length}
+
+## 落地关联
+
+- change: none
 `);
 }
 
-function activeChange(root, id) {
+function activeChange(root, id, { klass = null } = {}) {
   fs.mkdirSync(path.join(root, 'openspec/changes', id), { recursive: true });
+  if (klass) {
+    write(root, `openspec/changes/${id}/proposal.md`, `# Proposal: ${id}
+
+## Routing
+
+- class: ${klass}
+`);
+  }
 }
 
 function tasks(root, id, open = false) {
@@ -62,6 +86,9 @@ test('a single-change card closes after the archive is dated', () => {
     id: 'change-a',
     issue: 'card-a',
     close: true,
+    review: 'agent',
+    reviewer: 'agent',
+    note: 'reviewed the change and the acceptance evidence',
     gateFn: gateOk,
     indexFn: noIndex,
     archiveFn: (r, id) => archiveChange(r, id),
@@ -70,8 +97,62 @@ test('a single-change card closes after the archive is dated', () => {
   const archived = path.join(root, '_backlog/_archive/issues/card-a.md');
   assert.equal(fs.existsSync(archived), true);
   const text = fs.readFileSync(archived, 'utf8');
-  assert.match(text, /状态: 已结 /);
+  assert.match(text, /^status: 已结$/m);
+  assert.match(text, /^review: agent$/m);
   assert.match(text, /- change: `change-a` \(archived 2026-10-22\)/);
+});
+
+test('--close refuses without a review record', () => {
+  const root = tempRoot();
+  activeChange(root, 'change-a');
+  tasks(root, 'change-a');
+  card(root, 'card-a', ['change-a']);
+  let archived = false;
+  assert.throws(
+    () => closeout(root, {
+      id: 'change-a',
+      issue: 'card-a',
+      close: true,
+      gateFn: gateOk,
+      indexFn: noIndex,
+      archiveFn: () => { archived = true; },
+    }),
+    /--review/,
+  );
+  assert.equal(archived, false);
+});
+
+test('a protected change refuses an agent review and accepts a human', () => {
+  const root = tempRoot();
+  activeChange(root, 'change-a', { klass: 'protected' });
+  tasks(root, 'change-a');
+  card(root, 'card-a', ['change-a']);
+  assert.throws(
+    () => closeout(root, {
+      id: 'change-a',
+      issue: 'card-a',
+      close: true,
+      review: 'agent',
+      reviewer: 'agent',
+      note: 'x',
+      gateFn: gateOk,
+      indexFn: noIndex,
+      archiveFn: (r, id) => archiveChange(r, id),
+    }),
+    /protected change requires review: user/,
+  );
+  const result = closeout(root, {
+    id: 'change-a',
+    issue: 'card-a',
+    close: true,
+    review: 'user',
+    reviewer: 'human:bowhead',
+    note: 'approved',
+    gateFn: gateOk,
+    indexFn: noIndex,
+    archiveFn: (r, id) => archiveChange(r, id),
+  });
+  assert.equal(result.closed, true);
 });
 
 test('a multi-change card refuses to close while a named change is missing', () => {
@@ -85,6 +166,9 @@ test('a multi-change card refuses to close while a named change is missing', () 
       id: 'change-a',
       issue: 'card-m',
       close: true,
+      review: 'agent',
+      reviewer: 'agent',
+      note: 'x',
       gateFn: gateOk,
       indexFn: noIndex,
       archiveFn: (r, id) => { archived = true; archiveChange(r, id); },
@@ -105,6 +189,9 @@ test('a gate failure aborts before the archive', () => {
       id: 'change-a',
       issue: 'card-a',
       close: true,
+      review: 'agent',
+      reviewer: 'agent',
+      note: 'x',
       gateFn: () => ({ ok: false, errors: ['shape'] }),
       indexFn: noIndex,
       archiveFn: () => { archived = true; },
@@ -128,6 +215,7 @@ test('link-only leaves the card live and records the archived change', () => {
     archiveFn: (r, id) => archiveChange(r, id),
   });
   assert.equal(fs.existsSync(file), true);
+  assert.match(fs.readFileSync(file, 'utf8'), /^status: 待落地$/m);
   assert.match(fs.readFileSync(file, 'utf8'), /- change: `change-a` \(archived 2026-10-22\)/);
 });
 
@@ -142,6 +230,9 @@ test('an open task box refuses the archive', () => {
       id: 'change-a',
       issue: 'card-a',
       close: true,
+      review: 'agent',
+      reviewer: 'agent',
+      note: 'x',
       gateFn: gateOk,
       indexFn: noIndex,
       archiveFn: () => { archived = true; },
@@ -149,4 +240,25 @@ test('an open task box refuses the archive', () => {
     /open task box/,
   );
   assert.equal(archived, false);
+});
+
+test('an already archived change still closes the card', () => {
+  const root = tempRoot();
+  activeChange(root, 'change-a');
+  tasks(root, 'change-a');
+  card(root, 'card-a', ['change-a']);
+  archiveChange(root, 'change-a');
+  const result = closeout(root, {
+    id: 'change-a',
+    issue: 'card-a',
+    close: true,
+    review: 'agent',
+    reviewer: 'agent',
+    note: 'x',
+    gateFn: gateOk,
+    indexFn: noIndex,
+    archiveFn: () => { throw new Error('must not archive twice'); },
+  });
+  assert.equal(result.closed, true);
+  assert.equal(fs.existsSync(path.join(root, '_backlog/_archive/issues/card-a.md')), true);
 });
