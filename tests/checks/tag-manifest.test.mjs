@@ -5,7 +5,6 @@ import { tagManifestProblems } from '../../checks/release/tag-manifest.mjs';
 function goodManifest(overrides = {}) {
   return {
     version: '0.1.1',
-    bin: { bsim: './scripts/bsim/cli.mjs' },
     dsh: {
       bundle: { patch: ['./cordis.patch.yml', './presets/lead/preset.patch.yml'] },
       client: { platform: 'web', inject: ['@deepseek-ai/dsh-client-ui-sidebar-right'] },
@@ -20,7 +19,7 @@ function goodManifest(overrides = {}) {
       'presets/**', 'scaffold/**', 'scripts/**', 'src/**', 'cordis.patch.yml',
       'LICENSE', 'icon.svg', 'locale/*.json',
     ],
-    engines: { node: '^22.19.0 || >=24.0.0', dsh: '>=0.2.1-rc.2 <0.3.0' },
+    engines: { node: '^22.19.0 || >=24.0.0', dsh: '>=0.2.1-rc.2' },
     ...overrides,
   };
 }
@@ -29,15 +28,20 @@ test('a release tag manifest with the packaged surface passes', () => {
   assert.deepEqual(tagManifestProblems(goodManifest(), '0.1.1'), []);
 });
 
-test('the 0.1.0 tag shape fails: no bin, no license/icon/locale exports', () => {
+test('a package bin or an engine ceiling fails', () => {
+  const withBin = tagManifestProblems(goodManifest({ bin: { bsim: './scripts/bsim/cli.mjs' } }), '0.1.1');
+  assert.match(withBin.join('\n'), /bin is not allowed/);
+  const ceiling = tagManifestProblems(goodManifest({ engines: { node: '^22.19.0 || >=24.0.0', dsh: '>=0.2.1-rc.2 <0.3.0' } }), '0.1.1');
+  assert.match(ceiling.join('\n'), /no upper bound/);
+});
+
+test('an old tag shape fails: no license/icon/locale exports or files', () => {
   const problems = tagManifestProblems(goodManifest({
     version: '0.1.0',
-    bin: undefined,
     exports: { '.': './src/index.js', './package.json': './package.json', './client': './src/client/client.js' },
     files: ['presets/**', 'scaffold/**', 'scripts/**', 'src/**', 'cordis.patch.yml'],
   }), '0.1.0');
   const text = problems.join('\n');
-  assert.match(text, /bin\.bsim/);
   assert.match(text, /LICENSE/);
   assert.match(text, /exports\["\.\/icon"\]/);
 });

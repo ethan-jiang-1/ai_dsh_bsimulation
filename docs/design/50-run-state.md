@@ -267,8 +267,8 @@ PASS. `advance` uses only the applicable gates. A renamed directory is warned by
   closed. Only publish writes `accepted_working_view`.
 - A run records the agent pack; `status` names a same-schema drift and the
   write asks for `bsim accept-pack` or `bsim migrate-case`. The behavior digest
-  covers code/skills/presets, not the pack's run scaffold assets (`workspace/`;
-  a rename to `scaffold/` is pending) or run data.
+  covers code/skills/presets, not the pack's run scaffold assets (`scaffold/`;
+  later rename) or run data.
 - Every decision row names its owner: `user` for a human checkpoint, `operator`
   for a prepared operator answer. Operator-supplied is not a human review.
 - H2 (`candidate_disposition`) is recorded at `reviewed` or `validated`; a
@@ -282,5 +282,5 @@ PASS. `advance` uses only the applicable gates. A renamed directory is warned by
 
 - The normative protocol: [run-protocol spec](../../openspec/specs/run-protocol/spec.md)
 - A concern-grouped reading map: [15-run-protocol-map](15-run-protocol-map.md)
-- The run-facing contract: [PHASES](../../packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md) (pack `workspace/` scaffold; rename pending)
-- The run manual: [AGENTS](../../packages/bizsim-pack/scaffold/AGENTS.md) (pack `workspace/` scaffold; rename pending)
+- The run-facing contract: [PHASES](../../packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md) (pack `scaffold/`)
+- The run manual: [AGENTS](../../packages/bizsim-pack/scaffold/AGENTS.md) (pack `scaffold/`)

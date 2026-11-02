@@ -6,6 +6,8 @@ import { packRoot } from '../../src/lib/paths.mjs';
 import { packIdentity } from '../../src/lib/pack-id.mjs';
 
 export const DEFAULT_PROFILE = 'bizsim';
+/** The home directory that holds the per-profile deployment registry. */
+export const SETUP_DIR = 'bizsim';
 export const DEFAULT_PORT = 3132;
 
 export function resolveHome(flags = {}) {
@@ -60,7 +62,7 @@ export function profileDir(home, profile = DEFAULT_PROFILE) {
 }
 
 export function setupPath(home) {
-  return path.join(home, 'bizsim', 'setup.json');
+  return path.join(home, SETUP_DIR, 'setup.json');
 }
 
 /**
@@ -83,8 +85,13 @@ export function readJson(file) {
 function validateSetupRecord(home, value, file) {
   const invalid = (detail) => new Error(`invalid setup.json at ${file}: ${detail}`);
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid('expected an object');
-  for (const key of ['home', 'profile', 'workspaceDocuments', 'binDir', 'installSpec']) {
+  for (const key of ['home', 'profile', 'installSpec']) {
     if (typeof value[key] !== 'string' || value[key].trim() === '') throw invalid(`missing ${key}`);
+  }
+  for (const key of ['workspaceDocuments', 'binDir', 'cli']) {
+    if (value[key] !== undefined && (typeof value[key] !== 'string' || value[key].trim() === '')) {
+      throw invalid(`${key} must be a non-empty string when present`);
+    }
   }
   if (value.casesRoot !== undefined && (typeof value.casesRoot !== 'string' || value.casesRoot.trim() === '')) {
     throw invalid('casesRoot must be a non-empty string when present');

@@ -131,6 +131,7 @@ test('bin/bsim skips itself and finds the next bsim on PATH', () => {
   const env = {
     ...process.env,
     BSIM_PACK: '',
+    DSH_HOME: '',
     PATH: `${path.join(runDir, 'bin')}:${fakeDir}:${path.dirname(process.execPath)}:/usr/bin:/bin`,
   };
   const result = spawnSync('sh', [path.join(runDir, 'bin/bsim'), 'status', runDir], {

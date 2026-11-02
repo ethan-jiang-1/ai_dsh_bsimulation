@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { ROOT } from '../helpers/run.mjs';
+import { checkTerms } from '../../checks/terms.mjs';
+
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+function axisRows() {
+  const text = read('docs/guides/68-distribution.md');
+  const lines = text.split('\n').filter((line) => line.trim().startsWith('|'));
+  const header = lines.find((line) => /^\|\s*Axis\s*\|/i.test(line));
+  assert.ok(header, '68 has no six-axis table with an Axis header');
+  assert.match(header, /\|\s*Owner\s*\|/i, 'the six-axis table has no Owner column');
+  return lines.filter((line) => !/^\|\s*-{3,}/.test(line) && !/^\|\s*Axis\s*\|/i.test(line));
+}
+
+test('68 names the six axes with an owner each', () => {
+  const rows = axisRows();
+  const axes = ['Runtime', 'Profile', 'Patch layer', 'App surface', 'Harness home and data', 'Lifecycle'];
+  for (const axis of axes) {
+    const row = rows.find((line) => line.toLowerCase().includes(axis.toLowerCase()));
+    assert.ok(row, `68 is missing the ${axis} row`);
+    const cells = row.split('|').map((cell) => cell.trim());
+    assert.ok(cells.length >= 4, `${axis} row has too few cells`);
+    assert.ok(cells[1].length > 0 && cells[1] !== '-', `${axis} has no name`);
+    assert.ok(cells[2].length > 0 && cells[2] !== '-', `${axis} has no owner`);
+  }
+});
+
+test('68 states the supported install triplet and the no-bin rule', () => {
+  const text = read('docs/guides/68-distribution.md');
+  const order = ['--from-default-profile web', 'dsh plugin --profile', '--port 3132'];
+  let at = -1;
+  for (const command of order) {
+    const index = text.indexOf(command);
+    assert.ok(index > at, `${command} is missing or out of order in 68`);
+    at = index;
+  }
+  assert.match(text, /no `bin`|not a `bin`|no package `bin`/i, '68 does not state the no-bin rule');
+  assert.match(text, /three install states|three independent|dsh\.profile\.bundles/i);
+  assert.match(text, /dsh --profile bizsim/);
+});
+
+test('the pack manifest has no bin and a floor-only engine range', () => {
+  const manifest = JSON.parse(read('packages/bizsim-pack/package.json'));
+  assert.equal(manifest.bin, undefined, 'the manifest declares a bin');
+  assert.equal(typeof manifest.engines.dsh, 'string');
+  assert.doesNotMatch(manifest.engines.dsh, /<\s*\d/, 'engines.dsh declares an upper bound');
+  for (const [name, range] of Object.entries(manifest.peerDependencies ?? {})) {
+    assert.doesNotMatch(range, /<\s*\d/, `peer ${name} still declares an upper bound`);
+  }
+});
+
+test('67 points at 68 and keeps the publish contract separate', () => {
+  const text = read('docs/guides/67-dsh-pack-conformance.md');
+  assert.match(text, /68-distribution\.md/, '67 does not link the delivery contract');
+  assert.match(text, /plugin-publish/i, '67 does not name its own scope');
+  assert.doesNotMatch(text, /data plane/i, '67 reintroduced the retired data taxonomy');
+});
+
+test('the terms gate is green on the live carriers it owns', () => {
+  const result = checkTerms(ROOT);
+  assert.deepEqual(result.errors, []);
+});

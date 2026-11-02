@@ -12,8 +12,8 @@ import {
   writeProfilePatch,
 } from '../env.mjs';
 
-/** The exact blocks `bsim setup` writes for a dedicated profile in this home. */
-function productRows(home) {
+/** The exact blocks 0.3.x `bsim setup` wrote for a dedicated profile. */
+function legacyRows(home) {
   return new Map([
     ['workspace-controller', `- id: workspace-controller
   name: '@deepseek-ai/dsh-api-workspace-controller'
@@ -37,9 +37,9 @@ function list(values) {
 }
 
 export const uninstall = {
-  usage: 'bsim uninstall --home <dir> [--profile <name>] [--allow-global] [--json]',
+  usage: 'bsim uninstall --home <dir> [--profile <name>] [--legacy-rows] [--allow-global] [--json]',
   run({ flags }) {
-    allowFlags(flags, ['home', 'profile', 'allow-global', 'json']);
+    allowFlags(flags, ['home', 'profile', 'legacy-rows', 'allow-global', 'json']);
     const home = resolveHome(flags);
     if (isGlobalHome(home) && flags['allow-global'] !== true) {
       throw new Error('refusing to change the global DSH home; pass --allow-global only if this home is the intended target');
@@ -50,41 +50,50 @@ export const uninstall = {
       throw new Error(`home ${home} is not a directory`);
     }
 
-    const { file, text } = readProfilePatch(home, profile);
-    const canonical = productRows(home);
+    const legacy = flags['legacy-rows'] === true;
     let rowsRemoved = [];
     let rowsKept = [];
-    if (text.trim() !== '') {
-      const outcome = removeRows(text, (id, block) => canonical.get(id) === block);
-      rowsRemoved = outcome.removed;
-      rowsKept = [...canonical.keys()].filter((id) => !outcome.removed.includes(id) && hasBlockRow(outcome.text, id));
-      if (rowsRemoved.length > 0) writeProfilePatch(file, outcome.text);
+    let patch = null;
+    if (legacy) {
+      const current = readProfilePatch(home, profile);
+      patch = current.file;
+      const canonical = legacyRows(home);
+      if (current.text.trim() !== '') {
+        const outcome = removeRows(current.text, (id, block) => canonical.get(id) === block);
+        rowsRemoved = outcome.removed;
+        rowsKept = [...canonical.keys()].filter((id) => !outcome.removed.includes(id) && hasBlockRow(outcome.text, id));
+        if (rowsRemoved.length > 0) writeProfilePatch(current.file, outcome.text);
+      }
     }
 
     const setupRecord = removeSetup(home, profile).removed.length > 0 ? 'removed' : 'absent';
     const pluginRemoveCommand = `dsh plugin --profile ${profile} remove dsh-bizsim-pack`;
+    const payload = {
+      home,
+      profile,
+      legacyRows: legacy,
+      ...(legacy ? { patch, rowsRemoved, rowsKept } : {}),
+      setupRecord,
+      pluginRemoveCommand,
+    };
 
     if (flags.json === true) {
-      process.stdout.write(`${JSON.stringify({
-        home,
-        profile,
-        patch: file,
-        rowsRemoved,
-        rowsKept,
-        setupRecord,
-        pluginRemoveCommand,
-      }, null, 2)}\n`);
+      process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
       return 0;
     }
     process.stdout.write([
       `uninstall: ${home}`,
       `profile: ${profile}`,
-      `rows removed: ${list(rowsRemoved)}`,
-      `rows kept (edited or user-owned): ${list(rowsKept)}`,
+      ...(legacy
+        ? [
+          `legacy rows removed: ${list(rowsRemoved)}`,
+          `legacy rows kept (edited or user-owned): ${list(rowsKept)}`,
+        ]
+        : ['profile patch: untouched (pass --legacy-rows to remove the four 0.3.x rows)']),
       `setup record: ${setupRecord}`,
       '',
       pluginRemoveCommand,
-      'runs, sessions, and workspace files were not touched.',
+      'runs, sessions, workspace files, and the profile patch were not touched.',
       '',
     ].join('\n'));
     return 0;

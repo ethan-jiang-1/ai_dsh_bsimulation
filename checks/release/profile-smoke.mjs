@@ -131,23 +131,30 @@ import { spawnSync } from 'node:child_process';
 const result = spawnSync(process.execPath, ['--import', 'tsx/esm', ${JSON.stringify(cli)}, ...process.argv.slice(2)], { stdio: 'inherit' });
 process.exit(result.status ?? 1);
 `, 'utf8');
+  const env = { DSH_HOME: standaloneHome };
+  dsh(['--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], env);
+  dsh(['plugin', '--profile', 'bizsim', 'add', `file:${tarball}`], env);
+  const profileDir = path.join(standaloneHome, 'profiles/bizsim');
+  const patchFile = path.join(profileDir, 'cordis.patch.yml');
+  const patchBefore = fs.readFileSync(patchFile, 'utf8');
+  if (/id: workspace-controller|id: agent-preset-registry|id: locale|id: ui-trajectory/.test(patchBefore)) {
+    throw new Error('the install wrote a product row into the profile patch');
+  }
   const setup = JSON.parse(run(process.execPath, [
-    path.join(pack, 'scripts/bsim/cli.mjs'), 'setup', '--install',
+    path.join(pack, 'scripts/bsim/cli.mjs'), 'setup',
     '--home', standaloneHome,
     '--workspace', standaloneWorkspace,
     '--dsh', wrapper,
-    '--from-tarball', tarball,
     '--json',
   ], {}, root));
-  if (setup.workspaceDocuments !== path.join(standaloneHome, 'workspace-documents')) {
-    throw new Error(`setup workspaceDocuments is ${setup.workspaceDocuments}`);
+  if (setup.workspaceDocuments !== undefined || setup.profileMode !== undefined) {
+    throw new Error('setup recorded a removed profile field');
   }
-  if (!fs.existsSync(setup.workspaceDocuments)) throw new Error('setup did not create workspace-documents');
-  const patch = fs.readFileSync(path.join(standaloneHome, 'profiles/bizsim/cordis.patch.yml'), 'utf8');
-  if (!/id: workspace-controller/.test(patch) || !/documentsDirectory:/.test(patch)) {
-    throw new Error('setup did not write the workspace-controller row');
+  if (!String(setup.cli).endsWith(path.join('dsh-bizsim-pack', 'scripts/bsim/cli.mjs'))) {
+    throw new Error(`setup recorded an unexpected CLI path: ${setup.cli}`);
   }
-  const installedRoot = path.join(standaloneHome, 'profiles/bizsim/node_modules/dsh-bizsim-pack');
+  if (fs.readFileSync(patchFile, 'utf8') !== patchBefore) throw new Error('setup edited the profile patch');
+  const installedRoot = path.join(profileDir, 'node_modules/dsh-bizsim-pack');
   const installedIdentity = packIdentity(installedRoot);
   if (JSON.stringify(setup.pack) !== JSON.stringify(installedIdentity)) {
     throw new Error('setup.json pack identity does not match the installed package');
@@ -157,13 +164,17 @@ process.exit(result.status ?? 1);
   }
   const installed = path.join(installedRoot, 'scripts/bsim/cli.mjs');
   run(process.execPath, [installed, 'doctor', '--home', standaloneHome, '--profile', 'bizsim', '--dsh', wrapper, '--no-port'], {}, root);
-  const config = dsh(['--profile', 'bizsim', '--dump-config'], { DSH_HOME: standaloneHome });
+  const config = dsh(['--profile', 'bizsim', '--dump-config'], env);
   const rows = assertRows(config, 'standalone profile');
 
   run(process.execPath, [installed, 'init', '--workspace', standaloneWorkspace, '--slug', 'smoke', '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review'], {}, root);
   const caseDir = path.join(standaloneWorkspace, 'runs', 'case-smoke');
-  dsh(['plugin', '--profile', 'bizsim', 'remove', 'dsh-bizsim-pack'], { DSH_HOME: standaloneHome });
-  const after = JSON.parse(fs.readFileSync(path.join(standaloneHome, 'profiles/bizsim/package.json'), 'utf8'));
+  const patchBeforeUninstall = fs.readFileSync(patchFile, 'utf8');
+  run(process.execPath, [installed, 'uninstall', '--home', standaloneHome, '--profile', 'bizsim', '--json'], {}, root);
+  if (fs.readFileSync(patchFile, 'utf8') !== patchBeforeUninstall) throw new Error('uninstall edited the profile patch');
+  if (fs.existsSync(path.join(standaloneHome, 'bizsim/setup.json'))) throw new Error('uninstall left the setup record');
+  dsh(['plugin', '--profile', 'bizsim', 'remove', 'dsh-bizsim-pack'], env);
+  const after = JSON.parse(fs.readFileSync(path.join(profileDir, 'package.json'), 'utf8'));
   if ((after?.dsh?.profile?.bundles ?? []).includes('dsh-bizsim-pack')) throw new Error('uninstall left the pack bundle selected');
   if (!fs.existsSync(path.join(caseDir, 'state.json'))) throw new Error('uninstall removed the case');
   const status = run(process.execPath, [path.join(pack, 'scripts/bsim/cli.mjs'), 'status', caseDir], { BSIM_PACK: pack }, root);

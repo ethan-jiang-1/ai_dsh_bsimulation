@@ -9,7 +9,7 @@ import { describeManualDrift } from '../../../src/lib/manual.mjs';
 import { publishRun } from '../../../src/lib/publish.mjs';
 import { PHASES, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.mjs';
 import { phaseGates, runGates } from '../../../src/lib/check.mjs';
-import { packRoot } from '../../../src/lib/paths.mjs';
+import { RUN_SET_MARKER, packRoot } from '../../../src/lib/paths.mjs';
 import { assertWorkspace } from '../workspace.mjs';
 
 function initSlug(now = new Date()) {
@@ -41,7 +41,7 @@ export const init = {
     fs.mkdirSync(runs, { recursive: true, mode: 0o700 });
     const gitignore = path.join(runs, '.gitignore');
     if (!fs.existsSync(gitignore)) fs.writeFileSync(gitignore, '*\n', { encoding: 'utf8', mode: 0o600 });
-    const marker = path.join(runs, '.bizsim.json');
+    const marker = path.join(runs, RUN_SET_MARKER);
     if (!fs.existsSync(marker)) {
       const pack = JSON.parse(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '../../../package.json'), 'utf8'));
       fs.writeFileSync(marker, `${JSON.stringify({ schema: 1, created_at: new Date().toISOString(), pack: { name: pack.name, version: pack.version } }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });

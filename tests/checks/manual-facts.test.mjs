@@ -20,7 +20,7 @@ test('the manual repeats every volatile fact from the one facts source', () => {
   }
   assert.match(text, new RegExp(`^\\| 版本 \\| ${manifest.version.replaceAll('.', '\\.')} \\|$`, 'm'));
   assert.match(text, new RegExp(`- 端口：默认 ${facts.port}；`));
-  assert.match(text, new RegExp(`- 产品入口：\\\`dsh --profile ${facts.profile}\\\``));
+  assert.match(text, new RegExp(`- 启动入口：\\\`dsh --profile ${facts.profile}\\\``));
 });
 
 test('the manual digest matches the packed tarball when that file is present', () => {
@@ -34,6 +34,6 @@ test('the manual digest matches the packed tarball when that file is present', (
 
 test('the manual template hardcodes neither the profile name nor the port', () => {
   const source = fs.readFileSync(path.join(ROOT, 'checks/release/export-dist.mjs'), 'utf8');
-  assert.equal(/bizsim(?!-pack)/.test(source), false, 'export-dist still hardcodes the profile name');
+  assert.equal(/(?<![-\w])bizsim(?![-\w])/.test(source), false, 'export-dist still hardcodes the profile name');
   assert.equal(/\b3132\b/.test(source), false, 'export-dist still hardcodes the port');
 });

@@ -39,6 +39,7 @@ test('two case bins on PATH resolve an external bsim instead of cycling', { skip
   const env = {
     ...process.env,
     BSIM_PACK: '',
+    DSH_HOME: '',
     PATH: `${path.join(a, 'bin')}:${path.join(b, 'bin')}:${ext}:${path.dirname(process.execPath)}:/usr/bin:/bin`,
   };
   const shell = spawnSync('sh', [path.join(b, 'bin/bsim'), 'status', b], { encoding: 'utf8', env, timeout: 3000 });

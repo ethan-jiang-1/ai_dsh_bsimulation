@@ -95,56 +95,56 @@ importers:
   packages/bizsim-pack:
     dependencies:
       '@deepseek-ai/dsh-agent-instructions':
-        specifier: '>=0.2.1-rc.2 <0.3.0'
-        version: link:../../vendor/dsh/packages/context/agent-instructions
+        specifier: '>=0.2.1-rc.2'
+        version: 0.2.1-rc.5(db44dcf1dd504b0157eec2ad251592b2)
       '@deepseek-ai/dsh-agent-preset':
-        specifier: '>=0.2.1-rc.2 <0.3.0'
-        version: link:../../vendor/dsh/packages/preset/agent-preset
+        specifier: '>=0.2.1-rc.2'
+        version: 0.2.1-rc.5(@deepseek-ai/cordis-plugin-loader@vendor+dsh+vendor+loader)(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-agent-preset-registry@0.2.1-rc.5(e299f2e39a3a2adbbb89c81207b8aebf))
       '@deepseek-ai/dsh-agent-preset-registry':
-        specifier: '>=0.2.1-rc.2 <0.3.0'
-        version: link:../../vendor/dsh/packages/preset/agent-preset-registry
+        specifier: '>=0.2.1-rc.2'
+        version: 0.2.1-rc.5(e299f2e39a3a2adbbb89c81207b8aebf)
       '@deepseek-ai/dsh-experimental-agent-team':
-        specifier: '>=0.2.1-rc.2 <0.3.0'
-        version: link:../../vendor/dsh/packages/experimental/agent-team
+        specifier: '>=0.2.1-rc.2'
+        version: 0.2.1-rc.5(de5e5bcdbe67d7a26710b0102c36e1af)
       '@deepseek-ai/dsh-experimental-tool-agent-team':
-        specifier: '>=0.2.1-rc.2 <0.3.0'
-        version: link:../../vendor/dsh/packages/experimental/tool-agent-team
+        specifier: '>=0.2.1-rc.2'
+        version: 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-agent@0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8))(@deepseek-ai/dsh-experimental-agent-team@0.2.1-rc.5(de5e5bcdbe67d7a26710b0102c36e1af))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-system-prompt@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-tools@0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682))
       '@deepseek-ai/dsh-persona':
-        specifier: '>=0.2.1-rc.2 <0.3.0'
-        version: link:../../vendor/dsh/packages/preset/persona
+        specifier: '>=0.2.1-rc.2'
+        version: 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-system-prompt@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
       '@deepseek-ai/dsh-skill-filesystem':
-        specifier: '>=0.2.1-rc.2 <0.3.0'
-        version: link:../../vendor/dsh/packages/skill/skill-filesystem
+        specifier: '>=0.2.1-rc.2'
+        version: 0.2.1-rc.5(700d2e18ed2edf6622b25c260d95de76)
       '@deepseek-ai/dsh-tool-ask-user':
-        specifier: '>=0.2.1-rc.2 <0.3.0'
-        version: link:../../vendor/dsh/packages/interaction/tool-ask-user
+        specifier: '>=0.2.1-rc.2'
+        version: 0.2.1-rc.5(e39e0a9aaa7b86585bdc39f31f9cd658)
       '@deepseek-ai/dsh-tool-bash':
-        specifier: '>=0.2.1-rc.2 <0.3.0'
-        version: link:../../vendor/dsh/packages/shell/tool-bash
+        specifier: '>=0.2.1-rc.2'
+        version: 0.2.1-rc.5(923cd918a841d169aec8456824f633a4)
       '@deepseek-ai/dsh-tool-fs':
-        specifier: '>=0.2.1-rc.2 <0.3.0'
-        version: link:../../vendor/dsh/packages/fs/tool-fs
+        specifier: '>=0.2.1-rc.2'
+        version: 0.2.1-rc.5(7c229d59184b687b38e9fbcb4ef6b84a)
       '@deepseek-ai/dsh-tool-fs-search':
-        specifier: '>=0.2.1-rc.2 <0.3.0'
-        version: link:../../vendor/dsh/packages/fs/tool-fs-search
+        specifier: '>=0.2.1-rc.2'
+        version: 0.2.1-rc.5(ca59d2838a5dfc1cf28224cd7e74c8dc)
       '@deepseek-ai/dsh-tool-goal':
-        specifier: '>=0.2.1-rc.2 <0.3.0'
-        version: link:../../vendor/dsh/packages/goal/tool-goal
+        specifier: '>=0.2.1-rc.2'
+        version: 0.2.1-rc.5(192e54ff91738b390e550bc7e8df635d)
       '@deepseek-ai/dsh-tool-present':
-        specifier: '>=0.2.1-rc.2 <0.3.0'
-        version: link:../../vendor/dsh/packages/deliverables/tool-present
+        specifier: '>=0.2.1-rc.2'
+        version: 0.2.1-rc.5(886ad7f7bc4baa54d0e43ff51407855a)
       '@deepseek-ai/dsh-tool-skill':
-        specifier: '>=0.2.1-rc.2 <0.3.0'
-        version: link:../../vendor/dsh/packages/skill/tool-skill
+        specifier: '>=0.2.1-rc.2'
+        version: 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-agent@0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8))(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-skill@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-tools@0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682))(@deepseek-ai/dsh-working-directory@0.2.1-rc.5(97e06b0c1360d73b24f904a827f5b2f1))
       '@deepseek-ai/dsh-tool-subagent':
-        specifier: '>=0.2.1-rc.2 <0.3.0'
-        version: link:../../vendor/dsh/packages/subagent/tool-subagent
+        specifier: '>=0.2.1-rc.2'
+        version: 0.2.1-rc.5(2c3d9bab29ce2dacf0f0c8f994a07b58)
       '@deepseek-ai/dsh-tool-todo':
-        specifier: '>=0.2.1-rc.2 <0.3.0'
-        version: link:../../vendor/dsh/packages/todo/tool-todo
+        specifier: '>=0.2.1-rc.2'
+        version: 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-agent@0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8))(@deepseek-ai/dsh-session-projection@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-tools@0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682))
       '@deepseek-ai/dsh-tool-web':
-        specifier: '>=0.2.1-rc.2 <0.3.0'
-        version: link:../../vendor/dsh/packages/web/tool-web
+        specifier: '>=0.2.1-rc.2'
+        version: 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-system-prompt@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-tools@0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682))(@deepseek-ai/dsh-web@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
 
   vendor/dsh/apps/cli:
     dependencies:
@@ -15705,6 +15705,555 @@ packages:
     resolution: {integrity: sha512-PJikMBVoaCRh6TFD7GcmeISmsMq4IwUu1BD5FOsGUVDUxrVqZomWa6W6dF+a/zu4xRZu2Z2xX1nXVMDaCuZWsw==}
     engines: {node: '>=22.18.0'}
 
+  '@deepseek-ai/cordis-plugin-loader@1.0.6':
+    resolution: {integrity: sha512-fr011A782oEjkJXCY4pePt2qaPpkGvem7Rmst6Rhwgg6icgwI4eN9QBRb6S/q9XOYGVQUdvL0wXUWyNxO8WipA==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      node-addon-require-builtin: ^0.1.9
+    peerDependenciesMeta:
+      node-addon-require-builtin:
+        optional: true
+
+  '@deepseek-ai/dsh-agent-instructions@0.2.1-rc.5':
+    resolution: {integrity: sha512-gZ8qwJ+h/+7WjjNTtWjCLV2bn+JrTlM7jnTtsAJ5JlIE6JncI4ny6Hup3yrc39rEuRd51C6PGhO2gB1Aq8099g==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-fs': 0.2.1-rc.5
+      '@deepseek-ai/dsh-home-paths': 0.2.1-rc.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5
+      '@deepseek-ai/dsh-working-directory': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-agent-preset-registry@0.2.1-rc.5':
+    resolution: {integrity: sha512-esA0qBU7Jt1VYhl7jpr6iK48byQeTajqP6mfz7JvJJuu+hzQzxFVTZMzn/DIRC+cOXvdguSFhJVP4PnKUYmDHg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/cordis-plugin-include': ~1.0.10
+      '@deepseek-ai/cordis-plugin-loader': ~1.0.6
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5
+      '@deepseek-ai/dsh-settings': 0.2.1-rc.5
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5
+      '@deepseek-ai/dsh-typert-protocol': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-agent-preset@0.2.1-rc.5':
+    resolution: {integrity: sha512-pke2MOy2ae6K85aEvic0nHyZToWlUMchbUMOzcVP6JZT6iGTQcWBhVeQ0+obKCPW0492Sld2a0cv5ZOGirMHhQ==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/cordis-plugin-loader': ~1.0.6
+      '@deepseek-ai/dsh-agent-preset-registry': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-agent@0.2.1-rc.5':
+    resolution: {integrity: sha512-mHNbxag0rZVNHaXZvr4OhiveaTTGMNPEpzO4nS8ohOQiQL0MWqA7brwtjBbaAlB3aMZ13tbHGHINpFlXdu8J3Q==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5
+      '@deepseek-ai/dsh-typert-protocol': 0.2.1-rc.5
+      '@deepseek-ai/dsh-util-values': 0.2.1-rc.5
+      '@deepseek-ai/dsh-workspace': 0.2.1-rc.5
+    peerDependenciesMeta:
+      '@deepseek-ai/dsh-workspace':
+        optional: true
+
+  '@deepseek-ai/dsh-app-boot@0.2.1-rc.5':
+    resolution: {integrity: sha512-8dBUah1r9W86/iXL6IRiluluJecNfyR0FEPR09EAcvqbqGASVM7gDqF/0eUYfPyc1MPN5StOqvaE12qnzWC1jg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/cordis-plugin-group': ~1.0.5
+      '@deepseek-ai/cordis-plugin-include': ~1.0.10
+      '@deepseek-ai/cordis-plugin-loader': ~1.0.6
+      '@deepseek-ai/dsh-home-paths': 0.2.1-rc.5
+      '@deepseek-ai/dsh-launch-environment': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-atomic-write@0.2.1-rc.5':
+    resolution: {integrity: sha512-XFN8WAUsBbnfbO+pvL2qgM6Gy1kOqCL0Df01J8Bb7qjL0zSEx7N5IToqOU/tlrryNxp1b+6fxGv+Jvauk9TT8w==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+
+  '@deepseek-ai/dsh-attachment@0.2.1-rc.5':
+    resolution: {integrity: sha512-9jPIVpB+B6ipKz3lXrvR4gxe1XU2pl8U9vIEpKTiWHKW4vG3GF7j6vVQge7gtd3mkkBj65hc8pIvedS/ird0FA==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-brand@0.2.1-rc.5':
+    resolution: {integrity: sha512-7lUfWjWWAkrb/CFtMbXgjXLYQnL3KJwv+GLMTgY5EZ/4sOH0ufZUX8xlBWyMpdV2LqdvJ1yPKQ+mopH71/wbMQ==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+
+  '@deepseek-ai/dsh-chunked-list@0.2.1-rc.5':
+    resolution: {integrity: sha512-W6FoVQx4d/CqQAUe6KTEwM/kd2NbwBQU7SPTjfSgSBq+ehNKfrD6xxshQX5Y1b2H8QPaIr6o/5zmLLHonjkgMA==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+
+  '@deepseek-ai/dsh-config-editor@0.2.1-rc.5':
+    resolution: {integrity: sha512-seSmBfULOLRm/HrXYoS4djj5Mii2btYl8eyoLlMRFCeOwKPvRvFHZXNVJHwbfNmdtFIskdF0Ep4T8a2pkB95Bg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/cordis-plugin-include': ~1.0.10
+      '@deepseek-ai/cordis-plugin-loader': ~1.0.6
+      '@deepseek-ai/dsh-app-boot': 0.2.1-rc.5
+      '@deepseek-ai/dsh-hmr': 0.2.1-rc.5
+    peerDependenciesMeta:
+      '@deepseek-ai/dsh-hmr':
+        optional: true
+
+  '@deepseek-ai/dsh-experimental-agent-team@0.2.1-rc.5':
+    resolution: {integrity: sha512-LOzztrBeCcbq/4YGFdPucIlT9eCGL0xE6zEcsyA+/HUSbncH/+gQX86KxbquHPK5HhYqiSt8pyRr97TDHlWdnw==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session-persistence': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5
+      '@deepseek-ai/dsh-subagent': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-experimental-tool-agent-team@0.2.1-rc.5':
+    resolution: {integrity: sha512-38VBv/fI44j8h6PsAdY4tetrFlbv79StUKHV68/Ip7z70rgLBN306ClbXlget/iVXz+OVCGceoIs4IY2YiUtzQ==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-experimental-agent-team': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-fs@0.2.1-rc.5':
+    resolution: {integrity: sha512-guYuqh8VP0yXRgY0ZhF1kjPykCVNV4FvIQgn5qs6NZsOY1eSnKYGfG4fjlKM7ld0mSB0cAF6qx6Bs2nKD5pUFw==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-sandbox': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-goal@0.2.1-rc.5':
+    resolution: {integrity: sha512-+J4+2Bi+4NtAhMqPIXj65bsKmZNcQuqsUyFN7xr3yPzOe4X+U8zuTm0rq+qtwWW2sPRnf59Ue3W36rlMW28fsQ==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5
+      '@deepseek-ai/dsh-typert-protocol': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-home-paths@0.2.1-rc.5':
+    resolution: {integrity: sha512-yEGBsUON7xynPYAQKHxvRJ5kywht2ByHfEh20j9FkPluopNRtEnlF0f0/mRL1eC9UMVzDUqUArnAY6dWdb2NDw==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+
+  '@deepseek-ai/dsh-http-proxy@0.2.1-rc.5':
+    resolution: {integrity: sha512-Q0AHX81VQ+ZMS33zAILRRpUKNKSu+K0b1W9OI5LEGuMqAMydkSeeFEzntAR3i25jmbG5Hyks/rJlyw4whc2XlQ==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+
+  '@deepseek-ai/dsh-jobs@0.2.1-rc.5':
+    resolution: {integrity: sha512-uqiqDUQolG4Lt/QgRVMG5u/PBkZBle5ayndkordiWJvxxhYltpPHePrmDWSMCRQ0VG8sMDwlsInKz4O8neJCLQ==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-workspace': 0.2.1-rc.5
+    peerDependenciesMeta:
+      '@deepseek-ai/dsh-workspace':
+        optional: true
+
+  '@deepseek-ai/dsh-launch-environment@0.2.1-rc.5':
+    resolution: {integrity: sha512-5LdbNaDl5EjoPCwys13AJrT/kq6y8Yl0o/KBEETnLIV6o4PPeimANgmjG7TXF6UjmAaY4dV5jeBBI64+naqNwg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+
+  '@deepseek-ai/dsh-llm@0.2.1-rc.5':
+    resolution: {integrity: sha512-g9mSILkqY7wByl0tpLBhXxWxQ3MoNzXokuJq86R/snPL3v1OonXv1b46wtvldEgyr88aK1gBBlifMsRnXjMWTA==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+
+  '@deepseek-ai/dsh-output-retention@0.2.1-rc.5':
+    resolution: {integrity: sha512-73wW3vBJhtDu7YCf9XW9bIOlSS+4wc2gw1FB5ZiDZk7VgQwSs7wNZj0fSINhJHR1Cdyg+EIGu+gbkNNs1BvMMg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+
+  '@deepseek-ai/dsh-package-manifest@0.2.1-rc.5':
+    resolution: {integrity: sha512-YrlR7mmN3SL5NTM+ls5B3KgYXLP0I+K/7z8khR+vt8VaOArvSe/CuJOIVHoTyJMQX8Cq46s2qGL+5UUQnPP7cw==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+
+  '@deepseek-ai/dsh-persona@0.2.1-rc.5':
+    resolution: {integrity: sha512-kmnf89/j/a1JlOj2OU5aeyt2stz3RqzM8n6pmptYYB45mMqzrHtFYDaDIxocZYHOJcRckQ7f0X1CrzrgPjU5Tg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-ptc-runtime@0.2.1-rc.5':
+    resolution: {integrity: sha512-NwGIE3niS/7U90OLEGCtELNovWnmVWgvCVvTTm0eCvqSAUUtLUMochGgrK1o051M6YoTfew1XS+VTCq+Y67ngg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-sandbox': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-sandbox-policy@0.2.1-rc.5':
+    resolution: {integrity: sha512-DUEe4ld/OMlpMWLshQc2HDgWQhd7i+3+l+/5cx2vtoy/M4cFdMp1l6Foi+VfGQMaBDr9ZBCGVjaOLW8StSoyYw==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-sandbox': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-sandbox@0.2.1-rc.5':
+    resolution: {integrity: sha512-QokCxazz+xB9jaSVog6flKQwaNZF9iPak86k9wgeB5m7cki5XFkcKyf3+36G/y3rjGVAMqbmxL86WoP4gLp6xw==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-scope@0.2.1-rc.5':
+    resolution: {integrity: sha512-KrYnnJwPuHXPRayueGCWqn7Uy5CWph/5Kt2CcubBxMTFqC7bHaHiDNeTQW9HmECczmKLD2U5dFSCTe569s4YeQ==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+
+  '@deepseek-ai/dsh-session-persistence@0.2.1-rc.5':
+    resolution: {integrity: sha512-MkQcIeRqZujXrnFMRagtbMUhiv/xaxW1WXj8t+Q087hb0379kdgr/eKpwk9LMnzX0lFFAr+qHUXl6yyfR++EwA==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-timeout': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-session-projection@0.2.1-rc.5':
+    resolution: {integrity: sha512-YGrTGZXqPVPc1lF3jeCITgrgTovr5JZyKC6vHeKpb6Wlyoyu60Yfeerd36wuGNLcs9ydJsUKP6pV5B/zpNv74g==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-session@0.2.1-rc.5':
+    resolution: {integrity: sha512-A5NdQFgeY4qi29+lBzgZiOloiFe+E1iBbIRjJTplee79rswYGUUmUZYmOvAcdmk4tERkY2S9htuc+V+jNifqRw==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-settings@0.2.1-rc.5':
+    resolution: {integrity: sha512-MKNaTE5Xi9StBeFZ2M2pKWFxC7bGt6rWEPVYeDslKJdDdfUbD5O7C+bN4QvcCjqDBbkdN5xweDZHxj6K0w7XIg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/schemastery': ~3.18.5
+
+  '@deepseek-ai/dsh-shell-env@0.2.1-rc.5':
+    resolution: {integrity: sha512-kkvRyWfoVFH/cmZccDV8Va1tgffAzC4ConZi4OH27vaPJQCDYV8+FJhPrEweYHZWKv3xlgh7cX6dN6X7XTJ3gg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-app-boot': 0.2.1-rc.5
+      '@deepseek-ai/dsh-home-paths': 0.2.1-rc.5
+      '@deepseek-ai/dsh-shell': 0.2.1-rc.5
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-shell@0.2.1-rc.5':
+    resolution: {integrity: sha512-jAJB31kwNJb5SMrKQW/NV9Yx8nsaEfmnDTqPuu9+WKF7SuPyuFrjmG0l9XRl24pPxlZqKTwORur7MVyLCss4Ug==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-sandbox': 0.2.1-rc.5
+      '@deepseek-ai/dsh-subprocess': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-skill-filesystem@0.2.1-rc.5':
+    resolution: {integrity: sha512-KrCbl/NZXtTuO5MrzJWZkCj5jWZ9lZRMJQ9F2W/8POpQKG7TsZTYmdrC4X1oBGXqwjVeMWl/a6MBNP4TmR2BIg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-fs': 0.2.1-rc.5
+      '@deepseek-ai/dsh-home-paths': 0.2.1-rc.5
+      '@deepseek-ai/dsh-skill': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-skill@0.2.1-rc.5':
+    resolution: {integrity: sha512-IjZf4EoaiU8CBIJaaE02DbnY5QYcTcqJkUCIJVbQyc722ztoDDsti7jqs/8CYp/8l6Oi5bEIlFI5XDc7ea+jhg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-spill@0.2.1-rc.5':
+    resolution: {integrity: sha512-tw5UAZ7ZdG7FbqEtZTeN7c6CMLYAaxKoR5S9Lq+FMksoldKmpInTNztjlrvBAA2Sh1LbZm02Hl/QNQrAa/SjAg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-subagent@0.2.1-rc.5':
+    resolution: {integrity: sha512-+zm0C8oyH8qH1mEZp7xO1uTLRhrHykJiuDUuPtxHw4trtbqMVCsVd+Dc/SXWFKY/65QhOh7HCZU90PCALGmFQA==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-agent-preset-registry': 0.2.1-rc.5
+      '@deepseek-ai/dsh-attachment': 0.2.1-rc.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-permission-presets': 0.2.1-rc.5
+      '@deepseek-ai/dsh-sandbox': 0.2.1-rc.5
+      '@deepseek-ai/dsh-sandbox-policy': 0.2.1-rc.5
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session-persistence': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session-query': 0.2.1-rc.5
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5
+      '@deepseek-ai/dsh-typert-protocol': 0.2.1-rc.5
+      '@deepseek-ai/dsh-user-approval': 0.2.1-rc.5
+      '@deepseek-ai/dsh-util-time': 0.2.1-rc.5
+      '@deepseek-ai/dsh-working-directory': 0.2.1-rc.5
+      '@deepseek-ai/dsh-workspace': 0.2.1-rc.5
+    peerDependenciesMeta:
+      '@deepseek-ai/dsh-agent-preset-registry':
+        optional: true
+      '@deepseek-ai/dsh-permission-presets':
+        optional: true
+      '@deepseek-ai/dsh-sandbox':
+        optional: true
+      '@deepseek-ai/dsh-sandbox-policy':
+        optional: true
+      '@deepseek-ai/dsh-session-persistence':
+        optional: true
+      '@deepseek-ai/dsh-session-projection':
+        optional: true
+      '@deepseek-ai/dsh-session-query':
+        optional: true
+      '@deepseek-ai/dsh-user-approval':
+        optional: true
+      '@deepseek-ai/dsh-workspace':
+        optional: true
+
+  '@deepseek-ai/dsh-subprocess@0.2.1-rc.5':
+    resolution: {integrity: sha512-qwexyhc7qoxuFrjujnSXKoI7dLKuS8T1UgsAwNd41priFGiAxKZ3vUkLaE7VALW0SS9YeQV85RtqPSpAP3WarQ==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-http-proxy': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-system-prompt@0.2.1-rc.5':
+    resolution: {integrity: sha512-HWW0k4Ug4XjRbCghLZYFMpLh8Ywcuh/bS7DAnjWfq4HbwwB+hV0XXJRF3iCf5600uYArfbuv4Ttz+4PHKu7k9w==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-timeout@0.2.1-rc.5':
+    resolution: {integrity: sha512-tQR1A6sQGG7XruB5zeobk+SUhvrxGYf+62WnMOcgdhrr9wCD4MCojZKBtubbm5BhozwEHAyTeESbk9l2+B/Uyg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+
+  '@deepseek-ai/dsh-tool-ask-user@0.2.1-rc.5':
+    resolution: {integrity: sha512-tXRgNRIJsH0TJaLwIzju3kdU2C+Qi74r/+uHVCaEj5IOuFygG/PTRevLycAsIs51TDhgv6bOkkthd80jx7NIpg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5
+      '@deepseek-ai/dsh-user-questions': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-tool-bash@0.2.1-rc.5':
+    resolution: {integrity: sha512-qkS+DdxPa8xLx8KGVwPHeyzCfwTZLZKSXZeBMAYeOy98x4A3PdjeRVRKc/3ppzwJH6Vcs2ImbT47gaRTkeMpyQ==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-jobs': 0.2.1-rc.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-sandbox': 0.2.1-rc.5
+      '@deepseek-ai/dsh-sandbox-policy': 0.2.1-rc.5
+      '@deepseek-ai/dsh-shell': 0.2.1-rc.5
+      '@deepseek-ai/dsh-shell-env': 0.2.1-rc.5
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5
+      '@deepseek-ai/dsh-user-approval': 0.2.1-rc.5
+      '@deepseek-ai/dsh-working-directory': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-tool-fs-search@0.2.1-rc.5':
+    resolution: {integrity: sha512-l3nMMM8aZYQ8U2O3SIUfD/MpIep7vZq1IhdGlvJmPx6nbjN1pzg/WIjDkCiI4vyt+nxdt+nHhDLmC+V6DxmkKg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-output-retention': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-spill': 0.2.1-rc.5
+      '@deepseek-ai/dsh-subprocess': 0.2.1-rc.5
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5
+      '@deepseek-ai/dsh-timeout': 0.2.1-rc.5
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5
+      '@deepseek-ai/dsh-working-directory': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-tool-fs@0.2.1-rc.5':
+    resolution: {integrity: sha512-pbx61taI8p9vZEvKfiF8WFbg41omleod+SvOBR9c7rPRh3QNkRljkNxDm13FPR7GmLhN6hW2RA8Y0+tLBt5LxA==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-attachment': 0.2.1-rc.5
+      '@deepseek-ai/dsh-fs': 0.2.1-rc.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-sandbox': 0.2.1-rc.5
+      '@deepseek-ai/dsh-sandbox-policy': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5
+      '@deepseek-ai/dsh-user-approval': 0.2.1-rc.5
+      '@deepseek-ai/dsh-working-directory': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-tool-goal@0.2.1-rc.5':
+    resolution: {integrity: sha512-5IbjZc8tFWaBKpgZ0EdUaONxXq5GPE1XDG9RNO8exhSQVW0B/0RZgmhoioxyUBFPQG6T+LXRS+aHNoR9ZpR92g==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-goal': 0.2.1-rc.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-tool-present@0.2.1-rc.5':
+    resolution: {integrity: sha512-2AaH6FcSxHaVJpJnw3DxIEalGzc0NeHTrbndEBbJGu37Ox0GDhJv4Py00uI6tqvAtDDVd9BLwucoH66In2dfkA==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-fs': 0.2.1-rc.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5
+      '@deepseek-ai/dsh-working-directory': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-tool-skill@0.2.1-rc.5':
+    resolution: {integrity: sha512-m1WVKvw8plSa8aYxcGxa1Y82iuGMD6NSFY5Nr50j9CjQx2UnQTJCVveKtgAt5iiA9fZ5QalFdUqxLeTunNsOkA==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-skill': 0.2.1-rc.5
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5
+      '@deepseek-ai/dsh-working-directory': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-tool-subagent@0.2.1-rc.5':
+    resolution: {integrity: sha512-Uxuzqpv3cljih418kIMPMXlcRh08+CHH80UL+9j86SJU3e9qRICuYQl1z15ezYEyUX+QFVDM5O76vJqXT3WezA==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-agent-preset-registry': 0.2.1-rc.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5
+      '@deepseek-ai/dsh-subagent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5
+    peerDependenciesMeta:
+      '@deepseek-ai/dsh-agent-preset-registry':
+        optional: true
+
+  '@deepseek-ai/dsh-tool-todo@0.2.1-rc.5':
+    resolution: {integrity: sha512-sQ8V3bqmaBpJNyttufSQN2oWc2sbWEwXYyniuV05EjEpBo7uLXXoGf7yXQobK7Bt8U8/EiX25DR+z1CaTw/YPg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-tool-web@0.2.1-rc.5':
+    resolution: {integrity: sha512-wpBG22Iqn5TGOrhk6vuK6LlVYlLNTHoQJgG2WrbHBg2WFIsTSzl7xKyWTTALcBvl+HpUCtk7kZv82/cHcbbI4Q==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5
+      '@deepseek-ai/dsh-web': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-tools@0.2.1-rc.5':
+    resolution: {integrity: sha512-tOEMsbG1jH4EV80xcGucfeWsKHLjnETjRLtSnyFrVl2oma95tzTHBjti5MK60IvT2ijcCWhx8CrUKcqRksfDPA==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-ptc-runtime': 0.2.1-rc.5
+      '@deepseek-ai/dsh-sandbox': 0.2.1-rc.5
+      '@deepseek-ai/dsh-sandbox-policy': 0.2.1-rc.5
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5
+      '@deepseek-ai/dsh-user-approval': 0.2.1-rc.5
+      '@deepseek-ai/dsh-working-directory': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-typert-protocol@0.2.1-rc.5':
+    resolution: {integrity: sha512-wUkcvZ2ZOlAOeI91m4ESOdtp7m01cq0bhCHirLHBsMAa5UGYWwkyijLHvGs8aaM27gooltpEHLquUnl6zFXtkQ==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+
+  '@deepseek-ai/dsh-user-approval@0.2.1-rc.5':
+    resolution: {integrity: sha512-3lwcH3SBnBLO07qLlPXYjuerMRDcXcJFPIdqwgliC6J5SAdrbi7Vx9rCYhz2aWcrpwmxhR3yXYiaNkvSnHHCJQ==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-user-questions@0.2.1-rc.5':
+    resolution: {integrity: sha512-Yz4c6YO804nvJ6DVJGPZSAF3DCJ7HJgpylBL6KfbI7Au3a6MV49mLLEv5cWs67qL/tyQMsJO9DI2N/xPlczEXA==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5
+      '@deepseek-ai/dsh-typert-protocol': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-util-code-language@0.2.1-rc.5':
+    resolution: {integrity: sha512-EC78GOIuaQqkSkH2l8x6eHH792cdU93mRAaNvdM54xE+z/Udfi9NCGM+wj7pQk9KKipbnzQAH3VtDESLR2oflg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+
+  '@deepseek-ai/dsh-util-crypto@0.2.1-rc.5':
+    resolution: {integrity: sha512-7mGcnCH0BzIUzbnnC2Vx17Q/O3/+EfMHNt9iC2VaGr9SK010HYUpei/+6wrZsuGy77rqAUNhU6VB35wQTLM/VA==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+
+  '@deepseek-ai/dsh-util-time@0.2.1-rc.5':
+    resolution: {integrity: sha512-U34aePuflUys224QpfoLDVux7HifRGzbhWreuMRoPzRcgArC0gExPlUz9gJM7bTHkjrEf6Z5jcHsSxPJNK1iAg==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+
+  '@deepseek-ai/dsh-util-values@0.2.1-rc.5':
+    resolution: {integrity: sha512-PL8TerJM/4jpZ2ArwgTpFbeDiAVnqkSh8Xinw2iEu8B6a+axmshzL4dCpwpf+uB8GHdXAhGz1cT+SBQwX/2TLQ==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+
+  '@deepseek-ai/dsh-web@0.2.1-rc.5':
+    resolution: {integrity: sha512-P5CJsStbj+fcy1wYabWc42cvPqRaGokEIULIiYfAGKXaNjeSirDUsL9SueXFsZE6Pkz5hfmpHzBTcOYE7224wA==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+
+  '@deepseek-ai/dsh-working-directory@0.2.1-rc.5':
+    resolution: {integrity: sha512-1iHEkg+VApcpiynxjjWPjdl4COGMG/VRvRtB8aESe3CWQW1HN0tjzEw0VSizsvn3XDaZ8VjiA+g1Svufobc0yw==}
+    peerDependencies:
+      '@deepseek-ai/cordis': ~4.0.5
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5
+      '@deepseek-ai/dsh-fs': 0.2.1-rc.5
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5
+
   '@deepseek-ai/libreoffice-kit-darwin-arm64@0.1.5':
     resolution: {integrity: sha512-SjeXmyaTevEq2TxK7reb1rhCrQZ4QOXmXt/qEwfQD5Fx3odU0ILx2uiXN+nphSCQ95LFCzrElHGgv2c7a824yg==}
     engines: {node: '>=22.19.0'}
@@ -17282,6 +17831,7 @@ packages:
   '@smithy/core@3.36.0':
     resolution: {integrity: sha512-3hJiwG1F5t1SoXqp/yOCmYXziyx7ZVqF63S5W6YU201e/qwVaHPex+E/3vvyY9a3ORq/b+BydeNZpP2saQ9X2g==}
     engines: {node: '>=18.0.0'}
+    deprecated: Deprecated due to a bug in custom logger data redaction. See https://github.com/aws/aws-sdk-js-v3/issues/8393.
 
   '@smithy/credential-provider-imds@4.5.2':
     resolution: {integrity: sha512-A9uSdn72ozbRUSit0eib0TW7nXuNPlaeM0zcGkJ+nE6tFcSDbnmtwoxbTCFBukVQcszDAyvsd7+rTduPTXpygg==}
@@ -21658,6 +22208,557 @@ snapshots:
       zod: 4.4.3
     transitivePeerDependencies:
       - encoding
+
+  '@deepseek-ai/cordis-plugin-loader@1.0.6(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(node-addon-require-builtin@0.1.9)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/cosmokit': link:vendor/dsh/vendor/cosmokit
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+    optionalDependencies:
+      node-addon-require-builtin: 0.1.9
+
+  '@deepseek-ai/dsh-agent-instructions@0.2.1-rc.5(db44dcf1dd504b0157eec2ad251592b2)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)
+      '@deepseek-ai/dsh-fs': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-sandbox@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))))
+      '@deepseek-ai/dsh-home-paths': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682)
+      '@deepseek-ai/dsh-util-values': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-working-directory': 0.2.1-rc.5(97e06b0c1360d73b24f904a827f5b2f1)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+
+  '@deepseek-ai/dsh-agent-preset-registry@0.2.1-rc.5(e299f2e39a3a2adbbb89c81207b8aebf)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/cordis-plugin-include': link:vendor/dsh/vendor/include
+      '@deepseek-ai/cordis-plugin-loader': link:vendor/dsh/vendor/loader
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)
+      '@deepseek-ai/dsh-app-boot': 0.2.1-rc.5(@deepseek-ai/cordis-plugin-group@vendor+dsh+vendor+group)(@deepseek-ai/cordis-plugin-include@vendor+dsh+vendor+include)(@deepseek-ai/cordis-plugin-loader@vendor+dsh+vendor+loader)(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-home-paths@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-launch-environment@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-settings': 0.2.1-rc.5(10c7a266f56af40024f1b79723ce285d)
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682)
+      '@deepseek-ai/dsh-typert-protocol': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+      js-yaml: 4.3.2
+      zod: 4.4.3
+    transitivePeerDependencies:
+      - '@deepseek-ai/cordis-plugin-group'
+      - '@deepseek-ai/dsh-home-paths'
+      - '@deepseek-ai/dsh-launch-environment'
+
+  '@deepseek-ai/dsh-agent-preset@0.2.1-rc.5(@deepseek-ai/cordis-plugin-loader@vendor+dsh+vendor+loader)(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-agent-preset-registry@0.2.1-rc.5(e299f2e39a3a2adbbb89c81207b8aebf))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/cordis-plugin-loader': link:vendor/dsh/vendor/loader
+      '@deepseek-ai/dsh-agent-preset-registry': 0.2.1-rc.5(e299f2e39a3a2adbbb89c81207b8aebf)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+
+  '@deepseek-ai/dsh-agent@0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-typert-protocol': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-util-values': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+
+  '@deepseek-ai/dsh-app-boot@0.2.1-rc.5(@deepseek-ai/cordis-plugin-group@vendor+dsh+vendor+group)(@deepseek-ai/cordis-plugin-include@vendor+dsh+vendor+include)(@deepseek-ai/cordis-plugin-loader@vendor+dsh+vendor+loader)(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-home-paths@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-launch-environment@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/cordis-plugin-group': link:vendor/dsh/vendor/group
+      '@deepseek-ai/cordis-plugin-include': link:vendor/dsh/vendor/include
+      '@deepseek-ai/cordis-plugin-loader': link:vendor/dsh/vendor/loader
+      '@deepseek-ai/dsh-atomic-write': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-home-paths': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-launch-environment': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-package-manifest': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@eslint-community/regexpp': 4.12.2
+      ajv: 8.20.0
+      js-yaml: 4.3.2
+      node-addon-require-builtin: 0.1.9
+      resolve.exports: 2.0.4
+      semver: 7.8.5
+
+  '@deepseek-ai/dsh-atomic-write@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+
+  '@deepseek-ai/dsh-attachment@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+
+  '@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+
+  '@deepseek-ai/dsh-chunked-list@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      zod: 4.4.3
+
+  '@deepseek-ai/dsh-config-editor@0.2.1-rc.5(@deepseek-ai/cordis-plugin-include@vendor+dsh+vendor+include)(@deepseek-ai/cordis-plugin-loader@1.0.6(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(node-addon-require-builtin@0.1.9))(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-app-boot@0.2.1-rc.5(@deepseek-ai/cordis-plugin-group@vendor+dsh+vendor+group)(@deepseek-ai/cordis-plugin-include@vendor+dsh+vendor+include)(@deepseek-ai/cordis-plugin-loader@vendor+dsh+vendor+loader)(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-home-paths@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-launch-environment@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/cordis-plugin-include': link:vendor/dsh/vendor/include
+      '@deepseek-ai/cordis-plugin-loader': 1.0.6(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(node-addon-require-builtin@0.1.9)
+      '@deepseek-ai/dsh-app-boot': 0.2.1-rc.5(@deepseek-ai/cordis-plugin-group@vendor+dsh+vendor+group)(@deepseek-ai/cordis-plugin-include@vendor+dsh+vendor+include)(@deepseek-ai/cordis-plugin-loader@vendor+dsh+vendor+loader)(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-home-paths@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-launch-environment@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-atomic-write': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      js-yaml: 4.3.2
+      yaml: 2.9.1
+
+  '@deepseek-ai/dsh-experimental-agent-team@0.2.1-rc.5(de5e5bcdbe67d7a26710b0102c36e1af)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-session-persistence': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-timeout@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-subagent': 0.2.1-rc.5(850444087f19f3c6d6ec4287db9c95c2)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+      zod: 4.4.3
+
+  '@deepseek-ai/dsh-experimental-tool-agent-team@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-agent@0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8))(@deepseek-ai/dsh-experimental-agent-team@0.2.1-rc.5(de5e5bcdbe67d7a26710b0102c36e1af))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-system-prompt@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-tools@0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)
+      '@deepseek-ai/dsh-experimental-agent-team': 0.2.1-rc.5(de5e5bcdbe67d7a26710b0102c36e1af)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+
+  '@deepseek-ai/dsh-fs@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-sandbox@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-sandbox': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+
+  '@deepseek-ai/dsh-goal@0.2.1-rc.5(dedb4235c5f3888743fa5cb5e51649fb)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-typert-protocol': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+      zod: 4.4.3
+
+  '@deepseek-ai/dsh-home-paths@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+
+  '@deepseek-ai/dsh-http-proxy@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      undici: 8.11.2
+
+  '@deepseek-ai/dsh-jobs@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-agent@0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8))(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+
+  '@deepseek-ai/dsh-launch-environment@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+
+  '@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-timeout': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-typert-protocol': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-util-crypto': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-util-values': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+      zod: 4.4.3
+
+  '@deepseek-ai/dsh-output-retention@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+
+  '@deepseek-ai/dsh-package-manifest@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+
+  '@deepseek-ai/dsh-persona@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-system-prompt@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+
+  '@deepseek-ai/dsh-ptc-runtime@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-sandbox@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-sandbox': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+
+  '@deepseek-ai/dsh-sandbox-policy@0.2.1-rc.5(3bf44648608415b2c09cd220ef5faf31)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)
+      '@deepseek-ai/dsh-sandbox': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+      zod: 4.4.3
+
+  '@deepseek-ai/dsh-sandbox@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-util-values': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+
+  '@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+
+  '@deepseek-ai/dsh-session-persistence@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-timeout@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-timeout': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-util-values': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+
+  '@deepseek-ai/dsh-session-projection@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      zod: 4.4.3
+
+  '@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-util-values': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+
+  '@deepseek-ai/dsh-settings@0.2.1-rc.5(10c7a266f56af40024f1b79723ce285d)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/cordis-plugin-loader': 1.0.6(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(node-addon-require-builtin@0.1.9)
+      '@deepseek-ai/cosmokit': link:vendor/dsh/vendor/cosmokit
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-config-editor': 0.2.1-rc.5(@deepseek-ai/cordis-plugin-include@vendor+dsh+vendor+include)(@deepseek-ai/cordis-plugin-loader@1.0.6(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(node-addon-require-builtin@0.1.9))(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-app-boot@0.2.1-rc.5(@deepseek-ai/cordis-plugin-group@vendor+dsh+vendor+group)(@deepseek-ai/cordis-plugin-include@vendor+dsh+vendor+include)(@deepseek-ai/cordis-plugin-loader@vendor+dsh+vendor+loader)(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-home-paths@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-launch-environment@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-util-values': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+      yaml: 2.9.1
+    transitivePeerDependencies:
+      - '@deepseek-ai/cordis-plugin-include'
+      - '@deepseek-ai/dsh-app-boot'
+      - '@deepseek-ai/dsh-hmr'
+      - node-addon-require-builtin
+
+  '@deepseek-ai/dsh-shell-env@0.2.1-rc.5(bdea043aa3821516821ccfdf592c07ad)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-app-boot': 0.2.1-rc.5(@deepseek-ai/cordis-plugin-group@vendor+dsh+vendor+group)(@deepseek-ai/cordis-plugin-include@vendor+dsh+vendor+include)(@deepseek-ai/cordis-plugin-loader@vendor+dsh+vendor+loader)(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-home-paths@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-launch-environment@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-home-paths': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-shell': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-sandbox@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))))(@deepseek-ai/dsh-subprocess@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-http-proxy@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+
+  '@deepseek-ai/dsh-shell@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-sandbox@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))))(@deepseek-ai/dsh-subprocess@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-http-proxy@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-sandbox': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-subprocess': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-http-proxy@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+
+  '@deepseek-ai/dsh-skill-filesystem@0.2.1-rc.5(700d2e18ed2edf6622b25c260d95de76)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-fs': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-sandbox@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))))
+      '@deepseek-ai/dsh-home-paths': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-skill': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+      chokidar: 5.0.0
+      yaml: 2.9.1
+
+  '@deepseek-ai/dsh-skill@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-util-values': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+
+  '@deepseek-ai/dsh-spill@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+
+  '@deepseek-ai/dsh-subagent@0.2.1-rc.5(850444087f19f3c6d6ec4287db9c95c2)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)
+      '@deepseek-ai/dsh-attachment': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-chunked-list': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682)
+      '@deepseek-ai/dsh-typert-protocol': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-util-time': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-util-values': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-working-directory': 0.2.1-rc.5(97e06b0c1360d73b24f904a827f5b2f1)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+      zod: 4.4.3
+    optionalDependencies:
+      '@deepseek-ai/dsh-agent-preset-registry': 0.2.1-rc.5(e299f2e39a3a2adbbb89c81207b8aebf)
+      '@deepseek-ai/dsh-sandbox': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-sandbox-policy': 0.2.1-rc.5(3bf44648608415b2c09cd220ef5faf31)
+      '@deepseek-ai/dsh-session-persistence': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-timeout@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-user-approval': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-agent@0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8))(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-system-prompt@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+
+  '@deepseek-ai/dsh-subprocess@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-http-proxy@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-http-proxy': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+
+  '@deepseek-ai/dsh-system-prompt@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+
+  '@deepseek-ai/dsh-timeout@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+
+  '@deepseek-ai/dsh-tool-ask-user@0.2.1-rc.5(e39e0a9aaa7b86585bdc39f31f9cd658)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682)
+      '@deepseek-ai/dsh-user-questions': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-agent@0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8))(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session-projection@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-typert-protocol@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+
+  '@deepseek-ai/dsh-tool-bash@0.2.1-rc.5(923cd918a841d169aec8456824f633a4)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)
+      '@deepseek-ai/dsh-jobs': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-agent@0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8))(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-sandbox': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-sandbox-policy': 0.2.1-rc.5(3bf44648608415b2c09cd220ef5faf31)
+      '@deepseek-ai/dsh-shell': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-sandbox@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))))(@deepseek-ai/dsh-subprocess@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-http-proxy@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-shell-env': 0.2.1-rc.5(bdea043aa3821516821ccfdf592c07ad)
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682)
+      '@deepseek-ai/dsh-user-approval': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-agent@0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8))(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-system-prompt@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-working-directory': 0.2.1-rc.5(97e06b0c1360d73b24f904a827f5b2f1)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+
+  '@deepseek-ai/dsh-tool-fs-search@0.2.1-rc.5(ca59d2838a5dfc1cf28224cd7e74c8dc)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-output-retention': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-spill': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-subprocess': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-http-proxy@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-timeout': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682)
+      '@deepseek-ai/dsh-working-directory': 0.2.1-rc.5(97e06b0c1360d73b24f904a827f5b2f1)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+      '@vscode/ripgrep': 1.18.0
+
+  '@deepseek-ai/dsh-tool-fs@0.2.1-rc.5(7c229d59184b687b38e9fbcb4ef6b84a)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-attachment': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-fs': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-sandbox@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))))
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-sandbox': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-sandbox-policy': 0.2.1-rc.5(3bf44648608415b2c09cd220ef5faf31)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682)
+      '@deepseek-ai/dsh-user-approval': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-agent@0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8))(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-system-prompt@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-util-code-language': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-working-directory': 0.2.1-rc.5(97e06b0c1360d73b24f904a827f5b2f1)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+      diff: 9.0.0
+
+  '@deepseek-ai/dsh-tool-goal@0.2.1-rc.5(192e54ff91738b390e550bc7e8df635d)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)
+      '@deepseek-ai/dsh-goal': 0.2.1-rc.5(dedb4235c5f3888743fa5cb5e51649fb)
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+
+  '@deepseek-ai/dsh-tool-present@0.2.1-rc.5(886ad7f7bc4baa54d0e43ff51407855a)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)
+      '@deepseek-ai/dsh-fs': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-sandbox@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))))
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682)
+      '@deepseek-ai/dsh-working-directory': 0.2.1-rc.5(97e06b0c1360d73b24f904a827f5b2f1)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+
+  '@deepseek-ai/dsh-tool-skill@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-agent@0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8))(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-skill@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-tools@0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682))(@deepseek-ai/dsh-working-directory@0.2.1-rc.5(97e06b0c1360d73b24f904a827f5b2f1))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-skill': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682)
+      '@deepseek-ai/dsh-working-directory': 0.2.1-rc.5(97e06b0c1360d73b24f904a827f5b2f1)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+
+  '@deepseek-ai/dsh-tool-subagent@0.2.1-rc.5(2c3d9bab29ce2dacf0f0c8f994a07b58)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-subagent': 0.2.1-rc.5(850444087f19f3c6d6ec4287db9c95c2)
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+      zod: 4.4.3
+    optionalDependencies:
+      '@deepseek-ai/dsh-agent-preset-registry': 0.2.1-rc.5(e299f2e39a3a2adbbb89c81207b8aebf)
+
+  '@deepseek-ai/dsh-tool-todo@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-agent@0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8))(@deepseek-ai/dsh-session-projection@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-tools@0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+      zod: 4.4.3
+
+  '@deepseek-ai/dsh-tool-web@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-system-prompt@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-tools@0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682))(@deepseek-ai/dsh-web@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-tools': 0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682)
+      '@deepseek-ai/dsh-util-values': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-web': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+      '@joplin/turndown-plugin-gfm': 1.0.68
+      turndown: 7.2.4
+
+  '@deepseek-ai/dsh-tools@0.2.1-rc.5(e6d368708dcd83b688ff6d52e7ef2682)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-ptc-runtime': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-sandbox@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))))
+      '@deepseek-ai/dsh-sandbox': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-sandbox-policy': 0.2.1-rc.5(3bf44648608415b2c09cd220ef5faf31)
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-user-approval': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-agent@0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8))(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-system-prompt@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-util-values': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-working-directory': 0.2.1-rc.5(97e06b0c1360d73b24f904a827f5b2f1)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+
+  '@deepseek-ai/dsh-typert-protocol@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      zod: 4.4.3
+
+  '@deepseek-ai/dsh-user-approval@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-agent@0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8))(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-system-prompt@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)
+      '@deepseek-ai/dsh-brand': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+
+  '@deepseek-ai/dsh-user-questions@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-agent@0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8))(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session-projection@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))(@deepseek-ai/dsh-typert-protocol@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-scope': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-typert-protocol': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+      zod: 4.4.3
+
+  '@deepseek-ai/dsh-util-code-language@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+
+  '@deepseek-ai/dsh-util-crypto@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+
+  '@deepseek-ai/dsh-util-time@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+
+  '@deepseek-ai/dsh-util-values@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+
+  '@deepseek-ai/dsh-web@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+
+  '@deepseek-ai/dsh-working-directory@0.2.1-rc.5(97e06b0c1360d73b24f904a827f5b2f1)':
+    dependencies:
+      '@deepseek-ai/cordis': link:packages/bizsim-pack/vendor/dsh/vendor/cordis
+      '@deepseek-ai/dsh-agent': 0.2.1-rc.5(b4bdd78370cddd0830563e3248075ae8)
+      '@deepseek-ai/dsh-fs': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-brand@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-sandbox@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))))
+      '@deepseek-ai/dsh-llm': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)
+      '@deepseek-ai/dsh-session': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/dsh-session-projection': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)))
+      '@deepseek-ai/dsh-system-prompt': 0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis)(@deepseek-ai/dsh-llm@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))(@deepseek-ai/dsh-scope@0.2.1-rc.5(@deepseek-ai/cordis@packages+bizsim-pack+vendor+dsh+vendor+cordis))
+      '@deepseek-ai/schemastery': link:vendor/dsh/vendor/schemastery
+      zod: 4.4.3
 
   '@deepseek-ai/libreoffice-kit-darwin-arm64@0.1.5':
     optional: true

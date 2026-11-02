@@ -23,9 +23,12 @@ export function checkPack(root) {
   if (typeof manifest?.engines?.dsh !== 'string' || !manifest.engines.dsh.includes(hostVersion)) {
     errors.push(`engines.dsh must include the pinned host ${hostVersion}`);
   }
+  if (typeof manifest?.engines?.dsh === 'string' && /<\s*\d/.test(manifest.engines.dsh)) {
+    errors.push(`engines.dsh must be a floor with no upper bound (got ${JSON.stringify(manifest.engines.dsh)})`);
+  }
   if (typeof manifest?.license !== 'string' || manifest.license.trim() === '') errors.push('license missing');
   if (typeof manifest?.repository?.url !== 'string' || manifest.repository.url.trim() === '') errors.push('repository.url missing');
-  if (!manifest?.bin?.bsim) errors.push('bin.bsim missing');
+  if (manifest?.bin !== undefined) errors.push('bin is not allowed: the data CLI is a pack script, not a package bin');
   for (const rel of ['presets/**', 'scaffold/**', 'scripts/**', 'src/**', 'cordis.patch.yml', 'LICENSE', 'icon.svg', 'locale/*.json']) {
     if (!Array.isArray(manifest?.files) || !manifest.files.includes(rel)) errors.push(`files missing ${rel}`);
   }

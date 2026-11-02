@@ -72,7 +72,7 @@
 | [2026-10-28-executive-ux/](2026-10-28-executive-ux/README.md) · 管理者 UX 方案 — 从工程控制台到决策台 | 不读工程日志的管理者，怎样看懂判断、风险、缺口与下一步？ | 1 份 | [executive-ux](../issues/2026-10-28-executive-ux.md) | 2026-10-29 |
 | [2026-10-28-executive-ux-live/](2026-10-28-executive-ux-live/README.md) · Executive UX — live checks | 管理者 UX 的五层表达在真实页面上是否兑现？ | 1 份 | [executive-ux](../issues/2026-10-28-executive-ux.md) | 2026-10-29 |
 
-## 设计与演进（1）
+## 设计与演进（5）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|

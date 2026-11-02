@@ -21,7 +21,27 @@ const viaNode = (branch, cli) => {
   process.exit(result.status ?? 1);
 };
 
-const requested = process.env.BSIM_PACK;
+// BSIM_PACK may name a checkout; otherwise discover the pack installed in a
+// profile under this DSH home. The branch name stays BSIM_PACK.
+function installedPack() {
+  const home = process.env.DSH_HOME;
+  if (!home) return null;
+  const profiles = path.join(home, 'profiles');
+  let names = [];
+  try {
+    names = fs.readdirSync(profiles);
+  } catch {
+    return null;
+  }
+  names.sort((a, b) => (a === 'bizsim' ? -1 : b === 'bizsim' ? 1 : a.localeCompare(b)));
+  for (const name of names) {
+    const dir = path.join(profiles, name, 'node_modules', 'dsh-bizsim-pack');
+    if (fs.existsSync(path.join(dir, 'scripts/bsim/cli.mjs'))) return dir;
+  }
+  return null;
+}
+
+const requested = process.env.BSIM_PACK ?? installedPack();
 if (requested) {
   const cli = path.join(requested, 'scripts/bsim/cli.mjs');
   if (!fs.existsSync(cli)) fail(`BSIM_PACK points at ${requested}, but scripts/bsim/cli.mjs is missing`);
@@ -58,4 +78,4 @@ for (const dir of String(process.env.PATH ?? '').split(path.delimiter)) {
 const repoCli = path.resolve(here, '../../..', 'packages/bizsim-pack/scripts/bsim/cli.mjs');
 if (fs.existsSync(repoCli)) viaNode('REPO_FALLBACK', repoCli);
 
-fail('no pack found; set BSIM_PACK to the dsh-bizsim-pack directory or put bsim on PATH');
+fail('no pack found; set BSIM_PACK, install the pack into a profile under DSH_HOME, or put bsim on PATH');

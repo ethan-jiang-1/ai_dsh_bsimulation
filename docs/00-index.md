@@ -27,6 +27,7 @@
 | How does a recipient install the pack? | [`_dist/安装手册.md`](../_dist/安装手册.md) |
 | How do I start the pack in its own environment? | [guides/66-standalone.md](guides/66-standalone.md) |
 | How does the pack conform to DSH publish/data rules? | [guides/67-dsh-pack-conformance.md](guides/67-dsh-pack-conformance.md) |
+| How is the delivery composed, installed, started and retired? | [guides/68-distribution.md](guides/68-distribution.md) |
 | Where does a run/deployment fact live, and what does uninstall leave? | [design/80-case-data.md](design/80-case-data.md) + `bsim doctor --data` |
 | Which test proves which requirement? | [spec-trace.md](spec-trace.md) |
 
@@ -35,7 +36,7 @@
 | Layer | Carrier | Authority |
 |---|---|---|
 | Host | `vendor/dsh/` | read-only; mechanism source |
-| Product | `packages/bizsim-pack/` | code/config |
+| Pack | `packages/bizsim-pack/` | code/config |
 | Behavior contract | `openspec/specs/` | **authoritative** when documents disagree |
 | Change shape | `openspec/schemas/bizsim/` | template + gate; active changes are v2 |
 | Explanation | `docs/design/` + `docs/guides/` | derived; must match the specs |
@@ -49,6 +50,7 @@
 ## Design docs
 
 - [10-architecture.md](design/10-architecture.md) — pack → profile → workspace layering, session binding, repo shape
+- [80-case-data.md](design/80-case-data.md) — the per-fact data card (read it before moving a fact)
 - [15-run-protocol-map.md](design/15-run-protocol-map.md) — 47 run-protocol requirements grouped by concern; read one group, not 1,092 lines
 - [20-roles.md](design/20-roles.md) — Lean roster, Agent Team, PEV v2
 - [30-simulation-method.md](design/30-simulation-method.md) — BP → Basis → scenarios → brief
@@ -69,6 +71,7 @@
 - [65-release.md](guides/65-release.md)
 - [66-standalone.md](guides/66-standalone.md)
 - [67-dsh-pack-conformance.md](guides/67-dsh-pack-conformance.md)
+- [68-distribution.md](guides/68-distribution.md)
 
 No hand-written `INDEX.md` files in `docs/` subdirectories: this page is the
 map; each `docs/` document links its neighbours in a final `## See also` block.

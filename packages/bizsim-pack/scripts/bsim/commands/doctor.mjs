@@ -3,7 +3,6 @@ import net from 'node:net';
 import path from 'node:path';
 import { allowFlags } from '../args.mjs';
 import { packIdentity } from '../../../src/lib/pack-id.mjs';
-import { findBlockRow } from '../profile-patch.mjs';
 import {
   DEFAULT_PORT,
   DEFAULT_PROFILE,
@@ -70,11 +69,6 @@ function writableParent(dir) {
       probe = parent;
     }
   }
-}
-
-function patchText(home, profile) {
-  const file = path.join(profileDir(home, profile), 'cordis.patch.yml');
-  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
 }
 
 export const doctor = {
@@ -163,36 +157,8 @@ export const doctor = {
       add('pack-installed', false, `${installedManifest} missing; reinstall the pack`);
     }
 
-    const bin = path.join(dir, 'node_modules', '.bin', 'bsim');
-    add('pack-bin', isFile(bin), bin);
-
-    const patch = patchText(home, profile);
-    const setupOwned = Boolean(setup) && (setup.profileMode === 'dedicated'
-      || setup.workspaceConfined === true || setup.profileMode === undefined);
-    if (setupOwned) {
-      const hasLead = /^- id: agent-preset-registry\s*$[\s\S]*?^\s+default:\s*lead\s*$/m.test(patch);
-      const hasZh = /^- id: locale\s*$[\s\S]*?^\s+preference:\s*zh\s*$/m.test(patch);
-      add('profile-defaults', hasLead && hasZh, hasLead && hasZh
-        ? 'dedicated defaults present'
-        : 'dedicated profile has no lead/zh defaults; rerun bsim setup --profile-mode dedicated', 'warning');
-    }
-    const workspaceRow = findBlockRow(patch, 'workspace-controller');
-    const workspaceDocuments = setup?.workspaceDocuments ?? path.join(home, 'workspace-documents');
-    const workspaceIsDir = isDirectory(workspaceDocuments);
-    if (setup?.workspaceConfined === true) {
-      const rowMatches = workspaceRow.found && !workspaceRow.disabled
-        && workspaceRow.documentsDirectory
-        && path.resolve(workspaceRow.documentsDirectory) === path.resolve(workspaceDocuments);
-      add('workspace-documents', workspaceIsDir && rowMatches, workspaceIsDir
-        ? (rowMatches ? workspaceDocuments : `${workspaceDocuments}; profile row is missing, disabled, or different`)
-        : `${workspaceDocuments} is missing or not a directory`);
-    } else if (setup) {
-      add('workspace-documents', workspaceIsDir, workspaceIsDir
-        ? `${workspaceDocuments} (shared profile; not confined to the home)`
-        : `${workspaceDocuments}; shared profile has no confinement`, 'warning');
-    } else {
-      add('workspace-documents', workspaceIsDir && writableParent(workspaceDocuments), workspaceDocuments, 'warning');
-    }
+    const cli = path.join(dir, 'node_modules', 'dsh-bizsim-pack', 'scripts', 'bsim', 'cli.mjs');
+    add('pack-cli', isFile(cli), cli);
 
     const envWorkspace = (process.env.BSIM_WORKSPACE || '').trim();
     const workspace = flags.workspace !== undefined
@@ -236,12 +202,11 @@ export const doctor = {
         dataRow('workspace', workspace, 'your project; the product creates only runs/', 'delete nothing here; remove runs/ yourself if you want the space back'),
         dataRow('run-set', casesRoot, 'product data inside your project', 'delete one run directory manually; bsim never deletes a run'),
       ] : []),
-      dataRow('workspace-documents', workspaceDocuments, 'DSH first-use workspace', 'move any file out, then remove the directory or the home'),
       dataRow('sessions', path.join(home, 'sessions'), 'DSH session logs', 'do not delete from bsim; DSH has no session delete API'),
       dataRow('profile', dir, 'DSH profile', 'dsh plugin remove dsh-bizsim-pack; the profile stays'),
-      dataRow('profile-patch', path.join(dir, 'cordis.patch.yml'), 'DSH config; setup owns its rows', 'edit the profile patch or remove the pack'),
+      dataRow('profile-patch', path.join(dir, 'cordis.patch.yml'), 'DSH config; the user owns this file', 'edit the profile patch; the product writes no rows'),
       dataRow('pack', installed, 'installed package', 'dsh plugin remove dsh-bizsim-pack'),
-      dataRow('bin', bin, 'profile bin', 'remove the pack from the profile'),
+      dataRow('cli', path.join(installed, 'scripts', 'bsim', 'cli.mjs'), 'data CLI inside the pack', 'remove the pack from the profile'),
     ] : null;
 
     if (flags['no-port'] === true) {
@@ -260,7 +225,7 @@ export const doctor = {
     const errors = checks.filter((check) => !check.ok && check.level === 'error');
     const warnings = checks.filter((check) => !check.ok && check.level === 'warning');
     if (flags.json === true) {
-      const payload = { home, profile, mode: setup?.profileMode ?? null, pack: installedVersion, casesRoot, port: setup?.port ?? DEFAULT_PORT, checks, ok: errors.length === 0 };
+      const payload = { home, profile, pack: installedVersion, casesRoot, port: setup?.port ?? DEFAULT_PORT, checks, ok: errors.length === 0 };
       if (dataRows) payload.data = dataRows;
       process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
     } else {

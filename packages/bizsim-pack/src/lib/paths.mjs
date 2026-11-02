@@ -3,6 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** The run-set marker filename; bookkeeping, not a state file. */
+export const RUN_SET_MARKER = '.bizsim.json';
+
 export function packRoot() {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 }

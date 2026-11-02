@@ -16,9 +16,8 @@ function record(home, docs) {
       bizsim: {
         home,
         profile: 'bizsim',
-        workspaceDocuments: docs,
-        binDir: path.join(home, 'profiles/bizsim/node_modules/.bin'),
-        installSpec: 'file:/tmp/pack.tgz',
+        cli: path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs'),
+        installSpec: 'already-installed',
         port: 3132,
         pack: { name: 'dsh-bizsim-pack', version: '0.3.0', digest: 'a'.repeat(64) },
       },
@@ -53,28 +52,37 @@ function readPatch(file) {
   return fs.readFileSync(file, 'utf8');
 }
 
-test('uninstall removes exactly the rows setup wrote and the setup record', () => {
+test('uninstall removes only the setup record and leaves the profile patch byte-identical', () => {
   const { home, profile, patch } = temp();
+  const before = readPatch(patch);
   const result = bsim(['uninstall', '--home', home, '--profile', 'bizsim', '--json']);
   assert.equal(result.status, 0, result.stderr);
   const output = JSON.parse(result.stdout);
-  assert.deepEqual(output.rowsRemoved.sort(), ['agent-preset-registry', 'locale', 'ui-trajectory', 'workspace-controller']);
-  assert.deepEqual(output.rowsKept, []);
+  assert.equal(output.legacyRows, false);
   assert.equal(output.setupRecord, 'removed');
-  const after = readPatch(patch);
-  assert.match(after, /# Your patch layer for this dsh profile/);
-  assert.doesNotMatch(after, /id: workspace-controller|id: agent-preset-registry|id: locale|id: ui-trajectory/);
-  // The host refuses a comments-only overlay, so an emptied patch keeps `[]`.
-  assert.equal(after.trimEnd().endsWith('[]'), true);
+  assert.equal(readPatch(patch), before, 'the default uninstall edited the profile patch');
   assert.equal(fs.existsSync(path.join(home, 'bizsim/setup.json')), false);
   assert.equal(fs.existsSync(profile), true);
 });
 
-test('uninstall keeps a row the user edited and names it', () => {
+test('uninstall --legacy-rows removes exactly the rows 0.3.x wrote', () => {
+  const { home, patch } = temp();
+  const result = bsim(['uninstall', '--home', home, '--profile', 'bizsim', '--legacy-rows', '--json']);
+  assert.equal(result.status, 0, result.stderr);
+  const output = JSON.parse(result.stdout);
+  assert.deepEqual(output.rowsRemoved.sort(), ['agent-preset-registry', 'locale', 'ui-trajectory', 'workspace-controller']);
+  assert.deepEqual(output.rowsKept, []);
+  const after = readPatch(patch);
+  assert.match(after, /# Your patch layer for this dsh profile/);
+  assert.doesNotMatch(after, /id: workspace-controller|id: agent-preset-registry|id: locale|id: ui-trajectory/);
+  assert.equal(after.trimEnd().endsWith('[]'), true);
+});
+
+test('uninstall --legacy-rows keeps a row the user edited and names it', () => {
   const { home, docs, patch } = temp();
   const edited = path.join(docs, 'somewhere-else');
   fs.writeFileSync(patch, readPatch(patch).replace(docs, edited));
-  const result = bsim(['uninstall', '--home', home, '--profile', 'bizsim', '--json']);
+  const result = bsim(['uninstall', '--home', home, '--profile', 'bizsim', '--legacy-rows', '--json']);
   assert.equal(result.status, 0, result.stderr);
   const output = JSON.parse(result.stdout);
   assert.deepEqual(output.rowsRemoved.sort(), ['agent-preset-registry', 'locale', 'ui-trajectory']);
@@ -84,14 +92,14 @@ test('uninstall keeps a row the user edited and names it', () => {
   assert.match(after, /somewhere-else/);
 });
 
-test('uninstall keeps user-owned rows and is idempotent', () => {
+test('uninstall --legacy-rows keeps user-owned rows and is idempotent', () => {
   const { home, patch } = temp();
   fs.writeFileSync(patch, `${readPatch(patch)}\n- id: tool-web\n  name: '@deepseek-ai/dsh-tool-web'\n`);
-  const first = bsim(['uninstall', '--home', home, '--profile', 'bizsim', '--json']);
+  const first = bsim(['uninstall', '--home', home, '--profile', 'bizsim', '--legacy-rows', '--json']);
   assert.equal(first.status, 0, first.stderr);
   const afterFirst = readPatch(patch);
   assert.match(afterFirst, /id: tool-web/);
-  const second = bsim(['uninstall', '--home', home, '--profile', 'bizsim', '--json']);
+  const second = bsim(['uninstall', '--home', home, '--profile', 'bizsim', '--legacy-rows', '--json']);
   assert.equal(second.status, 0, second.stderr);
   assert.deepEqual(JSON.parse(second.stdout).rowsRemoved, []);
   assert.equal(readPatch(patch), afterFirst);

@@ -5,8 +5,15 @@ This repo contains three vocabularies that must not bleed into each other.
 | Context | Owner | What it owns |
 |---|---|---|
 | **DSH Host** | `vendor/dsh/` (read-only) | bundle, profile, preset registry, session, services, tools, client slots, event names |
-| **Plugin Product** | `packages/bizsim-pack/` + `docs/CONTEXT.md` | run bundle, Simulation Basis, D-ID, scenario, panel, PEV, decision brief |
+| **BizSim domain pack** | `packages/bizsim-pack/` + `docs/CONTEXT.md` | run bundle, Simulation Basis, D-ID, scenario, panel, PEV, decision brief |
 | **OpenSpec Governance** | `openspec/` + `_backlog/methods/` | capability, change, delta spec, proposal, design, tasks, issue, trigger |
+
+The delivery unit is a **distribution** (发行版): the pack plus the profile that
+starts it, the runtime it needs, the app surface it exposes, its Harness home
+policy, and its lifecycle ([68-distribution](docs/guides/68-distribution.md)).
+It is not a plugin and not a profile; both are parts of it. The word `product`
+is a DSH adjective for the running host (`product data`, `product gate`), never
+a noun for one object in this repo.
 
 ## Shared words (two owners)
 
@@ -31,16 +38,24 @@ This repo contains three vocabularies that must not bleed into each other.
 
 - "Test green" ≠ quality; L0 green does not prove the simulation is good.
 - "Mounts" ≠ "behaves" ≠ "installs" ≠ "approved".
+- A plugin is not a distribution, and a profile is not a release artifact.
 - `vendor/dsh` is a pinned submodule (a gitlink), not a normal source directory.
 - `<workspace>/runs/` is product data, not repo documentation; this repo's own
   `runs/` is its dev run set.
 - A run is not a workspace: the Lead session is created on the project
   workspace and the run is its bound effective working directory.
-- `_backlog` is not a queue and not an authority.
-- `runtime/harness-home` is the dev data plane; `~/.dsh` is the daily global home.
+- `_backlog` is not a queue and not an authority; the archive is history, not a
+  design source. A live page that needs a reason cites a decision, not a card.
+- `runtime/harness-home` is the dev runtime home; `~/.dsh` is the daily global home.
   They are not interchangeable, and dev work never writes the global home or
   the `3080` GUI.
 - One issue does **not** imply one change; it implies the fewest changes that
   preserve the contract.
 - `openspec/specs/` is current behavior; `openspec/changes/` is pending behavior;
   archived changes are history.
+
+## See also
+
+- Terms and the retirement register: [docs/CONTEXT.md](docs/CONTEXT.md)
+- The delivery contract: [68-distribution](docs/guides/68-distribution.md)
+- Where each fact lives: [docs/00-index.md](docs/00-index.md)

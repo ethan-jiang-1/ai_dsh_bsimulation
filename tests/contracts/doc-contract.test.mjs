@@ -185,13 +185,19 @@ test('the only status anchor resolves', () => {
   assert.match(read('AGENTS.md'), /README\.md#status/, 'AGENTS must link the status anchor');
 });
 
-test('every dsh plugin example selects the isolated home', () => {
-  const files = ['README.md', 'AGENTS.md', 'docs/evaluation.md', 'docs/guides/62-plugin-authoring.md', 'docs/guides/63-dev-environment.md', 'packages/bizsim-pack/README.md'];
-  for (const rel of files) {
+test('every dev dsh plugin example selects the isolated home', () => {
+  // User-facing install docs address an installed `dsh`; repo/dev docs must
+  // select the isolated home so a copy-paste cannot write ~/.dsh.
+  const devFiles = ['AGENTS.md', 'docs/evaluation.md', 'docs/guides/62-plugin-authoring.md', 'docs/guides/63-dev-environment.md'];
+  for (const rel of devFiles) {
     const text = read(rel);
     if (!text.includes('dsh plugin')) continue;
     assert.ok(/source dev\/env\.sh|DSH_HOME=/.test(text), `${rel} mentions dsh plugin without the dev-home bootstrap`);
     assert.doesNotMatch(text, /(^|\n)\s*dsh plugin\b/, `${rel} uses a bare dsh plugin; use pnpm dsh after source dev/env.sh`);
+  }
+  for (const rel of ['README.md', 'packages/bizsim-pack/README.md']) {
+    const text = read(rel);
+    assert.match(text, /Plugins page|Plugins\*\* page/i, `${rel} must name the in-app install entry`);
   }
 });
 

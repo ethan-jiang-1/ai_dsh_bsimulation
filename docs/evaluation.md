@@ -169,7 +169,7 @@ the screenshots or logs for each step, and any deviation. Operator evidence and
 human evidence are labeled separately; an agent walkthrough never substitutes for
 the human one. The delivery boundary (what the run may touch) is in
 [80-case-data](design/80-case-data.md); the binding behind step 2 is described in
-the [landing plan](../_backlog/_archive/research/2026-11-01-workspace-as-product/landing-plan.md).
+the decision [D89](../docs/decisions.md) and the current data card ([80](design/80-case-data.md)).
 
 
 ## See also

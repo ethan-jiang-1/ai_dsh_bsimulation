@@ -10,7 +10,7 @@ surface that lets another person reproduce a DSH profile from one artifact.
 
 The pack SHALL declare `engines.dsh` as its only host compatibility range, plus
 `license`, `repository`, and a `files` surface that includes the client, cockpit,
-HITL host half, presets, workspace, scripts, and `cordis.patch.yml`. It SHALL NOT
+HITL host half, presets, scaffold, scripts, and `cordis.patch.yml`. It SHALL NOT
 declare `dsh.compatibility.dshReleases` as a second compatibility source.
 
 #### Scenario: A release manifest
@@ -41,7 +41,7 @@ client, the cockpit/HITL host half, every preset skill, and the run templates.
 - **WHEN** the release checker packs the current tree
 - **THEN** it finds `src/client/client.js`, `src/cockpit/routes.mjs`,
   `src/hitl/answers.mjs`, `presets/lead/skills/*`, and
-  `workspace/templates/run/state.json`
+  `scaffold/templates/run/state.json`
 
 #### Scenario: Case residue
 
@@ -80,7 +80,7 @@ home or bind a product port.
 
 `_dist/` SHALL hold the generated tarball (ignored) and `安装手册.md` (tracked,
 the only tracked file). `pnpm export-dist` SHALL generate the manual from the
-manifest with the plugin product, install surfaces (Plugins page with a local
+manifest with the distribution, install surfaces (Plugins page with a local
 tarball/path; CLI web-only; package name after publication; setup configures an
 installed profile), workspace, run bundle, data card, and upgrade/uninstall. Its
 version, package name, and host baseline SHALL match the manifest and vendor pin.
@@ -111,13 +111,13 @@ version, package name, and host baseline SHALL match the manifest and vendor pin
 
 `packIdentity` SHALL expose the existing full `digest` plus a `behaviorDigest`
 over `package.json`, `cordis.patch.yml`, `presets/`, `src/`, and `scripts/`, and
-an `assetsDigest` over `workspace/`. A change under `workspace/` SHALL move the
+an `assetsDigest` over `scaffold/`. A change under `scaffold/` SHALL move the
 assets and full digests but not the behavior digest. A change under `presets/`,
 `src/`, or `scripts/` SHALL move the behavior digest.
 
 #### Scenario: A workspace-only change
 
-- **WHEN** a file under `workspace/` changes
+- **WHEN** a file under `scaffold/` changes
 - **THEN** `digest` and `assetsDigest` move and `behaviorDigest` does not
 
 #### Scenario: A behavior change
@@ -148,9 +148,11 @@ Installing the pack into an existing profile SHALL be explicit: `dsh plugin --pr
 ### Requirement: The pack manifest is publishable and its engine range is a floor
 
 The pack manifest SHALL declare no `private` field, an `author`, `keywords`, a
-user-facing `description`, and an npm-style `bin` path, and it SHALL ship
-`CHANGELOG.md`. `engines.dsh` SHALL be a floor that includes the pinned host and
-SHALL NOT declare an upper bound.
+user-facing `description`, and it SHALL ship `CHANGELOG.md`. It SHALL NOT declare
+a `bin` field: the data CLI is a script inside the pack, invoked by path or by the
+generated run-local resolver, and is not an install or launch entry.
+`engines.dsh` SHALL be a floor that includes the pinned host and SHALL NOT declare
+an upper bound; the pack gate SHALL fail a range that carries one.
 
 #### Scenario: The publish sees no corrections
 
@@ -162,6 +164,18 @@ SHALL NOT declare an upper bound.
 - **WHEN** the manifest is read by the pack gate and by the plugin market
 - **THEN** `engines.dsh` includes the pinned host and names no upper bound, so a
   newer host minor is not refused for being newer
+
+#### Scenario: An upper bound is refused
+
+- **WHEN** `engines.dsh` declares an upper bound
+- **THEN** `pnpm verify` fails naming the range, because the host evaluates the
+  floor alone and a ceiling is a second truth
+
+#### Scenario: A package bin is declared
+
+- **WHEN** the manifest declares `bin`
+- **THEN** the pack gate fails, because the supported launch is the named profile
+  and the host does not put a package bin on `PATH`
 
 #### Scenario: The changelog travels with the artifact
 
@@ -222,8 +236,9 @@ non-integer publish time or a manifest without `engines.dsh`.
 
 The pack README and the generated manual SHALL open with three host commands —
 profile from the shipped `web` template, `dsh plugin --profile <p> add <spec>`,
-`dsh --profile <p>` — and SHALL present `bsim setup` as optional. They SHALL
-document the market's index-source flow.
+`dsh --profile <p>` — and SHALL present `bsim setup` as optional and record-only.
+They SHALL invoke the data CLI by its pack path, never as an installed bin, and
+SHALL name the market index as available only after a published release.
 
 #### Scenario: Three commands, no product CLI
 
@@ -234,13 +249,21 @@ document the market's index-source flow.
 #### Scenario: Setup is optional
 
 - **WHEN** the README or manual describes `bsim setup`
-- **THEN** it states that starting the product does not require it
+- **THEN** it states that starting the product does not require it, and that it
+  refuses before writing when the pack is not a profile layer
+
+#### Scenario: The data CLI is not a bin
+
+- **WHEN** a document shows a `bsim` invocation
+- **THEN** it names the pack-script path or the run-local resolver, not
+  `node_modules/.bin/bsim`
 
 #### Scenario: Discovery is spelled out
 
 - **WHEN** a reader wants the graphical install
-- **THEN** both documents name the steps: enable the custom-market bundle, add
-  this repository's `market-index.json` as an index source, then install
+- **THEN** both documents either name the steps (enable the custom-market
+  bundle, add this repository's `market-index.json` as an index source, then
+  install) or say the index appears with the first published release
 
 ### Requirement: A repository market index matches the manifest or is absent
 
@@ -265,3 +288,23 @@ that publishes the version it lists.
 
 - **WHEN** no index file exists
 - **THEN** the gate passes, and the release guide's step generates it
+
+### Requirement: The repository states the distribution contract
+
+The repository SHALL keep one page that names the six decisions of a Harness
+distribution — runtime, profile, patch layer, app surface, Harness home and data,
+lifecycle — and for each axis its owner, the DSH mechanism, the read-back, and
+the symptom of a missing axis. The page SHALL name the distributor and the
+release artifact as distinct from the distribution, and SHALL state that a
+profile is a composition, not a release artifact.
+
+#### Scenario: A reader asks who owns an axis
+
+- **WHEN** a reader opens the distribution contract page
+- **THEN** six rows name the axis, the owner, the mechanism, the read-back, and
+  the missing-axis symptom
+
+#### Scenario: An axis loses its owner
+
+- **WHEN** a row is removed or its owner cell is empty
+- **THEN** the contract-shape test fails naming the axis

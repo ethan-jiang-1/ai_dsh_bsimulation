@@ -7,19 +7,20 @@ environment doctor.
 
 ## Requirements
 
-### Requirement: Setup creates an isolated home and web profile
+### Requirement: Setup records an installed deployment
 
-`bsim setup` SHALL resolve the home, refuse `~/.dsh` without `--allow-global`, create a
-`web` profile if absent, install the pack, record the workspace, write `setup.json`,
-and print the start command; `--create` SHALL create a missing workspace. It SHALL
-NOT start a server, bind a port, write the pack, or copy credentials.
+`bsim setup` SHALL resolve the home and profile, ensure the profile exists through
+the native `dsh` profile commands, and verify that the pack is already in
+`dsh.profile.bundles` and on disk. Only then SHALL it write the per-profile
+record with the workspace, port, pack identity, CLI path and start command. It
+SHALL NOT install a package or write any profile file.
 
 #### Scenario: A copied pack
 
 - **WHEN** `bsim setup --home /tmp/home --profile bizsim --workspace /tmp/project`
-  runs from a copied pack with `dsh` available
-- **THEN** it creates the profile, installs the pack, writes `setup.json`, and
-  prints a start command; the pack directory is unchanged
+  runs from a copied pack whose bundle is already installed in that profile
+- **THEN** it writes `setup.json`, prints a start command, and changes neither
+  the pack directory nor the profile patch
 
 #### Scenario: Global home
 
@@ -34,9 +35,28 @@ NOT start a server, bind a port, write the pack, or copy credentials.
 
 #### Scenario: Existing profile
 
-- **WHEN** the profile exists with other bundles
-- **THEN** setup adds the pack without resetting the profile and reports the
-  existing bundle list
+- **WHEN** the profile exists with other bundles and the pack is already a layer
+- **THEN** setup records the deployment without changing the roster or the patch
+
+#### Scenario: A clean profile without the pack
+
+- **WHEN** `bsim setup --home H --profile bizsim` runs and the pack is not in
+  `dsh.profile.bundles`
+- **THEN** it exits non-zero before writing the record or any profile file, and
+  names the Plugins page and `dsh plugin --profile bizsim add <spec>`
+
+#### Scenario: An installed profile is recorded
+
+- **WHEN** the pack is in the roster and its directory exists
+- **THEN** setup writes only `$DSH_HOME/bizsim/setup.json` and the profile patch
+  is byte-identical before and after
+
+#### Scenario: A removed install flag
+
+- **WHEN** `--install`, `--from-tarball`, `--link`, `--profile-mode` or
+  `--confine-workspace` is passed
+- **THEN** setup exits non-zero with the host command or the user-owned setting,
+  and writes nothing
 
 ### Requirement: Doctor reports environment readiness
 
@@ -168,77 +188,6 @@ DSH-owned root. Reinstalling or removing the pack SHALL NOT delete a run.
 
 - **WHEN** the pack is removed and reinstalled in the profile
 - **THEN** the workspace, the run set, and every run still exist
-
-### Requirement: Setup confines the first-use workspace to the standalone home
-
-`bsim setup` SHALL parse the effective `workspace-controller` row as block YAML
-and never append a duplicate. Dedicated mode SHALL require the directory under
-`<home>/workspace-documents`; shared mode SHALL leave an existing row unchanged
-and record `workspaceConfined: false` unless `--confine-workspace` opts in. It
-SHALL record the effective path and `profileMode`; `bsim doctor` SHALL verify
-the path is a directory and, when confined, that the enabled row names it.
-
-#### Scenario: A fresh setup
-
-- **WHEN** `bsim setup --home <home>` creates a dedicated web profile
-- **THEN** the profile patch has one enabled `workspace-controller` row with
-  `documentsDirectory` under `<home>`, the directory exists, and
-  `setup.json` records it as confined
-
-#### Scenario: An existing user row
-
-- **WHEN** the profile patch already has a usable `workspace-controller` row
-- **THEN** setup leaves it unchanged, records its path, and shared mode marks it
-  unconfined when the path is outside `<home>/workspace-documents`
-
-#### Scenario: Doctor checks the documents root
-
-- **WHEN** the recorded workspace-documents directory is missing, is a file, or
-  the confined row is disabled/does not match
-- **THEN** `bsim doctor` exits non-zero and names the path and condition
-
-#### Scenario: The first-use path
-
-- **WHEN** DSH initializes its first-use workspace for a confined profile
-- **THEN** it resolves under the home's workspace-documents directory, not the
-  OS Documents directory
-
-#### Scenario: Unusable user row
-
-- **WHEN** the existing row is disabled, lacks `documentsDirectory`, or uses an
-  unsupported flow shape
-- **THEN** setup exits non-zero with an actionable message and does not append a
-  second row
-
-### Requirement: Setup can install a release tarball
-
-`bsim setup --from-tarball <tgz>` SHALL validate that the file exists, install
-`file:<absolute tgz>`, compute and record the installed pack identity in
-`setup.json`, and remain verifiable with `bsim doctor`. It SHALL refuse
-`--from-tarball` together with `--link`, and SHALL refuse a missing or non-file
-tarball before writing.
-
-#### Scenario: A clean tarball setup
-
-- **WHEN** `bsim setup --from-tarball ./dsh-bizsim-pack-<version>.tgz` runs in a
-  temporary home
-- **THEN** the profile contains the installed pack, `setup.json#pack` names the
-  installed version/digest, and `bsim doctor` passes
-
-#### Scenario: Missing tarball
-
-- **WHEN** the named tarball does not exist
-- **THEN** setup exits non-zero before creating the profile
-
-#### Scenario: Link conflict
-
-- **WHEN** `--from-tarball` and `--link` are both passed
-- **THEN** setup exits non-zero and names the conflict
-
-#### Scenario: Existing source-directory setup
-
-- **WHEN** `bsim setup` runs without `--from-tarball`
-- **THEN** the existing `file:<packRoot>` behavior is unchanged
 
 ### Requirement: Setup resolves the host home and validates data roots
 
@@ -453,7 +402,7 @@ and SHALL NOT create a profile, choose a port, or write a run.
 - **WHEN** `--port` is not a TCP port
 - **THEN** the command exits non-zero before spawning
 
-### Requirement: The product profile is the launch composition
+### Requirement: The distribution profile is the launch composition
 
 `bsim setup` SHALL create or repair a web profile with base, web-app and the
 pack in `dsh.profile.bundles`, add the pack's defaults only for a dedicated
@@ -486,59 +435,26 @@ execs the named profile.
 - **WHEN** the requested profile is `desktop`
 - **THEN** setup refuses and names the reserved profile
 
-### Requirement: Setup claims a profile only when it is the product's own
+### Requirement: Uninstall removes the deployment record only
 
-`bsim setup` SHALL treat a profile as dedicated only when `--profile-mode
-dedicated` is passed, when the profile name is the product default (`bizsim`), or
-when that profile's setup record already records dedicated mode. Any other
-profile SHALL be shared: setup SHALL NOT append or change `agent-preset-registry`,
-`locale`, or `workspace-controller` rows there unless `--confine-workspace` is
-passed. An empty profile patch SHALL NOT imply ownership.
-
-#### Scenario: A shipped profile is left alone
-
-- **WHEN** `bsim setup` targets the shipped `web` profile the host initialized,
-  without `--profile-mode`
-- **THEN** the profile patch is byte-identical afterwards, no
-  `agent-preset-registry`, `locale`, or `workspace-controller` row is added, and
-  `setup.json` records shared mode
-
-#### Scenario: The product profile gets its defaults
-
-- **WHEN** `bsim setup --profile bizsim` runs without `--profile-mode`
-- **THEN** the patch gains the dedicated `workspace-controller`,
-  `agent-preset-registry`, and `locale` rows and `setup.json` records dedicated
-
-#### Scenario: An explicit mode wins over the name
-
-- **WHEN** `--profile-mode dedicated` is passed with a custom profile name, or
-  `--profile-mode shared` is passed with `bizsim`
-- **THEN** the requested mode decides, and shared writes no product row
-
-#### Scenario: A recorded mode is stable
-
-- **WHEN** a profile whose setup record already says dedicated is set up again
-  without `--profile-mode`
-- **THEN** it stays dedicated and setup does not rewrite the existing rows
-
-### Requirement: Uninstall removes the product's profile rows and record
-
-`bsim uninstall --profile <p>` SHALL remove only rows the product writes whose
-block text still matches the values setup writes for that home, SHALL leave any
-edited or user-owned row in place and name it, SHALL delete that profile's setup
-record, and SHALL print the `dsh plugin` removal command. It SHALL NOT delete
-workspace, run, or session data and SHALL be idempotent.
+`bsim uninstall --home <dir> --profile <p>` SHALL delete only that profile's
+deployment record and print the `dsh plugin --profile <p> remove
+dsh-bizsim-pack` command. It SHALL NOT edit a profile patch by default, and
+SHALL NOT delete a workspace, run, session or the installed pack.
+`--legacy-rows` SHALL remove the four 0.3.x rows only while their text still
+matches.
 
 #### Scenario: The rows setup wrote are removed
 
-- **WHEN** setup wrote the three dedicated rows and `bsim uninstall --profile
-  bizsim` runs
-- **THEN** those rows and their setup record are gone, the patch keeps its header
-  comments, and the command to remove the package is printed
+- **WHEN** setup wrote the four 0.3.x rows and `bsim uninstall --legacy-rows`
+  runs
+- **THEN** those rows and the deployment record are gone, the patch keeps its
+  header comments, and the command to remove the package is printed
 
 #### Scenario: An edited row is kept
 
-- **WHEN** the user changed `documentsDirectory` or the default preset after setup
+- **WHEN** the user changed `documentsDirectory`, the default preset or the
+  locale after 0.3.x setup
 - **THEN** uninstall leaves that row untouched and reports it instead of deleting
   a user-owned value
 
@@ -553,6 +469,12 @@ workspace, run, or session data and SHALL be idempotent.
 - **WHEN** the workspace already holds `runs/case-<slug>/`
 - **THEN** uninstall removes no file under the workspace and the run still reads
   after the package is removed
+
+#### Scenario: A new deployment is uninstalled
+
+- **WHEN** a 0.4.0 deployment is uninstalled and the package removed
+- **THEN** the record is gone, the profile patch is byte-identical, and the run
+  set is unchanged
 
 ### Requirement: The run-local resolvers agree on one branch
 
@@ -596,33 +518,3 @@ with `branch=DIRECT` when it is invoked without a resolver.
 
 - **WHEN** `--which` is passed
 - **THEN** no run is read, created, or required, and no other command runs
-
-### Requirement: A dedicated profile hides the host Trajectory tab
-
-`bsim setup` SHALL, for a dedicated profile only, write `- id: ui-trajectory`
-with `disabled: true` into the profile patch, keeping any row the profile already
-carries. A shared profile SHALL be left with the host default. `bsim uninstall`
-SHALL remove that row while its text is unchanged, like the other product rows.
-
-#### Scenario: Dedicated setup disables the tab
-
-- **WHEN** `bsim setup --profile bizsim` completes
-- **THEN** `dsh --profile bizsim --dump-config` shows `id: ui-trajectory` with
-  `disabled: true`, and the other product rows are unchanged
-
-#### Scenario: A shared profile keeps the host default
-
-- **WHEN** `bsim setup` targets a shared profile
-- **THEN** the profile patch gains no `ui-trajectory` row and the host default
-  stands
-
-#### Scenario: Uninstall takes the row back
-
-- **WHEN** `bsim uninstall --profile bizsim` runs after a dedicated setup
-- **THEN** the `ui-trajectory` row is removed with the others, and a second run
-  changes nothing
-
-#### Scenario: A user-edited row is kept
-
-- **WHEN** the user changed that row after setup
-- **THEN** uninstall leaves it in place and names it

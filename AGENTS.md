@@ -12,7 +12,8 @@ Start here; load the next doc only when the task needs it:
 |---|---|
 | every task starts here | this file — layout, commands, rules |
 | you are about to change behavior or accept a change | [CHARTER.md](CHARTER.md) — invariants, owners, detectors |
-| you are publishing, changing presets/skills, or moving data | [docs/guides/67-dsh-pack-conformance.md](docs/guides/67-dsh-pack-conformance.md) — DSH bundle/data-plane rules |
+| you are publishing or changing the delivery (profile, install, data, lifecycle) | [docs/guides/68-distribution.md](docs/guides/68-distribution.md) — six axes and the supported lifecycle |
+| you are changing the package form (bundle/preset/skill/client) | [docs/guides/67-dsh-pack-conformance.md](docs/guides/67-dsh-pack-conformance.md) — the plugin-publish contract |
 | a product term is ambiguous, or you are naming an artifact | [CONTEXT-MAP.md](CONTEXT-MAP.md) + [docs/CONTEXT.md](docs/CONTEXT.md) |
 | you need to locate a fact | [docs/00-index.md](docs/00-index.md) |
 | you are about to edit code, tests, or docs | [docs/guides/60-dev-loop.md](docs/guides/60-dev-loop.md) |
@@ -65,7 +66,9 @@ pnpm --dir vendor/dsh install && bash dev/vendor-build.sh
 ## Rules
 
 - **DSH-first.** Use preset / bundle / session / tools / client slots. Do not
-  invent a parallel runtime. If DSH lacks a carrier, record the gap in
+  invent a parallel runtime. The delivery unit is a distribution, not a plugin:
+  the host owns install, profile writes and launch; see
+  [68-distribution](docs/guides/68-distribution.md). If DSH lacks a carrier, record the gap in
   `_backlog/issues/` and use a public extension point.
 - **Vendor is read-only.** `vendor/dsh` is a pinned submodule; do not edit it.
   First clone: `git submodule update --init --recursive`.
@@ -95,6 +98,9 @@ pnpm --dir vendor/dsh install && bash dev/vendor-build.sh
   decided by capability/landing/review boundaries and recorded in
   `## Change map` / `## Decomposition`. Procedure:
   [issues-to-openspec](_backlog/methods/issues-to-openspec.md).
+- **One vocabulary.** Coined and retired words live in
+  [docs/CONTEXT.md](docs/CONTEXT.md); the `terms` gate fails a live carrier that
+  reintroduces a retired word. Do not coin a second name for the same object.
 - **No notes layer.** Decisions: `openspec/changes/<id>/design.md` + one-line
   `docs/decisions.md` entries. Issues graduate to changes via
   `_backlog/methods/issues-to-openspec.md`.

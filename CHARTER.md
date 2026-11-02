@@ -10,8 +10,8 @@ the policy owns the admission rule.
 ## 1. The host is the skeleton
 
 - **Invariant:** DSH is the runtime; `vendor/dsh` is a pinned, read-only submodule.
-- **Owner:** [host-boundary spec](openspec/specs/host-boundary/spec.md).
-- **Detector:** `pnpm verify` (`vendor`, `host-boundary`).
+- **Owner:** [68-distribution](docs/guides/68-distribution.md) + [distribution spec](openspec/specs/distribution/spec.md).
+- **Detector:** `pnpm verify` (`pack` rejects a package `bin`, `terms` rejects the retired vocabulary).
 - **Anti-pattern:** a parallel runtime, a copied client bundle, or a second
   executable entry.
 

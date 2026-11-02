@@ -24,6 +24,13 @@ which_branch() {
 }
 is_which=no
 [ "\${1:-}" = "--which" ] && is_which=yes
+# BSIM_PACK may name a checkout; otherwise discover the pack installed in a
+# profile under this DSH home. The branch name stays BSIM_PACK.
+if [ -z "\${BSIM_PACK:-}" ] && [ -n "\${DSH_HOME:-}" ]; then
+  for candidate in "\$DSH_HOME/profiles/bizsim/node_modules/dsh-bizsim-pack" "\$DSH_HOME"/profiles/*/node_modules/dsh-bizsim-pack; do
+    if [ -f "\$candidate/scripts/bsim/cli.mjs" ]; then BSIM_PACK="\$candidate"; break; fi
+  done
+fi
 if [ -n "\${BSIM_PACK:-}" ]; then
   cli="\$BSIM_PACK/scripts/bsim/cli.mjs"
   if [ -f "\$cli" ]; then
@@ -60,7 +67,7 @@ if [ -f "\$pack/scripts/bsim/cli.mjs" ]; then
   [ "\$is_which" = yes ] && which_branch REPO_FALLBACK "\$pack/scripts/bsim/cli.mjs"
   exec node "\$pack/scripts/bsim/cli.mjs" "\$@"
 fi
-echo "bsim: no pack found; set BSIM_PACK to the dsh-bizsim-pack directory or put bsim on PATH" >&2
+echo "bsim: no pack found; set BSIM_PACK, install the pack into a profile under DSH_HOME, or put bsim on PATH" >&2
 exit 127
 `;
   fs.writeFileSync(wrapper, script, 'utf8');

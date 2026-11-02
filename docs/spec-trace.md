@@ -44,24 +44,23 @@ so a reader can load one capability block instead of scanning the whole table.
 | decision-brief | The rendered brief names every row field | `tests/lib/gates/brief.test.mjs` :: a legacy row shape renders its text, never undefined |
 | decision-brief | The decision pack renders one page from case files | `tests/lib/core/pack.test.mjs` :: the pack renders one page with the appendix and provenance |
 | decision-brief | The decision pack degrades explicitly instead of inventing | `tests/lib/core/pack.test.mjs` :: a legacy case degrades to the FINAL link |
-| deployment | The product profile is the launch composition | `tests/cli/setup.test.mjs` :: setup creates an isolated home, web profile, workspace record, and setup.json |
-| deployment | Setup creates an isolated home and web profile | `tests/cli/setup.test.mjs` :: setup creates an isolated home, web profile, workspace record, and setup.json |
-| deployment | Doctor reports environment readiness | `tests/cli/setup.test.mjs` :: doctor passes a clean setup and fails a conflict or a missing pack |
+| deployment | The distribution profile is the launch composition | `tests/cli/setup.test.mjs` :: setup records a deployment and leaves the profile patch byte-identical |
+| deployment | Setup records an installed deployment | `tests/cli/setup.test.mjs` :: setup records a deployment and leaves the profile patch byte-identical |
+| deployment | Doctor reports environment readiness | `tests/cli/setup.test.mjs` :: doctor passes a clean setup and fails a missing pack or a one-of-two conflict |
 | deployment | Case data stays outside the pack | `tests/installation/case-boundaries.test.mjs` :: init and index refuse to write inside the pack |
-| deployment | Setup confines the first-use workspace to the standalone home | `tests/cli/setup.test.mjs` :: setup confines the first-use workspace to the standalone home |
-| deployment | Setup can install a release tarball | `tests/cli/setup.test.mjs` :: setup --from-tarball installs the artifact and records the installed identity |
 | deployment | Setup resolves the host home and validates data roots | `tests/installation/setup-doctor-boundaries.test.mjs` :: a blank home resolves to the global default and a workspace inside it is refused |
 | deployment | The new-case route writes only under the workspace's run set | `tests/lib/cockpit/new-case.test.mjs` :: the new-case route reports the case as pending session link |
 | deployment | Doctor exposes the deployment data inventory | `tests/cli/setup-data.test.mjs` :: doctor --data prints the deployment inventory and its deletion note |
 | deployment | Clean removes only deployment metadata | `tests/cli/setup-data.test.mjs` :: clean removes only deployment metadata and needs --yes |
 | deployment | The setup record is a per-profile registry | `tests/cli/setup-data.test.mjs` :: two profiles keep two records and clean --profile removes one |
 | deployment | The case archive lives under the workspace's run set | `tests/cli/archive.test.mjs` :: purge needs the archived run id, --yes, and leaves a session log alone |
+| distribution | The repository states the distribution contract | `tests/checks/distribution-contract.test.mjs` :: 68 names the six axes with an owner each |
 | distribution | The pack manifest declares host compatibility and publish metadata | `tests/checks/framework.test.mjs` :: pack manifest, presets, and skills are complete |
 | distribution | The release artifact is reproducible and data-free | `tests/installation/artifact-clean.test.mjs` :: a clean tracked surface passes, an untracked packed file fails |
 | distribution | A clean profile installs the release artifact | `tests/checks/install-gate.test.mjs` :: the install gate packs, installs, and composes the tarball and standalone profiles |
 | distribution | The repository exposes one generated handoff directory | `tests/checks/repo-gates.test.mjs` :: dist manual pins version, tarball name, digest, and host baseline |
 | distribution | Pack identity records behavior and assets separately | `tests/lib/case/pack-id.test.mjs` :: behavior and asset digests move independently |
-| distribution | An existing profile installs the pack explicitly | `tests/cli/setup.test.mjs` :: dedicated setup refuses an outside workspace row; shared setup records it without duplicating |
+| distribution | An existing profile installs the pack explicitly | `tests/checks/install-gate.test.mjs` :: the install gate packs, installs, and composes the tarball and standalone profiles |
 | distribution | The pack manifest is publishable and its engine range is a floor | `tests/checks/manual-facts.test.mjs` :: the manual template hardcodes neither the profile name nor the port |
 | distribution | The generated manual names the artifact digest from one fact source | `tests/checks/manual-facts.test.mjs` :: the manual digest matches the packed tarball when that file is present |
 | distribution | A published version yields a valid market index | `tests/checks/market-index.test.mjs` :: a generated index validates against the pinned host and installs a version |
@@ -96,14 +95,12 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-gates | The current validated phase requires the candidate plan gate | `tests/lib/gates/candidate-plan.test.mjs` :: validated requires a passing plan and a PEV source set |
 | run-gates | The pack gate fails a mismatched agent pack | `tests/lib/gates/agent-pack.test.mjs` :: a pack mismatch fails the gate and refuses a state write |
 | run-gates | A current-schema case requires the decision brief | `tests/lib/gates/brief.test.mjs` :: structure requires the brief at simulated for v9 |
-| deployment | Setup resolves the default workspace | `tests/cli/setup.test.mjs` :: setup records a workspace and creates no data root |
+| deployment | Setup resolves the default workspace | `tests/cli/setup.test.mjs` :: setup --create makes a missing workspace and refuses without it |
 | deployment | Run-set discovery resolves a workspace | `tests/cli/read-path.test.mjs` :: an explicit workspace resolves to its runs container |
 | deployment | bsim start resolves a workspace and launches the profile | `tests/cli/start.test.mjs` :: start --dry-run plans the native profile launch with BSIM_WORKSPACE |
-| deployment | Setup claims a profile only when it is the product's own | `tests/cli/setup.test.mjs` :: setup treats a shipped web profile as shared and leaves its patch alone |
-| deployment | Uninstall removes the product's profile rows and record | `tests/cli/uninstall.test.mjs` :: uninstall removes exactly the rows setup wrote and the setup record |
+| deployment | Uninstall removes the deployment record only | `tests/cli/uninstall.test.mjs` :: uninstall removes only the setup record and leaves the profile patch byte-identical |
 | deployment | The run-local resolvers agree on one branch | `tests/cli/resolver.test.mjs` :: both resolvers name the same branch for each condition |
 | deployment | bsim names the branch it resolved | `tests/cli/resolver.test.mjs` :: the CLI answers DIRECT when nothing resolved it |
-| deployment | A dedicated profile hides the host Trajectory tab | `tests/installation/setup-doctor-boundaries.test.mjs` :: a dedicated setup writes one workspace row and the lead/zh defaults |
 | run-protocol | Phases advance only through bsim | `tests/cli/surface.test.mjs` :: advance refuses a phase jump and leaves state unchanged |
 | run-protocol | state.json has exactly one writer | `tests/cli/concurrency.test.mjs` :: a held lock fails a second writer closed, then the writer proceeds |
 | run-protocol | BP and Basis are frozen | `tests/lib/state/run.test.mjs` :: structure gate rejects a Basis changed after freeze |

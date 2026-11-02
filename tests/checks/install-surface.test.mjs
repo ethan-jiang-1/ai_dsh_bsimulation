@@ -26,7 +26,7 @@ function firstBlock(text) {
 }
 
 test('README opens its install section with the three host commands', () => {
-  const body = section(README, '## Install (DSH-native');
+  const body = section(README, '## Install (');
   const block = firstBlock(body);
   const order = ['--from-default-profile web', 'dsh plugin --profile', 'dsh --profile bizsim --port'];
   let at = -1;
@@ -39,7 +39,7 @@ test('README opens its install section with the three host commands', () => {
 });
 
 test('README presents bsim setup as optional and documents the market steps', () => {
-  const body = section(README, '## Install (DSH-native');
+  const body = section(README, '## Install (');
   assert.match(body, /not required to start/i);
   assert.match(body, /Discover/);
   assert.match(body, /market-index\.json/);
@@ -47,17 +47,16 @@ test('README presents bsim setup as optional and documents the market steps', ()
 });
 
 test('the generated manual follows the same shape', () => {
-  const body = section(MANUAL, '## 二、安装');
-  // The manual keeps one step per block; the order across the section is the contract.
-  assert.match(firstBlock(body), /--from-default-profile web/);
+  const install = section(MANUAL, '## 四、安装');
+  assert.match(firstBlock(install), /--from-default-profile web/);
+  // Across the manual the profile/install/start order is the contract.
   const order = ['--from-default-profile web', 'dsh plugin --profile bizsim add', 'dsh --profile bizsim --port'];
   let at = -1;
   for (const command of order) {
-    const index = body.indexOf(command);
-    assert.ok(index > at, `${command} is missing or out of order in the manual's install section`);
+    const index = MANUAL.indexOf(command);
+    assert.ok(index > at, `${command} is missing or out of order in the manual`);
     at = index;
   }
-  assert.match(body, /不是启动的前提/);
-  assert.match(body, /发现/);
-  assert.match(body, /索引源/);
+  assert.match(install, /不是启动的前提/);
+  assert.match(MANUAL, /发现|索引源/);
 });

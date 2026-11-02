@@ -15,10 +15,10 @@ bundle patch; install it into a profile.
 
 ```text
 packages/bizsim-pack/
-  package.json          dsh.bundle.patch / peerDependencies / compatibility
+  package.json          dsh.bundle.patch / peerDependencies / engines
   cordis.patch.yml      host-shared rows; new rows use `- insert:`
   presets/<role>/       preset.patch.yml + skills/
-  workspace/            run scaffold: manual + templates (rename to scaffold/ pending)
+  scaffold/             run scaffold: manual + templates
   scripts/bsim/         product CLI
   src/                  host half + pure libs
 ```
@@ -44,7 +44,7 @@ convenience and says so.
 source dev/env.sh                     # this repo: pinned host, isolated home
 
 # product shape: what a user runs
-pnpm dsh --profile <p> --from-default-profile web
+pnpm dsh --profile <p> --from-default-profile web   # one-time/destructive reset, never an upgrade
 pnpm dsh plugin --profile <p> add dsh-bizsim-pack@<version>     # registry
 pnpm dsh plugin --profile <p> add file:<tarball>                # release artifact
 pnpm dsh --profile <p> --port 3132
@@ -68,7 +68,9 @@ is supposed to stand for a product one (see [dev/README](../../dev/README.md)).
 
 The pack is not published to npm yet, so the package-name form becomes available
 with the first release; the in-app **Plugins** page accepts the tarball path
-meanwhile. See [66-standalone](66-standalone.md) and
+meanwhile. There is no package `bin`: invoke the data CLI as
+`node <pack>/scripts/bsim/cli.mjs`, or through the run-local resolver. See
+[66-standalone](66-standalone.md), [68-distribution](68-distribution.md) and
 [65-release](65-release.md).
 
 The `source dev/env.sh` prefix is not decorative: a bare `dsh plugin` call can
@@ -79,7 +81,7 @@ Validate on the Web surface; headless bypasses preset composition.
 
 ## See also
 
-- [67-dsh-pack-conformance](67-dsh-pack-conformance.md) — publish checks and data planes
+- [67-dsh-pack-conformance](67-dsh-pack-conformance.md) — publish checks and the data card
 
 - The pack manifest: [pack README](../../packages/bizsim-pack/README.md)
 - Dev loop and isolation: [60-dev-loop](60-dev-loop.md), [63-dev-environment](63-dev-environment.md)

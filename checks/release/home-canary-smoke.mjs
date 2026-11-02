@@ -82,9 +82,11 @@ try {
   run('pnpm', ['pack', '--pack-destination', tmp], {}, pack);
   const version = JSON.parse(fs.readFileSync(path.join(pack, 'package.json'), 'utf8')).version;
   const tarball = path.join(tmp, `dsh-bizsim-pack-${version}.tgz`);
+  run(process.execPath, [wrapper, '--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], env);
+  run(process.execPath, [wrapper, 'plugin', '--profile', 'bizsim', 'add', `file:${tarball}`], env);
   run(process.execPath, [
-    path.join(pack, 'scripts/bsim/cli.mjs'), 'setup', '--install',
-    '--home', home, '--workspace', cases, '--dsh', wrapper, '--from-tarball', tarball,
+    path.join(pack, 'scripts/bsim/cli.mjs'), 'setup',
+    '--home', home, '--workspace', cases, '--dsh', wrapper,
   ], env, root);
 
   const after = snapshot();
@@ -113,9 +115,10 @@ try {
     if (!afterInit.has(key)) throw new Error(`install removed after init: ${key}`);
   }
 
+  run(process.execPath, [installedBsim, 'uninstall', '--home', home, '--profile', 'bizsim'], env, root);
+  if (fs.existsSync(path.join(home, 'bizsim/setup.json'))) throw new Error('uninstall left setup.json');
   run(process.execPath, [wrapper, 'plugin', '--profile', 'bizsim', 'remove', 'dsh-bizsim-pack'], env);
-  if (!fs.existsSync(path.join(cases, 'case-canary/state.json'))) throw new Error('uninstall removed the case');
-  if (!fs.existsSync(path.join(home, 'bizsim/setup.json'))) throw new Error('uninstall removed setup.json');
+  if (!fs.existsSync(path.join(cases, 'runs/case-canary/state.json'))) throw new Error('uninstall removed the case');
   process.stdout.write(`home canary: PASS (existing home untouched, no credential copy, case kept)\n`);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

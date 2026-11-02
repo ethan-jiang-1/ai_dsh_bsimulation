@@ -33,9 +33,10 @@ function stubBin(root) {
 }
 
 /** Run one resolver with a controlled PATH; returns its single output line. */
-function resolve(run, resolver, { pathPrefix = '', bsimPack = '' } = {}) {
+function resolve(run, resolver, { pathPrefix = '', bsimPack = '', dshHome = '' } = {}) {
   const env = {
     ...process.env,
+    DSH_HOME: dshHome,
     PATH: [pathPrefix, '/usr/bin', '/bin', '/usr/local/bin'].filter(Boolean).join(path.delimiter),
     BSIM_PACK: bsimPack,
   };
@@ -67,6 +68,19 @@ test('both resolvers name the same branch for each condition', { skip: !posix },
     // The paths can differ by a symlinked prefix (/var vs /private/var); the file must not.
     assert.equal(fs.realpathSync(fromMjs.cli), fs.realpathSync(fromShell.cli), `different file for ${condition.name}`);
   }
+});
+
+test('an installed pack is discovered under DSH_HOME before PATH', { skip: !posix }, () => {
+  const { root, run } = repoShapedRun();
+  const stub = stubBin(root);
+  const home = path.join(root, 'home');
+  const installed = path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack');
+  fs.mkdirSync(path.join(installed, 'scripts/bsim'), { recursive: true });
+  fs.writeFileSync(path.join(installed, 'package.json'), '{"name":"dsh-bizsim-pack","version":"0.0.0"}\n');
+  fs.writeFileSync(path.join(installed, 'scripts/bsim/cli.mjs'), '#!/usr/bin/env node\n');
+  const resolved = resolve(run, 'shell', { pathPrefix: stub, dshHome: home });
+  assert.equal(resolved.branch, 'BSIM_PACK');
+  assert.equal(fs.realpathSync(resolved.cli), fs.realpathSync(path.join(installed, 'scripts/bsim/cli.mjs')));
 });
 
 test('PATH wins over the repository fallback', { skip: !posix }, () => {

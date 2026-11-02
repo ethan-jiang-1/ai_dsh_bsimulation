@@ -41,22 +41,22 @@ test('compat and migrate commands refuse missing arguments', () => {
 
 test('setup rejects invalid profile, data, port, tarball, and dsh before installing', async () => {
   const dir = tempDir();
-  await assert.rejects(setup.run({ flags: { 'profile-mode': 'other' } }), /profile-mode/);
+  await assert.rejects(setup.run({ flags: { 'profile-mode': 'other' } }), /profile modes are removed/);
   await assert.rejects(setup.run({ flags: { home: path.resolve('packages/bizsim-pack') } }), /inside the pack/);
   await assert.rejects(setup.run({ flags: { home: dir, profile: 'desktop' } }), /reserved/);
   await assert.rejects(setup.run({ flags: { home: dir, data: path.join(dir, 'profiles/bizsim') } }), /--data was removed in 0\.3\.0/);
-  await assert.rejects(setup.run({ flags: { home: dir, 'from-tarball': true } }), /missing --from-tarball/);
+  await assert.rejects(setup.run({ flags: { home: dir, 'from-tarball': true } }), /no longer installs/);
   await assert.rejects(setup.run({ flags: { home: dir, port: 0 } }), /TCP port/);
   await assert.rejects(setup.run({ flags: { home: dir, dsh: path.join(dir, 'missing') } }), /dsh not found/);
   await assert.rejects(setup.run({ flags: { home: dir, dsh: path.join(dir, 'missing'), port: 3132 } }), /dsh not found/);
   fs.mkdirSync(path.join(dir, 'project'));
   await assert.rejects(setup.run({ flags: { home: dir, workspace: path.join(dir, 'project') } }), /inside the DSH home/);
-  await assert.rejects(setup.run({ flags: { home: dir, 'from-tarball': path.join(dir, 'x.tgz'), link: true } }), /cannot be combined/);
-  await assert.rejects(setup.run({ flags: { home: dir, 'confine-workspace': 'yes' } }), /takes no value/);
+  await assert.rejects(setup.run({ flags: { home: dir, link: true } }), /no longer installs/);
+  await assert.rejects(setup.run({ flags: { home: dir, 'confine-workspace': true } }), /confinement is removed/);
   await assert.rejects(setup.run({ flags: { home: dir, data: dir } }), /--data was removed in 0\.3\.0/);
   const parent = tempDir();
   await assert.rejects(setup.run({ flags: { home: path.join(parent, 'home'), workspace: path.resolve('packages/bizsim-pack') } }), /inside the pack/);
-  await assert.rejects(setup.run({ flags: { home: dir, 'from-tarball': path.join(dir, 'missing.tgz') } }), /tarball not found/);
+  await assert.rejects(setup.run({ flags: { home: dir, install: true } }), /no longer installs/);
 });
 
 test('doctor reports an empty home without throwing', async () => {
@@ -139,7 +139,7 @@ test('setup refuses a profile patch that already has the answerer without the pa
     dsh: { profile: { bundles: ['@deepseek-ai/dsh-web-app'] } },
   }, null, 2));
   fs.writeFileSync(path.join(profile, 'cordis.patch.yml'), '- id: bizsim-hitl-answerer\n');
-  await assert.rejects(setup.run({ flags: { home, profile: 'bizsim' } }), /already has a bizsim-hitl-answerer/);
+  await assert.rejects(setup.run({ flags: { home, profile: 'bizsim' } }), /not a profile layer/);
 });
 
 test('doctor flags a removed BSIM_CASES and a workspace inside the home', () => {
@@ -179,18 +179,6 @@ test('setup refuses an existing profile that is not a web profile', async () => 
     dsh: { profile: { bundles: ['dsh-bizsim-pack'] } },
   }, null, 2));
   await assert.rejects(setup.run({ flags: { home, profile: 'bizsim' } }), /without @deepseek-ai\/dsh-web-app/);
-});
-
-test('setup refuses a relative workspace-controller documentsDirectory', async () => {
-  const home = tempDir();
-  const profile = path.join(home, 'profiles/bizsim');
-  fs.mkdirSync(profile, { recursive: true });
-  fs.writeFileSync(path.join(profile, 'package.json'), JSON.stringify({
-    dsh: { profile: { bundles: ['@deepseek-ai/dsh-web-app', 'dsh-bizsim-pack'] } },
-    dependencies: { 'dsh-bizsim-pack': 'file:/tmp/pack' },
-  }, null, 2));
-  fs.writeFileSync(path.join(profile, 'cordis.patch.yml'), '- id: workspace-controller\n  documentsDirectory: relative/path\n');
-  await assert.rejects(setup.run({ flags: { home, profile: 'bizsim' } }), /must be absolute/);
 });
 
 test('doctor reports an installed pack version that differs from the current pack', async () => {

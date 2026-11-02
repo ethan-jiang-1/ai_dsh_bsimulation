@@ -18,36 +18,41 @@ version.
 
 ## Current state
 
-- The working tree is `0.3.0` (release candidate, untagged). This is the
-  plugin-as-product correction: one pack, one named `bizsim` profile, and the
-  user's project as the workspace; runs live at
-  `<workspace>/runs/case-<slug>/`. A Lead session is created on the project
-  workspace (`header.cwd`) and bound to the run as its effective working
-  directory. Both package files agree on `0.3.0`; tag/cut when approved.
+- The working tree is `0.4.0` (release candidate, untagged). This is the
+  distribution correction: one pack, one named `bizsim` profile, and the user's
+  project as the workspace; runs live at `<workspace>/runs/case-<slug>/`. A Lead
+  session is created on the project workspace (`header.cwd`) and bound to the run
+  as its effective working directory. Both package files agree on `0.4.0`;
+  tag/cut when approved.
 - Compatibility: `BSIM_CASES`, the setup/data-root `--data`, and `casesRoot` are
-  removed in 0.3.0. A legacy setup record fails with a migration message; an old
-  case root is not discovered. Rerun `bsim setup --workspace <project>` and copy
-  each old run in with `bsim adopt <old-case> --workspace <project>` (copy by
-  default; `--move` is explicit). A cwd-is-run session no longer passes the
-  trace gate: open a new session on the project and bind the run. A same-schema
-  run under a newer pack needs `bsim accept-pack <run>`; a different schema
-  stays fail-closed until a pack with a real migration exists.
+  removed. A legacy setup record fails with a migration message; an old case root
+  is not discovered. Rerun `bsim setup --workspace <project>` and copy each old
+  run in with `bsim adopt <old-case> --workspace <project>` (copy by default;
+  `--move` is explicit). A cwd-is-run session no longer passes the trace gate:
+  open a new session on the project and bind the run. A same-schema run under a
+  newer pack needs `bsim accept-pack <run>`; a different schema stays fail-closed
+  until a pack with a real migration exists. `bsim setup` no longer installs or
+  writes profile rows; a 0.3.x profile is cleaned once with
+  `bsim uninstall --legacy-rows`.
 - Install goes through the in-app **Plugins** page (local tarball/absolute path)
   or CLI `dsh plugin --profile <p> add <spec>` (web automation). The pack is not
   published to npm yet, so the package-name form is not available; the local
   tarball path is. `bsim setup --profile bizsim --workspace <project>` records
-  the workspace/defaults and skips install when the pack is already a layer.
-- The pack is source-mode and private. npm publication is still a separate
-  decision; the tarball is the release artifact.
-- Historical notes (pre-0.3.0): 0.1.5 moved the default preset and Chinese
-  locale from the bundle into dedicated setup; a 0.1.2 dedicated profile
-  upgraded with `dsh plugin add` needed `bsim setup --profile-mode dedicated`
-  to restore them. Tag `0.1.1` was the latest annotated release then; tag
-  `0.1.0` is **defective** (it predates the distribution artifact, so a tag
-  install produces no `bsim` command). Do not use it.
-- The manifest declares `engines.dsh: ">=0.2.1-rc.2 <0.3.0"`, `license`,
-  `repository`, and a `bin` entry. `dsh.compatibility.dshReleases` is gone: DSH
-  reads `engines.dsh` (or dsh peer ranges), not that field.
+  only the deployment (workspace, port, pack identity, start command); it does
+  not install, create or edit a profile, and it refuses before writing when the
+  pack is not a profile layer.
+- The pack is source-mode and publish-clean: no `private`, no `bin`, an `author`,
+  `keywords`, and a floor-only engine range. npm publication is still a separate
+  decision; the tarball is the release artifact. The distribution around it is
+  described in [68-distribution](68-distribution.md).
+- Historical notes (pre-0.4.0): 0.1.5 moved the default preset and Chinese
+  locale from the bundle into dedicated setup; 0.4.0 removes those writes again
+  and leaves the settings to the user. Tag `0.1.1` was the latest annotated
+  release then; tag `0.1.0` is **defective** (it predates the release artifact,
+  so a tag install produces no `bsim` command). Do not use it.
+- The manifest declares `engines.dsh: ">=0.2.1-rc.2"` (a floor, no ceiling),
+  `license`, `repository`, and no `bin`. `dsh.compatibility.dshReleases` is gone:
+  DSH reads `engines.dsh` (or dsh peer ranges), not that field.
 - `pnpm verify` includes the `pack-artifact` and `pack-install` gates;
   `pack-install` runs the same script as `pnpm run release:smoke` and also
   exercises `bsim setup`/`doctor` in a second temporary home. When a tag matches

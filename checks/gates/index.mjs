@@ -11,12 +11,14 @@ import { checkPackInstall } from '../release/install.mjs';
 import { checkProcess } from './process.mjs';
 import { checkRelease, distManualProblems, releaseViolations } from './release.mjs';
 import { checkRoot } from './root.mjs';
+import { checkTerms } from './terms.mjs';
 import { checkVendor } from './vendor.mjs';
 import { checkWorkspace } from './workspace.mjs';
 
 export {
   repoRoot,
   checkRoot,
+  checkTerms,
   checkVendor,
   checkPack,
   checkPackArtifact,
@@ -39,6 +41,7 @@ export {
 export function runAllGates(root = repoRoot()) {
   const gates = [
     ['root', checkRoot],
+    ['terms', checkTerms],
     ['vendor', checkVendor],
     ['pack', checkPack],
     ['pack-artifact', checkPackArtifact],

@@ -61,9 +61,9 @@ try {
   dsh(['--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], env);
   dsh(['plugin', '--profile', 'bizsim', 'add', `file:${tarball}`], env);
   const installed = path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack');
-  const bin = path.join(home, 'profiles/bizsim/node_modules/.bin/bsim');
-  if (!fs.existsSync(bin)) throw new Error(`tag ${tag} installed without node_modules/.bin/bsim`);
-  const help = run(process.execPath, [path.join(installed, 'scripts/bsim/cli.mjs'), '--help']);
+  const cli = path.join(installed, 'scripts/bsim/cli.mjs');
+  if (!fs.existsSync(cli)) throw new Error(`tag ${tag} installed without scripts/bsim/cli.mjs`);
+  const help = run(process.execPath, [cli, '--help']);
   if (!/bsim — BizSim run CLI|Usage:\s*bsim/.test(help)) throw new Error(`tag ${tag} bsim --help did not mount`);
   process.stdout.write(`tag smoke: PASS (${tag}, ${manifest.version})\n`);
 } finally {

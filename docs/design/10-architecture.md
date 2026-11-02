@@ -2,8 +2,9 @@
 
 > Read when: you need the layering, the vendor strategy, or the non-goals.
 
-**DSH is the skeleton.** The product is one pack + its named `bizsim` profile +
-the user's project workspace + a thin CLI. It is not a second runtime.
+**DSH is the skeleton.** This distribution is one pack + its named `bizsim`
+profile + the user's project workspace + a thin data CLI. It is not a second
+runtime.
 
 ## Layers
 
@@ -72,8 +73,8 @@ home (D59). Old case roots are not a discovery source: `bsim adopt` copies a
 legacy run into `<workspace>/runs/` once, and legacy run directory names are not
 renamed.
 
-The pack's run scaffold assets still live under `packages/bizsim-pack/scaffold/`
-(a rename to `scaffold/` is pending); `bsim init` copies them into a new run.
+The pack's run scaffold assets live under `packages/bizsim-pack/scaffold/`;
+`bsim init` copies them into a new run.
 
 ## Product boundaries
 

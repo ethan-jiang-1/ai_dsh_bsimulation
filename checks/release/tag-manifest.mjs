@@ -24,8 +24,8 @@ export function tagManifestProblems(manifest, tag) {
   if (String(manifest.version ?? '') !== expected) {
     problems.push(`version ${manifest.version ?? '(missing)'} != tag ${expected}`);
   }
-  if (!manifest.bin || typeof manifest.bin.bsim !== 'string' || manifest.bin.bsim.trim() === '') {
-    problems.push('missing bin.bsim (install produces no bsim command)');
+  if (manifest.bin !== undefined) {
+    problems.push('bin is not allowed (the data CLI is a pack script, not a package bin)');
   }
   const patches = manifest.dsh?.bundle?.patch;
   if (!Array.isArray(patches) || patches.length === 0) {
@@ -46,6 +46,8 @@ export function tagManifestProblems(manifest, tag) {
   }
   if (typeof manifest.engines?.dsh !== 'string' || manifest.engines.dsh.trim() === '') {
     problems.push('missing engines.dsh');
+  } else if (/<\s*\d/.test(manifest.engines.dsh)) {
+    problems.push('engines.dsh must be a floor with no upper bound');
   }
   if (typeof manifest.engines?.node !== 'string' || manifest.engines.node.trim() === '') {
     problems.push('missing engines.node');

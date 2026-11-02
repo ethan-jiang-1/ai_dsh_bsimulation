@@ -5,7 +5,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { checkPackArtifact } from './artifact.mjs';
 import { manualFacts } from './manual-facts.mjs';
 import { repoRoot } from '../gates/lib.mjs';
@@ -48,7 +47,30 @@ if (!fs.existsSync(tarball)) {
   process.exit(2);
 }
 
-const facts = manualFacts({ manifest, vendorTag: vendor.tag, date, tarballPath: tarball });
+const facts = manualFacts({
+  manifest,
+  vendorTag: vendor.tag,
+  date,
+  tarballPath: tarball,
+  indexAvailable: fs.existsSync(path.join(root, 'market-index.json')),
+});
+
+const discover = facts.indexAvailable
+  ? `### 4.4 从市场安装（Discover）
+
+DSH 没有托管市场；市场是**索引源**，加一次即可：
+
+1. 侧栏 **插件** → 启用**自定义插件市场**（实验性 bundle），重新打开插件页，出现 **发现** 标签；
+2. **发现** → **添加索引源** → 填本仓库根 \`market-index.json\` 的 raw/jsDelivr URL；
+3. 搜索 \`BizSim\` → 安装：索引会钉住版本与 registry。
+
+索引由本 manifest 在发布时生成（\`pnpm market:index --published-at <unix>\`），只列
+registry 上真实存在的版本。`
+  : `### 4.4 从市场安装（首次发布后）
+
+本版本还没有可托管的 \`market-index.json\`，Discover 里暂时没有可添加的索引源。
+发布第一个 registry 版本时生成索引，再按“插件 → 自定义插件市场 → 发现 → 添加索引源”
+的顺序加入。索引只列 registry 上真实存在的版本，因此它随发布一起出现。`;
 
 const manual = `# ${facts.name} 安装手册
 
@@ -60,47 +82,54 @@ const manual = `# ${facts.name} 安装手册
 | 打包日期 | ${facts.date} |
 | 验证基线 | DSH \`${facts.baseline}\`（Node 22.19+ / 24+） |
 
-这是 BizSim on DSH 的**插件产品**：pack 提供五个 preset、run 模板、\`bsim\` CLI、
-host 行与 cockpit client；产品由它自己的 named profile 启动。**插件内容全在包里；
-你的产物全在你自己的项目目录里**，产品只在你选定的 workspace 下创建 \`runs/\`。
+这是 BizSim on DSH 的一份**发行版**：pack 提供五个 preset、run 模板、\`bsim\` 数据
+CLI、host 行与 cockpit client；\`dsh --profile ${facts.profile}\` 启动它。**插件内容
+全在包里；你的产物全在你自己的项目目录里**，产品只在你选定的 workspace 下创建
+\`runs/\`。六轴与各自 owner 见仓库内的 \`docs/guides/68-distribution.md\`。
 
-## 零、产品形态
+## 一、这是什么
 
 \`\`\`text
 pack（只读内容） → profile（启动组合） → 你的 workspace（用户项目）
                                       └─ runs/case-<slug>/   一次评审的产物
 \`\`\`
 
-- 产品入口：\`dsh --profile ${facts.profile}\`（或薄封装 \`bsim start\`）。
+- 启动入口：\`dsh --profile ${facts.profile}\`（或薄封装 \`bsim start\`）。
 - workspace：你的项目目录；产品只在其中创建 \`runs/\`。
 - run bundle：\`<workspace>/runs/case-<slug>/\`；会话的 \`header.cwd\` 是项目，
   有效工作目录才是 run。
+- 不是：一个新运行时、一个自建桌面壳、一个可发布的 profile。
 
-## 一、前置条件
+## 二、前置条件
 
 - Node \`^22.19.0 || >=24.0.0\`；pnpm/Corepack 可用。
-- 已安装 DSH：支持范围 \`${facts.enginesDsh}\`；
-  低于地板会在安装前被拒绝。
-- 当前发布物是 tarball；Plugins 页可以直接选择本地 tarball/解包路径。
+- 已安装 DSH：支持范围 \`${facts.enginesDsh}\`（只有下限，没有上限）；
+  低于地板会在写入依赖前被拒绝。
+- 当前发布物是 tarball；Plugins 页可以直接选择本地 tarball 或解包路径。
   发布到 registry 后可用包名；本手册不声称未发布的包名。
-- 首次从市场安装时，把生成的 format-1 索引 URL 填进 Discover（或
-  \`pluginMarket.setIndexes\`），客户端会装 \`${facts.name}@${facts.version}\`。索引由
-  \`node checks/release/market-index.mjs --published-at <unix>\` 生成，规则属于 DSH，
-  不由本包发明。
 - 端口：默认 ${facts.port}；不要占用 3080（DSH 全局 GUI）。
+- 不需要 root；安装只写 \`$DSH_HOME\` 与目标 profile。
 
-## 二、安装（三行 DSH 命令）
+## 三、选择运行时
+
+DSH 由你提供，本发行版不携带运行时：npm 全局安装、官方 Desktop 内置、源码树都可以，
+只要 \`dsh --version\` 落在上面的范围内。容器/镜像属于部署包装，不是第四种运行时。
+
+## 四、安装
 
 本插件是普通 DSH bundle：一个 profile、\`dsh plugin add\`、\`dsh --profile\`。
 打开产品不要求任何产品自己的命令。
 
-### 2.1 建 profile（一次性）
+### 4.1 建 profile（一次性）
 
 \`\`\`sh
-dsh --profile ${facts.profile} --from-default-profile web
+dsh --profile ${facts.profile} --from-default-profile web --dump-config
 \`\`\`
 
-### 2.2 装插件
+\`--from-default-profile\` 是**破坏性重建**：只用于首次创建或救援，不要当升级。
+\`--dump-config\` 让这一步只创建、不启动。
+
+### 4.2 装插件
 
 registry 上有版本后（推荐）：
 
@@ -117,125 +146,89 @@ dsh plugin --profile ${facts.profile} add /path/to/${facts.tarball}
 也可以在 Web 的 **Plugins** 页添加同一个 spec（tarball 的绝对路径，或 registry 包名）。
 装完**重启 profile**：bundle 成员变化只在启动时生效。
 
-### 2.3 启动
+### 4.3 可选：记录 workspace（不装包、不改 profile）
+
+\`bsim setup\` **不是启动的前提**。它只给这个 profile 写一条部署记录
+（\`${facts.setupRecord}\`），让后续 \`bsim\` 命令与页面命中同一个项目；它不创建、
+不装、不修改 profile，也不写 Lead/中文默认值。命令是：
+
+\`\`\`sh
+${facts.cli} setup --profile ${facts.profile} --workspace ~/projects/acme
+\`\`\`
+
+若 pack 还不在 \`dsh.profile.bundles\` 里，它会在写任何文件前失败，并让你先走上面
+4.2。CLI 是面绑定的：可管理 web/headless/sdk 显式 profile，**不能** \`--profile desktop\`。
+
+${discover}
+
+## 五、首次启动
 
 \`\`\`sh
 dsh --profile ${facts.profile} --port ${facts.port}
 \`\`\`
 
 打开打印的 \`http://127.0.0.1:${facts.port}/?token=…\`；首屏会请你选项目目录。
-到这里安装就结束了。
+DSH 原生首启只有 token 门：无 token 401，带 token 303 + 30 天 HttpOnly cookie
+后进 SPA；没有欢迎页/向导。第一次看到什么由 BizSim client 回答。
 
-### 2.4 从市场安装（Discover）
+## 六、验证
 
-DSH 没有托管市场；市场是**索引源**，加一次即可：
+1. \`dsh --profile ${facts.profile} --dump-config\` 里能看到 \`bizsim-hitl-answerer\`、
+   \`agent-team\`、\`tool-agent-team\` 和 \`preset-lead\` 等行；dump 只合成补丁栈，
+   不证明 row 激活。
+2. 真启动一次：stderr 没有 \`did not activate\` / \`skipping profile bundle\`。
+3. \`${facts.cli} doctor --profile ${facts.profile} --workspace ~/projects/acme\`
+   输出 PASS；one-of-two 冲突会被点名。
 
-1. 侧栏 **插件** → 启用**自定义插件市场**（实验性 bundle），重新打开插件页，出现 **发现** 标签；
-2. **发现** → **添加索引源** → 填本仓库根 \`market-index.json\` 的 raw/jsDelivr URL；
-3. 搜索 \`BizSim\` → 安装：索引会钉住版本与 registry。
+## 七、配置
 
-索引由本 manifest 在发布时生成（\`pnpm market:index --published-at <unix>\`），只列
-registry 上真实存在的版本，因此它随发布一起出现。
+配置层从低到高：bundle patch → profile patch（Settings UI 写这里）→ home patch →
+CLI \`--patch\`。本 pack 只提供 bundle 默认值；**不写你的 profile**。
+Lead preset 由客户端在创建会话时显式选择（\`agentPreset: 'lead'\`）；中文界面、
+Trajectory 标签等是用户设置，在 DSH Settings 或 profile patch 里自己改。
+部署记录 \`${facts.setupRecord}\` 只记“部署在哪”，不是设置袋。
 
-### 2.5 可选：一次性记录 workspace
-
-\`bsim setup\` **不是启动的前提**。它给这个 profile 写一条部署记录
-（\`$DSH_HOME/${facts.profile}/setup.json\`）和一个 workspace 文档目录，使后续
-\`bsim\` 命令与页面命中同一个项目；只有**产品自己的 profile**（\`${facts.profile}\`）
-或显式 \`--profile-mode dedicated\` 才会同时写入 Lead/中文默认值。命令会打印装好的
-\`bsim\` 绝对路径，用它即可，不必改 \`PATH\`：
-
-\`\`\`sh
-"$DSH_HOME/profiles/${facts.profile}/node_modules/.bin/bsim" setup --profile ${facts.profile} --workspace ~/projects/acme
-\`\`\`
-
-CLI 是面绑定的：可管理 web/headless/sdk 显式 profile，**不能** \`--profile desktop\`；
-\`--dump-config\` 只合成补丁栈，不证明 row 激活。
-
-## 三、指定 workspace
-
-解析顺序：
-
-1. \`bsim start --workspace <dir>\` / \`bsim setup --workspace <dir>\`；
-2. \`BSIM_WORKSPACE\`；
-3. \`setup.json#profiles.${facts.profile}.workspace.path\`；
-4. 从当前目录向上最近的、含合格 \`runs/\` 的目录；
-5. 都没有：页面首启询问；不静默退回 home/Documents/进程 cwd。
-
-规则：workspace 必须已存在；它在 pack、\`$DSH_HOME\` 或其子目录里会被拒绝。
-\`bsim setup --workspace W --create\` 才会替你建目录。
-
-## 四、启动
+## 八、升级
 
 \`\`\`sh
-"$DSH_HOME/profiles/${facts.profile}/node_modules/.bin/bsim" start --workspace ~/projects/acme --port ${facts.port}
-# 等价于 dsh --profile ${facts.profile} --port ${facts.port} --no-open，并带上 BSIM_WORKSPACE
-\`\`\`
-
-\`bsim start\` 只做三件事：解析 workspace、设环境、exec 原生 \`dsh\`；不建 profile、
-不探端口、不写 run。也可以直接 \`DSH_HOME=... dsh --profile ${facts.profile} --port ${facts.port}\`；
-页面通过 \`GET /${facts.profile}/workspace\` 读取环境/记录，没有时进入首启选择。
-
-## 五、首启
-
-DSH 原生首启只有 token 门：启动打印的 URL 带 token；无 token 401，带 token 303
-+ 30 天 HttpOnly cookie 后进 SPA。没有欢迎页/向导；第一次看到什么由 BizSim client
-回答：D88 三行任务陈述 + 选择/确认项目目录。取消不写盘、不建 session；可推迟。
-
-## 六、开一次评审
-
-页面：Cases 首页选/确认项目 → 新建推演 → 填问题与 BP → 创建。
-CLI：
-
-\`\`\`sh
-bsim init --workspace ~/projects/acme --bp ./acme-bp.md --type decision_review \
-  --question "华东机房：现在建还是分期？"
-bsim list --workspace ~/projects/acme
-\`\`\`
-
-产物在 \`~/projects/acme/runs/case-<slug>/\`：\`state.json\`（只有 \`bsim\` 写）、
-\`RUN_RECORD.md\`、basis/scenarios/panel/assessment 等，交付件是
-\`deliverables/FINAL.md\`。打开 run 时会话开在项目 workspace 上，再把 run 绑为
-有效工作目录。
-
-## 七、数据与保留
-
-- 你的项目文件：产品**永不**创建、修改或删除 \`runs/\` 以外的东西。
-- \`runs/.gitignore\`（内容 \`*\`）：默认不进你的 git；想提交审计就删掉它。
-- \`runs/.${facts.profile}.json\`：run set 标记，可重建，不是权威。
-- \`runs/INDEX.md\`：派生索引，删了用 \`bsim index --workspace <dir>\` 重建。
-- 部署记录 \`$DSH_HOME/${facts.profile}/setup.json\`：只有 \`bsim\` 写；\`bsim clean\` 只删这个。
-- DSH session log 留在 \`$DSH_HOME/sessions\`，是执行证据，不复制进 run。
-- 旧 case root / \`BSIM_CASES\` / \`--data\` 在 0.3.0 已移除；旧数据用
-  \`bsim adopt <case> --workspace <dir>\` 一次性搬入（默认 copy）。
-- 卸载不会删除 run；升级前建议保留旧 tarball 与 run 备份。
-
-## 八、升级与卸载
-
-\`\`\`sh
-# 升级：先停 profile，再装新 tarball，再启动
+# 停 profile → 装新 tarball → 重启
 dsh plugin --profile ${facts.profile} add /path/to/${facts.tarball}
-bsim doctor --profile ${facts.profile} --workspace ~/projects/acme
-# 卸载：先收回产品写进 profile 的行与部署记录，再移除包；run 不动
-"$DSH_HOME/profiles/${facts.profile}/node_modules/.bin/bsim" uninstall --profile ${facts.profile}
-dsh plugin --profile ${facts.profile} remove dsh-${facts.profile}-pack
+${facts.cli} doctor --profile ${facts.profile} --workspace ~/projects/acme
 \`\`\`
 
-\`bsim uninstall\` 只移除仍与 setup 写入值逐字一致的三行（\`workspace-controller\`、
-\`agent-preset-registry\`、\`locale\`），并删掉该 profile 的部署记录；你改过的行会留下并被点名。
+bundle 成员变化要重启 profile；**DSH 没有命令级回滚**，回退 = 重装旧版本。
+升级前保留旧 tarball 与 run 备份。
+
+## 九、卸载与数据
+
+\`\`\`sh
+${facts.cli} uninstall --profile ${facts.profile}   # 只删部署记录
+dsh plugin --profile ${facts.profile} remove ${facts.name}
+\`\`\`
+
+新安装不写 profile 行，所以默认卸载只删部署记录；包由 \`dsh plugin remove\` 回收。
+从 0.3.x 升级上来的 profile 还会带 4 行旧默认值，需要清一次：
+
+\`\`\`sh
+${facts.cli} uninstall --profile ${facts.profile} --legacy-rows
+\`\`\`
+
+它只删仍与 0.3.x 写入值逐字一致的 \`workspace-controller\`、\`agent-preset-registry\`、
+\`locale\`、\`ui-trajectory\` 四行；你改过的行会留下并被点名。**卸载不会删除 run**；
+项目、run 集与 DSH session log 都留下。
 
 **0.2.x → ${facts.version}**：session 身份改为“项目 workspace + bound run”；
 旧 cwd=run session 不再通过 trace gate，请在新 session 上继续。旧 case root /
 \`BSIM_CASES\` / \`--data\` 已移除；用 \`bsim adopt\` 搬入。在途 run 的代码 digest
 会变：同 schema 先 \`bsim accept-pack <run>\`；不同 schema fail-closed。
 
-## 九、故障排查
+## 十、故障排查
 
 | 现象 | 处理 |
 |---|---|
-| \`bsim: command not found\` | 用 \`bsim setup\` 打印的 \`bsim: '<绝对路径>'\`（即 \`$DSH_HOME/profiles/<profile>/node_modules/.bin/bsim\`），不必改 PATH |
+| \`bsim: command not found\` | 数据 CLI 不在 PATH。用 \`${facts.cli}\`（或 run 内 \`./bin/bsim\`） |
 | 页面没有 BizSim Lead | 确认 profile 有 \`preset-lead\`；重启 Web 并硬刷新；preset 只在 Web 挂载 |
-| 首个页面不是我的项目 | DSH 首用会建一个 Documents 下的默认 workspace，它不是你的项目；用 BizSim 标签里的选择/打开 |
+| 首个页面不是我的项目 | DSH 首用会建一个 Documents 下的默认 workspace，它不是你的项目；用 BizSim 里的选择/打开 |
 | \`no workspace resolved\` | \`bsim start --workspace <dir>\`，或 \`BSIM_WORKSPACE=<dir>\`，或 \`bsim setup --workspace <dir>\` |
 | \`workspace ... is inside the DSH home\` | 换到 \`$DSH_HOME\` 外的项目目录 |
 | \`BSIM_CASES was removed\` / \`--data was removed\` | 改用 \`--workspace <项目目录>\`；旧数据用 \`bsim adopt\` |
@@ -243,11 +236,18 @@ dsh plugin --profile ${facts.profile} remove dsh-${facts.profile}-pack
 | \`case-<slug> already exists\` | 换 \`--slug\`，不要覆盖已有 run |
 | doctor 报 one-of-two | 移除 vendor Agent Teams profile，或移除本 pack，只保留一边 |
 | pack mismatch | 同 schema 先 \`bsim accept-pack <run>\`；不同 schema 需专门迁移 |
+| \`bsim setup\` 说 pack 未安装 | 先在 Plugins 页或 \`dsh plugin add\` 装包；setup 不再代装 |
 | publish 找不到 session log | 检查 run 内 \`logs/present.jsonl\`；没有 receipt 时执行证据仅在原 DSH_HOME |
 | 首次安装/离线失败 | 先联网跑一次，或设置带缓存的 \`COREPACK_HOME\` |
 | 端口被占用 | \`bsim start --port <空闲>\` |
 
-## 十、已知限制与证据
+## 十一、安全
+
+- 启动 URL 带 process token，是凭据；不要截图、不要贴日志。
+- 远程访问用具体地址 + 反向代理 + TLS + \`--trusted-host\`；不要 wildcard bind。
+- 凭据走 DSH credentials / 环境变量，不要写进 profile patch、Config 或 run。
+
+## 十二、已知限制与证据
 
 - 当前 pack 是 source-mode tarball，未发布 npm；Plugins 页可选本地 tarball/路径。
 - 只支持 Web preset 组合；headless/SDK 不走 preset/cockpit。
@@ -257,8 +257,8 @@ dsh plugin --profile ${facts.profile} remove dsh-${facts.profile}-pack
 
 ---
 
-本手册由 \`pnpm export-dist\` 生成；版本、安装包名、验证基线由 \`pnpm verify\` 校验，请勿手改。
-`
+本手册由 \`pnpm export-dist\` 生成；版本、安装包名、验证基线、CLI 路径由 \`pnpm verify\` 校验，请勿手改。
+`;
 
 fs.writeFileSync(path.join(dist, manualName), manual, 'utf8');
 console.log(`export-dist: ${facts.tarball} + ${manualName} → _dist/`);

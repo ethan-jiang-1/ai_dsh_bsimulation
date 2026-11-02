@@ -1,18 +1,20 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { DEFAULT_PORT, DEFAULT_PROFILE } from '../../packages/bizsim-pack/scripts/bsim/env.mjs';
+import { DEFAULT_PORT, DEFAULT_PROFILE, SETUP_DIR } from '../../packages/bizsim-pack/scripts/bsim/env.mjs';
+import { RUN_SET_MARKER } from '../../packages/bizsim-pack/src/lib/paths.mjs';
 
 /**
  * The volatile facts the generated install manual states. The manual's prose is
  * a template; every value a release can change lives here, so a wrong version,
- * profile name, port, engine range, or digest has one place to be wrong and one
- * place to be fixed.
+ * profile name, port, engine range, digest, or CLI path has one place to be
+ * wrong and one place to be fixed.
  */
-export function manualFacts({ manifest, vendorTag, date, tarballPath }) {
+export function manualFacts({ manifest, vendorTag, date, tarballPath, indexAvailable = false }) {
   const tarball = `${manifest.name}-${manifest.version}.tgz`;
   const digest = tarballPath && fs.existsSync(tarballPath)
     ? crypto.createHash('sha256').update(fs.readFileSync(tarballPath)).digest('hex')
     : null;
+  const packDir = `$DSH_HOME/profiles/${DEFAULT_PROFILE}/node_modules/${manifest.name}`;
   return {
     name: manifest.name,
     version: manifest.version,
@@ -23,6 +25,11 @@ export function manualFacts({ manifest, vendorTag, date, tarballPath }) {
     digest,
     profile: DEFAULT_PROFILE,
     port: DEFAULT_PORT,
+    packDir,
+    cli: `node "${packDir}/scripts/bsim/cli.mjs"`,
+    setupRecord: `$DSH_HOME/${SETUP_DIR}/setup.json`,
+    runMarker: `runs/${RUN_SET_MARKER}`,
+    indexAvailable,
   };
 }
 
@@ -35,6 +42,7 @@ export function requiredManualFacts(facts) {
     ['baseline', facts.baseline],
     ['profile', facts.profile],
     ['port', String(facts.port)],
+    ['cli', facts.cli],
     ...(facts.digest ? [['sha256', facts.digest]] : []),
   ];
 }

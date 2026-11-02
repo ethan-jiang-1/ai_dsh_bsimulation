@@ -3,6 +3,26 @@
 All notable changes to `dsh-bizsim-pack`. The version here is the pack version,
 the same string as the root mirror, the git tag, and the tarball name.
 
+## 0.4.0 — 2026-11-02
+
+- **Distribution, not a product.** The delivery is described by six axes with one
+  owner each (`docs/guides/68-distribution.md`). <!-- term-policy: retirement note --> The two
+  retired delivery words are rejected by the `terms` gate. <!-- term-policy: retirement note -->
+- **No package `bin`.** The data CLI is invoked by its path inside the installed
+  pack (`node <pack>/scripts/bsim/cli.mjs`) or through the run-local resolver,
+  which now discovers a pack installed under `DSH_HOME` before `PATH`.
+- **`bsim setup` records only.** It no longer installs, creates or edits a
+  profile, and it refuses before writing when the pack is not a profile layer.
+  `bsim uninstall` deletes only the deployment record; `--legacy-rows` removes
+  the four rows 0.3.x wrote, once.
+- **Install and uninstall are the host's own.** The generated manual carries the
+  ten install sections, the CLI path, the restart requirement and the
+  no-command-level-rollback rule; the market index is deferred until a published
+  release exists.
+- **One data card.** Every persistent fact is one row with owner, authority,
+  source, path, scope, readers, writers, rebuildability and retention; the
+  six-layer/6+2-plane taxonomies are retired.
+
 ## 0.3.0 — 2026-11-01
 
 - **One profile, one workspace.** A run lives at `<workspace>/runs/case-<slug>/`

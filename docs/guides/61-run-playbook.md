@@ -83,7 +83,7 @@ names `PLAN.md`.
 
 One run answers one question. A new decision question or a corrected BP is a new
 run (`bsim init --workspace <project>`), not an edit of an existing bundle. The
-flat model is deliberate (D20); T-006 is the re-open condition for a project
+flat model is deliberate (D89/D90); T-006 was re-scoped and is not a re-open condition for a project
 baseline. A material rerun on the same question is not a new question.
 
 ## Continue an existing run
@@ -165,6 +165,6 @@ risk, not a product promise.
 ## See also
 
 - Gate matrix and status: [50-run-state](../design/50-run-state.md)
-- The phase I/O contract: [PHASES](../../packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md) (pack `workspace/` scaffold; rename pending)
-- The run manual: [AGENTS](../../packages/bizsim-pack/scaffold/AGENTS.md) (pack `workspace/` scaffold; rename pending)
+- The phase I/O contract: [PHASES](../../packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md) (pack `scaffold/`)
+- The run manual: [AGENTS](../../packages/bizsim-pack/scaffold/AGENTS.md) (pack `scaffold/`)
 - Acceptance faces: [evaluation](../evaluation.md)

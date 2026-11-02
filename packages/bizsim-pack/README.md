@@ -42,8 +42,9 @@ pnpm dsh plugin --profile <p> add file:./packages/bizsim-pack   # real copy
 ```
 
 The handoff directory [`_dist/`](../../_dist/安装手册.md) contains the current
-tarball and the generated install manual. A release tarball is the distribution
-artifact:
+tarball and the generated install manual. The release artifact is the tarball;
+the distribution is the pack plus the profile, runtime, surface and lifecycle
+around it ([68-distribution](../../docs/guides/68-distribution.md)):
 
 ```sh
 pnpm --dir packages/bizsim-pack pack
@@ -81,14 +82,15 @@ Nothing else is required to open the product.
 ```sh
 source dev/env.sh          # this repo only: pinned host + isolated DSH_HOME
 
-# 1) profile from the shipped web template
-pnpm dsh --profile bizsim --from-default-profile web
+# 1) profile from the shipped web template (creates, does not boot)
+pnpm dsh --profile bizsim --from-default-profile web --dump-config
 
 # 2) install (registry once published; a local tarball works today)
 pnpm dsh plugin --profile bizsim add dsh-bizsim-pack@<version>            # registry
 pnpm dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-<version>.tgz  # local
 
-# 3) start
+# 3) restart, verify the row, then start
+pnpm dsh --profile bizsim --dump-config
 pnpm dsh --profile bizsim --port 3132
 ```
 
@@ -103,7 +105,8 @@ bundle membership changes apply at startup.
 
 ### From the plugin market (Discover)
 
-DSH has no hosted market; a market is an **index source** you add once:
+Once a `market-index.json` exists for a published release, a market is an
+**index source** you add once:
 
 1. Sidebar **Plugins** → enable **custom plugin market** (experimental bundle),
    then reopen the page: a **Discover** tab appears.
@@ -113,25 +116,57 @@ DSH has no hosted market; a market is an **index source** you add once:
 
 The index is generated from this manifest at publish time
 (`pnpm market:index --published-at <unix>`); it lists only versions that exist in
-the registry, so it appears with the release that publishes them.
+the registry, so it appears with the release that publishes them. Until then the
+repository has no index file and the manual says so.
 
 ### Optional: record the workspace once
 
 `bsim setup` is **not required to start**. It writes one per-profile record
 (`$DSH_HOME/bizsim/setup.json`) so later `bsim` commands and a fresh page resolve
-the same project without asking, and a dedicated profile (explicit
-`--profile-mode dedicated`, a recorded mode, or the profile name `bizsim`) also
-gets Lead/Chinese defaults and the workspace-document confinement:
+the same project without asking. It does not install, create or edit a profile,
+and it refuses before writing when the pack is not a profile layer:
 
 ```sh
-"$DSH_HOME/profiles/bizsim/node_modules/.bin/bsim" setup --profile bizsim --workspace ~/projects/acme
+node "$DSH_HOME/profiles/bizsim/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs" setup --profile bizsim --workspace ~/projects/acme
 ```
 
+There is no package `bin`: invoke the data CLI by that path, or through the
+run-local `./bin/bsim` resolver.
+
 Upgrade/uninstall: reinstall the newer artifact and restart; remove with
-`dsh plugin --profile bizsim remove dsh-bizsim-pack` (run `bsim uninstall` first
-to take back the rows setup wrote). Deleting the pack never deletes a run. See
+`dsh plugin --profile bizsim remove dsh-bizsim-pack`. `bsim uninstall` deletes
+only the deployment record; a 0.3.x profile is cleaned once with
+`bsim uninstall --legacy-rows`. Deleting the pack never deletes a run. See
 [66-standalone](../../docs/guides/66-standalone.md) for the standalone home and
 the data boundaries.
+
+## Verify
+
+```sh
+dsh --profile bizsim --dump-config   # expects bizsim-hitl-answerer, agent-team, tool-agent-team, preset-lead
+bsim doctor --profile bizsim --workspace ~/projects/acme
+```
+
+`--dump-config` composes the patch stack; it does not prove a row activated.
+A real launch is the proof: the startup stderr has no `did not activate` or
+`skipping profile bundle`.
+
+## Configure
+
+Defaults live in the bundle patch. User changes live in the profile patch (the
+DSH Settings UI writes the same file); the product writes no rows there. The
+Lead preset is selected by the client when it creates a session
+(`agentPreset: 'lead'`), and locale/Trajectory are user settings. The optional
+deployment record (`$DSH_HOME/bizsim/setup.json`) records where the deployment
+is, not what the UI should prefer.
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `bsim: command not found` | invoke `node <pack>/scripts/bsim/cli.mjs`, or the run-local `./bin/bsim` |
+| page has no BizSim Lead | check `preset-lead` in `--dump-config`, restart the profile, hard-refresh |
+| `pack is not a profile layer` from `bsim setup` | install through the Plugins page or `dsh plugin --profile bizsim add <spec>` first |
 
 ## Role roster
 
@@ -151,14 +186,14 @@ required (see `docs/decisions.md` D3 and `_backlog/triggers.md` T-001).
 ```sh
 DSH_HOME=<profile-home> dsh plugin --profile <p> add file:<new-tarball>   # upgrade; profile copy wins
 bsim doctor --profile <p>
+node "$DSH_HOME/profiles/<p>/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs" uninstall --profile <p>
 DSH_HOME=<profile-home> dsh plugin --profile <p> remove dsh-bizsim-pack
-"$DSH_HOME/profiles/<p>/node_modules/.bin/bsim" uninstall --profile <p>   # before the remove
 ```
 
-`bsim uninstall` takes back only the rows setup wrote while their text is
-unchanged, names any row you edited, and deletes that profile's setup record; it
-touches no case, run, or session file. Run it before the package removal so the
-`bsim` it calls still exists.
+`bsim uninstall` deletes the deployment record only; it does not edit a profile
+patch and touches no case, run, or session file. A 0.3.x profile needs
+`--legacy-rows` once to remove the four rows 0.3.x wrote; an edited row is named
+and kept. Run it before the package removal so the CLI exists.
 
 Removing the pack does not delete a case. A case records the pack identity;
 `bsim status` names a same-schema drift, and a write command asks for
@@ -247,10 +282,10 @@ record; `bsim clean` removes the record and nothing else.
 
 ## Compatibility
 
-- **DSH**: `engines.dsh: ">=0.2.1-rc.2 <0.3.0"`; keyless install/doctor has been
-  exercised against the pinned `dsh-v0.2.1-rc.2` source. The FAQ baseline is
-  `dsh-v0.2.1-rc.3`; a real page/model turn is separate evidence and is not
-  claimed by this pack.
+- **DSH**: `engines.dsh: ">=0.2.1-rc.2"` (a floor, no ceiling); keyless
+  install/doctor has been exercised against the pinned `dsh-v0.2.1-rc.2` source.
+  The FAQ baseline is `dsh-v0.2.1-rc.3`; a real page/model turn is separate
+  evidence and is not claimed by this pack.
 - **Node**: `^22.19.0 || >=24.0.0`.
 - **Artifact**: tarball from `pnpm pack`. The pack is source-mode (`.js`/`.mjs`;
   no `lib/` build) and is not published to npm yet; the Plugins page accepts a

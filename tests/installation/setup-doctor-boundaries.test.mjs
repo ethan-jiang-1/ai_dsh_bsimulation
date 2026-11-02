@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { makeFakeDsh } from '../helpers/fake-dsh.mjs';
 import { bsim, ROOT } from '../helpers/run.mjs';
 
@@ -12,7 +13,6 @@ function temp() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-install-'));
   return { root, dsh: makeFakeDsh(root, PACK) };
 }
-
 
 function readRecord(home, profile = 'bizsim') {
   const file = path.join(home, 'bizsim/setup.json');
@@ -35,114 +35,81 @@ function workspaceOf(root) {
   return workspace;
 }
 
-function runSetup(root, dsh, args = []) {
-  return bsim(['setup', '--install', '--home', path.join(root, 'home'), '--workspace', workspaceOf(root), '--dsh', dsh, ...args]);
+/** Create the profile and install the pack the way a user does, before setup. */
+function install(root, dsh, profile = 'bizsim') {
+  const home = path.join(root, 'home');
+  const env = { ...process.env, DSH_HOME: home };
+  spawnSync(process.execPath, [dsh, '--profile', profile, '--from-default-profile', 'web', '--dump-config'], { env });
+  spawnSync(process.execPath, [dsh, 'plugin', '--profile', profile, 'add', `file:${PACK}`], { env });
+  return profile;
 }
 
-test('a dedicated setup writes one workspace row and the lead/zh defaults', () => {
+function runSetup(root, dsh, args = []) {
+  const index = args.indexOf('--profile');
+  const profile = index >= 0 ? args[index + 1] : 'bizsim';
+  install(root, dsh, profile);
+  return bsim(['setup', '--home', path.join(root, 'home'), '--workspace', workspaceOf(root), '--dsh', dsh, ...args]);
+}
+
+test('setup records an installed deployment and leaves the profile patch alone', () => {
   const { root, dsh } = temp();
   const home = path.join(root, 'home');
   const result = runSetup(root, dsh, ['--json']);
   assert.equal(result.status, 0, result.stderr);
   const record = readRecord(home);
-  assert.equal(record.profileMode, 'dedicated');
-  assert.equal(record.workspaceConfined, true);
+  assert.equal(record.profile, 'bizsim');
+  assert.equal(record.profileMode, undefined);
+  assert.equal(record.workspaceConfined, undefined);
+  assert.equal(record.workspaceDocuments, undefined);
+  assert.match(record.cli, /node_modules\/dsh-bizsim-pack\/scripts\/bsim\/cli\.mjs$/);
   const patch = fs.readFileSync(path.join(home, 'profiles/bizsim/cordis.patch.yml'), 'utf8');
-  assert.equal((patch.match(/id: workspace-controller/g) ?? []).length, 1);
-  assert.match(patch, /default: lead/);
-  assert.match(patch, /preference: zh/);
-  // The host's debugging ledger tab is off in the product's own profile.
-  assert.match(patch, /- id: ui-trajectory\n  disabled: true/);
+  assert.doesNotMatch(patch, /id: workspace-controller|default: lead|preference: zh|ui-trajectory/);
   const doctor = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--workspace', workspaceOf(root), '--dsh', dsh, '--no-port']);
   assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
   assert.match(doctor.stdout, /PASS setup-home/);
   assert.match(doctor.stdout, /PASS setup-pack-digest/);
+  assert.match(doctor.stdout, /PASS pack-cli/);
+  assert.doesNotMatch(doctor.stdout, /profile-defaults|workspace-documents/);
 });
 
-test('a shared profile keeps its locale/default and records no confinement', () => {
+test('setup leaves a user-owned locale row byte-identical on any profile', () => {
   const { root, dsh } = temp();
   const home = path.join(root, 'home');
+  install(root, dsh, 'shared');
   const profile = path.join(home, 'profiles/shared');
-  fs.mkdirSync(profile, { recursive: true });
-  fs.writeFileSync(path.join(profile, 'package.json'), JSON.stringify({
-    name: 'dsh-profile-shared',
-    private: true,
-    dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'] } },
-  }, null, 2));
-  fs.writeFileSync(path.join(profile, 'cordis.patch.yml'), "- id: locale\n  name: '@deepseek-ai/dsh-client-locale'\n  config:\n    preference: en\n");
-  const result = runSetup(root, dsh, ['--profile', 'shared', '--json']);
+  const patchFile = path.join(profile, 'cordis.patch.yml');
+  const prior = "- id: locale\n  name: '@deepseek-ai/dsh-client-locale'\n  config:\n    preference: en\n";
+  fs.writeFileSync(patchFile, prior);
+  const result = bsim(['setup', '--profile', 'shared', '--home', home, '--workspace', workspaceOf(root), '--dsh', dsh, '--json']);
   assert.equal(result.status, 0, result.stderr);
-  const record = readRecord(home, 'shared');
-  assert.equal(record.profileMode, 'shared');
-  assert.equal(record.workspaceConfined, false);
-  const patch = fs.readFileSync(path.join(profile, 'cordis.patch.yml'), 'utf8');
-  assert.doesNotMatch(patch, /default: lead/);
-  assert.doesNotMatch(patch, /preference: zh/);
-  assert.doesNotMatch(patch, /id: workspace-controller/);
-  assert.doesNotMatch(patch, /id: ui-trajectory/);
-  const doctor = bsim(['doctor', '--home', home, '--profile', 'shared', '--workspace', workspaceOf(root), '--dsh', dsh, '--no-port']);
-  assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
-  assert.match(doctor.stdout, /WARN workspace-documents/);
+  assert.equal(fs.readFileSync(patchFile, 'utf8'), prior);
+  assert.equal(readRecord(home, 'shared').profile, 'shared');
 });
 
-test('an existing quoted workspace row is used once, never duplicated', () => {
+test('setup refuses before writing when the pack is not a profile layer', () => {
   const { root, dsh } = temp();
   const home = path.join(root, 'home');
-  const docs = path.join(home, 'workspace-documents');
-  const profile = path.join(home, 'profiles/probe');
-  fs.mkdirSync(profile, { recursive: true });
-  fs.writeFileSync(path.join(profile, 'package.json'), JSON.stringify({
-    name: 'dsh-profile-probe',
-    private: true,
-    dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'] } },
-  }, null, 2));
-  fs.writeFileSync(path.join(profile, 'cordis.patch.yml'), `- id: "workspace-controller"\n  name: "@deepseek-ai/dsh-api-workspace-controller"\n  config:\n    documentsDirectory: ${JSON.stringify(docs)}\n`);
-  fs.mkdirSync(docs, { recursive: true });
-  const result = runSetup(root, dsh, ['--profile', 'probe', '--profile-mode', 'dedicated', '--json']);
-  assert.equal(result.status, 0, result.stderr);
-  const patch = fs.readFileSync(path.join(profile, 'cordis.patch.yml'), 'utf8');
-  assert.equal((patch.match(/id: ("?)workspace-controller\1/g) ?? []).length, 1);
-  assert.match(patch, /default: lead/);
+  const env = { ...process.env, DSH_HOME: home };
+  spawnSync(process.execPath, [dsh, '--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], { env });
+  const patchFile = path.join(home, 'profiles/bizsim/cordis.patch.yml');
+  const before = fs.readFileSync(patchFile, 'utf8');
+  const result = bsim(['setup', '--home', home, '--workspace', workspaceOf(root), '--dsh', dsh]);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /not a profile layer/);
+  assert.equal(fs.existsSync(path.join(home, 'bizsim/setup.json')), false);
+  assert.equal(fs.readFileSync(patchFile, 'utf8'), before);
 });
 
-test('unusable workspace rows fail instead of becoming false confinement', () => {
-  for (const [name, patch, pattern] of [
-    ['no-config', '- id: workspace-controller\n', /no documentsDirectory/],
-    ['disabled', '- id: workspace-controller\n  disabled: true\n', /disabled/],
-    ['flow', '[ { id: workspace-controller } ]\n', /flow-style root array/],
-  ]) {
-    const { root, dsh } = temp();
-    const home = path.join(root, 'home');
-    const profile = path.join(home, 'profiles/probe');
-    fs.mkdirSync(profile, { recursive: true });
-    fs.writeFileSync(path.join(profile, 'package.json'), JSON.stringify({
-      name: `dsh-profile-${name}`,
-      private: true,
-      dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'] } },
-    }, null, 2));
-    fs.writeFileSync(path.join(profile, 'cordis.patch.yml'), patch);
-    const result = runSetup(root, dsh, ['--profile', 'probe', '--profile-mode', 'dedicated']);
-    assert.equal(result.status, 2, `${name}: ${result.stdout}`);
-    assert.match(result.stderr, pattern);
-    const after = fs.readFileSync(path.join(profile, 'cordis.patch.yml'), 'utf8');
-    assert.equal((after.match(/id: ("?)workspace-controller\1/g) ?? []).length, 1, `${name} duplicated the row`);
-  }
-});
-
-test('setup refuses a workspace inside the home before installing', () => {
+test('setup refuses a workspace inside the home before writing', () => {
   const { root, dsh } = temp();
   const home = path.join(root, 'home');
+  install(root, dsh, 'bizsim');
   const inside = path.join(home, 'profiles/bizsim/node_modules/project');
   fs.mkdirSync(inside, { recursive: true });
-  const result = bsim([
-    'setup', '--home', home,
-    '--workspace', inside,
-    '--dsh', dsh,
-  ]);
+  const result = bsim(['setup', '--home', home, '--workspace', inside, '--dsh', dsh]);
   assert.equal(result.status, 2);
   assert.match(result.stderr, /inside the DSH home/);
   assert.equal(fs.existsSync(path.join(home, 'bizsim/setup.json')), false);
-  assert.equal(fs.existsSync(path.join(home, 'profiles')), true);
 });
 
 test('doctor fails a copied home, a tampered pack, a file root, and port zero', () => {
@@ -180,7 +147,7 @@ test('doctor fails a copied home, a tampered pack, a file root, and port zero', 
 
 test('a blank home resolves to the global default and a workspace inside it is refused', () => {
   const { root, dsh } = temp();
-  const blank = bsim(['setup', '--install', '--dsh', dsh, '--json'], { DSH_HOME: '', BSIM_HOME: '' });
+  const blank = bsim(['setup', '--dsh', dsh, '--json'], { DSH_HOME: '', BSIM_HOME: '' });
   assert.equal(blank.status, 2);
   assert.match(blank.stderr, /global DSH home/);
   const insideWorkspace = path.join(root, 'home/profiles/bizsim/node_modules/project');
@@ -194,28 +161,18 @@ test('a blank home resolves to the global default and a workspace inside it is r
   assert.match(inside.stderr, /inside the DSH home/);
 });
 
-test('a legacy setup-owned profile is re-detected as dedicated and restores defaults', () => {
+test('a schema-1 record is read and upgraded on the next setup', () => {
   const { root, dsh } = temp();
   const home = path.join(root, 'home');
   assert.equal(runSetup(root, dsh).status, 0);
-  const patchFile = path.join(home, 'profiles/bizsim/cordis.patch.yml');
-  const setupFile = path.join(home, 'bizsim/setup.json');
-  const record = readRecord(home);
-  delete record.profileMode;
-  delete record.workspaceConfined;
-  writeRecord(home, record);
-  fs.writeFileSync(patchFile, fs.readFileSync(patchFile, 'utf8')
-    .replace(/\n- id: agent-preset-registry\n(?:  .*\n)*/m, '\n')
-    .replace(/\n- id: locale\n(?:  .*\n)*/m, '\n'));
-  const warning = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--workspace', workspaceOf(root), '--dsh', dsh, '--no-port']);
-  assert.equal(warning.status, 0, warning.stdout + warning.stderr);
-  assert.match(warning.stdout, /WARN profile-defaults/);
-
-  const again = runSetup(root, dsh, ['--json']);
-  assert.equal(again.status, 0, again.stderr);
-  const restored = readRecord(home);
-  assert.equal(restored.profileMode, 'dedicated');
-  const patch = fs.readFileSync(patchFile, 'utf8');
-  assert.match(patch, /default: lead/);
-  assert.match(patch, /preference: zh/);
+  const file = path.join(home, 'bizsim/setup.json');
+  const value = JSON.parse(fs.readFileSync(file, 'utf8'));
+  fs.writeFileSync(file, `${JSON.stringify({ schema: 1, ...value.profiles.bizsim }, null, 2)}\n`);
+  const doctor = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--workspace', workspaceOf(root), '--dsh', dsh, '--no-port']);
+  assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
+  assert.equal(runSetup(root, dsh).status, 0);
+  const after = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(after.schema, 2);
+  assert.equal(after.profiles.bizsim.profile, 'bizsim');
+  assert.equal(after.profiles.bizsim.profileMode, undefined);
 });

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { makeFakeDsh } from '../helpers/fake-dsh.mjs';
@@ -23,7 +24,12 @@ function temp() {
 }
 
 function setup(dsh, home, workspace, extra = []) {
-  return bsim(['setup', '--install', '--home', home, '--workspace', workspace, '--dsh', dsh, ...extra]);
+  const index = extra.indexOf('--profile');
+  const profile = index >= 0 ? extra[index + 1] : 'bizsim';
+  const env = { ...process.env, DSH_HOME: home };
+  spawnSync(process.execPath, [dsh, '--profile', profile, '--from-default-profile', 'web', '--dump-config'], { env });
+  spawnSync(process.execPath, [dsh, 'plugin', '--profile', profile, 'add', `file:${PACK}`], { env });
+  return bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh, ...extra]);
 }
 
 function registry(home) {
@@ -57,7 +63,7 @@ test('doctor --data prints the deployment inventory and its deletion note', () =
 test('setup rejects the removed --data flag and records a workspace', () => {
   const { root, dsh, home, workspace } = temp();
   const legacy = path.join(root, 'cases');
-  const rejected = bsim(['setup', '--install', '--home', home, '--data', legacy, '--dsh', dsh]);
+  const rejected = bsim(['setup', '--home', home, '--data', legacy, '--dsh', dsh]);
   assert.equal(rejected.status, 2);
   assert.match(rejected.stderr, /--data was removed in 0\.3\.0/);
   assert.equal(fs.existsSync(path.join(home, 'bizsim/setup.json')), false);
@@ -95,7 +101,7 @@ test('doctor warns when the workspace is inside the DSH home', () => {
   const result = bsim(['doctor', '--home', home, '--dsh', dsh, '--workspace', inside, '--no-port']);
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /WARN workspace-in-home/);
-  const rejected = bsim(['setup', '--install', '--home', home, '--workspace', inside, '--dsh', dsh]);
+  const rejected = bsim(['setup', '--home', home, '--workspace', inside, '--dsh', dsh]);
   assert.equal(rejected.status, 2);
   assert.match(rejected.stderr, /inside the DSH home/);
 });
@@ -164,27 +170,6 @@ test('two profiles keep two records and clean --profile removes one', () => {
   const after = registry(home);
   assert.deepEqual(Object.keys(after.profiles), ['acme']);
   assert.equal(fs.existsSync(path.join(home, 'bizsim/setup.json')), true);
-});
-
-test('a second profile does not inherit the first profile mode', () => {
-  const { root, dsh, home, workspace } = temp();
-  const sharedProfile = path.join(home, 'profiles/shared');
-  fs.mkdirSync(sharedProfile, { recursive: true });
-  fs.writeFileSync(path.join(sharedProfile, 'package.json'), JSON.stringify({
-    name: 'dsh-profile-shared',
-    private: true,
-    dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'] } },
-  }, null, 2));
-  fs.writeFileSync(path.join(sharedProfile, 'cordis.patch.yml'), "- id: locale\n  name: '@deepseek-ai/dsh-client-locale'\n  config:\n    preference: en\n");
-  const workspaceShared = path.join(root, 'project-shared');
-  const workspaceAcme = path.join(root, 'project-acme');
-  fs.mkdirSync(workspaceShared, { recursive: true });
-  fs.mkdirSync(workspaceAcme, { recursive: true });
-  assert.equal(setup(dsh, home, workspaceShared, ['--profile', 'shared']).status, 0);
-  assert.equal(setup(dsh, home, workspaceAcme, ['--profile', 'acme', '--profile-mode', 'dedicated']).status, 0);
-  const value = registry(home);
-  assert.equal(value.profiles.shared.profileMode, 'shared');
-  assert.equal(value.profiles.acme.profileMode, 'dedicated');
 });
 
 test('a schema-1 record for another profile is reported, not used', () => {

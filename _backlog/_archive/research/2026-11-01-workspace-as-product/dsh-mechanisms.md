@@ -13,7 +13,7 @@ intent: Record the exact host behaviors (sandbox root, working directory, instru
 
 | # | 机制 | 事实（原文要点） | 出处 | 对本设计的含义 |
 |---|---|---|---|---|
-| M1 | profile 是组合，不是隔离 | profile 选有序 bundle + patch 层；同一 `$DSH_HOME` 下 profile 共享 session / workspace registry / 凭据 | FAQ 26 §10/§15/§16（`_faq_on_digested/26_plugin-as-product/10-foundations/`） | 数据边界只能靠目录约定与归属规则，不能靠 profile 名 |
+| M1 | profile 是组合，不是隔离 | profile 选有序 bundle + patch 层；同一 `$DSH_HOME` 下 profile 共享 session / workspace registry / 凭据 | FAQ 26 §10/§15/§16（`_faq_on_digested/26_harness-release/10-foundations/`） | 数据边界只能靠目录约定与归属规则，不能靠 profile 名 |
 | M2 | 写根是 header cwd | `workspace-write` 允许写 workspace root + 平台临时区；`workspaceRoot` 来自调用 session 的**不可变 cwd** | [sandbox.md](../../../../vendor/dsh/docs/subsystems/sandbox.md) | 模型要能写用户项目，`header.cwd` 必须是 workspace |
 | M3 | 读不被写围栏限制 | 写围栏只管写；读取不受同一 fence 约束 | [sandbox.md](../../../../vendor/dsh/docs/subsystems/sandbox.md) + FAQ 26 §17 | 「能读用户项目」不需要额外设计；「能写」才需要 |
 | M4 | 有效工作目录可改 | header 标识原始项目；`working-directory/change` 记录后续目录操作使用的有效目录；`ctx.workingDirectory.set(agent, path)` 校验并记录 | [working-directory.md](../../../../vendor/dsh/docs/subsystems/working-directory.md) | 这是把「项目身份」和「当前操作目录」分开的官方通道 |
@@ -114,9 +114,9 @@ DSH 明确把两件事分开：
 
 - DSH：[sandbox](../../../../vendor/dsh/docs/subsystems/sandbox.md)、[working-directory](../../../../vendor/dsh/docs/subsystems/working-directory.md)、[agent-instructions](../../../../vendor/dsh/packages/context/agent-instructions/README.md)、[core](../../../../vendor/dsh/docs/subsystems/core.md)、[workspace](../../../../vendor/dsh/docs/subsystems/workspace.md)
 - FAQ 26（本仓之外，DSH FAQ 工作区）：
-  - `_faq_on_digested/26_plugin-as-product/10-foundations/15-four-spaces.md`
-  - `_faq_on_digested/26_plugin-as-product/10-foundations/16-startup-resolution.md`
-  - `_faq_on_digested/26_plugin-as-product/10-foundations/17-config-layers.md`
-  - `_faq_on_digested/26_plugin-as-product/30-external/35-profile-assembly-ownership.md`
-  - `_faq_on_digested/26_plugin-as-product/90-advisor/93-app-plugin-walkthrough.md`
+  - `_faq_on_digested/26_harness-release/10-foundations/15-asset-owners.md`
+  - `_faq_on_digested/26_harness-release/10-foundations/16-startup-resolution.md`
+  - `_faq_on_digested/26_harness-release/10-foundations/17-config-layers.md`
+  - `_faq_on_digested/26_harness-release/30-external/35-profile-assembly-ownership.md`
+  - `_faq_on_digested/26_harness-release/90-advisor/93-app-plugin-walkthrough.md`
 - 本仓：[80-case-data](../../../../docs/design/80-case-data.md)、[deployment spec](../../../../openspec/specs/deployment/spec.md)、[host-boundary spec](../../../../openspec/specs/host-boundary/spec.md)

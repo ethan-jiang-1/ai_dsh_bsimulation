@@ -51,29 +51,29 @@ asks for the project folder when no record exists.
 2. refuses a home or workspace inside the pack, and a workspace inside the
    home, profiles, sessions, workspace-documents, or `bizsim` metadata;
 3. resolves the home with DSH's rules (blank env is unset, `~` expands);
-4. creates or repairs a `web` profile if needed, installs the pack, and records
-   `--workspace <dir>` when given; `--create` creates a missing project, while
-   without it the project must already exist;
-5. decides the profile mode from evidence it owns: `--profile-mode` wins, then a
-   mode already recorded for that profile, then the product profile name
-   `bizsim`. Every other profile — including a freshly initialized shipped
-   `web` — is **shared** and receives no product row. Dedicated mode (or
-   `--confine-workspace`) adds the `workspace-controller` row; dedicated mode
-   adds the Lead default, the Chinese locale, and disables the host's
-   **Trajectory** tab (a debugging ledger the product does not show). A shared
-   profile keeps the host default, including that tab;
+4. ensures the profile exists (a thin bootstrap that calls the native `dsh`
+   profile commands only) and **verifies before writing** that the pack is
+   already in `dsh.profile.bundles` and resolvable on disk; a clean profile
+   without the pack fails here with the Plugins page / `dsh plugin add` command;
+5. records `--workspace <dir>` when given; `--create` creates a missing project,
+   while without it the project must already exist;
 6. writes the per-profile `<home>/bizsim/setup.json` record and prints the start
    command.
 
-Without `--workspace`, `BSIM_WORKSPACE`, or an existing record, setup records no
-workspace and creates no data directory. It does not start a server, bind a
-port, copy credentials, or write the pack.
+Setup does not install, create or edit a profile patch, and has no
+dedicated/shared mode: the Lead preset is selected by the client at session
+creation (`agentPreset: 'lead'`), and locale/Trajectory are user settings.
+`--install`, `--from-tarball`, `--link`, `--profile-mode` and
+`--confine-workspace` fail with the host command or the user-owned setting they
+replace. Without `--workspace`, `BSIM_WORKSPACE`, or an existing record, setup
+records no workspace and creates no data directory. It does not start a server,
+bind a port, copy credentials, or write the pack.
 
 ## Start and inspect
 
 ```sh
 export DSH_HOME=/path/to/bizsim-home
-bsim="$DSH_HOME/profiles/bizsim/node_modules/.bin/bsim"   # the path setup prints
+bsim="node $DSH_HOME/profiles/bizsim/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs"   # setup prints this path
 "$bsim" start --workspace /path/to/project --port 3132
 bsim doctor --home "$DSH_HOME" --profile bizsim --workspace /path/to/project
 ```
@@ -90,12 +90,13 @@ on an error; a shared profile without confinement is a WARN. `bsim doctor
 --data` prints every deployment path with its owner and deletion command;
 `bsim clean --home <dir> [--profile <p>] --yes` removes only the setup record.
 
-`bsim uninstall --home <dir> --profile <p>` takes back what setup wrote into that
-profile: it removes the `workspace-controller`, `agent-preset-registry`, and
-`locale` rows only while their text still equals what setup wrote, leaves (and
-names) any row you edited, deletes that profile's setup record, and prints the
-`dsh plugin --profile <p> remove dsh-bizsim-pack` command. It is idempotent and
-touches no workspace, run, or session file.
+`bsim uninstall --home <dir> --profile <p>` deletes that profile's setup record
+and prints the `dsh plugin --profile <p> remove dsh-bizsim-pack` command. It does
+not edit a profile patch, and touches no workspace, run, or session file. A
+0.3.x profile is cleaned once with `--legacy-rows`, which removes the four rows
+0.3.x wrote (`workspace-controller`, `agent-preset-registry`, `locale`,
+`ui-trajectory`) only while their text still matches; an edited row is named and
+kept. It is idempotent.
 
 ## First run
 
@@ -170,5 +171,5 @@ unchanged unless `--move` is passed, and the copy records
 - Install and tarball: [65-release](65-release.md)
 - Dev isolation: [63-dev-environment](63-dev-environment.md)
 - Pack README: [packages/bizsim-pack/README](../../packages/bizsim-pack/README.md)
-- Run manual: [workspace/AGENTS](../../packages/bizsim-pack/scaffold/AGENTS.md) (pack `workspace/` scaffold; rename pending)
+- Run manual: [scaffold/AGENTS](../../packages/bizsim-pack/scaffold/AGENTS.md) (pack `scaffold/`)
 - Data card: [80-case-data](../design/80-case-data.md)
