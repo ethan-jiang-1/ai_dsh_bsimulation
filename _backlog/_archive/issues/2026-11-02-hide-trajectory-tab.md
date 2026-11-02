@@ -1,6 +1,6 @@
 # Issue: 产品的 profile 不显示宿主 Trajectory tab
 
-> 立卡: 2026-11-02 | 状态: 已完备 | 类型: Task
+> 立卡: 2026-11-02 | 状态: 已结 | 类型: Task
 
 > 来源：2026-11-02 在本机启动 `dsh --profile bizsim` 后的产品反馈——
 > **主 Tab 区的 Trajectory 不需要，去掉。** 本卡跟踪这个决定怎么落地、落在哪一层。
@@ -57,4 +57,4 @@
 
 ## 落地关联
 
-- change: pack-hide-trajectory (2026-11-02, proposed)
+- change: `pack-hide-trajectory` (archived 2026-11-02)
