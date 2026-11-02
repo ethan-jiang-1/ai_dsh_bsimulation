@@ -208,3 +208,39 @@ test('the cases route exposes the session link state per case', async () => {
   const linked = await postCases(caseHandler(), { paths: [project] });
   assert.equal(linked.body.cases[0].runs[0].session, 'linked');
 });
+
+
+test('a read route distinguishes no case from a path that is not a run', async () => {
+  const routes = new Map();
+  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  const projection = routes.get('/bizsim/projection');
+  const read = async (url) => {
+    const req = Object.assign(Readable.from(['']), { method: 'GET', url });
+    const sink = responseSink();
+    await projection(req, sink.res);
+    return { status: sink.out.status, body: JSON.parse(sink.out.body) };
+  };
+
+  // Nothing bound to the session: the client shows an empty state, so the body says why.
+  const empty = await read('/bizsim/projection?session=no-such-session');
+  assert.equal(empty.status, 404);
+  assert.equal(empty.body.code, 'no-run');
+
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-not-a-run-'));
+  const notARun = await read(`/bizsim/projection?run=${encodeURIComponent(project)}`);
+  assert.equal(notARun.status, 404);
+  assert.equal(notARun.body.code, 'not-a-run');
+  assert.notEqual(notARun.body.code, empty.body.code);
+});
+
+test('the projection of a bound run is unchanged', async () => {
+  const runDir = makeRun('case-gamma', 'Should we hold?');
+  const routes = new Map();
+  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  const req = Object.assign(Readable.from(['']), { method: 'GET', url: `/bizsim/projection?run=${encodeURIComponent(runDir)}` });
+  const sink = responseSink();
+  await routes.get('/bizsim/projection')(req, sink.res);
+  assert.equal(sink.out.status, 200);
+  const body = JSON.parse(sink.out.body);
+  assert.equal(body.run.id, 'case-gamma');
+});

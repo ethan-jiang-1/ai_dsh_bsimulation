@@ -356,6 +356,7 @@ test('the client section map names every section and pins the public exports', (
     'newCaseMissing',
     'openCase',
     'processDocument',
+    'projectionState',
     'relativeTime',
   ]);
 });
@@ -439,4 +440,39 @@ test('the cases row distinguishes a blocked route from a pending decision', () =
   const src = fs.readFileSync(BUNDLE, 'utf8');
   assert.match(src, /cases\.blocked/, 'a blocked case needs its own row tag');
   assert.match(src, /row\.pending === 'blocked'/, 'the blocked tag must not reuse the pending copy');
+});
+
+
+test('a failed projection read becomes an empty state, never a status code', () => {
+  const { projectionState } = loadBundle();
+  assert.deepEqual(projectionState({ data: null, loading: false, failure: { code: 'no-run', status: 404 } }), { kind: 'no-case' });
+  assert.deepEqual(projectionState({ data: null, loading: false, failure: { code: 'not-a-run', status: 404 } }), { kind: 'error' });
+  assert.deepEqual(projectionState({ data: null, loading: false, failure: null }), { kind: 'error' });
+  assert.equal(projectionState({ data: null, loading: true }).kind, 'loading');
+  assert.equal(projectionState({ data: { run: { id: 'x' } }, loading: false }).kind, 'ready');
+});
+
+test('the cockpit panels never print an HTTP status or a raw error body', () => {
+  const source = fs.readFileSync(BUNDLE, 'utf8');
+  assert.doesNotMatch(source, /projection HTTP/, 'the client still builds a status string');
+  assert.doesNotMatch(source, /'brief\.error'\) \+ \(/, 'a panel still concatenates the raw error');
+  for (const key of ['brief.noCase', 'brief.noCaseHint']) {
+    const definitions = [...source.matchAll(new RegExp(`^ *'${key.replaceAll('.', '\\.')}':`, 'gm'))].length;
+    assert.equal(definitions, 2, `${key} must exist in both dictionaries`);
+  }
+});
+
+test('every cockpit panel has the no-case branch wired', () => {
+  // Structural on purpose: the fake React keeps a component's initial hooks, so a
+  // delivered failure state is not reachable in a pure render. This pins that all
+  // three panels consult the classifier; the classifier itself is tested above.
+  const source = fs.readFileSync(BUNDLE, 'utf8');
+  const panels = ['function Brief(props)', 'function DecisionView(props)', 'function ProcessTab(props)'];
+  for (const panel of panels) {
+    const start = source.indexOf(panel);
+    assert.ok(start >= 0, `missing ${panel}`);
+    const body = source.slice(start, source.indexOf('\n    function ', start + 10));
+    assert.match(body, /projectionState\(/, `${panel} does not consult projectionState`);
+    assert.match(body, /brief\.noCase/, `${panel} has no no-case copy`);
+  }
 });

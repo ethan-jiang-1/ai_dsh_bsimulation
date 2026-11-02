@@ -30,7 +30,9 @@ window.__ModuleLoader__.load({
       'brief.title': '决策简报',
       'brief.noWorkspace': '没有工作区',
       'brief.loading': '正在读取案件…',
-      'brief.error': '暂时读不到这个案件',
+      'brief.error': '暂时读不到这个案件，请稍后重试',
+      'brief.noCase': '这个会话还没有打开案件',
+      'brief.noCaseHint': '从 Cases 打开一个，或新建推演；这里会显示它的决策简报',
       'brief.degraded': '部分文件读取失败，显示的是降级视图',
       'brief.legacy': '这个案件早于决策简报；可以打开 FINAL',
       'brief.notReady': '简报还没准备好',
@@ -279,7 +281,9 @@ window.__ModuleLoader__.load({
       'brief.title': 'Decision brief',
       'brief.noWorkspace': 'No workspace',
       'brief.loading': 'Reading the case…',
-      'brief.error': 'The case is not available yet',
+      'brief.error': 'The case is not available right now; try again',
+      'brief.noCase': 'This session has no case open yet',
+      'brief.noCaseHint': 'Open one from Cases, or start a new review; its brief appears here',
       'brief.degraded': 'Some files failed to read; this is a degraded view',
       'brief.legacy': 'This case predates the decision brief; FINAL is available',
       'brief.notReady': 'The brief is not ready',
@@ -663,18 +667,26 @@ window.__ModuleLoader__.load({
       }
       fetch(projectionUrl(key), { cache: 'no-store' })
         .then(function (response) {
-          if (!response.ok) throw new Error('projection HTTP ' + response.status);
-          return response.json();
+          if (response.ok) return response.json();
+          // A refusal carries a code; the status is diagnosis, not copy.
+          return response.json().catch(function () { return {}; }).then(function (body) {
+            var failure = new Error((body && body.error) || 'projection read failed');
+            failure.code = (body && body.code) || 'error';
+            failure.status = response.status;
+            throw failure;
+          });
         })
         .then(function (data) {
           current.data = data;
           current.error = null;
+          current.failure = null;
           current.loading = false;
           notify(current);
           schedule(key);
         })
         .catch(function (error) {
           current.error = error.message;
+          current.failure = { code: error.code || 'error', status: error.status || 0 };
           current.loading = false;
           notify(current);
           schedule(key);
@@ -1251,6 +1263,17 @@ window.__ModuleLoader__.load({
       };
     }
 
+    // Which panel a failed read deserves: a session without a case is empty, not
+    // broken. Kept pure so both ends of the contract can be tested by name.
+    function projectionState(view) {
+      if (!view) return { kind: 'empty' };
+      if (view.data) return { kind: 'ready', data: view.data };
+      if (view.loading) return { kind: 'loading' };
+      var code = view.failure && view.failure.code ? view.failure.code : null;
+      if (code === 'no-run') return { kind: 'no-case' };
+      return { kind: 'error' };
+    }
+
     function toneForRecommendation(value) {
       if (value === 'go') return 'success';
       if (value === 'conditional_go') return 'warn';
@@ -1311,8 +1334,12 @@ window.__ModuleLoader__.load({
         body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
       } else if (view.loading && !p) {
         body = React.createElement(Skeleton, null);
+      } else if (projectionState(view).kind === 'no-case') {
+        body = React.createElement(StateBox, null,
+          React.createElement('div', null, tr(t, 'brief.noCase')),
+          React.createElement('div', null, tr(t, 'brief.noCaseHint')));
       } else if (!p) {
-        body = React.createElement(StateBox, { error: true }, tr(t, 'brief.error') + (view.error ? ': ' + view.error : ''));
+        body = React.createElement(StateBox, { error: true }, tr(t, 'brief.error'));
       } else if (p.legacy) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
@@ -1436,8 +1463,12 @@ window.__ModuleLoader__.load({
         body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
       } else if (view.loading && !p) {
         body = React.createElement(Skeleton, null);
+      } else if (projectionState(view).kind === 'no-case') {
+        body = React.createElement(StateBox, null,
+          React.createElement('div', null, tr(t, 'brief.noCase')),
+          React.createElement('div', null, tr(t, 'brief.noCaseHint')));
       } else if (!p) {
-        body = React.createElement(StateBox, { error: true }, tr(t, 'brief.error') + (view.error ? ': ' + view.error : ''));
+        body = React.createElement(StateBox, { error: true }, tr(t, 'brief.error'));
       } else if (p.legacy) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
@@ -2040,8 +2071,12 @@ window.__ModuleLoader__.load({
         body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
       } else if (base.loading && !p) {
         body = React.createElement(Skeleton, null);
+      } else if (projectionState(base).kind === 'no-case') {
+        body = React.createElement(StateBox, null,
+          React.createElement('div', null, tr(t, 'brief.noCase')),
+          React.createElement('div', null, tr(t, 'brief.noCaseHint')));
       } else if (!p) {
-        body = React.createElement(StateBox, { error: true }, tr(t, 'brief.error') + (base.error ? ': ' + base.error : ''));
+        body = React.createElement(StateBox, { error: true }, tr(t, 'brief.error'));
       } else if (p.legacy) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
@@ -2379,6 +2414,7 @@ window.__ModuleLoader__.load({
     exports.SHELL = SHELL;
     exports.SURFACE_CSS = SURFACE_CSS;
     exports.askOptions = askOptions;
+    exports.projectionState = projectionState;
     exports.newCaseMissing = newCaseMissing;
     exports.relativeTime = relativeTime;
     exports.groupCases = groupCases;
