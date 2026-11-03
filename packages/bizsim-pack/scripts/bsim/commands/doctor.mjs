@@ -20,6 +20,7 @@ import {
   setupPath,
   setupProfiles,
 } from '../env.mjs';
+import { AGENT_TEAM_PROFILE_BUNDLE } from '../env.mjs';
 
 import { workspaceOfInput } from '../../../src/lib/workspace.mjs';
 
@@ -151,7 +152,7 @@ export const doctor = {
         ? 'every preset skill root holds at least one SKILL.md'
         : `no SKILL.md under presets/${emptyRoles.join(', presets/')}/skills in the installed pack; the preset mounts with no procedures`);
     }
-    const both = hasPack && bundles.includes('@deepseek-ai/dsh-experimental-agent-team-profile');
+    const both = hasPack && bundles.includes(AGENT_TEAM_PROFILE_BUNDLE);
     add('one-of-two', !both, both
       ? 'dsh-bizsim-pack and @deepseek-ai/dsh-experimental-agent-team-profile are both selected; pick one'
       : 'no duplicate Agent Teams layer');

@@ -67,3 +67,20 @@ test('start rejects the removed data root and a file home', () => {
   assert.match(removed.stderr, /BSIM_CASES was removed/);
 });
 
+
+test('start refuses a profile that carries both Agent Teams owners', () => {
+  // `doctor` and `setup` already report the conflict, but a user who installed
+  // both bundles from the Plugins page runs neither before starting. The two
+  // layers are not interchangeable: the official bundle disables `tool-subagent*`
+  // and this pack's presets declare it.
+  const home = tmp();
+  const dir = path.join(home, 'profiles', 'bizsim');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'package.json'), `${JSON.stringify({
+    name: 'bizsim',
+    dsh: { profile: { bundles: ['dsh-bizsim-pack', '@deepseek-ai/dsh-experimental-agent-team-profile'] } },
+  }, null, 2)}\n`);
+  const result = bsim(['start', '--home', home, '--profile', 'bizsim', '--dry-run']);
+  assert.equal(result.status, 2, result.stderr);
+  assert.match(result.stderr, /selects both dsh-bizsim-pack and @deepseek-ai\/dsh-experimental-agent-team-profile/);
+});

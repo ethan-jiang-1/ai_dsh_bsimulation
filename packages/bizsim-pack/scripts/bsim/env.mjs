@@ -209,3 +209,35 @@ export function hostTag() {
     return null;
   }
 }
+
+/**
+ * The bundles the profile selects, or `null` when its manifest is missing or has
+ * no `dsh.profile.bundles` array. Three commands used to read this themselves
+ * (setup, doctor, and now start), which is how a check ends up on one install
+ * path and not another.
+ */
+export function profileBundles(home, profile = DEFAULT_PROFILE) {
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.join(profileDir(home, profile), 'package.json'), 'utf8'));
+    const bundles = manifest?.dsh?.profile?.bundles;
+    return Array.isArray(bundles) ? bundles : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The official bundle that owns the same two Agent Teams rows this pack inserts. */
+export const AGENT_TEAM_PROFILE_BUNDLE = '@deepseek-ai/dsh-experimental-agent-team-profile';
+
+/**
+ * True when both owners of the Agent Teams rows are selected. The two layers are
+ * not interchangeable: the official bundle disables `tool-subagent*`, and this
+ * pack's presets declare `tool-subagent` to reach panelists and validators, so a
+ * profile that carries both would lose a tool face depending on layer order.
+ * One-of-two is a refusal, not a warning.
+ */
+export function agentTeamOwnerConflict(bundles) {
+  return Array.isArray(bundles)
+    && bundles.includes('dsh-bizsim-pack')
+    && bundles.includes(AGENT_TEAM_PROFILE_BUNDLE);
+}

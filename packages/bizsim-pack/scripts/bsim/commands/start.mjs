@@ -1,7 +1,15 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { allowFlags } from '../args.mjs';
-import { DEFAULT_PORT, DEFAULT_PROFILE, dshInvocation, readSetup, resolveHome } from '../env.mjs';
+import {
+  DEFAULT_PORT,
+  DEFAULT_PROFILE,
+  agentTeamOwnerConflict,
+  dshInvocation,
+  profileBundles,
+  readSetup,
+  resolveHome,
+} from '../env.mjs';
 import { resolveTarget } from '../workspace.mjs';
 
 export const start = {
@@ -25,6 +33,12 @@ export const start = {
     } catch (error) {
       if (flags.workspace !== undefined) throw error;
       process.stderr.write(`bsim: ${error.message}\n`);
+    }
+    // Refuse to launch a profile that carries both owners of the Agent Teams
+    // rows. `doctor` and `setup` already say this, but a user who installed the
+    // two bundles from the Plugins page never runs either before starting.
+    if (agentTeamOwnerConflict(profileBundles(home, profile))) {
+      throw new Error(`profile ${profile} selects both dsh-bizsim-pack and ${'@deepseek-ai/dsh-experimental-agent-team-profile'}; remove one bundle before starting, or run bsim doctor`);
     }
     const invocation = dshInvocation(flags);
     const args = [...invocation.args, '--profile', profile, '--port', String(port), '--no-open'];
