@@ -94,7 +94,8 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 - ~~**major** `dsh plugin add` 先于建 profile 时没有 Web 面；`bsim doctor` 从不检查 web provider~~ → 已修（`doctor` 的 `web-surface`）。
 - ~~**major** `--from-default-profile` 会替换已存在的 profile 目录~~ → 已修（`setup` 对非空非-profile 目录先拒绝）。
 - **仍开放** 与官方 `agent-team-profile` 重复的 `agent-team`/`tool-agent-team` 行 + 自定"二选一"规则。
-- 其他：与官方 `agent-team-profile` 重复插 `agent-team`/`tool-agent-team` 行并自定"二选一"规则；`$DSH_HOME/bizsim/setup.json` 是私有命名空间；`uninstall --legacy-rows` 会写用户 patch；未发布；preset `config.id` 仍用全局名 `lead`。
+- ~~**minor** `!!js bundledSkillDir` 硬编码路径落空时只 warning~~ → 已修（`doctor` 的 `skill-root`，round 3）。
+- 其他：与官方 `agent-team-profile` 重复插 `agent-team`/`tool-agent-team` 行并自定"二选一"规则；`$DSH_HOME/bizsim/setup.json` 是私有命名空间；`uninstall --legacy-rows` 会写用户 patch；未发布（见 round 3 的产物证据）；preset `config.id` 仍用全局名 `lead`。
 
 ## 本轮已落地（都已跑过）
 
@@ -145,5 +146,6 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 | D2 测试样板 | **已收敛** | `write()`/`tempRoot()` 收进 `tests/helpers/paths.mjs`，11 个 `tests/checks` suite 改为导入；`backlog-new` 的"迷你仓库"构造器改名 `fixtureRepo()`；`tests/helpers/README.md` 写明规则 |
 | D7 发布面 | **产物可发布、本地无法真正 publish** | `npm pack --dry-run` 在 pack 目录通过：164 files / 209.7 kB / 无自动修正、无 private 拒绝；`pnpm export-dist` 重新生成 `_dist/`（tarball + 手册，digest 已更新），使交付物与 HEAD 一致。**阻塞在环境**：`~/.npm/_cacache` 是 root-owned，`npm` 直接跑会 `EPERM`；本轮用 `--cache /tmp/...` 绕过。真正的 registry 发布仍缺凭据/授权 |
 | D7 重复 Agent Teams 层 | 仍开放 | 需要拍板：依赖官方 `agent-team-profile` 还是按 `startedBundles` 条件禁用 |
+| D7 skill root 静默落空 | **已修** | `bsim doctor` 新增 `skill-root`；`tests/cli/setup.test.mjs` 16 pass（删掉 fake pack 的 skills → `FAIL skill-root`） |
 
 回归：`pnpm verify` 15 gates PASS、`pnpm test` 916/916、`pnpm openspec:check` PASS。

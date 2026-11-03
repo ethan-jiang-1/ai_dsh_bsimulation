@@ -42,6 +42,8 @@ function makeProfile(home, profile = 'bizsim', { pack = true, patch = '' } = {})
     fs.mkdirSync(path.join(installed, 'scripts', 'bsim'), { recursive: true });
     fs.writeFileSync(path.join(installed, 'package.json'), `${JSON.stringify({ name: 'dsh-bizsim-pack', version })}\n`);
     fs.writeFileSync(path.join(installed, 'scripts', 'bsim', 'cli.mjs'), '#!/usr/bin/env node\n');
+    fs.mkdirSync(path.join(installed, 'presets', 'lead', 'skills', 'intake'), { recursive: true });
+    fs.writeFileSync(path.join(installed, 'presets', 'lead', 'skills', 'intake', 'SKILL.md'), '# intake\n');
   }
   fs.writeFileSync(patchFile(home, profile), patch);
   return dir;
@@ -264,4 +266,19 @@ test('setup refuses to replace a directory that is not a profile', () => {
   assert.equal(refused.status, 2);
   assert.match(refused.stderr, /already exists and is not a DSH profile/);
   assert.equal(fs.readFileSync(keep, 'utf8'), 'keep-me\n', 'the refusal must leave the directory alone');
+});
+
+test('doctor fails when the installed pack has no skill files', () => {
+  const { home, workspace, dsh } = temp();
+  assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
+  const clean = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  assert.match(clean.stdout, /PASS skill-root/);
+
+  fs.rmSync(path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack/presets'), { recursive: true, force: true });
+  fs.mkdirSync(path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack/presets/lead/skills'), { recursive: true });
+
+  const result = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stdout, /FAIL skill-root/);
+  assert.match(result.stdout, /presets\/lead\/skills/);
 });

@@ -127,6 +127,28 @@ export const doctor = {
     }
     const dependency = Boolean(manifest?.dependencies && Object.hasOwn(manifest.dependencies, 'dsh-bizsim-pack'));
     add('pack-dependency', dependency, dependency ? 'dsh-bizsim-pack is a profile dependency' : 'dsh-bizsim-pack is not a profile dependency');
+    // Every preset points skill-filesystem at
+    // <profile>/node_modules/dsh-bizsim-pack/presets/<role>/skills/. The host
+    // only warns when that directory is empty, so a broken install still mounts
+    // the preset and starts a session with no procedures. Say it here instead.
+    if (manifest && hasPack) {
+      const emptyRoles = [];
+      const presetsDir = path.join(dir, 'node_modules/dsh-bizsim-pack/presets');
+      if (fs.existsSync(presetsDir)) {
+        for (const role of fs.readdirSync(presetsDir).sort()) {
+          const skillsDir = path.join(presetsDir, role, 'skills');
+          if (!fs.existsSync(skillsDir)) continue;
+          let skillFiles = 0;
+          for (const skill of fs.readdirSync(skillsDir)) {
+            if (fs.existsSync(path.join(skillsDir, skill, 'SKILL.md'))) skillFiles += 1;
+          }
+          if (skillFiles === 0) emptyRoles.push(role);
+        }
+      }
+      add('skill-root', emptyRoles.length === 0, emptyRoles.length === 0
+        ? 'every preset skill root holds at least one SKILL.md'
+        : `no SKILL.md under presets/${emptyRoles.join(', presets/')}/skills in the installed pack; the preset mounts with no procedures`);
+    }
     const both = hasPack && bundles.includes('@deepseek-ai/dsh-experimental-agent-team-profile');
     add('one-of-two', !both, both
       ? 'dsh-bizsim-pack and @deepseek-ai/dsh-experimental-agent-team-profile are both selected; pick one'
