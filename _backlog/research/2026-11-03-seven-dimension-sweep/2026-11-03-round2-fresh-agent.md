@@ -187,3 +187,13 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 | 回到用户的问题 | 结论 | 这不是 DSH 的 practice：DSH 把 workspace 定义成"用户干活的 project directory"，自己的数据按 cwd 存在 home 里，从不往 workspace 里写东西；`<workspace>/runs/` 是 D89/D90 的可移植性选择，歧义因此由我们负责定义 |
 
 回归：`pnpm verify` 15 gates PASS、`pnpm test` 927/927、`pnpm openspec:check` PASS。
+
+## Round 8（同日续）
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 两个待决分叉落成卡 | **已建卡（推敲中）** | `2026-11-03-agent-team-layer-duplication`、`2026-11-03-session-log-retention`：问题、当前情况（含 vendor 证据：`insert` 不覆盖）、三条备选、验收标准 |
+| 治理工具的 `pending` 状态不可表达 | **已修** | 方法文档允许 `change_count: pending`，但 `mapErrors` 要求每个字段非空，而 `carried_by: none` 又被判成"带着一个 change"——pending 卡必然红。`parseChangeMap` 现在把 `none/n-a/-/—` 归一成"缺席"，pending 可表达（+1 单测） |
+| 复核页面通路 | **仍绿** | 客户端改动后重跑：`dsh-page` 8/8（真实宿主 + 截图）、`dom-replay` 8/8、字典 250 键无泄漏 |
+
+回归：`pnpm verify` 15 gates PASS、`pnpm test` 全绿、`pnpm openspec:check` PASS。

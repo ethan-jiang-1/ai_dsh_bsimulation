@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { readCard, reviewErrors } from '../../checks/backlog/card.mjs';
+import { parseChangeMap, readCard, reviewErrors } from '../../checks/backlog/card.mjs';
 import { parseFrontmatter, setFrontmatter } from '../../checks/backlog/frontmatter.mjs';
 import { tempRoot, write } from '../helpers/paths.mjs';
 
@@ -111,4 +111,20 @@ test('skip_specs and 0-change cards may skip with a reason', () => {
   assert.match(reviewErrors(root, zero, {
     review: 'skipped', reviewed: '2026-10-22',
   }).join('; '), /needs review_note/);
+});
+
+test('a pending Change map reads its "none" fields as absent', () => {
+  const text = `## Change map
+
+- change_count: pending
+- changes: none
+- carried_by: none
+- why_this_many: the boundary is open until the owner chooses
+- not_split_because: both options land in the same composition
+- landing_order: none
+`;
+  const map = parseChangeMap(text);
+  assert.equal(map.count, 'pending');
+  assert.deepEqual(map.changes, [], 'the literal none is not a change id');
+  assert.equal(map.carriedBy, null, 'carried_by: none must not read as carrying a change');
 });

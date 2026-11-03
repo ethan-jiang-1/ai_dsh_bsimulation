@@ -79,6 +79,13 @@ export function parseHeader(text) {
   };
 }
 
+/** A field whose legal "nothing" spellings must not read as a carried change. */
+function absent(value) {
+  return value === null || value === undefined || /^(none|n\/a|-|—|--)$/i.test(String(value).trim())
+    ? null
+    : value;
+}
+
 export function parseChangeMap(text) {
   const body = section(text, 'Change map');
   if (body === null) return null;
@@ -86,7 +93,7 @@ export function parseChangeMap(text) {
     body,
     count: field(body, 'change_count'),
     changes: tokens(field(body, 'changes')),
-    carriedBy: field(body, 'carried_by'),
+    carriedBy: absent(field(body, 'carried_by')),
     whyThisMany: field(body, 'why_this_many'),
     notSplitBecause: field(body, 'not_split_because'),
     landingOrder: field(body, 'landing_order'),
