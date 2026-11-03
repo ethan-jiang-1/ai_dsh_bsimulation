@@ -93,8 +93,15 @@ try {
   const cli = path.join(installed, 'scripts/bsim/cli.mjs');
   if (!fs.existsSync(cli)) throw new Error('old install has no bsim CLI');
   fs.mkdirSync(cases, { recursive: true });
-  const oldCase = path.join(cases, 'case-old');
-  run(process.execPath, [cli, 'init', oldCase, '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review']);
+  // The mechanic mode copies the current pack and calls it 0.0.9; that CLI
+  // already uses the workspace/slug contract. A historical ref does not.
+  const oldIsCurrentCode = oldManifest.version === '0.0.9';
+  const oldCase = oldIsCurrentCode ? path.join(cases, 'runs', 'case-old') : path.join(cases, 'case-old');
+  if (oldIsCurrentCode) {
+    run(process.execPath, [cli, 'init', '--workspace', cases, '--slug', 'old', '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review']);
+  } else {
+    run(process.execPath, [cli, 'init', oldCase, '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review']);
+  }
   const oldDigest = JSON.parse(fs.readFileSync(path.join(oldCase, 'state.json'), 'utf8')).agent_pack.digest;
 
   dsh(['plugin', '--profile', 'bizsim', 'add', `file:${currentTarball}`], env);
@@ -103,7 +110,7 @@ try {
     throw new Error(`upgrade installed ${installedVersion}, expected ${currentManifest.version}`);
   }
   const doctor = run(process.execPath, [
-    cli, 'doctor', '--home', home, '--profile', 'bizsim', '--no-port',
+    cli, 'doctor', '--home', home, '--profile', 'bizsim', '--workspace', cases, '--no-port',
     '--dsh', path.join(root, 'vendor/dsh/apps/cli/src/bin.ts'),
   ]);
   if (!/doctor: PASS/.test(doctor)) throw new Error(`doctor after upgrade did not PASS:\n${doctor}`);
@@ -141,8 +148,8 @@ try {
   if (migratedState.session_id !== null) throw new Error('migrated case kept the old session');
   if (migratedState.migrated_from?.run_id !== 'case-old') throw new Error('migrated case lost provenance');
 
-  const newCase = path.join(cases, 'case-new');
-  run(process.execPath, [cli, 'init', newCase, '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review']);
+  const newCase = path.join(cases, 'runs', 'case-new');
+  run(process.execPath, [cli, 'init', '--workspace', cases, '--slug', 'new', '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review']);
   const newState = JSON.parse(fs.readFileSync(path.join(newCase, 'state.json'), 'utf8'));
   if (newState.agent_pack.version !== currentManifest.version) throw new Error('new case did not record the upgraded pack');
   const status = result(process.execPath, [cli, 'status', newCase]);
