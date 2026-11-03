@@ -144,6 +144,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-protocol | A case continues under a compatible pack by explicit acceptance | `tests/lib/case/compat.test.mjs` :: a same-schema drift is refused until accept-pack records the current identity |
 | run-protocol | A case migrates by copy-forward | `tests/lib/case/compat.test.mjs` :: migrate-case copies forward and never rewrites the source |
 | run-protocol | A case cannot be created inside a DSH-owned root | `tests/cli/setup-data.test.mjs` :: init and index refuse DSH-owned roots |
+| run-protocol | A closed run keeps a frozen trace summary | `tests/lib/evidence/trace.test.mjs` :: a closed run keeps its projection when the home is gone |
 | run-protocol | Session-log access uses one supported-generation adapter | `tests/lib/evidence/session-adapter.test.mjs` :: an unknown generation is reported as unsupported |
 | run-protocol | The trace gate identifies a Lead run without prompt prose | `tests/lib/evidence/trace.test.mjs` :: trace gate accepts a session without the prose persona marker |
 | run-protocol | Export writes a verifiable case package | `tests/cli/export.test.mjs` :: export writes a manifest-first tar with hashes and no session log |

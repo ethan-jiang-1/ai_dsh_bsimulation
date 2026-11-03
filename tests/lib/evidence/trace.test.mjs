@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
-import { attachSession, traceEvents, traceRun, writeTrace } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
+import { attachSession, freezeTraceSummary, readTraceSummary, traceEvents, traceRun, writeTrace } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
 import { portableCaseText } from '../../../packages/bizsim-pack/src/lib/paths.mjs';
 import { withHome } from '../../helpers/run.mjs';
 import { BP } from '../../helpers/paths.mjs';
@@ -225,4 +225,32 @@ test('traceRun names a legacy cwd-is-run session as the gate failure it is', () 
     assert.match(text, /legacy cwd-is-run/);
     assert.match(text, /trace gate rejects it/);
   });
+});
+
+test('a closed run keeps its projection when the home is gone', () => {
+  // The session log lives in the DSH home, not in the run bundle. Freezing the
+  // projection at close is what lets a delivered run still say what happened
+  // after the home is cleared, without copying the raw log into a user project.
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir);
+
+  const written = withHome(home, () => freezeTraceSummary(runDir));
+  assert.ok(written && written.endsWith('logs/session-summary.json'), 'closing a run must freeze the projection');
+
+  const frozen = readTraceSummary(runDir);
+  assert.equal(frozen.schema, 1);
+  assert.ok(frozen.frozen_at, 'the frozen record must say when it was taken');
+  assert.ok(frozen.source.log, 'the frozen record must name the log it came from');
+  assert.ok(frozen.summary.counts.turns >= 1);
+
+  // With the log still readable the live log wins and the frozen one stays quiet.
+  const live = withHome(home, () => traceRun(runDir));
+  assert.doesNotMatch(live, /frozen into the run/);
+
+  // Clear the home, keep the run: the run must still answer.
+  fs.rmSync(home, { recursive: true, force: true });
+  const after = withHome(home, () => traceRun(runDir));
+  assert.match(after, /The session log is gone\. These are the facts frozen into the run at/);
+  assert.doesNotMatch(after, /symptoms unavailable/);
 });

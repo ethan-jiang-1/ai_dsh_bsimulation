@@ -115,6 +115,9 @@ export function traceFacts(runDir) {
 /** Read-only derived trace. The DSH session log is the raw execution trace. */
 export function traceRun(runDir) {
   const { state, lookup, summary, logError, cwdMismatch } = traceFacts(runDir);
+  // A closed run whose home has moved still has the frozen projection; using it
+  // is the difference between "we do not know" and "this is what we recorded".
+  const frozen = summary ? null : readTraceSummary(runDir);
   const logLine = !state.session_id
     ? 'not linked'
     : !lookup.home
@@ -138,6 +141,7 @@ export function traceRun(runDir) {
     `- revision: ${state.revision}`,
     `- session_id: ${state.session_id ?? 'not linked'}`,
     `- session log: ${logLine}`,
+    ...(frozen ? [`- frozen summary: taken ${frozen.frozen_at} from ${frozen.source?.log ?? 'an unnamed log'}`] : []),
     ...(summary ? [`- session cwd: ${cwdMismatch ? 'another directory (see warning)' : legacyCwd ? 'this case (legacy cwd-is-run; check --gate trace fails)' : 'this case'}`, `- session preset: ${summary.agentPreset ?? 'unknown'}`] : []),
     ...(cwdMismatch
       ? ['', '> WARNING: this session belongs to another directory, not this run. The symptoms and timeline below are NOT this run\'s.', '']
@@ -167,7 +171,25 @@ export function traceRun(runDir) {
               : '> No tool error or aborted turn recorded.',
             '',
           ]
-        : ['no session log linked; symptoms unavailable', '']),
+        : frozen
+          ? [
+              `> The session log is gone. These are the facts frozen into the run at ${frozen.frozen_at},`,
+              `> taken from ${frozen.source?.log ?? 'a log that is no longer reachable'}. They are a recording, not a re-read.`,
+              '',
+              `- events: ${frozen.summary.eventCount} (skipped lines: ${frozen.summary.skippedLines})`,
+              `- turns/steps: ${frozen.summary.counts.turns}/${frozen.summary.counts.steps}`,
+              `- tool errors: ${frozen.summary.counts.toolErrors}`,
+              `- llm retries: ${frozen.summary.counts.retries}`,
+              `- aborted turns: ${frozen.summary.counts.aborted}`,
+              `- permission events: ${frozen.summary.counts.permissions}`,
+              `- team members: ${frozen.summary.counts.teamMembers}`,
+              `- last assistant: ${frozen.summary.lastAssistant || 'none'}`,
+              `- last tool error: ${frozen.summary.lastError || 'none'}`,
+              '',
+              '> Events, retries and orphans cannot be replayed from a frozen summary; only a live log supports `--events`.',
+              '',
+            ]
+          : ['no session log linked; symptoms unavailable', '']),
     '## Human decisions',
     '',
     ...tableRows(path.join(runDir, 'decisions/DECISIONS.md'), 20),
@@ -266,4 +288,59 @@ export function writeTrace(runDir) {
   fs.writeFileSync(tmp, portableCaseText(runDir, traceRun(runDir)), 'utf8');
   fs.renameSync(tmp, file);
   return file;
+}
+
+/**
+ * The frozen trace summary of a closed run.
+ *
+ * The DSH session log is the raw execution evidence and it lives in the DSH home,
+ * which is not part of the run bundle and does not travel with it. A home that is
+ * cleared, replaced or reinstalled therefore takes the only account of what
+ * happened with it, and the run is left with a pointer and a derived `TRACE.md`
+ * that says "no session log linked". Copying the raw log into the user's project
+ * is the wrong answer (it is both large and private), so a closed run freezes the
+ * projection instead: the same facts `traceRun` already prints, plus when they
+ * were taken and from which log.
+ */
+const SUMMARY_FILE = 'logs/session-summary.json';
+
+function summaryPath(runDir) {
+  return path.join(runDir, SUMMARY_FILE);
+}
+
+/**
+ * Freeze the current projection into the run. Returns the written path, or null
+ * when there is nothing to freeze (no link, or the log cannot be read). Never
+ * throws: closing a run must not fail because a home was already gone.
+ */
+export function freezeTraceSummary(runDir) {
+  try {
+    const facts = traceFacts(runDir);
+    if (!facts.summary || !facts.lookup?.log) return null;
+    const record = {
+      schema: 1,
+      frozen_at: new Date().toISOString(),
+      source: {
+        session_id: facts.state.session_id ?? null,
+        log: portableCaseText(runDir, facts.lookup.log),
+        preset: facts.summary.agentPreset ?? null,
+      },
+      summary: facts.summary,
+    };
+    fs.mkdirSync(path.join(runDir, 'logs'), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(summaryPath(runDir), `${JSON.stringify(record, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+    return summaryPath(runDir);
+  } catch {
+    return null;
+  }
+}
+
+/** The frozen summary of a closed run, or null when none was taken. */
+export function readTraceSummary(runDir) {
+  try {
+    const record = JSON.parse(fs.readFileSync(summaryPath(runDir), 'utf8'));
+    return record && record.schema === 1 && record.summary ? record : null;
+  } catch {
+    return null;
+  }
 }

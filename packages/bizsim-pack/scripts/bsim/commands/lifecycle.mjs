@@ -6,6 +6,7 @@ import { basisDigest } from '../../../src/lib/digest.mjs';
 import { initRun } from '../../../src/lib/init.mjs';
 import { appendCheckLog, pendingBlockRequest } from '../../../src/lib/ledger.mjs';
 import { latestDecision, reviewRouteProblem } from '../../../src/lib/decisions.mjs';
+import { freezeTraceSummary } from '../../../src/lib/trace.mjs';
 import { describeManualDrift } from '../../../src/lib/manual.mjs';
 import { publishRun } from '../../../src/lib/publish.mjs';
 import { PHASES, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.mjs';
@@ -156,6 +157,10 @@ export const advance = {
       appendCheckLog(runDir, `advance:${target}`, false, routeProblem);
       throw new Error(routeProblem);
     }
+    // Freeze the execution projection while the log is still reachable. A closed
+    // run outlives its DSH home; without this the only account of what happened
+    // leaves with the home. Best-effort: it must never fail the transition.
+    if (target === 'closed') freezeTraceSummary(runDir);
     const next = mutateState(runDir, (draft) => {
       draft.phase = target;
       draft.status = target === 'closed' ? 'closed_unpublished' : target === 'reviewed' ? 'human_review_needed' : 'draft_by_agent';

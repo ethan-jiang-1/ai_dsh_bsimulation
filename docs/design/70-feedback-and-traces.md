@@ -29,6 +29,7 @@ The run bundle stores only **pointers and curation**:
 | `logs/checks.md` | product gate audit (append-only) | `bsim init`/`advance`/`rerun`/`archive`/`restore`/`accept-pack`/`migrate-case`/`publish`; a failing `bsim check` |
 | `logs/present.jsonl` | portable present declaration | the host half on `deliverables/presented` |
 | `journal.md` | human-readable run diary | `bsim` (`session`, `block`, `rerun`, `research accept`) and agents |
+| `logs/session-summary.json` | the projection **frozen at close**, with when it was taken and which log it came from | `bsim` on `advance --to closed`, while the log is still readable |
 | `TRACE.md` | **derived** projection; never authority | `bsim trace --write` (needs `DSH_HOME` to resolve the log path) |
 | `deliverables/FINAL.md` | terminal deliverable | Lead, then `present`; `bsim publish` verifies the presented record |
 
