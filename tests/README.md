@@ -53,6 +53,12 @@ pnpm test:coverage   # same suite with the floor from package.json
 
 Both commands write a JUnit report to `runtime/reports/test/junit.xml` (local,
 gitignored); `pnpm verify` writes `runtime/reports/verify/<ISO>.json`.
+
+The JUnit reporter is `checks/report/junit.mjs`, not Node's built-in one, for
+one reason: attribution. A case carries `classname="<test file>"` and each
+file is its own `<testsuite>`, so a red run answers "which file do I open?"
+without grepping 130 files. Node's built-in reporter stamps every case
+`classname="test"`.
 ```
 
 Every file resolves fixtures from `tests/helpers/paths.mjs`, never from
@@ -66,8 +72,8 @@ reviewed, and never run.
 
 **What the floor measures, and what it does not.** `pnpm test:coverage` scopes
 instrumentation to `packages/bizsim-pack/**` — the shipped product — so the
-printed number is product coverage, not a pool that includes the ~17.6k lines of
-test code. Repo tooling (`checks/`, `probes/`) is measured by its own tests, not
+printed number is product coverage, not a pool that includes the test corpus
+itself. Repo tooling (`checks/`, `probes/`) is measured by its own tests, not
 by this floor. `packages/bizsim-pack/src/client/client.js` is **not**
 instrumented: the client is loaded as text (`new Function`), so the client half
 of the product has no coverage number; its contracts are pinned by
@@ -76,8 +82,10 @@ Keep the `--test-coverage-include` scope in place; without it the same run count
 the test corpus and reports a comfortable number that means nothing
 (`tests/checks/coverage-scope.test.mjs` fails if the scope is dropped).
 
-Branch coverage is the binding constraint (measured ~85.1 against a floor of 85):
-a change that drops a branch is expected to add a test, not to lower the floor.
+Branch coverage is the binding constraint: the reported branch number sits a
+fraction of a point above the floor declared in `package.json`, so a change that
+drops a branch is expected to add a test, not to lower the floor. Neither number
+is restated here — `pnpm test:coverage` prints both.
 
 The per-group map for `lib/`: [tests/lib/README.md](lib/README.md).
 

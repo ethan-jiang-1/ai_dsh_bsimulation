@@ -28,6 +28,11 @@ const out = path.resolve(flag('--out', 'runtime/e2e/dom/replay.png'));
 const timeoutMs = Number(flag('--timeout-ms', '60000'));
 const active = flag('--locale', 'zh');
 if (!['zh', 'en'].includes(active)) throw new Error(`--locale must be zh or en, got ${active}`);
+// The clock starts here, before the client is loaded and before Chrome is
+// spawned. Both report stamps used to be adjacent `new Date()` calls at write
+// time, so every run claimed a duration of ~1ms and the number could never be
+// used to tell a slow run from a fast one.
+const startedAt = Date.now();
 const chromeBin = flag('--chrome', process.env.CHROME_PATH ?? process.env.CHROME_BIN ?? (process.platform === 'darwin'
   ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   : process.platform === 'win32' ? 'chrome.exe' : 'google-chrome'));
@@ -192,8 +197,9 @@ function run() {
     mode: 'dom-replay',
     locale: active,
     dictionaryKeys: Object.keys(dictionary).length,
-    startedAt: new Date().toISOString(),
+    startedAt: new Date(startedAt).toISOString(),
     finishedAt: new Date().toISOString(),
+    durationMs: Date.now() - startedAt,
     chrome: chromeBin,
     argv: process.argv.slice(2),
     html: path.relative(ROOT, htmlFile),

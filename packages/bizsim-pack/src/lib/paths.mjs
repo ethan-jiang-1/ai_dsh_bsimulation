@@ -55,7 +55,7 @@ export function portableCaseText(runDir, text) {
 }
 
 /** The explicitly configured DSH home, or null when the caller did not set one. */
-export function dshHome() {
+function dshHome() {
   const raw = (process.env.BSIM_HOME || '').trim() || (process.env.DSH_HOME || '').trim();
   return raw === '' ? null : path.resolve(raw);
 }
@@ -65,7 +65,7 @@ export function dshHome() {
  * deployment metadata, the first-use workspace, and the home itself. A case
  * under the OS home is allowed; only a DSH-owned root is not.
  */
-export function protectedCaseRoots() {
+function protectedCaseRoots() {
   const home = dshHome();
   const roots = [{ label: 'pack', path: packRoot() }];
   if (home) {

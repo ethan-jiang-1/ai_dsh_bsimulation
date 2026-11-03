@@ -66,7 +66,7 @@ jobs:
       # range. Developers exercise the current release (rc.5) in their own home;
       # see probes/e2e/README.md.
       - run: npm install -g @deepseek-ai/dsh@0.2.1-rc.2
-      - run: DSH_BIN="$(command -v dsh)" pnpm test:page:dsh
+      - run: DSH_BIN="$(type -P dsh)" pnpm test:page:dsh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

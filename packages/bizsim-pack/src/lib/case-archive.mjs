@@ -10,10 +10,6 @@ function stamp() {
   return new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
 }
 
-export function archiveRoot(caseDir) {
-  return path.join(path.dirname(path.resolve(caseDir)), ARCHIVE_DIR);
-}
-
 function isArchivedDir(dir) {
   return path.basename(path.dirname(path.resolve(dir))) === ARCHIVE_DIR;
 }

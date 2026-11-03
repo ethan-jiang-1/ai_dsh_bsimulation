@@ -80,10 +80,19 @@ function spawnGroup(command, args, options) {
   return child;
 }
 
-function stop(child) {
-  if (!child || child.killed) return;
+// Terminate a spawned group and WAIT for it to be gone. Signalling without
+// waiting is what let the DSH server keep writing `CURRENT.md` after this probe
+// had returned, so the caller's `rmSync` raced it and failed with ENOTEMPTY.
+async function stop(child, graceMs = 3000) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  const exited = new Promise((resolve) => child.once('exit', resolve));
   try { process.kill(-child.pid, 'SIGTERM'); } catch { try { child.kill('SIGTERM'); } catch { /* gone */ } }
-  setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ } }, 1500).unref();
+  const timer = setTimeout(() => {
+    try { process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ }
+  }, graceMs);
+  timer.unref?.();
+  await exited;
+  clearTimeout(timer);
 }
 
 async function waitForServer(child) {
@@ -173,6 +182,16 @@ let server = null;
 let chrome = null;
 let conn = null;
 
+// One run leaves exactly one artifact: the success shot OR the failure shot.
+// Clear both up front so a previous run's picture can never pose as this run's
+// evidence — a stale `.failed.png` sitting beside a green `replay.png` reads as
+// "the last run failed" to every later reader.
+const failedOut = out.replace(/(\.[^./]+)?$/, '.failed$1');
+fs.rmSync(out, { force: true });
+fs.rmSync(failedOut, { force: true });
+report.screenshotPath = path.relative(ROOT, out);
+report.failureScreenshotPath = path.relative(ROOT, failedOut);
+
 try {
   if (!workspace) throw new Error('--workspace is required for a page replay');
   if (!skipSessionClick && !sessionTitle) throw new Error('--session is required (a sidebar session title substring)');
@@ -200,6 +219,11 @@ try {
   const { ws, send, evaluate } = conn = await connect();
   await send('Page.enable');
   await send('Runtime.enable');
+  // A readable viewport. The default headless window cropped a decision brief to
+  // 756x413, which made the only real-page evidence unreadable; a brief needs a
+  // reading column, not a phone-sized slit.
+  await send('Emulation.setDeviceMetricsOverride', { width: 900, height: 1600, deviceScaleFactor: 1, mobile: false });
+  report.viewport = { width: 900, height: 1600 };
   await send('Page.navigate', { url });
   const started = Date.now();
   let mounted = false;
@@ -401,9 +425,71 @@ try {
   if (conn.exceptions.length > 0) {
     throw new Error(`page console exception: ${conn.exceptions[0].slice(0, 300)}`);
   }
-  const shot = await send('Page.captureScreenshot', { format: 'png' });
+
+  // Full page, not the viewport: a brief is longer than 1600px and the point of
+  // this artifact is that a human can read the decision surface.
+  const fullPageShot = async () => {
+    const metrics = await send('Page.getLayoutMetrics');
+    const content = metrics.cssContentSize ?? metrics.contentSize ?? { width: 900, height: 1600 };
+    const clip = {
+      x: 0,
+      y: 0,
+      width: Math.max(1, Math.ceil(content.width)),
+      height: Math.max(1, Math.min(Math.ceil(content.height), 4000)),
+      scale: 1,
+    };
+    const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip });
+    return { clip, data: shot.data };
+  };
+  const briefVisible = () => evaluate(`(() => {
+    const visible = (node) => node.getClientRects().length > 0;
+    return Boolean([...document.querySelectorAll('.bsim-doc')].find(visible));
+  })()`);
+
+  // Take the picture FIRST, while the brief is known to be on screen. Everything
+  // after this point is best-effort polish and may close the panel — which is
+  // exactly what a bare "click any Close button" did: it shut the right pane and
+  // left a photograph of an empty composer.
+  let captured = await fullPageShot();
+  report.briefVisibleBeforeDismiss = await briefVisible();
+
+  // A host onboarding dialog ("Get started / Add API Key") can sit on top of the
+  // rendered brief on a home with no credentials. It does not block the render,
+  // but it does block the *photograph*. Try to dismiss it and, only if the
+  // document survives, replace the shot with the cleaner one. The click is
+  // scoped to the dialog card: the page also has a right-pane Close button, and
+  // clicking that destroys the evidence immediately.
+  if (report.briefVisibleBeforeDismiss) {
+    report.dialogDismissed = await evaluate(`(() => {
+      const closeLabel = /^(Close|关闭|✕|×)$/i;
+      const cards = [...document.querySelectorAll('div,section,dialog,[role="dialog"]')]
+        .filter((node) => /Get started|开始使用|Add API Key|添加 API/.test(node.innerText || ''))
+        .sort((a, b) => (a.innerText || '').length - (b.innerText || '').length);
+      let card = cards[0];
+      for (let depth = 0; card && depth < 4; depth += 1) {
+        // Cap the search box: a card is small, the app shell is not.
+        if ((card.innerText || '').length < 600) {
+          const button = [...card.querySelectorAll('button')].find((item) =>
+            closeLabel.test((item.getAttribute('aria-label') || item.innerText || '').trim()));
+          if (button) { button.click(); return true; }
+        }
+        card = card.parentElement;
+      }
+      return false;
+    })()`);
+    if (report.dialogDismissed) {
+      await sleep(400);
+      report.briefVisibleAfterDismiss = await briefVisible();
+      if (report.briefVisibleAfterDismiss) captured = await fullPageShot();
+    }
+  }
+  if (report.briefVisibleAfterDismiss === undefined) {
+    report.briefVisibleAfterDismiss = report.briefVisibleBeforeDismiss;
+  }
+
+  report.captureSize = { width: captured.clip.width, height: captured.clip.height };
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, Buffer.from(shot.data, 'base64'));
+  fs.writeFileSync(out, Buffer.from(captured.data, 'base64'));
   report.screenshot = path.relative(ROOT, out);
   report.ok = true;
   ws.close();
@@ -412,16 +498,15 @@ try {
   process.exitCode = 1;
   if (conn?.ws?.readyState === WebSocket.OPEN) {
     try {
-      const failed = out.replace(/(\.[^./]+)?$/, '.failed$1');
       const shot = await conn.send('Page.captureScreenshot', { format: 'png' });
-      fs.writeFileSync(failed, Buffer.from(shot.data, 'base64'));
-      report.failureScreenshot = path.relative(ROOT, failed);
+      fs.writeFileSync(failedOut, Buffer.from(shot.data, 'base64'));
+      report.failureScreenshot = path.relative(ROOT, failedOut);
     } catch { /* no page */ }
   }
 } finally {
   try { conn?.ws?.close(); } catch { /* no page */ }
-  stop(chrome);
-  stop(server);
+  await stop(chrome);
+  await stop(server);
 }
 
 report.finishedAt = new Date().toISOString();

@@ -89,12 +89,13 @@ bug. `_backlog/` never outranks either.
 
 ## History
 
-Review snapshots are history, not onboarding. The latest review is the
-[2026-11-03 seven-dimension sweep](../_backlog/_archive/research/2026-11-03-seven-dimension-sweep/2026-11-03-round2-fresh-agent.md)
-(D1–D6 A−, D7 B+; archived once its audit questions were answered);
-it is evidence, not authority. Landed reviews move to
-[`_backlog/_archive/research/`](../_backlog/_archive/research/README.md); do not read
-them before the current contracts.
+Review snapshots are history, not onboarding. They are **dated judgments**: a
+grade in one describes the day it ran, is not re-verified by any gate, and is
+re-measured before anyone quotes it. An open review is a live research thread
+under [`_backlog/research/`](../_backlog/research/README.md); a finished one moves
+whole to [`_backlog/_archive/research/`](../_backlog/_archive/research/README.md).
+Read neither before the current contracts, and never treat a review's verdict as
+the repository's state.
 
 The archive has a reading map and a query surface, not a second authority:
 [`STATUS.md`](../openspec/changes/archive/STATUS.md) names the eras, supersessions,

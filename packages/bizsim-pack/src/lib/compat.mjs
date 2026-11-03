@@ -5,7 +5,7 @@ import { RUN_SCHEMA_VERSION } from './state.mjs';
  * filter by `run_schema_version`; this constant is the hard floor for a case
  * the pack will write, and it moves only when the pack drops a contract.
  */
-export const SUPPORTED_SCHEMA_MIN = 7;
+const SUPPORTED_SCHEMA_MIN = 7;
 
 export function isSupportedSchema(version) {
   if (!Number.isInteger(version)) return true; // an unversioned legacy case

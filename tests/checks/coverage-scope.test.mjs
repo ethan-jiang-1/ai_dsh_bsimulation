@@ -31,3 +31,31 @@ test('the tests README states the scope and the client limit', () => {
   assert.match(readme, /packages\/bizsim-pack/, 'the README must name the measured scope');
   assert.match(readme, /client/, 'the README must name the uninstrumented client half');
 });
+
+test('the tests README describes the client limit, and does not claim the opposite', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'tests/README.md'), 'utf8');
+  // The old assertion was `/client/`, which is satisfied by the sentence "the
+  // client is fully covered". A guard that cannot fail on the wrong claim is not
+  // a guard: require the negative statement and the concrete file.
+  assert.match(
+    readme,
+    /client\.js`[\s\S]{0,120}?(not|never)[\s\S]{0,40}?instrumented/i,
+    'tests/README must state that the client bundle is NOT instrumented, and name the file',
+  );
+  assert.doesNotMatch(
+    readme,
+    /client\.js`[\s\S]{0,80}?is (fully )?covered/i,
+    'tests/README must never claim the client is covered; it is loaded as text and never enters the report',
+  );
+});
+
+test('the floor numbers live in package.json and nowhere else', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'tests/README.md'), 'utf8');
+  // "measured ~85.1 against a floor of 85" was a second copy of a fact that
+  // changes whenever a test lands. The value belongs to the command.
+  assert.doesNotMatch(
+    readme,
+    /floor of \d/,
+    'tests/README restates a coverage floor; point at package.json and `pnpm test:coverage` instead',
+  );
+});

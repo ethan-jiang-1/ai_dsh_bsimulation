@@ -3,7 +3,7 @@ import path from 'node:path';
 import { packRoot } from './paths.mjs';
 
 /** The four root run-facing docs `bsim init` copies into a bundle. */
-export const MANUAL_FILES = ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-patterns.md'];
+const MANUAL_FILES = ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-patterns.md'];
 
 /** The reference files copied into a new run; old runs never had them. */
 const REFERENCE_FILES = [

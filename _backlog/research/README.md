@@ -80,12 +80,10 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-11-03-fresh-agent-cleanup-r3/](2026-11-03-fresh-agent-cleanup-r3/README.md) | 本轮（第三轮）七维的真实分是多少、腐化落到了哪一层、哪些是孤立/老旧可安全清理的？ | [仓库 owner](../../AGENTS.md)（本轮直接请求） | 1 份 |
 
-（暂无活跃题名。）
-
-当前没有活跃研究题：第七维大扫除的审计结论已定，剩余工作由两张 issue 承载（agent-team
-层并存、session-log 保留策略）。此前各题（产品旅程、workspace 边界、plugin-as-product、
-插件生命周期、七维大扫除）的消费者都已落地或转卡，题目录整体迁入归档区。归档题名见
+此前各题（产品旅程、workspace 边界、plugin-as-product、插件生命周期、第七维第一/二轮大扫除）
+的消费者都已落地或转卡，题目录整体迁入归档区。归档题名见
 [_archive/research/README.md](../_archive/research/README.md)；本页只列活跃题名，不重复逐文件清单。
 
 ## 维护

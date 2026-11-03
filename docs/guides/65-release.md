@@ -18,7 +18,8 @@ version.
 
 ## Current state
 
-- The working tree is `0.4.0` (release candidate, untagged). This is the
+- The working tree is `0.4.0`, tagged `0.4.0` (the tag names a release
+  candidate until it is published; `git tag --list` is the authority). This is the
   distribution correction: one pack, one named `bizsim` profile, and the user's
   project as the workspace; runs live at `<workspace>/runs/case-<slug>/`. A Lead
   session is created on the project workspace (`header.cwd`) and bound to the run
@@ -38,9 +39,10 @@ version.
   or CLI `dsh plugin --profile <p> add <spec>` (web automation). The pack is not
   published to npm yet, so the package-name form is not available; the local
   tarball path is. `bsim setup --profile bizsim --workspace <project>` records
-  only the deployment (workspace, port, pack identity, start command); it does
-  not install, create or edit a profile, and it refuses before writing when the
-  pack is not a profile layer.
+  only the deployment (workspace, port, pack identity, start command). It never
+  installs the pack and never writes a profile row or patch; it **may** create the
+  bare web profile when missing, and it refuses before writing when the pack is
+  not a profile layer.
 - The pack is source-mode and publish-clean: no `private`, no `bin`, an `author`,
   `keywords`, and a bounded engine range. npm publication is still a separate
   decision; the tarball is the release artifact. The distribution around it is
@@ -106,7 +108,8 @@ mechanic check; it is not a historical compatibility claim.
    pnpm verify
    ```
 
-   `tag-manifest` catches a tag missing `bin`/client/license/icon/locale/engines;
+   `tag-manifest` catches a tag whose manifest drifts (version, absence of `bin`,
+   `dsh.bundle.patch`, `./client`, license, icon, locale, engines);
    `tag-smoke` extracts the tag, packs it, installs it, and proves `bsim --help`
    mounts. The `pnpm verify` `release` gate checks the current-version tag's
    manifest when that tag exists.

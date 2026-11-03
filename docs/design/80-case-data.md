@@ -83,9 +83,10 @@ record → `null`) and asks the user when it is empty. `bsim doctor --workspace
 `--create` is passed, and records it as `workspace.path` for the selected
 profile. Without `--workspace`, `BSIM_WORKSPACE`, or a prior record it records
 no workspace and creates no data directory; it never creates a default case
-root. Setup records an **already installed** pack; it does not create, install
-into, or edit a profile, and it refuses before writing when the pack is not a
-profile layer.
+root. Setup records an **already installed** pack; it never installs into a
+profile and never writes a row or patch, though it **may** create the bare web
+profile when missing. It refuses before writing when the pack is not a profile
+layer.
 
 **The old path is removed.** `BSIM_CASES`, `--data`, and `casesRoot` were
 removed in 0.3.0; commands fail with a migration message instead of discovering

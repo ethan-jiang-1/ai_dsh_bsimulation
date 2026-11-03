@@ -226,16 +226,36 @@ test('the conformance proof table names tests that exist', () => {
   }
 });
 
-test('live docs do not restate mutable counts owned elsewhere', () => {
-  const banned = [
-    ['docs/guides/67-dsh-pack-conformance.md', /\(15 gates\)/],
-    ['docs/design/15-run-protocol-map.md', /\b47 requirements\b/],
-    ['docs/evaluation.md', /currently 90% lines/],
-    ['tests/README.md', /\(90% lines/],
-  ];
+test('canonical docs state no repository inventory as a number', () => {
+  // This used to be a four-item blocklist, which meant it caught the four counts
+  // someone had already got wrong and nothing else: "ten scripts" (nine),
+  // "30 verbs" (31) and "~17.6k lines" all slipped through it. A count is a fact
+  // that changes while the sentence stays the same, so the rule has to be a noun
+  // class, not a list of instances: name the command that prints it.
+  //
+  // Excluded on purpose: `docs/decisions.md` is a dated log whose rows are not
+  // rewritten, and `_backlog/` is intent/review material that says "re-run
+  // before quoting". A range such as `2-4 requirements` is a bound, not a count.
+  const INVENTORY = /(?<![0-9.,\u2013\u2014~-])(\d[\d,]*)\s+(tests?|suites?|specs?|scripts?|verbs?|presets?|skills?|gates?|requirements?)\b/g;
+  const CORPUS = /(?<![0-9.,\u2013\u2014~-])(\d[\d.,]*\s*k?)\s+lines?\b/gi;
+  const canonical = [
+    'README.md', 'AGENTS.md', 'CHARTER.md', 'CONTEXT-MAP.md',
+    'docs/00-index.md', 'docs/CONTEXT.md', 'docs/evaluation.md',
+    'docs/spec-trace.md',
+    ...fs.readdirSync(path.join(root, 'docs/design')).map((name) => `docs/design/${name}`),
+    ...fs.readdirSync(path.join(root, 'docs/guides')).map((name) => `docs/guides/${name}`),
+    'tests/README.md', 'checks/README.md', 'probes/README.md',
+    'probes/e2e/README.md', 'probes/cdp/README.md', 'probes/session/README.md',
+    'packages/bizsim-pack/README.md', 'openspec/AGENTS.md',
+  ].filter((rel) => rel.endsWith('.md'));
   const hits = [];
-  for (const [rel, pattern] of banned) {
-    if (pattern.test(read(rel))) hits.push(`${rel} still restates ${pattern}`);
+  for (const rel of canonical) {
+    const text = read(rel);
+    for (const pattern of [INVENTORY, CORPUS]) {
+      for (const match of text.matchAll(pattern)) {
+        hits.push(`${rel}: "${match[0].trim()}" — name the command instead`);
+      }
+    }
   }
   assert.deepEqual(hits, [], hits.join('\n'));
 });

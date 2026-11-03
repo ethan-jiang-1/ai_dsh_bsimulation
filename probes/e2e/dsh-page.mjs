@@ -28,8 +28,15 @@ const keep = process.argv.includes('--keep');
 const explicitHome = flag('--dsh-home', null);
 const explicitWorkspace = flag('--workspace', null);
 const signedIn = process.argv.includes('--signed-in');
-if (!dshBin) throw new Error('--dsh-bin is required (the npm dsh executable, not the dev shim)');
-if (!path.isAbsolute(dshBin) || !fs.existsSync(dshBin)) throw new Error(`--dsh-bin must be an existing absolute path: ${dshBin}`);
+if (!dshBin) throw new Error('--dsh-bin is required (the npm dsh executable, not the dev shim); use DSH_BIN="$(type -P dsh)"');
+if (!path.isAbsolute(dshBin) || !fs.existsSync(dshBin)) {
+  const hint = dshBin === 'dsh'
+    // The single most common way to land here: `source dev/env.sh` defines `dsh`
+    // as a shell function, so `command -v dsh` yields the bare word `dsh`.
+    ? ' (`command -v dsh` returned the dev shell function; use `type -P dsh`)'
+    : '';
+  throw new Error(`--dsh-bin must be an existing absolute path: ${dshBin}${hint}`);
+}
 
 const SETUP = path.join(ROOT, 'packages/bizsim-pack/scripts/bsim/cli.mjs');
 const CACHE_TEMPLATE = path.join(ROOT, 'tests/fixtures/page/session-cache.json');
@@ -166,7 +173,11 @@ function main() {
     found: report?.found === true,
     session: report?.sessionClicked === true,
     decision: report?.decisionClicked === true,
-    screenshot: Boolean(report?.screenshot && fs.existsSync(path.join(ROOT, report.screenshot))),
+    screenshot: Boolean(report?.screenshot && fs.existsSync(path.join(ROOT, report.screenshot)))
+      // The picture must be a picture of the brief. The probe photographs before
+      // a best-effort dialog dismissal, so this records the state at capture
+      // time — a shot taken while the document was gone is not page evidence.
+      && report?.briefVisibleBeforeDismiss !== false,
   };
   const summary = {
     ok: Object.values(checks).every(Boolean),
@@ -194,7 +205,17 @@ function main() {
     `${JSON.stringify(summary, null, 2)}\n`,
   );
   process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
-  if (temporaryRoot && !keep && summary.ok) fs.rmSync(root, { recursive: true, force: true });
+  if (temporaryRoot && !keep && summary.ok) {
+    // page-replay now waits for the DSH server to exit before returning, so this
+    // should find a quiet tree. Retry anyway: `rmSync` can still lose a race with
+    // a process that flushes one last file, and a leftover temp root is debris —
+    // never a product verdict. Report it, keep the exit status.
+    try {
+      fs.rmSync(root, { recursive: true, force: true, maxRetries: 12, retryDelay: 100 });
+    } catch (error) {
+      process.stderr.write(`dsh-page: left ${path.relative(ROOT, root)} behind (${error.code ?? error.message}); remove it by hand\n`);
+    }
+  }
   if (!summary.ok) {
     process.stderr.write(`dsh-page: ${summary.error ?? 'see checks'}\n`);
     process.exitCode = 1;

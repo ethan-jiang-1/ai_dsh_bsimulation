@@ -121,8 +121,9 @@ registry row whose path is a run is legacy and is not a project workspace.
 - **`conversation.view` `Decision`**: one entry `bizsim-decision`, order 20, a
   locale label (`决策`/`Decision`), and the full case in a 720px reading column
   with 16px padding; the change table scrolls in its own `overflow-x:auto`
-  wrapper. `Open full case` calls
-  `ctx.uiConversation.binding(sessionId).activate('bizsim-decision')`.
+  wrapper. The Decision view is selected in the conversation view list; the old
+  `Open full case` button was removed because `activate` does not select a view
+  (BUG-1), so no CTA claims to do it.
 - **One store**: a module-level store keyed by run path holds one projection;
   both surfaces subscribe. A visible surface polls a conditional GET at ≤2s,
   pauses when hidden, and refetches on focus. There is no per-surface fetch and
@@ -144,8 +145,11 @@ edit. Live evidence:
 
 ## Language
 
-The pack bundle defaults `locale.preference: zh` through DSH's public `locale`
-config entry; a profile/user preference is applied after the bundle and wins.
+The pack bundle sets **no** locale default: `cordis.patch.yml` is deliberately
+polite about it, and a contract test fails if it ever forces one. The product
+copy is Chinese because the dictionaries ship a zh first entry and the client
+renders `zh` when the user has expressed no preference; a profile or user locale
+setting is applied after the bundle and wins.
 English remains selectable in Settings → General. Copy is Chinese prose with
 English identifiers; the boundary is owned by [45-cockpit-copy](45-cockpit-copy.md).
 Live evidence:

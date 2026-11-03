@@ -121,6 +121,14 @@ One line per durable decision. Rationale lives in the linked change design or
   D89/D90: no default case root; one workspace resolver; legacy flags removed.
 - **D80** (new case under the configured root) is amended by D90: the run is
   created under `<workspace>/runs/`, the session is on the project workspace.
+- **D63** (`setup --from-tarball` installs the release artifact) is void: the
+  flag is rejected (`setup.mjs`), and the spec requires the refusal. Installation
+  is the host's `dsh plugin add`.
+- **D91** (`--profile-mode dedicated/shared`) is void: there is no profile mode;
+  the profile belongs to the user (D94/D97), and the flag is rejected.
+- **D94** ("never … creates … a profile") is amended by D97: setup may create the
+  **bare web profile** when missing, then requires the pack layer. Everything else
+  in D94 stands — it never installs the pack and never writes a row/patch.
 - **T-006** is re-scoped: the project tree is now the workspace/run set; it no
   longer forbids the product's directory structure.
 

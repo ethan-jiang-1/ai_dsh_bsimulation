@@ -253,7 +253,7 @@ ${facts.cli} uninstall --profile ${facts.profile} --legacy-rows
 - 当前 pack 是 source-mode tarball，未发布 npm；Plugins 页可选本地 tarball/路径。
 - 只支持 Web preset 组合；headless/SDK 不走 preset/cockpit。
 - 只支持 Web 面：Desktop 的 \`desktop\` profile 由 Electron 独占，安装与 \`bsim setup\` 都不写它。
-- 本环境没有 built Web client，页面/真人证据未采集；不要把手冊当页面验收。
+- 机器可跑的页面证据：\`DSH_BIN="$(type -P dsh)" pnpm test:page:dsh\` 在真实 DSH 宿主里渲染决策文档（8 项检查），产物是仓库内的 \`runtime/e2e/dsh-page/\`；它是**开发证据，不是随包交付的验收**。真人（L4）走查尚未采集。
 - Agent Teams 是 one-of-two，依赖两个实验插件；\`bsim doctor\` 会点名冲突。
 
 ---

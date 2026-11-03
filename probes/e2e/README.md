@@ -104,9 +104,9 @@ legacy fixture carry a live agent.
 report; a page-level console exception now fails the probe instead of only being
 stored in the report. `dsh-page --dsh-home <signed-in-home> --workspace <dir>
 --signed-in` uses an existing provider home (no fixture session) for a
-controlled observation; on this host the page opens and the binding route
-returns 200, but the BizSim right-sidebar tab is not reachable from a bare New
-Session, so the Decision document is still not claimed.
+controlled observation. The binding route returns 200 and the Decision document
+renders; what the signed-in variant adds is a real provider, not page evidence —
+the keyless `dsh-page` run above already carries that claim.
 
 `--session` is a substring of a sidebar session title already present in the
 dev home. Use a v9+ case with an authored brief: the probe fails when the
@@ -160,13 +160,23 @@ and a sanitized session log/cache, then opens the **real DSH page** and asserts
 the Decision document. It does not use a model or credentials.
 
 ```sh
-DSH_BIN="$(command -v dsh)" pnpm test:page:dsh
+DSH_BIN="$(type -P dsh)" pnpm test:page:dsh
 ```
 
+Use `type -P`, not `command -v`. After `source dev/env.sh` — which every agent
+command is required to do — `dsh` is a **shell function** pointing at the pinned
+submodule, so `command -v dsh` prints the bare word `dsh` and the probe rejects
+it as a non-absolute path. `type -P` forces a PATH lookup and skips the function,
+which is exactly what this probe wants: the installed npm release, not the dev
+shim.
+
 It needs the npm `dsh` executable and Chrome. The gate writes
-`runtime/e2e/dsh-page/report.json` and `replay.png`; `--keep` retains the temp
-home/case. CI runs it only on manual `workflow_dispatch` because npm dsh and
-Chrome are not keyless dependencies.
+`runtime/e2e/dsh-page/report.json`, `dsh-page-report.json` and a full-page
+`replay.png`; `--keep` retains the temp home/case. A run leaves exactly one
+screenshot beside `out`: `replay.png` on success or `replay.failed.png` on
+failure, never both, so a stale failure picture cannot sit next to a green run.
+CI runs it only on manual `workflow_dispatch` because npm dsh and Chrome are not
+keyless dependencies.
 
 **State (2026-11-03, green on `dsh` 0.2.1-rc.5).** The sanitized fixture session
 opens in the sidebar but has no live agent, so `?session=` resolves to no-run and

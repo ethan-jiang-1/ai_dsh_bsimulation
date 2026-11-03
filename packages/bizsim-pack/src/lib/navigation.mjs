@@ -83,7 +83,7 @@ export function phaseSkill(state, facts = {}) {
 }
 
 /** True when the confirmed comparison set has used up its retry budget. */
-export function routeExhausted(runDir) {
+function routeExhausted(runDir) {
   const members = comparisonSet(runDir);
   return members !== null && retryExhausted(runDir, members);
 }

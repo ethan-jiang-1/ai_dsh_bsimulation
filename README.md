@@ -34,9 +34,11 @@ workspace while the run keeps its own instructions and artifacts.
 > the terminology ledger, the per-fact data card and the host-only lifecycle are
 > in place. The pack installs through the in-app Plugins page or `dsh plugin`;
 > the data CLI runs from the installed pack and is not a `bin` or a launch entry.
-> npm publication is still pending. The keyless real-page probe reaches the
-> installed host but stops at the empty Decision surface; the model-driven turn is
-> a controlled observation, and no human (L4) evidence is claimed.
+> npm publication is still pending. The keyless real-page probe mounts the pack
+> in a real npm `dsh`, binds a live session, and renders the case document —
+> eight checks, `DSH_BIN="$(type -P dsh)" pnpm test:page:dsh`, on a pinned host.
+> The model-driven turn is a controlled observation, and no human (L4) evidence
+> is claimed.
 
 ## Install (DSH Plugins page or `dsh plugin`)
 
@@ -53,8 +55,10 @@ The in-app **Plugins** page takes the same spec (local tarball, absolute path, o
 a registry version after publication). After a CLI install, **restart the
 profile**: bundle membership is read at startup.
 
-`bsim setup` is **not required to start** (optional). It records which project this profile points at
-and where the pack is installed; it does not install, create, or edit a profile:
+`bsim setup` is **not required to start** (optional). It records which project
+this profile points at and where the pack is installed. It never installs the
+pack, never writes a profile row or patch, and never adds a product default; it
+**may** create the bare web profile when that profile does not exist yet:
 
 ```sh
 bsim() { node "$DSH_HOME/profiles/bizsim/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs" "$@"; }
@@ -115,14 +119,10 @@ Always pass a non-3080 `--port` (3080 is the global GUI and out of bounds); see
 
 ## Design
 
-Start at [docs/00-index.md](docs/00-index.md), then:
-
-- [docs/guides/68-distribution.md](docs/guides/68-distribution.md) — the six axes and the lifecycle
-- [docs/design/10-architecture.md](docs/design/10-architecture.md)
-- [docs/design/20-roles.md](docs/design/20-roles.md)
-- [docs/design/30-simulation-method.md](docs/design/30-simulation-method.md)
-- [docs/design/50-run-state.md](docs/design/50-run-state.md)
-- [docs/design/80-case-data.md](docs/design/80-case-data.md) — the per-fact data card
+The map is [docs/00-index.md](docs/00-index.md): one question per row, no second
+hand-kept index. Non-negotiables live in [CHARTER.md](CHARTER.md), the vocabulary
+in [CONTEXT-MAP.md](CONTEXT-MAP.md), and what "done" means in
+[docs/evaluation.md](docs/evaluation.md).
 
 ## Non-goals (v1)
 
