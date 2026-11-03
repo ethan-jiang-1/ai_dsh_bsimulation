@@ -67,6 +67,24 @@ test('containment accepts a run under runs/ and rejects anything else', () => {
   assert.equal(runInsideWorkspace(path.join(ws, 'runs', '..', 'x'), ws), false);
 });
 
+test('containment resolves symlinks instead of trusting the written path', () => {
+  // The host predicate used to compare `path.resolve` results, so a symlinked run
+  // that actually lived outside the workspace passed, and a workspace reached
+  // through a symlink failed. It now shares `lib/paths.mjs:insidePath`.
+  const ws = tmp();
+  const a = run(ws, 'case-a');
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-outside-'));
+  fs.mkdirSync(path.join(outside, 'state.json'), { recursive: true });
+
+  const escape = path.join(ws, 'runs', 'case-escape');
+  fs.symlinkSync(outside, escape, 'dir');
+  assert.equal(runInsideWorkspace(escape, ws), false, 'a symlinked run that lives outside the workspace must be refused');
+
+  const linkWorkspace = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-link-')), 'project');
+  fs.symlinkSync(ws, linkWorkspace, 'dir');
+  assert.equal(runInsideWorkspace(a, linkWorkspace), true, 'a workspace reached through a symlink must still contain its runs');
+});
+
 test('enterSession binds a contained run and reports every refusal', async () => {
   const { enterSession } = await import('../../../packages/bizsim-pack/src/host/workspace.mjs');
   const ws = tmp();

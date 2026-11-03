@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { canonicalPath, insidePath } from '../lib/paths.mjs';
 
 /** A directory is a run bundle when it carries the machine state. */
 export function isRunDir(dir) {
@@ -79,12 +80,19 @@ export function resolveRunForSession(session, { workingDirectory = null, bound =
   return { error: 'no run bundle in this workspace', runs: [] };
 }
 
-/** True when `run` lives under `<workspace>/runs/` after canonicalization. */
+/**
+ * True when `run` is strictly below `<workspace>/runs/`.
+ *
+ * This used to resolve both sides without touching the filesystem, which made it
+ * disagree with `lib/paths.mjs:insidePath` in two ways that matter: a symlinked
+ * run that actually lived outside the workspace passed the check, and a workspace
+ * reached through a symlink failed it. Containment has one implementation; this
+ * adds only the domain rule that the run set itself is not a run.
+ */
 export function runInsideWorkspace(run, workspace) {
-  const root = path.resolve(workspace, 'runs');
-  const target = path.resolve(run);
-  const rel = path.relative(root, target);
-  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+  const root = path.join(workspace, 'runs');
+  if (canonicalPath(root) === canonicalPath(run)) return false;
+  return insidePath(root, run);
 }
 
 /**
