@@ -3,6 +3,37 @@
 All notable changes to `dsh-bizsim-pack`. The version here is the pack version,
 the same string as the root mirror, the git tag, and the tarball name.
 
+## 0.5.0 — 2026-11-04
+
+- **A closed run keeps its own account.** `advance --to closed` freezes the
+  execution projection into `logs/session-summary.json` — the facts, when they
+  were taken, and the log they came from — and `bsim trace` falls back to it when
+  the DSH home no longer has the log. A readable log still wins; the raw log is
+  never copied; `check --gate trace` still requires a live link (D101).
+- **This pack owns the Agent Teams rows.** The official
+  `agent-team-profile` bundle inserts the same row ids and additionally disables
+  `tool-subagent*`, which these presets declare for panelists and validators, so
+  the two layers are mutually exclusive. `setup`, `doctor` and `start` share one
+  predicate and refuse a profile that selects both (D100).
+- **The profile patch has exactly one writer, named.** `uninstall --legacy-rows`
+  removes the four rows 0.3.x wrote, by exact block text, opt-in, keeping any row
+  the user edited. That is the only exception to "the host owns the profile
+  patch", and a test holds the count at one (D99).
+- **Containment resolves symlinks.** `enterSession` no longer accepts a symlinked
+  run whose target lives outside the workspace, and a workspace reached through a
+  symlink now contains its own runs. One implementation
+  (`lib/paths.mjs:insidePath`) serves both halves.
+- **The review route is a tested judgement.** The `advance` transition's
+  route-target matrix moved from the command into `lib/decisions.mjs` and is
+  covered in process instead of by spawning the CLI.
+- **Layout and names.** `lib/read.mjs` holds the `exists`/`read` pair that was
+  hiding inside `md.mjs`; `lib/value.mjs` holds `isRecord`/`stableStringify`; the
+  client's generated bundle is now balanced per part (no function body spans two
+  files) with a guard; `scripts/bsim/README.md` maps every verb to its module.
+- **Feedback paths.** `pnpm test` writes a JUnit report that names the test file
+  (`classname`), the coverage floor moved into `package.json`, and the real-page
+  probe renders a full 900x1600 decision brief and exits clean.
+
 ## 0.4.0 — 2026-11-02
 
 - **Distribution, not a product.** The delivery is described by six axes with one

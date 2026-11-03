@@ -18,12 +18,15 @@ version.
 
 ## Current state
 
-- The working tree is `0.4.0`, tagged `0.4.0` (the tag names a release
-  candidate until it is published; `git tag --list` is the authority). This is the
+- The working tree is `0.5.0`, tagged `0.5.0` (the tag names a release
+  candidate until it is published; `git tag --list` is the authority). `0.4.0` is
+  superseded before publication: 31 commits landed after that tag, including a new
+  `run-protocol` requirement, so publishing it as `0.4.0` would have made the npm
+  version and the git tag describe different trees. This is the
   distribution correction: one pack, one named `bizsim` profile, and the user's
   project as the workspace; runs live at `<workspace>/runs/case-<slug>/`. A Lead
   session is created on the project workspace (`header.cwd`) and bound to the run
-  as its effective working directory. Both package files agree on `0.4.0`;
+  as its effective working directory. Both package files agree on `0.5.0`;
   tag/cut when approved.
 - Compatibility: `BSIM_CASES`, the setup/data-root `--data`, and `casesRoot` are
   removed. A legacy setup record fails with a migration message; an old case root
@@ -195,7 +198,7 @@ offline channel after publication; the registry becomes the main path.
 
 ## Tag rules
 
-- **Exact string.** `0.4.0` is correct; `v0.4.0` fails the release gate (the tag
+- **Exact string.** `0.5.0` is correct; `v0.5.0` fails the release gate (the tag
   is always the current `packages/bizsim-pack/package.json` version, no `v`).
 - **Annotated.** A lightweight tag warns.
 - **Immutable.** Never move or delete a pushed tag; cut a new patch.

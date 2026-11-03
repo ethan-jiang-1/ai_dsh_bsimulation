@@ -30,7 +30,7 @@ workspace while the run keeps its own instructions and artifacts.
 
 ## Status
 
-> **Status: 0.4.0 distribution correction.** The delivery contract (six axes),
+> **Status: 0.5.0 distribution correction.** The delivery contract (six axes),
 > the terminology ledger, the per-fact data card and the host-only lifecycle are
 > in place. The pack installs through the in-app Plugins page or `dsh plugin`;
 > the data CLI runs from the installed pack and is not a `bin` or a launch entry.
@@ -47,7 +47,7 @@ pack through the host's own channel, then start the profile:
 
 ```sh
 dsh --profile bizsim --from-default-profile web --dump-config   # once; destructive reset, no boot
-dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.4.0.tgz
+dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.5.0.tgz
 dsh --profile bizsim --port 3132
 ```
 
