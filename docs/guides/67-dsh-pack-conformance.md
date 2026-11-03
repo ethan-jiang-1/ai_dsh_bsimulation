@@ -114,9 +114,21 @@ implementation-level ones are:
    `tool-agent-team` live under `packages/experimental/`. They are a product
    decision (D4): a full run's collaboration channel, inserted by the bundle
    patch and declared as peers. Mitigations: `engines.dsh` gates the whole host
-   range; `bsim setup` preflights the one-of-two conflict; the pack imports
-   neither at runtime (they are rows, not code imports); a DSH release that
-   removes or renames them is a **pack compatibility event**.
+   range; the pack imports neither at runtime (they are rows, not code imports);
+   a DSH release that removes or renames them is a **pack compatibility event**.
+
+   **Owner: this pack, and the two owners do not coexist (D100).** The official
+   `@deepseek-ai/dsh-experimental-agent-team-profile` bundle inserts the same two
+   row ids, and the layers are *not* interchangeable: it also disables
+   `tool-subagent*`, which this pack's presets declare to reach panelists and
+   validators. Depending on the official bundle would turn a one-tarball install
+   into a two-package dance and take away a tool face the product needs; a
+   conditional yield would need a runtime condition inside a patch layer, which is
+   neither visible nor verifiable. So the pack keeps the rows and **refuses the
+   combination on every path it controls** — `bsim setup`, `bsim doctor`, and
+   `bsim start` share one predicate (`env.mjs:agentTeamOwnerConflict`). The one
+   path it cannot hook is the host's own install moment; a profile built that way
+   is refused at the next launch instead of running half-configured.
 
 ## 5. Tests that keep this honest
 
