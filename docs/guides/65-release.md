@@ -75,6 +75,13 @@ proves the code path, not model behavior; label it as such.
 | Linux | `.github/workflows/release-canary.yml` (`ubuntu-latest`: `pnpm verify` + `pnpm test`) | not run on this macOS host; CI is the evidence |
 | Windows paths | optional `release:windows-canary` + non-blocking CI job | anything on Windows; not a release blocker |
 
+A pre-workspace release (`0.1.x`) puts its cases directly under `cases/`, which the
+current contract classifies as a run **set** and refuses as a workspace. The
+upgrade smoke therefore points `doctor` and `init` at a project directory for that
+branch: asserting PASS on the old run set would be asserting that the refusal does
+not work. A real 0.1.x user migrates with `bsim adopt <old case> --workspace
+<project>`.
+
 Run the historical upgrade with the previous release ref, not a version
 override, when the previous artifact is known:
 

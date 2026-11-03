@@ -109,8 +109,20 @@ try {
   if (installedVersion !== currentManifest.version) {
     throw new Error(`upgrade installed ${installedVersion}, expected ${currentManifest.version}`);
   }
+  // A pre-workspace release (0.1.x) puts the cases directly under `cases/`, which
+  // the current product classifies as a run set and deliberately refuses as a
+  // workspace. The user's migration is a project directory with the case adopted
+  // under `runs/`, so doctor is pointed at that. Asserting PASS on the old run set
+  // would be asserting that the refusal does not work.
+  const project = path.join(tmp, 'project');
+  fs.mkdirSync(project, { recursive: true });
+  // Everything from here on needs a *project* workspace. A pre-workspace release
+  // puts cases directly under `cases/`, so that directory is a run set now; the
+  // current contract is a project directory with runs under `runs/`.
+  const workspace = oldIsCurrentCode ? cases : project;
+  const doctorWorkspace = workspace;
   const doctor = run(process.execPath, [
-    cli, 'doctor', '--home', home, '--profile', 'bizsim', '--workspace', cases, '--no-port',
+    cli, 'doctor', '--home', home, '--profile', 'bizsim', '--workspace', doctorWorkspace, '--no-port',
     '--dsh', path.join(root, 'vendor/dsh/apps/cli/src/bin.ts'),
   ]);
   if (!/doctor: PASS/.test(doctor)) throw new Error(`doctor after upgrade did not PASS:\n${doctor}`);
@@ -148,8 +160,8 @@ try {
   if (migratedState.session_id !== null) throw new Error('migrated case kept the old session');
   if (migratedState.migrated_from?.run_id !== 'case-old') throw new Error('migrated case lost provenance');
 
-  const newCase = path.join(cases, 'runs', 'case-new');
-  run(process.execPath, [cli, 'init', '--workspace', cases, '--slug', 'new', '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review']);
+  const newCase = path.join(workspace, 'runs', 'case-new');
+  run(process.execPath, [cli, 'init', '--workspace', workspace, '--slug', 'new', '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review']);
   const newState = JSON.parse(fs.readFileSync(path.join(newCase, 'state.json'), 'utf8'));
   if (newState.agent_pack.version !== currentManifest.version) throw new Error('new case did not record the upgraded pack');
   const status = result(process.execPath, [cli, 'status', newCase]);
