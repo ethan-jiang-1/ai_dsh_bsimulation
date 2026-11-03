@@ -91,6 +91,18 @@ implementation-level ones are:
    row. A DSH upgrade that changes any of these is a **pack compatibility
    event**, not silent drift.
 
+   **The profile-patch adapter is the only one that writes, and it is one write.**
+   `bsim uninstall --legacy-rows` removes the four rows 0.3.x `setup --install`
+   wrote into the user's `<profile>/cordis.patch.yml`. DSH has no mechanism for
+   this: its own writer only ever adds `{id, disabled}` overrides, and removal is
+   `pnpm remove` plus `reconcileProfilePlugins`, which drops a *bundle's* layer
+   but cannot delete a row someone inserted directly. That repair path is the sole
+   exception to "the host owns the profile patch", and it is fenced: opt-in
+   (`--legacy-rows`), exact block-text match only, a row the user edited is kept
+   and named, `--allow-global` is required for a global home, and it never adds a
+   row. Anything wider — a new row, a rewritten row, an unedited-user row — is a
+   conformance break, not a convenience.
+
 5. **User and project skill roots stay closed.** Every preset sets
    `includeDefaultRoots: false` and points `bundledSkillDir` at the pack, so a
    run's procedure is version-bound (D77). A user's own method has exactly two
