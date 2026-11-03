@@ -171,6 +171,15 @@ function reviewedGate(state, facts = {}) {
 }
 
 /** The exact H0 question from RUN.md, or the pending marker. */
+/** The decision question, or null when the run cannot answer (unreadable state). */
+export function readQuestionSafe(runDir) {
+  try {
+    return readQuestion(runDir);
+  } catch {
+    return null;
+  }
+}
+
 export function readQuestion(runDir) {
   const file = path.join(runDir, 'RUN.md');
   if (!fs.existsSync(file)) return '(H0 pending)';

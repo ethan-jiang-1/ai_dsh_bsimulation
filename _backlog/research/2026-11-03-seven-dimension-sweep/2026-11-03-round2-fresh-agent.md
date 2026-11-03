@@ -197,3 +197,17 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 | 复核页面通路 | **仍绿** | 客户端改动后重跑：`dsh-page` 8/8（真实宿主 + 截图）、`dom-replay` 8/8、字典 250 键无泄漏 |
 
 回归：`pnpm verify` 15 gates PASS、`pnpm test` 全绿、`pnpm openspec:check` PASS。
+
+## Round 9（同日续）
+
+做法：把"同一个判断写在两处"从口头结论变成可扫描的检查——把非测试 code 里 **函数体归一化后哈希**，找出体同的重复实现。
+
+| 项 | 结果 |
+|---|---|
+| 首扫 | 6 组重复函数体 |
+| 已收 | 3 组：`checks/gates/openspec.mjs` 自己复制了 `section`/`field`/`tokens`（与 `checks/backlog/card.mjs` 同源）→ 改为 import，删掉 3 份副本；`cockpit/cases.mjs:questionOf` 与 `lib/pack.mjs:readQuestionSafe` 是同一个 try/catch 包装 → 收进 `lib/navigation.mjs:readQuestionSafe` |
+| 未收 | 3 组都在 dev 工具里：4 份 release smoke 的 `run()`、3 份 probe 的 `portFree()`、2 份 `spawnGroup()`。它们不在门禁覆盖内，动它们的收益低于"改坏一个很少跑的脚本"的风险；记在这里，等哪天要动 release 脚本时一起收 |
+
+**下次大扫除可以复用的检查**（一行思路，无需工具）：把函数体归一化后哈希，同一哈希出现两次就是候选；优先收"判据类"（parse/validate/resolve），后收"跑腿类"（spawn/port）。
+
+回归：`pnpm verify` 15 gates PASS、`pnpm test` 全绿。

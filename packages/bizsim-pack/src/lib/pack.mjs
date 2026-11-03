@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readBrief } from './brief.mjs';
-import { readQuestion } from './navigation.mjs';
+import { readQuestionSafe } from './navigation.mjs';
 import { readState } from './state.mjs';
 
 const RECOMMENDATIONS = {
@@ -16,14 +16,6 @@ const CRUX_STATUSES = { verified: '已验证', not_verified: '未验证', reject
 
 function text(value, fallback = '未提供') {
   return typeof value === 'string' && value.trim() ? value.trim() : fallback;
-}
-
-function readQuestionSafe(runDir) {
-  try {
-    return readQuestion(runDir);
-  } catch {
-    return null;
-  }
 }
 
 function evidenceAppendix(runDir) {

@@ -6,6 +6,7 @@ import { archiveIndexErrors } from '../openspec/archive-index.mjs';
 import { statusAuditErrors } from '../openspec/status-audit.mjs';
 import { deltaCounts } from '../openspec/delta.mjs';
 import { exists, resolveChange } from './lib.mjs';
+import { field, section, tokens } from '../backlog/card.mjs';
 import {
   isGenericPlaceholder, landingLines, namedChangesOf, parseChangeMap, poolOf, readCard, reviewErrors, REVIEWED, STATES,
 } from '../backlog/card.mjs';
@@ -79,18 +80,6 @@ function isPlaceholderValue(value) {
   return false;
 }
 
-function section(text, name) {
-  const lines = String(text).split('\n');
-  const start = lines.findIndex((line) => new RegExp(`^##\\s+${name}\\s*$`, 'i').test(line.trim()));
-  if (start < 0) return null;
-  const out = [];
-  for (let i = start + 1; i < lines.length; i += 1) {
-    if (/^##\s+/.test(lines[i])) break;
-    out.push(lines[i]);
-  }
-  return out.join('\n');
-}
-
 function subSection(text, name) {
   const lines = String(text ?? '').split('\n');
   const start = lines.findIndex((line) => new RegExp(`^###\\s+${name}\\s*$`, 'i').test(line.trim()));
@@ -130,26 +119,6 @@ function hasContent(text, name) {
 }
 
 /** First `- key: value` in a section, including indented continuation lines. */
-function field(body, key) {
-  if (!body) return null;
-  const match = String(body).match(new RegExp(`^[-*][ \\t]*${key}:[ \\t]*(.*)$`, 'm'));
-  if (!match) return null;
-  let value = match[1].trim();
-  const rest = String(body).slice(String(body).indexOf(match[0]) + match[0].length).split('\n');
-  for (const line of rest) {
-    if (/^\s{2,}\S/.test(line)) value += ` ${line.trim()}`;
-    else break;
-  }
-  return value.trim();
-}
-
-function tokens(value) {
-  if (!value) return [];
-  return (String(value).match(/`[^`]+`/g) ?? String(value).split(/[,;]/))
-    .map((token) => token.replaceAll('`', '').trim().replace(/^[-*]\s*/, '').trim())
-    .filter((token) => token && !/^none(?:\s*:|$)/i.test(token) && token.toLowerCase() !== 'n/a');
-}
-
 /** Capability declarations are list lines, not comma-separated prose: a
  * semicolon inside "none: ..." must not become a capability. */
 function capabilityTokens(body) {

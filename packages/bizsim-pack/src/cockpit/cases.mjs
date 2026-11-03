@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { briefStatus } from '../lib/brief.mjs';
-import { readQuestion } from '../lib/navigation.mjs';
+import { readQuestionSafe } from '../lib/navigation.mjs';
 import { readState } from '../lib/state.mjs';
 import { isRunDir, pendingHitl } from './projection.mjs';
 
@@ -24,14 +24,6 @@ function emptyCase(pathValue) {
 function stateOf(runDir) {
   try {
     return readState(runDir);
-  } catch {
-    return null;
-  }
-}
-
-function questionOf(runDir) {
-  try {
-    return readQuestion(runDir);
   } catch {
     return null;
   }
@@ -63,7 +55,7 @@ function readCase(pathValue) {
     path: runDir,
     isRun: true,
     slug: state?.run_id ?? path.basename(runDir),
-    question: questionOf(runDir),
+    question: readQuestionSafe(runDir),
     phase: state?.phase ?? null,
     updatedAt: state?.updated_at ?? null,
     ready: readinessOf(runDir),
