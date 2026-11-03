@@ -11,7 +11,7 @@ review_note: 七维复测 D1-D4 A−、D5 B+、D6 A−、D7 B+；剩余五项已
 
 > 问题：本轮（第三轮）七维的真实分是多少、腐化落到了哪一层、哪些是孤立/老旧可安全清理的？
 > 消费者：仓库 owner（本轮直接请求；入口见 [AGENTS](../../../AGENTS.md)）
-> 产出的卡：[tests 目录与类型对齐](../../issues/2026-11-03-tests-directory-type-alignment.md)、[发布 0.4.0 与 market index](../../issues/2026-11-03-pack-publish-and-market-index.md)、[md.mjs 枢纽与残留重复](../../_archive/issues/2026-11-03-code-residue-duplicates-and-hub.md)（已结）；另有两张既有 live issue（agent-team 层、session-log 保留）
+> 产出的卡：[tests 目录与类型对齐](../../_archive/issues/2026-11-03-tests-directory-type-alignment.md)（已结）、[发布 0.4.0 与 market index](../../issues/2026-11-03-pack-publish-and-market-index.md)、[md.mjs 枢纽与残留重复](../../_archive/issues/2026-11-03-code-residue-duplicates-and-hub.md)（已结）；另有两张既有 live issue（agent-team 层、session-log 保留）
 > 结论：七维复测 **D1 A−、D2 A−、D3 A−、D4 A−、D5 A−、D6 A−、D7 B+**（起点 D1–D3 A−、D4 B、D5 B+、D6 B、D7 B）。九轮落地 10 个 commit、6 条可失败的类规则、2 个 P1 反馈/安全缺陷、约 20 处腐化事实、4 个孤立文件删除；只剩 D7 卡在"未发布"，需要 registry 凭据与授权。
 > 归档：—
 

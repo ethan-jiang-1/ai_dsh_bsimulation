@@ -9,7 +9,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | `contracts/` | product contracts: specs, docs↔code tables, module surfaces, authority text |
 | `checks/` | the dev gates and audits themselves (`checks/` infra) |
 | `cli/` | end-to-end `bsim` sequences (including init → closed); `surface.test.mjs` holds the command/flag surface |
-| `installation/` | temp `DSH_HOME`, profile resolution, and setup/doctor boundaries |
+| `installation/` | install *logic* against a fake host: home resolution, profile patch, and setup/doctor boundaries. The **real** tarball install is the `pack-install` gate, [`tests/checks/install-gate.test.mjs`](checks/install-gate.test.mjs) |
 | `helpers/` | shared run builder, fixtures, CLI runner |
 | `fixtures/bp/` | sample BP for keyless runs |
 
@@ -20,7 +20,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | library behavior | `lib/` | `pnpm test` | none for most; the suites listed under "Suites that drive the CLI" in [tests/lib/README.md](lib/README.md) spawn `bsim` and need a temp workspace |
 | contract | `contracts/` | `pnpm test` | none |
 | CLI | `cli/` | `pnpm test` | a temp workspace + run; these test the command surface itself, not a library rule |
-| installation | `installation/` | `pnpm test` | temp `DSH_HOME`/pack |
+| installation logic | `installation/` | `pnpm test` | temp `DSH_HOME`; a fake `dsh`, not a real install |
 | dev-gate | `checks/` | `pnpm test` | temp repo fixtures |
 | live probe | `../probes/` | manual / scheduled | Chrome and/or a model; **not** part of `pnpm test` |
 | real DOM | `../probes/e2e/dom-replay.mjs` | `pnpm test:page` | Chrome only; no DSH/model |
