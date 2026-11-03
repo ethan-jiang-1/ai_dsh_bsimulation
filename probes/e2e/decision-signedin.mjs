@@ -26,7 +26,9 @@ const flag = (name, fallback) => {
 };
 const home = path.resolve(flag('--dsh-home', path.join(ROOT, 'runtime/harness-home')));
 const workspace = path.resolve(flag('--workspace', path.join(ROOT, 'runtime/page-decision/project')));
-const out = path.resolve(flag('--out', 'runtime/e2e/dsh-page/replay.png'));
+// Its own output directory: this probe and dsh-page both wrap page-replay, and
+// a shared default would leave one overwritable report.json for two verdicts.
+const out = path.resolve(flag('--out', 'runtime/e2e/decision/replay.png'));
 const dshBin = path.resolve(flag('--dsh-bin', process.env.DSH_BIN ?? execFileSync('which', ['dsh'], { encoding: 'utf8' }).trim()));
 
 if (!fs.existsSync(path.join(home, '.credentials.yaml'))) throw new Error(`${home} has no .credentials.yaml; pass a signed-in --dsh-home`);

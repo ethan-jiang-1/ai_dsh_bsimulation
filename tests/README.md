@@ -24,7 +24,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | dev-gate | `checks/` | `pnpm test` | temp repo fixtures |
 | live probe | `../probes/` | manual / scheduled | Chrome and/or a model; **not** part of `pnpm test` |
 | real DOM | `../probes/e2e/dom-replay.mjs` | `pnpm test:page` | Chrome only; no DSH/model |
-| real DSH page | `../probes/e2e/dsh-page.mjs` | `pnpm test:page:dsh` | npm dsh (pinned rc.3) + Chrome; no model; see the probe's known limit |
+| real DSH page | `../probes/e2e/dsh-page.mjs` | `pnpm test:page:dsh` | npm dsh (tested on rc.5) + Chrome; no model; green on 2026-11-03 (renders the case document in a real host; CI runs it on dispatch only) |
 
 ## Find the suite
 

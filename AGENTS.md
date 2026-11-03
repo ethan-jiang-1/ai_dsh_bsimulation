@@ -18,10 +18,10 @@ Start here; load the next doc only when the task needs it:
 | a product term is ambiguous, or you are naming an artifact | [CONTEXT-MAP.md](CONTEXT-MAP.md) + [docs/CONTEXT.md](docs/CONTEXT.md) |
 | you need to locate a fact | [docs/00-index.md](docs/00-index.md) |
 | you are capturing, qualifying, landing, or closing a `_backlog` card | [_backlog/AGENTS.md](_backlog/AGENTS.md) — five gates, three tracks, commands |
-| you are opening, applying, or archiving an OpenSpec change | [openspec/AGENTS.md](openspec/AGENTS.md) — change lifecycle, artifact owners, closeout |
+| you are opening, applying, or archiving an OpenSpec change | [openspec/AGENTS.md](openspec/AGENTS.md) — change lifecycle, closeout, archive rules; artifact shapes: `openspec/schemas/bizsim/templates/` |
 | you are deciding the change set for a ready card | [issues-to-openspec](_backlog/methods/issues-to-openspec.md) — capability, cardinality, intent carry |
 | you are about to edit code, tests, or docs | [docs/guides/60-dev-loop.md](docs/guides/60-dev-loop.md) |
-| you are running the product | [scaffold/AGENTS.md](packages/bizsim-pack/scaffold/AGENTS.md), the run manual copied from the pack's run scaffold assets |
+| you are running the product | driving a run: [61-run-playbook](docs/guides/61-run-playbook.md); installing/starting it: [README#install](README.md#install-dsh-plugins-page-or-dsh-plugin) + [66-standalone](docs/guides/66-standalone.md). Inside one case, the run manual `scaffold/AGENTS.md` is the router, not a run guide |
 
 The chain is a budget: reach a narrow, task-specific diff without reading every design doc.
 

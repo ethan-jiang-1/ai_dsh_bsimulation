@@ -120,6 +120,12 @@ function main() {
 
   const port = String(3210 + Math.floor(Math.random() * 300));
   const cdpPort = String(9270 + Math.floor(Math.random() * 300));
+  // A stale report from an earlier run must never satisfy this run's checks.
+  // Remove the latest file first; page-replay writes a dated copy as well, so
+  // nothing durable is lost.
+  const reportFile = path.join(path.dirname(out), 'report.json');
+  fs.rmSync(reportFile, { force: true });
+  const startedAt = Date.now();
   const replay = spawnSync(process.execPath, [
     path.join(ROOT, 'probes/e2e/page-replay.mjs'),
     '--dsh-home', home,
@@ -129,18 +135,33 @@ function main() {
     '--workspace', project,
     '--bind-run', caseDir,
     '--bind-recent',
-    ...(signedIn ? ['--no-session-click'] : ['--session', SESSION_TITLE.split(' ')[0]]),
-    '--expect', '不进入',
+    // Do not click the replayed fixture session: it has no live agent, so the
+    // bind route refuses it (400) and the Decision view renders the empty state.
+    // The page's own live session is the one that can carry the binding, and it
+    // is what a user sees; `--bind-recent` binds it and the panel then shows the
+    // case document. Clicking the dead fixture would prove only the empty state.
+    '--no-session-click',
+    '--new-session',
+    // The brief document carries a FINAL action in its own body; the label is an
+    // identifier the copy rules keep in English, so it survives the zh/en switch
+    // a fresh home (English) and the dev profile (Chinese) disagree about.
+    '--expect', 'FINAL',
     '--out', out,
     '--port', port,
     '--cdp-port', cdpPort,
   ], { cwd: ROOT, encoding: 'utf8', timeout: 180000 });
-  const reportFile = path.join(path.dirname(out), 'report.json');
   let report = null;
-  try { report = JSON.parse(fs.readFileSync(reportFile, 'utf8')); } catch { /* keep null */ }
+  let staleReport = false;
+  try {
+    const text = fs.readFileSync(reportFile, 'utf8');
+    const stat = fs.statSync(reportFile);
+    staleReport = stat.mtimeMs < startedAt - 1000;
+    report = staleReport ? null : JSON.parse(text);
+  } catch { /* keep null */ }
   const checks = {
     exit: replay.status === 0,
     report: Boolean(report),
+    fresh: !staleReport,
     surface: report?.surface === 'document',
     found: report?.found === true,
     session: report?.sessionClicked === true,
@@ -150,15 +171,28 @@ function main() {
   const summary = {
     ok: Object.values(checks).every(Boolean),
     mode: 'dsh-page',
+    startedAt: new Date(startedAt).toISOString(),
+    finishedAt: new Date().toISOString(),
     root: path.relative(ROOT, root),
     case: path.relative(ROOT, caseDir),
     report: path.relative(ROOT, reportFile),
     screenshot: report?.screenshot ?? null,
     checks,
-    error: report?.error ?? (replay.status === 0 ? null : String(replay.stderr ?? '').slice(-500)),
+    error: report?.error
+      ?? (staleReport ? 'report.json is older than this run; the page never wrote one' : null)
+      ?? (replay.status === 0 ? null : String(replay.stderr ?? '').slice(-500)),
   };
-  fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(path.join(path.dirname(out), 'dsh-page-report.json'), `${JSON.stringify(summary, null, 2)}\n`);
+  // Keep a dated copy of the summary too: two wrappers in one directory must
+  // not leave a single overwritable verdict for a human to trust.
+  const summaryFile = path.join(path.dirname(out), 'dsh-page-report.json');
+  fs.mkdirSync(path.dirname(summaryFile), { recursive: true });
+  fs.writeFileSync(summaryFile, `${JSON.stringify(summary, null, 2)}\n`);
+  const datedDir = path.join(path.dirname(out), 'dsh-page-reports');
+  fs.mkdirSync(datedDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(datedDir, `${summary.startedAt.replace(/[:.]/g, '-')}.json`),
+    `${JSON.stringify(summary, null, 2)}\n`,
+  );
   process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
   if (temporaryRoot && !keep && summary.ok) fs.rmSync(root, { recursive: true, force: true });
   if (!summary.ok) {

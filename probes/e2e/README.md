@@ -168,15 +168,19 @@ It needs the npm `dsh` executable and Chrome. The gate writes
 home/case. CI runs it only on manual `workflow_dispatch` because npm dsh and
 Chrome are not keyless dependencies.
 
-**Known limit (2026-11-03).** On `dsh` 0.2.1-rc.5 the sanitized session opens in
-the sidebar but has no live agent, so `?session=` resolves to no-run and the
-Decision tab reports "this session has no case open". A blank live session is
-created by the page, and `POST /bizsim/session/enter` binds it to the run (200),
-but that blank session sits behind the **Add API Key / Sign in** onboarding, so
-the Decision tab is not reachable without a provider. The probe installs via
-`dsh plugin add link:` and uses the project/run identity; the remaining blocker
-is onboarding, not the pack's binding route. Treat this as a pinned-host
-observation, not a keyless check.
+**State (2026-11-03, green on `dsh` 0.2.1-rc.5).** The sanitized fixture session
+opens in the sidebar but has no live agent, so `?session=` resolves to no-run and
+the Decision view reports "this session has no case open". The gate therefore does
+not click that session: it creates a live one through the page's own
+**New session** button (`--new-session`), binds it to the run through
+`POST /bizsim/session/enter` (200), and opens the BizSim panel. The panel then
+renders the case document; the probe asserts `surface: document` and finds the
+brief's `FINAL` action inside `.bsim-doc`. All eight checks pass and `replay.png`
+shows the rendered brief behind the keyless **Get started / Add API Key** modal
+(the modal is expected in a home with no credentials and does not block the
+render). The probe installs via `dsh plugin add link:` and uses the project/run
+identity. CI still runs it only on manual `workflow_dispatch`; this is a
+pinned-host observation, now green, not a keyless `pnpm test` gate.
 
 The session fixture is multi-frame: the header must be its own zstd frame, or
 DSH treats the log as corrupt and drops the session. The gate also rewrites the

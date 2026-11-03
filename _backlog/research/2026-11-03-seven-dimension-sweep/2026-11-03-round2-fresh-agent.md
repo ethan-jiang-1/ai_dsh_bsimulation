@@ -27,12 +27,12 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 
 | # | 维度 | 上轮自评 | 本轮复核 | 一句话 |
 |---|---|---|---|---|
-| 1 | 文档/代码结构与渐进披露 | A− | **A−** | 入口链、`Read when`、question→doc 地图、doc 预算门都在；两处路由指向答非所问的页。 |
+| 1 | 文档/代码结构与渐进披露 | A− | **A−** | 入口链、`Read when`、question→doc 地图、doc 预算门都在；两处错路由已改为指向真答问的页。 |
 | 2 | 代码与测试分层 | A− | **A−** | 0 环、client 14 parts 生成 + freshness 测试；测试侧重复样板与层次错位仍在。 |
 | 3 | 文档-执行-验收结构 | A− | **A−** | 验收面/证据等级进了模板与 gate；验收陈述与 README 曾互相矛盾（已修）。 |
 | 4 | 上下文腐化/偏移 | A− | **B+ → A−** | 规范反向与术语双家都已修；两处路由仍答非所问（见 D1）。 |
 | 5 | 测试资产/覆盖/类型 | A− | **B+ → A−** | 覆盖率地板已改为只量 pack（96.11/85.14/97.05）并有守卫；client 仍未 instrument。 |
-| 6 | 反馈通路 | A− | **B+** | 页面/门禁有现场；session log 不可复现、真实页面结论不可归属。 |
+| 6 | 反馈通路 | A− | **B+ → A−** | 真实页面门 8/8 转绿且可归属；session log 的**保留策略**仍是待决项（见下）。 |
 | 7 | DSH 插件/发行约定 | B+ | **B** | 包形态真 DSH；发行层有 3 个 major 生命周期缺陷。 |
 
 评分口径不变：**fresh agent 到达正确改动的成本**。A− = 按入口链走即可；B = 能走通，但入口处要先排掉一个错误权威或补一层证据。
@@ -75,8 +75,17 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 - 成立：`pnpm verify` 写 `runtime/reports/verify/<ISO>.json`；`pnpm test` 写 JUnit；`dom-replay` 用真实字典渲染真实 zh 页并截图；`page-replay` 失败留 `<out>.failed.png` + 带 argv/chrome/ports 的 report；`bsim check` FAIL 追加 `logs/checks.md`。
 - **P1** 8/8 个已链接 session 的 run，`bsim trace` 都解析不到 log（dev home 被清理过一次），派生 `TRACE.md` 反而成了唯一残留，且没有生成时间 → 旧投影看起来像新。
 - **P1** `bsim trace --orphans` 按 **run 目录**匹配 `header.cwd`，而 D90 之后合法 session 的 cwd 是**项目 workspace** → 它只能看见 gate 会拒绝的 legacy session，文档里的清理通路形同虚设。
-- **P1** 真实页面结论不可归属：`dsh-page` 与 `decision-signedin` 共用 `runtime/e2e/dsh-page/` 默认输出名，只有 `report.json` 有 dated 副本，且 `dsh-page` 不校验 report 新鲜度。
+- **已修（round 3）** 真实页面结论不可归属 + 页面证据为红：见下节。
 - 已修：orphans 改为按 workspace 匹配并排除"绑定到别的 run"的 session（+ 新用例）；`TRACE.md` 加 `- generated:`；`runAllGates` 不再让 gate 抛异常穿到报告写入之前（崩溃也要落报告，`+ tests/checks/verify-entry.test.mjs`）；report 加 `finishedAt`/`crashedGates`。
+
+### D6 round 3 —— 真实页面门从红转绿，结论可归属
+
+`probes/e2e/dsh-page.mjs` 在 `dsh` 0.2.1-rc.5 上 **8/8 checks 通过**，产出一张真实宿主的决策简报截图。关键不是"以前也能开页面"，而是阻塞点被正确定位并绕开：
+
+- **根因**：probe 点的是**回放用的 fixture session**，它没有 live agent，`POST /bizsim/session/enter` 返回 `400 no live agent`，所以决策视图只能是空状态；页面自己建的那个 live session 反而绑上了（200），却没人打开它。
+- **修法**：`page-replay` 新增 `--new-session`（点页面自己的 New session，拿到可绑定的 live session），`dsh-page` 不再点 fixture；断言改成 locale 稳定的 `FINAL`（简报里的动作标识，`zh/en` 都不翻译），并修掉"已经直出文档却报 tab not found"的假错误。
+- **归属**：`dsh-page` 与 `decision-signedin` 各自独立输出目录；跑前删 `report.json`、跑后校验 mtime 新鲜度（`fresh` 成为一条 check）；摘要写 `dsh-page-report.json` + `dsh-page-reports/<ISO>.json` 双份。
+- 守卫：`tests/checks/probe-report.test.mjs` 6 例，钉住"两个 wrapper 不共享目录""陈旧报告必须被丢弃""必须走 live session 而不是 fixture""期待值必须是可翻译无关的标识"。
 
 ### D7 B —— 包形态对，发行层有三处 major
 
@@ -108,7 +117,7 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 | 1. 规范 ↔ D98 对账 | **已落地** | change `distribution-engine-range-bounded` 已归档；spec 从"只能有下限"改为"`>=0.2.1-rc.2 <0.3.0` 的受测区间"；新增 `tests/checks/engine-range-authority.test.mjs`（2 例）把规范文本与 manifest 绑死；`docs/spec-trace.md:63` 改指真 proof；卡片已 `已修` 归档 |
 | 2. 覆盖率改源码口径 | **已落地** | `test:coverage` 加 `--test-coverage-include='packages/bizsim-pack/**'`；实测 **96.11/85.14/97.05** PASS；新增 `tests/checks/coverage-scope.test.mjs`（3 例）禁止回退到全量口径；`tests/README.md` 写明"量的是 pack，client 未 instrument，分支是约束边（85.14 vs 85）"；顺带补了 plan gate 的空表负例（`candidate-plan.test.mjs`，plan.mjs:42-44 此前无覆盖） |
 
-评分更新：**D4 → A−**、**D5 → A−**（术语登记册与覆盖率口径都已并轨并有守卫）、**D6/D7 不变**。
+评分更新：**D4 → A−**、**D5 → A−**（术语登记册与覆盖率口径都已并轨并有守卫）、**D6 → A−**（真实页面与归属已修）、**D7 仍 B**。
 
 1. ~~**规范 ↔ D98 对账**~~（已完成，见上）。
 2. ~~**覆盖率地板改成源码口径**~~（已完成，见上；分支余量 0.14pp，是刻意的约束边）。

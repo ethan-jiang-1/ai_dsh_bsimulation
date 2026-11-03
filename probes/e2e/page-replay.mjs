@@ -43,6 +43,7 @@ const overlays = !has('--no-overlays');
 const bindRun = flag('--bind-run', null);
 const bindRecent = has('--bind-recent');
 const skipSessionClick = has('--no-session-click');
+const newSession = has('--new-session');
 const explicitHome = flag('--dsh-home', null);
 const dshHome = explicitHome ? path.resolve(explicitHome) : path.join(ROOT, 'runtime/harness-home');
 const chromeProfile = path.resolve(flag('--chrome-profile', 'runtime/e2e/replay-chrome'));
@@ -279,6 +280,24 @@ try {
     report.sessionClicked = true;
   }
 
+  // A fresh home has no active session, so the right sidebar's BizSim panel
+  // would mount against nothing. Create one through the page's own button: that
+  // is the live session a user works in, and the only one the bind route
+  // accepts (`session-p3a`-style fixtures answer 400 "no live agent").
+  if (newSession) {
+    const created = await evaluate(`(() => {
+      const nodes = [...document.querySelectorAll('button, [role="button"]')];
+      const labels = [...new Set(nodes.map((node) => (node.innerText || node.getAttribute('aria-label') || '').trim()).filter(Boolean))].slice(0, 40);
+      const hit = nodes.find((node) => /^(New session|新建会话|新会话)$/.test((node.innerText || node.getAttribute('aria-label') || '').trim()));
+      if (!hit) return { clicked: false, labels };
+      hit.click();
+      return { clicked: true };
+    })()`);
+    report.newSession = created;
+    if (!created.clicked) throw new Error(`--new-session could not find the button; visible labels: ${JSON.stringify(created.labels)}`);
+    await sleep(2500);
+  }
+
   // A D90 page session is created on the project and binds the run as its
   // working directory. A fixture session cannot carry that live binding, so
   // bind the recent live session(s) through the host route before opening the
@@ -347,7 +366,10 @@ try {
     return { clicked: true };
   })()`);
   report.decisionClicked = Boolean(clicked.clicked) || directHit;
-  if (!clicked.clicked && !directHit) throw new Error(`Decision tab not found; visible labels: ${JSON.stringify(clicked.labels)}`);
+  // A direct document needs no tab click: the Decision view is already open.
+  if (!clicked.clicked && !directHit && !directText) {
+    throw new Error(`Decision tab not found; visible labels: ${JSON.stringify(clicked.labels)}`);
+  }
 
   const deadline = Date.now() + timeoutMs;
   let surface = { kind: 'none', text: '' };
