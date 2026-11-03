@@ -78,7 +78,7 @@ A− 不是“没有 bug”，而是 **fresh agent 到达正确改动不需要�
 - `docs/decisions.md` 是 96+ 行的一张大表，个别行 1,000+ 字符，和“one-line index”承诺不符。
 
 **A− exit criteria**
-- 所有 live carrier 的可变事实（版本、coverage floor、gate 数、requirement 数）要么由 `package.json`/`openspec` 读取生成，要么删除数字改为链接；新增 `tests/contracts/facts.test.mjs` 至少覆盖 3 个高频事实。
+- 所有 live carrier 的可变事实（版本、coverage floor、gate 数、requirement 数）要么由 `package.json`/`openspec` 读取生成，要么删除数字改为链接；新增一个 facts 契约测试，至少覆盖 3 个高频事实。
 - `docs/CONTEXT.md` 单表；重复词只保留一处，另一处链接。
 - 归档守卫扩展到：`REMOVED` 不存在、`RENAMED` 的旧名不存在；`MODIFIED`/`ADDED` 不逐条对账——同一 requirement 会被后来的 change 再改名/删除，逐条会误报，这是记录的 limit。
 - `docs/decisions.md` 新行（D98+）≤300 字符；历史行冻结，不重写。RENAMED 守卫 + CONTEXT 单表 + 事实守卫已落。

@@ -38,6 +38,23 @@ test('docs-links gate catches a broken Markdown link', () => {
   expectError(checkDocsLinks(root), /missing missing\.md/, 'docs-links');
 });
 
+test('docs-links gate catches an inline path that no longer exists', () => {
+  const root = tempRoot();
+  write(root, 'tests/lib/host/host-publish.test.mjs', '// present\n');
+  write(root, 'docs/a.md', 'See `tests/lib/host-publish.test.mjs` for the proof.\n');
+  expectError(checkDocsLinks(root), /inline path tests\/lib\/host-publish\.test\.mjs does not resolve/, 'docs-links');
+
+  write(root, 'docs/b.md', 'See `tests/lib/host/host-publish.test.mjs`.\n');
+  assert.equal(checkDocsLinks(root).errors.some((error) => error.includes('docs/b.md')), false);
+});
+
+test('docs-links gate does not rewrite archive history', () => {
+  const root = tempRoot();
+  write(root, 'openspec/changes/archive/old/tasks.md', '`tests/lib/gone.test.mjs`\n');
+  write(root, '_backlog/_archive/research/old/note.md', '`tests/lib/gone.test.mjs`\n');
+  assert.deepEqual(checkDocsLinks(root).errors, []);
+});
+
 test('host-boundary gate catches a vendor/dsh import', () => {
   const root = tempRoot();
   write(root, 'packages/bizsim-pack/src/bad.mjs', "import x from '../../vendor/dsh/x.js';\n");

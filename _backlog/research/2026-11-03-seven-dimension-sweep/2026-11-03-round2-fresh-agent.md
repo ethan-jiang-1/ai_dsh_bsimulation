@@ -68,7 +68,7 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 - 126 suite / 899 test；16/16 product gate 有真负例；`docs/spec-trace.md` 147 测试行 + 3 行 `human:`，抽 10 行 10/10 文件名与标题对得上。
 - **P1**：`pnpm test:coverage` 把 ~17.6k 行、~100% 的测试代码一起计入，所以 95.8/86.0/96.0 是"命令的数"。同一批测试只算非测试源码是 92.0/**82.1**/95.2——分支会跌破 85；只算 pack 是 96.1/85.3/97.1（余量 0.3pp）。`src/client/client.js` 从不进 instrument（以文本加载）。
 - 已修：`tests/README.md` 写明口径与三个数，禁止把配置数当源码覆盖率引用。
-- gap：无 source-scoped floor；无 suite-discovery 守卫（新增 `tests/e2e/x.test.mjs` 会静默不跑）。
+- gap：无 source-scoped floor；无 suite-discovery 守卫（新增一个不在 glob 里的测试目录会静默不跑）。
 
 ### D6 B+ —— 现场有，可复现性没有
 
@@ -149,3 +149,13 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 | D7 skill root 静默落空 | **已修** | `bsim doctor` 新增 `skill-root`；`tests/cli/setup.test.mjs` 16 pass（删掉 fake pack 的 skills → `FAIL skill-root`） |
 
 回归：`pnpm verify` 15 gates PASS、`pnpm test` 916/916、`pnpm openspec:check` PASS。
+
+## Round 4（同日续）
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 文档内联路径腐化 | **有 detector 了** | `docs-links` 新增"反引号里的仓库路径必须解析"（根目录 / 本文档目录 / pack 根三选一），archive 目录豁免历史。首跑抓出 2 处真死链并修好：`65-release` 的 `tests/lib/*host-publish.test.mjs`（旧写法）→ `tests/lib/host/…`；`tests/fixtures/brief/README.md` 的 `tests/lib/*artifact-gates.test.mjs`（旧写法）→ `tests/lib/gates/…` |
+| D2 suite 发现 | **有 detector 了** | `tests/checks/suite-discovery.test.mjs`：`tests/**` 里任何不被五个 glob 命中的 `.test.mjs` 都会红（"写了测试但 CI 从不跑"） |
+| 覆盖 | +3 负例 | `repo-gates` 24 pass（内联路径死链、archive 豁免）、`suite-discovery` 2 pass |
+
+回归：`pnpm verify` 15 gates PASS、`pnpm test` 921/921、`pnpm openspec:check` PASS。

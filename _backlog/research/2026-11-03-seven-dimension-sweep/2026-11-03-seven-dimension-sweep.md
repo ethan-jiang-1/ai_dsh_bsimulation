@@ -107,7 +107,7 @@ intent: 第七维大扫除：以 fresh agent 视角评估七项，记录证据�
 - **P1（已修）** `pnpm test:coverage` 红：vendor `plugin-market-index/src/index.ts` 通过 `tests/checks/market-index.test.mjs` 的子进程继承 `NODE_V8_COVERAGE`，以 41.5% branch 进入总账，把 85.06 拖到 83.91。已在子进程清 `NODE_V8_COVERAGE`；又补了 pack/manual/research/frame/trace/start/compat 的 error-path 测试，875 tests、85.01 branch。
 - **P1** 文档 floor 75 vs 实际 85；已修，并改为“见 package.json”，避免再写死。
 - **P2（已修）** 6 个 contract 测试用 `path.resolve('packages/...')`，从 `/tmp` 跑会 ENOENT，与 `tests/README` “works from any cwd” 相反。已改 `at(...)`，`portable-paths` 增加禁令。
-- **P2（已修）** 测试地图有三洞：`tests/README` 漏 `installation/`；`tests/lib/README` 把 `comparison-round` 放进 `state/`（实际在 `gates/`）；`src/client/README` 把 `tests/lib/cockpit.test.mjs` 写成平铺（实际在 `cockpit/`）。已补 group/目录/inline 路径守卫。
+- **P2（已修）** 测试地图有三洞：`tests/README` 漏 `installation/`；`tests/lib/README` 把 `comparison-round` 放进 `state/`（实际在 `gates/`）；`src/client/README` 把 cockpit 测试写成平铺（实际在 `tests/lib/cockpit/`）。已补 group/目录/inline 路径守卫。
 - **P2** `locale-default.test.mjs` 只有两个 `doesNotMatch`，删掉 `client.js` 也能过；`cockpit-documents` 用 key-echo 的 `t`，不渲染真实 zh 字典。真实字典渲染此前无人守（本轮 DOM gate 补上）。
 - **P3** `market-index.test.mjs` 有 `assert.equal(x !== undefined, true)` 的存在性断言；`cockpit-client` pin 源码字面量（MAX_CASE_PATHS、fetch list），是 invariant 不是 behavior。
 - **P3** `tests/lib/` 55 个 suite、7 组；`tests/checks/openspec-flow.test.mjs` 749 行是最大测试文件。

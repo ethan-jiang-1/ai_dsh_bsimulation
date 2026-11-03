@@ -58,6 +58,12 @@ gitignored); `pnpm verify` writes `runtime/reports/verify/<ISO>.json`.
 Every file resolves fixtures from `tests/helpers/paths.mjs`, never from
 `process.cwd()`. A new suite must keep that property.
 
+A new suite must also live under one of the five directories the `test` script
+names (`installation/`, `lib/<group>/`, `contracts/`, `checks/`, `cli/`).
+`tests/checks/suite-discovery.test.mjs` walks `tests/**` and fails when a
+`.test.mjs` file exists that no glob reaches — otherwise a test can be written,
+reviewed, and never run.
+
 **What the floor measures, and what it does not.** `pnpm test:coverage` scopes
 instrumentation to `packages/bizsim-pack/**` — the shipped product — so the
 printed number is product coverage, not a pool that includes the ~17.6k lines of

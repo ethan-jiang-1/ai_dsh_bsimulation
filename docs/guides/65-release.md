@@ -65,7 +65,7 @@ proves the code path, not model behavior; label it as such.
 
 | Behavior | Simulation | What it does not prove |
 |---|---|---|
-| Host `present` → `logs/present.jsonl` → `publish` | `tests/lib/host-publish.test.mjs` (real host `apply`, fake event bus) | a real model turn chose to call `present` |
+| Host `present` → `logs/present.jsonl` → `publish` | `tests/lib/host/host-publish.test.mjs` (real host `apply`, fake event bus) | a real model turn chose to call `present` |
 | previous release → current run | `pnpm run release:upgrade-smoke -- --ref <previous-release-ref>` (real historical pack) | a user's live deployment/upgrade |
 | Linux | `.github/workflows/release-canary.yml` (`ubuntu-latest`: `pnpm verify` + `pnpm test`) | not run on this macOS host; CI is the evidence |
 | Windows paths | optional `release:windows-canary` + non-blocking CI job | anything on Windows; not a release blocker |

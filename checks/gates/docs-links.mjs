@@ -33,6 +33,10 @@ export function checkDocsLinks(root) {
   }
   for (const file of files) {
     if (!file.endsWith('.md')) continue;
+    // Archive is history: an old change's test paths were true when it landed,
+    // and the archive is not rewritten. Only live carriers are held to now.
+    const rel = path.relative(root, file);
+    if (rel.startsWith('openspec/changes/archive/') || rel.startsWith('_backlog/_archive/')) continue;
     const text = fs.readFileSync(file, 'utf8');
     const re = /\]\(([^)]+)\)/g;
     let match;
@@ -48,6 +52,25 @@ export function checkDocsLinks(root) {
       }
       if (fragment && resolved.endsWith('.md') && !headingsOf(resolved).has(fragment)) {
         errors.push(`${path.relative(root, file)} -> ${rawTarget || path.basename(file)}#${fragment}: no heading anchor`);
+      }
+    }
+    // Inline code paths are how the docs point at a test or a module far more
+    // often than a markdown link. A stale one reads as "that file is gone" to a
+    // fresh agent, so resolve the same way a reader would: repo root, the
+    // document's own directory, or the pack root for pack-relative paths.
+    // Only repo-owned roots: a run bundle's own paths (`basis/BASIS.md`, ...) live
+    // inside a user's workspace and must not be resolved against this tree.
+    const code = /`((?:tests|checks|docs|probes|packages|dev|_backlog|openspec|snapshots|scripts|src|vendor)\/[A-Za-z0-9_./-]+\.[a-z]{2,5})`/g;
+    while ((match = code.exec(text))) {
+      const token = match[1];
+      if (token.includes('<') || token.includes('*')) continue;
+      const candidates = [
+        path.join(root, token),
+        path.resolve(path.dirname(file), token),
+        path.join(root, 'packages/bizsim-pack', token),
+      ];
+      if (!candidates.some((candidate) => exists(candidate))) {
+        errors.push(`${path.relative(root, file)} -> inline path ${token} does not resolve`);
       }
     }
   }
