@@ -1,0 +1,120 @@
+---
+topic: seven-dimension-sweep
+intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑七维、给分、列 gap 与本轮已落地项。
+---
+
+# 第二轮 fresh-agent 复核（2026-11-03）
+
+- date: 2026-11-03 (Asia/Shanghai)
+- kind: **review snapshot**，不是权威；引用前先复跑
+- baseline: `6731bfe`（上一轮收口）→ 中途被另一写入方提交 `d79c2ff`
+- method: 四个独立 read-only 子代理（DSH 约定 / 测试资产 / 反馈通路 / 腐化扫描）+ 本机实跑
+
+## 我实际跑了什么
+
+| 检查 | 结果 |
+|---|---|
+| `pnpm verify` | PASS，15 gates（改动前后各一次） |
+| `pnpm test` | PASS，899/899，114s；改动后见下 |
+| `pnpm test:coverage` | PASS 95.78/85.96/96.02（**口径问题见 D5**） |
+| `pnpm openspec:check` | PASS |
+| `node probes/e2e/dom-replay.mjs` | PASS：248 个真实 zh 字典键、900×1800 全页截图、无泄漏键 |
+| `node probes/e2e/dsh-page.mjs --dsh-bin $(command -v dsh)` | **FAIL**，但已越过 onboarding：真实页面、真实面板；停在 empty state（`400 session-p3a has no live agent`） |
+| `node checks/release/upgrade-smoke.mjs` | `6731bfe` 上 **红**（`bsim init <dir>` 旧签名）；`d79c2ff` 后 **PASS** |
+| `git status` 观察 | 08:39 与 08:47 各出现一次非本会话写入，后者被提交为 `d79c2ff` |
+
+## 七维评分（A/B 制）
+
+| # | 维度 | 上轮自评 | 本轮复核 | 一句话 |
+|---|---|---|---|---|
+| 1 | 文档/代码结构与渐进披露 | A− | **A−** | 入口链、`Read when`、question→doc 地图、doc 预算门都在；两处路由指向答非所问的页。 |
+| 2 | 代码与测试分层 | A− | **A−** | 0 环、client 14 parts 生成 + freshness 测试；测试侧重复样板与层次错位仍在。 |
+| 3 | 文档-执行-验收结构 | A− | **A−** | 验收面/证据等级进了模板与 gate；验收陈述与 README 曾互相矛盾（已修）。 |
+| 4 | 上下文腐化/偏移 | A− | **B+** | 规范层仍有一处与决策反向；术语登记册双家。 |
+| 5 | 测试资产/覆盖/类型 | A− | **B+** | 16/16 gate 有负例；但覆盖率地板量的是测试代码本身。 |
+| 6 | 反馈通路 | A− | **B+** | 页面/门禁有现场；session log 不可复现、真实页面结论不可归属。 |
+| 7 | DSH 插件/发行约定 | B+ | **B** | 包形态真 DSH；发行层有 3 个 major 生命周期缺陷。 |
+
+评分口径不变：**fresh agent 到达正确改动的成本**。A− = 按入口链走即可；B = 能走通，但入口处要先排掉一个错误权威或补一层证据。
+
+## 各维证据与 gap
+
+### D1 A− —— 结构成立，两处路由答非所问
+
+- `AGENTS.md:24`「you are running the product」→ `packages/bizsim-pack/scaffold/AGENTS.md`，那是 **case 内手册**（"You are in one case"），全文 0 次 `dsh --profile`；怎么跑在 `README.md:40-65` 与 `66-standalone.md`。
+- `AGENTS.md:21` 承诺 `openspec/AGENTS.md` 讲 "artifact owners"，该文件 0 次 `owner`/`artifact`。
+- 已修：`checks/README.md` gate 名单漏 `terms`；`probes/README.md` 把 10 个 e2e 脚本写成 2 个；`tests/helpers/README.md` 写 43 个 lib suite（实际 55）。
+
+### D2 A− —— 代码分层好，测试样板重
+
+- `src/client/client.js` 由 14 parts 生成，`client-parts` 断行级一致，顺序与前置 map 都被 pin。
+- gap：6 份相同 `write()`、11 份 `tempRoot()`、5 份遮蔽 `freshRun()`；19/55 个 `tests/lib` suite 实际 spawn CLI（`human-control` 30 次/10 test）；71/126 suite 没有 per-file map。
+- gap：`checks/gates/openspec.mjs` 790 行 + `tests/checks/openspec-flow.test.mjs` 789 行仍是最大平铺文件。
+
+### D3 A− —— 验收进流程，陈述要对账
+
+- `openspec/schemas/bizsim/templates/tasks.md` 的 `验收面`/`证据等级` 由 `checks/gates/openspec.mjs:399-408` 校验。
+- 已修：`README.md:37` 说"page/real-session probe 不可用、不主张页面证据"，与 `docs/evaluation.md:9` 的 L1 `green (controlled)`、`snapshots/visual/e2e-turn.png` 三方矛盾；改为与实测一致（真实页面可达，停在 empty state；L4 未收集）。
+
+### D4 B+ —— 腐化集中在权威层
+
+- **P1 规范与决策反向**：`openspec/specs/distribution/spec.md:148-155,162-172` 要求 `engines.dsh` **只能有下限**、并要求 gate **拒绝上限**；而 `checks/gates/pack.mjs:28`、`tests/checks/tag-manifest.test.mjs:35`、manifest、D98 全是"带上限"。按 `00-index` 的 precedence，照规范做的 agent 会把 verify 改红。`docs/spec-trace.md:63` 的 proof cell 还指向一个与引擎范围无关的测试。
+- **P1 术语双家**：`docs/CONTEXT.md:88-93` 自称唯一登记处；`checks/terms.mjs:13-33` 拦 19 个词，登记册只有 13 个，其中 4 个全仓 0 次出现。
+- 已修：`_dist/安装手册.md:32` + 生成器 `export-dist.mjs:106` 的"（只有下限，没有上限）"自相矛盾；手册与生成器的"DSH 没有命令级回滚"（vendor 在兼容性拒绝时会恢复 manifest/lockfile）；`65-release.md:195` 的 `0.3.0` 示例；client 注释"three sidebar tabs"（实际四个）。
+- 观察（非腐化，是过期）：上一轮把 `dsh-page` 的阻塞点写成 "host onboarding"，本轮实测已越过 onboarding，停在 empty state。回看旧结论要以新证据为准。
+
+### D5 B+ —— 覆盖率地板是自指的
+
+- 126 suite / 899 test；16/16 product gate 有真负例；`docs/spec-trace.md` 147 测试行 + 3 行 `human:`，抽 10 行 10/10 文件名与标题对得上。
+- **P1**：`pnpm test:coverage` 把 ~17.6k 行、~100% 的测试代码一起计入，所以 95.8/86.0/96.0 是"命令的数"。同一批测试只算非测试源码是 92.0/**82.1**/95.2——分支会跌破 85；只算 pack 是 96.1/85.3/97.1（余量 0.3pp）。`src/client/client.js` 从不进 instrument（以文本加载）。
+- 已修：`tests/README.md` 写明口径与三个数，禁止把配置数当源码覆盖率引用。
+- gap：无 source-scoped floor；无 suite-discovery 守卫（新增 `tests/e2e/x.test.mjs` 会静默不跑）。
+
+### D6 B+ —— 现场有，可复现性没有
+
+- 成立：`pnpm verify` 写 `runtime/reports/verify/<ISO>.json`；`pnpm test` 写 JUnit；`dom-replay` 用真实字典渲染真实 zh 页并截图；`page-replay` 失败留 `<out>.failed.png` + 带 argv/chrome/ports 的 report；`bsim check` FAIL 追加 `logs/checks.md`。
+- **P1** 8/8 个已链接 session 的 run，`bsim trace` 都解析不到 log（dev home 被清理过一次），派生 `TRACE.md` 反而成了唯一残留，且没有生成时间 → 旧投影看起来像新。
+- **P1** `bsim trace --orphans` 按 **run 目录**匹配 `header.cwd`，而 D90 之后合法 session 的 cwd 是**项目 workspace** → 它只能看见 gate 会拒绝的 legacy session，文档里的清理通路形同虚设。
+- **P1** 真实页面结论不可归属：`dsh-page` 与 `decision-signedin` 共用 `runtime/e2e/dsh-page/` 默认输出名，只有 `report.json` 有 dated 副本，且 `dsh-page` 不校验 report 新鲜度。
+- 已修：orphans 改为按 workspace 匹配并排除"绑定到别的 run"的 session（+ 新用例）；`TRACE.md` 加 `- generated:`；`runAllGates` 不再让 gate 抛异常穿到报告写入之前（崩溃也要落报告，`+ tests/checks/verify-entry.test.mjs`）；report 加 `finishedAt`/`crashedGates`。
+
+### D7 B —— 包形态对，发行层有三处 major
+
+- 成立：`dsh.bundle.patch`、preset 作为 patch row、`bundledSkillDir`、`exports["./client"]` + `dsh.client`、icon + `locale/*.json` meta、`engines.dsh` 上下限——都在 vendor 真实代码里有对应 reader；`dsh plugin remove` 后 case 仍在。
+- **major** 文档说 tarball 安装"写依赖前就拒绝"，实际 vendor 对 registry/path 才 preflight，tarball 是**装完再回滚**。
+- **major** `dsh plugin add` 先于建 profile 时，host 用 `dsh-base` 初始化该 profile → 没有 Web 面；`bsim doctor` 从不检查 web provider。
+- **major** `--from-default-profile` 会**替换**已存在的 profile 目录，而 `setup` 只在 `package.json` 存在时拦。
+- 其他：与官方 `agent-team-profile` 重复插 `agent-team`/`tool-agent-team` 行并自定"二选一"规则；`$DSH_HOME/bizsim/setup.json` 是私有命名空间；`uninstall --legacy-rows` 会写用户 patch；未发布；preset `config.id` 仍用全局名 `lead`。
+
+## 本轮已落地（都已跑过）
+
+| 修复 | 文件 | 证据 |
+|---|---|---|
+| orphans 按 workspace 匹配、排除别的 run | `src/lib/trace.mjs` | `trace-run.test.mjs` 新增 1 例；21/21 |
+| `TRACE.md` 记录生成时间 | `src/lib/trace.mjs` | trace 测试 21/21 |
+| gate 崩溃也落报告，带 `finishedAt`/`crashedGates`/`durationMs` | `checks/gates/index.mjs`、`checks/verify/verify.mjs` | 新增 `tests/checks/verify-entry.test.mjs` 3 例 |
+| 安装手册引擎范围自相矛盾 | `_dist/安装手册.md`、`checks/release/export-dist.mjs` | `pnpm verify`（release/terms/docs-links） |
+| 手册"没有命令级回滚"改为"成功后无回滚 + 被拒不回滚由 DSH 负责" | 同上 | `manual-shape` 4 断言仍绿 |
+| README 的页面证据陈述与 evaluation/实测对齐 | `README.md` | `pnpm verify` |
+| 覆盖率口径写清（命令数 vs 源码数） | `tests/README.md` | `pnpm verify`（process gate 预算） |
+| gate 名单、e2e 清单、lib suite 数、release tag 示例、client 注释 | `checks/README.md`、`probes/README.md`、`tests/helpers/README.md`、`65-release.md`、`client/parts/60-registration.js` | `client-parts` 24/24；`pnpm verify` |
+
+## 仍然开放（按性价比排序）
+
+1. **规范 ↔ D98 对账**（D4 P1）。specs 只能由 archive 写 → 需一张 bug 卡 + 一个 change（delta 把 requirement 与 3 个 scenario 改成 bounded），并加一个"规范文本 ↔ manifest 引擎范围"的耦合测试，否则同样的漂移会再来一次。
+2. **覆盖率地板改成源码口径**（D5 P1）。`--test-coverage-include` 收到 `src+scripts+checks` 后是先红再补测试，还是把 floor 下调并用注释写清代价——这是一个需要拍板的取舍。
+3. **真实页面结论可归属 + 可复现**（D6 P1）。每个 probe 独立输出目录、`dsh-page` 校验 report 新鲜度、让 fixture session 能被 bind（或改用页面自建的 live session 做 Decision 视图）。
+4. **session log 的耐久策略**（D6 P1）。现在只有指针；home 一清，执行证据就没了。要不要在 close 时把"症状摘要"固化进 run（而不是复制日志）需要决策。
+5. **D7 三处 major**：doctor 断言 web provider + start 拒绝非 web profile；`setup` 对已存在 profile 目录一律拒绝 `--from-default-profile`；`agent-team` 行改为依赖官方 bundle 或按 `startedBundles` 守卫。
+6. **术语登记册并轨**（D4 P1）：把 gate 的 19 个词补进 `CONTEXT.md`，或删掉 4 个全仓 0 引用的幽灵词。
+7. **测试样板收敛**（D2）：一份 `write()`、一份 `tempRoot()`、一份 `freshRun()`；把 spawn CLI 的 suite 移到 `tests/cli/`。
+8. **AGENTS.md 两处路由**（D1）：`openspec/AGENTS.md` 补 artifact owner 段；"running the product" 改指 `README#install` / `66-standalone`。
+
+## 操作风险（非仓库内容）
+
+审计期间观察到**同一 workspace 有第二个写入方**：08:39 staged `checks/release/upgrade-smoke.mjs`，08:47 提交 `d79c2ff`。本轮据此把改动限制在互不重叠的小文件，并在提交前重跑 verify/test。任何"我刚改的文件怎么变了"都应先怀疑并发写入，而不是自己的记忆。
+
+## See also
+
+- 上一轮正文：[2026-11-03-seven-dimension-sweep.md](2026-11-03-seven-dimension-sweep.md)
+- 上一轮计划：[a-minus-plan.md](a-minus-plan.md)

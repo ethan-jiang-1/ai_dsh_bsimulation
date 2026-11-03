@@ -192,7 +192,8 @@ offline channel after publication; the registry becomes the main path.
 
 ## Tag rules
 
-- **Exact string.** `0.3.0` is correct; `v0.3.0` fails the release gate.
+- **Exact string.** `0.4.0` is correct; `v0.4.0` fails the release gate (the tag
+  is always the current `packages/bizsim-pack/package.json` version, no `v`).
 - **Annotated.** A lightweight tag warns.
 - **Immutable.** Never move or delete a pushed tag; cut a new patch.
 - **One commit.** The tag points at the commit whose two `package.json` files

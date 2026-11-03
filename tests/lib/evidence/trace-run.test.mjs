@@ -36,11 +36,12 @@ test('traceRun projects symptoms from a real session log', () => {
   assert.match(facts.summary.lastError, /basis\.json/);
 });
 
-function writeSession(home, sessionId, cwd) {
+function writeSession(home, sessionId, cwd, workingDirectory = null) {
   const dir = path.join(home, 'sessions', '--group--', sessionId);
   fs.mkdirSync(dir, { recursive: true });
   const events = [
     { type: 'session', id: sessionId, agentPreset: 'lead', cwd },
+    ...(workingDirectory ? [{ type: 'working-directory/change', data: { cwd: workingDirectory } }] : []),
     { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'ok' }] } } },
     { type: 'turn/end' },
   ];
@@ -59,4 +60,23 @@ test('findWorkspaceSessions separates linked from sibling sessions by log cwd', 
   assert.deepEqual(sessions.map((session) => session.id).sort(), ['session-linked-0001', 'session-sibling-0002']);
   const orphanIds = sessions.filter((session) => session.id !== 'session-linked-0001').map((session) => session.id);
   assert.deepEqual(orphanIds, ['session-sibling-0002']);
+});
+
+test('findWorkspaceSessions sees modern project-workspace sessions and skips another run', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  const workspace = path.dirname(path.dirname(runDir));
+  const otherRun = path.join(path.dirname(runDir), 'case-other');
+  withHome(undefined, () => attachSession(runDir, 'session-modern-0001'));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-orphans-modern-'));
+  writeSession(home, 'session-modern-0001', workspace, runDir);
+  writeSession(home, 'session-unbound-0002', workspace);
+  writeSession(home, 'session-other-run-0003', workspace, otherRun);
+  writeSession(home, 'session-outside-0004', fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-outside-')));
+
+  const sessions = withHome(home, () => findWorkspaceSessions(runDir));
+  assert.deepEqual(
+    sessions.map((session) => session.id).sort(),
+    ['session-modern-0001', 'session-unbound-0002'],
+    'a D90 session has cwd = project workspace; another run\'s session must not appear',
+  );
 });

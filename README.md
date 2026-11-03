@@ -34,8 +34,9 @@ workspace while the run keeps its own instructions and artifacts.
 > the terminology ledger, the per-fact data card and the host-only lifecycle are
 > in place. The pack installs through the in-app Plugins page or `dsh plugin`;
 > the data CLI runs from the installed pack and is not a `bin` or a launch entry.
-> npm publication is still pending. The page/real-session probe is not available
-> here; no page or human evidence is claimed.
+> npm publication is still pending. The keyless real-page probe reaches the
+> installed host but stops at the empty Decision surface; the model-driven turn is
+> a controlled observation, and no human (L4) evidence is claimed.
 
 ## Install (DSH Plugins page or `dsh plugin`)
 

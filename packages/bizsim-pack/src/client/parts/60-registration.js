@@ -1,4 +1,4 @@
-    // --- Slot registration: three sidebar tabs, brand, one Decision view ---
+    // --- Slot registration: four sidebar tabs (Cockpit, Cases, Process, one Decision view), brand ---
     function apply(ctx) {
       var t = ctx.locale.bind(NS);
       var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);

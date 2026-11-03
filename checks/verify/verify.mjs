@@ -18,11 +18,14 @@ for (const gate of result.results) {
 const reports = path.join(root, 'runtime/reports/verify');
 fs.mkdirSync(reports, { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+const crashed = result.results.filter((gate) => gate.crashed).map((gate) => gate.name);
 const report = {
   ok: result.ok,
   command: 'pnpm verify',
   argv: process.argv.slice(2),
   startedAt: stamp,
+  finishedAt: new Date().toISOString(),
+  crashedGates: crashed,
   errors: result.errors,
   warnings: result.warnings,
   gates: result.results,
@@ -35,6 +38,6 @@ if (result.ok) {
   process.stdout.write(`\nverify: PASS (${result.results.length} gates); report ${path.relative(root, reportFile)}\n`);
   process.exitCode = 0;
 } else {
-  process.stdout.write(`\nverify: FAIL (${result.errors.length} errors); report ${path.relative(root, reportFile)}\n`);
+  process.stdout.write(`\nverify: FAIL (${result.errors.length} errors${crashed.length ? `; crashed gates: ${crashed.join(', ')}` : ''}); report ${path.relative(root, reportFile)}\n`);
   process.exitCode = 1;
 }

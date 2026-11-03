@@ -3,7 +3,7 @@
 | Dir | Role |
 |---|---|
 | `verify/` | aggregate L0 entry (`pnpm verify`) |
-| `gates/` | root, vendor, pack, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, docs-links, release, openspec |
+| `gates/` | root, terms, vendor, pack, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, docs-links, release, openspec (15 gates with `pack-artifact` and `pack-install`) |
 | `release/` | pack artifact/install gates (`pack-artifact`, `pack-install`) plus release smoke, tag, upgrade, and canary scripts |
 | [`audit/`](audit/README.md) | run-bundle audit (`runs.mjs`), backlog report (`backlog.mjs`), archived-change closeout (`archive.mjs`) |
 | `backlog/` | `pnpm backlog:new` scaffold, `pnpm backlog:move` state transitions, frontmatter/card model, templates |

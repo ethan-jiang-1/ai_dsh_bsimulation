@@ -38,8 +38,8 @@ export {
   releaseViolations,
 };
 
-export function runAllGates(root = repoRoot()) {
-  const gates = [
+export function runAllGates(root = repoRoot(), gateList = null) {
+  const gates = gateList ?? [
     ['root', checkRoot],
     ['terms', checkTerms],
     ['vendor', checkVendor],
@@ -56,7 +56,25 @@ export function runAllGates(root = repoRoot()) {
     ['release', checkRelease],
     ['openspec', checkOpenSpec],
   ];
-  const results = gates.map(([name, fn]) => ({ name, ...fn(root) }));
+  const results = gates.map(([name, fn]) => {
+    // A gate that throws must still be a reportable result. Otherwise the
+    // process dies before the report is written and the only evidence left is
+    // terminal scrollback the next run overwrites.
+    const started = Date.now();
+    try {
+      return { name, ...fn(root), durationMs: Date.now() - started };
+    } catch (error) {
+      return {
+        name,
+        ok: false,
+        errors: [`gate crashed: ${error?.message ?? String(error)}`],
+        warnings: [],
+        crashed: true,
+        stack: error?.stack ?? null,
+        durationMs: Date.now() - started,
+      };
+    }
+  });
   const errors = results.flatMap((result) => result.errors.map((error) => `${result.name}: ${error}`));
   const warnings = results.flatMap((result) => (result.warnings ?? []).map((warning) => `${result.name}: ${warning}`));
   return { ok: errors.length === 0, results, errors, warnings };

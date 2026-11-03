@@ -58,6 +58,14 @@ gitignored); `pnpm verify` writes `runtime/reports/verify/<ISO>.json`.
 Every file resolves fixtures from `tests/helpers/paths.mjs`, never from
 `process.cwd()`. A new suite must keep that property.
 
+**What the floor measures.** `pnpm test:coverage` instruments every file the run
+loads, including the test corpus (~17.6k lines at ~100%), so its printed
+95.8/86.0/96.0 is *suite-inclusive*. On 2026-11-03 the same tests restricted to
+non-test source read 92.0/**82.1**/95.2 (branch would miss the 85 floor) and the
+pack alone read 96.1/85.3/97.1. Cite the configured number as "the command's
+number", not as source coverage; `src/client/client.js` is never instrumented
+(it is loaded as text). A source-scoped floor is an open gap, not a solved one.
+
 The per-group map for `lib/`: [tests/lib/README.md](lib/README.md).
 
 Which test proves which requirement: [docs/spec-trace.md](../docs/spec-trace.md)

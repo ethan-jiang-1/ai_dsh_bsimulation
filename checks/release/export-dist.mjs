@@ -196,7 +196,8 @@ dsh plugin --profile ${facts.profile} add /path/to/${facts.tarball}
 ${facts.cli} doctor --profile ${facts.profile} --workspace ~/projects/acme
 \`\`\`
 
-bundle 成员变化要重启 profile；**DSH 没有命令级回滚**，回退 = 重装旧版本。
+bundle 成员变化要重启 profile；安装成功后**没有命令级回滚**，回退 = 重装旧版本
+（被兼容性检查拒绝的那次安装由 DSH 自己恢复 manifest 与 lockfile）。
 升级前保留旧 tarball 与 run 备份。
 
 ## 九、卸载与数据

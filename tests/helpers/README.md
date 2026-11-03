@@ -1,6 +1,6 @@
 # tests/helpers — fixtures and runners
 
-`run.mjs` is the stable, flat API used by 43 lib suites. It only re-exports the
+`run.mjs` is the stable, flat API used by the `tests/lib` suites (55 files). It only re-exports the
 artifact builders; the implementation lives in `bundle/` so each seam can be
 read independently.
 
