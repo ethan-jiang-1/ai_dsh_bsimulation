@@ -30,8 +30,8 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 | 1 | 文档/代码结构与渐进披露 | A− | **A−** | 入口链、`Read when`、question→doc 地图、doc 预算门都在；两处路由指向答非所问的页。 |
 | 2 | 代码与测试分层 | A− | **A−** | 0 环、client 14 parts 生成 + freshness 测试；测试侧重复样板与层次错位仍在。 |
 | 3 | 文档-执行-验收结构 | A− | **A−** | 验收面/证据等级进了模板与 gate；验收陈述与 README 曾互相矛盾（已修）。 |
-| 4 | 上下文腐化/偏移 | A− | **B+** | 规范层仍有一处与决策反向；术语登记册双家。 |
-| 5 | 测试资产/覆盖/类型 | A− | **B+** | 16/16 gate 有负例；但覆盖率地板量的是测试代码本身。 |
+| 4 | 上下文腐化/偏移 | A− | **B+ → A−** | 规范反向与术语双家都已修；两处路由仍答非所问（见 D1）。 |
+| 5 | 测试资产/覆盖/类型 | A− | **B+ → A−** | 覆盖率地板已改为只量 pack（96.11/85.14/97.05）并有守卫；client 仍未 instrument。 |
 | 6 | 反馈通路 | A− | **B+** | 页面/门禁有现场；session log 不可复现、真实页面结论不可归属。 |
 | 7 | DSH 插件/发行约定 | B+ | **B** | 包形态真 DSH；发行层有 3 个 major 生命周期缺陷。 |
 
@@ -108,7 +108,7 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 | 1. 规范 ↔ D98 对账 | **已落地** | change `distribution-engine-range-bounded` 已归档；spec 从"只能有下限"改为"`>=0.2.1-rc.2 <0.3.0` 的受测区间"；新增 `tests/checks/engine-range-authority.test.mjs`（2 例）把规范文本与 manifest 绑死；`docs/spec-trace.md:63` 改指真 proof；卡片已 `已修` 归档 |
 | 2. 覆盖率改源码口径 | **已落地** | `test:coverage` 加 `--test-coverage-include='packages/bizsim-pack/**'`；实测 **96.11/85.14/97.05** PASS；新增 `tests/checks/coverage-scope.test.mjs`（3 例）禁止回退到全量口径；`tests/README.md` 写明"量的是 pack，client 未 instrument，分支是约束边（85.14 vs 85）"；顺带补了 plan gate 的空表负例（`candidate-plan.test.mjs`，plan.mjs:42-44 此前无覆盖） |
 
-评分更新：**D4 仍 B+**（术语登记册双家未修）、**D5 → A−**（覆盖率现在诚实且有守卫）、**D6/D7 不变**。
+评分更新：**D4 → A−**、**D5 → A−**（术语登记册与覆盖率口径都已并轨并有守卫）、**D6/D7 不变**。
 
 1. ~~**规范 ↔ D98 对账**~~（已完成，见上）。
 2. ~~**覆盖率地板改成源码口径**~~（已完成，见上；分支余量 0.14pp，是刻意的约束边）。
