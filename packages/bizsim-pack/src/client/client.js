@@ -1964,7 +1964,6 @@ window.__ModuleLoader__.load({
         renderGroup('active', tr(t, 'cases.active'), groups.active),
         renderGroup('closed', tr(t, 'cases.closed'), groups.closed)));
     }
-
     function openCase(ctx, workspaceId, runPath) {
       var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
       if (!sessions || typeof sessions.create !== 'function') {
@@ -2076,7 +2075,6 @@ window.__ModuleLoader__.load({
         });
       });
     }
-
     function ProcessTab(props) {
       var t = props.t;
       var cwd = props.useSessions

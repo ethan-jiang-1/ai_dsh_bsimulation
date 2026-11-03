@@ -368,3 +368,4 @@
         renderGroup('needsYou', tr(t, 'cases.needsYou'), groups.needsYou),
         renderGroup('active', tr(t, 'cases.active'), groups.active),
         renderGroup('closed', tr(t, 'cases.closed'), groups.closed)));
+    }

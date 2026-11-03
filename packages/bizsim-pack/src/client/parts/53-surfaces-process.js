@@ -1,5 +1,3 @@
-    }
-
     function ProcessTab(props) {
       var t = props.t;
       var cwd = props.useSessions

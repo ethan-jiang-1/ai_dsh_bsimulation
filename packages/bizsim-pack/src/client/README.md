@@ -1,18 +1,22 @@
 # src/client — cockpit
 
-`client.js` is the pack's generated browser bundle; its source is
-`parts/*.js` (one concern per part, `pnpm build:client`). It registers three
-right-sidebar page tabs: `BizSim Cockpit` fetches `/bizsim/projection?run=<session
-cwd>` and links to `/bizsim/final`; the `案件`/`Cases` page lists the registered
-DSH run workspaces, posts their bounded paths to `/bizsim/cases`, and opens one
-through `sessions.create` + `uiWorkspace.openSession`; the `过程`/`Process` page
-reads the bounded process projection. Every title comes from the
-`bizsim` dictionary (`tab.title`, `tab.guide`, `cases.title`); no tab label is a
-literal.
+`client.js` is the pack's generated browser bundle; its source is `parts/*.js` (one
+concern per part, `pnpm build:client`). It registers four right-sidebar entries: three
+page tabs and one conversation view: `BizSim Cockpit` fetches
+`/bizsim/projection?run=<session cwd>` and links to `/bizsim/final`; the `案件`/`Cases`
+page lists the registered project workspaces, posts their bounded paths to
+`/bizsim/cases`, and opens one through `sessions.create` + `uiWorkspace.openSession`;
+the `过程`/`Process` page reads the bounded process projection; the `Decision` entry is
+the `conversation.view` that renders the case document in the reading column. Every
+title comes from the `bizsim` dictionary (`tab.title`, `tab.guide`, `cases.title`); no
+tab label is a literal.
 
 The bundle is a `window.__ModuleLoader__.load` wrapper (the format DSH client
 modules expect), uses `react.createElement` only, and is generated from
-`parts/*.js`. Read one part; the top comment carries the section map
+`parts/*.js`. Read one part; every part but the factory wrapper (`00-head.js` opens it,
+`60-registration.js` closes it) is brace-balanced on its own, and
+`tests/contracts/client-parts.test.mjs` fails if a function body is split
+across two files. The top comment carries the section map
 (dictionaries → primitives/shell → host bridge → pure helpers → surface
 renderers → registration). The
 host half is `src/cockpit/projection.mjs` + `src/cockpit/routes.mjs`; the

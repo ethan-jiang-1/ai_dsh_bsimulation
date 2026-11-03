@@ -1,5 +1,3 @@
-    }
-
     function openCase(ctx, workspaceId, runPath) {
       var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
       if (!sessions || typeof sessions.create !== 'function') {
@@ -110,3 +108,4 @@
           });
         });
       });
+    }
