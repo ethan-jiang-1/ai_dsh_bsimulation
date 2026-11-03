@@ -1,6 +1,8 @@
 import path from 'node:path';
-import { exists, has, read, sectionTable } from '../md.mjs';
+import { exists, read } from '../read.mjs';
+import { has, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
+import { isRecord } from '../value.mjs';
 
 const REQUIRED_COLUMNS = [
   'basis_id',
@@ -16,10 +18,6 @@ const REQUIRED_COLUMNS = [
 const FRAME_ROLES = ['constraint', 'decision_preference'];
 
 const STATUSES = ['usable', 'conditional', 'missing', 'conflicting', 'stale', 'excluded'];
-
-function isRecord(value) {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function exactColumn(headers, name) {
   return headers.indexOf(name);

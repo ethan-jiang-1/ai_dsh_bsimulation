@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** Numeric iteration suffix of `iter-<n>`; null otherwise. */
-function iterationNumber(name) {
+/** Numeric iteration suffix of `iter-<n>`; null otherwise. The `iter-<n>` naming
+ * contract has one owner (here); the PEV gate imports it. */
+export function iterationNumber(name) {
   const match = /^iter-(\d+)$/.exec(name);
   return match ? Number(match[1]) : null;
 }

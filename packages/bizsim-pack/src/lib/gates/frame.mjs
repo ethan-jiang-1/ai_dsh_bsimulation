@@ -1,5 +1,6 @@
 import path from 'node:path';
-import { exists, read, sectionBody, sectionTable } from '../md.mjs';
+import { exists, read } from '../read.mjs';
+import { sectionBody, sectionTable } from '../md.mjs';
 import { latestDecision } from '../ledger.mjs';
 import { readQuestion } from '../navigation.mjs';
 import { readState } from '../state.mjs';

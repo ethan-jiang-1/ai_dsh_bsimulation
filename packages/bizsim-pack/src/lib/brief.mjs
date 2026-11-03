@@ -17,9 +17,9 @@ export {
   dispositionSignature,
   finalPath,
   readBrief,
-  stableStringify,
   validateBrief,
 } from './brief-core.mjs';
+export { stableStringify } from './value.mjs';
 export { briefStatus, judgmentState, readiness } from './brief-readiness.mjs';
 export { readRegion, regionDigest, renderBriefText, writeBrief } from './brief-render.mjs';
 export { decisionRows } from './decisions.mjs';

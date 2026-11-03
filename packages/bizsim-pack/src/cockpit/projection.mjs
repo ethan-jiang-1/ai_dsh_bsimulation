@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { exists, read } from '../lib/md.mjs';
+import { exists, read } from '../lib/read.mjs';
 import { comparisonSet, retryExhausted } from '../lib/decisions.mjs';
 import { latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
 import { readState } from '../lib/state.mjs';

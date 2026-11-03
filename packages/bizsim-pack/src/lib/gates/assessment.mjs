@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { decisionRows } from '../ledger.mjs';
-import { exists, has, headerValue, read, sectionBody } from '../md.mjs';
+import { exists, read } from '../read.mjs';
+import { has, headerValue, sectionBody } from '../md.mjs';
 import { readState } from '../state.mjs';
 
 const STATUSES = ['draft', 'accepted', 'revised', 'rejected'];

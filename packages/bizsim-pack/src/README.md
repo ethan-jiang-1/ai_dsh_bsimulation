@@ -25,7 +25,7 @@ behavior, then follow its imports; do not read all of `src/`.
 | Delivery | `publish.mjs`, `brief.mjs` (public facade), `brief-core.mjs`, `brief-readiness.mjs`, `brief-render.mjs`, `pack.mjs`, `manual.mjs` | FINAL/publish readiness, brief schema/validation, derived readiness, rendering, one-page pack, run-manual drift |
 | Navigation | `navigation.mjs` | `CURRENT.md`, route-aware entry skill |
 | Evidence | `session-log.mjs`, `trace.mjs`, `present-receipt.mjs` | log adapter, derived TRACE, portable receipt |
-| Method | `research.mjs`, `calc.mjs`, `md.mjs` | approved research, formula registry, markdown helpers |
+| Method | `research.mjs`, `calc.mjs`, `md.mjs`, `read.mjs`, `value.mjs` | approved research, formula registry, markdown table/section helpers, the `exists`/`read` pair the gates import, the shared `isRecord`/`stableStringify` |
 
 `gates/` is the only subdirectory: a gate is one file because each is an
 independently testable red/green contract. Do not add a module for a helper that

@@ -4,10 +4,7 @@ import {
   makePresentReceipt,
 } from '../lib/present-receipt.mjs';
 import { readState } from '../lib/state.mjs';
-
-function sessionIdOf(session) {
-  return session?.header?.id ?? session?.id ?? null;
-}
+import { sessionIdOf } from './session-link.mjs';
 
 /**
  * Stamp one receipt per presented file that belongs to a BizSim case.

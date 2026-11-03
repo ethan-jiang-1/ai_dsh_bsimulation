@@ -1,5 +1,6 @@
 import path from 'node:path';
-import { exists, read, sectionTable } from '../md.mjs';
+import { exists, read } from '../read.mjs';
+import { sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
 
 const KINDS = ['bp', 'local_file', 'url', 'human_statement', 'model_inference', 'tool_output'];

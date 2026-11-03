@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import { attachSession } from '../lib/trace.mjs';
 import { resolveRunForSession } from './workspace.mjs';
 
-function sessionIdOf(session) {
+/** The session id DSH records, wherever the caller's session object keeps it. */
+export function sessionIdOf(session) {
   return session?.header?.id ?? session?.id ?? null;
 }
 

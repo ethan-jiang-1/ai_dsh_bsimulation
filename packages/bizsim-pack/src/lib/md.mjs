@@ -1,13 +1,3 @@
-import fs from 'node:fs';
-
-export function exists(p) {
-  return fs.existsSync(p);
-}
-
-export function read(p) {
-  return fs.readFileSync(p, 'utf8');
-}
-
 export function has(text, needle) {
   return text.toLowerCase().includes(needle.toLowerCase());
 }

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { canonicalPath } from '../paths.mjs';
-import { exists } from '../md.mjs';
+import { exists } from '../read.mjs';
 import { LOG_CANDIDATES, SUPPORTED_GENERATIONS, describeSessionLookup, summarizeSessionLog } from '../session-log.mjs';
 import { readState } from '../state.mjs';
 

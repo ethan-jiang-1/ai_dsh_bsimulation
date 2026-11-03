@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { hasDecisionTypeAt, latestDecision } from '../ledger.mjs';
-import { exists, headerValue, read, sectionBody, sectionTable } from '../md.mjs';
+import { exists, read } from '../read.mjs';
+import { headerValue, sectionBody, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
 import { briefDigest, readBrief, readRegion, regionDigest } from '../brief.mjs';
 

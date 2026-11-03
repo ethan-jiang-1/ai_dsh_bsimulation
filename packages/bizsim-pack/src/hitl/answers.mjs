@@ -1,11 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { isRecord } from '../lib/value.mjs';
 
 const ANSWERS_FILE = 'human/ANSWERS.json';
-
-function isRecord(value) {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /**
  * Read one complete operator answer batch for the given questions.

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { packRoot } from './paths.mjs';
+import { stableStringify } from './value.mjs';
 
 /** Paths whose bytes identify the complete installed surface. */
 const SURFACE = ['package.json', 'cordis.patch.yml', 'presets', 'scaffold', 'src', 'scripts'];
@@ -47,7 +48,7 @@ function digestOf(root, manifest, surface) {
   for (const rel of files) {
     hash.update(rel, 'utf8');
     hash.update('\0');
-    if (rel === 'package.json') hash.update(canonicalJson(manifest));
+    if (rel === 'package.json') hash.update(stableStringify(manifest));
     else hash.update(fs.readFileSync(path.join(root, rel)));
     hash.update('\0');
   }
@@ -65,14 +66,6 @@ export function packIdentity(root = packRoot()) {
   };
 }
 
-/** Stable JSON: recursively sort object keys; arrays keep their order. */
-function canonicalJson(value) {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (value && typeof value === 'object') {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`;
-  }
-  return JSON.stringify(value);
-}
 
 /**
  * The digest a case actually depends on. A case created after the split uses

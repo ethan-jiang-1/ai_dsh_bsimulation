@@ -2,19 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { planDigest } from '../digest.mjs';
 import { comparisonSet } from '../decisions.mjs';
-import { exists, headerValue, read } from '../md.mjs';
+import { exists, read } from '../read.mjs';
+import { headerValue } from '../md.mjs';
 import { readState } from '../state.mjs';
+import { iterationNumber } from '../decisions.mjs';
 
 const LANE_FILES = ['PLAN.md', 'EXECUTE.md', 'VALIDATE.md', 'DISPOSITION.md'];
 
 /** The one candidate-lane path the run manual must document. */
 export const CANDIDATE_PEV_PATH = 'candidates/C*/pev/c/iter-<n>';
-
-/** Numeric iteration suffix; null when the name is not `iter-<n>`. */
-function iterationNumber(name) {
-  const match = /^iter-(\d+)$/.exec(name);
-  return match ? Number(match[1]) : null;
-}
 
 function checkLaneHeaders(errors, rel, name, iterDir, expected) {
   for (const file of ['PLAN.md', 'VALIDATE.md']) {

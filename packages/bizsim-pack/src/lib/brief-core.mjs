@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { latestDecision } from './decisions.mjs';
 import { sha256 } from './state.mjs';
+import { stableStringify } from './value.mjs';
 
 /** The authored brief schema; v9 is the schema that owns it. */
 export const BRIEF_SCHEMA = 'decision-brief/1';
@@ -52,14 +53,6 @@ export function finalPath(runDir) {
   return path.join(runDir, 'deliverables/FINAL.md');
 }
 
-/** A deterministic JSON form, used by the digest and the tests. */
-export function stableStringify(value) {
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
-  if (value && typeof value === 'object') {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(',')}}`;
-  }
-  return JSON.stringify(value);
-}
 
 function withoutBriefDigest(value) {
   if (Array.isArray(value)) return value.map(withoutBriefDigest);

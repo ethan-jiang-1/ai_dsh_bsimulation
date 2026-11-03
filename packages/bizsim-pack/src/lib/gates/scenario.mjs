@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { computeMetric, numericBasisValues } from '../calc.mjs';
-import { columnIndex, exists, read, sectionTable } from '../md.mjs';
+import { exists, read } from '../read.mjs';
+import { columnIndex, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
 
 const DERIVED_COLUMNS = ['metric_id', 'formula', 'input_basis_refs', 'output'];
