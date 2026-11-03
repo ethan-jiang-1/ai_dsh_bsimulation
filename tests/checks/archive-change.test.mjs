@@ -4,17 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { closeout } from '../../checks/openspec/archive-change.mjs';
-
-function tempRoot() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-archive-change-'));
-}
-
-function write(root, rel, text) {
-  const file = path.join(root, rel);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text, 'utf8');
-  return file;
-}
+import { tempRoot, write } from '../helpers/paths.mjs';
 
 function card(root, id, changes, status = '待落地') {
   return write(root, `_backlog/issues/${id}.md`, `---

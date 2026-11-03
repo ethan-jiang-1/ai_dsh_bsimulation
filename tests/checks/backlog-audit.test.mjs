@@ -4,16 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { auditBacklog } from '../../checks/audit/backlog.mjs';
-
-function tempRoot() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-backlog-'));
-}
-
-function write(root, rel, text) {
-  const file = path.join(root, rel);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text, 'utf8');
-}
+import { tempRoot, write } from '../helpers/paths.mjs';
 
 test('audit separates live cards, active triggers, and active changes', () => {
   const root = tempRoot();

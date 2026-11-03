@@ -5,16 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { statusAuditErrors } from '../../checks/openspec/status-audit.mjs';
 import { ROOT } from '../helpers/paths.mjs';
-
-function tempRoot() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-status-audit-'));
-}
-
-function write(root, rel, text) {
-  const file = path.join(root, rel);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text, 'utf8');
-}
+import { tempRoot, write } from '../helpers/paths.mjs';
 
 const BANNER = `> **Archive status: partially superseded (2026-10-30).** History, not current
 > authority. The old clause moved; the surviving rule stays. See [STATUS.md](../STATUS.md).

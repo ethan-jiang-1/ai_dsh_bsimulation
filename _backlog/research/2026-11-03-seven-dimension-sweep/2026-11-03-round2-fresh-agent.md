@@ -45,10 +45,10 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 - `AGENTS.md:21` 承诺 `openspec/AGENTS.md` 讲 "artifact owners"，该文件 0 次 `owner`/`artifact`。
 - 已修：`checks/README.md` gate 名单漏 `terms`；`probes/README.md` 把 10 个 e2e 脚本写成 2 个；`tests/helpers/README.md` 写 43 个 lib suite（实际 55）。
 
-### D2 A− —— 代码分层好，测试样板重
+### D2 A− —— 代码分层好，测试样板重（round 3 已收敛）
 
 - `src/client/client.js` 由 14 parts 生成，`client-parts` 断行级一致，顺序与前置 map 都被 pin。
-- gap：6 份相同 `write()`、11 份 `tempRoot()`、5 份遮蔽 `freshRun()`；19/55 个 `tests/lib` suite 实际 spawn CLI（`human-control` 30 次/10 test）；71/126 suite 没有 per-file map。
+- ~~gap：6 份相同 `write()`、11 份 `tempRoot()`~~ → **已修（round 3）**：`tests/helpers/paths.mjs` 成为唯一来源，11 个 `tests/checks` suite 改为导入；`backlog-new` 那份其实是"迷你仓库"构造器，改名为 `fixtureRepo()`，README 写明两者不可混名。剩余：5 份 `freshRun()` 是不同语义的本地 fixture（非重复），19/55 个 `tests/lib` suite 仍 spawn CLI，71/126 suite 没有 per-file map。
 - gap：`checks/gates/openspec.mjs` 790 行 + `tests/checks/openspec-flow.test.mjs` 789 行仍是最大平铺文件。
 
 ### D3 A− —— 验收进流程，陈述要对账
@@ -137,3 +137,13 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 
 - 上一轮正文：[2026-11-03-seven-dimension-sweep.md](2026-11-03-seven-dimension-sweep.md)
 - 上一轮计划：[a-minus-plan.md](a-minus-plan.md)
+
+## Round 3（同日续）
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| D2 测试样板 | **已收敛** | `write()`/`tempRoot()` 收进 `tests/helpers/paths.mjs`，11 个 `tests/checks` suite 改为导入；`backlog-new` 的"迷你仓库"构造器改名 `fixtureRepo()`；`tests/helpers/README.md` 写明规则 |
+| D7 发布面 | **产物可发布、本地无法真正 publish** | `npm pack --dry-run` 在 pack 目录通过：164 files / 209.7 kB / 无自动修正、无 private 拒绝；`pnpm export-dist` 重新生成 `_dist/`（tarball + 手册，digest 已更新），使交付物与 HEAD 一致。**阻塞在环境**：`~/.npm/_cacache` 是 root-owned，`npm` 直接跑会 `EPERM`；本轮用 `--cache /tmp/...` 绕过。真正的 registry 发布仍缺凭据/授权 |
+| D7 重复 Agent Teams 层 | 仍开放 | 需要拍板：依赖官方 `agent-team-profile` 还是按 `startedBundles` 条件禁用 |
+
+回归：`pnpm verify` 15 gates PASS、`pnpm test` 916/916、`pnpm openspec:check` PASS。

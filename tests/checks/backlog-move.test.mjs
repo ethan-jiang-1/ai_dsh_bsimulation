@@ -4,17 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { findCard, moveCard } from '../../checks/backlog/move.mjs';
-
-function tempRoot() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-backlog-move-'));
-}
-
-function write(root, rel, text) {
-  const file = path.join(root, rel);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text, 'utf8');
-  return file;
-}
+import { tempRoot, write } from '../helpers/paths.mjs';
 
 function issue(root, id, {
   status = '推敲中',

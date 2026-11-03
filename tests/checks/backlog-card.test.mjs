@@ -5,17 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { readCard, reviewErrors } from '../../checks/backlog/card.mjs';
 import { parseFrontmatter, setFrontmatter } from '../../checks/backlog/frontmatter.mjs';
-
-function tempRoot() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-backlog-card-'));
-}
-
-function write(root, rel, text) {
-  const file = path.join(root, rel);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text, 'utf8');
-  return file;
-}
+import { tempRoot, write } from '../helpers/paths.mjs';
 
 function change(root, id, { klass = 'contract', skip = false, delta = true } = {}) {
   const dir = path.join(root, 'openspec/changes', id);

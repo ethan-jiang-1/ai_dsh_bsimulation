@@ -8,7 +8,7 @@ import { repoRoot } from '../../checks/gates/lib.mjs';
 
 const root = repoRoot();
 
-function tempRoot() {
+function fixtureRepo() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-backlog-new-'));
   fs.cpSync(path.join(root, 'checks'), path.join(tmp, 'checks'), { recursive: true });
   for (const pool of ['issues', 'bugs', 'research']) {
@@ -34,7 +34,7 @@ function onlyFile(dir, suffix = '.md') {
 }
 
 test('backlog:new scaffolds an issue with frontmatter and the ready sections', () => {
-  const tmp = tempRoot();
+  const tmp = fixtureRepo();
   try {
     const out = run(tmp, ['issue', '--slug', 'demo', '--title', 'Demo issue', '--type', 'Task']);
     assert.match(out, /created _backlog\/issues\/\d{4}-\d{2}-\d{2}-demo\.md/);
@@ -51,7 +51,7 @@ test('backlog:new scaffolds an issue with frontmatter and the ready sections', (
 });
 
 test('backlog:new scaffolds a bug with severity and fix:none', () => {
-  const tmp = tempRoot();
+  const tmp = fixtureRepo();
   try {
     run(tmp, ['bug', '--slug', 'crash', '--title', 'Crash', '--severity', 'P2']);
     const name = onlyFile(path.join(tmp, '_backlog/bugs'));
@@ -66,7 +66,7 @@ test('backlog:new scaffolds a bug with severity and fix:none', () => {
 });
 
 test('backlog:new scaffolds a research thread and appends its index row', () => {
-  const tmp = tempRoot();
+  const tmp = fixtureRepo();
   try {
     run(tmp, ['research', '--slug', 'topic', '--title', 'Topic', '--question', 'why?', '--consumer', 'card-a']);
     const dirs = fs.readdirSync(path.join(tmp, '_backlog/research')).filter((name) => name !== 'README.md');
@@ -83,7 +83,7 @@ test('backlog:new scaffolds a research thread and appends its index row', () => 
 });
 
 test('backlog:new refuses a duplicate stem', () => {
-  const tmp = tempRoot();
+  const tmp = fixtureRepo();
   try {
     run(tmp, ['issue', '--slug', 'demo']);
     assert.throws(

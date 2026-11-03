@@ -4,10 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { archiveIndexErrors, renderArchiveIndex } from '../../checks/openspec/archive-index.mjs';
-
-function tempRoot() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-archive-index-'));
-}
+import { tempRoot } from '../helpers/paths.mjs';
 
 function archive(root, name, why) {
   const dir = path.join(root, 'openspec/changes/archive', name);

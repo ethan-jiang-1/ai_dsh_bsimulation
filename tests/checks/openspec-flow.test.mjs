@@ -4,18 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { checkCardShape, checkChangeShape, removedRequirementErrors, resolveCli } from '../../checks/gates/openspec.mjs';
-
-function tempRoot() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-openspec-'));
-  return root;
-}
-
-function write(root, rel, text) {
-  const file = path.join(root, rel);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text, 'utf8');
-  return file;
-}
+import { tempRoot, write } from '../helpers/paths.mjs';
 
 function proposal({ sourceIssue = '`card-1`', changeCount = '1', sections = null } = {}) {
   const body = sections ?? `# Proposal: x

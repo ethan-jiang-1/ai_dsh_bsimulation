@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -7,4 +9,23 @@ export const BP = path.join(ROOT, 'tests/fixtures/bp/sample.md');
 
 export function at(...parts) {
   return path.join(ROOT, ...parts);
+}
+
+/**
+ * A throwaway directory under the OS temp root. One helper, so a suite cannot
+ * drift into its own prefix convention or forget to create the directory.
+ */
+export function tempRoot(prefix = 'bsim-test-') {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+/**
+ * Write a fixture file under `root`, creating parents, and return its absolute
+ * path. The default empty body keeps a "touch this file" call short.
+ */
+export function write(root, rel, text = '') {
+  const file = path.join(root, rel);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text, 'utf8');
+  return file;
 }

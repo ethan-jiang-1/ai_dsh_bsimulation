@@ -19,17 +19,7 @@ import {
   localMarkdownLinks,
   releaseViolations,
 } from '../../checks/gates/index.mjs';
-
-function tempRoot() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-repo-gate-'));
-}
-
-function write(root, rel, text = '') {
-  const file = path.join(root, rel);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text, 'utf8');
-  return file;
-}
+import { tempRoot, write } from '../helpers/paths.mjs';
 
 function expectError(result, pattern, label) {
   assert.equal(result.ok, false, `${label} must go red`);

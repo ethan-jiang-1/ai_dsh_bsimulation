@@ -4,10 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { auditArchive } from '../../checks/audit/archive.mjs';
-
-function tempRoot() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-archive-audit-'));
-}
+import { tempRoot } from '../helpers/paths.mjs';
 
 function writeTasks(root, name, text) {
   const dir = path.join(root, 'openspec/changes/archive', name);
