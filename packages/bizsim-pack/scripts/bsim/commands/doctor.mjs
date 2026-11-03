@@ -117,6 +117,14 @@ export const doctor = {
     }
     const hasPack = bundles.includes('dsh-bizsim-pack');
     add('pack-selected', hasPack, hasPack ? 'dsh-bizsim-pack is in dsh.profile.bundles' : 'dsh-bizsim-pack is not selected');
+    // A profile with the pack but no Web bundle starts headless: the panel never
+    // mounts, and every other check here still passes.
+    if (manifest) {
+      const web = bundles.includes('@deepseek-ai/dsh-web-app');
+      add('web-surface', web, web
+        ? 'the profile selects @deepseek-ai/dsh-web-app'
+        : 'the profile has no @deepseek-ai/dsh-web-app; bsim start cannot open the Web surface');
+    }
     const dependency = Boolean(manifest?.dependencies && Object.hasOwn(manifest.dependencies, 'dsh-bizsim-pack'));
     add('pack-dependency', dependency, dependency ? 'dsh-bizsim-pack is a profile dependency' : 'dsh-bizsim-pack is not a profile dependency');
     const both = hasPack && bundles.includes('@deepseek-ai/dsh-experimental-agent-team-profile');

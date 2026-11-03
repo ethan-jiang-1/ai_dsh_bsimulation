@@ -238,3 +238,30 @@ test('doctor rejects corrupt setup.json and an invalid port', () => {
   assert.notEqual(port.status, 0);
   assert.match(port.stdout, /FAIL port/);
 });
+
+test('doctor fails a profile that carries the pack but no Web surface', () => {
+  const { home, workspace, dsh } = temp();
+  assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
+  const manifestFile = path.join(home, 'profiles/bizsim/package.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+  manifest.dsh.profile.bundles = ['@deepseek-ai/dsh-base', 'dsh-bizsim-pack'];
+  fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
+
+  const result = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stdout, /FAIL web-surface/);
+  assert.match(result.stdout, /cannot open the Web surface/);
+});
+
+test('setup refuses to replace a directory that is not a profile', () => {
+  const { home, dsh } = temp();
+  const dir = path.join(home, 'profiles/owned');
+  fs.mkdirSync(dir, { recursive: true });
+  const keep = path.join(dir, 'notes.txt');
+  fs.writeFileSync(keep, 'keep-me\n');
+
+  const refused = bsim(['setup', '--profile', 'owned', '--home', home, '--dsh', dsh]);
+  assert.equal(refused.status, 2);
+  assert.match(refused.stderr, /already exists and is not a DSH profile/);
+  assert.equal(fs.readFileSync(keep, 'utf8'), 'keep-me\n', 'the refusal must leave the directory alone');
+});

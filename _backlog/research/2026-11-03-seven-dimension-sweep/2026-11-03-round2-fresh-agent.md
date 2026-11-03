@@ -33,7 +33,7 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 | 4 | 上下文腐化/偏移 | A− | **B+ → A−** | 规范反向与术语双家都已修；两处路由仍答非所问（见 D1）。 |
 | 5 | 测试资产/覆盖/类型 | A− | **B+ → A−** | 覆盖率地板已改为只量 pack（96.11/85.14/97.05）并有守卫；client 仍未 instrument。 |
 | 6 | 反馈通路 | A− | **B+ → A−** | 真实页面门 8/8 转绿且可归属；session log 的**保留策略**仍是待决项（见下）。 |
-| 7 | DSH 插件/发行约定 | B+ | **B** | 包形态真 DSH；发行层有 3 个 major 生命周期缺陷。 |
+| 7 | DSH 插件/发行约定 | B+ | **B → B+** | 包形态真 DSH；web 面断言与 profile 覆盖已修，重复 Agent Teams 层仍开放。 |
 
 评分口径不变：**fresh agent 到达正确改动的成本**。A− = 按入口链走即可；B = 能走通，但入口处要先排掉一个错误权威或补一层证据。
 
@@ -91,8 +91,9 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 
 - 成立：`dsh.bundle.patch`、preset 作为 patch row、`bundledSkillDir`、`exports["./client"]` + `dsh.client`、icon + `locale/*.json` meta、`engines.dsh` 上下限——都在 vendor 真实代码里有对应 reader；`dsh plugin remove` 后 case 仍在。
 - **major** 文档说 tarball 安装"写依赖前就拒绝"，实际 vendor 对 registry/path 才 preflight，tarball 是**装完再回滚**。
-- **major** `dsh plugin add` 先于建 profile 时，host 用 `dsh-base` 初始化该 profile → 没有 Web 面；`bsim doctor` 从不检查 web provider。
-- **major** `--from-default-profile` 会**替换**已存在的 profile 目录，而 `setup` 只在 `package.json` 存在时拦。
+- ~~**major** `dsh plugin add` 先于建 profile 时没有 Web 面；`bsim doctor` 从不检查 web provider~~ → 已修（`doctor` 的 `web-surface`）。
+- ~~**major** `--from-default-profile` 会替换已存在的 profile 目录~~ → 已修（`setup` 对非空非-profile 目录先拒绝）。
+- **仍开放** 与官方 `agent-team-profile` 重复的 `agent-team`/`tool-agent-team` 行 + 自定"二选一"规则。
 - 其他：与官方 `agent-team-profile` 重复插 `agent-team`/`tool-agent-team` 行并自定"二选一"规则；`$DSH_HOME/bizsim/setup.json` 是私有命名空间；`uninstall --legacy-rows` 会写用户 patch；未发布；preset `config.id` 仍用全局名 `lead`。
 
 ## 本轮已落地（都已跑过）
@@ -117,7 +118,7 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 | 1. 规范 ↔ D98 对账 | **已落地** | change `distribution-engine-range-bounded` 已归档；spec 从"只能有下限"改为"`>=0.2.1-rc.2 <0.3.0` 的受测区间"；新增 `tests/checks/engine-range-authority.test.mjs`（2 例）把规范文本与 manifest 绑死；`docs/spec-trace.md:63` 改指真 proof；卡片已 `已修` 归档 |
 | 2. 覆盖率改源码口径 | **已落地** | `test:coverage` 加 `--test-coverage-include='packages/bizsim-pack/**'`；实测 **96.11/85.14/97.05** PASS；新增 `tests/checks/coverage-scope.test.mjs`（3 例）禁止回退到全量口径；`tests/README.md` 写明"量的是 pack，client 未 instrument，分支是约束边（85.14 vs 85）"；顺带补了 plan gate 的空表负例（`candidate-plan.test.mjs`，plan.mjs:42-44 此前无覆盖） |
 
-评分更新：**D4 → A−**、**D5 → A−**（术语登记册与覆盖率口径都已并轨并有守卫）、**D6 → A−**（真实页面与归属已修）、**D7 仍 B**。
+评分更新：**D4 → A−**、**D5 → A−**（术语登记册与覆盖率口径都已并轨并有守卫）、**D6 → A−**（真实页面与归属已修）、**D7 → B+**。
 
 1. ~~**规范 ↔ D98 对账**~~（已完成，见上）。
 2. ~~**覆盖率地板改成源码口径**~~（已完成，见上；分支余量 0.14pp，是刻意的约束边）。

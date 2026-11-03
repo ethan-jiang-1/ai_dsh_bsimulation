@@ -62,6 +62,20 @@ function profileBundles(manifest) {
 function ensureWebProfile(invocation, home, profile, env) {
   const manifestFile = path.join(profileDir(home, profile), 'package.json');
   if (!fs.existsSync(manifestFile)) {
+    // The host's `--from-default-profile` replaces the target directory. Refuse
+    // a directory the product does not own rather than delete a user's files.
+    const dir = profileDir(home, profile);
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir);
+    } catch {
+      entries = [];
+    }
+    if (entries.length > 0) {
+      throw new Error(
+        `profile directory ${dir} already exists and is not a DSH profile; move it or choose another --profile (bsim setup will not replace it)`,
+      );
+    }
     if (RESERVED_PROFILES.has(profile)) {
       throw new Error(`profile ${profile} is reserved by the DSH application; choose a custom profile`);
     }

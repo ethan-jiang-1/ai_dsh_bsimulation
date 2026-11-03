@@ -100,6 +100,8 @@ so a reader can load one capability block instead of scanning the whole table.
 | deployment | Uninstall removes the deployment record only | `tests/cli/uninstall.test.mjs` :: uninstall removes only the setup record and leaves the profile patch byte-identical |
 | deployment | The run-local resolvers agree on one branch | `tests/cli/resolver.test.mjs` :: both resolvers name the same branch for each condition |
 | deployment | bsim names the branch it resolved | `tests/cli/resolver.test.mjs` :: the CLI answers DIRECT when nothing resolved it |
+| deployment | Doctor reports a profile without a Web surface | `tests/cli/setup.test.mjs` :: doctor fails a profile that carries the pack but no Web surface |
+| deployment | Setup refuses to replace a directory that is not a profile | `tests/cli/setup.test.mjs` :: setup refuses to replace a directory that is not a profile |
 | run-protocol | Phases advance only through bsim | `tests/cli/surface.test.mjs` :: advance refuses a phase jump and leaves state unchanged |
 | run-protocol | state.json has exactly one writer | `tests/cli/concurrency.test.mjs` :: a held lock fails a second writer closed, then the writer proceeds |
 | run-protocol | BP and Basis are frozen | `tests/lib/state/run.test.mjs` :: structure gate rejects a Basis changed after freeze |
