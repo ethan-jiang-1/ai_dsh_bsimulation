@@ -6,7 +6,7 @@ import { MAX_BP_BYTES, createCase } from './new-case.mjs';
 import { enterSession, resolveRunForSession, resolveStartupWorkspace } from '../host/workspace.mjs';
 import { readState } from '../lib/state.mjs';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
-import { readSetup, resolveHome } from '../../scripts/bsim/env.mjs';
+import { readSetup, resolveHome } from '../lib/setup-record.mjs';
 
 /** Raw-body ceiling for the bounded cases request. */
 const MAX_CASE_BODY_BYTES = 256 * 1024;

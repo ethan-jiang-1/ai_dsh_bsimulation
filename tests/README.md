@@ -8,7 +8,8 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | `lib/` | grouped state/run/check logic (`state/`, `gates/`, `evidence/`, `case/`, `host/`, `cockpit/`, `core/`) |
 | `contracts/` | product contracts: specs, docs↔code tables, module surfaces, authority text |
 | `checks/` | the dev gates and audits themselves (`checks/` infra) |
-| `cli/` | end-to-end `bsim` sequences (including init → closed); `surface.test.mjs` holds one test per command or flag |
+| `cli/` | end-to-end `bsim` sequences (including init → closed); `surface.test.mjs` holds the command/flag surface |
+| `installation/` | temp `DSH_HOME`/pack install, profile resolution, and setup/doctor boundaries |
 | `helpers/` | shared run builder, fixtures, CLI runner |
 | `fixtures/bp/` | sample BP for keyless runs |
 
@@ -23,7 +24,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | dev-gate | `checks/` | `pnpm test` | temp repo fixtures |
 | live probe | `../probes/` | manual / scheduled | Chrome and/or a model; **not** part of `pnpm test` |
 | real DOM | `../probes/e2e/dom-replay.mjs` | `pnpm test:page` | Chrome only; no DSH/model |
-| real DSH page | `../probes/e2e/dsh-page.mjs` | `pnpm test:page:dsh` | npm dsh + Chrome; no model |
+| real DSH page | `../probes/e2e/dsh-page.mjs` | `pnpm test:page:dsh` | npm dsh (pinned rc.3) + Chrome; no model; see the probe's known limit |
 
 ## Find the suite
 
@@ -48,7 +49,10 @@ Run:
 
 ```sh
 pnpm test            # the suite; works from any cwd (roots resolve from the file)
-pnpm test:coverage   # same suite with a floor: 90% lines, 75% branches, 90% functions
+pnpm test:coverage   # same suite with the floor from package.json
+
+Both commands write a JUnit report to `runtime/reports/test/junit.xml` (local,
+gitignored); `pnpm verify` writes `runtime/reports/verify/<ISO>.json`.
 ```
 
 Every file resolves fixtures from `tests/helpers/paths.mjs`, never from

@@ -151,7 +151,6 @@ export const setup = {
     const cli = path.join(installedRoot, 'scripts', 'bsim', 'cli.mjs');
 
     const record = {
-      schema: 1,
       home,
       profile,
       ...(wsTarget ? { workspace: { path: wsTarget } } : {}),
@@ -165,10 +164,10 @@ export const setup = {
       installedAt: new Date().toISOString(),
       allowGlobal: flags['allow-global'] === true,
     };
-    writeSetup(home, record);
+    const written = writeSetup(home, record);
 
     if (flags.json === true) {
-      process.stdout.write(`${JSON.stringify(record, null, 2)}\n`);
+      process.stdout.write(`${JSON.stringify(written, null, 2)}\n`);
       return 0;
     }
     process.stdout.write([

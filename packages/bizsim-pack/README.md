@@ -14,20 +14,21 @@ the Electron application.
 |---|---|
 | Is this a plugin or a dependency? | A **bundle**: `package.json` declares `dsh.bundle.patch`, so it contributes one configuration layer. Installing it inserts the `agent-team`, `tool-agent-team`, and `bizsim-hitl-answerer` host rows plus the `preset-lead`/`analyst`/`critic`/`panelist`/`validator` rows. |
 | Which profile? | Its own **`bizsim`** profile (the manual's dedicated flow), or any Web profile you already run. A shared profile gets no default preset, locale, or workspace row from this pack. |
-| Prerequisites | DSH `>=0.2.1-rc.2` (declared as `engines.dsh`), Node `^22.19.0 \|\| >=24.0.0`, pnpm available to DSH. |
+| Prerequisites | DSH `>=0.2.1-rc.2 <0.3.0` (declared as `engines.dsh`), Node `^22.19.0 \|\| >=24.0.0`, pnpm available to DSH. |
 | How do I know it works? | `dsh --profile <p> --dump-config` contains the rows above; `bsim doctor --profile <p>` exits 0; the page shows the BizSim Lead preset. |
-| Where does configuration live? | Defaults that ship with the bundle live in `cordis.patch.yml`; user changes live in the profile's `cordis.patch.yml`; a dedicated setup adds Lead/Chinese/workspace-confinement rows. There is no second settings store. |
+| Where does configuration live? | Defaults that ship with the bundle live in `cordis.patch.yml`; user changes live in the profile's `cordis.patch.yml`; `bsim setup` may create the bare web profile when it is missing, but it never installs the pack or writes a profile row. There is no second settings store. |
 | Upgrade and rollback? | Reinstall the newer artifact and restart the profile. DSH has no command-level rollback: rollback is reinstalling the older version; record the current version first. |
-| Uninstall removes what? | `bsim uninstall` takes back the rows setup wrote; `dsh plugin remove` removes the package and its layer. Runs, sessions, and your project files are never removed. |
+| Uninstall removes what? | `bsim uninstall` deletes the deployment record; `--legacy-rows` also removes the four rows 0.3.x wrote. `dsh plugin remove` removes the package and its layer. Runs, sessions, and your project files are never removed. |
 
 The only publish unit. It contains:
 
-- `cordis.patch.yml` — bundle rows: preset registry default, Agent Teams,
-  subagent controls, `tool-present`;
+- `cordis.patch.yml` — bundle rows: the BizSim HITL answerer plus the two
+  Agent Teams rows. It sets no preset/locale default and inserts no
+  `tool-present`;
 - `presets/<role>/preset.patch.yml` + `skills/` — Lean roster: `lead`,
   `analyst`, `critic`, `panelist`, `validator`;
 - `scaffold/` — run manual, reference, and run templates (pack assets, not a workspace);
-- `scripts/bsim/` — the product CLI (`setup/doctor/init/status/list/index/digest/calc/check/advance/decide/session/feedback/trace/publish/export/import/archive/restore/purge`);
+- `scripts/bsim/` — the product CLI (`setup/doctor/init/status/list/index/digest/calc/check/advance/decide/block/session/feedback/trace/publish/brief/rerun/research/export/import/archive/restore/purge/accept-pack/migrate-case/adopt/start/clean/uninstall`; `bsim --help` is the canonical list);
 - `src/` — host half (thin), pure libraries, and the prebuilt cockpit client;
 - `LICENSE` — MIT.
 
@@ -66,9 +67,9 @@ layer would insert the same rows again. `bsim setup` preflights the conflict and
 `bsim doctor --profile <p>` names it.
 
 The bundle is a polite profile guest: it does not set the profile default
-preset or locale, and it does not disable host subagent rows. Dedicated setup
-adds the Lead default and Chinese locale; shared setup leaves the profile's
-existing choices alone.
+preset or locale, and it does not disable host subagent rows. `bsim setup` may
+create the bare web profile when it is missing, then requires the pack to be a
+profile layer; it never installs the pack or writes a preset/locale row.
 
 The pack is source-mode: `exports["."]` points at `src/index.js`. DSH loads it
 directly. A `lib/` build and npm publication remain later decisions; the release
@@ -123,8 +124,9 @@ repository has no index file and the manual says so.
 
 `bsim setup` is **not required to start**. It writes one per-profile record
 (`$DSH_HOME/bizsim/setup.json`) so later `bsim` commands and a fresh page resolve
-the same project without asking. It does not install, create or edit a profile,
-and it refuses before writing when the pack is not a profile layer:
+the same project without asking. It may create the bare web profile when it is
+missing, but it never installs the pack or writes a profile row; it refuses the
+record when the pack is not a profile layer:
 
 ```sh
 node "$DSH_HOME/profiles/bizsim/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs" setup --profile bizsim --workspace ~/projects/acme
@@ -248,10 +250,10 @@ inventory is `bsim doctor --data [--json]`.
   writes back only the derived edges (`calc`, `research`, `brief --write`, and
   the `history/` move on a rerun).
 - **Host state**: `bsim setup` writes a per-profile registry at
-  `$DSH_HOME/bizsim/setup.json` as deployment metadata. Dedicated setup also
-  writes a `workspace-controller` row to keep DSH's first-use workspace under
-  the home; shared setup leaves an existing row alone. `bsim clean --home <dir>
-  [--profile <p>] --yes` removes only this record.
+  `$DSH_HOME/bizsim/setup.json` as deployment metadata. It creates the bare web
+  profile when it is missing, but writes no profile row and leaves an existing
+  profile patch byte-identical. `bsim clean --home <dir> [--profile <p>] --yes`
+  removes only this record.
 - **Session**: `state.json#session_id` links the case to the DSH session. The
   raw log stays under `$DSH_HOME/sessions`; it is never copied into the case.
   A mounted host half writes a one-row `logs/present.jsonl` receipt; `publish`
@@ -282,7 +284,7 @@ record; `bsim clean` removes the record and nothing else.
 
 ## Compatibility
 
-- **DSH**: `engines.dsh: ">=0.2.1-rc.2"` (a floor, no ceiling); keyless
+- **DSH**: `engines.dsh: ">=0.2.1-rc.2 <0.3.0"` (a tested range); keyless
   install/doctor has been exercised against the pinned `dsh-v0.2.1-rc.2` source.
   The FAQ baseline is `dsh-v0.2.1-rc.3`; a real page/model turn is separate
   evidence and is not claimed by this pack.

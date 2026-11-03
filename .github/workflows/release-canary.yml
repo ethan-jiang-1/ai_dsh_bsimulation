@@ -25,6 +25,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
       - run: pnpm test
+      - run: pnpm test:coverage
 
   dom-smoke:
     name: real DOM smoke (no model)

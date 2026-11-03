@@ -3,7 +3,7 @@
 | Dir | Role |
 |---|---|
 | `verify/` | aggregate L0 entry (`pnpm verify`) |
-| `gates/` | root, vendor, pack, workspace, process, dev-isolation, hygiene, host-boundary, docs-links, release, openspec |
+| `gates/` | root, vendor, pack, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, docs-links, release, openspec |
 | `release/` | pack artifact/install gates (`pack-artifact`, `pack-install`) plus release smoke, tag, upgrade, and canary scripts |
 | [`audit/`](audit/README.md) | run-bundle audit (`runs.mjs`), backlog report (`backlog.mjs`), archived-change closeout (`archive.mjs`) |
 | `backlog/` | `pnpm backlog:new` scaffold, `pnpm backlog:move` state transitions, frontmatter/card model, templates |
@@ -17,6 +17,10 @@ See [docs/evaluation.md](../docs/evaluation.md).
 
 A gate must be able to go red. If a new gate has never caught a violation, it is
 decorative. Reports list only checks actually run.
+
+`pnpm verify` writes `runtime/reports/verify/<ISO>.json` and `latest.json`;
+`pnpm test` writes `runtime/reports/test/junit.xml`. Both are local evidence,
+not tracked artifacts.
 
 The OpenSpec CLI is a pinned devDependency: `pnpm install` provides
 `node_modules/.bin/openspec`, and the gate prefers it over a global install.

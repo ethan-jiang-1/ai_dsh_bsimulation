@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { at } from '../helpers/paths.mjs';
 
-const PACKAGE = path.resolve('packages/bizsim-pack/package.json');
-const BUNDLE = path.resolve('packages/bizsim-pack/src/client/client.js');
+const PACKAGE = at('packages/bizsim-pack/package.json');
+const BUNDLE = at('packages/bizsim-pack/src/client/client.js');
 
 function textOf(node) {
   if (node === null || node === undefined) return '';
@@ -341,6 +342,11 @@ test('the client section map names every section and pins the public exports', (
     assert.ok(sections.some((title) => title.split(':')[0].trim() === section), `section missing: ${section}`);
     assert.match(map, pattern, `section map does not name: ${section}`);
   }
+  assert.deepEqual(
+    sections.map((title) => title.split(':')[0].trim()),
+    ['Dictionaries', 'Style tokens and small markup primitives', 'Host bridge', 'Pure helpers', 'Surface renderers', 'Slot registration'],
+    'the section map order no longer matches the file order',
+  );
 
   const exported = Object.keys(loadBundle()).sort();
   assert.deepEqual(exported, [

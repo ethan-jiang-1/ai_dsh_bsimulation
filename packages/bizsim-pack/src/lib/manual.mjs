@@ -6,7 +6,7 @@ import { packRoot } from './paths.mjs';
 export const MANUAL_FILES = ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-patterns.md'];
 
 /** The reference files copied into a new run; old runs never had them. */
-export const REFERENCE_FILES = [
+const REFERENCE_FILES = [
   'PHASES.md',
   'OWNERS.md',
   'EVIDENCE.md',

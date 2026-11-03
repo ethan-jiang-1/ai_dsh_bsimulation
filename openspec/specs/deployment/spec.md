@@ -10,10 +10,10 @@ environment doctor.
 ### Requirement: Setup records an installed deployment
 
 `bsim setup` SHALL resolve the home and profile, ensure the profile exists through
-the native `dsh` profile commands, and verify that the pack is already in
-`dsh.profile.bundles` and on disk. Only then SHALL it write the per-profile
-record with the workspace, port, pack identity, CLI path and start command. It
-SHALL NOT install a package or write any profile file.
+the native `dsh` commands, and verify the pack is in `dsh.profile.bundles` and on
+disk. Only then SHALL it write the record (workspace, port, pack identity, CLI
+path, start command). It SHALL NOT install a package, write a profile row/patch,
+or add a product default. It MAY create the bare web profile when missing.
 
 #### Scenario: A copied pack
 
@@ -42,8 +42,9 @@ SHALL NOT install a package or write any profile file.
 
 - **WHEN** `bsim setup --home H --profile bizsim` runs and the pack is not in
   `dsh.profile.bundles`
-- **THEN** it exits non-zero before writing the record or any profile file, and
-  names the Plugins page and `dsh plugin --profile bizsim add <spec>`
+- **THEN** it exits non-zero without writing the deployment record, leaves the
+  bare profile without product rows, and names the Plugins page and
+  `dsh plugin --profile bizsim add <spec>`
 
 #### Scenario: An installed profile is recorded
 
@@ -401,39 +402,6 @@ and SHALL NOT create a profile, choose a port, or write a run.
 
 - **WHEN** `--port` is not a TCP port
 - **THEN** the command exits non-zero before spawning
-
-### Requirement: The distribution profile is the launch composition
-
-`bsim setup` SHALL create or repair a web profile with base, web-app and the
-pack in `dsh.profile.bundles`, add the pack's defaults only for a dedicated
-profile, record the workspace, and read the roster back after install. It SHALL
-NOT reset an existing profile, write `--profile desktop`, or install a pack that
-did not become a profile layer. `bsim start` SHALL remain a thin bootstrap that
-execs the named profile.
-
-#### Scenario: A fresh profile
-
-- **WHEN** `bsim setup --workspace W --from-tarball <tgz>` runs against a missing
-  profile
-- **THEN** the profile is created, the pack is in `dsh.profile.bundles`, and the
-  workspace is recorded
-
-#### Scenario: An existing profile
-
-- **WHEN** the target profile already has another bundle or user patch
-- **THEN** setup keeps its existing roster/patch and adds the pack without
-  resetting it
-
-#### Scenario: The pack is not a layer
-
-- **WHEN** the install command exits 0 but the pack is not in
-  `dsh.profile.bundles`
-- **THEN** setup fails and asks for a real profile-layer install
-
-#### Scenario: Desktop
-
-- **WHEN** the requested profile is `desktop`
-- **THEN** setup refuses and names the reserved profile
 
 ### Requirement: Uninstall removes the deployment record only
 

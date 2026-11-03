@@ -1,3 +1,4 @@
+// GENERATED FILE — do not edit. Source: src/client/parts/*.js; run pnpm build:client.
 window.__ModuleLoader__.load({
   id: 'dsh-bizsim-pack',
   factory: function (require) {
@@ -5,7 +6,7 @@ window.__ModuleLoader__.load({
     var exports = module.exports;
     Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
 
-    // Section map: dictionaries -> host bridge -> UI primitives/shell ->
+    // Section map: dictionaries -> UI primitives/shell -> host bridge ->
     // pure helpers -> surface renderers -> slot registration. Read one group
     // at a time; the exported helpers are at the end of the factory.
     var React = require('react');
@@ -1481,7 +1482,7 @@ window.__ModuleLoader__.load({
           React.createElement('div', null, tr(t, 'brief.notReady') + (missing ? ': ' + tr(t, 'brief.missing') + ' ' + missing : '')),
           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
       } else {
-        body = decisionDocument({ t: t, p: p, cwd: cwd });
+        body = decisionDocument({ t: t, p: p, cwd: cwd, locale: localeOf(props) });
       }
       return React.createElement('div', { className: 'bsim-view' }, body);
     }
@@ -1509,11 +1510,13 @@ window.__ModuleLoader__.load({
           React.createElement('td', null, text(item.effect, '') + ' ' + text(item.unit, '') + ' / ' + text(item.period, '')),
           React.createElement('td', null, text(item.source, text(item.reason, ''))));
       });
+      var asOf = p.run.as_of;
+      var asOfText = relativeTime(asOf, props.locale || 'zh') || text(asOf, '—');
       return React.createElement('div', { className: 'bsim-doc' },
         p.errors && p.errors.length ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'brief.degraded')) : null,
         React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline', marginBottom: 10 } },
           React.createElement('strong', null, tr(t, 'view.decision') + ' · ' + text(p.run.id, '')),
-          React.createElement('span', { className: 'bsim-note', style: { margin: 0 } }, tr(t, 'brief.updated') + ' ' + text(p.run.as_of, '—'))),
+          React.createElement('time', { className: 'bsim-note', dateTime: asOf || undefined, title: asOf || undefined, style: { margin: 0 } }, tr(t, 'brief.updated') + ' ' + asOfText)),
         React.createElement('section', { className: 'bsim-hero' },
           React.createElement('div', { className: 'bsim-hero-meta' },
             recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null,

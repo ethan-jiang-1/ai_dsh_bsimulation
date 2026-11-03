@@ -50,7 +50,7 @@ export function numericBasisValues(items) {
 }
 
 /** Round to the formula's declared precision; the gate and CLI share this. */
-export function roundMetric(value, decimals) {
+function roundMetric(value, decimals) {
   return Number(Number(value).toFixed(decimals));
 }
 

@@ -1,12 +1,12 @@
 # 15 — Run-protocol reading map
 
 > Read when: you need one `run-protocol` requirement but do not want to scan the
-> 1,092-line spec.
+> whole spec.
 
 This is a **derived reading map**, not authority. The normative text is
 [openspec/specs/run-protocol/spec.md](../../openspec/specs/run-protocol/spec.md);
 the requirement→proof table is [spec-trace](../spec-trace.md). The map groups the
-47 requirements by the concern a task usually starts from, so a reader can load
+the requirements by the concern a task usually starts from, so a reader can load
 one section and then open only the named requirement(s).
 
 ## State, phase, and identity

@@ -1,6 +1,7 @@
 # src/client — cockpit
 
-`client.js` is the pack's prebuilt browser bundle. It registers three
+`client.js` is the pack's generated browser bundle; its source is
+`parts/*.js` (one concern per part, `pnpm build:client`). It registers three
 right-sidebar page tabs: `BizSim Cockpit` fetches `/bizsim/projection?run=<session
 cwd>` and links to `/bizsim/final`; the `案件`/`Cases` page lists the registered
 DSH run workspaces, posts their bounded paths to `/bizsim/cases`, and opens one
@@ -10,10 +11,10 @@ reads the bounded process projection. Every title comes from the
 literal.
 
 The bundle is a `window.__ModuleLoader__.load` wrapper (the format DSH client
-modules expect), uses `react.createElement` only, and has no build step. Its top
-comment carries a section map (dictionaries → host bridge → primitives/shell →
-pure helpers → surface renderers → registration), so a reader can load one
-group instead of scanning the bundle. The
+modules expect), uses `react.createElement` only, and is generated from
+`parts/*.js`. Read one part; the top comment carries the section map
+(dictionaries → primitives/shell → host bridge → pure helpers → surface
+renderers → registration). The
 host half is `src/cockpit/projection.mjs` + `src/cockpit/routes.mjs`; the
 projection is read-only and the client has no write control.
 
@@ -27,8 +28,8 @@ branch — loading, error, legacy, not ready, and the loaded surface — goes
 through the shell. Live evidence:
 [BUG-001](../../../../_backlog/_archive/research/2026-10-25-cockpit-shell/observation.md).
 
-Tests: `tests/lib/cockpit.test.mjs` (projection/route),
-`tests/lib/cockpit-cases.test.mjs` (cases route),
+Tests: `tests/lib/cockpit/cockpit.test.mjs` (projection/route),
+`tests/lib/cockpit/cockpit-cases.test.mjs` (cases route),
 `tests/contracts/cockpit-client.test.mjs` (bundle registration smoke),
 `tests/contracts/cockpit-documents.test.mjs` (model-free document replay), and
 `tests/contracts/cockpit-shell.test.mjs` (shell height/overflow/inset).

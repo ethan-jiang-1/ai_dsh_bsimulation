@@ -94,6 +94,20 @@ node probes/e2e/page-replay.mjs \
   --out runtime/e2e/replay/page.png
 ```
 
+`--bind-run <run>` plus `--bind-recent` posts the D90 `POST /bizsim/session/enter`
+binding for recent live sessions (fixture plumbing for a host-created session);
+`--no-session-click` uses the session the page already created and made active
+instead of clicking a sidebar row. Both are diagnostic aids, not a way to make a
+legacy fixture carry a live agent.
+
+`--replay <report.json>` re-runs the recorded `argv` of a prior page-replay
+report; a page-level console exception now fails the probe instead of only being
+stored in the report. `dsh-page --dsh-home <signed-in-home> --workspace <dir>
+--signed-in` uses an existing provider home (no fixture session) for a
+controlled observation; on this host the page opens and the binding route
+returns 200, but the BizSim right-sidebar tab is not reachable from a bare New
+Session, so the Decision document is still not claimed.
+
 `--session` is a substring of a sidebar session title already present in the
 dev home. Use a v9+ case with an authored brief: the probe fails when the
 Decision tab renders the legacy, error, not-ready, or no-workspace state. Those
@@ -124,6 +138,21 @@ tracked `tests/fixtures/brief/valid.json`. The P3a full-page spike is still
 blocked by the host onboarding/session cache; this gate proves the real browser
 DOM/CSS of the document, not DSH slot hydration. CI runs it as `dom-smoke`.
 
+## Signed-in Decision page (controlled observation)
+
+```sh
+pnpm test:page:decision
+```
+
+This uses a signed-in dev home (`runtime/harness-home` by default) and the
+project workspace `runtime/page-decision/project`; it creates a fixture case,
+opens the real page's BizSim tab, binds the live session to the run, and
+requires the rendered `.bsim-doc` to carry the decision call. It needs provider
+credentials, so it is a controlled observation, never a keyless gate. Pass
+`--dsh-home` / `--workspace` / `--out` to point elsewhere. If the workspace is a
+legacy run directory, the probe temporarily removes its `state.json` and
+restores it in a `finally`; the temporary nested case is removed.
+
 ## Real DSH page (P3a, no model)
 
 `dsh-page.mjs` creates an isolated `bsim setup` home/profile, a synthetic case,
@@ -138,6 +167,16 @@ It needs the npm `dsh` executable and Chrome. The gate writes
 `runtime/e2e/dsh-page/report.json` and `replay.png`; `--keep` retains the temp
 home/case. CI runs it only on manual `workflow_dispatch` because npm dsh and
 Chrome are not keyless dependencies.
+
+**Known limit (2026-11-03).** On `dsh` 0.2.1-rc.5 the sanitized session opens in
+the sidebar but has no live agent, so `?session=` resolves to no-run and the
+Decision tab reports "this session has no case open". A blank live session is
+created by the page, and `POST /bizsim/session/enter` binds it to the run (200),
+but that blank session sits behind the **Add API Key / Sign in** onboarding, so
+the Decision tab is not reachable without a provider. The probe installs via
+`dsh plugin add link:` and uses the project/run identity; the remaining blocker
+is onboarding, not the pack's binding route. Treat this as a pinned-host
+observation, not a keyless check.
 
 The session fixture is multi-frame: the header must be its own zstd frame, or
 DSH treats the log as corrupt and drops the session. The gate also rewrites the

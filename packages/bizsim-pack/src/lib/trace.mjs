@@ -85,6 +85,11 @@ export function traceFacts(runDir) {
       logError = error.message;
     }
   }
+  const workspace = path.basename(path.dirname(path.resolve(runDir))) === 'runs'
+    ? path.dirname(path.dirname(path.resolve(runDir)))
+    : path.dirname(path.resolve(runDir));
+  const legacyCwd = Boolean(summary?.cwd && canonicalPath(summary.cwd) === canonicalPath(runDir));
+  const onWorkspace = Boolean(summary?.cwd && canonicalPath(summary.cwd) === canonicalPath(workspace));
   return {
     state,
     lookup,
@@ -96,11 +101,14 @@ export function traceFacts(runDir) {
       lastError: summary.lastError,
       agentPreset: summary.agentPreset,
       cwd: summary.cwd,
+      workingDirectory: summary.workingDirectory,
       turnEnded: summary.turnEnded,
       lastTurnOutcome: summary.lastTurnOutcome,
     },
     logError,
-    cwdMismatch: Boolean(summary?.cwd && canonicalPath(summary.cwd) !== canonicalPath(runDir)),
+    // The ambient cwd of a D90 session is the project workspace, not the run;
+    // only a cwd outside that workspace (and outside the legacy run) is foreign.
+    cwdMismatch: Boolean(summary?.cwd && !legacyCwd && !onWorkspace),
   };
 }
 
@@ -115,6 +123,10 @@ export function traceRun(runDir) {
         ? `not found under ${lookup.sessions}`
         : (lookup.log ?? `no session log in ${lookup.dir}`);
   const final = path.join(runDir, 'deliverables/FINAL.md');
+  // A cwd-is-run session is the pre-D90 shape: the page/read model may still
+  // show it, but the trace gate rejects it. Say so here, or an agent reads
+  // "this case" and misses the red gate.
+  const legacyCwd = Boolean(summary?.cwd && canonicalPath(summary.cwd) === canonicalPath(runDir));
   const sections = [
     `# TRACE — ${state.run_id} (derived)`,
     '',
@@ -125,10 +137,12 @@ export function traceRun(runDir) {
     `- revision: ${state.revision}`,
     `- session_id: ${state.session_id ?? 'not linked'}`,
     `- session log: ${logLine}`,
-    ...(summary ? [`- session cwd: ${cwdMismatch ? 'another directory (see warning)' : 'this case'}`, `- session preset: ${summary.agentPreset ?? 'unknown'}`] : []),
+    ...(summary ? [`- session cwd: ${cwdMismatch ? 'another directory (see warning)' : legacyCwd ? 'this case (legacy cwd-is-run; check --gate trace fails)' : 'this case'}`, `- session preset: ${summary.agentPreset ?? 'unknown'}`] : []),
     ...(cwdMismatch
       ? ['', '> WARNING: this session belongs to another directory, not this run. The symptoms and timeline below are NOT this run\'s.', '']
-      : []),
+      : legacyCwd
+        ? ['', '> WARNING: this session was created on the run directory, not the project workspace; the trace gate rejects it. Open a new session on the project and bind this run.', '']
+        : []),
     `- FINAL: ${fs.existsSync(final) ? 'present' : 'absent'}`,
     '',
     '## Execution symptoms (session log)',

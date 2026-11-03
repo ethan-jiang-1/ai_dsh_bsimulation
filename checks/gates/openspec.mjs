@@ -39,7 +39,9 @@ const FOCUS_FIELDS = [
 
 const ROUTING_FIELDS = ['single home', 'discovery entry', 'earliest capture layer'];
 
-const DELIVERY_FIELDS = ['外部行为', '影响面', '实际跑了什么', '未执行的检查'];
+const DELIVERY_FIELDS = ['外部行为', '影响面', '验收面', '证据等级', '实际跑了什么', '未执行的检查'];
+const ACCEPTANCE_FACES = /^(none|L[0-4](\s*[+,、]\s*L[0-4])*)$/;
+const EVIDENCE_CLASSES = ['deterministic test', 'accepted-contract consistency', 'controlled observation', 'human review'];
 
 const SEAMS = ['config', 'skill', 'protocol', 'state', 'gate', 'ui', 'distribution'];
 
@@ -394,6 +396,18 @@ export function checkChangeShape(root, changeDir) {
         if (!value) errors.push(`Delivery Record.${label} is empty`);
         else if (isPlaceholderValue(value)) errors.push(`Delivery Record.${label} is a placeholder`);
       }
+      const face = field(stripComments(delivery), '验收面');
+      if (face && !ACCEPTANCE_FACES.test(face.trim())) {
+        errors.push('Delivery Record.验收面 must be none or L0..L4 (comma-separated)');
+      }
+      const evidence = field(stripComments(delivery), '证据等级');
+      if (evidence) {
+        const values = evidence.split(/[,，、]/).map((item) => item.trim()).filter(Boolean);
+        const unknown = values.filter((item) => !EVIDENCE_CLASSES.includes(item));
+        if (unknown.length > 0) {
+          errors.push(`Delivery Record.证据等级 must use: ${EVIDENCE_CLASSES.join(', ')} (got ${unknown.join(', ')})`);
+        }
+      }
     }
     const deviation = section(tasks, 'Deviation Register');
     if (deviation === null) errors.push('tasks.md missing Deviation Register');
@@ -639,6 +653,59 @@ export function resolveCli(root) {
  * shelves must keep the thread index / title page shape that makes a thread's
  * archive criterion decidable.
  */
+/**
+ * A delta's REMOVED requirement must not survive in the main spec. The archive
+ * step applies MODIFIED/ADDED rows, but a removed block can be left behind
+ * (2026-11-02-profile-ownership left the old setup-install requirement, and the
+ * shape checks could not see it). A requirement re-added by a later change is a
+ * legitimate future exception; until then, any hit is a stale authority.
+ */
+export function removedRequirementErrors(root) {
+  const errors = [];
+  const archive = path.join(root, 'openspec/changes/archive');
+  if (!exists(archive)) return errors;
+  for (const change of fs.readdirSync(archive)) {
+    const dir = path.join(archive, change);
+    if (!fs.statSync(dir).isDirectory()) continue;
+    const specs = path.join(dir, 'specs');
+    if (!exists(specs)) continue;
+    for (const capability of fs.readdirSync(specs)) {
+      const delta = path.join(specs, capability, 'spec.md');
+      if (!exists(delta)) continue;
+      const text = fs.readFileSync(delta, 'utf8');
+      let section = null;
+      let renameFrom = null;
+      const mainFile = path.join(root, 'openspec/specs', capability, 'spec.md');
+      const main = exists(mainFile) ? fs.readFileSync(mainFile, 'utf8') : '';
+      for (const line of text.split('\n')) {
+        if (/^##\s+/.test(line.trim())) {
+          section = /^##\s+REMOVED\b/i.test(line.trim()) ? 'removed'
+            : /^##\s+RENAMED\b/i.test(line.trim()) ? 'renamed' : null;
+          continue;
+        }
+        if (section === 'removed') {
+          const match = /^###\s+Requirement:\s*(.+?)\s*$/.exec(line.trim());
+          if (match && main.includes(`### Requirement: ${match[1]}`)) {
+            errors.push(`archive ${change}: removed requirement "${match[1]}" still exists in openspec/specs/${capability}/spec.md`);
+          }
+          continue;
+        }
+        if (section !== 'renamed') continue;
+        const from = /^-\s*FROM:\s*(.+?)\s*$/.exec(line.trim());
+        const to = /^-\s*TO:\s*(.+?)\s*$/.exec(line.trim());
+        if (from) renameFrom = from[1].replace(/`/g, '').trim();
+        if (to && renameFrom) {
+          if (main.includes(`### Requirement: ${renameFrom}`)) {
+            errors.push(`archive ${change}: renamed requirement "${renameFrom}" still exists in openspec/specs/${capability}/spec.md`);
+          }
+          renameFrom = null;
+        }
+      }
+    }
+  }
+  return errors;
+}
+
 export function checkOpenSpec(root) {
   const errors = [];
   const warnings = [];
@@ -715,6 +782,7 @@ export function checkOpenSpec(root) {
     }
   }
 
+  for (const error of removedRequirementErrors(root)) errors.push(error);
   for (const error of archiveIndexErrors(root)) errors.push(`archive index: ${error}`);
   for (const error of statusAuditErrors(root)) errors.push(`archive status: ${error}`);
 

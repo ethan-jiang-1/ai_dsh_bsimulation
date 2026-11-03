@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { at } from '../helpers/paths.mjs';
 
-const BUNDLE = path.resolve('packages/bizsim-pack/src/client/client.js');
+const BUNDLE = at('packages/bizsim-pack/src/client/client.js');
 
 function loadBundle() {
   const source = fs.readFileSync(BUNDLE, 'utf8');

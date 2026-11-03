@@ -1,0 +1,105 @@
+    // --- Pure helpers: time, ask fold, tone, brand marks ---
+    var ASK_LIMIT = 3;
+
+    function localeOf(props) {
+      var value = props && props.locale;
+      return typeof value === 'function' ? value() : (value || 'zh');
+    }
+
+    // Locale-aware relative copy. Returns null for an unparseable value so the
+    // caller can fall back to the raw string; the raw ISO always stays on the
+    // element's title.
+    function relativeTime(iso, locale, now) {
+      var time = Date.parse(iso);
+      if (!isFinite(time)) return null;
+      if (typeof Intl === 'undefined' || typeof Intl.RelativeTimeFormat !== 'function') return null;
+      var current = typeof now === 'number' ? now : Date.now();
+      var diff = time - current;
+      var abs = Math.abs(diff);
+      var formatter = new Intl.RelativeTimeFormat(locale || 'zh', { numeric: 'auto' });
+      if (abs < 45000) return formatter.format(0, 'second');
+      var minutes = Math.round(diff / 60000);
+      if (Math.abs(minutes) < 60) return formatter.format(minutes, 'minute');
+      var hours = Math.round(minutes / 60);
+      if (Math.abs(hours) < 24) return formatter.format(hours, 'hour');
+      var days = Math.round(hours / 24);
+      if (Math.abs(days) < 30) return formatter.format(days, 'day');
+      var months = Math.round(days / 30);
+      if (Math.abs(months) < 12) return formatter.format(months, 'month');
+      return formatter.format(Math.round(months / 12), 'year');
+    }
+
+    // Pure fold/marker logic for the ask so the shape is testable without a DOM.
+    function askOptions(ask, expanded, limit) {
+      var options = ask && Array.isArray(ask.options) ? ask.options : [];
+      var recommended = ask && ask.recommended ? String(ask.recommended) : null;
+      var recorded = ask && ask.recorded && ask.recorded.option ? String(ask.recorded.option) : null;
+      var max = typeof limit === 'number' ? limit : ASK_LIMIT;
+      var visible = expanded ? options : options.slice(0, max);
+      return {
+        total: options.length,
+        expanded: !!expanded,
+        hidden: Math.max(0, options.length - visible.length),
+        recommended: recommended,
+        recorded: recorded,
+        items: visible.map(function (item, index) {
+          var label = text(item && item.label, '');
+          var protocol = text(item && item.protocol_option, '');
+          return {
+            index: index + 1,
+            label: label,
+            consequence: text(item && item.consequence, ''),
+            protocol: protocol,
+            recommended: !!recommended && (recommended === label || recommended === protocol),
+            recorded: !!recorded && (recorded === label || recorded === protocol),
+          };
+        }),
+      };
+    }
+
+    // Which panel a failed read deserves: a session without a case is empty, not
+    // broken. Kept pure so both ends of the contract can be tested by name.
+    function projectionState(view) {
+      if (!view) return { kind: 'empty' };
+      if (view.data) return { kind: 'ready', data: view.data };
+      if (view.loading) return { kind: 'loading' };
+      var code = view.failure && view.failure.code ? view.failure.code : null;
+      if (code === 'no-run') return { kind: 'no-case' };
+      return { kind: 'error' };
+    }
+
+    function toneForRecommendation(value) {
+      if (value === 'go') return 'success';
+      if (value === 'conditional_go') return 'warn';
+      if (value === 'no_go') return 'danger';
+      return 'neutral';
+    }
+
+    function toneForReadiness(value) {
+      if (value === 'ready') return 'success';
+      if (value === 'ready_with_gaps') return 'warn';
+      return 'neutral';
+    }
+
+    function BizSimMark(props) {
+      var size = props && props.size ? props.size : 24;
+      return React.createElement(
+        'svg',
+        {
+          width: size,
+          height: size,
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          xmlns: 'http://www.w3.org/2000/svg',
+          'aria-hidden': 'true',
+          focusable: 'false',
+        },
+        React.createElement('circle', { cx: 12, cy: 12, r: 8.5, stroke: 'currentColor', strokeWidth: 1.6, opacity: 0.9 }),
+        React.createElement('path', { d: 'M15.6 8.4 13.2 13.2 8.4 15.6 10.8 10.8Z', fill: 'currentColor' }),
+        React.createElement('circle', { cx: 12, cy: 12, r: 1.1, fill: 'currentColor' }),
+      );
+    }
+    function BizSimName() {
+      return React.createElement('span', { style: { fontWeight: 600, letterSpacing: '0.01em' } }, 'BizSim');
+    }
+

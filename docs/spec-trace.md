@@ -44,7 +44,6 @@ so a reader can load one capability block instead of scanning the whole table.
 | decision-brief | The rendered brief names every row field | `tests/lib/gates/brief.test.mjs` :: a legacy row shape renders its text, never undefined |
 | decision-brief | The decision pack renders one page from case files | `tests/lib/core/pack.test.mjs` :: the pack renders one page with the appendix and provenance |
 | decision-brief | The decision pack degrades explicitly instead of inventing | `tests/lib/core/pack.test.mjs` :: a legacy case degrades to the FINAL link |
-| deployment | The distribution profile is the launch composition | `tests/cli/setup.test.mjs` :: setup records a deployment and leaves the profile patch byte-identical |
 | deployment | Setup records an installed deployment | `tests/cli/setup.test.mjs` :: setup records a deployment and leaves the profile patch byte-identical |
 | deployment | Doctor reports environment readiness | `tests/cli/setup.test.mjs` :: doctor passes a clean setup and fails a missing pack or a one-of-two conflict |
 | deployment | Case data stays outside the pack | `tests/installation/case-boundaries.test.mjs` :: init and index refuse to write inside the pack |

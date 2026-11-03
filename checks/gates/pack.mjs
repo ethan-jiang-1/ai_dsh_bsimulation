@@ -20,11 +20,12 @@ export function checkPack(root) {
     ? readJson(path.join(root, 'vendor/MANIFEST.json')).tag
     : 'dsh-v0.2.1-rc.2';
   const hostVersion = String(hostTag).replace(/^dsh-v/, '');
-  if (typeof manifest?.engines?.dsh !== 'string' || !manifest.engines.dsh.includes(hostVersion)) {
+  const dshRange = manifest?.engines?.dsh;
+  if (typeof dshRange !== 'string' || !dshRange.includes(hostVersion)) {
     errors.push(`engines.dsh must include the pinned host ${hostVersion}`);
   }
-  if (typeof manifest?.engines?.dsh === 'string' && /<\s*\d/.test(manifest.engines.dsh)) {
-    errors.push(`engines.dsh must be a floor with no upper bound (got ${JSON.stringify(manifest.engines.dsh)})`);
+  if (typeof dshRange === 'string' && !/<\s*\d/.test(dshRange)) {
+    errors.push(`engines.dsh must declare a tested upper bound (got ${JSON.stringify(dshRange)})`);
   }
   if (typeof manifest?.license !== 'string' || manifest.license.trim() === '') errors.push('license missing');
   if (typeof manifest?.repository?.url !== 'string' || manifest.repository.url.trim() === '') errors.push('repository.url missing');

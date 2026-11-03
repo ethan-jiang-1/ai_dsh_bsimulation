@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { at } from '../helpers/paths.mjs';
 
-const BUNDLE = path.resolve('packages/bizsim-pack/src/client/client.js');
+const BUNDLE = at('packages/bizsim-pack/src/client/client.js');
 const t = (key) => key === 'brief.final' ? 'FINAL' : key;
 
 function textOf(node) {
@@ -87,6 +88,37 @@ test('the Decision view document renders call, dissent, gaps, and evidence', () 
   assert.match(text, /churn sample \(critical\)/);
   assert.match(text, /FINAL/);
   assert.match(text, /SRC-1/);
+});
+
+/** Walk the fake element tree; the document builders are pure React trees. */
+function findElement(node, predicate) {
+  if (node === null || node === undefined || typeof node !== 'object') return null;
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const hit = findElement(child, predicate);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  if (predicate(node)) return node;
+  for (const child of node.kids ?? []) {
+    const hit = findElement(child, predicate);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+test('the Decision view dates the document in relative copy and keeps the raw ISO on the element', () => {
+  const b = loadBundle();
+  const tree = b.decisionDocument({ t, p: projection, cwd: '/tmp/case', locale: 'zh' });
+  const time = findElement(tree, (node) => node.type === 'time');
+  assert.ok(time, 'the header carries a time element');
+  assert.equal(time.props.dateTime, projection.run.as_of);
+  assert.equal(time.props.title, projection.run.as_of);
+  // Only the element's own copy is visible; the raw ISO is an attribute.
+  const visible = (time.kids ?? []).map(textOf).join(' ');
+  assert.doesNotMatch(visible, /2026-10-27T00:00:00\.000Z/, 'the visible copy is relative, not the raw ISO');
+  assert.match(visible, /天前|昨天/);
 });
 
 test('the process document renders phases, verdicts, PEV, HITL, and checks', () => {

@@ -10,12 +10,12 @@
   tools. Reply with exactly: BIZSIM-LIVE-OK" --expect BIZSIM-LIVE-OK`.
 - Home: `runtime/harness-home` (isolated dev home; the global `~/.dsh` was not
   touched). Port 3145, never 3080.
-- Session: `session-71c193a9-2cdf-4f10-8d2f-df0bf12a5757`.
+- Session: `session-…`.
 - cwd: `<repo>/runs/case-haitai-lead` (the page's
   remembered workspace; the new case `runtime/BizSim/cases/live-20261028` was
   not in the picker, which is the documented "choose workspace" step in 66).
 - Log:
-  `runtime/harness-home/sessions/--Users-bowhead-ai_dsh_bsimulation-runs-case-haitai-lead--/session-71c193a9-2cdf-4f10-8d2f-df0bf12a5757/session.v4.jsonl.zstd`
+  `runtime/harness-home/sessions/--Users-bowhead-ai_dsh_bsimulation-runs-case-haitai-lead--/session-…/session.v4.jsonl.zstd`
 - Report: `runtime/e2e/report.json` (ok: false, but the turn completed);
   failure report `runtime/e2e/failures/2026-10-28T03-16-18-654Z.json`.
 

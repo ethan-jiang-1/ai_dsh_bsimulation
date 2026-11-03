@@ -117,3 +117,31 @@ test('a public run is not fenced and other tools are ignored', () => {
   assert.equal(shellEgressDecision(runDir, 'read', { path: 'state.json' }), null);
   assert.equal(shellEgressDecision(runDir, 'bash', { command: './bin/bsim status .' }), null);
 });
+
+test('web denies an unreadable ledger, no sources array, and a missing URL', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+  writePlan(runDir);
+  const ledger = path.join(runDir, 'basis/sources.json');
+  fs.writeFileSync(ledger, '{', 'utf8');
+  assert.match(webEgressDecision(runDir, 'web_fetch', { url: URL_A })?.reason, /unreadable/);
+  fs.writeFileSync(ledger, JSON.stringify({ schema: 1 }), 'utf8');
+  assert.match(webEgressDecision(runDir, 'web_fetch', { url: URL_A })?.reason, /no sources array/);
+  fs.writeFileSync(ledger, JSON.stringify({ schema: 1, sources: [] }), 'utf8');
+  assert.match(webEgressDecision(runDir, 'web_fetch', {})?.reason, /has no URL/);
+  const stateFile = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  delete state.run_schema_version;
+  fs.writeFileSync(stateFile, JSON.stringify(state, null, 2), 'utf8');
+  assert.equal(webEgressDecision(runDir, 'web_fetch', { url: URL_A }), null);
+});
+
+test('the restricted shell fence refuses chains and non-CLI commands', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+  restrict(runDir);
+  assert.match(shellEgressDecision(runDir, 'bash', { command: './bin/bsim status; rm -rf /' })?.reason, /chaining/);
+  assert.match(shellEgressDecision(runDir, 'bash', { command: 'cat state.json' })?.reason, /only the case CLI/);
+  assert.equal(shellEgressDecision(runDir, 'bash', { command: './bin/bsim status' }), null);
+  assert.equal(shellEgressDecision(runDir, 'read_file', {}), null);
+});

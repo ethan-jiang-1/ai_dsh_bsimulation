@@ -32,8 +32,6 @@ used by [68-distribution](guides/68-distribution.md); do not coin a variant.
 |---|---|---|---|---|
 | 商业推演 | Business Simulation | What-if reasoning over a BP, not a forecast | product capability | prediction, simulator engine |
 | 工作区 | Workspace | The user's project directory; the product creates only `runs/` in it | `<workspace>/` (user-owned) | case root, data root |
-| 推演集 | Run Set | The `runs/` directory inside a workspace: a collection and a derived index, never a state holder | `<workspace>/runs/` | workspace |
-| 推演包 | Run Bundle | One business question's simulation instance: state plus artifacts | `<workspace>/runs/case-<slug>/` | workspace, project folder |
 | 推演依据 | Simulation Basis | Declared-use ledger of BP claims, numbers, assumptions, gaps | `basis/BASIS.md` + `basis.json` | evidence source, truth source |
 | 依据条目 | Basis Item (B-*) | One row: role, value, materiality, use_mode, status, revisit route | `basis/BASIS.md` | fact, assumption |
 | 证据缺口 | Evidence Gap | A missing input that blocks or conditions a conclusion | B-* `status: missing` | guess, default |
@@ -50,9 +48,12 @@ used by [68-distribution](guides/68-distribution.md); do not coin a variant.
 | 硬停止 | Hard Stop | A protected invariant is invalid or uncertain | `bsim` status / issue | ordinary uncertainty |
 | 智能体包 | Agent Pack | The installed pack identity (name, version, full/behavior/assets digest) a run was created under; a same-schema drift needs `bsim accept-pack` | `state.json#agent_pack` + `RUN_RECORD.md` + `bsim accept-pack` | plugin, code copy |
 | 未发布关闭 | Closed Unpublished | A closed case whose FINAL has no present evidence yet: a readable session log record, or a receipt that reconciles to it (or stands alone when no log is reachable) | `state.json#status` + `logs/present.jsonl` | published, accepted |
-| 发布物 | Release Artifact | The tarball produced from one commit and installed into a profile | `dsh-bizsim-pack-<version>.tgz` | npm only |
-| 独立部署 | Standalone | An own-home deployment: a copied pack plus its own home/profile, installed through the Plugins page or CLI, keeps runs in the user's project workspace | `bsim setup --workspace` / `bsim doctor` / `bsim clean` | plugin-as-app |
-| 数据卡 | Data Card | One row per persistent fact naming owner, authority, source, mechanism/path, scope/key, readers, writers, rebuildability and retention/deletion | [80](design/80-case-data.md) + `bsim doctor --data` | a category label per dataset |
+
+**Delivery words.** 推演包 / 推演集 / 发布物 / 独立部署 / 数据卡 are defined in
+the distribution table above. Their avoid list stays here once: `workspace` or
+`project folder` for a run bundle, `workspace` for the run set, `npm only` for
+the release artifact, `plugin-as-app` for standalone, and a category label for
+the data card.
 
 **Workspace, run set, and case.** The **workspace** is the user's project
 directory; the product creates only `runs/` in it. The **run set** is
@@ -86,24 +87,10 @@ change freely.
 
 ## Terminology ledger
 
-Words this repo coined are registered here so a rewrite cannot silently replace
-them. The terms gate (`checks/gates/terms.mjs`) fails a live carrier that uses a
+The registered terms are the two tables above; this page is their single home.
+The terms gate (`checks/gates/terms.mjs`) fails a live carrier that uses a
 retired word; a line that registers a retirement carries the `term-policy`
 marker and is skipped.
-
-| Registered | English | Owner |
-|---|---|---|
-| 发行版 | distribution | this page / [68](guides/68-distribution.md) |
-| 发行方 | distributor | this page / [68](guides/68-distribution.md) |
-| 六轴 | six axes | this page / [68](guides/68-distribution.md) |
-| 存储通道 | storage channel | [80](design/80-case-data.md) |
-| 资产 owner | asset owner | [80](design/80-case-data.md) |
-| 数据卡 | data card | [80](design/80-case-data.md) |
-| 发布物 | release artifact | [65](guides/65-release.md) |
-| 部署 | deployment | [66](guides/66-standalone.md) |
-| 独立部署 | standalone | [66](guides/66-standalone.md) |
-| 推演包 | run bundle | this page |
-| 推演集 | run set | this page |
 
 Retired (do not reintroduce): `plugin product`, `plugin-as-product` (and `插件产品`), `product profile` (and `产品 profile`), `workspace-as-product`, `data plane` / `six data layers` / `P2` / `P4` / `H-plane` as a classification, `L2 topology`, and the composite `产品形态`. <!-- term-policy: retirement register -->
 

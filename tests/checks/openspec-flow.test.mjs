@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkCardShape, checkChangeShape, resolveCli } from '../../checks/gates/openspec.mjs';
+import { checkCardShape, checkChangeShape, removedRequirementErrors, resolveCli } from '../../checks/gates/openspec.mjs';
 
 function tempRoot() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-openspec-'));
@@ -95,6 +95,8 @@ const TASKS = `# Tasks
 
 - 外部行为: a test
 - 影响面: none
+- 验收面: L0
+- 证据等级: deterministic test
 - 实际跑了什么: node --test
 - 未执行的检查: none
 
@@ -746,4 +748,42 @@ test('the envelope counts removed blocks as well as added and modified', () => {
     delta: `## ADDED Requirements\n\n${six}\n\n## REMOVED Requirements\n\n${six}\n`,
   });
   assert.deepEqual(checkChangeShape(root, move), []);
+});
+
+test('a removed requirement left in the main spec is reported', () => {
+  const root = tempRoot();
+  assert.deepEqual(removedRequirementErrors(root), [], 'no archive is not an error');
+  write(root, 'openspec/changes/archive/2026-01-01-old/specs/deployment/spec.md',
+    '## REMOVED Requirements\n\n### Requirement: Old setup\n\nReason: gone\n');
+  write(root, 'openspec/specs/deployment/spec.md', '### Requirement: Old setup\n\nstill here\n');
+  const errors = removedRequirementErrors(root);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /removed requirement "Old setup" still exists/);
+  write(root, 'openspec/specs/deployment/spec.md', '### Requirement: New setup\n');
+  assert.deepEqual(removedRequirementErrors(root), []);
+});
+
+test('Delivery Record rejects a bad acceptance face or evidence class', () => {
+  const root = tempRoot();
+  const dir = path.join(root, 'openspec/changes/check');
+  write(root, 'openspec/changes/check/proposal.md', proposal());
+  write(root, 'openspec/changes/check/design.md', DESIGN);
+  write(root, 'openspec/changes/check/tasks.md', TASKS.replace('- 验收面: L0', '- 验收面: L9').replace('- 证据等级: deterministic test', '- 证据等级: vibes'));
+  write(root, 'openspec/changes/check/.openspec.yaml', 'schema: bizsim\nskip_specs: true\n');
+  write(root, 'openspec/changes/check/specs/.gitkeep', '');
+  const errors = checkChangeShape(root, dir).join('; ');
+  assert.match(errors, /验收面 must be none or L0\.\.L4/);
+  assert.match(errors, /证据等级 must use/);
+});
+
+test('a renamed requirement left under its old name is reported', () => {
+  const root = tempRoot();
+  write(root, 'openspec/changes/archive/2026-01-01-rename/specs/deployment/spec.md',
+    '## RENAMED Requirements\n\n- FROM: `Old setup`\n- TO: `New setup`\n');
+  write(root, 'openspec/specs/deployment/spec.md', '### Requirement: Old setup\n');
+  const errors = removedRequirementErrors(root);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /renamed requirement "Old setup" still exists/);
+  write(root, 'openspec/specs/deployment/spec.md', '### Requirement: New setup\n');
+  assert.deepEqual(removedRequirementErrors(root), []);
 });

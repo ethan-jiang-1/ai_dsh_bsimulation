@@ -3,15 +3,15 @@ import path from 'node:path';
 import { canonicalPath } from './paths.mjs';
 import { readState } from './state.mjs';
 
-export const RECEIPT_FILE = 'logs/present.jsonl';
-export const RECEIPT_SCHEMA = 1;
+const RECEIPT_FILE = 'logs/present.jsonl';
+const RECEIPT_SCHEMA = 1;
 
 export function receiptPath(runDir) {
   return path.join(runDir, RECEIPT_FILE);
 }
 
 /** True when `dir` is a BizSim case this pack may stamp. */
-export function isBizSimCase(dir) {
+function isBizSimCase(dir) {
   try {
     if (!fs.statSync(dir).isDirectory()) return false;
     if (!fs.existsSync(path.join(dir, 'state.json'))) return false;

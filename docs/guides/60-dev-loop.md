@@ -68,6 +68,8 @@ compensates for a red one.
 
 - docs updated to now;
 - decision entry added or linked;
+- Delivery Record names the `验收面` and `证据等级`, and reconciles with the
+  card's acceptance;
 - tests/gates actually run (not "should pass");
 - `pnpm verify` + `pnpm test` green; `pnpm test:coverage` above its floor when
   you touched library code;

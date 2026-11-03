@@ -7,7 +7,7 @@ import { readState } from './state.mjs';
 import { readTar, writeTar } from './case-tar.mjs';
 
 export const MANIFEST_NAME = 'manifest.json';
-export const MANIFEST_SCHEMA = 1;
+const MANIFEST_SCHEMA = 1;
 
 const SKIP_NAMES = new Set(['.bsim.lock', '.git', 'node_modules', 'manifest.json']);
 const SKIP_SUFFIX = ['.tmp', '.tar', '.tgz'];

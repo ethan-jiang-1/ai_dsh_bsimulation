@@ -42,7 +42,7 @@ version.
   not install, create or edit a profile, and it refuses before writing when the
   pack is not a profile layer.
 - The pack is source-mode and publish-clean: no `private`, no `bin`, an `author`,
-  `keywords`, and a floor-only engine range. npm publication is still a separate
+  `keywords`, and a bounded engine range. npm publication is still a separate
   decision; the tarball is the release artifact. The distribution around it is
   described in [68-distribution](68-distribution.md).
 - Historical notes (pre-0.4.0): 0.1.5 moved the default preset and Chinese
@@ -50,7 +50,7 @@ version.
   and leaves the settings to the user. Tag `0.1.1` was the latest annotated
   release then; tag `0.1.0` is **defective** (it predates the release artifact,
   so a tag install produces no `bsim` command). Do not use it.
-- The manifest declares `engines.dsh: ">=0.2.1-rc.2"` (a floor, no ceiling),
+- The manifest declares `engines.dsh: ">=0.2.1-rc.2 <0.3.0"` (tested range),
   `license`, `repository`, and no `bin`. `dsh.compatibility.dshReleases` is gone:
   DSH reads `engines.dsh` (or dsh peer ranges), not that field.
 - `pnpm verify` includes the `pack-artifact` and `pack-install` gates;
@@ -152,19 +152,20 @@ the standalone setup path:
 pnpm run release:smoke
 ```
 
-It creates a temporary `DSH_HOME`, creates the `bizsim` profile, installs the
-tarball with `bsim setup --from-tarball --workspace <project>`, and asserts the
-composed BizSim rows. It does not need a model and does not bind a port. A real
+It creates a temporary `DSH_HOME` and `bizsim` profile, installs the tarball
+with `dsh plugin --profile bizsim add file:<tarball>`, then runs the plain
+`bsim setup --workspace <project>` record path and asserts the composed BizSim
+rows. It does not need a model and does not bind a port. A real
 model turn is a separate controlled observation; it is not claimed by the
 keyless smoke.
 
 ## Publishing (the artifact is ready; the publish is a human step)
 
 The manifest is publish-clean: no `private`, an `author`, `keywords`, a
-user-facing `description`, an npm-style `bin` path, and `engines.dsh` stating a
-**floor** (`>=0.2.1-rc.2`) rather than a ceiling. A ceiling turns every DSH minor
-into "cannot install" for every user, and the plugin market evaluates exactly
-this range.
+user-facing `description`, **no `bin`** (the data CLI is invoked by its path), and `engines.dsh` stating a
+**tested range** (`>=0.2.1-rc.2 <0.3.0`): rc.5 already enforces engines, and a
+floor-only range would admit 0.3+ hosts the pack never ran. A vendor bump is a
+pack compatibility event; widen the ceiling only after the new host is tested.
 
 1. Publish the reviewed tarball: `npm publish _dist/<tarball>` (needs registry
    credentials; nothing else in this repo does it).

@@ -19,7 +19,7 @@ function goodManifest(overrides = {}) {
       'presets/**', 'scaffold/**', 'scripts/**', 'src/**', 'cordis.patch.yml',
       'LICENSE', 'icon.svg', 'locale/*.json',
     ],
-    engines: { node: '^22.19.0 || >=24.0.0', dsh: '>=0.2.1-rc.2' },
+    engines: { node: '^22.19.0 || >=24.0.0', dsh: '>=0.2.1-rc.2 <0.3.0' },
     ...overrides,
   };
 }
@@ -28,11 +28,11 @@ test('a release tag manifest with the packaged surface passes', () => {
   assert.deepEqual(tagManifestProblems(goodManifest(), '0.1.1'), []);
 });
 
-test('a package bin or an engine ceiling fails', () => {
+test('a package bin or an unbounded engine range fails', () => {
   const withBin = tagManifestProblems(goodManifest({ bin: { bsim: './scripts/bsim/cli.mjs' } }), '0.1.1');
   assert.match(withBin.join('\n'), /bin is not allowed/);
-  const ceiling = tagManifestProblems(goodManifest({ engines: { node: '^22.19.0 || >=24.0.0', dsh: '>=0.2.1-rc.2 <0.3.0' } }), '0.1.1');
-  assert.match(ceiling.join('\n'), /no upper bound/);
+  const unbounded = tagManifestProblems(goodManifest({ engines: { node: '^22.19.0 || >=24.0.0', dsh: '>=0.2.1-rc.2' } }), '0.1.1');
+  assert.match(unbounded.join('\n'), /tested upper bound/);
 });
 
 test('an old tag shape fails: no license/icon/locale exports or files', () => {

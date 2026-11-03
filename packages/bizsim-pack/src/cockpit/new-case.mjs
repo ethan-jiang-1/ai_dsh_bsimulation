@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { initRun } from '../lib/init.mjs';
-import { assertWorkspace } from '../../scripts/bsim/workspace.mjs';
+import { assertWorkspace } from '../lib/workspace.mjs';
 import { packRoot } from '../lib/paths.mjs';
 
 /** A manager-supplied BP stays small enough to read and quote. */

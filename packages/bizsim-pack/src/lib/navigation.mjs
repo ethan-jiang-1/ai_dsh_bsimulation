@@ -88,7 +88,7 @@ export function routeExhausted(runDir) {
   return members !== null && retryExhausted(runDir, members);
 }
 
-export function statusLabel(status) {
+function statusLabel(status) {
   return STATUS_LABEL[status] ?? status;
 }
 
@@ -158,7 +158,7 @@ export function nextGate(state) {
 }
 
 /** The gate set for a reviewed state, once its route is known. */
-export function reviewedGate(state, facts = {}) {
+function reviewedGate(state, facts = {}) {
   if (state.status === 'blocked' || state.status === 'superseded') return { target: null, gates: [] };
   const long = PANEL_RUN_TYPES.includes(state.run_type);
   const panelPev = long ? ['panel', 'pev'] : [];

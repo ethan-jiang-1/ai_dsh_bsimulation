@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { at } from '../helpers/paths.mjs';
 import { advance, init, publish, status } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs';
 import { block, decide, feedback, session, trace } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.mjs';
 import { doctor } from '../../packages/bizsim-pack/scripts/bsim/commands/doctor.mjs';
@@ -22,6 +23,7 @@ test('lifecycle commands refuse missing positional and flag values', () => {
   assert.throws(() => status.run({ positional: ['status'], flags: {} }), /missing run directory/);
   const existing = freshRun();
   assert.throws(() => advance.run({ positional: ['advance', existing], flags: {} }), /missing --to/);
+  assert.throws(() => advance.run({ positional: ['advance', existing], flags: { to: 'bogus' } }), /unknown phase/);
   assert.throws(() => publish.run({ positional: ['publish'], flags: {} }), /missing run directory/);
 });
 
@@ -42,7 +44,7 @@ test('compat and migrate commands refuse missing arguments', () => {
 test('setup rejects invalid profile, data, port, tarball, and dsh before installing', async () => {
   const dir = tempDir();
   await assert.rejects(setup.run({ flags: { 'profile-mode': 'other' } }), /profile modes are removed/);
-  await assert.rejects(setup.run({ flags: { home: path.resolve('packages/bizsim-pack') } }), /inside the pack/);
+  await assert.rejects(setup.run({ flags: { home: at('packages/bizsim-pack') } }), /inside the pack/);
   await assert.rejects(setup.run({ flags: { home: dir, profile: 'desktop' } }), /reserved/);
   await assert.rejects(setup.run({ flags: { home: dir, data: path.join(dir, 'profiles/bizsim') } }), /--data was removed in 0\.3\.0/);
   await assert.rejects(setup.run({ flags: { home: dir, 'from-tarball': true } }), /no longer installs/);
@@ -55,7 +57,7 @@ test('setup rejects invalid profile, data, port, tarball, and dsh before install
   await assert.rejects(setup.run({ flags: { home: dir, 'confine-workspace': true } }), /confinement is removed/);
   await assert.rejects(setup.run({ flags: { home: dir, data: dir } }), /--data was removed in 0\.3\.0/);
   const parent = tempDir();
-  await assert.rejects(setup.run({ flags: { home: path.join(parent, 'home'), workspace: path.resolve('packages/bizsim-pack') } }), /inside the pack/);
+  await assert.rejects(setup.run({ flags: { home: path.join(parent, 'home'), workspace: at('packages/bizsim-pack') } }), /inside the pack/);
   await assert.rejects(setup.run({ flags: { home: dir, install: true } }), /no longer installs/);
 });
 
@@ -186,7 +188,7 @@ test('doctor reports an installed pack version that differs from the current pac
   const profile = path.join(home, 'profiles/bizsim');
   const installed = path.join(profile, 'node_modules/dsh-bizsim-pack');
   fs.mkdirSync(path.dirname(installed), { recursive: true });
-  fs.cpSync(path.resolve('packages/bizsim-pack'), installed, { recursive: true });
+  fs.cpSync(at('packages/bizsim-pack'), installed, { recursive: true });
   const manifest = JSON.parse(fs.readFileSync(path.join(installed, 'package.json'), 'utf8'));
   manifest.version = '0.1.5';
   fs.writeFileSync(path.join(installed, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);

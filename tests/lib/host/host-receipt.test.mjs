@@ -57,3 +57,13 @@ test('the listener is best-effort when the case is read-only', (t) => {
     fs.chmodSync(path.join(runDir, 'logs'), 0o700);
   }
 });
+
+test('malformed present events are ignored instead of throwing', () => {
+  const runDir = freshRun();
+  assert.deepEqual(recordPresentEvent({ session: { header: { id: SESSION } }, event: { type: 'other' } }), []);
+  assert.deepEqual(recordPresentEvent({ session: { header: { id: SESSION } }, event: { type: 'deliverables/presented', data: { files: 'x' } } }), []);
+  assert.deepEqual(recordPresentEvent({ session: {}, event: eventFor(runDir) }), []);
+  assert.deepEqual(recordPresentEvent({ session: { header: { id: SESSION } }, event: { type: 'deliverables/presented', data: { files: [{}, { path: ' ' }] } } }), []);
+  const callIdFallback = { type: 'deliverables/presented', seq: 12, data: { turn: 2, callID: 'call-10', files: [{ path: path.join(runDir, 'deliverables/FINAL.md') }] } };
+  assert.equal(recordPresentEvent({ session: { header: { id: SESSION } }, event: callIdFallback }).length, 1);
+});

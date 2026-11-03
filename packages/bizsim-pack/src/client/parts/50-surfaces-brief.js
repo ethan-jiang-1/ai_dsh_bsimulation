@@ -1,0 +1,258 @@
+    // --- Surface renderers: Brief, Decision, Cases, Process ---
+    function Brief(props) {
+      var t = props.t;
+      var cwd = props.useSessions
+        ? props.useSessions(function (state) {
+          var session = state && state.byId ? state.byId[props.sessionId] : undefined;
+          return session ? session.cwd : undefined;
+        })
+        : undefined;
+      var key = cwdKey(props, cwd);
+      var view = useProjection(key);
+      var p = view.data;
+      var level = null;
+      var readiness = null;
+      var body = null;
+      if (p) {
+        level = p.process && p.process.level ? tr(t, 'level.' + p.process.level, p.process.level) : null;
+        readiness = p.readiness && p.readiness.state
+          ? { label: tr(t, 'readiness.' + p.readiness.state, p.readiness.state), tone: toneForReadiness(p.readiness.state) }
+          : null;
+      }
+      if (!cwd) {
+        body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
+      } else if (view.loading && !p) {
+        body = React.createElement(Skeleton, null);
+      } else if (projectionState(view).kind === 'no-case') {
+        body = React.createElement(StateBox, null,
+          React.createElement('div', null, tr(t, 'brief.noCase')),
+          React.createElement('div', null, tr(t, 'brief.noCaseHint')));
+      } else if (!p) {
+        body = React.createElement(StateBox, { error: true }, tr(t, 'brief.error'));
+      } else if (p.legacy) {
+        body = React.createElement(StateBox, null,
+          React.createElement('div', null, tr(t, 'brief.legacy')),
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+      } else if (p.readiness.state === 'not_ready') {
+        var missing = (p.missing || []).map(function (item) { return item.field; }).join(', ');
+        body = React.createElement(StateBox, null,
+          React.createElement('div', null, tr(t, 'brief.notReady') + (missing ? ': ' + tr(t, 'brief.missing') + ' ' + missing : '')),
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+      } else {
+        body = briefDocument({ t: t, p: p, cwd: cwd });
+      }
+      var caseId = p && p.run ? p.run.id : null;
+      return React.createElement(CockpitShell, {
+        kind: 'cockpit',
+        header: React.createElement(SurfaceHeader, {
+          t: t,
+          title: tr(t, 'brief.title'),
+          level: [level, caseId].filter(Boolean).join(' · ') || null,
+          readiness: readiness,
+          asOf: p && p.run ? p.run.as_of : null,
+          locale: props.locale,
+        }),
+        children: body,
+      });
+    }
+
+    function briefDocument(props) {
+      var t = props.t;
+      var p = props.p;
+      var cwd = props.cwd;
+      var b = p.brief || {};
+      var call = b.call || {};
+      var crux = b.crux || [];
+      var ask = b.ask || {};
+      var against = b.against || {};
+      var gaps = b.gaps || [];
+      var degraded = p.errors && p.errors.length > 0;
+      var recommendation = call.recommendation ? tr(t, 'recommendation.' + call.recommendation, call.recommendation) : null;
+      var confidence = call.confidence ? tr(t, 'confidence.' + call.confidence, call.confidence) : null;
+      var counter = [];
+      (against.dissent || []).slice(0, 2).forEach(function (item) {
+        counter.push({
+          label: tr(t, 'brief.againstDissent') + ' ' + text(item.lens, ''),
+          body: text(item.claim, '') + (item.what_would_resolve || item.resolved_by ? ' — ' + tr(t, 'view.resolve', 'resolve') + ': ' + text(item.what_would_resolve, item.resolved_by) : ''),
+        });
+      });
+      if (counter.length === 0) {
+        (against.red_team || []).slice(0, 2).forEach(function (item) {
+          counter.push({
+            label: tr(t, 'brief.againstRedTeam'),
+            body: text(item.failure_mode, '') + (item.kill_criterion ? ' — ' + tr(t, 'view.trigger') + ': ' + text(item.kill_criterion, '') : ''),
+          });
+        });
+      }
+      var next = p.ask && p.ask.hitl
+        ? (p.ask.hitl.type === 'blocked'
+          ? tr(t, 'hitl.blocked') + (p.ask.hitl.reason ? ' — ' + p.ask.hitl.reason : '')
+          : trParams(t, 'brief.hitl', { type: tr(t, 'hitl.' + p.ask.hitl.type, p.ask.hitl.type) }))
+        : tr(t, 'brief.noHuman');
+      return React.createElement('div', { className: 'bsim-doc' },
+        degraded ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'brief.degraded')) : null,
+        React.createElement('section', { className: 'bsim-hero' },
+          React.createElement('div', { className: 'bsim-hero-meta' },
+            recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null,
+            confidence ? React.createElement('span', { className: 'bsim-hero-confidence' }, confidence, React.createElement(Meter, { level: call.confidence, label: confidence })) : null),
+          React.createElement('p', { className: 'bsim-hero-reason' }, text(call.confidence_reason, '')),
+          React.createElement(Row, { label: tr(t, 'view.owner'), value: call.owner }),
+          React.createElement(Row, { label: tr(t, 'view.clock'), value: call.clock }),
+          call.reversibility ? React.createElement(Row, { label: tr(t, 'view.reversibility'), value: reversibilityLabel(t, call.reversibility) }) : null,
+          call.review_date ? React.createElement(Row, { label: tr(t, 'view.review'), value: call.review_date }) : null,
+          call.trigger ? React.createElement(Row, { label: tr(t, 'view.trigger'), value: call.trigger }) : null,
+          React.createElement('p', { className: 'bsim-note bsim-reliability' },
+            React.createElement('strong', null, tr(t, 'process.reliability') + ': '),
+            reliabilityText(t, p.reliability))),
+        crux.length ? React.createElement(Section, { title: tr(t, 'brief.crux') },
+          crux.slice(0, 3).map(function (item, index) {
+            var status = item.status ? tr(t, 'crux.' + item.status, item.status) : null;
+            return React.createElement('div', { key: index, className: 'bsim-crux' },
+              React.createElement('div', { className: 'bsim-crux-head' },
+                React.createElement('span', { className: 'bsim-crux-claim' }, text(item.claim, '')),
+                status ? React.createElement(Tag, { tone: item.status === 'verified' ? 'success' : (item.status === 'rejected' ? 'danger' : 'neutral') }, status) : null),
+              item.why ? React.createElement('p', { className: 'bsim-crux-why' }, text(item.why, '')) : null,
+              item.falsifier ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'brief.falsifier') + ': ' + text(item.falsifier, '')) : null);
+          })) : null,
+        React.createElement(Section, { title: tr(t, 'brief.against') },
+          counter.length
+            ? React.createElement('div', null, counter.map(function (item, index) {
+              return React.createElement(Paragraph, { key: index, muted: true }, item.label + ': ' + item.body);
+            }))
+            : React.createElement(Paragraph, { muted: true }, tr(t, 'brief.noAgainst'))),
+        React.createElement(Section, { title: tr(t, 'brief.gaps') },
+          gaps.length
+            ? React.createElement('div', null, gaps.slice(0, 3).map(function (item, index) {
+              var impact = text(item.impact, text(item.why, tr(t, 'view.notProvided')));
+              return React.createElement(Paragraph, { key: index, muted: true },
+                text(item.gap, '') + ' — ' + tr(t, 'brief.impact') + ': ' + impact
+                + (item.route ? ' · ' + tr(t, 'view.route') + ': ' + text(item.route, '') : '')
+                + (item.owner ? ' · ' + tr(t, 'brief.gapOwner') + ': ' + text(item.owner, '') : '')
+                + (item.due ? ' · ' + tr(t, 'brief.gapDue') + ': ' + text(item.due, '') : ''));
+            }))
+            : React.createElement(Paragraph, { muted: true }, tr(t, 'brief.noGaps'))),
+        React.createElement(Section, { title: tr(t, 'brief.ask') },
+          React.createElement('div', { className: 'bsim-ask' },
+            React.createElement('p', { className: 'bsim-ask-question' }, text(ask.question, '')),
+            React.createElement(AskOptions, { t: t, ask: ask, footnote: tr(t, 'brief.answer') }))),
+        React.createElement('p', { className: 'bsim-next' },
+          React.createElement('strong', null, tr(t, 'brief.next') + ': '), next),
+        React.createElement('div', { className: 'bsim-footer' },
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') })));
+    }
+
+    function DecisionView(props) {
+      var t = props.t || function (key) { return key; };
+      var cwd = props.cwd;
+      var key = cwdKey(props, cwd);
+      var view = useProjection(key);
+      var p = view.data;
+      var body = null;
+      if (!cwd) {
+        body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
+      } else if (view.loading && !p) {
+        body = React.createElement(Skeleton, null);
+      } else if (projectionState(view).kind === 'no-case') {
+        body = React.createElement(StateBox, null,
+          React.createElement('div', null, tr(t, 'brief.noCase')),
+          React.createElement('div', null, tr(t, 'brief.noCaseHint')));
+      } else if (!p) {
+        body = React.createElement(StateBox, { error: true }, tr(t, 'brief.error'));
+      } else if (p.legacy) {
+        body = React.createElement(StateBox, null,
+          React.createElement('div', null, tr(t, 'brief.legacy')),
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+      } else if (p.readiness.state === 'not_ready') {
+        var missing = (p.missing || []).map(function (item) { return item.field; }).join(', ');
+        body = React.createElement(StateBox, null,
+          React.createElement('div', null, tr(t, 'brief.notReady') + (missing ? ': ' + tr(t, 'brief.missing') + ' ' + missing : '')),
+          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+      } else {
+        body = decisionDocument({ t: t, p: p, cwd: cwd, locale: localeOf(props) });
+      }
+      return React.createElement('div', { className: 'bsim-view' }, body);
+    }
+
+    function decisionDocument(props) {
+      var t = props.t;
+      var p = props.p;
+      var cwd = props.cwd;
+      var b = p.brief || {};
+      var call = b.call || {};
+      var ask = b.ask || {};
+      var recommendation = call.recommendation ? tr(t, 'recommendation.' + call.recommendation, call.recommendation) : null;
+      var confidence = call.confidence ? tr(t, 'confidence.' + call.confidence, call.confidence) : null;
+      var rows = function (items, key) {
+        if (!items || items.length === 0) return React.createElement(Paragraph, { muted: true }, tr(t, 'view.none'));
+        return React.createElement('div', null, items.map(function (item, index) {
+          return React.createElement(Paragraph, { key: key + '-' + index }, item);
+        }));
+      };
+      var changeRows = (b.change || []).map(function (item, index) {
+        return React.createElement('tr', { key: 'change-' + index },
+          React.createElement('td', null, text(item.variable, '')),
+          React.createElement('td', null, text(item.current, '')),
+          React.createElement('td', null, text(item.threshold, tr(t, 'view.none'))),
+          React.createElement('td', null, text(item.effect, '') + ' ' + text(item.unit, '') + ' / ' + text(item.period, '')),
+          React.createElement('td', null, text(item.source, text(item.reason, ''))));
+      });
+      var asOf = p.run.as_of;
+      var asOfText = relativeTime(asOf, props.locale || 'zh') || text(asOf, '—');
+      return React.createElement('div', { className: 'bsim-doc' },
+        p.errors && p.errors.length ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'brief.degraded')) : null,
+        React.createElement('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline', marginBottom: 10 } },
+          React.createElement('strong', null, tr(t, 'view.decision') + ' · ' + text(p.run.id, '')),
+          React.createElement('time', { className: 'bsim-note', dateTime: asOf || undefined, title: asOf || undefined, style: { margin: 0 } }, tr(t, 'brief.updated') + ' ' + asOfText)),
+        React.createElement('section', { className: 'bsim-hero' },
+          React.createElement('div', { className: 'bsim-hero-meta' },
+            recommendation ? React.createElement(Tag, { tone: toneForRecommendation(call.recommendation) }, recommendation) : null,
+            confidence ? React.createElement('span', { className: 'bsim-hero-confidence' }, confidence, React.createElement(Meter, { level: call.confidence, label: confidence })) : null),
+          React.createElement('p', { className: 'bsim-hero-reason' }, text(call.confidence_reason, '')),
+          React.createElement(Row, { label: tr(t, 'view.owner'), value: call.owner }),
+          React.createElement(Row, { label: tr(t, 'view.clock'), value: call.clock }),
+          call.reversibility ? React.createElement(Row, { label: tr(t, 'view.reversibility'), value: reversibilityLabel(t, call.reversibility) }) : null,
+          call.review_date ? React.createElement(Row, { label: tr(t, 'view.review'), value: call.review_date }) : null,
+          call.trigger ? React.createElement(Row, { label: tr(t, 'view.trigger'), value: call.trigger }) : null),
+        React.createElement(Section, { title: tr(t, 'view.crux') },
+          rows((b.crux || []).map(function (item) {
+            return text(item.claim, '') + ' — ' + text(item.why, '') + ' (' + (item.refs || []).join(', ') + ')';
+          }), 'crux')),
+        React.createElement(Section, { title: tr(t, 'view.change') },
+          React.createElement('div', { className: 'bsim-table-wrap' },
+            React.createElement('table', { className: 'bsim-table' },
+              React.createElement('thead', null, React.createElement('tr', null,
+                React.createElement('th', null, tr(t, 'view.variable', 'variable')),
+                React.createElement('th', null, tr(t, 'view.currentValue', 'current')),
+                React.createElement('th', null, tr(t, 'view.threshold', 'threshold')),
+                React.createElement('th', null, tr(t, 'view.effect', 'effect')),
+                React.createElement('th', null, tr(t, 'view.source')))),
+              React.createElement('tbody', null, changeRows)))),
+        React.createElement(Section, { title: tr(t, 'view.against') },
+          rows([]
+            .concat((b.against && b.against.dissent ? b.against.dissent : []).map(function (item) {
+              return tr(t, 'brief.againstDissent') + ' ' + text(item.lens, '') + ': ' + text(item.claim, '') + ' — ' + tr(t, 'view.resolve', 'resolve') + ': ' + text(item.what_would_resolve, text(item.resolved_by, tr(t, 'view.none')));
+            }))
+            .concat((b.against && b.against.red_team ? b.against.red_team : []).map(function (item) {
+              return tr(t, 'brief.againstRedTeam') + ': ' + text(item.failure_mode, '') + ' — ' + tr(t, 'view.kill', 'kill') + ': ' + text(item.kill_criterion, '');
+            })), 'against')),
+        React.createElement(Section, { title: tr(t, 'view.gaps') },
+          rows((b.gaps || []).map(function (item) {
+            return text(item.gap, '') + (item.critical ? ' (critical)' : '') + ' — ' + text(item.owner, '') + ' / ' + text(item.route, '') + ' / ' + text(item.due, '');
+          }), 'gaps')),
+        React.createElement(Section, { title: tr(t, 'view.instrument') },
+          React.createElement('div', null,
+            rows((p.process.steps || []).map(function (step) { return step.id + ': ' + step.state; }), 'step'),
+            React.createElement(Paragraph, { muted: true }, text(b.instrument && b.instrument.not_done, '')))),
+        React.createElement(Section, { title: tr(t, 'view.ask') },
+          React.createElement('div', { className: 'bsim-ask' },
+            React.createElement('p', { className: 'bsim-ask-question' }, text(ask.question, '')),
+            React.createElement(AskOptions, { t: t, ask: ask, expanded: true, footnote: tr(t, 'view.answerInComposer') }))),
+        React.createElement(Section, { title: tr(t, 'view.evidence') },
+          React.createElement('div', null,
+            React.createElement(Row, { label: tr(t, 'view.source'), value: (p.provenance.sources || []).join(', ') }),
+            React.createElement(Row, { label: 'D-ID', value: p.audit.dids }),
+            React.createElement(Row, { label: 'DEC', value: p.audit.decisions }),
+            React.createElement('p', { className: 'bsim-footer' },
+              React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') })))));
+    }
+

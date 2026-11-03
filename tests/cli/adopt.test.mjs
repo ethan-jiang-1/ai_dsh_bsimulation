@@ -82,3 +82,13 @@ test('adopt refuses a workspace inside the DSH home', () => {
   const result = bsim(['adopt', run, '--workspace', inside], { DSH_HOME: home });
   assert.notEqual(result.status, 0);
 });
+
+test('adopt names a missing workspace, a bad slug, and an absent source', () => {
+  const base = tmp();
+  const run = makeRun(base);
+  const ws = path.join(base, 'project');
+  fs.mkdirSync(ws);
+  assert.match(bsim(['adopt', run]).stderr, /missing --workspace/);
+  assert.match(bsim(['adopt', run, '--workspace', ws, '--slug', 'Bad Slug']).stderr, /slug must match/);
+  assert.match(bsim(['adopt', path.join(base, 'nope'), '--workspace', ws]).stderr, /case not found/);
+});

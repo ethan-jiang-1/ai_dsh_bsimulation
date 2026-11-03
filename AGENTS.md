@@ -12,6 +12,7 @@ Start here; load the next doc only when the task needs it:
 |---|---|
 | every task starts here | this file — layout, commands, rules |
 | you are about to change behavior or accept a change | [CHARTER.md](CHARTER.md) — invariants, owners, detectors |
+| you are about to claim a face is done or close a change | [docs/evaluation.md](docs/evaluation.md) — five faces, minimum checks, evidence classes |
 | you are publishing or changing the delivery (profile, install, data, lifecycle) | [docs/guides/68-distribution.md](docs/guides/68-distribution.md) — six axes and the supported lifecycle |
 | you are changing the package form (bundle/preset/skill/client) | [docs/guides/67-dsh-pack-conformance.md](docs/guides/67-dsh-pack-conformance.md) — the plugin-publish contract |
 | a product term is ambiguous, or you are naming an artifact | [CONTEXT-MAP.md](CONTEXT-MAP.md) + [docs/CONTEXT.md](docs/CONTEXT.md) |
@@ -135,5 +136,4 @@ pnpm --dir vendor/dsh install && bash dev/vendor-build.sh
   from a static check.
 
 ## Current status
-
 Lives in [README](README.md#status). Do not restate it here: a second copy drifts.

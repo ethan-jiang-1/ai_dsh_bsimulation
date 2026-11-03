@@ -35,8 +35,8 @@ the same string as the root mirror, the git tag, and the tarball name.
 - **`bsim uninstall`.** Takes back the rows setup wrote (only while their text is
   unchanged) and the profile's deployment record; runs and sessions are never
   touched.
-- **Publishable manifest.** No `private`, `engines.dsh` states a floor
-  (`>=0.2.1-rc.2`) instead of a ceiling, and the handoff manual names the
+- **Publishable manifest.** No `private`, `engines.dsh` states a tested range
+  (`>=0.2.1-rc.2 <0.3.0`), and the handoff manual names the
   artifact's SHA-256.
 - Web-only: the Desktop `desktop` profile belongs to the Electron application and
   is refused by the install documentation and by `bsim setup`.

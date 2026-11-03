@@ -17,3 +17,10 @@ test('a probe report keeps a dated copy when the latest is overwritten', () => {
   assert.ok(archived.some((name) => name.startsWith('2026-10-28T00-00-00')));
   assert.ok(archived.some((name) => name.startsWith('2026-10-28T00-00-01')));
 });
+
+test('dsh-page cleanup never deletes an explicit home parent', () => {
+  const source = fs.readFileSync(new URL('../../probes/e2e/dsh-page.mjs', import.meta.url), 'utf8');
+  assert.match(source, /const temporaryRoot = !explicitHome;/);
+  assert.match(source, /if \(temporaryRoot && !keep && summary\.ok\)/);
+  assert.doesNotMatch(source, /if \(!keep && summary\.ok\) fs\.rmSync\(root/);
+});

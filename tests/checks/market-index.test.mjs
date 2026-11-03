@@ -29,6 +29,8 @@ function validateWithHost(document) {
     cwd: ROOT,
     encoding: 'utf8',
     timeout: 120000,
+    // The child imports vendor TS; coverage of the host's source is not ours.
+    env: { ...process.env, NODE_V8_COVERAGE: '' },
   });
   assert.equal(result.status, 0, result.stderr);
   return JSON.parse(result.stdout);
@@ -57,9 +59,10 @@ test('the index carries an inline icon and declared market metadata', () => {
   const index = buildMarketIndex({ manifest, locales, publishedAt: 1762000000, icon });
   const plugin = index.plugins[0];
   assert.match(plugin.icon, /^data:image\/svg\+xml;base64,/);
-  assert.equal(index.metadata.categories[plugin.metadata.category] !== undefined, true);
-  for (const label of plugin.metadata.labels) assert.ok(index.metadata.labels[label], `undeclared label ${label}`);
-  assert.equal(index.metadata.sortKeys.published !== undefined, true);
+  assert.equal(index.metadata.categories[plugin.metadata.category].title.en, 'Business planning');
+  for (const label of plugin.metadata.labels) assert.equal(typeof index.metadata.labels[label].title, 'object', `undeclared label ${label}`);
+  assert.equal(index.metadata.sortKeys.published.order, 'desc');
+  assert.match(index.metadata.sortKeys.published.title.en, /Published/);
   validateWithHost(index);
 });
 

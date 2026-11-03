@@ -10,6 +10,7 @@
  * parse is invalid. It never writes product state and never deletes data.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
@@ -29,7 +30,7 @@ export function auditRuns(root = repoRoot()) {
       continue;
     }
     try {
-      const state = readState(runDir);
+        const state = readState(runDir);
       results.push({
         slug: entry.name,
         kind: 'bundle',
@@ -37,6 +38,7 @@ export function auditRuns(root = repoRoot()) {
         status: state.status,
         revision: state.revision,
         structure: runGate(runDir, 'structure'),
+        trace: isDevHome(process.env.DSH_HOME) ? runGate(runDir, 'trace') : null,
         manual: state.phase === 'closed' ? null : describeManualDrift(runDir),
       });
     } catch (error) {
@@ -44,6 +46,11 @@ export function auditRuns(root = repoRoot()) {
     }
   }
   return results;
+}
+
+function isDevHome(home) {
+  if (typeof home !== 'string' || home.trim() === '') return false;
+  return path.resolve(home) !== path.join(os.homedir(), '.dsh');
 }
 
 function main() {
@@ -72,6 +79,9 @@ function main() {
       `${result.structure.ok ? 'OK   ' : 'BAD  '} ${result.slug.padEnd(20)} ${String(result.phase).padEnd(10)} ${String(result.status).padEnd(20)} rev=${result.revision}\n`,
     );
     for (const error of result.structure.errors.slice(0, 5)) process.stdout.write(`      - ${error}\n`);
+    const trace = result.trace === null ? 'unknown (DSH_HOME unset)' : result.trace.ok ? 'PASS' : 'FAIL';
+    process.stdout.write(`      trace ${trace}\n`);
+    if (result.trace && !result.trace.ok) process.stdout.write(`      - ${result.trace.errors.slice(0, 2).join('; ')}\n`);
     if (result.manual) process.stdout.write(`      ! manual: ${result.manual}\n`);
   }
   process.stdout.write(

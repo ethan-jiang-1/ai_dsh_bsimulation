@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { readResults, readSources, validatePlan, writeResults } from '../../../packages/bizsim-pack/src/lib/research.mjs';
 import { advanceViaCli, bsim, initViaCli } from '../../helpers/run.mjs';
 
 const URL_A = 'https://example.test/a';
@@ -90,4 +91,70 @@ test('accept needs reviewed and a real DEC reviewer', () => {
   assert.match(early.stderr, /reviewed/);
   advanceViaCli(runDir, ['simulated', 'reviewed']);
   assert.equal(bsim(['research', 'accept', runDir, '--source', 'SRC-2', '--reviewer', 'DEC-999']).status, 2);
+});
+
+test('validatePlan names every malformed field instead of accepting a thin plan', () => {
+  const base = {
+    schema: 1,
+    plan_id: 'RP-1',
+    gap_basis_refs: ['B-001'],
+    purpose: 'resolve the pricing gap',
+    urls: [{ url: 'https://example.test/a', purpose: 'pricing fact' }],
+    limits: { max_requests: 1, timeout_ms: 10000 },
+    output_handling: 'metadata and hash only',
+    status: 'draft',
+  };
+  const cases = [
+    [null, /JSON object/],
+    [{ ...base, schema: 2 }, /schema must be 1/],
+    [{ ...base, plan_id: 'bad id' }, /plan_id/],
+    [{ ...base, gap_basis_refs: [] }, /gap_basis_refs/],
+    [{ ...base, gap_basis_refs: ['X-1'] }, /gap_basis_refs/],
+    [{ ...base, purpose: ' ' }, /purpose/],
+    [{ ...base, urls: [] }, /at least one exact URL/],
+    [{ ...base, urls: [{ url: 'http://example.test/a', purpose: 'p' }] }, /must be https/],
+    [{ ...base, urls: [{ url: 'https://example.test/a', purpose: '' }] }, /needs a purpose/],
+    [{ ...base, limits: null }, /limits object/],
+    [{ ...base, output_handling: '' }, /output_handling/],
+    [{ ...base, status: 'approved' }, /start as draft/],
+  ];
+  for (const [plan, error] of cases) assert.throws(() => validatePlan(plan), error);
+  assert.equal(validatePlan(base), true);
+});
+
+test('research readers default to empty results and sources instead of throwing', () => {
+  const runDir = initViaCli('quick_review', { seed: true });
+  assert.deepEqual(readResults(runDir), { schema: 1, results: [] });
+  const sources = readSources(runDir);
+  assert.ok(Array.isArray(sources.sources));
+  writeResults(runDir, { schema: 1, results: [{ source_id: 'SRC-1', url: URL_A }] });
+  assert.equal(readResults(runDir).results[0].source_id, 'SRC-1');
+});
+
+test('the research CLI names unknown subcommands and invalid plan/record inputs', () => {
+  const runDir = initViaCli('quick_review', { seed: true });
+  assert.equal(bsim(['research', 'bogus', runDir]).status, 2);
+  assert.match(bsim(['research', 'plan', runDir, '--file', path.join(path.dirname(runDir), 'missing.json')]).stderr, /ENOENT|no such file/);
+
+  const bad = path.join(path.dirname(runDir), 'bad-plan.json');
+  fs.writeFileSync(bad, '{', 'utf8');
+  assert.equal(bsim(['research', 'plan', runDir, '--file', bad]).status, 2);
+
+  assert.equal(bsim(['research', 'plan', runDir, '--file', planFile()]).status, 0);
+  const unapproved = bsim(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
+  assert.equal(unapproved.status, 2);
+  assert.match(unapproved.stderr, /not approved/);
+  assert.match(bsim(['research', 'approve', runDir, '--plan', 'RP-9']).stderr, /not RP-9/);
+  assert.equal(bsim(['research', 'approve', runDir, '--plan', 'RP-1']).status, 0);
+  assert.match(bsim(['research', 'approve', runDir, '--plan', 'RP-1']).stderr, /already approved/);
+
+  const badUrl = bsim(['research', 'record', runDir, '--url', 'http://example.test/a', '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
+  assert.match(badUrl.stderr, /https/);
+  const badSha = bsim(['research', 'record', runDir, '--url', URL_A, '--sha256', 'nope', '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
+  assert.match(badSha.stderr, /64 lowercase hex/);
+  const badDate = bsim(['research', 'record', runDir, '--url', URL_A, '--sha256', HASH, '--retrieved-at', 'nope', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
+  assert.match(badDate.stderr, /ISO-8601/);
+  const notPlanned = bsim(['research', 'record', runDir, '--url', 'https://example.test/other', '--sha256', HASH, '--retrieved-at', '2026-10-23T00:00:00.000Z', '--license', 'CC-BY', '--freshness', 'x', '--quality', 'y']);
+  assert.match(notPlanned.stderr, /not in the approved plan/);
+  assert.match(bsim(['research', 'accept', runDir, '--source', 'SRC-2', '--reviewer', 'nope']).stderr, /DEC-\* id/);
 });

@@ -1,0 +1,67 @@
+    function caseReadiness(t, ready) {
+      if (ready === true) return tr(t, 'readiness.ready');
+      if (ready === false) return tr(t, 'readiness.not_ready');
+      if (typeof ready === 'string' && ready !== '') return tr(t, 'readiness.' + ready, ready);
+      return '—';
+    }
+
+    function caseQuestion(t, question) {
+      if (!question || question === '(H0 pending)') return tr(t, 'cases.pendingQuestion');
+      return question;
+    }
+
+    // Join the host project rows to the workspace snapshot by canonical path.
+    // A row is a project workspace with its runs; a run is never a project.
+    function joinCases(items, rows, paths) {
+      var byPath = {};
+      var posted = {};
+      var i;
+      for (i = 0; i < rows.length; i += 1) {
+        var rowPath = normalizePath(rows[i] && rows[i].path);
+        if (rowPath) byPath[rowPath] = rows[i];
+      }
+      for (i = 0; i < paths.length; i += 1) posted[paths[i]] = true;
+      var cases = [];
+      var notRun = 0;
+      var seen = {};
+      for (i = 0; i < items.length; i += 1) {
+        var item = items[i];
+        var path = normalizePath(item && item.path);
+        if (!path || !posted[path] || seen[path]) continue;
+        seen[path] = true;
+        var row = byPath[path];
+        if (!row) continue;
+        if (!row.isWorkspace || !Array.isArray(row.runs)) {
+          notRun += 1;
+          continue;
+        }
+        for (var runIndex = 0; runIndex < row.runs.length; runIndex += 1) {
+          cases.push({ workspace: item, row: row.runs[runIndex] });
+        }
+      }
+      cases.sort(function (left, right) {
+        return String(right.row.updatedAt || '').localeCompare(String(left.row.updatedAt || ''));
+      });
+      return { cases: cases, notRun: notRun };
+    }
+
+    function groupCases(cases, currentCwd) {
+      var groups = { needsYou: [], active: [], closed: [] };
+      var current = normalizePath(currentCwd);
+      for (var index = 0; index < cases.length; index += 1) {
+        var item = cases[index];
+        if (item.row && item.row.pending) groups.needsYou.push(item);
+        else if (item.row && item.row.phase === 'closed') groups.closed.push(item);
+        else groups.active.push(item);
+      }
+      for (var key in groups) {
+        groups[key].sort(function (left, right) {
+          var leftCurrent = normalizePath(left.row && left.row.path) === current ? 0 : 1;
+          var rightCurrent = normalizePath(right.row && right.row.path) === current ? 0 : 1;
+          if (leftCurrent !== rightCurrent) return leftCurrent - rightCurrent;
+          return String(right.row && right.row.updatedAt).localeCompare(String(left.row && left.row.updatedAt));
+        });
+      }
+      return groups;
+    }
+

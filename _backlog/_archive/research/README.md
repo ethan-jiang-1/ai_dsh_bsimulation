@@ -21,7 +21,7 @@
 改为题名目录：单材料题的目录名与材料名同 stem——stem 就是这轮研究的档案标识，改名会丢引用。
 唯一例外是 `bizsim-harness-gap/`，它本来就没有日期前缀，保留原名。
 
-## 蓝图与审计（7）
+## 蓝图与审计（8）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
@@ -32,6 +32,7 @@
 | [2026-10-22-fresh-agent-sweep/](2026-10-22-fresh-agent-sweep/README.md) · Fresh-agent sweep — seven-dimension deep review | 一个不带上下文的 agent 从零接手时，七维深审会卡在哪？ | 1 份 | [panel-gate-blank-content](../bugs/2026-10-22-panel-gate-blank-content.md)、[check-failure-no-trace](../bugs/2026-10-22-check-failure-no-trace.md) | 2026-10-23 |
 | [2026-10-27-six-dimension-cleanup-sweep/](2026-10-27-six-dimension-cleanup-sweep/README.md) · 六维大扫除 — fresh-agent 审计与清理（2026-10-27） | 第一轮六维审计发现了什么、清掉了什么？ | 1 份 | [第二轮](2026-10-28-six-dimension-second-sweep/README.md) | 2026-10-28 |
 | [2026-10-28-six-dimension-second-sweep/](2026-10-28-six-dimension-second-sweep/README.md) · 六维大扫除第二轮 — fresh-agent 审计（2026-10-28） | 第二轮审计是否把六项都推到 A−，还剩什么？ | 1 份 | [00-index History](../../../docs/00-index.md) | 2026-10-28 |
+| [2026-11-03-evaluation-history/](2026-11-03-evaluation-history/README.md) · Evaluation observations — dated history | 哪些 dated 观察从 evaluation 移出、当前契约还剩下什么？ | 1 份 | [evaluation](../../../docs/evaluation.md) | 2026-11-03 |
 
 ## 运行协议与证据（15）
 

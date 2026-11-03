@@ -28,9 +28,11 @@ export const start = {
     }
     const invocation = dshInvocation(flags);
     const args = [...invocation.args, '--profile', profile, '--port', String(port), '--no-open'];
-    const env = { ...process.env, ...(workspace ? { BSIM_WORKSPACE: workspace } : {}) };
+    // The selected home must reach the child; otherwise dsh falls back to the
+    // ambient/global home and boots a profile that the user did not select.
+    const env = { ...process.env, DSH_HOME: home, ...(workspace ? { BSIM_WORKSPACE: workspace } : {}) };
     if (flags['dry-run'] === true) {
-      process.stdout.write(`${JSON.stringify({ file: invocation.file, args, workspace, profile, port }, null, 2)}\n`);
+      process.stdout.write(`${JSON.stringify({ file: invocation.file, args, home, workspace, profile, port }, null, 2)}\n`);
       return 0;
     }
     const child = spawn(invocation.file, args, { stdio: 'inherit', env });

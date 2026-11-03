@@ -222,6 +222,7 @@ function sharedSmoke(tarball) {
 }
 
 const packBefore = packHash();
+let failed = false;
 try {
   run('pnpm', ['pack', '--pack-destination', tmp], {}, pack);
   const tarball = path.join(tmp, `dsh-bizsim-pack-${JSON.parse(fs.readFileSync(path.join(pack, 'package.json'), 'utf8')).version}.tgz`);
@@ -242,7 +243,12 @@ try {
   sharedSmoke(tarball);
   standaloneSmoke(tarball);
   if (packHash() !== packBefore) throw new Error('install/setup wrote into the pack directory');
+} catch (error) {
+  // A failing install/boot is the evidence; do not delete the temp home that
+  // produced it. The path is printed so a later agent can inspect the profile.
+  failed = true;
+  process.stdout.write(`profile smoke: KEPT ${tmp} after failure\n`);
+  throw error;
 } finally {
-  if (!keep) fs.rmSync(tmp, { recursive: true, force: true });
-  else process.stdout.write(`profile smoke: kept ${tmp}\n`);
+  if (!keep && !failed) fs.rmSync(tmp, { recursive: true, force: true });
 }

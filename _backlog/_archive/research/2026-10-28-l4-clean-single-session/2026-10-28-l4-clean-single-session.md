@@ -10,7 +10,7 @@ intent: Record one Lead session that drove a decision_review from H0 to closed w
 - BP: synthetic `tests/fixtures/bp/sample.md` (Nordic Desk), not a customer BP
 - run type: `decision_review`
 - status: closed / `accepted_working_view`, revision 11
-- session: `session-a7dc8521-3c6f-421a-a5a6-5a9545289a02`
+- session: `session-…`
   - one case-cwd Lead session (`agentPreset: "lead"`), cwd `runs/l4-lead-20261028`
   - one completed turn (`turn/end`, reason completed); teammates ran inside the
     same Lead session tree

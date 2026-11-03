@@ -3,7 +3,7 @@ import path from 'node:path';
 import { appendCheckLog } from './ledger.mjs';
 import { readState } from './state.mjs';
 
-export const ARCHIVE_DIR = '.archive';
+const ARCHIVE_DIR = '.archive';
 const SIDECAR_SCHEMA = 1;
 
 function stamp() {
@@ -14,7 +14,7 @@ export function archiveRoot(caseDir) {
   return path.join(path.dirname(path.resolve(caseDir)), ARCHIVE_DIR);
 }
 
-export function isArchivedDir(dir) {
+function isArchivedDir(dir) {
   return path.basename(path.dirname(path.resolve(dir))) === ARCHIVE_DIR;
 }
 

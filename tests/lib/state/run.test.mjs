@@ -170,7 +170,18 @@ test('manual drift compares a run copy with the current pack', () => {
   assert.equal(describeManualDrift(runDir), null, 'a fresh run copies the current manual');
   fs.appendFileSync(path.join(runDir, 'AGENTS.md'), '\nold rule\n');
   assert.deepEqual(manualDrift(runDir).stale, ['AGENTS.md']);
+  fs.appendFileSync(path.join(runDir, 'reference/PHASES.md'), '\nolder rule\n');
+  assert.deepEqual(manualDrift(runDir).stale, ['AGENTS.md', 'reference/PHASES.md']);
   assert.match(describeManualDrift(runDir), /run manual does not match the pack/);
+});
+
+test('a missing root manual is reported, and a pre-reference run skips reference files', () => {
+  const runDir = freshRun('quick_review');
+  fs.rmSync(path.join(runDir, 'reference/PHASES.md'));
+  assert.deepEqual(manualDrift(runDir).missing, [], 'a pre-reference run is not warned about files it never had');
+  fs.rmSync(path.join(runDir, 'AGENTS.md'));
+  assert.ok(manualDrift(runDir).missing.includes('AGENTS.md'));
+  assert.match(describeManualDrift(runDir), /missing AGENTS\.md/);
 });
 
 test('init refuses a missing BP file', () => {

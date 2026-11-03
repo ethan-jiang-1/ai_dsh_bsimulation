@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { at } from '../helpers/paths.mjs';
 
 const PRESETS = ['lead', 'analyst', 'critic', 'panelist', 'validator'];
-const PRESET_DIR = path.resolve('packages/bizsim-pack/presets');
-const REFERENCE = path.resolve('packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md');
-const WORKSPACE_MANUAL = path.resolve('packages/bizsim-pack/scaffold/AGENTS.md');
+const PRESET_DIR = at('packages/bizsim-pack/presets');
+const REFERENCE = at('packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md');
+const WORKSPACE_MANUAL = at('packages/bizsim-pack/scaffold/AGENTS.md');
 
 function read(file) {
   assert.ok(fs.existsSync(file), `missing file: ${path.relative(process.cwd(), file)}`);

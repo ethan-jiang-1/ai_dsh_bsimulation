@@ -1,0 +1,233 @@
+    // --- Host bridge: one store, conditional fetch, polling hooks ---
+    var store = {};
+    function entry(key) {
+      if (!store[key]) {
+        store[key] = { data: null, error: null, failure: null, loading: true, listeners: [], timer: null, started: false };
+      }
+      return store[key];
+    }
+    function snapshot(current) {
+      // `failure` is the classified refusal; dropping it here is what let the
+      // panels fall back to the error branch for every non-200.
+      return { loading: current.loading, data: current.data, error: current.error, failure: current.failure };
+    }
+    function notify(current) {
+      var next = snapshot(current);
+      for (var i = 0; i < current.listeners.length; i += 1) current.listeners[i](next);
+    }
+    function schedule(key) {
+      var current = entry(key);
+      if (current.timer) clearTimeout(current.timer);
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      current.timer = setTimeout(function () { load(key); }, POLL_MS);
+    }
+    function pause(key) {
+      var current = entry(key);
+      if (current.timer) clearTimeout(current.timer);
+      current.timer = null;
+    }
+    // A key is either a run path or `session:<id>`; the host resolves the
+    // session's bound run, so the client never has to know a run path.
+    function projectionUrl(key, detail) {
+      var base = /^session:/.test(key)
+        ? '/bizsim/projection?session=' + encodeURIComponent(key.slice('session:'.length))
+        : '/bizsim/projection?run=' + encodeURIComponent(key);
+      return detail ? base + '&detail=' + detail : base;
+    }
+    function load(key) {
+      var current = entry(key);
+      if (current.loading && !current.data) notify(current);
+      if (typeof fetch !== 'function') {
+        current.loading = false;
+        current.error = 'fetch unavailable';
+        notify(current);
+        return;
+      }
+      fetch(projectionUrl(key), { cache: 'no-store' })
+        .then(function (response) {
+          if (response.ok) return response.json();
+          // A refusal carries a code; the status is diagnosis, not copy.
+          return response.json().catch(function () { return {}; }).then(function (body) {
+            var failure = new Error((body && body.error) || 'projection read failed');
+            failure.code = (body && body.code) || 'error';
+            failure.status = response.status;
+            throw failure;
+          });
+        })
+        .then(function (data) {
+          current.data = data;
+          current.error = null;
+          current.failure = null;
+          current.loading = false;
+          notify(current);
+          schedule(key);
+        })
+        .catch(function (error) {
+          current.error = error.message;
+          current.failure = { code: error.code || 'error', status: error.status || 0 };
+          current.loading = false;
+          notify(current);
+          schedule(key);
+        });
+    }
+    function subscribe(key, listener) {
+      var current = entry(key);
+      current.listeners.push(listener);
+      if (!current.started) {
+        current.started = true;
+        load(key);
+      } else {
+        listener(snapshot(current));
+      }
+      return function () {
+        current.listeners = current.listeners.filter(function (item) { return item !== listener; });
+        if (current.listeners.length === 0) {
+          current.started = false;
+          pause(key);
+        }
+      };
+    }
+    function cwdKey(props, cwd) {
+      return props && props.sessionId ? 'session:' + props.sessionId : cwd;
+    }
+    function useProjection(cwd) {
+      var state = React.useState({ loading: Boolean(cwd), data: null, error: null });
+      var view = state[0];
+      var setView = state[1];
+      React.useEffect(function () {
+        if (!cwd) {
+          setView({ loading: false, data: null, error: 'no-workspace' });
+          return undefined;
+        }
+        setView({ loading: true, data: null, error: null });
+        var unsubscribe = subscribe(cwd, function (next) { setView(next); });
+        var focus = function () { load(cwd); };
+        var visibility = function () {
+          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') pause(cwd);
+          else load(cwd);
+        };
+        if (typeof window !== 'undefined') window.addEventListener('focus', focus);
+        if (typeof document !== 'undefined') document.addEventListener('visibilitychange', visibility);
+        return function () {
+          unsubscribe();
+          if (typeof window !== 'undefined') window.removeEventListener('focus', focus);
+          if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', visibility);
+        };
+      }, [cwd]);
+      return view;
+    }
+
+    function normalizePath(value) {
+      if (typeof value !== 'string' || value === '') return null;
+      var trimmed = value.replace(/\/+$/, '');
+      return trimmed === '' ? '/' : trimmed;
+    }
+
+    // The client sends only the workspace paths it already has, at most the
+    // host bound. It never scans a runs root for cases.
+    function workspacePaths(items) {
+      var seen = {};
+      var paths = [];
+      for (var i = 0; i < items.length; i += 1) {
+        var current = normalizePath(items[i] && items[i].path);
+        if (!current || seen[current]) continue;
+        seen[current] = true;
+        paths.push(current);
+        if (paths.length === MAX_CASE_PATHS) break;
+      }
+      return paths;
+    }
+
+    function workspaceSnapshot(workspaces) {
+      return workspaces && workspaces.list && typeof workspaces.list.getSnapshot === 'function'
+        ? workspaces.list.getSnapshot()
+        : null;
+    }
+
+    // The process document is heavy; fetch it lazily for the visible tab only,
+    // never on the Brief/Decision 2s poll. Focus refreshes it.
+    function useProcess(cwd) {
+      var state = React.useState({ loading: Boolean(cwd), data: null, error: null });
+      var view = state[0];
+      var setView = state[1];
+      React.useEffect(function () {
+        if (!cwd) {
+          setView({ loading: false, data: null, error: 'no-workspace' });
+          return undefined;
+        }
+        setView({ loading: true, data: null, error: null });
+        var alive = true;
+        var fetchProcess = function () {
+          fetch(projectionUrl(cwd, 'process'), { cache: 'no-store' })
+            .then(function (response) {
+              if (!response.ok) throw new Error('process HTTP ' + response.status);
+              return response.json();
+            })
+            .then(function (data) {
+              if (alive) setView({ loading: false, data: data, error: null });
+            })
+            .catch(function (error) {
+              if (alive) setView({ loading: false, data: null, error: error && error.message ? error.message : String(error) });
+            });
+        };
+        fetchProcess();
+        var focus = function () { fetchProcess(); };
+        if (typeof window !== 'undefined') window.addEventListener('focus', focus);
+        return function () {
+          alive = false;
+          if (typeof window !== 'undefined') window.removeEventListener('focus', focus);
+        };
+      }, [cwd]);
+      return view;
+    }
+
+    function useCases(workspaces, refresh) {
+      var version = React.useState(0);
+      var setVersion = version[1];
+      React.useEffect(function () {
+        var list = workspaces && workspaces.list;
+        if (!list || typeof list.subscribe !== 'function') return undefined;
+        return list.subscribe(function () { setVersion(function (value) { return value + 1; }); });
+      }, [workspaces]);
+      var snapshot = workspaceSnapshot(workspaces);
+      var items = snapshot && snapshot.items ? snapshot.items : [];
+      var paths = workspacePaths(items);
+      var key = paths.join('\n');
+      var state = React.useState({ loading: true, rows: [], error: null });
+      var view = state[0];
+      var setView = state[1];
+      React.useEffect(function () {
+        if (paths.length === 0) {
+          setView({ loading: false, rows: [], error: null });
+          return undefined;
+        }
+        if (typeof fetch !== 'function') {
+          setView({ loading: false, rows: [], error: 'fetch unavailable' });
+          return undefined;
+        }
+        var alive = true;
+        setView(function (current) { return { loading: true, rows: current.rows, error: null }; });
+        fetch('/bizsim/cases', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ paths: paths }),
+          cache: 'no-store',
+        })
+          .then(function (response) {
+            if (!response.ok) throw new Error('cases HTTP ' + response.status);
+            return response.json();
+          })
+          .then(function (data) {
+            if (!alive) return;
+            var rows = Array.isArray(data) ? data : data && Array.isArray(data.cases) ? data.cases : [];
+            setView({ loading: false, rows: rows, error: null });
+          })
+          .catch(function (error) {
+            if (!alive) return;
+            setView({ loading: false, rows: [], error: error.message });
+          });
+        return function () { alive = false; };
+      }, [key, refresh]);
+      return { view: view, items: items, paths: paths, snapshot: snapshot };
+    }
+

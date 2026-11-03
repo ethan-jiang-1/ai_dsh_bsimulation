@@ -45,7 +45,10 @@ const workspace = path.join(tmp, 'project 空格');
 fs.mkdirSync(workspace, { recursive: true });
 try {
   const dsh = makeFakeDsh(tmp, pack);
-  const setup = JSON.parse(run(['setup', '--install', '--home', home, '--workspace', workspace, '--dsh', dsh, '--json']));
+  const dshEnv = { ...process.env, DSH_HOME: home };
+  execFileSync(dsh, ['--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], { cwd: root, env: dshEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+  execFileSync(dsh, ['plugin', '--profile', 'bizsim', 'add', `file:${pack}`], { cwd: root, env: dshEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+  const setup = JSON.parse(run(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh, '--json']));
   if (path.resolve(setup.workspace.path) !== fs.realpathSync(workspace)) throw new Error(`setup recorded ${setup.workspace?.path}`);
   if (!fs.existsSync(path.join(home, 'bizsim/setup.json'))) throw new Error('setup record missing');
 
@@ -61,7 +64,7 @@ try {
   if (!status.includes('case-windows')) throw new Error('status did not name the case');
   const listed = run(['list'], { DSH_HOME: home, BSIM_CASES: '' });
   if (!listed.includes('case-windows')) throw new Error('list did not use the setup root');
-  run(['index', data]);
+  run(['index', '--workspace', workspace]);
 
   const local = execFileSync(process.execPath, [path.join(caseDir, 'bin/bsim.mjs'), 'status', caseDir], {
     cwd: caseDir,
@@ -71,9 +74,9 @@ try {
   if (!local.includes('case-windows')) throw new Error('case-local Node resolver failed');
   if (!fs.existsSync(path.join(caseDir, 'bin/bsim.cmd'))) throw new Error('case-local cmd shim missing');
 
-  const target = path.join(data, 'case migrated');
+  const target = path.join(workspace, 'runs', 'case-migrated');
   const migrated = JSON.parse(run(['migrate-case', caseDir, target]));
-  if (migrated.run_id !== 'case migrated' || migrated.session_id !== null) throw new Error('migrate-case identity is wrong');
+  if (migrated.run_id !== 'case-migrated' || migrated.session_id !== null) throw new Error('migrate-case identity is wrong');
   if (!fs.existsSync(path.join(caseDir, 'state.json'))) throw new Error('migrate-case moved the source');
 
   run(['clean', '--home', home, '--profile', 'bizsim', '--yes']);

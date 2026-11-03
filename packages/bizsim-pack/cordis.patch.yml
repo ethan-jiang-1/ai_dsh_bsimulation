@@ -3,8 +3,8 @@
 #
 # This layer is intentionally polite: it does not choose the profile's default
 # preset or locale, does not disable host tools, and does not insert
-# `tool-present` (the Lead preset carries it). `bsim setup` adds those defaults
-# only for a dedicated profile.
+# `tool-present` (the Lead preset carries it). `bsim setup` records a deployment;
+# it never adds rows or chooses a default preset/locale.
 
 # Agent Teams is the main collaboration channel for full runs. The one-of-two
 # constraint is preflighted by setup/doctor; this layer owns both host rows.

@@ -39,7 +39,7 @@ generated run-local resolver; it is not an install or launch entry
 | Entry form (`apply`, no mixed default) | load-time break | `src/index.js` exports `apply`; host row loads it |
 | Patch exists/parses; `dsh.bundle.patch` | install skip/reject | `checks/gates/pack.mjs` + `pnpm pack` |
 | Self-contained entry/client/patch | post-install break | `pack-artifact` + `pack-install` |
-| `engines.dsh` or DSH peers | install/activation reject | `engines.dsh` is a floor with no ceiling; `pack.mjs` rejects an upper bound |
+| `engines.dsh` or DSH peers | install/activation reject | `engines.dsh` has a floor and a tested upper bound; `pack.mjs` requires the bound and the pinned host |
 | Declared `Config` validates | row skipped | no `Config` on the Host half; presets are static rows |
 | Display metadata | quality only | `icon.svg` + `locale/*.json` checked by pack gate |
 
@@ -55,7 +55,9 @@ owner, authority, source, path, scope, readers, writers, rebuildability and
 retention — is one row in the [data card](../design/80-case-data.md). Do not
 add a second classification table here.
 
-## 4. Deliberate exceptions (do not "fix" without a product decision)
+## 4. Deliberate exceptions
+
+Do not "fix" these without a product decision.
 
 The delivery-level choices (data CLI, thin bootstrap, deployment record) are
 registered with their exit conditions in
@@ -71,7 +73,7 @@ implementation-level ones are:
    being treated as current authority.
 3. **Source-mode tarball.** All runtime files are runnable `.js`/`.mjs`; there is
    no `lib/` build, and the manifest stays publish-ready (no `private`, with
-   `author`, `keywords`, a floor-only `engines.dsh`). Publishing is the human
+   `author`, `keywords`, a bounded `engines.dsh`). Publishing is the human
    step in [65-release](65-release.md); the market index is generated from the
    same manifest by `checks/release/market-index.mjs`.
 4. **Four DSH format adapters.** `bsim` runs outside the Host process, so the
@@ -108,7 +110,7 @@ implementation-level ones are:
 
 | Claim | Evidence |
 |---|---|
-| Bundle metadata/patch/icon/locale; no `bin`; floor-only engine | `checks/gates/pack.mjs` + `tests/checks/framework.test.mjs` |
+| Bundle metadata/patch/icon/locale; no `bin`; bounded engine | `checks/gates/pack.mjs` + `tests/checks/framework.test.mjs` |
 | Tarball contents / tracked surface | `checks/release/artifact.mjs` + `tests/checks/release-artifact.test.mjs` + `tests/installation/artifact-clean.test.mjs` |
 | Clean install + standalone + uninstall + no pack writes | `checks/release/profile-smoke.mjs` + `tests/checks/install-gate.test.mjs` |
 | Market index is a valid format-1 document | `tests/checks/market-index.test.mjs` (pinned host `parseMarketIndex`) |
@@ -150,11 +152,11 @@ it. Revisit the schema route if the host fixes the proxy.
 
 ## 6. Publishing checklist
 
-- [ ] `pnpm verify` (15 gates) and `pnpm test` green; `pnpm release:preflight --previous-ref <ref>` green on macOS/Linux.
+- [ ] `pnpm verify` (it prints the gate count) and `pnpm test` green; `pnpm release:preflight --previous-ref <ref>` green on macOS/Linux.
 - [ ] `pnpm run release:smoke` green; `pnpm run release:upgrade-smoke -- --ref <previous-release-ref>` green; `pnpm export-dist` regenerates `_dist/` and only its manual is tracked.
 - [ ] `pnpm pack --dry-run` contains icon/locale/preset patches/client/HITL.
 - [ ] `bsim doctor --profile <p> --workspace <dir>` clean; one-of-two resolved.
-- [ ] README Data/Compatibility still matches the code; `engines.dsh` has no ceiling.
+- [ ] README Data/Compatibility still matches the code; `engines.dsh` is bounded to the tested host line.
 - [ ] No run data, secrets, or absolute machine paths in the tarball.
 
 ## See also

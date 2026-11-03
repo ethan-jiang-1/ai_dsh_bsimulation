@@ -46,6 +46,9 @@ test('a schema outside the supported range fails closed', () => {
   const advance = bsim(['advance', runDir, '--to', 'framed']);
   assert.equal(advance.status, 2);
   assert.match(advance.stderr, /v7\.\.v10/);
+  const accept = bsim(['accept-pack', runDir]);
+  assert.equal(accept.status, 2);
+  assert.match(accept.stderr, /outside this pack's supported range/);
 });
 
 test('accept-pack is a no-op error when the pack already matches or is accepted', () => {
@@ -122,4 +125,15 @@ test('migrate-case refuses a non-empty target and an unsupported source', () => 
   const unsupported = bsim(['migrate-case', runDir, path.join(path.dirname(runDir), 'case-unsupported')]);
   assert.equal(unsupported.status, 2);
   assert.match(unsupported.stderr, /supported range/);
+});
+
+test('migrate-case refuses a missing source, a nested target, and an occupied target', () => {
+  const runDir = freshRun();
+  const base = path.dirname(runDir);
+  assert.match(bsim(['migrate-case', path.join(base, 'missing'), path.join(base, 'new')]).stderr, /not a directory/);
+  assert.match(bsim(['migrate-case', runDir, path.join(runDir, 'child')]).stderr, /inside the source/);
+  const occupied = path.join(base, 'occupied');
+  fs.mkdirSync(occupied, { recursive: true });
+  fs.writeFileSync(path.join(occupied, 'x'), 'x');
+  assert.match(bsim(['migrate-case', runDir, occupied]).stderr, /not empty/);
 });

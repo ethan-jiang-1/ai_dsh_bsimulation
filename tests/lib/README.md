@@ -6,8 +6,8 @@ behavior, then register it here and in `docs/spec-trace.md`.
 
 | Dir | Suites | Owns |
 |---|---|---|
-| `state/` | `state`, `run`, `phase-graph`, `human-control`, `on-demand`, `navigation`, `hitl`, `comparison-set`, `comparison-round`, `adoption-guard`, `failure-rerun`, `h2-no-candidate` | phases, state writer, route, HITL, rerun |
-| `gates/` | `gates`, `artifact-gates`, `brief`, `candidate-plan`, `did-settlement`, `frame-binding`, `iteration-binding`, `agent-pack`, `publish`, `present-receipt`, `scenario`, `sources` | run gates and artifact contracts |
+| `state/` | `state`, `run`, `phase-graph`, `human-control`, `on-demand`, `navigation`, `hitl`, `comparison-set`, `adoption-guard`, `failure-rerun`, `h2-no-candidate` | phases, state writer, route, HITL, rerun |
+| `gates/` | `gates`, `artifact-gates`, `brief`, `candidate-plan`, `did-settlement`, `frame-binding`, `iteration-binding`, `comparison-round`, `agent-pack`, `publish`, `present-receipt`, `scenario`, `sources` | run gates and artifact contracts |
 | `evidence/` | `trace`, `trace-run`, `session-log`, `session-adapter`, `replay`, `research`, `egress` | trace, log adapter, replay, research |
 | `case/` | `pack-id`, `compat`, `portability`, `case-tar`, `case-archive`, `case-export` | identity, portability, archive/export |
 | `host/` | `host-apply`, `host-directory`, `host-publish`, `host-receipt`, `host-session-link`, `host-workspace` | host-half wiring |

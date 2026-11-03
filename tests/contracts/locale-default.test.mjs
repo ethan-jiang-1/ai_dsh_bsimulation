@@ -17,7 +17,9 @@ test('the bundle leaves locale choice to the profile', () => {
   );
 });
 
-test('the client never forces a locale', () => {
+test('the client registers both dictionaries and never forces a locale', () => {
   const source = fs.readFileSync(CLIENT, 'utf8');
+  assert.match(source, /ctx\.locale\.register\(NS, \{ zh: ZH, en: EN \}\)/, 'the client must register both dictionaries');
+  assert.match(source, /function localeOf\(/, 'the client reads the host locale');
   assert.doesNotMatch(source, /setLocale\(/, 'the locale service owns the preference; the plugin must not force it');
 });

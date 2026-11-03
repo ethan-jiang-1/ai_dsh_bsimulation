@@ -37,6 +37,18 @@ test('start --dry-run plans the native profile launch with BSIM_WORKSPACE', () =
   assert.deepEqual(planned.args.slice(0, 2), ['--profile', 'bizsim']);
 });
 
+test('start passes the selected home to the spawned dsh', () => {
+  const home = tmp();
+  const ws = workspaceWithRun();
+  const marker = path.join(home, 'seen-home.txt');
+  const fake = path.join(home, 'fake-dsh.sh');
+  fs.writeFileSync(fake, `#!/bin/sh\nprintf '%s' \"$DSH_HOME\" > \"${marker}\"\nexit 0\n`);
+  fs.chmodSync(fake, 0o755);
+  const result = bsim(['start', '--home', home, '--workspace', ws, '--dsh', fake, '--port', '3211']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(fs.readFileSync(marker, 'utf8'), path.resolve(home));
+});
+
 test('start --dry-run with no workspace still plans a launch', () => {
   const away = tmp();
   const result = bsim(['start', '--dry-run'], {}, away);
@@ -48,3 +60,10 @@ test('start rejects an invalid port', () => {
   assert.notEqual(bsim(['start', '--port', 'abc', '--dry-run']).status, 0);
   assert.notEqual(bsim(['start', '--port', '70000', '--dry-run']).status, 0);
 });
+
+test('start rejects the removed data root and a file home', () => {
+  const removed = bsim(['start', '--dry-run'], { BSIM_CASES: 'legacy' });
+  assert.equal(removed.status, 2);
+  assert.match(removed.stderr, /BSIM_CASES was removed/);
+});
+

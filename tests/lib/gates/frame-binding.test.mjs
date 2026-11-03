@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
-import { defaultBasisRow, freshRun, writeBasis, writeFrame } from '../../helpers/run.mjs';
+import { checkFrame } from '../../../packages/bizsim-pack/src/lib/gates/frame.mjs';
+import { confirmFrame, defaultBasisRow, freshRun, writeBasis, writeFrame } from '../../helpers/run.mjs';
 
 function constraint(ref = 'FC-1', id = 'B-002') {
   return [id, 'constraint', 'SRC-1', 'statement', 'budget cap', 'EUR', 'FY', 'decision_critical', 'base', 'usable', 'high', 'none', ref];
@@ -58,4 +59,54 @@ test('a legacy run keeps the old basis rules', () => {
   fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
   const result = runGate(runDir, 'basis');
   assert.equal(result.ok, true, result.errors.join('; '));
+});
+
+test('the frame gate names placeholder sections and malformed tables', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  fs.writeFileSync(path.join(runDir, 'frame/GOAL.md'), '# GOAL\n\n## Objective\n\nTBD\n', 'utf8');
+  const thin = runGate(runDir, 'frame');
+  assert.equal(thin.ok, false);
+  const text = thin.errors.join('; ');
+  assert.match(text, /missing ## Intended outcome/);
+  assert.match(text, /## Objective is empty or a placeholder/);
+  assert.match(text, /missing ## Success measures table/);
+  fs.writeFileSync(path.join(runDir, 'frame/GOAL.md'), [
+    '# GOAL',
+    '## Objective', 'ship it', '## Intended outcome', 'revenue', '## Decision owner', 'board',
+    '## Non-goals', 'no hiring', '## Risk posture', 'balanced',
+    '## Success measures', '| id | target |', '|---|---|', '| SM-1 | 10 |',
+    '## Fixed constraints', '| id | constraint | source |', '|---|---|---|', '| FC-1 | cap | SRC-1 |',
+  ].join('\n'), 'utf8');
+  const malformed = runGate(runDir, 'frame');
+  assert.equal(malformed.ok, false);
+  assert.match(malformed.errors.join('; '), /needs a measure column/);
+});
+
+test('the optional Decision preferences table may be absent', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  confirmFrame(runDir);
+  const file = path.join(runDir, 'frame/GOAL.md');
+  const text = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, text.replace(/## Decision preferences[\s\S]*?(?=## Decision owner)/, ''), 'utf8');
+  const result = runGate(runDir, 'frame');
+  assert.equal(result.ok, true, result.errors.join('; '));
+});
+
+test('checkFrame keeps the explicit H0 confirm boundary for a legacy run', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  const file = path.join(runDir, 'state.json');
+  const dropSchema = () => {
+    const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+    delete state.run_schema_version;
+    fs.writeFileSync(file, JSON.stringify(state, null, 2));
+  };
+  dropSchema();
+  const pending = checkFrame(runDir);
+  assert.equal(pending.ok, false);
+  assert.match(pending.errors.join('; '), /legacy run: no frame_run confirm/);
+  confirmFrame(runDir);
+  dropSchema();
+  const confirmed = checkFrame(runDir);
+  assert.equal(confirmed.ok, true, confirmed.errors.join('; '));
+  assert.equal(confirmed.legacy, true);
 });

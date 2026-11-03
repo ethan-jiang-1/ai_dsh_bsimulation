@@ -296,3 +296,24 @@ test('the parity table is required and its rows name evidence', () => {
   write(root, 'dev/README.md', '# dev\n');
   assert.match(checkDevParity(root).errors.join('\n'), /no "## Dev\/product parity" section/);
 });
+
+test('docs-links gate catches a broken heading anchor', () => {
+  const root = tempRoot();
+  write(root, 'docs/a.md', '# A\n\n## Real heading\n');
+  write(root, 'docs/b.md', '[ok](a.md#real-heading)\n');
+  assert.equal(checkDocsLinks(root).ok, true);
+  write(root, 'docs/c.md', '[gone](a.md#gone)\n');
+  expectError(checkDocsLinks(root), /no heading anchor/, 'docs-links anchor');
+});
+
+test('host-boundary gate catches src importing the CLI tree', () => {
+  const root = tempRoot();
+  write(root, 'packages/bizsim-pack/src/bad.mjs', "import x from '../../scripts/bsim/env.mjs';\n");
+  expectError(checkHostBoundary(root), /CLI tree/, 'host-boundary src->scripts');
+});
+
+test('host-boundary gate accepts a clean host half', () => {
+  const root = tempRoot();
+  write(root, 'packages/bizsim-pack/src/ok.mjs', 'export const value = 1;\n');
+  assert.deepEqual(checkHostBoundary(root), { ok: true, errors: [] });
+});

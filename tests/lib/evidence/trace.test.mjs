@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
-import { attachSession, traceEvents, writeTrace } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
+import { attachSession, traceEvents, traceRun, writeTrace } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
 import { portableCaseText } from '../../../packages/bizsim-pack/src/lib/paths.mjs';
 import { withHome } from '../../helpers/run.mjs';
 import { BP } from '../../helpers/paths.mjs';
@@ -91,6 +91,11 @@ test('trace gate accepts a session bound to this run directory', () => {
   writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir);
   const result = withHome(home, () => runGate(runDir, 'trace'));
   assert.equal(result.ok, true, result.errors.join('; '));
+  withHome(home, () => {
+    const text = traceRun(runDir);
+    assert.match(text, /session cwd: this case/);
+    assert.doesNotMatch(text, /another directory/);
+  });
 });
 
 test('trace gate rejects a session run under a different preset', () => {
@@ -182,4 +187,42 @@ test('portableCaseText rewrites the case root, the DSH home, and the OS home', (
     if (previous === undefined) delete process.env.DSH_HOME;
     else process.env.DSH_HOME = previous;
   }
+});
+
+test('attachSession refuses legacy, unbound, foreign, and cwd-less sessions', () => {
+  const runDir = freshRun();
+  const workspace = path.dirname(runDir);
+  const other = path.join(workspace, 'other-run');
+  fs.mkdirSync(other, { recursive: true });
+  const writeLog = (id, events) => {
+    const dir = path.join(workspace, 'home', 'sessions', '--group--', id);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`);
+  };
+  writeLog('session-legacy-0001', [{ type: 'session', id: 'session-legacy-0001', cwd: runDir }]);
+  writeLog('session-unbound-0001', [{ type: 'session', id: 'session-unbound-0001', cwd: workspace }]);
+  writeLog('session-foreign-0001', [
+    { type: 'session', id: 'session-foreign-0001', cwd: workspace },
+    { type: 'working-directory/change', data: { cwd: other } },
+  ]);
+  writeLog('session-nocwd-0001', [{ type: 'session', id: 'session-nocwd-0001' }]);
+  withHome(path.join(workspace, 'home'), () => {
+    assert.throws(() => attachSession(runDir, 'session-legacy-0001'), /legacy-cwd-is-run/);
+    assert.throws(() => attachSession(runDir, 'session-unbound-0001'), /not yet bound/);
+    assert.throws(() => attachSession(runDir, 'session-foreign-0001'), /working in/);
+    assert.throws(() => attachSession(runDir, 'session-nocwd-0001'), /no session\.cwd/);
+  });
+});
+
+test('traceRun names a legacy cwd-is-run session as the gate failure it is', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  const dir = path.join(home, 'sessions', '--group--', 'session-missing-0001');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${JSON.stringify({ type: 'session', id: 'session-missing-0001', cwd: runDir })}\n`);
+  withHome(home, () => {
+    const text = traceRun(runDir);
+    assert.match(text, /legacy cwd-is-run/);
+    assert.match(text, /trace gate rejects it/);
+  });
 });

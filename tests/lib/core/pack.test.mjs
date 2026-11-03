@@ -136,3 +136,102 @@ test('bsim pack writes stdout and leaves the case byte-identical', () => {
   assert.match(result.stdout, /决策包/);
   assert.deepEqual(hashes(runDir), before);
 });
+
+test('a case with missing or malformed appendices still renders', () => {
+  const runDir = packRun();
+  fs.rmSync(path.join(runDir, 'scenarios/SCENARIOS.md'), { force: true });
+  fs.rmSync(path.join(runDir, 'panel/verdicts'), { recursive: true, force: true });
+  fs.writeFileSync(path.join(runDir, 'basis/basis.json'), '{', 'utf8');
+  const pack = renderDecisionPack(runDir);
+  assert.equal(pack.degraded, false);
+  assert.match(pack.markdown, /数据：未提供/);
+  assert.match(pack.markdown, /来源：未提供/);
+});
+
+test('a panel verdict with an invalid JSON body degrades that row', () => {
+  const runDir = packRun();
+  fs.writeFileSync(path.join(runDir, 'panel/verdicts/broken.json'), '{', 'utf8');
+  const pack = renderDecisionPack(runDir);
+  assert.match(pack.markdown, /broken\.json：未提供/);
+});
+
+test('legacy and not-ready pages say FINAL is missing when the file is absent', () => {
+  const legacy = packRun({ schema: 8 });
+  fs.rmSync(path.join(legacy, 'deliverables/FINAL.md'));
+  assert.match(renderDecisionPack(legacy).markdown, /FINAL：未提供/);
+  const notReady = packRun({ brief: false });
+  fs.rmSync(path.join(notReady, 'deliverables/FINAL.md'));
+  assert.match(renderDecisionPack(notReady).markdown, /FINAL：未提供/);
+});
+
+test('empty sources, scenarios, panel, and PEV degrade to 未提供 instead of throwing', () => {
+  const runDir = packRun();
+  fs.writeFileSync(path.join(runDir, 'basis/sources.json'), '{', 'utf8');
+  fs.writeFileSync(path.join(runDir, 'scenarios/SCENARIOS.md'), '', 'utf8');
+  fs.rmSync(path.join(runDir, 'panel/verdicts'), { recursive: true, force: true });
+  fs.rmSync(path.join(runDir, 'pev'), { recursive: true, force: true });
+  const pack = renderDecisionPack(runDir);
+  assert.equal(pack.degraded, false);
+  assert.match(pack.markdown, /来源：未提供/);
+  assert.match(pack.markdown, /未提供/);
+});
+
+test('an empty panel directory and a legacy run without an id still render', () => {
+  const emptyPanel = packRun();
+  fs.rmSync(path.join(emptyPanel, 'panel/verdicts'), { recursive: true, force: true });
+  fs.mkdirSync(path.join(emptyPanel, 'panel/verdicts'), { recursive: true });
+  assert.equal(renderDecisionPack(emptyPanel).degraded, false);
+});
+
+test('the footer says the fingerprint is missing when the brief carries none', () => {
+  const runDir = packRun();
+  const brief = { ...BRIEF, provenance: {} };
+  fs.writeFileSync(path.join(runDir, 'assessment/DECISION.json'), JSON.stringify(brief, null, 2));
+  assert.match(renderDecisionPack(runDir).markdown, /指纹：未提供/);
+});
+
+test('unknown optional fields and a null panel confidence still render the pack', () => {
+  const runDir = packRun();
+  const brief = {
+    ...BRIEF,
+    call: { recommendation: 'go', confidence: 'high', confidence_reason: 'one reason', owner: '', clock: '' },
+    crux: [],
+    change: [],
+    against: {},
+    gaps: [],
+    ask: {},
+    instrument: {},
+    provenance: {},
+  };
+  fs.writeFileSync(path.join(runDir, 'assessment/DECISION.json'), JSON.stringify(brief, null, 2));
+  fs.writeFileSync(path.join(runDir, 'basis/sources.json'), JSON.stringify({ schema: 1, sources: [{ source_id: 'SRC-1' }, {}] }));
+  fs.writeFileSync(path.join(runDir, 'panel/verdicts/unnamed.json'), JSON.stringify({ verdict: 'go', confidence: null }));
+  fs.mkdirSync(path.join(runDir, 'pev/c/iter-2'), { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'pev/c/iter-2/VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: pass\n');
+  const pack = renderDecisionPack(runDir);
+  assert.equal(pack.degraded, false);
+  assert.match(pack.markdown, /unnamed/);
+  assert.match(pack.markdown, /未提供/);
+});
+
+test('the pack CLI supports --json, --out, and names a missing --out value', () => {
+  const runDir = packRun();
+  const json = bsim(['pack', runDir, '--json']);
+  assert.equal(json.status, 0, json.stderr);
+  assert.equal(JSON.parse(json.stdout).degraded, false);
+  const out = path.join(path.dirname(runDir), 'pack.md');
+  const written = bsim(['pack', runDir, '--out', out]);
+  assert.equal(written.status, 0, written.stderr);
+  assert.match(fs.readFileSync(out, 'utf8'), /决策包/);
+  const missing = bsim(['pack', runDir, '--out']);
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /missing --out/);
+});
+
+test('a missing RUN.md falls back to the brief question', () => {
+  const runDir = packRun();
+  fs.rmSync(path.join(runDir, 'RUN.md'));
+  const pack = renderDecisionPack(runDir);
+  assert.equal(pack.degraded, false);
+  assert.match(pack.markdown, /是否采纳/);
+});

@@ -25,6 +25,9 @@ const flag = (name, fallback) => {
 const dshBin = flag('--dsh-bin', process.env.DSH_BIN ?? null);
 const out = path.resolve(flag('--out', 'runtime/e2e/dsh-page/replay.png'));
 const keep = process.argv.includes('--keep');
+const explicitHome = flag('--dsh-home', null);
+const explicitWorkspace = flag('--workspace', null);
+const signedIn = process.argv.includes('--signed-in');
 if (!dshBin) throw new Error('--dsh-bin is required (the npm dsh executable, not the dev shim)');
 if (!path.isAbsolute(dshBin) || !fs.existsSync(dshBin)) throw new Error(`--dsh-bin must be an existing absolute path: ${dshBin}`);
 
@@ -44,9 +47,9 @@ function run(command, args, options = {}) {
   return result;
 }
 
-function writeSession(home, caseDir) {
+function writeSession(home, project, caseDir) {
   const cache = JSON.parse(fs.readFileSync(CACHE_TEMPLATE, 'utf8').replaceAll(PLACEHOLDER, caseDir));
-  cache.record.identity.cwd = caseDir;
+  cache.record.identity.cwd = project;
   cache.record.rows.workingDirectory.val = caseDir;
   cache.record.rows.title.val = SESSION_TITLE;
   if (cache.record.rows.titleInput?.val?.first) cache.record.rows.titleInput.val.first.text = SESSION_TITLE;
@@ -55,11 +58,20 @@ function writeSession(home, caseDir) {
   fs.writeFileSync(path.join(cacheDir, `${SESSION_ID}.json`), `${JSON.stringify(cache, null, 2)}\n`);
 
   const log = readSessionText(LOG_TEMPLATE).replaceAll(PLACEHOLDER, caseDir).trimEnd();
-  const [header, ...body] = log.split('\n');
-  const group = path.join(home, 'sessions', `--${caseDir.replace(/^\//, '').replace(/[\/\\]/g, '-')}--`, SESSION_ID);
+  const [headerText, ...body] = log.split('\n');
+  const header = JSON.parse(headerText);
+  header.cwd = project;
+  const last = body.length > 0 ? JSON.parse(body[body.length - 1]) : { seq: -1 };
+  body.push(JSON.stringify({
+    type: 'working-directory/change',
+    seq: (last.seq ?? -1) + 1,
+    time: Date.now(),
+    data: { cwd: caseDir },
+  }));
+  const group = path.join(home, 'sessions', `--${project.replace(/^\//, '').replace(/[\/\\]/g, '-')}--`, SESSION_ID);
   fs.mkdirSync(group, { recursive: true });
-  const frames = [zlib.zstdCompressSync(Buffer.from(`${header}\n`))];
-  if (body.length > 0) frames.push(zlib.zstdCompressSync(Buffer.from(`${body.join('\n')}\n`)));
+  const frames = [zlib.zstdCompressSync(Buffer.from(`${JSON.stringify(header)}\n`))];
+  frames.push(zlib.zstdCompressSync(Buffer.from(`${body.join('\n')}\n`)));
   fs.writeFileSync(path.join(group, 'session.v4.jsonl.zstd'), Buffer.concat(frames));
 
   const workspace = {
@@ -68,8 +80,8 @@ function writeSession(home, caseDir) {
     tables: {
       workspaces: {
         'fixture-workspace-0001': {
-          path: caseDir,
-          title: 'case-fixture',
+          path: project,
+          title: path.basename(project),
           sessionIds: [SESSION_ID],
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -82,20 +94,29 @@ function writeSession(home, caseDir) {
 }
 
 function main() {
-  const root = fs.mkdtempSync(path.join(ROOT, 'runtime/p3a-'));
-  const home = path.join(root, 'home');
-  const cases = path.join(root, 'cases');
-  const caseDir = path.join(cases, 'case-fixture');
-  fs.mkdirSync(cases, { recursive: true });
+  const temporaryRoot = !explicitHome;
+  const root = explicitHome ? path.dirname(path.resolve(explicitHome)) : fs.mkdtempSync(path.join(ROOT, 'runtime/p3a-'));
+  const home = explicitHome ? path.resolve(explicitHome) : path.join(root, 'home');
+  const project = explicitWorkspace ? path.resolve(explicitWorkspace) : path.join(root, 'cases');
+  const caseDir = path.join(project, 'runs', 'case-fixture');
+  fs.mkdirSync(path.dirname(caseDir), { recursive: true });
+  fs.rmSync(caseDir, { recursive: true, force: true });
 
-  run(process.execPath, [SETUP, 'setup', '--install', '--home', home, '--workspace', cases, '--dsh', dshBin, '--link', '--json']);
+  if (!explicitHome) {
+    const env = { ...process.env, DSH_HOME: home };
+    run(dshBin, ['--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], { env });
+    run(dshBin, ['plugin', '--profile', 'bizsim', 'add', `link:${path.join(ROOT, 'packages/bizsim-pack')}`], { env });
+    run(process.execPath, [SETUP, 'setup', '--home', home, '--workspace', project, '--dsh', dshBin, '--json']);
+  } else if (!fs.existsSync(path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack'))) {
+    throw new Error(`--dsh-home ${home} has no bizsim profile with dsh-bizsim-pack installed`);
+  }
   const runDir = freshRun({ type: 'decision_review' });
   writeBasis(runDir);
   writeScenarios(runDir);
   writeAssessment(runDir);
   writeFinal(runDir);
   fs.cpSync(runDir, caseDir, { recursive: true });
-  writeSession(home, caseDir);
+  if (!signedIn) writeSession(home, project, caseDir);
 
   const port = String(3210 + Math.floor(Math.random() * 300));
   const cdpPort = String(9270 + Math.floor(Math.random() * 300));
@@ -105,8 +126,10 @@ function main() {
     '--dsh-bin', dshBin,
     '--no-overlays',
     '--profile', 'bizsim',
-    '--workspace', caseDir,
-    '--session', SESSION_TITLE.split(' ')[0],
+    '--workspace', project,
+    '--bind-run', caseDir,
+    '--bind-recent',
+    ...(signedIn ? ['--no-session-click'] : ['--session', SESSION_TITLE.split(' ')[0]]),
     '--expect', '不进入',
     '--out', out,
     '--port', port,
@@ -137,7 +160,7 @@ function main() {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(path.join(path.dirname(out), 'dsh-page-report.json'), `${JSON.stringify(summary, null, 2)}\n`);
   process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
-  if (!keep && summary.ok) fs.rmSync(root, { recursive: true, force: true });
+  if (temporaryRoot && !keep && summary.ok) fs.rmSync(root, { recursive: true, force: true });
   if (!summary.ok) {
     process.stderr.write(`dsh-page: ${summary.error ?? 'see checks'}\n`);
     process.exitCode = 1;

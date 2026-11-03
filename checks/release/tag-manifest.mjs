@@ -46,8 +46,8 @@ export function tagManifestProblems(manifest, tag) {
   }
   if (typeof manifest.engines?.dsh !== 'string' || manifest.engines.dsh.trim() === '') {
     problems.push('missing engines.dsh');
-  } else if (/<\s*\d/.test(manifest.engines.dsh)) {
-    problems.push('engines.dsh must be a floor with no upper bound');
+  } else if (!/<\s*\d/.test(manifest.engines.dsh)) {
+    problems.push('engines.dsh must declare a tested upper bound');
   }
   if (typeof manifest.engines?.node !== 'string' || manifest.engines.node.trim() === '') {
     problems.push('missing engines.node');

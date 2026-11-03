@@ -225,3 +225,31 @@ test('the conformance proof table names tests that exist', () => {
     assert.ok(fs.existsSync(path.join(root, rel)), `guide 67 names a missing test: ${rel}`);
   }
 });
+
+test('live docs do not restate mutable counts owned elsewhere', () => {
+  const banned = [
+    ['docs/guides/67-dsh-pack-conformance.md', /\(15 gates\)/],
+    ['docs/design/15-run-protocol-map.md', /\b47 requirements\b/],
+    ['docs/evaluation.md', /currently 90% lines/],
+    ['tests/README.md', /\(90% lines/],
+  ];
+  const hits = [];
+  for (const [rel, pattern] of banned) {
+    if (pattern.test(read(rel))) hits.push(`${rel} still restates ${pattern}`);
+  }
+  assert.deepEqual(hits, [], hits.join('\n'));
+});
+
+test('the root version mirrors the pack version', () => {
+  const root = JSON.parse(read('package.json'));
+  const pack = JSON.parse(read('packages/bizsim-pack/package.json'));
+  assert.equal(root.version, pack.version);
+});
+
+test('new decision rows stay one line', () => {
+  const rows = read('docs/decisions.md').split('\n').filter((line) => /^\| D\d+ \|/.test(line));
+  const long = rows
+    .map((line) => ({ id: line.split('|')[1].trim(), body: line.split('|')[2].trim() }))
+    .filter((row) => Number(row.id.slice(1)) >= 98 && row.body.length > 300);
+  assert.deepEqual(long, [], `decision rows over 300 chars: ${long.map((row) => row.id).join(', ')}`);
+});

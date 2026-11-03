@@ -148,7 +148,7 @@ the table.
 ## Commands
 
 ```sh
-bsim setup --home <dir> [--profile <name>] [--workspace <dir>] [--create] [--from-tarball <tgz>]
+bsim setup --home <dir> [--profile <name>] [--workspace <dir>] [--create] [--port <n>] [--dsh <path>] [--allow-global] [--json]
 bsim doctor [--home <dir>] [--profile <name>] [--workspace <dir>]
 bsim init --workspace <dir> [--slug <s>] --bp <path> --type <type> [--question <text>]
 bsim status <runDir>

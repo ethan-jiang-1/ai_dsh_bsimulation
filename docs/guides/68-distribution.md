@@ -20,7 +20,7 @@ means changing any one of them does not require forking DSH.
 
 | Axis | Owner | What this distribution decides | DSH mechanism | Read-back | Symptom when missing |
 |---|---|---|---|---|---|
-| Runtime | user | DSH is provided by the user (npm global, Desktop, wheel, or source tree); we declare a **floor** and never a ceiling | `engines.dsh`; install refuses before writing dependencies | `dsh --version`; the `engines.dsh` row in `package.json`; `dsh plugin add` refusal | A user installs a host we never ran, or a newer minor is refused for being newer |
+| Runtime | user | DSH is provided by the user (npm global, Desktop, wheel, or source tree); we declare a **tested range** (floor + ceiling) | `engines.dsh`; install refuses before writing dependencies | `dsh --version`; the `engines.dsh` row in `package.json`; `dsh plugin add` refusal | A user installs a host we never ran, or a newer minor is refused by design |
 | Profile | user | a custom named profile `bizsim`, created once from the shipped `web` template; `desktop` is reserved and never touched | `dsh --profile <p> --from-default-profile web`; `dsh.profile.bundles` | `$DSH_HOME/profiles/bizsim/package.json` → `dsh.profile.bundles`; `--dump-config` | The pack is installed into a profile that never starts the Web surface |
 | Patch layer | distributor | our bundle patches carry only the rows this product adds; defaults live in the bundle patch; the user's profile/home/CLI layers win | ordered bundle patches → profile patch → home patch → `--patch`; a patch replaces the whole `config` | `dsh --profile bizsim --dump-config`; a bare `- id` that misses shows `entry "…" not found` | New rows silently never mount (`- id` is an override target, not an insert) |
 | App surface | distributor | Web only; the client plugin is mounted by the enabled host row; Desktop is out of scope | profile selects `web`; `dsh.client` + `exports["./client"]` | the launcher prints the `dsh web:` URL; startup stderr has no `did not activate` | The package installs but the page has no BizSim surface |
@@ -39,8 +39,8 @@ means changing any one of them does not require forking DSH.
 
 The product's data CLI (`bsim`) is an **operator tool**, not a launch entry and
 not an install channel. It reads and writes the run set under the user's
-project; it never starts a server, never creates a profile, and never edits a
-profile patch. `bsim start` is a thin bootstrap: it resolves the workspace, sets
+project; it never starts a server, never installs the pack, and never edits a
+profile patch. It may create the bare web profile when it is missing. `bsim start` is a thin bootstrap: it resolves the workspace, sets
 `BSIM_WORKSPACE`, and `exec`s `dsh --profile bizsim`. The only supported launch
 is the named profile.
 
@@ -69,9 +69,10 @@ The package declares no `bin` field: the data CLI is invoked by its path inside
 the installed pack, never as a PATH entry.
 
 `bsim setup --profile bizsim --workspace <project>` is **optional**: it records
-which project a profile points at and where the pack is installed, and prints
-the launch command. It refuses to run before the pack is a profile layer. It
-does not create, install into, or edit a profile.
+which project a profile points at and where the pack is installed, and prints the
+launch command. It ensures the profile exists (creating a bare web profile when
+missing), refuses to run before the pack is a profile layer, and never installs
+the pack or writes a profile row/patch.
 
 ## Deliberate deviations
 

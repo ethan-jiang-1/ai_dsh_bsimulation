@@ -52,7 +52,7 @@ function readinessOf(runDir) {
  * the projection's readiness state (`ready`, `ready_with_gaps`, `not_ready`,
  * `legacy`) under `ready`.
  */
-export function readCase(pathValue) {
+function readCase(pathValue) {
   if (typeof pathValue !== 'string') return emptyCase(null);
   if (!path.isAbsolute(pathValue)) return emptyCase(pathValue);
   const runDir = path.resolve(pathValue);
@@ -73,7 +73,7 @@ export function readCase(pathValue) {
 }
 
 /** Read one client-posted project workspace and its runs. */
-export function readWorkspace(pathValue) {
+function readWorkspace(pathValue) {
   if (typeof pathValue !== 'string') {
     return { path: null, isWorkspace: false, runs: [], error: 'workspace must be an absolute path' };
   }

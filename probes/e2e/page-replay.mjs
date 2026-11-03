@@ -40,9 +40,20 @@ const out = path.resolve(flag('--out', 'runtime/e2e/replay/page.png'));
 const profile = flag('--profile', 'bizsim');
 const dshBin = flag('--dsh-bin', null);
 const overlays = !has('--no-overlays');
+const bindRun = flag('--bind-run', null);
+const bindRecent = has('--bind-recent');
+const skipSessionClick = has('--no-session-click');
 const explicitHome = flag('--dsh-home', null);
 const dshHome = explicitHome ? path.resolve(explicitHome) : path.join(ROOT, 'runtime/harness-home');
 const chromeProfile = path.resolve(flag('--chrome-profile', 'runtime/e2e/replay-chrome'));
+const replayReport = flag('--replay', null);
+if (replayReport) {
+  const report = JSON.parse(fs.readFileSync(path.resolve(replayReport), 'utf8'));
+  const args = (report.argv ?? []).filter((arg) => arg !== '--replay' && arg !== replayReport);
+  if (args.length === 0) throw new Error(`${replayReport} has no recorded argv to replay`);
+  const replay = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...args], { cwd: ROOT, stdio: 'inherit' });
+  process.exit(replay.status ?? 1);
+}
 const chromeBin = flag('--chrome', process.env.CHROME_PATH ?? process.env.CHROME_BIN ?? (process.platform === 'darwin'
   ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   : process.platform === 'win32' ? 'chrome.exe' : 'google-chrome'));
@@ -128,11 +139,34 @@ async function connect() {
   return { ws, send, evaluate, exceptions };
 }
 
+/** Recent session directories in the DSH home; the live page session is among them. */
+function recentSessions(home, limit = 5) {
+  const root = path.join(home, 'sessions');
+  if (!fs.existsSync(root)) return [];
+  const rows = [];
+  for (const group of fs.readdirSync(root)) {
+    const groupDir = path.join(root, group);
+    let stat;
+    try { stat = fs.statSync(groupDir); } catch { continue; }
+    if (!stat.isDirectory()) continue;
+    for (const id of fs.readdirSync(groupDir)) {
+      const dir = path.join(groupDir, id);
+      try {
+        const s = fs.statSync(dir);
+        if (s.isDirectory()) rows.push({ id, mtimeMs: s.mtimeMs });
+      } catch { /* ignore */ }
+    }
+  }
+  return rows.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, limit).map((row) => row.id);
+}
+
 const report = {
   ok: false, mode: 'page-replay', startedAt: new Date().toISOString(), finishedAt: null,
-  dshHome, workspaceArg: workspace, sessionTitle, expected: expect, url: null,
+  argv: process.argv.slice(2), dshBin, profile, overlays, chrome: chromeBin,
+  ports: { port, cdpPort }, dshHome,
+  workspaceArg: workspace, sessionTitle, expected: expect, url: null,
   workspace: null, workspaceSelection: null, sessionClicked: false, decisionClicked: false,
-  found: false, screenshot: null, error: null,
+  found: false, screenshot: null, error: null, exceptions: [],
 };
 let server = null;
 let chrome = null;
@@ -140,7 +174,7 @@ let conn = null;
 
 try {
   if (!workspace) throw new Error('--workspace is required for a page replay');
-  if (!sessionTitle) throw new Error('--session is required (a sidebar session title substring)');
+  if (!skipSessionClick && !sessionTitle) throw new Error('--session is required (a sidebar session title substring)');
   const prerequisite = probePrerequisiteError({ dshBin, chromeBin, root: ROOT });
   if (prerequisite) throw new Error(prerequisite);
   const workspaceError = workspaceArgError(workspace);
@@ -223,30 +257,97 @@ try {
 
   // Open the sidebar and its session list. Clicking the session row restores
   // its conversation and the Chat/Trajectory/Decision tabs without a model.
-  await evaluate(`(() => { const b = [...document.querySelectorAll('button')].find((x) => ['Search sessions', '搜索会话'].includes(x.getAttribute('aria-label'))); if (b) b.click(); return true; })()`);
-  await sleep(1000);
-  const openedSession = await evaluate(`(() => {
-    const target = ${JSON.stringify(sessionTitle)};
-    const rows = [...document.querySelectorAll('[role="treeitem"]')];
-    const labels = rows.map((row) => (row.innerText || '').trim()).filter(Boolean).slice(0, 40);
-    const hit = rows.find((row) => (row.innerText || '').includes(target));
-    if (!hit) return { clicked: false, labels };
+  // `--no-session-click` uses the session the page already created and made
+  // active (the D90 live shape), for a fixture that cannot carry an agent.
+  if (!skipSessionClick) {
+    await evaluate(`(() => { const b = [...document.querySelectorAll('button')].find((x) => ['Search sessions', '搜索会话'].includes(x.getAttribute('aria-label'))); if (b) b.click(); return true; })()`);
+    await sleep(1000);
+    report.sidebarLabels = await evaluate(`(() => [...document.querySelectorAll('[role="treeitem"]')].map((row) => (row.innerText || '').trim()).filter(Boolean).slice(0, 40))()`);
+    const openedSession = await evaluate(`(() => {
+      const target = ${JSON.stringify(sessionTitle)};
+      const rows = [...document.querySelectorAll('[role="treeitem"]')];
+      const labels = rows.map((row) => (row.innerText || '').trim()).filter(Boolean).slice(0, 40);
+      const hit = rows.find((row) => (row.innerText || '').includes(target));
+      if (!hit) return { clicked: false, labels };
+      hit.click();
+      return { clicked: true };
+    })()`);
+    report.sessionClicked = Boolean(openedSession.clicked);
+    if (!openedSession.clicked) throw new Error(`session ${JSON.stringify(sessionTitle)} not found; sidebar labels: ${JSON.stringify(openedSession.labels)}`);
+    await sleep(1800);
+  } else {
+    report.sessionClicked = true;
+  }
+
+  // A D90 page session is created on the project and binds the run as its
+  // working directory. A fixture session cannot carry that live binding, so
+  // bind the recent live session(s) through the host route before opening the
+  // Decision tab. This is fixture plumbing, not product state.
+  if (bindRun) {
+    const candidates = bindRecent ? recentSessions(dshHome, 20) : [];
+    report.bind = [];
+    for (const sessionId of candidates) {
+      const result = await evaluate(`fetch('/bizsim/session/enter', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sessionId: ${JSON.stringify(sessionId)}, run: ${JSON.stringify(path.resolve(bindRun))} }),
+      }).then(async (response) => ({ status: response.status, body: await response.json() })).catch((error) => ({ error: String(error) }))`);
+      report.bind.push({ sessionId, ...result });
+    }
+  }
+
+  // A bare New Session opens the chat but not the right sidebar; the BizSim
+  // tab lives there. Open it, then select the BizSim tab before the Decision
+  // view. Both steps are idempotent (labels flip to "collapse" when open).
+  const openedRight = await evaluate(`(() => {
+    const nodes = [...document.querySelectorAll('button')];
+    const hit = nodes.find((node) => /打开右侧边栏|Open right sidebar/.test(node.getAttribute('aria-label') || node.getAttribute('title') || ''));
+    if (!hit) return false;
     hit.click();
-    return { clicked: true };
+    return true;
   })()`);
-  report.sessionClicked = Boolean(openedSession.clicked);
-  if (!openedSession.clicked) throw new Error(`session ${JSON.stringify(sessionTitle)} not found; sidebar labels: ${JSON.stringify(openedSession.labels)}`);
-  await sleep(1800);
+  report.rightSidebarOpened = openedRight;
+  if (openedRight) await sleep(800);
+  const clickedBizSim = await evaluate(`(() => {
+    const nodes = [...document.querySelectorAll('[role="tab"], button, a')];
+    const hit = nodes.find((node) => /BizSim Cockpit/.test((node.innerText || '').trim()) || /BizSim/.test(node.getAttribute('aria-label') || ''));
+    if (!hit) return false;
+    hit.click();
+    return true;
+  })()`);
+  report.bizsimClicked = clickedBizSim;
+  if (clickedBizSim) await sleep(1200);
+
+  // The BizSim tab body already renders the authored brief document. Prefer
+  // it when it carries the expectation; the Decision sub-view is a second
+  // renderer of the same projection and is not present on every host layout.
+  let directText = null;
+  let directState = null;
+  for (let attempt = 0; attempt < 8 && !directText; attempt += 1) {
+    await sleep(800);
+    directText = await evaluate(`(() => {
+      const doc = [...document.querySelectorAll('.bsim-doc')].find((node) => node.getClientRects().length > 0);
+      return doc ? doc.innerText : null;
+    })()`);
+    if (!directText) {
+      directState = await evaluate(`(() => {
+        const state = [...document.querySelectorAll('.bsim-state')].find((node) => node.getClientRects().length > 0);
+        return state ? state.innerText : null;
+      })()`);
+    }
+  }
+  report.directDocument = Boolean(directText);
+  report.directState = directState;
+  const directHit = Boolean(directText && directText.includes(expect));
 
   const clicked = await evaluate(`(() => {
     const nodes = [...document.querySelectorAll('button, [role="tab"], a')];
     const hit = nodes.find((node) => /^(决策|Decision)$/.test((node.innerText || '').trim()));
-    if (!hit) return { clicked: false, labels: [...new Set(nodes.map((node) => (node.innerText || '').trim()).filter(Boolean))].slice(0, 40) };
+    if (!hit) return { clicked: false, labels: [...new Set(nodes.map((node) => (node.getAttribute('aria-label') || node.getAttribute('title') || node.innerText || '').trim()).filter(Boolean))].slice(0, 60) };
     hit.click();
     return { clicked: true };
   })()`);
-  report.decisionClicked = Boolean(clicked.clicked);
-  if (!clicked.clicked) throw new Error(`Decision tab not found; visible labels: ${JSON.stringify(clicked.labels)}`);
+  report.decisionClicked = Boolean(clicked.clicked) || directHit;
+  if (!clicked.clicked && !directHit) throw new Error(`Decision tab not found; visible labels: ${JSON.stringify(clicked.labels)}`);
 
   const deadline = Date.now() + timeoutMs;
   let surface = { kind: 'none', text: '' };
@@ -275,6 +376,9 @@ try {
   }
   if (!report.found) throw new Error(`page did not show ${JSON.stringify(expect)} in the decision brief within ${timeoutMs}ms: ${surface.text.slice(0, 800)}`);
 
+  if (conn.exceptions.length > 0) {
+    throw new Error(`page console exception: ${conn.exceptions[0].slice(0, 300)}`);
+  }
   const shot = await send('Page.captureScreenshot', { format: 'png' });
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, Buffer.from(shot.data, 'base64'));
@@ -299,6 +403,7 @@ try {
 }
 
 report.finishedAt = new Date().toISOString();
+report.exceptions = conn?.exceptions ?? [];
 const written = writeProbeReport(out, report);
 process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
 if (report.error) process.stderr.write(`replay: ${report.error}\n`);

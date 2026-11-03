@@ -80,10 +80,11 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
+| [2026-11-03-seven-dimension-sweep/](2026-11-03-seven-dimension-sweep/README.md) · 第七维大扫除 — fresh-agent 审计（2026-11-03） | 七项现在什么水平、哪些是硬伤？ | 仓库 owner | 1 份 |
 
-当前无活跃研究题：四道题（产品旅程、workspace 边界、plugin-as-product、插件生命周期）
-的消费者都已落地归档，题目录整体迁入归档区。归档题名见 [_archive/research/README.md](../_archive/research/README.md)；
-本页只列活跃题名，不重复逐文件清单。
+当前活跃 1 题：第七维大扫除（2026-11-03）。此前四道题（产品旅程、workspace 边界、
+plugin-as-product、插件生命周期）的消费者都已落地归档，题目录整体迁入归档区。归档题名见
+[_archive/research/README.md](../_archive/research/README.md)；本页只列活跃题名，不重复逐文件清单。
 
 ## 维护
 

@@ -13,6 +13,7 @@ import {
   newState,
   validateState,
 } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { freshRun } from '../../helpers/run.mjs';
 
 test('phase graph has no accidental skips', () => {
@@ -106,4 +107,32 @@ test('withLock still refuses a lock held by a live writer', async () => {
   } finally {
     holder.kill('SIGKILL');
   }
+});
+
+test('appendDecision names each invalid type, option, owner, digest, and phase', () => {
+  const runDir = freshRun();
+  const digest = 'a'.repeat(64);
+  const cases = [
+    [{ type: 'bogus', option: 'x' }, /unknown decision type/],
+    [{ type: 'frame_run', option: 'confirm', authorizeCandidates: true, owner: 'operator' }, /requires owner human/],
+    [{ type: 'basis_authorize', option: 'approve', authorizeCandidates: true }, /only valid for frame_run/],
+    [{ type: 'frame_run', option: 'bogus' }, /unknown option/],
+    [{ type: 'frame_run', option: 'confirm', digest }, /only valid for basis_authorize/],
+    [{ type: 'basis_authorize', option: 'revise', digest }, /only valid for basis_authorize --option approve/],
+    [{ type: 'basis_authorize', option: 'approve', digest: 'nope' }, /64 lowercase hex/],
+    [{ type: 'basis_authorize', option: 'approve' }, /requires --digest/],
+    [{ type: 'frame_run', option: 'confirm', owner: 'robot' }, /unknown decision owner/],
+    [{ type: 'basis_authorize', option: 'approve', digest }, /basis_authorize is recorded at basis/],
+  ];
+  for (const [input, pattern] of cases) {
+    assert.throws(() => appendDecision(runDir, input), pattern);
+  }
+  mutateState(runDir, (state) => { state.phase = 'closed'; });
+  assert.throws(() => appendDecision(runDir, { type: 'frame_run', option: 'confirm' }), /closed run/);
+  mutateState(runDir, (state) => { state.phase = 'intake'; state.status = 'superseded'; });
+  assert.throws(() => appendDecision(runDir, { type: 'frame_run', option: 'confirm' }), /superseded/);
+  mutateState(runDir, (state) => { state.status = 'blocked'; });
+  assert.throws(() => appendDecision(runDir, { type: 'frame_run', option: 'confirm' }), /run is blocked/);
+  mutateState(runDir, (state) => { state.status = 'draft_by_agent'; state.phase = 'reviewed'; });
+  assert.throws(() => appendDecision(runDir, { type: 'candidate_selection', option: 'select' }), /requires --candidate/);
 });

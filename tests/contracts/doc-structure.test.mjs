@@ -101,6 +101,7 @@ test('the src map names every source module', () => {
     .map((file) => file.slice(source.length + 1))
     .filter((inner) => {
       if (inner.startsWith('lib/gates/') && map.includes('gates/*.mjs')) return false;
+      if (inner.startsWith('client/parts/') && map.includes('client/parts/*.js')) return false;
       return !map.includes(inner) && !map.includes(path.basename(inner));
     });
   assert.deepEqual(missing, [], `modules missing from ${source}/README.md: ${missing.join(', ')}`);
@@ -136,4 +137,65 @@ test('tests/lib has no flat suites and only the declared concern groups', () => 
   const groups = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
   assert.deepEqual(flat, [], `flat suites under ${dir}/: ${flat.join(', ')}`);
   assert.deepEqual(groups, ['case', 'cockpit', 'core', 'evidence', 'gates', 'host', 'state']);
+});
+
+/** The tests/lib table is the only map of group → suite; parse it as data. */
+function libMap() {
+  const map = new Map();
+  for (const line of read('tests/lib/README.md').split('\n')) {
+    const match = /^\|\s*`([a-z]+)\/`\s*\|(.*?)\|/.exec(line);
+    if (!match) continue;
+    map.set(match[1], [...match[2].matchAll(/`([^`]+)`/g)].map((entry) => entry[1]));
+  }
+  return map;
+}
+
+test('the tests/lib map places every suite in the group that owns it', () => {
+  const map = libMap();
+  const failures = [];
+  const listed = new Set();
+  for (const [group, suites] of map) {
+    for (const suite of suites) {
+      listed.add(suite);
+      if (!fs.existsSync(path.join(root, 'tests/lib', group, `${suite}.test.mjs`))) {
+        failures.push(`${suite} is listed under ${group}/ but tests/lib/${group}/${suite}.test.mjs does not exist`);
+      }
+    }
+  }
+  for (const entry of fs.readdirSync(path.join(root, 'tests/lib'), { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    for (const name of fs.readdirSync(path.join(root, 'tests/lib', entry.name))) {
+      if (!name.endsWith('.test.mjs')) continue;
+      const suite = name.replace(/\.test\.mjs$/, '');
+      if (!listed.has(suite)) failures.push(`${entry.name}/${name} is not in the tests/lib map`);
+    }
+  }
+  assert.deepEqual(failures, [], failures.join('\n'));
+});
+
+test('tests/README names every top-level suite directory', () => {
+  const readme = read('tests/README.md');
+  const missing = fs.readdirSync(path.join(root, 'tests'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name !== 'fixtures' && entry.name !== 'helpers')
+    .filter((entry) => fs.readdirSync(path.join(root, 'tests', entry.name)).some((name) => name.endsWith('.test.mjs')))
+    .map((entry) => entry.name)
+    .filter((name) => !readme.includes(`\`${name}/\``));
+  assert.deepEqual(missing, [], `tests/README.md does not name: ${missing.join(', ')}`);
+});
+
+test('inline test paths name existing files', () => {
+  const files = [
+    'tests/README.md',
+    'tests/lib/README.md',
+    'packages/bizsim-pack/src/README.md',
+    'packages/bizsim-pack/src/client/README.md',
+  ];
+  const missing = [];
+  for (const rel of files) {
+    for (const match of read(rel).matchAll(/`(tests\/[^`]+\.mjs)`/g)) {
+      if (match[1].includes('*')) continue;
+      if (!fs.existsSync(path.join(root, match[1]))) missing.push(`${rel}: ${match[1]}`);
+    }
+  }
+  assert.deepEqual(missing, [], `inline test paths that do not exist:\n${missing.join('\n')}`);
 });

@@ -166,7 +166,13 @@ test('two concurrent same-slug creates produce exactly one committed case', asyn
     assert.equal(results.filter((entry) => /already exists/.test(entry.message)).length, 1);
     const caseDir = path.join(runs, 'case-race');
     assert.ok(fs.existsSync(path.join(caseDir, 'state.json')));
-    assert.equal(fs.readdirSync(runs).filter((name) => name.startsWith('.new-')).length, 0, 'no staging residue');
+    // `.new-<slug>.claim` is a shared, harmless marker; only staging
+    // directories are residue. Filtering the prefix alone counted the marker
+    // and made this test flaky under load (2026-11-03 sweep).
+    const residue = fs.readdirSync(runs)
+      .filter((name) => name.startsWith('.new-'))
+      .filter((name) => fs.statSync(path.join(runs, name)).isDirectory());
+    assert.deepEqual(residue, [], 'no staging directory residue');
   } finally {
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[key];

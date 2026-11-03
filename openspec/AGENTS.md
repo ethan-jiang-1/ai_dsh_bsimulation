@@ -36,9 +36,9 @@ prompt cache, not the manual.
 - **写入时机:** ready only selects the change set; `specs/` is written by
   archive. A proposal is the RFC equivalent; the archived delta + Delivery
   Record are the implemented fact.
-- **验证对账:** the Delivery Record reports what ran and reconciles with the
-  card's `## 验收标准`/`## 修好判据` and its `review`; skipped checks are named,
-  never hidden.
+- **验证对账:** the Delivery Record reports what ran, `验收面` (L0–L4/none),
+  `证据等级`, and reconciles with the card's acceptance and `review`; skipped
+  checks are named, never hidden.
 - **卡关闭 ≠ 批准:** `待落地` is not authorization; a proposal is not an
   approval. A `protected` change needs the human `Approval` before apply;
   `--close` is bookkeeping, not approval.

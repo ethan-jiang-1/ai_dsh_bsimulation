@@ -43,11 +43,11 @@ test('68 states the supported install triplet and the no-bin rule', () => {
   assert.match(text, /dsh --profile bizsim/);
 });
 
-test('the pack manifest has no bin and a floor-only engine range', () => {
+test('the pack manifest has no bin and a bounded engine range', () => {
   const manifest = JSON.parse(read('packages/bizsim-pack/package.json'));
   assert.equal(manifest.bin, undefined, 'the manifest declares a bin');
   assert.equal(typeof manifest.engines.dsh, 'string');
-  assert.doesNotMatch(manifest.engines.dsh, /<\s*\d/, 'engines.dsh declares an upper bound');
+  assert.match(manifest.engines.dsh, /<\s*0\.3\.0/, 'engines.dsh must declare the tested upper bound');
   for (const [name, range] of Object.entries(manifest.peerDependencies ?? {})) {
     assert.doesNotMatch(range, /<\s*\d/, `peer ${name} still declares an upper bound`);
   }

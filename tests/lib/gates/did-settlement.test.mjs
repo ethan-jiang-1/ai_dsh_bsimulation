@@ -149,3 +149,68 @@ test('re-advancing closed repairs the derived status', () => {
   assert.equal(repaired.status, 0, repaired.stderr);
   assert.equal(JSON.parse(fs.readFileSync(stateFile, 'utf8')).status, 'closed_unpublished');
 });
+
+test('the assessment gate names each malformed D row and reference', () => {
+  const row = '| D-001 | Seat pricing holds at 120 | B-001 | SRC-1 | medium | high | accepted | human:founder | base |';
+  const cases = [
+    ['blank claim', row.replace('Seat pricing holds at 120', ''), /has no claim/],
+    ['unknown status', row.replace('| accepted |', '| draftish |'), /unknown status/],
+    ['bad reviewer', row.replace('human:founder', 'lead'), /not DEC-\* or human/],
+    ['unknown DEC', row.replace('human:founder', 'DEC-999'), /not in decisions/],
+    ['no evidence ref', row.replace('| SRC-1 |', '|  |'), /without an SRC-/],
+    ['unknown source', row.replace('SRC-1', 'SRC-9'), /not in basis\/sources\.json/],
+  ];
+  for (const [label, replacement, pattern] of cases) {
+    const runDir = atReviewed();
+    const file = register(runDir);
+    const text = fs.readFileSync(file, 'utf8').replace(row, replacement);
+    fs.writeFileSync(file, text, 'utf8');
+    const result = runGate(runDir, 'assessment');
+    assert.equal(result.ok, false, label);
+    assert.match(result.errors.join('; '), pattern, label);
+  }
+
+  const unknown = atReviewed();
+  const assessmentFile = assessment(unknown);
+  fs.writeFileSync(assessmentFile, fs.readFileSync(assessmentFile, 'utf8').replace('The plan depends on seat pricing holding.', 'D-999 is settled.'), 'utf8');
+  assert.match(runGate(unknown, 'assessment').errors.join('; '), /not in assessment\/DECISIONS\.md/);
+
+  const missingSections = atReviewed();
+  const missingFile = assessment(missingSections);
+  fs.writeFileSync(missingFile, fs.readFileSync(missingFile, 'utf8').replace('## Human decisions needed', '## Other').replace('## Core conclusion', '## Other conclusion'), 'utf8');
+  assert.match(runGate(missingSections, 'assessment').errors.join('; '), /missing ## Core conclusion/);
+  assert.match(runGate(missingSections, 'assessment').errors.join('; '), /missing ## Human decisions needed/);
+
+  const referenceOnly = atReviewed();
+  const sourceFile = path.join(referenceOnly, 'basis/sources.json');
+  const data = JSON.parse(fs.readFileSync(sourceFile, 'utf8'));
+  data.sources[0].readiness = 'reference_only';
+  fs.writeFileSync(sourceFile, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  assert.match(runGate(referenceOnly, 'assessment').errors.join('; '), /reference_only, not evidence_ready/);
+});
+
+test('the final gate names a missing section and each malformed evidence-map row', () => {
+  const table = '## Evidence map\n\n| claim | basis | judgment | decision | evidence |\n|---|---|---|---|---|\n| summary | B-001 | none | DEC-001 | BP |';
+  const cases = [
+    ['missing section', (text) => text.replace(/## Red team[\s\S]*?(?=## )/, ''), /missing section: Red team/],
+    ['missing table', () => undefined, /needs a source-map table/],
+    ['missing column', (text) => text.replace('| claim | basis | judgment | decision | evidence |', '| claim | basis | judgment | decision |'), /needs claim, basis, judgment, decision, and evidence columns/],
+    ['no rows', (text) => text.replace(table, '## Evidence map\n\n| claim | basis | judgment | decision | evidence |\n|---|---|---|---|---|'), /has no source-map row/],
+    ['no claim', (text) => text.replace('| summary | B-001 | none | DEC-001 | BP |', '|  | B-001 | none | DEC-001 | BP |'), /row has no claim/],
+    ['unknown D-ID', (text) => text.replace('| summary | B-001 | none | DEC-001 | BP |', '| summary | B-001 | D-999 | DEC-001 | BP |'), /not a settled D-ID/],
+    ['unknown DEC', (text) => text.replace('| summary | B-001 | none | DEC-001 | BP |', '| summary | B-001 | none | DEC-999 | BP |'), /DEC-999, which is not in decisions/],
+    ['empty row', (text) => text.replace('| summary | B-001 | none | DEC-001 | BP |', '| summary |  |  |  |  |'), /names no basis, judgment, decision, or evidence/],
+  ];
+  for (const [label, mutate, pattern] of cases) {
+    const runDir = atReviewed();
+    assert.equal(bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator']).status, 0);
+    writeFinal(runDir);
+    assert.equal(runGate(runDir, 'final').ok, true, label);
+    const file = final(runDir);
+    const text = fs.readFileSync(file, 'utf8');
+    fs.writeFileSync(file, label === 'missing table' ? text.replace(table, '## Evidence map\n\nno table') : mutate(text), 'utf8');
+    const result = runGate(runDir, 'final');
+    assert.equal(result.ok, false, label);
+    assert.match(result.errors.join('; '), pattern, label);
+  }
+});

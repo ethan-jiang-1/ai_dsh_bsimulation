@@ -3,10 +3,11 @@
 > Read when: you copy `packages/bizsim-pack` (or its tarball) to another machine
 > and do not want to use this repository's dev environment.
 
-The standalone topology is **L2**: the pack creates or repairs a DSH home and
-its named `bizsim` profile, and points the product at the user's project
-workspace. It is not a second runtime; it calls the native `dsh` profile and
-plugin commands.
+The standalone deployment is one DSH home plus its named `bizsim` profile.
+`bsim setup` ensures that profile exists (creating a bare web profile when it is
+missing), verifies the pack is already a profile layer, and points the product at
+the user's project workspace. It is not a second runtime; it calls the native
+`dsh` profile and plugin commands.
 
 ## Layout
 
@@ -60,9 +61,11 @@ asks for the project folder when no record exists.
 6. writes the per-profile `<home>/bizsim/setup.json` record and prints the start
    command.
 
-Setup does not install, create or edit a profile patch, and has no
-dedicated/shared mode: the Lead preset is selected by the client at session
-creation (`agentPreset: 'lead'`), and locale/Trajectory are user settings.
+Setup does not install the pack, add profile rows, or edit a profile patch. It
+may create the bare web profile when it is missing, then requires the pack to be
+a profile layer. There is no dedicated/shared mode: the Lead preset is selected
+by the client at session creation (`agentPreset: 'lead'`), and
+locale/Trajectory are user settings.
 `--install`, `--from-tarball`, `--link`, `--profile-mode` and
 `--confine-workspace` fail with the host command or the user-owned setting they
 replace. Without `--workspace`, `BSIM_WORKSPACE`, or an existing record, setup
@@ -146,21 +149,21 @@ unchanged unless `--move` is passed, and the copy records
 - **Pack version.** A v10 run records the pack identity. A mismatch is a
   warning for reads and a fail-closed write; install the recorded pack or start
   a new run.
-- **Profile mode.** Dedicated setup adds Lead/Chinese and workspace
-  confinement, and only the product's own profile name (`bizsim`) or an explicit
-  `--profile-mode dedicated` makes a profile dedicated. Shared setup
-  intentionally leaves existing defaults and host tools alone; choose the BizSim
-  Lead preset explicitly and use `--confine-workspace` if you want the home
-  workspace rule. A custom profile name that relied on the old empty-patch
-  inference needs one `--profile-mode dedicated` to keep its defaults.
+- **Profile ownership.** There is no dedicated/shared mode. `bsim setup` may
+  create the bare web profile if it is missing, then requires the pack to be a
+  profile layer; it never installs the pack and never writes a preset, locale,
+  workspace-confinement or other profile row. The Lead preset is selected by
+  the client at session creation (`agentPreset: 'lead'`); locale and Trajectory
+  are user settings. A user who wants the home-workspace rule configures the
+  host row directly.
 - **Registry publication.** The pack is not on npm yet; the Plugins page accepts
   a local tarball/absolute path, and the package-name form becomes available
   after publication.
-- **Historical (pre-0.3.0).** The 0.1.2 → 0.1.3 upgrade moved dedicated
-  defaults from the bundle to setup; a direct `dsh plugin add` then needed
-  `bsim setup --profile-mode dedicated` and doctor reported
-  `WARN profile-defaults` until it ran. That path is historical; the current
-  setup command above owns the defaults.
+- **Historical (pre-0.4.0).** 0.1.5 moved the default preset and Chinese locale
+  from the bundle into setup; 0.4.0 removed those writes again. `--profile-mode`
+  and `--confine-workspace` are removed and fail with the user-owned setting
+  they replace. Older notes that describe setup adding Lead/Chinese rows are
+  historical, not the current contract.
 - **No provider credentials in the pack.** Configure the model/provider through
   DSH settings or the environment as usual.
 - **No `--patch` direct start.** Preset skill roots and bundle rows assume an

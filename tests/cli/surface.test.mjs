@@ -484,3 +484,38 @@ test('trace --events names a missing DSH_HOME instead of an empty replay', () =>
   assert.equal(result.status, 2);
   assert.match(result.stderr, /DSH_HOME is unset/);
 });
+
+test('block refuses closed, blocked, and superseded runs', () => {
+  const runDir = tempRun();
+  assert.equal(bsim(['block', runDir, '--reason', 'need a human']).status, 0);
+  mutateState(runDir, (state) => { state.status = 'blocked'; });
+  const again = bsim(['block', runDir, '--reason', 'again']);
+  assert.equal(again.status, 2);
+  assert.match(again.stderr, /already blocked/);
+  mutateState(runDir, (state) => { state.phase = 'closed'; });
+  assert.match(bsim(['block', runDir, '--reason', 'x']).stderr, /closed run/);
+  mutateState(runDir, (state) => { state.phase = 'intake'; state.status = 'superseded'; });
+  assert.match(bsim(['block', runDir, '--reason', 'x']).stderr, /superseded/);
+});
+
+test('trace --events names no link, unset home, missing log, and a bad tail', () => {
+  const runDir = tempRun();
+  mutateState(runDir, (state) => { state.session_id = null; });
+  const none = bsim(['trace', runDir, '--events']);
+  assert.equal(none.status, 0);
+  assert.match(none.stdout, /no session linked/);
+  bsim(['session', runDir, '--id', 'session-events-0001'], { DSH_HOME: '' });
+  const unset = bsim(['trace', runDir, '--events'], { DSH_HOME: '' });
+  assert.equal(unset.status, 2);
+  assert.match(unset.stderr, /DSH_HOME is unset/);
+  const empty = bsim(['trace', runDir, '--events'], { DSH_HOME: path.join(path.dirname(runDir), 'no-home') });
+  assert.equal(empty.status, 2);
+  assert.match(empty.stderr, /not found/);
+  const home = path.join(path.dirname(runDir), 'events-home');
+  const dir = path.join(home, 'sessions', '--group--', 'session-events-0001');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${JSON.stringify({ type: 'session', id: 'session-events-0001', cwd: runDir })}\n`);
+  const tail = bsim(['trace', runDir, '--events', '--tail', '0'], { DSH_HOME: home });
+  assert.equal(tail.status, 2);
+  assert.match(tail.stderr, /positive integer/);
+});
