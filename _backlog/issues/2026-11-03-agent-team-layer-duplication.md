@@ -22,8 +22,16 @@ type: Task
   （[include/src/index.ts](../../vendor/dsh/vendor/include/src/index.ts)），
   `entryMap` 的 last-wins 只影响"后续 patch 定位哪一行"，两行都留在 entry 列表里。
   所以同装 = 两个同 id 实例，不是"无害冗余"。
-- 我们已经有的守卫：`bsim setup`/`doctor` 的 `one-of-two` 检查只覆盖 **经 bsim 的**
-  安装路径；在 Plugins 页直接装两个 bundle、然后 `dsh --profile` 启动的路径不经过我们。
+- 我们已经有的守卫：`bsim setup`/`doctor` 的 `one-of-two` 读的是 profile 的
+  `dsh.profile.bundles`，**因此也覆盖 Plugins 页的装法**。2026-11-03 实测：在隔离 home
+  里 `dsh plugin add link:` 两个 bundle 后，`bsim doctor` 立刻
+  `FAIL one-of-two: dsh-bizsim-pack and @deepseek-ai/dsh-experimental-agent-team-profile
+  are both selected`。本行原先写"只覆盖经 bsim 的路径"，是过时结论。
+- 真正的缺口在启动路径：`bsim start` 原先直接把 profile 交给 `dsh`；装了两个 bundle 又没跑过
+  `doctor` 的用户会直接启动一个 `tool-subagent` 可能被官方层禁用的组合。已修：判据抽成
+  `env.mjs:agentTeamOwnerConflict`，setup/doctor/start 共用，`start` 在 spawn 前拒绝。
+- 仍未判定：`--dump-config` 按层输出（两层各一份 `agent-team`），看不出合并后的 entry 列表，
+  所以"同 id 是折叠还是双实例"仍需一次真实 boot 才能钉死。
 
 ## 未决问题
 
@@ -42,7 +50,7 @@ type: Task
 - **依赖官方 bundle**：最干净，host 只有一个 owner；代价是用户必须多装一个包，
   而且官方 bundle 会关掉 plain subagent（我们的 Lead 目前保留它）。
 - **条件让位**：两全，但引入一个运行期条件，且 `!!js` 的可见性未验证。
-- **只做预检 + 文档**：改动最小，但 Plugins 页直装的路径仍然会撞。
+- ~~**只做预检 + 文档**~~：已落地一半（setup/doctor/start 三处共用同一判据），但预检只在下一次运行时生效，装的那一刻仍然没有拦截。
 
 ## Change map
 
