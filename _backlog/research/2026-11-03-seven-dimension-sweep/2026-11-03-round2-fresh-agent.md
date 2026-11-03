@@ -211,3 +211,27 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 **下次大扫除可以复用的检查**（一行思路，无需工具）：把函数体归一化后哈希，同一哈希出现两次就是候选；优先收"判据类"（parse/validate/resolve），后收"跑腿类"（spawn/port）。
 
 回归：`pnpm verify` 15 gates PASS、`pnpm test` 全绿。
+
+## Round 10（同日续）
+
+### 端到端数据路径（临时 workspace 实跑）
+
+`init → export → import → list → archive → restore → purge` 全跑了一遍（真 tar、真移动），结论是**没有发现说谎**：
+
+| 检查 | 结果 |
+|---|---|
+| 导出/导入 | 导入到 `case-beta` 但保留 `run_id: case-alpha`，`list` 与 `INDEX.md` 都显式标 `[run_id: case-alpha]`（不伪装成同名） |
+| 归档/恢复 | 归档移到 `.archive/case-beta__<ISO>`；恢复移回；恢复后再恢复 → `archived case not found`，退出码 2 |
+| 坏 id 清理 | `purge --id nope` → 拒绝，退出码 2 |
+| 导入到已存在目录 | 拒绝，退出码 2 |
+
+（第一次看到"错误但 exit=0"是我把 `| tail` 的退出码当成了命令的——教训记下：**测退出码时不要走管道**。）
+
+### 版本声明的真话
+
+三处版本不一致：vendor 固定 `rc.2`、CI 的 `dsh-page` 装 `rc.3`、本机实测绿在 `rc.5`。
+`rc.3` 是**谁都没验过的中间版本**。CI 改为装 **`engines.dsh` 的地板 `rc.2`**——理由：
+如果 pack 在新 rc 上能挂、在自己的地板上挂不上，那个范围就是假的。`probes/e2e/README`
+同步写明"CI 跑地板、开发者在自己的 home 跑当前版本"。
+
+回归：`pnpm verify` 15 gates PASS。

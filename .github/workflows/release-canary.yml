@@ -61,7 +61,11 @@ jobs:
           node-version: 22
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      - run: npm install -g @deepseek-ai/dsh@0.2.1-rc.3
+      # Test the declared floor of engines.dsh, not an arbitrary middle version:
+      # a pack that mounts on a newer rc but not on its own floor has a lying
+      # range. Developers exercise the current release (rc.5) in their own home;
+      # see probes/e2e/README.md.
+      - run: npm install -g @deepseek-ai/dsh@0.2.1-rc.2
       - run: DSH_BIN="$(command -v dsh)" pnpm test:page:dsh
       - uses: actions/upload-artifact@v4
         if: always()
