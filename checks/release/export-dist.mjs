@@ -103,7 +103,7 @@ pack（只读内容） → profile（启动组合） → 你的 workspace（用�
 ## 二、前置条件
 
 - Node \`^22.19.0 || >=24.0.0\`；pnpm/Corepack 可用。
-- 已安装 DSH：支持范围 \`${facts.enginesDsh}\`（只有下限，没有上限）；
+- 已安装 DSH：支持范围 \`${facts.enginesDsh}\`（两端都是声明值，\`engines.dsh\` 同时收上限）；
   低于地板会在写入依赖前被拒绝。
 - 当前发布物是 tarball；Plugins 页可以直接选择本地 tarball 或解包路径。
   发布到 registry 后可用包名；本手册不声称未发布的包名。

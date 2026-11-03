@@ -132,6 +132,7 @@ export function traceRun(runDir) {
     '',
     '> Derived projection. Do not edit. The raw execution trace is the DSH session log.',
     '',
+    `- generated: ${new Date().toISOString()}`,
     `- phase: ${state.phase}`,
     `- status: ${state.status}`,
     `- revision: ${state.revision}`,
@@ -201,16 +202,25 @@ export function traceEvents(runDir, options = {}) {
 }
 
 /**
- * Sessions whose log says they ran in this run directory — the linked one,
- * plus siblings (probe leftovers, teammate subagent sessions). Provenance is
- * read from each log's `session.cwd`, not from directory naming conventions
- * the host owns. Requires DSH_HOME; throws the shared actionable error when
- * unset.
+ * Sessions whose log says they ran in this workspace or this run directory:
+ * the linked one, plus leftovers (probe sessions, teammate subagent sessions).
+ * Provenance is read from each log's own `session.cwd`, not from directory
+ * naming conventions the host owns.
+ *
+ * Since D90 a valid session is created on the PROJECT workspace and the run is
+ * its bound working directory, so a run-dir-only match would see exactly the
+ * legacy sessions the trace gate rejects and miss every modern one. A workspace
+ * session bound to a different run belongs to that run, not here. Requires
+ * DSH_HOME; throws the shared actionable error when unset.
  */
 export function findWorkspaceSessions(runDir) {
   const root = sessionsRoot();
   if (!fs.existsSync(root)) return [];
-  const target = canonicalPath(runDir);
+  const runPath = path.resolve(runDir);
+  const parent = path.dirname(runPath);
+  const workspace = path.basename(parent) === 'runs' ? path.dirname(parent) : parent;
+  const runKey = canonicalPath(runPath);
+  const workspaceKey = canonicalPath(workspace);
   const found = [];
   for (const group of fs.readdirSync(root)) {
     const groupDir = path.join(root, group);
@@ -228,10 +238,20 @@ export function findWorkspaceSessions(runDir) {
       const log = resolveSessionLog(dir);
       if (!log) continue;
       try {
-        const header = readSessionHeader(log);
-        if (typeof header?.cwd === 'string' && canonicalPath(header.cwd) === target) {
-          found.push({ id, mtimeMs: stat.mtimeMs });
+        let summary = null;
+        try {
+          summary = summarizeSessionLog(log);
+        } catch {
+          summary = null;
         }
+        const cwd = summary?.cwd ?? readSessionHeader(log)?.cwd;
+        if (typeof cwd !== 'string') continue;
+        const cwdKey = canonicalPath(cwd);
+        const inThisRun = cwdKey === runKey;
+        if (!inThisRun && cwdKey !== workspaceKey) continue;
+        const working = summary?.workingDirectory;
+        if (!inThisRun && typeof working === 'string' && canonicalPath(working) !== runKey) continue;
+        found.push({ id, mtimeMs: stat.mtimeMs });
       } catch {
         /* an unreadable log is invisible here, not fatal */
       }
