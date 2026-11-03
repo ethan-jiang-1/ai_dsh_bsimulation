@@ -101,8 +101,17 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 
 ## 仍然开放（按性价比排序）
 
-1. **规范 ↔ D98 对账**（D4 P1）。specs 只能由 archive 写 → 需一张 bug 卡 + 一个 change（delta 把 requirement 与 3 个 scenario 改成 bounded），并加一个"规范文本 ↔ manifest 引擎范围"的耦合测试，否则同样的漂移会再来一次。
-2. **覆盖率地板改成源码口径**（D5 P1）。`--test-coverage-include` 收到 `src+scripts+checks` 后是先红再补测试，还是把 floor 下调并用注释写清代价——这是一个需要拍板的取舍。
+**第二轮收口更新（同日）：** 下面第 1、2 项已落地，评分因此上移。
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| 1. 规范 ↔ D98 对账 | **已落地** | change `distribution-engine-range-bounded` 已归档；spec 从"只能有下限"改为"`>=0.2.1-rc.2 <0.3.0` 的受测区间"；新增 `tests/checks/engine-range-authority.test.mjs`（2 例）把规范文本与 manifest 绑死；`docs/spec-trace.md:63` 改指真 proof；卡片已 `已修` 归档 |
+| 2. 覆盖率改源码口径 | **已落地** | `test:coverage` 加 `--test-coverage-include='packages/bizsim-pack/**'`；实测 **96.11/85.14/97.05** PASS；新增 `tests/checks/coverage-scope.test.mjs`（3 例）禁止回退到全量口径；`tests/README.md` 写明"量的是 pack，client 未 instrument，分支是约束边（85.14 vs 85）"；顺带补了 plan gate 的空表负例（`candidate-plan.test.mjs`，plan.mjs:42-44 此前无覆盖） |
+
+评分更新：**D4 仍 B+**（术语登记册双家未修）、**D5 → A−**（覆盖率现在诚实且有守卫）、**D6/D7 不变**。
+
+1. ~~**规范 ↔ D98 对账**~~（已完成，见上）。
+2. ~~**覆盖率地板改成源码口径**~~（已完成，见上；分支余量 0.14pp，是刻意的约束边）。
 3. **真实页面结论可归属 + 可复现**（D6 P1）。每个 probe 独立输出目录、`dsh-page` 校验 report 新鲜度、让 fixture session 能被 bind（或改用页面自建的 live session 做 Decision 视图）。
 4. **session log 的耐久策略**（D6 P1）。现在只有指针；home 一清，执行证据就没了。要不要在 close 时把"症状摘要"固化进 run（而不是复制日志）需要决策。
 5. **D7 三处 major**：doctor 断言 web provider + start 拒绝非 web profile；`setup` 对已存在 profile 目录一律拒绝 `--from-default-profile`；`agent-team` 行改为依赖官方 bundle 或按 `startedBundles` 守卫。

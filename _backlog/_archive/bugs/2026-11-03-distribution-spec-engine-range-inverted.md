@@ -1,8 +1,12 @@
 ---
-status: 调查中
+status: 已修
 opened: 2026-11-03
 severity: P1
-fix: none
+fix: distribution-engine-range-bounded
+review: agent
+reviewed: 2026-11-03
+reviewer: agent
+review_note: reconciled the spec to D98; the merge and the new coupling test are the evidence
 ---
 
 # Bug: distribution-spec-engine-range-inverted

@@ -40,6 +40,30 @@ test('a draft candidate plan passes the plan gate', () => {
   assert.equal(result.ok, true, result.errors.join('; '));
 });
 
+test('a section heading with zero rows fails, not only a missing heading', () => {
+  const runDir = selectedCandidate();
+  const file = planFile(runDir);
+  const full = fs.readFileSync(file, 'utf8');
+  // Keep the heading, the column header and the separator; drop every data row.
+  // The gate must reject an empty table, not just an absent one.
+  const lines = full.split('\n');
+  const start = lines.findIndex((line) => line.trim() === '## Workstreams');
+  assert.ok(start >= 0, 'the plan has no Workstreams section');
+  let pipes = 0;
+  const emptied = [];
+  for (const [index, line] of lines.entries()) {
+    if (index > start && line.startsWith('## ')) pipes = 2;
+    if (index > start && line.startsWith('|') && pipes >= 2) continue;
+    if (index > start && line.startsWith('|')) pipes += 1;
+    emptied.push(line);
+  }
+  fs.writeFileSync(file, emptied.join('\n'), 'utf8');
+
+  const result = runGate(runDir, 'plan');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /## Workstreams has no row/);
+});
+
 test('a thin plan, a placeholder owner, and a missing candidate section fail', () => {
   const runDir = selectedCandidate();
   const file = planFile(runDir);

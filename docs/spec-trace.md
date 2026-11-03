@@ -60,7 +60,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | distribution | The repository exposes one generated handoff directory | `tests/checks/repo-gates.test.mjs` :: dist manual pins version, tarball name, digest, and host baseline |
 | distribution | Pack identity records behavior and assets separately | `tests/lib/case/pack-id.test.mjs` :: behavior and asset digests move independently |
 | distribution | An existing profile installs the pack explicitly | `tests/checks/install-gate.test.mjs` :: the install gate packs, installs, and composes the tarball and standalone profiles |
-| distribution | The pack manifest is publishable and its engine range is a floor | `tests/checks/manual-facts.test.mjs` :: the manual template hardcodes neither the profile name nor the port |
+| distribution | The pack manifest is publishable and its engine range is a bounded tested range | `tests/checks/engine-range-authority.test.mjs` :: the distribution spec and the shipped manifest name the same engine range |
 | distribution | The generated manual names the artifact digest from one fact source | `tests/checks/manual-facts.test.mjs` :: the manual digest matches the packed tarball when that file is present |
 | distribution | A published version yields a valid market index | `tests/checks/market-index.test.mjs` :: a generated index validates against the pinned host and installs a version |
 | distribution | The install surface is the host's own | `tests/checks/install-surface.test.mjs` :: README opens its install section with the three host commands |

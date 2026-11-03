@@ -145,44 +145,6 @@ Installing the pack into an existing profile SHALL be explicit: `dsh plugin --pr
 - **THEN** the profile rows disappear and an existing case directory still
   opens read-only with `bsim status`
 
-### Requirement: The pack manifest is publishable and its engine range is a floor
-
-The pack manifest SHALL declare no `private` field, an `author`, `keywords`, a
-user-facing `description`, and it SHALL ship `CHANGELOG.md`. It SHALL NOT declare
-a `bin` field: the data CLI is a script inside the pack, invoked by path or by the
-generated run-local resolver, and is not an install or launch entry.
-`engines.dsh` SHALL be a floor that includes the pinned host and SHALL NOT declare
-an upper bound; the pack gate SHALL fail a range that carries one.
-
-#### Scenario: The publish sees no corrections
-
-- **WHEN** `npm publish --dry-run` runs in `packages/bizsim-pack`
-- **THEN** npm reports no auto-corrected field and no `private` refusal
-
-#### Scenario: A floor admits the next host minor
-
-- **WHEN** the manifest is read by the pack gate and by the plugin market
-- **THEN** `engines.dsh` includes the pinned host and names no upper bound, so a
-  newer host minor is not refused for being newer
-
-#### Scenario: An upper bound is refused
-
-- **WHEN** `engines.dsh` declares an upper bound
-- **THEN** `pnpm verify` fails naming the range, because the host evaluates the
-  floor alone and a ceiling is a second truth
-
-#### Scenario: A package bin is declared
-
-- **WHEN** the manifest declares `bin`
-- **THEN** the pack gate fails, because the supported launch is the named profile
-  and the host does not put a package bin on `PATH`
-
-#### Scenario: The changelog travels with the artifact
-
-- **WHEN** `pnpm pack --dry-run` lists the tarball
-- **THEN** `CHANGELOG.md` is in it and the upgrade notes are readable without the
-  repository
-
 ### Requirement: The generated manual names the artifact digest from one fact source
 
 `pnpm export-dist` SHALL render the package name, version, tarball, `engines.dsh`,
@@ -308,3 +270,49 @@ profile is a composition, not a release artifact.
 
 - **WHEN** a row is removed or its owner cell is empty
 - **THEN** the contract-shape test fails naming the axis
+
+### Requirement: The pack manifest is publishable and its engine range is a bounded tested range
+
+The pack manifest SHALL declare no `private`, an `author`, `keywords`, a
+description, and `CHANGELOG.md`, and SHALL NOT declare `bin` (the data CLI is a
+pack script, not a launch entry). `engines.dsh` SHALL be a bounded tested range
+(`>=0.2.1-rc.2 <0.3.0`): the pinned host as the floor, an upper bound below the
+next untested host minor. The pack gate SHALL fail a range missing either end,
+and the same string SHALL appear here, in the manifest, and in
+`67-dsh-pack-conformance.md`.
+
+#### Scenario: The publish sees no corrections
+
+- **WHEN** `npm publish --dry-run` runs in `packages/bizsim-pack`
+- **THEN** npm reports no auto-corrected field and no `private` refusal
+
+#### Scenario: A bounded range admits the tested host
+
+- **WHEN** the manifest is read by the pack gate and by the plugin market
+- **THEN** `engines.dsh` includes the pinned host and names an upper bound, so an
+  untested host minor is refused instead of silently loaded
+
+#### Scenario: A range without an upper bound is refused
+
+- **WHEN** `engines.dsh` omits the upper bound
+- **THEN** `pnpm verify` fails naming the range, because an unbounded floor
+  admits a host the pack never ran
+
+#### Scenario: The spec and the manifest cannot disagree
+
+- **WHEN** this requirement names a literal range that differs from
+  `packages/bizsim-pack/package.json#engines.dsh`
+- **THEN** a test fails, so the authority and the shipped artifact cannot drift
+  apart again
+
+#### Scenario: A package bin is declared
+
+- **WHEN** the manifest declares `bin`
+- **THEN** the pack gate fails, because the supported launch is the named profile
+  and the host does not put a package bin on `PATH`
+
+#### Scenario: The changelog travels with the artifact
+
+- **WHEN** `pnpm pack --dry-run` lists the tarball
+- **THEN** `CHANGELOG.md` is in it and the upgrade notes are readable without the
+  repository

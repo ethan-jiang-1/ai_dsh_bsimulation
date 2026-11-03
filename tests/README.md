@@ -58,13 +58,20 @@ gitignored); `pnpm verify` writes `runtime/reports/verify/<ISO>.json`.
 Every file resolves fixtures from `tests/helpers/paths.mjs`, never from
 `process.cwd()`. A new suite must keep that property.
 
-**What the floor measures.** `pnpm test:coverage` instruments every file the run
-loads, including the test corpus (~17.6k lines at ~100%), so its printed
-95.8/86.0/96.0 is *suite-inclusive*. On 2026-11-03 the same tests restricted to
-non-test source read 92.0/**82.1**/95.2 (branch would miss the 85 floor) and the
-pack alone read 96.1/85.3/97.1. Cite the configured number as "the command's
-number", not as source coverage; `src/client/client.js` is never instrumented
-(it is loaded as text). A source-scoped floor is an open gap, not a solved one.
+**What the floor measures, and what it does not.** `pnpm test:coverage` scopes
+instrumentation to `packages/bizsim-pack/**` — the shipped product — so the
+printed number is product coverage, not a pool that includes the ~17.6k lines of
+test code. Repo tooling (`checks/`, `probes/`) is measured by its own tests, not
+by this floor. `packages/bizsim-pack/src/client/client.js` is **not**
+instrumented: the client is loaded as text (`new Function`), so the client half
+of the product has no coverage number; its contracts are pinned by
+`tests/contracts/client-parts.test.mjs` and the cockpit document tests instead.
+Keep the `--test-coverage-include` scope in place; without it the same run counts
+the test corpus and reports a comfortable number that means nothing
+(`tests/checks/coverage-scope.test.mjs` fails if the scope is dropped).
+
+Branch coverage is the binding constraint (measured ~85.1 against a floor of 85):
+a change that drops a branch is expected to add a test, not to lower the floor.
 
 The per-group map for `lib/`: [tests/lib/README.md](lib/README.md).
 

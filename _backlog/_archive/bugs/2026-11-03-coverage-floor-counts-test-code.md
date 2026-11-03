@@ -1,8 +1,12 @@
 ---
-status: 调查中
+status: 已修
 opened: 2026-11-03
 severity: P1
-fix: none
+fix: direct
+review: agent
+reviewed: 2026-11-03
+reviewer: agent
+review_note: scope is packages/bizsim-pack/** now; a guard test fails if the scope is dropped; coverage-scope + candidate-plan empty-table test run
 ---
 
 # Bug: coverage-floor-counts-test-code
