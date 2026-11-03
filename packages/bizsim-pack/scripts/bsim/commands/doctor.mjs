@@ -21,6 +21,8 @@ import {
   setupProfiles,
 } from '../env.mjs';
 
+import { workspaceOfInput } from '../../../src/lib/workspace.mjs';
+
 function portFree(port) {
   return new Promise((resolve) => {
     const server = net.createServer();
@@ -191,14 +193,27 @@ export const doctor = {
     add('pack-cli', isFile(cli), cli);
 
     const envWorkspace = (process.env.BSIM_WORKSPACE || '').trim();
-    const workspace = flags.workspace !== undefined
-      ? path.resolve(String(flags.workspace))
-      : (envWorkspace !== '' ? path.resolve(envWorkspace) : (setup?.workspace?.path ? path.resolve(setup.workspace.path) : null));
+    const requestedWorkspace = flags.workspace !== undefined
+      ? String(flags.workspace)
+      : (envWorkspace !== '' ? envWorkspace : (setup?.workspace?.path ?? null));
+    // One resolver decides what a workspace input is: a run set passed here used
+    // to read as `<input>/runs` and pass as a directory that does not exist.
+    let workspace = null;
+    let workspaceError = null;
+    if (requestedWorkspace) {
+      try {
+        workspace = workspaceOfInput(requestedWorkspace, 'argument').workspace;
+      } catch (error) {
+        workspaceError = error.message;
+      }
+    }
     const casesRoot = workspace ? path.join(workspace, 'runs') : null;
     if ((process.env.BSIM_CASES || '').trim() !== '') {
       add('BSIM_CASES', false, 'BSIM_CASES was removed in 0.3.0; pass --workspace <project directory>');
     }
-    if (!workspace) {
+    if (workspaceError) {
+      add('workspace', false, workspaceError);
+    } else if (!workspace) {
       add('workspace', false, 'no workspace; pass --workspace <dir> or rerun bsim setup --workspace <dir>');
     } else {
       add('workspace', isDirectory(workspace), workspace);

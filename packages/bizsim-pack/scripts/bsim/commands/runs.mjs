@@ -7,7 +7,7 @@ import { readQuestion } from '../../../src/lib/navigation.mjs';
 import { assertCaseRoot } from '../../../src/lib/paths.mjs';
 import { readState } from '../../../src/lib/state.mjs';
 import { expandHome, readSetup, setupProfiles } from '../env.mjs';
-import { qualifiesAsWorkspace } from '../workspace.mjs';
+import { qualifiesAsWorkspace, workspaceOfInput } from '../workspace.mjs';
 
 const COLUMNS = ['case', 'run_type', 'phase', 'status', 'schema', 'updated_at', 'question'];
 
@@ -59,15 +59,8 @@ export function resolveWorkspace({ explicit = null } = {}) {
 }
 
 function workspaceAt(value, source) {
-  const resolved = path.resolve(expandHome(value));
-  let stat = null;
-  try {
-    stat = fs.statSync(resolved);
-  } catch {
-    throw new Error(`workspace ${value} does not exist; create it first or pass an existing directory`);
-  }
-  if (!stat.isDirectory()) throw new Error(`workspace ${value} is not a directory`);
-  return { workspace: resolved, root: path.join(resolved, 'runs'), source };
+  const { workspace, runSet } = workspaceOfInput(expandHome(value), source);
+  return { workspace, root: runSet, source };
 }
 
 /**

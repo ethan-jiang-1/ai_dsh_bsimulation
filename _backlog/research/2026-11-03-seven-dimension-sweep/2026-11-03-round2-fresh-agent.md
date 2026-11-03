@@ -159,3 +159,12 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 | 覆盖 | +3 负例 | `repo-gates` 24 pass（内联路径死链、archive 豁免）、`suite-discovery` 2 pass |
 
 回归：`pnpm verify` 15 gates PASS、`pnpm test` 921/921、`pnpm openspec:check` PASS。
+
+## Round 5（同日续）
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| "哪个目录是 workspace" 三份实现 | **合成一份 + 拒绝 run set** | 新 `workspaceOfInput(value, source)`：目录不存在/非目录/是 run set 且不是 workspace → 报错并给父目录；`list`/`index`/… 与 `doctor` 都用它。以前 `bsim list --workspace runs` 给出 `(no runs)` 假空、`doctor` 还 PASS 一个不存在的 `runs/runs`。change `workspace-of-input` 已归档 |
+| 观察 | 修 bug 时先犯后纠 | 第一版返回 canonical 路径，把 macOS 的 `/var/...` 改写成 `/private/var/...`；两个既有 read-path 测试立刻抓到，改为"比较用 canonical、回答保留用户拼写"，design.md 记了这条 |
+
+回归：`pnpm verify` 15 gates PASS、`pnpm test` 924/924、`pnpm openspec:check` PASS。

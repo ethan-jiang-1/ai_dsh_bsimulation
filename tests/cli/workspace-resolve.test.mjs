@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { qualifiesAsRunSet, qualifiesAsWorkspace, resolveTarget, assertWorkspace } from '../../packages/bizsim-pack/scripts/bsim/workspace.mjs';
+import { qualifiesAsRunSet, qualifiesAsWorkspace, resolveTarget, assertWorkspace, workspaceOfInput } from '../../packages/bizsim-pack/scripts/bsim/workspace.mjs';
 
 function tmp() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-ws-'));
@@ -85,4 +85,25 @@ test('protected roots are refused', () => {
   const outside = tmp();
   fs.mkdirSync(path.join(outside, 'project'));
   assert.equal(assertWorkspace(path.join(outside, 'project'), { home }), fs.realpathSync(path.join(outside, 'project')));
+});
+
+test('a run set is refused as a workspace and the parent is named', () => {
+  const project = tmp();
+  const runSet = path.join(project, 'runs');
+  makeRunSet(runSet);
+  assert.throws(
+    () => workspaceOfInput(runSet),
+    (error) => error.message.includes('is a run set, not a project directory') && error.message.includes(project),
+  );
+  const resolved = workspaceOfInput(project);
+  assert.equal(resolved.workspace, project);
+  assert.equal(resolved.runSet, runSet);
+});
+
+test('a directory that qualifies as both stays a workspace', () => {
+  const project = tmp();
+  makeRunSet(path.join(project, 'runs'));
+  fs.writeFileSync(path.join(project, '.bizsim.json'), '{}');
+  const resolved = workspaceOfInput(project);
+  assert.equal(resolved.workspace, project);
 });

@@ -23,6 +23,33 @@ export function qualifiesAsWorkspace(dir) {
   return qualifiesAsRunSet(path.join(dir, 'runs'));
 }
 
+/**
+ * The one resolver for a workspace input (argument, env, or setup record).
+ *
+ * A run set is not a workspace: reading `<runSet>/runs` would answer "no runs"
+ * for a directory that is full of them. Refuse it and name the parent instead
+ * of guessing. A directory that qualifies as both stays a workspace.
+ */
+export function workspaceOfInput(value, source = 'argument') {
+  const resolved = path.resolve(value);
+  let stat = null;
+  try {
+    stat = fs.statSync(resolved);
+  } catch {
+    throw new Error(`workspace ${value} does not exist; create it first or pass an existing directory`);
+  }
+  if (!stat.isDirectory()) throw new Error(`workspace ${value} is not a directory`);
+  // Compare canonical paths, but keep the caller's spelling in the answer: a
+  // read path must not rewrite the directory a user typed.
+  const canonical = canonicalPath(resolved);
+  if (qualifiesAsRunSet(canonical) && !qualifiesAsWorkspace(canonical)) {
+    throw new Error(
+      `workspace ${value} is a run set, not a project directory; pass ${path.dirname(resolved)}`,
+    );
+  }
+  return { workspace: resolved, runSet: path.join(resolved, 'runs'), source };
+}
+
 function requireDirectory(value, label) {
   const resolved = canonicalPath(value);
   let stat = null;

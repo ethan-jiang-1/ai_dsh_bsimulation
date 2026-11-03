@@ -282,3 +282,21 @@ test('doctor fails when the installed pack has no skill files', () => {
   assert.match(result.stdout, /FAIL skill-root/);
   assert.match(result.stdout, /presets\/lead\/skills/);
 });
+
+test('doctor and list refuse a run set passed as the workspace', () => {
+  const { home, workspace, dsh } = temp();
+  assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
+  const runSet = path.join(workspace, 'runs');
+  fs.mkdirSync(path.join(runSet, 'case-a'), { recursive: true });
+  fs.writeFileSync(path.join(runSet, '.bizsim.json'), '{}');
+
+  const listed = bsim(['list', '--workspace', runSet]);
+  assert.equal(listed.status, 2);
+  assert.match(listed.stderr, /is a run set, not a project directory/);
+  assert.ok(listed.stderr.includes(workspace), 'the refusal names the parent directory');
+
+  const doctor = bsim(['doctor', '--home', home, '--workspace', runSet, '--dsh', dsh, '--no-port']);
+  assert.notEqual(doctor.status, 0);
+  assert.match(doctor.stdout, /FAIL workspace/);
+  assert.doesNotMatch(doctor.stdout, /runs\/runs/);
+});
