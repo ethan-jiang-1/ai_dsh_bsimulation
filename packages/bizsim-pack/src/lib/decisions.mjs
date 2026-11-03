@@ -115,3 +115,31 @@ export function hasDecisionTypeAt(runDir, type, phases) {
   }
   return false;
 }
+
+/**
+ * The review route must match the transition target and the run type.
+ *
+ * This lived inline in `commands/lifecycle.mjs`, so the only way to test it was
+ * to spawn the CLI, and `lib` already owns every other phase rule
+ * (`isTransitionAllowed`, `phaseGates`). It is a pure function of the facts here:
+ * hand it what you read, get back a reason or `null`.
+ *
+ * Returns `null` when the transition is allowed, or a message naming why not.
+ */
+export function reviewRouteProblem({ target, runType, runSchemaVersion, phase, route }) {
+  // The rule binds from run schema v3; older runs predate the candidate route.
+  if (!Number.isInteger(runSchemaVersion) || runSchemaVersion < 3) return null;
+  if (target !== 'candidates' && target !== 'closed') return null;
+  const option = route?.option ?? null;
+  if (target === 'candidates') {
+    if (runType !== 'decision_review') return 'candidates is only available for decision_review';
+    if (option !== 'candidates') return `review_route is ${option ?? 'missing'}, not candidates`;
+    return null;
+  }
+  if (option === 'candidates') {
+    if (phase === 'validated' && runType === 'decision_review') return null;
+    return 'review_route candidates can close only after a validated decision_review';
+  }
+  if (option !== 'finalize') return `review_route is ${option ?? 'missing'}, not finalize`;
+  return null;
+}
