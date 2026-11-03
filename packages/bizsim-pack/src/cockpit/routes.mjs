@@ -7,6 +7,8 @@ import { enterSession, resolveRunForSession, resolveStartupWorkspace } from '../
 import { readState } from '../lib/state.mjs';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
 import { readSetup, resolveHome } from '../lib/setup-record.mjs';
+import { canonicalPath } from '../lib/paths.mjs';
+import { qualifiesAsRunSet, qualifiesAsWorkspace } from '../lib/workspace.mjs';
 
 /** Raw-body ceiling for the bounded cases request. */
 const MAX_CASE_BODY_BYTES = 256 * 1024;
@@ -36,8 +38,35 @@ function runFrom(req) {
   return value;
 }
 
+/**
+ * A session opened ON the run set is the one input the read model used to
+ * misread: it resolved `<runSet>/runs`, found nothing, and answered `no-run`,
+ * so the panel said "no case open" while twenty cases sat one directory up.
+ * Name it instead. DSH will happily register a run set as a workspace; only
+ * this route can tell the user what they actually opened.
+ */
+function runSetRefusal(req) {
+  const value = new URL(req.url ?? '/', 'http://localhost').searchParams.get('run');
+  if (!value) return null;
+  try {
+    if (!fs.statSync(value).isDirectory()) return null;
+  } catch {
+    return null;
+  }
+  const canonical = canonicalPath(value);
+  if (qualifiesAsRunSet(canonical) && !qualifiesAsWorkspace(canonical)) {
+    return { code: 'run-set-as-workspace', workspace: path.dirname(value) };
+  }
+  return null;
+}
+
 function projectionRoute(req, res) {
   const url = new URL(req.url ?? '/', 'http://localhost');
+  const onRunSet = runSetRefusal(req);
+  if (onRunSet) {
+    send(res, 404, { error: 'this workspace is a run set, not a project directory', ...onRunSet });
+    return;
+  }
   const run = runFrom(req);
   const detail = url.searchParams.get('detail');
   if (!run) {
@@ -62,6 +91,11 @@ function projectionRoute(req, res) {
 }
 
 function finalRoute(req, res) {
+  const onRunSet = runSetRefusal(req);
+  if (onRunSet) {
+    send(res, 404, { error: 'this workspace is a run set, not a project directory', ...onRunSet });
+    return;
+  }
   const run = runFrom(req);
   if (!run) {
     send(res, 404, { error: 'no run bound to this session', code: 'no-run' });

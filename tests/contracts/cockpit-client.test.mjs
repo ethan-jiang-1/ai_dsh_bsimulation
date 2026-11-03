@@ -462,7 +462,7 @@ test('the cockpit panels never print an HTTP status or a raw error body', () => 
   const source = fs.readFileSync(BUNDLE, 'utf8');
   assert.doesNotMatch(source, /projection HTTP/, 'the client still builds a status string');
   assert.doesNotMatch(source, /'brief\.error'\) \+ \(/, 'a panel still concatenates the raw error');
-  for (const key of ['brief.noCase', 'brief.noCaseHint']) {
+  for (const key of ['brief.noCase', 'brief.noCaseHint', 'brief.runSet', 'brief.runSetHint']) {
     const definitions = [...source.matchAll(new RegExp(`^ *'${key.replaceAll('.', '\\.')}':`, 'gm'))].length;
     assert.equal(definitions, 2, `${key} must exist in both dictionaries`);
   }
@@ -480,6 +480,7 @@ test('every cockpit panel has the no-case branch wired', () => {
     const body = source.slice(start, source.indexOf('\n    function ', start + 10));
     assert.match(body, /projectionState\(/, `${panel} does not consult projectionState`);
     assert.match(body, /brief\.noCase/, `${panel} has no no-case copy`);
+    assert.match(body, /run-set/, `${panel} has no run-set branch: a session opened on the case directory reads as empty`);
   }
 });
 

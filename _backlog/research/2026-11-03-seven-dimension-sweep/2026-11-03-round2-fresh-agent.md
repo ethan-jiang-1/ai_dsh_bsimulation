@@ -177,3 +177,13 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 | 教训 | 同一个判据被写在两个函数里 | 上一轮只修了读路径的 `workspaceOfInput`，写路径的 `assertWorkspace` 没接——"同一问题、两处实现"是本仓库反复出现的腐化形态（第三次了：workspace 三份、terms 双家、现在这个） |
 
 回归：`pnpm verify` 15 gates PASS、`pnpm test` 926/926、`pnpm openspec:check` PASS。
+
+## Round 7（同日续）
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| DSH 侧的"假空" | **已修** | DSH 的 workspace 注册只要求"是已存在目录、按 canonical 去重"（`workspace/workspace/src/index.ts:236-246,510-513`），没有任何父子规则——所以用户可以把 `<project>/runs` 注册成 workspace。读路由现在返回 `code: run-set-as-workspace` + 父目录；三个面板显示"这个工作区是 runs 目录本身，不是项目目录"并给出要打开的项目路径。change `run-set-workspace-reads-as-empty` 已归档 |
+| 归属写清 | **已写** | `CONTEXT-MAP.md` 的 shared words：**"BizSim rule, not a host rule"**——DSH 接受任何目录做 workspace，run set 不是 workspace 是我们的产品约束 |
+| 回到用户的问题 | 结论 | 这不是 DSH 的 practice：DSH 把 workspace 定义成"用户干活的 project directory"，自己的数据按 cwd 存在 home 里，从不往 workspace 里写东西；`<workspace>/runs/` 是 D89/D90 的可移植性选择，歧义因此由我们负责定义 |
+
+回归：`pnpm verify` 15 gates PASS、`pnpm test` 927/927、`pnpm openspec:check` PASS。

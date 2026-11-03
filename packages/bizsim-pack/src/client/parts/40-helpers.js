@@ -63,9 +63,24 @@
       if (!view) return { kind: 'empty' };
       if (view.data) return { kind: 'ready', data: view.data };
       if (view.loading) return { kind: 'loading' };
-      var code = view.failure && view.failure.code ? view.failure.code : null;
+      var failure = view.failure || null;
+      var code = failure && failure.code ? failure.code : null;
       if (code === 'no-run') return { kind: 'no-case' };
+      // The session was opened on the case directory itself. Saying "no case
+      // open" is true and useless: the cases are one directory up.
+      if (code === 'run-set-as-workspace') {
+        return { kind: 'run-set', workspace: failure.workspace || null };
+      }
       return { kind: 'error' };
+    }
+
+    // One panel body for "you opened the run set": same shape in every tab.
+    function RunSetState(props) {
+      return React.createElement(StateBox, null,
+        React.createElement('div', null, tr(props.t, 'brief.runSet')),
+        React.createElement('div', null,
+          tr(props.t, 'brief.runSetHint'),
+          props.workspace ? React.createElement('code', { className: 'bsim-path' }, props.workspace) : null));
     }
 
     function toneForRecommendation(value) {

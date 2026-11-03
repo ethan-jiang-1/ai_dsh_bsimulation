@@ -20,7 +20,7 @@ a noun for one object in this repo.
 | Word | DSH Host meaning | BizSim meaning |
 |---|---|---|
 | `bundle` | the installable unit declared by `dsh.bundle.patch` | **run bundle**: one simulation instance under `<workspace>/runs/case-<slug>/` |
-| `workspace` | a registered DSH workspace; the session's `header.cwd` | the user's project directory; the product creates only `runs/` in it |
+| `workspace` | a registered DSH workspace; the session's `header.cwd` | the user's project directory; the product creates only `runs/` in it. **BizSim rule, not a host rule:** a run set (`<project>/runs`) is not a workspace. DSH accepts any directory, so the CLI and the cockpit refuse it by name (`workspaceOfInput`, `run-set-as-workspace`) |
 | `preset` | a named composition of persona/skills/tools | a role blueprint (`lead`, `analyst`, …) |
 | `state` | session log / runtime state | `state.json` in a run bundle, written only by `bsim` |
 | `gate` | a host check or dev gate | `bsim check` product gate, or `pnpm verify` dev gate |

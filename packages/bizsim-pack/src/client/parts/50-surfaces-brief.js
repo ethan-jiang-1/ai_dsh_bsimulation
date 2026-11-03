@@ -23,6 +23,8 @@
         body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
       } else if (view.loading && !p) {
         body = React.createElement(Skeleton, null);
+      } else if (projectionState(view).kind === 'run-set') {
+        body = React.createElement(RunSetState, { t: t, workspace: projectionState(view).workspace });
       } else if (projectionState(view).kind === 'no-case') {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.noCase')),
@@ -152,6 +154,8 @@
         body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
       } else if (view.loading && !p) {
         body = React.createElement(Skeleton, null);
+      } else if (projectionState(view).kind === 'run-set') {
+        body = React.createElement(RunSetState, { t: t, workspace: projectionState(view).workspace });
       } else if (projectionState(view).kind === 'no-case') {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.noCase')),

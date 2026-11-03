@@ -34,6 +34,8 @@ window.__ModuleLoader__.load({
       'brief.error': '暂时读不到这个案件，请稍后重试',
       'brief.noCase': '这个会话还没有打开案件',
       'brief.noCaseHint': '从 Cases 打开一个，或新建推演；这里会显示它的决策简报',
+      'brief.runSet': '这个工作区是 runs 目录本身，不是项目目录',
+      'brief.runSetHint': '请打开它的上一级项目目录；案件都在那里',
       'brief.degraded': '部分文件读取失败，显示的是降级视图',
       'brief.legacy': '这个案件早于决策简报；可以打开 FINAL',
       'brief.notReady': '简报还没准备好',
@@ -285,6 +287,8 @@ window.__ModuleLoader__.load({
       'brief.error': 'The case is not available right now; try again',
       'brief.noCase': 'This session has no case open yet',
       'brief.noCaseHint': 'Open one from Cases, or start a new review; its brief appears here',
+      'brief.runSet': 'This workspace is the runs folder itself, not the project',
+      'brief.runSetHint': 'Open the parent project directory; the cases live there',
       'brief.degraded': 'Some files failed to read; this is a degraded view',
       'brief.legacy': 'This case predates the decision brief; FINAL is available',
       'brief.notReady': 'The brief is not ready',
@@ -1272,9 +1276,24 @@ window.__ModuleLoader__.load({
       if (!view) return { kind: 'empty' };
       if (view.data) return { kind: 'ready', data: view.data };
       if (view.loading) return { kind: 'loading' };
-      var code = view.failure && view.failure.code ? view.failure.code : null;
+      var failure = view.failure || null;
+      var code = failure && failure.code ? failure.code : null;
       if (code === 'no-run') return { kind: 'no-case' };
+      // The session was opened on the case directory itself. Saying "no case
+      // open" is true and useless: the cases are one directory up.
+      if (code === 'run-set-as-workspace') {
+        return { kind: 'run-set', workspace: failure.workspace || null };
+      }
       return { kind: 'error' };
+    }
+
+    // One panel body for "you opened the run set": same shape in every tab.
+    function RunSetState(props) {
+      return React.createElement(StateBox, null,
+        React.createElement('div', null, tr(props.t, 'brief.runSet')),
+        React.createElement('div', null,
+          tr(props.t, 'brief.runSetHint'),
+          props.workspace ? React.createElement('code', { className: 'bsim-path' }, props.workspace) : null));
     }
 
     function toneForRecommendation(value) {
@@ -1337,6 +1356,8 @@ window.__ModuleLoader__.load({
         body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
       } else if (view.loading && !p) {
         body = React.createElement(Skeleton, null);
+      } else if (projectionState(view).kind === 'run-set') {
+        body = React.createElement(RunSetState, { t: t, workspace: projectionState(view).workspace });
       } else if (projectionState(view).kind === 'no-case') {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.noCase')),
@@ -1466,6 +1487,8 @@ window.__ModuleLoader__.load({
         body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
       } else if (view.loading && !p) {
         body = React.createElement(Skeleton, null);
+      } else if (projectionState(view).kind === 'run-set') {
+        body = React.createElement(RunSetState, { t: t, workspace: projectionState(view).workspace });
       } else if (projectionState(view).kind === 'no-case') {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.noCase')),
@@ -2076,6 +2099,8 @@ window.__ModuleLoader__.load({
         body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
       } else if (base.loading && !p) {
         body = React.createElement(Skeleton, null);
+      } else if (projectionState(base).kind === 'run-set') {
+        body = React.createElement(RunSetState, { t: t, workspace: projectionState(base).workspace });
       } else if (projectionState(base).kind === 'no-case') {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.noCase')),

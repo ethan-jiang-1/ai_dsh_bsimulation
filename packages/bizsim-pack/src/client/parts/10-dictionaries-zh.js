@@ -8,6 +8,8 @@
       'brief.error': '暂时读不到这个案件，请稍后重试',
       'brief.noCase': '这个会话还没有打开案件',
       'brief.noCaseHint': '从 Cases 打开一个，或新建推演；这里会显示它的决策简报',
+      'brief.runSet': '这个工作区是 runs 目录本身，不是项目目录',
+      'brief.runSetHint': '请打开它的上一级项目目录；案件都在那里',
       'brief.degraded': '部分文件读取失败，显示的是降级视图',
       'brief.legacy': '这个案件早于决策简报；可以打开 FINAL',
       'brief.notReady': '简报还没准备好',

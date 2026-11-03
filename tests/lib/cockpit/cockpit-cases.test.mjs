@@ -233,6 +233,24 @@ test('a read route distinguishes no case from a path that is not a run', async (
   assert.notEqual(notARun.body.code, empty.body.code);
 });
 
+test('a session opened on the run set is named, not read as empty', async () => {
+  const routes = new Map();
+  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  const projection = routes.get('/bizsim/projection');
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-run-set-ws-'));
+  const runSet = path.join(project, 'runs');
+  fs.mkdirSync(path.join(runSet, 'case-a'), { recursive: true });
+  fs.writeFileSync(path.join(runSet, 'case-a', 'state.json'), '{"run_id":"case-a"}');
+
+  const req = Object.assign(Readable.from(['']), { method: 'GET', url: `/bizsim/projection?run=${encodeURIComponent(runSet)}` });
+  const sink = responseSink();
+  await projection(req, sink.res);
+  const body = JSON.parse(sink.out.body);
+  assert.equal(sink.out.status, 404);
+  assert.equal(body.code, 'run-set-as-workspace');
+  assert.equal(body.workspace, project, 'the refusal names the project directory to open');
+});
+
 test('the projection of a bound run is unchanged', async () => {
   const runDir = makeRun('case-gamma', 'Should we hold?');
   const routes = new Map();

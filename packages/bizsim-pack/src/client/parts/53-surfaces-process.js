@@ -22,6 +22,8 @@
         body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
       } else if (base.loading && !p) {
         body = React.createElement(Skeleton, null);
+      } else if (projectionState(base).kind === 'run-set') {
+        body = React.createElement(RunSetState, { t: t, workspace: projectionState(base).workspace });
       } else if (projectionState(base).kind === 'no-case') {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.noCase')),

@@ -7,6 +7,8 @@
       'brief.error': 'The case is not available right now; try again',
       'brief.noCase': 'This session has no case open yet',
       'brief.noCaseHint': 'Open one from Cases, or start a new review; its brief appears here',
+      'brief.runSet': 'This workspace is the runs folder itself, not the project',
+      'brief.runSetHint': 'Open the parent project directory; the cases live there',
       'brief.degraded': 'Some files failed to read; this is a degraded view',
       'brief.legacy': 'This case predates the decision brief; FINAL is available',
       'brief.notReady': 'The brief is not ready',
