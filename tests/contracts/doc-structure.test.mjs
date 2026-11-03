@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const DIR_LIB = path.join(root, 'tests', 'lib');
 
 function read(rel) {
   return fs.readFileSync(path.join(root, rel), 'utf8');
@@ -262,4 +263,32 @@ test('the CLI verb map equals the command table', () => {
     if (!byModule.has(module)) problems.push(`README.md documents ${module}.mjs, which owns no verb`);
   }
   assert.deepEqual(problems, [], problems.join('\n'));
+});
+
+test('the lib map names every suite that drives the CLI', () => {
+  // `lib/` names the subject, not the mechanism: a library rule whose only public
+  // door is the command line still belongs there. What a reader cannot see is
+  // *which* suites spawn a process, and that is the difference between a two-second
+  // file and a thirty-second one. The map must carry it, and it must carry exactly
+  // the truth.
+  const measured = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) { walk(full); continue; }
+      if (!entry.name.endsWith('.test.mjs')) continue;
+      const text = fs.readFileSync(full, 'utf8');
+      const drives = /\bbsim\(/.test(text) || /\bspawnSync\(|\bexecFileSync\(/.test(text);
+      if (drives) measured.push(path.relative(DIR_LIB, full).replace(/\.test\.mjs$/, '').split(path.sep).join('/'));
+    }
+  };
+  walk(DIR_LIB);
+  const page = read('tests/lib/README.md');
+  const section = page.split('## Suites that drive the CLI')[1] ?? '';
+  const documented = [...section.matchAll(/`([a-z0-9-]+\/[a-z0-9-]+)`/g)].map((match) => match[1]);
+  assert.deepEqual(
+    [...new Set(documented)].sort(),
+    [...new Set(measured)].sort(),
+    'tests/lib/README.md must list exactly the suites that spawn a process',
+  );
 });

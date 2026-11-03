@@ -28,3 +28,21 @@ The suite map, fixtures, and helpers: [tests/README](../README.md).
 - The requirement map: [spec-trace](../../docs/spec-trace.md)
 - The dev gates: [checks/README](../../checks/README.md)
 - The code map: [src/README](../../packages/bizsim-pack/src/README.md)
+
+## Suites that drive the CLI
+
+`lib/` names the **subject** under test, not the mechanism: a rule that lives in
+`lib/` is still a library rule when the only public door is the command line.
+These suites spawn `bsim` (or a shell) instead of importing a module, so they are
+slower and they can fail for environment reasons. The list is checked against the
+source by `tests/contracts/doc-structure.test.mjs`; a suite that starts spawning
+the CLI without appearing here fails the suite.
+
+- `state/human-control`, `state/comparison-set`, `state/failure-rerun`,
+  `state/h2-no-candidate`, `state/adoption-guard`, `state/navigation`,
+  `state/on-demand`
+- `gates/did-settlement`, `gates/iteration-binding`, `gates/agent-pack`,
+  `gates/candidate-plan`, `gates/brief`, `gates/comparison-round`
+- `evidence/research`, `evidence/session-adapter`
+- `case/compat`, `case/portability`
+- `core/isolation`, `core/pack`
