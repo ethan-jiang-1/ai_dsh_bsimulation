@@ -90,6 +90,18 @@ test('createCase refuses a missing workspace, bad slug, and oversized BP', () =>
 }));
 
 
+test('createCase refuses a run set passed as the workspace', () => withWorkspace(({ workspace, runs }) => {
+  // The run set itself is not a workspace: writing here would nest runs/runs.
+  fs.mkdirSync(path.join(runs, 'case-a'), { recursive: true });
+  fs.writeFileSync(path.join(runs, 'case-a', 'state.json'), '{"run_id":"case-a"}');
+  assert.throws(
+    () => createCase({ question: 'Q?', slug: 'nested', bpText: BP, workspace: runs }),
+    /is a run set, not a project directory/,
+  );
+  assert.equal(fs.existsSync(path.join(runs, 'runs')), false, 'no nested run set is created');
+  assert.ok(workspace, 'the fixture still owns the project directory');
+}));
+
 test('createCase reclaims an empty stale reservation but never a committed case', () => withWorkspace(({ workspace, runs }) => {
   // A dead process leaves an empty reservation: no state.json, no files.
   const stale = path.join(runs, 'case-stale');

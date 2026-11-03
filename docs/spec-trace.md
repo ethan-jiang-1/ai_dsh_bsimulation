@@ -104,6 +104,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | deployment | Setup refuses to replace a directory that is not a profile | `tests/cli/setup.test.mjs` :: setup refuses to replace a directory that is not a profile |
 | deployment | Doctor reports a preset skill root with no skill file | `tests/cli/setup.test.mjs` :: doctor fails when the installed pack has no skill files |
 | deployment | One resolver decides what a workspace input is | `tests/cli/workspace-resolve.test.mjs` :: a run set is refused as a workspace and the parent is named |
+| deployment | A workspace write refuses a run set | `tests/cli/init-workspace.test.mjs` :: init refuses a run set and writes a nested run set nowhere |
 | run-protocol | Phases advance only through bsim | `tests/cli/surface.test.mjs` :: advance refuses a phase jump and leaves state unchanged |
 | run-protocol | state.json has exactly one writer | `tests/cli/concurrency.test.mjs` :: a held lock fails a second writer closed, then the writer proceeds |
 | run-protocol | BP and Basis are frozen | `tests/lib/state/run.test.mjs` :: structure gate rejects a Basis changed after freeze |

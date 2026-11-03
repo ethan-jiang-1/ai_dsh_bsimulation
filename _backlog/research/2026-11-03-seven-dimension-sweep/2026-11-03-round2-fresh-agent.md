@@ -168,3 +168,12 @@ intent: 第二轮 fresh-agent 复核：不信任上一轮自评，重新实跑�
 | 观察 | 修 bug 时先犯后纠 | 第一版返回 canonical 路径，把 macOS 的 `/var/...` 改写成 `/private/var/...`；两个既有 read-path 测试立刻抓到，改为"比较用 canonical、回答保留用户拼写"，design.md 记了这条 |
 
 回归：`pnpm verify` 15 gates PASS、`pnpm test` 924/924、`pnpm openspec:check` PASS。
+
+## Round 6（同日续）
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 写路径同病 | **已修** | `init --workspace <runSet>` 会创建 `<runSet>/runs/case-x` 这种平行 run set（实测复现）。判据抽成 `refuseRunSet`，`assertWorkspace`（init/setup/adopt/new-case 五入口共用）与 `workspaceOfInput` 都调它；change `workspace-writes-refuse-run-set` 已归档 |
+| 教训 | 同一个判据被写在两个函数里 | 上一轮只修了读路径的 `workspaceOfInput`，写路径的 `assertWorkspace` 没接——"同一问题、两处实现"是本仓库反复出现的腐化形态（第三次了：workspace 三份、terms 双家、现在这个） |
+
+回归：`pnpm verify` 15 gates PASS、`pnpm test` 926/926、`pnpm openspec:check` PASS。

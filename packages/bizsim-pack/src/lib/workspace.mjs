@@ -24,11 +24,25 @@ export function qualifiesAsWorkspace(dir) {
 }
 
 /**
- * The one resolver for a workspace input (argument, env, or setup record).
+ * The run-set refusal, shared by the read resolver and the write guard.
  *
- * A run set is not a workspace: reading `<runSet>/runs` would answer "no runs"
- * for a directory that is full of them. Refuse it and name the parent instead
- * of guessing. A directory that qualifies as both stays a workspace.
+ * A run set is not a workspace: reading `<runSet>/runs` answers "no runs" for a
+ * directory full of them, and writing there scatters product data into a nested
+ * `<runSet>/runs` no command lists. A directory that qualifies as both stays a
+ * workspace. `resolved` is compared canonically; `shown` is what the caller
+ * typed, so the message names the path the user can fix.
+ */
+function refuseRunSet(resolved, shown = resolved) {
+  const canonical = canonicalPath(resolved);
+  if (qualifiesAsRunSet(canonical) && !qualifiesAsWorkspace(canonical)) {
+    throw new Error(
+      `workspace ${shown} is a run set, not a project directory; pass ${path.dirname(resolved)}`,
+    );
+  }
+}
+
+/**
+ * The one resolver for a workspace input (argument, env, or setup record).
  */
 export function workspaceOfInput(value, source = 'argument') {
   const resolved = path.resolve(value);
@@ -39,14 +53,9 @@ export function workspaceOfInput(value, source = 'argument') {
     throw new Error(`workspace ${value} does not exist; create it first or pass an existing directory`);
   }
   if (!stat.isDirectory()) throw new Error(`workspace ${value} is not a directory`);
-  // Compare canonical paths, but keep the caller's spelling in the answer: a
-  // read path must not rewrite the directory a user typed.
-  const canonical = canonicalPath(resolved);
-  if (qualifiesAsRunSet(canonical) && !qualifiesAsWorkspace(canonical)) {
-    throw new Error(
-      `workspace ${value} is a run set, not a project directory; pass ${path.dirname(resolved)}`,
-    );
-  }
+  // Keep the caller's spelling in the answer: a read path must not rewrite the
+  // directory a user typed.
+  refuseRunSet(resolved, value);
   return { workspace: resolved, runSet: path.join(resolved, 'runs'), source };
 }
 
@@ -99,9 +108,13 @@ export function resolveTarget({
   throw new Error('no workspace resolved; pass --workspace <dir>, set BSIM_WORKSPACE, or run bsim setup --workspace <dir>');
 }
 
-/** Refuse a workspace inside the pack, the home, or a DSH-owned root. */
+/**
+ * Refuse a workspace inside the pack, the home, or a DSH-owned root — and a run
+ * set, because every write entry passes through here.
+ */
 export function assertWorkspace(dir, { packRoot, home } = {}) {
   const target = requireDirectory(dir, 'workspace');
+  refuseRunSet(target, dir);
   if (packRoot && insidePath(packRoot, target)) {
     throw new Error(`workspace ${target} is inside the pack (${packRoot}); choose a project directory outside it`);
   }

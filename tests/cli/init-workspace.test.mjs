@@ -62,3 +62,19 @@ test('the positional form is removed', () => {
   assert.match(result.stderr, /missing --workspace/);
   assert.equal(fs.existsSync(path.join(run, 'state.json')), false);
 });
+
+test('init refuses a run set and writes a nested run set nowhere', () => {
+  const home = tmp();
+  const project = path.join(home, 'project');
+  const runSet = path.join(project, 'runs');
+  fs.mkdirSync(path.join(runSet, 'case-a'), { recursive: true });
+  fs.writeFileSync(path.join(runSet, 'case-a', 'state.json'), '{"run_id":"case-a"}');
+  const bp = path.join(home, 'bp.md');
+  fs.writeFileSync(bp, '# bp\n');
+
+  const result = bsim(['init', '--workspace', runSet, '--slug', 'probe', '--bp', bp, '--type', 'quick_review'], { DSH_HOME: home });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /is a run set, not a project directory/);
+  assert.ok(result.stderr.includes(project), 'the refusal names the parent project');
+  assert.equal(fs.existsSync(path.join(runSet, 'runs')), false, 'no nested run set is created');
+});
