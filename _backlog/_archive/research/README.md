@@ -21,10 +21,11 @@
 改为题名目录：单材料题的目录名与材料名同 stem——stem 就是这轮研究的档案标识，改名会丢引用。
 唯一例外是 `bizsim-harness-gap/`，它本来就没有日期前缀，保留原名。
 
-## 蓝图与审计（8）
+## 蓝图与审计（9）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
+| [2026-11-03-seven-dimension-sweep/](2026-11-03-seven-dimension-sweep/README.md) · 第七维大扫除 — fresh-agent 审计（2026-11-03） | 七项（披露/分层/验收/腐化/测试/反馈/DSH 约定）现在什么水平，哪些是硬伤？ | 3 份 | [agent-team-layer-duplication](../../issues/2026-11-03-agent-team-layer-duplication.md)、[session-log-retention](../../issues/2026-11-03-session-log-retention.md) | 2026-11-03 |
 | [2026-10-21-dsh-bizsim-plugin-blueprint/](2026-10-21-dsh-bizsim-plugin-blueprint/README.md) · DSH BizSim 插件 — 立项蓝图（Draft v0.1） | 插件该长成什么形态：DSH 原生能力怎么用、设计资产住哪、哪些东西不做？ | 1 份 | [host-boundary 缺陷](../bugs/2026-10-22-host-boundary-spec-vendor-mode.md) | 2026-10-22 |
 | [2026-10-22-repo-hygiene-audit/](2026-10-22-repo-hygiene-audit/README.md) · Repo hygiene audit — six axes | 结构、测试、文档、证据、发布与边界六个轴上，仓库的真实状态是什么？ | 1 份 | [host-boundary](../bugs/2026-10-22-host-boundary-spec-vendor-mode.md)、[agent-friendly-run-bundle](../issues/2026-10-23-agent-friendly-run-bundle.md)、[gate-spec-conformance](../issues/2026-10-22-gate-spec-conformance.md)、[publish-requires-present](../issues/2026-10-22-publish-requires-present.md)、[scenario-calc-wording](../issues/2026-10-22-scenario-calc-wording.md)、[acceptance-integrity](../issues/2026-10-22-acceptance-integrity.md) | 2026-10-22 |
 | [2026-10-22-second-pass-audit/](2026-10-22-second-pass-audit/README.md) · Second-pass audit — after the acceptance and flow fixes | 修掉验收与流程问题之后，还剩哪些轴不达标？ | 1 份 | — | 2026-10-23 |

@@ -89,9 +89,9 @@ bug. `_backlog/` never outranks either.
 
 ## History
 
-Review snapshots are history, not onboarding. The latest six-dimension review is
-the [2026-10-28 second sweep](../_backlog/_archive/research/2026-10-28-six-dimension-second-sweep/2026-10-28-six-dimension-second-sweep.md)
-(archived after the A− closeout);
+Review snapshots are history, not onboarding. The latest review is the
+[2026-11-03 seven-dimension sweep](../_backlog/_archive/research/2026-11-03-seven-dimension-sweep/2026-11-03-round2-fresh-agent.md)
+(D1–D6 A−, D7 B+; archived once its audit questions were answered);
 it is evidence, not authority. Landed reviews move to
 [`_backlog/_archive/research/`](../_backlog/_archive/research/README.md); do not read
 them before the current contracts.

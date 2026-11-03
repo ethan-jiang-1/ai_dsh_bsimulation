@@ -234,8 +234,8 @@ intent: 第七维大扫除：以 fresh agent 视角评估七项，记录证据�
 
 ## See also
 
-- 入口：[AGENTS](../../../AGENTS.md)、[00-index](../../../docs/00-index.md)
-- 验收：[evaluation](../../../docs/evaluation.md)、[spec-trace](../../../docs/spec-trace.md)
-- 反馈：[70-feedback-and-traces](../../../docs/design/70-feedback-and-traces.md)、[probes](../../../probes/README.md)
-- 发行：[68-distribution](../../../docs/guides/68-distribution.md)、[67-conformance](../../../docs/guides/67-dsh-pack-conformance.md)
-- 上一轮：[2026-10-28 second sweep](../../_archive/research/2026-10-28-six-dimension-second-sweep/README.md)
+- 入口：[AGENTS](../../../../AGENTS.md)、[00-index](../../../../docs/00-index.md)
+- 验收：[evaluation](../../../../docs/evaluation.md)、[spec-trace](../../../../docs/spec-trace.md)
+- 反馈：[70-feedback-and-traces](../../../../docs/design/70-feedback-and-traces.md)、[probes](../../../../probes/README.md)
+- 发行：[68-distribution](../../../../docs/guides/68-distribution.md)、[67-conformance](../../../../docs/guides/67-dsh-pack-conformance.md)
+- 上一轮：[2026-10-28 second sweep](../2026-10-28-six-dimension-second-sweep/README.md)
