@@ -43,7 +43,10 @@ export const init = {
     if (!fs.existsSync(gitignore)) fs.writeFileSync(gitignore, '*\n', { encoding: 'utf8', mode: 0o600 });
     const marker = path.join(runs, RUN_SET_MARKER);
     if (!fs.existsSync(marker)) {
-      const pack = JSON.parse(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '../../../package.json'), 'utf8'));
+      // `packRoot()` already resolves the pack directory with `fileURLToPath`;
+      // deriving it again from `import.meta.url.pathname` percent-encodes a path
+      // with a space and breaks `bsim init` on a fresh run set.
+      const pack = JSON.parse(fs.readFileSync(path.join(packRoot(), 'package.json'), 'utf8'));
       fs.writeFileSync(marker, `${JSON.stringify({ schema: 1, created_at: new Date().toISOString(), pack: { name: pack.name, version: pack.version } }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
     }
     const slug = optionalText(flags, 'slug', initSlug());

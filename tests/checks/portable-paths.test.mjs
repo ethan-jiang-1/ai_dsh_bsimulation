@@ -21,12 +21,17 @@ test('test, check, and probe roots do not use URL.pathname', () => {
       if (entry.isDirectory()) {
         if (entry.name !== 'node_modules') walk(child);
       } else if (/\.(mjs|js)$/.test(entry.name)) {
+        // This file builds the pattern as a regex literal, so it matches itself.
+        if (child === path.join('tests', 'checks', 'portable-paths.test.mjs')) continue;
         const text = fs.readFileSync(path.join(root, child), 'utf8');
         if (URL_PATHNAME_AFTER_IMPORT_META.test(text)) failures.push(child);
       }
     }
   };
-  for (const rel of ['tests', 'checks', 'probes']) walk(rel);
+  // The scope used to stop at the dev tooling, which is why the product CLI kept
+  // a `new URL(import.meta.url).pathname` in `bsim init`: the rule existed and the
+  // code that mattered was outside it.
+  for (const rel of ['tests', 'checks', 'probes', 'packages']) walk(rel);
   assert.deepEqual(failures, [], `URL.pathname roots break on Windows or a path with spaces:\n${failures.join('\n')}`);
 });
 
