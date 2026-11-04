@@ -37,7 +37,7 @@
   floor — check: `pnpm verify` (`docs-links`, `terms`).
 - [x] 4.2 One `docs/decisions.md` row (D105) records the policy and its limit —
   check: `pnpm verify`.
-- [ ] 4.3 Fill the Delivery Record with what actually ran; name unrun checks.
+- [x] 4.3 Fill the Delivery Record with what actually ran; name unrun checks.
 
 ## Delivery Record
 
@@ -50,12 +50,11 @@
   行为变化。
 - 验收面: L0
 - 证据等级: deterministic test
-- 实际跑了什么: 完整 coverage：起点 96.61/85.31/97.50；补 branch 测试后
-  96.75/85.77/97.50（默认并发），另一次 96.75/85.71；`coverage-gate` 8 条
-  fixture 全过；baseline 83 个产品文件；`pnpm test:coverage` 978/978 pass，
-  post gate PASS（0 advisory after baseline update）。
-- 未执行的检查: 第三次完整 coverage 在最终验收补跑；`pnpm test` 裸跑在最终验收
-  补跑。
+- 实际跑了什么: 三次默认并发 coverage：起点 96.61/85.31/97.50；补 branch
+  测试后 96.75/85.71/97.50、96.75/85.77/97.50、96.75/85.69/97.50，三次都过
+  85.5；`coverage-gate` 8 条 fixture 全过；baseline 83 个产品文件；
+  `pnpm test:coverage` 981/981 pass，post gate PASS。
+- 未执行的检查: `pnpm test` 裸跑与 `pnpm verify` 在最终验收补跑。
 
 ## Deviation Register
 

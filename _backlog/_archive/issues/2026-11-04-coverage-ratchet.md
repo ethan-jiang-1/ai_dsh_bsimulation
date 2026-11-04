@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: gate fixtures cover baseline advisory, new-file floor, missing record, stale entry, total branch floor; three full coverage runs at 85.69-85.77 pass the 85.5 total floor; per-file drops are documented advisories because identical runs moved 1-12pp.
 ---
 
 # Issue: 覆盖率棘轮：per-file baseline 与分支余量
@@ -68,4 +72,4 @@ type: Task
 
 ## 落地关联
 
-- change: `2026-11-04-coverage-ratchet` (proposed)
+- change: `2026-11-04-coverage-ratchet` (archived 2026-11-04)
