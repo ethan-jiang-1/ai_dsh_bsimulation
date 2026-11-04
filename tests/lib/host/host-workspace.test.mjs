@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isRunDir, runsIn, resolveRunForSession, runInsideWorkspace } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
+import { isRunDir, resolveRunForSession } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
 import { tempDir } from '../../helpers/paths.mjs';
 
 function tmp() {
@@ -17,14 +17,14 @@ function run(ws, name) {
 }
 const sessionOn = (cwd) => ({ header: { cwd } });
 
-test('a run is a directory with state.json; runsIn skips dot and underscore', () => {
+test('a run is a directory with state.json; resolution skips dot and underscore', () => {
   const ws = tmp();
   const a = run(ws, 'case-a');
   fs.mkdirSync(path.join(ws, 'runs', '.archive'), { recursive: true });
   fs.mkdirSync(path.join(ws, 'runs', '_staging', 'x'), { recursive: true });
   assert.equal(isRunDir(a), true);
   assert.equal(isRunDir(path.join(ws, 'runs', '.archive')), false);
-  assert.deepEqual(runsIn(ws), [a]);
+  assert.equal(resolveRunForSession(sessionOn(ws), {}).run, a);
 });
 
 test('a legacy session whose cwd is the run is rejected with a migration message', () => {
@@ -58,32 +58,6 @@ test('an explicit binding wins and a missing binding directory is reported', () 
   assert.match(resolveRunForSession(sessionOn(ws), { bound: path.join(ws, 'runs', 'gone') }).error, /is gone/);
 });
 
-test('containment accepts a run under runs/ and rejects anything else', () => {
-  const ws = tmp();
-  const a = run(ws, 'case-a');
-  assert.equal(runInsideWorkspace(a, ws), true);
-  assert.equal(runInsideWorkspace(ws, ws), false);
-  assert.equal(runInsideWorkspace(path.join(ws, 'runs', '..', 'x'), ws), false);
-});
-
-test('containment resolves symlinks instead of trusting the written path', () => {
-  // The host predicate used to compare `path.resolve` results, so a symlinked run
-  // that actually lived outside the workspace passed, and a workspace reached
-  // through a symlink failed. It now shares `lib/paths.mjs:insidePath`.
-  const ws = tmp();
-  const a = run(ws, 'case-a');
-  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-outside-'));
-  fs.mkdirSync(path.join(outside, 'state.json'), { recursive: true });
-
-  const escape = path.join(ws, 'runs', 'case-escape');
-  fs.symlinkSync(outside, escape, 'dir');
-  assert.equal(runInsideWorkspace(escape, ws), false, 'a symlinked run that lives outside the workspace must be refused');
-
-  const linkWorkspace = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-link-')), 'project');
-  fs.symlinkSync(ws, linkWorkspace, 'dir');
-  assert.equal(runInsideWorkspace(a, linkWorkspace), true, 'a workspace reached through a symlink must still contain its runs');
-});
-
 test('enterSession binds a contained run and reports every refusal', async () => {
   const { enterSession } = await import('../../../packages/bizsim-pack/src/host/workspace.mjs');
   const ws = tmp();
@@ -108,4 +82,17 @@ test('enterSession binds a contained run and reports every refusal', async () =>
   assert.match(noService.error, /unavailable/);
   const throws = await enterSession(ctxWith(async () => { throw new Error('boom'); }), { sessionId: 's1', run: a });
   assert.match(throws.error, /could not bind/);
+
+  fs.writeFileSync(path.join(outside, 'state.json'), '{}');
+  const escape = path.join(ws, 'runs', 'case-escape');
+  fs.symlinkSync(outside, escape, 'dir');
+  const escapeErr = await enterSession(ctxWith(async () => a), { sessionId: 's1', run: escape });
+  assert.match(escapeErr.error, /outside/, 'a symlinked run outside the workspace must be refused');
+
+  const linkWorkspace = path.join(tmp(), 'project');
+  fs.symlinkSync(ws, linkWorkspace, 'dir');
+  const linkedAgent = { session: { header: { cwd: linkWorkspace } } };
+  const linkedCtx = { get: (name) => (name === 'agents' ? { get: () => linkedAgent } : name === 'workingDirectory' ? { set: async () => a } : null) };
+  const linked = await enterSession(linkedCtx, { sessionId: 's2', run: a });
+  assert.equal(linked.run, a, 'a workspace reached through a symlink must still contain its runs');
 });

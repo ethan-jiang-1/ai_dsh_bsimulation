@@ -13,7 +13,7 @@ export const LOG_CANDIDATES = SUPPORTED_GENERATIONS.flatMap((generation) => [
 const SESSION_ID = /^session-[A-Za-z0-9-]+$/;
 const LOG_NAME = /^session\.(v\d+)\.jsonl(?:\.zstd)?$/;
 
-export function validSessionId(sessionId) {
+function validSessionId(sessionId) {
   return typeof sessionId === 'string' && SESSION_ID.test(sessionId);
 }
 

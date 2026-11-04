@@ -12,7 +12,7 @@ export function isRunDir(dir) {
 }
 
 /** Every run directly under `<workspace>/runs/`, dot and `_*` entries excluded. */
-export function runsIn(workspace) {
+function runsIn(workspace) {
   if (typeof workspace !== 'string' || workspace.trim() === '') return [];
   const root = path.join(workspace, 'runs');
   try {
@@ -89,7 +89,7 @@ export function resolveRunForSession(session, { workingDirectory = null, bound =
  * reached through a symlink failed it. Containment has one implementation; this
  * adds only the domain rule that the run set itself is not a run.
  */
-export function runInsideWorkspace(run, workspace) {
+function runInsideWorkspace(run, workspace) {
   const root = path.join(workspace, 'runs');
   if (canonicalPath(root) === canonicalPath(run)) return false;
   return insidePath(root, run);
