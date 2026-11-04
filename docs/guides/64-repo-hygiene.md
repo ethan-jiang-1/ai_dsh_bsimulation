@@ -109,8 +109,9 @@ It warns on a full session id in tracked text.
 When a new local artifact type appears, change its `.gitignore` entry **and** its
 `hygiene` check in the same commit, with a negative test. A rule that lives only
 in a document regresses the next time someone runs `git add -A`; a rule the
-gate cannot express is a review question, not a rule. `pnpm verify` already runs
-in the pre-commit hook, so the feedback arrives before the commit — not in a
+gate cannot express is a review question, not a rule. `pnpm verify` (fast for a
+docs-only commit, full for code) runs in the pre-commit hook, and pre-push runs
+the full verify + test, so the feedback arrives before the remote — not in a
 later cleanup pass.
 
 ## Recovering a local file

@@ -9,7 +9,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | `contracts/` | product contracts: specs, docs↔code tables, module surfaces, authority text |
 | `checks/` | the dev gates and audits themselves (`checks/` infra) |
 | `cli/` | end-to-end `bsim` sequences (including init → closed); `surface.test.mjs` holds the command/flag surface |
-| `installation/` | install *logic* against a fake host: home resolution, profile patch, and setup/doctor boundaries. The **real** tarball install is the `pack-install` gate, [`tests/checks/install-gate.test.mjs`](checks/install-gate.test.mjs) |
+| `installation/` | install *logic* against a fake host: home resolution, profile patch, and setup/doctor boundaries. The **real** tarball install is the `pack-install` gate in `pnpm verify`; `tests/checks/install-gate.test.mjs` reuses a fresh verify report for the same staged tree and only runs the smoke when none exists |
 | `helpers/` | shared run builder, fixtures, CLI runner |
 | `fixtures/bp/` | sample BP for keyless runs |
 
@@ -42,7 +42,7 @@ set of files, not a mandate to read every test.
 | CLI surface and lifecycle | `cli/surface.test.mjs`, `cli/lifecycle.test.mjs`, `cli/runs.test.mjs` |
 | setup, doctor, clean | `cli/setup.test.mjs`, `cli/setup-data.test.mjs`, `installation/setup-doctor-boundaries.test.mjs` |
 | dev gates and audits | `checks/*.test.mjs` |
-| install and release artifact | `installation/*.test.mjs`, `checks/install-gate.test.mjs` |
+| install and release artifact | `installation/*.test.mjs`; the real tarball install is the `pack-install` verify gate, reused by `checks/install-gate.test.mjs` |
 | docs / specs / traceability | `contracts/doc-*.test.mjs`, `contracts/spec-trace.test.mjs`, `contracts/module-surface.test.mjs` |
 
 Run:
@@ -60,6 +60,13 @@ file is its own `<testsuite>`, so a red run answers "which file do I open?"
 without grepping 130 files. Node's built-in reporter stamps every case
 `classname="test"`.
 ```
+
+Local gates are tiered: a docs/intent-only commit runs `pnpm verify:fast` (no
+`pack-artifact`/`pack-install`); code, tests, and config run `pnpm verify` +
+`pnpm test`; `pre-push` runs that full pair again. CI runs verify, test, and
+coverage. The real tarball install is `pack-install` in `pnpm verify`; the
+install test reuses a fresh report for the same staged tree and only executes
+the smoke when no fresh report exists.
 
 Every file resolves fixtures from `tests/helpers/paths.mjs`, never from
 `process.cwd()`. A new suite must keep that property.

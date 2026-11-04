@@ -12,6 +12,22 @@ check the scene -> narrow diff -> edit the owner -> run the minimum evidence
 A delivery is one vertical slice: code/config + test + docs (current contract)
 + a decision entry when the tradeoff is durable.
 
+## Local gate tiers
+
+The same proof is not repeated at every step:
+
+| Stage | Runs | Why |
+|---|---|---|
+| commit: `_backlog/`, `openspec/`, `docs/`, root `*.md` only | `pnpm verify:fast` (all gates except `pack-artifact`/`pack-install`) | a docs edit cannot change the tarball |
+| commit: code, tests, fixtures, config | `pnpm verify` + `pnpm test` | behavior and the pack surface can move |
+| push | `pnpm verify` + `pnpm test` | one full local proof before the remote |
+| CI | `verify` + `test` + `test:coverage` | the exhaustive, cross-OS record |
+
+The real tarball install is `pack-install` in `pnpm verify`; the install test
+reuses a fresh report for the same staged tree and only executes the smoke when
+none exists. A fast verify records the skipped gates. `pnpm verify:fast` is not
+the full gate and must not be reported as one.
+
 ## When is a change needed?
 
 | Change | Carrier |

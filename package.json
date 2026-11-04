@@ -10,6 +10,7 @@
   },
   "scripts": {
     "verify": "node checks/verify/verify.mjs",
+    "verify:fast": "node checks/verify/verify.mjs --skip-pack",
     "typecheck": "node checks/verify/typecheck.mjs",
     "coverage:gate": "node checks/verify/coverage.mjs",
     "openspec:check": "node checks/verify/openspec.mjs",
