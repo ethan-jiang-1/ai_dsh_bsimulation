@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: grep showed no caller for defaultCasesRoot/hostTag; pevAttempts already internal. No behavior change; test 983/983 and verify 17 gates.
 ---
 
 # Issue: 死导出：删掉 defaultCasesRoot/hostTag，收回 pevAttempts 的 export
@@ -62,3 +66,7 @@ type: Task
 - `defaultCasesRoot`/`hostTag` 在仓库中无定义/引用；
 - `pevAttempts` 只在本文件内使用；
 - `pnpm test`、`pnpm verify` 全绿；无产品行为/契约变化。
+
+## 落地关联
+
+- change: none (direct: 纯死代码删除，无行为变化。)
