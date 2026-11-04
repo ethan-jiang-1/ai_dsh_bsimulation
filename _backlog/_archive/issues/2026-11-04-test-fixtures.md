@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: five hash copies/two legacy/two candidate setups extracted; test 981/981, verify 17 gates.
 ---
 
 # Issue: 抽 hashes/makeLegacy/candidate 重复 fixture
@@ -54,3 +58,7 @@ type: Task
 
 - hash/makeLegacy/candidate 各只剩一个实现；
 - `pnpm test`/`verify` 绿；无产品代码变化。
+
+## 落地关联
+
+- change: none (direct: 测试-only fixture 去重。)
