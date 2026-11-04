@@ -34,7 +34,7 @@
   `pnpm verify` (`docs-links`, `terms`, `process`) and AGENTS ≤140 lines.
 - [x] 4.2 D107 supersedes D106's classifier/reuse clauses; add the supersession
   line — check: `pnpm verify`.
-- [ ] 4.3 Measure: fast verify, full test, full verify; name the unrun checks.
+- [x] 4.3 Measure: fast verify 3.2s, full verify 21.1s, full test 34.6s/983; name the unrun checks.
 
 ## Delivery Record
 
@@ -44,10 +44,11 @@
   static-shapes/complexity 测试、CI、6 处文档、D107；无 schema/产品变化。
 - 验收面: L0
 - 证据等级: deterministic test
-- 实际跑了什么: 待最终测量；`verify:fast` 预期 7s，`test` 预期 +install，CI 改动
-  无法本地执行、只做 YAML 静态检查。
-- 未执行的检查: CI workflow 本体在 GitHub 上未跑；`test:coverage` 未跑（本 change
-  无产品代码/测试覆盖范围不变）。
+- 实际跑了什么: `pnpm verify:fast` **3.2s**（15 gates，SKIP pack）；`pnpm verify`
+  **21.1s**（17 gates PASS）；`pnpm test` **34.6s / 983 pass**（install 24.3s，
+  与 suite 并发）；`pnpm openspec:check` PASS；目标测试 12/12。
+- 未执行的检查: CI workflow 本体未在 GitHub 上跑（只改了重复行）；
+  `test:coverage` 未跑（无产品代码变化）；pre-push 的首次执行在最终 push。
 
 ## Deviation Register
 

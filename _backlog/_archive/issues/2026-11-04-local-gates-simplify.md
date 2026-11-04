@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: pre-commit is one verify:fast; no tree/cache/classifier; install test direct; CI runs one suite via coverage; fixtures remain; fast 3.2s, full verify 21.1s, test 983/983.
 ---
 
 # Issue: 本地门禁减法：一条 fast 命令、一次 install、少一个缓存
@@ -79,4 +83,4 @@ report tree/缓存、install 复用和文本断言；CI 去掉重复的 `pnpm te
 
 ## 落地关联
 
-- change: `2026-11-04-local-gates-simplify` (proposed)
+- change: `2026-11-04-local-gates-simplify` (archived 2026-11-04)
