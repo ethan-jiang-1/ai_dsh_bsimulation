@@ -1,4 +1,5 @@
 import { repoRoot } from './lib.mjs';
+import { checkComplexity } from './complexity.mjs';
 import { checkDevIsolation } from './dev-isolation.mjs';
 import { checkDevParity } from './dev-parity.mjs';
 import { checkDocsLinks } from './docs-links.mjs';
@@ -30,6 +31,7 @@ export {
   checkDevParity,
   checkHostBoundary,
   checkStaticShapes,
+  checkComplexity,
   checkDocsLinks,
   checkHygiene,
   checkOpenSpec,
@@ -55,6 +57,7 @@ export function runAllGates(root = repoRoot(), gateList = null) {
     ['hygiene', checkHygiene],
     ['host-boundary', checkHostBoundary],
     ['static-shapes', checkStaticShapes],
+    ['complexity', checkComplexity],
     ['docs-links', checkDocsLinks],
     ['release', checkRelease],
     ['openspec', checkOpenSpec],
