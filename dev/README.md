@@ -19,7 +19,7 @@ Run data lives in `runtime/` (gitignored); product runs live in `runs/`
 - **commit** — `pnpm verify:fast` (all gates except `pack-artifact`/`pack-install`).
 - **push** — `pnpm verify` + `pnpm test`; CI runs `verify` + `test:coverage`.
 - **install** — the real tarball install is `pack-install` in `pnpm verify`;
-  `pnpm test` runs the install test directly when the suite runs.
+  the test suite does not re-run it.
 
 ## Isolation contract
 

@@ -39,6 +39,8 @@ export function checkStaticShapes(root, { files = productFiles(root), types = ['
     '--checkJs',
     '--strict', 'false',
     '--noImplicitAny', 'false',
+    '--noUnusedLocals',
+    '--noUnusedParameters',
     '--skipLibCheck',
     '--module', 'nodenext',
     '--moduleResolution', 'nodenext',

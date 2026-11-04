@@ -20,9 +20,9 @@ A gate must be able to go red. If a new gate has never caught a violation, it is
 decorative. Reports list only checks actually run.
 
 `static-shapes` is a lax `tsc --checkJs` over the shipped `.mjs`/`.js`:
-`--strict false --noImplicitAny false`, no client, no vendor. It catches an
-unknown property or a call-site option, not every type error; runtime validators
-stay the authority. `pnpm typecheck` runs the same check without the other gates.
+`--strict false --noImplicitAny false --noUnusedLocals --noUnusedParameters`,
+no client, no vendor. It catches an unknown property, a call-site option, or an
+unused local/parameter, not every type error; runtime validators stay the authority. `pnpm typecheck` runs the same check without the other gates.
 
 `complexity` counts each function's own-body decisions (nested functions are
 separate) against `max` in `checks/quality/complexity-budget.json`. The
