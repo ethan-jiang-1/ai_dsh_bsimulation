@@ -86,6 +86,7 @@ case runs; keep them for provenance and do not read them as runtime contract.
 - `2026-11-04-static-shape-gate` — D103 lax `checkJs` shape gate and `pnpm typecheck`.
 - `2026-11-04-complexity-budget` — D104 per-function complexity budget and debt allowlist.
 - `2026-11-04-coverage-ratchet` — D105 lcov per-file gate, new-file floor, and 85.5 total branch floor.
+- `2026-11-04-fast-local-gates` — D106 tiered local gates, pack-gate skip, and install-report reuse.
 
 ## Load-bearing history — do not move
 

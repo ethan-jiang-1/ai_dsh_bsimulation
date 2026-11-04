@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: fast verify skips exactly pack-artifact/install and reports skipped; tiered pre-commit + pre-push + CI cover the full surface; the install test reuses a fresh same-tree verify report and still falls back to the real gate; 987 tests pass.
 ---
 
 # Issue: 本地门禁分层：fast commit、full push、一次 install
@@ -92,4 +96,4 @@ type: Task
 
 ## 落地关联
 
-- change: `2026-11-04-fast-local-gates` (proposed)
+- change: `2026-11-04-fast-local-gates` (archived 2026-11-04)
