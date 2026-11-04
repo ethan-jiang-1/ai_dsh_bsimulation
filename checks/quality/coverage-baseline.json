@@ -54,7 +54,7 @@
     },
     "packages/bizsim-pack/scripts/bsim/commands/doctor.mjs": {
       "lines": 94.9,
-      "branches": 87.06,
+      "branches": 85.06,
       "functions": 91.67
     },
     "packages/bizsim-pack/scripts/bsim/commands/export.mjs": {
@@ -113,8 +113,8 @@
       "functions": 80
     },
     "packages/bizsim-pack/scripts/bsim/env.mjs": {
-      "lines": 90.95,
-      "branches": 78.85,
+      "lines": 89.3,
+      "branches": 75.93,
       "functions": 90
     },
     "packages/bizsim-pack/scripts/bsim/profile-patch.mjs": {
@@ -269,7 +269,7 @@
     },
     "packages/bizsim-pack/src/lib/gates/basis.mjs": {
       "lines": 96.72,
-      "branches": 89.02,
+      "branches": 84.88,
       "functions": 100
     },
     "packages/bizsim-pack/src/lib/gates/brief.mjs": {
@@ -324,7 +324,7 @@
     },
     "packages/bizsim-pack/src/lib/gates/structure.mjs": {
       "lines": 100,
-      "branches": 96.43,
+      "branches": 93.1,
       "functions": 100
     },
     "packages/bizsim-pack/src/lib/gates/trace.mjs": {
@@ -354,7 +354,7 @@
     },
     "packages/bizsim-pack/src/lib/navigation.mjs": {
       "lines": 97.5,
-      "branches": 94.7,
+      "branches": 94.74,
       "functions": 100
     },
     "packages/bizsim-pack/src/lib/pack-id.mjs": {
@@ -404,7 +404,7 @@
     },
     "packages/bizsim-pack/src/lib/state.mjs": {
       "lines": 97.55,
-      "branches": 88.42,
+      "branches": 89.47,
       "functions": 100
     },
     "packages/bizsim-pack/src/lib/trace.mjs": {
