@@ -79,10 +79,6 @@ test('H0 authorization provenance is explicit and human-owned', async () => {  c
     const plainDir = freshCase(directory, 'case-auth-no');
     assert.equal(bsim(['decide', plainDir, '--type', 'frame_run', '--option', 'confirm']).status, 0);
 
-    const { candidateDraftingAuthorized } = await import('../../packages/bizsim-pack/src/lib/decisions.mjs');
-    assert.equal(candidateDraftingAuthorized(authorizedDir), true);
-    assert.equal(candidateDraftingAuthorized(operatorDir), false, 'operator must not authorize');
-    assert.equal(candidateDraftingAuthorized(plainDir), false);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }

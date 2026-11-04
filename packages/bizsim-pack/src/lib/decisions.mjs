@@ -85,18 +85,6 @@ export function comparisonSet(runDir) {
   return row.candidate.split(',').map((id) => id.trim()).filter(Boolean);
 }
 
-/**
- * The latest H0 answer's candidate-drafting authorization fact. Only an
- * explicit human `frame_run confirm` row whose provenance records
- * `candidate_drafting=authorized` grants drafting; every other state is false.
- */
-export function candidateDraftingAuthorized(runDir) {
-  const row = latestDecision(runDir, 'frame_run', ['intake']);
-  return row?.owner === 'user'
-    && row.option === 'confirm'
-    && decisionNoteValue(row.note, 'candidate_drafting') === 'authorized';
-}
-
 /** True when a row of `type` was recorded at one of `phases` (the row's node). */
 export function hasDecisionTypeAt(runDir, type, phases) {
   const file = path.join(runDir, 'decisions/DECISIONS.md');

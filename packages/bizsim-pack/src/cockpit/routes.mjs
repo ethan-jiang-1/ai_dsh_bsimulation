@@ -261,25 +261,6 @@ function sessionEnterRoute(ctx) {
 }
 
 
-/**
- * Read routes accept `?session=<id>` and resolve the bound run, so a client that
- * opened a session on a workspace never has to know the run path itself.
- */
-export function boundRunForUrl(ctx, url) {
-  if (!url || /[?&]run=/.test(url) || !/[?&]session=/.test(url)) return null;
-  const parsed = new URL(url, 'http://localhost');
-  const sessionId = parsed.searchParams.get('session');
-  let agent = null;
-  try {
-    agent = ctx.get?.('agents')?.get?.(sessionId) ?? null;
-  } catch {
-    agent = null;
-  }
-  if (!agent) return null;
-  const resolved = resolveRunForSession(agent.session, { workingDirectory: safeService(ctx) });
-  return resolved?.run ?? null;
-}
-
 function bindRoute(ctx, handler) {
   return function bound(req, res) {
     if (req.url && !/[?&]run=/.test(req.url) && /[?&]session=/.test(req.url)) {

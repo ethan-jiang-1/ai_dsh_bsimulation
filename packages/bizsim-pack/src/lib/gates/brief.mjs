@@ -9,7 +9,6 @@ import {
   readRegion,
   regionDigest,
   briefStatus,
-  briefDigest,
 } from '../brief.mjs';
 import { V9_FINAL_SECTIONS } from './final.mjs';
 
@@ -79,18 +78,4 @@ export function checkBrief(runDir) {
     readiness: status.readiness,
     digest: status.digest,
   };
-}
-
-/** The final gate's read-only digest check; the brief gate owns readiness. */
-export function finalBriefErrors(runDir, text) {
-  let state = null;
-  try { state = readState(runDir); } catch { return []; }
-  if (!Number.isInteger(state.run_schema_version) || state.run_schema_version < BRIEF_SCHEMA_VERSION) return [];
-  const region = readRegion(text);
-  if (!region) return ['FINAL has no marked decision-brief region'];
-  let brief = null;
-  try { brief = JSON.parse(fs.readFileSync(path.join(runDir, 'assessment/DECISION.json'), 'utf8')); } catch { return ['FINAL brief digest cannot be checked: assessment/DECISION.json is missing or invalid']; }
-  const expected = briefDigest(runDir, brief);
-  if (regionDigest(text) !== expected) return ['FINAL brief digest does not match the authored brief (re-render with bsim brief --write)'];
-  return [];
 }

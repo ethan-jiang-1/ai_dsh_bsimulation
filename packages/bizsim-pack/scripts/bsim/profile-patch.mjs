@@ -89,15 +89,6 @@ export function hasBlockRow(patch, id) {
   return findBlockRow(patch, id).found;
 }
 
-/** True when the patch has user content after comments and the empty `[]`. */
-export function hasPatchContent(patch) {
-  return String(patch ?? '')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith('#') && line !== '[]')
-    .length > 0;
-}
-
 /** Split a block patch into its header lines and its top-level rows. */
 function splitRows(patch) {
   const head = [];
@@ -153,13 +144,4 @@ export function removeRows(patch, shouldRemove) {
     removed,
     kept,
   };
-}
-
-/** Append block entries, removing the template's lone `[]` root. */
-export function appendRows(patch, rows) {
-  if (nonEmptyFlowArray(patch)) throw new Error('unsupported profile patch: root is a non-empty flow array; use block entries');
-  let text = String(patch ?? '');
-  text = text.replace(/^\s*\[\]\s*$/m, '');
-  text = text.trimEnd();
-  return `${text}${text ? '\n\n' : ''}${String(rows).trimEnd()}\n`;
 }

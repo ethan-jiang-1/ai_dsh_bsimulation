@@ -18,7 +18,6 @@ import {
   writeBrief,
 } from '../../../packages/bizsim-pack/src/lib/brief.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
-import { finalBriefErrors } from '../../../packages/bizsim-pack/src/lib/gates/brief.mjs';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { FINAL_SECTIONS, V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/final.mjs';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
@@ -470,18 +469,6 @@ test('readiness keeps an explicit legacy state and a region without a digest', (
   assert.equal(readRegion(`${REGION_START}\nmissing end`), null);
 });
 
-
-test('the final brief check names a missing state, region, and authored brief', () => {
-  const missing = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-final-brief-')), 'missing');
-  assert.deepEqual(finalBriefErrors(missing, 'x'), []);
-  const runDir = assessedRun();
-  assert.match(finalBriefErrors(runDir, 'no markers').join('; '), /no marked decision-brief region/);
-  const body = readBrief(runDir).brief;
-  const rendered = renderBriefText(body, briefDigest(runDir, body));
-  assert.deepEqual(finalBriefErrors(runDir, rendered), []);
-  fs.rmSync(path.join(runDir, 'assessment/DECISION.json'));
-  assert.match(finalBriefErrors(runDir, rendered).join('; '), /cannot be checked/);
-});
 
 
 test('readiness treats a completed stress process as ran', () => {

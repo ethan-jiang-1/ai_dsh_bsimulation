@@ -109,17 +109,3 @@ test('enterSession binds a contained run and reports every refusal', async () =>
   const throws = await enterSession(ctxWith(async () => { throw new Error('boom'); }), { sessionId: 's1', run: a });
   assert.match(throws.error, /could not bind/);
 });
-
-test('boundRunForUrl resolves ?session= and ignores ?run=', async () => {
-  const { boundRunForUrl } = await import('../../../packages/bizsim-pack/src/cockpit/routes.mjs');
-  const ws = tmp();
-  const a = run(ws, 'case-a');
-  const ctx = {
-    get: (name) => (name === 'agents'
-      ? { get: (id) => (id === 's1' ? { session: { header: { cwd: ws } } } : undefined) }
-      : name === 'workingDirectory' ? { get: () => ws } : null),
-  };
-  assert.equal(boundRunForUrl(ctx, '/bizsim/projection?session=s1'), a);
-  assert.equal(boundRunForUrl(ctx, '/bizsim/projection?run=/x'), null);
-  assert.equal(boundRunForUrl(ctx, '/bizsim/projection?session=nope'), null);
-});

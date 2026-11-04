@@ -1,10 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  appendRows,
   findBlockRow,
   hasBlockRow,
-  hasPatchContent,
 } from '../../packages/bizsim-pack/scripts/bsim/profile-patch.mjs';
 
 const base = '[]\n';
@@ -39,21 +37,7 @@ test('a disabled row reports disabled without confusing another row documentsDir
   assert.equal(row.documentsDirectory, null);
 });
 
-test('a flow root is rejected instead of being appended to', () => {
-  assert.throws(() => appendRows('[ { id: locale } ]\n', '- id: x\n'), /flow array/);
-  assert.equal(findBlockRow('[ { id: workspace-controller } ]\n', 'workspace-controller').unsupported, 'flow-style root array');
-});
-
-test('appendRows removes the template [] and keeps comments', () => {
-  const patch = '# profile patch\n[]\n';
-  const next = appendRows(patch, '- id: locale\n  config:\n    preference: zh');
-  assert.doesNotMatch(next, /^\[\]$/m);
-  assert.match(next, /# profile patch/);
-  assert.match(next, /- id: locale/);
-});
-
-test('hasBlockRow and hasPatchContent ignore comments and []', () => {
+test('hasBlockRow ignores comments and []', () => {
   assert.equal(hasBlockRow('# comment\n[]\n', 'locale'), false);
-  assert.equal(hasPatchContent('# comment\n[]\n'), false);
-  assert.equal(hasPatchContent('- id: locale\n'), true);
+  assert.equal(hasBlockRow('- id: locale\n', 'locale'), true);
 });
