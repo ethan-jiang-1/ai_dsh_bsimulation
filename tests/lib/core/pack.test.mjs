@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.mjs';
 import { bsim, freshRun } from '../../helpers/run.mjs';
 import { writeFile } from '../../helpers/paths.mjs';
+import { fileHashes } from '../../helpers/hash.mjs';
 
 const BRIEF = {
   schema: 'decision-brief/1',
@@ -52,19 +52,6 @@ const BRIEF = {
 };
 
 
-function hashes(dir) {
-  const out = {};
-  const walk = (current) => {
-    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
-      const full = path.join(current, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else out[path.relative(dir, full)] = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
-    }
-  };
-  walk(dir);
-  return out;
-}
-
 function packRun({ schema = 10, brief = true } = {}) {
   const runDir = freshRun({ type: 'decision_review' });
   const stateFile = path.join(runDir, 'state.json');
@@ -105,9 +92,9 @@ test('the pack renders one page with the appendix and provenance', () => {
 
 test('the pack never writes the case', () => {
   const runDir = packRun();
-  const before = hashes(runDir);
+  const before = fileHashes(runDir);
   renderDecisionPack(runDir);
-  assert.deepEqual(hashes(runDir), before);
+  assert.deepEqual(fileHashes(runDir), before);
 });
 
 test('a legacy case degrades to the FINAL link', () => {
@@ -127,11 +114,11 @@ test('a case without a brief says what is missing', () => {
 
 test('bsim pack writes stdout and leaves the case byte-identical', () => {
   const runDir = packRun();
-  const before = hashes(runDir);
+  const before = fileHashes(runDir);
   const result = bsim(['pack', runDir]);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /决策包/);
-  assert.deepEqual(hashes(runDir), before);
+  assert.deepEqual(fileHashes(runDir), before);
 });
 
 test('a case with missing or malformed appendices still renders', () => {

@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,21 +8,9 @@ import { registerCockpitRoutes } from "../../../packages/bizsim-pack/src/cockpit
 import { Readable } from "node:stream";
 import { readQuestion } from '../../../packages/bizsim-pack/src/lib/navigation.mjs';
 import { fileURLToPath } from 'node:url';
+import { fileHashes } from '../../helpers/hash.mjs';
 
 const BP = '# BP\n\nA test business plan.\n';
-
-function hashes(dir) {
-  const out = {};
-  const walk = (current) => {
-    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
-      const full = path.join(current, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else out[path.relative(dir, full)] = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
-    }
-  };
-  walk(dir);
-  return out;
-}
 
 function runsOf(workspace) {
   return path.join(workspace, 'runs');
@@ -76,9 +63,9 @@ test('createCase forwards the submitted question to the run initializer', () => 
 
 test('createCase refuses a taken slug and does not touch the existing case', () => withWorkspace(({ workspace }) => {
   const first = createCase({ question: 'Q1?', slug: 'beta', bpText: BP, workspace });
-  const before = hashes(first.casePath);
+  const before = fileHashes(first.casePath);
   assert.throws(() => createCase({ question: 'Q2?', slug: 'beta', bpText: BP, workspace }), /already exists/);
-  assert.deepEqual(hashes(first.casePath), before);
+  assert.deepEqual(fileHashes(first.casePath), before);
 }));
 
 test('createCase refuses a missing workspace, bad slug, and oversized BP', () => withWorkspace(({ workspace }) => {
@@ -111,17 +98,17 @@ test('createCase reclaims an empty stale reservation but never a committed case'
 
   // A committed case (state.json present) is never reclaimed.
   const committed = createCase({ question: 'Q?', slug: 'taken', bpText: BP, workspace });
-  const before = hashes(committed.casePath);
+  const before = fileHashes(committed.casePath);
   assert.throws(() => createCase({ question: 'Q?', slug: 'taken', bpText: BP, workspace }), /already exists/);
-  assert.deepEqual(hashes(committed.casePath), before);
+  assert.deepEqual(fileHashes(committed.casePath), before);
 }));
 
 test('a failed create removes only its own empty reservation', () => withWorkspace(({ workspace, runs }) => {
   const committed = createCase({ question: 'Q?', slug: 'winner', bpText: BP, workspace });
-  const before = hashes(committed.casePath);
+  const before = fileHashes(committed.casePath);
   // A committed case is rejected at the claim step; no initRun ever runs.
   assert.throws(() => createCase({ question: 'Q?', slug: 'winner', bpText: BP, workspace }), /already exists/);
-  assert.deepEqual(hashes(committed.casePath), before, 'a failed attempt must not touch the committed case');
+  assert.deepEqual(fileHashes(committed.casePath), before, 'a failed attempt must not touch the committed case');
 
   const failingInit = () => { throw new Error('injected init failure'); };
   // On a reclaimed stale reservation: failure leaves the name empty again.

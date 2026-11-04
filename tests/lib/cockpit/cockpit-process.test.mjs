@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.mjs';
@@ -10,20 +9,8 @@ import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/st
 import { freshRun } from '../../helpers/run.mjs';
 import { writeFile } from '../../helpers/paths.mjs';
 import { writeExhaustedCandidate } from './fixtures.mjs';
+import { fileHashes } from '../../helpers/hash.mjs';
 
-
-function hashes(dir) {
-  const out = {};
-  const walk = (current) => {
-    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
-      const full = path.join(current, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else out[path.relative(dir, full)] = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
-    }
-  };
-  walk(dir);
-  return out;
-}
 
 function processRun({ phase = 'closed', runType = 'decision_review', checkRows = 6 } = {}) {
   const runDir = freshRun({ type: runType });
@@ -185,10 +172,10 @@ test('a broken verdict becomes an error row, not a throw', () => {
 
 test('two process reads leave the run byte-identical', () => {
   const runDir = processRun();
-  const before = hashes(runDir);
+  const before = fileHashes(runDir);
   buildProcessDetail(runDir, stateOf(runDir));
   buildProcessDetail(runDir, stateOf(runDir));
-  assert.deepEqual(hashes(runDir), before);
+  assert.deepEqual(fileHashes(runDir), before);
 });
 
 test('the projection route serves the process document only with detail=process', () => {
