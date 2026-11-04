@@ -106,23 +106,7 @@ function placeholder(value, key = '') {
   return key !== '' && trimmed.toLowerCase() === key.toLowerCase();
 }
 
-/** Validate one brief and return `{errors, missing}`; no prose grading. */
-export function validateBrief(brief, { runType = 'quick_review' } = {}) {
-  const errors = [];
-  const missing = [];
-  const fail = (field, message) => {
-    errors.push(`${field}: ${message}`);
-    missing.push(field);
-  };
-
-  if (!isObject(brief)) return { errors: ['brief: must be a JSON object'], missing: ['brief'] };
-  if (brief.schema !== BRIEF_SCHEMA) fail('schema', `must be ${BRIEF_SCHEMA}`);
-  for (const key of TOP_LEVEL) {
-    if (!(key in brief)) fail(key, 'is required');
-    else if (brief[key] === null || brief[key] === '') fail(key, 'is empty');
-  }
-
-  const call = isObject(brief.call) ? brief.call : {};
+function validateCall(call, runType, fail) {
   if (!RECOMMENDATIONS.includes(call.recommendation)) fail('call.recommendation', `must be ${RECOMMENDATIONS.join('|')}`);
   if (!CONFIDENCES.includes(call.confidence)) fail('call.confidence', `must be ${CONFIDENCES.join('|')}`);
   if (!text(call.confidence_reason)) fail('call.confidence_reason', 'is required');
@@ -137,15 +121,17 @@ export function validateBrief(brief, { runType = 'quick_review' } = {}) {
   }
   if (runType === 'decision_review' && !text(call.review_date)) fail('call.review_date', 'a decision_review needs a review date');
   if (call.recommendation === 'no_go' && !text(call.trigger)) fail('call.trigger', 'a no_go needs a reopen trigger');
+}
 
-  const criteria = isObject(brief.criteria) ? brief.criteria : {};
+function validateCriteria(criteria, runType, fail) {
   if (!text(criteria.opposite_branch)) fail('criteria.opposite_branch', 'is required');
   if (!Array.isArray(criteria.used)) fail('criteria.used', 'must be an array');
   else if (criteria.used.length === 0 && runType !== 'quick_review' && !text(criteria.risk_posture)) {
     fail('criteria.used', 'a stress_test/decision_review needs a declared criterion or risk posture');
   }
+}
 
-  const crux = array(brief.crux);
+function validateCrux(crux, runType, fail) {
   if (crux.length === 0) fail('crux', 'needs at least one item');
   const claims = new Set();
   for (const [index, item] of crux.entries()) {
@@ -168,8 +154,9 @@ export function validateBrief(brief, { runType = 'quick_review' } = {}) {
   if (runType === 'stress_test' && !crux.some((item) => isObject(item) && text(item.falsifier))) {
     fail('crux.falsifier', 'a stress_test needs at least one falsifier');
   }
+}
 
-  const change = array(brief.change);
+function validateChange(change, runType, fail) {
   if (change.length === 0) fail('change', 'needs at least one row');
   const variables = new Set();
   for (const [index, item] of change.entries()) {
@@ -184,8 +171,9 @@ export function validateBrief(brief, { runType = 'quick_review' } = {}) {
       fail(`${where}.threshold`, 'a stress_test/decision_review row needs a threshold or a verification step');
     }
   }
+}
 
-  const against = isObject(brief.against) ? brief.against : {};
+function validateAgainst(against, runType, fail) {
   const dissent = array(against.dissent);
   const redTeam = array(against.red_team);
   if (runType === 'stress_test' && dissent.length === 0 && redTeam.length === 0) {
@@ -194,8 +182,9 @@ export function validateBrief(brief, { runType = 'quick_review' } = {}) {
   if (runType === 'decision_review' && (dissent.length === 0 || redTeam.length === 0)) {
     fail('against', 'a decision_review needs per-lens dissent and red-team kill criteria');
   }
+}
 
-  const gaps = array(brief.gaps);
+function validateGaps(gaps, fail) {
   for (const [index, item] of gaps.entries()) {
     const where = `gaps[${index}]`;
     if (!isObject(item)) { fail(where, 'must be an object'); continue; }
@@ -206,34 +195,34 @@ export function validateBrief(brief, { runType = 'quick_review' } = {}) {
       fail(`${where}.route`, 'an evidence route cannot be the candidate decision');
     }
   }
+}
 
-  const instrument = isObject(brief.instrument) ? brief.instrument : null;
-  if (!instrument) fail('instrument', 'must be an object');
+function validateInstrument(instrument, fail) {
+  if (!instrument) { fail('instrument', 'must be an object'); return; }
+  if (!text(instrument.inputs)) fail('instrument.inputs', 'is required');
+  if (!text(instrument.analysis)) fail('instrument.analysis', 'is required');
+  if (!text(instrument.not_done)) fail('instrument.not_done', 'is required');
+  const panel = isObject(instrument.panel) ? instrument.panel : null;
+  if (!panel) fail('instrument.panel', 'must be an object');
   else {
-    if (!text(instrument.inputs)) fail('instrument.inputs', 'is required');
-    if (!text(instrument.analysis)) fail('instrument.analysis', 'is required');
-    if (!text(instrument.not_done)) fail('instrument.not_done', 'is required');
-    const panel = isObject(instrument.panel) ? instrument.panel : null;
-    if (!panel) fail('instrument.panel', 'must be an object');
-    else {
-      if (!text(panel.nature)) fail('instrument.panel.nature', 'is required');
-      if (!Number.isFinite(panel.confidence)) fail('instrument.panel.confidence', 'must be a number');
-      if (!text(panel.scale)) fail('instrument.panel.scale', 'is required');
-    }
-    const validation = isObject(instrument.validation) ? instrument.validation : null;
-    if (!validation) fail('instrument.validation', 'must be an object');
-    else {
-      if (!text(validation.assessment)) fail('instrument.validation.assessment', 'is required');
-      if (!text(validation.candidate)) fail('instrument.validation.candidate', 'is required');
-      for (const [index, condition] of array(validation.conditions).entries()) {
-        const where = `instrument.validation.conditions[${index}]`;
-        for (const key of ['id', 'severity', 'status', 'text']) if (!text(condition?.[key])) fail(`${where}.${key}`, 'is required');
-        if (!SEVERITIES.includes(condition?.severity)) fail(`${where}.severity`, `must be ${SEVERITIES.join('|')}`);
-      }
+    if (!text(panel.nature)) fail('instrument.panel.nature', 'is required');
+    if (!Number.isFinite(panel.confidence)) fail('instrument.panel.confidence', 'must be a number');
+    if (!text(panel.scale)) fail('instrument.panel.scale', 'is required');
+  }
+  const validation = isObject(instrument.validation) ? instrument.validation : null;
+  if (!validation) fail('instrument.validation', 'must be an object');
+  else {
+    if (!text(validation.assessment)) fail('instrument.validation.assessment', 'is required');
+    if (!text(validation.candidate)) fail('instrument.validation.candidate', 'is required');
+    for (const [index, condition] of array(validation.conditions).entries()) {
+      const where = `instrument.validation.conditions[${index}]`;
+      for (const key of ['id', 'severity', 'status', 'text']) if (!text(condition?.[key])) fail(`${where}.${key}`, 'is required');
+      if (!SEVERITIES.includes(condition?.severity)) fail(`${where}.severity`, `must be ${SEVERITIES.join('|')}`);
     }
   }
+}
 
-  const ask = isObject(brief.ask) ? brief.ask : {};
+function validateAsk(ask, fail) {
   if (!text(ask.question)) fail('ask.question', 'is required');
   const options = array(ask.options);
   if (options.length < 2) fail('ask.options', 'needs at least two options');
@@ -247,15 +236,18 @@ export function validateBrief(brief, { runType = 'quick_review' } = {}) {
       fail('ask.recommended', 'must name an option label or index');
     }
   }
+}
 
-  const provenance = isObject(brief.provenance) ? brief.provenance : {};
+function validateProvenance(provenance, fail) {
   if (!ISO_INSTANT.test(text(provenance.as_of))) fail('provenance.as_of', 'must be an ISO instant');
   if (!Array.isArray(provenance.decisions_recorded)) fail('provenance.decisions_recorded', 'must be an array');
   if (!Number.isInteger(provenance.source_iteration)) fail('provenance.source_iteration', 'must be an integer');
   if (provenance.source_basis_digest !== null && !/^[a-f0-9]{64}$/.test(text(provenance.source_basis_digest))) {
     fail('provenance.source_basis_digest', 'must be null or 64 hex');
   }
+}
 
+function validatePlaceholders(brief, fail) {
   // Placeholders anywhere a string is a value, and a cell equal to its key.
   const walk = (value, key) => {
     if (typeof value === 'string') {
@@ -266,5 +258,33 @@ export function validateBrief(brief, { runType = 'quick_review' } = {}) {
     if (isObject(value)) for (const [nestedKey, nested] of Object.entries(value)) walk(nested, nestedKey);
   };
   walk(brief, '');
+}
+
+/** Validate one brief and return `{errors, missing}`; no prose grading. */
+export function validateBrief(brief, { runType = 'quick_review' } = {}) {
+  const errors = [];
+  const missing = [];
+  const fail = (field, message) => {
+    errors.push(`${field}: ${message}`);
+    missing.push(field);
+  };
+
+  if (!isObject(brief)) return { errors: ['brief: must be a JSON object'], missing: ['brief'] };
+  if (brief.schema !== BRIEF_SCHEMA) fail('schema', `must be ${BRIEF_SCHEMA}`);
+  for (const key of TOP_LEVEL) {
+    if (!(key in brief)) fail(key, 'is required');
+    else if (brief[key] === null || brief[key] === '') fail(key, 'is empty');
+  }
+
+  validateCall(isObject(brief.call) ? brief.call : {}, runType, fail);
+  validateCriteria(isObject(brief.criteria) ? brief.criteria : {}, runType, fail);
+  validateCrux(array(brief.crux), runType, fail);
+  validateChange(array(brief.change), runType, fail);
+  validateAgainst(isObject(brief.against) ? brief.against : {}, runType, fail);
+  validateGaps(array(brief.gaps), fail);
+  validateInstrument(isObject(brief.instrument) ? brief.instrument : null, fail);
+  validateAsk(isObject(brief.ask) ? brief.ask : {}, fail);
+  validateProvenance(isObject(brief.provenance) ? brief.provenance : {}, fail);
+  validatePlaceholders(brief, fail);
   return { errors, missing };
 }
