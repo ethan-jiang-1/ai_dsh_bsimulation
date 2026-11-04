@@ -1,8 +1,12 @@
 ---
-status: 修就绪
+status: 已修
 opened: 2026-11-04
 severity: P2
 fix: 2026-11-04-case-creation-hardening
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: red repro showed the run set left behind before the fix; init now validates first, adopt is staged, fault injection and 3x concurrency pass, 950/950 tests and 15 gates green. Spec-trace rows land in the same closeout.
 ---
 
 # Bug: bsim init 在 slug 校验前写入 run set

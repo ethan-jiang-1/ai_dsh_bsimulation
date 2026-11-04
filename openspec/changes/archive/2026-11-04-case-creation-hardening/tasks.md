@@ -39,9 +39,9 @@
 
 - [x] 4.1 Add the two `deployment` delta requirements and their scenarios —
   check: `pnpm openspec:check`.
-- [ ] 4.2 Add two rows to `docs/spec-trace.md` pointing at the tests that prove
-  the new requirements — check: `pnpm test` (spec-trace guard); this lands in
-  the archive commit because the rows only become legal after the delta merges.
+- [x] 4.2 Add two rows to `docs/spec-trace.md` pointing at the tests that prove
+  the new requirements — check: `pnpm test` (spec-trace guard); the rows are
+  added in the archive commit, after the delta merges.
 - [x] 4.3 One `docs/decisions.md` entry for the creation-rules owner and the
   marker asymmetry — check: `pnpm verify` (`terms`/`docs-links`) and the
   decision index shape.
