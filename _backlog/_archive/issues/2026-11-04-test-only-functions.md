@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: product grep zero callers; helper-only tests removed; tsc unused clean; test 983/983, verify 17 gates.
 ---
 
 # Issue: 删 5 个 test-only 产品函数
@@ -56,3 +60,7 @@ type: Task
 
 - 5 个函数不在树里；对应测试删除/收敛；
 - `tsc --noUnusedLocals` 0；`pnpm test`/`verify` 绿；无行为变化。
+
+## 落地关联
+
+- change: none (direct: 纯 test-only 死代码删除。)
