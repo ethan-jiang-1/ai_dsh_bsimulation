@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: flags ride existing tsc; negative fixture TS6133; real product 0 unused; test 986/986, verify 17 gates.
 ---
 
 # Issue: static-shapes 挡住 unused locals/params
@@ -54,4 +58,4 @@ type: Task
 
 ## 落地关联
 
-- change: `2026-11-04-static-unused` (proposed)
+- change: `2026-11-04-static-unused` (archived 2026-11-04)

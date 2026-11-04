@@ -39,6 +39,14 @@ test('a clean object passes the shape gate', () => {
   assert.deepEqual(result, { ok: true, errors: [] });
 });
 
+test('an unused local fails the shape gate', () => {
+  const root = tmp();
+  fs.writeFileSync(path.join(root, 'bad.mjs'), 'const unused = 1;\nexport const value = 2;\n');
+  const result = checkStaticShapes(root, { files: ['bad.mjs'], types: [] });
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('\n'), /TS6133/);
+});
+
 test('an unstartable compiler is a gate error, not a crash', () => {
   const root = tmp();
   fs.writeFileSync(path.join(root, 'bad.mjs'), 'export function read({ id } = {}) { return id; }\n');
