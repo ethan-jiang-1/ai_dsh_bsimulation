@@ -98,6 +98,8 @@ export function runInsideWorkspace(run, workspace) {
 /**
  * Bind one live session to a run. Returns `{ run }` or `{ error }`; it never
  * throws, because a binding failure must leave the session usable.
+ * @param {any} ctx
+ * @param {{ sessionId?: string, run?: string }} [options]
  */
 export async function enterSession(ctx, { sessionId, run } = {}) {
   if (typeof sessionId !== 'string' || sessionId === '') return { error: 'sessionId is required' };

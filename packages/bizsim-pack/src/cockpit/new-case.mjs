@@ -34,6 +34,8 @@ function markerOwnerAlive(markerPath) {
  * Create one case from manager input and initialize it through `initRun`.
  * Host-only: the client never writes the case. On any failure the partially
  * created directory and the temporary BP are removed.
+ * @param {{ question?: string, slug?: string, bpText?: string, runType?: string, workspace?: string | null }} [options]
+ * @param {{ initRun?: Function }} [deps]
  */
 export function createCase({ question, slug, bpText, runType = 'decision_review', workspace = null } = {}, deps = {}) {
   const initRunFn = deps.initRun ?? initRun;

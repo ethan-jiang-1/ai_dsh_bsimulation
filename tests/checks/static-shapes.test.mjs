@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { checkStaticShapes, productFiles } from '../../checks/gates/static-shapes.mjs';
+import { ROOT } from '../helpers/run.mjs';
+
+function tmp() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-shapes-'));
+  test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+test('an undeclared option property fails the shape gate', () => {
+  const root = tmp();
+  fs.writeFileSync(path.join(root, 'bad.mjs'), 'export function read({ id } = {}) { return id; }\n');
+  const result = checkStaticShapes(root, { files: ['bad.mjs'], types: [] });
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('\n'), /TS2339/);
+});
+
+test('an unknown key at a declared call site fails the shape gate', () => {
+  const root = tmp();
+  fs.writeFileSync(
+    path.join(root, 'bad.mjs'),
+    "/** @param {{ id?: string }} [options] */\nexport function read({ id } = {}) { return id; }\nread({ idx: 'x' });\n",
+  );
+  const result = checkStaticShapes(root, { files: ['bad.mjs'], types: [] });
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('\n'), /TS2353/);
+});
+
+test('a clean object passes the shape gate', () => {
+  const root = tmp();
+  fs.writeFileSync(
+    path.join(root, 'clean.mjs'),
+    "/** @param {{ id?: string }} [options] */\nexport function read({ id } = {}) { return id; }\nread({ id: 'x' });\n",
+  );
+  const result = checkStaticShapes(root, { files: ['clean.mjs'], types: [] });
+  assert.deepEqual(result, { ok: true, errors: [] });
+});
+
+test('an unstartable compiler is a gate error, not a crash', () => {
+  const root = tmp();
+  fs.writeFileSync(path.join(root, 'bad.mjs'), 'export function read({ id } = {}) { return id; }\n');
+  const result = checkStaticShapes(root, {
+    files: ['bad.mjs'],
+    types: [],
+    tscPath: path.join(root, 'missing-tsc.mjs'),
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('\n'), /cannot run tsc/);
+});
+
+test('the product file list excludes the generated client half', () => {
+  const files = productFiles(ROOT);
+  assert.ok(files.includes('packages/bizsim-pack/src/lib/state.mjs'));
+  assert.equal(
+    files.some((file) => file.startsWith('packages/bizsim-pack/src/client/')),
+    false,
+    'the client bundle is generated and its parts need DOM globals',
+  );
+});
+
+test('the real product passes the shape gate', () => {
+  const result = checkStaticShapes(ROOT);
+  assert.equal(result.ok, true, result.errors.join('\n'));
+});

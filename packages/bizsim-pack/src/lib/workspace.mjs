@@ -111,6 +111,8 @@ export function resolveTarget({
 /**
  * Refuse a workspace inside the pack, the home, or a DSH-owned root — and a run
  * set, because every write entry passes through here.
+ * @param {string} dir
+ * @param {{ packRoot?: string, home?: string }} [options]
  */
 export function assertWorkspace(dir, { packRoot, home } = {}) {
   const target = requireDirectory(dir, 'workspace');

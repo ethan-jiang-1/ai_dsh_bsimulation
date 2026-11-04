@@ -50,7 +50,7 @@ export const start = {
       return 0;
     }
     const child = spawn(invocation.file, args, { stdio: 'inherit', env });
-    for (const signal of ['SIGINT', 'SIGTERM']) {
+    for (const signal of /** @type {Array<'SIGINT' | 'SIGTERM'>} */ (['SIGINT', 'SIGTERM'])) {
       process.on(signal, () => {
         try {
           child.kill(signal);

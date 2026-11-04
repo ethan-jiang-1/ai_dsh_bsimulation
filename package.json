@@ -10,6 +10,7 @@
   },
   "scripts": {
     "verify": "node checks/verify/verify.mjs",
+    "typecheck": "node checks/verify/typecheck.mjs",
     "openspec:check": "node checks/verify/openspec.mjs",
     "openspec:new": "node checks/openspec/new-change.mjs",
     "openspec:archive": "node checks/openspec/archive-change.mjs",

@@ -2,8 +2,8 @@
 
 | Dir | Role |
 |---|---|
-| `verify/` | aggregate L0 entry (`pnpm verify`) |
-| `gates/` | root, terms, vendor, pack, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, docs-links, release, openspec, plus the two `pack` sub-gates (`pack-artifact`, `pack-install`). `pnpm verify` prints the count; this page never states it |
+| `verify/` | aggregate L0 entry (`pnpm verify`) and the fast `pnpm typecheck` entry |
+| `gates/` | root, terms, vendor, pack, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, static-shapes, docs-links, release, openspec, plus the two `pack` sub-gates (`pack-artifact`, `pack-install`). `pnpm verify` prints the count; this page never states it |
 | `release/` | pack artifact/install gates (`pack-artifact`, `pack-install`) plus release smoke, tag, upgrade, and canary scripts |
 | [`audit/`](audit/README.md) | run-bundle audit (`runs.mjs`), backlog report (`backlog.mjs`), archived-change closeout (`archive.mjs`) |
 | `backlog/` | `pnpm backlog:new` scaffold, `pnpm backlog:move` state transitions, frontmatter/card model, templates |
@@ -17,6 +17,11 @@ See [docs/evaluation.md](../docs/evaluation.md).
 
 A gate must be able to go red. If a new gate has never caught a violation, it is
 decorative. Reports list only checks actually run.
+
+`static-shapes` is a lax `tsc --checkJs` over the shipped `.mjs`/`.js`:
+`--strict false --noImplicitAny false`, no client, no vendor. It catches an
+unknown property or a call-site option, not every type error; runtime validators
+stay the authority. `pnpm typecheck` runs the same check without the other gates.
 
 `pnpm verify` writes `runtime/reports/verify/<ISO>.json` and `latest.json`;
 `pnpm test` writes `runtime/reports/test/junit.xml` through

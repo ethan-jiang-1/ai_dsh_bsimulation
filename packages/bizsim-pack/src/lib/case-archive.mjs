@@ -89,7 +89,10 @@ export function restoreCase(archivedDir, { to = null } = {}) {
   return { from: source, to: target, runId: state.run_id };
 }
 
-/** Remove one archived case after an explicit run-id match; never a session log. */
+/** Remove one archived case after an explicit run-id match; never a session log.
+ * @param {string} archivedDir
+ * @param {{ id?: string, yes?: boolean }} [options]
+ */
 export function purgeCase(archivedDir, { id, yes = false } = {}) {
   if (yes !== true) throw new Error('refusing to purge without --yes');
   if (typeof id !== 'string' || id.trim() === '') throw new Error('purge needs --id <run_id>');

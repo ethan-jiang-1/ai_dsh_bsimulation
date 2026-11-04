@@ -11,6 +11,7 @@ import { checkPackInstall } from '../release/install.mjs';
 import { checkProcess } from './process.mjs';
 import { checkRelease, distManualProblems, releaseViolations } from './release.mjs';
 import { checkRoot } from './root.mjs';
+import { checkStaticShapes } from './static-shapes.mjs';
 import { checkTerms } from './terms.mjs';
 import { checkVendor } from './vendor.mjs';
 import { checkWorkspace } from './workspace.mjs';
@@ -28,6 +29,7 @@ export {
   checkDevIsolation,
   checkDevParity,
   checkHostBoundary,
+  checkStaticShapes,
   checkDocsLinks,
   checkHygiene,
   checkOpenSpec,
@@ -52,6 +54,7 @@ export function runAllGates(root = repoRoot(), gateList = null) {
     ['dev-parity', checkDevParity],
     ['hygiene', checkHygiene],
     ['host-boundary', checkHostBoundary],
+    ['static-shapes', checkStaticShapes],
     ['docs-links', checkDocsLinks],
     ['release', checkRelease],
     ['openspec', checkOpenSpec],
