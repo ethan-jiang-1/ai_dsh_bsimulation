@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: three internal helpers unexported; symlink/containment still covered via enterSession; surface pin removed; test 981/981, verify 17 gates.
 ---
 
 # Issue: 收掉 3 个内部 helper 的多余 export
@@ -55,3 +59,7 @@ export 的唯一外部消费者是测试。期望：收成模块私有；测试�
 - module-surface 不含 `validSessionId`；
 - symlink containment 仍由 `enterSession` 覆盖；
 - `pnpm test`/`verify` 绿；无行为变化。
+
+## 落地关联
+
+- change: none (direct: 纯 export 收缩，无行为变化。)
