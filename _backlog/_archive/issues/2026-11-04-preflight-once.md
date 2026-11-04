@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: default coverage, skip-coverage fallback to test; docs updated; verify 17 gates.
 ---
 
 # Issue: release:preflight 只跑一次 test/coverage
@@ -51,3 +55,7 @@ type: Task
 - 默认 preflight 只有 `test:coverage`，不再有独立 `test`；
 - `--skip-coverage` 仍有 `test`；
 - `pnpm openspec:check`/`verify` 绿；不发版。
+
+## 落地关联
+
+- change: none (direct: 工具脚本去重，无产品行为。)
