@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: noUnusedLocals scan 0 after removal; four functions had zero references/calls; sessionEnter left as untested live route. test 985/985.
 ---
 
 # Issue: 死局部/死函数：8 个 unused + 4 个零调用
@@ -59,3 +63,7 @@ type: Task
 - `tsc --noUnusedLocals --noUnusedParameters` 对产品文件 0 条未使用；
 - 4 个零调用函数不在树里；
 - `pnpm test`、`pnpm verify` 全绿；无产品行为变化。
+
+## 落地关联
+
+- change: none (direct: 纯死代码删除，无行为变化。)
