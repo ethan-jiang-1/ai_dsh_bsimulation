@@ -2,7 +2,7 @@
 
 | Dir | Role |
 |---|---|
-| `verify/` | aggregate L0 entry (`pnpm verify`), the fast `pnpm verify:fast` (skips `pack-artifact`/`pack-install`), the fast `pnpm typecheck` entry, and the per-file `pnpm coverage:gate` |
+| `verify/` | aggregate L0 entry (`pnpm verify`), the fast `pnpm verify:fast` (skips `pack-artifact`/`pack-install`), the fast `pnpm typecheck` entry, and the `pnpm coverage:gate` |
 | `gates/` | root, terms, vendor, pack, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, static-shapes, complexity, docs-links, release, openspec, plus the two `pack` sub-gates (`pack-artifact`, `pack-install`). `pnpm verify` prints the count; this page never states it |
 | `quality/` | budget and baseline data the gates read (`complexity-budget.json`, `coverage-baseline.json`); the coverage checker reads the lcov from `test:coverage` |
 | `release/` | pack artifact/install gates (`pack-artifact`, `pack-install`) plus release smoke, tag, upgrade, and canary scripts |
@@ -30,13 +30,11 @@ allowlist there is the debt register: an entry may not grow, may not name a
 missing function, and must be removed once the function is under the budget.
 
 `test:coverage` writes `runtime/reports/test/lcov.info`; `posttest:coverage` runs
-`pnpm coverage:gate`. That gate enforces a new-file floor (lines/functions 90,
-branches 85), treats a product file with no lcov record as 0%, fails a stale
-baseline entry, and enforces the total branch floor in
-`checks/quality/coverage-baseline.json`. A per-file drop against its baseline is
-printed as an advisory: identical runs moved some files by more than 1pp, so the
-per-file comparison is not a hard gate yet. `--update` rewrites the baseline as
-an explicit, reviewable change.
+`pnpm coverage:gate`. The gate keeps a known-file path list
+(`checks/quality/coverage-baseline.json`), requires a file absent from that list
+to meet the new-file floor (lines/functions 90, branches 85), fails a known file
+with no lcov record or a stale path, and enforces the total branch floor (85.5).
+`--update` rewrites the path list and floors; there are no per-file metrics.
 
 `pnpm verify` writes `runtime/reports/verify/<ISO>.json` and `latest.json`;
 `pnpm test` writes `runtime/reports/test/junit.xml` through

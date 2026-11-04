@@ -2,17 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * Per-file coverage ratchet.
- *
- * The global floor in `test:coverage` stops a suite-wide drop; it cannot see a
- * new 300-line file at 0% because the old files' coverage hides it. This gate
- * keeps one baseline per product file: an existing file may not fall more than
- * the tolerance below its recorded value, and a file absent from the baseline
- * must meet the new-file floor.
+ * Coverage guard: one known-file list, a new-file floor, and a total branch
+ * floor. Per-file metrics were removed: identical runs moved some files by
+ * 1–12pp, so a per-file comparison was advisory noise, not a gate.
  */
 
 const PRODUCT_PREFIX = 'packages/bizsim-pack/';
-
 const DEFAULT_FLOOR = { lines: 90, branches: 85, functions: 90 };
 
 function percent(hit, total) {
@@ -52,42 +47,36 @@ export function parseLcov(text, { prefix = PRODUCT_PREFIX } = {}) {
   return records;
 }
 
-export function coverageProblems(records, baseline, { tolerance = null, newFileFloor = null, productFiles = [] } = {}) {
+export function coverageProblems(records, baseline, { newFileFloor = null, productFiles = [] } = {}) {
   const errors = [];
-  const warnings = [];
-  const allowedDrop = Number.isFinite(tolerance)
-    ? tolerance
-    : Number.isFinite(baseline?.tolerance) ? baseline.tolerance : 1;
   const floor = newFileFloor ?? baseline?.newFileFloor ?? DEFAULT_FLOOR;
-  const known = baseline?.files ?? {};
+  const known = new Set(Array.isArray(baseline?.files) ? baseline.files : []);
   const byFile = new Map(records.map((record) => [record.file, metrics(record)]));
+
   for (const file of productFiles) {
-    if (!byFile.has(file)) byFile.set(file, { lines: 0, branches: 0, functions: 0 });
+    if (!byFile.has(file)) {
+      byFile.set(file, { lines: 0, branches: 0, functions: 0 });
+    }
   }
 
   for (const [file, current] of byFile) {
-    const base = known[file];
+    if (known.has(file)) continue; // existing debt: the total floor is the guard
     for (const key of ['lines', 'branches', 'functions']) {
-      if (base && Number.isFinite(base[key])) {
-        const lowest = Number((base[key] - allowedDrop).toFixed(2));
-        if (current[key] < lowest) {
-          // Advisory: per-file coverage is not deterministic across runs in this
-          // suite (parallel child merge and environment-dependent tests shifted
-          // several files by more than 1pp). The hard gates are the new-file
-          // floor, a missing record, and the global floor in `test:coverage`.
-          warnings.push(`${file}: ${key} coverage ${current[key]}% is below baseline ${base[key]}% (tolerance ${allowedDrop}); advisory`);
-        }
-      } else if (Number.isFinite(floor[key]) && current[key] < floor[key]) {
+      if (Number.isFinite(floor[key]) && current[key] < floor[key]) {
         errors.push(`${file}: new file ${key} coverage ${current[key]}% is below ${floor[key]}%`);
       }
     }
   }
-  for (const file of Object.keys(known)) {
-    if (!byFile.has(file)) errors.push(`${file}: baseline entry has no coverage record`);
+
+  for (const file of known) {
+    if (!productFiles.includes(file)) errors.push(`${file}: baseline entry is not a product file`);
+    else if (!records.some((record) => record.file === file)) {
+      errors.push(`${file}: baseline file has no coverage record`);
+    }
   }
-  // Node's --test-coverage-branches threshold is integer-truncated (85.5 runs
-  // as 85), so the precise branch ratchet lives here and is enforced as a hard
-  // error on the lcov totals.
+
+  // Node truncates a decimal --test-coverage-branches (85.5 runs as 85), so the
+  // precise total branch ratchet lives here.
   if (Number.isFinite(baseline?.branchFloor)) {
     const totals = records.reduce((sum, record) => ({ hit: sum.hit + record.brh, total: sum.total + record.brf }), { hit: 0, total: 0 });
     if (totals.total > 0) {
@@ -97,17 +86,14 @@ export function coverageProblems(records, baseline, { tolerance = null, newFileF
       }
     }
   }
-  return { errors: errors.sort(), warnings: warnings.sort() };
+  return errors.sort();
 }
 
-export function baselineFrom(records, previous = {}) {
-  const files = {};
-  for (const record of records) files[record.file] = metrics(record);
+export function baselineFrom(files, previous = {}) {
   return {
-    tolerance: Number.isFinite(previous.tolerance) ? previous.tolerance : 1,
     branchFloor: Number.isFinite(previous.branchFloor) ? previous.branchFloor : 85.5,
     newFileFloor: previous.newFileFloor ?? DEFAULT_FLOOR,
-    files: Object.fromEntries(Object.entries(files).sort(([a], [b]) => a.localeCompare(b))),
+    files: [...new Set(files)].sort(),
   };
 }
 
@@ -123,6 +109,6 @@ export function checkCoverage({ lcovFile, baselineFile = null, productFiles = []
     return { ok: false, errors: [`coverage: missing baseline: ${baselineFile ?? '(none)'}`] };
   }
   const baseline = readBaseline(baselineFile);
-  const { errors, warnings } = coverageProblems(records, baseline, { productFiles });
-  return { ok: errors.length === 0, errors, warnings, files: records.length };
+  const errors = coverageProblems(records, baseline, { productFiles });
+  return { ok: errors.length === 0, errors, files: records.length };
 }
