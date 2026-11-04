@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: three pure extractions; smoke helper runs profile-smoke via verify, gate/cockpit tests unchanged; test 983/983.
 ---
 
 # Issue: 去重：smoke runner、gate readState、cockpit basis counts
@@ -62,3 +66,7 @@ type: Task
 - 三个重复块各只剩一个实现；
 - 相关单测与全量 `pnpm test` 绿；`pnpm verify` 17 gates PASS；
 - 无产品行为、schema、vendor 变化。
+
+## 落地关联
+
+- change: none (direct: 纯实现去重，无行为变化。)
