@@ -29,6 +29,7 @@ jobs:
 
   dom-smoke:
     name: real DOM smoke (no model)
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

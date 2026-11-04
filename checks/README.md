@@ -39,7 +39,8 @@ with no lcov record or a stale path, and enforces the total branch floor (85.5).
 `pnpm verify` writes `runtime/reports/verify/<ISO>.json` and `latest.json`;
 `pnpm test` writes `runtime/reports/test/junit.xml` through
 `checks/report/junit.mjs`, which attributes each case to its test file. Both
-are local evidence, not tracked artifacts. A fast verify records
+are local evidence, not tracked artifacts. Verify reports keep every failure
+and the latest ten successes. A fast verify records
 `skipped: ["pack-artifact", "pack-install"]` in the report and prints `SKIP`.
 
 Local gates are tiered: the pre-commit hook runs `verify:fast`; pre-push runs

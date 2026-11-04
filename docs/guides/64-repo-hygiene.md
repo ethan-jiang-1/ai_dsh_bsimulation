@@ -113,6 +113,14 @@ gate cannot express is a review question, not a rule. `pnpm verify:fast` runs in
 the pre-commit hook, and pre-push runs the full `pnpm verify` + `pnpm test`, so
 the feedback arrives before the remote — not in a later cleanup pass.
 
+## Reclaiming local runtime
+
+`runtime/e2e/` holds probe screenshots and logs; `runtime/reports/verify/` keeps
+every failed report and the latest ten successful ones (the writer prunes the
+rest). Both are local and gitignored: delete e2e output when no note cites it.
+Never delete `runs/` (product data) or tracked `_backlog` evidence; a run or a
+session log is not dev residue.
+
 ## Recovering a local file
 
 The evidence notes stayed; their run residue moved to

@@ -58,3 +58,34 @@ export function walk(dir, out = []) {
   }
   return out;
 }
+
+/**
+ * Keep every failed verify report and the most recent successful ones. A failure
+ * is durable evidence; a success is a checkpoint, not history that must grow
+ * forever. `latest.json` is never pruned.
+ */
+export function pruneReports(dir, { keepSuccess = 10 } = {}) {
+  if (!exists(dir)) return [];
+  const files = fs.readdirSync(dir).filter((name) => name.endsWith('.json') && name !== 'latest.json');
+  const keep = new Set();
+  const successes = [];
+  for (const file of files) {
+    let report;
+    try {
+      report = readJson(path.join(dir, file));
+    } catch {
+      keep.add(file);
+      continue;
+    }
+    if (report?.ok === true) successes.push({ file, mtime: fs.statSync(path.join(dir, file)).mtimeMs });
+    else keep.add(file);
+  }
+  successes.sort((a, b) => b.mtime - a.mtime).slice(0, keepSuccess).forEach((entry) => keep.add(entry.file));
+  const removed = [];
+  for (const file of files) {
+    if (keep.has(file)) continue;
+    fs.rmSync(path.join(dir, file), { force: true });
+    removed.push(file);
+  }
+  return removed;
+}

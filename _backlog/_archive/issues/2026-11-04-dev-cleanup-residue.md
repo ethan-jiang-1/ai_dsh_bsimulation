@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: helpers already landed under the dedupe card; report rotation keeps all failures and 10 successes; runtime doc names the delete boundary; test 984/984, verify 17 gates.
 ---
 
 # Issue: 开发残留：smoke/readState 去重与 verify 报告轮转
@@ -64,3 +68,19 @@ type: Task
 - verify 报告：失败全留，成功最多 10 份 + `latest.json`；fixture 覆盖；
 - `docs/guides/64-repo-hygiene.md` 写清 runtime 回收与不删边界；
 - 无产品行为变化，无 spec delta。
+
+## 落地结果
+
+- smoke runner / gate readState / cockpit basis counts：已由 `2026-11-04-dedupe-helpers`
+  在 `64bb430` 完成；
+- verify 报告轮转：`pruneReports` 保留全部失败 + 最近 10 份成功 + `latest.json`；
+  本地 175 → 43 份（同时保留失败），`runtime/reports/verify` 3.3M → 700K；
+- `docs/guides/64-repo-hygiene.md` 新增 “Reclaiming local runtime”，明确
+  `runtime/e2e` 可回收，`runs/` 与 `_backlog` 证据不可删；
+- `tests/checks/report-retention.test.mjs` 覆盖失败保留/成功轮转；
+- CI：`dom-smoke` 改为 PR/dispatch 触发，push 不再付费；
+- `pnpm test` 984/984；`pnpm verify` 17 gates PASS。
+
+## 落地关联
+
+- change: none (direct: 纯实现/文档清理，无可观察产品行为变化。)

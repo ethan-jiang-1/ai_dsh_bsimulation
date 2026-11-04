@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { runAllGates, repoRoot } from '../gates/index.mjs';
+import { pruneReports } from '../gates/lib.mjs';
 
 const root = repoRoot();
 const argv = process.argv.slice(2);
@@ -37,6 +38,7 @@ const report = {
 const reportFile = path.join(reports, `${stamp}.json`);
 fs.writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`);
 fs.writeFileSync(path.join(reports, 'latest.json'), `${JSON.stringify({ ...report, reportFile }, null, 2)}\n`);
+pruneReports(reports);
 
 if (result.ok) {
   const suffix = result.skipped.length > 0 ? `; skipped ${result.skipped.join(', ')}` : '';
