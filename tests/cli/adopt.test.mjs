@@ -92,3 +92,31 @@ test('adopt names a missing workspace, a bad slug, and an absent source', () => 
   assert.match(bsim(['adopt', run, '--workspace', ws, '--slug', 'Bad Slug']).stderr, /slug must match/);
   assert.match(bsim(['adopt', path.join(base, 'nope'), '--workspace', ws]).stderr, /case not found/);
 });
+
+test('adopt with no positional resolves the current directory and refuses it', () => {
+  assert.match(bsim(['adopt']).stderr, /is not a run bundle/);
+});
+
+test('adopt accepts an explicit slug', () => {
+  const base = tmp();
+  const run = makeRun(base);
+  const ws = path.join(base, 'project');
+  fs.mkdirSync(ws);
+  const result = bsim(['adopt', run, '--workspace', ws, '--slug', 'renamed']);
+  assert.equal(result.status, 0, result.stderr);
+  const target = path.join(ws, 'runs', 'case-renamed');
+  assert.ok(fs.existsSync(path.join(target, 'state.json')));
+  assert.ok(fs.existsSync(run), 'copy must keep the source');
+});
+
+test('adopt refuses a source that is already the target', () => {
+  const base = tmp();
+  const ws = path.join(base, 'project');
+  const run = path.join(ws, 'runs', 'case-old');
+  fs.mkdirSync(path.dirname(run), { recursive: true });
+  initRun({ runDir: run, bpPath: BP, runType: 'quick_review', question: 'q' });
+  const result = bsim(['adopt', run, '--workspace', ws]);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /target already exists/);
+  assert.ok(fs.existsSync(path.join(run, 'state.json')), 'the source stays intact');
+});

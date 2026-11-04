@@ -26,10 +26,10 @@ export const adopt = {
     const name = finalSlug === null ? path.basename(source) : `case-${finalSlug}`;
     const runs = path.join(workspace, 'runs');
     const target = path.join(runs, name);
-    // Reject an occupied or self-target before creating the run set: a refused
-    // adopt must not add `.gitignore` (or anything else) to the workspace.
+    // Reject an occupied target before creating the run set: a refused adopt
+    // must not add `.gitignore` (or anything else) to the workspace. A source
+    // that is already the target is occupied by the source itself.
     if (fs.existsSync(target)) throw new Error(`target already exists: ${target}`);
-    if (target === source) throw new Error('source and target are the same directory');
 
     ensureRunsDir(workspace);
     copyCaseInto(source, target);
