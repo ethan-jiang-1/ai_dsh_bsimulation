@@ -34,6 +34,63 @@ function basisValues(runDir, errors) {
   return values;
 }
 
+function checkDerivedRow(row, columns, entries, values, seen, errors) {
+  const id = row[columns.metric_id] || '(no metric_id)';
+  if (seen.has(id)) errors.push(`derived metric ${id} is duplicated`);
+  seen.add(id);
+  if (!String(row[columns.formula] ?? '').trim()) errors.push(`derived metric ${id} has no formula`);
+  if (!String(row[columns.time_scope] ?? '').trim()) errors.push(`derived metric ${id} has no time_scope`);
+  const ref = String(row[columns.formula_ref] ?? '').trim();
+  if (!ref) errors.push(`derived metric ${id} has no formula_ref`);
+  const entry = entries.get(id);
+  if (!entry) {
+    errors.push(`derived metric ${id} has no scenarios/model.json entry`);
+    return;
+  }
+  const inputs = entry.inputs;
+  if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs) || Object.keys(inputs).length === 0) {
+    errors.push(`derived metric ${id} has no inputs object`);
+    return;
+  }
+  const args = {};
+  const refs = [];
+  for (const [param, basisId] of Object.entries(inputs)) {
+    if (!/^B-\d+$/.test(String(basisId))) {
+      errors.push(`derived metric ${id} input ${param} is not a B-* id`);
+      continue;
+    }
+    refs.push(basisId);
+    if (!values.has(basisId)) {
+      errors.push(`derived metric ${id} input ${basisId} is missing or non-numeric in basis.json`);
+      continue;
+    }
+    args[param] = values.get(basisId);
+  }
+  const markdownRefs = new Set(String(row[columns.input_basis_refs] ?? '').match(/B-\d+/g) ?? []);
+  for (const basisId of refs) {
+    if (!markdownRefs.has(basisId)) errors.push(`derived metric ${id} input_basis_refs does not name ${basisId}`);
+  }
+  let computed;
+  try {
+    computed = computeMetric(ref, args);
+  } catch (error) {
+    errors.push(`derived metric ${id}: ${error.message}`);
+    return;
+  }
+  const unit = String(row[columns.unit] ?? '').trim();
+  if (unit !== computed.unit) errors.push(`derived metric ${id} unit ${unit || 'missing'} != ${computed.unit}`);
+  const markdownOutput = numberFrom(row[columns.output]);
+  if (markdownOutput === null) errors.push(`derived metric ${id} output is not numeric`);
+  else if (markdownOutput !== computed.value) {
+    errors.push(`derived metric ${id} output ${markdownOutput} != computed ${computed.value}`);
+  }
+  const jsonOutput = numberFrom(entry.output);
+  if (jsonOutput === null) errors.push(`derived metric ${id} model.json output is not numeric`);
+  else if (jsonOutput !== computed.value) {
+    errors.push(`derived metric ${id} model.json output ${jsonOutput} != computed ${computed.value}`);
+  }
+}
+
 function checkDerivedV6(runDir, text, errors) {
   const table = sectionTable(text, 'Derived Metrics');
   if (!table) {
@@ -68,62 +125,7 @@ function checkDerivedV6(runDir, text, errors) {
   const values = basisValues(runDir, errors);
   const seen = new Set();
 
-  for (const row of rows) {
-    const id = row[columns.metric_id] || '(no metric_id)';
-    if (seen.has(id)) errors.push(`derived metric ${id} is duplicated`);
-    seen.add(id);
-    if (!String(row[columns.formula] ?? '').trim()) errors.push(`derived metric ${id} has no formula`);
-    if (!String(row[columns.time_scope] ?? '').trim()) errors.push(`derived metric ${id} has no time_scope`);
-    const ref = String(row[columns.formula_ref] ?? '').trim();
-    if (!ref) errors.push(`derived metric ${id} has no formula_ref`);
-    const entry = entries.get(id);
-    if (!entry) {
-      errors.push(`derived metric ${id} has no scenarios/model.json entry`);
-      continue;
-    }
-    const inputs = entry.inputs;
-    if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs) || Object.keys(inputs).length === 0) {
-      errors.push(`derived metric ${id} has no inputs object`);
-      continue;
-    }
-    const args = {};
-    const refs = [];
-    for (const [param, basisId] of Object.entries(inputs)) {
-      if (!/^B-\d+$/.test(String(basisId))) {
-        errors.push(`derived metric ${id} input ${param} is not a B-* id`);
-        continue;
-      }
-      refs.push(basisId);
-      if (!values.has(basisId)) {
-        errors.push(`derived metric ${id} input ${basisId} is missing or non-numeric in basis.json`);
-        continue;
-      }
-      args[param] = values.get(basisId);
-    }
-    const markdownRefs = new Set(String(row[columns.input_basis_refs] ?? '').match(/B-\d+/g) ?? []);
-    for (const basisId of refs) {
-      if (!markdownRefs.has(basisId)) errors.push(`derived metric ${id} input_basis_refs does not name ${basisId}`);
-    }
-    let computed;
-    try {
-      computed = computeMetric(ref, args);
-    } catch (error) {
-      errors.push(`derived metric ${id}: ${error.message}`);
-      continue;
-    }
-    const unit = String(row[columns.unit] ?? '').trim();
-    if (unit !== computed.unit) errors.push(`derived metric ${id} unit ${unit || 'missing'} != ${computed.unit}`);
-    const markdownOutput = numberFrom(row[columns.output]);
-    if (markdownOutput === null) errors.push(`derived metric ${id} output is not numeric`);
-    else if (markdownOutput !== computed.value) {
-      errors.push(`derived metric ${id} output ${markdownOutput} != computed ${computed.value}`);
-    }
-    const jsonOutput = numberFrom(entry.output);
-    if (jsonOutput === null) errors.push(`derived metric ${id} model.json output is not numeric`);
-    else if (jsonOutput !== computed.value) {
-      errors.push(`derived metric ${id} model.json output ${jsonOutput} != computed ${computed.value}`);
-    }
-  }
+  for (const row of rows) checkDerivedRow(row, columns, entries, values, seen, errors);
   for (const id of entries.keys()) {
     if (!seen.has(id)) errors.push(`scenarios/model.json derived ${id} has no Markdown row`);
   }

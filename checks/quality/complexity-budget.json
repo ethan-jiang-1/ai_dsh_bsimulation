@@ -4,7 +4,6 @@
     "packages/bizsim-pack/scripts/bsim/commands/doctor.mjs::run": 78,
     "packages/bizsim-pack/src/lib/gates/basis.mjs::checkBasis": 47,
     "packages/bizsim-pack/src/lib/gates/pev.mjs::checkPev": 57,
-    "packages/bizsim-pack/src/lib/gates/scenario.mjs::checkDerivedV6": 42,
     "packages/bizsim-pack/src/lib/ledger.mjs::appendDecision/anonymous#1": 50,
     "packages/bizsim-pack/src/lib/session-log.mjs::summarizeSessionLog/anonymous#1": 42,
     "packages/bizsim-pack/src/lib/state.mjs::validateState": 46
