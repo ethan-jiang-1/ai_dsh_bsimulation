@@ -84,6 +84,7 @@ case runs; keep them for provenance and do not read them as runtime contract.
 - `2026-11-02-docs-conformance` — D95 data card, manual shape, archive citation, history pruning.
 - `2026-11-02-backlog-lifecycle` — D96 five-gate/three-track card lifecycle, `openspec/AGENTS.md`, review closeout.
 - `2026-11-04-static-shape-gate` — D103 lax `checkJs` shape gate and `pnpm typecheck`.
+- `2026-11-04-complexity-budget` — D104 per-function complexity budget and debt allowlist.
 
 ## Load-bearing history — do not move
 

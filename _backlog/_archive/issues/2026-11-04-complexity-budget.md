@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: the gate first caught all 8 real debts; the allowlist is exact and stale/grow/under-max all fail; fixtures cover each case; no product behavior changed. verify 17 gates PASS, test 963/963.
 ---
 
 # Issue: 复杂度预算门：每个函数有上限，欠债只减不增
@@ -80,4 +84,4 @@ allowlist 只记录当前欠债；新函数超限则红，allowlist 条目改名
 
 ## 落地关联
 
-- change: `2026-11-04-complexity-budget` (proposed)
+- change: `2026-11-04-complexity-budget` (archived 2026-11-04)
