@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { makeRunner } from './smoke-run.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const pack = path.join(root, 'packages/bizsim-pack');
@@ -27,15 +28,7 @@ if (refIndex >= 0 && (!historicalRef || historicalRef.startsWith('--'))) {
   throw new Error('--ref needs a git ref');
 }
 
-function run(file, args, env = {}, cwd = root) {
-  return execFileSync(file, args, {
-    cwd,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    timeout: 300000,
-    env: { ...process.env, NODE_V8_COVERAGE: '', ...env },
-  });
-}
+const run = makeRunner(root);
 
 function result(file, args, env = {}, cwd = root) {
   return spawnSync(file, args, {

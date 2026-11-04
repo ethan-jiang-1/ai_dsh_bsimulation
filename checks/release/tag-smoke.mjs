@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { makeRunner } from './smoke-run.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const tag = process.argv[2];
@@ -24,15 +25,7 @@ if (!tag) {
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bizsim-tag-smoke-'));
 const home = path.join(tmp, 'home');
 
-function run(file, args, env = {}, cwd = root) {
-  return execFileSync(file, args, {
-    cwd,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    timeout: 300000,
-    env: { ...process.env, NODE_V8_COVERAGE: '', ...env },
-  });
-}
+const run = makeRunner(root);
 
 function dsh(args, env) {
   if (process.env.DSH_BIN) return run(process.env.DSH_BIN, args, env);

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { exists, read } from '../read.mjs';
 import { sectionTable } from '../md.mjs';
-import { readState } from '../state.mjs';
+import { readRunState } from './read-state.mjs';
 
 const KINDS = ['bp', 'local_file', 'url', 'human_statement', 'model_inference', 'tool_output'];
 const READINESS = ['evidence_ready', 'reference_only', 'missing', 'stale'];
@@ -196,12 +196,8 @@ function checkDecisionRefs(runDir, ids, errors) {
  * never reports PASS.
  */
 export function checkSources(runDir) {
-  let state;
-  try {
-    state = readState(runDir);
-  } catch (error) {
-    return { ok: false, errors: [`state: ${error.message}`] };
-  }
+  const { state, error } = readRunState(runDir);
+  if (error) return { ok: false, errors: [error] };
   if (!Number.isInteger(state.run_schema_version)) {
     return { ok: true, errors: [], legacy: true, note: 'legacy: no run_schema_version' };
   }

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { basisCounts } from './basis-counts.mjs';
 import { exists, read } from '../lib/read.mjs';
 import { comparisonSet, retryExhausted } from '../lib/decisions.mjs';
 import { latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
@@ -27,16 +28,7 @@ function basisStats(runDir, errors) {
   const file = path.join(runDir, 'basis/basis.json');
   if (!exists(file)) return null;
   try {
-    const items = JSON.parse(read(file)).items;
-    if (!Array.isArray(items)) return null;
-    const count = (status) => items.filter((item) => item && item.status === status).length;
-    return {
-      total: items.length,
-      usable: count('usable'),
-      conditional: count('conditional'),
-      missing: count('missing'),
-      conflicting: count('conflicting'),
-    };
+    return basisCounts(JSON.parse(read(file)).items);
   } catch (error) {
     errors.push(`basis/basis.json: ${error.message}`);
     return null;

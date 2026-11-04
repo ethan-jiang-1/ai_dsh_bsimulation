@@ -12,8 +12,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+
 import { fileURLToPath } from 'node:url';
+import { makeRunner } from './smoke-run.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const pack = path.join(root, 'packages/bizsim-pack');
@@ -25,15 +26,7 @@ fs.mkdirSync(home, { recursive: true });
 fs.mkdirSync(user, { recursive: true });
 fs.mkdirSync(cases, { recursive: true });
 
-function run(file, args, env = {}, cwd = root) {
-  return execFileSync(file, args, {
-    cwd,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    timeout: 300000,
-    env: { ...process.env, NODE_V8_COVERAGE: '', ...env },
-  });
-}
+const run = makeRunner(root);
 
 const wrapper = path.join(tmp, 'dsh.mjs');
 const cli = path.join(root, 'vendor/dsh/apps/cli/src/bin.ts');

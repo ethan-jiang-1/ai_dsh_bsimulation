@@ -1,14 +1,10 @@
 import { latestDecision } from '../ledger.mjs';
-import { readState } from '../state.mjs';
+import { readRunState } from './read-state.mjs';
 
 /** H1 route: a non-stop review_route at reviewed; the target check is in advance. */
 export function checkReview(runDir) {
-  let state;
-  try {
-    state = readState(runDir);
-  } catch (error) {
-    return { ok: false, errors: [`state: ${error.message}`] };
-  }
+  const { state, error } = readRunState(runDir);
+  if (error) return { ok: false, errors: [error] };
   if (!Number.isInteger(state.run_schema_version)) {
     return { ok: true, errors: [], legacy: true, note: 'legacy: no run_schema_version' };
   }

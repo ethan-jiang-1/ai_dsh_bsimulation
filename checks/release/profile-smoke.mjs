@@ -10,10 +10,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.mjs';
 import { fileURLToPath } from 'node:url';
+import { makeRunner } from './smoke-run.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const pack = path.join(root, 'packages/bizsim-pack');
@@ -41,15 +42,7 @@ function packHash() {
   return hash.digest('hex');
 }
 
-function run(file, args, env = {}, cwd = root) {
-  return execFileSync(file, args, {
-    cwd,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    timeout: 300000,
-    env: { ...process.env, NODE_V8_COVERAGE: '', ...env },
-  });
-}
+const run = makeRunner(root);
 
 function dsh(args, env) {
   if (process.env.DSH_BIN) return run(process.env.DSH_BIN, args, env);

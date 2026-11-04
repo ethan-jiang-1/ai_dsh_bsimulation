@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { basisCounts } from './basis-counts.mjs';
 import { comparisonSet, retryExhausted } from '../lib/decisions.mjs';
 
 /**
@@ -221,16 +222,7 @@ function basisSummary(runDir) {
   const file = path.join(runDir, 'basis/basis.json');
   if (!exists(file)) return null;
   try {
-    const items = JSON.parse(fs.readFileSync(file, 'utf8')).items;
-    if (!Array.isArray(items)) return null;
-    const count = (status) => items.filter((item) => item && item.status === status).length;
-    return {
-      total: items.length,
-      usable: count('usable'),
-      conditional: count('conditional'),
-      missing: count('missing'),
-      conflicting: count('conflicting'),
-    };
+    return basisCounts(JSON.parse(fs.readFileSync(file, 'utf8')).items);
   } catch {
     return null;
   }
