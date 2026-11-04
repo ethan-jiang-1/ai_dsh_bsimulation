@@ -1,25 +1,13 @@
 #!/usr/bin/env bash
-# Local pre-commit is tiered: documentation/intent/archive commits run the fast
-# verify (pack-artifact and pack-install cannot change), while code, tests, and
-# configuration run the full gate. The pre-push hook and CI run the full surface.
+# Local pre-commit is the fast gate: every structure gate except the pack gates.
+# The full verify + test runs at pre-push and in CI.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
-STAGED="$(git diff --cached --name-only)"
-
-if grep -qE '^(vendor/dsh)/' <<<"$STAGED"; then
+if git diff --cached --name-only | grep -qE '^(vendor/dsh)/'; then
   echo "pre-commit: vendor/dsh is read-only; refusing staged vendor changes" >&2
   exit 1
 fi
 
-# A line outside these roots is code, a test, a fixture, or config: it can move
-# the pack tarball or a behavior, so it gets the full local gate.
-if grep -vqE '^(_backlog/|openspec/|docs/|[^/]+\.md$|_dist/[^/]+\.md$)' <<<"$STAGED"; then
-  echo "pre-commit: code/config staged; full verify + test"
-  pnpm verify
-  pnpm test
-else
-  echo "pre-commit: docs/intent only; fast verify (pack gates deferred to push/CI)"
-  pnpm verify:fast
-fi
+pnpm verify:fast

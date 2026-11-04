@@ -1,16 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { runAllGates, repoRoot } from '../gates/index.mjs';
-
-function stagedTree(root) {
-  try {
-    return execFileSync('git', ['write-tree'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  } catch {
-    return null;
-  }
-}
 
 const root = repoRoot();
 const argv = process.argv.slice(2);
@@ -39,7 +30,6 @@ const report = {
   finishedAt: new Date().toISOString(),
   crashedGates: crashed,
   skipped: result.skipped,
-  tree: stagedTree(root),
   errors: result.errors,
   warnings: result.warnings,
   gates: result.results,

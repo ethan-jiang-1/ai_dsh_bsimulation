@@ -62,8 +62,3 @@ test('the product file list excludes the generated client half', () => {
     'the client bundle is generated and its parts need DOM globals',
   );
 });
-
-test('the real product passes the shape gate', () => {
-  const result = checkStaticShapes(ROOT);
-  assert.equal(result.ok, true, result.errors.join('\n'));
-});

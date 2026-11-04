@@ -2,7 +2,7 @@
 
 | Dir | Role |
 |---|---|
-| `verify/` | aggregate L0 entry (`pnpm verify`), the docs-fast `pnpm verify:fast` (skips `pack-artifact`/`pack-install`), the fast `pnpm typecheck` entry, and the per-file `pnpm coverage:gate` |
+| `verify/` | aggregate L0 entry (`pnpm verify`), the fast `pnpm verify:fast` (skips `pack-artifact`/`pack-install`), the fast `pnpm typecheck` entry, and the per-file `pnpm coverage:gate` |
 | `gates/` | root, terms, vendor, pack, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, static-shapes, complexity, docs-links, release, openspec, plus the two `pack` sub-gates (`pack-artifact`, `pack-install`). `pnpm verify` prints the count; this page never states it |
 | `quality/` | budget and baseline data the gates read (`complexity-budget.json`, `coverage-baseline.json`); the coverage checker reads the lcov from `test:coverage` |
 | `release/` | pack artifact/install gates (`pack-artifact`, `pack-install`) plus release smoke, tag, upgrade, and canary scripts |
@@ -44,12 +44,10 @@ an explicit, reviewable change.
 are local evidence, not tracked artifacts. A fast verify records
 `skipped: ["pack-artifact", "pack-install"]` in the report and prints `SKIP`.
 
-Local gates are tiered: the pre-commit hook runs `verify:fast` for a
-docs/intent/archive-only commit and the full `verify` + `test` for code, tests,
-or config; `pre-push` runs the full pair; CI runs verify, test, and coverage.
-The real tarball install has one owner: `pack-install` in `pnpm verify`.
-`tests/checks/install-gate.test.mjs` reuses a fresh verify report for the same
-staged tree and only runs the smoke when no fresh report exists.
+Local gates are tiered: the pre-commit hook runs `verify:fast`; pre-push runs
+`verify` + `test`; CI runs `verify` + `test:coverage`. The real tarball install
+has one owner, `pack-install` in `pnpm verify`; the install test runs it
+directly when `pnpm test` runs.
 
 The OpenSpec CLI is a pinned devDependency: `pnpm install` provides
 `node_modules/.bin/openspec`, and the gate prefers it over a global install.

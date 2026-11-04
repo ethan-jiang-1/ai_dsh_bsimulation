@@ -113,9 +113,13 @@ One line per durable decision. Rationale lives in the linked change design or
 | D104 | `complexity` counts each function's own-body decisions against a 40 budget; the allowlist in `checks/quality/complexity-budget.json` may only shrink. It is a review floor, not a readability proof; nested functions count separately | 2026-11-04 | Coverage was green on the 111-branch `validateBrief` while 8 functions sat over 40. Full CRAP waits for function-level coverage; a hard 10 would fail 95 functions | [change](../openspec/changes/archive/2026-11-04-complexity-budget/design.md) |
 | D105 | `test:coverage` emits lcov and `coverage:gate` enforces a new-file floor, a 0% rule for product files with no record, stale-baseline failure, and a total branch floor of 85.5. A per-file drop is advisory: identical runs moved some files by 1–12pp | 2026-11-04 | A global floor hid a new 0% file; Node truncates a decimal `--test-coverage-branches`, so the gate owns 85.5. Per-file noise needs a test-isolation follow-up before it can be a hard gate | [change](../openspec/changes/archive/2026-11-04-coverage-ratchet/design.md) |
 | D106 | Local gates tier: docs/intent commits run `pnpm verify:fast` (no pack-artifact/install); code/tests/config run full `verify`+`test`; pre-push runs the full pair; CI runs verify/test/coverage. `pack-install` is owned by `pnpm verify`; the install test reuses a fresh report for the same staged tree | 2026-11-04 | Full verify+test per commit cost ~66s low-load and 18min under external load; a docs commit cannot move the tarball. Reuse removes a 45–250s duplicate without dropping the proof | [change](../openspec/changes/archive/2026-11-04-fast-local-gates/design.md) |
+| D107 | Local gates simplify: every commit runs `pnpm verify:fast`; pre-push/CI run full. D106's staged-path classifier and install report reuse are removed; the install test runs directly | 2026-11-04 | The classifier and cache added two policies/state for the saving; one fast command is the smaller edit. One install duplicate at push/CI remains; removing it needs a spec-trace gate proof | [change](../openspec/changes/2026-11-04-local-gates-simplify/design.md) |
 
 ## Superseded / amended
 
+- **D106** (staged-path classifier and install report reuse) is superseded by
+  D107: every commit runs `verify:fast`; the full pair runs at push/CI; the
+  install test runs directly.
 - **D20** (flat runs, no project tree) is superseded by D89/D90: the project
   tree is the user workspace, with runs under `<workspace>/runs/`.
 - **D32** (case directory, `runs/` as workspace index) is vocabulary-amended by

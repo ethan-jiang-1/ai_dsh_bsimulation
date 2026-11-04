@@ -131,7 +131,7 @@ pnpm --dir vendor/dsh install && bash dev/vendor-build.sh
   `docs/decisions.md` entries. Cards graduate via the method; the change and the
   card archive together.
 - **Product gate ≠ dev gate.** `bsim check` is a run gate; `pnpm verify` and `pnpm test` are repository gates.
-- **Local gates are tiered.** Docs/intent → `pnpm verify:fast`; code/tests/config and pre-push/CI → full. Install is `pack-install` in verify; the test reuses a fresh report.
+- **Local gates are tiered.** Every commit → `pnpm verify:fast`; pre-push and CI → full. Install is `pack-install` in verify; `pnpm test` may run it again.
 - **Report only checks actually run.** Never claim a run or a model behavior
   from a static check.
 

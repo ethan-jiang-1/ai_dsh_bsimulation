@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { analyzeComplexity, checkComplexity } from '../../checks/gates/complexity.mjs';
-import { ROOT } from '../helpers/run.mjs';
 
 function tmp() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cx-'));
@@ -81,9 +80,4 @@ test('a nested anonymous function gets a stable enclosing key', () => {
   const nested = rows.find((row) => !row.key.endsWith('::outer'));
   assert.equal(nested.key, 'outer.mjs::outer/anonymous#1');
   assert.equal(nested.complexity, 3);
-});
-
-test('the real product matches its budget', () => {
-  const result = checkComplexity(ROOT);
-  assert.deepEqual(result, { ok: true, errors: [] });
 });

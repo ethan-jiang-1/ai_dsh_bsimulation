@@ -18,15 +18,13 @@ The same proof is not repeated at every step:
 
 | Stage | Runs | Why |
 |---|---|---|
-| commit: `_backlog/`, `openspec/`, `docs/`, root `*.md` only | `pnpm verify:fast` (all gates except `pack-artifact`/`pack-install`) | a docs edit cannot change the tarball |
-| commit: code, tests, fixtures, config | `pnpm verify` + `pnpm test` | behavior and the pack surface can move |
+| commit | `pnpm verify:fast` (all gates except `pack-artifact`/`pack-install`) | cheap structure signal; the pack surface is proven at push/CI |
 | push | `pnpm verify` + `pnpm test` | one full local proof before the remote |
-| CI | `verify` + `test` + `test:coverage` | the exhaustive, cross-OS record |
+| CI | `verify` + `test:coverage` | the exhaustive, cross-OS record; coverage runs the same suite |
 
 The real tarball install is `pack-install` in `pnpm verify`; the install test
-reuses a fresh report for the same staged tree and only executes the smoke when
-none exists. A fast verify records the skipped gates. `pnpm verify:fast` is not
-the full gate and must not be reported as one.
+runs it directly when `pnpm test` runs. A fast verify records the skipped gates
+and is not the full gate; do not report it as one.
 
 ## When is a change needed?
 

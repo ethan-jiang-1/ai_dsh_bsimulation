@@ -24,7 +24,7 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
-      - run: pnpm test
+      # test:coverage runs the same suite and enforces the floor; one execution.
       - run: pnpm test:coverage
 
   dom-smoke:
