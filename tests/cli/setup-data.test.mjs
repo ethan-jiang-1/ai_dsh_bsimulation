@@ -195,7 +195,7 @@ test('list names an unreadable setup record and works with an explicit workspace
   assert.match(explicit.stdout, /case-listed/);
 });
 
-test('a schema-1 record is read and upgraded on the next setup', () => {
+test('the CLI reads and upgrades a schema-1 setup record on the next setup', () => {
   const { root, dsh, home, workspace } = temp();
   assert.equal(setup(dsh, home, workspace).status, 0);
   const file = path.join(home, 'bizsim/setup.json');

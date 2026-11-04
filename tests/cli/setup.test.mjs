@@ -90,7 +90,7 @@ test('setup records a deployment and leaves the profile patch byte-identical', (
   }
 });
 
-test('setup refuses before writing when the pack is not a profile layer', () => {
+test('CLI setup refuses before writing when the pack is not a profile layer', () => {
   const { home, dsh } = temp({ pack: false });
   const patch = fs.readFileSync(patchFile(home), 'utf8');
   const result = bsim(['setup', '--home', home, '--dsh', dsh]);

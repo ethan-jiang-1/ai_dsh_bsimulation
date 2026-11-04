@@ -86,7 +86,7 @@ test('setup leaves a user-owned locale row byte-identical on any profile', () =>
   assert.equal(readRecord(home, 'shared').profile, 'shared');
 });
 
-test('setup refuses before writing when the pack is not a profile layer', () => {
+test('installer setup refuses before writing when the pack is not a profile layer', () => {
   const { root, dsh } = temp();
   const home = path.join(root, 'home');
   const env = { ...process.env, DSH_HOME: home };
@@ -161,7 +161,7 @@ test('a blank home resolves to the global default and a workspace inside it is r
   assert.match(inside.stderr, /inside the DSH home/);
 });
 
-test('a schema-1 record is read and upgraded on the next setup', () => {
+test('the installer reads and upgrades a schema-1 setup record on the next setup', () => {
   const { root, dsh } = temp();
   const home = path.join(root, 'home');
   assert.equal(runSetup(root, dsh).status, 0);
