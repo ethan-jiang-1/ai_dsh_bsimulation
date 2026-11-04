@@ -12,7 +12,7 @@ export function iterationNumber(name) {
  * All recorded PEV-C attempts for one candidate: [{iteration, verdict}] in
  * numeric order. Append-only lane files are the history; nothing else counts.
  */
-export function pevAttempts(runDir, candidate) {
+function pevAttempts(runDir, candidate) {
   const lane = path.join(runDir, 'candidates', candidate, 'pev/c');
   if (!fs.existsSync(lane)) return [];
   const attempts = [];

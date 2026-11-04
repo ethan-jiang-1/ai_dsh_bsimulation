@@ -40,18 +40,6 @@ export function profileDir(home, profile = DEFAULT_PROFILE) {
   }
   return path.join(home, 'profiles', profile);
 }
-/**
- * The user-visible case root a new setup uses when nothing is configured. It
- * is a sibling of the DSH home, so `~/.dsh` gives `~/BizSim/cases`; a custom
- * home keeps its cases outside the home instead of putting deliverables inside
- * the disposable app state.
- */
-export function defaultCasesRoot(home) {
-  const resolved = path.resolve(home);
-  const parent = path.dirname(resolved);
-  if (parent === resolved) return path.join(os.homedir(), 'BizSim', 'cases');
-  return path.join(parent, 'BizSim', 'cases');
-}
 
 export function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -201,14 +189,6 @@ export function inside(parent, child) {
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 
-export function hostTag() {
-  const file = path.join(packRoot(), '../../vendor/MANIFEST.json');
-  try {
-    return readJson(file).tag.replace(/^dsh-v/, '');
-  } catch {
-    return null;
-  }
-}
 
 /**
  * The bundles the profile selects, or `null` when its manifest is missing or has
