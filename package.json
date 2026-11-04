@@ -11,6 +11,7 @@
   "scripts": {
     "verify": "node checks/verify/verify.mjs",
     "typecheck": "node checks/verify/typecheck.mjs",
+    "coverage:gate": "node checks/verify/coverage.mjs",
     "openspec:check": "node checks/verify/openspec.mjs",
     "openspec:new": "node checks/openspec/new-change.mjs",
     "openspec:archive": "node checks/openspec/archive-change.mjs",
@@ -22,7 +23,8 @@
     "pretest": "node -e \"require('node:fs').mkdirSync('runtime/reports/test',{recursive:true})\"",
     "test": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./checks/report/junit.mjs --test-reporter-destination=runtime/reports/test/junit.xml tests/installation/*.test.mjs tests/lib/*/*.test.mjs tests/contracts/*.test.mjs tests/checks/*.test.mjs tests/cli/*.test.mjs",
     "pretest:coverage": "node -e \"require('node:fs').mkdirSync('runtime/reports/test',{recursive:true})\"",
-    "test:coverage": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./checks/report/junit.mjs --test-reporter-destination=runtime/reports/test/junit.xml --experimental-test-coverage --test-coverage-lines=90 --test-coverage-branches=85 --test-coverage-functions=90 --test-coverage-include='packages/bizsim-pack/**' --test-coverage-exclude='**/bsim-data-*/**' tests/installation/*.test.mjs tests/lib/*/*.test.mjs tests/contracts/*.test.mjs tests/checks/*.test.mjs tests/cli/*.test.mjs",
+    "test:coverage": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./checks/report/junit.mjs --test-reporter-destination=runtime/reports/test/junit.xml --test-reporter=lcov --test-reporter-destination=runtime/reports/test/lcov.info --experimental-test-coverage --test-coverage-lines=90 --test-coverage-branches=85 --test-coverage-functions=90 --test-coverage-include='packages/bizsim-pack/**' --test-coverage-exclude='**/bsim-data-*/**' tests/installation/*.test.mjs tests/lib/*/*.test.mjs tests/contracts/*.test.mjs tests/checks/*.test.mjs tests/cli/*.test.mjs",
+    "posttest:coverage": "node checks/verify/coverage.mjs",
     "dsh": "node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts",
     "bsim": "node packages/bizsim-pack/scripts/bsim/cli.mjs",
     "build:client": "node checks/build/client.mjs",

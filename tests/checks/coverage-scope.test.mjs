@@ -26,6 +26,21 @@ test('the floor keeps all three thresholds', () => {
   assert.match(command, /--test-coverage-functions=90/);
 });
 
+test('the precise branch ratchet lives in the baseline, not a decimal Node threshold', () => {
+  // Node truncates --test-coverage-branches=85.5 to 85; the gate owns 85.5.
+  const baseline = JSON.parse(fs.readFileSync(path.join(ROOT, 'checks/quality/coverage-baseline.json'), 'utf8'));
+  assert.equal(baseline.branchFloor, 85.5);
+});
+
+test('the per-file coverage gate runs after the coverage command', () => {
+  assert.match(
+    String(pkg.scripts['posttest:coverage'] ?? ''),
+    /checks\/verify\/coverage\.mjs/,
+    'a coverage run must end with the per-file baseline check',
+  );
+  assert.match(command, /runtime\/reports\/test\/lcov\.info/, 'coverage must emit the lcov the gate reads');
+});
+
 test('the tests README states the scope and the client limit', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'tests/README.md'), 'utf8');
   assert.match(readme, /packages\/bizsim-pack/, 'the README must name the measured scope');

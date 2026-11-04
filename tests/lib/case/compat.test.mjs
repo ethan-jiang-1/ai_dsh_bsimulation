@@ -137,3 +137,32 @@ test('migrate-case refuses a missing source, a nested target, and an occupied ta
   fs.writeFileSync(path.join(occupied, 'x'), 'x');
   assert.match(bsim(['migrate-case', runDir, occupied]).stderr, /not empty/);
 });
+
+test('accept-pack fingerprints a legacy run with null previous fields', () => {
+  const runDir = freshRun();
+  mutateState(runDir, (state) => {
+    state.run_schema_version = 9;
+    state.pack_accept = null;
+    delete state.agent_pack;
+  });
+  const result = bsim(['accept-pack', runDir]);
+  assert.equal(result.status, 0, result.stderr);
+  const state = readState(runDir);
+  assert.equal(state.pack_accept.previous_digest, null);
+  assert.equal(state.pack_accept.previous_version, null);
+});
+
+test('accept-pack accepts an unversioned legacy state and records a null schema', () => {
+  const runDir = freshRun();
+  mutateState(runDir, (state) => {
+    delete state.run_schema_version;
+    delete state.created_with;
+    delete state.agent_pack;
+    state.pack_accept = null;
+  });
+  const result = bsim(['accept-pack', runDir]);
+  assert.equal(result.status, 0, result.stderr);
+  const state = readState(runDir);
+  assert.equal(state.pack_accept.schema, null);
+  assert.equal(state.pack_accept.previous_digest, null);
+});

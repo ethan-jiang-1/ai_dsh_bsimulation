@@ -2,9 +2,9 @@
 
 | Dir | Role |
 |---|---|
-| `verify/` | aggregate L0 entry (`pnpm verify`) and the fast `pnpm typecheck` entry |
+| `verify/` | aggregate L0 entry (`pnpm verify`), the fast `pnpm typecheck` entry, and the per-file `pnpm coverage:gate` |
 | `gates/` | root, terms, vendor, pack, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, static-shapes, complexity, docs-links, release, openspec, plus the two `pack` sub-gates (`pack-artifact`, `pack-install`). `pnpm verify` prints the count; this page never states it |
-| `quality/` | budget and baseline data the gates read (`complexity-budget.json`; coverage baseline later) |
+| `quality/` | budget and baseline data the gates read (`complexity-budget.json`, `coverage-baseline.json`); the coverage checker reads the lcov from `test:coverage` |
 | `release/` | pack artifact/install gates (`pack-artifact`, `pack-install`) plus release smoke, tag, upgrade, and canary scripts |
 | [`audit/`](audit/README.md) | run-bundle audit (`runs.mjs`), backlog report (`backlog.mjs`), archived-change closeout (`archive.mjs`) |
 | `backlog/` | `pnpm backlog:new` scaffold, `pnpm backlog:move` state transitions, frontmatter/card model, templates |
@@ -28,6 +28,15 @@ stay the authority. `pnpm typecheck` runs the same check without the other gates
 separate) against `max` in `checks/quality/complexity-budget.json`. The
 allowlist there is the debt register: an entry may not grow, may not name a
 missing function, and must be removed once the function is under the budget.
+
+`test:coverage` writes `runtime/reports/test/lcov.info`; `posttest:coverage` runs
+`pnpm coverage:gate`. That gate enforces a new-file floor (lines/functions 90,
+branches 85), treats a product file with no lcov record as 0%, fails a stale
+baseline entry, and enforces the total branch floor in
+`checks/quality/coverage-baseline.json`. A per-file drop against its baseline is
+printed as an advisory: identical runs moved some files by more than 1pp, so the
+per-file comparison is not a hard gate yet. `--update` rewrites the baseline as
+an explicit, reviewable change.
 
 `pnpm verify` writes `runtime/reports/verify/<ISO>.json` and `latest.json`;
 `pnpm test` writes `runtime/reports/test/junit.xml` through

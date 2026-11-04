@@ -1,0 +1,426 @@
+{
+  "tolerance": 1,
+  "branchFloor": 85.5,
+  "newFileFloor": {
+    "lines": 90,
+    "branches": 85,
+    "functions": 90
+  },
+  "files": {
+    "packages/bizsim-pack/scripts/bsim/args.mjs": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "packages/bizsim-pack/scripts/bsim/cli.mjs": {
+      "lines": 100,
+      "branches": 83.33,
+      "functions": 100
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/adopt.mjs": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/archive.mjs": {
+      "lines": 94.87,
+      "branches": 80,
+      "functions": 100
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/brief.mjs": {
+      "lines": 100,
+      "branches": 81.82,
+      "functions": 100
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/calc.mjs": {
+      "lines": 100,
+      "branches": 80,
+      "functions": 100
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/check.mjs": {
+      "lines": 100,
+      "branches": 80,
+      "functions": 100
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/clean.mjs": {
+      "lines": 97.83,
+      "branches": 92.31,
+      "functions": 100
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/compat.mjs": {
+      "lines": 100,
+      "branches": 60,
+      "functions": 100
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/doctor.mjs": {
+      "lines": 94.9,
+      "branches": 87.06,
+      "functions": 91.67
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/export.mjs": {
+      "lines": 97.37,
+      "branches": 87.5,
+      "functions": 100
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/ledger.mjs": {
+      "lines": 95.14,
+      "branches": 68.75,
+      "functions": 100
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs": {
+      "lines": 98.88,
+      "branches": 92.86,
+      "functions": 100
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/migrate.mjs": {
+      "lines": 95.88,
+      "branches": 66.67,
+      "functions": 100
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/pack.mjs": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/rerun.mjs": {
+      "lines": 96.43,
+      "branches": 80,
+      "functions": 100
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/research.mjs": {
+      "lines": 100,
+      "branches": 61.54,
+      "functions": 100
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/runs.mjs": {
+      "lines": 99.45,
+      "branches": 87.27,
+      "functions": 100
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/setup.mjs": {
+      "lines": 94.58,
+      "branches": 76.19,
+      "functions": 100
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/start.mjs": {
+      "lines": 92.75,
+      "branches": 42.86,
+      "functions": 80
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/uninstall.mjs": {
+      "lines": 94.06,
+      "branches": 85.71,
+      "functions": 80
+    },
+    "packages/bizsim-pack/scripts/bsim/env.mjs": {
+      "lines": 90.95,
+      "branches": 78.85,
+      "functions": 90
+    },
+    "packages/bizsim-pack/scripts/bsim/profile-patch.mjs": {
+      "lines": 91.86,
+      "branches": 79.27,
+      "functions": 94.74
+    },
+    "packages/bizsim-pack/scripts/bsim/workspace.mjs": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/cockpit/cases.mjs": {
+      "lines": 85.71,
+      "branches": 88.24,
+      "functions": 87.5
+    },
+    "packages/bizsim-pack/src/cockpit/new-case.mjs": {
+      "lines": 94.64,
+      "branches": 81.82,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/cockpit/process.mjs": {
+      "lines": 98.66,
+      "branches": 84.86,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/cockpit/projection.mjs": {
+      "lines": 96.93,
+      "branches": 90.65,
+      "functions": 95.83
+    },
+    "packages/bizsim-pack/src/cockpit/routes.mjs": {
+      "lines": 86.31,
+      "branches": 79.27,
+      "functions": 94.12
+    },
+    "packages/bizsim-pack/src/hitl/answers.mjs": {
+      "lines": 100,
+      "branches": 79.49,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/hitl/egress.mjs": {
+      "lines": 96.26,
+      "branches": 83.05,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/host/receipts.mjs": {
+      "lines": 96.49,
+      "branches": 88,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/host/session-link.mjs": {
+      "lines": 68.09,
+      "branches": 78.26,
+      "functions": 70
+    },
+    "packages/bizsim-pack/src/host/workspace.mjs": {
+      "lines": 93.6,
+      "branches": 77.97,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/index.js": {
+      "lines": 91.03,
+      "branches": 86.36,
+      "functions": 83.33
+    },
+    "packages/bizsim-pack/src/lib/brief-core.mjs": {
+      "lines": 100,
+      "branches": 90.5,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/brief-readiness.mjs": {
+      "lines": 100,
+      "branches": 89.71,
+      "functions": 94.44
+    },
+    "packages/bizsim-pack/src/lib/brief-render.mjs": {
+      "lines": 100,
+      "branches": 87.74,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/brief.mjs": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/calc.mjs": {
+      "lines": 100,
+      "branches": 84.85,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/case-adopt.mjs": {
+      "lines": 100,
+      "branches": 94.12,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/case-archive.mjs": {
+      "lines": 94.78,
+      "branches": 94.74,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/case-create.mjs": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/case-export.mjs": {
+      "lines": 98,
+      "branches": 92.5,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/case-tar.mjs": {
+      "lines": 100,
+      "branches": 76.47,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/check.mjs": {
+      "lines": 100,
+      "branches": 97.67,
+      "functions": 95.24
+    },
+    "packages/bizsim-pack/src/lib/compat.mjs": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/decisions.mjs": {
+      "lines": 96.58,
+      "branches": 88.75,
+      "functions": 94.74
+    },
+    "packages/bizsim-pack/src/lib/digest.mjs": {
+      "lines": 91.36,
+      "branches": 82.86,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/gates/agent-pack.mjs": {
+      "lines": 95.56,
+      "branches": 92.86,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/gates/assessment.mjs": {
+      "lines": 96.67,
+      "branches": 82.81,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/gates/authorize.mjs": {
+      "lines": 93.33,
+      "branches": 92.86,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/gates/basis.mjs": {
+      "lines": 96.72,
+      "branches": 89.02,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/gates/brief.mjs": {
+      "lines": 94.79,
+      "branches": 86.84,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/gates/final.mjs": {
+      "lines": 94.22,
+      "branches": 86.67,
+      "functions": 94.12
+    },
+    "packages/bizsim-pack/src/lib/gates/frame.mjs": {
+      "lines": 96.05,
+      "branches": 84.62,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/gates/panel.mjs": {
+      "lines": 95.35,
+      "branches": 86.84,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/gates/pev.mjs": {
+      "lines": 100,
+      "branches": 95.71,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/gates/plan.mjs": {
+      "lines": 97.87,
+      "branches": 80.43,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/gates/record.mjs": {
+      "lines": 97.01,
+      "branches": 78.57,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/gates/review.mjs": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/gates/scenario.mjs": {
+      "lines": 97.29,
+      "branches": 75,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/gates/sources.mjs": {
+      "lines": 99.07,
+      "branches": 81.51,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/gates/structure.mjs": {
+      "lines": 100,
+      "branches": 96.43,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/gates/trace.mjs": {
+      "lines": 100,
+      "branches": 90,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/init.mjs": {
+      "lines": 100,
+      "branches": 92.59,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/ledger.mjs": {
+      "lines": 97.99,
+      "branches": 86.59,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/manual.mjs": {
+      "lines": 95.08,
+      "branches": 85.71,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/md.mjs": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/navigation.mjs": {
+      "lines": 97.5,
+      "branches": 94.7,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/pack-id.mjs": {
+      "lines": 99.16,
+      "branches": 77.78,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/pack.mjs": {
+      "lines": 98.62,
+      "branches": 75.53,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/paths.mjs": {
+      "lines": 97.89,
+      "branches": 92.31,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/present-receipt.mjs": {
+      "lines": 98.18,
+      "branches": 88.71,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/publish.mjs": {
+      "lines": 98.45,
+      "branches": 90.57,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/read.mjs": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/research.mjs": {
+      "lines": 98.59,
+      "branches": 80.3,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/session-log.mjs": {
+      "lines": 98.42,
+      "branches": 85.22,
+      "functions": 96.55
+    },
+    "packages/bizsim-pack/src/lib/setup-record.mjs": {
+      "lines": 97.16,
+      "branches": 88.76,
+      "functions": 94.44
+    },
+    "packages/bizsim-pack/src/lib/state.mjs": {
+      "lines": 97.55,
+      "branches": 88.42,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/trace.mjs": {
+      "lines": 97.69,
+      "branches": 76.53,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/value.mjs": {
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    "packages/bizsim-pack/src/lib/workspace.mjs": {
+      "lines": 98.56,
+      "branches": 96.61,
+      "functions": 100
+    }
+  }
+}

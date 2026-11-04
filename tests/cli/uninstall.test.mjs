@@ -122,3 +122,19 @@ test('uninstall refuses the global home without --allow-global', () => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /global DSH home/);
 });
+
+test('uninstall without --json prints the human report', () => {
+  const { home } = temp();
+  const result = bsim(['uninstall', '--home', home, '--profile', 'bizsim']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /profile patch: untouched/);
+});
+
+test('uninstall refuses a home that is a file', () => {
+  const { root } = temp();
+  const file = path.join(root, 'home-file');
+  fs.writeFileSync(file, 'x');
+  const result = bsim(['uninstall', '--home', file, '--profile', 'bizsim']);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /not a directory/);
+});

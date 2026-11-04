@@ -211,3 +211,10 @@ test('doctor reports an installed pack version that differs from the current pac
   const code = await doctor.run({ flags: { home, profile: 'bizsim', 'no-port': true, json: true } });
   assert.ok(code === 0 || code === 1);
 });
+
+test('trace --events reports an unlinked session', () => {
+  const runDir = freshRun();
+  const result = bsim(['trace', runDir, '--events']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /no session linked/);
+});
