@@ -33,7 +33,7 @@ function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 
-function validateSetupRecord(home, value, file) {
+function validateSetupRecord(value, file) {
   const invalid = (detail) => new Error(`invalid setup.json at ${file}: ${detail}`);
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid('expected an object');
   for (const key of ['home', 'profile', 'installSpec']) {
@@ -87,7 +87,7 @@ export function readSetupRegistry(home) {
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid('expected an object');
   if (value.schema === 1) {
-    const record = validateSetupRecord(home, value, file);
+    const record = validateSetupRecord(value, file);
     return { schema: 1, file, record };
   }
   if (value.schema !== 2) throw invalid(`unsupported schema ${JSON.stringify(value.schema)}`);
@@ -100,7 +100,7 @@ export function readSetupRegistry(home) {
       throw invalid(`invalid profile key ${JSON.stringify(name)}`);
     }
     if (record && (record.profile === undefined || record.profile === name)) {
-      profiles[name] = { ...validateSetupRecord(home, { ...record, profile: name }, file), profile: name };
+      profiles[name] = { ...validateSetupRecord({ ...record, profile: name }, file), profile: name };
     } else {
       throw invalid(`profile ${name} record does not name that profile`);
     }

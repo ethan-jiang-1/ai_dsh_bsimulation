@@ -1,5 +1,3 @@
-import path from 'node:path';
-import fs from 'node:fs';
 import { attachSession } from '../lib/trace.mjs';
 import { resolveRunForSession } from './workspace.mjs';
 
@@ -8,36 +6,10 @@ export function sessionIdOf(session) {
   return session?.header?.id ?? session?.id ?? null;
 }
 
-function effectiveCwd(ctx, session) {
-  // DSH owns the live directory in the workingDirectory service; the header is
-  // only the immutable original project. Fall back to the header for headless
-  // or test contexts where the optional service is not mounted.
-  try {
-    const service = typeof ctx?.get === 'function' ? ctx.get('workingDirectory') : null;
-    if (service && typeof service.get === 'function') {
-      const directory = service.get(session);
-      if (typeof directory === 'string' && directory.trim() !== '') return directory;
-    }
-  } catch {
-    /* a broken optional service must not break the session event */
-  }
-  return typeof session?.header?.cwd === 'string' ? session.header.cwd : null;
-}
-
 function workingDirectoryOf(ctx) {
   try {
     const service = typeof ctx?.get === 'function' ? ctx.get('workingDirectory') : null;
     return service && typeof service.get === 'function' ? service : null;
-  } catch {
-    return null;
-  }
-}
-
-function caseDirForWorkspace(cwd) {
-  if (typeof cwd !== 'string' || cwd.trim() === '') return null;
-  const dir = path.resolve(cwd);
-  try {
-    return fs.existsSync(path.join(dir, 'state.json')) ? dir : null;
   } catch {
     return null;
   }

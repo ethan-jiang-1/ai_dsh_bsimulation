@@ -23,7 +23,7 @@ import { assertWorkspace } from '../workspace.mjs';
 
 export const init = {
   usage: 'bsim init --workspace <dir> [--slug <s>] --bp <path> --type <quick_review|stress_test|decision_review> [--question <text>]',
-  run({ positional, flags }) {
+  run({ flags }) {
     allowFlags(flags, ['workspace', 'slug', 'bp', 'type', 'question']);
     if (flags.workspace === undefined || String(flags.workspace).trim() === '') {
       throw new Error('missing --workspace <project dir>');

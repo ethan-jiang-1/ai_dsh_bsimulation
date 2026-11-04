@@ -32,13 +32,6 @@ function indentation(line) {
   return line.match(/^\s*/)[0].length;
 }
 
-function topLevelEntryLines(patch) {
-  return String(patch ?? '')
-    .split('\n')
-    .map((line, index) => ({ line, index, indent: indentation(line) }))
-    .filter(({ line, indent }) => indent === 0 && /^-\s+/.test(line));
-}
-
 function entryId(line) {
   const match = /^-\s+id\s*:\s*(.*)$/.exec(line.trim());
   return match ? stripScalar(match[1]) : null;

@@ -166,7 +166,7 @@ export function pendingHitl(runDir, state) {
   return null;
 }
 
-function refusal(runDir, state) {
+function refusal(runDir) {
   const block = pendingBlockRequest(runDir);
   if (block) return ['block requested: a human must record block_disposition'];
   const route = latestDecision(runDir, 'review_route');
@@ -221,7 +221,7 @@ export function buildProjection(runDir) {
     process: {
       level: processLevel(state.run_type),
       steps: processEvidence(runDir, state),
-      refusals: refusal(runDir, state),
+      refusals: refusal(runDir),
       gates: phaseGates(state.run_type, state.phase),
       conditions: brief?.instrument?.validation?.conditions ?? [],
     },

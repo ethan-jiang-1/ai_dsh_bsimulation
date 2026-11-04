@@ -42,12 +42,6 @@ export function resolveSessionLog(dir) {
   return null;
 }
 
-/** Find the canonical log for one session id under DSH_HOME/sessions. */
-function findSessionLog(sessionId, root = sessionsRoot()) {
-  const dir = findSessionDir(sessionId, root);
-  return dir ? resolveSessionLog(dir) : null;
-}
-
 /**
  * Describe where a session log would be found. Never throws when DSH_HOME is
  * unset: the caller needs to report the path it searched, not a stack trace.
