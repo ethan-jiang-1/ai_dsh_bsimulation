@@ -89,6 +89,7 @@ case runs; keep them for provenance and do not read them as runtime contract.
 - `2026-11-04-fast-local-gates` — D106 tiered local gates, pack-gate skip, and install-report reuse.
 - `2026-11-04-local-gates-simplify` — D107 one fast commit gate; D106 classifier/reuse removed.
 - `2026-11-04-coverage-baseline-slim` — D108 path-list baseline; per-file advisory removed.
+- `2026-11-04-install-proof-once` — D109 install gate proof; duplicate install test removed.
 
 ## Load-bearing history — do not move
 

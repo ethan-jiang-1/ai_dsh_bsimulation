@@ -42,8 +42,7 @@ export {
   releaseViolations,
 };
 
-export function runAllGates(root = repoRoot(), gateList = null, { skip = [] } = {}) {
-  const all = gateList ?? [
+export const GATE_LIST = [
     ['root', checkRoot],
     ['terms', checkTerms],
     ['vendor', checkVendor],
@@ -61,7 +60,10 @@ export function runAllGates(root = repoRoot(), gateList = null, { skip = [] } = 
     ['docs-links', checkDocsLinks],
     ['release', checkRelease],
     ['openspec', checkOpenSpec],
-  ];
+];
+
+export function runAllGates(root = repoRoot(), gateList = null, { skip = [] } = {}) {
+  const all = gateList ?? GATE_LIST;
   const skipped = skip.filter((name) => all.some(([gate]) => gate === name));
   const gates = all.filter(([name]) => !skip.includes(name));
   const results = gates.map(([name, fn]) => {

@@ -3,8 +3,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GATE_LIST } from '../../checks/gates/index.mjs';
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const GATE_NAMES = new Set(GATE_LIST.map(([name]) => name));
+
+function gateName(proof) {
+  const match = String(proof).match(/^gate:\s*`?([a-z0-9-]+)`?$/);
+  return match ? match[1] : null;
+}
 
 function read(rel) {
   return fs.readFileSync(path.join(root, rel), 'utf8');
@@ -42,7 +49,7 @@ test('every requirement has exactly one proof row', () => {
   assert.deepEqual(extra, [], 'proof rows without a requirement');
 });
 
-test('every proof names an existing test or a human review reason', () => {
+test('every proof names an existing test, a registered gate, or a human review reason', () => {
   assert.ok(traceRows().length > 0, 'the trace table is empty');
   for (const [capability, requirement, proof] of traceRows()) {
     const label = `${capability} :: ${requirement}`;
@@ -50,8 +57,13 @@ test('every proof names an existing test or a human review reason', () => {
       assert.ok(proof.slice('human:'.length).trim().length >= 20, `${label} needs a real human-review reason`);
       continue;
     }
+    const gate = gateName(proof);
+    if (gate) {
+      assert.ok(GATE_NAMES.has(gate), `${label} names an unregistered gate: ${gate}`);
+      continue;
+    }
     const match = proof.match(/^`([^`]+)`\s*::\s*(.+)$/);
-    assert.ok(match, `${label} proof must be \`path\` :: test name, or human: reason`);
+    assert.ok(match, `${label} proof must be \`path\` :: test name, gate: <name>, or human: reason`);
     const [, file, testName] = match;
     assert.ok(fs.existsSync(path.join(root, file)), `${label} names a missing file: ${file}`);
     assert.ok(read(file).includes(testName), `${label} names a test that ${file} does not contain: ${testName}`);
@@ -67,4 +79,11 @@ test('the run-protocol map names every requirement exactly once', () => {
   const duplicated = names.filter((name) => map.split(`\`${name}\``).length - 1 !== 1);
   assert.deepEqual(missing, [], `run-protocol map is missing: ${missing.join('; ')}`);
   assert.deepEqual(duplicated, [], `run-protocol map repeats: ${duplicated.join('; ')}`);
+});
+
+
+test('gate proofs use a registered gate name', () => {
+  assert.equal(gateName('gate: pack-install'), 'pack-install');
+  assert.equal(gateName('`pack-install`'), null);
+  assert.equal(GATE_NAMES.has(gateName('gate: not-a-gate')), false);
 });

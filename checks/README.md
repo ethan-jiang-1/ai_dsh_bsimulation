@@ -45,8 +45,7 @@ and the latest ten successes. A fast verify records
 
 Local gates are tiered: the pre-commit hook runs `verify:fast`; pre-push runs
 `verify` + `test`; CI runs `verify` + `test:coverage`. The real tarball install
-has one owner, `pack-install` in `pnpm verify`; the install test runs it
-directly when `pnpm test` runs.
+has one owner, `pack-install` in `pnpm verify`; the test suite does not re-run it.
 
 The OpenSpec CLI is a pinned devDependency: `pnpm install` provides
 `node_modules/.bin/openspec`, and the gate prefers it over a global install.
