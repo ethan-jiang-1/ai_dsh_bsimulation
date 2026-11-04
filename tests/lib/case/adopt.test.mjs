@@ -1,15 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
+import { tempDir } from '../../helpers/paths.mjs';
 
 const LIB = new URL('../../../packages/bizsim-pack/src/lib/case-adopt.mjs', import.meta.url);
 
 function tmp() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-case-adopt-'));
-  test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  return dir;
+  return tempDir('bsim-case-adopt-');
 }
 
 function fixture() {

@@ -4,11 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { isRunDir, runsIn, resolveRunForSession, runInsideWorkspace } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
+import { tempDir } from '../../helpers/paths.mjs';
 
 function tmp() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-hostws-'));
-  test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  return dir;
+  return tempDir('bsim-hostws-');
 }
 function run(ws, name) {
   const dir = path.join(ws, 'runs', name);

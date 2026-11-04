@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import test from 'node:test';
 
 /** Repository root, independent of the process cwd. */
 export const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -17,6 +18,13 @@ export function at(...parts) {
  */
 export function tempRoot(prefix = 'bsim-test-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+/** A temp root registered for cleanup after the suite. */
+export function tempDir(prefix = 'bsim-test-') {
+  const dir = tempRoot(prefix);
+  test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
 }
 
 /**

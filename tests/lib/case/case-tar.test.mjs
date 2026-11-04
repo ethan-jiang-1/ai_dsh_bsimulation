@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { readTar, safeArchivePath, writeTar } from '../../../packages/bizsim-pack/src/lib/case-tar.mjs';
+import { tempDir } from '../../helpers/paths.mjs';
 
 function tmp() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-tar-'));
+  return tempDir('bsim-tar-');
 }
 
 test('a USTAR archive round-trips files and a long path', () => {

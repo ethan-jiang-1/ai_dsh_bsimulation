@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { tempDir } from '../helpers/paths.mjs';
 
 const CLI = path.join('packages', 'bizsim-pack', 'scripts', 'bsim', 'cli.mjs');
 function bsim(args, env = {}, cwd = undefined) {
@@ -12,9 +12,7 @@ function bsim(args, env = {}, cwd = undefined) {
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 function tmp() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-start-'));
-  test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  return dir;
+  return tempDir('bsim-start-');
 }
 function workspaceWithRun() {
   const base = tmp();

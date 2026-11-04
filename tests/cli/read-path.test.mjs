@@ -1,15 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { resolveWorkspace } from '../../packages/bizsim-pack/scripts/bsim/commands/runs.mjs';
 import { bsim } from '../helpers/run.mjs';
+import { tempDir } from '../helpers/paths.mjs';
 
 function tmp() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-read-'));
-  test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  return dir;
+  return tempDir('bsim-read-');
 }
 
 function withEnv(vars, fn) {

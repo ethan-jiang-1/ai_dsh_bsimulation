@@ -1,16 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { tempDir } from '../helpers/paths.mjs';
 
 const CLI = path.join('packages', 'bizsim-pack', 'scripts', 'bsim', 'cli.mjs');
 
 function tmp() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-case-create-'));
-  test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  return dir;
+  return tempDir('bsim-case-create-');
 }
 
 function bsim(args, env = {}) {

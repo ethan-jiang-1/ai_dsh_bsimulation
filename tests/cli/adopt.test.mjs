@@ -1,12 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
-import { BP } from '../helpers/paths.mjs';
+import { BP, tempDir } from '../helpers/paths.mjs';
 
 const CLI = path.join('packages', 'bizsim-pack', 'scripts', 'bsim', 'cli.mjs');
 function bsim(args, env = {}) {
@@ -14,9 +13,7 @@ function bsim(args, env = {}) {
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 function tmp() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-adopt-'));
-  test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  return dir;
+  return tempDir('bsim-adopt-');
 }
 function hashTree(dir) {
   const hash = crypto.createHash('sha256');

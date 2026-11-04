@@ -4,11 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { qualifiesAsRunSet, qualifiesAsWorkspace, resolveTarget, assertWorkspace, workspaceOfInput } from '../../packages/bizsim-pack/scripts/bsim/workspace.mjs';
+import { tempDir } from '../helpers/paths.mjs';
 
 function tmp() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-ws-'));
-  test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  return dir;
+  return tempDir('bsim-ws-');
 }
 
 function makeRunSet(dir, names = ['case-a']) {
