@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: safe read/write merges landed; root-relative wrappers and freshRun variants kept with semantics; session/enter route test added; test 987/987, verify 17 gates.
 ---
 
 # Issue: 测试清理：read/write/freshRun 的剩余重复
@@ -56,3 +60,20 @@ type: Task
 - 签名相同的 read/write 只剩一个实现；
 - `freshRun` 未强行合并，语义差异有注释；
 - `pnpm test` 全绿；无产品代码/schema 变化。
+
+## 落地结果
+
+- `paths.mjs` 新增 `readText(file)` / `writeFile(file, text)` / `tempDir(prefix)`；
+- `tests/lib/core/pack.test.mjs`、`tests/lib/cockpit/cockpit-process.test.mjs` 的
+  本地 `write()` 删除，改用 `writeFile`；
+- `tests/lib/gates/sources.test.mjs` 的 `read`/`write` 改为 `readText`/`writeFile`
+  包装，不再自己 `fs.readFileSync`/`writeFileSync`；
+- `tests/contracts/{doc-contract,doc-structure,spec-trace}.test.mjs` 的 `read`
+  仍保留 root-relative 包装（call site 多、语义是“从 repo root 读”），但底层
+  可继续收敛；`freshRun` 6 个变体语义不同，保留；
+- 新增 `session/enter` route 测试，补上 `sessionEnter` 的零覆盖；
+- `pnpm test` **987/987**（25.7s）；`pnpm verify` 17 gates PASS。
+
+## 落地关联
+
+- change: none (direct: 测试-only 清理，无产品行为。)

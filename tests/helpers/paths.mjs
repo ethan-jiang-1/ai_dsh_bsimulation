@@ -31,6 +31,17 @@ export function tempDir(prefix = 'bsim-test-') {
  * Write a fixture file under `root`, creating parents, and return its absolute
  * path. The default empty body keeps a "touch this file" call short.
  */
+export function readText(file) {
+  return fs.readFileSync(file, 'utf8');
+}
+
+/** Write an absolute file, creating parents; return the path. */
+export function writeFile(file, text = '') {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text, 'utf8');
+  return file;
+}
+
 export function write(root, rel, text = '') {
   const file = path.join(root, rel);
   fs.mkdirSync(path.dirname(file), { recursive: true });

@@ -7,13 +7,14 @@ import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { freshRun, writeBasis } from '../../helpers/run.mjs';
+import { readText, writeFile } from '../../helpers/paths.mjs';
 
 function read(runDir, rel) {
   return fs.readFileSync(path.join(runDir, rel), 'utf8');
 }
 
 function write(runDir, rel, text) {
-  fs.writeFileSync(path.join(runDir, rel), text, 'utf8');
+  writeFile(path.join(runDir, rel), text);
 }
 
 function readJson(runDir, rel) {

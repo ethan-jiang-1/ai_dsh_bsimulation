@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.mjs';
 import { bsim, freshRun } from '../../helpers/run.mjs';
+import { writeFile } from '../../helpers/paths.mjs';
 
 const BRIEF = {
   schema: 'decision-brief/1',
@@ -50,10 +51,6 @@ const BRIEF = {
   provenance: { source_basis_digest: 'abc123' },
 };
 
-function write(file, content) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, content, 'utf8');
-}
 
 function hashes(dir) {
   const out = {};
@@ -76,23 +73,23 @@ function packRun({ schema = 10, brief = true } = {}) {
   state.status = 'accepted_working_view';
   state.run_schema_version = schema;
   fs.writeFileSync(stateFile, JSON.stringify(state, null, 2));
-  write(path.join(runDir, 'RUN.md'), '# RUN\n\n## Decision question\n\n是否采纳 T0 + 150 人？\n');
-  if (brief) write(path.join(runDir, 'assessment/DECISION.json'), JSON.stringify(BRIEF, null, 2));
-  write(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n\n结论：有条件进入。\n');
-  write(path.join(runDir, 'basis/basis.json'), JSON.stringify({
+  writeFile(path.join(runDir, 'RUN.md'), '# RUN\n\n## Decision question\n\n是否采纳 T0 + 150 人？\n');
+  if (brief) writeFile(path.join(runDir, 'assessment/DECISION.json'), JSON.stringify(BRIEF, null, 2));
+  writeFile(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n\n结论：有条件进入。\n');
+  writeFile(path.join(runDir, 'basis/basis.json'), JSON.stringify({
     items: [
       { basis_id: 'B-001', status: 'usable' },
       { basis_id: 'B-002', status: 'missing' },
     ],
   }));
-  write(path.join(runDir, 'scenarios/SCENARIOS.md'), '# Scenarios\n\n| scenario | output |\n|---|---|\n| base | 30.55 |\n');
-  write(path.join(runDir, 'panel/verdicts/finance.json'), JSON.stringify({
+  writeFile(path.join(runDir, 'scenarios/SCENARIOS.md'), '# Scenarios\n\n| scenario | output |\n|---|---|\n| base | 30.55 |\n');
+  writeFile(path.join(runDir, 'panel/verdicts/finance.json'), JSON.stringify({
     lens: 'finance',
     verdict: 'conditional',
     confidence: 4,
     dissent_note: '现金时序有异议',
   }));
-  write(path.join(runDir, 'pev/a/iter-1/VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: pass\n');
+  writeFile(path.join(runDir, 'pev/a/iter-1/VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: pass\n');
   return runDir;
 }
 

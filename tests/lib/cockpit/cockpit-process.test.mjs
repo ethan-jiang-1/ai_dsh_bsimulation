@@ -8,11 +8,8 @@ import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/proje
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { freshRun } from '../../helpers/run.mjs';
+import { writeFile } from '../../helpers/paths.mjs';
 
-function write(file, text) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text, 'utf8');
-}
 
 function hashes(dir) {
   const out = {};
@@ -35,7 +32,7 @@ function processRun({ phase = 'closed', runType = 'decision_review', checkRows =
   state.status = 'accepted_working_view';
   fs.writeFileSync(stateFile, JSON.stringify(state, null, 2));
 
-  write(path.join(runDir, 'decisions/DECISIONS.md'), [
+  writeFile(path.join(runDir, 'decisions/DECISIONS.md'), [
     '# Decisions (append-only)',
     '',
     '| decision_id | type | node | option | candidate_id | owner | status | note |',
@@ -57,14 +54,14 @@ function processRun({ phase = 'closed', runType = 'decision_review', checkRows =
   for (let index = rows.length; index < checkRows + 2; index += 1) {
     rows.push(`| 2026-10-25T00:${String(index % 60).padStart(2, '0')}:00.000Z | advance:closed | PASS | step ${index} |`);
   }
-  write(path.join(runDir, 'logs/checks.md'), rows.join('\n'));
+  writeFile(path.join(runDir, 'logs/checks.md'), rows.join('\n'));
 
   for (const [lens, verdict, confidence, dissent] of [
     ['finance', 'conditional', 4, 'Cash timing is the dissent.'],
     ['operations_delivery', 'conditional', 3, 'Pilot sequencing is disputed.'],
     ['outsider_board', 'conditional', 4, ''],
   ]) {
-    write(path.join(runDir, 'panel/verdicts', `${lens}.json`), JSON.stringify({
+    writeFile(path.join(runDir, 'panel/verdicts', `${lens}.json`), JSON.stringify({
       lens,
       verdict,
       confidence,
@@ -73,7 +70,7 @@ function processRun({ phase = 'closed', runType = 'decision_review', checkRows =
     }));
   }
 
-  write(path.join(runDir, 'pev/a/iter-1/VALIDATE.md'), [
+  writeFile(path.join(runDir, 'pev/a/iter-1/VALIDATE.md'), [
     '# PEV VALIDATE',
     '',
     'validation_verdict: pass',
@@ -87,9 +84,9 @@ function processRun({ phase = 'closed', runType = 'decision_review', checkRows =
     '',
   ].join('\n'));
 
-  write(path.join(runDir, 'frame/GOAL.md'), '# GOAL\n');
-  write(path.join(runDir, 'basis/BASIS.md'), '# Basis\n');
-  write(path.join(runDir, 'basis/basis.json'), JSON.stringify({
+  writeFile(path.join(runDir, 'frame/GOAL.md'), '# GOAL\n');
+  writeFile(path.join(runDir, 'basis/BASIS.md'), '# Basis\n');
+  writeFile(path.join(runDir, 'basis/basis.json'), JSON.stringify({
     items: [
       { basis_id: 'B-001', status: 'usable' },
       { basis_id: 'B-002', status: 'usable' },
@@ -97,9 +94,9 @@ function processRun({ phase = 'closed', runType = 'decision_review', checkRows =
       { basis_id: 'B-004', status: 'missing' },
     ],
   }));
-  write(path.join(runDir, 'scenarios/SCENARIOS.md'), '# Scenarios\n');
-  write(path.join(runDir, 'assessment/ASSESSMENT.md'), '# Assessment\n');
-  write(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n');
+  writeFile(path.join(runDir, 'scenarios/SCENARIOS.md'), '# Scenarios\n');
+  writeFile(path.join(runDir, 'assessment/ASSESSMENT.md'), '# Assessment\n');
+  writeFile(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n');
   return runDir;
 }
 
@@ -179,7 +176,7 @@ test('the document is bounded and says when it truncated', () => {
 
 test('a broken verdict becomes an error row, not a throw', () => {
   const runDir = processRun();
-  write(path.join(runDir, 'panel/verdicts/broken.json'), '{not json');
+  writeFile(path.join(runDir, 'panel/verdicts/broken.json'), '{not json');
   const data = buildProcessDetail(runDir, stateOf(runDir));
   assert.ok(data.errors.some((error) => /panel\/verdicts\/broken\.json/.test(error)));
   assert.equal(data.verdicts.length, 3);
@@ -242,9 +239,9 @@ test('the process document reports unreadable and oversized evidence instead of 
 
 test('the process document reports empty checks and bounds the verdict list', () => {
   const runDir = freshRun();
-  write(path.join(runDir, 'logs/checks.md'), '| when | gate | result |\n|---|---|---|');
+  writeFile(path.join(runDir, 'logs/checks.md'), '| when | gate | result |\n|---|---|---|');
   for (let index = 0; index < 13; index += 1) {
-    write(path.join(runDir, 'panel/verdicts', `lens-${index}.json`), index === 0 ? '{bad' : JSON.stringify({
+    writeFile(path.join(runDir, 'panel/verdicts', `lens-${index}.json`), index === 0 ? '{bad' : JSON.stringify({
       verdict: 'conditional',
       confidence: 0.5,
       top_risks: [],
@@ -273,7 +270,7 @@ test('the process document marks truncated PEV lanes and ignores an oversized VA
 
 test('the process document aggregates repeated gate attempts and failures', () => {
   const runDir = freshRun();
-  write(path.join(runDir, 'logs/checks.md'), [
+  writeFile(path.join(runDir, 'logs/checks.md'), [
     '| at | gate | result |',
     '|---|---|---|',
     '| 2026-10-28T00:00:00Z | check:basis | PASS |',
@@ -342,7 +339,7 @@ test('an unresolved gate blocks the current stage', () => {
 
 test('a failed validation names the reviewed stage exception', () => {
   const runDir = processRun();
-  write(path.join(runDir, 'pev/a/iter-1/VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: fail\n');
+  writeFile(path.join(runDir, 'pev/a/iter-1/VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: fail\n');
   const data = buildProcessDetail(runDir, stateOf(runDir));
   const reviewed = data.phases.find((phase) => phase.id === 'reviewed');
   assert.equal(reviewed.exception.key, 'validation');

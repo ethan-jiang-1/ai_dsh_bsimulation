@@ -8,7 +8,7 @@ import { buildProjection, isRunDir } from '../../../packages/bizsim-pack/src/coc
 import { basisCounts } from '../../../packages/bizsim-pack/src/cockpit/basis-counts.mjs';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
-import { advanceViaCli, freshRun, initViaCli, writeFinal } from '../../helpers/run.mjs';
+import { advanceViaCli, freshRun, initViaCli, workspaceOf, writeFinal } from '../../helpers/run.mjs';
 
 function reviewedRun() {
   const runDir = initViaCli('quick_review', { seed: true });
@@ -333,4 +333,39 @@ test('basisCounts rejects a non-array and counts every status bucket', () => {
     { status: 'conflicting' },
     null,
   ]), { total: 5, usable: 1, conditional: 1, missing: 1, conflicting: 1 });
+});
+
+
+test('session/enter binds a live session to a run inside its workspace', async () => {
+  const runDir = freshRun();
+  const workspace = workspaceOf(runDir);
+  const routes = new Map();
+  let bound = null;
+  const agent = { session: { header: { cwd: workspace } } };
+  const ctx = {
+    webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } },
+    get: (name) => {
+      if (name === 'agents') return { get: (id) => (id === 's1' ? agent : null) };
+      if (name === 'workingDirectory') return { set: async (target, run) => { bound = { target, run }; return run; } };
+      return null;
+    },
+  };
+  registerCockpitRoutes(ctx);
+  const out = { status: 0, body: '' };
+  const res = { writeHead: (status) => { out.status = status; }, end: (body) => { out.body = body; } };
+  await routes.get('/bizsim/session/enter')({
+    method: 'POST',
+    async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify({ sessionId: 's1', run: runDir })); },
+  }, res);
+  assert.equal(out.status, 200);
+  assert.equal(JSON.parse(out.body).run, runDir);
+  assert.equal(bound.target, agent);
+  assert.equal(bound.run, runDir);
+
+  const refused = { status: 0, body: '' };
+  await routes.get('/bizsim/session/enter')({ method: 'GET' }, {
+    writeHead: (status) => { refused.status = status; },
+    end: (body) => { refused.body = body; },
+  });
+  assert.equal(refused.status, 405);
 });

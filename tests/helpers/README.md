@@ -6,7 +6,7 @@ read independently.
 
 | Module | Owns |
 |---|---|
-| `paths.mjs` | `ROOT`, `BP`, `at()`; **`tempRoot(prefix)`** and **`write(root, rel, text)`** — the one place a suite gets a throwaway directory or writes a fixture file |
+| `paths.mjs` | `ROOT`, `BP`, `at()`; **`tempRoot(prefix)`**, **`tempDir(prefix)`**, **`readText(file)`**, **`writeFile(file, text)`**, and **`write(root, rel, text)`** — the one place a suite gets a throwaway directory or reads/writes a fixture file |
 | `bundle/env.mjs` | `ROOT`, `BP`, CLI path, temp workspace + `runs/case-*` run, `workspaceOf`, `bsim`, `withHome` |
 | `bundle/basis.mjs` | Basis markdown/json/sources, default B row |
 | `bundle/assessment.mjs` | ASSESSMENT and D register, scenarios |
@@ -24,7 +24,7 @@ Dependency direction: `env`, `basis`, `assessment`, `panel`, `candidate`,
 - The suite map: [tests/README](../README.md)
 - The requirement map: [spec-trace](../../docs/spec-trace.md)
 
-Use `tempRoot()` and `write()` from `paths.mjs`; do not define a local copy. A
+Use `tempDir()`, `readText()`, and `writeFile()` from `paths.mjs`; do not define a local copy. A
 suite that needs a *miniature repository* should name its builder for what it
 builds (`fixtureRepo()`, as `tests/checks/backlog-new.test.mjs` does), not
 `tempRoot()`, so the shared helper and the local one cannot be confused.
