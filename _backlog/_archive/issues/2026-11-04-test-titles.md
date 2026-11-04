@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: titles only; both layers kept; targeted tests green.
 ---
 
 # Issue: 区分 CLI/installer 两层同名测试
@@ -51,3 +55,7 @@ type: Task
 
 - 4 个标题带 `CLI`/`installer` 前缀；
 - 目标测试绿；无产品变化。
+
+## 落地关联
+
+- change: none (direct: 纯测试标题。)
