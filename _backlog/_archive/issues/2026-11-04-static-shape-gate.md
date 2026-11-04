@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: the gate caught the 11 real shape sites before the fixes; fixtures prove TS2339/TS2353 and a missing compiler is a gate error; typecheck 0, verify 16 gates PASS, test 956/956. No behavior change, no new dependency.
 ---
 
 # Issue: 静态形状门：宽松 checkJs 接入 verify
@@ -66,4 +70,4 @@ type: Task
 
 ## 落地关联
 
-- change: `2026-11-04-static-shape-gate` (proposed)
+- change: `2026-11-04-static-shape-gate` (archived 2026-11-04)
