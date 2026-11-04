@@ -2,13 +2,11 @@
 
 ## ADDED Requirements
 
-### Requirement: A rejected case write leaves the workspace unchanged
+### Requirement: A rejected init leaves the workspace unchanged
 
 `bsim init` SHALL validate its workspace, slug, BP, and run type before it
 creates any run-set file (the `runs/` directory, `.gitignore`, or the run-set
 marker), and a rejected invocation SHALL leave the workspace unchanged.
-`bsim adopt` SHALL copy a case through a staging directory, verify the copy, and
-SHALL leave no `case-*` directory when the copy or verification fails.
 
 #### Scenario: Invalid input leaves a fresh workspace untouched
 
@@ -23,14 +21,20 @@ SHALL leave no `case-*` directory when the copy or verification fails.
 - **THEN** it exits non-zero and the marker, `.gitignore`, and existing cases
   are byte-identical
 
-#### Scenario: A failed adopt leaves no partial case
-
-- **WHEN** `bsim adopt` fails while copying or verifying the source
-- **THEN** no `case-*` directory is created under `<workspace>/runs/`, no
-  staging directory remains, and the source is unchanged
-
 #### Scenario: Concurrent init of one slug has one winner
 
 - **WHEN** two `bsim init` processes create the same slug concurrently
 - **THEN** exactly one case exists, the loser leaves no residue, and the
   winner's `state.json` is readable
+
+### Requirement: A failed adopt leaves no partial case
+
+`bsim adopt` SHALL copy a case through a staging directory and verify the copy
+before the target becomes visible, and SHALL leave no `case-*` directory when
+the copy or verification fails.
+
+#### Scenario: A failed adopt leaves no partial case
+
+- **WHEN** `bsim adopt` fails while copying or verifying the source
+- **THEN** no `case-*` directory is created under `<workspace>/runs/`, no
+  staging directory remains, and the source is unchanged

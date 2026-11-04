@@ -11,13 +11,15 @@ import { describeManualDrift } from '../../../src/lib/manual.mjs';
 import { publishRun } from '../../../src/lib/publish.mjs';
 import { PHASES, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.mjs';
 import { phaseGates, runGates } from '../../../src/lib/check.mjs';
-import { RUN_SET_MARKER, packRoot } from '../../../src/lib/paths.mjs';
+import { packRoot } from '../../../src/lib/paths.mjs';
+import {
+  assertCaseSlug,
+  assertRunType,
+  defaultCaseSlug,
+  ensureRunsDir,
+  writeRunSetMarker,
+} from '../../../src/lib/case-create.mjs';
 import { assertWorkspace } from '../workspace.mjs';
-
-function initSlug(now = new Date()) {
-  const pad = (value) => String(value).padStart(2, '0');
-  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
-}
 
 export const init = {
   usage: 'bsim init --workspace <dir> [--slug <s>] --bp <path> --type <quick_review|stress_test|decision_review> [--question <text>]',
@@ -35,26 +37,13 @@ export const init = {
     // a run set (or a marker) in the user's project.
     const bpPath = path.resolve(requireText(flags, 'bp'));
     if (!fs.existsSync(bpPath) || !fs.statSync(bpPath).isFile()) throw new Error(`BP not found: ${bpPath}`);
-    const runType = requireText(flags, 'type');
-    if (!['quick_review', 'stress_test', 'decision_review'].includes(runType)) {
-      throw new Error(`invalid run type: ${runType}; expected quick_review|stress_test|decision_review`);
-    }
+    const runType = assertRunType(requireText(flags, 'type'));
+    const slug = assertCaseSlug(optionalText(flags, 'slug', defaultCaseSlug()));
     const runs = path.join(workspace, 'runs');
-    fs.mkdirSync(runs, { recursive: true, mode: 0o700 });
-    const gitignore = path.join(runs, '.gitignore');
-    if (!fs.existsSync(gitignore)) fs.writeFileSync(gitignore, '*\n', { encoding: 'utf8', mode: 0o600 });
-    const marker = path.join(runs, RUN_SET_MARKER);
-    if (!fs.existsSync(marker)) {
-      // `packRoot()` already resolves the pack directory with `fileURLToPath`;
-      // deriving it again from `import.meta.url.pathname` percent-encodes a path
-      // with a space and breaks `bsim init` on a fresh run set.
-      const pack = JSON.parse(fs.readFileSync(path.join(packRoot(), 'package.json'), 'utf8'));
-      fs.writeFileSync(marker, `${JSON.stringify({ schema: 1, created_at: new Date().toISOString(), pack: { name: pack.name, version: pack.version } }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
-    }
-    const slug = optionalText(flags, 'slug', initSlug());
-    if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(slug)) throw new Error('slug must match [a-z0-9][a-z0-9-]{0,40}');
     const runDir = path.join(runs, `case-${slug}`);
     if (fs.existsSync(runDir)) throw new Error(`case-${slug} already exists in ${runs}; choose another --slug`);
+    ensureRunsDir(workspace);
+    writeRunSetMarker(runs);
     const state = initRun({
       runDir,
       bpPath,

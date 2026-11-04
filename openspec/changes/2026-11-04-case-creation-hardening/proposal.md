@@ -40,8 +40,8 @@ independent behaviors.
 
 ### Modified Capabilities
 
-- `deployment`: a rejected case write leaves the workspace unchanged; `adopt`
-  is staged and verified before it becomes visible.
+- `deployment`: a rejected init leaves the workspace unchanged; a failed adopt
+  leaves no partial case.
 
 ## Impact
 

@@ -3,16 +3,15 @@ import path from 'node:path';
 import { initRun } from '../lib/init.mjs';
 import { assertWorkspace } from '../lib/workspace.mjs';
 import { packRoot } from '../lib/paths.mjs';
+import {
+  assertCaseSlug,
+  assertRunType,
+  defaultCaseSlug,
+  ensureRunsDir,
+} from '../lib/case-create.mjs';
 
 /** A manager-supplied BP stays small enough to read and quote. */
 export const MAX_BP_BYTES = 1024 * 1024;
-const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,40}$/;
-const RUN_TYPES = ['quick_review', 'stress_test', 'decision_review'];
-
-function defaultSlug(now = new Date()) {
-  const pad = (value) => String(value).padStart(2, '0');
-  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
-}
 
 /** True when the marker's recorded creator process is still alive. */
 function markerOwnerAlive(markerPath) {
@@ -47,14 +46,9 @@ export function createCase({ question, slug, bpText, runType = 'decision_review'
   if (Buffer.byteLength(bpText, 'utf8') > MAX_BP_BYTES) {
     throw new Error(`BP is larger than ${MAX_BP_BYTES} bytes`);
   }
-  if (!RUN_TYPES.includes(runType)) {
-    throw new Error(`run type must be ${RUN_TYPES.join('|')}`);
-  }
-  const finalSlug = (slug === undefined || slug === null || String(slug).trim() === '') ? defaultSlug() : String(slug).trim();
-  if (!SLUG_PATTERN.test(finalSlug)) {
-    throw new Error('slug must match [a-z0-9][a-z0-9-]{0,40}');
-  }
-  let root;
+  assertRunType(runType);
+  const finalSlug = (slug === undefined || slug === null || String(slug).trim() === '') ? defaultCaseSlug() : String(slug).trim();
+  assertCaseSlug(finalSlug);
   if (typeof workspace !== 'string' || workspace.trim() === '') {
     throw new Error('workspace is required; pass the user project directory');
   }
@@ -63,11 +57,7 @@ export function createCase({ question, slug, bpText, runType = 'decision_review'
     packRoot: packRoot(),
     home: rawHome === '' ? undefined : path.resolve(rawHome),
   });
-  root = path.join(resolved, 'runs');
-  fs.mkdirSync(root, { recursive: true, mode: 0o700 });
-  const gitignore = path.join(root, '.gitignore');
-  if (!fs.existsSync(gitignore)) fs.writeFileSync(gitignore, '*\n', { encoding: 'utf8', mode: 0o600 });
-  fs.mkdirSync(root, { recursive: true });
+  const root = ensureRunsDir(resolved);
   const runDir = path.join(root, `case-${finalSlug}`);
 
   // Single-point claim: the marker file is created atomically (wx) BEFORE the
