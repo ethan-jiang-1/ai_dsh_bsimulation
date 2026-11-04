@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: 11 mechanical tmp replacements; test 983/983; no product behavior.
 ---
 
 # Issue: 测试清理：11 个 tmp() 收进 tempDir
@@ -51,3 +55,7 @@ type: Task
 - 11 个 `tmp()` 都调用 `tempDir`，无重复 mkdtemp/after 块；
 - `pnpm test` 全绿；
 - 无产品代码/schema 变化。
+
+## 落地关联
+
+- change: none (direct: 测试-only 去重，无产品行为。)
