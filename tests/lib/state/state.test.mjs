@@ -11,6 +11,7 @@ import {
   deriveCurrent,
   mutateState,
   newState,
+  readState,
   validateState,
 } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
@@ -29,9 +30,24 @@ test('new state starts at intake with revision 0', () => {
   const state = newState({ runId: 'r1', runType: 'stress_test', bpSha256: 'a'.repeat(64) });
   assert.equal(state.phase, 'intake');
   assert.equal(state.revision, 0);
+  assert.equal(state.iteration, 0);
   assert.equal(state.active_decision, null);
   assert.equal(state.session_id, null);
   assert.equal(state.basis_digest_version, 2);
+});
+
+test('validateState rejects an unknown phase', () => {
+  const state = newState({ runId: 'r1', runType: 'quick_review', bpSha256: 'b'.repeat(64) });
+  assert.throws(() => validateState({ ...state, phase: 'bogus' }), /invalid phase: bogus/);
+});
+
+test('mutateState increments revision by exactly one', () => {
+  const runDir = freshRun();
+  const before = readState(runDir);
+  mutateState(runDir, (state) => { state.iteration += 1; });
+  const after = readState(runDir);
+  assert.equal(after.revision, before.revision + 1);
+  assert.equal(after.iteration, before.iteration + 1);
 });
 
 test('validateState accepts digest versions 1 and 2 and rejects others', () => {

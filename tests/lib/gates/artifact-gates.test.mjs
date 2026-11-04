@@ -7,8 +7,10 @@ import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
+import { checkAuthorize } from '../../../packages/bizsim-pack/src/lib/gates/authorize.mjs';
 import { V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/final.mjs';
-import { writeFinal } from '../../helpers/run.mjs';
+import { writeBasis, writeFinal } from '../../helpers/run.mjs';
 import { BP } from '../../helpers/paths.mjs';
 
 const bp = BP;
@@ -385,4 +387,29 @@ test('panel gate requires the brief to name Basis and scenario inputs', () => {
   fs.writeFileSync(brief, base.replace('seats', 'B-001 seats').replace('two cases', 'base and upside'), 'utf8');
   const filled = runGate(runDir, 'panel');
   assert.equal(filled.ok, true, filled.errors.join('; '));
+});
+
+test('the authorize gate rejects a mismatched basis digest and accepts the matching one', () => {
+  const runDir = freshRun();
+  mutateState(runDir, (state) => { state.phase = 'basis'; });
+  writeBasis(runDir);
+  const digest = basisDigest(runDir);
+  appendDecision(runDir, {
+    type: 'basis_authorize',
+    option: 'approve',
+    owner: 'operator',
+    digest: 'b'.repeat(64),
+  });
+  const bad = checkAuthorize(runDir);
+  assert.equal(bad.ok, false);
+  assert.match(bad.errors.join('; '), /does not match the current basisDigest/);
+
+  appendDecision(runDir, {
+    type: 'basis_authorize',
+    option: 'approve',
+    owner: 'operator',
+    digest,
+  });
+  const good = checkAuthorize(runDir);
+  assert.equal(good.ok, true, good.errors.join('; '));
 });
