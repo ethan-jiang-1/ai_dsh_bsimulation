@@ -97,14 +97,6 @@ export function candidateDraftingAuthorized(runDir) {
     && decisionNoteValue(row.note, 'candidate_drafting') === 'authorized';
 }
 
-/** True when the run's decision ledger holds a row of the given decision type. */
-export function hasDecisionType(runDir, type) {
-  const file = path.join(runDir, 'decisions/DECISIONS.md');
-  if (!fs.existsSync(file)) return false;
-  const pattern = new RegExp(`^\\|\\s*DEC-\\d+\\s*\\|\\s*${type}\\s*\\|`, 'm');
-  return pattern.test(fs.readFileSync(file, 'utf8'));
-}
-
 /** True when a row of `type` was recorded at one of `phases` (the row's node). */
 export function hasDecisionTypeAt(runDir, type, phases) {
   const file = path.join(runDir, 'decisions/DECISIONS.md');

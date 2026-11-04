@@ -15,7 +15,7 @@ const SURFACES = [
   ['state', state, ['PHASES', 'RUN_SCHEMA_VERSION', 'RUN_TYPES', 'STATUSES', 'TRANSITIONS', 'deriveCurrent', 'isTransitionAllowed', 'mutateState', 'newState', 'nowIso', 'readState', 'sha256', 'validateState', 'withLock', 'writeCurrent', 'writeStateAtomic']],
   ['session-log', sessionLog, ['LOG_CANDIDATES', 'SUPPORTED_GENERATIONS', 'describeSessionLookup', 'findSessionDir', 'findSessionEvent', 'forEachSessionEvent', 'readEvents', 'readSessionHeader', 'readSessionText', 'resolveSessionLog', 'sessionTimeline', 'sessionsRoot', 'summarizeSessionLog', 'validSessionId']],
   ['init', init, ['initRun', 'writeRunMd', 'writeRunRecord']],
-  ['ledger', ledger, ['DECISION_TYPES', 'FEEDBACK_DISPOSITIONS', 'FEEDBACK_ROUTES', 'FEEDBACK_SOURCES', 'appendCheckLog', 'appendDecision', 'appendFeedback', 'appendJournal', 'decisionNoteValue', 'decisionRows', 'hasDecisionType', 'hasDecisionTypeAt', 'latestDecision', 'pendingBlockRequest']],
+  ['ledger', ledger, ['DECISION_TYPES', 'FEEDBACK_DISPOSITIONS', 'FEEDBACK_ROUTES', 'FEEDBACK_SOURCES', 'appendCheckLog', 'appendDecision', 'appendFeedback', 'appendJournal', 'decisionNoteValue', 'decisionRows', 'hasDecisionTypeAt', 'latestDecision', 'pendingBlockRequest']],
   ['trace', trace, ['attachSession', 'findWorkspaceSessions', 'freezeTraceSummary', 'readTraceSummary', 'traceEvents', 'traceFacts', 'traceRun', 'writeTrace']],
   ['publish', publish, ['publishRun']],
   ['hitl', hitl, ['readHeadlessAnswerBatch', 'readOperatorAnswerBatch']],

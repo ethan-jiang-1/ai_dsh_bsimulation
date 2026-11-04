@@ -5,7 +5,6 @@ import {
   retryExhausted,
   decisionNoteValue,
   decisionRows,
-  hasDecisionType,
   hasDecisionTypeAt,
   latestDecision,
 } from './decisions.mjs';
@@ -16,7 +15,7 @@ import { assertAgentPack } from './gates/agent-pack.mjs';
 import { portableCaseText } from './paths.mjs';
 import { mutateState, nowIso, readState, withLock } from './state.mjs';
 
-export { decisionNoteValue, decisionRows, hasDecisionType, hasDecisionTypeAt, latestDecision };
+export { decisionNoteValue, decisionRows, hasDecisionTypeAt, latestDecision };
 
 function cell(value) {
   return String(value).replaceAll('|', '\\|').replaceAll(/\r?\n/g, ' ');
