@@ -5,21 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { runGate, runGates, phaseGates } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { freshRun, writeAssessment, writeBasis, writePanel, writeScenarios } from '../../helpers/run.mjs';
+import { makeLegacy } from '../../helpers/legacy.mjs';
 
 /** Turn an initialized run into a pre-version legacy bundle. */
-function makeLegacy(runDir) {
-  writeBasis(runDir);
-  writeScenarios(runDir);
-  writeAssessment(runDir);
-  writePanel(runDir);
-  const file = path.join(runDir, 'state.json');
-  const state = JSON.parse(fs.readFileSync(file, 'utf8'));
-  delete state.run_schema_version;
-  delete state.created_with;
-  fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
-  fs.rmSync(path.join(runDir, 'RUN_RECORD.md'), { force: true });
-}
-
 test('init writes a matching identity record and a versioned state', () => {
   const runDir = freshRun({ type: 'quick_review' });
   const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));

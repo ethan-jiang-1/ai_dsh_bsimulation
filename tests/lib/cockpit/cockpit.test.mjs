@@ -9,24 +9,13 @@ import { basisCounts } from '../../../packages/bizsim-pack/src/cockpit/basis-cou
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { advanceViaCli, freshRun, initViaCli, workspaceOf, writeFinal } from '../../helpers/run.mjs';
+import { fileHashes } from '../../helpers/hash.mjs';
+import { writeExhaustedCandidate } from './fixtures.mjs';
 
 function reviewedRun() {
   const runDir = initViaCli('quick_review', { seed: true });
   advanceViaCli(runDir, ['framed', 'basis', 'simulated', 'reviewed']);
   return runDir;
-}
-
-function fileHashes(dir) {
-  const hashes = {};
-  const walk = (current) => {
-    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
-      const full = path.join(current, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else hashes[path.relative(dir, full)] = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
-    }
-  };
-  walk(dir);
-  return hashes;
 }
 
 test('the projection returns the v2 run, readiness, brief, ask, and FINAL', () => {
@@ -280,19 +269,7 @@ test('a retry-exhausted case is projected as blocked, not as a pending H2', () =
     state.comparison_round = 3;
   });
   // One confirmed member whose lanes record three failed PEV-C attempts.
-  fs.mkdirSync(path.join(runDir, 'candidates/C1'), { recursive: true });
-  fs.writeFileSync(path.join(runDir, 'candidates/C1/PLAN.md'), '# PLAN\n', 'utf8');
-  fs.mkdirSync(path.join(runDir, 'decisions'), { recursive: true });
-  fs.writeFileSync(
-    path.join(runDir, 'decisions/DECISIONS.md'),
-    '| DEC-001 | candidate_selection | reviewed | select | C1 | user | confirmed | |\n',
-    'utf8',
-  );
-  for (const iteration of [1, 2, 3]) {
-    const lane = path.join(runDir, `candidates/C1/pev/c/iter-${iteration}`);
-    fs.mkdirSync(lane, { recursive: true });
-    fs.writeFileSync(path.join(lane, 'VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: fail\n', 'utf8');
-  }
+  writeExhaustedCandidate(runDir);
 
   const projection = buildProjection(runDir);
   assert.equal(projection.ask.hitl.type, 'blocked', 'an exhausted route must not offer an H2 card');

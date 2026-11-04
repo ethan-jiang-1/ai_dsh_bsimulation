@@ -9,6 +9,7 @@ import { MAX_CASE_PATHS } from '../../../packages/bizsim-pack/src/cockpit/cases.
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { BP } from '../../helpers/paths.mjs';
+import { fileHashes } from '../../helpers/hash.mjs';
 
 function makeRun(name, question) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cases-'));
@@ -39,19 +40,6 @@ function runRow(result, runDir) {
     if (row) return row;
   }
   return null;
-}
-
-function fileHashes(dir) {
-  const hashes = {};
-  const walk = (current) => {
-    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
-      const full = path.join(current, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else hashes[path.relative(dir, full)] = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex');
-    }
-  };
-  walk(dir);
-  return hashes;
 }
 
 function caseHandler() {

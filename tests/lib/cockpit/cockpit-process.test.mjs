@@ -9,6 +9,7 @@ import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { freshRun } from '../../helpers/run.mjs';
 import { writeFile } from '../../helpers/paths.mjs';
+import { writeExhaustedCandidate } from './fixtures.mjs';
 
 
 function hashes(dir) {
@@ -353,19 +354,7 @@ test('a retry-exhausted route shows validated as blocked, not current', () => {
     state.status = 'human_review_needed';
     state.comparison_round = 3;
   });
-  fs.mkdirSync(path.join(runDir, 'candidates/C1'), { recursive: true });
-  fs.writeFileSync(path.join(runDir, 'candidates/C1/PLAN.md'), '# PLAN\n', 'utf8');
-  fs.mkdirSync(path.join(runDir, 'decisions'), { recursive: true });
-  fs.writeFileSync(
-    path.join(runDir, 'decisions/DECISIONS.md'),
-    '| DEC-001 | candidate_selection | reviewed | select | C1 | user | confirmed | |\n',
-    'utf8',
-  );
-  for (const iteration of [1, 2, 3]) {
-    const lane = path.join(runDir, `candidates/C1/pev/c/iter-${iteration}`);
-    fs.mkdirSync(lane, { recursive: true });
-    fs.writeFileSync(path.join(lane, 'VALIDATE.md'), '# VALIDATE\n\nvalidation_verdict: fail\n', 'utf8');
-  }
+  writeExhaustedCandidate(runDir);
   const detail = buildProcessDetail(runDir, readState(runDir));
   const validated = detail.phases.find((phase) => phase.id === 'validated');
   assert.equal(validated.state, 'blocked', 'an exhausted route must not look current');

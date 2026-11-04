@@ -6,6 +6,8 @@ read independently.
 
 | Module | Owns |
 |---|---|
+| `hash.mjs` | `fileHashes(dir)` — SHA-256 per file, keyed by relative path |
+| `legacy.mjs` | `makeLegacy(runDir)` — fill a run, then strip the v8 record fields |
 | `paths.mjs` | `ROOT`, `BP`, `at()`; **`tempRoot(prefix)`**, **`tempDir(prefix)`**, **`readText(file)`**, **`writeFile(file, text)`**, and **`write(root, rel, text)`** — the one place a suite gets a throwaway directory or reads/writes a fixture file |
 | `bundle/env.mjs` | `ROOT`, `BP`, CLI path, temp workspace + `runs/case-*` run, `workspaceOf`, `bsim`, `withHome` |
 | `bundle/basis.mjs` | Basis markdown/json/sources, default B row |
