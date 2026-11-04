@@ -89,7 +89,9 @@ override, when the previous artifact is known:
 pnpm run release:upgrade-smoke -- --ref <previous-release-ref>
 ```
 
-The whole preflight is one command; it refuses a dirty tree and fail-fasts:
+The whole preflight is one command; it refuses a dirty tree and fail-fasts. It
+runs `test:coverage` by default (the same suite plus the floors); with
+`--skip-coverage` it runs `test` instead:
 
 ```sh
 pnpm release:preflight --previous-ref <previous-release-ref>

@@ -22,7 +22,7 @@ const flag = (name) => {
 };
 const previousRef = flag('--previous-ref');
 if (has('--list')) {
-  process.stdout.write('preflight steps: verify, test, coverage, openspec:check, openspec:audit, release:smoke, release:home-canary, release:upgrade-smoke, historical upgrade, optional windows canary, optional export-dist\n');
+  process.stdout.write('preflight steps: verify, test (or coverage), openspec:check, openspec:audit, release:smoke, release:home-canary, release:upgrade-smoke, historical upgrade, optional windows canary, optional export-dist\n');
   process.exit(0);
 }
 if (has('--require-previous-ref') && !previousRef) {
@@ -63,8 +63,7 @@ if (previousRef) {
 
 const steps = [
   ['verify', ['verify']],
-  ['test', ['test']],
-  ...(has('--skip-coverage') ? [] : [['test:coverage', ['test:coverage']]]),
+  ...(has('--skip-coverage') ? [['test', ['test']]] : [['test:coverage', ['test:coverage']]]),
   ['openspec:check', ['openspec:check']],
   ['openspec:audit', ['openspec:audit']],
   ['release:smoke', ['run', 'release:smoke']],
