@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: only the pin referenced the export; hasDecisionTypeAt remains used; test 987/987, verify 17 gates.
 ---
 
 # Issue: 收掉 zero-hit 的 hasDecisionType 导出
@@ -53,3 +57,7 @@ pin；`hasDecisionTypeAt` 才有产品调用。module-surface 的注释说每个
 
 - `hasDecisionType` 不在树里；
 - module-surface 测试绿；`pnpm test`/`verify` 绿；无产品行为变化。
+
+## 落地关联
+
+- change: none (direct: 纯未用 export 删除。)
