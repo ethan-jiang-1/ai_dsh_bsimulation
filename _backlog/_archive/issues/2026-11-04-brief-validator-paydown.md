@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: pure structural split; error messages/order unchanged; validateBrief 111 -> 13, all sections <=20, allowlist entry removed; targeted 37 tests and full 981-test suite green.
 ---
 
 # Issue: 复杂度降债：拆分 validateBrief
@@ -78,3 +82,7 @@ type: Task
 - `tests/lib/gates/brief.test.mjs` 30/30；定向 `brief + complexity` 37/37。
 - 全量 coverage 运行（978/978 pass）已覆盖该文件；最终裸跑 `pnpm test`
   在收口时补一次并记录。
+
+## 落地关联
+
+- change: none (direct: 纯实现重构，无可观察行为变化；不写 spec delta。)
