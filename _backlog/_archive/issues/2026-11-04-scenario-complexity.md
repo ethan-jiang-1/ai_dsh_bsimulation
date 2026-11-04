@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-04
+reviewer: agent (deepseek-v4.1)
+review_note: Agent review: pure per-row extraction; allowlist 7->6; scenario tests and full suite green.
 ---
 
 # Issue: 还掉 checkDerivedV6 的复杂度债（42→<40）
@@ -50,3 +54,7 @@ type: Task
 
 - `checkDerivedV6` 不在 allowlist；gate PASS；helper <40；
 - `scenario` 测试与全量 `pnpm test` 绿；行为不变。
+
+## 落地关联
+
+- change: none (direct: 纯局部重构 + 债表收缩。)
