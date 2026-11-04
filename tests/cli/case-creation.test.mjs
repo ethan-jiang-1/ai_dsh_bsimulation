@@ -2,21 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { CLI, bsim as runBsim } from '../helpers/run.mjs';
 import { tempDir } from '../helpers/paths.mjs';
 
-const CLI = path.join('packages', 'bizsim-pack', 'scripts', 'bsim', 'cli.mjs');
 
 function tmp() {
   return tempDir('bsim-case-create-');
 }
 
 function bsim(args, env = {}) {
-  const result = spawnSync(process.execPath, [CLI, ...args], {
-    encoding: 'utf8',
-    env: { ...process.env, DSH_HOME: '', ...env },
-  });
-  return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+  return runBsim(args, { DSH_HOME: '', ...env });
 }
 
 function bpFile(base) {

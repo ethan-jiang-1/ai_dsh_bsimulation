@@ -2,13 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { tempDir } from '../helpers/paths.mjs';
+import { bsim as runBsim } from '../helpers/run.mjs';
 
-const CLI = path.join('packages', 'bizsim-pack', 'scripts', 'bsim', 'cli.mjs');
 function bsim(args, env = {}) {
-  const result = spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', env: { ...process.env, DSH_HOME: '', ...env } });
-  return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+  return runBsim(args, { DSH_HOME: '', ...env });
 }
 function tmp() {
   return tempDir('bsim-init-');
