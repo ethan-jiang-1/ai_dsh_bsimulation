@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { buildProjection, isRunDir } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
+import { basisCounts } from '../../../packages/bizsim-pack/src/cockpit/basis-counts.mjs';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { advanceViaCli, freshRun, initViaCli, writeFinal } from '../../helpers/run.mjs';
@@ -321,4 +322,15 @@ test('a workspace path resolves to its single run on the read routes', async () 
   // 404 means "not a run bundle": the workspace path itself is not one, so a
   // non-404 proves the route resolved the single run inside `runs/`.
   assert.notEqual(status, 404, body);
+});
+
+test('basisCounts rejects a non-array and counts every status bucket', () => {
+  assert.equal(basisCounts(null), null);
+  assert.deepEqual(basisCounts([
+    { status: 'usable' },
+    { status: 'conditional' },
+    { status: 'missing' },
+    { status: 'conflicting' },
+    null,
+  ]), { total: 5, usable: 1, conditional: 1, missing: 1, conflicting: 1 });
 });
