@@ -54,7 +54,8 @@ The wrapper performs exactly those three steps, in order:
 2. **install** — `dsh plugin --profile bizsim add` only when the profile lacks
    the pack (a `link:` install in dev, P2);
 3. **launch** — `dsh --profile bizsim --port <n> --no-open` with
-   `BSIM_WORKSPACE` set.
+   `BSIM_WORKSPACE` set. The CLI may be the built artifact or the tsx source;
+   both are the same entry, and the wrapper adds no fourth start path.
 
 It sources [`dev/env.sh`](../../dev/env.sh) for the isolated home, then runs
 those steps. The launch uses the built CLI from the pinned tree

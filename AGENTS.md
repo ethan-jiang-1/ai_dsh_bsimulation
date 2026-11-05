@@ -100,6 +100,8 @@ pnpm dev:gui                 # dev Web surface: reuse-first, prints URL; never 3
   the host owns install, profile writes and launch; see
   [68-distribution](docs/guides/68-distribution.md). If DSH lacks a carrier, record the gap in
   `_backlog/issues/` and use a public extension point.
+- **Native launch order.** Start only as profile → install → launch
+  (`dsh --profile bizsim`); `dev/gui.sh` wraps it and never adds a fourth path.
 - **Vendor is read-only.** `vendor/dsh` is a pinned submodule; do not edit it.
   First clone: `git submodule update --init --recursive`.
 - **Isolated dev home.** Run every agent/dev command with
