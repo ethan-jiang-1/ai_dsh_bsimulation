@@ -15,6 +15,14 @@
 Run data lives in `runtime/` (gitignored); product runs live in `runs/`
 (gitignored). Never put run output in `dev/`.
 
+## Start
+
+`bash dev/gui.sh --json` (fastest) or `pnpm dev:gui` reuses a healthy recorded
+server, else starts the pinned vendor tree. The built CLI gives ~1s cold starts;
+`bash dev/vendor-build.sh --clean` once after a pin change creates it. State:
+`runtime/gui.state`; details:
+[63](../docs/guides/63-dev-environment.md#start-the-isolated-dev-gui).
+
 ## Local gate tiers
 
 - **commit** — `pnpm verify:fast` (all gates except `pack-artifact`/`pack-install`).

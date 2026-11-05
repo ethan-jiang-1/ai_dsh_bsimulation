@@ -70,9 +70,43 @@ or its link is missing. `--overlays` adds the two dev-only overlays; a launch
 with them is not product evidence (P6). `--json` prints one object, including
 `mode` (`built` or `source`).
 
+`bash dev/gui.sh <args>` is the same script without the pnpm wrapper; scripted
+agents use it (about 0.1s on reuse vs about 0.5s through pnpm, and pnpm's first
+run after idle can take seconds).
+
+### Startup path
+
+Measured on 2026-11-05, macOS, rc.5:
+
+| Route | Time |
+|---|---|
+| healthy server recorded (reuse) | ~0.03–0.14s via the script; ~0.5s via pnpm |
+| no server, built CLI (`lib/bin.js`) | ~1.3s to the URL; ~1.1s cold page on top |
+| no server, tsx fallback | ~4s warm cache, ~7s cold cache |
+| `dev/vendor-build.sh --clean` after a pin change | minutes, once |
+
+Order to follow:
+
+1. `bash dev/gui.sh --json` — if a server is recorded and healthy, use its URL;
+   do not restart it.
+2. No server → the built CLI is used when `vendor/dsh/apps/cli/lib/bin.js`
+   exists; otherwise the launcher prints the tsx fallback hint and you run
+   `bash dev/vendor-build.sh --clean` once.
+3. `pnpm dev:gui` is the same script plus pnpm; it is the human command, not the
+   hot path.
+4. Measure before optimizing:
+
+```sh
+time bash dev/gui.sh --json                    # reuse
+time bash dev/gui.sh --restart --json --verify # stop + cold start + verify
+```
+
+The page is not the bottleneck: first contentful paint is ~0.4s on a cold
+browser cache and ~0.2s warm.
+
 ### Launch protocol (agents)
 
-1. `pnpm dev:gui --json` — reuse first; never start a second host on the home.
+1. `bash dev/gui.sh --json` — reuse first; never start a second host on the home.
 2. Use the printed `url`; add `--verify` only when the launch claim needs a check.
 3. A screenshot is evidence on request, not part of "start".
 

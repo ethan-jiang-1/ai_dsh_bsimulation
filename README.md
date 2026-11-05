@@ -115,6 +115,7 @@ pnpm export-dist           # _dist/ tarball + generated install manual
 The dev Web surface is `pnpm dev:gui`: reuse-first, it starts the profile and
 prints the token URL (`--overlays` adds the dev-only patches). Ports stay
 non-3080; see [guides/63-dev-environment.md](docs/guides/63-dev-environment.md).
+Scripted agents call `bash dev/gui.sh --json` directly; pnpm adds startup cost.
 
 ## Design
 

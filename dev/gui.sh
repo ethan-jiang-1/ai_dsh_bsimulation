@@ -217,6 +217,7 @@ start_server() {
     cli_mode=built
   else
     cli_mode=source
+    say "built CLI missing; using the tsx fallback (~4s). Run: bash dev/vendor-build.sh --clean"
   fi
   : >"$LOG"
   say "starting dsh --profile bizsim --port $p ($cli_mode CLI, workspace $workspace)"
