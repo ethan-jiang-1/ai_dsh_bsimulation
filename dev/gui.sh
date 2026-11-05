@@ -6,7 +6,8 @@
 #            (the documented dev link install; the product user installs a
 #             tarball or a registry version)
 #   start:   dsh --profile bizsim --port <n> --no-open
-#            (the same command `bsim start` execs; BSIM_WORKSPACE is set)
+#            (the built CLI from the pinned tree when present, else the tsx
+#             source CLI; BSIM_WORKSPACE is set)
 # It only differs on the documented dev points: DSH_HOME is the isolated dev
 # home, the CLI is the pinned vendor source, and the pack is a link. Dev-only
 # overlays are opt-in and are never product evidence.
@@ -43,6 +44,7 @@ reuse=1
 verify=0
 json=0
 overlays=0
+cli_mode=""
 
 say() { printf 'dev/gui.sh: %s\n' "$*" >&2; }
 die() { say "$*"; exit 1; }
@@ -153,20 +155,21 @@ ensure_install() {
 emit() {
   local status="$1" url="$2" p="$3" pid="$4"
   if [ "$json" = "1" ]; then
-    GUI_STATUS="$status" GUI_URL_VALUE="$url" GUI_PORT_VALUE="$p" GUI_PID_VALUE="$pid" GUI_WORKSPACE_VALUE="$workspace" node -e '
+    GUI_STATUS="$status" GUI_URL_VALUE="$url" GUI_PORT_VALUE="$p" GUI_PID_VALUE="$pid" GUI_WORKSPACE_VALUE="$workspace" GUI_MODE_VALUE="${cli_mode:-source}" node -e '
       const o = {
         status: process.env.GUI_STATUS,
         url: process.env.GUI_URL_VALUE,
         port: Number(process.env.GUI_PORT_VALUE),
         pid: Number(process.env.GUI_PID_VALUE),
         workspace: process.env.GUI_WORKSPACE_VALUE,
+        mode: process.env.GUI_MODE_VALUE,
       };
       process.stdout.write(JSON.stringify(o) + "\n");
     '
     return 0
   fi
   printf 'dev GUI (%s): %s\n' "$status" "$url"
-  printf '  pid %s  port %s  workspace %s\n' "$pid" "$p" "$workspace"
+  printf '  pid %s  port %s  mode %s  workspace %s\n' "$pid" "$p" "${cli_mode:-source}" "$workspace"
   printf '  state %s\n' "$STATE"
 }
 
@@ -197,6 +200,7 @@ start_server() {
       fi
       if [ "$GUI_WORKSPACE" = "$workspace" ] && healthy; then
         if [ "$verify" = "1" ]; then verify_gui "$GUI_URL" || return 1; fi
+        cli_mode="${GUI_MODE:-source}"
         emit reused "$GUI_URL" "$GUI_PORT" "$GUI_PID"
         return 0
       fi
@@ -209,20 +213,30 @@ start_server() {
   fi
 
   p="$(find_port "$p")" || die "no free port between $DEFAULT_PORT and $MAX_PORT"
+  if [ -f "$ROOT/vendor/dsh/apps/cli/lib/bin.js" ]; then
+    cli_mode=built
+  else
+    cli_mode=source
+  fi
   : >"$LOG"
-  say "starting dsh --profile bizsim --port $p (workspace $workspace)"
+  say "starting dsh --profile bizsim --port $p ($cli_mode CLI, workspace $workspace)"
 
   pid="$(node -e '
     const { spawn } = require("node:child_process");
     const fs = require("node:fs");
-    const [root, log, port, workspace, overlays] = process.argv.slice(1);
-    const args = ["-s", "dsh", "--profile", "bizsim"];
+    const path = require("node:path");
+    const [root, log, port, workspace, overlays, mode] = process.argv.slice(1);
+    const common = ["--profile", "bizsim"];
     if (overlays === "1") {
-      args.push("--patch", "dev/overlays/dev-fullaccess.yml", "--patch", "dev/overlays/dev-openrouter.yml");
+      common.push("--patch", "dev/overlays/dev-fullaccess.yml", "--patch", "dev/overlays/dev-openrouter.yml");
     }
-    args.push("--port", port, "--no-open");
+    common.push("--port", port, "--no-open");
+    const built = path.join(root, "vendor/dsh/apps/cli/lib/bin.js");
+    const useBuilt = mode === "built" && fs.existsSync(built);
+    const command = useBuilt ? process.execPath : "pnpm";
+    const args = useBuilt ? [built, ...common] : ["-s", "dsh", ...common];
     const out = fs.openSync(log, "a");
-    const child = spawn("pnpm", args, {
+    const child = spawn(command, args, {
       cwd: root,
       detached: true,
       stdio: ["ignore", out, out],
@@ -230,23 +244,23 @@ start_server() {
     });
     child.unref();
     process.stdout.write(String(child.pid));
-  ' "$ROOT" "$LOG" "$p" "$workspace" "$overlays" 2>/dev/null)" || die "could not spawn the dev GUI"
+  ' "$ROOT" "$LOG" "$p" "$workspace" "$overlays" "$cli_mode" 2>/dev/null)" || die "could not spawn the dev GUI"
 
   i=0
   alive_fail=0
-  while [ "$i" -lt 120 ]; do
+  while [ "$i" -lt 600 ]; do
     url="$(grep -o 'http://127\.0\.0\.1:[0-9]\{1,5\}/?token=[A-Za-z0-9_-]*' "$LOG" 2>/dev/null | tail -1)"
     if [ -n "$url" ]; then break; fi
     if kill -0 "$pid" 2>/dev/null; then
       alive_fail=0
     else
       alive_fail=$((alive_fail + 1))
-      if [ "$alive_fail" -ge 10 ]; then
+      if [ "$alive_fail" -ge 50 ]; then
         tail -n 20 "$LOG" >&2 2>/dev/null
         die "the dev GUI exited before printing its URL; see runtime/gui.log"
       fi
     fi
-    sleep 0.5
+    sleep 0.1
     i=$((i + 1))
   done
   if [ -z "$url" ]; then
@@ -260,6 +274,7 @@ start_server() {
     printf 'GUI_PORT=%s\n' "$p"
     printf 'GUI_URL=%q\n' "$url"
     printf 'GUI_WORKSPACE=%q\n' "$workspace"
+    printf 'GUI_MODE=%s\n' "$cli_mode"
     printf 'GUI_STARTED=%q\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     printf 'GUI_GROUP=1\n'
   } >"$STATE.tmp"
@@ -275,6 +290,7 @@ status_gui() {
     return 1
   fi
   if healthy; then
+    cli_mode="${GUI_MODE:-source}"
     emit running "$GUI_URL" "$GUI_PORT" "$GUI_PID"
     return 0
   fi

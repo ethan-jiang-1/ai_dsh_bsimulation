@@ -45,9 +45,12 @@ The global Web GUI is `http://127.0.0.1:3080`. It is out of bounds.
 
 One command owns the launch. It sources [`dev/env.sh`](../../dev/env.sh), then
 runs the same install and start path as a user — `dsh plugin --profile bizsim add`
-and `dsh --profile bizsim --port <n>` — against the isolated dev home. The dev
-deviations are the ones in the parity table: the pack is a `link:` install (P2)
-and the CLI is the pinned source (P3).
+and `dsh --profile bizsim --port <n>` — against the isolated dev home. The start
+prefers the built CLI from the pinned tree
+(`vendor/dsh/apps/cli/lib/bin.js`, about 1s to the URL) and falls back to the tsx
+source CLI when the tree has not been built (about 4s warm, 7s cold cache). The
+dev deviations are the ones in the parity table: the pack is a `link:` install
+(P2) and the CLI is the vendored tree (P3).
 
 ```sh
 pnpm dev:gui                    # reuse the recorded server, else start one
@@ -61,10 +64,11 @@ It records `runtime/gui.state` (pid, port, token URL, workspace; gitignored) and
 prints the token URL. A healthy recorded server is reused as-is, so the launcher
 never starts a second host on the dev home and the URL stays stable; `--restart`
 replaces it. A cold start picks the first free port from 3132, waits for the
-URL, and runs `dsh --profile bizsim --port <n> --no-open` with
-`BSIM_WORKSPACE` set. The install step runs only when the profile or its link is
-missing. `--overlays` adds the two dev-only overlays; a launch with them is not
-product evidence (P6). `--json` prints one object.
+URL, and runs `dsh --profile bizsim --port <n> --no-open` (built CLI when
+present) with `BSIM_WORKSPACE` set. The install step runs only when the profile
+or its link is missing. `--overlays` adds the two dev-only overlays; a launch
+with them is not product evidence (P6). `--json` prints one object, including
+`mode` (`built` or `source`).
 
 ### Launch protocol (agents)
 
