@@ -21,7 +21,7 @@ Start here; load the next doc only when the task needs it:
 | you are opening, applying, or archiving an OpenSpec change | [openspec/AGENTS.md](openspec/AGENTS.md) — change lifecycle, closeout, archive rules; artifact shapes: `openspec/schemas/bizsim/templates/` |
 | you are deciding the change set for a ready card | [issues-to-openspec](_backlog/methods/issues-to-openspec.md) — capability, cardinality, intent carry |
 | you are about to edit code, tests, or docs | [docs/guides/60-dev-loop.md](docs/guides/60-dev-loop.md) |
-| you are starting the dev Web GUI | [guides/63](docs/guides/63-dev-environment.md#start-the-isolated-dev-gui) — `bash dev/gui.sh --json` (reuse-first; built CLI ~1s, tsx fallback ~4s; build once after a pin change) |
+| you are starting the **dev** Web GUI | [guides/63](docs/guides/63-dev-environment.md#start-the-isolated-dev-gui) — dev wrapper over the normal `dsh plugin --profile bizsim add` + `dsh --profile bizsim` order, inside the isolated home |
 | you are running the product | driving a run: [61-run-playbook](docs/guides/61-run-playbook.md); installing/starting it: [README#install](README.md#install-dsh-plugins-page-or-dsh-plugin) + [66-standalone](docs/guides/66-standalone.md). Inside one case, the run manual `scaffold/AGENTS.md` is the router, not a run guide |
 
 The chain is a budget: reach a narrow, task-specific diff without reading every design doc.

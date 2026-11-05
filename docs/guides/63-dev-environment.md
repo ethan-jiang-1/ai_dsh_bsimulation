@@ -43,14 +43,26 @@ The global Web GUI is `http://127.0.0.1:3080`. It is out of bounds.
 
 ## Start the isolated dev GUI
 
-One command owns the launch. It sources [`dev/env.sh`](../../dev/env.sh), then
-runs the same install and start path as a user — `dsh plugin --profile bizsim add`
-and `dsh --profile bizsim --port <n>` — against the isolated dev home. The start
-prefers the built CLI from the pinned tree
-(`vendor/dsh/apps/cli/lib/bin.js`, about 1s to the URL) and falls back to the tsx
-source CLI when the tree has not been built (about 4s warm, 7s cold cache). The
-dev deviations are the ones in the parity table: the pack is a `link:` install
-(P2) and the CLI is the vendored tree (P3).
+The dev wrapper is not a second launch order. The supported order is still
+profile → install → `dsh --profile bizsim`
+([68](68-distribution.md#the-supported-path)); the wrapper adds the isolated
+home, reuse/state, and port/URL handling around it.
+
+The wrapper performs exactly those three steps, in order:
+
+1. **profile** — created from the shipped web template only when missing;
+2. **install** — `dsh plugin --profile bizsim add` only when the profile lacks
+   the pack (a `link:` install in dev, P2);
+3. **launch** — `dsh --profile bizsim --port <n> --no-open` with
+   `BSIM_WORKSPACE` set.
+
+It sources [`dev/env.sh`](../../dev/env.sh) for the isolated home, then runs
+those steps. The launch uses the built CLI from the pinned tree
+(`vendor/dsh/apps/cli/lib/bin.js`) when present and falls back to the tsx source
+CLI; `--source` forces the tsx form even when the built CLI exists (the
+documented source path, for parity/debugging). The dev deviations are the ones
+in the parity table: the pack is a `link:` install (P2) and the CLI is the
+vendored tree (P3).
 
 ```sh
 pnpm dev:gui                    # reuse the recorded server, else start one
@@ -58,6 +70,7 @@ pnpm dev:gui --workspace ~/my-project
 pnpm dev:gui --verify           # + one curl of the page and /bizsim/workspace
 pnpm dev:gui --status           # pid/port/url, no side effects
 pnpm dev:gui --stop
+pnpm dev:gui --source            # force the tsx CLI (parity/debug)
 ```
 
 It records `runtime/gui.state` (pid, port, token URL, workspace; gitignored) and
@@ -85,7 +98,7 @@ Measured on 2026-11-05, macOS, rc.5:
 | no server, tsx fallback | ~4s warm cache, ~7s cold cache |
 | `dev/vendor-build.sh --clean` after a pin change | minutes, once |
 
-Order to follow:
+Agent order (the three DSH steps above stay the order):
 
 1. `bash dev/gui.sh --json` — if a server is recorded and healthy, use its URL;
    do not restart it.

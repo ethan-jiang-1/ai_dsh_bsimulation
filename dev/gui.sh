@@ -23,9 +23,10 @@
 #     --port <n>         preferred port (default 3132, then upward to 3162)
 #     --workspace <dir>  BizSim workspace (default: this repository)
 #     --overlays         add the two dev-only overlays (fullaccess, openrouter)
+#     --source           force the tsx source CLI even when the built CLI exists
 #     --no-reuse         start a fresh server even if the recorded one is healthy
 #     --verify           curl the page and /bizsim/workspace after start/reuse
-#     --json             one JSON object on stdout (status/url/port/pid/workspace)
+#     --json             one JSON object on stdout (status/url/port/pid/workspace/mode)
 #     -h, --help
 set -u
 
@@ -44,12 +45,13 @@ reuse=1
 verify=0
 json=0
 overlays=0
+force_source=0
 cli_mode=""
 
 say() { printf 'dev/gui.sh: %s\n' "$*" >&2; }
 die() { say "$*"; exit 1; }
 
-usage() { sed -n '2,28p' "$0"; }
+usage() { sed -n '/^# Usage:/,/^#     -h, --help/p' "$0"; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -60,6 +62,7 @@ while [ $# -gt 0 ]; do
     --port) [ $# -ge 2 ] || die "--port needs a value"; port="$2"; shift 2 ;;
     --workspace) [ $# -ge 2 ] || die "--workspace needs a value"; workspace="$2"; workspace_set=1; shift 2 ;;
     --overlays) overlays=1; shift ;;
+    --source) force_source=1; shift ;;
     --no-reuse) reuse=0; shift ;;
     --verify) verify=1; shift ;;
     --json) json=1; shift ;;
@@ -199,10 +202,14 @@ start_server() {
         workspace="$GUI_WORKSPACE"
       fi
       if [ "$GUI_WORKSPACE" = "$workspace" ] && healthy; then
-        if [ "$verify" = "1" ]; then verify_gui "$GUI_URL" || return 1; fi
-        cli_mode="${GUI_MODE:-source}"
-        emit reused "$GUI_URL" "$GUI_PORT" "$GUI_PID"
-        return 0
+        if [ "$force_source" = "1" ] && [ "${GUI_MODE:-source}" != "source" ]; then
+          say "recorded GUI uses the built CLI; --source starts a tsx server"
+        else
+          if [ "$verify" = "1" ]; then verify_gui "$GUI_URL" || return 1; fi
+          cli_mode="${GUI_MODE:-source}"
+          emit reused "$GUI_URL" "$GUI_PORT" "$GUI_PID"
+          return 0
+        fi
       fi
       if [ "$GUI_WORKSPACE" != "$workspace" ]; then
         say "recorded GUI points at $GUI_WORKSPACE; starting a new server for $workspace"
@@ -213,7 +220,9 @@ start_server() {
   fi
 
   p="$(find_port "$p")" || die "no free port between $DEFAULT_PORT and $MAX_PORT"
-  if [ -f "$ROOT/vendor/dsh/apps/cli/lib/bin.js" ]; then
+  if [ "$force_source" = "1" ]; then
+    cli_mode=source
+  elif [ -f "$ROOT/vendor/dsh/apps/cli/lib/bin.js" ]; then
     cli_mode=built
   else
     cli_mode=source
