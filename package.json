@@ -26,6 +26,7 @@
     "pretest:coverage": "node -e \"require('node:fs').mkdirSync('runtime/reports/test',{recursive:true})\"",
     "test:coverage": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./checks/report/junit.mjs --test-reporter-destination=runtime/reports/test/junit.xml --test-reporter=lcov --test-reporter-destination=runtime/reports/test/lcov.info --experimental-test-coverage --test-coverage-lines=90 --test-coverage-branches=85 --test-coverage-functions=90 --test-coverage-include='packages/bizsim-pack/**' --test-coverage-exclude='**/bsim-data-*/**' tests/installation/*.test.mjs tests/lib/*/*.test.mjs tests/contracts/*.test.mjs tests/checks/*.test.mjs tests/cli/*.test.mjs",
     "posttest:coverage": "node checks/verify/coverage.mjs",
+    "dev:gui": "bash dev/gui.sh",
     "dsh": "node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts",
     "bsim": "node packages/bizsim-pack/scripts/bsim/cli.mjs",
     "build:client": "node checks/build/client.mjs",

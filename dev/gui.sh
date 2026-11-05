@@ -1,0 +1,331 @@
+#!/usr/bin/env bash
+# dev/gui.sh — one command to start (or reuse) the isolated dev Web GUI.
+#
+# This is the dev wrapper around the same install and start path a user runs:
+#   install: dsh plugin --profile bizsim add link:<repo>/packages/bizsim-pack
+#            (the documented dev link install; the product user installs a
+#             tarball or a registry version)
+#   start:   dsh --profile bizsim --port <n> --no-open
+#            (the same command `bsim start` execs; BSIM_WORKSPACE is set)
+# It only differs on the documented dev points: DSH_HOME is the isolated dev
+# home, the CLI is the pinned vendor source, and the pack is a link. Dev-only
+# overlays are opt-in and are never product evidence.
+#
+# Reuse-first: a healthy server recorded in runtime/gui.state (pid + token URL)
+# is returned as-is, so the launcher never starts a second host on the dev home
+# and the token URL stays stable. A cold start picks the first free port from
+# 3132, waits for the token URL, records the state, and prints it. It never
+# binds 3080 and never writes the global home.
+#
+# Usage:
+#   pnpm dev:gui [start|status|stop|restart] [options]
+#     --port <n>         preferred port (default 3132, then upward to 3162)
+#     --workspace <dir>  BizSim workspace (default: this repository)
+#     --overlays         add the two dev-only overlays (fullaccess, openrouter)
+#     --no-reuse         start a fresh server even if the recorded one is healthy
+#     --verify           curl the page and /bizsim/workspace after start/reuse
+#     --json             one JSON object on stdout (status/url/port/pid/workspace)
+#     -h, --help
+set -u
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+STATE="$ROOT/runtime/gui.state"
+LOG="$ROOT/runtime/gui.log"
+DEFAULT_PORT=3132
+MAX_PORT=3162
+PACK="$ROOT/packages/bizsim-pack"
+
+action=start
+port=""
+workspace="$ROOT"
+workspace_set=0
+reuse=1
+verify=0
+json=0
+overlays=0
+
+say() { printf 'dev/gui.sh: %s\n' "$*" >&2; }
+die() { say "$*"; exit 1; }
+
+usage() { sed -n '2,28p' "$0"; }
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    start|status|stop|restart) action="$1"; shift ;;
+    --status) action=status; shift ;;
+    --stop) action=stop; shift ;;
+    --restart) action=restart; shift ;;
+    --port) [ $# -ge 2 ] || die "--port needs a value"; port="$2"; shift 2 ;;
+    --workspace) [ $# -ge 2 ] || die "--workspace needs a value"; workspace="$2"; workspace_set=1; shift 2 ;;
+    --overlays) overlays=1; shift ;;
+    --no-reuse) reuse=0; shift ;;
+    --verify) verify=1; shift ;;
+    --json) json=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) die "unknown argument: $1 (try --help)" ;;
+  esac
+done
+
+case "$port" in
+  '') ;;
+  *[!0-9]*) die "--port must be numeric" ;;
+  *) [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || die "--port must be 1-65535" ;;
+esac
+if [ "$port" = "3080" ]; then
+  die "3080 is the global GUI; pick another port"
+fi
+
+case "$workspace" in
+  /*) ;;
+  *) workspace="$(cd "$workspace" 2>/dev/null && pwd)" || die "workspace not found: $workspace" ;;
+esac
+[ -d "$workspace" ] || die "workspace is not a directory: $workspace"
+
+[ -f "$ROOT/dev/env.sh" ] || die "missing dev/env.sh"
+[ -f "$ROOT/vendor/dsh/apps/cli/src/bin.ts" ] || die "vendor/dsh is not initialized; run: git submodule update --init --recursive"
+command -v node >/dev/null 2>&1 || die "node is required"
+command -v pnpm >/dev/null 2>&1 || die "pnpm is required"
+command -v curl >/dev/null 2>&1 || die "curl is required"
+
+# Data plane: the isolated dev home. Code plane: pnpm's pinned source CLI.
+# shellcheck source=dev/env.sh
+. "$ROOT/dev/env.sh" >/dev/null 2>&1 || die "dev/env.sh failed; see dev/README.md"
+mkdir -p "$ROOT/runtime"
+
+read_state() {
+  [ -f "$STATE" ] || return 1
+  # shellcheck disable=SC1090
+  . "$STATE" 2>/dev/null || return 1
+  [ -n "${GUI_PID:-}" ] && [ -n "${GUI_URL:-}" ] && [ -n "${GUI_PORT:-}" ]
+}
+
+healthy() {
+  local jar rc
+  kill -0 "$GUI_PID" 2>/dev/null || return 1
+  jar="$(mktemp "${TMPDIR:-/tmp}/bsim-gui.XXXXXX")" || return 1
+  curl -fsSL --max-time 6 -c "$jar" -b "$jar" -o /dev/null "$GUI_URL" 2>/dev/null
+  rc=$?
+  rm -f "$jar"
+  return "$rc"
+}
+
+port_free() {
+  node -e 'const net=require("node:net");const s=net.createServer();s.once("error",()=>process.exit(1));s.listen(Number(process.argv[1]),"127.0.0.1",()=>s.close(()=>process.exit(0)));' "$1" >/dev/null 2>&1
+}
+
+find_port() {
+  local p="${1:-$DEFAULT_PORT}"
+  while [ "$p" -le "$MAX_PORT" ]; do
+    if [ "$p" != "3080" ] && port_free "$p"; then printf '%s' "$p"; return 0; fi
+    p=$((p + 1))
+  done
+  return 1
+}
+
+# The profile is the install target a user has. Only a missing profile or a
+# missing/broken link install runs the install command; a ready one is skipped.
+profile_ready() {
+  node -e '
+    const fs = require("node:fs");
+    const [pkgFile, linkPath, wantPath] = process.argv.slice(1);
+    const pkg = JSON.parse(fs.readFileSync(pkgFile, "utf8"));
+    const bundles = (pkg.dsh && pkg.dsh.profile && pkg.dsh.profile.bundles) || [];
+    if (!bundles.includes("dsh-bizsim-pack")) process.exit(1);
+    if (fs.realpathSync(linkPath) !== fs.realpathSync(wantPath)) process.exit(1);
+  ' "$DSH_HOME/profiles/bizsim/package.json" "$DSH_HOME/profiles/bizsim/node_modules/dsh-bizsim-pack" "$PACK" 2>/dev/null
+}
+
+run_dsh() { ( cd "$ROOT" && pnpm -s dsh "$@" ) >>"$LOG" 2>&1; }
+
+ensure_install() {
+  local profile="$DSH_HOME/profiles/bizsim"
+  mkdir -p "$ROOT/runtime"
+  if [ ! -f "$profile/package.json" ]; then
+    say "profile bizsim missing; creating it from the web template"
+    run_dsh --profile bizsim --from-default-profile web --dump-config || die "profile creation failed; see runtime/gui.log"
+  fi
+  if profile_ready; then return 0; fi
+  say "installing the pack into the profile: dsh plugin --profile bizsim add link:packages/bizsim-pack"
+  run_dsh plugin --profile bizsim add "link:$PACK" || die "pack install failed; see runtime/gui.log"
+  profile_ready || die "pack is not a profile layer after install; see runtime/gui.log"
+}
+
+emit() {
+  local status="$1" url="$2" p="$3" pid="$4"
+  if [ "$json" = "1" ]; then
+    GUI_STATUS="$status" GUI_URL_VALUE="$url" GUI_PORT_VALUE="$p" GUI_PID_VALUE="$pid" GUI_WORKSPACE_VALUE="$workspace" node -e '
+      const o = {
+        status: process.env.GUI_STATUS,
+        url: process.env.GUI_URL_VALUE,
+        port: Number(process.env.GUI_PORT_VALUE),
+        pid: Number(process.env.GUI_PID_VALUE),
+        workspace: process.env.GUI_WORKSPACE_VALUE,
+      };
+      process.stdout.write(JSON.stringify(o) + "\n");
+    '
+    return 0
+  fi
+  printf 'dev GUI (%s): %s\n' "$status" "$url"
+  printf '  pid %s  port %s  workspace %s\n' "$pid" "$p" "$workspace"
+  printf '  state %s\n' "$STATE"
+}
+
+verify_gui() {
+  local url="$1" base jar page ws
+  base="${url%%\?*}"
+  jar="$(mktemp "${TMPDIR:-/tmp}/bsim-gui.XXXXXX")" || return 1
+  page="$(curl -sSL --max-time 10 -c "$jar" -b "$jar" -o /dev/null -w '%{http_code}' "$url" 2>/dev/null)"
+  ws="$(curl -sSL --max-time 10 -c "$jar" -b "$jar" "${base}bizsim/workspace" 2>/dev/null)"
+  rm -f "$jar"
+  [ "$page" = "200" ] || { say "verify failed: page returned HTTP ${page:-000}"; return 1; }
+  case "$ws" in
+    *'"workspace"'*) ;;
+    *) say "verify failed: /bizsim/workspace did not return a workspace"; return 1 ;;
+  esac
+  say "verify: page 200; /bizsim/workspace ok"
+  return 0
+}
+
+start_server() {
+  local p="$port" url="" pid i alive_fail
+  if [ -z "$p" ]; then p="$DEFAULT_PORT"; fi
+
+  if [ "$reuse" = "1" ] && read_state; then
+    if [ -z "$port" ] || [ "$GUI_PORT" = "$port" ]; then
+      if [ "$workspace_set" = "0" ]; then
+        workspace="$GUI_WORKSPACE"
+      fi
+      if [ "$GUI_WORKSPACE" = "$workspace" ] && healthy; then
+        if [ "$verify" = "1" ]; then verify_gui "$GUI_URL" || return 1; fi
+        emit reused "$GUI_URL" "$GUI_PORT" "$GUI_PID"
+        return 0
+      fi
+      if [ "$GUI_WORKSPACE" != "$workspace" ]; then
+        say "recorded GUI points at $GUI_WORKSPACE; starting a new server for $workspace"
+      else
+        say "recorded GUI pid $GUI_PID is not answering; starting a new server"
+      fi
+    fi
+  fi
+
+  p="$(find_port "$p")" || die "no free port between $DEFAULT_PORT and $MAX_PORT"
+  : >"$LOG"
+  say "starting dsh --profile bizsim --port $p (workspace $workspace)"
+
+  pid="$(node -e '
+    const { spawn } = require("node:child_process");
+    const fs = require("node:fs");
+    const [root, log, port, workspace, overlays] = process.argv.slice(1);
+    const args = ["-s", "dsh", "--profile", "bizsim"];
+    if (overlays === "1") {
+      args.push("--patch", "dev/overlays/dev-fullaccess.yml", "--patch", "dev/overlays/dev-openrouter.yml");
+    }
+    args.push("--port", port, "--no-open");
+    const out = fs.openSync(log, "a");
+    const child = spawn("pnpm", args, {
+      cwd: root,
+      detached: true,
+      stdio: ["ignore", out, out],
+      env: { ...process.env, BSIM_WORKSPACE: workspace },
+    });
+    child.unref();
+    process.stdout.write(String(child.pid));
+  ' "$ROOT" "$LOG" "$p" "$workspace" "$overlays" 2>/dev/null)" || die "could not spawn the dev GUI"
+
+  i=0
+  alive_fail=0
+  while [ "$i" -lt 120 ]; do
+    url="$(grep -o 'http://127\.0\.0\.1:[0-9]\{1,5\}/?token=[A-Za-z0-9_-]*' "$LOG" 2>/dev/null | tail -1)"
+    if [ -n "$url" ]; then break; fi
+    if kill -0 "$pid" 2>/dev/null; then
+      alive_fail=0
+    else
+      alive_fail=$((alive_fail + 1))
+      if [ "$alive_fail" -ge 10 ]; then
+        tail -n 20 "$LOG" >&2 2>/dev/null
+        die "the dev GUI exited before printing its URL; see runtime/gui.log"
+      fi
+    fi
+    sleep 0.5
+    i=$((i + 1))
+  done
+  if [ -z "$url" ]; then
+    tail -n 20 "$LOG" >&2 2>/dev/null
+    die "timed out waiting for the token URL (60s); see runtime/gui.log"
+  fi
+
+  mkdir -p "$ROOT/runtime"
+  {
+    printf 'GUI_PID=%s\n' "$pid"
+    printf 'GUI_PORT=%s\n' "$p"
+    printf 'GUI_URL=%q\n' "$url"
+    printf 'GUI_WORKSPACE=%q\n' "$workspace"
+    printf 'GUI_STARTED=%q\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    printf 'GUI_GROUP=1\n'
+  } >"$STATE.tmp"
+  mv "$STATE.tmp" "$STATE"
+
+  if [ "$verify" = "1" ]; then verify_gui "$url" || return 1; fi
+  emit started "$url" "$p" "$pid"
+}
+
+status_gui() {
+  if ! read_state; then
+    say "no recorded dev GUI; run: pnpm dev:gui"
+    return 1
+  fi
+  if healthy; then
+    emit running "$GUI_URL" "$GUI_PORT" "$GUI_PID"
+    return 0
+  fi
+  say "recorded GUI pid $GUI_PID is not answering at $GUI_URL"
+  emit unhealthy "$GUI_URL" "$GUI_PORT" "$GUI_PID"
+  return 1
+}
+
+stop_gui() {
+  local pid i
+  if ! read_state; then
+    rm -f "$STATE"
+    say "no recorded dev GUI"
+    return 0
+  fi
+  pid="$GUI_PID"
+  if kill -0 "$pid" 2>/dev/null; then
+    if [ "${GUI_GROUP:-0}" = "1" ]; then
+      kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null
+    else
+      kill -TERM "$pid" 2>/dev/null
+    fi
+    i=0
+    while [ "$i" -lt 20 ] && kill -0 "$pid" 2>/dev/null; do sleep 0.25; i=$((i + 1)); done
+    if kill -0 "$pid" 2>/dev/null; then
+      if [ "${GUI_GROUP:-0}" = "1" ]; then
+        kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null
+      else
+        kill -KILL "$pid" 2>/dev/null
+      fi
+    fi
+  fi
+  rm -f "$STATE"
+  say "stopped dev GUI pid $pid"
+}
+
+case "$action" in
+  start)
+    ensure_install
+    start_server
+    ;;
+  status)
+    status_gui
+    ;;
+  stop)
+    stop_gui
+    ;;
+  restart)
+    stop_gui
+    ensure_install
+    reuse=0
+    start_server
+    ;;
+esac

@@ -16,10 +16,12 @@ Basis, scenarios, assessment, and panel artifacts are written by the phase skill
 when the phase starts. `structure` checks the current phase's set; v7 runs keep
 the old list.
 
-Open the dev Web GUI on a non-3080 port with the project directory selected as
-the workspace, open `runs/case-example` from the Cases view, and select
-`BizSim Lead`. The Lead session is created on the project workspace and bound to
-the run. It reads the injected `AGENTS.md` and `CURRENT.md`, then loads the entry
+Start the dev Web GUI with `pnpm dev:gui` (one command; see
+[63](63-dev-environment.md#start-the-isolated-dev-gui)), select the project
+directory as the workspace (or pass `--workspace <project>`), open
+`runs/case-example` from the Cases view, and select `BizSim Lead`. The Lead
+session is created on the project workspace and bound to the run. It reads the
+injected `AGENTS.md` and `CURRENT.md`, then loads the entry
 skill that `CURRENT.md` names; `state.json` is for machine fields only. The run
 map is `README.md`; the phase contract is `reference/PHASES.md`.
 

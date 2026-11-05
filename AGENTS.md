@@ -31,7 +31,7 @@ The chain is a budget: reach a narrow, task-specific diff without reading every 
 vendor/dsh/                  pinned DSH submodule (gitlink; init before use)
 packages/bizsim-pack/        the only publish unit: presets/skills/run scaffold/bsim/client
 _dist/                      generated handoff: tarball (ignored) + tracked 安装手册.md
-dev/                         tracked dev env: env.sh, vendor-build.sh, hooks
+dev/                         tracked dev env: env.sh, gui.sh, vendor-build.sh, hooks
 runtime/                     gitignored dev DSH home and smoke residue
 runs/                        this repo's gitignored dev run set (a workspace)
 checks/                      dev gates and audits
@@ -88,7 +88,7 @@ pnpm openspec:new <change> --issue <card>
 pnpm openspec:archive <change> --issue <card> --close --review ...
 pnpm bsim --help             # product CLI: setup/init/list/index/start/adopt/doctor/status/check/...
 pnpm export-dist             # pack -> _dist/ tarball + generated 安装手册.md
-pnpm dsh --profile bizsim --port 3132   # dev Web surface; never the default 3080
+pnpm dev:gui                 # dev Web surface: reuse-first, prints URL; never 3080
 
 ```
 

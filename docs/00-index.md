@@ -12,7 +12,7 @@
 | Which vocabulary is which? | [CONTEXT-MAP](../CONTEXT-MAP.md) |
 | Product terms | [CONTEXT.md](CONTEXT.md) |
 | How to change and verify | [guides/60-dev-loop.md](guides/60-dev-loop.md) |
-| How do I keep dev runs isolated from the global DSH? | [guides/63-dev-environment.md](guides/63-dev-environment.md) |
+| How do I start the isolated dev GUI and keep dev runs isolated? | [guides/63-dev-environment.md](guides/63-dev-environment.md) |
 | What belongs in git and what stays local? | [guides/64-repo-hygiene.md](guides/64-repo-hygiene.md) |
 | How do I see the real page and a real turn? | `node probes/e2e/session.mjs` ([README](../probes/e2e/README.md)); model-free page replay: `probes/e2e/page-replay.mjs` |
 | How many OpenSpec changes does this issue need? | [`_backlog/methods/issues-to-openspec.md`](../_backlog/methods/issues-to-openspec.md) |

@@ -107,15 +107,14 @@ pnpm install
 source dev/env.sh          # DSH_HOME=runtime/harness-home
 pnpm verify                # L0 structure gates
 pnpm test                  # keyless tests
+pnpm dev:gui               # isolated Web GUI; reuse-first, prints the URL
 pnpm bsim --help
 pnpm export-dist           # _dist/ tarball + generated install manual
 ```
 
-The Web surface for development: `pnpm dsh plugin --profile bizsim add link:./packages/bizsim-pack`
-then `pnpm dsh --profile bizsim --port 3132 --no-open`.
-
-Always pass a non-3080 `--port` (3080 is the global GUI and out of bounds); see
-[guides/63-dev-environment.md](docs/guides/63-dev-environment.md).
+The dev Web surface is `pnpm dev:gui`: reuse-first, it starts the profile and
+prints the token URL (`--overlays` adds the dev-only patches). Ports stay
+non-3080; see [guides/63-dev-environment.md](docs/guides/63-dev-environment.md).
 
 ## Design
 
