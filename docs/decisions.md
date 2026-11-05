@@ -117,9 +117,12 @@ One line per durable decision. Rationale lives in the linked change design or
 | D108 | Coverage baseline is a known-file path list plus a new-file floor and a total branch floor; per-file metrics/tolerance/advisory are removed. A known file may sit below the floor (existing debt); a new file must meet it; a known file with no record or a stale path fails | 2026-11-04 | Per-file coverage moved 1–12pp between identical runs, so the advisory never blocked and was noise. The path list keeps new-file protection without a flaky comparison | [change](../openspec/changes/archive/2026-11-04-coverage-baseline-slim/design.md) |
 | D109 | Install is proven by the `pack-install` verify gate only; `docs/spec-trace.md` accepts `gate: <name>` and validates it against the exported gate list. The install test that re-ran the smoke is removed | 2026-11-04 | The gate already packs/installs; the test repeated 24.3s in every suite and CI. A gate proof keeps the requirement traceable without a second execution | [change](../openspec/changes/archive/2026-11-04-install-proof-once/design.md) |
 | D110 | `static-shapes` also rejects unused locals and parameters (`--noUnusedLocals --noUnusedParameters`); a deliberate unused parameter is written `_name` | 2026-11-04 | A one-time scan found 8 unused locals/imports; without a gate they return. The flags ride the existing tsc run: no new gate, no new file | [change](../openspec/changes/archive/2026-11-04-static-unused/design.md) |
+| D111 | The DSH host pin is `dsh-v0.2.1-rc.5` and `engines.dsh`'s floor follows it (`>=0.2.1-rc.5 <0.3.0`); CI installs the same host, and a vendor bump remains a protected change | 2026-11-05 | D1/D98 named the rc.2 baseline; the pinned host is the only tested floor, and a pin that disagrees with the install gate is not a baseline. rc.5 is proven by the clean vendor build, a dev-GUI boot, and the page probe | [68](guides/68-distribution.md) |
 
 ## Superseded / amended
 
+- **D1** (pinned `dsh-v0.2.1-rc.2`) and **D98**'s rc.2 floor are amended by
+  D111: the host pin and the `engines.dsh` floor are rc.5.
 - **D105** (per-file coverage advisory) is superseded by D108: the baseline is
   a known-file path list + new-file floor + total branch floor; no per-file
   metrics.

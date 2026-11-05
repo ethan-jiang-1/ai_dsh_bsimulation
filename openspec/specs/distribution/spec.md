@@ -16,7 +16,7 @@ declare `dsh.compatibility.dshReleases` as a second compatibility source.
 #### Scenario: A release manifest
 
 - **WHEN** the pack manifest is read
-- **THEN** `engines.dsh` includes the pinned `0.2.1-rc.2` release, `license` and
+- **THEN** `engines.dsh` includes the pinned `0.2.1-rc.5` release, `license` and
   `repository` are present, and the declared files cover the runtime surface
 
 #### Scenario: A second compatibility source
@@ -276,7 +276,7 @@ profile is a composition, not a release artifact.
 The pack manifest SHALL declare no `private`, an `author`, `keywords`, a
 description, and `CHANGELOG.md`, and SHALL NOT declare `bin` (the data CLI is a
 pack script, not a launch entry). `engines.dsh` SHALL be a bounded tested range
-(`>=0.2.1-rc.2 <0.3.0`): the pinned host as the floor, an upper bound below the
+(`>=0.2.1-rc.5 <0.3.0`): the pinned host as the floor, an upper bound below the
 next untested host minor. The pack gate SHALL fail a range missing either end,
 and the same string SHALL appear here, in the manifest, and in
 `67-dsh-pack-conformance.md`.

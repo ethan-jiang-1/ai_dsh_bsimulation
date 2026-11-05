@@ -18,7 +18,7 @@ export function checkPack(root) {
   }
   const hostTag = exists(path.join(root, 'vendor/MANIFEST.json'))
     ? readJson(path.join(root, 'vendor/MANIFEST.json')).tag
-    : 'dsh-v0.2.1-rc.2';
+    : 'dsh-v0.2.1-rc.5';
   const hostVersion = String(hostTag).replace(/^dsh-v/, '');
   const dshRange = manifest?.engines?.dsh;
   if (typeof dshRange !== 'string' || !dshRange.includes(hostVersion)) {

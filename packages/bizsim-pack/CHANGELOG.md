@@ -67,7 +67,7 @@ the same string as the root mirror, the git tag, and the tarball name.
   unchanged) and the profile's deployment record; runs and sessions are never
   touched.
 - **Publishable manifest.** No `private`, `engines.dsh` states a tested range
-  (`>=0.2.1-rc.2 <0.3.0`), and the handoff manual names the
+  (`>=0.2.1-rc.5 <0.3.0`), and the handoff manual names the
   artifact's SHA-256.
 - Web-only: the Desktop `desktop` profile belongs to the Electron application and
   is refused by the install documentation and by `bsim setup`.

@@ -14,7 +14,7 @@ the Electron application.
 |---|---|
 | Is this a plugin or a dependency? | A **bundle**: `package.json` declares `dsh.bundle.patch`, so it contributes one configuration layer. Installing it inserts the `agent-team`, `tool-agent-team`, and `bizsim-hitl-answerer` host rows plus the `preset-lead`/`analyst`/`critic`/`panelist`/`validator` rows. |
 | Which profile? | Its own **`bizsim`** profile (the manual's dedicated flow), or any Web profile you already run. A shared profile gets no default preset, locale, or workspace row from this pack. |
-| Prerequisites | DSH `>=0.2.1-rc.2 <0.3.0` (declared as `engines.dsh`), Node `^22.19.0 \|\| >=24.0.0`, pnpm available to DSH. |
+| Prerequisites | DSH `>=0.2.1-rc.5 <0.3.0` (declared as `engines.dsh`), Node `^22.19.0 \|\| >=24.0.0`, pnpm available to DSH. |
 | How do I know it works? | `dsh --profile <p> --dump-config` contains the rows above; `bsim doctor --profile <p>` exits 0; the page shows the BizSim Lead preset. |
 | Where does configuration live? | Defaults that ship with the bundle live in `cordis.patch.yml`; user changes live in the profile's `cordis.patch.yml`; `bsim setup` may create the bare web profile when it is missing, but it never installs the pack or writes a profile row. There is no second settings store. |
 | Upgrade and rollback? | Reinstall the newer artifact and restart the profile. DSH has no command-level rollback: rollback is reinstalling the older version; record the current version first. |
@@ -284,7 +284,7 @@ record; `bsim clean` removes the record and nothing else.
 
 ## Compatibility
 
-- **DSH**: `engines.dsh: ">=0.2.1-rc.2 <0.3.0"` (a tested range); keyless
+- **DSH**: `engines.dsh: ">=0.2.1-rc.5 <0.3.0"` (a tested range); keyless
   install/doctor has been exercised against the pinned `dsh-v0.2.1-rc.2` source.
   The FAQ baseline is `dsh-v0.2.1-rc.3`; a real page/model turn is separate
   evidence and is not claimed by this pack.

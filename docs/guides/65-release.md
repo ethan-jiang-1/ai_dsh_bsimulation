@@ -55,7 +55,7 @@ version.
   and leaves the settings to the user. Tag `0.1.1` was the latest annotated
   release then; tag `0.1.0` is **defective** (it predates the release artifact,
   so a tag install produces no `bsim` command). Do not use it.
-- The manifest declares `engines.dsh: ">=0.2.1-rc.2 <0.3.0"` (tested range),
+- The manifest declares `engines.dsh: ">=0.2.1-rc.5 <0.3.0"` (tested range),
   `license`, `repository`, and no `bin`. `dsh.compatibility.dshReleases` is gone:
   DSH reads `engines.dsh` (or dsh peer ranges), not that field.
 - `pnpm verify` includes the `pack-artifact` and `pack-install` gates;
@@ -178,7 +178,7 @@ keyless smoke.
 
 The manifest is publish-clean: no `private`, an `author`, `keywords`, a
 user-facing `description`, **no `bin`** (the data CLI is invoked by its path), and `engines.dsh` stating a
-**tested range** (`>=0.2.1-rc.2 <0.3.0`): rc.5 already enforces engines, and a
+**tested range** (`>=0.2.1-rc.5 <0.3.0`): rc.5 already enforces engines, and a
 floor-only range would admit 0.3+ hosts the pack never ran. A vendor bump is a
 pack compatibility event; widen the ceiling only after the new host is tested.
 

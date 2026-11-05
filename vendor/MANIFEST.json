@@ -2,8 +2,8 @@
   "mode": "submodule",
   "path": "vendor/dsh",
   "url": "https://github.com/deepseek-ai/deepseek-harness.git",
-  "tag": "dsh-v0.2.1-rc.2",
-  "commit": "687f282e8625c6b8d11ff58211a90524be2e4317",
+  "tag": "dsh-v0.2.1-rc.5",
+  "commit": "b830ec950faba0a46dda564be3e2d854afed94f1",
   "added_at": "2026-10-21T16:55:00+08:00",
   "init": "git submodule update --init --recursive",
   "notes": "vendor/dsh is a gitlink (mode 160000), not tracked source files. Do not edit the submodule."
