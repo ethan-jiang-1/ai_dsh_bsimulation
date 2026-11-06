@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-04
 type: Task
+review: agent
+reviewed: 2026-11-06
+reviewer: agent (deepseek-v4.1)
+review_note: test-only: v3 PEV boundary pinned; M11 killed; 984/984 pass
 ---
 
 # Issue: PEV v4 边界在 v3 run 上无测试
@@ -53,3 +57,7 @@ type: Task
 - 新增测试在 `>= 4` 被改成 `>= 3` 时失败（M11 killed）；
 - 正常树全绿；
 - 不改产品代码，无 spec delta。
+
+## 落地关联
+
+- change: none (direct: 测试-only，无行为变化。)

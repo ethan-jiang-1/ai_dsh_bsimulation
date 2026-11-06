@@ -111,3 +111,29 @@ test('a non-candidate run records a disposition with no candidate', () => {
   const row = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8').trim().split('\n').at(-1);
   assert.match(row, /\| none \|/);
 });
+
+test('a v3 run does not apply the v4 PEV source binding', () => {
+  // run-protocol scopes the source_iteration/source_basis_digest header checks
+  // to v4+. A v3 run keeps the base PEV lane contract, so corrupted v4-only
+  // headers must not fail the gate. M11 flips `>= 4` to `>= 3` in pev.mjs;
+  // this test is the one that kills that survivor.
+  const runDir = atSimulated('stress_test');
+  writePevLane(runDir, 'pev/a', 1, 'pass');
+  syncEvidenceHeaders(runDir);
+  assert.equal(runGate(runDir, 'pev').ok, true);
+
+  const stateFile = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  state.run_schema_version = 3;
+  fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+
+  for (const name of ['PLAN.md', 'VALIDATE.md']) {
+    const file = path.join(runDir, 'pev/a/iter-1', name);
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8')
+      .replace(/- source_iteration: \d+/, '- source_iteration: 999')
+      .replace(/- source_basis_digest: [a-f0-9]+/, `- source_basis_digest: ${'f'.repeat(64)}`), 'utf8');
+  }
+
+  const result = runGate(runDir, 'pev');
+  assert.equal(result.ok, true, `a v3 run must not apply the v4 binding: ${result.errors.join('; ')}`);
+});
