@@ -1,8 +1,10 @@
 ---
-status: 需要人
+status: 已结
 opened: 2026-11-03
 type: Task
-blocked_by: owner
+review: skipped
+reviewed: 2026-11-07
+review_note: retired to trigger T-024: no registry auth or public index URL; not published
 ---
 
 # Issue: 发布 0.5.0 与 hosted market index
@@ -61,3 +63,13 @@ Discover——因此都不可用，发行只能停在“本地 tarball”。
 - 提供一个可公开访问的 `market-index.json` URL（仓库是 private，GitHub raw 不可用）。
 - 拿到之后：`npm publish` → `pnpm market:index --published-at <epoch>` → 托管 JSON →
   README 写 URL → `npm view` 校验 → `backlog:move --status 已结 --review user ...`。
+
+## 特别处理
+
+- 2026-11-07：不再作为 live backlog 等待。关闭为 `已结`（review: skipped），把重开条件
+  交给 trigger **T-024**。这不是“已发布”，只是“不再占 live 卡位”；when 条件满足时
+  按 T-024 新建卡执行。
+
+## 落地关联
+
+- change: none (none: 这是交付动作，不是契约变更；发布本身不产生 delta spec)
