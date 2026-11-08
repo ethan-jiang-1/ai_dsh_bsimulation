@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-08
 type: Task
+review: user
+reviewed: 2026-11-08
+reviewer: human:bowhead
+review_note: User confirmed archive on 2026-11-08 after the landed README/manual review. Human cold-read (#1) and install-from-scratch (#9) were not separately re-run in this session; mechanical gates and the two-axis agent review were green.
 ---
 
 # Issue: README 与安装手册改为使用者面向，开发面归位既有入口
@@ -244,8 +248,8 @@ runs/case-<slug>/ 小树：state.json / RUN_RECORD.md / BASIS / scenarios / pane
 
 - 卡已 `待落地`；change `readme-manual-user-path` 已开并实现（8/8 tasks；独立 standards/spec review 无硬问题）。
 - `pnpm verify`、`pnpm test`、`pnpm test:coverage`、`pnpm openspec:check` 已过；冷读代理与干净 shell 记录在 change design。
-- 剩余：真人冷读（验收 #1）与从零装（#9）；通过后 `pnpm openspec:archive ... --close --review user --skip-specs`。
-- 若用户验收未完成，卡保持 `待落地`，不提前归档。
+- 2026-11-08 用户确认归档；#1（真人冷读）与 #9（从零装）未在本次会话单独重跑，review_note 记录这一边界。
+- 归档后卡与 change 同步移入 archive；不 push。
 
 ## 验收标准
 
@@ -278,4 +282,4 @@ runs/case-<slug>/ 小树：state.json / RUN_RECORD.md / BASIS / scenarios / pane
 
 ## 落地关联
 
-- change: `readme-manual-user-path` (proposed)
+- change: `readme-manual-user-path` (archived 2026-11-08)

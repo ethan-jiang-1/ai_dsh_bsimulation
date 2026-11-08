@@ -91,6 +91,7 @@ case runs; keep them for provenance and do not read them as runtime contract.
 - `2026-11-04-coverage-baseline-slim` — D108 path-list baseline; per-file advisory removed.
 - `2026-11-04-install-proof-once` — D109 install gate proof; duplicate install test removed.
 - `2026-11-04-static-unused` — D110 unused locals/params in static-shapes.
+- `2026-11-08-readme-manual-user-path` — D113 product README, twelve-section manual, README↔manual command test.
 
 ## Load-bearing history — do not move
 
