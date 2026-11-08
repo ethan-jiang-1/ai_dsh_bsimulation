@@ -25,7 +25,7 @@
 | Which tests or gates prove the repo? | [tests/README](../tests/README.md) + [checks/README](../checks/README.md) |
 | What "done" means | [evaluation.md](evaluation.md) |
 | How do I cut a release? | [guides/65-release.md](guides/65-release.md) |
-| How does a recipient install the pack? | [`_dist/安装手册.md`](../_dist/安装手册.md) |
+| How does a recipient install the pack? | [README#install](../README.md#install-in-five-minutes) for the shortest path; [`_dist/安装手册.md`](../_dist/安装手册.md) for the complete manual |
 | How do I start the pack in its own environment? | [guides/66-standalone.md](guides/66-standalone.md) |
 | How does the pack conform to DSH publish/data rules? | [guides/67-dsh-pack-conformance.md](guides/67-dsh-pack-conformance.md) |
 | How is the delivery composed, installed, started and retired? | [guides/68-distribution.md](guides/68-distribution.md) |

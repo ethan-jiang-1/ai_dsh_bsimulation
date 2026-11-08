@@ -1,129 +1,126 @@
 # BizSim on DSH
 
-A DSH-native **distribution**: the pack ships a bundle, a dedicated `bizsim`
-profile starts it, and the product works inside a user-specified project
-directory. A business plan (BP) goes in; a governed what-if simulation, an
-independent expert panel, and a decision brief come out — written into that
-project. Humans keep the business decision.
+BizSim turns a business plan into a governed what-if simulation, an independent
+expert panel, and a decision brief. It runs inside DSH and writes its artifacts
+into your project; you keep the business decision.
 
-## What "distribution" means here
+![BizSim start screen (2026-11-05 probe): new simulation, cockpit, and cases entries](docs/assets/readme-first-screen.png)
 
-```text
-① the pack        presets · skills · scaffold · bsim CLI · host half · cockpit   read-only
-② the profile     dsh --profile bizsim, its bundle roster, its settings          user-owned, repairable
-③ your workspace  your project directory; <workspace>/runs/ is all BizSim writes user-owned
+## What you get
+
+- **A governed run**, not a chat answer: BP → Basis → scenarios → panel → FINAL.
+- **An independent panel**: Lead, analyst, critic, panelists, and validators.
+- **A decision brief** with provenance, dissent, and the open unknowns.
+- **Your project stays yours**: everything lands in `<project>/runs/case-<slug>/`.
+
+![Decision brief (2026-11-03 probe, real DSH page): verdict, crux, dissent, unknowns, and options](docs/assets/readme-decision-brief.png)
+
+## Install in five minutes
+
+Needs: DSH 0.2.1-rc.5 to <0.3.0 (check `dsh --version`), Node 22.19+ on 22.x
+or 24+, and pnpm. A model credential is needed to run a simulation, not to
+install; configure it in DSH Settings or the environment. This is a DSH plugin,
+not a separate app or runtime.
+
+A **BP** is your business plan; **H0/H1/H2** are the goal, route, and adoption checkpoints; a **governed run** has stages and evidence.
+
+Create the dedicated DSH profile (a named configuration) once; if `bizsim`
+already exists, skip step 1: `--from-default-profile` is a destructive rebuild
+that discards the profile's patch.
+
+```sh
+dsh --profile bizsim --from-default-profile web --dump-config   # 1) once; skip if it exists; rebuilds the patch
+dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.5.0.tgz   # 2) local tarball
+dsh --profile bizsim --port 3132   # 3) start; 3132 is the default
 ```
 
-The six decisions that make this a distribution (runtime, profile, patch layer,
-app surface, Harness home and data, lifecycle), and what we own on each, are in
-[68-distribution](docs/guides/68-distribution.md). The pack is the only publish
-unit; the profile is not a release artifact.
+The tarball is the file you received (or `_dist/`); the manual pins its name
+and SHA-256. The **Plugins** page takes the same path. After a CLI install,
+restart the profile: stop it (Ctrl-C), start it again; membership is read at
+startup. If `3132` is busy, pass another free port.
 
-The plugin's whole surface ships inside the pack. The only thing it creates in
-your project is **`runs/`**: one folder per question (`runs/case-<slug>/`), with
-its inputs, basis, scenarios, panel verdicts, and `deliverables/FINAL.md` inside.
-Nothing else in your project is created, edited, or deleted.
+Installed signs: **Plugins** shows `dsh-bizsim-pack`; the page has the **BizSim
+Lead** preset; a real start has no `did not activate` on startup stderr. To check
+the composed config:
 
-A Lead session is created on **your project** (`header.cwd`), then bound to the
-run as its effective working directory. That is what lets the product act on the
-workspace while the run keeps its own instructions and artifacts.
+```sh
+dsh --profile bizsim --dump-config
+```
+
+The dump shows the rows but does not prove they activate; the real start does.
+
+The pack is not on npm yet. The local tarball is the only current install path;
+the registry form in the manual is "after publication".
+
+## First simulation
+
+1. Open the printed URL and choose your project folder (not the `runs/` folder).
+2. Start a new simulation; add the BP and the business question; choose quick
+   review, stress test, or decision review.
+3. Answer H0 (question and goal), then wait for the Basis and scenarios.
+4. Review the panel and the evidence, then answer H1 (route) and H2 (adopt,
+   revise, or reject).
+5. Read `deliverables/FINAL.md`, confirm, then `present` and `publish`.
+
+From the CLI, the same run can be created in the project:
+
+```sh
+export DSH_HOME="${DSH_HOME:-$HOME/.dsh}"
+node "$DSH_HOME/profiles/bizsim/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs" init --workspace ~/projects/acme --bp ./acme-bp.md --type decision_review --question "East-China DC: build now or phase it?"
+node "$DSH_HOME/profiles/bizsim/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs" list --workspace ~/projects/acme
+```
+
+`init` only creates the run bundle; the phase skills drive it, and the run-local
+`bsim status` shows the next step. `--bp` is read from your current directory.
+The optional setup step records the default project and never installs the
+pack; the manual shows the exact command.
+
+## Where the output lands
+
+```text
+<project>/runs/case-<slug>/
+  state.json             machine state, written only by bsim
+  RUN_RECORD.md          write-once identity
+  input/                 the BP and its provenance
+  basis/                 B-* assumptions and sources
+  scenarios/             the driver tree and scenarios
+  panel/                 rubric, verdicts, dissent
+  deliverables/FINAL.md  the decision brief
+```
+
+All paths are relative to the case folder. BizSim creates only `runs/`;
+uninstalling removes the deployment record and the package, never your run.
+
+## Common problems
+
+`bsim` below means the data CLI at the path above; it is not on PATH.
+
+| Symptom | Fix |
+|---|---|
+| `bsim: command not found` | The data CLI is not on PATH; use the `node .../scripts/bsim/cli.mjs` path above. |
+| No BizSim Lead on the page | Check the `preset-lead` row, restart the profile, and hard-refresh. Presets mount only in the Web surface. |
+| The first page is not my project | DSH creates a default workspace under Documents; choose your project folder in BizSim. |
+| `no workspace resolved` | Pass `--workspace <dir>`, set `BSIM_WORKSPACE`, or use the optional setup. |
+| `workspace ... is inside the DSH home` | Choose a project outside `$DSH_HOME`. |
+
+The full troubleshooting table, upgrade, uninstall, security, and limits are in
+the [Chinese install manual](_dist/安装手册.md), which ships beside the tarball.
+If it does not cover the problem, open an issue in this repository.
+
+## Working on this repo
+
+[AGENTS.md](AGENTS.md) is the agent entry; [60-dev-loop](docs/guides/60-dev-loop.md)
+is the human dev loop; [00-index](docs/00-index.md) is the fact map. The repo
+rules and commands are in those three, not here.
 
 ## Status
 
-> **Status: 0.5.0 distribution correction.** The delivery contract (six axes),
-> the terminology ledger, the per-fact data card and the host-only lifecycle are
-> in place. The pack installs through the in-app Plugins page or `dsh plugin`;
-> the data CLI runs from the installed pack and is not a `bin` or a launch entry.
-> npm publication is still pending. The keyless real-page probe mounts the pack
-> in a real npm `dsh`, binds a live session, and renders the case document —
-> eight checks, `DSH_BIN="$(type -P dsh)" pnpm test:page:dsh`, on a pinned host.
-> The model-driven turn is a controlled observation, and no human (L4) evidence
-> is claimed.
+0.5.0. The pack installs from the local tarball through the **Plugins** page or
+`dsh plugin`; npm publication is pending. The surface is Web-only. An automated
+page probe renders a real case on the pinned DSH host; the model turn is a
+recorded observation, not a guarantee, and no human end-to-end walkthrough has
+been collected. Evidence: [evaluation](docs/evaluation.md), [65-release](docs/guides/65-release.md).
 
-## Install (DSH Plugins page or `dsh plugin`)
-
-The pack is a normal DSH bundle. Create the dedicated profile once, install the
-pack through the host's own channel, then start the profile:
-
-```sh
-dsh --profile bizsim --from-default-profile web --dump-config   # once; destructive reset, no boot
-dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.5.0.tgz
-dsh --profile bizsim --port 3132
-```
-
-The in-app **Plugins** page takes the same spec (local tarball, absolute path, or
-a registry version after publication). After a CLI install, **restart the
-profile**: bundle membership is read at startup.
-
-`bsim setup` is **not required to start** (optional). It records which project
-this profile points at and where the pack is installed. It never installs the
-pack, never writes a profile row or patch, and never adds a product default; it
-**may** create the bare web profile when that profile does not exist yet:
-
-```sh
-bsim() { node "$DSH_HOME/profiles/bizsim/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs" "$@"; }
-bsim setup --profile bizsim --workspace ~/projects/acme
-```
-
-CLI automation is web-only: `dsh plugin --profile bizsim add <spec>` (never
-`--profile desktop`). `--dump-config` does not import modules; a real launch is
-the proof (no `did not activate`).
-
-## Quick start
-
-```sh
-# after the pack is installed (see above), point it at a project and start
-bsim setup --workspace ~/projects/acme        # records the default; no reinstall
-bsim start --workspace ~/projects/acme --port 3132
-
-# or create one review from the CLI
-bsim init --workspace ~/projects/acme --bp ./acme-bp.md --type decision_review \
-  --question "East-China DC: build now or phase it?"
-bsim list --workspace ~/projects/acme
-```
-
-`bsim start` execs the native `dsh --profile bizsim` with `BSIM_WORKSPACE`; the
-page reads it through `GET /bizsim/workspace`. Without a workspace it still
-starts and the first screen asks for one. The old `--data` / `BSIM_CASES` /
-`casesRoot` path is removed; an old run set is imported once with
-`bsim adopt /old/cases/case-x --workspace ~/projects/acme` (copy by default).
-
-## Layout
-
-See [AGENTS.md](AGENTS.md) for the full layout and rules. Short version:
-
-- `vendor/dsh/` — pinned DSH submodule (run `git submodule update --init --recursive` first)
-- `packages/bizsim-pack/` — the only publish unit: presets, skills, scaffold,
-  `bsim` CLI, host half, cockpit client
-- `_dist/` — generated handoff: tarball (ignored) + tracked [安装手册](_dist/安装手册.md)
-- `dev/`, `runtime/`, `runs/` — dev environment, isolated home, and this repo's dev run set
-- `_backlog/`, `openspec/`, `docs/` — intent, contract, current documentation
-
-## Develop
-
-```sh
-git submodule update --init --recursive
-pnpm install
-source dev/env.sh          # DSH_HOME=runtime/harness-home
-pnpm verify                # L0 structure gates
-pnpm test                  # keyless tests
-pnpm dev:gui               # isolated Web GUI; reuse-first, prints the URL
-pnpm bsim --help
-pnpm export-dist           # _dist/ tarball + generated install manual
-```
-
-The dev Web surface is `pnpm dev:gui`: reuse-first, it starts the profile and
-prints the token URL (`--overlays` adds the dev-only patches). Ports stay
-non-3080; see [guides/63-dev-environment.md](docs/guides/63-dev-environment.md).
-Scripted agents call `bash dev/gui.sh --json` directly; pnpm adds startup cost.
-
-## Design
-
-The map is [docs/00-index.md](docs/00-index.md): one question per row, no second
-hand-kept index. Non-negotiables live in [CHARTER.md](CHARTER.md), the vocabulary
-in [CONTEXT-MAP.md](CONTEXT-MAP.md), and what "done" means in
-[docs/evaluation.md](docs/evaluation.md).
-
-## Non-goals (v1)
+## Non-goals
 
 No forecast, no automatic decision, no Monte Carlo, no audit/legal/tax opinion; no Desktop app, no second launcher, no second installer, no second updater.

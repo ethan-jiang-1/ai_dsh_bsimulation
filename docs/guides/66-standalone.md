@@ -29,24 +29,32 @@ never creates a default case root or a second data directory.
 
 ## Bootstrap
 
+The install is the host's own three commands: create the profile from the shipped
+`web` template, `dsh plugin --profile <p> add <spec>`, then `dsh --profile <p>`.
+The spec is a registry name once published, a git address, or a local tarball
+path (also accepted by the in-app **Plugins** page).
+
 ```sh
-cd /path/to/dsh-bizsim-pack
-node scripts/bsim/cli.mjs setup \
-  --home /path/to/bizsim-home \
-  --profile bizsim \
-  --workspace /path/to/project
+export DSH_HOME=/path/to/bizsim-home
+dsh --profile bizsim --from-default-profile web --dump-config
+dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-<version>.tgz
+dsh --profile bizsim --port 3132
 ```
 
 `<version>` is the release version; the generated
-[`_dist/安装手册.md`](../../_dist/安装手册.md) carries the current one. The
-whole install is the host's own three commands: create the profile from the
-shipped `web` template, `dsh plugin --profile <p> add <spec>`, then
-`dsh --profile <p>`. The spec is a registry name once published, a git address, or
-a local tarball path (also accepted by the in-app **Plugins** page). `bsim setup`
-below is optional: starting the product does not require it, and the first screen
-asks for the project folder when no record exists.
+[`_dist/安装手册.md`](../../_dist/安装手册.md) carries the current one. After the
+profile restarts, `bsim setup` is optional: starting the product does not require
+it, the first screen asks for the project folder when no record exists, and it
+never installs the pack.
 
 `bsim setup`:
+
+```sh
+export DSH_HOME=/path/to/bizsim-home
+node "$DSH_HOME/profiles/bizsim/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs" setup \
+  --profile bizsim \
+  --workspace /path/to/project
+```
 
 1. refuses the global DSH home unless `--allow-global` is explicit;
 2. refuses a home or workspace inside the pack, and a workspace inside the

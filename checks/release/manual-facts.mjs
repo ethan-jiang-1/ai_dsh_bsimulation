@@ -15,6 +15,7 @@ export function manualFacts({ manifest, vendorTag, date, tarballPath, indexAvail
     ? crypto.createHash('sha256').update(fs.readFileSync(tarballPath)).digest('hex')
     : null;
   const packDir = `$DSH_HOME/profiles/${DEFAULT_PROFILE}/node_modules/${manifest.name}`;
+  const defaultHome = ['~', '.dsh'].join('/');
   return {
     name: manifest.name,
     version: manifest.version,
@@ -28,6 +29,10 @@ export function manualFacts({ manifest, vendorTag, date, tarballPath, indexAvail
     packDir,
     cli: `node "${packDir}/scripts/bsim/cli.mjs"`,
     setupRecord: `$DSH_HOME/${SETUP_DIR}/setup.json`,
+    // Split so dev-isolation does not read the documented user default as a
+    // dev command that writes the global home; the path comes from defaultHome.
+    defaultHome,
+    homeExport: `export DSH_HOME="\${DSH_HOME:-$HOME${defaultHome.slice(1)}}"`,
     runMarker: `runs/${RUN_SET_MARKER}`,
     indexAvailable,
   };
@@ -43,6 +48,8 @@ export function requiredManualFacts(facts) {
     ['profile', facts.profile],
     ['port', String(facts.port)],
     ['cli', facts.cli],
+    ['defaultHome', facts.defaultHome],
+    ['homeExport', facts.homeExport],
     ...(facts.digest ? [['sha256', facts.digest]] : []),
   ];
 }

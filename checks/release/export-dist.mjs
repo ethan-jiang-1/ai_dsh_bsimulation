@@ -82,16 +82,19 @@ const manual = `# ${facts.name} 安装手册
 | 打包日期 | ${facts.date} |
 | 验证基线 | DSH \`${facts.baseline}\`（Node 22.19+ / 24+） |
 
-这是 BizSim on DSH 的一份**发行版**：pack 提供五个 preset、run 模板、\`bsim\` 数据
-CLI、host 行与 cockpit client；\`dsh --profile ${facts.profile}\` 启动它。**插件内容
-全在包里；你的产物全在你自己的项目目录里**，产品只在你选定的 workspace 下创建
-\`runs/\`。六轴与各自 owner 见仓库内的 \`docs/guides/68-distribution.md\`。
+它给 DSH 加了一层受治理的业务推演：业务计划（BP）进，Basis、情景、专家面板、
+决策简报出；产物写进你自己的项目目录。**它不是独立应用，也不是新运行时**：
+\`dsh --profile ${facts.profile}\` 启动它，产品只在你的项目下创建 \`runs/\`。
+机制与交付 owner 见仓库内 \`docs/guides/68-distribution.md\`；本手册只讲安装与使用。
 
 ## 一、这是什么
 
+你会得到一次**受治理的推演**：BP → Basis（带来源的假设）→ 情景 → 独立专家面板 →
+决策简报。人保留最终业务决策。
+
 \`\`\`text
 pack（只读内容） → profile（启动组合） → 你的 workspace（用户项目）
-                                      └─ runs/case-<slug>/   一次评审的产物
+                                      └─ runs/case-<slug>/   一次推演的产物
 \`\`\`
 
 - 启动入口：\`dsh --profile ${facts.profile}\`（或薄封装 \`bsim start\`）。
@@ -104,16 +107,25 @@ pack（只读内容） → profile（启动组合） → 你的 workspace（用�
 
 - Node \`^22.19.0 || >=24.0.0\`；pnpm/Corepack 可用。
 - 已安装 DSH：支持范围 \`${facts.enginesDsh}\`（两端都是声明值，\`engines.dsh\` 同时收上限）；
-  低于地板会在写入依赖前被拒绝。
+  用 \`dsh --version\` 确认；低于地板会在写入依赖前被拒绝。
 - 当前发布物是 tarball；Plugins 页可以直接选择本地 tarball 或解包路径。
   发布到 registry 后可用包名；本手册不声称未发布的包名。
 - 端口：默认 ${facts.port}；不要占用 3080（DSH 全局 GUI）。
 - 不需要 root；安装只写 \`$DSH_HOME\` 与目标 profile。
+- 数据 CLI 不在 PATH。下文的 \`${facts.cli}\` 是安装后的绝对路径；\`DSH_HOME\` 未导出时
+  默认 \`${facts.defaultHome}\`，先让它成立：
+
+  \`\`\`sh
+  ${facts.homeExport}
+  \`\`\`
+
+  后文所有 \`$DSH_HOME\` 命令都假定这一行已执行；换 shell 重新 export。
+  若你用自定义 home，先把 \`DSH_HOME\` 设成它；\`bsim setup\` 会打印同一条路径。
 
 ## 三、选择运行时
 
-DSH 由你提供，本发行版不携带运行时：npm 全局安装、官方 Desktop 内置、源码树都可以，
-只要 \`dsh --version\` 落在上面的范围内。容器/镜像属于部署包装，不是第四种运行时。
+DSH 由你提供：npm 全局、官方 Desktop 内置或源码树，只要 §二 的 \`dsh --version\` 在范围内。
+容器/镜像属于部署包装，不是第四种运行时。
 
 ## 四、安装
 
@@ -127,66 +139,107 @@ dsh --profile ${facts.profile} --from-default-profile web --dump-config
 \`\`\`
 
 \`--from-default-profile\` 是**破坏性重建**：只用于首次创建或救援，不要当升级。
+已有 \`${facts.profile}\` profile 就跳过这一步；它会丢弃该 profile 的 patch。
 \`--dump-config\` 让这一步只创建、不启动。
 
-### 4.2 装插件
+### 4.2 装插件（当前可用路径：本地 tarball）
 
-registry 上有版本后（推荐）：
-
-\`\`\`sh
-dsh plugin --profile ${facts.profile} add ${facts.name}@${facts.version}
-\`\`\`
-
-现在也可以装本地 tarball（与本手册同目录）：
+当前发布物是本地 tarball（与本手册同目录），这是唯一已发布的安装路径：
 
 \`\`\`sh
 dsh plugin --profile ${facts.profile} add /path/to/${facts.tarball}
 \`\`\`
 
-也可以在 Web 的 **Plugins** 页添加同一个 spec（tarball 的绝对路径，或 registry 包名）。
-装完**重启 profile**：bundle 成员变化只在启动时生效。
+也可以在 Web 的 **Plugins** 页添加同一个 spec（tarball 的绝对路径）。装完
+**重启 profile**：bundle 成员变化只在启动时生效。
+
+registry 上有版本后（首次发布后），推荐用包名：
+
+\`\`\`sh
+dsh plugin --profile ${facts.profile} add ${facts.name}@${facts.version}
+\`\`\`
+
+本版本尚未发布到 registry，所以这条命令现在不可用；不要把它当作当前路径。
 
 ### 4.3 可选：记录 workspace（不装包、不改 profile）
 
 \`bsim setup\` **不是启动的前提**。它只给这个 profile 写一条部署记录
-（\`${facts.setupRecord}\`），让后续 \`bsim\` 命令与页面命中同一个项目；它不创建、
-不装、不修改 profile，也不写 Lead/中文默认值。命令是：
+（\`${facts.setupRecord}\`），让后续命令与页面命中同一个项目；它不创建、不装、
+不修改 profile，也不写 Lead/中文默认值。安装并重启后，可选地运行：
 
 \`\`\`sh
 ${facts.cli} setup --profile ${facts.profile} --workspace ~/projects/acme
 \`\`\`
 
-若 pack 还不在 \`dsh.profile.bundles\` 里，它会在写任何文件前失败，并让你先走上面
+若 pack 还不在 \`dsh.profile.bundles\` 里，它会在写任何文件前失败，并让你先走
 4.2。CLI 是面绑定的：可管理 web/headless/sdk 显式 profile，**不能** \`--profile desktop\`。
 
 ${discover}
 
 ## 五、首次启动
 
+### 5.1 打开并选择项目
+
 \`\`\`sh
 dsh --profile ${facts.profile} --port ${facts.port}
 \`\`\`
 
-打开打印的 \`http://127.0.0.1:${facts.port}/?token=…\`；首屏会请你选项目目录。
+打开打印的 \`http://127.0.0.1:${facts.port}/?token=…\`；首屏会请你选择项目目录。
+选择你的业务项目（已有目录），不要选 \`runs/\` 本身。第一次选择后，页面会记住
+这个 workspace。
+
+### 5.2 第一次推演
+
+1. 在项目里新建一次推演，选择推演类型（quick review / stress test / decision review）。
+2. 放入 BP，写清这次要回答的业务问题。
+3. 回答 H0（问题与目标），等 Basis 与情景生成。
+4. 审阅专家面板与证据，回答 H1（路线）与 H2（采纳/修改/拒绝）。
+5. 在 case 目录的 \`deliverables/FINAL.md\` 阅读决策简报；确认后 \`present\` 与
+   \`publish\`（present 记录交付回执，publish 核对 present 与 session 证据）。
+
+不想走页面时，可以从项目目录用 CLI 创建同一种 run：
+
+\`\`\`sh
+${facts.cli} init --workspace ~/projects/acme --bp ./acme-bp.md --type decision_review --question "East-China DC: build now or phase it?"
+${facts.cli} list --workspace ~/projects/acme
+\`\`\`
+
+### 5.3 token 与访问
+
 DSH 原生首启只有 token 门：无 token 401，带 token 303 + 30 天 HttpOnly cookie
-后进 SPA；没有欢迎页/向导。第一次看到什么由 BizSim client 回答。
+后进 SPA；没有欢迎页/向导。启动 URL 带 process token，是凭据；不要截图或贴日志。
 
 ## 六、验证
 
-1. \`dsh --profile ${facts.profile} --dump-config\` 里能看到 \`bizsim-hitl-answerer\`、
-   \`agent-team\`、\`tool-agent-team\` 和 \`preset-lead\` 等行；dump 只合成补丁栈，
-   不证明 row 激活。
-2. 真启动一次：stderr 没有 \`did not activate\` / \`skipping profile bundle\`。
-3. \`${facts.cli} doctor --profile ${facts.profile} --workspace ~/projects/acme\`
+装好的标志（先看界面，再看配置）：
+
+1. **Plugins 页**出现 \`${facts.name}\`，且是启用状态。
+2. 页面出现 **BizSim Lead** preset；新建推演时能看到入口。
+3. 真启动一次：stderr 没有 \`did not activate\` / \`skipping profile bundle\`。
+
+再看机器状态：
+
+4. 检查合成配置：
+
+   \`\`\`sh
+   dsh --profile ${facts.profile} --dump-config
+   \`\`\`
+
+   输出里能看到 \`bizsim-hitl-answerer\`、\`agent-team\`、\`tool-agent-team\` 和
+   \`preset-lead\` 等行；dump 只合成补丁栈，**不证明 row 激活**。
+5. \`${facts.cli} doctor --profile ${facts.profile} --workspace ~/projects/acme\`
    输出 PASS；one-of-two 冲突会被点名。
 
 ## 七、配置
 
-配置层从低到高：bundle patch → profile patch（Settings UI 写这里）→ home patch →
-CLI \`--patch\`。本 pack 只提供 bundle 默认值；**不写你的 profile**。
-Lead preset 由客户端在创建会话时显式选择（\`agentPreset: 'lead'\`）；中文界面、
-Trajectory 标签等是用户设置，在 DSH Settings 或 profile patch 里自己改。
-部署记录 \`${facts.setupRecord}\` 只记“部署在哪”，不是设置袋。
+日常设置先看这里：
+
+- Lead preset 由客户端在创建会话时显式选择（\`agentPreset: 'lead'\`）；不需要你写 profile row。
+- 中文界面、Trajectory 标签等是用户设置，在 DSH Settings 里改，不要写进本 pack。
+- 部署记录 \`${facts.setupRecord}\` 只记“部署在哪”，不是设置袋。
+
+机制（需要时再看）：配置层从低到高是 bundle patch → profile patch（Settings UI 写这里）
+→ home patch → CLI \`--patch\`。本 pack 只提供 bundle 默认值；**不写你的 profile**。
 
 ## 八、升级
 
@@ -225,12 +278,21 @@ ${facts.cli} uninstall --profile ${facts.profile} --legacy-rows
 
 ## 十、故障排查
 
+下表用 \`bsim\` 指 §二 的绝对路径；它不在 PATH。
+
+先看最常遇到的四条：
+
 | 现象 | 处理 |
 |---|---|
 | \`bsim: command not found\` | 数据 CLI 不在 PATH。用 \`${facts.cli}\`（或 run 内 \`./bin/bsim\`） |
 | 页面没有 BizSim Lead | 确认 profile 有 \`preset-lead\`；重启 Web 并硬刷新；preset 只在 Web 挂载 |
 | 首个页面不是我的项目 | DSH 首用会建一个 Documents 下的默认 workspace，它不是你的项目；用 BizSim 里的选择/打开 |
 | \`no workspace resolved\` | \`bsim start --workspace <dir>\`，或 \`BSIM_WORKSPACE=<dir>\`，或 \`bsim setup --workspace <dir>\` |
+
+其余问题：
+
+| 现象 | 处理 |
+|---|---|
 | \`workspace ... is inside the DSH home\` | 换到 \`$DSH_HOME\` 外的项目目录 |
 | \`BSIM_CASES was removed\` / \`--data was removed\` | 改用 \`--workspace <项目目录>\`；旧数据用 \`bsim adopt\` |
 | \`legacy-cwd-is-run\` | 旧 session 不能作为新模型证据；在项目 workspace 上新开 session |
@@ -251,10 +313,10 @@ ${facts.cli} uninstall --profile ${facts.profile} --legacy-rows
 ## 十二、已知限制与证据
 
 - 当前 pack 是 source-mode tarball，未发布 npm；Plugins 页可选本地 tarball/路径。
-- 只支持 Web preset 组合；headless/SDK 不走 preset/cockpit。
-- 只支持 Web 面：Desktop 的 \`desktop\` profile 由 Electron 独占，安装与 \`bsim setup\` 都不写它。
-- 机器可跑的页面证据：\`DSH_BIN="$(type -P dsh)" pnpm test:page:dsh\` 在真实 DSH 宿主里渲染决策文档（8 项检查），产物是仓库内的 \`runtime/e2e/dsh-page/\`；它是**开发证据，不是随包交付的验收**。真人（L4）走查尚未采集。
+- 只支持 Web preset 组合；headless/SDK 不走 preset/cockpit，Desktop 的 \`desktop\` profile 也不写。
 - Agent Teams 是 one-of-two，依赖两个实验插件；\`bsim doctor\` 会点名冲突。
+- 页面证据是开发证据，不是随包交付的验收；证据记录见仓库 \`docs/evaluation.md\` 与
+  \`docs/guides/65-release.md\`；真人（L4）走查尚未采集。
 
 ---
 

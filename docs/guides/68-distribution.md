@@ -74,6 +74,11 @@ launch command. It ensures the profile exists (creating a bare web profile when
 missing), refuses to run before the pack is a profile layer, and never installs
 the pack or writes a profile row/patch.
 
+The root README carries the shortest user path; the generated
+[`_dist/安装手册.md`](../../_dist/安装手册.md) is the complete install and usage
+contract; this page owns the six-axis delivery contract. D113 records that
+split.
+
 ## Deliberate deviations
 
 These are choices, not drift. Each names the failure it prevents and the
