@@ -17,10 +17,9 @@ into your project; you keep the business decision.
 
 ## Install in five minutes
 
-Needs: DSH 0.2.1-rc.5 to <0.3.0 (check `dsh --version`), Node 22.19+ on 22.x
-or 24+, and pnpm. A model credential is needed to run a simulation, not to
-install; configure it in DSH Settings or the environment. This is a DSH plugin,
-not a separate app or runtime.
+Needs: DSH 0.2.1-rc.5 to <0.3.0, Node 22.19+ on 22.x or 24+, and pnpm. A model
+credential is needed to run a simulation, not to install; configure it in DSH
+Settings or the environment. This is a DSH plugin, not a separate app or runtime.
 
 A **BP** is your business plan; **H0/H1/H2** are the goal, route, and adoption checkpoints; a **governed run** has stages and evidence.
 
@@ -39,9 +38,13 @@ and SHA-256. The **Plugins** page takes the same path. After a CLI install,
 restart the profile: stop it (Ctrl-C), start it again; membership is read at
 startup. If `3132` is busy, pass another free port.
 
-Installed signs: **Plugins** shows `dsh-bizsim-pack`; the page has the **BizSim
-Lead** preset; a real start has no `did not activate` on startup stderr. To check
-the composed config:
+`dsh plugin add` may warn about peer dependencies; DSH supplies them in-box.
+On a fresh home, dismiss DSH's preview/auth prompts, open the right sidebar,
+and choose **New simulation** (`新建推演`) to pick your project folder.
+
+Installed signs: **Plugins** shows `dsh-bizsim-pack`; the right sidebar has
+**New simulation**, **BizSim Cockpit**, and **Cases**; a run's session shows the
+**BizSim Lead** preset; no `did not activate` on startup stderr. Check:
 
 ```sh
 dsh --profile bizsim --dump-config
@@ -54,12 +57,11 @@ the registry form in the manual is "after publication".
 
 ## First simulation
 
-1. Open the printed URL and choose your project folder (not the `runs/` folder).
-2. Start a new simulation; add the BP and the business question; choose quick
-   review, stress test, or decision review.
+1. Open the right sidebar → **New simulation**; choose your project folder
+   (not its `runs/` directory).
+2. Add the BP and question; choose quick review, stress test, or decision review.
 3. Answer H0 (question and goal), then wait for the Basis and scenarios.
-4. Review the panel and the evidence, then answer H1 (route) and H2 (adopt,
-   revise, or reject).
+4. Review the panel and evidence, then answer H1 (route) and H2 (adopt/revise/reject).
 5. Read `deliverables/FINAL.md`, confirm, then `present` and `publish`.
 
 From the CLI, the same run can be created in the project:
@@ -89,7 +91,8 @@ pack; the manual shows the exact command.
 ```
 
 All paths are relative to the case folder. BizSim creates only `runs/`;
-uninstalling removes the deployment record and the package, never your run.
+`bsim uninstall` removes the deployment record and `dsh plugin remove` removes
+the package; neither removes your run.
 
 ## Common problems
 
@@ -98,8 +101,8 @@ uninstalling removes the deployment record and the package, never your run.
 | Symptom | Fix |
 |---|---|
 | `bsim: command not found` | The data CLI is not on PATH; use the `node .../scripts/bsim/cli.mjs` path above. |
-| No BizSim Lead on the page | Check the `preset-lead` row, restart the profile, and hard-refresh. Presets mount only in the Web surface. |
-| The first page is not my project | DSH creates a default workspace under Documents; choose your project folder in BizSim. |
+| No BizSim Lead on the page | Open the right sidebar → **New simulation**; the Lead chip appears when the run's session starts. Check the `preset-lead` row, restart the profile, and hard-refresh. Presets mount only in the Web surface. |
+| The first page is not my project | The New simulation form defaults to a DSH workspace under Documents; use **Choose project folder** to pick your project. |
 | `no workspace resolved` | Pass `--workspace <dir>`, set `BSIM_WORKSPACE`, or use the optional setup. |
 | `workspace ... is inside the DSH home` | Choose a project outside `$DSH_HOME`. |
 

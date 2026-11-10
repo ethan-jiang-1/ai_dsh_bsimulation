@@ -13,21 +13,24 @@ the git tag, and the tarball. They must agree.
 | `dsh-bizsim-pack-<version>.tgz` | artifact | produced by `pnpm pack` from that commit |
 
 `vendor/MANIFEST.json` → `tag` is the pinned **DSH host**
-(`dsh-v0.2.1-rc.2`), a different project. Never compare it with this repo's
+(`dsh-v0.2.1-rc.5`), a different project. Never compare it with this repo's
 version.
 
 ## Current state
 
-- The working tree is `0.5.0`, tagged `0.5.0` (the tag names a release
-  candidate until it is published; `git tag --list` is the authority). `0.4.0` is
+- The working tree is `0.5.0`; tag `0.5.0` exists at `4f3d196` (2026-11-04), but
+  HEAD is ahead of it (`git rev-list --count 0.5.0..HEAD` is non-zero) and
+  `_dist/` is built from HEAD. **The tag and the handoff tarball are not the
+  same tree**, so `_dist/` is not publishable as `0.5.0`: cut a new patch version
+  from the reviewed tree, tag that commit, then `pnpm export-dist`. `0.4.0` is
   superseded before publication: 31 commits landed after that tag, including a new
   `run-protocol` requirement, so publishing it as `0.4.0` would have made the npm
   version and the git tag describe different trees. This is the
   distribution correction: one pack, one named `bizsim` profile, and the user's
   project as the workspace; runs live at `<workspace>/runs/case-<slug>/`. A Lead
   session is created on the project workspace (`header.cwd`) and bound to the run
-  as its effective working directory. Both package files agree on `0.5.0`;
-  tag/cut when approved.
+  as its effective working directory. Both package files agree on `0.5.0`; the
+  tag is a pre-publication candidate, not a release commit.
 - Compatibility: `BSIM_CASES`, the setup/data-root `--data`, and `casesRoot` are
   removed. A legacy setup record fails with a migration message; an old case root
   is not discovered. Rerun `bsim setup --workspace <project>` and copy each old

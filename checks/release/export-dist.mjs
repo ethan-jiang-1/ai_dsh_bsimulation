@@ -153,6 +153,9 @@ dsh plugin --profile ${facts.profile} add /path/to/${facts.tarball}
 也可以在 Web 的 **Plugins** 页添加同一个 spec（tarball 的绝对路径）。装完
 **重启 profile**：bundle 成员变化只在启动时生效。
 
+\`dsh plugin add\` 可能打印 \`Issues with peer dependencies found\`；这些包由 DSH
+宿主内置，\`engines.dsh\` 才是安装门，警告不代表安装失败。\`bsim doctor\` 是判据。
+
 registry 上有版本后（首次发布后），推荐用包名：
 
 \`\`\`sh
@@ -164,15 +167,17 @@ dsh plugin --profile ${facts.profile} add ${facts.name}@${facts.version}
 ### 4.3 可选：记录 workspace（不装包、不改 profile）
 
 \`bsim setup\` **不是启动的前提**。它只给这个 profile 写一条部署记录
-（\`${facts.setupRecord}\`），让后续命令与页面命中同一个项目；它不创建、不装、
-不修改 profile，也不写 Lead/中文默认值。安装并重启后，可选地运行：
+（\`${facts.setupRecord}\`），让后续命令与页面命中同一个项目；缺 profile 时它
+可能补建一个裸 web profile（只有 DSH 的 web 层），但不会安装 pack，也不写
+profile row/patch，不写 Lead/中文默认值。安装并重启后，可选地运行：
 
 \`\`\`sh
 ${facts.cli} setup --profile ${facts.profile} --workspace ~/projects/acme
 \`\`\`
 
-若 pack 还不在 \`dsh.profile.bundles\` 里，它会在写任何文件前失败，并让你先走
-4.2。CLI 是面绑定的：可管理 web/headless/sdk 显式 profile，**不能** \`--profile desktop\`。
+若 pack 还不在 \`dsh.profile.bundles\` 里，它会在写部署记录前失败，并让你先走
+4.2；若 profile 是这次补建的，它会留下一个裸 web profile，装包后重跑即可。
+CLI 是面绑定的：可管理 web/headless/sdk 显式 profile，**不能** \`--profile desktop\`。
 
 ${discover}
 
@@ -184,13 +189,14 @@ ${discover}
 dsh --profile ${facts.profile} --port ${facts.port}
 \`\`\`
 
-打开打印的 \`http://127.0.0.1:${facts.port}/?token=…\`；首屏会请你选择项目目录。
-选择你的业务项目（已有目录），不要选 \`runs/\` 本身。第一次选择后，页面会记住
-这个 workspace。
+打开打印的 \`http://127.0.0.1:${facts.port}/?token=…\`；首次启动先出现 DSH 的预览
+提示（Continue），随后可能提示登录/API Key（运行推演需要，安装不需要）。打开
+右侧栏的 **新建推演**，在表单里选择项目目录：已有业务项目，不要选 \`runs/\`
+本身。第一次选择后，页面会记住这个 workspace。
 
 ### 5.2 第一次推演
 
-1. 在项目里新建一次推演，选择推演类型（quick review / stress test / decision review）。
+1. 在右侧栏的 **新建推演** 里选择项目目录和推演类型（quick review / stress test / decision review）。
 2. 放入 BP，写清这次要回答的业务问题。
 3. 回答 H0（问题与目标），等 Basis 与情景生成。
 4. 审阅专家面板与证据，回答 H1（路线）与 H2（采纳/修改/拒绝）。
@@ -206,15 +212,17 @@ ${facts.cli} list --workspace ~/projects/acme
 
 ### 5.3 token 与访问
 
-DSH 原生首启只有 token 门：无 token 401，带 token 303 + 30 天 HttpOnly cookie
-后进 SPA；没有欢迎页/向导。启动 URL 带 process token，是凭据；不要截图或贴日志。
+DSH 原生首启的访问门是 token：无 token 401，带 token 303 + 30 天 HttpOnly cookie
+后进 SPA。首次启动还会看到 DSH 的预览提示和登录/API Key 提示；它们不是本插件的
+安装步骤。启动 URL 带 process token，是凭据；不要截图或贴日志。
 
 ## 六、验证
 
 装好的标志（先看界面，再看配置）：
 
 1. **Plugins 页**出现 \`${facts.name}\`，且是启用状态。
-2. 页面出现 **BizSim Lead** preset；新建推演时能看到入口。
+2. 右侧栏出现 **新建推演** / **BizSim Cockpit** / **案件** 入口；创建推演后的
+   会话显示 **BizSim Lead** preset。
 3. 真启动一次：stderr 没有 \`did not activate\` / \`skipping profile bundle\`。
 
 再看机器状态：
@@ -227,8 +235,9 @@ DSH 原生首启只有 token 门：无 token 401，带 token 303 + 30 天 HttpOn
 
    输出里能看到 \`bizsim-hitl-answerer\`、\`agent-team\`、\`tool-agent-team\` 和
    \`preset-lead\` 等行；dump 只合成补丁栈，**不证明 row 激活**。
-5. \`${facts.cli} doctor --profile ${facts.profile} --workspace ~/projects/acme\`
-   输出 PASS；one-of-two 冲突会被点名。
+5. \`${facts.cli} doctor --profile ${facts.profile} --workspace ~/projects/acme --no-port\`
+   输出 PASS；profile 正在运行时必须加 \`--no-port\`，否则端口检查会把运行中的
+   端口判为占用。one-of-two 冲突会被点名。
 
 ## 七、配置
 
@@ -246,7 +255,7 @@ DSH 原生首启只有 token 门：无 token 401，带 token 303 + 30 天 HttpOn
 \`\`\`sh
 # 停 profile → 装新 tarball → 重启
 dsh plugin --profile ${facts.profile} add /path/to/${facts.tarball}
-${facts.cli} doctor --profile ${facts.profile} --workspace ~/projects/acme
+${facts.cli} doctor --profile ${facts.profile} --workspace ~/projects/acme --no-port
 \`\`\`
 
 bundle 成员变化要重启 profile；安装成功后**没有命令级回滚**，回退 = 重装旧版本

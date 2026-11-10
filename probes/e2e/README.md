@@ -20,8 +20,10 @@ Flags: `--port`, `--cdp-port`, `--prompt`, `--expect`, `--preset-id`,
 `--workspace`, `--timeout-ms`, `--out`, `--chrome`, `--chrome-profile`,
 `--profile`, `--dsh-home`, `--dsh-bin`, `--no-overlays`.
 
-Use `--dsh-bin "$(command -v dsh)" --no-overlays` to exercise an installed
-npm DSH release instead of the vendored source launcher. `--chrome-profile`
+Use `--dsh-bin "$(type -P dsh)" --no-overlays` to exercise an installed
+npm DSH release instead of the vendored source launcher (`command -v dsh`
+returns the `dev/env.sh` shell function after `source`, not a path).
+`--chrome-profile`
 keeps browser state (and the remembered workspace) out of another run.
 Pass `--workspace /abs/project` when the claim is about a specific project; the session is created on that project and bound to the run. Before
 typing, the probe reads the page's workspace chip. If it differs and the target

@@ -238,7 +238,7 @@
       'new.sensitivity': 'Material sensitivity',
       'new.secretBlocked': 'Declared secret: not accepted here; use a restricted environment offline',
       'new.restrictedNotice': 'Declared restricted: local processing only; external web access stays disabled',
-      'new.storageNote': 'Cases stay in the local case root; use bsim archive/purge to archive or delete. Nothing is sent out automatically',
+      'new.storageNote': "Cases stay in your project's run folder; use bsim archive/purge to archive or delete. Nothing is sent out automatically",
       'new.mixedConfirm': 'The request may include out-of-scope content (forecasts, professional advice). Keep only the decision-review part and continue?',
       'new.tooLarge': 'The material exceeds the 1 MiB limit: split it, or paste only decision-relevant text',
       'new.readFailed': 'The file could not be read: paste the key text or use a readable copy; it will not be treated as missing material',

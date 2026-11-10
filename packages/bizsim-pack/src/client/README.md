@@ -1,8 +1,10 @@
 # src/client — cockpit
 
 `client.js` is the pack's generated browser bundle; its source is `parts/*.js` (one
-concern per part, `pnpm build:client`). It registers four right-sidebar entries: three
-page tabs and one conversation view: `BizSim Cockpit` fetches
+concern per part, `pnpm build:client`). It registers four right-sidebar tab types
+— **New simulation**, **BizSim Cockpit**, **Cases**, and **Process** — and one
+conversation view, **Decision**: the `新建推演`/New simulation tab opens the create
+form; `BizSim Cockpit` fetches
 `/bizsim/projection?run=<session cwd>` and links to `/bizsim/final`; the `案件`/`Cases`
 page lists the registered project workspaces, posts their bounded paths to
 `/bizsim/cases`, and opens one through `sessions.create` + `uiWorkspace.openSession`;

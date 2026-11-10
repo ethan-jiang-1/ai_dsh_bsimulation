@@ -156,7 +156,7 @@ async function casesRoute(req, res) {
 }
 
 /**
- * Host write path for one new simulation. The case root, slug, BP size, and
+ * Host write path for one new simulation. The project folder, slug, BP size, and
  * init are validated in `createCase`; the client never writes the case.
  */
 async function newCaseRoute(req, res) {
@@ -191,7 +191,7 @@ async function newCaseRoute(req, res) {
   }
 }
 
-/** Register the pack's three read-only routes on the host webserver. */
+/** Register the pack's six routes (four read-only, two write) on the host webserver. */
 /**
  * Read-only startup workspace lookup. The client cannot read the host process
  * env or `setup.json`; this route is the bridge. It never creates a directory.

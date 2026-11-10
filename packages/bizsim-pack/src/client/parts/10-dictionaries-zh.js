@@ -239,7 +239,7 @@
       'new.sensitivity': '材料敏感度',
       'new.secretBlocked': '已声明 secret：本工具不受理，请改用受限环境线下处理',
       'new.restrictedNotice': '已声明 restricted：仅本地处理，全程禁用外部网页访问',
-      'new.storageNote': '案件只保存在本机案例目录；可用 bsim archive/purge 归档或删除，不会自动外发',
+      'new.storageNote': '案件只保存在项目的运行目录；可用 bsim archive/purge 归档或删除，不会自动外发',
       'new.mixedConfirm': '请求中可能包含本工具不受理的内容（如预测/专业意见）。确认只保留决策评审部分并继续？',
       'new.tooLarge': '材料超过 1 MiB 上限：请拆分，或只粘贴与决策相关的文本',
       'new.readFailed': '文件无法读取：请粘贴关键文字，或换可读取版本；材料不会因此被误判为缺失',

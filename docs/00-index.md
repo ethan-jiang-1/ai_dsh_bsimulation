@@ -14,7 +14,7 @@
 | How to change and verify | [guides/60-dev-loop.md](guides/60-dev-loop.md) |
 | How do I start the isolated dev GUI and keep dev runs isolated? | [guides/63-dev-environment.md](guides/63-dev-environment.md) |
 | What belongs in git and what stays local? | [guides/64-repo-hygiene.md](guides/64-repo-hygiene.md) |
-| How do I see the real page and a real turn? | `node probes/e2e/session.mjs` ([README](../probes/e2e/README.md)); model-free page replay: `probes/e2e/page-replay.mjs` |
+| How do I see the real page and a real turn? | Keyless real host: `DSH_BIN="$(type -P dsh)" node probes/e2e/dsh-page.mjs`; real turn: `node probes/e2e/session.mjs` ([README](../probes/e2e/README.md)); model-free page replay: `probes/e2e/page-replay.mjs` |
 | How many OpenSpec changes does this issue need? | [`_backlog/methods/issues-to-openspec.md`](../_backlog/methods/issues-to-openspec.md) |
 | How does a card become a change and get archived? | [AGENTS](../AGENTS.md#workflow) + [`_backlog/AGENTS.md`](../_backlog/AGENTS.md) + [`openspec/AGENTS.md`](../openspec/AGENTS.md) |
 | Is the intent → contract bridge healthy? | `pnpm openspec:check` |
