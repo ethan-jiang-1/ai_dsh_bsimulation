@@ -87,10 +87,12 @@ try {
   if (!fs.existsSync(cli)) throw new Error('old install has no bsim CLI');
   fs.mkdirSync(cases, { recursive: true });
   // The mechanic mode copies the current pack and calls it 0.0.9; that CLI
-  // already uses the workspace/slug contract. A historical ref does not.
-  const oldIsCurrentCode = oldManifest.version === '0.0.9';
-  const oldCase = oldIsCurrentCode ? path.join(cases, 'runs', 'case-old') : path.join(cases, 'case-old');
-  if (oldIsCurrentCode) {
+  // already uses the workspace/slug contract. Historical 0.3+ packs do too;
+  // only the 0.1/0.2 case-root releases take a bare case directory.
+  const oldUsesWorkspace = oldManifest.version === '0.0.9'
+    || !/^0\.[012]\./.test(oldManifest.version);
+  const oldCase = oldUsesWorkspace ? path.join(cases, 'runs', 'case-old') : path.join(cases, 'case-old');
+  if (oldUsesWorkspace) {
     run(process.execPath, [cli, 'init', '--workspace', cases, '--slug', 'old', '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review']);
   } else {
     run(process.execPath, [cli, 'init', oldCase, '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review']);
@@ -112,7 +114,7 @@ try {
   // Everything from here on needs a *project* workspace. A pre-workspace release
   // puts cases directly under `cases/`, so that directory is a run set now; the
   // current contract is a project directory with runs under `runs/`.
-  const workspace = oldIsCurrentCode ? cases : project;
+  const workspace = oldUsesWorkspace ? cases : project;
   const doctorWorkspace = workspace;
   const doctor = run(process.execPath, [
     cli, 'doctor', '--home', home, '--profile', 'bizsim', '--workspace', doctorWorkspace, '--no-port',

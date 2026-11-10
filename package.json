@@ -1,6 +1,6 @@
 {
   "name": "ai-dsh-bizsim",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "type": "module",
   "description": "DSH-native BizSim plugin: BP -> Simulation Basis -> scenarios -> expert panel -> decision brief. Vendor source is a pinned DSH git submodule (gitlink mode 160000).",

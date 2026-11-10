@@ -18,18 +18,18 @@ version.
 
 ## Current state
 
-- The working tree is `0.5.1`; tag `0.5.1` points at the release commit and
-  `_dist/` is built from it. `0.5.0` remains a historical pre-publication tag at
-  `4f3d196`; its tree predates the current one and must not be published.
-  `pnpm release:tag-manifest 0.5.1` refuses a current-version tag that is not
-  HEAD. `0.4.0` is superseded before publication: 31 commits landed after that
-  tag, including a new `run-protocol` requirement, so publishing it as `0.4.0`
-  would have made the npm version and the git tag describe different trees. This
-  is the distribution correction: one pack, one named `bizsim` profile, and the
-  user's project as the workspace; runs live at
+- The working tree is `0.5.2`; tag `0.5.2` points at the release commit and
+  `_dist/` is built from it. `0.5.1` and `0.5.0` are historical tags; `0.5.1`
+  predates the upgrade-smoke fix and `0.5.0` predates the docs/tag correction;
+  neither is the current release. `pnpm release:tag-manifest 0.5.2` refuses a
+  current-version tag that is not HEAD. `0.4.0` is superseded before publication:
+  31 commits landed after that tag, including a new `run-protocol` requirement,
+  so publishing it as `0.4.0` would have made the npm version and the git tag
+  describe different trees. This is the distribution correction: one pack, one
+  named `bizsim` profile, and the user's project as the workspace; runs live at
   `<workspace>/runs/case-<slug>/`. A Lead session is created on the project
   workspace (`header.cwd`) and bound to the run as its effective working
-  directory. Both package files agree on `0.5.1`; the tag is the release commit.
+  directory. Both package files agree on `0.5.2`; the tag is the release commit.
 - Compatibility: `BSIM_CASES`, the setup/data-root `--data`, and `casesRoot` are
   removed. A legacy setup record fails with a migration message; an old case root
   is not discovered. Rerun `bsim setup --workspace <project>` and copy each old

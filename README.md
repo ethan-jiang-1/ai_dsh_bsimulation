@@ -31,7 +31,7 @@ Create the dedicated DSH profile once; if `bizsim` exists, skip step 1:
 
 ```sh
 dsh --profile bizsim --from-default-profile web --dump-config   # 1) once; skip if it exists; rebuilds the patch
-dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.5.1.tgz   # 2) local tarball
+dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.5.2.tgz   # 2) local tarball
 dsh --profile bizsim --port 3132   # 3) start; keep the explicit --port (dsh default: 3080)
 ```
 
@@ -118,9 +118,9 @@ rules and commands are in those three, not here.
 
 ## Status
 
-0.5.1. The pack installs from the local tarball through **Plugins** or `dsh plugin`;
-npm publication is pending. Tag `0.5.1` is this release; `0.5.0` is historical
-([65](docs/guides/65-release.md)). The surface is Web-only. An automated page probe
+0.5.2. The pack installs from the local tarball through **Plugins** or `dsh plugin`;
+npm publication is pending. Tag `0.5.2` is this release; `0.5.1` and `0.5.0` are
+historical ([65](docs/guides/65-release.md)). The surface is Web-only. An automated page probe
 renders a real case on the pinned DSH host; the model turn is a recorded observation,
 not a guarantee, and no human end-to-end walkthrough has been collected. Evidence: [evaluation](docs/evaluation.md), [65](docs/guides/65-release.md).
 

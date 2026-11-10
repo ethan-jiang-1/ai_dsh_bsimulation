@@ -3,6 +3,14 @@
 All notable changes to `dsh-bizsim-pack`. The version here is the pack version,
 the same string as the root mirror, the git tag, and the tarball name.
 
+## 0.5.2 — 2026-11-10
+
+- **Upgrade smoke handles the 0.5.x workspace contract.** `--ref 0.5.0` no longer
+  passes a bare case directory to an `init` that requires `--workspace`; the
+  historical branch now detects the 0.3+ workspace contract. `pnpm
+  release:upgrade-smoke -- --ref 0.5.0` passes.
+- **Release state.** `0.5.2` is the tagged tree; `0.5.1` is historical.
+
 ## 0.5.1 — 2026-11-10
 
 - **Release state is honest.** `0.5.1` is the tagged tree; `0.5.0` remains a
