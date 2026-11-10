@@ -155,6 +155,20 @@ credentials, so it is a controlled observation, never a keyless gate. Pass
 legacy run directory, the probe temporarily removes its `state.json` and
 restores it in a `finally`; the temporary nested case is removed.
 
+## New simulation first screen (no model)
+
+`cockpit-shot.mjs --view new --try-submit` starts the real GUI, opens the
+right-pane **New simulation**, and records the D88 task statement plus the
+empty-form refusal ("Not yet submittable: missing ..."). It writes a PNG and a
+JSON report; this is evidence, not a gate. Pass `--dsh-home` with a profile that
+already has the pack installed:
+
+```sh
+node probes/e2e/cockpit-shot.mjs --view new --try-submit \
+  --dsh-home runtime/final-home-051 --workspace runtime/final-page-workspace \
+  --out runtime/e2e/final-051/new-simulation.png
+```
+
 ## Real DSH page (P3a, no model)
 
 `dsh-page.mjs` creates an isolated `bsim setup` home/profile, a synthetic case,

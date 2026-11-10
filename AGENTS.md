@@ -118,8 +118,8 @@ pnpm dev:gui                 # dev Web surface: reuse-first, prints URL; never 3
 - **One handoff directory.** `_dist/` holds the generated tarball and the generated install manual; only `_dist/安装手册.md` may be tracked. See [65-release](docs/guides/65-release.md).
 - **One version, one tag.** `packages/bizsim-pack/package.json` is the canonical
   version; the root mirrors it; a release tag is the same string without `v`.
-  `pnpm verify` rejects drift. See
-  [guides/65-release.md](docs/guides/65-release.md).
+  `pnpm verify` rejects version drift; a current-version tag not at HEAD fails
+  `pnpm release:tag-manifest`. See [guides/65-release.md](docs/guides/65-release.md).
 - **One state writer.** Product state is `<workspace>/runs/case-<slug>/state.json`,
   written only by `bsim`. The DSH session log is the execution event source, not
   business state. The Lead session is created on the project workspace and bound

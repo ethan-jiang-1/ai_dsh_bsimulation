@@ -3,6 +3,21 @@
 All notable changes to `dsh-bizsim-pack`. The version here is the pack version,
 the same string as the root mirror, the git tag, and the tarball name.
 
+## 0.5.1 — 2026-11-10
+
+- **Release state is honest.** `0.5.1` is the tagged tree; `0.5.0` remains a
+  historical pre-publication tag. `release:tag-manifest` now refuses a
+  current-version tag that is not HEAD.
+- **The first screen has one path.** README and manual say Start page or right
+  sidebar, list Run process, and keep `--port 3132` explicit because DSH's own
+  default is 3080.
+- **Code maps tell the truth.** Six cockpit routes (four read-only + two write);
+  the New simulation form writes through host routes, not "no write control".
+- **Handoff is reproducible from a clone.** README points at `pnpm export-dist`;
+  the tarball stays gitignored and the manual stays tracked.
+- **Evidence.** Client registration disposal test; README facts test; the real
+  page probe and install/remove path re-run on the release tree.
+
 ## 0.5.0 — 2026-11-04
 
 - **A closed run keeps its own account.** `advance --to closed` freezes the

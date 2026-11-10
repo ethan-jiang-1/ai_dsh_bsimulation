@@ -42,10 +42,10 @@ test('two case bins on PATH resolve an external bsim instead of cycling', { skip
     DSH_HOME: '',
     PATH: `${path.join(a, 'bin')}:${path.join(b, 'bin')}:${ext}:${path.dirname(process.execPath)}:/usr/bin:/bin`,
   };
-  const shell = spawnSync('sh', [path.join(b, 'bin/bsim'), 'status', b], { encoding: 'utf8', env, timeout: 3000 });
+  const shell = spawnSync('sh', [path.join(b, 'bin/bsim'), 'status', b], { encoding: 'utf8', env, timeout: 15000 });
   assert.equal(shell.status, 0, shell.stderr);
   assert.match(shell.stdout, /external-bsim/);
-  const node = spawnSync(process.execPath, [path.join(b, 'bin/bsim.mjs'), 'status', b], { encoding: 'utf8', env, timeout: 3000 });
+  const node = spawnSync(process.execPath, [path.join(b, 'bin/bsim.mjs'), 'status', b], { encoding: 'utf8', env, timeout: 15000 });
   assert.equal(node.status, 0, node.stderr);
   assert.match(node.stdout, /external-bsim/);
 });

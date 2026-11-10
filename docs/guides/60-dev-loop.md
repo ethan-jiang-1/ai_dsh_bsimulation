@@ -12,6 +12,21 @@ check the scene -> narrow diff -> edit the owner -> run the minimum evidence
 A delivery is one vertical slice: code/config + test + docs (current contract)
 + a decision entry when the tradeoff is durable.
 
+## Worked example: docs-only, 0 changes
+
+`packages/bizsim-pack/src/README.md` said "three read-only routes"; the code
+registers six. Fix the line, then run the narrow proof:
+
+```sh
+pnpm verify:fast   # docs-links/terms
+pnpm test          # doc contracts
+git diff --check
+```
+
+Why 0 changes: this is wording only; no requirement changed (see "When is a
+change needed?"). The evidence is the diff plus those outputs, not a new doc.
+This is the shape of a starter change: one owner, one narrow check, one fact.
+
 ## Local gate tiers
 
 The same proof is not repeated at every step:
@@ -22,9 +37,10 @@ The same proof is not repeated at every step:
 | push | `pnpm verify` + `pnpm test` | one full local proof before the remote |
 | CI | `verify` + `test:coverage` | the exhaustive, cross-OS record; coverage runs the same suite |
 
-The real tarball install is `pack-install` in `pnpm verify`; the install test
-runs it directly when `pnpm test` runs. A fast verify records the skipped gates
-and is not the full gate; do not report it as one.
+The real tarball install is `pack-install` in `pnpm verify`. `pnpm test`
+exercises install *logic* against a fake host (`tests/installation/`), not the
+real tarball; see [tests/README](../../tests/README.md). A fast verify records the
+skipped gates and is not the full gate; do not report it as one.
 
 ## When is a change needed?
 

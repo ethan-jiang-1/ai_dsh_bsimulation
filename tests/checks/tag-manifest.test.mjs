@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tagManifestProblems } from '../../checks/release/tag-manifest.mjs';
+import { tagHeadProblems, tagManifestProblems } from '../../checks/release/tag-manifest.mjs';
 
 function goodManifest(overrides = {}) {
   return {
@@ -56,4 +56,12 @@ test('a version or surface mismatch is named', () => {
   assert.match(text, /version 9\.9\.9/);
   assert.match(text, /dsh\.client/);
   assert.match(text, /engines\.node/);
+});
+
+
+test('a current-version tag must point at HEAD; historical tags are exempt', () => {
+  assert.deepEqual(tagHeadProblems({ tag: '0.1.1', currentVersion: '0.1.1', head: 'abc', tagCommit: 'abc' }), []);
+  const stale = tagHeadProblems({ tag: '0.1.1', currentVersion: '0.1.1', head: 'abc', tagCommit: 'def' });
+  assert.match(stale.join('\n'), /must point at the release commit/);
+  assert.deepEqual(tagHeadProblems({ tag: '0.1.0', currentVersion: '0.1.1', head: 'abc', tagCommit: 'def' }), []);
 });

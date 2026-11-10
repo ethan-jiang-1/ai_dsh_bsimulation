@@ -50,6 +50,7 @@ Run:
 ```sh
 pnpm test            # the suite; works from any cwd (roots resolve from the file)
 pnpm test:coverage   # same suite with the floor from package.json
+```
 
 Both commands write a JUnit report to `runtime/reports/test/junit.xml` (local,
 gitignored); `pnpm verify` writes `runtime/reports/verify/<ISO>.json`.
@@ -59,7 +60,6 @@ one reason: attribution. A case carries `classname="<test file>"` and each
 file is its own `<testsuite>`, so a red run answers "which file do I open?"
 without grepping 130 files. Node's built-in reporter stamps every case
 `classname="test"`.
-```
 
 Local gates are tiered: every commit runs `pnpm verify:fast` (no
 `pack-artifact`/`pack-install`); `pre-push` runs `pnpm verify` + `pnpm test`; CI

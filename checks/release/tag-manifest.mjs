@@ -9,6 +9,7 @@
  * Release checklist only; `pnpm verify` applies it to the tag that matches the
  * current version when such a tag exists.
  */
+import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -55,6 +56,22 @@ export function tagManifestProblems(manifest, tag) {
   return problems;
 }
 
+/**
+ * A current-version tag is a release claim: it must point at the release
+ * commit (HEAD). Historical tags are exempt, so a superseded pre-publication
+ * tag does not make every later tree red.
+ * @param {{tag: string, currentVersion: string, head: string, tagCommit: string | null}} input
+ * @returns {string[]} release-blocking problems
+ */
+export function tagHeadProblems({ tag, currentVersion, head, tagCommit }) {
+  if (tag !== currentVersion) return [];
+  if (!tagCommit) return [`tag ${tag} does not resolve to a commit`];
+  if (tagCommit !== head) {
+    return [`tag ${tag} points at ${tagCommit}, but HEAD is ${head}; release tags must point at the release commit`];
+  }
+  return [];
+}
+
 export function readTagManifest(tag) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
   const raw = execFileSync('git', ['show', `${tag}:packages/bizsim-pack/package.json`], {
@@ -79,6 +96,15 @@ function main() {
     process.exit(1);
   }
   const problems = tagManifestProblems(manifest, tag);
+  try {
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+    const currentVersion = JSON.parse(fs.readFileSync(path.join(root, 'packages/bizsim-pack/package.json'), 'utf8')).version;
+    const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+    const tagCommit = execFileSync('git', ['rev-list', '-n1', tag], { cwd: root, encoding: 'utf8' }).trim();
+    problems.push(...tagHeadProblems({ tag, currentVersion, head, tagCommit }));
+  } catch (error) {
+    problems.push(`cannot check tag HEAD: ${String(error.stderr ?? error.message).trim()}`);
+  }
   if (problems.length > 0) {
     console.error(`tag ${tag}: FAIL`);
     for (const problem of problems) console.error(`  - ${problem}`);

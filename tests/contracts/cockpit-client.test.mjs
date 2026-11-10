@@ -88,13 +88,22 @@ function boot(active = 'zh') {
   const source = fs.readFileSync(BUNDLE, 'utf8');
   const types = [];
   const registrations = [];
+  const effects = [];
+  const cleaned = [];
   let dictionaries = null;
   let locale = active;
   const ctx = {
-    effect: (fn) => fn(),
+    effect: (fn, label) => {
+      const dispose = fn();
+      effects.push({ label, dispose });
+      return dispose;
+    },
     locale: {
       bind: () => (key) => (dictionaries && dictionaries[locale] ? dictionaries[locale][key] : key),
-      register: (_namespace, registered) => { dictionaries = registered; return () => {}; },
+      register: (_namespace, registered) => {
+        dictionaries = registered;
+        return () => { cleaned.push(_namespace); };
+      },
     },
     sessions: {
       list: { getSnapshot: () => ({ byId: { 'session-1': { cwd: '/tmp/case' } } }) },
@@ -107,10 +116,10 @@ function boot(active = 'zh') {
       },
     },
     get: (name) => name === 'uiWorkspace' ? { openSession: () => {} } : undefined,
-    sidebarRightTabs: { register: (definition) => { types.push(definition); return () => {}; } },
+    sidebarRightTabs: { register: (definition) => { types.push(definition); return () => { cleaned.push(definition.id); }; } },
     slots: {
       inject: (_name, callback) => callback(),
-      register: (options, component) => { registrations.push({ ...options, component }); return () => {}; },
+      register: (options, component) => { registrations.push({ ...options, component }); return () => { cleaned.push(`${options.name}:${options.key ?? options.id ?? ''}`); }; },
     },
   };
   exported.apply(ctx);
@@ -119,6 +128,9 @@ function boot(active = 'zh') {
     source,
     types,
     registrations,
+    effects,
+    cleaned,
+    disposeAll: () => { for (const effect of effects) if (typeof effect.dispose === 'function') effect.dispose(); },
     dictionaries: () => dictionaries,
     type: (id) => types.find((entry) => entry.id === id),
     registration: (name, key) => registrations.find((entry) => entry.name === name && (key === undefined || entry.key === key)),
@@ -492,4 +504,16 @@ test('the store snapshot carries the classified failure', () => {
   const snapshot = source.match(/function snapshot\(current\) \{([\s\S]*?)\n    \}/)?.[1] ?? '';
   assert.ok(snapshot.length > 0, 'projection store lost its snapshot()');
   assert.match(snapshot, /failure:\s*current\.failure/, 'snapshot() drops the failure code');
+});
+
+
+test('unloading the client releases every tab, slot, and locale registration', () => {
+  const b = boot();
+  const registrationEffects = b.effects.filter((effect) => effect.label !== 'bizsim: surface styles');
+  assert.ok(registrationEffects.length >= 12, `expected registrations, got ${registrationEffects.length}`);
+  for (const effect of registrationEffects) {
+    assert.equal(typeof effect.dispose, 'function', `effect "${effect.label}" returned no disposer`);
+  }
+  b.disposeAll();
+  assert.equal(b.cleaned.length, registrationEffects.length, 'each registration must own one cleanup');
 });

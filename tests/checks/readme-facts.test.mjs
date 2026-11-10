@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { ROOT } from '../helpers/run.mjs';
+
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const manifest = JSON.parse(read('packages/bizsim-pack/package.json'));
+const readme = read('README.md');
+const packReadme = read('packages/bizsim-pack/README.md');
+const srcReadme = read('packages/bizsim-pack/src/README.md');
+const clientReadme = read('packages/bizsim-pack/src/client/README.md');
+const routes = read('packages/bizsim-pack/src/cockpit/routes.mjs');
+
+test('the root README repeats the release version, tarball, and DSH range', () => {
+  assert.match(readme, new RegExp(`dsh-bizsim-pack-${manifest.version.replaceAll('.', '\\.')}\\.tgz`));
+  assert.ok(readme.includes(`DSH \`${manifest.engines.dsh}\``), 'README DSH range must equal engines.dsh');
+  assert.match(readme, new RegExp(`^${manifest.version}\\.`, 'm'), 'README Status must start with the pack version');
+  assert.match(readme, /dsh plugin --profile bizsim add \/path\/to\/dsh-bizsim-pack-[\d.]+\.tgz/);
+});
+
+test('the README keeps the port and first-screen facts honest', () => {
+  assert.doesNotMatch(readme, /3132 is the default/);
+  assert.match(readme, /dsh default: 3080/i);
+  assert.match(readme, /Start page/);
+  assert.match(readme, /Run process/);
+  assert.match(packReadme, /Run process/);
+});
+
+test('the code maps agree with the registered routes and tabs', () => {
+  const routeCount = (routes.match(/ctx\.webServer\.register\(/g) ?? []).length;
+  assert.equal(routeCount, 6, 'routes.mjs must register six routes');
+  assert.match(srcReadme, /six routes: four read-only \+ two write/);
+  assert.match(clientReadme, /four right-sidebar tab types/);
+  assert.doesNotMatch(clientReadme, /no write control/);
+  assert.match(clientReadme, /New simulation form writes only through host routes/);
+});

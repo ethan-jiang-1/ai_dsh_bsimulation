@@ -110,7 +110,7 @@ pack（只读内容） → profile（启动组合） → 你的 workspace（用�
   用 \`dsh --version\` 确认；低于地板会在写入依赖前被拒绝。
 - 当前发布物是 tarball；Plugins 页可以直接选择本地 tarball 或解包路径。
   发布到 registry 后可用包名；本手册不声称未发布的包名。
-- 端口：默认 ${facts.port}；不要占用 3080（DSH 全局 GUI）。
+- 端口：本手册使用 ${facts.port}；直接 \`dsh\` 的默认是 3080，务必显式 \`--port\`；不要占用 3080（DSH 全局 GUI）。
 - 不需要 root；安装只写 \`$DSH_HOME\` 与目标 profile。
 - 数据 CLI 不在 PATH。下文的 \`${facts.cli}\` 是安装后的绝对路径；\`DSH_HOME\` 未导出时
   默认 \`${facts.defaultHome}\`，先让它成立：
@@ -190,13 +190,13 @@ dsh --profile ${facts.profile} --port ${facts.port}
 \`\`\`
 
 打开打印的 \`http://127.0.0.1:${facts.port}/?token=…\`；首次启动先出现 DSH 的预览
-提示（Continue），随后可能提示登录/API Key（运行推演需要，安装不需要）。打开
-右侧栏的 **新建推演**，在表单里选择项目目录：已有业务项目，不要选 \`runs/\`
-本身。第一次选择后，页面会记住这个 workspace。
+提示（Continue），随后可能提示登录/API Key（运行推演需要，安装不需要）。在
+**Start 页**（或右侧栏）打开 **新建推演**，在表单里选择项目目录：已有业务项目，
+不要选 \`runs/\` 本身。第一次选择后，页面会记住这个 workspace。
 
 ### 5.2 第一次推演
 
-1. 在右侧栏的 **新建推演** 里选择项目目录和推演类型（quick review / stress test / decision review）。
+1. 在 Start 页（或右侧栏）的 **新建推演** 里选择项目目录和推演类型（quick review / stress test / decision review）。
 2. 放入 BP，写清这次要回答的业务问题。
 3. 回答 H0（问题与目标），等 Basis 与情景生成。
 4. 审阅专家面板与证据，回答 H1（路线）与 H2（采纳/修改/拒绝）。
@@ -221,8 +221,8 @@ DSH 原生首启的访问门是 token：无 token 401，带 token 303 + 30 天 H
 装好的标志（先看界面，再看配置）：
 
 1. **Plugins 页**出现 \`${facts.name}\`，且是启用状态。
-2. 右侧栏出现 **新建推演** / **BizSim Cockpit** / **案件** 入口；创建推演后的
-   会话显示 **BizSim Lead** preset。
+2. Start 页/右侧栏出现 **新建推演** / **BizSim Cockpit** / **案件** / **过程** 入口；
+   创建推演后的会话显示 **BizSim Lead** preset。
 3. 真启动一次：stderr 没有 \`did not activate\` / \`skipping profile bundle\`。
 
 再看机器状态：

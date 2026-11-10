@@ -18,19 +18,18 @@ version.
 
 ## Current state
 
-- The working tree is `0.5.0`; tag `0.5.0` exists at `4f3d196` (2026-11-04), but
-  HEAD is ahead of it (`git rev-list --count 0.5.0..HEAD` is non-zero) and
-  `_dist/` is built from HEAD. **The tag and the handoff tarball are not the
-  same tree**, so `_dist/` is not publishable as `0.5.0`: cut a new patch version
-  from the reviewed tree, tag that commit, then `pnpm export-dist`. `0.4.0` is
-  superseded before publication: 31 commits landed after that tag, including a new
-  `run-protocol` requirement, so publishing it as `0.4.0` would have made the npm
-  version and the git tag describe different trees. This is the
-  distribution correction: one pack, one named `bizsim` profile, and the user's
-  project as the workspace; runs live at `<workspace>/runs/case-<slug>/`. A Lead
-  session is created on the project workspace (`header.cwd`) and bound to the run
-  as its effective working directory. Both package files agree on `0.5.0`; the
-  tag is a pre-publication candidate, not a release commit.
+- The working tree is `0.5.1`; tag `0.5.1` points at the release commit and
+  `_dist/` is built from it. `0.5.0` remains a historical pre-publication tag at
+  `4f3d196`; its tree predates the current one and must not be published.
+  `pnpm release:tag-manifest 0.5.1` refuses a current-version tag that is not
+  HEAD. `0.4.0` is superseded before publication: 31 commits landed after that
+  tag, including a new `run-protocol` requirement, so publishing it as `0.4.0`
+  would have made the npm version and the git tag describe different trees. This
+  is the distribution correction: one pack, one named `bizsim` profile, and the
+  user's project as the workspace; runs live at
+  `<workspace>/runs/case-<slug>/`. A Lead session is created on the project
+  workspace (`header.cwd`) and bound to the run as its effective working
+  directory. Both package files agree on `0.5.1`; the tag is the release commit.
 - Compatibility: `BSIM_CASES`, the setup/data-root `--data`, and `casesRoot` are
   removed. A legacy setup record fails with a migration message; an old case root
   is not discovered. Rerun `bsim setup --workspace <project>` and copy each old
@@ -124,10 +123,10 @@ mechanic check; it is not a historical compatibility claim.
    ```
 
    `tag-manifest` catches a tag whose manifest drifts (version, absence of `bin`,
-   `dsh.bundle.patch`, `./client`, license, icon, locale, engines);
-   `tag-smoke` extracts the tag, packs it, installs it, and proves `bsim --help`
-   mounts. The `pnpm verify` `release` gate checks the current-version tag's
-   manifest when that tag exists.
+   `dsh.bundle.patch`, `./client`, license, icon, locale, engines) and refuses a
+   current-version tag that is not HEAD; `tag-smoke` extracts the tag, packs it,
+   installs it, and proves `bsim --help` mounts. The `pnpm verify` `release` gate
+   checks the current-version tag's manifest when that tag exists.
 7. Push the branch and the tag.
 8. Create the GitHub Release from the tag. Notes: archive index +
    `README.md#status`.
@@ -210,7 +209,7 @@ offline channel after publication; the registry becomes the main path.
 
 ## Tag rules
 
-- **Exact string.** `0.5.0` is correct; `v0.5.0` fails the release gate (the tag
+- **Exact string.** `X.Y.Z` is correct; `vX.Y.Z` fails the release gate (the tag
   is always the current `packages/bizsim-pack/package.json` version, no `v`).
 - **Annotated.** A lightweight tag warns.
 - **Immutable.** Never move or delete a pushed tag; cut a new patch.

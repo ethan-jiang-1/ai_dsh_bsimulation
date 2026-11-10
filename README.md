@@ -4,7 +4,7 @@ BizSim turns a business plan into a governed what-if simulation, an independent
 expert panel, and a decision brief. It runs inside DSH and writes its artifacts
 into your project; you keep the business decision.
 
-![BizSim start screen (2026-11-05 probe): new simulation, cockpit, and cases entries](docs/assets/readme-first-screen.png)
+![BizSim start screen (2026-11-05 probe): new simulation, cockpit, cases, and run-process entries](docs/assets/readme-first-screen.png)
 
 ## What you get
 
@@ -17,34 +17,35 @@ into your project; you keep the business decision.
 
 ## Install in five minutes
 
-Needs: DSH 0.2.1-rc.5 to <0.3.0, Node 22.19+ on 22.x or 24+, and pnpm. A model
-credential is needed to run a simulation, not to install; configure it in DSH
-Settings or the environment. This is a DSH plugin, not a separate app or runtime.
+> **In this checkout:** run `source dev/env.sh` first; the commands below are the
+> recipient path. See [63-dev-environment](docs/guides/63-dev-environment.md).
+
+Needs: DSH `>=0.2.1-rc.5 <0.3.0`, Node 22.19+ on 22.x or 24+, and pnpm. A model
+credential is for a simulation, not install (configure it in DSH Settings or the
+environment); this is a DSH plugin, not a separate app or runtime.
 
 A **BP** is your business plan; **H0/H1/H2** are the goal, route, and adoption checkpoints; a **governed run** has stages and evidence.
 
-Create the dedicated DSH profile (a named configuration) once; if `bizsim`
-already exists, skip step 1: `--from-default-profile` is a destructive rebuild
-that discards the profile's patch.
+Create the dedicated DSH profile once; if `bizsim` exists, skip step 1:
+`--from-default-profile` is a destructive rebuild that discards the profile's patch.
 
 ```sh
 dsh --profile bizsim --from-default-profile web --dump-config   # 1) once; skip if it exists; rebuilds the patch
-dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.5.0.tgz   # 2) local tarball
-dsh --profile bizsim --port 3132   # 3) start; 3132 is the default
+dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.5.1.tgz   # 2) local tarball
+dsh --profile bizsim --port 3132   # 3) start; keep the explicit --port (dsh default: 3080)
 ```
 
-The tarball is the file you received (or `_dist/`); the manual pins its name
-and SHA-256. The **Plugins** page takes the same path. After a CLI install,
-restart the profile: stop it (Ctrl-C), start it again; membership is read at
-startup. If `3132` is busy, pass another free port.
+The tarball is the file you received, or `_dist/` after `pnpm export-dist` (gitignored).
+The manual pins its name and SHA-256; the **Plugins** page takes the same path.
+After a CLI install, restart the profile (stop/start); membership is read at startup. If `3132` is busy, pass another free port.
 
-`dsh plugin add` may warn about peer dependencies; DSH supplies them in-box.
-On a fresh home, dismiss DSH's preview/auth prompts, open the right sidebar,
-and choose **New simulation** (`新建推演`) to pick your project folder.
+`dsh plugin add` may warn about peer dependencies; DSH supplies them in-box. On a
+fresh home, dismiss preview/auth prompts, choose **New simulation** (`新建推演`) on
+the Start page (or right sidebar tab), and select your project folder.
 
-Installed signs: **Plugins** shows `dsh-bizsim-pack`; the right sidebar has
-**New simulation**, **BizSim Cockpit**, and **Cases**; a run's session shows the
-**BizSim Lead** preset; no `did not activate` on startup stderr. Check:
+Installed signs: **Plugins** shows `dsh-bizsim-pack`; Start page/right sidebar have
+**New simulation**, **BizSim Cockpit**, **Cases**, and **Run process** (`过程`); a
+run's session shows the **BizSim Lead** preset; no `did not activate` on startup stderr. Check:
 
 ```sh
 dsh --profile bizsim --dump-config
@@ -52,13 +53,12 @@ dsh --profile bizsim --dump-config
 
 The dump shows the rows but does not prove they activate; the real start does.
 
-The pack is not on npm yet. The local tarball is the only current install path;
-the registry form in the manual is "after publication".
+The pack is not on npm yet; the local tarball is the only current install path (the manual's registry form is "after publication").
 
 ## First simulation
 
-1. Open the right sidebar → **New simulation**; choose your project folder
-   (not its `runs/` directory).
+1. On the Start page (or in the right sidebar), choose **New simulation**;
+   choose your project folder (not its `runs/` directory).
 2. Add the BP and question; choose quick review, stress test, or decision review.
 3. Answer H0 (question and goal), then wait for the Basis and scenarios.
 4. Review the panel and evidence, then answer H1 (route) and H2 (adopt/revise/reject).
@@ -101,7 +101,7 @@ the package; neither removes your run.
 | Symptom | Fix |
 |---|---|
 | `bsim: command not found` | The data CLI is not on PATH; use the `node .../scripts/bsim/cli.mjs` path above. |
-| No BizSim Lead on the page | Open the right sidebar → **New simulation**; the Lead chip appears when the run's session starts. Check the `preset-lead` row, restart the profile, and hard-refresh. Presets mount only in the Web surface. |
+| No BizSim Lead on the page | On the Start page or right sidebar, choose **New simulation**; the Lead chip appears when the run's session starts. Check the `preset-lead` row, restart the profile, and hard-refresh. Presets mount only in the Web surface. |
 | The first page is not my project | The New simulation form defaults to a DSH workspace under Documents; use **Choose project folder** to pick your project. |
 | `no workspace resolved` | Pass `--workspace <dir>`, set `BSIM_WORKSPACE`, or use the optional setup. |
 | `workspace ... is inside the DSH home` | Choose a project outside `$DSH_HOME`. |
@@ -118,11 +118,11 @@ rules and commands are in those three, not here.
 
 ## Status
 
-0.5.0. The pack installs from the local tarball through the **Plugins** page or
-`dsh plugin`; npm publication is pending. The surface is Web-only. An automated
-page probe renders a real case on the pinned DSH host; the model turn is a
-recorded observation, not a guarantee, and no human end-to-end walkthrough has
-been collected. Evidence: [evaluation](docs/evaluation.md), [65-release](docs/guides/65-release.md).
+0.5.1. The pack installs from the local tarball through **Plugins** or `dsh plugin`;
+npm publication is pending. Tag `0.5.1` is this release; `0.5.0` is historical
+([65](docs/guides/65-release.md)). The surface is Web-only. An automated page probe
+renders a real case on the pinned DSH host; the model turn is a recorded observation,
+not a guarantee, and no human end-to-end walkthrough has been collected. Evidence: [evaluation](docs/evaluation.md), [65](docs/guides/65-release.md).
 
 ## Non-goals
 

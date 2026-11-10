@@ -293,16 +293,16 @@ try {
   // Other cockpit tabs are entries in the same right-pane guide list: the new
   // case form and the main BizSim cockpit (Brief / Decision / FINAL).
   if (view === 'new' || view === 'brief') {
-    const label = view === 'new' ? '新建推演' : 'BizSim Cockpit';
+    const labels = view === 'new' ? ['新建推演', 'New simulation'] : ['BizSim Cockpit'];
     const picked = await evaluate(`(async () => {
       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-      const label = ${JSON.stringify(label)};
+      const wantedLabels = ${JSON.stringify(labels)};
       const entries = [...document.querySelectorAll('button, [role=button], a, li, div')]
-        .filter((el) => (el.textContent || '').trim() === label);
+        .filter((el) => wantedLabels.includes((el.textContent || '').trim()));
       if (entries.length === 0) return 'no-entry';
       entries[entries.length - 1].click();
       await sleep(2500);
-      return 'opened:' + label;
+      return 'opened:' + wantedLabels[0];
     })()`);
     console.log('extra view:', picked);
   }

@@ -22,9 +22,11 @@ across two files. The top comment carries the section map
 (dictionaries → primitives/shell → host bridge → pure helpers → surface
 renderers → registration). The
 host half is `src/cockpit/projection.mjs` + `src/cockpit/routes.mjs`; the
-projection is read-only and the client has no write control.
+cockpit projections are read-only, and the client never writes a run file
+directly. The New simulation form writes only through host routes
+(`POST /bizsim/cases/new`, `POST /bizsim/session/enter`).
 
-Both sidebar tab bodies render through one `CockpitShell`: a flex column at
+The read-only sidebar tab bodies render through one `CockpitShell`: a flex column at
 `height:100%` (`min-height:0`) whose 38px header is fixed and whose body is the
 scroll container (`overflow-y:auto`, `overscroll-behavior:contain`,
 `scrollbar-gutter:stable`), with a 16px inset and a 720px reading column

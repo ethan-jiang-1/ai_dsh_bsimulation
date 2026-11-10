@@ -15,7 +15,7 @@ the Electron application.
 | Is this a plugin or a dependency? | A **bundle**: `package.json` declares `dsh.bundle.patch`, so it contributes one configuration layer. Installing it inserts the `agent-team`, `tool-agent-team`, and `bizsim-hitl-answerer` host rows plus the `preset-lead`/`analyst`/`critic`/`panelist`/`validator` rows. |
 | Which profile? | Its own **`bizsim`** profile (the manual's dedicated flow), or any Web profile you already run. A shared profile gets no default preset, locale, or workspace row from this pack. |
 | Prerequisites | DSH `>=0.2.1-rc.5 <0.3.0` (declared as `engines.dsh`), Node `^22.19.0 \|\| >=24.0.0`, pnpm available to DSH. |
-| How do I know it works? | `dsh --profile <p> --dump-config` contains the rows above; `bsim doctor --profile <p> --no-port` exits 0; the right sidebar has **New simulation** / **BizSim Cockpit** / **Cases**, and a run's session shows the BizSim Lead preset. |
+| How do I know it works? | `dsh --profile <p> --dump-config` contains the rows above; `bsim doctor --profile <p> --no-port` exits 0; the Start page and right sidebar have **New simulation** / **BizSim Cockpit** / **Cases** / **Run process**, and a run's session shows the BizSim Lead preset. |
 | Where does configuration live? | Defaults that ship with the bundle live in `cordis.patch.yml`; user changes live in the profile's `cordis.patch.yml`; `bsim setup` may create the bare web profile when it is missing, but it never installs the pack or writes a profile row. There is no second settings store. |
 | Upgrade and rollback? | Reinstall the newer artifact and restart the profile. DSH has no command-level rollback: rollback is reinstalling the older version; record the current version first. |
 | Uninstall removes what? | `bsim uninstall` deletes the deployment record; `--legacy-rows` also removes the four rows 0.3.x wrote. `dsh plugin remove` removes the package and its layer. Runs, sessions, and your project files are never removed. |
@@ -42,8 +42,9 @@ pnpm dsh plugin --profile <p> add link:./packages/bizsim-pack   # dev
 pnpm dsh plugin --profile <p> add file:./packages/bizsim-pack   # real copy
 ```
 
-The handoff directory [`_dist/`](../../_dist/安装手册.md) contains the current
-tarball and the generated install manual. The release artifact is the tarball;
+The handoff directory [`_dist/`](../../_dist/安装手册.md) contains the generated
+install manual; `pnpm export-dist` puts the current tarball beside it (the
+tarball is gitignored). The release artifact is the tarball;
 the distribution is the pack plus the profile, runtime, surface and lifecycle
 around it ([68-distribution](../../docs/guides/68-distribution.md)):
 

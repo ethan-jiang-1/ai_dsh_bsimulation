@@ -19,7 +19,7 @@ test('the manual repeats every volatile fact from the one facts source', () => {
     assert.ok(text.includes(value), `manual does not repeat ${label} (${value})`);
   }
   assert.match(text, new RegExp(`^\\| 版本 \\| ${manifest.version.replaceAll('.', '\\.')} \\|$`, 'm'));
-  assert.match(text, new RegExp(`- 端口：默认 ${facts.port}；`));
+  assert.match(text, new RegExp(`- 端口：本手册使用 ${facts.port}；`));
   assert.match(text, new RegExp(`- 启动入口：\\\`dsh --profile ${facts.profile}\\\``));
 });
 
