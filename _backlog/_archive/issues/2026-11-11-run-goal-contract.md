@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-11
 type: Feature
+review: agent
+reviewed: 2026-11-11
+reviewer: agent
+review_note: run goal contract landed; trace tests 22 pass, full test 1015 pass, verify:fast PASS; full verify/_dist regeneration follows the archive
 ---
 
 # Issue: 给治理 run 一个 run-level goal 合同
@@ -107,4 +111,4 @@ Round Driver 正常注入 `<goal_round>`**。实验 B2（源码）证明：
 
 ## 落地关联
 
-- change: `run-goal-contract` (proposed)
+- change: `run-goal-contract` (archived 2026-11-11)
