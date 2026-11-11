@@ -25,14 +25,16 @@ description: Use when the H1 route is candidates and the Lead must build or revi
    (1-3 distinct existing candidate ids; baseline/no-action is recorded outside
    this set and never counts toward the cap).
 6. Write the PEV-C lane for a set member and have the validator name `PLAN.md`
-   in `VALIDATE.md` with the current `plan_digest` and `comparison_round`. Then
+   in `VALIDATE.md` with the current `plan_digest`, `comparison_round`, and
+   `validated_by: validator`. Then
    `./bin/bsim check <run> --gate pev`; it passes only when every confirmed
    member has a current-round pass.
 7. On a member's failed PEV-C: the owner revises that PLAN (new digest), then
    the root Lead re-asks H1 and the user reconfirms the unchanged comparison
    set (`--candidates` with exactly the same ids); `comparison_round` advances
    and the whole set is re-compared and revalidated. A candidate gets the
-   initial attempt plus at most two retries; a third failed attempt exhausts
-   the route — it stays terminal-blocked with no H2 or FINAL, and only human
-   review or a new case can proceed.
+   initial attempt plus at most two retries; a fourth iteration is invalid and
+   the gate rejects it. After the third failed attempt, record
+   `human_review_required` and `bsim block`; the human records
+   `block_disposition`. The route stays terminal-blocked with no H2 or FINAL.
 8. Do not judge whether the strategy is good; PEV-C and the human H2 do that.

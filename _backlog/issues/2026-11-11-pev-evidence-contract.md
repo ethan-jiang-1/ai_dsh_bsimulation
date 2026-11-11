@@ -93,3 +93,7 @@ PEV-A/PEV-C 是产品“独立验证”承诺的载体。当前 `bsim check --ga
 - why_this_many: 一个合同（PEV 证据语义）+ 一个执行它的 gate；模板/skill/spec 是同一合同的载体，拆开会让 gate 与合同脱节。
 - not_split_because: 只改 gate 会缺少 hook/disposition 的写作形状；只改模板会继续被空 hooks 穿透；两者必须一起验收。
 - landing_order: pev-evidence-contract
+
+## 落地关联
+
+- change: `pev-evidence-contract` (proposed)

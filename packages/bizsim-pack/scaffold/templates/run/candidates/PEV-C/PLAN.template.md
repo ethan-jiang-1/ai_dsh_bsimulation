@@ -20,7 +20,7 @@
 | H-001 |  |  |  |
 
 ## Repair Budget
-- max repair rounds: 2
+- max attempts: 3 (initial + 2 retries)
 - current round:
 - escalation owner: human
 

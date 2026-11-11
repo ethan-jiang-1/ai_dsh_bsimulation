@@ -3,7 +3,8 @@ import path from 'node:path';
 import { planDigest } from '../digest.mjs';
 import { comparisonSet } from '../decisions.mjs';
 import { exists, read } from '../read.mjs';
-import { headerValue } from '../md.mjs';
+import { childSessionsForRun } from '../trace.mjs';
+import { headerValue, sectionBody, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
 import { iterationNumber } from '../decisions.mjs';
 
@@ -26,8 +27,198 @@ function checkLaneHeaders(errors, rel, name, iterDir, expected) {
   }
 }
 
+
+const HOOK_ID = /^H-\d+$/;
+const DISPOSITIONS = new Set(['accept', 'reject', 'defer']);
+
+/** First table under any of the given headings, case-insensitive. */
+function tableUnder(text, names) {
+  for (const name of names) {
+    const table = sectionTable(text, name);
+    if (table) return table;
+  }
+  return null;
+}
+
+/** First matching column index, or -1. Table headers are lower-case. */
+function column(table, names) {
+  for (const name of names) {
+    const index = table.headers.indexOf(name);
+    if (index >= 0) return index;
+  }
+  return -1;
+}
+
+function dataRows(table) {
+  return table.data.filter((cells) => cells.some((cell) => String(cell ?? '').trim() !== ''));
+}
+
+function nonEmpty(cell) {
+  return String(cell ?? '').trim() !== '';
+}
+
+/**
+ * Check the evidence a PEV pass claims: hook coverage, per-hook evidence,
+ * verdict consistency, finding dispositions, validator identity, and the
+ * attempt cap. Fail stays a gate failure; the caller owns the block escalation.
+ */
+function checkPlanHooks(plan, rel, errors) {
+  const hooks = tableUnder(plan, ['Hooks']);
+  const hookIds = new Set();
+  if (!hooks) {
+    errors.push(`${rel}: PLAN.md has no ## Hooks table`);
+    return hookIds;
+  }
+  const idCol = column(hooks, ['hook_id']);
+  const checkCol = column(hooks, ['check', 'what it checks']);
+  const evidenceCol = column(hooks, ['required evidence', 'evidence']);
+  const passCol = column(hooks, ['pass condition', 'pass/fail criterion']);
+  if (idCol < 0) errors.push(`${rel}: PLAN.md Hooks is missing hook_id`);
+  if (checkCol < 0 || evidenceCol < 0 || passCol < 0) {
+    errors.push(`${rel}: PLAN.md Hooks must name a check, required evidence, and a pass condition`);
+  }
+  const rows = dataRows(hooks);
+  if (rows.length === 0) errors.push(`${rel}: PLAN.md Hooks has no row`);
+  for (const cells of rows) {
+    const id = String(cells[idCol] ?? '').trim();
+    if (!HOOK_ID.test(id)) errors.push(`${rel}: PLAN.md hook id ${id || 'missing'} is not H-<n>`);
+    else if (hookIds.has(id)) errors.push(`${rel}: PLAN.md hook ${id} is duplicated`);
+    else hookIds.add(id);
+    for (const [label, index] of [['check', checkCol], ['required evidence', evidenceCol], ['pass condition', passCol]]) {
+      if (index >= 0 && !nonEmpty(cells[index])) errors.push(`${rel}: PLAN.md ${id || 'hook'} has empty ${label}`);
+    }
+  }
+  return hookIds;
+}
+
+function checkValidateEvidence(validate, hookIds, rel, errors) {
+  const verdict = validate.match(/^\s*validation_verdict:\s*(\S+)\s*$/im)?.[1]?.toLowerCase();
+  if (verdict && !['pass', 'fail', 'human_review_required'].includes(verdict)) {
+    errors.push(`${rel}: VALIDATE.md validation_verdict ${verdict} is not pass|fail|human_review_required`);
+  }
+
+  const results = tableUnder(validate, ['Hook results', 'Hook Results']);
+  if (!results) errors.push(`${rel}: VALIDATE.md has no ## Hook results table`);
+  const resultIds = new Set();
+  let failingHook = false;
+  if (results) {
+    const idCol = column(results, ['hook_id']);
+    const resultCol = column(results, ['result']);
+    const evidenceCol = column(results, ['evidence']);
+    if (idCol < 0 || resultCol < 0 || evidenceCol < 0) {
+      errors.push(`${rel}: VALIDATE.md Hook results must name hook_id, result, and evidence`);
+    }
+    for (const cells of dataRows(results)) {
+      const id = String(cells[idCol] ?? '').trim();
+      if (!hookIds.has(id)) errors.push(`${rel}: VALIDATE.md result ${id || 'missing'} does not match a PLAN hook`);
+      if (resultIds.has(id)) errors.push(`${rel}: VALIDATE.md result ${id} is duplicated`);
+      resultIds.add(id);
+      const result = String(cells[resultCol] ?? '').trim().toLowerCase();
+      if (result !== 'pass' && result !== 'fail') errors.push(`${rel}: VALIDATE.md hook ${id || 'missing'} result ${result || 'missing'} is not pass|fail`);
+      if (result === 'fail') failingHook = true;
+      if (!nonEmpty(cells[evidenceCol])) errors.push(`${rel}: VALIDATE.md hook ${id || 'missing'} has no evidence`);
+    }
+    for (const id of hookIds) {
+      if (!resultIds.has(id)) errors.push(`${rel}: VALIDATE.md is missing a result for ${id}`);
+    }
+  }
+
+  const findings = tableUnder(validate, ['Findings']);
+  if (!findings) errors.push(`${rel}: VALIDATE.md has no ## Findings table`);
+  const findingIds = new Set();
+  let critical = false;
+  if (findings) {
+    const idCol = column(findings, ['finding_id']);
+    const severityCol = column(findings, ['severity']);
+    if (idCol < 0 || severityCol < 0) errors.push(`${rel}: VALIDATE.md Findings must name finding_id and severity`);
+    for (const cells of dataRows(findings)) {
+      const id = String(cells[idCol] ?? '').trim();
+      if (!id) errors.push(`${rel}: VALIDATE.md finding has no id`);
+      else if (findingIds.has(id)) errors.push(`${rel}: VALIDATE.md finding ${id} is duplicated`);
+      else findingIds.add(id);
+      if (String(cells[severityCol] ?? '').trim().toUpperCase() === 'CRITICAL') critical = true;
+    }
+  }
+  if (verdict === 'pass' && failingHook) errors.push(`${rel}: VALIDATE.md says pass but a hook result is fail`);
+  if (verdict === 'pass' && critical) errors.push(`${rel}: VALIDATE.md says pass but a CRITICAL finding exists`);
+  return { verdict, findingIds };
+}
+
+function checkDispositions(disposition, findingIds, verdict, rel, errors) {
+  const dispositions = tableUnder(disposition, ['Disposition', 'Finding Dispositions']);
+  if (!dispositions) {
+    if (findingIds.size > 0) errors.push(`${rel}: DISPOSITION.md has no disposition table for its findings`);
+    return;
+  }
+  const idCol = column(dispositions, ['finding_id']);
+  const actionCol = column(dispositions, ['disposition']);
+  const reasonCol = column(dispositions, ['reason']);
+  const landingCol = column(dispositions, ['landing']);
+  if (idCol < 0 || actionCol < 0) errors.push(`${rel}: DISPOSITION.md must name finding_id and disposition`);
+  for (const cells of dataRows(dispositions)) {
+    const id = String(cells[idCol] ?? '').trim();
+    if (!id) continue;
+    if (!findingIds.has(id)) errors.push(`${rel}: DISPOSITION.md ${id} does not match a finding`);
+    if (!DISPOSITIONS.has(String(cells[actionCol] ?? '').trim().toLowerCase())) {
+      errors.push(`${rel}: DISPOSITION.md ${id} disposition ${String(cells[actionCol] ?? '').trim() || 'missing'} is not accept|reject|defer`);
+    }
+    if (reasonCol >= 0 && !nonEmpty(cells[reasonCol])) errors.push(`${rel}: DISPOSITION.md ${id} has no reason`);
+    if (landingCol >= 0 && !nonEmpty(cells[landingCol])) errors.push(`${rel}: DISPOSITION.md ${id} has no landing`);
+  }
+  for (const id of findingIds) {
+    const found = dataRows(dispositions).some((cells) => String(cells[idCol] ?? '').trim() === id);
+    if (!found) errors.push(`${rel}: DISPOSITION.md has no disposition for ${id}`);
+  }
+  const next = sectionBody(disposition, 'Next');
+  if (!next || !next.trim()) errors.push(`${rel}: DISPOSITION.md has no ## Next`);
+  else if (verdict !== 'pass' && !/repair|escalate|block|human_review/i.test(next)) {
+    errors.push(`${rel}: DISPOSITION.md Next does not name repair|escalate|block|human_review on a non-pass`);
+  }
+}
+
+function checkValidatorEvidence(validate, { state, runDir, rel, errors, notes }) {
+  const validatedBy = headerValue(validate, 'validated_by');
+  if (!validatedBy) {
+    errors.push(`${rel}: VALIDATE.md missing validated_by`);
+  } else if (validatedBy !== 'validator' && !/^session-/.test(validatedBy)) {
+    errors.push(`${rel}: VALIDATE.md validated_by ${validatedBy} must be validator or a validator child session id`);
+  }
+  if (!process.env.DSH_HOME) {
+    notes.push('validator child evidence unavailable: DSH_HOME unset');
+  } else if (!state?.session_id) {
+    notes.push('validator child evidence unavailable: no linked session');
+  } else {
+    const children = childSessionsForRun(runDir, state.session_id);
+    const validators = children.filter((child) => child.agentPreset === 'validator');
+    if (validators.some((child) => child.unavailable)) errors.push(`${rel}: validator child session unavailable`);
+    if (validators.length === 0) errors.push(`${rel}: no validator child session for this run`);
+    else if (validatedBy && /^session-/.test(validatedBy) && !validators.some((child) => child.id === validatedBy)) {
+      errors.push(`${rel}: validated_by ${validatedBy} is not a validator child`);
+    }
+  }
+}
+
+function checkPevEvidence({ rel, iterDir, runDir, state, errors, notes }) {
+  const planFile = path.join(iterDir, 'PLAN.md');
+  const validateFile = path.join(iterDir, 'VALIDATE.md');
+  const dispositionFile = path.join(iterDir, 'DISPOSITION.md');
+  if (!exists(planFile) || !exists(validateFile) || !exists(dispositionFile)) return;
+  const hookIds = checkPlanHooks(read(planFile), rel, errors);
+  const validate = read(validateFile);
+  const { verdict, findingIds } = checkValidateEvidence(validate, hookIds, rel, errors);
+  checkDispositions(read(dispositionFile), findingIds, verdict, rel, errors);
+  checkValidatorEvidence(validate, { state, runDir, rel, errors, notes });
+}
+
+function checkAttempts(valid, rel, errors) {
+  if (valid.length > 3) {
+    errors.push(`${rel}: ${valid.length} attempts; cap is 3 (initial + two retries)`);
+  }
+}
+
 export function checkPev(runDir) {
   const errors = [];
+  const notes = [];
   let state = null;
   try {
     state = readState(runDir);
@@ -88,6 +279,7 @@ export function checkPev(runDir) {
     }
     const valid = parsed.filter((entry) => entry.number !== null).sort((a, b) => a.number - b.number);
     if (valid.length === 0) continue;
+    checkAttempts(valid, lane.rel, errors);
 
     inspected += 1;
     if (lane.kind === 'candidate') candidateLanes += 1;
@@ -96,6 +288,7 @@ export function checkPev(runDir) {
     for (const file of LANE_FILES) {
       if (!exists(path.join(iterDir, file))) errors.push(`missing ${lane.rel}/${newest}/${file}`);
     }
+    checkPevEvidence({ rel: `${lane.rel}/${newest}`, iterDir, runDir, state, errors, notes });
     const validate = path.join(iterDir, 'VALIDATE.md');
     if (exists(validate)) {
       const text = read(validate);
@@ -130,10 +323,6 @@ export function checkPev(runDir) {
             ? { comparison_round: String(state.comparison_round) }
             : {}),
         });
-        const validator = headerValue(read(validate), 'validated_by');
-        if (!validator) {
-          errors.push(`${lane.rel}/${newest}/VALIDATE.md missing validated_by (who ran this PEV-C)`);
-        }
         const plan = path.join(runDir, 'candidates', lane.candidate, 'PLAN.md');
         if (exists(plan)) {
           const planText = read(plan);
@@ -174,9 +363,11 @@ export function checkPev(runDir) {
         ? `decision_review at candidates needs a candidate PEV-C lane (${CANDIDATE_PEV_PATH})`
         : 'decision_review at candidates needs an active candidate; select one first');
   }
+  const allNotes = [...new Set(notes)];
+  if (superseded.length > 0) allNotes.push(`superseded candidate lanes ignored: ${superseded.join(', ')}`);
   return {
     ok: errors.length === 0,
     errors,
-    ...(superseded.length > 0 ? { note: `superseded candidate lanes ignored: ${superseded.join(', ')}` } : {}),
+    ...(allNotes.length > 0 ? { note: allNotes.join('; ') } : {}),
   };
 }

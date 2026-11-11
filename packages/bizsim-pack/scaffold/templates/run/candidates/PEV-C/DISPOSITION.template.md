@@ -13,4 +13,5 @@
 
 ## Next
 - `./bin/bsim check . --gate pev`
-- `./bin/bsim advance . --to validated`
+- on fail: repair (new PLAN/EXECUTE/VALIDATE) or `bsim block` + human `block_disposition`; never a forced pass
+- `./bin/bsim advance . --to validated` only on a current-round pass

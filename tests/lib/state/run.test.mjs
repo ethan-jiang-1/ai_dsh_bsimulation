@@ -201,14 +201,9 @@ test('init refuses a run directory that is not empty', () => {
 });
 
 
-test('pev gate skips an empty pev/a lane and validates a candidate PEV-C lane', () => {
+test('pev gate validates a candidate PEV-C lane', () => {
   const runDir = freshRun();
-  const lane = path.join(runDir, 'candidates/C1/pev/c/iter-1');
-  fs.mkdirSync(lane, { recursive: true });
-  for (const name of ['PLAN.md', 'EXECUTE.md', 'VALIDATE.md', 'DISPOSITION.md']) {
-    fs.writeFileSync(path.join(lane, name), `${name}\n`, 'utf8');
-  }
-  fs.writeFileSync(path.join(lane, 'VALIDATE.md'), '- source_set: PLAN.md\nvalidation_verdict: pass\n', 'utf8');
+  writePevLane(runDir, 'candidates/C1/pev/c', 1, 'pass');
   mutateState(runDir, (state) => { state.active_candidate = 'C1'; });
   const result = runGate(runDir, 'pev');
   assert.equal(result.ok, true, result.errors.join('; '));

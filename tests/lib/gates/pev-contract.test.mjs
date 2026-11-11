@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { bsim, initViaCli, withHome, workspaceOf, writePevLane } from '../../helpers/run.mjs';
+
+function freshLane(verdict = 'pass') {
+  const runDir = initViaCli('stress_test');
+  writePevLane(runDir, 'pev/a', 1, verdict);
+  return runDir;
+}
+
+function laneFile(runDir, name, iteration = 1) {
+  return path.join(runDir, 'pev/a', `iter-${iteration}`, name);
+}
+
+test('PEV gate rejects empty hooks, missing results, and a failing hook under pass', () => {
+  const empty = freshLane('pass');
+  fs.writeFileSync(laneFile(empty, 'PLAN.md'), fs.readFileSync(laneFile(empty, 'PLAN.md'), 'utf8').replace('| H-001 | artifact exists | the validated artifact | non-empty |\n', ''), 'utf8');
+  assert.equal(runGate(empty, 'pev').ok, false);
+  assert.match(runGate(empty, 'pev').errors.join('; '), /Hooks has no row/);
+
+  const missing = freshLane('pass');
+  fs.writeFileSync(laneFile(missing, 'PLAN.md'), fs.readFileSync(laneFile(missing, 'PLAN.md'), 'utf8').replace('| H-001 | artifact exists | the validated artifact | non-empty |\n', '| H-001 | artifact exists | the validated artifact | non-empty |\n| H-002 | second check | second artifact | non-empty |\n'), 'utf8');
+  assert.equal(runGate(missing, 'pev').ok, false);
+  assert.match(runGate(missing, 'pev').errors.join('; '), /missing a result for H-002/);
+
+  const failHook = freshLane('pass');
+  fs.writeFileSync(laneFile(failHook, 'VALIDATE.md'), fs.readFileSync(laneFile(failHook, 'VALIDATE.md'), 'utf8').replace('| H-001 | pass |', '| H-001 | fail |'), 'utf8');
+  assert.equal(runGate(failHook, 'pev').ok, false);
+  assert.match(runGate(failHook, 'pev').errors.join('; '), /says pass but a hook result is fail/);
+});
+
+test('PEV gate rejects a fourth attempt, a fake validator, and an undisposed finding', () => {
+  const fourth = freshLane('pass');
+  for (const iteration of [2, 3, 4]) {
+    const source = path.join(fourth, 'pev/a/iter-1');
+    const target = path.join(fourth, 'pev/a', `iter-${iteration}`);
+    fs.cpSync(source, target, { recursive: true });
+  }
+  assert.equal(runGate(fourth, 'pev').ok, false);
+  assert.match(runGate(fourth, 'pev').errors.join('; '), /cap is 3/);
+
+  const fake = freshLane('pass');
+  fs.writeFileSync(laneFile(fake, 'VALIDATE.md'), fs.readFileSync(laneFile(fake, 'VALIDATE.md'), 'utf8').replace('- validated_by: validator', '- validated_by: lead'), 'utf8');
+  assert.equal(runGate(fake, 'pev').ok, false);
+  assert.match(runGate(fake, 'pev').errors.join('; '), /validated_by lead/);
+
+  const undisposed = freshLane('pass');
+  fs.writeFileSync(laneFile(undisposed, 'VALIDATE.md'), fs.readFileSync(laneFile(undisposed, 'VALIDATE.md'), 'utf8').replace('|---|---|---|---|\n', '|---|---|---|---|\n| F-001 | MAJOR | B-01 | fix it |\n'), 'utf8');
+  assert.equal(runGate(undisposed, 'pev').ok, false);
+  assert.match(runGate(undisposed, 'pev').errors.join('; '), /no disposition for F-001/);
+});
+
+test('PEV gate passes a clean lane and reports an unavailable validator home', () => {
+  const runDir = freshLane('pass');
+  const result = withHome(undefined, () => runGate(runDir, 'pev'));
+  assert.equal(result.ok, true, result.errors.join('; '));
+  assert.match(result.note ?? '', /validator child evidence unavailable/);
+});
+
+function writeLog(home, id, header, extra = []) {
+  const dir = path.join(home, 'sessions', '--group--', id);
+  fs.mkdirSync(dir, { recursive: true });
+  const events = [
+    { type: 'session', id, ...header },
+    { type: 'working-directory/change', data: { cwd: header.workingDirectory ?? header.cwd } },
+    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'analyst' }, { name: 'critic' }, { name: 'panelist' }, { name: 'validator' }] } } },
+    { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'done' }] } } },
+    ...extra,
+    { type: 'turn/end' },
+  ];
+  fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+}
+
+test('PEV gate requires a validator child when the home is readable', () => {
+  const runDir = freshLane('pass');
+  const home = fs.mkdtempSync(path.join(path.dirname(runDir), 'home-'));
+  const workspace = workspaceOf(runDir);
+  writeLog(home, 'session-pev-0001', { agentPreset: 'lead', cwd: workspace, workingDirectory: runDir });
+  const attached = withHome(home, () => bsim(['session', runDir, '--id', 'session-pev-0001']));
+  assert.equal(attached.status, 0, attached.stderr);
+  const missing = withHome(home, () => runGate(runDir, 'pev'));
+  assert.equal(missing.ok, false);
+  assert.match(missing.errors.join('; '), /no validator child session/);
+
+  writeLog(home, 'session-validator-0002', { agentPreset: 'validator', cwd: workspace, workingDirectory: runDir, parentSession: 'session-pev-0001', origin: 'subagent', delegationDepth: 1 });
+  const present = withHome(home, () => runGate(runDir, 'pev'));
+  assert.equal(present.ok, true, present.errors.join('; '));
+});

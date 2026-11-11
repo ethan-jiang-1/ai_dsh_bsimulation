@@ -28,7 +28,10 @@ description: Use when the Basis is ready and the Lead must assemble the fixed wo
    - Executor writes `EXECUTE.md` only to plan.
    - Validator is an independent `validator` child; start it with the lane/iter
      in the description. It reads PLAN + basis/scenarios/assessment, not EXECUTE
-     reasoning, and copies the headers into VALIDATE.
+     reasoning, and copies the headers into VALIDATE with `validated_by: validator`.
+   - PEV-A gets 3 attempts (initial + 2 retries); a 4th iteration is invalid.
+     On exhaustion, write `human_review_required` and run `bsim block`; the human
+     records `block_disposition`.
    - Lead writes `DISPOSITION.md`, then `./bin/bsim check <run> --gate pev`.
    - PEV-C follows the same rule with `source_iteration` + `plan_digest`; the
      gate checks only `state.active_candidate`.

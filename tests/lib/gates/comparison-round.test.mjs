@@ -42,10 +42,14 @@ function writeRoundLane(runDir, candidate, { round, verdict = 'pass' }) {
     '- validated_by: validator',
     '- source_set: PLAN.md',
   ].join('\n');
-  for (const name of ['PLAN.md', 'EXECUTE.md', 'DISPOSITION.md']) {
-    fs.writeFileSync(path.join(lane, name), name === 'PLAN.md' ? `# PLAN\n\n${headers}\n` : `# ${name}\n`, 'utf8');
-  }
-  fs.writeFileSync(path.join(lane, 'VALIDATE.md'), `# VALIDATE\n\n${headers}\n\nvalidation_verdict: ${verdict}\n`, 'utf8');
+  const plan = `# PLAN\n\n${headers}\n\n## Hooks\n\n| hook_id | check | required evidence | pass condition |\n|---|---|---|---|\n| H-001 | artifact exists | the artifact | non-empty |\n`;
+  const hookResult = verdict === 'pass' ? 'pass' : 'fail';
+  const validate = `# VALIDATE\n\n${headers}\n\nvalidation_verdict: ${verdict}\n\n## Hook results\n\n| hook_id | result | evidence |\n|---|---|---|\n| H-001 | ${hookResult} | the artifact was read |\n\n## Findings\n\n| finding_id | severity | basis_refs | required_action |\n|---|---|---|---|\n`;
+  const disposition = `# DISPOSITION\n\n## Disposition\n\n| finding_id | disposition | reason | landing |\n|---|---|---|---|\n\n## Next\n\n- ${verdict === 'pass' ? 'advance' : 'repair or escalate'}\n`;
+  fs.writeFileSync(path.join(lane, 'PLAN.md'), plan, 'utf8');
+  fs.writeFileSync(path.join(lane, 'EXECUTE.md'), '# EXECUTE\n', 'utf8');
+  fs.writeFileSync(path.join(lane, 'VALIDATE.md'), validate, 'utf8');
+  fs.writeFileSync(path.join(lane, 'DISPOSITION.md'), disposition, 'utf8');
 }
 
 test('a confirmed set stamps comparison round 1', () => {

@@ -53,9 +53,13 @@ export function writePevLane(runDir, laneRel, iteration, verdict) {
   const candidate = laneRel.startsWith('candidates/');
   const headers = candidate
     ? `- source_iteration: ${state.iteration}\n- plan_digest: TBD\n- validated_by: validator\n- source_set: PLAN.md`
-    : `- source_iteration: ${state.iteration}\n- source_basis_digest: ${state.basis_digest ?? 'TBD'}`;
-  for (const name of ['PLAN.md', 'EXECUTE.md', 'DISPOSITION.md']) {
-    fs.writeFileSync(path.join(lane, name), name === 'PLAN.md' ? `# PLAN\n\n${headers}\n` : `# ${name}\n`, 'utf8');
-  }
-  fs.writeFileSync(path.join(lane, 'VALIDATE.md'), `# VALIDATE\n\n${headers}\n\nvalidation_verdict: ${verdict}\n`, 'utf8');
+    : `- source_iteration: ${state.iteration}\n- source_basis_digest: ${state.basis_digest ?? 'TBD'}\n- validated_by: validator`;
+  const plan = `# PLAN\n\n${headers}\n\n## Hooks\n\n| hook_id | check | required evidence | pass condition |\n|---|---|---|---|\n| H-001 | artifact exists | the validated artifact | non-empty |\n`;
+  const hookResult = verdict === 'pass' ? 'pass' : 'fail';
+  const validate = `# VALIDATE\n\n${headers}\n\nvalidation_verdict: ${verdict}\n\n## Hook results\n\n| hook_id | result | evidence |\n|---|---|---|\n| H-001 | ${hookResult} | the artifact was read |\n\n## Findings\n\n| finding_id | severity | basis_refs | required_action |\n|---|---|---|---|\n`;
+  const disposition = `# DISPOSITION\n\n## Disposition\n\n| finding_id | disposition | reason | landing |\n|---|---|---|---|\n\n## Next\n\n- ${verdict === 'pass' ? 'advance' : 'repair or escalate; block on exhaustion'}\n`;
+  fs.writeFileSync(path.join(lane, 'PLAN.md'), plan, 'utf8');
+  fs.writeFileSync(path.join(lane, 'EXECUTE.md'), '# EXECUTE\n', 'utf8');
+  fs.writeFileSync(path.join(lane, 'VALIDATE.md'), validate, 'utf8');
+  fs.writeFileSync(path.join(lane, 'DISPOSITION.md'), disposition, 'utf8');
 }
