@@ -75,6 +75,11 @@ is absent, launch with an installed DSH of the pinned version instead:
 bash dev/gui.sh --dsh-bin "$(type -P dsh)" --verify
 ```
 
+The same fallback applies to the full gate:
+`DSH_BIN="$(type -P dsh)" pnpm verify`. Without either a vendored Web build or
+`DSH_BIN`, `pack-install` stops with an actionable error instead of a missing
+`clientModules` service.
+
 `bash dev/gui.sh --check` prints the launch readiness without starting a server.
 The page probe uses the same fallback:
 `DSH_BIN="$(type -P dsh)" node probes/e2e/dsh-page.mjs`.

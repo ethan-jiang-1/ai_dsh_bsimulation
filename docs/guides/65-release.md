@@ -70,6 +70,9 @@ records only the release facts that must agree with the tag and tarball.
   `pack-install` runs the same script as `pnpm run release:smoke` and also
   exercises `bsim setup`/`doctor` in a second temporary home. When a tag matches
   the current version, the `release` gate also checks that tag's pack manifest.
+  On a fresh clone without the vendored Web build, set
+  `DSH_BIN="$(type -P dsh)"` for `pnpm verify`; the boot uses that installed
+  pinned host, or run `pnpm vendor:build` first.
 
 ## Pre-release evidence (simulation first)
 

@@ -89,15 +89,23 @@ function waitForPort(port, child, output, timeoutMs = 45000) {
  */
 async function bootProfile(homeDir) {
   const port = 3200 + (process.pid % 200);
-  const child = spawn(process.execPath, [
-    '--import', 'tsx/esm',
-    path.join(root, 'vendor/dsh/apps/cli/src/bin.ts'),
-    '--profile', 'bizsim', '--port', String(port), '--no-open',
-  ], {
-    cwd: root,
-    env: { ...process.env, NODE_V8_COVERAGE: '', DSH_HOME: homeDir },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const sourceCli = path.join(root, 'vendor/dsh/apps/cli/src/bin.ts');
+  const vendorWeb = path.join(root, 'vendor/dsh/apps/web/dist/index.html');
+  // A fresh git checkout has no vendored Web build; the supported fallback is an
+  // installed DSH of the pinned version, exactly as dev/gui.sh uses --dsh-bin.
+  if (!process.env.DSH_BIN && !fs.existsSync(vendorWeb)) {
+    throw new Error(`no vendored Web build (${vendorWeb}) and DSH_BIN is unset; set DSH_BIN to an installed dsh or run pnpm vendor:build`);
+  }
+  const args = ['--profile', 'bizsim', '--port', String(port), '--no-open'];
+  const child = spawn(
+    process.env.DSH_BIN ?? process.execPath,
+    process.env.DSH_BIN ? args : ['--import', 'tsx/esm', sourceCli, ...args],
+    {
+      cwd: root,
+      env: { ...process.env, NODE_V8_COVERAGE: '', DSH_HOME: homeDir },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
   let output = '';
   child.stdout.on('data', (chunk) => { output += chunk; });
   child.stderr.on('data', (chunk) => { output += chunk; });

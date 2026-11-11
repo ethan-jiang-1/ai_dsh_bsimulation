@@ -17,6 +17,15 @@ Five independent faces. **A green face never compensates for a red one. A keyles
 [history note](../_backlog/_archive/research/2026-11-03-evaluation-history/2026-11-03-evaluation-history.md);
 they are evidence, not the current claim.
 
+**Clean-clone check (2026-11-11):** a fresh git checkout with the pinned
+submodule and local pnpm store, no `_dist` tarball and no vendored Web build,
+ran `pnpm install --frozen-lockfile`; with `DSH_BIN` set to installed
+`dsh 0.2.1-rc.5`, `pnpm verify` and `pnpm test` passed. `pack-install` booted
+the temporary profile with that installed host. Without `DSH_BIN`, the gate now
+stops with an actionable error (set `DSH_BIN` or run `pnpm vendor:build`)
+instead of a missing `clientModules` service. This closes the clean-clone
+lifecycle gap; it is not a clean-machine or network claim.
+
 ## Four inequalities
 
 **mounts ≠ behaves ≠ installs ≠ approved.** Each is observed separately.

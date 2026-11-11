@@ -129,6 +129,14 @@ test('the fresh-clone fallback is documented', () => {
   assert.match(read('AGENTS.md'), /--dsh-bin/);
 });
 
+test('the full gate has the same installed-DSH fallback as the dev GUI', () => {
+  const source = read('checks/release/profile-smoke.mjs');
+  assert.match(source, /DSH_BIN/);
+  assert.match(source, /vendor\/dsh\/apps\/web\/dist\/index\.html/);
+  assert.match(source, /pnpm vendor:build/);
+  assert.match(read('docs/guides/63-dev-environment.md'), /DSH_BIN="\$\(type -P dsh\)" pnpm verify/);
+});
+
 test('a fresh clone can check, start and verify through an installed dsh', async (t) => {
   if (process.platform === 'win32' || !has('bash') || !has('curl') || !has('pnpm')) {
     t.skip('needs bash, curl and pnpm');
