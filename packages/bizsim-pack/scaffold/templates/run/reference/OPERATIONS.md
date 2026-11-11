@@ -21,7 +21,7 @@ assumptions, branches, or backlog.
 - H2: record `candidate_disposition`; it is the publication gate. Pass the
   rationale as `--note`.
 
-## Team roster
+## Worker roster
 
 | Run type | Roster |
 |---|---|
@@ -30,9 +30,11 @@ assumptions, branches, or backlog.
 | `decision_review` | above + panelist ×5 + PEV-C + validator |
 
 A role earns a preset only for an authority boundary, context isolation, a
-different tool face, or root entry. Otherwise use a lens/skill. Teammates
-inherit the Lead composition; panelist and validator are one-shot subagents
-with their own presets.
+different tool face, or root entry. Otherwise use a lens/skill. The roster is
+made of fixed subagent tools: `analyst`, `critic`, `panelist`, `validator`.
+Each tool binds its Agent Preset, so a child does not inherit the Lead
+composition. The Lead uses `send_message`/`list_agents` to steer and observe;
+there is no team task board.
 
 ## State and decisions
 

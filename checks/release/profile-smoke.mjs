@@ -50,9 +50,11 @@ function dsh(args, env) {
 }
 
 function assertRows(config, label) {
-  const required = ['preset-lead', 'preset-analyst', 'agent-team', 'tool-agent-team', 'bizsim-hitl-answerer'];
+  const required = ['preset-lead', 'preset-analyst', 'preset-critic', 'preset-panelist', 'preset-validator', 'bizsim-hitl-answerer'];
   const missing = required.filter((row) => !config.includes(`id: ${row}`) && !config.includes(`id: '${row}'`));
   if (missing.length > 0) throw new Error(`${label} is missing: ${missing.join(', ')}`);
+  const stale = ['agent-team', 'tool-agent-team'].filter((row) => config.includes(`id: ${row}`) || config.includes(`id: '${row}'`));
+  if (stale.length > 0) throw new Error(`${label} still contains: ${stale.join(', ')}`);
   return required.length;
 }
 

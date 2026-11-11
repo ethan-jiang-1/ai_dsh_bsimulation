@@ -66,7 +66,7 @@ export function checkTrace(runDir) {
           );
         }
         const names = summary.tools.map((tool) => (typeof tool === 'string' ? tool : tool.name)).filter(Boolean);
-        for (const tool of ['ask_user_question', 'present', 'spawn_teammate']) {
+        for (const tool of ['ask_user_question', 'present', 'analyst', 'critic', 'panelist', 'validator']) {
           if (!names.includes(tool)) errors.push(`lead tool face missing: ${tool}`);
         }
       } catch (error) {
@@ -76,12 +76,27 @@ export function checkTrace(runDir) {
   }
   if (!exists(path.join(runDir, 'human/FEEDBACK.md'))) errors.push('missing human/FEEDBACK.md');
   const childSessions = state?.session_id ? childSessionsForRun(runDir, state.session_id) : [];
+  const roleSet = new Set(['analyst', 'critic', 'panelist', 'validator']);
   const roleClones = childSessions.filter((child) => child.agentPreset === 'lead');
+  const unknown = childSessions.filter((child) => !child.agentPreset || !roleSet.has(child.agentPreset));
   const unavailable = childSessions.filter((child) => child.unavailable);
+  for (const child of roleClones) errors.push(`role-clone child ${child.id}: agentPreset is lead`);
+  for (const child of unknown) {
+    if (child.agentPreset) errors.push(`child ${child.id}: agentPreset ${child.agentPreset} is outside the role set`);
+    else if (!child.unavailable) errors.push(`child ${child.id}: agentPreset is missing`);
+  }
+  for (const child of unavailable) errors.push(`child session ${child.id} unavailable: ${child.unavailable}`);
+  const presets = new Set(childSessions.map((child) => child.agentPreset).filter(Boolean));
+  const required = state?.run_type === 'decision_review'
+    ? ['analyst', 'critic', 'panelist', 'validator']
+    : state?.run_type === 'stress_test'
+      ? ['analyst', 'critic', 'panelist']
+      : ['analyst', 'critic'];
+  for (const preset of required) {
+    if (!presets.has(preset)) errors.push(`full run missing ${preset} child`);
+  }
   const notes = [];
   if (childSessions.length > 0) notes.push(`child sessions: ${childSessions.length}`);
-  if (roleClones.length > 0) notes.push(`role-clone: ${roleClones.map((child) => child.id).join(', ')}`);
-  if (unavailable.length > 0) notes.push(`unavailable: ${unavailable.map((child) => child.id).join(', ')}`);
   return {
     ok: errors.length === 0,
     errors,

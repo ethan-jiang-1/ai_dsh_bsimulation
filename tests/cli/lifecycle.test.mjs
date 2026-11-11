@@ -71,7 +71,7 @@ function sessionHome(runDir, { presented = true } = {}) {
     { type: 'session', id: 'session-e2e-0001', agentPreset: 'lead', cwd: workspace },
     { type: 'working-directory/change', data: { cwd: runDir } },
     { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: '你是 BizSim 的推演主编（Lead）。' }] } } },
-    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'spawn_teammate' }] } } },
+    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'analyst' }, { name: 'critic' }, { name: 'panelist' }, { name: 'validator' }] } } },
     { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'FINAL delivered.' }] } } },
     { type: 'turn/end' },
   ];

@@ -66,7 +66,7 @@ function writeSessionLog(home, sessionId, workspace, run, overrides = {}) {
     ...(overrides.label ? [{ type: 'subagent/descriptor', data: { label: overrides.label } }] : []),
     { type: 'working-directory/change', data: { cwd: run } },
     { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: overrides.persona ?? '你是 BizSim 的推演主编（Lead）。' }] } } },
-    { type: 'request/header', data: { header: { tools: overrides.tools ?? [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'spawn_teammate' }] } } },
+    { type: 'request/header', data: { header: { tools: overrides.tools ?? [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'analyst' }, { name: 'critic' }, { name: 'panelist' }, { name: 'validator' }] } } },
     { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'OK' }] } } },
     ...(overrides.selection ? [{ type: 'agent-preset/selected', seq: 4, data: { agentPreset: overrides.selection } }] : []),
     { type: 'turn/end' },
@@ -74,6 +74,15 @@ function writeSessionLog(home, sessionId, workspace, run, overrides = {}) {
   fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
 }
 
+
+function writeQuickReviewChildren(home, workspace, run) {
+  writeSessionLog(home, 'session-analyst-0001', workspace, run, {
+    parentSession: 'session-missing-0001', origin: 'subagent', delegationDepth: 1, agentPreset: 'analyst',
+  });
+  writeSessionLog(home, 'session-critic-0001', workspace, run, {
+    parentSession: 'session-missing-0001', origin: 'subagent', delegationDepth: 1, agentPreset: 'critic',
+  });
+}
 test('trace gate rejects a session bound to another run directory', () => {
   const runDir = freshRun();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
@@ -98,6 +107,7 @@ test('trace gate accepts a session bound to this run directory', () => {
   const runDir = freshRun();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
   writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir);
+  writeQuickReviewChildren(home, path.dirname(runDir), runDir);
   const result = withHome(home, () => runGate(runDir, 'trace'));
   assert.equal(result.ok, true, result.errors.join('; '));
   withHome(home, () => {
@@ -120,6 +130,7 @@ test('a later seat selection satisfies the Lead preset gate', () => {
   const runDir = freshRun();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
   writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, { agentPreset: 'standard', selection: 'lead' });
+  writeQuickReviewChildren(home, path.dirname(runDir), runDir);
   const result = withHome(home, () => runGate(runDir, 'trace'));
   assert.equal(result.ok, true, result.errors.join('; '));
 });
@@ -128,6 +139,7 @@ test('trace gate accepts a session without the prose persona marker', () => {
   const runDir = freshRun();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
   writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, { persona: 'a generic assistant' });
+  writeQuickReviewChildren(home, path.dirname(runDir), runDir);
   const result = withHome(home, () => runGate(runDir, 'trace'));
   assert.equal(result.ok, true, result.errors.join('; '));
 });
@@ -135,7 +147,7 @@ test('trace gate accepts a session without the prose persona marker', () => {
 test('trace gate rejects a session missing a Lead tool', () => {
   const runDir = freshRun();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
-  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, { tools: [{ name: 'present' }, { name: 'spawn_teammate' }] });
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, { tools: [{ name: 'present' }, { name: 'analyst' }, { name: 'critic' }, { name: 'panelist' }, { name: 'validator' }] });
   const result = withHome(home, () => runGate(runDir, 'trace'));
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /lead tool face missing: ask_user_question/);
@@ -177,8 +189,8 @@ test('trace gate reports a role-clone child as a warning', () => {
     agentPreset: 'lead',
   });
   const result = withHome(home, () => runGate(runDir, 'trace'));
-  assert.equal(result.ok, true, result.errors.join('; '));
-  assert.match(result.note ?? '', /role-clone: session-child-0002/);
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /role-clone child session-child-0002/);
 });
 
 test('trace gate reports an unreadable state.json instead of throwing', () => {

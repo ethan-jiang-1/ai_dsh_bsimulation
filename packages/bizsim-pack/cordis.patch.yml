@@ -6,22 +6,8 @@
 # `tool-present` (the Lead preset carries it). `bsim setup` records a deployment;
 # it never adds rows or chooses a default preset/locale.
 
-# Agent Teams is the main collaboration channel for full runs. The one-of-two
-# constraint is preflighted by setup/doctor; this layer owns both host rows.
+# Full-run roles are fixed subagent tools in the Lead preset, not Agent Teams.
+# This layer carries only the pack's HITL answerer row.
 - insert:
     - id: bizsim-hitl-answerer
       name: 'dsh-bizsim-pack'
-
-    - id: agent-team
-      name: '@deepseek-ai/dsh-experimental-agent-team'
-      config:
-        maxMembers: 8
-        maxTasks: 256
-        maxMessageBytes: 65536
-        disposalTimeoutMs: 5000
-
-    - id: tool-agent-team
-      name: '@deepseek-ai/dsh-experimental-tool-agent-team'
-      config:
-        freshProvider: spawn
-        forkProvider: fork

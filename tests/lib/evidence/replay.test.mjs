@@ -25,7 +25,7 @@ test('the model-visible request rebuilds from the recorded events', () => {
   const request = events.find((event) => event.type === 'request/header');
   assert.deepEqual(
     request.data.header.tools.map((tool) => tool.name),
-    ['ask_user_question', 'present', 'spawn_teammate', 'bash', 'skill'],
+    ['ask_user_question', 'present', 'analyst', 'critic', 'panelist', 'validator', 'bash', 'skill'],
   );
   assert.equal(request.data.header.config.provider, 'fixture');
 

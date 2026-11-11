@@ -217,11 +217,23 @@ test('session link, feedback, trace, and the trace gate are wired', () => {
     { type: 'session', id: 'session-test-1234', agentPreset: 'lead', cwd: workspaceOf(runDir) },
     { type: 'working-directory/change', data: { cwd: runDir } },
     { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: '你是 BizSim 的推演主编（Lead）。' }] } } },
-    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'spawn_teammate' }] } } },
+    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'analyst' }, { name: 'critic' }, { name: 'panelist' }, { name: 'validator' }] } } },
     { type: 'assistant/message', time: '2026-10-22T10:00:00.000Z', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'OK' }] } } },
     { type: 'turn/end', time: '2026-10-22T10:00:01.000Z' },
   ];
   fs.writeFileSync(path.join(sessionDir, 'session.v4.jsonl'), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+
+  for (const [childId, preset] of [['session-analyst-1234', 'analyst'], ['session-critic-1234', 'critic']]) {
+    const childDir = path.join(home, 'sessions', '--test-group--', childId);
+    fs.mkdirSync(childDir, { recursive: true });
+    const childEvents = [
+      { type: 'session', id: childId, agentPreset: preset, cwd: workspaceOf(runDir), parentSession: 'session-test-1234', origin: 'subagent', delegationDepth: 1 },
+      { type: 'working-directory/change', data: { cwd: runDir } },
+      { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'child done' }] } } },
+      { type: 'turn/end' },
+    ];
+    fs.writeFileSync(path.join(childDir, 'session.v4.jsonl'), `${childEvents.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+  }
 
   const checked = bsim(['check', runDir, '--gate', 'trace'], { DSH_HOME: home });
   assert.equal(checked.status, 0, checked.stdout + checked.stderr);
@@ -290,7 +302,7 @@ test('trace gate rejects a log without a completed assistant turn', () => {
   const events = [
     { type: 'session', id: 'session-test-9999', agentPreset: 'lead', cwd: runDir },
     { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: '你是 BizSim 的推演主编（Lead）。' }] } } },
-    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'spawn_teammate' }] } } },
+    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'analyst' }, { name: 'critic' }, { name: 'panelist' }, { name: 'validator' }] } } },
   ];
   fs.writeFileSync(path.join(sessionDir, 'session.v4.jsonl'), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
 
@@ -419,7 +431,7 @@ function sessionEvents(id, cwd, turn = 'turn/end') {
   return [
     header,
     { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: '你是 BizSim 的推演主编（Lead）。' }] } } },
-    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'spawn_teammate' }] } } },
+    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'analyst' }, { name: 'critic' }, { name: 'panelist' }, { name: 'validator' }] } } },
     { type: 'assistant/message', time: '2026-10-22T10:00:00.000Z', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'OK' }] } } },
     { type: turn, time: '2026-10-22T10:00:01.000Z' },
   ];

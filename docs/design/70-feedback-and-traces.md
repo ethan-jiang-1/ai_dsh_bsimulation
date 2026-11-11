@@ -72,7 +72,7 @@ Examples:
 header `cwd` is the run's project workspace by canonical path, and the log's
 last `working-directory/change` is the run directory. It also requires
 `agentPreset: lead`, the Lead tool face (`ask_user_question`, `present`,
-`spawn_teammate`), an assistant message, and a last turn that ended with
+`analyst`/`critic`/`panelist`/`validator`), an assistant message, and a last turn that ended with
 `turn/end`. A cwd-is-run session is legacy and rejected; a log bound to another
 workspace, a missing or foreign `working-directory/change`, a failed last turn,
 or an unsupported log generation fails. One session belongs to one run.

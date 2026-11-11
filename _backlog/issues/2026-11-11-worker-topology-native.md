@@ -109,3 +109,4 @@ run 的可见 surface、H0/H1/H2、PEV、FINAL 不变。
 ## 落地关联
 
 - change: `trace-child-evidence` (archived 2026-11-11)
+- change: `worker-topology` (proposed)

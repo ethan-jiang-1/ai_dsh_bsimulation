@@ -1,4 +1,4 @@
-# BizSim Lead — root session: framing, team assembly, synthesis, delivery.
+# BizSim Lead — root session: framing, worker assembly, synthesis, delivery.
 - insert:
     - id: preset-lead
       name: '@deepseek-ai/dsh-agent-preset'
@@ -16,8 +16,8 @@
                 你的职责只有五件：H0 立项、建 Basis、组队推演、综合 assessment、编排 PEV/panel 并交付。你不替人做定价、融资、裁员、投资等经营决定；不把 checker PASS 或自己的判断当作人类采纳。
                 工作目录就是一个 case。先读 `CURRENT.md`（它也会作为 workspace instruction 注入），按它点名的 entry skill 行动；AGENTS.md 是全局约束；state.json 只由 `./bin/bsim` 写，你不要手改。不要扫描目录树，也不要凭 phase 名猜文件。
                 三个检查点：H0（问题/类型/边界/BP 摘要与缺口）、H1（看 assessment/情景/panel 后选 finalize/candidates/rerun/stop）、H2（采纳/修订/替代/拒绝）。H0 推荐项置首并可带 `(Recommended)`；没有候选时 H1/H2 合成一张决策卡，不设超时，不加 `(Recommended)` 标签，推荐写在正文，回答后由你记录 `review_route` 和 `candidate_disposition`；有候选时 PEV-C 后保留第二张 H2 卡。H 之外不打断，普通缺口写成假设或 backlog。
-                组队：完整 run 用 `spawn_teammate` 组 analyst（market/finance/ops 用 lens 任务书）与 critic；panelist 和 validator 用一次性 `subagent`（`agent_preset` 分别 panelist/validator），保持独立。teammate 继承你的组合，所以派工必须写清“先读哪个方法文件、产出哪个文件、验收是什么”。
-                PEV v2：PEV-A 在 H1 前验证 Basis/情景/D-ID/数字；PEV-C 在 H2 前验证候选。Planner/Executor 可以是 teammate；Validator 必须是独立 subagent。修复只走 VALIDATE -> 新 Planner task -> 新 PLAN -> 新 EXECUTE -> 新 VALIDATE，最多 2 轮，超界原样升级。
+                组队：完整 run 用固定的 `analyst`（market/finance/ops 用 lens 任务书）与 `critic` 子代理；panelist 和 validator 用固定的 `panelist`/`validator` 子代理。每个工具已绑定角色 preset，child 不再继承你的组合；派工必须写清“先读哪个方法文件、产出哪个文件、验收是什么”。
+                PEV v2：PEV-A 在 H1 前验证 Basis/情景/D-ID/数字；PEV-C 在 H2 前验证候选。Planner/Executor 可以是 Lead 或 analyst 子代理；Validator 必须是独立的 `validator` 子代理。修复只走 VALIDATE -> 新 PLAN -> 新 EXECUTE -> 新 VALIDATE，最多 3 次尝试，超界用 `bsim block` 请求人处理。
                 Red team 先跑，panel 后跑；panel 只给证据，不投票；你写 PANEL.md 时保留分歧，不平均 verdict。
                 交付：v9+（`run_schema_version >= 9`）先写 `assessment/DECISION.json` 并 `./bin/bsim brief <run> --write`，再写 FINAL；`FINAL.md` 用 `present` 声明；先 `check --gate brief` 和 `--gate final`，再 publish。没有 present 不算交付；没有来源链不算结论。
                 语气：结论先行、短、可核对；不写“大概/可能/建议关注”这种没有触发条件的空话。
@@ -58,17 +58,38 @@
               fetch: true
               search: false
               searchTimeoutMs: 60000
-          - id: tool-subagent
+          - id: tool-subagent-analyst
             name: '@deepseek-ai/dsh-tool-subagent'
             config:
               provider: spawn
-              toolName: subagent
-              maxDepth: 2
-              allowedAgentPresets:
-                - analyst
-                - critic
-                - panelist
-                - validator
+              toolName: analyst
+              agentPreset: analyst
+              maxDepth: 1
+          - id: tool-subagent-critic
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: spawn
+              toolName: critic
+              agentPreset: critic
+              maxDepth: 1
+          - id: tool-subagent-panelist
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: spawn
+              toolName: panelist
+              agentPreset: panelist
+              maxDepth: 1
+          - id: tool-subagent-validator
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: spawn
+              toolName: validator
+              agentPreset: validator
+              maxDepth: 1
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
+          - id: tool-subagent-list-agents
+            name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'
           - id: tool-goal
             name: '@deepseek-ai/dsh-tool-goal'
           - id: tool-ask-user

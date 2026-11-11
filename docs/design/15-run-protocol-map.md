@@ -62,6 +62,7 @@ Read with [70-feedback-and-traces](70-feedback-and-traces.md).
 - `The effective agent preset is the last selection event`
 - `The trace gate identifies a Lead run without prompt prose`
 - `The trace projection reports child sessions`
+- `Full runs use fixed subagent roles`
 
 ## Portability, pack, and publish
 

@@ -15,7 +15,7 @@ test('traceRun projects symptoms from a real session log', () => {
   const events = [
     { type: 'session', id: 'session-trace-0001', agentPreset: 'lead', cwd: runDir },
     { type: 'system/message', data: { message: { content: [{ type: 'text', text: '你是 BizSim 的推演主编（Lead）。' }] } } },
-    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'spawn_teammate' }] } } },
+    { type: 'request/header', data: { header: { tools: [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'analyst' }, { name: 'critic' }, { name: 'panelist' }, { name: 'validator' }] } } },
     { type: 'tool/result', data: { message: { isError: true, content: [{ type: 'text', text: 'missing file: basis.json' }] } } },
     { type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'Could not read the basis.' }] } } },
     { type: 'turn/end' },

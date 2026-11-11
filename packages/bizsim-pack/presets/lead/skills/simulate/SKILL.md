@@ -1,18 +1,20 @@
 ---
 name: simulate
-description: Use when the Basis is ready and the Lead must assemble the Agent Team, run domain analysis, red team, panel, and PEV-A, then synthesize the assessment.
+description: Use when the Basis is ready and the Lead must assemble the fixed worker roster, run domain analysis, red team, panel, and PEV-A, then synthesize the assessment.
 ---
 
 # Simulate
 
-1. Decide the roster from `run_type` (roster in `reference/OPERATIONS.md`). Spawn
-   the teammates first, then create Team tasks with `subject`, `description`
-   (include acceptance), `write_scopes`, and `blocked_by`; assign the owner with
-   `team_task_update` action `reassign` (there is no `owner` on create). Use
-   `wait_agent` until each teammate is inactive, then read the file.
-2. Spawn teammates for analyst/critic. Put the methodology file and output path
-   in every spawn brief. They inherit the Lead composition; do not assume a
-   domain preset.
+1. Decide the roster from `run_type` (roster in `reference/OPERATIONS.md`). Start
+   one `analyst` child per lens and one `critic` child with the fixed role tools.
+   Put the methodology file, output path, and acceptance in every prompt. The
+   role tool binds its preset; the child does not inherit the Lead. Use
+   `send_message` to steer a running child and `list_agents` to see its status;
+   read the output file when the child completes. Do not start a generic
+   `subagent` or a team; there is no task board.
+2. Spawn the analyst/critic children. Put the methodology file and output path
+   in every prompt. They are fixed-preset workers; do not assume a domain preset
+   beyond the tool.
 3. Analyst produces `work/<lens>.md` (copy `work/<lens>.template.md`). Critic
    produces `work/red-team.md` (copy `work/red-team.template.md`).
 3b. Before analysis, the Lead writes `scenarios/SCENARIOS.md`: Driver Tree,
@@ -21,18 +23,18 @@ description: Use when the Basis is ready and the Lead must assemble the Agent Te
    `./bin/bsim calc <run>` to compute the outputs; do not hand-write a number.
    A base-only matrix needs a non-empty `no_alternative_reason`.
 4. Run PEV-A:
-   - Planner writes `pev/a/iter-1/PLAN.md` with hooks and the current
-     `source_iteration` + `source_basis_digest`.
+   - Planner (Lead or `analyst`) writes `pev/a/iter-1/PLAN.md` with hooks and the
+     current `source_iteration` + `source_basis_digest`.
    - Executor writes `EXECUTE.md` only to plan.
-   - Validator is an independent `subagent` with `agent_preset: validator`; it
-     reads PLAN + basis/scenarios + assessment, not EXECUTE reasoning, and copies
-     the headers into VALIDATE.
+   - Validator is an independent `validator` child; start it with the lane/iter
+     in the description. It reads PLAN + basis/scenarios/assessment, not EXECUTE
+     reasoning, and copies the headers into VALIDATE.
    - Lead writes `DISPOSITION.md`, then `./bin/bsim check <run> --gate pev`.
    - PEV-C follows the same rule with `source_iteration` + `plan_digest`; the
      gate checks only `state.active_candidate`.
 5. Panel: write `panel/RUBRIC.md` and `brief.md` before spawning. The brief
    names at least one `B-*` and one scenario input (`base`/`upside`/`downside`).
-   Spawn 3–5 one-shot panelists with different lenses. Each writes one verdict
+   Start 3–5 `panelist` children with different lenses. Each writes one verdict
    JSON, no cross-talk. Lead writes `PANEL.md`, preserving dissent; no averaging.
 6. When analysis, red team, panel, and PEV-A are complete, load `synthesize` with
    the `skill` tool. It writes `assessment/ASSESSMENT.md` and

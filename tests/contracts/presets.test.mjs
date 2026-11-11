@@ -86,14 +86,23 @@ test('every preset bundledSkillDir resolves to a real skill root', () => {
   }
 });
 
-test('the Lead team tools stay on the bundle host row, not a duplicate preset row', () => {
+test('the Lead mounts four fixed role tools and no team rows', () => {
   const bundle = fs.readFileSync(path.join(root, 'packages/bizsim-pack/cordis.patch.yml'), 'utf8');
-  assert.match(bundle, /id: agent-team/);
-  assert.match(bundle, /id: tool-agent-team/);
+  assert.doesNotMatch(bundle, /id: agent-team/);
+  assert.doesNotMatch(bundle, /id: tool-agent-team/);
   const lead = preset('lead');
-  assert.match(lead, /id: tool-subagent/, 'panelists and validators use the native subagent tool');
-  assert.match(lead, /spawn_teammate/, 'the Lead prompt names the team tool');
-  assert.doesNotMatch(lead, /id: tool-agent-team/, 'the team tool is a host row; do not mount it twice');
+  for (const role of ['analyst', 'critic', 'panelist', 'validator']) {
+    assert.match(
+      lead,
+      new RegExp(`id: tool-subagent-${role}[\\s\\S]*?toolName: ${role}[\\s\\S]*?agentPreset: ${role}`),
+      `the Lead must mount a fixed ${role} tool`,
+    );
+  }
+  assert.doesNotMatch(lead, /allowedAgentPresets/, 'no model-selected preset fallback');
+  assert.doesNotMatch(lead, /^\s*- id: tool-subagent\s*$/m, 'no generic subagent tool');
+  assert.match(lead, /id: tool-subagent-control/, 'the Lead must steer its children');
+  assert.match(lead, /id: tool-subagent-list-agents/);
+  assert.doesNotMatch(lead, /spawn_teammate/, 'the Lead prompt must not name a team tool');
 });
 
 test('every shipped brief carrier covers v9 and later', () => {

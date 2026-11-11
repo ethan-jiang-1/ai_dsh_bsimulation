@@ -53,7 +53,7 @@
 - [10-architecture.md](design/10-architecture.md) — pack → profile → workspace layering, session binding, repo shape
 - [80-case-data.md](design/80-case-data.md) — the per-fact data card: ownership, deletion, migration (read it before moving a fact)
 - [15-run-protocol-map.md](design/15-run-protocol-map.md) — run-protocol requirements grouped by concern; read one group, not the whole spec
-- [20-roles.md](design/20-roles.md) — Lean roster, Agent Team, PEV v2
+- [20-roles.md](design/20-roles.md) — Lean roster, fixed workers, PEV v2
 - [30-simulation-method.md](design/30-simulation-method.md) — BP → Basis → scenarios → brief
 - [40-cockpit.md](design/40-cockpit.md) — cockpit surfaces, host projection, limits
 - [45-cockpit-copy.md](design/45-cockpit-copy.md) — Chinese copy rules and brand boundary

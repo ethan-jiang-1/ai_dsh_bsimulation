@@ -121,6 +121,7 @@ One line per durable decision. Rationale lives in the linked change design or
 | D112 | The dev GUI starts only in the native DSH order (profile → install → `dsh --profile bizsim`); `dev/gui.sh` wraps that order and adds no fourth start path, and built/tsx are two forms of the same CLI | 2026-11-05 | The launcher's speed work must not become a private bootstrap; a contract test and the entry rule keep the order visible | [63](guides/63-dev-environment.md#start-the-isolated-dev-gui) |
 | D113 | Root README is the product page and shortest install/first-run path; the generated manual is the complete install/usage contract; developer content routes to AGENTS/60-dev-loop/00-index; README commands are a subset of the manual by test; the manual keeps D95's twelve headings | 2026-11-08 | The sibling project proved the user-facing split; this repo had the same buried happy path and no command reconciliation. Pack README and a distribution spec delta are out of scope | [change](../openspec/changes/archive/2026-11-08-readme-manual-user-path/proposal.md) |
 | D114 | R&D acceptance is L0-L3 plus labeled operator observations; L4/T-023 human walkthrough is the release/GA gate, not a per-evaluation signature; runtime H0/H1/H2/FINAL sign-off stays human-owned | 2026-11-11 | Owner asked not to sign every evaluation; an agent/operator cannot supply the human judgment, and requiring it per change stalls R&D. L4 evidence remains U; only its tier changes | [evaluation](evaluation.md#two-acceptance-tiers) |
+| D115 | Full-run collaboration uses fixed subagent role tools (`analyst`, `critic`, `panelist`, `validator`) at depth 1; the pack no longer inserts Agent Teams rows; D4/D100 are superseded | 2026-11-11 | Agent Teams members join the Lead preset and cannot carry a role preset; the composition probe showed fixed role tools produce the correct child header, persona, and tool face while the base control rows preserve steering; [worker-topology](../openspec/changes/worker-topology/proposal.md) |
 
 ## Superseded / amended
 
@@ -148,6 +149,7 @@ One line per durable decision. Rationale lives in the linked change design or
 - **D63** (`setup --from-tarball` installs the release artifact) is void: the
   flag is rejected (`setup.mjs`), and the spec requires the refusal. Installation
   is the host's `dsh plugin add`.
+- **D4** and **D100** are superseded by D115: full-run roles are fixed subagent workers; the pack no longer inserts Agent Teams rows.
 - **D91** (`--profile-mode dedicated/shared`) is void: there is no profile mode;
   the profile belongs to the user (D94/D97), and the flag is rejected.
 - **D94** ("never … creates … a profile") is amended by D97: setup may create the

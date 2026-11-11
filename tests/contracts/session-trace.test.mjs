@@ -11,6 +11,8 @@ test('session trace fixture exposes preset, persona, tool face, assistant, turn 
   assert.equal(summary.agentPreset, 'lead');
   assert.match(summary.systemText, /BizSim|推演主编/);
   const tools = summary.tools.map((tool) => (typeof tool === 'string' ? tool : tool.name));
+  // The snapshot is a historical Lead session; the live fixed role face is
+  // covered by the preset and trace-gate tests. Do not rewrite the snapshot.
   for (const tool of ['ask_user_question', 'present', 'spawn_teammate']) {
     assert.ok(tools.includes(tool), `missing ${tool}`);
   }

@@ -9,7 +9,7 @@ runtime.
 ## Layers
 
 ```text
-DSH host: session / tools / agent-team / ask-user / present / client slots
+DSH host: session / tools / subagent / ask-user / present / client slots
         ▲
         │ bundle rows + preset rows + client inject
 ┌───────┴─────────────────────────────────────────────┐
@@ -83,7 +83,7 @@ The pack's run scaffold assets live under `packages/bizsim-pack/scaffold/`;
 | Host mechanics | `vendor/dsh/` | our code |
 | Role composition | presets | a scheduler |
 | Procedures | skills | resident prose |
-| Collaboration | Agent Teams / subagent | custom message bus |
+| Collaboration | fixed subagent roles + native control | custom message bus |
 | Human decisions | `ask_user_question` + decisions file | agent inference |
 | Delivery | `present` + `FINAL.md` | a second report |
 | Launch composition | profile (`dsh --profile bizsim`) | a data store |

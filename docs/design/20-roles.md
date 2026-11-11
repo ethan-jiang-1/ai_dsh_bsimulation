@@ -1,6 +1,6 @@
-# 20 — Roles: Lean roster, Agent Team, PEV v2
+# 20 — Roles: Lean roster, fixed workers, PEV v2
 
-> Read when: you are choosing a role, spawning teammates, or designing a PEV lane.
+> Read when: you are choosing a role, starting worker children, or designing a PEV lane.
 
 ## The rule
 
@@ -32,19 +32,21 @@ enter the bundle (`simulation-basis`).
 Optional: `finance` if a distinct calculator tool face is needed. Do not create
 one preset per panel lens; one `panelist` + lens prompt.
 
-## Agent Team topology
+## Worker topology
 
 ```text
 Lead (root)
-├─ teammates: analyst (market/finance/ops lenses), critic
+├─ analyst children (market/finance/ops lenses), critic child
 ├─ one-shot subagents: panelist ×3–5, validator
-└─ PEV lanes on the Team task board
+└─ PEV lanes in pev/ (file-based)
 ```
 
-Teammates **inherit the Lead composition**; their role identity is carried by
-the spawn brief + the methodology skill they are told to read. Panelist and
-validator are one-shot subagents with their own presets, so they get a clean
-tool face and no Lead history.
+The Lead starts each role through a **fixed subagent tool** (`analyst`,
+`critic`, `panelist`, `validator`); each tool binds its Agent Preset, so the
+child gets the role tool face and persona, not the Lead composition. The spawn
+brief carries the task and methodology. Panelist and validator are one-shot
+children; analyst and critic are continuable and can be steered with
+`send_message`.
 
 ## PEV v2
 
@@ -56,8 +58,8 @@ Two lanes, not one late node:
 - **PEV-C** (before H2): validate the selected candidate against Basis/scenario
   and execution readiness. Runs only for `decision_review`.
 
-Planner and Executor can be teammates or subagents. **Validator is always an
-independent subagent.** Repair path: `VALIDATE -> new Planner task -> new PLAN
+Planner and Executor can be the Lead or `analyst` children. **Validator is
+always an independent `validator` child.** Repair path: `VALIDATE -> new PLAN
 -> new EXECUTE -> new VALIDATE`; max 2 rounds, then escalate verbatim to H1/H2.
 No `main_agent_roles` self-validation mode.
 
