@@ -122,7 +122,7 @@ rules and commands are in those three, not here. On a fresh clone without the ve
 npm publication is pending. Tag `0.5.3` is this release; `0.5.2`, `0.5.1`, and
 `0.5.0` are historical ([65](docs/guides/65-release.md)). The surface is Web-only. The 2026-11-11
 re-run records the keyless page and a model turn; the model turn remains a controlled
-observation, not a guarantee, and no human end-to-end walkthrough has been collected. Evidence: [evaluation](docs/evaluation.md), [65](docs/guides/65-release.md). This section is the only current-status copy; evaluation owns the evidence classes and 65 owns the release mechanics.
+observation, not a guarantee, and no human end-to-end walkthrough has been collected (release gate, not R&D). Evidence: [evaluation](docs/evaluation.md), [65](docs/guides/65-release.md). This section is the only current-status copy; evaluation owns the evidence classes and 65 owns the release mechanics.
 
 ## Non-goals
 

@@ -202,6 +202,10 @@ keyless smoke.
 
 ## Publishing (the artifact is ready; the publish is a human step)
 
+Release/GA acceptance requires the L4 human walkthrough (T-023) signed by a
+named human (D114). R&D acceptance is L0-L3 and does not require a per-evaluation
+signature; an operator or agent cannot sign the release gate.
+
 The manifest is publish-clean: no `private`, an `author`, `keywords`, a
 user-facing `description`, **no `bin`** (the data CLI is invoked by its path), and `engines.dsh` stating a
 **tested range** (`>=0.2.1-rc.5 <0.3.0`): rc.5 already enforces engines, and a

@@ -72,6 +72,9 @@ the policy owns the admission rule.
 - **Detector:** the decisions ledger and human review.
 - **Limit:** H0/H1 recording is procedural, not fully gated; a green gate is
   never a human decision.
+- **Tier:** L4 human review is release acceptance, not a per-change R&D gate
+  (D114); R&D acceptance is L0-L3. Runtime H0/H1/H2/FINAL sign-off remains
+  human-owned under this section.
 
 ## 7. Intent → contract is a narrow bridge, and the record is complete
 
