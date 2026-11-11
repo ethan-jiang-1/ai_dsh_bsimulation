@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { exists, git } from './lib.mjs';
+import { artifactManifestProblems } from '../release/artifact-manifest.mjs';
 import { tagManifestProblems } from '../release/tag-manifest.mjs';
 
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
@@ -51,35 +52,35 @@ export function releaseViolations({ rootVersion, packVersion, tags = [] }) {
  * version/tarball rows and DSH baseline must match the package and vendor pin;
  * the date is informational.
  */
-export function distManualProblems({ manualPath, manifest, vendorTag }) {
+export function distManualProblems({ manualPath, manifest, vendorTag, artifactPath }) {
   if (!exists(manualPath)) return ['missing _dist/安装手册.md (run `pnpm export-dist`)'];
   const text = fs.readFileSync(manualPath, 'utf8');
-  const version = /^\| 版本 \| `?([^`|\n]+?)`? \|$/m.exec(text)?.[1]?.trim();
   const problems = [];
-  if (version !== manifest.version) {
-    problems.push(`manual 版本 row says ${version ?? 'nothing'}, package.json says ${manifest.version}; rerun pnpm export-dist`);
+  if (!artifactPath || !exists(artifactPath)) {
+    problems.push('missing checks/release/artifact-manifest.json (run `pnpm export-dist`)');
+    return problems;
+  }
+  let artifact;
+  try {
+    artifact = JSON.parse(fs.readFileSync(artifactPath, 'utf8'));
+  } catch (error) {
+    return [`checks/release/artifact-manifest.json is unreadable: ${error.message}`];
+  }
+  problems.push(...artifactManifestProblems({ manifest, artifact, manualText: text }));
+  if (vendorTag && artifact.baseline !== vendorTag) {
+    problems.push(`artifact manifest baseline says ${JSON.stringify(artifact.baseline)}, vendor/MANIFEST.json pins ${vendorTag}; rerun pnpm export-dist`);
   }
   const expected = `${manifest.name}-${manifest.version}.tgz`;
-  const tarball = /^\| 安装包 \| `([^`]+)`/m.exec(text)?.[1]?.trim();
-  if (tarball !== expected) {
-    problems.push(`manual 安装包 row says ${tarball ?? 'nothing'}, expected ${expected}`);
-  }
-  const digest = /^\| SHA-256 \| `([0-9a-f]{64})`/m.exec(text)?.[1]?.trim();
-  if (!digest) {
-    problems.push('manual SHA-256 row is missing; rerun pnpm export-dist');
-  } else {
-    const artifact = path.join(path.dirname(manualPath), expected);
-    if (exists(artifact)) {
-      const actual = crypto.createHash('sha256').update(fs.readFileSync(artifact)).digest('hex');
-      if (actual !== digest) {
-        problems.push(`manual SHA-256 row says ${digest}, ${path.basename(artifact)} hashes to ${actual}; rerun pnpm export-dist`);
-      }
+  const tarball = path.join(path.dirname(manualPath), expected);
+  if (exists(tarball)) {
+    const bytes = fs.readFileSync(tarball);
+    const actual = crypto.createHash('sha256').update(bytes).digest('hex');
+    if (actual !== artifact.sha256) {
+      problems.push(`${path.basename(tarball)} hashes to ${actual}, artifact manifest says ${artifact.sha256}; rerun pnpm export-dist`);
     }
-  }
-  const baseline = /^\| 验证基线 \| DSH `([^`|]+)`/m.exec(text)?.[1]?.trim();
-  if (!baseline) problems.push('manual 验证基线 row is missing; rerun pnpm export-dist');
-  else if (vendorTag && baseline !== vendorTag) {
-    problems.push(`manual 验证基线 row says ${baseline}, vendor/MANIFEST.json pins ${vendorTag}; rerun pnpm export-dist`);
+    if (bytes.length !== artifact.bytes) {
+      problems.push(`${path.basename(tarball)} is ${bytes.length} bytes, artifact manifest says ${artifact.bytes}; rerun pnpm export-dist`);
+    }
   }
   return problems;
 }
@@ -179,6 +180,7 @@ export function checkRelease(root) {
     errors.push(...marketIndexProblems({ indexPath: path.join(root, 'market-index.json'), manifest }));
     errors.push(...distManualProblems({
       manualPath: path.join(root, '_dist', '安装手册.md'),
+      artifactPath: path.join(root, 'checks/release/artifact-manifest.json'),
       manifest,
       vendorTag,
     }));

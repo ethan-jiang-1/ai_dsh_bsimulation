@@ -27,7 +27,7 @@ Write `assessment/DECISIONS.md` with the D-* register. Only accepted/revised
 D-IDs support settled conclusions; draft D-IDs stay visibly draft. A `## Core
 conclusion` citation must be a settled D-ID.
 
-For a v9 case (`run_schema_version: 9`), before the reviewed advance:
+For a v9+ case (`run_schema_version >= 9`), before the reviewed advance:
 
 1. Write `assessment/DECISION.json` with `call`, `criteria`, `crux`, `change`,
    `against`, `gaps`, `instrument`, `ask`, and `provenance`. Name the row
@@ -42,7 +42,7 @@ For a v9 case (`run_schema_version: 9`), before the reviewed advance:
 2. Keep the `## Decision brief` region markers in ASSESSMENT, and run
    `./bin/bsim brief <run> --write`.
 3. Run `./bin/bsim check <run> --gate assessment` and `--gate brief`, then
-   `./bin/bsim advance <run> --to reviewed`; the v9 structure gate requires the
+   `./bin/bsim advance <run> --to reviewed`; the v9+ structure gate requires the
    brief too.
 
 A v8 or earlier case skips steps 1–3 and keeps its twelve-section FINAL.

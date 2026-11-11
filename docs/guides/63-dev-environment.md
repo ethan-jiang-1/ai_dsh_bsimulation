@@ -51,11 +51,13 @@ home, reuse/state, and port/URL handling around it.
 The wrapper performs exactly those three steps, in order:
 
 1. **profile** — created from the shipped web template only when missing;
-2. **install** — `dsh plugin --profile bizsim add` only when the profile lacks
-   the pack (a `link:` install in dev, P2);
+2. **install** — the native plugin-add step only when the profile lacks the
+   pack (a `link:` install in dev, P2); the exact command is in
+   [README#install](../../README.md#install-in-five-minutes);
 3. **launch** — `dsh --profile bizsim --port <n> --no-open` with
-   `BSIM_WORKSPACE` set. The CLI may be the built artifact or the tsx source;
-   both are the same entry, and the wrapper adds no fourth start path.
+   `BSIM_WORKSPACE` set. The CLI may be the built artifact, the tsx source, or
+   an installed `dsh` passed with `--dsh-bin`; all are the same entry, and the
+   wrapper adds no fourth start path.
 
 It sources [`dev/env.sh`](../../dev/env.sh) for the isolated home, then runs
 those steps. The launch uses the built CLI from the pinned tree
@@ -65,6 +67,20 @@ documented source path, for parity/debugging). The dev deviations are the ones
 in the parity table: the pack is a `link:` install (P2) and the CLI is the
 vendored tree (P3).
 
+A fresh clone has no `vendor/dsh/apps/web/dist/index.html` or
+`apps/cli/lib/bin.js`: both are local build outputs. When the vendored Web build
+is absent, launch with an installed DSH of the pinned version instead:
+
+```sh
+bash dev/gui.sh --dsh-bin "$(type -P dsh)" --verify
+```
+
+`bash dev/gui.sh --check` prints the launch readiness without starting a server.
+The page probe uses the same fallback:
+`DSH_BIN="$(type -P dsh)" node probes/e2e/dsh-page.mjs`.
+The source build is a known blocker on some toolchains; see
+[dev/README](../../dev/README.md#vendor-full-build-webpreview).
+
 ```sh
 pnpm dev:gui                    # reuse the recorded server, else start one
 pnpm dev:gui --workspace ~/my-project
@@ -72,6 +88,8 @@ pnpm dev:gui --verify           # + one curl of the page and /bizsim/workspace
 pnpm dev:gui --status           # pid/port/url, no side effects
 pnpm dev:gui --stop
 pnpm dev:gui --source            # force the tsx CLI (parity/debug)
+pnpm dev:gui --dsh-bin "$(type -P dsh)" --verify   # fresh clone without vendor Web build
+pnpm dev:gui --check             # readiness only; no server
 ```
 
 It records `runtime/gui.state` (pid, port, token URL, workspace; gitignored) and
@@ -82,7 +100,7 @@ URL, and runs `dsh --profile bizsim --port <n> --no-open` (built CLI when
 present) with `BSIM_WORKSPACE` set. The install step runs only when the profile
 or its link is missing. `--overlays` adds the two dev-only overlays; a launch
 with them is not product evidence (P6). `--json` prints one object, including
-`mode` (`built` or `source`).
+`mode` (`built`, `source`, or `external`).
 
 `bash dev/gui.sh <args>` is the same script without the pnpm wrapper; scripted
 agents use it (about 0.1s on reuse vs about 0.5s through pnpm, and pnpm's first

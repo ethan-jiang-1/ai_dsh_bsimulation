@@ -23,13 +23,28 @@ test('the manual repeats every volatile fact from the one facts source', () => {
   assert.match(text, new RegExp(`- 启动入口：\\\`dsh --profile ${facts.profile}\\\``));
 });
 
-test('the manual digest matches the packed tarball when that file is present', () => {
+test('the manual and the tracked artifact manifest agree without the tarball', (t) => {
   const digest = /^\| SHA-256 \| `([0-9a-f]{64})`/m.exec(text)?.[1];
   assert.match(digest ?? '', /^[0-9a-f]{64}$/, 'the manual has no SHA-256 row; rerun pnpm export-dist');
-  const tarball = path.join(ROOT, '_dist', `${manifest.name}-${manifest.version}.tgz`);
-  if (!fs.existsSync(tarball)) return;
-  const actual = crypto.createHash('sha256').update(fs.readFileSync(tarball)).digest('hex');
+  const artifactPath = path.join(ROOT, 'checks/release/artifact-manifest.json');
+  assert.ok(fs.existsSync(artifactPath), 'the tracked artifact manifest is missing; run pnpm export-dist');
+  const artifact = JSON.parse(fs.readFileSync(artifactPath, 'utf8'));
+  assert.equal(artifact.format, 1);
+  assert.equal(artifact.name, manifest.name);
+  assert.equal(artifact.version, manifest.version);
+  assert.equal(artifact.tarball, `${manifest.name}-${manifest.version}.tgz`);
+  assert.equal(digest, artifact.sha256, 'the manual digest and artifact manifest disagree');
+  const tarball = process.env.BSIM_MANUAL_TEST_TARBALL
+    ?? path.join(ROOT, '_dist', `${manifest.name}-${manifest.version}.tgz`);
+  if (!fs.existsSync(tarball)) {
+    t.diagnostic(`no ${tarball}; manifest/manual checked without the artifact`);
+    return;
+  }
+  const bytes = fs.readFileSync(tarball);
+  assert.equal(bytes.length, artifact.bytes, 'the tarball size and artifact manifest disagree');
+  const actual = crypto.createHash('sha256').update(bytes).digest('hex');
   assert.equal(digest, actual, 'the manual digest does not describe the packed tarball');
+  assert.equal(artifact.sha256, actual, 'the artifact manifest does not describe the packed tarball');
 });
 
 test('the manual template hardcodes neither the profile name nor the port', () => {

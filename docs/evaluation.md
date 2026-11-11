@@ -4,7 +4,7 @@
 
 Five independent faces. **A green face never compensates for a red one. A keyless install smoke proves composition, not a model turn.**
 
-| Face | Proves | Owner | Status (2026-11-10) | Evidence class | Minimum check |
+| Face | Proves | Owner | Status (2026-11-11; L0/L2 re-run) | Evidence class | Minimum check |
 |---|---|---|---|---|---|
 | L0 structure | repo/pack/preset/docs structure | [checks](../checks/README.md) | green | deterministic test | `pnpm verify` + `pnpm test` + `pnpm openspec:check`; after an archive, `pnpm openspec:index`; `pnpm test:coverage` holds the floor declared in `package.json` |
 | L1 mount + page | the Web accepts the preset; a real model turn is a separate controlled observation | [probes](../probes/e2e/README.md) | green (keyless page; model turn recorded 2026-11-03) | controlled observation | Keyless real host: `DSH_BIN="$(type -P dsh)" node probes/e2e/dsh-page.mjs` (npm `dsh` + Chrome; no model); real turn: `node probes/e2e/session.mjs` (needs a built dist + a model; writes `runtime/e2e/turn.png`); model-free page replay: `probes/e2e/page-replay.mjs` (a v9+ brief; refuses a legacy/error surface); static render: `probes/cdp/page-probe.mjs`; headless turn without a page: `probes/session/follow-probe.mjs`. If the vendored Web build is unavailable, add `--dsh-bin "$(type -P dsh)" --no-overlays`. |
@@ -12,7 +12,7 @@ Five independent faces. **A green face never compensates for a red one. A keyles
 | L3 domain | Basis/scenario/panel/PEV contracts hold | [tests](../tests/README.md) | green | deterministic test | keyless contract tests + the fixture BP; observed on a real BP: [sample-1 evidence](../_backlog/_archive/research/2026-10-21-sample-1-evidence/2026-10-21-sample-1-evidence.md) |
 | L4 delivery | a real BP produces a reviewable brief | [T-023](../_backlog/triggers.md) | not collected | human review | **historical**: `runs/sample-1` now fails `structure` (null `basis_digest`) and is not re-runnable evidence. A clean single-session run was observed on 2026-10-28 with simulated-operator decisions; the human walkthrough is T-023. |
 
-**Status is 2026-11-10; the L1 model turn is a recorded 2026-11-03 controlled observation.** It requires a signed-in local home; the keyless `dsh-page` probe does not, and `pnpm test:page:decision` and `probes/e2e/session.mjs` are controlled observations, not keyless CI. Historical observations
+**Status is 2026-11-11 for L0/L2 (`pnpm verify`, `pnpm test`, and `pnpm test:coverage` re-ran); the L1 model turn is a recorded 2026-11-03 controlled observation and the L1 page probe was not re-run in this closeout.** It requires a signed-in local home; the keyless `dsh-page` probe does not, and `pnpm test:page:decision` and `probes/e2e/session.mjs` are controlled observations, not keyless CI. Historical observations
 (2026-10-25..28) moved to the
 [history note](../_backlog/_archive/research/2026-11-03-evaluation-history/2026-11-03-evaluation-history.md);
 they are evidence, not the current claim.

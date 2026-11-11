@@ -73,9 +73,9 @@ with their own presets.
   with a receipt can publish; without one, the log is local execution evidence
   and publish cannot be re-proven on another home.
 
-## Decision brief (v9)
+## Decision brief (v9+)
 
-A v9 case authors `assessment/DECISION.json` as the only brief. The blocks are
+A v9+ case (`run_schema_version >= 9`) authors `assessment/DECISION.json` as the only brief. The blocks are
 `call`, `criteria`, `crux`, `change`, `against`, `gaps`, `instrument`, `ask`,
 and `provenance`; the `brief` gate and the `decision-brief` spec own the fields.
 Each rendered row names its fields: `against.dissent[]` uses `lens`, `claim`,

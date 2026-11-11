@@ -4,12 +4,27 @@
 // generated from the manifest and the pinned host tag, never hand-edited.
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { checkPackArtifact } from './artifact.mjs';
+import { artifactManifestFor } from './artifact-manifest.mjs';
+import { dirtyTreeProblem } from './dirty-guard.mjs';
 import { manualFacts } from './manual-facts.mjs';
 import { repoRoot } from '../gates/lib.mjs';
 
 const root = repoRoot();
+const allowDirty = process.argv.includes('--allow-dirty');
+let status = '';
+try {
+  status = execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' });
+} catch (error) {
+  console.error(`export-dist: cannot read git status: ${String(error.stderr ?? error.message).trim()}`);
+  process.exit(2);
+}
+const dirty = dirtyTreeProblem(status, allowDirty);
+if (dirty) {
+  console.error(`export-dist: ${dirty}`);
+  process.exit(2);
+}
 const pack = path.join(root, 'packages/bizsim-pack');
 const dist = path.join(root, '_dist');
 const manualName = '安装手册.md';
@@ -46,6 +61,11 @@ if (!fs.existsSync(tarball)) {
   console.error(`export-dist: pnpm pack did not produce ${tarball}`);
   process.exit(2);
 }
+const artifactManifest = artifactManifestFor({ manifest, tarballPath: tarball, vendorTag: vendor.tag });
+fs.writeFileSync(
+  path.join(root, 'checks/release/artifact-manifest.json'),
+  `${JSON.stringify(artifactManifest, null, 2)}\n`,
+);
 
 const facts = manualFacts({
   manifest,
@@ -333,4 +353,4 @@ ${facts.cli} uninstall --profile ${facts.profile} --legacy-rows
 `;
 
 fs.writeFileSync(path.join(dist, manualName), manual, 'utf8');
-console.log(`export-dist: ${facts.tarball} + ${manualName} → _dist/`);
+console.log(`export-dist: ${facts.tarball} + ${manualName} → _dist/; checks/release/artifact-manifest.json updated`);

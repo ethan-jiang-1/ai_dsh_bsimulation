@@ -3,6 +3,25 @@
 All notable changes to `dsh-bizsim-pack`. The version here is the pack version,
 the same string as the root mirror, the git tag, and the tarball name.
 
+## 0.5.3 — 2026-11-11
+
+- **Handoff is one clean release.** The fresh-clone fallback, the v9+ brief
+  wording, and their tests are part of the release tree, not an uncommitted
+  working-tree fix. `_dist/` is built from the release commit.
+- **v9+ is a range, not an equality.** The Lead preset, the synthesize skill,
+  and the run reference all cover `run_schema_version >= 9`; a contract test
+  scans every shipped preset/scaffold carrier and fails on an equality.
+- **A fresh clone can start the dev GUI.** `dev/gui.sh --dsh-bin <installed dsh>`
+  and `--check` do not need `vendor/dsh/apps/web/dist`; a behavior test starts a
+  temp profile through a fake installed CLI and verifies the page route.
+- **Release artifacts are verifiable from a clone.** `export-dist` refuses a
+  dirty tree (unless `--allow-dirty` is explicit) and writes a tracked
+  `checks/release/artifact-manifest.json`; the manual digest can be checked
+  against it even when the gitignored tarball is absent.
+- **Evidence.** The narrow contract tests and the fresh-clone behavior test run
+  keyless; the full `pnpm verify`/`pnpm test` run is recorded in the release
+  closeout, not assumed here.
+
 ## 0.5.2 — 2026-11-10
 
 - **Upgrade smoke handles the 0.5.x workspace contract.** `--ref 0.5.0` no longer

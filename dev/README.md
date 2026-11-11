@@ -23,6 +23,13 @@ server, else starts the pinned vendor tree. The built CLI gives ~1s cold starts;
 `runtime/gui.state`; details:
 [63](../docs/guides/63-dev-environment.md#start-the-isolated-dev-gui).
 
+When the vendored Web build is absent, use the installed DSH instead:
+
+```sh
+bash dev/gui.sh --dsh-bin "$(type -P dsh)" --verify  # page comes from the installed dsh
+bash dev/gui.sh --check                              # readiness; no server
+```
+
 ## Local gate tiers
 
 - **commit** — `pnpm verify:fast` (all gates except `pack-artifact`/`pack-install`).
@@ -53,7 +60,7 @@ the documents still describe the product path first.
 |---|---|---|---|---|---|
 | P1 | run-local `bin/bsim` resolution | `REPO_FALLBACK` when `bsim` is not on `PATH` | `PATH` (the profile's `.bin`) | yes — a moved run needs a fallback (67 §4.2), but both resolvers must pick the **same** branch | `tests/cli/resolver.test.mjs`; `bsim --which` |
 | P2 | install shape | `link:./packages/bizsim-pack` for edit-and-reload | `name@version` from a registry, or a tarball | **no** for release claims — a linked install exposes the checkout (including its `node_modules`); the tarball ships only `files` | `pack-artifact` + `pack-install` gates; `docs/guides/62-plugin-authoring.md` |
-| P3 | runtime and home | vendored tree: built `lib/bin.js` when present, tsx source fallback, under `runtime/harness-home` | installed `dsh`, the user's own `DSH_HOME` | yes — isolation requires it (63) | `dev-isolation` gate; `dev/env.sh` |
+| P3 | runtime and home | vendored tree: built `lib/bin.js` when present, tsx source fallback, or installed `dsh` via `--dsh-bin` when the vendor Web build is absent, under `runtime/harness-home` | installed `dsh`, the user's own `DSH_HOME` | yes — isolation requires it (63) | `dev-isolation` gate; `dev/env.sh` |
 | P4 | rebuild | `rm -rf runtime/harness-home/profiles/<p>` | `dsh plugin add/remove` then restart | yes — but the incremental path is what users hit, so `profile-smoke` exercises it | `checks/release/profile-smoke.mjs` |
 | P5 | `bsim setup --dsh` | an explicit wrapper path | the `dsh` on `PATH` | yes — CI has no installed CLI | `checks/release/profile-smoke.mjs` |
 | P6 | overlays | `dev/overlays/*.yml` passed with `--patch` | none | yes — a green run **with an overlay** is not a product result; re-collect it without one | `docs/guides/64-repo-hygiene.md` |
@@ -79,7 +86,9 @@ CI=true pnpm --pm-on-fail=ignore --dir vendor/dsh --filter @deepseek-ai/dsh-web-
 `core.worktree` config is incompatible with worktree-local hooks. The client
 bundle step currently fails on `ui-sidebar-documentpreview` and
 `ui-sidebar-terminal` in this environment (rolldown "Missing field `code`"). This
-is a known blocker for a fresh Web build.
+is a known blocker for a fresh Web build. If it is blocked, launch with the
+installed DSH (`--dsh-bin`); the page then comes from that installation, not from
+`vendor/dsh`.
 
 Do **not** copy `lib/client.js` from the global DSH install:
 `docs/guides/63-dev-environment.md` lists that as interference. If a Web build is

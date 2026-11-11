@@ -50,7 +50,10 @@ measurement in Markdown instead.
    `<session>`, `<global home>` instead of an absolute home path, a private
    sibling checkout, or a session UUID.
 5. **Do not track generated output.** Anything `pnpm install`, a build, or a
-   run produces is local by default.
+   run produces is local by default. The generated handoff facts
+   (`_dist/安装手册.md`, `checks/release/artifact-manifest.json`) are the named
+   exception: `pnpm verify` checks them, and a clone needs them to verify the
+   release without the tarball.
 6. **Do not assume one environment.** Open source means macOS, Linux, Windows,
    different shells, and no `~/.dsh` credentials. Branch on `process.platform`
    when a default differs; prefer an env var or an explicit flag over a host

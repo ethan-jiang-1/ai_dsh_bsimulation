@@ -24,6 +24,8 @@
 #     --workspace <dir>  BizSim workspace (default: this repository)
 #     --overlays         add the two dev-only overlays (fullaccess, openrouter)
 #     --source           force the tsx source CLI even when the built CLI exists
+#     --dsh-bin <path>   use an installed dsh for profile/install/launch (fresh clone without vendor dist)
+#     --check            print launch readiness; do not start
 #     --no-reuse         start a fresh server even if the recorded one is healthy
 #     --verify           curl the page and /bizsim/workspace after start/reuse
 #     --json             one JSON object on stdout (status/url/port/pid/workspace/mode)
@@ -47,6 +49,8 @@ json=0
 overlays=0
 force_source=0
 cli_mode=""
+dsh_bin=""
+WEB_DIST="${BSIM_WEB_DIST:-$ROOT/vendor/dsh/apps/web/dist/index.html}"
 
 say() { printf 'dev/gui.sh: %s\n' "$*" >&2; }
 die() { say "$*"; exit 1; }
@@ -55,14 +59,16 @@ usage() { sed -n '/^# Usage:/,/^#     -h, --help/p' "$0"; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    start|status|stop|restart) action="$1"; shift ;;
+    start|status|stop|restart|check) action="$1"; shift ;;
     --status) action=status; shift ;;
     --stop) action=stop; shift ;;
     --restart) action=restart; shift ;;
+    --check) action=check; shift ;;
     --port) [ $# -ge 2 ] || die "--port needs a value"; port="$2"; shift 2 ;;
     --workspace) [ $# -ge 2 ] || die "--workspace needs a value"; workspace="$2"; workspace_set=1; shift 2 ;;
     --overlays) overlays=1; shift ;;
     --source) force_source=1; shift ;;
+    --dsh-bin) [ $# -ge 2 ] || die "--dsh-bin needs a value"; dsh_bin="$2"; shift 2 ;;
     --no-reuse) reuse=0; shift ;;
     --verify) verify=1; shift ;;
     --json) json=1; shift ;;
@@ -85,6 +91,17 @@ case "$workspace" in
   *) workspace="$(cd "$workspace" 2>/dev/null && pwd)" || die "workspace not found: $workspace" ;;
 esac
 [ -d "$workspace" ] || die "workspace is not a directory: $workspace"
+
+if [ -n "$dsh_bin" ]; then
+  case "$dsh_bin" in
+    /*) ;;
+    *) dsh_bin="$(type -P "$dsh_bin" 2>/dev/null)" || die "--dsh-bin not found: $dsh_bin" ;;
+  esac
+  [ -x "$dsh_bin" ] || die "--dsh-bin is not executable: $dsh_bin"
+fi
+if [ "$force_source" = "1" ] && [ -n "$dsh_bin" ]; then
+  die "--source and --dsh-bin are mutually exclusive"
+fi
 
 [ -f "$ROOT/dev/env.sh" ] || die "missing dev/env.sh"
 [ -f "$ROOT/vendor/dsh/apps/cli/src/bin.ts" ] || die "vendor/dsh is not initialized; run: git submodule update --init --recursive"
@@ -140,7 +157,40 @@ profile_ready() {
   ' "$DSH_HOME/profiles/bizsim/package.json" "$DSH_HOME/profiles/bizsim/node_modules/dsh-bizsim-pack" "$PACK" 2>/dev/null
 }
 
-run_dsh() { ( cd "$ROOT" && pnpm -s dsh "$@" ) >>"$LOG" 2>&1; }
+run_dsh() {
+  if [ -n "$dsh_bin" ]; then
+    ( cd "$ROOT" && "$dsh_bin" "$@" ) >>"$LOG" 2>&1
+  else
+    ( cd "$ROOT" && pnpm -s dsh "$@" ) >>"$LOG" 2>&1
+  fi
+}
+
+check_ready() {
+  local profile="$DSH_HOME/profiles/bizsim" launch=0
+  printf 'DSH_HOME=%s\n' "$DSH_HOME"
+  if [ -f "$profile/package.json" ] && profile_ready; then
+    printf 'profile: bizsim (pack layer present)\n'
+  elif [ -f "$profile/package.json" ]; then
+    printf 'profile: bizsim (pack layer missing; start installs it)\n'
+  else
+    printf 'profile: missing (start creates it)\n'
+  fi
+  if [ -f "$WEB_DIST" ]; then
+    printf 'web dist: present (%s)\n' "$WEB_DIST"
+    launch=1
+  else
+    printf 'web dist: missing (%s)\n' "$WEB_DIST"
+  fi
+  if [ -n "$dsh_bin" ]; then
+    printf 'external dsh: %s\n' "$dsh_bin"
+    launch=1
+  fi
+  if [ "$launch" = "0" ]; then
+    printf 'launch: blocked; use --dsh-bin <installed-dsh> or build the vendor Web frontend\n'
+    return 1
+  fi
+  printf 'launch: ready\n'
+}
 
 ensure_install() {
   local profile="$DSH_HOME/profiles/bizsim"
@@ -220,7 +270,15 @@ start_server() {
   fi
 
   p="$(find_port "$p")" || die "no free port between $DEFAULT_PORT and $MAX_PORT"
-  if [ "$force_source" = "1" ]; then
+  if [ ! -f "$WEB_DIST" ] && [ -z "$dsh_bin" ]; then
+    say "vendor Web dist is missing: $WEB_DIST"
+    say "use an installed dsh: bash dev/gui.sh --dsh-bin \"$(type -P dsh 2>/dev/null || printf /path/to/dsh)\""
+    say "or build it once: bash dev/vendor-build.sh --clean (known blocker on some toolchains)"
+    if [ "$verify" = "1" ]; then die "refusing --verify without a Web page"; fi
+  fi
+  if [ -n "$dsh_bin" ]; then
+    cli_mode=external
+  elif [ "$force_source" = "1" ]; then
     cli_mode=source
   elif [ -f "$ROOT/vendor/dsh/apps/cli/lib/bin.js" ]; then
     cli_mode=built
@@ -235,16 +293,17 @@ start_server() {
     const { spawn } = require("node:child_process");
     const fs = require("node:fs");
     const path = require("node:path");
-    const [root, log, port, workspace, overlays, mode] = process.argv.slice(1);
+    const [root, log, port, workspace, overlays, mode, dshBin] = process.argv.slice(1);
     const common = ["--profile", "bizsim"];
     if (overlays === "1") {
       common.push("--patch", "dev/overlays/dev-fullaccess.yml", "--patch", "dev/overlays/dev-openrouter.yml");
     }
     common.push("--port", port, "--no-open");
     const built = path.join(root, "vendor/dsh/apps/cli/lib/bin.js");
-    const useBuilt = mode === "built" && fs.existsSync(built);
-    const command = useBuilt ? process.execPath : "pnpm";
-    const args = useBuilt ? [built, ...common] : ["-s", "dsh", ...common];
+    const external = mode === "external";
+    const useBuilt = !external && mode === "built" && fs.existsSync(built);
+    const command = external ? dshBin : useBuilt ? process.execPath : "pnpm";
+    const args = external ? common : useBuilt ? [built, ...common] : ["-s", "dsh", ...common];
     const out = fs.openSync(log, "a");
     const child = spawn(command, args, {
       cwd: root,
@@ -254,7 +313,7 @@ start_server() {
     });
     child.unref();
     process.stdout.write(String(child.pid));
-  ' "$ROOT" "$LOG" "$p" "$workspace" "$overlays" "$cli_mode" 2>/dev/null)" || die "could not spawn the dev GUI"
+  ' "$ROOT" "$LOG" "$p" "$workspace" "$overlays" "$cli_mode" "$dsh_bin" 2>/dev/null)" || die "could not spawn the dev GUI"
 
   i=0
   alive_fail=0
@@ -341,6 +400,9 @@ case "$action" in
   start)
     ensure_install
     start_server
+    ;;
+  check)
+    check_ready
     ;;
   status)
     status_gui

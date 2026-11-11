@@ -86,6 +86,39 @@ test('every preset bundledSkillDir resolves to a real skill root', () => {
   }
 });
 
+test('every shipped brief carrier covers v9 and later', () => {
+  const pack = path.join(root, 'packages/bizsim-pack');
+  const walk = (dir) => {
+    const out = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...walk(file));
+      else if (/\.(md|ya?ml)$/.test(entry.name)) out.push(file);
+    }
+    return out;
+  };
+  const carriers = [
+    ...walk(path.join(pack, 'presets')),
+    ...walk(path.join(pack, 'scaffold')),
+  ];
+  // The structure gate starts requiring DECISION.json at v9; an equality here
+  // silently skips the brief workflow for a later schema. Scan every shipped
+  // carrier, not just the two that happened to regress.
+  for (const file of carriers) {
+    assert.doesNotMatch(
+      fs.readFileSync(file, 'utf8'),
+      /run_schema_version\s*:\s*\d+\b/,
+      `${path.relative(root, file)} pins the brief workflow to one schema`,
+    );
+  }
+  assert.ok(
+    carriers.some((file) => /run_schema_version\s*>=\s*9|v9\+/.test(fs.readFileSync(file, 'utf8'))),
+    'no shipped carrier states the v9+ brief workflow',
+  );
+  const bad = 'For a v9 case (`run_schema_version: 9`)';
+  assert.throws(() => assert.doesNotMatch(bad, /run_schema_version\s*:\s*\d+\b/));
+});
+
 test('the candidate and deliver skills carry the set/retry/H2 contract', () => {
   const candidate = fs.readFileSync(path.join(root, 'packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md'), 'utf8');
   assert.match(candidate, /--candidates/, 'H1 confirmation records the complete set in one answer');

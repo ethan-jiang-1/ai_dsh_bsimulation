@@ -18,18 +18,19 @@ version.
 
 ## Current state
 
-- The working tree is `0.5.2`; tag `0.5.2` points at the release commit and
-  `_dist/` is built from it. `0.5.1` and `0.5.0` are historical tags; `0.5.1`
-  predates the upgrade-smoke fix and `0.5.0` predates the docs/tag correction;
-  neither is the current release. `pnpm release:tag-manifest 0.5.2` refuses a
-  current-version tag that is not HEAD. `0.4.0` is superseded before publication:
+- The release tree is `0.5.3`; tag `0.5.3` points at the release commit and
+  `_dist/` is built from it. `0.5.2`, `0.5.1`, and `0.5.0` are historical tags;
+  `0.5.2` predates the v9+ handoff fix, `0.5.1` predates the upgrade-smoke fix,
+  and `0.5.0` predates the docs/tag correction; none is the current release.
+  `pnpm release:tag-manifest 0.5.3` refuses a current-version tag that is not
+  HEAD. `0.4.0` is superseded before publication:
   31 commits landed after that tag, including a new `run-protocol` requirement,
   so publishing it as `0.4.0` would have made the npm version and the git tag
   describe different trees. This is the distribution correction: one pack, one
   named `bizsim` profile, and the user's project as the workspace; runs live at
   `<workspace>/runs/case-<slug>/`. A Lead session is created on the project
   workspace (`header.cwd`) and bound to the run as its effective working
-  directory. Both package files agree on `0.5.2`; the tag is the release commit.
+  directory. Both package files agree on `0.5.3`; the tag is the release commit.
 - Compatibility: `BSIM_CASES`, the setup/data-root `--data`, and `casesRoot` are
   removed. A legacy setup record fails with a migration message; an old case root
   is not discovered. Rerun `bsim setup --workspace <project>` and copy each old
@@ -144,11 +145,20 @@ SHA-256, and the DSH baseline. `pnpm verify` fails if any row drifts, if the
 digest does not describe the tarball beside it, or if another `_dist/` file is
 tracked. The date row is informational and is not gated.
 
+`pnpm export-dist` refuses a dirty working tree so a same-version tarball cannot
+silently describe an uncommitted tree; `--allow-dirty` exists only for a local
+probe and is not a release path. It also writes the tracked
+`checks/release/artifact-manifest.json` (name, version, tarball, bytes, SHA-256,
+baseline). The manifest is a check, not a fourth release carrier: it lets a
+clean clone verify the manual's digest without the gitignored tarball, while a
+checkout that has the tarball still hashes it against the same manifest.
+
 Every value a release can change is rendered from
 `checks/release/manual-facts.mjs`: the package name, version, tarball, engine
 range, baseline, digest, profile name, and port. Prose stays in the template;
 changing a fact is one edit, and `tests/checks/manual-facts.test.mjs` fails when
-the tracked manual stops repeating it.
+the tracked manual stops repeating it. The artifact manifest is generated from
+the same pack by `checks/release/artifact-manifest.mjs`.
 
 ## The artifact
 
@@ -160,8 +170,10 @@ pnpm --dir packages/bizsim-pack pack
 The `pack-artifact` gate runs `pnpm pack --dry-run --json` and rejects a missing
 client/cockpit/HITL, a run/runtime path, a nested tarball, a stale filename, or
 an untracked file under the declared surface. The tarball also carries
-`CHANGELOG.md`: the upgrade notes a person reads before reinstalling. The expected set comes from
-`git ls-files`; a dirty working tree cannot produce the release artifact.
+`CHANGELOG.md`: the upgrade notes a person reads before reinstalling. The
+expected set comes from `git ls-files`; a modified tracked file still counts as
+tracked, so the clean-tree rule is enforced by `export-dist`'s separate dirty
+check, not by `pack-artifact` alone.
 `pack-install` / the clean-profile smoke installs the real tarball and then runs
 the standalone setup path:
 
@@ -170,7 +182,7 @@ pnpm run release:smoke
 ```
 
 It creates a temporary `DSH_HOME` and `bizsim` profile, installs the tarball
-with `dsh plugin --profile bizsim add file:<tarball>`, then runs the plain
+through the native plugin-add path (`file:<tarball>`), then runs the plain
 `bsim setup --workspace <project>` record path and asserts the composed BizSim
 rows. It does not need a model and does not bind a port. A real
 model turn is a separate controlled observation; it is not claimed by the
@@ -218,9 +230,11 @@ offline channel after publication; the registry becomes the main path.
 
 ## What the gate checks
 
-`checks/gates/release.mjs` (versions/tags) and `checks/gates/pack.mjs`
+`checks/gates/release.mjs` (versions/tags/manual) and `checks/gates/pack.mjs`
 (manifest metadata, `engines.dsh`, files surface, presets/skills) plus
-`checks/release/artifact.mjs` (tarball shape).
+`checks/release/artifact.mjs` (tarball shape),
+`checks/release/artifact-manifest.mjs` (manual/manifest/tarball agreement), and
+`checks/release/dirty-guard.mjs` (the `export-dist` preflight).
 
 ## See also
 

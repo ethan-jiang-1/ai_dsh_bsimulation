@@ -30,14 +30,16 @@ never creates a default case root or a second data directory.
 ## Bootstrap
 
 The install is the host's own three commands: create the profile from the shipped
-`web` template, `dsh plugin --profile <p> add <spec>`, then `dsh --profile <p>`.
+`web` template, the native plugin-add step, then `dsh --profile <p>`.
 The spec is a registry name once published, a git address, or a local tarball
-path (also accepted by the in-app **Plugins** page).
+path (also accepted by the in-app **Plugins** page). Exact commands:
+[README#install](../../README.md#install-in-five-minutes) and the
+[manual](../../_dist/安装手册.md).
 
 ```sh
 export DSH_HOME=/path/to/bizsim-home
 dsh --profile bizsim --from-default-profile web --dump-config
-dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-<version>.tgz
+# install the tarball with the command in README#install-in-five-minutes
 dsh --profile bizsim --port 3132
 ```
 

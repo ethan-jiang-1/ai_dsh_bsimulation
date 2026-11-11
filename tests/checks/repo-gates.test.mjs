@@ -253,12 +253,22 @@ test('dist manual pins version, tarball name, digest, and host baseline', () => 
     '',
   ].join('\n');
   const file = write(root, '_dist/安装手册.md', manual);
-  assert.deepEqual(distManualProblems({ manualPath: file, manifest, vendorTag: 'dsh-v0.2.1-rc.2' }), []);
-  assert.match(distManualProblems({ manualPath: file, manifest: { ...manifest, version: '0.2.0' }, vendorTag: 'dsh-v0.2.1-rc.2' }).join('\n'), /版本 row/);
-  assert.match(distManualProblems({ manualPath: file, manifest, vendorTag: 'dsh-v0.2.1-rc.3' }).join('\n'), /验证基线/);
+  const artifactPath = write(root, 'checks/release/artifact-manifest.json', JSON.stringify({
+    format: 1,
+    name: 'dsh-bizsim-pack',
+    version: '0.1.0',
+    tarball: 'dsh-bizsim-pack-0.1.0.tgz',
+    bytes: 1234,
+    sha256: 'a'.repeat(64),
+    baseline: 'dsh-v0.2.1-rc.2',
+  }));
+  const base = { manualPath: file, artifactPath, manifest, vendorTag: 'dsh-v0.2.1-rc.2' };
+  assert.deepEqual(distManualProblems(base), []);
+  assert.match(distManualProblems({ ...base, manifest: { ...manifest, version: '0.2.0' } }).join('\n'), /版本 row/);
+  assert.match(distManualProblems({ ...base, vendorTag: 'dsh-v0.2.1-rc.3' }).join('\n'), /baseline|验证基线/);
   const noDigest = manual.replace(/^\| SHA-256 .*\n/m, '');
-  assert.match(distManualProblems({ manualPath: write(root, '_dist/安装手册.md', noDigest), manifest, vendorTag: 'dsh-v0.2.1-rc.2' }).join('\n'), /SHA-256 row is missing/);
-  assert.match(distManualProblems({ manualPath: path.join(root, 'nope.md'), manifest, vendorTag: 'x' }).join('\n'), /missing/);
+  assert.match(distManualProblems({ ...base, manualPath: write(root, '_dist/安装手册.md', noDigest) }).join('\n'), /SHA-256 row is missing/);
+  assert.match(distManualProblems({ ...base, manualPath: path.join(root, 'nope.md') }).join('\n'), /missing/);
 });
 
 test('release gate keeps the tag and both package versions aligned', () => {

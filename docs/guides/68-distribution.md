@@ -52,9 +52,9 @@ is the named profile.
 dsh --profile bizsim --from-default-profile web --dump-config
 
 # 2. install: the in-app Plugins page (web and Desktop use the same sentence),
-#    or CLI automation for a web profile
-dsh plugin --profile bizsim add dsh-bizsim-pack@<version>   # registry, after publish
-dsh plugin --profile bizsim add /abs/path/dsh-bizsim-pack-<version>.tgz
+#    or the native plugin-add command for a web profile:
+#    dsh plugin --profile <p> add <spec>
+#    Exact commands: README#install-in-five-minutes (local tarball; registry after publish)
 
 # 3. restart the profile, then verify the row, not just the exit code
 dsh --profile bizsim --dump-config        # contains the BizSim rows

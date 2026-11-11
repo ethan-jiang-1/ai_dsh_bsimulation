@@ -44,7 +44,9 @@ pnpm dsh plugin --profile <p> add file:./packages/bizsim-pack   # real copy
 
 The handoff directory [`_dist/`](../../_dist/安装手册.md) contains the generated
 install manual; `pnpm export-dist` puts the current tarball beside it (the
-tarball is gitignored). The release artifact is the tarball;
+tarball is gitignored) and updates the tracked
+`checks/release/artifact-manifest.json`, so a clone can verify the manual
+digest without the tarball. The release artifact is the tarball;
 the distribution is the pack plus the profile, runtime, surface and lifecycle
 around it ([68-distribution](../../docs/guides/68-distribution.md)):
 
