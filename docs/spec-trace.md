@@ -90,6 +90,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-gates | bsim check evaluates one named gate | `tests/cli/surface.test.mjs` :: check requires --gate and never prints a bare PASS |
 | run-gates | A failed standalone check is audited | `tests/cli/surface.test.mjs` :: a failing check appends an audit row and touches no state; a pass stays silent |
 | run-gates | The trace gate requires a completed turn with provable provenance | `tests/cli/surface.test.mjs` :: trace gate rejects a failed last turn and a missing cwd |
+| run-gates | The trace gate reports child session evidence | `tests/lib/evidence/trace.test.mjs` :: trace gate reports a role-clone child as a warning |
 | run-gates | Publishing requires a present record | `tests/lib/gates/publish.test.mjs` :: publishing requires a present record for FINAL |
 | run-gates | The current validated phase requires the candidate plan gate | `tests/lib/gates/candidate-plan.test.mjs` :: validated requires a passing plan and a PEV source set |
 | run-gates | The pack gate fails a mismatched agent pack | `tests/lib/gates/agent-pack.test.mjs` :: a pack mismatch fails the gate and refuses a state write |
@@ -149,6 +150,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-protocol | A closed run keeps a frozen trace summary | `tests/lib/evidence/trace.test.mjs` :: a closed run keeps its projection when the home is gone |
 | run-protocol | Session-log access uses one supported-generation adapter | `tests/lib/evidence/session-adapter.test.mjs` :: an unknown generation is reported as unsupported |
 | run-protocol | The trace gate identifies a Lead run without prompt prose | `tests/lib/evidence/trace.test.mjs` :: trace gate accepts a session without the prose persona marker |
+| run-protocol | The trace projection reports child sessions | `tests/lib/evidence/trace.test.mjs` :: trace projection names a child session with its preset and depth |
 | run-protocol | Export writes a verifiable case package | `tests/cli/export.test.mjs` :: export writes a manifest-first tar with hashes and no session log |
 | run-protocol | Import verifies a package and creates a new case | `tests/cli/export.test.mjs` :: import round-trips a case and leaves the source unchanged |
 | run-protocol | Archive, restore, and purge are explicit lifecycle commands | `tests/cli/archive.test.mjs` :: archive requires --yes, moves under .archive, and list hides it |
