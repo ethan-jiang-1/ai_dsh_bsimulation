@@ -114,7 +114,7 @@ If it does not cover the problem, open an issue in this repository.
 
 [AGENTS.md](AGENTS.md) is the agent entry; [60-dev-loop](docs/guides/60-dev-loop.md)
 is the human dev loop; [00-index](docs/00-index.md) is the fact map. The repo
-rules and commands are in those three, not here.
+rules and commands are in those three, not here. On a fresh clone without the vendored Web build, run `DSH_BIN="$(type -P dsh)" pnpm verify` ([63](docs/guides/63-dev-environment.md)).
 
 ## Status
 

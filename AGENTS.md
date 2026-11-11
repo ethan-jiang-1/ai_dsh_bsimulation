@@ -80,6 +80,7 @@ pnpm install                 # install root + vendor workspace deps
 source dev/env.sh            # DSH_HOME=runtime/harness-home; bare dsh is intercepted
 pnpm dsh --version           # submodule source CLI; Web page needs built dist or --dsh-bin
 pnpm verify                  # full gates, incl. pack-install; verify:fast skips pack
+DSH_BIN="$(type -P dsh)" pnpm verify  # fresh clone without a vendor Web build
 pnpm test                    # keyless tests
 pnpm openspec:check          # openspec validate + change/card shape
 pnpm backlog:new issue|bug|research --slug <slug>   # scaffold a card
@@ -92,7 +93,6 @@ pnpm export-dist             # pack -> _dist/ tarball + generated 安装手册.m
 pnpm dev:gui                 # dev Web surface: reuse-first, prints URL; never 3080
 
 ```
-
 ## Rules
 
 - **DSH-first.** Use preset / bundle / session / tools / client slots. Do not

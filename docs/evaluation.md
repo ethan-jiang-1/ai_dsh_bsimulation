@@ -26,6 +26,9 @@ stops with an actionable error (set `DSH_BIN` or run `pnpm vendor:build`)
 instead of a missing `clientModules` service. This closes the clean-clone
 lifecycle gap; it is not a clean-machine or network claim.
 
+Coverage: `pnpm test:coverage` passed its gate; the detailed report stays under
+`runtime/reports/test/lcov.info`.
+
 ## Four inequalities
 
 **mounts ≠ behaves ≠ installs ≠ approved.** Each is observed separately.

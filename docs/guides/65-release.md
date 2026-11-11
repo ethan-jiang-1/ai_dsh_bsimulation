@@ -20,6 +20,9 @@ version.
 
 Current status lives in [README#status](../../README.md#status); this section
 records only the release facts that must agree with the tag and tarball.
+Current install and lifecycle facts are owned by
+[README#install](../../README.md#install-in-five-minutes) and
+[68-distribution](68-distribution.md).
 
 - The release tree is `0.5.3`; tag `0.5.3` points at the release commit and
   `_dist/` is built from it. `0.5.2`, `0.5.1`, and `0.5.0` are historical tags;
