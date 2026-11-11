@@ -83,12 +83,12 @@ explains it. It does not prove answer quality or that the feedback is true.
 
 `bsim trace` prints a derived summary and an **execution-symptoms** block read
 from the same log: events, skipped lines, turns/steps, tool errors, LLM retries,
-aborted turns, permission events, team members, the last assistant text, and the
+aborted turns, permission events, child sessions (preset/depth/label), the last assistant text, and the
 last tool error. `bsim trace --json` returns the same facts as an object for a
 script; `bsim trace --events [--tail n]` prints the timeline (turn, tool, retry,
 answer rows, with tool errors tagged) so a recorded symptom can be re-read
 without another model call; `bsim trace --orphans` lists sessions whose log ran
-in this workspace but that the run does not link (probe leftovers, teammate
+in this workspace but that the run does not link (probe leftovers, child
 subagent sessions). Symptoms are evidence of what happened, not a verdict.
 
 ## Known gaps
@@ -117,7 +117,7 @@ subagent sessions). Symptoms are evidence of what happened, not a verdict.
   `bsim trace`; the probe does not yet assert it. The report's `presetSeat` is
   page context, and `sessionPreset` is authority.
 - A project workspace can accumulate unlinked sessions from probes and
-  teammates. `bsim trace --orphans [--json]` lists them with ids and mtimes; it
+  child sessions. `bsim trace --orphans [--json]` lists them with ids and mtimes; it
   never deletes or rewrites a log and writes nothing into the run. Cleanup stays
   a human decision; T-018 is run retention, not session-log retention.
 - `bsim trace` is a summary, not an event replay. The session log is the replay

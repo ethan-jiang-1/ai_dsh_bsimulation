@@ -3,6 +3,7 @@ import { canonicalPath } from '../paths.mjs';
 import { exists } from '../read.mjs';
 import { LOG_CANDIDATES, SUPPORTED_GENERATIONS, describeSessionLookup, summarizeSessionLog } from '../session-log.mjs';
 import { readState } from '../state.mjs';
+import { childSessionsForRun } from '../trace.mjs';
 
 export function checkTrace(runDir) {
   const errors = [];
@@ -74,5 +75,16 @@ export function checkTrace(runDir) {
     }
   }
   if (!exists(path.join(runDir, 'human/FEEDBACK.md'))) errors.push('missing human/FEEDBACK.md');
-  return { ok: errors.length === 0, errors };
+  const childSessions = state?.session_id ? childSessionsForRun(runDir, state.session_id) : [];
+  const roleClones = childSessions.filter((child) => child.agentPreset === 'lead');
+  const unavailable = childSessions.filter((child) => child.unavailable);
+  const notes = [];
+  if (childSessions.length > 0) notes.push(`child sessions: ${childSessions.length}`);
+  if (roleClones.length > 0) notes.push(`role-clone: ${roleClones.map((child) => child.id).join(', ')}`);
+  if (unavailable.length > 0) notes.push(`unavailable: ${unavailable.map((child) => child.id).join(', ')}`);
+  return {
+    ok: errors.length === 0,
+    errors,
+    ...(notes.length > 0 ? { note: notes.join('; ') } : {}),
+  };
 }

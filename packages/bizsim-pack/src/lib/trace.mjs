@@ -90,9 +90,11 @@ export function traceFacts(runDir) {
     : path.dirname(path.resolve(runDir));
   const legacyCwd = Boolean(summary?.cwd && canonicalPath(summary.cwd) === canonicalPath(runDir));
   const onWorkspace = Boolean(summary?.cwd && canonicalPath(summary.cwd) === canonicalPath(workspace));
+  const childSessions = childSessionsForRun(runDir, state.session_id);
   return {
     state,
     lookup,
+    childSessions,
     summary: summary && {
       eventCount: summary.eventCount,
       skippedLines: summary.skippedLines,
@@ -102,6 +104,10 @@ export function traceFacts(runDir) {
       agentPreset: summary.agentPreset,
       cwd: summary.cwd,
       workingDirectory: summary.workingDirectory,
+      parentSession: summary.parentSession,
+      origin: summary.origin,
+      delegationDepth: summary.delegationDepth,
+      label: summary.label,
       turnEnded: summary.turnEnded,
       lastTurnOutcome: summary.lastTurnOutcome,
     },
@@ -114,10 +120,13 @@ export function traceFacts(runDir) {
 
 /** Read-only derived trace. The DSH session log is the raw execution trace. */
 export function traceRun(runDir) {
-  const { state, lookup, summary, logError, cwdMismatch } = traceFacts(runDir);
+  const { state, lookup, summary, logError, cwdMismatch, childSessions } = traceFacts(runDir);
   // A closed run whose home has moved still has the frozen projection; using it
   // is the difference between "we do not know" and "this is what we recorded".
   const frozen = summary ? null : readTraceSummary(runDir);
+  const children = summary
+    ? childSessions
+    : (Array.isArray(frozen?.childSessions) ? frozen.childSessions : childSessions);
   const logLine = !state.session_id
     ? 'not linked'
     : !lookup.home
@@ -190,6 +199,15 @@ export function traceRun(runDir) {
               '',
             ]
           : ['no session log linked; symptoms unavailable', '']),
+    '## Child sessions (session log)',
+    '',
+    ...(children.length > 0
+      ? children.map((child) => {
+          const base = `- ${child.id}: preset=${child.agentPreset ?? 'unknown'} depth=${child.delegationDepth ?? '?'} label=${child.label ?? 'none'}`;
+          return child.unavailable ? `${base} unavailable: ${child.unavailable}` : base;
+        })
+      : ['none recorded']),
+    '',
     '## Human decisions',
     '',
     ...tableRows(path.join(runDir, 'decisions/DECISIONS.md'), 20),
@@ -235,7 +253,7 @@ export function traceEvents(runDir, options = {}) {
  * session bound to a different run belongs to that run, not here. Requires
  * DSH_HOME; throws the shared actionable error when unset.
  */
-export function findWorkspaceSessions(runDir) {
+export function findWorkspaceSessions(runDir, { includeUnreadable = false } = {}) {
   const root = sessionsRoot();
   if (!fs.existsSync(root)) return [];
   const runPath = path.resolve(runDir);
@@ -261,25 +279,72 @@ export function findWorkspaceSessions(runDir) {
       if (!log) continue;
       try {
         let summary = null;
+        let header = null;
+        let error = null;
         try {
           summary = summarizeSessionLog(log);
-        } catch {
-          summary = null;
+        } catch (cause) {
+          error = cause.message;
         }
-        const cwd = summary?.cwd ?? readSessionHeader(log)?.cwd;
+        if (summary === null) {
+          try {
+            header = readSessionHeader(log);
+          } catch {
+            header = null;
+          }
+        }
+        if (error && !includeUnreadable) continue;
+        const cwd = summary?.cwd ?? header?.cwd;
         if (typeof cwd !== 'string') continue;
         const cwdKey = canonicalPath(cwd);
         const inThisRun = cwdKey === runKey;
         if (!inThisRun && cwdKey !== workspaceKey) continue;
         const working = summary?.workingDirectory;
         if (!inThisRun && typeof working === 'string' && canonicalPath(working) !== runKey) continue;
-        found.push({ id, mtimeMs: stat.mtimeMs });
+        found.push({
+          id,
+          mtimeMs: stat.mtimeMs,
+          dir,
+          log,
+          summary,
+          header,
+          error,
+          agentPreset: summary?.agentPreset ?? header?.agentPreset ?? null,
+          parentSession: summary?.parentSession ?? header?.parentSession ?? null,
+          origin: summary?.origin ?? header?.origin ?? null,
+          delegationDepth: summary?.delegationDepth ?? header?.delegationDepth ?? null,
+          label: summary?.label ?? null,
+        });
       } catch {
         /* an unreadable log is invisible here, not fatal */
       }
     }
   }
   return found.sort((a, b) => b.mtimeMs - a.mtimeMs);
+}
+
+/**
+ * Child sessions of one linked Lead, filtered by `parentSession` and
+ * `origin: subagent`. A readable header with an unreadable body is returned as
+ * `unavailable`, not omitted; the caller decides whether that is a warning.
+ */
+export function childSessionsForRun(runDir, leadSessionId) {
+  if (typeof leadSessionId !== 'string' || leadSessionId.trim() === '') return [];
+  let sessions = [];
+  try {
+    sessions = findWorkspaceSessions(runDir, { includeUnreadable: true });
+  } catch {
+    return [];
+  }
+  return sessions
+    .filter((session) => session.parentSession === leadSessionId && session.origin === 'subagent')
+    .map((session) => ({
+      id: session.id,
+      agentPreset: session.agentPreset ?? null,
+      delegationDepth: session.delegationDepth ?? null,
+      label: session.label ?? null,
+      unavailable: session.error ?? null,
+    }));
 }
 
 export function writeTrace(runDir) {
@@ -326,6 +391,7 @@ export function freezeTraceSummary(runDir) {
         preset: facts.summary.agentPreset ?? null,
       },
       summary: facts.summary,
+      childSessions: facts.childSessions,
     };
     fs.mkdirSync(path.join(runDir, 'logs'), { recursive: true, mode: 0o700 });
     fs.writeFileSync(summaryPath(runDir), `${JSON.stringify(record, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
-import { attachSession, freezeTraceSummary, readTraceSummary, traceEvents, traceRun, writeTrace } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
+import { attachSession, freezeTraceSummary, readTraceSummary, traceEvents, traceFacts, traceRun, writeTrace } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
 import { portableCaseText } from '../../../packages/bizsim-pack/src/lib/paths.mjs';
 import { withHome } from '../../helpers/run.mjs';
 import { BP } from '../../helpers/paths.mjs';
@@ -54,7 +54,16 @@ function writeSessionLog(home, sessionId, workspace, run, overrides = {}) {
   const dir = path.join(home, 'sessions', '--group--', sessionId);
   fs.mkdirSync(dir, { recursive: true });
   const events = [
-    { type: 'session', id: sessionId, agentPreset: overrides.agentPreset ?? 'lead', cwd: workspace },
+    {
+      type: 'session',
+      id: sessionId,
+      agentPreset: overrides.agentPreset ?? 'lead',
+      cwd: workspace,
+      ...(overrides.parentSession ? { parentSession: overrides.parentSession } : {}),
+      ...(overrides.origin ? { origin: overrides.origin } : {}),
+      ...(Number.isInteger(overrides.delegationDepth) ? { delegationDepth: overrides.delegationDepth } : {}),
+    },
+    ...(overrides.label ? [{ type: 'subagent/descriptor', data: { label: overrides.label } }] : []),
     { type: 'working-directory/change', data: { cwd: run } },
     { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: overrides.persona ?? '你是 BizSim 的推演主编（Lead）。' }] } } },
     { type: 'request/header', data: { header: { tools: overrides.tools ?? [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'spawn_teammate' }] } } },
@@ -130,6 +139,46 @@ test('trace gate rejects a session missing a Lead tool', () => {
   const result = withHome(home, () => runGate(runDir, 'trace'));
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /lead tool face missing: ask_user_question/);
+});
+
+test('trace projection names a child session with its preset and depth', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir);
+  writeSessionLog(home, 'session-child-0002', path.dirname(runDir), runDir, {
+    parentSession: 'session-missing-0001',
+    origin: 'subagent',
+    delegationDepth: 1,
+    agentPreset: 'panelist',
+    label: 'PEV-A iter-1',
+  });
+  withHome(home, () => {
+    const facts = traceFacts(runDir);
+    assert.equal(facts.childSessions.length, 1);
+    assert.equal(facts.childSessions[0].id, 'session-child-0002');
+    assert.equal(facts.childSessions[0].agentPreset, 'panelist');
+    assert.equal(facts.childSessions[0].delegationDepth, 1);
+    const text = traceRun(runDir);
+    assert.match(text, /## Child sessions/);
+    assert.match(text, /session-child-0002/);
+    assert.match(text, /preset=panelist/);
+    assert.match(text, /depth=1/);
+  });
+});
+
+test('trace gate reports a role-clone child as a warning', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir);
+  writeSessionLog(home, 'session-child-0002', path.dirname(runDir), runDir, {
+    parentSession: 'session-missing-0001',
+    origin: 'subagent',
+    delegationDepth: 1,
+    agentPreset: 'lead',
+  });
+  const result = withHome(home, () => runGate(runDir, 'trace'));
+  assert.equal(result.ok, true, result.errors.join('; '));
+  assert.match(result.note ?? '', /role-clone: session-child-0002/);
 });
 
 test('trace gate reports an unreadable state.json instead of throwing', () => {

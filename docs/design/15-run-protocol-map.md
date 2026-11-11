@@ -61,6 +61,7 @@ Read with [70-feedback-and-traces](70-feedback-and-traces.md).
 - `A closed run keeps a frozen trace summary`
 - `The effective agent preset is the last selection event`
 - `The trace gate identifies a Lead run without prompt prose`
+- `The trace projection reports child sessions`
 
 ## Portability, pack, and publish
 

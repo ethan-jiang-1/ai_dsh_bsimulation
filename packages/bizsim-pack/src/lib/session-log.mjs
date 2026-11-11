@@ -283,7 +283,7 @@ export function sessionTimeline(logPath, { limit = 50 } = {}) {
       const files = Array.isArray(data.files) ? data.files.map((file) => file?.path).filter(Boolean) : [];
       detail = files.join(', ');
     }
-    if (type === 'team/member') detail = String(data.agentPreset ?? data.member?.agentPreset ?? '');
+    if (type === 'team/member') detail = String(data.member?.name ?? data.name ?? '');
     if (type === 'session') detail = String(event.cwd ?? '');
     rows.push({ type, time: event.time ?? null, detail });
     if (rows.length > limit) rows.shift();
@@ -291,14 +291,43 @@ export function sessionTimeline(logPath, { limit = 50 } = {}) {
   return rows;
 }
 
+/**
+ * Read the session header and child metadata without adding branches to the
+ * event-summary callback. Keeping this separate also keeps the complexity
+ * ratchet from counting header fields as message handling.
+ */
+function readSessionMeta(event, data, meta) {
+  const type = String(event.type ?? event.kind ?? '');
+  if (type === 'session') {
+    if (typeof event.agentPreset === 'string') meta.agentPreset = event.agentPreset;
+    if (typeof event.cwd === 'string') meta.cwd = event.cwd;
+    if (typeof event.parentSession === 'string') meta.parentSession = event.parentSession;
+    if (typeof event.origin === 'string') meta.origin = event.origin;
+    if (Number.isInteger(event.delegationDepth)) meta.delegationDepth = event.delegationDepth;
+  }
+  if (type === 'subagent/descriptor' && typeof data.label === 'string') meta.label = data.label;
+  if (type === 'working-directory/change' && typeof data.cwd === 'string') meta.workingDirectory = data.cwd;
+  // The page can switch the seat after the session exists; the header keeps the
+  // creation default, so the last selection is the effective preset.
+  if (type === 'agent-preset/selected' && typeof data.agentPreset === 'string' && data.agentPreset.trim() !== '') {
+    meta.agentPreset = data.agentPreset;
+  }
+}
+
 export function summarizeSessionLog(logPath) {
   const counts = { toolErrors: 0, retries: 0, aborted: 0, permissions: 0, turns: 0, steps: 0, teamMembers: 0 };
   const typeSet = new Set();
   let eventCount = 0;
   let tools = [];
-  let agentPreset = null;
-  let cwd = null;
-  let workingDirectory = null;
+  const meta = {
+    agentPreset: null,
+    cwd: null,
+    workingDirectory: null,
+    parentSession: null,
+    origin: null,
+    delegationDepth: null,
+    label: null,
+  };
   let systemText = '';
   let assistantText = '';
   let lastAssistant = '';
@@ -310,18 +339,7 @@ export function summarizeSessionLog(logPath) {
     const type = String(event.type ?? event.kind ?? '');
     typeSet.add(String(event.type ?? event.kind ?? event.event ?? 'unknown'));
     const data = event.data ?? {};
-    if (type === 'session') {
-      if (typeof event.agentPreset === 'string') agentPreset = event.agentPreset;
-      if (typeof event.cwd === 'string') cwd = event.cwd;
-    }
-    if (type === 'working-directory/change' && typeof data.cwd === 'string') {
-      workingDirectory = data.cwd;
-    }
-    // The page can switch the seat after the session exists; the header keeps
-    // the creation default, so the last selection is the effective preset.
-    if (type === 'agent-preset/selected' && typeof data.agentPreset === 'string' && data.agentPreset.trim() !== '') {
-      agentPreset = data.agentPreset;
-    }
+    readSessionMeta(event, data, meta);
     if (!tools.length) {
       tools = data.tools ?? data.header?.tools ?? data.request?.tools ?? event.tools ?? event.request?.tools ?? [];
     }
@@ -360,9 +378,13 @@ export function summarizeSessionLog(logPath) {
     skippedLines: skipped,
     counts,
     types: [...typeSet],
-    agentPreset,
-    cwd,
-    workingDirectory,
+    agentPreset: meta.agentPreset,
+    cwd: meta.cwd,
+    workingDirectory: meta.workingDirectory,
+    parentSession: meta.parentSession,
+    origin: meta.origin,
+    delegationDepth: meta.delegationDepth,
+    label: meta.label,
     tools: Array.isArray(tools) ? tools.slice(0, 100) : [],
     systemText: systemText.trim(),
     assistantText: assistantText.trim(),

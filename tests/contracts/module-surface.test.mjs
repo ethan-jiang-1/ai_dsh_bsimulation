@@ -16,7 +16,7 @@ const SURFACES = [
   ['session-log', sessionLog, ['LOG_CANDIDATES', 'SUPPORTED_GENERATIONS', 'describeSessionLookup', 'findSessionDir', 'findSessionEvent', 'forEachSessionEvent', 'readEvents', 'readSessionHeader', 'readSessionText', 'resolveSessionLog', 'sessionTimeline', 'sessionsRoot', 'summarizeSessionLog']],
   ['init', init, ['initRun', 'writeRunMd', 'writeRunRecord']],
   ['ledger', ledger, ['DECISION_TYPES', 'FEEDBACK_DISPOSITIONS', 'FEEDBACK_ROUTES', 'FEEDBACK_SOURCES', 'appendCheckLog', 'appendDecision', 'appendFeedback', 'appendJournal', 'decisionNoteValue', 'decisionRows', 'hasDecisionTypeAt', 'latestDecision', 'pendingBlockRequest']],
-  ['trace', trace, ['attachSession', 'findWorkspaceSessions', 'freezeTraceSummary', 'readTraceSummary', 'traceEvents', 'traceFacts', 'traceRun', 'writeTrace']],
+  ['trace', trace, ['attachSession', 'childSessionsForRun', 'findWorkspaceSessions', 'freezeTraceSummary', 'readTraceSummary', 'traceEvents', 'traceFacts', 'traceRun', 'writeTrace']],
   ['publish', publish, ['publishRun']],
   ['hitl', hitl, ['readHeadlessAnswerBatch', 'readOperatorAnswerBatch']],
 ];
