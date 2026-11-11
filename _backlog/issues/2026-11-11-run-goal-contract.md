@@ -104,3 +104,7 @@ Round Driver 正常注入 `<goal_round>`**。实验 B2（源码）证明：
 - why_this_many: 一个合同（run 目标 + HITL 边界 + trace 证据）；session goal、run-protocol、trace gate 是同一生命周期的三个读取点，拆开会让 goal 与 HITL/证据脱节。
 - not_split_because: 只写 skill 不改 trace，goal 是否创建/完成不可见；只改 trace 不写 HITL 合同，round 可能越过 pending。
 - landing_order: run-goal-contract
+
+## 落地关联
+
+- change: `run-goal-contract` (proposed)

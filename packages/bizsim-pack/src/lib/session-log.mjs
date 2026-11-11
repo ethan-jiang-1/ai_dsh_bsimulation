@@ -334,6 +334,8 @@ export function summarizeSessionLog(logPath) {
   let lastError = null;
   let turnEnded = false;
   let lastTurnOutcome = null;
+  let goal = null;
+  let goalRounds = null;
   const { skipped } = forEachSessionEvent(logPath, (event) => {
     eventCount += 1;
     const type = String(event.type ?? event.kind ?? '');
@@ -372,7 +374,12 @@ export function summarizeSessionLog(logPath) {
     if (type === 'turn/end') counts.turns += 1;
     if (type === 'step/end') counts.steps += 1;
     if (type === 'team/member') counts.teamMembers += 1;
+    if (type === 'goal/change') {
+      if (data.goal && typeof data.goal === 'object') goal = data.goal;
+      if (Number.isInteger(data.roundsStarted)) goalRounds = data.roundsStarted;
+    }
   });
+  const goalSnapshot = goal;
   return {
     eventCount,
     skippedLines: skipped,
@@ -392,5 +399,13 @@ export function summarizeSessionLog(logPath) {
     lastError,
     turnEnded,
     lastTurnOutcome,
+    goal: goalSnapshot === null ? null : {
+      id: goalSnapshot.id ?? null,
+      objective: goalSnapshot.objective ?? null,
+      phase: goalSnapshot.phase ?? null,
+      maxGoalRounds: goalSnapshot.maxGoalRounds ?? null,
+      revision: goalSnapshot.revision ?? null,
+      roundsStarted: goalRounds,
+    },
   };
 }

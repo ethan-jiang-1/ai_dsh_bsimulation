@@ -5,6 +5,9 @@ description: Use when the Basis is ready and the Lead must assemble the fixed wo
 
 # Simulate
 
+0. The run goal is active. H0/H1/H2 are hard gates: if an Ask is pending, do
+   not advance the phase or write `state.json`; the goal round may do read-only
+   preparation. The goal is not a phase or retry scheduler.
 1. Decide the roster from `run_type` (roster in `reference/OPERATIONS.md`). Start
    one `analyst` child per lens and one `critic` child with the fixed role tools.
    Put the methodology file, output path, and acceptance in every prompt. The

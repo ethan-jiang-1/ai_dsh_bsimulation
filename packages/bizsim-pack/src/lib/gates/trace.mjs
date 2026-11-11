@@ -5,6 +5,25 @@ import { LOG_CANDIDATES, SUPPORTED_GENERATIONS, describeSessionLookup, summarize
 import { readState } from '../state.mjs';
 import { childSessionsForRun } from '../trace.mjs';
 
+/** Require the run-level goal once the run reached a terminal phase. */
+function checkRunGoal(state, summary, errors) {
+  const closed = state.phase === 'closed';
+  const blocked = state.phase === 'blocked' || state.phase === 'superseded';
+  if (!closed && !blocked) return;
+  if (!summary.goal) {
+    errors.push('no run goal recorded in the Lead log');
+    return;
+  }
+  if (!summary.goal.objective || !String(summary.goal.objective).trim()) {
+    errors.push('run goal has no objective');
+    return;
+  }
+  const allowed = closed ? ['complete'] : ['complete', 'blocked'];
+  if (!allowed.includes(summary.goal.phase)) {
+    errors.push(`run goal phase is ${summary.goal.phase ?? 'missing'}, not ${allowed.join('|')}`);
+  }
+}
+
 export function checkTrace(runDir) {
   const errors = [];
   let state = null;
@@ -69,6 +88,7 @@ export function checkTrace(runDir) {
         for (const tool of ['ask_user_question', 'present', 'analyst', 'critic', 'panelist', 'validator']) {
           if (!names.includes(tool)) errors.push(`lead tool face missing: ${tool}`);
         }
+        checkRunGoal(state, summary, errors);
       } catch (error) {
         errors.push(`session log unreadable: ${error.message}`);
       }

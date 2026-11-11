@@ -63,6 +63,8 @@ Read with [70-feedback-and-traces](70-feedback-and-traces.md).
 - `The trace gate identifies a Lead run without prompt prose`
 - `The trace projection reports child sessions`
 - `Full runs use fixed subagent roles`
+- `A run has one durable goal`
+- `The run goal yields at every human checkpoint`
 
 ## Portability, pack, and publish
 

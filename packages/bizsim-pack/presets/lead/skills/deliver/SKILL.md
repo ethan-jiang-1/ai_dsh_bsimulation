@@ -40,3 +40,6 @@ description: Use when the human has decided to close or adopt and the Lead must 
 7. Run `./bin/bsim publish <run>`; it verifies the session log's
    `deliverables/presented` record for FINAL. No present = no publish.
 8. Do not rewrite state or decisions to make the brief look cleaner.
+9. After `publish` succeeds, call `update_goal` action `complete` on the run
+   goal. If a concrete hard stop prevents completion, mark the goal `blocked`
+   with that condition; never mark complete before publish.

@@ -16,8 +16,9 @@
 | Decision index | `docs/decisions.md` | one line per D-* | rationale dump |
 | Current architecture/guide | `docs/design/`, `docs/guides/` | now only | history |
 | Product run | `<workspace>/runs/case-<slug>/` | gitignored data | docs |
+| Run objective / cross-turn continuation | DSH goal (`create_goal`/`update_goal`) on the Lead session | active → complete/blocked; disarmed on resume/fork | phase/retry scheduler or business state |
 
-There is no `notes/` lifecycle directory and no `_backlog/plans/`. The card state
+A run has one goal created at the first human turn; H0/H1/H2 are in-turn gates; the trace gate requires the terminal goal at close. There is no `notes/` lifecycle directory and no `_backlog/plans/`. The card state
 machine is [_backlog/AGENTS.md](../../_backlog/AGENTS.md); the change lifecycle is
 [openspec/AGENTS.md](../../openspec/AGENTS.md); the bridge is
 [`_backlog/methods/issues-to-openspec.md`](../../_backlog/methods/issues-to-openspec.md).

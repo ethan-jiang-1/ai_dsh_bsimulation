@@ -110,6 +110,7 @@ export function traceFacts(runDir) {
       label: summary.label,
       turnEnded: summary.turnEnded,
       lastTurnOutcome: summary.lastTurnOutcome,
+      goal: summary.goal,
     },
     logError,
     // The ambient cwd of a D90 session is the project workspace, not the run;
@@ -204,6 +205,16 @@ export function traceRun(runDir) {
           const base = `- ${child.id}: preset=${child.agentPreset ?? 'unknown'} depth=${child.delegationDepth ?? '?'} label=${child.label ?? 'none'}`;
           return child.unavailable ? `${base} unavailable: ${child.unavailable}` : base;
         })
+      : ['none recorded']),
+    '',
+    '## Run goal',
+    '',
+    ...((summary?.goal ?? frozen?.summary?.goal)
+      ? [
+          `- objective: ${(summary?.goal ?? frozen?.summary?.goal).objective ?? 'none'}`,
+          `- phase: ${(summary?.goal ?? frozen?.summary?.goal).phase ?? 'unknown'}`,
+          `- rounds: ${(summary?.goal ?? frozen?.summary?.goal).roundsStarted ?? '?'}/${(summary?.goal ?? frozen?.summary?.goal).maxGoalRounds ?? '?'}`,
+        ]
       : ['none recorded']),
     '',
     '## Human decisions',

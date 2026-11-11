@@ -21,6 +21,19 @@ assumptions, branches, or backlog.
 - H2: record `candidate_disposition`; it is the publication gate. Pass the
   rationale as `--note`.
 
+## Run goal
+
+- The Lead creates one run goal at the first human turn, before H0. The
+  objective names the published decision brief and the HITL contract; the round
+  budget is a run budget, not a phase budget.
+- H0/H1/H2 are hard gates. A pending Ask does not authorize a phase advance or
+  a `state.json` write; the goal may do read-only preparation.
+- After `publish`, mark the goal complete. Mark it blocked only for a concrete
+  hard stop; a human turn can resume a blocked goal. A session resume/fork is
+  disarmed until the human says continue.
+- The goal is not a phase or retry scheduler; PEV attempts are counted by the
+  PEV gate.
+
 ## Worker roster
 
 | Run type | Roster |

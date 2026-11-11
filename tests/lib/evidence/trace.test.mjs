@@ -64,6 +64,7 @@ function writeSessionLog(home, sessionId, workspace, run, overrides = {}) {
       ...(Number.isInteger(overrides.delegationDepth) ? { delegationDepth: overrides.delegationDepth } : {}),
     },
     ...(overrides.label ? [{ type: 'subagent/descriptor', data: { label: overrides.label } }] : []),
+    ...(overrides.goal ? [{ type: 'goal/change', data: { operation: 'create', goal: overrides.goal, roundsStarted: 0 } }] : []),
     { type: 'working-directory/change', data: { cwd: run } },
     { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: overrides.persona ?? '你是 BizSim 的推演主编（Lead）。' }] } } },
     { type: 'request/header', data: { header: { tools: overrides.tools ?? [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'analyst' }, { name: 'critic' }, { name: 'panelist' }, { name: 'validator' }] } } },
@@ -191,6 +192,33 @@ test('trace gate rejects a role-clone child in a full run', () => {
   const result = withHome(home, () => runGate(runDir, 'trace'));
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /role-clone child session-child-0002/);
+});
+
+test('trace gate requires a completed run goal at close', () => {
+  const runDir = freshRun();
+  const stateFile = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  state.phase = 'closed';
+  fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir);
+  writeQuickReviewChildren(home, path.dirname(runDir), runDir);
+  const missing = withHome(home, () => runGate(runDir, 'trace'));
+  assert.equal(missing.ok, false);
+  assert.match(missing.errors.join('; '), /no run goal/);
+
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, {
+    goal: { id: 'goal-1', revision: 1, objective: 'finish the run', phase: 'active', maxGoalRounds: 16 },
+  });
+  const active = withHome(home, () => runGate(runDir, 'trace'));
+  assert.equal(active.ok, false);
+  assert.match(active.errors.join('; '), /not complete/);
+
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, {
+    goal: { id: 'goal-1', revision: 2, objective: 'finish the run', phase: 'complete', maxGoalRounds: 16 },
+  });
+  const complete = withHome(home, () => runGate(runDir, 'trace'));
+  assert.equal(complete.ok, true, complete.errors.join('; '));
 });
 
 test('trace gate reports an unreadable state.json instead of throwing', () => {
