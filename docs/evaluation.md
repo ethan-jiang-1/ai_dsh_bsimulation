@@ -29,6 +29,13 @@ lifecycle gap; it is not a clean-machine or network claim.
 Coverage: `pnpm test:coverage` passed its gate; the detailed report stays under
 `runtime/reports/test/lcov.info`.
 
+**Operator E2E attempt (2026-11-11, session `session-571a3bc9…`):** a headless
+Lead reached `simulated`, then entered a Basis rerun to correct B-20 and was
+stopped at `basis`; no FINAL/publish, so this is **not** L4 evidence. It exposed
+one runbook trap: `human/ANSWERS.json` must select the card's exact label (the
+Chinese H0 label is `确认（Recommended）`, not the example's `Confirm`). The
+operator path stays U; T-023 stays human-only.
+
 ## Four inequalities
 
 **mounts ≠ behaves ≠ installs ≠ approved.** Each is observed separately.
