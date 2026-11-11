@@ -567,3 +567,18 @@ test('every static dictionary key resolves and no CJK literal lives outside the 
     assert.doesNotMatch(text, /[\u4e00-\u9fff]/, `${file} has a CJK literal outside the zh dictionary`);
   }
 });
+
+test('locale JSON is display metadata while the client dictionaries hold the UI copy', () => {
+  const b = boot();
+  const dict = b.dictionaries();
+  for (const lang of ['zh', 'en']) {
+    const meta = JSON.parse(fs.readFileSync(at(`packages/bizsim-pack/locale/${lang}.json`), 'utf8'));
+    assert.deepEqual(Object.keys(meta), ['meta'], `${lang}.json is the plugin-card metadata, not the UI dictionary`);
+    assert.ok(meta.meta.title && meta.meta.description, `${lang}.json carries both display fields`);
+    assert.ok(Object.keys(dict[lang]).length >= 200, `${lang} UI dictionary carries the interface copy`);
+  }
+  assert.equal(dict.zh['cases.title'], '案件');
+  assert.equal(dict.en['cases.title'], 'Cases');
+  assert.equal(dict.zh['new.language'], '交付语言');
+  assert.equal(dict.en['new.language'], 'Delivery language');
+});

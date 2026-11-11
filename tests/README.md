@@ -39,6 +39,7 @@ set of files, not a mandate to read every test.
 | case identity, portability, export | `lib/case/`, `cli/export.test.mjs` |
 | trace and session log | `lib/evidence/` |
 | cockpit | `lib/cockpit/`, `contracts/cockpit-*.test.mjs` |
+| bilingual UI / locale regression | `pnpm test:bilingual` (locale metadata vs dictionaries, tab/form copy, presets/reference, pack, init language) |
 | CLI surface and lifecycle | `cli/surface.test.mjs`, `cli/lifecycle.test.mjs`, `cli/runs.test.mjs` |
 | setup, doctor, clean | `cli/setup.test.mjs`, `cli/setup-data.test.mjs`, `installation/setup-doctor-boundaries.test.mjs` |
 | dev gates and audits | `checks/*.test.mjs` |
@@ -49,6 +50,7 @@ Run:
 
 ```sh
 pnpm test            # the suite; works from any cwd (roots resolve from the file)
+pnpm test:bilingual  # fast zh/en regression: dictionaries, tab/form copy, presets, pack (~3s)
 pnpm test:coverage   # same suite with the floor from package.json
 ```
 
