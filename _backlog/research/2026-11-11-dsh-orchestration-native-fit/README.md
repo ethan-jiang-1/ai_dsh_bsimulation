@@ -11,7 +11,7 @@ review_note: 独立复核确认 F1/F2/F4；F3 修正为双 writer CAS；PEV gate
 
 > 问题：DSH 的委派/编排原语各自保证什么；BizSim 把 run 编排放在了哪条通道、哪层合同；哪些是 DSH 的能力缺口、哪些是本仓的设计缺口，先改哪个？
 > 消费者：[仓库 owner（本轮直接请求）](../../../AGENTS.md)
-> 产出的卡：[pev-evidence-contract](../../issues/2026-11-11-pev-evidence-contract.md)、[worker-topology-native](../../issues/2026-11-11-worker-topology-native.md)、[run-goal-contract](../../issues/2026-11-11-run-goal-contract.md)
+> 产出的卡：[pev-evidence-contract](../../issues/2026-11-11-pev-evidence-contract.md)、[worker-topology-native](../../_archive/issues/2026-11-11-worker-topology-native.md)、[run-goal-contract](../../issues/2026-11-11-run-goal-contract.md)
 > 结论：当前 PEV gate 是形状 gate（空 hooks/空诊断/第 4 次 pass 都能过），goal 只能在首个 human turn 创建，固定 subagent 角色组合已用真实 header 证明；按 worker topology → PEV evidence → run goal 三张卡改造。
 > 归档：—
 

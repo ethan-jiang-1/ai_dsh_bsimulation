@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-11
 type: Feature
+review: agent
+reviewed: 2026-11-11
+reviewer: agent
+review_note: worker-topology + trace-child-evidence + distribution-drop-agent-team archived; verify 17 gates and test 1010 pass; composition probe recorded in the research thread
 ---
 
 # Issue: 用固定 subagent 角色替代 team 成员，保留原意图
@@ -110,4 +114,4 @@ run 的可见 surface、H0/H1/H2、PEV、FINAL 不变。
 
 - change: `trace-child-evidence` (archived 2026-11-11)
 - change: `worker-topology` (archived 2026-11-11)
-- change: `distribution-drop-agent-team` (proposed)
+- change: `distribution-drop-agent-team` (archived 2026-11-11)

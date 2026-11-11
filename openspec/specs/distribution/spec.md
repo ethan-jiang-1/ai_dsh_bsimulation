@@ -57,9 +57,9 @@ client, the cockpit/HITL host half, every preset skill, and the run templates.
 
 A keyless smoke SHALL create a temporary `DSH_HOME`, initialize a `web` profile,
 install the tarball with `dsh plugin --profile <p> add file:<tarball>`, and SHALL
-assert that `--dump-config` contains the BizSim preset rows, `agent-team`,
-`tool-agent-team`, and `bizsim-hitl-answerer`. It SHALL NOT write the global
-home or bind a product port.
+assert that `--dump-config` contains the BizSim preset rows and
+`bizsim-hitl-answerer`, and does not contain `agent-team` or `tool-agent-team`.
+It SHALL NOT write the global home or bind a product port.
 
 #### Scenario: Fresh install
 
@@ -70,6 +70,11 @@ home or bind a product port.
 
 - **WHEN** the pack's patch omits `bizsim-hitl-answerer`
 - **THEN** the smoke fails naming the missing row
+
+#### Scenario: A stale team row
+
+- **WHEN** the composed config still contains `agent-team` or `tool-agent-team`
+- **THEN** the smoke fails naming the stale row
 
 #### Scenario: Global home
 
