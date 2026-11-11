@@ -48,6 +48,12 @@ test('docs-links gate catches an inline path that no longer exists', () => {
   assert.equal(checkDocsLinks(root).errors.some((error) => error.includes('docs/b.md')), false);
 });
 
+test('docs-links gate tolerates declared build outputs absent in a clean clone', () => {
+  const root = tempRoot();
+  write(root, 'docs/a.md', 'Build `vendor/dsh/apps/web/dist/index.html` and `vendor/dsh/apps/cli/lib/bin.js` once.\n');
+  assert.deepEqual(checkDocsLinks(root).errors, []);
+});
+
 test('docs-links gate does not rewrite archive history', () => {
   const root = tempRoot();
   write(root, 'openspec/changes/archive/old/tasks.md', '`tests/lib/gone.test.mjs`\n');

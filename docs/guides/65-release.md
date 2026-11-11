@@ -18,12 +18,17 @@ version.
 
 ## Current state
 
+Current status lives in [README#status](../../README.md#status); this section
+records only the release facts that must agree with the tag and tarball.
+
 - The release tree is `0.5.3`; tag `0.5.3` points at the release commit and
   `_dist/` is built from it. `0.5.2`, `0.5.1`, and `0.5.0` are historical tags;
   `0.5.2` predates the v9+ handoff fix, `0.5.1` predates the upgrade-smoke fix,
   and `0.5.0` predates the docs/tag correction; none is the current release.
-  `pnpm release:tag-manifest 0.5.3` refuses a current-version tag that is not
-  HEAD. `0.4.0` is superseded before publication:
+  `pnpm release:tag-manifest 0.5.3 --at-head` refuses a current-version tag
+  that is not HEAD. After the push that rule has done its job; without
+  `--at-head` the same check accepts a released tag that is an ancestor of
+  HEAD, because later commits are normal. `0.4.0` is superseded before publication:
   31 commits landed after that tag, including a new `run-protocol` requirement,
   so publishing it as `0.4.0` would have made the npm version and the git tag
   describe different trees. This is the distribution correction: one pack, one
@@ -118,16 +123,17 @@ mechanic check; it is not a historical compatibility claim.
    version string:
 
    ```sh
-   pnpm release:tag-manifest X.Y.Z
+   pnpm release:tag-manifest X.Y.Z --at-head
    pnpm release:tag-smoke X.Y.Z
    pnpm verify
    ```
 
-   `tag-manifest` catches a tag whose manifest drifts (version, absence of `bin`,
-   `dsh.bundle.patch`, `./client`, license, icon, locale, engines) and refuses a
-   current-version tag that is not HEAD; `tag-smoke` extracts the tag, packs it,
-   installs it, and proves `bsim --help` mounts. The `pnpm verify` `release` gate
-   checks the current-version tag's manifest when that tag exists.
+   `tag-manifest --at-head` catches a tag whose manifest drifts (version,
+   absence of `bin`, `dsh.bundle.patch`, `./client`, license, icon, locale,
+   engines) and refuses a current-version tag that is not HEAD; `tag-smoke`
+   extracts the tag, packs it, installs it, and proves `bsim --help` mounts. The
+   `pnpm verify` `release` gate checks the current-version tag's manifest when
+   that tag exists; it does not require the tag to be HEAD.
 7. Push the branch and the tag.
 8. Create the GitHub Release from the tag. Notes: archive index +
    `README.md#status`.

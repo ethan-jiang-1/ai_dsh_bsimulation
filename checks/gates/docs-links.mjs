@@ -21,6 +21,14 @@ function headingsOf(file) {
   return headings;
 }
 
+// Build outputs are deliberately absent in a fresh clone; the docs name them to
+// explain what `pnpm vendor:build` produces. Resolving them would make every
+// clean-clone `pnpm verify` fail before the build step exists.
+const OPTIONAL_BUILD_OUTPUTS = new Set([
+  'vendor/dsh/apps/cli/lib/bin.js',
+  'vendor/dsh/apps/web/dist/index.html',
+]);
+
 export function checkDocsLinks(root) {
   const errors = [];
   const roots = ['README.md', 'CHARTER.md', 'AGENTS.md', 'CONTEXT-MAP.md', 'docs', 'checks', 'tests', 'probes', '_backlog/README.md', '_backlog/triggers.md', '_backlog/methods', '_backlog/research', '_backlog/issues', '_backlog/bugs', 'openspec', 'packages/bizsim-pack/README.md', 'packages/bizsim-pack/scaffold'];
@@ -63,7 +71,7 @@ export function checkDocsLinks(root) {
     const code = /`((?:tests|checks|docs|probes|packages|dev|_backlog|openspec|snapshots|scripts|src|vendor)\/[A-Za-z0-9_./-]+\.[a-z]{2,5})`/g;
     while ((match = code.exec(text))) {
       const token = match[1];
-      if (token.includes('<') || token.includes('*')) continue;
+      if (token.includes('<') || token.includes('*') || OPTIONAL_BUILD_OUTPUTS.has(token)) continue;
       const candidates = [
         path.join(root, token),
         path.resolve(path.dirname(file), token),

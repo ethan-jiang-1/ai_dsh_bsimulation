@@ -59,9 +59,16 @@ test('a version or surface mismatch is named', () => {
 });
 
 
-test('a current-version tag must point at HEAD; historical tags are exempt', () => {
-  assert.deepEqual(tagHeadProblems({ tag: '0.1.1', currentVersion: '0.1.1', head: 'abc', tagCommit: 'abc' }), []);
-  const stale = tagHeadProblems({ tag: '0.1.1', currentVersion: '0.1.1', head: 'abc', tagCommit: 'def' });
+test('a current-version tag must point at HEAD before push; after release an ancestor passes', () => {
+  assert.deepEqual(tagHeadProblems({ tag: '0.1.1', currentVersion: '0.1.1', head: 'abc', tagCommit: 'abc', atHead: true }), []);
+  const stale = tagHeadProblems({ tag: '0.1.1', currentVersion: '0.1.1', head: 'abc', tagCommit: 'def', atHead: true });
   assert.match(stale.join('\n'), /must point at the release commit/);
+  assert.deepEqual(
+    tagHeadProblems({ tag: '0.1.1', currentVersion: '0.1.1', head: 'abc', tagCommit: 'def', ancestor: true }),
+    [],
+    'post-release HEAD may be ahead of the tag',
+  );
+  const unrelated = tagHeadProblems({ tag: '0.1.1', currentVersion: '0.1.1', head: 'abc', tagCommit: 'def', ancestor: false });
+  assert.match(unrelated.join('\n'), /not an ancestor of HEAD/);
   assert.deepEqual(tagHeadProblems({ tag: '0.1.0', currentVersion: '0.1.1', head: 'abc', tagCommit: 'def' }), []);
 });

@@ -86,6 +86,16 @@ test('every preset bundledSkillDir resolves to a real skill root', () => {
   }
 });
 
+test('the Lead team tools stay on the bundle host row, not a duplicate preset row', () => {
+  const bundle = fs.readFileSync(path.join(root, 'packages/bizsim-pack/cordis.patch.yml'), 'utf8');
+  assert.match(bundle, /id: agent-team/);
+  assert.match(bundle, /id: tool-agent-team/);
+  const lead = preset('lead');
+  assert.match(lead, /id: tool-subagent/, 'panelists and validators use the native subagent tool');
+  assert.match(lead, /spawn_teammate/, 'the Lead prompt names the team tool');
+  assert.doesNotMatch(lead, /id: tool-agent-team/, 'the team tool is a host row; do not mount it twice');
+});
+
 test('every shipped brief carrier covers v9 and later', () => {
   const pack = path.join(root, 'packages/bizsim-pack');
   const walk = (dir) => {
