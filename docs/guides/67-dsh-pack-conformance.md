@@ -20,7 +20,8 @@ Our pack therefore ships:
 - `dsh.bundle.patch` → `cordis.patch.yml` + five `presets/<role>/preset.patch.yml`;
   the bundle inserts only the BizSim HITL row. Full-run roles are fixed
   subagent tools inside the Lead preset; the bundle sets no global default
-  preset/locale and disables no host tool.
+  preset and disables no host tool. It supplies a Chinese locale base
+  (`preference: zh`) that a profile or user preference overrides.
 - Host half → `src/index.js` (HITL answerer, egress guard, cockpit routes);
 - presets → `@deepseek-ai/dsh-agent-preset` rows with complete `plugins` lists;
 - skills → bundled `presets/<role>/skills/` via `bundledSkillDir`;

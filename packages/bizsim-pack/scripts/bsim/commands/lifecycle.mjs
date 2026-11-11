@@ -9,7 +9,7 @@ import { latestDecision, reviewRouteProblem } from '../../../src/lib/decisions.m
 import { freezeTraceSummary } from '../../../src/lib/trace.mjs';
 import { describeManualDrift } from '../../../src/lib/manual.mjs';
 import { publishRun } from '../../../src/lib/publish.mjs';
-import { PHASES, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.mjs';
+import { DEFAULT_LANGUAGE, PHASES, assertLanguage, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.mjs';
 import { phaseGates, runGates } from '../../../src/lib/check.mjs';
 import { packRoot } from '../../../src/lib/paths.mjs';
 import {
@@ -22,9 +22,9 @@ import {
 import { assertWorkspace } from '../workspace.mjs';
 
 export const init = {
-  usage: 'bsim init --workspace <dir> [--slug <s>] --bp <path> --type <quick_review|stress_test|decision_review> [--question <text>]',
+  usage: 'bsim init --workspace <dir> [--slug <s>] --bp <path> --type <quick_review|stress_test|decision_review> [--language <zh|en>] [--question <text>]',
   run({ flags }) {
-    allowFlags(flags, ['workspace', 'slug', 'bp', 'type', 'question']);
+    allowFlags(flags, ['workspace', 'slug', 'bp', 'type', 'language', 'question']);
     if (flags.workspace === undefined || String(flags.workspace).trim() === '') {
       throw new Error('missing --workspace <project dir>');
     }
@@ -38,6 +38,7 @@ export const init = {
     const bpPath = path.resolve(requireText(flags, 'bp'));
     if (!fs.existsSync(bpPath) || !fs.statSync(bpPath).isFile()) throw new Error(`BP not found: ${bpPath}`);
     const runType = assertRunType(requireText(flags, 'type'));
+    const language = assertLanguage(optionalText(flags, 'language', DEFAULT_LANGUAGE));
     const slug = assertCaseSlug(optionalText(flags, 'slug', defaultCaseSlug()));
     const runs = path.join(workspace, 'runs');
     const runDir = path.join(runs, `case-${slug}`);
@@ -48,6 +49,7 @@ export const init = {
       runDir,
       bpPath,
       runType,
+      language,
       question: optionalText(flags, 'question', 'TBD in H0.'),
     });
     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`);

@@ -13,7 +13,7 @@ the Electron application.
 | Question | Answer |
 |---|---|
 | Is this a plugin or a dependency? | A **bundle**: `package.json` declares `dsh.bundle.patch`, so it contributes one configuration layer. Installing it inserts the `bizsim-hitl-answerer` host row plus the `preset-lead`/`analyst`/`critic`/`panelist`/`validator` rows. Full-run roles are fixed subagent tools inside the Lead preset; the pack inserts no Agent Teams rows. |
-| Which profile? | Its own **`bizsim`** profile (the manual's dedicated flow), or any Web profile you already run. A shared profile gets no default preset, locale, or workspace row from this pack. |
+| Which profile? | Its own **`bizsim`** profile (the manual's dedicated flow), or any Web profile you already run. A shared profile gets no default preset or workspace row; the bundle supplies a Chinese locale base that a profile or user preference overrides. |
 | Prerequisites | DSH `>=0.2.1-rc.5 <0.3.0` (declared as `engines.dsh`), Node `^22.19.0 \|\| >=24.0.0`, pnpm available to DSH. |
 | How do I know it works? | `dsh --profile <p> --dump-config` contains the rows above; `bsim doctor --profile <p> --no-port` exits 0; the Start page and right sidebar have **New simulation** / **BizSim Cockpit** / **Cases** / **Run process**, and a run's session shows the BizSim Lead preset. |
 | Where does configuration live? | Defaults that ship with the bundle live in `cordis.patch.yml`; user changes live in the profile's `cordis.patch.yml`; `bsim setup` may create the bare web profile when it is missing, but it never installs the pack or writes a profile row. There is no second settings store. |
@@ -22,8 +22,9 @@ the Electron application.
 
 The only publish unit. It contains:
 
-- `cordis.patch.yml` — bundle rows: the BizSim HITL answerer. It sets no
-  preset/locale default and inserts no `tool-present`;
+- `cordis.patch.yml` — bundle rows: the BizSim HITL answerer plus the Chinese
+  locale base (`preference: zh`; a profile/user setting wins). It sets no
+  preset default and inserts no `tool-present`;
 - `presets/<role>/preset.patch.yml` + `skills/` — Lean roster: `lead`,
   `analyst`, `critic`, `panelist`, `validator`;
 - `scaffold/` — run manual, reference, and run templates (pack assets, not a workspace);
@@ -70,9 +71,10 @@ tools. Do not also install
 conflict and `bsim doctor --profile <p>` names it.
 
 The bundle is a polite profile guest: it does not set the profile default
-preset or locale, and it does not disable host subagent rows. `bsim setup` may
-create the bare web profile when it is missing, then requires the pack to be a
-profile layer; it never installs the pack or writes a preset/locale row.
+preset and does not disable host subagent rows; it supplies a Chinese locale
+base that a profile or user preference overrides. `bsim setup` may create the
+bare web profile when it is missing, then requires the pack to be a profile
+layer; it never installs the pack or writes a preset/locale row.
 
 The pack is source-mode: `exports["."]` points at `src/index.js`. DSH loads it
 directly. A `lib/` build and npm publication remain later decisions; the release

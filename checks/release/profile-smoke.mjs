@@ -169,6 +169,10 @@ process.exit(result.status ?? 1);
   run(process.execPath, [installed, 'doctor', '--home', standaloneHome, '--profile', 'bizsim', '--dsh', wrapper, '--no-port'], {}, root);
   const config = dsh(['--profile', 'bizsim', '--dump-config'], env);
   const rows = assertRows(config, 'standalone profile');
+  // D117: a profile with no locale preference gets the Chinese bundle base.
+  if (!/preference:\s*'?zh'?\b/.test(config)) {
+    throw new Error('standalone profile did not get the Chinese locale base');
+  }
 
   run(process.execPath, [installed, 'init', '--workspace', standaloneWorkspace, '--slug', 'smoke', '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review'], {}, root);
   const caseDir = path.join(standaloneWorkspace, 'runs', 'case-smoke');

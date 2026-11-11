@@ -260,3 +260,44 @@ test('createCase writes under a named workspace and refuses one inside the home'
     }
   }
 });
+
+test('createCase records zh by default, accepts en, and rejects an unknown language', () => withWorkspace(({ workspace, runs }) => {
+  const zh = createCase({ question: 'Q?', slug: 'zh-case', bpText: BP, workspace });
+  assert.equal(JSON.parse(fs.readFileSync(path.join(zh.casePath, 'state.json'), 'utf8')).language, 'zh');
+  const en = createCase({ question: 'Q?', slug: 'en-case', bpText: BP, language: 'en', workspace });
+  assert.equal(JSON.parse(fs.readFileSync(path.join(en.casePath, 'state.json'), 'utf8')).language, 'en');
+  assert.throws(() => createCase({ question: 'Q?', slug: 'fr-case', bpText: BP, language: 'fr', workspace }), /invalid language/);
+  assert.equal(fs.existsSync(path.join(runs, 'case-fr-case')), false, 'a rejected language creates no case');
+}));
+
+test('the new-case route records the submitted English language', async () => withWorkspaceAsync(async ({ workspace }) => {
+  const routes = new Map();
+  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  const handler = routes.get('/bizsim/cases/new');
+  const sink = { status: 0, out: '' };
+  const req = Object.assign(Readable.from([JSON.stringify({ question: 'Q?', slug: 'route-en', bpText: BP, language: 'en', workspace })]), { method: 'POST' });
+  const res = {
+    writeHead: (status) => { sink.status = status; },
+    end: (text) => { sink.out = text ?? ''; },
+  };
+  await handler(req, res);
+  assert.equal(sink.status, 201, sink.out);
+  const payload = JSON.parse(sink.out);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(payload.casePath, 'state.json'), 'utf8')).language, 'en');
+}));
+
+test('the new-case route rejects an unknown language without creating a case', async () => withWorkspaceAsync(async ({ workspace, runs }) => {
+  const routes = new Map();
+  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  const handler = routes.get('/bizsim/cases/new');
+  const sink = { status: 0, out: '' };
+  const req = Object.assign(Readable.from([JSON.stringify({ question: 'Q?', slug: 'route-fr', bpText: BP, language: 'fr', workspace })]), { method: 'POST' });
+  const res = {
+    writeHead: (status) => { sink.status = status; },
+    end: (text) => { sink.out = text ?? ''; },
+  };
+  await handler(req, res);
+  assert.equal(sink.status, 400, sink.out);
+  assert.match(JSON.parse(sink.out).error, /invalid language/);
+  assert.equal(fs.existsSync(path.join(runs, 'case-route-fr')), false);
+}));

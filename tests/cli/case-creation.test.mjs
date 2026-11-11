@@ -96,3 +96,27 @@ test('two concurrent init calls for one slug leave exactly one case', async () =
   assert.equal(state.run_id, 'case-race');
   assert.equal(state.phase, 'intake');
 });
+
+test('init records the delivery language, defaults to zh, and refuses an unknown one', () => {
+  const base = tmp();
+  const ws = path.join(base, 'project');
+  fs.mkdirSync(ws);
+  const bp = bpFile(base);
+
+  const zh = bsim(['init', '--workspace', ws, '--bp', bp, '--type', 'quick_review', '--slug', 'zh-case']);
+  assert.equal(zh.status, 0, zh.stderr);
+  const zhState = JSON.parse(fs.readFileSync(path.join(ws, 'runs', 'case-zh-case', 'state.json'), 'utf8'));
+  assert.equal(zhState.language, 'zh');
+  assert.match(fs.readFileSync(path.join(ws, 'runs', 'case-zh-case', 'CURRENT.md'), 'utf8'), /- language: zh/);
+
+  const en = bsim(['init', '--workspace', ws, '--bp', bp, '--type', 'quick_review', '--slug', 'en-case', '--language', 'en']);
+  assert.equal(en.status, 0, en.stderr);
+  const enState = JSON.parse(fs.readFileSync(path.join(ws, 'runs', 'case-en-case', 'state.json'), 'utf8'));
+  assert.equal(enState.language, 'en');
+  assert.match(fs.readFileSync(path.join(ws, 'runs', 'case-en-case', 'CURRENT.md'), 'utf8'), /- language: en/);
+
+  const bad = bsim(['init', '--workspace', ws, '--bp', bp, '--type', 'quick_review', '--slug', 'fr-case', '--language', 'fr']);
+  assert.notEqual(bad.status, 0);
+  assert.match(bad.stderr, /invalid language/);
+  assert.equal(fs.existsSync(path.join(ws, 'runs', 'case-fr-case')), false, 'a rejected language creates no run');
+});

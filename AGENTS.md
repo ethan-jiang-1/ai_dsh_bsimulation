@@ -91,7 +91,6 @@ pnpm openspec:archive <change> --issue <card> --close --review ...
 pnpm bsim --help             # product CLI: setup/init/list/index/start/adopt/doctor/status/check/...
 pnpm export-dist             # pack -> _dist/ tarball + generated 安装手册.md
 pnpm dev:gui                 # dev Web surface: reuse-first, prints URL; never 3080
-
 ```
 ## Rules
 
@@ -127,13 +126,12 @@ pnpm dev:gui                 # dev Web surface: reuse-first, prints URL; never 3
 - **One vocabulary.** Coined and retired words live in
   [docs/CONTEXT.md](docs/CONTEXT.md); the `terms` gate fails a live carrier that
   reintroduces a retired word. Do not coin a second name for the same object.
+- **Bilingual UI copy.** Every client string ships in `zh` + `en` in the same
+  change; owner [45-cockpit-copy](docs/design/45-cockpit-copy.md), detector `cockpit-client.test.mjs`.
 - **No notes layer.** Decisions: `openspec/changes/<id>/design.md` + one-line
   `docs/decisions.md` entries. Cards graduate via the method; the change and the
   card archive together.
 - **Product gate ≠ dev gate.** `bsim check` is a run gate; `pnpm verify` and `pnpm test` are repository gates.
 - **Local gates are tiered.** Every commit → `pnpm verify:fast`; pre-push and CI → full. Install is `pack-install` in verify; tests do not re-run it.
 - **Report only checks actually run.** Never claim a run or a model behavior
-  from a static check.
-
-## Current status
-Lives in [README](README.md#status). Do not restate it here: a second copy drifts.
+  from a static check. Status: [README](README.md#status).

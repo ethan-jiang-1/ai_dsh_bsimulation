@@ -2,12 +2,20 @@
 # New rows must be under `- insert:`; `- id:` replaces an existing row wholesale.
 #
 # This layer is intentionally polite: it does not choose the profile's default
-# preset or locale, does not disable host tools, and does not insert
-# `tool-present` (the Lead preset carries it). `bsim setup` records a deployment;
-# it never adds rows or chooses a default preset/locale.
+# preset, does not disable host tools, and does not insert `tool-present` (the
+# Lead preset carries it). It does set a Chinese locale base (D117): a profile
+# patch or user Settings preference wins; the pack writes no user file.
+# `bsim setup` records a deployment; it never adds rows or chooses a default
+# preset or locale.
 
 # Full-run roles are fixed subagent tools in the Lead preset, not Agent Teams.
 # This layer carries only the pack's HITL answerer row.
 - insert:
     - id: bizsim-hitl-answerer
       name: 'dsh-bizsim-pack'
+
+# The product starts Chinese; a profile or user preference overrides this base.
+- id: locale
+  name: '@deepseek-ai/dsh-client-locale'
+  config:
+    preference: zh

@@ -106,8 +106,8 @@ not satisfy the final gate.
 ## The case compass
 
 `CURRENT.md` is the derived compass and cover. It carries the question from
-`RUN.md` `## Decision question`, the phase, a plain-language status label, the
-next action, one entry skill or `none`, the next gate, and the FINAL path.
+`RUN.md` `## Decision question`, the phase, the delivery language, a
+plain-language status label, the next action, one entry skill or `none`, the next gate, and the FINAL path.
 `bsim` writes it on init/status/advance/decide/publish; a rewrite from the same
 state and files is byte-identical. Machine-only fields (`revision`,
 `basis_digest`, `session_id`, `updated_at`) stay in `state.json`.
@@ -125,6 +125,7 @@ the table.
 {
   "run_id": "string",
   "run_type": "quick_review | stress_test | decision_review",
+  "language": "zh | en (absent = zh)",
   "run_schema_version": "9 | 10",
   "basis_digest_version": "1 | 2 (absent = 1)",
   "created_with": "dsh-bizsim-pack@0.1.0",
@@ -150,7 +151,7 @@ the table.
 ```sh
 bsim setup --home <dir> [--profile <name>] [--workspace <dir>] [--create] [--port <n>] [--dsh <path>] [--allow-global] [--json]
 bsim doctor [--home <dir>] [--profile <name>] [--workspace <dir>]
-bsim init --workspace <dir> [--slug <s>] --bp <path> --type <type> [--question <text>]
+bsim init --workspace <dir> [--slug <s>] --bp <path> --type <type> [--language <zh|en>] [--question <text>]
 bsim status <runDir>
 bsim digest <runDir>
 bsim calc <runDir>

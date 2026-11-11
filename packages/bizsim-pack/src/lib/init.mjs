@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { appendCheckLog } from './ledger.mjs';
 import { assertCaseRoot, packRoot, templateDir } from './paths.mjs';
-import { RUN_TYPES, newState, sha256, writeCurrent, writeStateAtomic } from './state.mjs';
+import { DEFAULT_LANGUAGE, RUN_TYPES, assertLanguage, newState, sha256, writeCurrent, writeStateAtomic } from './state.mjs';
 
 function isDirEmpty(dir) {
   if (!fs.existsSync(dir)) return true;
@@ -94,7 +94,7 @@ function writeBpSource(runDir, state, source) {
   fs.writeFileSync(path.join(runDir, 'input/BP.source.json'), `${JSON.stringify(note, null, 2)}\n`, 'utf8');
 }
 
-export function initRun({ runDir, bpPath, runType, question = 'TBD in H0.' }) {
+export function initRun({ runDir, bpPath, runType, language = DEFAULT_LANGUAGE, question = 'TBD in H0.' }) {
   const dir = path.resolve(runDir);
   const bp = path.resolve(bpPath);
   // Validate every input before the first write: a usage typo must not leave a
@@ -102,6 +102,7 @@ export function initRun({ runDir, bpPath, runType, question = 'TBD in H0.' }) {
   if (!RUN_TYPES.includes(runType)) {
     throw new Error(`invalid run type: ${runType}; expected ${RUN_TYPES.join('|')}`);
   }
+  const deliveryLanguage = assertLanguage(language);
   if (typeof question !== 'string' || question.trim() === '' || /[\r\n]/.test(question)) {
     throw new Error('question must be a non-empty single line');
   }
@@ -139,6 +140,7 @@ export function initRun({ runDir, bpPath, runType, question = 'TBD in H0.' }) {
     const state = newState({
       runId: path.basename(dir),
       runType,
+      language: deliveryLanguage,
       bpSha256: bpSha,
       createdWith: `dsh-bizsim-pack@${packVersion()}`,
     });

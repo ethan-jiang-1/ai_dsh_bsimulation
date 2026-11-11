@@ -4,11 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import {
+  LANGUAGES,
   PHASES,
   STATUSES,
   TRANSITIONS,
   isTransitionAllowed,
   deriveCurrent,
+  languageOf,
   mutateState,
   newState,
   readState,
@@ -34,6 +36,25 @@ test('new state starts at intake with revision 0', () => {
   assert.equal(state.active_decision, null);
   assert.equal(state.session_id, null);
   assert.equal(state.basis_digest_version, 2);
+});
+
+test('new state records zh by default, accepts en, and rejects another language', () => {
+  const zh = newState({ runId: 'r1', runType: 'quick_review', bpSha256: 'a'.repeat(64) });
+  assert.equal(zh.language, 'zh');
+  const en = newState({ runId: 'r2', runType: 'quick_review', bpSha256: 'a'.repeat(64), language: 'en' });
+  assert.equal(en.language, 'en');
+  assert.throws(() => newState({ runId: 'r3', runType: 'quick_review', bpSha256: 'a'.repeat(64), language: 'fr' }), /invalid language/);
+  assert.deepEqual(LANGUAGES, ['zh', 'en']);
+});
+
+test('validateState rejects an unknown language and reads an absent one as zh', () => {
+  const state = newState({ runId: 'r1', runType: 'quick_review', bpSha256: 'a'.repeat(64) });
+  assert.throws(() => validateState({ ...state, language: 'fr' }), /invalid language/);
+  const { language, ...legacy } = state;
+  assert.ok(language);
+  assert.equal(validateState(legacy), true);
+  assert.equal(languageOf(legacy), 'zh');
+  assert.match(deriveCurrent({ ...state, language: 'en' }), /- language: en/);
 });
 
 test('validateState rejects an unknown phase', () => {

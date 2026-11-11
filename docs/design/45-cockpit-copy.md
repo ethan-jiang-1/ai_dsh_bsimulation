@@ -21,7 +21,10 @@ stay in English. This page is the one owner of that boundary.
 4. **Numbers carry units and periods.** A computed number carries its formula
    and inputs (`break-even ≈ 279 studios ((45,000 + 8,000) / 190.24)`).
 5. **Both dictionaries are complete and have the same keys.** A missing key
-   renders the key itself — that is a bug, not a fallback.
+   renders the key itself — that is a bug, not a fallback. A new string lands in
+   both dictionaries in the same change; the client contract test fails a
+   one-sided key, a `tr` reference with no key, or a CJK literal outside the zh
+   dictionary (the self-described language names are the exception).
 6. **The product name does not translate.** `BizSim` is the same in `zh` and
    `en`; the brand row and the product's own tab label use it. A page label
    that is prose still translates: the cases page is `案件` in `zh`, `Cases` in
@@ -43,6 +46,21 @@ stay in English. This page is the one owner of that boundary.
 11. **The reliability line is three clauses.** Evidence coverage, independent
     review seats, and the latest validation, separated by `·`; no score and no
     weighting, and a missing segment says `未统计` / `未跑` rather than a guess.
+
+## Adding a string
+
+1. Add the key to `10-dictionaries-zh.js` and `11-dictionaries-en.js` in the same
+   edit; both values are real copy, never a key echo.
+2. Read it with `tr(t, 'key')` (or `t('key')`); never write the text directly in
+   a component.
+3. Run `pnpm build:client` and
+   `node --test tests/contracts/cockpit-client.test.mjs`. A one-sided key, a
+   `tr` reference with no key, or a CJK literal outside the zh dictionary fails.
+
+A language name (`中文`/`English`) is self-described and keeps its own spelling
+in both dictionaries; it is the one allowed CJK value in the `en` dictionary.
+The rule is read from this page, the CHARTER invariant, the AGENTS rule line,
+and the client README how-to — four carriers, one owner; do not add a fifth.
 
 ## Boundary table
 
@@ -68,14 +86,16 @@ stay in English. This page is the one owner of that boundary.
 - `tests/contracts/locale-default.test.mjs` pins the bundle default and the
   no-forced-locale rule.
 - `tests/contracts/cockpit-client.test.mjs` captures both dictionaries and
-  asserts key parity plus `FINAL`, `D-ID`/`DEC`, and the Chinese prose examples.
-- A missing translation is a test failure when it breaks key parity; a
-  deliberately English identifier is not.
-- `tests/contracts/executive-language.test.mjs` pins the preset output rule and
-  the five-line brief + three-card reference.
+  asserts key parity, every static `tr`/`t` key, no CJK literal outside the zh
+  dictionary, and `FINAL`, `D-ID`/`DEC`, and the Chinese prose examples.
+- A one-sided key, a `tr` reference with no key, or a CJK literal outside the zh
+  dictionary is a test failure; a fully literal English string is a review rule.
+  A deliberately English identifier is not a failure.
+- `tests/contracts/executive-language.test.mjs` pins the case-language preset
+  rule and both the Chinese and English five-line/card templates.
 
 ## See also
 
 - The cockpit surfaces: [40-cockpit](40-cockpit.md)
-- The locale default: [D42](../decisions.md)
+- The locale default: [D117](../decisions.md) (D42 is its history)
 - The bundle tests: [cockpit-client.test.mjs](../../tests/contracts/cockpit-client.test.mjs)

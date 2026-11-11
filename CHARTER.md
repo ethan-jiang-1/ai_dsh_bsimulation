@@ -108,6 +108,19 @@ the policy owns the admission rule.
 - **Anti-pattern:** a reviewed run still following a manual that says FINAL
   exists only at `closed`.
 
+## 10. Every interface string is bilingual from the first commit
+
+- **Invariant:** every user-facing string in the cockpit client bundle (labels,
+  buttons, empty/error states, tooltips, aria-labels, tab titles, form fields and
+  options, relative time) is a `bizsim` dictionary key present in both `zh` and
+  `en`; no literal copy; a new key ships both locales in the same change.
+- **Owner:** [45-cockpit-copy](docs/design/45-cockpit-copy.md).
+- **Detector:** `tests/contracts/cockpit-client.test.mjs` — key parity, every
+  static `tr`/`t` key resolves, no CJK literal outside the zh dictionary. An
+  English literal is a review rule, not machine-proven.
+- **Anti-pattern:** a new tab/button/error with a literal `Cases`/`案件`, a key
+  added to only one dictionary, or a `tr` reference with no key.
+
 ## See also
 
 - Where each kind of fact lives: [00-index](docs/00-index.md)

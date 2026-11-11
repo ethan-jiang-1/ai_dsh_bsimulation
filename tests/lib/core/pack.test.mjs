@@ -52,13 +52,14 @@ const BRIEF = {
 };
 
 
-function packRun({ schema = 10, brief = true } = {}) {
+function packRun({ schema = 10, brief = true, language = 'zh' } = {}) {
   const runDir = freshRun({ type: 'decision_review' });
   const stateFile = path.join(runDir, 'state.json');
   const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
   state.phase = 'closed';
   state.status = 'accepted_working_view';
   state.run_schema_version = schema;
+  state.language = language;
   fs.writeFileSync(stateFile, JSON.stringify(state, null, 2));
   writeFile(path.join(runDir, 'RUN.md'), '# RUN\n\n## Decision question\n\n是否采纳 T0 + 150 人？\n');
   if (brief) writeFile(path.join(runDir, 'assessment/DECISION.json'), JSON.stringify(BRIEF, null, 2));
@@ -218,4 +219,34 @@ test('a missing RUN.md falls back to the brief question', () => {
   const pack = renderDecisionPack(runDir);
   assert.equal(pack.degraded, false);
   assert.match(pack.markdown, /是否采纳/);
+});
+
+test('the pack renders the English labels and keeps the case facts', () => {
+  const runDir = packRun({ language: 'en' });
+  const pack = renderDecisionPack(runDir);
+  assert.equal(pack.degraded, false);
+  const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+  for (const marker of ['Decision pack', 'Three reasons', 'Top risk', "What we don't know", 'Your decision', 'Appendix', 'Recommendation', 'Conditional go', 'FINAL', state.run_id, state.updated_at, 'As of']) {
+    assert.ok(pack.markdown.includes(marker), `English pack is missing ${marker}`);
+  }
+  assert.doesNotMatch(pack.markdown, /决策包|三条理由|你的决定/);
+});
+
+test('an English legacy and not-ready case use English markers', () => {
+  const legacy = renderDecisionPack(packRun({ schema: 8, language: 'en' }));
+  assert.match(legacy.markdown, /Legacy \(schema < 9\)/);
+  assert.doesNotMatch(legacy.markdown, /旧版/);
+  const notReady = renderDecisionPack(packRun({ brief: false, language: 'en' }));
+  assert.match(notReady.markdown, /Not ready/);
+  assert.match(notReady.markdown, /- Missing: assessment\/DECISION\.json/);
+});
+
+test('an English case without appendices says Not provided', () => {
+  const runDir = packRun({ language: 'en' });
+  fs.rmSync(path.join(runDir, 'scenarios/SCENARIOS.md'), { force: true });
+  fs.rmSync(path.join(runDir, 'panel/verdicts'), { recursive: true, force: true });
+  fs.writeFileSync(path.join(runDir, 'basis/basis.json'), '{', 'utf8');
+  const pack = renderDecisionPack(runDir);
+  assert.match(pack.markdown, /Data: Not provided/);
+  assert.match(pack.markdown, /Source: Not provided/);
 });

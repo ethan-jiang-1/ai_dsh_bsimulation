@@ -261,6 +261,10 @@ window.__ModuleLoader__.load({
       'new.bp': '商业计划（粘贴文本）',
       'new.bpFile': '或选择文件',
       'new.type': '评审类型',
+      'new.language': '交付语言',
+      'new.languageHint': '这份交付物用什么语言；默认跟随界面语言',
+      'language.zh': '中文',
+      'language.en': 'English',
       'new.advanced': '高级：更换评审类型',
       'new.sensitivity': '材料敏感度',
       'new.secretBlocked': '已声明 secret：本工具不受理，请改用受限环境线下处理',
@@ -514,6 +518,10 @@ window.__ModuleLoader__.load({
       'new.bp': 'Business plan (paste text)',
       'new.bpFile': 'or choose a file',
       'new.type': 'Review type',
+      'new.language': 'Delivery language',
+      'new.languageHint': 'Language for this deliverable; defaults to the UI language',
+      'language.zh': '中文',
+      'language.en': 'English',
       'new.advanced': 'Advanced: change review type',
       'new.sensitivity': 'Material sensitivity',
       'new.secretBlocked': 'Declared secret: not accepted here; use a restricted environment offline',
@@ -1637,7 +1645,7 @@ window.__ModuleLoader__.load({
 
     function NewCaseForm(props) {
       var t = props.t;
-      var state = React.useState({ question: '', slug: '', bpText: '', runType: 'decision_review', sensitivity: 'public', advanced: false, busy: false, error: null, created: null, workspace: props.workspace || '' });
+      var state = React.useState({ question: '', slug: '', bpText: '', runType: 'decision_review', language: localeOf(props), sensitivity: 'public', advanced: false, busy: false, error: null, created: null, workspace: props.workspace || '' });
       var form = state[0];
       var setForm = state[1];
       var update = function (patch) {
@@ -1675,7 +1683,7 @@ window.__ModuleLoader__.load({
           return undefined;
         }
         update({ busy: true, error: null });
-        return props.onCreate({ question: form.question, slug: form.slug, bpText: form.bpText, runType: form.runType, workspace: effectiveWorkspace })
+        return props.onCreate({ question: form.question, slug: form.slug, bpText: form.bpText, runType: form.runType, language: form.language, workspace: effectiveWorkspace })
           .then(function (created) { update({ busy: false, created: created }); })
           .catch(function (error) { update({ busy: false, error: error && error.message ? error.message : String(error) }); });
       };
@@ -1765,6 +1773,15 @@ window.__ModuleLoader__.load({
           React.createElement('option', { value: 'stress_test' }, tr(t, 'level.stress')),
           React.createElement('option', { value: 'quick_review' }, tr(t, 'level.quick')))));
       }
+      children.push(React.createElement('label', { className: 'bsim-field', key: 'language' },
+        React.createElement('span', null, tr(t, 'new.language')),
+        React.createElement('select', {
+          value: form.language,
+          onChange: function (event) { update({ language: event.target.value }); },
+        },
+        React.createElement('option', { value: 'zh' }, tr(t, 'language.zh')),
+        React.createElement('option', { value: 'en' }, tr(t, 'language.en'))),
+        React.createElement('span', { className: 'bsim-note' }, tr(t, 'new.languageHint'))));
       if (form.error) {
         children.push(React.createElement('p', { className: 'bsim-state bsim-state--error', key: 'error' }, form.error));
       }

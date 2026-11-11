@@ -14,14 +14,20 @@ function read(file) {
   return fs.readFileSync(file, 'utf8');
 }
 
-test('the five presets carry the Chinese output rule', () => {
+test('the five presets carry the case-language output rule', () => {
   for (const preset of PRESETS) {
     const file = path.join(PRESET_DIR, preset, 'preset.patch.yml');
     const text = read(file);
     assert.match(
       text,
-      /面向用户的文字用简体中文/u,
-      `${preset} preset does not require Chinese user-facing prose`,
+      /案件的交付语言/u,
+      `${preset} preset does not require the case delivery language`,
+    );
+    assert.match(text, /CURRENT\.md/u, `${preset} preset does not name the compass language`);
+    assert.doesNotMatch(
+      text,
+      /面向用户的文字用简体中文；/u,
+      `${preset} preset still hardcodes Chinese for every case`,
     );
     assert.match(
       text,
@@ -31,15 +37,19 @@ test('the five presets carry the Chinese output rule', () => {
   }
 });
 
-test('the communication reference carries the five-line brief and three cards', () => {
+test('the communication reference carries both template sets', () => {
   const text = read(REFERENCE);
   for (const label of ['进度', '结论', '依据', '待定', '可靠性']) {
-    assert.ok(text.includes(label), `communication reference is missing the "${label}" brief line`);
+    assert.ok(text.includes(label), `communication reference is missing the Chinese "${label}" line`);
+  }
+  for (const label of ['Progress', 'Conclusion', 'Basis', 'Open', 'Reliability']) {
+    assert.ok(text.includes(label), `communication reference is missing the English "${label}" line`);
   }
   for (const checkpoint of ['H0', 'H1', 'H2']) {
     assert.ok(text.includes(checkpoint), `communication reference is missing ${checkpoint}`);
   }
   assert.match(text, /ask_user_question/u, 'communication reference does not name the checkpoint tool');
+  assert.match(text, /Confirm \(Recommended\)/u, 'communication reference does not carry the English H0 card');
   assert.match(text, /\(Recommended\)/u, 'communication reference does not keep the recommended marker');
   assert.match(text, /禁用/u, 'communication reference does not carry the banned-word list');
 });

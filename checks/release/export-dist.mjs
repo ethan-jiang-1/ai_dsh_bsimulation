@@ -189,7 +189,8 @@ dsh plugin --profile ${facts.profile} add ${facts.name}@${facts.version}
 \`bsim setup\` **不是启动的前提**。它只给这个 profile 写一条部署记录
 （\`${facts.setupRecord}\`），让后续命令与页面命中同一个项目；缺 profile 时它
 可能补建一个裸 web profile（只有 DSH 的 web 层），但不会安装 pack，也不写
-profile row/patch，不写 Lead/中文默认值。安装并重启后，可选地运行：
+profile row/patch，不写 Lead 默认值或界面语言。界面语言默认中文来自 bundle
+base；用户可在 DSH Settings 改。安装并重启后，可选地运行：
 
 \`\`\`sh
 ${facts.cli} setup --profile ${facts.profile} --workspace ~/projects/acme
@@ -264,7 +265,8 @@ DSH 原生首启的访问门是 token：无 token 401，带 token 303 + 30 天 H
 日常设置先看这里：
 
 - Lead preset 由客户端在创建会话时显式选择（\`agentPreset: 'lead'\`）；不需要你写 profile row。
-- 中文界面、Trajectory 标签等是用户设置，在 DSH Settings 里改，不要写进本 pack。
+- 界面语言默认中文（bundle base）；要英文就在 DSH Settings 里选一次，用户选择优先。
+- Trajectory 标签等是用户设置，在 DSH Settings 里改，不要写进本 pack。
 - 部署记录 \`${facts.setupRecord}\` 只记“部署在哪”，不是设置袋。
 
 机制（需要时再看）：配置层从低到高是 bundle patch → profile patch（Settings UI 写这里）

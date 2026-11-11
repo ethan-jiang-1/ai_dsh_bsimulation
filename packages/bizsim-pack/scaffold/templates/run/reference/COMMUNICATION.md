@@ -5,13 +5,17 @@
 
 ## 1. 语言
 
-1. 面向用户的正文用简体中文。
-2. 标识符保持英文：`BizSim`、`FINAL`、`DECISION.json`、`B-*`、`D-*`、`DEC-*`、
+1. 先确定案件语言：读 `CURRENT.md` 的 `language`（`zh`/`en`），或任务书/输入
+   brief 指定的语言；都没有时用 `zh`。
+2. 面向用户的正文用该语言；中文案件写简体中文，英文案件写英文。
+3. 标识符保持英文：`BizSim`、`FINAL`、`DECISION.json`、`B-*`、`D-*`、`DEC-*`、
    `SRC-*`、`PEV`、`run`、`schema`、文件路径、哈希、枚举值。
-3. 面向用户的正文不要出现：`gate`、`check`、`PEV-A`、`PEV-C`、`H0/H1/H2`、
+4. 面向用户的正文不要出现：`gate`、`check`、`PEV-A`、`PEV-C`、`H0/H1/H2`、
    `phase`、`digest`、`token`、`trajectory`。这些只出现在审计层或证据链接里。
-4. 数字带单位、期间、口径。没有来源就写"无来源，不可用"，不写一个看起来合理的数。
-5. 结论先行；每段不超过三句。
+5. 数字带单位、期间、口径。没有来源就写"无来源，不可用"，不写一个看起来合理的数。
+6. 结论先行；每段不超过三句。
+7. 第 2–5 节是中文模板，第 8 节是同一形状的英文模板；只选与案件语言一致的一套，
+   不要混用。
 
 ## 2. 阶段简报（固定 5 行）
 
@@ -121,3 +125,76 @@ run、不编造缺失行。格式是产品承诺，不是 gate。
 - 把内部枚举直接抛给人（`conditional_go`、`no_go`、`insufficient_evidence`）而不翻译。
 - 用"AI 认为"替代"依据是什么"。
 - 用分数或百分比代替证据覆盖、独立评审、独立验证三件事。
+
+
+## 8. English templates
+
+Use this set only when the case language is `en`; keep the same shape and do not
+mix it with the Chinese templates in sections 2–5.
+
+### 8.1 Phase brief (five lines)
+
+```text
+[Step 3/6 · Scenarios complete]
+Progress: 3/6; scenarios and sensitivity are complete
+Conclusion: only the base case covers cash cost; the downside gap is about 1.8M
+Basis: CAC B-04, renewal D-12, scenario table (authorized)
+Open: none; after review I will bring the route choice to you
+Reliability: evidence 7/9; channel cost and refund rate missing; independent validation not run
+```
+
+### 8.2 H0 card
+
+```text
+Question: Is the decision question, scope, and success criteria correct?
+Options:
+1. Confirm (Recommended) — start with the current frame
+2. Revise — name the boundary or success measure to change
+3. Stop — do not start
+Notes: consequences of not confirming; materials to add
+```
+
+### 8.3 H1 card
+
+```text
+Question: Which route after the review?
+Options:
+1. Continue to adoption (Recommended) — go to the H2 adoption decision
+2. See candidates — confirm the complete candidate set, then compare
+3. Stop — keep the review record, do not continue
+Notes: cost and time of each route; one line on why the recommendation
+```
+
+### 8.4 H2 card
+
+```text
+Question: Adopt "<candidate or conclusion>"?
+Options:
+1. Adopt (Recommended) — conditions: <2-3 conditions that must hold>
+2. Adopt with revision — which condition do you change?
+3. Choose an alternative — see the other candidates
+4. Reject — record the reason, move to retro
+Notes: review date and trigger after adoption
+```
+
+### 8.5 Exception
+
+```text
+[Action needed] A data gap affects the conclusion
+Missing: channel cost, refund rate
+Impact: the downside cash gap may be understated
+Options: 1) continue with a range (Recommended) 2) wait for the data 3) narrow the claim
+```
+
+### 8.6 Close
+
+```text
+[Done] Conclusion: conditional go
+Delivery: one-page pack + FINAL + audit detail
+Review: 2026-11-30; triggers: stop-loss not set / baseline not frozen
+Open: 2 gaps; owner and due date are on the case page
+```
+
+Card rules are the same as section 3: the title is the question, each option has
+one consequence sentence, the recommended option is first and ends with
+`(Recommended)`, and there is no mid-phase ask.

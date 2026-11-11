@@ -2,74 +2,192 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readBrief } from './brief.mjs';
 import { readQuestionSafe } from './navigation.mjs';
-import { readState } from './state.mjs';
+import { languageOf, readState } from './state.mjs';
 
-const RECOMMENDATIONS = {
-  go: '进入',
-  conditional_go: '有条件进入',
-  no_go: '不进入',
-  insufficient_evidence: '证据不足',
+const COPY = {
+  zh: {
+    title: '决策包',
+    caseLabel: '案件',
+    statusLabel: '状态',
+    legacyStatus: '旧版（schema < 9）',
+    legacyNote: '说明：这个案件早于决策简报，只提供 FINAL；不重建结论。',
+    notReady: '未就绪',
+    missingLabel: '缺',
+    notProvided: '未提供',
+    question: '问题',
+    recommendation: '建议',
+    confidence: '置信',
+    owner: '负责人',
+    clock: '截止',
+    reversibility: '可逆性',
+    review: '复查',
+    reasons: '三条理由',
+    topRisk: '最大风险',
+    unknown: '还不知道的',
+    decision: '你的决定',
+    recommended: '推荐',
+    date: '日期',
+    trigger: '触发条件',
+    appendix: '附录',
+    evidence: '证据',
+    scenarios: '情景',
+    panel: '评审',
+    validation: '验证',
+    asOf: '数据截止',
+    digest: '指纹',
+    noAgainst: '无已记录的反方',
+    noGaps: '无已记录缺口',
+    critical: '关键',
+    resolve: '解决',
+    kill: '止损',
+    falsifier: '什么会推翻',
+    data: '数据',
+    rows: '条',
+    usable: '可用',
+    conditional: '有条件',
+    missingCount: '缺',
+    conflicting: '冲突',
+    source: '来源',
+    recommendations: {
+      go: '进入',
+      conditional_go: '有条件进入',
+      no_go: '不进入',
+      insufficient_evidence: '证据不足',
+    },
+    confidences: { low: '低', medium: '中', high: '高' },
+    crux: { verified: '已验证', not_verified: '未验证', rejected: '被推翻' },
+    separator: '：',
+    listSeparator: '；',
+    paren: (value) => `（${value}）`,
+  },
+  en: {
+    title: 'Decision pack',
+    caseLabel: 'Case',
+    statusLabel: 'Status',
+    legacyStatus: 'Legacy (schema < 9)',
+    legacyNote: 'Note: this case predates the decision brief; only FINAL is available and no conclusion is rebuilt.',
+    notReady: 'Not ready',
+    missingLabel: 'Missing',
+    notProvided: 'Not provided',
+    question: 'Question',
+    recommendation: 'Recommendation',
+    confidence: 'Confidence',
+    owner: 'Owner',
+    clock: 'Deadline',
+    reversibility: 'Reversibility',
+    review: 'Review',
+    reasons: 'Three reasons',
+    topRisk: 'Top risk',
+    unknown: "What we don't know",
+    decision: 'Your decision',
+    recommended: 'Recommended',
+    date: 'Date',
+    trigger: 'Trigger',
+    appendix: 'Appendix',
+    evidence: 'Evidence',
+    scenarios: 'Scenarios',
+    panel: 'Panel',
+    validation: 'Validation',
+    asOf: 'As of',
+    digest: 'Digest',
+    noAgainst: 'No recorded case against',
+    noGaps: 'No recorded gaps',
+    critical: 'critical',
+    resolve: 'Resolve',
+    kill: 'Kill',
+    falsifier: 'What would change it',
+    data: 'Data',
+    rows: 'rows',
+    usable: 'usable',
+    conditional: 'conditional',
+    missingCount: 'missing',
+    conflicting: 'conflicting',
+    source: 'Source',
+    recommendations: {
+      go: 'Go',
+      conditional_go: 'Conditional go',
+      no_go: 'No-go',
+      insufficient_evidence: 'Insufficient evidence',
+    },
+    confidences: { low: 'Low', medium: 'Medium', high: 'High' },
+    crux: { verified: 'Verified', not_verified: 'Not verified', rejected: 'Rejected' },
+    separator: ': ',
+    listSeparator: '; ',
+    paren: (value) => ` (${value})`,
+  },
 };
 
-const CONFIDENCES = { low: '低', medium: '中', high: '高' };
-const CRUX_STATUSES = { verified: '已验证', not_verified: '未验证', rejected: '被推翻' };
+/** The copy table for a case language; an unknown value falls back to Chinese. */
+function copyFor(language) {
+  return COPY[language] ?? COPY.zh;
+}
 
-function text(value, fallback = '未提供') {
+function text(value, fallback) {
   return typeof value === 'string' && value.trim() ? value.trim() : fallback;
 }
 
-function evidenceAppendix(runDir) {
+function line(label, value, c) {
+  return `- ${label}${c.separator}${value}`;
+}
+
+function evidenceAppendix(runDir, c) {
   const lines = [];
   const basisFile = path.join(runDir, 'basis/basis.json');
   if (!fs.existsSync(basisFile)) {
-    lines.push('- 数据：未提供');
+    lines.push(line(c.data, c.notProvided, c));
   } else {
     try {
       const items = JSON.parse(fs.readFileSync(basisFile, 'utf8')).items;
       const count = (status) => items.filter((item) => item && item.status === status).length;
-      lines.push(`- 数据：${items.length} 条（可用 ${count('usable')} / 有条件 ${count('conditional')} / 缺 ${count('missing')} / 冲突 ${count('conflicting')}）`);
+      lines.push(`- ${c.data}${c.separator}${items.length} ${c.rows}${c.paren(
+        `${c.usable} ${count('usable')} / ${c.conditional} ${count('conditional')} / ${c.missingCount} ${count('missing')} / ${c.conflicting} ${count('conflicting')}`,
+      )}`);
     } catch {
-      lines.push('- 数据：未提供');
+      lines.push(line(c.data, c.notProvided, c));
     }
   }
   const sourcesFile = path.join(runDir, 'basis/sources.json');
   if (fs.existsSync(sourcesFile)) {
     try {
       const sources = (JSON.parse(fs.readFileSync(sourcesFile, 'utf8')).sources ?? []).map((source) => source.source_id).filter(Boolean);
-      lines.push(`- 来源：${sources.length ? sources.join(', ') : '未提供'}`);
+      lines.push(line(c.source, sources.length ? sources.join(', ') : c.notProvided, c));
     } catch {
-      lines.push('- 来源：未提供');
+      lines.push(line(c.source, c.notProvided, c));
     }
   } else {
-    lines.push('- 来源：未提供');
+    lines.push(line(c.source, c.notProvided, c));
   }
   return lines;
 }
 
-function scenarioAppendix(runDir) {
+function scenarioAppendix(runDir, c) {
   const file = path.join(runDir, 'scenarios/SCENARIOS.md');
-  if (!fs.existsSync(file)) return ['- 未提供'];
-  const rows = fs.readFileSync(file, 'utf8').split('\n').filter((line) => line.trim()).slice(0, 8);
-  return rows.length ? ['- 来源：scenarios/SCENARIOS.md', ...rows.map((line) => `  ${line}`)] : ['- 未提供'];
+  if (!fs.existsSync(file)) return [`- ${c.notProvided}`];
+  const rows = fs.readFileSync(file, 'utf8').split('\n').filter((row) => row.trim()).slice(0, 8);
+  return rows.length
+    ? [line(c.source, 'scenarios/SCENARIOS.md', c), ...rows.map((row) => `  ${row}`)]
+    : [`- ${c.notProvided}`];
 }
 
-function panelAppendix(runDir) {
+function panelAppendix(runDir, c) {
   const dir = path.join(runDir, 'panel/verdicts');
-  if (!fs.existsSync(dir)) return ['- 未提供'];
+  if (!fs.existsSync(dir)) return [`- ${c.notProvided}`];
   const lines = [];
   for (const name of fs.readdirSync(dir).filter((item) => item.endsWith('.json')).sort()) {
     try {
       const verdict = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
-      const confidence = verdict.confidence === null || verdict.confidence === undefined ? '未提供' : `${verdict.confidence}/5`;
-      lines.push(`- ${text(verdict.lens, name.replace(/\.json$/, ''))}：${text(verdict.verdict, '未提供')}（${confidence}）${verdict.dissent_note ? ` — ${verdict.dissent_note}` : ''}`);
+      const confidence = verdict.confidence === null || verdict.confidence === undefined
+        ? c.notProvided
+        : `${verdict.confidence}/5`;
+      lines.push(`- ${text(verdict.lens, name.replace(/\.json$/, ''))}${c.separator}${text(verdict.verdict, c.notProvided)}${c.paren(confidence)}${verdict.dissent_note ? ` — ${verdict.dissent_note}` : ''}`);
     } catch {
-      lines.push(`- ${name}：未提供`);
+      lines.push(`- ${name}${c.separator}${c.notProvided}`);
     }
   }
-  return lines.length ? lines : ['- 未提供'];
+  return lines.length ? lines : [`- ${c.notProvided}`];
 }
 
-function validationAppendix(runDir) {
+function validationAppendix(runDir, c) {
   let best = null;
   for (const lane of ['a', 'c']) {
     const dir = path.join(runDir, 'pev', lane);
@@ -84,39 +202,41 @@ function validationAppendix(runDir) {
       if (!best || rank(candidate) > rank(best) || (rank(candidate) === rank(best) && lane === 'c')) best = candidate;
     }
   }
-  return best ? [`- ${best.iteration}（pev/${best.lane}）：${best.verdict}`] : ['- 未提供'];
+  return best
+    ? [`- ${best.iteration}${c.paren(`pev/${best.lane}`)}${c.separator}${best.verdict}`]
+    : [`- ${c.notProvided}`];
 }
 
-function footer(runDir, state, brief) {
+function footer(runDir, state, brief, c) {
   const final = path.join(runDir, 'deliverables/FINAL.md');
   return [
-    '- FINAL：' + (fs.existsSync(final) ? 'deliverables/FINAL.md' : '未提供'),
-    '- 案件：' + text(state.run_id, path.basename(runDir)),
-    '- 数据截止：' + text(state.updated_at),
-    '- 指纹：' + text(brief?.brief_digest, text(brief?.provenance?.source_basis_digest)),
+    line('FINAL', fs.existsSync(final) ? 'deliverables/FINAL.md' : c.notProvided, c),
+    line(c.caseLabel, text(state.run_id, path.basename(runDir)), c),
+    line(c.asOf, text(state.updated_at, c.notProvided), c),
+    line(c.digest, text(brief?.brief_digest, text(brief?.provenance?.source_basis_digest, c.notProvided)), c),
   ];
 }
 
-function legacyPage(runDir, state) {
+function legacyPage(runDir, state, c) {
   return [
-    '# 决策包',
+    `# ${c.title}`,
     '',
-    `- 案件：${text(state.run_id, path.basename(runDir))}`,
-    '- 状态：旧版（schema < 9）',
-    '- 说明：这个案件早于决策简报，只提供 FINAL；不重建结论。',
-    `- FINAL：${fs.existsSync(path.join(runDir, 'deliverables/FINAL.md')) ? 'deliverables/FINAL.md' : '未提供'}`,
+    line(c.caseLabel, text(state.run_id, path.basename(runDir)), c),
+    line(c.statusLabel, c.legacyStatus, c),
+    `- ${c.legacyNote}`,
+    line('FINAL', fs.existsSync(path.join(runDir, 'deliverables/FINAL.md')) ? 'deliverables/FINAL.md' : c.notProvided, c),
     '',
   ].join('\n');
 }
 
-function notReadyPage(runDir, state) {
+function notReadyPage(runDir, state, c) {
   return [
-    '# 决策包',
+    `# ${c.title}`,
     '',
-    `- 案件：${text(state.run_id, path.basename(runDir))}`,
-    '- 状态：未就绪',
-    '- 缺：assessment/DECISION.json',
-    `- FINAL：${fs.existsSync(path.join(runDir, 'deliverables/FINAL.md')) ? 'deliverables/FINAL.md' : '未提供'}`,
+    line(c.caseLabel, text(state.run_id, path.basename(runDir)), c),
+    line(c.statusLabel, c.notReady, c),
+    line(c.missingLabel, 'assessment/DECISION.json', c),
+    line('FINAL', fs.existsSync(path.join(runDir, 'deliverables/FINAL.md')) ? 'deliverables/FINAL.md' : c.notProvided, c),
     '',
   ].join('\n');
 }
@@ -127,8 +247,9 @@ function notReadyPage(runDir, state) {
  */
 export function renderDecisionPack(runDir) {
   const state = readState(runDir);
+  const c = copyFor(languageOf(state));
   const legacy = (state.run_schema_version ?? 0) < 9;
-  if (legacy) return { markdown: legacyPage(runDir, state), degraded: true, errors: [] };
+  if (legacy) return { markdown: legacyPage(runDir, state, c), degraded: true, errors: [] };
 
   let brief = null;
   let errors = [];
@@ -137,81 +258,81 @@ export function renderDecisionPack(runDir) {
   } catch (error) {
     errors = [`assessment/DECISION.json: ${error.message}`];
   }
-  if (!brief) return { markdown: notReadyPage(runDir, state), degraded: true, errors };
+  if (!brief) return { markdown: notReadyPage(runDir, state, c), degraded: true, errors };
 
   const call = brief.call ?? {};
   const crux = (brief.crux ?? []).slice(0, 3);
   const against = brief.against ?? {};
   const gaps = (brief.gaps ?? []).slice(0, 3);
   const ask = brief.ask ?? {};
-  const question = readQuestionSafe(runDir) ?? text(ask.question);
-  const recommendation = RECOMMENDATIONS[call.recommendation] ?? text(call.recommendation);
-  const confidence = CONFIDENCES[call.confidence] ?? text(call.confidence);
+  const question = readQuestionSafe(runDir) ?? text(ask.question, c.notProvided);
+  const recommendation = c.recommendations[call.recommendation] ?? text(call.recommendation, c.notProvided);
+  const confidence = c.confidences[call.confidence] ?? text(call.confidence, c.notProvided);
   const topRisk = (against.dissent ?? [])[0] ?? (against.red_team ?? [])[0] ?? null;
 
   const lines = [
-    '# 决策包',
+    `# ${c.title}`,
     '',
-    `- 问题：${text(question)}`,
-    `- 建议：${recommendation}`,
-    `- 置信：${confidence}${call.confidence_reason ? ` — ${call.confidence_reason}` : ''}`,
-    `- 负责人：${text(call.owner)}`,
-    `- 截止：${text(call.clock)}`,
-    `- 可逆性：${text(call.reversibility)}`,
-    `- 复查：${text(call.review_date)}`,
+    line(c.question, text(question, c.notProvided), c),
+    line(c.recommendation, recommendation, c),
+    line(c.confidence, `${confidence}${call.confidence_reason ? ` — ${call.confidence_reason}` : ''}`, c),
+    line(c.owner, text(call.owner, c.notProvided), c),
+    line(c.clock, text(call.clock, c.notProvided), c),
+    line(c.reversibility, text(call.reversibility, c.notProvided), c),
+    line(c.review, text(call.review_date, c.notProvided), c),
     '',
-    '## 三条理由',
+    `## ${c.reasons}`,
     '',
     ...(crux.length
-      ? crux.map((item, index) => `${index + 1}. ${text(item.claim)} — ${text(item.why)}${item.status ? `（${CRUX_STATUSES[item.status] ?? item.status}；什么会推翻：${text(item.falsifier)}）` : ''}`)
-      : ['- 未提供']),
+      ? crux.map((item, index) => `${index + 1}. ${text(item.claim, c.notProvided)} — ${text(item.why, c.notProvided)}${item.status ? `${c.paren(`${c.crux[item.status] ?? item.status}${c.listSeparator}${c.falsifier}${c.separator}${text(item.falsifier, c.notProvided)}`)}` : ''}`)
+      : [`- ${c.notProvided}`]),
     '',
-    '## 最大风险',
+    `## ${c.topRisk}`,
     '',
     topRisk
-      ? `- ${topRisk.claim ? `${text(topRisk.lens)}：${text(topRisk.claim)}` : text(topRisk.failure_mode)}${topRisk.what_would_resolve ? ` — 解决：${topRisk.what_would_resolve}` : ''}${topRisk.kill_criterion ? ` — 止损：${topRisk.kill_criterion}` : ''}`
-      : '- 无已记录的反方',
+      ? `- ${topRisk.claim ? `${text(topRisk.lens, c.notProvided)}${c.separator}${text(topRisk.claim, c.notProvided)}` : text(topRisk.failure_mode, c.notProvided)}${topRisk.what_would_resolve ? ` — ${c.resolve}${c.separator}${topRisk.what_would_resolve}` : ''}${topRisk.kill_criterion ? ` — ${c.kill}${c.separator}${topRisk.kill_criterion}` : ''}`
+      : `- ${c.noAgainst}`,
     '',
-    '## 还不知道的',
+    `## ${c.unknown}`,
     '',
     ...(gaps.length
-      ? gaps.map((item) => `- ${text(item.gap)} — 负责人：${text(item.owner)} / 期限：${text(item.due)}${item.critical ? '（关键）' : ''}`)
-      : ['- 无已记录缺口']),
+      ? gaps.map((item) => `- ${text(item.gap, c.notProvided)} — ${c.owner}${c.separator}${text(item.owner, c.notProvided)} / ${c.clock}${c.separator}${text(item.due, c.notProvided)}${item.critical ? `${c.paren(c.critical)}` : ''}`)
+      : [`- ${c.noGaps}`]),
     '',
-    '## 你的决定',
+    `## ${c.decision}`,
     '',
-    `问题：${text(ask.question, text(question))}`,
+    `${c.question}${c.separator}${text(ask.question, text(question, c.notProvided))}`,
     '',
-    ...(ask.options ?? []).map((option, index) => `${index + 1}. ${text(option.label)}${option.consequence ? ` — ${option.consequence}` : ''}`),
+    ...(ask.options ?? []).map((option, index) => `${index + 1}. ${text(option.label, c.notProvided)}${option.consequence ? ` — ${option.consequence}` : ''}`),
     '',
-    `推荐：${text(ask.recommended, '未提供')}`,
+    line(c.recommended, text(ask.recommended, c.notProvided), c),
     '',
-    '## 复查',
+    `## ${c.review}`,
     '',
-    `- 日期：${text(call.review_date)}`,
-    `- 触发条件：${text(call.trigger)}`,
+    line(c.date, text(call.review_date, c.notProvided), c),
+    line(c.trigger, text(call.trigger, c.notProvided), c),
     '',
-    '## 附录',
+    `## ${c.appendix}`,
     '',
-    '### 证据',
+    `### ${c.evidence}`,
     '',
-    ...evidenceAppendix(runDir),
+    ...evidenceAppendix(runDir, c),
     '',
-    '### 情景',
+    `### ${c.scenarios}`,
     '',
-    ...scenarioAppendix(runDir),
+    ...scenarioAppendix(runDir, c),
     '',
-    '### 评审',
+    `### ${c.panel}`,
     '',
-    ...panelAppendix(runDir),
+    ...panelAppendix(runDir, c),
     '',
-    '### 验证',
+    `### ${c.validation}`,
     '',
-    ...validationAppendix(runDir),
+    ...validationAppendix(runDir, c),
     '',
     '---',
     '',
-    ...footer(runDir, state, brief),
+    ...footer(runDir, state, brief, c),
     '',
   ];
   return { markdown: lines.join('\n'), degraded: false, errors };

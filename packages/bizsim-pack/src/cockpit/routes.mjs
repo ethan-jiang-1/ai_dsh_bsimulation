@@ -181,6 +181,7 @@ async function newCaseRoute(req, res) {
       slug: payload.slug,
       bpText: payload.bpText,
       runType: payload.runType,
+      language: payload.language,
       workspace: payload.workspace,
     });
     // The case exists; session linking happens asynchronously through the

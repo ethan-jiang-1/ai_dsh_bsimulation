@@ -145,13 +145,15 @@ edit. Live evidence:
 
 ## Language
 
-The pack bundle sets **no** locale default: `cordis.patch.yml` is deliberately
-polite about it, and a contract test fails if it ever forces one. The product
-copy is Chinese because the dictionaries ship a zh first entry and the client
-renders `zh` when the user has expressed no preference; a profile or user locale
-setting is applied after the bundle and wins.
-English remains selectable in Settings → General. Copy is Chinese prose with
-English identifiers; the boundary is owned by [45-cockpit-copy](45-cockpit-copy.md).
+The pack bundle sets a **Chinese locale base** through DSH's public `locale`
+entry (`preference: zh`); a profile patch or a user Settings preference is
+applied after the bundle and wins, and the pack never writes a profile/settings
+row or calls `setLocale` (D117). A fresh profile therefore opens `zh`; a user
+who prefers English selects it once in Settings → General, and the preference
+persists. A shared profile with no preference also opens Chinese; that effect is
+documented in the install manual.
+Copy is Chinese prose with English identifiers; the boundary is owned by
+[45-cockpit-copy](45-cockpit-copy.md).
 Live evidence:
 [bilingual check](../../_backlog/_archive/research/2026-10-23-bilingual-locale/observation.md).
 

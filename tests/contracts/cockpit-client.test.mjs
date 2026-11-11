@@ -419,10 +419,12 @@ test('the new-case form states the task before asking for input', () => {
   const t = (key) => dict[key] ?? key;
   const registration = b.registration('sidebar.right.pane.tab', 'bizsim-new');
   assert.ok(registration, 'the new-case tab is registered');
-  const text = textOf(expand(registration.component({ t, locale: 'zh', onCreate: () => Promise.resolve({}) })));
+  const tree = expand(registration.component({ t, locale: 'zh', onCreate: () => Promise.resolve({}) }));
+  const text = textOf(tree);
   for (const needle of ['评审一个已有业务方案里的具体决策', '需要：一个决策问题', '交付：决策简报', '拍板：你', '不做预测']) {
     assert.ok(text.includes(needle), `the first screen must state: ${needle}`);
   }
+  assert.ok(findNode(tree, (node) => node.type === 'select' && node.props && node.props.value === 'zh'), 'the first screen carries the case-language choice');
   const en = b.dictionaries().en;
   assert.deepEqual(Object.keys(dict).sort(), Object.keys(en).sort(), 'both locales carry the same keys');
 });
@@ -516,4 +518,52 @@ test('unloading the client releases every tab, slot, and locale registration', (
   }
   b.disposeAll();
   assert.equal(b.cleaned.length, registrationEffects.length, 'each registration must own one cleanup');
+});
+
+
+test('the new-case form offers the delivery language and sends it', () => {
+  const b = boot('zh');
+  const dict = b.dictionaries().zh;
+  const t = (key) => dict[key] ?? key;
+  const registration = b.registration('sidebar.right.pane.tab', 'bizsim-new');
+  const tree = expand(registration.component({ t, locale: 'zh', onCreate: () => Promise.resolve({}) }));
+  const select = findNode(tree, (node) => node.type === 'select' && node.props && node.props.value === 'zh');
+  assert.ok(select, 'the new-case form has a language select defaulting to zh');
+  const labels = textOf(select);
+  assert.ok(labels.includes('中文') && labels.includes('English'), 'the select offers both languages');
+  assert.ok(textOf(tree).includes('交付语言'), 'the field is labelled from the dictionary');
+  assert.match(b.source, /language: localeOf\(props\)/);
+  assert.match(b.source, /language: form\.language/);
+});
+
+test('every static dictionary key resolves and no CJK literal lives outside the zh dictionary', () => {
+  const b = boot();
+  const dict = b.dictionaries();
+  const parts = at('packages/bizsim-pack/src/client/parts');
+  const files = fs.readdirSync(parts).filter((file) => file.endsWith('.js'));
+  const keys = new Set();
+  const dynamicPrefixes = new Set();
+  for (const file of files) {
+    const text = fs.readFileSync(path.join(parts, file), 'utf8');
+    for (const match of text.matchAll(/\b(?:tr|trParams)\(\s*t\s*,\s*'([^']+)'(?!\s*\+)/g)) keys.add(match[1]);
+    for (const match of text.matchAll(/\bt\(\s*'([^']+)'(?!\s*\+)/g)) keys.add(match[1]);
+    for (const match of text.matchAll(/\b(?:tr|trParams)\(\s*t\s*,\s*'([^']+)'\s*\+/g)) dynamicPrefixes.add(match[1]);
+  }
+  assert.ok(keys.size > 40, `the static key scan found too few keys (${keys.size})`);
+  for (const key of keys) {
+    assert.ok(Object.prototype.hasOwnProperty.call(dict.zh, key), `zh dictionary is missing ${key}`);
+    assert.ok(Object.prototype.hasOwnProperty.call(dict.en, key), `en dictionary is missing ${key}`);
+  }
+  for (const prefix of dynamicPrefixes) {
+    assert.ok(Object.keys(dict.zh).some((key) => key.startsWith(prefix)), `zh has no key for dynamic prefix ${prefix}`);
+    assert.ok(Object.keys(dict.en).some((key) => key.startsWith(prefix)), `en has no key for dynamic prefix ${prefix}`);
+  }
+  for (const file of files) {
+    if (file === '10-dictionaries-zh.js') continue;
+    let text = fs.readFileSync(path.join(parts, file), 'utf8');
+    // A language name is self-described; the English dictionary carries "中文"
+    // for the selector. Nothing else outside the zh dictionary may be CJK.
+    if (file === '11-dictionaries-en.js') text = text.replace("'language.zh': '中文',", '');
+    assert.doesNotMatch(text, /[\u4e00-\u9fff]/, `${file} has a CJK literal outside the zh dictionary`);
+  }
 });

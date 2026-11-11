@@ -40,8 +40,8 @@ Flow:
 For headless runs, H0 can be answered from `human/ANSWERS.json` (H0-only; copy
 `human/ANSWERS.example.json`, set `operatorSupplied: true`). The `selected`
 label must match the option the card actually shows; the example's `Confirm` is
-a placeholder, and the Chinese H0 card uses `确认（Recommended）`. H1/H2 remain
-human and are not answered by the file. Record an operator-supplied checkpoint
+a placeholder; the Chinese H0 card uses `确认（Recommended）`, an English case uses
+`Confirm (Recommended)`. H1/H2 remain human and are not answered by the file. Record an operator-supplied checkpoint
 with `bsim decide --owner operator` so the ledger does not read as a human
 review. Do not claim a product run until a real Web session has produced
 `FINAL.md`, called `present`, and passed `bsim publish`; do not treat an

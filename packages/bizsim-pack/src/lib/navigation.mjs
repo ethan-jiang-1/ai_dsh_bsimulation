@@ -201,6 +201,7 @@ export function deriveCompass(runDir, state = null) {
   const gate = current.phase === 'reviewed' ? reviewedGate(current, facts) : nextGate(current);
   const final = path.join(runDir, 'deliverables/FINAL.md');
   const finalState = fs.existsSync(final) ? 'exists' : 'not yet';
+  const language = ['zh', 'en'].includes(current.language) ? current.language : 'zh';
   const gateText = gate.target
     ? `${gate.target}: ${gate.gates.length ? gate.gates.map((name) => `\`${name}\``).join(' + ') : 'none'}`
     : 'none (decision step; see `reference/PHASES.md`)';
@@ -218,6 +219,7 @@ export function deriveCompass(runDir, state = null) {
     `- phase: ${current.phase}`,
     `- status: ${statusLabel(current.status)} (${current.status})`,
     `- run_type: ${current.run_type}`,
+    `- language: ${language}`,
     `- iteration: ${current.iteration}`,
     `- schema: ${current.run_schema_version ?? 'legacy'}`,
     `- active_decision: ${current.active_decision ?? 'none'}`,

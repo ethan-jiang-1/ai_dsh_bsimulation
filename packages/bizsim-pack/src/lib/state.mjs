@@ -28,6 +28,22 @@ export const TRANSITIONS = {
 
 export const RUN_TYPES = ['quick_review', 'stress_test', 'decision_review'];
 
+export const LANGUAGES = ['zh', 'en'];
+export const DEFAULT_LANGUAGE = 'zh';
+
+/** Reject a delivery language outside the two supported values. */
+export function assertLanguage(value) {
+  if (!LANGUAGES.includes(value)) {
+    throw new Error(`invalid language: ${value}; expected ${LANGUAGES.join('|')}`);
+  }
+  return value;
+}
+
+/** A case without a recorded language is Chinese; legacy runs stay readable. */
+export function languageOf(state) {
+  return LANGUAGES.includes(state?.language) ? state.language : DEFAULT_LANGUAGE;
+}
+
 /** Current run-contract version; bumped when a new required artifact/gate lands. */
 export const RUN_SCHEMA_VERSION = 10;
 
@@ -59,13 +75,15 @@ export function isTransitionAllowed(from, to) {
   return Boolean(TRANSITIONS[from]?.includes(to));
 }
 
-export function newState({ runId, runType, bpSha256, createdWith = 'unknown', agentPack = packIdentity(), now = nowIso() }) {
+export function newState({ runId, runType, bpSha256, language = DEFAULT_LANGUAGE, createdWith = 'unknown', agentPack = packIdentity(), now = nowIso() }) {
   if (!RUN_TYPES.includes(runType)) {
     throw new Error(`invalid run type: ${runType}`);
   }
+  const deliveryLanguage = assertLanguage(language);
   return {
     run_id: runId,
     run_type: runType,
+    language: deliveryLanguage,
     run_schema_version: RUN_SCHEMA_VERSION,
     basis_digest_version: 2,
     created_with: createdWith,
@@ -100,6 +118,12 @@ export function readState(runDir) {
   return state;
 }
 
+function validateLanguage(state) {
+  if ('language' in state && !LANGUAGES.includes(state.language)) {
+    throw new Error(`invalid language: ${state.language}; expected ${LANGUAGES.join('|')}`);
+  }
+}
+
 export function validateState(state) {
   const required = [
     'run_id',
@@ -122,6 +146,7 @@ export function validateState(state) {
   if (!PHASES.includes(state.phase)) throw new Error(`invalid phase: ${state.phase}`);
   if (!RUN_TYPES.includes(state.run_type)) throw new Error(`invalid run_type: ${state.run_type}`);
   if (!STATUSES.includes(state.status)) throw new Error(`invalid status: ${state.status}`);
+  validateLanguage(state);
   // A run without run_schema_version predates the record contract and is
   // evaluated as legacy. When the field exists, both it and created_with must
   // be honest; a half-written version pair is a malformed state.
@@ -290,6 +315,7 @@ export function deriveCurrent(state) {
     '',
     `- run: ${state.run_id}`,
     `- run_type: ${state.run_type}`,
+    `- language: ${languageOf(state)}`,
     `- run_schema_version: ${state.run_schema_version ?? 'legacy'}`,
     `- agent_pack: ${state.agent_pack ? `${state.agent_pack.name}@${state.agent_pack.version} (${state.agent_pack.digest.slice(0, 12)}${state.agent_pack.behaviorDigest ? `, behavior ${state.agent_pack.behaviorDigest.slice(0, 12)}` : ''})` : 'unpinned'}`,
     ...(state.pack_accept ? [`- pack_accept: ${state.pack_accept.version ?? 'unknown'} (${String(state.pack_accept.digest).slice(0, 12)})`] : []),

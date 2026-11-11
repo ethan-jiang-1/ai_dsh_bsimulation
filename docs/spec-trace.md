@@ -19,7 +19,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | cockpit | The cockpit tab is discoverable and names the next HITL | `tests/contracts/cockpit-client.test.mjs` :: the cockpit tab is discoverable and carries the next HITL ask |
 | cockpit | The client registers one Decision view | `tests/contracts/cockpit-client.test.mjs` :: the client registers one Decision view and its session-local injection |
 | cockpit | The client identifies the pack in the sidebar | `tests/contracts/cockpit-client.test.mjs` :: the client identifies the pack in the sidebar without owning the document title |
-| cockpit | Chinese copy keeps identifiers in English | `tests/contracts/cockpit-client.test.mjs` :: Chinese copy translates prose and keeps identifiers in English |
+| cockpit | Every cockpit string is bilingual and key-complete | `tests/contracts/cockpit-client.test.mjs` :: every static dictionary key resolves and no CJK literal lives outside the zh dictionary |
 | cockpit | The cockpit has a cases home | `tests/lib/cockpit/cockpit-cases.test.mjs` :: the cases route returns project metadata and writes nothing |
 | cockpit | The client offers one new-simulation entry | `tests/contracts/cockpit-first-screen.test.mjs` :: the new-run form carries the project workspace and never the run path |
 | cockpit | A newly created case opens its own empty state | `tests/lib/host/host-session-link.test.mjs` :: a session created on the project workspace links through the bsim writer |
@@ -72,7 +72,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | host-boundary | DSH source is a pinned submodule | `tests/checks/framework.test.mjs` :: vendor/dsh is a pinned submodule, not tracked source |
 | host-boundary | The host half reads the effective session directory from the public service | `tests/lib/host/host-directory.test.mjs` :: the public working-directory service wins over the session header |
 | host-boundary | The host half records a portable present receipt | `tests/lib/host/host-receipt.test.mjs` :: a presented file in a case gets one relative receipt |
-| host-boundary | A dedicated bsim setup defaults the GUI to Chinese | `tests/contracts/locale-default.test.mjs` :: the bundle leaves locale choice to the profile |
+| host-boundary | The bundle defaults the GUI to Chinese | `tests/contracts/locale-default.test.mjs` :: the bundle sets a Chinese locale base that a profile or user preference overrides |
 | legacy-runs | Legacy runs keep their contract | `tests/cli/frame-decision.test.mjs` :: a legacy run without H0 confirm stays pending and cannot advance |
 | legacy-runs | The v8 structure gate follows the current phase | `tests/lib/state/on-demand.test.mjs` :: the current structure gate follows the current phase and run type |
 | legacy-runs | A v8 case starts without later-phase artifacts | `tests/lib/state/on-demand.test.mjs` :: a v8 init has no later-phase real artifacts |
@@ -160,7 +160,8 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-protocol | Export writes a verifiable case package | `tests/cli/export.test.mjs` :: export writes a manifest-first tar with hashes and no session log |
 | run-protocol | Import verifies a package and creates a new case | `tests/cli/export.test.mjs` :: import round-trips a case and leaves the source unchanged |
 | run-protocol | Archive, restore, and purge are explicit lifecycle commands | `tests/cli/archive.test.mjs` :: archive requires --yes, moves under .archive, and list hides it |
-| run-protocol | User-facing run output is Chinese with English identifiers | `tests/contracts/executive-language.test.mjs` :: the five presets carry the Chinese output rule |
+| run-protocol | User-facing run output follows the case language | `tests/contracts/executive-language.test.mjs` :: the five presets carry the case-language output rule |
+| run-protocol | A case records its delivery language | `tests/cli/case-creation.test.mjs` :: init records the delivery language, defaults to zh, and refuses an unknown one |
 | run-protocol | Each completed phase ends with a five-line executive brief | human: 2026-10-28 单 turn 证明 5 行格式；完整 H0–H2 走查移交 issue 后置人工验收 |
 | run-protocol | Each human checkpoint is one decision card | human: 完整 H0–H2 的三张卡走查尚未执行，移交 issue 后置人工验收 |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/gates/scenario.test.mjs` :: scenario matrix needs a base, or a base-only reason |

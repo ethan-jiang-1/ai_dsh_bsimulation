@@ -42,7 +42,7 @@
 
     function NewCaseForm(props) {
       var t = props.t;
-      var state = React.useState({ question: '', slug: '', bpText: '', runType: 'decision_review', sensitivity: 'public', advanced: false, busy: false, error: null, created: null, workspace: props.workspace || '' });
+      var state = React.useState({ question: '', slug: '', bpText: '', runType: 'decision_review', language: localeOf(props), sensitivity: 'public', advanced: false, busy: false, error: null, created: null, workspace: props.workspace || '' });
       var form = state[0];
       var setForm = state[1];
       var update = function (patch) {
@@ -80,7 +80,7 @@
           return undefined;
         }
         update({ busy: true, error: null });
-        return props.onCreate({ question: form.question, slug: form.slug, bpText: form.bpText, runType: form.runType, workspace: effectiveWorkspace })
+        return props.onCreate({ question: form.question, slug: form.slug, bpText: form.bpText, runType: form.runType, language: form.language, workspace: effectiveWorkspace })
           .then(function (created) { update({ busy: false, created: created }); })
           .catch(function (error) { update({ busy: false, error: error && error.message ? error.message : String(error) }); });
       };
@@ -170,6 +170,15 @@
           React.createElement('option', { value: 'stress_test' }, tr(t, 'level.stress')),
           React.createElement('option', { value: 'quick_review' }, tr(t, 'level.quick')))));
       }
+      children.push(React.createElement('label', { className: 'bsim-field', key: 'language' },
+        React.createElement('span', null, tr(t, 'new.language')),
+        React.createElement('select', {
+          value: form.language,
+          onChange: function (event) { update({ language: event.target.value }); },
+        },
+        React.createElement('option', { value: 'zh' }, tr(t, 'language.zh')),
+        React.createElement('option', { value: 'en' }, tr(t, 'language.en'))),
+        React.createElement('span', { className: 'bsim-note' }, tr(t, 'new.languageHint'))));
       if (form.error) {
         children.push(React.createElement('p', { className: 'bsim-state bsim-state--error', key: 'error' }, form.error));
       }

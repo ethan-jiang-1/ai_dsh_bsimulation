@@ -8,13 +8,14 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const PATCH = path.join(ROOT, 'packages/bizsim-pack/cordis.patch.yml');
 const CLIENT = path.join(ROOT, 'packages/bizsim-pack/src/client/client.js');
 
-test('the bundle leaves locale choice to the profile', () => {
+test('the bundle sets a Chinese locale base that a profile or user preference overrides', () => {
   const patch = fs.readFileSync(PATCH, 'utf8');
-  assert.doesNotMatch(
+  assert.match(
     patch,
     /^- id: locale\n  name: '@deepseek-ai\/dsh-client-locale'\n  config:\n    preference: zh$/m,
-    'the shared bundle must not force a locale; dedicated setup adds it per profile',
+    'the bundle must set the Chinese base (D117); a profile or user preference wins',
   );
+  assert.doesNotMatch(patch, /\bsetLocale\b/, 'the base is a default, not a forced locale');
 });
 
 test('the client registers both dictionaries and never forces a locale', () => {

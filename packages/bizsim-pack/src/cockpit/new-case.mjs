@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { initRun } from '../lib/init.mjs';
+import { assertLanguage } from '../lib/state.mjs';
 import { assertWorkspace } from '../lib/workspace.mjs';
 import { packRoot } from '../lib/paths.mjs';
 import {
@@ -34,10 +35,10 @@ function markerOwnerAlive(markerPath) {
  * Create one case from manager input and initialize it through `initRun`.
  * Host-only: the client never writes the case. On any failure the partially
  * created directory and the temporary BP are removed.
- * @param {{ question?: string, slug?: string, bpText?: string, runType?: string, workspace?: string | null }} [options]
+ * @param {{ question?: string, slug?: string, bpText?: string, runType?: string, language?: string, workspace?: string | null }} [options]
  * @param {{ initRun?: Function }} [deps]
  */
-export function createCase({ question, slug, bpText, runType = 'decision_review', workspace = null } = {}, deps = {}) {
+export function createCase({ question, slug, bpText, runType = 'decision_review', language = 'zh', workspace = null } = {}, deps = {}) {
   const initRunFn = deps.initRun ?? initRun;
   if (typeof question !== 'string' || question.trim() === '') {
     throw new Error('missing decision question');
@@ -49,6 +50,7 @@ export function createCase({ question, slug, bpText, runType = 'decision_review'
     throw new Error(`BP is larger than ${MAX_BP_BYTES} bytes`);
   }
   assertRunType(runType);
+  const deliveryLanguage = assertLanguage(language);
   const finalSlug = (slug === undefined || slug === null || String(slug).trim() === '') ? defaultCaseSlug() : String(slug).trim();
   assertCaseSlug(finalSlug);
   if (typeof workspace !== 'string' || workspace.trim() === '') {
@@ -95,7 +97,7 @@ export function createCase({ question, slug, bpText, runType = 'decision_review'
   fs.writeFileSync(bpPath, bpText, { encoding: 'utf8', mode: 0o600 });
   let created = false;
   try {
-    initRunFn({ runDir, bpPath, runType, question });
+    initRunFn({ runDir, bpPath, runType, language: deliveryLanguage, question });
     created = true;
   } finally {
     fs.rmSync(staging, { recursive: true, force: true });

@@ -245,6 +245,7 @@ try {
     return true;
   })()`);
   await sleep(800);
+  report.lang = await evaluate('document.documentElement.lang');
 
   const readChip = `(() => {
     const titled = document.querySelector('[aria-label="Choose workspace"]');

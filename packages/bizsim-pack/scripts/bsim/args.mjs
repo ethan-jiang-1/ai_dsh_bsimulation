@@ -56,6 +56,7 @@ export function statusOf(state) {
   return {
     run_id: state.run_id,
     run_type: state.run_type,
+    language: state.language ?? 'zh',
     phase: state.phase,
     status: state.status,
     run_schema_version: state.run_schema_version ?? null,

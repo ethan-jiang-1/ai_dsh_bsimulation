@@ -33,7 +33,7 @@ disagree, the spec wins and this page is a bug.
 
 | Fact | Owner | Authority | Source | Mechanism/path | Scope/key | Readers | Writers | Rebuildability | Retention/deletion |
 |---|---|---|---|---|---|---|---|---|---|
-| phase, status, iteration, digests | `bsim` | `state.json` | `bsim` commands and the new-case route | `<run>/state.json` | run dir / `run_id` | user, agent (read) | `bsim` only | no; it is the authority | delete the run directory |
+| phase, status, language, iteration, digests | `bsim` | `state.json` | `bsim` commands and the new-case route | `<run>/state.json` | run dir / `run_id` | user, agent (read) | `bsim` only | no; it is the authority | delete the run directory |
 | identity (write-once) | `bsim` | `RUN_RECORD.md` | `bsim init` | `<run>/RUN_RECORD.md` | run dir | user, gate | `bsim` | no | with the run |
 | human decisions and feedback | human + `bsim` append | the append-only files | H0/H1/H2 answers | `<run>/decisions/`, `<run>/human/` | run dir | user, agent | human, `bsim` | no; append-only | with the run |
 | gate audit and journal | `bsim` / agents | the files | `bsim check`, agent notes | `<run>/logs/`, `<run>/journal.md` | run dir | user, agent | `bsim`, agents | no; user-controlled | with the run |

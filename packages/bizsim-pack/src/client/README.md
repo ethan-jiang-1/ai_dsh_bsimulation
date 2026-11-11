@@ -13,6 +13,15 @@ the `conversation.view` that renders the case document in the reading column. Ev
 title comes from the `bizsim` dictionary (`tab.title`, `tab.guide`, `cases.title`); no
 tab label is a literal.
 
+## Adding a string
+
+Every user-facing string is a `bizsim` dictionary key. Add it to
+`10-dictionaries-zh.js` and `11-dictionaries-en.js` in the same change, read it
+with `tr(t, key)`, and never render a literal label. Run `pnpm build:client` and
+`node --test tests/contracts/cockpit-client.test.mjs`: the test checks key parity,
+every static `tr`/`t` key, and CJK literals outside the zh dictionary. A missing
+key renders the key itself — that is a bug, not a fallback.
+
 The bundle is a `window.__ModuleLoader__.load` wrapper (the format DSH client
 modules expect), uses `react.createElement` only, and is generated from
 `parts/*.js`. Read one part; every part but the factory wrapper (`00-head.js` opens it,
