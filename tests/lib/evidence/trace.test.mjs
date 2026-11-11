@@ -178,7 +178,7 @@ test('trace projection names a child session with its preset and depth', () => {
   });
 });
 
-test('trace gate reports a role-clone child as a warning', () => {
+test('trace gate rejects a role-clone child in a full run', () => {
   const runDir = freshRun();
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
   writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir);

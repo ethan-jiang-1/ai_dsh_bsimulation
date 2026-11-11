@@ -273,11 +273,11 @@ A case at the current schema SHALL require `assessment/DECISION.json` at the sam
 
 ### Requirement: The trace gate reports child session evidence
 
-`bsim check --gate trace` SHALL include a child-session evidence block in its
-result: each child of the linked Lead with `agentPreset`, `delegationDepth`, and
-subagent label. A readable child with `agentPreset: lead` SHALL be reported as
-a role-clone warning; a child log that cannot be read SHALL be reported as
-unavailable. The warning SHALL NOT by itself replace the existing Lead checks.
+`bsim check --gate trace` SHALL report each child of the linked Lead with its
+`agentPreset`, depth, and label, and SHALL enforce the full-run role set:
+analyst+critic for `quick_review`, plus panelist for `stress_test`, plus
+validator for `decision_review`. It SHALL reject a `lead`/unknown preset child
+and an unreadable child.
 
 #### Scenario: A panelist child is reported
 
@@ -286,10 +286,16 @@ unavailable. The warning SHALL NOT by itself replace the existing Lead checks.
 
 #### Scenario: A Lead-preset child is a warning
 
-- **WHEN** the linked Lead has a readable child with `agentPreset: lead`
-- **THEN** the trace gate result includes a role-clone warning naming the child
+- **WHEN** a full-run Lead has a readable child with `agentPreset: lead`
+- **THEN** the trace gate fails naming the role-clone child
+
+#### Scenario: A missing required role fails
+
+- **WHEN** a `decision_review` has no validator child
+- **THEN** the trace gate fails naming the missing role
 
 #### Scenario: An unreadable child is unavailable
 
 - **WHEN** a child directory exists but its log cannot be read
-- **THEN** the trace gate result includes the child as unavailable, not as a pass
+- **THEN** the trace gate reports the child as unavailable and fails the role-set
+  check
