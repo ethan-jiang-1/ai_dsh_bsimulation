@@ -120,9 +120,9 @@ rules and commands are in those three, not here.
 
 0.5.3. The pack installs from the local tarball through **Plugins** or `dsh plugin`;
 npm publication is pending. Tag `0.5.3` is this release; `0.5.2`, `0.5.1`, and
-`0.5.0` are historical ([65](docs/guides/65-release.md)). The surface is Web-only. An automated page probe
-renders a real case on the pinned DSH host; the model turn is a recorded observation,
-not a guarantee, and no human end-to-end walkthrough has been collected. Evidence: [evaluation](docs/evaluation.md), [65](docs/guides/65-release.md).
+`0.5.0` are historical ([65](docs/guides/65-release.md)). The surface is Web-only. The 2026-11-11
+re-run records the keyless page and a model turn; the model turn remains a controlled
+observation, not a guarantee, and no human end-to-end walkthrough has been collected. Evidence: [evaluation](docs/evaluation.md), [65](docs/guides/65-release.md).
 
 ## Non-goals
 
