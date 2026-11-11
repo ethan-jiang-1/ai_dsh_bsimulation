@@ -86,6 +86,8 @@ so a reader can load one capability block instead of scanning the whole table.
 | legacy-runs | A v8 case keeps its pre-v9 FINAL | `tests/lib/gates/brief.test.mjs` :: a v8 FINAL keeps the twelve-section list and needs no region |
 | legacy-runs | A v7 case keeps its root shims | `tests/lib/state/on-demand.test.mjs` :: the reference move keeps the v7 root shims beside reference/ |
 | run-gates | PEV gate requires a passing verdict | `tests/lib/state/comparison-set.test.mjs` :: the third failed attempt exhausts the retry cap and terminal-blocks the route |
+| run-gates | PEV pass requires hook coverage | `tests/lib/gates/pev-contract.test.mjs` :: PEV gate rejects empty hooks, missing results, and a failing hook under pass |
+| run-gates | PEV pass requires disposition, identity, and attempt cap | `tests/lib/gates/pev-contract.test.mjs` :: PEV gate rejects a fourth attempt, a fake validator, and an undisposed finding |
 | run-gates | Advance enforces the phase acceptance gates | `tests/cli/lifecycle.test.mjs` :: reviewed without FINAL stays reviewed, and the failure names the gate |
 | run-gates | bsim check evaluates one named gate | `tests/cli/surface.test.mjs` :: check requires --gate and never prints a bare PASS |
 | run-gates | A failed standalone check is audited | `tests/cli/surface.test.mjs` :: a failing check appends an audit row and touches no state; a pass stays silent |

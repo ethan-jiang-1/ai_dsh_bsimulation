@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-11
 type: Feature
+review: agent
+reviewed: 2026-11-11
+reviewer: agent
+review_note: PEV evidence contract landed; pev-contract tests 4 pass, pnpm test 1014 pass, verify:fast PASS; full verify/_dist regeneration follows the archive
 ---
 
 # Issue: PEV 用可执行证据替代形状 gate
@@ -96,4 +100,4 @@ PEV-A/PEV-C 是产品“独立验证”承诺的载体。当前 `bsim check --ga
 
 ## 落地关联
 
-- change: `pev-evidence-contract` (proposed)
+- change: `pev-evidence-contract` (archived 2026-11-11)
