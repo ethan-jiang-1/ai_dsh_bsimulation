@@ -90,7 +90,6 @@ condition that retires it.
 | `bsim start` thin bootstrap | telling users to type `dsh --profile bizsim` | it resolves the workspace and sets `BSIM_WORKSPACE`; it execs native `dsh` and writes no state | the client reads the workspace from DSH config without a bootstrap |
 | `$DSH_HOME/bizsim/setup.json` | profile config only | the CLI runs outside the Host process, so `ctx.storageDomain` is unreachable; the record must be a plain file | DSH offers an out-of-process state API |
 | four private DSH-format adapters ([67 §4](67-dsh-pack-conformance.md#4-deliberate-exceptions)) | Host services | the CLI has no in-process access to session persistence, profile patch, home resolution, or atomic append | DSH offers an out-of-process read/write surface |
-| the two experimental Agent Teams plugins | stable host packages | the run's collaboration channel needs them today | they leave `experimental/`, or a team-less profile must be supported |
 
 ## Boundaries
 

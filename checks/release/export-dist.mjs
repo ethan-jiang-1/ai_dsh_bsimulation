@@ -253,11 +253,11 @@ DSH 原生首启的访问门是 token：无 token 401，带 token 303 + 30 天 H
    dsh --profile ${facts.profile} --dump-config
    \`\`\`
 
-   输出里能看到 \`bizsim-hitl-answerer\`、\`agent-team\`、\`tool-agent-team\` 和
-   \`preset-lead\` 等行；dump 只合成补丁栈，**不证明 row 激活**。
+   输出里能看到 \`bizsim-hitl-answerer\` 与 \`preset-lead\` 等 preset 行，且没有
+   \`agent-team\`/\`tool-agent-team\`；dump 只合成补丁栈，**不证明 row 激活**。
 5. \`${facts.cli} doctor --profile ${facts.profile} --workspace ~/projects/acme --no-port\`
    输出 PASS；profile 正在运行时必须加 \`--no-port\`，否则端口检查会把运行中的
-   端口判为占用。one-of-two 冲突会被点名。
+   端口判为占用。官方 Agent Teams profile 冲突会被点名。
 
 ## 七、配置
 
@@ -326,7 +326,7 @@ ${facts.cli} uninstall --profile ${facts.profile} --legacy-rows
 | \`BSIM_CASES was removed\` / \`--data was removed\` | 改用 \`--workspace <项目目录>\`；旧数据用 \`bsim adopt\` |
 | \`legacy-cwd-is-run\` | 旧 session 不能作为新模型证据；在项目 workspace 上新开 session |
 | \`case-<slug> already exists\` | 换 \`--slug\`，不要覆盖已有 run |
-| doctor 报 one-of-two | 移除 vendor Agent Teams profile，或移除本 pack，只保留一边 |
+| doctor 报 Agent Teams profile 冲突 | 官方 profile 会禁用固定角色工具；移除它，或移除本 pack |
 | pack mismatch | 同 schema 先 \`bsim accept-pack <run>\`；不同 schema 需专门迁移 |
 | \`bsim setup\` 说 pack 未安装 | 先在 Plugins 页或 \`dsh plugin add\` 装包；setup 不再代装 |
 | publish 找不到 session log | 检查 run 内 \`logs/present.jsonl\`；没有 receipt 时执行证据仅在原 DSH_HOME |
@@ -343,7 +343,7 @@ ${facts.cli} uninstall --profile ${facts.profile} --legacy-rows
 
 - 当前 pack 是 source-mode tarball，未发布 npm；Plugins 页可选本地 tarball/路径。
 - 只支持 Web preset 组合；headless/SDK 不走 preset/cockpit，Desktop 的 \`desktop\` profile 也不写。
-- Agent Teams 是 one-of-two，依赖两个实验插件；\`bsim doctor\` 会点名冲突。
+- 完整 run 的角色是固定 subagent 工具；不要安装官方 Agent Teams profile（它会禁用这些工具），\`bsim doctor\` 会点名冲突。
 - 页面证据是开发证据，不是随包交付的验收；证据记录见仓库 \`docs/evaluation.md\` 与
   \`docs/guides/65-release.md\`；真人（L4）走查尚未采集。
 

@@ -103,12 +103,6 @@ importers:
       '@deepseek-ai/dsh-agent-preset-registry':
         specifier: '>=0.2.1-rc.5'
         version: link:../../vendor/dsh/packages/preset/agent-preset-registry
-      '@deepseek-ai/dsh-experimental-agent-team':
-        specifier: '>=0.2.1-rc.5'
-        version: link:../../vendor/dsh/packages/experimental/agent-team
-      '@deepseek-ai/dsh-experimental-tool-agent-team':
-        specifier: '>=0.2.1-rc.5'
-        version: link:../../vendor/dsh/packages/experimental/tool-agent-team
       '@deepseek-ai/dsh-persona':
         specifier: '>=0.2.1-rc.5'
         version: link:../../vendor/dsh/packages/preset/persona

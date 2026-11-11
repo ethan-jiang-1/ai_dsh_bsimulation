@@ -97,7 +97,7 @@ bsim doctor --home "$DSH_HOME" --profile bizsim --workspace /path/to/project
 and the page asks for one.
 
 `bsim doctor` checks the `dsh` binary, home/profile identity, mode, pack
-version/digest, the one-of-two Agent Teams composition, workspace confinement,
+version/digest, the official Agent Teams profile refusal, workspace confinement,
 workspace/run-set type and boundary, and port. It is read-only and exits non-zero
 on an error; a shared profile without confinement is a WARN. `bsim doctor
 --data` prints every deployment path with its owner and deletion command;

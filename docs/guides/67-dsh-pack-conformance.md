@@ -18,8 +18,9 @@ mounted by an enabled host row.
 Our pack therefore ships:
 
 - `dsh.bundle.patch` → `cordis.patch.yml` + five `presets/<role>/preset.patch.yml`;
-  the bundle inserts only the Agent Teams host rows and the BizSim HITL row. It
-  does not set a global default preset/locale or disable host tools.
+  the bundle inserts only the BizSim HITL row. Full-run roles are fixed
+  subagent tools inside the Lead preset; the bundle sets no global default
+  preset/locale and disables no host tool.
 - Host half → `src/index.js` (HITL answerer, egress guard, cockpit routes);
 - presets → `@deepseek-ai/dsh-agent-preset` rows with complete `plugins` lists;
 - skills → bundled `presets/<role>/skills/` via `bundledSkillDir`;
@@ -110,24 +111,16 @@ implementation-level ones are:
    `@deepseek-ai/dsh-skill-filesystem` row with `includeDefaultRoots: true` or
    `customSkillDirs`, added by the deployer. Revisit when T-021 fires.
 
-6. **Two experimental DSH plugins are a release dependency.** `agent-team` and
-   `tool-agent-team` live under `packages/experimental/`. They are a product
-   decision (D4): a full run's collaboration channel, inserted by the bundle
-   patch and declared as peers. Mitigations: `engines.dsh` gates the whole host
-   range; the pack imports neither at runtime (they are rows, not code imports);
-   a DSH release that removes or renames them is a **pack compatibility event**.
-
-   **Owner: this pack, and the two owners do not coexist (D100).** The official
-   `@deepseek-ai/dsh-experimental-agent-team-profile` bundle inserts the same two
-   row ids, and the layers are *not* interchangeable: it also disables
-   `tool-subagent*`, which this pack's presets declare to reach panelists and
-   validators. Depending on the official bundle would turn a one-tarball install
-   into a two-package dance and take away a tool face the product needs; a
-   conditional yield would need a runtime condition inside a patch layer, which is
-   neither visible nor verifiable. So the pack keeps the rows and **refuses the
-   combination on every path it controls** — `bsim setup`, `bsim doctor`, and
-   `bsim start` share one predicate (`env.mjs:agentTeamOwnerConflict`). The one
-   path it cannot hook is the host's own install moment; a profile built that way
+6. **The official Agent Teams profile is refused for a tool-face reason.** The
+   pack no longer inserts `agent-team`/`tool-agent-team`; full-run roles are
+   fixed `tool-subagent` instances. The official
+   `@deepseek-ai/dsh-experimental-agent-team-profile` still conflicts because it
+   disables `tool-subagent*`, which those role tools need. `bsim setup`, `bsim
+   doctor`, and `bsim start` share one predicate (`env.mjs:agentTeamOwnerConflict`)
+   and refuse the combination on every path they control. D4/D100 are superseded
+   by D115; the refusal remains, not as row ownership but as an incompatible
+   tool face. The one path it cannot hook is the host's own install moment; a
+   profile built that way
    is refused at the next launch instead of running half-configured.
 
 ## 5. Tests that keep this honest

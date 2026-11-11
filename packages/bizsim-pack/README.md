@@ -12,7 +12,7 @@ the Electron application.
 
 | Question | Answer |
 |---|---|
-| Is this a plugin or a dependency? | A **bundle**: `package.json` declares `dsh.bundle.patch`, so it contributes one configuration layer. Installing it inserts the `agent-team`, `tool-agent-team`, and `bizsim-hitl-answerer` host rows plus the `preset-lead`/`analyst`/`critic`/`panelist`/`validator` rows. |
+| Is this a plugin or a dependency? | A **bundle**: `package.json` declares `dsh.bundle.patch`, so it contributes one configuration layer. Installing it inserts the `bizsim-hitl-answerer` host row plus the `preset-lead`/`analyst`/`critic`/`panelist`/`validator` rows. Full-run roles are fixed subagent tools inside the Lead preset; the pack inserts no Agent Teams rows. |
 | Which profile? | Its own **`bizsim`** profile (the manual's dedicated flow), or any Web profile you already run. A shared profile gets no default preset, locale, or workspace row from this pack. |
 | Prerequisites | DSH `>=0.2.1-rc.5 <0.3.0` (declared as `engines.dsh`), Node `^22.19.0 \|\| >=24.0.0`, pnpm available to DSH. |
 | How do I know it works? | `dsh --profile <p> --dump-config` contains the rows above; `bsim doctor --profile <p> --no-port` exits 0; the Start page and right sidebar have **New simulation** / **BizSim Cockpit** / **Cases** / **Run process**, and a run's session shows the BizSim Lead preset. |
@@ -22,9 +22,8 @@ the Electron application.
 
 The only publish unit. It contains:
 
-- `cordis.patch.yml` — bundle rows: the BizSim HITL answerer plus the two
-  Agent Teams rows. It sets no preset/locale default and inserts no
-  `tool-present`;
+- `cordis.patch.yml` — bundle rows: the BizSim HITL answerer. It sets no
+  preset/locale default and inserts no `tool-present`;
 - `presets/<role>/preset.patch.yml` + `skills/` — Lean roster: `lead`,
   `analyst`, `critic`, `panelist`, `validator`;
 - `scaffold/` — run manual, reference, and run templates (pack assets, not a workspace);
@@ -63,11 +62,12 @@ Never write the global home by accident; see
 [63-dev-environment](../../docs/guides/63-dev-environment.md). Presets mount only
 in the **Web** surface; a headless run bypasses preset composition.
 
-**Agent Teams composition is one-of-two.** This pack inserts `agent-team` and
-`tool-agent-team` itself. Do not also install
-`@deepseek-ai/dsh-experimental-agent-team-profile` in the same profile; that
-layer would insert the same rows again. `bsim setup` preflights the conflict and
-`bsim doctor --profile <p>` names it.
+**The official Agent Teams profile is still refused.** The pack no longer
+inserts `agent-team`/`tool-agent-team`; full-run roles are fixed `tool-subagent`
+tools. Do not also install
+`@deepseek-ai/dsh-experimental-agent-team-profile`: that layer disables
+`tool-subagent*`, which the fixed role tools need. `bsim setup` preflights the
+conflict and `bsim doctor --profile <p>` names it.
 
 The bundle is a polite profile guest: it does not set the profile default
 preset or locale, and it does not disable host subagent rows. `bsim setup` may
@@ -148,7 +148,7 @@ the data boundaries.
 ## Verify
 
 ```sh
-dsh --profile bizsim --dump-config   # expects bizsim-hitl-answerer, agent-team, tool-agent-team, preset-lead
+dsh --profile bizsim --dump-config   # expects bizsim-hitl-answerer and the preset rows; no team rows
 bsim doctor --profile bizsim --workspace ~/projects/acme --no-port
 ```
 
@@ -297,9 +297,10 @@ record; `bsim clean` removes the record and nothing else.
   local tarball/absolute path, and the package name becomes usable after
   publication.
 - **Surface**: presets mount in Web; headless bypasses preset composition.
-  Agent Teams is one-of-two and depends on two experimental DSH plugins (see
-  [67 §4](../../docs/guides/67-dsh-pack-conformance.md)); `bsim doctor --profile
-  <p>` names conflicts.
+  Full-run roles are fixed subagent tools; the pack has no Agent Teams
+  dependency. The official Agent Teams profile is still refused because it
+  disables `tool-subagent*` (see [67 §4](../../docs/guides/67-dsh-pack-conformance.md));
+  `bsim doctor --profile <p>` names the conflict.
 - **Dependencies**: shared DSH packages are peer dependencies; the pack imports
   no DSH package at runtime.
 

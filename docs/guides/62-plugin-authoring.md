@@ -62,7 +62,7 @@ an install is collected with a tarball (or a registry version), never with
 `checks/release/profile-smoke.mjs` are the evidence path.
 
 `bsim doctor --profile <p> --workspace <dir>` checks the installed pack, the
-one-of-two Agent Teams layer, the workspace, and the version before a first run.
+official Agent Teams profile refusal (it disables the fixed role tools), the workspace, and the version before a first run.
 `bsim --which` prints which resolver branch you are on; quote it when a dev result
 is supposed to stand for a product one (see [dev/README](../../dev/README.md)).
 
