@@ -197,7 +197,7 @@ settings store、locale handoff、workspace guard、binding 路径和 posture pa
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R2-H1 | 第二个 session 不能把已属于别人的 run 抢走 | cockpit spec「A run created by another session SHALL NOT be bound」；D119 | **confirmed** → [BUG binding](../bugs/2026-11-12-session-binding-steals-run.md) |
+| R2-H1 | 第二个 session 不能把已属于别人的 run 抢走 | cockpit spec「A run created by another session SHALL NOT be bound」；D119 | **confirmed** → [BUG binding](../_archive/bugs/2026-11-12-session-binding-steals-run.md) |
 | R2-H2 | run bundle / 文件系统根不能当 workspace | run-protocol「case only under `<workspace>/runs`」；D89/D90 | **confirmed** → [BUG workspace](../_archive/bugs/2026-11-12-workspace-guard-accepts-run-bundle.md) |
 | R2-H3 | 设置 POST 缺 `settings` 不能重置已有值 | cockpit「Run settings persist as one workspace file」 | **confirmed** → [BUG reset](../_archive/bugs/2026-11-12-settings-post-missing-settings-resets.md) |
 | R2-H4 | 设置写入失败不能留下 `.tmp` | 同一 requirement 的「write only that file」 | **confirmed** → [BUG temp](../_archive/bugs/2026-11-12-settings-write-failure-leaves-temp.md) |
@@ -230,7 +230,7 @@ settings store、locale handoff、workspace guard、binding 路径和 posture pa
 | duplicate posture | `posture-single-table` | archived |
 | init question residue | `init-question-prestage` | archived |
 
-**验证：** `pnpm test` 1086 pass / 0 fail；`pnpm verify:fast` 15 gates PASS；
+**验证：** `pnpm test` 1094 pass / 0 fail；本卡两个 active change 单独 `openspec validate` valid；全局 `verify:fast` / `openspec:check` 当前被并发 `closeout-evidence-gate` 的空 Delivery Record 阻塞（见 Round 16）。
 `pnpm openspec:check` PASS；新增 `cockpit` requirement 的 spec-trace 行已补；
 protected 的 binding change 任务/证据已齐，等待用户 review。
 
@@ -373,16 +373,135 @@ frame / session log。
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R9-H1 | H0 建案路径按 `start` 技能即可完成 session 记录 | D119；`start` 第 6 步 | **confirmed** → [BUG bind-order](../bugs/2026-11-12-h0-bind-needs-working-directory.md) |
+| R9-H1 | H0 建案路径按 `start` 技能即可完成 session 记录 | D119；`start` 第 6 步 | **confirmed** → [BUG bind-order](../_archive/bugs/2026-11-12-h0-bind-needs-working-directory.md) |
 
 **修复：** `h0-bind-order`（protected，D124）—— skill 在建案后先用
 `working_directory` 工具切到 run，再 `bsim session`；attach proof / client bind 不变。
 skill contract 测试 + `pnpm test` 1086 pass / `verify:fast` PASS。修复后的 fresh
-live H0 没有重跑（记录为未执行）。
+live H0 在 Round 10 复跑通过。
 
 **证据：** `runtime/tmp/explore/live-h0-confirm/result.json`；session log
 `session-<redacted>`（seq 83/85 失败，113/115 切 cwd，
 125 成功）。
+
+## Round 10（X3 live 复跑：bind order 修复验证）
+
+**做法：** 用 Alpine Robotics 的另一份 BP 新建会话，H0 确认建案，检查模型是否按新
+skill 先切 working directory 再 bind。
+
+**观察：**
+- 新 case `case-alpine-robotics-de`；最终 `phase: framed`、`session_id` 有值、
+  `language: zh`、`run_type: stress_test`；
+- session log seq 117/119：`working_directory` 工具切到 case；
+- seq 129：`./bin/bsim session . --id "$DSH_SESSION_ID"` 第一次成功；
+- 模型不再读源码找恢复路径，按 skill 顺序一次完成。
+
+**判决：** `h0-bind-order` 的 live 修复验证 **PASS**；没有新 bug。证据：
+`runtime/tmp/explore/live-h0-confirm2/result.json` 与
+`runtime/tmp/explore/live-h0-confirm2` 的截图/session log（id 已 redact）。
+
+## Round 11（X2 真页面：B3 after）
+
+**做法：** 复用 dev GUI，headless Chrome 打开新任务页，点 composer 的
+`设置 · 自动`，在右栏选「快」，观察入口与 settings 文件。
+
+**观察：**
+- 点开后入口是 `设置 · 自动`；
+- 选「快」后入口立即变为 **`设置 · 快`**；
+- `_run-settings.json` 的 `pace` 变为 `fast`；
+- 截图：`runtime/tmp/explore/live-b3/b3.png`；JSON：`live-b3/b3.json`。
+
+**判决：** B3 的「改值后按钮文案跟着变」**live PASS**；没有新 bug。页面在 2.5s
+时仍显示「保存中…」（locale 同步可能还在队列），但文件已 fast；B5 / 会话切换
+仍未跑。
+
+## Round 12（X5：export/import + v10）
+
+**做法：** v11 case（language en + 合法 posture）export → import，比较 language 与
+`## Run posture`；v10 case 去掉 posture 后跑 `frame` gate。
+
+**结果：**
+- imported `state.language = en`；
+- posture 行 source/imported 完全相同；
+- v10 无 posture：`runGate(frame)` **ok**，没有把老 run 当 v11。
+
+**证据：** `runtime/tmp/explore/round12-x5.mjs` 输出。没有新 bug；X5 的
+export/import + v10 面 **PASS**。旧创建路由/旧表单回归仍留待后续。
+
+## Round 13（X3 live：修复后的停 + 设置消费）
+
+**做法：** 新会话重新贴 sample BP，等 H0 卡，选 `停` → `提交`；检查 case 列表、
+goal 状态和 H0 文案是否消费了 Round 11 写入的 `pace: fast`。
+
+**观察：**
+- `runs/` before/after 完全一致，没有新 case；
+- 页面 goal 状态 **complete**，没有「继续执行目标」/「受阻的目标」；
+- 模型回复「H0 · 已停止；没有建立案件、没有写 state、运行预算已关闭」，5m15s 完成；
+- H0 文案写「快节奏、中文交付」——Round 11 的 live 设置被真实消费（settings→H0）。
+
+**判决：** D123 的 live 修复 **PASS**；没有新 bug。证据：
+`runtime/tmp/explore/live-h0-stop-afterfix/result.json` + `stop.png`。
+
+## Round 14（宪章覆盖表 / 收口判断）
+
+**本轮不新增代码或 bug**；只读复核 X1–X5 的证据与未跑面。
+
+| 面 | 状态 | 证据 / 未跑 |
+|---|---|---|
+| X1 设置存储/路由 | **covered** | 缺 payload、temp、locale-null 等 7 个 bug 已修；corrupt file 仍是 observation |
+| X2 设置 UI/入口 | **partial** | B3 live PASS；B5 只读语义是设计歧义（页面写 workspace 默认，不写 run），需用户定；会话切换只有 keyless 修复，无真页面切换 |
+| X3 H0 创建/绑定 | **covered** | live stop（无 case、goal complete）、live confirm（case framed/session id）、bind-order live PASS；旧 `/cases/new` 路由未回归 |
+| X4 设置→运行 | **partial** | locale fallback 与 `pace: fast` H0 消费 live；custom mapping 有测试；A5 post-create「改快」未 live |
+| X5 契约/生命周期 | **covered** | duplicate posture、export/import posture/language、v10 gate 均 PASS；旧创建路由回归未跑 |
+
+**结论：** 探索宪章的主要面已有结论；剩余是 **B5 语义（用户决定）**、**真页面会话
+切换**、**旧创建路由回归**。没有「没有 bug」的结论；未跑面保留 owner。
+
+## Round 15（X2 收尾：saving 状态）
+
+**观察：** live B3 保存后 `_run-settings.json` 是 fast，入口是 `设置 · 快`，但页面
+10s 后仍显示「保存中…」。用真实 bundle 的 hook harness 同时挂载 entry + tab，
+点击 fast 后页面显示「已保存」，不出现「保存中」；因此没有把它升级成 BUG，留作
+host 时序/队列观察。
+
+**测试：** 新增 `a successful settings save clears the saving status`（entry + tab
+同时挂载），`pnpm test` 1087 pass / 0 fail。
+
+## Round 16（X2 会话切换 + X5 旧路由回归）
+
+- 新增 hook 测试 `the settings page follows a session workspace switch`：cwd A → B，
+  页面读取 B 的 settings 并显示「慢」；**PASS**。
+- 旧 `/bizsim/cases/new` 路由：`node --test tests/lib/cockpit/new-case.test.mjs`
+  **15 pass**；UI 退役后路由仍可用。
+- `pnpm test`：**1088 pass / 0 fail**。
+- 全局 `openspec:check` / `verify:fast` 仍因并发 session 的
+  `closeout-evidence-gate` Delivery Record 为空而红；本卡的两个 active change
+  单独验证 valid，没有改动那些文件。
+
+没有新 bug；X2 会话切换和 X5 旧路由从 unverified 变为 keyless PASS。B5 语义仍
+待用户决定。
+
+## Round 17（X2 生命周期：卸载后的 locale 重试）
+
+| ID | 假设 | 独立 oracle | 结果 |
+|---|---|---|---|
+| R17-H1 | 设置组件卸载（listener 归零）后，locale 失败重试不应再写文件 | 设置页只对当前打开 workspace 生效；Round 5 的 bounded retry | **confirmed** → [BUG unmount-retry](../_archive/bugs/2026-11-12-settings-locale-retry-after-unmount.md) |
+
+**修复：** listener 归零时清 locale timer/count/`localeWanted`；timer 和
+`syncSettingsLocale` 都检查 `listeners.length`。新增 unmount hook 测试；
+`pnpm test` 1094 pass / 0 fail。累计 17 个 bug，15 archived，2 protected。
+
+**全局门禁：** `openspec:check`/`verify:fast` 仍被并发 `closeout-evidence-gate`
+的空 Delivery Record 阻塞；本卡 active change 单独 valid。
+
+## Round 18（收口判断）
+
+- 无新 bug；Round 17 的 unmount locale retry 已修复/归档，`pnpm test` **1094
+  pass / 0 fail**。
+- X2 会话切换、X5 旧路由均已 keyless PASS；X1/X3/X5 covered。
+- 全局 `openspec:check` / `verify:fast` 仍被并发 `closeout-evidence-gate` 的空
+  Delivery Record 阻塞；本卡两个 active change 单独 `openspec validate` valid。
+- 只剩用户决定：B5 语义、两个 protected change review。没有新的高置信未跑面。
 
 ## 未决问题
 
@@ -403,11 +522,11 @@ live H0 没有重跑（记录为未执行）。
 
 1. **先收 protected**：`session-binding-ownership` 与 `h0-bind-order` 已应用、证据齐；
    等用户 review 后分别归档；其余 13 张已归档。
-2. **Round 10（X5）**：`export/import` posture、v10 老 run、旧创建路由/新 H0 共存；
+2. **Round 12（X5）**：`export/import` posture（已跑，见上）、v10 老 run、旧创建路由/新 H0 共存；
    需要真实 CLI 与临时 workspace，不需要模型。
-3. **Round 11（X2 补）**：真页面 B3 after 截图、B5 语义、会话切换；如果槽位跨会话
+3. **Round 13（X2 补）**：真页面 B5 语义 / 会话切换；如果槽位跨会话
    不重挂，再判 `SettingsTab.workspace` 是否 stale。
-4. **Round 12**：回填 remaining；宪章覆盖面有结论后按 0-change 收口。
+4. **Round 14**：回填 remaining；宪章覆盖面有结论后按 0-change 收口。
 5. 每轮继续用 `runtime/tmp/explore/` 留证据；本卡不改产品代码，bug 修复走各自载体。
 
 ## 方案与取舍

@@ -17,8 +17,9 @@ Observed defect:
   different one; the same id stays idempotent.
 - `enterSession` reads the run's existing owner and returns a readable error
   before calling `workingDirectory.set` when another session owns it.
-- Host auto-link on `session/created` / `session/event` logs the refusal as a
-  pending-link warning and leaves the run's owner unchanged.
+- Host auto-link on `session/created` / `session/event` refuses before the writer,
+  logs a refusal warning, settles the session (retrying cannot change the owner),
+  and leaves the run's owner unchanged.
 - Tests cover host auto-link, the route, the CLI writer, and the same-session
   idempotent path.
 - 明确不做：re-binding a run to a new session (there is no supported workflow);

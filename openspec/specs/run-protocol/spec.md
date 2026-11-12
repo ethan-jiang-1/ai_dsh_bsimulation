@@ -1397,10 +1397,10 @@ the rest of the compass; it SHALL NOT be a second state or a writable surface.
 
 A governed run SHALL NOT have a case directory before its H0 `frame_run
 confirm`. On confirm, the Lead SHALL create the case with the BP it read, the
-confirmed decision question, and the resolved `run_type`; it SHALL record the
-creating session in `state.session_id`. A stop at H0 SHALL leave no case
-directory. A `run_type` value SHALL be one of the three resolved types, never
-`auto`.
+confirmed question, and the resolved `run_type`; it SHALL set the session
+working directory to the new run before recording `state.session_id`. A stop at
+H0 SHALL leave no case. A `run_type` SHALL be one of the three resolved types,
+never `auto`.
 
 #### Scenario: A confirm creates one case
 
@@ -1408,10 +1408,18 @@ directory. A `run_type` value SHALL be one of the three resolved types, never
 - **THEN** one case exists under `<workspace>/runs/` with the confirmed question
   and the resolved `run_type`
 
+#### Scenario: The creating session proves its working directory
+
+- **WHEN** a fresh session confirms H0 and the Lead sets the working directory
+  to the new run
+- **THEN** the session log records a `working-directory/change` to the run, and
+  `bsim session` records that session in `state.session_id`
+
 #### Scenario: A stop leaves nothing
 
 - **WHEN** the human chooses stop at H0
-- **THEN** no case directory is created
+- **THEN** no case directory is created, and the run goal is completed rather
+  than left active
 
 #### Scenario: Auto is resolved before creation
 

@@ -406,11 +406,12 @@ genuine failure SHALL show a human sentence with no HTTP status.
 
 ### Requirement: The client binds the run created by its session
 
-The client SHALL bind a run in its workspace whose `state.session_id` equals the
-current session and which is not yet bound, by calling
-`/bizsim/session/enter`. It SHALL NOT parse option labels to derive
-`run_type`, SHALL NOT create the case from the H0 answer, and SHALL NOT scan a
-runs root. A run created by another session SHALL NOT be bound.
+The client SHALL bind a run whose `state.session_id` equals the current session
+and which is not yet bound, by calling `/bizsim/session/enter`. It SHALL NOT
+parse option labels, create the case from H0, or scan a runs root; a run created
+by another session SHALL NOT be bound. The host route, session link, and `bsim
+session` SHALL refuse a different existing owner and SHALL NOT change the
+working directory on refusal. Repeating the same id SHALL be idempotent.
 
 #### Scenario: A created run binds
 
@@ -421,7 +422,19 @@ runs root. A run created by another session SHALL NOT be bound.
 #### Scenario: Another session's run is not bound
 
 - **WHEN** a run carries a different session id
-- **THEN** the client leaves it alone
+- **THEN** the client leaves it alone, and the host auto-link / route / CLI
+  returns a readable refusal without changing `state.session_id`
+
+#### Scenario: The same session repeats
+
+- **WHEN** the recorded session calls the bind again
+- **THEN** the operation is idempotent and the working directory / trace
+  provenance does not change
+
+#### Scenario: An unbound run still binds
+
+- **WHEN** a run has no `session_id`
+- **THEN** the first live session can bind it as before
 
 ### Requirement: The run settings page is a right-sidebar page
 

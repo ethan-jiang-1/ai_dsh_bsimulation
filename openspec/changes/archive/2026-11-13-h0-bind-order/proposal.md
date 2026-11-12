@@ -50,8 +50,10 @@ model following the skill literally stops after `bsim init` with an unbound
   `attachSession` is unchanged. The session working directory becomes the run
   before the bind, which is also what the trace/publish gates expect.
 - Acceptance: skill contract test + `pnpm test` / `pnpm verify:fast`; a fresh
-  session can follow the skill without reading source. A fresh live rerun after
-  the fix was not performed (named in the Delivery Record).
+  session can follow the skill without reading source. The post-fix live rerun
+  passed: the Lead set the working directory before the bind and the case
+  (`case-alpine-robotics-de`) reached `framed` with a session id, as recorded on
+  the bug card.
 
 ## Decomposition
 

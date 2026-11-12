@@ -23,15 +23,19 @@ resolves that run without a binding.
 ## Decisions
 
 1. **One guard in `attachSession`.** It is the only writer of `session_id`; read
-   the current state before `mutateState` and refuse when an existing id differs.
-   Both the CLI and the host auto-link inherit it.
+   the current state before `mutateState` and repeat the check inside the locked
+   mutation, so two concurrent binds cannot both observe an unbound run. Both
+   the CLI and the host auto-link inherit it.
 2. **`enterSession` checks before the working-directory write.** The route is the
    second entry; it reads the raw owner before `service.set`, so a refusal does
    not change the live session's directory. An invalid/unreadable state is left
    to the existing `isRunDir`/bind behavior rather than a new validation path.
-3. **Host auto-link treats the refusal as pending, not success.** `attempt`
-   already catches and warns; a refusal must not mark the session settled as if
-   it linked. The existing `settled.delete(claimedKey)` path does that.
+3. **Host auto-link refuses before the writer, then settles.** After the run is
+   resolved, read its owner; a different owner logs a refusal warning and adds
+   the session to `settled`, because retrying cannot change the owner. This also
+   keeps the refusal out of the writer's proof path and avoids one warning per
+   session event. A workspace with no run stays unsettled so the H0 case created
+   later in the same session can still link.
 4. **No force flag.** A protected, one-case identity should not gain a bypass in
    a defect fix; a new case is the honest way to change the driver.
 
@@ -52,9 +56,9 @@ resolves that run without a binding.
   case. This is the intended identity cost of D119.
 - **A minimal/hand-made `state.json` with no `session_id`**: still binds; the
   guard only fires on a different non-null id.
-- **Auto-link warning volume**: a second session sees a warning on its events;
-  the run is not silently changed. The client's own bind predicate also stays
-  false.
+- **Auto-link warning volume**: a second session sees one refusal warning, then
+  the refusal is settled; the run is not silently changed. The client's own bind
+  predicate also stays false.
 
 ## Migration Plan
 

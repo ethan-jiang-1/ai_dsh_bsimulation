@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-12
 severity: P1
 fix: h0-bind-order
+review: user
+reviewed: 2026-11-13
+reviewer: human:bowhead
+review_note: User-directed closeout on 2026-11-13; live rerun case-alpine-robotics-de passed and the closeout suite was re-run.
 ---
 
 # Bug: start skill 的 bsim session 在 fresh session 上必失败：缺 working-directory/change
@@ -53,7 +57,7 @@ live 会话 `session-<redacted>`：
 - seq 125：`./bin/bsim session .` 成功。
 
 证据：`runtime/tmp/explore/live-h0-confirm/result.json`；session log 在
-`runtime/harness-home/sessions/--private-tmp-bizsim-operator-project--/session-a8e7b9fb.../`。
+`runtime/harness-home/sessions/--private-tmp-bizsim-operator-project--/session-<redacted>/`。
 
 ## 修好判据
 
@@ -69,7 +73,10 @@ live 会话 `session-<redacted>`：
 
 fix change `h0-bind-order` (protected, D124): the `start` skill sets the session
 working directory to the run before `bsim session`; the attach proof and client
-bind are unchanged. Skill contract test passes; a fresh live H0 rerun after the
-fix was not performed (recorded). 来源：
+bind are unchanged. Skill contract test passes; `pnpm test` 1098 pass / 0 fail,
+`pnpm verify:fast` 15 gates PASS. Live rerun on 2026-11-13 passed: the model set
+the working directory at seq 117/119 (`working-directory/change` at 119), then
+`./bin/bsim session .` at seq 129 succeeded first try; case-alpine-robotics-de
+reached framed with a session id. 来源：
 [`2026-11-12-exploratory-run-settings`](../issues/2026-11-12-exploratory-run-settings.md)
 X3 live。owner：`start` skill / H0 创建顺序。

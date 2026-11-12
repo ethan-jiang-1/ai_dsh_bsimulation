@@ -12,7 +12,7 @@
 ## 2. Verification
 
 - [x] 2.1 `node --test tests/lib/cockpit/run-settings.test.mjs`
-- [x] 2.2 `pnpm test` (1086 pass, 0 fail)
+- [x] 2.2 `pnpm test` (1098 pass, 0 fail)
 - [x] 2.3 `pnpm verify:fast` (15 gates PASS)
 - [x] 2.4 `pnpm openspec:check` (PASS)
 
@@ -26,11 +26,13 @@
 - 验收面: L1
 - 证据等级: deterministic test
 - 实际跑了什么: `node --test tests/lib/cockpit/run-settings.test.mjs` (9
-  pass); `pnpm test` (1086 pass, 0 fail); `pnpm verify:fast` (15 gates PASS);
-  `pnpm openspec:check` PASS. The live failure/workaround is in the bug card and
-  `runtime/tmp/explore/live-h0-confirm/result.json`.
-- 未执行的检查: a fresh live H0 rerun after the skill fix (named; the live
-  failure and workaround are recorded in the bug card).
+  pass); `pnpm test` (1098 pass, 0 fail); `pnpm verify:fast` (15 gates PASS);
+  `pnpm openspec:check` PASS. Live rerun: `case-alpine-robotics-de`, session
+  `session-<redacted>`; the log records `working-directory/change` to the run at
+  seq 119 and `./bin/bsim session .` at seq 129; the case reached `framed` with
+  a session id.
+- 未执行的检查: none for the skill path; the live rerun is recorded in the bug
+  card (case-alpine-robotics-de, session-<redacted>).
 
 ## Deviation Register
 

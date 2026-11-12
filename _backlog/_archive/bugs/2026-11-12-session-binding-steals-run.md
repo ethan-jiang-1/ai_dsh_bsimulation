@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-12
 severity: P1
 fix: session-binding-ownership
+review: user
+reviewed: 2026-11-13
+reviewer: human:bowhead
+review_note: User-directed closeout on 2026-11-13; the ownership guard and concurrent-bind case are covered by the closeout suite.
 ---
 
 # Bug: 绑定路径可把已属于别的 session 的 run 抢走
@@ -66,6 +70,18 @@ node runtime/tmp/explore/round2-enter-session.mjs
 
 ## 修复关联
 
-`fix: none` — 本轮只发现，不修。来源：
-[`2026-11-12-exploratory-run-settings`](../issues/2026-11-12-exploratory-run-settings.md)
+`fix: session-binding-ownership`（protected，D122）：`attachSession` 在写入前和
+`mutateState` 的锁内各检查一次既有 `session_id`，不同 id 拒绝并给出
+「already linked to <id>」，同一 id 保持幂等；并发绑定只能留下一个 owner。
+`enterSession` 在 `workingDirectory.set` 之前读 owner，route 返回可读 4xx 且不改
+cwd。`installSessionLink` 在调用 writer 前读 owner，不同 owner 只 warning 并
+settle，不调用 `attachSession`；无 run 的 workspace 不 settle，后续事件仍可绑定
+同会话新建的 H0 case。
+
+测试：host 自动链接（`host-session-link.test.mjs`）、`enterSession` 与 route
+400（`host-workspace.test.mjs`、`cockpit.test.mjs`）、CLI 拒绝 + 同 id 重复
+（`surface.test.mjs`）、并发 writer（`concurrency.test.mjs`）。证据：
+`pnpm test` 1098 pass / 0 fail；`pnpm verify:fast` 15 gates PASS；
+`runtime/tmp/explore/race-bind.mjs` 两个并发 writer 只留下一个 owner。
+来源：[`2026-11-12-exploratory-run-settings`](../issues/2026-11-12-exploratory-run-settings.md)
 R2-X3。owner：`run-protocol` + host session link。
