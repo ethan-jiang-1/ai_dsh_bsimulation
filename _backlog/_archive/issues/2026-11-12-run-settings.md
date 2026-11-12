@@ -164,7 +164,7 @@ review_note: Live H0->create->bind on case-east-china-dc (session_id, workingDir
   Lead 加载 `start`，不动既有 `case-operator-1`，H0 给出 `自动 → 中速` 与理由；点
   `确认，按现有信息推演` + `提交` 后创建 `runs/case-east-china-dc`。
   - `run_type: stress_test`；`run_schema_version: 11`；
-    `session_id: session-3d592537-a5eb-48e1-be63-fd27307f5f5b`；`phase: simulated`。
+    `session_id: session-<redacted>`；`phase: simulated`。
   - `bsim trace --json`：`cwd` = 项目 workspace，`workingDirectory` = 该 run，
     `cwdMismatch: false`——客户端绑定成立。
   - `## Run posture`：`operational-feasibility | derived | 交付可行性理由`、
