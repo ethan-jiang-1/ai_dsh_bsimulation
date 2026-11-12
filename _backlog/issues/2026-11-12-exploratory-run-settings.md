@@ -230,9 +230,9 @@ settings store、locale handoff、workspace guard、binding 路径和 posture pa
 | duplicate posture | `posture-single-table` | archived |
 | init question residue | `init-question-prestage` | archived |
 
-**验证：** `pnpm test` 1094 pass / 0 fail；本卡两个 active change 单独 `openspec validate` valid；全局 `verify:fast` / `openspec:check` 当前被并发 `closeout-evidence-gate` 的空 Delivery Record 阻塞（见 Round 16）。
-`pnpm openspec:check` PASS；新增 `cockpit` requirement 的 spec-trace 行已补；
-protected 的 binding change 任务/证据已齐，等待用户 review。
+**验证：** `pnpm test` 1106 pass / 0 fail；`pnpm verify:fast` 15 gates PASS；`pnpm openspec:check` PASS；两个 protected change 已归档（见 Round 19）。
+新增的 `cockpit` / `run-protocol` requirement 的 spec-trace 行已补；两个 protected
+change 已按用户授权的 closeout 归档。
 
 **新发现但未立卡的观察：**
 
@@ -503,6 +503,18 @@ host 时序/队列观察。
   Delivery Record 阻塞；本卡两个 active change 单独 `openspec validate` valid。
 - 只剩用户决定：B5 语义、两个 protected change review。没有新的高置信未跑面。
 
+## Round 19（bug 收口）
+
+- `session-binding-ownership` 与 `h0-bind-order` 已按 protected 流程归档；两张 P1
+  bug 卡同 closeout 关闭。
+- closeout review 发现并修复两个新缺陷：Cases 打开已绑定案件被 owner guard 拒绝
+  → `session-open-view`（D125，read-only `mode: view`）；UTC 日期导致凌晨建卡/归档
+  倒签 → `fix: direct`（`localDate`）。两张卡已归档。
+- 最终证据：`pnpm test` **1106 pass / 0 fail**；`pnpm verify:fast` **15 gates
+  PASS**；`pnpm openspec:check` PASS；`status-audit` PASS。
+- 34 张 bug 卡全部 `已修`，`_backlog/bugs/` 已无 live bug；本卡剩余面只有 B5
+  语义与未跑面，不再是 bug 阻塞。
+
 ## 未决问题
 
 1. **语言来源用哪条**：首条消息的结构化可见前缀、DSH 会话元数据、还是客户端 bounded
@@ -520,14 +532,13 @@ host 时序/队列观察。
 
 ## 下一步
 
-1. **先收 protected**：`session-binding-ownership` 与 `h0-bind-order` 已应用、证据齐；
-   等用户 review 后分别归档；其余 13 张已归档。
-2. **Round 12（X5）**：`export/import` posture（已跑，见上）、v10 老 run、旧创建路由/新 H0 共存；
-   需要真实 CLI 与临时 workspace，不需要模型。
-3. **Round 13（X2 补）**：真页面 B5 语义 / 会话切换；如果槽位跨会话
-   不重挂，再判 `SettingsTab.workspace` 是否 stale。
-4. **Round 14**：回填 remaining；宪章覆盖面有结论后按 0-change 收口。
-5. 每轮继续用 `runtime/tmp/explore/` 留证据；本卡不改产品代码，bug 修复走各自载体。
+1. **B5 语义（用户决定）**：`H0 之后设置页只读` 是「当前 run 不可改」还是「页面整体
+   禁用」；当前实现是 workspace 默认，仍影响下一次 run。需要合同决定，不能直接当
+   bug。
+2. **未跑面**：真页面 B5 / 跨会话切换；旧 `/bizsim/cases/new` 路由在 H0 退役后仍
+   可用（`new-case.test.mjs` 15 pass），但没有新的真页面回归。
+3. **收口**：本卡是 0-change 探索卡；bug 部分已全部归档（Round 19）。B5 决定后按
+   `已结 --review` 归档，不再产生新的 bug 载体。
 
 ## 方案与取舍
 
