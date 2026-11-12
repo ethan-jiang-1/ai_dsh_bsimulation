@@ -19,6 +19,11 @@ See [docs/evaluation.md](../docs/evaluation.md).
 A gate must be able to go red. If a new gate has never caught a violation, it is
 decorative. Reports list only checks actually run.
 
+A gate also separates `missing` / `empty` / `present`: only `present` may be
+green, an empty input is a failure whose message names what it looked for, and a
+changed predicate ships a fixture that proves it can go red. `static-shapes`
+fails an empty product file list for this reason.
+
 `static-shapes` is a lax `tsc --checkJs` over the shipped `.mjs`/`.js`:
 `--strict false --noImplicitAny false --noUnusedLocals --noUnusedParameters`,
 no client, no vendor. It catches an unknown property, a call-site option, or an

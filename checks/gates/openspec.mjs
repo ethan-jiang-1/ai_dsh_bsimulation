@@ -159,6 +159,46 @@ function capabilityOf(specsDir, file) {
   return path.relative(specsDir, file).split(path.sep).slice(0, -1).join('/');
 }
 
+/**
+ * The Delivery Record is the one place a change states what did not run, so the
+ * gate has to read it. Naming a checked task id there is a contradiction, not a
+ * caveat: the box says done and the record says it never ran.
+ *
+ * Two shapes are ruled on, and one guard keeps both honest:
+ * - the record may not name a `[x]` task id (precise; a keyword ban would red
+ *   honest RAR prose like "full verify not run" and teach authors to paraphrase);
+ * - a `[x]` task may not state that it did not run, unless the phrase is quoted
+ *   or backticked — a reference to the wording is not a claim about this task.
+ */
+export function unrunEvidenceErrors(tasksText) {
+  const errors = [];
+  const text = String(tasksText ?? '');
+  const checked = [];
+  for (const line of text.split('\n')) {
+    const match = line.match(/^\s*-\s*\[[xX]\]\s*(\d+\.\d+)\b(.*)$/);
+    if (!match) continue;
+    const claim = match[2].trim();
+    const statement = claim
+      .replace(/`[^`]*`/g, '')
+      .replace(/"[^"]*"/g, '')
+      .replace(/“[^”]*”/g, '');
+    checked.push({ id: match[1] });
+    if (/(not exercised|not run|未跑|未执行)/i.test(statement)) {
+      errors.push(`task ${match[1]} is checked but says it was not run: "${claim.slice(0, 80)}"`);
+    }
+  }
+  const record = section(text, 'Delivery Record');
+  const unrun = record === null ? null : field(stripComments(record), '未执行的检查');
+  if (!unrun) return errors;
+  for (const task of checked) {
+    const pattern = new RegExp(`(?:^|[^0-9.])${task.id.replaceAll('.', '\\.')}(?![0-9])`);
+    if (pattern.test(unrun)) {
+      errors.push(`Delivery Record.未执行的检查 names task ${task.id}, which is checked; run it, or re-scope the task`);
+    }
+  }
+  return errors;
+}
+
 /** Shape of one active change directory. Returns a list of human-readable errors. */
 export function checkChangeShape(root, changeDir) {
   const errors = [];
@@ -381,6 +421,8 @@ export function checkChangeShape(root, changeDir) {
     const deviation = section(tasks, 'Deviation Register');
     if (deviation === null) errors.push('tasks.md missing Deviation Register');
     else if (!hasContent(tasks, 'Deviation Register')) errors.push('tasks.md Deviation Register is empty');
+    // The record may name an unrun check; it may not name a checked task.
+    for (const error of unrunEvidenceErrors(tasks)) errors.push(error);
   }
 
   const designFile = path.join(changeDir, 'design.md');

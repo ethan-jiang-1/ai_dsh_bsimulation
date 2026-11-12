@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
-import { productFiles } from './product-files.mjs';
+import { productFiles, SOURCE_ROOTS } from './product-files.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -17,7 +17,12 @@ export { productFiles };
  * missing compiler or a failed spawn is a gate error, never a thrown exception.
  */
 export function checkStaticShapes(root, { files = productFiles(root), types = ['node'], tscPath = null } = {}) {
-  if (files.length === 0) return { ok: true, errors: [] };
+  // An empty input is a failure, not a pass. A missing root or a broken
+  // discovery path would otherwise compile nothing and report green.
+  if (files.length === 0) {
+    const roots = SOURCE_ROOTS.join(', ');
+    return { ok: false, errors: [`static-shapes: no product files under ${roots}; an empty input proves nothing`] };
+  }
 
   let tsc = tscPath;
   if (!tsc) {

@@ -1,10 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const SOURCE_DIRS = [
-  path.join('packages', 'bizsim-pack', 'src'),
-  path.join('packages', 'bizsim-pack', 'scripts'),
-];
+/** The shipped roots, in POSIX form: they appear in gate errors and tests. */
+export const SOURCE_ROOTS = ['packages/bizsim-pack/src', 'packages/bizsim-pack/scripts'];
 
 function walk(dir, root, out) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -17,12 +15,13 @@ function walk(dir, root, out) {
 
 /**
  * The shipped JavaScript surface, minus the generated client and its readable
- * DOM parts. A missing source dir is not an error: a checkout may carry only
- * one half, and a gate over an empty list is vacuously green.
+ * DOM parts. A missing source dir is not an error for the walker — a checkout may
+ * carry only one half — but an empty result is: the caller fails it rather than
+ * reporting a green gate over nothing.
  */
 export function productFiles(root) {
   const files = [];
-  for (const rel of SOURCE_DIRS) {
+  for (const rel of SOURCE_ROOTS) {
     const dir = path.join(root, rel);
     if (fs.existsSync(dir)) walk(dir, root, files);
   }

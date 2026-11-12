@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { closeout } from '../../checks/openspec/archive-change.mjs';
+import { unrunEvidenceErrors } from '../../checks/gates/openspec.mjs';
 import { tempRoot, write } from '../helpers/paths.mjs';
 
 function card(root, id, changes, status = '待落地') {
@@ -187,6 +188,47 @@ test('a gate failure aborts before the archive', () => {
       archiveFn: () => { archived = true; },
     }),
     /repository gate failed: shape/,
+  );
+  assert.equal(archived, false);
+});
+
+test('the archive door surfaces the unrun-task rule and archives nothing', () => {
+  const root = tempRoot();
+  activeChange(root, 'change-a');
+  const file = write(root, 'openspec/changes/change-a/tasks.md', `# Tasks
+
+- [x] 2.4 live page
+
+## Delivery Record
+
+- 外部行为: partial — the legacy form stays
+- 影响面: one file
+- 验收面: L1
+- 证据等级: deterministic test
+- 实际跑了什么: node --test
+- 未执行的检查: the value-persist + H0-use step of 2.4
+
+## Deviation Register
+
+- none: no deviation
+`);
+  card(root, 'card-a', ['change-a']);
+  const errors = unrunEvidenceErrors(fs.readFileSync(file, 'utf8'));
+  assert.match(errors.join(' '), /names task 2\.4/);
+  let archived = false;
+  assert.throws(
+    () => closeout(root, {
+      id: 'change-a',
+      issue: 'card-a',
+      close: true,
+      review: 'agent',
+      reviewer: 'agent',
+      note: 'x',
+      gateFn: () => ({ ok: false, errors }),
+      indexFn: noIndex,
+      archiveFn: () => { archived = true; },
+    }),
+    /repository gate failed: .*names task 2\.4/,
   );
   assert.equal(archived, false);
 });

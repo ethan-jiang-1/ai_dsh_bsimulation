@@ -59,6 +59,14 @@ test('an unstartable compiler is a gate error, not a crash', () => {
   assert.match(result.errors.join('\n'), /cannot run tsc/);
 });
 
+test('an empty file list is a failure, not a vacuous pass', () => {
+  const root = tmp();
+  const result = checkStaticShapes(root, { files: [] });
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('\n'), /no product files/);
+  assert.match(result.errors.join('\n'), /packages\/bizsim-pack\/src/);
+});
+
 test('the product file list excludes the generated client half', () => {
   const files = productFiles(ROOT);
   assert.ok(files.includes('packages/bizsim-pack/src/lib/state.mjs'));

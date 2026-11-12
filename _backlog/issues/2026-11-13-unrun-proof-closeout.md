@@ -209,3 +209,8 @@ CI 证据），一个 proposal 无法审，且任一失败会拖住另外两条�
   change 3 直接复用，再拆会让夹具二选一；change 2 只要求"一条"真入口断言，再拆
   等于没有要求。
 - landing_order: `closeout-evidence-gate` → `gate-vacuity` → `real-entry-evidence`
+
+## 落地关联
+
+- change: `closeout-evidence-gate` (archived 2026-11-13)
+- change: `gate-vacuity` (archived 2026-11-13)

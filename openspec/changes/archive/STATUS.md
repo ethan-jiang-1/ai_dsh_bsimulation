@@ -92,6 +92,8 @@ case runs; keep them for provenance and do not read them as runtime contract.
 - `2026-11-04-install-proof-once` — D109 install gate proof; duplicate install test removed.
 - `2026-11-04-static-unused` — D110 unused locals/params in static-shapes.
 - `2026-11-08-readme-manual-user-path` — D113 product README, twelve-section manual, README↔manual command test.
+- `2026-11-13-closeout-evidence-gate` — closeout evidence gate: a checked task may not be named as unrun.
+- `2026-11-13-gate-vacuity` — an empty gate input fails; `missing` / `empty` / `present` rule.
 
 ## Load-bearing history — do not move
 

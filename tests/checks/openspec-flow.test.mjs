@@ -765,6 +765,75 @@ test('Delivery Record rejects a bad acceptance face or evidence class', () => {
   assert.match(errors, /证据等级 must use/);
 });
 
+function tasksWith({ boxes = '- [ ] 1.1 a test', unrun = 'none' } = {}) {
+  return `# Tasks
+
+## 1. Work
+
+${boxes}
+
+## Delivery Record
+
+- 外部行为: a test
+- 影响面: none
+- 验收面: L0
+- 证据等级: deterministic test
+- 实际跑了什么: node --test
+- 未执行的检查: ${unrun}
+
+## Deviation Register
+
+- none: no deviation
+`;
+}
+
+function skipSpecsChange(root, tasksText) {
+  makeCard(root, 'card-1');
+  return makeChange(root, 'check', {
+    proposalText: proposal().replace('- `run-protocol`: one requirement.', '- none: tooling change'),
+    tasks: tasksText,
+    delta: null,
+    metadata: 'schema: bizsim\nskip_specs: true\n',
+  });
+}
+
+test('the record may not name its own checked task as unrun', () => {
+  const root = tempRoot();
+  const dir = skipSpecsChange(root, tasksWith({
+    boxes: '- [x] 1.1 a test\n- [x] 2.4 live page',
+    unrun: 'the value-persist + H0-use step of 2.4',
+  }));
+  const errors = checkChangeShape(root, dir).join('; ');
+  assert.match(errors, /未执行的检查 names task 2\.4, which is checked/);
+});
+
+test('the same record without the id passes', () => {
+  const root = tempRoot();
+  const dir = skipSpecsChange(root, tasksWith({
+    boxes: '- [x] 1.1 a test\n- [x] 2.4 live page',
+    unrun: 'the H0 live run on a signed-in home',
+  }));
+  assert.deepEqual(checkChangeShape(root, dir), []);
+});
+
+test('a checked task may not say it was not exercised', () => {
+  const root = tempRoot();
+  const dir = skipSpecsChange(root, tasksWith({ boxes: '- [x] 2.4 live page not exercised' }));
+  assert.match(checkChangeShape(root, dir).join('; '), /task 2\.4 is checked but says it was not run/);
+});
+
+test('an open task that says not exercised is not a contradiction', () => {
+  const root = tempRoot();
+  const dir = skipSpecsChange(root, tasksWith({ boxes: '- [ ] 2.4 live page not exercised' }));
+  assert.deepEqual(checkChangeShape(root, dir), []);
+});
+
+test('a checked task that only quotes the phrase is a reference, not a claim', () => {
+  const root = tempRoot();
+  const dir = skipSpecsChange(root, tasksWith({ boxes: '- [x] 2.4 assert `not exercised` is rejected' }));
+  assert.deepEqual(checkChangeShape(root, dir), []);
+});
+
 test('a renamed requirement left under its old name is reported', () => {
   const root = tempRoot();
   write(root, 'openspec/changes/archive/2026-01-01-rename/specs/deployment/spec.md',
