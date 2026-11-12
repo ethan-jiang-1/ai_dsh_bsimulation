@@ -41,13 +41,19 @@
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ sessionId: props.sessionId, run: match.path }),
               cache: 'no-store',
-            }).then(function () {
+            }).then(function (response) {
+              if (!response.ok) {
+                // A refused bind is not a successful one; let the next
+                // projection poll retry instead of pinning the token forever.
+                bindRef.current = null;
+                return;
+              }
               if (typeof view.reload === 'function') view.reload();
             }).catch(function () { bindRef.current = null; });
           })
           .catch(function () {});
         return function () { alive = false; };
-      }, [props.sessionId, cwd, view.failure && view.failure.code]);
+      }, [props.sessionId, cwd, view.failure]);
       var p = view.data;
       var level = null;
       var readiness = null;

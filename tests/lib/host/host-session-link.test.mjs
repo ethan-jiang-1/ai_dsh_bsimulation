@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
-import { readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
 import { installSessionLink } from '../../../packages/bizsim-pack/src/host/session-link.mjs';
 import { BP } from '../../helpers/paths.mjs';
 
@@ -99,6 +100,45 @@ test('repeated created events attach the same session idempotently', () => {
     handlers.get('session/created')({ header: { id: 'session-link-0004', cwd: workspace } });
   });
   assert.equal(readState(run).session_id, 'session-link-0004');
+});
+
+test('a different session cannot steal a run that already has an owner', () => {
+  const { workspace, run, home } = project();
+  mutateState(run, (state) => { state.session_id = 'session-owner-0001'; });
+  writeSessionLog(home, 'session-second-0002', workspace, run);
+  const { ctx, handlers, warnings } = harness();
+  installSessionLink(ctx);
+
+  withHome(home, () => {
+    handlers.get('session/event')({ header: { id: 'session-second-0002', cwd: workspace } }, { type: 'turn/start' });
+    assert.throws(
+      () => attachSession(run, 'session-second-0002'),
+      /already linked to session-owner-0001/,
+    );
+  });
+
+  assert.equal(readState(run).session_id, 'session-owner-0001');
+  assert.ok(warnings.some((text) => /already linked/.test(text)), 'the auto-link reports the refusal');
+});
+
+test('a session with no case at the first event links after the case is created', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-link-later-'));
+  const workspace = path.join(root, 'project');
+  const run = path.join(workspace, 'runs', 'case-later');
+  const home = path.join(root, 'home');
+  fs.mkdirSync(workspace, { recursive: true });
+  writeSessionLog(home, 'session-later-0001', workspace, run);
+  const { ctx, handlers } = harness();
+  installSessionLink(ctx);
+
+  withHome(home, () => {
+    handlers.get('session/event')({ header: { id: 'session-later-0001', cwd: workspace } }, { type: 'turn/start' });
+    assert.equal(fs.existsSync(path.join(run, 'state.json')), false, 'no case yet: nothing to link');
+    initRun({ runDir: run, bpPath: BP, runType: 'quick_review', question: 'Q?' });
+    handlers.get('session/event')({ header: { id: 'session-later-0001', cwd: workspace } }, { type: 'turn/start' });
+  });
+
+  assert.equal(readState(run).session_id, 'session-later-0001');
 });
 
 test('a session created before its log exists links on the first session event', () => {

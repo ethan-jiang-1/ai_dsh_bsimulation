@@ -45,6 +45,18 @@ test('init refuses an invalid slug before it creates a run set', () => {
   assert.equal(fs.existsSync(path.join(ws, 'runs')), false, 'a rejected init must not create the run set');
 });
 
+test('init refuses an invalid question before creating a run set', () => {
+  const base = tmp();
+  const ws = path.join(base, 'project');
+  fs.mkdirSync(ws);
+  const bp = bpFile(base);
+  for (const question of ['', 'two\nlines']) {
+    const result = bsim(['init', '--workspace', ws, '--bp', bp, '--type', 'quick_review', '--slug', 'badq', '--question', question]);
+    assert.notEqual(result.status, 0, `question ${JSON.stringify(question)} must be refused`);
+    assert.equal(fs.existsSync(path.join(ws, 'runs')), false, 'a refused question must not create a run set');
+  }
+});
+
 test('init refuses bad input without touching an existing run set', () => {
   const base = tmp();
   const ws = path.join(base, 'project');
@@ -65,6 +77,21 @@ test('init refuses bad input without touching an existing run set', () => {
     assert.notEqual(bsim(args).status, 0, `expected a refusal: ${args.join(' ')}`);
   }
   assert.deepEqual(snapshot(runs), before, 'a rejected init must not write in an existing run set');
+});
+
+test('init refuses a run bundle as workspace and writes nothing inside it', () => {
+  const base = tmp();
+  const ws = path.join(base, 'project');
+  fs.mkdirSync(ws);
+  const bp = bpFile(base);
+  assert.equal(bsim(['init', '--workspace', ws, '--bp', bp, '--type', 'quick_review', '--slug', 'outer']).status, 0);
+  const outer = path.join(ws, 'runs', 'case-outer');
+
+  const nested = bsim(['init', '--workspace', outer, '--bp', bp, '--type', 'quick_review', '--slug', 'inner']);
+
+  assert.notEqual(nested.status, 0);
+  assert.match(nested.stderr, /run bundle, not a project directory/);
+  assert.equal(fs.existsSync(path.join(outer, 'runs')), false, 'the refused init must not create a nested run set');
 });
 
 test('two concurrent init calls for one slug leave exactly one case', async () => {

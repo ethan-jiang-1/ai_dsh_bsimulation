@@ -254,6 +254,8 @@
       'settings.entry': '设置',
       'settings.entryWith': '{entry} · {pace}',
       'settings.entryUnread': '设置 · 未读取',
+      'settings.entryLocaleLost': '设置 · 语言未记录',
+      'settings.localeUnrecorded': '界面语言没有写入设置文件；H0 会按 zh 回退。检查连接后重试，或在 H0 说明交付语言。',
       'settings.note': '只写工作区的设置文件；不碰案件文件。',
       'new.title': '新建推演',
       'new.guide': '新建推演',

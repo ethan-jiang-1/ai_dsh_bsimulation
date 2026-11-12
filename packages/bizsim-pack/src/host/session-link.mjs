@@ -42,8 +42,8 @@ export function installSessionLink(ctx) {
       if (!sessionId || settled.has(sessionId)) return;
       const caseDir = resolveRunForSession(session, { workingDirectory: workingDirectoryOf(ctx) }).run ?? null;
       if (!caseDir) {
-        // Not a case workspace: nothing to link, and no later retry is useful.
-        if (remember) settled.add(sessionId);
+        // The H0 case is created later in this same session. Do not settle:
+        // a later event re-resolves the workspace and can link it.
         return;
       }
       if (remember) {

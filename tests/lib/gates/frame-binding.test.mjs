@@ -145,6 +145,23 @@ test('a derived posture row needs a real note', () => {
   assert.match(result.errors.join('; '), /family is derived and needs a real note/);
 });
 
+test('a duplicate posture table fails the frame gate', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  confirmFrame(runDir);
+  const file = path.join(runDir, 'frame/GOAL.md');
+  fs.appendFileSync(
+    file,
+    '\n## Run posture\n\n| field | value | source | note |\n|---|---|---|---|\n'
+      + '| family | platform | declared | second table |\n'
+      + '| evidence | magic | declared | second table |\n'
+      + '| output | slide_deck | declared | second table |\n',
+    'utf8',
+  );
+  const result = runGate(runDir, 'frame');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /Run posture appears more than once/);
+});
+
 test('a v10 frame without posture keeps the old rule', () => {
   const runDir = freshRun({ type: 'quick_review' });
   confirmFrame(runDir);

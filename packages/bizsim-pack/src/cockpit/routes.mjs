@@ -254,9 +254,14 @@ async function runSettingsRoute(req, res) {
     send(res, 400, { error: error.message });
     return;
   }
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)
+    || !payload.settings || typeof payload.settings !== 'object' || Array.isArray(payload.settings)) {
+    send(res, 400, { error: 'settings must be an object', code: 'invalid-settings-payload' });
+    return;
+  }
   try {
     const workspace = workspaceOfRequest(url, payload);
-    send(res, 200, { settings: writeRunSettings(workspace, payload.settings ?? {}) });
+    send(res, 200, { settings: writeRunSettings(workspace, payload.settings) });
   } catch (error) {
     // A refused settings write keeps its machine code and field so the client
     // can point at the group instead of showing a generic failure.

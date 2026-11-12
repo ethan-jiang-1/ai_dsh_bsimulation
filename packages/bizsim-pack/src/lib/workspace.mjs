@@ -110,12 +110,22 @@ export function resolveTarget({
 
 /**
  * Refuse a workspace inside the pack, the home, or a DSH-owned root — and a run
- * set, because every write entry passes through here.
+ * set or a run bundle, because every write entry passes through here.
  * @param {string} dir
  * @param {{ packRoot?: string, home?: string }} [options]
  */
 export function assertWorkspace(dir, { packRoot, home } = {}) {
   const target = requireDirectory(dir, 'workspace');
+  if (path.dirname(target) === target) {
+    throw new Error(`workspace ${target} is the filesystem root; choose a project directory`);
+  }
+  if (fs.existsSync(path.join(target, 'state.json'))) {
+    const parent = path.dirname(target);
+    const project = path.basename(parent) === 'runs' ? path.dirname(parent) : parent;
+    throw new Error(
+      `workspace ${target} is a run bundle, not a project directory; pass ${project} as the workspace`,
+    );
+  }
   refuseRunSet(target, dir);
   if (packRoot && insidePath(packRoot, target)) {
     throw new Error(`workspace ${target} is inside the pack (${packRoot}); choose a project directory outside it`);

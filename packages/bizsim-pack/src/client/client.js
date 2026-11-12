@@ -283,6 +283,8 @@ window.__ModuleLoader__.load({
       'settings.entry': '设置',
       'settings.entryWith': '{entry} · {pace}',
       'settings.entryUnread': '设置 · 未读取',
+      'settings.entryLocaleLost': '设置 · 语言未记录',
+      'settings.localeUnrecorded': '界面语言没有写入设置文件；H0 会按 zh 回退。检查连接后重试，或在 H0 说明交付语言。',
       'settings.note': '只写工作区的设置文件；不碰案件文件。',
       'new.title': '新建推演',
       'new.guide': '新建推演',
@@ -578,6 +580,8 @@ window.__ModuleLoader__.load({
       'settings.entry': 'Settings',
       'settings.entryWith': '{entry} · {pace}',
       'settings.entryUnread': 'Settings · Unavailable',
+      'settings.entryLocaleLost': 'Settings · Language not recorded',
+      'settings.localeUnrecorded': 'The interface language was not written to the settings file; H0 will fall back to zh. Retry after checking the connection, or state the delivery language in H0.',
       'settings.note': 'Writes the workspace settings file only; no case file.',
       'new.title': 'New simulation',
       'new.guide': 'New simulation',
@@ -1031,7 +1035,10 @@ window.__ModuleLoader__.load({
         settingsCache[key] = {
           workspace: key, loading: true, settings: null, persisted: null, error: null,
           saving: false, saved: false, saveError: null,
-          listeners: [], started: false, localeSyncing: false,
+          listeners: [], started: false, localeSyncing: false, localeError: null,
+          writeSeq: 0, writeChain: Promise.resolve(), loadSeq: 0,
+          retryTimer: null, retryCount: 0,
+          localeRetryTimer: null, localeRetryCount: 0, localeWanted: null,
         };
       }
       return settingsCache[key];
@@ -1040,6 +1047,7 @@ window.__ModuleLoader__.load({
       return {
         loading: current.loading, settings: current.settings, error: current.error,
         saving: current.saving, saved: current.saved, saveError: current.saveError,
+        localeError: current.localeError,
       };
     }
     function notifySettings(current) {
@@ -1055,6 +1063,21 @@ window.__ModuleLoader__.load({
         throw failure;
       });
     }
+    function clearReadRetry(current) {
+      if (!current || !current.retryTimer) return;
+      clearTimeout(current.retryTimer);
+      current.retryTimer = null;
+    }
+    function scheduleReadRetry(current) {
+      if (!current || current.retryTimer || current.retryCount >= 2 || current.listeners.length === 0) return;
+      current.retryCount += 1;
+      var delay = 250 * current.retryCount;
+      current.retryTimer = setTimeout(function () {
+        current.retryTimer = null;
+        if (current.listeners.length > 0) loadSettings(current.workspace);
+      }, delay);
+      if (current.retryTimer && typeof current.retryTimer.unref === 'function') current.retryTimer.unref();
+    }
     function loadSettings(workspace) {
       var current = settingsEntry(workspace);
       if (!current) return Promise.resolve();
@@ -1064,6 +1087,9 @@ window.__ModuleLoader__.load({
         notifySettings(current);
         return Promise.resolve();
       }
+      var seq = (current.loadSeq += 1);
+      var writeSeq = current.writeSeq;
+      clearReadRetry(current);
       current.loading = true;
       current.error = null;
       notifySettings(current);
@@ -1073,18 +1099,23 @@ window.__ModuleLoader__.load({
           return response.json();
         })
         .then(function (data) {
+          if (seq !== current.loadSeq || writeSeq !== current.writeSeq) return;
           current.settings = data && data.settings ? data.settings : null;
           current.persisted = current.settings;
           current.loading = false;
           current.error = null;
           current.saved = false;
           current.saveError = null;
+          current.retryCount = 0;
+          clearReadRetry(current);
           notifySettings(current);
         })
         .catch(function (error) {
+          if (seq !== current.loadSeq) return;
           current.loading = false;
           current.error = error.message;
           notifySettings(current);
+          scheduleReadRetry(current);
         });
     }
     function saveSettings(workspace, next) {
@@ -1095,36 +1126,47 @@ window.__ModuleLoader__.load({
         notifySettings(current);
         return Promise.resolve(null);
       }
+      var seq = (current.writeSeq += 1);
       current.settings = next;
       current.saving = true;
       current.saved = false;
       current.saveError = null;
       notifySettings(current);
-      return fetch('/bizsim/run-settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workspace: current.workspace, settings: next }),
-        cache: 'no-store',
-      })
-        .then(function (response) {
-          if (!response.ok) return settingsFailure(response);
-          return response.json();
+      var request = function () {
+        return fetch('/bizsim/run-settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ workspace: current.workspace, settings: next }),
+          cache: 'no-store',
         })
-        .then(function (data) {
-          current.settings = data && data.settings ? data.settings : current.settings;
-          current.persisted = current.settings;
-          current.saving = false;
-          current.saved = true;
-          current.saveError = null;
-          notifySettings(current);
-          return current.settings;
-        })
-        .catch(function (error) {
-          current.saving = false;
-          current.saveError = error.message;
-          notifySettings(current);
-          return null;
-        });
+          .then(function (response) {
+            if (!response.ok) return settingsFailure(response);
+            return response.json();
+          })
+          .then(function (data) {
+            if (seq !== current.writeSeq) return current.settings;
+            current.settings = data && data.settings ? data.settings : current.settings;
+            current.persisted = current.settings;
+            current.saving = false;
+            current.saved = true;
+            current.saveError = null;
+            notifySettings(current);
+            return current.settings;
+          })
+          .catch(function (error) {
+            if (seq !== current.writeSeq) return null;
+            current.saving = false;
+            current.saveError = error.message;
+            notifySettings(current);
+            return null;
+          });
+      };
+      // One writer per workspace: a locale sync and a user save must reach the
+      // host in call order, and an older response must never replace a newer
+      // value on screen or in `persisted`.
+      var pending = current.writeChain.then(request, request);
+      current.writeChain = pending;
+      return pending;
     }
     var SETTINGS_FIELDS = ['pace', 'evidence', 'output'];
     /**
@@ -1169,7 +1211,7 @@ window.__ModuleLoader__.load({
       var current = settingsEntry(workspace);
       if (!current) return function () {};
       current.listeners.push(listener);
-      if (!current.started) {
+      if (!current.started || (current.error && !current.loading)) {
         current.started = true;
         loadSettings(workspace).then(function () { listener(settingsSnapshot(current)); });
       } else {
@@ -1177,21 +1219,24 @@ window.__ModuleLoader__.load({
       }
       return function () {
         current.listeners = current.listeners.filter(function (item) { return item !== listener; });
-        if (current.listeners.length === 0) current.started = false;
+        if (current.listeners.length === 0) {
+          current.started = false;
+          clearReadRetry(current);
+        }
       };
     }
     function useSettings(workspace) {
-      var state = React.useState({ loading: Boolean(workspace), settings: null, error: null, saving: false, saved: false, saveError: null });
+      var state = React.useState({ loading: Boolean(workspace), settings: null, error: null, saving: false, saved: false, saveError: null, localeError: null });
       var view = state[0];
       var setView = state[1];
       React.useEffect(function () {
         if (!workspace) {
-          setView({ loading: false, settings: null, error: 'no-workspace', saving: false, saved: false, saveError: null });
+          setView({ loading: false, settings: null, error: 'no-workspace', saving: false, saved: false, saveError: null, localeError: null });
           return undefined;
         }
         // A session switch is a new workspace: never keep the previous file's
         // values on screen while the new one loads.
-        setView({ loading: true, settings: null, error: null, saving: false, saved: false, saveError: null });
+        setView({ loading: true, settings: null, error: null, saving: false, saved: false, saveError: null, localeError: null });
         return subscribeSettings(workspace, function (next) { setView(next); });
       }, [workspace]);
       return view;
@@ -1209,13 +1254,73 @@ window.__ModuleLoader__.load({
       next.locale = want;
       return next;
     }
+    function clearLocaleRetry(current) {
+      if (!current || !current.localeRetryTimer) return;
+      clearTimeout(current.localeRetryTimer);
+      current.localeRetryTimer = null;
+    }
+    function scheduleLocaleRetry(current, locale) {
+      if (!current || current.localeRetryTimer || current.localeRetryCount >= 2 || current.listeners.length === 0) return;
+      current.localeRetryCount += 1;
+      var delay = 500 * current.localeRetryCount;
+      current.localeRetryTimer = setTimeout(function () {
+        current.localeRetryTimer = null;
+        if (current.localeWanted !== locale) return;
+        syncSettingsLocale(current.workspace, locale);
+      }, delay);
+      if (current.localeRetryTimer && typeof current.localeRetryTimer.unref === 'function') current.localeRetryTimer.unref();
+    }
     function syncSettingsLocale(workspace, locale) {
       var current = settingsEntry(workspace);
-      if (!current || current.localeSyncing || !current.settings) return;
-      var next = settingsLocalePatch(settingsForSave(current.settings, current.persisted), locale);
-      if (!next) return;
+      if (!current) return;
+      if (current.localeWanted !== locale) {
+        current.localeWanted = locale;
+        current.localeRetryCount = 0;
+        if (current.localeError) {
+          current.localeError = null;
+          notifySettings(current);
+        }
+        clearLocaleRetry(current);
+      }
+      if (current.localeSyncing || current.saving || !current.persisted) return;
+      // The locale handoff is a metadata patch over the *persisted* snapshot,
+      // never over an unsaved draft and never over a newer user save.
+      var next = settingsLocalePatch(settingsForSave(current.persisted, current.persisted), locale);
+      if (!next) {
+        current.localeRetryCount = 0;
+        if (current.localeError) {
+          current.localeError = null;
+          notifySettings(current);
+        }
+        clearLocaleRetry(current);
+        return;
+      }
       current.localeSyncing = true;
-      saveSettings(workspace, next).then(function () { current.localeSyncing = false; });
+      saveSettings(workspace, next).then(function (saved) {
+        current.localeSyncing = false;
+        if (current.localeWanted !== locale) {
+          // The human changed the interface language while this write was in
+          // flight; the newer locale wins, not the completed older one.
+          syncSettingsLocale(current.workspace, current.localeWanted);
+          return;
+        }
+        if (saved) {
+          current.localeRetryCount = 0;
+          if (current.localeError) {
+            current.localeError = null;
+            // saveSettings already notified its own success; clear the named
+            // locale failure explicitly so the entry returns to the pace.
+            notifySettings(current);
+          }
+          clearLocaleRetry(current);
+        } else {
+          // The generic saveError is not enough here: H0 will fall back to zh
+          // when this file has no locale, so the UI carries a named state.
+          current.localeError = locale;
+          notifySettings(current);
+          scheduleLocaleRetry(current, locale);
+        }
+      });
     }
     function useRunSettings(workspace, locale) {
       var view = useSettings(workspace);
@@ -1237,7 +1342,7 @@ window.__ModuleLoader__.load({
       var workspace = state[0];
       var setWorkspace = state[1];
       React.useEffect(function () {
-        if (currentCwd) setWorkspace(currentCwd);
+        setWorkspace(currentCwd || '');
       }, [currentCwd]);
       React.useEffect(function () {
         if (workspace || typeof fetch !== 'function') return undefined;
@@ -1720,13 +1825,19 @@ window.__ModuleLoader__.load({
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ sessionId: props.sessionId, run: match.path }),
               cache: 'no-store',
-            }).then(function () {
+            }).then(function (response) {
+              if (!response.ok) {
+                // A refused bind is not a successful one; let the next
+                // projection poll retry instead of pinning the token forever.
+                bindRef.current = null;
+                return;
+              }
               if (typeof view.reload === 'function') view.reload();
             }).catch(function () { bindRef.current = null; });
           })
           .catch(function () {});
         return function () { alive = false; };
-      }, [props.sessionId, cwd, view.failure && view.failure.code]);
+      }, [props.sessionId, cwd, view.failure]);
       var p = view.data;
       var level = null;
       var readiness = null;
@@ -2652,6 +2763,9 @@ window.__ModuleLoader__.load({
       var base = tr(t, 'settings.entry');
       if (!view || !view.settings) return base;
       if (view.error) return tr(t, 'settings.entryUnread', base);
+      // H0 falls back to zh when the locale write never lands; the entry says so
+      // instead of pretending the language will follow the interface.
+      if (view.localeError) return tr(t, 'settings.entryLocaleLost', base);
       if (view.saveError) return base;
       var pace = view.settings.pace;
       if (SETTINGS_PACE_VALUES.indexOf(pace) < 0) return base;
@@ -2752,11 +2866,16 @@ window.__ModuleLoader__.load({
           React.createElement('p', { className: 'bsim-note' }, tr(t, 'settings.note')));
       }
 
+      var localeProblem = view.localeError
+        ? React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'settings.localeUnrecorded'))
+        : null;
+
       return React.createElement(CockpitShell, {
         kind: 'cockpit',
         header: React.createElement(SurfaceHeader, { t: t, title: tr(t, 'settings.title'), locale: props.locale }),
         children: React.createElement('div', null,
           React.createElement('p', { className: 'bsim-note' }, tr(t, 'settings.subtitle')),
+          localeProblem,
           body),
       });
     }

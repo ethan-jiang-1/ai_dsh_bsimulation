@@ -253,6 +253,8 @@
       'settings.entry': 'Settings',
       'settings.entryWith': '{entry} · {pace}',
       'settings.entryUnread': 'Settings · Unavailable',
+      'settings.entryLocaleLost': 'Settings · Language not recorded',
+      'settings.localeUnrecorded': 'The interface language was not written to the settings file; H0 will fall back to zh. Retry after checking the connection, or state the delivery language in H0.',
       'settings.note': 'Writes the workspace settings file only; no case file.',
       'new.title': 'New simulation',
       'new.guide': 'New simulation',

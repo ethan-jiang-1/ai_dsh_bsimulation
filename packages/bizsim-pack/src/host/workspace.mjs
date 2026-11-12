@@ -95,6 +95,16 @@ function runInsideWorkspace(run, workspace) {
   return insidePath(root, run);
 }
 
+/** The existing driver recorded in a run bundle, or null when unreadable/none. */
+function sessionOwnerOf(run) {
+  try {
+    const state = JSON.parse(fs.readFileSync(path.join(run, 'state.json'), 'utf8'));
+    return typeof state?.session_id === 'string' && state.session_id !== '' ? state.session_id : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Bind one live session to a run. Returns `{ run }` or `{ error }`; it never
  * throws, because a binding failure must leave the session usable.
@@ -115,6 +125,10 @@ export async function enterSession(ctx, { sessionId, run } = {}) {
   if (typeof workspace !== 'string' || workspace === '') return { error: 'session has no workspace directory' };
   if (!isRunDir(run)) return { error: `run ${run} is not a run bundle` };
   if (!runInsideWorkspace(run, workspace)) return { error: `run ${run} is outside ${workspace}/runs` };
+  const owner = sessionOwnerOf(run);
+  if (owner && owner !== sessionId) {
+    return { error: `run ${run} is already linked to ${owner}; refusing to bind ${sessionId}` };
+  }
   const service = ctx?.get?.('workingDirectory');
   if (!service || typeof service.set !== 'function') return { error: 'working-directory service is unavailable' };
   try {

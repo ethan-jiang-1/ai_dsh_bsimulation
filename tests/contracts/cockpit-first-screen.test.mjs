@@ -51,3 +51,13 @@ test('opening a run binds the session before opening it', () => {
   assert.ok(open > enter, 'the session opens only after the binding request');
   assert.match(source, /openSelected\(item\.workspace\.workspaceId, item\.row\.path\)/);
 });
+
+test('a refused bind resets and remains retryable', () => {
+  const source = fs.readFileSync(BUNDLE, 'utf8');
+  const enter = source.indexOf("fetch('/bizsim/session/enter'");
+  assert.ok(enter > 0, 'the client must call the enter route');
+  const tail = source.slice(enter, enter + 900);
+  assert.match(tail, /response\.ok/, 'a non-2xx bind must be recognized');
+  assert.match(tail, /bindRef\.current = null/, 'a refused bind must clear the token');
+  assert.match(source, /\[props\.sessionId, cwd, view\.failure\]/, 'the poll must be able to retry the bind');
+});

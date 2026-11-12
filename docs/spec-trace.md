@@ -14,6 +14,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | assessment | Only settled D-IDs support a conclusion | `tests/lib/gates/did-settlement.test.mjs` :: a draft D-ID in the core conclusion fails |
 | candidate-plan | Candidate plans declare a level and its minimum rows | `tests/lib/gates/candidate-plan.test.mjs` :: a thin plan, a placeholder owner, and a missing candidate section fail |
 | host-boundary | The host half binds a session to its run bundle | `tests/lib/host/host-workspace.test.mjs` :: enterSession binds a contained run and reports every refusal |
+| host-boundary | The host session link retries a case created later | `tests/lib/host/host-session-link.test.mjs` :: a session with no case at the first event links after the case is created |
 | cockpit | The cockpit reads one host projection | `tests/lib/cockpit/cockpit.test.mjs` :: the projection returns the v2 run, readiness, brief, ask, and FINAL |
 | cockpit | The client offers one entry: a new session plus a pasted BP | `tests/contracts/cockpit-client.test.mjs` :: the client registers four sidebar tabs and their chips |
 | cockpit | The client tab is read-only and session-local | `tests/contracts/cockpit-client.test.mjs` :: the client registers four sidebar tabs and their chips |
@@ -24,6 +25,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | cockpit | The cockpit has a cases home | `tests/lib/cockpit/cockpit-cases.test.mjs` :: the cases route returns project metadata and writes nothing |
 | cockpit | The run settings page is a right-sidebar page | `tests/contracts/cockpit-settings-client.test.mjs` :: selecting custom with no text shows an inline error and writes nothing |
 | cockpit | Run settings persist as one workspace file | `tests/lib/cockpit/cockpit-cases.test.mjs` :: the settings route records the interface locale and preserves it on a save |
+| cockpit | Run settings writes serialize and recover | `tests/contracts/cockpit-settings-client.test.mjs` :: a delayed locale write cannot overwrite a later user save |
 | cockpit | A newly created case opens its own empty state | `tests/lib/host/host-session-link.test.mjs` :: a session created on the project workspace links through the bsim writer |
 | cockpit | The cockpit projects a bounded process document | `tests/lib/cockpit/cockpit-process.test.mjs` :: the process document carries the eight phases and the finalize skips |
 | cockpit | The process tab is read-only and auditable | `tests/contracts/cockpit-client.test.mjs` :: the process tab is read-only and does not poll |

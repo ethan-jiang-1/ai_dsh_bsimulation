@@ -32,6 +32,12 @@ function placeholder(value) {
  * @returns {{ present: boolean, rows: Array<{field: string, value: string, source: string, note: string}>, errors: string[] }}
  */
 export function parsePosture(text) {
+  const headings = String(text ?? '')
+    .split('\n')
+    .filter((line) => /^##\s+Run posture\s*$/i.test(line.trim())).length;
+  if (headings > 1) {
+    return { present: true, rows: [], errors: ['## Run posture appears more than once'] };
+  }
   const table = sectionTable(text, 'Run posture');
   if (!table) return { present: false, rows: [], errors: [] };
   const errors = [];

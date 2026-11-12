@@ -45,7 +45,7 @@ There is no case yet. Do not create one before the human confirms.
    research preview (if a decision-critical fact is missing, an approved URL
    batch), the BP summary + top gaps, and a stop option. Recommended option
    first.
-5. On stop: say what is missing and stop. Create nothing.
+5. On stop: say what is missing, call `update_goal complete` with note "H0 stopped; no case", and stop. Create nothing; do not leave the run goal active.
 6. On confirm, create the case once, from the BP you read. **Create before
    reading any Basis, evidence, or method reference — those belong to the next
    phase; do not start Basis work in this turn:**
@@ -56,8 +56,13 @@ There is no case yet. Do not create one before the human confirms.
      delivery language in H0; then pass `--language zh|en`. The recorded
      `locale` is the source; `init` logs `language_source=settings|default` and
      warns when it falls back;
-   - `bsim session <workspace>/runs/case-<slug> --id "$DSH_SESSION_ID"`;
-   - remove the inbox file.
+   - set the session working directory to `<workspace>/runs/case-<slug>` with the
+     `working_directory` tool; this emits the `working-directory/change` the bind
+     and trace/publish proofs require. A fresh session has no such change, so
+     `bsim session` must come after this step, not before;
+   - `bsim session <workspace>/runs/case-<slug> --id "$DSH_SESSION_ID"` (from
+     inside the run, `./bin/bsim session . --id "$DSH_SESSION_ID"` is equivalent);
+   - remove `<workspace>/runs/_inbox-<slug>.md`.
 7. Write the full `<run>/frame/GOAL.md` from the BP you already read (objective,
    intended outcome, SM/FC/DP rows, owner, non-goals, risk posture, and
    `## Run posture`). Do not do new research or Basis work here. The posture is

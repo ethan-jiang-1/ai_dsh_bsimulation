@@ -180,3 +180,16 @@ test('the compass names a declared posture', () => {
   const text = deriveCompass(runDir, readState(runDir));
   assert.match(text, /- posture: family=underwriting, evidence=bp_only, output=brief/);
 });
+
+test('a duplicate posture table shows none in the compass', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  confirmFrame(runDir);
+  fs.appendFileSync(
+    path.join(runDir, 'frame/GOAL.md'),
+    '\n## Run posture\n\n| field | value | source | note |\n|---|---|---|---|\n'
+      + '| family | platform | declared | second table |\n',
+    'utf8',
+  );
+  const text = deriveCompass(runDir, readState(runDir));
+  assert.match(text, /- posture: none/);
+});

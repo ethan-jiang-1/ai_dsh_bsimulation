@@ -57,6 +57,13 @@ export function attachSession(runDir, sessionId) {
       );
     }
   }
+  const current = readState(runDir);
+  if (typeof current.session_id === 'string' && current.session_id !== ''
+    && current.session_id !== sessionId) {
+    throw new Error(
+      `run is already linked to ${current.session_id}; refusing to relink it to ${sessionId}`,
+    );
+  }
   const state = mutateState(runDir, (draft) => {
     draft.session_id = sessionId;
   });

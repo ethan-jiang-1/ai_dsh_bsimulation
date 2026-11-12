@@ -49,6 +49,10 @@ export const init = {
       process.stderr.write(`bsim: no interface language recorded in ${runSettingsPath(workspace)}; using ${delivery.language}; pass --language zh|en to override\n`);
     }
     const slug = assertCaseSlug(optionalText(flags, 'slug', defaultCaseSlug()));
+    const question = optionalText(flags, 'question', 'TBD in H0.');
+    if (typeof question !== 'string' || question.trim() === '' || /[\r\n]/.test(question)) {
+      throw new Error('question must be a non-empty single line');
+    }
     const runs = path.join(workspace, 'runs');
     const runDir = path.join(runs, `case-${slug}`);
     if (fs.existsSync(runDir)) throw new Error(`case-${slug} already exists in ${runs}; choose another --slug`);
@@ -60,7 +64,7 @@ export const init = {
       runType,
       language: delivery.language,
       languageSource: delivery.source,
-      question: optionalText(flags, 'question', 'TBD in H0.'),
+      question,
     });
     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`);
     return 0;

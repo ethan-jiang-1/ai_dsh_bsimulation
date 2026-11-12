@@ -99,6 +99,25 @@ test('a run set is refused as a workspace and the parent is named', () => {
   assert.equal(resolved.runSet, runSet);
 });
 
+test('a run bundle is refused as a workspace and the parent is named', () => {
+  const project = tmp();
+  const runSet = path.join(project, 'runs');
+  makeRunSet(runSet);
+  assert.throws(
+    () => assertWorkspace(path.join(runSet, 'case-a')),
+    (error) => error.message.includes('is a run bundle, not a project directory')
+      && error.message.includes(`pass ${fs.realpathSync(project)} as the workspace`),
+  );
+  assert.equal(assertWorkspace(project), fs.realpathSync(project));
+});
+
+test('the filesystem root is refused as a workspace', () => {
+  assert.throws(
+    () => assertWorkspace(path.parse(process.cwd()).root),
+    /filesystem root/,
+  );
+});
+
 test('a directory that qualifies as both stays a workspace', () => {
   const project = tmp();
   makeRunSet(path.join(project, 'runs'));

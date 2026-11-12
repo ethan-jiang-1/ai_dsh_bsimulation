@@ -102,6 +102,34 @@ test('the writer refuses an empty custom before creating the run set', () => {
   }
 });
 
+test('a null or invalid locale keeps the recorded interface locale', () => {
+  const { root, workspace } = tempWorkspace();
+  try {
+    writeRunSettings(workspace, { locale: 'en' });
+    writeRunSettings(workspace, { pace: 'fast', locale: null });
+    assert.equal(readRunSettings(workspace).locale, 'en', 'null must not drop the recorded locale');
+    assert.equal(readRunSettings(workspace).pace, 'fast');
+    writeRunSettings(workspace, { pace: 'slow', locale: 'fr' });
+    assert.equal(readRunSettings(workspace).locale, 'en', 'an invalid value must not drop the recorded locale');
+    writeRunSettings(workspace, { locale: 'zh' });
+    assert.equal(readRunSettings(workspace).locale, 'zh', 'an explicit valid locale wins');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a failed atomic write leaves no temporary file', () => {
+  const { root, workspace } = tempWorkspace();
+  try {
+    fs.mkdirSync(path.join(workspace, 'runs', '_run-settings.json'), { recursive: true });
+    assert.throws(() => writeRunSettings(workspace, { pace: 'fast' }));
+    const leftovers = fs.readdirSync(path.join(workspace, 'runs')).filter((name) => name.includes('.tmp'));
+    assert.deepEqual(leftovers, [], 'a failed rename must clean its own temp file');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('a legacy empty custom reads as auto without rewriting the file', () => {
   const { root, workspace } = tempWorkspace();
   try {
@@ -124,4 +152,8 @@ test('the start skill states the mapping and the H0 error surface', () => {
   assert.match(skill, /`custom`[\s\S]{0,200}`note`/, 'the skill must put custom text in the posture note');
   assert.match(skill, /closest legal enum/i);
   assert.match(skill, /gate frame|frame` gate/, 'the frame gate stays the backstop, named at H0');
+  assert.match(skill, /On stop:[\s\S]{0,300}update_goal complete/, 'H0 stop must close the run goal');
+  assert.match(skill, /H0 stopped; no case/);
+  assert.match(skill, /working_directory[\s\S]{0,400}bsim session/, 'the creating session must set cwd before the bind');
+  assert.match(skill, /working-directory\/change/);
 });

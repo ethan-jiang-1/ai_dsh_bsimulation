@@ -468,12 +468,13 @@ a composer entry SHALL open it.
 
 ### Requirement: Run settings persist as one workspace file
 
-The page SHALL read and write `<workspace>/runs/_run-settings.json` through
+The page SHALL read/write `<workspace>/runs/_run-settings.json` via
 `GET/POST /bizsim/run-settings`; the route SHALL validate the workspace and write
-only that file. Every label SHALL exist in both `zh` and `en`, with no CJK
-literal outside the `zh` dictionary. The file SHALL also carry an optional
-`locale` (`zh` | `en`), the interface locale the client last observed: no page
-control, and no save may drop it.
+only it. A `POST` SHALL require a plain `settings` object; a missing or
+non-object payload SHALL be refused without changing the file, and a failed
+write SHALL leave the previous file and no temporary file. Labels SHALL exist in both
+locales; no CJK outside `zh`. The file MAY carry `locale` (`zh`|`en`);
+no page control, and no save may drop it.
 
 #### Scenario: Both locales carry the copy
 
@@ -485,6 +486,19 @@ control, and no save may drop it.
 - **WHEN** the page saves a value
 - **THEN** only `<workspace>/runs/_run-settings.json` changes; no run file is
   touched
+
+#### Scenario: A malformed payload changes nothing
+
+- **WHEN** a POST omits `settings`, or sends `null`, an array, or a scalar
+- **THEN** the route answers 400 with a readable code, and the previous file
+  bytes and directory listing are unchanged
+
+#### Scenario: A failed write leaves no residue
+
+- **WHEN** the atomic rename cannot complete (for example the target path is
+  occupied by a directory)
+- **THEN** the route answers 400, the previous file is unchanged, and no `.tmp`
+  file remains in `runs/`
 
 #### Scenario: The client records the interface locale
 
@@ -590,3 +604,39 @@ entry SHALL NOT claim a pace; it SHALL render a deterministic fallback.
 - **WHEN** the entry renders a label
 - **THEN** it writes no file, and the `start` skill still reads
   `runs/_run-settings.json` for the pace
+
+### Requirement: Run settings writes serialize and recover
+
+The client SHALL serialize run-settings writes per workspace in call order; a
+delayed locale handoff SHALL NOT overwrite a later save, and an older response
+SHALL NOT replace a newer value. A failed settings read or locale write SHALL be
+retried a bounded number of times. An empty session cwd SHALL clear the settings
+workspace.
+
+#### Scenario: A delayed locale write loses to a later save
+
+- **WHEN** a locale POST is in flight and the human saves a pace
+- **THEN** the save is sent after the locale POST, the final file carries the
+  human pace, and the entry shows that pace
+
+#### Scenario: An older response is stale
+
+- **WHEN** a newer save has already been issued and an older response arrives
+- **THEN** the cache and the visible settings keep the newer value
+
+#### Scenario: A failed read recovers
+
+- **WHEN** the first settings GET fails and a bounded retry (or a second
+  subscriber) succeeds
+- **THEN** the entry leaves its fallback and shows the loaded pace
+
+#### Scenario: A failed locale write retries
+
+- **WHEN** the locale POST fails and a bounded retry succeeds
+- **THEN** `locale` is recorded and H0 can follow the interface language
+
+#### Scenario: The session cwd clears
+
+- **WHEN** the active session's cwd becomes empty
+- **THEN** the settings page stops using the previous workspace and shows the
+  startup workspace or the no-workspace state

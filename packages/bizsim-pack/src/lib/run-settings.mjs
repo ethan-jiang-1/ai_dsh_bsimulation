@@ -185,12 +185,19 @@ export function writeRunSettings(workspace, input) {
   const dir = path.join(workspace, 'runs');
   fs.mkdirSync(dir, { recursive: true });
   const recorded = readRunSettings(workspace).locale;
-  const locale = input !== null && typeof input === 'object' && 'locale' in input ? input.locale : recorded;
+  const requested = input !== null && typeof input === 'object' && 'locale' in input ? input.locale : undefined;
+  const locale = requested === 'zh' || requested === 'en' ? requested : recorded;
   const next = normalizeRunSettings({ ...input, locale, updatedAt: new Date().toISOString() });
   const file = runSettingsPath(workspace);
   const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
-  fs.renameSync(tmp, file);
+  let committed = false;
+  try {
+    fs.writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+    fs.renameSync(tmp, file);
+    committed = true;
+  } finally {
+    if (!committed) fs.rmSync(tmp, { force: true });
+  }
   return next;
 }
 

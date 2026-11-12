@@ -186,6 +186,204 @@ R1-H9b: output enums diverge — settings-only=["auto","custom"] posture-only=[]
 - X5：`export/import` 是否保留 posture；v10 老 run；旧创建路由/组件与新 H0 共存；
   `retire-new-case-form` 落地后的回归。
 
+## Round 2（X1/X2/X3/X5 修复回归 + 新面）
+
+**选面理由：** Round 1 修完后，最大的未知不再是原实现，而是**修复本身**：新的共享
+settings store、locale handoff、workspace guard、binding 路径和 posture parser 都是
+刚写的行为；同时 X3 的 live H0 仍未跑。本轮先用 keyless/静态把修复面打穿。
+
+**本轮边界：** 只跑 keyless + 静态；不开 live 模型；本卡不改产品代码；缺陷修复走
+单独的 change。
+
+| ID | 假设 | 独立 oracle | 结果 |
+|---|---|---|---|
+| R2-H1 | 第二个 session 不能把已属于别人的 run 抢走 | cockpit spec「A run created by another session SHALL NOT be bound」；D119 | **confirmed** → [BUG binding](../bugs/2026-11-12-session-binding-steals-run.md) |
+| R2-H2 | run bundle / 文件系统根不能当 workspace | run-protocol「case only under `<workspace>/runs`」；D89/D90 | **confirmed** → [BUG workspace](../_archive/bugs/2026-11-12-workspace-guard-accepts-run-bundle.md) |
+| R2-H3 | 设置 POST 缺 `settings` 不能重置已有值 | cockpit「Run settings persist as one workspace file」 | **confirmed** → [BUG reset](../_archive/bugs/2026-11-12-settings-post-missing-settings-resets.md) |
+| R2-H4 | 设置写入失败不能留下 `.tmp` | 同一 requirement 的「write only that file」 | **confirmed** → [BUG temp](../_archive/bugs/2026-11-12-settings-write-failure-leaves-temp.md) |
+| R2-H5 | 延迟的 locale POST 不能覆盖后发的用户保存 | cockpit「A settings save preserves the locale」+ D120 | **confirmed** → [BUG race](../_archive/bugs/2026-11-12-settings-locale-save-race.md) |
+| R2-H6 | locale 写入失败要有有界重试，不能永远回退 zh | 归档卡 B4「交付语言跟随界面」；D120 | **confirmed** → [BUG retry](../_archive/bugs/2026-11-12-settings-locale-write-failure-not-retried.md) |
+| R2-H7 | 设置读取失败后要能恢复，不能永久不可用 | 归档卡 B2/B3 的可用性 | **confirmed** → [BUG read](../_archive/bugs/2026-11-12-settings-read-failure-no-retry.md) |
+| R2-H8 | cwd 清空后不能继续写旧 workspace | 设置页的 workspace 单一来源 | **confirmed** → [BUG stale](../_archive/bugs/2026-11-12-settings-workspace-stale-after-session-clear.md) |
+| R2-H9 | 第二张 Run posture 表必须让 frame gate 红 | run-protocol「exactly one table」 | **confirmed** → [BUG posture](../_archive/bugs/2026-11-12-posture-duplicate-table-ignored.md) |
+| R2-H10 | 非法 `--question` 必须在 run-set 写入前被拒 | deployment「A rejected init leaves the workspace unchanged」 | **confirmed** → [BUG question](../_archive/bugs/2026-11-12-init-question-failure-leaves-run-set.md) |
+
+**实跑：**
+
+- `runtime/tmp/explore/round2-session-link.mjs`、`round2-enter-session.mjs`：修复前
+  `stolen:true` / `bound:[run]`；修复后 owner 不变、route 返回 refusal。
+- `runtime/tmp/explore/round2-route.mjs`：缺 `settings` 从 200 改 400；失败 rename
+  无 `.tmp`；run bundle / `/` 被拒。
+- `runtime/tmp/explore/round2-store.mjs`：locale/save 竞态、读失败不重试、cwd 清空
+  stale；修复后由 `cockpit-settings-client.test.mjs` 的 4 个新 hook 测试覆盖。
+- `runtime/tmp/explore/round2-posture.mjs`：修复前 `{ok:true}`；修复后
+  `Run posture appears more than once`。
+
+**修复落点（10 个 confirmed，10 个已修）：**
+
+| BUG | fix change | 状态 |
+|---|---|---|
+| binding steal | `session-binding-ownership` | 已应用，protected，待用户 review 后归档 |
+| workspace guard | `workspace-guard` | archived |
+| settings reset + temp | `settings-file-integrity` | archived（2 张卡同一 closeout） |
+| locale race + retry + read retry + stale cwd | `settings-store-lifecycle` | archived（4 张卡同一 closeout） |
+| duplicate posture | `posture-single-table` | archived |
+| init question residue | `init-question-prestage` | archived |
+
+**验证：** `pnpm test` 1086 pass / 0 fail；`pnpm verify:fast` 15 gates PASS；
+`pnpm openspec:check` PASS；新增 `cockpit` requirement 的 spec-trace 行已补；
+protected 的 binding change 任务/证据已齐，等待用户 review。
+
+**新发现但未立卡的观察：**
+
+- settings 文件损坏/是目录仍静默读成默认 auto；本轮未改（上一轮已记录，设计只授权
+  「无文件 → 默认」）。
+- `settingsEntryLabel` 在「无缓存 + 读失败」时显示裸入口而不是 `未读取`；
+  spec 只要求不声称档位，裸入口是合法 fallback，未升级为 BUG。
+- 新增的 bounded retry 使用真实 timer；浏览器 live 的恢复时序仍待到 X2 真页面轮。
+
+**未跑（下一轮）：** X3 live H0 的 stop / confirm / bind / 同会话重试；X5
+`export/import` posture、v10 老 run、旧创建路由回归；X2 真页面 B3 after 截图、
+B5 只读语义、真实会话切换。
+
+## Round 3（X3 相邻：host auto-link 的 settle）
+
+**选面理由：** Round 2 修了绑定 ownership，但 host auto-link 的**重试生命周期**还没打：
+一个 session 在第一轮事件时没有 case，是否就被永久标记为 settled？
+
+| ID | 假设 | 独立 oracle | 结果 |
+|---|---|---|---|
+| R3-H1 | 第一轮无 case 的 session，在 H0 建案后仍能被 host auto-link 链接 | host-boundary「the host half binds a session」；D119 | **confirmed** → [BUG settle](../_archive/bugs/2026-11-12-session-link-settles-before-case.md) |
+
+**实跑：** `runtime/tmp/explore/round3-session-link-settle.mjs`：修复前
+`session_id:null`（第一轮无 case 即 `settled`，后续建案不再尝试）；修复后
+`session_id:"session-later-0001"`。
+
+**修复：** `session-link-retry`（archived）——no-case 分支不再写 `settled`；后续
+`session/event` 继续解析。成功链接/owner 拒绝行为不变；host-session-link 测试 +
+`pnpm test` 1082 pass / `verify:fast` PASS。
+
+**未跑：** 同 Round 2 的 live H0 / export-import / 真页面；本轮只做了 host 监听器的
+keyless 回归。
+
+## Round 4（X1 相邻：locale 不能被一次保存丢掉）
+
+**选面理由：** Round 2 修了 locale 的写入/竞态，但「一次保存能不能把已经记录的
+locale 擦掉」还没判。规范写得很硬：`no save may drop it`。
+
+| ID | 假设 | 独立 oracle | 结果 |
+|---|---|---|---|
+| R4-H1 | `locale: null` 或非法 locale 的保存不能覆盖已记录的 `en` | cockpit「Run settings persist as one workspace file」 | **confirmed** → [BUG locale-null](../_archive/bugs/2026-11-12-settings-null-locale-drops-recorded.md) |
+
+**实跑：** `writeRunSettings({locale:'en'})` → `writeRunSettings({pace:'fast',
+locale:null})` 后读回 `locale:null`；路由同样 200 并丢值。
+
+**修复：** `fix: direct` — 只有合法 `zh`/`en` 输入才覆盖，`null`/空/未知值保留已记录
+locale；新增 writer 测试。`pnpm test` 1083 pass / 0 fail；`verify:fast` 15 gates PASS。
+
+**未跑：** 同前，live / 真页面仍留待后续轮。
+
+## Round 5（X2 相邻：locale 重试的版本）
+
+**选面理由：** Round 4 修了「null 不能丢 locale」，但重试 timer 捕获旧 locale；
+界面语言在重试等待中切换时，旧 timer 可能写回旧值。
+
+| ID | 假设 | 独立 oracle | 结果 |
+|---|---|---|---|
+| R5-H1 | 旧 locale 的重试不能覆盖新 locale 的写入 | D120「the interface locale the client last observed」 | **confirmed** → [BUG retry-stale](../_archive/bugs/2026-11-12-locale-retry-stale-after-switch.md) |
+
+**实跑/修复：** 新增 hook 测试（en 写失败 → 切 zh → zh 也失败 → 放行）；修复前
+最后一次成功 POST 为 en，修复后为 zh。`syncSettingsLocale` 记录 `localeWanted`，
+切换时清旧 timer/计数，在旧请求落地后若 locale 已变则重新同步新 locale；timer
+触发前再检查 `localeWanted`。`fix: direct`；`pnpm test` 1084 pass / 0 fail；
+`verify:fast` 15 gates PASS。
+
+**未跑：** live / 真页面仍待后续轮。
+
+## Round 6（X3 相邻：客户端 bind 失败的恢复）
+
+**选面理由：** host 侧的 bind 失败响应已被绑定守卫覆盖，但客户端如何对待一次
+非 2xx 的 `/bizsim/session/enter` 还没判。
+
+| ID | 假设 | 独立 oracle | 结果 |
+|---|---|---|---|
+| R6-H1 | bind 非 2xx 后不应永久保留 token，下一次投影轮询应能重试 | cockpit「The client binds the run created by its session」 | **confirmed** → [BUG bind-retry](../_archive/bugs/2026-11-12-bind-failure-no-retry.md) |
+
+**实跑/修复：** `Brief` 原来不检查 `response.ok`，非 2xx 仍 reload 且保留 `bindRef`
+token；effect 只依赖 `failure.code`，轮询无法重跑。改为检查 `ok`、失败清 token，
+并把依赖改为 failure 对象；新增 source contract 测试。`fix: direct`；
+`pnpm test` 1085 pass / 0 fail；`verify:fast` 15 gates PASS。
+
+**未跑：** live H0 / export-import / 真页面仍待后续轮。
+
+## Round 7（X3 live H0 首次实跑）
+
+**做法：** 用已有 dev GUI（3132，operator workspace）+ headless Chrome
+（`--no-sandbox`）打开真实页面，贴 `tests/fixtures/bp/sample.md`，等 H0 卡出现。
+
+**观察（真实页面）：**
+- 页面在 `bizsim-operator-project` 新会话；设置入口显示 `设置 · 自动`，没有案件；
+- Lead 加载 `start`，给出 H0 卡：决策问题、成功标准、硬约束、`自动 → 中速（stress_test）`、
+  `family=underwriting / evidence=public_research / output=board_memo`；
+- 语言明确写「工作区无语言记录，回落简体中文」；
+- 选项为 `确认 / 修订 / 停`；H0 卡是 1/2 多问题卡（Round 8 完成提交）；
+- `runs/` 在 H0 前仍只有 `case-east-china-dc`、`case-operator-1`，**没有新建 case**。
+
+**证据：** `runtime/tmp/explore/live-h0/{after.json,h0.png,stop2.json,stop2.png}`；
+`before/after` case 列表一致。页面是 dev GUI（full-access overlay），不是 release 证据。
+
+**判决：** 没有新 bug；`A1` 的「H0 确认前不建案」得到一次真实页面观察；`停` 的提交
+和 goal 生命周期见 Round 8。
+
+**未跑：** H0 确认建案/绑定、export-import、真页面 B3/B5/会话切换。
+
+## Round 8（X3 live：停的提交与 goal 生命周期）
+
+**做法：** 重新打开同一 H0 会话，选 `停` → `下一题` → `提交`，再读 case 列表与 goal 状态。
+
+**观察：**
+- `runs/` 仍是 `case-east-china-dc`、`case-operator-1`，没有新 case；模型明确回复
+  「没有建案、没有写任何文件、也没有抓取任何资料」；
+- 但 goal 仍活跃：03:52–03:53 页面连续出现 3 次「继续执行目标」，模型反复检查
+  workspace，最终 goal 变成「受阻的目标」，本次会话 297K tok。
+
+| ID | 假设 | 独立 oracle | 结果 |
+|---|---|---|---|
+| R8-H1 | H0 停后 run goal 不应继续自动续跑 | `start` step 5、D116「publish 完成 / 硬停 blocked」 | **confirmed** → [BUG H0-goal](../_archive/bugs/2026-11-12-h0-stop-leaves-goal-active.md) |
+
+**修复：** `start` skill 第 5 步在 stop 时调用 `update_goal complete`（note
+`H0 stopped; no case`），D123 修订 D116 的终止口径；skill contract 测试 +
+`pnpm test` 1086 pass / `verify:fast` PASS。修复后的 live H0 停没有重跑（记录为未执行）。
+
+**证据：** `runtime/tmp/explore/live-h0/{stop3.json,stop3.png,state.json}`；case
+before/after 一致，`state.json` 含「继续执行目标」/「受阻的目标」。
+
+## Round 9（X3 live：H0 确认建案 + bind 顺序）
+
+**做法：** 新会话贴 sample BP，H0 选 `确认` → `提交`，等 case 目录出现后读 state /
+frame / session log。
+
+**观察：**
+- 新建 `case-nordic-desk-dach`；state 最终 `phase: framed`、`session_id:
+  session-a8e7b9fb-...`、`language: zh`、`run_type: stress_test`；frame 有合法
+  `## Run posture`（family derived / evidence bp_only / output brief）。
+- **但**：`start` 技能第 6 步的 `bsim session` 在 fresh session 上先失败：
+  「has no working-directory/change; it is not yet bound」。模型自己读源码后发现
+  要用 `working_directory` 工具把 cwd 切到 case，再 `./bin/bsim session .` 才成功。
+
+| ID | 假设 | 独立 oracle | 结果 |
+|---|---|---|---|
+| R9-H1 | H0 建案路径按 `start` 技能即可完成 session 记录 | D119；`start` 第 6 步 | **confirmed** → [BUG bind-order](../bugs/2026-11-12-h0-bind-needs-working-directory.md) |
+
+**修复：** `h0-bind-order`（protected，D124）—— skill 在建案后先用
+`working_directory` 工具切到 run，再 `bsim session`；attach proof / client bind 不变。
+skill contract 测试 + `pnpm test` 1086 pass / `verify:fast` PASS。修复后的 fresh
+live H0 没有重跑（记录为未执行）。
+
+**证据：** `runtime/tmp/explore/live-h0-confirm/result.json`；session log
+`session-<redacted>`（seq 83/85 失败，113/115 切 cwd，
+125 成功）。
+
 ## 未决问题
 
 1. **语言来源用哪条**：首条消息的结构化可见前缀、DSH 会话元数据、还是客户端 bounded
@@ -203,15 +401,13 @@ R1-H9b: output enums diverge — settings-only=["auto","custom"] posture-only=[]
 
 ## 下一步
 
-1. **先分诊 3 张 BUG**：P1 语言优先；custom 的校验/映射与 B3 的入口标签可以并行，
-   但不要合进一张 change（不同 owner：`run-protocol` / `cockpit`）。
-2. **Round 2（X3）**：隔离 home + 临时 workspace 跑一次 live H0：先「停」确认
-   `runs/` 不建；再确认建案；检查 `state.session_id`、客户端绑定、刷新后的面板。
-   预算 ≤ 4 parent prompts，不碰真盘。
-3. **Round 3（X5）**：`export/import` posture、v10 老 run、旧表单/新 H0 共存；
+1. **先收 protected**：`session-binding-ownership` 与 `h0-bind-order` 已应用、证据齐；
+   等用户 review 后分别归档；其余 13 张已归档。
+2. **Round 10（X5）**：`export/import` posture、v10 老 run、旧创建路由/新 H0 共存；
    需要真实 CLI 与临时 workspace，不需要模型。
-4. **Round 4（X2 补）**：真页面 B3 after 截图、B5 语义、会话切换；如果槽位跨会话
+3. **Round 11（X2 补）**：真页面 B3 after 截图、B5 语义、会话切换；如果槽位跨会话
    不重挂，再判 `SettingsTab.workspace` 是否 stale。
+4. **Round 12**：回填 remaining；宪章覆盖面有结论后按 0-change 收口。
 5. 每轮继续用 `runtime/tmp/explore/` 留证据；本卡不改产品代码，bug 修复走各自载体。
 
 ## 方案与取舍

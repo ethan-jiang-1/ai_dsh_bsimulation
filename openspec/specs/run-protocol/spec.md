@@ -806,11 +806,13 @@ a target inside the source, and an unsupported source schema.
 
 ### Requirement: A case cannot be created inside a DSH-owned root
 
-`bsim init` and `bsim index` SHALL refuse a workspace inside the pack, the
-profiles tree, `$DSH_HOME/sessions`, `$DSH_HOME/bizsim`,
-`workspace-documents`, or the home root itself, and SHALL create a run bundle
-only under `<workspace>/runs/`. A workspace under the OS home but outside those
-roots SHALL be allowed.
+`bsim init`, `createCase`, and the run-settings write path SHALL refuse a
+workspace inside the pack, the profiles tree, `$DSH_HOME/sessions`,
+`$DSH_HOME/bizsim`, `workspace-documents`, or the home root itself; SHALL refuse
+a filesystem root; and SHALL refuse a run bundle (a directory carrying
+`state.json` at its root), naming the parent project directory. They SHALL
+create a run bundle only under `<workspace>/runs/`. A workspace under the OS home
+but outside those roots SHALL be allowed.
 
 #### Scenario: A session-state path
 
@@ -826,6 +828,17 @@ roots SHALL be allowed.
 
 - **WHEN** `bsim index $DSH_HOME/bizsim` runs
 - **THEN** it fails before writing `INDEX.md`
+
+#### Scenario: A run bundle is not a workspace
+
+- **WHEN** `bsim init --workspace <project>/runs/case-outer` or a settings POST
+  names that case directory
+- **THEN** it fails before writing and names `<project>` as the workspace
+
+#### Scenario: The filesystem root is not a workspace
+
+- **WHEN** a write command receives the filesystem root as its workspace
+- **THEN** it fails before writing and asks for a project directory
 
 ### Requirement: Session-log access uses one supported-generation adapter
 
@@ -1309,12 +1322,12 @@ SHALL show it. The field SHALL NOT change `run_schema_version`.
 
 ### Requirement: A v11 run declares a run posture
 
-A run with `run_schema_version` 11 or later SHALL carry a `## Run posture` table
-in `frame/GOAL.md` with the columns `field | value | source | note`. It SHALL
-declare exactly one row each for `family`, `evidence`, and `output`; a
-`conventions` row MAY appear. `source` SHALL be `declared`, `derived`, or
-`default`; a `derived` row SHALL carry a non-placeholder `note`. A v10 or older
-run SHALL NOT be required to carry the table.
+A run with `run_schema_version` 11 or later SHALL carry exactly one
+`## Run posture` table in `frame/GOAL.md` with the columns
+`field | value | source | note`. It SHALL declare exactly one row each for
+`family`, `evidence`, and `output`; a `conventions` row MAY appear. `source`
+SHALL be `declared`, `derived`, or `default`; a `derived` row SHALL carry a
+non-placeholder `note`. A second `## Run posture` heading or table SHALL fail. A v10 or older run SHALL NOT be required to carry the table.
 
 #### Scenario: A valid posture passes
 
@@ -1337,6 +1350,12 @@ run SHALL NOT be required to carry the table.
 
 - **WHEN** a v10 run has no `## Run posture` table
 - **THEN** the `frame` gate applies only the pre-v11 frame rules
+
+#### Scenario: A duplicate posture table fails
+
+- **WHEN** a v11 frame has a second `## Run posture` heading or table
+- **THEN** the `frame` gate fails naming the duplicate section, and
+  `CURRENT.md` shows `posture: none`
 
 ### Requirement: Run posture values are closed enums
 

@@ -58,6 +58,19 @@ test('an explicit binding wins and a missing binding directory is reported', () 
   assert.match(resolveRunForSession(sessionOn(ws), { bound: path.join(ws, 'runs', 'gone') }).error, /is gone/);
 });
 
+test('enterSession refuses a run owned by another session', async () => {
+  const { enterSession } = await import('../../../packages/bizsim-pack/src/host/workspace.mjs');
+  const ws = tmp();
+  const owned = run(ws, 'case-owned');
+  fs.writeFileSync(path.join(owned, 'state.json'), JSON.stringify({ run_id: 'case-owned', session_id: 'session-owner-0001' }));
+  const agent = { session: { header: { cwd: ws } } };
+  const bound = [];
+  const ctx = { get: (name) => (name === 'agents' ? { get: () => agent } : name === 'workingDirectory' ? { set: async (_agent, target) => { bound.push(target); return target; } } : null) };
+  const result = await enterSession(ctx, { sessionId: 'session-second-0002', run: owned });
+  assert.match(result.error, /already linked to session-owner-0001/);
+  assert.deepEqual(bound, [], 'a refused bind must not change the working directory');
+});
+
 test('enterSession binds a contained run and reports every refusal', async () => {
   const { enterSession } = await import('../../../packages/bizsim-pack/src/host/workspace.mjs');
   const ws = tmp();

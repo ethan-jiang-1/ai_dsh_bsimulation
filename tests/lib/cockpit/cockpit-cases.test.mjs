@@ -367,3 +367,43 @@ test('a custom with text and named_human persist', async () => {
   assert.equal(saved.body.settings.evidence, 'named_human');
   assert.equal(saved.body.settings.output, 'board_memo');
 });
+
+test('the settings route refuses a run bundle as workspace', async () => {
+  const runDir = makeRun('case-settings-workspace');
+  const handler = settingsHandler();
+  const refused = await callRoute(handler, {
+    method: 'POST',
+    url: '/bizsim/run-settings',
+    body: { workspace: runDir, settings: { pace: 'fast' } },
+  });
+  assert.equal(refused.status, 400, JSON.stringify(refused.body));
+  assert.match(refused.body.error, /run bundle, not a project directory/);
+  assert.equal(fs.existsSync(path.join(runDir, 'runs')), false, 'a refused settings write must not nest a run set');
+});
+
+test('a malformed settings payload is refused without changing the file', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-settings-payload-'));
+  const workspace = path.join(root, 'project');
+  fs.mkdirSync(workspace, { recursive: true });
+  const handler = settingsHandler();
+  const seeded = await callRoute(handler, {
+    method: 'POST',
+    url: '/bizsim/run-settings',
+    body: { workspace, settings: { pace: 'fast' } },
+  });
+  assert.equal(seeded.status, 200, JSON.stringify(seeded.body));
+  const file = path.join(workspace, 'runs', '_run-settings.json');
+  const before = fs.readFileSync(file, 'utf8');
+  const malformed = [
+    { workspace },
+    { workspace, settings: null },
+    { workspace, settings: [] },
+    { workspace, settings: 'auto' },
+  ];
+  for (const body of malformed) {
+    const refused = await callRoute(handler, { method: 'POST', url: '/bizsim/run-settings', body });
+    assert.equal(refused.status, 400, JSON.stringify(body));
+    assert.equal(refused.body.code, 'invalid-settings-payload', JSON.stringify(body));
+    assert.equal(fs.readFileSync(file, 'utf8'), before, 'a malformed POST must not change the file');
+  }
+});

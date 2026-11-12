@@ -8,6 +8,9 @@
       var base = tr(t, 'settings.entry');
       if (!view || !view.settings) return base;
       if (view.error) return tr(t, 'settings.entryUnread', base);
+      // H0 falls back to zh when the locale write never lands; the entry says so
+      // instead of pretending the language will follow the interface.
+      if (view.localeError) return tr(t, 'settings.entryLocaleLost', base);
       if (view.saveError) return base;
       var pace = view.settings.pace;
       if (SETTINGS_PACE_VALUES.indexOf(pace) < 0) return base;
@@ -108,11 +111,16 @@
           React.createElement('p', { className: 'bsim-note' }, tr(t, 'settings.note')));
       }
 
+      var localeProblem = view.localeError
+        ? React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'settings.localeUnrecorded'))
+        : null;
+
       return React.createElement(CockpitShell, {
         kind: 'cockpit',
         header: React.createElement(SurfaceHeader, { t: t, title: tr(t, 'settings.title'), locale: props.locale }),
         children: React.createElement('div', null,
           React.createElement('p', { className: 'bsim-note' }, tr(t, 'settings.subtitle')),
+          localeProblem,
           body),
       });
     }

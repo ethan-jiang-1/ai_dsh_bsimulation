@@ -26,16 +26,24 @@ function boot({ locale = 'zh' } = {}) {
   const exported = loadBundle(runtime.React);
   const registrations = [];
   let dictionaries = null;
+  let currentLocale = locale;
+  const localeListeners = [];
   const ctx = {
     effect: (fn) => fn(),
     locale: {
-      bind: () => (key) => (dictionaries && dictionaries[locale] ? dictionaries[locale][key] : key),
+      bind: () => (key) => (dictionaries && dictionaries[currentLocale] ? dictionaries[currentLocale][key] : key),
       register: (_namespace, registered) => {
         dictionaries = registered;
         return () => {};
       },
-      getLocale: () => ({ id: locale }),
-      subscribe: () => () => {},
+      getLocale: () => ({ id: currentLocale }),
+      subscribe: (listener) => {
+        localeListeners.push(listener);
+        return () => {
+          const index = localeListeners.indexOf(listener);
+          if (index >= 0) localeListeners.splice(index, 1);
+        };
+      },
     },
     sessions: {
       list: { getSnapshot: () => ({ byId: {} }) },
@@ -58,13 +66,28 @@ function boot({ locale = 'zh' } = {}) {
   exported.apply(ctx);
   const entry = registrations.find((registration) => registration.name === 'conversation.input.left');
   const tab = registrations.find((registration) => registration.name === 'sidebar.right.pane.tab' && registration.key === 'bizsim-settings');
-  return { runtime, exported, entry, tab, dictionaries: () => dictionaries };
+  return {
+    runtime, exported, entry, tab, dictionaries: () => dictionaries,
+    setLocale: (value) => {
+      currentLocale = value;
+      for (const listener of [...localeListeners]) listener();
+    },
+  };
 }
 
 function sessionProps() {
   return {
     sessionId: SESSION,
     useSessions: (selector) => selector({ byId: { [SESSION]: { cwd: WORKSPACE } } }),
+    locale: () => 'zh',
+    localeSubscribe: () => () => {},
+  };
+}
+
+function propsWithCwd(cwd) {
+  return {
+    sessionId: SESSION,
+    useSessions: (selector) => selector({ byId: { [SESSION]: { cwd } } }),
     locale: () => 'zh',
     localeSubscribe: () => () => {},
   };
@@ -259,6 +282,221 @@ test('a settings save updates the composer entry without a remount', async () =>
     assert.doesNotMatch(textOf(expand(tabTree)), /undefined/);
   } finally {
     globalThis.fetch = previousFetch;
+    b.runtime.dispose();
+  }
+});
+
+test('a failed settings read retries and recovers while mounted', async () => {
+  const b = boot({ locale: 'en' });
+  let gets = 0;
+  globalThis.fetch = async (url, options = {}) => {
+    const method = options.method ?? 'GET';
+    if (method === 'GET') {
+      gets += 1;
+      return gets === 1
+        ? { ok: false, status: 500, json: async () => ({ error: 'temporary' }) }
+        : { ok: true, status: 200, json: async () => ({ settings: settings({ locale: 'en' }) }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ settings: settings({ locale: 'en' }) }) };
+  };
+  try {
+    const element = b.entry.component({
+      ...sessionProps(), locale: () => 'en', label: 'Settings', title: 'Run settings', open: () => {},
+    });
+    await settle(b.runtime, element.type, element.props);
+    assert.equal(gets, 1, 'the first read fails');
+    await new Promise((resolve) => setTimeout(resolve, 320));
+    const tree = await settle(b.runtime, element.type, element.props);
+    assert.equal(gets, 2, 'the bounded retry reads again');
+    assert.match(textOf(expand(tree)), /Settings · Auto/, 'the recovered settings drive the entry');
+  } finally {
+    b.runtime.dispose();
+  }
+});
+
+test('a failed locale write retries and records the interface locale', async () => {
+  const b = boot({ locale: 'en' });
+  const posts = [];
+  let failures = 1;
+  globalThis.fetch = async (url, options = {}) => {
+    const method = options.method ?? 'GET';
+    const body = options.body ? JSON.parse(options.body) : null;
+    if (method === 'GET') return { ok: true, status: 200, json: async () => ({ settings: settings({ locale: null }) }) };
+    posts.push(body.settings);
+    if (failures > 0) {
+      failures -= 1;
+      return { ok: false, status: 500, json: async () => ({ error: 'locale write failed' }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ settings: body.settings }) };
+  };
+  try {
+    const element = b.entry.component({
+      ...sessionProps(), locale: () => 'en', label: 'Settings', title: 'Run settings', open: () => {},
+    });
+    await settle(b.runtime, element.type, element.props);
+    assert.ok(posts.length >= 1, 'the first locale write is attempted');
+    assert.equal(posts[0].locale, 'en');
+    await new Promise((resolve) => setTimeout(resolve, 620));
+    await settle(b.runtime, element.type, element.props);
+    assert.ok(posts.length >= 2, 'the failed locale write is retried');
+    assert.equal(posts[posts.length - 1].locale, 'en', 'the retry still records the interface locale');
+  } finally {
+    b.runtime.dispose();
+  }
+});
+
+test('a stale locale retry does not overwrite a newer locale', async () => {
+  const b = boot({ locale: 'en' });
+  const posts = [];
+  let fail = true;
+  globalThis.fetch = async (url, options = {}) => {
+    const method = options.method ?? 'GET';
+    const body = options.body ? JSON.parse(options.body) : null;
+    if (method === 'GET') return { ok: true, status: 200, json: async () => ({ settings: settings({ locale: null }) }) };
+    posts.push(body.settings);
+    if (fail) return { ok: false, status: 500, json: async () => ({ error: 'temporary' }) };
+    return { ok: true, status: 200, json: async () => ({ settings: body.settings }) };
+  };
+  try {
+    const element = b.entry.component({
+      ...sessionProps(), label: 'Settings', title: 'Run settings', open: () => {},
+    });
+    await settle(b.runtime, element.type, element.props);
+    b.setLocale('zh');
+    await settle(b.runtime, element.type, element.props);
+    fail = false;
+    await new Promise((resolve) => setTimeout(resolve, 650));
+    await settle(b.runtime, element.type, element.props);
+    const last = posts[posts.length - 1];
+    assert.equal(last.locale, 'zh', 'the stale en retry must not win after the locale switch');
+  } finally {
+    b.runtime.dispose();
+  }
+});
+
+test('a delayed locale write cannot overwrite a later user save', async () => {
+  const b = boot({ locale: 'en' });
+  const server = { settings: settings({ locale: null }) };
+  const posts = [];
+  let releaseLocale;
+  const localeGate = new Promise((resolve) => { releaseLocale = resolve; });
+  globalThis.fetch = async (url, options = {}) => {
+    const method = options.method ?? 'GET';
+    const body = options.body ? JSON.parse(options.body) : null;
+    if (method === 'GET') return { ok: true, status: 200, json: async () => ({ settings: server.settings }) };
+    posts.push(body.settings);
+    if (posts.length === 1) {
+      await localeGate;
+      server.settings = body.settings;
+      return { ok: true, status: 200, json: async () => ({ settings: body.settings }) };
+    }
+    server.settings = body.settings;
+    return { ok: true, status: 200, json: async () => ({ settings: body.settings }) };
+  };
+  try {
+    const entryElement = b.entry.component({
+      ...sessionProps(), locale: () => 'en', label: 'Settings', title: 'Run settings', open: () => {},
+    });
+    await settle(b.runtime, entryElement.type, entryElement.props);
+    assert.equal(posts.length, 1, 'the locale write is in flight');
+    const tabElement = b.tab.component(sessionProps());
+    let [, tabTree] = await settleAll(b.runtime, [
+      { Component: entryElement.type, props: entryElement.props },
+      { Component: tabElement.type, props: tabElement.props },
+    ]);
+    radios(expand(tabTree), 'pace')[1].props.onChange();
+    await settleAll(b.runtime, [
+      { Component: entryElement.type, props: entryElement.props },
+      { Component: tabElement.type, props: tabElement.props },
+    ]);
+    assert.equal(posts.length, 1, 'the user save is queued behind the locale write');
+    releaseLocale();
+    const [finalEntryTree] = await settleAll(b.runtime, [
+      { Component: entryElement.type, props: entryElement.props },
+      { Component: tabElement.type, props: tabElement.props },
+    ]);
+    assert.equal(posts.length, 2, 'the queued user save runs after the locale write');
+    assert.equal(server.settings.pace, 'fast', 'the later user save wins on the host');
+    assert.equal(posts[1].pace, 'fast', 'the queued save carried the user pace');
+    assert.match(textOf(expand(finalEntryTree)), /Settings · Fast/, 'the entry follows the saved pace');
+  } finally {
+    b.runtime.dispose();
+  }
+});
+
+test('clearing the session cwd clears the settings workspace', async () => {
+  const b = boot();
+  const calls = [];
+  globalThis.fetch = async (url, options = {}) => {
+    const method = options.method ?? 'GET';
+    calls.push({ method, url: String(url) });
+    if (method === 'GET' && String(url).includes('/bizsim/workspace')) {
+      return { ok: true, status: 200, json: async () => ({ workspace: null, exists: false }) };
+    }
+    if (method === 'GET') {
+      return { ok: true, status: 200, json: async () => ({ settings: settings({ pace: 'fast', locale: 'zh' }) }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ settings: settings({ pace: 'fast', locale: 'zh' }) }) };
+  };
+  try {
+    const first = b.tab.component(propsWithCwd(WORKSPACE));
+    await settle(b.runtime, first.type, first.props);
+    const settingsReadsBefore = calls.filter((call) => call.url.includes('/bizsim/run-settings')).length;
+    assert.equal(settingsReadsBefore, 1);
+    const second = b.tab.component(propsWithCwd(undefined));
+    const tree = await settle(b.runtime, second.type, second.props);
+    const workspaceReads = calls.filter((call) => call.url.includes('/bizsim/workspace')).length;
+    const settingsReadsAfter = calls.filter((call) => call.url.includes('/bizsim/run-settings')).length;
+    assert.equal(workspaceReads, 1, 'the empty cwd falls back to the startup workspace lookup');
+    assert.equal(settingsReadsAfter, settingsReadsBefore, 'the old workspace is not read again');
+    assert.match(textOf(expand(tree)), /没有工作区/, 'the page shows the no-workspace state');
+  } finally {
+    b.runtime.dispose();
+  }
+});
+
+test('a failed locale write is visible until a retry records it', async () => {
+  const b = boot({ locale: 'en' });
+  const posts = [];
+  let fail = true;
+  globalThis.fetch = async (url, options = {}) => {
+    const method = options.method ?? 'GET';
+    const body = options.body ? JSON.parse(options.body) : null;
+    if (method === 'GET') return { ok: true, status: 200, json: async () => ({ settings: settings({ locale: null }) }) };
+    posts.push(body.settings);
+    if (fail) return { ok: false, status: 500, json: async () => ({ error: 'locale write failed' }) };
+    return { ok: true, status: 200, json: async () => ({ settings: body.settings }) };
+  };
+  try {
+    const entryElement = b.entry.component({
+      ...sessionProps(), locale: () => 'en', label: 'Settings', title: 'Run settings', open: () => {},
+    });
+    const tabElement = b.tab.component(sessionProps());
+    const entries = [
+      { Component: entryElement.type, props: entryElement.props },
+      { Component: tabElement.type, props: tabElement.props },
+    ];
+    let [entryTree, tabTree] = await settleAll(b.runtime, entries);
+    assert.ok(posts.length >= 1, 'the first locale write is attempted');
+    assert.match(
+      textOf(expand(entryTree)),
+      /Settings · Language not recorded/,
+      'the entry must say the language was not recorded instead of pretending it followed the interface',
+    );
+    assert.match(
+      textOf(expand(tabTree)),
+      /The interface language was not written to the settings file/,
+      'the settings page carries a readable, specific failure',
+    );
+
+    fail = false;
+    await new Promise((resolve) => setTimeout(resolve, 620));
+    [entryTree, tabTree] = await settleAll(b.runtime, entries);
+    assert.ok(posts.length >= 2, 'the retry records the locale');
+    assert.equal(posts[posts.length - 1].locale, 'en');
+    assert.match(textOf(expand(entryTree)), /Settings · Auto/, 'the entry returns to the pace after the locale is recorded');
+    assert.doesNotMatch(textOf(expand(tabTree)), /The interface language was not written/);
+  } finally {
     b.runtime.dispose();
   }
 });
