@@ -4,9 +4,9 @@ opened: 2026-11-13
 severity: P2
 fix: direct
 review: agent
-reviewed: 2026-11-12
+reviewed: 2026-11-13
 reviewer: agent:deepseek-v4.1-flash
-review_note: Local-calendar dates for backlog cards and archive closeouts; full suite 1106 pass, verify:fast 15 gates PASS.
+review_note: Local-calendar dates for backlog cards and archive closeouts; full suite 1106 pass, verify:fast 15 gates PASS. This card's own reviewed date was written by the pre-fix closeout and is corrected to the local day; the pre-fix issue card remains the evidence.
 ---
 
 # Bug: backlog:new 与 openspec:archive 用 UTC 取日期，本地凌晨建卡/归档会写成前一天
@@ -20,7 +20,8 @@ review_note: Local-calendar dates for backlog cards and archive closeouts; full 
 - 2026-11-13 05:13 归档并关卡，`pnpm openspec:archive ... --close` 写入
   `reviewed: 2026-11-12`，于是卡上出现 **`opened: 2026-11-13` + `reviewed:
   2026-11-12`**（审阅早于建卡）；
-- 2026-11-13 05:14 再建本卡，又得到 `2026-11-12-utc-date-in-cards.md`。
+- 2026-11-13 05:14 再建本卡时，旧代码会把它写成 `2026-11-12-utc-date-in-cards.md`；
+  本卡实际按本地日归档为 `2026-11-13-utc-date-in-cards.md`（修复后的对照）。
 
 不影响产品，但影响两张账本的可读性：归档日期、审查日期、`_backlog` 目录名与团队
 实际工作日不一致，跨凌晨的会话会出现"倒签"。
@@ -56,8 +57,9 @@ node checks/backlog/new.mjs bug --slug repro --severity P2
 - 回归测试：`TZ=Asia/Shanghai` 下用固定时刻（如 `2026-11-12T20:25:00Z`，即本地
   11-13 04:25）断言 `today()` 返回 `2026-11-13`；`closeout` 的默认 `reviewed`
   同理；
-- 已在档案里的两张卡（`_archive/issues/2026-11-13-unrun-proof-closeout.md` 的
-  `reviewed`、本卡的 stem）**不追改**：它们是这个缺陷的证据，不是要修的数据；
+- 已归档的 `_archive/issues/2026-11-13-unrun-proof-closeout.md` 的 `reviewed:
+  2026-11-12` **不追改**：它是这个缺陷的证据，不是要修的数据；本卡按本地日归档为
+  `2026-11-13-utc-date-in-cards.md`，作为修复后的对照；
 - `pnpm test` / `verify:fast` 绿。
 
 ## 修复关联
@@ -75,7 +77,8 @@ live 证据：2026-11-13 05:18 本地执行 `pnpm backlog:new bug --slug
 cases-open-owned-case`，生成 `_backlog/bugs/2026-11-13-cases-open-owned-case.md`
 （修复前会写成 `2026-11-12-`）。
 
-不改已在档案里的两张卡（`_archive/issues/2026-11-13-unrun-proof-closeout.md`
-的 `reviewed` 与本卡 stem）：它们是缺陷证据。观察来源：
+不改已在档案里的 `_archive/issues/2026-11-13-unrun-proof-closeout.md` 的
+`reviewed`：它是缺陷证据。本卡自身的 `reviewed` 由 pre-fix closeout 写成 12，已按
+本地日校正为 13。观察来源：
 [_archive/issues/2026-11-13-unrun-proof-closeout.md](../_archive/issues/2026-11-13-unrun-proof-closeout.md)
 的"相邻观察"一节。
