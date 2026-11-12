@@ -309,6 +309,7 @@
       if (joined.cases.length === 0) {
         return panel(React.createElement('div', null,
           React.createElement(StateBox, null, tr(t, 'cases.empty')),
+          React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.entryHint')),
           React.createElement('p', { className: 'bsim-note' }, tr(t, 'new.taskDetail')),
           React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.pickHint')),
           React.createElement('div', { style: { marginTop: 8 } },

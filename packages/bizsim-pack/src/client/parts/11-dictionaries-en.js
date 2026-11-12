@@ -100,6 +100,7 @@
       'cases.loading': 'Reading cases…',
       'cases.error': 'The cases are not available yet',
       'cases.empty': 'No case workspaces yet',
+      'cases.entryHint': 'Start a new run: new session → paste the BP',
       'cases.pickProject': 'Choose a project folder',
       'cases.pickHint': 'Pick an existing project folder; the product only creates its own run folder inside it and touches nothing else.',
       'cases.pickFailed': 'Could not choose or register the project folder',

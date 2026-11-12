@@ -25,14 +25,17 @@ There is no case yet. Do not create one before the human confirms.
    an approved URL batch), the BP summary + top gaps, and a stop option.
    Recommended option first.
 5. On stop: say what is missing and stop. Create nothing.
-6. On confirm, create the case once, from the BP you read:
+6. On confirm, create the case once, from the BP you read. **Create before
+   reading any Basis, evidence, or method reference — those belong to the next
+   phase; do not start Basis work in this turn:**
    - write the BP to `<workspace>/runs/_inbox-<slug>.md` (create `runs/` if needed);
    - `bsim init --workspace <workspace> --slug <slug> --bp <file> --type <resolved> --question "<question>"`
      (use the product `bsim` on PATH; the run-local `./bin/bsim` does not exist yet);
    - `bsim session <workspace>/runs/case-<slug> --id "$DSH_SESSION_ID"`;
    - remove the inbox file.
-7. Write the full `<run>/frame/GOAL.md` (objective, intended outcome, SM/FC/DP
-   rows, owner, non-goals, risk posture, and `## Run posture`). The posture is
+7. Write the full `<run>/frame/GOAL.md` from the BP you already read (objective,
+   intended outcome, SM/FC/DP rows, owner, non-goals, risk posture, and
+   `## Run posture`). Do not do new research or Basis work here. The posture is
    `family` (derived, with a note), `evidence` and `output` (declared).
 8. Record the H0 answer: `bsim decide <run> --type frame_run --option confirm`,
    then `bsim check <run> --gate frame`, then `bsim advance <run> --to framed`.

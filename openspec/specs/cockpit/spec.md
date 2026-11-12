@@ -218,48 +218,6 @@ The cockpit SHALL list project workspaces — user project directories whose `ru
 - **WHEN** no project workspace is known
 - **THEN** the home shows the picker and reads no directory
 
-### Requirement: The client offers one new-simulation entry
-
-The client SHALL offer one new-simulation entry that first confirms the target project workspace, then asks for the decision question, the BP, and the run type, keeping D88 and the secret/restricted preflight. On submit it SHALL create one run under `<workspace>/runs/`, create the Lead session on the project workspace, bind it to the run, and only then open it; it SHALL NOT register the run as a DSH workspace. A blocked submit SHALL name the missing input.
-
-#### Scenario: A manager starts a new question
-
-- **WHEN** a workspace is selected and the manager submits a question with a BP
-- **THEN** one run is created under `<workspace>/runs/`, the session is created
-  on the project workspace, and the run is bound before the session opens; the
-  run path is not registered as a workspace
-
-#### Scenario: The host refuses
-
-- **WHEN** the host rejects the create request
-- **THEN** the form keeps the input and shows the host's message
-
-#### Scenario: Supported Decision Review input
-
-- **WHEN** the manager provides a question, a BP, and at least one action
-- **THEN** the entry accepts it without an extra mode choice
-
-#### Scenario: Secret declared before submission
-
-- **WHEN** the manager marks a source secret
-- **THEN** the entry warns before submission and the run refuses that source
-
-#### Scenario: Restricted declared before submission
-
-- **WHEN** the manager marks a source restricted
-- **THEN** the entry states the web denial before submission
-
-#### Scenario: An unreadable or oversized file
-
-- **WHEN** the selected file is unreadable or exceeds the supported size bound
-- **THEN** the Client explains the limit and provides the approved
-  text-extraction/paste recovery without creating a case
-
-#### Scenario: Mixed request
-
-- **WHEN** the manager asks for several unrelated decisions at once
-- **THEN** the entry names the unsupported sub-request and asks to narrow it
-
 ### Requirement: A newly created case opens its own empty state
 
 The Client SHALL create/open the Lead session on the project workspace and bind it to the new run, exposing not-ready/linked/awaiting-recovery. The Host SHALL verify the session's workspace contains the run and that its effective directory or binding is the run, then link through `bsim session <run> --id <session>`. A header cwd that is the run SHALL fail with a migration message; no duplicate case or claimed trace.
@@ -408,59 +366,6 @@ SHALL NOT mark any run as latest.
 - **WHEN** the workspace holds no run
 - **THEN** the home states the first action and offers the new-simulation entry
 
-### Requirement: The new-simulation entry states the task before asking for input
-
-The `新建推演` form SHALL state, before any field, what BizSim evaluates (one
-decision inside an existing business plan), what it needs (a decision question
-plus readable plan text or file), what it delivers (a decision brief and a
-one-page FINAL with provenance), and who decides (a named human; the system only
-recommends). It SHALL also state the non-goals: no forecast, no professional
-sign-off, no automatic adoption. It SHALL also offer the case language.
-
-#### Scenario: First screen states the task
-
-- **WHEN** the form opens with no input
-- **THEN** the visible copy names the evaluated decision, the required inputs, the deliverable, the human decider, and the non-goals
-
-#### Scenario: The task statement adds no input
-
-- **WHEN** the task statement is rendered
-- **THEN** the form keeps its existing fields and adds only the language choice
-
-#### Scenario: The copy is localized
-
-- **WHEN** the locale is `zh` or `en`
-- **THEN** the task statement comes from that locale's dictionary and both dictionaries carry the same keys
-
-#### Scenario: The language defaults to the active locale
-
-- **WHEN** the form opens in a `zh` or `en` UI
-- **THEN** the language selector shows that locale, with `zh` when no locale is resolved
-
-#### Scenario: An English case from a Chinese UI
-
-- **WHEN** the user selects `English` and submits a valid form
-- **THEN** the create request carries `language: en` and the case records it
-
-### Requirement: A blocked new-case submission names the missing input
-
-While the decision question or the plan text is empty, the `新建推演` form SHALL name each missing input in visible copy and keep submission unavailable. Sensitivity `secret` SHALL keep its existing pre-submission block.
-
-#### Scenario: Missing question
-
-- **WHEN** the question is empty and a plan is present
-- **THEN** the form names the decision question as missing and the submit control stays disabled
-
-#### Scenario: Missing plan
-
-- **WHEN** the plan text is empty and a question is present
-- **THEN** the form names the business plan as missing and the submit control stays disabled
-
-#### Scenario: Secret material
-
-- **WHEN** both inputs are present and the sensitivity is `secret`
-- **THEN** submission stays blocked with the existing explanation
-
 ### Requirement: A session without a case reads as empty, not as an error
 
 When a session has no case bound, the cockpit read routes SHALL answer 404 with a
@@ -563,3 +468,27 @@ literal outside the `zh` dictionary.
 - **WHEN** the page saves a value
 - **THEN** only `<workspace>/runs/_run-settings.json` changes; no run file is
   touched
+
+### Requirement: The client offers one entry: a new session plus a pasted BP
+
+The client SHALL offer exactly one entry: a new session plus a pasted BP. It
+SHALL NOT register a `新建推演` form page and SHALL NOT render an inline new-case
+form in Cases. The Cases empty state SHALL name the entry in one sentence. The
+`POST /bizsim/cases/new` route MAY remain for CLI/tests; the UI SHALL NOT expose
+it.
+
+#### Scenario: No form page
+
+- **WHEN** the client registers its right-sidebar pages
+- **THEN** no `新建推演` page is registered
+
+#### Scenario: The empty state names the entry
+
+- **WHEN** the workspace has no case
+- **THEN** Cases says to start a new session and paste the BP, in the active
+  locale
+
+#### Scenario: The route still exists
+
+- **WHEN** a CLI or test posts to `/bizsim/cases/new`
+- **THEN** the route still creates a case as before

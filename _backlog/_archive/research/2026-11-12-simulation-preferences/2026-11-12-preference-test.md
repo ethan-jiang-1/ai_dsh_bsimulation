@@ -101,7 +101,7 @@ intent: 给「什么可以作为偏好」一个可判定的定义：四分类（
 company 的语义是：字段不写 = 不约束 = 允许模型发挥。它在那边成立，因为那边没有 frame 合同。
 
 BizSim 不成立，因为 `frame` gate 要求每段有内容、每个 `SM/FC/DP` 行有值
-（[frame.mjs:60-67](../../../packages/bizsim-pack/src/lib/gates/frame.mjs)），而且产品的不变量是
+（[frame.mjs:60-67](../../../../packages/bizsim-pack/src/lib/gates/frame.mjs)），而且产品的不变量是
 「不许静默补全」。所以：
 
 | 语义 | company | BizSim |

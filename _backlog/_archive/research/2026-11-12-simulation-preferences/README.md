@@ -1,6 +1,10 @@
 ---
-status: 调研中
+status: 已定性
 opened: 2026-11-12
+review: user
+reviewed: 2026-11-13
+reviewer: human:bowhead
+review_note: 结论已由 2026-11-12/13 的落地与 live H0→建案→绑定证据确认。
 ---
 
 # 推演偏好与做法：启动期的声明、默认与消费者
@@ -8,10 +12,9 @@ opened: 2026-11-12
 > 问题：商业推演启动时，哪些「偏好」和「做法」值得被声明？每个的取值、默认、载体、消费者是什么，
 > v1 最小集合是哪几个？
 > 消费者：仓库 owner（2026-11-12 直接点名研究）
-> 产出的卡：—（待用户拍板后再开 issue 或 change）
-> 结论：—（暂定方向：偏好住 frame 的 `## Run posture` 表，先做「H0 声明 + 冻结」，再做「创建时
-> 预填」；不建活覆盖、不在 cockpit 编辑、不重造 `run_type` 与语言。五个待拍板项见本页末节）
-> 归档：—
+> 产出的卡：[2026-11-12-run-settings](../../issues/2026-11-12-run-settings.md)（已结）
+> 结论：v1 落成三处——frame 的 `## Run posture`（schema 11）、H0 后建案 + `start` 技能、右栏「推演设置」页（档位 自动/快/中速/慢/自定义 + 证据/交付，zh + en，无语言选择）。不做活覆盖、不做跨案例 profile、方法目录后置。live 证据：设置页 zh/en；`case-east-china-dc` 的 H0 建案与 session 绑定（`cwdMismatch: false`）。
+> 归档：2026-11-13
 
 ## 读法
 
@@ -68,7 +71,7 @@ opened: 2026-11-12
 | [2026-11-12-method-families.md](2026-11-12-method-families.md) | 六族方法：各换掉什么、证据最低集、镜头、brief 重心、与 run_type 正交 | 2026-11-12 |
 | [2026-11-12-carriers-and-scope.md](2026-11-12-carriers-and-scope.md) | 六条硬约束、载体比较、冻结 vs 活覆盖、S1/S2/S3、S1 草案与验收 | 2026-11-12 |
 | [2026-11-12-company-comparison.md](2026-11-12-company-comparison.md) | 与 company 启动设置逐项对照：可迁移、不可迁移、BizSim 更强的存量 | 2026-11-12 |
-| [2026-11-12-flow-v6.svg](2026-11-12-flow-v6.svg) | **现行全流程草图**：输入框「设置」→ 右栏「推演设置」页（档位/语言/更多）→ H0 确认 → 简报 | 2026-11-12 |
+| [2026-11-12-flow-v6.svg](2026-11-12-flow-v6.svg) | **现行全流程草图**：输入框「设置」→ 右栏「推演设置」页（档位/证据/交付）→ H0 确认 → 简报 | 2026-11-12 |
 | [2026-11-12-flow-v5.svg](2026-11-12-flow-v5.svg) | 上一版（已否）：档位是输入框上的浮层下拉，不是右栏一页 | 2026-11-12 |
 | [2026-11-12-flow-v4.svg](2026-11-12-flow-v4.svg) | 上一版（已否）：BP 还在表单里，档位固定 | 2026-11-12 |
 | [2026-11-12-input-contract.md](2026-11-12-input-contract.md) | 输入控件合同：智能默认 + 选项 + 自由输入；custom 的映射语义与验收 | 2026-11-12 |
@@ -84,10 +87,13 @@ opened: 2026-11-12
   [现状盘点](2026-11-12-startup-inventory.md) §5 的 case 数据来自本机 `runs/`（gitignored dev 数据）。
 - **外部证据只有 company 一个仓**，单一时间点；没有重跑它的命令。
 
-## 待拍板
+## 落地结果
 
-1. 第一性对象：只做 case 级，还是同时做项目级默认（S2）？
-2. 风险姿态：留在 frame 推导，还是允许项目默认倾向？
-3. 方法族：v1 只「推导后声明」，还是也做内容目录？
-4. 交付形态：进不进 v1（它今天问了没落点，是最便宜的修复）？
-5. 跨案例层：等 T-010 触发，还是这次一起做 `input/PROFILE.md`？
+- 已落：`run-posture-contract`（frame 声明 + gate + compass）、`run-start-at-h0`
+  （H0 后建案 + `session_id` 绑定 + `start` 技能）、`run-settings-surface`
+  （右栏设置页 + `/bizsim/run-settings` + zh/en）。
+- live：设置页 zh/en；`/private/tmp/bizsim-operator-project/runs/case-east-china-dc`
+  的 H0 → 建案 → 绑定（`stress_test`、`session_id`、`workingDirectory`、`cwdMismatch: false`）。
+- 后置：跨案例 profile（T-010）、方法族内容目录、旧「新建推演」表单退役
+  （[2026-11-12-retire-new-case-form](../../issues/2026-11-12-retire-new-case-form.md)）。
+- 未 live：自定义档位的映射、创建后不可改档、设置值保存后 H0 使用。

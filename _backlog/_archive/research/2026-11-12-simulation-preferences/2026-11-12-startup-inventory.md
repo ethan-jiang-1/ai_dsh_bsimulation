@@ -33,7 +33,7 @@ intent: 盘点启动期所有可声明变量今天住在哪、谁写、机器是
 ## 1. 盘点表
 
 「每轮可见」指模型在每一轮装配时能否不主动读文件就看到；`CURRENT.md` 由
-`agent-instructions` 注入（[preset.patch.yml:28-35](../../../packages/bizsim-pack/presets/lead/preset.patch.yml)），
+`agent-instructions` 注入（[preset.patch.yml:28-35](../../../../packages/bizsim-pack/presets/lead/preset.patch.yml)），
 是今天唯一的常驻注入面。
 
 | # | 变量 | 今天住哪 | 机器可读 | 每轮可见 | 谁定 | 消费者 | 状态 |
@@ -57,10 +57,10 @@ intent: 盘点启动期所有可声明变量今天住在哪、谁写、机器是
 ## 2. 断点一：只有两个变量走完全链
 
 **事实。** `newState` 在 init 时写入 `run_type` / `language`
-（[state.mjs:78-100](../../../packages/bizsim-pack/src/lib/state.mjs)），`deriveCurrent`
-把它们渲染进 `CURRENT.md`（[state.mjs:310-341](../../../packages/bizsim-pack/src/lib/state.mjs)），
+（[state.mjs:78-100](../../../../packages/bizsim-pack/src/lib/state.mjs)），`deriveCurrent`
+把它们渲染进 `CURRENT.md`（[state.mjs:310-341](../../../../packages/bizsim-pack/src/lib/state.mjs)），
 Lead preset 的 `agent-instructions` 把 `CURRENT.md` 列为 instruction file
-（[preset.patch.yml:35](../../../packages/bizsim-pack/presets/lead/preset.patch.yml)）。
+（[preset.patch.yml:35](../../../../packages/bizsim-pack/presets/lead/preset.patch.yml)）。
 `CURRENT.md` 在 `status` / `advance` / `decide` / `publish` 时由 `bsim` 重写。
 
 **推论。** 这条链是「启动声明 → 状态 → 每轮可见」的完整样板。它之所以能成立，不是因为有人做了
@@ -72,13 +72,13 @@ Lead preset 的 `agent-instructions` 把 `CURRENT.md` 列为 instruction file
 三条实读证据放在一起就成立：
 
 1. `intake` 技能第 4 步：「Choose `run_type`」
-   （[SKILL.md:20](../../../packages/bizsim-pack/presets/lead/skills/intake/SKILL.md)）。
-2. `run_type` 在 `newState` 写一次（[state.mjs:85](../../../packages/bizsim-pack/src/lib/state.mjs)）；
-   决策类型表里没有它（[ledger.mjs:49](../../../packages/bizsim-pack/src/lib/ledger.mjs)）；
+   （[SKILL.md:20](../../../../packages/bizsim-pack/presets/lead/skills/intake/SKILL.md)）。
+2. `run_type` 在 `newState` 写一次（[state.mjs:85](../../../../packages/bizsim-pack/src/lib/state.mjs)）；
+   决策类型表里没有它（[ledger.mjs:49](../../../../packages/bizsim-pack/src/lib/ledger.mjs)）；
    `bsim init --type` 之外没有写入路径（`rerun` 只回 `basis`，不改 `run_type`）。
 3. 新推演表单把它放在「高级」勾选之后
-   （[client.js:1765-1773](../../../packages/bizsim-pack/src/client/client.js)），
-   默认 `decision_review`（[new-case.mjs:41](../../../packages/bizsim-pack/src/cockpit/new-case.mjs)）。
+   （[client.js:1765-1773](../../../../packages/bizsim-pack/src/client/client.js)），
+   默认 `decision_review`（[new-case.mjs:41](../../../../packages/bizsim-pack/src/cockpit/new-case.mjs)）。
 
 **推论。** H0 的「选」没有任何机器后果：Lead 在卡里报一个值、人确认，state 里还是 init 那个。
 这不是文案瑕疵，是**声明点与确认点分离**。任何新偏好如果照抄这个形状，会重犯同一个病。
@@ -90,14 +90,14 @@ Lead preset 的 `agent-instructions` 把 `CURRENT.md` 列为 instruction file
 
 `intake` 技能第 6 步要求在 H0 卡里给：run type、问题、frame 摘要、horizon 与 risk appetite、
 `output format`、研究预览、BP 摘要与 top gaps、候选授权
-（[SKILL.md:27-31](../../../packages/bizsim-pack/presets/lead/skills/intake/SKILL.md)）。
+（[SKILL.md:27-31](../../../../packages/bizsim-pack/presets/lead/skills/intake/SKILL.md)）。
 
 | 问的 | 落点 | 结论 |
 |---|---|---|
 | `output format` | 全仓只有这一处出现 | 问完即弃 |
-| 全局 horizon | 只有 `SM` 表每行的 `horizon` 列（[GOAL.md:16](../../../packages/bizsim-pack/scaffold/templates/run/frame/GOAL.md)） | 没有案件级时间窗 |
-| risk appetite | `## Risk posture` 一段自由文本（[GOAL.md:40-42](../../../packages/bizsim-pack/scaffold/templates/run/frame/GOAL.md)） | 人读；无枚举、无下游 |
-| 材料敏感度（入口表单） | 前端拦截后丢弃（[client.js:1648,1676-1680](../../../packages/bizsim-pack/src/client/client.js)） | 不进 `createCase`、不进 state |
+| 全局 horizon | 只有 `SM` 表每行的 `horizon` 列（[GOAL.md:16](../../../../packages/bizsim-pack/scaffold/templates/run/frame/GOAL.md)） | 没有案件级时间窗 |
+| risk appetite | `## Risk posture` 一段自由文本（[GOAL.md:40-42](../../../../packages/bizsim-pack/scaffold/templates/run/frame/GOAL.md)） | 人读；无枚举、无下游 |
+| 材料敏感度（入口表单） | 前端拦截后丢弃（[client.js:1648,1676-1680](../../../../packages/bizsim-pack/src/client/client.js)） | 不进 `createCase`、不进 state |
 
 **同一类病的另一个样本。** 敏感度在表单里像一个「案件级口径」，但真正的围栏是按
 `basis/sources.json` 的逐条 source 判定的（`simulation-basis` spec「A restricted run fences
@@ -134,9 +134,9 @@ the shell」）。用户在入口选的东西，和他实际得到的约束，�
 不是「方法不好」，是「方法只有一套，所以散文在替它干活」：
 
 - 驱动树最低四组写死 `revenue / cost / cash / delivery`
-  （[30-simulation-method.md:56-62](../../../docs/design/30-simulation-method.md)）。
+  （[30-simulation-method.md:56-62](../../../../docs/design/30-simulation-method.md)）。
 - 闭式计算器只有五个公式，前三个单位是 `EUR`
-  （[calc.mjs:6-32](../../../packages/bizsim-pack/src/lib/calc.mjs)）。
+  （[calc.mjs:6-32](../../../../packages/bizsim-pack/src/lib/calc.mjs)）。
 - 三个 analyst lens 用同一份四节模板：`market` / `finance` / `ops` 三份 template
   的节标题逐字相同（`scaffold/templates/run/work/*.template.md`）。**lens 是标签，不是方法。**
 - DC 案例的驱动全在 `cost` 组，公式是中文手写（`到户价 × 8760 × PUE ÷ 12`）；

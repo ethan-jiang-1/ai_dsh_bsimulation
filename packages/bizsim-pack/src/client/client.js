@@ -130,6 +130,7 @@ window.__ModuleLoader__.load({
       'cases.loading': '正在读取案件…',
       'cases.error': '暂时读不到案件',
       'cases.empty': '还没有案件工作区',
+      'cases.entryHint': '开始一个新推演：新会话 → 贴 BP',
       'cases.pickProject': '选择项目目录',
       'cases.pickHint': '选择一个已存在的项目文件夹；产品只会在里面创建自己的运行目录，不会改动其它文件。',
       'cases.pickFailed': '选择或登记项目目录失败',
@@ -420,6 +421,7 @@ window.__ModuleLoader__.load({
       'cases.loading': 'Reading cases…',
       'cases.error': 'The cases are not available yet',
       'cases.empty': 'No case workspaces yet',
+      'cases.entryHint': 'Start a new run: new session → paste the BP',
       'cases.pickProject': 'Choose a project folder',
       'cases.pickHint': 'Pick an existing project folder; the product only creates its own run folder inside it and touches nothing else.',
       'cases.pickFailed': 'Could not choose or register the project folder',
@@ -2026,6 +2028,7 @@ window.__ModuleLoader__.load({
       if (joined.cases.length === 0) {
         return panel(React.createElement('div', null,
           React.createElement(StateBox, null, tr(t, 'cases.empty')),
+          React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.entryHint')),
           React.createElement('p', { className: 'bsim-note' }, tr(t, 'new.taskDetail')),
           React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.pickHint')),
           React.createElement('div', { style: { marginTop: 8 } },
@@ -2652,38 +2655,6 @@ window.__ModuleLoader__.load({
           });
         });
       }, 'bizsim-process: tab title');
-      ctx.effect(function () {
-        return ctx.sidebarRightTabs.register({
-          id: NEW_ID,
-          kind: NEW_KIND,
-          title: function () { return t('new.title'); },
-          guide: [{
-            id: NEW_ID,
-            order: 39,
-            title: function () { return t('new.guide'); },
-            description: function () { return t('new.guideDesc'); },
-          }],
-        });
-      }, 'bizsim-new: tab type');
-      ctx.effect(function () {
-        return ctx.slots.inject('sidebar.right.pane.tab', function () {
-          return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: NEW_ID }, function (props) {
-            return React.createElement(NewCaseTab, Object.assign({}, props, {
-              t: t,
-              locale: localeId,
-              onCreate: function (input) { return createNewCase(ctx, input); },
-              pickProject: function () { return chooseProject(ctx); },
-            }));
-          });
-        });
-      }, 'bizsim-new: tab body');
-      ctx.effect(function () {
-        return ctx.slots.inject('sidebar.right.pane.tab.title', function () {
-          return ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: NEW_ID }, function () {
-            return chipNode(t('new.title'));
-          });
-        });
-      }, 'bizsim-new: tab title');
       ctx.effect(function () {
         return ctx.sidebarRightTabs.register({
           id: SETTINGS_ID,

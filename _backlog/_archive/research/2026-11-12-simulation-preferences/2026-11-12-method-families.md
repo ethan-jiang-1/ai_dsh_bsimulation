@@ -29,13 +29,13 @@ intent: 回答「商业推演到底有哪几种做法」：今天的单一方法
 
 | 层 | 今天是什么 | 证据 |
 |---|---|---|
-| 驱动树 | 最低四组：`revenue / cost / cash / delivery` | [30-simulation-method.md:56-62](../../../docs/design/30-simulation-method.md) |
-| 公式 | 五个闭式：营收、CAC、LTV、runway、人效；前三个单位 `EUR` | [calc.mjs:6-32](../../../packages/bizsim-pack/src/lib/calc.mjs) |
+| 驱动树 | 最低四组：`revenue / cost / cash / delivery` | [30-simulation-method.md:56-62](../../../../docs/design/30-simulation-method.md) |
+| 公式 | 五个闭式：营收、CAC、LTV、runway、人效；前三个单位 `EUR` | [calc.mjs:6-32](../../../../packages/bizsim-pack/src/lib/calc.mjs) |
 | 分析 | 三个 lens（market/finance/ops）共用同一份四节模板 | `scaffold/templates/run/work/*.template.md` |
-| 情景 | 至少 `base`；base-only 要给 `no_alternative_reason` | [30:75-81](../../../docs/design/30-simulation-method.md) |
-| 判断 | 每条材料性判断一个 `D-*`，accepted/revised 才能支撑结论 | [30:82-90](../../../docs/design/30-simulation-method.md) |
+| 情景 | 至少 `base`；base-only 要给 `no_alternative_reason` | [30:75-81](../../../../docs/design/30-simulation-method.md) |
+| 判断 | 每条材料性判断一个 `D-*`，accepted/revised 才能支撑结论 | [30:82-90](../../../../docs/design/30-simulation-method.md) |
 | 对抗 | red team 六列 + panel 独立 verdict，不平均 | `work/red-team.template.md`、`panel/verdict.template.json` |
-| 交付 | 固定深度 by `run_type`；`quick` 可 `not_declared` | [decision-brief spec:127](../../../openspec/specs/decision-brief/spec.md) |
+| 交付 | 固定深度 by `run_type`；`quick` 可 `not_declared` | [decision-brief spec:127](../../../../openspec/specs/decision-brief/spec.md) |
 
 **关键观察：lens 是标签，不是方法。** `market` / `finance` / `ops` 三份模板的节标题逐字相同
 （结论 / 依据 / 敏感性与触发 / 缺口）。换 lens 换的是任务书措辞，不是分析结构。

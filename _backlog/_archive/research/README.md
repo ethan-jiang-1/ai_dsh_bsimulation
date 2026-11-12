@@ -76,7 +76,7 @@
 | [2026-10-28-executive-ux/](2026-10-28-executive-ux/README.md) · 管理者 UX 方案 — 从工程控制台到决策台 | 不读工程日志的管理者，怎样看懂判断、风险、缺口与下一步？ | 1 份 | [executive-ux](../issues/2026-10-28-executive-ux.md) | 2026-10-29 |
 | [2026-10-28-executive-ux-live/](2026-10-28-executive-ux-live/README.md) · Executive UX — live checks | 管理者 UX 的五层表达在真实页面上是否兑现？ | 1 份 | [executive-ux](../issues/2026-10-28-executive-ux.md) | 2026-10-29 |
 
-## 设计与演进（7）
+## 设计与演进（8）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
@@ -87,6 +87,7 @@
 | [2026-11-01-workspace-as-product/](2026-11-01-workspace-as-product/README.md) · Workspace 即产品边界 | 独立 profile 启动后产物如何落在用户 workspace；目录、解析、绑定、归属与迁移 | 8 份 | [workspace-placement](../issues/2026-11-01-workspace-placement.md) 等三张 | 2026-11-02 |
 | [2026-11-11-dsh-orchestration-native-fit/](2026-11-11-dsh-orchestration-native-fit/README.md) · BizSim 编排面与 DSH 原生原语 — 通道、合同、证据三层对照 | DSH 的委派/编排原语各自保证什么；BizSim 把 run 编排放在了哪条通道、哪层合同；哪些是 DSH 的能力缺口、哪些是本仓的设计缺口，先改哪个？ | 5 份 | [pev-evidence-contract](../issues/2026-11-11-pev-evidence-contract.md)、[worker-topology-native](../issues/2026-11-11-worker-topology-native.md)、[run-goal-contract](../issues/2026-11-11-run-goal-contract.md) | 2026-11-11 |
 | [2026-11-03-fresh-agent-cleanup-r3/](2026-11-03-fresh-agent-cleanup-r3/README.md) · 第七维大扫除 — 第三轮 fresh-agent 审计 | 本轮（第三轮）七维的真实分是多少、腐化落到了哪一层、哪些是孤立/老旧可安全清理的？ | 1 份 | [tests-directory-type-alignment](../issues/2026-11-03-tests-directory-type-alignment.md)、[pack-publish-and-market-index](../issues/2026-11-03-pack-publish-and-market-index.md)、[code-residue-duplicates-and-hub](../issues/2026-11-03-code-residue-duplicates-and-hub.md) | 2026-11-11 |
+| [2026-11-12-simulation-preferences/](2026-11-12-simulation-preferences/README.md) · 推演偏好与做法 — 启动声明、默认与消费者 | 启动时哪些偏好/做法要声明；v1 最小集合、载体与消费者 | 5 份 | [run-settings](../issues/2026-11-12-run-settings.md)、[retire-new-case-form](../issues/2026-11-12-retire-new-case-form.md) | 2026-11-13 |
 
 ## 维护
 

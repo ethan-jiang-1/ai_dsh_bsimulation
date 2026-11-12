@@ -101,6 +101,7 @@
       'cases.loading': '正在读取案件…',
       'cases.error': '暂时读不到案件',
       'cases.empty': '还没有案件工作区',
+      'cases.entryHint': '开始一个新推演：新会话 → 贴 BP',
       'cases.pickProject': '选择项目目录',
       'cases.pickHint': '选择一个已存在的项目文件夹；产品只会在里面创建自己的运行目录，不会改动其它文件。',
       'cases.pickFailed': '选择或登记项目目录失败',

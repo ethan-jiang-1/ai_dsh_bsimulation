@@ -117,7 +117,7 @@ test('the chip renders the 16px mark plus the dictionary label', () => {
   };
   exported.apply(ctx);
   const chips = registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab.title');
-  assert.equal(chips.length, 5);
+  assert.equal(chips.length, 4);
   const casesChip = chips.find((entry) => entry.key === 'dsh-bizsim-cases');
   const node = casesChip.component();
   assert.equal(textOf(node), '案件');

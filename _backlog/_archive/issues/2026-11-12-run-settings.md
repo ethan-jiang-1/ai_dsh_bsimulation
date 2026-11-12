@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-12
 type: Feature
+review: user
+reviewed: 2026-11-12
+reviewer: human:bowhead
+review_note: Live H0->create->bind on case-east-china-dc (session_id, workingDirectory, cwdMismatch false); settings page live zh/en; custom pace and post-create immutability not live.
 ---
 
 # Issue: 推演设置：右栏设置页 + 自动档位 + H0 确认后建案
@@ -154,17 +158,22 @@ type: Feature
 
 ## 验收证据（2026-11-12）
 
-- 设置页真页面：`runtime/reports/ux/settings-live-zh.png`、`runtime/reports/ux/settings-live-en.png`
+- 设置页真页面：`runtime/reports/ux/settings-live-zh.png`、`.../settings-live-en.png`
   （dev GUI，composer「设置 / Settings」→ 右栏「推演设置 / Run settings」；三组、默认 auto、无语言）。
+- **H0 → 建案 → 绑定（live）**：会话 workspace `/private/tmp/bizsim-operator-project`；贴 BP 后
+  Lead 加载 `start`，不动既有 `case-operator-1`，H0 给出 `自动 → 中速` 与理由；点
+  `确认，按现有信息推演` + `提交` 后创建 `runs/case-east-china-dc`。
+  - `run_type: stress_test`；`run_schema_version: 11`；
+    `session_id: session-3d592537-a5eb-48e1-be63-fd27307f5f5b`；`phase: simulated`。
+  - `bsim trace --json`：`cwd` = 项目 workspace，`workingDirectory` = 该 run，
+    `cwdMismatch: false`——客户端绑定成立。
+  - `## Run posture`：`operational-feasibility | derived | 交付可行性理由`、
+    `bp_only | declared`、`brief | declared`。
 - 数据路径：`run settings default to auto and persist a custom pace`（cockpit-cases，10 例通过）；
   `/bizsim/run-settings` 只写 `<workspace>/runs/_run-settings.json`。
-- **H0 卡 live 观察**（`runtime/e2e/start-h0-observation.md`）：`start` 技能被加载；
-  H0 卡给出问题、边界、SM、`自动 → 中速` 的理由、证据/输出与 6 个缺口；选项
-  `确认 / 修订 / 停`。确认后的建案与绑定仍未执行。
-- **H0 真跑未完成**：在 dev GUI 新建会话并贴 BP 后，Lead 的第一条 bash 被拒——本机
-  `workspace-write` 沙箱后端不可用（`sandbox-exec: sandbox_apply: Operation not permitted`），
-  模型转而请求 `danger-full-access` 审批；我没有代替人批准。因此「确认后建案 + 绑定」
-  仍只有 keyless 证据，没有 live run。
+- 未 live 验证：自定义档位的映射、创建后不可改档、完整跑到 FINAL/publish。
+- 环境说明：本机 `workspace-write` 沙箱起不来，dev GUI 用了
+  `dev/overlays/dev-fullaccess.yml`；这是 dev-only overlay，fixture BP，不作为产品证据。
 
 ## Change map
 

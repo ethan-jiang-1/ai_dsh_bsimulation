@@ -137,12 +137,12 @@ function boot(active = 'zh') {
   };
 }
 
-test('the client registers five sidebar tabs and their chips', () => {
+test('the client registers four sidebar tabs and their chips', () => {
   const b = boot();
   assert.deepEqual(b.exported.inject, ['slots', 'sessions', 'sidebarRightTabs', 'sidebarRight', 'locale', 'workspaces']);
-  assert.equal(b.types.length, 5);
-  assert.deepEqual(b.types.map((entry) => entry.id), ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process', 'bizsim-new', 'bizsim-settings']);
-  assert.deepEqual(b.types.map((entry) => entry.kind), ['bizsim-cockpit', 'bizsim-cases', 'bizsim-process', 'bizsim-new', 'bizsim-settings']);
+  assert.equal(b.types.length, 4);
+  assert.deepEqual(b.types.map((entry) => entry.id), ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process', 'bizsim-settings']);
+  assert.deepEqual(b.types.map((entry) => entry.kind), ['bizsim-cockpit', 'bizsim-cases', 'bizsim-process', 'bizsim-settings']);
   assert.equal(b.type('dsh-bizsim-pack').title(''), 'BizSim', 'the product tab keeps the product name in zh');
   assert.equal(b.type('dsh-bizsim-pack').guide[0].title(), 'BizSim Cockpit');
   assert.equal(b.type('dsh-bizsim-pack').guide[0].description(), '决策简报');
@@ -164,22 +164,19 @@ test('the client registers five sidebar tabs and their chips', () => {
     'sidebar.right.pane.tab.title',
     'sidebar.right.pane.tab',
     'sidebar.right.pane.tab.title',
-    'sidebar.right.pane.tab',
-    'sidebar.right.pane.tab.title',
     'conversation.input.left',
     'conversation.view',
   ]);
   assert.deepEqual(
     b.registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab').map((entry) => entry.key),
-    ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process', 'bizsim-new', 'bizsim-settings'],
+    ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process', 'bizsim-settings'],
   );
   const chipTitles = b.registrations.filter((entry) => entry.name === 'sidebar.right.pane.tab.title');
-  assert.deepEqual(chipTitles.map((entry) => entry.key), ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process', 'bizsim-new', 'bizsim-settings']);
+  assert.deepEqual(chipTitles.map((entry) => entry.key), ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process', 'bizsim-settings']);
   assert.equal(textOf(chipTitles[0].component()), 'BizSim');
   assert.equal(textOf(chipTitles[1].component()), '案件', 'the live chip title must be localized in zh');
   assert.equal(textOf(chipTitles[2].component()), '过程');
-  assert.equal(textOf(chipTitles[3].component()), '新建推演');
-  assert.equal(textOf(chipTitles[4].component()), '推演设置');
+  assert.equal(textOf(chipTitles[3].component()), '推演设置');
   assert.doesNotMatch(b.source, /'BizSim Cases'/, 'the Cases title must come from the dictionary, not a literal');
   assert.match(b.source, /t\('cases\.title'\)/);
   assert.match(b.source, /t\('tab\.title'\)/);
@@ -548,22 +545,6 @@ test('the bundle binds a run by the session id, not by option labels', () => {
   assert.match(source, /sessionId: props\.sessionId/);
 });
 
-test('the new-case form states the task before asking for input', () => {
-  const b = boot();
-  const dict = b.dictionaries().zh;
-  const t = (key) => dict[key] ?? key;
-  const registration = b.registration('sidebar.right.pane.tab', 'bizsim-new');
-  assert.ok(registration, 'the new-case tab is registered');
-  const tree = expand(registration.component({ t, locale: 'zh', onCreate: () => Promise.resolve({}) }));
-  const text = textOf(tree);
-  for (const needle of ['评审一个已有业务方案里的具体决策', '需要：一个决策问题', '交付：决策简报', '拍板：你', '不做预测']) {
-    assert.ok(text.includes(needle), `the first screen must state: ${needle}`);
-  }
-  assert.ok(findNode(tree, (node) => node.type === 'select' && node.props && node.props.value === 'zh'), 'the first screen carries the case-language choice');
-  const en = b.dictionaries().en;
-  assert.deepEqual(Object.keys(dict).sort(), Object.keys(en).sort(), 'both locales carry the same keys');
-});
-
 test('a blocked new-case submission names the missing input', () => {
   const b = boot();
   const dict = b.dictionaries().zh;
@@ -571,4 +552,11 @@ test('a blocked new-case submission names the missing input', () => {
   assert.deepEqual(b.exported.newCaseMissing(t, { question: '', bpText: '' }), ['决策问题', '商业计划']);
   assert.deepEqual(b.exported.newCaseMissing(t, { question: 'should we pilot?', bpText: '' }), ['商业计划']);
   assert.deepEqual(b.exported.newCaseMissing(t, { question: 'should we pilot?', bpText: '# BP' }), []);
+});
+
+test('the cases empty state names the new entry', () => {
+  const b = boot();
+  assert.match(b.dictionaries().zh['cases.entryHint'], /新会话/);
+  assert.match(b.dictionaries().en['cases.entryHint'], /new session/i);
+  assert.match(fs.readFileSync(BUNDLE, 'utf8'), /cases\.entryHint/);
 });

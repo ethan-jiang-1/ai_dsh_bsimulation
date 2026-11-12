@@ -30,20 +30,20 @@ intent: 比较偏好能住在哪（state / frame / 新文件 / run-set / profile
 
 | # | 约束 | 证据 | 后果 |
 |---|---|---|---|
-| 1 | 产品只创建 `runs/` | [10-architecture.md:42,54](../../../docs/design/10-architecture.md) | 项目级偏好只能住 `runs/` 内，或住 workspace 外 |
-| 2 | `_*` 是 run-set meta | [CONTEXT.md](../../../docs/CONTEXT.md)「Workspace, run set, and case」 | `runs/_defaults.json` 合法 |
+| 1 | 产品只创建 `runs/` | [10-architecture.md:42,54](../../../../docs/design/10-architecture.md) | 项目级偏好只能住 `runs/` 内，或住 workspace 外 |
+| 2 | `_*` 是 run-set meta | [CONTEXT.md](../../../../docs/CONTEXT.md)「Workspace, run set, and case」 | `runs/_defaults.json` 合法 |
 | 3 | case 可移植、同一 case 同一程序 | D77；`bsim export/import`；`agent_pack` 摘要 | 不能有「运行时回看外部默认」 |
-| 4 | cockpit 只读 | [cockpit spec:16,331](../../../openspec/specs/cockpit/spec.md)；run 手册 `AGENTS.md:35` | 不能在 cockpit 里编辑偏好 |
-| 5 | `frame_run` 只在 `intake`；无向后过渡 | [ledger.mjs:67](../../../packages/bizsim-pack/src/lib/ledger.mjs)、[state.mjs:18-27](../../../packages/bizsim-pack/src/lib/state.mjs) | 偏好只能在 H0 前/中定 |
+| 4 | cockpit 只读 | [cockpit spec:16,331](../../../../openspec/specs/cockpit/spec.md)；run 手册 `AGENTS.md:35` | 不能在 cockpit 里编辑偏好 |
+| 5 | `frame_run` 只在 `intake`；无向后过渡 | [ledger.mjs:67](../../../../packages/bizsim-pack/src/lib/ledger.mjs)、[state.mjs:18-27](../../../../packages/bizsim-pack/src/lib/state.mjs) | 偏好只能在 H0 前/中定 |
 | 6 | 无 Config schema、无 systemPrompt section host 半 | `src/host/` 无 `systemPrompt`；`config.ts` 明言不引 schemastery | DSH settings 表单不是现成载体 |
 
 补充两条派生事实：
 
 - `rerun` 只允许在 `simulated|reviewed|validated`，把旧轮归档到 `history/`，把 phase 设回 `basis`
-  （[rerun.mjs:40-60](../../../packages/bizsim-pack/scripts/bsim/commands/rerun.mjs)）。**它不改 frame，
+  （[rerun.mjs:40-60](../../../../packages/bizsim-pack/scripts/bsim/commands/rerun.mjs)）。**它不改 frame，
   也不改 `run_type`。**
 - `CURRENT.md` 是派生视图，由 `bsim` 在 `status/advance/decide/publish` 时重写
-  （[state.mjs:345](../../../packages/bizsim-pack/src/lib/state.mjs)）；它是注入面，不是存储。
+  （[state.mjs:345](../../../../packages/bizsim-pack/src/lib/state.mjs)）；它是注入面，不是存储。
 
 ## 2. 候选载体
 

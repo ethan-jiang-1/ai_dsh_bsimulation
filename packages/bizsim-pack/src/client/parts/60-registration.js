@@ -117,38 +117,6 @@
       }, 'bizsim-process: tab title');
       ctx.effect(function () {
         return ctx.sidebarRightTabs.register({
-          id: NEW_ID,
-          kind: NEW_KIND,
-          title: function () { return t('new.title'); },
-          guide: [{
-            id: NEW_ID,
-            order: 39,
-            title: function () { return t('new.guide'); },
-            description: function () { return t('new.guideDesc'); },
-          }],
-        });
-      }, 'bizsim-new: tab type');
-      ctx.effect(function () {
-        return ctx.slots.inject('sidebar.right.pane.tab', function () {
-          return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: NEW_ID }, function (props) {
-            return React.createElement(NewCaseTab, Object.assign({}, props, {
-              t: t,
-              locale: localeId,
-              onCreate: function (input) { return createNewCase(ctx, input); },
-              pickProject: function () { return chooseProject(ctx); },
-            }));
-          });
-        });
-      }, 'bizsim-new: tab body');
-      ctx.effect(function () {
-        return ctx.slots.inject('sidebar.right.pane.tab.title', function () {
-          return ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: NEW_ID }, function () {
-            return chipNode(t('new.title'));
-          });
-        });
-      }, 'bizsim-new: tab title');
-      ctx.effect(function () {
-        return ctx.sidebarRightTabs.register({
           id: SETTINGS_ID,
           kind: SETTINGS_KIND,
           title: function () { return t('settings.title'); },

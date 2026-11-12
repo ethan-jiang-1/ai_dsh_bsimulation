@@ -105,7 +105,7 @@ output 带 `custom`；`ui-user-questions` 的 `QuestionComposer` 在选项下面
 
 界面文案全部进 typed 字典，`zh` + `en` 同一套 key，默认 `zh`；**不允许硬编码中文**。
 覆盖 tab 标题、设置页标题/分组/选项/说明、按钮、tooltip、aria-label、空态与错误态。
-owner = [45-cockpit-copy](../../../docs/design/45-cockpit-copy.md)；detector =
+owner = [45-cockpit-copy](../../../../docs/design/45-cockpit-copy.md)；detector =
 `tests/contracts/cockpit-client.test.mjs`（key parity、静态 key 可解析、zh 字典外无 CJK 字面量）。
 
 **候选 key（草案，落地时以字典为准）：**
