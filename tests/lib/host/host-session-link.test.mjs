@@ -42,6 +42,18 @@ function harness() {
   return { ctx, handlers, warnings };
 }
 
+/** A harness whose effective working directory can change between events. */
+function harnessWithRun(current) {
+  const handlers = new Map();
+  const warnings = [];
+  const ctx = {
+    on: (event, handler) => handlers.set(event, handler),
+    logger: { warn: (text) => warnings.push(text) },
+    get: (name) => (name === 'workingDirectory' ? { get: () => current() } : undefined),
+  };
+  return { ctx, handlers, warnings };
+}
+
 function withHome(home, fn) {
   const previous = process.env.DSH_HOME;
   process.env.DSH_HOME = home;
@@ -97,7 +109,9 @@ test('repeated created events attach the same session idempotently', () => {
   installSessionLink(ctx);
   withHome(home, () => {
     handlers.get('session/created')({ header: { id: 'session-link-0004', cwd: workspace } });
+    const linked = readState(run);
     handlers.get('session/created')({ header: { id: 'session-link-0004', cwd: workspace } });
+    assert.equal(readState(run).revision, linked.revision, 'repeating the same id is a no-op');
   });
   assert.equal(readState(run).session_id, 'session-link-0004');
 });
@@ -115,10 +129,32 @@ test('a different session cannot steal a run that already has an owner', () => {
       () => attachSession(run, 'session-second-0002'),
       /already linked to session-owner-0001/,
     );
+    const refused = warnings.length;
+    handlers.get('session/event')({ header: { id: 'session-second-0002', cwd: workspace } }, { type: 'turn/end' });
+    assert.equal(warnings.length, refused, 'a refused owner is settled, not retried on every event');
   });
 
   assert.equal(readState(run).session_id, 'session-owner-0001');
-  assert.ok(warnings.some((text) => /already linked/.test(text)), 'the auto-link reports the refusal');
+  assert.ok(warnings.some((text) => /session link refused/.test(text)), 'the auto-link reports the refusal');
+});
+
+test('a refused run does not stop a session from linking its own later case', () => {
+  const { workspace, run: owned, home } = project();
+  mutateState(owned, (state) => { state.session_id = 'session-owner-0001'; });
+  const ownRun = path.join(workspace, 'runs', 'case-second');
+  let current = owned;
+  const { ctx, handlers, warnings } = harnessWithRun(() => current);
+  installSessionLink(ctx);
+  writeSessionLog(home, 'session-second-0002', workspace, owned);
+  withHome(home, () => handlers.get('session/event')({ header: { id: 'session-second-0002', cwd: workspace } }, { type: 'turn/start' }));
+  assert.equal(readState(owned).session_id, 'session-owner-0001');
+  assert.ok(warnings.some((text) => /session link refused/.test(text)), 'the foreign run is reported once');
+
+  initRun({ runDir: ownRun, bpPath: BP, runType: 'quick_review', question: 'Q?' });
+  writeSessionLog(home, 'session-second-0002', workspace, ownRun);
+  current = ownRun;
+  withHome(home, () => handlers.get('session/event')({ header: { id: 'session-second-0002', cwd: workspace } }, { type: 'turn/start' }));
+  assert.equal(readState(ownRun).session_id, 'session-second-0002', 'a refused run must not settle the session');
 });
 
 test('a session with no case at the first event links after the case is created', () => {

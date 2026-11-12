@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { repoRoot, resolveChange } from '../gates/lib.mjs';
+import { localDate, repoRoot, resolveChange } from '../gates/lib.mjs';
 import { checkOpenSpec, resolveCli } from '../gates/openspec.mjs';
 import { renderArchiveIndex } from './archive-index.mjs';
 import { statusAuditErrors } from './status-audit.mjs';
@@ -68,7 +68,8 @@ export function closeout(root, {
   reviewed = null,
   reviewer = null,
   note = null,
-  date = new Date().toISOString().slice(0, 10),
+  date = null,
+  now = new Date(),
   gateFn = checkOpenSpec,
   archiveFn = defaultArchive,
   indexFn = defaultIndex,
@@ -85,6 +86,7 @@ export function closeout(root, {
 
   const change = resolveChange(root, id);
   const activeChange = Boolean(change && !change.archived);
+  const today = date ?? localDate(now);
 
   if (close) {
     const expected = card.pool === 'bugs' ? '已落修' : '待落地';
@@ -94,7 +96,7 @@ export function closeout(root, {
     if (!review) throw new Error('--close needs --review agent|user|skipped');
     const fields = {
       review,
-      reviewed: reviewed ?? date,
+      reviewed: reviewed ?? today,
       reviewer: reviewer ?? null,
       review_note: note ?? null,
     };
@@ -137,10 +139,10 @@ export function closeout(root, {
         change: id,
         archive: true,
         review,
-        reviewed: reviewed ?? date,
+        reviewed: reviewed ?? today,
         reviewer,
         note,
-        date,
+        date: today,
       });
       for (const carried of carriedCards(root, id)) {
         if (archivedCard(carried)) continue;
@@ -151,17 +153,17 @@ export function closeout(root, {
             change: id,
             archive: true,
             review,
-            reviewed: reviewed ?? date,
+            reviewed: reviewed ?? today,
             reviewer,
             note,
-            date,
+            date: today,
           });
         } catch (error) {
           process.stderr.write(`carried card ${carried.id} not closed: ${error.message}\n`);
         }
       }
     } else {
-      linkCard(root, { id: issue, change: id, date });
+      linkCard(root, { id: issue, change: id, date: today });
     }
   }
   return { id, issue, closed: Boolean(close) };

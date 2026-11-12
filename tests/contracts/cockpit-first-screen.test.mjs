@@ -43,13 +43,13 @@ test('the new-run form carries the project workspace and never the run path', ()
   assert.doesNotMatch(source, /workspaces\.create\(\{ path: created\.casePath \}\)/);
 });
 
-test('opening a run binds the session before opening it', () => {
+test('opening a run points its session at the run before opening it', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
   const enter = source.indexOf("fetch('/bizsim/session/enter'");
   const open = source.indexOf('uiWorkspace.openSession(sessionId)', enter);
   assert.ok(enter > 0, 'the client must call the enter route');
   assert.ok(open > enter, 'the session opens only after the binding request');
-  assert.match(source, /openSelected\(item\.workspace\.workspaceId, item\.row\.path\)/);
+  assert.match(source, /openSelected\(item\.workspace\.workspaceId, item\.row\.path, item\.row\.session === 'linked'\)/);
 });
 
 test('a refused bind resets and remains retryable', () => {

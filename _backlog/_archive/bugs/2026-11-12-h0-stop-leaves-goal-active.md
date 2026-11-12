@@ -60,7 +60,7 @@ live 页面（dev GUI 3132，operator workspace）：
 `fix: direct` — `start` skill step 5 now completes the run goal on H0 stop
 (note `H0 stopped; no case`), and D123 amends D116 for this terminal stop.
 Test: `tests/lib/cockpit/run-settings.test.mjs` :: the start skill's H0 stop
-closes the goal. Static skill contract passes; a fresh live H0 stop after the
-fix was not rerun (recorded). 来源：
+closes the goal. Live rerun after the fix (Round 13) reached goal state
+`complete`, created no case, and produced no auto-continue. 来源：
 [`2026-11-12-exploratory-run-settings`](../../issues/2026-11-12-exploratory-run-settings.md)
 X3 live。owner：`start` skill / goal 合同（D116）。

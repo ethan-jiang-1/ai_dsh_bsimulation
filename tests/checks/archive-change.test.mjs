@@ -93,6 +93,33 @@ test('a single-change card closes after the archive is dated', () => {
   assert.match(text, /- change: `change-a` \(archived 2026-10-22\)/);
 });
 
+test('the closeout review date is the local day, not the UTC day', () => {
+  const root = tempRoot();
+  activeChange(root, 'change-a');
+  tasks(root, 'change-a');
+  card(root, 'card-a', ['change-a']);
+  const now = {
+    getFullYear: () => 2026,
+    getMonth: () => 10,
+    getDate: () => 13,
+    toISOString: () => '2026-11-12T20:25:00.000Z',
+  };
+  closeout(root, {
+    id: 'change-a',
+    issue: 'card-a',
+    close: true,
+    review: 'agent',
+    reviewer: 'agent',
+    note: 'reviewed',
+    now,
+    gateFn: gateOk,
+    indexFn: noIndex,
+    archiveFn: (r, id) => archiveChange(r, id, '2026-11-13'),
+  });
+  const text = fs.readFileSync(path.join(root, '_backlog/_archive/issues/card-a.md'), 'utf8');
+  assert.match(text, /^reviewed: 2026-11-13$/m, 'a 04:25 Shanghai close keeps the local date');
+});
+
 test('--close refuses without a review record', () => {
   const root = tempRoot();
   activeChange(root, 'change-a');

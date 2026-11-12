@@ -95,25 +95,36 @@ function runInsideWorkspace(run, workspace) {
   return insidePath(root, run);
 }
 
-/** The existing driver recorded in a run bundle, or null when unreadable/none. */
-function sessionOwnerOf(run) {
+/**
+ * The existing driver recorded in a run bundle, or null when none.
+ * Unreadable/corrupt state throws: a caller must not read a broken bundle as
+ * unowned and hand it to a new session.
+ */
+export function sessionOwnerOf(run) {
+  const file = path.join(run, 'state.json');
+  let state;
   try {
-    const state = JSON.parse(fs.readFileSync(path.join(run, 'state.json'), 'utf8'));
-    return typeof state?.session_id === 'string' && state.session_id !== '' ? state.session_id : null;
-  } catch {
-    return null;
+    state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (error) {
+    throw new Error(`cannot read ${file}: ${error.message}`);
   }
+  if (!state || typeof state !== 'object' || Array.isArray(state)) {
+    throw new Error(`cannot read ${file}: expected a state object`);
+  }
+  return typeof state.session_id === 'string' && state.session_id !== '' ? state.session_id : null;
 }
 
 /**
- * Bind one live session to a run. Returns `{ run }` or `{ error }`; it never
- * throws, because a binding failure must leave the session usable.
+ * Bind one live session to a run, or (mode `view`) point its working directory
+ * at the run without claiming ownership. Returns `{ run }` or `{ error }`; it
+ * never throws, because a binding failure must leave the session usable.
  * @param {any} ctx
- * @param {{ sessionId?: string, run?: string }} [options]
+ * @param {{ sessionId?: string, run?: string, mode?: 'bind'|'view' }} [options]
  */
-export async function enterSession(ctx, { sessionId, run } = {}) {
+export async function enterSession(ctx, { sessionId, run, mode = 'bind' } = {}) {
   if (typeof sessionId !== 'string' || sessionId === '') return { error: 'sessionId is required' };
   if (typeof run !== 'string' || run === '') return { error: 'run is required' };
+  if (!['bind', 'view'].includes(mode)) return { error: `mode must be bind|view (got ${mode})` };
   let agent = null;
   try {
     agent = ctx?.get?.('agents')?.get?.(sessionId) ?? null;
@@ -125,8 +136,13 @@ export async function enterSession(ctx, { sessionId, run } = {}) {
   if (typeof workspace !== 'string' || workspace === '') return { error: 'session has no workspace directory' };
   if (!isRunDir(run)) return { error: `run ${run} is not a run bundle` };
   if (!runInsideWorkspace(run, workspace)) return { error: `run ${run} is outside ${workspace}/runs` };
-  const owner = sessionOwnerOf(run);
-  if (owner && owner !== sessionId) {
+  let owner;
+  try {
+    owner = sessionOwnerOf(run);
+  } catch (error) {
+    return { error: error.message };
+  }
+  if (mode === 'bind' && owner && owner !== sessionId) {
     return { error: `run ${run} is already linked to ${owner}; refusing to bind ${sessionId}` };
   }
   const service = ctx?.get?.('workingDirectory');

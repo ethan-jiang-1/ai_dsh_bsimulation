@@ -7,7 +7,7 @@ import path from 'node:path';
 import { buildProjection, isRunDir } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { basisCounts } from '../../../packages/bizsim-pack/src/cockpit/basis-counts.mjs';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
-import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { advanceViaCli, freshRun, initViaCli, workspaceOf, writeFinal } from '../../helpers/run.mjs';
 import { fileHashes } from '../../helpers/hash.mjs';
 import { writeExhaustedCandidate } from './fixtures.mjs';
@@ -345,4 +345,63 @@ test('session/enter binds a live session to a run inside its workspace', async (
     end: (body) => { refused.body = body; },
   });
   assert.equal(refused.status, 405);
+});
+
+test('session/enter answers a foreign owner with 400 and binds nothing', async () => {
+  const runDir = freshRun();
+  mutateState(runDir, (state) => { state.session_id = 'session-owner-0001'; });
+  const workspace = workspaceOf(runDir);
+  const routes = new Map();
+  let bound = null;
+  const second = { session: { header: { cwd: workspace } } };
+  const ctx = {
+    webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } },
+    get: (name) => {
+      if (name === 'agents') return { get: (id) => (id === 'session-second-0002' ? second : null) };
+      if (name === 'workingDirectory') return { set: async (_target, run) => { bound = run; return run; } };
+      return null;
+    },
+  };
+  registerCockpitRoutes(ctx);
+  const out = { status: 0, body: '' };
+  await routes.get('/bizsim/session/enter')({
+    method: 'POST',
+    async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify({ sessionId: 'session-second-0002', run: runDir })); },
+  }, {
+    writeHead: (status) => { out.status = status; },
+    end: (body) => { out.body = body; },
+  });
+  assert.equal(out.status, 400);
+  assert.match(JSON.parse(out.body).error, /already linked to session-owner-0001/);
+  assert.equal(bound, null, 'a refused bind must not change the working directory');
+});
+
+test('session/enter view mode points at a foreign-owned run without taking it', async () => {
+  const runDir = freshRun();
+  mutateState(runDir, (state) => { state.session_id = 'session-owner-0001'; });
+  const workspace = workspaceOf(runDir);
+  const routes = new Map();
+  let bound = null;
+  const second = { session: { header: { cwd: workspace } } };
+  const ctx = {
+    webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } },
+    get: (name) => {
+      if (name === 'agents') return { get: (id) => (id === 'session-second-0002' ? second : null) };
+      if (name === 'workingDirectory') return { set: async (_target, run) => { bound = run; return run; } };
+      return null;
+    },
+  };
+  registerCockpitRoutes(ctx);
+  const out = { status: 0, body: '' };
+  await routes.get('/bizsim/session/enter')({
+    method: 'POST',
+    async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify({ sessionId: 'session-second-0002', run: runDir, mode: 'view' })); },
+  }, {
+    writeHead: (status) => { out.status = status; },
+    end: (body) => { out.body = body; },
+  });
+  assert.equal(out.status, 200);
+  assert.equal(JSON.parse(out.body).run, runDir);
+  assert.equal(bound, runDir, 'a view request still points the session at the run');
+  assert.equal(readState(runDir).session_id, 'session-owner-0001', 'view mode never takes ownership');
 });

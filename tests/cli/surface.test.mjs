@@ -197,6 +197,17 @@ test('session link, feedback, trace, and the trace gate are wired', () => {
   assert.equal(session.status, 0);
   assert.equal(readState(runDir).session_id, 'session-test-1234');
 
+  const stolen = bsim(['session', runDir, '--id', 'session-other-5678'], { DSH_HOME: '' });
+  assert.notEqual(stolen.status, 0, 'a different session must not replace the owner');
+  assert.match(stolen.stderr, /already linked to session-test-1234/);
+  assert.equal(readState(runDir).session_id, 'session-test-1234');
+
+  const linkedRevision = readState(runDir).revision;
+  const repeat = bsim(['session', runDir, '--id', 'session-test-1234'], { DSH_HOME: '' });
+  assert.equal(repeat.status, 0, repeat.stderr);
+  assert.equal(readState(runDir).session_id, 'session-test-1234');
+  assert.equal(readState(runDir).revision, linkedRevision, 'repeating the same id is a no-op');
+
   const feedback = bsim(['feedback', runDir, '--text', 'The churn assumption needs a source.', '--source', 'human', '--disposition', 'deferred']);
   assert.equal(feedback.status, 0);
   const ledger = fs.readFileSync(path.join(runDir, 'human/FEEDBACK.md'), 'utf8');

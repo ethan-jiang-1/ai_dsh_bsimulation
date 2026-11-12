@@ -1,3 +1,5 @@
+> **Archive status: amended** — the live bind was tool-call seq 130 with `--id`; the evidence class is accepted-contract consistency + controlled observation. The cwd-before-bind order and the unchanged attach proof stand.
+
 # Proposal: h0-bind-order
 
 ## Why

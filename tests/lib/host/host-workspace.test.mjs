@@ -71,6 +71,35 @@ test('enterSession refuses a run owned by another session', async () => {
   assert.deepEqual(bound, [], 'a refused bind must not change the working directory');
 });
 
+test('enterSession view mode points at a foreign-owned run without taking it', async () => {
+  const { enterSession } = await import('../../../packages/bizsim-pack/src/host/workspace.mjs');
+  const ws = tmp();
+  const owned = run(ws, 'case-owned');
+  fs.writeFileSync(path.join(owned, 'state.json'), JSON.stringify({ run_id: 'case-owned', session_id: 'session-owner-0001' }));
+  const agent = { session: { header: { cwd: ws } } };
+  const bound = [];
+  const ctx = { get: (name) => (name === 'agents' ? { get: () => agent } : name === 'workingDirectory' ? { set: async (_agent, target) => { bound.push(target); return target; } } : null) };
+  const result = await enterSession(ctx, { sessionId: 'session-second-0002', run: owned, mode: 'view' });
+  assert.equal(result.run, owned);
+  assert.deepEqual(bound, [owned], 'a view request still points at the run');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(owned, 'state.json'), 'utf8')).session_id, 'session-owner-0001');
+});
+
+test('enterSession refuses an unreadable owner state before it changes the directory', async () => {
+  const { enterSession } = await import('../../../packages/bizsim-pack/src/host/workspace.mjs');
+  const ws = tmp();
+  const broken = run(ws, 'case-broken');
+  fs.writeFileSync(path.join(broken, 'state.json'), '{not json');
+  const agent = { session: { header: { cwd: ws } } };
+  const bound = [];
+  const ctx = { get: (name) => (name === 'agents' ? { get: () => agent } : name === 'workingDirectory' ? { set: async (_agent, target) => { bound.push(target); return target; } } : null) };
+  const result = await enterSession(ctx, { sessionId: 's1', run: broken });
+  assert.match(result.error, /cannot read .*state\.json/);
+  assert.deepEqual(bound, [], 'an unreadable owner read fails closed');
+  const invalidMode = await enterSession(ctx, { sessionId: 's1', run: broken, mode: 'steal' });
+  assert.match(invalidMode.error, /mode must be bind\|view/);
+});
+
 test('enterSession binds a contained run and reports every refusal', async () => {
   const { enterSession } = await import('../../../packages/bizsim-pack/src/host/workspace.mjs');
   const ws = tmp();

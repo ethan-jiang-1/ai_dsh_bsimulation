@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../gates/lib.mjs';
+import { localDate, repoRoot } from '../gates/lib.mjs';
 
 const KINDS = ['issue', 'bug', 'research'];
 const TYPES = ['Feature', 'Task', '未定'];
@@ -50,7 +50,7 @@ function parse(argv) {
 }
 
 function today() {
-  return new Date().toISOString().slice(0, 10);
+  return localDate();
 }
 
 function cell(value) {

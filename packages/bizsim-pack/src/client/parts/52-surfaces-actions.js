@@ -1,20 +1,23 @@
-    function openCase(ctx, workspaceId, runPath) {
+    function openCase(ctx, workspaceId, runPath, options) {
       var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
       if (!sessions || typeof sessions.create !== 'function') {
         return Promise.reject(new Error('sessions.create is unavailable'));
       }
+      var mode = options && options.view ? 'view' : 'bind';
       return Promise.resolve()
         .then(function () {
           return sessions.create({ workspaceId: workspaceId, agentPreset: 'lead' });
         })
         .then(function (sessionId) {
-          // Bind the session to its run before opening, so the host resolves the
-          // projection from the binding rather than guessing among runs.
+          // Point the session at its run before opening, so the host resolves
+          // the projection from the working directory rather than guessing
+          // among runs. A case owned by another session opens in view mode:
+          // the working directory changes, the owner does not.
           if (!runPath) return sessionId;
           return fetch('/bizsim/session/enter', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sessionId: sessionId, run: runPath }),
+            body: JSON.stringify({ sessionId: sessionId, run: runPath, mode: mode }),
             cache: 'no-store',
           }).then(function (response) {
             if (response.ok) return sessionId;

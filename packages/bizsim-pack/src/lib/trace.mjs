@@ -12,6 +12,16 @@ import {
 } from './session-log.mjs';
 import { mutateState, readState } from './state.mjs';
 
+/** One owner, one error: the fast check and the locked repeat share it. */
+function assertNoForeignOwner(state, sessionId) {
+  if (typeof state.session_id === 'string' && state.session_id !== ''
+    && state.session_id !== sessionId) {
+    throw new Error(
+      `run is already linked to ${state.session_id}; refusing to relink it to ${sessionId}`,
+    );
+  }
+}
+
 /** Link a run bundle to the DSH session that executed it. */
 export function attachSession(runDir, sessionId) {
   if (typeof sessionId !== 'string' || !/^session-[A-Za-z0-9-]+$/.test(sessionId)) {
@@ -58,13 +68,13 @@ export function attachSession(runDir, sessionId) {
     }
   }
   const current = readState(runDir);
-  if (typeof current.session_id === 'string' && current.session_id !== ''
-    && current.session_id !== sessionId) {
-    throw new Error(
-      `run is already linked to ${current.session_id}; refusing to relink it to ${sessionId}`,
-    );
-  }
+  if (current.session_id === sessionId) return current;
+  assertNoForeignOwner(current, sessionId);
   const state = mutateState(runDir, (draft) => {
+    // The fast check above reads outside the lock. Repeat it inside the
+    // mutation so two concurrent binds cannot both observe an unbound run and
+    // let the later writer replace the earlier owner.
+    assertNoForeignOwner(draft, sessionId);
     draft.session_id = sessionId;
   });
   appendJournal(runDir, 'lead', `session linked: ${sessionId}`);

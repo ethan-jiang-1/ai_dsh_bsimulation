@@ -309,6 +309,33 @@ test('the cases page opens a lead session through the public services', async ()
   assert.deepEqual(rejected, [], 'a refused creation must not open a session');
 });
 
+test('opening an owned case asks the host for a view, not a rebind', async () => {
+  const exported = loadBundle();
+  const requests = [];
+  const previous = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    requests.push({ url, body: JSON.parse(options.body) });
+    return { ok: true, status: 200, json: async () => ({ run: '/ws/runs/case-a' }) };
+  };
+  try {
+    const opened = [];
+    const ctx = {
+      sessions: { create: () => Promise.resolve('session-new') },
+      get: (name) => name === 'uiWorkspace' ? { openSession: (id) => opened.push(id) } : undefined,
+    };
+    const sessionId = await exported.openCase(ctx, 'workspace-1', '/ws/runs/case-a', { view: true });
+    assert.equal(sessionId, 'session-new');
+    assert.deepEqual(requests.map((request) => request.body.mode), ['view']);
+    assert.deepEqual(opened, ['session-new']);
+
+    requests.length = 0;
+    await exported.openCase(ctx, 'workspace-1', '/ws/runs/case-b');
+    assert.deepEqual(requests.map((request) => request.body.mode), ['bind']);
+  } finally {
+    globalThis.fetch = previous;
+  }
+});
+
 test('the cases page posts only bounded workspace paths and never scans a runs root', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
   assert.match(source, /MAX_CASE_PATHS = 50/);

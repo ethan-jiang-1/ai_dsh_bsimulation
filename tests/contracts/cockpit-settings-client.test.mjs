@@ -286,6 +286,36 @@ test('a settings save updates the composer entry without a remount', async () =>
   }
 });
 
+test('an unmounted settings consumer does not retry a locale write', async () => {
+  const b = boot({ locale: 'en' });
+  const posts = [];
+  let fails = 1;
+  globalThis.fetch = async (url, options = {}) => {
+    const method = options.method ?? 'GET';
+    const body = options.body ? JSON.parse(options.body) : null;
+    if (method === 'GET') return { ok: true, status: 200, json: async () => ({ settings: settings({ locale: null }) }) };
+    posts.push(body.settings);
+    if (fails > 0) {
+      fails -= 1;
+      return { ok: false, status: 500, json: async () => ({ error: 'temporary' }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ settings: body.settings }) };
+  };
+  try {
+    const element = b.entry.component({
+      ...sessionProps(), label: 'Settings', title: 'Run settings', open: () => {},
+    });
+    await settle(b.runtime, element.type, element.props);
+    const mountedPosts = posts.length;
+    assert.ok(mountedPosts >= 1, 'the first locale write is attempted');
+    b.runtime.dispose();
+    await new Promise((resolve) => setTimeout(resolve, 650));
+    assert.equal(posts.length, mountedPosts, 'an unmounted consumer must not retry the locale write');
+  } finally {
+    b.runtime.dispose();
+  }
+});
+
 test('a failed settings read retries and recovers while mounted', async () => {
   const b = boot({ locale: 'en' });
   let gets = 0;
@@ -374,6 +404,34 @@ test('a stale locale retry does not overwrite a newer locale', async () => {
   }
 });
 
+test('a successful settings save clears the saving status', async () => {
+  const b = boot();
+  const calls = [];
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = stubFetch({ settings: settings({ locale: 'zh' }), calls });
+  try {
+    const tabElement = b.tab.component(sessionProps());
+    const entryElement = b.entry.component({ ...sessionProps(), label: '设置', title: 'Run settings', open: () => {} });
+    let [tabTree] = await settleAll(b.runtime, [
+      { Component: tabElement.type, props: tabElement.props },
+      { Component: entryElement.type, props: entryElement.props },
+    ]);
+    const clicked = radios(expand(tabTree), 'pace')[1];
+    assert.ok(clicked, 'the fast pace must render');
+    clicked.props.onChange();
+    let [nextTabTree] = await settleAll(b.runtime, [
+      { Component: tabElement.type, props: tabElement.props },
+      { Component: entryElement.type, props: entryElement.props },
+    ]);
+    const text = textOf(expand(nextTabTree));
+    assert.doesNotMatch(text, /保存中/, 'a completed save must not stay in the saving state');
+    assert.match(text, /已保存/, 'a completed save shows the saved status');
+  } finally {
+    globalThis.fetch = previousFetch;
+    b.runtime.dispose();
+  }
+});
+
 test('a delayed locale write cannot overwrite a later user save', async () => {
   const b = boot({ locale: 'en' });
   const server = { settings: settings({ locale: null }) };
@@ -419,6 +477,30 @@ test('a delayed locale write cannot overwrite a later user save', async () => {
     assert.equal(server.settings.pace, 'fast', 'the later user save wins on the host');
     assert.equal(posts[1].pace, 'fast', 'the queued save carried the user pace');
     assert.match(textOf(expand(finalEntryTree)), /Settings · Fast/, 'the entry follows the saved pace');
+  } finally {
+    b.runtime.dispose();
+  }
+});
+
+test('the settings page follows a session workspace switch', async () => {
+  const b = boot();
+  const gets = [];
+  globalThis.fetch = async (url, options = {}) => {
+    const method = options.method ?? 'GET';
+    if (method === 'GET' && String(url).includes('/bizsim/run-settings')) {
+      gets.push(String(url));
+      const pace = decodeURIComponent(String(url)).includes('/tmp/bsim-explore-ws-b') ? 'slow' : 'fast';
+      return { ok: true, status: 200, json: async () => ({ settings: settings({ pace, locale: 'zh' }) }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ settings: settings({ locale: 'zh' }) }) };
+  };
+  try {
+    const first = b.tab.component(propsWithCwd('/tmp/bsim-explore-ws-a'));
+    await settle(b.runtime, first.type, first.props);
+    const second = b.tab.component(propsWithCwd('/tmp/bsim-explore-ws-b'));
+    const tree = await settle(b.runtime, second.type, second.props);
+    assert.ok(gets.some((url) => url.includes('bsim-explore-ws-b')), 'the new session workspace is read');
+    assert.match(textOf(expand(tree)), /慢/, 'the page shows the new workspace settings');
   } finally {
     b.runtime.dispose();
   }

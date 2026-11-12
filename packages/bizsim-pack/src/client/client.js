@@ -1222,6 +1222,9 @@ window.__ModuleLoader__.load({
         if (current.listeners.length === 0) {
           current.started = false;
           clearReadRetry(current);
+          clearLocaleRetry(current);
+          current.localeRetryCount = 0;
+          current.localeWanted = null;
         }
       };
     }
@@ -1265,14 +1268,14 @@ window.__ModuleLoader__.load({
       var delay = 500 * current.localeRetryCount;
       current.localeRetryTimer = setTimeout(function () {
         current.localeRetryTimer = null;
-        if (current.localeWanted !== locale) return;
+        if (current.localeWanted !== locale || current.listeners.length === 0) return;
         syncSettingsLocale(current.workspace, locale);
       }, delay);
       if (current.localeRetryTimer && typeof current.localeRetryTimer.unref === 'function') current.localeRetryTimer.unref();
     }
     function syncSettingsLocale(workspace, locale) {
       var current = settingsEntry(workspace);
-      if (!current) return;
+      if (!current || current.listeners.length === 0) return;
       if (current.localeWanted !== locale) {
         current.localeWanted = locale;
         current.localeRetryCount = 0;
@@ -2355,13 +2358,13 @@ window.__ModuleLoader__.load({
       var retry = function () { setRefresh(refresh + 1); };
       var retryButton = React.createElement('div', { style: { marginTop: 6 } },
         React.createElement('button', { type: 'button', onClick: retry, className: 'bsim-button' }, tr(t, 'cases.refresh')));
-      function openSelected(workspaceId, runPath) {
+      function openSelected(workspaceId, runPath, view) {
         if (typeof props.openCase !== 'function') {
           setOpening({ id: null, error: tr(t, 'cases.noService') });
           return;
         }
         setOpening({ id: workspaceId, error: null });
-        props.openCase(workspaceId, runPath).then(function () {
+        props.openCase(workspaceId, runPath, { view: Boolean(view) }).then(function () {
           setOpening({ id: null, error: null });
         }).catch(function (error) {
           setOpening({ id: null, error: error && error.message ? error.message : String(error) });
@@ -2439,7 +2442,7 @@ window.__ModuleLoader__.load({
               row: item.row,
               current: normalizePath(item.row.path) === normalizePath(currentCwd),
               busy: opening.id === item.workspace.workspaceId,
-              open: function () { openSelected(item.workspace.workspaceId, item.row.path); },
+              open: function () { openSelected(item.workspace.workspaceId, item.row.path, item.row.session === 'linked'); },
             });
           })));
       };
@@ -2450,23 +2453,26 @@ window.__ModuleLoader__.load({
         renderGroup('active', tr(t, 'cases.active'), groups.active),
         renderGroup('closed', tr(t, 'cases.closed'), groups.closed)));
     }
-    function openCase(ctx, workspaceId, runPath) {
+    function openCase(ctx, workspaceId, runPath, options) {
       var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
       if (!sessions || typeof sessions.create !== 'function') {
         return Promise.reject(new Error('sessions.create is unavailable'));
       }
+      var mode = options && options.view ? 'view' : 'bind';
       return Promise.resolve()
         .then(function () {
           return sessions.create({ workspaceId: workspaceId, agentPreset: 'lead' });
         })
         .then(function (sessionId) {
-          // Bind the session to its run before opening, so the host resolves the
-          // projection from the binding rather than guessing among runs.
+          // Point the session at its run before opening, so the host resolves
+          // the projection from the working directory rather than guessing
+          // among runs. A case owned by another session opens in view mode:
+          // the working directory changes, the owner does not.
           if (!runPath) return sessionId;
           return fetch('/bizsim/session/enter', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sessionId: sessionId, run: runPath }),
+            body: JSON.stringify({ sessionId: sessionId, run: runPath, mode: mode }),
             cache: 'no-store',
           }).then(function (response) {
             if (response.ok) return sessionId;

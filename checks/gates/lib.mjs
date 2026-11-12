@@ -11,6 +11,18 @@ export function exists(p) {
   return fs.existsSync(p);
 }
 
+/**
+ * The local calendar date as `YYYY-MM-DD`.
+ *
+ * `toISOString()` is UTC: a card created or archived at 04:25 in Shanghai was
+ * dated to the previous UTC day. The backlog ledger is a human work ledger, so
+ * it follows the local day; pass `now` to make the rule testable.
+ */
+export function localDate(now = new Date()) {
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 export function has(text, needle) {
   return String(text).includes(needle);
 }

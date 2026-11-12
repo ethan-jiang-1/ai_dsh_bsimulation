@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { repoRoot } from '../../checks/gates/lib.mjs';
+import { localDate, repoRoot } from '../../checks/gates/lib.mjs';
 
 const root = repoRoot();
 
@@ -93,4 +93,16 @@ test('backlog:new refuses a duplicate stem', () => {
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('the card date is the local day, not the UTC day', () => {
+  const local = { getFullYear: () => 2026, getMonth: () => 10, getDate: () => 13 };
+  assert.equal(localDate(local), '2026-11-13');
+  const script = "import { localDate } from './checks/gates/lib.mjs';process.stdout.write(localDate(new Date('2026-11-12T20:25:00Z')))";
+  const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
+    cwd: root,
+    env: { ...process.env, TZ: 'Asia/Shanghai' },
+    encoding: 'utf8',
+  });
+  assert.equal(out, '2026-11-13', 'a 04:25 Shanghai card keeps the local date');
 });

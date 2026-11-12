@@ -34,7 +34,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | cockpit | The decision brief carries the countercase, gaps, and the next step | `tests/contracts/cockpit-documents.test.mjs` :: the executive brief carries the countercase, gaps, reliability, and the next step |
 | cockpit | The cases home groups cases by what the manager must do | `tests/contracts/cockpit-documents.test.mjs` :: the cases home groups by what the manager must do |
 | cockpit | A session without a case reads as empty, not as an error | `tests/lib/cockpit/cockpit-cases.test.mjs` :: a session opened on the run set is named, not read as empty |
-| cockpit | The client binds the run created by its session | `tests/contracts/cockpit-client.test.mjs` :: the bundle binds a run by the session id, not by option labels |
+| cockpit | The client binds the run created by its session | `tests/lib/cockpit/cockpit.test.mjs` :: session/enter answers a foreign owner with 400 and binds nothing |
 | cockpit | The composer settings entry names the current pace | `tests/contracts/cockpit-client.test.mjs` :: the composer entry names the current pace in both locales |
 | cockpit | Run settings resolve to one posture vocabulary | `tests/lib/cockpit/run-settings.test.mjs` :: every settings option resolves to one posture value or a declared derivation |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.test.mjs` :: a compliant quick_review reaches closed |
@@ -172,7 +172,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-protocol | A v11 run declares a run posture | `tests/lib/gates/frame-binding.test.mjs` :: a v11 frame without a posture table fails |
 | run-protocol | Run posture values are closed enums | `tests/lib/gates/frame-binding.test.mjs` :: an unknown posture value fails |
 | run-protocol | The compass names the run posture | `tests/lib/state/navigation.test.mjs` :: the compass names a declared posture |
-| run-protocol | H0 creates the case from the BP it read | `tests/lib/cockpit/cockpit-cases.test.mjs` :: a run exposes the session that created it |
+| run-protocol | H0 creates the case from the BP it read | `tests/lib/cockpit/run-settings.test.mjs` :: the start skill sets the working directory before the bind |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/gates/scenario.test.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/gates/scenario.test.mjs` :: derived metrics need a formula and a B-* input |
 | scenario-model | Derived metrics use a registered formula | `tests/lib/core/calc.test.mjs` :: the registered formulas compute their declared values |

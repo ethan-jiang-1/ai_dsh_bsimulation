@@ -57,6 +57,8 @@ part that was replaced; the surviving conclusion is still useful provenance.
 | `2026-10-25-standalone-bootstrap` | partial | D67 | default case root `<home>/cases` | isolated home/profile, doctor, data outside pack |
 | `2026-10-27-session-evidence-adapter` | amended | D76; `2026-10-28-streaming-session-log` | D72’s receipt-preferred wording (not the adapter) | v3/v4 adapter, no prompt-prose trace |
 | `2026-10-29-new-simulation-entry` | partial | D83 / `2026-10-30-case-entry-integrity` | cleanup could remove a winner's completed case | route, entry UI, `not_ready` state |
+| `2026-11-13-h0-bind-order` | amended | closeout evidence correction | the live bind was tool-call seq 130 with `--id` (seq 129 is the assistant message); the evidence class is accepted-contract consistency + controlled observation | the cwd-before-bind order and the unchanged attach proof |
+| `2026-11-13-session-binding-ownership` | amended | `2026-11-13-session-open-view` | opening a linked case is no longer a bind request; it uses `mode: view` | the owner guard, idempotent repeat, and auto-link refusal |
 
 Rows marked “partial” keep a current contribution. Do not discard the whole
 change just because one clause moved.

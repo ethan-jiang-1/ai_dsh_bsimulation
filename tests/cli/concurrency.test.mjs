@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
-import { ROOT, bsim, initViaCli } from '../helpers/run.mjs';
+import { CLI, ROOT, bsim, initViaCli } from '../helpers/run.mjs';
 
 const HOLDER = path.join(ROOT, 'tests/fixtures/lock-holder.mjs');
 const HOLD_MS = 3200;
 
 /** Start the holder and resolve once it actually owns the lock. */
-function hold(runDir) {
-  const child = spawn(process.execPath, [HOLDER, runDir, String(HOLD_MS)], {
+function hold(runDir, holdMs = HOLD_MS) {
+  const child = spawn(process.execPath, [HOLDER, runDir, String(holdMs)], {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let out = '';
@@ -52,4 +52,30 @@ test('a held lock fails a second writer closed, then the writer proceeds', async
   const after = readState(runDir);
   assert.equal(after.session_id, 'session-lock-0001');
   assert.equal(after.revision, before.revision + 1, 'exactly one accepted write');
+});
+
+test('concurrent bind writers leave exactly one owner', async () => {
+  const runDir = initViaCli();
+  // Both writers read the unbound state while the lock is held; the second
+  // must then refuse from inside the locked mutation, not from the fast check.
+  const holder = hold(runDir, 600);
+  await holder.held;
+  const writer = (id) => {
+    const child = spawn(process.execPath, [CLI, 'session', runDir, '--id', id], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, DSH_HOME: '' },
+    });
+    let stderr = '';
+    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    const done = new Promise((resolve) => child.on('close', (status) => resolve({ status, stderr })));
+    return done;
+  };
+  const results = await Promise.all([writer('session-race-a'), writer('session-race-b')]);
+  await holder.exited;
+  const won = results.filter((result) => result.status === 0);
+  const lost = results.filter((result) => result.status !== 0);
+  assert.equal(won.length, 1, JSON.stringify(results));
+  assert.equal(lost.length, 1, JSON.stringify(results));
+  assert.match(lost[0].stderr, /already linked to session-race-/);
+  assert.match(readState(runDir).session_id, /^session-race-[ab]$/);
 });

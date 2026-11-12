@@ -154,6 +154,13 @@ test('the start skill states the mapping and the H0 error surface', () => {
   assert.match(skill, /gate frame|frame` gate/, 'the frame gate stays the backstop, named at H0');
   assert.match(skill, /On stop:[\s\S]{0,300}update_goal complete/, 'H0 stop must close the run goal');
   assert.match(skill, /H0 stopped; no case/);
-  assert.match(skill, /working_directory[\s\S]{0,400}bsim session/, 'the creating session must set cwd before the bind');
-  assert.match(skill, /working-directory\/change/);
+});
+
+test('the start skill sets the working directory before the bind', () => {
+  const skill = fs.readFileSync(at('packages/bizsim-pack/presets/lead/skills/start/SKILL.md'), 'utf8');
+  const workingDirectory = skill.indexOf('set the session working directory');
+  const bind = skill.indexOf('bsim session <workspace>/runs/case-<slug>');
+  assert.ok(workingDirectory > 0, 'the skill names the working-directory tool step');
+  assert.ok(bind > workingDirectory, 'the bind must come after the working-directory step');
+  assert.match(skill, /working-directory\/change/, 'the skill says why the step exists');
 });

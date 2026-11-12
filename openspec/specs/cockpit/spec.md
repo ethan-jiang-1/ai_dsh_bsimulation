@@ -406,12 +406,7 @@ genuine failure SHALL show a human sentence with no HTTP status.
 
 ### Requirement: The client binds the run created by its session
 
-The client SHALL bind a run whose `state.session_id` equals the current session
-and which is not yet bound, by calling `/bizsim/session/enter`. It SHALL NOT
-parse option labels, create the case from H0, or scan a runs root; a run created
-by another session SHALL NOT be bound. The host route, session link, and `bsim
-session` SHALL refuse a different existing owner and SHALL NOT change the
-working directory on refusal. Repeating the same id SHALL be idempotent.
+The client SHALL bind an unbound run whose `state.session_id` equals the current session via `/bizsim/session/enter`; it SHALL NOT parse option labels, create the case from H0, or scan a runs root. A run owned by another session SHALL NOT be bound, and the route, session link, and `bsim session` SHALL refuse that rebind without changing the working directory; a repeated id SHALL be idempotent. A `mode: view` request MAY point the working directory at that run without changing its owner.
 
 #### Scenario: A created run binds
 
@@ -435,6 +430,12 @@ working directory on refusal. Repeating the same id SHALL be idempotent.
 
 - **WHEN** a run has no `session_id`
 - **THEN** the first live session can bind it as before
+
+#### Scenario: A linked case opens read-only
+
+- **WHEN** the manager opens a run owned by another session
+- **THEN** the client asks `/bizsim/session/enter` for `mode: view`, the
+  working directory becomes the run, and `state.session_id` stays unchanged
 
 ### Requirement: The run settings page is a right-sidebar page
 

@@ -1,3 +1,5 @@
+> **Archive status: amended by `2026-11-13-session-open-view`** — opening a linked case is a read-only `mode: view`, not a bind. The owner guard, idempotent repeat, and auto-link refusal stand.
+
 # Proposal: session-binding-ownership
 
 ## Why

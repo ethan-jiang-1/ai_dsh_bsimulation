@@ -264,13 +264,13 @@
       var retry = function () { setRefresh(refresh + 1); };
       var retryButton = React.createElement('div', { style: { marginTop: 6 } },
         React.createElement('button', { type: 'button', onClick: retry, className: 'bsim-button' }, tr(t, 'cases.refresh')));
-      function openSelected(workspaceId, runPath) {
+      function openSelected(workspaceId, runPath, view) {
         if (typeof props.openCase !== 'function') {
           setOpening({ id: null, error: tr(t, 'cases.noService') });
           return;
         }
         setOpening({ id: workspaceId, error: null });
-        props.openCase(workspaceId, runPath).then(function () {
+        props.openCase(workspaceId, runPath, { view: Boolean(view) }).then(function () {
           setOpening({ id: null, error: null });
         }).catch(function (error) {
           setOpening({ id: null, error: error && error.message ? error.message : String(error) });
@@ -348,7 +348,7 @@
               row: item.row,
               current: normalizePath(item.row.path) === normalizePath(currentCwd),
               busy: opening.id === item.workspace.workspaceId,
-              open: function () { openSelected(item.workspace.workspaceId, item.row.path); },
+              open: function () { openSelected(item.workspace.workspaceId, item.row.path, item.row.session === 'linked'); },
             });
           })));
       };

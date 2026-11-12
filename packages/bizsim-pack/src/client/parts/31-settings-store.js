@@ -197,6 +197,9 @@
         if (current.listeners.length === 0) {
           current.started = false;
           clearReadRetry(current);
+          clearLocaleRetry(current);
+          current.localeRetryCount = 0;
+          current.localeWanted = null;
         }
       };
     }
@@ -240,14 +243,14 @@
       var delay = 500 * current.localeRetryCount;
       current.localeRetryTimer = setTimeout(function () {
         current.localeRetryTimer = null;
-        if (current.localeWanted !== locale) return;
+        if (current.localeWanted !== locale || current.listeners.length === 0) return;
         syncSettingsLocale(current.workspace, locale);
       }, delay);
       if (current.localeRetryTimer && typeof current.localeRetryTimer.unref === 'function') current.localeRetryTimer.unref();
     }
     function syncSettingsLocale(workspace, locale) {
       var current = settingsEntry(workspace);
-      if (!current) return;
+      if (!current || current.listeners.length === 0) return;
       if (current.localeWanted !== locale) {
         current.localeWanted = locale;
         current.localeRetryCount = 0;
