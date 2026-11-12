@@ -426,10 +426,12 @@ runs root. A run created by another session SHALL NOT be bound.
 ### Requirement: The run settings page is a right-sidebar page
 
 The client SHALL register a right-sidebar page with three groups: pace
-(`auto`, `fast`, `medium`, `slow`, `custom`), evidence and delivery. Each group
-SHALL default to `auto`, list its options, and accept a free-text value. The page
-SHALL NOT offer a language control. A composer entry SHALL open it in the right
-sidebar, not a popup.
+(`auto`, `fast`, `medium`, `slow`, `custom`), evidence (`auto`, `bp_only`,
+`public_research`, `internal_data`, `named_human`, `custom`), and delivery
+(`auto`, `brief`, `one_pager`, `board_memo`, `custom`), defaulting to `auto`.
+A `custom` value SHALL carry text: the page shows an inline error and saves
+nothing, and the route refuses it. The page SHALL NOT offer a language control;
+a composer entry SHALL open it.
 
 #### Scenario: The page opens from the composer
 
@@ -451,12 +453,27 @@ sidebar, not a popup.
 - **WHEN** the page renders
 - **THEN** it offers no language selector
 
+#### Scenario: An empty custom is not saved
+
+- **WHEN** the human selects `custom` for pace, evidence, or delivery and writes
+  no requirement
+- **THEN** the group shows an inline error, the page sends no save for that
+  value, and a direct `POST /bizsim/run-settings` that carries it is refused
+  with a readable error and leaves the file unchanged
+
+#### Scenario: Named human is selectable
+
+- **WHEN** the human chooses the evidence option `named_human` and saves
+- **THEN** the file stores `evidence: named_human` and the group shows it
+
 ### Requirement: Run settings persist as one workspace file
 
 The page SHALL read and write `<workspace>/runs/_run-settings.json` through
 `GET/POST /bizsim/run-settings`; the route SHALL validate the workspace and write
 only that file. Every label SHALL exist in both `zh` and `en`, with no CJK
-literal outside the `zh` dictionary.
+literal outside the `zh` dictionary. The file SHALL also carry an optional
+`locale` (`zh` | `en`), the interface locale the client last observed: no page
+control, and no save may drop it.
 
 #### Scenario: Both locales carry the copy
 
@@ -468,6 +485,18 @@ literal outside the `zh` dictionary.
 - **WHEN** the page saves a value
 - **THEN** only `<workspace>/runs/_run-settings.json` changes; no run file is
   touched
+
+#### Scenario: The client records the interface locale
+
+- **WHEN** the active interface locale is `en` and the stored file has no
+  `locale` (or `zh`)
+- **THEN** the client writes `locale: en` through the settings route, with no
+  language control on the page
+
+#### Scenario: A settings save preserves the locale
+
+- **WHEN** a POST writes the three groups and omits `locale`
+- **THEN** the stored `locale` is unchanged
 
 ### Requirement: The client offers one entry: a new session plus a pasted BP
 
@@ -492,3 +521,72 @@ it.
 
 - **WHEN** a CLI or test posts to `/bizsim/cases/new`
 - **THEN** the route still creates a case as before
+
+### Requirement: Run settings resolve to one posture vocabulary
+
+Every settings value SHALL resolve through one table: pace `fast` →
+`quick_review`, `medium` → `stress_test`, `slow` → `decision_review`; the
+evidence and delivery enums copy to the posture; `auto` SHALL be derived by H0.
+A `custom` value SHALL resolve to the closest legal enum with its text copied
+into that row's `note`; an empty custom is not a requirement. The H0 card SHALL
+state the resolved posture, and a value that cannot resolve SHALL be raised
+there rather than by the `frame` gate.
+
+#### Scenario: Every option resolves
+
+- **WHEN** the mapping is checked against the three settings enums
+- **THEN** every value names a legal run type or posture value, or an explicit
+  H0 derivation, and no value is unmapped
+
+#### Scenario: A custom requirement keeps its text
+
+- **WHEN** the human saves `evidence: custom` with "three customer calls"
+- **THEN** H0 resolves the closest legal evidence value, records
+  `source: declared`, copies the text into `note`, and the `frame` gate passes
+
+#### Scenario: Named human reaches the posture
+
+- **WHEN** the human saves `evidence: named_human`
+- **THEN** H0 writes `evidence: named_human` in the posture table
+
+#### Scenario: The frame gate stays the backstop
+
+- **WHEN** a frame copies `custom` into the evidence value column
+- **THEN** the `frame` gate still fails naming the value
+
+### Requirement: The composer settings entry names the current pace
+
+The composer entry SHALL render `<settings entry> · <pace>` from the same
+workspace run-settings state the page writes, in the active locale, without a
+page refresh. The five pace values SHALL resolve from the dictionary. While
+loading, after a read failure, after a save failure, or with no workspace, the
+entry SHALL NOT claim a pace; it SHALL render a deterministic fallback.
+
+#### Scenario: The default entry names auto
+
+- **WHEN** no settings file exists and the entry has loaded
+- **THEN** it reads `设置 · 自动` in zh and `Settings · Auto` in en
+
+#### Scenario: A saved pace follows
+
+- **WHEN** the human saves `fast` on the right-sidebar page
+- **THEN** the entry reads `设置 · 快` (zh) or `Settings · Fast` (en) without a
+  refresh or a remount
+
+#### Scenario: Every pace resolves
+
+- **WHEN** the pace is `auto`, `fast`, `medium`, `slow`, or `custom`
+- **THEN** the entry's pace word resolves from the active dictionary and no raw
+  token or hard-coded CJK text is rendered
+
+#### Scenario: A stale value is not claimed
+
+- **WHEN** the settings read fails, the last save failed, or there is no
+  workspace
+- **THEN** the entry shows its deterministic fallback instead of a pace
+
+#### Scenario: The H0 source is untouched
+
+- **WHEN** the entry renders a label
+- **THEN** it writes no file, and the `start` skill still reads
+  `runs/_run-settings.json` for the pace

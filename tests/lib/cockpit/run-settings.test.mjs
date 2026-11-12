@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  DERIVED_SETTINGS_VALUES,
+  EVIDENCE_VALUES,
+  OUTPUT_VALUES,
+  PACE_VALUES,
+  POSTURE_MAP,
+  RunSettingsError,
+  postureFromSettings,
+  readRunSettings,
+  runSettingsPath,
+  validateRunSettingsInput,
+  writeRunSettings,
+} from '../../../packages/bizsim-pack/src/lib/run-settings.mjs';
+import { RUN_TYPES } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { POSTURE_VALUES } from '../../../packages/bizsim-pack/src/lib/posture.mjs';
+import { at } from '../../helpers/paths.mjs';
+
+function tempWorkspace() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-run-settings-'));
+  return { root, workspace: path.join(root, 'project') };
+}
+
+test('every settings option resolves to one posture value or a declared derivation', () => {
+  const values = { pace: PACE_VALUES, evidence: EVIDENCE_VALUES, output: OUTPUT_VALUES };
+  for (const field of Object.keys(values)) {
+    assert.deepEqual(
+      Object.keys(POSTURE_MAP[field]).sort(),
+      [...values[field]].sort(),
+      `${field} settings and mapping keys must agree`,
+    );
+    for (const value of values[field]) {
+      const target = POSTURE_MAP[field][value];
+      if (DERIVED_SETTINGS_VALUES.includes(value)) {
+        assert.equal(target, null, `${field}:${value} must be derived, not copied`);
+        continue;
+      }
+      assert.equal(typeof target, 'string', `${field}:${value} needs a legal target`);
+      if (field === 'pace') assert.ok(RUN_TYPES.includes(target), `${field}:${value} -> ${target} is not a run type`);
+      else assert.ok(POSTURE_VALUES[field].includes(target), `${field}:${value} -> ${target} is not a posture value`);
+    }
+  }
+  assert.ok(EVIDENCE_VALUES.includes('named_human'), 'named_human must be reachable from the settings');
+  assert.equal(POSTURE_MAP.evidence.named_human, 'named_human');
+});
+
+test('a custom requirement keeps its text in the note, never the value column', () => {
+  const mapped = postureFromSettings({
+    pace: 'custom',
+    pace_text: 'two days',
+    evidence: 'custom',
+    evidence_text: 'three customer calls',
+    output: 'custom',
+    output_text: 'one page',
+  });
+  assert.equal(mapped.run_type, null);
+  assert.equal(mapped.evidence, null);
+  assert.equal(mapped.output, null);
+  assert.equal(mapped.notes.pace, 'two days');
+  assert.equal(mapped.notes.evidence, 'three customer calls');
+  assert.equal(mapped.notes.output, 'one page');
+  assert.deepEqual(mapped.derived, { pace: true, evidence: true, output: true });
+});
+
+test('auto derives and the enum values copy through', () => {
+  const empty = postureFromSettings({});
+  assert.deepEqual([empty.run_type, empty.evidence, empty.output], [null, null, null]);
+  assert.equal(postureFromSettings({ pace: 'fast' }).run_type, 'quick_review');
+  assert.equal(postureFromSettings({ evidence: 'named_human' }).evidence, 'named_human');
+  assert.equal(postureFromSettings({ output: 'board_memo' }).output, 'board_memo');
+});
+
+test('an empty custom is refused for every group', () => {
+  for (const field of ['pace', 'evidence', 'output']) {
+    assert.throws(
+      () => validateRunSettingsInput({ [field]: 'custom', [`${field}_text`]: '   ' }),
+      (error) => error instanceof RunSettingsError
+        && error.code === 'custom-requires-text'
+        && error.field === field,
+      `${field} must be refused when custom has no text`,
+    );
+  }
+  assert.doesNotThrow(() => validateRunSettingsInput({ pace: 'custom', pace_text: 'two days' }));
+  assert.doesNotThrow(() => validateRunSettingsInput({ pace: 'auto', pace_text: '' }));
+});
+
+test('the writer refuses an empty custom before creating the run set', () => {
+  const { root, workspace } = tempWorkspace();
+  try {
+    assert.throws(
+      () => writeRunSettings(workspace, { pace: 'custom', pace_text: ' ' }),
+      /pace is custom and needs pace_text/,
+    );
+    assert.equal(fs.existsSync(path.join(workspace, 'runs')), false, 'a refused write creates no run set');
+    assert.equal(fs.existsSync(runSettingsPath(workspace)), false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a legacy empty custom reads as auto without rewriting the file', () => {
+  const { root, workspace } = tempWorkspace();
+  try {
+    fs.mkdirSync(path.join(workspace, 'runs'), { recursive: true });
+    const file = runSettingsPath(workspace);
+    fs.writeFileSync(file, `${JSON.stringify({ v: 1, pace: 'custom', pace_text: '', evidence: 'custom', evidence_text: 'two calls' })}\n`);
+    const settings = readRunSettings(workspace);
+    assert.equal(settings.pace, 'auto', 'an empty custom never named a requirement');
+    assert.equal(settings.evidence, 'custom');
+    assert.equal(settings.evidence_text, 'two calls');
+    assert.match(fs.readFileSync(file, 'utf8'), /"pace":\s*"custom"/, 'a read does not rewrite the file');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the start skill states the mapping and the H0 error surface', () => {
+  const skill = fs.readFileSync(at('packages/bizsim-pack/presets/lead/skills/start/SKILL.md'), 'utf8');
+  assert.match(skill, /named_human/, 'the skill must offer named_human');
+  assert.match(skill, /`custom`[\s\S]{0,200}`note`/, 'the skill must put custom text in the posture note');
+  assert.match(skill, /closest legal enum/i);
+  assert.match(skill, /gate frame|frame` gate/, 'the frame gate stays the backstop, named at H0');
+});

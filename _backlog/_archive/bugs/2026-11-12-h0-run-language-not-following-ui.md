@@ -1,8 +1,12 @@
 ---
-status: 调查中
+status: 已修
 opened: 2026-11-12
 severity: P1
-fix: none
+fix: run-language-at-h0
+review: agent
+reviewed: 2026-11-12
+reviewer: agent:deepseek-v4.1-flash
+review_note: Precedence flag>settings>default, check-log provenance, route locale preservation, real client mount writes locale:en; live model H0 not run (recorded).
 ---
 
 # Bug: H0 建案丢失界面语言：英文界面仍写 zh 交付
@@ -87,6 +91,13 @@ grep -n "language" packages/bizsim-pack/src/cockpit/new-case.mjs
 
 ## 修复关联
 
-`fix: none` — 本轮只发现，不修。来源卡：
-[`2026-11-12-exploratory-run-settings`](../issues/2026-11-12-exploratory-run-settings.md)
-R1-H8。owner：`start` skill + `run-protocol`（建案语言来源）。
+`fix: run-language-at-h0`（已归档，2026-11-13；review: agent）。修复：
+`<workspace>/runs/_run-settings.json` 记录客户端观察到的 `locale`；
+`bsim init` 按显式 `--language` > 记录的 `locale` > `zh` 解析，并把
+`language`/`language_source` 写进 `logs/checks.md`；缺来源时 stderr 警告。
+证据：`case-creation` / `cockpit-cases` / `new-case` / `cockpit-client` /
+`cockpit-settings-client` 的 keyless 测试（真实组件挂载写入 `locale: en`），
+`openspec validate --all --strict` 与 `pnpm openspec:check`；en/zh 真页面
+live H0 未跑（交付记录已注明）。来源卡：
+[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-12-exploratory-run-settings.md)
+R1-H8。

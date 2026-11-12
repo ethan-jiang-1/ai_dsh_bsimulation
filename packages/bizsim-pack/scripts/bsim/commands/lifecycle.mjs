@@ -9,7 +9,8 @@ import { latestDecision, reviewRouteProblem } from '../../../src/lib/decisions.m
 import { freezeTraceSummary } from '../../../src/lib/trace.mjs';
 import { describeManualDrift } from '../../../src/lib/manual.mjs';
 import { publishRun } from '../../../src/lib/publish.mjs';
-import { DEFAULT_LANGUAGE, PHASES, assertLanguage, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.mjs';
+import { PHASES, isTransitionAllowed, mutateState, readState, withLock, writeCurrent } from '../../../src/lib/state.mjs';
+import { resolveDeliveryLanguage, runSettingsPath } from '../../../src/lib/run-settings.mjs';
 import { phaseGates, runGates } from '../../../src/lib/check.mjs';
 import { packRoot } from '../../../src/lib/paths.mjs';
 import {
@@ -38,7 +39,15 @@ export const init = {
     const bpPath = path.resolve(requireText(flags, 'bp'));
     if (!fs.existsSync(bpPath) || !fs.statSync(bpPath).isFile()) throw new Error(`BP not found: ${bpPath}`);
     const runType = assertRunType(requireText(flags, 'type'));
-    const language = assertLanguage(optionalText(flags, 'language', DEFAULT_LANGUAGE));
+    // The explicit flag, then the interface locale the cockpit recorded in the
+    // workspace settings, then zh. The source is recorded in the run's check log.
+    const delivery = resolveDeliveryLanguage({
+      workspace,
+      explicit: optionalText(flags, 'language', null),
+    });
+    if (delivery.source === 'default') {
+      process.stderr.write(`bsim: no interface language recorded in ${runSettingsPath(workspace)}; using ${delivery.language}; pass --language zh|en to override\n`);
+    }
     const slug = assertCaseSlug(optionalText(flags, 'slug', defaultCaseSlug()));
     const runs = path.join(workspace, 'runs');
     const runDir = path.join(runs, `case-${slug}`);
@@ -49,7 +58,8 @@ export const init = {
       runDir,
       bpPath,
       runType,
-      language,
+      language: delivery.language,
+      languageSource: delivery.source,
       question: optionalText(flags, 'question', 'TBD in H0.'),
     });
     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`);

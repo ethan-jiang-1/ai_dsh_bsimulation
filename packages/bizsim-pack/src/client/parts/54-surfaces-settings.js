@@ -1,10 +1,29 @@
     // --- Run settings surface: workspace defaults for pace, evidence, delivery ---
+    var SETTINGS_PACE_VALUES = ['auto', 'fast', 'medium', 'slow', 'custom'];
+
+    // The composer entry names the pace the next H0 will read. A loading or
+    // failed read, a failed save, and a missing workspace show the bare entry:
+    // the label never claims a value the file does not have.
+    function settingsEntryLabel(t, view) {
+      var base = tr(t, 'settings.entry');
+      if (!view || !view.settings) return base;
+      if (view.error) return tr(t, 'settings.entryUnread', base);
+      if (view.saveError) return base;
+      var pace = view.settings.pace;
+      if (SETTINGS_PACE_VALUES.indexOf(pace) < 0) return base;
+      return fill(tr(t, 'settings.entryWith'), {
+        entry: base,
+        pace: tr(t, 'settings.pace.' + pace),
+      });
+    }
+
     function SettingsGroup(props) {
       var t = props.t;
       var field = props.field;
       var values = props.values;
       var current = props.settings[field] || 'auto';
       var text = props.settings[field + '_text'] || '';
+      var invalid = current === 'custom' && String(text).trim() === '';
       var rows = values.map(function (value) {
         var label = tr(t, 'settings.' + field + '.' + value);
         var hint = field === 'pace' ? tr(t, 'settings.pace.' + value + 'Hint') : '';
@@ -23,99 +42,50 @@
           type: 'text',
           className: 'bsim-input',
           value: text,
+          'aria-invalid': invalid,
           placeholder: tr(t, 'settings.customPlaceholder'),
           onChange: function (event) { props.change(field + '_text', event.target.value, true); },
-          onBlur: function () { props.save(); },
+          // An empty custom is not a requirement: wait for real text before the
+          // save; another group's save substitutes the persisted value.
+          onBlur: function () { if (String(text).trim() !== '') props.save(); },
         })
+        : null;
+      var problem = invalid
+        ? React.createElement('span', { className: 'bsim-state bsim-state--error' }, tr(t, 'settings.customRequired'))
         : null;
       return React.createElement('div', { className: 'bsim-field', key: field },
         React.createElement('span', null, tr(t, 'settings.' + field)),
         rows,
-        custom);
+        custom,
+        problem);
     }
 
     function SettingsTab(props) {
       var t = props.t;
-      var currentCwd = props.useSessions
-        ? props.useSessions(function (state) {
-          var session = state && state.byId ? state.byId[props.sessionId] : undefined;
-          return session ? session.cwd : undefined;
-        })
-        : undefined;
-      var workspaceState = React.useState(currentCwd || '');
-      var workspace = workspaceState[0];
-      var setWorkspace = workspaceState[1];
-      var viewState = React.useState({ loading: true, error: null, settings: null, saving: false, saved: false, saveError: null });
-      var view = viewState[0];
-      var setView = viewState[1];
+      var workspace = useSessionWorkspace(props);
+      var locale = useLocaleValue(props.locale, props.localeSubscribe);
+      // One shared settings cache keeps this page and the composer entry on the
+      // same value; the second argument records the interface locale.
+      var view = useRunSettings(workspace, locale);
+      var settings = view.settings;
 
-      React.useEffect(function () {
-        if (workspace || typeof fetch !== 'function') return undefined;
-        var alive = true;
-        fetch('/bizsim/workspace', { cache: 'no-store' })
-          .then(function (response) { return response.ok ? response.json() : null; })
-          .then(function (data) {
-            if (alive && data && data.workspace && data.exists) setWorkspace(data.workspace);
-          })
-          .catch(function () { /* the page shows no workspace */ });
-        return function () { alive = false; };
-      }, [workspace]);
-
-      React.useEffect(function () {
-        if (!workspace || typeof fetch !== 'function') {
-          setView(function (current) { return Object.assign({}, current, { loading: false }); });
-          return undefined;
-        }
-        var alive = true;
-        setView(function (current) { return Object.assign({}, current, { loading: true, error: null }); });
-        fetch('/bizsim/run-settings?workspace=' + encodeURIComponent(workspace), { cache: 'no-store' })
-          .then(function (response) {
-            if (!response.ok) throw new Error('settings HTTP ' + response.status);
-            return response.json();
-          })
-          .then(function (data) {
-            if (!alive) return;
-            setView({ loading: false, error: null, settings: data.settings, saving: false, saved: false, saveError: null });
-          })
-          .catch(function (error) {
-            if (!alive) return;
-            setView(function (current) { return Object.assign({}, current, { loading: false, error: error.message }); });
-          });
-        return function () { alive = false; };
-      }, [workspace]);
-
-      var save = function (next) {
-        if (!workspace || typeof fetch !== 'function') return;
-        setView(function (current) { return Object.assign({}, current, { settings: next, saving: true, saved: false, saveError: null }); });
-        fetch('/bizsim/run-settings', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ workspace: workspace, settings: next }),
-          cache: 'no-store',
-        })
-          .then(function (response) {
-            if (!response.ok) throw new Error('settings HTTP ' + response.status);
-            return response.json();
-          })
-          .then(function (data) {
-            setView(function (current) { return Object.assign({}, current, { settings: data.settings, saving: false, saved: true }); });
-          })
-          .catch(function (error) {
-            setView(function (current) { return Object.assign({}, current, { saving: false, saveError: error.message }); });
-          });
-      };
-
+      var save = function (next) { saveSettingsDraft(workspace, next); };
       var change = function (field, value, defer) {
-        var next = Object.assign({}, view.settings || {}, {});
+        var next = Object.assign({}, settings || {}, {});
         next[field] = value;
-        setView(function (current) { return Object.assign({}, current, { settings: next, saved: false }); });
-        if (!defer) save(next);
+        updateSettings(workspace, next);
+        if (defer) return;
+        // Selecting custom opens the requirement field; nothing is saved until
+        // the human writes one (or another group's save substitutes the last
+        // persisted value).
+        if (value === 'custom') return;
+        save(next);
       };
 
       var body = null;
       if (!workspace) {
         body = React.createElement('p', { className: 'bsim-note' }, tr(t, 'settings.noWorkspace'));
-      } else if (view.loading && !view.settings) {
+      } else if (view.loading && !settings) {
         body = React.createElement('p', { className: 'bsim-note' }, tr(t, 'common.loading'));
       } else if (view.error) {
         body = React.createElement('p', { className: 'bsim-state bsim-state--error' }, view.error);
@@ -123,15 +93,15 @@
         body = React.createElement('div', { className: 'bsim-form' },
           React.createElement(SettingsGroup, {
             t: t, field: 'pace', values: ['auto', 'fast', 'medium', 'slow', 'custom'],
-            settings: view.settings, change: change, save: function () { save(view.settings); },
+            settings: settings, change: change, save: function () { save(settings); },
           }),
           React.createElement(SettingsGroup, {
-            t: t, field: 'evidence', values: ['auto', 'bp_only', 'public_research', 'internal_data', 'custom'],
-            settings: view.settings, change: change, save: function () { save(view.settings); },
+            t: t, field: 'evidence', values: ['auto', 'bp_only', 'public_research', 'internal_data', 'named_human', 'custom'],
+            settings: settings, change: change, save: function () { save(settings); },
           }),
           React.createElement(SettingsGroup, {
             t: t, field: 'output', values: ['auto', 'brief', 'one_pager', 'board_memo', 'custom'],
-            settings: view.settings, change: change, save: function () { save(view.settings); },
+            settings: settings, change: change, save: function () { save(settings); },
           }),
           React.createElement('p', { className: 'bsim-note' },
             view.saving ? tr(t, 'settings.saving') : view.saveError ? tr(t, 'settings.saveFailed') : view.saved ? tr(t, 'settings.saved') : ''),
@@ -148,10 +118,15 @@
     }
 
     function SettingsEntry(props) {
+      // Mounting this entry is what hands the interface locale to H0 and what
+      // keeps the pace on the button; both read the one shared workspace cache.
+      var workspace = useSessionWorkspace(props);
+      var locale = useLocaleValue(props.locale, props.localeSubscribe);
+      var view = useRunSettings(workspace, locale);
       return React.createElement('button', {
         type: 'button',
         className: 'bsim-button',
         title: props.title,
         onClick: props.open,
-      }, props.label);
+      }, settingsEntryLabel(props.t, view));
     }

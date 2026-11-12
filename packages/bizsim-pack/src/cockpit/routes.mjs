@@ -258,7 +258,12 @@ async function runSettingsRoute(req, res) {
     const workspace = workspaceOfRequest(url, payload);
     send(res, 200, { settings: writeRunSettings(workspace, payload.settings ?? {}) });
   } catch (error) {
-    send(res, 400, { error: error.message });
+    // A refused settings write keeps its machine code and field so the client
+    // can point at the group instead of showing a generic failure.
+    const body = { error: error.message };
+    if (typeof error?.code === 'string') body.code = error.code;
+    if (typeof error?.field === 'string') body.field = error.field;
+    send(res, 400, body);
   }
 }
 

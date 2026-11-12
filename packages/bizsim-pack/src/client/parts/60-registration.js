@@ -11,6 +11,15 @@
           return 'zh';
         }
       };
+      var localeSubscribe = function (listener) {
+        try {
+          return ctx.locale && typeof ctx.locale.subscribe === 'function'
+            ? ctx.locale.subscribe(listener)
+            : function () {};
+        } catch (error) {
+          return function () {};
+        }
+      };
       ctx.effect(function () {
         return ctx.locale.register(NS, { zh: ZH, en: EN });
       }, 'bizsim: locale');
@@ -134,6 +143,7 @@
             return React.createElement(SettingsTab, Object.assign({}, props, {
               t: t,
               locale: localeId,
+              localeSubscribe: localeSubscribe,
             }));
           });
         });
@@ -153,13 +163,15 @@
             order: 20,
             label: function () { return t('settings.entry'); },
             locale: NS,
-          }, function () {
-            return React.createElement(SettingsEntry, {
+          }, function (props) {
+            return React.createElement(SettingsEntry, Object.assign({}, props, {
               t: t,
               label: t('settings.entry'),
               title: t('settings.title'),
+              locale: localeId,
+              localeSubscribe: localeSubscribe,
               open: function () { ctx.sidebarRight.openTab(SETTINGS_KIND); },
-            });
+            }));
           });
         });
       }, 'bizsim-settings: composer entry');
@@ -191,6 +203,9 @@
     exports.askOptions = askOptions;
     exports.projectionState = projectionState;
     exports.newCaseMissing = newCaseMissing;
+    exports.settingsLocalePatch = settingsLocalePatch;
+    exports.settingsForSave = settingsForSave;
+    exports.settingsEntryLabel = settingsEntryLabel;
     exports.relativeTime = relativeTime;
     exports.groupCases = groupCases;
     // Pure document builders are exported for the model-free surface replay;

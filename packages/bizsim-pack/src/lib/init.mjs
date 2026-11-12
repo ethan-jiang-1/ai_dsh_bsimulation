@@ -94,7 +94,7 @@ function writeBpSource(runDir, state, source) {
   fs.writeFileSync(path.join(runDir, 'input/BP.source.json'), `${JSON.stringify(note, null, 2)}\n`, 'utf8');
 }
 
-export function initRun({ runDir, bpPath, runType, language = DEFAULT_LANGUAGE, question = 'TBD in H0.' }) {
+export function initRun({ runDir, bpPath, runType, language, languageSource = null, question = 'TBD in H0.' }) {
   const dir = path.resolve(runDir);
   const bp = path.resolve(bpPath);
   // Validate every input before the first write: a usage typo must not leave a
@@ -102,7 +102,11 @@ export function initRun({ runDir, bpPath, runType, language = DEFAULT_LANGUAGE, 
   if (!RUN_TYPES.includes(runType)) {
     throw new Error(`invalid run type: ${runType}; expected ${RUN_TYPES.join('|')}`);
   }
-  const deliveryLanguage = assertLanguage(language);
+  // The caller normally resolves the language (flag > recorded interface locale
+  // > default); a direct caller that passes none gets the documented default.
+  const delivery = language === undefined
+    ? { language: DEFAULT_LANGUAGE, source: 'default' }
+    : { language: assertLanguage(language), source: languageSource ?? 'explicit' };
   if (typeof question !== 'string' || question.trim() === '' || /[\r\n]/.test(question)) {
     throw new Error('question must be a non-empty single line');
   }
@@ -140,7 +144,7 @@ export function initRun({ runDir, bpPath, runType, language = DEFAULT_LANGUAGE, 
     const state = newState({
       runId: path.basename(dir),
       runType,
-      language: deliveryLanguage,
+      language: delivery.language,
       bpSha256: bpSha,
       createdWith: `dsh-bizsim-pack@${packVersion()}`,
     });
@@ -149,7 +153,12 @@ export function initRun({ runDir, bpPath, runType, language = DEFAULT_LANGUAGE, 
     writeRunMd(staging, state, question);
     writeRunRecord(staging, state);
     writeCurrent(staging, state);
-    appendCheckLog(staging, 'init', true, `run_type=${runType} bp_sha256=${bpSha}`);
+    appendCheckLog(
+      staging,
+      'init',
+      true,
+      `run_type=${runType} bp_sha256=${bpSha} language=${delivery.language} language_source=${delivery.source}`,
+    );
 
     if (fs.existsSync(dir)) {
       if (fs.readdirSync(dir).length > 0) throw new Error(`run directory is not empty: ${dir}`);

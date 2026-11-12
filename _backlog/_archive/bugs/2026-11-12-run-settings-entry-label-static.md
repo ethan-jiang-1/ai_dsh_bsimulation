@@ -1,8 +1,12 @@
 ---
-status: 调查中
+status: 已修
 opened: 2026-11-12
 severity: P2
-fix: none
+fix: run-settings-entry-pace
+review: agent
+reviewed: 2026-11-12
+reviewer: agent:deepseek-v4.1-flash
+review_note: Formatter covers five paces in zh/en and every no-claim state; real-bundle two-component mount shows 设置 · 自动 -> 设置 · 快 after a save; browser screenshot not taken (recorded).
 ---
 
 # Bug: 设置入口按钮不反映当前档位（B3 未落地）
@@ -71,6 +75,11 @@ grep -n "settings.entry" \
 
 ## 修复关联
 
-`fix: none` — 本轮只发现，不修。来源卡：
-[`2026-11-12-exploratory-run-settings`](../issues/2026-11-12-exploratory-run-settings.md)
-R1-H7。owner：`cockpit`（设置入口 / 共享状态）。
+`fix: run-settings-entry-pace`（已归档，2026-11-13；review: agent）。修复：
+入口按钮从共享 run-settings 缓存渲染 `设置 · <档位>`（`Settings · <档位>`），
+默认 `设置 · 自动`，设置页保存后即时更新；读取中/读取失败/保存失败/无工作区
+显示确定性回落，不声称档位。证据：`settingsEntryLabel` 覆盖五档 × zh/en 与
+各回落态的纯函数测试 + 真实 bundle 双组件挂载（`设置 · 自动` → 保存 →
+`设置 · 快`）；真页面截图未拍摄（交付记录已注明）。来源卡：
+[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-12-exploratory-run-settings.md)
+R1-H7。

@@ -110,14 +110,14 @@ export/import 留到下一轮，不在本轮用模型调用代替 keyless 证据
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
 | R1-H1 | 未知 `pace/evidence/output` 会被**拒绝**或以可识别方式报错，而不是静默回落 `auto` | `run-settings-surface` task 1.2「validate and normalize」；route 返回值应能解释写入 | **refuted** — 200 + 回落 `auto`，不报错；按 normalize 语义可接受 |
-| R1-H2 | `custom` 档在没有 `pace_text` 时不会被持久化（或被当作 `auto`），因为 H0 无法复述一个空要求 | 归档卡 B2「选自定义才出现输入框」+ A4「自定义输入被映射并复述」+ `start` skill「`custom` uses `pace_text` and must be echoed」 | **confirmed** — [BUG custom](../bugs/2026-11-12-run-settings-custom-not-consumed.md) |
+| R1-H2 | `custom` 档在没有 `pace_text` 时不会被持久化（或被当作 `auto`），因为 H0 无法复述一个空要求 | 归档卡 B2「选自定义才出现输入框」+ A4「自定义输入被映射并复述」+ `start` skill「`custom` uses `pace_text` and must be echoed」 | **confirmed** — [BUG custom](../_archive/bugs/2026-11-12-run-settings-custom-not-consumed.md) |
 | R1-H3 | settings 文件损坏 / 不可读时，GET 不会把「损坏」伪装成「默认 auto」；至少与「从未设置」可区分 | 归档卡「数据只落两处」+ design「No existing file: defaults auto」只授权缺失，不授权损坏 | **confirmed（观察）** — 损坏/目录都读成默认 auto；design 只授权缺失，未判缺陷 |
 | R1-H4 | 路由只接受真正的 workspace（或至少不会在任意目录创建 `runs/_run-settings.json`） | `run-settings-surface` design「bounded host route ... after `assertWorkspace`」；`workspaceOfInput` 的 workspace 语义 | **confirmed（观察）** — 普通目录被当 workspace，创建 `runs/_run-settings.json`；新项目可为空，未判缺陷 |
 | R1-H5 | 两次并发 POST 不会留下半文件 / 临时文件，最终文件是其中一次完整写入 | task 1.2「atomic write」；`writeRunSettings` 的 rename 承诺 | **refuted** — 两次 200，最终完整，无 `.tmp` |
 | R1-H6 | 带空格 / unicode / symlink 的 workspace 路径可读写，且不会写到链接外 | portability 规则；`assertWorkspace` / `canonicalPath` 先例 | **refuted** — 空格/unicode 读写通过、mode 600；symlink 写进真实目录 |
-| R1-H7 | 设置入口按钮会反映当前档位（`设置 · 快`），而不是固定文案 | 归档卡 B3 原文 | **confirmed** — [BUG entry](../bugs/2026-11-12-run-settings-entry-label-static.md) |
-| R1-H8 | H0 建案会把界面语言写进 `state.language`（en 界面 → en 交付），而不是永远 `zh` | 归档卡 B4「交付语言跟随界面」；D118；旧 `createCase` 的 `language` 参数 | **confirmed** — [BUG language](../bugs/2026-11-12-h0-run-language-not-following-ui.md) |
-| R1-H9 | `evidence` / `output` 的 `custom` 与 `named_human` 在设置选项、posture 枚举、`start` skill 之间有确定的映射，不会出现「UI 可选、合同不可写」 | `run-settings.mjs` 的 `EVIDENCE_VALUES` / `OUTPUT_VALUES`；`posture.mjs` 的 `POSTURE_VALUES`；`start` skill 第 3 步 | **confirmed** — 与 H2 同一张 [BUG custom](../bugs/2026-11-12-run-settings-custom-not-consumed.md) |
+| R1-H7 | 设置入口按钮会反映当前档位（`设置 · 快`），而不是固定文案 | 归档卡 B3 原文 | **confirmed** — [BUG entry](../_archive/bugs/2026-11-12-run-settings-entry-label-static.md) |
+| R1-H8 | H0 建案会把界面语言写进 `state.language`（en 界面 → en 交付），而不是永远 `zh` | 归档卡 B4「交付语言跟随界面」；D118；旧 `createCase` 的 `language` 参数 | **confirmed** — [BUG language](../_archive/bugs/2026-11-12-h0-run-language-not-following-ui.md) |
+| R1-H9 | `evidence` / `output` 的 `custom` 与 `named_human` 在设置选项、posture 枚举、`start` skill 之间有确定的映射，不会出现「UI 可选、合同不可写」 | `run-settings.mjs` 的 `EVIDENCE_VALUES` / `OUTPUT_VALUES`；`posture.mjs` 的 `POSTURE_VALUES`；`start` skill 第 3 步 | **confirmed** — 与 H2 同一张 [BUG custom](../_archive/bugs/2026-11-12-run-settings-custom-not-consumed.md) |
 
 **首批入口：**
 
@@ -274,3 +274,19 @@ R1-H9b: output enums diverge — settings-only=["auto","custom"] posture-only=[]
 - why_this_many: none: 本卡是探索性测试，只产生证据与 bug 卡，不产生产品契约或代码改动。
 - not_split_because: 一个探索宪章 + 每轮追加；按面拆成多张卡会让「未跑面」和 owner 分散。
 - landing_order: none
+
+## 已结 BUG（2026-11-13）
+
+R1 的三张 confirmed BUG 已修复并归档（change + card 同一 closeout）：
+
+- [H0 语言](../_archive/bugs/2026-11-12-h0-run-language-not-following-ui.md) →
+  `run-language-at-h0`：接口 `locale` 记入 `_run-settings.json`，`bsim init`
+  按 `--language` > `locale` > `zh` 解析并记录 provenance。
+- [custom 与映射](../_archive/bugs/2026-11-12-run-settings-custom-not-consumed.md) →
+  `run-settings-custom-contract`：空 custom 400 + 行内错误；`named_human`
+  可选；`POSTURE_MAP` 覆盖三枚举，`custom` → 最近合法枚举 + `note`。
+- [入口标签](../_archive/bugs/2026-11-12-run-settings-entry-label-static.md) →
+  `run-settings-entry-pace`：入口按共享缓存渲染 `设置 · <档位>`，保存后即时更新。
+
+本卡剩余面（X2 会话切换 / B5、X3 live H0、X5 export/import）不变；上面的
+「先分诊 3 张 BUG」已完成。

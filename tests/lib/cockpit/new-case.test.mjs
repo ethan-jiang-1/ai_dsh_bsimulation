@@ -301,3 +301,23 @@ test('the new-case route rejects an unknown language without creating a case', a
   assert.match(JSON.parse(sink.out).error, /invalid language/);
   assert.equal(fs.existsSync(path.join(runs, 'case-route-fr')), false);
 }));
+
+test('createCase follows the recorded interface locale when no language is passed', () => withWorkspace(({ workspace }) => {
+  fs.mkdirSync(path.join(workspace, 'runs'), { recursive: true });
+  fs.writeFileSync(path.join(workspace, 'runs', '_run-settings.json'), `${JSON.stringify({ v: 1, locale: 'en' })}\n`);
+
+  const followed = createCase({ question: 'Q?', slug: 'ui-en', bpText: BP, workspace });
+  const followedState = JSON.parse(fs.readFileSync(path.join(followed.casePath, 'state.json'), 'utf8'));
+  assert.equal(followedState.language, 'en');
+  assert.match(
+    fs.readFileSync(path.join(followed.casePath, 'logs/checks.md'), 'utf8'),
+    /language=en language_source=settings/,
+  );
+
+  const explicit = createCase({ question: 'Q?', slug: 'ui-zh', bpText: BP, language: 'zh', workspace });
+  assert.equal(JSON.parse(fs.readFileSync(path.join(explicit.casePath, 'state.json'), 'utf8')).language, 'zh');
+  assert.match(
+    fs.readFileSync(path.join(explicit.casePath, 'logs/checks.md'), 'utf8'),
+    /language=zh language_source=explicit/,
+  );
+}));

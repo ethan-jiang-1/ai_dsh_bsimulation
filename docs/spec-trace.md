@@ -22,8 +22,8 @@ so a reader can load one capability block instead of scanning the whole table.
 | cockpit | The client identifies the pack in the sidebar | `tests/contracts/cockpit-client.test.mjs` :: the client identifies the pack in the sidebar without owning the document title |
 | cockpit | Every cockpit string is bilingual and key-complete | `tests/contracts/cockpit-client.test.mjs` :: every static dictionary key resolves and no CJK literal lives outside the zh dictionary |
 | cockpit | The cockpit has a cases home | `tests/lib/cockpit/cockpit-cases.test.mjs` :: the cases route returns project metadata and writes nothing |
-| cockpit | The run settings page is a right-sidebar page | human: 2026-11-12 live zh/en screenshots `runtime/reports/ux/settings-live-zh.png` and `...-en.png` |
-| cockpit | Run settings persist as one workspace file | `tests/lib/cockpit/cockpit-cases.test.mjs` :: run settings default to auto and persist a custom pace |
+| cockpit | The run settings page is a right-sidebar page | `tests/contracts/cockpit-settings-client.test.mjs` :: selecting custom with no text shows an inline error and writes nothing |
+| cockpit | Run settings persist as one workspace file | `tests/lib/cockpit/cockpit-cases.test.mjs` :: the settings route records the interface locale and preserves it on a save |
 | cockpit | A newly created case opens its own empty state | `tests/lib/host/host-session-link.test.mjs` :: a session created on the project workspace links through the bsim writer |
 | cockpit | The cockpit projects a bounded process document | `tests/lib/cockpit/cockpit-process.test.mjs` :: the process document carries the eight phases and the finalize skips |
 | cockpit | The process tab is read-only and auditable | `tests/contracts/cockpit-client.test.mjs` :: the process tab is read-only and does not poll |
@@ -33,6 +33,8 @@ so a reader can load one capability block instead of scanning the whole table.
 | cockpit | The cases home groups cases by what the manager must do | `tests/contracts/cockpit-documents.test.mjs` :: the cases home groups by what the manager must do |
 | cockpit | A session without a case reads as empty, not as an error | `tests/lib/cockpit/cockpit-cases.test.mjs` :: a session opened on the run set is named, not read as empty |
 | cockpit | The client binds the run created by its session | `tests/contracts/cockpit-client.test.mjs` :: the bundle binds a run by the session id, not by option labels |
+| cockpit | The composer settings entry names the current pace | `tests/contracts/cockpit-client.test.mjs` :: the composer entry names the current pace in both locales |
+| cockpit | Run settings resolve to one posture vocabulary | `tests/lib/cockpit/run-settings.test.mjs` :: every settings option resolves to one posture value or a declared derivation |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.test.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.test.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.test.mjs` :: FINAL outcome cannot contradict the disposition |
@@ -162,7 +164,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-protocol | Import verifies a package and creates a new case | `tests/cli/export.test.mjs` :: import round-trips a case and leaves the source unchanged |
 | run-protocol | Archive, restore, and purge are explicit lifecycle commands | `tests/cli/archive.test.mjs` :: archive requires --yes, moves under .archive, and list hides it |
 | run-protocol | User-facing run output follows the case language | `tests/contracts/executive-language.test.mjs` :: the five presets carry the case-language output rule |
-| run-protocol | A case records its delivery language | `tests/cli/case-creation.test.mjs` :: init records the delivery language, defaults to zh, and refuses an unknown one |
+| run-protocol | A case records its delivery language | `tests/cli/case-creation.test.mjs` :: init resolves the interface locale, records its provenance, and warns on the default |
 | run-protocol | Each completed phase ends with a five-line executive brief | human: 2026-10-28 单 turn 证明 5 行格式；完整 H0–H2 走查移交 issue 后置人工验收 |
 | run-protocol | Each human checkpoint is one decision card | human: 完整 H0–H2 的三张卡走查尚未执行，移交 issue 后置人工验收 |
 | run-protocol | A v11 run declares a run posture | `tests/lib/gates/frame-binding.test.mjs` :: a v11 frame without a posture table fails |

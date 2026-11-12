@@ -120,3 +120,44 @@ test('init records the delivery language, defaults to zh, and refuses an unknown
   assert.match(bad.stderr, /invalid language/);
   assert.equal(fs.existsSync(path.join(ws, 'runs', 'case-fr-case')), false, 'a rejected language creates no run');
 });
+
+test('init resolves the interface locale, records its provenance, and warns on the default', () => {
+  const base = tmp();
+  const bp = bpFile(base);
+
+  // The client records the active interface locale in the workspace settings.
+  const enWorkspace = path.join(base, 'project-en');
+  fs.mkdirSync(path.join(enWorkspace, 'runs'), { recursive: true });
+  fs.writeFileSync(path.join(enWorkspace, 'runs', '_run-settings.json'), `${JSON.stringify({ v: 1, locale: 'en' })}\n`);
+
+  const followed = bsim(['init', '--workspace', enWorkspace, '--bp', bp, '--type', 'quick_review', '--slug', 'ui-en']);
+  assert.equal(followed.status, 0, followed.stderr);
+  assert.doesNotMatch(followed.stderr, /no interface language recorded/);
+  const followedRun = path.join(enWorkspace, 'runs', 'case-ui-en');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(followedRun, 'state.json'), 'utf8')).language, 'en');
+  assert.match(fs.readFileSync(path.join(followedRun, 'CURRENT.md'), 'utf8'), /- language: en/);
+  assert.match(
+    fs.readFileSync(path.join(followedRun, 'logs/checks.md'), 'utf8'),
+    /language=en language_source=settings/,
+    'the run records that the interface locale supplied the language',
+  );
+
+  // An explicit flag wins over the recorded locale.
+  const explicit = bsim(['init', '--workspace', enWorkspace, '--bp', bp, '--type', 'quick_review', '--slug', 'ui-zh', '--language', 'zh']);
+  assert.equal(explicit.status, 0, explicit.stderr);
+  const explicitRun = path.join(enWorkspace, 'runs', 'case-ui-zh');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(explicitRun, 'state.json'), 'utf8')).language, 'zh');
+  assert.match(fs.readFileSync(path.join(explicitRun, 'logs/checks.md'), 'utf8'), /language=zh language_source=explicit/);
+
+  // No recorded source: zh remains the default, but it is named, recorded, and
+  // the command warns instead of pretending the interface said Chinese.
+  const plainWorkspace = path.join(base, 'project-plain');
+  fs.mkdirSync(plainWorkspace);
+  const fallback = bsim(['init', '--workspace', plainWorkspace, '--bp', bp, '--type', 'quick_review', '--slug', 'ui-default']);
+  assert.equal(fallback.status, 0, fallback.stderr);
+  assert.match(fallback.stderr, /no interface language recorded/);
+  assert.match(fallback.stderr, /using zh/);
+  const fallbackRun = path.join(plainWorkspace, 'runs', 'case-ui-default');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(fallbackRun, 'state.json'), 'utf8')).language, 'zh');
+  assert.match(fs.readFileSync(path.join(fallbackRun, 'logs/checks.md'), 'utf8'), /language=zh language_source=default/);
+});

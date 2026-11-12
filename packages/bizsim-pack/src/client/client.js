@@ -266,6 +266,7 @@ window.__ModuleLoader__.load({
       'settings.evidence.bp_only': '只看 BP',
       'settings.evidence.public_research': '公开研究',
       'settings.evidence.internal_data': '内部数据',
+      'settings.evidence.named_human': '指定人访谈',
       'settings.evidence.custom': '自定义',
       'settings.output': '交付',
       'settings.output.auto': '自动',
@@ -274,11 +275,14 @@ window.__ModuleLoader__.load({
       'settings.output.board_memo': '投委会材料',
       'settings.output.custom': '自定义',
       'settings.customPlaceholder': '写出你的要求',
+      'settings.customRequired': '自定义需要写出要求，空着不会保存',
       'settings.saved': '已保存',
       'settings.saving': '保存中…',
       'settings.saveFailed': '保存失败',
       'settings.noWorkspace': '没有工作区',
       'settings.entry': '设置',
+      'settings.entryWith': '{entry} · {pace}',
+      'settings.entryUnread': '设置 · 未读取',
       'settings.note': '只写工作区的设置文件；不碰案件文件。',
       'new.title': '新建推演',
       'new.guide': '新建推演',
@@ -557,6 +561,7 @@ window.__ModuleLoader__.load({
       'settings.evidence.bp_only': 'BP only',
       'settings.evidence.public_research': 'Public research',
       'settings.evidence.internal_data': 'Internal data',
+      'settings.evidence.named_human': 'Named human',
       'settings.evidence.custom': 'Custom',
       'settings.output': 'Delivery',
       'settings.output.auto': 'Auto',
@@ -565,11 +570,14 @@ window.__ModuleLoader__.load({
       'settings.output.board_memo': 'Board memo',
       'settings.output.custom': 'Custom',
       'settings.customPlaceholder': 'Write your requirement',
+      'settings.customRequired': 'Custom needs your requirement; an empty one is not saved',
       'settings.saved': 'Saved',
       'settings.saving': 'Saving…',
       'settings.saveFailed': 'Save failed',
       'settings.noWorkspace': 'No workspace',
       'settings.entry': 'Settings',
+      'settings.entryWith': '{entry} · {pace}',
+      'settings.entryUnread': 'Settings · Unavailable',
       'settings.note': 'Writes the workspace settings file only; no case file.',
       'new.title': 'New simulation',
       'new.guide': 'New simulation',
@@ -944,7 +952,6 @@ window.__ModuleLoader__.load({
       }, [key, refresh]);
       return { view: view, items: items, paths: paths, snapshot: snapshot };
     }
-
     function caseReadiness(t, ready) {
       if (ready === true) return tr(t, 'readiness.ready');
       if (ready === false) return tr(t, 'readiness.not_ready');
@@ -1012,6 +1019,260 @@ window.__ModuleLoader__.load({
       return groups;
     }
 
+    // Run settings store: one cached workspace read/write shared by the page and
+    // the composer entry. It sits beside the projection store because both are
+    // the host bridge. The interface locale handoff rides the same file, so a
+    // save that does not mention `locale` must not be the only writer.
+    var settingsCache = {};
+    function settingsEntry(workspace) {
+      var key = normalizePath(workspace);
+      if (!key) return null;
+      if (!settingsCache[key]) {
+        settingsCache[key] = {
+          workspace: key, loading: true, settings: null, persisted: null, error: null,
+          saving: false, saved: false, saveError: null,
+          listeners: [], started: false, localeSyncing: false,
+        };
+      }
+      return settingsCache[key];
+    }
+    function settingsSnapshot(current) {
+      return {
+        loading: current.loading, settings: current.settings, error: current.error,
+        saving: current.saving, saved: current.saved, saveError: current.saveError,
+      };
+    }
+    function notifySettings(current) {
+      var next = settingsSnapshot(current);
+      for (var i = 0; i < current.listeners.length; i += 1) current.listeners[i](next);
+    }
+    function settingsFailure(response) {
+      return response.json().catch(function () { return {}; }).then(function (body) {
+        var failure = new Error((body && body.error) || ('settings HTTP ' + response.status));
+        failure.status = response.status;
+        failure.code = (body && body.code) || 'settings-error';
+        failure.field = (body && body.field) || null;
+        throw failure;
+      });
+    }
+    function loadSettings(workspace) {
+      var current = settingsEntry(workspace);
+      if (!current) return Promise.resolve();
+      if (typeof fetch !== 'function') {
+        current.loading = false;
+        current.error = 'fetch unavailable';
+        notifySettings(current);
+        return Promise.resolve();
+      }
+      current.loading = true;
+      current.error = null;
+      notifySettings(current);
+      return fetch('/bizsim/run-settings?workspace=' + encodeURIComponent(current.workspace), { cache: 'no-store' })
+        .then(function (response) {
+          if (!response.ok) return settingsFailure(response);
+          return response.json();
+        })
+        .then(function (data) {
+          current.settings = data && data.settings ? data.settings : null;
+          current.persisted = current.settings;
+          current.loading = false;
+          current.error = null;
+          current.saved = false;
+          current.saveError = null;
+          notifySettings(current);
+        })
+        .catch(function (error) {
+          current.loading = false;
+          current.error = error.message;
+          notifySettings(current);
+        });
+    }
+    function saveSettings(workspace, next) {
+      var current = settingsEntry(workspace);
+      if (!current) return Promise.resolve(null);
+      if (typeof fetch !== 'function') {
+        current.saveError = 'fetch unavailable';
+        notifySettings(current);
+        return Promise.resolve(null);
+      }
+      current.settings = next;
+      current.saving = true;
+      current.saved = false;
+      current.saveError = null;
+      notifySettings(current);
+      return fetch('/bizsim/run-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workspace: current.workspace, settings: next }),
+        cache: 'no-store',
+      })
+        .then(function (response) {
+          if (!response.ok) return settingsFailure(response);
+          return response.json();
+        })
+        .then(function (data) {
+          current.settings = data && data.settings ? data.settings : current.settings;
+          current.persisted = current.settings;
+          current.saving = false;
+          current.saved = true;
+          current.saveError = null;
+          notifySettings(current);
+          return current.settings;
+        })
+        .catch(function (error) {
+          current.saving = false;
+          current.saveError = error.message;
+          notifySettings(current);
+          return null;
+        });
+    }
+    var SETTINGS_FIELDS = ['pace', 'evidence', 'output'];
+    /**
+     * The payload a save can send: an empty custom is not a requirement, so it
+     * falls back to the last persisted value (or `auto`) instead of blocking the
+     * other groups. The draft on screen is untouched.
+     */
+    function settingsForSave(draft, persisted) {
+      if (!draft) return null;
+      var next = {};
+      for (var key in draft) {
+        if (Object.prototype.hasOwnProperty.call(draft, key)) next[key] = draft[key];
+      }
+      for (var i = 0; i < SETTINGS_FIELDS.length; i += 1) {
+        var field = SETTINGS_FIELDS[i];
+        if (next[field] !== 'custom' || String(next[field + '_text'] || '').trim() !== '') continue;
+        var previous = persisted ? persisted[field] : null;
+        var previousText = persisted ? String(persisted[field + '_text'] || '').trim() : '';
+        if (previous && !(previous === 'custom' && previousText === '')) {
+          next[field] = previous;
+          next[field + '_text'] = previous === 'custom' ? previousText : '';
+        } else {
+          next[field] = 'auto';
+          next[field + '_text'] = '';
+        }
+      }
+      return next;
+    }
+    function saveSettingsDraft(workspace, draft) {
+      var current = settingsEntry(workspace);
+      if (!current) return Promise.resolve(null);
+      return saveSettings(workspace, settingsForSave(draft, current.persisted));
+    }
+    function updateSettings(workspace, next) {
+      var current = settingsEntry(workspace);
+      if (!current) return;
+      current.settings = next;
+      current.saved = false;
+      notifySettings(current);
+    }
+    function subscribeSettings(workspace, listener) {
+      var current = settingsEntry(workspace);
+      if (!current) return function () {};
+      current.listeners.push(listener);
+      if (!current.started) {
+        current.started = true;
+        loadSettings(workspace).then(function () { listener(settingsSnapshot(current)); });
+      } else {
+        listener(settingsSnapshot(current));
+      }
+      return function () {
+        current.listeners = current.listeners.filter(function (item) { return item !== listener; });
+        if (current.listeners.length === 0) current.started = false;
+      };
+    }
+    function useSettings(workspace) {
+      var state = React.useState({ loading: Boolean(workspace), settings: null, error: null, saving: false, saved: false, saveError: null });
+      var view = state[0];
+      var setView = state[1];
+      React.useEffect(function () {
+        if (!workspace) {
+          setView({ loading: false, settings: null, error: 'no-workspace', saving: false, saved: false, saveError: null });
+          return undefined;
+        }
+        // A session switch is a new workspace: never keep the previous file's
+        // values on screen while the new one loads.
+        setView({ loading: true, settings: null, error: null, saving: false, saved: false, saveError: null });
+        return subscribeSettings(workspace, function (next) { setView(next); });
+      }, [workspace]);
+      return view;
+    }
+    // The delivery language has two values; an interface locale outside `en`
+    // reads as `zh`, matching D118 rather than inventing a third language.
+    function settingsLocalePatch(settings, locale) {
+      if (!settings) return null;
+      var want = locale === 'en' ? 'en' : 'zh';
+      if (settings.locale === want) return null;
+      var next = {};
+      for (var key in settings) {
+        if (Object.prototype.hasOwnProperty.call(settings, key)) next[key] = settings[key];
+      }
+      next.locale = want;
+      return next;
+    }
+    function syncSettingsLocale(workspace, locale) {
+      var current = settingsEntry(workspace);
+      if (!current || current.localeSyncing || !current.settings) return;
+      var next = settingsLocalePatch(settingsForSave(current.settings, current.persisted), locale);
+      if (!next) return;
+      current.localeSyncing = true;
+      saveSettings(workspace, next).then(function () { current.localeSyncing = false; });
+    }
+    function useRunSettings(workspace, locale) {
+      var view = useSettings(workspace);
+      React.useEffect(function () {
+        if (workspace && locale) syncSettingsLocale(workspace, locale);
+      }, [workspace, locale, view.settings, view.loading]);
+      return view;
+    }
+    // A tab and the composer entry are session-scoped; the session cwd is the
+    // workspace. Without a session, the startup workspace is the only source.
+    function useSessionWorkspace(props) {
+      var currentCwd = props && props.useSessions
+        ? props.useSessions(function (state) {
+          var session = state && state.byId && props.sessionId ? state.byId[props.sessionId] : undefined;
+          return session ? session.cwd : undefined;
+        })
+        : undefined;
+      var state = React.useState(currentCwd || '');
+      var workspace = state[0];
+      var setWorkspace = state[1];
+      React.useEffect(function () {
+        if (currentCwd) setWorkspace(currentCwd);
+      }, [currentCwd]);
+      React.useEffect(function () {
+        if (workspace || typeof fetch !== 'function') return undefined;
+        var alive = true;
+        fetch('/bizsim/workspace', { cache: 'no-store' })
+          .then(function (response) { return response.ok ? response.json() : null; })
+          .then(function (data) {
+            if (alive && data && data.workspace && data.exists) setWorkspace(data.workspace);
+          })
+          .catch(function () { /* the page shows no workspace */ });
+        return function () { alive = false; };
+      }, [workspace]);
+      return workspace;
+    }
+
+    // The active locale id, not only its translations: the settings handoff and
+    // the entry label need the id (`zh` | `en`) and must follow a live switch.
+    function useLocaleValue(getter, subscribe) {
+      var state = React.useState(function () {
+        try { return typeof getter === 'function' ? getter() : 'zh'; } catch (error) { return 'zh'; }
+      });
+      var locale = state[0];
+      var setActiveLocale = state[1];
+      React.useEffect(function () {
+        if (typeof subscribe !== 'function') return undefined;
+        var alive = true;
+        var sync = function () {
+          if (!alive) return;
+          try { setActiveLocale(typeof getter === 'function' ? getter() : 'zh'); } catch (error) { setActiveLocale('zh'); }
+        };
+        sync();
+        return subscribe(sync);
+      }, [getter, subscribe]);
+      return locale;
+    }
     function Tag(props) {
       return React.createElement('span', { className: 'bsim-tag bsim-tag--' + (props.tone || 'neutral') }, props.children);
     }
@@ -2382,12 +2643,31 @@ window.__ModuleLoader__.load({
     }
 
     // --- Run settings surface: workspace defaults for pace, evidence, delivery ---
+    var SETTINGS_PACE_VALUES = ['auto', 'fast', 'medium', 'slow', 'custom'];
+
+    // The composer entry names the pace the next H0 will read. A loading or
+    // failed read, a failed save, and a missing workspace show the bare entry:
+    // the label never claims a value the file does not have.
+    function settingsEntryLabel(t, view) {
+      var base = tr(t, 'settings.entry');
+      if (!view || !view.settings) return base;
+      if (view.error) return tr(t, 'settings.entryUnread', base);
+      if (view.saveError) return base;
+      var pace = view.settings.pace;
+      if (SETTINGS_PACE_VALUES.indexOf(pace) < 0) return base;
+      return fill(tr(t, 'settings.entryWith'), {
+        entry: base,
+        pace: tr(t, 'settings.pace.' + pace),
+      });
+    }
+
     function SettingsGroup(props) {
       var t = props.t;
       var field = props.field;
       var values = props.values;
       var current = props.settings[field] || 'auto';
       var text = props.settings[field + '_text'] || '';
+      var invalid = current === 'custom' && String(text).trim() === '';
       var rows = values.map(function (value) {
         var label = tr(t, 'settings.' + field + '.' + value);
         var hint = field === 'pace' ? tr(t, 'settings.pace.' + value + 'Hint') : '';
@@ -2406,99 +2686,50 @@ window.__ModuleLoader__.load({
           type: 'text',
           className: 'bsim-input',
           value: text,
+          'aria-invalid': invalid,
           placeholder: tr(t, 'settings.customPlaceholder'),
           onChange: function (event) { props.change(field + '_text', event.target.value, true); },
-          onBlur: function () { props.save(); },
+          // An empty custom is not a requirement: wait for real text before the
+          // save; another group's save substitutes the persisted value.
+          onBlur: function () { if (String(text).trim() !== '') props.save(); },
         })
+        : null;
+      var problem = invalid
+        ? React.createElement('span', { className: 'bsim-state bsim-state--error' }, tr(t, 'settings.customRequired'))
         : null;
       return React.createElement('div', { className: 'bsim-field', key: field },
         React.createElement('span', null, tr(t, 'settings.' + field)),
         rows,
-        custom);
+        custom,
+        problem);
     }
 
     function SettingsTab(props) {
       var t = props.t;
-      var currentCwd = props.useSessions
-        ? props.useSessions(function (state) {
-          var session = state && state.byId ? state.byId[props.sessionId] : undefined;
-          return session ? session.cwd : undefined;
-        })
-        : undefined;
-      var workspaceState = React.useState(currentCwd || '');
-      var workspace = workspaceState[0];
-      var setWorkspace = workspaceState[1];
-      var viewState = React.useState({ loading: true, error: null, settings: null, saving: false, saved: false, saveError: null });
-      var view = viewState[0];
-      var setView = viewState[1];
+      var workspace = useSessionWorkspace(props);
+      var locale = useLocaleValue(props.locale, props.localeSubscribe);
+      // One shared settings cache keeps this page and the composer entry on the
+      // same value; the second argument records the interface locale.
+      var view = useRunSettings(workspace, locale);
+      var settings = view.settings;
 
-      React.useEffect(function () {
-        if (workspace || typeof fetch !== 'function') return undefined;
-        var alive = true;
-        fetch('/bizsim/workspace', { cache: 'no-store' })
-          .then(function (response) { return response.ok ? response.json() : null; })
-          .then(function (data) {
-            if (alive && data && data.workspace && data.exists) setWorkspace(data.workspace);
-          })
-          .catch(function () { /* the page shows no workspace */ });
-        return function () { alive = false; };
-      }, [workspace]);
-
-      React.useEffect(function () {
-        if (!workspace || typeof fetch !== 'function') {
-          setView(function (current) { return Object.assign({}, current, { loading: false }); });
-          return undefined;
-        }
-        var alive = true;
-        setView(function (current) { return Object.assign({}, current, { loading: true, error: null }); });
-        fetch('/bizsim/run-settings?workspace=' + encodeURIComponent(workspace), { cache: 'no-store' })
-          .then(function (response) {
-            if (!response.ok) throw new Error('settings HTTP ' + response.status);
-            return response.json();
-          })
-          .then(function (data) {
-            if (!alive) return;
-            setView({ loading: false, error: null, settings: data.settings, saving: false, saved: false, saveError: null });
-          })
-          .catch(function (error) {
-            if (!alive) return;
-            setView(function (current) { return Object.assign({}, current, { loading: false, error: error.message }); });
-          });
-        return function () { alive = false; };
-      }, [workspace]);
-
-      var save = function (next) {
-        if (!workspace || typeof fetch !== 'function') return;
-        setView(function (current) { return Object.assign({}, current, { settings: next, saving: true, saved: false, saveError: null }); });
-        fetch('/bizsim/run-settings', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ workspace: workspace, settings: next }),
-          cache: 'no-store',
-        })
-          .then(function (response) {
-            if (!response.ok) throw new Error('settings HTTP ' + response.status);
-            return response.json();
-          })
-          .then(function (data) {
-            setView(function (current) { return Object.assign({}, current, { settings: data.settings, saving: false, saved: true }); });
-          })
-          .catch(function (error) {
-            setView(function (current) { return Object.assign({}, current, { saving: false, saveError: error.message }); });
-          });
-      };
-
+      var save = function (next) { saveSettingsDraft(workspace, next); };
       var change = function (field, value, defer) {
-        var next = Object.assign({}, view.settings || {}, {});
+        var next = Object.assign({}, settings || {}, {});
         next[field] = value;
-        setView(function (current) { return Object.assign({}, current, { settings: next, saved: false }); });
-        if (!defer) save(next);
+        updateSettings(workspace, next);
+        if (defer) return;
+        // Selecting custom opens the requirement field; nothing is saved until
+        // the human writes one (or another group's save substitutes the last
+        // persisted value).
+        if (value === 'custom') return;
+        save(next);
       };
 
       var body = null;
       if (!workspace) {
         body = React.createElement('p', { className: 'bsim-note' }, tr(t, 'settings.noWorkspace'));
-      } else if (view.loading && !view.settings) {
+      } else if (view.loading && !settings) {
         body = React.createElement('p', { className: 'bsim-note' }, tr(t, 'common.loading'));
       } else if (view.error) {
         body = React.createElement('p', { className: 'bsim-state bsim-state--error' }, view.error);
@@ -2506,15 +2737,15 @@ window.__ModuleLoader__.load({
         body = React.createElement('div', { className: 'bsim-form' },
           React.createElement(SettingsGroup, {
             t: t, field: 'pace', values: ['auto', 'fast', 'medium', 'slow', 'custom'],
-            settings: view.settings, change: change, save: function () { save(view.settings); },
+            settings: settings, change: change, save: function () { save(settings); },
           }),
           React.createElement(SettingsGroup, {
-            t: t, field: 'evidence', values: ['auto', 'bp_only', 'public_research', 'internal_data', 'custom'],
-            settings: view.settings, change: change, save: function () { save(view.settings); },
+            t: t, field: 'evidence', values: ['auto', 'bp_only', 'public_research', 'internal_data', 'named_human', 'custom'],
+            settings: settings, change: change, save: function () { save(settings); },
           }),
           React.createElement(SettingsGroup, {
             t: t, field: 'output', values: ['auto', 'brief', 'one_pager', 'board_memo', 'custom'],
-            settings: view.settings, change: change, save: function () { save(view.settings); },
+            settings: settings, change: change, save: function () { save(settings); },
           }),
           React.createElement('p', { className: 'bsim-note' },
             view.saving ? tr(t, 'settings.saving') : view.saveError ? tr(t, 'settings.saveFailed') : view.saved ? tr(t, 'settings.saved') : ''),
@@ -2531,12 +2762,17 @@ window.__ModuleLoader__.load({
     }
 
     function SettingsEntry(props) {
+      // Mounting this entry is what hands the interface locale to H0 and what
+      // keeps the pace on the button; both read the one shared workspace cache.
+      var workspace = useSessionWorkspace(props);
+      var locale = useLocaleValue(props.locale, props.localeSubscribe);
+      var view = useRunSettings(workspace, locale);
       return React.createElement('button', {
         type: 'button',
         className: 'bsim-button',
         title: props.title,
         onClick: props.open,
-      }, props.label);
+      }, settingsEntryLabel(props.t, view));
     }
     // --- Slot registration: four sidebar tabs (Cockpit, Cases, Process, one Decision view), brand ---
     function apply(ctx) {
@@ -2549,6 +2785,15 @@ window.__ModuleLoader__.load({
           return snapshot && snapshot.id ? snapshot.id : 'zh';
         } catch (error) {
           return 'zh';
+        }
+      };
+      var localeSubscribe = function (listener) {
+        try {
+          return ctx.locale && typeof ctx.locale.subscribe === 'function'
+            ? ctx.locale.subscribe(listener)
+            : function () {};
+        } catch (error) {
+          return function () {};
         }
       };
       ctx.effect(function () {
@@ -2674,6 +2919,7 @@ window.__ModuleLoader__.load({
             return React.createElement(SettingsTab, Object.assign({}, props, {
               t: t,
               locale: localeId,
+              localeSubscribe: localeSubscribe,
             }));
           });
         });
@@ -2693,13 +2939,15 @@ window.__ModuleLoader__.load({
             order: 20,
             label: function () { return t('settings.entry'); },
             locale: NS,
-          }, function () {
-            return React.createElement(SettingsEntry, {
+          }, function (props) {
+            return React.createElement(SettingsEntry, Object.assign({}, props, {
               t: t,
               label: t('settings.entry'),
               title: t('settings.title'),
+              locale: localeId,
+              localeSubscribe: localeSubscribe,
               open: function () { ctx.sidebarRight.openTab(SETTINGS_KIND); },
-            });
+            }));
           });
         });
       }, 'bizsim-settings: composer entry');
@@ -2731,6 +2979,9 @@ window.__ModuleLoader__.load({
     exports.askOptions = askOptions;
     exports.projectionState = projectionState;
     exports.newCaseMissing = newCaseMissing;
+    exports.settingsLocalePatch = settingsLocalePatch;
+    exports.settingsForSave = settingsForSave;
+    exports.settingsEntryLabel = settingsEntryLabel;
     exports.relativeTime = relativeTime;
     exports.groupCases = groupCases;
     // Pure document builders are exported for the model-free surface replay;

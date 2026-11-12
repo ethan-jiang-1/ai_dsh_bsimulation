@@ -236,4 +236,3 @@
       }, [key, refresh]);
       return { view: view, items: items, paths: paths, snapshot: snapshot };
     }
-

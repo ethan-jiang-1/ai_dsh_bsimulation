@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { initRun } from '../lib/init.mjs';
-import { assertLanguage } from '../lib/state.mjs';
+import { resolveDeliveryLanguage } from '../lib/run-settings.mjs';
 import { assertWorkspace } from '../lib/workspace.mjs';
 import { packRoot } from '../lib/paths.mjs';
 import {
@@ -38,7 +38,7 @@ function markerOwnerAlive(markerPath) {
  * @param {{ question?: string, slug?: string, bpText?: string, runType?: string, language?: string, workspace?: string | null }} [options]
  * @param {{ initRun?: Function }} [deps]
  */
-export function createCase({ question, slug, bpText, runType = 'decision_review', language = 'zh', workspace = null } = {}, deps = {}) {
+export function createCase({ question, slug, bpText, runType = 'decision_review', language = undefined, workspace = null } = {}, deps = {}) {
   const initRunFn = deps.initRun ?? initRun;
   if (typeof question !== 'string' || question.trim() === '') {
     throw new Error('missing decision question');
@@ -50,7 +50,6 @@ export function createCase({ question, slug, bpText, runType = 'decision_review'
     throw new Error(`BP is larger than ${MAX_BP_BYTES} bytes`);
   }
   assertRunType(runType);
-  const deliveryLanguage = assertLanguage(language);
   const finalSlug = (slug === undefined || slug === null || String(slug).trim() === '') ? defaultCaseSlug() : String(slug).trim();
   assertCaseSlug(finalSlug);
   if (typeof workspace !== 'string' || workspace.trim() === '') {
@@ -61,6 +60,9 @@ export function createCase({ question, slug, bpText, runType = 'decision_review'
     packRoot: packRoot(),
     home: rawHome === '' ? undefined : path.resolve(rawHome),
   });
+  // Same resolver as `bsim init`: an explicit value, then the interface locale
+  // the cockpit recorded, then zh; no model-supplied guess.
+  const delivery = resolveDeliveryLanguage({ workspace: resolved, explicit: language });
   const root = ensureRunsDir(resolved);
   const runDir = path.join(root, `case-${finalSlug}`);
 
@@ -97,7 +99,7 @@ export function createCase({ question, slug, bpText, runType = 'decision_review'
   fs.writeFileSync(bpPath, bpText, { encoding: 'utf8', mode: 0o600 });
   let created = false;
   try {
-    initRunFn({ runDir, bpPath, runType, language: deliveryLanguage, question });
+    initRunFn({ runDir, bpPath, runType, language: delivery.language, languageSource: delivery.source, question });
     created = true;
   } finally {
     fs.rmSync(staging, { recursive: true, force: true });

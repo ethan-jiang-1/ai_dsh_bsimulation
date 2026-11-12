@@ -297,3 +297,73 @@ test('run settings default to auto and persist a custom pace', async () => {
   assert.equal(write.body.settings.pace_text, 'two days');
   assert.equal(fs.existsSync(path.join(workspace, 'runs', '_run-settings.json')), true);
 });
+
+test('the settings route records the interface locale and preserves it on a save', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-settings-locale-'));
+  const workspace = path.join(root, 'project');
+  fs.mkdirSync(workspace, { recursive: true });
+  const handler = settingsHandler();
+
+  const read = await callRoute(handler, { url: '/bizsim/run-settings?workspace=' + encodeURIComponent(workspace) });
+  assert.equal(read.status, 200, JSON.stringify(read.body));
+  assert.equal(read.body.settings.locale, null, 'no interface locale has been observed yet');
+
+  const recorded = await callRoute(handler, {
+    method: 'POST',
+    url: '/bizsim/run-settings',
+    body: { workspace, settings: { locale: 'en' } },
+  });
+  assert.equal(recorded.status, 200, JSON.stringify(recorded.body));
+  assert.equal(recorded.body.settings.locale, 'en');
+  assert.equal(recorded.body.settings.pace, 'auto');
+
+  const saved = await callRoute(handler, {
+    method: 'POST',
+    url: '/bizsim/run-settings',
+    body: { workspace, settings: { pace: 'fast', output: 'board_memo' } },
+  });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.equal(saved.body.settings.pace, 'fast');
+  assert.equal(saved.body.settings.locale, 'en', 'a three-group save must preserve the locale');
+  const stored = JSON.parse(fs.readFileSync(path.join(workspace, 'runs', '_run-settings.json'), 'utf8'));
+  assert.equal(stored.locale, 'en');
+});
+
+test('the settings route refuses an empty custom for every group and writes nothing', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-settings-empty-'));
+  const workspace = path.join(root, 'project');
+  fs.mkdirSync(workspace, { recursive: true });
+  const handler = settingsHandler();
+  for (const field of ['pace', 'evidence', 'output']) {
+    const refused = await callRoute(handler, {
+      method: 'POST',
+      url: '/bizsim/run-settings',
+      body: { workspace, settings: { [field]: 'custom', [`${field}_text`]: '   ' } },
+    });
+    assert.equal(refused.status, 400, JSON.stringify(refused.body));
+    assert.equal(refused.body.code, 'custom-requires-text');
+    assert.equal(refused.body.field, field, 'the refusal names the group to fix');
+    assert.match(refused.body.error, new RegExp(field));
+  }
+  assert.equal(fs.existsSync(path.join(workspace, 'runs')), false, 'a refused save creates nothing');
+});
+
+test('a custom with text and named_human persist', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-settings-custom-'));
+  const workspace = path.join(root, 'project');
+  fs.mkdirSync(workspace, { recursive: true });
+  const handler = settingsHandler();
+  const saved = await callRoute(handler, {
+    method: 'POST',
+    url: '/bizsim/run-settings',
+    body: {
+      workspace,
+      settings: { pace: 'custom', pace_text: '  two days  ', evidence: 'named_human', output: 'board_memo' },
+    },
+  });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.equal(saved.body.settings.pace, 'custom');
+  assert.equal(saved.body.settings.pace_text, 'two days');
+  assert.equal(saved.body.settings.evidence, 'named_human');
+  assert.equal(saved.body.settings.output, 'board_memo');
+});

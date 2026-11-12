@@ -376,6 +376,9 @@ test('the client section map names every section and pins the public exports', (
     'processDocument',
     'projectionState',
     'relativeTime',
+    'settingsEntryLabel',
+    'settingsForSave',
+    'settingsLocalePatch',
   ]);
 });
 
@@ -559,4 +562,76 @@ test('the cases empty state names the new entry', () => {
   assert.match(b.dictionaries().zh['cases.entryHint'], /新会话/);
   assert.match(b.dictionaries().en['cases.entryHint'], /new session/i);
   assert.match(fs.readFileSync(BUNDLE, 'utf8'), /cases\.entryHint/);
+});
+
+test('the client records the interface locale through the settings route', () => {
+  const b = boot();
+  const current = { v: 1, pace: 'auto', evidence: 'auto', output: 'auto', locale: null };
+  const en = b.exported.settingsLocalePatch(current, 'en');
+  assert.equal(en.locale, 'en');
+  assert.equal(en.pace, 'auto', 'the patch keeps the three settings groups');
+  assert.equal(current.locale, null, 'the patch does not mutate the snapshot');
+  assert.equal(b.exported.settingsLocalePatch({ ...current, locale: 'en' }, 'en'), null, 'no write when the locale already matches');
+  assert.equal(b.exported.settingsLocalePatch({ ...current, locale: 'en' }, 'zh').locale, 'zh');
+  assert.equal(b.exported.settingsLocalePatch(current, 'ja').locale, 'zh', 'only `en` maps to the en delivery language');
+  assert.equal(b.exported.settingsLocalePatch(null, 'en'), null, 'no snapshot, no patch');
+  assert.match(b.source, /useSessionWorkspace\(props\)/, 'the composer entry mounts the locale handoff');
+  assert.match(b.source, /useRunSettings\(workspace, locale\)/);
+  assert.match(b.source, /localeSubscribe: localeSubscribe/, 'the entry follows a live locale switch');
+  assert.match(b.source, /settings\.entry/, 'the page itself has no language control');
+  const dict = b.dictionaries();
+  assert.equal(dict.zh['settings.locale'], undefined, 'language is not a rendered settings group');
+  assert.equal(dict.en['settings.locale'], undefined);
+});
+
+test('an empty custom does not ride a save of another group', () => {
+  const b = boot();
+  const persisted = {
+    v: 1, pace: 'fast', pace_text: '', evidence: 'auto', evidence_text: '', output: 'auto', output_text: '', locale: 'zh',
+  };
+  const draft = { ...persisted, pace: 'custom', pace_text: '   ', evidence: 'bp_only' };
+  const payload = b.exported.settingsForSave(draft, persisted);
+  assert.equal(payload.pace, 'fast', 'the empty custom falls back to the last persisted value');
+  assert.equal(payload.pace_text, '');
+  assert.equal(payload.evidence, 'bp_only', 'the other group still saves');
+  assert.equal(draft.pace, 'custom', 'the draft on screen is untouched');
+  const noPrevious = b.exported.settingsForSave({ ...persisted, pace: 'custom', pace_text: '' }, null);
+  assert.equal(noPrevious.pace, 'auto', 'no persisted value falls back to auto');
+  const valid = b.exported.settingsForSave({ ...persisted, pace: 'custom', pace_text: 'two days' }, persisted);
+  assert.equal(valid.pace, 'custom');
+  assert.equal(valid.pace_text, 'two days');
+  const previousCustom = b.exported.settingsForSave(
+    { ...persisted, evidence: 'custom', evidence_text: '' },
+    { ...persisted, evidence: 'custom', evidence_text: 'three calls' },
+  );
+  assert.equal(previousCustom.evidence, 'custom', 'a previous valid custom is kept');
+  assert.equal(previousCustom.evidence_text, 'three calls');
+});
+
+test('the composer entry names the current pace in both locales', () => {
+  const zh = boot('zh');
+  const en = boot('en');
+  const tzh = (key) => zh.dictionaries().zh[key] ?? key;
+  const ten = (key) => en.dictionaries().en[key] ?? key;
+  const label = (t, view) => zh.exported.settingsEntryLabel(t, view);
+  assert.equal(label(tzh, { loading: true, settings: null }), '设置', 'a loading read claims no pace');
+  assert.equal(label(tzh, { settings: null }), '设置');
+  assert.equal(label(tzh, { error: 'HTTP 500', settings: { pace: 'auto' } }), '设置 · 未读取');
+  assert.equal(label(tzh, { settings: { pace: 'auto' }, saveError: 'HTTP 400' }), '设置', 'a failed save claims no pace');
+  assert.equal(label(tzh, { settings: { pace: 'auto' } }), '设置 · 自动');
+  assert.equal(label(tzh, { settings: { pace: 'fast' } }), '设置 · 快');
+  assert.equal(label(tzh, { settings: { pace: 'medium' } }), '设置 · 中速');
+  assert.equal(label(tzh, { settings: { pace: 'slow' } }), '设置 · 慢（尽调）');
+  assert.equal(label(tzh, { settings: { pace: 'custom' } }), '设置 · 自定义');
+  assert.equal(label(tzh, { settings: { pace: 'bogus' } }), '设置', 'a raw token is not rendered');
+  assert.equal(zh.exported.settingsEntryLabel(ten, { settings: { pace: 'auto' } }), 'Settings · Auto');
+  assert.equal(zh.exported.settingsEntryLabel(ten, { settings: { pace: 'fast' } }), 'Settings · Fast');
+  assert.equal(zh.exported.settingsEntryLabel(ten, { settings: { pace: 'slow' } }), 'Settings · Slow (diligence)');
+  assert.equal(zh.exported.settingsEntryLabel(ten, { error: 'x', settings: { pace: 'auto' } }), 'Settings · Unavailable');
+  // The visible button is the formatter; the registration's own label stays the
+  // feature name for host customization and cannot carry a pace.
+  assert.match(zh.source, /settingsEntryLabel\(props\.t, view\)/);
+  assert.match(zh.source, /'settings\.entryWith'/);
+  const registration = zh.registration('conversation.input.left');
+  assert.equal(typeof registration.label, 'function');
 });

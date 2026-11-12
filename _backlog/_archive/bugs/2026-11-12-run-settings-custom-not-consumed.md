@@ -1,8 +1,12 @@
 ---
-status: 调查中
+status: 已修
 opened: 2026-11-12
 severity: P2
-fix: none
+fix: run-settings-custom-contract
+review: agent
+reviewed: 2026-11-12
+reviewer: agent:deepseek-v4.1-flash
+review_note: Empty custom refused at route/lib/component; POSTURE_MAP total over all enums; named_human selectable; component mount proves no save on empty custom and sanitized other-group save; live model H0 not run (recorded).
 ---
 
 # Bug: 自定义档位与证据/交付自定义没有校验和 posture 映射
@@ -103,6 +107,13 @@ R1-H9c: start skill has custom but no named_human guidance — custom=true named
 
 ## 修复关联
 
-`fix: none` — 本轮只发现，不修。来源卡：
-[`2026-11-12-exploratory-run-settings`](../issues/2026-11-12-exploratory-run-settings.md)
-R1-H2 / R1-H9。owner：`cockpit`（设置面校验）+ `run-protocol`（posture 映射）。
+`fix: run-settings-custom-contract`（已归档，2026-11-13；review: agent）。修复：
+空 `custom` 被库与路由拒绝（400 `custom-requires-text`，带 `field`，不创建
+`runs/`），页面显示行内错误且不发送保存；evidence 增加一等 `named_human`；
+`POSTURE_MAP` 覆盖三个枚举，`auto` 由 H0 派生，`custom` 落到最接近的合法枚举
+并把文本写进该行 `note`；`start` 技能写明映射与 H0 错误面。证据：
+`run-settings` / `cockpit-cases` / `cockpit-client` / `cockpit-settings-client`
+测试（组件挂载证明空 custom 不落盘、另一组保存会替换为上次落盘值）；live
+自定义证据 H0 未跑（交付记录已注明）。来源卡：
+[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-12-exploratory-run-settings.md)
+R1-H2 / R1-H9。

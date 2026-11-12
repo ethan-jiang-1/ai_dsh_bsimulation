@@ -16,21 +16,46 @@ There is no case yet. Do not create one before the human confirms.
    `fast` → `quick_review`, `medium` → `stress_test`, `slow` → `decision_review`;
    `auto` (or no file) lets you derive; `custom` uses `pace_text` and must be
    echoed. `evidence` and `output` feed the posture; `auto` lets you derive.
-3b. Derive the run posture (`family`, `evidence`, `output`) and the pace:
-   `自动` → one of `快` (quick_review), `中速` (stress_test), `慢` (decision_review),
-   with one line of reasoning. Default `自动` → `中速` only when the BP and the
-   question justify a panel + red team; otherwise say why not.
+   The same file carries `locale` (`zh` or `en`), the interface language the
+   client last observed. The delivery language follows the interface: `en`
+   locale → English prose, `zh` → Chinese. `bsim init` resolves it itself in
+   this order — explicit `--language` > recorded `locale` > `zh` — so never
+   guess it from the BP or the UI copy you happen to see. If the file has no
+   `locale`, the H0 card must say the delivery language falls back to `zh`.
+3b. Resolve the settings into a legal posture and pace through this one table;
+   never copy a settings token into the posture:
+   - pace: `fast` → `quick_review`, `medium` → `stress_test`, `slow` →
+     `decision_review`; `auto` / `custom` → derive and say why.
+   - evidence / output: `bp_only`, `public_research`, `internal_data`,
+     `named_human` and `brief`, `one_pager`, `board_memo` copy verbatim;
+     `auto` → derive.
+   - `custom`: pick the closest legal enum, keep `source: declared`, and copy
+     the human's text into that row's `note`; an empty `*_text` is not a
+     requirement, so treat it as `auto`.
+   `family` is always derived from the question's dominant constraint, not the
+   BP template. For the pace, `自动` → one of `快` (quick_review), `中速`
+   (stress_test), `慢` (decision_review) with one line of reasoning. Default
+   `自动` → `中速` only when the BP and the question justify a panel + red
+   team; otherwise say why not. If a settings value cannot resolve to a legal
+   value, say which at H0 and ask; do not let `bsim check --gate frame` be the
+   first place the mismatch appears.
 4. Ask one H0 card: the question, the boundaries, `自动 → <pace>` with the reason,
-   evidence, output, the research preview (if a decision-critical fact is missing,
-   an approved URL batch), the BP summary + top gaps, and a stop option.
-   Recommended option first.
+   the delivery language (interface → `zh`/`en`), the resolved posture
+   (`evidence`, `output`, and any custom requirement in its `note`), the
+   research preview (if a decision-critical fact is missing, an approved URL
+   batch), the BP summary + top gaps, and a stop option. Recommended option
+   first.
 5. On stop: say what is missing and stop. Create nothing.
 6. On confirm, create the case once, from the BP you read. **Create before
    reading any Basis, evidence, or method reference — those belong to the next
    phase; do not start Basis work in this turn:**
    - write the BP to `<workspace>/runs/_inbox-<slug>.md` (create `runs/` if needed);
    - `bsim init --workspace <workspace> --slug <slug> --bp <file> --type <resolved> --question "<question>"`
-     (use the product `bsim` on PATH; the run-local `./bin/bsim` does not exist yet);
+     (use the product `bsim` on PATH; the run-local `./bin/bsim` does not exist yet).
+     Do not pass `--language` unless the human explicitly chose a different
+     delivery language in H0; then pass `--language zh|en`. The recorded
+     `locale` is the source; `init` logs `language_source=settings|default` and
+     warns when it falls back;
    - `bsim session <workspace>/runs/case-<slug> --id "$DSH_SESSION_ID"`;
    - remove the inbox file.
 7. Write the full `<run>/frame/GOAL.md` from the BP you already read (objective,

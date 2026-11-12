@@ -12,6 +12,7 @@ generated file is stale.
 | `20-style.js` | style tokens and markdown/format helpers |
 | `30-store.js` | one projection store, fetch/poll/subscription hooks |
 | `31-cases.js` | cases list normalization and readiness rows |
+| `31-settings-store.js` | run-settings cache, save/subscribe hooks, locale patch and handoff |
 | `32-primitives.js` | Tag/Meter/Section/Row/StateBox/AskOptions |
 | `33-shell.js` | shell tokens/CSS, `CockpitShell`, surface style injection |
 | `40-helpers.js` | time, ask fold, tone, brand marks |

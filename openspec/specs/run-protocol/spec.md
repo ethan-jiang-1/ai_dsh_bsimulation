@@ -1262,21 +1262,39 @@ a blocked goal is resumed by a human turn.
 ### Requirement: A case records its delivery language
 
 `state.json` SHALL carry `language` (`zh` or `en`) for a case created at v10 or
-later. `bsim init --language` SHALL set it, defaulting to `zh`; a case without
-the field SHALL read as `zh`. `CURRENT.md` SHALL show the effective language.
-The field SHALL NOT change `run_schema_version` or trigger migration.
+later. An explicit `bsim init --language` SHALL win. Without it, `init` SHALL
+use the interface locale recorded in the workspace settings `locale`, falling
+back to `zh` only when none is recorded, and SHALL log that provenance
+(`explicit` | `settings` | `default`) to `logs/checks.md`. A case without the field SHALL read as `zh`; `CURRENT.md`
+SHALL show it. The field SHALL NOT change `run_schema_version`.
 
 #### Scenario: Default init
 
-- **WHEN** `bsim init` runs without `--language`
-- **THEN** `state.json` carries `language: "zh"` and `CURRENT.md` carries
-  `- language: zh`
+- **WHEN** `bsim init` runs without `--language` and the workspace records no
+  interface locale
+- **THEN** `state.json` carries `language: "zh"`, `CURRENT.md` carries
+  `- language: zh`, `logs/checks.md` records `language_source=default`, and the
+  CLI warns that the language fell back
 
 #### Scenario: English init
 
 - **WHEN** `bsim init --language en` runs
 - **THEN** `state.json` carries `language: "en"` and `CURRENT.md` carries
   `- language: en`
+
+#### Scenario: Init follows the interface locale
+
+- **WHEN** the workspace settings record `locale: en` and `bsim init` runs
+  without `--language`
+- **THEN** `state.json` carries `language: "en"`, `CURRENT.md` carries
+  `- language: en`, and `logs/checks.md` records `language_source=settings`
+
+#### Scenario: The explicit flag wins
+
+- **WHEN** the workspace settings record `locale: en` and `bsim init --language
+  zh` runs
+- **THEN** `state.json` carries `language: "zh"` and `logs/checks.md` records
+  `language_source=explicit`
 
 #### Scenario: Invalid language
 

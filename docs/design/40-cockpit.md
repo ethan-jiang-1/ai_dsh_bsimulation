@@ -51,7 +51,9 @@ renders `stage`, and the raw gate attempts stay under `gates[]`.
 project's runs; no root walk, no writes), and `GET /bizsim/workspace` (env →
 setup record → null) — plus two write routes, `POST /bizsim/cases/new` and
 `POST /bizsim/session/enter`, and `GET/POST /bizsim/run-settings` (one
-workspace-level `runs/_run-settings.json`, no run file). Every run path must be an absolute directory with
+workspace-level `runs/_run-settings.json`, no run file; it carries the three
+run defaults plus the `locale` the client observed, which `bsim init` reads when
+`--language` is absent). Every run path must be an absolute directory with
 `state.json` and `RUN_RECORD.md`; anything else is a non-run row or 404. A
 registry row whose path is a run is legacy and is not a project workspace.
 
@@ -129,6 +131,16 @@ registry row whose path is a run is legacy and is not a project workspace.
   both surfaces subscribe. A visible surface polls a conditional GET at ≤2s,
   pauses when hidden, and refetches on focus. There is no per-surface fetch and
   no per-session visibility predicate (the slot has none; do not unregister).
+- **Run settings**: a second small cache keyed by workspace holds
+  `_run-settings.json` for both the page and the composer entry. The entry
+  reads `设置 · <pace>` (`Settings · <pace>`; `设置 · 自动` by default) from that
+  cache and shows the bare entry while loading, after a read failure, or after a
+  failed save, so it never claims a pace the file does not have. Selecting
+  `custom` opens a text field and never saves empty text (the route answers 400
+  `custom-requires-text` otherwise); every value resolves through `POSTURE_MAP`
+  in `lib/run-settings.mjs` (`auto` is derived at H0, `custom` becomes the
+  closest enum with its text in `note`), and `named_human` is a first-class
+  evidence option.
 - **Locale and tokens**: a `bizsim` namespace with `zh`/`en`; the surfaces use
   `ui-primitives` tokens, no hardcoded hex.
 
