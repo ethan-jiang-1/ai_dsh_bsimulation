@@ -74,6 +74,52 @@ function writableParent(dir) {
   }
 }
 
+/**
+ * Check every installed preset's skill root. `presets/` missing, a role without
+ * `skills/`, and an empty `skills/` are the same "mounts with no procedures"
+ * failure, so none of them may collapse into an empty loop that passes.
+ * @param {string} dir - profile directory.
+ * @returns {{ ok: boolean, detail: string }}
+ */
+function skillRootCheck(dir) {
+  const presetsDir = path.join(dir, 'node_modules/dsh-bizsim-pack/presets');
+  let roles = [];
+  try {
+    roles = fs.readdirSync(presetsDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
+  } catch {
+    roles = [];
+  }
+  if (roles.length === 0) {
+    return {
+      ok: false,
+      detail: `no preset role under ${path.relative(dir, presetsDir)}/ in the installed pack; the preset mounts with no procedures`,
+    };
+  }
+  const emptyRoles = [];
+  for (const role of roles) {
+    const skillsDir = path.join(presetsDir, role, 'skills');
+    let skillFiles = 0;
+    try {
+      for (const skill of fs.readdirSync(skillsDir)) {
+        if (fs.existsSync(path.join(skillsDir, skill, 'SKILL.md'))) skillFiles += 1;
+      }
+    } catch {
+      skillFiles = 0;
+    }
+    if (skillFiles === 0) emptyRoles.push(role);
+  }
+  if (emptyRoles.length > 0) {
+    return {
+      ok: false,
+      detail: `no SKILL.md under presets/${emptyRoles.join(', presets/')}/skills in the installed pack; the preset mounts with no procedures`,
+    };
+  }
+  return { ok: true, detail: 'every preset skill root holds at least one SKILL.md' };
+}
+
 export const doctor = {
   usage: 'bsim doctor [--home <dir>] [--profile <name>] [--workspace <dir>] [--port <n>] [--dsh <path>] [--no-port] [--json] [--data]',
   async run({ flags }) {
@@ -135,22 +181,8 @@ export const doctor = {
     // only warns when that directory is empty, so a broken install still mounts
     // the preset and starts a session with no procedures. Say it here instead.
     if (manifest && hasPack) {
-      const emptyRoles = [];
-      const presetsDir = path.join(dir, 'node_modules/dsh-bizsim-pack/presets');
-      if (fs.existsSync(presetsDir)) {
-        for (const role of fs.readdirSync(presetsDir).sort()) {
-          const skillsDir = path.join(presetsDir, role, 'skills');
-          if (!fs.existsSync(skillsDir)) continue;
-          let skillFiles = 0;
-          for (const skill of fs.readdirSync(skillsDir)) {
-            if (fs.existsSync(path.join(skillsDir, skill, 'SKILL.md'))) skillFiles += 1;
-          }
-          if (skillFiles === 0) emptyRoles.push(role);
-        }
-      }
-      add('skill-root', emptyRoles.length === 0, emptyRoles.length === 0
-        ? 'every preset skill root holds at least one SKILL.md'
-        : `no SKILL.md under presets/${emptyRoles.join(', presets/')}/skills in the installed pack; the preset mounts with no procedures`);
+      const root = skillRootCheck(dir);
+      add('skill-root', root.ok, root.detail);
     }
     const both = hasPack && bundles.includes(AGENT_TEAM_PROFILE_BUNDLE);
     add('one-of-two', !both, both

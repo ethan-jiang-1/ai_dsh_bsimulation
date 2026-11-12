@@ -300,3 +300,28 @@ test('doctor and list refuse a run set passed as the workspace', () => {
   assert.match(doctor.stdout, /FAIL workspace/);
   assert.doesNotMatch(doctor.stdout, /runs\/runs/);
 });
+
+test('doctor fails when the installed pack has no presets tree at all', () => {
+  const { home, workspace, dsh } = temp();
+  assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
+  fs.rmSync(path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack/presets'), { recursive: true, force: true });
+
+  const result = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  assert.notEqual(result.status, 0, 'an install with no preset tree must not pass doctor');
+  assert.match(result.stdout, /FAIL skill-root/);
+  assert.match(result.stdout, /no preset role/);
+  assert.match(result.stdout, /dsh-bizsim-pack\/presets/);
+});
+
+test('doctor fails when a preset role keeps no skills directory', () => {
+  const { home, workspace, dsh } = temp();
+  assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
+  const presets = path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack/presets');
+  fs.rmSync(path.join(presets, 'lead/skills'), { recursive: true, force: true });
+  fs.writeFileSync(path.join(presets, 'lead/preset.patch.yml'), '# patch without skills\n');
+
+  const result = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  assert.notEqual(result.status, 0, 'a role without its skills directory must not pass doctor');
+  assert.match(result.stdout, /FAIL skill-root/);
+  assert.match(result.stdout, /presets\/lead/);
+});
