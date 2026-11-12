@@ -17,7 +17,15 @@ description: Use when a new BP arrives and the Lead must run H0 — write the fr
    section filled. No placeholders. Write the exact decision question, one line,
    to `RUN.md` `## Decision question`; `CURRENT.md` and `bsim list` read it. The
    frame stays in `GOAL.md`; do not duplicate it in `RUN.md`.
-4. Choose `run_type`: `quick_review`, `stress_test`, or `decision_review`.
+3b. In the same `## Run posture` table, declare `family` (one of
+   `underwriting`, `strategic-positioning`, `operational-feasibility`,
+   `decision-analysis`, `diligence`, `scenario-planning`), `evidence`
+   (`bp_only`, `public_research`, `internal_data`, `named_human`) and `output`
+   (`brief`, `one_pager`, `board_memo`). `source: derived` needs a one-line
+   reason in `note`. Derive `family` from the question's dominant constraint,
+   not from the BP template.
+4. Report `run_type` (it was fixed at creation: `quick_review`, `stress_test`,
+   or `decision_review`).
 5. Run `./bin/bsim status <run>` to confirm the case is at `intake`.
 5b. If a decision-critical fact is not in the BP, draft `research/plan.json` with
    exact https URLs, purpose, limits, and output handling. Include it in the H0
@@ -25,9 +33,10 @@ description: Use when a new BP arrives and the Lead must run H0 — write the fr
    `./bin/bsim research approve <run> --plan <id>` at H0. Do not fetch before
    approval; `web_search` is unavailable and `web_fetch` is exact-URL only.
 6. Ask one H0 card with: run type, decision question, the frame summary (success
-   measures, fixed constraints, decision preferences, owner, non-goals), horizon
-   and risk appetite, output format, the research preview (if any), the BP
-   summary + top gaps, and an optional candidate-drafting authorization choice.
+   measures, fixed constraints, decision preferences, owner, non-goals), the run
+   posture (family / evidence / output), horizon and risk appetite, the research
+   preview (if any), the BP summary + top gaps, and an optional
+   candidate-drafting authorization choice.
    Recommended option first.
 7. On confirm: `./bin/bsim decide <run> --type frame_run --option confirm`
    (`--owner operator` when the answer came from `human/ANSWERS.json`). Add

@@ -1,0 +1,192 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="940" viewBox="0 0 1600 940" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+  <defs>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="14" flood-color="#0f172a" flood-opacity="0.07"/>
+    </filter>
+    <style>
+      .h1 { font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .cap { font-size: 13px; font-weight: 600; fill: #334155; }
+      .chrome { font-size: 11px; fill: #94a3b8; }
+      .tab { font-size: 11px; fill: #64748b; }
+      .tab-active { font-size: 11px; font-weight: 600; fill: #1d4ed8; }
+      .h2 { font-size: 15px; font-weight: 700; fill: #0f172a; }
+      .h3 { font-size: 12px; font-weight: 600; fill: #334155; }
+      .body { font-size: 11px; fill: #475569; }
+      .tiny { font-size: 10px; fill: #94a3b8; }
+      .label { font-size: 10.5px; font-weight: 600; fill: #94a3b8; letter-spacing: 0.04em; }
+      .placeholder { font-size: 11px; fill: #94a3b8; }
+      .chip { font-size: 10.5px; fill: #334155; }
+      .opt { font-size: 12px; font-weight: 600; fill: #1e293b; }
+      .opt-desc { font-size: 9.5px; fill: #94a3b8; }
+      .opt-active { font-size: 12px; font-weight: 600; fill: #1d4ed8; }
+      .badge { font-size: 9px; font-weight: 600; fill: #1d4ed8; }
+      .mode { font-size: 12px; font-weight: 600; fill: #1e293b; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="940" fill="#eef1f5"/>
+  <text class="h1" x="30" y="36">BizSim 界面流程（v6 草图）：设置是右栏的一页，不是弹窗</text>
+
+  <text class="cap" x="30" y="66">① 点输入框的「设置 · 自动」→ 右栏打开「推演设置」，档位/证据/交付都在这一页里选</text>
+  <text class="cap" x="820" y="66">② H0 仍在对话里确认；确认后右栏回到「BizSim」简报</text>
+
+  <!-- ================= FRAME A ================= -->
+  <rect x="30" y="80" width="750" height="790" rx="12" fill="#ffffff" stroke="#dbe3ee" filter="url(#soft)"/>
+  <rect x="30" y="80" width="750" height="30" rx="12" fill="#f4f6f9"/>
+  <rect x="30" y="98" width="750" height="12" fill="#f4f6f9"/>
+  <circle cx="50" cy="95" r="4" fill="#fca5a5"/>
+  <circle cx="64" cy="95" r="4" fill="#fcd34d"/>
+  <circle cx="78" cy="95" r="4" fill="#86efac"/>
+  <text class="chrome" x="400" y="99" text-anchor="middle">DSH · bizsim</text>
+
+  <rect x="30" y="110" width="40" height="760" fill="#f4f6f9"/>
+  <rect x="42" y="130" width="16" height="16" rx="5" fill="#cbd5e1"/>
+  <rect x="42" y="160" width="16" height="16" rx="5" fill="#e2e8f0"/>
+  <rect x="42" y="190" width="16" height="16" rx="5" fill="#e2e8f0"/>
+
+  <rect x="70" y="110" width="370" height="760" fill="#ffffff"/>
+  <line x1="440" y1="110" x2="440" y2="870" stroke="#eef2f7"/>
+
+  <text class="tiny" x="90" y="140">新会话</text>
+  <text class="h3" x="90" y="172">把 BP 贴进来，或拖一个文件</text>
+  <text class="body" x="90" y="194">我先读完，再和你确认要决定什么、</text>
+  <text class="body" x="90" y="212">按哪个档位推。设置只在右栏。</text>
+
+  <rect x="90" y="234" width="330" height="50" rx="10" fill="#fbfcfe" stroke="#e8edf3"/>
+  <rect x="104" y="246" width="26" height="26" rx="7" fill="#e2e8f0"/>
+  <text class="body" x="142" y="256">华东机房方案.md</text>
+  <text class="tiny" x="142" y="272">12 KB · 已附加</text>
+
+  <rect x="90" y="300" width="330" height="84" rx="10" fill="#f8fbff" stroke="#bfdbfe"/>
+  <text class="body" x="108" y="326">也可以直接说一句：</text>
+  <text class="body" x="108" y="348">「帮我看看这套机房方案能不能批，</text>
+  <text class="body" x="108" y="366">重点是供电和成本。」</text>
+
+  <!-- composer -->
+  <rect x="90" y="650" width="330" height="150" rx="12" fill="#fbfcfe" stroke="#cbd5e1"/>
+  <rect x="104" y="664" width="302" height="24" rx="7" fill="#eef2f7"/>
+  <text class="chip" x="114" y="680">华东机房方案.md ×</text>
+  <text class="placeholder" x="104" y="712">把 BP 贴在这，或继续说你想决定什么…</text>
+  <line x1="104" y1="728" x2="406" y2="728" stroke="#eef2f7"/>
+
+  <!-- setting button (active) -->
+  <rect x="104" y="738" width="128" height="28" rx="14" fill="#eff6ff" stroke="#93c5fd"/>
+  <rect x="114" y="746" width="12" height="12" rx="3" fill="#bfdbfe"/>
+  <text class="chip" x="134" y="757" fill="#1d4ed8">设置 · 自动</text>
+  <text class="tiny" x="240" y="757">← 点它开右栏</text>
+  <rect x="376" y="738" width="30" height="28" rx="8" fill="#2563eb"/>
+
+  <!-- sidebar A: settings page -->
+  <text class="tab" x="454" y="140">BizSim</text>
+  <text class="tab" x="514" y="140">案件</text>
+  <text class="tab" x="562" y="140">过程</text>
+  <rect x="602" y="124" width="166" height="22" rx="11" fill="#eff6ff"/>
+  <text class="tab-active" x="685" y="139" text-anchor="middle">推演设置</text>
+  <line x1="440" y1="156" x2="780" y2="156" stroke="#eef2f7"/>
+
+  <text class="h2" x="458" y="188">推演设置</text>
+  <text class="tiny" x="458" y="206">只影响这一次推演；材料不在这里</text>
+
+  <text class="label" x="458" y="234">档位</text>
+
+  <rect x="458" y="244" width="304" height="40" rx="8" fill="#eff6ff"/>
+  <circle cx="476" cy="264" r="7" fill="#2563eb"/>
+  <circle cx="476" cy="264" r="2.6" fill="#ffffff"/>
+  <text class="opt-active" x="494" y="261">自动（推荐）</text>
+  <text class="opt-desc" x="494" y="276">我根据 BP 判断</text>
+  <path d="M744 260 l5 5 l5 -5" fill="none" stroke="#2563eb" stroke-width="1.6" stroke-linecap="round"/>
+
+  <circle cx="476" cy="306" r="7" fill="#ffffff" stroke="#cbd5e1"/>
+  <text class="opt" x="494" y="303">快</text>
+  <text class="opt-desc" x="494" y="317">半天～1 天 · 直接判断</text>
+
+  <circle cx="476" cy="346" r="7" fill="#ffffff" stroke="#cbd5e1"/>
+  <text class="opt" x="494" y="343">中速</text>
+  <text class="opt-desc" x="494" y="357">2～3 天 · 评审团 + 红队</text>
+
+  <circle cx="476" cy="386" r="7" fill="#ffffff" stroke="#cbd5e1"/>
+  <text class="opt" x="494" y="383">慢（尽调）</text>
+  <text class="opt-desc" x="494" y="397">一周+ · 候选 + 独立验证</text>
+
+  <circle cx="476" cy="426" r="7" fill="#ffffff" stroke="#cbd5e1"/>
+  <text class="opt" x="494" y="423">自定义…</text>
+  <rect x="494" y="432" width="252" height="30" rx="7" fill="#ffffff" stroke="#e2e8f0"/>
+  <text class="placeholder" x="506" y="452">写出要求：比如两天内、要法务视角（选它才可输入）</text>
+
+  <text class="label" x="458" y="500">更多</text>
+  <text class="body" x="458" y="524">证据　自动 · 不联网 / 公开研究 / 内部数据　›</text>
+  <text class="body" x="458" y="548">交付　自动 · 内部 / 投委会 / 董事会　›</text>
+
+  <line x1="458" y1="570" x2="762" y2="570" stroke="#eef2f7"/>
+  <text class="tiny" x="458" y="594">BP、方案、问题都不在这里 —— 它们在对话里。</text>
+  <text class="tiny" x="458" y="612">语言不单独选：跟随界面（中文界面 → 中文简报）。</text>
+  <text class="tiny" x="458" y="630">所有文案 zh + en 同一套键；无硬编码中文。</text>
+  <text class="tiny" x="458" y="648">改完立即生效；H0 会复述「自动 → 中速」。</text>
+
+  <!-- ================= FRAME B ================= -->
+  <rect x="820" y="80" width="750" height="790" rx="12" fill="#ffffff" stroke="#dbe3ee" filter="url(#soft)"/>
+  <rect x="820" y="80" width="750" height="30" rx="12" fill="#f4f6f9"/>
+  <rect x="820" y="98" width="750" height="12" fill="#f4f6f9"/>
+  <circle cx="840" cy="95" r="4" fill="#fca5a5"/>
+  <circle cx="854" cy="95" r="4" fill="#fcd34d"/>
+  <circle cx="868" cy="95" r="4" fill="#86efac"/>
+  <text class="chrome" x="1190" y="99" text-anchor="middle">DSH · bizsim</text>
+
+  <rect x="820" y="110" width="40" height="760" fill="#f4f6f9"/>
+  <rect x="832" y="130" width="16" height="16" rx="5" fill="#cbd5e1"/>
+  <rect x="832" y="160" width="16" height="16" rx="5" fill="#e2e8f0"/>
+  <rect x="832" y="190" width="16" height="16" rx="5" fill="#e2e8f0"/>
+
+  <rect x="860" y="110" width="370" height="760" fill="#ffffff"/>
+  <line x1="1230" y1="110" x2="1230" y2="870" stroke="#eef2f7"/>
+
+  <text class="body" x="880" y="146">BP 读完了。你要决定的是不是这个？</text>
+
+  <rect x="880" y="162" width="330" height="72" rx="10" fill="#f8fbff" stroke="#bfdbfe"/>
+  <text class="body" x="898" y="188">是否批准「先租上海、自建苏州、</text>
+  <text class="body" x="898" y="208">上海自建暂排除」这套机房方案？</text>
+
+  <text class="body" x="880" y="262">设置里你选了「自动」→ 我判断为中速：</text>
+  <text class="body" x="880" y="280">评审团 + 红队，2～3 天；不联网；内部简报。</text>
+
+  <rect x="880" y="300" width="330" height="250" rx="12" fill="#ffffff" stroke="#dbe3ee" filter="url(#soft)"/>
+  <text class="badge" x="900" y="324">H0</text>
+  <text class="h3" x="900" y="350">按这个框定和中速推，对吗？</text>
+
+  <rect x="900" y="368" width="290" height="48" rx="8" fill="#f8fbff" stroke="#93c5fd"/>
+  <circle cx="918" cy="392" r="9" fill="#dbeafe"/>
+  <text class="tiny" x="918" y="396" text-anchor="middle" fill="#1d4ed8">1</text>
+  <text class="mode" x="938" y="396">对，开始</text>
+  <rect x="998" y="383" width="36" height="17" rx="8" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text class="badge" x="1016" y="395" text-anchor="middle">推荐</text>
+
+  <rect x="900" y="424" width="290" height="42" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+  <circle cx="918" cy="445" r="9" fill="#f1f5f9"/>
+  <text class="tiny" x="918" y="449" text-anchor="middle">2</text>
+  <text class="mode" x="938" y="449">停</text>
+
+  <rect x="900" y="476" width="290" height="40" rx="8" fill="#fbfcfe" stroke="#dfe7f1"/>
+  <text class="placeholder" x="914" y="501">输入你的答案 —— 说「改快」或写要求</text>
+
+  <text class="tiny" x="900" y="538">确认后才创建案件；档位以这次为准。</text>
+
+  <!-- sidebar B -->
+  <rect x="1240" y="124" width="54" height="22" rx="11" fill="#eff6ff"/>
+  <text class="tab-active" x="1267" y="139" text-anchor="middle">BizSim</text>
+  <text class="tab" x="1310" y="140">案件</text>
+  <text class="tab" x="1358" y="140">过程</text>
+  <text class="tab" x="1406" y="140">推演设置</text>
+  <line x1="1230" y1="156" x2="1570" y2="156" stroke="#eef2f7"/>
+
+  <text class="h2" x="1248" y="192">还没有案件</text>
+  <text class="body" x="1248" y="218">H0 确认后我创建案件，</text>
+  <text class="body" x="1248" y="238">右栏这里会显示简报。</text>
+
+  <rect x="1248" y="266" width="304" height="70" rx="10" fill="#fffbeb" stroke="#fde68a"/>
+  <text class="label" x="1264" y="290" fill="#92400e">现在创建吗？</text>
+  <text class="tiny" x="1264" y="312">你点「对，开始」才创建；</text>
+  <text class="tiny" x="1264" y="328">点「停」什么都不留下。</text>
+
+  <text class="tiny" x="30" y="906">设置页和简报页共用右栏；开合由输入框的「设置」按钮控制。没有弹窗，没有下拉浮层。</text>
+  <text class="tiny" x="30" y="926">材料（BP/方案/问题）在对话里；设置只放档位、证据、交付。界面文案 zh + en 同一套键。</text>
+</svg>

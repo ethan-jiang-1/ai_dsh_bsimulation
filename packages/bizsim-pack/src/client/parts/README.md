@@ -19,4 +19,5 @@ generated file is stale.
 | `51-surfaces-cases.js` | Cases list + case card |
 | `52-surfaces-actions.js` | open/choose/create case actions |
 | `53-surfaces-process.js` | Process tab + process document |
+| `54-surfaces-settings.js` | Run settings page + composer entry |
 | `60-registration.js` | slot registration and public exports |

@@ -18,6 +18,7 @@ function emptyCase(pathValue) {
     updatedAt: null,
     ready: null,
     pending: null,
+    sessionId: null,
   };
 }
 
@@ -60,6 +61,7 @@ function readCase(pathValue) {
     updatedAt: state?.updated_at ?? null,
     ready: readinessOf(runDir),
     session: state?.session_id ? 'linked' : 'unlinked',
+    sessionId: state?.session_id ?? null,
     pending: pending ? pending.type : null,
   };
 }

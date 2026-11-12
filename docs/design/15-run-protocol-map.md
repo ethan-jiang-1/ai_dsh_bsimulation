@@ -31,6 +31,9 @@ Read with [50-run-state](50-run-state.md) and [20-roles](20-roles.md).
 - `Decisions carry provenance`
 - `H2 disposition is recorded at the review route`
 - `H0 writes a confirmed frame`
+- `A v11 run declares a run posture`
+- `H0 creates the case from the BP it read`
+- `Run posture values are closed enums`
 - `The Basis is authorized before simulation`
 - `The review route is a human decision`
 - `Decision options are finite and phase-bound`
@@ -42,6 +45,7 @@ Read with [50-run-state](50-run-state.md) and [20-roles](20-roles.md).
 Read with the case manual, [scaffold/AGENTS.md](../../packages/bizsim-pack/scaffold/AGENTS.md).
 
 - `The case compass is derived`
+- `The compass names the run posture`
 - `A case records its delivery language`
 - `The entry skill resolves from the case state`
 - `The H0 question is the cover question`

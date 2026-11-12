@@ -1,0 +1,193 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="980" viewBox="0 0 1600 980" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+    <style>
+      .h1 { font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .cap { font-size: 13px; font-weight: 600; fill: #334155; }
+      .chrome { font-size: 11px; fill: #94a3b8; }
+      .tab { font-size: 11px; fill: #64748b; }
+      .tab-active { font-size: 11px; font-weight: 600; fill: #1d4ed8; }
+      .h2 { font-size: 15px; font-weight: 700; fill: #0f172a; }
+      .h3 { font-size: 12px; font-weight: 600; fill: #334155; }
+      .body { font-size: 11px; fill: #475569; }
+      .tiny { font-size: 10px; fill: #94a3b8; }
+      .label { font-size: 11px; fill: #64748b; }
+      .placeholder { font-size: 10.5px; fill: #94a3b8; }
+      .mode { font-size: 12.5px; font-weight: 600; fill: #1e293b; }
+      .mode-desc { font-size: 10px; fill: #64748b; }
+      .badge { font-size: 9px; font-weight: 600; fill: #1d4ed8; }
+      .btn { font-size: 12px; font-weight: 600; fill: #ffffff; }
+      .call { font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .link { font-size: 10.5px; fill: #2563eb; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="980" fill="#eef1f5"/>
+
+  <text class="h1" x="30" y="36">BizSim 界面流程（v4 草图）：入口在右栏，结果也在右栏</text>
+
+  <text class="cap" x="30" y="66">① 入口：右栏「新建推演」——档位是唯一必选，默认「标准」</text>
+  <text class="cap" x="820" y="66">② 结束：同一个右栏「BizSim」——简报只读，回答在对话里</text>
+
+  <!-- ================= FRAME 1 ================= -->
+  <rect x="30" y="80" width="750" height="850" rx="12" fill="#ffffff" stroke="#dbe3ee" filter="url(#shadow)"/>
+  <rect x="30" y="80" width="750" height="30" rx="12" fill="#f4f6f9"/>
+  <rect x="30" y="98" width="750" height="12" fill="#f4f6f9"/>
+  <circle cx="50" cy="95" r="4" fill="#fca5a5"/>
+  <circle cx="64" cy="95" r="4" fill="#fcd34d"/>
+  <circle cx="78" cy="95" r="4" fill="#86efac"/>
+  <text class="chrome" x="400" y="99" text-anchor="middle">DSH · bizsim</text>
+
+  <!-- left rail -->
+  <rect x="30" y="110" width="40" height="820" fill="#f4f6f9"/>
+  <rect x="42" y="130" width="16" height="16" rx="5" fill="#cbd5e1"/>
+  <rect x="42" y="160" width="16" height="16" rx="5" fill="#e2e8f0"/>
+  <rect x="42" y="190" width="16" height="16" rx="5" fill="#e2e8f0"/>
+
+  <!-- conversation -->
+  <rect x="70" y="110" width="370" height="820" fill="#ffffff"/>
+  <line x1="440" y1="110" x2="440" y2="930" stroke="#eef2f7"/>
+
+  <text class="tiny" x="90" y="140">今天</text>
+  <rect x="90" y="156" width="330" height="210" rx="12" fill="#fbfcfe" stroke="#e8edf3"/>
+  <text class="h3" x="110" y="188">还没有打开案件</text>
+  <text class="body" x="110" y="212">右边「新建推演」开始一个新问题；</text>
+  <text class="body" x="110" y="232">或从「案件」打开一个已有的。</text>
+  <rect x="110" y="258" width="112" height="34" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+  <text class="body" x="166" y="279" text-anchor="middle">新建推演</text>
+  <text class="tiny" x="110" y="320">一个推演 = 一个决策问题 + 一份 BP</text>
+
+  <rect x="90" y="840" width="330" height="64" rx="12" fill="#fbfcfe" stroke="#e2e8f0"/>
+  <text class="placeholder" x="108" y="868">先新建一个推演，或打开案件…</text>
+  <rect x="382" y="866" width="24" height="24" rx="7" fill="#e2e8f0"/>
+
+  <!-- sidebar tab strip -->
+  <text class="tab" x="458" y="140">BizSim</text>
+  <text class="tab" x="512" y="140">案件</text>
+  <text class="tab" x="560" y="140">过程</text>
+  <rect x="606" y="124" width="160" height="22" rx="11" fill="#eff6ff"/>
+  <text class="tab-active" x="686" y="139" text-anchor="middle">新建推演</text>
+  <line x1="440" y1="156" x2="780" y2="156" stroke="#eef2f7"/>
+
+  <!-- sidebar body: new case -->
+  <text class="h2" x="458" y="188">新建推演</text>
+  <text class="tiny" x="458" y="206">一个决策 + 一份 BP；档位默认「标准」</text>
+
+  <text class="label" x="458" y="236">你要决定什么？</text>
+  <rect x="458" y="246" width="304" height="36" rx="7" fill="#fbfcfe" stroke="#e2e8f0"/>
+  <text class="placeholder" x="470" y="269">例：是否批准华东机房先租后建方案？</text>
+
+  <text class="label" x="458" y="304">BP / 方案</text>
+  <rect x="458" y="314" width="304" height="54" rx="7" fill="#fbfcfe" stroke="#e2e8f0"/>
+  <text class="placeholder" x="470" y="337">粘贴或上传；这是被评审的材料</text>
+
+  <text class="label" x="458" y="394">这次要多快？</text>
+
+  <rect x="458" y="404" width="304" height="46" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+  <circle cx="476" cy="427" r="7" fill="#ffffff" stroke="#cbd5e1"/>
+  <text class="mode" x="494" y="425">快评</text>
+  <text class="mode-desc" x="494" y="440">半天～1 天 · 1–2 个视角，直接判断</text>
+
+  <rect x="458" y="456" width="304" height="52" rx="8" fill="#f8fbff" stroke="#93c5fd"/>
+  <circle cx="476" cy="482" r="7" fill="#2563eb"/>
+  <circle cx="476" cy="482" r="2.6" fill="#ffffff"/>
+  <text class="mode" x="494" y="479">标准</text>
+  <rect x="530" y="467" width="34" height="17" rx="8" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text class="badge" x="547" y="479" text-anchor="middle">推荐</text>
+  <text class="mode-desc" x="494" y="495">2–3 天 · 评审团 + 红队，给反方</text>
+
+  <rect x="458" y="514" width="304" height="46" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+  <circle cx="476" cy="537" r="7" fill="#ffffff" stroke="#cbd5e1"/>
+  <text class="mode" x="494" y="535">尽调</text>
+  <text class="mode-desc" x="494" y="550">一周+ · 候选方案 + 独立验证</text>
+
+  <text class="label" x="458" y="590">语言</text>
+  <rect x="458" y="600" width="96" height="30" rx="7" fill="#ffffff" stroke="#e2e8f0"/>
+  <text class="body" x="474" y="619">中文</text>
+
+  <rect x="458" y="650" width="304" height="40" rx="8" fill="#2563eb"/>
+  <text class="btn" x="610" y="675" text-anchor="middle">开始推演</text>
+  <text class="tiny" x="458" y="710">档位创建后不能改；不确定就选标准。</text>
+  <text class="tiny" x="458" y="728">证据默认不联网；交付默认内部简报。</text>
+  <text class="tiny" x="458" y="746">都不是？直接说一句，我按最接近的档位跑。</text>
+
+  <!-- ================= FRAME 2 ================= -->
+  <rect x="820" y="80" width="750" height="850" rx="12" fill="#ffffff" stroke="#dbe3ee" filter="url(#shadow)"/>
+  <rect x="820" y="80" width="750" height="30" rx="12" fill="#f4f6f9"/>
+  <rect x="820" y="98" width="750" height="12" fill="#f4f6f9"/>
+  <circle cx="840" cy="95" r="4" fill="#fca5a5"/>
+  <circle cx="854" cy="95" r="4" fill="#fcd34d"/>
+  <circle cx="868" cy="95" r="4" fill="#86efac"/>
+  <text class="chrome" x="1190" y="99" text-anchor="middle">DSH · bizsim</text>
+
+  <rect x="820" y="110" width="40" height="820" fill="#f4f6f9"/>
+  <rect x="832" y="130" width="16" height="16" rx="5" fill="#cbd5e1"/>
+  <rect x="832" y="160" width="16" height="16" rx="5" fill="#e2e8f0"/>
+  <rect x="832" y="190" width="16" height="16" rx="5" fill="#e2e8f0"/>
+
+  <rect x="860" y="110" width="370" height="820" fill="#ffffff"/>
+  <line x1="1230" y1="110" x2="1230" y2="930" stroke="#eef2f7"/>
+
+  <!-- conversation: phase brief -->
+  <text class="tiny" x="880" y="140">推演完成 · 第 6/6 步</text>
+  <rect x="880" y="156" width="330" height="188" rx="12" fill="#fbfcfe" stroke="#e8edf3"/>
+  <text class="h3" x="898" y="184">结论先行</text>
+  <text class="body" x="898" y="208">条件推进：先租上海，苏州自建按两条</text>
+  <text class="body" x="898" y="226">触发条件推进；上海自建暂排除。</text>
+  <text class="body" x="898" y="252">依据：B-12 电力容量、B-21 租金区间、</text>
+  <text class="body" x="898" y="270">红队“0 份书面报价” kill criterion。</text>
+  <text class="body" x="898" y="296">待定：园区书面口径、报装额度。</text>
+  <text class="body" x="898" y="322">可靠性：证据 7/9；独立验证已跑。</text>
+
+  <rect x="880" y="360" width="330" height="40" rx="10" fill="#eef6ff" stroke="#bfdbfe"/>
+  <text class="body" x="898" y="385">简报已更新到右侧；回答后我记录 H2。</text>
+
+  <rect x="880" y="840" width="330" height="64" rx="12" fill="#fbfcfe" stroke="#e2e8f0"/>
+  <text class="placeholder" x="898" y="868">回答 H2，或在下面说一句…</text>
+  <rect x="1172" y="866" width="24" height="24" rx="7" fill="#e2e8f0"/>
+
+  <!-- sidebar tabs -->
+  <rect x="1240" y="124" width="54" height="22" rx="11" fill="#eff6ff"/>
+  <text class="tab-active" x="1267" y="139" text-anchor="middle">BizSim</text>
+  <text class="tab" x="1310" y="140">案件</text>
+  <text class="tab" x="1358" y="140">过程</text>
+  <text class="tab" x="1406" y="140">新建推演</text>
+  <line x1="1230" y1="156" x2="1570" y2="156" stroke="#eef2f7"/>
+
+  <!-- brief body -->
+  <text class="h2" x="1248" y="188">决策简报</text>
+  <text class="tiny" x="1560" y="188" text-anchor="end">只读 · 截至 19:40</text>
+
+  <text class="label" x="1248" y="218">我的判断</text>
+  <text class="call" x="1248" y="248">条件推进</text>
+  <rect x="1354" y="228" width="58" height="20" rx="10" fill="#fef3c7"/>
+  <text class="badge" x="1383" y="242" text-anchor="middle" fill="#92400e">置信度 中</text>
+
+  <line x1="1248" y1="266" x2="1560" y2="266" stroke="#eef2f7"/>
+
+  <text class="label" x="1248" y="292">关键点</text>
+  <circle cx="1254" cy="310" r="4" fill="#059669"/>
+  <text class="body" x="1266" y="314">五条硬约束 5/5 有判定</text>
+  <circle cx="1254" cy="336" r="4" fill="#d97706"/>
+  <text class="body" x="1266" y="340">6 个候选点，0 份书面租金报价</text>
+  <circle cx="1254" cy="362" r="4" fill="#dc2626"/>
+  <text class="body" x="1266" y="366">上海自建按保守假设暂排除</text>
+
+  <line x1="1248" y1="382" x2="1560" y2="382" stroke="#eef2f7"/>
+
+  <text class="label" x="1248" y="408">你的决定</text>
+  <text class="body" x="1248" y="430">按条件推进？在对话里回答。</text>
+
+  <text class="label" x="1248" y="462">缺口 · 2</text>
+  <text class="body" x="1248" y="484">园区书面口径（负责人：运营）</text>
+  <text class="body" x="1248" y="504">电力报装额度（负责人：你）</text>
+
+  <line x1="1248" y1="524" x2="1560" y2="524" stroke="#eef2f7"/>
+  <text class="link" x="1248" y="550">打开 FINAL →</text>
+  <text class="tiny" x="1248" y="572">简报只读；回答在对话里，不在右栏。</text>
+
+  <!-- bottom note -->
+  <text class="cap" x="30" y="958">中间只有一次 H0 确认：对，开始 / 停 + 自由输入。档位创建后不能改；换档位 = 新建案件。</text>
+</svg>

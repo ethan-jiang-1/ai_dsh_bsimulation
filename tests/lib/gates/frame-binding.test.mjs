@@ -110,3 +110,50 @@ test('checkFrame keeps the explicit H0 confirm boundary for a legacy run', () =>
   assert.equal(confirmed.ok, true, confirmed.errors.join('; '));
   assert.equal(confirmed.legacy, true);
 });
+
+test('a v11 frame without a posture table fails', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  confirmFrame(runDir);
+  const file = path.join(runDir, 'frame/GOAL.md');
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\n## Run posture[\s\S]*$/, '\n'), 'utf8');
+  const result = runGate(runDir, 'frame');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /missing ## Run posture table/);
+});
+
+test('an unknown posture value fails', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  confirmFrame(runDir);
+  const file = path.join(runDir, 'frame/GOAL.md');
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('| family | underwriting |', '| family | platform |'), 'utf8');
+  const result = runGate(runDir, 'frame');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /family value "platform"/);
+});
+
+test('a derived posture row needs a real note', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  confirmFrame(runDir);
+  const file = path.join(runDir, 'frame/GOAL.md');
+  fs.writeFileSync(
+    file,
+    fs.readFileSync(file, 'utf8').replace('| family | underwriting | derived | unit economics decide this plan |', '| family | underwriting | derived |  |'),
+    'utf8',
+  );
+  const result = runGate(runDir, 'frame');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /family is derived and needs a real note/);
+});
+
+test('a v10 frame without posture keeps the old rule', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  confirmFrame(runDir);
+  const stateFile = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  state.run_schema_version = 10;
+  fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  const file = path.join(runDir, 'frame/GOAL.md');
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\n## Run posture[\s\S]*$/, '\n'), 'utf8');
+  const result = runGate(runDir, 'frame');
+  assert.equal(result.ok, true, result.errors.join('; '));
+});

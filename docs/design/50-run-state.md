@@ -106,11 +106,18 @@ not satisfy the final gate.
 ## The case compass
 
 `CURRENT.md` is the derived compass and cover. It carries the question from
-`RUN.md` `## Decision question`, the phase, the delivery language, a
-plain-language status label, the next action, one entry skill or `none`, the next gate, and the FINAL path.
+`RUN.md` `## Decision question`, the phase, the delivery language, the run
+posture (`family=…, evidence=…, output=…`, or `none`), a plain-language status
+label, the next action, one entry skill or `none`, the next gate, and the FINAL
+path.
 `bsim` writes it on init/status/advance/decide/publish; a rewrite from the same
 state and files is byte-identical. Machine-only fields (`revision`,
 `basis_digest`, `session_id`, `updated_at`) stay in `state.json`.
+
+A v11 run declares `## Run posture` in `frame/GOAL.md`: `family`, `evidence` and
+`output`, each with a `source` (`declared|derived|default`); a `derived` row
+needs a note. The frame gate checks the shape, not the judgment. v10 and earlier
+runs skip the rule; no backfill.
 
 The entry skill is resolved from phase, status, the latest `review_route`,
 `active_candidate`, and `candidate_disposition`: `simulated` selects `simulate`
@@ -126,7 +133,7 @@ the table.
   "run_id": "string",
   "run_type": "quick_review | stress_test | decision_review",
   "language": "zh | en (absent = zh)",
-  "run_schema_version": "9 | 10",
+  "run_schema_version": "9 | 10 | 11",
   "basis_digest_version": "1 | 2 (absent = 1)",
   "created_with": "dsh-bizsim-pack@0.1.0",
   "agent_pack": { "name": "dsh-bizsim-pack", "version": "0.1.0", "digest": "64-hex", "behaviorDigest": "64-hex", "assetsDigest": "64-hex" },

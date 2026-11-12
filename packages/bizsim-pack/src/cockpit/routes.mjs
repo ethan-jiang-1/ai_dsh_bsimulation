@@ -7,8 +7,9 @@ import { enterSession, resolveRunForSession, resolveStartupWorkspace } from '../
 import { readState } from '../lib/state.mjs';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
 import { readSetup, resolveHome } from '../lib/setup-record.mjs';
-import { canonicalPath } from '../lib/paths.mjs';
-import { qualifiesAsRunSet, qualifiesAsWorkspace } from '../lib/workspace.mjs';
+import { canonicalPath, packRoot } from '../lib/paths.mjs';
+import { assertWorkspace, qualifiesAsRunSet, qualifiesAsWorkspace } from '../lib/workspace.mjs';
+import { readRunSettings, writeRunSettings } from '../lib/run-settings.mjs';
 
 /** Raw-body ceiling for the bounded cases request. */
 const MAX_CASE_BODY_BYTES = 256 * 1024;
@@ -220,12 +221,54 @@ function workspaceRoute(req, res) {
   send(res, 200, { ...resolved, exists });
 }
 
+function workspaceOfRequest(url, payload) {
+  const raw = payload?.workspace ?? url.searchParams.get('workspace');
+  if (typeof raw !== 'string' || raw.trim() === '') throw new Error('workspace is required');
+  const home = (process.env.BSIM_HOME || process.env.DSH_HOME || '').trim();
+  return assertWorkspace(path.resolve(raw), {
+    packRoot: packRoot(),
+    home: home === '' ? undefined : path.resolve(home),
+  });
+}
+
+/** Workspace-level run settings: one bounded read/write route, no run file. */
+async function runSettingsRoute(req, res) {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  if (req.method === undefined || req.method === 'GET') {
+    try {
+      const workspace = workspaceOfRequest(url, null);
+      send(res, 200, { settings: readRunSettings(workspace) });
+    } catch (error) {
+      send(res, 400, { error: error.message });
+    }
+    return;
+  }
+  if (req.method !== 'POST') {
+    send(res, 405, { error: 'GET or POST required' });
+    return;
+  }
+  let payload;
+  try {
+    payload = await readJsonBody(req, 64 * 1024);
+  } catch (error) {
+    send(res, 400, { error: error.message });
+    return;
+  }
+  try {
+    const workspace = workspaceOfRequest(url, payload);
+    send(res, 200, { settings: writeRunSettings(workspace, payload.settings ?? {}) });
+  } catch (error) {
+    send(res, 400, { error: error.message });
+  }
+}
+
 export function registerCockpitRoutes(ctx) {
   const disposers = [
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/projection', handler: bindRoute(ctx, projectionRoute) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/final', handler: bindRoute(ctx, finalRoute) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases', handler: casesRoute }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases/new', handler: newCaseRoute }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/run-settings', handler: runSettingsRoute }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace', handler: workspaceRoute }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/session/enter', handler: sessionEnterRoute(ctx) }),
   ];

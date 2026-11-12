@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="900" viewBox="0 0 1240 900" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="18" flood-color="#0f172a" flood-opacity="0.07"/>
+    </filter>
+    <style>
+      .title { font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 14px; fill: #64748b; }
+      .tiny { font-size: 12px; fill: #94a3b8; }
+      .muted { font-size: 13px; fill: #64748b; }
+      .form-title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .field-label { font-size: 14px; font-weight: 600; fill: #334155; }
+      .placeholder { font-size: 13.5px; fill: #94a3b8; }
+      .mode-title { font-size: 16px; font-weight: 600; fill: #1e293b; }
+      .mode-desc { font-size: 12.5px; fill: #64748b; }
+      .badge-text { font-size: 11px; font-weight: 600; fill: #1d4ed8; }
+      .opt-text { font-size: 14px; font-weight: 600; fill: #1e293b; }
+      .ghost-text { font-size: 14px; fill: #64748b; }
+      .eyebrow { font-size: 12px; font-weight: 600; fill: #2563eb; letter-spacing: 0.06em; }
+      .card-title { font-size: 20px; font-weight: 700; fill: #0f172a; }
+      .note-title { font-size: 14px; font-weight: 600; fill: #334155; }
+      .note-line { font-size: 12.5px; fill: #64748b; }
+    </style>
+  </defs>
+
+  <rect width="1240" height="900" fill="#f6f7f9"/>
+
+  <text class="title" x="80" y="56">新建推演（v3）：灵活度放在这里，不放在 H0 卡里</text>
+  <text class="subtitle" x="80" y="84">三个档位是真正的选择；H0 只确认，不再问第二遍。</text>
+
+  <!-- ============ NEW SIMULATION FORM ============ -->
+  <rect x="80" y="112" width="700" height="680" rx="16" fill="#ffffff" stroke="#e8edf3" filter="url(#shadow)"/>
+
+  <text class="form-title" x="112" y="156">新建推演</text>
+  <text class="tiny" x="748" y="156" text-anchor="end">1 个必选 + 1 个可选</text>
+  <line x1="112" y1="176" x2="748" y2="176" stroke="#eef2f7"/>
+
+  <text class="field-label" x="112" y="202">1. 你要决定什么？</text>
+  <rect x="112" y="214" width="636" height="44" rx="9" fill="#fbfcfe" stroke="#e2e8f0"/>
+  <text class="placeholder" x="128" y="242">例：是否批准「先租上海、自建苏州」这套华东机房方案？</text>
+
+  <text class="field-label" x="112" y="290">2. BP / 方案</text>
+  <rect x="112" y="302" width="636" height="72" rx="9" fill="#fbfcfe" stroke="#e2e8f0"/>
+  <text class="placeholder" x="128" y="330">粘贴或上传；这是被评审的材料</text>
+
+  <text class="field-label" x="112" y="410">3. 这次要多快？</text>
+
+  <!-- mode A -->
+  <rect x="112" y="422" width="636" height="58" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+  <circle cx="140" cy="451" r="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text class="mode-title" x="168" y="449">快评</text>
+  <text class="mode-desc" x="168" y="469">半天～1 天 · 1–2 个视角，直接给判断</text>
+
+  <!-- mode B selected -->
+  <rect x="112" y="488" width="636" height="66" rx="10" fill="#f8fbff" stroke="#93c5fd"/>
+  <circle cx="140" cy="521" r="10" fill="#2563eb"/>
+  <circle cx="140" cy="521" r="4" fill="#ffffff"/>
+  <text class="mode-title" x="168" y="517">标准</text>
+  <rect x="216" y="501" width="44" height="21" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text class="badge-text" x="238" y="516" text-anchor="middle">推荐</text>
+  <text class="mode-desc" x="168" y="539">2～3 天 · 评审团 + 红队，给反方与 kill criteria</text>
+
+  <!-- mode C -->
+  <rect x="112" y="562" width="636" height="58" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+  <circle cx="140" cy="591" r="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text class="mode-title" x="168" y="589">尽调</text>
+  <text class="mode-desc" x="168" y="609">一周+ · 候选方案 + 独立验证，投委会级材料</text>
+
+  <text class="field-label" x="112" y="650">4. 更多（可选）</text>
+
+  <rect x="112" y="662" width="18" height="18" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+  <text class="opt-text" x="140" y="676">允许联网查公开资料（默认不联网）</text>
+
+  <rect x="112" y="692" width="18" height="18" rx="4" fill="#ffffff" stroke="#cbd5e1"/>
+  <text class="opt-text" x="140" y="706">这是给投委会 / 董事会的材料（默认内部判断）</text>
+
+  <rect x="112" y="736" width="176" height="46" rx="10" fill="#2563eb"/>
+  <text class="opt-text" x="200" y="765" text-anchor="middle" fill="#ffffff">开始推演</text>
+  <text class="muted" x="304" y="764">不确定就选标准。档位创建后不能改。</text>
+
+  <!-- ============ H0 CARD ============ -->
+  <rect x="820" y="112" width="380" height="400" rx="16" fill="#ffffff" stroke="#e8edf3" filter="url(#shadow)"/>
+  <text class="eyebrow" x="848" y="148">H0</text>
+  <text class="card-title" x="848" y="186">按「标准」和这个</text>
+  <text class="card-title" x="848" y="214">框定推，对吗？</text>
+
+  <rect x="848" y="238" width="324" height="52" rx="9" fill="#f8fbff" stroke="#93c5fd"/>
+  <circle cx="868" cy="264" r="11" fill="#dbeafe"/>
+  <text class="tiny" x="868" y="268" text-anchor="middle" fill="#1d4ed8">1</text>
+  <text class="opt-text" x="892" y="269">对，开始</text>
+  <rect x="952" y="254" width="42" height="20" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text class="badge-text" x="973" y="268" text-anchor="middle">推荐</text>
+
+  <rect x="848" y="298" width="324" height="46" rx="9" fill="#ffffff" stroke="#e2e8f0"/>
+  <circle cx="868" cy="321" r="11" fill="#f1f5f9"/>
+  <text class="tiny" x="868" y="325" text-anchor="middle">2</text>
+  <text class="opt-text" x="892" y="326">停</text>
+
+  <rect x="848" y="356" width="324" height="44" rx="9" fill="#fbfcfe" stroke="#dfe7f1"/>
+  <text class="placeholder" x="864" y="383">输入你的答案 —— 不同意就在这说</text>
+
+  <text class="note-line" x="848" y="428">档位创建后不能改；要换档位，新建一个案件。</text>
+  <text class="note-line" x="848" y="450">不同意框定或档位，就在输入行说一句。</text>
+
+  <!-- ============ EXPLAINER ============ -->
+  <text class="note-title" x="820" y="556">三个档位实际换掉什么</text>
+
+  <text class="note-line" x="820" y="584">快评：不请评审团、不做独立验证；1 天内有判断。</text>
+  <text class="note-line" x="820" y="606">标准：加评审团与红队；有反方、有 kill criteria。</text>
+  <text class="note-line" x="820" y="628">尽调：加候选方案与 PEV-C；有独立验证与复查。</text>
+
+  <text class="note-title" x="820" y="676">为什么不能建完再改？</text>
+  <text class="note-line" x="820" y="702">档位写进 RUN_RECORD，是案件的身份证。</text>
+  <text class="note-line" x="820" y="724">改它等于换一个案件，不是改一个设置。</text>
+  <text class="note-line" x="820" y="746">所以创建时给默认，不确定就选标准。</text>
+
+  <text class="tiny" x="80" y="846">界面草图 v3：灵活度 = 新建表单的三个档位 + 两个可选开关；H0 只确认 + 自由输入。</text>
+  <text class="tiny" x="80" y="868">下一版可把「证据 / 给谁看」也做成档位内的套餐，而不是独立开关。</text>
+</svg>

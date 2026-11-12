@@ -148,6 +148,54 @@
         });
       }, 'bizsim-new: tab title');
       ctx.effect(function () {
+        return ctx.sidebarRightTabs.register({
+          id: SETTINGS_ID,
+          kind: SETTINGS_KIND,
+          title: function () { return t('settings.title'); },
+          guide: [{
+            id: SETTINGS_ID,
+            order: 40,
+            title: function () { return t('settings.title'); },
+            description: function () { return t('settings.subtitle'); },
+          }],
+        });
+      }, 'bizsim-settings: tab type');
+      ctx.effect(function () {
+        return ctx.slots.inject('sidebar.right.pane.tab', function () {
+          return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: SETTINGS_ID }, function (props) {
+            return React.createElement(SettingsTab, Object.assign({}, props, {
+              t: t,
+              locale: localeId,
+            }));
+          });
+        });
+      }, 'bizsim-settings: tab body');
+      ctx.effect(function () {
+        return ctx.slots.inject('sidebar.right.pane.tab.title', function () {
+          return ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: SETTINGS_ID }, function () {
+            return chipNode(t('settings.title'));
+          });
+        });
+      }, 'bizsim-settings: tab title');
+      ctx.effect(function () {
+        return ctx.slots.inject('conversation.input.left', function () {
+          return ctx.slots.register({
+            name: 'conversation.input.left',
+            id: 'bizsim-settings-entry',
+            order: 20,
+            label: function () { return t('settings.entry'); },
+            locale: NS,
+          }, function () {
+            return React.createElement(SettingsEntry, {
+              t: t,
+              label: t('settings.entry'),
+              title: t('settings.title'),
+              open: function () { ctx.sidebarRight.openTab(SETTINGS_KIND); },
+            });
+          });
+        });
+      }, 'bizsim-settings: composer entry');
+      ctx.effect(function () {
         return ctx.slots.inject('conversation.view', function () {
           return ctx.slots.register({
             name: 'conversation.view',
@@ -182,7 +230,7 @@
     exports.briefDocument = briefDocument;
     exports.decisionDocument = decisionDocument;
     exports.processDocument = processDocument;
-    exports.inject = ['slots', 'sessions', 'sidebarRightTabs', 'locale', 'workspaces'];
+    exports.inject = ['slots', 'sessions', 'sidebarRightTabs', 'sidebarRight', 'locale', 'workspaces'];
     return module.exports;
   },
 });

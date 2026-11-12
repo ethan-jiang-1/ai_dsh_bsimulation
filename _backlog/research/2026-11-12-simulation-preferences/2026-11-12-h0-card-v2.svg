@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="920" viewBox="0 0 1240 920" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="18" flood-color="#0f172a" flood-opacity="0.07"/>
+    </filter>
+    <style>
+      .title { font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 14px; fill: #64748b; }
+      .tiny { font-size: 12px; fill: #94a3b8; }
+      .muted { font-size: 13px; fill: #64748b; }
+      .msg-label { font-size: 12px; font-weight: 600; fill: #64748b; }
+      .msg-line { font-size: 14.5px; fill: #334155; }
+      .msg-key { font-size: 14.5px; font-weight: 600; fill: #1e293b; }
+      .eyebrow { font-size: 12px; font-weight: 600; fill: #2563eb; letter-spacing: 0.06em; }
+      .card-title { font-size: 24px; font-weight: 700; fill: #0f172a; }
+      .option-label { font-size: 16px; font-weight: 600; fill: #1e293b; }
+      .option-desc { font-size: 13px; fill: #64748b; }
+      .num { font-size: 12px; font-weight: 600; fill: #64748b; }
+      .badge-text { font-size: 11px; font-weight: 600; fill: #1d4ed8; }
+      .field-hint { font-size: 14px; fill: #94a3b8; }
+      .footnote { font-size: 12px; fill: #94a3b8; }
+    </style>
+  </defs>
+
+  <rect width="1240" height="920" fill="#f6f7f9"/>
+
+  <text class="title" x="80" y="56">H0 · 立项确认（v2）：消息说清楚，卡片只问一句</text>
+  <text class="subtitle" x="80" y="84">框定放在上面的消息里；卡片只有两个选项 + 一个自由输入行。</text>
+
+  <!-- ============ LEAD MESSAGE ============ -->
+  <rect x="80" y="112" width="1080" height="286" rx="16" fill="#ffffff" stroke="#e8edf3" filter="url(#shadow)"/>
+  <text class="msg-label" x="112" y="146">BizSim Lead</text>
+
+  <text class="msg-line" x="112" y="180">我打算按这个框定推：</text>
+
+  <text class="msg-key" x="112" y="214">问题</text>
+  <text class="msg-line" x="200" y="214">是否批准「先租上海、自建苏州、上海自建暂排除」这套华东 30 kW 自用机房落地方案？</text>
+
+  <text class="msg-key" x="112" y="246">范围</text>
+  <text class="msg-line" x="200" y="246">30 kW 自用；先租后建；本轮 0 成本诊断，不询价、不接触园区</text>
+
+  <text class="msg-key" x="112" y="278">成功标准</text>
+  <text class="msg-line" x="200" y="278">五条硬约束各有判定；「苏州首」至少两个可量化的翻面触发</text>
+
+  <text class="msg-key" x="112" y="310">怎么推</text>
+  <text class="msg-line" x="200" y="310">先核硬约束，再比全成本；不联网；出内部决策简报</text>
+
+  <text class="msg-key" x="112" y="342">决策人</text>
+  <text class="msg-line" x="200" y="342">你。Lead 只推演，不代替你拍板。</text>
+
+  <!-- ============ ASK CARD ============ -->
+  <rect x="80" y="430" width="1080" height="400" rx="16" fill="#ffffff" stroke="#e8edf3" filter="url(#shadow)"/>
+  <text class="eyebrow" x="112" y="466">H0</text>
+  <text class="card-title" x="112" y="506">按这个框定推，对吗？</text>
+
+  <!-- option 1 -->
+  <rect x="112" y="532" width="1016" height="58" rx="10" fill="#f8fbff" stroke="#93c5fd"/>
+  <circle cx="142" cy="561" r="13" fill="#dbeafe"/>
+  <text class="num" x="142" y="566" text-anchor="middle">1</text>
+  <text class="option-label" x="172" y="567">对，开始</text>
+  <rect x="246" y="550" width="44" height="21" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text class="badge-text" x="268" y="565" text-anchor="middle">推荐</text>
+  <text class="option-desc" x="306" y="567">按上面的框定进入推演</text>
+
+  <!-- option 2 -->
+  <rect x="112" y="602" width="1016" height="56" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+  <circle cx="142" cy="630" r="13" fill="#f1f5f9"/>
+  <text class="num" x="142" y="635" text-anchor="middle">2</text>
+  <text class="option-label" x="172" y="636">停</text>
+  <text class="option-desc" x="206" y="636">不立项，保留材料</text>
+
+  <!-- custom row -->
+  <rect x="112" y="674" width="1016" height="52" rx="10" fill="#fbfcfe" stroke="#dfe7f1"/>
+  <text class="field-hint" x="132" y="706">输入你的答案 —— 不同意就在这说，比如：这次允许联网 / 这是给投委会的</text>
+
+  <text class="muted" x="112" y="760">两个选项 + 一个自由输入；没有下拉、没有二级面板。</text>
+  <text class="footnote" x="112" y="806">自由输入行是 ask_user_question 自带的，返回 custom；单选时自定义会清空选项。</text>
+
+  <!-- bottom annotation -->
+  <text class="footnote" x="80" y="872">卡片标题只放一句话：DSH 卡片的 body 只有选项和自由输入，没有详情区 —— 所以框定必须在卡片上面的消息里。</text>
+  <text class="footnote" x="80" y="894">这决定了数据准备：案例要存的是「框定 + posture」；harness 不用为这张卡新增任何东西。</text>
+</svg>

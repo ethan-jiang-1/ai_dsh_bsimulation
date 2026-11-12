@@ -7,7 +7,8 @@ window.__ModuleLoader__.load({
     Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
 
     // Section map: dictionaries -> UI primitives/shell -> host bridge ->
-    // pure helpers -> surface renderers -> slot registration. Read one group
+    // pure helpers -> surface renderers -> run settings surface -> slot registration.
+    // Read one group
     // at a time; the exported helpers are at the end of the factory.
     var React = require('react');
     var ID = 'dsh-bizsim-pack';
@@ -19,6 +20,8 @@ window.__ModuleLoader__.load({
     var VIEW_ID = 'bizsim-decision';
     var NEW_ID = 'bizsim-new';
     var NEW_KIND = 'bizsim-new';
+    var SETTINGS_ID = 'bizsim-settings';
+    var SETTINGS_KIND = 'bizsim-settings';
     var NS = 'bizsim';
     var POLL_MS = 2000;
     var MAX_CASE_PATHS = 50;

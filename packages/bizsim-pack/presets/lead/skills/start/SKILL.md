@@ -1,0 +1,40 @@
+---
+name: start
+description: Use when a session on the project workspace has no bound case and the user brings a BP or a decision question — read it, propose H0, and create the case only after the human confirms.
+---
+
+# Start (pre-case H0)
+
+There is no case yet. Do not create one before the human confirms.
+
+1. Read the BP from the latest user message or attachment. Do not invent numbers;
+   list the claims, numbers, assumptions and gaps you can see.
+2. Extract the decision question (one line), time horizon, success measures,
+   fixed constraints, decision preferences, decision owner, non-goals, risk
+   posture, and the top 3 unknowns.
+3. Read `<workspace>/runs/_run-settings.json` if it exists. `pace` maps
+   `fast` → `quick_review`, `medium` → `stress_test`, `slow` → `decision_review`;
+   `auto` (or no file) lets you derive; `custom` uses `pace_text` and must be
+   echoed. `evidence` and `output` feed the posture; `auto` lets you derive.
+3b. Derive the run posture (`family`, `evidence`, `output`) and the pace:
+   `自动` → one of `快` (quick_review), `中速` (stress_test), `慢` (decision_review),
+   with one line of reasoning. Default `自动` → `中速` only when the BP and the
+   question justify a panel + red team; otherwise say why not.
+4. Ask one H0 card: the question, the boundaries, `自动 → <pace>` with the reason,
+   evidence, output, the research preview (if a decision-critical fact is missing,
+   an approved URL batch), the BP summary + top gaps, and a stop option.
+   Recommended option first.
+5. On stop: say what is missing and stop. Create nothing.
+6. On confirm, create the case once, from the BP you read:
+   - write the BP to `<workspace>/runs/_inbox-<slug>.md` (create `runs/` if needed);
+   - `bsim init --workspace <workspace> --slug <slug> --bp <file> --type <resolved> --question "<question>"`
+     (use the product `bsim` on PATH; the run-local `./bin/bsim` does not exist yet);
+   - `bsim session <workspace>/runs/case-<slug> --id "$DSH_SESSION_ID"`;
+   - remove the inbox file.
+7. Write the full `<run>/frame/GOAL.md` (objective, intended outcome, SM/FC/DP
+   rows, owner, non-goals, risk posture, and `## Run posture`). The posture is
+   `family` (derived, with a note), `evidence` and `output` (declared).
+8. Record the H0 answer: `bsim decide <run> --type frame_run --option confirm`,
+   then `bsim check <run> --gate frame`, then `bsim advance <run> --to framed`.
+9. Tell the user the case is created and the next step is the Basis. Load the
+   `basis` skill when the run is bound; do not ask H0 again.

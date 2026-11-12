@@ -15,13 +15,15 @@ so a reader can load one capability block instead of scanning the whole table.
 | candidate-plan | Candidate plans declare a level and its minimum rows | `tests/lib/gates/candidate-plan.test.mjs` :: a thin plan, a placeholder owner, and a missing candidate section fail |
 | host-boundary | The host half binds a session to its run bundle | `tests/lib/host/host-workspace.test.mjs` :: enterSession binds a contained run and reports every refusal |
 | cockpit | The cockpit reads one host projection | `tests/lib/cockpit/cockpit.test.mjs` :: the projection returns the v2 run, readiness, brief, ask, and FINAL |
-| cockpit | The client tab is read-only and session-local | `tests/contracts/cockpit-client.test.mjs` :: the client registers four sidebar tabs and their chips |
+| cockpit | The client tab is read-only and session-local | `tests/contracts/cockpit-client.test.mjs` :: the client registers five sidebar tabs and their chips |
 | cockpit | The cockpit tab is discoverable and names the next HITL | `tests/contracts/cockpit-client.test.mjs` :: the cockpit tab is discoverable and carries the next HITL ask |
 | cockpit | The client registers one Decision view | `tests/contracts/cockpit-client.test.mjs` :: the client registers one Decision view and its session-local injection |
 | cockpit | The client identifies the pack in the sidebar | `tests/contracts/cockpit-client.test.mjs` :: the client identifies the pack in the sidebar without owning the document title |
 | cockpit | Every cockpit string is bilingual and key-complete | `tests/contracts/cockpit-client.test.mjs` :: every static dictionary key resolves and no CJK literal lives outside the zh dictionary |
 | cockpit | The cockpit has a cases home | `tests/lib/cockpit/cockpit-cases.test.mjs` :: the cases route returns project metadata and writes nothing |
 | cockpit | The client offers one new-simulation entry | `tests/contracts/cockpit-first-screen.test.mjs` :: the new-run form carries the project workspace and never the run path |
+| cockpit | The run settings page is a right-sidebar page | human: 2026-11-12 live zh/en screenshots `runtime/reports/ux/settings-live-zh.png` and `...-en.png` |
+| cockpit | Run settings persist as one workspace file | `tests/lib/cockpit/cockpit-cases.test.mjs` :: run settings default to auto and persist a custom pace |
 | cockpit | A newly created case opens its own empty state | `tests/lib/host/host-session-link.test.mjs` :: a session created on the project workspace links through the bsim writer |
 | cockpit | The cockpit projects a bounded process document | `tests/lib/cockpit/cockpit-process.test.mjs` :: the process document carries the eight phases and the finalize skips |
 | cockpit | The process tab is read-only and auditable | `tests/contracts/cockpit-client.test.mjs` :: the process tab is read-only and does not poll |
@@ -32,6 +34,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | cockpit | The new-simulation entry states the task before asking for input | `tests/contracts/cockpit-client.test.mjs` :: the new-case form states the task before asking for input |
 | cockpit | A blocked new-case submission names the missing input | `tests/contracts/cockpit-client.test.mjs` :: a blocked new-case submission names the missing input |
 | cockpit | A session without a case reads as empty, not as an error | `tests/lib/cockpit/cockpit-cases.test.mjs` :: a session opened on the run set is named, not read as empty |
+| cockpit | The client binds the run created by its session | `tests/contracts/cockpit-client.test.mjs` :: the bundle binds a run by the session id, not by option labels |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.test.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.test.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.test.mjs` :: FINAL outcome cannot contradict the disposition |
@@ -164,6 +167,10 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-protocol | A case records its delivery language | `tests/cli/case-creation.test.mjs` :: init records the delivery language, defaults to zh, and refuses an unknown one |
 | run-protocol | Each completed phase ends with a five-line executive brief | human: 2026-10-28 单 turn 证明 5 行格式；完整 H0–H2 走查移交 issue 后置人工验收 |
 | run-protocol | Each human checkpoint is one decision card | human: 完整 H0–H2 的三张卡走查尚未执行，移交 issue 后置人工验收 |
+| run-protocol | A v11 run declares a run posture | `tests/lib/gates/frame-binding.test.mjs` :: a v11 frame without a posture table fails |
+| run-protocol | Run posture values are closed enums | `tests/lib/gates/frame-binding.test.mjs` :: an unknown posture value fails |
+| run-protocol | The compass names the run posture | `tests/lib/state/navigation.test.mjs` :: the compass names a declared posture |
+| run-protocol | H0 creates the case from the BP it read | `tests/lib/cockpit/cockpit-cases.test.mjs` :: a run exposes the session that created it |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/gates/scenario.test.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/gates/scenario.test.mjs` :: derived metrics need a formula and a B-* input |
 | scenario-model | Derived metrics use a registered formula | `tests/lib/core/calc.test.mjs` :: the registered formulas compute their declared values |

@@ -5,10 +5,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { MAX_CASE_PATHS } from '../../../packages/bizsim-pack/src/cockpit/cases.mjs';
+import { MAX_CASE_PATHS, readCases } from '../../../packages/bizsim-pack/src/cockpit/cases.mjs';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { BP } from '../../helpers/paths.mjs';
+import { bsim } from '../../helpers/run.mjs';
 import { fileHashes } from '../../helpers/hash.mjs';
 
 function makeRun(name, question) {
@@ -45,7 +46,7 @@ function runRow(result, runDir) {
 function caseHandler() {
   const routes = new Map();
   registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
-  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new', '/bizsim/workspace', '/bizsim/session/enter']);
+  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new', '/bizsim/run-settings', '/bizsim/workspace', '/bizsim/session/enter']);
   return routes.get('/bizsim/cases');
 }
 
@@ -90,7 +91,8 @@ test('the cases route returns project metadata and writes nothing', async () => 
   assert.equal(row.isWorkspace, true);
   assert.equal(row.runs.length, 1);
   const run = row.runs[0];
-  assert.deepEqual(Object.keys(run).sort(), ['isRun', 'path', 'pending', 'phase', 'question', 'ready', 'session', 'slug', 'updatedAt']);
+  assert.deepEqual(Object.keys(run).sort(), ['isRun', 'path', 'pending', 'phase', 'question', 'ready', 'session', 'sessionId', 'slug', 'updatedAt']);
+  assert.equal(run.sessionId, null);
   assert.equal(run.session, 'unlinked');
   assert.equal(run.pending, null);
   assert.equal(run.path, path.resolve(runDir));
@@ -249,4 +251,49 @@ test('the projection of a bound run is unchanged', async () => {
   assert.equal(sink.out.status, 200);
   const body = JSON.parse(sink.out.body);
   assert.equal(body.run.id, 'case-gamma');
+});
+
+test('a run exposes the session that created it', () => {
+  const runDir = makeRun('case-session', 'Should we start?');
+  const project = projectOf(runDir);
+  const bound = bsim(['session', runDir, '--id', 'session-x'], { DSH_HOME: '' });
+  assert.equal(bound.status, 0, bound.stderr);
+  const cases = readCases([project]);
+  const row = cases[0].runs.find((entry) => entry.path === path.resolve(runDir));
+  assert.equal(row.sessionId, 'session-x');
+  assert.equal(row.session, 'linked');
+});
+
+function settingsHandler() {
+  const routes = new Map();
+  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  return routes.get('/bizsim/run-settings');
+}
+
+async function callRoute(handler, { method = 'GET', url, body = null } = {}) {
+  const req = body === null
+    ? Object.assign(Readable.from([]), { method, url })
+    : Object.assign(Readable.from([JSON.stringify(body)]), { method, url });
+  const sink = responseSink();
+  await handler(req, sink.res);
+  return { status: sink.out.status, body: sink.out.body === '' ? null : JSON.parse(sink.out.body) };
+}
+
+test('run settings default to auto and persist a custom pace', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-settings-'));
+  const workspace = path.join(root, 'project');
+  fs.mkdirSync(workspace, { recursive: true });
+  const handler = settingsHandler();
+  const read = await callRoute(handler, { url: '/bizsim/run-settings?workspace=' + encodeURIComponent(workspace) });
+  assert.equal(read.status, 200, JSON.stringify(read.body));
+  assert.equal(read.body.settings.pace, 'auto');
+  const write = await callRoute(handler, {
+    method: 'POST',
+    url: '/bizsim/run-settings',
+    body: { workspace, settings: { pace: 'custom', pace_text: 'two days', output: 'board_memo' } },
+  });
+  assert.equal(write.status, 200, JSON.stringify(write.body));
+  assert.equal(write.body.settings.pace, 'custom');
+  assert.equal(write.body.settings.pace_text, 'two days');
+  assert.equal(fs.existsSync(path.join(workspace, 'runs', '_run-settings.json')), true);
 });

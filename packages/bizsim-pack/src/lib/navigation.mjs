@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { comparisonSet, latestDecision, retryExhausted } from './decisions.mjs';
 import { sectionBody } from './md.mjs';
+import { postureSummary } from './posture.mjs';
 
 const PANEL_RUN_TYPES = ['stress_test', 'decision_review'];
 
@@ -219,6 +220,7 @@ export function deriveCompass(runDir, state = null) {
     `- phase: ${current.phase}`,
     `- status: ${statusLabel(current.status)} (${current.status})`,
     `- run_type: ${current.run_type}`,
+    `- posture: ${postureSummary(runDir)}`,
     `- language: ${language}`,
     `- iteration: ${current.iteration}`,
     `- schema: ${current.run_schema_version ?? 'legacy'}`,

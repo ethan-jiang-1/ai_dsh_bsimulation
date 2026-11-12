@@ -7,7 +7,8 @@ window.__ModuleLoader__.load({
     Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
 
     // Section map: dictionaries -> UI primitives/shell -> host bridge ->
-    // pure helpers -> surface renderers -> slot registration. Read one group
+    // pure helpers -> surface renderers -> run settings surface -> slot registration.
+    // Read one group
     // at a time; the exported helpers are at the end of the factory.
     var React = require('react');
     var ID = 'dsh-bizsim-pack';
@@ -19,6 +20,8 @@ window.__ModuleLoader__.load({
     var VIEW_ID = 'bizsim-decision';
     var NEW_ID = 'bizsim-new';
     var NEW_KIND = 'bizsim-new';
+    var SETTINGS_ID = 'bizsim-settings';
+    var SETTINGS_KIND = 'bizsim-settings';
     var NS = 'bizsim';
     var POLL_MS = 2000;
     var MAX_CASE_PATHS = 50;
@@ -243,6 +246,39 @@ window.__ModuleLoader__.load({
       'cases.pending': '待你决定',
       'cases.blocked': '已阻塞',
       'cases.current': '当前',
+      'common.loading': '正在读取…',
+      'settings.title': '推演设置',
+      'settings.subtitle': '只影响新推演；BP 和问题在对话里',
+      'settings.pace': '档位',
+      'settings.pace.auto': '自动',
+      'settings.pace.fast': '快',
+      'settings.pace.medium': '中速',
+      'settings.pace.slow': '慢（尽调）',
+      'settings.pace.custom': '自定义',
+      'settings.pace.customHint': '自定义：写出你的要求',
+      'settings.pace.autoHint': '我根据 BP 判断',
+      'settings.pace.fastHint': '半天～1 天，直接判断',
+      'settings.pace.mediumHint': '2～3 天，评审团 + 红队',
+      'settings.pace.slowHint': '一周+，候选 + 独立验证',
+      'settings.evidence': '证据',
+      'settings.evidence.auto': '自动',
+      'settings.evidence.bp_only': '只看 BP',
+      'settings.evidence.public_research': '公开研究',
+      'settings.evidence.internal_data': '内部数据',
+      'settings.evidence.custom': '自定义',
+      'settings.output': '交付',
+      'settings.output.auto': '自动',
+      'settings.output.brief': '决策简报',
+      'settings.output.one_pager': '一页纸',
+      'settings.output.board_memo': '投委会材料',
+      'settings.output.custom': '自定义',
+      'settings.customPlaceholder': '写出你的要求',
+      'settings.saved': '已保存',
+      'settings.saving': '保存中…',
+      'settings.saveFailed': '保存失败',
+      'settings.noWorkspace': '没有工作区',
+      'settings.entry': '设置',
+      'settings.note': '只写工作区的设置文件；不碰案件文件。',
       'new.title': '新建推演',
       'new.guide': '新建推演',
       'new.guideDesc': '提出问题并提供 BP，创建一个新案件',
@@ -500,6 +536,39 @@ window.__ModuleLoader__.load({
       'cases.pending': 'Needs you',
       'cases.blocked': 'Blocked',
       'cases.current': 'Current',
+      'common.loading': 'Loading…',
+      'settings.title': 'Run settings',
+      'settings.subtitle': 'Applies to new runs only; BP and question live in the chat',
+      'settings.pace': 'Pace',
+      'settings.pace.auto': 'Auto',
+      'settings.pace.fast': 'Fast',
+      'settings.pace.medium': 'Standard',
+      'settings.pace.slow': 'Slow (diligence)',
+      'settings.pace.custom': 'Custom',
+      'settings.pace.customHint': 'Custom: write your requirement',
+      'settings.pace.autoHint': 'I decide from the BP',
+      'settings.pace.fastHint': 'Half a day; a direct call',
+      'settings.pace.mediumHint': '2–3 days; panel + red team',
+      'settings.pace.slowHint': 'A week+; candidates + independent validation',
+      'settings.evidence': 'Evidence',
+      'settings.evidence.auto': 'Auto',
+      'settings.evidence.bp_only': 'BP only',
+      'settings.evidence.public_research': 'Public research',
+      'settings.evidence.internal_data': 'Internal data',
+      'settings.evidence.custom': 'Custom',
+      'settings.output': 'Delivery',
+      'settings.output.auto': 'Auto',
+      'settings.output.brief': 'Decision brief',
+      'settings.output.one_pager': 'One-pager',
+      'settings.output.board_memo': 'Board memo',
+      'settings.output.custom': 'Custom',
+      'settings.customPlaceholder': 'Write your requirement',
+      'settings.saved': 'Saved',
+      'settings.saving': 'Saving…',
+      'settings.saveFailed': 'Save failed',
+      'settings.noWorkspace': 'No workspace',
+      'settings.entry': 'Settings',
+      'settings.note': 'Writes the workspace settings file only; no case file.',
       'new.title': 'New simulation',
       'new.guide': 'New simulation',
       'new.guideDesc': 'Ask a question and provide the BP to create a new case',
@@ -751,7 +820,13 @@ window.__ModuleLoader__.load({
           if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', visibility);
         };
       }, [cwd]);
-      return view;
+      return {
+        loading: view.loading,
+        data: view.data,
+        error: view.error,
+        failure: view.failure,
+        reload: function () { load(cwd); },
+      };
     }
 
     function normalizePath(value) {
@@ -1350,6 +1425,45 @@ window.__ModuleLoader__.load({
         : undefined;
       var key = cwdKey(props, cwd);
       var view = useProjection(key);
+      var bindRef = React.useRef(null);
+      React.useEffect(function () {
+        if (!props.sessionId || !cwd) return undefined;
+        if (!view.failure || view.failure.code !== 'no-run') return undefined;
+        var alive = true;
+        fetch('/bizsim/cases', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ paths: [cwd] }),
+          cache: 'no-store',
+        })
+          .then(function (response) { return response.ok ? response.json() : null; })
+          .then(function (data) {
+            if (!alive || !data) return undefined;
+            var rows = data.cases || [];
+            var match = null;
+            for (var i = 0; i < rows.length; i += 1) {
+              var runs = rows[i] && rows[i].runs ? rows[i].runs : [];
+              for (var j = 0; j < runs.length; j += 1) {
+                if (runs[j].isRun && runs[j].sessionId === props.sessionId) { match = runs[j]; break; }
+              }
+              if (match) break;
+            }
+            if (!match) return undefined;
+            var token = props.sessionId + '|' + match.path;
+            if (bindRef.current === token) return undefined;
+            bindRef.current = token;
+            return fetch('/bizsim/session/enter', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ sessionId: props.sessionId, run: match.path }),
+              cache: 'no-store',
+            }).then(function () {
+              if (typeof view.reload === 'function') view.reload();
+            }).catch(function () { bindRef.current = null; });
+          })
+          .catch(function () {});
+        return function () { alive = false; };
+      }, [props.sessionId, cwd, view.failure && view.failure.code]);
       var p = view.data;
       var level = null;
       var readiness = null;
@@ -1848,9 +1962,6 @@ window.__ModuleLoader__.load({
         })
         : undefined;
       var refreshState = React.useState(0);
-      var creatingState = React.useState(false);
-      var creating = creatingState[0];
-      var setCreating = creatingState[1];
       var refresh = refreshState[0];
       var setRefresh = refreshState[1];
       var loaded = useCases(props.workspaces, refresh);
@@ -1891,11 +2002,6 @@ window.__ModuleLoader__.load({
         actions: React.createElement('div', { style: { display: 'flex', gap: 6, flexShrink: 0 } },
           React.createElement('button', {
             type: 'button',
-            onClick: function () { setCreating(true); },
-            className: 'bsim-button',
-          }, tr(t, 'new.open')),
-          React.createElement('button', {
-            type: 'button',
             onClick: retry,
             className: 'bsim-button',
           }, tr(t, 'cases.refresh'))),
@@ -1903,18 +2009,6 @@ window.__ModuleLoader__.load({
       var panel = function (body) {
         return React.createElement(CockpitShell, { kind: 'cases', header: header, children: body });
       };
-      if (creating) {
-        return panel(React.createElement(NewCaseForm, {
-          t: t,
-          locale: props.locale,
-          workspace: currentCwd || picking.workspace,
-          pickProject: props.pickProject,
-          onCreate: function (input) {
-            var workspace = currentCwd || picking.workspace || input.workspace;
-            return props.onCreate(Object.assign({}, input, workspace ? { workspace: workspace } : {}));
-          },
-        }));
-      }
       if (!props.workspaces) {
         return panel(React.createElement(StateBox, { error: true }, tr(t, 'cases.noService')));
       }
@@ -2284,6 +2378,163 @@ window.__ModuleLoader__.load({
           React.createElement(FinalLink, { cwd: props.cwd, label: tr(t, 'brief.final') })));
     }
 
+    // --- Run settings surface: workspace defaults for pace, evidence, delivery ---
+    function SettingsGroup(props) {
+      var t = props.t;
+      var field = props.field;
+      var values = props.values;
+      var current = props.settings[field] || 'auto';
+      var text = props.settings[field + '_text'] || '';
+      var rows = values.map(function (value) {
+        var label = tr(t, 'settings.' + field + '.' + value);
+        var hint = field === 'pace' ? tr(t, 'settings.pace.' + value + 'Hint') : '';
+        return React.createElement('label', { className: 'bsim-choice', key: value },
+          React.createElement('input', {
+            type: 'radio',
+            name: field,
+            checked: current === value,
+            onChange: function () { props.change(field, value); },
+          }),
+          React.createElement('span', null, label),
+          hint ? React.createElement('span', { className: 'bsim-note' }, ' — ' + hint) : null);
+      });
+      var custom = current === 'custom'
+        ? React.createElement('input', {
+          type: 'text',
+          className: 'bsim-input',
+          value: text,
+          placeholder: tr(t, 'settings.customPlaceholder'),
+          onChange: function (event) { props.change(field + '_text', event.target.value, true); },
+          onBlur: function () { props.save(); },
+        })
+        : null;
+      return React.createElement('div', { className: 'bsim-field', key: field },
+        React.createElement('span', null, tr(t, 'settings.' + field)),
+        rows,
+        custom);
+    }
+
+    function SettingsTab(props) {
+      var t = props.t;
+      var currentCwd = props.useSessions
+        ? props.useSessions(function (state) {
+          var session = state && state.byId ? state.byId[props.sessionId] : undefined;
+          return session ? session.cwd : undefined;
+        })
+        : undefined;
+      var workspaceState = React.useState(currentCwd || '');
+      var workspace = workspaceState[0];
+      var setWorkspace = workspaceState[1];
+      var viewState = React.useState({ loading: true, error: null, settings: null, saving: false, saved: false, saveError: null });
+      var view = viewState[0];
+      var setView = viewState[1];
+
+      React.useEffect(function () {
+        if (workspace || typeof fetch !== 'function') return undefined;
+        var alive = true;
+        fetch('/bizsim/workspace', { cache: 'no-store' })
+          .then(function (response) { return response.ok ? response.json() : null; })
+          .then(function (data) {
+            if (alive && data && data.workspace && data.exists) setWorkspace(data.workspace);
+          })
+          .catch(function () { /* the page shows no workspace */ });
+        return function () { alive = false; };
+      }, [workspace]);
+
+      React.useEffect(function () {
+        if (!workspace || typeof fetch !== 'function') {
+          setView(function (current) { return Object.assign({}, current, { loading: false }); });
+          return undefined;
+        }
+        var alive = true;
+        setView(function (current) { return Object.assign({}, current, { loading: true, error: null }); });
+        fetch('/bizsim/run-settings?workspace=' + encodeURIComponent(workspace), { cache: 'no-store' })
+          .then(function (response) {
+            if (!response.ok) throw new Error('settings HTTP ' + response.status);
+            return response.json();
+          })
+          .then(function (data) {
+            if (!alive) return;
+            setView({ loading: false, error: null, settings: data.settings, saving: false, saved: false, saveError: null });
+          })
+          .catch(function (error) {
+            if (!alive) return;
+            setView(function (current) { return Object.assign({}, current, { loading: false, error: error.message }); });
+          });
+        return function () { alive = false; };
+      }, [workspace]);
+
+      var save = function (next) {
+        if (!workspace || typeof fetch !== 'function') return;
+        setView(function (current) { return Object.assign({}, current, { settings: next, saving: true, saved: false, saveError: null }); });
+        fetch('/bizsim/run-settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ workspace: workspace, settings: next }),
+          cache: 'no-store',
+        })
+          .then(function (response) {
+            if (!response.ok) throw new Error('settings HTTP ' + response.status);
+            return response.json();
+          })
+          .then(function (data) {
+            setView(function (current) { return Object.assign({}, current, { settings: data.settings, saving: false, saved: true }); });
+          })
+          .catch(function (error) {
+            setView(function (current) { return Object.assign({}, current, { saving: false, saveError: error.message }); });
+          });
+      };
+
+      var change = function (field, value, defer) {
+        var next = Object.assign({}, view.settings || {}, {});
+        next[field] = value;
+        setView(function (current) { return Object.assign({}, current, { settings: next, saved: false }); });
+        if (!defer) save(next);
+      };
+
+      var body = null;
+      if (!workspace) {
+        body = React.createElement('p', { className: 'bsim-note' }, tr(t, 'settings.noWorkspace'));
+      } else if (view.loading && !view.settings) {
+        body = React.createElement('p', { className: 'bsim-note' }, tr(t, 'common.loading'));
+      } else if (view.error) {
+        body = React.createElement('p', { className: 'bsim-state bsim-state--error' }, view.error);
+      } else {
+        body = React.createElement('div', { className: 'bsim-form' },
+          React.createElement(SettingsGroup, {
+            t: t, field: 'pace', values: ['auto', 'fast', 'medium', 'slow', 'custom'],
+            settings: view.settings, change: change, save: function () { save(view.settings); },
+          }),
+          React.createElement(SettingsGroup, {
+            t: t, field: 'evidence', values: ['auto', 'bp_only', 'public_research', 'internal_data', 'custom'],
+            settings: view.settings, change: change, save: function () { save(view.settings); },
+          }),
+          React.createElement(SettingsGroup, {
+            t: t, field: 'output', values: ['auto', 'brief', 'one_pager', 'board_memo', 'custom'],
+            settings: view.settings, change: change, save: function () { save(view.settings); },
+          }),
+          React.createElement('p', { className: 'bsim-note' },
+            view.saving ? tr(t, 'settings.saving') : view.saveError ? tr(t, 'settings.saveFailed') : view.saved ? tr(t, 'settings.saved') : ''),
+          React.createElement('p', { className: 'bsim-note' }, tr(t, 'settings.note')));
+      }
+
+      return React.createElement(CockpitShell, {
+        kind: 'cockpit',
+        header: React.createElement(SurfaceHeader, { t: t, title: tr(t, 'settings.title'), locale: props.locale }),
+        children: React.createElement('div', null,
+          React.createElement('p', { className: 'bsim-note' }, tr(t, 'settings.subtitle')),
+          body),
+      });
+    }
+
+    function SettingsEntry(props) {
+      return React.createElement('button', {
+        type: 'button',
+        className: 'bsim-button',
+        title: props.title,
+        onClick: props.open,
+      }, props.label);
+    }
     // --- Slot registration: four sidebar tabs (Cockpit, Cases, Process, one Decision view), brand ---
     function apply(ctx) {
       var t = ctx.locale.bind(NS);
@@ -2434,6 +2685,54 @@ window.__ModuleLoader__.load({
         });
       }, 'bizsim-new: tab title');
       ctx.effect(function () {
+        return ctx.sidebarRightTabs.register({
+          id: SETTINGS_ID,
+          kind: SETTINGS_KIND,
+          title: function () { return t('settings.title'); },
+          guide: [{
+            id: SETTINGS_ID,
+            order: 40,
+            title: function () { return t('settings.title'); },
+            description: function () { return t('settings.subtitle'); },
+          }],
+        });
+      }, 'bizsim-settings: tab type');
+      ctx.effect(function () {
+        return ctx.slots.inject('sidebar.right.pane.tab', function () {
+          return ctx.slots.register({ name: 'sidebar.right.pane.tab', key: SETTINGS_ID }, function (props) {
+            return React.createElement(SettingsTab, Object.assign({}, props, {
+              t: t,
+              locale: localeId,
+            }));
+          });
+        });
+      }, 'bizsim-settings: tab body');
+      ctx.effect(function () {
+        return ctx.slots.inject('sidebar.right.pane.tab.title', function () {
+          return ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: SETTINGS_ID }, function () {
+            return chipNode(t('settings.title'));
+          });
+        });
+      }, 'bizsim-settings: tab title');
+      ctx.effect(function () {
+        return ctx.slots.inject('conversation.input.left', function () {
+          return ctx.slots.register({
+            name: 'conversation.input.left',
+            id: 'bizsim-settings-entry',
+            order: 20,
+            label: function () { return t('settings.entry'); },
+            locale: NS,
+          }, function () {
+            return React.createElement(SettingsEntry, {
+              t: t,
+              label: t('settings.entry'),
+              title: t('settings.title'),
+              open: function () { ctx.sidebarRight.openTab(SETTINGS_KIND); },
+            });
+          });
+        });
+      }, 'bizsim-settings: composer entry');
+      ctx.effect(function () {
         return ctx.slots.inject('conversation.view', function () {
           return ctx.slots.register({
             name: 'conversation.view',
@@ -2468,7 +2767,7 @@ window.__ModuleLoader__.load({
     exports.briefDocument = briefDocument;
     exports.decisionDocument = decisionDocument;
     exports.processDocument = processDocument;
-    exports.inject = ['slots', 'sessions', 'sidebarRightTabs', 'locale', 'workspaces'];
+    exports.inject = ['slots', 'sessions', 'sidebarRightTabs', 'sidebarRight', 'locale', 'workspaces'];
     return module.exports;
   },
 });

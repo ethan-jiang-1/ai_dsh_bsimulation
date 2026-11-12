@@ -45,7 +45,7 @@ export function languageOf(state) {
 }
 
 /** Current run-contract version; bumped when a new required artifact/gate lands. */
-export const RUN_SCHEMA_VERSION = 10;
+export const RUN_SCHEMA_VERSION = 11;
 
 export const STATUSES = [
   'draft_by_agent',

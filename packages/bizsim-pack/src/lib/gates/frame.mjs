@@ -4,6 +4,7 @@ import { sectionBody, sectionTable } from '../md.mjs';
 import { latestDecision } from '../ledger.mjs';
 import { readQuestion } from '../navigation.mjs';
 import { readState } from '../state.mjs';
+import { parsePosture } from '../posture.mjs';
 
 function placeholder(value) {
   const text = String(value ?? '').trim();
@@ -65,6 +66,11 @@ export function checkFrame(runDir) {
     checkTable(text, 'Success measures', /^SM-\d+$/, ['measure', 'target', 'horizon', 'owner'], errors);
     checkTable(text, 'Fixed constraints', /^FC-\d+$/, ['constraint', 'source'], errors);
     checkTable(text, 'Decision preferences', /^DP-\d+$/, ['preference', 'tradeoff'], errors, { required: false });
+    if (state.run_schema_version >= 11) {
+      const posture = parsePosture(text);
+      if (!posture.present) errors.push('missing ## Run posture table');
+      else errors.push(...posture.errors);
+    }
   }
   if (state.run_schema_version >= 8 && readQuestion(runDir) === '(H0 pending)') {
     errors.push('RUN.md decision question is missing or pending H0 confirmation');

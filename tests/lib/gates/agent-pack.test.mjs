@@ -9,7 +9,7 @@ import { bsim, freshRun } from '../../helpers/run.mjs';
 test('a v10 run records the pack and passes the pack gate', () => {
   const runDir = freshRun();
   const state = readState(runDir);
-  assert.equal(state.run_schema_version, 10);
+  assert.equal(state.run_schema_version, 11);
   assert.equal(state.agent_pack.name, 'dsh-bizsim-pack');
   assert.match(state.agent_pack.digest, /^[a-f0-9]{64}$/);
   const gate = checkAgentPack(runDir);

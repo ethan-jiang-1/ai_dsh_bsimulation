@@ -12,7 +12,7 @@ import {
 } from '../../../packages/bizsim-pack/src/lib/navigation.mjs';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
-import { bsim, freshRun, workspaceOf } from '../../helpers/run.mjs';
+import { bsim, confirmFrame, freshRun, workspaceOf } from '../../helpers/run.mjs';
 
 function at(runDir, phase, status = 'draft_by_agent') {
   mutateState(runDir, (state) => {
@@ -113,7 +113,8 @@ test('the compass is derived, route-aware, and byte-identical', () => {
   assert.match(text, /- phase: intake/);
   assert.match(text, /- status: agent working \(draft_by_agent\)/);
   assert.match(text, /- run_type: stress_test/);
-  assert.match(text, /- schema: 10/);
+  assert.match(text, /- schema: 11/);
+  assert.match(text, /- posture: none/);
   assert.match(text, /Entry skill: `intake`/);
   assert.match(text, /FINAL: `deliverables\/FINAL\.md` \(not yet\)/);
   assert.doesNotMatch(text, /session_id|basis_digest|- revision:|- updated_at:/);
@@ -171,4 +172,11 @@ test('an exhausted candidate route is not told to record H2', () => {
   assert.match(compass, /terminal-blocked/i);
   assert.doesNotMatch(compass, /record candidate_disposition/);
   assert.match(nextAction(readState(runDir), { routeExhausted: true }), /terminal-blocked/i);
+});
+
+test('the compass names a declared posture', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  confirmFrame(runDir);
+  const text = deriveCompass(runDir, readState(runDir));
+  assert.match(text, /- posture: family=underwriting, evidence=bp_only, output=brief/);
 });

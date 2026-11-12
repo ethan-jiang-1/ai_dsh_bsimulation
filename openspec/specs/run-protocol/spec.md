@@ -1288,3 +1288,96 @@ The field SHALL NOT change `run_schema_version` or trigger migration.
 - **WHEN** a v10 `state.json` has no `language`
 - **THEN** it remains readable, the effective language is `zh`, and no state file
   is rewritten
+
+### Requirement: A v11 run declares a run posture
+
+A run with `run_schema_version` 11 or later SHALL carry a `## Run posture` table
+in `frame/GOAL.md` with the columns `field | value | source | note`. It SHALL
+declare exactly one row each for `family`, `evidence`, and `output`; a
+`conventions` row MAY appear. `source` SHALL be `declared`, `derived`, or
+`default`; a `derived` row SHALL carry a non-placeholder `note`. A v10 or older
+run SHALL NOT be required to carry the table.
+
+#### Scenario: A valid posture passes
+
+- **WHEN** a v11 run has the three required rows and every value and source is
+  in its enum
+- **THEN** `bsim check --gate frame` passes
+
+#### Scenario: A missing table fails
+
+- **WHEN** a v11 run's `frame/GOAL.md` has no `## Run posture` table
+- **THEN** the `frame` gate fails naming the missing table
+
+#### Scenario: A derived row needs a reason
+
+- **WHEN** a posture row has `source: derived` and an empty or placeholder
+  `note`
+- **THEN** the `frame` gate fails naming the row
+
+#### Scenario: A legacy run keeps the old rule
+
+- **WHEN** a v10 run has no `## Run posture` table
+- **THEN** the `frame` gate applies only the pre-v11 frame rules
+
+### Requirement: Run posture values are closed enums
+
+`family` SHALL be one of `underwriting`, `strategic-positioning`,
+`operational-feasibility`, `decision-analysis`, `diligence`, or
+`scenario-planning`. `evidence` SHALL be one of `bp_only`, `public_research`,
+`internal_data`, or `named_human`. `output` SHALL be one of `brief`,
+`one_pager`, or `board_memo`. An unknown value, an unknown field, or a duplicate
+field SHALL fail the `frame` gate.
+
+#### Scenario: An unknown family fails
+
+- **WHEN** a posture row says `family: platform` or `evidence: web`
+- **THEN** the `frame` gate fails naming the row and field
+
+#### Scenario: A duplicate field fails
+
+- **WHEN** the table has two `output` rows
+- **THEN** the `frame` gate fails naming the duplicate
+
+### Requirement: The compass names the run posture
+
+`CURRENT.md` SHALL carry one `- posture:` line derived from the frame: the three
+declared values when the table is valid, and `none` when the run has no posture
+table. The line SHALL be written by `bsim` on the same status/advance writes as
+the rest of the compass; it SHALL NOT be a second state or a writable surface.
+
+#### Scenario: A v11 run shows its posture
+
+- **WHEN** `bsim status` writes the compass for a v11 run with a valid posture
+- **THEN** `CURRENT.md` contains `- posture: family=…, evidence=…, output=…`
+
+#### Scenario: A run without posture shows none
+
+- **WHEN** the compass is written for a run with no posture table
+- **THEN** the line is `- posture: none`
+
+### Requirement: H0 creates the case from the BP it read
+
+A governed run SHALL NOT have a case directory before its H0 `frame_run
+confirm`. On confirm, the Lead SHALL create the case with the BP it read, the
+confirmed decision question, and the resolved `run_type`; it SHALL record the
+creating session in `state.session_id`. A stop at H0 SHALL leave no case
+directory. A `run_type` value SHALL be one of the three resolved types, never
+`auto`.
+
+#### Scenario: A confirm creates one case
+
+- **WHEN** the human confirms H0 for a BP pasted in the conversation
+- **THEN** one case exists under `<workspace>/runs/` with the confirmed question
+  and the resolved `run_type`
+
+#### Scenario: A stop leaves nothing
+
+- **WHEN** the human chooses stop at H0
+- **THEN** no case directory is created
+
+#### Scenario: Auto is resolved before creation
+
+- **WHEN** the settings say `自动` and the Lead proposes `中速`
+- **THEN** the created case records `stress_test` and the H0 message says
+  `自动 → 中速`

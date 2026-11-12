@@ -9,6 +9,45 @@
         : undefined;
       var key = cwdKey(props, cwd);
       var view = useProjection(key);
+      var bindRef = React.useRef(null);
+      React.useEffect(function () {
+        if (!props.sessionId || !cwd) return undefined;
+        if (!view.failure || view.failure.code !== 'no-run') return undefined;
+        var alive = true;
+        fetch('/bizsim/cases', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ paths: [cwd] }),
+          cache: 'no-store',
+        })
+          .then(function (response) { return response.ok ? response.json() : null; })
+          .then(function (data) {
+            if (!alive || !data) return undefined;
+            var rows = data.cases || [];
+            var match = null;
+            for (var i = 0; i < rows.length; i += 1) {
+              var runs = rows[i] && rows[i].runs ? rows[i].runs : [];
+              for (var j = 0; j < runs.length; j += 1) {
+                if (runs[j].isRun && runs[j].sessionId === props.sessionId) { match = runs[j]; break; }
+              }
+              if (match) break;
+            }
+            if (!match) return undefined;
+            var token = props.sessionId + '|' + match.path;
+            if (bindRef.current === token) return undefined;
+            bindRef.current = token;
+            return fetch('/bizsim/session/enter', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ sessionId: props.sessionId, run: match.path }),
+              cache: 'no-store',
+            }).then(function () {
+              if (typeof view.reload === 'function') view.reload();
+            }).catch(function () { bindRef.current = null; });
+          })
+          .catch(function () {});
+        return function () { alive = false; };
+      }, [props.sessionId, cwd, view.failure && view.failure.code]);
       var p = view.data;
       var level = null;
       var readiness = null;

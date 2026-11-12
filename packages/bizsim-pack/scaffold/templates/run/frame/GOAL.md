@@ -40,3 +40,14 @@
 ## Risk posture
 
 <conservative / balanced / aggressive, and why>
+
+## Run posture
+
+> Declare how this run is conducted. `family` is derived at H0; `evidence` and
+> `output` are declared. A `derived` row needs a real reason in `note`.
+
+| field | value | source | note |
+|---|---|---|---|
+| family | <underwriting / strategic-positioning / operational-feasibility / decision-analysis / diligence / scenario-planning> | derived | <why this family fits the question> |
+| evidence | <bp_only / public_research / internal_data / named_human> | declared | |
+| output | <brief / one_pager / board_memo> | declared | |

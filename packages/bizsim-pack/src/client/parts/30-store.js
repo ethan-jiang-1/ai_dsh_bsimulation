@@ -114,7 +114,13 @@
           if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', visibility);
         };
       }, [cwd]);
-      return view;
+      return {
+        loading: view.loading,
+        data: view.data,
+        error: view.error,
+        failure: view.failure,
+        reload: function () { load(cwd); },
+      };
     }
 
     function normalizePath(value) {

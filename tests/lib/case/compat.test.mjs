@@ -42,10 +42,10 @@ test('a schema outside the supported range fails closed', () => {
   });
   const gate = checkAgentPack(runDir);
   assert.equal(gate.ok, false);
-  assert.match(gate.errors.join('; '), /v7\.\.v10/);
+  assert.match(gate.errors.join('; '), /v7\.\.v11/);
   const advance = bsim(['advance', runDir, '--to', 'framed']);
   assert.equal(advance.status, 2);
-  assert.match(advance.stderr, /v7\.\.v10/);
+  assert.match(advance.stderr, /v7\.\.v11/);
   const accept = bsim(['accept-pack', runDir]);
   assert.equal(accept.status, 2);
   assert.match(accept.stderr, /outside this pack's supported range/);

@@ -11,11 +11,11 @@ import { makeLegacy } from '../../helpers/legacy.mjs';
 test('init writes a matching identity record and a versioned state', () => {
   const runDir = freshRun({ type: 'quick_review' });
   const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
-  assert.equal(state.run_schema_version, 10);
+  assert.equal(state.run_schema_version, 11);
   assert.match(state.created_with, /^dsh-bizsim-pack@/);
   const record = fs.readFileSync(path.join(runDir, 'RUN_RECORD.md'), 'utf8');
   assert.match(record, new RegExp(`\\| run_id \\| ${path.basename(runDir)} \\|`));
-  assert.match(record, /\| run_schema_version \| 10 \|/);
+  assert.match(record, /\| run_schema_version \| 11 \|/);
   assert.match(record, /\| bp_sha256 \| [a-f0-9]{64} \|/);
   assert.equal(runGate(runDir, 'record').ok, true);
   assert.equal(runGate(runDir, 'structure').ok, true);

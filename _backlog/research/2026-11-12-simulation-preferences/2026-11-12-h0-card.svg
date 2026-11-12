@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="960" viewBox="0 0 1440 960" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="18" flood-color="#0f172a" flood-opacity="0.07"/>
+    </filter>
+    <style>
+      .title { font-size: 23px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 14px; fill: #64748b; }
+      .card-title { font-size: 15px; font-weight: 600; fill: #334155; }
+      .muted { font-size: 13px; fill: #64748b; }
+      .tiny { font-size: 12px; fill: #94a3b8; }
+      .question { font-size: 25px; font-weight: 700; fill: #0f172a; }
+      .row-label { font-size: 13px; fill: #64748b; }
+      .row-text { font-size: 16px; fill: #1e293b; }
+      .btn-primary-text { font-size: 15px; font-weight: 600; fill: #ffffff; }
+      .btn-secondary-text { font-size: 15px; font-weight: 600; fill: #1e293b; }
+      .btn-ghost-text { font-size: 15px; font-weight: 500; fill: #64748b; }
+      .field-text { font-size: 15px; fill: #1e293b; }
+      .mono { font-family: 'SF Mono','Menlo','Consolas',monospace; font-size: 12.5px; fill: #475569; }
+      .mono-head { font-family: 'SF Mono','Menlo','Consolas',monospace; font-size: 11.5px; fill: #94a3b8; letter-spacing: 0.04em; }
+      .pill-text { font-size: 12px; font-weight: 600; fill: #1d4ed8; }
+      .chip-text { font-size: 13px; fill: #475569; }
+    </style>
+  </defs>
+
+  <rect width="1440" height="960" fill="#f6f7f9"/>
+
+  <!-- header -->
+  <text class="title" x="56" y="56">H0 · 立项确认：这次只改这一张卡</text>
+  <text class="subtitle" x="56" y="84">新建推演表单不变；用户只做一个决定：就这样 / 改一条 / 停。</text>
+
+  <rect x="1036" y="36" width="348" height="38" rx="19" fill="#ffffff" stroke="#e2e8f0"/>
+  <text class="chip-text" x="1210" y="60" text-anchor="middle">新建推演：问题 · BP · 语言（不变）</text>
+
+  <!-- ============ CARD A ============ -->
+  <rect x="56" y="120" width="760" height="560" rx="18" fill="#ffffff" stroke="#e8edf3" filter="url(#shadow)"/>
+
+  <!-- card header -->
+  <rect x="96" y="152" width="52" height="26" rx="13" fill="#eff6ff"/>
+  <text class="pill-text" x="122" y="170" text-anchor="middle">H0</text>
+  <text class="card-title" x="164" y="171">立项确认</text>
+  <text class="tiny" x="776" y="171" text-anchor="end">BizSim Lead</text>
+  <line x1="96" y1="200" x2="776" y2="200" stroke="#eef2f7"/>
+
+  <text class="question" x="96" y="252">这次按这个框定推，对吗？</text>
+  <text class="muted" x="96" y="282">三句话，看完就能决定。</text>
+
+  <!-- rows -->
+  <rect x="96" y="330" width="4" height="42" rx="2" fill="#2563eb"/>
+  <text class="row-label" x="118" y="347">思路</text>
+  <text class="row-text" x="170" y="347">先核五条硬约束，再比全成本，最后给翻面条件</text>
+  <text class="tiny" x="170" y="367">按「选址 / 约束」推，不是按单位经济推</text>
+
+  <rect x="96" y="396" width="4" height="42" rx="2" fill="#d97706"/>
+  <text class="row-label" x="118" y="413">证据</text>
+  <text class="row-text" x="170" y="413">这次不联网；缺的证据标成缺口，不猜</text>
+  <text class="tiny" x="170" y="433">要用公开资料，就说「改一条：允许联网」</text>
+
+  <rect x="96" y="462" width="4" height="42" rx="2" fill="#059669"/>
+  <text class="row-label" x="118" y="479">交付</text>
+  <text class="row-text" x="170" y="479">一份决策简报，内部拍板用</text>
+  <text class="tiny" x="170" y="499">不是投委会材料，也不是一页纸</text>
+
+  <line x1="96" y1="536" x2="776" y2="536" stroke="#eef2f7"/>
+
+  <!-- buttons -->
+  <rect x="96" y="566" width="204" height="46" rx="10" fill="#2563eb"/>
+  <text class="btn-primary-text" x="198" y="595" text-anchor="middle">就这样（推荐）</text>
+
+  <rect x="316" y="566" width="124" height="46" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text class="btn-secondary-text" x="378" y="595" text-anchor="middle">改一条</text>
+
+  <text class="btn-ghost-text" x="480" y="595">停</text>
+
+  <text class="muted" x="96" y="646">确认后进入推演；点「改一条」只改你点的那一项，不会多问。</text>
+
+  <!-- ============ CARD B ============ -->
+  <rect x="856" y="120" width="528" height="560" rx="18" fill="#ffffff" stroke="#e8edf3" filter="url(#shadow)"/>
+
+  <text class="card-title" x="892" y="171">改一条</text>
+  <text class="tiny" x="1348" y="171" text-anchor="end">只在你要改时展开</text>
+  <line x1="892" y1="200" x2="1348" y2="200" stroke="#eef2f7"/>
+  <text class="muted" x="892" y="232">只动你点的那一项，其余照旧。</text>
+
+  <text class="row-label" x="892" y="270">思路</text>
+  <rect x="892" y="280" width="456" height="46" rx="9" fill="#fbfcfe" stroke="#e2e8f0"/>
+  <text class="field-text" x="910" y="309">先核硬约束，再比全成本</text>
+  <path d="M1318 298 l6 6 l6 -6" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <text class="row-label" x="892" y="358">证据</text>
+  <rect x="892" y="368" width="456" height="46" rx="9" fill="#fbfcfe" stroke="#e2e8f0"/>
+  <text class="field-text" x="910" y="397">不联网</text>
+  <path d="M1318 386 l6 6 l6 -6" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <text class="row-label" x="892" y="446">交付</text>
+  <rect x="892" y="456" width="456" height="46" rx="9" fill="#fbfcfe" stroke="#e2e8f0"/>
+  <text class="field-text" x="910" y="485">内部决策简报</text>
+  <path d="M1318 474 l6 6 l6 -6" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <text class="tiny" x="892" y="528">下拉里是后果，不是术语。</text>
+
+  <rect x="892" y="566" width="176" height="46" rx="10" fill="#2563eb"/>
+  <text class="btn-primary-text" x="980" y="595" text-anchor="middle">保存并继续</text>
+  <text class="btn-ghost-text" x="1096" y="595">返回</text>
+
+  <text class="muted" x="892" y="646">改完回到确认卡；确认后同样进入推演。</text>
+
+  <!-- ============ INTERNAL BOX ============ -->
+  <rect x="56" y="720" width="1328" height="192" rx="14" fill="#fbfcfe" stroke="#cbd5e1" stroke-dasharray="6 6"/>
+  <text class="card-title" x="80" y="754">这些不上屏 —— 只活在 frame/GOAL.md 的 ## Run posture 表里</text>
+  <text class="tiny" x="80" y="776">gate 看这张表；人只看上面三句话。两边说的是同一件事。</text>
+
+  <text class="mono-head" x="80" y="802">FIELD</text>
+  <text class="mono-head" x="180" y="802">VALUE</text>
+  <text class="mono-head" x="404" y="802">SOURCE</text>
+  <text class="mono-head" x="488" y="802">NOTE</text>
+  <line x1="80" y1="810" x2="1360" y2="810" stroke="#e8edf3"/>
+
+  <text class="mono" x="80" y="830">family</text>
+  <text class="mono" x="180" y="830">operational-feasibility</text>
+  <text class="mono" x="404" y="830">derived</text>
+  <text class="mono" x="488" y="830">主约束是场地、供电与合规</text>
+
+  <text class="mono" x="80" y="854">evidence</text>
+  <text class="mono" x="180" y="854">bp_only</text>
+  <text class="mono" x="404" y="854">declared</text>
+  <text class="mono" x="488" y="854">本轮不联网</text>
+
+  <text class="mono" x="80" y="878">output</text>
+  <text class="mono" x="180" y="878">brief</text>
+  <text class="mono" x="404" y="878">declared</text>
+  <text class="mono" x="488" y="878">内部拍板</text>
+
+  <!-- footnote -->
+  <text class="tiny" x="80" y="902">用户永远看不到 derived / declared / 枚举值；他只需要说「就这样」或「改一条」。</text>
+  <text class="tiny" x="1384" y="944" text-anchor="end">界面草图；真实载体是 ask_user_question 卡，不是自绘窗口。</text>
+</svg>

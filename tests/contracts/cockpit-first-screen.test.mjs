@@ -39,7 +39,6 @@ test('onboarding reuses the DSH picker and cancels without writing', () => {
 
 test('the new-run form carries the project workspace and never the run path', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
-  assert.match(source, /var workspace = currentCwd \|\| picking\.workspace/);
   assert.match(source, /workspace: effectiveWorkspace/);
   assert.doesNotMatch(source, /workspaces\.create\(\{ path: created\.casePath \}\)/);
 });

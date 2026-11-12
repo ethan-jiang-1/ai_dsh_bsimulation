@@ -245,9 +245,6 @@
         })
         : undefined;
       var refreshState = React.useState(0);
-      var creatingState = React.useState(false);
-      var creating = creatingState[0];
-      var setCreating = creatingState[1];
       var refresh = refreshState[0];
       var setRefresh = refreshState[1];
       var loaded = useCases(props.workspaces, refresh);
@@ -288,11 +285,6 @@
         actions: React.createElement('div', { style: { display: 'flex', gap: 6, flexShrink: 0 } },
           React.createElement('button', {
             type: 'button',
-            onClick: function () { setCreating(true); },
-            className: 'bsim-button',
-          }, tr(t, 'new.open')),
-          React.createElement('button', {
-            type: 'button',
             onClick: retry,
             className: 'bsim-button',
           }, tr(t, 'cases.refresh'))),
@@ -300,18 +292,6 @@
       var panel = function (body) {
         return React.createElement(CockpitShell, { kind: 'cases', header: header, children: body });
       };
-      if (creating) {
-        return panel(React.createElement(NewCaseForm, {
-          t: t,
-          locale: props.locale,
-          workspace: currentCwd || picking.workspace,
-          pickProject: props.pickProject,
-          onCreate: function (input) {
-            var workspace = currentCwd || picking.workspace || input.workspace;
-            return props.onCreate(Object.assign({}, input, workspace ? { workspace: workspace } : {}));
-          },
-        }));
-      }
       if (!props.workspaces) {
         return panel(React.createElement(StateBox, { error: true }, tr(t, 'cases.noService')));
       }

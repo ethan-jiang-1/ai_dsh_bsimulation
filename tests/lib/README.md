@@ -46,4 +46,5 @@ the CLI without appearing here fails the suite.
   `gates/pev-contract`
 - `evidence/research`, `evidence/session-adapter`
 - `case/compat`, `case/portability`
+- `cockpit/cockpit-cases`
 - `core/isolation`, `core/pack`

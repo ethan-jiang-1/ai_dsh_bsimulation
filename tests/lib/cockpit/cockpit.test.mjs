@@ -24,7 +24,7 @@ test('the projection returns the v2 run, readiness, brief, ask, and FINAL', () =
   const data = buildProjection(runDir);
   assert.equal(data.run.id, path.basename(runDir));
   assert.equal(data.run.type, 'quick_review');
-  assert.equal(data.run.schema, 10);
+  assert.equal(data.run.schema, 11);
   assert.equal(data.legacy, false);
   assert.equal(data.readiness.state, 'ready_with_gaps');
   assert.equal(data.readiness.completeness, 'complete');
@@ -93,7 +93,7 @@ test('the host routes return a projection, FINAL, and 404 for a non-run', () => 
   const routes = new Map();
   const ctx = { webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } };
   registerCockpitRoutes(ctx);
-  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new', '/bizsim/workspace', '/bizsim/session/enter']);
+  assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new', '/bizsim/run-settings', '/bizsim/workspace', '/bizsim/session/enter']);
 
   const response = () => {
     const out = { status: 0, headers: {}, body: '' };

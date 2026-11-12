@@ -45,12 +45,13 @@ The process detail document (`buildProcessDetail`) adds `stage`
 (`done|current|pending|skipped|n/a|blocked`) stays for compatibility; the client
 renders `stage`, and the raw gate attempts stay under `gates[]`.
 
-`src/cockpit/routes.mjs` registers six routes: four read-only —
+`src/cockpit/routes.mjs` registers seven routes: four read-only —
 `/bizsim/projection?run=<path>` (JSON), `/bizsim/final?run=<path>` (markdown),
 `POST /bizsim/cases` (JSON, at most 50 posted **project** paths; returns each
 project's runs; no root walk, no writes), and `GET /bizsim/workspace` (env →
 setup record → null) — plus two write routes, `POST /bizsim/cases/new` and
-`POST /bizsim/session/enter`. Every run path must be an absolute directory with
+`POST /bizsim/session/enter`, and `GET/POST /bizsim/run-settings` (one
+workspace-level `runs/_run-settings.json`, no run file). Every run path must be an absolute directory with
 `state.json` and `RUN_RECORD.md`; anything else is a non-run row or 404. A
 registry row whose path is a run is legacy and is not a project workspace.
 
