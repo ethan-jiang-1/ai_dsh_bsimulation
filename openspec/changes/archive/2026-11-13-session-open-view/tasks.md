@@ -31,7 +31,7 @@
   `tests/lib/cockpit/cockpit.test.mjs`,
   `tests/lib/host/host-workspace.test.mjs`,
   `tests/contracts/cockpit-client.test.mjs`, `docs/decisions.md` (D125).
-- 验收面: L2
+- 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: `node --test tests/lib/cockpit/cockpit.test.mjs
   tests/lib/host/host-workspace.test.mjs

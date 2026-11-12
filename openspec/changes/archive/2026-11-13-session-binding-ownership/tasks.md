@@ -39,7 +39,7 @@
   `tests/lib/host/host-workspace.test.mjs`, `tests/lib/cockpit/cockpit.test.mjs`,
   `tests/cli/surface.test.mjs`, `tests/cli/concurrency.test.mjs`,
   `docs/decisions.md` (D122).
-- 验收面: L1
+- 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: `node --test tests/lib/host/host-session-link.test.mjs
   tests/lib/host/host-workspace.test.mjs tests/lib/cockpit/cockpit.test.mjs`
