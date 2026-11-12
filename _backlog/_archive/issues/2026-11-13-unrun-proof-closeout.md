@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-13
 type: Task
+review: agent
+reviewed: 2026-11-12
+reviewer: agent
+review_note: three changes archived; each fixture proved red with its rule disabled; the real entry mounts in Chrome and the dom-smoke job runs it on PRs
 ---
 
 # Issue: 波次的"没跑"可以通过归档：把已写的验收规则接到红灯上
@@ -214,3 +218,4 @@ CI 证据），一个 proposal 无法审，且任一失败会拖住另外两条�
 
 - change: `closeout-evidence-gate` (archived 2026-11-13)
 - change: `gate-vacuity` (archived 2026-11-13)
+- change: `real-entry-evidence` (archived 2026-11-13)

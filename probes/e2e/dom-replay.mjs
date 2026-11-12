@@ -51,8 +51,10 @@ function resolveReact() {
   return { react: createRequire(path.join(ROOT, 'package.json'))(react), reactDom };
 }
 
+const CLIENT_SOURCE = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/src/client/client.js'), 'utf8');
+
 function clientModule(React) {
-  const source = fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/src/client/client.js'), 'utf8');
+  const source = CLIENT_SOURCE;
   let factory = null;
   const window = { __ModuleLoader__: { load: ({ factory: loaded }) => { factory = loaded; } } };
   const require = (id) => {
@@ -127,6 +129,136 @@ const THEME = `
 body { margin: 0; background: #fff; color: #111; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 `;
 
+/** The UMD build of a React package, so the page mounts real React in Chrome. */
+function umdSource(prefix, file) {
+  const locate = (store) => {
+    if (!fs.existsSync(store)) return null;
+    const name = fs.readdirSync(store).find((entry) => entry.startsWith(prefix));
+    return name ? path.join(store, name, 'node_modules', prefix.replace(/@.*$/, '')) : null;
+  };
+  const dir = locate(path.join(ROOT, 'node_modules/.pnpm')) ?? locate(path.join(ROOT, 'vendor/dsh/node_modules/.pnpm'));
+  if (!dir) throw new Error(`${prefix} not found under node_modules/.pnpm or vendor/dsh; run pnpm install`);
+  const target = path.join(dir, 'umd', file);
+  if (!fs.existsSync(target)) throw new Error(`no UMD build at ${target}`);
+  return fs.readFileSync(target, 'utf8');
+}
+
+/**
+ * Mount the registered composer entry in real Chrome: real React, real effects,
+ * the real `apply(ctx)` registration, and only `fetch` stubbed. A static render
+ * cannot prove this — the label is derived after the settings read settles, so
+ * the entry has to mount and re-render. The mutation this catches: give the
+ * button a constant label and the entry keeps saying "settings" while the file
+ * says `fast`.
+ */
+function settingsReplay({ css, dictionary, expected }) {
+  const dir = path.dirname(out);
+  const htmlFile = path.join(dir, `replay-settings-${active}.html`);
+  const png = out.replace(/\.png$/, `-settings-${active}.png`);
+  const source = CLIENT_SOURCE.replaceAll('</script', '<\\/script');
+  const html = `<!doctype html><html lang="${active}"><head><meta charset="utf-8"><style>${css}</style></head>
+<body><div id="root"></div>
+<script>${umdSource('react@', 'react.production.min.js')}</script>
+<script>${umdSource('react-dom@', 'react-dom.production.min.js')}</script>
+<script>window.__ModuleLoader__ = { load: function (m) { window.__MODULE__ = m; } };</script>
+<script>${source}</script>
+<script>
+(function () {
+  var React = window.React;
+  var dictionaries = null;
+  var entry = null;
+  var ctx = {
+    effect: function (fn) { return fn(); },
+    locale: {
+      bind: function () {
+        return function (key, fallback) {
+          var table = dictionaries && dictionaries.${active} || {};
+          return table[key] === undefined ? (fallback === undefined ? key : fallback) : table[key];
+        };
+      },
+      register: function (_namespace, registered) { dictionaries = registered; return function () {}; },
+      getLocale: function () { return { id: '${active}' }; },
+    },
+    get: function () { return undefined; },
+    sidebarRightTabs: { register: function () { return function () {}; } },
+    slots: {
+      inject: function (_name, callback) { return callback(); },
+      register: function (definition, component) {
+        if (definition && definition.id === 'bizsim-settings-entry') entry = component;
+        return function () {};
+      },
+    },
+    sessions: { list: { getSnapshot: function () { return { byId: {} }; } } },
+    sidebarRight: { openTab: function () {} },
+    workspaces: {},
+  };
+  var client = window.__MODULE__.factory(function (id) {
+    if (id === 'react') return React;
+    throw new Error('unexpected require: ' + id);
+  });
+  client.apply(ctx);
+  if (!entry) {
+    document.body.setAttribute('data-probe', 'settings-entry-missing');
+    return;
+  }
+  window.fetch = function () {
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      json: function () {
+        return Promise.resolve({ settings: { pace: 'fast', evidence: 'auto', output: 'auto', locale: '${active}' } });
+      },
+    });
+  };
+  var table = dictionaries.${active};
+  var t = function (key, fallback) { return table[key] === undefined ? (fallback === undefined ? key : fallback) : table[key]; };
+  ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(entry, {
+    t: t,
+    label: table['settings.entry'],
+    title: table['settings.title'],
+    locale: '${active}',
+    localeSubscribe: null,
+    open: function () {},
+    sessionId: 's-fixture',
+    useSessions: function (select) { return select({ byId: { 's-fixture': { cwd: '/fixture/ws' } } }); },
+  }));
+})();
+</script></body></html>`;
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(htmlFile, html);
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-dom-entry-'));
+  const chrome = spawnSync(chromeBin, [
+    '--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars', `--user-data-dir=${profile}`,
+    '--window-size=640,200', '--virtual-time-budget=2000', '--dump-dom', `--screenshot=${png}`,
+    `file://${htmlFile}`,
+  ], { encoding: 'utf8', timeout: timeoutMs });
+  fs.rmSync(profile, { recursive: true, force: true });
+  const dom = String(chrome.stdout ?? '');
+  const visible = dom
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&[a-z]+;/gi, ' ')
+    .replace(/\s+/g, ' ');
+  const checks = {
+    exit: chrome.status === 0,
+    screenshot: fs.existsSync(png),
+    mounted: dom.includes('bsim-button'),
+    showsRecordedPace: visible.includes(expected),
+    noUndefined: !/undefined|\[object Object\]/.test(visible),
+  };
+  const report = {
+    ok: Object.values(checks).every(Boolean),
+    locale: active,
+    expected,
+    html: path.relative(ROOT, htmlFile),
+    screenshot: path.relative(ROOT, png),
+    checks,
+    stderr: String(chrome.stderr ?? '').split('\n').slice(-3).join('\n'),
+  };
+  return { report, png };
+}
+
 function run() {
   const { react: React, reactDom } = resolveReact();
   const { renderToStaticMarkup } = createRequire(path.join(ROOT, 'package.json'))(path.join(reactDom, 'server.js'));
@@ -192,8 +324,15 @@ function run() {
     relativeTime: !visible.includes('2026-10-28T00:00:00.000Z'),
     noUndefined: !/undefined|\[object Object\]/.test(dom),
   };
+  // The composer entry names the pace the next H0 will read. It is derived after
+  // the settings read settles, so it needs a mount, not a static render: the
+  // same page boots `apply(ctx)` and lets the real effect re-render the button.
+  const expected = String(dictionary['settings.entryWith'] ?? '{entry} · {pace}')
+    .replace('{entry}', String(dictionary['settings.entry'] ?? 'settings'))
+    .replace('{pace}', String(dictionary['settings.pace.fast'] ?? 'fast'));
+  const settings = settingsReplay({ css, dictionary, expected });
   const report = {
-    ok: Object.values(checks).every(Boolean),
+    ok: Object.values(checks).every(Boolean) && settings.report.ok,
     mode: 'dom-replay',
     locale: active,
     dictionaryKeys: Object.keys(dictionary).length,
@@ -205,12 +344,13 @@ function run() {
     html: path.relative(ROOT, htmlFile),
     screenshot: path.relative(ROOT, out),
     checks,
+    settings: settings.report,
     leaked,
     stderr: String(chrome.stderr ?? '').split('\n').slice(-3).join('\n'),
   };
   const files = writeProbeReport(out, report);
   if (!report.ok) {
-    throw new Error(`real DOM replay failed: ${JSON.stringify(checks)} leaked=${JSON.stringify(leaked)}; ${report.stderr}`);
+    throw new Error(`real DOM replay failed: ${JSON.stringify(checks)} settings=${JSON.stringify(settings.report.checks)} leaked=${JSON.stringify(leaked)}; ${report.stderr}`);
   }
   process.stdout.write(`${JSON.stringify({ ...report, report: path.relative(ROOT, files.latest) }, null, 2)}\n`);
 }

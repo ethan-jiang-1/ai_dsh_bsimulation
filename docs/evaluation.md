@@ -58,6 +58,12 @@ Every acceptance item declares one:
 - `controlled observation` — manual run or probe; **not** a success claim;
 - `human review` — a named human accepts a judgment.
 
+A `ui`, `skill`, or `protocol` seam may claim `deterministic test` only when a
+real-entry assertion runs in CI: the real client mounted in a browser
+(`probes/e2e/dom-replay.mjs`, the `dom-smoke` job) or a real host page. A fixture
+mount, a text assertion on a skill file, or a fake hooks runtime is
+`accepted-contract consistency` — it proves the contract, not the entry.
+
 ## What L0 does not prove
 
 L0 green does not prove the agent reasons well, the panel is independent, or the
