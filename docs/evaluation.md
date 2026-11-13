@@ -13,7 +13,7 @@ agent or operator never substitutes. The owner's 2026-11-11 instruction moved
 L4 out of the per-evaluation path (D114). Runtime H0/H1/H2/FINAL sign-off
 remains human-owned (CHARTER §6).
 
-| Face | Proves | Owner | Evidence status (2026-11-11; L0/L1/L2 re-run) | Evidence class | Minimum check |
+| Face | Proves | Owner | Evidence status (2026-11-11 baseline; L0/L2 re-run 2026-11-13) | Evidence class | Minimum check |
 |---|---|---|---|---|---|
 | L0 structure | repo/pack/preset/docs structure | [checks](../checks/README.md) | R&D green | deterministic test | `pnpm verify` + `pnpm test` + `pnpm openspec:check`; after an archive, `pnpm openspec:index`; `pnpm test:coverage` holds the floor declared in `package.json` |
 | L1 mount + page | the Web accepts the preset; a real model turn is a separate controlled observation | [probes](../probes/e2e/README.md) | R&D green (keyless page + model turn re-run 2026-11-11; session `session-1f28e057…`) | controlled observation | Keyless real host: `DSH_BIN="$(type -P dsh)" node probes/e2e/dsh-page.mjs` (npm `dsh` + Chrome; no model); real turn: `node probes/e2e/session.mjs` (needs a built dist + a model; writes `runtime/e2e/turn.png`); model-free page replay: `probes/e2e/page-replay.mjs` (a v9+ brief; refuses a legacy/error surface); static render: `probes/cdp/page-probe.mjs`; headless turn without a page: `probes/session/follow-probe.mjs`. If the vendored Web build is unavailable, add `--dsh-bin "$(type -P dsh)" --no-overlays`. |

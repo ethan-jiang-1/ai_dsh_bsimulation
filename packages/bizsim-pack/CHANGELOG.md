@@ -19,7 +19,8 @@ and the tarball name.
 - **The handoff copy cannot drift silently.** `CLAUDE.md` must stay identical to
   `AGENTS.md`; a contract test fails when they differ.
 - **Evidence.** `tests/checks/tag-artifact.test.mjs` covers the identity rule
-  both ways; the `pnpm verify` / `pnpm test` run is recorded in the closeout.
+  both ways; the `pnpm verify` / `pnpm test` run is recorded in
+  [evaluation](../../docs/evaluation.md).
   Cutting the `0.5.4` tag stays the human release step ([65](../../docs/guides/65-release.md)).
 
 ## 0.5.3 — 2026-11-11

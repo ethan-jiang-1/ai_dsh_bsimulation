@@ -30,7 +30,7 @@ Current install and lifecycle facts are owned by
   `0.5.1`, and `0.5.0` are historical tags; `0.5.2` predates the v9+ handoff fix,
   `0.5.1` predates the upgrade-smoke fix, and `0.5.0` predates the docs/tag
   correction; none is the current release.
-  `pnpm release:tag-manifest 0.5.3 --at-head` refuses a current-version tag
+  `pnpm release:tag-manifest 0.5.4 --at-head` refuses a current-version tag
   that is not HEAD. After the push that rule has done its job; without
   `--at-head` the same check accepts a released tag that is an ancestor of
   HEAD, because later commits are normal. `0.4.0` is superseded before publication:
