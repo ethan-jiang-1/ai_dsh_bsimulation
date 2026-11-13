@@ -74,7 +74,6 @@ tracks share five gates; `ready` selects a carrier, it does not authorize.
 - Upstream [_backlog/AGENTS.md](_backlog/AGENTS.md); downstream
   [openspec/AGENTS.md](openspec/AGENTS.md); change set
   [issues-to-openspec](_backlog/methods/issues-to-openspec.md).
-
 ## Commands
 ```sh
 git submodule update --init --recursive  # fetch pinned vendor/dsh

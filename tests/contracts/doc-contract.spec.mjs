@@ -207,7 +207,9 @@ test('the entry chain keeps its disclosure budget', () => {
     // 140 matches the process gate. Compress before raising either again.
     'AGENTS.md': 140,
     'README.md': 130,
-    'CHARTER.md': 130,
+    // CHARTER grew by the test-lane invariant (§11, D133), compressed to five
+    // lines; compress before raising again.
+    'CHARTER.md': 135,
     'CONTEXT-MAP.md': 80,
     'docs/00-index.md': 130,
   };
