@@ -125,9 +125,8 @@ pnpm dev:gui                 # dev Web surface: reuse-first, prints URL; never 3
   written only by `bsim`. The DSH session log is the execution event source, not
   business state. The Lead session is created on the project workspace and bound
   to the run; a cwd-is-run session is legacy.
-- **One vocabulary.** Coined and retired words live in
-  [docs/CONTEXT.md](docs/CONTEXT.md); the `terms` gate fails a live carrier that
-  reintroduces a retired word. Do not coin a second name for the same object.
+- **One vocabulary.** Coined and retired words live in [docs/CONTEXT.md](docs/CONTEXT.md);
+  the `terms` gate fails a live carrier that reintroduces a retired word. Do not coin a second name for the same object.
 - **Bilingual UI copy.** Every client string ships in `zh` + `en` in the same
   change; owner [45-cockpit-copy](docs/design/45-cockpit-copy.md), detector `cockpit-client.spec.mjs`.
 - **No notes layer.** Decisions: `openspec/changes/<id>/design.md` + one-line
