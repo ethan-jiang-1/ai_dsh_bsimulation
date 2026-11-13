@@ -7,7 +7,8 @@ opened: 2026-11-13
 
 > 问题：我们怎样在流程里把"完成"从"检查表绿了"改回"有人在真入口看到它工作"
 > 消费者：[_backlog/issues/2026-11-13-observable-done](../../issues/2026-11-13-observable-done.md)
-> 产出的卡：[_backlog/issues/2026-11-13-observable-done](../../issues/2026-11-13-observable-done.md)
+> 产出的卡：[observable-done](../../issues/2026-11-13-observable-done.md)、
+> [landing-means-change](../../issues/2026-11-13-landing-means-change.md)
 > 结论：—
 > 归档：—
 
