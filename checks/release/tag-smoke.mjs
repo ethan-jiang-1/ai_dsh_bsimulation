@@ -11,9 +11,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { makeRunner } from './smoke-run.mjs';
+import { readPackArchive } from './tag-archive.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const tag = process.argv[2];
@@ -35,11 +36,7 @@ function dsh(args, env) {
 try {
   const source = path.join(tmp, 'source');
   fs.mkdirSync(source, { recursive: true });
-  const archive = execFileSync('git', ['archive', tag, 'packages/bizsim-pack'], {
-    cwd: root,
-    encoding: 'buffer',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const archive = readPackArchive(tag, { cwd: root });
   const extracted = spawnSync('tar', ['-x', '-C', source], { input: archive, encoding: 'utf8' });
   if (extracted.status !== 0) throw new Error(`git archive extract failed: ${String(extracted.stderr ?? '').trim()}`);
   const pack = path.join(source, 'packages/bizsim-pack');
