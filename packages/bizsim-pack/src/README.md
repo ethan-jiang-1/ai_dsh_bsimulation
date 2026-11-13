@@ -44,8 +44,8 @@ one file uses twice.
 `client/client.js` is a single prebuilt loader wrapper; its source map and UI
 rules live in [client/README](client/README.md) and
 [40-cockpit](../../../docs/design/40-cockpit.md). The module exports are pinned by
-`tests/contracts/module-surface.test.mjs`; the map is checked for completeness by
-`tests/contracts/doc-structure.test.mjs`.
+`tests/contracts/module-surface.spec.mjs`; the map is checked for completeness by
+`tests/contracts/doc-structure.spec.mjs`.
 
 ## See also
 

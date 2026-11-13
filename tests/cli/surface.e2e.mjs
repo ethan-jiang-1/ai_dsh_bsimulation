@@ -106,7 +106,7 @@ test('advance blocks a blank Basis, then accepts a filled run', () => {
   assert.match(readState(runDir).basis_digest, /^[a-f0-9]{64}$/);
 });
 
-// The no-FINAL close refusal lives in tests/cli/lifecycle.proc.test.mjs
+// The no-FINAL close refusal lives in tests/cli/lifecycle.e2e.mjs
 // ("reviewed without FINAL stays reviewed"); this is the distinct case where
 // FINAL exists but the H2 disposition row does not.
 test('FINAL without a candidate_disposition row still cannot close', () => {

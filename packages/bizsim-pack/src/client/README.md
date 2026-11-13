@@ -36,7 +36,7 @@ document in the reading column. Every title comes from the `bizsim` dictionary
 | `registration.js` | `apply` and the slot/registry contributions |
 | `index.js` | `createClient(react)`: the module the tests import |
 
-`tests/contracts/client-modules.test.mjs` pins the build order (`ORDER` in
+`tests/contracts/client-modules.spec.mjs` pins the build order (`ORDER` in
 `checks/build/client.mjs`), the 400-line budget, and the export shape. The
 generated `client.js` is a `window.__ModuleLoader__.load` wrapper; the build
 concatenates the modules in `ORDER` and strips the `import`/`export` syntax. The
@@ -50,7 +50,7 @@ The New simulation form writes only through host routes (`POST /bizsim/cases/new
 Every user-facing string is a `bizsim` dictionary key. Add it to
 `dictionaries-zh.js` and `dictionaries-en.js` in the same change, read it with
 `tr(t, key)`, and never render a literal label. Run `pnpm build:client` and
-`node --test tests/contracts/cockpit-client.test.mjs`: the test checks key parity,
+`node --test tests/contracts/cockpit-client.spec.mjs`: the test checks key parity,
 every static `tr`/`t` key, and CJK literals outside the zh dictionary. A missing
 key renders the key itself — that is a bug, not a fallback.
 
@@ -64,10 +64,10 @@ branch — loading, error, legacy, not ready, and the loaded surface — goes
 through the shell. Live evidence:
 [BUG-001](../../../../_backlog/_archive/research/2026-10-25-cockpit-shell/observation.md).
 
-Tests: `tests/lib/cockpit/cockpit.proc.test.mjs` (projection/route),
-`tests/lib/cockpit/cockpit-cases.proc.test.mjs` (cases route),
-`tests/contracts/cockpit-client.test.mjs` (module registration smoke),
-`tests/contracts/cockpit-documents.test.mjs` (model-free document replay),
-`tests/contracts/cockpit-shell.test.mjs` (shell height/overflow/inset), and
-`tests/contracts/client-modules.test.mjs` (module graph, build freshness, export
+Tests: `tests/lib/cockpit/cockpit.e2e.mjs` (projection/route),
+`tests/lib/cockpit/cockpit-cases.e2e.mjs` (cases route),
+`tests/contracts/cockpit-client.spec.mjs` (module registration smoke),
+`tests/contracts/cockpit-documents.spec.mjs` (model-free document replay),
+`tests/contracts/cockpit-shell.spec.mjs` (shell height/overflow/inset), and
+`tests/contracts/client-modules.spec.mjs` (module graph, build freshness, export
 shape against the real Loader).

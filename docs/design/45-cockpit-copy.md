@@ -54,7 +54,7 @@ stay in English. This page is the one owner of that boundary.
 2. Read it with `tr(t, 'key')` (or `t('key')`); never write the text directly in
    a component.
 3. Run `pnpm build:client` and
-   `node --test tests/contracts/cockpit-client.test.mjs`. A one-sided key, a
+   `node --test tests/contracts/cockpit-client.spec.mjs`. A one-sided key, a
    `tr` reference with no key, or a CJK literal outside the zh dictionary fails.
 
 A language name (`中文`/`English`) is self-described and keeps its own spelling
@@ -83,19 +83,19 @@ and the client README how-to — four carriers, one owner; do not add a fifth.
 
 ## Tests
 
-- `tests/contracts/locale-default.test.mjs` pins the bundle default and the
+- `tests/contracts/locale-default.spec.mjs` pins the bundle default and the
   no-forced-locale rule.
-- `tests/contracts/cockpit-client.test.mjs` captures both dictionaries and
+- `tests/contracts/cockpit-client.spec.mjs` captures both dictionaries and
   asserts key parity, every static `tr`/`t` key, no CJK literal outside the zh
   dictionary, and `FINAL`, `D-ID`/`DEC`, and the Chinese prose examples.
 - A one-sided key, a `tr` reference with no key, or a CJK literal outside the zh
   dictionary is a test failure; a fully literal English string is a review rule.
   A deliberately English identifier is not a failure.
-- `tests/contracts/executive-language.test.mjs` pins the case-language preset
+- `tests/contracts/executive-language.spec.mjs` pins the case-language preset
   rule and both the Chinese and English five-line/card templates.
 
 ## See also
 
 - The cockpit surfaces: [40-cockpit](40-cockpit.md)
 - The locale default: [D117](../decisions.md) (D42 is its history)
-- The bundle tests: [cockpit-client.test.mjs](../../tests/contracts/cockpit-client.test.mjs)
+- The bundle tests: [cockpit-client.spec.mjs](../../tests/contracts/cockpit-client.spec.mjs)

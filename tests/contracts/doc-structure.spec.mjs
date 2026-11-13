@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { suiteName } from '../../checks/test/lanes.mjs';
+import { isSuiteFile, suiteName } from '../../checks/test/lanes.mjs';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -116,7 +116,7 @@ test('the tests/lib map names every suite', () => {
   for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     for (const name of fs.readdirSync(path.join(root, dir, entry.name))) {
-      if (name.endsWith('.test.mjs')) files.push(suiteName(name));
+      if (isSuiteFile(name)) files.push(suiteName(name));
     }
   }
   const map = read(`${dir}/README.md`);
@@ -135,7 +135,7 @@ test('the tests/helpers map names every bundle module', () => {
 test('tests/lib has no flat suites and only the declared concern groups', () => {
   const dir = 'tests/lib';
   const entries = fs.readdirSync(path.join(root, dir), { withFileTypes: true });
-  const flat = entries.filter((entry) => entry.isFile() && entry.name.endsWith('.test.mjs')).map((entry) => entry.name);
+  const flat = entries.filter((entry) => entry.isFile() && isSuiteFile(entry.name)).map((entry) => entry.name);
   const groups = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
   assert.deepEqual(flat, [], `flat suites under ${dir}/: ${flat.join(', ')}`);
   assert.deepEqual(groups, ['case', 'cockpit', 'core', 'evidence', 'gates', 'host', 'state']);
@@ -159,7 +159,7 @@ test('the tests/lib map places every suite in the group that owns it', () => {
   for (const [group, suites] of map) {
     for (const suite of suites) {
       listed.add(suite);
-      const present = new Set(fs.readdirSync(path.join(root, 'tests/lib', group)).filter((name) => name.endsWith('.test.mjs')).map(suiteName));
+      const present = new Set(fs.readdirSync(path.join(root, 'tests/lib', group)).filter(isSuiteFile).map(suiteName));
       if (!present.has(suite)) {
         failures.push(`${suite} is listed under ${group}/ but no suite file names it in tests/lib/${group}/`);
       }
@@ -168,7 +168,7 @@ test('the tests/lib map places every suite in the group that owns it', () => {
   for (const entry of fs.readdirSync(path.join(root, 'tests/lib'), { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     for (const name of fs.readdirSync(path.join(root, 'tests/lib', entry.name))) {
-      if (!name.endsWith('.test.mjs')) continue;
+      if (!isSuiteFile(name)) continue;
       const suite = suiteName(name);
       if (!listed.has(suite)) failures.push(`${entry.name}/${name} is not in the tests/lib map`);
     }
@@ -180,7 +180,7 @@ test('tests/README names every top-level suite directory', () => {
   const readme = read('tests/README.md');
   const missing = fs.readdirSync(path.join(root, 'tests'), { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && entry.name !== 'fixtures' && entry.name !== 'helpers')
-    .filter((entry) => fs.readdirSync(path.join(root, 'tests', entry.name)).some((name) => name.endsWith('.test.mjs')))
+    .filter((entry) => fs.readdirSync(path.join(root, 'tests', entry.name)).some(isSuiteFile))
     .map((entry) => entry.name)
     .filter((name) => !readme.includes(`\`${name}/\``));
   assert.deepEqual(missing, [], `tests/README.md does not name: ${missing.join(', ')}`);
@@ -278,10 +278,10 @@ test('the lib map names every suite that drives the CLI', () => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) { walk(full); continue; }
-      if (!entry.name.endsWith('.test.mjs')) continue;
+      if (!entry.name.endsWith('.e2e.mjs')) continue;
       const text = fs.readFileSync(full, 'utf8');
       const drives = /\bbsim\(/.test(text) || /\bspawnSync\(|\bexecFileSync\(/.test(text);
-      if (drives) measured.push(path.relative(DIR_LIB, full).replace(/(\.proc)?\.test\.mjs$/, '').split(path.sep).join('/'));
+      if (drives) measured.push(suiteName(path.relative(DIR_LIB, full).split(path.sep).join('/')));
     }
   };
   walk(DIR_LIB);

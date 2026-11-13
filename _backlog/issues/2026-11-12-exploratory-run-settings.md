@@ -67,8 +67,8 @@ bug 卡或观察。不写「没有 bug」；未跑面逐条保留并标 owner。
 
 | ID | 面 | 为什么低置信 | 首批入口 |
 |---|---|---|---|
-| X1 | **设置存储 / 路由**（`_run-settings.json`、`GET/POST /bizsim/run-settings`） | 只有一条 happy-path 路由测试；normalize/atomic/坏形状/并发/路径边界都在固定夹具外；失败读会静默回落 | [`run-settings.mjs`](../../packages/bizsim-pack/src/lib/run-settings.mjs)、[`routes.mjs`](../../packages/bizsim-pack/src/cockpit/routes.mjs)、[`cockpit-cases.test.mjs`](../../tests/lib/cockpit/cockpit-cases.proc.test.mjs) |
-| X2 | **设置界面 / 入口** | 页面有本地 state + fetch + 保存状态 + 会话切换；B3/B5 没有消费者；槽位跨会话行为未跑 | [`surfaces/settings.js`](../../packages/bizsim-pack/src/client/surfaces/settings.js)、[`registration.js`](../../packages/bizsim-pack/src/client/registration.js)、[`cockpit-client.test.mjs`](../../tests/contracts/cockpit-client.test.mjs) |
+| X1 | **设置存储 / 路由**（`_run-settings.json`、`GET/POST /bizsim/run-settings`） | 只有一条 happy-path 路由测试；normalize/atomic/坏形状/并发/路径边界都在固定夹具外；失败读会静默回落 | [`run-settings.mjs`](../../packages/bizsim-pack/src/lib/run-settings.mjs)、[`routes.mjs`](../../packages/bizsim-pack/src/cockpit/routes.mjs)、[`cockpit-cases.e2e.mjs`](../../tests/lib/cockpit/cockpit-cases.e2e.mjs) |
+| X2 | **设置界面 / 入口** | 页面有本地 state + fetch + 保存状态 + 会话切换；B3/B5 没有消费者；槽位跨会话行为未跑 | [`surfaces/settings.js`](../../packages/bizsim-pack/src/client/surfaces/settings.js)、[`registration.js`](../../packages/bizsim-pack/src/client/registration.js)、[`cockpit-client.spec.mjs`](../../tests/contracts/cockpit-client.spec.mjs) |
 | X3 | **H0 创建 / 绑定** | 创建由模型执行，客户端靠 `session_id` 轮询绑定；stop、重试、同会话多 run、`DSH_SESSION_ID` 缺失、绑定失败都不在固定夹具上 | [`start/SKILL.md`](../../packages/bizsim-pack/presets/lead/skills/start/SKILL.md)、[`surfaces/brief.js`](../../packages/bizsim-pack/src/client/surfaces/brief.js)、[`cases.mjs`](../../packages/bizsim-pack/src/cockpit/cases.mjs)、[`host/workspace.mjs`](../../packages/bizsim-pack/src/host/workspace.mjs) |
 | X4 | **设置 → 运行**（pace / evidence / output / language） | 设置文件由模型读，不是确定性消费者；`custom` 的映射、证据枚举与 posture 枚举、语言跟随界面都跨层 | [`start/SKILL.md`](../../packages/bizsim-pack/presets/lead/skills/start/SKILL.md)、[`init.mjs`](../../packages/bizsim-pack/src/lib/init.mjs)、[`state.mjs`](../../packages/bizsim-pack/src/lib/state.mjs)、[`posture.mjs`](../../packages/bizsim-pack/src/lib/posture.mjs) |
 | X5 | **契约 / 生命周期 / 旧入口** | v10/v11 门槛、compass、export/import、旧 run、旧创建路由/组件与设置页并存；文档与代码有已知漂移 | [`frame.mjs`](../../packages/bizsim-pack/src/lib/gates/frame.mjs)、[`navigation.mjs`](../../packages/bizsim-pack/src/lib/navigation.mjs)、[`retire-new-case-form` change](../../openspec/changes/archive/2026-11-13-retire-new-case-form/proposal.md) |
@@ -215,7 +215,7 @@ settings store、locale handoff、workspace guard、binding 路径和 posture pa
 - `runtime/tmp/explore/round2-route.mjs`：缺 `settings` 从 200 改 400；失败 rename
   无 `.tmp`；run bundle / `/` 被拒。
 - `runtime/tmp/explore/round2-store.mjs`：locale/save 竞态、读失败不重试、cwd 清空
-  stale；修复后由 `cockpit-settings-client.test.mjs` 的 4 个新 hook 测试覆盖。
+  stale；修复后由 `cockpit-settings-client.spec.mjs` 的 4 个新 hook 测试覆盖。
 - `runtime/tmp/explore/round2-posture.mjs`：修复前 `{ok:true}`；修复后
   `Run posture appears more than once`。
 
@@ -471,7 +471,7 @@ host 时序/队列观察。
 
 - 新增 hook 测试 `the settings page follows a session workspace switch`：cwd A → B，
   页面读取 B 的 settings 并显示「慢」；**PASS**。
-- 旧 `/bizsim/cases/new` 路由：`node --test tests/lib/cockpit/new-case.proc.test.mjs`
+- 旧 `/bizsim/cases/new` 路由：`node --test tests/lib/cockpit/new-case.e2e.mjs`
   **15 pass**；UI 退役后路由仍可用。
 - `pnpm test`：**1088 pass / 0 fail**。
 - 全局 `openspec:check` / `verify:fast` 仍因并发 session 的
@@ -536,7 +536,7 @@ host 时序/队列观察。
    禁用」；当前实现是 workspace 默认，仍影响下一次 run。需要合同决定，不能直接当
    bug。
 2. **未跑面**：真页面 B5 / 跨会话切换；旧 `/bizsim/cases/new` 路由在 H0 退役后仍
-   可用（`new-case.test.mjs` 15 pass），但没有新的真页面回归。
+   可用（`new-case.e2e.mjs` 15 pass），但没有新的真页面回归。
 3. **收口**：本卡是 0-change 探索卡；bug 部分已全部归档（Round 19）。B5 决定后按
    `已结 --review` 归档，不再产生新的 bug 载体。
 

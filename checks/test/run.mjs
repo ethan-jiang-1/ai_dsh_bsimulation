@@ -19,7 +19,7 @@ import {
  *
  *   node checks/test/run.mjs --all                 # every lane, one process
  *   node checks/test/run.mjs --lane unit           # the cheap lane only
- *   node checks/test/run.mjs --lane proc --lane entry
+ *   node checks/test/run.mjs --lane spec --lane e2e
  *   node checks/test/run.mjs --all --coverage      # one instrumented process
  *   node checks/test/run.mjs --list                # what belongs where
  *
@@ -156,7 +156,7 @@ function main() {
   }
   const violations = laneViolations(ROOT);
   if (violations.length > 0) {
-    fail(`unit-lane suites must not spawn; rename them to *.proc.test.mjs:\n${violations.map((v) => `  ${v.rel} (${v.reason})`).join('\n')}`);
+    fail(`the lane grammar is broken (a spec spawns or a checks suite has the wrong suffix):\n${violations.map((v) => `  ${v.rel} (${v.reason})`).join('\n')}`);
     return;
   }
   if (options.list) {

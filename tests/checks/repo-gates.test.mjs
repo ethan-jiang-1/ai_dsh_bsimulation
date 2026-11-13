@@ -40,11 +40,11 @@ test('docs-links gate catches a broken Markdown link', () => {
 
 test('docs-links gate catches an inline path that no longer exists', () => {
   const root = tempRoot();
-  write(root, 'tests/lib/host/host-publish.test.mjs', '// present\n');
-  write(root, 'docs/a.md', 'See `tests/lib/host-publish.test.mjs` for the proof.\n');
-  expectError(checkDocsLinks(root), /inline path tests\/lib\/host-publish\.test\.mjs does not resolve/, 'docs-links');
+  write(root, 'tests/lib/host/host-publish.spec.mjs', '// present\n');
+  write(root, 'docs/a.md', 'See `tests/lib/host-publish.spec.mjs` for the proof.\n');
+  expectError(checkDocsLinks(root), /inline path tests\/lib\/host-publish\.spec\.mjs does not resolve/, 'docs-links');
 
-  write(root, 'docs/b.md', 'See `tests/lib/host/host-publish.test.mjs`.\n');
+  write(root, 'docs/b.md', 'See `tests/lib/host/host-publish.spec.mjs`.\n');
   assert.equal(checkDocsLinks(root).errors.some((error) => error.includes('docs/b.md')), false);
 });
 
@@ -303,7 +303,7 @@ test('the parity table is required and its rows name evidence', () => {
   const root = tempRoot();
   const readme = (rows) => ['# dev', '', '## Dev/product parity', '', '| # | Mechanism | Dev | Product | Allowed? | Evidence |', '|---|---|---|---|---|---|', ...rows, ''].join('\n');
   const all = [
-    '| P1 | a | b | c | yes | `tests/cli/resolver.proc.test.mjs` |',
+    '| P1 | a | b | c | yes | `tests/cli/resolver.e2e.mjs` |',
     '| P2 | a | b | c | no | `checks/gates/pack.mjs` |',
     '| P3 | a | b | c | yes | `dev/env.sh` |',
     '| P4 | a | b | c | yes | `checks/release/profile-smoke.mjs` |',
@@ -314,7 +314,7 @@ test('the parity table is required and its rows name evidence', () => {
   assert.deepEqual(checkDevParity(root).errors, []);
   write(root, 'dev/README.md', readme(all.slice(0, 5)));
   assert.match(checkDevParity(root).errors.join('\n'), /missing row P6/);
-  write(root, 'dev/README.md', readme([all[0].replace('`tests/cli/resolver.proc.test.mjs`', 'somewhere'), ...all.slice(1)]));
+  write(root, 'dev/README.md', readme([all[0].replace('`tests/cli/resolver.e2e.mjs`', 'somewhere'), ...all.slice(1)]));
   assert.match(checkDevParity(root).errors.join('\n'), /no evidence/);
   write(root, 'dev/README.md', '# dev\n');
   assert.match(checkDevParity(root).errors.join('\n'), /no "## Dev\/product parity" section/);

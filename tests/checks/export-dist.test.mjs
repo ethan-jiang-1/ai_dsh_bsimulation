@@ -8,7 +8,7 @@ test('a clean tree does not block export-dist', () => {
 });
 
 test('a dirty tree blocks export-dist unless explicitly allowed', () => {
-  const status = ' M packages/bizsim-pack/presets/lead/preset.patch.yml\n?? tests/checks/fresh-start.proc.test.mjs\n';
+  const status = ' M packages/bizsim-pack/presets/lead/preset.patch.yml\n?? tests/checks/fresh-start.test.mjs\n';
   assert.match(dirtyTreeProblem(status), /working tree is dirty/);
   assert.match(dirtyTreeProblem(status), /preset\.patch\.yml/);
   assert.equal(dirtyTreeProblem(status, true), null);

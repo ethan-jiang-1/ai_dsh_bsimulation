@@ -83,7 +83,7 @@ source dev/env.sh            # DSH_HOME=runtime/harness-home; bare dsh is interc
 pnpm dsh --version           # submodule source CLI; Web page needs built dist or --dsh-bin
 pnpm verify                  # full gates, incl. pack-install; verify:fast skips pack
 DSH_BIN="$(type -P dsh)" pnpm verify  # fresh clone without a vendor Web build
-pnpm test / test:unit        # every lane / the cheap lane (docs/testing.md)
+pnpm test / test:spec        # every lane / the cheap lane (docs/testing.md)
 pnpm openspec:check          # openspec validate + change/card shape
 pnpm backlog:new issue|bug|research --slug <slug>   # scaffold a card
 pnpm backlog:status          # live cards + next action
@@ -129,7 +129,7 @@ pnpm dev:gui                 # dev Web surface: reuse-first, prints URL; never 3
   [docs/CONTEXT.md](docs/CONTEXT.md); the `terms` gate fails a live carrier that
   reintroduces a retired word. Do not coin a second name for the same object.
 - **Bilingual UI copy.** Every client string ships in `zh` + `en` in the same
-  change; owner [45-cockpit-copy](docs/design/45-cockpit-copy.md), detector `cockpit-client.test.mjs`.
+  change; owner [45-cockpit-copy](docs/design/45-cockpit-copy.md), detector `cockpit-client.spec.mjs`.
 - **No notes layer.** Decisions: `openspec/changes/<id>/design.md` + one-line
   `docs/decisions.md` entries. Cards graduate via the method; the change and the
   card archive together.

@@ -1,6 +1,6 @@
 # tests/lib — keyless logic, grouped by concern
 
-Seven concern groups, one file per seam. A flat `tests/lib/*.test.mjs` is
+Seven concern groups, one file per seam. A flat `tests/lib/*.spec.mjs` is
 rejected by the layout guard; add a new suite to the group that owns the
 behavior, then register it here and in `docs/spec-trace.md`.
 
@@ -14,7 +14,7 @@ behavior, then register it here and in `docs/spec-trace.md`.
 | `cockpit/` | `cockpit`, `cockpit-cases`, `cockpit-process`, `new-case`, `run-settings` | projection, documents, new-case entry, settings mapping |
 | `core/` | `md`, `permissions`, `isolation`, `calc`, `run-record`, `env`, `bp-source`, `pack` | shared helpers, safety, one-page pack |
 
-All files carry the `.test.mjs` suffix and run from the repository root:
+All files carry a lane suffix (`.spec.mjs` in-process, `.e2e.mjs` when they spawn `bsim`) and run from the repository root:
 
 ```sh
 pnpm test
@@ -35,7 +35,7 @@ The suite map, fixtures, and helpers: [tests/README](../README.md).
 `lib/` is still a library rule when the only public door is the command line.
 These suites spawn `bsim` (or a shell) instead of importing a module, so they are
 slower and they can fail for environment reasons. The list is checked against the
-source by `tests/contracts/doc-structure.test.mjs`; a suite that starts spawning
+source by `tests/contracts/doc-structure.spec.mjs`; a suite that starts spawning
 the CLI without appearing here fails the suite.
 
 - `state/human-control`, `state/comparison-set`, `state/failure-rerun`,

@@ -87,7 +87,7 @@ proves the code path, not model behavior; label it as such.
 
 | Behavior | Simulation | What it does not prove |
 |---|---|---|
-| Host `present` → `logs/present.jsonl` → `publish` | `tests/lib/host/host-publish.test.mjs` (real host `apply`, fake event bus) | a real model turn chose to call `present` |
+| Host `present` → `logs/present.jsonl` → `publish` | `tests/lib/host/host-publish.spec.mjs` (real host `apply`, fake event bus) | a real model turn chose to call `present` |
 | previous release → current run | `pnpm run release:upgrade-smoke -- --ref <previous-release-ref>` (real historical pack) | a user's live deployment/upgrade |
 | Linux | `.github/workflows/release-canary.yml` (`ubuntu-latest`: `pnpm verify` + `pnpm test`) | not run on this macOS host; CI is the evidence |
 | Windows paths | optional `release:windows-canary` + non-blocking CI job | anything on Windows; not a release blocker |
@@ -229,7 +229,7 @@ pack compatibility event; widen the ceiling only after the new host is tested.
 
    The generator copies `engines.dsh` unchanged, emits `name@version` as the
    install target, and carries the inline icon plus the declared
-   category/labels/sort keys. `tests/checks/market-index.proc.test.mjs` runs the
+   category/labels/sort keys. `tests/checks/market-index.test.mjs` runs the
    pinned host's own `parseMarketIndex` over the generated document, and
    `pnpm verify` refuses a committed index whose version or engine range no
    longer matches the manifest (an absent file is accepted until the first

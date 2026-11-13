@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isSuiteFile } from '../../checks/test/lanes.mjs';
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const URL_PATHNAME_AFTER_IMPORT_META = new RegExp('new URL\\([^)]*import\\.meta\\.url[^)]*\\)\\.pathname');
@@ -48,7 +49,7 @@ test('tests do not resolve repo paths from the process cwd', () => {
     for (const entry of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
       const child = path.join(rel, entry.name);
       if (entry.isDirectory()) walk(child);
-      else if (entry.name.endsWith('.test.mjs')) {
+      else if (isSuiteFile(entry.name)) {
         const text = fs.readFileSync(path.join(root, child), 'utf8');
         if (REPO_PATH_FROM_CWD.test(text)) failures.push(child);
       }

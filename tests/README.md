@@ -8,7 +8,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | `lib/` | grouped state/run/check logic (`state/`, `gates/`, `evidence/`, `case/`, `host/`, `cockpit/`, `core/`) |
 | `contracts/` | product contracts: specs, docs↔code tables, module surfaces, authority text |
 | `checks/` | the dev gates and audits themselves (`checks/` infra) |
-| `cli/` | end-to-end `bsim` sequences (including init → closed); `surface.test.mjs` holds the command/flag surface |
+| `cli/` | end-to-end `bsim` sequences (including init → closed); `surface.e2e.mjs` holds the command/flag surface |
 | `installation/` | install *logic* against a fake host: home resolution, profile patch, and setup/doctor boundaries. The **real** tarball install is the `pack-install` gate in `pnpm verify`; the test suite does not re-run it |
 | `helpers/` | shared run builder, fixtures, CLI runner |
 | `fixtures/bp/` | sample BP for keyless runs |
@@ -37,13 +37,15 @@ Every suite declares its lane by suffix; the table lives in
 
 | Suffix / path | Lane | Command | What it may do |
 |---|---|---|---|
-| `*.test.mjs` | unit | `pnpm test:unit` | in-process; no child process |
-| `*.proc.test.mjs` | proc | `pnpm test:proc` | spawn the product or a script |
-| `*.entry.test.mjs` | entry | `pnpm test:entry` | real browser, host, or tarball |
-| `tests/checks/` | checks | `pnpm test:checks` | exercise the dev gates |
+| `*.spec.mjs` | spec | `pnpm test:spec` | in-process; no child process |
+| `*.e2e.mjs` | e2e | `pnpm test:e2e` | spawn the product or a script |
+| `*.entry.mjs` | entry | `pnpm test:entry` | real browser, host, or tarball |
+| `tests/checks/*.test.mjs` | checks | `pnpm test:checks` | exercise the dev gates |
 
-The cheapest lane that can falsify the claim wins. A unit suite that starts
-spawning is a misdeclaration: the runner refuses to run it — rename the file.
+The cheapest lane that can falsify the claim wins. A spec suite that starts
+spawning is a misdeclaration: the runner refuses to run it — rename the file to
+`*.e2e.mjs`. The suffixes mirror DSH's `.spec` / `.e2e` / `.test` vocabulary and do
+not overlap, so the name alone selects the lane.
 `entry` is empty until the client entry lane lands; the runner prints that state
 and names its owner instead of passing silently.
 
@@ -56,23 +58,23 @@ set of files, not a mandate to read every test.
 |---|---|
 | run state, phases, decisions | `lib/state/` |
 | gates and artifact shape | `lib/gates/` |
-| Basis, sources, scenarios, research | `lib/gates/sources.test.mjs`, `lib/gates/scenario.test.mjs`, `lib/core/calc.test.mjs`, `lib/evidence/research.test.mjs`, `lib/evidence/egress.test.mjs` |
-| case identity, portability, export | `lib/case/`, `cli/export.test.mjs` |
+| Basis, sources, scenarios, research | `lib/gates/sources.spec.mjs`, `lib/gates/scenario.spec.mjs`, `lib/core/calc.spec.mjs`, `lib/evidence/research.e2e.mjs`, `lib/evidence/egress.spec.mjs` |
+| case identity, portability, export | `lib/case/`, `cli/export.e2e.mjs` |
 | trace and session log | `lib/evidence/` |
 | cockpit | `lib/cockpit/`, `contracts/cockpit-*.test.mjs` |
 | bilingual UI / locale regression | `pnpm test:bilingual` (locale metadata vs dictionaries, tab/form copy, presets/reference, pack, init language) |
-| CLI surface and lifecycle | `cli/surface.test.mjs`, `cli/lifecycle.test.mjs`, `cli/runs.test.mjs` |
-| setup, doctor, clean | `cli/setup.test.mjs`, `cli/setup-data.test.mjs`, `installation/setup-doctor-boundaries.test.mjs` |
+| CLI surface and lifecycle | `cli/surface.e2e.mjs`, `cli/lifecycle.e2e.mjs`, `cli/runs.e2e.mjs` |
+| setup, doctor, clean | `cli/setup.e2e.mjs`, `cli/setup-data.e2e.mjs`, `installation/setup-doctor-boundaries.e2e.mjs` |
 | dev gates and audits | `checks/*.test.mjs` |
 | install and release artifact | `installation/*.test.mjs`; the real tarball install is the `pack-install` verify gate; tests cover the install logic only |
-| docs / specs / traceability | `contracts/doc-*.test.mjs`, `contracts/spec-trace.test.mjs`, `contracts/module-surface.test.mjs` |
+| docs / specs / traceability | `contracts/doc-*.test.mjs`, `contracts/spec-trace.spec.mjs`, `contracts/module-surface.spec.mjs` |
 
 Run:
 
 ```sh
 pnpm test            # every lane, one process; works from any cwd
-pnpm test:unit       # the cheap lane (milliseconds per file)
-pnpm test:proc       # the lanes that spawn the product
+pnpm test:spec       # the cheap lane (milliseconds per file)
+pnpm test:e2e        # the suites that spawn the product
 pnpm test:bilingual  # fast zh/en regression: dictionaries, tab/form copy, presets, pack (~3s)
 pnpm test:coverage   # same suite; the floor lives in checks/test/run.mjs
 ```
@@ -116,7 +118,7 @@ test:coverage:client` instruments only `src/client/**` and writes
 `product-file-floor` change brings it under the gate). `packages/bizsim-pack/src/client/client.js`
 is generated and **not** instrumented; its modules are. Repo tooling (`checks/`,
 `probes/`) is measured by its own tests, not by this floor. Its contracts are
-pinned by `tests/contracts/client-modules.test.mjs`, the cockpit document tests,
+pinned by `tests/contracts/client-modules.spec.mjs`, the cockpit document tests,
 and the real-browser entry.
 Keep the `--test-coverage-include` scope in place; without it the same run counts
 the test corpus and reports a comfortable number that means nothing
@@ -130,7 +132,7 @@ is restated here — `pnpm test:coverage` prints both.
 The per-group map for `lib/`: [tests/lib/README.md](lib/README.md).
 
 Which test proves which requirement: [docs/spec-trace.md](../docs/spec-trace.md)
-(kept 1:1 with `openspec/specs/` by `contracts/spec-trace.test.mjs`). A real
+(kept 1:1 with `openspec/specs/` by `contracts/spec-trace.spec.mjs`). A real
 session-log fixture also lives at [snapshots/session](../snapshots/session/).
 
 Coverage excludes generated `bsim-data-*` temporary fixture trees; they are copies, not source.

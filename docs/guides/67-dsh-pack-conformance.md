@@ -128,34 +128,34 @@ implementation-level ones are:
 
 | Claim | Evidence |
 |---|---|
-| Bundle metadata/patch/icon/locale; no `bin`; bounded engine | `checks/gates/pack.mjs` + `tests/checks/framework.proc.test.mjs` |
-| Tarball contents / tracked surface | `checks/release/artifact.mjs` + `tests/checks/release-artifact.test.mjs` + `tests/installation/artifact-clean.proc.test.mjs` |
+| Bundle metadata/patch/icon/locale; no `bin`; bounded engine | `checks/gates/pack.mjs` + `tests/checks/framework.test.mjs` |
+| Tarball contents / tracked surface | `checks/release/artifact.mjs` + `tests/checks/release-artifact.test.mjs` + `tests/installation/artifact-clean.e2e.mjs` |
 | Clean install + standalone + uninstall + no pack writes | `checks/release/profile-smoke.mjs` + `pack-install` |
-| Market index is a valid format-1 document | `tests/checks/market-index.proc.test.mjs` (pinned host `parseMarketIndex`) |
+| Market index is a valid format-1 document | `tests/checks/market-index.test.mjs` (pinned host `parseMarketIndex`) |
 | Generated manual repeats the release facts | `tests/checks/manual-facts.test.mjs` + `checks/gates/release.mjs` digest row |
 | Real activation (boot, port accepts, no activation error) | `checks/release/profile-smoke.mjs` (boot) + `pack-install` |
-| Preset layout / bundled skill root resolves (keyless) | `tests/contracts/presets.test.mjs` :: every preset bundledSkillDir resolves to a real skill root |
-| Pack identity / mismatch / moved run | `tests/lib/gates/agent-pack.proc.test.mjs`, `tests/lib/case/portability.proc.test.mjs` |
-| closed vs published | `tests/lib/gates/publish.test.mjs` |
-| run isolation | `tests/lib/core/isolation.proc.test.mjs` |
-| Concurrent single writer (fail closed, exactly once) | `tests/cli/concurrency.proc.test.mjs` |
-| Model-visible request rebuilds from a fixture log | `tests/lib/evidence/replay.test.mjs` |
-| Effective preset = last seat selection | `tests/lib/evidence/replay.test.mjs`, `tests/lib/evidence/trace.test.mjs` |
-| Restricted run fences the shell to the run CLI | `tests/lib/evidence/egress.test.mjs` |
-| Setup home roots (whitelist diff) | `tests/cli/setup-data.proc.test.mjs` |
-| host effective directory | `tests/lib/host/host-directory.test.mjs` |
-| Home/data/doctor boundaries | `tests/installation/home-resolution.test.mjs`, `setup-doctor-boundaries.test.mjs` |
-| Profile coexistence (dedicated/shared) | `checks/release/profile-smoke.mjs` shared smoke + `tests/installation/setup-doctor-boundaries.proc.test.mjs` |
-| Workspace/run resolver/session containment | `tests/installation/case-boundaries.proc.test.mjs` |
-| Run/deployment data card / doctor inventory / clean | `tests/cli/setup-data.proc.test.mjs` + `tests/contracts/doc-contract.test.mjs` |
-| Setup record per profile | `tests/cli/setup-data.proc.test.mjs` + `tests/installation/setup-doctor-boundaries.proc.test.mjs` |
-| Portable present receipt (log-first, `receipt-only` fallback) | `tests/lib/gates/present-receipt.test.mjs`, `tests/lib/host/host-receipt.test.mjs`, `tests/lib/gates/publish.test.mjs` |
-| BP provenance note (basename, digest, no machine path) | `tests/lib/core/bp-source.test.mjs` |
-| Schema compatibility / accept / migrate | `tests/lib/case/compat.proc.test.mjs`, `tests/lib/case/pack-id.test.mjs`, `tests/lib/gates/agent-pack.proc.test.mjs` |
-| Session-log adapter / canonical path | `tests/lib/evidence/session-adapter.proc.test.mjs`, `tests/lib/evidence/session-log.test.mjs` |
-| Workspace resolution / DSH-owned guards | `tests/cli/setup-data.proc.test.mjs`, `tests/lib/case/portability.proc.test.mjs` |
-| Export/import tar and manifest | `tests/lib/case/case-tar.test.mjs`, `tests/cli/export.proc.test.mjs` |
-| Archive/restore/purge | `tests/cli/archive.proc.test.mjs` |
+| Preset layout / bundled skill root resolves (keyless) | `tests/contracts/presets.spec.mjs` :: every preset bundledSkillDir resolves to a real skill root |
+| Pack identity / mismatch / moved run | `tests/lib/gates/agent-pack.e2e.mjs`, `tests/lib/case/portability.e2e.mjs` |
+| closed vs published | `tests/lib/gates/publish.spec.mjs` |
+| run isolation | `tests/lib/core/isolation.e2e.mjs` |
+| Concurrent single writer (fail closed, exactly once) | `tests/cli/concurrency.e2e.mjs` |
+| Model-visible request rebuilds from a fixture log | `tests/lib/evidence/replay.spec.mjs` |
+| Effective preset = last seat selection | `tests/lib/evidence/replay.spec.mjs`, `tests/lib/evidence/trace.spec.mjs` |
+| Restricted run fences the shell to the run CLI | `tests/lib/evidence/egress.spec.mjs` |
+| Setup home roots (whitelist diff) | `tests/cli/setup-data.e2e.mjs` |
+| host effective directory | `tests/lib/host/host-directory.spec.mjs` |
+| Home/data/doctor boundaries | `tests/installation/home-resolution.spec.mjs`, `setup-doctor-boundaries.e2e.mjs` |
+| Profile coexistence (dedicated/shared) | `checks/release/profile-smoke.mjs` shared smoke + `tests/installation/setup-doctor-boundaries.e2e.mjs` |
+| Workspace/run resolver/session containment | `tests/installation/case-boundaries.e2e.mjs` |
+| Run/deployment data card / doctor inventory / clean | `tests/cli/setup-data.e2e.mjs` + `tests/contracts/doc-contract.spec.mjs` |
+| Setup record per profile | `tests/cli/setup-data.e2e.mjs` + `tests/installation/setup-doctor-boundaries.e2e.mjs` |
+| Portable present receipt (log-first, `receipt-only` fallback) | `tests/lib/gates/present-receipt.spec.mjs`, `tests/lib/host/host-receipt.spec.mjs`, `tests/lib/gates/publish.spec.mjs` |
+| BP provenance note (basename, digest, no machine path) | `tests/lib/core/bp-source.spec.mjs` |
+| Schema compatibility / accept / migrate | `tests/lib/case/compat.e2e.mjs`, `tests/lib/case/pack-id.spec.mjs`, `tests/lib/gates/agent-pack.e2e.mjs` |
+| Session-log adapter / canonical path | `tests/lib/evidence/session-adapter.e2e.mjs`, `tests/lib/evidence/session-log.spec.mjs` |
+| Workspace resolution / DSH-owned guards | `tests/cli/setup-data.e2e.mjs`, `tests/lib/case/portability.e2e.mjs` |
+| Export/import tar and manifest | `tests/lib/case/case-tar.spec.mjs`, `tests/cli/export.e2e.mjs` |
+| Archive/restore/purge | `tests/cli/archive.e2e.mjs` |
 
 Live page/model turns are **controlled observations**, not CI gates. `pnpm
 verify` includes `pack-install` (keyless); a real model turn is separate.

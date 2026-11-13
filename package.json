@@ -23,11 +23,9 @@
     "backlog:move": "node checks/backlog/move.mjs",
     "pretest": "node -e \"require('node:fs').mkdirSync('runtime/reports/test',{recursive:true})\"",
     "test": "node checks/test/run.mjs --all",
-    "test:unit": "node checks/test/run.mjs --lane unit",
-    "test:proc": "node checks/test/run.mjs --lane proc",
     "test:entry": "node checks/test/run.mjs --lane entry --allow-empty",
     "test:checks": "node checks/test/run.mjs --lane checks",
-    "test:bilingual": "node --import ./checks/test/preload.mjs --test --test-reporter=spec tests/checks/market-index.proc.test.mjs tests/contracts/locale-default.test.mjs tests/contracts/cockpit-client.test.mjs tests/contracts/executive-language.test.mjs tests/lib/core/pack.proc.test.mjs tests/lib/state/state.proc.test.mjs tests/cli/case-creation.proc.test.mjs",
+    "test:bilingual": "node --import ./checks/test/preload.mjs --test --test-reporter=spec tests/checks/market-index.test.mjs tests/contracts/locale-default.spec.mjs tests/contracts/cockpit-client.spec.mjs tests/contracts/executive-language.spec.mjs tests/lib/core/pack.e2e.mjs tests/lib/state/state.e2e.mjs tests/cli/case-creation.e2e.mjs",
     "pretest:coverage": "node -e \"require('node:fs').mkdirSync('runtime/reports/test',{recursive:true})\"",
     "test:coverage": "node checks/test/run.mjs --all --coverage",
     "test:coverage:client": "node checks/test/run.mjs --all --coverage --client",
@@ -48,7 +46,9 @@
     "market:index": "node checks/release/market-index.mjs",
     "test:page": "node probes/e2e/dom-replay.mjs",
     "test:page:dsh": "node probes/e2e/dsh-page.mjs",
-    "test:page:decision": "node probes/e2e/decision-signedin.mjs"
+    "test:page:decision": "node probes/e2e/decision-signedin.mjs",
+    "test:spec": "node checks/test/run.mjs --lane spec",
+    "test:e2e": "node checks/test/run.mjs --lane e2e"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:*",

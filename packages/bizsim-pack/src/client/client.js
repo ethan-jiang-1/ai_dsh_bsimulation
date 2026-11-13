@@ -33,7 +33,7 @@ var ID = 'dsh-bizsim-pack';
     var MAX_CASE_PATHS = 50;
     var MAX_NEW_BP_BYTES = 1024 * 1024;
 
-// The zh dictionary: every key is bilingual; cockpit-client.test.mjs checks parity.
+// The zh dictionary: every key is bilingual; cockpit-client.spec.mjs checks parity.
 
     // --- Dictionaries: every user-facing label; identifiers stay English ---
 var ZH = {
@@ -333,7 +333,7 @@ var ZH = {
       'new.open': '新建推演',
     };
 
-// The en dictionary: every key is bilingual; cockpit-client.test.mjs checks parity.
+// The en dictionary: every key is bilingual; cockpit-client.spec.mjs checks parity.
 
 var EN = {
       'tab.title': 'BizSim',

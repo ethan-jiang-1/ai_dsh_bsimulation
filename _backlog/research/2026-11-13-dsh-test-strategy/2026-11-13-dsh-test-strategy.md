@@ -149,12 +149,12 @@ DSH 的 M7 之所以有效，不是因为它"复盘"，是因为它规定复盘�
 
 不要在一场"向 DSH 学习"的运动里，把自己已经做对的东西拆了：
 
-1. **[docs/spec-trace.md](../../../docs/spec-trace.md)**：176 条 requirement 1:1 对到一条具名测试，且由 `spec-trace.test.mjs` 守。DSH 没有这张表（它靠政策 + 快照 + 评审）。这是独有的"需求→证据"骨架；应该保留，并让它指向**车道**而不只是文件。
+1. **[docs/spec-trace.md](../../../docs/spec-trace.md)**：176 条 requirement 1:1 对到一条具名测试，且由 `spec-trace.spec.mjs` 守。DSH 没有这张表（它靠政策 + 快照 + 评审）。这是独有的"需求→证据"骨架；应该保留，并让它指向**车道**而不只是文件。
 2. **`accepted-contract consistency` 这个中间证据等级**（[evaluation.md](../../../docs/evaluation.md)）。DSH 对"手搭挂载"是一票否决；我们用三个等级把"证明了契约"和"证明了入口"分开，更诚实。保留它，但要用真入口把 `ui` 面的等级顶上去。
 3. **Delivery Record 的 `未执行的检查` + closeout 门**：归档门拒绝"点名自己未跑任务"的 change，vacuity 规则拒绝空输入。这是把"skipped=失败"下沉到单个 change 的粒度。
 4. **每文件 hermetic home**（[checks/test/preload.mjs](../../../checks/test/preload.mjs)）：每个测试文件一个空 temp `DSH_HOME`，把"读到开发者 home"变成一条会红的守卫。与 DSH 的 "own each acquired resource" 同源，刚用 122–157s→32–39s 证明了价值。
 5. **keyless 必需 + controlled observation 显式标注**：我们不是模型厂，没有"推理便宜"的前提；把真模型回合标成受控观察、不冒充门，是对的。with-key 政策不能照搬。
-6. **一张已经真实维护的成本地图**：`tests/lib/README.md` 的 "Suites that drive the CLI" 列了 21 个直接起进程的套件，并由 `doc-structure.test.mjs` 与源码逐条对齐（多一个少一个都红）。绝大多数仓库连"哪些测试贵"都不知道；我们知道了，只是还没把它变成开关。L1 不是从零建车道，是把这张表提升成机制。
+6. **一张已经真实维护的成本地图**：`tests/lib/README.md` 的 "Suites that drive the CLI" 列了 21 个直接起进程的套件，并由 `doc-structure.spec.mjs` 与源码逐条对齐（多一个少一个都红）。绝大多数仓库连"哪些测试贵"都不知道；我们知道了，只是还没把它变成开关。L1 不是从零建车道，是把这张表提升成机制。
 
 另外，1,119 条用例标题里 **0 条 "should"**，全是行为命题——DSH 的命名纪律我们已经做到了；把它写进政策页固定下来即可，不需要重建。
 
@@ -175,7 +175,7 @@ DSH 的 M7 之所以有效，不是因为它"复盘"，是因为它规定复盘�
 
 - **机制**：DSH 的"空间完备"不靠自觉，靠文法。我们的目录已经分了关切，`tests/lib/README.md` 也已经有被门禁锁住的成本清单——但命令还是只有一个 glob，所以"知道哪些贵"没有变成"能只跑便宜的"。
 - **最小形态**：`*.test.mjs`（进程内 unit）、`*.proc.test.mjs`（起子进程）、`*.entry.test.mjs`（真浏览器 / 真 tarball / 真 profile）；`tests/checks/` 保持开发门车道。四条命令：`test:unit` / `test:proc` / `test:entry` / `test:checks`，`pnpm test` 仍跑全部。把 [suite-discovery.test.mjs](../../../tests/checks/suite-discovery.test.mjs) 从"每个文件被某个 glob 覆盖"升级为"**恰好命中一条车道**"；顺带一条 10 行的命名门（`golden` → 红，`expected` 才对）。
-- **验收与反例**：把 `did-settlement.test.mjs` 改名 `*.proc.test.mjs` 后 `pnpm test:unit` 不再包含它；把一条 proc 文件放回 unit 车道，discovery 门红。反例：只改名、不给独立命令与预算——形同虚设。
+- **验收与反例**：把 `did-settlement.e2e.mjs` 改名 `*.proc.test.mjs` 后 `pnpm test:unit` 不再包含它；把一条 proc 文件放回 unit 车道，discovery 门红。反例：只改名、不给独立命令与预算——形同虚设。
 
 ### L2 政策页
 

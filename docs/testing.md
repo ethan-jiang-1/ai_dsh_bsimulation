@@ -11,19 +11,28 @@ decoration, not evidence.
 
 | Lane | Suffix / path | Command | What it may do | Budget |
 |---|---|---|---|---|
-| unit | `*.test.mjs` | `pnpm test:unit` | in-process; no child process | milliseconds |
-| proc | `*.proc.test.mjs` | `pnpm test:proc` | spawn the product or a script | seconds |
-| entry | `*.entry.test.mjs` | `pnpm test:entry` | real browser, host, or tarball | one per seam |
-| checks | `tests/checks/` | `pnpm test:checks` | exercise the dev gates themselves | seconds |
+| spec | `*.spec.mjs` | `pnpm test:spec` | in-process; no child process | milliseconds |
+| e2e | `*.e2e.mjs` | `pnpm test:e2e` | spawn the product or a script | seconds |
+| entry | `*.entry.mjs` | `pnpm test:entry` | real browser, host, or tarball | one per seam |
+| checks | `tests/checks/*.test.mjs` | `pnpm test:checks` | exercise the dev gates themselves | seconds |
+
+The suffixes mirror DSH's vocabulary (`.spec`, `.e2e`, `.test` for its
+`node --test` policy suites) and do not overlap: the name alone selects the
+lane, without a runner. Future evidence keeps the same shape — `*.snapshot.mjs`
+for recorded replay, `*.expected.e2e.mjs` for owner-local expected output,
+`*.perf.mjs` / `*.stress.mjs` / `*.bench.mjs` for diagnostics that never enter a
+required lane. They are reserved names, not lanes, until the assets exist.
 
 `pnpm test` runs every lane. The runner (`checks/test/run.mjs`) is the only
 entry: it discovers the tree, assigns each suite to exactly one lane, and refuses
-an orphan, a lane with no owner, or a unit-lane suite that spawns. Rename the
+an orphan, a lane with no owner, or a spec suite that spawns. Rename the
 file — do not silence the runner. An empty lane is a visible state and must name
-its owner (`entry` → `client-module-graph`).
+its owner (`entry` → `client-entry-lane`).
 
-A suite that starts a child process is a `proc` suite even when it lives under
+A suite that starts a child process is an `e2e` suite even when it lives under
 `tests/lib/`. The directory names the subject; the suffix names the evidence.
+`pnpm test` runs every lane; DSH's `pnpm test` runs its unit tier only, so
+`pnpm test:spec` is the closer analogue there.
 
 ## Which evidence for which change
 
@@ -32,9 +41,9 @@ cross rows; give each row its own evidence.
 
 | Change | Minimum evidence | Assembly / entry evidence | Anti-pattern |
 |---|---|---|---|
-| pure logic / state machine | unit: boundaries, malformed input, exact limits | none | spawn `bsim` to test a function |
-| a gate's predicate | unit + one negative case per rejection path | `bsim check` on a real run bundle | testing only the accepting input; an empty input passes |
-| CLI command surface | proc: exit code, stderr, file effects in a temp workspace | one real command through the tarball or entry lane | importing the handler and skipping the exit code |
+| pure logic / state machine | spec: boundaries, malformed input, exact limits | none | spawn `bsim` to test a function |
+| a gate's predicate | spec + one negative case per rejection path | `bsim check` on a real run bundle | testing only the accepting input; an empty input passes |
+| CLI command surface | e2e: exit code, stderr, file effects in a temp workspace | one real command through the tarball or entry lane | importing the handler and skipping the exit code |
 | client UI (`src/client/**`) | contract (`accepted-contract consistency`) | real browser entry: four tabs, settings label, one error state | asserting effects through a fake React runtime |
 | preset / skill / scaffold (model-visible) | structure contract (YAML, description, inject) | assembled surface snapshot + human diff review | a regex over the prompt text |
 | pack / install / release | `pack-artifact` (identity, digest, version) | `pack-install`: real tarball → real profile → doctor | testing install logic and claiming an install |
@@ -56,7 +65,8 @@ cross rows; give each row its own evidence.
 ## Commands
 
 ```sh
-pnpm test:unit      # the cheap lane; every commit
+pnpm test:spec      # the cheap lane while iterating
+pnpm test:e2e       # the suites that spawn the product
 pnpm test           # all lanes, one process
 pnpm test:coverage  # all lanes + the floor in checks/test/run.mjs
 pnpm verify         # structure, pack, install, docs

@@ -7,11 +7,11 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
 const FILES = [
-  'tests/contracts/cockpit-client.test.mjs',
-  'tests/contracts/cockpit-documents.test.mjs',
-  'tests/contracts/cockpit-shell.test.mjs',
-  'tests/contracts/cockpit-surface.test.mjs',
-  'tests/contracts/cockpit-settings-client.test.mjs',
+  'tests/contracts/cockpit-client.spec.mjs',
+  'tests/contracts/cockpit-documents.spec.mjs',
+  'tests/contracts/cockpit-shell.spec.mjs',
+  'tests/contracts/cockpit-surface.spec.mjs',
+  'tests/contracts/cockpit-settings-client.spec.mjs',
 ];
 
 test('every client contract suite imports the shared harness', () => {

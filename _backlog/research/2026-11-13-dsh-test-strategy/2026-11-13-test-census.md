@@ -41,10 +41,10 @@ intent: 给主分析的每个数字一条复算命令，并把 2026-11-12/13 波
 | 覆盖门 | 总分支地板 85.5 + known 列表只要求"有记录" | **83 个文件在 known 列表** | `checks/quality/coverage-baseline.json`、`checks/quality/coverage-gate.mjs:60-90` |
 | 客户端 | `src/client/**` **6,240 行 `.js`**（`client.js` 3,120 + `parts/` 17 个文件 3,120） | 不在插桩、不在 `static-shapes`；占产品 17,709 行的 **35%** | `wc -l packages/bizsim-pack/src/client/client.js packages/bizsim-pack/src/client/parts/*.js`；`checks/gates/product-files.mjs:29` 显式 filter |
 | 模型可见面 | presets/skills/scaffold `.md`/`.yml` | **53 个文件；0 个组装快照** | `find packages/bizsim-pack/presets packages/bizsim-pack/scaffold -name '*.md' -o -name '*.yml' \| wc -l` |
-| 会话夹具 | `snapshots/session/lead-l1.v1.jsonl` | 1 个合成夹具，只用来测**读取器** | `tests/lib/evidence/replay.test.mjs`、`tests/contracts/session-trace.test.mjs` |
+| 会话夹具 | `snapshots/session/lead-l1.v1.jsonl` | 1 个合成夹具，只用来测**读取器** | `tests/lib/evidence/replay.spec.mjs`、`tests/contracts/session-trace.spec.mjs` |
 | 仓库门 | `checks/` 17 个门（fast 15 + 2 个 pack 门） | `pnpm verify:fast` 15 PASS（2026-11-13） | `node checks/verify/verify.mjs --skip-pack` |
 | CI | `release-canary.yml`：keyless（ubuntu+macOS）、dom-smoke（PR/dispatch）、dsh-page（仅 dispatch）、windows canary（非阻断） | 1 个 workflow / 4 个 job | `.github/workflows/release-canary.yml` |
-| 需求→证据 | `docs/spec-trace.md`：176 条 requirement，逐条一行 | 由 `tests/contracts/spec-trace.test.mjs` 守 | `grep -c '^### Requirement:' openspec/specs/*/spec.md`（逐文件求和） |
+| 需求→证据 | `docs/spec-trace.md`：176 条 requirement，逐条一行 | 由 `tests/contracts/spec-trace.spec.mjs` 守 | `grep -c '^### Requirement:' openspec/specs/*/spec.md`（逐文件求和） |
 
 补充口径：测试里"产品源"含 client 时，`client.js` 本身是加载器壳 + 生成物，`parts/` 是手写半；两者都不进覆盖与形状门，只有 `dom-smoke` 探针在真实浏览器里碰它们。
 
@@ -58,10 +58,10 @@ JUnit 的 `time` 是每个文件的 CPU 时间；同一轮 wall 是 41.2s（Node
 | 单文件 >1s | 52 个 | 同上 |
 | 单文件 >5s | 16 个 | 同上 |
 | 最贵 10 个文件占总量 | 153.4s / 295.9s（**52%**） | 同上 |
-| 最贵单例 | 6.65s（`tests/cli/lifecycle.proc.test.mjs` 一个用例） | `junit.xml` `<testcase time>` |
-| `lib/` 里起子进程的文件 | **24 / 60**（直接 `bsim(`/`spawnSync` 的是 21 个，见 `tests/lib/README.md` 的被门禁锁住的清单；经 helper 间接触发的另有 3 个：`cockpit/cockpit`、`cockpit/new-case`、`state/state`） | `grep -rlE "initViaCli\|advanceViaCli\|runCli" tests/lib`；`tests/contracts/doc-structure.test.mjs` 的 "the lib map names every suite that drives the CLI" |
+| 最贵单例 | 6.65s（`tests/cli/lifecycle.e2e.mjs` 一个用例） | `junit.xml` `<testcase time>` |
+| `lib/` 里起子进程的文件 | **24 / 60**（直接 `bsim(`/`spawnSync` 的是 21 个，见 `tests/lib/README.md` 的被门禁锁住的清单；经 helper 间接触发的另有 3 个：`cockpit/cockpit`、`cockpit/new-case`、`state/state`） | `grep -rlE "initViaCli\|advanceViaCli\|runCli" tests/lib`；`tests/contracts/doc-structure.spec.mjs` 的 "the lib map names every suite that drives the CLI" |
 | `cli/` 起子进程 | 19 / 21 | 同上，`tests/cli` |
-| `contracts/` 起子进程 | 0 / 20（grep 的 1 个命中是 `doc-structure.test.mjs` 在**检查**这份清单，不是起进程） | 同上，`tests/contracts` |
+| `contracts/` 起子进程 | 0 / 20（grep 的 1 个命中是 `doc-structure.spec.mjs` 在**检查**这份清单，不是起进程） | 同上，`tests/contracts` |
 | 测试里的固定 sleep | 6 处（650/650/620/620/320/150ms） | `grep -rn "new Promise((resolve) => setTimeout" tests` |
 
 结论：目录名（lib/contracts/cli/checks/installation）分的是**关切**，不是**成本或入口**。`lib/gates/did-settlement` 一条用例 5.8s，因为它每个用例都 `initViaCli` + `advanceViaCli` 五次——它是进程级测试，却住在"unit 味道"的目录里。

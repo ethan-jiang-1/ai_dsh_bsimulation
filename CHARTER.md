@@ -115,7 +115,7 @@ the policy owns the admission rule.
   options, relative time) is a `bizsim` dictionary key present in both `zh` and
   `en`; no literal copy; a new key ships both locales in the same change.
 - **Owner:** [45-cockpit-copy](docs/design/45-cockpit-copy.md).
-- **Detector:** `tests/contracts/cockpit-client.test.mjs` — key parity, every
+- **Detector:** `tests/contracts/cockpit-client.spec.mjs` — key parity, every
   static `tr`/`t` key resolves, no CJK literal outside the zh dictionary. An
   English literal is a review rule, not machine-proven.
 - **Anti-pattern:** a new tab/button/error with a literal `Cases`/`案件`, a key

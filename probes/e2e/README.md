@@ -3,7 +3,7 @@
 One command drives a real turn through the real Web page and records what a
 human would see. This is a **dev probe, not a gate**: it needs a built Web
 client, Chrome, and a model provider, so it never runs in `pnpm test`. For a
-no-model view regression, use `tests/contracts/cockpit-documents.test.mjs`
+no-model view regression, use `tests/contracts/cockpit-documents.spec.mjs`
 (document-layer replay).
 
 ```sh
@@ -120,7 +120,7 @@ surface, and a successful report carries `surface: "document"`. The probe opens
 `--expect`, and writes `report.json` plus the PNG. It does not create a session;
 use `session.mjs` (or the page) when a new turn is actually required. The
 document-layer replay
-[`tests/contracts/cockpit-documents.test.mjs`](../../tests/contracts/cockpit-documents.test.mjs)
+[`tests/contracts/cockpit-documents.spec.mjs`](../../tests/contracts/cockpit-documents.spec.mjs)
 covers the Brief/Decision/Process trees in `pnpm test`.
 
 ## Real DOM replay (no DSH, no model)

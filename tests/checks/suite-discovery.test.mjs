@@ -15,31 +15,35 @@ import {
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
 test('the suffix grammar assigns each file to exactly one lane', () => {
-  assert.equal(assignLane('tests/lib/state/run.proc.test.mjs').lane?.id, 'proc');
-  assert.equal(assignLane('tests/lib/state/run.test.mjs').lane?.id, 'unit');
-  assert.equal(assignLane('tests/checks/gates.test.mjs').lane?.id, 'checks');
-  // The path-owned checks lane wins even when the suffix says proc: those suites
-  // test the gates themselves and never join the cheap lane.
-  assert.equal(assignLane('tests/checks/gates.proc.test.mjs').lane?.id, 'checks');
+  assert.equal(assignLane('tests/lib/state/run.spec.mjs').lane?.id, 'spec');
+  assert.equal(assignLane('tests/lib/state/run.e2e.mjs').lane?.id, 'e2e');
+  assert.equal(assignLane('tests/entry/client.entry.mjs').lane?.id, 'entry');
+  assert.equal(assignLane('tests/checks/gates.spec.mjs').lane?.id, 'checks');
+  // The checks lane is path-owned, but its suffix is fixed: a .spec.mjs in that
+  // path is a misdeclaration, not a second way to spell a gate test.
+  assert.equal(assignLane('tests/checks/gates.spec.mjs').lane?.id, 'checks');
   assert.equal(assignLane('tests/README.md').orphan, true);
 });
 
-test('a unit-lane suite that spawns is a misdeclaration, in code or through a helper', () => {
-  assert.equal(misdeclaration('tests/lib/a.test.mjs', "import { spawnSync } from 'node:child_process'"), 'imports child_process');
-  assert.equal(misdeclaration('tests/lib/a.test.mjs', 'const r = bsim(["--help"])'), 'calls bsim()');
-  assert.equal(misdeclaration('tests/lib/a.test.mjs', 'advanceViaCli(dir, ["framed"])'), 'calls advanceViaCli()');
+test('a spec that spawns is a misdeclaration, in code or through a helper', () => {
+  assert.equal(misdeclaration('tests/lib/a.spec.mjs', "import { spawnSync } from 'node:child_process'"), 'imports child_process');
+  assert.equal(misdeclaration('tests/lib/a.spec.mjs', 'const r = bsim(["--help"])'), 'calls bsim()');
+  assert.equal(misdeclaration('tests/lib/a.spec.mjs', 'advanceViaCli(dir, ["framed"])'), 'calls advanceViaCli()');
   // Comments are stripped: quoting the pattern is not spawning.
-  assert.equal(misdeclaration('tests/lib/a.test.mjs', '// spawnSync("node")'), null);
-  // The proc lane exists precisely for this; the same body is legal there.
-  assert.equal(misdeclaration('tests/lib/a.proc.test.mjs', "import { spawnSync } from 'node:child_process'"), null);
+  assert.equal(misdeclaration('tests/lib/a.spec.mjs', '// spawnSync("node")'), null);
+  // The e2e lane exists precisely for this; the same body is legal there.
+  assert.equal(misdeclaration('tests/lib/a.e2e.mjs', "import { spawnSync } from 'node:child_process'"), null);
+  // The checks lane keeps the policy-test suffix.
+  assert.equal(misdeclaration('tests/checks/a.test.mjs', 'const r = bsim(["--help"])'), null);
+  assert.equal(misdeclaration('tests/checks/a.spec.mjs', ''), 'a checks suite must end .test.mjs');
 });
 
-test('every suite file lands in a lane, and no unit suite spawns', () => {
+test('every suite file lands in a lane, and no spec suite spawns', () => {
   const { files, orphans, ambiguous } = discover(ROOT);
   assert.deepEqual(orphans, [], `these suites match no lane: ${orphans.join(', ')}`);
   assert.deepEqual(ambiguous, [], `these suites match more than one lane: ${JSON.stringify(ambiguous)}`);
   assert.ok(files.length > 100, 'the lane walk found far fewer files than expected');
-  assert.deepEqual(laneViolations(ROOT), [], 'a unit-lane suite spawns; rename it to *.proc.test.mjs');
+  assert.deepEqual(laneViolations(ROOT), [], 'the grammar is broken: a spec spawns or a checks suite has the wrong suffix');
 });
 
 test('every lane has a command, and the entry lane declares its empty owner', () => {
@@ -55,6 +59,6 @@ test('every lane has a command, and the entry lane declares its empty owner', ()
 });
 
 test('a skipped case is visible: the JUnit skip counter names the file', () => {
-  const xml = '<testsuites><testsuite name="tests/lib/a.test.mjs"><testcase name="x" classname="tests/lib/a.test.mjs" time="0.1"><skipped/></testcase><testcase name="y" classname="tests/lib/a.test.mjs" time="0.1"/></testsuite></testsuites>';
-  assert.deepEqual([...skippedByFile(xml)], [['tests/lib/a.test.mjs', 1]]);
+  const xml = '<testsuites><testsuite name="tests/lib/a.spec.mjs"><testcase name="x" classname="tests/lib/a.spec.mjs" time="0.1"><skipped/></testcase><testcase name="y" classname="tests/lib/a.spec.mjs" time="0.1"/></testsuite></testsuites>';
+  assert.deepEqual([...skippedByFile(xml)], [['tests/lib/a.spec.mjs', 1]]);
 });

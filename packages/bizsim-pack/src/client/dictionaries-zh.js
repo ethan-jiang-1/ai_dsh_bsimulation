@@ -1,4 +1,4 @@
-// The zh dictionary: every key is bilingual; cockpit-client.test.mjs checks parity.
+// The zh dictionary: every key is bilingual; cockpit-client.spec.mjs checks parity.
 
     // --- Dictionaries: every user-facing label; identifiers stay English ---
 export var ZH = {

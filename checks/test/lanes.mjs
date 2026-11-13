@@ -2,53 +2,62 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * The test lane grammar: one file belongs to exactly one lane.
+ * The test lane grammar: one file belongs to exactly one lane, and the suffix
+ * names the evidence.
  *
- * A lane is a cost + entry class, not a subject. The suffix declares it; this
- * module is the only place that reads the declaration, so the runner, the
- * discovery guard, and the policy page cannot drift apart.
- *
- * `tests/checks/` is path-owned: those suites exercise the dev gates themselves
- * (some spawn `node`, some only read files) and are always one lane.
+ * The suffixes mirror DSH's vocabulary: `.spec` is the in-process unit spec,
+ * `.e2e` runs the shipped product in a child process, `.entry` is the real
+ * browser/host/tarball entry, and `.test` is reserved for the dev gates
+ * themselves (DSH runs its policy tests with `node --test` and `.test.mjs`).
+ * They do not overlap, so a shell glob can select a lane without the runner.
  */
 export const LANES = [
   {
     id: 'checks',
     describe: 'the dev gates and audits themselves',
     owner: 'tests/checks/',
+    suffix: '.test.mjs',
     required: true,
   },
   {
-    id: 'unit',
-    suffix: '.test.mjs',
+    id: 'spec',
+    suffix: '.spec.mjs',
     describe: 'in-process; no child process',
     required: true,
   },
   {
-    id: 'proc',
-    suffix: '.proc.test.mjs',
+    id: 'e2e',
+    suffix: '.e2e.mjs',
     describe: 'spawns the product',
     required: true,
   },
   {
     id: 'entry',
-    suffix: '.entry.test.mjs',
+    suffix: '.entry.mjs',
     describe: 'real browser, host, or tarball',
     required: true,
     // Empty until the client entry lane lands; the owner is named so an empty
     // lane is a visible state, never a silent pass.
     emptyOk: true,
-    emptyOwner: 'client-module-graph',
+    emptyOwner: 'client-entry-lane',
   },
 ];
 
 export const PRELOAD = 'checks/test/preload.mjs';
 export const JUNIT = 'checks/report/junit.mjs';
 
+/** Every suffix the walker collects; the grammar above is the authority. */
+export const SUFFIXES = LANES.map((lane) => lane.suffix).filter(Boolean)
+  .sort((a, b) => b.length - a.length);
+
 /** Calls that pull a child process in through a test helper. */
 const SPAWN_DOOR = /\b(bsim|initViaCli|advanceViaCli|seedReviewed)\s*\(/;
 /** Direct child-process use, static import or dynamic import. */
 const CHILD_PROCESS = /from\s+['"](?:node:)?child_process['"]|import\(\s*['"](?:node:)?child_process['"]\s*\)/;
+
+export function isSuiteFile(name) {
+  return SUFFIXES.some((suffix) => name.endsWith(suffix));
+}
 
 /** Strip comments so a predicate quoted in a comment cannot fail or pass a file. */
 export function stripComments(text) {
@@ -63,8 +72,8 @@ function laneById(id) {
 
 /**
  * Assign one repo-relative POSIX path to a lane.
- * Path-owned lanes win; otherwise the longest matching suffix wins, so
- * `.proc.test.mjs` cannot fall through to the `.test.mjs` unit lane.
+ * Path-owned lanes win; otherwise the longest matching suffix wins. The declared
+ * suffixes do not overlap, so the runner's result and a shell glob agree.
  * @returns {{ lane: object } | { lane: null, orphan: true } | { lane: null, ambiguous: string[] }}
  */
 export function assignLane(rel) {
@@ -89,7 +98,7 @@ function walkTests(root) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith('.test.mjs')) out.push(path.relative(root, full).split(path.sep).join('/'));
+      else if (isSuiteFile(entry.name)) out.push(path.relative(root, full).split(path.sep).join('/'));
     }
   };
   const tests = path.join(root, 'tests');
@@ -123,12 +132,17 @@ export function discover(root) {
 }
 
 /**
- * Why a unit-lane file is misdeclared. A unit suite must not start a child
- * process; if it does, it is a `*.proc.test.mjs` (or the spawn is a test bug).
+ * Why a file breaks the grammar. A spec must not start a child process; the
+ * checks lane must use its own `.test.mjs` suffix so the name matches the path.
  * @returns {string | null} the reason, or null when the file keeps its lane
  */
 export function misdeclaration(rel, text) {
-  if (assignLane(rel).lane?.id !== 'unit') return null;
+  const lane = assignLane(rel).lane;
+  if (!lane) return null;
+  if (lane.id === 'checks' && !String(rel).endsWith('.test.mjs')) {
+    return 'a checks suite must end .test.mjs';
+  }
+  if (lane.id !== 'spec') return null;
   const body = stripComments(text);
   if (CHILD_PROCESS.test(body)) return 'imports child_process';
   const door = body.match(SPAWN_DOOR);
@@ -136,11 +150,10 @@ export function misdeclaration(rel, text) {
   return null;
 }
 
-/** Scan the live tree; returns `[{rel, reason}]`. */
+/** Scan the live tree; returns `[{rel, reason}]` for every lane. */
 export function laneViolations(root) {
-  const { byLane } = discover(root);
   const out = [];
-  for (const rel of byLane.get('unit') ?? []) {
+  for (const rel of walkTests(root)) {
     const reason = misdeclaration(rel, fs.readFileSync(path.join(root, rel), 'utf8'));
     if (reason) out.push({ rel, reason });
   }
@@ -164,9 +177,9 @@ export function laneOf(rel) {
   return placed.lane ? placed.lane.id : null;
 }
 
-export { laneById };
-
-/** The suite name without its lane suffix: `a/b.proc.test.mjs` → `a/b`. */
+/** The suite name without its lane suffix: `a/b.e2e.mjs` → `a/b`. */
 export function suiteName(rel) {
-  return String(rel).replace(/(\.proc|\.entry)?\.test\.mjs$/, '');
+  return String(rel).replace(/(\.spec|\.e2e|\.entry|\.test)\.mjs$/, '');
 }
+
+export { laneById };

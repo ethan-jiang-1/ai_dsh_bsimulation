@@ -49,7 +49,7 @@ type: Task
 
 三块，按依赖顺序落：
 
-1. **`test-lane-grammar`**：车道表 + 一个 runner 拥有"发现 → 分道 → 执行 → 计时 → 跳过即红"；后缀文法 `*.test.mjs`（进程内）/ `*.proc.test.mjs`（起产品进程）/ `*.entry.test.mjs`（真浏览器/真 profile/真 tarball）；`tests/checks` 独立成道。把 [suite-discovery](../../tests/checks/suite-discovery.test.mjs) 升级为"**恰好命中一条车道**"，并让"unit 车道里出现起进程的文件"变红。**政策页**（变更类 → 最低证据 → 组装证据 → 反例）同批落，作为唯一的选择依据。
+1. **`test-lane-grammar`**：车道表 + 一个 runner 拥有"发现 → 分道 → 执行 → 计时 → 跳过即红"；后缀文法 `*.spec.mjs`（进程内）/ `*.e2e.mjs`（起产品进程）/ `*.entry.mjs`（真浏览器/真 profile/真 tarball）；`tests/checks` 独立成道、固定 `.test.mjs`。把 [suite-discovery](../../tests/checks/suite-discovery.test.mjs) 升级为"**恰好命中一条车道**"，并让"unit 车道里出现起进程的文件"变红。**政策页**（变更类 → 最低证据 → 组装证据 → 反例）同批落，作为唯一的选择依据。
 2. **`client-module-graph`**：把 `parts/*.js` 从"拼接片段"改成真 ES 模块，`build:client` 用打包器产出同一个 loader wrapper 的 `client.js`；测试 **import 模块**，不再 `eval` 文本；覆盖率与 `static-shapes` 覆盖 `src/client/**`；导出形态守卫用真 `Loader.prototype.unwrapExports` 往返（postmortem 0001 的第一类 bug，我们的假 loader 现在复现不了）。
 3. **`model-visible-evidence`**：先做 keyless 的**组装快照**（真 profile 导出 preset roster、每个 role 的 tool faces、skill 目录与 description → `snapshots/surface/*.json`，refresh 出 diff 人审）；再做**一次可回放的真回合**（H0 确认一个场景，明文会话日志 + `@deepseek-ai/dsh-llm-replay`，keyless 回放）。顺序不能反：没有评审仪式就先做回放，等于给"刷新即通过"铺路。
 
@@ -71,7 +71,7 @@ type: Task
 
 每条都要能构造红：
 
-1. **车道**：`pnpm test:unit` 不含任何 `*.proc.test.mjs`；把 `did-settlement.proc.test.mjs` 改回 `.test.mjs` → discovery 红；`pnpm test` 的用例数仍为 1,126。
+1. **车道**：`pnpm test:spec` 不含任何 `*.e2e.mjs`；把 `did-settlement.e2e.mjs` 改回 `.spec.mjs` → discovery 红；`pnpm test` 的用例数仍为 1,132。
 2. **跳过即红**：在 required 车道的一个文件里加 `test.skip` → `pnpm test` 红；删掉恢复绿。
 3. **政策页**：存在、被 `AGENTS.md` 链到、含"变更类 → 最低证据 → 组装证据"表；删掉链接或表头 → doc-contract 红。
 4. **客户端**：往客户端入口加 `export default` → 导出守卫红，且真 Loader boot 红（`inject` 被丢，条目 pending）；`pnpm test:coverage` 的 lcov 里出现 `src/client/**` 的记录（不要求一次到 90/85，逐条豁免要写理由与移除条件）；`static-shapes` 覆盖这些模块；契约套件不再用 `new Function`（最多留一个"bundle 形状"测试）。

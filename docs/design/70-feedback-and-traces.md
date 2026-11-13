@@ -106,7 +106,7 @@ subagent sessions). Symptoms are evidence of what happened, not a verdict.
   `FINAL`, so body-text matching alone can go green on a fallback. Page evidence
   is a PNG plus the probe's JSON report under `runtime/e2e/`; freeze it into
   `snapshots/visual/` only when the page contract changes. The model-free
-  surface replay is `tests/contracts/cockpit-documents.test.mjs`: it renders
+  surface replay is `tests/contracts/cockpit-documents.spec.mjs`: it renders
   Brief, Decision, and Process documents from a fixture projection, with no
   Chrome and no model.
 - `--workspace` is a claim, and the page probe tries to make it true for the
