@@ -2,7 +2,7 @@
 
 ## 1. <group>
 
-- [ ] 1.1 <red test first>
+- [ ] 1.1 <red test first, named with its lane suffix (.spec / .e2e / .entry; tests/checks/*.test)>
 - [ ] 1.2 <implementation>
 - [ ] 1.3 <docs + decision entry>
 

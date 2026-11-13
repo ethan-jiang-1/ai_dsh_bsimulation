@@ -23,6 +23,10 @@ for recorded replay, `*.expected.e2e.mjs` for owner-local expected output,
 `*.perf.mjs` / `*.stress.mjs` / `*.bench.mjs` for diagnostics that never enter a
 required lane. They are reserved names, not lanes, until the assets exist.
 
+This table is the SSOT. `openspec/schemas/bizsim/schema.yaml` and the tasks
+template project it into the landing contract, and
+`tests/checks/lane-ssot.test.mjs` fails if the three disagree.
+
 The assembled surface is recorded from a clean tarball install
 (`node checks/release/profile-smoke.mjs --record-surface`) and checked by the
 `pack-install` gate; its diff is reviewed, never auto-accepted. A recorded
