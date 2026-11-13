@@ -1,8 +1,8 @@
 // Client module: helpers.js.
 
-import { React } from './react.js';
-import { StateBox } from './primitives.js';
-import { text, tr } from './style.js';
+import { React } from './react.mjs';
+import { StateBox } from './primitives.mjs';
+import { text, tr } from './style.mjs';
 
     // --- Pure helpers: time, ask fold, tone, brand marks ---
     export var ASK_LIMIT = 3;

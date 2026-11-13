@@ -43,7 +43,7 @@ export function clientModules(root) {
     for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
       const full = path.join(current, entry.name);
       if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith('.js') && entry.name !== 'client.js') {
+      else if (entry.name.endsWith('.mjs')) {
         out.push(path.relative(root, full).split(path.sep).join('/'));
       }
     }

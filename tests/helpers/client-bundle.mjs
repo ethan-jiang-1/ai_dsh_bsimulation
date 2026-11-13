@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 
 import { at } from './paths.mjs';
-import { createClient } from '../../packages/bizsim-pack/src/client/index.js';
+import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
 
 /** The generated browser bundle every client contract suite reads as text. */
 export const BUNDLE = at('packages/bizsim-pack/src/client/client.js');

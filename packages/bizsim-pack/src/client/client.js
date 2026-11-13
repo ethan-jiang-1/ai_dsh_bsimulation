@@ -1,4 +1,4 @@
-// GENERATED FILE — do not edit. Source: src/client/**/*.js; run pnpm build:client.
+// GENERATED FILE — do not edit. Source: src/client/**/*.mjs; run pnpm build:client.
 window.__ModuleLoader__.load({
   id: 'dsh-bizsim-pack',
   factory: function (require) {

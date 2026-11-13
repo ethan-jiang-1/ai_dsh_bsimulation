@@ -103,7 +103,7 @@ test('the src map names every source module', () => {
     .map((file) => file.slice(source.length + 1))
     .filter((inner) => {
       if (inner.startsWith('lib/gates/') && map.includes('gates/*.mjs')) return false;
-      if (inner.startsWith('client/') && map.includes('client/**/*.js')) return false;
+      if (inner.startsWith('client/') && map.includes('client/**/*.mjs')) return false;
       return !map.includes(inner) && !map.includes(path.basename(inner));
     });
   assert.deepEqual(missing, [], `modules missing from ${source}/README.md: ${missing.join(', ')}`);

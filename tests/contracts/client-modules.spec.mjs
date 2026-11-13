@@ -5,7 +5,7 @@ import path from 'node:path';
 import Loader from '@deepseek-ai/cordis-plugin-loader';
 import { at } from '../helpers/paths.mjs';
 import { elementReact } from '../helpers/client-bundle.mjs';
-import { createClient } from '../../packages/bizsim-pack/src/client/index.js';
+import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
 import { ORDER, buildClient } from '../../checks/build/client.mjs';
 
 const DIR = at('packages/bizsim-pack/src/client');
@@ -14,10 +14,10 @@ const BUNDLE = path.join(DIR, 'client.js');
 function modules() {
   const out = [];
   for (const entry of fs.readdirSync(DIR, { withFileTypes: true })) {
-    if (entry.isFile() && entry.name.endsWith('.js') && entry.name !== 'client.js') out.push(entry.name);
+    if (entry.isFile() && entry.name.endsWith('.mjs')) out.push(entry.name);
     if (entry.isDirectory()) {
       for (const child of fs.readdirSync(path.join(DIR, entry.name))) {
-        if (child.endsWith('.js')) out.push(`${entry.name}/${child}`);
+        if (child.endsWith('.mjs')) out.push(`${entry.name}/${child}`);
       }
     }
   }
@@ -39,7 +39,7 @@ test('each module stays under the reading budget and is named in the map', () =>
 });
 
 test('the module namespace has no default export, and the client survives the real Loader unwrap', async () => {
-  const ns = await import('../../packages/bizsim-pack/src/client/index.js');
+  const ns = await import('../../packages/bizsim-pack/src/client/index.mjs');
   assert.equal('default' in ns, false, 'a default export makes Loader.unwrapExports discard inject (postmortem 0001)');
   const client = createClient(elementReact);
   assert.equal('default' in client, false);

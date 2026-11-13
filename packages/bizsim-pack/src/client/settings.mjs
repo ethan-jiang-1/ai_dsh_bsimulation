@@ -1,7 +1,7 @@
 // Client module: settings.js.
 
-import { React } from './react.js';
-import { normalizePath } from './store.js';
+import { React } from './react.mjs';
+import { normalizePath } from './store.mjs';
 
 // Run settings store: one cached workspace read/write shared by the page and
     // the composer entry. It sits beside the projection store because both are

@@ -1,9 +1,9 @@
 // Client module: primitives.js.
 
-import { React } from './react.js';
-import { ASK_LIMIT, BizSimMark, askOptions, localeOf, relativeTime } from './helpers.js';
-import { SHELL } from './shell.js';
-import { text, tr } from './style.js';
+import { React } from './react.mjs';
+import { ASK_LIMIT, BizSimMark, askOptions, localeOf, relativeTime } from './helpers.mjs';
+import { SHELL } from './shell.mjs';
+import { text, tr } from './style.mjs';
 
 export function Tag(props) {
       return React.createElement('span', { className: 'bsim-tag bsim-tag--' + (props.tone || 'neutral') }, props.children);

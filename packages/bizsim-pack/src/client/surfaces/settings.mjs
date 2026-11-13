@@ -1,10 +1,10 @@
 // Client module: surfaces/settings.js.
 
-import { React } from '../react.js';
-import { SurfaceHeader } from '../primitives.js';
-import { saveSettingsDraft, updateSettings, useLocaleValue, useRunSettings, useSessionWorkspace } from '../settings.js';
-import { CockpitShell } from '../shell.js';
-import { fill, tr } from '../style.js';
+import { React } from '../react.mjs';
+import { SurfaceHeader } from '../primitives.mjs';
+import { saveSettingsDraft, updateSettings, useLocaleValue, useRunSettings, useSessionWorkspace } from '../settings.mjs';
+import { CockpitShell } from '../shell.mjs';
+import { fill, tr } from '../style.mjs';
 
     // --- Run settings surface: workspace defaults for pace, evidence, delivery ---
     export var SETTINGS_PACE_VALUES = ['auto', 'fast', 'medium', 'slow', 'custom'];

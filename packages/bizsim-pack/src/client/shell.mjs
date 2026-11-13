@@ -1,6 +1,6 @@
 // Client module: shell.js.
 
-import { React } from './react.js';
+import { React } from './react.mjs';
 
 export var SHELL = {
       root: {

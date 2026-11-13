@@ -1,11 +1,11 @@
 // Client module: surfaces/process.js.
 
-import { React } from '../react.js';
-import { RunSetState, localeOf, projectionState, relativeTime, toneForReadiness } from '../helpers.js';
-import { FinalLink, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag } from '../primitives.js';
-import { CockpitShell } from '../shell.js';
-import { cwdKey, useProcess, useProjection } from '../store.js';
-import { exceptionText, summaryText, text, tr, trParams, verdictLabel } from '../style.js';
+import { React } from '../react.mjs';
+import { RunSetState, localeOf, projectionState, relativeTime, toneForReadiness } from '../helpers.mjs';
+import { FinalLink, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag } from '../primitives.mjs';
+import { CockpitShell } from '../shell.mjs';
+import { cwdKey, useProcess, useProjection } from '../store.mjs';
+import { exceptionText, summaryText, text, tr, trParams, verdictLabel } from '../style.mjs';
 
 export function ProcessTab(props) {
       var t = props.t;

@@ -24,24 +24,24 @@ const OUT = path.join(DIR, 'client.js');
 
 /** The concatenation order; every module in `src/client/` must appear once. */
 export const ORDER = [
-  'react.js',
-  'constants.js',
-  'dictionaries-zh.js',
-  'dictionaries-en.js',
-  'style.js',
-  'store.js',
-  'cases.js',
-  'settings.js',
-  'primitives.js',
-  'shell.js',
-  'helpers.js',
-  'surfaces/brief.js',
-  'surfaces/cases.js',
-  'surfaces/actions.js',
-  'surfaces/process.js',
-  'surfaces/settings.js',
-  'registration.js',
-  'index.js',
+  'react.mjs',
+  'constants.mjs',
+  'dictionaries-zh.mjs',
+  'dictionaries-en.mjs',
+  'style.mjs',
+  'store.mjs',
+  'cases.mjs',
+  'settings.mjs',
+  'primitives.mjs',
+  'shell.mjs',
+  'helpers.mjs',
+  'surfaces/brief.mjs',
+  'surfaces/cases.mjs',
+  'surfaces/actions.mjs',
+  'surfaces/process.mjs',
+  'surfaces/settings.mjs',
+  'registration.mjs',
+  'index.mjs',
 ];
 
 const IMPORT_LINE = /^import\s[^\n]*;\s*$/;
@@ -65,7 +65,7 @@ function moduleText(rel) {
 export function buildClient() {
   const body = ORDER.map(moduleText).join('\n\n');
   return [
-    '// GENERATED FILE — do not edit. Source: src/client/**/*.js; run pnpm build:client.',
+    '// GENERATED FILE — do not edit. Source: src/client/**/*.mjs; run pnpm build:client.',
     'window.__ModuleLoader__.load({',
     "  id: 'dsh-bizsim-pack',",
     '  factory: function (require) {',

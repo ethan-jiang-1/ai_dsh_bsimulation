@@ -1,7 +1,7 @@
 // Client module: cases.js.
 
-import { normalizePath } from './store.js';
-import { tr } from './style.js';
+import { normalizePath } from './store.mjs';
+import { tr } from './style.mjs';
 
 export function caseReadiness(t, ready) {
       if (ready === true) return tr(t, 'readiness.ready');

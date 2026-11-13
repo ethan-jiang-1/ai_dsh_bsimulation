@@ -17,24 +17,24 @@ document in the reading column. Every title comes from the `bizsim` dictionary
 
 | Module | Role |
 |---|---|
-| `react.js` | the React runtime seam; `createClient(react)` installs it |
-| `constants.js` | ids, kinds, limits, and the section map |
-| `dictionaries-zh.js` | the zh dictionary (`bizsim` namespace) |
-| `dictionaries-en.js` | the en dictionary; key parity is tested |
-| `style.js` | style tokens and the text/tr/fill helpers |
-| `store.js` | projection cache, conditional fetch, polling hooks |
-| `cases.js` | pure case helpers (readiness, question, grouping) |
-| `settings.js` | run-settings cache, save queue, locale handoff |
-| `primitives.js` | small components shared by the surfaces |
-| `shell.js` | `CockpitShell`, `SHELL`, and the surface CSS |
-| `helpers.js` | time, ask fold, tone, brand marks |
-| `surfaces/brief.js` | Brief and Decision documents |
-| `surfaces/cases.js` | the Cases page and the create form |
-| `surfaces/actions.js` | open/choose/create entry actions |
-| `surfaces/process.js` | the Process page and document |
-| `surfaces/settings.js` | the settings page and composer entry |
-| `registration.js` | `apply` and the slot/registry contributions |
-| `index.js` | `createClient(react)`: the module the tests import |
+| `react.mjs` | the React runtime seam; `createClient(react)` installs it |
+| `constants.mjs` | ids, kinds, limits, and the section map |
+| `dictionaries-zh.mjs` | the zh dictionary (`bizsim` namespace) |
+| `dictionaries-en.mjs` | the en dictionary; key parity is tested |
+| `style.mjs` | style tokens and the text/tr/fill helpers |
+| `store.mjs` | projection cache, conditional fetch, polling hooks |
+| `cases.mjs` | pure case helpers (readiness, question, grouping) |
+| `settings.mjs` | run-settings cache, save queue, locale handoff |
+| `primitives.mjs` | small components shared by the surfaces |
+| `shell.mjs` | `CockpitShell`, `SHELL`, and the surface CSS |
+| `helpers.mjs` | time, ask fold, tone, brand marks |
+| `surfaces/brief.mjs` | Brief and Decision documents |
+| `surfaces/cases.mjs` | the Cases page and the create form |
+| `surfaces/actions.mjs` | open/choose/create entry actions |
+| `surfaces/process.mjs` | the Process page and document |
+| `surfaces/settings.mjs` | the settings page and composer entry |
+| `registration.mjs` | `apply` and the slot/registry contributions |
+| `index.mjs` | `createClient(react)`: the module the tests import |
 
 `tests/contracts/client-modules.spec.mjs` pins the build order (`ORDER` in
 `checks/build/client.mjs`), the 400-line budget, and the export shape. The
@@ -48,7 +48,7 @@ The New simulation form writes only through host routes (`POST /bizsim/cases/new
 ## Adding a string
 
 Every user-facing string is a `bizsim` dictionary key. Add it to
-`dictionaries-zh.js` and `dictionaries-en.js` in the same change, read it with
+`dictionaries-zh.mjs` and `dictionaries-en.mjs` in the same change, read it with
 `tr(t, key)`, and never render a literal label. Run `pnpm build:client` and
 `node --test tests/contracts/cockpit-client.spec.mjs`: the test checks key parity,
 every static `tr`/`t` key, and CJK literals outside the zh dictionary. A missing

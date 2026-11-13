@@ -1,13 +1,13 @@
 // Client module: surfaces/cases.js.
 
-import { React } from '../react.js';
-import { caseQuestion, caseReadiness, groupCases, joinCases } from '../cases.js';
-import { MAX_NEW_BP_BYTES } from '../constants.js';
-import { localeOf, relativeTime } from '../helpers.js';
-import { Section, Skeleton, StateBox, SurfaceHeader, Tag } from '../primitives.js';
-import { CockpitShell } from '../shell.js';
-import { normalizePath, useCases } from '../store.js';
-import { text, tr, trParams } from '../style.js';
+import { React } from '../react.mjs';
+import { caseQuestion, caseReadiness, groupCases, joinCases } from '../cases.mjs';
+import { MAX_NEW_BP_BYTES } from '../constants.mjs';
+import { localeOf, relativeTime } from '../helpers.mjs';
+import { Section, Skeleton, StateBox, SurfaceHeader, Tag } from '../primitives.mjs';
+import { CockpitShell } from '../shell.mjs';
+import { normalizePath, useCases } from '../store.mjs';
+import { text, tr, trParams } from '../style.mjs';
 
 export function CaseCard(props) {
       var t = props.t;

@@ -1,11 +1,11 @@
 // Client module: surfaces/brief.js.
 
-import { React } from '../react.js';
-import { RunSetState, localeOf, projectionState, relativeTime, toneForReadiness, toneForRecommendation } from '../helpers.js';
-import { AskOptions, FinalLink, Meter, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag } from '../primitives.js';
-import { CockpitShell } from '../shell.js';
-import { cwdKey, useProjection } from '../store.js';
-import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../style.js';
+import { React } from '../react.mjs';
+import { RunSetState, localeOf, projectionState, relativeTime, toneForReadiness, toneForRecommendation } from '../helpers.mjs';
+import { AskOptions, FinalLink, Meter, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag } from '../primitives.mjs';
+import { CockpitShell } from '../shell.mjs';
+import { cwdKey, useProjection } from '../store.mjs';
+import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../style.mjs';
 
     // --- Surface renderers: Brief, Decision, Cases, Process ---
     export function Brief(props) {

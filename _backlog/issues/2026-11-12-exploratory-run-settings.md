@@ -68,8 +68,8 @@ bug 卡或观察。不写「没有 bug」；未跑面逐条保留并标 owner。
 | ID | 面 | 为什么低置信 | 首批入口 |
 |---|---|---|---|
 | X1 | **设置存储 / 路由**（`_run-settings.json`、`GET/POST /bizsim/run-settings`） | 只有一条 happy-path 路由测试；normalize/atomic/坏形状/并发/路径边界都在固定夹具外；失败读会静默回落 | [`run-settings.mjs`](../../packages/bizsim-pack/src/lib/run-settings.mjs)、[`routes.mjs`](../../packages/bizsim-pack/src/cockpit/routes.mjs)、[`cockpit-cases.e2e.mjs`](../../tests/lib/cockpit/cockpit-cases.e2e.mjs) |
-| X2 | **设置界面 / 入口** | 页面有本地 state + fetch + 保存状态 + 会话切换；B3/B5 没有消费者；槽位跨会话行为未跑 | [`surfaces/settings.js`](../../packages/bizsim-pack/src/client/surfaces/settings.js)、[`registration.js`](../../packages/bizsim-pack/src/client/registration.js)、[`cockpit-client.spec.mjs`](../../tests/contracts/cockpit-client.spec.mjs) |
-| X3 | **H0 创建 / 绑定** | 创建由模型执行，客户端靠 `session_id` 轮询绑定；stop、重试、同会话多 run、`DSH_SESSION_ID` 缺失、绑定失败都不在固定夹具上 | [`start/SKILL.md`](../../packages/bizsim-pack/presets/lead/skills/start/SKILL.md)、[`surfaces/brief.js`](../../packages/bizsim-pack/src/client/surfaces/brief.js)、[`cases.mjs`](../../packages/bizsim-pack/src/cockpit/cases.mjs)、[`host/workspace.mjs`](../../packages/bizsim-pack/src/host/workspace.mjs) |
+| X2 | **设置界面 / 入口** | 页面有本地 state + fetch + 保存状态 + 会话切换；B3/B5 没有消费者；槽位跨会话行为未跑 | [`surfaces/settings.js`](../../packages/bizsim-pack/src/client/surfaces/settings.mjs)、[`registration.mjs`](../../packages/bizsim-pack/src/client/registration.mjs)、[`cockpit-client.spec.mjs`](../../tests/contracts/cockpit-client.spec.mjs) |
+| X3 | **H0 创建 / 绑定** | 创建由模型执行，客户端靠 `session_id` 轮询绑定；stop、重试、同会话多 run、`DSH_SESSION_ID` 缺失、绑定失败都不在固定夹具上 | [`start/SKILL.md`](../../packages/bizsim-pack/presets/lead/skills/start/SKILL.md)、[`surfaces/brief.js`](../../packages/bizsim-pack/src/client/surfaces/brief.mjs)、[`cases.mjs`](../../packages/bizsim-pack/src/cockpit/cases.mjs)、[`host/workspace.mjs`](../../packages/bizsim-pack/src/host/workspace.mjs) |
 | X4 | **设置 → 运行**（pace / evidence / output / language） | 设置文件由模型读，不是确定性消费者；`custom` 的映射、证据枚举与 posture 枚举、语言跟随界面都跨层 | [`start/SKILL.md`](../../packages/bizsim-pack/presets/lead/skills/start/SKILL.md)、[`init.mjs`](../../packages/bizsim-pack/src/lib/init.mjs)、[`state.mjs`](../../packages/bizsim-pack/src/lib/state.mjs)、[`posture.mjs`](../../packages/bizsim-pack/src/lib/posture.mjs) |
 | X5 | **契约 / 生命周期 / 旧入口** | v10/v11 门槛、compass、export/import、旧 run、旧创建路由/组件与设置页并存；文档与代码有已知漂移 | [`frame.mjs`](../../packages/bizsim-pack/src/lib/gates/frame.mjs)、[`navigation.mjs`](../../packages/bizsim-pack/src/lib/navigation.mjs)、[`retire-new-case-form` change](../../openspec/changes/archive/2026-11-13-retire-new-case-form/proposal.md) |
 
@@ -125,7 +125,7 @@ export/import 留到下一轮，不在本轮用模型调用代替 keyless 证据
   `res`，不启动 HTTP server。
 - 存储：`readRunSettings` / `writeRunSettings` / `runSettingsPath`。
 - 语言：`initRun`（无 `--language` / `--language en`）+ `deriveCompass` + `start/SKILL.md`。
-- 入口标签：`surfaces/settings.js` + `registration.js` 的静态数据流。
+- 入口标签：`surfaces/settings.js` + `registration.mjs` 的静态数据流。
 - 证据脚本：`runtime/tmp/explore/round1-settings.mjs`（本轮创建）。
 
 ### Round 1 结果（2026-11-12）

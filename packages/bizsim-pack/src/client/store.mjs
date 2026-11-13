@@ -1,7 +1,7 @@
 // Client module: store.js.
 
-import { React } from './react.js';
-import { MAX_CASE_PATHS, POLL_MS } from './constants.js';
+import { React } from './react.mjs';
+import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
 
     // --- Host bridge: one store, conditional fetch, polling hooks ---
     export var store = {};

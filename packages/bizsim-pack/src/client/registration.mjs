@@ -1,17 +1,17 @@
 // Client module: registration.js.
 
-import { React } from './react.js';
-import { CASES_ID, CASES_KIND, ID, KIND, NS, PROCESS_ID, PROCESS_KIND, SETTINGS_ID, SETTINGS_KIND, VIEW_ID } from './constants.js';
-import { BizSimMark, BizSimName } from './helpers.js';
-import { chipNode } from './primitives.js';
-import { injectSurfaceStyles } from './shell.js';
-import { chooseProject, createNewCase, openCase } from './surfaces/actions.js';
-import { Brief, DecisionView } from './surfaces/brief.js';
-import { Cases } from './surfaces/cases.js';
-import { ProcessTab } from './surfaces/process.js';
-import { SettingsEntry, SettingsTab } from './surfaces/settings.js';
-import { ZH } from './dictionaries-zh.js';
-import { EN } from './dictionaries-en.js';
+import { React } from './react.mjs';
+import { CASES_ID, CASES_KIND, ID, KIND, NS, PROCESS_ID, PROCESS_KIND, SETTINGS_ID, SETTINGS_KIND, VIEW_ID } from './constants.mjs';
+import { BizSimMark, BizSimName } from './helpers.mjs';
+import { chipNode } from './primitives.mjs';
+import { injectSurfaceStyles } from './shell.mjs';
+import { chooseProject, createNewCase, openCase } from './surfaces/actions.mjs';
+import { Brief, DecisionView } from './surfaces/brief.mjs';
+import { Cases } from './surfaces/cases.mjs';
+import { ProcessTab } from './surfaces/process.mjs';
+import { SettingsEntry, SettingsTab } from './surfaces/settings.mjs';
+import { ZH } from './dictionaries-zh.mjs';
+import { EN } from './dictionaries-en.mjs';
 
     // --- Slot registration: four sidebar tabs (Cockpit, Cases, Process, one Decision view), brand ---
     export function apply(ctx) {

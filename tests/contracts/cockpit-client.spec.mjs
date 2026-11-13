@@ -499,10 +499,9 @@ test('every static dictionary key resolves and no CJK literal lives outside the 
   const files = [];
   (function walk(d) {
     for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
-      if (entry.name === 'client.js') continue;
       const full = path.join(d, entry.name);
       if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith('.js')) files.push(full);
+      else if (entry.name.endsWith('.mjs')) files.push(full);
     }
   })(dir);
   const keys = new Set();
@@ -524,11 +523,11 @@ test('every static dictionary key resolves and no CJK literal lives outside the 
   }
   for (const file of files) {
     const rel = path.relative(dir, file).split(path.sep).join('/');
-    if (rel === 'dictionaries-zh.js') continue;
+    if (rel === 'dictionaries-zh.mjs') continue;
     let text = fs.readFileSync(file, 'utf8');
     // A language name is self-described; the English dictionary carries "中文"
     // for the selector. Nothing else outside the zh dictionary may be CJK.
-    if (rel === 'dictionaries-en.js') text = text.replace("'language.zh': '中文',", '');
+    if (rel === 'dictionaries-en.mjs') text = text.replace("'language.zh': '中文',", '');
     assert.doesNotMatch(text, /[\u4e00-\u9fff]/, `${rel} has a CJK literal outside the zh dictionary`);
   }
 });
