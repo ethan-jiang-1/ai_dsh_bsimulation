@@ -121,6 +121,22 @@ the policy owns the admission rule.
 - **Anti-pattern:** a new tab/button/error with a literal `Cases`/`案件`, a key
   added to only one dictionary, or a `tr` reference with no key.
 
+## 11. A test file's name is its evidence lane
+
+- **Invariant:** every suite under `tests/` declares its lane by suffix:
+  `*.spec.mjs` (in-process), `*.e2e.mjs` (spawns the product), `*.entry.mjs`
+  (real browser, host, or tarball), and `tests/checks/*.test.mjs` (the dev gates
+  themselves). The suffixes do not overlap, so the name alone selects the lane;
+  a suite matches exactly one.
+- **Owner:** [docs/testing.md](docs/testing.md) + `checks/test/lanes.mjs`.
+- **Detector:** `tests/checks/suite-discovery.test.mjs` (pure grammar + live
+  tree) and `pnpm test` (the runner refuses an orphan, a spec that spawns, or a
+  checks suite with another suffix). `pnpm verify:fast` does not run tests, so
+  the lane is proven at push/CI.
+- **Anti-pattern:** `*.proc.test.mjs`, a `.test.mjs` outside `tests/checks/`, a
+  new suffix absent from the lane table, or a spec that imports
+  `child_process`.
+
 ## See also
 
 - Where each kind of fact lives: [00-index](docs/00-index.md)

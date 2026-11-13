@@ -16,7 +16,7 @@ decoration, not evidence.
 | entry | `*.entry.mjs` | `pnpm test:entry` | real browser, host, or tarball | one per seam |
 | checks | `tests/checks/*.test.mjs` | `pnpm test:checks` | exercise the dev gates themselves | seconds |
 
-The suffixes mirror DSH's vocabulary (`.spec`, `.e2e`, `.test` for its
+This is a CHARTER invariant (§11). The suffixes mirror DSH's vocabulary (`.spec`, `.e2e`, `.test` for its
 `node --test` policy suites) and do not overlap: the name alone selects the
 lane, without a runner. Future evidence keeps the same shape — `*.snapshot.mjs`
 for recorded replay, `*.expected.e2e.mjs` for owner-local expected output,

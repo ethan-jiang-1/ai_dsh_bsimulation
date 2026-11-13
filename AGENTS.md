@@ -135,5 +135,6 @@ pnpm dev:gui                 # dev Web surface: reuse-first, prints URL; never 3
   card archive together.
 - **Product gate ≠ dev gate.** `bsim check` is a run gate; `pnpm verify` and `pnpm test` are repository gates.
 - **Local gates are tiered.** Every commit → `pnpm verify:fast`; pre-push and CI → full. Install is `pack-install` in verify; tests do not re-run it.
+- **A test file's name is its lane.** `.spec.mjs` / `.e2e.mjs` / `.entry.mjs`; `tests/checks/*.test.mjs` only (CHARTER §11).
 - **Report only checks actually run.** Never claim a run or a model behavior
   from a static check. Status: [README](README.md#status).
