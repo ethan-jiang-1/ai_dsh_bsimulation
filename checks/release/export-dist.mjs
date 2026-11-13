@@ -8,6 +8,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { checkPackArtifact } from './artifact.mjs';
 import { artifactManifestFor } from './artifact-manifest.mjs';
 import { dirtyTreeProblem } from './dirty-guard.mjs';
+import { staleDistTarballs } from './dist-cleanup.mjs';
 import { manualFacts } from './manual-facts.mjs';
 import { taggedArtifactProblems } from './tag-artifact.mjs';
 import { repoRoot } from '../gates/lib.mjs';
@@ -43,10 +44,8 @@ if (!artifact.ok) {
 fs.mkdirSync(dist, { recursive: true });
 // Remove only the tarballs. The tracked manual stays until a successful cut, so
 // a refused refresh cannot delete the one tracked handoff file.
-for (const name of fs.readdirSync(dist)) {
-  if (name.startsWith(`${manifest.name}-`) && name.endsWith('.tgz')) {
-    fs.rmSync(path.join(dist, name), { force: true });
-  }
+for (const name of staleDistTarballs(fs.readdirSync(dist), { packName: manifest.name })) {
+  fs.rmSync(path.join(dist, name), { force: true });
 }
 
 const packed = spawnSync('pnpm', ['pack', '--pack-destination', dist], {

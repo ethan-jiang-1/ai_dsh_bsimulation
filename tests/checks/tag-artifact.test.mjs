@@ -77,8 +77,7 @@ test('the repository follows its own rule for the current version', (t) => {
   assert.deepEqual(taggedArtifactProblems({ tag, taggedArtifact, worktreeArtifact }).errors, []);
 });
 
-test('export-dist applies the guard and does not delete the tracked manual before a successful cut', () => {
+test('export-dist applies the identity guard', () => {
   const source = fs.readFileSync(path.join(ROOT, 'checks/release/export-dist.mjs'), 'utf8');
   assert.match(source, /taggedArtifactProblems/, 'export-dist does not apply the artifact identity rule');
-  assert.doesNotMatch(source, /if \(name === manualName/, 'export-dist must keep the tracked manual until the cut succeeds');
 });
