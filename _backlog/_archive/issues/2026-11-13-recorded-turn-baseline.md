@@ -1,8 +1,11 @@
 ---
-status: 需要人
+status: 已结
 opened: 2026-11-13
 type: Task
-blocked_by: human:owner
+review: agent
+reviewed: 2026-11-13
+reviewer: agent
+review_note: Real Lead turn recorded; keyless llm-replay returned the same answer; fixture contract pins persona/tools/answer/projection; refresh is human-only.
 ---
 
 # Issue: 录制一次真回合并回放：模型可见对话的组装证据
@@ -64,3 +67,7 @@ blocked_by: human:owner
 - why_this_many: 一个证据资产面（录制夹具 + replay 接线 + 断言 + 评审纪律）必须同批落；没有夹具就没有回放，没有回放就没有断言。
 - not_split_because: 录制、回放、评审是同一份证据的生产与消费，拆开会让中间态既没有夹具也没有检查。
 - landing_order: `recorded-turn-baseline`
+
+## 落地关联
+
+- change: `recorded-turn-baseline` (archived 2026-11-13)

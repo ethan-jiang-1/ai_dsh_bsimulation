@@ -1,8 +1,11 @@
 ---
-status: 需要人
+status: 已结
 opened: 2026-11-13
 type: Task
-blocked_by: human:owner
+review: agent
+reviewed: 2026-11-13
+reviewer: agent
+review_note: Three changes and the naming change archived; recorded turn + keyless replay landed; follow-ups product-file-floor and bug-guard-loop archived.
 ---
 
 # Issue: 把测试从资产清单改成证据系统：车道、客户端模块图、模型可见面
@@ -95,4 +98,4 @@ blocked_by: human:owner
 ## 剩余
 
 - 三个 change 已归档；`model-visible-evidence` 落的是 keyless 组装面。
-- 录制回放半（一次真回合 + 零 key 回放）因本机无模型凭据未执行，转 [recorded-turn-baseline](2026-11-13-recorded-turn-baseline.md)（`需要人`，`blocked_by: human:owner`）。本卡不把未跑标成已跑。
+- 录制回放半已由 [recorded-turn-baseline](2026-11-13-recorded-turn-baseline.md) 落地：一次真实 Lead 回合（`BIZSIM-LEAD-RECORD-OK`）+ 零 key `llm-replay` 回放 + 夹具契约测试；refresh 仍由人执行，本卡不把未跑标成已跑。

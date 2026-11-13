@@ -140,6 +140,7 @@ One line per durable decision. Rationale lives in the linked change design or
 | D131 | Bug cards opened from 2026-11-13: P0/P1 answer `## 本该红的检查`; `已落修` names `- 永久回归: <file> :: <title>` (or `direct: <reason>`), and the gate verifies the file and title exist. Older cards are history | 2026-11-13 | `bug-guard-loop`; three recurrences cited, not duplicated |
 | D132 | Coverage is a per-file uncovered-line ledger (observed + 2 lines, 5 for the client); `--update` only ratchets down; total branch floors stay 85.5 host / 66 client, and `posttest:coverage:client` gates the client half | 2026-11-13 | `product-file-floor`; percentage floors were measured flaky (1–12pp) |
 | D133 | The test-lane naming SSOT is `docs/testing.md` + `checks/test/lanes.mjs`; `openspec/schemas/bizsim/schema.yaml` and the tasks template project the suffixes, and `tests/checks/lane-ssot.test.mjs` fails if the three disagree | 2026-11-13 | `test-asset-naming`; the landing contract now carries the naming rule |
+| D134 | The recorded-turn baseline is one projected Lead session fixture (`snapshots/session/lead-short/session.v4.jsonl`) replayed keylessly via `@deepseek-ai/dsh-llm-replay`; refresh is human-only, and the fixture test pins persona/tools/answer/projection rather than a CI Web loop | 2026-11-13 | `recorded-turn-baseline`; L1 evidence, limit named |
 
 ## Superseded / amended
 

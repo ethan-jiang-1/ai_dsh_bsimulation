@@ -306,4 +306,4 @@ Owner 的原则是"长期正确优先，不做短视的事"，三处岔路定为
 | 录制回合 | **做**，但顺序是"组装快照 → 一个场景回放"，refresh 必须有人写 review note | 证据的价值在评审，不在文件；没有评审仪式的快照是负债（postmortem 0002）。 |
 | 153 文件改名 | **一次性**，拆两个提交（纯改名 / 命令+门禁+文档） | 机械改名用 `git mv` 可核；分批会留下"通用后缀"兜底，收尾更容易漏。 |
 
-由此产出的卡：[test-evidence-shape](../../issues/2026-11-13-test-evidence-shape.md)（3 changes：车道 / 客户端模块图 / 模型可见面）。§8 的可证伪点仍然生效：如果 refresh 变成不看 diff，L5/L9 都要停。
+由此产出的卡：[test-evidence-shape](../../_archive/issues/2026-11-13-test-evidence-shape.md)（3 changes：车道 / 客户端模块图 / 模型可见面）。§8 的可证伪点仍然生效：如果 refresh 变成不看 diff，L5/L9 都要停。
