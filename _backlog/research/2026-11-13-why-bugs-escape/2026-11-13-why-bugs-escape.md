@@ -83,4 +83,6 @@ partial`，然后归档。那三条验收（B3/B4/A4）第二天变成 3 张 bug
   [gate-vacuity](../../../openspec/changes/archive/2026-11-13-gate-vacuity/proposal.md)、
   [real-entry-evidence](../../../openspec/changes/archive/2026-11-13-real-entry-evidence/proposal.md)）。
 - 待落地：schema 空格与门禁（[observable-done](../../_archive/issues/2026-11-13-observable-done.md)）。
-- 未做：bug 卡的"先红检查"（会让两张在飞 P1 卡立刻红，需单独一张卡）。
+- 未做：bug 卡的"先红检查"（会让两张在飞 P1 卡立刻红，需单独一张卡）。2026-11-13 转入
+  [dsh-test-strategy](../2026-11-13-dsh-test-strategy/README.md) 的 L7：把它做成卡字段 + 门禁，
+  而不是再加一段提醒；三个复发面见该材料的 census §5。
