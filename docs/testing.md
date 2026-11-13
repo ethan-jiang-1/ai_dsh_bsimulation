@@ -23,6 +23,11 @@ for recorded replay, `*.expected.e2e.mjs` for owner-local expected output,
 `*.perf.mjs` / `*.stress.mjs` / `*.bench.mjs` for diagnostics that never enter a
 required lane. They are reserved names, not lanes, until the assets exist.
 
+The assembled surface is recorded from a clean tarball install
+(`node checks/release/profile-smoke.mjs --record-surface`) and checked by the
+`pack-install` gate; its diff is reviewed, never auto-accepted. A recorded
+replay turn needs a signed-in model and is carried by `recorded-turn-baseline`.
+
 `pnpm test` runs every lane. The runner (`checks/test/run.mjs`) is the only
 entry: it discovers the tree, assigns each suite to exactly one lane, and refuses
 an orphan, a lane with no owner, or a spec suite that spawns. Rename the
@@ -45,7 +50,7 @@ cross rows; give each row its own evidence.
 | a gate's predicate | spec + one negative case per rejection path | `bsim check` on a real run bundle | testing only the accepting input; an empty input passes |
 | CLI command surface | e2e: exit code, stderr, file effects in a temp workspace | one real command through the tarball or entry lane | importing the handler and skipping the exit code |
 | client UI (`src/client/**`) | contract (`accepted-contract consistency`) | real browser entry: four tabs, settings label, one error state | asserting effects through a fake React runtime |
-| preset / skill / scaffold (model-visible) | structure contract (YAML, description, inject) | assembled surface snapshot + human diff review | a regex over the prompt text |
+| preset / skill / scaffold (model-visible) | structure contract (YAML, description, inject) | assembled surface snapshot (`snapshots/surface/`) + human diff review | a regex over the prompt text |
 | pack / install / release | `pack-artifact` (identity, digest, version) | `pack-install`: real tarball → real profile → doctor | testing install logic and claiming an install |
 | docs / templates / process | doc gates (`docs-links`, `terms`, `doc-contract`) | shape gate (`openspec:check`) | running the full suite for one sentence |
 | the tests / harness themselves | their own suite + one red-capable guard | none | changing the preload without proving it runs |

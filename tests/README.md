@@ -25,6 +25,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | live probe | `../probes/` | manual / scheduled | Chrome and/or a model; **not** part of `pnpm test` |
 | real DOM | `../probes/e2e/dom-replay.mjs` | `pnpm test:page` | Chrome only; no DSH/model |
 | real DSH page | `../probes/e2e/dsh-page.mjs` | `pnpm test:page:dsh` | npm dsh (tested on rc.5) + Chrome; no model; green on 2026-11-03 (renders the case document in a real host; CI runs it on dispatch only) |
+| model-visible surface | `../snapshots/surface/assembled.json` | `pnpm verify` (`pack-install`) | temp `DSH_HOME` + real tarball + `--dump-config`; no model; re-record with `node checks/release/profile-smoke.mjs --record-surface` |
 
 The fake hooks runtime (`helpers/client-hooks.mjs`) is a data-flow harness, not a
 renderer: its tests are `accepted-contract consistency`, not the `ui` seam's

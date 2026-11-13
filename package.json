@@ -36,6 +36,7 @@
     "build:client": "node checks/build/client.mjs",
     "vendor:build": "bash dev/vendor-build.sh",
     "release:smoke": "node checks/release/profile-smoke.mjs",
+    "surface:record": "node checks/release/profile-smoke.mjs --record-surface",
     "release:tag-manifest": "node checks/release/tag-manifest.mjs",
     "release:tag-smoke": "node checks/release/tag-smoke.mjs",
     "release:upgrade-smoke": "node checks/release/upgrade-smoke.mjs",

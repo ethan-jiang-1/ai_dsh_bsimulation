@@ -85,7 +85,7 @@ postmortem → 政策一行 + 一条守卫测试 + 包级常驻条令。0001 同
 - 便宜且入口真：对一个真状态机的纯函数测试——U 类，但它是确定性证据。
 - 昂贵且入口假：用假 app 跑的浏览器测试——D 类的成本，`accepted-contract` 的价值。
 
-我们的目录（lib/contracts/cli/checks/installation）编码的是第三种东西：**关切**。所以同一份资产会同时被"按关切找"和"按成本算"两套读法撕扯，而真正决定证据价值的那根轴——入口真实性——既不在目录里，也不在命令里。车道文法应该编码 **成本 × 入口**：`*.test.mjs`（进程内）、`*.proc.test.mjs`（起产品进程）、`*.entry.test.mjs`（真浏览器 / 真 profile / 真 tarball）。
+我们的目录（lib/contracts/cli/checks/installation）编码的是第三种东西：**关切**。所以同一份资产会同时被"按关切找"和"按成本算"两套读法撕扯，而真正决定证据价值的那根轴——入口真实性——既不在目录里，也不在命令里。车道文法应该编码 **成本 × 入口**：`*.spec.mjs`（进程内）、`*.e2e.mjs`（起产品进程）、`*.entry.mjs`（真浏览器 / 真 profile / 真 tarball）。
 
 ### 2.2 手段对照：DSH 有的工具/手法，我们有没有对位
 
@@ -174,8 +174,8 @@ DSH 的 M7 之所以有效，不是因为它"复盘"，是因为它规定复盘�
 ### L1 证据车道
 
 - **机制**：DSH 的"空间完备"不靠自觉，靠文法。我们的目录已经分了关切，`tests/lib/README.md` 也已经有被门禁锁住的成本清单——但命令还是只有一个 glob，所以"知道哪些贵"没有变成"能只跑便宜的"。
-- **最小形态**：`*.test.mjs`（进程内 unit）、`*.proc.test.mjs`（起子进程）、`*.entry.test.mjs`（真浏览器 / 真 tarball / 真 profile）；`tests/checks/` 保持开发门车道。四条命令：`test:unit` / `test:proc` / `test:entry` / `test:checks`，`pnpm test` 仍跑全部。把 [suite-discovery.test.mjs](../../../tests/checks/suite-discovery.test.mjs) 从"每个文件被某个 glob 覆盖"升级为"**恰好命中一条车道**"；顺带一条 10 行的命名门（`golden` → 红，`expected` 才对）。
-- **验收与反例**：把 `did-settlement.e2e.mjs` 改名 `*.proc.test.mjs` 后 `pnpm test:unit` 不再包含它；把一条 proc 文件放回 unit 车道，discovery 门红。反例：只改名、不给独立命令与预算——形同虚设。
+- **最小形态**（2026-11-13 定稿，D129）：`*.spec.mjs`（进程内）、`*.e2e.mjs`（起子进程）、`*.entry.mjs`（真浏览器 / 真 tarball / 真 profile）；`tests/checks/*.test.mjs` 保持开发门车道。四条命令：`test:spec` / `test:e2e` / `test:entry` / `test:checks`，`pnpm test` 仍跑全部。把 [suite-discovery.test.mjs](../../../tests/checks/suite-discovery.test.mjs) 从"每个文件被某个 glob 覆盖"升级为"**恰好命中一条车道**"；顺带一条 10 行的命名门（`golden` → 红，`expected` 才对）。
+- **验收与反例**：把 `did-settlement.e2e.mjs` 改名 `*.spec.mjs` 后 `pnpm test:spec` 拒绝它（spec 车道起进程）；把一条 e2e 文件放回 spec 车道，discovery 门红。反例：只改名、不给独立命令与预算——形同虚设。
 
 ### L2 政策页
 

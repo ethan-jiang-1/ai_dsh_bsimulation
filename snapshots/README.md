@@ -7,3 +7,10 @@ Two buckets:
 
 A snapshot is frozen evidence. Refreshing one is a behavior decision, not a
 routine test update.
+
+## Surface
+
+`snapshots/surface/assembled.json` is the assembled model-visible surface
+(presets, skill descriptions, client inject, clean-install composition). Record
+it with `node checks/release/profile-smoke.mjs --record-surface`; the
+`pack-install` gate checks it. See [surface/README](surface/README.md).

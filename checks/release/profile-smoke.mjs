@@ -15,6 +15,7 @@ import crypto from 'node:crypto';
 import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.mjs';
 import { fileURLToPath } from 'node:url';
 import { makeRunner } from './smoke-run.mjs';
+import { surfaceDiff, surfaceOf } from '../evidence/surface.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const pack = path.join(root, 'packages/bizsim-pack');
@@ -245,6 +246,20 @@ try {
   }
   const config = dsh(['--profile', 'bizsim', '--dump-config'], env);
   const rows = assertRows(config, 'tarball profile');
+  const hostVersion = dsh(['--version'], env).trim().replace(/^dsh\s+/, '');
+  const surface = surfaceOf({ packRoot: installedRoot, configText: config, hostVersion });
+  const surfaceFile = path.join(root, 'snapshots/surface/assembled.json');
+  if (process.argv.includes('--record-surface')) {
+    fs.mkdirSync(path.dirname(surfaceFile), { recursive: true });
+    fs.writeFileSync(surfaceFile, `${JSON.stringify(surface, null, 2)}\n`);
+    process.stdout.write(`surface: recorded ${path.relative(root, surfaceFile)} (${Object.keys(surface.presets).length} presets, ${surface.composition.ids.length} rows)\n`);
+  } else {
+    if (!fs.existsSync(surfaceFile)) throw new Error(`surface snapshot missing: ${path.relative(root, surfaceFile)}; run profile-smoke --record-surface`);
+    const drift = surfaceDiff(JSON.parse(fs.readFileSync(surfaceFile, 'utf8')), surface);
+    if (drift.length > 0) {
+      throw new Error(`assembled surface drifted from the snapshot:\n${drift.map((line) => `  - ${line}`).join('\n')}`);
+    }
+  }
   await bootProfile(home);
   process.stdout.write(`profile smoke: PASS (${rows} rows, identity stable, home=${home})\n`);
   sharedSmoke(tarball);

@@ -1,7 +1,8 @@
 ---
-status: 待落地
+status: 需要人
 opened: 2026-11-13
 type: Task
+blocked_by: human:owner
 ---
 
 # Issue: 把测试从资产清单改成证据系统：车道、客户端模块图、模型可见面
@@ -89,3 +90,9 @@ type: Task
 
 - change: `test-lane-grammar` (archived 2026-11-13)
 - change: `client-module-graph` (archived 2026-11-13)
+- change: `model-visible-evidence` (archived 2026-11-13)
+
+## 剩余
+
+- 三个 change 已归档；`model-visible-evidence` 落的是 keyless 组装面。
+- 录制回放半（一次真回合 + 零 key 回放）因本机无模型凭据未执行，转 [recorded-turn-baseline](2026-11-13-recorded-turn-baseline.md)（`需要人`，`blocked_by: human:owner`）。本卡不把未跑标成已跑。
