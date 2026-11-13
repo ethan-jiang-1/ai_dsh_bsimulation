@@ -3,16 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { at } from '../helpers/paths.mjs';
+import { hookedReact, loadClientBundle, textOf } from '../helpers/client-bundle.mjs';
 
 const PACKAGE = at('packages/bizsim-pack/package.json');
 const BUNDLE = at('packages/bizsim-pack/src/client/client.js');
-
-function textOf(node) {
-  if (node === null || node === undefined) return '';
-  if (typeof node === 'string' || typeof node === 'number') return String(node);
-  if (Array.isArray(node)) return node.map(textOf).join('');
-  return (node.kids ?? []).map(textOf).join('');
-}
 
 function findNode(node, predicate) {
   if (node === null || node === undefined || typeof node !== 'object') return null;
@@ -44,32 +38,9 @@ function expand(node) {
   return { ...node, kids: (node.kids ?? []).map(expand) };
 }
 
-function loadBundle() {
-  const source = fs.readFileSync(BUNDLE, 'utf8');
-  let exported;
-  const fakeWindow = {
-    __ModuleLoader__: {
-      load: ({ factory }) => {
-        exported = factory((id) => {
-          assert.equal(id, 'react');
-          return {
-            createElement: (type, props, ...kids) => ({ type, props: props ?? {}, kids }),
-            // Just enough hooks to render a form component once: state keeps its
-            // initial value, effects do not run, and memo just evaluates.
-            useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}],
-            useEffect: () => {},
-            useMemo: (fn) => fn(),
-            useCallback: (fn) => fn,
-            useRef: () => ({ current: null }),
-          };
-        });
-      },
-    },
-  };
-  // eslint-disable-next-line no-new-func -- evaluate the browser loader wrapper with a fake global
-  new Function('window', source)(fakeWindow);
-  return exported;
-}
+// Just enough hooks to render a form component once: state keeps its initial
+// value, effects do not run, and memo just evaluates.
+const loadBundle = () => loadClientBundle({ react: hookedReact }).exported;
 
 test('the pack declares the client bundle and its package edges', () => {
   const pkg = JSON.parse(fs.readFileSync(PACKAGE, 'utf8'));

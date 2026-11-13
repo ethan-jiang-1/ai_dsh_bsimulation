@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hooksRuntime, loadBundle, settle, settleAll, stubFetch } from '../helpers/client-hooks.mjs';
+import { textOf } from '../helpers/client-bundle.mjs';
 
 const WORKSPACE = '/tmp/bsim-settings-project';
 const SESSION = 'session-1';
@@ -113,13 +114,6 @@ function nodes(tree) {
   };
   walk(tree);
   return out;
-}
-
-function textOf(node) {
-  if (node === null || node === undefined) return '';
-  if (typeof node === 'string' || typeof node === 'number') return String(node);
-  if (Array.isArray(node)) return node.map(textOf).join('');
-  return (node.kids ?? []).map(textOf).join('');
 }
 
 function radios(tree, field) {

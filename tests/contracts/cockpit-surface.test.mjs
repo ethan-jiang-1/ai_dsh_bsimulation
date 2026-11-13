@@ -1,35 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { at } from '../helpers/paths.mjs';
+import { loadClientBundle, textOf } from '../helpers/client-bundle.mjs';
 
-const BUNDLE = at('packages/bizsim-pack/src/client/client.js');
-
-function loadBundle() {
-  const source = fs.readFileSync(BUNDLE, 'utf8');
-  let exported;
-  const fakeWindow = {
-    __ModuleLoader__: {
-      load: ({ factory }) => {
-        exported = factory((id) => {
-          assert.equal(id, 'react');
-          return { createElement: (type, props, ...kids) => ({ type, props: props ?? {}, kids }) };
-        });
-      },
-    },
-  };
-  // eslint-disable-next-line no-new-func -- evaluate the browser loader wrapper with a fake global
-  new Function('window', source)(fakeWindow);
-  return { exported, source };
-}
-
-function textOf(node) {
-  if (node === null || node === undefined) return '';
-  if (typeof node === 'string' || typeof node === 'number') return String(node);
-  if (Array.isArray(node)) return node.map(textOf).join('');
-  return (node.kids ?? []).map(textOf).join('');
-}
+const loadBundle = () => loadClientBundle();
 
 const ASK = {
   question: 'Which route?',

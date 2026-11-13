@@ -1,35 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { at } from '../helpers/paths.mjs';
+import { loadClientBundle, textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
 
-const BUNDLE = at('packages/bizsim-pack/src/client/client.js');
 const t = (key) => key === 'brief.final' ? 'FINAL' : key;
 
-function textOf(node) {
-  if (node === null || node === undefined) return '';
-  if (typeof node === 'string' || typeof node === 'number') return String(node);
-  if (Array.isArray(node)) return node.map(textOf).join(' ');
-  const children = [node.props?.children, node.props?.label, node.props?.value, node.props?.title]
-    .filter((child) => typeof child === 'string' || typeof child === 'number');
-  return [...(node.kids ?? []), ...children].map(textOf).join(' ');
-}
-
-function loadBundle() {
-  const source = fs.readFileSync(BUNDLE, 'utf8');
-  let exported;
-  const fakeWindow = {
-    __ModuleLoader__: {
-      load: ({ factory }) => {
-        exported = factory(() => ({ createElement: (type, props, ...kids) => ({ type, props: props ?? {}, kids }) }));
-      },
-    },
-  };
-  // eslint-disable-next-line no-new-func -- evaluate the browser loader wrapper with a fake global
-  new Function('window', source)(fakeWindow);
-  return exported;
-}
+// The documents suite joins with a space and reads label/value/title props; the
+// extractor is shared, these two lines are the only document-specific shape.
+const textOf = (node) => sharedTextOf(node, { separator: ' ', props: true });
+const loadBundle = () => loadClientBundle({ assertReactId: false }).exported;
 
 const projection = {
   run: { id: 'case-a', as_of: '2026-10-27T00:00:00.000Z' },

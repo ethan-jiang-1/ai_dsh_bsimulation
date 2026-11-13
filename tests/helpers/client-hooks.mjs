@@ -1,7 +1,4 @@
-import fs from 'node:fs';
-import { at } from './paths.mjs';
-
-export const BUNDLE = at('packages/bizsim-pack/src/client/client.js');
+import { loadClientBundle } from './client-bundle.mjs';
 
 /**
  * A minimal function-component runtime: enough of `useState`/`useEffect`/
@@ -9,7 +6,9 @@ export const BUNDLE = at('packages/bizsim-pack/src/client/client.js');
  * effects run. It is deliberately small: one mounted component, initial state,
  * dependency-checked effects, and a render loop that settles promise-driven
  * state updates. It is not React and proves no rendering fidelity — only that
- * the component's data flow runs.
+ * the component's data flow runs. Its tests are `accepted-contract consistency`,
+ * not the `ui` seam's deterministic proof; that proof is
+ * `probes/e2e/dom-replay.mjs`.
  */
 export function hooksRuntime() {
   const slotsByComponent = new Map();
@@ -107,14 +106,9 @@ export async function settle(runtime, Component, props, options) {
   return tree;
 }
 
-/** Evaluate the browser loader wrapper with a supplied React and fake fetch. */
+/** Evaluate the bundle with the shared loader and a caller-supplied React stub. */
 export function loadBundle(React) {
-  const source = fs.readFileSync(BUNDLE, 'utf8');
-  let exported = null;
-  const window = { __ModuleLoader__: { load: ({ factory }) => { exported = factory(() => React); } } };
-  // eslint-disable-next-line no-new-func -- the bundle is a browser loader wrapper
-  new Function('window', source)(window);
-  return exported;
+  return loadClientBundle({ react: React, assertReactId: false }).exported;
 }
 
 /** A response stub for the bounded routes the settings store calls. */

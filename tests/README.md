@@ -26,6 +26,28 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | real DOM | `../probes/e2e/dom-replay.mjs` | `pnpm test:page` | Chrome only; no DSH/model |
 | real DSH page | `../probes/e2e/dsh-page.mjs` | `pnpm test:page:dsh` | npm dsh (tested on rc.5) + Chrome; no model; green on 2026-11-03 (renders the case document in a real host; CI runs it on dispatch only) |
 
+The fake hooks runtime (`helpers/client-hooks.mjs`) is a data-flow harness, not a
+renderer: its tests are `accepted-contract consistency`, not the `ui` seam's
+deterministic proof. The real-entry proof is `probes/e2e/dom-replay.mjs`.
+
+## Cost classes
+
+Each asset should be the cheapest class that can falsify its claim:
+
+| Class | What it is | Budget | Typical proof |
+|---|---|---|---|
+| U unit | in-process, small fixture | < 50ms | parsing, state transitions, gate rules, text contracts |
+| I integration | temp fs / fake host, no spawn | < 500ms | wiring, atomic writes, routes |
+| C process | spawn `bsim` / a child | < 3s | command surface, exit codes, stderr, concurrency |
+| D entry | real browser / real host | < 60s, one per seam | mount/render at the real entry only |
+| E release | real tarball / install / upgrade | minutes, release only | install, upgrade, uninstall, artifact identity |
+
+Start at the lowest class. D is only for "does the real entry exist and work";
+one per seam (`dom-replay` for `ui`, `dsh-page` on dispatch). Add a D asset only
+when you can name the claim U/I cannot falsify; a fixture mount is
+`accepted-contract consistency`, not `deterministic test`
+([evaluation](../docs/evaluation.md)).
+
 ## Find the suite
 
 Load the one row that matches the change; each row is a directory or a small
@@ -67,6 +89,14 @@ Local gates are tiered: every commit runs `pnpm verify:fast` (no
 `pack-artifact`/`pack-install`); `pre-push` runs `pnpm verify` + `pnpm test`; CI
 runs `verify` + `test:coverage`. The real tarball install is `pack-install` in
 `pnpm verify`; the test suite does not re-run it.
+
+**Hermetic home.** `pnpm test` (and `test:coverage` / `test:bilingual`) preloads
+`checks/test/preload.mjs`, so every test file gets its own empty temp `DSH_HOME`
+marked by `BSIM_TEST_HOME`; `tests/checks/test-home.test.mjs` fails when a test
+process sees the developer's global `~/.dsh`. A test that needs session logs
+passes a home explicitly with `withHome` — never the developer's home. Running
+`node --test` directly with `DSH_HOME=~/.dsh` is refused on purpose; use an
+isolated home or the `pnpm test` entry.
 
 Every file resolves fixtures from `tests/helpers/paths.mjs`, never from
 `process.cwd()`. A new suite must keep that property.

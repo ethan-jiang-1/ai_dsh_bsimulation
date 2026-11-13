@@ -1,33 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { at } from '../helpers/paths.mjs';
-
-const BUNDLE = at('packages/bizsim-pack/src/client/client.js');
+import { loadClientBundle } from '../helpers/client-bundle.mjs';
 
 // The bundle is a browser module; evaluate the loader wrapper with a React stub
 // that records elements. The shell is a pure function, so the test can render it
 // without hooks.
-function loadBundle() {
-  const source = fs.readFileSync(BUNDLE, 'utf8');
-  let exported;
-  const fakeWindow = {
-    __ModuleLoader__: {
-      load: ({ factory }) => {
-        exported = factory((id) => {
-          assert.equal(id, 'react');
-          return {
-            createElement: (type, props, ...kids) => ({ type, props: props ?? {}, kids }),
-          };
-        });
-      },
-    },
-  };
-  // eslint-disable-next-line no-new-func -- evaluate the browser loader wrapper with a fake global
-  new Function('window', source)(fakeWindow);
-  return { exported, source };
-}
+const loadBundle = () => loadClientBundle();
 
 test('the cockpit shell fills the pane and owns its scroll', () => {
   const { exported } = loadBundle();
