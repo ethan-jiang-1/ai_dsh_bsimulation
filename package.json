@@ -30,6 +30,7 @@
     "test:coverage": "node checks/test/run.mjs --all --coverage",
     "test:coverage:client": "node checks/test/run.mjs --all --coverage --client",
     "posttest:coverage": "node checks/verify/coverage.mjs",
+    "posttest:coverage:client": "node checks/verify/coverage.mjs --client",
     "dev:gui": "bash dev/gui.sh",
     "dsh": "node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts",
     "bsim": "node packages/bizsim-pack/scripts/bsim/cli.mjs",

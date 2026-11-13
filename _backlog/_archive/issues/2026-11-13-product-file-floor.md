@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-13
 type: Task
+review: agent
+reviewed: 2026-11-13
+reviewer: agent
+review_note: Per-file uncovered-line ledger + client scope; red control trace 11 vs ledger 5; percentages rejected after measuring 1-12pp flake.
 ---
 
 # Issue: 逐文件执行下限：known 列表变成具名豁免，客户端进入地板
@@ -64,3 +68,7 @@ type: Task
 - why_this_many: 一个覆盖率门面（数据结构、baseline、客户端、负例、文档）必须同批；拆开会出现"门还是旧的、baseline 已是新的"。
 - not_split_because: floor、豁免、客户端曲线是同一份判据的三种输入，分开就会互相说谎。
 - landing_order: `product-file-floor`
+
+## 落地关联
+
+- change: `product-file-floor` (archived 2026-11-13)

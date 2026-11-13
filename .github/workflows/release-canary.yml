@@ -26,6 +26,8 @@ jobs:
       - run: pnpm verify
       # test:coverage runs the same suite and enforces the floor; one execution.
       - run: pnpm test:coverage
+      # The client half has its own scope and gate; both run keyless.
+      - run: pnpm test:coverage:client
 
   dom-smoke:
     name: real DOM smoke (no model)

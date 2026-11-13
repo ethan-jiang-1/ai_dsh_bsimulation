@@ -35,11 +35,17 @@ allowlist there is the debt register: an entry may not grow, may not name a
 missing function, and must be removed once the function is under the budget.
 
 `test:coverage` writes `runtime/reports/test/lcov.info`; `posttest:coverage` runs
-`pnpm coverage:gate`. The gate keeps a known-file path list
-(`checks/quality/coverage-baseline.json`), requires a file absent from that list
-to meet the new-file floor (lines/functions 90, branches 85), fails a known file
-with no lcov record or a stale path, and enforces the total branch floor (85.5).
-`--update` rewrites the path list and floors; there are no per-file metrics.
+`pnpm coverage:gate`. The baseline (`checks/quality/coverage-baseline.json`,
+format 3) is a per-file ledger of **uncovered lines**: each product file records
+the maximum it may have (observed + a 2-line allowance), and the total branch
+floor is 85.5. A file that exceeds its ledger fails naming the lines; a file
+missing from the ledger with uncovered lines is a reviewed gap (`--update`
+records it); a stale path or an exemption without a reason and a removal
+condition fails. `test:coverage:client` writes `lcov-client.info` and
+`posttest:coverage:client` runs the same gate for the 18 client modules (5-line
+allowance, total client branch floor 66). Percentages are printed, not gated:
+identical runs moved branch percentages by 1–12pp while line sets moved by two
+lines.
 
 `pnpm verify` writes `runtime/reports/verify/<ISO>.json` and `latest.json`;
 `pnpm test` writes `runtime/reports/test/junit.xml` through

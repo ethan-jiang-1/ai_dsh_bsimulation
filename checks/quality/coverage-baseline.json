@@ -1,93 +1,329 @@
 {
+  "format": 3,
   "branchFloor": 85.5,
-  "newFileFloor": {
-    "lines": 90,
-    "branches": 85,
-    "functions": 90
+  "clientBranchFloor": 66,
+  "lineAllowance": 2,
+  "clientLineAllowance": 5,
+  "files": {
+    "packages/bizsim-pack/scripts/bsim/args.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/scripts/bsim/cli.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/adopt.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/archive.mjs": {
+      "maxUncovered": 4
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/brief.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/calc.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/check.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/clean.mjs": {
+      "maxUncovered": 3
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/compat.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/doctor.mjs": {
+      "maxUncovered": 17
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/export.mjs": {
+      "maxUncovered": 3
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/ledger.mjs": {
+      "maxUncovered": 9
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs": {
+      "maxUncovered": 4
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/migrate.mjs": {
+      "maxUncovered": 6
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/pack.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/rerun.mjs": {
+      "maxUncovered": 4
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/research.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/runs.mjs": {
+      "maxUncovered": 3
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/setup.mjs": {
+      "maxUncovered": 13
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/start.mjs": {
+      "maxUncovered": 7
+    },
+    "packages/bizsim-pack/scripts/bsim/commands/uninstall.mjs": {
+      "maxUncovered": 8
+    },
+    "packages/bizsim-pack/scripts/bsim/env.mjs": {
+      "maxUncovered": 14
+    },
+    "packages/bizsim-pack/scripts/bsim/profile-patch.mjs": {
+      "maxUncovered": 12
+    },
+    "packages/bizsim-pack/scripts/bsim/workspace.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/cockpit/basis-counts.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/cockpit/cases.mjs": {
+      "maxUncovered": 17
+    },
+    "packages/bizsim-pack/src/cockpit/new-case.mjs": {
+      "maxUncovered": 24
+    },
+    "packages/bizsim-pack/src/cockpit/process.mjs": {
+      "maxUncovered": 7
+    },
+    "packages/bizsim-pack/src/cockpit/projection.mjs": {
+      "maxUncovered": 10
+    },
+    "packages/bizsim-pack/src/cockpit/routes.mjs": {
+      "maxUncovered": 46
+    },
+    "packages/bizsim-pack/src/hitl/answers.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/hitl/egress.mjs": {
+      "maxUncovered": 6
+    },
+    "packages/bizsim-pack/src/host/receipts.mjs": {
+      "maxUncovered": 4
+    },
+    "packages/bizsim-pack/src/host/session-link.mjs": {
+      "maxUncovered": 10
+    },
+    "packages/bizsim-pack/src/host/workspace.mjs": {
+      "maxUncovered": 10
+    },
+    "packages/bizsim-pack/src/index.js": {
+      "maxUncovered": 9
+    },
+    "packages/bizsim-pack/src/lib/brief-core.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/brief-readiness.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/brief-render.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/brief.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/calc.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/case-adopt.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/case-archive.mjs": {
+      "maxUncovered": 8
+    },
+    "packages/bizsim-pack/src/lib/case-create.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/case-export.mjs": {
+      "maxUncovered": 5
+    },
+    "packages/bizsim-pack/src/lib/case-tar.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/check.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/compat.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/decisions.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/digest.mjs": {
+      "maxUncovered": 9
+    },
+    "packages/bizsim-pack/src/lib/gates/agent-pack.mjs": {
+      "maxUncovered": 4
+    },
+    "packages/bizsim-pack/src/lib/gates/assessment.mjs": {
+      "maxUncovered": 6
+    },
+    "packages/bizsim-pack/src/lib/gates/authorize.mjs": {
+      "maxUncovered": 4
+    },
+    "packages/bizsim-pack/src/lib/gates/basis.mjs": {
+      "maxUncovered": 10
+    },
+    "packages/bizsim-pack/src/lib/gates/brief.mjs": {
+      "maxUncovered": 7
+    },
+    "packages/bizsim-pack/src/lib/gates/final.mjs": {
+      "maxUncovered": 12
+    },
+    "packages/bizsim-pack/src/lib/gates/frame.mjs": {
+      "maxUncovered": 5
+    },
+    "packages/bizsim-pack/src/lib/gates/panel.mjs": {
+      "maxUncovered": 6
+    },
+    "packages/bizsim-pack/src/lib/gates/pev.mjs": {
+      "maxUncovered": 18
+    },
+    "packages/bizsim-pack/src/lib/gates/plan.mjs": {
+      "maxUncovered": 4
+    },
+    "packages/bizsim-pack/src/lib/gates/read-state.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/gates/record.mjs": {
+      "maxUncovered": 4
+    },
+    "packages/bizsim-pack/src/lib/gates/review.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/gates/scenario.mjs": {
+      "maxUncovered": 8
+    },
+    "packages/bizsim-pack/src/lib/gates/sources.mjs": {
+      "maxUncovered": 4
+    },
+    "packages/bizsim-pack/src/lib/gates/structure.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/gates/trace.mjs": {
+      "maxUncovered": 5
+    },
+    "packages/bizsim-pack/src/lib/init.mjs": {
+      "maxUncovered": 4
+    },
+    "packages/bizsim-pack/src/lib/ledger.mjs": {
+      "maxUncovered": 8
+    },
+    "packages/bizsim-pack/src/lib/manual.mjs": {
+      "maxUncovered": 5
+    },
+    "packages/bizsim-pack/src/lib/md.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/navigation.mjs": {
+      "maxUncovered": 8
+    },
+    "packages/bizsim-pack/src/lib/pack-id.mjs": {
+      "maxUncovered": 3
+    },
+    "packages/bizsim-pack/src/lib/pack.mjs": {
+      "maxUncovered": 5
+    },
+    "packages/bizsim-pack/src/lib/paths.mjs": {
+      "maxUncovered": 4
+    },
+    "packages/bizsim-pack/src/lib/posture.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/present-receipt.mjs": {
+      "maxUncovered": 4
+    },
+    "packages/bizsim-pack/src/lib/publish.mjs": {
+      "maxUncovered": 4
+    },
+    "packages/bizsim-pack/src/lib/read.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/research.mjs": {
+      "maxUncovered": 4
+    },
+    "packages/bizsim-pack/src/lib/run-settings.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/session-log.mjs": {
+      "maxUncovered": 4
+    },
+    "packages/bizsim-pack/src/lib/setup-record.mjs": {
+      "maxUncovered": 6
+    },
+    "packages/bizsim-pack/src/lib/state.mjs": {
+      "maxUncovered": 10
+    },
+    "packages/bizsim-pack/src/lib/trace.mjs": {
+      "maxUncovered": 12
+    },
+    "packages/bizsim-pack/src/lib/value.mjs": {
+      "maxUncovered": 2
+    },
+    "packages/bizsim-pack/src/lib/workspace.mjs": {
+      "maxUncovered": 4
+    }
   },
-  "files": [
-    "packages/bizsim-pack/scripts/bsim/args.mjs",
-    "packages/bizsim-pack/scripts/bsim/cli.mjs",
-    "packages/bizsim-pack/scripts/bsim/commands/adopt.mjs",
-    "packages/bizsim-pack/scripts/bsim/commands/archive.mjs",
-    "packages/bizsim-pack/scripts/bsim/commands/brief.mjs",
-    "packages/bizsim-pack/scripts/bsim/commands/calc.mjs",
-    "packages/bizsim-pack/scripts/bsim/commands/check.mjs",
-    "packages/bizsim-pack/scripts/bsim/commands/clean.mjs",
-    "packages/bizsim-pack/scripts/bsim/commands/compat.mjs",
-    "packages/bizsim-pack/scripts/bsim/commands/doctor.mjs",
-    "packages/bizsim-pack/scripts/bsim/commands/export.mjs",
-    "packages/bizsim-pack/scripts/bsim/commands/ledger.mjs",
-    "packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs",
-    "packages/bizsim-pack/scripts/bsim/commands/migrate.mjs",
-    "packages/bizsim-pack/scripts/bsim/commands/pack.mjs",
-    "packages/bizsim-pack/scripts/bsim/commands/rerun.mjs",
-    "packages/bizsim-pack/scripts/bsim/commands/research.mjs",
-    "packages/bizsim-pack/scripts/bsim/commands/runs.mjs",
-    "packages/bizsim-pack/scripts/bsim/commands/setup.mjs",
-    "packages/bizsim-pack/scripts/bsim/commands/start.mjs",
-    "packages/bizsim-pack/scripts/bsim/commands/uninstall.mjs",
-    "packages/bizsim-pack/scripts/bsim/env.mjs",
-    "packages/bizsim-pack/scripts/bsim/profile-patch.mjs",
-    "packages/bizsim-pack/scripts/bsim/workspace.mjs",
-    "packages/bizsim-pack/src/cockpit/cases.mjs",
-    "packages/bizsim-pack/src/cockpit/new-case.mjs",
-    "packages/bizsim-pack/src/cockpit/process.mjs",
-    "packages/bizsim-pack/src/cockpit/projection.mjs",
-    "packages/bizsim-pack/src/cockpit/routes.mjs",
-    "packages/bizsim-pack/src/hitl/answers.mjs",
-    "packages/bizsim-pack/src/hitl/egress.mjs",
-    "packages/bizsim-pack/src/host/receipts.mjs",
-    "packages/bizsim-pack/src/host/session-link.mjs",
-    "packages/bizsim-pack/src/host/workspace.mjs",
-    "packages/bizsim-pack/src/index.js",
-    "packages/bizsim-pack/src/lib/brief-core.mjs",
-    "packages/bizsim-pack/src/lib/brief-readiness.mjs",
-    "packages/bizsim-pack/src/lib/brief-render.mjs",
-    "packages/bizsim-pack/src/lib/brief.mjs",
-    "packages/bizsim-pack/src/lib/calc.mjs",
-    "packages/bizsim-pack/src/lib/case-adopt.mjs",
-    "packages/bizsim-pack/src/lib/case-archive.mjs",
-    "packages/bizsim-pack/src/lib/case-create.mjs",
-    "packages/bizsim-pack/src/lib/case-export.mjs",
-    "packages/bizsim-pack/src/lib/case-tar.mjs",
-    "packages/bizsim-pack/src/lib/check.mjs",
-    "packages/bizsim-pack/src/lib/compat.mjs",
-    "packages/bizsim-pack/src/lib/decisions.mjs",
-    "packages/bizsim-pack/src/lib/digest.mjs",
-    "packages/bizsim-pack/src/lib/gates/agent-pack.mjs",
-    "packages/bizsim-pack/src/lib/gates/assessment.mjs",
-    "packages/bizsim-pack/src/lib/gates/authorize.mjs",
-    "packages/bizsim-pack/src/lib/gates/basis.mjs",
-    "packages/bizsim-pack/src/lib/gates/brief.mjs",
-    "packages/bizsim-pack/src/lib/gates/final.mjs",
-    "packages/bizsim-pack/src/lib/gates/frame.mjs",
-    "packages/bizsim-pack/src/lib/gates/panel.mjs",
-    "packages/bizsim-pack/src/lib/gates/pev.mjs",
-    "packages/bizsim-pack/src/lib/gates/plan.mjs",
-    "packages/bizsim-pack/src/lib/gates/record.mjs",
-    "packages/bizsim-pack/src/lib/gates/review.mjs",
-    "packages/bizsim-pack/src/lib/gates/scenario.mjs",
-    "packages/bizsim-pack/src/lib/gates/sources.mjs",
-    "packages/bizsim-pack/src/lib/gates/structure.mjs",
-    "packages/bizsim-pack/src/lib/gates/trace.mjs",
-    "packages/bizsim-pack/src/lib/init.mjs",
-    "packages/bizsim-pack/src/lib/ledger.mjs",
-    "packages/bizsim-pack/src/lib/manual.mjs",
-    "packages/bizsim-pack/src/lib/md.mjs",
-    "packages/bizsim-pack/src/lib/navigation.mjs",
-    "packages/bizsim-pack/src/lib/pack-id.mjs",
-    "packages/bizsim-pack/src/lib/pack.mjs",
-    "packages/bizsim-pack/src/lib/paths.mjs",
-    "packages/bizsim-pack/src/lib/present-receipt.mjs",
-    "packages/bizsim-pack/src/lib/publish.mjs",
-    "packages/bizsim-pack/src/lib/read.mjs",
-    "packages/bizsim-pack/src/lib/research.mjs",
-    "packages/bizsim-pack/src/lib/session-log.mjs",
-    "packages/bizsim-pack/src/lib/setup-record.mjs",
-    "packages/bizsim-pack/src/lib/state.mjs",
-    "packages/bizsim-pack/src/lib/trace.mjs",
-    "packages/bizsim-pack/src/lib/value.mjs",
-    "packages/bizsim-pack/src/lib/workspace.mjs"
-  ]
+  "client": {
+    "files": {
+      "packages/bizsim-pack/src/client/cases.mjs": {
+        "maxUncovered": 48
+      },
+      "packages/bizsim-pack/src/client/constants.mjs": {
+        "maxUncovered": 5
+      },
+      "packages/bizsim-pack/src/client/dictionaries-en.mjs": {
+        "maxUncovered": 5
+      },
+      "packages/bizsim-pack/src/client/dictionaries-zh.mjs": {
+        "maxUncovered": 5
+      },
+      "packages/bizsim-pack/src/client/helpers.mjs": {
+        "maxUncovered": 26
+      },
+      "packages/bizsim-pack/src/client/index.mjs": {
+        "maxUncovered": 5
+      },
+      "packages/bizsim-pack/src/client/primitives.mjs": {
+        "maxUncovered": 87
+      },
+      "packages/bizsim-pack/src/client/react.mjs": {
+        "maxUncovered": 5
+      },
+      "packages/bizsim-pack/src/client/registration.mjs": {
+        "maxUncovered": 19
+      },
+      "packages/bizsim-pack/src/client/settings.mjs": {
+        "maxUncovered": 19
+      },
+      "packages/bizsim-pack/src/client/shell.mjs": {
+        "maxUncovered": 13
+      },
+      "packages/bizsim-pack/src/client/store.mjs": {
+        "maxUncovered": 211
+      },
+      "packages/bizsim-pack/src/client/style.mjs": {
+        "maxUncovered": 13
+      },
+      "packages/bizsim-pack/src/client/surfaces/actions.mjs": {
+        "maxUncovered": 79
+      },
+      "packages/bizsim-pack/src/client/surfaces/brief.mjs": {
+        "maxUncovered": 146
+      },
+      "packages/bizsim-pack/src/client/surfaces/cases.mjs": {
+        "maxUncovered": 347
+      },
+      "packages/bizsim-pack/src/client/surfaces/process.mjs": {
+        "maxUncovered": 77
+      },
+      "packages/bizsim-pack/src/client/surfaces/settings.mjs": {
+        "maxUncovered": 6
+      }
+    }
+  },
+  "exempt": {}
 }

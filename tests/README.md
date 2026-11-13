@@ -113,14 +113,17 @@ tree check, so a suite written, reviewed, and never run is caught.
 
 **What the floor measures, and what it does not.** `pnpm test:coverage` scopes
 instrumentation to `packages/bizsim-pack/**` and excludes `src/client/**` — the
-shipped host and CLI. The client half has its own number: `pnpm
-test:coverage:client` instruments only `src/client/**` and writes
-`runtime/reports/test/lcov-client.info` (18 modules, no threshold yet; the
-`product-file-floor` change brings it under the gate). `packages/bizsim-pack/src/client/client.js`
-is generated and **not** instrumented; its modules are. Repo tooling (`checks/`,
-`probes/`) is measured by its own tests, not by this floor. Its contracts are
-pinned by `tests/contracts/client-modules.spec.mjs`, the cockpit document tests,
-and the real-browser entry.
+shipped host and CLI; `posttest:coverage` runs the per-file ledger. The client
+half is measured by `pnpm test:coverage:client` (18 modules,
+`lcov-client.info`), and `posttest:coverage:client` runs the same gate against
+it. `packages/bizsim-pack/src/client/client.js` is generated and **not**
+instrumented; its modules are. The printed percentages are context, not the
+gate: each file records how many uncovered lines it may have (observed + a
+2-line allowance; 5 for the client), and the total branch floor is 85.5 host /
+66 client. Repo tooling (`checks/`, `probes/`) is measured by its own tests, not
+by this floor. The client contracts are pinned by
+`tests/contracts/client-modules.spec.mjs`, the cockpit document tests, and the
+real-browser entry.
 Keep the `--test-coverage-include` scope in place; without it the same run counts
 the test corpus and reports a comfortable number that means nothing
 (`tests/checks/coverage-scope.test.mjs` fails if the scope is dropped).

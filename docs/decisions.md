@@ -138,6 +138,7 @@ One line per durable decision. Rationale lives in the linked change design or
 | D129 | Test suffixes follow DSH and do not overlap: `.spec.mjs` (in-process), `.e2e.mjs` (spawns the product), `.entry.mjs` (real browser/host/tarball), `.test.mjs` only under `tests/checks/`; commands `test:spec` / `test:e2e` / `test:entry` / `test:checks` | 2026-11-13 | `test-asset-naming`; supersedes the suffix list in D127; `docs/testing.md` owns the lane table |
 | D130 | The model-visible surface is a recorded assembled snapshot (`snapshots/surface/assembled.json`) produced only by the clean tarball install and checked by `pack-install`; the recorded replay turn is a separate card blocked on a model credential | 2026-11-13 | `model-visible-evidence`; no authored fixture substitutes for a real turn |
 | D131 | Bug cards opened from 2026-11-13: P0/P1 answer `## 本该红的检查`; `已落修` names `- 永久回归: <file> :: <title>` (or `direct: <reason>`), and the gate verifies the file and title exist. Older cards are history | 2026-11-13 | `bug-guard-loop`; three recurrences cited, not duplicated |
+| D132 | Coverage is a per-file uncovered-line ledger (observed + 2 lines, 5 for the client); `--update` only ratchets down; total branch floors stay 85.5 host / 66 client, and `posttest:coverage:client` gates the client half | 2026-11-13 | `product-file-floor`; percentage floors were measured flaky (1–12pp) |
 
 ## Superseded / amended
 
