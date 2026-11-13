@@ -12,6 +12,10 @@ check the scene -> narrow diff -> edit the owner -> run the minimum evidence
 A delivery is one vertical slice: code/config + test + docs (current contract)
 + a decision entry when the tradeoff is durable.
 
+When the user says "落地", this slice is what they mean. Writing an issue, a
+research thread, or moving cards is 立项/交接, not a delivery; the one-line
+definition is in `AGENTS.md`, and the archive shape check enforces it.
+
 ## Worked example: docs-only, 0 changes
 
 `packages/bizsim-pack/src/README.md` said "three read-only routes"; the code

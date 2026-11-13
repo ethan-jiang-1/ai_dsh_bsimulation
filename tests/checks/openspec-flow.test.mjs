@@ -83,7 +83,7 @@ const TASKS = `# Tasks
 ## Delivery Record
 
 - 外部行为: a test
-- 影响面: none
+- 影响面: \`checks/gates/openspec.mjs\`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: node --test
@@ -765,7 +765,7 @@ test('Delivery Record rejects a bad acceptance face or evidence class', () => {
   assert.match(errors, /证据等级 must use/);
 });
 
-function tasksWith({ boxes = '- [ ] 1.1 a test', unrun = 'none' } = {}) {
+function tasksWith({ boxes = '- [ ] 1.1 a test', unrun = 'none', impact = '`checks/gates/openspec.mjs`', delivery = '' } = {}) {
   return `# Tasks
 
 ## 1. Work
@@ -775,11 +775,11 @@ ${boxes}
 ## Delivery Record
 
 - 外部行为: a test
-- 影响面: none
+- 影响面: ${impact}
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: node --test
-- 未执行的检查: ${unrun}
+${delivery}- 未执行的检查: ${unrun}
 
 ## Deviation Register
 
@@ -831,6 +831,22 @@ test('an open task that says not exercised is not a contradiction', () => {
 test('a checked task that only quotes the phrase is a reference, not a claim', () => {
   const root = tempRoot();
   const dir = skipSpecsChange(root, tasksWith({ boxes: '- [x] 2.4 assert `not exercised` is rejected' }));
+  assert.deepEqual(checkChangeShape(root, dir), []);
+});
+
+
+test('a change that names only backlog paths must declare delivery: docs', () => {
+  const root = tempRoot();
+  const dir = skipSpecsChange(root, tasksWith({ impact: '`_backlog/issues/card.md`' }));
+  assert.match(checkChangeShape(root, dir).join('; '), /names no system path/);
+});
+
+test('the same record passes with an explicit delivery: docs line', () => {
+  const root = tempRoot();
+  const dir = skipSpecsChange(root, tasksWith({
+    impact: '`_backlog/issues/card.md`',
+    delivery: '- delivery: docs (wording only)\n',
+  }));
   assert.deepEqual(checkChangeShape(root, dir), []);
 });
 

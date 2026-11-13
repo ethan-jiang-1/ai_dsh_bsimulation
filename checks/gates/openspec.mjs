@@ -199,6 +199,28 @@ export function unrunEvidenceErrors(tasksText) {
   return errors;
 }
 
+/**
+ * A change that names no system path in `影响面` only moved bookkeeping. Landing
+ * is an outcome: a verifiable change in the system plus real-run evidence. A
+ * round that is genuinely bookkeeping declares `- delivery: docs` with its
+ * reason, so the exception is recorded rather than silent.
+ */
+export function landingEvidenceErrors(tasksText) {
+  const record = section(String(tasksText ?? ''), 'Delivery Record');
+  if (record === null) return [];
+  const body = stripComments(record);
+  const impact = field(body, '影响面');
+  if (!impact) return [];
+  const paths = (impact.match(/`[^`]+`/g) ?? []).map((token) => token.slice(1, -1));
+  const system = paths.filter((token) => {
+    const rel = token.replace(/^\.\//, '');
+    return !rel.startsWith('_backlog/') && !rel.startsWith('openspec/changes/') && !rel.startsWith('runtime/');
+  });
+  if (system.length > 0) return [];
+  if (/delivery:\s*docs\b/i.test(body)) return [];
+  return ['Delivery Record.影响面 names no system path; landing touches code, tests, docs, gates, or specs — write `- delivery: docs` with the reason if this round is bookkeeping only'];
+}
+
 /** Shape of one active change directory. Returns a list of human-readable errors. */
 export function checkChangeShape(root, changeDir) {
   const errors = [];
@@ -423,6 +445,7 @@ export function checkChangeShape(root, changeDir) {
     else if (!hasContent(tasks, 'Deviation Register')) errors.push('tasks.md Deviation Register is empty');
     // The record may name an unrun check; it may not name a checked task.
     for (const error of unrunEvidenceErrors(tasks)) errors.push(error);
+    for (const error of landingEvidenceErrors(tasks)) errors.push(error);
   }
 
   const designFile = path.join(changeDir, 'design.md');

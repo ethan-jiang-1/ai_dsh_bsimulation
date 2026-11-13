@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-13
 type: Task
+review: agent
+reviewed: 2026-11-13
+reviewer: agent
+review_note: landing = system change + real-run evidence; the shape check refuses a record whose impact names no system path unless the round declares delivery: docs
 ---
 
 # Issue: "落地"被当成状态名：只写卡/写研究/搬卡，也能自称落地
@@ -122,3 +126,7 @@ Record，已经有证据区；再加一节会让同一事实写两遍。只借�
 - not_split_because: 定义与检测器必须同批落地；只落定义就是 S0，只落检测器会让人
   不知道它为什么红。
 - landing_order: `landing-semantics`
+
+## 落地关联
+
+- change: `landing-semantics` (archived 2026-11-13)

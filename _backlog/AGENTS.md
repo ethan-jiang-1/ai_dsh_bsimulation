@@ -15,6 +15,8 @@ Non-authoritative intent; `openspec` owns the contract. Read the named card;
 | 审查/验收 | `待落地` + review | `已落修` + review | `已定性` + review |
 | 归档 | `已结` | `已修` / `不修` | 目录 + `> 归档：` |
 
+`落地` names an outcome, not `待落地`: a card-only round declares `- delivery: docs`.
+
 `需要人` is the issue/bug side state (`blocked_by`). `ready` is not
 authorization; the change and its `class`/Approval authorize.
 

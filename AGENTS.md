@@ -52,6 +52,8 @@ get one line in [docs/decisions.md](docs/decisions.md).
 Intent lives in `_backlog`, the contract in `openspec`, delivery in code. Three
 tracks share five gates; `ready` selects a carrier, it does not authorize.
 
+**Landing is an outcome, not a gate.** 落地 = a verifiable system change + real-run evidence; cards, research, moves, archives are not. `待落地` means "ready".
+
 ```text
 研究 → 定性/ready → 落地 → 审查/验收 → 归档
 ```
