@@ -73,6 +73,7 @@ const taggedArtifact = (() => {
     return JSON.parse(execFileSync('git', ['show', `${manifest.version}:checks/release/artifact-manifest.json`], {
       cwd: root,
       encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
     }));
   } catch {
     return null;
