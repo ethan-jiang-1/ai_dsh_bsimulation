@@ -4,6 +4,12 @@
 
 <current state and trigger>
 
+## 可观察断言
+
+- 入口: <the page / command / skill a person really reaches; not a test file>
+- 看到: <the observable result, one sentence>
+- 反例: <which line you can break; which check must go red>
+
 ## What Changes
 
 - <observable change>

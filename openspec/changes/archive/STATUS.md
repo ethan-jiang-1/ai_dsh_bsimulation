@@ -98,6 +98,7 @@ case runs; keep them for provenance and do not read them as runtime contract.
 - `2026-11-13-gate-vacuity` — an empty gate input fails; `missing` / `empty` / `present` rule.
 - `2026-11-13-real-entry-evidence` — the composer entry mounts in Chrome; `dom-smoke` is the ui-seam evidence.
 - `2026-11-13-landing-semantics` — landing = a system change + evidence; `影响面` must name one.
+- `2026-11-13-observable-done` — v2 change shape: observable claim + collected proof.
 
 ## Load-bearing history — do not move
 

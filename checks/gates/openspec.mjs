@@ -41,6 +41,9 @@ const FOCUS_FIELDS = [
 const ROUTING_FIELDS = ['single home', 'discovery entry', 'earliest capture layer'];
 
 const DELIVERY_FIELDS = ['外部行为', '影响面', '验收面', '证据等级', '实际跑了什么', '未执行的检查'];
+const OBSERVABLE_FIELDS = ['入口', '看到', '反例'];
+const PROOF_FIELDS = ['证据坐标', '先红检查'];
+const UNCOLLECTED = /^(not collected|not run|planned|未采集|未跑|无)/i;
 const ACCEPTANCE_FACES = /^(none|L[0-4](\s*[+,、]\s*L[0-4])*)$/;
 const EVIDENCE_CLASSES = ['deterministic test', 'accepted-contract consistency', 'controlled observation', 'human review'];
 
@@ -221,6 +224,31 @@ export function landingEvidenceErrors(tasksText) {
   return ['Delivery Record.影响面 names no system path; landing touches code, tests, docs, gates, or specs — write `- delivery: docs` with the reason if this round is bookkeeping only'];
 }
 
+/**
+ * "Not collected" is an honest state while work is in progress and a lie once
+ * every task is checked: an applied change has the coordinate. The 2026-11-13
+ * experiment showed the first rule (non-empty) was satisfied by writing
+ * "Not collected", so the predicate is the applied state, not the presence of
+ * text.
+ */
+export function uncollectedEvidenceErrors(tasksText) {
+  const text = String(tasksText ?? '');
+  const boxes = text.split('\n').filter((line) => /^\s*-\s*\[[ xX]\]/.test(line));
+  if (boxes.length === 0 || boxes.some((line) => /^\s*-\s*\[ \]/.test(line))) return [];
+  const record = section(text, 'Delivery Record');
+  if (record === null) return [];
+  const body = stripComments(record);
+  const errors = [];
+  for (const label of ['实际跑了什么', ...PROOF_FIELDS]) {
+    const value = field(body, label);
+    if (!value) continue;
+    if (UNCOLLECTED.test(value.trim())) {
+      errors.push(`Delivery Record.${label} says the evidence was not collected, but every task is checked; an applied change reports the coordinate`);
+    }
+  }
+  return errors;
+}
+
 /** Shape of one active change directory. Returns a list of human-readable errors. */
 export function checkChangeShape(root, changeDir) {
   const errors = [];
@@ -236,10 +264,24 @@ export function checkChangeShape(root, changeDir) {
     errors.push('.openspec.yaml schema must be bizsim (the project schema owns the change shape)');
   }
   const skipSpecs = /^skip_specs:\s*true/m.test(metadata);
+  // v2 changes answer for the observable claim; older changes are not re-graded.
+  const revision = Number(/^x-schema-rev:\s*(\d+)/m.exec(metadata)?.[1] ?? 1);
 
   for (const name of PROPOSAL_SECTIONS) {
     if (section(proposal, name) === null) errors.push(`proposal.md missing section: ${name}`);
     else if (!hasContent(proposal, name)) errors.push(`proposal.md empty section: ${name}`);
+  }
+  if (revision >= 2) {
+    const claim = section(proposal, '可观察断言');
+    if (claim === null) {
+      errors.push('proposal.md missing ## 可观察断言 (schema_rev: 2) — who sees what at which entry');
+    } else {
+      for (const label of OBSERVABLE_FIELDS) {
+        const value = field(stripComments(claim), label);
+        if (!value) errors.push(`可观察断言.${label} is empty — name the page or command a person reaches, not a test file`);
+        else if (isPlaceholderValue(value)) errors.push(`可观察断言.${label} is a placeholder`);
+      }
+    }
   }
 
   const decomposition = stripComments(section(proposal, 'Decomposition') ?? '');
@@ -427,6 +469,13 @@ export function checkChangeShape(root, changeDir) {
         if (!value) errors.push(`Delivery Record.${label} is empty`);
         else if (isPlaceholderValue(value)) errors.push(`Delivery Record.${label} is a placeholder`);
       }
+      if (revision >= 2) {
+        for (const label of PROOF_FIELDS) {
+          const value = field(stripComments(delivery), label);
+          if (!value) errors.push(`Delivery Record.${label} is empty — where you saw it, or which check goes red`);
+          else if (isPlaceholderValue(value)) errors.push(`Delivery Record.${label} is a placeholder`);
+        }
+      }
       const face = field(stripComments(delivery), '验收面');
       if (face && !ACCEPTANCE_FACES.test(face.trim())) {
         errors.push('Delivery Record.验收面 must be none or L0..L4 (comma-separated)');
@@ -446,6 +495,7 @@ export function checkChangeShape(root, changeDir) {
     // The record may name an unrun check; it may not name a checked task.
     for (const error of unrunEvidenceErrors(tasks)) errors.push(error);
     for (const error of landingEvidenceErrors(tasks)) errors.push(error);
+    if (revision >= 2) for (const error of uncollectedEvidenceErrors(tasks)) errors.push(error);
   }
 
   const designFile = path.join(changeDir, 'design.md');

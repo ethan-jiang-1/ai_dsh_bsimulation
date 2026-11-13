@@ -850,6 +850,34 @@ test('the same record passes with an explicit delivery: docs line', () => {
   assert.deepEqual(checkChangeShape(root, dir), []);
 });
 
+
+function v2Change(root, { claim = true, boxes = '- [ ] 1.1 a test', coordinate = '\u0060runtime/e2e/cases.png\u0060' } = {}) {
+  makeCard(root, 'card-1');
+  const base = proposal().replace('- \u0060run-protocol\u0060: one requirement.', '- none: tooling change');
+  const observable = '\n## 可观察断言\n\n- 入口: the Cases chip in the right sidebar\n- 看到: 案件 · 1\n- 反例: drop the closed filter; the count test goes red\n';
+  const proposalText = claim ? base.replace('## What Changes', observable + '\n## What Changes') : base;
+  const tasks = '# Tasks\n\n## 1. Work\n\n' + boxes + '\n\n## Delivery Record\n\n- 外部行为: a test\n- 影响面: \u0060checks/gates/openspec.mjs\u0060\n- 验收面: L0\n- 证据等级: deterministic test\n- 实际跑了什么: node --test\n- 证据坐标: ' + coordinate + '\n- 先红检查: drop the filter; the count test goes red\n- 未执行的检查: none\n\n## Deviation Register\n\n- none: x\n';
+  return makeChange(root, 'check', { proposalText, tasks, delta: null, metadata: 'schema: bizsim\nskip_specs: true\nx-schema-rev: 2\n' });
+}
+
+test('a v2 change without the observable claim is reported', () => {
+  const root = tempRoot();
+  const dir = v2Change(root, { claim: false });
+  assert.match(checkChangeShape(root, dir).join('; '), /missing ## 可观察断言/);
+});
+
+test('a v2 change with the claim, a coordinate, and a falsifier passes', () => {
+  const root = tempRoot();
+  const dir = v2Change(root);
+  assert.deepEqual(checkChangeShape(root, dir), []);
+});
+
+test('an applied v2 change may not say the evidence was not collected', () => {
+  const root = tempRoot();
+  const dir = v2Change(root, { boxes: '- [x] 1.1 a test', coordinate: 'Not collected: planned' });
+  assert.match(checkChangeShape(root, dir).join('; '), /not collected, but every task is checked/);
+});
+
 test('a renamed requirement left under its old name is reported', () => {
   const root = tempRoot();
   write(root, 'openspec/changes/archive/2026-01-01-rename/specs/deployment/spec.md',

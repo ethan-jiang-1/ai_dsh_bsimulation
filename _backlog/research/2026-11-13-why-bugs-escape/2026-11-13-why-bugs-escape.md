@@ -57,7 +57,7 @@ partial`，然后归档。那三条验收（B3/B4/A4）第二天变成 3 张 bug
 所以落点是：`openspec/schemas/bizsim/templates/` 的空格 + `checkChangeShape` 的
 红灯 + 一条 `CHARTER.md` 不变式。文档只解释"为什么"，不承担执行。
 
-具体规则（见 [observable-done](../../issues/2026-11-13-observable-done.md)）：
+具体规则（见 [observable-done](../../_archive/issues/2026-11-13-observable-done.md)）：
 
 | 空格 | 问的问题 | 为什么难伪造 |
 |---|---|---|
@@ -82,5 +82,5 @@ partial`，然后归档。那三条验收（B3/B4/A4）第二天变成 3 张 bug
   （[closeout-evidence-gate](../../../openspec/changes/archive/2026-11-13-closeout-evidence-gate/proposal.md)、
   [gate-vacuity](../../../openspec/changes/archive/2026-11-13-gate-vacuity/proposal.md)、
   [real-entry-evidence](../../../openspec/changes/archive/2026-11-13-real-entry-evidence/proposal.md)）。
-- 待落地：schema 空格与门禁（[observable-done](../../issues/2026-11-13-observable-done.md)）。
+- 待落地：schema 空格与门禁（[observable-done](../../_archive/issues/2026-11-13-observable-done.md)）。
 - 未做：bug 卡的"先红检查"（会让两张在飞 P1 卡立刻红，需单独一张卡）。

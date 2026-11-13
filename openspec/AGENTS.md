@@ -20,14 +20,14 @@ prompt cache, not the manual.
 `proposed → applied → archived` — a directory convention, no second status field.
 
 - **proposed** — `pnpm openspec:new <id> --issue <card>` from a `待落地` issue or
-  a `修就绪|已落修` bug whose map names the change. Proposal/design/tasks are a
-  plan, not authorization; do not edit `specs/`.
-- **applied** — tasks checked; code/tests/docs and the `Delivery Record` filled.
+  a `修就绪|已落修` bug whose map names the change; a `schema_rev: 2` proposal names its entry in `## 可观察断言`. Proposal/design/tasks are a plan, not authorization; do not edit `specs/`.
+- **applied** — tasks checked; the `Delivery Record` filled; `证据坐标` + `先红检查` collected — `not collected` fails once every task is checked.
   The issue stays `待落地`; the bug moves to `已落修`.
 - **archived** — `pnpm openspec:archive <id> --issue <card> --close --review ...`
   merges the delta into `specs/`, archives the change, and closes/archives the
   card in the same closeout (`已结`, or `已修` for a bug). An already archived
   change supports `--close` (idempotent).
+
 
 ## Entry and closeout rules
 

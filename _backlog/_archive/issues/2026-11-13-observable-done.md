@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-13
 type: Task
+review: agent
+reviewed: 2026-11-13
+reviewer: agent
+review_note: v2 schema: observable claim + collected proof; the applied state is the predicate
 ---
 
 # Issue: 把"完成"写进 schema：可观察断言、真入口证据、先红检查
@@ -108,4 +112,4 @@ pnpm openspec:new observable-done --issue 2026-11-13-observable-done --no-spec
 
 ## 落地关联
 
-- change: none yet — parked until the schema experiment decides the shape (see [research](../research/2026-11-13-why-bugs-escape/README.md))
+- change: `observable-done` (archived 2026-11-13)
