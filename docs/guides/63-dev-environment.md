@@ -32,6 +32,22 @@ The global Web GUI is `http://127.0.0.1:3080`. It is out of bounds.
    touching `~/.dsh` or 3080, stop and ask the user; do not do it
    autonomously.
 
+## One-shot headless runs
+
+`dsh --profile headless` composes `base` + the headless bundle. That bundle is
+deliberately Host-free and does **not** mount `@deepseek-ai/dsh-credentials-local`,
+so bare `dsh headless` reports `MISSING_CREDENTIAL` even when the Web Models page
+has a key. Use the repo wrapper:
+
+```sh
+dev/headless.sh "task"
+```
+
+It forces the isolated repo home (it never inherits a global `DSH_HOME`), mounts
+the store into the headless profile patch idempotently, and runs the vendored
+CLI. `dev/lib/headless-store.mjs` is tested by `tests/checks/dev-headless.test.mjs`.
+Do not "fix" this by exporting the key or writing `~/.dsh`.
+
 ## What counts as interference
 
 - a `dsh plugin` call without `DSH_HOME` pointing at the dev home;
