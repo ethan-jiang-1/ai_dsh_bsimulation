@@ -137,6 +137,7 @@ One line per durable decision. Rationale lives in the linked change design or
 | D128 | The client source is an ES module graph (`src/client/index.mjs` exports `createClient(react)`); tests import it, `client.js` is the generated artifact, and the client has its own coverage number (`test:coverage:client`) | 2026-11-13 | `client-module-graph`; export shape guarded against the real `Loader.unwrapExports`; the host floor keeps its scope |
 | D129 | Test suffixes follow DSH and do not overlap: `.spec.mjs` (in-process), `.e2e.mjs` (spawns the product), `.entry.mjs` (real browser/host/tarball), `.test.mjs` only under `tests/checks/`; commands `test:spec` / `test:e2e` / `test:entry` / `test:checks` | 2026-11-13 | `test-asset-naming`; supersedes the suffix list in D127; `docs/testing.md` owns the lane table |
 | D130 | The model-visible surface is a recorded assembled snapshot (`snapshots/surface/assembled.json`) produced only by the clean tarball install and checked by `pack-install`; the recorded replay turn is a separate card blocked on a model credential | 2026-11-13 | `model-visible-evidence`; no authored fixture substitutes for a real turn |
+| D131 | Bug cards opened from 2026-11-13: P0/P1 answer `## 本该红的检查`; `已落修` names `- 永久回归: <file> :: <title>` (or `direct: <reason>`), and the gate verifies the file and title exist. Older cards are history | 2026-11-13 | `bug-guard-loop`; three recurrences cited, not duplicated |
 
 ## Superseded / amended
 

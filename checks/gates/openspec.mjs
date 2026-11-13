@@ -703,6 +703,34 @@ export function checkCardShape(root, file) {
     if (!hasContent(text, '根因')) errors.push(`${status} needs ## 根因`);
     if (!hasContent(text, '修好判据')) errors.push(`${status} needs ## 修好判据`);
   }
+  // The omission loop: cards opened after the convention must say which check
+  // should have been red, and the fix must name a permanent regression. Old
+  // cards are history; archived cards are not re-graded.
+  const guarded = String(fm.opened ?? '').trim() >= '2026-11-13';
+  if (guarded) {
+    if (!/^##\s+本该红的检查/m.test(text)) errors.push('bug card missing 本该红的检查');
+    if (['P0', 'P1'].includes(fm.severity) && ['修就绪', '已落修'].includes(status)) {
+      if (!hasContent(text, '本该红的检查')) errors.push(`${status} needs ## 本该红的检查 (which check should have been red)`);
+    }
+    if (['P0', 'P1'].includes(fm.severity) && status === '已落修') {
+      const proof = section(text, '修好判据') ?? '';
+      const line = proof.match(/^[-*]\s*永久回归:\s*(.+)$/m)?.[1]?.trim();
+      if (!line) {
+        errors.push('已落修 P0/P1 needs `- 永久回归: <file> :: <title>` or `- 永久回归: direct: <reason>`');
+      } else if (/^direct\s*:/i.test(line)) {
+        if (!/^direct\s*:\s*\S/i.test(line)) errors.push('永久回归 direct: needs a reason');
+      } else {
+        const [file, title] = line.split('::').map((value) => value?.trim() ?? '');
+        if (!file || !title) {
+          errors.push(`永久回归 must be <file> :: <title> (got "${line}")`);
+        } else {
+          const target = path.join(root, file);
+          if (!fs.existsSync(target)) errors.push(`永久回归 file does not exist: ${file}`);
+          else if (!fs.readFileSync(target, 'utf8').includes(title)) errors.push(`永久回归 title not found in ${file}: ${title}`);
+        }
+      }
+    }
+  }
   if (status === '已落修' && (!fix || fix === 'none')) {
     errors.push('已落修 needs fix: <change-id> or direct');
   }

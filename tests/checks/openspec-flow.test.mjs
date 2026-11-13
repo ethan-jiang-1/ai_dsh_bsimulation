@@ -889,3 +889,116 @@ test('a renamed requirement left under its old name is reported', () => {
   write(root, 'openspec/specs/deployment/spec.md', '### Requirement: New setup\n');
   assert.deepEqual(removedRequirementErrors(root), []);
 });
+
+const BUG_HEAD = `---
+status: 修就绪
+opened: 2026-11-13
+severity: P1
+fix: none
+---
+
+# BUG: x
+
+## 症状
+
+S.
+
+## 根因
+
+R.
+
+## 复现
+
+R.
+
+`;
+
+test('a new P0/P1 bug card must answer which check should have been red', () => {
+  const root = tempRoot();
+  const file = write(root, '_backlog/bugs/new-p1.md', `${BUG_HEAD}## 修好判据\n\nF.\n\n## 修复关联\n\nE.\n`);
+  const errors = checkCardShape(root, file).join('; ');
+  assert.match(errors, /missing 本该红的检查/);
+  assert.match(errors, /needs ## 本该红的检查/);
+});
+
+test('a fixed P1 card names a permanent regression that exists', () => {
+  const root = tempRoot();
+  write(root, 'tests/demo.spec.mjs', "import test from 'node:test';\ntest('a demo regression', () => {});\n");
+  const card = (line) => `---
+status: 已落修
+opened: 2026-11-13
+severity: P1
+fix: direct
+---
+
+# BUG: x
+
+## 症状
+
+S.
+
+## 根因
+
+R.
+
+## 复现
+
+R.
+
+## 本该红的检查
+
+- 断言面：the old test asserted the accepting path only.
+
+## 修好判据
+
+- 永久回归: ${line}
+
+## 修复关联
+
+E.
+`;
+  const ok = write(root, '_backlog/bugs/ok.md', card('tests/demo.spec.mjs :: a demo regression'));
+  assert.deepEqual(checkCardShape(root, ok), []);
+  const missing = write(root, '_backlog/bugs/missing.md', card('tests/gone.spec.mjs :: a demo regression'));
+  assert.match(checkCardShape(root, missing).join('; '), /does not exist: tests\/gone\.spec\.mjs/);
+  const wrong = write(root, '_backlog/bugs/wrong.md', card('tests/demo.spec.mjs :: no such test'));
+  assert.match(checkCardShape(root, wrong).join('; '), /title not found in tests\/demo\.spec\.mjs/);
+  const direct = write(root, '_backlog/bugs/direct.md', card('direct: the old suite is the regression'));
+  assert.deepEqual(checkCardShape(root, direct), []);
+  const emptyReason = write(root, '_backlog/bugs/direct-empty.md', card('direct:'));
+  assert.match(checkCardShape(root, emptyReason).join('; '), /direct: needs a reason/);
+});
+
+test('cards opened before the guard date are not re-graded', () => {
+  const root = tempRoot();
+  const file = write(root, '_backlog/bugs/old.md', `---
+status: 已落修
+opened: 2026-10-22
+severity: P1
+fix: direct
+---
+
+# BUG: old
+
+## 症状
+
+S.
+
+## 根因
+
+R.
+
+## 复现
+
+R.
+
+## 修好判据
+
+F.
+
+## 修复关联
+
+E.
+`);
+  assert.doesNotMatch(checkCardShape(root, file).join('; '), /本该红的检查|永久回归/);
+});

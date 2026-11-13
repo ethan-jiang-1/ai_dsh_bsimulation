@@ -34,8 +34,8 @@ header; the gate enforces live cards only.
 
 - `待落地`: `问题与期望结果` + `验收标准` + `方案与取舍`; a decided `## Change
   map`; a 0-change `why_this_many` starts with `direct:` or `none:`.
-- `修就绪`: `## 根因` + `## 修好判据` content; P0/protected surfaces use a
-  `protected` change, not a card rule.
+- `修就绪`: `## 根因` + `## 修好判据`; P0/protected use `protected`, not a card
+  rule. New P0/P1 answer `## 本该红的检查`; `已落修` names `- 永久回归:`.
 - `已落修`: `fix` names the change or `direct`.
 - `已结`/`已修`/`不修`: review + every named change archived (or 0) + same
   closeout; `不修` needs a reason and `review: user|skipped`.

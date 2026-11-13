@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-13
 type: Task
+review: agent
+reviewed: 2026-11-13
+reviewer: agent
+review_note: Omission loop: date-gated section + permanent-regression asset check; three new red cases; the three recurrences cite existing regressions.
 ---
 
 # Issue: bug→守卫回路：每张 bug 卡回答"哪条检查本该红"
@@ -68,3 +72,7 @@ type: Task
 - why_this_many: 模板、门禁、负例、三条回归是同一份契约；只改模板没有门禁，只改门禁没有资产。
 - not_split_because: "问一个问题"和"让没答有代价"必须同批，否则字段会被写成作文。
 - landing_order: `bug-guard-loop`
+
+## 落地关联
+
+- change: `bug-guard-loop` (archived 2026-11-13)
