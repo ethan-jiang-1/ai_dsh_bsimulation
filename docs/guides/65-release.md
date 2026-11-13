@@ -24,8 +24,8 @@ Current install and lifecycle facts are owned by
 [README#install](../../README.md#install-in-five-minutes) and
 [68-distribution](68-distribution.md).
 
-- The current tree is `0.5.4`; its tag is cut by the release step below and
-  `_dist/` is built from that commit. `0.5.3` is the last released tag: its
+- The current release is `0.5.4`; its tag points at the release commit and
+  `_dist/` is built from it. `0.5.3` is the previous release: its
   artifact record is the one recorded at that tag and is never re-cut. `0.5.2`,
   `0.5.1`, and `0.5.0` are historical tags; `0.5.2` predates the v9+ handoff fix,
   `0.5.1` predates the upgrade-smoke fix, and `0.5.0` predates the docs/tag
