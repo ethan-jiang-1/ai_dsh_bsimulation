@@ -30,23 +30,22 @@ The fake hooks runtime (`helpers/client-hooks.mjs`) is a data-flow harness, not 
 renderer: its tests are `accepted-contract consistency`, not the `ui` seam's
 deterministic proof. The real-entry proof is `probes/e2e/dom-replay.mjs`.
 
-## Cost classes
+## Lanes
 
-Each asset should be the cheapest class that can falsify its claim:
+Every suite declares its lane by suffix; the table lives in
+[docs/testing.md](../docs/testing.md). The short version:
 
-| Class | What it is | Budget | Typical proof |
+| Suffix / path | Lane | Command | What it may do |
 |---|---|---|---|
-| U unit | in-process, small fixture | < 50ms | parsing, state transitions, gate rules, text contracts |
-| I integration | temp fs / fake host, no spawn | < 500ms | wiring, atomic writes, routes |
-| C process | spawn `bsim` / a child | < 3s | command surface, exit codes, stderr, concurrency |
-| D entry | real browser / real host | < 60s, one per seam | mount/render at the real entry only |
-| E release | real tarball / install / upgrade | minutes, release only | install, upgrade, uninstall, artifact identity |
+| `*.test.mjs` | unit | `pnpm test:unit` | in-process; no child process |
+| `*.proc.test.mjs` | proc | `pnpm test:proc` | spawn the product or a script |
+| `*.entry.test.mjs` | entry | `pnpm test:entry` | real browser, host, or tarball |
+| `tests/checks/` | checks | `pnpm test:checks` | exercise the dev gates |
 
-Start at the lowest class. D is only for "does the real entry exist and work";
-one per seam (`dom-replay` for `ui`, `dsh-page` on dispatch). Add a D asset only
-when you can name the claim U/I cannot falsify; a fixture mount is
-`accepted-contract consistency`, not `deterministic test`
-([evaluation](../docs/evaluation.md)).
+The cheapest lane that can falsify the claim wins. A unit suite that starts
+spawning is a misdeclaration: the runner refuses to run it — rename the file.
+`entry` is empty until the client entry lane lands; the runner prints that state
+and names its owner instead of passing silently.
 
 ## Find the suite
 
@@ -71,9 +70,11 @@ set of files, not a mandate to read every test.
 Run:
 
 ```sh
-pnpm test            # the suite; works from any cwd (roots resolve from the file)
+pnpm test            # every lane, one process; works from any cwd
+pnpm test:unit       # the cheap lane (milliseconds per file)
+pnpm test:proc       # the lanes that spawn the product
 pnpm test:bilingual  # fast zh/en regression: dictionaries, tab/form copy, presets, pack (~3s)
-pnpm test:coverage   # same suite with the floor from package.json
+pnpm test:coverage   # same suite; the floor lives in checks/test/run.mjs
 ```
 
 Both commands write a JUnit report to `runtime/reports/test/junit.xml` (local,
@@ -101,11 +102,11 @@ isolated home or the `pnpm test` entry.
 Every file resolves fixtures from `tests/helpers/paths.mjs`, never from
 `process.cwd()`. A new suite must keep that property.
 
-A new suite must also live under one of the five directories the `test` script
-names (`installation/`, `lib/<group>/`, `contracts/`, `checks/`, `cli/`).
-`tests/checks/suite-discovery.test.mjs` walks `tests/**` and fails when a
-`.test.mjs` file exists that no glob reaches — otherwise a test can be written,
-reviewed, and never run.
+A new suite must also declare a lane. `checks/test/run.mjs` discovers
+`tests/**` and assigns each file by suffix (or by `tests/checks/`); a file that
+matches no lane, or a unit-lane file that spawns, fails before the run.
+`tests/checks/suite-discovery.test.mjs` holds the pure grammar and the live
+tree check, so a suite written, reviewed, and never run is caught.
 
 **What the floor measures, and what it does not.** `pnpm test:coverage` scopes
 instrumentation to `packages/bizsim-pack/**` — the shipped product — so the

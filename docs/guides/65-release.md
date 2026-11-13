@@ -229,7 +229,7 @@ pack compatibility event; widen the ceiling only after the new host is tested.
 
    The generator copies `engines.dsh` unchanged, emits `name@version` as the
    install target, and carries the inline icon plus the declared
-   category/labels/sort keys. `tests/checks/market-index.test.mjs` runs the
+   category/labels/sort keys. `tests/checks/market-index.proc.test.mjs` runs the
    pinned host's own `parseMarketIndex` over the generated document, and
    `pnpm verify` refuses a committed index whose version or engine range no
    longer matches the manifest (an absent file is accepted until the first

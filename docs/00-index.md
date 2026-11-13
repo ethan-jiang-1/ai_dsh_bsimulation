@@ -8,6 +8,7 @@
 |---|---|
 | What is this project? | [README](../README.md) |
 | How do I work in this repo? | [AGENTS](../AGENTS.md) |
+| How do I choose the evidence for a change, or add a suite? | [testing](testing.md) — lanes, change-class table, four rules |
 | What are the non-negotiables? | [CHARTER](../CHARTER.md) |
 | Which vocabulary is which? | [CONTEXT-MAP](../CONTEXT-MAP.md) |
 | Product terms | [CONTEXT.md](CONTEXT.md) |

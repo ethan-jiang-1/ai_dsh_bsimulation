@@ -46,11 +46,11 @@ the imports, so a new verb that skips this page fails the suite.
    safety boundary, as `migrate` and `clean` are).
 2. Add one entry to `COMMANDS` in `cli.mjs`.
 3. Add the row here — the guard fails without it.
-4. Add a case to `tests/cli/surface.test.mjs` so the help and flag surface is
+4. Add a case to `tests/cli/surface.proc.test.mjs` so the help and flag surface is
    pinned.
 
 ## See also
 
 - The code map: [src/README](../../src/README.md)
-- The command surface test: [surface.test.mjs](../../../../tests/cli/surface.test.mjs)
+- The command surface test: [surface.test.mjs](../../../../tests/cli/surface.proc.test.mjs)
 - The dev loop: [60-dev-loop](../../../../docs/guides/60-dev-loop.md)

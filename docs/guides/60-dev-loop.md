@@ -70,7 +70,8 @@ this guide links the rule instead of restating its parameters.
 
 ```sh
 pnpm verify
-pnpm test
+pnpm test:unit       # the cheap lane while iterating
+pnpm test            # all lanes before push
 pnpm openspec:check          # the intent -> contract bridge alone
 pnpm openspec:audit          # archived changes: no open box, four-field record
 pnpm openspec:new <name> --issue <card-id>

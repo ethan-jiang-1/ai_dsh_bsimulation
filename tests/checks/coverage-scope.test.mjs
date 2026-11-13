@@ -2,28 +2,35 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT } from '../helpers/run.mjs';
+import { ROOT } from '../helpers/paths.mjs';
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const command = String(pkg.scripts['test:coverage'] ?? '');
+// The coverage flags moved out of package.json into the one test runner; this
+// test follows the flags to their new home instead of asserting a command string.
+const runner = fs.readFileSync(path.join(ROOT, 'checks/test/run.mjs'), 'utf8');
+
+test('the coverage command delegates to the test runner', () => {
+  assert.match(command, /checks\/test\/run\.mjs --all --coverage/, 'test:coverage must run every lane through the runner');
+});
 
 test('the coverage floor measures the shipped pack, not the test corpus', () => {
   assert.match(
-    command,
-    /--test-coverage-include='packages\/bizsim-pack\/\*\*'/,
+    runner,
+    /--test-coverage-include=packages\/bizsim-pack\/\*\*/,
     'test:coverage must scope instrumentation to the product package; an unscoped run counts the test files and inflates the number',
   );
   assert.doesNotMatch(
-    command,
-    /--test-coverage-include='tests\//,
+    runner,
+    /--test-coverage-include=tests\//,
     'the test corpus must never be the measured surface',
   );
 });
 
 test('the floor keeps all three thresholds', () => {
-  assert.match(command, /--test-coverage-lines=90/);
-  assert.match(command, /--test-coverage-branches=85/);
-  assert.match(command, /--test-coverage-functions=90/);
+  assert.match(runner, /--test-coverage-lines=90/);
+  assert.match(runner, /--test-coverage-branches=85/);
+  assert.match(runner, /--test-coverage-functions=90/);
 });
 
 test('the precise branch ratchet lives in the baseline, not a decimal Node threshold', () => {
@@ -38,7 +45,7 @@ test('the per-file coverage gate runs after the coverage command', () => {
     /checks\/verify\/coverage\.mjs/,
     'a coverage run must end with the per-file baseline check',
   );
-  assert.match(command, /runtime\/reports\/test\/lcov\.info/, 'coverage must emit the lcov the gate reads');
+  assert.match(runner, /runtime\/reports\/test\/lcov\.info/, 'coverage must emit the lcov the gate reads');
 });
 
 test('the tests README states the scope and the client limit', () => {
@@ -64,13 +71,18 @@ test('the tests README describes the client limit, and does not claim the opposi
   );
 });
 
-test('the floor numbers live in package.json and nowhere else', () => {
+test('the floor numbers live in the runner and nowhere else', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'tests/README.md'), 'utf8');
   // "measured ~85.1 against a floor of 85" was a second copy of a fact that
   // changes whenever a test lands. The value belongs to the command.
   assert.doesNotMatch(
     readme,
     /floor of \d/,
-    'tests/README restates a coverage floor; point at package.json and `pnpm test:coverage` instead',
+    'tests/README restates a coverage floor; point at the runner and `pnpm test:coverage` instead',
+  );
+  assert.doesNotMatch(
+    String(pkg.scripts['test:coverage'] ?? ''),
+    /--test-coverage-lines/,
+    'the thresholds belong to the runner; package.json keeps only the entry',
   );
 });

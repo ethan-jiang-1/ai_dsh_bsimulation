@@ -84,3 +84,7 @@ type: Task
 - why_this_many: 三个独立落地边界与审阅面：车道是测试入口与政策（scripts/checks/tests + docs），客户端是构建与模块边界（pack client + build + coverage/type + 导出守卫），模型可见面是证据资产（presets/skills + `snapshots/` + replay）。三者共享同一个判断，但风险与 owner 不同，拆开才能各自独立验收。
 - not_split_because: 不按文件或目录拆，也不并为一张 change：客户端动的是发布形态，需要独立审阅；录制回放需要 key 与人审仪式，不能和测试入口同批；车道必须先行，因为另外两块的产物都要在车道上跑。
 - landing_order: `test-lane-grammar` → `client-module-graph` → `model-visible-evidence`
+
+## 落地关联
+
+- change: `test-lane-grammar` (archived 2026-11-13)

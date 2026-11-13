@@ -45,8 +45,8 @@ branch — loading, error, legacy, not ready, and the loaded surface — goes
 through the shell. Live evidence:
 [BUG-001](../../../../_backlog/_archive/research/2026-10-25-cockpit-shell/observation.md).
 
-Tests: `tests/lib/cockpit/cockpit.test.mjs` (projection/route),
-`tests/lib/cockpit/cockpit-cases.test.mjs` (cases route),
+Tests: `tests/lib/cockpit/cockpit.proc.test.mjs` (projection/route),
+`tests/lib/cockpit/cockpit-cases.proc.test.mjs` (cases route),
 `tests/contracts/cockpit-client.test.mjs` (bundle registration smoke),
 `tests/contracts/cockpit-documents.test.mjs` (model-free document replay), and
 `tests/contracts/cockpit-shell.test.mjs` (shell height/overflow/inset).

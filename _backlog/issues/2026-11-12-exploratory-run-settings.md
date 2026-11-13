@@ -67,7 +67,7 @@ bug 卡或观察。不写「没有 bug」；未跑面逐条保留并标 owner。
 
 | ID | 面 | 为什么低置信 | 首批入口 |
 |---|---|---|---|
-| X1 | **设置存储 / 路由**（`_run-settings.json`、`GET/POST /bizsim/run-settings`） | 只有一条 happy-path 路由测试；normalize/atomic/坏形状/并发/路径边界都在固定夹具外；失败读会静默回落 | [`run-settings.mjs`](../../packages/bizsim-pack/src/lib/run-settings.mjs)、[`routes.mjs`](../../packages/bizsim-pack/src/cockpit/routes.mjs)、[`cockpit-cases.test.mjs`](../../tests/lib/cockpit/cockpit-cases.test.mjs) |
+| X1 | **设置存储 / 路由**（`_run-settings.json`、`GET/POST /bizsim/run-settings`） | 只有一条 happy-path 路由测试；normalize/atomic/坏形状/并发/路径边界都在固定夹具外；失败读会静默回落 | [`run-settings.mjs`](../../packages/bizsim-pack/src/lib/run-settings.mjs)、[`routes.mjs`](../../packages/bizsim-pack/src/cockpit/routes.mjs)、[`cockpit-cases.test.mjs`](../../tests/lib/cockpit/cockpit-cases.proc.test.mjs) |
 | X2 | **设置界面 / 入口** | 页面有本地 state + fetch + 保存状态 + 会话切换；B3/B5 没有消费者；槽位跨会话行为未跑 | [`54-surfaces-settings.js`](../../packages/bizsim-pack/src/client/parts/54-surfaces-settings.js)、[`60-registration.js`](../../packages/bizsim-pack/src/client/parts/60-registration.js)、[`cockpit-client.test.mjs`](../../tests/contracts/cockpit-client.test.mjs) |
 | X3 | **H0 创建 / 绑定** | 创建由模型执行，客户端靠 `session_id` 轮询绑定；stop、重试、同会话多 run、`DSH_SESSION_ID` 缺失、绑定失败都不在固定夹具上 | [`start/SKILL.md`](../../packages/bizsim-pack/presets/lead/skills/start/SKILL.md)、[`50-surfaces-brief.js`](../../packages/bizsim-pack/src/client/parts/50-surfaces-brief.js)、[`cases.mjs`](../../packages/bizsim-pack/src/cockpit/cases.mjs)、[`host/workspace.mjs`](../../packages/bizsim-pack/src/host/workspace.mjs) |
 | X4 | **设置 → 运行**（pace / evidence / output / language） | 设置文件由模型读，不是确定性消费者；`custom` 的映射、证据枚举与 posture 枚举、语言跟随界面都跨层 | [`start/SKILL.md`](../../packages/bizsim-pack/presets/lead/skills/start/SKILL.md)、[`init.mjs`](../../packages/bizsim-pack/src/lib/init.mjs)、[`state.mjs`](../../packages/bizsim-pack/src/lib/state.mjs)、[`posture.mjs`](../../packages/bizsim-pack/src/lib/posture.mjs) |
@@ -471,7 +471,7 @@ host 时序/队列观察。
 
 - 新增 hook 测试 `the settings page follows a session workspace switch`：cwd A → B，
   页面读取 B 的 settings 并显示「慢」；**PASS**。
-- 旧 `/bizsim/cases/new` 路由：`node --test tests/lib/cockpit/new-case.test.mjs`
+- 旧 `/bizsim/cases/new` 路由：`node --test tests/lib/cockpit/new-case.proc.test.mjs`
   **15 pass**；UI 退役后路由仍可用。
 - `pnpm test`：**1088 pass / 0 fail**。
 - 全局 `openspec:check` / `verify:fast` 仍因并发 session 的

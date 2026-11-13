@@ -58,7 +58,7 @@ JUnit 的 `time` 是每个文件的 CPU 时间；同一轮 wall 是 41.2s（Node
 | 单文件 >1s | 52 个 | 同上 |
 | 单文件 >5s | 16 个 | 同上 |
 | 最贵 10 个文件占总量 | 153.4s / 295.9s（**52%**） | 同上 |
-| 最贵单例 | 6.65s（`tests/cli/lifecycle.test.mjs` 一个用例） | `junit.xml` `<testcase time>` |
+| 最贵单例 | 6.65s（`tests/cli/lifecycle.proc.test.mjs` 一个用例） | `junit.xml` `<testcase time>` |
 | `lib/` 里起子进程的文件 | **24 / 60**（直接 `bsim(`/`spawnSync` 的是 21 个，见 `tests/lib/README.md` 的被门禁锁住的清单；经 helper 间接触发的另有 3 个：`cockpit/cockpit`、`cockpit/new-case`、`state/state`） | `grep -rlE "initViaCli\|advanceViaCli\|runCli" tests/lib`；`tests/contracts/doc-structure.test.mjs` 的 "the lib map names every suite that drives the CLI" |
 | `cli/` 起子进程 | 19 / 21 | 同上，`tests/cli` |
 | `contracts/` 起子进程 | 0 / 20（grep 的 1 个命中是 `doc-structure.test.mjs` 在**检查**这份清单，不是起进程） | 同上，`tests/contracts` |

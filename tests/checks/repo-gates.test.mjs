@@ -303,7 +303,7 @@ test('the parity table is required and its rows name evidence', () => {
   const root = tempRoot();
   const readme = (rows) => ['# dev', '', '## Dev/product parity', '', '| # | Mechanism | Dev | Product | Allowed? | Evidence |', '|---|---|---|---|---|---|', ...rows, ''].join('\n');
   const all = [
-    '| P1 | a | b | c | yes | `tests/cli/resolver.test.mjs` |',
+    '| P1 | a | b | c | yes | `tests/cli/resolver.proc.test.mjs` |',
     '| P2 | a | b | c | no | `checks/gates/pack.mjs` |',
     '| P3 | a | b | c | yes | `dev/env.sh` |',
     '| P4 | a | b | c | yes | `checks/release/profile-smoke.mjs` |',
@@ -314,7 +314,7 @@ test('the parity table is required and its rows name evidence', () => {
   assert.deepEqual(checkDevParity(root).errors, []);
   write(root, 'dev/README.md', readme(all.slice(0, 5)));
   assert.match(checkDevParity(root).errors.join('\n'), /missing row P6/);
-  write(root, 'dev/README.md', readme([all[0].replace('`tests/cli/resolver.test.mjs`', 'somewhere'), ...all.slice(1)]));
+  write(root, 'dev/README.md', readme([all[0].replace('`tests/cli/resolver.proc.test.mjs`', 'somewhere'), ...all.slice(1)]));
   assert.match(checkDevParity(root).errors.join('\n'), /no evidence/);
   write(root, 'dev/README.md', '# dev\n');
   assert.match(checkDevParity(root).errors.join('\n'), /no "## Dev\/product parity" section/);
