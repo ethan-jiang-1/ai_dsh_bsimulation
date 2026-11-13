@@ -1,7 +1,13 @@
-    // --- Pure helpers: time, ask fold, tone, brand marks ---
-    var ASK_LIMIT = 3;
+// Client module: helpers.js.
 
-    function localeOf(props) {
+import { React } from './react.js';
+import { StateBox } from './primitives.js';
+import { text, tr } from './style.js';
+
+    // --- Pure helpers: time, ask fold, tone, brand marks ---
+    export var ASK_LIMIT = 3;
+
+    export function localeOf(props) {
       var value = props && props.locale;
       return typeof value === 'function' ? value() : (value || 'zh');
     }
@@ -9,7 +15,7 @@
     // Locale-aware relative copy. Returns null for an unparseable value so the
     // caller can fall back to the raw string; the raw ISO always stays on the
     // element's title.
-    function relativeTime(iso, locale, now) {
+    export function relativeTime(iso, locale, now) {
       var time = Date.parse(iso);
       if (!isFinite(time)) return null;
       if (typeof Intl === 'undefined' || typeof Intl.RelativeTimeFormat !== 'function') return null;
@@ -30,7 +36,7 @@
     }
 
     // Pure fold/marker logic for the ask so the shape is testable without a DOM.
-    function askOptions(ask, expanded, limit) {
+    export function askOptions(ask, expanded, limit) {
       var options = ask && Array.isArray(ask.options) ? ask.options : [];
       var recommended = ask && ask.recommended ? String(ask.recommended) : null;
       var recorded = ask && ask.recorded && ask.recorded.option ? String(ask.recorded.option) : null;
@@ -59,7 +65,7 @@
 
     // Which panel a failed read deserves: a session without a case is empty, not
     // broken. Kept pure so both ends of the contract can be tested by name.
-    function projectionState(view) {
+    export function projectionState(view) {
       if (!view) return { kind: 'empty' };
       if (view.data) return { kind: 'ready', data: view.data };
       if (view.loading) return { kind: 'loading' };
@@ -75,7 +81,7 @@
     }
 
     // One panel body for "you opened the run set": same shape in every tab.
-    function RunSetState(props) {
+    export function RunSetState(props) {
       return React.createElement(StateBox, null,
         React.createElement('div', null, tr(props.t, 'brief.runSet')),
         React.createElement('div', null,
@@ -83,20 +89,20 @@
           props.workspace ? React.createElement('code', { className: 'bsim-path' }, props.workspace) : null));
     }
 
-    function toneForRecommendation(value) {
+    export function toneForRecommendation(value) {
       if (value === 'go') return 'success';
       if (value === 'conditional_go') return 'warn';
       if (value === 'no_go') return 'danger';
       return 'neutral';
     }
 
-    function toneForReadiness(value) {
+    export function toneForReadiness(value) {
       if (value === 'ready') return 'success';
       if (value === 'ready_with_gaps') return 'warn';
       return 'neutral';
     }
 
-    function BizSimMark(props) {
+    export function BizSimMark(props) {
       var size = props && props.size ? props.size : 24;
       return React.createElement(
         'svg',
@@ -114,7 +120,6 @@
         React.createElement('circle', { cx: 12, cy: 12, r: 1.1, fill: 'currentColor' }),
       );
     }
-    function BizSimName() {
+    export function BizSimName() {
       return React.createElement('span', { style: { fontWeight: 600, letterSpacing: '0.01em' } }, 'BizSim');
     }
-

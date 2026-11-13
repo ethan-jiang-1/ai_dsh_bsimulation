@@ -1,4 +1,8 @@
-    var SHELL = {
+// Client module: shell.js.
+
+import { React } from './react.js';
+
+export var SHELL = {
       root: {
         height: '100%',
         minHeight: 0,
@@ -43,7 +47,7 @@
       },
     };
 
-    function CockpitShell(props) {
+    export function CockpitShell(props) {
       return React.createElement(
         'div',
         { style: SHELL.root, 'data-bizsim-shell': props.kind || 'cockpit' },
@@ -57,7 +61,7 @@
     // Token-only surface stylesheet. No hex: every color, border, and fill is a
     // DSH alias so light/dark follow the host theme. Layout invariants stay in
     // SHELL (and in the shell contract test); this sheet owns the visual system.
-    var SURFACE_CSS = [
+    export var SURFACE_CSS = [
       '.bsim-header { border-bottom: 1px solid var(--dsw-alias-border-l2); }',
       '.bsim-header-id { display: flex; align-items: center; gap: 6px; min-width: 0; }',
       '.bsim-header-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-primary); }',
@@ -157,7 +161,7 @@
       '@media (prefers-reduced-motion: reduce) { .bsim-skeleton-line { animation: none; } .bsim-case, .bsim-button, .bsim-link { transition: none; } }',
     ].join('\n');
 
-    function injectSurfaceStyles() {
+    export function injectSurfaceStyles() {
       if (typeof document === 'undefined' || !document.head) return undefined;
       if (document.getElementById('bizsim-surface')) return undefined;
       var style = document.createElement('style');
@@ -168,4 +172,3 @@
         if (style.parentNode) style.parentNode.removeChild(style);
       };
     }
-

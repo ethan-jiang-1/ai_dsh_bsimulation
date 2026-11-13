@@ -1,5 +1,7 @@
+// The zh dictionary: every key is bilingual; cockpit-client.test.mjs checks parity.
+
     // --- Dictionaries: every user-facing label; identifiers stay English ---
-    var ZH = {
+export var ZH = {
       'tab.title': 'BizSim',
       'tab.guide': 'BizSim Cockpit',
       'brief.title': '决策简报',
@@ -295,4 +297,3 @@
       'new.cancel': '取消',
       'new.open': '新建推演',
     };
-

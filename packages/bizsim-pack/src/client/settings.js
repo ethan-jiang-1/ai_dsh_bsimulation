@@ -1,9 +1,14 @@
-    // Run settings store: one cached workspace read/write shared by the page and
+// Client module: settings.js.
+
+import { React } from './react.js';
+import { normalizePath } from './store.js';
+
+// Run settings store: one cached workspace read/write shared by the page and
     // the composer entry. It sits beside the projection store because both are
     // the host bridge. The interface locale handoff rides the same file, so a
     // save that does not mention `locale` must not be the only writer.
-    var settingsCache = {};
-    function settingsEntry(workspace) {
+    export var settingsCache = {};
+    export function settingsEntry(workspace) {
       var key = normalizePath(workspace);
       if (!key) return null;
       if (!settingsCache[key]) {
@@ -18,32 +23,32 @@
       }
       return settingsCache[key];
     }
-    function settingsSnapshot(current) {
+    export function settingsSnapshot(current) {
       return {
         loading: current.loading, settings: current.settings, error: current.error,
         saving: current.saving, saved: current.saved, saveError: current.saveError,
         localeError: current.localeError,
       };
     }
-    function notifySettings(current) {
+    export function notifySettings(current) {
       var next = settingsSnapshot(current);
       for (var i = 0; i < current.listeners.length; i += 1) current.listeners[i](next);
     }
-    function settingsFailure(response) {
+    export function settingsFailure(response) {
       return response.json().catch(function () { return {}; }).then(function (body) {
-        var failure = new Error((body && body.error) || ('settings HTTP ' + response.status));
+        var failure = /** @type {any} */ (new Error((body && body.error) || ('settings HTTP ' + response.status)));
         failure.status = response.status;
         failure.code = (body && body.code) || 'settings-error';
         failure.field = (body && body.field) || null;
         throw failure;
       });
     }
-    function clearReadRetry(current) {
+    export function clearReadRetry(current) {
       if (!current || !current.retryTimer) return;
       clearTimeout(current.retryTimer);
       current.retryTimer = null;
     }
-    function scheduleReadRetry(current) {
+    export function scheduleReadRetry(current) {
       if (!current || current.retryTimer || current.retryCount >= 2 || current.listeners.length === 0) return;
       current.retryCount += 1;
       var delay = 250 * current.retryCount;
@@ -53,7 +58,7 @@
       }, delay);
       if (current.retryTimer && typeof current.retryTimer.unref === 'function') current.retryTimer.unref();
     }
-    function loadSettings(workspace) {
+    export function loadSettings(workspace) {
       var current = settingsEntry(workspace);
       if (!current) return Promise.resolve();
       if (typeof fetch !== 'function') {
@@ -93,7 +98,7 @@
           scheduleReadRetry(current);
         });
     }
-    function saveSettings(workspace, next) {
+    export function saveSettings(workspace, next) {
       var current = settingsEntry(workspace);
       if (!current) return Promise.resolve(null);
       if (typeof fetch !== 'function') {
@@ -143,13 +148,13 @@
       current.writeChain = pending;
       return pending;
     }
-    var SETTINGS_FIELDS = ['pace', 'evidence', 'output'];
+    export var SETTINGS_FIELDS = ['pace', 'evidence', 'output'];
     /**
      * The payload a save can send: an empty custom is not a requirement, so it
      * falls back to the last persisted value (or `auto`) instead of blocking the
      * other groups. The draft on screen is untouched.
      */
-    function settingsForSave(draft, persisted) {
+    export function settingsForSave(draft, persisted) {
       if (!draft) return null;
       var next = {};
       for (var key in draft) {
@@ -170,19 +175,19 @@
       }
       return next;
     }
-    function saveSettingsDraft(workspace, draft) {
+    export function saveSettingsDraft(workspace, draft) {
       var current = settingsEntry(workspace);
       if (!current) return Promise.resolve(null);
       return saveSettings(workspace, settingsForSave(draft, current.persisted));
     }
-    function updateSettings(workspace, next) {
+    export function updateSettings(workspace, next) {
       var current = settingsEntry(workspace);
       if (!current) return;
       current.settings = next;
       current.saved = false;
       notifySettings(current);
     }
-    function subscribeSettings(workspace, listener) {
+    export function subscribeSettings(workspace, listener) {
       var current = settingsEntry(workspace);
       if (!current) return function () {};
       current.listeners.push(listener);
@@ -203,7 +208,7 @@
         }
       };
     }
-    function useSettings(workspace) {
+    export function useSettings(workspace) {
       var state = React.useState({ loading: Boolean(workspace), settings: null, error: null, saving: false, saved: false, saveError: null, localeError: null });
       var view = state[0];
       var setView = state[1];
@@ -221,7 +226,7 @@
     }
     // The delivery language has two values; an interface locale outside `en`
     // reads as `zh`, matching D118 rather than inventing a third language.
-    function settingsLocalePatch(settings, locale) {
+    export function settingsLocalePatch(settings, locale) {
       if (!settings) return null;
       var want = locale === 'en' ? 'en' : 'zh';
       if (settings.locale === want) return null;
@@ -232,12 +237,12 @@
       next.locale = want;
       return next;
     }
-    function clearLocaleRetry(current) {
+    export function clearLocaleRetry(current) {
       if (!current || !current.localeRetryTimer) return;
       clearTimeout(current.localeRetryTimer);
       current.localeRetryTimer = null;
     }
-    function scheduleLocaleRetry(current, locale) {
+    export function scheduleLocaleRetry(current, locale) {
       if (!current || current.localeRetryTimer || current.localeRetryCount >= 2 || current.listeners.length === 0) return;
       current.localeRetryCount += 1;
       var delay = 500 * current.localeRetryCount;
@@ -248,7 +253,7 @@
       }, delay);
       if (current.localeRetryTimer && typeof current.localeRetryTimer.unref === 'function') current.localeRetryTimer.unref();
     }
-    function syncSettingsLocale(workspace, locale) {
+    export function syncSettingsLocale(workspace, locale) {
       var current = settingsEntry(workspace);
       if (!current || current.listeners.length === 0) return;
       if (current.localeWanted !== locale) {
@@ -300,7 +305,7 @@
         }
       });
     }
-    function useRunSettings(workspace, locale) {
+    export function useRunSettings(workspace, locale) {
       var view = useSettings(workspace);
       React.useEffect(function () {
         if (workspace && locale) syncSettingsLocale(workspace, locale);
@@ -309,7 +314,7 @@
     }
     // A tab and the composer entry are session-scoped; the session cwd is the
     // workspace. Without a session, the startup workspace is the only source.
-    function useSessionWorkspace(props) {
+    export function useSessionWorkspace(props) {
       var currentCwd = props && props.useSessions
         ? props.useSessions(function (state) {
           var session = state && state.byId && props.sessionId ? state.byId[props.sessionId] : undefined;
@@ -338,7 +343,7 @@
 
     // The active locale id, not only its translations: the settings handoff and
     // the entry label need the id (`zh` | `en`) and must follow a live switch.
-    function useLocaleValue(getter, subscribe) {
+    export function useLocaleValue(getter, subscribe) {
       var state = React.useState(function () {
         try { return typeof getter === 'function' ? getter() : 'zh'; } catch (error) { return 'zh'; }
       });
@@ -355,4 +360,15 @@
         return subscribe(sync);
       }, [getter, subscribe]);
       return locale;
+    }
+
+    /** Drop every cached settings entry and its retry timer; a fresh client starts empty. */
+    export function resetSettings() {
+      Object.keys(settingsCache).forEach(function (key) {
+        var current = settingsCache[key];
+        if (!current) return;
+        clearReadRetry(current);
+        clearLocaleRetry(current);
+      });
+      settingsCache = {};
     }

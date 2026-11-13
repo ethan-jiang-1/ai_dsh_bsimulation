@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { checkStaticShapes, productFiles } from '../../checks/gates/static-shapes.mjs';
+import { checkStaticShapes, checkedFiles, productFiles } from '../../checks/gates/static-shapes.mjs';
 import { ROOT } from '../helpers/run.mjs';
 import { tempDir } from '../helpers/paths.mjs';
 
@@ -67,12 +67,18 @@ test('an empty file list is a failure, not a vacuous pass', () => {
   assert.match(result.errors.join('\n'), /packages\/bizsim-pack\/src/);
 });
 
-test('the product file list excludes the generated client half', () => {
+test('the product file list excludes the client half from the coverage floor', () => {
   const files = productFiles(ROOT);
   assert.ok(files.includes('packages/bizsim-pack/src/lib/state.mjs'));
   assert.equal(
     files.some((file) => file.startsWith('packages/bizsim-pack/src/client/')),
     false,
-    'the client bundle is generated and its parts need DOM globals',
+    'the client half enters the coverage floor with product-file-floor, not here',
   );
+});
+
+test('the shape gate checks the client modules but not the generated bundle', () => {
+  const files = checkedFiles(ROOT);
+  assert.ok(files.includes('packages/bizsim-pack/src/client/index.js'), 'the module graph is shipped source');
+  assert.equal(files.includes('packages/bizsim-pack/src/client/client.js'), false, 'the bundle is an artifact');
 });

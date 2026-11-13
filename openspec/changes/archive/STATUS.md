@@ -95,6 +95,7 @@ case runs; keep them for provenance and do not read them as runtime contract.
 - `2026-11-04-static-unused` — D110 unused locals/params in static-shapes.
 - `2026-11-13-test-hermetic-home` — hermetic test home preload, guard, and `BSIM_TEST_HOME` marker.
 - `2026-11-13-test-lane-grammar` — D127 lanes, one runner, skip-is-red, and `docs/testing.md` policy.
+- `2026-11-13-client-module-graph` — D128 client ES module graph, ordered build, export guard, client coverage split.
 - `2026-11-13-test-cost-fence` — shared client harness, U/I/C/D/E cost classes, and the D-class rule.
 - `2026-11-08-readme-manual-user-path` — D113 product README, twelve-section manual, README↔manual command test.
 - `2026-11-13-closeout-evidence-gate` — closeout evidence gate: a checked task may not be named as unrun.

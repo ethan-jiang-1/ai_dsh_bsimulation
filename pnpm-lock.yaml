@@ -19,6 +19,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: link:vendor/dsh/vendor/cordis
         version: link:vendor/dsh/vendor/cordis
+      '@deepseek-ai/cordis-plugin-loader':
+        specifier: workspace:*
+        version: link:vendor/dsh/vendor/loader
       '@deepseek-ai/dsh-agent-instructions':
         specifier: workspace:*
         version: link:vendor/dsh/packages/context/agent-instructions

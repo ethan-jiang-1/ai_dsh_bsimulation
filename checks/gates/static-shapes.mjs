@@ -2,11 +2,11 @@ import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
-import { productFiles, SOURCE_ROOTS } from './product-files.mjs';
+import { checkedFiles, productFiles, SOURCE_ROOTS } from './product-files.mjs';
 
 const require = createRequire(import.meta.url);
 
-export { productFiles };
+export { checkedFiles, productFiles };
 
 /**
  * Run `tsc --allowJs --checkJs` with implicit-any off over the product files.
@@ -16,7 +16,7 @@ export { productFiles };
  * that passes an unknown option, is reported. Returns `{ ok, errors }`; a
  * missing compiler or a failed spawn is a gate error, never a thrown exception.
  */
-export function checkStaticShapes(root, { files = productFiles(root), types = ['node'], tscPath = null } = {}) {
+export function checkStaticShapes(root, { files = checkedFiles(root), types = ['node'], tscPath = null } = {}) {
   // An empty input is a failure, not a pass. A missing root or a broken
   // discovery path would otherwise compile nothing and report green.
   if (files.length === 0) {

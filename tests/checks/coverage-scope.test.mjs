@@ -25,6 +25,17 @@ test('the coverage floor measures the shipped pack, not the test corpus', () => 
     /--test-coverage-include=tests\//,
     'the test corpus must never be the measured surface',
   );
+  assert.match(
+    runner,
+    /--test-coverage-exclude=\*\*\/src\/client\/\*\*/,
+    'the host floor excludes the client half; its own command measures it',
+  );
+  assert.match(
+    runner,
+    /--test-coverage-include=packages\/bizsim-pack\/src\/client\/\*\*/,
+    'test:coverage:client must instrument the client modules',
+  );
+  assert.match(String(pkg.scripts['test:coverage:client'] ?? ''), /--coverage --client/);
 });
 
 test('the floor keeps all three thresholds', () => {

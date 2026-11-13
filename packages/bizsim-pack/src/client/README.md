@@ -1,42 +1,61 @@
 # src/client — cockpit
 
-`client.js` is the pack's generated browser bundle; its source is `parts/*.js` (one
-concern per part, `pnpm build:client`). It registers four right-sidebar tab types
-— **New simulation**, **BizSim Cockpit**, **Cases**, and **Process** — and one
-conversation view, **Decision**: the `新建推演`/New simulation tab opens the create
-form; `BizSim Cockpit` fetches
-`/bizsim/projection?run=<session cwd>` and links to `/bizsim/final`; the `案件`/`Cases`
-page lists the registered project workspaces, posts their bounded paths to
-`/bizsim/cases`, and opens one through `sessions.create` + `uiWorkspace.openSession`;
-the `过程`/`Process` page reads the bounded process projection; the `Decision` entry is
-the `conversation.view` that renders the case document in the reading column. Every
-title comes from the `bizsim` dictionary (`tab.title`, `tab.guide`, `cases.title`); no
-tab label is a literal.
+`client.js` is the pack's generated browser bundle; its source is the ES module
+graph in this directory (`pnpm build:client`). The bundle registers
+four right-sidebar tab types — **New simulation**, **BizSim Cockpit**, **Cases**, and
+**Process** — and one conversation view, **Decision**: the `新建推演`/New
+simulation tab opens the create form; `BizSim Cockpit` fetches
+`/bizsim/projection?run=<session cwd>` and links to `/bizsim/final`; the
+`案件`/`Cases` page lists the registered project workspaces, posts their bounded
+paths to `/bizsim/cases`, and opens one through `sessions.create` +
+`uiWorkspace.openSession`; the `过程`/`Process` page reads the bounded process
+projection; the `Decision` entry is the `conversation.view` that renders the case
+document in the reading column. Every title comes from the `bizsim` dictionary
+(`tab.title`, `tab.guide`, `cases.title`); no tab label is a literal.
+
+## Modules
+
+| Module | Role |
+|---|---|
+| `react.js` | the React runtime seam; `createClient(react)` installs it |
+| `constants.js` | ids, kinds, limits, and the section map |
+| `dictionaries-zh.js` | the zh dictionary (`bizsim` namespace) |
+| `dictionaries-en.js` | the en dictionary; key parity is tested |
+| `style.js` | style tokens and the text/tr/fill helpers |
+| `store.js` | projection cache, conditional fetch, polling hooks |
+| `cases.js` | pure case helpers (readiness, question, grouping) |
+| `settings.js` | run-settings cache, save queue, locale handoff |
+| `primitives.js` | small components shared by the surfaces |
+| `shell.js` | `CockpitShell`, `SHELL`, and the surface CSS |
+| `helpers.js` | time, ask fold, tone, brand marks |
+| `surfaces/brief.js` | Brief and Decision documents |
+| `surfaces/cases.js` | the Cases page and the create form |
+| `surfaces/actions.js` | open/choose/create entry actions |
+| `surfaces/process.js` | the Process page and document |
+| `surfaces/settings.js` | the settings page and composer entry |
+| `registration.js` | `apply` and the slot/registry contributions |
+| `index.js` | `createClient(react)`: the module the tests import |
+
+`tests/contracts/client-modules.test.mjs` pins the build order (`ORDER` in
+`checks/build/client.mjs`), the 400-line budget, and the export shape. The
+generated `client.js` is a `window.__ModuleLoader__.load` wrapper; the build
+concatenates the modules in `ORDER` and strips the `import`/`export` syntax. The
+host half is `src/cockpit/projection.mjs` + `src/cockpit/routes.mjs`; the cockpit
+projections are read-only, and the client never writes a run file directly.
+The New simulation form writes only through host routes (`POST /bizsim/cases/new`,
+`POST /bizsim/session/enter`).
 
 ## Adding a string
 
 Every user-facing string is a `bizsim` dictionary key. Add it to
-`10-dictionaries-zh.js` and `11-dictionaries-en.js` in the same change, read it
-with `tr(t, key)`, and never render a literal label. Run `pnpm build:client` and
+`dictionaries-zh.js` and `dictionaries-en.js` in the same change, read it with
+`tr(t, key)`, and never render a literal label. Run `pnpm build:client` and
 `node --test tests/contracts/cockpit-client.test.mjs`: the test checks key parity,
 every static `tr`/`t` key, and CJK literals outside the zh dictionary. A missing
 key renders the key itself — that is a bug, not a fallback.
 
-The bundle is a `window.__ModuleLoader__.load` wrapper (the format DSH client
-modules expect), uses `react.createElement` only, and is generated from
-`parts/*.js`. Read one part; every part but the factory wrapper (`00-head.js` opens it,
-`60-registration.js` closes it) is brace-balanced on its own, and
-`tests/contracts/client-parts.test.mjs` fails if a function body is split
-across two files. The top comment carries the section map
-(dictionaries → primitives/shell → host bridge → pure helpers → surface
-renderers → registration). The
-host half is `src/cockpit/projection.mjs` + `src/cockpit/routes.mjs`; the
-cockpit projections are read-only, and the client never writes a run file
-directly. The New simulation form writes only through host routes
-(`POST /bizsim/cases/new`, `POST /bizsim/session/enter`).
-
-The read-only sidebar tab bodies render through one `CockpitShell`: a flex column at
-`height:100%` (`min-height:0`) whose 38px header is fixed and whose body is the
+The read-only sidebar tab bodies render through one `CockpitShell`: a flex column
+at `height:100%` (`min-height:0`) whose 38px header is fixed and whose body is the
 scroll container (`overflow-y:auto`, `overscroll-behavior:contain`,
 `scrollbar-gutter:stable`), with a 16px inset and a 720px reading column
 centered. The host `.tabBody` only clips (`overflow:hidden`); it never scrolls a
@@ -47,6 +66,8 @@ through the shell. Live evidence:
 
 Tests: `tests/lib/cockpit/cockpit.proc.test.mjs` (projection/route),
 `tests/lib/cockpit/cockpit-cases.proc.test.mjs` (cases route),
-`tests/contracts/cockpit-client.test.mjs` (bundle registration smoke),
-`tests/contracts/cockpit-documents.test.mjs` (model-free document replay), and
-`tests/contracts/cockpit-shell.test.mjs` (shell height/overflow/inset).
+`tests/contracts/cockpit-client.test.mjs` (module registration smoke),
+`tests/contracts/cockpit-documents.test.mjs` (model-free document replay),
+`tests/contracts/cockpit-shell.test.mjs` (shell height/overflow/inset), and
+`tests/contracts/client-modules.test.mjs` (module graph, build freshness, export
+shape against the real Loader).

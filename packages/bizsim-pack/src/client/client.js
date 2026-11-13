@@ -1,17 +1,23 @@
-// GENERATED FILE — do not edit. Source: src/client/parts/*.js; run pnpm build:client.
+// GENERATED FILE — do not edit. Source: src/client/**/*.js; run pnpm build:client.
 window.__ModuleLoader__.load({
   id: 'dsh-bizsim-pack',
   factory: function (require) {
-    var module = { exports: {} };
-    var exports = module.exports;
-    Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
+// The React runtime seam. The browser wrapper installs the loader-provided
+// React; a keyless suite installs its own stub. Modules read the live binding at
+// render time, so one installation per client instance is enough.
+let React = null;
 
-    // Section map: dictionaries -> UI primitives/shell -> host bridge ->
-    // pure helpers -> surface renderers -> run settings surface -> slot registration.
-    // Read one group
-    // at a time; the exported helpers are at the end of the factory.
-    var React = require('react');
-    var ID = 'dsh-bizsim-pack';
+function setReact(react) {
+  React = react;
+}
+
+// Client constants: ids, kinds, and limits shared by the bridge, the surfaces,
+// and the slot registration. No React and no side effects.
+//
+// Section map: constants -> dictionaries -> style tokens -> host bridge -> pure helpers
+// -> surface renderers -> run settings surface -> slot registration -> entry.
+
+var ID = 'dsh-bizsim-pack';
     var KIND = 'bizsim-cockpit';
     var CASES_ID = 'dsh-bizsim-cases';
     var CASES_KIND = 'bizsim-cases';
@@ -27,8 +33,10 @@ window.__ModuleLoader__.load({
     var MAX_CASE_PATHS = 50;
     var MAX_NEW_BP_BYTES = 1024 * 1024;
 
+// The zh dictionary: every key is bilingual; cockpit-client.test.mjs checks parity.
+
     // --- Dictionaries: every user-facing label; identifiers stay English ---
-    var ZH = {
+var ZH = {
       'tab.title': 'BizSim',
       'tab.guide': 'BizSim Cockpit',
       'brief.title': '决策简报',
@@ -325,7 +333,9 @@ window.__ModuleLoader__.load({
       'new.open': '新建推演',
     };
 
-    var EN = {
+// The en dictionary: every key is bilingual; cockpit-client.test.mjs checks parity.
+
+var EN = {
       'tab.title': 'BizSim',
       'tab.guide': 'BizSim Cockpit',
       'brief.title': 'Decision brief',
@@ -622,6 +632,8 @@ window.__ModuleLoader__.load({
       'new.open': 'New simulation',
     };
 
+// Client module: style.js.
+
     // --- Style tokens and small markup primitives ---
     var TOKENS = {
       text: { color: 'var(--dsw-alias-fg)' },
@@ -718,6 +730,10 @@ window.__ModuleLoader__.load({
     }
 
     // One store per run path. Both surfaces subscribe; one fetch feeds both.
+
+// Client module: store.js.
+
+
     // --- Host bridge: one store, conditional fetch, polling hooks ---
     var store = {};
     function entry(key) {
@@ -768,7 +784,7 @@ window.__ModuleLoader__.load({
           if (response.ok) return response.json();
           // A refusal carries a code; the status is diagnosis, not copy.
           return response.json().catch(function () { return {}; }).then(function (body) {
-            var failure = new Error((body && body.error) || 'projection read failed');
+            var failure = /** @type {any} */ (new Error((body && body.error) || 'projection read failed'));
             failure.code = (body && body.code) || 'error';
             failure.status = response.status;
             throw failure;
@@ -956,7 +972,17 @@ window.__ModuleLoader__.load({
       }, [key, refresh]);
       return { view: view, items: items, paths: paths, snapshot: snapshot };
     }
-    function caseReadiness(t, ready) {
+
+    /** Drop every cached projection and its poll timer; a fresh client starts empty. */
+    function resetStore() {
+      Object.keys(store).forEach(function (key) { pause(key); });
+      store = {};
+    }
+
+// Client module: cases.js.
+
+
+function caseReadiness(t, ready) {
       if (ready === true) return tr(t, 'readiness.ready');
       if (ready === false) return tr(t, 'readiness.not_ready');
       if (typeof ready === 'string' && ready !== '') return tr(t, 'readiness.' + ready, ready);
@@ -1023,7 +1049,10 @@ window.__ModuleLoader__.load({
       return groups;
     }
 
-    // Run settings store: one cached workspace read/write shared by the page and
+// Client module: settings.js.
+
+
+// Run settings store: one cached workspace read/write shared by the page and
     // the composer entry. It sits beside the projection store because both are
     // the host bridge. The interface locale handoff rides the same file, so a
     // save that does not mention `locale` must not be the only writer.
@@ -1056,7 +1085,7 @@ window.__ModuleLoader__.load({
     }
     function settingsFailure(response) {
       return response.json().catch(function () { return {}; }).then(function (body) {
-        var failure = new Error((body && body.error) || ('settings HTTP ' + response.status));
+        var failure = /** @type {any} */ (new Error((body && body.error) || ('settings HTTP ' + response.status)));
         failure.status = response.status;
         failure.code = (body && body.code) || 'settings-error';
         failure.field = (body && body.field) || null;
@@ -1381,7 +1410,22 @@ window.__ModuleLoader__.load({
       }, [getter, subscribe]);
       return locale;
     }
-    function Tag(props) {
+
+    /** Drop every cached settings entry and its retry timer; a fresh client starts empty. */
+    function resetSettings() {
+      Object.keys(settingsCache).forEach(function (key) {
+        var current = settingsCache[key];
+        if (!current) return;
+        clearReadRetry(current);
+        clearLocaleRetry(current);
+      });
+      settingsCache = {};
+    }
+
+// Client module: primitives.js.
+
+
+function Tag(props) {
       return React.createElement('span', { className: 'bsim-tag bsim-tag--' + (props.tone || 'neutral') }, props.children);
     }
     function Meter(props) {
@@ -1494,7 +1538,11 @@ window.__ModuleLoader__.load({
     // overflow hidden). The body must own its scroll: a plain block child is
     // clipped, not scrollable. One shell serves Brief and Cases; the visual
     // system on top of it is a separate change.
-    var SHELL = {
+
+// Client module: shell.js.
+
+
+var SHELL = {
       root: {
         height: '100%',
         minHeight: 0,
@@ -1665,6 +1713,9 @@ window.__ModuleLoader__.load({
       };
     }
 
+// Client module: helpers.js.
+
+
     // --- Pure helpers: time, ask fold, tone, brand marks ---
     var ASK_LIMIT = 3;
 
@@ -1784,6 +1835,9 @@ window.__ModuleLoader__.load({
     function BizSimName() {
       return React.createElement('span', { style: { fontWeight: 600, letterSpacing: '0.01em' } }, 'BizSim');
     }
+
+// Client module: surfaces/brief.js.
+
 
     // --- Surface renderers: Brief, Decision, Cases, Process ---
     function Brief(props) {
@@ -2092,7 +2146,10 @@ window.__ModuleLoader__.load({
               React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') })))));
     }
 
-    function CaseCard(props) {
+// Client module: surfaces/cases.js.
+
+
+function CaseCard(props) {
       var t = props.t;
       var row = props.row;
       var workspace = props.workspace;
@@ -2453,7 +2510,10 @@ window.__ModuleLoader__.load({
         renderGroup('active', tr(t, 'cases.active'), groups.active),
         renderGroup('closed', tr(t, 'cases.closed'), groups.closed)));
     }
-    function openCase(ctx, workspaceId, runPath, options) {
+
+// Client module: surfaces/actions.js.
+
+function openCase(ctx, workspaceId, runPath, options) {
       var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
       if (!sessions || typeof sessions.create !== 'function') {
         return Promise.reject(new Error('sessions.create is unavailable'));
@@ -2567,7 +2627,11 @@ window.__ModuleLoader__.load({
         });
       });
     }
-    function ProcessTab(props) {
+
+// Client module: surfaces/process.js.
+
+
+function ProcessTab(props) {
       var t = props.t;
       var cwd = props.useSessions
         ? props.useSessions(function (state) {
@@ -2759,6 +2823,9 @@ window.__ModuleLoader__.load({
           React.createElement(FinalLink, { cwd: props.cwd, label: tr(t, 'brief.final') })));
     }
 
+// Client module: surfaces/settings.js.
+
+
     // --- Run settings surface: workspace defaults for pace, evidence, delivery ---
     var SETTINGS_PACE_VALUES = ['auto', 'fast', 'medium', 'slow', 'custom'];
 
@@ -2899,6 +2966,10 @@ window.__ModuleLoader__.load({
         onClick: props.open,
       }, settingsEntryLabel(props.t, view));
     }
+
+// Client module: registration.js.
+
+
     // --- Slot registration: four sidebar tabs (Cockpit, Cases, Process, one Decision view), brand ---
     function apply(ctx) {
       var t = ctx.locale.bind(NS);
@@ -3096,25 +3167,35 @@ window.__ModuleLoader__.load({
       }, 'bizsim: decision view');
     }
 
-    exports.apply = apply;
-    exports.openCase = openCase;
-    exports.CockpitShell = CockpitShell;
-    exports.SHELL = SHELL;
-    exports.SURFACE_CSS = SURFACE_CSS;
-    exports.askOptions = askOptions;
-    exports.projectionState = projectionState;
-    exports.newCaseMissing = newCaseMissing;
-    exports.settingsLocalePatch = settingsLocalePatch;
-    exports.settingsForSave = settingsForSave;
-    exports.settingsEntryLabel = settingsEntryLabel;
-    exports.relativeTime = relativeTime;
-    exports.groupCases = groupCases;
-    // Pure document builders are exported for the model-free surface replay;
-    // they take a projection and return an element tree, with no fetch or hooks.
-    exports.briefDocument = briefDocument;
-    exports.decisionDocument = decisionDocument;
-    exports.processDocument = processDocument;
-    exports.inject = ['slots', 'sessions', 'sidebarRightTabs', 'sidebarRight', 'locale', 'workspaces'];
-    return module.exports;
+    const inject = ['slots', 'sessions', 'sidebarRightTabs', 'sidebarRight', 'locale', 'workspaces'];
+
+// The client entry: one real ES module. Tests import this and call
+// `createClient(react)`; the browser bundle calls it with the loader's React.
+
+function createClient(react) {
+  setReact(react);
+  resetStore();
+  resetSettings();
+  return {
+    apply,
+    inject,
+    openCase,
+    CockpitShell,
+    SHELL,
+    SURFACE_CSS,
+    askOptions,
+    projectionState,
+    newCaseMissing,
+    settingsLocalePatch,
+    settingsForSave,
+    settingsEntryLabel,
+    relativeTime,
+    groupCases,
+    briefDocument,
+    decisionDocument,
+    processDocument,
+  };
+}
+    return createClient(require('react'));
   },
 });

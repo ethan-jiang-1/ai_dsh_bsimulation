@@ -1,18 +1,23 @@
-    function caseReadiness(t, ready) {
+// Client module: cases.js.
+
+import { normalizePath } from './store.js';
+import { tr } from './style.js';
+
+export function caseReadiness(t, ready) {
       if (ready === true) return tr(t, 'readiness.ready');
       if (ready === false) return tr(t, 'readiness.not_ready');
       if (typeof ready === 'string' && ready !== '') return tr(t, 'readiness.' + ready, ready);
       return '—';
     }
 
-    function caseQuestion(t, question) {
+    export function caseQuestion(t, question) {
       if (!question || question === '(H0 pending)') return tr(t, 'cases.pendingQuestion');
       return question;
     }
 
     // Join the host project rows to the workspace snapshot by canonical path.
     // A row is a project workspace with its runs; a run is never a project.
-    function joinCases(items, rows, paths) {
+    export function joinCases(items, rows, paths) {
       var byPath = {};
       var posted = {};
       var i;
@@ -45,7 +50,7 @@
       return { cases: cases, notRun: notRun };
     }
 
-    function groupCases(cases, currentCwd) {
+    export function groupCases(cases, currentCwd) {
       var groups = { needsYou: [], active: [], closed: [] };
       var current = normalizePath(currentCwd);
       for (var index = 0; index < cases.length; index += 1) {
@@ -64,4 +69,3 @@
       }
       return groups;
     }
-

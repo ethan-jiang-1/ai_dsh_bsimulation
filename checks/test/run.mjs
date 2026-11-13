@@ -30,6 +30,9 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const REPORTS = path.join(ROOT, 'runtime/reports/test');
 
+// The host floor. The client half is measured by `--coverage --client` until the
+// `product-file-floor` change can put it under a floor; mixing it into this run
+// would lower the global branch number and hide the host's own debt.
 const COVERAGE = [
   '--experimental-test-coverage',
   '--test-coverage-lines=90',
@@ -37,14 +40,22 @@ const COVERAGE = [
   '--test-coverage-functions=90',
   '--test-coverage-include=packages/bizsim-pack/**',
   '--test-coverage-exclude=**/bsim-data-*/**',
+  '--test-coverage-exclude=**/src/client/**',
+];
+// Informational: a number for the client half, no threshold. The gate that reads
+// this file arrives with `product-file-floor`.
+const CLIENT_COVERAGE = [
+  '--experimental-test-coverage',
+  '--test-coverage-include=packages/bizsim-pack/src/client/**',
 ];
 
 function parse(argv) {
-  const out = { all: false, lanes: [], coverage: false, list: false, allowEmpty: false };
+  const out = { all: false, lanes: [], coverage: false, client: false, list: false, allowEmpty: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--all') out.all = true;
     else if (arg === '--coverage') out.coverage = true;
+    else if (arg === '--client') out.client = true;
     else if (arg === '--list') out.list = true;
     else if (arg === '--allow-empty') out.allowEmpty = true;
     else if (arg === '--lane') {
@@ -85,7 +96,7 @@ function printList(byLane) {
   }
 }
 
-function runNode(files, { coverage, junitFile }) {
+function runNode(files, { coverage, junitFile, clean = false }) {
   const args = [
     '--import', './checks/test/preload.mjs',
     '--test',
@@ -93,8 +104,10 @@ function runNode(files, { coverage, junitFile }) {
     `--test-reporter=./${JUNIT}`, `--test-reporter-destination=${junitFile}`,
   ];
   if (coverage) {
-    args.push('--test-reporter=lcov', '--test-reporter-destination=runtime/reports/test/lcov.info');
-    args.push(...COVERAGE);
+    const flags = clean ? CLIENT_COVERAGE : COVERAGE;
+    const lcov = clean ? 'runtime/reports/test/lcov-client.info' : 'runtime/reports/test/lcov.info';
+    args.push('--test-reporter=lcov', `--test-reporter-destination=${lcov}`);
+    args.push(...flags);
   }
   args.push(...files);
   const started = Date.now();
@@ -160,6 +173,10 @@ function main() {
     return;
   }
 
+  if (options.client && !options.coverage) {
+    fail('--client only applies with --coverage');
+    return;
+  }
   if (options.coverage && !options.all) {
     fail('--coverage runs the whole corpus; pass --all');
     return;
@@ -190,7 +207,7 @@ function main() {
     ? files.map((entry) => entry.rel)
     : (byLane.get(selected[0]) ?? []);
 
-  const run = runNode(targets, { coverage: options.coverage, junitFile });
+  const run = runNode(targets, { coverage: options.coverage, junitFile, clean: options.client });
   const skips = skipErrors(path.join(ROOT, junitFile));
   const laneCounts = selected.map((id) => `${id}=${byLane.get(id)?.length ?? 0}`).join(' ');
   process.stdout.write(`\ntest: ${targets.length} file(s) ${options.coverage ? 'with coverage ' : ''}(${laneCounts}) in ${run.wall.toFixed(1)}s\n`);

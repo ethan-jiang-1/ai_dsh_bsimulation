@@ -1,4 +1,13 @@
-    function ProcessTab(props) {
+// Client module: surfaces/process.js.
+
+import { React } from '../react.js';
+import { RunSetState, localeOf, projectionState, relativeTime, toneForReadiness } from '../helpers.js';
+import { FinalLink, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag } from '../primitives.js';
+import { CockpitShell } from '../shell.js';
+import { cwdKey, useProcess, useProjection } from '../store.js';
+import { exceptionText, summaryText, text, tr, trParams, verdictLabel } from '../style.js';
+
+export function ProcessTab(props) {
       var t = props.t;
       var cwd = props.useSessions
         ? props.useSessions(function (state) {
@@ -57,7 +66,7 @@
       });
     }
 
-    function processDocument(props) {
+    export function processDocument(props) {
       var t = props.t;
       var p = props.p;
       var d = props.d;
@@ -189,4 +198,3 @@
         React.createElement('div', { className: 'bsim-footer' },
           React.createElement(FinalLink, { cwd: props.cwd, label: tr(t, 'brief.final') })));
     }
-

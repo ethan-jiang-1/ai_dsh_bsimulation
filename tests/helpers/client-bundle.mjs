@@ -1,9 +1,9 @@
-import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 import { at } from './paths.mjs';
+import { createClient } from '../../packages/bizsim-pack/src/client/index.js';
 
-/** The generated browser bundle every client contract suite evaluates. */
+/** The generated browser bundle every client contract suite reads as text. */
 export const BUNDLE = at('packages/bizsim-pack/src/client/client.js');
 
 /** Element-only React stub: enough to build a tree, no state or effects. */
@@ -26,28 +26,17 @@ export const hookedReact = Object.freeze({
 });
 
 /**
- * Evaluate the browser loader wrapper with a supplied React stub. Returns the
- * factory's export plus the source, so a suite can both render and regex the
- * bundle without reading the file twice.
+ * Install a React stub in the real client module and return its exports, plus
+ * the generated bundle text for the suites that assert on the shipped source.
  *
- * `assertReactId` is on by default; the documents suite's stub never asserted
- * the id, so it passes `false` to keep its old behavior.
+ * The module is imported, not evaluated: `new Function` over the bundle is what
+ * let 13 effect/lifecycle bugs pass the contract suites (2026-11-12 wave).
+ * `assertReactId` is kept for the documents suite's old signature and is unused:
+ * the module receives the stub directly instead of a `require('react')` call.
  */
-export function loadClientBundle({ react = elementReact, assertReactId = true } = {}) {
+export function loadClientBundle({ react = elementReact } = {}) {
   const source = fs.readFileSync(BUNDLE, 'utf8');
-  let exported;
-  const fakeWindow = {
-    __ModuleLoader__: {
-      load: ({ factory }) => {
-        exported = factory((id) => {
-          if (assertReactId) assert.equal(id, 'react');
-          return react;
-        });
-      },
-    },
-  };
-  // eslint-disable-next-line no-new-func -- the bundle is a browser loader wrapper
-  new Function('window', source)(fakeWindow);
+  const exported = createClient(react);
   return { exported, source };
 }
 

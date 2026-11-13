@@ -1,4 +1,15 @@
-    function CaseCard(props) {
+// Client module: surfaces/cases.js.
+
+import { React } from '../react.js';
+import { caseQuestion, caseReadiness, groupCases, joinCases } from '../cases.js';
+import { MAX_NEW_BP_BYTES } from '../constants.js';
+import { localeOf, relativeTime } from '../helpers.js';
+import { Section, Skeleton, StateBox, SurfaceHeader, Tag } from '../primitives.js';
+import { CockpitShell } from '../shell.js';
+import { normalizePath, useCases } from '../store.js';
+import { text, tr, trParams } from '../style.js';
+
+export function CaseCard(props) {
       var t = props.t;
       var row = props.row;
       var workspace = props.workspace;
@@ -33,14 +44,14 @@
      * contract test can prove the copy names the missing input, not just that a
      * button is disabled.
      */
-    function newCaseMissing(t, form) {
+    export function newCaseMissing(t, form) {
       var missing = [];
       if (!String((form && form.question) || '').trim()) missing.push(tr(t, 'new.needQuestion'));
       if (!String((form && form.bpText) || '').trim()) missing.push(tr(t, 'new.needBp'));
       return missing;
     }
 
-    function NewCaseForm(props) {
+    export function NewCaseForm(props) {
       var t = props.t;
       var state = React.useState({ question: '', slug: '', bpText: '', runType: 'decision_review', language: localeOf(props), sensitivity: 'public', advanced: false, busy: false, error: null, created: null, workspace: props.workspace || '' });
       var form = state[0];
@@ -201,7 +212,7 @@
       return React.createElement('form', { className: 'bsim-form', onSubmit: submit }, children);
     }
 
-    function NewCaseTab(props) {
+    export function NewCaseTab(props) {
       var t = props.t;
       var currentCwd = props.useSessions
         ? props.useSessions(function (state) {
@@ -236,7 +247,7 @@
       });
     }
 
-    function Cases(props) {
+    export function Cases(props) {
       var t = props.t || function (key) { return key; };
       var currentCwd = props.useSessions
         ? props.useSessions(function (state) {

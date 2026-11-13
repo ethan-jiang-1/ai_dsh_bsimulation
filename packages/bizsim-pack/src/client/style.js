@@ -1,5 +1,7 @@
+// Client module: style.js.
+
     // --- Style tokens and small markup primitives ---
-    var TOKENS = {
+    export var TOKENS = {
       text: { color: 'var(--dsw-alias-fg)' },
       muted: { opacity: 0.65 },
       border: { border: '1px solid var(--dsw-alias-border-l2)' },
@@ -24,16 +26,16 @@
       },
     };
 
-    function text(value, fallback) {
+    export function text(value, fallback) {
       return value === null || value === undefined || value === '' ? fallback : String(value);
     }
 
-    function tr(t, key, fallback) {
+    export function tr(t, key, fallback) {
       var value = t ? t(key) : null;
       return value && value !== key ? value : text(fallback, key);
     }
 
-    function fill(template, params) {
+    export function fill(template, params) {
       var out = template;
       for (var key in (params || {})) {
         if (Object.prototype.hasOwnProperty.call(params, key)) out = out.split('{' + key + '}').join(String(params[key]));
@@ -41,11 +43,11 @@
       return out;
     }
 
-    function trParams(t, key, params, fallback) {
+    export function trParams(t, key, params, fallback) {
       return fill(tr(t, key, fallback), params);
     }
 
-    function reliabilityText(t, reliability) {
+    export function reliabilityText(t, reliability) {
       if (!reliability) return tr(t, 'process.reliabilityUnknown');
       var parts = [];
       var evidence = reliability.evidence || {};
@@ -70,17 +72,17 @@
       return parts.join(' · ');
     }
 
-    function summaryText(t, summary) {
+    export function summaryText(t, summary) {
       if (!summary || !summary.key) return '';
       return trParams(t, 'process.summary.' + summary.key, summary.params || {}, summary.key);
     }
 
-    function exceptionText(t, exception) {
+    export function exceptionText(t, exception) {
       if (!exception || !exception.key) return '';
       return trParams(t, 'process.exception.' + exception.key, exception.params || {}, exception.key);
     }
 
-    function verdictLabel(t, verdict) {
+    export function verdictLabel(t, verdict) {
       if (!verdict) return '—';
       if (verdict === 'support' || verdict === 'strong_support') return tr(t, 'verdict.support');
       if (verdict === 'conditional') return tr(t, 'verdict.conditional');
@@ -88,7 +90,7 @@
       return tr(t, 'verdict.other');
     }
 
-    function reversibilityLabel(t, value) {
+    export function reversibilityLabel(t, value) {
       if (!value) return '—';
       return tr(t, 'reversibility.' + value, value);
     }

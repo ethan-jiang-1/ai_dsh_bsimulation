@@ -1,5 +1,14 @@
+// Client module: surfaces/brief.js.
+
+import { React } from '../react.js';
+import { RunSetState, localeOf, projectionState, relativeTime, toneForReadiness, toneForRecommendation } from '../helpers.js';
+import { AskOptions, FinalLink, Meter, Paragraph, Row, Section, Skeleton, StateBox, SurfaceHeader, Tag } from '../primitives.js';
+import { CockpitShell } from '../shell.js';
+import { cwdKey, useProjection } from '../store.js';
+import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../style.js';
+
     // --- Surface renderers: Brief, Decision, Cases, Process ---
-    function Brief(props) {
+    export function Brief(props) {
       var t = props.t;
       var cwd = props.useSessions
         ? props.useSessions(function (state) {
@@ -103,7 +112,7 @@
       });
     }
 
-    function briefDocument(props) {
+    export function briefDocument(props) {
       var t = props.t;
       var p = props.p;
       var cwd = props.cwd;
@@ -188,7 +197,7 @@
           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') })));
     }
 
-    function DecisionView(props) {
+    export function DecisionView(props) {
       var t = props.t || function (key) { return key; };
       var cwd = props.cwd;
       var key = cwdKey(props, cwd);
@@ -222,7 +231,7 @@
       return React.createElement('div', { className: 'bsim-view' }, body);
     }
 
-    function decisionDocument(props) {
+    export function decisionDocument(props) {
       var t = props.t;
       var p = props.p;
       var cwd = props.cwd;
@@ -304,4 +313,3 @@
             React.createElement('p', { className: 'bsim-footer' },
               React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') })))));
     }
-

@@ -1,4 +1,6 @@
-    function openCase(ctx, workspaceId, runPath, options) {
+// Client module: surfaces/actions.js.
+
+export function openCase(ctx, workspaceId, runPath, options) {
       var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
       if (!sessions || typeof sessions.create !== 'function') {
         return Promise.reject(new Error('sessions.create is unavailable'));
@@ -42,7 +44,7 @@
      * run; the new-simulation entry creates both after the user submits.
      * A cancel is a no-op: no workspace, no session, no write.
      */
-    function chooseProject(ctx) {
+    export function chooseProject(ctx) {
       var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
       var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
       if (!uiWorkspace || typeof uiWorkspace.pickDirectory !== 'function') {
@@ -61,7 +63,7 @@
       });
     }
 
-    function createNewCase(ctx, input) {
+    export function createNewCase(ctx, input) {
       if (!input || typeof input.workspace !== 'string' || input.workspace.trim() === '') {
         return Promise.reject(new Error('a project workspace is required before creating a run'));
       }

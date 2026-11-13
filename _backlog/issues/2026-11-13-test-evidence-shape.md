@@ -88,3 +88,4 @@ type: Task
 ## 落地关联
 
 - change: `test-lane-grammar` (archived 2026-11-13)
+- change: `client-module-graph` (archived 2026-11-13)

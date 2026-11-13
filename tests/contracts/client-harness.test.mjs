@@ -33,6 +33,8 @@ test('every client contract suite imports the shared harness', () => {
 test('the shared harness exports the loader and the extractor', () => {
   const text = fs.readFileSync(path.join(root, 'tests/helpers/client-bundle.mjs'), 'utf8');
   assert.match(text, /export function loadClientBundle/);
+  assert.match(text, /import \{ createClient \}/, 'the harness imports the real module');
+  assert.doesNotMatch(text, /new Function\(/, 'the harness must not evaluate the bundle text');
   assert.match(text, /export function textOf/);
   assert.doesNotMatch(text, /proves rendering/i, 'the harness is not a rendering proof');
 });

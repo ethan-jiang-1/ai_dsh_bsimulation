@@ -109,13 +109,15 @@ matches no lane, or a unit-lane file that spawns, fails before the run.
 tree check, so a suite written, reviewed, and never run is caught.
 
 **What the floor measures, and what it does not.** `pnpm test:coverage` scopes
-instrumentation to `packages/bizsim-pack/**` — the shipped product — so the
-printed number is product coverage, not a pool that includes the test corpus
-itself. Repo tooling (`checks/`, `probes/`) is measured by its own tests, not
-by this floor. `packages/bizsim-pack/src/client/client.js` is **not**
-instrumented: the client is loaded as text (`new Function`), so the client half
-of the product has no coverage number; its contracts are pinned by
-`tests/contracts/client-parts.test.mjs` and the cockpit document tests instead.
+instrumentation to `packages/bizsim-pack/**` and excludes `src/client/**` — the
+shipped host and CLI. The client half has its own number: `pnpm
+test:coverage:client` instruments only `src/client/**` and writes
+`runtime/reports/test/lcov-client.info` (18 modules, no threshold yet; the
+`product-file-floor` change brings it under the gate). `packages/bizsim-pack/src/client/client.js`
+is generated and **not** instrumented; its modules are. Repo tooling (`checks/`,
+`probes/`) is measured by its own tests, not by this floor. Its contracts are
+pinned by `tests/contracts/client-modules.test.mjs`, the cockpit document tests,
+and the real-browser entry.
 Keep the `--test-coverage-include` scope in place; without it the same run counts
 the test corpus and reports a comfortable number that means nothing
 (`tests/checks/coverage-scope.test.mjs` fails if the scope is dropped).

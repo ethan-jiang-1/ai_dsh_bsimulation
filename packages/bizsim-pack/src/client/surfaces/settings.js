@@ -1,10 +1,18 @@
+// Client module: surfaces/settings.js.
+
+import { React } from '../react.js';
+import { SurfaceHeader } from '../primitives.js';
+import { saveSettingsDraft, updateSettings, useLocaleValue, useRunSettings, useSessionWorkspace } from '../settings.js';
+import { CockpitShell } from '../shell.js';
+import { fill, tr } from '../style.js';
+
     // --- Run settings surface: workspace defaults for pace, evidence, delivery ---
-    var SETTINGS_PACE_VALUES = ['auto', 'fast', 'medium', 'slow', 'custom'];
+    export var SETTINGS_PACE_VALUES = ['auto', 'fast', 'medium', 'slow', 'custom'];
 
     // The composer entry names the pace the next H0 will read. A loading or
     // failed read, a failed save, and a missing workspace show the bare entry:
     // the label never claims a value the file does not have.
-    function settingsEntryLabel(t, view) {
+    export function settingsEntryLabel(t, view) {
       var base = tr(t, 'settings.entry');
       if (!view || !view.settings) return base;
       if (view.error) return tr(t, 'settings.entryUnread', base);
@@ -20,7 +28,7 @@
       });
     }
 
-    function SettingsGroup(props) {
+    export function SettingsGroup(props) {
       var t = props.t;
       var field = props.field;
       var values = props.values;
@@ -63,7 +71,7 @@
         problem);
     }
 
-    function SettingsTab(props) {
+    export function SettingsTab(props) {
       var t = props.t;
       var workspace = useSessionWorkspace(props);
       var locale = useLocaleValue(props.locale, props.localeSubscribe);
@@ -125,7 +133,7 @@
       });
     }
 
-    function SettingsEntry(props) {
+    export function SettingsEntry(props) {
       // Mounting this entry is what hands the interface locale to H0 and what
       // keeps the pace on the button; both read the one shared workspace cache.
       var workspace = useSessionWorkspace(props);

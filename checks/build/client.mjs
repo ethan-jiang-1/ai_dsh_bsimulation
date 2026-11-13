@@ -1,19 +1,84 @@
 #!/usr/bin/env node
 /**
- * Build the DSH client bundle from `src/client/parts/*.js`.
+ * Build the browser client artifact from the client modules.
  *
- * The runtime artifact stays one `client.js` (the loader contract), but the
- * source is split into readable parts. The freshness test compares the parts
- * with the generated file; edit a part, then run `pnpm build:client`.
+ * The source is a real ES module graph under `src/client/`; the browser still
+ * needs one classic script that calls the DSH client loader. This build emits
+ * that wrapper by concatenating the modules in a fixed order and stripping the
+ * `import`/`export` syntax. The order is the old parts order (constants →
+ * dictionaries → style → stores → components → surfaces → registration →
+ * entry), so hoisted function declarations keep the same behaviour; the guard
+ * in `tests/contracts/client-parts.test.mjs` proves the artifact is fresh.
+ *
+ * A real bundler would resolve the graph itself. This repo has no registry
+ * access at build time, so the order is declared and verified here; the module
+ * graph is still what tests import and what `static-shapes` checks.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const dir = path.join(root, 'packages/bizsim-pack/src/client/parts');
-const out = path.join(root, 'packages/bizsim-pack/src/client/client.js');
-const parts = fs.readdirSync(dir).filter((name) => name.endsWith('.js')).sort();
-const text = parts.map((name) => fs.readFileSync(path.join(dir, name), 'utf8')).join('');
-fs.writeFileSync(out, text);
-process.stdout.write(`client: wrote ${path.relative(root, out)} from ${parts.length} parts (${text.split('\n').length - 1} lines)\n`);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const DIR = path.join(ROOT, 'packages/bizsim-pack/src/client');
+const OUT = path.join(DIR, 'client.js');
+
+/** The concatenation order; every module in `src/client/` must appear once. */
+export const ORDER = [
+  'react.js',
+  'constants.js',
+  'dictionaries-zh.js',
+  'dictionaries-en.js',
+  'style.js',
+  'store.js',
+  'cases.js',
+  'settings.js',
+  'primitives.js',
+  'shell.js',
+  'helpers.js',
+  'surfaces/brief.js',
+  'surfaces/cases.js',
+  'surfaces/actions.js',
+  'surfaces/process.js',
+  'surfaces/settings.js',
+  'registration.js',
+  'index.js',
+];
+
+const IMPORT_LINE = /^import\s[^\n]*;\s*$/;
+const EXPORT_DECL = /^(\s*)export (function|var|const|let|class) /gm;
+
+function moduleText(rel) {
+  const file = path.join(DIR, rel);
+  if (!fs.existsSync(file)) throw new Error(`client module missing: ${rel}`);
+  return fs.readFileSync(file, 'utf8')
+    .split('\n')
+    .filter((line) => !IMPORT_LINE.test(line))
+    .join('\n')
+    .replace(EXPORT_DECL, '$1$2 ')
+    .trimEnd();
+}
+
+/**
+ * The generated artifact text. Pure: no writes, so a test can compare it with
+ * the committed file.
+ */
+export function buildClient() {
+  const body = ORDER.map(moduleText).join('\n\n');
+  return [
+    '// GENERATED FILE — do not edit. Source: src/client/**/*.js; run pnpm build:client.',
+    'window.__ModuleLoader__.load({',
+    "  id: 'dsh-bizsim-pack',",
+    '  factory: function (require) {',
+    body,
+    "    return createClient(require('react'));",
+    '  },',
+    '});',
+    '',
+  ].join('\n');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const text = buildClient();
+  fs.writeFileSync(OUT, text);
+  process.stdout.write(`client: wrote ${path.relative(ROOT, OUT)} from ${ORDER.length} modules (${text.split('\n').length - 1} lines)\n`);
+}

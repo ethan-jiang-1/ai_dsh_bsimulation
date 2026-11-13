@@ -1,40 +1,45 @@
+// Client module: store.js.
+
+import { React } from './react.js';
+import { MAX_CASE_PATHS, POLL_MS } from './constants.js';
+
     // --- Host bridge: one store, conditional fetch, polling hooks ---
-    var store = {};
-    function entry(key) {
+    export var store = {};
+    export function entry(key) {
       if (!store[key]) {
         store[key] = { data: null, error: null, failure: null, loading: true, listeners: [], timer: null, started: false };
       }
       return store[key];
     }
-    function snapshot(current) {
+    export function snapshot(current) {
       // `failure` is the classified refusal; dropping it here is what let the
       // panels fall back to the error branch for every non-200.
       return { loading: current.loading, data: current.data, error: current.error, failure: current.failure };
     }
-    function notify(current) {
+    export function notify(current) {
       var next = snapshot(current);
       for (var i = 0; i < current.listeners.length; i += 1) current.listeners[i](next);
     }
-    function schedule(key) {
+    export function schedule(key) {
       var current = entry(key);
       if (current.timer) clearTimeout(current.timer);
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       current.timer = setTimeout(function () { load(key); }, POLL_MS);
     }
-    function pause(key) {
+    export function pause(key) {
       var current = entry(key);
       if (current.timer) clearTimeout(current.timer);
       current.timer = null;
     }
     // A key is either a run path or `session:<id>`; the host resolves the
     // session's bound run, so the client never has to know a run path.
-    function projectionUrl(key, detail) {
+    export function projectionUrl(key, detail) {
       var base = /^session:/.test(key)
         ? '/bizsim/projection?session=' + encodeURIComponent(key.slice('session:'.length))
         : '/bizsim/projection?run=' + encodeURIComponent(key);
       return detail ? base + '&detail=' + detail : base;
     }
-    function load(key) {
+    export function load(key) {
       var current = entry(key);
       if (current.loading && !current.data) notify(current);
       if (typeof fetch !== 'function') {
@@ -48,7 +53,7 @@
           if (response.ok) return response.json();
           // A refusal carries a code; the status is diagnosis, not copy.
           return response.json().catch(function () { return {}; }).then(function (body) {
-            var failure = new Error((body && body.error) || 'projection read failed');
+            var failure = /** @type {any} */ (new Error((body && body.error) || 'projection read failed'));
             failure.code = (body && body.code) || 'error';
             failure.status = response.status;
             throw failure;
@@ -70,7 +75,7 @@
           schedule(key);
         });
     }
-    function subscribe(key, listener) {
+    export function subscribe(key, listener) {
       var current = entry(key);
       current.listeners.push(listener);
       if (!current.started) {
@@ -87,10 +92,10 @@
         }
       };
     }
-    function cwdKey(props, cwd) {
+    export function cwdKey(props, cwd) {
       return props && props.sessionId ? 'session:' + props.sessionId : cwd;
     }
-    function useProjection(cwd) {
+    export function useProjection(cwd) {
       var state = React.useState({ loading: Boolean(cwd), data: null, error: null });
       var view = state[0];
       var setView = state[1];
@@ -123,7 +128,7 @@
       };
     }
 
-    function normalizePath(value) {
+    export function normalizePath(value) {
       if (typeof value !== 'string' || value === '') return null;
       var trimmed = value.replace(/\/+$/, '');
       return trimmed === '' ? '/' : trimmed;
@@ -131,7 +136,7 @@
 
     // The client sends only the workspace paths it already has, at most the
     // host bound. It never scans a runs root for cases.
-    function workspacePaths(items) {
+    export function workspacePaths(items) {
       var seen = {};
       var paths = [];
       for (var i = 0; i < items.length; i += 1) {
@@ -144,7 +149,7 @@
       return paths;
     }
 
-    function workspaceSnapshot(workspaces) {
+    export function workspaceSnapshot(workspaces) {
       return workspaces && workspaces.list && typeof workspaces.list.getSnapshot === 'function'
         ? workspaces.list.getSnapshot()
         : null;
@@ -152,7 +157,7 @@
 
     // The process document is heavy; fetch it lazily for the visible tab only,
     // never on the Brief/Decision 2s poll. Focus refreshes it.
-    function useProcess(cwd) {
+    export function useProcess(cwd) {
       var state = React.useState({ loading: Boolean(cwd), data: null, error: null });
       var view = state[0];
       var setView = state[1];
@@ -187,7 +192,7 @@
       return view;
     }
 
-    function useCases(workspaces, refresh) {
+    export function useCases(workspaces, refresh) {
       var version = React.useState(0);
       var setVersion = version[1];
       React.useEffect(function () {
@@ -235,4 +240,10 @@
         return function () { alive = false; };
       }, [key, refresh]);
       return { view: view, items: items, paths: paths, snapshot: snapshot };
+    }
+
+    /** Drop every cached projection and its poll timer; a fresh client starts empty. */
+    export function resetStore() {
+      Object.keys(store).forEach(function (key) { pause(key); });
+      store = {};
     }

@@ -30,6 +30,7 @@
     "test:bilingual": "node --import ./checks/test/preload.mjs --test --test-reporter=spec tests/checks/market-index.proc.test.mjs tests/contracts/locale-default.test.mjs tests/contracts/cockpit-client.test.mjs tests/contracts/executive-language.test.mjs tests/lib/core/pack.proc.test.mjs tests/lib/state/state.proc.test.mjs tests/cli/case-creation.proc.test.mjs",
     "pretest:coverage": "node -e \"require('node:fs').mkdirSync('runtime/reports/test',{recursive:true})\"",
     "test:coverage": "node checks/test/run.mjs --all --coverage",
+    "test:coverage:client": "node checks/test/run.mjs --all --coverage --client",
     "posttest:coverage": "node checks/verify/coverage.mjs",
     "dev:gui": "bash dev/gui.sh",
     "dsh": "node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts",
@@ -51,6 +52,7 @@
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:*",
+    "@deepseek-ai/cordis-plugin-loader": "workspace:*",
     "@deepseek-ai/dsh-agent-instructions": "workspace:*",
     "@deepseek-ai/dsh-agent-preset": "workspace:*",
     "@deepseek-ai/dsh-agent-preset-registry": "workspace:*",

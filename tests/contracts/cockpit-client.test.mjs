@@ -336,7 +336,7 @@ test('the client section map names every section and pins the public exports', (
   const source = fs.readFileSync(BUNDLE, 'utf8');
   const sections = [...source.matchAll(/^ {4}\/\/ --- (.+?) ---$/gm)].map((match) => match[1]);
   assert.equal(sections.length, 7, `expected seven sections, found: ${sections.join(' | ')}`);
-  const map = source.match(/\/\/ Section map:([\s\S]*?)\n\s*var React/)?.[1] ?? '';
+  const map = source.match(/\/\/ Section map:([\s\S]*?)\n\s*\n/)?.[1] ?? '';
   assert.ok(map.length > 0, 'the client lost its section map');
 
   const aliases = [
@@ -495,12 +495,20 @@ test('unloading the client releases every tab, slot, and locale registration', (
 test('every static dictionary key resolves and no CJK literal lives outside the zh dictionary', () => {
   const b = boot();
   const dict = b.dictionaries();
-  const parts = at('packages/bizsim-pack/src/client/parts');
-  const files = fs.readdirSync(parts).filter((file) => file.endsWith('.js'));
+  const dir = at('packages/bizsim-pack/src/client');
+  const files = [];
+  (function walk(d) {
+    for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+      if (entry.name === 'client.js') continue;
+      const full = path.join(d, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.js')) files.push(full);
+    }
+  })(dir);
   const keys = new Set();
   const dynamicPrefixes = new Set();
   for (const file of files) {
-    const text = fs.readFileSync(path.join(parts, file), 'utf8');
+    const text = fs.readFileSync(file, 'utf8');
     for (const match of text.matchAll(/\b(?:tr|trParams)\(\s*t\s*,\s*'([^']+)'(?!\s*\+)/g)) keys.add(match[1]);
     for (const match of text.matchAll(/\bt\(\s*'([^']+)'(?!\s*\+)/g)) keys.add(match[1]);
     for (const match of text.matchAll(/\b(?:tr|trParams)\(\s*t\s*,\s*'([^']+)'\s*\+/g)) dynamicPrefixes.add(match[1]);
@@ -515,12 +523,13 @@ test('every static dictionary key resolves and no CJK literal lives outside the 
     assert.ok(Object.keys(dict.en).some((key) => key.startsWith(prefix)), `en has no key for dynamic prefix ${prefix}`);
   }
   for (const file of files) {
-    if (file === '10-dictionaries-zh.js') continue;
-    let text = fs.readFileSync(path.join(parts, file), 'utf8');
+    const rel = path.relative(dir, file).split(path.sep).join('/');
+    if (rel === 'dictionaries-zh.js') continue;
+    let text = fs.readFileSync(file, 'utf8');
     // A language name is self-described; the English dictionary carries "中文"
     // for the selector. Nothing else outside the zh dictionary may be CJK.
-    if (file === '11-dictionaries-en.js') text = text.replace("'language.zh': '中文',", '');
-    assert.doesNotMatch(text, /[\u4e00-\u9fff]/, `${file} has a CJK literal outside the zh dictionary`);
+    if (rel === 'dictionaries-en.js') text = text.replace("'language.zh': '中文',", '');
+    assert.doesNotMatch(text, /[\u4e00-\u9fff]/, `${rel} has a CJK literal outside the zh dictionary`);
   }
 });
 

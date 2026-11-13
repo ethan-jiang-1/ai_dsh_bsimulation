@@ -1,5 +1,20 @@
+// Client module: registration.js.
+
+import { React } from './react.js';
+import { CASES_ID, CASES_KIND, ID, KIND, NS, PROCESS_ID, PROCESS_KIND, SETTINGS_ID, SETTINGS_KIND, VIEW_ID } from './constants.js';
+import { BizSimMark, BizSimName } from './helpers.js';
+import { chipNode } from './primitives.js';
+import { injectSurfaceStyles } from './shell.js';
+import { chooseProject, createNewCase, openCase } from './surfaces/actions.js';
+import { Brief, DecisionView } from './surfaces/brief.js';
+import { Cases } from './surfaces/cases.js';
+import { ProcessTab } from './surfaces/process.js';
+import { SettingsEntry, SettingsTab } from './surfaces/settings.js';
+import { ZH } from './dictionaries-zh.js';
+import { EN } from './dictionaries-en.js';
+
     // --- Slot registration: four sidebar tabs (Cockpit, Cases, Process, one Decision view), brand ---
-    function apply(ctx) {
+    export function apply(ctx) {
       var t = ctx.locale.bind(NS);
       var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
       var openSelected = function (workspaceId) { return openCase(ctx, workspaceId); };
@@ -195,25 +210,4 @@
       }, 'bizsim: decision view');
     }
 
-    exports.apply = apply;
-    exports.openCase = openCase;
-    exports.CockpitShell = CockpitShell;
-    exports.SHELL = SHELL;
-    exports.SURFACE_CSS = SURFACE_CSS;
-    exports.askOptions = askOptions;
-    exports.projectionState = projectionState;
-    exports.newCaseMissing = newCaseMissing;
-    exports.settingsLocalePatch = settingsLocalePatch;
-    exports.settingsForSave = settingsForSave;
-    exports.settingsEntryLabel = settingsEntryLabel;
-    exports.relativeTime = relativeTime;
-    exports.groupCases = groupCases;
-    // Pure document builders are exported for the model-free surface replay;
-    // they take a projection and return an element tree, with no fetch or hooks.
-    exports.briefDocument = briefDocument;
-    exports.decisionDocument = decisionDocument;
-    exports.processDocument = processDocument;
-    exports.inject = ['slots', 'sessions', 'sidebarRightTabs', 'sidebarRight', 'locale', 'workspaces'];
-    return module.exports;
-  },
-});
+    export const inject = ['slots', 'sessions', 'sidebarRightTabs', 'sidebarRight', 'locale', 'workspaces'];

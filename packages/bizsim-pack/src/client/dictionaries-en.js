@@ -1,4 +1,6 @@
-    var EN = {
+// The en dictionary: every key is bilingual; cockpit-client.test.mjs checks parity.
+
+export var EN = {
       'tab.title': 'BizSim',
       'tab.guide': 'BizSim Cockpit',
       'brief.title': 'Decision brief',
@@ -294,4 +296,3 @@
       'new.cancel': 'Cancel',
       'new.open': 'New simulation',
     };
-
