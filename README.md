@@ -31,11 +31,11 @@ Create the dedicated DSH profile once; if `bizsim` exists, skip step 1:
 
 ```sh
 dsh --profile bizsim --from-default-profile web --dump-config   # 1) once; skip if it exists; rebuilds the patch
-dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.5.3.tgz   # 2) local tarball
+dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.5.4.tgz   # 2) local tarball
 dsh --profile bizsim --port 3132   # 3) start; keep the explicit --port (dsh default: 3080)
 ```
 
-The tarball is the file you received, or `_dist/` after `pnpm export-dist` (gitignored).
+The tarball is the file you received, or `_dist/` after `pnpm export-dist` (gitignored). Re-cutting a version that already has a tag with a different digest is refused: bump the version first.
 The manual pins its name and SHA-256; the **Plugins** page takes the same path.
 After a CLI install, restart the profile (stop/start); membership is read at startup. If `3132` is busy, pass another free port.
 
@@ -118,11 +118,11 @@ rules and commands are in those three, not here. On a fresh clone without the ve
 
 ## Status
 
-0.5.3. The pack installs from the local tarball through **Plugins** or `dsh plugin`;
-npm publication is pending. Tag `0.5.3` is this release; `0.5.2`, `0.5.1`, and
-`0.5.0` are historical ([65](docs/guides/65-release.md)). The surface is Web-only. The 2026-11-11
-re-run records the keyless page and a model turn; the model turn remains a controlled
-observation, not a guarantee, and no human end-to-end walkthrough has been collected (release gate, not R&D). Evidence: [evaluation](docs/evaluation.md), [65](docs/guides/65-release.md). This section is the only current-status copy; evaluation owns the evidence classes and 65 owns the release mechanics.
+0.5.4. The pack installs from the local tarball through **Plugins** or `dsh plugin`;
+npm publication is pending. `0.5.4` is the current tree, untagged until the release
+step cuts it; `0.5.3` is the last released tag and keeps its own artifact record
+([65](docs/guides/65-release.md)). The surface is Web-only. The 2026-11-13
+re-run records the keyless gates; the model turn remains a controlled observation, not a guarantee, and no human end-to-end walkthrough has been collected (release gate, not R&D). Evidence: [evaluation](docs/evaluation.md), [65](docs/guides/65-release.md). This section is the only current-status copy; evaluation owns the evidence classes and 65 owns the release mechanics.
 
 ## Non-goals
 

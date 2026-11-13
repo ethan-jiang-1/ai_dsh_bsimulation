@@ -9,6 +9,7 @@ import { checkPackArtifact } from './artifact.mjs';
 import { artifactManifestFor } from './artifact-manifest.mjs';
 import { dirtyTreeProblem } from './dirty-guard.mjs';
 import { manualFacts } from './manual-facts.mjs';
+import { taggedArtifactProblems } from './tag-artifact.mjs';
 import { repoRoot } from '../gates/lib.mjs';
 
 const root = repoRoot();
@@ -40,8 +41,10 @@ if (!artifact.ok) {
 }
 
 fs.mkdirSync(dist, { recursive: true });
+// Remove only the tarballs. The tracked manual stays until a successful cut, so
+// a refused refresh cannot delete the one tracked handoff file.
 for (const name of fs.readdirSync(dist)) {
-  if (name === manualName || (name.startsWith(`${manifest.name}-`) && name.endsWith('.tgz'))) {
+  if (name.startsWith(`${manifest.name}-`) && name.endsWith('.tgz')) {
     fs.rmSync(path.join(dist, name), { force: true });
   }
 }
@@ -62,6 +65,28 @@ if (!fs.existsSync(tarball)) {
   process.exit(2);
 }
 const artifactManifest = artifactManifestFor({ manifest, tarballPath: tarball, vendorTag: vendor.tag });
+// One version, one artifact: a tagged version may only be re-cut when the bytes
+// match the tag's record. Otherwise bump the version; a released version is not
+// a moving target.
+const taggedArtifact = (() => {
+  try {
+    return JSON.parse(execFileSync('git', ['show', `${manifest.version}:checks/release/artifact-manifest.json`], {
+      cwd: root,
+      encoding: 'utf8',
+    }));
+  } catch {
+    return null;
+  }
+})();
+if (taggedArtifact) {
+  const identity = taggedArtifactProblems({ tag: manifest.version, taggedArtifact, worktreeArtifact: artifactManifest });
+  if (identity.errors.length > 0) {
+    fs.rmSync(tarball, { force: true });
+    console.error(`export-dist: refusing to re-cut ${manifest.version}:`);
+    for (const problem of identity.errors) console.error(`  - ${problem}`);
+    process.exit(2);
+  }
+}
 fs.writeFileSync(
   path.join(root, 'checks/release/artifact-manifest.json'),
   `${JSON.stringify(artifactManifest, null, 2)}\n`,

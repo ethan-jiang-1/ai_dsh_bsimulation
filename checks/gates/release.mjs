@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { exists, git } from './lib.mjs';
 import { artifactManifestProblems } from '../release/artifact-manifest.mjs';
+import { taggedArtifactProblems } from '../release/tag-artifact.mjs';
 import { tagManifestProblems } from '../release/tag-manifest.mjs';
 
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
@@ -166,6 +167,24 @@ export function checkRelease(root) {
     } catch (error) {
       errors.push(`tag ${currentTag.name}: cannot read pack manifest: ${String(error.message).trim()}`);
     }
+    // One version, one artifact: the record at the tag and the record in the
+    // working tree must name the same bytes, or a post-tag refresh gave one
+    // version two tarballs.
+    let taggedArtifact = null;
+    try {
+      taggedArtifact = JSON.parse(git(root, ['show', `${currentTag.name}:checks/release/artifact-manifest.json`]));
+    } catch {
+      taggedArtifact = null;
+    }
+    let worktreeArtifact = null;
+    try {
+      worktreeArtifact = JSON.parse(fs.readFileSync(path.join(root, 'checks/release/artifact-manifest.json'), 'utf8'));
+    } catch {
+      worktreeArtifact = null;
+    }
+    const identity = taggedArtifactProblems({ tag: currentTag.name, taggedArtifact, worktreeArtifact });
+    errors.push(...identity.errors);
+    warnings.push(...identity.warnings);
   }
 
   const manifest = (() => {

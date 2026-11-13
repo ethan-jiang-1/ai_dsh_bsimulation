@@ -24,10 +24,12 @@ Current install and lifecycle facts are owned by
 [README#install](../../README.md#install-in-five-minutes) and
 [68-distribution](68-distribution.md).
 
-- The release tree is `0.5.3`; tag `0.5.3` points at the release commit and
-  `_dist/` is built from it. `0.5.2`, `0.5.1`, and `0.5.0` are historical tags;
-  `0.5.2` predates the v9+ handoff fix, `0.5.1` predates the upgrade-smoke fix,
-  and `0.5.0` predates the docs/tag correction; none is the current release.
+- The current tree is `0.5.4`; its tag is cut by the release step below and
+  `_dist/` is built from that commit. `0.5.3` is the last released tag: its
+  artifact record is the one recorded at that tag and is never re-cut. `0.5.2`,
+  `0.5.1`, and `0.5.0` are historical tags; `0.5.2` predates the v9+ handoff fix,
+  `0.5.1` predates the upgrade-smoke fix, and `0.5.0` predates the docs/tag
+  correction; none is the current release.
   `pnpm release:tag-manifest 0.5.3 --at-head` refuses a current-version tag
   that is not HEAD. After the push that rule has done its job; without
   `--at-head` the same check accepts a released tag that is an ancestor of
@@ -38,7 +40,7 @@ Current install and lifecycle facts are owned by
   named `bizsim` profile, and the user's project as the workspace; runs live at
   `<workspace>/runs/case-<slug>/`. A Lead session is created on the project
   workspace (`header.cwd`) and bound to the run as its effective working
-  directory. Both package files agree on `0.5.3`; the tag is the release commit.
+  directory. Both package files agree on `0.5.4`; the tag is the release commit.
 - Compatibility: `BSIM_CASES`, the setup/data-root `--data`, and `casesRoot` are
   removed. A legacy setup record fails with a migration message; an old case root
   is not discovered. Rerun `bsim setup --workspace <project>` and copy each old
@@ -72,7 +74,8 @@ Current install and lifecycle facts are owned by
 - `pnpm verify` includes the `pack-artifact` and `pack-install` gates;
   `pack-install` runs the same script as `pnpm run release:smoke` and also
   exercises `bsim setup`/`doctor` in a second temporary home. When a tag matches
-  the current version, the `release` gate also checks that tag's pack manifest.
+  the current version, the `release` gate also checks that tag's pack manifest
+  and the artifact digest recorded at that tag.
   On a fresh clone without the vendored Web build, set
   `DSH_BIN="$(type -P dsh)"` for `pnpm verify`; the boot uses that installed
   pinned host, or run `pnpm vendor:build` first.
@@ -136,7 +139,8 @@ mechanic check; it is not a historical compatibility claim.
 
    `tag-manifest --at-head` catches a tag whose manifest drifts (version,
    absence of `bin`, `dsh.bundle.patch`, `./client`, license, icon, locale,
-   engines) and refuses a current-version tag that is not HEAD; `tag-smoke`
+   engines), the artifact digest the tag records, and refuses a current-version
+   tag that is not HEAD; `tag-smoke`
    extracts the tag, packs it, installs it, and proves `bsim --help` mounts. The
    `pnpm verify` `release` gate checks the current-version tag's manifest when
    that tag exists; it does not require the tag to be HEAD.
@@ -159,7 +163,9 @@ tracked. The date row is informational and is not gated.
 
 `pnpm export-dist` refuses a dirty working tree so a same-version tarball cannot
 silently describe an uncommitted tree; `--allow-dirty` exists only for a local
-probe and is not a release path. It also writes the tracked
+probe and is not a release path. It also refuses to re-cut a version whose tag
+already records a different digest — a released version is not a moving target,
+so bump the version and cut a new tag instead. It writes the tracked
 `checks/release/artifact-manifest.json` (name, version, tarball, bytes, SHA-256,
 baseline). The manifest is a check, not a fourth release carrier: it lets a
 clean clone verify the manual's digest without the gitignored tarball, while a
@@ -249,7 +255,9 @@ offline channel after publication; the registry becomes the main path.
 `checks/gates/release.mjs` (versions/tags/manual) and `checks/gates/pack.mjs`
 (manifest metadata, `engines.dsh`, files surface, presets/skills) plus
 `checks/release/artifact.mjs` (tarball shape),
-`checks/release/artifact-manifest.mjs` (manual/manifest/tarball agreement), and
+`checks/release/artifact-manifest.mjs` (manual/manifest/tarball agreement),
+`checks/release/tag-artifact.mjs` (the current version's tag and the working tree
+record the same artifact), and
 `checks/release/dirty-guard.mjs` (the `export-dist` preflight).
 
 ## See also

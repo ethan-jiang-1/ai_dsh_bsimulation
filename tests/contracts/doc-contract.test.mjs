@@ -217,6 +217,16 @@ test('the entry chain keeps its disclosure budget', () => {
   }
 });
 
+test('CLAUDE.md is the AGENTS.md entry, not a second copy', () => {
+  const link = path.join(root, 'CLAUDE.md');
+  if (fs.lstatSync(link).isSymbolicLink()) {
+    assert.equal(fs.realpathSync(link), path.join(root, 'AGENTS.md'));
+  } else {
+    // Filesystems without symlinks materialize the link as a plain copy.
+    assert.equal(read('CLAUDE.md'), read('AGENTS.md'), 'CLAUDE.md and AGENTS.md diverged');
+  }
+});
+
 test('the conformance proof table names tests that exist', () => {
   const text = read('docs/guides/67-dsh-pack-conformance.md');
   const cited = [...new Set([...text.matchAll(/`(tests\/[^`]+?\.mjs)`/g)].map((match) => match[1]))];

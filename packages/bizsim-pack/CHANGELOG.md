@@ -1,7 +1,26 @@
 # Changelog
 
 All notable changes to `dsh-bizsim-pack`. The version here is the pack version,
-the same string as the root mirror, the git tag, and the tarball name.
+the same string as the root mirror, the git tag once the release step cuts it,
+and the tarball name.
+
+## 0.5.4 — 2026-11-13
+
+- **One version, one artifact.** `_dist/` and `checks/release/artifact-manifest.json`
+  were re-cut under `0.5.3` after that tag existed, so one version named two
+  tarballs (219088 bytes / `9f3694a3…` at the tag; 223673 bytes / `d8d5492b…` at
+  HEAD). The tree is now `0.5.4` and `0.5.3` keeps its tag record. The `release`
+  gate compares the working tree's artifact manifest with the current version's
+  tag, and `export-dist` refuses to re-cut a tagged version whose digest would
+  change. Both are keyless and fail on the defect this release fixes.
+- **Evidence is reachable from a clone.** The L1/L2 report paths under `runtime/`
+  are marked local-only in [evaluation](../../docs/evaluation.md); the shipped
+  proof is the keyless suite, the gates, and this release record.
+- **The handoff copy cannot drift silently.** `CLAUDE.md` must stay identical to
+  `AGENTS.md`; a contract test fails when they differ.
+- **Evidence.** `tests/checks/tag-artifact.test.mjs` covers the identity rule
+  both ways; the `pnpm verify` / `pnpm test` run is recorded in the closeout.
+  Cutting the `0.5.4` tag stays the human release step ([65](../../docs/guides/65-release.md)).
 
 ## 0.5.3 — 2026-11-11
 
