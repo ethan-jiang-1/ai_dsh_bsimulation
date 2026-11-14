@@ -27,10 +27,10 @@ unit suite. A green run proved a helper, not the gate. The audit evidence is in
    The test reads the directive, builds a minimal valid run for that gate, writes
    the fixture at `target`, and calls the real entry. A fixture cannot claim a
    rule the gate does not report.
-2. **The corpus is the canonical gate proof.** `artifact-gates.spec.mjs` keeps
-   only the residuals the corpus does not reach (`pev` header keys and
-   `frame/RUN.md`). The absorbed frame/basis/assessment/panel/final pointwise
-   assertions are deleted; `docs/spec-trace.md` moves its `run-gates` proof to
+2. **The corpus is the canonical gate proof.** From the absorbed pointwise test,
+   `artifact-gates.spec.mjs` keeps only the two residuals the corpus does not
+   reach (`pev` header keys and `frame/RUN.md`). The absorbed
+   frame/basis/assessment/panel/final assertions are deleted; `docs/spec-trace.md` moves its `run-gates` proof to
    the corpus.
 3. **Runtime entries are fixtures too.** `tests/fixtures/grammar/runtime/invalid/`
    holds JSON cases for `publish`, `brief-write`, and `case-target`, so `G17`,

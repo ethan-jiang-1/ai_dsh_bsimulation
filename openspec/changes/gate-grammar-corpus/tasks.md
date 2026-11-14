@@ -32,7 +32,7 @@
 - 证据坐标: `tests/lib/gates/grammar-corpus.spec.mjs`, `tests/fixtures/grammar/`, `checks/mutants/run.mjs`, `runtime/reports/mutants.json`, `docs/spec-trace.md` (`run-gates` proof row), `tests/lib/gates/artifact-gates.spec.mjs` (PEV/RUN.md residuals).
 - 先红检查: the G99 falsifier failed with `g08-duplicate-objective.md: expected /\bG99\b/, got: G8: heading "Objective" appears more than once at the same level`; M5 survived the first 14-mutant run and was killed only after adding `panel/invalid/g08-duplicate-unqueried.md` (a duplicate section the gate does not query), then the full run was 14/14.
 - 未执行的检查: the `entry` lane is declared empty by `checks/test/run.mjs` (owner: client-entry-lane); `pnpm test:mutants` needs a clean tree and is therefore at pre-push/release, not in `verify:fast`.
-- 删除判例: the absorbed `artifact-gates` cases are frame G9/G8/G11/G13, final G15 + fenced DEC, panel fenced brief/PANEL + G4 + fenced TBD + G15/G8, basis G11, and assessment G11; each is covered by a `tests/fixtures/grammar/<gate>/invalid/` fixture. PEV G15/G16 and frame/RUN.md remain in the residual test.
+- 删除判例: the absorbed `artifact-gates` cases are frame G9/G8/G11/G13, final G15 + fenced DEC, panel fenced brief/PANEL + G4 + fenced TBD + G15/G8 + G11, basis G11, and assessment G11; each is covered by a `tests/fixtures/grammar/<gate>/invalid/` fixture. PEV G15/G16 and frame/RUN.md remain in the residual test.
 
 ## Deviation Register
 

@@ -209,7 +209,7 @@ test('every runtime fixture fails its real entry with the rule id it declares', 
   }
 });
 
-test('the corpus covers four gates, the rule ids, and the seven BUG symptoms', () => {
+test('the corpus covers at least four gates, the rule ids, and the seven BUG symptoms', () => {
   const invalid = documents('invalid');
   const runtime = runtimeFixtures();
   const perGate = new Map();
