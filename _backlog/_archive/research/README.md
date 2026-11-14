@@ -103,6 +103,8 @@
 | [2026-11-13-dsh-test-strategy/](2026-11-13-dsh-test-strategy/README.md) · DSH 测试策略对照：从"测试资产"到"证据系统" | 我们的测试资产为什么反复返工；DSH 那套"让绿有意义"的证据系统哪些该借、哪些不该抄、怎样分阶段落地？ | 2 份 | [test-evidence-shape](../issues/2026-11-13-test-evidence-shape.md)、[test-asset-naming](../issues/2026-11-13-test-asset-naming.md)、[bug-guard-loop](../issues/2026-11-13-bug-guard-loop.md) | 2026-11-13 |
 | [2026-11-13-why-bugs-escape/](2026-11-13-why-bugs-escape/README.md) · 为什么"验收通过"的波次会漏出 22 个 bug：完成标准的替代品化 | 我们怎样在流程里把"完成"从"检查表绿了"改回"有人在真入口看到它工作"？ | 2 份 | [observable-done](../issues/2026-11-13-observable-done.md)、[landing-means-change](../issues/2026-11-13-landing-means-change.md)、[bug-guard-loop](../issues/2026-11-13-bug-guard-loop.md) | 2026-11-13 |
 
+| [2026-11-14-artifact-grammar/](2026-11-14-artifact-grammar/README.md) · 测试资产缺的不是用例，是文法 | 为什么修复波之后仍能在文档/路径/身份边界上找到 bug？ | 3 份 | [artifact-grammar](../issues/2026-11-14-artifact-grammar.md) | 2026-11-14 |
+
 ## 维护
 
 - 新归档只用题名目录形态；本页一题一行，逐文件清单住在题名页。

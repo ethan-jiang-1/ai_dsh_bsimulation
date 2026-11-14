@@ -1,5 +1,5 @@
 ---
-status: 调研中
+status: 已定性
 opened: 2026-11-14
 ---
 
@@ -8,8 +8,8 @@ opened: 2026-11-14
 > 问题：为什么修复波之后仍能在文档/路径/身份边界上找到 bug，测试资产应该换成什么形状
 > 消费者：[_backlog/issues/2026-11-14-artifact-grammar](../../_archive/issues/2026-11-14-artifact-grammar.md)
 > 产出的卡：[_backlog/issues/2026-11-14-artifact-grammar](../../_archive/issues/2026-11-14-artifact-grammar.md)
-> 结论：—
-> 归档：—
+> 结论：文法已写成 G1–G20 并由一个解析器执行；六个重复扫描器退役；语料 9 份；十个规范 mutant 10/10 被杀，起点 7/8。
+> 归档：2026-11-14
 
 ## 材料
 

@@ -156,3 +156,22 @@ header 大小写/兄弟前缀/symlink/run-set 根/跨 workspace 同名/半写/�
 - [dsh-test-strategy](../../_archive/research/2026-11-13-dsh-test-strategy/README.md)：形状。
 - [why-bugs-escape](../../_archive/research/2026-11-13-why-bugs-escape/README.md)：完成标准。
 - 本文：**协议文法**。前三条解决"证据真不真、贵不贵"，本文解决"证据采样的空间对不对"。
+
+## 10. 结果（2026-11-14 收口）
+
+三个 change 全部落地并归档：
+
+- 文法一次写成：`docs/design/85-artifact-grammar.md` 的 `G1`–`G20`，一条
+  `run-gates` requirement，14 条历史结构 requirement 逐条标为"导出/判例"。
+- 一个解析器：`src/lib/document.mjs`；`md.mjs` 变门面；六个重复的行寄存器扫描器
+  （decisions / ledger / assessment / final / sources / basis）退役；`panel` 的
+  标题与键读取收口；新门禁 `document-only` 禁止在 gate 里重新推导结构，白名单为空。
+- 一份语料 + 一条基线：`tests/fixtures/grammar/`（3 个 artifact、6 条拒绝规则各一份
+  非法文档、各 artifact 一份合法文档）；`pnpm test:mutants` 十个规范 mutant **10/10**
+  被杀（起点 7/8；M9 兄弟前缀第一次仍幸存，补了包含矩阵才被杀）。
+
+门禁：`pnpm test` 164 文件 / 0 fail，`pnpm test:coverage` PASS（88 个产品文件），
+`pnpm verify:fast` 16 gates PASS，`pnpm openspec:check` PASS。
+
+下一台阶的度量已经就位：六周后看"同族复发率"是否下降；基线暂不进提交路径，进
+release/pre-push 由下一张卡决定。
