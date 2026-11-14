@@ -38,6 +38,13 @@ export const init = {
     // a run set (or a marker) in the user's project.
     const bpPath = path.resolve(requireText(flags, 'bp'));
     if (!fs.existsSync(bpPath) || !fs.statSync(bpPath).isFile()) throw new Error(`BP not found: ${bpPath}`);
+    // Readability is part of the precheck: the real read happens in initRun,
+    // after the run set would already exist.
+    try {
+      fs.accessSync(bpPath, fs.constants.R_OK);
+    } catch (error) {
+      throw new Error(`BP is not readable: ${bpPath} (${error.code ?? error.message})`);
+    }
     const runType = assertRunType(requireText(flags, 'type'));
     // The explicit flag, then the interface locale the cockpit recorded in the
     // workspace settings, then zh. The source is recorded in the run's check log.

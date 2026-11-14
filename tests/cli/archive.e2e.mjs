@@ -109,3 +109,18 @@ test('restore --to refuses the pack, home, and DSH-owned roots', () => {
   assert.equal(fs.existsSync(target), false, 'a refused restore created the protected target');
   assert.ok(fs.existsSync(archived.to), 'a refused restore keeps the archived case');
 });
+
+test('a sidecar basename cannot escape runs/', () => {
+  const runDir = withCase();
+  const runs = path.dirname(runDir);
+  const workspace = path.dirname(runs);
+  const archived = JSON.parse(bsim(['archive', runDir, '--yes', '--json']).stdout);
+  const sidecar = `${archived.to}.json`;
+  const data = JSON.parse(fs.readFileSync(sidecar, 'utf8'));
+  data.original_basename = '../escaped';
+  fs.writeFileSync(sidecar, JSON.stringify(data), 'utf8');
+  const restored = bsim(['restore', archived.to]);
+  assert.equal(restored.status, 0, restored.stderr);
+  assert.equal(fs.existsSync(path.join(workspace, 'escaped')), false, 'restore escaped the runs root');
+  assert.ok(fs.existsSync(path.join(runs, 'escaped', 'state.json')), 'the sanitized target is under runs/');
+});

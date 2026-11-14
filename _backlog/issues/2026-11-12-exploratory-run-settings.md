@@ -812,7 +812,7 @@ symlink → exit 0 + 目标 symlink；publish 用 DRAFT 的 seq 7 + FINAL receip
 | R27-H3 | Process 在 not_ready 时仍展示已取到的 phase/gates | cockpit:289/320 | **confirmed** → [BUG process-not-ready](../bugs/BUG-060-process-not-ready-hides-detail.md) |
 | R27-H4 | run-set 拒绝面板同时命名 parent 与 run-set | cockpit:370-377/384-388 | **confirmed** → [BUG run-set-parent](../bugs/BUG-064-run-set-refusal-loses-parent.md) |
 | R27-H5 | `bsim init` 的 BP 不可读也不留 run set | deployment:603-614 | **confirmed** → [BUG init-bp](../bugs/BUG-056-init-bp-unreadable-leaves-run-set.md) |
-| R27-H6 | `bsim setup` 在 pack 预检失败前不创建 profile | D94；setup preflight 注释 | **confirmed** → [BUG setup-profile](../bugs/BUG-065-setup-creates-profile-before-preflight.md) |
+| R27-H6 | `bsim setup` 在 pack 预检失败前不创建 profile | D94；setup preflight 注释 | **confirmed** → [BUG setup-profile](../_archive/bugs/BUG-065-setup-creates-profile-before-preflight.md) |
 | R27-H7 | panel gate 接受语义完整但不带四个标签的 PANEL | expert-panel:68-72（语义，无标签） | **confirmed** → [BUG panel-labels](../bugs/BUG-059-panel-report-requires-labels.md)（gate 与 skill/模板契约不一致） |
 | R27-H8 | restore 的 sidecar basename 不能逃出 `runs/` | run bundle 位于 `<workspace>/runs` | **confirmed** → [BUG restore-sidecar](../bugs/BUG-062-restore-sidecar-basename-escapes-runs.md) |
 

@@ -77,8 +77,14 @@ export function restoreCase(archivedDir, { to = null } = {}) {
       throw new Error(`invalid archive sidecar: ${error.message}`);
     }
   }
+  const runsRoot = path.dirname(path.dirname(source));
   const original = sidecar?.original_basename ?? path.basename(source).split('__')[0] ?? state.run_id;
-  const target = to ? path.resolve(to) : path.join(path.dirname(path.dirname(source)), original);
+  // A sidecar is editable data: never let its string become a path. The
+  // default target is a leaf under the same runs root; an explicit --to keeps
+  // its boundary check.
+  const leaf = path.basename(String(original));
+  const safeLeaf = leaf === '' || leaf === '.' || leaf === '..' ? state.run_id : leaf;
+  const target = to ? path.resolve(to) : path.join(runsRoot, safeLeaf);
   // Restore moves a whole run bundle; the same pack/home/DSH-owned boundary as
   // import and migrate-case applies before anything moves.
   assertCaseRoot(target);

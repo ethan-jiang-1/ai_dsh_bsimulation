@@ -188,3 +188,19 @@ test('init resolves the interface locale, records its provenance, and warns on t
   assert.equal(JSON.parse(fs.readFileSync(path.join(fallbackRun, 'state.json'), 'utf8')).language, 'zh');
   assert.match(fs.readFileSync(path.join(fallbackRun, 'logs/checks.md'), 'utf8'), /language=zh language_source=default/);
 });
+
+test('an unreadable BP leaves a fresh workspace without runs', { skip: process.platform === 'win32' }, () => {
+  const base = tmp();
+  const ws = path.join(base, 'project');
+  fs.mkdirSync(ws);
+  const bp = bpFile(base);
+  fs.chmodSync(bp, 0o000);
+  try {
+    const result = bsim(['init', '--workspace', ws, '--bp', bp, '--type', 'quick_review', '--question', 'Q?']);
+    assert.notEqual(result.status, 0);
+    assert.equal(fs.existsSync(path.join(ws, 'runs')), false, 'a rejected init left a run set');
+    assert.deepEqual(fs.readdirSync(ws), []);
+  } finally {
+    fs.chmodSync(bp, 0o644);
+  }
+});
