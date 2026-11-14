@@ -836,6 +836,44 @@ symlink → exit 0 + 目标 symlink；publish 用 DRAFT 的 seq 7 + FINAL receip
 - 累计探索产出 **31 张 bug 卡**：23 张已在 `f7b5810` 归档修复，8 张是本轮新 live。
 - 当前工作树干净；`pnpm openspec:check` 待本轮卡面校验；全量 `pnpm test` 未跑。
 
+## Round 28（修复波后新边界：gate 形状 / 写入原子性 / case target，7 张卡）
+
+**触发：** 上一轮 8 张卡已由后续 fix wave 修复并归档（`03a7096`/`ee9434b`/`e116585`）；
+本轮避开已修面，转打 gate 的 section 解析、brief 写入、basis digest、case target 和
+publish 的 FINAL identity。旧 client 复现（poll/cases/process/run-set/locale/open-case）
+均已通过，未重复开卡。
+
+| ID | 假设 | 独立 oracle | 结果 |
+|---|---|---|---|
+| R28-H1 | gate 的 section 检查不会被代码块/prose 标题骗过 | structure 的 CURRENT 派生；assessment 的 Core conclusion；basis 模板的 Readiness Summary | **confirmed** → [BUG-068](../bugs/BUG-068-gate-heading-substring.md)（structure/assessment/basis 三个 gate） |
+| R28-H2 | final gate 只从 FINAL 顶部 header 读 outcome_kind | decision-brief:75-91；FINAL 模板 | **confirmed** → [BUG-069](../bugs/BUG-069-final-outcome-header-anywhere.md)（移进 Open gaps 仍 PASS） |
+| R28-H3 | `brief --write` 多文件失败要么全成功、要么全不变 | `writeBrief` 注释；brief gate 三文件 digest 一致 | **confirmed** → [BUG-070](../bugs/BUG-070-brief-write-partial.md)（FINAL 只读时 ASSESSMENT 已改） |
+| R28-H4 | `brief --write` 不跟随 case 内 symlink 写到 bundle 外 | run bundle 自包含；case-export 的 symlink refusal | **confirmed** → [BUG-071](../bugs/BUG-071-brief-write-symlink.md) |
+| R28-H5 | v2 basis digest 按 header 名规范化 readiness，大小写无关 | simulation-basis:116-128；sources gate 的大小写不敏感 | **confirmed** → [BUG-072](../bugs/BUG-072-digest-readiness-header-case.md)（只有小写 header 稳定） |
+| R28-H6 | import/migrate/restore 不接受 run-set 根作为 case target | deployment:158-162；`<workspace>/runs/<case>` 布局 | **confirmed** → [BUG-073](../bugs/BUG-073-case-writer-accepts-run-set-root.md)（import 到空 `runs/` 破坏 workspace） |
+| R28-H7 | publish 的 presented FINAL 必须属于当前 case，不是同名后缀 | publish/present；deliverables/presented 的 FINAL 语义 | **confirmed** → [BUG-074](../bugs/BUG-074-publish-presented-final-suffix.md)（另一个 workspace 同名 case 的 FINAL 事件也接受） |
+
+**实跑：**
+
+- structure：真实 `- phase: intake` + code-block `- phase: framed` → `ok:true`。
+- assessment/basis：`## Core conclusion`/`## Readiness Summary` 只在 fenced block → `ok:true`。
+- final：删顶部 `- outcome_kind`，在 `## Open gaps` 写 `- outcome_kind: adopted` → `ok:true`。
+- brief partial：FINAL `chmod 444`，`brief --write` exit 2，ASSESSMENT changed `true`。
+- brief symlink：ASSESSMENT symlink 到外部，`writeBrief` `ok:true`，外部 changed `true`。
+- digest：`Readiness`/`READINESS` 表头下 readiness flip 改变 digest；`readiness` 不变。
+- import：`<dst>/runs` 为空时 import exit 0，`<dst>/runs/state.json` 存在；`bsim list` 拒绝该 workspace。
+- publish：FINAL receipt seq 7 + 另一 workspace 同名 FINAL 的 presented 事件 → `accepted_working_view`。
+
+**未跑/未开卡：** `checkFinal` 空 section、`TBD` 全文等弱形状；已修 client 行为只做回归验证，
+未重复开卡；全量 `pnpm test` 未跑（工作树有并发归档动作）。
+
+### Round 28 汇总
+
+- 新增 **7 张 P2 bug 卡**（BUG-068..074），全部 `修就绪`、`fix: none`；未改产品代码。
+- 累计探索产出 **38 张卡**（31 张已归档/修，7 张本轮 live）；编号到 BUG-074。
+- 当前工作树有并发 fixer 的归档移动（不是本卡产物）；本轮只用 clean/当前 HEAD 复现，
+  不把并发改动当新缺陷。
+
 ## 未决问题
 
 1. **语言来源用哪条**：首条消息的结构化可见前缀、DSH 会话元数据、还是客户端 bounded
@@ -869,7 +907,7 @@ symlink → exit 0 + 目标 symlink；publish 用 DRAFT 的 seq 7 + FINAL receip
    是冗余重试路径；M11 的 unmount 测试空转，已开 P2
    [BUG unmount-test](../_archive/bugs/BUG-050-unmount-locale-retry-test-not-biting.md)
    （`修就绪`，test-only），修复后回填。
-3. **R22–R26（已完成，见上）**：23 张 bug 卡全部 `修就绪`（3 P1 / 20 P2）；
+3. **R22–R28（已完成，见上）**：累计 38 张探索卡（31 已归档，7 本轮 live）；
    修复走各自的 fix change（同根因/问题域可共享一个），不在本卡做。
 4. **B5 真页面（用户决定后）**：refactor 后的 `设置 · 自动` / `设置 · 快`、会话切换、
    B5 只读语义；旧 `/cases/new` 不再被广告，不排回归轮。
