@@ -26,6 +26,24 @@ function placeholder(value) {
   return text === '' || PLACEHOLDER.test(text);
 }
 
+/** Count Markdown table starts inside the (first) `## Run posture` section. */
+function postureTableCount(text) {
+  const lines = String(text ?? '').split('\n');
+  const pattern = /^##\s+Run posture\s*$/i;
+  const start = lines.findIndex((line) => pattern.test(line.trim()));
+  if (start < 0) return 0;
+  let count = 0;
+  let inTable = false;
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const line = lines[index].trim();
+    if (/^##\s+/.test(line)) break;
+    const isRow = line.startsWith('|');
+    if (isRow && !inTable) count += 1;
+    inTable = isRow;
+  }
+  return count;
+}
+
 /**
  * Parse the `## Run posture` table from a frame. A run without the table is not
  * an error here: the frame gate decides whether the run's schema requires it.
@@ -35,7 +53,10 @@ export function parsePosture(text) {
   const headings = String(text ?? '')
     .split('\n')
     .filter((line) => /^##\s+Run posture\s*$/i.test(line.trim())).length;
-  if (headings > 1) {
+  // A second heading or a second table under one heading is the same defect:
+  // per-section readers silently keep the first, so a hand-merged frame can
+  // carry two contradictory postures while the gate stays green.
+  if (headings > 1 || postureTableCount(text) > 1) {
     return { present: true, rows: [], errors: ['## Run posture appears more than once'] };
   }
   const table = sectionTable(text, 'Run posture');

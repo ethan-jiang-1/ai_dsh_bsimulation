@@ -119,25 +119,52 @@ function readVerdicts(runDir, errors) {
   return { verdicts, truncated };
 }
 
-function pevIterations(runDir, errors) {
-  const dir = path.join(runDir, 'pev/a');
-  if (!exists(dir)) return { latest: null, truncated: false };
-  let names = [];
+/** The candidate ids whose real `candidates/<id>/pev/c` lane the process may show. */
+function candidateLaneIds(runDir, state) {
+  let set = null;
   try {
-    names = fs.readdirSync(dir).filter((name) => /^iter-\d+$/.test(name));
-  } catch (error) {
-    errors.push(`pev/a: ${error.message}`);
-    return { latest: null, truncated: false };
+    set = comparisonSet(runDir);
+  } catch {
+    set = null;
   }
-  const ordered = names.sort((left, right) => Number(left.slice(5)) - Number(right.slice(5)));
-  const truncated = ordered.length > MAX_PEV_DIRS;
-  return { latest: ordered.length ? ordered[ordered.length - 1] : null, truncated };
+  if (set && set.length > 0) return set;
+  return state?.active_candidate ? [state.active_candidate] : [];
 }
 
-function readPev(runDir, errors) {
-  const { latest, truncated } = pevIterations(runDir, errors);
+/** Latest iteration across `pev/a`, the legacy root `pev/c`, and the candidate lanes. */
+function pevIterations(runDir, state, errors) {
+  const lanes = [
+    { dir: path.join(runDir, 'pev/a'), label: 'pev/a' },
+    { dir: path.join(runDir, 'pev/c'), label: 'pev/c' },
+    ...candidateLaneIds(runDir, state).map((id) => ({
+      dir: path.join(runDir, 'candidates', id, 'pev/c'),
+      label: `candidates/${id}/pev/c`,
+    })),
+  ];
+  let best = { dir: null, latest: null, truncated: false };
+  for (const { dir, label } of lanes) {
+    if (!exists(dir)) continue;
+    let names = [];
+    try {
+      names = fs.readdirSync(dir).filter((name) => /^iter-\d+$/.test(name));
+    } catch (error) {
+      errors.push(`${label}: ${error.message}`);
+      continue;
+    }
+    if (names.length === 0) continue;
+    const ordered = names.sort((left, right) => Number(left.slice(5)) - Number(right.slice(5)));
+    const latest = ordered[ordered.length - 1];
+    if (!best.latest || Number(latest.slice(5)) >= Number(best.latest.slice(5))) {
+      best = { dir, latest, truncated: ordered.length > MAX_PEV_DIRS };
+    }
+  }
+  return best;
+}
+
+function readPev(runDir, state, errors) {
+  const { dir, latest, truncated } = pevIterations(runDir, state, errors);
   if (!latest) return { iteration: null, verdict: null, findings: { total: 0, minor: 0, major: 0, critical: 0 }, items: [], truncated };
-  const file = path.join(runDir, 'pev/a', latest, 'VALIDATE.md');
+  const file = path.join(dir, latest, 'VALIDATE.md');
   const text = readBounded(file, errors);
   const items = [];
   let verdict = null;
@@ -327,7 +354,7 @@ export function buildProcessDetail(runDir, state) {
   const checks = checksText === null ? [] : parseChecks(checksText, errors);
   const gates = aggregateGates(checks);
   const { verdicts, truncated: verdictsTruncated } = readVerdicts(runDir, errors);
-  const pev = readPev(runDir, errors);
+  const pev = readPev(runDir, state, errors);
   const artifacts = phaseArtifacts(runDir, state, verdicts, pev);
   const basis = basisSummary(runDir);
   const distribution = verdictDistribution(verdicts);

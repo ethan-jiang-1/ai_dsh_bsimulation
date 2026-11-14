@@ -966,7 +966,9 @@ var EN = {
           })
           .catch(function (error) {
             if (!alive) return;
-            setView({ loading: false, rows: [], error: error.message });
+            // Keep the last good rows: one failed refresh must not blank the
+            // whole cases home while a single degraded row is being reported.
+            setView(function (current) { return { loading: false, rows: current.rows, error: error.message }; });
           });
         return function () { alive = false; };
       }, [key, refresh]);
@@ -1927,7 +1929,7 @@ var SHELL = {
           React.createElement('div', null, tr(t, 'brief.notReady') + (missing ? ': ' + tr(t, 'brief.missing') + ' ' + missing : '')),
           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
       } else {
-        body = briefDocument({ t: t, p: p, cwd: cwd });
+        body = briefDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId });
       }
       var caseId = p && p.run ? p.run.id : null;
       return React.createElement(CockpitShell, {
@@ -2058,7 +2060,7 @@ var SHELL = {
           React.createElement('div', null, tr(t, 'brief.notReady') + (missing ? ': ' + tr(t, 'brief.missing') + ' ' + missing : '')),
           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
       } else {
-        body = decisionDocument({ t: t, p: p, cwd: cwd, locale: localeOf(props) });
+        body = decisionDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, locale: localeOf(props) });
       }
       return React.createElement('div', { className: 'bsim-view' }, body);
     }
@@ -2674,7 +2676,7 @@ function ProcessTab(props) {
       } else if (!d) {
         body = React.createElement(StateBox, { error: true }, tr(t, 'process.error') + (detail.error ? ': ' + detail.error : ''));
       } else {
-        body = processDocument({ t: t, p: p, d: d, cwd: cwd, locale: props.locale });
+        body = processDocument({ t: t, p: p, d: d, cwd: cwd, sessionId: props.sessionId, locale: props.locale });
       }
       return React.createElement(CockpitShell, {
         kind: 'process',
@@ -2820,7 +2822,7 @@ function ProcessTab(props) {
             React.createElement(Paragraph, null, trigger))
           : null,
         React.createElement('div', { className: 'bsim-footer' },
-          React.createElement(FinalLink, { cwd: props.cwd, label: tr(t, 'brief.final') })));
+          React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') })));
     }
 
 // Client module: surfaces/settings.js.
@@ -2974,10 +2976,18 @@ function ProcessTab(props) {
     function apply(ctx) {
       var t = ctx.locale.bind(NS);
       var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
-      var openSelected = function (workspaceId) { return openCase(ctx, workspaceId); };
+      // Forward the run path and the view mode: dropping them makes every
+      // Cases click a bare session with no `/bizsim/session/enter`, which the
+      // projection resolves as "multiple runs" (or the wrong run).
+      var openSelected = function (workspaceId, runPath, options) {
+        return openCase(ctx, workspaceId, runPath, options);
+      };
       var localeId = function () {
         try {
           var snapshot = ctx.locale && typeof ctx.locale.getLocale === 'function' ? ctx.locale.getLocale() : null;
+          // DSH's LocaleSnapshot is `{ active, locales, revision }`; `id` is
+          // only the older fake shape this client's tests used.
+          if (snapshot && snapshot.active) return snapshot.active;
           return snapshot && snapshot.id ? snapshot.id : 'zh';
         } catch (error) {
           return 'zh';

@@ -19,15 +19,8 @@ function emptyCase(pathValue) {
     ready: null,
     pending: null,
     sessionId: null,
+    error: null,
   };
-}
-
-function stateOf(runDir) {
-  try {
-    return readState(runDir);
-  } catch {
-    return null;
-  }
 }
 
 /** The derived readiness state, or null when the bundle cannot answer. */
@@ -43,15 +36,29 @@ function readinessOf(runDir) {
  * Read one posted workspace path as a case row. Only an absolute run directory
  * is read; every other input is denied as a row, never thrown. The row keeps
  * the projection's readiness state (`ready`, `ready_with_gaps`, `not_ready`,
- * `legacy`) under `ready`.
+ * `legacy`) under `ready`, and an unreadable ledger degrades this row (with
+ * `error`) instead of rejecting the whole cases request.
  */
 function readCase(pathValue) {
   if (typeof pathValue !== 'string') return emptyCase(null);
   if (!path.isAbsolute(pathValue)) return emptyCase(pathValue);
   const runDir = path.resolve(pathValue);
   if (!isRunDir(runDir)) return emptyCase(runDir);
-  const state = stateOf(runDir);
-  const pending = state ? pendingHitl(runDir, state) : null;
+  let state = null;
+  let error = null;
+  try {
+    state = readState(runDir);
+  } catch (failure) {
+    error = failure.message;
+  }
+  let pending = null;
+  if (state) {
+    try {
+      pending = pendingHitl(runDir, state);
+    } catch (failure) {
+      error = error ?? failure.message;
+    }
+  }
   return {
     path: runDir,
     isRun: true,
@@ -63,6 +70,7 @@ function readCase(pathValue) {
     session: state?.session_id ? 'linked' : 'unlinked',
     sessionId: state?.session_id ?? null,
     pending: pending ? pending.type : null,
+    error,
   };
 }
 

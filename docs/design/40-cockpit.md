@@ -35,9 +35,11 @@ nothing.
 
 `reliability` is derived, never authored: evidence counts come from
 `basis/basis.json`, seats and the verdict distribution from
-`panel/verdicts/*.json`, and the latest verdict from `pev/{a,c}/iter-*/VALIDATE.md`.
-A missing input degrades its own segment (`unknown` / `missing` / `na`), not the
-whole projection.
+`panel/verdicts/*.json`, and the latest verdict from `pev/a`, the legacy root
+`pev/c`, or the real candidate lane (`candidates/<id>/pev/c/iter-*/VALIDATE.md`,
+read for the confirmed comparison set or the active candidate). A missing input
+degrades its own segment (`unknown` / `missing` / `na`), not the whole
+projection.
 
 The process detail document (`buildProcessDetail`) adds `stage`
 (`done|active|rework|blocked|pending|skipped|na`), `summary { key, params }`, and

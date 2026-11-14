@@ -33,7 +33,7 @@
       "maxUncovered": 2
     },
     "packages/bizsim-pack/scripts/bsim/commands/doctor.mjs": {
-      "maxUncovered": 17
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/scripts/bsim/commands/export.mjs": {
       "maxUncovered": 3
@@ -45,7 +45,7 @@
       "maxUncovered": 4
     },
     "packages/bizsim-pack/scripts/bsim/commands/migrate.mjs": {
-      "maxUncovered": 6
+      "maxUncovered": 2
     },
     "packages/bizsim-pack/scripts/bsim/commands/pack.mjs": {
       "maxUncovered": 2
@@ -84,7 +84,7 @@
       "maxUncovered": 17
     },
     "packages/bizsim-pack/src/cockpit/new-case.mjs": {
-      "maxUncovered": 24
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/src/cockpit/process.mjs": {
       "maxUncovered": 7
@@ -165,7 +165,7 @@
       "maxUncovered": 4
     },
     "packages/bizsim-pack/src/lib/gates/basis.mjs": {
-      "maxUncovered": 10
+      "maxUncovered": 8
     },
     "packages/bizsim-pack/src/lib/gates/brief.mjs": {
       "maxUncovered": 7
@@ -219,7 +219,7 @@
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/navigation.mjs": {
-      "maxUncovered": 8
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/src/lib/pack-id.mjs": {
       "maxUncovered": 3
@@ -228,7 +228,7 @@
       "maxUncovered": 5
     },
     "packages/bizsim-pack/src/lib/paths.mjs": {
-      "maxUncovered": 4
+      "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/posture.mjs": {
       "maxUncovered": 2

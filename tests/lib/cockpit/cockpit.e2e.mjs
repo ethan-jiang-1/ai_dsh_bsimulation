@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { buildProjection, isRunDir } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { basisCounts } from '../../../packages/bizsim-pack/src/cockpit/basis-counts.mjs';
+import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { advanceViaCli, freshRun, initViaCli, workspaceOf, writeFinal } from '../../helpers/run.mjs';
@@ -113,6 +114,20 @@ test('the host routes return a projection, FINAL, and 404 for a non-run', () => 
   assert.equal(final.out.status, 200);
   assert.match(final.out.body, /# FINAL/);
   assert.match(final.out.headers['Content-Type'], /text\/markdown/);
+});
+
+test('an unreadable FINAL is a 400, not a rejected read route', () => {
+  const runDir = reviewedRun();
+  fs.mkdirSync(path.join(runDir, 'deliverables/FINAL.md'), { recursive: true });
+  const routes = new Map();
+  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  const out = { status: 0, body: '' };
+  routes.get('/bizsim/final')({ url: `/bizsim/final?run=${encodeURIComponent(runDir)}` }, {
+    writeHead: (status) => { out.status = status; },
+    end: (body) => { out.body = body ?? ''; },
+  });
+  assert.equal(out.status, 400);
+  assert.match(JSON.parse(out.body).error, /EISDIR|illegal operation|directory/i);
 });
 
 test('the projection names the next HITL by phase and degrades malformed sources', () => {
@@ -404,4 +419,41 @@ test('session/enter view mode points at a foreign-owned run without taking it', 
   assert.equal(JSON.parse(out.body).run, runDir);
   assert.equal(bound, runDir, 'a view request still points the session at the run');
   assert.equal(readState(runDir).session_id, 'session-owner-0001', 'view mode never takes ownership');
+});
+
+test('a candidate PEV-C lane appears in the projection and process detail', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  mutateState(runDir, (state) => {
+    state.phase = 'validated';
+    state.status = 'human_review_needed';
+  });
+  // The only lane the protocol, gates, and scaffold actually write for a
+  // candidate; the old readers looked only at root pev/{a,c}.
+  const lane = path.join(runDir, 'candidates/C1/pev/c/iter-1');
+  fs.mkdirSync(lane, { recursive: true });
+  fs.writeFileSync(path.join(lane, 'VALIDATE.md'), [
+    '# VALIDATE',
+    '',
+    'validation_verdict: pass',
+    '',
+    '| id | severity | location | description |',
+    '|---|---|---|---|',
+    '| F-001 | MINOR | PLAN.md L3 | cite the source |',
+    '',
+  ].join('\n'), 'utf8');
+  fs.writeFileSync(path.join(runDir, 'decisions/DECISIONS.md'), [
+    '| decision_id | type | node | option | candidate_id | owner | status | note |',
+    '|---|---|---|---|---|---|---|---|',
+    '| DEC-001 | review_route | reviewed | candidates | none | user | confirmed | |',
+    '| DEC-002 | candidate_selection | reviewed | select | C1 | user | confirmed | |',
+    '',
+  ].join('\n'), 'utf8');
+
+  const projection = buildProjection(runDir);
+  assert.equal(projection.reliability.validation.state, 'pass');
+  assert.equal(projection.reliability.validation.iteration, 'iter-1');
+  const detail = buildProcessDetail(runDir, readState(runDir));
+  assert.equal(detail.pev.iteration, 'iter-1');
+  assert.equal(detail.pev.verdict, 'pass');
+  assert.equal(detail.pev.findings.total, 1);
 });

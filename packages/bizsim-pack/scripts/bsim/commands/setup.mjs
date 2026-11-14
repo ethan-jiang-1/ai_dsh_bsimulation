@@ -131,8 +131,9 @@ export const setup = {
     if (requestedWorkspace !== null && requestedWorkspace !== undefined) {
       if (typeof requestedWorkspace !== 'string' || requestedWorkspace.trim() === '') throw new Error('missing --workspace <dir>');
       const candidate = path.resolve(requestedWorkspace);
-      if (flags.create === true && !fs.existsSync(candidate)) fs.mkdirSync(candidate, { recursive: true, mode: 0o700 });
-      wsTarget = assertWorkspace(candidate, { packRoot: pack.root, home });
+      // Boundary checks run before `--create` makes the directory: a refused
+      // setup must not leave a workspace inside the home or the pack.
+      wsTarget = assertWorkspace(candidate, { packRoot: pack.root, home, create: flags.create === true });
     }
     const port = numberFlag(flags, 'port', DEFAULT_PORT);
     const invocation = dshInvocation(flags);

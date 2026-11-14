@@ -118,6 +118,31 @@ test('a null or invalid locale keeps the recorded interface locale', () => {
   }
 });
 
+test('an over-long custom is stored in full, not truncated', () => {
+  const { root, workspace } = tempWorkspace();
+  try {
+    const requirement = 'Require a pilot in two regions. '.repeat(24).trim();
+    assert.ok(requirement.length > 500);
+    const written = writeRunSettings(workspace, { pace: 'custom', pace_text: requirement });
+    assert.equal(written.pace_text, requirement);
+    assert.equal(readRunSettings(workspace).pace_text, requirement, 'the file must keep the whole requirement');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a locale with surrounding whitespace records the trimmed value', () => {
+  const { root, workspace } = tempWorkspace();
+  try {
+    writeRunSettings(workspace, { locale: ' en ' });
+    assert.equal(readRunSettings(workspace).locale, 'en');
+    writeRunSettings(workspace, { locale: ' zh ' });
+    assert.equal(readRunSettings(workspace).locale, 'zh');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('a failed atomic write leaves no temporary file', () => {
   const { root, workspace } = tempWorkspace();
   try {

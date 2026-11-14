@@ -40,8 +40,11 @@ function markerOwnerAlive(markerPath) {
  */
 export function createCase({ question, slug, bpText, runType = 'decision_review', language = undefined, workspace = null } = {}, deps = {}) {
   const initRunFn = deps.initRun ?? initRun;
-  if (typeof question !== 'string' || question.trim() === '') {
-    throw new Error('missing decision question');
+  // The question's shape is validated before `ensureRunsDir` writes anything:
+  // a refused create leaves a fresh workspace unchanged (the CLI does the same
+  // pre-validation for `bsim init`).
+  if (typeof question !== 'string' || question.trim() === '' || /[\r\n]/.test(question)) {
+    throw new Error('question must be a non-empty single line');
   }
   if (typeof bpText !== 'string' || bpText.trim() === '') {
     throw new Error('missing BP text');
@@ -73,43 +76,54 @@ export function createCase({ question, slug, bpText, runType = 'decision_review'
   // all (pre-marker residue), allows reclaiming an empty, stateless directory.
   // A directory with files is a committed case and is never touched.
   const claimMarker = path.join(root, `.new-${finalSlug}.claim`);
-  try {
-    fs.writeFileSync(claimMarker, `${process.pid}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
-  } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-    if (markerOwnerAlive(claimMarker)) {
-      throw new Error(`case already exists: ${runDir}`);
-    }
-  }
-  // Renew a reclaimed marker so a further loser sees a live owner.
-  fs.writeFileSync(claimMarker, `${process.pid}\n`, { encoding: 'utf8', mode: 0o600 });
+  let ownsMarker = false;
   let claimed = false;
+  let staging = null;
   try {
-    fs.mkdirSync(runDir, { recursive: false });
-    claimed = true;
-  } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-    const residue = fs.readdirSync(runDir);
-    if (residue.length > 0) throw new Error(`case already exists: ${runDir}`);
-    claimed = true;
-  }
-
-  const staging = fs.mkdtempSync(path.join(root, `.new-`));
-  const bpPath = path.join(staging, 'BP.md');
-  fs.writeFileSync(bpPath, bpText, { encoding: 'utf8', mode: 0o600 });
-  let created = false;
-  try {
-    initRunFn({ runDir, bpPath, runType, language: delivery.language, languageSource: delivery.source, question });
-    created = true;
-  } finally {
-    fs.rmSync(staging, { recursive: true, force: true });
-    // Ownership-safe cleanup: this request removes only its own reservation.
-    // A non-empty directory is a committed case from another request (or real
-    // data) and is never deleted here.
-    if (!created && claimed && fs.existsSync(runDir) && fs.readdirSync(runDir).length === 0) {
-      fs.rmdirSync(runDir);
+    try {
+      fs.writeFileSync(claimMarker, `${process.pid}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+      ownsMarker = true;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      if (markerOwnerAlive(claimMarker)) {
+        throw new Error(`case already exists: ${runDir}`);
+      }
+      // Reclaim a dead creator's marker so a further loser sees a live owner.
+      fs.writeFileSync(claimMarker, `${process.pid}\n`, { encoding: 'utf8', mode: 0o600 });
+      ownsMarker = true;
     }
-    fs.rmSync(claimMarker, { force: true });
+    try {
+      fs.mkdirSync(runDir, { recursive: false });
+      claimed = true;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      const residue = fs.readdirSync(runDir);
+      if (residue.length > 0) throw new Error(`case already exists: ${runDir}`);
+      claimed = true;
+    }
+
+    staging = fs.mkdtempSync(path.join(root, `.new-`));
+    const bpPath = path.join(staging, 'BP.md');
+    fs.writeFileSync(bpPath, bpText, { encoding: 'utf8', mode: 0o600 });
+    let created = false;
+    try {
+      initRunFn({ runDir, bpPath, runType, language: delivery.language, languageSource: delivery.source, question });
+      created = true;
+    } finally {
+      fs.rmSync(staging, { recursive: true, force: true });
+      staging = null;
+      // Ownership-safe cleanup: this request removes only its own empty
+      // reservation. A non-empty directory is a committed case (or real data)
+      // and is never deleted here.
+      if (!created && claimed && fs.existsSync(runDir) && fs.readdirSync(runDir).length === 0) {
+        fs.rmdirSync(runDir);
+      }
+    }
+  } finally {
+    if (staging) fs.rmSync(staging, { recursive: true, force: true });
+    // Remove only this request's reservation. A live creator's marker throws
+    // before `ownsMarker` is set, so a concurrent loser cannot steal it.
+    if (ownsMarker) fs.rmSync(claimMarker, { force: true });
   }
   const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
   return { casePath: runDir, runId: state.run_id, slug: finalSlug };

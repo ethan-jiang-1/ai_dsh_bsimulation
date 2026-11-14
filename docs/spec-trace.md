@@ -34,7 +34,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | cockpit | The decision brief carries the countercase, gaps, and the next step | `tests/contracts/cockpit-documents.spec.mjs` :: the executive brief carries the countercase, gaps, reliability, and the next step |
 | cockpit | The cases home groups cases by what the manager must do | `tests/contracts/cockpit-documents.spec.mjs` :: the cases home groups by what the manager must do |
 | cockpit | A session without a case reads as empty, not as an error | `tests/lib/cockpit/cockpit-cases.e2e.mjs` :: a session opened on the run set is named, not read as empty |
-| cockpit | The client binds the run created by its session | `tests/lib/cockpit/cockpit.e2e.mjs` :: session/enter answers a foreign owner with 400 and binds nothing |
+| cockpit | The client binds the run created by its session | `tests/contracts/cockpit-client.spec.mjs` :: clicking a case passes its run path and view mode to openCase |
 | cockpit | The composer settings entry names the current pace | `tests/contracts/cockpit-client.spec.mjs` :: the composer entry names the current pace in both locales |
 | cockpit | Run settings resolve to one posture vocabulary | `tests/lib/cockpit/run-settings.spec.mjs` :: every settings option resolves to one posture value or a declared derivation |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
@@ -100,7 +100,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-gates | The trace gate reports child session evidence | `tests/lib/evidence/trace.spec.mjs` :: trace gate rejects a role-clone child in a full run |
 | run-gates | The trace gate requires the run goal at close | `tests/lib/evidence/trace.spec.mjs` :: trace gate requires a completed run goal at close |
 | run-gates | Publishing requires a present record | `tests/lib/gates/publish.spec.mjs` :: publishing requires a present record for FINAL |
-| run-gates | The current validated phase requires the candidate plan gate | `tests/lib/gates/candidate-plan.e2e.mjs` :: validated requires a passing plan and a PEV source set |
+| run-gates | The current validated phase requires the candidate plan gate | `tests/lib/gates/comparison-round.e2e.mjs` :: a confirmed multi-member set advances to validated and records H2 |
 | run-gates | The pack gate fails a mismatched agent pack | `tests/lib/gates/agent-pack.e2e.mjs` :: a pack mismatch fails the gate and refuses a state write |
 | run-gates | A current-schema case requires the decision brief | `tests/lib/gates/brief.e2e.mjs` :: structure requires the brief at simulated for v9 |
 | deployment | Setup resolves the default workspace | `tests/cli/setup.e2e.mjs` :: setup --create makes a missing workspace and refuses without it |

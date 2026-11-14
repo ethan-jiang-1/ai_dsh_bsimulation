@@ -50,7 +50,7 @@ export function ProcessTab(props) {
       } else if (!d) {
         body = React.createElement(StateBox, { error: true }, tr(t, 'process.error') + (detail.error ? ': ' + detail.error : ''));
       } else {
-        body = processDocument({ t: t, p: p, d: d, cwd: cwd, locale: props.locale });
+        body = processDocument({ t: t, p: p, d: d, cwd: cwd, sessionId: props.sessionId, locale: props.locale });
       }
       return React.createElement(CockpitShell, {
         kind: 'process',
@@ -196,5 +196,5 @@ export function ProcessTab(props) {
             React.createElement(Paragraph, null, trigger))
           : null,
         React.createElement('div', { className: 'bsim-footer' },
-          React.createElement(FinalLink, { cwd: props.cwd, label: tr(t, 'brief.final') })));
+          React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') })));
     }

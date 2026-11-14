@@ -74,7 +74,9 @@ function valueOf(input, key, allowed, fallback) {
 }
 
 function textOf(input, key) {
-  return typeof input?.[key] === 'string' ? input[key].trim().slice(0, 500) : '';
+  // The requirement is the user's text and the posture note must carry it
+  // whole; the route's body ceiling bounds the input, so no silent cut here.
+  return typeof input?.[key] === 'string' ? input[key].trim() : '';
 }
 
 function localeOf(input) {
@@ -186,7 +188,10 @@ export function writeRunSettings(workspace, input) {
   fs.mkdirSync(dir, { recursive: true });
   const recorded = readRunSettings(workspace).locale;
   const requested = input !== null && typeof input === 'object' && 'locale' in input ? input.locale : undefined;
-  const locale = requested === 'zh' || requested === 'en' ? requested : recorded;
+  const cleaned = typeof requested === 'string' ? requested.trim() : '';
+  // Surrounding whitespace is the same value, not an unknown one that silently
+  // keeps the old locale; an unknown value still preserves the recorded one.
+  const locale = cleaned === 'zh' || cleaned === 'en' ? cleaned : recorded;
   const next = normalizeRunSettings({ ...input, locale, updatedAt: new Date().toISOString() });
   const file = runSettingsPath(workspace);
   const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;

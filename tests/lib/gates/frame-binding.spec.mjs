@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { checkFrame } from '../../../packages/bizsim-pack/src/lib/gates/frame.mjs';
+import { postureSummary } from '../../../packages/bizsim-pack/src/lib/posture.mjs';
 import { confirmFrame, defaultBasisRow, freshRun, writeBasis, writeFrame } from '../../helpers/run.mjs';
 
 function constraint(ref = 'FC-1', id = 'B-002') {
@@ -160,6 +161,26 @@ test('a duplicate posture table fails the frame gate', () => {
   const result = runGate(runDir, 'frame');
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /Run posture appears more than once/);
+});
+
+test('a second posture table under one heading fails the frame gate', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  confirmFrame(runDir);
+  const file = path.join(runDir, 'frame/GOAL.md');
+  // No second heading: a prose line ends the first table, then a second table
+  // follows in the same `## Run posture` section.
+  fs.appendFileSync(
+    file,
+    '\nA hand-merged duplicate follows.\n\n| field | value | source | note |\n|---|---|---|---|\n'
+      + '| family | platform | declared | second table |\n'
+      + '| evidence | magic | declared | second table |\n'
+      + '| output | slide_deck | declared | second table |\n',
+    'utf8',
+  );
+  const result = runGate(runDir, 'frame');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /Run posture appears more than once/);
+  assert.equal(postureSummary(runDir), 'none');
 });
 
 test('a v10 frame without posture keeps the old rule', () => {

@@ -246,3 +246,14 @@ test('listRuns skips hidden and stateless dirs and reports an invalid state', ()
   assert.deepEqual(rows.map((row) => row.dir), ['case-bad', 'case-good']);
   assert.match(rows.find((row) => row.dir === 'case-bad').error, /JSON|state/);
 });
+
+test('list and index name a runs file instead of throwing ENOTDIR', () => {
+  const ws = workspace();
+  fs.writeFileSync(runsDir(ws), 'not a directory\n', 'utf8');
+  for (const command of ['list', 'index']) {
+    const result = bsim([command, '--workspace', ws], { BSIM_WORKSPACE: '', BSIM_CASES: '' });
+    assert.equal(result.status, 2, `${command}: ${result.stderr}`);
+    assert.match(result.stderr, /runs is a file|is a file, not a run set/);
+    assert.doesNotMatch(result.stderr, /ENOTDIR/);
+  }
+});

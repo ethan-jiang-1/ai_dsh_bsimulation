@@ -44,9 +44,32 @@ function accept(runDir, source) {
  * survives a case move, unlike the absolute path `present` stored. `call_id` is
  * compared only when both sides carry one: older logs may omit it.
  */
-function reconciles(receipt, event) {
+/** True when a presented event's file list names this run's FINAL.md. */
+function presentedFinal(event, finalPath) {
+  const files = Array.isArray(event?.data?.files) ? event.data.files : [];
+  const target = path.resolve(finalPath);
+  // A moved case keeps the original absolute path in its log; the portable
+  // identity is the bundle-relative FINAL path.
+  const rel = path.relative(path.dirname(path.dirname(target)), target).replaceAll('\\', '/');
+  return files.some((file) => {
+    const value = typeof file === 'string' ? file : file?.path;
+    if (typeof value !== 'string' || value.trim() === '') return false;
+    const normalized = value.replaceAll('\\', '/');
+    if (normalized === rel || normalized.endsWith(`/${rel}`)) return true;
+    const candidate = path.resolve(value);
+    if (candidate === target) return true;
+    try {
+      return fs.realpathSync(candidate) === fs.realpathSync(target);
+    } catch {
+      return false;
+    }
+  });
+}
+
+function reconciles(receipt, event, finalPath) {
   if (!Number.isInteger(receipt?.seq) || !event) return false;
   if (String(event?.type) !== 'deliverables/presented') return false;
+  if (!presentedFinal(event, finalPath)) return false;
   const callId = event?.data?.callId ?? event?.data?.callID ?? null;
   return !(receipt.call_id && callId && receipt.call_id !== callId);
 }
@@ -89,7 +112,7 @@ export function publishRun(runDir) {
     if (receipt) {
       const found = scan(lookup.log, (event) => Number.isInteger(event?.seq) && event.seq === receipt.seq);
       if (found.error) return accept(runDir, 'receipt-only; session log unreadable');
-      if (!reconciles(receipt, found.event)) {
+      if (!reconciles(receipt, found.event, final)) {
         fail(
           runDir,
           `cannot publish: receipt at ${receiptFile} does not reconcile with the session log ${lookup.log}; `

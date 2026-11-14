@@ -17,10 +17,18 @@ import { EN } from './dictionaries-en.mjs';
     export function apply(ctx) {
       var t = ctx.locale.bind(NS);
       var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
-      var openSelected = function (workspaceId) { return openCase(ctx, workspaceId); };
+      // Forward the run path and the view mode: dropping them makes every
+      // Cases click a bare session with no `/bizsim/session/enter`, which the
+      // projection resolves as "multiple runs" (or the wrong run).
+      var openSelected = function (workspaceId, runPath, options) {
+        return openCase(ctx, workspaceId, runPath, options);
+      };
       var localeId = function () {
         try {
           var snapshot = ctx.locale && typeof ctx.locale.getLocale === 'function' ? ctx.locale.getLocale() : null;
+          // DSH's LocaleSnapshot is `{ active, locales, revision }`; `id` is
+          // only the older fake shape this client's tests used.
+          if (snapshot && snapshot.active) return snapshot.active;
           return snapshot && snapshot.id ? snapshot.id : 'zh';
         } catch (error) {
           return 'zh';

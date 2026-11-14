@@ -53,6 +53,7 @@ test('the resolver reads the recorded route and disposition from the case', () =
   assert.equal(phaseSkill(reviewed, facts), 'candidate');
   assert.match(nextAction(reviewed, facts), /candidate|PEV-C/i);
   mutateState(runDir, (state) => {
+    state.phase = 'validated';
     state.active_candidate = 'C1';
   });
   fs.mkdirSync(path.join(runDir, 'candidates/C1'), { recursive: true });

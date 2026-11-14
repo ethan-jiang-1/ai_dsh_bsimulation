@@ -8,7 +8,10 @@ import { childSessionsForRun } from '../trace.mjs';
 /** Require the run-level goal once the run reached a terminal phase. */
 function checkRunGoal(state, summary, errors) {
   const closed = state.phase === 'closed';
-  const blocked = state.phase === 'blocked' || state.phase === 'superseded';
+  // blocked/superseded are statuses, not phases: a blocked run keeps its
+  // simulated/reviewed phase, so the goal check used to be skipped entirely.
+  const blocked = state.status === 'blocked' || state.status === 'superseded'
+    || state.phase === 'blocked' || state.phase === 'superseded';
   if (!closed && !blocked) return;
   if (!summary.goal) {
     errors.push('no run goal recorded in the Lead log');

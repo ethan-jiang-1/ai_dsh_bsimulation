@@ -83,13 +83,15 @@ function protectedCaseRoots() {
 export function assertCaseRoot(dir) {
   const target = path.resolve(dir);
   const home = dshHome();
-  if (home && canonicalPath(target) === canonicalPath(home)) {
-    throw new Error(`case root ${target} is the DSH home itself; choose a directory outside it`);
-  }
+  // Name the narrow root first (profiles/sessions/bizsim/...); the home
+  // containment is the fallback, not a replacement for the specific label.
   for (const root of protectedCaseRoots()) {
     if (insidePath(root.path, target)) {
       throw new Error(`case root ${target} is inside the ${root.label} (${root.path}); choose a directory outside it`);
     }
+  }
+  if (home && insidePath(home, target)) {
+    throw new Error(`case root ${target} is inside the DSH home (${home}); choose a directory outside it`);
   }
   return target;
 }

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { at } from '../helpers/paths.mjs';
 import { hookedReact, loadClientBundle, textOf } from '../helpers/client-bundle.mjs';
+import { hooksRuntime, settle, settleAll } from '../helpers/client-hooks.mjs';
 
 const PACKAGE = at('packages/bizsim-pack/package.json');
 const BUNDLE = at('packages/bizsim-pack/src/client/client.js');
@@ -640,4 +641,200 @@ test('the composer entry names the current pace in both locales', () => {
   assert.match(zh.source, /'settings\.entryWith'/);
   const registration = zh.registration('conversation.input.left');
   assert.equal(typeof registration.label, 'function');
+});
+
+test('clicking a case passes its run path and view mode to openCase', async () => {
+  const runtime = hooksRuntime();
+  const { exported } = loadClientBundle({ react: runtime.React });
+  const registrations = [];
+  const created = [];
+  const opened = [];
+  const entered = [];
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    const target = String(url);
+    if (target === '/bizsim/cases') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          cases: [{
+            path: '/ws',
+            isWorkspace: true,
+            runs: [
+              { path: '/ws/runs/case-a', isRun: true, slug: 'case-a', question: 'Q1', phase: 'reviewed', updatedAt: '2026-11-13T00:00:00.000Z', ready: 'ready', session: 'linked', sessionId: 'session-a', pending: null, error: null },
+              { path: '/ws/runs/case-b', isRun: true, slug: 'case-b', question: 'Q2', phase: 'reviewed', updatedAt: '2026-11-13T00:00:00.000Z', ready: 'ready', session: 'unlinked', sessionId: null, pending: null, error: null },
+            ],
+          }],
+        }),
+      };
+    }
+    if (target === '/bizsim/session/enter') {
+      entered.push(JSON.parse(options.body));
+      return { ok: true, status: 200, json: async () => ({}) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  try {
+    const ctx = {
+      effect: (fn) => fn(),
+      locale: {
+        bind: () => (key) => key,
+        register: () => () => {},
+        getLocale: () => ({ active: 'en', locales: [], revision: 1 }),
+        subscribe: () => () => {},
+      },
+      sessions: {
+        create: (options) => { created.push(options); return Promise.resolve('session-new'); },
+        list: { getSnapshot: () => ({ byId: {} }) },
+      },
+      workspaces: {
+        list: {
+          getSnapshot: () => ({ items: [{ id: 'w1', workspaceId: 'w1', path: '/ws', title: 'ws' }], phase: 'ready', state: 'idle', error: null }),
+          subscribe: () => () => {},
+        },
+      },
+      get: (name) => name === 'uiWorkspace' ? { openSession: (id) => opened.push(id) } : undefined,
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: { openTab: () => {} },
+      slots: {
+        inject: (_name, callback) => callback(),
+        register: (options, component) => { registrations.push({ ...options, component }); return () => {}; },
+      },
+    };
+    exported.apply(ctx);
+    const cases = registrations.find((entry) => entry.key === 'dsh-bizsim-cases');
+    assert.ok(cases, 'the Cases tab is registered');
+    // The slot component is the registration wrapper (no hooks); render the
+    // Cases surface it returns so the hook runtime owns the state/effects.
+    const surface = cases.component({ sessionId: 'session-x', t: (key) => key, locale: () => 'en' });
+    const tree = await settle(runtime, surface.type, surface.props);
+    const cards = [];
+    const walk = (node) => {
+      if (!node || typeof node !== 'object') return;
+      if (Array.isArray(node)) { node.forEach(walk); return; }
+      if (node.props && node.props.row && typeof node.props.open === 'function') cards.push(node);
+      const children = node.props && node.props.children;
+      const kids = [...(node.kids ?? []), ...(Array.isArray(children) ? children : children ? [children] : [])];
+      for (const kid of kids) walk(kid);
+    };
+    walk(tree);
+    assert.equal(cards.length, 2, 'the Cases page rendered both runs');
+    cards[0].props.open();
+    await new Promise((resolve) => setImmediate(resolve));
+    cards[1].props.open();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(entered.map((body) => body.run), ['/ws/runs/case-a', '/ws/runs/case-b']);
+    assert.deepEqual(entered.map((body) => body.mode), ['view', 'bind']);
+    assert.deepEqual(created, [
+      { workspaceId: 'w1', agentPreset: 'lead' },
+      { workspaceId: 'w1', agentPreset: 'lead' },
+    ]);
+    assert.deepEqual(opened, ['session-new', 'session-new']);
+  } finally {
+    globalThis.fetch = previousFetch;
+    runtime.dispose();
+  }
+});
+
+test('the loaded Brief, Decision, and Process link FINAL through the session', async () => {
+  const runtime = hooksRuntime();
+  const { exported } = loadClientBundle({ react: runtime.React });
+  const projection = {
+    run: { id: 'case-a', path: '/ws/runs/case-a', type: 'decision_review', iteration: 1, schema: 11, as_of: '2026-11-13T00:00:00.000Z' },
+    brief: {
+      call: { recommendation: 'go', confidence: 'high', confidence_reason: 'the pilot clears the bar', owner: 'CEO', clock: 'Q1', trigger: null },
+      crux: [{ claim: 'pricing holds', why: 'two paid pilots', refs: ['B-001'] }],
+      change: [],
+      against: { dissent: [], red_team: [] },
+      gaps: [],
+      ask: { question: 'Which route?', options: [], recommended: null, recorded: null },
+      instrument: { not_done: '', validation: { conditions: [] } },
+    },
+    process: { level: 'decision', steps: [], refusals: [], gates: [], conditions: [] },
+    ask: { question: 'Which route?', options: [], recommended: null, hitl: null, recorded: null },
+    provenance: { source_digest: null, sources: [], reviewed_by: null, as_of: null },
+    audit: { dids: 0, sources: 0, decisions: 0, checks: 0 },
+    reliability: { evidence: { state: 'unknown' }, panel: { state: 'missing' }, validation: { state: 'missing' } },
+    readiness: { state: 'ready', missing: [] },
+    missing: [],
+    errors: [],
+    legacy: false,
+    final: { path: 'deliverables/FINAL.md', exists: true },
+    session: 'linked',
+  };
+  const processDoc = {
+    scope: { kind: 'simulated', owners: ['operator'], counts: { operator: 1 }, status: 'human_review_needed' },
+    phases: [],
+    gates: [],
+    verdicts: [],
+    pev: null,
+    hitl: [],
+    checks: { total: 0, shown: 0, rows: [] },
+    truncated: false,
+    errors: [],
+    stage: 'done',
+    summary: { key: 'reviewedNone', params: {} },
+    exception: null,
+  };
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const target = String(url);
+    const body = target.includes('detail=process') ? processDoc : projection;
+    return { ok: true, status: 200, json: async () => body };
+  };
+  const hrefs = (node, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) {
+      node.forEach((child) => hrefs(child, out));
+      return out;
+    }
+    if (node.type === 'a' && node.props && node.props.href) out.push(node.props.href);
+    if (typeof node.type === 'function' && node.type.name === 'FinalLink') {
+      const rendered = node.type(node.props);
+      if (rendered && rendered.props && rendered.props.href) out.push(rendered.props.href);
+    }
+    const children = node.props && node.props.children;
+    const kids = [...(node.kids ?? []), ...(Array.isArray(children) ? children : children ? [children] : [])];
+    for (const kid of kids) hrefs(kid, out);
+    return out;
+  };
+  try {
+    const registrations = [];
+    const ctx = {
+      effect: (fn) => fn(),
+      locale: { bind: () => (key) => key, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+      sessions: { create: () => Promise.resolve('session-audit'), list: { getSnapshot: () => ({ byId: { 'session-audit': { cwd: '/ws' } } }) } },
+      workspaces: { list: { getSnapshot: () => ({ items: [], phase: 'ready' }), subscribe: () => () => {} } },
+      get: () => undefined,
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: { openTab: () => {} },
+      slots: {
+        inject: (_name, callback) => callback(),
+        register: (options, component) => { registrations.push({ ...options, component }); return () => {}; },
+      },
+    };
+    exported.apply(ctx);
+    const props = { sessionId: 'session-audit', cwd: '/ws', t: (key) => key, locale: () => 'en', useSessions: () => '/ws' };
+    const brief = registrations.find((entry) => entry.key === 'dsh-bizsim-pack');
+    const process = registrations.find((entry) => entry.key === 'dsh-bizsim-process');
+    const decision = registrations.find((entry) => entry.name === 'conversation.view');
+    assert.ok(brief && process && decision, 'the three loaded surfaces are registered');
+    const briefSurface = brief.component(props);
+    const processSurface = process.component(props);
+    const trees = await settleAll(runtime, [
+      { Component: briefSurface.type, props: briefSurface.props },
+      { Component: decision.component, props },
+      { Component: processSurface.type, props: processSurface.props },
+    ]);
+    const found = trees.map((tree) => hrefs(tree));
+    assert.deepEqual(found, [
+      ['/bizsim/final?session=session-audit'],
+      ['/bizsim/final?session=session-audit'],
+      ['/bizsim/final?session=session-audit'],
+    ]);
+  } finally {
+    globalThis.fetch = previousFetch;
+    runtime.dispose();
+  }
 });

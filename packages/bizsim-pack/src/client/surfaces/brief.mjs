@@ -95,7 +95,7 @@ import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../styl
           React.createElement('div', null, tr(t, 'brief.notReady') + (missing ? ': ' + tr(t, 'brief.missing') + ' ' + missing : '')),
           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
       } else {
-        body = briefDocument({ t: t, p: p, cwd: cwd });
+        body = briefDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId });
       }
       var caseId = p && p.run ? p.run.id : null;
       return React.createElement(CockpitShell, {
@@ -226,7 +226,7 @@ import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../styl
           React.createElement('div', null, tr(t, 'brief.notReady') + (missing ? ': ' + tr(t, 'brief.missing') + ' ' + missing : '')),
           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
       } else {
-        body = decisionDocument({ t: t, p: p, cwd: cwd, locale: localeOf(props) });
+        body = decisionDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, locale: localeOf(props) });
       }
       return React.createElement('div', { className: 'bsim-view' }, body);
     }

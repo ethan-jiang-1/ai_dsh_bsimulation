@@ -70,8 +70,17 @@ function workspaceAt(value, source) {
  */
 export function listRuns(runsRoot) {
   if (!fs.existsSync(runsRoot)) return [];
+  let entries = [];
+  try {
+    entries = fs.readdirSync(runsRoot, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === 'ENOTDIR') {
+      throw new Error(`${runsRoot} is a file, not a run set directory; move it or choose another workspace`);
+    }
+    throw error;
+  }
   const rows = [];
-  for (const entry of fs.readdirSync(runsRoot, { withFileTypes: true })) {
+  for (const entry of entries) {
     if (!entry.isDirectory() || entry.name.startsWith('.') || entry.name.startsWith('_')) continue;
     const runDir = path.join(runsRoot, entry.name);
     if (!fs.existsSync(path.join(runDir, 'state.json'))) continue;

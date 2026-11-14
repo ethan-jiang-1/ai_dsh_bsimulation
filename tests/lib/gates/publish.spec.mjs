@@ -283,3 +283,15 @@ test('a moved case still reconciles through the log by seq', () => {
   assert.equal(state.status, 'accepted_working_view');
   assert.match(checkLog(moved), /\(session log\)/);
 });
+
+test('a receipt must reconcile with a presented FINAL, not any presented file', () => {
+  const runDir = freshClosedRun();
+  appendPresentReceipt(runDir, receiptFor(runDir, { seq: 7 }));
+  const home = writeSession(runDir, [presentedAt(7, path.join(runDir, 'deliverables/DRAFT.md'))]);
+  assert.throws(
+    () => withHome(home, () => publishRun(runDir)),
+    /does not reconcile/,
+  );
+  assert.equal(readState(runDir).status, 'closed_unpublished');
+  assert.match(checkLog(runDir), /\| publish \| FAIL \|/);
+});

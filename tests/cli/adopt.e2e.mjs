@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { packRoot } from '../../packages/bizsim-pack/src/lib/paths.mjs';
 import { BP, tempDir } from '../helpers/paths.mjs';
 import { bsim as runBsim } from '../helpers/run.mjs';
 
@@ -58,6 +60,28 @@ test('adopt refuses an occupied target and a non-run source', () => {
   assert.notEqual(bsim(['adopt', empty, '--workspace', ws]).status, 0);
 });
 
+test('a failed adopt leaves a fresh workspace without runs', () => {
+  const base = tmp();
+  const run = makeRun(base);
+  // A file the copy filter removes makes verification fail after the run set
+  // is already created; the failed command must not leave `runs/.gitignore`.
+  fs.writeFileSync(path.join(run, '.bsim.lock'), 'held\n', 'utf8');
+  const ws = path.join(base, 'project');
+  fs.mkdirSync(ws);
+  const failed = bsim(['adopt', run, '--workspace', ws]);
+  assert.equal(failed.status, 2);
+  assert.match(failed.stderr, /copy verification failed/);
+  assert.equal(fs.existsSync(path.join(ws, 'runs')), false);
+  assert.ok(fs.existsSync(run), 'a failed copy keeps the source');
+
+  const movedWs = path.join(base, 'project-move');
+  fs.mkdirSync(movedWs);
+  const moved = bsim(['adopt', run, '--workspace', movedWs, '--move']);
+  assert.equal(moved.status, 2);
+  assert.ok(fs.existsSync(run), 'a failed --move keeps the source');
+  assert.equal(fs.existsSync(path.join(movedWs, 'runs')), false);
+});
+
 test('adopt --move removes the source after verifying the copy', () => {
   const base = tmp();
   const run = makeRun(base);
@@ -67,6 +91,25 @@ test('adopt --move removes the source after verifying the copy', () => {
   assert.equal(result.status, 0, result.stderr);
   assert.equal(fs.existsSync(run), false);
   assert.ok(fs.existsSync(path.join(ws, 'runs', 'case-old', 'state.json')));
+});
+
+test('adopt refuses a workspace inside the pack', () => {
+  const base = tmp();
+  const copy = path.join(base, 'pack');
+  fs.cpSync(packRoot(), copy, { recursive: true });
+  const run = makeRun(base);
+  const cli = path.join(copy, 'scripts', 'bsim', 'cli.mjs');
+  const env = { ...process.env, DSH_HOME: '', BSIM_HOME: '' };
+  const refused = spawnSync(process.execPath, [cli, 'adopt', run, '--workspace', copy], { encoding: 'utf8', env });
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stderr, /inside the pack/);
+  assert.equal(fs.existsSync(path.join(copy, 'runs')), false, 'a refused adopt must not create a run set in the pack');
+  assert.ok(fs.existsSync(run), 'a copy adopt keeps the source');
+
+  const moved = spawnSync(process.execPath, [cli, 'adopt', run, '--workspace', copy, '--move'], { encoding: 'utf8', env });
+  assert.notEqual(moved.status, 0);
+  assert.ok(fs.existsSync(run), 'a refused --move must not delete the source');
+  assert.equal(fs.existsSync(path.join(copy, 'runs')), false);
 });
 
 test('adopt refuses a workspace inside the DSH home', () => {
@@ -114,4 +157,19 @@ test('adopt refuses a source that is already the target', () => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /target already exists/);
   assert.ok(fs.existsSync(path.join(run, 'state.json')), 'the source stays intact');
+});
+
+test('adopt refuses a symlink in the source case', () => {
+  const base = tmp();
+  const run = makeRun(base);
+  const secret = path.join(base, 'secret.txt');
+  fs.writeFileSync(secret, 'secret\n', 'utf8');
+  fs.symlinkSync(secret, path.join(run, 'logs', 'leak.txt'));
+  const ws = path.join(base, 'project');
+  fs.mkdirSync(ws);
+  const result = bsim(['adopt', run, '--workspace', ws]);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /symlink/);
+  assert.equal(fs.existsSync(path.join(ws, 'runs')), false, 'a refused symlink copy left a run set');
+  assert.ok(fs.existsSync(run), 'the source stays intact');
 });

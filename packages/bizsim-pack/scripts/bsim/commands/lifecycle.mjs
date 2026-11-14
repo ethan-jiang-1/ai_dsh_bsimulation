@@ -121,6 +121,12 @@ export const advance = {
       throw new Error(message);
     }
     if (state.status === 'superseded') throw new Error('run is superseded; it cannot advance');
+    // `accepted_working_view` is publish's status, not a phase transition. A
+    // same-phase re-advance is an idempotent repair for every other label, but
+    // here it would silently demote a published run to `closed_unpublished`.
+    if (target === state.phase && target === 'closed' && state.status === 'accepted_working_view') {
+      throw new Error('run is already published (accepted_working_view); bsim publish owns this status and advance cannot rewrite it');
+    }
     // Re-advancing to the current phase is allowed as an idempotent repair:
     // it re-runs the target gates and normalizes the derived status label
     // (e.g. a legacy `closed` run left at `draft_by_agent`).

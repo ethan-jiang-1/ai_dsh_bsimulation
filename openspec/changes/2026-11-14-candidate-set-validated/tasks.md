@@ -22,10 +22,10 @@
 - 影响面: `src/lib/gates/plan.mjs`, `src/lib/ledger.mjs`, `tests/lib/gates/comparison-round.e2e.mjs`, `docs/spec-trace.md`
 - 验收面: L0
 - 证据等级: deterministic test
-- 实际跑了什么: `node --test tests/lib/gates/comparison-round.e2e.mjs`; `node --test` on comparison-set/h2-no-candidate/candidate-plan/pev-contract; `pnpm test:spec`; `pnpm test`; `pnpm verify:fast`
+- 实际跑了什么: `node --test tests/lib/gates/comparison-round.e2e.mjs`; comparison-set/h2-no-candidate/candidate-plan/pev-contract; `pnpm test:spec`; `pnpm test`; `pnpm test:coverage`; `pnpm verify:fast`
 - 证据坐标: `tests/lib/gates/comparison-round.e2e.mjs` :: `a confirmed multi-member set advances to validated and records H2`; red before the fix at `advance --to validated` exit 2 (`plan gate needs an active candidate`)
 - 先红检查: the new test failed at the validated advance before the plan-gate fix (exit 2, `plan gate needs an active candidate`), then at H2 (`requires an active candidate unless H1 finalize`), then passed
-- 未执行的检查: `pnpm verify` (full, including pack-install) was not run; `pnpm verify:fast` and `pnpm test` were
+- 未执行的检查: `pnpm verify` (full, including pack-install) was not run; `pnpm verify:fast`, `pnpm test`, and `pnpm test:coverage` were
 
 ## Deviation Register
 

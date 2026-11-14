@@ -47,7 +47,7 @@ function writtenVerdict(overrides = {}) {
 function writePanel(runDir, verdicts) {
   fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true });
   fs.writeFileSync(path.join(runDir, 'panel/RUBRIC.md'), '# Panel rubric\n', 'utf8');
-  fs.writeFileSync(path.join(runDir, 'panel/PANEL.md'), '# PANEL\n', 'utf8');
+  fs.writeFileSync(path.join(runDir, 'panel/PANEL.md'), '# PANEL\n\nConsensus: conditional.\nDissent: ops.\nConditions: pilot below 10% churn.\nUnanswered: who owns renewal?\n', 'utf8');
   ['cfo', 'cmo', 'ops'].forEach((lens, index) => {
     fs.writeFileSync(path.join(runDir, `panel/verdicts/${lens}.json`), JSON.stringify(verdicts[index]), 'utf8');
   });
@@ -127,6 +127,61 @@ test('panel gate fails when the rubric is removed', () => {
   const result = runGate(runDir, 'panel');
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /panel\/RUBRIC\.md/);
+});
+
+test('an empty PANEL.md fails the panel gate', () => {
+  const runDir = freshRun();
+  writeFilledBrief(runDir);
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()]);
+  fs.writeFileSync(path.join(runDir, 'panel/PANEL.md'), '# PANEL\n', 'utf8');
+  const result = runGate(runDir, 'panel');
+  assert.equal(result.ok, false, 'a PANEL.md with only a heading must not pass');
+  assert.match(result.errors.join('; '), /consensus|dissent|conditions|unanswered/);
+});
+
+test('a heading-style PANEL.md passes, but a placeholder report fails', () => {
+  const runDir = freshRun();
+  writeFilledBrief(runDir);
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()]);
+  const panel = path.join(runDir, 'panel/PANEL.md');
+  fs.writeFileSync(panel, [
+    '# PANEL',
+    '',
+    '## Consensus',
+    'conditional: proceed with conditions.',
+    '',
+    '## Dissent',
+    'ops expects churn above plan.',
+    '',
+    '## Conditions',
+    'pilot below 10% churn.',
+    '',
+    '## Unanswered',
+    'who owns renewal?',
+    '',
+  ].join('\n'), 'utf8');
+  const headingStyle = runGate(runDir, 'panel');
+  assert.equal(headingStyle.ok, true, headingStyle.errors.join('; '));
+
+  fs.writeFileSync(panel, [
+    '# PANEL',
+    '',
+    '## Consensus',
+    'TBD',
+    '',
+    '## Dissent',
+    'ops.',
+    '',
+    '## Conditions',
+    'pilot.',
+    '',
+    '## Unanswered',
+    'who?',
+    '',
+  ].join('\n'), 'utf8');
+  const placeholder = runGate(runDir, 'panel');
+  assert.equal(placeholder.ok, false);
+  assert.match(placeholder.errors.join('; '), /consensus/);
 });
 
 test('panel gate rejects an unfilled brief', () => {

@@ -250,7 +250,12 @@ export const doctor = {
       add('workspace', false, 'no workspace; pass --workspace <dir> or rerun bsim setup --workspace <dir>');
     } else {
       add('workspace', isDirectory(workspace), workspace);
-      add('run-set', isDirectory(casesRoot) || writableParent(casesRoot), casesRoot);
+      const runsStat = statOf(casesRoot);
+      if (runsStat && !runsStat.isDirectory()) {
+        add('run-set', false, `${casesRoot} is a file; bsim init cannot create the run set there; move it or choose another workspace`);
+      } else {
+        add('run-set', isDirectory(casesRoot) || writableParent(casesRoot), casesRoot);
+      }
       const forbidden = [
         ['pack', currentPack().root],
         ['profile', profileDir(home, profile)],
@@ -287,6 +292,7 @@ export const doctor = {
       dataRow('cli', path.join(installed, 'scripts', 'bsim', 'cli.mjs'), 'data CLI inside the pack', 'remove the pack from the profile'),
     ] : null;
 
+    let checkedPort = null;
     if (flags['no-port'] === true) {
       add('port', true, 'skipped by --no-port');
     } else {
@@ -296,6 +302,7 @@ export const doctor = {
         add('port', false, `${String(raw)} is not a TCP port (1-65535)`);
       } else {
         const free = await portFree(port);
+        checkedPort = port;
         add('port', free, `${port}${free ? ' is free' : ' is in use'}`);
       }
     }
@@ -303,7 +310,7 @@ export const doctor = {
     const errors = checks.filter((check) => !check.ok && check.level === 'error');
     const warnings = checks.filter((check) => !check.ok && check.level === 'warning');
     if (flags.json === true) {
-      const payload = { home, profile, pack: installedVersion, casesRoot, port: setup?.port ?? DEFAULT_PORT, checks, ok: errors.length === 0 };
+      const payload = { home, profile, pack: installedVersion, casesRoot, port: checkedPort, checks, ok: errors.length === 0 };
       if (dataRows) payload.data = dataRows;
       process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
     } else {

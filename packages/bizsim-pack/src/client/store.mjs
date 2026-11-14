@@ -235,7 +235,9 @@ import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
           })
           .catch(function (error) {
             if (!alive) return;
-            setView({ loading: false, rows: [], error: error.message });
+            // Keep the last good rows: one failed refresh must not blank the
+            // whole cases home while a single degraded row is being reported.
+            setView(function (current) { return { loading: false, rows: current.rows, error: error.message }; });
           });
         return function () { alive = false; };
       }, [key, refresh]);

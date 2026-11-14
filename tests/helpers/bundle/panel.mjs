@@ -8,7 +8,7 @@ export function writePanel(runDir, verdicts = [0, 1, 2]) {
     '# Panel rubric\n\n| criterion | weight | what good looks like |\n|---|---|---|\n| evidence | 0.4 | cites B-* |\n',
     'utf8',
   );
-  fs.writeFileSync(path.join(runDir, 'panel/PANEL.md'), '# PANEL\n\nConsensus: conditional. Dissent: ops.\n', 'utf8');
+  fs.writeFileSync(path.join(runDir, 'panel/PANEL.md'), '# PANEL\n\nConsensus: conditional.\nDissent: ops.\nConditions: pilot below 10% churn.\nUnanswered: who owns renewal?\n', 'utf8');
   // A valid panel includes a filled brief; the init scaffold is blank by
   // design and must not pass the panel gate.
   fs.writeFileSync(

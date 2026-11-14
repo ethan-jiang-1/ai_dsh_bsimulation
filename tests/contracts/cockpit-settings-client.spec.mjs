@@ -37,7 +37,8 @@ function boot({ locale = 'zh' } = {}) {
         dictionaries = registered;
         return () => {};
       },
-      getLocale: () => ({ id: currentLocale }),
+      // The vendor's LocaleSnapshot shape (not the old `{ id }` fake).
+      getLocale: () => ({ active: currentLocale, locales: [], revision: 1 }),
       subscribe: (listener) => {
         localeListeners.push(listener);
         return () => {
@@ -68,7 +69,7 @@ function boot({ locale = 'zh' } = {}) {
   const entry = registrations.find((registration) => registration.name === 'conversation.input.left');
   const tab = registrations.find((registration) => registration.name === 'sidebar.right.pane.tab' && registration.key === 'bizsim-settings');
   return {
-    runtime, exported, entry, tab, dictionaries: () => dictionaries,
+    runtime, exported, entry, tab, registrations, dictionaries: () => dictionaries,
     setLocale: (value) => {
       currentLocale = value;
       for (const listener of [...localeListeners]) listener();
@@ -280,31 +281,29 @@ test('a settings save updates the composer entry without a remount', async () =>
   }
 });
 
-test('an unmounted settings consumer does not retry a locale write', async () => {
+test('a locale write that fails after unmount does not retry', async () => {
   const b = boot({ locale: 'en' });
   const posts = [];
-  let fails = 1;
+  let rejectWrite;
+  const pending = new Promise((_, reject) => { rejectWrite = reject; });
   globalThis.fetch = async (url, options = {}) => {
     const method = options.method ?? 'GET';
-    const body = options.body ? JSON.parse(options.body) : null;
     if (method === 'GET') return { ok: true, status: 200, json: async () => ({ settings: settings({ locale: null }) }) };
-    posts.push(body.settings);
-    if (fails > 0) {
-      fails -= 1;
-      return { ok: false, status: 500, json: async () => ({ error: 'temporary' }) };
-    }
-    return { ok: true, status: 200, json: async () => ({ settings: body.settings }) };
+    posts.push(JSON.parse(options.body).settings);
+    return pending;
   };
   try {
     const element = b.entry.component({
       ...sessionProps(), label: 'Settings', title: 'Run settings', open: () => {},
     });
     await settle(b.runtime, element.type, element.props);
-    const mountedPosts = posts.length;
-    assert.ok(mountedPosts >= 1, 'the first locale write is attempted');
+    assert.equal(posts.length, 1, 'the first locale write is attempted');
+    // Unmount while the write is still in flight, then let it fail: a retry
+    // scheduled for the dead subscriber is the defect this guard prevents.
     b.runtime.dispose();
+    rejectWrite(new Error('write failed after unmount'));
     await new Promise((resolve) => setTimeout(resolve, 650));
-    assert.equal(posts.length, mountedPosts, 'an unmounted consumer must not retry the locale write');
+    assert.equal(posts.length, 1, 'an unmounted consumer must not retry the failed write');
   } finally {
     b.runtime.dispose();
   }
@@ -573,6 +572,59 @@ test('a failed locale write is visible until a retry records it', async () => {
     assert.match(textOf(expand(entryTree)), /Settings · Auto/, 'the entry returns to the pace after the locale is recorded');
     assert.doesNotMatch(textOf(expand(tabTree)), /The interface language was not written/);
   } finally {
+    b.runtime.dispose();
+  }
+});
+
+test('the real DSH locale snapshot shape records en', async () => {
+  const b = boot({ locale: 'en' });
+  const calls = [];
+  const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    const method = options.method ?? 'GET';
+    const body = options.body ? JSON.parse(options.body) : null;
+    calls.push({ url: String(url), method, body });
+    const ok = (payload) => ({ ok: true, status: 200, json: async () => payload });
+    if (method === 'GET' && String(url).startsWith('/bizsim/run-settings?workspace=')) {
+      return ok({ settings: settings({ locale: 'zh' }) });
+    }
+    if (method === 'POST' && String(url) === '/bizsim/run-settings') {
+      return ok({ settings: body.settings });
+    }
+    if (String(url).startsWith('/bizsim/projection?')) {
+      return ok({
+        run: { id: 'case-a', path: `${WORKSPACE}/runs/case-a`, type: 'decision_review', iteration: 1, schema: 11, as_of: twoDaysAgo },
+        brief: {
+          call: { recommendation: 'go', confidence: 'high', confidence_reason: 'x', owner: 'CEO', clock: 'Q1', trigger: null },
+          crux: [], change: [], against: { dissent: [], red_team: [] }, gaps: [],
+          ask: { question: 'Q?', options: [], recommended: null, recorded: null },
+          instrument: { not_done: '', validation: { conditions: [] } },
+        },
+        process: { level: 'decision', steps: [], refusals: [], gates: [], conditions: [] },
+        ask: { question: 'Q?', options: [], recommended: null, hitl: null, recorded: null },
+        provenance: { sources: [] }, audit: { dids: 0, decisions: 0 },
+        reliability: { evidence: { state: 'unknown' }, panel: { state: 'missing' }, validation: { state: 'missing' } },
+        readiness: { state: 'ready', missing: [] }, missing: [], errors: [], legacy: false,
+        final: { path: 'deliverables/FINAL.md', exists: true }, session: 'linked',
+      });
+    }
+    throw new Error(`unexpected fetch: ${method} ${url}`);
+  };
+  try {
+    const tab = b.tab.component(sessionProps());
+    await settle(b.runtime, tab.type, tab.props);
+    const posted = calls.find((call) => call.method === 'POST' && call.url === '/bizsim/run-settings');
+    assert.ok(posted, 'the interface locale was never recorded');
+    assert.equal(posted.body.settings.locale, 'en');
+
+    const brief = b.registrations.find((registration) => registration.key === 'dsh-bizsim-pack');
+    const surface = brief.component({ sessionId: SESSION, t: (key) => key, useSessions: sessionProps().useSessions });
+    const tree = await settle(b.runtime, surface.type, surface.props);
+    const text = textOf(expand(tree), { separator: ' ', props: true });
+    assert.match(text, /2 days ago/, 'an en interface still formatted the run time in zh');
+  } finally {
+    globalThis.fetch = previousFetch;
     b.runtime.dispose();
   }
 });

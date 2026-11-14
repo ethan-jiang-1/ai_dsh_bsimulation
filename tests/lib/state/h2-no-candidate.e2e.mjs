@@ -35,12 +35,43 @@ test('a no-candidate finalize H2 accepts all four dispositions', () => {
   }
 });
 
-test('a candidates route still requires an active candidate for H2', () => {
-  const runDir = reviewedFinalizeRun('run');
+function candidateRouteRun(name) {
+  const runDir = initViaCli('decision_review');
+  const stateFile = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  state.phase = 'reviewed';
+  state.status = 'human_review_needed';
+  fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  fs.mkdirSync(path.join(runDir, 'candidates/C1'), { recursive: true });
+  assert.equal(bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C1', '--owner', 'human']).status, 0);
   assert.equal(bsim(['decide', runDir, '--type', 'review_route', '--option', 'candidates', '--owner', 'human']).status, 0);
+  return runDir;
+}
+
+test('a candidate-route H2 before validated fails without a row', () => {
+  const runDir = candidateRouteRun('run');
+  const ledgerFile = path.join(runDir, 'decisions/DECISIONS.md');
+  const stateFile = path.join(runDir, 'state.json');
+  const ledger = fs.readFileSync(ledgerFile, 'utf8');
+  const state = fs.readFileSync(stateFile, 'utf8');
   const refused = bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'human']);
   assert.equal(refused.status, 2);
-  assert.match(refused.stderr, /active candidate/);
+  assert.match(refused.stderr, /validated/);
+  assert.equal(fs.readFileSync(ledgerFile, 'utf8'), ledger, 'a refused H2 appended a row');
+  assert.equal(fs.readFileSync(stateFile, 'utf8'), state, 'a refused H2 changed state');
+});
+
+test('a candidates route at validated still requires a set member', () => {
+  const runDir = reviewedFinalizeRun('run');
+  assert.equal(bsim(['decide', runDir, '--type', 'review_route', '--option', 'candidates', '--owner', 'human']).status, 0);
+  const stateFile = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  state.phase = 'validated';
+  state.status = 'draft_by_agent';
+  fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  const refused = bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'human']);
+  assert.equal(refused.status, 2);
+  assert.match(refused.stderr, /candidate/);
 });
 
 test('without an H2 row, FINAL cannot close the no-candidate run', () => {

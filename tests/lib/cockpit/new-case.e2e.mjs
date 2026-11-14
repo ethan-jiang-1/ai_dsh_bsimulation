@@ -127,6 +127,47 @@ test('a failed create removes only its own empty reservation', () => withWorkspa
   assert.equal(fs.existsSync(path.join(runs, 'case-fresh-fail')), false);
 }));
 
+test('a refused create leaves a fresh workspace without runs', async () => withWorkspaceAsync(async ({ workspace }) => {
+  const routes = new Map();
+  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  const handler = routes.get('/bizsim/cases/new');
+  const sink = { status: 0, out: '' };
+  const req = Object.assign(Readable.from([JSON.stringify({
+    workspace,
+    question: 'two\nlines',
+    bpText: BP,
+    runType: 'quick_review',
+    slug: 'badq',
+  })]), { method: 'POST' });
+  const res = {
+    writeHead: (status) => { sink.status = status; },
+    end: (text) => { sink.out = text ?? ''; },
+  };
+  await handler(req, res);
+  assert.equal(sink.status, 400, sink.out);
+  assert.match(JSON.parse(sink.out).error, /single line/);
+  assert.equal(fs.existsSync(path.join(workspace, 'runs')), false, 'a refused create left a run set behind');
+  assert.deepEqual(fs.readdirSync(workspace), []);
+}));
+
+test('a refused duplicate leaves no claim marker', () => withWorkspace(({ workspace, runs }) => {
+  const first = createCase({ question: 'Q?', slug: 'dup-claim', bpText: BP, workspace });
+  assert.throws(
+    () => createCase({ question: 'Q?', slug: 'dup-claim', bpText: BP, workspace }),
+    /already exists/,
+  );
+  assert.deepEqual(
+    fs.readdirSync(runs).filter((name) => name.endsWith('.claim')),
+    [],
+    'a refused duplicate left its claim marker behind',
+  );
+  // The stale marker used to reject every later create for the same slug in
+  // this host process; removing the committed case must free the name.
+  fs.rmSync(first.casePath, { recursive: true, force: true });
+  const again = createCase({ question: 'Q?', slug: 'dup-claim', bpText: BP, workspace });
+  assert.ok(fs.existsSync(path.join(again.casePath, 'state.json')));
+}));
+
 test('two concurrent same-slug creates produce exactly one committed case', async () => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-new-case-race-'));
   const workspace = path.join(base, 'project');

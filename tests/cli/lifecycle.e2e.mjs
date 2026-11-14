@@ -102,6 +102,25 @@ test('a closed run publishes after present, and refuses without it', () => {
   assert.equal(readState(noPresent).status, 'closed_unpublished');
 });
 
+test('re-advancing a published run keeps accepted_working_view', () => {
+  const runDir = closedRun();
+  const home = sessionHome(runDir);
+  assert.equal(bsim(['session', runDir, '--id', 'session-e2e-0001'], { DSH_HOME: home }).status, 0);
+  const published = bsim(['publish', runDir], { DSH_HOME: home });
+  assert.equal(published.status, 0, published.stderr);
+  const stateFile = path.join(runDir, 'state.json');
+  const checkLog = path.join(runDir, 'logs/checks.md');
+  const state = fs.readFileSync(stateFile, 'utf8');
+  const checks = fs.readFileSync(checkLog, 'utf8');
+
+  const again = bsim(['advance', runDir, '--to', 'closed']);
+  assert.equal(again.status, 2);
+  assert.match(again.stderr, /accepted_working_view|published/);
+  assert.equal(readState(runDir).status, 'accepted_working_view');
+  assert.equal(fs.readFileSync(stateFile, 'utf8'), state, 're-advancing rewrote the published state');
+  assert.equal(fs.readFileSync(checkLog, 'utf8'), checks, 're-advancing appended a check row');
+});
+
 test('reviewed without FINAL stays reviewed, and the failure names the gate', () => {
   const runDir = initRun('quick_review');
   advance(runDir, ['framed', 'basis', 'simulated', 'reviewed']);

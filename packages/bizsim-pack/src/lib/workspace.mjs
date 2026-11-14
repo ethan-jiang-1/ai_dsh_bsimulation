@@ -108,25 +108,8 @@ export function resolveTarget({
   throw new Error('no workspace resolved; pass --workspace <dir>, set BSIM_WORKSPACE, or run bsim setup --workspace <dir>');
 }
 
-/**
- * Refuse a workspace inside the pack, the home, or a DSH-owned root — and a run
- * set or a run bundle, because every write entry passes through here.
- * @param {string} dir
- * @param {{ packRoot?: string, home?: string }} [options]
- */
-export function assertWorkspace(dir, { packRoot, home } = {}) {
-  const target = requireDirectory(dir, 'workspace');
-  if (path.dirname(target) === target) {
-    throw new Error(`workspace ${target} is the filesystem root; choose a project directory`);
-  }
-  if (fs.existsSync(path.join(target, 'state.json'))) {
-    const parent = path.dirname(target);
-    const project = path.basename(parent) === 'runs' ? path.dirname(parent) : parent;
-    throw new Error(
-      `workspace ${target} is a run bundle, not a project directory; pass ${project} as the workspace`,
-    );
-  }
-  refuseRunSet(target, dir);
+/** The pack/home/DSH-root refusals, shared by existing and to-be-created paths. */
+function refuseProtected(target, { packRoot, home }) {
   if (packRoot && insidePath(packRoot, target)) {
     throw new Error(`workspace ${target} is inside the pack (${packRoot}); choose a project directory outside it`);
   }
@@ -145,5 +128,44 @@ export function assertWorkspace(dir, { packRoot, home } = {}) {
       }
     }
   }
+}
+
+/**
+ * Refuse a workspace inside the pack, the home, or a DSH-owned root — and a run
+ * set or a run bundle, because every write entry passes through here.
+ *
+ * `create` is for the one caller allowed to make the directory (`bsim setup
+ * --create`): the boundary checks run on the not-yet-existing path first, and
+ * only an accepted path is created. Every refusal therefore leaves the
+ * protected root untouched.
+ * @param {string} dir
+ * @param {{ packRoot?: string, home?: string, create?: boolean }} [options]
+ */
+export function assertWorkspace(dir, { packRoot, home, create = false } = {}) {
+  let target;
+  try {
+    target = requireDirectory(dir, 'workspace');
+  } catch (error) {
+    if (!create || fs.existsSync(dir)) throw error;
+    target = canonicalPath(dir);
+    if (path.dirname(target) === target) {
+      throw new Error(`workspace ${target} is the filesystem root; choose a project directory`);
+    }
+    refuseProtected(target, { packRoot, home });
+    fs.mkdirSync(target, { recursive: true, mode: 0o700 });
+    return target;
+  }
+  if (path.dirname(target) === target) {
+    throw new Error(`workspace ${target} is the filesystem root; choose a project directory`);
+  }
+  if (fs.existsSync(path.join(target, 'state.json'))) {
+    const parent = path.dirname(target);
+    const project = path.basename(parent) === 'runs' ? path.dirname(parent) : parent;
+    throw new Error(
+      `workspace ${target} is a run bundle, not a project directory; pass ${project} as the workspace`,
+    );
+  }
+  refuseRunSet(target, dir);
+  refuseProtected(target, { packRoot, home });
   return target;
 }

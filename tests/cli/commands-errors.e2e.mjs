@@ -41,6 +41,20 @@ test('compat and migrate commands refuse missing arguments', () => {
   assert.throws(() => migrateCase.run({ positional: ['migrate-case'], flags: {} }), /usage: bsim migrate-case/);
 });
 
+test('migrate-case refuses a source symlink and leaves no target', () => {
+  const source = freshRun();
+  const secret = path.join(tempDir(), 'secret.txt');
+  fs.writeFileSync(secret, 'secret\n', 'utf8');
+  fs.symlinkSync(secret, path.join(source, 'logs/leak.txt'));
+  const target = path.join(tempDir(), 'case-migrated');
+  assert.throws(
+    () => migrateCase.run({ positional: ['migrate-case', source, target], flags: {} }),
+    /symlink/,
+  );
+  assert.equal(fs.existsSync(target), false);
+  assert.ok(fs.existsSync(path.join(source, 'state.json')), 'the source stays intact');
+});
+
 test('setup rejects invalid profile, data, port, tarball, and dsh before installing', async () => {
   const dir = tempDir();
   await assert.rejects(setup.run({ flags: { 'profile-mode': 'other' } }), /profile modes are removed/);

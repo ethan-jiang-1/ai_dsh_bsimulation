@@ -5,7 +5,7 @@ import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { planDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
-import { bsim, initViaCli, writeCandidate } from '../../helpers/run.mjs';
+import { advanceViaCli, bsim, confirmFrame, initViaCli, seedReviewed, writeCandidate, writePanel, writePevLane } from '../../helpers/run.mjs';
 
 function candidatesPhaseRun(ids) {
   const runDir = initViaCli('decision_review');
@@ -111,4 +111,48 @@ test('the pev gate aggregates every confirmed member in the current round', () =
   const regressed = runGate(runDir, 'pev');
   assert.equal(regressed.ok, false);
   assert.match(regressed.errors.join('; '), /iter-2 validation_verdict is fail/);
+});
+
+function reviewedDecisionRun() {
+  const runDir = initViaCli('decision_review');
+  confirmFrame(runDir);
+  advanceViaCli(runDir, ['framed', 'basis']);
+  seedReviewed(runDir);
+  advanceViaCli(runDir, ['simulated']);
+  writePanel(runDir);
+  writePevLane(runDir, 'pev/a', 1, 'pass');
+  advanceViaCli(runDir, ['reviewed']);
+  return runDir;
+}
+
+test('a confirmed multi-member set advances to validated and records H2', () => {
+  const runDir = reviewedDecisionRun();
+  writeCandidate(runDir, 'C1');
+  writeCandidate(runDir, 'C2');
+  const selected = bsim([
+    'decide', runDir, '--type', 'candidate_selection', '--option', 'select',
+    '--candidates', 'C1,C2', '--owner', 'operator',
+  ]);
+  assert.equal(selected.status, 0, selected.stderr);
+  const routed = bsim(['decide', runDir, '--type', 'review_route', '--option', 'candidates', '--owner', 'operator']);
+  assert.equal(routed.status, 0, routed.stderr);
+  const candidates = bsim(['advance', runDir, '--to', 'candidates']);
+  assert.equal(candidates.status, 0, candidates.stderr);
+
+  writeRoundLane(runDir, 'C1', { round: 1 });
+  writeRoundLane(runDir, 'C2', { round: 1 });
+  const pev = runGate(runDir, 'pev');
+  assert.equal(pev.ok, true, pev.errors.join('; '));
+
+  const validated = bsim(['advance', runDir, '--to', 'validated']);
+  assert.equal(validated.status, 0, validated.stderr);
+  assert.equal(readState(runDir).phase, 'validated');
+
+  const h2 = bsim([
+    'decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt',
+    '--candidate', 'C2', '--owner', 'operator',
+  ]);
+  assert.equal(h2.status, 0, h2.stderr);
+  const ledger = fs.readFileSync(path.join(runDir, 'decisions/DECISIONS.md'), 'utf8');
+  assert.match(ledger, /\| DEC-\d+ \| candidate_disposition \| validated \| adopt \| C2 \|/);
 });

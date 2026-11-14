@@ -60,11 +60,30 @@ function panelStats(runDir, errors) {
   return { seats: names.length, distribution };
 }
 
-/** Latest `validation_verdict` across the assessment (a) and candidate (c) lanes. */
-function latestValidation(runDir) {
+/** The candidates whose PEV-C lane the projection may read: the confirmed set, else the active slot. */
+function candidateLaneIds(runDir, state) {
+  const set = comparisonSet(runDir);
+  if (set && set.length > 0) return set;
+  return state?.active_candidate ? [state.active_candidate] : [];
+}
+
+/**
+ * Latest `validation_verdict` across the root assessment (a) lane, the legacy
+ * root candidate (c) lane, and the real `candidates/<id>/pev/c` lanes the
+ * protocol, gates, and scaffold write.
+ */
+function latestValidation(runDir, state) {
   let best = null;
-  for (const lane of ['a', 'c']) {
-    const dir = path.join(runDir, 'pev', lane);
+  const lanes = [
+    { dir: path.join(runDir, 'pev/a'), lane: 'a', candidate: null },
+    { dir: path.join(runDir, 'pev/c'), lane: 'c', candidate: null },
+    ...candidateLaneIds(runDir, state).map((id) => ({
+      dir: path.join(runDir, 'candidates', id, 'pev/c'),
+      lane: 'c',
+      candidate: id,
+    })),
+  ];
+  for (const { dir, lane, candidate: id } of lanes) {
     if (!exists(dir)) continue;
     let names = [];
     try {
@@ -77,7 +96,7 @@ function latestValidation(runDir) {
       if (!exists(file)) continue;
       const match = read(file).match(/validation_verdict:\s*([a-z_]+)/i);
       if (!match) continue;
-      const candidate = { verdict: match[1].toLowerCase(), iteration: name, lane };
+      const candidate = { verdict: match[1].toLowerCase(), iteration: name, lane, ...(id ? { candidate: id } : {}) };
       const rank = (item) => Number(item.iteration.slice(5));
       if (!best || rank(candidate) > rank(best) || (rank(candidate) === rank(best) && lane === 'c')) best = candidate;
     }
@@ -89,7 +108,7 @@ function reliability(runDir, state, errors) {
   const quick = state.run_type === 'quick_review';
   const basis = basisStats(runDir, errors);
   const panel = panelStats(runDir, errors);
-  const validation = latestValidation(runDir);
+  const validation = latestValidation(runDir, state);
   return {
     evidence: basis
       ? { ...basis, state: basis.missing + basis.conflicting > 0 ? 'gaps' : 'ok' }

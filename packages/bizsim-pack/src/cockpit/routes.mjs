@@ -111,7 +111,16 @@ function finalRoute(req, res) {
     send(res, 404, { error: 'FINAL.md not found', code: 'no-final' });
     return;
   }
-  send(res, 200, fs.readFileSync(file, 'utf8'), 'text/markdown; charset=utf-8');
+  let final = '';
+  try {
+    final = fs.readFileSync(file, 'utf8');
+  } catch (error) {
+    // An unreadable FINAL (a directory, a permission error) is a row-level
+    // read failure, not a rejected handler the host turns into an empty 400.
+    send(res, 400, { error: `FINAL.md is unreadable: ${error.message}`, code: 'unreadable-final' });
+    return;
+  }
+  send(res, 200, final, 'text/markdown; charset=utf-8');
 }
 
 /** Read the JSON body of one request under a fixed ceiling. */
@@ -153,6 +162,8 @@ async function casesRoute(req, res) {
     send(res, 400, { error: `at most ${MAX_CASE_PATHS} paths` });
     return;
   }
+  // `readCase` degrades one bad bundle as a row and never throws, so the route
+  // has no separate backstop: malformed payloads above are already a 400.
   send(res, 200, { cases: readCases(payload.paths) });
 }
 

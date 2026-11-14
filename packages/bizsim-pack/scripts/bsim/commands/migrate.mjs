@@ -18,7 +18,7 @@ function copyTree(source, target) {
     const from = path.join(source, entry.name);
     const to = path.join(target, entry.name);
     if (entry.isSymbolicLink()) {
-      fs.symlinkSync(fs.readlinkSync(from), to);
+      refuse(`the source contains a symlink (${path.relative(source, from)}); replace it with a regular file and retry`);
     } else if (entry.isDirectory()) {
       copyTree(from, to);
     } else if (entry.isFile()) {

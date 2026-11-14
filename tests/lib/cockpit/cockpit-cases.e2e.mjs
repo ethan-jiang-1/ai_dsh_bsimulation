@@ -91,7 +91,8 @@ test('the cases route returns project metadata and writes nothing', async () => 
   assert.equal(row.isWorkspace, true);
   assert.equal(row.runs.length, 1);
   const run = row.runs[0];
-  assert.deepEqual(Object.keys(run).sort(), ['isRun', 'path', 'pending', 'phase', 'question', 'ready', 'session', 'sessionId', 'slug', 'updatedAt']);
+  assert.deepEqual(Object.keys(run).sort(), ['error', 'isRun', 'path', 'pending', 'phase', 'question', 'ready', 'session', 'sessionId', 'slug', 'updatedAt']);
+  assert.equal(run.error, null);
   assert.equal(run.sessionId, null);
   assert.equal(run.session, 'unlinked');
   assert.equal(run.pending, null);
@@ -169,6 +170,33 @@ test('a run-shaped directory with a broken state is a legacy row, not a 500', as
   assert.equal(warnings[0].phase, null);
   assert.equal(warnings[0].updatedAt, null);
   assert.equal(warnings[0].ready, 'not_ready');
+});
+
+test('an unreadable ledger degrades one case, not the whole cases home', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cases-degrade-'));
+  const project = path.join(root, 'project');
+  const healthy = path.join(project, 'runs', 'case-healthy');
+  const broken = path.join(project, 'runs', 'case-broken');
+  initRun({ runDir: healthy, bpPath: BP, runType: 'quick_review' });
+  initRun({ runDir: broken, bpPath: BP, runType: 'quick_review' });
+  // Same state.json/RUN_RECORD.md as a real run; only the decision ledger is
+  // unreadable (EISDIR). The cases home must degrade this row, not reject.
+  const ledger = path.join(broken, 'decisions/DECISIONS.md');
+  fs.rmSync(ledger, { force: true });
+  fs.mkdirSync(ledger, { recursive: true });
+
+  const result = await postCases(caseHandler(), { paths: [project] });
+  assert.equal(result.status, 200);
+  const runs = result.body.cases[0].runs;
+  assert.equal(runs.length, 2);
+  const healthyRow = runs.find((row) => row.path === path.resolve(healthy));
+  const brokenRow = runs.find((row) => row.path === path.resolve(broken));
+  assert.equal(healthyRow.isRun, true);
+  assert.equal(healthyRow.pending, 'frame_run');
+  assert.equal(healthyRow.error, null);
+  assert.equal(brokenRow.isRun, true, 'a broken ledger still names the run');
+  assert.equal(brokenRow.pending, null);
+  assert.match(brokenRow.error, /EISDIR|illegal operation|directory/i);
 });
 
 test('the cases route reads each run from its bundle files only', async () => {

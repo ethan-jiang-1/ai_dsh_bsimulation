@@ -30,10 +30,23 @@ function countTree(dir) {
   return { files, bytes };
 }
 
+/** A run bundle is self-contained: refuse any symlink before the first copy. */
+function assertNoSymlinks(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    const stat = fs.lstatSync(full);
+    if (stat.isSymbolicLink()) {
+      throw new Error(`refusing to copy a symlink: ${full}; replace it with a regular file and retry`);
+    }
+    if (stat.isDirectory()) assertNoSymlinks(full);
+  }
+}
+
 export function copyCaseInto(source, target, deps = {}) {
   const cp = deps.cp ?? fs.cpSync;
   const rename = deps.rename ?? fs.renameSync;
   if (fs.existsSync(target)) throw new Error(`target already exists: ${target}`);
+  assertNoSymlinks(source);
 
   const before = countTree(source);
   const staging = fs.mkdtempSync(path.join(path.dirname(target), '.adopt-'));

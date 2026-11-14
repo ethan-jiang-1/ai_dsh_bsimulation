@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { exists, read } from '../read.mjs';
 import { headerValue, sectionBody, sectionTable } from '../md.mjs';
+import { comparisonSet } from '../decisions.mjs';
 import { readState } from '../state.mjs';
 
 const LEVELS = ['sketch', 'draft', 'candidate'];
@@ -57,21 +58,25 @@ function checkTable(text, heading, columns, errors) {
   });
 }
 
-export function checkPlan(runDir) {
-  let state;
+/**
+ * The plan gate's subjects: every confirmed comparison-set member when the H1
+ * set is open, otherwise the single active candidate (the legacy path). A
+ * multi-member set deliberately leaves the active slot empty.
+ */
+function planSubjects(runDir, state) {
+  let set = null;
   try {
-    state = readState(runDir);
-  } catch (error) {
-    return { ok: false, errors: [`state: ${error.message}`] };
+    set = comparisonSet(runDir);
+  } catch {
+    set = null;
   }
-  if (state.run_type !== 'decision_review') {
-    return { ok: true, errors: [], note: `not_applicable: plan gate is decision_review only (${state.run_type})` };
-  }
-  const candidate = state.active_candidate;
-  if (!candidate) return { ok: false, errors: ['plan gate needs an active candidate; select one first'] };
-  const file = path.join(runDir, 'candidates', candidate, 'PLAN.md');
-  if (!exists(file)) return { ok: false, errors: [`candidates/${candidate}/PLAN.md is missing`] };
+  if (set && set.length > 0 && (state.comparison_round ?? 0) >= 1) return set;
+  return state.active_candidate ? [state.active_candidate] : [];
+}
 
+function checkCandidatePlan(runDir, candidate) {
+  const file = path.join(runDir, 'candidates', candidate, 'PLAN.md');
+  if (!exists(file)) return [`candidates/${candidate}/PLAN.md is missing`];
   const errors = [];
   const text = read(file);
   const level = headerValue(text, 'plan_level');
@@ -89,6 +94,27 @@ export function checkPlan(runDir) {
     const objective = sectionBody(text, 'Objective And Boundary');
     if (objective === null) errors.push('candidate plan missing ## Objective And Boundary');
     else if (badCell(objective)) errors.push('## Objective And Boundary is empty or a placeholder');
+  }
+  return errors;
+}
+
+export function checkPlan(runDir) {
+  let state;
+  try {
+    state = readState(runDir);
+  } catch (error) {
+    return { ok: false, errors: [`state: ${error.message}`] };
+  }
+  if (state.run_type !== 'decision_review') {
+    return { ok: true, errors: [], note: `not_applicable: plan gate is decision_review only (${state.run_type})` };
+  }
+  const subjects = planSubjects(runDir, state);
+  if (subjects.length === 0) return { ok: false, errors: ['plan gate needs an active candidate; select one first'] };
+  const errors = [];
+  for (const candidate of subjects) {
+    const found = checkCandidatePlan(runDir, candidate);
+    if (subjects.length > 1) errors.push(...found.map((error) => `candidates/${candidate}: ${error}`));
+    else errors.push(...found);
   }
   return { ok: errors.length === 0, errors };
 }

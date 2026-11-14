@@ -34,6 +34,41 @@ function checkBrief(text) {
   return errors;
 }
 
+const PANEL_REPORTS = ['consensus', 'dissent', 'conditions', 'unanswered'];
+const PLACEHOLDER_REPORT = /^(tbd|todo|pending|n\/a|<.*>|-|—)$/i;
+
+/** The content of one report: a heading section or an inline `label: text`. */
+function reportContent(lines, label) {
+  const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const heading = new RegExp(`^#{1,6}\\s+${escape(label)}\\b`, 'i');
+  const headingIndex = lines.findIndex((line) => heading.test(line.trim()));
+  if (headingIndex >= 0) {
+    for (let i = headingIndex + 1; i < lines.length; i += 1) {
+      const line = lines[i].trim();
+      if (line === '') continue;
+      if (/^#{1,6}\s+/.test(line)) return '';
+      return line;
+    }
+    return '';
+  }
+  const inline = new RegExp(`^\\s*(?:[-*]\\s*)?${escape(label)}\\s*[:：]`, 'i');
+  const inlineIndex = lines.findIndex((line) => inline.test(line));
+  if (inlineIndex < 0) return null;
+  return lines[inlineIndex].replace(inline, '').trim();
+}
+
+/** The chair must report the four things the spec names, not just create the file. */
+function checkPanelReport(text) {
+  const errors = [];
+  const lines = String(text ?? '').split('\n');
+  for (const label of PANEL_REPORTS) {
+    const content = reportContent(lines, label);
+    if (content === null) errors.push(`PANEL.md does not report ${label}`);
+    else if (content === '' || PLACEHOLDER_REPORT.test(content)) errors.push(`PANEL.md ${label} is empty or a placeholder`);
+  }
+  return errors;
+}
+
 function checkVerdict(file, verdict) {
   const errors = [];
   for (const key of VERDICT_KEYS) {
@@ -68,6 +103,8 @@ export function checkPanel(runDir) {
   }
   const briefPath = path.join(runDir, 'panel/brief.md');
   if (exists(briefPath)) errors.push(...checkBrief(read(briefPath)));
+  const panelPath = path.join(runDir, 'panel/PANEL.md');
+  if (exists(panelPath)) errors.push(...checkPanelReport(read(panelPath)));
   const dir = path.join(runDir, 'panel/verdicts');
   if (!exists(dir)) {
     errors.push('missing panel/verdicts/');

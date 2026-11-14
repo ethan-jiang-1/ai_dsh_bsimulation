@@ -95,3 +95,17 @@ test('restore refuses an existing target and --to moves to a chosen name', () =>
   assert.equal(moved.status, 0, moved.stderr);
   assert.equal(fs.existsSync(path.join(target, 'state.json')), true);
 });
+
+test('restore --to refuses the pack, home, and DSH-owned roots', () => {
+  const runDir = withCase();
+  const archived = JSON.parse(bsim(['archive', runDir, '--yes', '--json']).stdout);
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-restore-home-'));
+  const home = path.join(base, 'home');
+  fs.mkdirSync(home);
+  const target = path.join(home, 'restored-case');
+  const refused = bsim(['restore', archived.to, '--to', target], { DSH_HOME: home });
+  assert.equal(refused.status, 2);
+  assert.match(refused.stderr, /inside the DSH home|case root/);
+  assert.equal(fs.existsSync(target), false, 'a refused restore created the protected target');
+  assert.ok(fs.existsSync(archived.to), 'a refused restore keeps the archived case');
+});

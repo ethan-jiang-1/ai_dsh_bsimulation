@@ -221,6 +221,37 @@ test('trace gate requires a completed run goal at close', () => {
   assert.equal(complete.ok, true, complete.errors.join('; '));
 });
 
+test('a blocked run with an active goal fails the trace gate', () => {
+  const runDir = freshRun();
+  const stateFile = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  state.phase = 'simulated';
+  state.status = 'blocked';
+  fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, {
+    goal: { id: 'goal-1', revision: 1, objective: 'finish the run', phase: 'active', maxGoalRounds: 16 },
+  });
+  writeQuickReviewChildren(home, path.dirname(runDir), runDir);
+  const active = withHome(home, () => runGate(runDir, 'trace'));
+  assert.equal(active.ok, false, 'a blocked run with an active goal must fail');
+  assert.match(active.errors.join('; '), /not complete\|blocked/);
+
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, {
+    goal: { id: 'goal-1', revision: 2, objective: 'finish the run', phase: 'blocked', maxGoalRounds: 16 },
+  });
+  const blockedGoal = withHome(home, () => runGate(runDir, 'trace'));
+  assert.equal(blockedGoal.ok, true, blockedGoal.errors.join('; '));
+
+  state.status = 'superseded';
+  fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, {
+    goal: { id: 'goal-1', revision: 3, objective: 'finish the run', phase: 'active', maxGoalRounds: 16 },
+  });
+  const superseded = withHome(home, () => runGate(runDir, 'trace'));
+  assert.equal(superseded.ok, false, 'a superseded run with an active goal must fail');
+});
+
 test('trace gate reports an unreadable state.json instead of throwing', () => {
   const runDir = freshRun();
   fs.writeFileSync(path.join(runDir, 'state.json'), '{not json', 'utf8');

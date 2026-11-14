@@ -72,6 +72,47 @@ const DECISION_PHASES = {
   candidate_disposition: ['reviewed', 'validated'],
 };
 
+/**
+ * The general H2 windows are reviewed|validated; the candidates route narrows
+ * that to validated. H2 is the disposition after validation, so a reviewed
+ * phase row would let the final/structure gates treat an unvalidated candidate
+ * as decided.
+ */
+function assertDispositionPhase(runDir, state, type) {
+  if (type !== 'candidate_disposition' || state.run_type !== 'decision_review') return;
+  const route = latestDecision(runDir, 'review_route', ['reviewed', 'validated', 'closed']);
+  if (route?.option === 'candidates' && state.phase !== 'validated') {
+    throw new Error(`candidate_disposition on the candidates route is recorded at validated (current: ${state.phase})`);
+  }
+}
+
+/**
+ * Resolve the candidate an H2 row names. A finalize route records `none`; the
+ * candidates route uses the active slot for a one-member/legacy selection, and
+ * at validated may name a member of the confirmed multi-member set (which has no
+ * single active slot by design).
+ */
+function resolveDispositionCandidate(runDir, state, candidate, setMembers) {
+  if (!state.active_candidate) {
+    const route = latestDecision(runDir, 'review_route', ['reviewed', 'validated', 'closed']);
+    if (route && route.option === 'finalize') return 'none';
+    if (setMembers && setMembers.length > 0) {
+      if (state.phase !== 'validated' || candidate === 'none') {
+        throw new Error(`candidate_disposition on a confirmed set requires --candidate <id> (${setMembers.join('|')})`);
+      }
+      if (!setMembers.includes(candidate)) {
+        throw new Error(`candidate_disposition candidate ${candidate} is not in the confirmed set ${setMembers.join(',')}`);
+      }
+      return candidate;
+    }
+    throw new Error('candidate_disposition requires an active candidate unless H1 finalize is recorded');
+  }
+  if (candidate !== 'none' && candidate !== state.active_candidate) {
+    throw new Error(`candidate_disposition candidate ${candidate} is not the active candidate ${state.active_candidate}`);
+  }
+  return candidate === 'none' ? state.active_candidate : candidate;
+}
+
 export function appendDecision(runDir, { type, option, candidate = 'none', candidates = null, note = '', owner = 'human', digest = null, authorizeCandidates = false }) {
   assertAgentPack(runDir);
   if (!DECISION_TYPES.includes(type)) {
@@ -121,6 +162,7 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
     if (allowed && !allowed.includes(state.phase)) {
       throw new Error(`${type} is recorded at ${allowed.join(' or ')} (current: ${state.phase})`);
     }
+    assertDispositionPhase(runDir, state, type);
     let effectiveCandidate = candidate;
     if (type === 'candidate_selection') {
       if (option === 'select' && candidate === 'none' && !candidates) {
@@ -193,22 +235,7 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
         if (setMembers && retryExhausted(runDir, setMembers)) {
           throw new Error('candidate route is terminal-blocked: the retry cap is exhausted, so no H2 disposition or FINAL can be recorded');
         }
-        if (!state.active_candidate) {
-          // A finalize route has no candidate: H1 finalize is followed by a
-          // separate H2 card whose answer is one of the four dispositions,
-          // recorded with candidate=none. The candidates route still requires
-          // an active candidate.
-          const route = latestDecision(runDir, 'review_route', ['reviewed', 'validated', 'closed']);
-          if (!route || route.option !== 'finalize') {
-            throw new Error('candidate_disposition requires an active candidate unless H1 finalize is recorded');
-          }
-          effectiveCandidate = 'none';
-        } else {
-          if (candidate !== 'none' && candidate !== state.active_candidate) {
-            throw new Error(`candidate_disposition candidate ${candidate} is not the active candidate ${state.active_candidate}`);
-          }
-          effectiveCandidate = candidate === 'none' ? state.active_candidate : candidate;
-        }
+        effectiveCandidate = resolveDispositionCandidate(runDir, state, candidate, setMembers);
       } else if (candidate !== 'none') {
         throw new Error(`candidate_disposition on ${state.run_type} must not name a candidate`);
       } else {
