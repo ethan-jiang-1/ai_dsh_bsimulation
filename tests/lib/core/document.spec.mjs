@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDocument, keyLines } from '../../../packages/bizsim-pack/src/lib/document.mjs';
+import {
+  parseDocument,
+  keyLines,
+  labeledLines,
+  tableRows,
+  registerRows,
+} from '../../../packages/bizsim-pack/src/lib/document.mjs';
+import * as mdModule from '../../../packages/bizsim-pack/src/lib/md.mjs';
 import { hasSection, sectionBody, sectionTable, topHeaderValue, headerValue } from '../../../packages/bizsim-pack/src/lib/md.mjs';
 
 test('G1/G2: a BOM and CRLF read as one document', () => {
@@ -61,10 +68,30 @@ test('G6: a table under a subsection belongs to the subsection, not its parent',
 
 test('G14/G15/G16: header keys are case-insensitive, scoped, and unique', () => {
   assert.equal(topHeaderValue('- Outcome_Kind: accept\n\n## A\n', 'outcome_kind'), 'accept');
-  assert.equal(topHeaderValue('- x: 1\n\n## A\n\n- y: 2\n', 'y'), null);
-  assert.equal(headerValue('- x: 1\n\n## A\n\n- y: 2\n', 'y'), '2');
+  assert.equal(headerValue('validation_verdict: pass\n\n## Hook results\n', 'Validation_Verdict'), 'pass');
+  assert.equal(topHeaderValue('- x: 1\n\n## A\n\n- y: 2\n', 'z'), null);
+  assert.equal(headerValue('- x: 1\n\n## A\n\n- y: 2\n', 'z'), null);
+  assert.throws(() => topHeaderValue('- x: 1\n\n## A\n\n- y: 2\n', 'y'), /G16/);
+  assert.throws(() => headerValue('- x: 1\n\n## A\n\n- y: 2\n', 'y'), /G16/);
+  assert.throws(() => headerValue('# V\n\n## Notes\n\nvalidation_verdict: pass\n', 'validation_verdict'), /G16/);
   assert.throws(() => topHeaderValue('- x: 1\n- X: 2\n', 'x'), /G15/);
+  assert.throws(() => headerValue('validation_verdict: pass\nValidation_Verdict: fail\n', 'validation_verdict'), /G15/);
   assert.equal(topHeaderValue('```\n- x: 1\n```\n', 'x'), null);
+});
+
+test('G4/G8/G11/G12/G13: registerRows, tableRows, labeledLines, and md.mjs fail closed without wild has()', () => {
+  assert.equal('has' in mdModule, false, 'retired md.has() must not remain exported');
+  assert.throws(() => registerRows(parseDocument('## S\n\n| id | v |\n|---|---|\n| B-1 |\n'), /^B-\d+$/), /G11/);
+  assert.throws(() => tableRows(parseDocument('| id | v |\n|---|---|\n| B-1 |\n')), /G11/);
+  assert.throws(() => tableRows(parseDocument('| id | v |\n| B-1 | ok |\n')), /G12/);
+  assert.throws(() => tableRows(parseDocument('| a |\n|---|\n| 1 |\n\ntext\n\n| a |\n|---|\n| 2 |\n')), /G13/);
+  assert.throws(() => registerRows(parseDocument('## S\n\n| id |\n|---|\n| B-1 |\n\n## S\n\n| id |\n|---|\n| B-2 |\n'), /^B-\d+$/), /G8/);
+  assert.throws(() => registerRows(parseDocument('```md\n| id |\n|---|\n| B-1 |\n'), /^B-\d+$/), /G4/);
+  assert.deepEqual(
+    labeledLines(parseDocument('# Brief\n\n- Decision question: expand?\n```\n- Hidden: no\n```\n')),
+    [{ label: 'Decision question', value: 'expand?', section: null }],
+  );
+  assert.throws(() => labeledLines(parseDocument('```\n- Decision question: x\n')), /G4/);
 });
 
 test('the grammar names its rule id for every malformed document', () => {

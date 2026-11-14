@@ -503,6 +503,7 @@ test('a commit failure restores the previous documents and leaves no temp', () =
     },
   });
   assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /\bG20\b/);
   assert.match(result.errors.join('; '), /injected rename failure/);
   assert.equal(fs.readFileSync(assessment, 'utf8'), beforeAssessment);
   assert.equal(fs.readFileSync(decision, 'utf8'), beforeDecision);

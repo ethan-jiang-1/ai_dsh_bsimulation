@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { labeledLines, parseDocument, unfencedText } from '../document.mjs';
+import { sectionBody, topHeaderValue } from '../md.mjs';
 import { exists, read } from '../read.mjs';
 
 const VERDICT_KEYS = ['verdict', 'confidence', 'top_strengths', 'top_risks', 'must_answer', 'kill_criteria', 'basis_refs'];
@@ -19,16 +21,15 @@ function hasContent(value) {
 
 function checkBrief(text) {
   const errors = [];
-  let fields = 0;
-  for (const line of text.split('\n')) {
-    const match = /^-\s*([^:]+):\s*(.*)$/.exec(line.trim());
-    if (!match) continue;
-    fields += 1;
-    if (match[2].trim() === '') errors.push(`brief.md: unfilled field "${match[1].trim()}"`);
+  const doc = parseDocument(text);
+  const rows = labeledLines(doc);
+  for (const row of rows) {
+    if (row.value === '') errors.push(`brief.md: unfilled field "${row.label}"`);
   }
-  if (fields === 0) errors.push('brief.md: no labeled fields; copy the template and fill it');
-  if (!/B-\d+/.test(text)) errors.push('brief.md: does not name a B-* Basis input');
-  if (!/S-\d+|\bbase\b|\bupside\b|\bdownside\b/i.test(text)) {
+  if (rows.length === 0) errors.push('brief.md: no labeled fields; copy the template and fill it');
+  const unfenced = unfencedText(doc);
+  if (!/B-\d+/.test(unfenced)) errors.push('brief.md: does not name a B-* Basis input');
+  if (!/S-\d+|\bbase\b|\bupside\b|\bdownside\b/i.test(unfenced)) {
     errors.push('brief.md: does not name a scenario input');
   }
   return errors;
@@ -37,32 +38,21 @@ function checkBrief(text) {
 const PANEL_REPORTS = ['consensus', 'dissent', 'conditions', 'unanswered'];
 const PLACEHOLDER_REPORT = /^(tbd|todo|pending|n\/a|<.*>|-|—)$/i;
 
-/** The content of one report: a heading section or an inline `label: text`. */
-function reportContent(lines, label) {
-  const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const heading = new RegExp(`^#{1,6}\\s+${escape(label)}\\b`, 'i');
-  const headingIndex = lines.findIndex((line) => heading.test(line.trim()));
-  if (headingIndex >= 0) {
-    for (let i = headingIndex + 1; i < lines.length; i += 1) {
-      const line = lines[i].trim();
-      if (line === '') continue;
-      if (/^#{1,6}\s+/.test(line)) return '';
-      return line;
-    }
-    return '';
+/** The content of one report: a real grammar section or a document-header key. */
+function reportContent(text, label) {
+  const body = sectionBody(text, label);
+  if (body !== null) {
+    const firstLine = body.split('\n').map((line) => line.trim()).find(Boolean) ?? '';
+    return firstLine;
   }
-  const inline = new RegExp(`^\\s*(?:[-*]\\s*)?${escape(label)}\\s*[:：]`, 'i');
-  const inlineIndex = lines.findIndex((line) => inline.test(line));
-  if (inlineIndex < 0) return null;
-  return lines[inlineIndex].replace(inline, '').trim();
+  return topHeaderValue(text, label);
 }
 
 /** The chair must report the four things the spec names, not just create the file. */
 function checkPanelReport(text) {
   const errors = [];
-  const lines = String(text ?? '').split('\n');
   for (const label of PANEL_REPORTS) {
-    const content = reportContent(lines, label);
+    const content = reportContent(text, label);
     if (content === null) errors.push(`PANEL.md does not report ${label}`);
     else if (content === '' || PLACEHOLDER_REPORT.test(content)) errors.push(`PANEL.md ${label} is empty or a placeholder`);
   }

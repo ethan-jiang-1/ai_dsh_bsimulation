@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseDocument, tableRows as docTableRows } from './document.mjs';
 import { appendJournal } from './ledger.mjs';
 import { canonicalPath, insidePath, portableCaseText } from './paths.mjs';
 import {
@@ -83,10 +84,16 @@ export function attachSession(runDir, sessionId) {
 
 function tableRows(file, limit = 20) {
   if (!fs.existsSync(file)) return [];
-  return fs.readFileSync(file, 'utf8')
-    .split('\n')
-    .filter((line) => line.trim().startsWith('|') && !/^\|[\s-:|]+\|$/.test(line.trim()))
-    .slice(-limit);
+  try {
+    const doc = parseDocument(fs.readFileSync(file, 'utf8'));
+    const data = docTableRows(doc);
+    const tables = [...(doc.documentTables ?? []), ...doc.sections.flatMap((section) => section.tables)];
+    const header = tables[0] ? [`| ${tables[0].headers.join(' | ')} |`] : [];
+    const body = data.map(({ cells }) => `| ${cells.join(' | ')} |`);
+    return [...header, ...body].slice(-limit);
+  } catch {
+    return [];
+  }
 }
 
 /** Read-only facts behind the trace: state, the resolved log, its symptoms. */

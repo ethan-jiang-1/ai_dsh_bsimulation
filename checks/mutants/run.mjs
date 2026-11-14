@@ -103,7 +103,7 @@ export const MUTANTS = [
   {
     id: 'M10',
     name: 'non-transactional document write',
-    file: 'packages/bizsim-pack/src/lib/brief-render.mjs',
+    file: 'packages/bizsim-pack/src/lib/write.mjs',
     from: `      fs.writeFileSync(plan.tmp, plan.text, { encoding: 'utf8', mode: 0o600 });`,
     to: `      fs.writeFileSync(plan.file, plan.text, { encoding: 'utf8', mode: 0o600 });`,
     suite: 'tests/cli/commands.spec.mjs',

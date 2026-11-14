@@ -1,0 +1,96 @@
+/**
+ * The shared case-document write channel (rules G17-G20 in docs/design/85-artifact-grammar.md).
+ *
+ * Every helper verifies path containment and symlink rules before touching the
+ * filesystem, stages temp files next to their targets, and rolls back cleanly
+ * with a `GrammarError` naming `G19` (single-file atomic) or `G20` (multi-file
+ * transaction) when a write or rename fails.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { GrammarError, RULE } from './document.mjs';
+import { assertContainedPath } from './paths.mjs';
+
+function tempFor(file) {
+  return `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+}
+
+/** G17/G18/G19: atomic single-document write inside `rootDir`. */
+export function writeAtomic(rootDir, targetFile, content, options = {}) {
+  const { target } = assertContainedPath(rootDir, targetFile, {
+    rejectSymlinks: options.rejectSymlinks ?? true,
+  });
+  const rename = options.rename ?? fs.renameSync;
+  const mode = options.mode ?? 0o600;
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  const tmp = tempFor(target);
+  try {
+    fs.writeFileSync(tmp, String(content ?? ''), { encoding: 'utf8', mode });
+    rename(tmp, target);
+  } catch (error) {
+    fs.rmSync(tmp, { force: true });
+    if (error instanceof GrammarError) throw error;
+    throw new GrammarError(RULE.ATOMIC, `atomic write failed for ${path.basename(target)}: ${error.message}`);
+  }
+  return target;
+}
+
+/** G17/G18/G20: transactional multi-document write inside `rootDir`. */
+export function writeTransaction(rootDir, entries, deps = {}) {
+  const rename = deps.rename ?? fs.renameSync;
+  const rejectSymlinks = deps.rejectSymlinks ?? true;
+  const plans = entries.map((entry) => {
+    const { target } = assertContainedPath(rootDir, entry.file, { rejectSymlinks });
+    const existed = fs.existsSync(target);
+    return {
+      file: target,
+      text: String(entry.text ?? ''),
+      existed,
+      original: existed ? fs.readFileSync(target, 'utf8') : null,
+      tmp: '',
+    };
+  });
+  const temps = [];
+  const renamed = [];
+  try {
+    for (const plan of plans) {
+      fs.mkdirSync(path.dirname(plan.file), { recursive: true });
+      plan.tmp = tempFor(plan.file);
+      fs.writeFileSync(plan.tmp, plan.text, { encoding: 'utf8', mode: 0o600 });
+      temps.push(plan.tmp);
+    }
+    for (const plan of plans) {
+      rename(plan.tmp, plan.file);
+      renamed.push(plan);
+    }
+  } catch (error) {
+    for (const plan of renamed) {
+      try {
+        if (plan.existed) fs.writeFileSync(plan.file, plan.original, 'utf8');
+        else fs.rmSync(plan.file, { force: true });
+      } catch {
+        /* best-effort rollback */
+      }
+    }
+    for (const tmp of temps) fs.rmSync(tmp, { force: true });
+    if (error instanceof GrammarError) throw error;
+    throw new GrammarError(RULE.TRANSACTION, `transaction commit failed: ${error.message}`);
+  }
+  return plans.map((plan) => plan.file);
+}
+
+/** G17/G18/G19: contained append inside `rootDir` (for append-only ledgers/logs). */
+export function appendContained(rootDir, targetFile, content, options = {}) {
+  const { target } = assertContainedPath(rootDir, targetFile, {
+    rejectSymlinks: options.rejectSymlinks ?? true,
+  });
+  const mode = options.mode ?? 0o600;
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  try {
+    fs.appendFileSync(target, String(content ?? ''), { encoding: 'utf8', mode });
+  } catch (error) {
+    if (error instanceof GrammarError) throw error;
+    throw new GrammarError(RULE.ATOMIC, `append failed for ${path.basename(target)}: ${error.message}`);
+  }
+  return target;
+}

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GrammarError, RULE } from './document.mjs';
 
 /** The run-set marker filename; bookkeeping, not a state file. */
 export const RUN_SET_MARKER = '.bizsim.json';
@@ -35,6 +36,47 @@ export function canonicalPath(value) {
 export function insidePath(parent, child) {
   const rel = path.relative(canonicalPath(parent), canonicalPath(child));
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+/**
+ * G17/G18: assert `targetPath` resolves strictly below `rootDir`, naming G18 when
+ * a symlink inside `rootDir` escapes (or when `rejectSymlinks` forbids any
+ * symlinked segment) and G17 on containment escape.
+ */
+export function assertContainedPath(rootDir, targetPath, { rejectSymlinks = false, allowRoot = false } = {}) {
+  const resolvedRoot = path.resolve(rootDir);
+  const canonicalRoot = canonicalPath(resolvedRoot);
+  const raw = String(targetPath ?? '');
+  const resolvedTarget = path.isAbsolute(raw) ? path.resolve(raw) : path.resolve(resolvedRoot, raw);
+  const lexRel = path.relative(resolvedRoot, resolvedTarget);
+  if (lexRel !== '' && !lexRel.startsWith('..') && !path.isAbsolute(lexRel)) {
+    let cursor = resolvedRoot;
+    for (const part of lexRel.split(path.sep)) {
+      cursor = path.join(cursor, part);
+      if (!fs.existsSync(cursor)) {
+        try {
+          if (!fs.lstatSync(cursor).isSymbolicLink()) break;
+        } catch {
+          break;
+        }
+      }
+      const stat = fs.lstatSync(cursor);
+      if (stat.isSymbolicLink()) {
+        if (rejectSymlinks) {
+          throw new GrammarError(RULE.SYMLINK, `${lexRel} is a symlink; refusing to write through it`);
+        }
+        if (!insidePath(canonicalRoot, cursor)) {
+          throw new GrammarError(RULE.SYMLINK, `symlink ${lexRel} leaves the case root (${resolvedRoot})`);
+        }
+      }
+    }
+  }
+  const canonicalTarget = canonicalPath(resolvedTarget);
+  const rel = path.relative(canonicalRoot, canonicalTarget);
+  if ((!allowRoot && rel === '') || rel.startsWith('..') || path.isAbsolute(rel)) {
+    throw new GrammarError(RULE.CONTAINMENT, `presented file is outside the case: ${targetPath}`);
+  }
+  return { target: resolvedTarget, canonical: canonicalTarget, rel: rel.split(path.sep).join('/') };
 }
 
 /**
@@ -83,7 +125,7 @@ function protectedCaseRoots() {
 export function assertCaseTarget(dir) {
   const target = assertCaseRoot(dir);
   if (path.basename(target) === 'runs') {
-    throw new Error(`case target ${target} is a run-set directory, not a case leaf; pass <workspace>/runs/<case>`);
+    throw new GrammarError(RULE.CONTAINMENT, `case target ${target} is a run-set directory, not a case leaf; pass <workspace>/runs/<case>`);
   }
   if (fs.existsSync(target)) {
     const marker = fs.existsSync(path.join(target, '.bizsim.json'));
@@ -94,7 +136,7 @@ export function assertCaseTarget(dir) {
       childRun = false;
     }
     if (marker || childRun) {
-      throw new Error(`case target ${target} is a run set, not a case directory; pass <workspace>/runs/<case>`);
+      throw new GrammarError(RULE.CONTAINMENT, `case target ${target} is a run set, not a case directory; pass <workspace>/runs/<case>`);
     }
   }
   return target;
@@ -104,15 +146,13 @@ export function assertCaseTarget(dir) {
 export function assertCaseRoot(dir) {
   const target = path.resolve(dir);
   const home = dshHome();
-  // Name the narrow root first (profiles/sessions/bizsim/...); the home
-  // containment is the fallback, not a replacement for the specific label.
   for (const root of protectedCaseRoots()) {
     if (insidePath(root.path, target)) {
-      throw new Error(`case root ${target} is inside the ${root.label} (${root.path}); choose a directory outside it`);
+      throw new GrammarError(RULE.CONTAINMENT, `case root ${target} is inside the ${root.label} (${root.path}); choose a directory outside it`);
     }
   }
   if (home && insidePath(home, target)) {
-    throw new Error(`case root ${target} is inside the DSH home (${home}); choose a directory outside it`);
+    throw new GrammarError(RULE.CONTAINMENT, `case root ${target} is inside the DSH home (${home}); choose a directory outside it`);
   }
   return target;
 }

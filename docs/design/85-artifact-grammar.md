@@ -51,9 +51,9 @@ applied. A rule violation is a gate failure, never a silent skip.
 
 | Id | Rule | Why / incident |
 |---|---|---|
-| G14 | A key line is `- key: value` or `* key: value`, optionally indented; the key is `[A-Za-z_][A-Za-z0-9_-]*`; the value is trimmed. | One scanner for `- phase:` and `- outcome_kind:`. |
+| G14 | A key line is `- key: value` or `* key: value` (or top-level `key: value` before the first section), optionally indented; the key is `[A-Za-z_][A-Za-z0-9_-]*`; the value is trimmed. | One scanner for `- phase:`, `- outcome_kind:`, and `validation_verdict:`. |
 | G15 | Keys compare case-insensitively. Two key lines with the same normalised key in one scope are malformed and a read fails naming `G15`. | BUG-072's case-folded header, generalised. |
-| G16 | A key line belongs to its enclosing section; lines before the first section are the document header. A header read stops at the first heading (except for documents that define an explicit `## Header` section). | Prevents a body key being read as the document header. |
+| G16 | A key line belongs to its enclosing section; lines before the first section are the document header. A header read stops at the first heading, and fails naming `G16` if the requested header key appears inside a section body instead. | Prevents a body key being read as the document header. |
 
 ## 6. Paths and identity
 
@@ -62,17 +62,18 @@ applied. A rule violation is a gate failure, never a silent skip.
 | G17 | A path written in a document is relative to the case root, or absolute. Either way it must resolve **inside** the case root; containment is decided on path segments after canonicalisation, never by string prefix. | BUG-073 (run-set root), BUG-074 (cross-workspace same name), and the sibling-prefix mutant. |
 | G18 | A referenced path is resolved through `realpath` before the containment check. A symlink that leaves the case root fails with the rule id. | BUG-071. |
 
-These two rules are executed by the identity layer (`src/lib/paths.mjs`), not by
-the document parser; the parser only hands it the raw path string.
+These two rules are executed by the identity layer (`src/lib/paths.mjs` and
+`src/lib/present-receipt.mjs`), surfacing `G17` and `G18` directly.
 
 ## 7. Writes
 
 | Id | Rule | Why / incident |
 |---|---|---|
-| G19 | A single-document write is atomic: write a sibling temp file, then rename. A failure leaves the previous content intact and no temp file. | BUG-070. |
-| G20 | A multi-document write is transactional: every document commits or none does. A failure restores the originals and removes temps. | BUG-070's cross-file variant. |
+| G19 | A single-document write is atomic: write a sibling temp file, then rename. A failure leaves the previous content intact, removes any temp file, and fails naming `G19`. | BUG-070. |
+| G20 | A multi-document write is transactional: every document commits or none does. A failure restores the originals, removes temps, and fails naming `G20`. | BUG-070's cross-file variant. |
 
-Executed by the write layer; the grammar only states the contract.
+Executed by the shared write layer (`src/lib/write.mjs`); callers write case
+documents through it rather than duplicating ad-hoc temp/rename loops.
 
 ## 8. How a gate reads
 

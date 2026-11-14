@@ -310,7 +310,36 @@ test('a presented FINAL from a different case root does not publish this run', (
   const home = writeSession(runDir, [presentedAt(7, path.join(other, 'deliverables/FINAL.md'))]);
   assert.throws(
     () => withHome(home, () => publishRun(runDir)),
-    /does not reconcile/,
+    (error) => {
+      assert.match(error.message, /does not reconcile/);
+      assert.match(error.message, /\bG17\b/);
+      return true;
+    },
   );
   assert.equal(readState(runDir).status, 'closed_unpublished');
+});
+
+test('G17/G18: publish rejects a cross-workspace receipt or escaping symlink receipt naming its rule id', () => {
+  const runDir = freshClosedRun();
+  const otherRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-other-ws-'));
+  const otherCase = path.join(otherRoot, path.basename(runDir));
+  fs.cpSync(runDir, otherCase, { recursive: true });
+
+  appendPresentReceipt(runDir, {
+    schema: 1,
+    session_id: SESSION,
+    seq: 9,
+    path: path.join(otherCase, 'deliverables/FINAL.md'),
+  });
+  assert.throws(() => withHome(undefined, () => publishRun(runDir)), /\bG17\b/);
+
+  const symRun = freshClosedRun();
+  fs.symlinkSync(path.join(otherCase, 'deliverables'), path.join(symRun, 'escape'));
+  appendPresentReceipt(symRun, {
+    schema: 1,
+    session_id: SESSION,
+    seq: 9,
+    path: 'escape/FINAL.md',
+  });
+  assert.throws(() => withHome(undefined, () => publishRun(symRun)), /\bG18\b/);
 });

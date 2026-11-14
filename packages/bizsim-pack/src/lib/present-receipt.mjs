@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { canonicalPath } from './paths.mjs';
+import { GrammarError, RULE } from './document.mjs';
+import { assertContainedPath, canonicalPath } from './paths.mjs';
 import { readState } from './state.mjs';
+import { appendContained } from './write.mjs';
 
 const RECEIPT_FILE = 'logs/present.jsonl';
 const RECEIPT_SCHEMA = 1;
@@ -41,14 +43,15 @@ export function findCaseRootForFile(file, limit = 8) {
 
 /** A case-relative, slash-separated path, or null for an escape. */
 export function caseRelativePath(caseDir, file) {
-  const rel = path.relative(canonicalPath(caseDir), canonicalPath(file));
-  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
-  return rel.split(path.sep).join('/');
+  try {
+    return assertContainedPath(caseDir, file).rel;
+  } catch {
+    return null;
+  }
 }
 
 export function makePresentReceipt({ sessionId, seq, callId, turn, caseDir, file, pack, now = new Date().toISOString() }) {
-  const rel = caseRelativePath(caseDir, file);
-  if (!rel) throw new Error(`presented file is outside the case: ${file}`);
+  const { rel } = assertContainedPath(caseDir, file);
   if (typeof sessionId !== 'string' || sessionId.trim() === '') throw new Error('receipt needs a session id');
   if (!Number.isInteger(seq) || seq < 0) throw new Error('receipt needs a non-negative seq');
   return {
@@ -64,9 +67,7 @@ export function makePresentReceipt({ sessionId, seq, callId, turn, caseDir, file
 }
 
 export function appendPresentReceipt(runDir, row) {
-  const file = receiptPath(runDir);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.appendFileSync(file, `${JSON.stringify(row)}\n`, { encoding: 'utf8', mode: 0o600 });
+  const file = appendContained(runDir, RECEIPT_FILE, `${JSON.stringify(row)}\n`, { mode: 0o600 });
   try {
     fs.chmodSync(file, 0o600);
   } catch {
@@ -95,16 +96,46 @@ export function readPresentReceipts(runDir) {
 
 /**
  * The newest receipt for one session and one case-relative file, or null. A
- * path outside the case is ignored even if a row claims it.
+ * path outside the case or traversing an escaping symlink never matches.
  */
 export function findPresentReceipt(runDir, sessionId, relativeFile) {
   const expected = canonicalPath(path.resolve(runDir, relativeFile));
   for (const row of readPresentReceipts(runDir).reverse()) {
     if (row.session_id !== sessionId) continue;
     if (path.isAbsolute(row.path) || row.path.split('/').includes('..')) continue;
-    const candidate = path.resolve(runDir, row.path);
-    if (canonicalPath(candidate) !== expected) continue;
-    return row;
+    try {
+      const { canonical } = assertContainedPath(runDir, row.path);
+      if (canonical !== expected) continue;
+      return row;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+/**
+ * G17/G18: surface the containment or symlink error when a receipt row for
+ * `sessionId` names a path outside `runDir` or traverses an escaping symlink.
+ */
+export function findReceiptContainmentError(runDir, sessionId) {
+  for (const row of readPresentReceipts(runDir).reverse()) {
+    if (row.session_id !== sessionId) continue;
+    if (path.isAbsolute(row.path) || row.path.split('/').includes('..')) {
+      try {
+        assertContainedPath(runDir, row.path);
+      } catch (error) {
+        return error instanceof GrammarError
+          ? error
+          : new GrammarError(RULE.CONTAINMENT, `receipt path escapes the case: ${row.path}`);
+      }
+      return new GrammarError(RULE.CONTAINMENT, `receipt path is not case-relative: ${row.path}`);
+    }
+    try {
+      assertContainedPath(runDir, row.path);
+    } catch (error) {
+      return error;
+    }
   }
   return null;
 }

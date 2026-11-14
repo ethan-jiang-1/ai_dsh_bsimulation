@@ -15,6 +15,7 @@ import { headerValue } from './md.mjs';
 import { assertAgentPack } from './gates/agent-pack.mjs';
 import { portableCaseText } from './paths.mjs';
 import { mutateState, nowIso, readState, withLock } from './state.mjs';
+import { appendContained, writeAtomic } from './write.mjs';
 
 export { decisionNoteValue, decisionRows, hasDecisionTypeAt, latestDecision };
 
@@ -23,26 +24,21 @@ function cell(value) {
 }
 
 export function appendCheckLog(runDir, gate, ok, detail = '') {
-  const file = path.join(runDir, 'logs/checks.md');
-  fs.mkdirSync(path.dirname(file), { recursive: true });
   const row = `| ${nowIso()} | ${gate} | ${ok ? 'PASS' : 'FAIL'} | ${cell(portableCaseText(runDir, detail))} |\n`;
-  fs.appendFileSync(file, row, 'utf8');
+  appendContained(runDir, 'logs/checks.md', row);
 }
 
 export function appendJournal(runDir, actor, text) {
-  const file = path.join(runDir, 'journal.md');
   const entry = `\n## ${nowIso()} · ${actor}\n\n${text}\n`;
-  fs.appendFileSync(file, entry, 'utf8');
+  appendContained(runDir, 'journal.md', entry);
 }
 
-/** Next free DEC-NNN, derived from the ledger rather than the state revision. */
+/** Next free DEC-NNN, derived from the ledger through the artifact grammar. */
 function nextDecisionId(runDir) {
-  const file = path.join(runDir, 'decisions/DECISIONS.md');
   let highest = 0;
-  if (fs.existsSync(file)) {
-    for (const match of fs.readFileSync(file, 'utf8').matchAll(/^\|\s*DEC-(\d+)\s*\|/gm)) {
-      highest = Math.max(highest, Number(match[1]));
-    }
+  for (const row of decisionRows(runDir)) {
+    const match = /^DEC-(\d+)$/.exec(row.id);
+    if (match) highest = Math.max(highest, Number(match[1]));
   }
   return `DEC-${String(highest + 1).padStart(3, '0')}`;
 }
@@ -144,7 +140,6 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
   if (type === 'frame_run') facts.push(`candidate_drafting=${authorizeCandidates ? 'authorized' : 'not_authorized'}`);
   const noteText = [note, ...facts].filter(Boolean).join('; ');
   return withLock(runDir, () => {
-    const decisions = path.join(runDir, 'decisions/DECISIONS.md');
     const state = readState(runDir);
     if (state.phase === 'closed') throw new Error('cannot record a decision on a closed run; its status is terminal');
     if (state.status === 'superseded') throw new Error('run is superseded; it accepts no decisions');
@@ -245,7 +240,7 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
     }
     const id = nextDecisionId(runDir);
     const row = `| ${id} | ${cell(type)} | ${state.phase} | ${cell(option)} | ${cell(effectiveCandidate)} | ${ownerColumn} | confirmed | ${cell(noteText)} |\n`;
-    fs.appendFileSync(decisions, row, 'utf8');
+    appendContained(runDir, 'decisions/DECISIONS.md', row);
     mutateState(runDir, (next) => {
       next.active_decision = id;
       // A multi-member set is the H1 fact; the single-slot active candidate is
@@ -301,12 +296,11 @@ export function appendFeedback(runDir, { source = 'human', text, disposition = '
   return withLock(runDir, () => {
     const state = readState(runDir);
     const file = path.join(runDir, 'human/FEEDBACK.md');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
     if (!fs.existsSync(file)) {
-      fs.writeFileSync(file, '# Feedback (append-only)\n\n| timestamp | phase | source | session_id | feedback | disposition | route | evidence |\n|---|---|---|---|---|---|---|---|\n', 'utf8');
+      writeAtomic(runDir, 'human/FEEDBACK.md', '# Feedback (append-only)\n\n| timestamp | phase | source | session_id | feedback | disposition | route | evidence |\n|---|---|---|---|---|---|---|---|\n');
     }
     const row = `| ${nowIso()} | ${state.phase} | ${source} | ${state.session_id ?? 'none'} | ${cell(text)} | ${cell(disposition)} | ${cell(route)} | ${cell(evidence)} |\n`;
-    fs.appendFileSync(file, row, 'utf8');
+    appendContained(runDir, 'human/FEEDBACK.md', row);
     return row;
   });
 }

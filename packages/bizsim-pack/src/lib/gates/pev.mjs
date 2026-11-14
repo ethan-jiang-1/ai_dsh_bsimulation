@@ -91,8 +91,13 @@ function checkPlanHooks(plan, rel, errors) {
   return hookIds;
 }
 
+function readVerdict(text) {
+  const raw = headerValue(text, 'validation_verdict');
+  return raw ? raw.split(/\s+/)[0].toLowerCase() : null;
+}
+
 function checkValidateEvidence(validate, hookIds, rel, errors) {
-  const verdict = validate.match(/^\s*validation_verdict:\s*(\S+)\s*$/im)?.[1]?.toLowerCase();
+  const verdict = readVerdict(validate);
   if (verdict && !['pass', 'fail', 'human_review_required'].includes(verdict)) {
     errors.push(`${rel}: VALIDATE.md validation_verdict ${verdict} is not pass|fail|human_review_required`);
   }
@@ -291,8 +296,7 @@ export function checkPev(runDir) {
     checkPevEvidence({ rel: `${lane.rel}/${newest}`, iterDir, runDir, state, errors, notes });
     const validate = path.join(iterDir, 'VALIDATE.md');
     if (exists(validate)) {
-      const text = read(validate);
-      const verdict = text.match(/^\s*validation_verdict:\s*(\S+)\s*$/im)?.[1]?.toLowerCase();
+      const verdict = readVerdict(read(validate));
       if (!verdict) {
         errors.push(`${lane.rel}/${newest}/VALIDATE.md missing validation_verdict`);
       } else if (verdict !== 'pass') {

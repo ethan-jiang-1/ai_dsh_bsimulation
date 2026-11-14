@@ -86,7 +86,7 @@ test('a D-ID evidence token must resolve', () => {
   fs.appendFileSync(file, [
     '| decision_id | claim | basis_refs | evidence_refs | confidence | impact | status | reviewer | plan_effect |',
     '|---|---|---|---|---|---|---|---|---|',
-    '| D-002 | second claim | B-001 | SRC-9 | medium | high | accepted | base |',
+    '| D-002 | second claim | B-001 | SRC-9 | medium | high | accepted | human:lead | base |',
     '',
   ].join('\n'), 'utf8');
   const result = runGate(runDir, 'sources');

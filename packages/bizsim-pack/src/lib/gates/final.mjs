@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { hasDecisionTypeAt, latestDecision } from '../ledger.mjs';
+import { decisionRows, hasDecisionTypeAt, latestDecision } from '../ledger.mjs';
 import { exists, read } from '../read.mjs';
 import { sectionBody, sectionTable, topHeaderValue } from '../md.mjs';
 import { readState } from '../state.mjs';
@@ -36,9 +36,7 @@ const SETTLED = ['accepted', 'revised'];
 const EVIDENCE_REFERENCE = /B-\d+|D-\d+|DEC-\d+|`[^`]+`|[\w./-]+\.(md|json|ya?ml|csv)/;
 
 function decisionExists(runDir, id) {
-  const file = path.join(runDir, 'decisions/DECISIONS.md');
-  if (!exists(file)) return false;
-  return new RegExp(`^\\|\\s*${id}\\s*\\|`, 'm').test(read(file));
+  return decisionRows(runDir).some((row) => row.id === id);
 }
 
 /** D-ID status from the v5 assessment register; empty for a legacy row set. */

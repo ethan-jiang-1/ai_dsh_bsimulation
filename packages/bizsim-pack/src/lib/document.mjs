@@ -1,9 +1,10 @@
 /**
  * The artifact grammar: one parser for every document a gate reads.
  *
- * Norm: docs/design/85-artifact-grammar.md (rules G1-G16). G17-G20 are executed
- * by `paths.mjs` and the write layer, not here. A grammar violation is an
- * `issue` with a rule id; callers fail the read (never skip the document).
+ * Norm: docs/design/85-artifact-grammar.md (rules G1-G20). G17-G20 are executed
+ * by `paths.mjs` and `write.mjs`, using the shared `RULE` and `GrammarError`
+ * definitions exported here. Every public structural query fails closed with
+ * `GrammarError` on a grammar violation (never silently skips).
  */
 export const RULE = Object.freeze({
   ENCODING: 'G1',
@@ -22,6 +23,10 @@ export const RULE = Object.freeze({
   KEY: 'G14',
   KEY_CASE: 'G15',
   KEY_SCOPE: 'G16',
+  CONTAINMENT: 'G17',
+  SYMLINK: 'G18',
+  ATOMIC: 'G19',
+  TRANSACTION: 'G20',
 });
 
 /** G10: split a table row on unescaped pipes, dropping the outer edges. */
@@ -99,15 +104,65 @@ const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/;
 const DELIMITER = /^\s*\|?[\s:|-]+\|?\s*$/;
 const DELIMITER_CELL = /^:?-+:?$/;
 const KEY_LINE = /^\s*[-*]\s+([A-Za-z_][A-Za-z0-9_-]*)\s*:\s*(.*)$/;
+const HEADER_KEY_LINE = /^\s*(?:[-*]\s+)?([A-Za-z_][A-Za-z0-9_-]*)\s*:\s*(.*)$/;
+const LABELED_LINE = /^\s*[-*]\s+([^:]+):\s*(.*)$/;
 
 function isTableLine(line) {
   return line.trim().startsWith('|');
 }
 
+function assertDocClean(doc) {
+  const issue = doc.issues[0];
+  if (issue) throw new GrammarError(issue.rule, issue.message);
+}
+
+function assertSectionClean(section) {
+  if (section.ambiguous) {
+    const issue = section.ambiguousIssue ?? { rule: RULE.DUPLICATE, message: `heading "${section.name}" appears more than once at the same level` };
+    throw new GrammarError(issue.rule, issue.message);
+  }
+}
+
+function wireSectionHierarchy(sections, byName) {
+  // G6: a section body ends at the next heading of level <= its own.
+  for (let index = 0; index < sections.length; index += 1) {
+    const section = sections[index];
+    for (let next = index + 1; next < sections.length; next += 1) {
+      if (sections[next].level <= section.level) {
+        section.end = sections[next].start;
+        section.bodyEnd = sections[next].start;
+        break;
+      }
+    }
+    for (let back = index - 1; back >= 0; back -= 1) {
+      if (sections[back].level < section.level) {
+        section.parent = sections[back].normalized;
+        break;
+      }
+    }
+  }
+  // G8: duplicate sibling headings are ambiguous.
+  const seen = new Map();
+  for (const section of sections) {
+    const key = `${section.parent ?? ''}|${section.level}|${section.normalized}`;
+    if (seen.has(key)) {
+      const first = seen.get(key);
+      const message = `heading "${section.name}" appears more than once at the same level`;
+      if (!first.ambiguousIssue) first.ambiguousIssue = { rule: RULE.DUPLICATE, message };
+      first.ambiguous = true;
+      section.ambiguous = true;
+      section.ambiguousIssue = section.ambiguousIssue ?? { rule: RULE.DUPLICATE, message };
+    } else {
+      seen.set(key, section);
+    }
+    if (!byName.has(section.normalized)) byName.set(section.normalized, section);
+  }
+}
+
 /**
  * Parse a document into blocks, sections, tables, and keys. Never throws: the
- * caller decides whether an issue fails the read, which keeps the parser usable
- * by the corpus and by diagnostics.
+ * query functions fail closed on `issues`, keeping `parseDocument` usable by
+ * diagnostics and corpus inspection.
  */
 export function parseDocument(text) {
   const lines = normalizeLines(text);
@@ -143,45 +198,11 @@ export function parseDocument(text) {
     });
   }
 
-  // G6: a section body ends at the next heading of level <= its own.
-  for (let index = 0; index < sections.length; index += 1) {
-    const section = sections[index];
-    for (let next = index + 1; next < sections.length; next += 1) {
-      if (sections[next].level <= section.level) {
-        section.end = sections[next].start;
-        section.bodyEnd = sections[next].start;
-        break;
-      }
-    }
-    // Parent: the nearest preceding section with a smaller level.
-    for (let back = index - 1; back >= 0; back -= 1) {
-      if (sections[back].level < section.level) {
-        section.parent = sections[back].normalized;
-        break;
-      }
-    }
-  }
-
-  // G8: duplicate sibling headings are ambiguous.
-  const seen = new Map();
-  for (const section of sections) {
-    const key = `${section.parent ?? ''}|${section.level}|${section.normalized}`;
-    if (seen.has(key)) {
-      const first = seen.get(key);
-      const message = `heading "${section.name}" appears more than once at the same level`;
-      // Scoped: only a read of this section fails; another section still reads.
-      if (!first.ambiguousIssue) first.ambiguousIssue = { rule: RULE.DUPLICATE, message };
-      first.ambiguous = true;
-      section.ambiguous = true;
-      section.ambiguousIssue = section.ambiguousIssue ?? { rule: RULE.DUPLICATE, message };
-    } else {
-      seen.set(key, section);
-    }
-    if (!byName.has(section.normalized)) byName.set(section.normalized, section);
-  }
+  wireSectionHierarchy(sections, byName);
 
   const documentTables = [];
-  // G10-G13: tables, scoped to their section.
+  const documentTableIssues = [];
+  // G10-G13: tables, scoped to their section or document header.
   const sectionOfLine = (line) => sectionAt({ sections }, line);
   for (let index = 0; index < lines.length; index += 1) {
     if (flags[index] || !isTableLine(lines[index])) continue;
@@ -195,32 +216,34 @@ export function parseDocument(text) {
     const section = sectionOfLine(start);
     const cells = rows.map((row) => splitRow(row));
     if (cells.length < 2) continue;
-    if (!section) {
-      // A table before the first section is still a register (baseline frame).
-      if (DELIMITER.test(rows[1]) && cells[1].every((cell) => DELIMITER_CELL.test(cell.trim()))) {
-        documentTables.push({ headers: cells[0].map((cell) => cell.toLowerCase()), data: cells.slice(2) });
-      }
-      continue;
-    }
+    const targetIssues = section ? section.tableIssues : documentTableIssues;
+    const label = section ? `"${section.name}"` : 'document header';
     if (!DELIMITER.test(rows[1]) || !cells[1].every((cell) => DELIMITER_CELL.test(cell.trim()))) {
-      section.tableIssues.push({ rule: RULE.DELIMITER, message: `table under "${section.name}" has no delimiter row` });
+      targetIssues.push({ rule: RULE.DELIMITER, message: `table under ${label} has no delimiter row` });
       continue;
     }
     const width = cells[0].length;
     for (let row = 2; row < cells.length; row += 1) {
       if (cells[row].length !== width) {
-        section.tableIssues.push({ rule: RULE.WIDTH, message: `table under "${section.name}" row ${row - 1} has ${cells[row].length} cells, header has ${width}` });
+        targetIssues.push({ rule: RULE.WIDTH, message: `table under ${label} row ${row - 1} has ${cells[row].length} cells, header has ${width}` });
       }
     }
-    const table = { headers: cells[0].map((cell) => cell.toLowerCase()), data: cells.slice(2) };
-    if (section.tables.length > 0) {
-      section.tableIssues.push({ rule: RULE.ONE_TABLE, message: `section "${section.name}" holds more than one table` });
+    const table = { headers: cells[0].map((cell) => cell.toLowerCase()), data: cells.slice(2), startLine: start, endLine: index };
+    if (section) {
+      if (section.tables.length > 0) {
+        section.tableIssues.push({ rule: RULE.ONE_TABLE, message: `section "${section.name}" holds more than one table` });
+      }
+      section.tables.push(table);
+    } else {
+      if (documentTables.length > 0) {
+        documentTableIssues.push({ rule: RULE.ONE_TABLE, message: 'document header holds more than one table' });
+      }
+      documentTables.push(table);
     }
-    section.tables.push(table);
   }
 
-  // G14-G16: key lines. The document header (before the first section) is the
-  // one key scope; a section's bullets repeat keys by design and are not a scope.
+  // G14-G16: key lines. The document header (before the first section) accepts
+  // both `- key: value` and top-level `key: value`, case-folded under one scope.
   const header = new Map();
   const headerKeys = [];
   const headerIssues = [];
@@ -228,7 +251,7 @@ export function parseDocument(text) {
     const section = sectionOfLine(index);
     if (section) break;
     if (flags[index]) continue;
-    const match = lines[index].match(KEY_LINE);
+    const match = lines[index].match(HEADER_KEY_LINE);
     if (!match) continue;
     const key = match[1].toLowerCase();
     const value = match[2].trim();
@@ -240,7 +263,19 @@ export function parseDocument(text) {
     }
   }
 
-  return { lines, fences: flags, issues, sections, byName, documentTables, header, headerKeys, headerIssues, title };
+  return {
+    lines,
+    fences: flags,
+    issues,
+    sections,
+    byName,
+    documentTables,
+    documentTableIssues,
+    header,
+    headerKeys,
+    headerIssues,
+    title,
+  };
 }
 
 /**
@@ -254,16 +289,25 @@ export function sectionAt(doc, line) {
 }
 
 /**
- * Every table row in the document, with the section that owns it. This is the
- * one way a gate reads a row register (D-*, B-*): the text is scanned by the
- * grammar, not by a per-gate `/^\|\s*D-\d+/` regex.
+ * Every table row in the document, with the section that owns it. Fails closed
+ * on G4, G8, and G11-G13 across both sectionless and sectioned tables.
  */
 export function tableRows(doc) {
+  assertDocClean(doc);
+  if ((doc.documentTableIssues ?? []).length > 0) {
+    const issue = doc.documentTableIssues[0];
+    throw new GrammarError(issue.rule, issue.message);
+  }
   const rows = [];
   for (const table of doc.documentTables ?? []) {
     for (const cells of table.data) rows.push({ section: null, cells });
   }
   for (const section of doc.sections) {
+    assertSectionClean(section);
+    if (section.tableIssues.length > 0) {
+      const issue = section.tableIssues[0];
+      throw new GrammarError(issue.rule, issue.message);
+    }
     for (const table of section.tables) {
       for (const cells of table.data) rows.push({ section: section.normalized, cells });
     }
@@ -272,9 +316,8 @@ export function tableRows(doc) {
 }
 
 /**
- * Rows of every table whose first cell matches `id`, with trimmed cells. This
- * is the one row-register read: a gate selects rows by id, never by scanning
- * raw lines for a `| D-… |` pattern.
+ * Rows of every table whose first cell matches `id`, with trimmed cells. Fails
+ * closed on any grammar violation in the document's tables or headings.
  */
 export function registerRows(doc, id) {
   return tableRows(doc)
@@ -282,8 +325,9 @@ export function registerRows(doc, id) {
     .filter((cells) => id.test((cells[0] ?? '').trim()));
 }
 
-/** Every key line outside fences, with its scope (null = document header). */
+/** Every `- key: value` line outside fences, with its scope (null = document header). */
 export function keyLines(doc) {
+  assertDocClean(doc);
   const rows = [];
   for (let index = 0; index < doc.lines.length; index += 1) {
     if (doc.fences[index]) continue;
@@ -295,15 +339,33 @@ export function keyLines(doc) {
   return rows;
 }
 
-/** G8: the section, or null; an ambiguous name throws. */
+/** Every `- Label: value` bullet line outside fences (allowing multi-word labels). */
+export function labeledLines(doc) {
+  assertDocClean(doc);
+  const rows = [];
+  for (let index = 0; index < doc.lines.length; index += 1) {
+    if (doc.fences[index]) continue;
+    const match = doc.lines[index].match(LABELED_LINE);
+    if (!match) continue;
+    const section = sectionAt(doc, index);
+    rows.push({ label: match[1].trim(), value: match[2].trim(), section: section ? section.normalized : null });
+  }
+  return rows;
+}
+
+/** Unfenced document text, failing closed on G4 unclosed fences. */
+export function unfencedText(doc) {
+  assertDocClean(doc);
+  return doc.lines.filter((_, index) => !doc.fences[index]).join('\n');
+}
+
+/** G4/G8: the section, or null; an unclosed fence or ambiguous name throws. */
 export function findSection(doc, heading) {
+  assertDocClean(doc);
   const name = normalizeHeading(heading);
   const section = doc.byName.get(name);
   if (!section) return null;
-  if (section.ambiguous) {
-    const issue = section.ambiguousIssue ?? { rule: RULE.DUPLICATE, message: `heading "${section.name}" appears more than once at the same level` };
-    throw new GrammarError(issue.rule, issue.message);
-  }
+  assertSectionClean(section);
   return section;
 }
 
@@ -317,13 +379,21 @@ export function tableOf(section) {
   return section.tables[0] ?? null;
 }
 
-/** G14/G15: the first key line outside fences, case-insensitive. */
-export function keyOf(doc, key) {
+/** G14/G15/G16: document-header key lookup; fails on duplicates or misplaced body keys. */
+export function headerOf(doc, key) {
+  assertDocClean(doc);
+  const issue = doc.headerIssues[0];
+  if (issue) throw new GrammarError(issue.rule, issue.message);
   const wanted = String(key ?? '').toLowerCase();
+  if (doc.header.has(wanted)) return doc.header.get(wanted);
   for (let index = 0; index < doc.lines.length; index += 1) {
     if (doc.fences[index]) continue;
-    const match = doc.lines[index].match(KEY_LINE);
-    if (match && match[1].toLowerCase() === wanted) return match[2].trim();
+    const section = sectionAt(doc, index);
+    if (!section) continue;
+    const match = doc.lines[index].match(HEADER_KEY_LINE);
+    if (match && match[1].toLowerCase() === wanted) {
+      throw new GrammarError(RULE.KEY_SCOPE, `header key "${wanted}" appears under section "${section.name}", after the first heading`);
+    }
   }
   return null;
 }

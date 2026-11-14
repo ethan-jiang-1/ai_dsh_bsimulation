@@ -1,17 +1,12 @@
 /**
- * Structural reads over an artifact, as queries on the grammar parser.
+ * Structural reads over an artifact, as fail-closed queries on the grammar parser.
  *
  * The rules live in `docs/design/85-artifact-grammar.md`; the parser lives in
- * `document.mjs`. These helpers keep their historical signatures so every gate
- * reads through one parser, and they fail the read on a grammar violation
- * instead of answering from raw text.
- *
- * `has()` is deliberately not a structural predicate: it is a case-insensitive
- * substring over the whole document, for prose or value checks only. A heading,
- * a table, or a key line is read with `hasSection`/`sectionTable`/
- * `topHeaderValue`, never with `has('## ...')`.
+ * `document.mjs`. Every helper here fails closed with `GrammarError` on a
+ * grammar violation (`G4`, `G8`, `G11`-`G13`, `G15`-`G16`) rather than
+ * answering from raw text or skipping malformed constructs.
  */
-import { parseDocument, findSection, tableOf, keyOf, grammarIssue, GrammarError, splitRow } from './document.mjs';
+import { parseDocument, findSection, tableOf, headerOf, grammarIssue, GrammarError, splitRow } from './document.mjs';
 
 export { splitRow };
 
@@ -20,11 +15,6 @@ function docOf(text) {
   const issue = grammarIssue(doc);
   if (issue) throw new GrammarError(issue.rule, issue.message);
   return doc;
-}
-
-/** Prose/value containment only; never a structural read. */
-export function has(text, needle) {
-  return String(text ?? '').toLowerCase().includes(String(needle ?? '').toLowerCase());
 }
 
 /** True when a real section with that name exists outside fenced code. */
@@ -57,19 +47,17 @@ export function sectionTable(text, heading) {
 }
 
 /**
- * Value of a `- key: value` line in the document header — before the first
- * section and outside fenced code. A section body cannot supply a top field.
+ * Value of a document-header key (`- key: value`, `* key: value`, or top-level
+ * `key: value` before the first section, outside fences). Throws `G15` on
+ * case-folded duplicates and `G16` if the key was placed inside a section body.
  */
 export function topHeaderValue(text, key) {
-  const doc = docOf(text);
-  const issue = doc.headerIssues[0];
-  if (issue) throw new GrammarError(issue.rule, issue.message);
-  return doc.header.get(String(key ?? '').toLowerCase()) ?? null;
+  return headerOf(docOf(text), key);
 }
 
-/** Value of the first `- key: value` line outside fences, case-insensitive. */
+/** Document-header key lookup (unified with `topHeaderValue` under G14-G16). */
 export function headerValue(text, key) {
-  return keyOf(docOf(text), key);
+  return headerOf(docOf(text), key);
 }
 
 export function columnIndex(headers, ...needles) {

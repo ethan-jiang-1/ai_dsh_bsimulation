@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { findSection, parseDocument, splitRow, tableOf } from './document.mjs';
 import { decisionRows } from './ledger.mjs';
+import { writeAtomic } from './write.mjs';
 
 const PLAN_FILE = 'research/plan.json';
 const RESULTS_FILE = 'research/results.json';
@@ -15,9 +17,8 @@ function readJson(file, label) {
   }
 }
 
-function writeJson(file, data) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+function writeJson(runDir, relFile, data) {
+  writeAtomic(runDir, relFile, `${JSON.stringify(data, null, 2)}\n`);
 }
 
 export function readPlan(runDir) {
@@ -25,7 +26,7 @@ export function readPlan(runDir) {
 }
 
 export function writePlan(runDir, plan) {
-  writeJson(path.join(runDir, PLAN_FILE), plan);
+  writeJson(runDir, PLAN_FILE, plan);
   const lines = [
     '# Research plan',
     '',
@@ -45,7 +46,7 @@ export function writePlan(runDir, plan) {
     `Output handling: ${plan.output_handling}`,
     '',
   ];
-  fs.writeFileSync(path.join(runDir, 'research/RESEARCH_PLAN.md'), lines.join('\n'), 'utf8');
+  writeAtomic(runDir, 'research/RESEARCH_PLAN.md', lines.join('\n'));
 }
 
 export function validatePlan(plan) {
@@ -74,7 +75,7 @@ export function readResults(runDir) {
 }
 
 export function writeResults(runDir, data) {
-  writeJson(path.join(runDir, RESULTS_FILE), data);
+  writeJson(runDir, RESULTS_FILE, data);
   const lines = [
     '# Research results',
     '',
@@ -83,7 +84,7 @@ export function writeResults(runDir, data) {
     ...(data.results ?? []).map((row) => `| ${row.source_id} | ${row.url} | ${row.retrieved_at} | ${row.sha256} | ${row.license} | ${row.freshness} | ${row.quality} | ${row.note ?? ''} |`),
     '',
   ];
-  fs.writeFileSync(path.join(runDir, 'research/RESULTS.md'), lines.join('\n'), 'utf8');
+  writeAtomic(runDir, 'research/RESULTS.md', lines.join('\n'));
 }
 
 export function readSources(runDir) {
@@ -93,7 +94,7 @@ export function readSources(runDir) {
 }
 
 export function writeSources(runDir, data) {
-  writeJson(path.join(runDir, SOURCES_FILE), data);
+  writeJson(runDir, SOURCES_FILE, data);
 }
 
 function sourceRow(source) {
@@ -103,29 +104,35 @@ function sourceRow(source) {
 /** Append one source row to the `## Sources` human table; the JSON is the machine view. */
 export function appendSourceRow(runDir, source) {
   const file = path.join(runDir, 'basis/BASIS.md');
-  const lines = fs.readFileSync(file, 'utf8').split('\n');
-  const start = lines.findIndex((line) => /^##\s+Sources\s*$/i.test(line.trim()));
-  if (start < 0) throw new Error('basis/BASIS.md has no ## Sources table');
-  let insert = -1;
-  for (let i = start + 1; i < lines.length; i += 1) {
-    if (/^##\s+/.test(lines[i])) break;
-    if (lines[i].trim().startsWith('|')) insert = i;
-  }
-  if (insert < 0) throw new Error('basis/BASIS.md ## Sources has no table');
-  lines.splice(insert + 1, 0, sourceRow(source));
-  fs.writeFileSync(file, lines.join('\n'), 'utf8');
+  const doc = parseDocument(fs.readFileSync(file, 'utf8'));
+  const section = findSection(doc, 'Sources');
+  if (!section) throw new Error('basis/BASIS.md has no ## Sources table');
+  const table = tableOf(section);
+  if (!table) throw new Error('basis/BASIS.md ## Sources has no table');
+  const lines = [...doc.lines];
+  lines.splice(table.endLine, 0, sourceRow(source));
+  writeAtomic(runDir, 'basis/BASIS.md', lines.join('\n'));
 }
 
 /** Update the human readiness cell for one source (the JSON is updated separately). */
 export function updateSourceReadiness(runDir, sourceId, readiness) {
   const file = path.join(runDir, 'basis/BASIS.md');
-  const lines = fs.readFileSync(file, 'utf8').split('\n');
-  const index = lines.findIndex((line) => new RegExp(`^\\|\\s*${sourceId}\\s*\\|`).test(line.trim()));
-  if (index < 0) throw new Error(`source ${sourceId} is missing from ## Sources`);
-  const cells = lines[index].trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
-  cells[5] = readiness;
-  lines[index] = `| ${cells.join(' | ')} |`;
-  fs.writeFileSync(file, lines.join('\n'), 'utf8');
+  const doc = parseDocument(fs.readFileSync(file, 'utf8'));
+  const table = tableOf(findSection(doc, 'Sources'));
+  if (!table) throw new Error(`source ${sourceId} is missing from ## Sources`);
+  const lines = [...doc.lines];
+  let updated = false;
+  for (let i = table.startLine + 2; i < table.endLine; i += 1) {
+    const cells = splitRow(lines[i]);
+    if (cells[0] === sourceId) {
+      cells[5] = readiness;
+      lines[i] = `| ${cells.join(' | ')} |`;
+      updated = true;
+      break;
+    }
+  }
+  if (!updated) throw new Error(`source ${sourceId} is missing from ## Sources`);
+  writeAtomic(runDir, 'basis/BASIS.md', lines.join('\n'));
 }
 
 export function nextSourceId(sources) {

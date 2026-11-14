@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseDocument, registerRows } from './document.mjs';
+import { topHeaderValue } from './md.mjs';
 
 /** Numeric iteration suffix of `iter-<n>`; null otherwise. The `iter-<n>` naming
  * contract has one owner (here); the PEV gate imports it. */
@@ -22,8 +23,13 @@ function pevAttempts(runDir, candidate) {
     if (iteration === null) continue;
     const validate = path.join(lane, name, 'VALIDATE.md');
     if (!fs.existsSync(validate)) continue;
-    const verdict = fs.readFileSync(validate, 'utf8')
-      .match(/^\s*validation_verdict:\s*(\S+)\s*$/im)?.[1]?.toLowerCase() ?? 'unreadable';
+    let verdict = 'unreadable';
+    try {
+      const raw = topHeaderValue(fs.readFileSync(validate, 'utf8'), 'validation_verdict');
+      if (raw) verdict = raw.split(/\s+/)[0].toLowerCase();
+    } catch {
+      verdict = 'unreadable';
+    }
     attempts.push({ iteration, verdict });
   }
   return attempts.sort((a, b) => a.iteration - b.iteration);
@@ -86,14 +92,7 @@ export function comparisonSet(runDir) {
 
 /** True when a row of `type` was recorded at one of `phases` (the row's node). */
 export function hasDecisionTypeAt(runDir, type, phases) {
-  const file = path.join(runDir, 'decisions/DECISIONS.md');
-  if (!fs.existsSync(file)) return false;
-  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
-    const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
-    if (cells.length < 3) continue;
-    if (cells[0].startsWith('DEC-') && cells[1] === type && phases.includes(cells[2])) return true;
-  }
-  return false;
+  return decisionRows(runDir).some((row) => row.type === type && phases.includes(row.phase));
 }
 
 /**

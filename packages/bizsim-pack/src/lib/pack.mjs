@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readBrief } from './brief.mjs';
+import { topHeaderValue } from './md.mjs';
 import { readQuestionSafe } from './navigation.mjs';
 import { languageOf, readState } from './state.mjs';
 
@@ -195,9 +196,14 @@ function validationAppendix(runDir, c) {
     for (const name of fs.readdirSync(dir).filter((item) => /^iter-\d+$/.test(item))) {
       const file = path.join(dir, name, 'VALIDATE.md');
       if (!fs.existsSync(file)) continue;
-      const match = fs.readFileSync(file, 'utf8').match(/validation_verdict:\s*([a-z_]+)/i);
-      if (!match) continue;
-      const candidate = { lane, iteration: name, verdict: match[1].toLowerCase() };
+      let rawVerdict = null;
+      try {
+        rawVerdict = topHeaderValue(fs.readFileSync(file, 'utf8'), 'validation_verdict');
+      } catch {
+        rawVerdict = null;
+      }
+      if (!rawVerdict) continue;
+      const candidate = { lane, iteration: name, verdict: rawVerdict.split(/\s+/)[0].toLowerCase() };
       const rank = (item) => Number(item.iteration.slice(5));
       if (!best || rank(candidate) > rank(best) || (rank(candidate) === rank(best) && lane === 'c')) best = candidate;
     }

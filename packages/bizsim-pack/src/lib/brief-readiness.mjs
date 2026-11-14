@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseDocument, registerRows } from './document.mjs';
 import { readState } from './state.mjs';
 import {
   BRIEF_SCHEMA_VERSION,
@@ -14,10 +15,14 @@ import {
 export function judgmentState(runDir) {
   const file = path.join(runDir, 'assessment/DECISIONS.md');
   if (!fs.existsSync(file)) return 'draft';
-  const rows = fs.readFileSync(file, 'utf8').split('\n').filter((line) => /^\|\s*D-\d+\s*\|/.test(line.trim()));
+  let rows = [];
+  try {
+    rows = registerRows(parseDocument(fs.readFileSync(file, 'utf8')), /^D-\d+$/);
+  } catch {
+    return 'draft';
+  }
   if (rows.length === 0) return 'draft';
-  for (const line of rows) {
-    const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+  for (const cells of rows) {
     if (!['accepted', 'revised'].includes(cells[6])) return 'draft';
   }
   return 'settled';

@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { assertContainedPath } from './paths.mjs';
 import { readState } from './state.mjs';
+import { writeTransaction } from './write.mjs';
 import {
   BRIEF_SCHEMA,
   BRIEF_SCHEMA_VERSION,
@@ -162,14 +164,13 @@ function replaceRegion(documentText, block) {
  */
 /** A writable regular file inside the case, with no symlinked component. */
 function targetProblem(runDir, file) {
-  const rel = path.relative(runDir, file);
-  if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return `${file} is outside the case`;
-  let cursor = runDir;
-  for (const part of rel.split(path.sep)) {
-    cursor = path.join(cursor, part);
-    if (!fs.existsSync(cursor)) return `${rel} is missing`;
-    if (fs.lstatSync(cursor).isSymbolicLink()) return `${rel} is a symlink; refusing to write through it`;
+  try {
+    assertContainedPath(runDir, file, { rejectSymlinks: true });
+  } catch (error) {
+    return error.message;
   }
+  const rel = path.relative(runDir, file);
+  if (!fs.existsSync(file)) return `${rel} is missing`;
   try {
     fs.accessSync(file, fs.constants.W_OK);
   } catch {
@@ -209,30 +210,16 @@ export function writeBrief(runDir, deps = {}) {
     const text = fs.readFileSync(file, 'utf8');
     const replaced = replaceRegion(text, block);
     if (replaced === null) return { ok: false, errors: [`${path.relative(runDir, file)} has no marked ${REGION_START} region`] };
-    writes.push([file, replaced]);
+    writes.push({ file, text: replaced });
   }
   const next = { ...brief, provenance: { ...(brief.provenance ?? {}), brief_digest: digest } };
-  const plans = [
-    ...writes.map(([file, text]) => ({ file, text, original: fs.readFileSync(file, 'utf8'), tmp: '' })),
-    { file: decisionFile, text: `${JSON.stringify(next, null, 2)}\n`, original: fs.readFileSync(decisionFile, 'utf8'), tmp: '' },
-  ];
-  const temps = [];
-  const renamed = [];
   try {
-    for (const plan of plans) {
-      plan.tmp = `${plan.file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-      fs.writeFileSync(plan.tmp, plan.text, { encoding: 'utf8', mode: 0o600 });
-      temps.push(plan.tmp);
-    }
-    for (const plan of plans) {
-      rename(plan.tmp, plan.file);
-      renamed.push(plan);
-    }
+    writeTransaction(
+      runDir,
+      [...writes, { file: decisionFile, text: `${JSON.stringify(next, null, 2)}\n` }],
+      { rename, rejectSymlinks: true },
+    );
   } catch (error) {
-    for (const plan of renamed) {
-      try { fs.writeFileSync(plan.file, plan.original, 'utf8'); } catch { /* best effort */ }
-    }
-    for (const tmp of temps) fs.rmSync(tmp, { force: true });
     return { ok: false, errors: [error.message] };
   }
   return { ok: true, digest, files: targets.map((file) => path.relative(runDir, file)) };

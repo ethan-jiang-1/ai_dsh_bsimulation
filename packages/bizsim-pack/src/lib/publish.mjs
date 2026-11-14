@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendCheckLog } from './ledger.mjs';
+import { RULE } from './document.mjs';
 import { assertAgentPack } from './gates/agent-pack.mjs';
-import { findPresentReceipt, receiptPath } from './present-receipt.mjs';
+import { insidePath } from './paths.mjs';
+import { findPresentReceipt, findReceiptContainmentError, receiptPath } from './present-receipt.mjs';
 import { describeSessionLookup, findSessionEvent } from './session-log.mjs';
 import { mutateState, readState } from './state.mjs';
 
@@ -85,6 +87,18 @@ function presentedFinal(event, finalPath, runDir) {
   });
 }
 
+function eventNamesOutsidePath(event, runDir) {
+  const files = Array.isArray(event?.data?.files) ? event.data.files : [];
+  const source = migrationSource(runDir);
+  return files.some((file) => {
+    const value = typeof file === 'string' ? file : file?.path;
+    if (typeof value !== 'string' || value.trim() === '' || !path.isAbsolute(value)) return false;
+    if (insidePath(runDir, value)) return false;
+    if (source && insidePath(source, value)) return false;
+    return true;
+  });
+}
+
 function reconciles(receipt, event, finalPath, runDir) {
   if (!Number.isInteger(receipt?.seq) || !event) return false;
   if (String(event?.type) !== 'deliverables/presented') return false;
@@ -123,7 +137,11 @@ export function publishRun(runDir) {
   }
 
   const receipt = findPresentReceipt(runDir, state.session_id, 'deliverables/FINAL.md');
+  const receiptContainment = receipt ? null : findReceiptContainmentError(runDir, state.session_id);
   const receiptFile = receiptPath(runDir);
+  if (receiptContainment) {
+    fail(runDir, `${receiptContainment.message} (cannot publish from receipt at ${receiptFile})`);
+  }
   const lookup = describeSessionLookup(state.session_id);
 
   // A readable log is the evidence; a receipt only has to corroborate it.
@@ -132,9 +150,10 @@ export function publishRun(runDir) {
       const found = scan(lookup.log, (event) => Number.isInteger(event?.seq) && event.seq === receipt.seq);
       if (found.error) return accept(runDir, 'receipt-only; session log unreadable');
       if (!reconciles(receipt, found.event, final, runDir)) {
+        const prefix = eventNamesOutsidePath(found.event, runDir) ? `${RULE.CONTAINMENT}: ` : '';
         fail(
           runDir,
-          `cannot publish: receipt at ${receiptFile} does not reconcile with the session log ${lookup.log}; `
+          `${prefix}cannot publish: receipt at ${receiptFile} does not reconcile with the session log ${lookup.log}; `
             + 'the receipt seq must name a deliverables/presented event for this session, and a shared call id must match',
         );
       }

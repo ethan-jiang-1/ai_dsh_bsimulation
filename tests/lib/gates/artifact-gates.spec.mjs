@@ -10,16 +10,16 @@ import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { checkAuthorize } from '../../../packages/bizsim-pack/src/lib/gates/authorize.mjs';
 import { V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/final.mjs';
-import { confirmFrame, writeAssessment, writeBasis, writeFinal, writeScenarios } from '../../helpers/run.mjs';
+import { confirmFrame, writeAssessment, writeBasis, writeFinal, writePevLane, writeScenarios } from '../../helpers/run.mjs';
 import { BP } from '../../helpers/paths.mjs';
 
 const bp = BP;
 const FINAL_SECTIONS = V9_FINAL_SECTIONS.filter((section) => section !== 'Open gaps');
 
-function freshRun() {
+function freshRun({ type = 'quick_review' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-artifact-'));
   const runDir = path.join(root, 'run');
-  initRun({ runDir, bpPath: bp, runType: 'quick_review' });
+  initRun({ runDir, bpPath: bp, runType: type });
   return runDir;
 }
 
@@ -514,6 +514,7 @@ test('outcome_kind must be in the top identity block, not a section body', () =>
   const result = runGate(runDir, 'final');
   assert.equal(result.ok, false, 'a section-body outcome line satisfied the identity header');
   assert.match(result.errors.join('; '), /outcome_kind/);
+  assert.match(result.errors.join('; '), /\bG16\b/);
 });
 
 test('the artifact grammar fails runGate with its rule id on malformed artifacts', () => {
@@ -571,4 +572,84 @@ test('the artifact grammar fails runGate with its rule id on malformed artifacts
   const dupKey = runGate(finalRun, 'final');
   assert.equal(dupKey.ok, false);
   assert.match(dupKey.errors.join('; '), /\bG15\b/);
+
+  // Probe P1 (G9/G4): fenced panel brief or report does not satisfy panel, and unclosed fence names G4
+  const panelRun = freshRun();
+  writePanel(panelRun, [writtenVerdict(), writtenVerdict(), writtenVerdict()]);
+  const briefFile = path.join(panelRun, 'panel/brief.md');
+  const validBrief = [
+    '# Panel brief',
+    '',
+    '- Run: x',
+    '- Decision question: y',
+    '- Basis summary: B-001 seats',
+    '- Scenario table: base and upside',
+    '',
+  ].join('\n');
+  fs.writeFileSync(briefFile, validBrief, 'utf8');
+  assert.equal(runGate(panelRun, 'panel').ok, true, 'baseline panel must pass');
+
+  fs.writeFileSync(briefFile, `\`\`\`md\n${validBrief}\`\`\`\n`, 'utf8');
+  const fencedBrief = runGate(panelRun, 'panel');
+  assert.equal(fencedBrief.ok, false, 'fenced brief.md must not satisfy panel');
+
+  fs.writeFileSync(briefFile, validBrief, 'utf8');
+  const panelFile = path.join(panelRun, 'panel/PANEL.md');
+  const validPanel = fs.readFileSync(panelFile, 'utf8');
+  fs.writeFileSync(panelFile, `\`\`\`md\n${validPanel}\`\`\`\n`, 'utf8');
+  const fencedPanel = runGate(panelRun, 'panel');
+  assert.equal(fencedPanel.ok, false, 'fenced PANEL.md must not satisfy panel');
+
+  fs.writeFileSync(panelFile, `\`\`\`md\n${validPanel}\n`, 'utf8');
+  const unclosedPanel = runGate(panelRun, 'panel');
+  assert.equal(unclosedPanel.ok, false);
+  assert.match(unclosedPanel.errors.join('; '), /\bG4\b/);
+
+  // Probe P2 (G11): jagged register row in basis/BASIS.md and assessment/SCENARIOS.md fails naming G11
+  const basisRun = freshRun();
+  writeBasis(basisRun);
+  const basisFile = path.join(basisRun, 'basis/BASIS.md');
+  fs.writeFileSync(
+    basisFile,
+    fs.readFileSync(basisFile, 'utf8').replace(/^\|\s*(B-\d+)\s*\|/m, '| $1 | extra |'),
+    'utf8',
+  );
+  const jaggedBasis = runGate(basisRun, 'basis');
+  assert.equal(jaggedBasis.ok, false);
+  assert.match(jaggedBasis.errors.join('; '), /\bG11\b/);
+
+  const scenarioRun = freshRun();
+  writeAssessment(scenarioRun);
+  writeScenarios(scenarioRun);
+  const registerFile = path.join(scenarioRun, 'assessment/DECISIONS.md');
+  fs.writeFileSync(registerFile, `${fs.readFileSync(registerFile, 'utf8').trimEnd()}\n| D-99 | broken |\n`, 'utf8');
+  const jaggedScenario = runGate(scenarioRun, 'assessment');
+  assert.equal(jaggedScenario.ok, false);
+  assert.match(jaggedScenario.errors.join('; '), /\bG11\b/);
+
+  // Probe P3 (G15/G16 in PEV): duplicate or section-misplaced validation_verdict fails naming G15/G16
+  const pevRun = freshRun({ type: 'stress_test' });
+  writeBasis(pevRun);
+  writeScenarios(pevRun);
+  writeAssessment(pevRun);
+  writePevLane(pevRun, 'pev/a', 1, 'pass');
+  const validateFile = path.join(pevRun, 'pev/a/iter-1/VALIDATE.md');
+  const validValidate = fs.readFileSync(validateFile, 'utf8');
+  fs.writeFileSync(
+    validateFile,
+    validValidate.replace('validation_verdict: pass', 'validation_verdict: pass\nValidation_Verdict: fail'),
+    'utf8',
+  );
+  const dupVerdict = runGate(pevRun, 'pev');
+  assert.equal(dupVerdict.ok, false);
+  assert.match(dupVerdict.errors.join('; '), /\bG15\b/);
+
+  fs.writeFileSync(
+    validateFile,
+    `${validValidate.replace('validation_verdict: pass\n', '')}\n## Notes\n\nvalidation_verdict: pass\n`,
+    'utf8',
+  );
+  const bodyVerdict = runGate(pevRun, 'pev');
+  assert.equal(bodyVerdict.ok, false);
+  assert.match(bodyVerdict.errors.join('; '), /\bG16\b/);
 });
