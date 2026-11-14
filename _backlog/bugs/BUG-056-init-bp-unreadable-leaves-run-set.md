@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-14
 severity: P2
 fix: 2026-11-14-deployment-refusal-paths
@@ -42,14 +42,41 @@ node packages/bizsim-pack/scripts/bsim/cli.mjs init \
 
 ## 修好判据
 
-- 永久回归: `tests/cli/case-creation.e2e.mjs` ::
-  `an unreadable BP leaves a fresh workspace without runs`。
+- 永久回归: tests/cli/case-creation.e2e.mjs :: an unreadable BP leaves a fresh workspace without runs
 - 在 `ensureRunsDir` 前读取/试验 BP（`fs.accessSync(R_OK)` 或读入 buffer），
   失败即拒绝；或把整个 init 写成 run set 的 staging+rename。
 - 不改变正常 init。
 
+## 红绿证据
+
+- 先红: `node --test --test-name-pattern="an unreadable BP leaves a fresh workspace without runs" tests/cli/case-creation.e2e.mjs` -> not ok（修复前实跑）
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-056-init-bp-unreadable-leaves-run-set`（反向补丁见下）
+
+```diff
+diff --git a/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs b/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs
+index 4fac16c..20ae373 100644
+--- a/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs
++++ b/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs
+@@ -38,13 +38,6 @@ export const init = {
+     // a run set (or a marker) in the user's project.
+     const bpPath = path.resolve(requireText(flags, 'bp'));
+     if (!fs.existsSync(bpPath) || !fs.statSync(bpPath).isFile()) throw new Error(`BP not found: ${bpPath}`);
+-    // Readability is part of the precheck: the real read happens in initRun,
+-    // after the run set would already exist.
+-    try {
+-      fs.accessSync(bpPath, fs.constants.R_OK);
+-    } catch (error) {
+-      throw new Error(`BP is not readable: ${bpPath} (${error.code ?? error.message})`);
+-    }
+     const runType = assertRunType(requireText(flags, 'type'));
+     // The explicit flag, then the interface locale the cockpit recorded in the
+     // workspace settings, then zh. The source is recorded in the run's check log.
+```
+
 ## 修复关联
 
-- 期望 `fix: direct`（init 预检）。
+- fix: `2026-11-14-deployment-refusal-paths`（同域 bug 共享一个 fix change；本卡 源卡）。
 - oracle：`openspec/specs/deployment/spec.md:603-614`（rejected init leaves workspace
   unchanged）。
+- 落地: `packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs`, `tests/cli/case-creation.e2e.mjs`
