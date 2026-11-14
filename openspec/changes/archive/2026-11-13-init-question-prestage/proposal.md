@@ -7,7 +7,7 @@ set, but validates `--question` only inside `initRun`, after `ensureRunsDir` and
 `writeRunSetMarker` have run. An invalid question (empty or multi-line) exits
 non-zero and leaves a run set with `.bizsim.json` and `.gitignore` but no case.
 Observed defect:
-[`2026-11-12-init-question-failure-leaves-run-set`](../../../_backlog/bugs/2026-11-12-init-question-failure-leaves-run-set.md)
+[`BUG-017-init-question-failure-leaves-run-set`](../../../../_backlog/_archive/bugs/BUG-017-init-question-failure-leaves-run-set.md)
 (P2).
 
 ## What Changes
@@ -42,7 +42,7 @@ Observed defect:
 
 ## Decomposition
 
-- source_issue: `2026-11-12-init-question-failure-leaves-run-set`
+- source_issue: `BUG-017-init-question-failure-leaves-run-set`
 - change_count: 1
 - this_change: 1/1
 - carried_issues: none

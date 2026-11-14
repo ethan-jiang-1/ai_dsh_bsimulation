@@ -45,7 +45,7 @@ real user actually walks through.
 
 ## Decomposition
 
-- source_issue: `2026-11-03-run-set-workspace-reads-as-empty`
+- source_issue: `BUG-009-run-set-workspace-reads-as-empty`
 - change_count: 1
 - this_change: 1/1
 - carried_issues: none

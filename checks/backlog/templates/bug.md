@@ -5,7 +5,7 @@ severity: {{severity}}
 fix: none
 ---
 
-# Bug: {{title}}
+# BUG-{{id}}: {{title}}
 
 ## 症状
 

@@ -6,7 +6,7 @@ The host `installSessionLink` treats "no run in the workspace yet" as "nothing t
 link, and no later retry is useful" and adds the session to `settled`. But the
 H0 path creates the case in the **same session after** the first turns, so a
 later event can no longer auto-link. Observed defect:
-[`2026-11-12-session-link-settles-before-case`](../../../_backlog/bugs/2026-11-12-session-link-settles-before-case.md)
+[`BUG-023-session-link-settles-before-case`](../../../../_backlog/_archive/bugs/BUG-023-session-link-settles-before-case.md)
 (P2). The explicit `bsim session` call in `start` normally masks it, but the
 auto-link is the recovery path when that call is absent/failed.
 
@@ -42,7 +42,7 @@ auto-link is the recovery path when that call is absent/failed.
 
 ## Decomposition
 
-- source_issue: `2026-11-12-session-link-settles-before-case`
+- source_issue: `BUG-023-session-link-settles-before-case`
 - change_count: 1
 - this_change: 1/1
 - carried_issues: none

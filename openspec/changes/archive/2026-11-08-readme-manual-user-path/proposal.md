@@ -13,7 +13,7 @@ Plugins page or `dsh plugin add` — is buried between unavailable or optional
 options. A user who already uses DSH but has never read this repository cannot
 answer the seven questions in five minutes.
 
-The trigger and acceptance history is the [issue](../../../_backlog/issues/2026-11-08-user-facing-readme-and-install-guide.md).
+The trigger and acceptance history is the [issue](../../../../_backlog/issues/2026-11-08-user-facing-readme-and-install-guide.md).
 The sibling Deep Research project closed the same problem on 2026-11-07; this
 change applies only the transferable part to this repository.
 

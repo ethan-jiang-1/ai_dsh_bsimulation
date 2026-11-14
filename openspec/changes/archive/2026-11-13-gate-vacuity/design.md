@@ -7,7 +7,7 @@ empty — a checkout with no `packages/bizsim-pack/src`, or a discovery bug — 
 function returns `{ ok: true, errors: [] }` before it even resolves the compiler.
 `product-files.mjs` documents the choice as intentional ("a gate over an empty
 list is vacuously green"), which is the same shape that let
-`2026-11-12-doctor-skill-root-missing` pass: a missing `presets/` tree produced an
+`BUG-013-doctor-skill-root-missing` pass: a missing `presets/` tree produced an
 empty role set, and `emptyRoles.length === 0` was reported as PASS. Doctor was
 fixed with an explicit tri-state; the authoring rule behind that fix was never
 written down.

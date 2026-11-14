@@ -200,4 +200,4 @@ Live evidence:
 - [client-cockpit issue](../../_backlog/_archive/issues/2026-10-22-client-cockpit.md)
 - [C2 issue](../../_backlog/_archive/issues/2026-10-23-cockpit-projection-ui.md)
 - [Cockpit v2 live E2E evidence](../../_backlog/_archive/research/2026-10-23-cockpit-v2-live/observation.md)
-- [Open full case CTA bug](../../_backlog/_archive/bugs/2026-10-23-cockpit-open-full-case-cta.md)
+- [Open full case CTA bug](../../_backlog/_archive/bugs/BUG-001-cockpit-open-full-case-cta.md)

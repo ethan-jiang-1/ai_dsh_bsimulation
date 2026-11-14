@@ -107,7 +107,7 @@ Non-goals:
 2. Land the frontmatter parser, card model, templates, `backlog:new`, `move`,
    audit, gates, and wrappers.
 3. Migrate `2026-11-02-distribution-conformance` to `待落地` (three active
-   changes) and `2026-11-02-projection-404-empty-case` to `已修` with a fresh
+   changes) and `BUG-002-projection-404-empty-case` to `已修` with a fresh
    review and archive.
 4. Run `pnpm verify`, `pnpm test`, `pnpm openspec:check`; then archive this change
    and its card in one closeout with `--review agent`.

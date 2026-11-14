@@ -56,7 +56,7 @@
 | [2026-10-28-live-single-turn/](2026-10-28-live-single-turn/README.md) · Evidence: one real model turn (2026-10-28) | 一次真实模型 turn 里，session 实际用的是哪个 preset？ | 1 份 | [session-effective-preset](../issues/2026-10-28-session-effective-preset.md) | 2026-10-29 |
 | [2026-10-23-e2e-post-t004/](2026-10-23-e2e-post-t004/README.md) · Post-T-004 end-to-end check — 2026-10-23 | T-004 之后整条链路还能端到端走通吗？ | 1 份 | [closed-status-draft](../bugs/2026-10-23-closed-status-draft.md) | 2026-10-23 |
 | [bizsim-harness-gap/](bizsim-harness-gap/README.md) · Research program: BizSim-on-DSH vs the old Harness | 旧 Harness 的能力图谱与 BizSim-on-DSH 的差距在哪，按什么顺序补？ | 6 份 | [00-index](../../../docs/00-index.md) | 2026-10-23 |
-| [2026-11-13-test-asset-fence/](2026-11-13-test-asset-fence/README.md) · 测试资产围栏 — 成本分级、真入口与 e2e 政策 | 测试资产该更新/补充/淘汰什么，才能让缺陷主要在快的单元与集成层被抓住？ | 2 份 | [test-hermetic-home](../../bugs/2026-11-13-test-hermetic-home.md)、[test-cost-fence](../../issues/2026-11-13-test-cost-fence.md) | 2026-11-13 |
+| [2026-11-13-test-asset-fence/](2026-11-13-test-asset-fence/README.md) · 测试资产围栏 — 成本分级、真入口与 e2e 政策 | 测试资产该更新/补充/淘汰什么，才能让缺陷主要在快的单元与集成层被抓住？ | 2 份 | [test-hermetic-home](../bugs/BUG-049-test-hermetic-home.md)、[test-cost-fence](../../issues/2026-11-13-test-cost-fence.md) | 2026-11-13 |
 
 ## Cockpit 与管理者面（14）
 

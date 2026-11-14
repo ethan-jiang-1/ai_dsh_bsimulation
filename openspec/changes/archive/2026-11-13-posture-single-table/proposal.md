@@ -6,7 +6,7 @@ A v11 frame can carry two `## Run posture` tables. `parsePosture` reads only the
 first, so a second table with illegal values (`family: platform`,
 `evidence: magic`, `output: slide_deck`) does not turn the `frame` gate red:
 `bsim check --gate frame` returns `{ok:true, errors:[]}`. Observed defect:
-[`2026-11-12-posture-duplicate-table-ignored`](../../../_backlog/bugs/2026-11-12-posture-duplicate-table-ignored.md)
+[`BUG-019-posture-duplicate-table-ignored`](../../../../_backlog/_archive/bugs/BUG-019-posture-duplicate-table-ignored.md)
 (P2). A hand-edited or concatenated frame can therefore carry two contradictory
 postures, and `CURRENT.md` silently shows the first.
 
@@ -46,7 +46,7 @@ postures, and `CURRENT.md` silently shows the first.
 
 ## Decomposition
 
-- source_issue: `2026-11-12-posture-duplicate-table-ignored`
+- source_issue: `BUG-019-posture-duplicate-table-ignored`
 - change_count: 1
 - this_change: 1/1
 - carried_issues: none

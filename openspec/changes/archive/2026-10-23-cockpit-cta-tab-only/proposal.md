@@ -9,7 +9,7 @@ current view; the main pane stays Chat. The visible `Decision` tab works.
 A control that promises a switch and does nothing is worse UX than no control.
 Evidence:
 [`2026-10-23-cockpit-v2-live`](../../../../_backlog/_archive/research/2026-10-23-cockpit-v2-live/observation.md)
-and [BUG-1](../../../../_backlog/_archive/bugs/2026-10-23-cockpit-open-full-case-cta.md).
+and [BUG-1](../../../../_backlog/_archive/bugs/BUG-001-cockpit-open-full-case-cta.md).
 
 ## What Changes
 
@@ -41,7 +41,7 @@ selector, no change to the view/tab rendering, the one store, or the projection.
 
 - Owner files: `packages/bizsim-pack/src/client/client.js`,
   `tests/contracts/cockpit-client.test.mjs`, `docs/design/40-cockpit.md`,
-  `_backlog/bugs/2026-10-23-cockpit-open-full-case-cta.md`.
+  `_backlog/_archive/bugs/BUG-001-cockpit-open-full-case-cta.md`.
 - Compatibility: the projection, the view, the tab, and the run bundles are
   unchanged; the sidebar loses a dead button. No vendor edit, no new state.
 - Acceptance: the client test asserts no `Open full case`/`activate` in the
@@ -50,7 +50,7 @@ selector, no change to the view/tab rendering, the one store, or the projection.
 
 ## Decomposition
 
-- source_issue: `2026-10-23-cockpit-open-full-case-cta`
+- source_issue: `BUG-001-cockpit-open-full-case-cta`
 - change_count: 1
 - why_this_many: one UI contract change; the bug card's fix criteria.
 - not_split_because: the control removal, the spec sentence, and the test are

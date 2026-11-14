@@ -45,7 +45,7 @@ host new-case route, and (through `setup`) the recorded deployment.
 
 ## Decomposition
 
-- source_issue: `2026-11-03-init-writes-a-nested-run-set`
+- source_issue: `BUG-006-init-writes-a-nested-run-set`
 - change_count: 1
 - this_change: 1/1
 - carried_issues: none

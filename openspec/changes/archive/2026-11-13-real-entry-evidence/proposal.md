@@ -4,7 +4,7 @@
 
 The `ui` seam has deterministic tests, and they still miss wiring bugs. The
 composer entry's label was a constant while the store had the pace
-(`2026-11-12-run-settings-entry-label-static`); the client suite mounts with a
+(`BUG-021-run-settings-entry-label-static`); the client suite mounts with a
 fake hooks runtime that says of itself "not React and proves no rendering
 fidelity". A test can assert the label function and pass while the entry renders
 a constant — that is exactly what happened. The product client is 6 228 lines

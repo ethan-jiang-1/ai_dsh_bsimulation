@@ -2,7 +2,7 @@
 
 ## Why
 
-The card [2026-11-12-retire-new-case-form](../../../_backlog/issues/2026-11-12-retire-new-case-form.md)
+The card [2026-11-12-retire-new-case-form](../../../../_backlog/issues/2026-11-12-retire-new-case-form.md)
 records the duplicate entry left after `run-start-at-h0`: the old `新建推演` form tab
 (and the Cases inline form) still creates a case before H0 via
 `/bizsim/cases/new`, while the new path is a new session + pasted BP + `start`

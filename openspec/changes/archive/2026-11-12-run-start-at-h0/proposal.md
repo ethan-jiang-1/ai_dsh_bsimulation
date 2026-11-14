@@ -2,7 +2,7 @@
 
 ## Why
 
-The card [2026-11-12-run-settings](../../../_backlog/issues/2026-11-12-run-settings.md)
+The card [2026-11-12-run-settings](../../../../_backlog/issues/2026-11-12-run-settings.md)
 requires BP to enter through the conversation and the case to be created only
 after H0 confirms the question and the resolved pace. Today the client creates
 the case from a form before H0 (and before the BP is read), so "auto" cannot be

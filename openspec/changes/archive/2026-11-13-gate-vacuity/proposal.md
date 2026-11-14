@@ -7,7 +7,7 @@ A gate that passes on empty input is decorative while looking green.
 vacuously green" — and `checkStaticShapes` returns `{ ok: true }` when the file
 list is empty, so a checkout or a broken discovery path silently proves nothing.
 The same shape produced the doctor regression
-(`2026-11-12-doctor-skill-root-missing`: a missing `presets/` tree left an empty
+(`BUG-013-doctor-skill-root-missing`: a missing `presets/` tree left an empty
 role set, and an empty set passed `skill-root`). Doctor was fixed in that commit;
 the convention that would have prevented it was never written down, so nothing
 stops the next gate from copying the shape.
@@ -63,7 +63,7 @@ stops the next gate from copying the shape.
 - seam: gate
 - bounded question: can a repository gate go green because it found nothing?
 - adjacent contracts: `checks/README.md` authoring rules; the doctor precedent
-  (`2026-11-12-doctor-skill-root-missing`).
+  (`BUG-013-doctor-skill-root-missing`).
 - evidence seam: `tests/checks/static-shapes.test.mjs`.
 - not in scope: the probe/CI side (change 3/3); the archive record (change 1/3).
 - triggered policies: none: tooling change, no policy file.

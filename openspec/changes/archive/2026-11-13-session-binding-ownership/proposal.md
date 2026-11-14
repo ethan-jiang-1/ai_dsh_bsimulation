@@ -10,7 +10,7 @@ workspace and calls `attachSession`; `POST /bizsim/session/enter` never reads th
 run's owner; `bsim session` calls the same writer. A second session on the same
 project workspace can therefore steal a run from the session that created it.
 Observed defect:
-[`2026-11-12-session-binding-steals-run`](../../../_backlog/bugs/2026-11-12-session-binding-steals-run.md)
+[`BUG-022-session-binding-steals-run`](../../../../_backlog/_archive/bugs/BUG-022-session-binding-steals-run.md)
 (P1). The cockpit spec says a run created by another session SHALL NOT be bound.
 
 ## What Changes
@@ -54,7 +54,7 @@ Observed defect:
 
 ## Decomposition
 
-- source_issue: `2026-11-12-session-binding-steals-run`
+- source_issue: `BUG-022-session-binding-steals-run`
 - change_count: 1
 - this_change: 1/1
 - carried_issues: none

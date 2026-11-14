@@ -42,7 +42,7 @@ stays green because it only checks that the pack's CLI file exists.
 
 ## Decomposition
 
-- source_issue: `2026-11-03-doctor-skill-root-unchecked`
+- source_issue: `BUG-005-doctor-skill-root-unchecked`
 - change_count: 1
 - this_change: 1/1
 - carried_issues: none

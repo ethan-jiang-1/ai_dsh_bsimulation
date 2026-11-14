@@ -2,7 +2,7 @@
 
 ## Why
 
-The card [2026-11-12-run-settings](../../../_backlog/issues/2026-11-12-run-settings.md)
+The card [2026-11-12-run-settings](../../../../_backlog/issues/2026-11-12-run-settings.md)
 asks for a setting the human can see and change: pace (auto / fast / medium /
 slow / custom), evidence and delivery, in the right sidebar, opened from the
 composer, with no language selector and zh + en copy. `run-start-at-h0` made the

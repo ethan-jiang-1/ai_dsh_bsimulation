@@ -7,7 +7,7 @@ but can never reach `validated` or record H2. The plan gate requires a single
 `state.active_candidate`, which a multi-member set deliberately does not set
 (the set is the H1 fact; the slot is the legacy single-candidate path), and the
 ledger's disposition guard knows only that slot. Observed defect:
-[`2026-11-13-candidate-set-never-validates`](../../../_backlog/bugs/2026-11-13-candidate-set-never-validates.md)
+[`BUG-037-candidate-set-never-validates`](../../../../_backlog/_archive/bugs/BUG-037-candidate-set-never-validates.md)
 (P1). The run is stuck at `candidates` with no supported exit, contradicting
 run-protocol "PEV follows the active candidate" / "Candidate decisions are
 finite and name a real candidate" and run-gates' per-member PEV requirement.
@@ -55,7 +55,7 @@ finite and name a real candidate" and run-gates' per-member PEV requirement.
 
 ## Decomposition
 
-- source_issue: `2026-11-13-candidate-set-never-validates`
+- source_issue: `BUG-037-candidate-set-never-validates`
 - change_count: 1
 - this_change: none
 - carried_issues: none

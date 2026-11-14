@@ -11,7 +11,7 @@ review_note: two cards landed and archived; the second pass re-ran the suite and
 
 > 问题：现有测试资产（单元/契约/CLI/门禁/探针）哪些该更新、哪些该补、哪些该淘汰，才能让缺陷主要在快的单元与集成层被抓住，而不是靠端到端和探索测试？
 > 消费者：test-hermetic-home、test-cost-fence（两卡均已归档）
-> 产出的卡：[test-hermetic-home](../../bugs/2026-11-13-test-hermetic-home.md)、[test-cost-fence](../../issues/2026-11-13-test-cost-fence.md)
+> 产出的卡：[test-hermetic-home](../../bugs/BUG-049-test-hermetic-home.md)、[test-cost-fence](../../issues/2026-11-13-test-cost-fence.md)
 > 结论：围栏的形状是对的；慢的主因是测试继承开发者的 DSH home（已修，122.9–157.3s → 30.1s），其次是 client harness 漂移（已合并）；端到端没有越位；产品侧关账扫描另卡，不应被测试修复掩盖。
 > 归档：2026-11-13
 

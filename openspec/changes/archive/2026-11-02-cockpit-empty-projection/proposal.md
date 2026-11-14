@@ -49,7 +49,7 @@ a sentence any manager should meet, even when something really is wrong.
 
 ## Decomposition
 
-- source_issue: `2026-11-02-projection-404-empty-case`
+- source_issue: `BUG-002-projection-404-empty-case`
 - change_count: 1
 - this_change: 1/1
 - carried_issues: none

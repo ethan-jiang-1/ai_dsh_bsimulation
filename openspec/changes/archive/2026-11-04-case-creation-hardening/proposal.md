@@ -58,7 +58,7 @@ independent behaviors.
 
 ## Decomposition
 
-- source_issue: `2026-11-04-init-writes-before-validation`
+- source_issue: `BUG-010-init-writes-before-validation`
 - change_count: 1
 - this_change: none
 - carried_issues: none

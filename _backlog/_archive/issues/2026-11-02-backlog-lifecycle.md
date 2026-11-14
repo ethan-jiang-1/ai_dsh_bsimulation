@@ -33,7 +33,7 @@ review_note: reviewed the three-track/five-gate implementation, the two migratio
 - `checks/backlog/move.mjs` 只认识旧枚举；`openspec/new-change.mjs` 要求 `已完备`；`archive-change.mjs` 直接 `--close`，没有 review。
 - `checks/gates/openspec.mjs` 的 `checkCardShape` 用 `severity !== null` 猜 bug；research 只检查三行头。
 - `openspec/` 没有 AGENTS.md；process 门禁不要求本地手册。
-- 两张 live 卡：`2026-11-02-distribution-conformance`（3 个 active change）和 `2026-11-02-projection-404-empty-case`（fix change 已归档）。
+- 两张 live 卡：`2026-11-02-distribution-conformance`（3 个 active change）和 `BUG-002-projection-404-empty-case`（fix change 已归档）。
 
 ## 未决问题（本卡已拍板）
 

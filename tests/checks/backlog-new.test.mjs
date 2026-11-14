@@ -50,18 +50,35 @@ test('backlog:new scaffolds an issue with frontmatter and the ready sections', (
   }
 });
 
-test('backlog:new scaffolds a bug with severity and fix:none', () => {
+test('backlog:new scaffolds a bug with a BUG-<NNN> id, severity, and fix:none', () => {
   const tmp = fixtureRepo();
   try {
-    run(tmp, ['bug', '--slug', 'crash', '--title', 'Crash', '--severity', 'P2']);
+    const out = run(tmp, ['bug', '--slug', 'crash', '--title', 'Crash', '--severity', 'P2']);
+    assert.match(out, /created _backlog\/bugs\/BUG-001-crash\.md/);
     const name = onlyFile(path.join(tmp, '_backlog/bugs'));
+    assert.equal(name, 'BUG-001-crash.md');
     const text = fs.readFileSync(path.join(tmp, '_backlog/bugs', name), 'utf8');
+    assert.match(text, /^# BUG-001: Crash$/m);
     assert.match(text, /^status: 调查中$/m);
     assert.match(text, /^severity: P2$/m);
     assert.match(text, /^fix: none$/m);
     assert.match(text, /## 修好判据/);
     assert.match(text, /## 红绿证据/);
     assert.match(text, /```diff/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('backlog:new continues after the highest archived BUG id', () => {
+  const tmp = fixtureRepo();
+  try {
+    const archive = path.join(tmp, '_backlog/_archive/bugs');
+    fs.mkdirSync(archive, { recursive: true });
+    fs.writeFileSync(path.join(archive, 'BUG-007-old.md'), '---\nstatus: 已修\n---\n# BUG-007: old\n');
+    run(tmp, ['bug', '--slug', 'next', '--title', 'Next']);
+    const name = onlyFile(path.join(tmp, '_backlog/bugs'));
+    assert.equal(name, 'BUG-008-next.md');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

@@ -9,7 +9,7 @@
 
 ## 2. Closeout
 
-- [x] 2.1 `pnpm openspec:archive workspace-of-input --issue 2026-11-03-run-set-accepted-as-workspace --close --review agent`
+- [x] 2.1 `pnpm openspec:archive workspace-of-input --issue BUG-008-run-set-accepted-as-workspace --close --review agent`
 - [x] 2.2 `pnpm openspec:check`, `pnpm verify`, `pnpm test`; Delivery Record filled
 
 ## Delivery Record

@@ -63,10 +63,10 @@ pnpm openspec:archive <change> --issue <id> --close --review ...
 ## Archive and pointers
 
 Issue/bug: `openspec:archive ... --close --review ...` archives the change and
-the card in one closeout; a 0-change card closes with
+the card in one closeout; bug cards are `BUG-<NNN>-<slug>.md`; issues/research
+keep the date prefix; a 0-change card closes with
 `backlog:move --status 已结 --review`. Research: `git mv` the thread, add the
 archive index row, set `> 归档：`; materials are `topic` + `intent`, no status.
-Templates: [issues](issues/README.md), [bugs](bugs/README.md),
-[research](research/README.md). Bridge:
+Templates: [issues](issues/README.md), [bugs](bugs/README.md), [research](research/README.md). Bridge:
 [issues-to-openspec](methods/issues-to-openspec.md). Downstream:
 [openspec/AGENTS.md](../openspec/AGENTS.md).

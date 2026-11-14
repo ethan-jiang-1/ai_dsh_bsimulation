@@ -119,14 +119,14 @@ export/import 留到下一轮，不在本轮用模型调用代替 keyless 证据
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
 | R1-H1 | 未知 `pace/evidence/output` 会被**拒绝**或以可识别方式报错，而不是静默回落 `auto` | `run-settings-surface` task 1.2「validate and normalize」；route 返回值应能解释写入 | **refuted** — 200 + 回落 `auto`，不报错；按 normalize 语义可接受 |
-| R1-H2 | `custom` 档在没有 `pace_text` 时不会被持久化（或被当作 `auto`），因为 H0 无法复述一个空要求 | 归档卡 B2「选自定义才出现输入框」+ A4「自定义输入被映射并复述」+ `start` skill「`custom` uses `pace_text` and must be echoed」 | **confirmed** — [BUG custom](../_archive/bugs/2026-11-12-run-settings-custom-not-consumed.md) |
+| R1-H2 | `custom` 档在没有 `pace_text` 时不会被持久化（或被当作 `auto`），因为 H0 无法复述一个空要求 | 归档卡 B2「选自定义才出现输入框」+ A4「自定义输入被映射并复述」+ `start` skill「`custom` uses `pace_text` and must be echoed」 | **confirmed** — [BUG custom](../_archive/bugs/BUG-020-run-settings-custom-not-consumed.md) |
 | R1-H3 | settings 文件损坏 / 不可读时，GET 不会把「损坏」伪装成「默认 auto」；至少与「从未设置」可区分 | 归档卡「数据只落两处」+ design「No existing file: defaults auto」只授权缺失，不授权损坏 | **confirmed（观察）** — 损坏/目录都读成默认 auto；design 只授权缺失，未判缺陷 |
 | R1-H4 | 路由只接受真正的 workspace（或至少不会在任意目录创建 `runs/_run-settings.json`） | `run-settings-surface` design「bounded host route ... after `assertWorkspace`」；`workspaceOfInput` 的 workspace 语义 | **confirmed（观察）** — 普通目录被当 workspace，创建 `runs/_run-settings.json`；新项目可为空，未判缺陷 |
 | R1-H5 | 两次并发 POST 不会留下半文件 / 临时文件，最终文件是其中一次完整写入 | task 1.2「atomic write」；`writeRunSettings` 的 rename 承诺 | **refuted** — 两次 200，最终完整，无 `.tmp` |
 | R1-H6 | 带空格 / unicode / symlink 的 workspace 路径可读写，且不会写到链接外 | portability 规则；`assertWorkspace` / `canonicalPath` 先例 | **refuted** — 空格/unicode 读写通过、mode 600；symlink 写进真实目录 |
-| R1-H7 | 设置入口按钮会反映当前档位（`设置 · 快`），而不是固定文案 | 归档卡 B3 原文 | **confirmed** — [BUG entry](../_archive/bugs/2026-11-12-run-settings-entry-label-static.md) |
-| R1-H8 | H0 建案会把界面语言写进 `state.language`（en 界面 → en 交付），而不是永远 `zh` | 归档卡 B4「交付语言跟随界面」；D118；旧 `createCase` 的 `language` 参数 | **confirmed** — [BUG language](../_archive/bugs/2026-11-12-h0-run-language-not-following-ui.md) |
-| R1-H9 | `evidence` / `output` 的 `custom` 与 `named_human` 在设置选项、posture 枚举、`start` skill 之间有确定的映射，不会出现「UI 可选、合同不可写」 | `run-settings.mjs` 的 `EVIDENCE_VALUES` / `OUTPUT_VALUES`；`posture.mjs` 的 `POSTURE_VALUES`；`start` skill 第 3 步 | **confirmed** — 与 H2 同一张 [BUG custom](../_archive/bugs/2026-11-12-run-settings-custom-not-consumed.md) |
+| R1-H7 | 设置入口按钮会反映当前档位（`设置 · 快`），而不是固定文案 | 归档卡 B3 原文 | **confirmed** — [BUG entry](../_archive/bugs/BUG-021-run-settings-entry-label-static.md) |
+| R1-H8 | H0 建案会把界面语言写进 `state.language`（en 界面 → en 交付），而不是永远 `zh` | 归档卡 B4「交付语言跟随界面」；D118；旧 `createCase` 的 `language` 参数 | **confirmed** — [BUG language](../_archive/bugs/BUG-015-h0-run-language-not-following-ui.md) |
+| R1-H9 | `evidence` / `output` 的 `custom` 与 `named_human` 在设置选项、posture 枚举、`start` skill 之间有确定的映射，不会出现「UI 可选、合同不可写」 | `run-settings.mjs` 的 `EVIDENCE_VALUES` / `OUTPUT_VALUES`；`posture.mjs` 的 `POSTURE_VALUES`；`start` skill 第 3 步 | **confirmed** — 与 H2 同一张 [BUG custom](../_archive/bugs/BUG-020-run-settings-custom-not-consumed.md) |
 
 **首批入口：**
 
@@ -206,16 +206,16 @@ settings store、locale handoff、workspace guard、binding 路径和 posture pa
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R2-H1 | 第二个 session 不能把已属于别人的 run 抢走 | cockpit spec「A run created by another session SHALL NOT be bound」；D119 | **confirmed** → [BUG binding](../_archive/bugs/2026-11-12-session-binding-steals-run.md) |
-| R2-H2 | run bundle / 文件系统根不能当 workspace | run-protocol「case only under `<workspace>/runs`」；D89/D90 | **confirmed** → [BUG workspace](../_archive/bugs/2026-11-12-workspace-guard-accepts-run-bundle.md) |
-| R2-H3 | 设置 POST 缺 `settings` 不能重置已有值 | cockpit「Run settings persist as one workspace file」 | **confirmed** → [BUG reset](../_archive/bugs/2026-11-12-settings-post-missing-settings-resets.md) |
-| R2-H4 | 设置写入失败不能留下 `.tmp` | 同一 requirement 的「write only that file」 | **confirmed** → [BUG temp](../_archive/bugs/2026-11-12-settings-write-failure-leaves-temp.md) |
-| R2-H5 | 延迟的 locale POST 不能覆盖后发的用户保存 | cockpit「A settings save preserves the locale」+ D120 | **confirmed** → [BUG race](../_archive/bugs/2026-11-12-settings-locale-save-race.md) |
-| R2-H6 | locale 写入失败要有有界重试，不能永远回退 zh | 归档卡 B4「交付语言跟随界面」；D120 | **confirmed** → [BUG retry](../_archive/bugs/2026-11-12-settings-locale-write-failure-not-retried.md) |
-| R2-H7 | 设置读取失败后要能恢复，不能永久不可用 | 归档卡 B2/B3 的可用性 | **confirmed** → [BUG read](../_archive/bugs/2026-11-12-settings-read-failure-no-retry.md) |
-| R2-H8 | cwd 清空后不能继续写旧 workspace | 设置页的 workspace 单一来源 | **confirmed** → [BUG stale](../_archive/bugs/2026-11-12-settings-workspace-stale-after-session-clear.md) |
-| R2-H9 | 第二张 Run posture 表必须让 frame gate 红 | run-protocol「exactly one table」 | **confirmed** → [BUG posture](../_archive/bugs/2026-11-12-posture-duplicate-table-ignored.md) |
-| R2-H10 | 非法 `--question` 必须在 run-set 写入前被拒 | deployment「A rejected init leaves the workspace unchanged」 | **confirmed** → [BUG question](../_archive/bugs/2026-11-12-init-question-failure-leaves-run-set.md) |
+| R2-H1 | 第二个 session 不能把已属于别人的 run 抢走 | cockpit spec「A run created by another session SHALL NOT be bound」；D119 | **confirmed** → [BUG binding](../_archive/bugs/BUG-022-session-binding-steals-run.md) |
+| R2-H2 | run bundle / 文件系统根不能当 workspace | run-protocol「case only under `<workspace>/runs`」；D89/D90 | **confirmed** → [BUG workspace](../_archive/bugs/BUG-033-workspace-guard-accepts-run-bundle.md) |
+| R2-H3 | 设置 POST 缺 `settings` 不能重置已有值 | cockpit「Run settings persist as one workspace file」 | **confirmed** → [BUG reset](../_archive/bugs/BUG-029-settings-post-missing-settings-resets.md) |
+| R2-H4 | 设置写入失败不能留下 `.tmp` | 同一 requirement 的「write only that file」 | **confirmed** → [BUG temp](../_archive/bugs/BUG-032-settings-write-failure-leaves-temp.md) |
+| R2-H5 | 延迟的 locale POST 不能覆盖后发的用户保存 | cockpit「A settings save preserves the locale」+ D120 | **confirmed** → [BUG race](../_archive/bugs/BUG-026-settings-locale-save-race.md) |
+| R2-H6 | locale 写入失败要有有界重试，不能永远回退 zh | 归档卡 B4「交付语言跟随界面」；D120 | **confirmed** → [BUG retry](../_archive/bugs/BUG-027-settings-locale-write-failure-not-retried.md) |
+| R2-H7 | 设置读取失败后要能恢复，不能永久不可用 | 归档卡 B2/B3 的可用性 | **confirmed** → [BUG read](../_archive/bugs/BUG-030-settings-read-failure-no-retry.md) |
+| R2-H8 | cwd 清空后不能继续写旧 workspace | 设置页的 workspace 单一来源 | **confirmed** → [BUG stale](../_archive/bugs/BUG-031-settings-workspace-stale-after-session-clear.md) |
+| R2-H9 | 第二张 Run posture 表必须让 frame gate 红 | run-protocol「exactly one table」 | **confirmed** → [BUG posture](../_archive/bugs/BUG-019-posture-duplicate-table-ignored.md) |
+| R2-H10 | 非法 `--question` 必须在 run-set 写入前被拒 | deployment「A rejected init leaves the workspace unchanged」 | **confirmed** → [BUG question](../_archive/bugs/BUG-017-init-question-failure-leaves-run-set.md) |
 
 **实跑：**
 
@@ -262,7 +262,7 @@ B5 只读语义、真实会话切换。
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R3-H1 | 第一轮无 case 的 session，在 H0 建案后仍能被 host auto-link 链接 | host-boundary「the host half binds a session」；D119 | **confirmed** → [BUG settle](../_archive/bugs/2026-11-12-session-link-settles-before-case.md) |
+| R3-H1 | 第一轮无 case 的 session，在 H0 建案后仍能被 host auto-link 链接 | host-boundary「the host half binds a session」；D119 | **confirmed** → [BUG settle](../_archive/bugs/BUG-023-session-link-settles-before-case.md) |
 
 **实跑：** `runtime/tmp/explore/round3-session-link-settle.mjs`：修复前
 `session_id:null`（第一轮无 case 即 `settled`，后续建案不再尝试）；修复后
@@ -282,7 +282,7 @@ locale 擦掉」还没判。规范写得很硬：`no save may drop it`。
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R4-H1 | `locale: null` 或非法 locale 的保存不能覆盖已记录的 `en` | cockpit「Run settings persist as one workspace file」 | **confirmed** → [BUG locale-null](../_archive/bugs/2026-11-12-settings-null-locale-drops-recorded.md) |
+| R4-H1 | `locale: null` 或非法 locale 的保存不能覆盖已记录的 `en` | cockpit「Run settings persist as one workspace file」 | **confirmed** → [BUG locale-null](../_archive/bugs/BUG-028-settings-null-locale-drops-recorded.md) |
 
 **实跑：** `writeRunSettings({locale:'en'})` → `writeRunSettings({pace:'fast',
 locale:null})` 后读回 `locale:null`；路由同样 200 并丢值。
@@ -299,7 +299,7 @@ locale；新增 writer 测试。`pnpm test` 1083 pass / 0 fail；`verify:fast` 1
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R5-H1 | 旧 locale 的重试不能覆盖新 locale 的写入 | D120「the interface locale the client last observed」 | **confirmed** → [BUG retry-stale](../_archive/bugs/2026-11-12-locale-retry-stale-after-switch.md) |
+| R5-H1 | 旧 locale 的重试不能覆盖新 locale 的写入 | D120「the interface locale the client last observed」 | **confirmed** → [BUG retry-stale](../_archive/bugs/BUG-018-locale-retry-stale-after-switch.md) |
 
 **实跑/修复：** 新增 hook 测试（en 写失败 → 切 zh → zh 也失败 → 放行）；修复前
 最后一次成功 POST 为 en，修复后为 zh。`syncSettingsLocale` 记录 `localeWanted`，
@@ -316,7 +316,7 @@ locale；新增 writer 测试。`pnpm test` 1083 pass / 0 fail；`verify:fast` 1
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R6-H1 | bind 非 2xx 后不应永久保留 token，下一次投影轮询应能重试 | cockpit「The client binds the run created by its session」 | **confirmed** → [BUG bind-retry](../_archive/bugs/2026-11-12-bind-failure-no-retry.md) |
+| R6-H1 | bind 非 2xx 后不应永久保留 token，下一次投影轮询应能重试 | cockpit「The client binds the run created by its session」 | **confirmed** → [BUG bind-retry](../_archive/bugs/BUG-011-bind-failure-no-retry.md) |
 
 **实跑/修复：** `Brief` 原来不检查 `response.ok`，非 2xx 仍 reload 且保留 `bindRef`
 token；effect 只依赖 `failure.code`，轮询无法重跑。改为检查 `ok`、失败清 token，
@@ -358,7 +358,7 @@ token；effect 只依赖 `failure.code`，轮询无法重跑。改为检查 `ok`
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R8-H1 | H0 停后 run goal 不应继续自动续跑 | `start` step 5、D116「publish 完成 / 硬停 blocked」 | **confirmed** → [BUG H0-goal](../_archive/bugs/2026-11-12-h0-stop-leaves-goal-active.md) |
+| R8-H1 | H0 停后 run goal 不应继续自动续跑 | `start` step 5、D116「publish 完成 / 硬停 blocked」 | **confirmed** → [BUG H0-goal](../_archive/bugs/BUG-016-h0-stop-leaves-goal-active.md) |
 
 **修复：** `start` skill 第 5 步在 stop 时调用 `update_goal complete`（note
 `H0 stopped; no case`），D123 修订 D116 的终止口径；skill contract 测试 +
@@ -382,7 +382,7 @@ frame / session log。
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R9-H1 | H0 建案路径按 `start` 技能即可完成 session 记录 | D119；`start` 第 6 步 | **confirmed** → [BUG bind-order](../_archive/bugs/2026-11-12-h0-bind-needs-working-directory.md) |
+| R9-H1 | H0 建案路径按 `start` 技能即可完成 session 记录 | D119；`start` 第 6 步 | **confirmed** → [BUG bind-order](../_archive/bugs/BUG-014-h0-bind-needs-working-directory.md) |
 
 **修复：** `h0-bind-order`（protected，D124）—— skill 在建案后先用
 `working_directory` 工具切到 run，再 `bsim session`；attach proof / client bind 不变。
@@ -494,7 +494,7 @@ host 时序/队列观察。
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R17-H1 | 设置组件卸载（listener 归零）后，locale 失败重试不应再写文件 | 设置页只对当前打开 workspace 生效；Round 5 的 bounded retry | **confirmed** → [BUG unmount-retry](../_archive/bugs/2026-11-12-settings-locale-retry-after-unmount.md) |
+| R17-H1 | 设置组件卸载（listener 归零）后，locale 失败重试不应再写文件 | 设置页只对当前打开 workspace 生效；Round 5 的 bounded retry | **confirmed** → [BUG unmount-retry](../_archive/bugs/BUG-025-settings-locale-retry-after-unmount.md) |
 
 **修复：** listener 归零时清 locale timer/count/`localeWanted`；timer 和
 `syncSettingsLocale` 都检查 `listeners.length`。新增 unmount hook 测试；
@@ -639,7 +639,7 @@ R9 bind-order 没有纳入本轮。
 **判决：** 15 个变异里 **13 个在正确的层变红**；M10 是冗余重试路径，行为仍被
 effect 覆盖，未升级为卡；M11 的命名测试是**空转**——卸载前 effect 已完成了第二次
 POST（`MOUNTED_POSTS 2`），把 cleanup 撤掉后仍 1 pass，说明永久回归没有咬住 Round 17
-的修复。已开 [BUG unmount-test](../_archive/bugs/2026-11-13-unmount-locale-retry-test-not-biting.md)
+的修复。已开 [BUG unmount-test](../_archive/bugs/BUG-050-unmount-locale-retry-test-not-biting.md)
 （P2，`修就绪`，test-only）。
 
 **证据：**
@@ -660,9 +660,9 @@ client→host 两层。本轮用真 `loadBundle` + `hooksRuntime` + 真实 handl
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R22-H1 | Cases 打开会把 `runPath` 与 `view` 传到 `/bizsim/session/enter` | cockpit spec「session-open-view」；D125；Cases 的 `openSelected` 三参调用 | **confirmed** → [BUG cases-open](../_archive/bugs/2026-11-13-cases-open-drops-run-path.md) |
-| R22-H2 | 客户端从 DSH locale 快照读到的 id 等于真实 active locale | `LocaleSnapshot {active,...}`（vendor）；cockpit spec:517-521 | **confirmed** → [BUG locale](../_archive/bugs/2026-11-13-locale-snapshot-id-shape.md) |
-| R22-H3 | loaded Brief / Decision / Process 的 FINAL 链接都通过 session 指向 bound run | cockpit spec:54/289；双 run workspace | **confirmed** → [BUG final-link](../_archive/bugs/2026-11-13-final-link-drops-session.md)（三处都丢 session） |
+| R22-H1 | Cases 打开会把 `runPath` 与 `view` 传到 `/bizsim/session/enter` | cockpit spec「session-open-view」；D125；Cases 的 `openSelected` 三参调用 | **confirmed** → [BUG cases-open](../_archive/bugs/BUG-038-cases-open-drops-run-path.md) |
+| R22-H2 | 客户端从 DSH locale 快照读到的 id 等于真实 active locale | `LocaleSnapshot {active,...}`（vendor）；cockpit spec:517-521 | **confirmed** → [BUG locale](../_archive/bugs/BUG-043-locale-snapshot-id-shape.md) |
+| R22-H3 | loaded Brief / Decision / Process 的 FINAL 链接都通过 session 指向 bound run | cockpit spec:54/289；双 run workspace | **confirmed** → [BUG final-link](../_archive/bugs/BUG-042-final-link-drops-session.md)（三处都丢 session） |
 | R22-H4 | 同一 workspace 的多个 CaseCard 有唯一 key 且 busy 不串 | React list key 契约；cockpit spec:205-210 | **confirmed（P3 观察，未开卡）** — 两卡 key 都是 `w1`；点一个两条都 busy/“Opening…”；owner `client` |
 | R22-H5 | Cases 的 `current` 标记能命中当前 run | 代码语义 | **confirmed（P3 观察，未开卡）** — 比较 `row.path`（run）与 session workspace cwd，Current 标签/排序不触发；owner `client` |
 | R22-H6 | 设置读在途时保存会把 `loading` 卡住 | 设置页可用性 | **refuted** — `settings` 已非空，页面不走 skeleton；不 material |
@@ -689,10 +689,10 @@ client→host 两层。本轮用真 `loadBundle` + `hooksRuntime` + 真实 handl
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R23-H1 | 拒绝的 `/cases/new` 不改 workspace | deployment「rejected init leaves unchanged」；route 注释 | **confirmed** → [BUG create-case residue](../_archive/bugs/2026-11-13-create-case-refusal-residue.md)（非法 question 留 `runs/`；重复 slug 留 `.claim`） |
-| R23-H2 | `bsim adopt` 拒绝 pack 内的 workspace | deployment「Case data stays outside the pack」 | **confirmed** → [BUG adopt-pack](../_archive/bugs/2026-11-13-adopt-accepts-pack-root.md) |
-| R23-H3 | 失败的 adopt 不在空 workspace 留 run set | adopt 注释「must not add `.gitignore`」 | **confirmed** → [BUG adopt-residue](../_archive/bugs/2026-11-13-adopt-failure-leaves-run-set.md) |
-| R23-H4 | `setup --create` 在受保护根校验之后才建目录 | deployment setup 边界 | **confirmed** → [BUG setup-create](../_archive/bugs/2026-11-13-setup-create-before-guard.md) |
+| R23-H1 | 拒绝的 `/cases/new` 不改 workspace | deployment「rejected init leaves unchanged」；route 注释 | **confirmed** → [BUG create-case residue](../_archive/bugs/BUG-041-create-case-refusal-residue.md)（非法 question 留 `runs/`；重复 slug 留 `.claim`） |
+| R23-H2 | `bsim adopt` 拒绝 pack 内的 workspace | deployment「Case data stays outside the pack」 | **confirmed** → [BUG adopt-pack](../_archive/bugs/BUG-034-adopt-accepts-pack-root.md) |
+| R23-H3 | 失败的 adopt 不在空 workspace 留 run set | adopt 注释「must not add `.gitignore`」 | **confirmed** → [BUG adopt-residue](../_archive/bugs/BUG-035-adopt-failure-leaves-run-set.md) |
+| R23-H4 | `setup --create` 在受保护根校验之后才建目录 | deployment setup 边界 | **confirmed** → [BUG setup-create](../_archive/bugs/BUG-048-setup-create-before-guard.md) |
 | R23-H5 | `bsim init` 的 BP 不可读也在建 run set 前失败 | deployment「rejected init leaves unchanged」 | **confirmed（观察，未开卡）** — `chmod 000 bp` 后留 `runs/.bizsim.json`/`.gitignore`；owner `deployment` |
 
 **实跑：** `/cases/new` 非法 question：400 + `['runs']` + `['.gitignore']`；重复 slug：
@@ -709,14 +709,14 @@ PEV lane；这些 gate 的负例最容易只测“错误 phase”，漏掉“正
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R24-H1 | 2–3 成员候选集能 advance 到 validated 并记录 H2 | run-protocol:258/275/331 | **confirmed** → [BUG candidate-set](../_archive/bugs/2026-11-13-candidate-set-never-validates.md)（P1） |
-| R24-H2 | 候选路线 H2 只在 validated 被接受 | run-protocol:331/369-371 | **confirmed** → [BUG H2-before](../_archive/bugs/2026-11-13-candidate-h2-before-validation.md) |
-| R24-H3 | 已 publish 的 run 不会被再次 advance 降级 | run-protocol:661-687；D14 | **confirmed** → [BUG published-demote](../_archive/bugs/2026-11-13-published-run-demoted-by-advance.md) |
-| R24-H4 | 一个 frame 恰好一张 posture 表 | run-protocol:1325-1330/1354-1358 | **confirmed** → [BUG posture-table](../_archive/bugs/2026-11-13-posture-duplicate-table-accepted.md)（同 heading 第二张表被忽略） |
-| R24-H5 | `/bizsim/cases` 对坏 bundle 降级而不是抛 | cockpit「no 500」；cases home | **confirmed** → [BUG cases-throw](../_archive/bugs/2026-11-13-cases-route-throws-on-bad-ledger.md) |
+| R24-H1 | 2–3 成员候选集能 advance 到 validated 并记录 H2 | run-protocol:258/275/331 | **confirmed** → [BUG candidate-set](../_archive/bugs/BUG-037-candidate-set-never-validates.md)（P1） |
+| R24-H2 | 候选路线 H2 只在 validated 被接受 | run-protocol:331/369-371 | **confirmed** → [BUG H2-before](../_archive/bugs/BUG-036-candidate-h2-before-validation.md) |
+| R24-H3 | 已 publish 的 run 不会被再次 advance 降级 | run-protocol:661-687；D14 | **confirmed** → [BUG published-demote](../_archive/bugs/BUG-046-published-run-demoted-by-advance.md) |
+| R24-H4 | 一个 frame 恰好一张 posture 表 | run-protocol:1325-1330/1354-1358 | **confirmed** → [BUG posture-table](../_archive/bugs/BUG-045-posture-duplicate-table-accepted.md)（同 heading 第二张表被忽略） |
+| R24-H5 | `/bizsim/cases` 对坏 bundle 降级而不是抛 | cockpit「no 500」；cases home | **confirmed** → [BUG cases-throw](../_archive/bugs/BUG-040-cases-route-throws-on-bad-ledger.md) |
 | R24-H6 | doctor `--json`/run-set 报真实检查对象 | doctor 输出契约 | **confirmed（观察，未开卡）** — `--json --port 59999` 仍报 3132；`runs` 是文件时 run-set 假 PASS |
-| R24-H7 | custom 文本要么完整保存、要么显式拒绝，不静默截断 | cockpit:483-499/524-540 | **confirmed** → [BUG settings-truncate](../_archive/bugs/2026-11-13-settings-custom-text-truncated.md) |
-| R24-H8 | 候选 PEV-C lane 出现在 projection/process | cockpit:265/306-313；run-protocol:256-260 | **confirmed** → [BUG pevc-invisible](../_archive/bugs/2026-11-13-pevc-lane-invisible.md) |
+| R24-H7 | custom 文本要么完整保存、要么显式拒绝，不静默截断 | cockpit:483-499/524-540 | **confirmed** → [BUG settings-truncate](../_archive/bugs/BUG-047-settings-custom-text-truncated.md) |
+| R24-H8 | 候选 PEV-C lane 出现在 projection/process | cockpit:265/306-313；run-protocol:256-260 | **confirmed** → [BUG pevc-invisible](../_archive/bugs/BUG-044-pevc-lane-invisible.md) |
 
 **实跑：** `repro-set-validated.mjs`：PEV 绿但 `advance validated` exit 2
 `plan gate needs an active candidate`；`repro-h2-before-validation.mjs`：
@@ -750,8 +750,8 @@ bad ledger → handler rejected（EISDIR/EACCES/ENOTDIR）；`04-settings-trunca
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R25-H1 | blocked/superseded run 的 goal 必须 complete/blocked | run-gates:354-380 | **confirmed** → [BUG trace-blocked](../_archive/bugs/2026-11-14-trace-blocked-goal-unchecked.md)（active goal 的 blocked run 仍 ok:true） |
-| R25-H2 | panel/PANEL.md 必须报告 consensus/dissent/conditions/unanswered | expert-panel:68-72 | **confirmed** → [BUG panel-empty](../_archive/bugs/2026-11-14-panel-empty-not-checked.md)（空文件仍 ok:true） |
+| R25-H1 | blocked/superseded run 的 goal 必须 complete/blocked | run-gates:354-380 | **confirmed** → [BUG trace-blocked](../_archive/bugs/BUG-067-trace-blocked-goal-unchecked.md)（active goal 的 blocked run 仍 ok:true） |
+| R25-H2 | panel/PANEL.md 必须报告 consensus/dissent/conditions/unanswered | expert-panel:68-72 | **confirmed** → [BUG panel-empty](../_archive/bugs/BUG-058-panel-empty-not-checked.md)（空文件仍 ok:true） |
 | R25-H3 | FINAL 的 Open gaps 空白（含空格）必须失败 | decision-brief:70-73 | **refuted** — `sectionBody` trim 后为 `''`，gate 已失败 |
 | R25-H4 | 每个 gate 的必需 section 用真实 section 判定，不用 substring | 各 gate 的 section 契约 | **unverified（观察）** — `basis`/`assessment` 的 `has('## ...')` 可被正文/代码块命中；未开卡 |
 
@@ -769,12 +769,12 @@ doctor、list/index、restore、adopt/migrate 复制、publish receipt。仍避�
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R26-H1 | doctor 的 run-set 必须区分目录/文件 | doctor 输出契约 | **confirmed** → [BUG doctor run-set](../_archive/bugs/2026-11-14-doctor-run-set-false-pass.md)（runs 是文件仍 PASS） |
-| R26-H2 | list/index 对 runs 文件给 actionable error，不抛 ENOTDIR | `bsim list` read-only 枚举 | **confirmed** → [BUG list/index](../_archive/bugs/2026-11-14-list-index-broken-run-set-raw-error.md) |
-| R26-H3 | doctor --json 的 port 等于实际检查的 port | --json 报告实际检查对象 | **confirmed** → [BUG doctor port](../_archive/bugs/2026-11-14-doctor-json-port-mismatch.md)（`--port 59999` 仍报 3132） |
-| R26-H4 | restore --to 不能写进 pack/home | deployment:158-162；assertCaseRoot 先例 | **confirmed** → [BUG restore](../_archive/bugs/2026-11-14-restore-target-inside-home.md) |
-| R26-H5 | adopt/migrate 不把源 symlink 带进目标 case | case-export 的 symlink refusal；run bundle 自包含 | **confirmed** → [BUG symlink copy](../_archive/bugs/2026-11-14-case-copy-preserves-symlinks.md) |
-| R26-H6 | publish 的 receipt seq 必须对应 FINAL 的 presented 事件 | publish/present 契约（FINAL 语义） | **confirmed** → [BUG publish receipt](../_archive/bugs/2026-11-14-publish-receipt-wrong-file.md) |
+| R26-H1 | doctor 的 run-set 必须区分目录/文件 | doctor 输出契约 | **confirmed** → [BUG doctor run-set](../_archive/bugs/BUG-055-doctor-run-set-false-pass.md)（runs 是文件仍 PASS） |
+| R26-H2 | list/index 对 runs 文件给 actionable error，不抛 ENOTDIR | `bsim list` read-only 枚举 | **confirmed** → [BUG list/index](../_archive/bugs/BUG-057-list-index-broken-run-set-raw-error.md) |
+| R26-H3 | doctor --json 的 port 等于实际检查的 port | --json 报告实际检查对象 | **confirmed** → [BUG doctor port](../_archive/bugs/BUG-054-doctor-json-port-mismatch.md)（`--port 59999` 仍报 3132） |
+| R26-H4 | restore --to 不能写进 pack/home | deployment:158-162；assertCaseRoot 先例 | **confirmed** → [BUG restore](../_archive/bugs/BUG-063-restore-target-inside-home.md) |
+| R26-H5 | adopt/migrate 不把源 symlink 带进目标 case | case-export 的 symlink refusal；run bundle 自包含 | **confirmed** → [BUG symlink copy](../_archive/bugs/BUG-052-case-copy-preserves-symlinks.md) |
+| R26-H6 | publish 的 receipt seq 必须对应 FINAL 的 presented 事件 | publish/present 契约（FINAL 语义） | **confirmed** → [BUG publish receipt](../_archive/bugs/BUG-061-publish-receipt-wrong-file.md) |
 
 **实跑：** doctor runs-file → `PASS run-set`；`bsim list/index` → status 2 +
 `ENOTDIR ... scandir .../runs`；doctor `--json --port 59999` → `port:3132` /
@@ -799,6 +799,42 @@ symlink → exit 0 + 目标 symlink；publish 用 DRAFT 的 seq 7 + FINAL receip
   `commands/doctor.mjs`、`commands/runs.mjs`、`lib/case-archive.mjs`、
   `lib/case-adopt.mjs`、`lib/publish.mjs`；`cockpit/*` 等正在被修复的文件未用于
   新结论。
+
+## Round 27（修复波之后：未修观察 + 修复自带边界，8 张卡）
+
+**触发：** 上一轮 23 张卡已在 `f7b5810` 修复并归档；HEAD `6fc2e61` 是修复后的代码。
+本轮专门打「修复没覆盖的旧观察」和「修复本身的新边界」，不重复已归档 bug。
+
+| ID | 假设 | 独立 oracle | 结果 |
+|---|---|---|---|
+| R27-H1 | 最后一个 projection subscriber 离开后不再 poll | store 的 subscription/pause 契约 | **confirmed** → [BUG store-poll](../bugs/BUG-066-store-poll-after-unsubscribe.md) |
+| R27-H2 | 同一 workspace 多 run 的 CaseCard key/busy/current 正确 | cockpit:205-210；React key | **confirmed** → [BUG cases-key](../bugs/BUG-053-cases-key-busy-current.md) |
+| R27-H3 | Process 在 not_ready 时仍展示已取到的 phase/gates | cockpit:289/320 | **confirmed** → [BUG process-not-ready](../bugs/BUG-060-process-not-ready-hides-detail.md) |
+| R27-H4 | run-set 拒绝面板同时命名 parent 与 run-set | cockpit:370-377/384-388 | **confirmed** → [BUG run-set-parent](../bugs/BUG-064-run-set-refusal-loses-parent.md) |
+| R27-H5 | `bsim init` 的 BP 不可读也不留 run set | deployment:603-614 | **confirmed** → [BUG init-bp](../bugs/BUG-056-init-bp-unreadable-leaves-run-set.md) |
+| R27-H6 | `bsim setup` 在 pack 预检失败前不创建 profile | D94；setup preflight 注释 | **confirmed** → [BUG setup-profile](../bugs/BUG-065-setup-creates-profile-before-preflight.md) |
+| R27-H7 | panel gate 接受语义完整但不带四个标签的 PANEL | expert-panel:68-72（语义，无标签） | **confirmed** → [BUG panel-labels](../bugs/BUG-059-panel-report-requires-labels.md)（gate 与 skill/模板契约不一致） |
+| R27-H8 | restore 的 sidecar basename 不能逃出 `runs/` | run bundle 位于 `<workspace>/runs` | **confirmed** → [BUG restore-sidecar](../bugs/BUG-062-restore-sidecar-basename-escapes-runs.md) |
+
+**实跑：**
+
+- `repro-poll-leak.mjs`：unsubscribe 后 4.3s 内 3 次 fetch，timer armed，listener 0。
+- `repro-cases-keys.mjs`：keys `[w1,w1]`；点 case-a，case-a/case-b 都 busy。
+- `repro-process-not-ready.mjs`：detail 已 fetch，页面仍只显示 not_ready box。
+- `repro-run-set-workspace.mjs`：failure 只有 `{code,status}`，parent/run-set 不渲染。
+- `init` + `chmod 000 bp`：exit 2，`runs/.bizsim.json` + `.gitignore` 存在。
+- `setup` 空 home + 无 pack：exit 2，`profiles/bizsim` 已创建。
+- panel 合法 verdict + 无标签 PANEL：四个 `does not report ...`。
+- restore sidecar `original_basename: "../escaped"`：exit 0，run 到 `<ws>/escaped`。
+
+**未跑：** 真页面（Cases/Process 的浏览器形态）；`setup` 的完整成功路径（本轮只打
+失败预检）；Windows 路径。
+
+### Round 27 汇总
+
+- 新增 **8 张 P2 bug 卡**，全部 `修就绪`、`fix: none`；本轮未改产品代码/测试/契约。
+- 累计探索产出 **31 张 bug 卡**：23 张已在 `f7b5810` 归档修复，8 张是本轮新 live。
+- 当前工作树干净；`pnpm openspec:check` 待本轮卡面校验；全量 `pnpm test` 未跑。
 
 ## 未决问题
 
@@ -831,7 +867,7 @@ symlink → exit 0 + 目标 symlink；publish 用 DRAFT 的 seq 7 + FINAL receip
    bug。
 2. **R21 回归守护（已完成，见 Round 21）**：15 个变异中 13 个在正确层变红；M10
    是冗余重试路径；M11 的 unmount 测试空转，已开 P2
-   [BUG unmount-test](../_archive/bugs/2026-11-13-unmount-locale-retry-test-not-biting.md)
+   [BUG unmount-test](../_archive/bugs/BUG-050-unmount-locale-retry-test-not-biting.md)
    （`修就绪`，test-only），修复后回填。
 3. **R22–R26（已完成，见上）**：23 张 bug 卡全部 `修就绪`（3 P1 / 20 P2）；
    修复走各自的 change 或 `fix: direct`，不在本卡做。
@@ -907,13 +943,13 @@ symlink → exit 0 + 目标 symlink；publish 用 DRAFT 的 seq 7 + FINAL receip
 
 R1 的三张 confirmed BUG 已修复并归档（change + card 同一 closeout）：
 
-- [H0 语言](../_archive/bugs/2026-11-12-h0-run-language-not-following-ui.md) →
+- [H0 语言](../_archive/bugs/BUG-015-h0-run-language-not-following-ui.md) →
   `run-language-at-h0`：接口 `locale` 记入 `_run-settings.json`，`bsim init`
   按 `--language` > `locale` > `zh` 解析并记录 provenance。
-- [custom 与映射](../_archive/bugs/2026-11-12-run-settings-custom-not-consumed.md) →
+- [custom 与映射](../_archive/bugs/BUG-020-run-settings-custom-not-consumed.md) →
   `run-settings-custom-contract`：空 custom 400 + 行内错误；`named_human`
   可选；`POSTURE_MAP` 覆盖三枚举，`custom` → 最近合法枚举 + `note`。
-- [入口标签](../_archive/bugs/2026-11-12-run-settings-entry-label-static.md) →
+- [入口标签](../_archive/bugs/BUG-021-run-settings-entry-label-static.md) →
   `run-settings-entry-pace`：入口按共享缓存渲染 `设置 · <档位>`，保存后即时更新。
 
 本卡剩余面（X2 会话切换 / B5、X3 live H0、X5 export/import）不变；上面的

@@ -9,7 +9,7 @@ accepted. The 2026-11-14 exploratory wave exposed this: 23 cards moved
 `修就绪 → 已落修 → 已修`; most regressions did run red first, but three were
 written after the fix, and the evidence lines were batch-filled with one claim.
 Intent:
-[`2026-11-14-bug-fix-red-green-evidence`](../../../_backlog/issues/2026-11-14-bug-fix-red-green-evidence.md).
+[`2026-11-14-bug-fix-red-green-evidence`](../../../../_backlog/issues/2026-11-14-bug-fix-red-green-evidence.md).
 
 ## 可观察断言
 

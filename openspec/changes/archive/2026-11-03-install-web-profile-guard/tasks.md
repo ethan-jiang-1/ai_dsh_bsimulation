@@ -9,13 +9,13 @@
 
 ## 2. Closeout
 
-- [x] 2.1 `pnpm openspec:archive install-web-profile-guard --issue 2026-11-03-install-profile-not-a-web-profile --close --review agent`
+- [x] 2.1 `pnpm openspec:archive install-web-profile-guard --issue BUG-007-install-profile-not-a-web-profile --close --review agent`
 - [x] 2.2 `pnpm openspec:check`, `pnpm verify`, `pnpm test`; Delivery Record filled
 
 ## Delivery Record
 
 - 外部行为: `bsim doctor` 对一个"有 pack 没有 Web 框"的 profile 报 `FAIL web-surface`，并说明 `bsim start` 开不出页面；`bsim setup` 遇到已存在且非空的 `profiles/<p>/`（没有 `package.json`）直接拒绝，点名目录与两条补救（移走 / 换 `--profile`），不删任何文件。空目录仍照常创建。
-- 影响面: `packages/bizsim-pack/scripts/bsim/commands/doctor.mjs`、`packages/bizsim-pack/scripts/bsim/commands/setup.mjs`、`tests/cli/setup.test.mjs`、`docs/spec-trace.md`、卡片 `_backlog/bugs/2026-11-03-install-profile-not-a-web-profile.md`。
+- 影响面: `packages/bizsim-pack/scripts/bsim/commands/doctor.mjs`、`packages/bizsim-pack/scripts/bsim/commands/setup.mjs`、`tests/cli/setup.test.mjs`、`docs/spec-trace.md`、卡片 `_backlog/_archive/bugs/BUG-007-install-profile-not-a-web-profile.md`。
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: `node --test tests/cli/setup.test.mjs` 15 pass（含两条新负例：`doctor fails a profile that carries the pack but no Web surface`、`setup refuses to replace a directory that is not a profile`）；`pnpm openspec:check` PASS；`pnpm verify` 15 gates PASS；`pnpm test` 全绿。

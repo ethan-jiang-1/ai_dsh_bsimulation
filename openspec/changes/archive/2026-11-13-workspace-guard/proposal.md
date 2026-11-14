@@ -5,7 +5,7 @@
 The write guard `assertWorkspace` refuses a run set (`<project>/runs`), the
 pack, and DSH-owned roots, but it accepts a **run bundle** (a case directory
 with `state.json`) and the filesystem root. Observed defect:
-[`2026-11-12-workspace-guard-accepts-run-bundle`](../../../_backlog/bugs/2026-11-12-workspace-guard-accepts-run-bundle.md)
+[`BUG-033-workspace-guard-accepts-run-bundle`](../../../../_backlog/_archive/bugs/BUG-033-workspace-guard-accepts-run-bundle.md)
 (P1). `bsim init --workspace <project>/runs/case-outer` creates
 `<case-outer>/runs/case-inner`; `POST /bizsim/run-settings` writes
 `<case-outer>/runs/_run-settings.json`; `assertWorkspace('/')` returns `/`.
@@ -47,7 +47,7 @@ it, and they violate the one-workspace/one-run-set boundary.
 
 ## Decomposition
 
-- source_issue: `2026-11-12-workspace-guard-accepts-run-bundle`
+- source_issue: `BUG-033-workspace-guard-accepts-run-bundle`
 - change_count: 1
 - this_change: 1/1
 - carried_issues: none

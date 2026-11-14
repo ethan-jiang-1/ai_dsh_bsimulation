@@ -55,7 +55,7 @@ spec", and the requirement's proof cell pointed at a profile/port test.
 
 ## Decomposition
 
-- source_issue: `2026-11-03-distribution-spec-engine-range-inverted`
+- source_issue: `BUG-004-distribution-spec-engine-range-inverted`
 - change_count: 1
 - this_change: 1/1
 - carried_issues: none

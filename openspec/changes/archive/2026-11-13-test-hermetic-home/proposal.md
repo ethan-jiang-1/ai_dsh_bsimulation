@@ -59,7 +59,7 @@ file and to make the dangerous state fail loud.
 
 ## Decomposition
 
-- source_issue: `2026-11-13-test-hermetic-home`
+- source_issue: `BUG-049-test-hermetic-home`
 - change_count: 1
 - this_change: none
 - carried_issues: none

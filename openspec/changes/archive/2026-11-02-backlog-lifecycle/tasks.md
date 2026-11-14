@@ -34,7 +34,7 @@
 ## 4. Migration
 
 - [x] 4.1 Migrate the already-closed `2026-11-02-distribution-conformance` card to frontmatter and archive it with a recorded review.
-- [x] 4.2 Review and close `2026-11-02-projection-404-empty-case` as `已修`.
+- [x] 4.2 Review and close `BUG-002-projection-404-empty-case` as `已修`.
 
 ## 5. Tests and closeout
 

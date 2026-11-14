@@ -3,7 +3,7 @@
 ## Why
 
 The five-gate table points `落地` at the `待落地` **state**
-([_backlog/AGENTS.md](../../../_backlog/AGENTS.md)), and `openspec/AGENTS.md`
+([_backlog/AGENTS.md](../../../../_backlog/AGENTS.md)), and `openspec/AGENTS.md`
 defines `applied` as "tasks checked; code/tests/docs and the Delivery Record
 filled". A change whose `影响面` names only `_backlog/` and its own
 `openspec/changes/<id>/` therefore reaches `archived` and closes its card as

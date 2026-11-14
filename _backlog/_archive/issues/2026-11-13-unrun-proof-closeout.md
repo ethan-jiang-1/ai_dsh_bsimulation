@@ -75,7 +75,7 @@ review_note: three changes archived; each fixture proved red with its rule disab
   `pack-artifact`/`pack-install`）；[pre-push:8-9](../../dev/hooks/pre-push#L8-L9) 跑
   `verify` + `test`，**没有 coverage**。coverage 只在 CI 执行。
 - 这就是 `posture.mjs` 落地时"新文件分支 63.41% < 85%"没人发现的原因
-  （[coverage-posture-floor](../_archive/bugs/2026-11-12-coverage-posture-floor.md)），
+  （[coverage-posture-floor](../bugs/BUG-012-coverage-posture-floor.md)），
   也是 15 个 change 记录 coverage 未跑的原因。
 
 ### 35% 的产品代码不在证据体系内
@@ -89,9 +89,9 @@ review_note: three changes archived; each fixture proved red with its rule disab
 
 ### 空转通过（vacuous pass）先例
 
-[doctor-skill-root-missing](../_archive/bugs/2026-11-12-doctor-skill-root-missing.md)：
+[doctor-skill-root-missing](../bugs/BUG-013-doctor-skill-root-missing.md)：
 `if (!existsSync(skills)) continue` + `emptyRoles.length === 0 → PASS`，整个
-`presets/` 缺失时 doctor 全绿；而且这张卡本身是[上一张卡](../_archive/bugs/2026-11-03-doctor-skill-root-unchecked.md)修复不完整的回归。
+`presets/` 缺失时 doctor 全绿；而且这张卡本身是[上一张卡](../bugs/BUG-005-doctor-skill-root-unchecked.md)修复不完整的回归。
 同类写法仍在 [static-shapes.mjs:20](../../checks/gates/static-shapes.mjs#L20)（无文件即 ok）。
 
 ### 仓里已有正确方法的先例

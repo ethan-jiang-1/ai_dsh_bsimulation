@@ -8,14 +8,14 @@
 
 ## 2. Merge and prove
 
-- [x] 2.1 `pnpm openspec:archive distribution-engine-range-bounded --issue 2026-11-03-distribution-spec-engine-range-inverted` merges the delta into the live spec
+- [x] 2.1 `pnpm openspec:archive distribution-engine-range-bounded --issue BUG-004-distribution-spec-engine-range-inverted` merges the delta into the live spec
 - [x] 2.2 `node --test tests/checks/engine-range-authority.test.mjs` is green against the merged spec
 - [x] 2.3 `pnpm openspec:check`, `pnpm verify`, `pnpm test`; Delivery Record filled
 
 ## Delivery Record
 
 - 外部行为: 没有用户可见的行为变化。规范层从"引擎范围只能有下限、门必须拒绝上限"改为"有上下限的受测区间"，与 D98、manifest、pack gate 一致；新增的两个 scenario 覆盖"有界区间接受受测主机""缺上限被拒""规范与 manifest 不能互相矛盾"。读者按 `docs/00-index.md` 的 precedence 行动时，不会再被引到与代码相反的方向。
-- 影响面: `openspec/specs/distribution/spec.md`（由 archive 合并）、`docs/spec-trace.md`、新增 `tests/checks/engine-range-authority.test.mjs`、卡片 `_backlog/bugs/2026-11-03-distribution-spec-engine-range-inverted.md`。
+- 影响面: `openspec/specs/distribution/spec.md`（由 archive 合并）、`docs/spec-trace.md`、新增 `tests/checks/engine-range-authority.test.mjs`、卡片 `_backlog/_archive/bugs/BUG-004-distribution-spec-engine-range-inverted.md`。
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: `node --test tests/checks/engine-range-authority.test.mjs` 2 pass（合并后）；`pnpm openspec:check` PASS；`pnpm verify` 15 gates PASS；`pnpm test` 全绿。

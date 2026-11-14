@@ -7,7 +7,7 @@ The archived `run-settings` card's B1/B3 promised a composer entry that reads
 renders a fixed `t('settings.entry')`; the settings page keeps its values in a
 local cache the entry never observes, so the human cannot confirm the pace
 before starting. The defect is
-[`2026-11-12-run-settings-entry-label-static`](../../../_backlog/bugs/2026-11-12-run-settings-entry-label-static.md)
+[`BUG-021-run-settings-entry-label-static`](../../../../_backlog/_archive/bugs/BUG-021-run-settings-entry-label-static.md)
 (P2).
 
 ## What Changes
@@ -47,7 +47,7 @@ before starting. The defect is
 
 ## Decomposition
 
-- source_issue: `2026-11-12-run-settings-entry-label-static`
+- source_issue: `BUG-021-run-settings-entry-label-static`
 - change_count: 1
 - this_change: 1/1
 - carried_issues: none

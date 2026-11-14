@@ -9,7 +9,7 @@ interface; `state.language`, `CURRENT.md`, and therefore `bsim pack`/FINAL prose
 are Chinese. D118 persists the delivery language, and the retired form route
 (`createCase`) still passes a language, so the capability exists and only the new
 entry lost the wiring. The observed defect is
-[`2026-11-12-h0-run-language-not-following-ui`](../../../_backlog/bugs/2026-11-12-h0-run-language-not-following-ui.md) (P1).
+[`BUG-015-h0-run-language-not-following-ui`](../../../../_backlog/_archive/bugs/BUG-015-h0-run-language-not-following-ui.md) (P1).
 
 ## What Changes
 
@@ -60,7 +60,7 @@ entry lost the wiring. The observed defect is
 
 ## Decomposition
 
-- source_issue: `2026-11-12-h0-run-language-not-following-ui`
+- source_issue: `BUG-015-h0-run-language-not-following-ui`
 - change_count: 1
 - this_change: 1/1
 - carried_issues: none

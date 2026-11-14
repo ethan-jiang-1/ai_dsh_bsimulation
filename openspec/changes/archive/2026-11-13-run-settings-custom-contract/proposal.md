@@ -9,7 +9,7 @@ posture value the page cannot select; and there is no stated rule for turning
 `custom` text or `auto` into the closed posture enums. A model that copies the
 settings token writes an invalid `## Run posture` and only learns at
 `bsim advance`, after the case exists. The observed defect is
-[`2026-11-12-run-settings-custom-not-consumed`](../../../_backlog/bugs/2026-11-12-run-settings-custom-not-consumed.md)
+[`BUG-020-run-settings-custom-not-consumed`](../../../../_backlog/_archive/bugs/BUG-020-run-settings-custom-not-consumed.md)
 (P2).
 
 ## What Changes
@@ -59,7 +59,7 @@ settings token writes an invalid `## Run posture` and only learns at
 
 ## Decomposition
 
-- source_issue: `2026-11-12-run-settings-custom-not-consumed`
+- source_issue: `BUG-020-run-settings-custom-not-consumed`
 - change_count: 1
 - this_change: 1/1
 - carried_issues: none

@@ -3,6 +3,15 @@
 A bug is an observed defect, not a task list. The state machine, review matrix,
 and commands are in [../AGENTS.md](../AGENTS.md).
 
+## File name and ID
+
+One file per bug: `BUG-<NNN>-<slug>.md`. The ID is the identity; `opened` is the
+date. IDs are monotonic across the active pool and `_backlog/_archive/bugs`, and
+`pnpm backlog:new bug --slug <slug>` allocates the next one and updates the
+counter below. Issues and research threads keep `YYYY-MM-DD-<slug>`.
+
+**下一个缺陷号**：Next BUG ID = 068；已分配 BUG-001..067。
+
 ## Template
 
 New cards come from `pnpm backlog:new bug --slug <slug> --title "..." --severity P1`.

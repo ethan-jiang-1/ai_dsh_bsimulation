@@ -9,7 +9,7 @@
 
 ## 2. Closeout
 
-- [x] 2.1 `pnpm openspec:archive run-set-workspace-reads-as-empty --issue 2026-11-03-run-set-workspace-reads-as-empty --close --review agent`
+- [x] 2.1 `pnpm openspec:archive run-set-workspace-reads-as-empty --issue BUG-009-run-set-workspace-reads-as-empty --close --review agent`
 - [x] 2.2 `pnpm openspec:check`, `pnpm verify`, `pnpm test`; Delivery Record filled
 
 ## Delivery Record

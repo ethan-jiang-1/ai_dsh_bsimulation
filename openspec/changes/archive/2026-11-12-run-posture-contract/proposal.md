@@ -2,7 +2,7 @@
 
 ## Why
 
-The card [2026-11-12-run-settings](../../../_backlog/issues/2026-11-12-run-settings.md) starts from a
+The card [2026-11-12-run-settings](../../../../_backlog/issues/2026-11-12-run-settings.md) starts from a
 concrete gap: every new run asks or guesses how it will run. The frame already
 owns the question, success measures, constraints, decision preferences and risk
 posture, but it has no machine-readable place for **how this run is conducted**:
@@ -12,7 +12,7 @@ The current frame gate checks headings and the `SM/FC/DP` tables only
 (`frame.mjs:60-67`); `DP-*` mixes case-specific tradeoffs, cross-case
 dispositions and analytical conclusions; the risk posture is free text with no
 downstream reader. The research thread
-[simulation-preferences](../../../_backlog/research/2026-11-12-simulation-preferences/README.md)
+[simulation-preferences](../../../../_backlog/research/2026-11-12-simulation-preferences/README.md)
 records the inventory and the input contract.
 
 This change lands only the **contract**: a declared posture on new runs, a gate

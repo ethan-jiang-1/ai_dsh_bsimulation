@@ -18,7 +18,7 @@ Observed live: the model had to read `trace.mjs`, discover the
 `working_directory` tool, cd into the case, and rerun `bsim session`. A weaker
 model following the skill literally stops after `bsim init` with an unbound
 `intake` case. Defect:
-[`2026-11-12-h0-bind-needs-working-directory`](../../../_backlog/bugs/2026-11-12-h0-bind-needs-working-directory.md)
+[`BUG-014-h0-bind-needs-working-directory`](../../../../_backlog/_archive/bugs/BUG-014-h0-bind-needs-working-directory.md)
 (P1).
 
 ## What Changes
@@ -59,7 +59,7 @@ model following the skill literally stops after `bsim init` with an unbound
 
 ## Decomposition
 
-- source_issue: `2026-11-12-h0-bind-needs-working-directory`
+- source_issue: `BUG-014-h0-bind-needs-working-directory`
 - change_count: 1
 - this_change: 1/1
 - carried_issues: none

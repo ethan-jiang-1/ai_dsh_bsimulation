@@ -9,7 +9,7 @@ still opens every run by minting a new session and POSTing
 `already linked to <owner>`. The guard is correct; the open path has no
 read-only mode. Before the guard, the same path silently replaced the owner —
 the bug the guard exists to prevent. Observed defect:
-[`2026-11-13-cases-open-owned-case`](../../../_backlog/_archive/bugs/2026-11-13-cases-open-owned-case.md)
+[`BUG-039-cases-open-owned-case`](../../../../_backlog/_archive/bugs/BUG-039-cases-open-owned-case.md)
 (P1).
 
 ## What Changes
@@ -50,7 +50,7 @@ the bug the guard exists to prevent. Observed defect:
 
 ## Decomposition
 
-- source_issue: `2026-11-13-cases-open-owned-case`
+- source_issue: `BUG-039-cases-open-owned-case`
 - change_count: 1
 - this_change: 1/1
 - carried_issues: none

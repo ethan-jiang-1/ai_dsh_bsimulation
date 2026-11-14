@@ -5,15 +5,15 @@
 The run-settings store is now shared by the page and composer entry, but its
 lifecycle is still one-shot and unordered. Four observed defects:
 
-- [`2026-11-12-settings-locale-save-race`](../../../_backlog/bugs/2026-11-12-settings-locale-save-race.md)
+- [`BUG-026-settings-locale-save-race`](../../../../_backlog/_archive/bugs/BUG-026-settings-locale-save-race.md)
   (P2): a delayed locale POST can overwrite a later user pace save.
-- [`2026-11-12-settings-locale-write-failure-not-retried`](../../../_backlog/bugs/2026-11-12-settings-locale-write-failure-not-retried.md)
+- [`BUG-027-settings-locale-write-failure-not-retried`](../../../../_backlog/_archive/bugs/BUG-027-settings-locale-write-failure-not-retried.md)
   (P2): a failed locale write leaves the optimistic locale in memory, so the
   store thinks it is recorded and never retries; H0 can fall back to `zh`.
-- [`2026-11-12-settings-read-failure-no-retry`](../../../_backlog/bugs/2026-11-12-settings-read-failure-no-retry.md)
+- [`BUG-030-settings-read-failure-no-retry`](../../../../_backlog/_archive/bugs/BUG-030-settings-read-failure-no-retry.md)
   (P2): a failed GET leaves the cache in an error state; a second consumer does
   not retry and the entry stays unavailable.
-- [`2026-11-12-settings-workspace-stale-after-session-clear`](../../../_backlog/bugs/2026-11-12-settings-workspace-stale-after-session-clear.md)
+- [`BUG-031-settings-workspace-stale-after-session-clear`](../../../../_backlog/_archive/bugs/BUG-031-settings-workspace-stale-after-session-clear.md)
   (P2): a session cwd that becomes empty keeps the old workspace, so a settings
   edit can be written to the previous project.
 
@@ -56,12 +56,12 @@ lifecycle is still one-shot and unordered. Four observed defects:
 
 ## Decomposition
 
-- source_issue: `2026-11-12-settings-locale-save-race`
+- source_issue: `BUG-026-settings-locale-save-race`
 - change_count: 1
 - this_change: 1/1
 - carried_issues: none
-  `2026-11-12-settings-read-failure-no-retry`,
-  `2026-11-12-settings-workspace-stale-after-session-clear` (linked at apply
+  `BUG-030-settings-read-failure-no-retry`,
+  `BUG-031-settings-workspace-stale-after-session-clear` (linked at apply
   time; same store lifecycle)
 - why_this_many: all four are one shared-cache lifecycle; splitting them would
   leave the store with half a write order or half a retry.

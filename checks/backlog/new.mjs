@@ -8,9 +8,10 @@
  *   bug:      [--title "..."] [--severity P0|P1|P2]
  *   research: [--title "..."] [--question "..."] [--consumer <card-id>]...
  *
- * The stem is `YYYY-MM-DD-<slug>` unless the slug already starts with a date.
- * Templates live in `checks/backlog/templates/`; this command is the only
- * scaffolder, so the initial status and section skeleton cannot drift.
+ * Issue/research stems are `YYYY-MM-DD-<slug>`; bug stems are
+ * `BUG-<NNN>-<slug>` with a monotonic ID allocated from active + archived bug
+ * cards. Templates live in `checks/backlog/templates/`; this command is the
+ * only scaffolder, so the initial status and section skeleton cannot drift.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -53,6 +54,39 @@ function today() {
   return localDate();
 }
 
+function pad3(value) {
+  return String(value).padStart(3, '0');
+}
+
+/** Next bug id: max(scan active + archive, README counter) + 1. */
+function nextBugId(root) {
+  let max = 0;
+  for (const dir of [path.join(root, '_backlog/bugs'), path.join(root, '_backlog/_archive/bugs')]) {
+    if (!fs.existsSync(dir)) continue;
+    for (const name of fs.readdirSync(dir)) {
+      const match = /^BUG-(\d{3})-.*\.md$/.exec(name);
+      if (match) max = Math.max(max, Number(match[1]));
+    }
+  }
+  const readme = path.join(root, '_backlog/bugs/README.md');
+  if (fs.existsSync(readme)) {
+    const match = /Next BUG ID = (\d+)/.exec(fs.readFileSync(readme, 'utf8'));
+    if (match) max = Math.max(max, Number(match[1]) - 1);
+  }
+  return max + 1;
+}
+
+function bumpBugReadme(root, next) {
+  const file = path.join(root, '_backlog/bugs/README.md');
+  if (!fs.existsSync(file)) return;
+  const text = fs.readFileSync(file, 'utf8');
+  const nextText = `Next BUG ID = ${pad3(next)}`;
+  const updated = /Next BUG ID = \d+/.test(text)
+    ? text.replace(/Next BUG ID = \d+/, nextText)
+    : `${text.trimEnd()}\n\n**下一个缺陷号**：${nextText}；ID 是身份，opened 是日期。\n`;
+  fs.writeFileSync(file, updated, 'utf8');
+}
+
 function cell(value) {
   return String(value).replaceAll('|', '\\|').replace(/\s*\n\s*/g, ' ').trim();
 }
@@ -75,9 +109,16 @@ function main() {
   if (!KINDS.includes(args.kind)) throw new Error(`kind must be one of ${KINDS.join('|')}`);
   if (!args.slug) throw new Error('missing --slug');
   if (!/^[a-z0-9][a-z0-9-]*$/.test(args.slug)) throw new Error(`invalid slug: ${args.slug} (use kebab-case)`);
-  const stem = /^\d{4}-\d{2}-\d{2}-/.test(args.slug) ? args.slug : `${today()}-${args.slug}`;
   const title = args.title ?? args.slug;
   const root = repoRoot();
+  let stem;
+  let bugId = null;
+  if (args.kind === 'bug') {
+    bugId = String(nextBugId(root));
+    stem = `BUG-${pad3(bugId)}-${args.slug}`;
+  } else {
+    stem = /^\d{4}-\d{2}-\d{2}-/.test(args.slug) ? args.slug : `${today()}-${args.slug}`;
+  }
 
   if (args.kind === 'issue' || args.kind === 'bug') {
     const pool = args.kind === 'issue' ? 'issues' : 'bugs';
@@ -99,9 +140,11 @@ function main() {
       template = fs.readFileSync(path.join(TEMPLATES, 'bug.md'), 'utf8')
         .replaceAll('{{date}}', today())
         .replaceAll('{{severity}}', severity)
+        .replaceAll('{{id}}', pad3(bugId))
         .replaceAll('{{title}}', title);
     }
     fs.writeFileSync(file, template, 'utf8');
+    if (args.kind === 'bug') bumpBugReadme(root, Number(bugId) + 1);
     process.stdout.write(`created ${path.relative(root, file)} (${args.kind === 'issue' ? '推敲中' : '调查中'})\n`);
     process.stdout.write(`next: fill the evidence sections, then pnpm backlog:move ${stem} --status ${args.kind === 'issue' ? '待落地' : '修就绪'}\n`);
     return;

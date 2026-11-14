@@ -95,9 +95,9 @@ JUnit 的 `time` 是每个文件的 CPU 时间；同一轮 wall 是 41.2s（Node
 
 | 复发 | 前一次 | 后一次 | 间隔 |
 |---|---|---|---|
-| doctor 的 skill-root 检查 | `2026-11-03-doctor-skill-root-unchecked` | `2026-11-12-doctor-skill-root-missing` | 9 天 |
-| init 在创建 run set 前不校验 | `2026-11-04-init-writes-before-validation` | `2026-11-12-init-question-failure-leaves-run-set` | 8 天 |
-| 覆盖率门的口径 | `2026-11-03-coverage-floor-counts-test-code` | `2026-11-12-coverage-posture-floor` | 9 天 |
+| doctor 的 skill-root 检查 | `BUG-005-doctor-skill-root-unchecked` | `BUG-013-doctor-skill-root-missing` | 9 天 |
+| init 在创建 run set 前不校验 | `BUG-010-init-writes-before-validation` | `BUG-017-init-question-failure-leaves-run-set` | 8 天 |
+| 覆盖率门的口径 | `BUG-003-coverage-floor-counts-test-code` | `BUG-012-coverage-posture-floor` | 9 天 |
 
 复算：`ls _backlog/_archive/bugs/`，逐卡读 `## 根因`/`## 症状`。A 类 13 张的根因都涉及 `src/client/parts/*.js` 的 effect/timer/store 路径（部分同时对位到 host/route）——恰好是 harness 结构上看不见的那一半。
 

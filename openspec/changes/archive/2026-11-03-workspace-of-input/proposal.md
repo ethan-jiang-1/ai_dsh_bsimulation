@@ -55,7 +55,7 @@ exist. `bsim list` prints "(no runs)" and `bsim doctor` prints
 
 ## Decomposition
 
-- source_issue: `2026-11-03-run-set-accepted-as-workspace`
+- source_issue: `BUG-008-run-set-accepted-as-workspace`
 - change_count: 1
 - this_change: 1/1
 - carried_issues: none

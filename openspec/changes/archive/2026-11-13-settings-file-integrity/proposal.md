@@ -5,9 +5,9 @@
 The settings route accepts a POST with no `settings` object and writes defaults,
 silently wiping an existing pace/evidence/output; and a failed atomic rename
 leaves its `.tmp` file in `runs/`. Two observed defects:
-[`2026-11-12-settings-post-missing-settings-resets`](../../../_backlog/bugs/2026-11-12-settings-post-missing-settings-resets.md)
+[`BUG-029-settings-post-missing-settings-resets`](../../../../_backlog/_archive/bugs/BUG-029-settings-post-missing-settings-resets.md)
 (P2) and
-[`2026-11-12-settings-write-failure-leaves-temp`](../../../_backlog/bugs/2026-11-12-settings-write-failure-leaves-temp.md)
+[`BUG-032-settings-write-failure-leaves-temp`](../../../../_backlog/_archive/bugs/BUG-032-settings-write-failure-leaves-temp.md)
 (P2). Both break the "one workspace file, validated write" contract: a malformed
 request can erase user settings, and a failed write leaves partial residue.
 
@@ -49,7 +49,7 @@ request can erase user settings, and a failed write leaves partial residue.
 
 ## Decomposition
 
-- source_issue: `2026-11-12-settings-post-missing-settings-resets`
+- source_issue: `BUG-029-settings-post-missing-settings-resets`
 - change_count: 1
 - this_change: 1/1
 - carried_issues: none

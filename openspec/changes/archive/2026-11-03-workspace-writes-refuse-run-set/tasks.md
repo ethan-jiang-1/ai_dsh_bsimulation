@@ -8,7 +8,7 @@
 
 ## 2. Closeout
 
-- [x] 2.1 `pnpm openspec:archive workspace-writes-refuse-run-set --issue 2026-11-03-init-writes-a-nested-run-set --close --review agent`
+- [x] 2.1 `pnpm openspec:archive workspace-writes-refuse-run-set --issue BUG-006-init-writes-a-nested-run-set --close --review agent`
 - [x] 2.2 `pnpm openspec:check`, `pnpm verify`, `pnpm test`; Delivery Record filled
 
 ## Delivery Record
