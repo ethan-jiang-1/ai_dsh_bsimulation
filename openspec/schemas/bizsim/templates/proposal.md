@@ -1,5 +1,7 @@
 # Proposal: <change-name>
 
+<!-- If this change records a durable decision, add one row to docs/decisions.md: <a id="dN"></a>DN, a <=160-character present-tense conclusion, and one resolvable home link. Reasoning stays in design.md; a replaced row moves to ## Superseded / Void. -->
+
 ## Why
 
 <current state and trigger>

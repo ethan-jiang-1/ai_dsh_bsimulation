@@ -6,6 +6,7 @@ import { checkDocsLinks } from './docs-links.mjs';
 import { checkDocumentOnly } from './document-only.mjs';
 import { checkHostBoundary } from './host-boundary.mjs';
 import { checkHygiene, hygieneViolations, localMarkdownLinks } from './hygiene.mjs';
+import { checkLedgerRouting } from './ledger-routing.mjs';
 import { checkOpenSpec } from './openspec.mjs';
 import { checkPack } from './pack.mjs';
 import { checkPackArtifact } from '../release/artifact.mjs';
@@ -36,6 +37,7 @@ export {
   checkDocsLinks,
   checkDocumentOnly,
   checkHygiene,
+  checkLedgerRouting,
   checkOpenSpec,
   checkRelease,
   hygieneViolations,
@@ -60,6 +62,7 @@ export const GATE_LIST = [
     ['static-shapes', checkStaticShapes],
     ['complexity', checkComplexity],
     ['docs-links', checkDocsLinks],
+    ['ledger-routing', checkLedgerRouting],
     ['document-only', checkDocumentOnly],
     ['release', checkRelease],
     ['openspec', checkOpenSpec],

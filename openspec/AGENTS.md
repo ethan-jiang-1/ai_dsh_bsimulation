@@ -41,6 +41,7 @@ prompt cache, not the manual.
 - **no second tracker:** the card keeps its gate; no "card closed, change alive".
 - **skip_specs:** docs/tooling/tests only — mechanically forbidden when touching `packages/bizsim-pack/src/`. Archive with `--skip-specs`.
 - **bugs are changes:** every bug lands through a fix change (`--carried` supported); `fix: direct` is retired.
+- **决策登记:** a new `D-*` is one row in `docs/decisions.md`: `<a id="dN"></a>DN`, a ≤160-character present-tense conclusion, and one resolvable home link; rationale and rejected options live in `design.md`. Replacing or voiding a row moves it to `## Superseded / Void` in the same commit; keep the file under the 20,480-byte cap (adding a row may require compressing another).
 - **history:** `STATUS.md` first; add a supersession row rather than rewriting history; `INDEX.md` is generated.
 - **skills:** generic OpenSpec skills are procedures; this manual and the wrappers are the local contract.
 

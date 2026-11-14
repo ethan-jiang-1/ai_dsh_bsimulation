@@ -408,7 +408,7 @@ test('a contract change needs `- none:` and rejects a named approval', () => {
 test('a protected change rejects operator, agent, placeholder, and missing D', () => {
   const root = tempRoot();
   makeCard(root, 'card-1');
-  write(root, 'docs/decisions.md', '| D1 | x | 2026-10-22 | `shape-v2-closeout` |\n');
+  write(root, 'docs/decisions.md', '## Active decisions\n\n| ID | One-line decision | Home |\n|---|---|---|\n| <a id="d1"></a>D1 | x | [x](x.md) |\n');
 
   const operator = makeChange(root, 'change-op', { proposalText: protectedProposal({ approver: 'human: operator' }) });
   assert.match(checkChangeShape(root, operator).join('; '), /must be a human, not an operator\/agent/);
@@ -426,9 +426,30 @@ test('a protected change rejects operator, agent, placeholder, and missing D', (
 test('a protected change with a human and a resolvable D line passes', () => {
   const root = tempRoot();
   makeCard(root, 'card-1');
-  write(root, 'docs/decisions.md', '| D1 | x | 2026-10-22 | `shape-v2-closeout` |\n');
+  write(root, 'docs/decisions.md', '## Active decisions\n\n| ID | One-line decision | Home |\n|---|---|---|\n| <a id="d1"></a>D1 | x | [x](x.md) |\n');
   const dir = makeChange(root, 'change-human', { proposalText: protectedProposal() });
   assert.deepEqual(checkChangeShape(root, dir), []);
+});
+
+test('a protected change cannot cite a retired decision', () => {
+  const root = tempRoot();
+  makeCard(root, 'card-1');
+  write(root, 'docs/decisions.md', [
+    '## Active decisions',
+    '',
+    '| ID | One-line decision | Home |',
+    '|---|---|---|',
+    '| <a id="d1"></a>D1 | live | [x](x.md) |',
+    '',
+    '## Superseded / Void',
+    '',
+    '| ID | Retired decision | Superseded by / Home |',
+    '|---|---|---|',
+    '| <a id="d2"></a>D2 | old | void: replaced; [x](x.md) |',
+    '',
+  ].join('\n'));
+  const dir = makeChange(root, 'change-retired', { proposalText: protectedProposal({ decisionId: 'D2' }) });
+  assert.match(checkChangeShape(root, dir).join('; '), /does not resolve: D2/);
 });
 
 test('class picks the approval rule', () => {

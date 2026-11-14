@@ -7,6 +7,7 @@ import { GATES, phaseGates } from '../../packages/bizsim-pack/src/lib/check.mjs'
 import { FINAL_SECTIONS } from '../../packages/bizsim-pack/src/lib/gates/final.mjs';
 import { CANDIDATE_PEV_PATH } from '../../packages/bizsim-pack/src/lib/gates/pev.mjs';
 import { CASE_MAP_PATHS } from '../../packages/bizsim-pack/src/lib/navigation.mjs';
+import { parseDecisionLedger } from '../../checks/gates/ledger-routing.mjs';
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
@@ -135,21 +136,17 @@ test('the design brief list matches the final gate sections', () => {
   }
 });
 
-test('the decision ledger is one contiguous, sequential table', () => {
-  const lines = read('docs/decisions.md').split('\n');
-  const isRow = (line) => /^\|\s*D\d+\s*\|/.test(line.trim());
-  const rows = lines.filter(isRow);
-  assert.ok(rows.length > 0, 'docs/decisions.md lost its decision rows');
-  // Every D-row must sit inside the table: no non-table line may interrupt the
-  // run between the first and the last D-row (a row appended after a `## See
-  // also` block renders as broken text — the D13 drift this guards against).
-  const first = lines.findIndex(isRow);
-  const last = lines.length - 1 - [...lines].reverse().findIndex(isRow);
-  for (let i = first; i <= last; i += 1) {
-    assert.ok(lines[i].trim().startsWith('|'), `docs/decisions.md line ${i + 1} interrupts the decision table`);
+test('the decision ledger is two routed tables with contiguous D ids', () => {
+  const ledger = parseDecisionLedger(read('docs/decisions.md'));
+  assert.ok(ledger.active.length > 0, 'docs/decisions.md lost its Active decisions table');
+  // Every D-row must sit inside a table: the gate owns the cell/link shape; the
+  // contract owns the global numbering so a new row cannot skip or duplicate one.
+  const ids = ledger.all.map((row) => row.num);
+  assert.deepEqual(ids, ids.map((_, index) => index + 1), 'docs/decisions.md ids must run D1..Dn once');
+  for (const [name, rows] of [['Active decisions', ledger.active], ['Superseded / Void', ledger.retired]]) {
+    const nums = rows.map((row) => row.num);
+    assert.deepEqual(nums, [...nums].sort((a, b) => a - b), `${name} rows must ascend`);
   }
-  const ids = rows.map((line) => Number(line.trim().match(/\bD(\d+)\b/)[1]));
-  assert.deepEqual(ids, [...rows.keys()].map((n) => n + 1), 'docs/decisions.md ids must run D1..Dn in order');
 });
 
 test('every documented dev-server command passes a non-3080 port', () => {
@@ -278,10 +275,10 @@ test('the root version mirrors the pack version', () => {
   assert.equal(root.version, pack.version);
 });
 
-test('new decision rows stay one line', () => {
-  const rows = read('docs/decisions.md').split('\n').filter((line) => /^\| D\d+ \|/.test(line));
-  const long = rows
-    .map((line) => ({ id: line.split('|')[1].trim(), body: line.split('|')[2].trim() }))
-    .filter((row) => Number(row.id.slice(1)) >= 98 && row.body.length > 300);
-  assert.deepEqual(long, [], `decision rows over 300 chars: ${long.map((row) => row.id).join(', ')}`);
+test('every decision row stays one line', () => {
+  const ledger = parseDecisionLedger(read('docs/decisions.md'));
+  const long = ledger.all
+    .filter((row) => [...row.decision].length > 160)
+    .map((row) => row.id);
+  assert.deepEqual(long, [], `decision cells over 160 characters: ${long.join(', ')}`);
 });

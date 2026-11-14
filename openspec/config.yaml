@@ -82,6 +82,7 @@ rules:
   proposal:
     - "`Decomposition.source_issue` resolves to a `待落地` issue or a `修就绪|已落修` bug under `_backlog/`."
     - "`What Changes` ends with the explicit non-scope (明确不做) and names concrete things, not `none`."
+    - 'A new `D-*` is one `docs/decisions.md` row: `<a id="dN"></a>DN`, a <=160-character present-tense conclusion, and one resolvable home link; rationale stays in `design.md`; a replaced row moves to `## Superseded / Void`.'
   design:
     - "Name the options that actually lost and the failure each would cause. When none exist, write `none: <reason>`."
   tasks:
@@ -98,4 +99,4 @@ operations:
     guidance:
       - "Before archiving, scan `_backlog/triggers.md` and record why each active trigger does not fire."
       - "Review is a guard, not a state: protected → user; contract → agent|user; skip_specs/0-change → skipped with a note."
-      - "Closeout: `pnpm openspec:check` → add the `D*` line when the tradeoff is durable → `pnpm openspec:archive <id> --issue <card> --close --review ...` (the wrapper archives and closes the card in one closeout) → update `openspec/changes/archive/STATUS.md` when the change is superseded, process-only, or load-bearing."
+      - "Closeout: `pnpm openspec:check` → when the tradeoff is durable add one `docs/decisions.md` row (anchor, <=160-character present-tense conclusion, home link; retired table if it replaces a row) → `pnpm openspec:archive <id> --issue <card> --close --review ...` (the wrapper archives and closes the card in one closeout) → update `openspec/changes/archive/STATUS.md` when the change is superseded, process-only, or load-bearing."

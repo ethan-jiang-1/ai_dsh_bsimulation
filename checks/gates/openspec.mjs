@@ -6,6 +6,7 @@ import { archiveIndexErrors } from '../openspec/archive-index.mjs';
 import { statusAuditErrors } from '../openspec/status-audit.mjs';
 import { deltaCounts } from '../openspec/delta.mjs';
 import { exists, resolveChange } from './lib.mjs';
+import { parseDecisionLedger } from './ledger-routing.mjs';
 import {
   acceptanceIds,
   extractDeclaredPaths,
@@ -166,7 +167,9 @@ function nonScope(proposal) {
 function decisionExists(root, id) {
   const file = path.join(root, 'docs/decisions.md');
   if (!exists(file)) return false;
-  return new RegExp(`^\\|\\s*${id}\\s*\\|`, 'm').test(fs.readFileSync(file, 'utf8'));
+  // A protected change may cite a live decision only. History still resolves in
+  // status-audit/archive-index, which read both tables.
+  return parseDecisionLedger(fs.readFileSync(file, 'utf8')).active.some((row) => row.id === id);
 }
 
 function changeExists(root, id) {

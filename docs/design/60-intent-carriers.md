@@ -13,7 +13,7 @@
 | Change proposal/design/tasks | `openspec/changes/<id>/` | proposed → applied → archived (convention; no stored field); manual `openspec/AGENTS.md` | backlog |
 | Review record | card/title-page frontmatter | `review: agent|user|skipped`, `reviewed`, `reviewer`, `review_note`; a guard, not a state | state machine |
 | Decision rationale | `openspec/changes/<id>/design.md` | change-scoped | docs/design |
-| Decision index | `docs/decisions.md` | one line per D-* | rationale dump |
+| Decision index | `docs/decisions.md` | two routing tables (`Active decisions` + `Superseded / Void`); one ≤160-character present-tense line and one home link per D-* | rationale dump |
 | Current architecture/guide | `docs/design/`, `docs/guides/` | now only | history |
 | Product run | `<workspace>/runs/case-<slug>/` | gitignored data | docs |
 | Run objective / cross-turn continuation | DSH goal (`create_goal`/`update_goal`) on the Lead session | active → complete/blocked; disarmed on resume/fork | phase/retry scheduler or business state |

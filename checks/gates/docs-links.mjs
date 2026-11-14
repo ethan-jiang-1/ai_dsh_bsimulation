@@ -17,6 +17,11 @@ function headingsOf(file) {
   for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
     const match = /^#{1,6}\s+(.+?)\s*$/.exec(line);
     if (match) headings.add(slug(match[1]));
+    // A routing row is addressed by `<a id="dN"></a>`, not by a heading; the
+    // ledger gate and cross-document links both use `#dN`.
+    for (const anchor of line.matchAll(/<a\s+(?:id|name)=["']([^"']+)["']\s*>/gi)) {
+      headings.add(anchor[1]);
+    }
   }
   return headings;
 }

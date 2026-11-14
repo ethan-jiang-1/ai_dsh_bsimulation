@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repoRoot } from '../gates/lib.mjs';
+import { parseDecisionLedger } from '../gates/ledger-routing.mjs';
 import { deltaCounts } from './delta.mjs';
 
 const INDEX_REL = 'openspec/changes/archive/INDEX.md';
@@ -47,11 +48,7 @@ function cell(text) {
 function decisionIds(root) {
   const file = path.join(root, 'docs/decisions.md');
   if (!fs.existsSync(file)) return [];
-  return fs
-    .readFileSync(file, 'utf8')
-    .split('\n')
-    .map((line) => ({ id: /^\|\s*(D\d+)\s*\|/.exec(line)?.[1], text: line }))
-    .filter((row) => row.id);
+  return parseDecisionLedger(fs.readFileSync(file, 'utf8')).all.map((row) => ({ id: row.id, text: row.text }));
 }
 
 function specFiles(changeDir) {
@@ -83,13 +80,14 @@ export function renderArchiveIndex(root = repoRoot()) {
     const why = section(proposal, 'Why');
     const shortWhy = why.length > 150 ? `${why.slice(0, 149)}…` : why;
     const bare = name.replace(/^\d{4}-\d{2}-\d{2}-/, '');
-    const related = decisions
+    const related = [...new Set(decisions
       .filter((row) => row.text.includes(name)
         || row.text.includes(`/${name}/`)
         || row.text.includes(`/${bare}/`)
         || row.text.includes(`\`${bare}\``)
         || row.text.includes(`\`${name}\``))
-      .map((row) => row.id);
+      .map((row) => row.id))]
+      .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
     rows.push(
       `| [${name}](${name}/proposal.md) | ${date} | ${cell(capabilities.join(', ') || '—')} | ${counts.added} | ${counts.modified} | ${counts.removed} | ${cell(shortWhy || '—')} | ${related.join(', ') || '—'} |`,
     );

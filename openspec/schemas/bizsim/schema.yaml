@@ -36,6 +36,13 @@ artifacts:
         checks the approval consequence, not the classification, so a reviewer
         re-checks the surface.
 
+      A durable decision is one row in `docs/decisions.md`, not prose in the
+      proposal: `<a id="dN"></a>DN`, a <=160-character present-tense conclusion,
+      and one resolvable home link (the change design or the current owner page).
+      The reasoning and rejected options stay in `design.md`; replacing or
+      voiding an existing `D-*` moves that row to `## Superseded / Void` in the
+      same commit. `pnpm openspec:check` enforces the row shape.
+
       The gate rejects a change that spans more than two capabilities, carries
       more than four added/modified requirements, or moves more than six total
       A+M+R blocks: that is a programme, so split it before writing.

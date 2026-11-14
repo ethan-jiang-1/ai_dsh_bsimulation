@@ -31,7 +31,7 @@ test('a current archive index passes and names the change, capability, and why',
   fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
   fs.writeFileSync(
     path.join(root, 'docs/decisions.md'),
-    '| D7 | x | 2026-10-22 | `other` |\n| D8 | y | 2026-10-22 | [change](../openspec/changes/archive/2026-10-22-a/proposal.md) |\n',
+    '## Active decisions\n\n| ID | One-line decision | Home |\n|---|---|---|\n| <a id="d7"></a>D7 | x | [other](../docs/other.md) |\n| <a id="d8"></a>D8 | y | [change](../openspec/changes/archive/2026-10-22-a/proposal.md) |\n',
     'utf8',
   );
   const rendered = renderArchiveIndex(root);

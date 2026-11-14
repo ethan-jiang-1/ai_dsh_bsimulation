@@ -55,27 +55,34 @@ test('every docs page ends with one See also block', () => {
 });
 
 /**
- * One table, no blank/prose lines inside. A row appended after a footer (or
- * after a paragraph) still parses as cells but renders outside the table, so
- * the requirement→proof map loses its shape without any test noticing.
+ * One table per heading scope, no blank/prose lines inside it. A two-table page
+ * is legal; a row appended after a blank line or a paragraph is not, because it
+ * renders outside the table and the requirement→proof map silently loses shape.
  */
 function tableInterruptions(lines) {
-  const first = lines.findIndex(isRow);
-  const last = lines.length - 1 - [...lines].reverse().findIndex(isRow);
-  if (first < 0) return { first, last, interruptions: [] };
   const interruptions = [];
-  for (let index = first; index <= last; index += 1) {
-    if (!isRow(lines[index])) interruptions.push({ line: index + 1, text: lines[index].trim() });
+  let scopeStart = 0;
+  for (let index = 0; index <= lines.length; index += 1) {
+    const boundary = index === lines.length || isHeading(lines[index]);
+    if (!boundary) continue;
+    const scope = lines.slice(scopeStart, index);
+    const first = scope.findIndex(isRow);
+    const last = scope.length - 1 - [...scope].reverse().findIndex(isRow);
+    if (first >= 0) {
+      for (let offset = first; offset <= last; offset += 1) {
+        if (!isRow(scope[offset])) interruptions.push({ line: scopeStart + offset + 1, text: scope[offset].trim() });
+      }
+    }
+    scopeStart = index;
   }
-  return { first, last, interruptions };
+  return interruptions;
 }
 
 test('governance tables stay contiguous', () => {
   const failures = [];
   for (const rel of ['docs/spec-trace.md', 'docs/decisions.md', '_backlog/triggers.md']) {
     const lines = read(rel).split('\n');
-    const { interruptions } = tableInterruptions(lines);
-    for (const item of interruptions) {
+    for (const item of tableInterruptions(lines)) {
       failures.push(`${rel}:${item.line}: non-table line inside the table: ${JSON.stringify(item.text)}`);
     }
     const seeAlso = lines.findIndex((line) => /^##\s+See also\s*$/i.test(line));

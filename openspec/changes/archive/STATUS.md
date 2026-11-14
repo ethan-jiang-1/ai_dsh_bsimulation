@@ -68,6 +68,7 @@ change just because one clause moved.
 These changes have no spec delta. They define how the repository works, not how a
 case runs; keep them for provenance and do not read them as runtime contract.
 
+- `2026-11-15-decision-ledger-routing` — two-table decision routes, one shared parser, and the `ledger-routing` + anchor-aware `docs-links` gates.
 - `2026-10-22-backlog-change-cardinality` — D9 card cardinality.
 - `2026-10-24-shape-v2-closeout` — D51 change-shape boundary.
 - `2026-10-25-bridge-closeout` — D55 archive bridge.

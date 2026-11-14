@@ -54,7 +54,7 @@ ${extra}`,
 
 function fixture() {
   const root = tempRoot();
-  write(root, 'docs/decisions.md', '| D1 | a decision | 2026-10-30 | x |\n');
+  write(root, 'docs/decisions.md', '## Active decisions\n\n| ID | One-line decision | Home |\n|---|---|---|\n| <a id="d1"></a>D1 | a decision | [x](x.md) |\n');
   change(root, '2026-10-22-a');
   change(root, '2026-10-22-p', { specs: false, banner: false });
   status(root);

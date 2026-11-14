@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repoRoot } from '../gates/lib.mjs';
+import { parseDecisionLedger } from '../gates/ledger-routing.mjs';
 
 const STATUS_REL = 'openspec/changes/archive/STATUS.md';
 const ARCHIVE_REL = 'openspec/changes/archive';
@@ -60,8 +61,8 @@ function specDelta(dir) {
 function decisionIds(root) {
   const file = path.join(root, 'docs/decisions.md');
   if (!fs.existsSync(file)) return new Set();
-  const text = fs.readFileSync(file, 'utf8');
-  return new Set([...text.matchAll(/^\|\s*(D\d+)\s*\|/gm)].map((match) => match[1]));
+  // History reads both tables: a successor may itself have been retired later.
+  return new Set(parseDecisionLedger(fs.readFileSync(file, 'utf8')).all.map((row) => row.id));
 }
 
 /** Return the STATUS.md consistency errors for `root`; empty means consistent. */
