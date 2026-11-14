@@ -88,3 +88,7 @@ type: Task
 - why_this_many: 治理门禁（宪章+`openspec` 对账+证明层级）、运行期单一产物读写通道（`run-gates` + `run-protocol`）、真入口语料与变异基线分属三个独立 owner 与能力边界；且 `1/3` 必须先落地，作为检验 `2/3` 与 `3/3` 是否真闭环的制度笼子。
 - not_split_because: `artifact-channel-strict` 内部的解析 Fail-closed、`G17`–`G20` 规则码与 `src/lib/` 去方言互为前提，拆开会产生半收口窗口；语料清理与整机变异基线共享同一批真入口夹具，合在 `gate-grammar-corpus` 才能一次对齐。
 - landing_order: `closeout-proof-ratchet` → `artifact-channel-strict` → `gate-grammar-corpus`
+
+## 落地关联
+
+- change: `closeout-proof-ratchet` (proposed)
