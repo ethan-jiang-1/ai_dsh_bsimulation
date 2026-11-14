@@ -10,7 +10,7 @@ import { clean } from '../../packages/bizsim-pack/scripts/bsim/commands/clean.mj
 import { status } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs';
 import { archive, purge, restore } from '../../packages/bizsim-pack/scripts/bsim/commands/archive.mjs';
 import { exportCaseCommand, importCaseCommand } from '../../packages/bizsim-pack/scripts/bsim/commands/export.mjs';
-import { freshRun, writeAssessment, writeBasis, writeScenarios } from '../helpers/run.mjs';
+import { freshRun, writeAssessment, writeBasis, writeFinal, writeScenarios } from '../helpers/run.mjs';
 
 test('calc names a missing dir, a missing model, and a missing formula input', () => {
   assert.throws(() => calc.run({ positional: ['calc'], flags: {} }), /missing run directory/);
@@ -130,4 +130,49 @@ test('status reports a fresh run and regenerates CURRENT', () => {
   const runDir = freshRun();
   assert.equal(status.run({ positional: ['status', runDir], flags: {} }), 0);
   assert.equal(fs.existsSync(path.join(runDir, 'CURRENT.md')), true);
+});
+
+test('a failed FINAL write leaves ASSESSMENT and DECISION.json unchanged', () => {
+  const runDir = freshRun();
+  writeBasis(runDir);
+  writeScenarios(runDir);
+  writeAssessment(runDir);
+  writeFinal(runDir);
+  const assessment = path.join(runDir, 'assessment/ASSESSMENT.md');
+  const decision = path.join(runDir, 'assessment/DECISION.json');
+  const final = path.join(runDir, 'deliverables/FINAL.md');
+  const decisionData = JSON.parse(fs.readFileSync(decision, 'utf8'));
+  decisionData.confidence_reason = 'a changed reason for the failed write';
+  fs.writeFileSync(decision, `${JSON.stringify(decisionData, null, 2)}\n`, 'utf8');
+  const beforeAssessment = fs.readFileSync(assessment, 'utf8');
+  const beforeDecision = fs.readFileSync(decision, 'utf8');
+  fs.chmodSync(final, 0o444);
+  try {
+    assert.throws(
+      () => brief.run({ positional: ['brief', runDir], flags: { write: true } }),
+      /not writable|EACCES|permission/i,
+    );
+  } finally {
+    fs.chmodSync(final, 0o644);
+  }
+  assert.equal(fs.readFileSync(assessment, 'utf8'), beforeAssessment);
+  assert.equal(fs.readFileSync(decision, 'utf8'), beforeDecision);
+});
+
+test('brief --write refuses a symlinked target', () => {
+  const runDir = freshRun();
+  writeBasis(runDir);
+  writeScenarios(runDir);
+  writeAssessment(runDir);
+  const assessment = path.join(runDir, 'assessment/ASSESSMENT.md');
+  const outside = path.join(path.dirname(runDir), 'outside-assessment.md');
+  fs.copyFileSync(assessment, outside);
+  const beforeOutside = fs.readFileSync(outside, 'utf8');
+  fs.rmSync(assessment);
+  fs.symlinkSync(outside, assessment);
+  assert.throws(
+    () => brief.run({ positional: ['brief', runDir], flags: { write: true } }),
+    /symlink/i,
+  );
+  assert.equal(fs.readFileSync(outside, 'utf8'), beforeOutside);
 });

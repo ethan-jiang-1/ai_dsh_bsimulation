@@ -160,6 +160,24 @@ function replaceRegion(documentText, block) {
  * Render the brief into ASSESSMENT (required) and FINAL (when it exists).
  * Returns the digest and the files written; refuses before writing anything.
  */
+/** A writable regular file inside the case, with no symlinked component. */
+function targetProblem(runDir, file) {
+  const rel = path.relative(runDir, file);
+  if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return `${file} is outside the case`;
+  let cursor = runDir;
+  for (const part of rel.split(path.sep)) {
+    cursor = path.join(cursor, part);
+    if (!fs.existsSync(cursor)) return `${rel} is missing`;
+    if (fs.lstatSync(cursor).isSymbolicLink()) return `${rel} is a symlink; refusing to write through it`;
+  }
+  try {
+    fs.accessSync(file, fs.constants.W_OK);
+  } catch {
+    return `${rel} is not writable`;
+  }
+  return null;
+}
+
 export function writeBrief(runDir) {
   const { brief } = readBrief(runDir);
   if (!brief) return { ok: false, errors: ['assessment/DECISION.json is missing'] };
@@ -182,21 +200,39 @@ export function writeBrief(runDir) {
   }
   const targets = [assessmentPath(runDir)];
   if (fs.existsSync(finalPath(runDir))) targets.push(finalPath(runDir));
+  const decisionFile = briefPath(runDir);
+  const problems = [...targets, decisionFile].map((file) => targetProblem(runDir, file)).filter(Boolean);
+  if (problems.length > 0) return { ok: false, errors: problems };
   const writes = [];
   for (const file of targets) {
-    if (!fs.existsSync(file)) return { ok: false, errors: [`${path.relative(runDir, file)} is missing; write the document before rendering the brief`] };
     const text = fs.readFileSync(file, 'utf8');
     const replaced = replaceRegion(text, block);
     if (replaced === null) return { ok: false, errors: [`${path.relative(runDir, file)} has no marked ${REGION_START} region`] };
     writes.push([file, replaced]);
   }
-  for (const [file, text] of writes) fs.writeFileSync(file, text, 'utf8');
-  writeBriefDigest(runDir, brief, digest);
-  return { ok: true, digest, files: targets.map((file) => path.relative(runDir, file)) };
-}
-
-/** Store the derived digest in the authored JSON so the file names its render. */
-function writeBriefDigest(runDir, brief, digest) {
   const next = { ...brief, provenance: { ...(brief.provenance ?? {}), brief_digest: digest } };
-  fs.writeFileSync(briefPath(runDir), `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+  const plans = [
+    ...writes.map(([file, text]) => ({ file, text, original: fs.readFileSync(file, 'utf8'), tmp: '' })),
+    { file: decisionFile, text: `${JSON.stringify(next, null, 2)}\n`, original: fs.readFileSync(decisionFile, 'utf8'), tmp: '' },
+  ];
+  const temps = [];
+  const renamed = [];
+  try {
+    for (const plan of plans) {
+      plan.tmp = `${plan.file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+      fs.writeFileSync(plan.tmp, plan.text, { encoding: 'utf8', mode: 0o600 });
+      temps.push(plan.tmp);
+    }
+    for (const plan of plans) {
+      fs.renameSync(plan.tmp, plan.file);
+      renamed.push(plan);
+    }
+  } catch (error) {
+    for (const plan of renamed) {
+      try { fs.writeFileSync(plan.file, plan.original, 'utf8'); } catch { /* best effort */ }
+    }
+    for (const tmp of temps) fs.rmSync(tmp, { force: true });
+    return { ok: false, errors: [error.message] };
+  }
+  return { ok: true, digest, files: targets.map((file) => path.relative(runDir, file)) };
 }
