@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-14
 severity: P2
-fix: none
+fix: 2026-11-14-case-identity-containment
 ---
 
 # BUG-073: import/migrate/restore 接受 runs 根目录作为 case target

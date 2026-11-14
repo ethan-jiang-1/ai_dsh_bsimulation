@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-14
 severity: P2
-fix: none
+fix: 2026-11-14-case-identity-containment
 ---
 
 # BUG-074: publish 接受另一个 case 同名 FINAL 的 presented 事件
