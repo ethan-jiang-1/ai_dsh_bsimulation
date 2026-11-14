@@ -29,6 +29,16 @@ type: Task
 空间"（围栏、重复标题、大小写、CRLF、转义、兄弟前缀、symlink、跨 workspace）。只要
 文法没有写成可执行的东西，测试就不可能先于探索到达。
 
+**这不是感觉，是量出来的。** 在当前树上注入 8 个同族缺陷，快车道杀 5/8，全车道杀
+7/8。两个幸存者：
+
+- `sectionTable` 忽略围栏 —— 和 BUG-068 同一条规则（"围栏内不是结构"）在**表格**上的
+  版本；
+- `topHeaderValue` 大小写敏感 —— 和 BUG-072 同一条词法规则在**另一个解析器**上的版本。
+
+即：**规则只在事故点成立，没有写成文法。** 审计方法与清单见
+[mutation audit](../research/2026-11-14-artifact-grammar/2026-11-14-mutation-audit.md)。
+
 **期望结果（可证伪）。**
 
 1. 有一份**规范文法**：文档 = 块序列；section 只在围栏外；表格按表头列；header 的键与
@@ -36,6 +46,8 @@ type: Task
 2. gate **只读 AST**，不再各自解析；绕过（`split('\n')` 做结构判断）会被 lint 点名。
 3. 一份**非法文档语料**，每个文件带期望的规则 id；一个 spec 车道用例遍历它。
 4. **语法类 bug 的修复只加文档**，不加新测试；被语料吸收的判例测试删除。
+5. **改善可度量**：一条可重跑的杀伤率基线（10 个规范 mutant），当前 7/8 口径下给出
+   基线值，目标 10/10；这是"改善有没有体感"的唯一诚实答案。
 
 ## 当前情况
 
@@ -46,6 +58,9 @@ type: Task
   `src/lib` 还有 25 处 `writeFileSync`。
 - 判例仍在生长：`run-gates` 的 "A gate reads document structure, not fenced text" 是
   BUG-068 的产物，而不是从文法导出的规则。
+- 杀伤率实测（2026-11-14，干净树，逐个注入后 `git checkout --` 还原）：spec 5/8、
+  全车道 7/8。幸存：围栏内的表格、header 大小写。同一份审计也说明上一轮 client 异步
+  的改善**是有效的**（本轮 7 张卡里 0 张 client），只是总数被探索强度淹没了。
 - 数字与复算命令：[evidence](../research/2026-11-14-artifact-grammar/2026-11-14-grammar-evidence.md)。
 
 ## 未决问题
@@ -59,6 +74,9 @@ type: Task
   的现有实现保留，另卡评估（本卡只把"写入事务边界"写进文法）。
 - **语料的规模**：默认每个 artifact 6–10 个非法文档，覆盖文法里的每条拒绝规则；不追求
   组合爆炸。
+- **杀伤率基线放在哪条车道**：默认 `tests/checks/`（它测的是"资产能不能红"，不是产品
+  行为），并提供一个 `pnpm test:mutants` 入口；不放进每次 commit，放进 pre-push 与
+  release 检查。
 
 ## 下一步
 
@@ -76,7 +94,7 @@ pnpm openspec:new artifact-grammar-spec --issue 2026-11-14-artifact-grammar
 - `document-ast`：`md.mjs` → `document.mjs`，块树 + sections/tables/headers 查询；
   gate 的 35 个入口收成一个；lint 禁止 gate 自行 `split('\n')` 判断结构。
 - `grammar-corpus`：`tests/fixtures/grammar/<artifact>/{valid,invalid}/`，带期望规则 id；
-  spec 车道遍历；本轮 7 张卡的症状各是一份文档。
+  spec 车道遍历；本轮 7 张卡的症状各是一份文档；附带可重跑的杀伤率基线。
 
 **S0 · 继续每卡补一条回归。** 否决：round 28 已证明追不上；判例测试的范围=过去。
 
@@ -103,7 +121,9 @@ pnpm openspec:new artifact-grammar-spec --issue 2026-11-14-artifact-grammar
 4. 本轮 7 张卡的症状各有一份对应文档；其中"围栏标题""重复标题""大小写 header"
    "兄弟前缀""symlink""run-set 根""跨 workspace 同名"全部在列。
 5. 被语料吸收的判例测试已删除（列出清单）。
-6. `pnpm test` / `pnpm verify:fast` / `pnpm openspec:check` 绿。
+6. **杀伤率**：一份可重跑的基线（10 个规范 mutant，含本轮 8 个 + symlink/半写），
+   落地后 10/10；基线值与前后对比记进 change 的 Delivery Record。
+7. `pnpm test` / `pnpm verify:fast` / `pnpm openspec:check` 绿。
 
 ## Change map
 

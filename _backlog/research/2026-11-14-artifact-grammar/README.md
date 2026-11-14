@@ -17,3 +17,4 @@ opened: 2026-11-14
 |---|---|---|
 | [2026-11-14-artifact-grammar.md](2026-11-14-artifact-grammar.md) | 主分析：产物文法的判例法化、修复波审计、下一台阶的形状、淘汰与可证伪点 | 2026-11-14 |
 | [2026-11-14-grammar-evidence.md](2026-11-14-grammar-evidence.md) | 证据账本：结构类 requirement 的分布、解析入口与 adoption 审计、夹具语料、复算命令 | 2026-11-14 |
+| [2026-11-14-mutation-audit.md](2026-11-14-mutation-audit.md) | 8 个同族 mutant 的杀伤率：spec 5/8、全车道 7/8；两个幸存者暴露"规则只在事故点成立" | 2026-11-14 |
