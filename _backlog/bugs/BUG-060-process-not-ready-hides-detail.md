@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-14
 severity: P2
-fix: none
+fix: 2026-11-14-cockpit-client-state
 ---
 
 # BUG-060: Process 在 not_ready 时丢弃已取到的 phase/gates

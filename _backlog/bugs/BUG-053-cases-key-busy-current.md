@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-14
 severity: P2
-fix: none
+fix: 2026-11-14-cockpit-client-state
 ---
 
 # BUG-053: cases 同一 workspace 多卡共用 key 且 busy/current 串
