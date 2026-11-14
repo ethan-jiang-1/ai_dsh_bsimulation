@@ -108,6 +108,38 @@ export const MUTANTS = [
     to: `      fs.writeFileSync(plan.file, plan.text, { encoding: 'utf8', mode: 0o600 });`,
     suite: 'tests/cli/commands.spec.mjs',
   },
+  {
+    id: 'M11',
+    name: 'panel fence-blind report',
+    file: 'packages/bizsim-pack/src/lib/gates/panel.mjs',
+    from: `  const body = sectionBody(text, label);`,
+    to: `  const body = text.split('\\n').find((line) => line.trim().startsWith('##') && line.includes(label)) ?? null;`,
+    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+  },
+  {
+    id: 'M12',
+    name: 'cross-workspace receipt accepted',
+    file: 'packages/bizsim-pack/src/lib/present-receipt.mjs',
+    from: `export function findReceiptContainmentError(runDir, sessionId) {\n  for (const row of readPresentReceipts(runDir).reverse()) {`,
+    to: `export function findReceiptContainmentError(runDir, sessionId) {\n  for (const row of []) {`,
+    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+  },
+  {
+    id: 'M13',
+    name: 'symlink segment unchecked',
+    file: 'packages/bizsim-pack/src/lib/paths.mjs',
+    from: `    let isLink = false;\n    try {\n      isLink = fs.lstatSync(cursor).isSymbolicLink();\n    } catch {\n      isLink = false;\n    }`,
+    to: `    let isLink = false;`,
+    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+  },
+  {
+    id: 'M14',
+    name: 'transaction rollback skipped',
+    file: 'packages/bizsim-pack/src/lib/write.mjs',
+    from: `    for (const plan of renamed) {`,
+    to: `    for (const plan of []) {`,
+    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
+  },
 ];
 
 function git(args) {

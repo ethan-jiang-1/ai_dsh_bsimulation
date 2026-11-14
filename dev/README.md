@@ -7,7 +7,7 @@
 | `vendor-build.sh` | full host/client build (needs `CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore`; source CLI does not) |
 | `vendor-*.mjs` / `vendor-*.ts` | build helpers for the vendored tree |
 | `hooks/pre-commit` | fast local gate: `pnpm verify:fast` on every commit |
-| `hooks/pre-push` | full `pnpm verify` + `pnpm test` before anything leaves the machine |
+| `hooks/pre-push` | full `pnpm verify` + `pnpm test` + `pnpm test:mutants` before anything leaves the machine |
 | `overlays/` | one-off profile patches (not persisted) |
 | `overlays/dev-fullaccess.yml` | dev-only permission default for this macOS Seatbelt failure; never for a real BP |
 | `overlays/dev-openrouter.yml` | dev-only provider fallback; never part of the pack |
@@ -33,7 +33,7 @@ bash dev/gui.sh --check                              # readiness; no server
 ## Local gate tiers
 
 - **commit** — `pnpm verify:fast` (all gates except `pack-artifact`/`pack-install`).
-- **push** — `pnpm verify` + `pnpm test`; CI runs `verify` + `test:coverage`.
+- **push** — `pnpm verify` + `pnpm test` + `pnpm test:mutants`; CI runs `verify` + `test:coverage`.
 - **install** — the real tarball install is `pack-install` in `pnpm verify`;
   the test suite does not re-run it.
 

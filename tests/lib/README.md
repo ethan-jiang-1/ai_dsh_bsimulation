@@ -7,12 +7,12 @@ behavior, then register it here and in `docs/spec-trace.md`.
 | Dir | Suites | Owns |
 |---|---|---|
 | `state/` | `state`, `run`, `phase-graph`, `human-control`, `on-demand`, `navigation`, `hitl`, `comparison-set`, `adoption-guard`, `failure-rerun`, `h2-no-candidate`, `review-route` | phases, state writer, route, HITL, rerun |
-| `gates/` | `gates`, `artifact-gates`, `brief`, `candidate-plan`, `did-settlement`, `frame-binding`, `iteration-binding`, `comparison-round`, `pev-contract`, `agent-pack`, `publish`, `present-receipt`, `scenario`, `sources`, `posture` | run gates and artifact contracts |
+| `gates/` | `gates`, `artifact-gates`, `grammar-corpus`, `brief`, `candidate-plan`, `did-settlement`, `frame-binding`, `iteration-binding`, `comparison-round`, `pev-contract`, `agent-pack`, `publish`, `present-receipt`, `scenario`, `sources`, `posture` | run gates and artifact contracts |
 | `evidence/` | `trace`, `trace-run`, `session-log`, `session-adapter`, `replay`, `research`, `egress` | trace, log adapter, replay, research |
 | `case/` | `pack-id`, `compat`, `portability`, `case-tar`, `case-archive`, `case-export`, `adopt` | identity, portability, archive/export, staged adopt |
 | `host/` | `host-apply`, `host-directory`, `host-publish`, `host-receipt`, `host-session-link`, `host-workspace` | host-half wiring |
 | `cockpit/` | `cockpit`, `cockpit-cases`, `cockpit-process`, `new-case`, `run-settings` | projection, documents, new-case entry, settings mapping |
-| `core/` | `document`, `grammar-corpus`, `paths`, `md`, `permissions`, `isolation`, `calc`, `run-record`, `env`, `bp-source`, `pack` | the artifact grammar and its corpus, containment, shared helpers, safety, one-page pack |
+| `core/` | `document`, `paths`, `md`, `permissions`, `isolation`, `calc`, `run-record`, `env`, `bp-source`, `pack` | the artifact grammar and its corpus, containment, shared helpers, safety, one-page pack |
 
 All files carry a lane suffix (`.spec.mjs` in-process, `.e2e.mjs` when they spawn `bsim`) and run from the repository root:
 

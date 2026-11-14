@@ -1,0 +1,228 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
+import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { assertCaseTarget } from '../../../packages/bizsim-pack/src/lib/paths.mjs';
+import { appendPresentReceipt } from '../../../packages/bizsim-pack/src/lib/present-receipt.mjs';
+import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.mjs';
+import { writeBrief } from '../../../packages/bizsim-pack/src/lib/brief-render.mjs';
+import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { attachSession } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
+import { briefBlock } from '../../helpers/brief.mjs';
+import { BP, at } from '../../helpers/paths.mjs';
+import { confirmFrame, freshRun, withHome, writeAssessment, writeBasis, writeFinal, writePanel, writeScenarios } from '../../helpers/run.mjs';
+
+/**
+ * The grammar corpus runs every document through the real gate (`runGate`) and
+ * every runtime case through the real entry (`publishRun`, `writeBrief`,
+ * `assertCaseTarget`). A fixture is a document plus one directive line:
+ * `<!-- corpus: gate=<gate> target=<case file> expect=<Gnn|pass> [match="<re>"] [bug=BUG-nnn] -->`.
+ */
+const DIR = at('tests/fixtures/grammar');
+const DIRECTIVE = /^<!--\s*corpus:\s*(.*?)\s*-->/;
+const GATES = ['frame', 'basis', 'assessment', 'panel', 'final'];
+const SESSION = 'session-corpus-0001';
+
+function attrs(line) {
+  const out = {};
+  for (const [, key, value] of line.matchAll(/(\w+)=("[^"]*"|\S+)/g)) out[key] = value.replace(/^"|"$/g, '');
+  return out;
+}
+
+function files(dir, ext) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter((name) => name.endsWith(ext)).sort().map((name) => path.join(dir, name));
+}
+
+function documents(kind) {
+  return GATES.flatMap((gate) => files(path.join(DIR, gate, kind), '.md')).map((file) => {
+    const text = fs.readFileSync(file, 'utf8');
+    const match = text.match(DIRECTIVE);
+    assert.ok(match, `${path.basename(file)}: missing <!-- corpus: ... --> directive`);
+    return { file, name: path.basename(file), attrs: attrs(match[1]), text: text.slice(match[0].length).replace(/^\n/, '') };
+  });
+}
+
+/** A minimal valid run for one gate; the fixture then replaces one file. */
+function baseline(gate) {
+  const run = freshRun();
+  if (gate === 'frame') confirmFrame(run);
+  if (gate === 'basis') writeBasis(run);
+  if (gate === 'assessment') {
+    writeBasis(run);
+    writeScenarios(run);
+    writeAssessment(run);
+  }
+  if (gate === 'panel') writePanel(run);
+  if (gate === 'final') {
+    mutateState(run, (state) => { state.phase = 'reviewed'; });
+    appendDecision(run, { type: 'candidate_disposition', option: 'adopt' });
+    writeFinal(run);
+  }
+  return run;
+}
+
+function place(run, doc) {
+  const text = doc.text.includes('{{BRIEF_REGION}}') ? doc.text.replace('{{BRIEF_REGION}}', briefBlock(run)) : doc.text;
+  fs.writeFileSync(path.join(run, doc.attrs.target), text, 'utf8');
+}
+
+test('every valid document passes its real gate', () => {
+  const valid = documents('valid');
+  assert.ok(valid.length >= GATES.length, 'the corpus needs a valid baseline for every gate');
+  for (const doc of valid) {
+    const run = baseline(doc.attrs.gate);
+    place(run, doc);
+    const result = runGate(run, doc.attrs.gate);
+    assert.equal(result.ok, true, `${doc.name}: ${result.errors.join('; ')}`);
+  }
+});
+
+test('every invalid document fails its real gate with the rule id it declares', () => {
+  const problems = [];
+  for (const doc of documents('invalid')) {
+    const run = baseline(doc.attrs.gate);
+    place(run, doc);
+    const result = runGate(run, doc.attrs.gate);
+    const errors = result.errors.join('; ');
+    // G9 is a non-structure rule: the fenced or prose construct never satisfies
+    // the read, so the gate names what is missing instead of throwing a G-id.
+    const expected = doc.attrs.expect === 'G9' ? new RegExp(doc.attrs.match ?? '.') : new RegExp(`\\b${doc.attrs.expect}\\b`);
+    if (result.ok) problems.push(`${doc.name}: the gate accepted an invalid document`);
+    else if (!expected.test(errors)) problems.push(`${doc.name}: expected ${expected}, got: ${errors}`);
+  }
+  assert.deepEqual(problems, []);
+});
+
+/** A closed run linked to a session, as `publish` expects. */
+function closedRun() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-corpus-publish-'));
+  const runDir = path.join(root, 'run');
+  initRun({ runDir, bpPath: BP, runType: 'quick_review' });
+  mutateState(runDir, (state) => {
+    state.phase = 'closed';
+    state.status = 'closed_unpublished';
+  });
+  fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n\nbody\n', 'utf8');
+  withHome(undefined, () => attachSession(runDir, SESSION));
+  return { root, runDir, other: path.join(root, 'other-workspace'), missing: path.join(root, 'missing-outside') };
+}
+
+function resolveRef(value, scope) {
+  return String(value)
+    .replaceAll('$OTHER', scope.other)
+    .replaceAll('$MISSING', scope.missing)
+    .replaceAll('$RUNS', scope.runs ?? '');
+}
+
+function runPublish(fixture) {
+  const scope = closedRun();
+  fs.mkdirSync(path.join(scope.other, 'deliverables'), { recursive: true });
+  fs.writeFileSync(path.join(scope.other, 'deliverables/FINAL.md'), '# FINAL\n\nother\n', 'utf8');
+  for (const link of fixture.symlinks ?? []) {
+    fs.symlinkSync(resolveRef(link.target, scope), path.join(scope.runDir, link.name));
+  }
+  (fixture.receipts ?? []).forEach((row, index) => {
+    appendPresentReceipt(scope.runDir, { schema: 1, session_id: SESSION, seq: index + 1, path: resolveRef(row.path, scope) });
+  });
+  let home;
+  if (fixture.log) {
+    home = path.join(scope.root, 'home');
+    const dir = path.join(home, 'sessions', '--corpus--', SESSION);
+    fs.mkdirSync(dir, { recursive: true });
+    const events = fixture.log.map((event) => ({
+      seq: event.seq,
+      type: 'deliverables/presented',
+      data: { files: [{ path: resolveRef(event.path, scope), description: 'brief' }] },
+    }));
+    fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+  }
+  try {
+    withHome(home, () => publishRun(scope.runDir));
+  } catch (error) {
+    return error.message;
+  }
+  return null;
+}
+
+function runCaseTarget(fixture) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-corpus-case-'));
+  const runs = path.join(root, 'runs');
+  fs.mkdirSync(path.join(runs, 'case-x'), { recursive: true });
+  try {
+    assertCaseTarget(resolveRef(fixture.path, { runs }));
+  } catch (error) {
+    return error.message;
+  }
+  return null;
+}
+
+function runBriefWrite(fixture) {
+  const run = freshRun();
+  writeBasis(run);
+  writeScenarios(run);
+  writeAssessment(run);
+  writeFinal(run);
+  // Make the rendered block differ from the current document so a skipped
+  // rollback is observable (the G20 fixture injects a failed second rename).
+  const decisionFile = path.join(run, 'assessment/DECISION.json');
+  const brief = JSON.parse(fs.readFileSync(decisionFile, 'utf8'));
+  brief.call.owner = 'corpus-owner';
+  fs.writeFileSync(decisionFile, `${JSON.stringify(brief, null, 2)}\n`, 'utf8');
+  const assessment = path.join(run, 'assessment/ASSESSMENT.md');
+  const before = fs.readFileSync(assessment, 'utf8');
+  let deps = {};
+  if (fixture.fault === 'rename') {
+    let calls = 0;
+    deps = { rename(from, to) { calls += 1; if (calls === 2) throw new Error('injected rename failure'); return fs.renameSync(from, to); } };
+  }
+  if (fixture.fault === 'symlink') {
+    const outside = path.join(path.dirname(run), 'outside-assessment.md');
+    fs.copyFileSync(assessment, outside);
+    fs.rmSync(assessment);
+    fs.symlinkSync(outside, assessment);
+  }
+  const result = writeBrief(run, deps);
+  if (result.ok) return null;
+  if (fixture.fault === 'rename') assert.equal(fs.readFileSync(assessment, 'utf8'), before, 'a failed commit must restore the previous document');
+  return result.errors.join('; ');
+}
+
+const RUNTIME = { publish: runPublish, 'case-target': runCaseTarget, 'brief-write': runBriefWrite };
+
+function runtimeFixtures() {
+  return files(path.join(DIR, 'runtime/invalid'), '.json').map((file) => ({
+    name: path.basename(file),
+    fixture: JSON.parse(fs.readFileSync(file, 'utf8')),
+  }));
+}
+
+test('every runtime fixture fails its real entry with the rule id it declares', () => {
+  for (const { name, fixture } of runtimeFixtures()) {
+    const message = RUNTIME[fixture.kind](fixture);
+    assert.notEqual(message, null, `${name}: the entry accepted an invalid case`);
+    assert.match(message, new RegExp(`\\b${fixture.expect}\\b`), `${name}: ${message}`);
+  }
+});
+
+test('the corpus covers four gates, the rule ids, and the seven BUG symptoms', () => {
+  const invalid = documents('invalid');
+  const runtime = runtimeFixtures();
+  const perGate = new Map();
+  for (const doc of invalid) perGate.set(doc.attrs.gate, (perGate.get(doc.attrs.gate) ?? 0) + 1);
+  assert.ok(perGate.size >= 4, 'the corpus needs at least four gates');
+  for (const [gate, count] of perGate) assert.ok(count >= 6, `${gate} has ${count} invalid documents; needs at least six`);
+  assert.ok(invalid.length + runtime.length >= 24, 'the corpus needs at least 24 invalid documents');
+  const rules = new Set([...invalid.map((doc) => doc.attrs.expect), ...runtime.map((entry) => entry.fixture.expect)]);
+  for (const rule of ['G4', 'G8', 'G9', 'G11', 'G12', 'G13', 'G15', 'G16', 'G17', 'G18', 'G20']) {
+    assert.ok(rules.has(rule), `the corpus has no document for ${rule}`);
+  }
+  const bugs = new Set([...invalid.map((doc) => doc.attrs.bug), ...runtime.map((entry) => entry.fixture.bug)].filter(Boolean));
+  for (const bug of ['BUG-068', 'BUG-069', 'BUG-070', 'BUG-071', 'BUG-072', 'BUG-073', 'BUG-074']) {
+    assert.ok(bugs.has(bug), `the corpus has no fixture for ${bug}`);
+  }
+});

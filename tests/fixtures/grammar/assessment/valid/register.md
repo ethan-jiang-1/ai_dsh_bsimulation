@@ -1,5 +1,6 @@
+<!-- corpus: gate=assessment target=assessment/DECISIONS.md expect=pass -->
 # Decision register (D-*)
 
-| decision_id | claim | basis_refs | status |
-|---|---|---|---|
-| D-001 | Seat pricing holds | B-001 | accepted |
+| D-ID | claim / judgment | basis_refs | evidence_refs | confidence | impact | status | reviewer | plan_effect |
+|---|---|---|---|---|---|---|---|---|
+| D-001 | Seat pricing holds at 120 | B-001 | SRC-1 | medium | high | accepted | human:founder | base |

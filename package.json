@@ -36,7 +36,7 @@
     "bsim": "node packages/bizsim-pack/scripts/bsim/cli.mjs",
     "build:client": "node checks/build/client.mjs",
     "vendor:build": "bash dev/vendor-build.sh",
-    "release:smoke": "node checks/release/profile-smoke.mjs",
+    "release:smoke": "node checks/release/profile-smoke.mjs && node checks/mutants/run.mjs",
     "surface:record": "node checks/release/profile-smoke.mjs --record-surface",
     "release:tag-manifest": "node checks/release/tag-manifest.mjs",
     "release:tag-smoke": "node checks/release/tag-smoke.mjs",

@@ -1,0 +1,9 @@
+{
+  "kind": "publish",
+  "expect": "G17",
+  "receipts": [
+    {
+      "path": "../outside/FINAL.md"
+    }
+  ]
+}

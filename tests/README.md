@@ -91,7 +91,8 @@ without grepping 130 files. Node's built-in reporter stamps every case
 `classname="test"`.
 
 Local gates are tiered: every commit runs `pnpm verify:fast` (no
-`pack-artifact`/`pack-install`); `pre-push` runs `pnpm verify` + `pnpm test`; CI
+`pack-artifact`/`pack-install`); `pre-push` runs `pnpm verify` + `pnpm test` +
+`pnpm test:mutants`; CI
 runs `verify` + `test:coverage`. The real tarball install is `pack-install` in
 `pnpm verify`; the test suite does not re-run it.
 

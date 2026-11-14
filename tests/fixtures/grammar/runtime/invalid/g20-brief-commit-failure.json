@@ -1,0 +1,6 @@
+{
+  "kind": "brief-write",
+  "bug": "BUG-070",
+  "expect": "G20",
+  "fault": "rename"
+}

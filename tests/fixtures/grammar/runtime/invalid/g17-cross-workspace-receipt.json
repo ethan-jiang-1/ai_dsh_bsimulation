@@ -1,0 +1,10 @@
+{
+  "kind": "publish",
+  "bug": "BUG-074",
+  "expect": "G17",
+  "receipts": [
+    {
+      "path": "$OTHER/deliverables/FINAL.md"
+    }
+  ]
+}

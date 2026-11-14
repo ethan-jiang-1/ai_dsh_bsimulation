@@ -1,0 +1,15 @@
+{
+  "kind": "publish",
+  "expect": "G18",
+  "symlinks": [
+    {
+      "name": "escape",
+      "target": "$MISSING"
+    }
+  ],
+  "receipts": [
+    {
+      "path": "escape/FINAL.md"
+    }
+  ]
+}

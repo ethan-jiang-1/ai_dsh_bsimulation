@@ -517,117 +517,9 @@ test('outcome_kind must be in the top identity block, not a section body', () =>
   assert.match(result.errors.join('; '), /\bG16\b/);
 });
 
-test('the artifact grammar fails runGate with its rule id on malformed artifacts', () => {
-  // G9 fenced table: a table inside a code fence does not satisfy frame
-  const fencedTableRun = freshRun();
-  confirmFrame(fencedTableRun);
-  assert.equal(runGate(fencedTableRun, 'frame').ok, true, 'baseline confirmed frame must pass');
-  const goalPath = path.join(fencedTableRun, 'frame/GOAL.md');
-  const validGoal = fs.readFileSync(goalPath, 'utf8');
-  const fencedGoal = validGoal.replace(
-    /## Success measures[\s\S]*?(?=\n## Fixed constraints)/,
-    '## Success measures\n\n```md\n| id | measure | target | horizon | owner |\n|---|---|---|---|---|\n| SM-1 | ARR | 1M | 12m | CEO |\n```\n',
-  );
-  assert.notEqual(fencedGoal, validGoal);
-  fs.writeFileSync(goalPath, fencedGoal, 'utf8');
-  assert.equal(runGate(fencedTableRun, 'frame').ok, false, 'fenced table must not satisfy frame');
-
-  // G8 duplicate heading in frame/GOAL.md
-  fs.writeFileSync(goalPath, `${validGoal}\n## Objective\n\nSecond objective.\n`, 'utf8');
-  const dupHeading = runGate(fencedTableRun, 'frame');
-  assert.equal(dupHeading.ok, false);
-  assert.match(dupHeading.errors.join('; '), /\bG8\b/);
-
-  // G11 jagged row width in frame/GOAL.md ## Success measures
-  const jaggedGoal = validGoal.replace(/^\|\s*(SM-\d+)\s*\|/m, '| $1 | extra |');
-  assert.notEqual(jaggedGoal, validGoal);
-  fs.writeFileSync(goalPath, jaggedGoal, 'utf8');
-  const badWidth = runGate(fencedTableRun, 'frame');
-  assert.equal(badWidth.ok, false);
-  assert.match(badWidth.errors.join('; '), /\bG11\b/);
-
-  // G13 second table in one section of frame/GOAL.md
-  fs.writeFileSync(
-    goalPath,
-    validGoal.replace(
-      '## Fixed constraints',
-      '| id | measure | target | horizon | owner |\n|---|---|---|---|---|\n| SM-9 | x | y | z | w |\n\n## Fixed constraints',
-    ),
-    'utf8',
-  );
-  const secondTable = runGate(fencedTableRun, 'frame');
-  assert.equal(secondTable.ok, false);
-  assert.match(secondTable.errors.join('; '), /\bG13\b/);
-
-  // G15 case-folded duplicate header key in deliverables/FINAL.md
-  const finalRun = freshRun();
-  seedDisposition(finalRun);
-  writeFinal(finalRun, { sections: [...FINAL_SECTIONS, 'Open gaps'] });
-  const finalFile = path.join(finalRun, 'deliverables/FINAL.md');
-  fs.writeFileSync(
-    finalFile,
-    fs.readFileSync(finalFile, 'utf8').replace('- outcome_kind: adopted', '- outcome_kind: adopted\n- Outcome_kind: stopped'),
-    'utf8',
-  );
-  const dupKey = runGate(finalRun, 'final');
-  assert.equal(dupKey.ok, false);
-  assert.match(dupKey.errors.join('; '), /\bG15\b/);
-
-  // Probe P1 (G9/G4): fenced panel brief or report does not satisfy panel, and unclosed fence names G4
-  const panelRun = freshRun();
-  writePanel(panelRun, [writtenVerdict(), writtenVerdict(), writtenVerdict()]);
-  const briefFile = path.join(panelRun, 'panel/brief.md');
-  const validBrief = [
-    '# Panel brief',
-    '',
-    '- Run: x',
-    '- Decision question: y',
-    '- Basis summary: B-001 seats',
-    '- Scenario table: base and upside',
-    '',
-  ].join('\n');
-  fs.writeFileSync(briefFile, validBrief, 'utf8');
-  assert.equal(runGate(panelRun, 'panel').ok, true, 'baseline panel must pass');
-
-  fs.writeFileSync(briefFile, `\`\`\`md\n${validBrief}\`\`\`\n`, 'utf8');
-  const fencedBrief = runGate(panelRun, 'panel');
-  assert.equal(fencedBrief.ok, false, 'fenced brief.md must not satisfy panel');
-
-  fs.writeFileSync(briefFile, validBrief, 'utf8');
-  const panelFile = path.join(panelRun, 'panel/PANEL.md');
-  const validPanel = fs.readFileSync(panelFile, 'utf8');
-  fs.writeFileSync(panelFile, `\`\`\`md\n${validPanel}\`\`\`\n`, 'utf8');
-  const fencedPanel = runGate(panelRun, 'panel');
-  assert.equal(fencedPanel.ok, false, 'fenced PANEL.md must not satisfy panel');
-
-  fs.writeFileSync(panelFile, `\`\`\`md\n${validPanel}\n`, 'utf8');
-  const unclosedPanel = runGate(panelRun, 'panel');
-  assert.equal(unclosedPanel.ok, false);
-  assert.match(unclosedPanel.errors.join('; '), /\bG4\b/);
-
-  // Probe P2 (G11): jagged register row in basis/BASIS.md and assessment/SCENARIOS.md fails naming G11
-  const basisRun = freshRun();
-  writeBasis(basisRun);
-  const basisFile = path.join(basisRun, 'basis/BASIS.md');
-  fs.writeFileSync(
-    basisFile,
-    fs.readFileSync(basisFile, 'utf8').replace(/^\|\s*(B-\d+)\s*\|/m, '| $1 | extra |'),
-    'utf8',
-  );
-  const jaggedBasis = runGate(basisRun, 'basis');
-  assert.equal(jaggedBasis.ok, false);
-  assert.match(jaggedBasis.errors.join('; '), /\bG11\b/);
-
-  const scenarioRun = freshRun();
-  writeAssessment(scenarioRun);
-  writeScenarios(scenarioRun);
-  const registerFile = path.join(scenarioRun, 'assessment/DECISIONS.md');
-  fs.writeFileSync(registerFile, `${fs.readFileSync(registerFile, 'utf8').trimEnd()}\n| D-99 | broken |\n`, 'utf8');
-  const jaggedScenario = runGate(scenarioRun, 'assessment');
-  assert.equal(jaggedScenario.ok, false);
-  assert.match(jaggedScenario.errors.join('; '), /\bG11\b/);
-
-  // Probe P3 (G15/G16 in PEV): duplicate or section-misplaced validation_verdict fails naming G15/G16
+test('the residual PEV header and RUN.md question cases stay gate-level', () => {
+  // The corpus absorbs the frame/basis/assessment/panel/final cases; these two
+  // residuals cover a gate (pev) and a target (frame/RUN.md) it does not reach.
   const pevRun = freshRun({ type: 'stress_test' });
   writeBasis(pevRun);
   writeScenarios(pevRun);
@@ -635,6 +527,7 @@ test('the artifact grammar fails runGate with its rule id on malformed artifacts
   writePevLane(pevRun, 'pev/a', 1, 'pass');
   const validateFile = path.join(pevRun, 'pev/a/iter-1/VALIDATE.md');
   const validValidate = fs.readFileSync(validateFile, 'utf8');
+
   fs.writeFileSync(
     validateFile,
     validValidate.replace('validation_verdict: pass', 'validation_verdict: pass\nValidation_Verdict: fail'),
@@ -653,77 +546,14 @@ test('the artifact grammar fails runGate with its rule id on malformed artifacts
   assert.equal(bodyVerdict.ok, false);
   assert.match(bodyVerdict.errors.join('; '), /\bG16\b/);
 
-  // Header + body duplicate verdict must also fail naming G16
-  fs.writeFileSync(
-    validateFile,
-    `${validValidate}\n## Notes\n\nvalidation_verdict: fail\n`,
-    'utf8',
-  );
+  fs.writeFileSync(validateFile, `${validValidate}\n## Notes\n\nvalidation_verdict: fail\n`, 'utf8');
   const bothVerdicts = runGate(pevRun, 'pev');
   assert.equal(bothVerdicts.ok, false);
   assert.match(bothVerdicts.errors.join('; '), /\bG16\b/);
 
-  // C2: fenced placeholders/citations inside section bodies must not satisfy panel, frame, or final
-  const fencedBodyPanel = [
-    '# PANEL',
-    '',
-    '## Consensus',
-    '```',
-    'TBD',
-    '```',
-    '',
-    '## Dissent',
-    '```',
-    'TBD',
-    '```',
-    '',
-    '## Conditions',
-    '```',
-    'TBD',
-    '```',
-    '',
-    '## Unanswered',
-    '```',
-    'TBD',
-    '```',
-    '',
-  ].join('\n');
-  fs.writeFileSync(briefFile, validBrief, 'utf8');
-  fs.writeFileSync(panelFile, fencedBodyPanel, 'utf8');
-  assert.equal(runGate(panelRun, 'panel').ok, false, 'fenced TBD inside panel sections must fail');
-
-  // C3.2: duplicate labels (G15) or broken table (G11) in panel/brief.md or duplicate heading (G8) in PANEL.md fail panel
-  fs.writeFileSync(panelFile, validPanel, 'utf8');
-  fs.writeFileSync(briefFile, `${validBrief}- run: second\n`, 'utf8');
-  const dupBriefLabel = runGate(panelRun, 'panel');
-  assert.equal(dupBriefLabel.ok, false);
-  assert.match(dupBriefLabel.errors.join('; '), /\bG15\b/);
-
-  fs.writeFileSync(briefFile, validBrief, 'utf8');
-  fs.writeFileSync(panelFile, `${validPanel}\n## Extra\n\none\n\n## Extra\n\ntwo\n`, 'utf8');
-  const dupPanelHeading = runGate(panelRun, 'panel');
-  assert.equal(dupPanelHeading.ok, false);
-  assert.match(dupPanelHeading.errors.join('; '), /\bG8\b/);
-
-  // C2 on frame/RUN.md: fenced question or fenced section body in GOAL.md must fail frame
-  const c2FrameRun = freshRun();
-  confirmFrame(c2FrameRun);
-  const runMdFile = path.join(c2FrameRun, 'RUN.md');
+  const frameRun = freshRun();
+  confirmFrame(frameRun);
+  const runMdFile = path.join(frameRun, 'RUN.md');
   fs.writeFileSync(runMdFile, '# RUN\n\n## Decision question\n\n```\nShould we launch?\n```\n', 'utf8');
-  assert.equal(runGate(c2FrameRun, 'frame').ok, false, 'fenced decision question in RUN.md must fail frame');
-
-  // C2 on final: fenced DEC-001 citation in Human decision record must fail final
-  const c2FinalRun = freshRun();
-  seedDisposition(c2FinalRun);
-  writeFinal(c2FinalRun, { sections: [...FINAL_SECTIONS, 'Open gaps'] });
-  const c2FinalFile = path.join(c2FinalRun, 'deliverables/FINAL.md');
-  fs.writeFileSync(
-    c2FinalFile,
-    fs.readFileSync(c2FinalFile, 'utf8').replace(
-      /## Human decision record[\s\S]*?(?=\n## )/,
-      '## Human decision record\n\n```\nDEC-001\n```\n',
-    ),
-    'utf8',
-  );
-  assert.equal(runGate(c2FinalRun, 'final').ok, false, 'fenced DEC-001 must not satisfy final citation');
+  assert.equal(runGate(frameRun, 'frame').ok, false, 'fenced decision question in RUN.md must fail frame');
 });

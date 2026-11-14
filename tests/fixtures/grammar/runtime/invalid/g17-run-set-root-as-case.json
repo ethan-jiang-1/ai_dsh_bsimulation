@@ -1,0 +1,6 @@
+{
+  "kind": "case-target",
+  "bug": "BUG-073",
+  "expect": "G17",
+  "path": "$RUNS"
+}

@@ -1,0 +1,6 @@
+{
+  "kind": "brief-write",
+  "bug": "BUG-071",
+  "expect": "G18",
+  "fault": "symlink"
+}

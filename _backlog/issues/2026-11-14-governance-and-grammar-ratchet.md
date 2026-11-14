@@ -93,3 +93,4 @@ type: Task
 
 - change: `closeout-proof-ratchet` (archived 2026-11-14)
 - change: `artifact-channel-strict` (archived 2026-11-15)
+- change: `gate-grammar-corpus` (proposed)

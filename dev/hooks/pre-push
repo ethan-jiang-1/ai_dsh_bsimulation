@@ -7,3 +7,4 @@ cd "$ROOT"
 
 pnpm verify
 pnpm test
+pnpm test:mutants

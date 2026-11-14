@@ -76,15 +76,17 @@ cross rows; give each row its own evidence.
 
 ## Kill-rate baseline
 
-`pnpm test:mutants` injects ten canonical defects — fence-blind heading and
+`pnpm test:mutants` injects fourteen canonical defects — fence-blind heading and
 table, header case, header scope, duplicate heading, table width, second table,
-run-set root, sibling prefix, and a non-transactional write — runs the narrowest
-suite that should notice each, and restores the file with `git checkout`. It
-refuses a dirty tree and is not in the commit path.
+run-set root, sibling prefix, non-transactional write, panel fence-blind report,
+cross-workspace receipt, unchecked symlink segment, and skipped transaction
+rollback — runs the narrowest gate/CLI suite that should notice each, and
+restores the file with `git checkout`. It refuses a dirty tree and runs at
+pre-push and `release:smoke`, not on every commit.
 
 A survivor is a hole in the assets, not a product verdict: add a document under
-`tests/fixtures/grammar/` or a case to the suite it names. The current ten are
-all killed; the baseline existed at 7/10 when the corpus landed.
+`tests/fixtures/grammar/` or a case to the suite it names. The current fourteen
+are all killed; the baseline existed at 7/10 when the corpus landed.
 
 ## Commands
 
@@ -92,7 +94,7 @@ all killed; the baseline existed at 7/10 when the corpus landed.
 pnpm test:spec      # the cheap lane while iterating
 pnpm test:e2e       # the suites that spawn the product
 pnpm test           # all lanes, one process
-pnpm test:mutants   # the ten-defect kill-rate baseline (clean tree; not per commit)
+pnpm test:mutants   # the fourteen-defect kill-rate baseline (clean tree; pre-push/release)
 pnpm test:coverage  # all lanes + the floor in checks/test/run.mjs
 pnpm verify         # structure, pack, install, docs
 ```
