@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-14
 severity: P2
 fix: 2026-11-14-cockpit-client-state
@@ -40,13 +40,35 @@ Process 测试只覆盖 ready run 的 detail；没有“not_ready 但 process de
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/cockpit-client.spec.mjs` ::
-  `a not-ready run still shows the fetched phase rail and checks`。
+- 永久回归: tests/contracts/cockpit-client.spec.mjs :: a not-ready run still shows the fetched phase rail and checks
 - Process 的 not_ready 分支不能 early-return；可以显示 readiness banner + phase
   rail/gates，或不要 fetch detail；两者必须一致。
 
+## 红绿证据
+
+- 先红: `node --test --test-name-pattern="a not-ready run still shows the fetched phase rail and checks" tests/contracts/cockpit-client.spec.mjs` -> not ok（修复前实跑）
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-060-process-not-ready-hides-detail`（反向补丁见下）
+
+```diff
+diff --git a/packages/bizsim-pack/src/client/surfaces/process.mjs b/packages/bizsim-pack/src/client/surfaces/process.mjs
+index a04b228..2f47bd3 100644
+--- a/packages/bizsim-pack/src/client/surfaces/process.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/process.mjs
+@@ -41,7 +41,7 @@ export function ProcessTab(props) {
+         body = React.createElement(StateBox, null,
+           React.createElement('div', null, tr(t, 'brief.legacy')),
+           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+-      } else if (p.readiness.state === 'not_ready' && !d) {
++      } else if (p.readiness.state === 'not_ready') {
+         body = React.createElement(StateBox, null,
+           React.createElement('div', null, tr(t, 'brief.notReady')),
+           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+```
+
 ## 修复关联
 
-- 期望 `fix: direct`（Process 渲染分支）。
+- fix: `2026-11-14-cockpit-client-state`（同域 bug 共享一个 fix change；本卡 carried）。
 - oracle：`openspec/specs/cockpit/spec.md:289`/`:320`（Process 文档）、`:226-228`
   （not_ready 是 Brief 的规则）。
+- 落地: `packages/bizsim-pack/src/client/surfaces/process.mjs`, `tests/contracts/cockpit-client.spec.mjs`

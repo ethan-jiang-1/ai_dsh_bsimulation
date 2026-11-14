@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-14
 severity: P2
 fix: 2026-11-14-cockpit-client-state
@@ -44,14 +44,37 @@ subscriber 离开后，in-flight 响应不得重新 arm timer”。
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/cockpit-client.spec.mjs` ::
-  `a late projection response does not rearm polling after unsubscribe`。
+- 永久回归: tests/contracts/cockpit-client.spec.mjs :: a late projection response does not rearm polling after unsubscribe
 - `schedule` 或 `load` 检查 `current.started`/listeners；cleanup 后 in-flight 响应
   只更新缓存，不再 schedule。
 - 不改变 focus/visibility 的刷新行为（重新订阅时应能恢复）。
 
+## 红绿证据
+
+- 先红: `node --test --test-name-pattern="a late projection response does not rearm polling after unsubscribe" tests/contracts/cockpit-client.spec.mjs` -> not ok（修复前实跑）
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-066-store-poll-after-unsubscribe`（反向补丁见下）
+
+```diff
+diff --git a/packages/bizsim-pack/src/client/store.mjs b/packages/bizsim-pack/src/client/store.mjs
+index 45479c7..e1aba8e 100644
+--- a/packages/bizsim-pack/src/client/store.mjs
++++ b/packages/bizsim-pack/src/client/store.mjs
+@@ -23,9 +23,6 @@ import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
+     export function schedule(key) {
+       var current = entry(key);
+       if (current.timer) clearTimeout(current.timer);
+-      // A response that lands after the last subscriber left must not rearm
+-      // the poll; a new subscriber starts it again through subscribe().
+-      if (!current.started || current.listeners.length === 0) return;
+       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+       current.timer = setTimeout(function () { load(key); }, POLL_MS);
+     }
+```
+
 ## 修复关联
 
-- 期望 `fix: direct`（store 生命周期）。
+- fix: `2026-11-14-cockpit-client-state`（同域 bug 共享一个 fix change；本卡 carried）。
 - oracle：store 自己的 subscription/pause 契约；无 acceptance line，但这是
   “last subscriber leaves ⇒ stop polling”的直接实现。
+- 落地: `packages/bizsim-pack/src/client/store.mjs`, `tests/contracts/cockpit-client.spec.mjs`
