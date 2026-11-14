@@ -84,6 +84,9 @@ Executed by the write layer; the grammar only states the contract.
    `G13`, `G15`, `G17`, `G18`).
 4. A gate never re-implements a rule. If it needs a new one, the rule is added
    here first and the parser learns it; then every caller gets it.
+5. The rule is sampled by `tests/fixtures/grammar/` (one invalid document per
+   rejection rule) and the assets are measured by `pnpm test:mutants`; a survivor
+   there is an asset hole, not a reason to weaken the rule.
 
 ## 9. Rule → requirement map
 

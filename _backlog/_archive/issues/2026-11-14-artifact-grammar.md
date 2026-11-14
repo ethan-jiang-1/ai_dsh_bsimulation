@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-14
 type: Task
+review: agent
+reviewed: 2026-11-14
+reviewer: agent
+review_note: grammar written once, executed by one parser, sampled by a corpus; ten canonical defects all killed, and the one that survived exposed a missing containment matrix
 ---
 
 # Issue: 产物协议缺一份文法：把判例法换成"文法 + AST + 语料"
@@ -139,3 +143,4 @@ pnpm openspec:new artifact-grammar-spec --issue 2026-11-14-artifact-grammar
 
 - change: `artifact-grammar-spec` (archived 2026-11-14)
 - change: `document-ast` (archived 2026-11-14)
+- change: `grammar-corpus` (archived 2026-11-14)

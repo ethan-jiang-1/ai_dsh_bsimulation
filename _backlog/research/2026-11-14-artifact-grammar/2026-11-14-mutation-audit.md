@@ -46,3 +46,16 @@ intent: 用 8 个手工 mutant 量出现有资产对同族缺陷的杀伤率；�
 - 还原已核验：审计后 `git status --short` 为空。
 - 这套脚本目前只在本地（`runtime/tmp/`）；把它变成可重跑资产，是 `grammar-corpus`
   change 的验收之一。
+
+## 后续（2026-11-14，同一天）
+
+文法与语料落地后，同一组缺陷重新注入了十个（原八个 + symlink/半写），结果 **10/10**：
+
+- M2（围栏内的表格）被 `document.spec` 的 `G9` 用例杀死；
+- M3（header 大小写）被 key-case 用例杀死；
+- 新发现的资产洞：**M9（兄弟前缀）原本没有任何直接用例**——第一次跑仍是 survivor，
+  于是补了 `tests/lib/core/paths.spec.mjs` 的包含矩阵（兄弟前缀、`..`、symlink、
+  run-set 根），它才被杀死。
+
+这正是"杀伤率"作为指标的意义：它不只说明产品，也说明**资产本身**。基线现在可重跑：
+`pnpm test:mutants`（10/10），拒绝脏树，不进提交路径。

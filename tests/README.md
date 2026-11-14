@@ -12,6 +12,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | `installation/` | install *logic* against a fake host: home resolution, profile patch, and setup/doctor boundaries. The **real** tarball install is the `pack-install` gate in `pnpm verify`; the test suite does not re-run it |
 | `helpers/` | shared run builder, fixtures, CLI runner |
 | `fixtures/bp/` | sample BP for keyless runs |
+| `fixtures/grammar/` | one valid document per artifact and one invalid document per grammar rule, each declaring `<!-- expect: Gnn -->` |
 
 ## Test types
 

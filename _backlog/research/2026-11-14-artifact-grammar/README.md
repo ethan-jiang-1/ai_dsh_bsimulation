@@ -6,8 +6,8 @@ opened: 2026-11-14
 # 测试资产缺的不是用例，是文法：把产物协议从判例法写成可执行的语法
 
 > 问题：为什么修复波之后仍能在文档/路径/身份边界上找到 bug，测试资产应该换成什么形状
-> 消费者：[_backlog/issues/2026-11-14-artifact-grammar](../../issues/2026-11-14-artifact-grammar.md)
-> 产出的卡：[_backlog/issues/2026-11-14-artifact-grammar](../../issues/2026-11-14-artifact-grammar.md)
+> 消费者：[_backlog/issues/2026-11-14-artifact-grammar](../../_archive/issues/2026-11-14-artifact-grammar.md)
+> 产出的卡：[_backlog/issues/2026-11-14-artifact-grammar](../../_archive/issues/2026-11-14-artifact-grammar.md)
 > 结论：—
 > 归档：—
 

@@ -56,6 +56,7 @@ cross rows; give each row its own evidence.
 | client UI (`src/client/**`) | contract (`accepted-contract consistency`) | real browser entry: four tabs, settings label, one error state | asserting effects through a fake React runtime |
 | preset / skill / scaffold (model-visible) | structure contract (YAML, description, inject) | assembled surface snapshot (`snapshots/surface/`) + human diff review | a regex over the prompt text |
 | pack / install / release | `pack-artifact` (identity, digest, version) | `pack-install`: real tarball → real profile → doctor | testing install logic and claiming an install |
+| a document grammar rule | a corpus document under `tests/fixtures/grammar/` (spec lane) | the rule id it must produce | a regex over raw gate text |
 | docs / templates / process | doc gates (`docs-links`, `terms`, `doc-contract`) | shape gate (`openspec:check`) | running the full suite for one sentence |
 | the tests / harness themselves | their own suite + one red-capable guard | none | changing the preload without proving it runs |
 
@@ -73,12 +74,25 @@ cross rows; give each row its own evidence.
 4. **Visible skip.** A skipped case is a hole, not a pass. The runner fails a
    required lane when a case is skipped; an empty lane names its owner.
 
+## Kill-rate baseline
+
+`pnpm test:mutants` injects ten canonical defects — fence-blind heading and
+table, header case, header scope, duplicate heading, table width, second table,
+run-set root, sibling prefix, and a non-transactional write — runs the narrowest
+suite that should notice each, and restores the file with `git checkout`. It
+refuses a dirty tree and is not in the commit path.
+
+A survivor is a hole in the assets, not a product verdict: add a document under
+`tests/fixtures/grammar/` or a case to the suite it names. The current ten are
+all killed; the baseline existed at 7/10 when the corpus landed.
+
 ## Commands
 
 ```sh
 pnpm test:spec      # the cheap lane while iterating
 pnpm test:e2e       # the suites that spawn the product
 pnpm test           # all lanes, one process
+pnpm test:mutants   # the ten-defect kill-rate baseline (clean tree; not per commit)
 pnpm test:coverage  # all lanes + the floor in checks/test/run.mjs
 pnpm verify         # structure, pack, install, docs
 ```
