@@ -178,7 +178,8 @@ function targetProblem(runDir, file) {
   return null;
 }
 
-export function writeBrief(runDir) {
+export function writeBrief(runDir, deps = {}) {
+  const rename = deps.rename ?? fs.renameSync;
   const { brief } = readBrief(runDir);
   if (!brief) return { ok: false, errors: ['assessment/DECISION.json is missing'] };
   const state = readState(runDir);
@@ -224,7 +225,7 @@ export function writeBrief(runDir) {
       temps.push(plan.tmp);
     }
     for (const plan of plans) {
-      fs.renameSync(plan.tmp, plan.file);
+      rename(plan.tmp, plan.file);
       renamed.push(plan);
     }
   } catch (error) {

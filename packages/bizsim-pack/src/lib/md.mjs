@@ -1,7 +1,3 @@
-export function has(text, needle) {
-  return text.toLowerCase().includes(needle.toLowerCase());
-}
-
 /** Split a table row on unescaped pipes, dropping the outer edges. */
 export function splitRow(line) {
   const cells = [];

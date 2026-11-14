@@ -486,3 +486,25 @@ test('readiness treats a completed stress process as ran', () => {
   assert.equal(result.state, 'ready');
   assert.equal(result.evidence, 'supported');
 });
+
+test('a commit failure restores the previous documents and leaves no temp', () => {
+  const runDir = assessedRun();
+  writeFinal(runDir);
+  const assessment = path.join(runDir, 'assessment/ASSESSMENT.md');
+  const decision = path.join(runDir, 'assessment/DECISION.json');
+  const beforeAssessment = fs.readFileSync(assessment, 'utf8');
+  const beforeDecision = fs.readFileSync(decision, 'utf8');
+  let calls = 0;
+  const result = writeBrief(runDir, {
+    rename(from, to) {
+      calls += 1;
+      if (calls === 2) throw new Error('injected rename failure');
+      return fs.renameSync(from, to);
+    },
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /injected rename failure/);
+  assert.equal(fs.readFileSync(assessment, 'utf8'), beforeAssessment);
+  assert.equal(fs.readFileSync(decision, 'utf8'), beforeDecision);
+  assert.deepEqual(fs.readdirSync(path.dirname(assessment)).filter((name) => name.endsWith('.tmp')), []);
+});
