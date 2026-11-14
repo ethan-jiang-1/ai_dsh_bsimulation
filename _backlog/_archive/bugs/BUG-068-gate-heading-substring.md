@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-14
 severity: P2
 fix: 2026-11-14-gate-section-fence
+review: agent
+reviewed: 2026-11-14
+reviewer: agent
+review_note: backlog:prove-red BUG-068 RED then GREEN; pnpm test 1206, verify:fast PASS.
 ---
 
 # BUG-068: gate 的 section 检查用 substring，代码块标题也能通过

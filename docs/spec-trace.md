@@ -50,6 +50,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | decision-brief | The rendered brief names every row field | `tests/lib/gates/brief.e2e.mjs` :: a legacy row shape renders its text, never undefined |
 | decision-brief | The decision pack renders one page from case files | `tests/lib/core/pack.e2e.mjs` :: the pack renders one page with the appendix and provenance |
 | decision-brief | The decision pack degrades explicitly instead of inventing | `tests/lib/core/pack.e2e.mjs` :: a legacy case degrades to the FINAL link |
+| decision-brief | The brief writer commits all documents or none | `tests/cli/commands.spec.mjs` :: a failed FINAL write leaves ASSESSMENT and DECISION.json unchanged |
 | deployment | Setup records an installed deployment | `tests/cli/setup.e2e.mjs` :: setup records a deployment and leaves the profile patch byte-identical |
 | deployment | Doctor reports environment readiness | `tests/cli/setup.e2e.mjs` :: doctor passes a clean setup and fails a missing pack or a one-of-two conflict |
 | deployment | Case data stays outside the pack | `tests/installation/case-boundaries.e2e.mjs` :: init and index refuse to write inside the pack |
@@ -104,6 +105,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-gates | The current validated phase requires the candidate plan gate | `tests/lib/gates/comparison-round.e2e.mjs` :: a confirmed multi-member set advances to validated and records H2 |
 | run-gates | The pack gate fails a mismatched agent pack | `tests/lib/gates/agent-pack.e2e.mjs` :: a pack mismatch fails the gate and refuses a state write |
 | run-gates | A current-schema case requires the decision brief | `tests/lib/gates/brief.e2e.mjs` :: structure requires the brief at simulated for v9 |
+| run-gates | A gate reads document structure, not fenced text | `tests/lib/gates/artifact-gates.spec.mjs` :: a heading inside a fenced block does not satisfy the gate |
 | deployment | Setup resolves the default workspace | `tests/cli/setup.e2e.mjs` :: setup --create makes a missing workspace and refuses without it |
 | deployment | Run-set discovery resolves a workspace | `tests/cli/read-path.e2e.mjs` :: an explicit workspace resolves to its runs container |
 | deployment | bsim start resolves a workspace and launches the profile | `tests/cli/start.e2e.mjs` :: start --dry-run plans the native profile launch with BSIM_WORKSPACE |
@@ -117,6 +119,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | deployment | A workspace write refuses a run set | `tests/cli/init-workspace.e2e.mjs` :: init refuses a run set and writes a nested run set nowhere |
 | deployment | A rejected init leaves the workspace unchanged | `tests/cli/case-creation.e2e.mjs` :: init refuses an invalid slug before it creates a run set |
 | deployment | A failed adopt leaves no partial case | `tests/lib/case/adopt.spec.mjs` :: a throwing copy leaves no target and no staging directory |
+| deployment | A case target is not a run-set directory | `tests/cli/export.e2e.mjs` :: import refuses the run-set root as a case target |
 | run-protocol | Phases advance only through bsim | `tests/cli/surface.e2e.mjs` :: advance refuses a phase jump and leaves state unchanged |
 | run-protocol | state.json has exactly one writer | `tests/cli/concurrency.e2e.mjs` :: a held lock fails a second writer closed, then the writer proceeds |
 | run-protocol | BP and Basis are frozen | `tests/lib/state/run.spec.mjs` :: structure gate rejects a Basis changed after freeze |
