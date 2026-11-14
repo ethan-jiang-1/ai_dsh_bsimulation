@@ -182,6 +182,8 @@ One line per durable decision. Rationale lives in the linked change design or
   in D94 stands — it never installs the pack and never writes a row/patch.
 - **T-006** is re-scoped: the project tree is now the workspace/run set; it no
   longer forbids the product's directory structure.
+- **D131** is amended by D137: the `direct: <reason>` regression exemption is
+  retired; every bug names a fix change and a permanent regression test.
 
 ## See also
 
