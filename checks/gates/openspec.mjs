@@ -6,9 +6,24 @@ import { archiveIndexErrors } from '../openspec/archive-index.mjs';
 import { statusAuditErrors } from '../openspec/status-audit.mjs';
 import { deltaCounts } from '../openspec/delta.mjs';
 import { exists, resolveChange } from './lib.mjs';
-import { field, section, tokens } from '../backlog/card.mjs';
 import {
-  isGenericPlaceholder, landingLines, namedChangesOf, parseChangeMap, poolOf, readCard, redGreenErrors, reviewErrors, REVIEWED, STATES,
+  acceptanceIds,
+  extractDeclaredPaths,
+  field,
+  isGenericPlaceholder,
+  landingLines,
+  namedChangesOf,
+  normalizeRepoPath,
+  parseChangeMap,
+  poolOf,
+  readCard,
+  redGreenErrors,
+  resolveChangeModifiedFiles,
+  reviewErrors,
+  REVIEWED,
+  section,
+  STATES,
+  tokens,
 } from '../backlog/card.mjs';
 import { parseFrontmatter } from '../backlog/frontmatter.mjs';
 import { checkResearchShape } from './research.mjs';
@@ -249,22 +264,7 @@ export function uncollectedEvidenceErrors(tasksText) {
   return errors;
 }
 
-function normalizeRepoPath(raw) {
-  let rel = String(raw ?? '').trim().replaceAll('\\', '/').replace(/^\.\//, '').replace(/:\d+(?:-\d+)?$/, '');
-  if (rel.startsWith('src/')) rel = `packages/bizsim-pack/${rel}`;
-  return rel;
-}
-
-function extractDeclaredPaths(value) {
-  if (!value) return [];
-  const backticked = [...String(value).matchAll(/`([^`]+)`/g)].map((m) => m[1].trim());
-  const candidates = backticked.length > 0
-    ? backticked
-    : String(value).split(/[,;，、]/).map((token) => token.trim());
-  return candidates
-    .map((token) => token.replace(/:\d+(?:-\d+)?$/, '').trim())
-    .filter((token) => token && !token.includes('<') && !token.includes('*') && !/^none\b/i.test(token) && (token.includes('/') || /\.[a-z]{1,5}$/i.test(token)));
-}
+export { resolveChangeModifiedFiles };
 
 /** `skip_specs: true` is reserved for docs/tooling/test changes and may never touch runtime `packages/bizsim-pack/src/`. */
 export function skipSpecsRuntimeErrors(proposalText, tasksText, changedFiles = []) {
@@ -281,7 +281,7 @@ export function skipSpecsRuntimeErrors(proposalText, tasksText, changedFiles = [
   ];
   const all = [...declared, ...(Array.isArray(changedFiles) ? changedFiles : [])]
     .map(normalizeRepoPath)
-    .filter((rel) => rel.startsWith('packages/bizsim-pack/src/'));
+    .filter((rel) => rel === 'packages/bizsim-pack/src' || rel.startsWith('packages/bizsim-pack/src/') || rel.startsWith('packages/bizsim-pack/src*'));
   const hits = [...new Set(all)];
   if (hits.length === 0) return [];
   return [`skip_specs: true cannot be used when modifying runtime code under packages/bizsim-pack/src/ (${hits.join(', ')}); write a capability spec delta`];
@@ -296,55 +296,12 @@ function isCoreImpactFile(rel) {
     || rel.startsWith('checks/mutants/');
 }
 
-/** Resolve all files touched across a change's commits (from `.openspec.yaml` creation) plus the working tree. */
-export function resolveChangeModifiedFiles(root, changeDir) {
-  if (!root || !changeDir || !exists(path.join(root, '.git'))) return null;
-  const relDir = path.relative(root, changeDir).replaceAll('\\', '/');
-  if (!relDir || relDir.startsWith('..')) return null;
-  const metaRel = `${relDir}/.openspec.yaml`;
-  const files = new Set();
-  const addLines = (out) => {
-    for (const line of String(out ?? '').split('\n')) {
-      const trimmed = line.trim();
-      if (trimmed) files.add(normalizeRepoPath(trimmed));
-    }
-  };
-  try {
-    const openSha = execFileSync('git', ['log', '--diff-filter=A', '--format=%H', '-n', '1', '--', metaRel], {
-      cwd: root,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-    if (openSha) {
-      addLines(execFileSync('git', ['diff-tree', '--no-commit-id', '--name-only', '-r', openSha], {
-        cwd: root,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }));
-      addLines(execFileSync('git', ['diff', '--name-only', openSha, 'HEAD'], {
-        cwd: root,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }));
-    }
-    const status = execFileSync('git', ['status', '--porcelain', '-uall'], {
-      cwd: root,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-    for (const raw of status.split('\n')) {
-      if (raw.length < 4) continue;
-      const body = raw.slice(3).trim();
-      if (body.includes(' -> ')) {
-        for (const side of body.split(' -> ')) files.add(normalizeRepoPath(side.replace(/^"|"$/g, '')));
-      } else if (body) {
-        files.add(normalizeRepoPath(body.replace(/^"|"$/g, '')));
-      }
-    }
-    return [...files];
-  } catch {
-    return null;
-  }
+function isAllowedCoreDirPrefix(dir) {
+  return (dir.startsWith('packages/bizsim-pack/src/') && dir !== 'packages/bizsim-pack/src/')
+    || dir.startsWith('checks/gates/')
+    || dir.startsWith('checks/openspec/')
+    || dir.startsWith('checks/backlog/')
+    || dir.startsWith('checks/mutants/');
 }
 
 /** Bidirectional reconciliation between an applied `Delivery Record.影响面` and actual changed files. */
@@ -370,6 +327,10 @@ export function impactReconciliationErrors(tasksText, changedFiles = null, { for
   const errors = [];
 
   for (const token of rawTokens) {
+    if (token.includes('*')) {
+      errors.push(`Delivery Record.影响面 must name concrete files or narrow directories, not wildcard \`${token}\``);
+      continue;
+    }
     const norm = normalizeRepoPath(token);
     if (norm.endsWith('/')) {
       declaredDirs.push(norm);
@@ -390,7 +351,7 @@ export function impactReconciliationErrors(tasksText, changedFiles = null, { for
 
   for (const file of changedSet) {
     if (!isCoreImpactFile(file)) continue;
-    if (declaredFiles.has(file) || declaredDirs.some((dir) => file.startsWith(dir))) continue;
+    if (declaredFiles.has(file) || declaredDirs.some((dir) => isAllowedCoreDirPrefix(dir) && file.startsWith(dir))) continue;
     errors.push(`Delivery Record.影响面 omits modified core file \`${file}\``);
   }
   return errors;
@@ -406,7 +367,7 @@ export function seamProofErrors(root) {
       const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
       if (cells.length !== 3 || cells[0] !== 'run-gates') continue;
       const [, requirement, proof] = cells;
-      if (/tests\/lib\/core\//.test(proof)) {
+      if (/(?:^|[\s`'"./])tests\/lib\/core\//.test(proof)) {
         errors.push(`docs/spec-trace.md: run-gates :: ${requirement} points at internal unit test (${proof}); prove through runGate or CLI`);
       }
     }
@@ -414,10 +375,13 @@ export function seamProofErrors(root) {
   const mutantsFile = path.join(root, 'checks/mutants/run.mjs');
   if (exists(mutantsFile)) {
     const text = fs.readFileSync(mutantsFile, 'utf8');
-    for (const match of text.matchAll(/\{\s*id:\s*'([^']+)'[\s\S]*?suite:\s*'([^']+)'[\s\S]*?\}/g)) {
-      const [, id, suite] = match;
-      if (suite.startsWith('tests/lib/core/')) {
-        errors.push(`checks/mutants/run.mjs: mutant ${id} points at internal unit suite ${suite}; target a gate or CLI suite`);
+    for (const match of text.matchAll(/\bsuite\s*:\s*(['"`])([^'"`]+)\1/g)) {
+      const rawSuite = match[2];
+      const normSuite = rawSuite.trim().replaceAll('\\', '/').replace(/^\.\//, '');
+      if (normSuite.startsWith('tests/lib/core/')) {
+        const near = text.slice(Math.max(0, match.index - 300), match.index + 300);
+        const id = near.match(/\bid\s*:\s*(['"`])([^'"`]+)\1/)?.[2] ?? 'entry';
+        errors.push(`checks/mutants/run.mjs: mutant ${id} points at internal unit suite ${rawSuite}; target a gate or CLI suite`);
       }
     }
   }
@@ -854,6 +818,10 @@ export function checkCardShape(root, file) {
           if (!hasContent(text, '问题与期望结果')) errors.push('待落地 needs ## 问题与期望结果');
           if (!hasContent(text, '验收标准')) errors.push('待落地 needs ## 验收标准');
           if (!hasContent(text, '方案与取舍')) errors.push('待落地 needs ## 方案与取舍');
+          const opened = String(fm.opened ?? '').trim();
+          if (opened >= '2026-11-14' && Number(map.count) >= 1 && acceptanceIds(text).length === 0) {
+            errors.push('待落地 issue opened >= 2026-11-14 with owned changes requires numbered AC1..ACn items in ## 验收标准');
+          }
         }
       }
     } else if (map) {

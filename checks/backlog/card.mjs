@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { resolveChange } from '../gates/lib.mjs';
+import { execFileSync } from 'node:child_process';
+import { exists, resolveChange } from '../gates/lib.mjs';
 import { parseFrontmatter } from './frontmatter.mjs';
 
 export const CARD_POOLS = [
@@ -50,7 +51,7 @@ export function field(body, key) {
   const match = String(body).match(new RegExp(`^[-*][ \\t]*${key}:[ \\t]*(.*)$`, 'm'));
   if (!match) return null;
   let value = match[1].trim();
-  const rest = String(body).slice(String(body).indexOf(match[0]) + match[0].length).split('\n');
+  const rest = String(body).slice(String(body).indexOf(match[0]) + match[0].length).split('\n').slice(1);
   for (const line of rest) {
     if (/^\s{2,}\S/.test(line)) value += ` ${line.trim()}`;
     else break;
@@ -191,12 +192,96 @@ export function namedChangesOf(card) {
 }
 
 const GUARDED_REVIEW_SEAMS = new Set(['gate', 'protocol', 'state']);
+const AC_PLACEHOLDER = /^(ok|okay|pass|passed|done|verified|good|yes|true|tbd|todo|none|null|nil|skipped|skip|planned|deferred|pending|n\/a|na|not collected|未采集|通过|已验|已完成|无|略)$/i;
+const AC_EVIDENCE_SIGNAL = /\/|\.(?:mjs|cjs|js|ts|json|md|yaml|yml|sh)\b|\bD\d+\b|\bpnpm\s+\S+|\bnode\s+\S+|\b[0-9a-f]{7,40}\b/i;
 
-function pathsInField(value) {
+export function normalizeRepoPath(raw) {
+  let rel = String(raw ?? '').trim().replaceAll('\\', '/').replace(/^\.\//, '').replace(/:\d+(?:-\d+)?$/, '');
+  if (rel === 'src' || rel.startsWith('src/')) rel = `packages/bizsim-pack/${rel}`;
+  return rel;
+}
+
+export function extractDeclaredPaths(value) {
   if (!value) return [];
-  return [...String(value).matchAll(/`([^`]+)`/g)]
-    .map((match) => match[1].trim().replace(/^\.\//, ''))
-    .filter(Boolean);
+  const out = [];
+  for (const chunk of String(value).split(/[,;，、\n]/)) {
+    const trimmed = chunk.trim();
+    if (!trimmed || /^none\b/i.test(trimmed) || trimmed.toLowerCase() === 'n/a') continue;
+    const strippedParens = trimmed.replace(/[（(][^）)]*[）)]/g, ' ').trim();
+    const backticked = [...strippedParens.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim());
+    const candidates = backticked.length > 0 ? backticked : [strippedParens];
+    for (const raw of candidates) {
+      const token = raw.replace(/:\d+(?:-\d+)?$/, '').trim();
+      if (!token || token.includes('<') || /^none\b/i.test(token)) continue;
+      if (token.includes('/') || token.includes('*') || /\.[a-z0-9]{1,6}$/i.test(token)) {
+        out.push(token);
+      }
+    }
+  }
+  return [...new Set(out)];
+}
+
+/** Resolve all files touched across a change's commits (from `.openspec.yaml` creation) plus active working tree. */
+export function resolveChangeModifiedFiles(root, changeDir) {
+  if (!root || !changeDir || !exists(path.join(root, '.git'))) return null;
+  const relDir = path.relative(root, changeDir).replaceAll('\\', '/');
+  if (!relDir || relDir.startsWith('..')) return null;
+  const metaRel = `${relDir}/.openspec.yaml`;
+  const archived = relDir.startsWith('openspec/changes/archive/');
+  const stem = path.basename(relDir).replace(/^\d{4}-\d{2}-\d{2}-/, '');
+  const openMetaRel = archived ? `openspec/changes/${stem}/.openspec.yaml` : metaRel;
+  const files = new Set();
+  const addLines = (out) => {
+    for (const line of String(out ?? '').split('\n')) {
+      const trimmed = line.trim();
+      if (trimmed) files.add(normalizeRepoPath(trimmed));
+    }
+  };
+  try {
+    const openSha = execFileSync(
+      'git',
+      ['-c', 'core.quotePath=false', 'log', '--diff-filter=A', '--format=%H', '-n', '1', '--', openMetaRel],
+      { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    ).trim();
+    if (openSha) {
+      addLines(execFileSync(
+        'git',
+        ['-c', 'core.quotePath=false', 'diff-tree', '--root', '--no-commit-id', '--name-only', '-r', openSha],
+        { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+      ));
+      const endRef = archived
+        ? (execFileSync(
+            'git',
+            ['-c', 'core.quotePath=false', 'log', '--diff-filter=A', '--format=%H', '-n', '1', '--', metaRel],
+            { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+          ).trim() || 'HEAD')
+        : 'HEAD';
+      addLines(execFileSync(
+        'git',
+        ['-c', 'core.quotePath=false', 'diff', '--name-only', openSha, endRef],
+        { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+      ));
+    }
+    if (!archived) {
+      const status = execFileSync(
+        'git',
+        ['-c', 'core.quotePath=false', 'status', '--porcelain', '-uall'],
+        { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+      );
+      for (const raw of status.split('\n')) {
+        if (raw.length < 4) continue;
+        const body = raw.slice(3).trim();
+        if (body.includes(' -> ')) {
+          for (const side of body.split(' -> ')) files.add(normalizeRepoPath(side.replace(/^"|"$/g, '')));
+        } else if (body) {
+          files.add(normalizeRepoPath(body.replace(/^"|"$/g, '')));
+        }
+      }
+    }
+    return [...files];
+  } catch {
+    return null;
+  }
 }
 
 /** Extract numbered `AC1..ACn` identifiers from `## 验收标准` in numeric order. */
@@ -224,9 +309,11 @@ export function acceptanceReconciliationErrors(card, fields = card?.fm ?? {}) {
   for (const id of ids) {
     const pattern = new RegExp(`\\b${id}\\b(?![\\s-–—]*AC\\d+)\\s*(?:[（(][^）)]*[）)])?\\s*[:：]\\s*([^;\\n]+)`, 'i');
     const match = pattern.exec(combined);
-    const coord = match?.[1]?.trim() ?? '';
-    const placeholder = /^(ok|pass|done|verified|good|tbd|pending|n\/a|not collected|未采集|通过|已验)$/i.test(coord);
-    if (!coord || coord.length < 4 || placeholder) {
+    const rawCoord = match?.[1]?.trim() ?? '';
+    const coord = rawCoord.replace(/\bAC\d+\b\s*(?:[（(][^）)]*[）)])?\s*[:：][\s\S]*$/i, '').trim();
+    const clean = coord.replace(/^[`'"]+|[`'",.\s]+$/g, '').trim();
+    const startsEmpty = /^[,;，、]/.test(rawCoord);
+    if (!clean || startsEmpty || clean.length < 4 || AC_PLACEHOLDER.test(clean) || !AC_EVIDENCE_SIGNAL.test(clean)) {
       errors.push(`missing itemized evidence coordinate for ${id} in review_note or ## 落地关联 (write "${id}: <path/test/command>")`);
     }
   }
@@ -262,13 +349,21 @@ export function changeFacts(root, id) {
   const seam = (field(focus, 'seam') ?? '').trim() || null;
   const impact = section(proposal, 'Impact') ?? '';
   const delivery = section(tasks, 'Delivery Record') ?? '';
-  const touched = [
-    ...pathsInField(field(impact, 'Owner files')),
-    ...pathsInField(field(delivery, '影响面')),
-  ];
+  const declared = [
+    ...extractDeclaredPaths(field(impact, 'Owner files')),
+    ...extractDeclaredPaths(field(focus, 'primary owner')),
+    ...extractDeclaredPaths(field(routing, 'single home')),
+    ...extractDeclaredPaths(field(delivery, '影响面')),
+  ].map(normalizeRepoPath);
+  const gitTouched = resolveChangeModifiedFiles(root, change.path) ?? [];
+  const touched = [...new Set([...declared, ...gitTouched])];
+  const isGuardedPath = (rel) => rel === 'CHARTER.md'
+    || rel === 'checks/gates'
+    || rel.startsWith('checks/gates/')
+    || rel.startsWith('checks/gates*');
   const independentReviewRequired = Boolean(
     (seam && GUARDED_REVIEW_SEAMS.has(seam))
-    || touched.some((rel) => rel === 'CHARTER.md' || rel.startsWith('checks/gates/')),
+    || touched.some(isGuardedPath),
   );
   const specs = path.join(change.path, 'specs');
   let hasDelta = false;
@@ -331,9 +426,10 @@ export function reviewErrors(root, card, fields = card.fm ?? {}) {
     errors.push('a contract change requires review: agent|user');
   }
   const opened = String(fields.opened ?? card?.fm?.opened ?? card?.header?.created ?? '').trim();
-  if (opened >= '2026-11-14' && review === 'agent' && facts.some((fact) => fact.found && fact.independentReviewRequired)) {
-    if (!/^subagent:\S+/i.test(reviewer)) {
-      errors.push('guarded gate/protocol/state or CHARTER/checks/gates close requires reviewer: subagent:<id> (or review: user), not self-review');
+  if (opened >= '2026-11-14' && facts.some((fact) => fact.found && fact.independentReviewRequired)) {
+    const validIndependent = review === 'user' || (review === 'agent' && /^subagent:\S+/i.test(reviewer));
+    if (!validIndependent) {
+      errors.push('guarded gate/protocol/state or CHARTER/checks/gates close requires reviewer: subagent:<id> (or review: user), not self-review or skipped');
     }
   }
   if (card?.pool === 'issues') {

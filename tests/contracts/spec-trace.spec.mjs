@@ -94,13 +94,14 @@ test('run-gates proofs and canonical mutants exercise public gate/CLI seams, nev
     if (capability !== 'run-gates') continue;
     assert.doesNotMatch(
       proof,
-      /`tests\/lib\/core\//,
+      /(?:^|[\s`'"./])tests\/lib\/core\//,
       `run-gates :: ${requirement} points at an internal core unit test (${proof}); prove through runGate or CLI`,
     );
   }
   for (const mutant of MUTANTS) {
+    const normalizedSuite = String(mutant.suite ?? '').replaceAll('\\', '/').replace(/^\.\//, '');
     assert.doesNotMatch(
-      mutant.suite,
+      normalizedSuite,
       /^tests\/lib\/core\//,
       `mutant ${mutant.id} (${mutant.name}) points at internal unit suite ${mutant.suite}; target a gate/CLI suite`,
     );
