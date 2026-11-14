@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-14
 severity: P2
-fix: none
+fix: 2026-11-14-gate-section-fence
 ---
 
 # BUG-068: gate 的 section 检查用 substring，代码块标题也能通过
