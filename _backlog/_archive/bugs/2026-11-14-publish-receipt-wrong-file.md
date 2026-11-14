@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-14
 severity: P2
 fix: direct
+review: agent
+reviewed: 2026-11-14
+reviewer: agent
+review_note: Fix and named regression reviewed at close; red-first evidence in 修复关联; pnpm test, pnpm test:coverage, pnpm verify:fast green.
 ---
 
 # Bug: publish 的 receipt seq 可以对应另一个文件的 presented 事件

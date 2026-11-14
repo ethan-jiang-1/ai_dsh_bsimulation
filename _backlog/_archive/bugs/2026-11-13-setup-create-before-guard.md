@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-13
 severity: P2
 fix: direct
+review: agent
+reviewed: 2026-11-14
+reviewer: agent
+review_note: Fix and named regression reviewed at close; red-first evidence in 修复关联; pnpm test, pnpm test:coverage, pnpm verify:fast green.
 ---
 
 # Bug: bsim setup --create 在校验前创建受保护目录

@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-13
 severity: P2
 fix: direct
+review: agent
+reviewed: 2026-11-14
+reviewer: agent
+review_note: Fix and named regression reviewed at close; red-first evidence in 修复关联; pnpm test, pnpm test:coverage, pnpm verify:fast green.
 ---
 
 # Bug: bsim adopt 接受 pack 根目录作为 workspace

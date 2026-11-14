@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-13
 severity: P1
 fix: 2026-11-14-candidate-set-validated
+review: agent
+reviewed: 2026-11-14
+reviewer: agent
+review_note: Diff reviewed against the card's 根因/修好判据; the set-aware plan gate and set-member H2 are covered by the named e2e; full test, coverage, and verify:fast green.
 ---
 
 # Bug: 2-3 成员候选集永远到不了 validated/H2

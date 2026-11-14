@@ -209,7 +209,11 @@ with a diagnostic.
 
 ### Requirement: The current validated phase requires the candidate plan gate
 
-For a `decision_review`, the `validated` phase SHALL require `plan` in addition to `structure` and `pev`. A `quick_review`/`stress_test` SHALL report `plan` as not-applicable. PEV-C `VALIDATE.md` SHALL name `PLAN.md` in its source set.
+For a `decision_review`, the `validated` phase SHALL require `plan` in addition
+to `structure` and `pev`; a `quick_review`/`stress_test` SHALL report `plan` as
+not-applicable. PEV-C `VALIDATE.md` SHALL name `PLAN.md` in its source set. A
+confirmed comparison set SHALL be validated per member, not through a single
+active candidate.
 
 #### Scenario: A candidate without a plan
 
@@ -220,6 +224,16 @@ For a `decision_review`, the `validated` phase SHALL require `plan` in addition 
 
 - **WHEN** PEV-C `VALIDATE.md` omits `PLAN.md`
 - **THEN** the PEV gate fails
+
+#### Scenario: A confirmed multi-member set
+
+- **WHEN** a decision_review has a confirmed C1/C2 comparison set, a current-round passing PEV-C lane for each member, and a valid plan for each member
+- **THEN** `bsim advance --to validated` passes and H2 names one confirmed member
+
+#### Scenario: A set member without a plan
+
+- **WHEN** one confirmed set member has no `PLAN.md`
+- **THEN** the plan gate fails naming that member
 
 #### Scenario: A non-candidate run
 
