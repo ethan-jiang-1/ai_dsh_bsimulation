@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Unclear problem | `_backlog/issues/` | `推敲中` → `待落地` (or `需要人`) → `已结`; a decided `## Change map` at `待落地`; `review` recorded at close | spec |
 | Long analysis / blueprint | `_backlog/research/` | `调研中` → `已定性`; archive the whole thread by directory | authority |
-| Defect | `_backlog/bugs/` | `调查中` → `修就绪` → `已落修` → `已修` (+`不修`/`需要人`); `fix` names the change or `direct` | change |
+| Defect | `_backlog/bugs/` | `调查中` → `修就绪` → `已落修` → `已修` (+`不修`/`需要人`); `fix` names the change | change |
 | Method | `_backlog/methods/` | living; `issues-to-openspec` is the bridge | task queue |
 | Revisit condition | `_backlog/triggers.md` | active → fired/retired | decision |
 | Capability contract | `openspec/specs/<cap>/spec.md` | current; changes only via archive | docs |

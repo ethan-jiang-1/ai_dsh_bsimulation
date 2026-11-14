@@ -870,7 +870,7 @@ symlink → exit 0 + 目标 symlink；publish 用 DRAFT 的 seq 7 + FINAL receip
    [BUG unmount-test](../_archive/bugs/BUG-050-unmount-locale-retry-test-not-biting.md)
    （`修就绪`，test-only），修复后回填。
 3. **R22–R26（已完成，见上）**：23 张 bug 卡全部 `修就绪`（3 P1 / 20 P2）；
-   修复走各自的 change 或 `fix: direct`，不在本卡做。
+   修复走各自的 fix change（同根因/问题域可共享一个），不在本卡做。
 4. **B5 真页面（用户决定后）**：refactor 后的 `设置 · 自动` / `设置 · 快`、会话切换、
    B5 只读语义；旧 `/cases/new` 不再被广告，不排回归轮。
 5. **R23 live（可选，小预算）**：`dev/headless.sh` 验 A5「改快」、custom 复述、en H0；
@@ -882,7 +882,7 @@ symlink → exit 0 + 目标 symlink；publish 用 DRAFT 的 seq 7 + FINAL receip
 
 **S1（采用）· 一张 0-change 探索卡 + 每轮假设表 + 独立 bug 卡**
 
-- 本卡只做探索与证据；发现缺陷另开 bug 卡，修复走各自的 change 或 `fix: direct`。
+- 本卡只做探索与证据；发现缺陷另开 bug 卡，修复走各自的 fix change（同根因/问题域可共享一个）。
 - 0-change 的理由：探索本身不产生产品契约；如果写成 change，会把「找 bug」和
   「修 bug」混在一个批准边界里，也会让未跑面看起来像已交付。
 - 收益：每轮可停、可复跑、可审计；bug 卡能独立分诊；不把探索写成第二套测试门禁。

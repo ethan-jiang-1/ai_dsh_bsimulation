@@ -22,7 +22,7 @@ The shape is owned by [`checks/backlog/templates/bug.md`](../../checks/backlog/t
 status: 调查中
 opened: YYYY-MM-DD
 severity: P0 | P1 | P2
-fix: none | direct | <change-id>
+fix: none | <change-id>
 ---
 ```
 
@@ -42,12 +42,12 @@ old one.
 - `修就绪`: `## 根因` and `## 修好判据` have content; the fix is in the tree or
   planned. A P0 or a change touching a protected surface gets a `protected`
   change with human Approval, not a card rule.
-- `已落修`: `fix` names the change or `direct`; the fix is in the tree; the
+- `已落修`: `fix` names the change; the fix is in the tree; the
   change may still be active. It also needs `## 红绿证据` (先红/后绿/变异 +
   reverse `diff`), a `- 永久回归: <file> :: <title>` line for every severity,
   and a system path in `## 修复关联`; `pnpm backlog:prove-red <id>` must show
   RED then GREEN.
-- `已修`: the fix change is archived (or `fix: direct`); `## 修复关联` has
+- `已修`: the fix change is archived; `## 修复关联` has
   evidence; `review` recorded; the bug is archived.
 - `不修`: `review: user|skipped` + a reason in `review_note`; archived.
 - `需要人`: `blocked_by: human:<name>`; only a user answer moves it.
@@ -66,5 +66,5 @@ old one.
 
 The bug and its fix change archive in one closeout:
 `pnpm openspec:archive <change> --issue <bug> --close --review ...`. The closeout
-sets `已修` and archives the card. A direct fix closes with
-`pnpm backlog:move <bug> --status 已修 --review ...`.
+sets `已修` and archives the card; a change that carries several bugs closes each
+with the same archived change (idempotent `--close`).

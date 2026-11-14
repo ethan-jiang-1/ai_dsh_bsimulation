@@ -35,7 +35,7 @@ function issueNext(card) {
 function bugNext(card) {
   if (card.status === '需要人') return `blocked on ${card.blockedBy ?? 'a human'}`;
   if (card.status === '调查中') return 'next: root cause + fix, then 修就绪';
-  if (card.status === '修就绪') return 'next: openspec:new <change> --issue <bug> (or direct fix), then 已落修';
+  if (card.status === '修就绪') return 'next: openspec:new <change> --issue <bug> [--carried <bug>]..., then 已落修';
   if (card.status === '已落修') return card.review ? 'next: close as 已修' : 'next: review + criteria, then 已修';
   return '';
 }
