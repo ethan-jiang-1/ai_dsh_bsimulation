@@ -85,8 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-
-（无活跃研究题。）
+| [2026-11-14-governance-ratchet/](2026-11-14-governance-ratchet/README.md) | 为什么 artifact-grammar 在门禁全绿下仍缩水穿透，宪章、流程与 Gate 该怎样换成不贴膏药的真棘轮 | [2026-11-14-governance-and-grammar-ratchet](../issues/2026-11-14-governance-and-grammar-ratchet.md) | `governance-ratchet.md`、`2026-11-14-ratchet-evidence.md` |
 
 此前各题（产品旅程、workspace 边界、plugin-as-product、插件生命周期、第七维第一/二/三轮大扫除、
 DSH 编排原生契合、测试策略对照、为什么 bug 会漏出、notes 纪律对照）的消费者都已落地或转卡，
