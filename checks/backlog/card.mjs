@@ -190,12 +190,56 @@ export function namedChangesOf(card) {
   return [];
 }
 
+const GUARDED_REVIEW_SEAMS = new Set(['gate', 'protocol', 'state']);
+
+function pathsInField(value) {
+  if (!value) return [];
+  return [...String(value).matchAll(/`([^`]+)`/g)]
+    .map((match) => match[1].trim().replace(/^\.\//, ''))
+    .filter(Boolean);
+}
+
+/** Extract numbered `AC1..ACn` identifiers from `## 验收标准` in numeric order. */
+export function acceptanceIds(text) {
+  const body = section(String(text ?? ''), '验收标准');
+  if (!body) return [];
+  const seen = new Set();
+  for (const match of body.matchAll(/\b(AC\d+)\b/g)) seen.add(match[1].toUpperCase());
+  return [...seen].sort((a, b) => Number(a.slice(2)) - Number(b.slice(2)));
+}
+
+/** Verify every `ACk` on a guarded issue is itemized with a real coordinate at close. */
+export function acceptanceReconciliationErrors(card, fields = card?.fm ?? {}) {
+  if (!card || card.pool !== 'issues') return [];
+  const opened = String(fields.opened ?? card.fm?.opened ?? card.header?.created ?? '').trim();
+  const ids = acceptanceIds(card.text ?? '');
+  const guarded = opened >= '2026-11-14';
+  if (!guarded && ids.length === 0) return [];
+  const errors = [];
+  if (guarded && ids.length === 0 && namedChangesOf(card).length > 0) {
+    errors.push('guarded issue close requires numbered AC1..ACn items in ## 验收标准');
+    return errors;
+  }
+  const combined = `${String(fields.review_note ?? '')}\n${section(card.text ?? '', '落地关联') ?? ''}`;
+  for (const id of ids) {
+    const pattern = new RegExp(`\\b${id}\\b(?![\\s-–—]*AC\\d+)\\s*(?:[（(][^）)]*[）)])?\\s*[:：]\\s*([^;\\n]+)`, 'i');
+    const match = pattern.exec(combined);
+    const coord = match?.[1]?.trim() ?? '';
+    const placeholder = /^(ok|pass|done|verified|good|tbd|pending|n\/a|not collected|未采集|通过|已验)$/i.test(coord);
+    if (!coord || coord.length < 4 || placeholder) {
+      errors.push(`missing itemized evidence coordinate for ${id} in review_note or ## 落地关联 (write "${id}: <path/test/command>")`);
+    }
+  }
+  return errors;
+}
+
 /** Read the class/metadata the review level depends on, active or archived. */
 export function changeFacts(root, id) {
   const change = resolveChange(root, id);
   if (!change) return { id, found: false };
   let meta = '';
   let proposal = '';
+  let tasks = '';
   try {
     meta = fs.readFileSync(path.join(change.path, '.openspec.yaml'), 'utf8');
   } catch {
@@ -206,9 +250,26 @@ export function changeFacts(root, id) {
   } catch {
     proposal = '';
   }
+  try {
+    tasks = fs.readFileSync(path.join(change.path, 'tasks.md'), 'utf8');
+  } catch {
+    tasks = '';
+  }
   const skipSpecs = /^skip_specs:\s*true/m.test(meta);
   const routing = section(proposal, 'Routing') ?? '';
   const klass = (field(routing, 'class') ?? '').trim() || 'contract';
+  const focus = section(proposal, 'Change Focus') ?? '';
+  const seam = (field(focus, 'seam') ?? '').trim() || null;
+  const impact = section(proposal, 'Impact') ?? '';
+  const delivery = section(tasks, 'Delivery Record') ?? '';
+  const touched = [
+    ...pathsInField(field(impact, 'Owner files')),
+    ...pathsInField(field(delivery, '影响面')),
+  ];
+  const independentReviewRequired = Boolean(
+    (seam && GUARDED_REVIEW_SEAMS.has(seam))
+    || touched.some((rel) => rel === 'CHARTER.md' || rel.startsWith('checks/gates/')),
+  );
   const specs = path.join(change.path, 'specs');
   let hasDelta = false;
   try {
@@ -224,6 +285,8 @@ export function changeFacts(root, id) {
     date: change.date,
     skipSpecs,
     class: klass,
+    seam,
+    independentReviewRequired,
     hasDelta,
     malformed: !proposal,
   };
@@ -266,6 +329,15 @@ export function reviewErrors(root, card, fields = card.fm ?? {}) {
   if (protectedChange && review !== 'user') errors.push('a protected change requires review: user');
   else if (contractChange && !['agent', 'user'].includes(review)) {
     errors.push('a contract change requires review: agent|user');
+  }
+  const opened = String(fields.opened ?? card?.fm?.opened ?? card?.header?.created ?? '').trim();
+  if (opened >= '2026-11-14' && review === 'agent' && facts.some((fact) => fact.found && fact.independentReviewRequired)) {
+    if (!/^subagent:\S+/i.test(reviewer)) {
+      errors.push('guarded gate/protocol/state or CHARTER/checks/gates close requires reviewer: subagent:<id> (or review: user), not self-review');
+    }
+  }
+  if (card?.pool === 'issues') {
+    for (const error of acceptanceReconciliationErrors(card, fields)) errors.push(error);
   }
   return errors;
 }

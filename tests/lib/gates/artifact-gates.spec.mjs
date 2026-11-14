@@ -515,3 +515,60 @@ test('outcome_kind must be in the top identity block, not a section body', () =>
   assert.equal(result.ok, false, 'a section-body outcome line satisfied the identity header');
   assert.match(result.errors.join('; '), /outcome_kind/);
 });
+
+test('the artifact grammar fails runGate with its rule id on malformed artifacts', () => {
+  // G9 fenced table: a table inside a code fence does not satisfy frame
+  const fencedTableRun = freshRun();
+  confirmFrame(fencedTableRun);
+  assert.equal(runGate(fencedTableRun, 'frame').ok, true, 'baseline confirmed frame must pass');
+  const goalPath = path.join(fencedTableRun, 'frame/GOAL.md');
+  const validGoal = fs.readFileSync(goalPath, 'utf8');
+  const fencedGoal = validGoal.replace(
+    /## Success measures[\s\S]*?(?=\n## Fixed constraints)/,
+    '## Success measures\n\n```md\n| id | measure | target | horizon | owner |\n|---|---|---|---|---|\n| SM-1 | ARR | 1M | 12m | CEO |\n```\n',
+  );
+  assert.notEqual(fencedGoal, validGoal);
+  fs.writeFileSync(goalPath, fencedGoal, 'utf8');
+  assert.equal(runGate(fencedTableRun, 'frame').ok, false, 'fenced table must not satisfy frame');
+
+  // G8 duplicate heading in frame/GOAL.md
+  fs.writeFileSync(goalPath, `${validGoal}\n## Objective\n\nSecond objective.\n`, 'utf8');
+  const dupHeading = runGate(fencedTableRun, 'frame');
+  assert.equal(dupHeading.ok, false);
+  assert.match(dupHeading.errors.join('; '), /\bG8\b/);
+
+  // G11 jagged row width in frame/GOAL.md ## Success measures
+  const jaggedGoal = validGoal.replace(/^\|\s*(SM-\d+)\s*\|/m, '| $1 | extra |');
+  assert.notEqual(jaggedGoal, validGoal);
+  fs.writeFileSync(goalPath, jaggedGoal, 'utf8');
+  const badWidth = runGate(fencedTableRun, 'frame');
+  assert.equal(badWidth.ok, false);
+  assert.match(badWidth.errors.join('; '), /\bG11\b/);
+
+  // G13 second table in one section of frame/GOAL.md
+  fs.writeFileSync(
+    goalPath,
+    validGoal.replace(
+      '## Fixed constraints',
+      '| id | measure | target | horizon | owner |\n|---|---|---|---|---|\n| SM-9 | x | y | z | w |\n\n## Fixed constraints',
+    ),
+    'utf8',
+  );
+  const secondTable = runGate(fencedTableRun, 'frame');
+  assert.equal(secondTable.ok, false);
+  assert.match(secondTable.errors.join('; '), /\bG13\b/);
+
+  // G15 case-folded duplicate header key in deliverables/FINAL.md
+  const finalRun = freshRun();
+  seedDisposition(finalRun);
+  writeFinal(finalRun, { sections: [...FINAL_SECTIONS, 'Open gaps'] });
+  const finalFile = path.join(finalRun, 'deliverables/FINAL.md');
+  fs.writeFileSync(
+    finalFile,
+    fs.readFileSync(finalFile, 'utf8').replace('- outcome_kind: adopted', '- outcome_kind: adopted\n- Outcome_kind: stopped'),
+    'utf8',
+  );
+  const dupKey = runGate(finalRun, 'final');
+  assert.equal(dupKey.ok, false);
+  assert.match(dupKey.errors.join('; '), /\bG15\b/);
+});

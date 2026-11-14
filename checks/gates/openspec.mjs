@@ -249,8 +249,183 @@ export function uncollectedEvidenceErrors(tasksText) {
   return errors;
 }
 
+function normalizeRepoPath(raw) {
+  let rel = String(raw ?? '').trim().replaceAll('\\', '/').replace(/^\.\//, '').replace(/:\d+(?:-\d+)?$/, '');
+  if (rel.startsWith('src/')) rel = `packages/bizsim-pack/${rel}`;
+  return rel;
+}
+
+function extractDeclaredPaths(value) {
+  if (!value) return [];
+  const backticked = [...String(value).matchAll(/`([^`]+)`/g)].map((m) => m[1].trim());
+  const candidates = backticked.length > 0
+    ? backticked
+    : String(value).split(/[,;，、]/).map((token) => token.trim());
+  return candidates
+    .map((token) => token.replace(/:\d+(?:-\d+)?$/, '').trim())
+    .filter((token) => token && !token.includes('<') && !token.includes('*') && !/^none\b/i.test(token) && (token.includes('/') || /\.[a-z]{1,5}$/i.test(token)));
+}
+
+/** `skip_specs: true` is reserved for docs/tooling/test changes and may never touch runtime `packages/bizsim-pack/src/`. */
+export function skipSpecsRuntimeErrors(proposalText, tasksText, changedFiles = []) {
+  const proposal = stripComments(proposalText ?? '');
+  const impact = section(proposal, 'Impact') ?? '';
+  const focus = section(proposal, 'Change Focus') ?? '';
+  const routing = section(proposal, 'Routing') ?? '';
+  const delivery = stripComments(section(tasksText ?? '', 'Delivery Record') ?? '');
+  const declared = [
+    ...extractDeclaredPaths(field(impact, 'Owner files')),
+    ...extractDeclaredPaths(field(focus, 'primary owner')),
+    ...extractDeclaredPaths(field(routing, 'single home')),
+    ...extractDeclaredPaths(field(delivery, '影响面')),
+  ];
+  const all = [...declared, ...(Array.isArray(changedFiles) ? changedFiles : [])]
+    .map(normalizeRepoPath)
+    .filter((rel) => rel.startsWith('packages/bizsim-pack/src/'));
+  const hits = [...new Set(all)];
+  if (hits.length === 0) return [];
+  return [`skip_specs: true cannot be used when modifying runtime code under packages/bizsim-pack/src/ (${hits.join(', ')}); write a capability spec delta`];
+}
+
+function isCoreImpactFile(rel) {
+  return rel === 'CHARTER.md'
+    || rel.startsWith('packages/bizsim-pack/src/')
+    || rel.startsWith('checks/gates/')
+    || rel.startsWith('checks/openspec/')
+    || rel.startsWith('checks/backlog/')
+    || rel.startsWith('checks/mutants/');
+}
+
+/** Resolve all files touched across a change's commits (from `.openspec.yaml` creation) plus the working tree. */
+export function resolveChangeModifiedFiles(root, changeDir) {
+  if (!root || !changeDir || !exists(path.join(root, '.git'))) return null;
+  const relDir = path.relative(root, changeDir).replaceAll('\\', '/');
+  if (!relDir || relDir.startsWith('..')) return null;
+  const metaRel = `${relDir}/.openspec.yaml`;
+  const files = new Set();
+  const addLines = (out) => {
+    for (const line of String(out ?? '').split('\n')) {
+      const trimmed = line.trim();
+      if (trimmed) files.add(normalizeRepoPath(trimmed));
+    }
+  };
+  try {
+    const openSha = execFileSync('git', ['log', '--diff-filter=A', '--format=%H', '-n', '1', '--', metaRel], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    if (openSha) {
+      addLines(execFileSync('git', ['diff-tree', '--no-commit-id', '--name-only', '-r', openSha], {
+        cwd: root,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }));
+      addLines(execFileSync('git', ['diff', '--name-only', openSha, 'HEAD'], {
+        cwd: root,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }));
+    }
+    const status = execFileSync('git', ['status', '--porcelain', '-uall'], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    for (const raw of status.split('\n')) {
+      if (raw.length < 4) continue;
+      const body = raw.slice(3).trim();
+      if (body.includes(' -> ')) {
+        for (const side of body.split(' -> ')) files.add(normalizeRepoPath(side.replace(/^"|"$/g, '')));
+      } else if (body) {
+        files.add(normalizeRepoPath(body.replace(/^"|"$/g, '')));
+      }
+    }
+    return [...files];
+  } catch {
+    return null;
+  }
+}
+
+/** Bidirectional reconciliation between an applied `Delivery Record.影响面` and actual changed files. */
+export function impactReconciliationErrors(tasksText, changedFiles = null, { force = false } = {}) {
+  if (!Array.isArray(changedFiles)) return [];
+  const text = String(tasksText ?? '');
+  if (!force) {
+    const boxes = text.split('\n').filter((line) => /^\s*-\s*\[[ xX]\]/.test(line));
+    if (boxes.length === 0 || boxes.some((line) => /^\s*-\s*\[ \]/.test(line))) return [];
+  }
+  const record = section(text, 'Delivery Record');
+  if (record === null) return [];
+  const body = stripComments(record);
+  const impact = field(body, '影响面');
+  if (!impact) return [];
+  const rawTokens = extractDeclaredPaths(impact).filter((token) => {
+    const norm = normalizeRepoPath(token);
+    return !norm.startsWith('_backlog/') && !norm.startsWith('openspec/changes/') && !norm.startsWith('runtime/');
+  });
+  const changedSet = new Set(changedFiles.map(normalizeRepoPath));
+  const declaredFiles = new Set();
+  const declaredDirs = [];
+  const errors = [];
+
+  for (const token of rawTokens) {
+    const norm = normalizeRepoPath(token);
+    if (norm.endsWith('/')) {
+      declaredDirs.push(norm);
+      if (![...changedSet].some((file) => file.startsWith(norm))) {
+        errors.push(`Delivery Record.影响面 names untouched directory \`${token}\` (0 changed files under it)`);
+      }
+      continue;
+    }
+    declaredFiles.add(norm);
+    const asDir = `${norm}/`;
+    if (changedSet.has(norm)) continue;
+    if ([...changedSet].some((file) => file.startsWith(asDir))) {
+      declaredDirs.push(asDir);
+      continue;
+    }
+    errors.push(`Delivery Record.影响面 names untouched file \`${token}\` (not in git diff for this change)`);
+  }
+
+  for (const file of changedSet) {
+    if (!isCoreImpactFile(file)) continue;
+    if (declaredFiles.has(file) || declaredDirs.some((dir) => file.startsWith(dir))) continue;
+    errors.push(`Delivery Record.影响面 omits modified core file \`${file}\``);
+  }
+  return errors;
+}
+
+/** Reject `run-gates` trace rows or mutant suites that point at `tests/lib/core/*` internal unit tests. */
+export function seamProofErrors(root) {
+  const errors = [];
+  const traceFile = path.join(root, 'docs/spec-trace.md');
+  if (exists(traceFile)) {
+    for (const line of fs.readFileSync(traceFile, 'utf8').split('\n')) {
+      if (!line.trim().startsWith('|')) continue;
+      const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+      if (cells.length !== 3 || cells[0] !== 'run-gates') continue;
+      const [, requirement, proof] = cells;
+      if (/tests\/lib\/core\//.test(proof)) {
+        errors.push(`docs/spec-trace.md: run-gates :: ${requirement} points at internal unit test (${proof}); prove through runGate or CLI`);
+      }
+    }
+  }
+  const mutantsFile = path.join(root, 'checks/mutants/run.mjs');
+  if (exists(mutantsFile)) {
+    const text = fs.readFileSync(mutantsFile, 'utf8');
+    for (const match of text.matchAll(/\{\s*id:\s*'([^']+)'[\s\S]*?suite:\s*'([^']+)'[\s\S]*?\}/g)) {
+      const [, id, suite] = match;
+      if (suite.startsWith('tests/lib/core/')) {
+        errors.push(`checks/mutants/run.mjs: mutant ${id} points at internal unit suite ${suite}; target a gate or CLI suite`);
+      }
+    }
+  }
+  return errors;
+}
+
 /** Shape of one active change directory. Returns a list of human-readable errors. */
-export function checkChangeShape(root, changeDir) {
+export function checkChangeShape(root, changeDir, options = {}) {
   const errors = [];
   const changeId = path.basename(changeDir);
   const proposalFile = path.join(changeDir, 'proposal.md');
@@ -506,6 +681,15 @@ export function checkChangeShape(root, changeDir) {
     for (const error of unrunEvidenceErrors(tasks)) errors.push(error);
     for (const error of landingEvidenceErrors(tasks)) errors.push(error);
     if (revision >= 2) for (const error of uncollectedEvidenceErrors(tasks)) errors.push(error);
+  }
+  const changedFiles = options.changedFiles !== undefined
+    ? options.changedFiles
+    : resolveChangeModifiedFiles(root, changeDir);
+  if (tasks) {
+    for (const error of impactReconciliationErrors(tasks, changedFiles)) errors.push(error);
+  }
+  if (skipSpecs) {
+    for (const error of skipSpecsRuntimeErrors(proposal, tasks, changedFiles ?? [])) errors.push(error);
   }
 
   const designFile = path.join(changeDir, 'design.md');
@@ -891,6 +1075,7 @@ export function checkOpenSpec(root) {
   for (const error of removedRequirementErrors(root)) errors.push(error);
   for (const error of archiveIndexErrors(root)) errors.push(`archive index: ${error}`);
   for (const error of statusAuditErrors(root)) errors.push(`archive status: ${error}`);
+  for (const error of seamProofErrors(root)) errors.push(error);
 
   return { ok: errors.length === 0, errors, warnings };
 }

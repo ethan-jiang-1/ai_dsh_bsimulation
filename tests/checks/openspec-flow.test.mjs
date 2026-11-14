@@ -3,7 +3,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkCardShape, checkChangeShape, removedRequirementErrors, resolveCli } from '../../checks/gates/openspec.mjs';
+import {
+  checkCardShape,
+  checkChangeShape,
+  impactReconciliationErrors,
+  removedRequirementErrors,
+  resolveCli,
+  seamProofErrors,
+  skipSpecsRuntimeErrors,
+} from '../../checks/gates/openspec.mjs';
 import { tempRoot, write } from '../helpers/paths.mjs';
 
 function proposal({ sourceIssue = '`card-1`', changeCount = '1', sections = null } = {}) {
@@ -1016,4 +1024,133 @@ F.
 E.
 `);
   assert.doesNotMatch(checkCardShape(root, file).join('; '), /本该红的检查|永久回归/);
+});
+
+test('skip_specs: true is rejected when touching or declaring packages/bizsim-pack/src/ runtime code', () => {
+  const root = tempRoot();
+  makeCard(root, 'card-1');
+  const skipProposal = proposal()
+    .replace('### Modified Capabilities\n\n- `run-protocol`: one requirement.', '### Modified Capabilities\n\n- none: tooling only')
+    .replace('- Owner files: check.mjs', '- Owner files: `packages/bizsim-pack/src/lib/gates/panel.mjs`');
+  const dir = makeChange(root, 'change-1', {
+    delta: null,
+    metadata: 'schema: bizsim\nskip_specs: true\n',
+    proposalText: skipProposal,
+  });
+  assert.match(checkChangeShape(root, dir).join('; '), /skip_specs.*packages\/bizsim-pack\/src\//);
+
+  // Even if proposal hides it, actual git changedFiles touching src/ fails skip_specs.
+  const cleanSkip = skipProposal.replace('- Owner files: `packages/bizsim-pack/src/lib/gates/panel.mjs`', '- Owner files: `checks/gates/openspec.mjs`');
+  fs.writeFileSync(path.join(dir, 'proposal.md'), cleanSkip, 'utf8');
+  assert.deepEqual(checkChangeShape(root, dir, { changedFiles: ['checks/gates/openspec.mjs'] }), []);
+  assert.match(
+    checkChangeShape(root, dir, { changedFiles: ['packages/bizsim-pack/src/lib/document.mjs'] }).join('; '),
+    /skip_specs.*packages\/bizsim-pack\/src\//,
+  );
+  assert.match(
+    skipSpecsRuntimeErrors(cleanSkip, TASKS, ['src/lib/md.mjs']).join('; '),
+    /skip_specs/,
+  );
+});
+
+test('applied Delivery Record.影响面 must reconcile bidirectionally with changedFiles', () => {
+  const appliedTasks = TASKS
+    .replace('- [ ] 1.1 a test', '- [x] 1.1 a test')
+    .replace('- 影响面: `checks/gates/openspec.mjs`', '- 影响面: `checks/gates/openspec.mjs`, `packages/bizsim-pack/src/lib/gates/panel.mjs`');
+
+  // Claiming untouched panel.mjs fails once tasks are checked.
+  const phantom = impactReconciliationErrors(appliedTasks, ['checks/gates/openspec.mjs']);
+  assert.match(phantom.join('; '), /untouched.*panel\.mjs/);
+
+  // Omitting modified core runtime/gate file fails once tasks are checked.
+  const omitted = impactReconciliationErrors(
+    TASKS.replace('- [ ] 1.1 a test', '- [x] 1.1 a test'),
+    ['checks/gates/openspec.mjs', 'packages/bizsim-pack/src/lib/document.mjs'],
+  );
+  assert.match(omitted.join('; '), /omits.*packages\/bizsim-pack\/src\/lib\/document\.mjs/);
+
+  // Matching impact passes, and open tasks are not prematurely flagged.
+  assert.deepEqual(
+    impactReconciliationErrors(appliedTasks, ['checks/gates/openspec.mjs', 'packages/bizsim-pack/src/lib/gates/panel.mjs']),
+    [],
+  );
+  assert.deepEqual(impactReconciliationErrors(TASKS, []), []);
+});
+
+test('seamProofErrors rejects run-gates trace rows and mutant suites pointing to tests/lib/core/*', () => {
+  const root = tempRoot();
+  write(root, 'docs/spec-trace.md', [
+    '| Capability | Requirement | Proof |',
+    '|---|---|---|',
+    '| run-gates | The artifact grammar is one contract | `tests/lib/core/document.spec.mjs` :: grammar rules |',
+  ].join('\n'));
+  write(root, 'checks/mutants/run.mjs', `export const MUTANTS = [\n  { id: 'M1', suite: 'tests/lib/core/document.spec.mjs' },\n];\n`);
+  const errors = seamProofErrors(root);
+  assert.match(errors.join('; '), /spec-trace.*run-gates.*tests\/lib\/core\/document\.spec\.mjs/);
+  assert.match(errors.join('; '), /mutant M1.*tests\/lib\/core\/document\.spec\.mjs/);
+
+  write(root, 'docs/spec-trace.md', [
+    '| Capability | Requirement | Proof |',
+    '|---|---|---|',
+    '| run-gates | The artifact grammar is one contract | `tests/lib/gates/artifact-gates.spec.mjs` :: grammar rules |',
+  ].join('\n'));
+  write(root, 'checks/mutants/run.mjs', `export const MUTANTS = [\n  { id: 'M1', suite: 'tests/lib/gates/artifact-gates.spec.mjs' },\n];\n`);
+  assert.deepEqual(seamProofErrors(root), []);
+});
+
+test('guarded issue close requires itemized AC coordinates and subagent/user review on gate seam', () => {
+  const root = tempRoot();
+  write(root, 'openspec/changes/archive/2026-11-14-change-1/.openspec.yaml', 'schema: bizsim\n');
+  write(root, 'openspec/changes/archive/2026-11-14-change-1/proposal.md', proposal());
+  write(root, 'openspec/changes/archive/2026-11-14-change-1/specs/run-gates/spec.md', '## ADDED Requirements\n\n### Requirement: r\n');
+
+  const closedCard = (reviewer, note) => write(root, '_backlog/_archive/issues/guarded.md', `---
+status: 已结
+opened: 2026-11-14
+type: Task
+review: agent
+reviewed: 2026-11-14
+reviewer: ${reviewer}
+review_note: ${note}
+---
+
+# Issue: guarded
+
+## 问题与期望结果
+
+x
+
+## 方案与取舍
+
+y
+
+## 验收标准
+
+- **AC1（守卫一）**：门禁拦截 A。
+- **AC2（守卫二）**：门禁拦截 B。
+
+## Change map
+
+- change_count: 1
+- changes: \`change-1\`
+- why_this_many: one
+- not_split_because: one
+- landing_order: 1/1
+
+## 落地关联
+
+- change: \`change-1\` (archived 2026-11-14)
+`);
+
+  // Self-stamped `reviewer: agent` and range shorthand `AC1-AC2` both fail.
+  const bad = checkCardShape(root, closedCard('agent', 'AC1-AC2 all good')).join('; ');
+  assert.match(bad, /AC1/);
+  assert.match(bad, /subagent:/);
+
+  // Independent subagent + itemized AC1/AC2 coordinates pass.
+  const good = checkCardShape(
+    root,
+    closedCard('subagent:adversarial-verifier', 'AC1: checks/gates/openspec.mjs PASS; AC2: tests/contracts/spec-trace.spec.mjs PASS'),
+  );
+  assert.deepEqual(good, []);
 });

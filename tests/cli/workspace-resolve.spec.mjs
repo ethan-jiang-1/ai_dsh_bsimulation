@@ -81,6 +81,9 @@ test('protected roots are refused', () => {
   const ws = path.join(home, 'project');
   fs.mkdirSync(ws);
   assert.throws(() => assertWorkspace(ws, { home }), /inside the DSH home/);
+  const sibling = `${home}-sibling`;
+  fs.mkdirSync(sibling, { recursive: true });
+  assert.equal(assertWorkspace(sibling, { home }), fs.realpathSync(sibling));
   const outside = tmp();
   fs.mkdirSync(path.join(outside, 'project'));
   assert.equal(assertWorkspace(path.join(outside, 'project'), { home }), fs.realpathSync(path.join(outside, 'project')));

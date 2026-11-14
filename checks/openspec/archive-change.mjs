@@ -17,7 +17,13 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { localDate, repoRoot, resolveChange } from '../gates/lib.mjs';
-import { checkOpenSpec, resolveCli } from '../gates/openspec.mjs';
+import {
+  checkOpenSpec,
+  impactReconciliationErrors,
+  resolveChangeModifiedFiles,
+  resolveCli,
+  skipSpecsRuntimeErrors,
+} from '../gates/openspec.mjs';
 import { renderArchiveIndex } from './archive-index.mjs';
 import { statusAuditErrors } from './status-audit.mjs';
 import { findCard, linkCard, moveCard } from '../backlog/move.mjs';
@@ -74,6 +80,7 @@ export function closeout(root, {
   archiveFn = defaultArchive,
   indexFn = defaultIndex,
   reviewFn = reviewErrors,
+  changedFiles = undefined,
 } = {}) {
   if (!id) throw new Error('missing change id');
   if (close && !issue) throw new Error('--close needs --issue <card-id>');
@@ -119,6 +126,19 @@ export function closeout(root, {
 
   if (activeChange) {
     assertNoOpenTasks(root, id);
+    const activeDir = path.join(root, 'openspec/changes', id);
+    const tasksText = fs.readFileSync(path.join(activeDir, 'tasks.md'), 'utf8');
+    const proposalFile = path.join(activeDir, 'proposal.md');
+    const proposalText = fs.existsSync(proposalFile) ? fs.readFileSync(proposalFile, 'utf8') : '';
+    const metaFile = path.join(activeDir, '.openspec.yaml');
+    const metaText = fs.existsSync(metaFile) ? fs.readFileSync(metaFile, 'utf8') : '';
+    const diffFiles = changedFiles !== undefined ? changedFiles : resolveChangeModifiedFiles(root, activeDir);
+    if (skipSpecs || /^skip_specs:\s*true/m.test(metaText)) {
+      const skipErrors = skipSpecsRuntimeErrors(proposalText, tasksText, diffFiles ?? []);
+      if (skipErrors.length > 0) throw new Error(`cannot archive ${id}: ${skipErrors.join('; ')}`);
+    }
+    const impactErrors = impactReconciliationErrors(tasksText, diffFiles, { force: true });
+    if (impactErrors.length > 0) throw new Error(`cannot archive ${id}: ${impactErrors.join('; ')}`);
     archiveFn(root, id, { skipSpecs });
     indexFn(root);
     const statusFile = path.join(root, 'openspec/changes/archive/STATUS.md');

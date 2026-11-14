@@ -321,3 +321,120 @@ test('an already archived change still closes the card', () => {
   assert.equal(result.closed, true);
   assert.equal(fs.existsSync(path.join(root, '_backlog/_archive/issues/card-a.md')), true);
 });
+
+test('--close refuses without itemized AC1..ACn reconciliation or with self-review on a guarded gate card', () => {
+  const root = tempRoot();
+  activeChange(root, 'change-g', { klass: 'contract' });
+  write(root, 'openspec/changes/change-g/.openspec.yaml', 'schema: bizsim\n');
+  write(root, 'openspec/changes/change-g/proposal.md', `# Proposal: change-g\n\n## Change Focus\n\n- seam: gate\n\n## Routing\n\n- class: contract\n`);
+  write(root, 'openspec/changes/change-g/specs/run-gates/spec.md', '## ADDED Requirements\n\n### Requirement: x\n');
+  tasks(root, 'change-g');
+  write(root, '_backlog/issues/card-g.md', `---
+status: 待落地
+opened: 2026-11-14
+type: Task
+---
+
+# Issue: card-g
+
+## 问题与期望结果
+
+x
+
+## 方案与取舍
+
+y
+
+## 验收标准
+
+- **AC1**：first check
+- **AC2**：second check
+
+## Change map
+
+- change_count: 1
+- changes: \`change-g\`
+- why_this_many: one
+- not_split_because: one
+- landing_order: 1/1
+`);
+
+  let archived = false;
+  assert.throws(
+    () => closeout(root, {
+      id: 'change-g',
+      issue: 'card-g',
+      close: true,
+      review: 'agent',
+      reviewer: 'subagent:verifier',
+      note: 'AC1: checks/gates/openspec.mjs verified (missing AC2)',
+      gateFn: gateOk,
+      indexFn: noIndex,
+      archiveFn: () => { archived = true; },
+    }),
+    /AC2/,
+  );
+  assert.equal(archived, false, 'missing AC2 reconciliation must abort before archive');
+
+  assert.throws(
+    () => closeout(root, {
+      id: 'change-g',
+      issue: 'card-g',
+      close: true,
+      review: 'agent',
+      reviewer: 'agent',
+      note: 'AC1: checks/gates/openspec.mjs; AC2: tests/checks/openspec-flow.test.mjs',
+      gateFn: gateOk,
+      indexFn: noIndex,
+      archiveFn: () => { archived = true; },
+    }),
+    /subagent:/,
+  );
+  assert.equal(archived, false, 'self-review on a guarded gate card must abort before archive');
+
+  const result = closeout(root, {
+    id: 'change-g',
+    issue: 'card-g',
+    close: true,
+    review: 'agent',
+    reviewer: 'subagent:verifier',
+    note: 'AC1: checks/gates/openspec.mjs; AC2: tests/checks/openspec-flow.test.mjs',
+    gateFn: gateOk,
+    indexFn: noIndex,
+    archiveFn: (r, id) => archiveChange(r, id, '2026-11-14'),
+  });
+  assert.equal(result.closed, true);
+});
+
+test('closeout refuses to archive when skip_specs touches src/ or Delivery Record.影响面 mismatches diff', () => {
+  const root = tempRoot();
+  activeChange(root, 'change-bad', { klass: 'contract' });
+  write(root, 'openspec/changes/change-bad/.openspec.yaml', 'schema: bizsim\nskip_specs: true\n');
+  write(root, 'openspec/changes/change-bad/tasks.md', `# Tasks\n\n- [x] 1.1 x\n\n## Delivery Record\n\n- 影响面: \`checks/gates/openspec.mjs\`, \`packages/bizsim-pack/src/lib/gates/panel.mjs\`\n`);
+  let archived = false;
+  assert.throws(
+    () => closeout(root, {
+      id: 'change-bad',
+      skipSpecs: true,
+      changedFiles: ['checks/gates/openspec.mjs'],
+      gateFn: gateOk,
+      indexFn: noIndex,
+      archiveFn: () => { archived = true; },
+    }),
+    /skip_specs.*packages\/bizsim-pack\/src\//,
+  );
+  assert.equal(archived, false);
+
+  write(root, 'openspec/changes/change-bad/.openspec.yaml', 'schema: bizsim\n');
+  assert.throws(
+    () => closeout(root, {
+      id: 'change-bad',
+      changedFiles: ['checks/gates/openspec.mjs'],
+      gateFn: gateOk,
+      indexFn: noIndex,
+      archiveFn: () => { archived = true; },
+    }),
+    /untouched.*panel\.mjs/,
+  );
+  assert.equal(archived, false);
+});

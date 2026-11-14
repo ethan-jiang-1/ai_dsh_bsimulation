@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GATE_LIST } from '../../checks/gates/index.mjs';
+import { MUTANTS } from '../../checks/mutants/run.mjs';
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const GATE_NAMES = new Set(GATE_LIST.map(([name]) => name));
@@ -86,4 +87,22 @@ test('gate proofs use a registered gate name', () => {
   assert.equal(gateName('gate: pack-install'), 'pack-install');
   assert.equal(gateName('`pack-install`'), null);
   assert.equal(GATE_NAMES.has(gateName('gate: not-a-gate')), false);
+});
+
+test('run-gates proofs and canonical mutants exercise public gate/CLI seams, never tests/lib/core/*', () => {
+  for (const [capability, requirement, proof] of traceRows()) {
+    if (capability !== 'run-gates') continue;
+    assert.doesNotMatch(
+      proof,
+      /`tests\/lib\/core\//,
+      `run-gates :: ${requirement} points at an internal core unit test (${proof}); prove through runGate or CLI`,
+    );
+  }
+  for (const mutant of MUTANTS) {
+    assert.doesNotMatch(
+      mutant.suite,
+      /^tests\/lib\/core\//,
+      `mutant ${mutant.id} (${mutant.name}) points at internal unit suite ${mutant.suite}; target a gate/CLI suite`,
+    );
+  }
 });

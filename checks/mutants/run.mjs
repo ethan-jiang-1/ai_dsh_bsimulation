@@ -30,7 +30,7 @@ export const MUTANTS = [
     const match = lines[index].match(HEADING);`,
     to: `  for (let index = 0; index < lines.length; index += 1) {
     const match = lines[index].match(HEADING);`,
-    suite: 'tests/lib/core/document.spec.mjs',
+    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
   },
   {
     id: 'M2',
@@ -40,7 +40,7 @@ export const MUTANTS = [
     to: `    if (!isTableLine(lines[index])) continue;`,
     alsoFrom: `    while (index < lines.length && !flags[index] && isTableLine(lines[index])) {`,
     alsoTo: `    while (index < lines.length && isTableLine(lines[index])) {`,
-    suite: 'tests/lib/core/document.spec.mjs',
+    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
   },
   {
     id: 'M3',
@@ -48,7 +48,7 @@ export const MUTANTS = [
     file: 'packages/bizsim-pack/src/lib/document.mjs',
     from: `    const key = match[1].toLowerCase();`,
     to: `    const key = match[1];`,
-    suite: 'tests/lib/core/document.spec.mjs',
+    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
   },
   {
     id: 'M4',
@@ -57,7 +57,7 @@ export const MUTANTS = [
     from: `    const section = sectionOfLine(index);
     if (section) break;`,
     to: `    const section = sectionOfLine(index);`,
-    suite: 'tests/lib/core/document.spec.mjs',
+    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
   },
   {
     id: 'M5',
@@ -65,7 +65,7 @@ export const MUTANTS = [
     file: 'packages/bizsim-pack/src/lib/document.mjs',
     from: `  if (section.ambiguous) {`,
     to: `  if (false) {`,
-    suite: 'tests/lib/core/document.spec.mjs',
+    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
   },
   {
     id: 'M6',
@@ -73,7 +73,7 @@ export const MUTANTS = [
     file: 'packages/bizsim-pack/src/lib/document.mjs',
     from: `      if (cells[row].length !== width) {`,
     to: `      if (false) {`,
-    suite: 'tests/lib/core/document.spec.mjs',
+    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
   },
   {
     id: 'M7',
@@ -81,7 +81,7 @@ export const MUTANTS = [
     file: 'packages/bizsim-pack/src/lib/document.mjs',
     from: `    if (section.tables.length > 0) {`,
     to: `    if (false) {`,
-    suite: 'tests/lib/core/document.spec.mjs',
+    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
   },
   {
     id: 'M8',
@@ -98,7 +98,7 @@ export const MUTANTS = [
     from: `  const rel = path.relative(canonicalPath(parent), canonicalPath(child));
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));`,
     to: `  return String(canonicalPath(child)).startsWith(String(canonicalPath(parent)));`,
-    suite: 'tests/lib/core/paths.spec.mjs',
+    suite: 'tests/cli/workspace-resolve.spec.mjs',
   },
   {
     id: 'M10',
