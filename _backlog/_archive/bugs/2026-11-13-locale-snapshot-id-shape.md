@@ -68,3 +68,6 @@ node runtime/tmp/explore/audit-client/repro-locale.mjs
 - oracle：`openspec/specs/cockpit/spec.md:517-521`（active locale en → 写 en）、
   `:164-165`（locale-aware timestamps）；D118/D120。
 - 证据（2026-11-14，direct）: `tests/contracts/cockpit-settings-client.spec.mjs` :: the real DSH locale snapshot shape records en 先红后绿；`pnpm test` 全lane通过。
+- 补记（2026-11-14，诚实修正）：命名测试是修复后补写的（产品修复先于该测试）；
+  当时只有探索脚本 repro-locale 的红证据，测试本身没有先跑红。2026-11-14 变异验证：
+  撤掉 `snapshot.active` 读取后该测试变红。

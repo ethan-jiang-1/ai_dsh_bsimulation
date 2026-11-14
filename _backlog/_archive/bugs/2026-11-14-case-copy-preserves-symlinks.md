@@ -62,4 +62,4 @@ bsim adopt <src>/runs/case-s --workspace <dst>
 - 期望 `fix: direct`（copy 路径的 symlink guard）。
 - oracle：`case-export` 的「refusing to export a symlink」；run bundle 自包含。
 - 证据（2026-11-14，direct）: `tests/cli/adopt.e2e.mjs` :: adopt refuses a symlink in the source case 先红后绿；`pnpm test` 全lane通过。
-- 补充（2026-11-14）: `tests/cli/commands-errors.e2e.mjs` :: `migrate-case refuses a source symlink and leaves no target` 覆盖 migrate 的同一守卫。
+- 补充（2026-11-14）: `tests/cli/commands-errors.e2e.mjs` :: `migrate-case refuses a source symlink and leaves no target` 覆盖 migrate 的同一守卫（修复后补测；2026-11-14 变异验证：撤回后该测试变红）。

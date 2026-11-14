@@ -63,3 +63,5 @@ lane 出现在 reliability/process”的断言；`pev/c` 分支是 dead code。
   `:306-313`（latest validation）；`openspec/specs/run-protocol/spec.md:256-260`
   （PEV-C lane）；`packages/bizsim-pack/scaffold/templates/run/candidates/README.md`。
 - 证据（2026-11-14，direct）: `tests/lib/cockpit/cockpit.e2e.mjs` :: a candidate PEV-C lane appears in the projection and process detail 先红后绿；`pnpm test` 全lane通过。
+- 补记（2026-11-14，诚实修正）：该命名测试是修复后补写的，当时没有先跑红；上面的
+  “先红后绿”不准确。2026-11-14 变异验证：撤回 candidate lane 读取后该测试变红。

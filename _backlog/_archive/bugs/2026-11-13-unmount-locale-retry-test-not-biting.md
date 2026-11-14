@@ -72,3 +72,6 @@ node --test --test-name-pattern="an unmounted settings consumer does not retry" 
   还有各自的 `listeners.length === 0` 检查，三处是独立防线。新测试证明的是
   “卸载后不再 POST”的用户可见不变量；要把它打红需同时撤掉三处 listener 守卫。
   产品修复本身未改。
+- 补记（2026-11-14，诚实修正）：该测试是在产品修复已存在时写的，直接通过，不是红→绿；
+  上面的“先红后绿”不准确。单独撤 cleanup 仍绿（见上条偏差）；撤掉 cleanup 与三处
+  listener 守卫后，该测试才变红。
