@@ -95,6 +95,19 @@ for (const id of carried) {
     console.error(`carried card not found: ${id}`);
     process.exit(2);
   }
+  if (carriedCard.pool === 'bugs') {
+    // One fix change may carry several bugs with the same root cause/domain.
+    if (!['修就绪', '已落修'].includes(carriedCard.header.status)) {
+      console.error(`carried bug ${id} is not 修就绪/已落修 (status ${carriedCard.header.status ?? 'missing'})`);
+      process.exit(2);
+    }
+    const fix = String(carriedCard.fm?.fix ?? '').replaceAll('`', '').trim();
+    if (fix && !['none', changeId].includes(fix)) {
+      console.error(`carried bug ${id} already names ${fix}, not ${changeId}`);
+      process.exit(2);
+    }
+    continue;
+  }
   if (!['待落地', '需要人'].includes(carriedCard.header.status)) {
     console.error(`carried card ${id} is not 待落地 (status ${carriedCard.header.status ?? 'missing'})`);
     process.exit(2);

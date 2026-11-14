@@ -66,8 +66,10 @@ cross rows; give each row its own evidence.
    not the entry — label it `accepted-contract consistency`.
 2. **Verify the world.** Assert the file, the log, the durable state; a keyword
    on the agent's own report lets a cheating agent pass.
-3. **Prove it red.** Introduce the target regression, watch the check fail,
-   restore. Record the red you saw, not the test you wrote.
+3. **Prove it red.** For a bug fix, apply the card's reverse patch and watch
+   its named test fail (`pnpm backlog:prove-red <card>`); restore and watch it
+   pass. A past red run is not reproducible, and a green test that was never red
+   is decoration, not evidence.
 4. **Visible skip.** A skipped case is a hole, not a pass. The runner fails a
    required lane when a case is skipped; an empty lane names its owner.
 

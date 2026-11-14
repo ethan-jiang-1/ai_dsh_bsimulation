@@ -8,7 +8,7 @@ import { deltaCounts } from '../openspec/delta.mjs';
 import { exists, resolveChange } from './lib.mjs';
 import { field, section, tokens } from '../backlog/card.mjs';
 import {
-  isGenericPlaceholder, landingLines, namedChangesOf, parseChangeMap, poolOf, readCard, reviewErrors, REVIEWED, STATES,
+  isGenericPlaceholder, landingLines, namedChangesOf, parseChangeMap, poolOf, readCard, redGreenErrors, reviewErrors, REVIEWED, STATES,
 } from '../backlog/card.mjs';
 import { parseFrontmatter } from '../backlog/frontmatter.mjs';
 import { checkResearchShape } from './research.mjs';
@@ -362,6 +362,16 @@ export function checkChangeShape(root, changeDir) {
       errors.push(`carried_issues does not resolve: ${id}`);
       continue;
     }
+    if (card.pool === 'bugs') {
+      if (!['修就绪', '已落修'].includes(card.header.status)) {
+        errors.push(`carried bug ${id} is not 修就绪/已落修 (status ${card.header.status ?? 'missing'})`);
+      }
+      const fix = String(card.fm?.fix ?? '').replaceAll('`', '').trim();
+      if (fix && !['none', changeId].includes(fix)) {
+        errors.push(`carried bug ${id} already names ${fix}, not ${changeId}`);
+      }
+      continue;
+    }
     if (!['待落地', '需要人'].includes(card.header.status)) {
       errors.push(`carried issue ${id} is not 待落地 (status ${card.header.status ?? 'missing'})`);
     }
@@ -712,27 +722,11 @@ export function checkCardShape(root, file) {
     if (['P0', 'P1'].includes(fm.severity) && ['修就绪', '已落修'].includes(status)) {
       if (!hasContent(text, '本该红的检查')) errors.push(`${status} needs ## 本该红的检查 (which check should have been red)`);
     }
-    if (['P0', 'P1'].includes(fm.severity) && status === '已落修') {
-      const proof = section(text, '修好判据') ?? '';
-      const line = proof.match(/^[-*]\s*永久回归:\s*(.+)$/m)?.[1]?.trim();
-      if (!line) {
-        errors.push('已落修 P0/P1 needs `- 永久回归: <file> :: <title>` or `- 永久回归: direct: <reason>`');
-      } else if (/^direct\s*:/i.test(line)) {
-        if (!/^direct\s*:\s*\S/i.test(line)) errors.push('永久回归 direct: needs a reason');
-      } else {
-        const [file, title] = line.split('::').map((value) => value?.trim() ?? '');
-        if (!file || !title) {
-          errors.push(`永久回归 must be <file> :: <title> (got "${line}")`);
-        } else {
-          const target = path.join(root, file);
-          if (!fs.existsSync(target)) errors.push(`永久回归 file does not exist: ${file}`);
-          else if (!fs.readFileSync(target, 'utf8').includes(title)) errors.push(`永久回归 title not found in ${file}: ${title}`);
-        }
-      }
-    }
   }
-  if (status === '已落修' && (!fix || fix === 'none')) {
-    errors.push('已落修 needs fix: <change-id> or direct');
+  if (!archived && ['已落修', '已修'].includes(status)) {
+    if (!fix || fix === 'none') errors.push('已落修 needs a fix change; fix: direct is retired');
+    else if (/^direct$/i.test(fix)) errors.push('fix: direct is retired; name a fix change');
+    for (const error of redGreenErrors(root, text)) errors.push(error);
   }
   if (status === '已修') {
     if (!/^direct$/i.test(fix)) {

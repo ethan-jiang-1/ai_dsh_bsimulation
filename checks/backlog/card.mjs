@@ -269,3 +269,88 @@ export function reviewErrors(root, card, fields = card.fm ?? {}) {
   }
   return errors;
 }
+
+/**
+ * The permanent-regression line under `## 修好判据`, parsed. The bug gate and
+ * the move guard share this one reader so a title cannot be "present" in one
+ * place and missing in the other.
+ * @returns {{direct: true, reason: string, file: null, title: null, raw: string}|{direct: false, file: string, title: string, raw: string}|null}
+ */
+export function permanentRegression(text) {
+  const proof = section(text, '修好判据') ?? '';
+  const line = proof.match(/^[-*]\s*永久回归:\s*(.+)$/m)?.[1]?.trim();
+  if (!line) return null;
+  if (/^direct\s*:/i.test(line)) {
+    return { direct: true, reason: line.replace(/^direct\s*:\s*/i, ''), file: null, title: null, raw: line };
+  }
+  const [file, title] = line.split('::').map((value) => value?.trim().replaceAll('`', '') ?? '');
+  return { direct: false, file, title, raw: line };
+}
+
+/** The red→green evidence block: the three fields and the first reverse diff. */
+export function redGreenEvidence(text) {
+  const body = section(text, '红绿证据');
+  if (body === null) return null;
+  const patch = body.match(/```diff\r?\n([\s\S]*?)```/)?.[1]?.trim() ?? '';
+  return {
+    firstRed: field(body, '先红'),
+    green: field(body, '后绿'),
+    mutation: field(body, '变异'),
+    patch,
+  };
+}
+
+const SYSTEM_PATH = /^(packages|checks|tests|docs|openspec)\//;
+const SYSTEM_FILES = new Set(['AGENTS.md', 'CHARTER.md', 'README.md']);
+
+/** `## 修复关联` must name an existing system path, not only cards or prose. */
+export function repairEvidenceErrors(root, text) {
+  const body = section(text, '修复关联');
+  if (body === null || !body.trim()) return ['修复关联 needs the landed system path'];
+  const tokens = [...String(body).matchAll(/`([^`]+)`/g)]
+    .map((match) => match[1].trim().replace(/:\d+(?:-\d+)?$/, ''))
+    .filter(Boolean);
+  const named = tokens.some((token) => {
+    const rel = token.replace(/^\.\//, '');
+    if (!SYSTEM_PATH.test(rel) && !SYSTEM_FILES.has(rel)) return false;
+    return fs.existsSync(path.join(root, rel));
+  });
+  return named ? [] : ['修复关联 must name an existing system path (code, test, docs, or gate) in backticks'];
+}
+
+/**
+ * The bug-fix contract: a reproducible red→green, not a status claim. The
+ * reverse patch is what `pnpm backlog:prove-red` applies; the permanent
+ * regression names the test that must fail under it.
+ */
+export function redGreenErrors(root, text) {
+  const errors = [];
+  const evidence = redGreenEvidence(text);
+  if (evidence === null) return ['已落修 needs ## 红绿证据 (先红 / 后绿 / 变异 / diff)'];
+  for (const [label, value] of [['先红', evidence.firstRed], ['后绿', evidence.green], ['变异', evidence.mutation]]) {
+    if (!value) errors.push(`## 红绿证据 needs ${label}`);
+    else if (isGenericPlaceholder(value) || /^(not collected|not run|planned|未采集|未跑)/i.test(value)) {
+      errors.push(`## 红绿证据 ${label} is a placeholder`);
+    }
+  }
+  if (evidence.mutation && !/backlog:prove-red/i.test(evidence.mutation)) {
+    errors.push('## 红绿证据 变异 must name `pnpm backlog:prove-red <card>`');
+  }
+  if (!evidence.patch) errors.push('## 红绿证据 needs a fenced ```diff reverse patch');
+  else if (!/^---\s/m.test(evidence.patch) || !/^\+\+\+\s/m.test(evidence.patch)) {
+    errors.push('## 红绿证据 diff needs ---/+++ headers (git diff -R)');
+  }
+
+  const regression = permanentRegression(text);
+  if (!regression) errors.push('修好判据 needs `- 永久回归: <file> :: <title>`');
+  else if (regression.direct) errors.push('永久回归 must name a test, not `direct:`');
+  else {
+    const target = path.join(root, regression.file);
+    if (!fs.existsSync(target)) errors.push(`永久回归 file does not exist: ${regression.file}`);
+    else if (!fs.readFileSync(target, 'utf8').includes(regression.title)) {
+      errors.push(`永久回归 title not found in ${regression.file}: ${regression.title}`);
+    }
+  }
+  errors.push(...repairEvidenceErrors(root, text));
+  return errors;
+}

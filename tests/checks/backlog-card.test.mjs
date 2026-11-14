@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseChangeMap, readCard, reviewErrors } from '../../checks/backlog/card.mjs';
+import { parseChangeMap, permanentRegression, readCard, redGreenErrors, reviewErrors } from '../../checks/backlog/card.mjs';
 import { parseFrontmatter, setFrontmatter } from '../../checks/backlog/frontmatter.mjs';
 import { tempRoot, write } from '../helpers/paths.mjs';
 
@@ -127,4 +127,41 @@ test('a pending Change map reads its "none" fields as absent', () => {
   assert.equal(map.count, 'pending');
   assert.deepEqual(map.changes, [], 'the literal none is not a change id');
   assert.equal(map.carriedBy, null, 'carried_by: none must not read as carrying a change');
+});
+
+test('red-green evidence requires a named test, a patch, and a system path', () => {
+  const root = tempRoot();
+  write(root, 'tests/fixture.spec.mjs', "import test from 'node:test';\ntest('a guard bites', () => {});\n");
+  const base = [
+    '## 修好判据',
+    '',
+    '- 永久回归: tests/fixture.spec.mjs :: a guard bites',
+    '',
+    '## 修复关联',
+    '',
+    '`tests/fixture.spec.mjs`',
+    '',
+  ].join('\n');
+  assert.match(redGreenErrors(root, base).join('; '), /红绿证据/);
+
+  const full = `${base}
+## 红绿证据
+
+- 先红: \`node --test\` -> not ok
+- 后绿: \`node --test\` -> pass
+- 变异: \`pnpm backlog:prove-red bug\`
+
+\`\`\`diff
+--- a/guard.mjs
++++ b/guard.mjs
+@@ -1 +1 @@
+-export const guard = true;
++export const guard = false;
+\`\`\`
+`;
+  assert.deepEqual(redGreenErrors(root, full), []);
+  assert.equal(permanentRegression(full).title, 'a guard bites');
+
+  const direct = full.replace('- 永久回归: tests/fixture.spec.mjs :: a guard bites', '- 永久回归: direct: test-only');
+  assert.match(redGreenErrors(root, direct).join('; '), /must name a test/);
 });

@@ -18,7 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repoRoot, resolveChange } from '../gates/lib.mjs';
 import {
-  STATES, TERMINAL, REVIEWED, landingLines, namedChangesOf, parseChangeMap, readCard, reviewErrors, section,
+  STATES, TERMINAL, REVIEWED, landingLines, namedChangesOf, parseChangeMap, readCard, redGreenErrors, reviewErrors, section,
 } from './card.mjs';
 import { setFrontmatter } from './frontmatter.mjs';
 import { auditBacklog } from '../audit/backlog.mjs';
@@ -205,23 +205,23 @@ function guardBugReady(text, card) {
   if (!hasText(text, '修好判据')) throw new Error(`${card.id}: 修就绪 needs ## 修好判据`);
 }
 
-function guardBugLanded(text, card, provided) {
-  const direct = provided.some((change) => change.direct)
-    || String(card.fm?.fix ?? '').replaceAll('`', '').trim() === 'direct';
-  const fix = provided.find((change) => !change.direct)?.id
-    ?? String(card.fm?.fix ?? '').replaceAll('`', '').trim();
-  if (!fix && !direct) {
-    throw new Error(`${card.id}: 已落修 needs fix: <change-id> or fix: direct`);
+function guardBugLanded(text, card, provided, root) {
+  const named = String(card.fm?.fix ?? '').replaceAll('`', '').trim();
+  const fix = provided.find((change) => !change.direct)?.id || named;
+  if (provided.some((change) => change.direct) || /^direct$/i.test(fix)) {
+    throw new Error(`${card.id}: fix: direct is retired; land a fix change (one change may carry related bugs)`);
   }
-  if (fix === 'none' && !direct) {
-    throw new Error(`${card.id}: 已落修 needs fix: <change-id> or fix: direct`);
+  if (!fix || fix === 'none') {
+    throw new Error(`${card.id}: 已落修 needs a fix change; run openspec:new first`);
   }
+  if (!resolveChange(root, fix)) throw new Error(`${card.id}: fix change not found: ${fix}`);
+  const errors = redGreenErrors(root, text);
+  if (errors.length > 0) throw new Error(`${card.id}: ${errors.join('; ')}`);
 }
 
-function guardBugFixed(text, card, provided) {
-  const direct = provided.some((change) => change.direct)
-    || String(card.fm?.fix ?? '').replaceAll('`', '').trim() === 'direct';
-  if (!direct) guardBugLanded(text, card, provided);
+function guardBugFixed(text, card, provided, root) {
+  // A direct fix is a fix pointer choice, not an evidence exemption.
+  guardBugLanded(text, card, provided, root);
 }
 
 function transitions(pool) {
@@ -334,8 +334,8 @@ export function moveCard(root, {
 
   if (status === '待落地') guardReadyIssue(text, current);
   if (status === '修就绪') guardBugReady(text, current);
-  if (status === '已落修') guardBugLanded(text, current, provided);
-  if (status === '已修') guardBugFixed(text, current, provided);
+  if (status === '已落修') guardBugLanded(text, current, provided, root);
+  if (status === '已修') guardBugFixed(text, current, provided, root);
   if (status === '不修') {
     if (!note && !String(current.fm?.review_note ?? '').trim()) {
       throw new Error(`${card.id}: 不修 needs --note with the reason`);
@@ -357,6 +357,12 @@ export function moveCard(root, {
     const fields = reviewFields(current, { review, reviewed, reviewer, note }, date);
     const errors = reviewErrors(root, { ...current, fm: fields }, fields);
     if (errors.length > 0) throw new Error(`${card.id}: ${errors.join('; ')}`);
+    if (pool === 'bugs' && status === '已修') {
+      const note = String(fields.review_note ?? '').trim();
+      if (!/backlog:prove-red/i.test(note) || !/\bRED\b/.test(note) || !/\bGREEN\b/.test(note)) {
+        throw new Error(`${card.id}: 已修 needs review_note with the backlog:prove-red RED/GREEN result`);
+      }
+    }
     for (const key of REVIEW_KEYS) {
       if (fields[key]) updates[key] = fields[key];
       else removals.push(key);

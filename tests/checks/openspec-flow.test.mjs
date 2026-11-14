@@ -923,12 +923,13 @@ test('a new P0/P1 bug card must answer which check should have been red', () => 
 
 test('a fixed P1 card names a permanent regression that exists', () => {
   const root = tempRoot();
+  fs.mkdirSync(path.join(root, 'openspec/changes/fix-x'), { recursive: true });
   write(root, 'tests/demo.spec.mjs', "import test from 'node:test';\ntest('a demo regression', () => {});\n");
-  const card = (line) => `---
+  const card = (line, fix = 'fix-x') => `---
 status: 已落修
 opened: 2026-11-13
 severity: P1
-fix: direct
+fix: ${fix}
 ---
 
 # BUG: x
@@ -953,9 +954,23 @@ R.
 
 - 永久回归: ${line}
 
+## 红绿证据
+
+- 先红: \`node --test\` -> not ok
+- 后绿: \`node --test\` -> pass
+- 变异: \`pnpm backlog:prove-red ok\`
+
+\`\`\`diff
+--- a/tests/demo.spec.mjs
++++ b/tests/demo.spec.mjs
+@@ -1 +1 @@
+-test('a demo regression', () => {});
++test('a demo regression', () => { throw new Error('mutated'); });
+\`\`\`
+
 ## 修复关联
 
-E.
+\`tests/demo.spec.mjs\`
 `;
   const ok = write(root, '_backlog/bugs/ok.md', card('tests/demo.spec.mjs :: a demo regression'));
   assert.deepEqual(checkCardShape(root, ok), []);
@@ -963,10 +978,10 @@ E.
   assert.match(checkCardShape(root, missing).join('; '), /does not exist: tests\/gone\.spec\.mjs/);
   const wrong = write(root, '_backlog/bugs/wrong.md', card('tests/demo.spec.mjs :: no such test'));
   assert.match(checkCardShape(root, wrong).join('; '), /title not found in tests\/demo\.spec\.mjs/);
-  const direct = write(root, '_backlog/bugs/direct.md', card('direct: the old suite is the regression'));
-  assert.deepEqual(checkCardShape(root, direct), []);
-  const emptyReason = write(root, '_backlog/bugs/direct-empty.md', card('direct:'));
-  assert.match(checkCardShape(root, emptyReason).join('; '), /direct: needs a reason/);
+  const direct = write(root, '_backlog/bugs/direct.md', card('tests/demo.spec.mjs :: a demo regression', 'direct'));
+  assert.match(checkCardShape(root, direct).join('; '), /fix: direct is retired/);
+  const directRegression = write(root, '_backlog/bugs/direct-regression.md', card('direct: the old suite is the regression'));
+  assert.match(checkCardShape(root, directRegression).join('; '), /must name a test/);
 });
 
 test('cards opened before the guard date are not re-graded', () => {

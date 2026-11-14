@@ -60,6 +60,8 @@ test('backlog:new scaffolds a bug with severity and fix:none', () => {
     assert.match(text, /^severity: P2$/m);
     assert.match(text, /^fix: none$/m);
     assert.match(text, /## 修好判据/);
+    assert.match(text, /## 红绿证据/);
+    assert.match(text, /```diff/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

@@ -51,6 +51,8 @@ function bug(root, id, { status = '调查中', fix = 'none', review = null } = {
   const reviewFields = review
     ? `review: ${review}\nreviewed: 2026-10-22\nreviewer: agent\nreview_note: reviewed\n`
     : '';
+  const title = `a ${id} regression`;
+  write(root, 'tests/fixture.spec.mjs', `import test from 'node:test';\ntest('${title}', () => {});\n`);
   return write(root, `_backlog/bugs/${id}.md`, `---
 status: ${status}
 opened: 2026-10-22
@@ -74,11 +76,25 @@ p
 
 ## 修好判据
 
-f
+- 永久回归: tests/fixture.spec.mjs :: ${title}
+
+## 红绿证据
+
+- 先红: \`node --test\` -> not ok
+- 后绿: \`node --test\` -> pass
+- 变异: \`pnpm backlog:prove-red ${id}\`
+
+\`\`\`diff
+--- a/guard.mjs
++++ b/guard.mjs
+@@ -1 +1 @@
+-export const guard = true;
++export const guard = false;
+\`\`\`
 
 ## 修复关联
 
-evidence
+\`tests/fixture.spec.mjs\`
 `);
 }
 
@@ -192,7 +208,7 @@ f
     status: '已修',
     review: 'agent',
     reviewer: 'agent',
-    note: 'criteria observed; evidence in 修复关联',
+    note: 'criteria observed; backlog:prove-red RED then GREEN; evidence in 修复关联',
   });
   assert.equal(result.file, path.join(root, '_backlog/_archive/bugs/bug-a.md'));
   const text = fs.readFileSync(result.file, 'utf8');
@@ -200,6 +216,23 @@ f
   assert.match(text, /^fix: fix-a$/m);
   assert.match(text, /^review: agent$/m);
   assert.equal(fs.existsSync(empty), true);
+});
+
+test('a bug cannot land without a change, a red→green section, or a diff', () => {
+  const root = tempRoot();
+  bug(root, 'bug-a');
+  moveCard(root, { id: 'bug-a', status: '修就绪' });
+  activeChange(root, 'fix-a');
+  const file = path.join(root, '_backlog/bugs/bug-a.md');
+  const text = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, text.replace(/## 红绿证据[\s\S]*?## 修复关联/, '## 修复关联'), 'utf8');
+  assert.throws(() => moveCard(root, { id: 'bug-a', status: '已落修', change: 'fix-a' }), /红绿证据/);
+
+  fs.writeFileSync(file, text.replace(/```diff[\s\S]*?```/, ''), 'utf8');
+  assert.throws(() => moveCard(root, { id: 'bug-a', status: '已落修', change: 'fix-a' }), /diff/);
+
+  fs.writeFileSync(file, text, 'utf8');
+  assert.throws(() => moveCard(root, { id: 'bug-a', status: '已落修', change: 'direct' }), /direct is retired/);
 });
 
 test('不修 needs a reason and a user/skipped review', () => {

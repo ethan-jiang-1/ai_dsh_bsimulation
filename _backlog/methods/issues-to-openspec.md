@@ -8,8 +8,9 @@ stops at the change handoff: the card state machine is
 **Change cardinality:** one issue maps to the **fewest** OpenSpec changes that
 preserve the contract. Default **1**; **0** for a pure direct edit/decision;
 **N** only at independent capability/contract or independent-landing
-boundaries. Bugs use **1** fix change or `fix: direct`. OpenSpec owns the
-boundaries; this method does not invent a finer partition.
+boundaries. Every bug uses a fix change; one change may carry several bugs whose
+root cause or problem domain is the same. `fix: direct` is retired. OpenSpec owns
+the boundaries; this method does not invent a finer partition.
 
 ## When to use it
 
@@ -45,8 +46,9 @@ decided `## Change map`. A 0-change map's `why_this_many` starts with `direct:`
 or `none:`. `待落地` is not authorization.
 
 Bug `修就绪` needs root cause and `## 修好判据`; its `fix` is set when the change
-is created. The bug opens one fix change (or `direct`) and lands as `已落修`
-before review.
+is created. Every bug opens or joins a fix change and lands as `已落修` with the
+red→green evidence before review. Related bugs (same root cause/domain) share
+one change: pass the first as `--issue` and the rest as `--carried`.
 
 ## Step 2 — decide the capability
 
@@ -79,7 +81,7 @@ Do this **after** the capability is identified and **before** writing any
 
 | Outcome | Changes | Action |
 |---|---|---|
-| No OpenSpec-managed change: direct edit, test, wording, formatting, a decision | **0** | No change directory. Record the direct edit or decision in `## 落地关联` as `- change: none (<reason>)` when the card closes. A routed tooling/docs change is **1**, not 0: use `.openspec.yaml` `schema: bizsim` + `skip_specs: true` and archive with `--skip-specs`. A behavior change still needs a delta spec. |
+| No OpenSpec-managed change: direct edit, test, wording, formatting, a decision (issues only) | **0** | No change directory. Record the direct edit or decision in `## 落地关联` as `- change: none (<reason>)` when the card closes. A bug never takes this row: it needs a fix change, using `skip_specs: true` for test/tooling-only work. A routed tooling/docs change is **1**, not 0. |
 | One observable behavior owned by one capability | **1** | Default. One proposal, one delta spec, one landing. |
 | Several independently landable observable behaviors, or a prerequisite + dependent change | **N** | Exceptional. Each change needs its own proposal, delta spec, approval, and landing order. |
 

@@ -125,3 +125,59 @@ y
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('one fix change can carry related bugs', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-new-change-bugs-'));
+  try {
+    fs.cpSync(path.join(root, 'checks'), path.join(tmp, 'checks'), { recursive: true });
+    fs.cpSync(path.join(root, 'openspec/schemas'), path.join(tmp, 'openspec/schemas'), { recursive: true });
+    fs.copyFileSync(path.join(root, 'openspec/config.yaml'), path.join(tmp, 'openspec/config.yaml'));
+    fs.symlinkSync(path.join(root, 'node_modules'), path.join(tmp, 'node_modules'), 'dir');
+    fs.mkdirSync(path.join(tmp, '_backlog/bugs'), { recursive: true });
+    const bug = (id) => `---
+status: 修就绪
+opened: 2026-10-25
+severity: P2
+fix: none
+---
+
+# Bug: ${id}
+
+## 症状
+
+s
+
+## 根因
+
+r
+
+## 复现
+
+p
+
+## 修好判据
+
+- 永久回归: tests/bug.spec.mjs :: a bug regression
+
+## 修复关联
+
+\`tests/bug.spec.mjs\`
+`;
+    fs.writeFileSync(path.join(tmp, '_backlog/bugs/bug-a.md'), bug('a'), 'utf8');
+    fs.writeFileSync(path.join(tmp, '_backlog/bugs/bug-b.md'), bug('b'), 'utf8');
+
+    execFileSync(process.execPath, [
+      'checks/openspec/new-change.mjs', 'probe', '--issue', 'bug-a', '--carried', 'bug-b', '--no-spec',
+    ], { cwd: tmp, encoding: 'utf8' });
+
+    for (const id of ['bug-a', 'bug-b']) {
+      const text = fs.readFileSync(path.join(tmp, `_backlog/bugs/${id}.md`), 'utf8');
+      assert.match(text, /^fix: probe$/m, `${id} was not linked to the fix change`);
+    }
+    const proposal = fs.readFileSync(path.join(tmp, 'openspec/changes/probe/proposal.md'), 'utf8');
+    assert.match(proposal, /- source_issue: `bug-a`/);
+    assert.match(proposal, /- carried_issues: `bug-b`/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
