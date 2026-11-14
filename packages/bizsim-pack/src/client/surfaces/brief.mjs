@@ -78,7 +78,7 @@ import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../styl
       } else if (view.loading && !p) {
         body = React.createElement(Skeleton, null);
       } else if (projectionState(view).kind === 'run-set') {
-        body = React.createElement(RunSetState, { t: t, workspace: projectionState(view).workspace });
+        body = React.createElement(RunSetState, { t: t, workspace: projectionState(view).workspace, runSet: cwd });
       } else if (projectionState(view).kind === 'no-case') {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.noCase')),
@@ -209,7 +209,7 @@ import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../styl
       } else if (view.loading && !p) {
         body = React.createElement(Skeleton, null);
       } else if (projectionState(view).kind === 'run-set') {
-        body = React.createElement(RunSetState, { t: t, workspace: projectionState(view).workspace });
+        body = React.createElement(RunSetState, { t: t, workspace: projectionState(view).workspace, runSet: cwd });
       } else if (projectionState(view).kind === 'no-case') {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.noCase')),

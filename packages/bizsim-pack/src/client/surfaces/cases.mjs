@@ -280,7 +280,8 @@ export function CaseCard(props) {
           setOpening({ id: null, error: tr(t, 'cases.noService') });
           return;
         }
-        setOpening({ id: workspaceId, error: null });
+        var token = runPath || workspaceId;
+        setOpening({ id: token, error: null });
         props.openCase(workspaceId, runPath, { view: Boolean(view) }).then(function () {
           setOpening({ id: null, error: null });
         }).catch(function (error) {
@@ -346,19 +347,30 @@ export function CaseCard(props) {
       var openError = opening.error
         ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'cases.openFailed') + ': ' + opening.error)
         : null;
-      var groups = groupCases(joined.cases, currentCwd);
+      // The current run is the session's bound run; a session opened on the
+      // project directory has no run path there, so the rows' sessionId is the
+      // authoritative binding.
+      var boundRun = currentCwd;
+      for (var boundIndex = 0; boundIndex < joined.cases.length; boundIndex += 1) {
+        if (props.sessionId && joined.cases[boundIndex].row.sessionId === props.sessionId) {
+          boundRun = joined.cases[boundIndex].row.path;
+          break;
+        }
+      }
+      var groups = groupCases(joined.cases, boundRun);
       var renderGroup = function (key, label, items) {
         if (!items.length) return null;
         return React.createElement(Section, { key: key, title: label },
           React.createElement('div', { className: 'bsim-list' }, items.map(function (item) {
             return React.createElement(CaseCard, {
-              key: item.workspace.workspaceId,
+              key: item.row.path,
               t: t,
               locale: props.locale,
               workspace: item.workspace,
               row: item.row,
-              current: normalizePath(item.row.path) === normalizePath(currentCwd),
-              busy: opening.id === item.workspace.workspaceId,
+              current: (props.sessionId && item.row.sessionId === props.sessionId)
+                || normalizePath(item.row.path) === normalizePath(boundRun),
+              busy: opening.id === item.row.path,
               open: function () { openSelected(item.workspace.workspaceId, item.row.path, item.row.session === 'linked'); },
             });
           })));

@@ -5,6 +5,8 @@ import path from 'node:path';
 import { at } from '../helpers/paths.mjs';
 import { hookedReact, loadClientBundle, textOf } from '../helpers/client-bundle.mjs';
 import { hooksRuntime, settle, settleAll } from '../helpers/client-hooks.mjs';
+import { entry, resetStore, subscribe } from '../../packages/bizsim-pack/src/client/store.mjs';
+import { RunSetState } from '../../packages/bizsim-pack/src/client/helpers.mjs';
 
 const PACKAGE = at('packages/bizsim-pack/package.json');
 const BUNDLE = at('packages/bizsim-pack/src/client/client.js');
@@ -836,5 +838,232 @@ test('the loaded Brief, Decision, and Process link FINAL through the session', a
   } finally {
     globalThis.fetch = previousFetch;
     runtime.dispose();
+  }
+});
+
+function clientHarness({ items = [], byId = {}, create = null } = {}) {
+  resetStore();
+  const runtime = hooksRuntime();
+  const { exported } = loadClientBundle({ react: runtime.React });
+  const registrations = [];
+  const calls = { created: [], opened: [] };
+  const ctx = {
+    effect: (fn) => fn(),
+    locale: {
+      bind: () => (key) => key,
+      register: () => () => {},
+      getLocale: () => ({ active: 'en', locales: [], revision: 1 }),
+      subscribe: () => () => {},
+    },
+    sessions: {
+      create: create ?? ((options) => { calls.created.push(options); return Promise.resolve('session-new'); }),
+      list: { getSnapshot: () => ({ byId }) },
+    },
+    workspaces: {
+      list: {
+        getSnapshot: () => ({ items, phase: 'ready', state: 'idle', error: null }),
+        subscribe: () => () => {},
+      },
+    },
+    get: (name) => name === 'uiWorkspace' ? { openSession: (id) => calls.opened.push(id) } : undefined,
+    sidebarRightTabs: { register: () => () => {} },
+    sidebarRight: { openTab: () => {} },
+    slots: {
+      inject: (_name, callback) => callback(),
+      register: (options, component) => { registrations.push({ ...options, component }); return () => {}; },
+    },
+  };
+  exported.apply(ctx);
+  return { runtime, exported, registrations, calls };
+}
+
+function mountTab(harness, key, props) {
+  const registration = harness.registrations.find((entry) => entry.key === key);
+  assert.ok(registration, `tab ${key} is not registered`);
+  const element = registration.component(props);
+  return settle(harness.runtime, element.type, element.props);
+}
+
+function cardNodes(node, out = []) {
+  if (!node || typeof node !== 'object') return out;
+  if (Array.isArray(node)) { node.forEach((child) => cardNodes(child, out)); return out; }
+  if (node.props && node.props.row && node.props.workspace) out.push(node);
+  for (const kid of node.kids ?? []) cardNodes(kid, out);
+  const children = node.props && node.props.children;
+  if (children !== undefined && children !== node.kids) {
+    if (Array.isArray(children)) children.forEach((child) => cardNodes(child, out));
+    else cardNodes(children, out);
+  }
+  return out;
+}
+
+const CASE_ROWS = [
+  { path: '/ws/runs/case-a', isRun: true, slug: 'case-a', question: 'Q1', phase: 'reviewed', ready: 'ready', session: 'unlinked', sessionId: null, pending: null, updatedAt: '2026-11-13T00:00:00.000Z', error: null },
+  { path: '/ws/runs/case-b', isRun: true, slug: 'case-b', question: 'Q2', phase: 'reviewed', ready: 'ready', session: 'linked', sessionId: 'session-x', pending: null, updatedAt: '2026-11-13T00:00:00.000Z', error: null },
+];
+
+function casesFetch() {
+  return async (url) => {
+    if (String(url) === '/bizsim/cases') {
+      return { ok: true, status: 200, json: async () => ({ cases: [{ path: '/ws', isWorkspace: true, runs: CASE_ROWS }] }) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+}
+
+test('two runs in one workspace render distinct keys and one busy card', async () => {
+  let releaseCreate = null;
+  const harness = clientHarness({
+    items: [{ workspaceId: 'w1', path: '/ws', title: 'ws' }],
+    byId: { 'session-x': { cwd: '/ws' } },
+    create: () => new Promise((resolve) => { releaseCreate = resolve; }),
+  });
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = casesFetch();
+  try {
+    const props = {
+      sessionId: 'session-x',
+      useSessions: (selector) => selector({ byId: { 'session-x': { cwd: '/ws' } } }),
+      t: (key) => key,
+      locale: () => 'en',
+    };
+    const tree = await mountTab(harness, 'dsh-bizsim-cases', props);
+    const cards = cardNodes(tree);
+    assert.equal(cards.length, 2);
+    const bySlug = Object.fromEntries(cards.map((card) => [card.props.row.slug, card]));
+    assert.deepEqual(
+      Object.fromEntries(cards.map((card) => [card.props.row.slug, card.props.key])),
+      { 'case-a': '/ws/runs/case-a', 'case-b': '/ws/runs/case-b' },
+    );
+    bySlug['case-a'].props.open();
+    await new Promise((resolve) => setImmediate(resolve));
+    const after = Object.fromEntries(cardNodes(await mountTab(harness, 'dsh-bizsim-cases', props))
+      .map((card) => [card.props.row.slug, card.props.busy]));
+    assert.deepEqual(after, { 'case-a': true, 'case-b': false });
+    releaseCreate('session-new');
+    await new Promise((resolve) => setImmediate(resolve));
+  } finally {
+    globalThis.fetch = previousFetch;
+    harness.runtime.dispose();
+  }
+});
+
+test('the current run is marked from the session binding', async () => {
+  const harness = clientHarness({
+    items: [{ workspaceId: 'w1', path: '/ws', title: 'ws' }],
+    byId: { 'session-x': { cwd: '/ws' } },
+  });
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = casesFetch();
+  try {
+    const tree = await mountTab(harness, 'dsh-bizsim-cases', {
+      sessionId: 'session-x',
+      useSessions: (selector) => selector({ byId: { 'session-x': { cwd: '/ws' } } }),
+      t: (key) => key,
+      locale: () => 'en',
+    });
+    const cards = cardNodes(tree);
+    assert.deepEqual(
+      Object.fromEntries(cards.map((card) => [card.props.row.slug, card.props.current])),
+      { 'case-a': false, 'case-b': true },
+    );
+  } finally {
+    globalThis.fetch = previousFetch;
+    harness.runtime.dispose();
+  }
+});
+
+test('a not-ready run still shows the fetched phase rail and checks', async () => {
+  const harness = clientHarness({ byId: { 'session-x': { cwd: '/ws' } } });
+  const previousFetch = globalThis.fetch;
+  const projection = {
+    run: { id: 'case-a', path: '/ws/runs/case-a', type: 'decision_review', iteration: 1, schema: 11, as_of: '2026-11-13T00:00:00.000Z' },
+    brief: null,
+    readiness: { state: 'not_ready', missing: [{ field: 'brief' }] },
+    process: { level: 'decision', steps: [], refusals: [], gates: [], conditions: [] },
+    ask: { question: 'Q?', options: [], recommended: null, hitl: null, recorded: null },
+    provenance: { sources: [] }, audit: { dids: 0, decisions: 0 },
+    reliability: { evidence: { state: 'unknown' }, panel: { state: 'missing' }, validation: { state: 'missing' } },
+    missing: [{ field: 'brief' }], errors: [], legacy: false,
+    final: { path: 'deliverables/FINAL.md', exists: false }, session: 'linked',
+  };
+  const detail = {
+    scope: { kind: 'simulated', counts: { operator: 1 } },
+    phases: [{ id: 'intake', stage: 'current', summary: { key: 'phase.intake', params: {} }, exception: null, gates: [{ gate: 'check:intake', last: 'PASS', attempts: 1, fails: 0 }], artifacts: [] }],
+    gates: [{ gate: 'check:intake', attempts: 1, fails: 0 }],
+    verdicts: [], pev: null, hitl: [], checks: { total: 0, shown: 0, rows: [] }, truncated: false, errors: [],
+  };
+  globalThis.fetch = async (url) => {
+    const body = String(url).includes('detail=process') ? detail : projection;
+    return { ok: true, status: 200, json: async () => body };
+  };
+  try {
+    const tree = await mountTab(harness, 'dsh-bizsim-process', {
+      sessionId: 'session-x',
+      useSessions: (selector) => selector({ byId: { 'session-x': { cwd: '/ws' } } }),
+      t: (key) => key,
+      locale: () => 'en',
+    });
+    const text = textOf(expand(tree), { separator: ' ', props: true });
+    assert.match(text, /intake/);
+    assert.match(text, /check:intake/);
+  } finally {
+    globalThis.fetch = previousFetch;
+    harness.runtime.dispose();
+  }
+});
+
+test('a run-set refusal renders the parent and run-set paths', async () => {
+  resetStore();
+  const runtime = hooksRuntime();
+  loadClientBundle({ react: runtime.React });
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 404,
+    json: async () => ({ code: 'run-set-as-workspace', workspace: '/parent', error: 'this workspace is a run set, not a project directory' }),
+  });
+  try {
+    const unsubscribe = subscribe('session:session-x', () => {});
+    await new Promise((resolve) => setImmediate(resolve));
+    unsubscribe();
+    const failure = entry('session:session-x').failure;
+    assert.equal(failure.code, 'run-set-as-workspace');
+    assert.equal(failure.workspace, '/parent', 'the store dropped the parent path');
+    const tree = RunSetState({ t: (key) => key, workspace: failure.workspace, runSet: '/ws' });
+    const text = textOf(tree, { separator: ' ', props: true });
+    assert.match(text, /\/parent/);
+    assert.match(text, /\/ws/);
+  } finally {
+    globalThis.fetch = previousFetch;
+    resetStore();
+    runtime.dispose();
+  }
+});
+
+
+test('a late projection response does not rearm polling after unsubscribe', async () => {
+  resetStore();
+  const previousFetch = globalThis.fetch;
+  let fetches = 0;
+  let release = null;
+  globalThis.fetch = async () => {
+    fetches += 1;
+    if (fetches === 1) await new Promise((resolve) => { release = resolve; });
+    return { ok: true, status: 200, json: async () => ({ run: { id: 'case-a' } }) };
+  };
+  const key = '/tmp/bsim-poll-after-unsubscribe';
+  try {
+    const unsubscribe = subscribe(key, () => {});
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(fetches, 1);
+    unsubscribe();
+    release();
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(entry(key).timer, null, 'the late response rearmed the poll');
+  } finally {
+    resetStore();
+    globalThis.fetch = previousFetch;
   }
 });

@@ -23,6 +23,9 @@ import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
     export function schedule(key) {
       var current = entry(key);
       if (current.timer) clearTimeout(current.timer);
+      // A response that lands after the last subscriber left must not rearm
+      // the poll; a new subscriber starts it again through subscribe().
+      if (!current.started || current.listeners.length === 0) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       current.timer = setTimeout(function () { load(key); }, POLL_MS);
     }
@@ -56,6 +59,8 @@ import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
             var failure = /** @type {any} */ (new Error((body && body.error) || 'projection read failed'));
             failure.code = (body && body.code) || 'error';
             failure.status = response.status;
+            // The run-set refusal names the parent so the panel can render it.
+            if (body && typeof body.workspace === 'string') failure.workspace = body.workspace;
             throw failure;
           });
         })
@@ -69,7 +74,11 @@ import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
         })
         .catch(function (error) {
           current.error = error.message;
-          current.failure = { code: error.code || 'error', status: error.status || 0 };
+          current.failure = {
+            code: error.code || 'error',
+            status: error.status || 0,
+            ...(error.workspace ? { workspace: error.workspace } : {}),
+          };
           current.loading = false;
           notify(current);
           schedule(key);

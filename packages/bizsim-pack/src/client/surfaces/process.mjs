@@ -30,7 +30,7 @@ export function ProcessTab(props) {
       } else if (base.loading && !p) {
         body = React.createElement(Skeleton, null);
       } else if (projectionState(base).kind === 'run-set') {
-        body = React.createElement(RunSetState, { t: t, workspace: projectionState(base).workspace });
+        body = React.createElement(RunSetState, { t: t, workspace: projectionState(base).workspace, runSet: cwd });
       } else if (projectionState(base).kind === 'no-case') {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.noCase')),
@@ -41,7 +41,7 @@ export function ProcessTab(props) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
-      } else if (p.readiness.state === 'not_ready') {
+      } else if (p.readiness.state === 'not_ready' && !d) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.notReady')),
           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));

@@ -86,6 +86,7 @@ import { text, tr } from './style.mjs';
         React.createElement('div', null, tr(props.t, 'brief.runSet')),
         React.createElement('div', null,
           tr(props.t, 'brief.runSetHint'),
+          props.runSet ? React.createElement('code', { className: 'bsim-path' }, props.runSet) : null,
           props.workspace ? React.createElement('code', { className: 'bsim-path' }, props.workspace) : null));
     }
 

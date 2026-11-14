@@ -754,6 +754,9 @@ var EN = {
     function schedule(key) {
       var current = entry(key);
       if (current.timer) clearTimeout(current.timer);
+      // A response that lands after the last subscriber left must not rearm
+      // the poll; a new subscriber starts it again through subscribe().
+      if (!current.started || current.listeners.length === 0) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       current.timer = setTimeout(function () { load(key); }, POLL_MS);
     }
@@ -787,6 +790,8 @@ var EN = {
             var failure = /** @type {any} */ (new Error((body && body.error) || 'projection read failed'));
             failure.code = (body && body.code) || 'error';
             failure.status = response.status;
+            // The run-set refusal names the parent so the panel can render it.
+            if (body && typeof body.workspace === 'string') failure.workspace = body.workspace;
             throw failure;
           });
         })
@@ -800,7 +805,11 @@ var EN = {
         })
         .catch(function (error) {
           current.error = error.message;
-          current.failure = { code: error.code || 'error', status: error.status || 0 };
+          current.failure = {
+            code: error.code || 'error',
+            status: error.status || 0,
+            ...(error.workspace ? { workspace: error.workspace } : {}),
+          };
           current.loading = false;
           notify(current);
           schedule(key);
@@ -1800,6 +1809,7 @@ var SHELL = {
         React.createElement('div', null, tr(props.t, 'brief.runSet')),
         React.createElement('div', null,
           tr(props.t, 'brief.runSetHint'),
+          props.runSet ? React.createElement('code', { className: 'bsim-path' }, props.runSet) : null,
           props.workspace ? React.createElement('code', { className: 'bsim-path' }, props.workspace) : null));
     }
 
@@ -1912,7 +1922,7 @@ var SHELL = {
       } else if (view.loading && !p) {
         body = React.createElement(Skeleton, null);
       } else if (projectionState(view).kind === 'run-set') {
-        body = React.createElement(RunSetState, { t: t, workspace: projectionState(view).workspace });
+        body = React.createElement(RunSetState, { t: t, workspace: projectionState(view).workspace, runSet: cwd });
       } else if (projectionState(view).kind === 'no-case') {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.noCase')),
@@ -2043,7 +2053,7 @@ var SHELL = {
       } else if (view.loading && !p) {
         body = React.createElement(Skeleton, null);
       } else if (projectionState(view).kind === 'run-set') {
-        body = React.createElement(RunSetState, { t: t, workspace: projectionState(view).workspace });
+        body = React.createElement(RunSetState, { t: t, workspace: projectionState(view).workspace, runSet: cwd });
       } else if (projectionState(view).kind === 'no-case') {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.noCase')),
@@ -2422,7 +2432,8 @@ function CaseCard(props) {
           setOpening({ id: null, error: tr(t, 'cases.noService') });
           return;
         }
-        setOpening({ id: workspaceId, error: null });
+        var token = runPath || workspaceId;
+        setOpening({ id: token, error: null });
         props.openCase(workspaceId, runPath, { view: Boolean(view) }).then(function () {
           setOpening({ id: null, error: null });
         }).catch(function (error) {
@@ -2488,19 +2499,30 @@ function CaseCard(props) {
       var openError = opening.error
         ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'cases.openFailed') + ': ' + opening.error)
         : null;
-      var groups = groupCases(joined.cases, currentCwd);
+      // The current run is the session's bound run; a session opened on the
+      // project directory has no run path there, so the rows' sessionId is the
+      // authoritative binding.
+      var boundRun = currentCwd;
+      for (var boundIndex = 0; boundIndex < joined.cases.length; boundIndex += 1) {
+        if (props.sessionId && joined.cases[boundIndex].row.sessionId === props.sessionId) {
+          boundRun = joined.cases[boundIndex].row.path;
+          break;
+        }
+      }
+      var groups = groupCases(joined.cases, boundRun);
       var renderGroup = function (key, label, items) {
         if (!items.length) return null;
         return React.createElement(Section, { key: key, title: label },
           React.createElement('div', { className: 'bsim-list' }, items.map(function (item) {
             return React.createElement(CaseCard, {
-              key: item.workspace.workspaceId,
+              key: item.row.path,
               t: t,
               locale: props.locale,
               workspace: item.workspace,
               row: item.row,
-              current: normalizePath(item.row.path) === normalizePath(currentCwd),
-              busy: opening.id === item.workspace.workspaceId,
+              current: (props.sessionId && item.row.sessionId === props.sessionId)
+                || normalizePath(item.row.path) === normalizePath(boundRun),
+              busy: opening.id === item.row.path,
               open: function () { openSelected(item.workspace.workspaceId, item.row.path, item.row.session === 'linked'); },
             });
           })));
@@ -2656,7 +2678,7 @@ function ProcessTab(props) {
       } else if (base.loading && !p) {
         body = React.createElement(Skeleton, null);
       } else if (projectionState(base).kind === 'run-set') {
-        body = React.createElement(RunSetState, { t: t, workspace: projectionState(base).workspace });
+        body = React.createElement(RunSetState, { t: t, workspace: projectionState(base).workspace, runSet: cwd });
       } else if (projectionState(base).kind === 'no-case') {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.noCase')),
@@ -2667,7 +2689,7 @@ function ProcessTab(props) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.legacy')),
           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
-      } else if (p.readiness.state === 'not_ready') {
+      } else if (p.readiness.state === 'not_ready' && !d) {
         body = React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.notReady')),
           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
