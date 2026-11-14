@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-14
 severity: P2
 fix: 2026-11-14-document-header-identity
@@ -46,14 +46,36 @@ const headerIndex = cells.indexOf('readiness');
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/sources.spec.mjs` ::
-  `a v2 digest ignores readiness with a mixed-case header`。
+- 永久回归: tests/lib/gates/sources.spec.mjs :: a v2 digest ignores readiness with a mixed-case header
 - `canonicalBasisText` 用 lowercase/trim 后的 header 匹配 readiness 列，与
   `sectionTable` 的 header 语义一致。
 - v1 位置规则不变。
 
+## 红绿证据
+
+- 先红: `node --test --test-name-pattern="a v2 digest ignores readiness with a mixed-case header" tests/lib/gates/sources.spec.mjs` -> not ok（修复前实跑）
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-072-digest-readiness-header-case`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/digest.mjs a/packages/bizsim-pack/src/lib/digest.mjs
+index df3e1c2..58af5cb 100644
+--- b/packages/bizsim-pack/src/lib/digest.mjs
++++ a/packages/bizsim-pack/src/lib/digest.mjs
+@@ -46,7 +46,7 @@ function canonicalBasisText(text, version = 1) {
+     if (!inSources || !line.trim().startsWith('|')) continue;
+     const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+     if (version >= 2 && readinessIndex < 0) {
+-      const headerIndex = cells.map((cell) => cell.trim().toLowerCase()).indexOf('readiness');
++      const headerIndex = cells.indexOf('readiness');
+       if (headerIndex >= 0) {
+         readinessIndex = headerIndex;
+         continue;
+```
+
 ## 修复关联
 
-- 期望 `fix: direct`（digest header normalization）。
+- fix: `2026-11-14-document-header-identity`（同域 bug 共享一个 fix change）。
 - oracle：`openspec/specs/simulation-basis/spec.md:116-128`（v2 digest 按 header
   名规范化）；`sources` gate 的 header 大小写不敏感。
+- 落地: `packages/bizsim-pack/src/lib/digest.mjs`, `tests/lib/gates/sources.spec.mjs`
