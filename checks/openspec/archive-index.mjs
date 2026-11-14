@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repoRoot } from '../gates/lib.mjs';
-import { parseDecisionLedger } from '../gates/ledger-routing.mjs';
+import { parseDecisionLedger, splitLedgerRow } from '../gates/ledger-routing.mjs';
 import { deltaCounts } from './delta.mjs';
 
 const INDEX_REL = 'openspec/changes/archive/INDEX.md';
@@ -45,10 +45,29 @@ function cell(text) {
   return String(text).replaceAll('|', '\\|').replace(/\s+/g, ' ').trim();
 }
 
+function decisionHomeText(root) {
+  const file = path.join(root, 'docs/home.md');
+  if (!fs.existsSync(file)) return new Map();
+  const out = new Map();
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    if (!/^\|\s*<a id="d\d+"><\/a>D\d+\s*\|/.test(line.trim())) continue;
+    const cells = splitLedgerRow(line);
+    const match = /D(\d+)/.exec(cells[0] ?? '');
+    if (match) out.set(`D${match[1]}`, cells[1] ?? '');
+  }
+  return out;
+}
+
 function decisionIds(root) {
   const file = path.join(root, 'docs/decisions.md');
   if (!fs.existsSync(file)) return [];
-  return parseDecisionLedger(fs.readFileSync(file, 'utf8')).all.map((row) => ({ id: row.id, text: row.text }));
+  const home = decisionHomeText(root);
+  return parseDecisionLedger(fs.readFileSync(file, 'utf8')).all.map((row) => ({
+    id: row.id,
+    // The routing table may keep the long home path in docs/home.md; the
+    // archive index still needs the path text to map a change to its D row.
+    text: `${row.text} ${home.get(row.id) ?? ''}`,
+  }));
 }
 
 function specFiles(changeDir) {

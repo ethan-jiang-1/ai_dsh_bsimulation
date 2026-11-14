@@ -13,6 +13,7 @@ const EVIDENCE_PAGES = new Set([
   'docs/evaluation.md',
   'docs/design/40-cockpit.md',
   'docs/decisions.md',
+  'docs/home.md',
   'docs/00-index.md',
   '_backlog/triggers.md',
   'packages/bizsim-pack/src/client/README.md',

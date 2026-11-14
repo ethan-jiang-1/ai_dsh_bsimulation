@@ -43,6 +43,25 @@ test('a current archive index passes and names the change, capability, and why',
   assert.deepEqual(archiveIndexErrors(root), []);
 });
 
+test('the home index keeps the D mapping after the routing table is split', () => {
+  const root = tempRoot();
+  archive(root, '2026-10-22-a', 'one');
+  fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
+  fs.writeFileSync(
+    path.join(root, 'docs/decisions.md'),
+    '## Active decisions\n\n| ID | One-line decision | Home |\n|---|---|---|\n| <a id="d7"></a>D7 | other | [h](home.md#d7) |\n| <a id="d8"></a>D8 | change | [h](home.md#d8) |\n',
+    'utf8',
+  );
+  fs.writeFileSync(
+    path.join(root, 'docs/home.md'),
+    '# Decision home index\n\n| ID | Home |\n|---|---|\n| <a id="d7"></a>D7 | [other](../docs/other.md) |\n| <a id="d8"></a>D8 | [change](../openspec/changes/archive/2026-10-22-a/proposal.md) |\n',
+    'utf8',
+  );
+  const rendered = renderArchiveIndex(root);
+  assert.match(rendered, /\| 1 \| 0 \| 0 \| one \| D8 \|/);
+  assert.doesNotMatch(rendered, /D7/);
+});
+
 test('a stale archive index is reported', () => {
   const root = tempRoot();
   archive(root, '2026-10-22-a', 'one');
