@@ -289,7 +289,8 @@ export function keyLines(doc) {
     if (doc.fences[index]) continue;
     const match = doc.lines[index].match(KEY_LINE);
     if (!match) continue;
-    rows.push({ key: match[1].toLowerCase(), value: match[2].trim(), section: sectionAt(doc, index) });
+    const section = sectionAt(doc, index);
+    rows.push({ key: match[1].toLowerCase(), value: match[2].trim(), section: section ? section.normalized : null });
   }
   return rows;
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDocument } from '../../../packages/bizsim-pack/src/lib/document.mjs';
+import { parseDocument, keyLines } from '../../../packages/bizsim-pack/src/lib/document.mjs';
 import { hasSection, sectionBody, sectionTable, topHeaderValue, headerValue } from '../../../packages/bizsim-pack/src/lib/md.mjs';
 
 test('G1/G2: a BOM and CRLF read as one document', () => {
@@ -85,4 +85,13 @@ test('the grammar names its rule id for every malformed document', () => {
       assert.equal(error.rule, rule, error.message);
     }
   }
+});
+
+test('G16: key lines name their scope, and a fenced one is not a key line', () => {
+  const text = '- question: viable\n\n## Details\n\n- owner: lead\n\n```\n- note: ignored\n```\n';
+  const rows = keyLines(parseDocument(text));
+  assert.deepEqual(rows.map((row) => [row.key, row.value, row.section]), [
+    ['question', 'viable', null],
+    ['owner', 'lead', 'details'],
+  ]);
 });

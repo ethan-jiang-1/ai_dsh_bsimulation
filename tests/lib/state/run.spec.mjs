@@ -192,6 +192,14 @@ test('init refuses a missing BP file', () => {
   );
 });
 
+test('init refuses a multi-line question before creating anything', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-'));
+  assert.throws(
+    () => initRun({ runDir: path.join(root, 'x'), bpPath: bp, runType: 'quick_review', question: 'one\ntwo' }),
+    /question must be a non-empty single line/,
+  );
+});
+
 test('init refuses a run directory that is not empty', () => {
   const runDir = freshRun();
   assert.throws(

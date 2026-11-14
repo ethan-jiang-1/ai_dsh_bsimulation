@@ -65,7 +65,7 @@ function writeSessionLog(home, sessionId, workspace, run, overrides = {}) {
     },
     ...(overrides.label ? [{ type: 'subagent/descriptor', data: { label: overrides.label } }] : []),
     ...(overrides.goal ? [{ type: 'goal/change', data: { operation: 'create', goal: overrides.goal, roundsStarted: 0 } }] : []),
-    { type: 'working-directory/change', data: { cwd: run } },
+    ...(overrides.omitWorkingDirectory ? [] : [{ type: 'working-directory/change', data: { cwd: run } }]),
     { type: 'system/message', data: { message: { role: 'system', content: [{ type: 'text', text: overrides.persona ?? '你是 BizSim 的推演主编（Lead）。' }] } } },
     { type: 'request/header', data: { header: { tools: overrides.tools ?? [{ name: 'ask_user_question' }, { name: 'present' }, { name: 'analyst' }, { name: 'critic' }, { name: 'panelist' }, { name: 'validator' }] } } },
     { type: 'assistant/message', data: { message: { role: 'assistant', content: [{ type: 'text', text: 'OK' }] } } },
@@ -102,6 +102,44 @@ test('attachSession refuses a session owned by another workspace', () => {
   withHome(home, () => {
     assert.throws(() => attachSession(runDir, 'session-other-0002'), /other-run/);
   });
+});
+
+test('trace gate names a legacy session created on the run directory', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  writeSessionLog(home, 'session-missing-0001', runDir, runDir);
+  const result = withHome(home, () => runGate(runDir, 'trace'));
+  assert.match(result.errors.join('; '), /legacy-cwd-is-run/);
+});
+
+test('trace gate names a session from another workspace', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  writeSessionLog(home, 'session-missing-0001', path.join(path.dirname(runDir), 'elsewhere'), runDir);
+  const result = withHome(home, () => runGate(runDir, 'trace'));
+  assert.match(result.errors.join('; '), /belongs to workspace/);
+});
+
+test('trace gate names a session without a working directory', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, { omitWorkingDirectory: true });
+  const result = withHome(home, () => runGate(runDir, 'trace'));
+  assert.match(result.errors.join('; '), /no working-directory\/change/);
+});
+
+test('trace gate names an empty run goal objective', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  writeSessionLog(home, 'session-missing-0001', path.dirname(runDir), runDir, {
+    goal: { phase: 'complete', objective: '' },
+  });
+  const stateFile = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  state.status = 'blocked';
+  fs.writeFileSync(stateFile, JSON.stringify(state, null, 2));
+  const result = withHome(home, () => runGate(runDir, 'trace'));
+  assert.match(result.errors.join('; '), /run goal has no objective/);
 });
 
 test('trace gate accepts a session bound to this run directory', () => {
