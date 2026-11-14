@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-14
 severity: P2
 fix: 2026-11-14-case-identity-containment
+review: agent
+reviewed: 2026-11-14
+reviewer: agent
+review_note: backlog:prove-red BUG-074 RED then GREEN; pnpm test 1206, verify:fast PASS.
 ---
 
 # BUG-074: publish 接受另一个 case 同名 FINAL 的 presented 事件

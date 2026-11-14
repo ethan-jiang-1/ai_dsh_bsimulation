@@ -845,13 +845,13 @@ publish 的 FINAL identity。旧 client 复现（poll/cases/process/run-set/loca
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R28-H1 | gate 的 section 检查不会被代码块/prose 标题骗过 | structure 的 CURRENT 派生；assessment 的 Core conclusion；basis 模板的 Readiness Summary | **confirmed** → [BUG-068](../bugs/BUG-068-gate-heading-substring.md)（structure/assessment/basis 三个 gate） |
-| R28-H2 | final gate 只从 FINAL 顶部 header 读 outcome_kind | decision-brief:75-91；FINAL 模板 | **confirmed** → [BUG-069](../bugs/BUG-069-final-outcome-header-anywhere.md)（移进 Open gaps 仍 PASS） |
-| R28-H3 | `brief --write` 多文件失败要么全成功、要么全不变 | `writeBrief` 注释；brief gate 三文件 digest 一致 | **confirmed** → [BUG-070](../bugs/BUG-070-brief-write-partial.md)（FINAL 只读时 ASSESSMENT 已改） |
-| R28-H4 | `brief --write` 不跟随 case 内 symlink 写到 bundle 外 | run bundle 自包含；case-export 的 symlink refusal | **confirmed** → [BUG-071](../bugs/BUG-071-brief-write-symlink.md) |
-| R28-H5 | v2 basis digest 按 header 名规范化 readiness，大小写无关 | simulation-basis:116-128；sources gate 的大小写不敏感 | **confirmed** → [BUG-072](../bugs/BUG-072-digest-readiness-header-case.md)（只有小写 header 稳定） |
-| R28-H6 | import/migrate/restore 不接受 run-set 根作为 case target | deployment:158-162；`<workspace>/runs/<case>` 布局 | **confirmed** → [BUG-073](../bugs/BUG-073-case-writer-accepts-run-set-root.md)（import 到空 `runs/` 破坏 workspace） |
-| R28-H7 | publish 的 presented FINAL 必须属于当前 case，不是同名后缀 | publish/present；deliverables/presented 的 FINAL 语义 | **confirmed** → [BUG-074](../bugs/BUG-074-publish-presented-final-suffix.md)（另一个 workspace 同名 case 的 FINAL 事件也接受） |
+| R28-H1 | gate 的 section 检查不会被代码块/prose 标题骗过 | structure 的 CURRENT 派生；assessment 的 Core conclusion；basis 模板的 Readiness Summary | **confirmed** → [BUG-068](../_archive/bugs/BUG-068-gate-heading-substring.md)（structure/assessment/basis 三个 gate） |
+| R28-H2 | final gate 只从 FINAL 顶部 header 读 outcome_kind | decision-brief:75-91；FINAL 模板 | **confirmed** → [BUG-069](../_archive/bugs/BUG-069-final-outcome-header-anywhere.md)（移进 Open gaps 仍 PASS） |
+| R28-H3 | `brief --write` 多文件失败要么全成功、要么全不变 | `writeBrief` 注释；brief gate 三文件 digest 一致 | **confirmed** → [BUG-070](../_archive/bugs/BUG-070-brief-write-partial.md)（FINAL 只读时 ASSESSMENT 已改） |
+| R28-H4 | `brief --write` 不跟随 case 内 symlink 写到 bundle 外 | run bundle 自包含；case-export 的 symlink refusal | **confirmed** → [BUG-071](../_archive/bugs/BUG-071-brief-write-symlink.md) |
+| R28-H5 | v2 basis digest 按 header 名规范化 readiness，大小写无关 | simulation-basis:116-128；sources gate 的大小写不敏感 | **confirmed** → [BUG-072](../_archive/bugs/BUG-072-digest-readiness-header-case.md)（只有小写 header 稳定） |
+| R28-H6 | import/migrate/restore 不接受 run-set 根作为 case target | deployment:158-162；`<workspace>/runs/<case>` 布局 | **confirmed** → [BUG-073](../_archive/bugs/BUG-073-case-writer-accepts-run-set-root.md)（import 到空 `runs/` 破坏 workspace） |
+| R28-H7 | publish 的 presented FINAL 必须属于当前 case，不是同名后缀 | publish/present；deliverables/presented 的 FINAL 语义 | **confirmed** → [BUG-074](../_archive/bugs/BUG-074-publish-presented-final-suffix.md)（另一个 workspace 同名 case 的 FINAL 事件也接受） |
 
 **实跑：**
 

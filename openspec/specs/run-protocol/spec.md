@@ -688,19 +688,25 @@ state. The compass and status label SHALL distinguish the two states.
 ### Requirement: Publish accepts a portable present receipt
 
 `bsim publish` SHALL accept a matching `logs/present.jsonl` receipt only when
-the session log is absent, unreadable, or an unsupported generation. A readable
-log SHALL be the evidence, and a receipt SHALL reconcile to it by `seq`, plus
-`call_id` when both carry one; a failing reconciliation SHALL fail closed and
-name both locations. A receipt-only acceptance SHALL be recorded in the check
-log as `receipt-only`. With neither source, publish SHALL fail and name both.
+the session log is absent, unreadable, or unsupported. A readable log is the
+evidence; a receipt SHALL reconcile by `seq`/`call_id`, and the presented FINAL
+SHALL be this case's current FINAL or its recorded migration source. A
+same-named case elsewhere SHALL NOT reconcile. A failed reconciliation SHALL
+fail closed and name both; receipt-only acceptance SHALL be logged.
+With neither source, publish SHALL fail.
 
 #### Scenario: A moved case with a receipt
 
-- **WHEN** a closed-unpublished case is copied to another directory and its
-  `logs/present.jsonl` names the linked session and `deliverables/FINAL.md`, and
-  no log is readable
-- **THEN** `bsim publish` sets `accepted_working_view` and the check-log row
-  names `receipt-only`
+- **WHEN** a closed-unpublished case is moved with a recorded `migrated_from`
+  and its receipt matches the log event at the old path, with no log readable
+- **THEN** `bsim publish` sets `accepted_working_view` and the row names
+  `receipt-only`
+
+#### Scenario: A different case with the same basename
+
+- **WHEN** the log's presented FINAL belongs to another case with the same
+  basename and no migration record names it
+- **THEN** publish fails closed and leaves the status unchanged
 
 #### Scenario: A receipt for another session
 
@@ -716,7 +722,7 @@ log as `receipt-only`. With neither source, publish SHALL fail and name both.
 #### Scenario: Log only
 
 - **WHEN** no receipt exists and the original log contains a matching
-  `deliverables/presented` event
+  `deliverables/presented` event for this case
 - **THEN** publish succeeds exactly as before
 
 #### Scenario: Neither source
@@ -727,9 +733,9 @@ log as `receipt-only`. With neither source, publish SHALL fail and name both.
 #### Scenario: A moved case whose log still exists
 
 - **WHEN** the copied case's receipt matches an event `seq` in the readable log,
-  whose recorded path is the pre-move absolute path
-- **THEN** publish succeeds on the log and the check-log row names
-  `session log`
+  whose recorded path is the pre-move absolute path, and the case records that
+  path as its migration source
+- **THEN** publish succeeds on the log and the check-log row names `session log`
 
 #### Scenario: A receipt that does not reconcile
 
