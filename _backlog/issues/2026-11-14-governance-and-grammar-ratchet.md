@@ -92,4 +92,4 @@ type: Task
 ## 落地关联
 
 - change: `closeout-proof-ratchet` (archived 2026-11-14)
-- change: `artifact-channel-strict` (proposed)
+- change: `artifact-channel-strict` (archived 2026-11-15)
