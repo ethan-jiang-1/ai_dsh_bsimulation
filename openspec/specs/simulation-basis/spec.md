@@ -117,16 +117,21 @@ For a v2+ run, every `source_ref` token in a Basis row SHALL resolve to a known 
 
 When `basis/sources.json` exists, `basis_digest` SHALL include it with
 `BASIS.md` and `basis.json`. With `basis_digest_version: 2`, the `readiness`
-cell SHALL be canonicalized by header name, so a readiness-only change leaves
-the digest unchanged. Version 1 or absent SHALL keep the legacy rule. A
-content change after freeze SHALL fail the structure gate; a run without the
-ledger SHALL keep the two-file digest.
+cell SHALL be canonicalized by header name, compared after trimming and
+case-folding, so a readiness-only change leaves the digest unchanged. Version 1
+or absent SHALL keep the legacy rule. A content change after freeze SHALL fail
+the structure gate; a run without the ledger SHALL keep the two-file digest.
 
 #### Scenario: A readiness-only change is invisible to a version 2 digest
 
 - **WHEN** a version 2 run at `simulated` flips `SRC-1` from `evidence_ready`
   to `reference_only` in both the Markdown table and `sources.json`
 - **THEN** `bsim digest` is byte-identical
+
+#### Scenario: A mixed-case header is the same header
+
+- **WHEN** the Sources table header says `Readiness` or `READINESS`
+- **THEN** a readiness-only flip still leaves the version 2 digest unchanged
 
 #### Scenario: A content change still moves a version 2 digest
 

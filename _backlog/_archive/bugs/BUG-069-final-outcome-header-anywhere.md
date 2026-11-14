@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-14
 severity: P2
 fix: 2026-11-14-document-header-identity
+review: agent
+reviewed: 2026-11-14
+reviewer: agent
+review_note: backlog:prove-red BUG-069 RED then GREEN; carried BUG-072 RED/GREEN; pnpm test 1206, verify:fast PASS.
 ---
 
 # BUG-069: final gate 从任意位置读 outcome_kind，不要求在顶部

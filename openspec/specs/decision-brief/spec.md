@@ -74,7 +74,7 @@ human review.
 
 ### Requirement: FINAL outcome matches the disposition
 
-For a v5+ run, FINAL SHALL carry `- outcome_kind: adopted | revised | alternative | rejected` derived from the latest `candidate_disposition` (`adopt|revise|alternative|reject`). A missing or mismatched outcome SHALL fail the final gate; a `reject` SHALL NOT produce `adopted`.
+For a v5+ run, FINAL SHALL carry `- outcome_kind: adopted | revised | alternative | rejected` derived from the latest `candidate_disposition` (`adopt|revise|alternative|reject`). The line SHALL be in the document's top identity block, before the first `##` section; a section-body line SHALL NOT satisfy it. A missing or mismatched outcome SHALL fail the final gate; a `reject` SHALL NOT produce `adopted`.
 
 #### Scenario: A reject outcome
 
@@ -83,8 +83,13 @@ For a v5+ run, FINAL SHALL carry `- outcome_kind: adopted | revised | alternativ
 
 #### Scenario: A matching outcome
 
-- **WHEN** the latest disposition is `adopt` and FINAL says `adopted`
+- **WHEN** the latest disposition is `adopt` and FINAL says `adopted` in the top block
 - **THEN** the outcome check passes
+
+#### Scenario: A section-body outcome
+
+- **WHEN** the top-line outcome is removed and the same line appears under `## Open gaps`
+- **THEN** the final gate fails naming the missing outcome
 
 ### Requirement: FINAL carries a source map and settled judgments
 
@@ -250,3 +255,30 @@ write a fabricated number, recommendation, or owner.
 
 - **WHEN** a v9+ `language: en` case has no valid brief
 - **THEN** the page says `Not ready` and `- Missing: assessment/DECISION.json`
+
+### Requirement: The brief writer commits all documents or none
+
+`bsim brief --write` SHALL preflight its targets — `assessment/ASSESSMENT.md`,
+`deliverables/FINAL.md` when present, and `assessment/DECISION.json` — as
+existing regular files with no symlinked component inside the case and with
+write access. It SHALL write them through staged temporary files and commit the
+documents together with the new `brief_digest`. A failed preflight or commit
+SHALL leave ASSESSMENT, FINAL, and DECISION.json byte-identical.
+
+#### Scenario: A read-only FINAL
+
+- **WHEN** `deliverables/FINAL.md` is read-only and the brief would change the
+  assessment region
+- **THEN** `--write` exits non-zero and ASSESSMENT and DECISION.json are
+  unchanged
+
+#### Scenario: A symlinked target
+
+- **WHEN** ASSESSMENT, FINAL, DECISION.json, or a parent directory inside the
+  case is a symlink
+- **THEN** `--write` refuses before writing and names the path
+
+#### Scenario: A normal write
+
+- **WHEN** all targets are regular, writable files
+- **THEN** the region and the digest are updated and no temporary file remains

@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-14
 severity: P2
 fix: 2026-11-14-document-header-identity
+review: agent
+reviewed: 2026-11-14
+reviewer: agent
+review_note: backlog:prove-red BUG-072 RED then GREEN; pnpm test 1206, verify:fast PASS.
 ---
 
 # BUG-072: v2 basis digest 只按小写 readiness 表头规范化
