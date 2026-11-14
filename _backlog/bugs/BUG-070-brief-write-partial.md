@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-14
 severity: P2
-fix: none
+fix: 2026-11-14-brief-write-integrity
 ---
 
 # BUG-070: bsim brief --write 失败时 ASSESSMENT 已改、FINAL/JSON 未改

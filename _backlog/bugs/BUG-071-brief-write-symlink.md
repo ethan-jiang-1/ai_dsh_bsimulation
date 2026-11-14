@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-14
 severity: P2
-fix: none
+fix: 2026-11-14-brief-write-integrity
 ---
 
 # BUG-071: bsim brief --write 跟随 case 内 symlink 写到 bundle 外
