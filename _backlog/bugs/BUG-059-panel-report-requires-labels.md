@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-14
 severity: P2
-fix: none
+fix: 2026-11-14-panel-authoring-contract
 ---
 
 # BUG-059: panel gate 要求 spec 未规定的四个标签
