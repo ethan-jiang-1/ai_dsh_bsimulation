@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-14
 severity: P2
 fix: 2026-11-14-panel-authoring-contract
+review: agent
+reviewed: 2026-11-14
+reviewer: agent
+review_note: backlog:prove-red BUG-059 RED then GREEN; pnpm test 1199, verify:fast PASS.
 ---
 
 # BUG-059: panel gate 要求 spec 未规定的四个标签
