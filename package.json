@@ -51,7 +51,8 @@
     "test:page:decision": "node probes/e2e/decision-signedin.mjs",
     "test:spec": "node checks/test/run.mjs --lane spec",
     "test:e2e": "node checks/test/run.mjs --lane e2e",
-    "backlog:prove-red": "node checks/backlog/prove-red.mjs"
+    "backlog:prove-red": "node checks/backlog/prove-red.mjs",
+    "test:mutants": "node checks/mutants/run.mjs"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:*",

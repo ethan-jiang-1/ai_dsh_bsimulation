@@ -1,0 +1,175 @@
+#!/usr/bin/env node
+/**
+ * The kill-rate baseline: inject one canonical defect at a time and run the
+ * narrowest suite that should notice it. A survivor is a hole in the assets,
+ * not a product statement — it says "this suite did not distinguish".
+ *
+ *   node checks/mutants/run.mjs            # run all, exit 1 on a survivor
+ *   node checks/mutants/run.mjs --list
+ *   node checks/mutants/run.mjs --only M2
+ *
+ * The tree must be clean: each mutant is restored with `git checkout --`, so a
+ * dirty file would be lost. Nothing here runs in the commit path.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const REPORT = path.join(ROOT, 'runtime/reports/mutants.json');
+
+/** One defect per grammar/identity rule the 2026-11-14 audit found. */
+export const MUTANTS = [
+  {
+    id: 'M1',
+    name: 'fence-blind heading',
+    file: 'packages/bizsim-pack/src/lib/document.mjs',
+    from: `  for (let index = 0; index < lines.length; index += 1) {
+    if (flags[index]) continue;
+    const match = lines[index].match(HEADING);`,
+    to: `  for (let index = 0; index < lines.length; index += 1) {
+    const match = lines[index].match(HEADING);`,
+    suite: 'tests/lib/core/document.spec.mjs',
+  },
+  {
+    id: 'M2',
+    name: 'fence-blind table',
+    file: 'packages/bizsim-pack/src/lib/document.mjs',
+    from: `    if (flags[index] || !isTableLine(lines[index])) continue;`,
+    to: `    if (!isTableLine(lines[index])) continue;`,
+    alsoFrom: `    while (index < lines.length && !flags[index] && isTableLine(lines[index])) {`,
+    alsoTo: `    while (index < lines.length && isTableLine(lines[index])) {`,
+    suite: 'tests/lib/core/document.spec.mjs',
+  },
+  {
+    id: 'M3',
+    name: 'case-sensitive header key',
+    file: 'packages/bizsim-pack/src/lib/document.mjs',
+    from: `    const key = match[1].toLowerCase();`,
+    to: `    const key = match[1];`,
+    suite: 'tests/lib/core/document.spec.mjs',
+  },
+  {
+    id: 'M4',
+    name: 'header reads past a section',
+    file: 'packages/bizsim-pack/src/lib/document.mjs',
+    from: `    const section = sectionOfLine(index);
+    if (section) break;`,
+    to: `    const section = sectionOfLine(index);`,
+    suite: 'tests/lib/core/document.spec.mjs',
+  },
+  {
+    id: 'M5',
+    name: 'duplicate heading accepted',
+    file: 'packages/bizsim-pack/src/lib/document.mjs',
+    from: `  if (section.ambiguous) {`,
+    to: `  if (false) {`,
+    suite: 'tests/lib/core/document.spec.mjs',
+  },
+  {
+    id: 'M6',
+    name: 'table width unchecked',
+    file: 'packages/bizsim-pack/src/lib/document.mjs',
+    from: `      if (cells[row].length !== width) {`,
+    to: `      if (false) {`,
+    suite: 'tests/lib/core/document.spec.mjs',
+  },
+  {
+    id: 'M7',
+    name: 'second table accepted',
+    file: 'packages/bizsim-pack/src/lib/document.mjs',
+    from: `    if (section.tables.length > 0) {`,
+    to: `    if (false) {`,
+    suite: 'tests/lib/core/document.spec.mjs',
+  },
+  {
+    id: 'M8',
+    name: 'run-set root as case target',
+    file: 'packages/bizsim-pack/src/lib/paths.mjs',
+    from: `  if (path.basename(target) === 'runs') {`,
+    to: `  if (false) {`,
+    suite: 'tests/cli/export.e2e.mjs',
+  },
+  {
+    id: 'M9',
+    name: 'sibling-prefix containment',
+    file: 'packages/bizsim-pack/src/lib/paths.mjs',
+    from: `  const rel = path.relative(canonicalPath(parent), canonicalPath(child));
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));`,
+    to: `  return String(canonicalPath(child)).startsWith(String(canonicalPath(parent)));`,
+    suite: 'tests/cli/export.e2e.mjs',
+  },
+  {
+    id: 'M10',
+    name: 'non-transactional document write',
+    file: 'packages/bizsim-pack/src/lib/brief-render.mjs',
+    from: `      fs.writeFileSync(plan.tmp, plan.text, { encoding: 'utf8', mode: 0o600 });`,
+    to: `      fs.writeFileSync(plan.file, plan.text, { encoding: 'utf8', mode: 0o600 });`,
+    suite: 'tests/cli/commands.spec.mjs',
+  },
+];
+
+function git(args) {
+  return spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' });
+}
+
+function cleanTree() {
+  const status = git(['status', '--porcelain']);
+  return status.status === 0 && status.stdout.trim() === '';
+}
+
+function runSuite(suite) {
+  const result = spawnSync(process.execPath, ['--test', suite], { cwd: ROOT, encoding: 'utf8' });
+  return result.status === 0;
+}
+
+function apply(mutant) {
+  const file = path.join(ROOT, mutant.file);
+  const source = fs.readFileSync(file, 'utf8');
+  const pairs = [[mutant.from, mutant.to]];
+  if (mutant.alsoFrom) pairs.push([mutant.alsoFrom, mutant.alsoTo]);
+  for (const [from, to] of pairs) {
+    const count = source.split(from).length - 1;
+    if (count !== 1) return `expected one occurrence of the mutation site in ${mutant.file}, found ${count}`;
+  }
+  let next = source;
+  for (const [from, to] of pairs) next = next.replace(from, to);
+  fs.writeFileSync(file, next, 'utf8');
+  return null;
+}
+
+function main() {
+  const argv = process.argv.slice(2);
+  if (argv.includes('--list')) {
+    for (const mutant of MUTANTS) process.stdout.write(`${mutant.id} ${mutant.name}\n`);
+    return 0;
+  }
+  const only = argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : null;
+  if (!cleanTree()) {
+    process.stdout.write('mutants: the tree is dirty; commit or stash first (a mutant is restored with git checkout)\n');
+    return 2;
+  }
+  const results = [];
+  for (const mutant of MUTANTS.filter((entry) => !only || entry.id === only)) {
+    const problem = apply(mutant);
+    if (problem) {
+      results.push({ ...mutant, result: 'INVALID', detail: problem });
+      git(['checkout', '--', mutant.file]);
+      continue;
+    }
+    const passed = runSuite(mutant.suite);
+    git(['checkout', '--', mutant.file]);
+    results.push({ ...mutant, result: passed ? 'SURVIVED' : 'KILLED', detail: mutant.suite });
+  }
+  const killed = results.filter((entry) => entry.result === 'KILLED').length;
+  process.stdout.write(`mutants: ${killed}/${results.length} killed\n`);
+  for (const entry of results) {
+    process.stdout.write(`${entry.result.padEnd(9)} ${entry.id} ${entry.name} (${entry.detail})\n`);
+  }
+  fs.mkdirSync(path.dirname(REPORT), { recursive: true });
+  fs.writeFileSync(REPORT, `${JSON.stringify({ at: new Date().toISOString(), killed, total: results.length, results }, null, 2)}\n`);
+  return killed === results.length ? 0 : 1;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = main();
