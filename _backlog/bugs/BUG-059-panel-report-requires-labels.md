@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-14
 severity: P2
 fix: 2026-11-14-panel-authoring-contract
@@ -48,11 +48,35 @@ heading 解析；spec 只要求报告四类内容，没有规定标签，`simula
 - 二选一并保持一致：
   1. 在 `simulate` skill / scaffold 中明确要求四个标签，gate 继续按标签；
   2. gate 接受自然语言报告（例如按段落/关键词/四类语义），并加合法无标签用例。
-- 永久回归: `tests/lib/gates/artifact-gates.spec.mjs` :: `a semantic PANEL without labels is
-  accepted`（若选 2）或 `the simulate skill names the four labels`（若选 1）。
+- 永久回归: tests/contracts/presets.spec.mjs :: the simulate skill names the four PANEL.md sections
 - 空/占位 PANEL 仍失败。
+
+## 红绿证据
+
+- 先红: `node --test --test-name-pattern="the simulate skill names the four PANEL.md sections" tests/contracts/presets.spec.mjs` -> not ok（修复前实跑）
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-059-panel-report-requires-labels`（反向补丁见下）
+
+```diff
+diff --git a/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md b/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md
+index 7fed9bf..f601498 100644
+--- a/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md
++++ b/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md
+@@ -41,9 +41,7 @@ description: Use when the Basis is ready and the Lead must assemble the fixed wo
+ 5. Panel: write `panel/RUBRIC.md` and `brief.md` before spawning. The brief
+    names at least one `B-*` and one scenario input (`base`/`upside`/`downside`).
+    Start 3–5 `panelist` children with different lenses. Each writes one verdict
+-   JSON, no cross-talk. Lead writes `PANEL.md` with four labelled sections —
+-   `## Consensus`, `## Dissent`, `## Conditions`, `## Unanswered` — one non-empty
+-   line each, preserving dissent; no averaging. The panel gate reads these labels.
++   JSON, no cross-talk. Lead writes `PANEL.md`, preserving dissent; no averaging.
+ 6. When analysis, red team, panel, and PEV-A are complete, load `synthesize` with
+    the `skill` tool. It writes `assessment/ASSESSMENT.md` and
+    `assessment/DECISIONS.md`, then records the H1 route.
+```
 
 ## 修复关联
 
-- 期望 `fix: direct`（gate 或 skill/模板的契约对齐）。
+- fix: `2026-11-14-panel-authoring-contract`（同域 bug 共享一个 fix change；本卡 源卡）。
 - oracle：`openspec/specs/expert-panel/spec.md:68-72`（语义要求，无标签要求）。
+- 落地: `packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md`, `tests/contracts/presets.spec.mjs`
