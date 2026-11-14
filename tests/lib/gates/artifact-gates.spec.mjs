@@ -10,7 +10,7 @@ import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { checkAuthorize } from '../../../packages/bizsim-pack/src/lib/gates/authorize.mjs';
 import { V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/final.mjs';
-import { writeBasis, writeFinal } from '../../helpers/run.mjs';
+import { confirmFrame, writeAssessment, writeBasis, writeFinal, writeScenarios } from '../../helpers/run.mjs';
 import { BP } from '../../helpers/paths.mjs';
 
 const bp = BP;
@@ -467,4 +467,38 @@ test('the authorize gate rejects a mismatched basis digest and accepts the match
   });
   const good = checkAuthorize(runDir);
   assert.equal(good.ok, true, good.errors.join('; '));
+});
+
+test('a heading inside a fenced block does not satisfy the gate', () => {
+  // structure: a stale CURRENT plus a fenced phase line must not pass
+  const structured = freshRun();
+  confirmFrame(structured);
+  mutateState(structured, (state) => { state.phase = 'framed'; });
+  const current = path.join(structured, 'CURRENT.md');
+  const stale = fs.readFileSync(current, 'utf8').replace('- phase: framed', '- phase: intake');
+  fs.writeFileSync(current, `${stale}\n\`\`\`\n- phase: framed\n\`\`\`\n`, 'utf8');
+  assert.equal(runGate(structured, 'structure').ok, false, 'a fenced phase line satisfied structure');
+
+  // assessment: a fenced heading is not a section
+  const assessed = freshRun();
+  writeAssessment(assessed);
+  writeScenarios(assessed);
+  const assessment = path.join(assessed, 'assessment/ASSESSMENT.md');
+  fs.writeFileSync(
+    assessment,
+    fs.readFileSync(assessment, 'utf8').replace('## Core conclusion', '\`\`\`\n## Core conclusion\n\`\`\`'),
+    'utf8',
+  );
+  assert.equal(runGate(assessed, 'assessment').ok, false, 'a fenced heading satisfied assessment');
+
+  // basis: a fenced readiness heading is not a section
+  const based = freshRun();
+  writeBasis(based);
+  const basis = path.join(based, 'basis/BASIS.md');
+  fs.writeFileSync(
+    basis,
+    fs.readFileSync(basis, 'utf8').replace('## Readiness Summary', '\`\`\`\n## Readiness Summary\n\`\`\`'),
+    'utf8',
+  );
+  assert.equal(runGate(based, 'basis').ok, false, 'a fenced heading satisfied basis');
 });

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { exists, read } from '../read.mjs';
-import { has } from '../md.mjs';
+import { hasLine } from '../md.mjs';
 import { basisDigest } from '../digest.mjs';
 import { hasDecisionTypeAt } from '../ledger.mjs';
 import { readState, sha256 } from '../state.mjs';
@@ -116,7 +116,7 @@ export function checkStructure(runDir) {
       if (actual !== state.bp_sha256) errors.push('input/BP.md does not match bp_sha256');
     }
     const current = path.join(runDir, 'CURRENT.md');
-    if (exists(current) && !has(read(current), `- phase: ${state.phase}`)) {
+    if (exists(current) && !hasLine(read(current), `- phase: ${state.phase}`)) {
       errors.push('CURRENT.md is not derived from state.json (phase mismatch)');
     }
     const final = path.join(runDir, 'deliverables/FINAL.md');

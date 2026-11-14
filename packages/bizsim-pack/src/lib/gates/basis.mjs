@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { exists, read } from '../read.mjs';
-import { has, sectionTable } from '../md.mjs';
+import { hasSection, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
 import { isRecord } from '../value.mjs';
 
@@ -87,7 +87,7 @@ export function checkBasis(runDir) {
   const basis = path.join(runDir, 'basis/BASIS.md');
   if (!exists(basis)) return { ok: false, errors: ['missing basis/BASIS.md'] };
   const text = read(basis);
-  if (!has(text, '## Readiness Summary')) errors.push('missing ## Readiness Summary');
+  if (!hasSection(text, '## Readiness Summary')) errors.push('missing ## Readiness Summary');
 
   const markdownIds = new Set();
   const table = sectionTable(text, 'Basis Items');

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { decisionRows } from '../ledger.mjs';
 import { exists, read } from '../read.mjs';
-import { has, headerValue, sectionBody } from '../md.mjs';
+import { hasSection, headerValue, sectionBody } from '../md.mjs';
 import { readState } from '../state.mjs';
 
 const STATUSES = ['draft', 'accepted', 'revised', 'rejected'];
@@ -80,8 +80,8 @@ export function checkAssessment(runDir) {
   const assessment = path.join(runDir, 'assessment/ASSESSMENT.md');
   if (!exists(assessment)) return { ok: false, errors: ['missing assessment/ASSESSMENT.md'] };
   const text = read(assessment);
-  if (!has(text, '## Core conclusion')) errors.push('missing ## Core conclusion');
-  if (!has(text, '## Human decisions needed')) errors.push('missing ## Human decisions needed');
+  if (!hasSection(text, '## Core conclusion')) errors.push('missing ## Core conclusion');
+  if (!hasSection(text, '## Human decisions needed')) errors.push('missing ## Human decisions needed');
 
   let state = null;
   try {
