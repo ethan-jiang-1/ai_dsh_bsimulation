@@ -36,6 +36,32 @@ test('a structural has() needle is named', () => {
   assert.match(violationsIn("has(text, '## Core conclusion')", 'packages/bizsim-pack/src/lib/gates/x.mjs').join('; '), /structural has\(\)/);
 });
 
+test('bare key-line, fence, heading, table and raw-write variants are named', () => {
+  const lib = (file) => `packages/bizsim-pack/src/lib/${file}`;
+  const cases = [
+    ['/^- brief_digest:/.test(l)', 'key-line scan'],
+    ['/^-\\s+status:/.test(l)', 'key-line scan'],
+    ['/^\\s*[-*]\\s+(\\w+):/.exec(l)', 'key-line scan'],
+    ['/^```/.test(l)', 'fence scan'],
+    ['/^~~~/.test(l)', 'fence scan'],
+    ['/^\\s*```/.test(l)', 'fence scan'],
+    ['/^(#{1,6})\\s/.exec(l)', 'heading scan'],
+    ['/^ {0,3}#{1,6} /.test(l)', 'heading scan'],
+    ["l.startsWith('#')", 'heading scan'],
+    ['/^\\s*\\|/.test(l)', 'table-row scan'],
+    ["l[0]==='|'", 'table-row scan'],
+    ["l.charAt(0)==='|'", 'table-row scan'],
+    ["fs.promises.writeFile(f, 'x')", 'raw file write'],
+    ["fsp.writeFile(f, 'x')", 'raw file write'],
+    ["import {writeFileSync} from 'node:fs';", 'raw file write'],
+    ['fs.createWriteStream(f)', 'raw file write'],
+    ['fs.renameSync(a, b)', 'raw file write'],
+  ];
+  for (const [source, id] of cases) {
+    assert.match(violationsIn(source, lib('gates/x.mjs')).join('; '), new RegExp(id), source);
+  }
+});
+
 test('iterating a section body for content is allowed', () => {
   const source = "export function checkX(text) {\n  for (const line of text.split('\\n')) {\n    if (line.startsWith('- ')) continue;\n  }\n}\n";
   assert.deepEqual(violationsIn(source, 'packages/bizsim-pack/src/lib/gates/x.mjs'), []);

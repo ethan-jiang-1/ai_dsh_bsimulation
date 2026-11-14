@@ -86,7 +86,10 @@ export function writeTransaction(rootDir, entries, deps = {}) {
       }
     }
     for (const tmp of temps) fs.rmSync(tmp, { force: true });
-    if (error instanceof GrammarError) throw error;
+    if (error instanceof GrammarError) {
+      if (rollbackErrors.length > 0) error.message += ` (rollback failed: ${rollbackErrors.join('; ')})`;
+      throw error;
+    }
     const suffix = rollbackErrors.length > 0 ? ` (rollback failed: ${rollbackErrors.join('; ')})` : '';
     throw new GrammarError(RULE.TRANSACTION, `transaction commit failed: ${error.message}${suffix}`);
   }

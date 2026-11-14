@@ -36,25 +36,25 @@ const STORAGE_CHANNEL_FILES = new Set([
 export const PATTERNS = [
   {
     id: 'table-row scan',
-    re: /\.startsWith\(['"`]\|['"`]\)|\.split\((?:['"`]\|['"`]|\/\\\|\/)\)|\/\^\\\||new\s+RegExp\(\s*['"`]\^\\\\\|/,
+    re: /\.startsWith\(['"`]\|['"`]\)|\.split\((?:['"`]\|['"`]|\/\\\|\/)\)|\/\^(?:\\s\*)?\\\||new\s+RegExp\(\s*['"`]\^\\\\\||\[0\]\s*===?\s*['"`]\||charAt\(0\)\s*===?\s*['"`]\|/,
   },
   {
     id: 'heading scan',
-    re: /\/\^#(?:\{\d+(?:,\d+)?\}|\+|#+)?\\s|\.startsWith\(['"`]#{1,6}\s|new\s+RegExp\(\s*['"`]\^#+/,
+    re: /\/\^\(?(?: \{0,3\})?#|\.startsWith\(['"`]#|new\s+RegExp\(\s*['"`]\^#+/,
   },
   {
     id: 'fence scan',
-    re: /\.startsWith\(['"`](?:```|~~~)|\/\^(?:\\s\*)?\(?`\{3,\}/,
+    re: /\.startsWith\(['"`](?:```|~~~)|\/\^(?:\\s\*)?\(?[`~]/,
   },
   {
     id: 'key-line scan',
-    re: /\/\^(?:\\s\*)?-\??(?:\\s\*|\s+)(?:\([^)]+\)|[A-Za-z0-9_-]+):\\s\*/,
+    re: /\/\^(?:\\s\*)?(?:-|\[-\*\])\??(?:\\s\*|\\s\+|\s+)(?:\([^)]+\)|[A-Za-z0-9_-]+):/,
   },
   { id: 'verdict regex', re: /validation_verdict:\\s\*/i },
   { id: 'structural has()', re: /\bhas\([^,]+,\s*['"`](##\s|-\s|\|\s)/ },
   {
     id: 'raw file write',
-    re: /\bfs\.(?:writeFileSync|appendFileSync)\s*\((?![^\n;]*flag:\s*['"`]wx['"`])/,
+    re: /\bfs\.(?:promises\.)?(?:writeFileSync|appendFileSync|writeFile|appendFile|createWriteStream|renameSync)\s*\((?![^\n;]*flag:\s*['"`]wx['"`])|\bfsp\.(?:writeFile|appendFile|rename)\s*\(|import\s*\{[^}]*\b(?:writeFileSync|appendFileSync|writeFile|appendFile|createWriteStream|renameSync)\b[^}]*\}\s*from\s*['"](?:node:)?fs/,
     skipFiles: STORAGE_CHANNEL_FILES,
   },
 ];
