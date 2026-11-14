@@ -277,7 +277,7 @@ archived design」，那就**不要加 gate**；把这句话写进表头，并�
 三张卡互不依赖，可以分别走 1 个 change；如果一起做，也仍然建议拆开，因为 B/C 是 tooling、
 A 是 process contract，review 的边界不同。
 
-B 已归档：[2026-11-14-research-thread-closed-depth](../../_archive/issues/2026-11-14-research-thread-closed-depth.md)
+B 已归档：[2026-11-14-research-thread-closed-depth](../../issues/2026-11-14-research-thread-closed-depth.md)
 （2026-11-14）；C/A 等 B 走通后再决定。
 
 ## 7. 不该借的（附理由与测量）

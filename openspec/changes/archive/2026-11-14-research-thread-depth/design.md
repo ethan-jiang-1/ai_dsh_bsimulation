@@ -11,7 +11,7 @@ runs in the pre-commit fast gate, so a new rule is enforced at the first durable
 checkpoint.
 
 The source card is `_backlog/issues/2026-11-14-research-thread-closed-depth.md`.
-Its research is `_backlog/research/2026-11-13-notes-discipline-borrow/`, material
+Its research is `_backlog/_archive/research/2026-11-13-notes-discipline-borrow/`, material
 §5.2. The DSH analogue pins the note tree at exactly three segments
 (`dsh:scripts/agent-note-tree.ts:67`) because a deeper file would be invisible to
 the walk. This change borrows that property, not the location: no `notes/` layer

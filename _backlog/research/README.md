@@ -85,10 +85,12 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-11-13-notes-discipline-borrow/](2026-11-13-notes-discipline-borrow/README.md) | DSH 的 notes 纪律，我们借鉴到哪一层、还缺哪几段、哪些不该照搬？ | —（用户请求 2026-11-13；B 已归档，C/A 候选） | 1 |
+
+（无活跃研究题。）
 
 此前各题（产品旅程、workspace 边界、plugin-as-product、插件生命周期、第七维第一/二/三轮大扫除、
-DSH 编排原生契合、测试策略对照、为什么 bug 会漏出）的消费者都已落地或转卡，题目录整体迁入归档区。归档题名见
+DSH 编排原生契合、测试策略对照、为什么 bug 会漏出、notes 纪律对照）的消费者都已落地或转卡，
+题目录整体迁入归档区。归档题名见
 [_archive/research/README.md](../_archive/research/README.md)；本页只列活跃题名，不重复逐文件清单。
 
 ## 维护

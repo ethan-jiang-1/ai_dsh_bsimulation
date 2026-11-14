@@ -10,7 +10,7 @@ review_note: Red-first tests: 5 new rules failed before the implementation, 16/1
 
 # Issue: research 题的第三层闭合：材料平铺、子目录闭集、索引反向校验
 
-> 来源：[notes-discipline-borrow](../../research/2026-11-13-notes-discipline-borrow/README.md)
+> 来源：[notes-discipline-borrow](../research/2026-11-13-notes-discipline-borrow/README.md)
 > 的 §5.2 / §6（候选 B）。
 >
 > 结论/去向：补 research shape gate 的深度与索引对称；不新增载体、不改产品行为。
