@@ -142,6 +142,7 @@ One line per durable decision. Rationale lives in the linked change design or
 | D133 | The test-lane naming SSOT is `docs/testing.md` + `checks/test/lanes.mjs`; `openspec/schemas/bizsim/schema.yaml` and the tasks template project the suffixes, and `tests/checks/lane-ssot.test.mjs` fails if the three disagree | 2026-11-13 | `test-asset-naming`; the landing contract now carries the naming rule |
 | D134 | The recorded-turn baseline is one projected Lead session fixture (`snapshots/session/lead-short/session.v4.jsonl`) replayed keylessly via `@deepseek-ai/dsh-llm-replay`; refresh is human-only, and the fixture test pins persona/tools/answer/projection rather than a CI Web loop | 2026-11-13 | `recorded-turn-baseline`; L1 evidence, limit named |
 | D135 | Headless one-shot runs use `dev/headless.sh`, which forces the repo home and mounts `@deepseek-ai/dsh-credentials-local` into the headless profile; bare `dsh headless` lacks the store and reports `MISSING_CREDENTIAL` | 2026-11-13 | `headless-credentials`; the profile insert is idempotent and tested |
+| D136 | The research thread tree is closed at three levels: root `.md` materials only; subdirectories limited to `candidates/` (drafts, no frontmatter) and the `diagrams/`/`ux/` asset groups (flat, at least two non-hidden files, no Markdown); the shelf index and the directory are checked two ways | 2026-11-14 | `research-thread-depth`; `checks/gates/research.mjs` + `_backlog/research/README.md` own the shape; the gate proves shape, not evidence quality |
 
 ## Superseded / amended
 

@@ -11,9 +11,9 @@ review_note: Owner 2026-11-13 拍板三条长期选项；agent 逐条复核了 v
 
 > 问题：我们的测试资产为什么反复返工；DSH 那套"让绿有意义"的证据系统（分层、命名、入口真实性、防漏面、决策程序、复盘回路）哪些该借、哪些不该抄、怎样分阶段落地？
 > 消费者：owner 直接指派（2026-11-13 测试资产返工复盘）；上游结论见 [why-bugs-escape](../2026-11-13-why-bugs-escape/README.md)
-> 产出的卡：[test-evidence-shape](../../_archive/issues/2026-11-13-test-evidence-shape.md)（车道 / 客户端模块图 / 模型可见面，3 changes）
+> 产出的卡：[test-evidence-shape](../../issues/2026-11-13-test-evidence-shape.md)（车道 / 客户端模块图 / 模型可见面，3 changes）；派生 [test-asset-naming](../../issues/2026-11-13-test-asset-naming.md)、[bug-guard-loop](../../issues/2026-11-13-bug-guard-loop.md)
 > 结论：长期优先已定——车道先行、客户端改成模块图（不止抽逻辑）、模型可见面先快照后回放；规模不抄，只抄形状。
-> 归档：—
+> 归档：2026-11-13
 
 ## 材料
 

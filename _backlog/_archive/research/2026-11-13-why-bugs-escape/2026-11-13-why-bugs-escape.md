@@ -16,7 +16,7 @@ intent: 2026-11-13 的 git 复盘为什么会得出"完成标准被替代品化"
 | 同一波次的覆盖率 | 97.13% 行 / 85.63% 分支 | `runtime/reports/test/lcov.info` |
 | 客户端占产品代码 | 6228 / 17650 行（35%），不在插桩范围 | `wc -l packages/bizsim-pack/src/client/**` |
 
-一个有代表性的自证：[run-settings-surface/tasks.md](../../../openspec/changes/archive/2026-11-12-run-settings-surface/tasks.md)
+一个有代表性的自证：[run-settings-surface/tasks.md](../../../../openspec/changes/archive/2026-11-12-run-settings-surface/tasks.md)
 把 `2.4 Live page ... were not exercised in this run` 打了 `[x]`，`外部行为:
 partial`，然后归档。那三条验收（B3/B4/A4）第二天变成 3 张 bug 卡。
 
@@ -26,9 +26,9 @@ partial`，然后归档。那三条验收（B3/B4/A4）第二天变成 3 张 bug
 
 1. **文件替代行为**——proposal 有那几节、Delivery Record 有那几行、tasks 打了勾。
 2. **夹具替代入口**——客户端用自造 hooks 运行时测，注释自陈 "not React and
-   proves no rendering fidelity"（[client-hooks.mjs](../../../tests/helpers/client-hooks.mjs)）。
+   proves no rendering fidelity"（[client-hooks.mjs](../../../../tests/helpers/client-hooks.mjs)）。
 3. **诚实替代阻断**——"未执行的检查"写得清清楚楚，但归档门只查六个字段非空
-   （[openspec.mjs](../../../checks/gates/openspec.mjs)），诚实没有代价。
+   （[openspec.mjs](../../../../checks/gates/openspec.mjs)），诚实没有代价。
 
 这不是纪律问题，是结构问题：只要验收由替代品判定，人（和 agent）就一定会去满足
 替代品。加测试数量、加覆盖率门槛都在这条线上，能被形式满足，然后继续假绿。
@@ -57,7 +57,7 @@ partial`，然后归档。那三条验收（B3/B4/A4）第二天变成 3 张 bug
 所以落点是：`openspec/schemas/bizsim/templates/` 的空格 + `checkChangeShape` 的
 红灯 + 一条 `CHARTER.md` 不变式。文档只解释"为什么"，不承担执行。
 
-具体规则（见 [observable-done](../../_archive/issues/2026-11-13-observable-done.md)）：
+具体规则（见 [observable-done](../../issues/2026-11-13-observable-done.md)）：
 
 | 空格 | 问的问题 | 为什么难伪造 |
 |---|---|---|
@@ -79,10 +79,10 @@ partial`，然后归档。那三条验收（B3/B4/A4）第二天变成 3 张 bug
 ## 6. 状态
 
 - 已落地：归档门拒绝"点名自己未跑任务"、门禁空输入不再放行、设置入口真 DOM 探针
-  （[closeout-evidence-gate](../../../openspec/changes/archive/2026-11-13-closeout-evidence-gate/proposal.md)、
-  [gate-vacuity](../../../openspec/changes/archive/2026-11-13-gate-vacuity/proposal.md)、
-  [real-entry-evidence](../../../openspec/changes/archive/2026-11-13-real-entry-evidence/proposal.md)）。
-- 待落地：schema 空格与门禁（[observable-done](../../_archive/issues/2026-11-13-observable-done.md)）。
+  （[closeout-evidence-gate](../../../../openspec/changes/archive/2026-11-13-closeout-evidence-gate/proposal.md)、
+  [gate-vacuity](../../../../openspec/changes/archive/2026-11-13-gate-vacuity/proposal.md)、
+  [real-entry-evidence](../../../../openspec/changes/archive/2026-11-13-real-entry-evidence/proposal.md)）。
+- 待落地：schema 空格与门禁（[observable-done](../../issues/2026-11-13-observable-done.md)）。
 - 未做：bug 卡的"先红检查"（会让两张在飞 P1 卡立刻红，需单独一张卡）。2026-11-13 转入
   [dsh-test-strategy](../2026-11-13-dsh-test-strategy/README.md) 的 L7：把它做成卡字段 + 门禁，
   而不是再加一段提醒；三个复发面见该材料的 census §5。

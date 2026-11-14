@@ -163,6 +163,96 @@ test('a compliant shelf passes, and candidates/ or binary assets are not materia
   assert.equal(result.ok, true);
 });
 
+test('an unknown thread subdirectory is red', () => {
+  const root = tempRoot();
+  write(root, '_backlog/research/README.md', indexPage(['2026-10-30-thread']));
+  write(root, '_backlog/research/2026-10-30-thread/README.md', titlePage('thread'));
+  write(root, '_backlog/research/2026-10-30-thread/analysis/raw.md', '# raw\n');
+  expectError(
+    checkResearchShape(root),
+    /2026-10-30-thread: unknown thread subdirectory: analysis/,
+    'unknown subdirectory',
+  );
+});
+
+test('an asset group may not carry Markdown, and its own subdirectories are red', () => {
+  const root = tempRoot();
+  write(root, '_backlog/research/README.md', indexPage(['2026-10-30-thread']));
+  write(root, '_backlog/research/2026-10-30-thread/README.md', titlePage('thread'));
+  write(root, '_backlog/research/2026-10-30-thread/ux/notes.md', '# notes\n');
+  write(root, '_backlog/research/2026-10-30-thread/ux/shot.png', 'png');
+  expectError(
+    checkResearchShape(root),
+    /2026-10-30-thread: asset group ux\/ may not contain Markdown: notes\.md/,
+    'markdown asset',
+  );
+
+  write(root, '_backlog/research/2026-10-30-thread/ux/notes.md', '');
+  write(root, '_backlog/research/2026-10-30-thread/ux/sub/deep.png', 'png');
+  expectError(
+    checkResearchShape(root),
+    /2026-10-30-thread: nested directory is not allowed under ux\/: sub/,
+    'nested group',
+  );
+});
+
+test('an asset group needs at least two non-hidden files', () => {
+  const root = tempRoot();
+  write(root, '_backlog/research/README.md', indexPage(['2026-10-30-thread']));
+  write(root, '_backlog/research/2026-10-30-thread/README.md', titlePage('thread'));
+  write(root, '_backlog/research/2026-10-30-thread/diagrams/one.png', 'png');
+  write(root, '_backlog/research/2026-10-30-thread/diagrams/.DS_Store', 'hidden');
+  expectError(
+    checkResearchShape(root),
+    /2026-10-30-thread: asset group diagrams\/ needs at least two non-hidden files/,
+    'single-file group',
+  );
+});
+
+test('a nested directory under candidates/ is red', () => {
+  const root = tempRoot();
+  write(root, '_backlog/research/README.md', indexPage(['2026-10-30-thread']));
+  write(root, '_backlog/research/2026-10-30-thread/README.md', titlePage('thread'));
+  write(root, '_backlog/research/2026-10-30-thread/candidates/sub/draft.md', '# draft\n');
+  expectError(
+    checkResearchShape(root),
+    /2026-10-30-thread: nested directory is not allowed under candidates\/: sub/,
+    'nested candidates',
+  );
+});
+
+test('the shelf index may not name a missing thread', () => {
+  const root = tempRoot();
+  write(root, '_backlog/research/README.md', indexPage(['2026-10-30-thread', '2026-10-30-missing']));
+  write(root, '_backlog/research/2026-10-30-thread/README.md', titlePage('thread'));
+  expectError(
+    checkResearchShape(root),
+    /index names a missing thread: 2026-10-30-missing/,
+    'reverse index',
+  );
+});
+
+test('a closed set with candidates/ and two-file asset groups passes', () => {
+  const root = tempRoot();
+  for (const shelf of ['_backlog/research', '_backlog/_archive/research']) {
+    write(root, `${shelf}/README.md`, indexPage(['2026-10-30-thread']));
+    write(root, `${shelf}/2026-10-30-thread/README.md`, titlePage('thread', {
+      materials: ['analysis.md'],
+      archive: shelf.includes('_archive') ? '2026-10-30' : '—',
+    }));
+    write(root, `${shelf}/2026-10-30-thread/analysis.md`, shelf.includes('_archive') ? '# analysis\n' : material());
+    write(root, `${shelf}/2026-10-30-thread/candidates/wip.md`, '# draft\n');
+    write(root, `${shelf}/2026-10-30-thread/diagrams/a.png`, 'png');
+    write(root, `${shelf}/2026-10-30-thread/diagrams/b.png`, 'png');
+    write(root, `${shelf}/2026-10-30-thread/ux/a.png`, 'png');
+    write(root, `${shelf}/2026-10-30-thread/ux/b.png`, 'png');
+    write(root, `${shelf}/2026-10-30-thread/shot.png`, 'png');
+  }
+  const result = checkResearchShape(root);
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.ok, true);
+});
+
 test('a missing shelf is not an error', () => {
   const result = checkResearchShape(tempRoot());
   assert.equal(result.ok, true);

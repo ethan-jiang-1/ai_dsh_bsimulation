@@ -20,7 +20,7 @@ intent: 把 DSH 的证据系统拆到可迁移的程度，用我方实测与 26 
 
 ### 1.1 绿的意义来自证据链，不来自测试数量
 
-[docs/testing.md](../../../vendor/dsh/docs/testing.md) 开篇："the rules that keep a green suite meaningful." 落成四处机制：
+[docs/testing.md](../../../../vendor/dsh/docs/testing.md) 开篇："the rules that keep a green suite meaningful." 落成四处机制：
 
 - CI 的 `all-checks-passed` 把 `skipped` 与 `failure`/`cancelled` 一起判红——"没跑"不算"过了"。
 - with-key e2e 缺 secret 时 preflight **硬失败**，不是静默跳过；原文："Self-skip keeps secretless CI and keyless contributors unblocked; **it is not a cost signal**."
@@ -37,23 +37,23 @@ intent: 把 DSH 的证据系统拆到可迁移的程度，用我方实测与 26 
 
 ### 1.3 空间机械穷尽
 
-一个测试文件属于哪一层，由**后缀 + 目录唯一决定**；8 份运行配置各自认领、include/exclude 互斥。共享 fixture 刻意放在 include 之外（例如 [tool-fs 的 harness](../../../vendor/dsh/packages/fs/tool-fs/tests/harness.ts)：import 它不会重复注册别人的 `describe`）。豁免必须逐条、带理由、带移除条件。没有"谁都能跑"的中间地带，所以"有一份测试没人跑"很难发生。
+一个测试文件属于哪一层，由**后缀 + 目录唯一决定**；8 份运行配置各自认领、include/exclude 互斥。共享 fixture 刻意放在 include 之外（例如 [tool-fs 的 harness](../../../../vendor/dsh/packages/fs/tool-fs/tests/harness.ts)：import 它不会重复注册别人的 `describe`）。豁免必须逐条、带理由、带移除条件。没有"谁都能跑"的中间地带，所以"有一份测试没人跑"很难发生。
 
 命名是同一件事的另一个面：文件名决定层与所有权——`*.e2e.ts` 不进 unit，各包的共享 harness（`harness.ts`）不被任何 include 选中；用例标题是**行为命题、现在时、不用 "should"**（`describe('disposal leaves the two-state status contract balanced')`）；期望文件的命名也被单独的门守护——`expected-filenames` 禁止 `golden`，强制 `expected`。DSH 把"名字"当契约用：读到名字就知道它属于哪条车道、谁维护、能不能当证据。
 
 ### 1.4 真实入口是脊柱
 
-unit（真依赖，只 mock 模型/网络/时钟）→ REAL composition → built artifact → shipped profile + 一个 prompt。这条脊柱的学费是 [postmortem 0001](../../../vendor/dsh/docs/postmortem/0001-acp-default-export-drops-inject.md)：178 个绿测试 + 100% 行覆盖，ACP 在真编辑器连上的瞬间崩——因为所有测试都从"手搭的插件对象"进入，从不经过 Loader 的 `unwrapExports`，也从不经过真实的 fiber 拓扑。原话："Coverage proves lines *ran*; it says nothing about whether the feature works *the way it ships*."
+unit（真依赖，只 mock 模型/网络/时钟）→ REAL composition → built artifact → shipped profile + 一个 prompt。这条脊柱的学费是 [postmortem 0001](../../../../vendor/dsh/docs/postmortem/0001-acp-default-export-drops-inject.md)：178 个绿测试 + 100% 行覆盖，ACP 在真编辑器连上的瞬间崩——因为所有测试都从"手搭的插件对象"进入，从不经过 Loader 的 `unwrapExports`，也从不经过真实的 fiber 拓扑。原话："Coverage proves lines *ran*; it says nothing about whether the feature works *the way it ships*."
 
 ### 1.5 漏一次，长一条规则
 
-postmortem → 政策一行 + 一条守卫测试 + 包级常驻条令。0001 同时滋养了政策（"test the real entry path"）、[packages/AGENTS.md](../../../vendor/dsh/packages/AGENTS.md)（plugin exports 形态、`ctx.get`）和 45 个 spec 里的导出守卫。政策只有 55 行，因为**每一行都是一道疤**，理由写在 54 篇 note 里，不占政策的行数。
+postmortem → 政策一行 + 一条守卫测试 + 包级常驻条令。0001 同时滋养了政策（"test the real entry path"）、[packages/AGENTS.md](../../../../vendor/dsh/packages/AGENTS.md)（plugin exports 形态、`ctx.get`）和 45 个 spec 里的导出守卫。政策只有 55 行，因为**每一行都是一道疤**，理由写在 54 篇 note 里，不占政策的行数。
 
 ### 1.6 一条成本政策
 
 - 真实推理在这里便宜（厂商把成本内部化），所以 e2e 不按 token 削减，而按"可信事件 + 独立 workflow + preflight"隔离。
 - 手动 lane（`.perf` / `.stress`）显式命名、绝不进 required。
-- 本地不默认全量：[dsh-pre-push-checks](../../../vendor/dsh/.agents/skills/dsh-pre-push-checks/SKILL.md) 让每个 diff 选**最窄**的证据；穷尽覆盖与平台矩阵归 CI。
+- 本地不默认全量：[dsh-pre-push-checks](../../../../vendor/dsh/.agents/skills/dsh-pre-push-checks/SKILL.md) 让每个 diff 选**最窄**的证据；穷尽覆盖与平台矩阵归 CI。
 
 ### 1.7 决策程序（本专题对 DSH 实践的提炼，不是它的成文文件）
 
@@ -112,7 +112,7 @@ postmortem → 政策一行 + 一条守卫测试 + 包级常驻条令。0001 同
 
 ### 3.2 客户端 harness 随 bug 长大
 
-[tests/helpers/client-bundle.mjs](../../../tests/helpers/client-bundle.mjs) 里那个 `hookedReact`，注释就是它的边界："state keeps its initial value, **effects never run**"。客户端 `parts/` 有 26 个 `useState`、22 个 `useEffect`——这 22 个 effect 行为在那套 harness 下**结构上不可达**。
+[tests/helpers/client-bundle.mjs](../../../../tests/helpers/client-bundle.mjs) 里那个 `hookedReact`，注释就是它的边界："state keeps its initial value, **effects never run**"。客户端 `parts/` 有 26 个 `useState`、22 个 `useEffect`——这 22 个 effect 行为在那套 harness 下**结构上不可达**。
 
 11-12/13 那波 13 个客户端 bug（31-settings-store 的 5 轮连环、bind 失败、owner guard、入口文案）全部落在 effect/timer/store 路径上。修 bug 时补了 `hooksRuntime`（effects 真跑、依赖比较、settle 循环），代价是 6 处真 sleep；最近一次提交（`e55c5f6`）又把两套统一成 `client-bundle.mjs`。
 
@@ -149,10 +149,10 @@ DSH 的 M7 之所以有效，不是因为它"复盘"，是因为它规定复盘�
 
 不要在一场"向 DSH 学习"的运动里，把自己已经做对的东西拆了：
 
-1. **[docs/spec-trace.md](../../../docs/spec-trace.md)**：176 条 requirement 1:1 对到一条具名测试，且由 `spec-trace.spec.mjs` 守。DSH 没有这张表（它靠政策 + 快照 + 评审）。这是独有的"需求→证据"骨架；应该保留，并让它指向**车道**而不只是文件。
-2. **`accepted-contract consistency` 这个中间证据等级**（[evaluation.md](../../../docs/evaluation.md)）。DSH 对"手搭挂载"是一票否决；我们用三个等级把"证明了契约"和"证明了入口"分开，更诚实。保留它，但要用真入口把 `ui` 面的等级顶上去。
+1. **[docs/spec-trace.md](../../../../docs/spec-trace.md)**：176 条 requirement 1:1 对到一条具名测试，且由 `spec-trace.spec.mjs` 守。DSH 没有这张表（它靠政策 + 快照 + 评审）。这是独有的"需求→证据"骨架；应该保留，并让它指向**车道**而不只是文件。
+2. **`accepted-contract consistency` 这个中间证据等级**（[evaluation.md](../../../../docs/evaluation.md)）。DSH 对"手搭挂载"是一票否决；我们用三个等级把"证明了契约"和"证明了入口"分开，更诚实。保留它，但要用真入口把 `ui` 面的等级顶上去。
 3. **Delivery Record 的 `未执行的检查` + closeout 门**：归档门拒绝"点名自己未跑任务"的 change，vacuity 规则拒绝空输入。这是把"skipped=失败"下沉到单个 change 的粒度。
-4. **每文件 hermetic home**（[checks/test/preload.mjs](../../../checks/test/preload.mjs)）：每个测试文件一个空 temp `DSH_HOME`，把"读到开发者 home"变成一条会红的守卫。与 DSH 的 "own each acquired resource" 同源，刚用 122–157s→32–39s 证明了价值。
+4. **每文件 hermetic home**（[checks/test/preload.mjs](../../../../checks/test/preload.mjs)）：每个测试文件一个空 temp `DSH_HOME`，把"读到开发者 home"变成一条会红的守卫。与 DSH 的 "own each acquired resource" 同源，刚用 122–157s→32–39s 证明了价值。
 5. **keyless 必需 + controlled observation 显式标注**：我们不是模型厂，没有"推理便宜"的前提；把真模型回合标成受控观察、不冒充门，是对的。with-key 政策不能照搬。
 6. **一张已经真实维护的成本地图**：`tests/lib/README.md` 的 "Suites that drive the CLI" 列了 21 个直接起进程的套件，并由 `doc-structure.spec.mjs` 与源码逐条对齐（多一个少一个都红）。绝大多数仓库连"哪些测试贵"都不知道；我们知道了，只是还没把它变成开关。L1 不是从零建车道，是把这张表提升成机制。
 
@@ -174,7 +174,7 @@ DSH 的 M7 之所以有效，不是因为它"复盘"，是因为它规定复盘�
 ### L1 证据车道
 
 - **机制**：DSH 的"空间完备"不靠自觉，靠文法。我们的目录已经分了关切，`tests/lib/README.md` 也已经有被门禁锁住的成本清单——但命令还是只有一个 glob，所以"知道哪些贵"没有变成"能只跑便宜的"。
-- **最小形态**（2026-11-13 定稿，D129）：`*.spec.mjs`（进程内）、`*.e2e.mjs`（起子进程）、`*.entry.mjs`（真浏览器 / 真 tarball / 真 profile）；`tests/checks/*.test.mjs` 保持开发门车道。四条命令：`test:spec` / `test:e2e` / `test:entry` / `test:checks`，`pnpm test` 仍跑全部。把 [suite-discovery.test.mjs](../../../tests/checks/suite-discovery.test.mjs) 从"每个文件被某个 glob 覆盖"升级为"**恰好命中一条车道**"；顺带一条 10 行的命名门（`golden` → 红，`expected` 才对）。
+- **最小形态**（2026-11-13 定稿，D129）：`*.spec.mjs`（进程内）、`*.e2e.mjs`（起子进程）、`*.entry.mjs`（真浏览器 / 真 tarball / 真 profile）；`tests/checks/*.test.mjs` 保持开发门车道。四条命令：`test:spec` / `test:e2e` / `test:entry` / `test:checks`，`pnpm test` 仍跑全部。把 [suite-discovery.test.mjs](../../../../tests/checks/suite-discovery.test.mjs) 从"每个文件被某个 glob 覆盖"升级为"**恰好命中一条车道**"；顺带一条 10 行的命名门（`golden` → 红，`expected` 才对）。
 - **验收与反例**：把 `did-settlement.e2e.mjs` 改名 `*.spec.mjs` 后 `pnpm test:spec` 拒绝它（spec 车道起进程）；把一条 e2e 文件放回 spec 车道，discovery 门红。反例：只改名、不给独立命令与预算——形同虚设。
 
 ### L2 政策页
@@ -192,7 +192,7 @@ DSH 的 M7 之所以有效，不是因为它"复盘"，是因为它规定复盘�
 ### L4 客户端真入口车道
 
 - **机制**：postmortem 0001 的教训——手搭的挂载路径全绿，真实加载路径无人证明；"a guard only guards if the regression fails it"。
-- **最小形态**：把 [probes/e2e/dom-replay.mjs](../../../probes/e2e/dom-replay.mjs) 从"PR 上的可选探针"提升为 required 车道的 `*.entry.test.mjs`，覆盖四个 tab 首屏 + 设置入口改值后的文案 + 一个错误态；真 bundle、真 React、真 host。假运行时契约套件保留为 `accepted-contract consistency`，不再冒充 `ui` 面的证明。
+- **最小形态**：把 [probes/e2e/dom-replay.mjs](../../../../probes/e2e/dom-replay.mjs) 从"PR 上的可选探针"提升为 required 车道的 `*.entry.test.mjs`，覆盖四个 tab 首屏 + 设置入口改值后的文案 + 一个错误态；真 bundle、真 React、真 host。假运行时契约套件保留为 `accepted-contract consistency`，不再冒充 `ui` 面的证明。
 - **验收与反例**：删掉 `inject` 数组里的一项 → entry 车道红；同一文案的 zh/en 两脸各断言一次，只改一侧 → 红。反例：用 jsdom + 假 React 代替，等于今天。
 - **同卡附一条 10 行的导出形态守卫**（postmortem 0001 的最小投影）：客户端的真实挂载路径是 `bootClient` → `ctx.plugin(Loader)` → 每个 manifest row 一次 `loader.create`（`vendor/dsh/packages/client/web/src/boot-client.ts:36`），而 Loader 的 `unwrapExports` 优先取 `.default`（`vendor/dsh/vendor/loader/src/index.ts:201`）。我们测试里的假 loader 只调 `factory`、从不 unwrap——所以 `client.js` 里只要出现一个 `export default`，生产的 `inject` 会被丢掉，而 5 个契约套件 + 1 个 harness 自测仍然全绿。守卫：`expect('default' in exported).toBe(false)` + 用真 `Loader.prototype.unwrapExports` 做一次往返（`@deepseek-ai/cordis-plugin-loader` 是 workspace 包，加一条 devDependency 即可）。验收：把 `export default apply` 加进 bundle → 守卫红，且 `dom-smoke` 也红（真 Loader 丢掉 `inject`，条目 pending）。
 
@@ -204,7 +204,7 @@ DSH 的 M7 之所以有效，不是因为它"复盘"，是因为它规定复盘�
 
 ### L6 逐文件执行下限
 
-- **机制**：per-file 100% 的意图是"未执行的行必须可见"（测试或具名豁免），不是"补测试"。注意 DSH 的做法是**绝对值**，不是"和上一轮比"——[coverage-gate.mjs](../../../checks/quality/coverage-gate.mjs) 顶部注释说得很清楚：per-file 的**增量比较**因为 ±1–12pp 抖动被删掉了。删掉的是 ratchet，不是 per-file 本身。
+- **机制**：per-file 100% 的意图是"未执行的行必须可见"（测试或具名豁免），不是"补测试"。注意 DSH 的做法是**绝对值**，不是"和上一轮比"——[coverage-gate.mjs](../../../../checks/quality/coverage-gate.mjs) 顶部注释说得很清楚：per-file 的**增量比较**因为 ±1–12pp 抖动被删掉了。删掉的是 ratchet，不是 per-file 本身。
 - **最小形态**：对 `packages/bizsim-pack/src/**` 与 `scripts/bsim/**` 开 per-file 地板；known 列表从"有记录即可"改成"逐文件具名未覆盖行 + `TODO(owner)` 移除条件"；client 显式豁免并写明移除条件（进入 entry 车道，或迁移为可插桩模块），而不是静默排除。
 - **验收与反例**：删掉 `posture.mjs` 一个分支的测试 → 该文件红，而不是总分支掉 0.1pp。反例：直接全仓 100% → 83 个文件同时红，门会被关掉。
 
@@ -271,7 +271,7 @@ DSH 的 M7 之所以有效，不是因为它"复盘"，是因为它规定复盘�
 2. **要不要 recorded-turn 资产**：录一次真回合需要 key 和评审仪式；如果 owner 不准备长期维护"每个 diff 人审"，就先只做 L5。
 3. **CI 预算**：每个 PR 多一个 Chrome 车道是否可以接受？dom-smoke 现在已在 PR 上跑，答案很可能是可以。
 4. **改名范围**：153 个文件一次性改名，还是按目录分批？一次性更干净，但对 review 不友好。
-5. **政策页放哪**：新建的政策页与 [tests/README](../../../tests/README.md)（操作）拆开，还是合并？建议拆开——DSH 的 55 行能管住，是因为操作手册不在同一页。
+5. **政策页放哪**：新建的政策页与 [tests/README](../../../../tests/README.md)（操作）拆开，还是合并？建议拆开——DSH 的 55 行能管住，是因为操作手册不在同一页。
 
 ## 10. 结论
 
@@ -306,4 +306,4 @@ Owner 的原则是"长期正确优先，不做短视的事"，三处岔路定为
 | 录制回合 | **做**，但顺序是"组装快照 → 一个场景回放"，refresh 必须有人写 review note | 证据的价值在评审，不在文件；没有评审仪式的快照是负债（postmortem 0002）。 |
 | 153 文件改名 | **一次性**，拆两个提交（纯改名 / 命令+门禁+文档） | 机械改名用 `git mv` 可核；分批会留下"通用后缀"兜底，收尾更容易漏。 |
 
-由此产出的卡：[test-evidence-shape](../../_archive/issues/2026-11-13-test-evidence-shape.md)（3 changes：车道 / 客户端模块图 / 模型可见面）。§8 的可证伪点仍然生效：如果 refresh 变成不看 diff，L5/L9 都要停。
+由此产出的卡：[test-evidence-shape](../../issues/2026-11-13-test-evidence-shape.md)（3 changes：车道 / 客户端模块图 / 模型可见面）。§8 的可证伪点仍然生效：如果 refresh 变成不看 diff，L5/L9 都要停。
