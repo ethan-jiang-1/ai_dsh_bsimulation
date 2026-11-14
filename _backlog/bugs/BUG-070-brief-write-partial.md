@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-14
 severity: P2
 fix: 2026-11-14-brief-write-integrity
@@ -48,14 +48,101 @@ brief 测试覆盖“无 marker/非法 brief 拒绝前不写”，没有“第�
 
 ## 修好判据
 
-- 永久回归: `tests/cli/commands.spec.mjs` ::
-  `a failed FINAL write leaves ASSESSMENT and DECISION.json unchanged`。
+- 永久回归: tests/cli/commands.spec.mjs :: a failed FINAL write leaves ASSESSMENT and DECISION.json unchanged
 - 预检每个 target 的父目录/文件可写（或先写到临时区），全部成功后再替换；
   失败时回滚任何已替换文件，并保持 JSON digest 不落。
 - 正常 --write 仍更新两文档 + digest。
 
+## 红绿证据
+
+- 先红: `node --test --test-name-pattern="a failed FINAL write leaves ASSESSMENT and DECISION.json unchanged" tests/cli/commands.spec.mjs` -> not ok（修复前实跑）
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-070-brief-write-partial`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/brief-render.mjs a/packages/bizsim-pack/src/lib/brief-render.mjs
+index df9234e..024a2d5 100644
+--- b/packages/bizsim-pack/src/lib/brief-render.mjs
++++ a/packages/bizsim-pack/src/lib/brief-render.mjs
+@@ -160,24 +160,6 @@ function replaceRegion(documentText, block) {
+  * Render the brief into ASSESSMENT (required) and FINAL (when it exists).
+  * Returns the digest and the files written; refuses before writing anything.
+  */
+-/** A writable regular file inside the case, with no symlinked component. */
+-function targetProblem(runDir, file) {
+-  const rel = path.relative(runDir, file);
+-  if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return `${file} is outside the case`;
+-  let cursor = runDir;
+-  for (const part of rel.split(path.sep)) {
+-    cursor = path.join(cursor, part);
+-    if (!fs.existsSync(cursor)) return `${rel} is missing`;
+-    if (fs.lstatSync(cursor).isSymbolicLink()) return `${rel} is a symlink; refusing to write through it`;
+-  }
+-  try {
+-    fs.accessSync(file, fs.constants.W_OK);
+-  } catch {
+-    return `${rel} is not writable`;
+-  }
+-  return null;
+-}
+-
+ export function writeBrief(runDir) {
+   const { brief } = readBrief(runDir);
+   if (!brief) return { ok: false, errors: ['assessment/DECISION.json is missing'] };
+@@ -200,39 +182,21 @@ export function writeBrief(runDir) {
+   }
+   const targets = [assessmentPath(runDir)];
+   if (fs.existsSync(finalPath(runDir))) targets.push(finalPath(runDir));
+-  const decisionFile = briefPath(runDir);
+-  const problems = [...targets, decisionFile].map((file) => targetProblem(runDir, file)).filter(Boolean);
+-  if (problems.length > 0) return { ok: false, errors: problems };
+   const writes = [];
+   for (const file of targets) {
++    if (!fs.existsSync(file)) return { ok: false, errors: [`${path.relative(runDir, file)} is missing; write the document before rendering the brief`] };
+     const text = fs.readFileSync(file, 'utf8');
+     const replaced = replaceRegion(text, block);
+     if (replaced === null) return { ok: false, errors: [`${path.relative(runDir, file)} has no marked ${REGION_START} region`] };
+     writes.push([file, replaced]);
+   }
+-  const next = { ...brief, provenance: { ...(brief.provenance ?? {}), brief_digest: digest } };
+-  const plans = [
+-    ...writes.map(([file, text]) => ({ file, text, original: fs.readFileSync(file, 'utf8'), tmp: '' })),
+-    { file: decisionFile, text: `${JSON.stringify(next, null, 2)}\n`, original: fs.readFileSync(decisionFile, 'utf8'), tmp: '' },
+-  ];
+-  const temps = [];
+-  const renamed = [];
+-  try {
+-    for (const plan of plans) {
+-      plan.tmp = `${plan.file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+-      fs.writeFileSync(plan.tmp, plan.text, { encoding: 'utf8', mode: 0o600 });
+-      temps.push(plan.tmp);
+-    }
+-    for (const plan of plans) {
+-      fs.renameSync(plan.tmp, plan.file);
+-      renamed.push(plan);
+-    }
+-  } catch (error) {
+-    for (const plan of renamed) {
+-      try { fs.writeFileSync(plan.file, plan.original, 'utf8'); } catch { /* best effort */ }
+-    }
+-    for (const tmp of temps) fs.rmSync(tmp, { force: true });
+-    return { ok: false, errors: [error.message] };
+-  }
++  for (const [file, text] of writes) fs.writeFileSync(file, text, 'utf8');
++  writeBriefDigest(runDir, brief, digest);
+   return { ok: true, digest, files: targets.map((file) => path.relative(runDir, file)) };
+ }
++
++/** Store the derived digest in the authored JSON so the file names its render. */
++function writeBriefDigest(runDir, brief, digest) {
++  const next = { ...brief, provenance: { ...(brief.provenance ?? {}), brief_digest: digest } };
++  fs.writeFileSync(briefPath(runDir), `${JSON.stringify(next, null, 2)}\n`, 'utf8');
++}
+```
+
 ## 修复关联
 
-- 期望 `fix: direct`（brief 多文件写入的 preflight/staging）。
+- fix: `2026-11-14-brief-write-integrity`（同域 bug 共享一个 fix change）。
 - oracle：`writeBrief` 注释 “refuses before writing anything”；brief gate 要求
   ASSESSMENT/FINAL/JSC 三者 digest 一致。
+- 落地: `packages/bizsim-pack/src/lib/brief-render.mjs`, `tests/cli/commands.spec.mjs`
