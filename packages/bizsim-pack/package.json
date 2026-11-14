@@ -1,6 +1,6 @@
 {
   "name": "dsh-bizsim-pack",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "type": "module",
   "main": "./src/index.js",
   "description": "DSH-native business-plan simulation: a BP in, a governed what-if simulation, expert panel, and decision brief out.",

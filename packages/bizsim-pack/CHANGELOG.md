@@ -4,6 +4,22 @@ All notable changes to `dsh-bizsim-pack`. The version here is the pack version,
 the same string as the root mirror, the git tag once the release step cuts it,
 and the tarball name.
 
+## 0.5.5 — 2026-11-15
+
+- **Lock ownership is fail-closed.** Stale-lock reclamation now uses a unique
+  token, a reclamation claim, a second token read, and an ownership check before
+  release; a concurrent bind test proves exactly one owner and a foreign lock is
+  never deleted.
+- **`export-dist` preserves the current artifact.** The tag check runs before
+  `_dist/` is touched; a refused post-tag cut leaves the existing tarball in
+  place and prints its path.
+- **Decision home paths are compact.** `docs/decisions.md` keeps the decision
+  text and a short home hop; `docs/home.md` keeps the long archive/spec path, and
+  the archive index follows the home index so its D column stays correct.
+- **Evidence.** `pnpm verify` passes every gate, `pnpm test` passes with no test
+  skipped, the fourteen mutants are killed, and a live page/model turn returns
+  `BIZSIM-E2E-OK`. L4 remains the separate human release gate.
+
 ## 0.5.4 — 2026-11-13
 
 - **One version, one artifact.** `_dist/` and `checks/release/artifact-manifest.json`

@@ -5,7 +5,7 @@
   },
   "pack": {
     "name": "dsh-bizsim-pack",
-    "version": "0.5.4"
+    "version": "0.5.5"
   },
   "client": {
     "platform": "web",

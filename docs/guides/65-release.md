@@ -24,13 +24,13 @@ Current install and lifecycle facts are owned by
 [README#install](../../README.md#install-in-five-minutes) and
 [68-distribution](68-distribution.md).
 
-- The current release is `0.5.4`; its tag points at the release commit and
-  `_dist/` is built from it. `0.5.3` is the previous release: its
+- The current release is `0.5.5`; its tag points at the release commit and
+  `_dist/` is built from it. `0.5.4` is the previous release: its
   artifact record is the one recorded at that tag and is never re-cut. `0.5.2`,
   `0.5.1`, and `0.5.0` are historical tags; `0.5.2` predates the v9+ handoff fix,
   `0.5.1` predates the upgrade-smoke fix, and `0.5.0` predates the docs/tag
   correction; none is the current release.
-  `pnpm release:tag-manifest 0.5.4 --at-head` refuses a current-version tag
+  `pnpm release:tag-manifest 0.5.5 --at-head` refuses a current-version tag
   that is not HEAD. After the push that rule has done its job; without
   `--at-head` the same check accepts a released tag that is an ancestor of
   HEAD, because later commits are normal. `0.4.0` is superseded before publication:
@@ -40,7 +40,7 @@ Current install and lifecycle facts are owned by
   named `bizsim` profile, and the user's project as the workspace; runs live at
   `<workspace>/runs/case-<slug>/`. A Lead session is created on the project
   workspace (`header.cwd`) and bound to the run as its effective working
-  directory. Both package files agree on `0.5.4`; the tag is the release commit.
+  directory. Both package files agree on `0.5.5`; the tag is the release commit.
 - Compatibility: `BSIM_CASES`, the setup/data-root `--data`, and `casesRoot` are
   removed. A legacy setup record fails with a migration message; an old case root
   is not discovered. Rerun `bsim setup --workspace <project>` and copy each old
