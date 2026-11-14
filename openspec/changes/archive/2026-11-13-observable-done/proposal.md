@@ -4,7 +4,7 @@
 
 The shape check asks whether the sections exist and the fields are filled, not
 whether anyone saw the change work. The 2026-11-13 experiment
-(`_backlog/research/2026-11-13-why-bugs-escape/2026-11-13-schema-experiment.md`)
+(`_backlog/_archive/research/2026-11-13-why-bugs-escape/2026-11-13-schema-experiment.md`)
 ran two fresh agents on the same task: both were honest, but the v1 record could
 say `实际跑了什么: 无` and the v2 draft could say `证据坐标: Not collected` and
 both pass a non-empty check. "Non-empty" is not the predicate; "collected" is.
