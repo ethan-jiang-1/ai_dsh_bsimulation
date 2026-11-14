@@ -40,7 +40,7 @@ export const MUTANTS = [
     to: `    if (!isTableLine(lines[index])) continue;`,
     alsoFrom: `    while (index < lines.length && !flags[index] && isTableLine(lines[index])) {`,
     alsoTo: `    while (index < lines.length && isTableLine(lines[index])) {`,
-    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
+    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
   },
   {
     id: 'M3',
@@ -65,7 +65,7 @@ export const MUTANTS = [
     file: 'packages/bizsim-pack/src/lib/document.mjs',
     from: `  if (section.ambiguous) {`,
     to: `  if (false) {`,
-    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
+    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
   },
   {
     id: 'M6',
@@ -73,7 +73,7 @@ export const MUTANTS = [
     file: 'packages/bizsim-pack/src/lib/document.mjs',
     from: `      if (cells[row].length !== width) {`,
     to: `      if (false) {`,
-    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
+    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
   },
   {
     id: 'M7',
@@ -81,7 +81,7 @@ export const MUTANTS = [
     file: 'packages/bizsim-pack/src/lib/document.mjs',
     from: `    if (section.tables.length > 0) {`,
     to: `    if (false) {`,
-    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
+    suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
   },
   {
     id: 'M8',
