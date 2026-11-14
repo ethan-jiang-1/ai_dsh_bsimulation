@@ -98,7 +98,7 @@ export const MUTANTS = [
     from: `  const rel = path.relative(canonicalPath(parent), canonicalPath(child));
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));`,
     to: `  return String(canonicalPath(child)).startsWith(String(canonicalPath(parent)));`,
-    suite: 'tests/cli/export.e2e.mjs',
+    suite: 'tests/lib/core/paths.spec.mjs',
   },
   {
     id: 'M10',
