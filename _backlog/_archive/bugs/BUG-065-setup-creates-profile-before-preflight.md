@@ -1,8 +1,11 @@
 ---
-status: 修就绪
+status: 不修
 opened: 2026-11-14
 severity: P2
 fix: none
+review: skipped
+reviewed: 2026-11-14
+review_note: Not a defect under the current contract: deployment spec 'Setup records an installed deployment' and D97 explicitly allow creating the bare web profile when missing; the observed profiles/bizsim is that bare profile, the failed run wrote no setup record, and D94's 'never creates a profile' was amended by D97. The misleading preflight comment is a separate docs nit.
 ---
 
 # BUG-065: bsim setup 在 pack 预检失败前创建 profile

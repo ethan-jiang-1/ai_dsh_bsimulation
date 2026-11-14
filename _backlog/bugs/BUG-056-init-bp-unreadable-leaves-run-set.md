@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-14
 severity: P2
-fix: none
+fix: 2026-11-14-deployment-refusal-paths
 ---
 
 # BUG-056: bsim init 的 BP 不可读仍留下 run set
