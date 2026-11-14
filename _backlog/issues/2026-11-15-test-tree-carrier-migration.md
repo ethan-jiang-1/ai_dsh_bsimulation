@@ -1,0 +1,93 @@
+---
+status: 待落地
+opened: 2026-11-15
+type: Task
+---
+
+# Issue: 测试树按 carrier 镜像：映射表、守卫与分批搬迁
+
+## 问题与期望结果
+
+测试地址不能从它证明的东西推导出来：
+
+- `tests/lib` 的 7 个组里只有 `gates/` `host/` `cockpit/` 是源码目录；`state` `case` `evidence` `core` 在源码里没有同名目录，36 个平铺模块落进 6 组，没有规则。
+- `tests/checks` 52 个文件平铺，它证明的 `checks/` 有 13 个目录；`verify` 红灯只打印 gate 名，不打印套件名。
+- `tests/contracts` 21 个文件没有 carrier：4 个读 `src/client`、1 个读 `presets/`、其余读 README / `docs/` / `openspec/`。
+- 源码里有 12 个重复 basename（`brief` `calc` `cases` `check` `compat` `ledger` `pack` `process` `research` `settings` `trace` `workspace`），`tests/lib/core/calc.spec.mjs` 与 `tests/cli/calc.e2e.mjs` 同名不同物。
+- `tests/evidence/` 是孤儿：1 个套件，`tests/README.md` 没有它的行，靠 `tests/lib/README.md` 里一个子串混过守卫。
+
+期望：给定 gate 名、模块名、动词名或 skill 目录，维护者/agent 能在一次目录跳转内找到证明它的套件；新增套件必须选一个 carrier；没有 carrier 的目录显式声明例外，并被守卫看见。
+
+## 当前情况
+
+- 165 个已跟踪套件：`tests/lib` 63（7 组；39 spec + 24 e2e；另有 `cockpit/fixtures.mjs` 是 helper）· `tests/checks` 52 · `tests/cli` 23 · `tests/contracts` 21 · `tests/installation` 5 · `tests/evidence` 1。
+- 已有守卫：`tests/contracts/doc-structure.spec.mjs:142` 钉死七个组名并禁止 `tests/lib` 平铺；`tests/lib/README.md`、`tests/README.md`、`src/README.md` 双向点名；`checks/test/lanes.mjs` 按后缀或 `tests/checks/` 前缀分 lane。
+- 52 个 `tests/checks` 套件里，38 个静态 import 了 `checks/<家族>/` 的脚本；14 个没有，其中 12 个完全不 import `checks/` 下任何脚本，`terms` 与 `distribution-contract` 只 import 根上的 `checks/terms.mjs`。
+- 源码里有 30/36 个 `src/lib` 模块被某个套件点名；未点名的 6 个是 `brief-core` `brief-readiness` `case-create` `read` `setup-record` `value`。
+- 论证、目标树与测量：[_backlog/research/2026-11-15-test-tree-carrier-mirror/](../research/2026-11-15-test-tree-carrier-mirror/README.md)。
+
+## 未决问题
+
+1. `tests/lib` 平铺（A）还是源码先分组（B）。本卡按 A 立；B 若要做，另开卡（理由见研究页“取舍”）。
+2. `tests/checks` 的 14 个无家族套件留根还是并入 `tests/docs`。本卡按留根：lane 由 `.test.mjs` 后缀决定（`assignLane` 对任何 `.test.mjs` 都返回 checks，与目录无关），留在 `tests/checks/` 图的是“gate 名 → 家族目录”那条最短地址，不是 lane。
+3. 评审级别。本卡改 `tests/contracts/doc-structure.spec.mjs`（布局守卫）与 `docs/testing.md` / schema 的 lane 表述，不碰 `checks/gates/`；建议 `class: normal`。
+4. `brief` 四合一与 `case-tar` 并入是否随本卡。建议不随：它们没有目录依赖，独立开卡更小。
+
+## 下一步
+
+1. `pnpm openspec:new test-tree-carrier-migration --issue 2026-11-15-test-tree-carrier-migration`，`skip_specs: true`（只动测试布局、守卫与文档，无产品行为变化）。
+2. 阶段 0（表与守卫）先落，再落阶段 1（checks 家族）。
+3. 阶段 2/3 作为同一 change 的后续 tasks；若评审要求更小，按“阶段 1”与“阶段 2+3”拆成两个 change。
+
+## 方案与取舍
+
+**规则**：测试目录镜像 carrier；目录对目录，文件名对模块名；没有 carrier 的目录必须显式声明例外。
+
+carrier 四类：产品（`src/*`、`src/lib/gates`、`scripts/bsim`、`presets/`、`scaffold/`）、工具（`checks/`）、文档（`docs/`、`openspec/`）、例外（`installation`，安装由 host 拥有）。跨 carrier 的 surface 套件住 `tests/cli` 与 entry lane，并在表里声明。
+
+**目标树**：
+
+```text
+tests/
+  lib/                              ↔ src/lib（文件名 = 模块名；30/36 已有套件）
+  lib/gates/                        ↔ src/lib/gates
+  cockpit/  host/  hitl/  client/   ↔ src/*
+  cli/                              ↔ scripts/bsim
+  presets/  scaffold/               ↔ 模型可见资产
+  checks/
+    gates/ release/ backlog/
+    openspec/ audit/ quality/ test/ ← checks/ 同家族（38/52）
+    *.test.mjs                      ← 跨家族与 repo 形状（14/52）
+  docs/                             ↔ docs/ + openspec/
+  installation/                     ← 例外
+  helpers/  fixtures/               ← infra
+```
+
+**取舍**：
+
+- 不压平 `checks/`：它的分组按调用者，比测试侧更接近真实；镜像方向是 checks → tests。
+- 不把 `tests/` 搬进 `packages/`：`--test-coverage-include=packages/bizsim-pack/**` 会把测试算成产品代码。
+- `tests/contracts` 解散：client → `tests/client`，presets → `tests/presets`，docs/spec → `tests/docs`，repo 形状留 `tests/checks/` 根。
+- `tests/lib` 平铺（A）：36 个文件里 `.spec.mjs` 对模块、`.e2e.mjs` 对流程；B（先给 `src/lib` 建六目录）的收益是源码维护者 locality，与“测试找东西”不是同一件事，单开卡。
+- `tests/checks/` 前缀是 path-owned lane：任何重分组必须留在它下面，否则会静默变成 spec lane。
+- 代价：`docs/spec-trace.md` 里 77 个 proof 文件（lib 42 · cli 17 · contracts 8 · installation 3 · checks 7）要跟；`package.json` 的 7 个显式路径；`openspec/schemas/bizsim/schema.yaml` 点名 `lane-ssot`（`tests/checks/lane-ssot.test.mjs:31` 自证）；`doc-structure:142` 的七组断言要换。
+- 三个容易漏的连带：`tests/contracts/client-harness.spec.mjs` 写死 5 个契约路径；`spec-trace.spec.mjs` 的 `tests/lib/core/` 围栏在平铺后失效；`docs-links` 走查 `_backlog/research`，本卡与研究页里的现存路径在搬迁后要一起改。
+- 更正（2026-11-15 复核）：`tests/lib` 平铺**不是**一模块一文件的双射——63 个套件里 20 个与模块同名，残余 36 个里 15 个同名、21 个模块没有同名套件。规则是“文件名 = subject（模块或流程）+ README 的 subject 表 + coverage 守卫”，不强制改名。
+
+## 验收标准
+
+- AC1: `tests/README.md` 有一张表，每行 = 测试目录 ↔ carrier ↔ 消费者；`doc-structure.spec.mjs` 双向断言：每个套件目录在表里，表里每个 carrier 至少有一个目录或带 `exception` 字样。
+- AC2: `tests/checks/` 下出现 `gates/ release/ backlog/ openspec/ audit/ quality/ test/` 七个目录；`pnpm test:checks` 跑到的套件数与搬前相同；`checks/test/lanes.mjs` 未改（或只改注释）。
+- AC3: `tests/{cockpit,host,hitl,client,presets,scaffold}` 各至少有一个套件；`tests/contracts` 不再存在，其每个文件有一个新家。
+- AC4: `tests/lib` 下只剩 `gates/` 一个子目录；`tests/lib/README.md` 有一张逐文件的 subject 表（模块或流程）；守卫断言每个 `src/lib` 模块要么出现在表里、要么在豁免清单里（现有 6 个未点名模块必须落其一）。不要求文件名与模块逐一相同。
+- AC5: `pnpm verify:fast`、`pnpm test`、`pnpm openspec:check` 全绿；`docs/spec-trace.md` 每个 proof 路径存在。
+- AC6: 搬动不改语义：每个被搬文件的 `test(` 数与搬前一致（逐文件对照；新增只允许出现在守卫与表里）。
+
+## Change map
+
+- change_count: 1
+- changes: test-tree-carrier-migration
+- carried_by: —
+- why_this_many: 一条规则、一棵树、一次落地；阶段 0–3 是同一 change 的 tasks，不各自需要 delta spec。
+- not_split_because: checks 家族与 carrier 升格共享同一张表和同一条守卫；拆开会让第二半在旧规则下落地。
+- landing_order: 0（表与守卫）→ 1（checks 家族）→ 2（carriers + contracts 解散）→ 3（lib 平铺）
