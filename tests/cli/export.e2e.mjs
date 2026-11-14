@@ -128,3 +128,23 @@ test('export refuses an output inside the case', () => {
   assert.equal(result.status, 2);
   assert.match(result.stderr, /inside the case/);
 });
+
+test('import refuses the run-set root as a case target', () => {
+  const runDir = withCase();
+  const out = path.join(path.dirname(runDir), 'case-root.tar');
+  assert.equal(bsim(['export', runDir, '--out', out]).status, 0);
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-import-root-'));
+  const project = path.join(base, 'project');
+  fs.mkdirSync(path.join(project, 'runs'), { recursive: true });
+  const runsRoot = path.join(project, 'runs');
+  const imported = bsim(['import', out, runsRoot]);
+  assert.notEqual(imported.status, 0);
+  assert.match(imported.stderr, /case target|run set|runs/i);
+  assert.equal(fs.existsSync(path.join(runsRoot, 'state.json')), false);
+
+  const migratedTarget = path.join(base, 'migrate-project', 'runs');
+  fs.mkdirSync(migratedTarget, { recursive: true });
+  const migrated = bsim(['migrate-case', runDir, migratedTarget]);
+  assert.notEqual(migrated.status, 0);
+  assert.equal(fs.existsSync(path.join(migratedTarget, 'state.json')), false);
+});

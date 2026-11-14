@@ -5,7 +5,7 @@ import { describeSchemaRange, isSupportedSchema } from '../../../src/lib/compat.
 import { appendCheckLog } from '../../../src/lib/ledger.mjs';
 import { readQuestion } from '../../../src/lib/navigation.mjs';
 import { packIdentity } from '../../../src/lib/pack-id.mjs';
-import { assertCaseRoot, insidePath, templateDir } from '../../../src/lib/paths.mjs';
+import { assertCaseTarget, insidePath, templateDir } from '../../../src/lib/paths.mjs';
 import { writeRunMd, writeRunRecord } from '../../../src/lib/init.mjs';
 import { nowIso, readState, writeCurrent, writeStateAtomic } from '../../../src/lib/state.mjs';
 
@@ -42,7 +42,7 @@ export const migrateCase = {
     if (!fs.existsSync(source) || !fs.statSync(source).isDirectory()) refuse(`source ${source} is not a directory`);
     if (insidePath(source, target)) refuse('the target is inside the source');
     if (insidePath(target, source)) refuse('the source is inside the target');
-    assertCaseRoot(target);
+    assertCaseTarget(target);
     if (fs.existsSync(target)) {
       if (!fs.statSync(target).isDirectory()) refuse(`target ${target} is not a directory`);
       if (fs.readdirSync(target).length > 0) refuse(`target ${target} is not empty`);
@@ -57,6 +57,14 @@ export const migrateCase = {
     const staging = fs.mkdtempSync(path.join(parent, `.${path.basename(target)}.migrate-`));
     try {
       copyTree(source, staging);
+      // A migrated case keeps the old absolute path as its migration source;
+      // publish uses that record instead of a basename suffix.
+      fs.mkdirSync(path.join(staging, 'logs'), { recursive: true });
+      fs.writeFileSync(
+        path.join(staging, 'logs/migration.json'),
+        `${JSON.stringify({ schema: 1, migrated_from: source, migrated_at: new Date().toISOString() }, null, 2)}\n`,
+        { encoding: 'utf8', mode: 0o600 },
+      );
       for (const name of ['RUN.md', 'RUN_RECORD.md']) {
         fs.copyFileSync(path.join(templateDir(), name), path.join(staging, name));
       }

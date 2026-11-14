@@ -45,31 +45,50 @@ function accept(runDir, source) {
  * compared only when both sides carry one: older logs may omit it.
  */
 /** True when a presented event's file list names this run's FINAL.md. */
-function presentedFinal(event, finalPath) {
+/** A move this case records: adopt writes logs/migration.json. */
+function migrationSource(runDir) {
+  try {
+    const record = JSON.parse(fs.readFileSync(path.join(runDir, 'logs/migration.json'), 'utf8'));
+    return typeof record?.migrated_from === 'string' ? path.resolve(record.migrated_from) : null;
+  } catch {
+    return null;
+  }
+}
+
+function presentedFinal(event, finalPath, runDir) {
   const files = Array.isArray(event?.data?.files) ? event.data.files : [];
   const target = path.resolve(finalPath);
-  // A moved case keeps the original absolute path in its log; the portable
-  // identity is the bundle-relative FINAL path.
   const rel = path.relative(path.dirname(path.dirname(target)), target).replaceAll('\\', '/');
+  const source = migrationSource(runDir);
   return files.some((file) => {
     const value = typeof file === 'string' ? file : file?.path;
     if (typeof value !== 'string' || value.trim() === '') return false;
     const normalized = value.replaceAll('\\', '/');
-    if (normalized === rel || normalized.endsWith(`/${rel}`)) return true;
+    // A relative event is the current case's own FINAL.
+    if (!path.isAbsolute(value) && normalized === rel) return true;
     const candidate = path.resolve(value);
     if (candidate === target) return true;
     try {
-      return fs.realpathSync(candidate) === fs.realpathSync(target);
+      if (fs.realpathSync(candidate) === fs.realpathSync(target)) return true;
     } catch {
-      return false;
+      /* candidate is gone; the migration record below may still identify it */
     }
+    if (source) {
+      const candidateCase = path.dirname(path.dirname(candidate));
+      try {
+        if (fs.realpathSync(candidateCase) === fs.realpathSync(source)) return true;
+      } catch {
+        return false;
+      }
+    }
+    return false;
   });
 }
 
-function reconciles(receipt, event, finalPath) {
+function reconciles(receipt, event, finalPath, runDir) {
   if (!Number.isInteger(receipt?.seq) || !event) return false;
   if (String(event?.type) !== 'deliverables/presented') return false;
-  if (!presentedFinal(event, finalPath)) return false;
+  if (!presentedFinal(event, finalPath, runDir)) return false;
   const callId = event?.data?.callId ?? event?.data?.callID ?? null;
   return !(receipt.call_id && callId && receipt.call_id !== callId);
 }
@@ -112,7 +131,7 @@ export function publishRun(runDir) {
     if (receipt) {
       const found = scan(lookup.log, (event) => Number.isInteger(event?.seq) && event.seq === receipt.seq);
       if (found.error) return accept(runDir, 'receipt-only; session log unreadable');
-      if (!reconciles(receipt, found.event, final)) {
+      if (!reconciles(receipt, found.event, final, runDir)) {
         fail(
           runDir,
           `cannot publish: receipt at ${receiptFile} does not reconcile with the session log ${lookup.log}; `

@@ -79,6 +79,27 @@ function protectedCaseRoots() {
   return roots;
 }
 
+/** Refuse a case target that is a run-set directory rather than a case leaf. */
+export function assertCaseTarget(dir) {
+  const target = assertCaseRoot(dir);
+  if (path.basename(target) === 'runs') {
+    throw new Error(`case target ${target} is a run-set directory, not a case leaf; pass <workspace>/runs/<case>`);
+  }
+  if (fs.existsSync(target)) {
+    const marker = fs.existsSync(path.join(target, '.bizsim.json'));
+    let childRun = false;
+    try {
+      childRun = fs.readdirSync(target).some((name) => fs.existsSync(path.join(target, name, 'state.json')));
+    } catch {
+      childRun = false;
+    }
+    if (marker || childRun) {
+      throw new Error(`case target ${target} is a run set, not a case directory; pass <workspace>/runs/<case>`);
+    }
+  }
+  return target;
+}
+
 /** Refuse a case root inside a DSH-owned root before the first write. */
 export function assertCaseRoot(dir) {
   const target = path.resolve(dir);

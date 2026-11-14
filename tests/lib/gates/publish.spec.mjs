@@ -279,6 +279,11 @@ test('a moved case still reconciles through the log by seq', () => {
   const home = writeSession(runDir, [presentedAt(5, path.join(runDir, 'deliverables/FINAL.md'), 'call-5')]);
   const moved = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-moved-reconcile-')), 'case-moved');
   fs.cpSync(runDir, moved, { recursive: true });
+  fs.writeFileSync(
+    path.join(moved, 'logs/migration.json'),
+    `${JSON.stringify({ schema: 1, migrated_from: runDir }, null, 2)}\n`,
+    'utf8',
+  );
   const state = withHome(home, () => publishRun(moved));
   assert.equal(state.status, 'accepted_working_view');
   assert.match(checkLog(moved), /\(session log\)/);
@@ -294,4 +299,18 @@ test('a receipt must reconcile with a presented FINAL, not any presented file', 
   );
   assert.equal(readState(runDir).status, 'closed_unpublished');
   assert.match(checkLog(runDir), /\| publish \| FAIL \|/);
+});
+
+test('a presented FINAL from a different case root does not publish this run', () => {
+  const runDir = freshClosedRun();
+  appendPresentReceipt(runDir, receiptFor(runDir, { seq: 7 }));
+  const otherRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-other-case-'));
+  const other = path.join(otherRoot, path.basename(runDir));
+  fs.cpSync(runDir, other, { recursive: true });
+  const home = writeSession(runDir, [presentedAt(7, path.join(other, 'deliverables/FINAL.md'))]);
+  assert.throws(
+    () => withHome(home, () => publishRun(runDir)),
+    /does not reconcile/,
+  );
+  assert.equal(readState(runDir).status, 'closed_unpublished');
 });
