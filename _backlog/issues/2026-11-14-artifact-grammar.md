@@ -134,3 +134,7 @@ pnpm openspec:new artifact-grammar-spec --issue 2026-11-14-artifact-grammar
 - not_split_because: `document-ast` 的查询面由文法决定，`grammar-corpus` 的规则 id 由
   文法定；文法先行、后两者并行，但一份 issue 才能保证口径一致。
 - landing_order: `artifact-grammar-spec` → `document-ast` → `grammar-corpus`
+
+## 落地关联
+
+- change: `artifact-grammar-spec` (archived 2026-11-14)

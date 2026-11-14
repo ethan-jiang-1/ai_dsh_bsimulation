@@ -1,0 +1,125 @@
+# 85 — Artifact grammar
+
+> Read when: you read or write a case artifact, or you change a gate that
+> inspects one. The normative requirement is in
+> [run-gates](../../openspec/specs/run-gates/spec.md); this page is the detail it
+> points at.
+
+## 1. Why one grammar
+
+A case is a set of Markdown documents (`GOAL.md`, `CURRENT.md`, `BASIS.md`,
+`ASSESSMENT.md`, `FINAL.md`, `PLAN.md`, `PANEL.md`, the brief, the ledger, the
+sources and scenario tables). The product reads them to decide whether a run may
+advance. Before this page, each gate interpreted them its own way: 35 parsing
+entry points over a 130-line helper, and the rules existed only as incident case
+law. Two surviving mutants on 2026-11-14 — a fenced table still satisfied
+`sectionTable`, and a differently-cased key still missed `topHeaderValue` — are
+the same two incidents fixed at one construction instead of at the rule.
+
+The grammar is written once. A gate reads through it and names the rule id it
+applied. A rule violation is a gate failure, never a silent skip.
+
+## 2. Document model
+
+| Id | Rule | Why / incident |
+|---|---|---|
+| G1 | A document is UTF-8. A leading BOM is ignored. | A BOM once hid a header from a `^`-anchored match. |
+| G2 | `CRLF` and `LF` are equivalent. A lone `CR` is a line break. | Windows-authored documents must read the same. |
+| G3 | A document is a sequence of blocks; a blank line separates blocks. Blocks are: heading, fenced code, table, list, paragraph. | Gives one vocabulary for "where am I". |
+| G4 | A fence opens with ```` ``` ```` or `~~~` (three or more), may carry an info string, and closes with the same character and at least the opening length. An unclosed fence runs to end of document and makes the document malformed. | Failing closed beats reading an example as content. |
+| G5 | Headings are ATX only: `#`…`######`, optional trailing `#`s trimmed. Setext headings are not part of the grammar. | The product writes ATX; accepting setext would invent a second dialect. |
+| G6 | A section is a heading of level 2–6 outside a fence. Its body runs to the next heading of level ≤ its own. A level-1 heading is the document title, not a section. | One definition every gate shares. |
+
+## 3. Sections
+
+| Id | Rule | Why / incident |
+|---|---|---|
+| G7 | Section lookup normalises the heading: trim, collapse internal whitespace, compare case-insensitively. | `## Readiness summary` and `## readiness  summary` are the same section. |
+| G8 | Two sibling headings with the same normalised text are ambiguous: any read of that section fails naming `G8`. | BUG-068's duplicate-posture hole. |
+| G9 | Fenced content is not structure: a heading, table row, or key line inside a fence never satisfies a structural read, in any gate. | BUG-068, and the surviving fenced-table mutant. |
+
+## 4. Tables
+
+| Id | Rule | Why / incident |
+|---|---|---|
+| G10 | A table is a header row, a delimiter row, and zero or more body rows. Rows are contiguous lines whose trimmed form starts with `\|`; leading and trailing pipes are optional. Cells split on unescaped `\|`; `\|\|` is content. | One splitter, not one per gate. |
+| G11 | Every row has the same cell count as the header. A mismatch makes the document malformed and a read fails naming `G11`. | Silent row truncation turned a missing column into a pass. |
+| G12 | The delimiter row is cells of optional spaces, at least one `-`, and an optional `:` at either edge. Anything else is not a table. | Prevents a data row being read as the delimiter. |
+| G13 | A section holds at most one table. A second table is malformed and a read fails naming `G13`. | BUG-065 family: reading the first of two tables hides a contradiction. |
+
+## 5. Key lines
+
+| Id | Rule | Why / incident |
+|---|---|---|
+| G14 | A key line is `- key: value` or `* key: value`, optionally indented; the key is `[A-Za-z_][A-Za-z0-9_-]*`; the value is trimmed. | One scanner for `- phase:` and `- outcome_kind:`. |
+| G15 | Keys compare case-insensitively. Two key lines with the same normalised key in one scope are malformed and a read fails naming `G15`. | BUG-072's case-folded header, generalised. |
+| G16 | A key line belongs to its enclosing section; lines before the first section are the document header. A header read stops at the first heading (except for documents that define an explicit `## Header` section). | Prevents a body key being read as the document header. |
+
+## 6. Paths and identity
+
+| Id | Rule | Why / incident |
+|---|---|---|
+| G17 | A path written in a document is relative to the case root, or absolute. Either way it must resolve **inside** the case root; containment is decided on path segments after canonicalisation, never by string prefix. | BUG-073 (run-set root), BUG-074 (cross-workspace same name), and the sibling-prefix mutant. |
+| G18 | A referenced path is resolved through `realpath` before the containment check. A symlink that leaves the case root fails with the rule id. | BUG-071. |
+
+These two rules are executed by the identity layer (`src/lib/paths.mjs`), not by
+the document parser; the parser only hands it the raw path string.
+
+## 7. Writes
+
+| Id | Rule | Why / incident |
+|---|---|---|
+| G19 | A single-document write is atomic: write a sibling temp file, then rename. A failure leaves the previous content intact and no temp file. | BUG-070. |
+| G20 | A multi-document write is transactional: every document commits or none does. A failure restores the originals and removes temps. | BUG-070's cross-file variant. |
+
+Executed by the write layer; the grammar only states the contract.
+
+## 8. How a gate reads
+
+1. Parse once (`document.mjs`), then query: `sections`, `table(section)`,
+   `keys(scope)`, `header(key)`.
+2. A structural fact comes from the parsed document, never from a substring of
+   the raw text.
+3. A grammar violation is a gate error naming the rule id (`G4`, `G8`, `G11`,
+   `G13`, `G15`, `G17`, `G18`).
+4. A gate never re-implements a rule. If it needs a new one, the rule is added
+   here first and the parser learns it; then every caller gets it.
+
+## 9. Rule → requirement map
+
+The 14 structure/format requirements in `openspec/specs/` are historical case
+law. Each one either follows from a rule here, or stays as an exception.
+
+| Requirement (capability) | Status |
+|---|---|
+| A gate reads document structure, not fenced text (run-gates) | Derived: G9; generalised by the delta |
+| Publish accepts a portable present receipt (run-protocol) | Derived: G17, G18 |
+| Persisted case evidence carries portable paths (run-protocol) | Derived: G17 |
+| A case target is not a run-set directory (deployment) | Derived: G17, G16 |
+| A workspace write refuses a run set (deployment) | Derived: G17 |
+| One resolver decides what a workspace input is (deployment) | Derived: G17 |
+| The brief writer commits all documents or none (decision-brief) | Derived: G19, G20 |
+| Evidence names the iteration and digest it used (run-protocol) | Case law: semantic, not lexical |
+| A run's identity record is write-once (run-protocol) | Case law: semantic |
+| A case entry and discovery are relocatable (run-protocol) | Case law: semantic |
+| The rendered brief names every row field (decision-brief) | Case law: semantic |
+| The v8 structure gate follows the current phase (legacy-runs) | Case law: legacy |
+| A v7/v8 case keeps its structure set (legacy-runs) | Case law: legacy |
+| Pack identity records behavior and assets separately (distribution) | Case law: not a document rule |
+
+Review question for a new requirement: **is it a rule here, or is it case law?**
+A rule is added here and implemented once; case law must say why it cannot be.
+
+## 10. Limits
+
+Out of scope, deliberately: nested fences of the same character, HTML blocks,
+setext headings, reference-style links, tabs as list indentation, and
+right-to-left text handling. An unclosed fence fails closed (`G4`); nested
+fences are read as one fence. If a document needs one of these, that is a
+grammar change, not a gate-local workaround.
+
+## See also
+
+- [80-case-data](80-case-data.md) — what a case stores, row by row
+- [testing](../testing.md) — which lane proves which rule
+- [evaluation](../evaluation.md) — evidence classes

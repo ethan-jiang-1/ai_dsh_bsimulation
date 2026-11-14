@@ -53,6 +53,7 @@
 
 - [10-architecture.md](design/10-architecture.md) — pack → profile → workspace layering, session binding, repo shape
 - [80-case-data.md](design/80-case-data.md) — the per-fact data card: ownership, deletion, migration (read it before moving a fact)
+- [85-artifact-grammar.md](design/85-artifact-grammar.md) — the document grammar every gate reads: rules G1–G20, incidents, and the executor of each
 - [15-run-protocol-map.md](design/15-run-protocol-map.md) — run-protocol requirements grouped by concern; read one group, not the whole spec
 - [20-roles.md](design/20-roles.md) — Lean roster, fixed workers, PEV v2
 - [30-simulation-method.md](design/30-simulation-method.md) — BP → Basis → scenarios → brief
