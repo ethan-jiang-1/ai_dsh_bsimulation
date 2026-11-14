@@ -159,7 +159,12 @@ test('an exhausted candidate route is not told to record H2', () => {
   fsx.mkdirSync(path.join(runDir, 'decisions'), { recursive: true });
   fsx.writeFileSync(
     path.join(runDir, 'decisions/DECISIONS.md'),
-    '| DEC-001 | candidate_selection | reviewed | select | C1 | user | confirmed | |\n',
+    [
+      '| decision_id | type | node | option | candidate_id | owner | status | note |',
+      '|---|---|---|---|---|---|---|---|',
+      '| DEC-001 | candidate_selection | reviewed | select | C1 | user | confirmed | |',
+      '',
+    ].join('\n'),
     'utf8',
   );
   for (const iteration of [1, 2, 3]) {

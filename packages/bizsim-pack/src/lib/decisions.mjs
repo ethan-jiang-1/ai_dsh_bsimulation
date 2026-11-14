@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseDocument, registerRows } from './document.mjs';
 
 /** Numeric iteration suffix of `iter-<n>`; null otherwise. The `iter-<n>` naming
  * contract has one owner (here); the PEV gate imports it. */
@@ -41,9 +42,7 @@ export function decisionRows(runDir) {
   const file = path.join(runDir, 'decisions/DECISIONS.md');
   if (!fs.existsSync(file)) return [];
   const rows = [];
-  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
-    if (!/^\|\s*DEC-\d+\s*\|/.test(line.trim())) continue;
-    const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+  for (const cells of registerRows(parseDocument(fs.readFileSync(file, 'utf8')), /^DEC-\d+$/)) {
     if (cells.length < 7) continue;
     rows.push({
       id: cells[0],

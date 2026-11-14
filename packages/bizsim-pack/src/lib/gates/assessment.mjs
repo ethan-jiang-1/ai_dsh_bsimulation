@@ -3,16 +3,14 @@ import { decisionRows } from '../ledger.mjs';
 import { exists, read } from '../read.mjs';
 import { hasSection, headerValue, sectionBody } from '../md.mjs';
 import { readState } from '../state.mjs';
+import { parseDocument, registerRows } from '../document.mjs';
 
 const STATUSES = ['draft', 'accepted', 'revised', 'rejected'];
 const SETTLED = ['accepted', 'revised'];
 
 /** Data rows of a `| D-… |` register, as trimmed cells. */
 function decisionRowsOf(text) {
-  return text
-    .split('\n')
-    .filter((line) => /^\|\s*D-\d+\s*\|/.test(line.trim()))
-    .map((line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim()));
+  return registerRows(parseDocument(text), /^D-\d+$/);
 }
 
 function sourceLedger(runDir) {

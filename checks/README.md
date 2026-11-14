@@ -3,7 +3,7 @@
 | Dir | Role |
 |---|---|
 | `verify/` | aggregate L0 entry (`pnpm verify`), the fast `pnpm verify:fast` (skips `pack-artifact`/`pack-install`), the fast `pnpm typecheck` entry, and the `pnpm coverage:gate` |
-| `gates/` | root, terms, vendor, pack, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, static-shapes, complexity, docs-links, release, openspec, plus the two `pack` sub-gates (`pack-artifact`, `pack-install`). `pnpm verify` prints the count; this page never states it |
+| `gates/` | root, terms, vendor, pack, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, static-shapes, document-only, complexity, docs-links, release, openspec, plus the two `pack` sub-gates (`pack-artifact`, `pack-install`). `pnpm verify` prints the count; this page never states it |
 | `quality/` | budget and baseline data the gates read (`complexity-budget.json`, `coverage-baseline.json`); the coverage checker reads the lcov from `test:coverage` |
 | `release/` | pack artifact/install gates (`pack-artifact`, `pack-install`) plus release smoke, tag, upgrade, and canary scripts |
 | [`audit/`](audit/README.md) | run-bundle audit (`runs.mjs`), backlog report (`backlog.mjs`), archived-change closeout (`archive.mjs`) |

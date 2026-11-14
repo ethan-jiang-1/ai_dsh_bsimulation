@@ -240,12 +240,20 @@ test('the scenario gate names missing tables, columns, and legacy shape', () => 
   assert.equal(noMatrix.ok, false);
   assert.match(noMatrix.errors.join('; '), /missing ## Scenario Matrix table/);
 
-  write(runDir, FILLED.replace('| driver_id | formula / relation | input_basis_refs | output | unit | time_scope | sensitivity |', '| driver_id | output | unit |'));
+  // A well-formed table with fewer columns: the gate must name the missing ones.
+  write(runDir, FILLED.replace(
+    /## Driver Tree\n\n\|[^\n]*\n\|[-|]+\n(?:\|[^\n]*\n)+/,
+    '## Driver Tree\n\n| driver_id | output | unit |\n|---|---|---|\n| D1 | price | CNY |\n',
+  ));
   const noDriverColumns = runGate(runDir, 'scenario');
   assert.equal(noDriverColumns.ok, false);
   assert.match(noDriverColumns.errors.join('; '), /Driver Tree needs formula and input_basis_refs columns/);
 
-  write(runDir, FILLED.replace('| scenario | purpose | key_drivers | outputs | sensitivity | trigger | human_owner | no_alternative_reason |', '| scenario | purpose |'));
+  // A well-formed table with fewer columns: the gate must name the missing ones.
+  write(runDir, FILLED.replace(
+    /## Scenario Matrix\n\n\|[^\n]*\n\|[-|]+\n(?:\|[^\n]*\n)+/,
+    '## Scenario Matrix\n\n| scenario | purpose |\n|---|---|\n| base | base case |\n',
+  ));
   const noMatrixColumns = runGate(runDir, 'scenario');
   assert.equal(noMatrixColumns.ok, false);
   assert.match(noMatrixColumns.errors.join('; '), /Scenario Matrix needs scenario, trigger, and human_owner columns/);

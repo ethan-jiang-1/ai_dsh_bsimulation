@@ -3,6 +3,7 @@ import { exists, read } from '../read.mjs';
 import { hasSection, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
 import { isRecord } from '../value.mjs';
+import { parseDocument, registerRows } from '../document.mjs';
 
 const REQUIRED_COLUMNS = [
   'basis_id',
@@ -128,11 +129,7 @@ export function checkBasis(runDir) {
 
   // A conflict register may be a second human table; the id must still be a
   // full basis.json item, so cross-check against every table row in the file.
-  const allMarkdownIds = new Set();
-  for (const line of text.split('\n')) {
-    const match = line.match(/^\|\s*(B-\d+)\s*\|/);
-    if (match) allMarkdownIds.add(match[1]);
-  }
+  const allMarkdownIds = new Set(registerRows(parseDocument(text), /^B-\d+$/).map((cells) => cells[0]));
 
   const json = path.join(runDir, 'basis/basis.json');
   const jsonIds = new Set();

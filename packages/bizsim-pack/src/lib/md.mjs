@@ -1,128 +1,75 @@
-/** Split a table row on unescaped pipes, dropping the outer edges. */
-export function splitRow(line) {
-  const cells = [];
-  let current = '';
-  const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
-  for (let i = 0; i < trimmed.length; i += 1) {
-    if (trimmed[i] === '\\' && trimmed[i + 1] === '|') {
-      current += '\\|';
-      i += 1;
-      continue;
-    }
-    if (trimmed[i] === '|') {
-      cells.push(current.trim());
-      current = '';
-      continue;
-    }
-    current += trimmed[i];
-  }
-  cells.push(current.trim());
-  return cells;
+/**
+ * Structural reads over an artifact, as queries on the grammar parser.
+ *
+ * The rules live in `docs/design/85-artifact-grammar.md`; the parser lives in
+ * `document.mjs`. These helpers keep their historical signatures so every gate
+ * reads through one parser, and they fail the read on a grammar violation
+ * instead of answering from raw text.
+ *
+ * `has()` is deliberately not a structural predicate: it is a case-insensitive
+ * substring over the whole document, for prose or value checks only. A heading,
+ * a table, or a key line is read with `hasSection`/`sectionTable`/
+ * `topHeaderValue`, never with `has('## ...')`.
+ */
+import { parseDocument, findSection, tableOf, keyOf, grammarIssue, GrammarError, splitRow } from './document.mjs';
+
+export { splitRow };
+
+function docOf(text) {
+  const doc = parseDocument(text);
+  const issue = grammarIssue(doc);
+  if (issue) throw new GrammarError(issue.rule, issue.message);
+  return doc;
 }
 
-/** Read the first Markdown table under a `## <heading>` section. */
-export function sectionTable(text, heading) {
-  const lines = text.split('\n');
-  const flags = fenceFlags(lines);
-  const pattern = new RegExp(`^##\\s+${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i');
-  const start = lines.findIndex((line, index) => !flags[index] && pattern.test(line.trim()));
-  if (start < 0) return null;
-  let index = start + 1;
-  while (index < lines.length && (flags[index] || !lines[index].trim().startsWith('|'))) {
-    if (!flags[index] && /^##\s+/.test(lines[index].trim())) return null;
-    index += 1;
-  }
-  const tableLines = [];
-  while (index < lines.length && lines[index].trim().startsWith('|')) {
-    tableLines.push(lines[index].trim());
-    index += 1;
-  }
-  if (tableLines.length < 2) return null;
-  const cells = (line) => splitRow(line);
-  return {
-    headers: cells(tableLines[0]).map((cell) => cell.toLowerCase()),
-    data: tableLines.slice(1).filter((line) => !/^\|[\s:|-]+\|$/.test(line)).map(cells),
-  };
+/** Prose/value containment only; never a structural read. */
+export function has(text, needle) {
+  return String(text ?? '').toLowerCase().includes(String(needle ?? '').toLowerCase());
 }
 
-/** True for each line that is a fence marker or inside a fenced code block. */
-function fenceFlags(lines) {
-  let marker = null;
-  return lines.map((line) => {
-    const match = line.match(/^\s*(`{3,}|~{3,})/);
-    if (match) {
-      const char = match[1][0];
-      if (marker === null) {
-        marker = char;
-        return true;
-      }
-      if (char === marker) {
-        marker = null;
-        return true;
-      }
-    }
-    return marker !== null;
-  });
-}
-
-const escapeHeading = (heading) => heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** True when a real `## <heading>` line exists outside fenced code. */
+/** True when a real section with that name exists outside fenced code. */
 export function hasSection(text, heading) {
   const name = String(heading ?? '').replace(/^#+\s*/, '').trim();
   if (name === '') return false;
-  const lines = String(text ?? '').split('\n');
-  const flags = fenceFlags(lines);
-  const pattern = new RegExp(`^##\\s+${escapeHeading(name)}\\s*$`, 'i');
-  return lines.some((line, index) => !flags[index] && pattern.test(line.trim()));
+  return Boolean(findSection(docOf(text), name));
 }
 
 /** True when `needle` occurs on a line outside fenced code. */
 export function hasLine(text, needle) {
   const target = String(needle ?? '').toLowerCase();
   if (target === '') return false;
-  const lines = String(text ?? '').split('\n');
-  const flags = fenceFlags(lines);
-  return lines.some((line, index) => !flags[index] && line.toLowerCase().includes(target));
+  const doc = docOf(text);
+  return doc.lines.some((line, index) => !doc.fences[index] && line.toLowerCase().includes(target));
 }
 
-/** Body of one `## <heading>` section, or null when the heading is absent. */
+/** Body of one section, or null when the section is absent. */
 export function sectionBody(text, heading) {
-  const lines = text.split('\n');
-  const flags = fenceFlags(lines);
-  const pattern = new RegExp(`^##\\s+${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i');
-  const start = lines.findIndex((line, index) => !flags[index] && pattern.test(line.trim()));
-  if (start < 0) return null;
-  const body = [];
-  for (let index = start + 1; index < lines.length; index += 1) {
-    if (!flags[index] && /^##\s+/.test(lines[index])) break;
-    body.push(lines[index]);
-  }
-  return body.join('\n').trim();
+  const doc = docOf(text);
+  const section = findSection(doc, heading);
+  if (!section) return null;
+  return doc.lines.slice(section.bodyStart, section.bodyEnd).join('\n').trim();
+}
+
+/** The one table under a section, or null. */
+export function sectionTable(text, heading) {
+  const doc = docOf(text);
+  return tableOf(findSection(doc, heading));
 }
 
 /**
- * Value of a `- key: value` line in the document's top identity block — before
- * the first real `##` heading and outside fenced code. A section body cannot
- * supply a top-level field.
+ * Value of a `- key: value` line in the document header — before the first
+ * section and outside fenced code. A section body cannot supply a top field.
  */
 export function topHeaderValue(text, key) {
-  const lines = String(text ?? '').split('\n');
-  const flags = fenceFlags(lines);
-  const pattern = new RegExp(`^\\s*-\\s*${key}:\\s*(\\S+)\\s*$`, 'i');
-  for (let index = 0; index < lines.length; index += 1) {
-    if (!flags[index] && /^##\s+/.test(lines[index].trim())) return null;
-    if (flags[index]) continue;
-    const match = lines[index].match(pattern);
-    if (match) return match[1];
-  }
-  return null;
+  const doc = docOf(text);
+  const issue = doc.headerIssues[0];
+  if (issue) throw new GrammarError(issue.rule, issue.message);
+  return doc.header.get(String(key ?? '').toLowerCase()) ?? null;
 }
 
-/** Value of a `- key: value` header line, or null when it is absent. */
+/** Value of the first `- key: value` line outside fences, case-insensitive. */
 export function headerValue(text, key) {
-  const match = text.match(new RegExp(`^\\s*-\\s*${key}:\\s*(\\S+)\\s*$`, 'im'));
-  return match?.[1] ?? null;
+  return keyOf(docOf(text), key);
 }
 
 export function columnIndex(headers, ...needles) {

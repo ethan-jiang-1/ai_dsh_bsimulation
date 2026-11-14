@@ -95,7 +95,7 @@ test('a duplicate, unknown, or short row is named', () => {
     '| evidence | bp_only | declared |  |',
     '| output | brief | declared |  |',
   ]));
-  assert.ok(short.errors.includes('## Run posture family source must be declared|derived|default'));
+  assert.match(short.errors.join('; '), /G11/);
 });
 
 test('placeholder and out-of-enum values are named', () => {

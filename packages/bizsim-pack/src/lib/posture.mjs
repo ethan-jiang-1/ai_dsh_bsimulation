@@ -27,39 +27,21 @@ function placeholder(value) {
 }
 
 /** Count Markdown table starts inside the (first) `## Run posture` section. */
-function postureTableCount(text) {
-  const lines = String(text ?? '').split('\n');
-  const pattern = /^##\s+Run posture\s*$/i;
-  const start = lines.findIndex((line) => pattern.test(line.trim()));
-  if (start < 0) return 0;
-  let count = 0;
-  let inTable = false;
-  for (let index = start + 1; index < lines.length; index += 1) {
-    const line = lines[index].trim();
-    if (/^##\s+/.test(line)) break;
-    const isRow = line.startsWith('|');
-    if (isRow && !inTable) count += 1;
-    inTable = isRow;
-  }
-  return count;
-}
-
 /**
  * Parse the `## Run posture` table from a frame. A run without the table is not
  * an error here: the frame gate decides whether the run's schema requires it.
  * @returns {{ present: boolean, rows: Array<{field: string, value: string, source: string, note: string}>, errors: string[] }}
  */
 export function parsePosture(text) {
-  const headings = String(text ?? '')
-    .split('\n')
-    .filter((line) => /^##\s+Run posture\s*$/i.test(line.trim())).length;
-  // A second heading or a second table under one heading is the same defect:
-  // per-section readers silently keep the first, so a hand-merged frame can
-  // carry two contradictory postures while the gate stays green.
-  if (headings > 1 || postureTableCount(text) > 1) {
-    return { present: true, rows: [], errors: ['## Run posture appears more than once'] };
+  // The grammar owns duplicate headings (G8) and second tables (G13). This
+  // reader used to detect both itself; keeping one copy is the point.
+  let table;
+  try {
+    table = sectionTable(text, 'Run posture');
+  } catch (error) {
+    if (error?.name === 'GrammarError') return { present: true, rows: [], errors: [error.message] };
+    throw error;
   }
-  const table = sectionTable(text, 'Run posture');
   if (!table) return { present: false, rows: [], errors: [] };
   const errors = [];
   const columns = {};

@@ -160,7 +160,7 @@ test('a duplicate posture table fails the frame gate', () => {
   );
   const result = runGate(runDir, 'frame');
   assert.equal(result.ok, false);
-  assert.match(result.errors.join('; '), /Run posture appears more than once/);
+  assert.match(result.errors.join('; '), /G8|G13/);
 });
 
 test('a second posture table under one heading fails the frame gate', () => {
@@ -179,7 +179,7 @@ test('a second posture table under one heading fails the frame gate', () => {
   );
   const result = runGate(runDir, 'frame');
   assert.equal(result.ok, false);
-  assert.match(result.errors.join('; '), /Run posture appears more than once/);
+  assert.match(result.errors.join('; '), /G8|G13/);
   assert.equal(postureSummary(runDir), 'none');
 });
 

@@ -194,7 +194,9 @@ test('the final gate names a missing section and each malformed evidence-map row
   const cases = [
     ['missing section', (text) => text.replace(/## Red team[\s\S]*?(?=## )/, ''), /missing section: Red team/],
     ['missing table', () => undefined, /needs a source-map table/],
-    ['missing column', (text) => text.replace('| claim | basis | judgment | decision | evidence |', '| claim | basis | judgment | decision |'), /needs claim, basis, judgment, decision, and evidence columns/],
+    ['missing column', (text) => text
+      .replace('| claim | basis | judgment | decision | evidence |', '| claim | basis | judgment | decision |')
+      .replace('| summary | B-001 | none | DEC-001 | BP |', '| summary | B-001 | none | DEC-001 |'), /needs claim, basis, judgment, decision, and evidence columns/],
     ['no rows', (text) => text.replace(table, '## Evidence map\n\n| claim | basis | judgment | decision | evidence |\n|---|---|---|---|---|'), /has no source-map row/],
     ['no claim', (text) => text.replace('| summary | B-001 | none | DEC-001 | BP |', '|  | B-001 | none | DEC-001 | BP |'), /row has no claim/],
     ['unknown D-ID', (text) => text.replace('| summary | B-001 | none | DEC-001 | BP |', '| summary | B-001 | D-999 | DEC-001 | BP |'), /not a settled D-ID/],

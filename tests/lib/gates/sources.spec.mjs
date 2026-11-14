@@ -83,7 +83,12 @@ test('a D-ID evidence token must resolve', () => {
   const runDir = freshRun({ type: 'quick_review' });
   writeBasis(runDir);
   const file = path.join(runDir, 'assessment/DECISIONS.md');
-  fs.appendFileSync(file, '| D-002 | second claim | B-001 | SRC-9 | medium | high | accepted | base |\n', 'utf8');
+  fs.appendFileSync(file, [
+    '| decision_id | claim | basis_refs | evidence_refs | confidence | impact | status | reviewer | plan_effect |',
+    '|---|---|---|---|---|---|---|---|---|',
+    '| D-002 | second claim | B-001 | SRC-9 | medium | high | accepted | base |',
+    '',
+  ].join('\n'), 'utf8');
   const result = runGate(runDir, 'sources');
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /D-002 evidence cites SRC-9/);

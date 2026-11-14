@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseDocument } from '../../../packages/bizsim-pack/src/lib/document.mjs';
+import { hasSection, sectionBody, sectionTable, topHeaderValue, headerValue } from '../../../packages/bizsim-pack/src/lib/md.mjs';
+
+test('G1/G2: a BOM and CRLF read as one document', () => {
+  const doc = parseDocument('\uFEFF# T\r\n\r\n## A\r\n\r\nbody\r\n');
+  assert.equal(doc.issues.length, 0);
+  assert.equal(doc.sections.length, 1);
+  assert.equal(doc.sections[0].name, 'A');
+});
+
+test('G4: an unclosed fence fails the read and names the rule', () => {
+  const text = '## A\n\n```\n## B\n';
+  assert.equal(parseDocument(text).issues[0].rule, 'G4');
+  assert.throws(() => hasSection(text, 'A'), /G4/);
+});
+
+test('G7: a section name compares trimmed, collapsed, case-insensitively', () => {
+  assert.equal(sectionBody('## Readiness  Summary\n\nok\n', 'readiness summary'), 'ok');
+});
+
+test('G8: a duplicate heading fails only that read, not the document', () => {
+  const text = '## Run posture\n\n| field | value |\n|---|---|\n| family | x |\n\n'
+    + '## Run posture\n\n| field | value |\n|---|---|\n| family | y |\n';
+  assert.equal(parseDocument(text).issues.length, 0);
+  assert.throws(() => sectionTable(text, 'Run posture'), /G8/);
+});
+
+test('G9: a fenced heading is not a section and a fenced table is not a table', () => {
+  assert.equal(hasSection('```\n## Real\n```\n', 'Real'), false);
+  const text = '## Run posture\n\n```\n| field | value |\n|---|---|\n| family | x |\n```\n';
+  assert.equal(sectionTable(text, 'Run posture'), null);
+});
+
+test('G10: a table reads its header and escapes a pipe inside a cell', () => {
+  const table = sectionTable('## T\n\n| a | b |\n|---|---|\n| x \\| y | 2 |\n', 'T');
+  assert.deepEqual(table.headers, ['a', 'b']);
+  assert.deepEqual(table.data, [['x \\| y', '2']]);
+});
+
+test('G11: a short row fails the read and names the width', () => {
+  assert.throws(() => sectionTable('## T\n\n| a | b |\n|---|---|\n| 1 |\n', 'T'), /G11/);
+});
+
+test('G12: a table without a delimiter row fails the read', () => {
+  assert.throws(() => sectionTable('## T\n\n| a | b |\n| x | y |\n', 'T'), /G12/);
+});
+
+test('G13: a second table in one section fails the read', () => {
+  const text = '## T\n\n| a |\n|---|\n| 1 |\n\ntext\n\n| a |\n|---|\n| 2 |\n';
+  assert.throws(() => sectionTable(text, 'T'), /G13/);
+});
+
+test('G6: a table under a subsection belongs to the subsection, not its parent', () => {
+  const text = '## Basis Items\n\n| a |\n|---|\n| 1 |\n\n### Conflict\n\n| a |\n|---|\n| 2 |\n';
+  const doc = parseDocument(text);
+  assert.equal(doc.byName.get('basis items').tables.length, 1);
+  assert.equal(doc.byName.get('conflict').tables.length, 1);
+});
+
+test('G14/G15/G16: header keys are case-insensitive, scoped, and unique', () => {
+  assert.equal(topHeaderValue('- Outcome_Kind: accept\n\n## A\n', 'outcome_kind'), 'accept');
+  assert.equal(topHeaderValue('- x: 1\n\n## A\n\n- y: 2\n', 'y'), null);
+  assert.equal(headerValue('- x: 1\n\n## A\n\n- y: 2\n', 'y'), '2');
+  assert.throws(() => topHeaderValue('- x: 1\n- X: 2\n', 'x'), /G15/);
+  assert.equal(topHeaderValue('```\n- x: 1\n```\n', 'x'), null);
+});
+
+test('the grammar names its rule id for every malformed document', () => {
+  const cases = [
+    ['G4', () => hasSection('## A\n\n```\n## B\n', 'A')],
+    ['G8', () => sectionTable('## Run posture\n\n| field | value |\n|---|---|\n| family | x |\n\n'
+      + '## Run posture\n\n| field | value |\n|---|---|\n| family | y |\n', 'Run posture')],
+    ['G11', () => sectionTable('## T\n\n| a | b |\n|---|---|\n| 1 |\n', 'T')],
+    ['G12', () => sectionTable('## T\n\n| a | b |\n| 1 | 2 |\n', 'T')],
+    ['G13', () => sectionTable('## T\n\n| a |\n|---|\n| 1 |\n\ntext\n\n| a |\n|---|\n| 2 |\n', 'T')],
+    ['G15', () => topHeaderValue('- x: 1\n- X: 2\n', 'x')],
+  ];
+  for (const [rule, read] of cases) {
+    try {
+      read();
+      assert.fail(`${rule} case did not fail`);
+    } catch (error) {
+      assert.equal(error.rule, rule, error.message);
+    }
+  }
+});

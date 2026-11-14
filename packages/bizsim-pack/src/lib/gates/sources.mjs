@@ -2,6 +2,7 @@ import path from 'node:path';
 import { exists, read } from '../read.mjs';
 import { sectionTable } from '../md.mjs';
 import { readRunState } from './read-state.mjs';
+import { parseDocument, registerRows } from '../document.mjs';
 
 const KINDS = ['bp', 'local_file', 'url', 'human_statement', 'model_inference', 'tool_output'];
 const READINESS = ['evidence_ready', 'reference_only', 'missing', 'stale'];
@@ -179,9 +180,7 @@ function checkToken(token, ids, errors, label) {
 function checkDecisionRefs(runDir, ids, errors) {
   const file = path.join(runDir, 'assessment/DECISIONS.md');
   if (!exists(file)) return;
-  for (const line of read(file).split('\n')) {
-    if (!/^\|\s*D-\d+\s*\|/.test(line.trim())) continue;
-    const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+  for (const cells of registerRows(parseDocument(read(file)), /^D-\d+$/)) {
     const id = cells[0];
     const evidence = cells[3] ?? '';
     for (const token of sourceTokens(evidence)) {

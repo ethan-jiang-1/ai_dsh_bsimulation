@@ -8,6 +8,7 @@ import {
   hasDecisionTypeAt,
   latestDecision,
 } from './decisions.mjs';
+import { parseDocument, tableRows } from './document.mjs';
 import { adoptionGuardsOpen } from './brief-core.mjs';
 import { planDigest } from './digest.mjs';
 import { headerValue } from './md.mjs';
@@ -315,9 +316,7 @@ export function pendingBlockRequest(runDir) {
   const file = path.join(runDir, 'human/FEEDBACK.md');
   if (!fs.existsSync(file)) return null;
   let latest = null;
-  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
-    if (!/^\|/.test(line.trim()) || /^\|\s*[-:]+/.test(line.trim())) continue;
-    const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+  for (const { cells } of tableRows(parseDocument(fs.readFileSync(file, 'utf8')))) {
     if (cells.length >= 7 && cells[5] === 'pending' && cells[6] === 'human_decision') latest = cells[4];
   }
   return latest;

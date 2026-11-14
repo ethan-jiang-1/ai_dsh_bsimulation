@@ -138,3 +138,4 @@ pnpm openspec:new artifact-grammar-spec --issue 2026-11-14-artifact-grammar
 ## 落地关联
 
 - change: `artifact-grammar-spec` (archived 2026-11-14)
+- change: `document-ast` (archived 2026-11-14)

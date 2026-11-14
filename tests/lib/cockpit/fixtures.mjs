@@ -8,7 +8,12 @@ export function writeExhaustedCandidate(runDir) {
   fs.mkdirSync(path.join(runDir, 'decisions'), { recursive: true });
   fs.writeFileSync(
     path.join(runDir, 'decisions/DECISIONS.md'),
-    '| DEC-001 | candidate_selection | reviewed | select | C1 | user | confirmed | |\n',
+    [
+      '| decision_id | type | node | option | candidate_id | owner | status | note |',
+      '|---|---|---|---|---|---|---|---|',
+      '| DEC-001 | candidate_selection | reviewed | select | C1 | user | confirmed | |',
+      '',
+    ].join('\n'),
     'utf8',
   );
   for (const iteration of [1, 2, 3]) {

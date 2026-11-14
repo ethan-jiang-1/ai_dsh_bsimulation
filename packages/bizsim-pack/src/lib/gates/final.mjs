@@ -4,6 +4,7 @@ import { exists, read } from '../read.mjs';
 import { sectionBody, sectionTable, topHeaderValue } from '../md.mjs';
 import { readState } from '../state.mjs';
 import { briefDigest, readBrief, readRegion, regionDigest } from '../brief.mjs';
+import { parseDocument, registerRows } from '../document.mjs';
 
 export const FINAL_SECTIONS = [
   'One-minute summary',
@@ -45,9 +46,7 @@ function didStatuses(runDir) {
   const file = path.join(runDir, 'assessment/DECISIONS.md');
   if (!exists(file)) return new Map();
   const statuses = new Map();
-  for (const line of read(file).split('\n')) {
-    if (!/^\|\s*D-\d+\s*\|/.test(line.trim())) continue;
-    const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+  for (const cells of registerRows(parseDocument(read(file)), /^D-\d+$/)) {
     if (cells.length >= 9) statuses.set(cells[0], cells[6]);
   }
   return statuses;

@@ -12,7 +12,7 @@ behavior, then register it here and in `docs/spec-trace.md`.
 | `case/` | `pack-id`, `compat`, `portability`, `case-tar`, `case-archive`, `case-export`, `adopt` | identity, portability, archive/export, staged adopt |
 | `host/` | `host-apply`, `host-directory`, `host-publish`, `host-receipt`, `host-session-link`, `host-workspace` | host-half wiring |
 | `cockpit/` | `cockpit`, `cockpit-cases`, `cockpit-process`, `new-case`, `run-settings` | projection, documents, new-case entry, settings mapping |
-| `core/` | `md`, `permissions`, `isolation`, `calc`, `run-record`, `env`, `bp-source`, `pack` | shared helpers, safety, one-page pack |
+| `core/` | `document`, `md`, `permissions`, `isolation`, `calc`, `run-record`, `env`, `bp-source`, `pack` | the artifact grammar, shared helpers, safety, one-page pack |
 
 All files carry a lane suffix (`.spec.mjs` in-process, `.e2e.mjs` when they spawn `bsim`) and run from the repository root:
 

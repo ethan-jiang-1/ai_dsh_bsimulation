@@ -24,7 +24,12 @@ function makeRun(name, question) {
     fs.mkdirSync(path.join(runDir, 'decisions'), { recursive: true });
     fs.writeFileSync(
       path.join(runDir, 'decisions/DECISIONS.md'),
-      '| DEC-001 | frame_run | intake | confirm | none | user | confirmed | |\n',
+      [
+        '| decision_id | type | node | option | candidate_id | owner | status | note |',
+        '|---|---|---|---|---|---|---|---|',
+        '| DEC-001 | frame_run | intake | confirm | none | user | confirmed | |',
+        '',
+      ].join('\n'),
       'utf8',
     );
   }
@@ -156,7 +161,12 @@ test('a run-shaped directory with a broken state is a legacy row, not a 500', as
   fs.mkdirSync(path.join(dir, 'decisions'), { recursive: true });
   fs.writeFileSync(
     path.join(dir, 'decisions/DECISIONS.md'),
-    '| DEC-001 | frame_run | intake | confirm | none | user | confirmed | |\n',
+    [
+      '| decision_id | type | node | option | candidate_id | owner | status | note |',
+      '|---|---|---|---|---|---|---|---|',
+      '| DEC-001 | frame_run | intake | confirm | none | user | confirmed | |',
+      '',
+    ].join('\n'),
     'utf8',
   );
 

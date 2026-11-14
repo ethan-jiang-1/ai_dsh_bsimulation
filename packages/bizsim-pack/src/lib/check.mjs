@@ -123,8 +123,9 @@ function evaluateGate(runDir, name, version) {
   try {
     return { name, ...CHECKS[name](runDir) };
   } catch (error) {
-    // A malformed artifact is a failed gate, not a CLI crash: the caller still
-    // gets a result, prints it, and can append one audit row.
+    // A grammar violation is a failed gate with its rule id, not a crash.
+    if (error?.name === 'GrammarError') return { name, ok: false, errors: [error.message] };
+    // Any other throw is a malformed artifact or a bug: still a failed gate.
     return { name, ok: false, errors: [`gate crashed: ${error.message}`] };
   }
 }
