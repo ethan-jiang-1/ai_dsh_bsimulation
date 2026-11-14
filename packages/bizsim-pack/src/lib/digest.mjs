@@ -46,7 +46,7 @@ function canonicalBasisText(text, version = 1) {
     if (!inSources || !line.trim().startsWith('|')) continue;
     const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
     if (version >= 2 && readinessIndex < 0) {
-      const headerIndex = cells.indexOf('readiness');
+      const headerIndex = cells.map((cell) => cell.trim().toLowerCase()).indexOf('readiness');
       if (headerIndex >= 0) {
         readinessIndex = headerIndex;
         continue;

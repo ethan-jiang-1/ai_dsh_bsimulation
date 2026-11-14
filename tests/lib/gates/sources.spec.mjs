@@ -259,3 +259,14 @@ test('malformed source ledgers fail with named errors, not a gate crash', () => 
   assert.equal(legacy.ok, true);
   assert.equal(legacy.legacy, true);
 });
+
+test('a v2 digest ignores readiness with a mixed-case header', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+  sevenColumnSources(runDir);
+  const md = read(runDir, 'basis/BASIS.md');
+  write(runDir, 'basis/BASIS.md', md.replace('| readiness |', '| Readiness |'));
+  const before = basisDigest(runDir);
+  flipReadiness(runDir, 'SRC-1', 'reference_only');
+  assert.equal(basisDigest(runDir), before);
+});

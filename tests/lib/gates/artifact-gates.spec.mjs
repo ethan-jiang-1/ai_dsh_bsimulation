@@ -502,3 +502,16 @@ test('a heading inside a fenced block does not satisfy the gate', () => {
   );
   assert.equal(runGate(based, 'basis').ok, false, 'a fenced heading satisfied basis');
 });
+
+test('outcome_kind must be in the top identity block, not a section body', () => {
+  const runDir = freshRun();
+  seedDisposition(runDir);
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] });
+  const file = path.join(runDir, 'deliverables/FINAL.md');
+  const text = fs.readFileSync(file, 'utf8');
+  const moved = text.replace('\n- outcome_kind: adopted\n', '\n').replace('## Open gaps\n\nnone', '## Open gaps\n\n- outcome_kind: adopted');
+  fs.writeFileSync(file, moved, 'utf8');
+  const result = runGate(runDir, 'final');
+  assert.equal(result.ok, false, 'a section-body outcome line satisfied the identity header');
+  assert.match(result.errors.join('; '), /outcome_kind/);
+});

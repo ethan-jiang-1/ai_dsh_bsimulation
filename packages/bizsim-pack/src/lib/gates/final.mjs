@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { hasDecisionTypeAt, latestDecision } from '../ledger.mjs';
 import { exists, read } from '../read.mjs';
-import { headerValue, sectionBody, sectionTable } from '../md.mjs';
+import { sectionBody, sectionTable, topHeaderValue } from '../md.mjs';
 import { readState } from '../state.mjs';
 import { briefDigest, readBrief, readRegion, regionDigest } from '../brief.mjs';
 
@@ -132,7 +132,7 @@ export function checkFinal(runDir) {
 
   if (v5) {
     const expected = disposition ? OUTCOME[disposition.option] : null;
-    const outcome = headerValue(text, 'outcome_kind');
+    const outcome = topHeaderValue(text, 'outcome_kind');
     if (!expected) {
       // The missing H2 row is reported below; do not duplicate the error here.
     } else if (!outcome) {
