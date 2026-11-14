@@ -66,10 +66,10 @@ brief 测试只用普通文件；`case-export` 的 symlink 拒绝没有复用到
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/brief-render.mjs a/packages/bizsim-pack/src/lib/brief-render.mjs
-index df9234e..024a2d5 100644
+index 8a8108e..024a2d5 100644
 --- b/packages/bizsim-pack/src/lib/brief-render.mjs
 +++ a/packages/bizsim-pack/src/lib/brief-render.mjs
-@@ -160,24 +160,6 @@ function replaceRegion(documentText, block) {
+@@ -160,26 +160,7 @@ function replaceRegion(documentText, block) {
   * Render the brief into ASSESSMENT (required) and FINAL (when it exists).
   * Returns the digest and the files written; refuses before writing anything.
   */
@@ -91,10 +91,13 @@ index df9234e..024a2d5 100644
 -  return null;
 -}
 -
- export function writeBrief(runDir) {
+-export function writeBrief(runDir, deps = {}) {
+-  const rename = deps.rename ?? fs.renameSync;
++export function writeBrief(runDir) {
    const { brief } = readBrief(runDir);
    if (!brief) return { ok: false, errors: ['assessment/DECISION.json is missing'] };
-@@ -200,39 +182,21 @@ export function writeBrief(runDir) {
+   const state = readState(runDir);
+@@ -201,39 +182,21 @@ export function writeBrief(runDir, deps = {}) {
    }
    const targets = [assessmentPath(runDir)];
    if (fs.existsSync(finalPath(runDir))) targets.push(finalPath(runDir));
@@ -123,7 +126,7 @@ index df9234e..024a2d5 100644
 -      temps.push(plan.tmp);
 -    }
 -    for (const plan of plans) {
--      fs.renameSync(plan.tmp, plan.file);
+-      rename(plan.tmp, plan.file);
 -      renamed.push(plan);
 -    }
 -  } catch (error) {
@@ -150,3 +153,4 @@ index df9234e..024a2d5 100644
 - fix: `2026-11-14-brief-write-integrity`（同域 bug 共享一个 fix change）。
 - oracle：run bundle 自包含；`case-export` 的 “refusing to export a symlink” 先例。
 - 落地: `packages/bizsim-pack/src/lib/brief-render.mjs`, `tests/cli/commands.spec.mjs`
+- 补记（2026-11-14，coverage）：为覆盖回滚分支，`writeBrief` 增加 `deps.rename` 测试 seam；本卡反向补丁已按新 HEAD 重生成，`prove-red` 重跑 RED/GREEN。
