@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-14
 type: Task
+review: agent
+reviewed: 2026-11-14
+reviewer: agent
+review_note: Process contract reviewed: redGreenErrors gate + prove-red check run in tests (RED in a throwaway worktree, GREEN clean); full test/check lanes and verify:fast pass.
 ---
 
 # Issue: Bug fixes require reproducible red→green evidence
@@ -88,4 +92,4 @@ one contract: **a fix is a reproducible red→green, not a status transition.**
 
 ## 落地关联
 
-- change: `2026-11-14-bug-red-green-evidence` (proposed)
+- change: `2026-11-14-bug-red-green-evidence` (archived 2026-11-14)

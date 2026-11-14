@@ -93,6 +93,7 @@ case runs; keep them for provenance and do not read them as runtime contract.
 - `2026-11-04-coverage-baseline-slim` — D108 path-list baseline; per-file advisory removed.
 - `2026-11-04-install-proof-once` — D109 install gate proof; duplicate install test removed.
 - `2026-11-04-static-unused` — D110 unused locals/params in static-shapes.
+- `2026-11-14-bug-red-green-evidence` — D137 red→green bug evidence, `backlog:prove-red`, carried bugs, and `fix: direct` retirement.
 - `2026-11-13-test-hermetic-home` — hermetic test home preload, guard, and `BSIM_TEST_HOME` marker.
 - `2026-11-13-test-lane-grammar` — D127 lanes, one runner, skip-is-red, and `docs/testing.md` policy.
 - `2026-11-13-client-module-graph` — D128 client ES module graph, ordered build, export guard, client coverage split.

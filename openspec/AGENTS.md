@@ -24,15 +24,13 @@ prompt cache, not the manual.
 - **applied** — tasks checked; the `Delivery Record` filled; `证据坐标` + `先红检查` collected — `not collected` fails once every task is checked.
   The issue stays `待落地`; the bug moves to `已落修`.
 - **archived** — `pnpm openspec:archive <id> --issue <card> --close --review ...`
-  merges the delta into `specs/`, archives the change, and closes/archives the
-  card in the same closeout (`已结`, or `已修` for a bug). An already archived
-  change supports `--close` (idempotent).
+  merges the delta, archives the change, and closes/archives the card in the same
+  closeout (`已结`/`已修`); an archived change supports idempotent `--close`.
 
 
 ## Entry and closeout rules
 
-- **收件:** only the wrapper creates a change. A `推敲中`/`需要人` card is not
-  ready; a hand-made `changes/<id>/` is not a local change.
+- **收件:** only the wrapper creates a change; a `推敲中`/`需要人` card is not ready, and a hand-made `changes/<id>/` is not a local change.
 - **写入时机:** ready only selects the change set; `specs/` is written by
   archive. A proposal is the RFC equivalent; the archived delta + Delivery
   Record are the implemented fact.
@@ -49,6 +47,8 @@ prompt cache, not the manual.
   session todo carry execution. No "card closed, change alive".
 - **skip_specs:** docs/tooling only; never for behavior. Archive with
   `--skip-specs`.
+- **bugs are changes:** every bug lands through a fix change; one change may
+  carry related bugs (`--carried`) with their own `## 红绿证据`. `fix: direct` is retired.
 - **history:** `STATUS.md` first; do not rewrite an archived conclusion; add a
   supersession row. `INDEX.md` is generated; do not hand-edit.
 - **skills:** generic OpenSpec skills are procedures; this manual and the
