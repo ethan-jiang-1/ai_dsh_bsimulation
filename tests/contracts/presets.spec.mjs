@@ -147,3 +147,10 @@ test('the candidate and deliver skills carry the set/retry/H2 contract', () => {
   assert.match(deliver, /validated/, 'candidate-route H2 is recorded only at validated');
   assert.match(deliver, /terminal-blocked|人工复核|另建新 case|new case/, 'exhaustion hands off to human review or a new case');
 });
+
+test('the simulate skill names the four PANEL.md sections', () => {
+  const skill = fs.readFileSync(path.join(root, 'packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md'), 'utf8');
+  for (const heading of ['## Consensus', '## Dissent', '## Conditions', '## Unanswered']) {
+    assert.match(skill, new RegExp(heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), `simulate must name ${heading}`);
+  }
+});

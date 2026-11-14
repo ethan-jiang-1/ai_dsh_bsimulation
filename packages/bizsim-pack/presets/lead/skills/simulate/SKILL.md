@@ -41,7 +41,9 @@ description: Use when the Basis is ready and the Lead must assemble the fixed wo
 5. Panel: write `panel/RUBRIC.md` and `brief.md` before spawning. The brief
    names at least one `B-*` and one scenario input (`base`/`upside`/`downside`).
    Start 3–5 `panelist` children with different lenses. Each writes one verdict
-   JSON, no cross-talk. Lead writes `PANEL.md`, preserving dissent; no averaging.
+   JSON, no cross-talk. Lead writes `PANEL.md` with four labelled sections —
+   `## Consensus`, `## Dissent`, `## Conditions`, `## Unanswered` — one non-empty
+   line each, preserving dissent; no averaging. The panel gate reads these labels.
 6. When analysis, red team, panel, and PEV-A are complete, load `synthesize` with
    the `skill` tool. It writes `assessment/ASSESSMENT.md` and
    `assessment/DECISIONS.md`, then records the H1 route.
