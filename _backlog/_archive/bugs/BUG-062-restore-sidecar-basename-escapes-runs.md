@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-14
 severity: P2
 fix: 2026-11-14-deployment-refusal-paths
+review: agent
+reviewed: 2026-11-14
+reviewer: agent
+review_note: backlog:prove-red BUG-062 RED then GREEN; pnpm test 1199, verify:fast PASS.
 ---
 
 # BUG-062: restore sidecar 的 original_basename 可逃出 runs

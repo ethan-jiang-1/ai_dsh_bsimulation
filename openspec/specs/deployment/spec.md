@@ -308,7 +308,9 @@ profile's record.
 The archive SHALL be `<workspace>/runs/.archive/<basename>__<utc>/` with a
 sidecar `<basename>__<utc>.json`. `bsim list` and `bsim index` SHALL keep
 ignoring dot directories, so an archived case is not an active case. The archive
-SHALL NOT be a new workspace or a second state store.
+SHALL NOT be a new workspace or a second state store. A default restore SHALL
+use the sidecar basename and stay directly under the original runs root; a value
+that would leave that root SHALL be reduced to its basename or refused.
 
 #### Scenario: List after archive
 
@@ -319,6 +321,12 @@ SHALL NOT be a new workspace or a second state store.
 
 - **WHEN** the original basename already exists
 - **THEN** restore fails and leaves the archived case in `.archive`
+
+#### Scenario: A sidecar basename cannot escape runs
+
+- **WHEN** the sidecar's `original_basename` contains `..` or a path separator
+- **THEN** the default restore stays directly under `<workspace>/runs` and never
+  writes outside it
 
 ### Requirement: Setup resolves the default workspace
 
@@ -605,7 +613,8 @@ that no read command lists.
 `bsim init` SHALL validate its workspace, slug, BP, run type, language, and
 question before it creates any run-set file (the `runs/` directory,
 `.gitignore`, or the run-set marker), and a rejected invocation SHALL leave the
-workspace unchanged. The question SHALL be non-empty and a single line.
+workspace unchanged. The question SHALL be non-empty and a single line. The BP
+SHALL be readable, not merely present and a file.
 
 #### Scenario: Invalid input leaves a fresh workspace untouched
 
@@ -617,6 +626,13 @@ workspace unchanged. The question SHALL be non-empty and a single line.
 
 - **WHEN** `bsim init` runs with an empty or multi-line question against a
   workspace with no run set
+- **THEN** it exits non-zero before creating `W/runs`, `.gitignore`, or the
+  marker
+
+#### Scenario: An unreadable BP leaves a fresh workspace untouched
+
+- **WHEN** `bsim init` runs with a BP path that exists and is a file but cannot
+  be read against a workspace with no run set
 - **THEN** it exits non-zero before creating `W/runs`, `.gitignore`, or the
   marker
 

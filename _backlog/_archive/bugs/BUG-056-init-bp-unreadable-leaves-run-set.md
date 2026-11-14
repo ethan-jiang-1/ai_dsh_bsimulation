@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-14
 severity: P2
 fix: 2026-11-14-deployment-refusal-paths
+review: agent
+reviewed: 2026-11-14
+reviewer: agent
+review_note: backlog:prove-red BUG-056 RED then GREEN; carried BUG-062 RED/GREEN; pnpm test 1199, verify:fast PASS.
 ---
 
 # BUG-056: bsim init 的 BP 不可读仍留下 run set
