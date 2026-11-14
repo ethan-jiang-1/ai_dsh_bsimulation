@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { deriveCompass } from './navigation.mjs';
 import { packIdentity } from './pack-id.mjs';
+import { writeAtomic } from './write.mjs';
 
 export const PHASES = [
   'intake',
@@ -213,10 +214,7 @@ export function validateState(state) {
 
 export function writeStateAtomic(runDir, state) {
   validateState(state);
-  const file = statePath(runDir);
-  const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
-  fs.renameSync(tmp, file);
+  writeAtomic(runDir, 'state.json', `${JSON.stringify(state, null, 2)}\n`);
 }
 
 const heldLocks = new Set();
@@ -343,11 +341,5 @@ export function deriveCurrent(state) {
 }
 
 export function writeCurrent(runDir, state = readState(runDir)) {
-  const file = path.join(runDir, 'CURRENT.md');
-  // Unique temp: `status` and `advance` can write CURRENT concurrently, and a
-  // fixed `CURRENT.md.tmp` lets one rename the other's file away (ENOENT after
-  // state was already committed).
-  const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-  fs.writeFileSync(tmp, deriveCompass(runDir, state), 'utf8');
-  fs.renameSync(tmp, file);
+  writeAtomic(runDir, 'CURRENT.md', deriveCompass(runDir, state));
 }

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { allowFlags, requireDir } from '../args.mjs';
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
 import { computeMetric, numericBasisValues } from '../../../src/lib/calc.mjs';
+import { writeAtomic } from '../../../src/lib/write.mjs';
 
 export const calc = {
   usage: 'bsim calc <runDir>',
@@ -27,7 +28,7 @@ export const calc = {
       entry.unit = result.unit;
       process.stdout.write(`${entry.metric_id} ${entry.formula_ref} = ${result.value} ${result.unit}\n`);
     }
-    fs.writeFileSync(modelFile, `${JSON.stringify(model, null, 2)}\n`, 'utf8');
+    writeAtomic(runDir, 'scenarios/model.json', `${JSON.stringify(model, null, 2)}\n`);
     return 0;
   },
 };

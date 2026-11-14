@@ -123,6 +123,39 @@ function assertSectionClean(section) {
   }
 }
 
+export function assertStructuralClean(doc) {
+  assertDocClean(doc);
+  const headerIssue = (doc.headerIssues ?? []).find((issue) => issue.strict !== false);
+  if (headerIssue) throw new GrammarError(headerIssue.rule, headerIssue.message);
+  if ((doc.documentTableIssues ?? []).length > 0) {
+    const issue = doc.documentTableIssues[0];
+    throw new GrammarError(issue.rule, issue.message);
+  }
+  for (const section of doc.sections) {
+    assertSectionClean(section);
+    if (section.tableIssues.length > 0) {
+      const issue = section.tableIssues[0];
+      throw new GrammarError(issue.rule, issue.message);
+    }
+  }
+}
+
+function recordHeaderKey(line, index, key, value, header, headerKeys, headerIssues) {
+  const strict = KEY_LINE.test(line) || key.includes('_') || key.includes('-');
+  if (header.has(key)) {
+    const priorStrict = headerKeys.some((entry) => entry.key === key && entry.strict);
+    headerIssues.push({
+      rule: RULE.KEY_CASE,
+      key,
+      strict: strict || priorStrict,
+      message: `document header repeats "${key}"`,
+    });
+  } else {
+    header.set(key, value);
+    headerKeys.push({ key, value, line: index, strict });
+  }
+}
+
 function wireSectionHierarchy(sections, byName) {
   // G6: a section body ends at the next heading of level <= its own.
   for (let index = 0; index < sections.length; index += 1) {
@@ -141,7 +174,7 @@ function wireSectionHierarchy(sections, byName) {
       }
     }
   }
-  // G8: duplicate sibling headings are ambiguous.
+  // G8: duplicate sibling headings are ambiguous; cross-parent duplicates are ambiguous on flat lookup.
   const seen = new Map();
   for (const section of sections) {
     const key = `${section.parent ?? ''}|${section.level}|${section.normalized}`;
@@ -155,7 +188,11 @@ function wireSectionHierarchy(sections, byName) {
     } else {
       seen.set(key, section);
     }
-    if (!byName.has(section.normalized)) byName.set(section.normalized, section);
+    if (!byName.has(section.normalized)) {
+      byName.set(section.normalized, section);
+    } else {
+      byName.get(section.normalized).flatAmbiguous = true;
+    }
   }
 }
 
@@ -195,6 +232,7 @@ export function parseDocument(text) {
       tableIssues: [],
       ambiguous: false,
       ambiguousIssue: null,
+      flatAmbiguous: false,
     });
   }
 
@@ -215,10 +253,9 @@ export function parseDocument(text) {
     }
     const section = sectionOfLine(start);
     const cells = rows.map((row) => splitRow(row));
-    if (cells.length < 2) continue;
     const targetIssues = section ? section.tableIssues : documentTableIssues;
     const label = section ? `"${section.name}"` : 'document header';
-    if (!DELIMITER.test(rows[1]) || !cells[1].every((cell) => DELIMITER_CELL.test(cell.trim()))) {
+    if (cells.length < 2 || !DELIMITER.test(rows[1]) || !cells[1].every((cell) => DELIMITER_CELL.test(cell.trim()))) {
       targetIssues.push({ rule: RULE.DELIMITER, message: `table under ${label} has no delimiter row` });
       continue;
     }
@@ -254,13 +291,7 @@ export function parseDocument(text) {
     const match = lines[index].match(HEADER_KEY_LINE);
     if (!match) continue;
     const key = match[1].toLowerCase();
-    const value = match[2].trim();
-    if (header.has(key)) {
-      headerIssues.push({ rule: RULE.KEY_CASE, message: `document header repeats "${key}"` });
-    } else {
-      header.set(key, value);
-      headerKeys.push({ key, value, line: index });
-    }
+    recordHeaderKey(lines[index], index, key, match[2].trim(), header, headerKeys, headerIssues);
   }
 
   return {
@@ -290,24 +321,15 @@ export function sectionAt(doc, line) {
 
 /**
  * Every table row in the document, with the section that owns it. Fails closed
- * on G4, G8, and G11-G13 across both sectionless and sectioned tables.
+ * on G4, G8, and G11-G13/G15 across both sectionless and sectioned tables.
  */
 export function tableRows(doc) {
-  assertDocClean(doc);
-  if ((doc.documentTableIssues ?? []).length > 0) {
-    const issue = doc.documentTableIssues[0];
-    throw new GrammarError(issue.rule, issue.message);
-  }
+  assertStructuralClean(doc);
   const rows = [];
   for (const table of doc.documentTables ?? []) {
     for (const cells of table.data) rows.push({ section: null, cells });
   }
   for (const section of doc.sections) {
-    assertSectionClean(section);
-    if (section.tableIssues.length > 0) {
-      const issue = section.tableIssues[0];
-      throw new GrammarError(issue.rule, issue.message);
-    }
     for (const table of section.tables) {
       for (const cells of table.data) rows.push({ section: section.normalized, cells });
     }
@@ -327,67 +349,83 @@ export function registerRows(doc, id) {
 
 /** Every `- key: value` line outside fences, with its scope (null = document header). */
 export function keyLines(doc) {
-  assertDocClean(doc);
+  assertStructuralClean(doc);
   const rows = [];
+  const seen = new Set();
   for (let index = 0; index < doc.lines.length; index += 1) {
     if (doc.fences[index]) continue;
     const match = doc.lines[index].match(KEY_LINE);
     if (!match) continue;
     const section = sectionAt(doc, index);
-    rows.push({ key: match[1].toLowerCase(), value: match[2].trim(), section: section ? section.normalized : null });
+    const scope = section ? section.normalized : null;
+    const folded = match[1].trim().toLowerCase();
+    const scopeKey = `${scope ?? ''}|${folded}`;
+    if (seen.has(scopeKey)) {
+      throw new GrammarError(RULE.KEY_CASE, `scope "${scope ?? 'document header'}" repeats "${folded}"`);
+    }
+    seen.add(scopeKey);
+    rows.push({ key: folded, value: match[2].trim(), section: scope });
   }
   return rows;
 }
 
 /** Every `- Label: value` bullet line outside fences (allowing multi-word labels). */
 export function labeledLines(doc) {
-  assertDocClean(doc);
+  assertStructuralClean(doc);
   const rows = [];
+  const seen = new Set();
   for (let index = 0; index < doc.lines.length; index += 1) {
     if (doc.fences[index]) continue;
     const match = doc.lines[index].match(LABELED_LINE);
     if (!match) continue;
     const section = sectionAt(doc, index);
-    rows.push({ label: match[1].trim(), value: match[2].trim(), section: section ? section.normalized : null });
+    const scope = section ? section.normalized : null;
+    const label = match[1].trim();
+    const folded = label.replace(/\s+/g, ' ').toLowerCase();
+    const scopeKey = `${scope ?? ''}|${folded}`;
+    if (seen.has(scopeKey)) {
+      throw new GrammarError(RULE.KEY_CASE, `scope "${scope ?? 'document header'}" repeats label "${folded}"`);
+    }
+    seen.add(scopeKey);
+    rows.push({ label, value: match[2].trim(), section: scope });
   }
   return rows;
 }
 
-/** Unfenced document text, failing closed on G4 unclosed fences. */
+/** Unfenced document text, failing closed on structural grammar errors. */
 export function unfencedText(doc) {
-  assertDocClean(doc);
+  assertStructuralClean(doc);
   return doc.lines.filter((_, index) => !doc.fences[index]).join('\n');
 }
 
 /** G4/G8: the section, or null; an unclosed fence or ambiguous name throws. */
 export function findSection(doc, heading) {
-  assertDocClean(doc);
+  assertStructuralClean(doc);
   const name = normalizeHeading(heading);
   const section = doc.byName.get(name);
   if (!section) return null;
   assertSectionClean(section);
+  if (section.flatAmbiguous) {
+    throw new GrammarError(RULE.DUPLICATE, `heading "${section.name}" appears under multiple parent sections`);
+  }
   return section;
 }
 
 /** G10/G11/G12/G13: the one table of a section, or null. */
 export function tableOf(section) {
   if (!section) return null;
-  if (section.tableIssues.length > 0) {
-    const issue = section.tableIssues[0];
-    throw new GrammarError(issue.rule, issue.message);
-  }
   return section.tables[0] ?? null;
 }
 
 /** G14/G15/G16: document-header key lookup; fails on duplicates or misplaced body keys. */
 export function headerOf(doc, key) {
-  assertDocClean(doc);
-  const issue = doc.headerIssues[0];
-  if (issue) throw new GrammarError(issue.rule, issue.message);
+  assertStructuralClean(doc);
   const wanted = String(key ?? '').toLowerCase();
-  if (doc.header.has(wanted)) return doc.header.get(wanted);
+  const keyIssue = doc.headerIssues.find((issue) => issue.key === wanted);
+  if (keyIssue) throw new GrammarError(keyIssue.rule, keyIssue.message);
+  const firstHeader = doc.headerKeys.find((entry) => entry.key === wanted);
   for (let index = 0; index < doc.lines.length; index += 1) {
-    if (doc.fences[index]) continue;
+    if (doc.fences[index] || index === firstHeader?.line) continue;
     const section = sectionAt(doc, index);
     if (!section) continue;
     const match = doc.lines[index].match(HEADER_KEY_LINE);
@@ -395,10 +433,5 @@ export function headerOf(doc, key) {
       throw new GrammarError(RULE.KEY_SCOPE, `header key "${wanted}" appears under section "${section.name}", after the first heading`);
     }
   }
-  return null;
-}
-
-/** The first issue a read would surface, or null. */
-export function grammarIssue(doc) {
-  return doc.issues[0] ?? null;
+  return doc.header.has(wanted) ? doc.header.get(wanted) : null;
 }

@@ -120,7 +120,7 @@ export function ensureBrief(runDir, overrides = {}) {
   fs.mkdirSync(path.dirname(assessment), { recursive: true });
   let text = fs.existsSync(assessment) ? fs.readFileSync(assessment, 'utf8') : '# Assessment\n';
   if (!text.includes(REGION_START)) {
-    text = `${text.trimEnd()}\n\n## Decision brief\n\n${REGION_START}\n${REGION_END}\n`;
+    text = `${text.trimEnd()}\n\n${REGION_START}\n${REGION_END}\n`;
     fs.writeFileSync(assessment, text, 'utf8');
   }
   const result = writeBrief(runDir);

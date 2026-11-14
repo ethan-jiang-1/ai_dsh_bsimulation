@@ -508,4 +508,33 @@ test('a commit failure restores the previous documents and leaves no temp', () =
   assert.equal(fs.readFileSync(assessment, 'utf8'), beforeAssessment);
   assert.equal(fs.readFileSync(decision, 'utf8'), beforeDecision);
   assert.deepEqual(fs.readdirSync(path.dirname(assessment)).filter((name) => name.endsWith('.tmp')), []);
+
+  // C2.4: a brief region wrapped inside a Markdown fence is ignored / rejected, never read as structure
+  const fencedAssessment = `\`\`\`md\n${beforeAssessment}\n\`\`\`\n`;
+  assert.equal(readRegion(fencedAssessment), null);
+  assert.equal(regionDigest(fencedAssessment), null);
+  fs.writeFileSync(assessment, `\`\`\`md\n${beforeAssessment}\n`, 'utf8');
+  const unclosedWrite = writeBrief(runDir);
+  assert.equal(unclosedWrite.ok, false);
+  assert.match(unclosedWrite.errors.join('; '), /\bG4\b/);
+  fs.writeFileSync(assessment, fencedAssessment, 'utf8');
+  assert.equal(runGate(runDir, 'brief').ok, false, 'fenced brief region must not satisfy brief gate');
+  fs.writeFileSync(assessment, beforeAssessment, 'utf8');
+
+  // M2.3: writeBrief preserves existing file mode and reports rollback failure inside G20
+  fs.chmodSync(assessment, 0o644);
+  const okWrite = writeBrief(runDir);
+  assert.equal(okWrite.ok, true);
+  assert.equal(fs.statSync(assessment).mode & 0o777, 0o644);
+
+  let failBoth = 0;
+  const rollbackErr = writeBrief(runDir, {
+    rename(from, to) {
+      failBoth += 1;
+      if (failBoth >= 2) throw new Error(`rename-boom-${failBoth}`);
+      return fs.renameSync(from, to);
+    },
+  });
+  assert.equal(rollbackErr.ok, false);
+  assert.match(rollbackErr.errors.join('; '), /\bG20\b.*rollback failed/);
 });

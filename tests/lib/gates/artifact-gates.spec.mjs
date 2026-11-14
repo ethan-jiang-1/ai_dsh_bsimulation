@@ -652,4 +652,78 @@ test('the artifact grammar fails runGate with its rule id on malformed artifacts
   const bodyVerdict = runGate(pevRun, 'pev');
   assert.equal(bodyVerdict.ok, false);
   assert.match(bodyVerdict.errors.join('; '), /\bG16\b/);
+
+  // Header + body duplicate verdict must also fail naming G16
+  fs.writeFileSync(
+    validateFile,
+    `${validValidate}\n## Notes\n\nvalidation_verdict: fail\n`,
+    'utf8',
+  );
+  const bothVerdicts = runGate(pevRun, 'pev');
+  assert.equal(bothVerdicts.ok, false);
+  assert.match(bothVerdicts.errors.join('; '), /\bG16\b/);
+
+  // C2: fenced placeholders/citations inside section bodies must not satisfy panel, frame, or final
+  const fencedBodyPanel = [
+    '# PANEL',
+    '',
+    '## Consensus',
+    '```',
+    'TBD',
+    '```',
+    '',
+    '## Dissent',
+    '```',
+    'TBD',
+    '```',
+    '',
+    '## Conditions',
+    '```',
+    'TBD',
+    '```',
+    '',
+    '## Unanswered',
+    '```',
+    'TBD',
+    '```',
+    '',
+  ].join('\n');
+  fs.writeFileSync(briefFile, validBrief, 'utf8');
+  fs.writeFileSync(panelFile, fencedBodyPanel, 'utf8');
+  assert.equal(runGate(panelRun, 'panel').ok, false, 'fenced TBD inside panel sections must fail');
+
+  // C3.2: duplicate labels (G15) or broken table (G11) in panel/brief.md or duplicate heading (G8) in PANEL.md fail panel
+  fs.writeFileSync(panelFile, validPanel, 'utf8');
+  fs.writeFileSync(briefFile, `${validBrief}- run: second\n`, 'utf8');
+  const dupBriefLabel = runGate(panelRun, 'panel');
+  assert.equal(dupBriefLabel.ok, false);
+  assert.match(dupBriefLabel.errors.join('; '), /\bG15\b/);
+
+  fs.writeFileSync(briefFile, validBrief, 'utf8');
+  fs.writeFileSync(panelFile, `${validPanel}\n## Extra\n\none\n\n## Extra\n\ntwo\n`, 'utf8');
+  const dupPanelHeading = runGate(panelRun, 'panel');
+  assert.equal(dupPanelHeading.ok, false);
+  assert.match(dupPanelHeading.errors.join('; '), /\bG8\b/);
+
+  // C2 on frame/RUN.md: fenced question or fenced section body in GOAL.md must fail frame
+  const c2FrameRun = freshRun();
+  confirmFrame(c2FrameRun);
+  const runMdFile = path.join(c2FrameRun, 'RUN.md');
+  fs.writeFileSync(runMdFile, '# RUN\n\n## Decision question\n\n```\nShould we launch?\n```\n', 'utf8');
+  assert.equal(runGate(c2FrameRun, 'frame').ok, false, 'fenced decision question in RUN.md must fail frame');
+
+  // C2 on final: fenced DEC-001 citation in Human decision record must fail final
+  const c2FinalRun = freshRun();
+  seedDisposition(c2FinalRun);
+  writeFinal(c2FinalRun, { sections: [...FINAL_SECTIONS, 'Open gaps'] });
+  const c2FinalFile = path.join(c2FinalRun, 'deliverables/FINAL.md');
+  fs.writeFileSync(
+    c2FinalFile,
+    fs.readFileSync(c2FinalFile, 'utf8').replace(
+      /## Human decision record[\s\S]*?(?=\n## )/,
+      '## Human decision record\n\n```\nDEC-001\n```\n',
+    ),
+    'utf8',
+  );
+  assert.equal(runGate(c2FinalRun, 'final').ok, false, 'fenced DEC-001 must not satisfy final citation');
 });

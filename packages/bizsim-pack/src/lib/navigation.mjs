@@ -196,7 +196,12 @@ export function readQuestion(runDir) {
 /** Derived case compass; never authority; never a second writer. */
 export function deriveCompass(runDir, state = null) {
   const current = state ?? JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
-  const facts = { ...readCompassFacts(runDir), routeExhausted: routeExhausted(runDir) };
+  let facts = { reviewRoute: null, candidateDisposition: null, routeExhausted: false };
+  try {
+    facts = { ...readCompassFacts(runDir), routeExhausted: routeExhausted(runDir) };
+  } catch {
+    /* a malformed ledger must not block regenerating the compass */
+  }
   const skill = phaseSkill(current, facts);
   const action = nextAction(current, facts);
   const gate = current.phase === 'reviewed' ? reviewedGate(current, facts) : nextGate(current);
@@ -213,7 +218,7 @@ export function deriveCompass(runDir, state = null) {
     '',
     '## Question',
     '',
-    readQuestion(runDir),
+    readQuestionSafe(runDir) ?? '(H0 pending)',
     '',
     '## Where this is',
     '',

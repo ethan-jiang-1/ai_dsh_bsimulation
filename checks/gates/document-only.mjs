@@ -20,13 +20,43 @@ export const CHANNEL_FILES = new Set([
   'packages/bizsim-pack/src/lib/md.mjs',
 ]);
 
-/** A structural re-derivation no module outside the grammar channel may contain. */
+/** Storage/bootstrap modules outside active case-document mutation. */
+const STORAGE_CHANNEL_FILES = new Set([
+  'packages/bizsim-pack/src/lib/write.mjs',
+  'packages/bizsim-pack/src/lib/init.mjs',
+  'packages/bizsim-pack/src/lib/case-create.mjs',
+  'packages/bizsim-pack/src/lib/case-adopt.mjs',
+  'packages/bizsim-pack/src/lib/case-archive.mjs',
+  'packages/bizsim-pack/src/lib/case-export.mjs',
+  'packages/bizsim-pack/src/lib/case-tar.mjs',
+  'packages/bizsim-pack/src/lib/run-settings.mjs',
+]);
+
+/** A structural re-derivation or uncontained write no module outside the channel may contain. */
 export const PATTERNS = [
-  { id: 'table-row scan', re: /\.startsWith\(['"`]\|['"`]\)|\.split\(['"`]\|['"`]\)/ },
-  { id: 'heading scan', re: /\/\^#\{1,6\}\\s|\/\^##\\s/ },
-  { id: 'key-line scan', re: /\/\^(?:\\s\*)?-\??\\s\*\([^)]+\):\\s\*\(\.\*\)/ },
+  {
+    id: 'table-row scan',
+    re: /\.startsWith\(['"`]\|['"`]\)|\.split\((?:['"`]\|['"`]|\/\\\|\/)\)|\/\^\\\||new\s+RegExp\(\s*['"`]\^\\\\\|/,
+  },
+  {
+    id: 'heading scan',
+    re: /\/\^#(?:\{\d+(?:,\d+)?\}|\+|#+)?\\s|\.startsWith\(['"`]#{1,6}\s|new\s+RegExp\(\s*['"`]\^#+/,
+  },
+  {
+    id: 'fence scan',
+    re: /\.startsWith\(['"`](?:```|~~~)|\/\^(?:\\s\*)?\(?`\{3,\}/,
+  },
+  {
+    id: 'key-line scan',
+    re: /\/\^(?:\\s\*)?-\??(?:\\s\*|\s+)(?:\([^)]+\)|[A-Za-z0-9_-]+):\\s\*/,
+  },
   { id: 'verdict regex', re: /validation_verdict:\\s\*/i },
   { id: 'structural has()', re: /\bhas\([^,]+,\s*['"`](##\s|-\s|\|\s)/ },
+  {
+    id: 'raw file write',
+    re: /\bfs\.(?:writeFileSync|appendFileSync)\s*\((?![^\n;]*flag:\s*['"`]wx['"`])/,
+    skipFiles: STORAGE_CHANNEL_FILES,
+  },
 ];
 
 /** Reviewed exceptions. Empty by contract (D139). */
@@ -56,8 +86,8 @@ export function scannedFiles(root) {
 export function violationsIn(source, rel, allow = ALLOW) {
   const allowed = new Set((allow[rel] ?? []).map((entry) => entry.id));
   const out = [];
-  for (const { id, re } of PATTERNS) {
-    if (allowed.has(id)) continue;
+  for (const { id, re, skipFiles } of PATTERNS) {
+    if (allowed.has(id) || skipFiles?.has(rel)) continue;
     const flags = re.flags.includes('g') ? re.flags : `${re.flags}g`;
     const pattern = new RegExp(re.source, flags);
     let match;

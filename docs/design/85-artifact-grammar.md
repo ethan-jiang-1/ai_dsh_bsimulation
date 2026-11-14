@@ -42,7 +42,7 @@ applied. A rule violation is a gate failure, never a silent skip.
 
 | Id | Rule | Why / incident |
 |---|---|---|
-| G10 | A table is a header row, a delimiter row, and zero or more body rows. Rows are contiguous lines whose trimmed form starts with `\|`; leading and trailing pipes are optional. Cells split on unescaped `\|`; `\|\|` is content. | One splitter, not one per gate. |
+| G10 | A table is a header row, a delimiter row, and zero or more body rows. Rows are contiguous lines whose trimmed form starts with `\|`; a leading pipe is required and a trailing pipe is optional. Cells split on unescaped `\|`; `\|\|` is content. | One splitter, not one per gate. |
 | G11 | Every row has the same cell count as the header. A mismatch makes the document malformed and a read fails naming `G11`. | Silent row truncation turned a missing column into a pass. |
 | G12 | The delimiter row is cells of optional spaces, at least one `-`, and an optional `:` at either edge. Anything else is not a table. | Prevents a data row being read as the delimiter. |
 | G13 | A section holds at most one table. A second table is malformed and a read fails naming `G13`. | BUG-065 family: reading the first of two tables hides a contradiction. |

@@ -6,14 +6,13 @@
  * grammar violation (`G4`, `G8`, `G11`-`G13`, `G15`-`G16`) rather than
  * answering from raw text or skipping malformed constructs.
  */
-import { parseDocument, findSection, tableOf, headerOf, grammarIssue, GrammarError, splitRow } from './document.mjs';
+import { parseDocument, findSection, tableOf, headerOf, assertStructuralClean, splitRow } from './document.mjs';
 
 export { splitRow };
 
 function docOf(text) {
   const doc = parseDocument(text);
-  const issue = grammarIssue(doc);
-  if (issue) throw new GrammarError(issue.rule, issue.message);
+  assertStructuralClean(doc);
   return doc;
 }
 
@@ -32,12 +31,16 @@ export function hasLine(text, needle) {
   return doc.lines.some((line, index) => !doc.fences[index] && line.toLowerCase().includes(target));
 }
 
-/** Body of one section, or null when the section is absent. */
+/** Unfenced body of one section, or null when the section is absent. */
 export function sectionBody(text, heading) {
   const doc = docOf(text);
   const section = findSection(doc, heading);
   if (!section) return null;
-  return doc.lines.slice(section.bodyStart, section.bodyEnd).join('\n').trim();
+  return doc.lines
+    .slice(section.bodyStart, section.bodyEnd)
+    .filter((_, offset) => !doc.fences[section.bodyStart + offset])
+    .join('\n')
+    .trim();
 }
 
 /** The one table under a section, or null. */

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readBrief } from './brief.mjs';
+import { parseDocument, unfencedText } from './document.mjs';
 import { topHeaderValue } from './md.mjs';
 import { readQuestionSafe } from './navigation.mjs';
 import { languageOf, readState } from './state.mjs';
@@ -164,7 +165,12 @@ function evidenceAppendix(runDir, c) {
 function scenarioAppendix(runDir, c) {
   const file = path.join(runDir, 'scenarios/SCENARIOS.md');
   if (!fs.existsSync(file)) return [`- ${c.notProvided}`];
-  const rows = fs.readFileSync(file, 'utf8').split('\n').filter((row) => row.trim()).slice(0, 8);
+  let rows = [];
+  try {
+    rows = unfencedText(parseDocument(fs.readFileSync(file, 'utf8'))).split('\n').filter((row) => row.trim()).slice(0, 8);
+  } catch {
+    return [`- ${c.notProvided}`];
+  }
   return rows.length
     ? [line(c.source, 'scenarios/SCENARIOS.md', c), ...rows.map((row) => `  ${row}`)]
     : [`- ${c.notProvided}`];

@@ -137,7 +137,7 @@ export function publishRun(runDir) {
   }
 
   const receipt = findPresentReceipt(runDir, state.session_id, 'deliverables/FINAL.md');
-  const receiptContainment = receipt ? null : findReceiptContainmentError(runDir, state.session_id);
+  const receiptContainment = findReceiptContainmentError(runDir, state.session_id);
   const receiptFile = receiptPath(runDir);
   if (receiptContainment) {
     fail(runDir, `${receiptContainment.message} (cannot publish from receipt at ${receiptFile})`);
@@ -164,9 +164,14 @@ export function publishRun(runDir) {
       fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session log unreadable: ${found.error.message}`);
     }
     if (!found.event) {
+      const outside = scan(
+        lookup.log,
+        (event) => String(event?.type) === 'deliverables/presented' && eventNamesOutsidePath(event, runDir),
+      );
+      const prefix = outside.event ? `${RULE.CONTAINMENT}: ` : '';
       fail(
         runDir,
-        `cannot publish: no matching receipt at ${receiptFile} and no deliverables/presented record for deliverables/FINAL.md in ${state.session_id}; call present on FINAL, then publish`,
+        `${prefix}cannot publish: no matching receipt at ${receiptFile} and no deliverables/presented record for deliverables/FINAL.md in ${state.session_id}; call present on FINAL, then publish`,
       );
     }
     return accept(runDir, 'session log');

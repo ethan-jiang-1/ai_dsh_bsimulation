@@ -21,11 +21,13 @@ export function writeAtomic(rootDir, targetFile, content, options = {}) {
     rejectSymlinks: options.rejectSymlinks ?? true,
   });
   const rename = options.rename ?? fs.renameSync;
-  const mode = options.mode ?? 0o600;
+  const existingMode = fs.existsSync(target) ? (fs.statSync(target).mode & 0o777) : null;
+  const mode = options.mode ?? existingMode ?? 0o600;
   fs.mkdirSync(path.dirname(target), { recursive: true });
   const tmp = tempFor(target);
   try {
     fs.writeFileSync(tmp, String(content ?? ''), { encoding: 'utf8', mode });
+    if (mode !== 0o600) fs.chmodSync(tmp, mode);
     rename(tmp, target);
   } catch (error) {
     fs.rmSync(tmp, { force: true });
@@ -46,6 +48,7 @@ export function writeTransaction(rootDir, entries, deps = {}) {
       file: target,
       text: String(entry.text ?? ''),
       existed,
+      mode: existed ? (fs.statSync(target).mode & 0o777) : 0o600,
       original: existed ? fs.readFileSync(target, 'utf8') : null,
       tmp: '',
     };
@@ -57,6 +60,7 @@ export function writeTransaction(rootDir, entries, deps = {}) {
       fs.mkdirSync(path.dirname(plan.file), { recursive: true });
       plan.tmp = tempFor(plan.file);
       fs.writeFileSync(plan.tmp, plan.text, { encoding: 'utf8', mode: 0o600 });
+      if (plan.mode !== 0o600) fs.chmodSync(plan.tmp, plan.mode);
       temps.push(plan.tmp);
     }
     for (const plan of plans) {
@@ -64,17 +68,27 @@ export function writeTransaction(rootDir, entries, deps = {}) {
       renamed.push(plan);
     }
   } catch (error) {
+    const rollbackErrors = [];
     for (const plan of renamed) {
+      const rollbackTmp = tempFor(plan.file);
       try {
-        if (plan.existed) fs.writeFileSync(plan.file, plan.original, 'utf8');
-        else fs.rmSync(plan.file, { force: true });
-      } catch {
-        /* best-effort rollback */
+        if (plan.existed) {
+          fs.writeFileSync(rollbackTmp, plan.original, { encoding: 'utf8', mode: plan.mode });
+          if (plan.mode !== 0o600) fs.chmodSync(rollbackTmp, plan.mode);
+          rename(rollbackTmp, plan.file);
+        } else {
+          fs.rmSync(plan.file, { force: true });
+        }
+      } catch (rollbackError) {
+        rollbackErrors.push(`${path.basename(plan.file)}: ${rollbackError.message}`);
+      } finally {
+        fs.rmSync(rollbackTmp, { force: true });
       }
     }
     for (const tmp of temps) fs.rmSync(tmp, { force: true });
     if (error instanceof GrammarError) throw error;
-    throw new GrammarError(RULE.TRANSACTION, `transaction commit failed: ${error.message}`);
+    const suffix = rollbackErrors.length > 0 ? ` (rollback failed: ${rollbackErrors.join('; ')})` : '';
+    throw new GrammarError(RULE.TRANSACTION, `transaction commit failed: ${error.message}${suffix}`);
   }
   return plans.map((plan) => plan.file);
 }

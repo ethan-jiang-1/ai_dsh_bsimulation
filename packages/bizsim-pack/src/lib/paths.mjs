@@ -15,27 +15,91 @@ export function templateDir() {
   return path.join(packRoot(), 'scaffold/templates/run');
 }
 
-/** Canonicalize the deepest existing ancestor, then restore missing segments. */
-export function canonicalPath(value) {
-  let absolute = path.resolve(value);
-  const missing = [];
-  for (;;) {
-    try {
-      const real = fs.realpathSync.native(absolute);
-      return missing.length > 0 ? path.join(real, ...missing) : real;
-    } catch {
-      const parent = path.dirname(absolute);
-      if (parent === absolute) return path.resolve(value);
-      missing.unshift(path.basename(absolute));
-      absolute = parent;
-    }
+function resolveCanonical(value, hops = 0) {
+  if (hops > 32) {
+    throw new GrammarError(RULE.SYMLINK, `symlink cycle while resolving ${value}`);
   }
+  const absolute = path.resolve(value);
+  try {
+    return fs.realpathSync.native(absolute);
+  } catch {
+    /* missing leaf or dangling symlink; inspect segments below */
+  }
+  let linkTarget = null;
+  try {
+    if (fs.lstatSync(absolute).isSymbolicLink()) {
+      linkTarget = path.resolve(path.dirname(absolute), fs.readlinkSync(absolute));
+    }
+  } catch {
+    linkTarget = null;
+  }
+  if (linkTarget !== null) return resolveCanonical(linkTarget, hops + 1);
+  const parent = path.dirname(absolute);
+  if (parent === absolute) return absolute;
+  const resolvedParent = resolveCanonical(parent, hops);
+  const joined = path.join(resolvedParent, path.basename(absolute));
+  if (joined !== absolute) {
+    let joinedIsLink = false;
+    try {
+      joinedIsLink = fs.lstatSync(joined).isSymbolicLink();
+    } catch {
+      joinedIsLink = false;
+    }
+    if (joinedIsLink) return resolveCanonical(joined, hops + 1);
+  }
+  return joined;
+}
+
+/** Canonicalize the deepest existing ancestor (following dangling symlinks), then restore missing segments. */
+export function canonicalPath(value) {
+  return resolveCanonical(value, 0);
 }
 
 /** True when `child` is `parent` or below it after symlink canonicalization. */
 export function insidePath(parent, child) {
   const rel = path.relative(canonicalPath(parent), canonicalPath(child));
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+function uncollapsedRelative(raw, resolvedRoot, canonicalRoot) {
+  const normalized = raw.replaceAll('\\', path.sep);
+  if (!path.isAbsolute(normalized)) return normalized;
+  if (normalized === resolvedRoot || normalized === canonicalRoot) return '';
+  if (normalized.startsWith(`${resolvedRoot}${path.sep}`)) return normalized.slice(resolvedRoot.length + 1);
+  if (normalized.startsWith(`${canonicalRoot}${path.sep}`)) return normalized.slice(canonicalRoot.length + 1);
+  return null;
+}
+
+function walkContainedSegments(canonicalRoot, resolvedRoot, rawRel, targetPath, rejectSymlinks) {
+  let cursor = canonicalRoot;
+  for (const part of rawRel.split(path.sep)) {
+    if (part === '' || part === '.') continue;
+    if (part === '..') {
+      cursor = path.dirname(cursor);
+      if (!insidePath(canonicalRoot, cursor)) {
+        throw new GrammarError(RULE.CONTAINMENT, `presented file is outside the case: ${targetPath}`);
+      }
+      continue;
+    }
+    cursor = path.join(cursor, part);
+    let isLink = false;
+    try {
+      isLink = fs.lstatSync(cursor).isSymbolicLink();
+    } catch {
+      isLink = false;
+    }
+    if (isLink) {
+      if (rejectSymlinks) {
+        throw new GrammarError(RULE.SYMLINK, `${rawRel} is a symlink; refusing to write through it`);
+      }
+      const hop = canonicalPath(cursor);
+      if (!insidePath(canonicalRoot, hop)) {
+        throw new GrammarError(RULE.SYMLINK, `symlink ${rawRel} leaves the case root (${resolvedRoot})`);
+      }
+      cursor = hop;
+    }
+  }
+  return cursor;
 }
 
 /**
@@ -47,31 +111,12 @@ export function assertContainedPath(rootDir, targetPath, { rejectSymlinks = fals
   const resolvedRoot = path.resolve(rootDir);
   const canonicalRoot = canonicalPath(resolvedRoot);
   const raw = String(targetPath ?? '');
+  const rawRel = uncollapsedRelative(raw, resolvedRoot, canonicalRoot);
+  const walked = rawRel !== null
+    ? walkContainedSegments(canonicalRoot, resolvedRoot, rawRel, targetPath, rejectSymlinks)
+    : null;
   const resolvedTarget = path.isAbsolute(raw) ? path.resolve(raw) : path.resolve(resolvedRoot, raw);
-  const lexRel = path.relative(resolvedRoot, resolvedTarget);
-  if (lexRel !== '' && !lexRel.startsWith('..') && !path.isAbsolute(lexRel)) {
-    let cursor = resolvedRoot;
-    for (const part of lexRel.split(path.sep)) {
-      cursor = path.join(cursor, part);
-      if (!fs.existsSync(cursor)) {
-        try {
-          if (!fs.lstatSync(cursor).isSymbolicLink()) break;
-        } catch {
-          break;
-        }
-      }
-      const stat = fs.lstatSync(cursor);
-      if (stat.isSymbolicLink()) {
-        if (rejectSymlinks) {
-          throw new GrammarError(RULE.SYMLINK, `${lexRel} is a symlink; refusing to write through it`);
-        }
-        if (!insidePath(canonicalRoot, cursor)) {
-          throw new GrammarError(RULE.SYMLINK, `symlink ${lexRel} leaves the case root (${resolvedRoot})`);
-        }
-      }
-    }
-  }
-  const canonicalTarget = canonicalPath(resolvedTarget);
+  const canonicalTarget = walked !== null ? canonicalPath(walked) : canonicalPath(resolvedTarget);
   const rel = path.relative(canonicalRoot, canonicalTarget);
   if ((!allowRoot && rel === '') || rel.startsWith('..') || path.isAbsolute(rel)) {
     throw new GrammarError(RULE.CONTAINMENT, `presented file is outside the case: ${targetPath}`);

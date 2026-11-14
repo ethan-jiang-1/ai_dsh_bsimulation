@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseDocument, tableRows as docTableRows } from './document.mjs';
+import { GrammarError, normalizeLines, parseDocument, tableRows as docTableRows } from './document.mjs';
 import { appendJournal } from './ledger.mjs';
 import { canonicalPath, insidePath, portableCaseText } from './paths.mjs';
+import { writeAtomic } from './write.mjs';
 import {
   describeSessionLookup,
   readSessionHeader,
@@ -256,7 +257,7 @@ export function traceRun(runDir) {
     '## Journal',
     '',
     ...(fs.existsSync(path.join(runDir, 'journal.md'))
-      ? fs.readFileSync(path.join(runDir, 'journal.md'), 'utf8').split('\n').slice(-30)
+      ? normalizeLines(fs.readFileSync(path.join(runDir, 'journal.md'), 'utf8')).slice(-30)
       : ['(missing journal.md)']),
     '',
   ];
@@ -381,11 +382,7 @@ export function childSessionsForRun(runDir, leadSessionId) {
 }
 
 export function writeTrace(runDir) {
-  const file = path.join(runDir, 'TRACE.md');
-  const tmp = `${file}.tmp`;
-  fs.writeFileSync(tmp, portableCaseText(runDir, traceRun(runDir)), 'utf8');
-  fs.renameSync(tmp, file);
-  return file;
+  return writeAtomic(runDir, 'TRACE.md', portableCaseText(runDir, traceRun(runDir)));
 }
 
 /**
@@ -426,10 +423,9 @@ export function freezeTraceSummary(runDir) {
       summary: facts.summary,
       childSessions: facts.childSessions,
     };
-    fs.mkdirSync(path.join(runDir, 'logs'), { recursive: true, mode: 0o700 });
-    fs.writeFileSync(summaryPath(runDir), `${JSON.stringify(record, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
-    return summaryPath(runDir);
-  } catch {
+    return writeAtomic(runDir, SUMMARY_FILE, `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600 });
+  } catch (error) {
+    if (error instanceof GrammarError) throw error;
     return null;
   }
 }

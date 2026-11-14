@@ -3,20 +3,33 @@ import assert from 'node:assert/strict';
 import { ALLOW, checkDocumentOnly, scannedFiles, violationsIn } from '../../checks/gates/document-only.mjs';
 import { ROOT } from '../helpers/run.mjs';
 
-test('a table-row scan in any src/lib module is named', () => {
+test('a table-row scan in any src/lib module is named, including Probe P4 pipe regexes', () => {
   const source = "export function checkX(text) {\n  if (!text.split('\\n').some((l) => l.trim().startsWith('|'))) return;\n}\n";
   assert.match(violationsIn(source, 'packages/bizsim-pack/src/lib/x.mjs').join('; '), /table-row scan/);
   assert.match(violationsIn("const cells = line.split('|');\n", 'packages/bizsim-pack/src/lib/decisions.mjs').join('; '), /table-row scan/);
+  assert.match(violationsIn('const cells = line.split(/\\|/);\n', 'packages/bizsim-pack/src/lib/x.mjs').join('; '), /table-row scan/);
+  assert.match(violationsIn('if (/^\\|/.test(line)) {}\n', 'packages/bizsim-pack/src/lib/x.mjs').join('; '), /table-row scan/);
+  assert.match(violationsIn('const ok = /^\\|\\s*DEC-\\d+\\s*\\|/.test(text);\n', 'packages/bizsim-pack/src/lib/gates/final.mjs').join('; '), /table-row scan/);
+  const p4FinalRegex = "const row = new RegExp(`^\\\\|\\\\s*${escape(id)}\\\\s*\\\\|`, 'm');\n";
+  assert.match(violationsIn(p4FinalRegex, 'packages/bizsim-pack/src/lib/gates/final.mjs').join('; '), /table-row scan/);
 });
 
-test('a heading scan in any src/lib module is named', () => {
+test('a heading or fence scan in any src/lib module is named', () => {
   assert.match(violationsIn('const H = /^##\\s+(.+)$/;\n', 'packages/bizsim-pack/src/lib/x.mjs').join('; '), /heading scan/);
   assert.match(violationsIn('const H = /^#{1,6}\\s+(.+)$/;\n', 'packages/bizsim-pack/src/lib/gates/panel.mjs').join('; '), /heading scan/);
+  assert.match(violationsIn('const H = /^###\\s+(.+)$/;\n', 'packages/bizsim-pack/src/lib/x.mjs').join('; '), /heading scan/);
+  assert.match(violationsIn('const H = /^#+\\s+(.+)$/;\n', 'packages/bizsim-pack/src/lib/x.mjs').join('; '), /heading scan/);
+  assert.match(violationsIn('if (line.startsWith("## ")) {}\n', 'packages/bizsim-pack/src/lib/x.mjs').join('; '), /heading scan/);
+  assert.match(violationsIn("const H = new RegExp('^##\\\\s');\n", 'packages/bizsim-pack/src/lib/x.mjs').join('; '), /heading scan/);
+  assert.match(violationsIn('if (line.startsWith("```")) {}\n', 'packages/bizsim-pack/src/lib/x.mjs').join('; '), /fence scan/);
 });
 
-test('a key-line or verdict regex in any src/lib module is named', () => {
+test('a key-line, digest, or verdict regex, or uncontained raw case write in src/lib is named', () => {
   assert.match(violationsIn('const m = /^\\s*-\\s*([^:]+):\\s*(.*)$/.exec(line);\n', 'packages/bizsim-pack/src/lib/gates/panel.mjs').join('; '), /key-line scan/);
+  assert.match(violationsIn('const d = body.match(/^- brief_digest:\\s*([a-f0-9]{64})\\s*$/m);\n', 'packages/bizsim-pack/src/lib/brief-render.mjs').join('; '), /key-line scan/);
   assert.match(violationsIn('const v = text.match(/validation_verdict:\\s*(\\S+)/i);\n', 'packages/bizsim-pack/src/lib/decisions.mjs').join('; '), /verdict regex/);
+  assert.match(violationsIn("fs.writeFileSync(file, 'x', 'utf8');\n", 'packages/bizsim-pack/src/lib/trace.mjs').join('; '), /raw file write/);
+  assert.match(violationsIn("fs.appendFileSync(file, 'x', 'utf8');\n", 'packages/bizsim-pack/src/lib/ledger.mjs').join('; '), /raw file write/);
 });
 
 test('a structural has() needle is named', () => {

@@ -342,4 +342,31 @@ test('G17/G18: publish rejects a cross-workspace receipt or escaping symlink rec
     path: 'escape/FINAL.md',
   });
   assert.throws(() => withHome(undefined, () => publishRun(symRun)), /\bG18\b/);
+
+  // C1.1: dangling escaping symlink in receipt must also fail naming G18
+  const danglingRun = freshClosedRun();
+  fs.symlinkSync(path.join(otherRoot, 'missing-dir'), path.join(danglingRun, 'escape_dangling'));
+  appendPresentReceipt(danglingRun, {
+    schema: 1,
+    session_id: SESSION,
+    seq: 9,
+    path: 'escape_dangling/FINAL.md',
+  });
+  assert.throws(() => withHome(undefined, () => publishRun(danglingRun)), /\bG18\b/);
+
+  // M1.1: an older valid receipt paired with a newer cross-workspace receipt must STILL fail G17
+  const mixedRun = freshClosedRun();
+  appendPresentReceipt(mixedRun, receiptFor(mixedRun, { seq: 1 }));
+  appendPresentReceipt(mixedRun, {
+    schema: 1,
+    session_id: SESSION,
+    seq: 2,
+    path: path.join(otherCase, 'deliverables/FINAL.md'),
+  });
+  assert.throws(() => withHome(undefined, () => publishRun(mixedRun)), /\bG17\b/);
+
+  // M1.2: log-only cross-workspace deliverables/presented event (no receipt) must surface G17
+  const logOnlyOutside = freshClosedRun();
+  const home = writeSession(logOnlyOutside, [presentedAt(4, path.join(otherCase, 'deliverables/FINAL.md'))]);
+  assert.throws(() => withHome(home, () => publishRun(logOnlyOutside)), /\bG17\b/);
 });

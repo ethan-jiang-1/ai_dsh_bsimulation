@@ -165,6 +165,7 @@ test('an empty panel directory and a legacy run without an id still render', () 
   const emptyPanel = packRun();
   fs.rmSync(path.join(emptyPanel, 'panel/verdicts'), { recursive: true, force: true });
   fs.mkdirSync(path.join(emptyPanel, 'panel/verdicts'), { recursive: true });
+  fs.writeFileSync(path.join(emptyPanel, 'scenarios/SCENARIOS.md'), '```md\nunclosed fence\n', 'utf8');
   assert.equal(renderDecisionPack(emptyPanel).degraded, false);
 });
 

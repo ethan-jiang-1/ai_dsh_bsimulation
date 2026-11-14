@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { GrammarError, keyLines, parseDocument, scanFences } from './document.mjs';
 import { assertContainedPath } from './paths.mjs';
 import { readState } from './state.mjs';
 import { writeTransaction } from './write.mjs';
@@ -18,19 +19,60 @@ import {
   validateBrief,
 } from './brief-core.mjs';
 
-/** The marked region in a rendered document, or null. */
+function lineSlices(raw) {
+  const slices = [];
+  let offset = 0;
+  for (const part of raw.split(/(\r\n|\r|\n)/)) {
+    if (part === '\r\n' || part === '\r' || part === '\n') {
+      offset += part.length;
+      continue;
+    }
+    slices.push({ start: offset, line: part });
+    offset += part.length;
+  }
+  return slices;
+}
+
+/** The unfenced marked region in a rendered document, or null (fails closed on G4). */
 export function readRegion(documentText) {
-  const start = documentText.indexOf(REGION_START);
-  if (start < 0) return null;
-  const end = documentText.indexOf(REGION_END, start + REGION_START.length);
-  if (end < 0) return null;
-  return { start, end: end + REGION_END.length, body: documentText.slice(start + REGION_START.length, end).trim() };
+  const raw = String(documentText ?? '');
+  const slices = lineSlices(raw);
+  const { flags, issues } = scanFences(slices.map((item) => item.line));
+  if (issues[0]) throw new GrammarError(issues[0].rule, issues[0].message);
+  let startSlice = -1;
+  let startInLine = -1;
+  for (let index = 0; index < slices.length; index += 1) {
+    if (flags[index]) continue;
+    const hit = slices[index].line.indexOf(REGION_START);
+    if (hit >= 0) {
+      startSlice = index;
+      startInLine = hit;
+      break;
+    }
+  }
+  if (startSlice < 0) return null;
+  const start = slices[startSlice].start + startInLine;
+  for (let index = startSlice; index < slices.length; index += 1) {
+    if (flags[index]) continue;
+    const from = index === startSlice ? startInLine + REGION_START.length : 0;
+    const hit = slices[index].line.indexOf(REGION_END, from);
+    if (hit >= 0) {
+      const endOffset = slices[index].start + hit;
+      return {
+        start,
+        end: endOffset + REGION_END.length,
+        body: raw.slice(start + REGION_START.length, endOffset).trim(),
+      };
+    }
+  }
+  return null;
 }
 
 export function regionDigest(documentText) {
   const region = readRegion(documentText);
   if (!region) return null;
-  return region.body.match(/^- brief_digest:\s*([a-f0-9]{64})\s*$/m)?.[1] ?? null;
+  const entry = keyLines(parseDocument(region.body)).find((row) => row.key === 'brief_digest');
+  return entry && /^[a-f0-9]{64}$/.test(entry.value) ? entry.value : null;
 }
 
 function list(value) {
@@ -155,7 +197,10 @@ export function renderBriefText(brief, digest) {
 function replaceRegion(documentText, block) {
   const region = readRegion(documentText);
   if (!region) return null;
-  return `${documentText.slice(0, region.start)}${block}${documentText.slice(region.end)}`;
+  const prefix = documentText
+    .slice(0, region.start)
+    .replace(/(?:^|\n)##\s+Decision brief[ \t]*\r?\n\s*$/i, (match) => (match.startsWith('\n') ? '\n' : ''));
+  return `${prefix}${block}${documentText.slice(region.end)}`;
 }
 
 /**
@@ -207,8 +252,13 @@ export function writeBrief(runDir, deps = {}) {
   if (problems.length > 0) return { ok: false, errors: problems };
   const writes = [];
   for (const file of targets) {
-    const text = fs.readFileSync(file, 'utf8');
-    const replaced = replaceRegion(text, block);
+    const sourceText = fs.readFileSync(file, 'utf8');
+    let replaced = null;
+    try {
+      replaced = replaceRegion(sourceText, block);
+    } catch (error) {
+      return { ok: false, errors: [`${path.relative(runDir, file)}: ${error.message}`] };
+    }
     if (replaced === null) return { ok: false, errors: [`${path.relative(runDir, file)} has no marked ${REGION_START} region`] };
     writes.push({ file, text: replaced });
   }

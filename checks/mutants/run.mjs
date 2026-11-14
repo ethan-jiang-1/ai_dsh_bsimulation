@@ -115,7 +115,7 @@ function git(args) {
 }
 
 function cleanTree() {
-  const status = git(['status', '--porcelain']);
+  const status = git(['status', '--porcelain', '-uno']);
   return status.status === 0 && status.stdout.trim() === '';
 }
 
