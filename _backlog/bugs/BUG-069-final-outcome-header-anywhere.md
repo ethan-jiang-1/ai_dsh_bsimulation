@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-14
 severity: P2
-fix: none
+fix: 2026-11-14-document-header-identity
 ---
 
 # BUG-069: final gate 从任意位置读 outcome_kind，不要求在顶部

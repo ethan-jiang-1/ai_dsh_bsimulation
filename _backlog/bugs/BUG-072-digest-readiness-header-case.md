@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-14
 severity: P2
-fix: none
+fix: 2026-11-14-document-header-identity
 ---
 
 # BUG-072: v2 basis digest 只按小写 readiness 表头规范化
