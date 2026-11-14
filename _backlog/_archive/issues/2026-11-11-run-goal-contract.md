@@ -39,7 +39,7 @@ Round Driver 正常注入 `<goal_round>`**。实验 B2（源码）证明：
 - 证据：[实验记录](../research/2026-11-11-dsh-orchestration-native-fit/2026-11-11-experiment-record.md)
   B1–B3；[PEV 设计](../research/2026-11-11-dsh-orchestration-native-fit/2026-11-11-pev-orchestration-design.md)
   §6。
-- 真实 goal 探针：`session-fc9908d6-a1b2-47eb-bb90-9be6fe099691`。
+- 真实 goal 探针：`session-<id>`。
   `seq 8` 是 `source.kind: user`；`seq 19` `create_goal`；`seq 20`
   `goal/change create`（active, maxGoalRounds 2）；`seq 32` `<goal_round> 1/2`。
 - `goal` 的 authority：`create_goal`/`edit`/`pause`/`resume` 需要 direct human；

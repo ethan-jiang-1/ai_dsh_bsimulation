@@ -166,7 +166,9 @@ tracked. The date row is informational and is not gated.
 silently describe an uncommitted tree; `--allow-dirty` exists only for a local
 probe and is not a release path. It also refuses to re-cut a version whose tag
 already records a different digest — a released version is not a moving target,
-so bump the version and cut a new tag instead. It writes the tracked
+so bump the version and cut a new tag instead. The tag check runs before
+`_dist/` is touched, so a refused re-cut leaves the existing tarball in place
+instead of deleting the only handoff artifact. It writes the tracked
 `checks/release/artifact-manifest.json` (name, version, tarball, bytes, SHA-256,
 baseline). The manifest is a check, not a fourth release carrier: it lets a
 clean clone verify the manual's digest without the gitignored tarball, while a

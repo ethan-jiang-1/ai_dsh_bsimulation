@@ -74,7 +74,7 @@ if (!validator) errors.push(...);
 
 Probe：`node probes/e2e/session.mjs --port 3151 --cdp-port 9323 --prompt "Call create_goal ..." ...`。
 
-会话：`session-fc9908d6-a1b2-47eb-bb90-9be6fe099691`，`agentPreset: lead`。
+会话：`session-<id>`，`agentPreset: lead`。
 
 日志：
 
@@ -125,7 +125,7 @@ seq 32  user/message   <goal_round> Round: 1/2
 
 并从 bundle 临时移除 `agent-team` / `tool-agent-team` 两行。
 
-会话：`session-bfd0b832-7d95-45d6-8fa7-e83b4e1e3a5a`（Lead，`agentPreset: lead`）。
+会话：`session-<id>`（Lead，`agentPreset: lead`）。
 
 Lead 的工具面：
 
@@ -168,7 +168,7 @@ system: "你是 BizSim 专家评审团的一名独立评审。..."
   name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'
 ```
 
-会话：`session-56046356-98e6-42b1-8dcd-68987bf897bc`。
+会话：`session-<id>`。
 
 Lead 的工具面：
 

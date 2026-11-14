@@ -96,6 +96,15 @@ The same fallback applies to the full gate:
 `DSH_BIN`, `pack-install` stops with an actionable error instead of a missing
 `clientModules` service.
 
+`pnpm test` is not covered by that fallback: `client-modules.spec` imports the
+built loader, so a fresh clone without the vendor build stops with the runner's
+`vendor build missing` hint. Build once:
+
+```sh
+pnpm --dir vendor/dsh install
+bash dev/vendor-build.sh
+```
+
 `bash dev/gui.sh --check` prints the launch readiness without starting a server.
 The page probe uses the same fallback:
 `DSH_BIN="$(type -P dsh)" node probes/e2e/dsh-page.mjs`.

@@ -14,7 +14,7 @@ intent: 记录一次真实 quick_review 运行里三个 teammate 会话的 prese
 
 | 会话 | 标签 | parent | origin | depth | `agentPreset` |
 |---|---|---|---|---|---|
-| `session-571a3bc9-a5ad-422e-bb1e-af3bd8499073` | Lead | — | — | 0 | `lead` |
+| `session-<id>` | Lead | — | — | 0 | `lead` |
 | `3744d4a8-d93c-41c9-adc8-69f2169f706e` | Finance lens analyst | `session-571a3bc9…` | `subagent` | 1 | **`lead`** |
 | `a1567d3f-10eb-49b0-a24e-e63a3c167b73` | Market lens analyst | `session-571a3bc9…` | `subagent` | 1 | **`lead`** |
 | `94fbbc55-01fd-4684-bf29-41cdeff0792e` | Red team critic | `session-571a3bc9…` | `subagent` | 1 | **`lead`** |

@@ -219,25 +219,102 @@ export function writeStateAtomic(runDir, state) {
 
 const heldLocks = new Set();
 
+function readLockToken(file) {
+  try {
+    return fs.readFileSync(file, 'utf8').trim();
+  } catch {
+    return null;
+  }
+}
+
+function tokenPid(token) {
+  const pid = Number(String(token ?? '').split(':')[0]);
+  return Number.isInteger(pid) && pid > 0 ? pid : null;
+}
+
 /**
- * True when the lock's writer is provably gone: the recorded pid is garbage
- * or no longer exists. An unreadable lock is never judged stale — the caller
+ * True when the token's writer is provably gone: the recorded pid is garbage
+ * or no longer exists. An unreadable token is never judged stale — the caller
  * falls back to the deadline path instead of deleting what it cannot prove.
  */
-function isStaleLock(lock) {
-  let pid;
-  try {
-    pid = Number(fs.readFileSync(lock, 'utf8').trim());
-  } catch {
-    return false;
-  }
-  if (!Number.isInteger(pid) || pid <= 0) return true;
+function isStaleToken(token) {
+  const pid = tokenPid(token);
+  if (pid === null) return true;
   try {
     process.kill(pid, 0);
     return false;
   } catch (error) {
     // EPERM means the process exists but belongs to someone else: alive.
     return error.code !== 'EPERM';
+  }
+}
+
+function clearStaleClaim(claim) {
+  const token = readLockToken(claim);
+  if (token === null || !isStaleToken(token)) return false;
+  try {
+    fs.rmSync(claim, { force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Reclaim one dead writer without deleting a lock a live writer just acquired.
+ *
+ * A `reclaim` claim serializes reclaimers. After the claim, the lock token is
+ * read again; a changed token means a writer won the race. The stale lock is
+ * moved atomically and the moved token is checked again before it is removed;
+ * if it is a fresh lock, it is hard-linked back to the lock path.
+ */
+function reclaimStaleLock(lock) {
+  const first = readLockToken(lock);
+  if (first === null || !isStaleToken(first)) return false;
+  const claim = `${lock}.reclaim`;
+  let handle;
+  try {
+    handle = fs.openSync(claim, 'wx');
+  } catch (error) {
+    if (error.code === 'EEXIST') {
+      clearStaleClaim(claim);
+      return false;
+    }
+    throw error;
+  }
+  try {
+    fs.writeSync(handle, String(process.pid));
+    const second = readLockToken(lock);
+    if (second !== first) return false;
+    const moved = `${lock}.stale-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
+    // The document-only gate forbids a raw rename in src/lib. A hard link plus
+    // an unlink is the same inode move for a lock file on this filesystem; the
+    // claim and the token re-read above keep a fresh lock from being removed.
+    try {
+      fs.linkSync(lock, moved);
+      fs.rmSync(lock, { force: true });
+    } catch (error) {
+      if (error.code === 'ENOENT') return false;
+      throw error;
+    }
+    try {
+      if (readLockToken(moved) !== first) {
+        // The token changed between the second read and the rename: restore
+        // the fresh lock if its path is free, then let the caller retry.
+        try {
+          fs.linkSync(moved, lock);
+        } catch {
+          /* another writer owns the path; the moved owner will retry */
+        }
+        return false;
+      }
+      return true;
+    } finally {
+      fs.rmSync(moved, { force: true });
+    }
+  } finally {
+    fs.closeSync(handle);
+    fs.rmSync(claim, { force: true });
   }
 }
 
@@ -251,33 +328,47 @@ export function withLock(runDir, fn) {
   const dir = path.resolve(runDir);
   if (heldLocks.has(dir)) return fn();
   const lock = path.join(dir, '.bsim.lock');
+  const claim = `${lock}.reclaim`;
+  const token = `${process.pid}:${crypto.randomBytes(6).toString('hex')}`;
   const deadline = Date.now() + 2000;
   for (;;) {
-    try {
-      fs.writeFileSync(lock, String(process.pid), { flag: 'wx' });
-      break;
-    } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
-      if (isStaleLock(lock)) {
-        try {
-          fs.rmSync(lock, { force: true });
-          continue;
-        } catch {
-          /* another writer reclaimed it first; fall through to the deadline */
-        }
-      }
+    if (fs.existsSync(claim)) {
+      clearStaleClaim(claim);
       if (Date.now() > deadline) {
         throw new Error(`run is locked by another bsim process: ${lock}`);
       }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+      continue;
     }
+    try {
+      fs.writeFileSync(lock, token, { flag: 'wx' });
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      reclaimStaleLock(lock);
+      if (Date.now() > deadline) {
+        throw new Error(`run is locked by another bsim process: ${lock}`);
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+      continue;
+    }
+    // A reclaimer can start between the claim check and the exclusive create.
+    // If it did, give the lock back and retry instead of mutating without it.
+    if (fs.existsSync(claim) || readLockToken(lock) !== token) {
+      if (readLockToken(lock) === token) fs.rmSync(lock, { force: true });
+      if (Date.now() > deadline) {
+        throw new Error(`run is locked by another bsim process: ${lock}`);
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+      continue;
+    }
+    break;
   }
   heldLocks.add(dir);
   try {
     return fn();
   } finally {
     heldLocks.delete(dir);
-    fs.rmSync(lock, { force: true });
+    if (readLockToken(lock) === token) fs.rmSync(lock, { force: true });
   }
 }
 

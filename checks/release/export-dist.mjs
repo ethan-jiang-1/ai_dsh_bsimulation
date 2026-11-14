@@ -3,12 +3,13 @@
 // The tarball is ignored; the manual is the only tracked file. The manual is
 // generated from the manifest and the pinned host tag, never hand-edited.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { checkPackArtifact } from './artifact.mjs';
 import { artifactManifestFor } from './artifact-manifest.mjs';
 import { dirtyTreeProblem } from './dirty-guard.mjs';
-import { staleDistTarballs } from './dist-cleanup.mjs';
+import { refreshDist } from './dist-refresh.mjs';
 import { manualFacts } from './manual-facts.mjs';
 import { taggedArtifactProblems } from './tag-artifact.mjs';
 import { repoRoot } from '../gates/lib.mjs';
@@ -41,29 +42,26 @@ if (!artifact.ok) {
   process.exit(2);
 }
 
-fs.mkdirSync(dist, { recursive: true });
-// Remove only the tarballs. The tracked manual stays until a successful cut, so
-// a refused refresh cannot delete the one tracked handoff file.
-for (const name of staleDistTarballs(fs.readdirSync(dist), { packName: manifest.name })) {
-  fs.rmSync(path.join(dist, name), { force: true });
-}
-
-const packed = spawnSync('pnpm', ['pack', '--pack-destination', dist], {
+const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'bizsim-dist-'));
+const discardStage = () => fs.rmSync(stage, { recursive: true, force: true });
+const packed = spawnSync('pnpm', ['pack', '--pack-destination', stage], {
   cwd: pack,
   encoding: 'utf8',
   stdio: ['ignore', 'pipe', 'pipe'],
   timeout: 300000,
 });
 if (packed.status !== 0) {
+  discardStage();
   console.error(`export-dist: pnpm pack failed:\n${(packed.stderr ?? '').trim()}`);
   process.exit(2);
 }
-const tarball = path.join(dist, tarballName);
-if (!fs.existsSync(tarball)) {
-  console.error(`export-dist: pnpm pack did not produce ${tarball}`);
+const stagedTarball = path.join(stage, tarballName);
+if (!fs.existsSync(stagedTarball)) {
+  discardStage();
+  console.error(`export-dist: pnpm pack did not produce ${stagedTarball}`);
   process.exit(2);
 }
-const artifactManifest = artifactManifestFor({ manifest, tarballPath: tarball, vendorTag: vendor.tag });
+const artifactManifest = artifactManifestFor({ manifest, tarballPath: stagedTarball, vendorTag: vendor.tag });
 // One version, one artifact: a tagged version may only be re-cut when the bytes
 // match the tag's record. Otherwise bump the version; a released version is not
 // a moving target.
@@ -78,19 +76,39 @@ const taggedArtifact = (() => {
     return null;
   }
 })();
-if (taggedArtifact) {
-  const identity = taggedArtifactProblems({ tag: manifest.version, taggedArtifact, worktreeArtifact: artifactManifest });
-  if (identity.errors.length > 0) {
-    fs.rmSync(tarball, { force: true });
-    console.error(`export-dist: refusing to re-cut ${manifest.version}:`);
-    for (const problem of identity.errors) console.error(`  - ${problem}`);
-    process.exit(2);
+const identity = taggedArtifact
+  ? taggedArtifactProblems({ tag: manifest.version, taggedArtifact, worktreeArtifact: artifactManifest })
+  : { errors: [], warnings: [] };
+for (const warning of identity.warnings ?? []) console.error(`export-dist: warning: ${warning}`);
+let applied;
+try {
+  // Validation happens before the destination is touched: a refused re-cut
+  // preserves the existing tarball instead of deleting the only handoff file.
+  applied = refreshDist({
+    dist,
+    stagedTarball,
+    tarballName,
+    packName: manifest.name,
+    taggedProblems: identity,
+  });
+} finally {
+  discardStage();
+}
+if (!applied.ok) {
+  console.error(`export-dist: refusing to re-cut ${manifest.version}:`);
+  for (const problem of applied.errors) console.error(`  - ${problem}`);
+  if (applied.preserved) {
+    console.error(`export-dist: preserved ${path.relative(root, applied.preserved)}`);
+  } else {
+    console.error(`export-dist: no existing ${tarballName} was present`);
   }
+  process.exit(2);
 }
 fs.writeFileSync(
   path.join(root, 'checks/release/artifact-manifest.json'),
   `${JSON.stringify(artifactManifest, null, 2)}\n`,
 );
+const tarball = path.join(dist, tarballName);
 
 const facts = manualFacts({
   manifest,

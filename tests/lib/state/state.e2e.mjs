@@ -15,6 +15,7 @@ import {
   newState,
   readState,
   validateState,
+  withLock,
 } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { freshRun } from '../../helpers/run.mjs';
@@ -144,6 +145,19 @@ test('withLock still refuses a lock held by a live writer', async () => {
   } finally {
     holder.kill('SIGKILL');
   }
+});
+
+test('withLock removes only the lock token it acquired', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  const lock = path.join(runDir, '.bsim.lock');
+  withLock(runDir, () => {
+    // Simulate another writer replacing the lock after acquisition. The
+    // release path must not delete a lock it no longer owns.
+    fs.rmSync(lock, { force: true });
+    fs.writeFileSync(lock, 'foreign-owner\n', 'utf8');
+  });
+  assert.equal(fs.readFileSync(lock, 'utf8').trim(), 'foreign-owner');
+  fs.rmSync(lock, { force: true });
 });
 
 test('appendDecision names each invalid type, option, owner, digest, and phase', () => {

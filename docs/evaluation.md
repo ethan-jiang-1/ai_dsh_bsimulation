@@ -29,14 +29,24 @@ they are evidence, not the current claim.
 **Clean-clone check (2026-11-11, re-run 2026-11-13 at tag `0.5.4`):** a fresh git
 checkout with the pinned submodule and local pnpm store, no `_dist` tarball and
 no vendored Web build, ran `pnpm install --frozen-lockfile`; with `DSH_BIN` set
-to installed `dsh 0.2.1-rc.5`, `pnpm verify` and `pnpm test` passed. `pack-install`
-booted the temporary profile with that installed host. The 2026-11-13 re-run used
+to installed `dsh 0.2.1-rc.5`, `pnpm verify` passed. `pnpm test` additionally
+needs the vendor build because `tests/contracts/client-modules.spec.mjs` imports
+the built loader: `pnpm --dir vendor/dsh install && bash dev/vendor-build.sh`.
+Without it the runner stops with that exact hint instead of a raw module error.
+`pack-install` booted the temporary profile with that installed host. The 2026-11-13 re-run used
 a local mirror of the pinned submodule: `pnpm install --frozen-lockfile` and
 `DSH_BIN=... pnpm verify` passed on the clone, and `pnpm export-dist` reproduced
 the tracked tarball digest byte for byte, leaving the clone clean. Without
 `DSH_BIN`, the gate stops with an actionable error (set `DSH_BIN` or run
 `pnpm vendor:build`) instead of a missing `clientModules` service. This closes the
 clean-clone lifecycle gap; it is not a clean-machine or network claim.
+
+**Clean-clone re-check (2026-11-15, current post-tag working tree patched into a
+local clone):** `pnpm install --frozen-lockfile` passed; `DSH_BIN=... pnpm verify`
+passed every gate; after `pnpm --dir vendor/dsh install && bash dev/vendor-build.sh`,
+`pnpm test` passed with no test skipped and the entry lane visibly empty. The
+vendor build is the documented prerequisite, not a hidden step. This re-check is
+local evidence, not a new tag or a clean-machine claim.
 
 Coverage: `pnpm test:coverage` passed its gate; the detailed report stays under
 `runtime/reports/test/lcov.info`.

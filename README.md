@@ -35,7 +35,7 @@ dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-0.5.4.tgz   # 2) local 
 dsh --profile bizsim --port 3132   # 3) start; keep the explicit --port (dsh default: 3080)
 ```
 
-The tarball is the file you received, or `_dist/` after `pnpm export-dist` (gitignored). Re-cutting a version that already has a tag with a different digest is refused: bump the version first.
+The tarball is the file you received, or `_dist/` after `pnpm export-dist` at the release tag (gitignored). A post-tag cut is refused and preserves the existing tarball: bump the version first.
 The manual pins its name and SHA-256; the **Plugins** page takes the same path.
 After a CLI install, restart the profile (stop/start); membership is read at startup. If `3132` is busy, pass another free port.
 
@@ -122,7 +122,7 @@ rules and commands are in those three, not here. On a fresh clone without the ve
 npm publication is pending. `0.5.4` is the tagged release; `0.5.3` is the previous
 release and keeps its own artifact record
 ([65](docs/guides/65-release.md)). The surface is Web-only. The 2026-11-13
-re-run records the keyless gates, the real page probe, and a model turn; the turn remains a controlled observation, not a guarantee, and no human end-to-end walkthrough has been collected (release gate, not R&D). Evidence: [evaluation](docs/evaluation.md), [65](docs/guides/65-release.md). This section is the only current-status copy; evaluation owns the evidence classes and 65 owns the release mechanics.
+re-run records the keyless gates, the real page probe, and a model turn; the turn remains a controlled observation, not a guarantee, and no human end-to-end walkthrough has been collected (release gate, not R&D). Evidence: [evaluation](docs/evaluation.md), [65](docs/guides/65-release.md). This section is the only current-status copy; evaluation owns the evidence classes and 65 owns the release mechanics. The working tree may be ahead of the tag; `git describe --tags` names the distance, and `_dist/` remains the tag's artifact.
 
 ## Non-goals
 
