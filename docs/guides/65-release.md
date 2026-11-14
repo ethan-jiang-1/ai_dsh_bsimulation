@@ -72,7 +72,8 @@ Current install and lifecycle facts are owned by
   `license`, `repository`, and no `bin`. `dsh.compatibility.dshReleases` is gone:
   DSH reads `engines.dsh` (or dsh peer ranges), not that field.
 - `pnpm verify` includes the `pack-artifact` and `pack-install` gates;
-  `pack-install` runs the same script as `pnpm run release:smoke` and also
+  `pack-install` runs `profile-smoke.mjs` (the first half of `pnpm run
+  release:smoke`) and also
   exercises `bsim setup`/`doctor` in a second temporary home. When a tag matches
   the current version, the `release` gate also checks that tag's pack manifest
   and the artifact digest recorded at that tag.

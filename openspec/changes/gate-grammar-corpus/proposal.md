@@ -5,9 +5,9 @@
 This is the third and last landing of the governance ratchet. `2/3`
 `artifact-channel-strict` sealed the product grammar channel, but the asset
 baseline still let a gate regress silently: the old corpus had six invalid
-documents, none of them called the real `runGate`, and every mutant in
-`checks/mutants/run.mjs` ran `tests/lib/core/document.spec.mjs` instead of a gate
-or CLI suite. The 2026-11-14 audit (`_backlog/research/governance-ratchet`)
+documents, none of them called the real `runGate`, and the pointwise
+`artifact-gates` test plus the mutant suites measured helper fixtures rather than
+the real-entry corpus. The 2026-11-14 audit (`_backlog/research/governance-ratchet`)
 records the gap; the trigger is to make the corpus and the kill-rate baseline
 prove the contract through the public entry before this card can close.
 

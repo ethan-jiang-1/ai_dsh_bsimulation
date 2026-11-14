@@ -12,8 +12,9 @@
 | `verify/openspec.mjs` | the bridge gate alone (`pnpm openspec:check`) |
 
 The keyless suite stops at L0. L1 (page + real turn) lives in
-`probes/e2e/session.mjs`; L2's keyless install half is `pnpm run release:smoke`
-and the real model turn is a controlled observation, not a repository gate.
+`probes/e2e/session.mjs`; L2's keyless install half is `profile-smoke.mjs` (the
+first half of `pnpm run release:smoke`) and the real model turn is a controlled
+observation, not a repository gate.
 See [docs/evaluation.md](../docs/evaluation.md).
 
 A gate must be able to go red. If a new gate has never caught a violation, it is

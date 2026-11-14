@@ -86,7 +86,7 @@ pre-push and `release:smoke`, not on every commit.
 
 A survivor is a hole in the assets, not a product verdict: add a document under
 `tests/fixtures/grammar/` or a case to the suite it names. The current fourteen
-are all killed; the baseline existed at 7/10 when the corpus landed.
+are all killed; the first baseline run was 7/10.
 
 ## Commands
 
