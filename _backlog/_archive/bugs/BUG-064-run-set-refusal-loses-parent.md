@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-14
 severity: P2
 fix: 2026-11-14-cockpit-client-state
+review: agent
+reviewed: 2026-11-14
+reviewer: agent
+review_note: backlog:prove-red BUG-064-run-set-refusal-loses-parent RED then GREEN; pnpm test 1199, test:coverage:client PASS, verify:fast PASS.
 ---
 
 # BUG-064: run-set 拒绝面板丢失父目录和 run set 路径

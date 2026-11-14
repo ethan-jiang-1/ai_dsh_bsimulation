@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-14
 severity: P2
 fix: 2026-11-14-cockpit-client-state
+review: agent
+reviewed: 2026-11-14
+reviewer: agent
+review_note: backlog:prove-red BUG-060-process-not-ready-hides-detail RED then GREEN; pnpm test 1199, test:coverage:client PASS, verify:fast PASS.
 ---
 
 # BUG-060: Process 在 not_ready 时丢弃已取到的 phase/gates

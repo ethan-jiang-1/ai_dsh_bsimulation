@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-14
 severity: P2
 fix: 2026-11-14-cockpit-client-state
+review: agent
+reviewed: 2026-11-14
+reviewer: agent
+review_note: backlog:prove-red BUG-066-store-poll-after-unsubscribe RED then GREEN; pnpm test 1199, test:coverage:client PASS, verify:fast PASS.
 ---
 
 # BUG-066: store 在最后一个 subscriber 离开后仍继续 poll

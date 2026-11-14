@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-14
 severity: P2
 fix: 2026-11-14-cockpit-client-state
+review: agent
+reviewed: 2026-11-14
+reviewer: agent
+review_note: backlog:prove-red BUG-053-cases-key-busy-current RED then GREEN; pnpm test 1199, test:coverage:client PASS, verify:fast PASS.
 ---
 
 # BUG-053: cases 同一 workspace 多卡共用 key 且 busy/current 串
