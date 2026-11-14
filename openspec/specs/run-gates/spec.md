@@ -395,13 +395,7 @@ missing terminal phase SHALL fail.
 
 ### Requirement: A gate reads document structure, not fenced text
 
-A gate that requires a Markdown section, a table, or a key line SHALL accept it
-only when the artifact grammar accepts it: the construct is a real block outside
-fenced code; a table has a header row, a delimiter row, and body rows of equal
-width; and a key line matches `- key: value` with a case-insensitive key. A
-fenced example, a prose mention, or a quoted copy SHALL NOT satisfy any
-structural read in any gate. The grammar and its rule ids live in
-`docs/design/85-artifact-grammar.md`.
+A gate that requires a Markdown section, a table, or a key line SHALL accept it only when the artifact grammar accepts it: a real block outside fenced code, a table with header, delimiter, and equal-width rows, or a case-insensitive `key: value` line (`G14`). A fenced example, prose mention, or quoted copy SHALL NOT satisfy any structural read in any gate, including `panel`.
 
 #### Scenario: A fenced heading does not satisfy the gate
 
@@ -420,6 +414,12 @@ structural read in any gate. The grammar and its rule ids live in
   inside a fenced block
 - **THEN** the structure gate fails
 
+#### Scenario: A fenced panel brief or report does not satisfy panel
+
+- **WHEN** `panel/brief.md` or `panel/PANEL.md` places its labeled fields or
+  report sections only inside a fenced code block
+- **THEN** `bsim check --gate panel` fails and does not accept the fenced content
+
 #### Scenario: A real heading still passes
 
 - **WHEN** the required heading is a real `##` section and the rest of the
@@ -428,29 +428,48 @@ structural read in any gate. The grammar and its rule ids live in
 
 ### Requirement: The artifact grammar is one contract
 
-The product SHALL read case documents through one grammar, identified by rule
-ids `G1`–`G20` in `docs/design/85-artifact-grammar.md`. A gate SHALL NOT infer
-structure from raw text. A document that violates a grammar rule SHALL fail the
-gate that reads it, naming the rule id, rather than being silently skipped. The
-grammar SHALL cover encoding and line endings, blocks and fences, sections and
-duplicate headings, tables, key lines, path identity, and document writes.
+The product SHALL read and write case documents through one channel governed by rule ids `G1`–`G20` in `docs/design/85-artifact-grammar.md`, and no gate SHALL infer Markdown structure from raw text. Every public structural query SHALL fail closed with `GrammarError` naming the violated rule (`G4`, `G8`, `G11`–`G13`, `G15`, `G16`). Path containment and document writes SHALL surface `G17`–`G20` on containment, symlink, atomic-write, or rollback failure.
 
 #### Scenario: A duplicate sibling heading fails with its rule id
 
 - **WHEN** a document carries two sibling headings with the same normalised text
-- **THEN** the gate that reads that section fails naming `G8`
+- **THEN** any section or row-register read that touches it fails naming `G8`
 
 #### Scenario: A malformed table fails with its rule id
 
-- **WHEN** a body row has fewer cells than the table header
-- **THEN** the gate that reads the table fails naming `G11`
+- **WHEN** a body row has fewer cells than the table header in a sectioned or
+  top-level table
+- **THEN** the gate or register read fails naming `G11`
 
 #### Scenario: A differently-cased key is still read
 
 - **WHEN** a header key is written as `Outcome_Kind` instead of `outcome_kind`
 - **THEN** the header read returns the value under the normalised key (`G15`)
 
+#### Scenario: A duplicate header key fails with its rule id
+
+- **WHEN** a document header carries two case-folded occurrences of the same key
+- **THEN** the header read fails naming `G15`
+
+#### Scenario: A misplaced header key inside a section fails with its rule id
+
+- **WHEN** a required document header key is omitted before the first section and
+  placed inside a `##` section body instead
+- **THEN** the header read fails naming `G16`
+
 #### Scenario: A document outside the case root fails
 
 - **WHEN** a receipt names a FINAL under another workspace's same-named case
 - **THEN** the read fails naming `G17`
+
+#### Scenario: A symlink outside the case root fails with its rule id
+
+- **WHEN** a target path inside a case traverses a symlink resolving outside the
+  canonical case root
+- **THEN** the read or write fails naming `G18`
+
+#### Scenario: A failed multi-document write rolls back with its rule id
+
+- **WHEN** one file commit fails partway through a multi-document case write
+- **THEN** prior files are restored, temporary files are removed, and the error
+  names `G20`
