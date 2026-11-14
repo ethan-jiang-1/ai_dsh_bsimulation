@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-14
 type: Task
+review: agent
+reviewed: 2026-11-15
+reviewer: subagent:e9ef46a5-2ce4-494a-88e9-d5a02d1c3ef5
+review_note: AC1: openspec/changes/archive/2026-11-14-closeout-proof-ratchet/tasks.md + tests/checks/openspec-flow.test.mjs; AC2: checks/gates/openspec.mjs (seamProofErrors) + tests/contracts/spec-trace.spec.mjs; AC3: packages/bizsim-pack/src/lib/document.mjs + tests/lib/core/document.spec.mjs; AC4: packages/bizsim-pack/src/lib/paths.mjs + write.mjs + tests/lib/gates/publish.spec.mjs; AC5: checks/gates/document-only.mjs + tests/checks/document-only.test.mjs; AC6: tests/lib/gates/grammar-corpus.spec.mjs (34 invalid + 9 runtime; 5 gates); AC7: checks/mutants/run.mjs (14/14) + dev/hooks/pre-push + package.json; AC8: pnpm verify (19 gates) + pnpm test (1267) + pnpm test:coverage (165 files) + pnpm test:mutants (14/14) + pnpm openspec:check + reviewer subagent:e9ef46a5-2ce4-494a-88e9-d5a02d1c3ef5
 ---
 
 # Issue: 扎紧治理棘轮并重铸产物单一通道：从字面抓虫到宪章、对账与真入口契约
@@ -93,4 +97,4 @@ type: Task
 
 - change: `closeout-proof-ratchet` (archived 2026-11-14)
 - change: `artifact-channel-strict` (archived 2026-11-15)
-- change: `gate-grammar-corpus` (proposed)
+- change: `gate-grammar-corpus` (archived 2026-11-15)
