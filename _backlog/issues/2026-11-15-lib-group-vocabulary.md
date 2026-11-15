@@ -118,3 +118,7 @@ B 的触发条件写进研究页，不再每次重争。
 - why_this_many: 一条规则、一棵测试树、一条守卫共享同一组名字；拆成两个 change 会让第一个落一条无法反向断言的空守卫。
 - not_split_because: 守卫的红与改名后的绿必须同一次落地；这是 `skip_specs` 的布局/文档改动，不切 capability。
 - landing_order: A 收紧守卫 → B `tests/lib` 改名与搬迁 → C `spec-trace` 与内联路径
+
+## 落地关联
+
+- change: `lib-group-vocabulary` (proposed)
