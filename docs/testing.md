@@ -41,6 +41,8 @@ in the dispatch-only `dom-smoke`/`dsh-page` probes.
 
 A suite that starts a child process is an `e2e` suite even when it lives under
 `tests/lib/`. The directory names the subject; the suffix names the evidence.
+The reverse is part of the grammar: an `.e2e.mjs` suite that never starts one is
+a misdeclaration.
 `pnpm test` runs every lane; DSH's `pnpm test` runs its unit tier only, so
 `pnpm test:spec` is the closer analogue there.
 

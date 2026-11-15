@@ -156,7 +156,7 @@ function main() {
   }
   const violations = laneViolations(ROOT);
   if (violations.length > 0) {
-    fail(`the lane grammar is broken (a spec spawns or a checks suite has the wrong suffix):\n${violations.map((v) => `  ${v.rel} (${v.reason})`).join('\n')}`);
+    fail(`the lane grammar is broken (a spec spawns, an e2e never spawns, or a checks suite has the wrong suffix):\n${violations.map((v) => `  ${v.rel} (${v.reason})`).join('\n')}`);
     return;
   }
   if (options.list) {

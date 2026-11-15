@@ -38,6 +38,25 @@ test('a spec that spawns is a misdeclaration, in code or through a helper', () =
   assert.equal(misdeclaration('tests/checks/a.spec.mjs', ''), 'a checks suite must end .test.mjs');
 });
 
+test('an e2e suite that never spawns is a misdeclaration', () => {
+  assert.equal(
+    misdeclaration('tests/lib/method/md.e2e.mjs', 'export const value = 1;'),
+    'does not spawn the product',
+  );
+  assert.equal(
+    misdeclaration('tests/cli/calc.e2e.mjs', 'export const value = 1;'),
+    'does not spawn the product',
+  );
+  assert.equal(
+    misdeclaration('tests/lib/method/md.e2e.mjs', '// bsim(["--help"])'),
+    'does not spawn the product',
+  );
+  assert.equal(
+    misdeclaration('tests/lib/method/md.e2e.mjs', "import { spawnSync } from 'node:child_process'"),
+    null,
+  );
+});
+
 test('every suite file lands in a lane, and no spec suite spawns', () => {
   const { files, orphans, ambiguous } = discover(ROOT);
   assert.deepEqual(orphans, [], `these suites match no lane: ${orphans.join(', ')}`);

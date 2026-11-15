@@ -137,8 +137,9 @@ export function discover(root) {
 }
 
 /**
- * Why a file breaks the grammar. A spec must not start a child process; the
- * checks lane must use its own `.test.mjs` suffix so the name matches the path.
+ * Why a file breaks the grammar. A spec must not start a child process; an e2e
+ * suite must start one; the checks lane must use its own `.test.mjs` suffix so
+ * the name matches the path.
  * @returns {string | null} the reason, or null when the file keeps its lane
  */
 export function misdeclaration(rel, text) {
@@ -147,11 +148,14 @@ export function misdeclaration(rel, text) {
   if (lane.id === 'checks' && !String(rel).endsWith('.test.mjs')) {
     return 'a checks suite must end .test.mjs';
   }
-  if (lane.id !== 'spec') return null;
   const body = stripComments(text);
-  if (CHILD_PROCESS.test(body)) return 'imports child_process';
-  const door = body.match(SPAWN_DOOR);
-  if (door) return `calls ${door[1]}()`;
+  if (lane.id === 'spec') {
+    if (CHILD_PROCESS.test(body)) return 'imports child_process';
+    const door = body.match(SPAWN_DOOR);
+    if (door) return `calls ${door[1]}()`;
+    return null;
+  }
+  if (lane.id === 'e2e' && !spawnsProcess(body)) return 'does not spawn the product';
   return null;
 }
 
