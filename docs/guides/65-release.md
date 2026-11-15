@@ -205,7 +205,8 @@ pnpm run release:smoke
 It creates a temporary `DSH_HOME` and `bizsim` profile, installs the tarball
 through the native plugin-add path (`file:<tarball>`), then runs the plain
 `bsim setup --workspace <project>` record path and asserts the composed BizSim
-rows. It does not need a model and does not bind a port. A real
+rows. It also runs two writers against one installed run with a dead lock and
+asserts exactly one owner; `tag-smoke` repeats that against the extracted tag. It does not need a model and does not bind a port. A real
 model turn is a separate controlled observation; it is not claimed by the
 keyless smoke.
 

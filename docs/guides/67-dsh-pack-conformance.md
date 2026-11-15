@@ -138,7 +138,7 @@ implementation-level ones are:
 | Pack identity / mismatch / moved run | `tests/lib/gates/agent-pack.e2e.mjs`, `tests/lib/case/portability.e2e.mjs` |
 | closed vs published | `tests/lib/gates/publish.spec.mjs` |
 | run isolation | `tests/lib/core/isolation.e2e.mjs` |
-| Concurrent single writer (fail closed, exactly once) | `tests/cli/concurrency.e2e.mjs` |
+| Concurrent single writer (fail closed, exactly once) | `tests/cli/concurrency.e2e.mjs`; installed artifact: `checks/release/profile-smoke.mjs` + `tag-smoke.mjs` |
 | Model-visible request rebuilds from a fixture log | `tests/lib/evidence/replay.spec.mjs` |
 | Effective preset = last seat selection | `tests/lib/evidence/replay.spec.mjs`, `tests/lib/evidence/trace.spec.mjs` |
 | Restricted run fences the shell to the run CLI | `tests/lib/evidence/egress.spec.mjs` |

@@ -15,6 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { makeRunner } from './smoke-run.mjs';
 import { readPackArchive } from './tag-archive.mjs';
+import { assertSingleWriter } from './single-writer.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const tag = process.argv[2];
@@ -53,6 +54,14 @@ try {
   const installed = path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack');
   const cli = path.join(installed, 'scripts/bsim/cli.mjs');
   if (!fs.existsSync(cli)) throw new Error(`tag ${tag} installed without scripts/bsim/cli.mjs`);
+  const bp = path.join(tmp, 'single-writer-bp.md');
+  fs.writeFileSync(bp, '# Test BP\n\nA minimal business plan for the installed-writer smoke.\n');
+  assertSingleWriter({
+    cli,
+    workspace: path.join(tmp, 'single-writer-project'),
+    bp,
+    cwd: root,
+  });
   const help = run(process.execPath, [cli, '--help']);
   if (!/bsim — BizSim run CLI|Usage:\s*bsim/.test(help)) throw new Error(`tag ${tag} bsim --help did not mount`);
   process.stdout.write(`tag smoke: PASS (${tag}, ${manifest.version})\n`);

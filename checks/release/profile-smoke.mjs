@@ -16,6 +16,7 @@ import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.mjs';
 import { fileURLToPath } from 'node:url';
 import { makeRunner } from './smoke-run.mjs';
 import { surfaceDiff, surfaceOf } from '../evidence/surface.mjs';
+import { assertSingleWriter } from './single-writer.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const pack = path.join(root, 'packages/bizsim-pack');
@@ -178,6 +179,12 @@ process.exit(result.status ?? 1);
   run(process.execPath, [installed, 'init', '--workspace', standaloneWorkspace, '--slug', 'smoke', '--bp', path.join(root, 'tests/fixtures/bp/sample.md'), '--type', 'quick_review'], {}, root);
   const caseDir = path.join(standaloneWorkspace, 'runs', 'case-smoke');
   const patchBeforeUninstall = fs.readFileSync(patchFile, 'utf8');
+  assertSingleWriter({
+    cli: installed,
+    workspace: path.join(tmp, 'single-writer-project'),
+    bp: path.join(root, 'tests/fixtures/bp/sample.md'),
+    cwd: root,
+  });
   run(process.execPath, [installed, 'uninstall', '--home', standaloneHome, '--profile', 'bizsim', '--json'], {}, root);
   if (fs.readFileSync(patchFile, 'utf8') !== patchBeforeUninstall) throw new Error('uninstall edited the profile patch');
   if (fs.existsSync(path.join(standaloneHome, 'bizsim/setup.json'))) throw new Error('uninstall left the setup record');
