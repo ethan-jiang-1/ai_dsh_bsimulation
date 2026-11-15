@@ -78,7 +78,7 @@ a doctor assertion on an empty registry is the missing check.
 ## 红绿证据
 
 - 先红: `node --test --test-name-pattern "a setup registry keeps a record for a prototype-key profile name" tests/cli/env.spec.mjs` → `not ok 1` with `__proto__ is not an own key in the written registry`; `node --test --test-name-pattern "doctor fails an empty setup registry instead of passing" tests/cli/setup.e2e.mjs` → `0 !== 1` because doctor printed `doctor: PASS`.
-- 后绿: the same two commands → `ok 1` for both; the registry file holds own `__proto__`, `constructor`, and `toString` entries and removeSetup deletes each one.
+- 后绿: the same two commands → `ok 1` for both; the registry file holds own `__proto__`, `constructor`, and `toString` entries and removeSetup deletes each one. The added CLI case `tests/cli/setup.e2e.mjs` :: `setup records a prototype-key profile and doctor reads it` is green on HEAD; under the reverse patch it failed with `the setup record was not written as an own key`.
 - 变异: `pnpm backlog:prove-red BUG-076-setup-proto-profile-loses-record` → RED, then GREEN.
 - diff:
 

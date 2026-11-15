@@ -199,6 +199,18 @@ test('doctor passes a clean setup and fails a missing pack or a one-of-two confl
   assert.match(both.stdout, /FAIL one-of-two/);
 });
 
+test('setup records a prototype-key profile and doctor reads it', () => {
+  const { home, workspace, dsh } = temp();
+  makeProfile(home, '__proto__', { pack: true });
+  const result = bsim(['setup', '--profile', '__proto__', '--home', home, '--workspace', workspace, '--dsh', dsh, '--json']);
+  assert.equal(result.status, 0, result.stderr);
+  const registry = JSON.parse(fs.readFileSync(setupFile(home), 'utf8'));
+  assert.ok(Object.hasOwn(registry.profiles, '__proto__'), 'the setup record was not written as an own key');
+  const doctor = bsim(['doctor', '--home', home, '--profile', '__proto__', '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
+  assert.match(doctor.stdout, /PASS setup-profile: __proto__/);
+});
+
 test('doctor fails an empty setup registry instead of passing', () => {
   const { home, workspace, dsh } = temp();
   fs.mkdirSync(path.join(home, 'bizsim'), { recursive: true });
