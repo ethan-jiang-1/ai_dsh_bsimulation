@@ -40,7 +40,7 @@ prompt cache, not the manual.
   `skip_specs/0-change → skipped` with a note. Guarded seams (`gate|protocol|state` or `CHARTER.md` / `checks/gates/`) require `review: user` or `reviewer: subagent:<id>`.
 - **no second tracker:** the card keeps its gate; no "card closed, change alive".
 - **skip_specs:** docs/tooling/tests only — mechanically forbidden when touching `packages/bizsim-pack/src/`. Archive with `--skip-specs`.
-- **bugs are changes:** every bug lands through a fix change (`--carried` supported); `fix: direct` is retired.
+- **bugs are changes:** every bug lands through a fix change; a cluster sharing one contract family uses one change (`--carried`), each member keeping its own red→green; `fix: direct` is retired; the diagnosis method is [bug-fix](../_backlog/methods/bug-fix.md).
 - **决策登记:** a new `D-*` is one row in `docs/decisions.md`: `<a id="dN"></a>DN`, a ≤160-character present-tense conclusion, and one resolvable home link; rationale and rejected options live in `design.md`. Replacing or voiding a row moves it to `## Superseded / Void` in the same commit; keep the file under the 20,480-byte cap (adding a row may require compressing another).
 - **history:** `STATUS.md` first; add a supersession row rather than rewriting history; `INDEX.md` is generated.
 - **skills:** generic OpenSpec skills are procedures; this manual and the wrappers are the local contract.

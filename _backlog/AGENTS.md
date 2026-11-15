@@ -28,7 +28,7 @@ Archived cards keep the old header; the gate enforces live cards only.
 ## Guards
 
 - `待落地`: `问题与期望结果` + `验收标准` (`AC1..ACn` for owned changes) + `方案与取舍` + decided `## Change map`; 0-change `why_this_many` starts with `direct:` or `none:`.
-- `修就绪`: `## 根因` + `## 修好判据`; new P0/P1 answer `## 本该红的检查`.
+- `修就绪`: `## 根因` + `## 修好判据`; `## 修复编组` records solo/cluster (a cluster names the shared contract and its members); new P0/P1 answer `## 本该红的检查`.
 - `已落修`: `## 红绿证据` (先红/后绿/变异 + reverse `diff`), `- 永久回归: <file> :: <title>`, system path in `## 修复关联`; `pnpm backlog:prove-red <id>` shows RED then GREEN.
 - `已修`: review re-runs `prove-red`; `review_note` records RED/GREEN.
 - `已结`/`已修`/`不修`: review + every named change archived (or 0) + same closeout; `已结` itemizes every `ACk: <coordinate>` in `review_note` or `## 落地关联`; `不修` needs reason + `review: user|skipped`.
@@ -55,5 +55,6 @@ pnpm openspec:archive <change> --issue <id> --close --review ...
 
 Issue/bug: `openspec:archive ... --close --review ...` archives change and card together;
 0-change closes via `backlog:move --status 已结 --review`. Research: `git mv` thread + archive index + `> 归档：`.
-Templates: [issues](issues/README.md), [bugs](bugs/README.md), [research](research/README.md). Bridge:
-[issues-to-openspec](methods/issues-to-openspec.md). Downstream: [openspec/AGENTS.md](../openspec/AGENTS.md).
+Templates: [issues](issues/README.md), [bugs](bugs/README.md), [research](research/README.md). Issue bridge:
+[issues-to-openspec](methods/issues-to-openspec.md). Bug method:
+[bug-fix](methods/bug-fix.md). Downstream: [openspec/AGENTS.md](../openspec/AGENTS.md).

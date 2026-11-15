@@ -8,9 +8,13 @@ stops at the change handoff: the card state machine is
 **Change cardinality:** one issue maps to the **fewest** OpenSpec changes that
 preserve the contract. Default **1**; **0** for a pure direct edit/decision;
 **N** only at independent capability/contract or independent-landing
-boundaries. Every bug uses a fix change; one change may carry several bugs whose
-root cause or problem domain is the same. `fix: direct` is retired. OpenSpec owns
-the boundaries; this method does not invent a finer partition.
+boundaries. Every bug uses a fix change. A **bug cluster** — several cards that
+share one contract family (one rule, in one owner or a small set of owners that
+must apply it) — uses **one** change: the primary is `--issue`, the rest are
+`--carried`. Card count is not the boundary; contract families are. The cluster
+pass and the per-member evidence rule are [bug-fix](bug-fix.md). `fix: direct`
+is retired. OpenSpec owns the boundaries; this method does not invent a finer
+partition.
 
 ## When to use it
 
@@ -45,10 +49,12 @@ Issue `待落地` needs `## 问题与期望结果`, `## 验收标准`, `## 方�
 decided `## Change map`. A 0-change map's `why_this_many` starts with `direct:`
 or `none:`. `待落地` is not authorization.
 
-Bug `修就绪` needs root cause and `## 修好判据`; its `fix` is set when the change
-is created. Every bug opens or joins a fix change and lands as `已落修` with the
-red→green evidence before review. Related bugs (same root cause/domain) share
-one change: pass the first as `--issue` and the rest as `--carried`.
+Bug `修就绪` needs root cause and `## 修好判据`; its `## 修复编组` records
+solo or cluster, and its `fix` is set when the change is created. Every bug
+opens or joins a fix change and lands as `已落修` with the red→green evidence
+before review. A cluster shares one change: the primary card is `--issue`, each
+member is `--carried`, and every card keeps its own red→green. The grouping pass
+is [bug-fix](bug-fix.md), not a second partition here.
 
 ## Step 2 — decide the capability
 
@@ -104,6 +110,13 @@ boundaries.
 
 **N > 3 is a smell.** Re-scope the issue (probably two issues) or return it to
 `_backlog`; do not create a change factory.
+
+**Bugs split by contract family, not by card.** One family (one rule, applied by
+one owner or a small set of owners) → one change, however many cards it carries.
+Two families → two changes. A member that needs a different contract, approval,
+or an independent landing leaves the cluster; it does not become a second change
+for the same family. The cluster pass and the group/split table are
+[bug-fix](bug-fix.md); `N > 3` counts families for bugs, not cards.
 
 ### Change map
 
@@ -183,7 +196,8 @@ The wrapper creates through `openspec new change --schema bizsim`, renders the
 schema templates, resolves `source_issue`/`carried_issues`, and links the card
 (`## 落地关联` for an issue; `fix` for a bug). It refuses an issue that is not
 `待落地`, a bug that is not `修就绪`/`已落修`, a `pending` map, or a change the
-card does not name.
+card does not name. For a bug cluster it links the primary and every carried
+bug's `fix` to the same change; each card keeps its own red→green.
 
 **The card does not move.** `openspec:new` only links the carrier; the issue stays
 `待落地` and the bug stays `修就绪` until the fix lands. There is no `已转化`

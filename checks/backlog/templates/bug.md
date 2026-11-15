@@ -9,17 +9,36 @@ fix: none
 
 ## 症状
 
+<!-- 观察到的输出 vs 契约要求的输出；引用被违反的 spec/CHARTER/test 行。不在此处诊断。 -->
+
 ## 根因
 
+<!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号；
+     说出哪些相邻路径必须不受影响（boundary），以及什么观察能证伪它。 -->
+
 ## 复现
+
+<!-- 最小、确定、走真实入口（CLI/tarball/client）。`runtime/` 下的脚本只是便利，
+     不是复现：把命令/输入写进卡里，或让永久回归测试成为复现。 -->
 
 ## 本该红的检查
 
 <!-- P0/P1：这次漏掉了哪条检查面（空间/执行/类型/入口/断言/可见性），为什么它没红；
      没有就写 `none: this is a new face`。 -->
 
+## 修复编组
+
+<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
+     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
+     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
+- 编组: <solo | cluster>
+- 共同契约: <one sentence; cluster only>
+- 同组: <BUG-xxx, ...; cluster only>
+- 不并组: <BUG-yyy: different contract; optional>
+
 ## 修好判据
 
+<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
 - 永久回归: <file> :: <test title>
 
 ## 红绿证据
@@ -35,4 +54,5 @@ fix: none
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。 -->
+<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
+     同时点名 fix change，以及扫过或有意留下的同类位置。 -->

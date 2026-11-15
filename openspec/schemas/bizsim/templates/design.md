@@ -1,5 +1,8 @@
 # Design
 
+<!-- Bug cluster: add a `## Bug cluster` section with one row per card:
+     | Card | Trigger | Symptom | Permanent regression |. -->
+
 ## Context
 
 ## Goals / Non-Goals

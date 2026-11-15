@@ -20,6 +20,7 @@ Start here; load the next doc only when the task needs it:
 | you are capturing, qualifying, landing, or closing a `_backlog` card | [_backlog/AGENTS.md](_backlog/AGENTS.md) — five gates, three tracks, commands |
 | you are opening, applying, or archiving an OpenSpec change | [openspec/AGENTS.md](openspec/AGENTS.md) — change lifecycle, closeout, archive rules; artifact shapes: `openspec/schemas/bizsim/templates/` |
 | you are deciding the change set for a ready card | [issues-to-openspec](_backlog/methods/issues-to-openspec.md) — capability, cardinality, intent carry |
+| you are diagnosing, reproducing, or landing a bug | [bug-fix](_backlog/methods/bug-fix.md) — diagnosis ladder, causal claim, repair scope, stop conditions |
 | you are about to edit code, tests, or docs; or choosing evidence | [60-dev-loop](docs/guides/60-dev-loop.md); lanes + change-class table: [docs/testing.md](docs/testing.md) |
 | you are starting the **dev** Web GUI | [guides/63](docs/guides/63-dev-environment.md#start-the-isolated-dev-gui) — dev wrapper over the normal profile → plugin add → launch order, inside the isolated home |
 | you are running the product | driving a run: [61-run-playbook](docs/guides/61-run-playbook.md); installing/starting it: [README#install](README.md#install-in-five-minutes) + [66-standalone](docs/guides/66-standalone.md). Inside one case, the run manual `scaffold/AGENTS.md` is the router, not a run guide |

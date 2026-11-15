@@ -35,6 +35,9 @@
 
 ## Decomposition
 
+<!-- Bug cluster: carried_issues lists every member; why_this_many names the
+     one contract family; not_split_because says why one landing. -->
+
 - source_issue:
 - change_count: 1
 - this_change: none

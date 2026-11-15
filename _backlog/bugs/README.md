@@ -1,7 +1,8 @@
 # Bugs
 
 A bug is an observed defect, not a task list. The state machine, review matrix,
-and commands are in [../AGENTS.md](../AGENTS.md).
+and commands are in [../AGENTS.md](../AGENTS.md); the diagnosis and repair
+procedure is [../methods/bug-fix.md](../methods/bug-fix.md).
 
 ## File name and ID
 
@@ -26,9 +27,9 @@ fix: none | <change-id>
 ---
 ```
 
-Sections: `## 症状`, `## 根因`, `## 复现`, `## 修好判据`, `## 红绿证据`,
-`## 修复关联`. The
-`fix` pointer is frontmatter; the section carries evidence, not a second pointer.
+Sections: `## 症状`, `## 根因`, `## 复现`, `## 本该红的检查`, `## 修复编组`,
+`## 修好判据`, `## 红绿证据`, `## 修复关联`. The `fix` pointer is frontmatter;
+the section carries evidence, not a second pointer.
 
 ## States
 
@@ -55,9 +56,12 @@ old one.
 ## Fix pointer
 
 - `fix: <change-id>`: the fix lands through an OpenSpec change; `openspec:new`
-  sets it, and the same change archives with the bug. Several bugs with the same
-  root cause/domain may name one change; the first is the change's `--issue`, the
-  rest are `--carried`.
+  sets it, and the same change archives with the bug. A **cluster** of bugs that
+  share one contract family (one rule, in one owner or a small set of owners that
+  must apply it) names one change; the primary is the change's `--issue`, the
+  rest are `--carried`, and each card keeps its own red→green. Record the
+  decision in the primary card's `## 修复编组`; the pass and the split criteria
+  are in [../methods/bug-fix.md](../methods/bug-fix.md).
 - `fix: direct`: retired. A bug without a change is not fixed; test/tooling-only
   fixes use a `skip_specs` change.
 - `fix: none`: not yet chosen; legal only before `已落修`.
@@ -66,5 +70,7 @@ old one.
 
 The bug and its fix change archive in one closeout:
 `pnpm openspec:archive <change> --issue <bug> --close --review ...`. The closeout
-sets `已修` and archives the card; a change that carries several bugs closes each
-with the same archived change (idempotent `--close`).
+sets `已修` and archives the card. In a cluster the primary closes with the
+change; each carried bug closes with a repeat of the command and its own
+`--note` (the archived change is idempotent). Do not copy the primary's note —
+each card records its own `prove-red` RED/GREEN.
