@@ -156,6 +156,28 @@ function runSuite(suite) {
   return result.status === 0;
 }
 
+/**
+ * Every selected mutant must name an existing regular suite before the runner
+ * injects a defect. A missing path cannot distinguish anything, so it is a
+ * configuration error, not a kill.
+ */
+export function suiteConfigErrors(mutants, root = ROOT) {
+  const errors = [];
+  for (const mutant of mutants) {
+    const rel = String(mutant.suite ?? '').replaceAll('\\', '/').replace(/^\.\//, '');
+    let stat = null;
+    try {
+      stat = fs.statSync(path.join(root, rel));
+    } catch {
+      stat = null;
+    }
+    if (!stat?.isFile()) {
+      errors.push(`${mutant.id} ${mutant.name}: mutant suite is not a regular file: ${rel}`);
+    }
+  }
+  return errors;
+}
+
 function apply(mutant) {
   const file = path.join(ROOT, mutant.file);
   const source = fs.readFileSync(file, 'utf8');
@@ -182,8 +204,15 @@ function main() {
     process.stdout.write('mutants: the tree is dirty; commit or stash first (a mutant is restored with git checkout)\n');
     return 2;
   }
+  const selected = MUTANTS.filter((entry) => !only || entry.id === only);
+  const configErrors = suiteConfigErrors(selected);
+  if (configErrors.length > 0) {
+    process.stdout.write('mutants: invalid mutant configuration\n');
+    for (const error of configErrors) process.stdout.write(`  ${error}\n`);
+    return 2;
+  }
   const results = [];
-  for (const mutant of MUTANTS.filter((entry) => !only || entry.id === only)) {
+  for (const mutant of selected) {
     const problem = apply(mutant);
     if (problem) {
       results.push({ ...mutant, result: 'INVALID', detail: problem });

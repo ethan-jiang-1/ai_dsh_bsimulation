@@ -94,6 +94,10 @@ A survivor is a hole in the assets, not a product verdict: add a document under
 `tests/fixtures/grammar/` or a case to the suite it names. The current fourteen
 are all killed; the first baseline run was 7/10.
 
+A selected mutant whose `suite` is missing or not a regular file is a
+configuration error: the runner exits 2 before applying a mutation and writes no
+report or `KILLED` row.
+
 ## Commands
 
 ```sh
