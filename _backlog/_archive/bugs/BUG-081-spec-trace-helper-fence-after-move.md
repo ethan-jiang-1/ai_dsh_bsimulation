@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-16
 severity: P2
 fix: proof-seam-fence
+review: agent
+reviewed: 2026-11-16
+reviewer: subagent:40bee87a-e36e-4105-8b73-ed43b1c8e7e9
+review_note: backlog:prove-red BUG-081-spec-trace-helper-fence-after-move RED then GREEN; independent review PASS
 ---
 
 # BUG-081: The run-gates helper fence no longer covers `env` at `tests/cli`
