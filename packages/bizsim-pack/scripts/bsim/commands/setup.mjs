@@ -164,6 +164,15 @@ export const setup = {
       throw new Error(`${PACK_NAME} is not in dsh.profile.bundles; rerun dsh plugin add`);
     }
     const cli = path.join(installedRoot, 'scripts', 'bsim', 'cli.mjs');
+    let cliStat = null;
+    try {
+      cliStat = fs.statSync(cli);
+    } catch {
+      cliStat = null;
+    }
+    if (!cliStat?.isFile()) {
+      throw new Error(`installed pack has no scripts/bsim/cli.mjs at ${cli}; reinstall dsh-bizsim-pack in the profile`);
+    }
 
     const record = {
       home,
