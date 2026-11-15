@@ -254,9 +254,6 @@
     "packages/bizsim-pack/src/lib/setup-record.mjs": {
       "maxUncovered": 6
     },
-    "packages/bizsim-pack/src/lib/state.mjs": {
-      "maxUncovered": 10
-    },
     "packages/bizsim-pack/src/lib/trace.mjs": {
       "maxUncovered": 12
     },
@@ -325,5 +322,10 @@
       }
     }
   },
-  "exempt": {}
+  "exempt": {
+    "packages/bizsim-pack/src/lib/state.mjs": {
+      "reason": "cross-process lock reclaim/restore branches are exercised through installed e2e and manual kill tests; V8 child-process coverage cannot observe them",
+      "remove": "when lock reclaim/restore gets a pure process seam with deterministic unit tests"
+    }
+  }
 }
