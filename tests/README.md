@@ -9,7 +9,8 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | `contracts/` | product contracts: specs, docs↔code tables, module surfaces, authority text |
 | `checks/` | the dev gates and audits themselves (`checks/` infra) |
 | `cli/` | end-to-end `bsim` sequences (including init → closed); `surface.e2e.mjs` holds the command/flag surface |
-| `installation/` | install *logic* against a fake host: home resolution, profile patch, and setup/doctor boundaries. The **real** tarball install is the `pack-install` gate in `pnpm verify`; the test suite does not re-run it |
+| `entry/` | one real tarball install into a temp profile; the low-level install gate is `pack-install` in `pnpm verify` |
+| `installation/` | install *logic* against a fake host: home resolution, profile patch, and setup/doctor boundaries; the real tarball entry lives in `entry/` |
 | `helpers/` | shared run builder, fixtures, CLI runner |
 | `fixtures/bp/` | sample BP for keyless runs |
 | `fixtures/grammar/` | one valid document per artifact and one invalid document per grammar rule, each declaring `<!-- expect: Gnn -->` |
@@ -48,8 +49,8 @@ The cheapest lane that can falsify the claim wins. A spec suite that starts
 spawning is a misdeclaration: the runner refuses to run it — rename the file to
 `*.e2e.mjs`. The suffixes mirror DSH's `.spec` / `.e2e` / `.test` vocabulary and do
 not overlap, so the name alone selects the lane.
-`entry` is empty until the client entry lane lands; the runner prints that state
-and names its owner instead of passing silently.
+`entry` has one tarball install; the client browser entry remains a dispatch-only
+probe (`dom-smoke` / `dsh-page`), so `pnpm test` stays browser-free.
 
 ## Find the suite
 

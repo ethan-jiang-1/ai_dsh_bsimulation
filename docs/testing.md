@@ -36,7 +36,8 @@ replay turn needs a signed-in model and is carried by `recorded-turn-baseline`.
 entry: it discovers the tree, assigns each suite to exactly one lane, and refuses
 an orphan, a lane with no owner, or a spec suite that spawns. Rename the
 file — do not silence the runner. An empty lane is a visible state and must name
-its owner (`entry` → `client-entry-lane`).
+its owner. The entry lane has one tarball install; the client browser entry stays
+in the dispatch-only `dom-smoke`/`dsh-page` probes.
 
 A suite that starts a child process is an `e2e` suite even when it lives under
 `tests/lib/`. The directory names the subject; the suffix names the evidence.

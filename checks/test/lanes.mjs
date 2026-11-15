@@ -36,8 +36,8 @@ export const LANES = [
     suffix: '.entry.mjs',
     describe: 'real browser, host, or tarball',
     required: true,
-    // Empty until the client entry lane lands; the owner is named so an empty
-    // lane is a visible state, never a silent pass.
+    // One real tarball entry is the stable keyless proof; the client browser
+    // entry remains in the dispatch-only dom-smoke/dsh-page probes.
     emptyOk: true,
     emptyOwner: 'client-entry-lane',
   },
