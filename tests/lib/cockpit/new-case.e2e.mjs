@@ -89,6 +89,25 @@ test('createCase refuses a run set passed as the workspace', () => withWorkspace
   assert.ok(workspace, 'the fixture still owns the project directory');
 }));
 
+test('a live claim marker rejects a second creator before init', () => withWorkspace(({ workspace, runs }) => {
+  fs.mkdirSync(runs, { recursive: true });
+  fs.writeFileSync(path.join(runs, '.new-live.claim'), `${process.pid}\n`);
+  assert.throws(
+    () => createCase({ question: 'Q?', slug: 'live', bpText: BP, workspace }),
+    /already exists/,
+  );
+}));
+
+test('a dead claim marker is reclaimed and a malformed marker is harmless', () => withWorkspace(({ workspace, runs }) => {
+  fs.mkdirSync(runs, { recursive: true });
+  fs.writeFileSync(path.join(runs, '.new-dead.claim'), '999999\n');
+  const dead = createCase({ question: 'Q?', slug: 'dead', bpText: BP, workspace });
+  assert.ok(fs.existsSync(path.join(dead.casePath, 'state.json')));
+  fs.writeFileSync(path.join(runs, '.new-malformed.claim'), 'not-a-pid\n');
+  const malformed = createCase({ question: 'Q?', slug: 'malformed', bpText: BP, workspace });
+  assert.ok(fs.existsSync(path.join(malformed.casePath, 'state.json')));
+}));
+
 test('createCase reclaims an empty stale reservation but never a committed case', () => withWorkspace(({ workspace, runs }) => {
   // A dead process leaves an empty reservation: no state.json, no files.
   const stale = path.join(runs, 'case-stale');
