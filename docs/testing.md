@@ -44,6 +44,11 @@ A suite that starts a child process is an `e2e` suite even when it lives under
 `pnpm test` runs every lane; DSH's `pnpm test` runs its unit tier only, so
 `pnpm test:spec` is the closer analogue there.
 
+Measured 2026-11-15 on the handoff tree: `pnpm test` = 168 files (checks 53 /
+spec 66 / e2e 48 / entry 1), every test, 0 skipped, 38.6s; `pnpm test:spec` alone
+is 12.7s and `pnpm test:checks` 9.6s. These are cost figures, not a gate; the
+clean-clone baseline is in [evaluation](evaluation.md#clean-clone-baseline).
+
 ## Which evidence for which change
 
 The left column is what you changed, not which file you edited. One change can

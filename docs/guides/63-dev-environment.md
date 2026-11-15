@@ -203,4 +203,5 @@ The `dev-isolation` gate in `checks/gates/dev-isolation.mjs` checks the forced
 - Dev tree and build: [dev/README](../../dev/README.md)
 - Observation tools: [probes](../../probes/README.md)
 - What stays out of git: [64-repo-hygiene.md](64-repo-hygiene.md)
+- Measured clean-clone baseline: [evaluation](../evaluation.md#clean-clone-baseline)
 - The isolation decision: [decisions](../decisions.md)
