@@ -69,10 +69,44 @@ startup failure is distinct from a kill.
 
 ## 红绿证据
 
-未落地：修复后补先红/后绿/变异。
+- 先红: `tests/checks/mutants.test.mjs` landed before the runner export and failed at import with `does not provide an export named 'suiteConfigErrors'`. With the reverse patch applied (the export stays; the validation body returns `[]`), the named test fails with `0 !== 1`; the pre-fix runner's mapping records any non-zero suite status as `KILLED`, so a missing suite was a false kill.
+- 后绿: `node --test tests/checks/mutants.test.mjs` → 1 pass / 0 fail; `pnpm test:checks` → 54 files pass; `pnpm test:mutants` on the clean tree → `14/14 killed` with the real KILLED rows; `pnpm openspec:check` → PASS.
+- 变异: `pnpm backlog:prove-red BUG-082-mutants-missing-suite-killed` → RED, then GREEN.
+- diff (fixed → disabled preflight; the export stays so the test fails on its assertion):
+
+```diff
+diff --git a/checks/mutants/run.mjs b/checks/mutants/run.mjs
+index 6618749..eaa6067 100644
+--- a/checks/mutants/run.mjs
++++ b/checks/mutants/run.mjs
+@@ -161,21 +161,8 @@ function runSuite(suite) {
+  * injects a defect. A missing path cannot distinguish anything, so it is a
+  * configuration error, not a kill.
+  */
+-export function suiteConfigErrors(mutants, root = ROOT) {
+-  const errors = [];
+-  for (const mutant of mutants) {
+-    const rel = String(mutant.suite ?? '').replaceAll('\\', '/').replace(/^\.\//, '');
+-    let stat = null;
+-    try {
+-      stat = fs.statSync(path.join(root, rel));
+-    } catch {
+-      stat = null;
+-    }
+-    if (!stat?.isFile()) {
+-      errors.push(`${mutant.id} ${mutant.name}: mutant suite is not a regular file: ${rel}`);
+-    }
+-  }
+-  return errors;
++export function suiteConfigErrors() {
++  return [];
+ }
+ 
+ function apply(mutant) {
+```
 
 ## 修复关联
 
-- `checks/mutants/run.mjs` (`runSuite`, result mapping)
-- `tests/checks/` (new runner guard)
-- `docs/testing.md` / `docs/evaluation.md` (mutant baseline meaning)
+- `checks/mutants/run.mjs` (`suiteConfigErrors`, `runSuite`, result mapping)
+- `tests/checks/mutants.test.mjs` (new config guard)
+- `docs/testing.md` (mutant baseline meaning)
