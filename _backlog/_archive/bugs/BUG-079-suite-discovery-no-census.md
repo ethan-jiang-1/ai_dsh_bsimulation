@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-16
 severity: P2
 fix: suite-set-census
+review: agent
+reviewed: 2026-11-16
+reviewer: subagent:d533856e-6cf5-4c9f-8805-5275f31e4424
+review_note: backlog:prove-red BUG-079-suite-discovery-no-census RED then GREEN; independent review PASS
 ---
 
 # BUG-079: A suite can disappear and `suite-discovery` stays green
