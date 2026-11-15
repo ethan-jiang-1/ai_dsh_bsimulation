@@ -68,6 +68,12 @@ test('every preset bundledSkillDir resolves to a real skill root', () => {
     const match = text.match(/bundledSkillDir:\s*!!js\s+"([^"]+)"/);
     assert.ok(match, `${role} has no bundledSkillDir !!js expression`);
 
+    // The expression is anchored at the profile root, not at the patch file:
+    // the bundle layer mounts at <profile>/ and the pack installs under
+    // <profile>/node_modules/. A package rename must update both sides.
+    const packName = JSON.parse(fs.readFileSync(path.join(root, 'packages/bizsim-pack/package.json'), 'utf8')).name;
+    assert.ok(match[1].includes(`node_modules/${packName}/`), `${role} skill root must sit under node_modules/${packName}`);
+
     // Simulate an installed profile: the pack sits at node_modules/dsh-bizsim-pack.
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), `bsim-catalog-${role}-`));
     try {

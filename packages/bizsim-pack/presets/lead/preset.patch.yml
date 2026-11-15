@@ -34,6 +34,11 @@
                 - CLAUDE.md
                 - CURRENT.md
 
+          # The bundle layer mounts at <profile>/, and the loader evaluates this
+          # row's !!js against that root, so the installed pack is
+          # <profile>/node_modules/dsh-bizsim-pack. Keep the expression relative
+          # to it; tests/contracts/presets.spec.mjs resolves the same expression
+          # under a simulated profile layout.
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
             config:

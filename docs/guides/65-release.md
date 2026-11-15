@@ -24,8 +24,12 @@ Current install and lifecycle facts are owned by
 [README#install](../../README.md#install-in-five-minutes) and
 [68-distribution](68-distribution.md).
 
-- The current release is `0.5.5`; its tag points at the release commit and
-  `_dist/` is built from it. `0.5.4` is the previous release: its
+- The last tagged release is `0.5.5`; its tag points at the release commit and
+  that release's artifact record is frozen. The working cut is `0.5.6`
+  (untagged): both package files agree on `0.5.6`, `_dist/` is rebuilt from the
+  handoff commit, and the tag/manifest identity check runs only when a tag names
+  the current version. An untagged cut is not a release; it becomes one only
+  through "Cutting a release". `0.5.4` is the previous release: its
   artifact record is the one recorded at that tag and is never re-cut. `0.5.2`,
   `0.5.1`, and `0.5.0` are historical tags; `0.5.2` predates the v9+ handoff fix,
   `0.5.1` predates the upgrade-smoke fix, and `0.5.0` predates the docs/tag
@@ -40,7 +44,8 @@ Current install and lifecycle facts are owned by
   named `bizsim` profile, and the user's project as the workspace; runs live at
   `<workspace>/runs/case-<slug>/`. A Lead session is created on the project
   workspace (`header.cwd`) and bound to the run as its effective working
-  directory. Both package files agree on `0.5.5`; the tag is the release commit.
+  directory. Both package files agree on `0.5.6`; the last tag is `0.5.5`, and
+  the next release tags `0.5.6` in the same commit as its artifact record.
 - Compatibility: `BSIM_CASES`, the setup/data-root `--data`, and `casesRoot` are
   removed. A legacy setup record fails with a migration message; an old case root
   is not discovered. Rerun `bsim setup --workspace <project>` and copy each old

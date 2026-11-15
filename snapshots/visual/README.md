@@ -2,6 +2,9 @@
 
 Frozen evidence of what the real page rendered, not a regression gate.
 
+Port 3110 is retired; the current dev default is 3132 (`dev/gui.sh`). File names
+below are frozen historical labels, not current launch instructions.
+
 ## dev-gui-3110.png
 
 - date: 2026-10-22 (Asia/Shanghai)

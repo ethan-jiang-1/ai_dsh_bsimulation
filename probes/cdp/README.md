@@ -57,7 +57,7 @@ non-zero when the page is empty or the expected text is missing.
 - that the Web client builds from a fresh clone (see prerequisites);
 - that a human reviewed anything.
 
-Observed 2026-10-22 on the `bizsim` dev profile at port 3110: title
-`DSH Local Build`, workspace `sample-5`, preset `BizSim Lead`, composer
-visible, zero console errors, screenshot
-`snapshots/visual/dev-gui-3110.png`.
+Observed 2026-10-22 on the `bizsim` dev profile at port 3110 (a retired dev
+port; the current default is 3132): title `DSH Local Build`, workspace
+`sample-5`, preset `BizSim Lead`, composer visible, zero console errors,
+screenshot `snapshots/visual/dev-gui-3110.png`.

@@ -107,7 +107,11 @@ implementation-level ones are:
 
 5. **User and project skill roots stay closed.** Every preset sets
    `includeDefaultRoots: false` and points `bundledSkillDir` at the pack, so a
-   run's procedure is version-bound (D77). A user's own method has exactly two
+   run's procedure is version-bound (D77). The expression is anchored at the
+   profile root: the bundle layer mounts at `<profile>/`, so the installed pack
+   is `<profile>/node_modules/<pack>` and the path is deliberately relative to
+   it, not to the patch file. `tests/contracts/presets.spec.mjs` resolves the
+   same expression under that layout. A user's own method has exactly two
    extension points: the run's `AGENTS.md` / method snapshot, or a profile-level
    `@deepseek-ai/dsh-skill-filesystem` row with `includeDefaultRoots: true` or
    `customSkillDirs`, added by the deployer. Revisit when T-021 fires.

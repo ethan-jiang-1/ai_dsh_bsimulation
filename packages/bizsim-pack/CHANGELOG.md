@@ -4,6 +4,20 @@ All notable changes to `dsh-bizsim-pack`. The version here is the pack version,
 the same string as the root mirror, the git tag once the release step cuts it,
 and the tarball name.
 
+## 0.5.6 — 2026-11-15
+
+- **The working cut is installable from a clean clone.** `0.5.6` is an untagged
+  working cut: both package files agree, `_dist/` is rebuilt from this commit,
+  and a post-tag re-cut of `0.5.5` stays refused by design. The bump is the
+  documented remedy, not a second artifact for one version.
+- **The `bundledSkillDir` anchor is stated.** The Lead preset now names the
+  profile root the loader resolves the expression against, and
+  `tests/contracts/presets.spec.mjs` resolves it under a simulated
+  `<profile>/node_modules` layout, so a package rename fails the spec.
+- **Evidence.** `pnpm verify` passes all 19 gates and `pnpm test` passes 1286
+  tests with none skipped; the handoff run is recorded in
+  `docs/evaluation.md#clean-clone-check`.
+
 ## 0.5.5 — 2026-11-15
 
 - **Lock ownership is fail-closed.** Stale-lock reclamation now uses a unique
