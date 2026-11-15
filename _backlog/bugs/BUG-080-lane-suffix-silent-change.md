@@ -81,13 +81,10 @@ diff --git a/checks/test/lanes.mjs b/checks/test/lanes.mjs
 index 554f7f7..b9715f1 100644
 --- a/checks/test/lanes.mjs
 +++ b/checks/test/lanes.mjs
-@@ -155,7 +155,6 @@ export function misdeclaration(rel, text) {
-     if (door) return `calls ${door[1]}()`;
-     return null;
+@@ -157,3 +157,2 @@ export function misdeclaration(rel, text) {
    }
 -  if (lane.id === 'e2e' && !spawnsProcess(body)) return 'does not spawn the product';
    return null;
- }
 ```
 
 ## 修复关联
