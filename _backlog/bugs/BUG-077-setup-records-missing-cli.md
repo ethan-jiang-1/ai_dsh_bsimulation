@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-16
 severity: P2
-fix: none
+fix: setup-cli-preflight
 ---
 
 # BUG-077: `bsim setup` records a CLI path that does not exist
