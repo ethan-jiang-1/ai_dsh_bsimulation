@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-16
 severity: P2
 fix: lane-suffix-misdeclaration
@@ -71,10 +71,28 @@ would also catch the lane delta, but the grammar should reject the misdeclaratio
 
 ## 红绿证据
 
-未落地：修复后补先红/后绿/变异。
+- 先红: `node --test --test-name-pattern "an e2e suite that never spawns is a misdeclaration" tests/checks/suite-discovery.test.mjs` → `not ok 1`; `misdeclaration('tests/lib/method/md.e2e.mjs', 'export const value = 1;')` returned `null` instead of `does not spawn the product`. With the reverse patch (e2e branch removed) the same test fails at the same assertion.
+- 后绿: the same test → `ok 1`. A temp-copy probe renamed non-spawning `tests/lib/method/md.spec.mjs` to `md.e2e.mjs`; `node checks/test/run.mjs --list` exited 2 with `tests/lib/method/md.e2e.mjs (does not spawn the product)`; after restoring the rename, `--list` exited 0. `pnpm test:spec` (66 files), `pnpm test:checks` (54 files), and `pnpm openspec:check` pass.
+- 变异: `pnpm backlog:prove-red BUG-080-lane-suffix-silent-change` → RED, then GREEN.
+- diff (the e2e branch is the reverse mutation; the test fails on its `null` assertion):
+
+```diff
+diff --git a/checks/test/lanes.mjs b/checks/test/lanes.mjs
+index 554f7f7..b9715f1 100644
+--- a/checks/test/lanes.mjs
++++ b/checks/test/lanes.mjs
+@@ -155,7 +155,6 @@ export function misdeclaration(rel, text) {
+     if (door) return `calls ${door[1]}()`;
+     return null;
+   }
+-  if (lane.id === 'e2e' && !spawnsProcess(body)) return 'does not spawn the product';
+   return null;
+ }
+```
 
 ## 修复关联
 
 - `checks/test/lanes.mjs` (`misdeclaration`, `spawnsProcess`)
+- `checks/test/run.mjs` (grammar-broken message)
 - `tests/checks/suite-discovery.test.mjs`
 - `docs/testing.md` lane definitions
