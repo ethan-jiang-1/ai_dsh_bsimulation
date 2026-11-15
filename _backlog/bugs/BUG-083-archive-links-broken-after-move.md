@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-16
 severity: P2
 fix: archive-pointer-integrity
@@ -96,7 +96,24 @@ pointers need a one-time fix with a documented exemption.
 
 ## 红绿证据
 
-未落地：修复后补先红/后绿/变异。
+- 先红: the BUG-083 reproduction script printed `stale=8`; `node --test --test-name-pattern "archive card pointers resolve without re-checking historical test paths" tests/checks/repo-gates.test.mjs` → `not ok 1` with `expected: false, actual: true` because `checkDocsLinks` returned no error for the stale `../issues` pointer. With the reverse patch (the archive pass call removed) the same test fails at the same assertion.
+- 后绿: the same test → `ok 1`; the reproduction script prints `stale=0`; `checkDocsLinks(process.cwd())` returns `{ ok: true, errors: [] }`; `pnpm test:checks` → 54 files pass; `pnpm openspec:check` → PASS.
+- 变异: `pnpm backlog:prove-red BUG-083-archive-links-broken-after-move` → RED, then GREEN.
+- diff (the archive pass call is the reverse mutation; the helper stays so the test loads and fails on its assertion):
+
+```diff
+diff --git a/checks/gates/docs-links.mjs b/checks/gates/docs-links.mjs
+index d52bb83..3387177 100644
+--- a/checks/gates/docs-links.mjs
++++ b/checks/gates/docs-links.mjs
+@@ -126,6 +126,5 @@ export function checkDocsLinks(root) {
+       }
+     }
+   }
+-  archivePointerErrors(root, errors);
+   return { ok: errors.length === 0, errors };
+ }
+```
 
 ## 修复关联
 
