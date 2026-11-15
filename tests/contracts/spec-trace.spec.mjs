@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GATE_LIST } from '../../checks/gates/index.mjs';
 import { MUTANTS } from '../../checks/mutants/run.mjs';
+import { internalHelperSuites, seamProofErrors } from '../../checks/gates/openspec.mjs';
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const GATE_NAMES = new Set(GATE_LIST.map(([name]) => name));
@@ -89,18 +91,30 @@ test('gate proofs use a registered gate name', () => {
   assert.equal(GATE_NAMES.has(gateName('gate: not-a-gate')), false);
 });
 
-/**
- * The helper suites by name, not by directory: the test tree regrouped once
- * already, and a path prefix silently stops matching when the tree moves.
- */
-const INTERNAL_HELPER_SUITES = new Set([
-  'bp-source', 'calc', 'document', 'env', 'isolation', 'md', 'pack', 'paths', 'permissions', 'run-record',
-]);
+test('the helper fence follows an internal suite moved outside tests/lib', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-trace-fence-'));
+  const trace = path.join(tmp, 'docs/spec-trace.md');
+  fs.mkdirSync(path.dirname(trace), { recursive: true });
+  const row = (proof) => `| run-gates | PEV gate requires a passing verdict | ${proof} |\n`;
+  try {
+    fs.writeFileSync(trace, row('`tests/cli/env.spec.mjs` :: resolveHome follows flags, env, and the default'));
+    const moved = seamProofErrors(tmp);
+    assert.equal(moved.length, 1, moved.join('; '));
+    assert.match(moved[0], /tests\/cli\/env\.spec\.mjs/);
 
-function internalHelperSuites(text) {
-  const paths = [...String(text).matchAll(/[\w./-]*tests\/lib\/[\w./-]+\.(?:spec|e2e)\.mjs/g)].map((match) => match[0]);
-  return paths.filter((suite) => INTERNAL_HELPER_SUITES.has(suite.split('/').pop().replace(/\.(?:spec|e2e)\.mjs$/, '')));
-}
+    fs.writeFileSync(trace, row('`tests/cli/calc.e2e.mjs` :: a public CLI proof'));
+    assert.deepEqual(seamProofErrors(tmp), []);
+
+    fs.writeFileSync(trace, row('`tests/lib/method/calc.spec.mjs` :: an internal helper'));
+    assert.equal(seamProofErrors(tmp).length, 1);
+
+    assert.deepEqual(internalHelperSuites('tests/cli/env.spec.mjs'), ['tests/cli/env.spec.mjs']);
+    assert.deepEqual(internalHelperSuites('tests/lib/method/calc.spec.mjs'), ['tests/lib/method/calc.spec.mjs']);
+    assert.deepEqual(internalHelperSuites('tests/cli/calc.e2e.mjs'), []);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
 
 test('run-gates proofs and canonical mutants exercise public gate/CLI seams, never an internal helper suite', () => {
   for (const [capability, requirement, proof] of traceRows()) {

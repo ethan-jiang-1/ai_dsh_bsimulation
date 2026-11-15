@@ -34,7 +34,7 @@ prompt cache, not the manual.
   and reconciles `影响面` with actual changed files (no phantom untouched files, no omitted core files);
   issue `--close` itemizes every `ACk: <coordinate>`; skipped checks are named, never hidden.
 - **证明层级:** `run-gates` rows in `docs/spec-trace.md` and `checks/mutants/run.mjs` suites must target
-  public gate/CLI suites, never an internal helper suite (matched by name under `tests/lib/`: the former `tests/lib/core/` set).
+  public gate/CLI suites, never an internal helper suite (matched by basename anywhere under `tests/`; `tests/cli/*.e2e.mjs` is the public CLI exception).
 - **卡关闭 ≠ 批准:** `待落地` is not authorization; `protected` needs human `Approval` before apply.
 - **review level:** `protected → user`, `contract with a delta → agent|user`,
   `skip_specs/0-change → skipped` with a note. Guarded seams (`gate|protocol|state` or `CHARTER.md` / `checks/gates/`) require `review: user` or `reviewer: subagent:<id>`.

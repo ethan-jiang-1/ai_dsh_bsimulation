@@ -370,13 +370,18 @@ const INTERNAL_HELPER_SUITES = new Set([
 ]);
 
 /**
- * The internal-helper suites a text points at. Only `tests/lib/**` counts: the
- * same basename under `tests/cli/` is a public CLI suite (`calc`, `env`) and is
- * exactly the seam these proofs are supposed to use.
+ * The internal-helper suites a text points at. The set is by basename, so the
+ * extractor must see any `tests/**` path, not only the old `tests/lib/` home.
+ * `tests/cli/*.e2e.mjs` is the public CLI seam; the same basename as an
+ * in-process `.spec.mjs` is still an internal helper.
  */
-function internalHelperSuites(text) {
-  const paths = [...String(text).matchAll(/[\w./-]*tests\/lib\/[\w./-]+\.(?:spec|e2e)\.mjs/g)].map((match) => match[0]);
-  return paths.filter((suite) => INTERNAL_HELPER_SUITES.has(suite.split('/').pop().replace(/\.(?:spec|e2e)\.mjs$/, '')));
+export function internalHelperSuites(text) {
+  const paths = [...String(text).matchAll(/[\w./-]*tests\/[\w./-]+\.(?:spec|e2e)\.mjs/g)].map((match) => match[0]);
+  return paths.filter((suite) => {
+    const name = suite.split('/').pop().replace(/\.(?:spec|e2e)\.mjs$/, '');
+    if (!INTERNAL_HELPER_SUITES.has(name)) return false;
+    return !(suite.startsWith('tests/cli/') && suite.endsWith('.e2e.mjs'));
+  });
 }
 
 /** Reject `run-gates` trace rows or mutant suites that point at an internal helper suite. */
