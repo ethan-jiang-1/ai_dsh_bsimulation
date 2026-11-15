@@ -82,7 +82,7 @@ console.log({
 | 非法文档语料规模 | ≥3 个 artifact × 每个 ≥6 份（≥18 份） | **6 份**（`assessment` 1、`basis` 3、`frame` 2） | `find tests/fixtures/grammar -path "*/invalid/*.md" \| wc -l` |
 | 语料调用的入口层级 | 验收真实 gate 拒绝并报规则 ID | **0 次调用 `runGate`**（只调 `sectionTable` / `parseDocument`） | `tests/lib/core/grammar-corpus.spec.mjs:53-61` |
 | 被语料吸收后删除的旧判例测试 | 删除并列出清单 | **0 个测试被删** | `git diff 1b15f47..c003ac6 -- tests/` |
-| 变异基线（10 个 mutant）的目标套件 | 测真实测试资产能否分辨同族缺陷 | **7/10 指向 `tests/lib/core/document.spec.mjs` 内部单测** | `checks/mutants/run.mjs:23-85` |
+| 变异基线（10 个 mutant）的目标套件 | 测真实测试资产能否分辨同族缺陷 | **7/10 指向 `tests/lib/method/document.spec.mjs` 内部单测** | `checks/mutants/run.mjs:23-85` |
 | `spec-trace.md` 指向 `tests/lib/core/*` 单测的契约数 | `CHARTER §4`：证明应命中所主张的行为入口 | **10 条**（含 `run-gates :: The artifact grammar is one contract`） | `grep "tests/lib/core/" docs/spec-trace.md` |
 | 归档 change 中 `skip_specs: true` 却声明拥有 `packages/bizsim-pack/src/` | `openspec/AGENTS.md`：`skip_specs` 仅限 docs/tooling，绝不用于产品行为 | **3 / 189**（含 `2026-11-14-document-ast`） | 扫描 `openspec/changes/archive/*/{.openspec.yaml,proposal.md}` |
 | `2026-11-14-document-ast` 声明修改但实际未碰的文件 | `Owner files` 与 `[x] 2.2` 均点名 `gates/panel.mjs` | `git show --stat 2a0ac00` 中 **`gates/panel.mjs` 缺席** | `git show --stat 2a0ac00 \| grep panel`（空输出） |

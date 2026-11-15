@@ -1140,21 +1140,21 @@ test('applied Delivery Record.影响面 must reconcile bidirectionally with chan
   assert.match(skipSpecsRuntimeErrors(multilineSkip, TASKS, []).join('; '), /skip_specs/);
 });
 
-test('seamProofErrors rejects run-gates trace rows and mutant suites pointing to tests/lib/core/*', () => {
+test('seamProofErrors rejects run-gates trace rows and mutant suites pointing at internal helper suites', () => {
   const root = tempRoot();
   write(root, 'docs/spec-trace.md', [
     '| Capability | Requirement | Proof |',
     '|---|---|---|',
-    '| run-gates | The artifact grammar is one contract | `./tests/lib/core/document.spec.mjs` :: grammar rules |',
+    '| run-gates | The artifact grammar is one contract | `./tests/lib/method/document.spec.mjs` :: grammar rules |',
   ].join('\n'));
   write(
     root,
     'checks/mutants/run.mjs',
-    `export const MUTANTS = [\n  { suite: "./tests/lib/core/document.spec.mjs", id: "M1" },\n  { id: 'M2', suite: 'tests/lib/gates/artifact-gates.spec.mjs' },\n];\n`,
+    `export const MUTANTS = [\n  { suite: "./tests/lib/method/document.spec.mjs", id: "M1" },\n  { id: 'M2', suite: 'tests/lib/gates/artifact-gates.spec.mjs' },\n];\n`,
   );
   const errors = seamProofErrors(root);
-  assert.match(errors.join('; '), /spec-trace.*run-gates.*tests\/lib\/core\/document\.spec\.mjs/);
-  assert.match(errors.join('; '), /mutant.*tests\/lib\/core\/document\.spec\.mjs/);
+  assert.match(errors.join('; '), /spec-trace.*run-gates.*internal helper suite.*document\.spec\.mjs/);
+  assert.match(errors.join('; '), /mutant.*internal helper suite.*document\.spec\.mjs/);
 
   write(root, 'docs/spec-trace.md', [
     '| Capability | Requirement | Proof |',

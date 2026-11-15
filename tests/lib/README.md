@@ -1,20 +1,30 @@
-# tests/lib — keyless logic, grouped by concern
+# tests/lib — keyless logic, grouped by the source map
 
-Seven concern groups, one file per seam. A flat `tests/lib/*.spec.mjs` is
-rejected by the layout guard; add a new suite to the group that owns the
-behavior, then register it here and in `docs/spec-trace.md`.
+Six groups, one file per seam. The group names are the six rows of
+[`src/README`](../../packages/bizsim-pack/src/README.md)'s lib table: the test
+tree borrows the source's vocabulary instead of inventing a fourth one. A flat
+`tests/lib/*.spec.mjs` is rejected by the layout guard; so is a directory that is
+neither a lib group nor a declared carrier (`host/` `cockpit/` own `src/host` and
+`src/cockpit` until the carrier stage lifts them to `tests/`). Add a new suite to
+the group that owns the behavior, then register it here and in
+[docs/spec-trace.md](../../docs/spec-trace.md).
 
 | Dir | Suites | Owns |
 |---|---|---|
-| `state/` | `state`, `lock-internals`, `run`, `phase-graph`, `human-control`, `on-demand`, `navigation`, `hitl`, `comparison-set`, `adoption-guard`, `failure-rerun`, `h2-no-candidate`, `review-route` | phases, state writer, route, HITL, rerun |
-| `gates/` | `gates`, `artifact-gates`, `grammar-corpus`, `brief`, `candidate-plan`, `did-settlement`, `frame-binding`, `iteration-binding`, `comparison-round`, `pev-contract`, `agent-pack`, `publish`, `present-receipt`, `scenario`, `sources`, `posture` | run gates and artifact contracts |
-| `evidence/` | `trace`, `trace-run`, `session-log`, `session-adapter`, `replay`, `research`, `egress` | trace, log adapter, replay, research |
+| `run/` | `state`, `lock-internals`, `phase-graph`, `run`, `run-record`, `run-settings`, `posture`, `paths`, `permissions`, `isolation`, `bp-source`, `navigation`, `human-control`, `on-demand`, `comparison-set`, `adoption-guard`, `failure-rerun`, `h2-no-candidate`, `review-route` | phases, state writer, route, run settings, containment, HITL routing, rerun |
+| `gates/` | `gates`, `artifact-gates`, `grammar-corpus`, `brief`, `candidate-plan`, `did-settlement`, `frame-binding`, `iteration-binding`, `comparison-round`, `pev-contract`, `agent-pack`, `scenario`, `sources` | run gates and artifact contracts |
 | `case/` | `pack-id`, `compat`, `portability`, `case-tar`, `case-archive`, `case-export`, `adopt` | identity, portability, archive/export, staged adopt |
+| `delivery/` | `pack`, `publish` | one-page pack and FINAL/publish readiness |
+| `evidence/` | `trace`, `trace-run`, `session-log`, `session-adapter`, `replay`, `present-receipt` | trace, log adapter, replay, portable receipt |
+| `method/` | `document`, `md`, `calc`, `research` | the artifact grammar, the formula registry, approved research |
 | `host/` | `host-apply`, `host-directory`, `host-publish`, `host-receipt`, `host-session-link`, `host-workspace` | host-half wiring |
-| `cockpit/` | `cockpit`, `cockpit-cases`, `cockpit-process`, `new-case`, `run-settings` | projection, documents, new-case entry, settings mapping |
-| `core/` | `document`, `paths`, `md`, `permissions`, `isolation`, `calc`, `run-record`, `env`, `bp-source`, `pack` | the artifact grammar, containment, shared helpers, safety, one-page pack |
+| `cockpit/` | `cockpit`, `cockpit-cases`, `cockpit-process`, `new-case` | projection, documents, new-case entry |
 
-All files carry a lane suffix (`.spec.mjs` in-process, `.e2e.mjs` when they spawn `bsim`) and run from the repository root:
+`tests/hitl/` holds the two HITL suites (`hitl`, `egress`): they prove
+`src/hitl`, so neither `run/` nor `evidence/` owns them.
+
+All files carry a lane suffix (`.spec.mjs` in-process, `.e2e.mjs` when they spawn
+`bsim`) and run from the repository root:
 
 ```sh
 pnpm test
@@ -38,13 +48,13 @@ slower and they can fail for environment reasons. The list is checked against th
 source by `tests/contracts/doc-structure.spec.mjs`; a suite that starts spawning
 the CLI without appearing here fails the suite.
 
-- `state/human-control`, `state/comparison-set`, `state/failure-rerun`,
-  `state/h2-no-candidate`, `state/adoption-guard`, `state/navigation`,
-  `state/on-demand`
+- `run/adoption-guard`, `run/comparison-set`, `run/failure-rerun`,
+  `run/h2-no-candidate`, `run/human-control`, `run/isolation`, `run/navigation`,
+  `run/on-demand`
 - `gates/did-settlement`, `gates/iteration-binding`, `gates/agent-pack`,
   `gates/candidate-plan`, `gates/brief`, `gates/comparison-round`,
   `gates/pev-contract`
-- `evidence/research`, `evidence/session-adapter`
+- `method/research`, `evidence/session-adapter`
 - `case/compat`, `case/portability`
 - `cockpit/cockpit-cases`
-- `core/isolation`, `core/pack`
+- `delivery/pack`

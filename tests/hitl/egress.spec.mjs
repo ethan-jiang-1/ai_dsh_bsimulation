@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { shellEgressDecision, webEgressDecision } from '../../../packages/bizsim-pack/src/hitl/egress.mjs';
-import { freshRun, writeBasis } from '../../helpers/run.mjs';
+import { shellEgressDecision, webEgressDecision } from '../../packages/bizsim-pack/src/hitl/egress.mjs';
+import { freshRun, writeBasis } from '../helpers/run.mjs';
 
 const URL_A = 'https://example.test/a';
 const URL_B = 'https://example.test/b';

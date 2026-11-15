@@ -55,7 +55,7 @@ intent: 解剖 2026-11-14-artifact-grammar 为何在 16 个仓库门禁全绿下
 审视 [`CHARTER.md`](../../../CHARTER.md)：
 
 - **`§2` 只保护了 `state.json`，没保护产物族**：产品真正的业务载体是 `GOAL`、`BASIS`、`DECISIONS`、`ASSESSMENT`、`PLAN`、`PANEL`、`FINAL`、`present.jsonl`。目前 `src/lib/` 里仍有 **12 个文件**直接 `writeFileSync`、**3 个文件**直接 `appendFileSync`、**4 个文件**手写 `.split('|')`、**6 个文件**裸调不抛错的 `parseDocument`。因为宪章没有确立“**产物单一读写与语法通道（One Artifact Channel）**”，各自为政在制度上是合法的。
-- **`§4` 的证明层级（Seam Level）没有硬约束**：`CHARTER §4` 写明反对“多子句契约挂在一个窄测试后”，但守卫只检查“测试标题字符串存在”。于是 `openspec/specs/run-gates/spec.md` 的网关级总契约（`The artifact grammar is one contract`），在 `docs/spec-trace.md` 里竟然挂在 `tests/lib/core/document.spec.mjs` 这个**内部 parser 单测**上！同理，`mutants/run.mjs` 允许把变异杀伤套件指给 `document.spec.mjs`。**当零件测试可以冒充整机网关证明时，管道没接通就成了必然。**
+- **`§4` 的证明层级（Seam Level）没有硬约束**：`CHARTER §4` 写明反对“多子句契约挂在一个窄测试后”，但守卫只检查“测试标题字符串存在”。于是 `openspec/specs/run-gates/spec.md` 的网关级总契约（`The artifact grammar is one contract`），在 `docs/spec-trace.md` 里竟然挂在 `tests/lib/method/document.spec.mjs` 这个**内部 parser 单测**上！同理，`mutants/run.mjs` 允许把变异杀伤套件指给 `document.spec.mjs`。**当零件测试可以冒充整机网关证明时，管道没接通就成了必然。**
 
 ### 2.3 流程层病灶：严松倒挂 + 漏斗失真 + 自审闭环
 
@@ -101,7 +101,7 @@ intent: 解剖 2026-11-14-artifact-grammar 为何在 16 个仓库门禁全绿下
 2. **清理重复判例测试**：删除已被真入口语料完全吸收的逐点结构判例测试，在 Delivery Record 中列出删除清单。
 3. **变异基线升格为整机资产标尺**：
    - `checks/mutants/run.mjs` 扩充至覆盖围栏标题、围栏表格、重复标题、表宽、双表、大小写/重复键、`panel` 围栏穿透、兄弟前缀、symlink 逃逸、跨 workspace receipt、非原子半写回滚（≥12 个规范变异）；
-   - **严禁指向 `tests/lib/core/document.spec.mjs`**，全部指向 `tests/lib/gates/*` 或 `tests/cli/*` 套件，达成全杀，并挂入 `pre-push` / `release` 检查链。
+   - **严禁指向 `tests/lib/method/document.spec.mjs`**，全部指向 `tests/lib/gates/*` 或 `tests/cli/*` 套件，达成全杀，并挂入 `pre-push` / `release` 检查链。
 
 ---
 
@@ -111,7 +111,7 @@ intent: 解剖 2026-11-14-artifact-grammar 为何在 16 个仓库门禁全绿下
   - 只扫 `gates/` 且正则损坏的旧版 `document-only` 规则；
   - 向业务/gate 暴露永不抛错 `parseDocument()` 的半裸调用方式；
   - 0 引用的 `md.has()` 导出；
-  - 用 `tests/lib/core/document.spec.mjs` 冒充 `run-gates` 契约证明与变异杀伤套件的做法；
+  - 用 `tests/lib/method/document.spec.mjs` 冒充 `run-gates` 契约证明与变异杀伤套件的做法；
   - 触碰 `packages/bizsim-pack/src/` 产品行为却标记 `skip_specs: true` 的捷径。
 - **保留**：
   - `docs/design/85-artifact-grammar.md` 的 `G1`–`G20` 规则编号体系（在此基础上补齐实现，不推翻重编）；

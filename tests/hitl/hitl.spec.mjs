@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { readHeadlessAnswerBatch, readOperatorAnswerBatch } from '../../../packages/bizsim-pack/src/hitl/answers.mjs';
+import { readHeadlessAnswerBatch, readOperatorAnswerBatch } from '../../packages/bizsim-pack/src/hitl/answers.mjs';
 
 function runDir() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-hitl-'));

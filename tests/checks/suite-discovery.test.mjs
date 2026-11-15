@@ -15,8 +15,8 @@ import {
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
 test('the suffix grammar assigns each file to exactly one lane', () => {
-  assert.equal(assignLane('tests/lib/state/run.spec.mjs').lane?.id, 'spec');
-  assert.equal(assignLane('tests/lib/state/run.e2e.mjs').lane?.id, 'e2e');
+  assert.equal(assignLane('tests/lib/run/run.spec.mjs').lane?.id, 'spec');
+  assert.equal(assignLane('tests/lib/run/run.e2e.mjs').lane?.id, 'e2e');
   assert.equal(assignLane('tests/entry/client.entry.mjs').lane?.id, 'entry');
   assert.equal(assignLane('tests/checks/gates.spec.mjs').lane?.id, 'checks');
   // The checks lane is path-owned, but its suffix is fixed: a .spec.mjs in that

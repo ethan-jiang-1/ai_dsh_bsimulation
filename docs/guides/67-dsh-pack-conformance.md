@@ -136,12 +136,12 @@ implementation-level ones are:
 | Real activation (boot, port accepts, no activation error) | `checks/release/profile-smoke.mjs` (boot) + `pack-install` |
 | Preset layout / bundled skill root resolves (keyless) | `tests/contracts/presets.spec.mjs` :: every preset bundledSkillDir resolves to a real skill root |
 | Pack identity / mismatch / moved run | `tests/lib/gates/agent-pack.e2e.mjs`, `tests/lib/case/portability.e2e.mjs` |
-| closed vs published | `tests/lib/gates/publish.spec.mjs` |
-| run isolation | `tests/lib/core/isolation.e2e.mjs` |
+| closed vs published | `tests/lib/delivery/publish.spec.mjs` |
+| run isolation | `tests/lib/run/isolation.e2e.mjs` |
 | Concurrent single writer (fail closed, exactly once) | `tests/cli/concurrency.e2e.mjs`; installed artifact: `checks/release/profile-smoke.mjs` + `tag-smoke.mjs` |
 | Model-visible request rebuilds from a fixture log | `tests/lib/evidence/replay.spec.mjs` |
 | Effective preset = last seat selection | `tests/lib/evidence/replay.spec.mjs`, `tests/lib/evidence/trace.spec.mjs` |
-| Restricted run fences the shell to the run CLI | `tests/lib/evidence/egress.spec.mjs` |
+| Restricted run fences the shell to the run CLI | `tests/hitl/egress.spec.mjs` |
 | Setup home roots (whitelist diff) | `tests/cli/setup-data.e2e.mjs` |
 | host effective directory | `tests/lib/host/host-directory.spec.mjs` |
 | Home/data/doctor boundaries | `tests/installation/home-resolution.spec.mjs`, `setup-doctor-boundaries.e2e.mjs` |
@@ -149,8 +149,8 @@ implementation-level ones are:
 | Workspace/run resolver/session containment | `tests/installation/case-boundaries.e2e.mjs` |
 | Run/deployment data card / doctor inventory / clean | `tests/cli/setup-data.e2e.mjs` + `tests/contracts/doc-contract.spec.mjs` |
 | Setup record per profile | `tests/cli/setup-data.e2e.mjs` + `tests/installation/setup-doctor-boundaries.e2e.mjs` |
-| Portable present receipt (log-first, `receipt-only` fallback) | `tests/lib/gates/present-receipt.spec.mjs`, `tests/lib/host/host-receipt.spec.mjs`, `tests/lib/gates/publish.spec.mjs` |
-| BP provenance note (basename, digest, no machine path) | `tests/lib/core/bp-source.spec.mjs` |
+| Portable present receipt (log-first, `receipt-only` fallback) | `tests/lib/evidence/present-receipt.spec.mjs`, `tests/lib/host/host-receipt.spec.mjs`, `tests/lib/delivery/publish.spec.mjs` |
+| BP provenance note (basename, digest, no machine path) | `tests/lib/run/bp-source.spec.mjs` |
 | Schema compatibility / accept / migrate | `tests/lib/case/compat.e2e.mjs`, `tests/lib/case/pack-id.spec.mjs`, `tests/lib/gates/agent-pack.e2e.mjs` |
 | Session-log adapter / canonical path | `tests/lib/evidence/session-adapter.e2e.mjs`, `tests/lib/evidence/session-log.spec.mjs` |
 | Workspace resolution / DSH-owned guards | `tests/cli/setup-data.e2e.mjs`, `tests/lib/case/portability.e2e.mjs` |

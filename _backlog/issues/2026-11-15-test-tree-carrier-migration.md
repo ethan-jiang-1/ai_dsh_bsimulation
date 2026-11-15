@@ -13,7 +13,7 @@ type: Task
 - `tests/lib` 的 7 个组里只有 `gates/` `host/` `cockpit/` 是源码目录；`state` `case` `evidence` `core` 在源码里没有同名目录，36 个平铺模块落进 6 组，没有规则。
 - `tests/checks` 52 个文件平铺，它证明的 `checks/` 有 13 个目录；`verify` 红灯只打印 gate 名，不打印套件名。
 - `tests/contracts` 21 个文件没有 carrier：4 个读 `src/client`、1 个读 `presets/`、其余读 README / `docs/` / `openspec/`。
-- 源码里有 12 个重复 basename（`brief` `calc` `cases` `check` `compat` `ledger` `pack` `process` `research` `settings` `trace` `workspace`），`tests/lib/core/calc.spec.mjs` 与 `tests/cli/calc.e2e.mjs` 同名不同物。
+- 源码里有 12 个重复 basename（`brief` `calc` `cases` `check` `compat` `ledger` `pack` `process` `research` `settings` `trace` `workspace`），`tests/lib/method/calc.spec.mjs` 与 `tests/cli/calc.e2e.mjs` 同名不同物。
 - `tests/evidence/` 是孤儿：1 个套件，`tests/README.md` 没有它的行，靠 `tests/lib/README.md` 里一个子串混过守卫。
 
 期望：给定 gate 名、模块名、动词名或 skill 目录，维护者/agent 能在一次目录跳转内找到证明它的套件；新增套件必须选一个 carrier；没有 carrier 的目录显式声明例外，并被守卫看见。

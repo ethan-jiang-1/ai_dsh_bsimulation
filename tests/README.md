@@ -5,7 +5,8 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 
 | Dir | Role |
 |---|---|
-| `lib/` | grouped state/run/check logic (`state/`, `gates/`, `evidence/`, `case/`, `host/`, `cockpit/`, `core/`) |
+| `lib/` | the source map's six lib groups (`run/`, `gates/`, `case/`, `delivery/`, `evidence/`, `method/`) plus the two carriers still under lib (`host/`, `cockpit/`) |
+| `hitl/` | the two HITL suites (`hitl`, `egress`): they prove `src/hitl` |
 | `contracts/` | product contracts: specs, docs↔code tables, module surfaces, authority text |
 | `checks/` | the dev gates and audits themselves (`checks/` infra) |
 | `cli/` | end-to-end `bsim` sequences (including init → closed); `surface.e2e.mjs` holds the command/flag surface |
@@ -59,11 +60,12 @@ set of files, not a mandate to read every test.
 
 | Concern | Start here |
 |---|---|
-| run state, phases, decisions | `lib/state/` |
+| run state, phases, decisions, settings | `lib/run/` |
 | gates and artifact shape | `lib/gates/` |
-| Basis, sources, scenarios, research | `lib/gates/sources.spec.mjs`, `lib/gates/scenario.spec.mjs`, `lib/core/calc.spec.mjs`, `lib/evidence/research.e2e.mjs`, `lib/evidence/egress.spec.mjs` |
+| Basis, sources, scenarios, research | `lib/gates/sources.spec.mjs`, `lib/gates/scenario.spec.mjs`, `lib/method/calc.spec.mjs`, `lib/method/research.e2e.mjs`, `tests/hitl/egress.spec.mjs` |
 | case identity, portability, export | `lib/case/`, `cli/export.e2e.mjs` |
 | trace and session log | `lib/evidence/` |
+| pack, publish, FINAL readiness | `lib/delivery/` |
 | cockpit | `lib/cockpit/`, `contracts/cockpit-*.test.mjs` |
 | bilingual UI / locale regression | `pnpm test:bilingual` (locale metadata vs dictionaries, tab/form copy, presets/reference, pack, init language) |
 | CLI surface and lifecycle | `cli/surface.e2e.mjs`, `cli/lifecycle.e2e.mjs`, `cli/runs.e2e.mjs` |

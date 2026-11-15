@@ -89,21 +89,35 @@ test('gate proofs use a registered gate name', () => {
   assert.equal(GATE_NAMES.has(gateName('gate: not-a-gate')), false);
 });
 
-test('run-gates proofs and canonical mutants exercise public gate/CLI seams, never tests/lib/core/*', () => {
+/**
+ * The helper suites by name, not by directory: the test tree regrouped once
+ * already, and a path prefix silently stops matching when the tree moves.
+ */
+const INTERNAL_HELPER_SUITES = new Set([
+  'bp-source', 'calc', 'document', 'env', 'isolation', 'md', 'pack', 'paths', 'permissions', 'run-record',
+]);
+
+function isInternalHelperSuite(suite) {
+  const base = String(suite).replaceAll('\\', '/').split('/').pop() ?? '';
+  return INTERNAL_HELPER_SUITES.has(base.replace(/\.(?:spec|e2e)\.mjs$/, ''));
+}
+
+test('run-gates proofs and canonical mutants exercise public gate/CLI seams, never an internal helper suite', () => {
   for (const [capability, requirement, proof] of traceRows()) {
     if (capability !== 'run-gates') continue;
-    assert.doesNotMatch(
-      proof,
-      /(?:^|[\s`'"./])tests\/lib\/core\//,
-      `run-gates :: ${requirement} points at an internal core unit test (${proof}); prove through runGate or CLI`,
+    const suite = proof.match(/`?([^`\s]*tests\/[^`\s]+\.mjs)/)?.[1] ?? '';
+    assert.equal(
+      isInternalHelperSuite(suite),
+      false,
+      `run-gates :: ${requirement} points at an internal helper suite (${proof}); prove through runGate or CLI`,
     );
   }
   for (const mutant of MUTANTS) {
     const normalizedSuite = String(mutant.suite ?? '').replaceAll('\\', '/').replace(/^\.\//, '');
-    assert.doesNotMatch(
-      normalizedSuite,
-      /^tests\/lib\/core\//,
-      `mutant ${mutant.id} (${mutant.name}) points at internal unit suite ${mutant.suite}; target a gate/CLI suite`,
+    assert.equal(
+      isInternalHelperSuite(normalizedSuite),
+      false,
+      `mutant ${mutant.id} (${mutant.name}) points at an internal helper suite ${mutant.suite}; target a gate/CLI suite`,
     );
   }
 });

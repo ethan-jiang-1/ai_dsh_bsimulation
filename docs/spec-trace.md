@@ -36,7 +36,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | cockpit | A session without a case reads as empty, not as an error | `tests/lib/cockpit/cockpit-cases.e2e.mjs` :: a session opened on the run set is named, not read as empty |
 | cockpit | The client binds the run created by its session | `tests/contracts/cockpit-client.spec.mjs` :: clicking a case passes its run path and view mode to openCase |
 | cockpit | The composer settings entry names the current pace | `tests/contracts/cockpit-client.spec.mjs` :: the composer entry names the current pace in both locales |
-| cockpit | Run settings resolve to one posture vocabulary | `tests/lib/cockpit/run-settings.spec.mjs` :: every settings option resolves to one posture value or a declared derivation |
+| cockpit | Run settings resolve to one posture vocabulary | `tests/lib/run/run-settings.spec.mjs` :: every settings option resolves to one posture value or a declared derivation |
 | cockpit | The cockpit stops polling when no subscriber remains | `tests/contracts/cockpit-client.spec.mjs` :: a late projection response does not rearm polling after unsubscribe |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
@@ -48,8 +48,8 @@ so a reader can load one capability block instead of scanning the whole table.
 | decision-brief | The brief gate rejects placeholders | `tests/lib/gates/brief.e2e.mjs` :: a missing field is named and a placeholder is rejected |
 | decision-brief | The region digest covers the rendered inputs | `tests/lib/gates/brief.e2e.mjs` :: the gate passes a rendered brief and fails a stale digest |
 | decision-brief | The rendered brief names every row field | `tests/lib/gates/brief.e2e.mjs` :: a legacy row shape renders its text, never undefined |
-| decision-brief | The decision pack renders one page from case files | `tests/lib/core/pack.e2e.mjs` :: the pack renders one page with the appendix and provenance |
-| decision-brief | The decision pack degrades explicitly instead of inventing | `tests/lib/core/pack.e2e.mjs` :: a legacy case degrades to the FINAL link |
+| decision-brief | The decision pack renders one page from case files | `tests/lib/delivery/pack.e2e.mjs` :: the pack renders one page with the appendix and provenance |
+| decision-brief | The decision pack degrades explicitly instead of inventing | `tests/lib/delivery/pack.e2e.mjs` :: a legacy case degrades to the FINAL link |
 | decision-brief | The brief writer commits all documents or none | `tests/cli/commands.spec.mjs` :: a failed FINAL write leaves ASSESSMENT and DECISION.json unchanged |
 | deployment | Setup records an installed deployment | `tests/cli/setup.e2e.mjs` :: setup records a deployment and leaves the profile patch byte-identical |
 | deployment | Doctor reports environment readiness | `tests/cli/setup.e2e.mjs` :: doctor passes a clean setup and fails a missing pack or a one-of-two conflict |
@@ -81,18 +81,18 @@ so a reader can load one capability block instead of scanning the whole table.
 | host-boundary | The host half records a portable present receipt | `tests/lib/host/host-receipt.spec.mjs` :: a presented file in a case gets one relative receipt |
 | host-boundary | The bundle defaults the GUI to Chinese | `tests/contracts/locale-default.spec.mjs` :: the bundle sets a Chinese locale base that a profile or user preference overrides |
 | legacy-runs | Legacy runs keep their contract | `tests/cli/frame-decision.e2e.mjs` :: a legacy run without H0 confirm stays pending and cannot advance |
-| legacy-runs | The v8 structure gate follows the current phase | `tests/lib/state/on-demand.e2e.mjs` :: the current structure gate follows the current phase and run type |
-| legacy-runs | A v8 case starts without later-phase artifacts | `tests/lib/state/on-demand.e2e.mjs` :: a v8 init has no later-phase real artifacts |
-| legacy-runs | The v8 frame carries the H0 question | `tests/lib/state/on-demand.e2e.mjs` :: the v8 frame gate requires the H0 question |
-| legacy-runs | A legacy run has no identity-record obligation | `tests/lib/core/run-record.spec.mjs` :: a legacy run has no record obligation and is skipped, not passed |
-| legacy-runs | A legacy rerun fails and points to a new run | `tests/lib/state/failure-rerun.e2e.mjs` :: rerun is refused on a legacy run and outside the material phases |
-| legacy-runs | A legacy run keeps the pre-v7 validated gate set | `tests/lib/core/run-record.spec.mjs` :: a legacy decision_review keeps the pre-v7 validated set |
-| legacy-runs | A legacy run delegates research | `tests/lib/evidence/egress.spec.mjs` :: a legacy run delegates |
-| legacy-runs | A v7 case keeps the 19-file structure gate | `tests/lib/state/on-demand.e2e.mjs` :: the v7 structure gate keeps the 19-file list |
-| legacy-runs | A v8 case keeps its pre-v9 structure set | `tests/lib/state/on-demand.e2e.mjs` :: a v8 run keeps its structure gate without the brief |
+| legacy-runs | The v8 structure gate follows the current phase | `tests/lib/run/on-demand.e2e.mjs` :: the current structure gate follows the current phase and run type |
+| legacy-runs | A v8 case starts without later-phase artifacts | `tests/lib/run/on-demand.e2e.mjs` :: a v8 init has no later-phase real artifacts |
+| legacy-runs | The v8 frame carries the H0 question | `tests/lib/run/on-demand.e2e.mjs` :: the v8 frame gate requires the H0 question |
+| legacy-runs | A legacy run has no identity-record obligation | `tests/lib/run/run-record.spec.mjs` :: a legacy run has no record obligation and is skipped, not passed |
+| legacy-runs | A legacy rerun fails and points to a new run | `tests/lib/run/failure-rerun.e2e.mjs` :: rerun is refused on a legacy run and outside the material phases |
+| legacy-runs | A legacy run keeps the pre-v7 validated gate set | `tests/lib/run/run-record.spec.mjs` :: a legacy decision_review keeps the pre-v7 validated set |
+| legacy-runs | A legacy run delegates research | `tests/hitl/egress.spec.mjs` :: a legacy run delegates |
+| legacy-runs | A v7 case keeps the 19-file structure gate | `tests/lib/run/on-demand.e2e.mjs` :: the v7 structure gate keeps the 19-file list |
+| legacy-runs | A v8 case keeps its pre-v9 structure set | `tests/lib/run/on-demand.e2e.mjs` :: a v8 run keeps its structure gate without the brief |
 | legacy-runs | A v8 case keeps its pre-v9 FINAL | `tests/lib/gates/brief.e2e.mjs` :: a v8 FINAL keeps the twelve-section list and needs no region |
-| legacy-runs | A v7 case keeps its root shims | `tests/lib/state/on-demand.e2e.mjs` :: the reference move keeps the v7 root shims beside reference/ |
-| run-gates | PEV gate requires a passing verdict | `tests/lib/state/comparison-set.e2e.mjs` :: the third failed attempt exhausts the retry cap and terminal-blocks the route |
+| legacy-runs | A v7 case keeps its root shims | `tests/lib/run/on-demand.e2e.mjs` :: the reference move keeps the v7 root shims beside reference/ |
+| run-gates | PEV gate requires a passing verdict | `tests/lib/run/comparison-set.e2e.mjs` :: the third failed attempt exhausts the retry cap and terminal-blocks the route |
 | run-gates | PEV pass requires hook coverage | `tests/lib/gates/pev-contract.e2e.mjs` :: PEV gate rejects empty hooks, missing results, and a failing hook under pass |
 | run-gates | PEV pass requires disposition, identity, and attempt cap | `tests/lib/gates/pev-contract.e2e.mjs` :: PEV gate rejects a fourth attempt, a fake validator, and an undisposed finding |
 | run-gates | Advance enforces the phase acceptance gates | `tests/cli/lifecycle.e2e.mjs` :: reviewed without FINAL stays reviewed, and the failure names the gate |
@@ -101,7 +101,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-gates | The trace gate requires a completed turn with provable provenance | `tests/cli/surface.e2e.mjs` :: trace gate rejects a failed last turn and a missing cwd |
 | run-gates | The trace gate reports child session evidence | `tests/lib/evidence/trace.spec.mjs` :: trace gate rejects a role-clone child in a full run |
 | run-gates | The trace gate requires the run goal at close | `tests/lib/evidence/trace.spec.mjs` :: trace gate requires a completed run goal at close |
-| run-gates | Publishing requires a present record | `tests/lib/gates/publish.spec.mjs` :: publishing requires a present record for FINAL |
+| run-gates | Publishing requires a present record | `tests/lib/delivery/publish.spec.mjs` :: publishing requires a present record for FINAL |
 | run-gates | The current validated phase requires the candidate plan gate | `tests/lib/gates/comparison-round.e2e.mjs` :: a confirmed multi-member set advances to validated and records H2 |
 | run-gates | The pack gate fails a mismatched agent pack | `tests/lib/gates/agent-pack.e2e.mjs` :: a pack mismatch fails the gate and refuses a state write |
 | run-gates | A current-schema case requires the decision brief | `tests/lib/gates/brief.e2e.mjs` :: structure requires the brief at simulated for v9 |
@@ -123,40 +123,40 @@ so a reader can load one capability block instead of scanning the whole table.
 | deployment | A case target is not a run-set directory | `tests/cli/export.e2e.mjs` :: import refuses the run-set root as a case target |
 | run-protocol | Phases advance only through bsim | `tests/cli/surface.e2e.mjs` :: advance refuses a phase jump and leaves state unchanged |
 | run-protocol | state.json has exactly one writer | `tests/cli/concurrency.e2e.mjs` :: a held lock fails a second writer closed, then the writer proceeds |
-| run-protocol | BP and Basis are frozen | `tests/lib/state/run.spec.mjs` :: structure gate rejects a Basis changed after freeze |
-| run-protocol | A frozen BP copy names its source | `tests/lib/core/bp-source.spec.mjs` :: init records the BP basename, digest, and capture time |
+| run-protocol | BP and Basis are frozen | `tests/lib/run/run.spec.mjs` :: structure gate rejects a Basis changed after freeze |
+| run-protocol | A frozen BP copy names its source | `tests/lib/run/bp-source.spec.mjs` :: init records the BP basename, digest, and capture time |
 | run-protocol | Persisted case evidence carries portable paths | `tests/lib/evidence/trace.spec.mjs` :: the derived trace keeps the machine out of the case |
 | run-protocol | The effective agent preset is the last selection event | `tests/lib/evidence/trace.spec.mjs` :: a later seat selection satisfies the Lead preset gate |
-| run-protocol | Headless HITL answers are run-scoped and fail closed | `tests/lib/state/hitl.spec.mjs` :: headless HITL fails closed when the answer file is absent |
+| run-protocol | Headless HITL answers are run-scoped and fail closed | `tests/hitl/hitl.spec.mjs` :: headless HITL fails closed when the answer file is absent |
 | run-protocol | Decisions carry provenance | `tests/cli/surface.e2e.mjs` :: decide records who supplied the decision |
-| run-protocol | H2 disposition is recorded at the review route | `tests/lib/state/h2-no-candidate.e2e.mjs` :: a no-candidate finalize H2 accepts all four dispositions |
+| run-protocol | H2 disposition is recorded at the review route | `tests/lib/run/h2-no-candidate.e2e.mjs` :: a no-candidate finalize H2 accepts all four dispositions |
 | run-protocol | Runs are listed without selecting a latest | `tests/cli/runs.e2e.mjs` :: list shows every run without selecting a latest |
 | run-protocol | The run index is derived data | `tests/cli/runs.e2e.mjs` :: index is derived and never writes state |
 | run-protocol | H0 writes a confirmed frame | `tests/cli/frame-decision.e2e.mjs` :: confirm after revise reveals the exact question and advances |
-| run-protocol | The Basis is authorized before simulation | `tests/lib/state/human-control.e2e.mjs` :: a stale Basis authorization fails and a matching one passes |
-| run-protocol | The review route is a human decision | `tests/lib/state/human-control.e2e.mjs` :: the review gate requires a non-stop route at reviewed |
-| run-protocol | Decision options are finite and phase-bound | `tests/lib/state/human-control.e2e.mjs` :: unknown options and wrong phases append no row |
+| run-protocol | The Basis is authorized before simulation | `tests/lib/run/human-control.e2e.mjs` :: a stale Basis authorization fails and a matching one passes |
+| run-protocol | The review route is a human decision | `tests/lib/run/human-control.e2e.mjs` :: the review gate requires a non-stop route at reviewed |
+| run-protocol | Decision options are finite and phase-bound | `tests/lib/run/human-control.e2e.mjs` :: unknown options and wrong phases append no row |
 | run-protocol | Evidence names the iteration and digest it used | `tests/lib/gates/iteration-binding.e2e.mjs` :: a stale assessment iteration or digest fails the assessment gate |
 | run-protocol | PEV follows the active candidate | `tests/lib/gates/comparison-round.e2e.mjs` :: the pev gate aggregates every confirmed member in the current round |
 | run-protocol | PEV binds the digest it verified | `tests/lib/gates/iteration-binding.e2e.mjs` :: a stale PEV-A basis digest fails |
-| run-protocol | Candidate decisions are finite and name a real candidate | `tests/lib/state/comparison-set.e2e.mjs` :: retry reconfirmation opens after an owner PLAN revision, with unchanged membership |
-| run-protocol | A block is a human-routed control state | `tests/lib/state/failure-rerun.e2e.mjs` :: only a human block_disposition changes the blocked status |
-| run-protocol | Feedback carries a finite route | `tests/lib/state/failure-rerun.e2e.mjs` :: feedback routes are finite |
-| run-protocol | Research results are recorded with provenance | `tests/lib/evidence/research.e2e.mjs` :: plan, approve, record, and accept form one auditable batch |
-| run-protocol | The case compass is derived | `tests/lib/state/navigation.e2e.mjs` :: the compass is derived, route-aware, and byte-identical |
-| run-protocol | The entry skill resolves from the case state | `tests/lib/state/navigation.e2e.mjs` :: the resolver covers every reachable state and route |
-| run-protocol | The H0 question is the cover question | `tests/lib/state/navigation.e2e.mjs` :: the question is pending until H0 explicitly confirms RUN.md |
+| run-protocol | Candidate decisions are finite and name a real candidate | `tests/lib/run/comparison-set.e2e.mjs` :: retry reconfirmation opens after an owner PLAN revision, with unchanged membership |
+| run-protocol | A block is a human-routed control state | `tests/lib/run/failure-rerun.e2e.mjs` :: only a human block_disposition changes the blocked status |
+| run-protocol | Feedback carries a finite route | `tests/lib/run/failure-rerun.e2e.mjs` :: feedback routes are finite |
+| run-protocol | Research results are recorded with provenance | `tests/lib/method/research.e2e.mjs` :: plan, approve, record, and accept form one auditable batch |
+| run-protocol | The case compass is derived | `tests/lib/run/navigation.e2e.mjs` :: the compass is derived, route-aware, and byte-identical |
+| run-protocol | The entry skill resolves from the case state | `tests/lib/run/navigation.e2e.mjs` :: the resolver covers every reachable state and route |
+| run-protocol | The H0 question is the cover question | `tests/lib/run/navigation.e2e.mjs` :: the question is pending until H0 explicitly confirms RUN.md |
 | run-protocol | The case entry is bounded | `tests/contracts/doc-contract.spec.mjs` :: the case router stays inside the entry budget and keeps the invariants |
 | run-protocol | The run-set view uses case language | `tests/cli/runs.e2e.mjs` :: the run-set view says case and keeps run_id in JSON |
 | run-protocol | The run-set index is manual and derived | `tests/cli/runs.e2e.mjs` :: the run-set index is manual and byte-identical when nothing changed |
-| run-protocol | bsim calc reads only numeric basis values | `tests/lib/core/calc.spec.mjs` :: numericBasisValues skips rules, statements, and gaps |
-| run-protocol | A run's identity record is write-once | `tests/lib/core/run-record.spec.mjs` :: init writes a matching identity record and a versioned state |
-| run-protocol | A current run's rerun is a material iteration | `tests/lib/state/failure-rerun.e2e.mjs` :: rerun archives evidence, increments the iteration, and returns to basis |
-| run-protocol | Current research is one approved, frozen batch | `tests/lib/evidence/egress.spec.mjs` :: only an exact approved URL is allowed before H1 |
+| run-protocol | bsim calc reads only numeric basis values | `tests/lib/method/calc.spec.mjs` :: numericBasisValues skips rules, statements, and gaps |
+| run-protocol | A run's identity record is write-once | `tests/lib/run/run-record.spec.mjs` :: init writes a matching identity record and a versioned state |
+| run-protocol | A current run's rerun is a material iteration | `tests/lib/run/failure-rerun.e2e.mjs` :: rerun archives evidence, increments the iteration, and returns to basis |
+| run-protocol | Current research is one approved, frozen batch | `tests/hitl/egress.spec.mjs` :: only an exact approved URL is allowed before H1 |
 | run-protocol | A run records and enforces its agent pack | `tests/lib/gates/agent-pack.e2e.mjs` :: a v10 run records the pack and passes the pack gate |
 | run-protocol | A case entry and discovery are relocatable | `tests/lib/case/portability.e2e.mjs` :: a moved case runs with BSIM_PACK and names a bad one |
-| run-protocol | A closed run is unpublished until publish | `tests/lib/gates/publish.spec.mjs` :: a v10 closed run must be closed_unpublished before publish |
-| run-protocol | Publish accepts a portable present receipt | `tests/lib/gates/publish.spec.mjs` :: a receipt that disagrees with a readable log fails closed |
+| run-protocol | A closed run is unpublished until publish | `tests/lib/delivery/publish.spec.mjs` :: a v10 closed run must be closed_unpublished before publish |
+| run-protocol | Publish accepts a portable present receipt | `tests/lib/delivery/publish.spec.mjs` :: a receipt that disagrees with a readable log fails closed |
 | run-protocol | A case continues under a compatible pack by explicit acceptance | `tests/lib/case/compat.e2e.mjs` :: a same-schema drift is refused until accept-pack records the current identity |
 | run-protocol | A case migrates by copy-forward | `tests/lib/case/compat.e2e.mjs` :: migrate-case copies forward and never rewrites the source |
 | run-protocol | A case cannot be created inside a DSH-owned root | `tests/cli/setup-data.e2e.mjs` :: init and index refuse DSH-owned roots |
@@ -176,21 +176,21 @@ so a reader can load one capability block instead of scanning the whole table.
 | run-protocol | Each human checkpoint is one decision card | human: 完整 H0–H2 的三张卡走查尚未执行，移交 issue 后置人工验收 |
 | run-protocol | A v11 run declares a run posture | `tests/lib/gates/frame-binding.spec.mjs` :: a v11 frame without a posture table fails |
 | run-protocol | Run posture values are closed enums | `tests/lib/gates/frame-binding.spec.mjs` :: an unknown posture value fails |
-| run-protocol | The compass names the run posture | `tests/lib/state/navigation.e2e.mjs` :: the compass names a declared posture |
-| run-protocol | H0 creates the case from the BP it read | `tests/lib/cockpit/run-settings.spec.mjs` :: the start skill sets the working directory before the bind |
+| run-protocol | The compass names the run posture | `tests/lib/run/navigation.e2e.mjs` :: the compass names a declared posture |
+| run-protocol | H0 creates the case from the BP it read | `tests/lib/run/run-settings.spec.mjs` :: the start skill sets the working directory before the bind |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/gates/scenario.spec.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/gates/scenario.spec.mjs` :: derived metrics need a formula and a B-* input |
-| scenario-model | Derived metrics use a registered formula | `tests/lib/core/calc.spec.mjs` :: the registered formulas compute their declared values |
-| scenario-model | The calculator includes a human-efficiency formula | `tests/lib/core/calc.spec.mjs` :: the human-efficiency formula is registered and computes CNY per person |
-| simulation-basis | Every run owns one Basis ledger | `tests/lib/state/run.spec.mjs` :: init creates a structurally valid run |
-| simulation-basis | Basis rows declare role, use, and readiness | `tests/lib/state/run.spec.mjs` :: basis gate rejects blank row fields and a bad decision-critical route |
+| scenario-model | Derived metrics use a registered formula | `tests/lib/method/calc.spec.mjs` :: the registered formulas compute their declared values |
+| scenario-model | The calculator includes a human-efficiency formula | `tests/lib/method/calc.spec.mjs` :: the human-efficiency formula is registered and computes CNY per person |
+| simulation-basis | Every run owns one Basis ledger | `tests/lib/run/run.spec.mjs` :: init creates a structurally valid run |
+| simulation-basis | Basis rows declare role, use, and readiness | `tests/lib/run/run.spec.mjs` :: basis gate rejects blank row fields and a bad decision-critical route |
 | simulation-basis | Every Basis source has an id and a ledger | `tests/lib/gates/sources.spec.mjs` :: a valid source ledger, coverage, and Basis refs pass the sources gate |
 | simulation-basis | Source readiness and sensitivity are declared | `tests/lib/gates/sources.spec.mjs` :: a secret source fails the gate |
 | simulation-basis | Basis rows resolve source ids | `tests/lib/gates/sources.spec.mjs` :: an unknown source_ref fails and names the row |
 | simulation-basis | The Basis digest covers the source ledger | `tests/lib/gates/sources.spec.mjs` :: a v2 digest ignores a readiness-only flip on a 7-column Sources table |
 | simulation-basis | Basis constraints cite the H0 frame | `tests/lib/gates/frame-binding.spec.mjs` :: a constraint and a preference resolve to the H0 frame |
-| simulation-basis | Captured research is a reference-only source until accepted | `tests/lib/evidence/research.e2e.mjs` :: captured research is reference-only until a human accepts it |
-| simulation-basis | A restricted run fences the shell | `tests/lib/evidence/egress.spec.mjs` :: a restricted run fences the shell to the case CLI |
+| simulation-basis | Captured research is a reference-only source until accepted | `tests/lib/method/research.e2e.mjs` :: captured research is reference-only until a human accepts it |
+| simulation-basis | A restricted run fences the shell | `tests/hitl/egress.spec.mjs` :: a restricted run fences the shell to the case CLI |
 
 The sole-writer row proves a **detectable inconsistent edit**, not authorship: a
 coherent edit that also repairs `CURRENT.md` and the digests is not

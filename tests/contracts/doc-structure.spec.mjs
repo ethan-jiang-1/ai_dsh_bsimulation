@@ -116,6 +116,60 @@ test('the src map names every source module', () => {
   assert.deepEqual(missing, [], `modules missing from ${source}/README.md: ${missing.join(', ')}`);
 });
 
+/**
+ * The one group vocabulary. `src/README.md`'s lib table is the module map, and
+ * the test tree reuses its row labels: a module joins exactly one row, and a
+ * `tests/lib` directory is either one of those rows or a declared carrier
+ * (`src/<dir>` awaiting its own top-level test directory). Changing this set is
+ * a contract edit, not a rename — the guard is the point of the map.
+ */
+const LIB_GROUPS = ['run', 'gates', 'case', 'delivery', 'evidence', 'method'];
+const LIB_CARRIERS = ['host', 'cockpit'];
+
+/** Parse the lib table as data: row label → module cell text. */
+function libTable() {
+  const rows = new Map();
+  let inSection = false;
+  for (const line of read('packages/bizsim-pack/src/README.md').split('\n')) {
+    if (/^##\s+lib\b/i.test(line)) {
+      inSection = true;
+      continue;
+    }
+    if (inSection && /^##\s/.test(line)) break;
+    if (!inSection) continue;
+    const cells = line.split('|').slice(1, -1).map((cell) => cell.trim());
+    if (cells.length < 3) continue;
+    const label = cells[0].replaceAll('`', '');
+    if (!/^[a-z][a-z-]*$/.test(label)) continue;
+    rows.set(label, cells[1]);
+  }
+  return rows;
+}
+
+test('the lib map names every flat module in exactly one group', () => {
+  const rows = libTable();
+  assert.deepEqual([...rows.keys()].sort(), [...LIB_GROUPS].sort(), 'the lib table declares the six groups');
+  const lib = path.join(root, 'packages/bizsim-pack/src/lib');
+  const failures = [];
+  for (const module of fs.readdirSync(lib).filter((name) => name.endsWith('.mjs'))) {
+    const owners = [...rows].filter(([, modules]) => modules.includes(`\`${module}\``)).map(([label]) => label);
+    if (owners.length !== 1) failures.push(`${module} sits in ${owners.length} groups (${owners.join(', ') || 'none'})`);
+  }
+  for (const [label, modules] of rows) {
+    if (modules.includes('gates/*.mjs')) {
+      const gates = fs.readdirSync(path.join(lib, 'gates')).filter((name) => name.endsWith('.mjs'));
+      if (gates.length === 0) failures.push(`${label} declares gates/*.mjs but the directory is empty`);
+      continue;
+    }
+    const named = [...modules.matchAll(/`([a-z0-9-]+\.mjs)`/g)].map((match) => match[1]);
+    if (named.length === 0) failures.push(`${label} names no module`);
+    for (const name of named) {
+      if (!fs.existsSync(path.join(lib, name))) failures.push(`${label} names a missing module: ${name}`);
+    }
+  }
+  assert.deepEqual(failures, [], failures.join('\n'));
+});
+
 /** The grouped lib suite stays discoverable only if every file is on the map. */
 test('the tests/lib map names every suite', () => {
   const dir = 'tests/lib';
@@ -139,13 +193,14 @@ test('the tests/helpers map names every bundle module', () => {
   assert.deepEqual(missing, [], `bundle modules missing from tests/helpers/README.md: ${missing.join(', ')}`);
 });
 
-test('tests/lib has no flat suites and only the declared concern groups', () => {
+test('tests/lib has no flat suites and uses the lib vocabulary plus declared carriers', () => {
   const dir = 'tests/lib';
   const entries = fs.readdirSync(path.join(root, dir), { withFileTypes: true });
   const flat = entries.filter((entry) => entry.isFile() && isSuiteFile(entry.name)).map((entry) => entry.name);
   const groups = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
   assert.deepEqual(flat, [], `flat suites under ${dir}/: ${flat.join(', ')}`);
-  assert.deepEqual(groups, ['case', 'cockpit', 'core', 'evidence', 'gates', 'host', 'state']);
+  const expected = [...LIB_GROUPS, ...LIB_CARRIERS].sort();
+  assert.deepEqual(groups, expected, 'a tests/lib directory names a lib group (src/README) or a declared carrier');
 });
 
 /** The tests/lib table is the only map of group → suite; parse it as data. */
