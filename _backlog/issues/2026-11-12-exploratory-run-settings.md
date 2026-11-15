@@ -4,22 +4,266 @@ opened: 2026-11-12
 type: Task
 ---
 
-# Issue: 推演设置的探索性测试：用可证伪假设找 run-settings 的 bug
+# Issue: 文件搬动的探索性测试：用可证伪假设看腾挪是否引入副作用
 
-> 立卡：2026-11-12 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
+> 立卡：2026-11-12 ｜ 改卡：2026-11-15 ｜ 类型：Task ｜ 毕业：做 ｜ 可关闭：是
 >
-> **结论/去向**：exploratory testing — 本卡按轮次探索 `run-settings` 波次及其相邻面；
-> 发现缺陷另开 `_backlog/bugs/` 卡，本卡不改产品代码、不改契约、不改 vendor。
+> **改卡结论/去向**：原宪章 X1–X5 探索 run-settings 面，Round 1–28 已收口；
+> 2026-11-13 → 11-15 的连续搬动（53 / 113 / 29 个测试文件改名、59 张 bug 卡改号、
+> 若干归档移动）把风险换到了另一处。本卡自 Round 29 起按搬动面 M1–M6 轮转：
+> **搬动声称“不改行为”，但绿灯只证明“跑过的套件通过”，不证明“同一个套件集合、
+> 同一组用例、同一车道、同一个 fixture 还在跑”**。产出仍是证据与
+> `_backlog/bugs/` 卡；不改产品代码、不改契约、不改 vendor。
 >
-> **授权边界**：静态 / keyless / 真页面可自主；live 模型轮按每轮小预算、隔离 workspace
-> 跑（入口与预算写在 Round 头）。不修产品代码；不改 vendor；不把「跑绿」当结论。
+> **授权边界**：静态 / keyless / 真页面可自主；默认不跑 live 模型轮，除非搬动触及
+> 模型可见路径（`presets/` `scaffold/` `skills/`）且必须由模型行为回答。不修产品
+> 代码；不把“搬动清单”当证据；不把“跑绿”当结论。
 >
-> **来源**：借鉴另一个项目 `ai_dsh_company` 的
-> `ai_dsh_company/_backlog/issues/2026-11-12-deep-surface-continuous-bug-hunt.md` 的
-> 「宪章 + 每轮可证伪假设 + 独立 oracle + 证据坐标」做法，缩到一个刚落地、证据最薄的
-> 功能波次，而不是全仓长期扫描。
+> **来源**：原借鉴 `ai_dsh_company` 的 exploratory bug-hunt 做法；本次改卡的动因是
+> 2026-11-13→15 的连续 `git mv` 波次，清单与坐标见「当前情况」。本卡文件名保留
+> （20 处归档卡引用；其中 3 处深度已断，见 R29-H9。改题不改地址，避免再制造一次搬动副作用）。
+
+## 改卡说明（2026-11-15）
+
+**为什么现在改。** 原卡的 X1–X5 是 run-settings 面：存储/路由、设置界面、H0 创建/
+绑定、设置→运行、契约/生命周期。Round 1–28 已经把该面打到“已知缺陷全部开卡、修复、
+归档”的程度；剩余 B5 是合同语义（用户决定），不是探索能回答的问题。继续按原宪章
+排轮只会重复证据。
+
+**为什么换成搬动面。** 2026-11-13 以来，仓库的主要变更不是产品行为，而是文件地址：
+测试后缀与目录、bug 卡编号、归档目录、README 地图。每波都写“无行为 delta / 只动
+布局 / `skip_specs`”，验收多为“全量 `pnpm test` 绿 + 一两条变异控制”。这能证明
+**跑过的**套件仍然通过，不能证明**同一个套件集合、同一组用例、同一车道、同一个
+fixture**还在跑。搬动恰好是最容易让“绿”与“语义”脱钩的动作。
+
+**这次改卡自身遵守搬动纪律：**
+
+- 不改文件名，不改 20 张归档卡的引用；只改内容与标题。
+- 不改任何产品代码、测试、契约；旧的 Round 1–28 原文保留，作为历史证据。
+- 新结论只从 `git worktree` 的提交树取证，不引用并发会话的未提交工作树。
 
 ## 问题与期望结果
+
+搬动本身不是问题；问题是搬动后**地址变了，行为可能跟着变，而门禁仍绿**。可复算的
+例子：
+
+- 一个套件被 `git mv` 到新目录，helper 的相对 import 从 `../helpers/` 变成
+  `../../helpers/`；如果新位置恰好也有同名 helper，测试仍绿，但断言的对象换了。
+- 一个 `.spec.mjs` 被顺手改成 `.e2e.mjs`，lane 从 66 变 65、e2e 从 48 变 49；
+  runner 不要求 e2e 必须 spawn，`suite-discovery` 仍绿。
+- 一个套件被漏搬（或改成非套件后缀），`--list` 少一个文件；`suite-discovery` 只断言
+  `files.length > 100`，仍绿。
+- 一个 `test(` 被删掉、改成 `test.skip`、或换掉断言，`test(` 计数可能不变；pending
+  migration 的 AC6 只看这个计数。
+- `docs/spec-trace.md` 的 proof 被“重锚”到另一个文件，只要那个文件里出现同名测试串，
+  `spec-trace.spec.mjs` 的 `read(file).includes(testName)` 仍绿。
+
+**最近搬动清单（committed）：**
+
+| 波次 | commit | 搬动 | 数量 | 当时的内容变化 | 当时的验收 |
+|---|---|---|---|---|---|
+| 测试车道 | `84564c3`（2026-11-13） | `*.test.mjs` → `*.proc.test.mjs` | 53 renames | 声称 no content edits；实测 52 纯 + 1 行 | 窄红控制：spawn 进 unit / skip；无搬前搬后用例对照 |
+| 测试后缀 | `18c818a`（2026-11-13） | `*.proc.test.mjs` → `*.spec` / `.e2e` / `.test.mjs` | 113 renames | 声称 no content edits；实测 110 纯 + 3 个改动 | 后缀 grammar + 一条 rename 红控制；`pnpm test` 153 files |
+| bug 卡改号 | `6348fd4`（2026-11-14） | 日期 slug → `BUG-nnn-` | 59 renames | 卡片链接跟随 | 未跑 archive 引用检查（`docs-links` 跳过 archive） |
+| lib 分组 | `18cd741`（2026-11-15） | `tests/lib` 六组 + `hitl` + `env` | 29 renames | 26 纯改名；3 个只改 import 深度 | 全量 `pnpm test` 168 / 1286 + `verify` 19 gates；无逐用例对照 |
+| 归档移动 | `040cc17` `4865155` 等 | change/card → `archive/` | 每次 5–28 | frontmatter / 链接跟随 | `openspec:check` + archive index |
+| **未落地** | `2026-11-15-test-tree-carrier-migration` | `tests/checks` 53 → 7 家族、`contracts` 解散、carrier 升格 | 约 70 | 计划“不改语义” | **AC6 只数每个文件的 `test(` 数** |
+
+**静态预扫（R30 输入）：** `84564c3` 的 53 个 rename 里 52 个 `0/0`，1 个 1 行改动（`surface.test.mjs` → `surface.proc.test.mjs`）；`18c818a` 的 113 个里 110 个 `0/0`，3 个改动（`surface.proc` → `surface.e2e` 1 行、`client-harness.test` → `.spec` 5 行、`doc-structure.test` → `.spec` 8 行）。这些改动是路径/断言名跟随还是语义变化，留给 R30 逐行判。
+
+**期望结果：** 对每一波搬动，在隔离 worktree 取 parent 与 child，按 M1–M6 逐面比较，
+每格给 `confirmed / refuted / unverified`、证据坐标、bug 卡或观察。具体要回答：
+
+1. 套件集合与 lane 计数是否不变；
+2. 每个被搬文件的用例名与数量是否不变（不是 `test(` 计数）；
+3. 文件内容是否只允许路径行变化；
+4. helper / fixture 是否解析到同一个真实文件；
+5. 守卫在“搬回去 / 改后缀 / 藏一个套件 / 重锚 proof”时是否真的变红；
+6. docs / spec-trace / 卡片引用是否全部指向存在的文件。
+
+未跑的面逐条保留 owner；不写“没有副作用”。
+
+## 当前情况
+
+- 取证基线：`35a160d`（2026-11-15，本卡改卡前 HEAD）。工作树当时有另一会话的
+  未提交 doc-map / README 改动（29 个文件，另有一个未跟踪的 doc-maps gate）；
+  本卡所有对照取自提交树的 `git worktree`，不引用该工作树。
+- 当前套件面（`node checks/test/run.mjs --list`，clean worktree）：
+  **168 files** = checks 53 / spec 66 / e2e 48 / entry 1。
+- 已有的搬动守卫：
+
+  | 守卫 | 它保证什么 | 它不保证什么 |
+  |---|---|---|
+  | `tests/checks/suite-discovery.test.mjs` | 每个套件有唯一 lane；无 orphan / ambiguous；spec 不 spawn；checks 后缀正确 | 套件总数 / 集合；`files.length > 100`；e2e 是否真的 spawn |
+  | `tests/contracts/doc-structure.spec.mjs` | `src/README` 六组、`tests/lib` 八目录、README 里的 suite 名 | 文件内容语义；用例名；搬动前后的用例集合 |
+  | `tests/contracts/spec-trace.spec.mjs` | proof 路径存在；文件里含测试名；internal-helper 按 suite 名排除 | 同名测试串可能命中错文件；归档不查 |
+  | `tests/checks/lane-ssot.test.mjs` | `schema.yaml` 写着 `tests/checks/lane-ssot.test.mjs` 与 lane 后缀 | 其他硬编码路径 |
+  | `tests/contracts/client-harness.spec.mjs` | 5 个 `tests/contracts/cockpit-*.spec.mjs` 路径存在 | 移动这 5 个文件时的跟随 |
+  | `checks/gates/docs-links.mjs` | live docs 的链接与 inline `tests/...` 路径 | archive（有意跳过）、`.md` 之外的引用 |
+  | `checks/quality/coverage-gate.mjs` | 产品文件的 per-file uncovered 账本 | 测试文件移动；测试是否真的在跑 |
+
+- 没有守卫：每文件用例数、lane 归历史、搬动前后 suite / case census、归档引用、
+  同 basename 文件被对调。pending migration 的 AC6 是目前唯一一条“搬动不改语义”的
+  验收，而它只数 `test(`。
+- 证据（Round 29）：`runtime/tmp/explore/move-audit/`（README、JUnit、日志、比较脚本、
+  两个探针）；对照树 `runtime/tmp/explore/move-parent`（`c812a1e`）与
+  `move-head`（`35a160d`），gitignored，可复跑。
+
+## 探索宪章（搬动面）
+
+| ID | 面 | 为什么低置信 | 首批入口 |
+|---|---|---|---|
+| M1 | **发现 / 车道** | 没有 suite / case census；`files.length > 100`；后缀或 `tests/checks/` 边界一改，lane 静默变化；漏搬不红。 | [`checks/test/run.mjs`](../../checks/test/run.mjs)、[`lanes.mjs`](../../checks/test/lanes.mjs)、[`suite-discovery.test.mjs`](../../tests/checks/suite-discovery.test.mjs)、[`package.json`](../../package.json) |
+| M2 | **被搬文件的语义** | 26/29 纯改名，3 个只改 import；没有逐用例名 / 数量的搬前搬后对照；AC6 只数 `test(`。 | `git show -M`、JUnit XML、[`tests/helpers`](../../tests/helpers/README.md)、fixtures |
+| M3 | **守卫 / 地图的咬合** | `doc-structure` 查名字与目录；`spec-trace` 用 `includes(testName)`；`doc-maps` 只查“每个子项被点名”。搬错时可能仍绿，或红在无关断言。 | [`doc-structure.spec.mjs`](../../tests/contracts/doc-structure.spec.mjs)、[`spec-trace.spec.mjs`](../../tests/contracts/spec-trace.spec.mjs)、[`lane-ssot.test.mjs`](../../tests/checks/lane-ssot.test.mjs)、[`client-harness.spec.mjs`](../../tests/contracts/client-harness.spec.mjs) |
+| M4 | **引用 / 归档** | live docs 的上百处 inline 路径、59 张 bug 卡改号、archive 移动；`docs-links` 有意跳过 archive，归档引用不在任何门禁里。 | [`docs-links.mjs`](../../checks/gates/docs-links.mjs)、[`_backlog/_archive`](../_archive/)、[`openspec/changes/archive`](../../openspec/changes/archive/INDEX.md) |
+| M5 | **命令 / 报表** | `test:<lane>` 选择、JUnit / lcov 目的地、`test:bilingual` 的 7 个显式路径、verify 的 gate 列表；搬动可能改变“跑了什么 / 报表写哪”而不红。 | [`package.json`](../../package.json)、[`checks/test/run.mjs`](../../checks/test/run.mjs)、[`checks/report/junit.mjs`](../../checks/report/junit.mjs)、[`checks/verify`](../../checks/verify/) |
+| M6 | **下一波搬动** | `test-tree-carrier-migration` 约 70 个文件，AC6 只数 `test(`；阶段 1/2 会改 lane 边界、carrier 目录和 `contracts` 解散；没有 pre/post 基线。 | [migration 卡](./2026-11-15-test-tree-carrier-migration.md)、[research 页](../research/2026-11-15-test-tree-carrier-mirror/README.md)、[audit 材料](../research/2026-11-15-test-tree-carrier-mirror/2026-11-15-test-tree-audit.md) |
+
+**排除：**
+
+- 修产品代码、改 contract / presets / scaffold / vendor；发现缺陷只开卡或记录。
+- 回滚已经落地的搬动；本卡审的是副作用，不是搬动决定。
+- 把单次全绿写成“没有副作用”；把搬动清单写成证据；把窄套件绿写成全量绿。
+- 默认不跑 live 模型；只有 `presets/` `scaffold/` `skills/` 的搬动才考虑一次小预算。
+
+## 方法（每轮固定）
+
+1. **选面 + 先写期望**：从宪章选一个面，先写 6–10 条可证伪假设与独立 oracle。
+   假设一律写成“搬动应保持的行为”：`confirmed` = 保持，`refuted` = 出现副作用。
+   oracle 只能是搬动 commit 的声明、change 的验收、守卫的公开承诺、用户可见路径，
+   不拿实现当 oracle。
+2. **建对照树**：对要审的搬动 commit，在 `runtime/tmp/explore/move-<sha>` 用
+   `git worktree add --detach` 取 parent 与 child；`node_modules`、`vendor/dsh`
+   分别软链（注意 `vendor/dsh` 的链接在 `vendor/` 下，深度比 `node_modules` 多一级）。
+   记录两个 SHA；不在主工作树做破坏。
+3. **机械对照（keyless）**：`git show -M --numstat` 给出逐文件内容变化，allowlist
+   只允许 0/0 或 import / 路径行；`node checks/test/run.mjs --list` 给 lane 计数；
+   `--lane <lane>` 的 JUnit `classname` + `name` 给逐用例集合；`rg` 查引用；
+   `spec-trace` / `docs-links` / coverage ledger 各自复跑。JUnit 按完整路径比较，
+   不按 basename（`brief.e2e.mjs` 在两个目录同名）。
+4. **对抗夹具**：至少做四种最小破坏——藏一个套件、改一个后缀、搬回一个文件、
+   把一条 proof 重锚到同名测试串——看哪条守卫变红；不红就记缺口（观察或 bug 卡）。
+   破坏只在对照树里做，跑完恢复，用 `git status -- tests/` 确认。
+5. **真实入口**：在 parent 与 child 各跑 `node checks/test/run.mjs --lane <lane>`，
+   至少覆盖被搬文件所在 lane；只有跨 lane 或 >10 个文件才跑全量 `pnpm test`。
+   记录 lane、file 数、case 数、耗时；不把“窄套件绿”写成“全量绿”。
+6. **判决 + 证据**：每格给 `confirmed / refuted / unverified`（执行面另记 PASS / FAIL）。
+   FAIL 立即开 `_backlog/bugs/` 卡：P0/P1 写 `## 本该红的检查`，修复写
+   `- 永久回归: <file> :: <title>`；P2 至少写 `## 根因` / `## 修好判据`。观察标 owner。
+7. **回填**：追加 `## Round N`，不覆盖旧结论；同步 `pnpm backlog:status`；记录
+   commit、lane、file / test 计数与证据路径；本卡不改产品代码 / 测试 / 契约。
+
+**证据落点：** `runtime/tmp/explore/move-<sha>/` 与 `move-audit/`（gitignored，可复跑）
++ 卡内 Round；命令面记原文，文件面记路径 / SHA / 大小 / 哈希。证据 ≤ 8 MiB；
+主工作树的并发改动不参与。
+
+## Round 29（改卡 + 18cd741 的首轮对照）
+
+**选面理由：** 原 run-settings 面已收口；`18cd741` 是最近一次已提交的测试树搬动，
+29 个 rename 且带新组词汇，最适合先把“搬动面”的方法跑通。先做 M1/M2/M3 的最便宜
+部分，不扩到 113/53 两波（R30）。
+
+**本轮边界：** 只读 + keyless；用 `move-parent`（`c812a1e`）与 `move-head`
+（`35a160d`）两棵 clean worktree；不跑 live；不改产品代码；主工作树的并发改动不参与。
+
+| ID | 假设 | 独立 oracle | 结果 |
+|---|---|---|---|
+| R29-H1 | `18cd741` 不含产品 `.mjs` 改动，只有测试 / 文档 / 守卫 | change 的 `skip_specs` 与 design“不改任何 `packages/bizsim-pack/**/*.mjs`” | **confirmed** — `git diff --name-only 18cd741^ 18cd741 -- packages/bizsim-pack/src packages/bizsim-pack/scripts` = 0 |
+| R29-H2 | 29 个被搬文件中，26 个字节不变，3 个只改 import 深度 | design“套件名、lane 后缀、断言内容不变：这是搬家，不是改写” | **confirmed** — `--numstat -M` 26×`0/0`；`env` / `egress` / `hitl` 各一行 `../../../` → `../../`，无测试体改动 |
+| R29-H3 | 被搬套件的逐用例集合（名字与数量）不变 | AC6 的意图“搬动不改语义”；JUnit `classname` + `name` | **confirmed** — 18 个 spec + 11 个 e2e；按完整路径比较，`bad=0`；只有两个未搬的守卫套件（`doc-structure` / `spec-trace`）的断言名按设计变化 |
+| R29-H4 | 搬动前后 lane 计数不变 | runner `--list` | **confirmed** — 两树均 checks 53 / spec 66 / e2e 48 / entry 1 |
+| R29-H5 | 搬动后 spec / e2e 两条窄车道全绿 | 窄车道验收 | **confirmed** — spec 66 files（parent 9.1s / head 13.9s）、e2e 48 files（parent 67.4s / head 35.9s），均 exit 0 |
+| R29-H6 | 藏掉一个套件会让守卫变红 | `suite-discovery` 的 live tree 检查 | **refuted** — 把 `tests/lib/run/run.spec.mjs` 改名为 `.hidden`，`suite-discovery` 仍 5 pass；`--list` 的 spec 从 66 降到 65；`files.length > 100` 兜不住。**观察，owner `tests/harness`** |
+| R29-H7 | 改后缀会因 lane 变化让守卫变红 | lane grammar / `suite-discovery` | **refuted** — `tests/lib/method/md.spec.mjs` → `md.e2e.mjs` 后 `--list` 66/48 → 65/49，`suite-discovery` 仍 5 pass；e2e 不要求 spawn。**观察，owner `tests/harness`** |
+| R29-H8 | pending migration 的 AC6（`test(` 计数）足以证明搬动不改语义 | migration 卡 AC6 | **refuted** — 计数看不见 lane、skip、用例名、断言体、helper 解析；H6/H7 就是“计数/后缀不变或微变但语义变”的反例 |
+| R29-H9 | 归档卡指向 live 卡的链接在搬动后仍可解析 | `_backlog` 的归档约定；`docs-links` 对 archive 的例外 | **refuted** — 3 张归档卡（BUG-014 / BUG-022 / BUG-025）用 `../issues/...`，从 `_backlog/_archive/bugs/` 解析到不存在的 `_archive/issues/`；`docs-links` 有意跳过 archive，故无门禁发现。**观察，owner `docs`** |
+
+**实跑：**
+
+- `git worktree add --detach runtime/tmp/explore/move-parent c812a1e`；
+  `... move-head 35a160d`；两树软链 `node_modules` 与 `vendor/dsh`。
+- `node checks/test/run.mjs --list`：两树 lane 计数同上。
+- `node checks/test/run.mjs --lane spec` / `--lane e2e`：两树均 exit 0；
+  JUnit 落 `runtime/reports/test/junit-{spec,e2e}.xml`，复制到
+  `runtime/tmp/explore/move-audit/`。
+- `git show 18cd741 --diff-filter=R --name-status -M`：29 对 old→new；比较脚本按
+  完整 classname 对齐。
+- 探针（每次恢复，`git status -- tests/` 干净）：
+  `mv tests/lib/run/run.spec.mjs{,.hidden}` → `suite-discovery` 5 pass、`--list`
+  spec 65；恢复后 spec 66。
+  另一探针：`mv tests/lib/method/md.spec.mjs tests/lib/method/md.e2e.mjs` →
+  `--list` 65/49，`suite-discovery` 5 pass。
+
+**关键输出（原文摘录）：**
+
+```text
+parent: checks 53 / spec 66 / e2e 48 / entry 1
+head:   checks 53 / spec 66 / e2e 48 / entry 1
+spec: 66 file(s) (spec=66) exit 0 (parent 9.1s, head 13.9s)
+e2e:  48 file(s) (e2e=48) exit 0 (parent 67.4s, head 35.9s)
+spec moved suites: 18, bad=0
+e2e  moved suites: 11, bad=0
+hidden suite: suite-discovery # pass 5 / # fail 0
+suffix move: spec 65 / e2e 49, suite-discovery # pass 5 / # fail 0
+```
+
+**证据：** `runtime/tmp/explore/move-audit/`（README、4 份 JUnit、4 份日志、
+`renames-18cd741.txt`、`round29-compare.py`、探针日志）；对照树
+`move-parent` / `move-head`。
+
+**未跑：** 113/53 两波的逐用例对照（R30）；归档引用的全量（R32；R29 已发现 3 张断链）；
+`doc-structure` / `spec-trace` 的对抗变异（R31）；pending migration 的预演（R33）；
+`pnpm test:checks` / `docs-links` 全跑（R32）。
+
+## Round 30（setup / goal 邻面 + 搬动守卫：8 张卡）
+
+**选面理由：** Round 29 在搬动面找到 3 个缺口（漏套件、改后缀、归档断链）；用户点名
+`setup` / `goal` 的“静默自主”低置信面。本轮把同一方法用到三个最便宜的邻面：setup
+的真实 CLI 写入、goal 的 keyless 合同、以及搬动守卫的“绿灯是否真的咬住”。
+
+**本轮边界：** 只读 + keyless；setup 用 fake `dsh` / fake `HOME` 的标准部署夹具，不写
+真实 `~/.dsh`；goal 只复核已有 `trace.spec.mjs` 的 keyless 合同，不开 live；不改产品
+代码、测试、契约；所有探针在 `runtime/tmp/explore/`。
+
+| ID | 假设 | 独立 oracle | 结果 |
+|---|---|---|---|
+| R30-H1 | profile 名是 registry 的键：合法名字写入自己的记录，doctor 能读回 | deployment「Setup records an installed deployment」；`writeSetup` 的 merge 语义 | **refuted** → [BUG-076](../bugs/BUG-076-setup-proto-profile-loses-record.md)（`__proto__` 记录丢失，doctor 仍 PASS） |
+| R30-H2 | setup 只记录它验证过的 CLI 路径 | deployment「verify the pack ... on disk ... CLI path」 | **refuted** → [BUG-077](../bugs/BUG-077-setup-records-missing-cli.md)（缺 `scripts/bsim/cli.mjs` 仍 exit 0） |
+| R30-H3 | `DSH_HOME` 未设时，`init` 仍拒绝默认的 `~/.dsh` | deployment「explicit home, `BSIM_HOME`, `DSH_HOME`, then `~/.dsh`」+「outside `$DSH_HOME`」 | **refuted** → [BUG-078](../bugs/BUG-078-init-writes-default-global-home.md)（unset 时写入 `$HOME/.dsh/runs`；explicit 时拒绝） |
+| R30-H4 | 丢一个套件会让 discovery 门变红 | `suite-discovery` 的 live tree；`docs/testing.md` 的套件选择 | **refuted** → [BUG-079](../bugs/BUG-079-suite-discovery-no-census.md)（藏 `run.spec.mjs`，5 pass，spec 66→65） |
+| R30-H5 | 改一个后缀不会静默换 lane | `docs/testing.md`：`.e2e` spawns the product；`lanes.mjs` | **refuted** → [BUG-080](../bugs/BUG-080-lane-suffix-silent-change.md)（`md.spec`→`md.e2e`，66/48→65/49，5 pass） |
+| R30-H6 | 搬动后 run-gates 的 internal-helper 围栏仍覆盖每个成员 | `spec-trace.spec.mjs` 的测试标题；`INTERNAL_HELPER_SUITES` | **refuted** → [BUG-081](../bugs/BUG-081-spec-trace-helper-fence-after-move.md)（`env` 搬到 `tests/cli` 后，proof 指向它仍 5 pass） |
+| R30-H7 | 缺失的 mutant 套件是配置错误，不是 KILLED | `checks/mutants/run.mjs` 的「narrowest suite that should notice it」 | **refuted** → [BUG-082](../bugs/BUG-082-mutants-missing-suite-killed.md)（缺失路径仍 `1/1 killed`） |
+| R30-H8 | 归档移动后，卡片的 live 指针仍可解析 | `_backlog/AGENTS.md` 归档约定 | **refuted** → [BUG-083](../bugs/BUG-083-archive-links-broken-after-move.md)（3 张 `../issues/` 断链；`docs-links` 跳过 archive） |
+| R30-H9 | close/blocked 的 goal 合同拒绝 active，接受 complete/blocked | `tests/lib/evidence/trace.spec.mjs` 的 goal 用例；D116/D123 | **confirmed（keyless only）** — active/blocked/empty 均有命名用例；本轮未发现新 goal 缺陷，live 未跑 |
+
+**实跑与证据：**
+
+- setup 探针（fake `dsh` / fake `HOME`）：
+  `runtime/tmp/explore/setup-hunt/proto-profile-probe.mjs`、
+  `missing-cli-probe.mjs`、`global-init-probe.mjs`、`global-home-probe.mjs`；
+  输出与退出码见卡内「复现」。
+- 搬动探针：`runtime/tmp/explore/move-audit/`
+  （`probe-hidden-*`、`probe-suffix-*`、`probe-spec-trace-env.log`、
+  `probe-mutant-missing-suite.log`、`probe-archive-links.log`）。
+- goal：只读 `tests/lib/evidence/trace.spec.mjs` 的 `trace gate requires a completed
+  run goal at close`、`a blocked run with an active goal fails the trace gate` 等，
+  未新增 live 证据。
+
+**结果：** 8 个 confirmed（全部 P2），已直接开卡并置 `修就绪`、`fix: none`；本轮
+未改产品代码、测试、契约。goal 面 keyless 合同完整，未找到第 9 个缺陷；不把“没找到”
+写成“没有 goal bug”，live 仍标 owner。
+
+**未跑：** goal 的 live 停/续跑轮（需要一次小预算会话）；R31 的四类守卫对抗矩阵；
+R32 的 `6348fd4` 归档引用全量；R33 的 pending migration 预演。
+
+## 历史：run-settings 面（Round 1–28）
+
+> 以下为原卡 2026-11-12 → 2026-11-13 的记录，保留原文与旧结论；不再排轮。
+> 引用时按 Round 编号；原宪章 X1–X5 的 run-settings 面已收口，未决只剩 B5（见下）。
+
+### 原问题与期望结果（run-settings，2026-11-12）
 
 `run-settings` 波次在 2026-11-12 由三个 change 落地：`run-posture-contract`、
 `run-start-at-h0`、`run-settings-surface`。三块都通过了当时的 keyless 门禁，也有一次 zh
@@ -40,7 +284,8 @@ type: Task
 真页面 / 小预算 live；每格给 `confirmed / refuted / unverified` 判决、证据坐标、
 bug 卡或观察。不写「没有 bug」；未跑面逐条保留并标 owner。
 
-## 当前情况
+
+### 原当前情况（run-settings，2026-11-12）
 
 - 三个 change 已归档：
   [run-posture-contract](../../openspec/changes/archive/2026-11-12-run-posture-contract/proposal.md)、
@@ -67,7 +312,8 @@ bug 卡或观察。不写「没有 bug」；未跑面逐条保留并标 owner。
   `_backlog/issues/` 只剩本卡，`_backlog/bugs/` 无 live bug，`openspec/changes` 无
   active change。
 
-## 探索宪章（轮转面）
+
+### 原探索宪章 X1–X5（run-settings）
 
 | ID | 面 | 为什么低置信 | 首批入口 |
 |---|---|---|---|
@@ -83,7 +329,7 @@ bug 卡或观察。不写「没有 bug」；未跑面逐条保留并标 owner。
 - 重跑已经稳定的全量门禁（`pnpm verify` 的 pack-install 等）；只在需要的面抽样。
 - 把单场 live 写成稳定；把未跑折成 PASS；把「页面能打开」当成「值能消费」。
 
-## 方法（每轮固定）
+### 原方法（每轮固定，2026-11-12）
 
 1. **选面 + 先写期望**：从宪章选一个面，先写 6–10 条可证伪假设和独立 oracle；
    oracle 只能是归档验收 / design / D-line / 合同 / 用户可见承诺，不拿实现当 oracle。
@@ -106,7 +352,7 @@ bug 卡或观察。不写「没有 bug」；未跑面逐条保留并标 owner。
 **证据落点：** `runtime/tmp/explore/`（gitignored，可复跑）+ 卡内 Round + 需要的真页面
 截图 / 会话 id；命令面记原文，文件面记路径 / 大小 / 哈希 / mtime。证据 ≤ 8 MiB。
 
-## Round 1（X1 设置存储/路由 + X2 入口标签 + X4 语言/自定义映射）
+### Round 1（X1 设置存储/路由 + X2 入口标签 + X4 语言/自定义映射）
 
 **选面理由：** 这是最便宜、最容易复跑的一轮，且正好覆盖归档验收里证据最薄的几条：
 设置存储的坏形状、入口按钮 B3、语言 B4、custom 的消费。X3 的 live H0 和 X5 的
@@ -195,7 +441,7 @@ R1-H9b: output enums diverge — settings-only=["auto","custom"] posture-only=[]
 - X5：`export/import` 是否保留 posture；v10 老 run；旧创建路由/组件与新 H0 共存；
   `retire-new-case-form` 落地后的回归。
 
-## Round 2（X1/X2/X3/X5 修复回归 + 新面）
+### Round 2（X1/X2/X3/X5 修复回归 + 新面）
 
 **选面理由：** Round 1 修完后，最大的未知不再是原实现，而是**修复本身**：新的共享
 settings store、locale handoff、workspace guard、binding 路径和 posture parser 都是
@@ -255,7 +501,7 @@ change 已按用户授权的 closeout 归档。
 `export/import` posture、v10 老 run、旧创建路由回归；X2 真页面 B3 after 截图、
 B5 只读语义、真实会话切换。
 
-## Round 3（X3 相邻：host auto-link 的 settle）
+### Round 3（X3 相邻：host auto-link 的 settle）
 
 **选面理由：** Round 2 修了绑定 ownership，但 host auto-link 的**重试生命周期**还没打：
 一个 session 在第一轮事件时没有 case，是否就被永久标记为 settled？
@@ -275,7 +521,7 @@ B5 只读语义、真实会话切换。
 **未跑：** 同 Round 2 的 live H0 / export-import / 真页面；本轮只做了 host 监听器的
 keyless 回归。
 
-## Round 4（X1 相邻：locale 不能被一次保存丢掉）
+### Round 4（X1 相邻：locale 不能被一次保存丢掉）
 
 **选面理由：** Round 2 修了 locale 的写入/竞态，但「一次保存能不能把已经记录的
 locale 擦掉」还没判。规范写得很硬：`no save may drop it`。
@@ -292,7 +538,7 @@ locale；新增 writer 测试。`pnpm test` 1083 pass / 0 fail；`verify:fast` 1
 
 **未跑：** 同前，live / 真页面仍留待后续轮。
 
-## Round 5（X2 相邻：locale 重试的版本）
+### Round 5（X2 相邻：locale 重试的版本）
 
 **选面理由：** Round 4 修了「null 不能丢 locale」，但重试 timer 捕获旧 locale；
 界面语言在重试等待中切换时，旧 timer 可能写回旧值。
@@ -309,7 +555,7 @@ locale；新增 writer 测试。`pnpm test` 1083 pass / 0 fail；`verify:fast` 1
 
 **未跑：** live / 真页面仍待后续轮。
 
-## Round 6（X3 相邻：客户端 bind 失败的恢复）
+### Round 6（X3 相邻：客户端 bind 失败的恢复）
 
 **选面理由：** host 侧的 bind 失败响应已被绑定守卫覆盖，但客户端如何对待一次
 非 2xx 的 `/bizsim/session/enter` 还没判。
@@ -325,7 +571,7 @@ token；effect 只依赖 `failure.code`，轮询无法重跑。改为检查 `ok`
 
 **未跑：** live H0 / export-import / 真页面仍待后续轮。
 
-## Round 7（X3 live H0 首次实跑）
+### Round 7（X3 live H0 首次实跑）
 
 **做法：** 用已有 dev GUI（3132，operator workspace）+ headless Chrome
 （`--no-sandbox`）打开真实页面，贴 `tests/fixtures/bp/sample.md`，等 H0 卡出现。
@@ -346,7 +592,7 @@ token；effect 只依赖 `failure.code`，轮询无法重跑。改为检查 `ok`
 
 **未跑：** H0 确认建案/绑定、export-import、真页面 B3/B5/会话切换。
 
-## Round 8（X3 live：停的提交与 goal 生命周期）
+### Round 8（X3 live：停的提交与 goal 生命周期）
 
 **做法：** 重新打开同一 H0 会话，选 `停` → `下一题` → `提交`，再读 case 列表与 goal 状态。
 
@@ -367,7 +613,7 @@ token；effect 只依赖 `failure.code`，轮询无法重跑。改为检查 `ok`
 **证据：** `runtime/tmp/explore/live-h0/{stop3.json,stop3.png,state.json}`；case
 before/after 一致，`state.json` 含「继续执行目标」/「受阻的目标」。
 
-## Round 9（X3 live：H0 确认建案 + bind 顺序）
+### Round 9（X3 live：H0 确认建案 + bind 顺序）
 
 **做法：** 新会话贴 sample BP，H0 选 `确认` → `提交`，等 case 目录出现后读 state /
 frame / session log。
@@ -393,7 +639,7 @@ live H0 在 Round 10 复跑通过。
 `session-<redacted>`（seq 83/85 失败，113/115 切 cwd，
 125 成功）。
 
-## Round 10（X3 live 复跑：bind order 修复验证）
+### Round 10（X3 live 复跑：bind order 修复验证）
 
 **做法：** 用 Alpine Robotics 的另一份 BP 新建会话，H0 确认建案，检查模型是否按新
 skill 先切 working directory 再 bind。
@@ -409,7 +655,7 @@ skill 先切 working directory 再 bind。
 `runtime/tmp/explore/live-h0-confirm2/result.json` 与
 `runtime/tmp/explore/live-h0-confirm2` 的截图/session log（id 已 redact）。
 
-## Round 11（X2 真页面：B3 after）
+### Round 11（X2 真页面：B3 after）
 
 **做法：** 复用 dev GUI，headless Chrome 打开新任务页，点 composer 的
 `设置 · 自动`，在右栏选「快」，观察入口与 settings 文件。
@@ -424,7 +670,7 @@ skill 先切 working directory 再 bind。
 时仍显示「保存中…」（locale 同步可能还在队列），但文件已 fast；B5 / 会话切换
 仍未跑。
 
-## Round 12（X5：export/import + v10）
+### Round 12（X5：export/import + v10）
 
 **做法：** v11 case（language en + 合法 posture）export → import，比较 language 与
 `## Run posture`；v10 case 去掉 posture 后跑 `frame` gate。
@@ -437,7 +683,7 @@ skill 先切 working directory 再 bind。
 **证据：** `runtime/tmp/explore/round12-x5.mjs` 输出。没有新 bug；X5 的
 export/import + v10 面 **PASS**。旧创建路由/旧表单回归仍留待后续。
 
-## Round 13（X3 live：修复后的停 + 设置消费）
+### Round 13（X3 live：修复后的停 + 设置消费）
 
 **做法：** 新会话重新贴 sample BP，等 H0 卡，选 `停` → `提交`；检查 case 列表、
 goal 状态和 H0 文案是否消费了 Round 11 写入的 `pace: fast`。
@@ -451,7 +697,7 @@ goal 状态和 H0 文案是否消费了 Round 11 写入的 `pace: fast`。
 **判决：** D123 的 live 修复 **PASS**；没有新 bug。证据：
 `runtime/tmp/explore/live-h0-stop-afterfix/result.json` + `stop.png`。
 
-## Round 14（宪章覆盖表 / 收口判断）
+### Round 14（宪章覆盖表 / 收口判断）
 
 **本轮不新增代码或 bug**；只读复核 X1–X5 的证据与未跑面。
 
@@ -466,7 +712,7 @@ goal 状态和 H0 文案是否消费了 Round 11 写入的 `pace: fast`。
 **结论：** 探索宪章的主要面已有结论；剩余是 **B5 语义（用户决定）**、**真页面会话
 切换**、**旧创建路由回归**。没有「没有 bug」的结论；未跑面保留 owner。
 
-## Round 15（X2 收尾：saving 状态）
+### Round 15（X2 收尾：saving 状态）
 
 **观察：** live B3 保存后 `_run-settings.json` 是 fast，入口是 `设置 · 快`，但页面
 10s 后仍显示「保存中…」。用真实 bundle 的 hook harness 同时挂载 entry + tab，
@@ -476,7 +722,7 @@ host 时序/队列观察。
 **测试：** 新增 `a successful settings save clears the saving status`（entry + tab
 同时挂载），`pnpm test` 1087 pass / 0 fail。
 
-## Round 16（X2 会话切换 + X5 旧路由回归）
+### Round 16（X2 会话切换 + X5 旧路由回归）
 
 - 新增 hook 测试 `the settings page follows a session workspace switch`：cwd A → B，
   页面读取 B 的 settings 并显示「慢」；**PASS**。
@@ -490,7 +736,7 @@ host 时序/队列观察。
 没有新 bug；X2 会话切换和 X5 旧路由从 unverified 变为 keyless PASS。B5 语义仍
 待用户决定。
 
-## Round 17（X2 生命周期：卸载后的 locale 重试）
+### Round 17（X2 生命周期：卸载后的 locale 重试）
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
@@ -503,7 +749,7 @@ host 时序/队列观察。
 **全局门禁：** `openspec:check`/`verify:fast` 仍被并发 `closeout-evidence-gate`
 的空 Delivery Record 阻塞；本卡 active change 单独 valid。
 
-## Round 18（收口判断）
+### Round 18（收口判断）
 
 - 无新 bug；Round 17 的 unmount locale retry 已修复/归档，`pnpm test` **1094
   pass / 0 fail**。
@@ -512,7 +758,7 @@ host 时序/队列观察。
   Delivery Record 阻塞；本卡两个 active change 单独 `openspec validate` valid。
 - 只剩用户决定：B5 语义、两个 protected change review。没有新的高置信未跑面。
 
-## Round 19（bug 收口）
+### Round 19（bug 收口）
 
 - `session-binding-ownership` 与 `h0-bind-order` 已按 protected 流程归档；两张 P1
   bug 卡同 closeout 关闭。
@@ -524,7 +770,7 @@ host 时序/队列观察。
 - 34 张 bug 卡全部 `已修`，`_backlog/bugs/` 已无 live bug；本卡剩余面只有 B5
   语义与未跑面，不再是 bug 阻塞。
 
-## Round 20（基线重估：29 次提交后，探索面还剩什么）
+### Round 20（基线重估：29 次提交后，探索面还剩什么）
 
 **触发：** 本卡最后一轮写于 `0ff2e90`（Record the bug closeout on the exploratory
 issue）；此后到 HEAD `31a922d` 共 **29 次提交**（从开卡基线 `878826c` 起算 42 次）。
@@ -606,7 +852,7 @@ issue）；此后到 HEAD `31a922d` 共 **29 次提交**（从开卡基线 `8788
 4. **停**：R21 无「不咬」的断言且 B5 有答案后，按 `已结 --review` 收口；不再新增
    产品面。
 
-## Round 21（回归守护：15 个变异，1 条测试空转）
+### Round 21（回归守护：15 个变异，1 条测试空转）
 
 **做法：** 在 `runtime/tmp/explore/mutant-tree`（`git worktree` at HEAD `31a922d`，
 `node_modules` 与 `vendor/dsh` 软链）里逐个撤回修复，跑命名断言
@@ -652,7 +898,7 @@ POST（`MOUNTED_POSTS 2`），把 cleanup 撤掉后仍 1 pass，说明永久回�
 
 **未跑：** R9 bind-order 的 skill/host 断言未变异；R22 真页面、R23 live 仍未跑。
 
-## Round 22（客户端：真 bundle + 真路由，3 张卡）
+### Round 22（客户端：真 bundle + 真路由，3 张卡）
 
 **选面理由：** client 覆盖率仍然最薄（`surfaces/cases.mjs` 8%、`store.mjs` 17%、
 `surfaces/brief.mjs` 55%），而 `.mjs` 拆分后真实 locale/链接/打开路径都跨
@@ -682,7 +928,7 @@ client→host 两层。本轮用真 `loadBundle` + `hooksRuntime` + 真实 handl
 
 **未跑：** 真页面（R22 的浏览器形态）；H22-H4/H5/H7/H8/H9 只做了 hook/路由级复现。
 
-## Round 23（host/CLI 拒绝边界：4 张卡 + 1 观察）
+### Round 23（host/CLI 拒绝边界：4 张卡 + 1 观察）
 
 **选面理由：** 2026-11-13 的 init/adopt/setup 修复都只覆盖了 happy path；拒绝路径的
 “不写、不留、不越界”是共享边界，最容易被新入口绕过。
@@ -702,7 +948,7 @@ exit 2 + `home/project` 存在。
 
 **未跑：** Windows 路径（`normalizePath` 只剥 `/`）仍是 portability 观察，未开卡。
 
-## Round 24（run 生命周期 / gates：7 张卡 + 2 观察）
+### Round 24（run 生命周期 / gates：7 张卡 + 2 观察）
 
 **选面理由：** 最近一系列 change 改了 candidate set、H2 phase、publish、posture 与
 PEV lane；这些 gate 的负例最容易只测“错误 phase”，漏掉“正确 phase 的错误路径”。
@@ -742,7 +988,7 @@ bad ledger → handler rejected（EISDIR/EACCES/ENOTDIR）；`04-settings-trunca
   `deployment`/`client`/`store`。
 - 全量 `pnpm test` 未在本轮跑；`openspec:check` PASS；15 张卡均过 guard。
 
-## Round 25（gates：trace / panel + 1 refuted）
+### Round 25（gates：trace / panel + 1 refuted）
 
 **选面理由：** 上一轮打了 candidate/publish/posture 的路径；本轮换到 trace 与 panel
 这两个“门禁只看文件存在/phase”的薄弱处。工作树里有并发修复，本轮刻意只读
@@ -760,7 +1006,7 @@ active goal + analyst/critic child → `{ok:true, errors:[]}`；panel 内联脚�
 RUBRIC/brief/3 verdict + 空 PANEL.md → `{ok:true, errors:[]}`；FINAL whitespace
 Open gaps → 失败（refuted）。
 
-## Round 26（CLI/读边界：6 张卡）
+### Round 26（CLI/读边界：6 张卡）
 
 **选面理由：** trace/panel 是 gate；本轮看“gate 之外的写/读/诊断路径”：
 doctor、list/index、restore、adopt/migrate 复制、publish receipt。仍避开工作树
@@ -800,7 +1046,7 @@ symlink → exit 0 + 目标 symlink；publish 用 DRAFT 的 seq 7 + FINAL receip
   `lib/case-adopt.mjs`、`lib/publish.mjs`；`cockpit/*` 等正在被修复的文件未用于
   新结论。
 
-## Round 27（修复波之后：未修观察 + 修复自带边界，8 张卡）
+### Round 27（修复波之后：未修观察 + 修复自带边界，8 张卡）
 
 **触发：** 上一轮 23 张卡已在 `f7b5810` 修复并归档；HEAD `6fc2e61` 是修复后的代码。
 本轮专门打「修复没覆盖的旧观察」和「修复本身的新边界」，不重复已归档 bug。
@@ -836,7 +1082,7 @@ symlink → exit 0 + 目标 symlink；publish 用 DRAFT 的 seq 7 + FINAL receip
 - 累计探索产出 **31 张 bug 卡**：23 张已在 `f7b5810` 归档修复，8 张是本轮新 live。
 - 当前工作树干净；`pnpm openspec:check` 待本轮卡面校验；全量 `pnpm test` 未跑。
 
-## Round 28（修复波后新边界：gate 形状 / 写入原子性 / case target，7 张卡）
+### Round 28（修复波后新边界：gate 形状 / 写入原子性 / case target，7 张卡）
 
 **触发：** 上一轮 8 张卡已由后续 fix wave 修复并归档（`03a7096`/`ee9434b`/`e116585`）；
 本轮避开已修面，转打 gate 的 section 解析、brief 写入、basis digest、case target 和
@@ -874,100 +1120,110 @@ publish 的 FINAL identity。旧 client 复现（poll/cases/process/run-set/loca
 - 当前工作树有并发 fixer 的归档移动（不是本卡产物）；本轮只用 clean/当前 HEAD 复现，
   不把并发改动当新缺陷。
 
+
 ## 未决问题
 
-1. **语言来源用哪条**：首条消息的结构化可见前缀、DSH 会话元数据、还是客户端 bounded
-   route？三个都能做到「不新增 state 字段」，但影响 `start` skill 与客户端契约；
-   P1 修复前需要定一个。
-   **R20 状态：已关闭** — `run-language-at-h0` 选了 locale 路线（`--language` >
-   `_run-settings.locale` > `zh`），归档记录见「已结 BUG」。
-2. **custom 的收敛方式**：是给 evidence/output 增加一张 settings→posture 映射表，
-   还是干脆从设置页移除 `custom`、只保留可枚举值 + `auto`？`named_human` 是否要成为
-   一级选项？这决定 B2 的「自由输入」是否还成立。
-   **R20 状态：已关闭** — `run-settings-custom-contract` 采用 `POSTURE_MAP` +
-   `named_human`；`run-settings.spec.mjs` 的映射断言固定了该选择。
-3. **B3 的默认证**：默认按钮是「设置」还是「设置 · 自动」？归档卡只写了改值后的
-   `设置 · 快`，没写默认；修复时不要自造。
-   **R20 状态：已关闭** — 默认是 `设置 · 自动`
-   （`cockpit-settings-client.spec.mjs:267`；R11 live 同）。
-4. **B5 的语义**：`H0 之后设置页只读` 是指「当前 run 不可改」还是「页面整体禁用」？
-   当前实现是 workspace 默认，仍可影响下一次 run；需要合同/用户确认，不能直接当 bug。
-   **R20 状态：仍开放** — 唯一需要用户决定的问题；R22 以它为前提。
-5. **重复 posture 表 / 普通目录**：是 hardening（下一轮观察）还是材料性缺陷？
-   当前证据不足以判 P 级，先保留 owner。
-   **R20 状态：拆分** — 重复 posture 已由 `posture-single-table` 修并由
-   `posture.spec.mjs` 覆盖；普通目录仍是观察，owner `run-protocol`。
+1. **搬动守卫的最小形态**：要不要在仓库里钉一份 suite / case census（文件路径 + 用例
+   名 / 数量），让“少一个套件 / 换一个 lane”直接红？候选落点：
+   `suite-discovery.test.mjs` 的 live tree 检查，或一个新的 `move-census` 守卫。
+   R30 已证明缺口（BUG-079/080）；R31 决定守卫形态，本卡不直接改测试。
+2. **pending migration 的 AC6**：`test(` 计数应换成“逐用例集合 + lane + helper 解析”
+   的 pre/post 对照；这需要改 migration 卡的验收，但本卡不改那张卡，只提供可复跑的
+   recipe（R33）并交 owner。
+3. **归档引用**：`docs-links` 有意跳过 archive；59 张 bug 卡改号后，归档里的旧路径
+   属于历史还是应保持可点？R30 已把 3 张断链开成 BUG-083；是否加一条只查链接存在、
+   不查语义的窄门禁，由 owner `docs` 在修复时决定。
+4. **B5 语义（原卡 #4）**：`H0 之后设置页只读` 是“当前 run 不可改”还是“页面整体
+   禁用”。仍是 run-settings 面的唯一开放问题，owner 用户；不属于搬动面，本卡不再
+   为它排轮。
+5. **本卡文件名**：仍叫 `2026-11-12-exploratory-run-settings.md`。改题不改地址是
+   有意的（20 处归档引用）；是否在收口时做一次带引用跟随的改名，留到 `已结` 前由
+   用户决定。
 
 ## 下一步
 
-1. **B5 语义（用户决定）**：`H0 之后设置页只读` 是「当前 run 不可改」还是「页面整体
-   禁用」；当前实现是 workspace 默认，仍影响下一次 run。需要合同决定，不能直接当
-   bug。
-2. **R21 回归守护（已完成，见 Round 21）**：15 个变异中 13 个在正确层变红；M10
-   是冗余重试路径；M11 的 unmount 测试空转，已开 P2
-   [BUG unmount-test](../_archive/bugs/BUG-050-unmount-locale-retry-test-not-biting.md)
-   （`修就绪`，test-only），修复后回填。
-3. **R22–R28（已完成，见上）**：累计 38 张探索卡（31 已归档，7 本轮 live）；
-   修复走各自的 fix change（同根因/问题域可共享一个），不在本卡做。
-4. **B5 真页面（用户决定后）**：refactor 后的 `设置 · 自动` / `设置 · 快`、会话切换、
-   B5 只读语义；旧 `/cases/new` 不再被广告，不排回归轮。
-5. **R23 live（可选，小预算）**：`dev/headless.sh` 验 A5「改快」、custom 复述、en H0；
-   跑不了就逐项标 owner。
-6. **收口**：本卡是 0-change 探索卡；产出是证据与 23 张 bug 卡。B5 有答案后按
-   `已结 --review` 归档，不把“抓到卡”写成“已修复”。
+1. **R30 已完成（见 Round 30）**：setup / goal 邻面 + 搬动守卫，8 张 P2 卡已开并置
+   `修就绪`；goal 面只做了 keyless 复核，live 仍未跑。
+2. **R31（M3）· 守卫咬合矩阵**：在对照树里做四类破坏（藏套件、改后缀、搬回、proof
+   重锚），记录哪条守卫红、红在什么断言；R30 已把前两类开成 BUG-079/080/081，R31
+   补 `doc-structure` / `doc-maps` / `spec-trace` 的其余咬合面。
+3. **R32（M1/M2/M4）· 两波旧改名与引用**：对 `84564c3`（53）与 `18c818a`（113）做
+   parent / child 的逐用例集合与内容 allowlist；`6348fd4` 的 59 张卡改号 + 归档移动
+   + live docs 的 inline 路径；`pnpm test:checks`、`docs-links`、`test:bilingual` 在
+   clean worktree 各跑一次，记录 file / case 计数与报表落点。
+4. **R33（M6）· 给下一波搬动预演**：在 worktree 里按 migration 卡的阶段 1 搬一族
+   `tests/checks`，用 R30 的 census 做 pre/post；把 recipe 交给 migration 卡 owner，
+   不改那张卡。若 R33 证明 AC6 不够，补 BUG-079 的修好判据或开 test-harness 卡。
+5. **R34（可选）· goal live**：一次小预算会话验 H0 stop 的 goal complete、H2 前
+   pause/resume、blocked 终态；跑不了就保留 owner，不把 keyless 合同当 live 证据。
+6. **收口**：M1–M6 每面至少一轮或写明未跑 + owner；confirmed 全部有卡或观察；
+   `pnpm backlog:status` 无阻塞；按 0-change `已结 --review` 关闭，不留“没有副作用”
+   的结论。
 
 ## 方案与取舍
 
 **S1（采用）· 一张 0-change 探索卡 + 每轮假设表 + 独立 bug 卡**
 
-- 本卡只做探索与证据；发现缺陷另开 bug 卡，修复走各自的 fix change（同根因/问题域可共享一个）。
-- 0-change 的理由：探索本身不产生产品契约；如果写成 change，会把「找 bug」和
-  「修 bug」混在一个批准边界里，也会让未跑面看起来像已交付。
-- 收益：每轮可停、可复跑、可审计；bug 卡能独立分诊；不把探索写成第二套测试门禁。
+- 本卡只做探索与证据；发现缺陷另开 bug 卡，修复走各自的 fix change（同根因 / 问题域
+  可共享一个）。
+- 0-change 的理由：探索本身不产生产品契约；写成 change 会把“找副作用”和“修副作用”
+  混在一个批准边界里，也会让未跑面看起来像已交付。
+- 收益：每轮可停、可复跑、可审计；bug 卡能独立分诊；不把探索写成第二套门禁。
 
-**S2 · 只给 run-settings 补一组 keyless 测试**
+**S2 · 直接相信每波搬动的“全绿 + no behavior delta”**
 
-- 否决。测试能证明已有断言，但不能发现「验收表里根本没写进测试」的缺口；B3/B4/B5
-  正是这种缺口。测试是探索的产物，不是探索的替代。
+- 否决。Round 29 的 H6/H7 已证明：藏掉一个套件、改一个后缀，守卫仍绿；绿灯能证明
+  “跑过的通过”，不能证明“集合与语义未变”。这正是本卡要盯的缝。
 
-**S3 · 直接开一个全仓 continuous bug-hunt**
+**S3 · 先补一个永久 census 守卫，再做探索**
 
-- 否决。当前最薄的面是刚落的 run-settings 波次；全仓扫描会稀释证据，也会把
-  owner 不明的基础设施问题混进来。先把这一波打透，再决定是否扩面。
+- 否决（作为前置）。census 是探索的候选产物，不是前提；先写守卫会把“应该钉什么”
+  当成已知，漏掉 lane / fixture / proof 这些还没测的面。R30/R31 之后再决定守卫形态。
 
-**S4 · 把 B3/B4/B5 当成已知未做，直接修**
+**S4 · 回滚最近的搬动**
 
-- 否决。先按 oracle 判「是缺陷还是验收没做」，再决定修复载体；否则会把
-  「没实现」和「实现错了」混成一个补丁，也会跳过复现。
+- 否决。搬动本身是想要的（地址更可找）；问题是有没有副作用，不是要不要搬。回滚会
+  把已知的地址收益一起丢掉，还会制造一次新的搬动。
+
+**S5 · 把 pending migration 挡住，等本卡结论**
+
+- 否决（作为硬门）。那会把一张 `待落地` 的布局卡无限期挂起；改为在 migration 的
+  change 内要求 pre/post 对照（R33 提供 recipe），不新增全局 gate。
 
 **关键取舍：**
 
-- **为什么先 keyless 后 live**：语言、custom、路由、入口标签都能在无模型下判定；
-  只有 H0 的「模型是否按设置复述」必须 live。先 keyless 能把 live 预算留给真问题。
-- **为什么 bug 卡不写修复方案**：本卡不改产品代码；修复方案属于 bug 卡的 `## 修好判据`
-  或后续 change，避免探索卡越权。
-- **为什么保留未跑面**：单场 live 不写稳定；未跑面标 owner，下一轮继续，不用「没发现」
-  结案。
+- **为什么用 worktree 而不是工作树**：工作树有并发会话的未提交改动；对照必须取
+  提交树，否则 parent / child 差的不止搬动。
+- **为什么按完整路径比较 JUnit**：`brief.e2e.mjs` 在 `tests/cli/` 与
+  `tests/lib/gates/` 同名；按 basename 会把两个套件合并，掩盖用例在两者间漂移。
+- **为什么不跑 live**：搬动面是 keyless 可判的；只有模型可见路径（`presets/`
+  `skills/` `scaffold/`）的搬动才需要 live，本轮没有。
+- **为什么 bug 卡不写修复方案**：本卡不改产品代码；修复方案属于 bug 卡的
+  `## 修好判据` 或后续 change，避免探索卡越权。
 
 ## 验收标准
 
-1. X1–X5 每个面至少跑一轮，或逐项写「未跑 + 原因 + owner」；每轮有选面理由、
-   假设表、实跑证据、逐格判决。
-2. 每格判决只能是 `confirmed / refuted / unverified`；confirmed 必须有 bug 卡或
-   观察落点；unverified 必须写为什么没跑、下次从哪进。
-3. 发现缺陷立即开 `_backlog/bugs/` 卡；本卡不改产品代码，bug 卡的 `fix` 由后续
-   分诊决定。
-4. 每轮追加 `## Round N` 并同步 `pnpm backlog:status`；`pnpm openspec:check` 保持 PASS。
-5. 证据可复读：脚本路径、命令原文、文件路径/哈希、真页面截图或会话 id；不用
-   「看起来对」或单场 live 代替稳定结论。
-6. 收口时写审查记录；0-change 卡按 `none:` 理由关闭，不留下未分诊的 confirmed。
+- AC1: M1–M6 每面至少一轮，或逐项写“未跑 + 原因 + owner”；每轮有选面理由、假设表、
+  实跑证据、逐格判决。
+- AC2: 每格判决只能是 `confirmed / refuted / unverified`；confirmed 必须有 bug 卡或
+  观察落点（owner）；unverified 必须写为什么没跑、下次从哪进。
+- AC3: 四波已提交搬动（`84564c3` / `18c818a` / `18cd741` / `6348fd4`）各自有
+  parent / child 证据：套件集合、逐用例集合、lane、内容 allowlist 四者至少三项，
+  缺项写明原因；归档移动另记。
+- AC4: 守卫咬合矩阵至少覆盖“藏套件 / 改后缀 / 搬回 / proof 重锚”四类，每条给
+  守卫名与红 / 绿结果；不红的缺口有 owner 或 bug 卡。
+- AC5: 给 pending migration 一份强于 AC6 的 pre/post recipe（命令、路径、比较字段），
+  并在 worktree 里至少预演一个家族；不改 migration 卡本身。
+- AC6: 证据可在 `runtime/tmp/explore/` 复跑；本卡不改产品代码 / 测试 / 契约；收口按
+  0-change + review 关闭。
 
 ## 关闭条件
 
-- X1–X5 每面至少一轮，或逐项写未跑原因与 owner。
-- 每轮假设全部判决；所有 confirmed 已开 bug 卡或记录观察；没有悬空的 FAIL。
-- `pnpm backlog:status` 无本卡阻塞；`pnpm openspec:check` PASS；证据可复读。
-- 审查记录齐后按 0-change 关闭。
+- AC1–AC6 满足；M1–M6 每面有判决或未跑 owner；没有悬空的 FAIL。
+- 所有 confirmed 已开 bug 卡或记录观察；P0/P1 卡有 `## 本该红的检查`；修复有
+  `- 永久回归:`（若本卡期间有修复落地）。
+- `pnpm backlog:status` 无本卡阻塞；`pnpm openspec:check` PASS；证据路径可复读。
+- 审查记录齐后按 0-change 关闭；不把“抓到卡”写成“已修复”，也不写“没有副作用”。
 
 ## Change map
 
@@ -977,7 +1233,7 @@ publish 的 FINAL identity。旧 client 复现（poll/cases/process/run-set/loca
 - not_split_because: 一个探索宪章 + 每轮追加；按面拆成多张卡会让「未跑面」和 owner 分散。
 - landing_order: none
 
-## 已结 BUG（2026-11-13）
+## 已结 BUG（run-settings 面，2026-11-13，历史）
 
 R1 的三张 confirmed BUG 已修复并归档（change + card 同一 closeout）：
 
@@ -990,5 +1246,5 @@ R1 的三张 confirmed BUG 已修复并归档（change + card 同一 closeout）
 - [入口标签](../_archive/bugs/BUG-021-run-settings-entry-label-static.md) →
   `run-settings-entry-pace`：入口按共享缓存渲染 `设置 · <档位>`，保存后即时更新。
 
-本卡剩余面（X2 会话切换 / B5、X3 live H0、X5 export/import）不变；上面的
-「先分诊 3 张 BUG」已完成。
+（2026-11-13 时点）当时剩余面（X2 会话切换 / B5、X3 live H0、X5 export/import）
+后来已由 Round 14–28 收口；上面的「先分诊 3 张 BUG」已完成。
