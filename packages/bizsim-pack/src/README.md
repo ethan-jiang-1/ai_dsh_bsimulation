@@ -21,13 +21,12 @@ behavior, then follow its imports; do not read all of `src/`.
 
 | Group | Modules | Owns |
 |---|---|---|
-| Run state | `state.mjs`, `check.mjs`, `init.mjs`, `ledger.mjs`, `decisions.mjs`, `digest.mjs`, `paths.mjs`, `workspace.mjs`, `setup-record.mjs` | phases, one writer, decisions, init, canonical paths, workspace/run-set resolution, deployment record read |
-| Gates | `gates/*.mjs` (one file per gate) | the run-gate checks; registry is `check.mjs` |
-| Case identity | `pack-id.mjs`, `compat.mjs`, `case-create.mjs`, `case-adopt.mjs`, `case-export.mjs`, `case-tar.mjs`, `case-archive.mjs` | pack identity, accept/migrate, shared case-input rules, staged adopt, export/import, archive |
-| Delivery | `publish.mjs`, `brief.mjs` (public facade), `brief-core.mjs`, `brief-readiness.mjs`, `brief-render.mjs`, `pack.mjs`, `manual.mjs` | FINAL/publish readiness, brief schema/validation, derived readiness, rendering, one-page pack, run-manual drift |
-| Navigation | `navigation.mjs` | `CURRENT.md`, route-aware entry skill |
-| Evidence | `session-log.mjs`, `trace.mjs`, `present-receipt.mjs` | log adapter, derived TRACE, portable receipt |
-| Method | `research.mjs`, `calc.mjs`, `document.mjs`, `md.mjs`, `read.mjs`, `write.mjs`, `value.mjs` | approved research, formula registry, the artifact grammar parser, structural queries over it, the `exists`/`read` pair, the shared `G17`–`G20` atomic/transactional write channel, the shared `isRecord`/`stableStringify` |
+| `run` | `state.mjs`, `check.mjs`, `init.mjs`, `ledger.mjs`, `decisions.mjs`, `digest.mjs`, `posture.mjs`, `run-settings.mjs`, `paths.mjs`, `workspace.mjs`, `setup-record.mjs`, `navigation.mjs` | phases, one writer, decisions, init, the posture table, workspace default settings, canonical paths, workspace/run-set resolution, deployment record read, `CURRENT.md` and the route-aware entry skill |
+| `gates` | `gates/*.mjs` (one file per gate) | the run-gate checks; registry is `check.mjs` |
+| `case` | `pack-id.mjs`, `compat.mjs`, `case-create.mjs`, `case-adopt.mjs`, `case-export.mjs`, `case-tar.mjs`, `case-archive.mjs` | pack identity, accept/migrate, shared case-input rules, staged adopt, export/import, archive |
+| `delivery` | `publish.mjs`, `brief.mjs` (public facade), `brief-core.mjs`, `brief-readiness.mjs`, `brief-render.mjs`, `pack.mjs`, `manual.mjs` | FINAL/publish readiness, brief schema/validation, derived readiness, rendering, one-page pack, run-manual drift |
+| `evidence` | `session-log.mjs`, `trace.mjs`, `present-receipt.mjs` | log adapter, derived TRACE, portable receipt |
+| `method` | `research.mjs`, `calc.mjs`, `document.mjs`, `md.mjs`, `read.mjs`, `write.mjs`, `value.mjs` | approved research, formula registry, the artifact grammar parser, structural queries over it, the `exists`/`read` pair, the shared `G17`–`G20` atomic/transactional write channel, the shared `isRecord`/`stableStringify` |
 
 `gates/` is the only subdirectory: a gate is one file because each is an
 independently testable red/green contract. Do not add a module for a helper that
