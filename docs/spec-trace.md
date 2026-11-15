@@ -123,6 +123,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | deployment | A case target is not a run-set directory | `tests/cli/export.e2e.mjs` :: import refuses the run-set root as a case target |
 | deployment | The setup registry preserves every profile record | `tests/cli/env.spec.mjs` :: a setup registry keeps a record for a prototype-key profile name |
 | deployment | Setup verifies the recorded CLI exists | `tests/cli/setup.e2e.mjs` :: setup refuses a pack layer without scripts/bsim/cli.mjs |
+| deployment | The resolved default home is a protected root | `tests/cli/init-workspace.e2e.mjs` :: init refuses the default global DSH home when DSH_HOME is unset |
 | run-protocol | Phases advance only through bsim | `tests/cli/surface.e2e.mjs` :: advance refuses a phase jump and leaves state unchanged |
 | run-protocol | state.json has exactly one writer | `tests/cli/concurrency.e2e.mjs` :: a held lock fails a second writer closed, then the writer proceeds |
 | run-protocol | BP and Basis are frozen | `tests/lib/run/run.spec.mjs` :: structure gate rejects a Basis changed after freeze |

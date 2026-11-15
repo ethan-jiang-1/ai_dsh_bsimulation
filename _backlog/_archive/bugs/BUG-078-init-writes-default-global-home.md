@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-16
 severity: P2
 fix: default-home-containment
+review: agent
+reviewed: 2026-11-16
+reviewer: subagent:c64fba12-c589-4c4a-b8e8-178d703ca203
+review_note: backlog:prove-red BUG-078-init-writes-default-global-home RED then GREEN; independent review PASS
 ---
 
 # BUG-078: `bsim init` writes a case under the default global DSH home

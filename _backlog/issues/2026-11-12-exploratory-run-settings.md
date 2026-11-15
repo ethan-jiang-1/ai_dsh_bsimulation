@@ -230,7 +230,7 @@ suffix move: spec 65 / e2e 49, suite-discovery # pass 5 / # fail 0
 |---|---|---|---|
 | R30-H1 | profile 名是 registry 的键：合法名字写入自己的记录，doctor 能读回 | deployment「Setup records an installed deployment」；`writeSetup` 的 merge 语义 | **refuted** → [BUG-076](../_archive/bugs/BUG-076-setup-proto-profile-loses-record.md)（`__proto__` 记录丢失，doctor 仍 PASS） |
 | R30-H2 | setup 只记录它验证过的 CLI 路径 | deployment「verify the pack ... on disk ... CLI path」 | **refuted** → [BUG-077](../_archive/bugs/BUG-077-setup-records-missing-cli.md)（缺 `scripts/bsim/cli.mjs` 仍 exit 0） |
-| R30-H3 | `DSH_HOME` 未设时，`init` 仍拒绝默认的 `~/.dsh` | deployment「explicit home, `BSIM_HOME`, `DSH_HOME`, then `~/.dsh`」+「outside `$DSH_HOME`」 | **refuted** → [BUG-078](../bugs/BUG-078-init-writes-default-global-home.md)（unset 时写入 `$HOME/.dsh/runs`；explicit 时拒绝） |
+| R30-H3 | `DSH_HOME` 未设时，`init` 仍拒绝默认的 `~/.dsh` | deployment「explicit home, `BSIM_HOME`, `DSH_HOME`, then `~/.dsh`」+「outside `$DSH_HOME`」 | **refuted** → [BUG-078](../_archive/bugs/BUG-078-init-writes-default-global-home.md)（unset 时写入 `$HOME/.dsh/runs`；explicit 时拒绝） |
 | R30-H4 | 丢一个套件会让 discovery 门变红 | `suite-discovery` 的 live tree；`docs/testing.md` 的套件选择 | **refuted** → [BUG-079](../bugs/BUG-079-suite-discovery-no-census.md)（藏 `run.spec.mjs`，5 pass，spec 66→65） |
 | R30-H5 | 改一个后缀不会静默换 lane | `docs/testing.md`：`.e2e` spawns the product；`lanes.mjs` | **refuted** → [BUG-080](../bugs/BUG-080-lane-suffix-silent-change.md)（`md.spec`→`md.e2e`，66/48→65/49，5 pass） |
 | R30-H6 | 搬动后 run-gates 的 internal-helper 围栏仍覆盖每个成员 | `spec-trace.spec.mjs` 的测试标题；`INTERNAL_HELPER_SUITES` | **refuted** → [BUG-081](../bugs/BUG-081-spec-trace-helper-fence-after-move.md)（`env` 搬到 `tests/cli` 后，proof 指向它仍 5 pass） |
