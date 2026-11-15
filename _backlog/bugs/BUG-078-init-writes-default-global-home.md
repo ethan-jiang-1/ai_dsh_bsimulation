@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-16
 severity: P2
-fix: none
+fix: default-home-containment
 ---
 
 # BUG-078: `bsim init` writes a case under the default global DSH home
