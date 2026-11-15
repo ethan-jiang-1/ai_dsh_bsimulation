@@ -98,11 +98,12 @@ B 的触发条件写进研究页，不再每次重争。
 - AC1: `doc-structure` 的 src map 断言从“提到过”改为“每个平铺 `src/lib/*.mjs` 恰好出现在 6 行
   之一”；`gates` 行按 `gates/*.mjs` 通配并断言目录非空；`posture`、`run-settings`、`navigation`
   落到 `run` 行。移走一个模块但不改表 = 红（红证明见 change 的 tasks）。
-- AC2: `tests/lib/` 下只有 `run/` `gates/` `case/` `delivery/` `evidence/` `method/` 六个目录，
-  无平铺套件；`core/` 与 `state/` 不再存在；六个目录合计 51 个套件，`pnpm test` 发现的
-  `tests/lib` 套件总数仍为 64。
+- AC2: `tests/lib/` 下是六个组目录加两个 carrier（`host/` `cockpit/`）共 8 个目录，无平铺套件；
+  `core/` 与 `state/` 不再存在；六个组合计 51 个套件，`tests/lib` 合计 61 个，`pnpm test`
+  发现的套件总数仍为 168。
 - AC3: `tests/hitl/` 含 `answers`、`egress` 两个 subject 的套件；`tests/cli/` 下出现 `env`
-  套件且仍在 spec lane；`tests/lib/README.md` 的表按 6 行写成，与盘上双向一致。
+  套件且仍在 spec lane；`tests/lib/README.md` 的表按 8 行写成（六组 + 两个 carrier），
+  与盘上双向一致，且 CLI-driving 列表等于真正 spawn 的套件。
 - AC4: 六个组名在 `src/README.md` 与 `tests/lib/` 中逐一同名（一条断言同时读两处）；
   `tests/lib/host/`、`tests/lib/cockpit/` 作为声明过的 carrier 例外被守卫点名，不与六行冲突。
 - AC5: `docs/spec-trace.md` 中每个 `tests/lib/...` proof 路径存在；`tests/README.md` 的

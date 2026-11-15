@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { isSuiteFile, suiteName } from '../../checks/test/lanes.mjs';
+import { isSuiteFile, spawnsProcess, suiteName } from '../../checks/test/lanes.mjs';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -217,23 +217,44 @@ function libMap() {
 test('the tests/lib map places every suite in the group that owns it', () => {
   const map = libMap();
   const failures = [];
-  const listed = new Set();
+  const listed = new Map();
   for (const [group, suites] of map) {
     for (const suite of suites) {
-      listed.add(suite);
-      const present = new Set(fs.readdirSync(path.join(root, 'tests/lib', group)).filter(isSuiteFile).map(suiteName));
-      if (!present.has(suite)) {
-        failures.push(`${suite} is listed under ${group}/ but no suite file names it in tests/lib/${group}/`);
+      if (listed.has(suite) && listed.get(suite) !== group) {
+        failures.push(`${suite} is listed under both ${listed.get(suite)}/ and ${group}/`);
       }
+      listed.set(suite, group);
     }
   }
+  // The table is group → suite, so a duplicate basename is ambiguous and a
+  // nested suite is invisible to a depth-one listing even though the runner
+  // discovers it. Walk the whole subtree and compare group/name pairs.
+  const onDisk = new Map();
+  const walk = (dir, group) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        failures.push(`${path.relative(root, full)}: suites live one level deep under a group, not nested`);
+        walk(full, group);
+        continue;
+      }
+      if (!isSuiteFile(entry.name)) continue;
+      const suite = suiteName(entry.name);
+      if (onDisk.has(suite)) failures.push(`duplicate suite name ${suite} in ${onDisk.get(suite)}/ and ${group}/`);
+      onDisk.set(suite, group);
+    }
+  };
   for (const entry of fs.readdirSync(path.join(root, 'tests/lib'), { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
-    for (const name of fs.readdirSync(path.join(root, 'tests/lib', entry.name))) {
-      if (!isSuiteFile(name)) continue;
-      const suite = suiteName(name);
-      if (!listed.has(suite)) failures.push(`${entry.name}/${name} is not in the tests/lib map`);
+    walk(path.join(root, 'tests/lib', entry.name), entry.name);
+  }
+  for (const [suite, group] of listed) {
+    if (onDisk.get(suite) !== group) {
+      failures.push(`${suite} is listed under ${group}/ but the file sits in ${onDisk.get(suite) ?? 'no directory'}`);
     }
+  }
+  for (const [suite, group] of onDisk) {
+    if (!listed.has(suite)) failures.push(`${group}/${suite} is not in the tests/lib map`);
   }
   assert.deepEqual(failures, [], failures.join('\n'));
 });
@@ -342,8 +363,7 @@ test('the lib map names every suite that drives the CLI', () => {
       if (entry.isDirectory()) { walk(full); continue; }
       if (!entry.name.endsWith('.e2e.mjs')) continue;
       const text = fs.readFileSync(full, 'utf8');
-      const drives = /\bbsim\(/.test(text) || /\bspawnSync\(|\bexecFileSync\(/.test(text);
-      if (drives) measured.push(suiteName(path.relative(DIR_LIB, full).split(path.sep).join('/')));
+      if (spawnsProcess(text)) measured.push(suiteName(path.relative(DIR_LIB, full).split(path.sep).join('/')));
     }
   };
   walk(DIR_LIB);

@@ -1156,13 +1156,24 @@ test('seamProofErrors rejects run-gates trace rows and mutant suites pointing at
   assert.match(errors.join('; '), /spec-trace.*run-gates.*internal helper suite.*document\.spec\.mjs/);
   assert.match(errors.join('; '), /mutant.*internal helper suite.*document\.spec\.mjs/);
 
+  // A public CLI suite may share a basename with an internal helper (`calc`,
+  // `env`): only `tests/lib/**` is in scope, so the CLI proof must stay legal.
   write(root, 'docs/spec-trace.md', [
     '| Capability | Requirement | Proof |',
     '|---|---|---|',
     '| run-gates | The artifact grammar is one contract | `tests/lib/gates/artifact-gates.spec.mjs` :: grammar rules |',
+    '| run-gates | The calculator has a public door | `tests/cli/calc.e2e.mjs` :: calc is registered |',
   ].join('\n'));
   write(root, 'checks/mutants/run.mjs', `export const MUTANTS = [\n  { id: 'M1', suite: 'tests/lib/gates/artifact-gates.spec.mjs' },\n];\n`);
   assert.deepEqual(seamProofErrors(root), []);
+
+  // A composite proof hides a second suite after the first; every path counts.
+  write(root, 'docs/spec-trace.md', [
+    '| Capability | Requirement | Proof |',
+    '|---|---|---|',
+    '| run-gates | Two paths in one cell | `tests/lib/gates/artifact-gates.spec.mjs` :: ok and `tests/lib/method/document.spec.mjs` |',
+  ].join('\n'));
+  assert.match(seamProofErrors(root).join('; '), /internal helper suite \(tests\/lib\/method\/document\.spec\.mjs\)/);
 });
 
 test('guarded issue close requires itemized AC coordinates and subagent/user review on gate seam', () => {

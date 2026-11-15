@@ -369,10 +369,14 @@ const INTERNAL_HELPER_SUITES = new Set([
   'bp-source', 'calc', 'document', 'env', 'isolation', 'md', 'pack', 'paths', 'permissions', 'run-record',
 ]);
 
-/** True when a suite path names one of the internal helper subjects. */
-function isInternalHelperSuite(suite) {
-  const base = String(suite).replaceAll('\\', '/').split('/').pop() ?? '';
-  return INTERNAL_HELPER_SUITES.has(base.replace(/\.(?:spec|e2e)\.mjs$/, ''));
+/**
+ * The internal-helper suites a text points at. Only `tests/lib/**` counts: the
+ * same basename under `tests/cli/` is a public CLI suite (`calc`, `env`) and is
+ * exactly the seam these proofs are supposed to use.
+ */
+function internalHelperSuites(text) {
+  const paths = [...String(text).matchAll(/[\w./-]*tests\/lib\/[\w./-]+\.(?:spec|e2e)\.mjs/g)].map((match) => match[0]);
+  return paths.filter((suite) => INTERNAL_HELPER_SUITES.has(suite.split('/').pop().replace(/\.(?:spec|e2e)\.mjs$/, '')));
 }
 
 /** Reject `run-gates` trace rows or mutant suites that point at an internal helper suite. */
@@ -385,9 +389,9 @@ export function seamProofErrors(root) {
       const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
       if (cells.length !== 3 || cells[0] !== 'run-gates') continue;
       const [, requirement, proof] = cells;
-      const proofSuite = proof.match(/`?([^`\s]*tests\/[^`\s]+\.mjs)/)?.[1] ?? '';
-      if (proofSuite && isInternalHelperSuite(proofSuite)) {
-        errors.push(`docs/spec-trace.md: run-gates :: ${requirement} points at an internal helper suite (${proof}); prove through runGate or CLI`);
+      const helpers = internalHelperSuites(proof);
+      if (helpers.length > 0) {
+        errors.push(`docs/spec-trace.md: run-gates :: ${requirement} points at an internal helper suite (${helpers.join(', ')}); prove through runGate or CLI`);
       }
     }
   }
@@ -397,7 +401,7 @@ export function seamProofErrors(root) {
     for (const match of text.matchAll(/\bsuite\s*:\s*(['"`])([^'"`]+)\1/g)) {
       const rawSuite = match[2];
       const normSuite = rawSuite.trim().replaceAll('\\', '/').replace(/^\.\//, '');
-      if (isInternalHelperSuite(normSuite)) {
+      if (internalHelperSuites(normSuite).length > 0) {
         const near = text.slice(Math.max(0, match.index - 300), match.index + 300);
         const id = near.match(/\bid\s*:\s*(['"`])([^'"`]+)\1/)?.[2] ?? 'entry';
         errors.push(`checks/mutants/run.mjs: mutant ${id} points at an internal helper suite ${rawSuite}; target a gate or CLI suite`);

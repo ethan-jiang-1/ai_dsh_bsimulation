@@ -59,6 +59,11 @@ export function isSuiteFile(name) {
   return SUFFIXES.some((suffix) => name.endsWith(suffix));
 }
 
+/** True when a suite reaches a child process, directly or through a helper. */
+export function spawnsProcess(text) {
+  return SPAWN_DOOR.test(text) || CHILD_PROCESS.test(text);
+}
+
 /** Strip comments so a predicate quoted in a comment cannot fail or pass a file. */
 export function stripComments(text) {
   return String(text)

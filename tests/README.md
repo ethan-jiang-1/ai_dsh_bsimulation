@@ -62,7 +62,7 @@ set of files, not a mandate to read every test.
 |---|---|
 | run state, phases, decisions, settings | `lib/run/` |
 | gates and artifact shape | `lib/gates/` |
-| Basis, sources, scenarios, research | `lib/gates/sources.spec.mjs`, `lib/gates/scenario.spec.mjs`, `lib/method/calc.spec.mjs`, `lib/method/research.e2e.mjs`, `tests/hitl/egress.spec.mjs` |
+| Basis, sources, scenarios, research | `lib/gates/sources.spec.mjs`, `lib/gates/scenario.spec.mjs`, `lib/method/calc.spec.mjs`, `lib/method/research.e2e.mjs`, `hitl/egress.spec.mjs` |
 | case identity, portability, export | `lib/case/`, `cli/export.e2e.mjs` |
 | trace and session log | `lib/evidence/` |
 | pack, publish, FINAL readiness | `lib/delivery/` |
