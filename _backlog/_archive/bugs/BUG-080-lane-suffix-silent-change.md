@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-16
 severity: P2
 fix: lane-suffix-misdeclaration
+review: agent
+reviewed: 2026-11-16
+reviewer: subagent:ee23acc8-256f-4a72-8102-891e0cdc7dc6
+review_note: backlog:prove-red BUG-080-lane-suffix-silent-change RED then GREEN; independent review PASS
 ---
 
 # BUG-080: Renaming a suite suffix changes its lane with no guard red
