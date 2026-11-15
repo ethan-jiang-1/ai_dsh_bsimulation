@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-16
 severity: P2
 fix: setup-registry-identity
+review: agent
+reviewed: 2026-11-16
+reviewer: subagent:bef00db1-e8ed-42f3-86e1-5d26a9e25da6
+review_note: backlog:prove-red BUG-076-setup-proto-profile-loses-record RED then GREEN; independent review PASS
 ---
 
 # BUG-076: Profile named `__proto__` writes no setup record and doctor still PASS
