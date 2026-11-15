@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-16
 severity: P2
-fix: none
+fix: suite-set-census
 ---
 
 # BUG-079: A suite can disappear and `suite-discovery` stays green

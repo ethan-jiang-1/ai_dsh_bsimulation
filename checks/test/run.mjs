@@ -8,6 +8,7 @@ import {
   LANES,
   PRELOAD,
   discover,
+  censusErrors,
   laneOf,
   skippedByFile,
   laneViolations,
@@ -157,6 +158,11 @@ function main() {
   const violations = laneViolations(ROOT);
   if (violations.length > 0) {
     fail(`the lane grammar is broken (a spec spawns, an e2e never spawns, or a checks suite has the wrong suffix):\n${violations.map((v) => `  ${v.rel} (${v.reason})`).join('\n')}`);
+    return;
+  }
+  const census = censusErrors(ROOT);
+  if (census.length > 0) {
+    fail(`the suite census does not match the live tree:\n${census.map((error) => `  ${error}`).join('\n')}`);
     return;
   }
   if (options.list) {

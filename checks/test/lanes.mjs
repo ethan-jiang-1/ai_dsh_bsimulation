@@ -191,4 +191,63 @@ export function suiteName(rel) {
   return String(rel).replace(/(\.spec|\.e2e|\.entry|\.test)\.mjs$/, '');
 }
 
+/** The tracked baseline for the suite set; a matching tree is not re-derived. */
+export const SUITE_CENSUS = 'checks/test/suite-census.json';
+
+function readCensus(root) {
+  const file = path.join(root, SUITE_CENSUS);
+  if (!fs.existsSync(file)) return { error: `missing tracked suite census: ${SUITE_CENSUS}` };
+  let value;
+  try {
+    value = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (error) {
+    return { error: `invalid tracked suite census: ${error.message}` };
+  }
+  if (!value || value.schema !== 1 || !value.suites || typeof value.suites !== 'object' || Array.isArray(value.suites)) {
+    return { error: 'invalid tracked suite census: expected schema 1 and a suites object' };
+  }
+  return { suites: value.suites };
+}
+
+/**
+ * Every suite in the census must still exist with the same lane, and every live
+ * suite must be in the census. A removed suite is the one case disk cannot show,
+ * which is why the baseline is tracked.
+ * @returns {string[]} one message per difference, each naming the path and lane
+ */
+export function censusErrors(root) {
+  const loaded = readCensus(root);
+  if (loaded.error) return [loaded.error];
+  const live = new Map(discover(root).files.map((entry) => [entry.rel, entry.lane]));
+  const census = loaded.suites;
+  const errors = [];
+  for (const [rel, lane] of Object.entries(census)) {
+    const liveLane = live.get(rel);
+    if (!liveLane) {
+      errors.push(`suite missing from the live tree: ${rel} (lane ${lane}); restore it or run pnpm test:census`);
+      continue;
+    }
+    if (liveLane !== lane) {
+      errors.push(`suite changed lane: ${rel} (census ${lane}, live ${liveLane}); run pnpm test:census to accept the move`);
+    }
+  }
+  for (const [rel, lane] of live) {
+    if (!Object.hasOwn(census, rel)) {
+      errors.push(`suite is not in the tracked census: ${rel} (lane ${lane}); run pnpm test:census`);
+    }
+  }
+  return errors;
+}
+
+/** Write the live suite set to the tracked census; the deliberate update path. */
+export function writeCensus(root) {
+  const { files } = discover(root);
+  const suites = {};
+  for (const entry of files) suites[entry.rel] = entry.lane;
+  const file = path.join(root, SUITE_CENSUS);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify({ schema: 1, suites }, null, 2)}\n`, 'utf8');
+  return { file, count: files.length };
+}
+
 export { laneById };

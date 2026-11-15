@@ -115,6 +115,9 @@ isolated home or the `pnpm test` entry.
 Every file resolves fixtures from `tests/helpers/paths.mjs`, never from
 `process.cwd()`. A new suite must keep that property.
 
+The discovered set is tracked in `checks/test/suite-census.json`; after an
+intentional add or move run `pnpm test:census`, then commit the JSON with the suite.
+
 A new suite must also declare a lane. `checks/test/run.mjs` discovers
 `tests/**` and assigns each file by suffix (or by `tests/checks/`); a file that
 matches no lane, or a unit-lane file that spawns, fails before the run.

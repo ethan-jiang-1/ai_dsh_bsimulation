@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { ROOT } from '../helpers/paths.mjs';
 import {
   LANES,
   assignLane,
+  censusErrors,
   discover,
   laneViolations,
   misdeclaration,
@@ -75,6 +77,38 @@ test('every lane has a command, and the entry lane declares its empty owner', ()
   const entry = LANES.find((lane) => lane.id === 'entry');
   assert.equal(entry.emptyOk, true);
   assert.ok(entry.emptyOwner, 'an empty lane must name its owner');
+});
+
+test('the live tree matches the tracked suite census', () => {
+  const errors = censusErrors(ROOT);
+  assert.deepEqual(errors, [], errors.join('\n'));
+});
+
+test('a removed suite, a lane change, or a new suite fails against the census', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'suite-census-'));
+  const censusFile = path.join(root, 'checks/test/suite-census.json');
+  const suite = path.join(root, 'tests/lib/a.spec.mjs');
+  fs.mkdirSync(path.dirname(suite), { recursive: true });
+  fs.mkdirSync(path.dirname(censusFile), { recursive: true });
+  fs.writeFileSync(suite, '// a\n');
+  const writeCensus = (suites) => fs.writeFileSync(censusFile, `${JSON.stringify({ schema: 1, suites }, null, 2)}\n`);
+  try {
+    writeCensus({ 'tests/lib/a.spec.mjs': 'spec' });
+    assert.deepEqual(censusErrors(root), []);
+
+    writeCensus({ 'tests/lib/a.spec.mjs': 'e2e' });
+    assert.match(censusErrors(root).join('; '), /suite changed lane: tests\/lib\/a\.spec\.mjs \(census e2e, live spec\)/);
+
+    fs.rmSync(suite);
+    writeCensus({ 'tests/lib/a.spec.mjs': 'spec' });
+    assert.match(censusErrors(root).join('; '), /suite missing from the live tree: tests\/lib\/a\.spec\.mjs \(lane spec\)/);
+
+    fs.writeFileSync(suite, '// a\n');
+    writeCensus({});
+    assert.match(censusErrors(root).join('; '), /suite is not in the tracked census: tests\/lib\/a\.spec\.mjs \(lane spec\)/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('a skipped case is visible: the JUnit skip counter names the file', () => {
