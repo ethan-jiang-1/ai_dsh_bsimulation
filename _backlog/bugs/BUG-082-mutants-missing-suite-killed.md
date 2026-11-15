@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-16
 severity: P2
 fix: mutant-suite-preflight
@@ -62,7 +62,7 @@ startup failure is distinct from a kill.
 
 ## 修好判据
 
-- 永久回归: `tests/checks/` :: `a missing mutant suite is a config error, not KILLED`
+- 永久回归: `tests/checks/mutants.test.mjs` :: `a missing mutant suite is a config error, not KILLED`
 - A missing suite exits non-zero with the mutant id and path, and does not write a
   `KILLED` row or a green report; a surviving/killed mutant keeps its current output.
 - Boundary: `--list`, `--only`, the dirty-tree refusal, and the report shape.
