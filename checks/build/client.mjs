@@ -8,7 +8,7 @@
  * `import`/`export` syntax. The order is the old parts order (constants →
  * dictionaries → style → stores → components → surfaces → registration →
  * entry), so hoisted function declarations keep the same behaviour; the guard
- * in `tests/contracts/client-parts.test.mjs` proves the artifact is fresh.
+ * in `tests/contracts/client-modules.spec.mjs` proves the artifact is fresh.
  *
  * A real bundler would resolve the graph itself. This repo has no registry
  * access at build time, so the order is declared and verified here; the module

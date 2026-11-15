@@ -204,7 +204,7 @@ async function newCaseRoute(req, res) {
   }
 }
 
-/** Register the pack's six routes (four read-only, two write) on the host webserver. */
+/** Register the pack's seven routes (four read-only, two write, one settings pair) on the host webserver. */
 /**
  * Read-only startup workspace lookup. The client cannot read the host process
  * env or `setup.json`; this route is the bridge. It never creates a directory.

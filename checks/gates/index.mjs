@@ -3,6 +3,7 @@ import { checkComplexity } from './complexity.mjs';
 import { checkDevIsolation } from './dev-isolation.mjs';
 import { checkDevParity } from './dev-parity.mjs';
 import { checkDocsLinks } from './docs-links.mjs';
+import { checkDocMaps } from './doc-maps.mjs';
 import { checkDocumentOnly } from './document-only.mjs';
 import { checkHostBoundary } from './host-boundary.mjs';
 import { checkHygiene, hygieneViolations, localMarkdownLinks } from './hygiene.mjs';
@@ -35,6 +36,7 @@ export {
   checkStaticShapes,
   checkComplexity,
   checkDocsLinks,
+  checkDocMaps,
   checkDocumentOnly,
   checkHygiene,
   checkLedgerRouting,
@@ -62,6 +64,7 @@ export const GATE_LIST = [
     ['static-shapes', checkStaticShapes],
     ['complexity', checkComplexity],
     ['docs-links', checkDocsLinks],
+    ['doc-maps', (root) => checkDocMaps(root, { gateNames: GATE_LIST.map(([name]) => name) })],
     ['ledger-routing', checkLedgerRouting],
     ['document-only', checkDocumentOnly],
     ['release', checkRelease],

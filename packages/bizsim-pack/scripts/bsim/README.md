@@ -3,7 +3,7 @@
 > Read when: you need to find, add, or change one `bsim` verb.
 
 `cli.mjs` is a **command table and nothing else**: `parse` → lookup → `command.run`.
-All argument handling is `args.mjs`; all behavior is in `lib/`. One module per
+All argument handling is `args.mjs`; all behavior is in `src/lib/`. One module per
 verb group keeps the table readable, but it also means **a verb's file is not
 always named after the verb**. This table is that mapping.
 
@@ -28,6 +28,12 @@ always named after the verb**. This table is that mapping.
 | `setup.mjs` | setup |
 | `start.mjs` | start |
 | `uninstall.mjs` | uninstall |
+
+Not verbs:
+
+- `env.mjs` — profile/home/workspace resolution and the shared setup record readers;
+- `profile-patch.mjs` — a small, read-only view of the profile's block-YAML patch;
+- `workspace.mjs` — a stable re-export of `src/lib/workspace.mjs` for CLI imports.
 
 Two traps this table exists to close:
 

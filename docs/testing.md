@@ -63,7 +63,7 @@ cross rows; give each row its own evidence.
 | preset / skill / scaffold (model-visible) | structure contract (YAML, description, inject) | assembled surface snapshot (`snapshots/surface/`) + human diff review | a regex over the prompt text |
 | pack / install / release | `pack-artifact` (identity, digest, version) | `pack-install`: real tarball → real profile → doctor | testing install logic and claiming an install |
 | a document grammar rule | a corpus document under `tests/fixtures/grammar/` (spec lane) | the rule id it must produce | a regex over raw gate text |
-| docs / templates / process | doc gates (`docs-links`, `terms`, `doc-contract`) | shape gate (`openspec:check`) | running the full suite for one sentence |
+| docs / templates / process | doc gates (`docs-links`, `doc-maps`, `terms`, `doc-contract`) | shape gate (`openspec:check`) | running the full suite for one sentence |
 | the tests / harness themselves | their own suite + one red-capable guard | none | changing the preload without proving it runs |
 
 ## Four rules

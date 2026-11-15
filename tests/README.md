@@ -7,13 +7,16 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 |---|---|
 | `lib/` | the source map's six lib groups (`run/`, `gates/`, `case/`, `delivery/`, `evidence/`, `method/`) plus the two carriers still under lib (`host/`, `cockpit/`) |
 | `hitl/` | the two HITL suites (`hitl`, `egress`): they prove `src/hitl` |
+| `evidence/` | the recorded-turn baseline (`recorded-turn.spec.mjs`): a keyless projection of one real Lead turn from `snapshots/session/lead-short/` |
 | `contracts/` | product contracts: specs, docs↔code tables, module surfaces, authority text |
 | `checks/` | the dev gates and audits themselves (`checks/` infra) |
 | `cli/` | end-to-end `bsim` sequences (including init → closed); `surface.e2e.mjs` holds the command/flag surface |
 | `entry/` | one real tarball install into a temp profile; the low-level install gate is `pack-install` in `pnpm verify` |
 | `installation/` | install *logic* against a fake host: home resolution, profile patch, and setup/doctor boundaries; the real tarball entry lives in `entry/` |
-| `helpers/` | shared run builder, fixtures, CLI runner |
+| `helpers/` | shared run builder, fixtures, CLI runner ([helpers/README](helpers/README.md)) |
 | `fixtures/bp/` | sample BP for keyless runs |
+| `fixtures/brief/` | the v9 brief corpus: valid, hollow, and circular documents ([brief/README](fixtures/brief/README.md)) |
+| `fixtures/page/` | sanitized session log/cache for the real DSH page probe ([page/README](fixtures/page/README.md)) |
 | `fixtures/grammar/` | one valid document per artifact and one invalid document per grammar rule, each declaring `<!-- expect: Gnn -->` |
 
 ## Test types
@@ -21,6 +24,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | Type | Directory | Runner | Needs |
 |---|---|---|---|
 | library behavior | `lib/` | `pnpm test` | none for most; the suites listed under "Suites that drive the CLI" in [tests/lib/README.md](lib/README.md) spawn `bsim` and need a temp workspace |
+| recorded turn | `evidence/` | `pnpm test` | a tracked fixture only; it projects `snapshots/session/lead-short/session.v4.jsonl` and calls no model |
 | contract | `contracts/` | `pnpm test` | none |
 | CLI | `cli/` | `pnpm test` | a temp workspace + run; these test the command surface itself, not a library rule |
 | installation logic | `installation/` | `pnpm test` | temp `DSH_HOME`; a fake `dsh`, not a real install |
@@ -65,6 +69,7 @@ set of files, not a mandate to read every test.
 | Basis, sources, scenarios, research | `lib/gates/sources.spec.mjs`, `lib/gates/scenario.spec.mjs`, `lib/method/calc.spec.mjs`, `lib/method/research.e2e.mjs`, `hitl/egress.spec.mjs` |
 | case identity, portability, export | `lib/case/`, `cli/export.e2e.mjs` |
 | trace and session log | `lib/evidence/` |
+| recorded-turn baseline | `evidence/recorded-turn.spec.mjs` |
 | pack, publish, FINAL readiness | `lib/delivery/` |
 | cockpit | `lib/cockpit/`, `contracts/cockpit-*.test.mjs` |
 | bilingual UI / locale regression | `pnpm test:bilingual` (locale metadata vs dictionaries, tab/form copy, presets/reference, pack, init language) |
@@ -90,7 +95,7 @@ gitignored); `pnpm verify` writes `runtime/reports/verify/<ISO>.json`.
 The JUnit reporter is `checks/report/junit.mjs`, not Node's built-in one, for
 one reason: attribution. A case carries `classname="<test file>"` and each
 file is its own `<testsuite>`, so a red run answers "which file do I open?"
-without grepping 130 files. Node's built-in reporter stamps every case
+without grepping the suite. Node's built-in reporter stamps every case
 `classname="test"`.
 
 Local gates are tiered: every commit runs `pnpm verify:fast` (no

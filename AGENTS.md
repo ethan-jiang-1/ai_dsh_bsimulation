@@ -33,13 +33,13 @@ The chain is a budget: reach a narrow, task-specific diff without reading every 
 vendor/dsh/                  pinned DSH submodule (gitlink; init before use)
 packages/bizsim-pack/        the only publish unit: presets/skills/run scaffold/bsim/client
 _dist/                      generated handoff: tarball (ignored) + tracked 安装手册.md
-dev/                         tracked dev env: env.sh, gui.sh, vendor-build.sh, hooks
+dev/                         tracked dev env: env.sh, gui.sh, headless.sh, vendor-build.sh, hooks, overlays
 runtime/                     gitignored dev DSH home and smoke residue
 runs/                        this repo's gitignored dev run set (a workspace)
 checks/                      dev gates and audits
 probes/                      live observation (page render, page turn, session log)
 tests/                       keyless tests
-snapshots/                   tracked observation fixtures (page and session log)
+snapshots/                   tracked observation fixtures (page, session log, assembled surface)
 docs/                        current contracts, design, guides
 _backlog/                    intent: issues / bugs / research / methods / triggers; manual `_backlog/AGENTS.md`
 openspec/                    contract: specs / changes / templates; manual `openspec/AGENTS.md`

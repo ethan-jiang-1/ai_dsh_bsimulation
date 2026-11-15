@@ -36,7 +36,13 @@ const OPTIONAL_BUILD_OUTPUTS = new Set([
 
 export function checkDocsLinks(root) {
   const errors = [];
-  const roots = ['README.md', 'CHARTER.md', 'AGENTS.md', 'CONTEXT-MAP.md', 'docs', 'checks', 'tests', 'probes', '_backlog/README.md', '_backlog/triggers.md', '_backlog/methods', '_backlog/research', '_backlog/issues', '_backlog/bugs', 'openspec', 'packages/bizsim-pack/README.md', 'packages/bizsim-pack/scaffold'];
+  const roots = [
+    'README.md', 'CHARTER.md', 'AGENTS.md', 'CONTEXT-MAP.md',
+    'docs', 'checks', 'tests', 'probes', 'dev', 'snapshots',
+    '_backlog/README.md', '_backlog/triggers.md', '_backlog/methods', '_backlog/research', '_backlog/issues', '_backlog/bugs',
+    'openspec',
+    'packages/bizsim-pack/README.md', 'packages/bizsim-pack/src', 'packages/bizsim-pack/scripts', 'packages/bizsim-pack/scaffold',
+  ];
   const files = [];
   for (const rel of roots) {
     const p = path.join(root, rel);

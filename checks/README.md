@@ -1,15 +1,20 @@
 # checks — development gates
 
-| Dir | Role |
+| Dir / file | Role |
 |---|---|
-| `verify/` | aggregate L0 entry (`pnpm verify`), the fast `pnpm verify:fast` (skips `pack-artifact`/`pack-install`), the fast `pnpm typecheck` entry, and the `pnpm coverage:gate` |
-| `gates/` | root, terms, vendor, pack, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, static-shapes, document-only, complexity, docs-links, release, openspec, plus the two `pack` sub-gates (`pack-artifact`, `pack-install`). `pnpm verify` prints the count; this page never states it |
-| `quality/` | budget and baseline data the gates read (`complexity-budget.json`, `coverage-baseline.json`); the coverage checker reads the lcov from `test:coverage` |
-| `release/` | pack artifact/install gates (`pack-artifact`, `pack-install`) plus release smoke, tag, upgrade, and canary scripts |
-| [`audit/`](audit/README.md) | run-bundle audit (`runs.mjs`), backlog report (`backlog.mjs`), archived-change closeout (`archive.mjs`) |
-| `backlog/` | `pnpm backlog:new` scaffold, `pnpm backlog:move` state transitions, frontmatter/card model, templates |
-| `openspec/` | change scaffolder (`pnpm openspec:new`), archive wrapper (`pnpm openspec:archive`), and archive index (`pnpm openspec:index`) |
-| `verify/openspec.mjs` | the bridge gate alone (`pnpm openspec:check`) |
+| `verify/` | aggregate L0 entry (`pnpm verify`), the fast `pnpm verify:fast` (skips `pack-artifact`/`pack-install`), the fast `pnpm typecheck` entry, `pnpm coverage:gate`, and the bridge alone in `verify/openspec.mjs` (`pnpm openspec:check`) |
+| `gates/` | 20 registered gates: root, terms, vendor, pack, pack-artifact, pack-install, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, static-shapes, complexity, docs-links, ledger-routing, doc-maps, document-only, release, openspec. Registry and order: `checks/gates/index.mjs`; helpers: `index.mjs`, `lib.mjs`, `product-files.mjs`, `research.mjs`. `pack-artifact`/`pack-install` are implemented in `release/` |
+| `quality/` | the gate data (`complexity-budget.json`, `coverage-baseline.json`) and the per-file coverage checker (`coverage-gate.mjs`); the entry is `verify/coverage.mjs` |
+| `release/` | `pack-artifact` (`artifact.mjs`), `pack-install` (`install.mjs`), and the release machinery: `profile-smoke.mjs`, `export-dist.mjs`, `dist-refresh.mjs`, `dist-cleanup.mjs`, `manual-facts.mjs`, `market-index.mjs`, `preflight.mjs`, `single-writer.mjs`, `smoke-run.mjs`, tag/upgrade/canary scripts |
+| [`audit/`](audit/README.md) | three read-only reports: run-bundle audit (`runs.mjs`), backlog intake (`backlog.mjs`), archived-change audit (`archive.mjs`) |
+| `backlog/` | `pnpm backlog:new` scaffold, `pnpm backlog:move` state transitions, frontmatter/card model, templates, and `prove-red.mjs` (`pnpm backlog:prove-red`) |
+| `openspec/` | change scaffolder (`pnpm openspec:new`), archive wrapper (`pnpm openspec:archive`), archive index (`pnpm openspec:index`), `status-audit.mjs` (`pnpm openspec:audit`), and `delta.mjs` |
+| `test/` | `pnpm test` runner (`run.mjs`), lane grammar (`lanes.mjs`), hermetic-home preload (`preload.mjs`), and the temp-home guard (`home.mjs`) |
+| `build/` | `pnpm build:client` — the generated `src/client/client.js` bundle |
+| `evidence/` | assembled model-visible surface recorder (`surfaceOf`/`surfaceDiff`, CLI `--record`/`--check`) |
+| `mutants/` | `pnpm test:mutants` — the fourteen-defect kill-rate baseline |
+| `report/` | `junit.mjs`, the JUnit reporter that attributes each case to its test file |
+| `terms.mjs` | the retired/registered term registry the `terms` gate reads |
 
 The keyless suite stops at L0. L1 (page + real turn) lives in
 `probes/e2e/session.mjs`; L2's keyless install half is `profile-smoke.mjs` (the
@@ -26,14 +31,25 @@ changed predicate ships a fixture that proves it can go red. `static-shapes`
 fails an empty product file list for this reason.
 
 `static-shapes` is a lax `tsc --checkJs` over the shipped `.mjs`/`.js`:
-`--strict false --noImplicitAny false --noUnusedLocals --noUnusedParameters`,
-no client, no vendor. It catches an unknown property, a call-site option, or an
+`--strict false --noImplicitAny false --noUnusedLocals --noUnusedParameters`.
+It includes the host, CLI, and client modules; it excludes the generated
+`client.js` bundle and vendor. It catches an unknown property, a call-site option, or an
 unused local/parameter, not every type error; runtime validators stay the authority. `pnpm typecheck` runs the same check without the other gates.
 
 `complexity` counts each function's own-body decisions (nested functions are
 separate) against `max` in `checks/quality/complexity-budget.json`. The
 allowlist there is the debt register: an entry may not grow, may not name a
 missing function, and must be removed once the function is under the budget.
+
+`doc-maps` keeps the hand-written directory maps equal to the tree: every direct
+child of `checks/`, `checks/audit/`, `tests/`, `tests/helpers/`, `dev/`,
+`snapshots/`, `snapshots/session/`, `probes/`,
+`packages/bizsim-pack/scripts/bsim/`, and
+`packages/bizsim-pack/src/client/` must be named in its README (a backticked
+token or a link), every named directory must resolve, and `checks/README.md` must
+name every registered gate. A missing map or an empty child set fails; the map
+list is `MAPS` in `checks/gates/doc-maps.mjs`, and the red fixture lives in
+`tests/checks/repo-gates.test.mjs`.
 
 `test:coverage` writes `runtime/reports/test/lcov.info`; `posttest:coverage` runs
 `pnpm coverage:gate`. The baseline (`checks/quality/coverage-baseline.json`,

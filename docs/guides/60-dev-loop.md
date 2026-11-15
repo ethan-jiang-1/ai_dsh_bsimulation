@@ -19,10 +19,10 @@ definition is in `AGENTS.md`, and the archive shape check enforces it.
 ## Worked example: docs-only, 0 changes
 
 `packages/bizsim-pack/src/README.md` said "three read-only routes"; the code
-registers six. Fix the line, then run the narrow proof:
+registers seven. Fix the line, then run the narrow proof:
 
 ```sh
-pnpm verify:fast   # docs-links/terms
+pnpm verify:fast   # docs-links/doc-maps/terms
 pnpm test          # doc contracts
 git diff --check
 ```

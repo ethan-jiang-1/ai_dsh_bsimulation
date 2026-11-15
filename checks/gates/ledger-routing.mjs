@@ -224,8 +224,8 @@ export function checkLedgerRouting(root = repoRoot()) {
       if (!summary.trim()) errors.push(`${row.id} has an empty summary`);
       if ([...summary].length > MAX_CELL) errors.push(`${row.id} summary is ${[...summary].length} characters; the cap is ${MAX_CELL}`);
       if (!isRealHome(cells[2] ?? '', dir)) errors.push(`${row.id} has no resolvable relative link in its home cell`);
-      if (section === 'active' && /superseded by|is void|~~/i.test(row.text)) {
-        errors.push(`${row.id} is in Active but carries a retirement marker (superseded by / is void / ~~)`);
+      if (section === 'active' && /superseded by|is void|void:|~~/i.test(row.text)) {
+        errors.push(`${row.id} is in Active but carries a retirement marker (superseded by / is void / void: / ~~)`);
       }
       if (section === 'retired') {
         const anchors = [...(cells[2] ?? '').matchAll(/\]\(#(d\d+)\)/gi)].map((match) => match[1].toUpperCase());

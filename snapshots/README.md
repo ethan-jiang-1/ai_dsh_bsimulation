@@ -1,9 +1,10 @@
 # snapshots — evidence, not prose
 
-Two buckets:
+Three buckets:
 
-- `session/` — redacted session-log fixtures for the keyless trace reader;
-- `visual/` — browser screenshots and computed page state.
+- `session/` — redacted session-log fixtures for the keyless trace reader ([session/README](session/README.md));
+- `visual/` — browser screenshots and computed page state ([visual/README](visual/README.md));
+- `surface/` — the assembled model-visible surface JSON ([surface/README](surface/README.md)).
 
 A snapshot is frozen evidence. Refreshing one is a behavior decision, not a
 routine test update.

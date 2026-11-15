@@ -2,9 +2,9 @@
  * JUnit reporter with file attribution.
  *
  * Node's built-in `junit` reporter stamps every case `classname="test"`, so a red
- * CI run names a test and nothing that maps it back to one of 130 files. The
- * first question after a failure is "which file do I open?", and the report could
- * not answer it. This reporter groups by test file instead.
+ * CI run names a test and nothing that maps it back to one of the tracked test
+ * files. The first question after a failure is "which file do I open?", and the
+ * report could not answer it. This reporter groups by test file instead.
  *
  * Usage: `--test-reporter=./checks/report/junit.mjs --test-reporter-destination=runtime/reports/test/junit.xml`
  *

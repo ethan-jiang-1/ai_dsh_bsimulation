@@ -7,6 +7,7 @@ import {
   checkDevIsolation,
   checkDevParity,
   checkDocsLinks,
+  checkDocMaps,
   checkHygiene,
   checkHostBoundary,
   checkPack,
@@ -19,7 +20,7 @@ import {
   localMarkdownLinks,
   releaseViolations,
 } from '../../checks/gates/index.mjs';
-import { tempRoot, write } from '../helpers/paths.mjs';
+import { tempDir, tempRoot, write } from '../helpers/paths.mjs';
 
 function expectError(result, pattern, label) {
   assert.equal(result.ok, false, `${label} must go red`);
@@ -318,6 +319,38 @@ test('the parity table is required and its rows name evidence', () => {
   assert.match(checkDevParity(root).errors.join('\n'), /no evidence/);
   write(root, 'dev/README.md', '# dev\n');
   assert.match(checkDevParity(root).errors.join('\n'), /no "## Dev\/product parity" section/);
+});
+
+test('docs-links gate scans dev and snapshots, not only the core roots', () => {
+  const root = tempDir();
+  write(root, 'dev/README.md', '[gone](missing.md)\n');
+  expectError(checkDocsLinks(root), /dev\/README\.md -> missing missing\.md/, 'docs-links dev');
+  write(root, 'snapshots/README.md', '`tests/gone.spec.mjs`\n');
+  expectError(checkDocsLinks(root), /inline path tests\/gone\.spec\.mjs/, 'docs-links snapshots');
+});
+
+test('doc-maps gate catches an unnamed child and a stale directory', () => {
+  const root = tempDir();
+  const maps = [{ file: 'checks/README.md', dir: 'checks', dirs: true, files: true }];
+  write(root, 'checks/README.md', '| `a/` |\n');
+  write(root, 'checks/a/one.mjs', '');
+  write(root, 'checks/b/two.mjs', '');
+  expectError(checkDocMaps(root, { maps, gateNames: [] }), /does not name b\//, 'doc-maps child');
+
+  write(root, 'checks/README.md', '| `a/` |\n| `b/` |\n| `ghost/` |\n');
+  expectError(checkDocMaps(root, { maps, gateNames: [] }), /ghost\/ does not resolve/, 'doc-maps stale dir');
+
+  write(root, 'checks/README.md', '| `a/` |\n| `b/` |\n');
+  assert.deepEqual(checkDocMaps(root, { maps, gateNames: [] }).errors, []);
+});
+
+test('doc-maps gate treats an empty map list as red and names every gate', () => {
+  const root = tempDir();
+  expectError(checkDocMaps(root, { maps: [], gateNames: [] }), /no maps declared/, 'doc-maps empty');
+  write(root, 'checks/README.md', '| `a/` |\n');
+  write(root, 'checks/a/one.mjs', '');
+  const maps = [{ file: 'checks/README.md', dir: 'checks', dirs: true, files: true }];
+  expectError(checkDocMaps(root, { maps, gateNames: ['root', 'doc-maps'] }), /does not name gate doc-maps/, 'doc-maps gates');
 });
 
 test('docs-links gate catches a broken heading anchor', () => {

@@ -4,8 +4,11 @@
 |---|---|
 | `env.sh` | `DSH_HOME` isolation and bare-`dsh` interception (source it) |
 | `gui.sh` | `pnpm dev:gui`: one-command dev GUI; same install/start path as a user, reuse-first, state in `runtime/gui.state` |
+| `headless.sh` | canonical one-shot headless entry: mounts the local credential store into the isolated headless profile, then runs the pinned CLI; refuses a `DSH_HOME` outside `runtime/` |
+| `headless.patch.yml` | the credential-store insert fragment written into the headless profile patch |
+| `lib/headless-store.mjs` | idempotently mounts `@deepseek-ai/dsh-credentials-local` into the isolated headless profile; tested by `tests/checks/dev-headless.test.mjs` |
 | `vendor-build.sh` | full host/client build (needs `CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore`; source CLI does not) |
-| `vendor-*.mjs` / `vendor-*.ts` | build helpers for the vendored tree |
+| `vendor-host-bundle.config.ts` / `vendor-typert-emit.mjs` | build helpers for the vendored tree |
 | `hooks/pre-commit` | fast local gate: `pnpm verify:fast` on every commit |
 | `hooks/pre-push` | full `pnpm verify` + `pnpm test` + `pnpm test:mutants` before anything leaves the machine |
 | `overlays/` | one-off profile patches (not persisted) |
@@ -51,14 +54,14 @@ bash dev/gui.sh --check                              # readiness; no server
 
 ## Dev/product parity
 
-Dev installs the pack the way a user does (`dsh plugin add`), but four mechanism
+Dev installs the pack the way a user does (`dsh plugin add`), but six mechanism
 points are deliberately different. **A difference outside this table is a defect,
 not a preference**: the `dev-parity` gate keeps the table present and checks that
 the documents still describe the product path first.
 
 | # | Mechanism | Dev | Product | Allowed? | Evidence |
 |---|---|---|---|---|---|
-| P1 | run-local `bin/bsim` resolution | `REPO_FALLBACK` when `bsim` is not on `PATH` | `PATH` (the profile's `.bin`) | yes — a moved run needs a fallback (67 §4.2), but both resolvers must pick the **same** branch | `tests/cli/resolver.test.mjs`; `bsim --which` |
+| P1 | run-local `bin/bsim` resolution | `REPO_FALLBACK` when `bsim` is not on `PATH` | `PATH` (the profile's `.bin`) | yes — a moved run needs a fallback (67 §4.2), but both resolvers must pick the **same** branch | `tests/cli/resolver.e2e.mjs`; `bsim --which` |
 | P2 | install shape | `link:./packages/bizsim-pack` for edit-and-reload | `name@version` from a registry, or a tarball | **no** for release claims — a linked install exposes the checkout (including its `node_modules`); the tarball ships only `files` | `pack-artifact` + `pack-install` gates; `docs/guides/62-plugin-authoring.md` |
 | P3 | runtime and home | vendored tree: built `lib/bin.js` when present, tsx source fallback, or installed `dsh` via `--dsh-bin` when the vendor Web build is absent, under `runtime/harness-home` | installed `dsh`, the user's own `DSH_HOME` | yes — isolation requires it (63) | `dev-isolation` gate; `dev/env.sh` |
 | P4 | rebuild | `rm -rf runtime/harness-home/profiles/<p>` | `dsh plugin add/remove` then restart | yes — but the incremental path is what users hit, so `profile-smoke` exercises it | `checks/release/profile-smoke.mjs` |

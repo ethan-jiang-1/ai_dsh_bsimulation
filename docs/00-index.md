@@ -23,6 +23,7 @@
 | How do I read the archive? | [STATUS.md](../openspec/changes/archive/STATUS.md) first (eras, supersessions, load-bearing history); query [INDEX.md](../openspec/changes/archive/INDEX.md) (`pnpm openspec:index`) |
 | I need one run-protocol requirement, not the whole spec | [design/15-run-protocol-map.md](design/15-run-protocol-map.md) |
 | Which deferred decisions can re-open? | [_backlog/triggers.md](../_backlog/triggers.md) |
+| Where does a decision's home link point? | [home.md](home.md) — one route per decision; [decisions.md](decisions.md) is the ledger |
 | Which tests or gates prove the repo? | [tests/README](../tests/README.md) + [checks/README](../checks/README.md) |
 | What "done" means | [evaluation.md](evaluation.md) |
 | How do I cut a release? | [guides/65-release.md](guides/65-release.md) |

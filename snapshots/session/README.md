@@ -12,3 +12,10 @@ the keyless suite can assert the trace reader's contract:
 
 The real session log remains the raw trace; this fixture only tests the reader.
 Refresh it only when the reader contract changes, not to make a test pass.
+
+## Recorded turn
+
+[`lead-short/`](lead-short/README.md) holds the recorded-turn baseline
+(`session.v4.jsonl`): one real Lead turn, projected for keyless replay. Its
+title page carries the provenance, the replay recipe, and the refresh rules;
+`tests/evidence/recorded-turn.spec.mjs` pins the projection contract.

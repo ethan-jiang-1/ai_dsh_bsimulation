@@ -265,7 +265,18 @@ test('tests/README names every top-level suite directory', () => {
     .filter((entry) => entry.isDirectory() && entry.name !== 'fixtures' && entry.name !== 'helpers')
     .filter((entry) => fs.readdirSync(path.join(root, 'tests', entry.name)).some(isSuiteFile))
     .map((entry) => entry.name)
-    .filter((name) => !readme.includes(`\`${name}/\``));
+    // A table row, not a substring: `lib/` names six groups and must not stand in
+    // for an `evidence/` row.
+    .filter((name) => !new RegExp(`^\\|\\s*\`${name}/\``, 'm').test(readme));
+  assert.deepEqual(missing, [], `tests/README.md does not name: ${missing.join(', ')}`);
+});
+
+test('tests/README names every fixture subdirectory', () => {
+  const readme = read('tests/README.md');
+  const missing = fs.readdirSync(path.join(root, 'tests/fixtures'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .filter((name) => !readme.includes(`fixtures/${name}/`));
   assert.deepEqual(missing, [], `tests/README.md does not name: ${missing.join(', ')}`);
 });
 

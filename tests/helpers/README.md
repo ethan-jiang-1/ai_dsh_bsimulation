@@ -1,11 +1,16 @@
 # tests/helpers — fixtures and runners
 
-`run.mjs` is the stable, flat API used by the `tests/lib` suites (55 files). It only re-exports the
-artifact builders; the implementation lives in `bundle/` so each seam can be
-read independently.
+`run.mjs` is the stable, flat API used by the `tests/lib` suites. It only
+re-exports the artifact builders; the implementation lives in `bundle/` so each
+seam can be read independently.
 
 | Module | Owns |
 |---|---|
+| `run.mjs` | the flat re-export surface every `tests/lib` suite imports; the builders live under `bundle/` |
+| `brief.mjs` | `sampleBrief(runDir)` — a complete v9 brief every run type accepts |
+| `client-bundle.mjs` | the generated client bundle text plus an element-only React stub for client contract suites |
+| `client-hooks.mjs` | the minimal mount/effect/state runtime used by client data-flow tests; not a renderer |
+| `fake-dsh.mjs` | the smallest DSH stand-in for deployment tests (`--version`, profile creation, `plugin add`) |
 | `hash.mjs` | `fileHashes(dir)` — SHA-256 per file, keyed by relative path |
 | `legacy.mjs` | `makeLegacy(runDir)` — fill a run, then strip the v8 record fields |
 | `paths.mjs` | `ROOT`, `BP`, `at()`; **`tempRoot(prefix)`**, **`tempDir(prefix)`**, **`readText(file)`**, **`writeFile(file, text)`**, and **`write(root, rel, text)`** — the one place a suite gets a throwaway directory or reads/writes a fixture file |

@@ -34,6 +34,7 @@ point here instead of repeating the SHA.
 
 ## Update
 
-Use `tools/sync-vendor.mjs` (later round) to fetch a new tag, update
-`MANIFEST.json`, check out the new commit, build, and run L0/L1. Do not leave the
-submodule on a mixed or dirty tree.
+Vendor upgrades are not automated yet. Move the gitlink and `MANIFEST.json`
+together: fetch a new tag, check out the new commit, build, and run L0/L1. A
+future `tools/sync-vendor.mjs` may script this. Do not leave the submodule on a
+mixed or dirty tree.

@@ -14,7 +14,7 @@ and the tarball name.
   profile root the loader resolves the expression against, and
   `tests/contracts/presets.spec.mjs` resolves it under a simulated
   `<profile>/node_modules` layout, so a package rename fails the spec.
-- **Evidence.** `pnpm verify` passes all 19 gates and `pnpm test` passes 1286
+- **Evidence.** `pnpm verify` passes all 20 gates and `pnpm test` passes 1291
   tests with none skipped; the handoff run is recorded in
   `docs/evaluation.md#clean-clone-check`.
 

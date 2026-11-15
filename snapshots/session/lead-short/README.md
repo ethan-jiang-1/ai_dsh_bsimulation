@@ -3,7 +3,7 @@
 A real model turn, recorded once from the Web profile, then replayed keylessly
 through the real agent loop with `@deepseek-ai/dsh-llm-replay`. It is the
 recorded-turn baseline promised by
-[`2026-11-13-recorded-turn-baseline`](../../_backlog/issues/2026-11-13-recorded-turn-baseline.md).
+[`2026-11-13-recorded-turn-baseline`](../../../_backlog/_archive/issues/2026-11-13-recorded-turn-baseline.md).
 
 ## Provenance
 

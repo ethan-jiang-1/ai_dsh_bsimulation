@@ -152,7 +152,7 @@ test('an unanchored row and a blank-line table split go red', (t) => {
 });
 
 test('an Active row with a retirement patch goes red', (t) => {
-  for (const marker of ['superseded by [#d2](#d2)', 'is void', '~~gone~~']) {
+  for (const marker of ['superseded by [#d2](#d2)', 'is void', 'void:', '~~gone~~']) {
     const base = minimal(root(), {
       active: [
         row(1, `First decision ${marker}.`, '[owner](owner.md)'),
@@ -163,6 +163,18 @@ test('an Active row with a retirement patch goes red', (t) => {
     const errors = checkLedgerRouting(base).errors;
     assert.ok(errors.some((error) => error.includes('retirement marker')), `${marker}: ${errors.join('\n')}`);
   }
+});
+
+test('an Active home cell with a void marker goes red', (t) => {
+  const base = minimal(root(), {
+    active: [
+      row(1, 'First decision.', '[owner](owner.md) void:'),
+      row(2, 'Second decision.', '[owner](owner.md)'),
+    ],
+  });
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const errors = checkLedgerRouting(base).errors;
+  assert.ok(errors.some((error) => error.includes('retirement marker')), errors.join('\n'));
 });
 
 test('a third decision table or a row after See also goes red', (t) => {
