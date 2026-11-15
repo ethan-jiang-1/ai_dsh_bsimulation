@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-16
 severity: P2
 fix: setup-cli-preflight
+review: agent
+reviewed: 2026-11-16
+reviewer: subagent:2fcb4f48-2d89-4b01-a2c0-c31cf8c74c02
+review_note: backlog:prove-red BUG-077-setup-records-missing-cli RED then GREEN; independent review PASS
 ---
 
 # BUG-077: `bsim setup` records a CLI path that does not exist
