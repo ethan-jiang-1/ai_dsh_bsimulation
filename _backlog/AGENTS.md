@@ -53,6 +53,10 @@ pnpm openspec:archive <change> --issue <id> --close --review ...
 
 ## Archive and pointers
 
+Archived cards keep their live-card pointers resolving: `docs-links` rejects a
+broken `../issues|bugs|research/...` link whose pre-move location resolves, while
+historical source/test links and inline paths stay exempt.
+
 Issue/bug: `openspec:archive ... --close --review ...` archives change and card together;
 0-change closes via `backlog:move --status 已结 --review`. Research: `git mv` thread + archive index + `> 归档：`.
 Templates: [issues](issues/README.md), [bugs](bugs/README.md), [research](research/README.md). Issue bridge:

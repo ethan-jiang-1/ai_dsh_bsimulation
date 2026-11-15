@@ -38,7 +38,7 @@ review_note: 独立复核 subagent 报 7 条缺陷，全部已改；最终 pnpm 
 - 两条路的代价（研究页 §6）：A（本卡）≈ 196 个条目（38 行代码引用、158 处文档内联路径、2 张表）；
   B（给 `src/lib` 建目录）≈ 366（294 行 import、51 行 coverage ledger、21 处内联路径、1 条守卫重写）。
   约 1.9 倍，不是数量级；差别在种类与收益是否与表重复。
-- 研究与论证：[_backlog/research/2026-11-15-subdir-vocabulary/](../research/2026-11-15-subdir-vocabulary/README.md)
+- 研究与论证：[_backlog/research/2026-11-15-subdir-vocabulary/](../../research/2026-11-15-subdir-vocabulary/README.md)
   （`subdir-vocabulary.md` 规则与目标树、`2026-11-15-subdir-audit.md` 测量）。
 - 与旧卡关系：[2026-11-15-test-tree-carrier-migration](2026-11-15-test-tree-carrier-migration.md)
   的阶段 1（`tests/checks` 家族）与阶段 2（carrier 升格、`contracts` 解散）不受影响；**阶段 3、

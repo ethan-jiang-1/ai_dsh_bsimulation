@@ -11,14 +11,14 @@ review_note: AC1: openspec/changes/archive/2026-11-14-closeout-proof-ratchet/tas
 # Issue: 扎紧治理棘轮并重铸产物单一通道：从字面抓虫到宪章、对账与真入口契约
 
 > 立卡：2026-11-14 ｜ 类型：Task ｜ 来源：
-> [research/governance-ratchet](../research/2026-11-14-governance-ratchet/README.md) ｜
+> [research/governance-ratchet](../../research/2026-11-14-governance-ratchet/README.md) ｜
 > 前序归档卡：[`2026-11-14-artifact-grammar`](../_archive/issues/2026-11-14-artifact-grammar.md)
 >
 > **结论/去向**：前序 `artifact-grammar` 虽已归档，但实测仍是“半截子底座 + 几个抓虫脚本”，且暴露了仓库治理在**宪章、流程对账、证明层级**上的系统性漏口。不做零敲碎打补丁：**先锁死制度与证明棘轮（1/3），再在棘轮约束下收口默认 Fail-closed 的单一产物通道（2/3），最后立起直打真实 `runGate` 的语料与整机变异基线（3/3）**。
 
 ## 问题与期望结果
 
-**问题。** 前序卡 `2026-11-14-artifact-grammar` 在 16 个 `verify:fast` 门禁全绿下结卡归档，但在 `HEAD`（`c003ac6`）做实测探针与全仓清点，6 项核心承诺均未真正闭环（详见 [ratchet-evidence](../research/2026-11-14-governance-ratchet/2026-11-14-ratchet-evidence.md)）：
+**问题。** 前序卡 `2026-11-14-artifact-grammar` 在 16 个 `verify:fast` 门禁全绿下结卡归档，但在 `HEAD`（`c003ac6`）做实测探针与全仓清点，6 项核心承诺均未真正闭环（详见 [ratchet-evidence](../../research/2026-11-14-governance-ratchet/2026-11-14-ratchet-evidence.md)）：
 
 1. **账实失真**：`2026-11-14-document-ast` 的 `Owner files` 与 `[x] 2.2` 均宣称改了 `gates/panel.mjs`，实际 `git diff` 为 **0 行**；实测 100% 包在 ```` ```md ```` 代码块里的 `panel/brief.md` 与 `PANEL.md` 仍以 `{ ok: true, errors: [] }` 通过 `checkPanel`。
 2. **解析层静默吞错**：`parseDocument()` 永不抛错；6 处 `registerRows(parseDocument(...))` 对同时包含 `G4`（未闭合围栏）、`G8`（重复标题）、`G11`（短行）、`G13`（双表）的寄存器不抛任何错误直接返回残缺行；顶层无标题表漏检 `G11`–`G13`；`headerValue()` 静默吞掉 `G15` 重复键且越过首节读取正文（违背 `G16`）。
@@ -41,7 +41,7 @@ review_note: AC1: openspec/changes/archive/2026-11-14-closeout-proof-ratchet/tas
 ## 当前情况
 
 - 既有资产可用部分：`docs/design/85-artifact-grammar.md` 的 `G1`–`G20` 编号定义清晰；`src/lib/document.mjs` 的基础词法扫描与 `check.mjs` 捕获 `GrammarError` 的分发接线已在树上。
-- 当前缺口与实测数字均已在 [2026-11-14-ratchet-evidence.md](../research/2026-11-14-governance-ratchet/2026-11-14-ratchet-evidence.md) 固化，4 个穿透探针可在 1 秒内复现。
+- 当前缺口与实测数字均已在 [2026-11-14-ratchet-evidence.md](../../research/2026-11-14-governance-ratchet/2026-11-14-ratchet-evidence.md) 固化，4 个穿透探针可在 1 秒内复现。
 - 当前活跃区无冲突 change（`pnpm backlog:status` 仅有一张无关的 0-change 设置卡）。
 
 ## 未决问题
@@ -78,7 +78,7 @@ review_note: AC1: openspec/changes/archive/2026-11-14-closeout-proof-ratchet/tas
 
 - **AC1（宪章与流程棘轮生效）**：`CHARTER.md` 包含单一产物通道条款及 §4 入口对齐证明条款；`checks/gates/openspec.mjs` 对以下三种构造均有负向测试证明必红：（a）触碰 `packages/bizsim-pack/src/` 运行期代码的 `skip_specs: true`，（b）`Delivery Record.影响面` 声明了未修改文件或遗漏核心修改文件，（c）Issue `--close` 未逐条给出 `AC1..ACn` 证据坐标。
 - **AC2（证明层级禁止越级自嗨）**：门禁机械拒绝 `run-gates` 的 `docs/spec-trace.md` 行或 `checks/mutants/run.mjs` 的 mutant `suite` 指向 `tests/lib/core/*` 内部单测；当前树修正后全绿。
-- **AC3（公开解析入口 100% Fail-closed）**：`registerRows`、`tableRows`、无标题顶层表、`sectionTable`、`sectionBody`、`hasSection`、`hasLine`、`topHeaderValue`、`headerValue` 对 `G4`/`G8`/`G11`/`G12`/`G13`/`G15`/`G16` 全部抛 `GrammarError`（不再静默返回残缺行或跨节漏键）；[ratchet-evidence](../research/2026-11-14-governance-ratchet/2026-11-14-ratchet-evidence.md) 中的探针 P1–P4 重跑全部按规范拦截；`md.has()` 已删除。
+- **AC3（公开解析入口 100% Fail-closed）**：`registerRows`、`tableRows`、无标题顶层表、`sectionTable`、`sectionBody`、`hasSection`、`hasLine`、`topHeaderValue`、`headerValue` 对 `G4`/`G8`/`G11`/`G12`/`G13`/`G15`/`G16` 全部抛 `GrammarError`（不再静默返回残缺行或跨节漏键）；[ratchet-evidence](../../research/2026-11-14-governance-ratchet/2026-11-14-ratchet-evidence.md) 中的探针 P1–P4 重跑全部按规范拦截；`md.has()` 已删除。
 - **AC4（`G17`–`G20` 兑现为真实规则码与共享写通道）**：`paths.mjs`、`present-receipt.mjs` 与新建的共享 `write.mjs` 在路径越界、run-set 根、跨 workspace receipt、symlink 逃逸、半写回滚失败时均带出 `G17`/`G18`/`G19`/`G20` 规则标识；`openspec/specs/run-gates/spec.md` 中 `G17` 场景有真实 gate/publish 级测试覆盖。
 - **AC5（`src/lib/` 全域清零野生解析与坏门禁修复）**：`panel.mjs`、`final.mjs`、`pev.mjs`、`decisions.mjs`、`brief-readiness.mjs`、`digest.mjs`、`research.mjs`、`ledger.mjs` 中手写表格管道切分与穿透围栏的结构正则清零；升级后的 `document-only` 门禁覆盖整个 `packages/bizsim-pack/src/lib/`，白名单为空（或逐条有审计理由且 ≤2 条），且每条检测规则在 `tests/checks/document-only.test.mjs` 有独立红绿用例。
 - **AC6（真入口语料规模与黑盒执行）**：`tests/fixtures/grammar/` 至少覆盖 4 个 gate（含 `frame`、`basis`、`assessment`、`panel` 或 `final`），每个 ≥6 份非法文档（总计 ≥24 份），涵盖 `G4`/`G8`/`G9`/`G11`–`G18` 及 `BUG-068`..`074` 全部 7 类事故；`grammar-corpus.spec.mjs` 全部通过真实 `runGate`（及 `publish` 入口）断言对应 `G*`。

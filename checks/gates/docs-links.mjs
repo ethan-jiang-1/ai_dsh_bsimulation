@@ -34,6 +34,39 @@ const OPTIONAL_BUILD_OUTPUTS = new Set([
   'vendor/dsh/apps/web/dist/index.html',
 ]);
 
+/**
+ * The archive's historical source/test links are exempt from the live inline
+ * check, but a card-pool pointer written for the card's pre-move depth is still
+ * a live reference. A broken `../issues|bugs|research/...` target is stale when
+ * the same relative target resolves from the card's pre-move home
+ * (`_backlog/<pool>/<card>.md`) and that live target exists.
+ */
+function archivePointerErrors(root, errors) {
+  const archive = path.join(root, '_backlog/_archive');
+  if (!exists(archive)) return;
+  const files = [];
+  walk(archive, files);
+  for (const file of files) {
+    if (!file.endsWith('.md')) continue;
+    const rel = path.relative(root, file);
+    const liveFile = path.join(root, rel.replace(`${path.sep}_archive${path.sep}`, path.sep));
+    const text = fs.readFileSync(file, 'utf8');
+    const re = /\]\(([^)]+)\)/g;
+    let match;
+    while ((match = re.exec(text))) {
+      const [rawTarget, fragment] = match[1].split('#');
+      if (/^(https?:|mailto:)/.test(rawTarget) || rawTarget.includes('{{')) continue;
+      if (fragment && /^L\d+/.test(fragment)) continue;
+      const raw = rawTarget || path.basename(file);
+      if (!/^\.\.\/(issues|bugs|research)\//.test(raw)) continue;
+      if (exists(path.resolve(path.dirname(file), raw))) continue;
+      const liveResolved = path.resolve(path.dirname(liveFile), raw);
+      if (!exists(liveResolved)) continue;
+      errors.push(`${rel} -> stale archive pointer ${rawTarget} (live: ${path.relative(root, liveResolved)})`);
+    }
+  }
+}
+
 export function checkDocsLinks(root) {
   const errors = [];
   const roots = [
@@ -93,5 +126,6 @@ export function checkDocsLinks(root) {
       }
     }
   }
+  archivePointerErrors(root, errors);
   return { ok: errors.length === 0, errors };
 }

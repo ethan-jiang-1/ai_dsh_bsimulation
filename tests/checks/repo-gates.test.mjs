@@ -62,6 +62,22 @@ test('docs-links gate does not rewrite archive history', () => {
   assert.deepEqual(checkDocsLinks(root).errors, []);
 });
 
+test('archive card pointers resolve without re-checking historical test paths', () => {
+  const root = tempRoot();
+  write(root, '_backlog/issues/2026-01-01-x.md', '# live\n');
+  write(root, '_backlog/research/topic/README.md', '# topic\n');
+  write(root, '_backlog/_archive/bugs/BUG-001-x.md',
+    '[live](../../issues/2026-01-01-x.md)\n\n[topic](../../research/topic/README.md)\n\n`tests/lib/gone.spec.mjs`\n');
+  assert.deepEqual(checkDocsLinks(root).errors, []);
+
+  write(root, '_backlog/_archive/bugs/BUG-001-x.md',
+    '[live](../issues/2026-01-01-x.md)\n\n`tests/lib/gone.spec.mjs`\n');
+  expectError(checkDocsLinks(root), /BUG-001-x\.md -> stale archive pointer \.\.\/issues\/2026-01-01-x\.md/, 'stale issue pointer');
+
+  write(root, '_backlog/_archive/issues/2026-01-02-y.md', '[topic](../research/topic/README.md)\n');
+  expectError(checkDocsLinks(root), /stale archive pointer \.\.\/research\/topic\/README\.md/, 'stale research pointer');
+});
+
 test('host-boundary gate catches a vendor/dsh import', () => {
   const root = tempRoot();
   write(root, 'packages/bizsim-pack/src/bad.mjs', "import x from '../../vendor/dsh/x.js';\n");
