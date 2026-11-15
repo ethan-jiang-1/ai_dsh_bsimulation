@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-16
 severity: P2
 fix: mutant-suite-preflight
+review: agent
+reviewed: 2026-11-16
+reviewer: subagent:8704534d-91b0-48cd-b06b-a17bb9899882
+review_note: backlog:prove-red BUG-082-mutants-missing-suite-killed RED then GREEN; independent review PASS
 ---
 
 # BUG-082: A missing mutant suite is reported KILLED
