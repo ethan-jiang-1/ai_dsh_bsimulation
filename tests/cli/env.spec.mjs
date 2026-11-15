@@ -17,6 +17,7 @@ import {
   resolveHome,
   resolveSetupProfile,
   setupProfiles,
+  writeSetup,
 } from '../../packages/bizsim-pack/scripts/bsim/env.mjs';
 
 function home() {
@@ -96,6 +97,25 @@ test('setup registry accepts schema 1 and schema 2 and names invalid records', (
     writeRegistry(dir, value);
     assert.throws(() => readSetupRegistry(dir), pattern);
   }
+});
+
+test('a setup registry keeps a record for a prototype-key profile name', () => {
+  const dir = home();
+  const names = ['__proto__', 'constructor', 'toString'];
+  for (const name of names) {
+    assert.equal(writeSetup(dir, record(name)).profile, name);
+    const raw = JSON.parse(fs.readFileSync(path.join(dir, 'bizsim/setup.json'), 'utf8'));
+    assert.ok(Object.hasOwn(raw.profiles, name), `${name} is not an own key in the written registry`);
+    assert.equal(raw.profiles[name].profile, name);
+    assert.ok(Object.hasOwn(readSetupRegistry(dir).profiles, name), `${name} is not an own key when read back`);
+    assert.equal(readSetup(dir, name).profile, name);
+  }
+  assert.deepEqual(setupProfiles(dir).map((row) => row.profile).sort(), [...names].sort());
+  for (const name of names) {
+    assert.deepEqual(removeSetup(dir, name).removed, [name]);
+    assert.equal(readSetup(dir, name), null, `${name} survived removeSetup`);
+  }
+  assert.equal(fs.existsSync(path.join(dir, 'bizsim/setup.json')), false);
 });
 
 test('removeSetup removes one profile, all profiles, or reports nothing', () => {

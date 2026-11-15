@@ -199,6 +199,15 @@ test('doctor passes a clean setup and fails a missing pack or a one-of-two confl
   assert.match(both.stdout, /FAIL one-of-two/);
 });
 
+test('doctor fails an empty setup registry instead of passing', () => {
+  const { home, workspace, dsh } = temp();
+  fs.mkdirSync(path.join(home, 'bizsim'), { recursive: true });
+  fs.writeFileSync(setupFile(home), `${JSON.stringify({ schema: 2, profiles: {} }, null, 2)}\n`);
+  const result = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /FAIL setup-record/);
+});
+
 test('doctor warns when setup.json records a different pack version', () => {
   const { home, workspace, dsh } = temp();
   assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);

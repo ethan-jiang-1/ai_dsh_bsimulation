@@ -72,9 +72,14 @@ export function writeSetup(home, record) {
     throw new Error('writeSetup needs a record with a profile');
   }
   const registry = readSetupRegistry(home);
-  const profiles = registry
-    ? (registry.schema === 1 ? { [registry.record.profile]: registry.record } : { ...registry.profiles })
-    : {};
+  // A null-prototype map makes assignment an own-property write for every name,
+  // including `__proto__`, `constructor`, and `toString`; a plain `{}` would
+  // invoke an inherited setter and then serialize as an empty registry.
+  const profiles = Object.create(null);
+  if (registry) {
+    if (registry.schema === 1) profiles[registry.record.profile] = registry.record;
+    else for (const [name, entry] of Object.entries(registry.profiles)) profiles[name] = entry;
+  }
   const { schema, ...clean } = record;
   profiles[record.profile] = { ...clean, profile: record.profile };
   writeSetupRegistry(home, { schema: 2, profiles });
@@ -103,8 +108,9 @@ export function removeSetup(home, profile) {
     fs.rmSync(file, { force: true });
     return { removed: [profile], file };
   }
-  if (!registry.profiles[profile]) return { removed: [], file };
-  const profiles = { ...registry.profiles };
+  if (!Object.hasOwn(registry.profiles, profile)) return { removed: [], file };
+  const profiles = Object.create(null);
+  for (const [name, entry] of Object.entries(registry.profiles)) profiles[name] = entry;
   delete profiles[profile];
   if (Object.keys(profiles).length === 0) {
     fs.rmSync(file, { force: true });

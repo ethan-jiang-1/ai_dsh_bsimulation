@@ -94,7 +94,7 @@ export function readSetupRegistry(home) {
   if (!value.profiles || typeof value.profiles !== 'object' || Array.isArray(value.profiles)) {
     throw invalid('schema 2 needs a profiles object');
   }
-  const profiles = {};
+  const profiles = Object.create(null);
   for (const [name, record] of Object.entries(value.profiles)) {
     if (typeof name !== 'string' || name === '' || name.includes('/') || name.includes('\\')) {
       throw invalid(`invalid profile key ${JSON.stringify(name)}`);

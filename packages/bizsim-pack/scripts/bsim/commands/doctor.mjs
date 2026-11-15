@@ -145,6 +145,10 @@ export const doctor = {
       add('setup-profile', sameProfile, sameProfile
         ? setup.profile
         : `setup.json records profile ${setup.profile}, selected ${profile}; rerun bsim setup`);
+    } else if (allProfiles.length === 0 && fs.existsSync(setupPath(home))) {
+      add('setup-record', false,
+        `${setupPath(home)} holds no profile records; rerun bsim setup`,
+        'error');
     } else if (allProfiles.length > 0) {
       add('setup-record', false,
         `no setup record for profile ${profile}; recorded: ${allProfiles.map((entry) => entry.profile).join(', ')}; rerun bsim setup`,
