@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-16
 severity: P2
-fix: none
+fix: mutant-suite-preflight
 ---
 
 # BUG-082: A missing mutant suite is reported KILLED
