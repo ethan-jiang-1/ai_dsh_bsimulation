@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { canonicalPath, insidePath } from './paths.mjs';
+import { canonicalPath, dshHomeRoots, insidePath } from './paths.mjs';
 
 /** A run set is `<something>/runs`-shaped content: a marker or a real run child. */
 export function qualifiesAsRunSet(dir) {
@@ -113,15 +113,20 @@ function refuseProtected(target, { packRoot, home }) {
   if (packRoot && insidePath(packRoot, target)) {
     throw new Error(`workspace ${target} is inside the pack (${packRoot}); choose a project directory outside it`);
   }
-  if (home) {
-    if (insidePath(home, target)) {
-      throw new Error(`workspace ${target} is inside the DSH home (${home}); choose a project directory outside it`);
+  const homes = [];
+  if (home) homes.push(path.resolve(home));
+  for (const root of dshHomeRoots()) {
+    if (!homes.includes(root)) homes.push(root);
+  }
+  for (const homeRoot of homes) {
+    if (insidePath(homeRoot, target)) {
+      throw new Error(`workspace ${target} is inside the DSH home (${homeRoot}); choose a project directory outside it`);
     }
     for (const [label, guarded] of [
-      ['profiles tree', path.join(home, 'profiles')],
-      ['session state', path.join(home, 'sessions')],
-      ['deployment metadata', path.join(home, 'bizsim')],
-      ['workspace documents', path.join(home, 'workspace-documents')],
+      ['profiles tree', path.join(homeRoot, 'profiles')],
+      ['session state', path.join(homeRoot, 'sessions')],
+      ['deployment metadata', path.join(homeRoot, 'bizsim')],
+      ['workspace documents', path.join(homeRoot, 'workspace-documents')],
     ]) {
       if (insidePath(guarded, target)) {
         throw new Error(`workspace ${target} is inside the ${label} (${guarded}); choose a project directory outside it`);

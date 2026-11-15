@@ -148,14 +148,23 @@ function dshHome() {
 }
 
 /**
+ * The homes that can hold DSH-owned data: the explicitly configured home, or
+ * the spec's default `~/.dsh` fallback. `portableCaseText` keeps using
+ * `dshHome()` so trace output only rewrites a home the environment named.
+ */
+export function dshHomeRoots() {
+  const configured = dshHome();
+  return [configured ?? path.resolve(os.homedir(), '.dsh')];
+}
+
+/**
  * Roots that never hold a case: the pack, the profile tree, session state,
  * deployment metadata, the first-use workspace, and the home itself. A case
  * under the OS home is allowed; only a DSH-owned root is not.
  */
 function protectedCaseRoots() {
-  const home = dshHome();
   const roots = [{ label: 'pack', path: packRoot() }];
-  if (home) {
+  for (const home of dshHomeRoots()) {
     roots.push(
       { label: 'profiles tree', path: path.join(home, 'profiles') },
       { label: 'session state', path: path.join(home, 'sessions') },
@@ -190,14 +199,15 @@ export function assertCaseTarget(dir) {
 /** Refuse a case root inside a DSH-owned root before the first write. */
 export function assertCaseRoot(dir) {
   const target = path.resolve(dir);
-  const home = dshHome();
   for (const root of protectedCaseRoots()) {
     if (insidePath(root.path, target)) {
       throw new GrammarError(RULE.CONTAINMENT, `case root ${target} is inside the ${root.label} (${root.path}); choose a directory outside it`);
     }
   }
-  if (home && insidePath(home, target)) {
-    throw new GrammarError(RULE.CONTAINMENT, `case root ${target} is inside the DSH home (${home}); choose a directory outside it`);
+  for (const home of dshHomeRoots()) {
+    if (insidePath(home, target)) {
+      throw new GrammarError(RULE.CONTAINMENT, `case root ${target} is inside the DSH home (${home}); choose a directory outside it`);
+    }
   }
   return target;
 }

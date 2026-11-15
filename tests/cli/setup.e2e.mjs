@@ -133,6 +133,22 @@ test('setup refuses the global home and a workspace inside the pack', () => {
   assert.match(viaLink.stderr, /inside the pack/);
 });
 
+test('setup refuses the default global DSH home as a workspace', () => {
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-global-home-'));
+  const global = path.join(fakeHome, '.dsh');
+  fs.mkdirSync(global, { recursive: true });
+  const { home, dsh } = temp();
+  const result = bsim(['setup', '--home', home, '--workspace', global, '--dsh', dsh], {
+    HOME: fakeHome,
+    DSH_HOME: '',
+    BSIM_HOME: '',
+  });
+  assert.equal(result.status, 2, result.stdout + result.stderr);
+  assert.match(result.stderr, /inside the DSH home/);
+  assert.ok(result.stderr.includes(global), 'the refusal names the default home');
+  assert.equal(fs.existsSync(setupFile(home)), false, 'a refused setup wrote a record');
+});
+
 test('setup refuses the removed install and mode flags without writing', () => {
   const { home, workspace, dsh } = temp();
   for (const flag of ['--install', '--link', '--profile-mode', '--confine-workspace']) {

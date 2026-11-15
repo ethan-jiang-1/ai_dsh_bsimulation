@@ -48,6 +48,32 @@ test('init refuses a workspace inside the DSH home', () => {
   assert.match(result.stderr, /inside the DSH home/);
 });
 
+test('init refuses the default global DSH home when DSH_HOME is unset', () => {
+  const fakeHome = tmp();
+  const global = path.join(fakeHome, '.dsh');
+  fs.mkdirSync(global, { recursive: true });
+  const bp = path.join(fakeHome, 'bp.md');
+  fs.writeFileSync(bp, '# bp\n');
+  const refused = bsim(['init', '--workspace', global, '--bp', bp, '--type', 'quick_review'], {
+    HOME: fakeHome,
+    DSH_HOME: '',
+    BSIM_HOME: '',
+  });
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stderr, /inside the DSH home/);
+  assert.ok(refused.stderr.includes(global), 'the refusal names the default home');
+  assert.equal(fs.existsSync(path.join(global, 'runs')), false);
+
+  const project = path.join(fakeHome, 'project');
+  fs.mkdirSync(project);
+  const allowed = bsim(['init', '--workspace', project, '--bp', bp, '--type', 'quick_review'], {
+    HOME: fakeHome,
+    DSH_HOME: '',
+    BSIM_HOME: '',
+  });
+  assert.equal(allowed.status, 0, allowed.stderr);
+});
+
 test('the positional form is removed', () => {
   const base = tmp();
   const run = path.join(base, 'case-legacy');
