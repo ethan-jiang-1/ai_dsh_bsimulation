@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-16
 severity: P2
 fix: default-home-containment
@@ -74,7 +74,103 @@ explicit `DSH_HOME`; none exercises the default fallback with an OS-home fake. T
 
 ## 红绿证据
 
-未落地：修复后补先红/后绿/变异。
+- 先红: `node --test --test-name-pattern "init refuses the default global DSH home when DSH_HOME is unset" tests/cli/init-workspace.e2e.mjs` → `not ok 1`; init exited 0 and created `$HOME/.dsh/runs`. `node --test --test-name-pattern "setup refuses the default global DSH home as a workspace" tests/cli/setup.e2e.mjs` → `not ok 1` with `0 !== 2`; setup wrote a record naming the global home.
+- 后绿: the same two commands → `ok 1`; each refusal names the resolved default home and leaves the run set / setup record unwritten, while a sibling project under the fake OS home initializes.
+- 变异: `pnpm backlog:prove-red BUG-078-init-writes-default-global-home` → RED, then GREEN.
+- diff:
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/paths.mjs a/packages/bizsim-pack/src/lib/paths.mjs
+index c5f017d..3256fe7 100644
+--- b/packages/bizsim-pack/src/lib/paths.mjs
++++ a/packages/bizsim-pack/src/lib/paths.mjs
+@@ -147,24 +147,15 @@ function dshHome() {
+   return raw === '' ? null : path.resolve(raw);
+ }
+ 
+-/**
+- * The homes that can hold DSH-owned data: the explicitly configured home, or
+- * the spec's default `~/.dsh` fallback. `portableCaseText` keeps using
+- * `dshHome()` so trace output only rewrites a home the environment named.
+- */
+-export function dshHomeRoots() {
+-  const configured = dshHome();
+-  return [configured ?? path.resolve(os.homedir(), '.dsh')];
+-}
+-
+ /**
+  * Roots that never hold a case: the pack, the profile tree, session state,
+  * deployment metadata, the first-use workspace, and the home itself. A case
+  * under the OS home is allowed; only a DSH-owned root is not.
+  */
+ function protectedCaseRoots() {
++  const home = dshHome();
+   const roots = [{ label: 'pack', path: packRoot() }];
+-  for (const home of dshHomeRoots()) {
++  if (home) {
+     roots.push(
+       { label: 'profiles tree', path: path.join(home, 'profiles') },
+       { label: 'session state', path: path.join(home, 'sessions') },
+@@ -199,15 +190,14 @@ export function assertCaseTarget(dir) {
+ /** Refuse a case root inside a DSH-owned root before the first write. */
+ export function assertCaseRoot(dir) {
+   const target = path.resolve(dir);
++  const home = dshHome();
+   for (const root of protectedCaseRoots()) {
+     if (insidePath(root.path, target)) {
+       throw new GrammarError(RULE.CONTAINMENT, `case root ${target} is inside the ${root.label} (${root.path}); choose a directory outside it`);
+     }
+   }
+-  for (const home of dshHomeRoots()) {
+-    if (insidePath(home, target)) {
+-      throw new GrammarError(RULE.CONTAINMENT, `case root ${target} is inside the DSH home (${home}); choose a directory outside it`);
+-    }
++  if (home && insidePath(home, target)) {
++    throw new GrammarError(RULE.CONTAINMENT, `case root ${target} is inside the DSH home (${home}); choose a directory outside it`);
+   }
+   return target;
+ }
+diff --git b/packages/bizsim-pack/src/lib/workspace.mjs a/packages/bizsim-pack/src/lib/workspace.mjs
+index e4c18a2..f4ece31 100644
+--- b/packages/bizsim-pack/src/lib/workspace.mjs
++++ a/packages/bizsim-pack/src/lib/workspace.mjs
+@@ -1,6 +1,6 @@
+ import fs from 'node:fs';
+ import path from 'node:path';
+-import { canonicalPath, dshHomeRoots, insidePath } from './paths.mjs';
++import { canonicalPath, insidePath } from './paths.mjs';
+ 
+ /** A run set is `<something>/runs`-shaped content: a marker or a real run child. */
+ export function qualifiesAsRunSet(dir) {
+@@ -113,20 +113,15 @@ function refuseProtected(target, { packRoot, home }) {
+   if (packRoot && insidePath(packRoot, target)) {
+     throw new Error(`workspace ${target} is inside the pack (${packRoot}); choose a project directory outside it`);
+   }
+-  const homes = [];
+-  if (home) homes.push(path.resolve(home));
+-  for (const root of dshHomeRoots()) {
+-    if (!homes.includes(root)) homes.push(root);
+-  }
+-  for (const homeRoot of homes) {
+-    if (insidePath(homeRoot, target)) {
+-      throw new Error(`workspace ${target} is inside the DSH home (${homeRoot}); choose a project directory outside it`);
++  if (home) {
++    if (insidePath(home, target)) {
++      throw new Error(`workspace ${target} is inside the DSH home (${home}); choose a project directory outside it`);
+     }
+     for (const [label, guarded] of [
+-      ['profiles tree', path.join(homeRoot, 'profiles')],
+-      ['session state', path.join(homeRoot, 'sessions')],
+-      ['deployment metadata', path.join(homeRoot, 'bizsim')],
+-      ['workspace documents', path.join(homeRoot, 'workspace-documents')],
++      ['profiles tree', path.join(home, 'profiles')],
++      ['session state', path.join(home, 'sessions')],
++      ['deployment metadata', path.join(home, 'bizsim')],
++      ['workspace documents', path.join(home, 'workspace-documents')],
+     ]) {
+       if (insidePath(guarded, target)) {
+         throw new Error(`workspace ${target} is inside the ${label} (${guarded}); choose a project directory outside it`);
+```
 
 ## 修复关联
 
@@ -82,3 +178,5 @@ explicit `DSH_HOME`; none exercises the default fallback with an OS-home fake. T
 - `packages/bizsim-pack/src/lib/init.mjs` (case-root call)
 - `packages/bizsim-pack/scripts/bsim/commands/setup.mjs` (workspace boundary call)
 - `openspec/specs/deployment/spec.md` “Setup resolves the host home and validates data roots”
+- `tests/cli/init-workspace.e2e.mjs` (default-home refusal)
+- `tests/cli/setup.e2e.mjs` (setup workspace refusal)
