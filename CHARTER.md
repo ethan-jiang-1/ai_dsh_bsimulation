@@ -38,7 +38,7 @@ the policy owns the admission rule.
 
 - **Invariant:** every requirement in `docs/spec-trace.md` points at a test that goes red if the
   requirement regressed and exercises that capability's public entry (`runGate` or CLI for
-  `run-gates`, never an internal helper suite — the ten former `core/` subjects, matched by name); mutant baselines follow the same rule.
+  `run-gates`, never an internal helper suite — the ten former `core/` subjects, matched by name under `tests/lib/`); mutant baselines follow the same rule.
 - **Owner:** [spec-trace](docs/spec-trace.md) + `checks/gates/openspec.mjs` (`seamProofErrors`).
 - **Limit:** the guard checks proof existence and seam layer, not semantic strength of every THEN;
   mutation kill-rate (`pnpm test:mutants`) narrows that gap on canonical defects.
