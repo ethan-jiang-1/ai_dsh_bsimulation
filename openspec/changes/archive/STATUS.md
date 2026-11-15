@@ -68,6 +68,7 @@ change just because one clause moved.
 These changes have no spec delta. They define how the repository works, not how a
 case runs; keep them for provenance and do not read them as runtime contract.
 
+- `2026-11-15-lib-group-vocabulary` — one group vocabulary across `src/README` and `tests/lib`: a row-per-module map guard, the test tree regrouped into the six lib groups, and a name-scoped proof fence.
 - `2026-11-15-gate-grammar-corpus` — real-entry grammar corpus, fourteen-mutant kill-rate baseline, and pre-push/`release:smoke` wiring.
 - `2026-11-15-decision-ledger-routing` — two-table decision routes, one shared parser, and the `ledger-routing` + anchor-aware `docs-links` gates.
 - `2026-10-22-backlog-change-cardinality` — D9 card cardinality.

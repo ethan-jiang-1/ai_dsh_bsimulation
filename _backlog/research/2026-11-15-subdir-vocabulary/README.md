@@ -10,8 +10,8 @@ review_note: 独立复核（只报缺陷）复算 9 组数字并挑战 4 条论�
 # 源码树与测试树的分组词汇：源码树与测试树应各自拆出哪些子目录、按什么轴切，才能让同一个概念在两棵树里同名，并让「按名字找东西」这条路可被一条守卫检验？
 
 > 问题：源码树与测试树应各自拆出哪些子目录、按什么轴切，才能让同一个概念在两棵树里同名，并让「按名字找东西」这条路可被一条守卫检验？
-> 消费者：用户直接指派；下游 [2026-11-15-test-tree-carrier-migration](../../issues/2026-11-15-test-tree-carrier-migration.md)（阶段 3 被取代）与 [2026-11-15-lib-group-vocabulary](../../issues/2026-11-15-lib-group-vocabulary.md)
-> 产出的卡：[2026-11-15-lib-group-vocabulary](../../issues/2026-11-15-lib-group-vocabulary.md)
+> 消费者：用户直接指派；下游 [2026-11-15-test-tree-carrier-migration](../../issues/2026-11-15-test-tree-carrier-migration.md)（阶段 3 被取代）与 [2026-11-15-lib-group-vocabulary](../../_archive/issues/2026-11-15-lib-group-vocabulary.md)
+> 产出的卡：[2026-11-15-lib-group-vocabulary](../../_archive/issues/2026-11-15-lib-group-vocabulary.md)
 > 结论：源码侧不建目录，把已有的“只查提到过”的地图守卫收紧成“每个平铺模块恰好一行”；测试侧改用同一 6 个组名、把 17 个错放套件送回、解散 `core/`；给源码建目录留一个显式触发条件。
 > 归档：—
 

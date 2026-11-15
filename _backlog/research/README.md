@@ -85,7 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-11-15-subdir-vocabulary/](2026-11-15-subdir-vocabulary/README.md) | 源码树与测试树应各自拆出哪些子目录、按什么轴切，才能让同一个概念在两棵树里同名，并让「按名字找东西」这条路可被一条守卫检验？ | [2026-11-15-lib-group-vocabulary](../issues/2026-11-15-lib-group-vocabulary.md) | `subdir-vocabulary.md`、`2026-11-15-subdir-audit.md` |
+| [2026-11-15-subdir-vocabulary/](2026-11-15-subdir-vocabulary/README.md) | 源码树与测试树应各自拆出哪些子目录、按什么轴切，才能让同一个概念在两棵树里同名，并让「按名字找东西」这条路可被一条守卫检验？ | [2026-11-15-lib-group-vocabulary](../_archive/issues/2026-11-15-lib-group-vocabulary.md) | `subdir-vocabulary.md`、`2026-11-15-subdir-audit.md` |
 | [2026-11-15-test-tree-carrier-mirror/](2026-11-15-test-tree-carrier-mirror/README.md) | 测试子目录应如何与源码 carrier 对应，才能在红灯、模块名或动词名处一次找到证明它的文件？ | [2026-11-15-test-tree-carrier-migration](../issues/2026-11-15-test-tree-carrier-migration.md) | `test-tree-carrier-mirror.md`、`2026-11-15-test-tree-audit.md` |
 | [2026-11-14-governance-ratchet/](2026-11-14-governance-ratchet/README.md) | 为什么 artifact-grammar 在门禁全绿下仍缩水穿透，宪章、流程与 Gate 该怎样换成不贴膏药的真棘轮 | [2026-11-14-governance-and-grammar-ratchet](../_archive/issues/2026-11-14-governance-and-grammar-ratchet.md) | `governance-ratchet.md`、`2026-11-14-ratchet-evidence.md` |
 

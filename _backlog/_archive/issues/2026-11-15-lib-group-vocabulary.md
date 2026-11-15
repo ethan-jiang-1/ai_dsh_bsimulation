@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-15
 type: Task
+review: agent
+reviewed: 2026-11-15
+reviewer: subagent:591b5bb6-71db-4657-a9ef-095e056cfef8
+review_note: 独立复核 subagent 报 7 条缺陷，全部已改；最终 pnpm test 1286/1286、pnpm verify 19 gates。 AC1: tests/contracts/doc-structure.spec.mjs :: the lib map names every flat module in exactly one group AC2: tests/lib 8 dirs 61 suites + pnpm test 168 files AC3: tests/hitl/ 2 suites + tests/cli/env.spec.mjs + tests/lib/README.md 8 rows AC4: tests/contracts/doc-structure.spec.mjs :: lib vocabulary plus declared carriers AC5: pnpm test 1286 pass + pnpm verify 19 gates + docs/spec-trace.md AC6: git diff 18cd741 shows no packages/bizsim-pack/src/**/*.mjs
 ---
 
 # Issue: 源码 lib 的分组表从「提到过」收紧为「恰好一行」，测试组沿用同一组名
@@ -122,4 +126,4 @@ B 的触发条件写进研究页，不再每次重争。
 
 ## 落地关联
 
-- change: `lib-group-vocabulary` (proposed)
+- change: `lib-group-vocabulary` (archived 2026-11-15)

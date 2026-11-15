@@ -29,7 +29,7 @@ type: Task
 ## 未决问题
 
 1. `tests/lib` 平铺（A）还是源码先分组（B）。本卡按 A 立；B 若要做，另开卡（理由见研究页“取舍”）。
-   （2026-11-15 补：研究 [subdir-vocabulary](../research/2026-11-15-subdir-vocabulary/README.md) 定性为“分组但不平铺、源码仍不建目录”，已开卡 [lib-group-vocabulary](2026-11-15-lib-group-vocabulary.md)；**阶段 3 与 AC4 被它取代**，阶段 0–2 与本条其余不动。）
+   （2026-11-15 补：研究 [subdir-vocabulary](../research/2026-11-15-subdir-vocabulary/README.md) 定性为“分组但不平铺、源码仍不建目录”，已开卡 [lib-group-vocabulary](../_archive/issues/2026-11-15-lib-group-vocabulary.md)；**阶段 3 与 AC4 被它取代**，阶段 0–2 与本条其余不动。）
 2. `tests/checks` 的 14 个无家族套件留根还是并入 `tests/docs`。本卡按留根：lane 由 `.test.mjs` 后缀决定（`assignLane` 对任何 `.test.mjs` 都返回 checks，与目录无关），留在 `tests/checks/` 图的是“gate 名 → 家族目录”那条最短地址，不是 lane。
 3. 评审级别。本卡改 `tests/contracts/doc-structure.spec.mjs`（布局守卫）与 `docs/testing.md` / schema 的 lane 表述，不碰 `checks/gates/`；建议 `class: normal`。
 4. `brief` 四合一与 `case-tar` 并入是否随本卡。建议不随：它们没有目录依赖，独立开卡更小。
@@ -80,7 +80,7 @@ tests/
 - AC1: `tests/README.md` 有一张表，每行 = 测试目录 ↔ carrier ↔ 消费者；`doc-structure.spec.mjs` 双向断言：每个套件目录在表里，表里每个 carrier 至少有一个目录或带 `exception` 字样。
 - AC2: `tests/checks/` 下出现 `gates/ release/ backlog/ openspec/ audit/ quality/ test/` 七个目录；`pnpm test:checks` 跑到的套件数与搬前相同；`checks/test/lanes.mjs` 未改（或只改注释）。
 - AC3: `tests/{cockpit,host,hitl,client,presets,scaffold}` 各至少有一个套件；`tests/contracts` 不再存在，其每个文件有一个新家。
-- AC4: `tests/lib` 下只剩 `gates/` 一个子目录；`tests/lib/README.md` 有一张逐文件的 subject 表（模块或流程）；守卫断言每个 `src/lib` 模块要么出现在表里、要么在豁免清单里（现有 6 个未点名模块必须落其一）。不要求文件名与模块逐一相同。（2026-11-15 被 [lib-group-vocabulary](2026-11-15-lib-group-vocabulary.md) 取代：`tests/lib` 按源码 6 个组名分组，不平铺；本条由该卡的 AC1–AC4 接管。）
+- AC4: `tests/lib` 下只剩 `gates/` 一个子目录；`tests/lib/README.md` 有一张逐文件的 subject 表（模块或流程）；守卫断言每个 `src/lib` 模块要么出现在表里、要么在豁免清单里（现有 6 个未点名模块必须落其一）。不要求文件名与模块逐一相同。（2026-11-15 被 [lib-group-vocabulary](../_archive/issues/2026-11-15-lib-group-vocabulary.md) 取代：`tests/lib` 按源码 6 个组名分组，不平铺；本条由该卡的 AC1–AC4 接管。）
 - AC5: `pnpm verify:fast`、`pnpm test`、`pnpm openspec:check` 全绿；`docs/spec-trace.md` 每个 proof 路径存在。
 - AC6: 搬动不改语义：每个被搬文件的 `test(` 数与搬前一致（逐文件对照；新增只允许出现在守卫与表里）。
 
@@ -91,4 +91,4 @@ tests/
 - carried_by: —
 - why_this_many: 一条规则、一棵树、一次落地；阶段 0–3 是同一 change 的 tasks，不各自需要 delta spec。
 - not_split_because: checks 家族与 carrier 升格共享同一张表和同一条守卫；拆开会让第二半在旧规则下落地。
-- landing_order: 0（表与守卫）→ 1（checks 家族）→ 2（carriers + contracts 解散）→ 3（lib 平铺，2026-11-15 被 [lib-group-vocabulary](2026-11-15-lib-group-vocabulary.md) 取代：改为按源码 6 个组名分组）
+- landing_order: 0（表与守卫）→ 1（checks 家族）→ 2（carriers + contracts 解散）→ 3（lib 平铺，2026-11-15 被 [lib-group-vocabulary](../_archive/issues/2026-11-15-lib-group-vocabulary.md) 取代：改为按源码 6 个组名分组）
