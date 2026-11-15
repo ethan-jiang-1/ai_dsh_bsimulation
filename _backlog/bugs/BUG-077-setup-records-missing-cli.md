@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-16
 severity: P2
 fix: setup-cli-preflight
@@ -65,11 +65,37 @@ covers a selected pack layer with a missing or non-file CLI. The setup preflight
 
 ## 红绿证据
 
-未落地：修复后补先红/后绿/变异。
+- 先红: `node --test --test-name-pattern "setup refuses a pack layer without scripts/bsim/cli.mjs" tests/cli/setup.e2e.mjs` → `not ok 1` with `0 !== 2`; setup printed a complete deployment and wrote `setup.json` for a layer with no CLI.
+- 后绿: the same command → `ok 1` for a missing CLI and for a directory at the CLI path; the record file does not exist after each refusal, and doctor still prints `FAIL pack-cli` for a deployment broken after setup.
+- 变异: `pnpm backlog:prove-red BUG-077-setup-records-missing-cli` → RED, then GREEN.
+- diff:
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
+index 4c40e52..baed52b 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
+@@ -164,15 +164,6 @@ export const setup = {
+       throw new Error(`${PACK_NAME} is not in dsh.profile.bundles; rerun dsh plugin add`);
+     }
+     const cli = path.join(installedRoot, 'scripts', 'bsim', 'cli.mjs');
+-    let cliStat = null;
+-    try {
+-      cliStat = fs.statSync(cli);
+-    } catch {
+-      cliStat = null;
+-    }
+-    if (!cliStat?.isFile()) {
+-      throw new Error(`installed pack has no scripts/bsim/cli.mjs at ${cli}; reinstall dsh-bizsim-pack in the profile`);
+-    }
+ 
+     const record = {
+       home,
+```
 
 ## 修复关联
 
 - `packages/bizsim-pack/scripts/bsim/commands/setup.mjs` (preflight)
 - `packages/bizsim-pack/scripts/bsim/commands/doctor.mjs` (`pack-cli`)
-- `tests/cli/setup.e2e.mjs`
+- `tests/cli/setup.e2e.mjs` (missing CLI and directory-at-CLI cases)
 - `openspec/specs/deployment/spec.md` “Setup records an installed deployment”
