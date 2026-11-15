@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-16
 severity: P2
 fix: suite-set-census
@@ -72,11 +72,29 @@ the files it can see.
 
 ## 红绿证据
 
-未落地：修复后补先红/后绿/变异。
+- 先红: before the census file existed, `node --test --test-name-pattern "the live tree matches the tracked suite census" tests/checks/suite-discovery.test.mjs` → `not ok 1` with `missing tracked suite census: checks/test/suite-census.json`. Hiding `tests/lib/run/run.spec.mjs` then made `node checks/test/run.mjs --list` exit 2 with `suite missing from the live tree: tests/lib/run/run.spec.mjs (lane spec)` and the same test failed with that message. With the reverse patch (one census entry deleted), the named test failed with `suite is not in the tracked census: tests/lib/run/run.spec.mjs (lane spec)`.
+- 后绿: the generated census holds 169 suites; the named test → `ok 1`; the three-direction temp cases pass; the restored `--list` exits 0; `pnpm test:checks` (54 files) and `pnpm test` (169 files, 1303 tests) pass; `pnpm openspec:check` passes.
+- 变异: `pnpm backlog:prove-red BUG-079-suite-discovery-no-census` → RED, then GREEN.
+- diff (one census entry removed; the named test fails on the extra live suite):
+
+```diff
+diff --git a/checks/test/suite-census.json b/checks/test/suite-census.json
+index ced333d..a94a657 100644
+--- a/checks/test/suite-census.json
++++ b/checks/test/suite-census.json
+@@ -170,3 +170,2 @@
+     "tests/lib/run/run-settings.spec.mjs": "spec",
+-    "tests/lib/run/run.spec.mjs": "spec",
+     "tests/lib/run/state.e2e.mjs": "e2e"
+```
 
 ## 修复关联
 
-- `checks/test/lanes.mjs` (`discover`, `assignLane`)
-- `tests/checks/suite-discovery.test.mjs`
-- `tests/README.md`, `docs/testing.md`
+- `checks/test/lanes.mjs` (`censusErrors`, `writeCensus`, `SUITE_CENSUS`)
+- `checks/test/run.mjs` (census preflight before `--list`/lane selection)
+- `checks/test/census.mjs` (regeneration command)
+- `checks/test/suite-census.json` (169-entry tracked baseline)
+- `tests/checks/suite-discovery.test.mjs` (live-tree and three-direction cases)
+- `package.json` (`test:census`)
+- `docs/testing.md`, `tests/README.md` (tracked-baseline rule)
 - `_backlog/issues/2026-11-15-test-tree-carrier-migration.md` AC6 (same concern)
