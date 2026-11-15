@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-16
 severity: P2
-fix: none
+fix: proof-seam-fence
 ---
 
 # BUG-081: The run-gates helper fence no longer covers `env` at `tests/cli`
