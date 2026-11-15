@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-16
 severity: P2
-fix: none
+fix: lane-suffix-misdeclaration
 ---
 
 # BUG-080: Renaming a suite suffix changes its lane with no guard red

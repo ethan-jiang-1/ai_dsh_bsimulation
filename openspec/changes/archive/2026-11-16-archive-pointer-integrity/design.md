@@ -47,8 +47,9 @@ archive's source/test links, change the live docs-links behavior, or scan
 - A `../issues/...` link that intentionally points at `_backlog/_archive/issues`
   and resolves is left alone; only broken ones with a live counterpart are
   flagged.
-- A live card that is later archived moves again; the check then reports the
-  pointer, which is the intended maintenance prompt.
+- A live card that is later archived moves again; the archived source's
+  `../../` pointer is outside this old-depth `../` pass, so that later move
+  needs a new check or a manual update.
 
 ## Migration Plan
 

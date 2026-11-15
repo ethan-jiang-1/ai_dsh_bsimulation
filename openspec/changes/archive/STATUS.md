@@ -70,6 +70,7 @@ case runs; keep them for provenance and do not read them as runtime contract.
 
 - `2026-11-16-proof-seam-fence` — one basename-scoped helper fence shared by the spec-trace test and the OpenSpec gate: an internal helper moved to `tests/cli` is rejected, while `tests/cli/*.e2e.mjs` remains the public CLI seam.
 - `2026-11-16-mutant-suite-preflight` — the mutation runner validates selected suite paths before injecting a defect; a missing or non-file suite is an exit-2 config error, not a KILLED row.
+- `2026-11-16-archive-pointer-integrity` — the docs-links gate resolves old-depth `../issues|bugs|research` pointers in `_backlog/_archive`; the eight stale live-card pointers are corrected and historical source/test links stay exempt.
 - `2026-11-15-lib-group-vocabulary` — one group vocabulary across `src/README` and `tests/lib`: a row-per-module map guard, the test tree regrouped into the six lib groups, and a name-scoped proof fence.
 - `2026-11-15-gate-grammar-corpus` — real-entry grammar corpus, fourteen-mutant kill-rate baseline, and pre-push/`release:smoke` wiring.
 - `2026-11-15-decision-ledger-routing` — two-table decision routes, one shared parser, and the `ledger-routing` + anchor-aware `docs-links` gates.

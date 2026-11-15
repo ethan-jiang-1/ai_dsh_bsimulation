@@ -235,7 +235,7 @@ suffix move: spec 65 / e2e 49, suite-discovery # pass 5 / # fail 0
 | R30-H5 | 改一个后缀不会静默换 lane | `docs/testing.md`：`.e2e` spawns the product；`lanes.mjs` | **refuted** → [BUG-080](../bugs/BUG-080-lane-suffix-silent-change.md)（`md.spec`→`md.e2e`，66/48→65/49，5 pass） |
 | R30-H6 | 搬动后 run-gates 的 internal-helper 围栏仍覆盖每个成员 | `spec-trace.spec.mjs` 的测试标题；`INTERNAL_HELPER_SUITES` | **refuted** → [BUG-081](../_archive/bugs/BUG-081-spec-trace-helper-fence-after-move.md)（`env` 搬到 `tests/cli` 后，proof 指向它仍 5 pass） |
 | R30-H7 | 缺失的 mutant 套件是配置错误，不是 KILLED | `checks/mutants/run.mjs` 的「narrowest suite that should notice it」 | **refuted** → [BUG-082](../_archive/bugs/BUG-082-mutants-missing-suite-killed.md)（缺失路径仍 `1/1 killed`） |
-| R30-H8 | 归档移动后，卡片的 live 指针仍可解析 | `_backlog/AGENTS.md` 归档约定 | **refuted** → [BUG-083](../bugs/BUG-083-archive-links-broken-after-move.md)（3 张 `../issues/` 断链；`docs-links` 跳过 archive） |
+| R30-H8 | 归档移动后，卡片的 live 指针仍可解析 | `_backlog/AGENTS.md` 归档约定 | **refuted** → [BUG-083](../_archive/bugs/BUG-083-archive-links-broken-after-move.md)（3 张 `../issues/` 断链；`docs-links` 跳过 archive） |
 | R30-H9 | close/blocked 的 goal 合同拒绝 active，接受 complete/blocked | `tests/lib/evidence/trace.spec.mjs` 的 goal 用例；D116/D123 | **confirmed（keyless only）** — active/blocked/empty 均有命名用例；本轮未发现新 goal 缺陷，live 未跑 |
 
 **实跑与证据：**

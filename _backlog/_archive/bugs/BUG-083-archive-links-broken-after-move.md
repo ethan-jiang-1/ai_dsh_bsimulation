@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-16
 severity: P2
 fix: archive-pointer-integrity
+review: agent
+reviewed: 2026-11-16
+reviewer: subagent:fab73c00-71e9-4b37-b8e1-dbd82134fe32
+review_note: backlog:prove-red BUG-083-archive-links-broken-after-move RED then GREEN; independent review PASS
 ---
 
 # BUG-083: Archived cards keep pointers written for their pre-move depth
