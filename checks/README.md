@@ -1,11 +1,11 @@
 # checks — the judge surface
 
-> 面：judge。每一项的主要产物都是裁决：会红，且 hook / CI / 验收据此放行或退回。管道件（`test/` 的 runner、`report/` 的 reporter、`terms.mjs` 的数据）跟消费者住，不算面。规则与例外 = [surface-contract](../docs/surface-contract.md)。
+> 面：judge。**装**：会红、且有人（hook / CI / 验收）据此放行或退回的裁决入口——注册门禁与其谓词、聚合 verify、覆盖率与变异基线、release 裁决半。**不装**：只出报表不裁决的分析器（→ `probes/analyze/`）、任何写盘动作（脚手架 / 生成器 / 发布 act，→ `tools/`）、产品源码与 case 数据。管道件（`test/` runner、`report/` reporter）与数据（`terms.mjs`、`quality/*.json`）跟消费者住，不算面。规则与例外 = [surface-contract](../docs/surface-contract.md)。
 
 | Dir / file | Role |
 |---|---|
 | `verify/` | aggregate L0 entry (`pnpm verify`), the fast `pnpm verify:fast` (skips `pack-artifact`/`pack-install`), the fast `pnpm typecheck` entry, `pnpm coverage:gate`, and the bridge alone in `verify/openspec.mjs` (`pnpm openspec:check`) |
-| `gates/` | 20 registered gates: root, terms, vendor, pack, pack-artifact, pack-install, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, static-shapes, complexity, docs-links, ledger-routing, doc-maps, document-only, release, openspec. Registry and order: `checks/gates/index.mjs`; helpers: `index.mjs`, `lib.mjs`, `product-files.mjs`, `research.mjs`. `pack-artifact`/`pack-install` are implemented in `release/` |
+| `gates/` | 21 registered gates: root, terms, vendor, pack, pack-artifact, pack-install, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, static-shapes, complexity, docs-links, doc-maps, surface, ledger-routing, document-only, release, openspec. Registry and order: `checks/gates/index.mjs`; helpers: `index.mjs`, `lib.mjs`, `product-files.mjs`, `research.mjs`. `pack-artifact`/`pack-install` are implemented in `release/` |
 | `quality/` | the gate data (`complexity-budget.json`, `coverage-baseline.json`) and the per-file coverage checker (`coverage-gate.mjs`); the entry is `verify/coverage.mjs` |
 | `release/` | the verdict half of the release machinery: `pack-artifact` (`artifact.mjs`), `pack-install` (`install.mjs`), `profile-smoke.mjs`, `preflight.mjs`, `single-writer.mjs`, `home-canary-smoke.mjs`, `tag-smoke.mjs`, `upgrade-smoke.mjs`, `windows-canary.mjs`, the tag-verdict modules, and the recorded `artifact-manifest.json`. The operate half (export/refresh/cleanup/market/manual-facts/tag-archive) lives in [`tools/release/`](../tools/release/) |
 | `test/` | `pnpm test` runner (`run.mjs`), lane grammar (`lanes.mjs`), hermetic-home preload (`preload.mjs`), and the temp-home guard (`home.mjs`); a pipeline piece, not a surface |
@@ -37,6 +37,26 @@ unused local/parameter, not every type error; runtime validators stay the author
 separate) against `max` in `checks/quality/complexity-budget.json`. The
 allowlist there is the debt register: an entry may not grow, may not name a
 missing function, and must be removed once the function is under the budget.
+
+`surface` keeps the maintenance-surface promise equal to the tree: each face root
+(`checks/` judge, `probes/` show, `tools/` operate) must state the same position in
+its README first screen and in the contract's `## Root positioning` table, including
+what it holds (`装：`) and what it refuses (`不装：`); every direct group must be
+classified in `## Groups` with its root's verb, or be `非面` with an exception row;
+and every [surface-redirects](../docs/surface-redirects.md) row must lead from a path
+that is gone to one that exists. The retired-prefix list is a gate input in
+`checks/gates/surface.mjs` and must agree with the ledger both ways.
+
+The gate also reads the frozen layer: a backticked file or directory token under a
+face root that is gone from disk must be covered by a row, unless it is named in
+the gate's out-of-scope list of older drift. That scan is judged against the disk,
+not against the retired-prefix list, so it can catch a path no prefix names —
+otherwise it would only restate the list agreement. Prose and Markdown links in the
+frozen layer are history and out of scope. A row with no frozen reference is a
+**warning**, not a failure: a moved file no archived document happens to name is
+still a real move. A missing or empty input fails, including an absent frozen root,
+so the gate cannot pass by scanning nothing. Negative tests:
+`tests/checks/surface.test.mjs`.
 
 `doc-maps` keeps the hand-written directory maps equal to the tree: every direct
 child of `checks/`, `tools/`, `tools/dev/`, `probes/`, `probes/analyze/`, `tests/`,

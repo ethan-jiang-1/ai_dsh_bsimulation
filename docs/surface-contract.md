@@ -33,6 +33,29 @@ The three names are the same in every repo that shares this taxonomy. A fourth
 directory is not a fourth surface: `tests/` is the layer above, and `tools/dev/` is a
 group **inside** `tools/`, not a top-level peer.
 
+## Root positioning
+
+A face name alone is not a position. Each root says what it **holds**, what it
+**must not hold**, and where the refused thing goes instead. This table and the
+first screen of each root's README are the same statement in two places, and the
+`surface` gate fails when they disagree — a position that lives only in a
+conversation evaporates the next time a repo is read by someone new.
+
+The README carries it as `> 面：<face>` plus `装：` and `不装：` within the first
+screen, and links this page. Both markers are required: a root that says only what
+it refuses has not said where a new entry belongs. The invariant is indexed as
+CHARTER §13; the detector is `pnpm verify` (`surface`).
+
+| Root | Face | Holds | Must not hold | Exceptions |
+|---|---|---|---|---|
+| `checks/` | judge | verdict entries: the registered gates and their predicates, the aggregate `verify`, the coverage and mutation baselines, the release verdict half | an analyzer that only prints (→ `probes/analyze/`); anything that writes state — scaffolders, generators, release actions (→ `tools/`); product source and case data | pipeline `test/` and `report/`; data `terms.mjs`, `quality/*.json`, `release/artifact-manifest.json` |
+| `probes/` | show | evidence entries: live composition and session probes (`cdp/`, `e2e/`, `session/`) plus read-only analyzers over repository artifacts (`analyze/`) | a verdict that blocks a change (→ `checks/`); any write to disk (→ `tools/`); a suite the `pnpm test` runner schedules (→ `tests/`) | `e2e/dom-replay.mjs` is judge because CI consumes it; helpers and the `session-log` re-export are not surfaces |
+| `tools/` | operate | persistent-state entries: the dev environment (`dev/`, run), card and change scaffolders, the client generator, the surface recorder, the release act half | a read-only verdict (→ `checks/`); a report or screenshot (→ `probes/`); an oracle suite (→ `tests/`) | `tools/dev/env.sh` is sourced configuration, not an entry; `tools/release/dirty-guard.mjs` is a guard function |
+
+`tests/` is the oracle layer, not a fourth face: the runner schedules it and it
+serves all three. Sourced configuration (`tools/dev/env.sh`, the overlays) is not
+a face either — it has no product and no failure verdict.
+
 ## Two axes that decide first
 
 - **lifecycle** — marked spent or retired: not a surface (archive candidate), out of the count.
@@ -54,6 +77,36 @@ group **inside** `tools/`, not a top-level peer.
 is a verdict, evidence, or world state" is exclusive and decidable — that is why
 it outranks the other two.
 
+## Groups
+
+One verb per directory is the promise; this table is where it is kept. Every
+direct group of a face root is classified here, and a group whose face differs
+from its root's must be `非面` **and** carry an exception row below. The `surface`
+gate reads the tree and this table together: a new group with no row is red, a row
+naming a group that no longer exists is red, and an operate group inside
+`checks/` is red. Internal group names are this repo's own business; the three
+root names are not.
+
+| Group | Face |
+|---|---|
+| `checks/verify/` | judge |
+| `checks/gates/` | judge |
+| `checks/quality/` | judge |
+| `checks/mutants/` | judge |
+| `checks/release/` | judge |
+| `checks/test/` | 非面 |
+| `checks/report/` | 非面 |
+| `probes/cdp/` | show |
+| `probes/e2e/` | show |
+| `probes/session/` | show |
+| `probes/analyze/` | show |
+| `tools/dev/` | operate |
+| `tools/backlog/` | operate |
+| `tools/openspec/` | operate |
+| `tools/build/` | operate |
+| `tools/evidence/` | operate |
+| `tools/release/` | operate |
+
 ## Adding an entry
 
 Put it in the directory whose surface matches its product; the directory default
@@ -63,9 +116,11 @@ reason** — that row, not the directory, is what a reader trusts. A new entry t
 fits no group is evidence the group table is wrong, not that the entry is
 exceptional.
 
-There is no per-entry declaration and no second ledger. A directory default plus a
-short exception list is the whole mechanism; a list of every entry would be a copy
-of the tree that goes stale.
+There is no per-entry declaration. The mechanism is a directory default, one
+classification row per **group**, and a short exception list — not a row per file,
+which would be a copy of the tree that goes stale. The group table says what verb a
+group is; each root's README says what its groups do; the redirect ledger maps old
+paths to new ones. Three different facts, one owner each.
 
 ## Exceptions
 
@@ -90,6 +145,28 @@ Two of these are cross-surface on purpose, and both are one line each: an operat
 tool writes the record its judge reads, and one probe is consumed by CI. Anything
 else that needs a cross-surface explanation is a signal to re-read the judgment,
 not to add a row.
+
+## Where the retired paths went
+
+The frozen layer still names the pre-move paths, and it is not rewritten.
+[surface-redirects](surface-redirects.md) is the lookup table from a retired path
+to its current one; the `surface` gate keeps its rows resolving and its coverage
+complete for this migration.
+
+## One disagreement with the handoff, settled by product
+
+The handoff's group table lists `tag-artifact`, `tag-manifest`, and
+`artifact-manifest` under the operate half of `release/`. On disk all three are
+**pure predicates**: they export `*Problems` functions, take their inputs from the
+caller, and never write a file. Their product is a verdict, so they are judge and
+they stay in `checks/release/`. The handoff classified them by name; its own
+judgment order puts product ahead of name, so this is the rule applied, not an
+exception to it. `artifact-manifest.mjs` does contain `packDriftedPastCommit`,
+which shells out to `git diff`/`status` — read-only queries, not writes.
+
+What *is* data is `artifact-manifest.json`, the recorded cut. An operate tool
+(`tools/release/export-dist.mjs`) writes it and the `release` gate reads it; that
+one-way dependency is registered in the exception table above.
 
 ## What the migration cost
 
@@ -128,4 +205,5 @@ and they are recorded here so the next repo pays once:
 - The dev environment and its isolation contract: [tools/dev/README](../tools/dev/README.md)
 - Which evidence proves which change: [testing.md](testing.md)
 - What "done" means, and the acceptance faces: [evaluation.md](evaluation.md)
+- The retired-path lookup table: [surface-redirects](surface-redirects.md)
 - The decision row: [decisions.md](decisions.md) (`D141`)

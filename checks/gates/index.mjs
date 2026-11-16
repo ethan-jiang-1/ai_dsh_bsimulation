@@ -16,6 +16,7 @@ import { checkProcess } from './process.mjs';
 import { checkRelease, distManualProblems, releaseViolations } from './release.mjs';
 import { checkRoot } from './root.mjs';
 import { checkStaticShapes } from './static-shapes.mjs';
+import { checkSurface } from './surface.mjs';
 import { checkTerms } from './terms.mjs';
 import { checkVendor } from './vendor.mjs';
 import { checkWorkspace } from './workspace.mjs';
@@ -34,6 +35,7 @@ export {
   checkDevParity,
   checkHostBoundary,
   checkStaticShapes,
+  checkSurface,
   checkComplexity,
   checkDocsLinks,
   checkDocMaps,
@@ -65,6 +67,7 @@ export const GATE_LIST = [
     ['complexity', checkComplexity],
     ['docs-links', checkDocsLinks],
     ['doc-maps', (root) => checkDocMaps(root, { gateNames: GATE_LIST.map(([name]) => name) })],
+    ['surface', checkSurface],
     ['ledger-routing', checkLedgerRouting],
     ['document-only', checkDocumentOnly],
     ['release', checkRelease],

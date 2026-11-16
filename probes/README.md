@@ -1,6 +1,6 @@
 # probes — observation and analysis (show)
 
-> 面：show。产物是证据：截图、摘要、报表、导出；红了只叫人来看，不拦变更。`dom-replay` 是唯一的 CI judge 例外；`acceptance-setup`/`preflight`/`report`/`session-log` 是非面。与目录名冲突时，以合同例外表为准。规则 = [surface-contract](../docs/surface-contract.md)。
+> 面：show。**装**：产物是证据的入口——活组合与会话探针（`cdp/`、`e2e/`、`session/`），以及只读分析仓库产物的 `analyze/`；红了只叫人来看，不拦变更。**不装**：会拦下变更的裁决（→ `checks/`）、任何写盘动作（→ `tools/`）、被 `pnpm test` runner 调度的测试（→ `tests/`）。例外：`dom-replay` 由 CI 直接消费，是 judge；helper 与 `session-log` re-export 是非面。规则 = [surface-contract](../docs/surface-contract.md)。
 
 Probes are not gates, with the one CI exception named above. They observe two
 data sources: a live composition or session, and the repository's own artifacts.

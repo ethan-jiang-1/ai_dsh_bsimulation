@@ -1,6 +1,6 @@
 # dev — tracked developer environment
 
-> 面：operate（run + act）；`env.sh` 与 `overlays/` 是配置（非面）。与目录名冲突时，以合同例外表为准。规则 = [surface-contract](../../docs/surface-contract.md)。
+> 面：operate（run + act），是 `tools/` 下的组，不是第四个顶层面。**装**：起/复用进程的 run 入口（`gui.sh`、`headless.sh`）与改环境的 act（`vendor-build.sh`、hooks 安装）。**不装**：裁决（→ `checks/`）、证据报表（→ `probes/`）、run 产物（→ gitignored `runtime/`）。`env.sh` 与 `overlays/` 是 sourced 配置，非面。规则 = [surface-contract](../../docs/surface-contract.md)。
 
 | File | Role |
 |---|---|

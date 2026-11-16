@@ -136,6 +136,7 @@ One route per decision; rationale lives in the linked change, spec, or research.
 | <a id="d138"></a>D138 | One artifact channel; seam proofs; itemized ACs | [h](home.md#d138) |
 | <a id="d139"></a>D139 | Fail-closed artifact channel; writes emit G17–G20 | [h](home.md#d139) |
 | <a id="d141"></a>D141 | Entry tree: `checks/`=judge, `probes/`=show, `tools/`=operate; `dev/` is a group | [h](home.md#d141) |
+| <a id="d142"></a>D142 | Surface positioning is gated: README first screen = contract; one verb per root; redirect ledger | [h](home.md#d142) |
 
 ## Superseded / Void
 

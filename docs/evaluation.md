@@ -98,6 +98,14 @@ real-entry assertion runs in CI: the real client mounted in a browser
 mount, a text assertion on a skill file, or a fake hooks runtime is
 `accepted-contract consistency` — it proves the contract, not the entry.
 
+The read-only analyzers in `probes/analyze/` (`pnpm backlog:status`,
+`pnpm openspec:audit`, the run-bundle report) are `controlled observation`: they
+report over local product data or history and block nothing. Their `--strict` form
+is an on-demand verdict, not a repository gate — it is not in `pnpm verify`, so a
+green `verify` never implies a clean audit. The maintenance surface a command
+belongs to is a different axis from its evidence class; see
+[surface-contract](surface-contract.md).
+
 ## What L0 does not prove
 
 L0 green does not prove the agent reasons well, the panel is independent, or the

@@ -114,6 +114,13 @@ the policy owns the admission rule.
 - **Detector:** `pnpm verify` (`document-only`) + `pnpm test:mutants` + the real-gate grammar corpus.
 - **Anti-pattern:** `.split('|')` or `/^## /m` in `src/lib/`, silent partial rows on malformed tables, or uncontained case writes.
 
+## 13. One verb per maintenance root, stated where it is read
+
+- **Invariant:** `checks/` judges, `probes/` shows, `tools/` operates; each root states its face, what it holds and what it refuses on its own first screen and in the contract, and every group carries its root's verb or a registered exception.
+- **Owner:** [surface-contract](docs/surface-contract.md) + [surface-redirects](docs/surface-redirects.md).
+- **Detector:** `pnpm verify` (`surface`); negatives in `tests/checks/surface.test.mjs`.
+- **Anti-pattern:** a face named without a holds/refuses statement, an unclassified group, a gate whose scan root no longer exists, or a retired path with no redirect row.
+
 ## See also
 
 - Where each kind of fact lives: [00-index](docs/00-index.md)

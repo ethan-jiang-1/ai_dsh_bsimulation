@@ -29,6 +29,12 @@ function headingsOf(file) {
 // Build outputs are deliberately absent in a fresh clone; the docs name them to
 // explain what `pnpm vendor:build` produces. Resolving them would make every
 // clean-clone `pnpm verify` fail before the build step exists.
+/**
+ * A redirect registry exists to name paths that are gone, so resolving its
+ * inline paths would fail it for doing its job. Its Markdown links still resolve.
+ */
+const DEAD_PATH_REGISTRIES = new Set(['docs/surface-redirects.md']);
+
 const OPTIONAL_BUILD_OUTPUTS = new Set([
   'vendor/dsh/apps/cli/lib/bin.js',
   'vendor/dsh/apps/web/dist/index.html',
@@ -104,7 +110,9 @@ export function checkDocsLinks(root) {
     if (!file.endsWith('.md')) continue;
     // Archive is history: an old change's test paths were true when it landed,
     // and the archive is not rewritten. Only live carriers are held to now.
-    const rel = path.relative(root, file);
+    // POSIX form: the exemptions below are written with '/', and path.relative
+    // returns backslashes on Windows, which would silently lapse them.
+    const rel = path.relative(root, file).split(path.sep).join('/');
     if (rel.startsWith('openspec/changes/archive/') || rel.startsWith('_backlog/_archive/')) continue;
     const text = fs.readFileSync(file, 'utf8');
     const re = /\]\(([^)]+)\)/g;
@@ -129,17 +137,19 @@ export function checkDocsLinks(root) {
     // document's own directory, or the pack root for pack-relative paths.
     // Only repo-owned roots: a run bundle's own paths (`basis/BASIS.md`, ...) live
     // inside a user's workspace and must not be resolved against this tree.
-    const code = /`((?:tests|checks|docs|probes|packages|dev|_backlog|openspec|snapshots|scripts|src|vendor)\/[A-Za-z0-9_./-]+\.[a-z]{2,5})`/g;
-    while ((match = code.exec(text))) {
-      const token = match[1];
-      if (token.includes('<') || token.includes('*') || OPTIONAL_BUILD_OUTPUTS.has(token)) continue;
-      const candidates = [
-        path.join(root, token),
-        path.resolve(path.dirname(file), token),
-        path.join(root, 'packages/bizsim-pack', token),
-      ];
-      if (!candidates.some((candidate) => exists(candidate))) {
-        errors.push(`${path.relative(root, file)} -> inline path ${token} does not resolve`);
+    const code = /`((?:tests|checks|docs|probes|tools|packages|dev|_backlog|openspec|snapshots|scripts|src|vendor)\/[A-Za-z0-9_./-]+\.[a-z]{2,5})`/g;
+    if (!DEAD_PATH_REGISTRIES.has(rel)) {
+      while ((match = code.exec(text))) {
+        const token = match[1];
+        if (token.includes('<') || token.includes('*') || OPTIONAL_BUILD_OUTPUTS.has(token)) continue;
+        const candidates = [
+          path.join(root, token),
+          path.resolve(path.dirname(file), token),
+          path.join(root, 'packages/bizsim-pack', token),
+        ];
+        if (!candidates.some((candidate) => exists(candidate))) {
+          errors.push(`${path.relative(root, file)} -> inline path ${token} does not resolve`);
+        }
       }
     }
   }

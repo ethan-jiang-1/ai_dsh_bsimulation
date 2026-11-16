@@ -1,6 +1,6 @@
 # tools — operate surface
 
-> 面：operate（run + act）。与目录名冲突时，以合同例外表为准 = [surface-contract](../docs/surface-contract.md)。
+> 面：operate（run + act）。**装**：产物是持久状态的入口——dev 环境（run）、卡片与 change 脚手架、client 生成、surface 录制、release act 半。**不装**：只读裁决（→ `checks/`）、只读报表与截图（→ `probes/`）、oracle 测试（→ `tests/`）。例外：`dev/env.sh` 是 sourced 配置、`release/dirty-guard.mjs` 是守卫，都不是面。规则 = [surface-contract](../docs/surface-contract.md)。
 
 Operate entries change durable state: an environment, the repo tree, a release
 artifact, a generated file. A failure here means the work was not done — it is
