@@ -409,7 +409,7 @@
       "lane": "spec",
       "tests": 3
     },
-    "tests/entry/pack-artifact.entry.mjs": {
+    "tests/entry/pack-install.entry.mjs": {
       "lane": "entry",
       "tests": 1
     },
