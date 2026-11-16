@@ -37,7 +37,7 @@ The only publish unit. It contains:
 In this repo, always install through the isolated dev home:
 
 ```sh
-source dev/env.sh
+source tools/dev/env.sh
 pnpm dsh plugin --profile <p> add link:./packages/bizsim-pack   # dev
 pnpm dsh plugin --profile <p> add file:./packages/bizsim-pack   # real copy
 ```
@@ -86,7 +86,7 @@ The pack is a normal DSH bundle: one profile, `dsh plugin add`, `dsh --profile`.
 Nothing else is required to open the product.
 
 ```sh
-source dev/env.sh          # this repo only: pinned host + isolated DSH_HOME
+source tools/dev/env.sh          # this repo only: pinned host + isolated DSH_HOME
 
 # 1) profile from the shipped web template (creates, does not boot)
 pnpm dsh --profile bizsim --from-default-profile web --dump-config
@@ -100,7 +100,7 @@ pnpm dsh --profile bizsim --dump-config
 pnpm dsh --profile bizsim --port 3132
 ```
 
-In this checkout, prefix every command with `source dev/env.sh` and `pnpm dsh`
+In this checkout, prefix every command with `source tools/dev/env.sh` and `pnpm dsh`
 (the pinned host, an isolated home). An installed user runs the same three
 commands as `dsh --profile …`; the generated
 [manual](../../_dist/安装手册.md) shows that form.

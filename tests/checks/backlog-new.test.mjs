@@ -11,6 +11,8 @@ const root = repoRoot();
 function fixtureRepo() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-backlog-new-'));
   fs.cpSync(path.join(root, 'checks'), path.join(tmp, 'checks'), { recursive: true });
+    fs.cpSync(path.join(root, 'tools'), path.join(tmp, 'tools'), { recursive: true });
+    fs.cpSync(path.join(root, 'probes/analyze'), path.join(tmp, 'probes/analyze'), { recursive: true });
   for (const pool of ['issues', 'bugs', 'research']) {
     fs.mkdirSync(path.join(tmp, '_backlog', pool), { recursive: true });
   }
@@ -23,7 +25,7 @@ function fixtureRepo() {
 }
 
 function run(tmp, args) {
-  return execFileSync(process.execPath, ['checks/backlog/new.mjs', ...args], {
+  return execFileSync(process.execPath, ['tools/backlog/new.mjs', ...args], {
     cwd: tmp,
     encoding: 'utf8',
   });

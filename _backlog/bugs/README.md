@@ -16,7 +16,7 @@ counter below. Issues and research threads keep `YYYY-MM-DD-<slug>`.
 ## Template
 
 New cards come from `pnpm backlog:new bug --slug <slug> --title "..." --severity P1`.
-The shape is owned by [`checks/backlog/templates/bug.md`](../../checks/backlog/templates/bug.md).
+The shape is owned by [`tools/backlog/templates/bug.md`](../../tools/backlog/templates/bug.md).
 
 ```yaml
 ---

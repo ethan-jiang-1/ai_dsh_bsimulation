@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { FRAGMENT, STORE, ensureHeadlessStore } from '../../dev/lib/headless-store.mjs';
+import { FRAGMENT, STORE, ensureHeadlessStore } from '../../tools/dev/lib/headless-store.mjs';
 import { tempRoot, write } from '../helpers/paths.mjs';
 
 function profile(root, patch = '[]\n') {

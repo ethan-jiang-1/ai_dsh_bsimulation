@@ -31,7 +31,7 @@ checkout with the pinned submodule and local pnpm store, no `_dist` tarball and
 no vendored Web build, ran `pnpm install --frozen-lockfile`; with `DSH_BIN` set
 to installed `dsh 0.2.1-rc.5`, `pnpm verify` passed. `pnpm test` additionally
 needs the vendor build because `tests/contracts/client-modules.spec.mjs` imports
-the built loader: `pnpm --dir vendor/dsh install && bash dev/vendor-build.sh`.
+the built loader: `pnpm --dir vendor/dsh install && bash tools/dev/vendor-build.sh`.
 Without it the runner stops with that exact hint instead of a raw module error.
 `pack-install` booted the temporary profile with that installed host. The 2026-11-13 re-run used
 a local mirror of the pinned submodule: `pnpm install --frozen-lockfile` and
@@ -43,7 +43,7 @@ clean-clone lifecycle gap; it is not a clean-machine or network claim.
 
 **Clean-clone re-check (2026-11-15, current post-tag working tree patched into a
 local clone):** `pnpm install --frozen-lockfile` passed; `DSH_BIN=... pnpm verify`
-passed every gate; after `pnpm --dir vendor/dsh install && bash dev/vendor-build.sh`,
+passed every gate; after `pnpm --dir vendor/dsh install && bash tools/dev/vendor-build.sh`,
 `pnpm test` passed with no test skipped and the entry lane visibly empty. The
 vendor build is the documented prerequisite, not a hidden step. This re-check is
 local evidence, not a new tag or a clean-machine claim.

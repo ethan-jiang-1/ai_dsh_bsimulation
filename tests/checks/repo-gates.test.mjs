@@ -140,7 +140,7 @@ function processRoot() {
   write(root, '_backlog/issues/README.md', '## Change map\n');
   write(root, 'openspec/AGENTS.md', '# downstream\n\n## Change lifecycle\n\n- proposed\n- archived\n- review\n');
   for (const template of ['issue.md', 'bug.md', 'research.md']) {
-    write(root, `checks/backlog/templates/${template}`, '# template\n');
+    write(root, `tools/backlog/templates/${template}`, '# template\n');
   }
   write(root, 'openspec/specs/run-protocol/spec.md', '# run protocol\n');
   write(root, 'openspec/schemas/bizsim/templates/proposal.md', '## Decomposition\n');
@@ -194,8 +194,8 @@ test('process gate accepts a capability registered by an active delta', () => {
 
 test('dev-isolation gate catches a global-home reference', () => {
   const root = tempRoot();
-  write(root, 'dev/env.sh', 'export DSH_HOME="runtime/harness-home"\n');
-  write(root, 'dev/README.md', '# dev\n\nIsolation contract\n');
+  write(root, 'tools/dev/env.sh', 'export DSH_HOME="runtime/harness-home"\n');
+  write(root, 'tools/dev/README.md', '# dev\n\nIsolation contract\n');
   write(root, 'AGENTS.md', 'Isolated dev home\n');
   write(root, 'docs/guides/63-dev-environment.md', '# guide\n');
   write(root, 'package.json', JSON.stringify({ scripts: { dsh: 'node vendor/dsh/apps/cli/src/bin.ts' } }));
@@ -345,25 +345,25 @@ test('the parity table is required and its rows name evidence', () => {
   const all = [
     '| P1 | a | b | c | yes | `tests/cli/resolver.e2e.mjs` |',
     '| P2 | a | b | c | no | `checks/gates/pack.mjs` |',
-    '| P3 | a | b | c | yes | `dev/env.sh` |',
+    '| P3 | a | b | c | yes | `tools/dev/env.sh` |',
     '| P4 | a | b | c | yes | `checks/release/profile-smoke.mjs` |',
     '| P5 | a | b | c | yes | `checks/release/profile-smoke.mjs` |',
     '| P6 | a | b | c | yes | `docs/guides/64-repo-hygiene.md` |',
   ];
-  write(root, 'dev/README.md', readme(all));
+  write(root, 'tools/dev/README.md', readme(all));
   assert.deepEqual(checkDevParity(root).errors, []);
-  write(root, 'dev/README.md', readme(all.slice(0, 5)));
+  write(root, 'tools/dev/README.md', readme(all.slice(0, 5)));
   assert.match(checkDevParity(root).errors.join('\n'), /missing row P6/);
-  write(root, 'dev/README.md', readme([all[0].replace('`tests/cli/resolver.e2e.mjs`', 'somewhere'), ...all.slice(1)]));
+  write(root, 'tools/dev/README.md', readme([all[0].replace('`tests/cli/resolver.e2e.mjs`', 'somewhere'), ...all.slice(1)]));
   assert.match(checkDevParity(root).errors.join('\n'), /no evidence/);
-  write(root, 'dev/README.md', '# dev\n');
+  write(root, 'tools/dev/README.md', '# dev\n');
   assert.match(checkDevParity(root).errors.join('\n'), /no "## Dev\/product parity" section/);
 });
 
 test('docs-links gate scans dev and snapshots, not only the core roots', () => {
   const root = tempDir();
-  write(root, 'dev/README.md', '[gone](missing.md)\n');
-  expectError(checkDocsLinks(root), /dev\/README\.md -> missing missing\.md/, 'docs-links dev');
+  write(root, 'tools/dev/README.md', '[gone](missing.md)\n');
+  expectError(checkDocsLinks(root), /tools\/dev\/README\.md -> missing missing\.md/, 'docs-links dev');
   write(root, 'snapshots/README.md', '`tests/gone.spec.mjs`\n');
   expectError(checkDocsLinks(root), /inline path tests\/gone\.spec\.mjs/, 'docs-links snapshots');
 });

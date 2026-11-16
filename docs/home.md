@@ -127,12 +127,12 @@ The main ledger keeps the decision text and one short home hop. This page keeps 
 | <a id="d132"></a>D132 | [c](../openspec/changes/archive/2026-11-13-product-file-floor) |
 | <a id="d133"></a>D133 | [c](../openspec/changes/archive/2026-11-13-test-asset-naming) |
 | <a id="d134"></a>D134 | [c](../openspec/changes/archive/2026-11-13-recorded-turn-baseline) |
-| <a id="d135"></a>D135 | [wrapper](../dev/headless.sh) |
+| <a id="d135"></a>D135 | [wrapper](../tools/dev/headless.sh) |
 | <a id="d136"></a>D136 | [c](../openspec/changes/archive/2026-11-14-research-thread-depth) |
 | <a id="d137"></a>D137 | [c](../openspec/changes/archive/2026-11-14-bug-red-green-evidence) |
 | <a id="d138"></a>D138 | [charter](../CHARTER.md) |
 | <a id="d139"></a>D139 | [c](../openspec/changes/archive/2026-11-15-artifact-channel-strict) |
-| <a id="d140"></a>D140 | [contract](surface-contract.md) |
+| <a id="d141"></a>D141 | [contract](surface-contract.md) |
 | <a id="d4"></a>D4 | superseded by [#d115](decisions.md#d115); [research](../_backlog/_archive/research/2026-10-22-g8-agent-team-partial/2026-10-22-g8-agent-team-partial.md) |
 | <a id="d20"></a>D20 | superseded by [#d89](decisions.md#d89), [#d90](decisions.md#d90); [data](design/80-case-data.md) |
 | <a id="d31"></a>D31 | superseded by [#d84](decisions.md#d84); [change](../openspec/changes/archive/2026-10-30-bizsim-question-checkpoints/proposal.md) |
@@ -146,6 +146,7 @@ The main ledger keeps the decision text and one short home hop. This page keeps 
 | <a id="d91"></a>D91 | void: --profile-mode is retired; [change](../openspec/changes/archive/2026-11-02-pack-profile-ownership/proposal.md) |
 | <a id="d105"></a>D105 | superseded by [#d108](decisions.md#d108); [change](../openspec/changes/archive/2026-11-04-coverage-ratchet/design.md) |
 | <a id="d106"></a>D106 | superseded by [#d107](decisions.md#d107); [change](../openspec/changes/archive/2026-11-04-fast-local-gates/design.md) |
+| <a id="d140"></a>D140 | superseded by [#d141](decisions.md#d141); [contract](surface-contract.md) |
 
 ## See also
 

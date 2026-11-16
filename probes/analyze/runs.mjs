@@ -2,8 +2,8 @@
 /**
  * Read-only audit of `runs/` — it separates real bundles from probe workspaces.
  *
- *   node checks/audit/runs.mjs           # report, exit 0
- *   node checks/audit/runs.mjs --strict  # exit 1 on an invalid bundle/state
+ *   node probes/analyze/runs.mjs           # report, exit 0
+ *   node probes/analyze/runs.mjs --strict  # exit 1 on an invalid bundle/state
  *
  * A directory with a valid `state.json` is a bundle; a directory with no
  * `state.json` is a probe workspace, not a bundle; a `state.json` that does not
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { runGate } from '../../packages/bizsim-pack/src/lib/check.mjs';
 import { describeManualDrift } from '../../packages/bizsim-pack/src/lib/manual.mjs';
 import { readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
-import { repoRoot } from '../gates/index.mjs';
+import { repoRoot } from '../../checks/gates/index.mjs';
 
 export function auditRuns(root = repoRoot()) {
   const runsDir = path.join(root, 'runs');

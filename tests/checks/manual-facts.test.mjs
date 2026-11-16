@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../helpers/run.mjs';
-import { manualFacts, requiredManualFacts } from '../../checks/release/manual-facts.mjs';
+import { manualFacts, requiredManualFacts } from '../../tools/release/manual-facts.mjs';
 
 const PACK = path.join(ROOT, 'packages/bizsim-pack');
 const MANUAL = path.join(ROOT, '_dist', '安装手册.md');
@@ -48,7 +48,7 @@ test('the manual and the tracked artifact manifest agree without the tarball', (
 });
 
 test('the manual template hardcodes neither the profile name nor the port', () => {
-  const source = fs.readFileSync(path.join(ROOT, 'checks/release/export-dist.mjs'), 'utf8');
+  const source = fs.readFileSync(path.join(ROOT, 'tools/release/export-dist.mjs'), 'utf8');
   assert.equal(/(?<![-\w])bizsim(?![-\w])/.test(source), false, 'export-dist still hardcodes the profile name');
   assert.equal(/\b3132\b/.test(source), false, 'export-dist still hardcodes the port');
 });

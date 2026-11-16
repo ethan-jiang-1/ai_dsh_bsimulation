@@ -1,21 +1,16 @@
-# checks — development gates
+# checks — the judge surface
 
-> 面：mixed（judge + show + operate，待拆）。例外是多数，不是少数；与目录名或本页标题冲突时，以合同例外表为准。分组与例外 = [surface-contract](../docs/surface-contract.md)。
+> 面：judge。每一项的主要产物都是裁决：会红，且 hook / CI / 验收据此放行或退回。管道件（`test/` 的 runner、`report/` 的 reporter、`terms.mjs` 的数据）跟消费者住，不算面。规则与例外 = [surface-contract](../docs/surface-contract.md)。
 
 | Dir / file | Role |
 |---|---|
 | `verify/` | aggregate L0 entry (`pnpm verify`), the fast `pnpm verify:fast` (skips `pack-artifact`/`pack-install`), the fast `pnpm typecheck` entry, `pnpm coverage:gate`, and the bridge alone in `verify/openspec.mjs` (`pnpm openspec:check`) |
 | `gates/` | 20 registered gates: root, terms, vendor, pack, pack-artifact, pack-install, workspace, process, dev-isolation, dev-parity, hygiene, host-boundary, static-shapes, complexity, docs-links, ledger-routing, doc-maps, document-only, release, openspec. Registry and order: `checks/gates/index.mjs`; helpers: `index.mjs`, `lib.mjs`, `product-files.mjs`, `research.mjs`. `pack-artifact`/`pack-install` are implemented in `release/` |
 | `quality/` | the gate data (`complexity-budget.json`, `coverage-baseline.json`) and the per-file coverage checker (`coverage-gate.mjs`); the entry is `verify/coverage.mjs` |
-| `release/` | `pack-artifact` (`artifact.mjs`), `pack-install` (`install.mjs`), and the release machinery: `profile-smoke.mjs`, `export-dist.mjs`, `dist-refresh.mjs`, `dist-cleanup.mjs`, `manual-facts.mjs`, `market-index.mjs`, `preflight.mjs`, `single-writer.mjs`, `smoke-run.mjs`, tag/upgrade/canary scripts |
-| [`audit/`](audit/README.md) | three read-only reports: run-bundle audit (`runs.mjs`), backlog intake (`backlog.mjs`), archived-change audit (`archive.mjs`) |
-| `backlog/` | `pnpm backlog:new` scaffold, `pnpm backlog:move` state transitions, frontmatter/card model, templates, and `prove-red.mjs` (`pnpm backlog:prove-red`) |
-| `openspec/` | change scaffolder (`pnpm openspec:new`), archive wrapper (`pnpm openspec:archive`), archive index (`pnpm openspec:index`), `status-audit.mjs` (`pnpm openspec:audit`), and `delta.mjs` |
-| `test/` | `pnpm test` runner (`run.mjs`), lane grammar (`lanes.mjs`), hermetic-home preload (`preload.mjs`), and the temp-home guard (`home.mjs`) |
-| `build/` | `pnpm build:client` — the generated `src/client/client.js` bundle |
-| `evidence/` | assembled model-visible surface recorder (`surfaceOf`/`surfaceDiff`, CLI `--record`/`--check`) |
+| `release/` | the verdict half of the release machinery: `pack-artifact` (`artifact.mjs`), `pack-install` (`install.mjs`), `profile-smoke.mjs`, `preflight.mjs`, `single-writer.mjs`, `home-canary-smoke.mjs`, `tag-smoke.mjs`, `upgrade-smoke.mjs`, `windows-canary.mjs`, the tag-verdict modules, and the recorded `artifact-manifest.json`. The operate half (export/refresh/cleanup/market/manual-facts/tag-archive) lives in [`tools/release/`](../tools/release/) |
+| `test/` | `pnpm test` runner (`run.mjs`), lane grammar (`lanes.mjs`), hermetic-home preload (`preload.mjs`), and the temp-home guard (`home.mjs`); a pipeline piece, not a surface |
 | `mutants/` | `pnpm test:mutants` — the fourteen-defect kill-rate baseline |
-| `report/` | `junit.mjs`, the JUnit reporter that attributes each case to its test file |
+| `report/` | `junit.mjs`, the JUnit reporter that attributes each case to its test file; a pipeline piece, not a surface |
 | `terms.mjs` | the retired/registered term registry the `terms` gate reads |
 
 The keyless suite stops at L0. L1 (page + real turn) lives in
@@ -44,8 +39,8 @@ allowlist there is the debt register: an entry may not grow, may not name a
 missing function, and must be removed once the function is under the budget.
 
 `doc-maps` keeps the hand-written directory maps equal to the tree: every direct
-child of `checks/`, `checks/audit/`, `tests/`, `tests/helpers/`, `dev/`,
-`snapshots/`, `snapshots/session/`, `probes/`,
+child of `checks/`, `tools/`, `tools/dev/`, `probes/`, `probes/analyze/`, `tests/`,
+`tests/helpers/`, `snapshots/`, `snapshots/session/`,
 `packages/bizsim-pack/scripts/bsim/`, and
 `packages/bizsim-pack/src/client/` must be named in its README (a backticked
 token or a link), every named directory must resolve, and `checks/README.md` must

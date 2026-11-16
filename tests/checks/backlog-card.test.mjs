@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseChangeMap, permanentRegression, readCard, redGreenErrors, reviewErrors } from '../../checks/backlog/card.mjs';
-import { parseFrontmatter, setFrontmatter } from '../../checks/backlog/frontmatter.mjs';
+import { parseChangeMap, permanentRegression, readCard, redGreenErrors, reviewErrors } from '../../tools/backlog/card.mjs';
+import { parseFrontmatter, setFrontmatter } from '../../tools/backlog/frontmatter.mjs';
 import { tempRoot, write } from '../helpers/paths.mjs';
 
 function change(root, id, { klass = 'contract', skip = false, delta = true } = {}) {

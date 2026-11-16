@@ -13,11 +13,13 @@ test('the scaffolder --no-issue source_issue passes the shape gate', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-new-change-'));
   try {
     fs.cpSync(path.join(root, 'checks'), path.join(tmp, 'checks'), { recursive: true });
+    fs.cpSync(path.join(root, 'tools'), path.join(tmp, 'tools'), { recursive: true });
+    fs.cpSync(path.join(root, 'probes/analyze'), path.join(tmp, 'probes/analyze'), { recursive: true });
     fs.cpSync(path.join(root, 'openspec/schemas'), path.join(tmp, 'openspec/schemas'), { recursive: true });
     fs.copyFileSync(path.join(root, 'openspec/config.yaml'), path.join(tmp, 'openspec/config.yaml'));
     fs.symlinkSync(path.join(root, 'node_modules'), path.join(tmp, 'node_modules'), 'dir');
 
-    execFileSync(process.execPath, ['checks/openspec/new-change.mjs', 'probe', '--no-issue', '--no-spec'], {
+    execFileSync(process.execPath, ['tools/openspec/new-change.mjs', 'probe', '--no-issue', '--no-spec'], {
       cwd: tmp,
       encoding: 'utf8',
     });
@@ -40,6 +42,8 @@ test('the scaffolder refuses an unready or pending source card', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-new-change-pending-'));
   try {
     fs.cpSync(path.join(root, 'checks'), path.join(tmp, 'checks'), { recursive: true });
+    fs.cpSync(path.join(root, 'tools'), path.join(tmp, 'tools'), { recursive: true });
+    fs.cpSync(path.join(root, 'probes/analyze'), path.join(tmp, 'probes/analyze'), { recursive: true });
     fs.cpSync(path.join(root, 'openspec/schemas'), path.join(tmp, 'openspec/schemas'), { recursive: true });
     fs.copyFileSync(path.join(root, 'openspec/config.yaml'), path.join(tmp, 'openspec/config.yaml'));
     fs.symlinkSync(path.join(root, 'node_modules'), path.join(tmp, 'node_modules'), 'dir');
@@ -65,7 +69,7 @@ x
 - x
 `, 'utf8');
     assert.throws(
-      () => execFileSync(process.execPath, ['checks/openspec/new-change.mjs', 'probe', '--issue', 'card', '--no-spec'], {
+      () => execFileSync(process.execPath, ['tools/openspec/new-change.mjs', 'probe', '--issue', 'card', '--no-spec'], {
         cwd: tmp,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -82,6 +86,8 @@ test('the scaffolder links a ready issue but leaves it 待落地', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-new-change-ready-'));
   try {
     fs.cpSync(path.join(root, 'checks'), path.join(tmp, 'checks'), { recursive: true });
+    fs.cpSync(path.join(root, 'tools'), path.join(tmp, 'tools'), { recursive: true });
+    fs.cpSync(path.join(root, 'probes/analyze'), path.join(tmp, 'probes/analyze'), { recursive: true });
     fs.cpSync(path.join(root, 'openspec/schemas'), path.join(tmp, 'openspec/schemas'), { recursive: true });
     fs.copyFileSync(path.join(root, 'openspec/config.yaml'), path.join(tmp, 'openspec/config.yaml'));
     fs.symlinkSync(path.join(root, 'node_modules'), path.join(tmp, 'node_modules'), 'dir');
@@ -114,7 +120,7 @@ y
 - not_split_because: one landing
 - landing_order: 1/1
 `, 'utf8');
-    execFileSync(process.execPath, ['checks/openspec/new-change.mjs', 'probe', '--issue', 'card', '--no-spec'], {
+    execFileSync(process.execPath, ['tools/openspec/new-change.mjs', 'probe', '--issue', 'card', '--no-spec'], {
       cwd: tmp,
       encoding: 'utf8',
     });
@@ -130,6 +136,8 @@ test('one fix change can carry related bugs', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-new-change-bugs-'));
   try {
     fs.cpSync(path.join(root, 'checks'), path.join(tmp, 'checks'), { recursive: true });
+    fs.cpSync(path.join(root, 'tools'), path.join(tmp, 'tools'), { recursive: true });
+    fs.cpSync(path.join(root, 'probes/analyze'), path.join(tmp, 'probes/analyze'), { recursive: true });
     fs.cpSync(path.join(root, 'openspec/schemas'), path.join(tmp, 'openspec/schemas'), { recursive: true });
     fs.copyFileSync(path.join(root, 'openspec/config.yaml'), path.join(tmp, 'openspec/config.yaml'));
     fs.symlinkSync(path.join(root, 'node_modules'), path.join(tmp, 'node_modules'), 'dir');
@@ -167,7 +175,7 @@ p
     fs.writeFileSync(path.join(tmp, '_backlog/bugs/bug-b.md'), bug('b'), 'utf8');
 
     execFileSync(process.execPath, [
-      'checks/openspec/new-change.mjs', 'probe', '--issue', 'bug-a', '--carried', 'bug-b', '--no-spec',
+      'tools/openspec/new-change.mjs', 'probe', '--issue', 'bug-a', '--carried', 'bug-b', '--no-spec',
     ], { cwd: tmp, encoding: 'utf8' });
 
     for (const id of ['bug-a', 'bug-b']) {

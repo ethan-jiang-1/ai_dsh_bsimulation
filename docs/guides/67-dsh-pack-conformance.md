@@ -77,7 +77,7 @@ implementation-level ones are:
    no `lib/` build, and the manifest stays publish-ready (no `private`, with
    `author`, `keywords`, a bounded `engines.dsh`). Publishing is the human
    step in [65-release](65-release.md); the market index is generated from the
-   same manifest by `checks/release/market-index.mjs`.
+   same manifest by `tools/release/market-index.mjs`.
 4. **Four DSH format adapters.** `bsim` runs outside the Host process, so the
    in-process services that would make these facts DSH-native are unreachable:
 

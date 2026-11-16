@@ -207,7 +207,7 @@ function main() {
 
   const loaderBuild = path.join(ROOT, 'vendor/dsh/vendor/loader/lib/index.js');
   if (selected.includes('spec') && !fs.existsSync(loaderBuild)) {
-    fail(`vendor build missing for client-modules.spec (${path.relative(ROOT, loaderBuild)}); run: pnpm --dir vendor/dsh install && bash dev/vendor-build.sh`);
+    fail(`vendor build missing for client-modules.spec (${path.relative(ROOT, loaderBuild)}); run: pnpm --dir vendor/dsh install && bash tools/dev/vendor-build.sh`);
     return;
   }
 

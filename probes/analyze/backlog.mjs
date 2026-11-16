@@ -3,17 +3,17 @@
  * Read-only intake report: what is live in `_backlog`, what a trigger would
  * re-open, which OpenSpec changes are in flight, and what the next action is.
  *
- *   node checks/audit/backlog.mjs [--json]
+ *   node probes/analyze/backlog.mjs [--json]
  *
  * This is a report, not a gate: `pnpm openspec:check` owns the shape rules.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../gates/index.mjs';
-import { resolveChange } from '../gates/lib.mjs';
-import { namedChangesOf, readCard } from '../backlog/card.mjs';
-import { parseFrontmatter } from '../backlog/frontmatter.mjs';
+import { repoRoot } from '../../checks/gates/index.mjs';
+import { resolveChange } from '../../checks/gates/lib.mjs';
+import { namedChangesOf, readCard } from '../../tools/backlog/card.mjs';
+import { parseFrontmatter } from '../../tools/backlog/frontmatter.mjs';
 
 function issueNext(card) {
   if (card.status === '需要人') return `blocked on ${card.blockedBy ?? 'a human'}`;

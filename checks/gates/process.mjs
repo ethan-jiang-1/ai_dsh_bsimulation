@@ -63,8 +63,8 @@ export function checkProcess(root) {
     }
   }
   for (const template of ['issue.md', 'bug.md', 'research.md']) {
-    if (!exists(path.join(root, 'checks/backlog/templates', template))) {
-      errors.push(`missing checks/backlog/templates/${template}`);
+    if (!exists(path.join(root, 'tools/backlog/templates', template))) {
+      errors.push(`missing tools/backlog/templates/${template}`);
     }
   }
   const budgets = [

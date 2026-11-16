@@ -22,7 +22,7 @@ Flags: `--port`, `--cdp-port`, `--prompt`, `--expect`, `--preset-id`,
 
 Use `--dsh-bin "$(type -P dsh)" --no-overlays` to exercise an installed
 npm DSH release instead of the vendored source launcher (`command -v dsh`
-returns the `dev/env.sh` shell function after `source`, not a path).
+returns the `tools/dev/env.sh` shell function after `source`, not a path).
 `--chrome-profile`
 keeps browser state (and the remembered workspace) out of another run.
 Pass `--workspace /abs/project` when the claim is about a specific project; the session is created on that project and bound to the run. Before
@@ -37,7 +37,7 @@ probe compares the workspace chip's basename only after the turn.
 Prerequisites, and why each one bites:
 
 - a built `vendor/dsh/apps/web/dist` — a fresh client build is still blocked
-  (`dev/README.md`); the probe checks it (or an explicit `--dsh-bin`) before
+  (`tools/dev/README.md`); the probe checks it (or an explicit `--dsh-bin`) before
   spawning and reports the missing prerequisite instead of waiting for
   `composer did not mount`;
 - Chrome, resolved in this order: `--chrome <path>`, `CHROME_PATH`, `CHROME_BIN`,
@@ -179,7 +179,7 @@ the Decision document. It does not use a model or credentials.
 DSH_BIN="$(type -P dsh)" pnpm test:page:dsh
 ```
 
-Use `type -P`, not `command -v`. After `source dev/env.sh` — which every agent
+Use `type -P`, not `command -v`. After `source tools/dev/env.sh` — which every agent
 command is required to do — `dsh` is a **shell function** pointing at the pinned
 submodule, so `command -v dsh` prints the bare word `dsh` and the probe rejects
 it as a non-absolute path. `type -P` forces a PATH lookup and skips the function,

@@ -89,7 +89,7 @@ the words below are their register, not a second definition.
 
 | Term | Definition | Carrier |
 |---|---|---|
-| 维护面 / surface | one hand-run entry, classified by the one product it mainly produces; not the acceptance face | [contract](surface-contract.md) |
+| 维护面 / surface | one hand-run entry, classified by the one product it mainly produces; `checks/`=judge, `probes/`=show, `tools/`=operate; not the acceptance face | [contract](surface-contract.md) |
 | judge | the product is a verdict — it can go red, and a hook, CI, or an acceptance acts on it | [contract](surface-contract.md) |
 | show | the product is evidence — red means "come look", it blocks nothing | [contract](surface-contract.md) |
 | operate | the product is persistent state; `run` starts a process, `act` can stop halfway | [contract](surface-contract.md) |

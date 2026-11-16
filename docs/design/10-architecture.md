@@ -94,7 +94,7 @@ The pack's run scaffold assets live under `packages/bizsim-pack/scaffold/`;
 ## Vendor strategy
 
 `vendor/dsh` is a **pinned submodule**. Its gitlink is the only superproject entry; pin lives in
-`vendor/MANIFEST.json`. Root `pnpm install` + `dev/vendor-build.sh` build the
+`vendor/MANIFEST.json`. Root `pnpm install` + `tools/dev/vendor-build.sh` build the
 local runtime. A vendor upgrade moves the gitlink and updates
 `vendor/MANIFEST.json` together; there is no sync tool yet.
 

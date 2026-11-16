@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ROOT } from '../helpers/run.mjs';
-import { buildMarketIndex, inlineIcon } from '../../checks/release/market-index.mjs';
+import { buildMarketIndex, inlineIcon } from '../../tools/release/market-index.mjs';
 
 const PACK = path.join(ROOT, 'packages/bizsim-pack');
 const manifest = JSON.parse(fs.readFileSync(path.join(PACK, 'package.json'), 'utf8'));

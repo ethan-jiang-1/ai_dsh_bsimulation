@@ -203,7 +203,7 @@ try {
   if (!(await portFree(port))) throw new Error(`port ${port} is in use; pass --port <free port>`);
   if (!(await portFree(cdpPort))) throw new Error(`CDP port ${cdpPort} is in use; pass --cdp-port <free port>`);
 
-  const args = ['--profile', profile, ...(overlays ? ['--patch', 'dev/overlays/dev-fullaccess.yml', '--patch', 'dev/overlays/dev-openrouter.yml'] : []), '--port', String(port), '--no-open'];
+  const args = ['--profile', profile, ...(overlays ? ['--patch', 'tools/dev/overlays/dev-fullaccess.yml', '--patch', 'tools/dev/overlays/dev-openrouter.yml'] : []), '--port', String(port), '--no-open'];
   server = dshBin
     ? spawnGroup(path.resolve(dshBin), args, { cwd: ROOT, env: { ...process.env, DSH_HOME: dshHome } })
     : spawnGroup(process.execPath, ['--import', 'tsx/esm', 'vendor/dsh/apps/cli/src/bin.ts', ...args], { cwd: ROOT, env: { ...process.env, DSH_HOME: dshHome } });
@@ -238,7 +238,7 @@ try {
     })()`);
     await sleep(400);
   }
-  if (!mounted) throw new Error('composer did not mount; is the Web client built? see dev/README.md, or pass --dsh-bin <installed dsh> --no-overlays');
+  if (!mounted) throw new Error('composer did not mount; is the Web client built? see tools/dev/README.md, or pass --dsh-bin <installed dsh> --no-overlays');
   await evaluate(`(() => {
     const button = [...document.querySelectorAll('button')].find((item) => /^(继续|Continue)$/.test((item.innerText || '').trim()));
     if (button) button.click();

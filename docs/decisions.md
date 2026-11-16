@@ -107,7 +107,7 @@ One route per decision; rationale lives in the linked change, spec, or research.
 | <a id="d109"></a>D109 | `pack-install` proves install; trace accepts `gate:` | [h](home.md#d109) |
 | <a id="d110"></a>D110 | No unused locals/params; deliberate unused is `_name` | [h](home.md#d110) |
 | <a id="d111"></a>D111 | Host pin rc.5; `engines.dsh` follows | [h](home.md#d111) |
-| <a id="d112"></a>D112 | Native order only; `dev/gui.sh` adds no fourth path | [h](home.md#d112) |
+| <a id="d112"></a>D112 | Native order only; `tools/dev/gui.sh` adds no fourth path | [h](home.md#d112) |
 | <a id="d113"></a>D113 | Root README is the product page; manual is complete | [h](home.md#d113) |
 | <a id="d114"></a>D114 | L0–L3 plus observations; L4 walkthrough is release | [h](home.md#d114) |
 | <a id="d115"></a>D115 | Fixed subagent role tools at depth 1; no AT rows | [h](home.md#d115) |
@@ -135,7 +135,7 @@ One route per decision; rationale lives in the linked change, spec, or research.
 | <a id="d137"></a>D137 | Every bug = fix change plus reproducible red→green | [h](home.md#d137) |
 | <a id="d138"></a>D138 | One artifact channel; seam proofs; itemized ACs | [h](home.md#d138) |
 | <a id="d139"></a>D139 | Fail-closed artifact channel; writes emit G17–G20 | [h](home.md#d139) |
-| <a id="d140"></a>D140 | Maintenance surfaces: judge/show/operate by product; `checks/` stays mixed; moves deferred | [h](home.md#d140) |
+| <a id="d141"></a>D141 | Entry tree: `checks/`=judge, `probes/`=show, `tools/`=operate; `dev/` is a group | [h](home.md#d141) |
 
 ## Superseded / Void
 
@@ -154,6 +154,7 @@ One route per decision; rationale lives in the linked change, spec, or research.
 | <a id="d91"></a>D91 | Evidence-based profile ownership via `--profile-mode` | [h](home.md#d91) void: |
 | <a id="d105"></a>D105 | Coverage: new-file floor, 0% rule, per-file advisory | [h](home.md#d105) [#d108](#d108) |
 | <a id="d106"></a>D106 | Gates tier by path; the install test reuses a report | [h](home.md#d106) [#d107](#d107) |
+| <a id="d140"></a>D140 | Maintenance surfaces: judge/show/operate by product; `checks/` mixed; moves deferred | [h](home.md#d140) [#d141](#d141) |
 
 ## See also
 

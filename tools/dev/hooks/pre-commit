@@ -2,7 +2,7 @@
 # Local pre-commit is the fast gate: every structure gate except the pack gates.
 # The full verify + test runs at pre-push and in CI.
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT"
 
 if git diff --cached --name-only | grep -qE '^(vendor/dsh)/'; then

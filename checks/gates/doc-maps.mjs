@@ -10,10 +10,11 @@ import { exists } from './lib.mjs';
  */
 export const MAPS = [
   { file: 'checks/README.md', dir: 'checks', dirs: true, files: true },
-  { file: 'checks/audit/README.md', dir: 'checks/audit', dirs: false, files: true },
+  { file: 'probes/analyze/README.md', dir: 'probes/analyze', dirs: false, files: true },
   { file: 'tests/README.md', dir: 'tests', dirs: true, files: false },
   { file: 'tests/helpers/README.md', dir: 'tests/helpers', dirs: true, files: true },
-  { file: 'dev/README.md', dir: 'dev', dirs: true, files: true },
+  { file: 'tools/README.md', dir: 'tools', dirs: true, files: true },
+  { file: 'tools/dev/README.md', dir: 'tools/dev', dirs: true, files: true },
   { file: 'snapshots/README.md', dir: 'snapshots', dirs: true, files: false },
   { file: 'snapshots/session/README.md', dir: 'snapshots/session', dirs: true, files: true },
   { file: 'packages/bizsim-pack/scripts/bsim/README.md', dir: 'packages/bizsim-pack/scripts/bsim', dirs: true, files: true },

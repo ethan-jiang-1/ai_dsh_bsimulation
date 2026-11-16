@@ -2,7 +2,7 @@
 # Full local gate before anything leaves the machine. CI repeats verify, test,
 # and coverage; this hook is the local backstop for a fast pre-commit.
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT"
 
 pnpm verify

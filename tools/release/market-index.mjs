@@ -7,12 +7,12 @@
  * publish, and the `engines.dsh` value is copied from the manifest unchanged —
  * a version without one cannot be listed at all.
  *
- *   node checks/release/market-index.mjs --published-at <unix> [--out <file>] [--registry <url>]
+ *   node tools/release/market-index.mjs --published-at <unix> [--out <file>] [--registry <url>]
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../gates/lib.mjs';
+import { repoRoot } from '../../checks/gates/lib.mjs';
 
 const MARKET = {
   title: { en: 'BizSim DSH plugins', zh: 'BizSim DSH 插件' },

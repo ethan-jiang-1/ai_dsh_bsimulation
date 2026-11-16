@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { archiveIndexErrors, renderArchiveIndex } from '../../checks/openspec/archive-index.mjs';
+import { archiveIndexErrors, renderArchiveIndex } from '../../tools/openspec/archive-index.mjs';
 import { tempRoot } from '../helpers/paths.mjs';
 
 function archive(root, name, why) {

@@ -10,14 +10,14 @@ const HOST_INSTALL = 'dsh plugin';
 
 export function checkDevParity(root) {
   const errors = [];
-  const readme = path.join(root, 'dev/README.md');
+  const readme = path.join(root, 'tools/dev/README.md');
   if (!exists(readme)) {
-    return { ok: false, errors: ['missing dev/README.md (the parity table lives there)'] };
+    return { ok: false, errors: ['missing tools/dev/README.md (the parity table lives there)'] };
   }
   const text = fs.readFileSync(readme, 'utf8');
   const start = text.indexOf('## Dev/product parity');
   if (start < 0) {
-    return { ok: false, errors: ['dev/README.md has no "## Dev/product parity" section'] };
+    return { ok: false, errors: ['tools/dev/README.md has no "## Dev/product parity" section'] };
   }
   const rest = text.slice(start);
   const end = rest.indexOf('\n## ', 4);

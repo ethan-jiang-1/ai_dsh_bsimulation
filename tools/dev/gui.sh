@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dev/gui.sh — one command to start (or reuse) the isolated dev Web GUI.
+# tools/dev/gui.sh — one command to start (or reuse) the isolated dev Web GUI.
 #
 # This is the dev wrapper around the same install and start path a user runs:
 #   install: dsh plugin --profile bizsim add link:<repo>/packages/bizsim-pack
@@ -32,7 +32,7 @@
 #     -h, --help
 set -u
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STATE="$ROOT/runtime/gui.state"
 LOG="$ROOT/runtime/gui.log"
 DEFAULT_PORT=3132
@@ -52,7 +52,7 @@ cli_mode=""
 dsh_bin=""
 WEB_DIST="${BSIM_WEB_DIST:-$ROOT/vendor/dsh/apps/web/dist/index.html}"
 
-say() { printf 'dev/gui.sh: %s\n' "$*" >&2; }
+say() { printf 'tools/dev/gui.sh: %s\n' "$*" >&2; }
 die() { say "$*"; exit 1; }
 
 usage() { sed -n '/^# Usage:/,/^#     -h, --help/p' "$0"; }
@@ -103,15 +103,15 @@ if [ "$force_source" = "1" ] && [ -n "$dsh_bin" ]; then
   die "--source and --dsh-bin are mutually exclusive"
 fi
 
-[ -f "$ROOT/dev/env.sh" ] || die "missing dev/env.sh"
+[ -f "$ROOT/tools/dev/env.sh" ] || die "missing tools/dev/env.sh"
 [ -f "$ROOT/vendor/dsh/apps/cli/src/bin.ts" ] || die "vendor/dsh is not initialized; run: git submodule update --init --recursive"
 command -v node >/dev/null 2>&1 || die "node is required"
 command -v pnpm >/dev/null 2>&1 || die "pnpm is required"
 command -v curl >/dev/null 2>&1 || die "curl is required"
 
 # Data plane: the isolated dev home. Code plane: pnpm's pinned source CLI.
-# shellcheck source=dev/env.sh
-. "$ROOT/dev/env.sh" >/dev/null 2>&1 || die "dev/env.sh failed; see dev/README.md"
+# shellcheck source=tools/dev/env.sh
+. "$ROOT/tools/dev/env.sh" >/dev/null 2>&1 || die "tools/dev/env.sh failed; see tools/dev/README.md"
 mkdir -p "$ROOT/runtime"
 
 read_state() {
@@ -272,8 +272,8 @@ start_server() {
   p="$(find_port "$p")" || die "no free port between $DEFAULT_PORT and $MAX_PORT"
   if [ ! -f "$WEB_DIST" ] && [ -z "$dsh_bin" ]; then
     say "vendor Web dist is missing: $WEB_DIST"
-    say "use an installed dsh: bash dev/gui.sh --dsh-bin \"$(type -P dsh 2>/dev/null || printf /path/to/dsh)\""
-    say "or build it once: bash dev/vendor-build.sh --clean (known blocker on some toolchains)"
+    say "use an installed dsh: bash tools/dev/gui.sh --dsh-bin \"$(type -P dsh 2>/dev/null || printf /path/to/dsh)\""
+    say "or build it once: bash tools/dev/vendor-build.sh --clean (known blocker on some toolchains)"
     if [ "$verify" = "1" ]; then die "refusing --verify without a Web page"; fi
   fi
   if [ -n "$dsh_bin" ]; then
@@ -284,7 +284,7 @@ start_server() {
     cli_mode=built
   else
     cli_mode=source
-    say "built CLI missing; using the tsx fallback (~4s). Run: bash dev/vendor-build.sh --clean"
+    say "built CLI missing; using the tsx fallback (~4s). Run: bash tools/dev/vendor-build.sh --clean"
   fi
   : >"$LOG"
   say "starting dsh --profile bizsim --port $p ($cli_mode CLI, workspace $workspace)"
@@ -296,7 +296,7 @@ start_server() {
     const [root, log, port, workspace, overlays, mode, dshBin] = process.argv.slice(1);
     const common = ["--profile", "bizsim"];
     if (overlays === "1") {
-      common.push("--patch", "dev/overlays/dev-fullaccess.yml", "--patch", "dev/overlays/dev-openrouter.yml");
+      common.push("--patch", "tools/dev/overlays/dev-fullaccess.yml", "--patch", "tools/dev/overlays/dev-openrouter.yml");
     }
     common.push("--port", port, "--no-open");
     const built = path.join(root, "vendor/dsh/apps/cli/lib/bin.js");

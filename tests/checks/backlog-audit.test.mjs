@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { auditBacklog } from '../../checks/audit/backlog.mjs';
+import { auditBacklog } from '../../probes/analyze/backlog.mjs';
 import { tempRoot, write } from '../helpers/paths.mjs';
 
 test('audit separates live cards, active triggers, and active changes', () => {

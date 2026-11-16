@@ -6,7 +6,7 @@ import Loader from '@deepseek-ai/cordis-plugin-loader';
 import { at } from '../helpers/paths.mjs';
 import { elementReact } from '../helpers/client-bundle.mjs';
 import { createClient } from '../../packages/bizsim-pack/src/client/index.mjs';
-import { ORDER, buildClient } from '../../checks/build/client.mjs';
+import { ORDER, buildClient } from '../../tools/build/client.mjs';
 
 const DIR = at('packages/bizsim-pack/src/client');
 const BUNDLE = path.join(DIR, 'client.js');

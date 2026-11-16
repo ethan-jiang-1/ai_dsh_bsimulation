@@ -37,7 +37,7 @@ document in the reading column. Every title comes from the `bizsim` dictionary
 | `index.mjs` | `createClient(react)`: the module the tests import |
 
 `tests/contracts/client-modules.spec.mjs` pins the build order (`ORDER` in
-`checks/build/client.mjs`), the 400-line budget, and the export shape. The
+`tools/build/client.mjs`), the 400-line budget, and the export shape. The
 generated `client.js` is a `window.__ModuleLoader__.load` wrapper; the build
 concatenates the modules in `ORDER` and strips the `import`/`export` syntax. The
 host half is `src/cockpit/projection.mjs` + `src/cockpit/routes.mjs`; the cockpit

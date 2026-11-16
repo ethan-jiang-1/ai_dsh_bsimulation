@@ -9,14 +9,14 @@ built Web client, so it can never be a keyless repository check.
 1. A dev GUI on a non-3080 port:
 
    ```sh
-   source dev/env.sh
+   source tools/dev/env.sh
    pnpm -s dsh --profile bizsim --port 3110 --no-open
    # prints http://127.0.0.1:3110/?token=…
    ```
 
-2. A built Web client in `vendor/dsh/apps/web/dist` (`dev/vendor-build.sh`).
+2. A built Web client in `vendor/dsh/apps/web/dist` (`tools/dev/vendor-build.sh`).
    A fresh client build is a known blocker in this environment; see
-   `dev/README.md`. Do not copy bundles from the global install.
+   `tools/dev/README.md`. Do not copy bundles from the global install.
 
 3. Chrome with a DevTools endpoint:
 

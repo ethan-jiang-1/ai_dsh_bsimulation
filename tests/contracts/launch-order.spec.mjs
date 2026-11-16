@@ -7,7 +7,7 @@ import { ROOT } from '../helpers/run.mjs';
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 test('the dev launcher performs only the native DSH order', () => {
-  const gui = read('dev/gui.sh');
+  const gui = read('tools/dev/gui.sh');
   assert.match(gui, /--from-default-profile web/, 'profile creation must use the host command');
   assert.match(gui, /plugin --profile bizsim add/, 'install must use the host plugin command');
   assert.match(gui, /--profile bizsim/, 'launch must name the profile');

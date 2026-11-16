@@ -4,13 +4,13 @@
  * with all four fields. This is history, not a re-grade: it catches a change
  * that was archived before its own closeout was recorded.
  *
- *   node checks/audit/archive.mjs           # report, exit 0
- *   node checks/audit/archive.mjs --strict  # exit 1 on any incomplete record
+ *   node probes/analyze/archive.mjs           # report, exit 0
+ *   node probes/analyze/archive.mjs --strict  # exit 1 on any incomplete record
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../gates/lib.mjs';
+import { repoRoot } from '../../checks/gates/lib.mjs';
 
 const DELIVERY_FIELDS = ['外部行为', '影响面', '实际跑了什么', '未执行的检查'];
 

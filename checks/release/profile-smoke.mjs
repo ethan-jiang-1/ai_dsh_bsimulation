@@ -15,7 +15,7 @@ import crypto from 'node:crypto';
 import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.mjs';
 import { fileURLToPath } from 'node:url';
 import { makeRunner } from './smoke-run.mjs';
-import { surfaceDiff, surfaceOf } from '../evidence/surface.mjs';
+import { surfaceDiff, surfaceOf } from '../../tools/evidence/surface.mjs';
 import { assertSingleWriter } from './single-writer.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -96,7 +96,7 @@ async function bootProfile(homeDir) {
   const sourceCli = path.join(root, 'vendor/dsh/apps/cli/src/bin.ts');
   const vendorWeb = path.join(root, 'vendor/dsh/apps/web/dist/index.html');
   // A fresh git checkout has no vendored Web build; the supported fallback is an
-  // installed DSH of the pinned version, exactly as dev/gui.sh uses --dsh-bin.
+  // installed DSH of the pinned version, exactly as tools/dev/gui.sh uses --dsh-bin.
   if (!process.env.DSH_BIN && !fs.existsSync(vendorWeb)) {
     throw new Error(`no vendored Web build (${vendorWeb}) and DSH_BIN is unset; set DSH_BIN to an installed dsh or run pnpm vendor:build`);
   }

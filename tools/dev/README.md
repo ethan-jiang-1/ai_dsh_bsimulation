@@ -1,6 +1,6 @@
 # dev — tracked developer environment
 
-> 面：operate（run + act）；`env.sh` 与 `overlays/` 是配置（非面）。与目录名冲突时，以合同例外表为准。规则 = [surface-contract](../docs/surface-contract.md)。
+> 面：operate（run + act）；`env.sh` 与 `overlays/` 是配置（非面）。与目录名冲突时，以合同例外表为准。规则 = [surface-contract](../../docs/surface-contract.md)。
 
 | File | Role |
 |---|---|
@@ -18,21 +18,21 @@
 | `overlays/dev-openrouter.yml` | dev-only provider fallback; never part of the pack |
 
 Run data lives in `runtime/` (gitignored); product runs live in `runs/`
-(gitignored). Never put run output in `dev/`.
+(gitignored). Never put run output in `tools/dev/`.
 
 ## Start
 
-`bash dev/gui.sh --json` (fastest) or `pnpm dev:gui` reuses a healthy recorded
+`bash tools/dev/gui.sh --json` (fastest) or `pnpm dev:gui` reuses a healthy recorded
 server, else starts the pinned vendor tree. The built CLI gives ~1s cold starts;
-`bash dev/vendor-build.sh --clean` once after a pin change creates it. State:
+`bash tools/dev/vendor-build.sh --clean` once after a pin change creates it. State:
 `runtime/gui.state`; details:
-[63](../docs/guides/63-dev-environment.md#start-the-isolated-dev-gui).
+[63](../../docs/guides/63-dev-environment.md#start-the-isolated-dev-gui).
 
 When the vendored Web build is absent, use the installed DSH instead:
 
 ```sh
-bash dev/gui.sh --dsh-bin "$(type -P dsh)" --verify  # page comes from the installed dsh
-bash dev/gui.sh --check                              # readiness; no server
+bash tools/dev/gui.sh --dsh-bin "$(type -P dsh)" --verify  # page comes from the installed dsh
+bash tools/dev/gui.sh --check                              # readiness; no server
 ```
 
 ## Local gate tiers
@@ -52,7 +52,7 @@ bash dev/gui.sh --check                              # readiness; no server
 - No global `dsh plugin add`, `pnpm add -g`, or edits to the global install.
 - A global change requires explicit user authorization.
 - Measure it with `pnpm verify` (`dev-isolation` gate). Full guide:
-  [docs/guides/63-dev-environment.md](../docs/guides/63-dev-environment.md).
+  [docs/guides/63-dev-environment.md](../../docs/guides/63-dev-environment.md).
 
 ## Dev/product parity
 
@@ -65,10 +65,10 @@ the documents still describe the product path first.
 |---|---|---|---|---|---|
 | P1 | run-local `bin/bsim` resolution | `REPO_FALLBACK` when `bsim` is not on `PATH` | `PATH` (the profile's `.bin`) | yes — a moved run needs a fallback (67 §4.2), but both resolvers must pick the **same** branch | `tests/cli/resolver.e2e.mjs`; `bsim --which` |
 | P2 | install shape | `link:./packages/bizsim-pack` for edit-and-reload | `name@version` from a registry, or a tarball | **no** for release claims — a linked install exposes the checkout (including its `node_modules`); the tarball ships only `files` | `pack-artifact` + `pack-install` gates; `docs/guides/62-plugin-authoring.md` |
-| P3 | runtime and home | vendored tree: built `lib/bin.js` when present, tsx source fallback, or installed `dsh` via `--dsh-bin` when the vendor Web build is absent, under `runtime/harness-home` | installed `dsh`, the user's own `DSH_HOME` | yes — isolation requires it (63) | `dev-isolation` gate; `dev/env.sh` |
+| P3 | runtime and home | vendored tree: built `lib/bin.js` when present, tsx source fallback, or installed `dsh` via `--dsh-bin` when the vendor Web build is absent, under `runtime/harness-home` | installed `dsh`, the user's own `DSH_HOME` | yes — isolation requires it (63) | `dev-isolation` gate; `tools/dev/env.sh` |
 | P4 | rebuild | `rm -rf runtime/harness-home/profiles/<p>` | `dsh plugin add/remove` then restart | yes — but the incremental path is what users hit, so `profile-smoke` exercises it | `checks/release/profile-smoke.mjs` |
 | P5 | `bsim setup --dsh` | an explicit wrapper path | the `dsh` on `PATH` | yes — CI has no installed CLI | `checks/release/profile-smoke.mjs` |
-| P6 | overlays | `dev/overlays/*.yml` passed with `--patch` | none | yes — a green run **with an overlay** is not a product result; re-collect it without one | `docs/guides/64-repo-hygiene.md` |
+| P6 | overlays | `tools/dev/overlays/*.yml` passed with `--patch` | none | yes — a green run **with an overlay** is not a product result; re-collect it without one | `docs/guides/64-repo-hygiene.md` |
 
 Two rules follow from the table:
 
@@ -83,7 +83,7 @@ Two rules follow from the table:
 
 ```sh
 CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore
-bash dev/vendor-build.sh
+bash tools/dev/vendor-build.sh
 CI=true pnpm --pm-on-fail=ignore --dir vendor/dsh --filter @deepseek-ai/dsh-web-frontend run build
 ```
 

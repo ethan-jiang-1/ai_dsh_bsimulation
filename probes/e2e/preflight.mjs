@@ -59,7 +59,7 @@ export function probePrerequisiteError({ dshBin = null, chromeBin = null, root =
   if (!dshBin && root) {
     const dist = path.join(root, 'vendor/dsh/apps/web/dist/index.html');
     if (!fs.existsSync(dist)) {
-      return `vendored Web dist is missing: ${dist}; build it (see dev/README.md) or pass --dsh-bin <installed dsh> --no-overlays`;
+      return `vendored Web dist is missing: ${dist}; build it (see tools/dev/README.md) or pass --dsh-bin <installed dsh> --no-overlays`;
     }
   }
   // A bare command name is resolved by spawn; only an explicit path can be checked.

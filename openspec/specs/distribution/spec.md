@@ -154,7 +154,7 @@ Installing the pack into an existing profile SHALL be explicit: `dsh plugin --pr
 
 `pnpm export-dist` SHALL render the package name, version, tarball, `engines.dsh`,
 host baseline, SHA-256, profile name, and port from
-`checks/release/manual-facts.mjs`, and the tracked manual SHALL repeat them. When
+`tools/release/manual-facts.mjs`, and the tracked manual SHALL repeat them. When
 `_dist/<tarball>` exists, its SHA-256 SHALL equal the manual's digest row, and the
 template SHALL hardcode none of the profile name or the port.
 
@@ -178,7 +178,7 @@ template SHALL hardcode none of the profile name or the port.
 
 ### Requirement: A published version yields a valid market index
 
-`node checks/release/market-index.mjs --published-at <seconds>` SHALL build a
+`node tools/release/market-index.mjs --published-at <seconds>` SHALL build a
 format-1 index from the manifest and locale metadata, copy `engines.dsh`
 unchanged, and name `name@version` as the install target. It SHALL refuse a
 non-integer publish time or a manifest without `engines.dsh`.

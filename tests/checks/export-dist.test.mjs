@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dirtyTreeProblem } from '../../checks/release/dirty-guard.mjs';
+import { dirtyTreeProblem } from '../../tools/release/dirty-guard.mjs';
 
 test('a clean tree does not block export-dist', () => {
   assert.equal(dirtyTreeProblem(''), null);

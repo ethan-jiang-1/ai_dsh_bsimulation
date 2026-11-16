@@ -385,7 +385,7 @@ bug 卡或观察。不写「没有 bug」；未跑面逐条保留并标 owner。
    worktree 里做，不动产品树；跑 `pnpm test:<lane>`，不直接 `node --test`。
 4. **真实入口**：按面选择 dev GUI 页面 probe、`pnpm test:<lane>` 的窄套件、或一次小预算
    live H0；live 只在必须回答模型行为时跑，用隔离 workspace / home；一次性模型轮优先
-   `dev/headless.sh`，页面证据仍用 dev GUI。
+   `tools/dev/headless.sh`，页面证据仍用 dev GUI。
 5. **判决 + 证据**：每格给 `confirmed / refuted / unverified`（执行面可另记
    PASS / FAIL）；FAIL 立刻开 `_backlog/bugs/` 卡（severity、复现、oracle 冲突、
    红→绿判据）；P0/P1 卡按 `bug-guard-loop` 写 `## 本该红的检查`，修复写
@@ -835,8 +835,8 @@ issue）；此后到 HEAD `31a922d` 共 **29 次提交**（从开卡基线 `8788
 | 一条 runner + 四条车道 + 隔离 home + skip-is-red | `84564c3` / `18c818a` / `e55c5f6`：`pnpm test` → `checks/test/run.mjs`；`tests/checks/*.test.mjs` 之外的 `.test.mjs` 全部改后缀；`checks/test/preload.mjs` | 直接 `node --test tests/...` 不再是官方入口；证据命令应记 `pnpm test:<lane>`，直接跑只作窄复现。旧卡里的 `1088/1106 pass` 跨了车道口径，不能和新计数直接比 |
 | 新的永久断言 | `tests/lib/run/run-settings.spec.mjs`（10 条：映射、空 custom、locale-null、atomic、legacy、skill 文案）；`tests/lib/run/posture.spec.mjs`（9 条：缺表、缺列、重复/未知/短行、placeholder、out-of-enum）；`cockpit-cases.e2e.mjs` 的 400 / run-bundle / 缺 payload | X1 的「只有一条 happy-path 路由测试」和 X5 的「duplicate posture 只是观察」前提都不再成立；R1/R2 的多数修复已有命名回归 |
 | 按文件记 `maxUncovered` 的覆盖率账本 | `e641e03`：`checks/quality/coverage-baseline.json` | 选面第一次有了可复算输入：`run-settings.mjs` 2、`posture.mjs` 2、`routes.mjs` 46、`client/settings.mjs` 19、`registration.mjs` 19、`surfaces/settings.mjs` 6 |
-| 新 P0/P1 bug 卡必须答 `## 本该红的检查`；修复写 `- 永久回归:` | `2be24e8`：`checks/backlog/templates/bug.md` + `checks/gates/openspec.mjs` | 本卡方法第 5 步已改；新 bug 卡不能再只写「复现 + oracle」 |
-| 一次性 headless 入口挂 credential store | `31a922d`：`dev/headless.sh` + `docs/guides/63-dev-environment.md` | 小预算 live 可走 headless（隔离 `DSH_HOME`），不必每次开 GUI；页面证据仍用 dev GUI |
+| 新 P0/P1 bug 卡必须答 `## 本该红的检查`；修复写 `- 永久回归:` | `2be24e8`：`tools/backlog/templates/bug.md` + `checks/gates/openspec.mjs` | 本卡方法第 5 步已改；新 bug 卡不能再只写「复现 + oracle」 |
+| 一次性 headless 入口挂 credential store | `31a922d`：`tools/dev/headless.sh` + `docs/guides/63-dev-environment.md` | 小预算 live 可走 headless（隔离 `DSH_HOME`），不必每次开 GUI；页面证据仍用 dev GUI |
 | assembled surface 快照 | `7d239c5`：`snapshots/surface/assembled.json` 只记 preset/skill `description`、patch、inject、composition | 能证明「模型能看到哪些 skill」，**不能**证明 `start` 正文、H0 复述或映射；X4 仍要 live |
 
 ### 重估：五个面还剩什么
@@ -862,7 +862,7 @@ issue）；此后到 HEAD `31a922d` 共 **29 次提交**（从开卡基线 `8788
 
 - 变异回归（R21）：没有逐个撤回修复验证「命名断言会红」。
 - 真页面（R22）：refactor 后的 B3 after、B5、会话切换未重新截图。
-- live（R23）：A5、custom 复述、en H0 未跑；`dev/headless.sh` 未在本卡实跑过。
+- live（R23）：A5、custom 复述、en H0 未跑；`tools/dev/headless.sh` 未在本卡实跑过。
 - 全量 `pnpm test` / `pnpm verify`：本轮只跑 spec 车道，不声称全量绿。
 
 ### 对宪章/方法做的修改
@@ -871,7 +871,7 @@ issue）；此后到 HEAD `31a922d` 共 **29 次提交**（从开卡基线 `8788
   并补 `client/settings.mjs`。旧轮结论保留，不改写。
 - 方法第 2 步加入覆盖率账本；第 3 步把「最小破坏」固定到
   `runtime/tmp/explore/mutant-tree` 临时 worktree，并规定走 `pnpm test:<lane>`；
-  第 4 步把一次性 live 的首选入口改为 `dev/headless.sh`；第 5 步加入
+  第 4 步把一次性 live 的首选入口改为 `tools/dev/headless.sh`；第 5 步加入
   `## 本该红的检查` / `- 永久回归:`；第 6 步要求记录 lane + file/test 计数。
 - 未新增 X6：`surfaces/cases.mjs`（347 行未覆盖）、`store.mjs`（211）、
   `surfaces/brief.mjs`（146）是真实缺口，但属于 Cases/投影面，按 S3 不塞进本卡。
@@ -890,7 +890,7 @@ issue）；此后到 HEAD `31a922d` 共 **29 次提交**（从开卡基线 `8788
 2. **R22（真页面，B5 决定后）· 重构后入口**：`设置 · 自动` → 改「快」→
    `设置 · 快`；会话切换；B5 的只读语义按用户口径验。旧 `/cases/new` 只在仍被
    广告时回归，否则不排。
-3. **R23（live，可选）· 模型消费**：`dev/headless.sh` 一次小预算，验 A5「改快」不改
+3. **R23（live，可选）· 模型消费**：`tools/dev/headless.sh` 一次小预算，验 A5「改快」不改
    state、custom「两天内要结果」被复述、en H0 交付语言；每项一轮，失败即停、开卡；
    跑不了就逐项标 owner。
 4. **停**：R21 无「不咬」的断言且 B5 有答案后，按 `已结 --review` 收口；不再新增

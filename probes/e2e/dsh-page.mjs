@@ -31,7 +31,7 @@ const signedIn = process.argv.includes('--signed-in');
 if (!dshBin) throw new Error('--dsh-bin is required (the npm dsh executable, not the dev shim); use DSH_BIN="$(type -P dsh)"');
 if (!path.isAbsolute(dshBin) || !fs.existsSync(dshBin)) {
   const hint = dshBin === 'dsh'
-    // The single most common way to land here: `source dev/env.sh` defines `dsh`
+    // The single most common way to land here: `source tools/dev/env.sh` defines `dsh`
     // as a shell function, so `command -v dsh` yields the bare word `dsh`.
     ? ' (`command -v dsh` returned the dev shell function; use `type -P dsh`)'
     : '';

@@ -238,7 +238,7 @@ try {
   log(`starting DSH GUI on ${port} (DSH_HOME=${dshHome}${dshBin ? `, dsh=${path.resolve(dshBin)}` : ', source launcher'})`);
   const launchArgs = [
     '--profile', profile,
-    ...(overlays ? ['--patch', 'dev/overlays/dev-fullaccess.yml', '--patch', 'dev/overlays/dev-openrouter.yml'] : []),
+    ...(overlays ? ['--patch', 'tools/dev/overlays/dev-fullaccess.yml', '--patch', 'tools/dev/overlays/dev-openrouter.yml'] : []),
     '--port', String(port), '--no-open',
   ];
   server = dshBin
@@ -295,7 +295,7 @@ try {
       await sleep(400);
     }
   }
-  if (!composerReady) throw new Error('composer did not mount; is the Web client built? see dev/README.md, or pass --dsh-bin <installed dsh> --no-overlays');
+  if (!composerReady) throw new Error('composer did not mount; is the Web client built? see tools/dev/README.md, or pass --dsh-bin <installed dsh> --no-overlays');
 
   // The seat is the new-task chip, not the running session's preset. Read it
   // as page context; `sessionPreset` from the log is the provenance authority.

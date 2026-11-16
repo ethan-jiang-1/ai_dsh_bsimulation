@@ -41,7 +41,7 @@ The product path is the host's own three commands; anything else is a developmen
 convenience and says so.
 
 ```sh
-source dev/env.sh                     # this repo: pinned host, isolated home
+source tools/dev/env.sh                     # this repo: pinned host, isolated home
 
 # product shape: what a user runs
 pnpm dsh --profile <p> --from-default-profile web   # one-time/destructive reset, never an upgrade
@@ -64,7 +64,7 @@ an install is collected with a tarball (or a registry version), never with
 `bsim doctor --profile <p> --workspace <dir>` checks the installed pack, the
 official Agent Teams profile refusal (it disables the fixed role tools), the workspace, and the version before a first run.
 `bsim --which` prints which resolver branch you are on; quote it when a dev result
-is supposed to stand for a product one (see [dev/README](../../dev/README.md)).
+is supposed to stand for a product one (see [tools/dev/README](../../tools/dev/README.md)).
 
 The pack is not published to npm yet, so the package-name form becomes available
 with the first release; the in-app **Plugins** page accepts the tarball path
@@ -73,7 +73,7 @@ meanwhile. There is no package `bin`: invoke the data CLI as
 [66-standalone](66-standalone.md), [68-distribution](68-distribution.md) and
 [65-release](65-release.md).
 
-The `source dev/env.sh` prefix is not decorative: a bare `dsh plugin` call can
+The `source tools/dev/env.sh` prefix is not decorative: a bare `dsh plugin` call can
 write the global home, which this repo forbids
 ([63-dev-environment](63-dev-environment.md)).
 

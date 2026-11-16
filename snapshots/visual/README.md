@@ -2,7 +2,7 @@
 
 Frozen evidence of what the real page rendered, not a regression gate.
 
-Port 3110 is retired; the current dev default is 3132 (`dev/gui.sh`). File names
+Port 3110 is retired; the current dev default is 3132 (`tools/dev/gui.sh`). File names
 below are frozen historical labels, not current launch instructions.
 
 ## dev-gui-3110.png
@@ -14,7 +14,7 @@ below are frozen historical labels, not current launch instructions.
   `BizSim Lead`; composer visible; zero console errors
 - limits: the vendor Web dist was already built in this dev environment; the
   probe did not rebuild it. A fresh client build is a known blocker
-  (`dev/README.md`). This screenshot proves rendering, not a model turn or a
+  (`tools/dev/README.md`). This screenshot proves rendering, not a model turn or a
   fresh build.
 
 Refresh a visual snapshot only when the page contract changes, not to make a
@@ -34,4 +34,4 @@ a result here only when freezing new page evidence.
   line, zero page exceptions
 - limits: the vendor Web dist was already built; the turn answers one trivial
   prompt and proves the page path, not that the agent reasons well or that a run
-  bundle is valid. A fresh client build is still a known blocker (`dev/README.md`).
+  bundle is valid. A fresh client build is still a known blocker (`tools/dev/README.md`).

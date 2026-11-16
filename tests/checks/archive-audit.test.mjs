@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { auditArchive } from '../../checks/audit/archive.mjs';
+import { auditArchive } from '../../probes/analyze/archive.mjs';
 import { tempRoot } from '../helpers/paths.mjs';
 
 function writeTasks(root, name, text) {

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { proveRed } from '../../checks/backlog/prove-red.mjs';
+import { proveRed } from '../../tools/backlog/prove-red.mjs';
 import { write } from '../helpers/paths.mjs';
 
 const PATCH = [

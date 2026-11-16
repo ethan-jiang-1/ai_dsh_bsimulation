@@ -14,7 +14,7 @@ to be open-sourced: everything tracked — including history — is published.
 
 | Class | Examples | Tracked? |
 |---|---|---|
-| Source and contract | `packages/`, `openspec/`, `docs/`, `checks/`, `tests/`, `probes/`, `dev/`, `_backlog/` prose | yes |
+| Source and contract | `packages/`, `openspec/`, `docs/`, `checks/`, `tests/`, `probes/`, `tools/dev/`, `_backlog/` prose | yes |
 | Synthetic fixtures | `snapshots/session/lead-l1.v1.jsonl`, `snapshots/visual/*.png`, `tests/fixtures/` | yes — small, redacted, reproducible |
 | Research figures | `_backlog/**/*.svg`, `_backlog/**/*.png`, `docs/assets/**` | yes — a figure is part of the argument |
 | Local runtime | `runtime/`, `runs/`, `.dsh/`, `.agents/`, `.pi/`, `node_modules/`, build output, logs, tarballs | never |
@@ -77,11 +77,11 @@ where the repo handles them:
 |---|---|
 | Home directory | never in tracked text; use `os.homedir()`, `<repo>`, env vars |
 | Line endings | `.gitattributes`: `* text=auto eol=lf`, `*.sh text eol=lf`; no CRLF in tracked scripts |
-| Shell | `dev/env.sh` is the POSIX entry; on another shell set `DSH_HOME=<repo>/runtime/harness-home` explicitly. Tracked scripts are portable `bash` |
+| Shell | `tools/dev/env.sh` is the POSIX entry; on another shell set `DSH_HOME=<repo>/runtime/harness-home` explicitly. Tracked scripts are portable `bash` |
 | Chrome | `--chrome`, then `CHROME_PATH`/`CHROME_BIN`, then the platform default (see `probes/e2e/README.md`) |
 | DSH home / port | `runtime/harness-home` and a non-3080 port; the dev-isolation gate enforces it |
 | Credentials | environment variables only; `.env*` and `*.credentials.yaml` are ignored |
-| Overlays | `dev/overlays/*.yml` are opt-in dev patches (this host's Seatbelt workaround); never assume they apply elsewhere. **A run with an overlay is not a product result**: re-collect the conclusion without it (parity table P6 in [dev/README](../../dev/README.md)) |
+| Overlays | `tools/dev/overlays/*.yml` are opt-in dev patches (this host's Seatbelt workaround); never assume they apply elsewhere. **A run with an overlay is not a product result**: re-collect the conclusion without it (parity table P6 in [tools/dev/README](../../tools/dev/README.md)) |
 | Toolchain | `package.json` pins `engines.node` and `packageManager`; `pnpm-lock.yaml` is tracked |
 | Native addons | optional; the build step is documented, the binary is never committed |
 

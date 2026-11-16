@@ -38,13 +38,13 @@ function freePort() {
  */
 function freshRoot() {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-fresh-gui-'));
-  fs.mkdirSync(path.join(temp, 'dev'), { recursive: true });
+  fs.mkdirSync(path.join(temp, 'tools/dev'), { recursive: true });
   fs.mkdirSync(path.join(temp, 'vendor/dsh/apps/cli/src'), { recursive: true });
   fs.mkdirSync(path.join(temp, 'packages/bizsim-pack'), { recursive: true });
   fs.mkdirSync(path.join(temp, 'project'), { recursive: true });
-  fs.copyFileSync(path.join(ROOT, 'dev/gui.sh'), path.join(temp, 'dev/gui.sh'));
-  fs.copyFileSync(path.join(ROOT, 'dev/env.sh'), path.join(temp, 'dev/env.sh'));
-  fs.chmodSync(path.join(temp, 'dev/gui.sh'), 0o755);
+  fs.copyFileSync(path.join(ROOT, 'tools/dev/gui.sh'), path.join(temp, 'tools/dev/gui.sh'));
+  fs.copyFileSync(path.join(ROOT, 'tools/dev/env.sh'), path.join(temp, 'tools/dev/env.sh'));
+  fs.chmodSync(path.join(temp, 'tools/dev/gui.sh'), 0o755);
   fs.writeFileSync(path.join(temp, 'vendor/dsh/apps/cli/src/bin.ts'), '// fresh-clone placeholder\n');
   fs.writeFileSync(path.join(temp, 'packages/bizsim-pack/package.json'), '{"name":"dsh-bizsim-pack"}\n');
   const fake = path.join(temp, 'fake-dsh.mjs');
@@ -105,13 +105,13 @@ if (args.includes('--port')) {
   return { temp, fake };
 }
 
-test('dev/gui.sh has a fresh-clone external-dsh fallback', (t) => {
-  const script = read('dev/gui.sh');
+test('tools/dev/gui.sh has a fresh-clone external-dsh fallback', (t) => {
+  const script = read('tools/dev/gui.sh');
   assert.match(script, /--dsh-bin/);
   assert.match(script, /--check/);
   assert.match(script, /WEB_DIST/);
   assert.match(script, /cli_mode=external/);
-  const syntax = bash(['-n', path.join(ROOT, 'dev/gui.sh')]);
+  const syntax = bash(['-n', path.join(ROOT, 'tools/dev/gui.sh')]);
   if (syntax.error?.code === 'ENOENT') {
     t.skip('bash is not available on this host');
     return;
@@ -125,7 +125,7 @@ test('the fresh-clone fallback is documented', () => {
   assert.match(guide, /--check/);
   assert.match(guide, /fresh clone/i);
   assert.match(guide, /vendor\/dsh\/apps\/web\/dist\/index\.html/);
-  assert.match(read('dev/README.md'), /--dsh-bin/);
+  assert.match(read('tools/dev/README.md'), /--dsh-bin/);
   assert.match(read('AGENTS.md'), /--dsh-bin/);
 });
 
@@ -147,12 +147,12 @@ test('a fresh clone can check, start and verify through an installed dsh', async
   const port = await freePort();
   const env = { ...process.env, BSIM_TEST_PACK: pack };
   try {
-    const check = bash([path.join(temp, 'dev/gui.sh'), '--check', '--dsh-bin', fake], { cwd: temp, env });
+    const check = bash([path.join(temp, 'tools/dev/gui.sh'), '--check', '--dsh-bin', fake], { cwd: temp, env });
     assert.equal(check.status, 0, check.stderr || check.stdout);
     assert.match(`${check.stdout}${check.stderr}`, /launch: ready/);
 
     const start = bash([
-      path.join(temp, 'dev/gui.sh'),
+      path.join(temp, 'tools/dev/gui.sh'),
       '--dsh-bin', fake,
       '--workspace', path.join(temp, 'project'),
       '--port', String(port),
@@ -162,10 +162,10 @@ test('a fresh clone can check, start and verify through an installed dsh', async
     assert.equal(start.status, 0, start.stderr || start.stdout);
     assert.match(`${start.stdout}${start.stderr}`, /verify: page 200; \/bizsim\/workspace ok/);
 
-    const stop = bash([path.join(temp, 'dev/gui.sh'), '--stop'], { cwd: temp, env });
+    const stop = bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env });
     assert.equal(stop.status, 0, stop.stderr || stop.stdout);
   } finally {
-    bash([path.join(temp, 'dev/gui.sh'), '--stop'], { cwd: temp, env });
+    bash([path.join(temp, 'tools/dev/gui.sh'), '--stop'], { cwd: temp, env });
     fs.rmSync(temp, { recursive: true, force: true });
   }
 });

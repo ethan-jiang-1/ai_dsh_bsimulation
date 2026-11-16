@@ -2,7 +2,7 @@
 /**
  * Move one `_backlog` work item through its five gates.
  *
- *   node checks/backlog/move.mjs <card-id> --status <state> [--change <id>]... \
+ *   node tools/backlog/move.mjs <card-id> --status <state> [--change <id>]... \
  *     [--review agent|user|skipped --reviewer <who> --note <why>] \
  *     [--reviewed YYYY-MM-DD] [--blocked-by human:<name>] [--archive]
  *
@@ -16,12 +16,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { repoRoot, resolveChange } from '../gates/lib.mjs';
+import { repoRoot, resolveChange } from '../../checks/gates/lib.mjs';
 import {
   STATES, TERMINAL, REVIEWED, acceptanceIds, landingLines, namedChangesOf, parseChangeMap, readCard, redGreenErrors, reviewErrors, section,
 } from './card.mjs';
 import { setFrontmatter } from './frontmatter.mjs';
-import { auditBacklog } from '../audit/backlog.mjs';
+import { auditBacklog } from '../../probes/analyze/backlog.mjs';
 
 const POOLS = ['issues', 'bugs', 'research'];
 const REVIEW_KEYS = ['review', 'reviewed', 'reviewer', 'review_note'];
@@ -464,7 +464,7 @@ function main() {
     return values;
   };
   if (!id || id.startsWith('-')) {
-    console.error('usage: node checks/backlog/move.mjs <card-id> --status <state> [--change <id>]... [--review agent|user|skipped --reviewer <who> --note <why>] [--blocked-by <who>] [--archive]');
+    console.error('usage: node tools/backlog/move.mjs <card-id> --status <state> [--change <id>]... [--review agent|user|skipped --reviewer <who> --note <why>] [--blocked-by <who>] [--archive]');
     process.exit(2);
   }
   try {

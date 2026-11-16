@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseFrontmatter } from '../backlog/frontmatter.mjs';
+import { parseFrontmatter } from '../../tools/backlog/frontmatter.mjs';
 
 /**
  * The two research shelves keep the same thread/index shape. The live shelf

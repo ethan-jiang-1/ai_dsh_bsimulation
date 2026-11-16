@@ -55,8 +55,8 @@ _dist/*
 *.tsbuildinfo
 
 # Local overlay/credential overrides; tracked overlays carry env-var names only
-dev/overlays/*.local.yml
-dev/overlays/*.private.yml
+tools/dev/overlays/*.local.yml
+tools/dev/overlays/*.private.yml
 
 # Observation evidence under an `evidence/` directory is local: measurements
 # live in Markdown, raw run residue does not. Figures cited by a tracked note are

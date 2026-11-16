@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { at } from '../helpers/paths.mjs';
-import { surfaceDiff, surfaceOf } from '../../checks/evidence/surface.mjs';
+import { surfaceDiff, surfaceOf } from '../../tools/evidence/surface.mjs';
 
 const SNAPSHOT = at('snapshots/surface/assembled.json');
 const PACK = at('packages/bizsim-pack');

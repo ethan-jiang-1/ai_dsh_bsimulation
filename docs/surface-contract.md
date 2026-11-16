@@ -9,29 +9,29 @@ after the one thing it mainly produces. It is **not** the acceptance face
 the model-visible surface (D29, D130). Those are different words for different
 objects; this page never means those.
 
-A directory name is not evidence of a surface, and a name that sounds like a gate
-does not make one. This page is the evidence; where a name and the exception table
-disagree, **the table wins**.
-
 ## Two layers
 
 | Layer | Where | Rule |
 |---|---|---|
 | **oracle** | `tests/` | the `pnpm test` runner discovers it, assigns a lane, and runs it. Not a surface: judge the runner, not the process count. |
-| **entry** | `dev/`, `checks/`, `probes/` | you start the command, process, or browser yourself. Only these are surfaces. |
+| **entry** | `checks/`, `probes/`, `tools/` | you start the command, process, browser, or profile yourself. Only these are surfaces. |
 
-## Three surfaces
+## Three surfaces, one per directory
 
-| Surface | The product that decides it |
-|---|---|
-| **judge** | a verdict — it can go red, and a hook, CI, or an acceptance lets or refuses a change on it |
-| **show** | evidence — a screenshot, summary, report, or export; red means "come look", it does not block a change |
-| **operate** | persistent state — an environment, the repo, a release artifact, a generated file |
+| Surface | Directory | The product that decides it |
+|---|---|---|
+| **judge** | `checks/` | a verdict — it can go red, and a hook, CI, or an acceptance lets or refuses a change on it |
+| **show** | `probes/` | evidence — a screenshot, summary, report, or export; red means "come look", it does not block a change |
+| **operate** | `tools/` | persistent state — an environment, the repo tree, a release artifact, a generated file |
 
 `operate` has two modes. **run** starts or reuses a process, and a failure only
-means "it did not start": `dev/gui.sh` is reuse-first. **act** makes a durable
-change that can stop halfway and then needs a converge or repair step:
+means "it did not start": `tools/dev/gui.sh` is reuse-first. **act** makes a
+durable change that can stop halfway and then needs a converge or repair step:
 `pnpm backlog:move`, `dist-refresh`.
+
+The three names are the same in every repo that shares this taxonomy. A fourth
+directory is not a fourth surface: `tests/` is the layer above, and `tools/dev/` is a
+group **inside** `tools/`, not a top-level peer.
 
 ## Two axes that decide first
 
@@ -54,98 +54,78 @@ change that can stop halfway and then needs a converge or repair step:
 is a verdict, evidence, or world state" is exclusive and decidable — that is why
 it outranks the other two.
 
-## Directory names
+## Adding an entry
 
-Nothing moved and nothing was renamed to install this contract.
+Put it in the directory whose surface matches its product; the directory default
+covers it and there is nothing to register. If its product disagrees with the
+directory, add one row to the exception table below **with the failure class in the
+reason** — that row, not the directory, is what a reader trusts. A new entry that
+fits no group is evidence the group table is wrong, not that the entry is
+exceptional.
 
-- `dev/` stays `dev/` — it is the operate surface, and a local name does not
-  change the judgment.
-- `checks/` stays `checks/` and is declared **mixed**: it is not "judge plus a few
-  exceptions", because the exceptions are most of it. That is a declared state, not
-  a defect to hide.
-- `probes/` stays `probes/` and is declared **show**, with one judge-by-CI exception.
-
-**Why the rename lost.** `dev/` cannot become `tools/dev/` without a migration.
-`checks/gates/root.mjs` lists `dev/env.sh` as a required file;
-`checks/gates/dev-isolation.mjs` scans the `dev` `probes` `checks` trees for a
-global home or port; `dev/env.sh` writes `core.hooksPath dev/hooks` into the local
-git config, so an old clone would stop running hooks **silently**;
-`tests/checks/fresh-start.test.mjs` copies the script into a fixture. A declaration
-buys the same clarity without that migration, so the taxonomy lands here as a
-contract first and a move only if it is ever worth the migration.
-
-## This repo's groups
-
-| Group | Surface | Note |
-|---|---|---|
-| [`checks/verify/`](../checks/verify/) | judge | aggregate L0 entry, typecheck, coverage, openspec bridge |
-| [`checks/gates/`](../checks/gates/) | judge | the registered gates and their helpers |
-| [`checks/quality/`](../checks/quality/) | judge | the per-file coverage checker; the JSON files beside it are data |
-| [`checks/mutants/`](../checks/mutants/) | judge | the fourteen-defect kill-rate baseline |
-| [`checks/audit/`](../checks/audit/) | **show** | read-only reports; `runs`/`archive` exit 1 only under `--strict` |
-| [`checks/backlog/`](../checks/backlog/) | **operate** | creates and rewrites cards |
-| [`checks/openspec/`](../checks/openspec/) | **operate** | scaffolds, archives, and indexes changes |
-| [`checks/build/`](../checks/build/) | **operate** | generates the client bundle |
-| [`checks/evidence/`](../checks/evidence/) | **operate** | records or compares the surface; `--record` writes |
-| [`checks/release/`](../checks/release/) | **mixed** | verdict half: `artifact`, `install`, `profile-smoke`, `preflight`, `single-writer`, `home-canary-smoke`, `tag-smoke`, `upgrade-smoke`, `windows-canary`; operate half in the table below |
-| [`checks/test/`](../checks/test/) | not a surface | runner, lane grammar, census support |
-| [`checks/report/`](../checks/report/) | not a surface | JUnit reporter |
-| `checks/terms.mjs` | not a surface | the term registry the `terms` gate reads |
-| [`dev/`](../dev/README.md) | **operate** (run + act) | `gui.sh`/`headless.sh` are run; `vendor-build.sh` and the hooks install are act; `env.sh` is configuration |
-| [`probes/`](../probes/README.md) | **show** | live observation; one CI exception |
+There is no per-entry declaration and no second ledger. A directory default plus a
+short exception list is the whole mechanism; a list of every entry would be a copy
+of the tree that goes stale.
 
 ## Exceptions
 
-The rows below are the answer when a path's directory implies a different surface,
-or when a path looks like an entry but is not one.
+Only entries whose product is **not** their directory's surface are listed here.
+Everything else inherits its directory.
 
-| Path / group | Surface | Why |
+| Path | Surface | Why |
 |---|---|---|
-| `checks/audit/runs.mjs` | show | read-only run-bundle report; exits 1 only under `--strict` |
-| `checks/audit/backlog.mjs` | show | read-only backlog intake report; **never** exits 1 |
-| `checks/audit/archive.mjs` | show | read-only archived-change report; exits 1 only under `--strict` |
-| `checks/backlog/*` | operate | creates, moves, and rewrites cards |
-| `checks/openspec/*` | operate | change scaffolding, archiving, and the archive index |
-| `checks/build/*` | operate | generates the client bundle |
-| `checks/evidence/*` | operate | records or compares the surface (`--record` writes to disk) |
-| `checks/release/export-dist`, `dist-refresh`, `dist-cleanup`, `market-index`, `tag-archive`, `tag-artifact`, `tag-manifest`, `manual-facts`, `artifact-manifest` | operate | produce or refresh `_dist/` and the tag artifacts |
-| `checks/release/dirty-guard` | not a surface | a guard function consumed by `export-dist` |
-| `checks/release/smoke-run` | not a surface | the shared child-process runner |
-| `checks/test/*` | not a surface | runner plus lane and census support |
-| `checks/report/junit.mjs` | not a surface | JUnit reporter |
-| `checks/terms.mjs` | not a surface | data read by the `terms` gate |
-| `checks/quality/*.json` | not a surface | budget and baseline data |
 | `probes/e2e/dom-replay.mjs` | **judge** (CI exception) | the `dom-smoke` job in `.github/workflows/release-canary.yml` runs it on a pull request or a manual dispatch, and [evaluation.md](evaluation.md) names it as one of the two entries that may claim `deterministic test` for a `ui` seam |
+| `checks/terms.mjs` | not a surface | the term registry the `terms` gate reads |
+| `checks/quality/*.json` | not a surface | the complexity budget and the coverage baseline |
+| `checks/release/artifact-manifest.json` | not a surface | the recorded cut artifact: written by `tools/release/export-dist.mjs`, read by the `release` gate |
+| `checks/release/smoke-run.mjs` | not a surface | the child-process runner the release smokes share |
+| `checks/test/*` | not a surface | the `pnpm test` runner, lane grammar, preload, census — a pipeline that lives with the judge it serves |
+| `checks/report/junit.mjs` | not a surface | the JUnit reporter |
+| `tools/release/dirty-guard.mjs` | not a surface | a guard function consumed by `export-dist` |
+| `tools/dev/env.sh` | not a surface | a sourced environment, not an entry |
 | `probes/e2e/acceptance-setup`, `preflight`, `report` | not a surface | helpers and fixtures that prepare and report a probe |
 | `probes/session/session-log.mjs` | not a surface | a re-export; the implementation lives in the pack |
-| `dev/env.sh`, `dev/overlays/*` | not a surface | a sourced environment and a profile patch, not an entry |
 
-## Adding an entry
+Two of these are cross-surface on purpose, and both are one line each: an operate
+tool writes the record its judge reads, and one probe is consumed by CI. Anything
+else that needs a cross-surface explanation is a signal to re-read the judgment,
+not to add a row.
 
-Put it in the directory whose surface matches its product, and it is covered by
-that group's row above. If it breaks its group's surface, add one exception row
-with the failure class in the reason — that row, not the directory, is what a
-reader trusts. A new entry that fits no group is evidence the group table is wrong,
-not that the entry is exceptional.
+## What the migration cost
 
-## Known imperfection
+The tree was converged from `checks/` + `probes/` + `dev/` to `checks/` +
+`probes/` + `tools/` on 2026-11-16. The moves are mechanical; the traps are not,
+and they are recorded here so the next repo pays once:
 
-No gate enforces a declaration. `docs-links` and `doc-maps` prove that this page
-and the three READMEs exist and resolve; nothing proves that a new entry was
-classified honestly. A wrong surface is a review miss, not a red gate — which is
-why the exception table carries a reason rather than a count.
-
-`checks/` is mixed and stays mixed until a split pays for itself. The split is
-deferred behind an observable trigger, not forgotten: see `T-026` in
-[`_backlog/triggers.md`](../_backlog/triggers.md). Naming a surface must never be
-used to claim the tree is tidy — say "declared mixed" and stop there.
+- **Gate inputs are paths, not imports.** `checks/gates/root.mjs` lists a required
+  file, `checks/gates/dev-isolation.mjs` scans a directory list, `checks/gates/doc-maps.mjs`
+  holds the README map, and `checks/gates/docs-links.mjs` holds the scan roots.
+  A move that updates the tree but not these four leaves gates that **pass by
+  scanning nothing** — worse than a red one. `dev-isolation` did exactly that
+  before its roots were fixed.
+- **Depth is baked into every script and link.** A `dirname/..` repo-root
+  computation, the `core.hooksPath` value, and every `../` Markdown link are
+  relative to a directory that moved. Check them by depth, not by grep.
+- **The local git config remembers the old hooks path.** An old clone keeps
+  `core.hooksPath` pointing at a directory that no longer exists and then silently
+  runs no hooks. `tools/dev/env.sh` rewrites it on every source, so re-source once
+  after pulling this change.
+- **The pack's artifact record pins the pack tree.** Any edit under
+  `packages/bizsim-pack/` (including its README) invalidates the recorded digest,
+  and the `release` gate fails until `pnpm export-dist` re-cuts it. So a
+  restructure lands as two commits: the move, then the re-cut.
+- **Archive and snapshot references are frozen.** An archived change and an
+  archived intent card are history, and `snapshots/` is recorded evidence: a
+  recorded session that quotes an old layout stays as it was recorded. Only live
+  carriers are held to the current tree.
 
 ## See also
 
 - Where each fact lives: [00-index](00-index.md)
 - The gate catalogue and its tiers: [checks/README](../checks/README.md)
 - The probe charter: [probes/README](../probes/README.md)
-- The dev environment and its isolation contract: [dev/README](../dev/README.md)
+- The operate surface: [tools/README](../tools/README.md)
+- The dev environment and its isolation contract: [tools/dev/README](../tools/dev/README.md)
 - Which evidence proves which change: [testing.md](testing.md)
 - What "done" means, and the acceptance faces: [evaluation.md](evaluation.md)
-- The decision row: [decisions.md](decisions.md) (`D140`)
+- The decision row: [decisions.md](decisions.md) (`D141`)

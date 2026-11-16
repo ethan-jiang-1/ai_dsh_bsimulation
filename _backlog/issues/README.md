@@ -7,7 +7,7 @@ the bridge to a change is [../methods/issues-to-openspec.md](../methods/issues-t
 ## Template
 
 New cards come from `pnpm backlog:new issue --slug <slug> --title "..."`. The
-shape is owned by [`checks/backlog/templates/issue.md`](../../checks/backlog/templates/issue.md);
+shape is owned by [`tools/backlog/templates/issue.md`](../../tools/backlog/templates/issue.md);
 do not hand-copy a template that can drift.
 
 ```yaml

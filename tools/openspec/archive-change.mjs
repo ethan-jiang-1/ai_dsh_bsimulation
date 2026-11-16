@@ -3,7 +3,7 @@
  * Close one change through the repository gate, the OpenSpec archive, the
  * generated archive index, and (optionally) the owning backlog card.
  *
- *   node checks/openspec/archive-change.mjs <change-id> [--skip-specs] \
+ *   node tools/openspec/archive-change.mjs <change-id> [--skip-specs] \
  *     [--issue <card-id>] [--close --review agent|user|skipped \
  *      --reviewer <who> --note <why>] [--reviewed YYYY-MM-DD]
  *
@@ -16,14 +16,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { localDate, repoRoot, resolveChange } from '../gates/lib.mjs';
+import { localDate, repoRoot, resolveChange } from '../../checks/gates/lib.mjs';
 import {
   checkOpenSpec,
   impactReconciliationErrors,
   resolveChangeModifiedFiles,
   resolveCli,
   skipSpecsRuntimeErrors,
-} from '../gates/openspec.mjs';
+} from '../../checks/gates/openspec.mjs';
 import { renderArchiveIndex } from './archive-index.mjs';
 import { statusAuditErrors } from './status-audit.mjs';
 import { findCard, linkCard, moveCard } from '../backlog/move.mjs';
@@ -196,7 +196,7 @@ function main() {
     return index >= 0 ? rest[index + 1] ?? null : null;
   };
   if (!id || id.startsWith('-')) {
-    console.error('usage: node checks/openspec/archive-change.mjs <change-id> [--skip-specs] [--issue <card-id>] [--close --review agent|user|skipped --reviewer <who> --note <why>]');
+    console.error('usage: node tools/openspec/archive-change.mjs <change-id> [--skip-specs] [--issue <card-id>] [--close --review agent|user|skipped --reviewer <who> --note <why>]');
     process.exit(2);
   }
   try {

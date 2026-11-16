@@ -13,7 +13,7 @@ The global Web GUI is `http://127.0.0.1:3080`. It is out of bounds.
 
 ## Contract
 
-1. **Force the dev home.** Source [`dev/env.sh`](../../dev/env.sh) before any
+1. **Force the dev home.** Source [`tools/dev/env.sh`](../../tools/dev/env.sh) before any
    `dsh`, probe, or Web run. It sets `DSH_HOME=$repo/runtime/harness-home` and
    intercepts bare `dsh` to the pinned `vendor/dsh` source.
 2. **Never write `~/.dsh`.** No profile edits, plugin installs, credential
@@ -40,12 +40,12 @@ so bare `dsh headless` reports `MISSING_CREDENTIAL` even when the Web Models pag
 has a key. Use the repo wrapper:
 
 ```sh
-dev/headless.sh "task"
+tools/dev/headless.sh "task"
 ```
 
 It forces the isolated repo home (it never inherits a global `DSH_HOME`), mounts
 the store into the headless profile patch idempotently, and runs the vendored
-CLI. `dev/lib/headless-store.mjs` is tested by `tests/checks/dev-headless.test.mjs`.
+CLI. `tools/dev/lib/headless-store.mjs` is tested by `tests/checks/dev-headless.test.mjs`.
 Do not "fix" this by exporting the key or writing `~/.dsh`.
 
 ## What counts as interference
@@ -53,7 +53,7 @@ Do not "fix" this by exporting the key or writing `~/.dsh`.
 - a `dsh plugin` call without `DSH_HOME` pointing at the dev home;
 - editing `~/.dsh/profiles/*` or `~/.dsh/.credentials.yaml`;
 - copying a global `lib/client.js` into the vendor tree as a build shortcut
-  (the build must use the vendored toolchain; see `dev/vendor-build.sh`);
+  (the build must use the vendored toolchain; see `tools/dev/vendor-build.sh`);
 - starting a dev server on 3080, or killing/restarting the process on 3080;
 - committing `runtime/`, `runs/`, tokens, or credentials.
 
@@ -75,7 +75,7 @@ The wrapper performs exactly those three steps, in order:
    an installed `dsh` passed with `--dsh-bin`; all are the same entry, and the
    wrapper adds no fourth start path.
 
-It sources [`dev/env.sh`](../../dev/env.sh) for the isolated home, then runs
+It sources [`tools/dev/env.sh`](../../tools/dev/env.sh) for the isolated home, then runs
 those steps. The launch uses the built CLI from the pinned tree
 (`vendor/dsh/apps/cli/lib/bin.js`) when present and falls back to the tsx source
 CLI; `--source` forces the tsx form even when the built CLI exists (the
@@ -88,7 +88,7 @@ A fresh clone has no `vendor/dsh/apps/web/dist/index.html` or
 is absent, launch with an installed DSH of the pinned version instead:
 
 ```sh
-bash dev/gui.sh --dsh-bin "$(type -P dsh)" --verify
+bash tools/dev/gui.sh --dsh-bin "$(type -P dsh)" --verify
 ```
 
 The same fallback applies to the full gate:
@@ -102,14 +102,14 @@ built loader, so a fresh clone without the vendor build stops with the runner's
 
 ```sh
 pnpm --dir vendor/dsh install
-bash dev/vendor-build.sh
+bash tools/dev/vendor-build.sh
 ```
 
-`bash dev/gui.sh --check` prints the launch readiness without starting a server.
+`bash tools/dev/gui.sh --check` prints the launch readiness without starting a server.
 The page probe uses the same fallback:
 `DSH_BIN="$(type -P dsh)" node probes/e2e/dsh-page.mjs`.
 The source build is a known blocker on some toolchains; see
-[dev/README](../../dev/README.md#vendor-full-build-webpreview).
+[tools/dev/README](../../tools/dev/README.md#vendor-full-build-webpreview).
 
 ```sh
 pnpm dev:gui                    # reuse the recorded server, else start one
@@ -132,7 +132,7 @@ or its link is missing. `--overlays` adds the two dev-only overlays; a launch
 with them is not product evidence (P6). `--json` prints one object, including
 `mode` (`built`, `source`, or `external`).
 
-`bash dev/gui.sh <args>` is the same script without the pnpm wrapper; scripted
+`bash tools/dev/gui.sh <args>` is the same script without the pnpm wrapper; scripted
 agents use it (about 0.1s on reuse vs about 0.5s through pnpm, and pnpm's first
 run after idle can take seconds).
 
@@ -145,22 +145,22 @@ Measured on 2026-11-05, macOS, rc.5:
 | healthy server recorded (reuse) | ~0.03–0.14s via the script; ~0.5s via pnpm |
 | no server, built CLI (`lib/bin.js`) | ~1.3s to the URL; ~1.1s cold page on top |
 | no server, tsx fallback | ~4s warm cache, ~7s cold cache |
-| `dev/vendor-build.sh --clean` after a pin change | minutes, once |
+| `tools/dev/vendor-build.sh --clean` after a pin change | minutes, once |
 
 Agent order (the three DSH steps above stay the order):
 
-1. `bash dev/gui.sh --json` — if a server is recorded and healthy, use its URL;
+1. `bash tools/dev/gui.sh --json` — if a server is recorded and healthy, use its URL;
    do not restart it.
 2. No server → the built CLI is used when `vendor/dsh/apps/cli/lib/bin.js`
    exists; otherwise the launcher prints the tsx fallback hint and you run
-   `bash dev/vendor-build.sh --clean` once.
+   `bash tools/dev/vendor-build.sh --clean` once.
 3. `pnpm dev:gui` is the same script plus pnpm; it is the human command, not the
    hot path.
 4. Measure before optimizing:
 
 ```sh
-time bash dev/gui.sh --json                    # reuse
-time bash dev/gui.sh --restart --json --verify # stop + cold start + verify
+time bash tools/dev/gui.sh --json                    # reuse
+time bash tools/dev/gui.sh --restart --json --verify # stop + cold start + verify
 ```
 
 The page is not the bottleneck: first contentful paint is ~0.4s on a cold
@@ -168,7 +168,7 @@ browser cache and ~0.2s warm.
 
 ### Launch protocol (agents)
 
-1. `bash dev/gui.sh --json` — reuse first; never start a second host on the home.
+1. `bash tools/dev/gui.sh --json` — reuse first; never start a second host on the home.
 2. Use the printed `url`; add `--verify` only when the launch claim needs a check.
 3. A screenshot is evidence on request, not part of "start".
 
@@ -176,10 +176,10 @@ The manual form stays for debugging and for a one-off overlay:
 
 ```sh
 cd "$(git rev-parse --show-toplevel)"
-source dev/env.sh
+source tools/dev/env.sh
 pnpm -s dsh --profile bizsim \
-  --patch dev/overlays/dev-fullaccess.yml \
-  --patch dev/overlays/dev-openrouter.yml \
+  --patch tools/dev/overlays/dev-fullaccess.yml \
+  --patch tools/dev/overlays/dev-openrouter.yml \
   --port 3132 --no-open   # pick a free non-3080 port if taken
 ```
 
@@ -200,7 +200,7 @@ The `dev-isolation` gate in `checks/gates/dev-isolation.mjs` checks the forced
 
 ## See also
 
-- Dev tree and build: [dev/README](../../dev/README.md)
+- Dev tree and build: [tools/dev/README](../../tools/dev/README.md)
 - Observation tools: [probes](../../probes/README.md)
 - What stays out of git: [64-repo-hygiene.md](64-repo-hygiene.md)
 - Measured clean-clone baseline: [evaluation](../evaluation.md#clean-clone-baseline)

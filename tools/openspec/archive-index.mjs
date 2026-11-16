@@ -2,7 +2,7 @@
 /**
  * Render `openspec/changes/archive/INDEX.md` from the archived proposals.
  *
- *   node checks/openspec/archive-index.mjs           # write the index
+ *   node tools/openspec/archive-index.mjs           # write the index
  *
  * The archive is write-only without this: a directory of changes and one
  * hand-written README is not a query surface. The index is generated, never
@@ -12,8 +12,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../gates/lib.mjs';
-import { parseDecisionLedger, splitLedgerRow } from '../gates/ledger-routing.mjs';
+import { repoRoot } from '../../checks/gates/lib.mjs';
+import { parseDecisionLedger, splitLedgerRow } from '../../checks/gates/ledger-routing.mjs';
 import { deltaCounts } from './delta.mjs';
 
 const INDEX_REL = 'openspec/changes/archive/INDEX.md';

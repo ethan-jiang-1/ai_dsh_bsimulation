@@ -33,11 +33,11 @@ The chain is a budget: reach a narrow, task-specific diff without reading every 
 vendor/dsh/                  pinned DSH submodule (gitlink; init before use)
 packages/bizsim-pack/        the only publish unit: presets/skills/run scaffold/bsim/client
 _dist/                      generated handoff: tarball (ignored) + tracked 安装手册.md
-dev/                         面：operate（run+act）：env.sh / gui.sh / headless.sh / vendor-build.sh / hooks / overlays
+tools/                       面：operate：dev（run）/ backlog / openspec / build / evidence / release act 半
 runtime/                     gitignored dev DSH home and smoke residue
 runs/                        this repo's gitignored dev run set (a workspace)
-checks/                      面：mixed（待拆）：judge（verify/gates/quality/mutants）+ show（audit）+ operate（backlog/openspec/build/evidence/release act 半）
-probes/                      面：show：cdp / e2e / session；dom-replay 是 CI judge 例外；setup/preflight/report/session-log 是非面
+checks/                      面：judge：verify / gates / quality / mutants / release 裁决半；test 与 report 是管道件
+probes/                      面：show：cdp / e2e / session / analyze；dom-replay 是 CI judge 例外
 tests/                       keyless tests
 snapshots/                   tracked observation fixtures (page, session log, assembled surface)
 docs/                        current contracts, design, guides
@@ -79,8 +79,8 @@ tracks share five gates; `ready` selects a carrier, it does not authorize.
 ```sh
 git submodule update --init --recursive  # fetch pinned vendor/dsh
 pnpm install                 # install root + vendor workspace deps
-source dev/env.sh            # DSH_HOME=runtime/harness-home; bare dsh is intercepted
-pnpm dsh --version           # source CLI; fresh Web: --dsh-bin; one-shot: dev/headless.sh "…"
+source tools/dev/env.sh            # DSH_HOME=runtime/harness-home; bare dsh is intercepted
+pnpm dsh --version           # source CLI; fresh Web: --dsh-bin; one-shot: tools/dev/headless.sh "…"
 pnpm verify                  # full gates, incl. pack-install; verify:fast skips pack
 DSH_BIN="$(type -P dsh)" pnpm verify  # fresh clone without a vendor Web build
 pnpm test / test:spec        # every lane / the cheap lane (docs/testing.md)
@@ -102,11 +102,11 @@ pnpm dev:gui                 # dev Web surface: reuse-first, prints URL; never 3
   [68-distribution](docs/guides/68-distribution.md). If DSH lacks a carrier, record the gap in
   `_backlog/issues/` and use a public extension point.
 - **Native launch order.** Start only as profile → install → launch
-  (`dsh --profile bizsim`); `dev/gui.sh` wraps it and never adds a fourth path.
+  (`dsh --profile bizsim`); `tools/dev/gui.sh` wraps it and never adds a fourth path.
 - **Vendor is read-only.** `vendor/dsh` is a pinned submodule; do not edit it.
   First clone: `git submodule update --init --recursive`.
 - **Isolated dev home.** Run every agent/dev command with
-  `DSH_HOME=runtime/harness-home` (source `dev/env.sh`). Never write `~/.dsh`,
+  `DSH_HOME=runtime/harness-home` (source `tools/dev/env.sh`). Never write `~/.dsh`,
   never install/enable/disable global plugins, and never bind or reconfigure the
   `3080` GUI. The global home is read-only; a global change needs explicit user
   authorization. See [guides/63-dev-environment.md](docs/guides/63-dev-environment.md).

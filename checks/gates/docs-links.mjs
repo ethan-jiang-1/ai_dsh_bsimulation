@@ -88,7 +88,7 @@ export function checkDocsLinks(root) {
   const errors = [];
   const roots = [
     'README.md', 'CHARTER.md', 'AGENTS.md', 'CONTEXT-MAP.md',
-    'docs', 'checks', 'tests', 'probes', 'dev', 'snapshots',
+    'docs', 'checks', 'tests', 'probes', 'tools', 'snapshots',
     '_backlog/README.md', '_backlog/triggers.md', '_backlog/methods', '_backlog/research', '_backlog/issues', '_backlog/bugs',
     'openspec',
     'packages/bizsim-pack/README.md', 'packages/bizsim-pack/src', 'packages/bizsim-pack/scripts', 'packages/bizsim-pack/scaffold',

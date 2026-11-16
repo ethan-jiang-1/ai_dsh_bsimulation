@@ -187,7 +187,7 @@ because the tracked SHA-256 then describes a stale tree. Re-run
 are skipped, not failed.
 
 Every value a release can change is rendered from
-`checks/release/manual-facts.mjs`: the package name, version, tarball, engine
+`tools/release/manual-facts.mjs`: the package name, version, tarball, engine
 range, baseline, digest, profile name, and port. Prose stays in the template;
 changing a fact is one edit, and `tests/checks/manual-facts.test.mjs` fails when
 the tracked manual stops repeating it. The artifact manifest is generated from
@@ -274,7 +274,7 @@ offline channel after publication; the registry becomes the main path.
 `checks/release/artifact-manifest.mjs` (manual/manifest/tarball agreement),
 `checks/release/tag-artifact.mjs` (the current version's tag and the working tree
 record the same artifact), and
-`checks/release/dirty-guard.mjs` (the `export-dist` preflight).
+`tools/release/dirty-guard.mjs` (the `export-dist` preflight).
 
 ## See also
 

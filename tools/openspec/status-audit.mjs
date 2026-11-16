@@ -14,8 +14,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../gates/lib.mjs';
-import { parseDecisionLedger } from '../gates/ledger-routing.mjs';
+import { repoRoot } from '../../checks/gates/lib.mjs';
+import { parseDecisionLedger } from '../../checks/gates/ledger-routing.mjs';
 
 const STATUS_REL = 'openspec/changes/archive/STATUS.md';
 const ARCHIVE_REL = 'openspec/changes/archive';

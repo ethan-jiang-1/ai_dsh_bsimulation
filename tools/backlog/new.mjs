@@ -2,7 +2,7 @@
 /**
  * Scaffold one `_backlog` work item from the shape templates.
  *
- *   node checks/backlog/new.mjs issue|bug|research --slug <slug> [flags]
+ *   node tools/backlog/new.mjs issue|bug|research --slug <slug> [flags]
  *
  *   issue:    [--title "..."] [--type Feature|Task|未定]
  *   bug:      [--title "..."] [--severity P0|P1|P2]
@@ -10,13 +10,13 @@
  *
  * Issue/research stems are `YYYY-MM-DD-<slug>`; bug stems are
  * `BUG-<NNN>-<slug>` with a monotonic ID allocated from active + archived bug
- * cards. Templates live in `checks/backlog/templates/`; this command is the
+ * cards. Templates live in `tools/backlog/templates/`; this command is the
  * only scaffolder, so the initial status and section skeleton cannot drift.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { localDate, repoRoot } from '../gates/lib.mjs';
+import { localDate, repoRoot } from '../../checks/gates/lib.mjs';
 
 const KINDS = ['issue', 'bug', 'research'];
 const TYPES = ['Feature', 'Task', '未定'];

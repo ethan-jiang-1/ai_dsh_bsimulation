@@ -4,9 +4,9 @@
  * client inject list, and the runtime composition ids, captured as one
  * reviewable JSON file.
  *
- *   node checks/evidence/surface.mjs --home runtime/harness-home --record
- *   node checks/evidence/surface.mjs --home runtime/harness-home --check
- *   node checks/evidence/surface.mjs --pack packages/bizsim-pack --stdout
+ *   node tools/evidence/surface.mjs --home runtime/harness-home --record
+ *   node tools/evidence/surface.mjs --home runtime/harness-home --check
+ *   node tools/evidence/surface.mjs --pack packages/bizsim-pack --stdout
  *
  * `--home` reads the pack installed in that DSH home and the real
  * `dsh --profile bizsim --dump-config`; without it only the pack half is

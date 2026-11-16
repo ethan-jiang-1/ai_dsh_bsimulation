@@ -6,13 +6,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { checkPackArtifact } from './artifact.mjs';
-import { artifactManifestFor } from './artifact-manifest.mjs';
+import { checkPackArtifact } from '../../checks/release/artifact.mjs';
+import { artifactManifestFor } from '../../checks/release/artifact-manifest.mjs';
 import { dirtyTreeProblem } from './dirty-guard.mjs';
 import { refreshDist } from './dist-refresh.mjs';
 import { manualFacts } from './manual-facts.mjs';
-import { taggedArtifactProblems } from './tag-artifact.mjs';
-import { repoRoot } from '../gates/lib.mjs';
+import { taggedArtifactProblems } from '../../checks/release/tag-artifact.mjs';
+import { repoRoot } from '../../checks/gates/lib.mjs';
 
 const root = repoRoot();
 const allowDirty = process.argv.includes('--allow-dirty');

@@ -2,7 +2,7 @@
 /**
  * Reproduce a bug card's red→green proof.
  *
- *   node checks/backlog/prove-red.mjs <card-id> [--json] [--keep]
+ *   node tools/backlog/prove-red.mjs <card-id> [--json] [--keep]
  *
  * The card's `## 红绿证据` carries a reverse `diff` of the fix and its
  * `- 永久回归: <file> :: <title>` names the test. This command:
@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../gates/lib.mjs';
+import { repoRoot } from '../../checks/gates/lib.mjs';
 import { permanentRegression, readCard, redGreenEvidence } from './card.mjs';
 
 function run(command, args, cwd) {
@@ -138,7 +138,7 @@ if (isMain) {
   const args = process.argv.slice(2);
   const id = args.find((arg) => !arg.startsWith('--'));
   if (!id) {
-    process.stderr.write('usage: node checks/backlog/prove-red.mjs <card-id> [--json] [--keep]\n');
+    process.stderr.write('usage: node tools/backlog/prove-red.mjs <card-id> [--json] [--keep]\n');
     process.exit(2);
   }
   try {

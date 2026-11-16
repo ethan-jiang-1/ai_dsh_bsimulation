@@ -2,7 +2,7 @@
 /**
  * Scaffold an OpenSpec change with this repo's required shape.
  *
- *   node checks/openspec/new-change.mjs <change-id> --issue <card-id> [--count 1] [--no-spec]
+ *   node tools/openspec/new-change.mjs <change-id> --issue <card-id> [--count 1] [--no-spec]
  *
  * `openspec new change` creates the directory and `.openspec.yaml` from the
  * project schema (`openspec/schemas/bizsim/`), then stops; artifacts are written
@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { repoRoot, resolveChange } from '../gates/lib.mjs';
+import { repoRoot, resolveChange } from '../../checks/gates/lib.mjs';
 import { readCard } from '../backlog/card.mjs';
 import { linkCard } from '../backlog/move.mjs';
 
@@ -38,7 +38,7 @@ const flagValues = (name) => {
 const has = (name) => rest.includes(name);
 
 if (!changeId || changeId.startsWith('-')) {
-  console.error('usage: node checks/openspec/new-change.mjs <change-id> --issue <card-id> [--carried <card-id>]... [--count N] [--this-change n/N] [--no-spec]');
+  console.error('usage: node tools/openspec/new-change.mjs <change-id> --issue <card-id> [--carried <card-id>]... [--count N] [--this-change n/N] [--no-spec]');
   process.exit(2);
 }
 if (!/^[a-z0-9][a-z0-9-]*$/.test(changeId)) {

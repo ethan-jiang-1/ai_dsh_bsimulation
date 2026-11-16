@@ -4,13 +4,13 @@ import { exists, has, readJson, walk } from './lib.mjs';
 
 export function checkDevIsolation(root) {
   const errors = [];
-  const envFile = path.join(root, 'dev/env.sh');
+  const envFile = path.join(root, 'tools/dev/env.sh');
   if (!exists(envFile)) {
-    errors.push('missing dev/env.sh');
+    errors.push('missing tools/dev/env.sh');
   } else {
     const env = fs.readFileSync(envFile, 'utf8');
     if (!env.includes('DSH_HOME') || !env.includes('runtime/harness-home')) {
-      errors.push('dev/env.sh does not force DSH_HOME to runtime/harness-home');
+      errors.push('tools/dev/env.sh does not force DSH_HOME to runtime/harness-home');
     }
   }
   const guide = path.join(root, 'docs/guides/63-dev-environment.md');
@@ -19,14 +19,14 @@ export function checkDevIsolation(root) {
   if (!exists(agents) || !has(fs.readFileSync(agents, 'utf8'), 'Isolated dev home')) {
     errors.push('AGENTS.md missing Isolated dev home rule');
   }
-  const readme = path.join(root, 'dev/README.md');
+  const readme = path.join(root, 'tools/dev/README.md');
   if (!exists(readme) || !has(fs.readFileSync(readme, 'utf8'), 'Isolation contract')) {
-    errors.push('dev/README.md missing Isolation contract');
+    errors.push('tools/dev/README.md missing Isolation contract');
   }
   const pkg = readJson(path.join(root, 'package.json'));
   const dshScript = pkg.scripts?.dsh ?? '';
   if (!dshScript.includes('vendor/dsh')) errors.push('package.json dsh script does not use vendor/dsh');
-  const codeFiles = ['dev', 'probes', 'checks'].flatMap((dir) => walk(path.join(root, dir)))
+  const codeFiles = ['tools', 'probes', 'checks'].flatMap((dir) => walk(path.join(root, dir)))
     .filter((file) => /\.(sh|mjs|js|ts)$/.test(file));
   // Build the forbidden literals by concatenation so this gate does not match itself.
   const globalHome = ['~', '.dsh'].join('/');

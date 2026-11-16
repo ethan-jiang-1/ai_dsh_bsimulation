@@ -6,7 +6,7 @@ This is the operator path for a fixture or real BP run. The framework is runnabl
 but H1/H2 remain human decisions.
 
 ```sh
-source dev/env.sh
+source tools/dev/env.sh
 pnpm bsim init --workspace . --slug example --bp tests/fixtures/bp/sample.md --type stress_test
 pnpm bsim status runs/case-example
 ```

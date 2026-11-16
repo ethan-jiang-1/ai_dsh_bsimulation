@@ -1,4 +1,6 @@
-# audit — read-only reports
+# analyze — read-only reports over repository artifacts
+
+> 面：show（默认只出报表；`--strict` 才裁决）。这是 probes 的数据源域：读仓库产物，不起活组合。规则 = [surface-contract](../../docs/surface-contract.md)。
 
 Three reports — `runs.mjs`, `backlog.mjs`, `archive.mjs` — no gate. None is part
 of `pnpm verify` because the inputs are local product data or history;
@@ -8,8 +10,8 @@ defect, and `backlog.mjs` is a report either way.
 ## Run bundles
 
 ```sh
-node checks/audit/runs.mjs           # report, exit 0
-node checks/audit/runs.mjs --strict  # exit 1 on an invalid bundle or state
+node probes/analyze/runs.mjs           # report, exit 0
+node probes/analyze/runs.mjs --strict  # exit 1 on an invalid bundle or state
 ```
 
 Read-only. It classifies every directory under `runs/` (skipping `_*`):
@@ -28,8 +30,8 @@ independence, PEV input isolation, and FINAL provenance.
 ## Backlog intake
 
 ```sh
-node checks/audit/backlog.mjs         # human report
-node checks/audit/backlog.mjs --json  # machine report
+node probes/analyze/backlog.mjs         # human report
+node probes/analyze/backlog.mjs --json  # machine report
 ```
 
 `pnpm backlog:status` runs the same script. It lists live issues/bugs with the
@@ -39,8 +41,8 @@ next action, active triggers, and in-flight changes. It reports shape; the
 ## Archived changes
 
 ```sh
-node checks/audit/archive.mjs           # report, exit 0
-node checks/audit/archive.mjs --strict  # exit 1 on an incomplete record
+node probes/analyze/archive.mjs           # report, exit 0
+node probes/analyze/archive.mjs --strict  # exit 1 on an incomplete record
 ```
 
 `pnpm openspec:audit` runs the same script. It checks every directory under

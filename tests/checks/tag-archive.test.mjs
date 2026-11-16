@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PACK_ARCHIVE_MAX_BUFFER, readPackArchive } from '../../checks/release/tag-archive.mjs';
+import { PACK_ARCHIVE_MAX_BUFFER, readPackArchive } from '../../tools/release/tag-archive.mjs';
 
 test('a pack archive larger than the 1 MiB default maxBuffer is readable', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bizsim-archive-'));

@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { auditArchive } from '../audit/archive.mjs';
-import { archiveIndexErrors } from '../openspec/archive-index.mjs';
-import { statusAuditErrors } from '../openspec/status-audit.mjs';
-import { deltaCounts } from '../openspec/delta.mjs';
+import { auditArchive } from '../../probes/analyze/archive.mjs';
+import { archiveIndexErrors } from '../../tools/openspec/archive-index.mjs';
+import { statusAuditErrors } from '../../tools/openspec/status-audit.mjs';
+import { deltaCounts } from '../../tools/openspec/delta.mjs';
 import { exists, resolveChange } from './lib.mjs';
 import { parseDecisionLedger } from './ledger-routing.mjs';
 import {
@@ -25,8 +25,8 @@ import {
   section,
   STATES,
   tokens,
-} from '../backlog/card.mjs';
-import { parseFrontmatter } from '../backlog/frontmatter.mjs';
+} from '../../tools/backlog/card.mjs';
+import { parseFrontmatter } from '../../tools/backlog/frontmatter.mjs';
 import { checkResearchShape } from './research.mjs';
 
 const PROPOSAL_SECTIONS = [
@@ -294,16 +294,16 @@ function isCoreImpactFile(rel) {
   return rel === 'CHARTER.md'
     || rel.startsWith('packages/bizsim-pack/src/')
     || rel.startsWith('checks/gates/')
-    || rel.startsWith('checks/openspec/')
-    || rel.startsWith('checks/backlog/')
+    || rel.startsWith('tools/openspec/')
+    || rel.startsWith('tools/backlog/')
     || rel.startsWith('checks/mutants/');
 }
 
 function isAllowedCoreDirPrefix(dir) {
   return (dir.startsWith('packages/bizsim-pack/src/') && dir !== 'packages/bizsim-pack/src/')
     || dir.startsWith('checks/gates/')
-    || dir.startsWith('checks/openspec/')
-    || dir.startsWith('checks/backlog/')
+    || dir.startsWith('tools/openspec/')
+    || dir.startsWith('tools/backlog/')
     || dir.startsWith('checks/mutants/');
 }
 

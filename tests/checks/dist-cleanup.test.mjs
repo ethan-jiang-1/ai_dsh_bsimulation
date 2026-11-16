@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { staleDistTarballs } from '../../checks/release/dist-cleanup.mjs';
+import { staleDistTarballs } from '../../tools/release/dist-cleanup.mjs';
 
 test('a cut removes only this pack\'s tarballs and never the tracked manual', () => {
   const names = [

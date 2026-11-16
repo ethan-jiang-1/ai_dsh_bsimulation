@@ -17,7 +17,7 @@ into your project; you keep the business decision.
 
 ## Install in five minutes
 
-> **In this checkout:** run `source dev/env.sh` first; the commands below are the
+> **In this checkout:** run `source tools/dev/env.sh` first; the commands below are the
 > recipient path. See [63-dev-environment](docs/guides/63-dev-environment.md).
 
 Needs: DSH `>=0.2.1-rc.5 <0.3.0`, Node 22.19+ on 22.x or 24+, and pnpm. A model

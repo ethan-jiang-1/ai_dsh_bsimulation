@@ -189,8 +189,8 @@ test('every dev dsh plugin example selects the isolated home', () => {
   for (const rel of devFiles) {
     const text = read(rel);
     if (!text.includes('dsh plugin')) continue;
-    assert.ok(/source dev\/env\.sh|DSH_HOME=/.test(text), `${rel} mentions dsh plugin without the dev-home bootstrap`);
-    assert.doesNotMatch(text, /(^|\n)\s*dsh plugin\b/, `${rel} uses a bare dsh plugin; use pnpm dsh after source dev/env.sh`);
+    assert.ok(/source tools\/dev\/env\.sh|DSH_HOME=/.test(text), `${rel} mentions dsh plugin without the dev-home bootstrap`);
+    assert.doesNotMatch(text, /(^|\n)\s*dsh plugin\b/, `${rel} uses a bare dsh plugin; use pnpm dsh after source tools/dev/env.sh`);
   }
   for (const rel of ['README.md', 'packages/bizsim-pack/README.md']) {
     const text = read(rel);

@@ -11,7 +11,7 @@ export function checkRoot(root) {
     'pnpm-workspace.yaml',
     'tsconfig.json',
     '.gitignore',
-    'dev/env.sh',
+    'tools/dev/env.sh',
     'checks/verify/verify.mjs',
   ];
   for (const rel of files) if (!exists(path.join(root, rel))) errors.push(`missing ${rel}`);
