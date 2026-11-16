@@ -44,7 +44,7 @@ Source card: [`BUG-090`](../../../_backlog/bugs/BUG-090-spec-trace-substring-pro
 
 ## Impact
 
-- Owner files: `checks/gates/openspec.mjs`, `tests/contracts/spec-trace.spec.mjs`, `docs/spec-trace.md`.
+- Owner files: `checks/gates/openspec.mjs`, `tests/contracts/spec-trace.spec.mjs`, `docs/spec-trace.md`, `checks/test/suite-census.json`.
 - Compatibility: every current proof row uses an exact title and stays green;
   `gate:` and `human:` are unchanged.
 - Acceptance: the new proof-title test is red under the substring check and

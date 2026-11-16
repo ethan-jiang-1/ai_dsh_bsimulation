@@ -20,7 +20,7 @@
 ## Delivery Record
 
 - 外部行为: a proof that names a substring, a comment, or a different title is rejected by both the trace test and `pnpm openspec:check`; an exact test title, `gate:`, and `human:` forms pass.
-- 影响面: `checks/gates/openspec.mjs`, `tests/contracts/spec-trace.spec.mjs`, `docs/spec-trace.md`
+- 影响面: `checks/gates/openspec.mjs`, `tests/contracts/spec-trace.spec.mjs`, `docs/spec-trace.md`, `checks/test/suite-census.json`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: the new temp proof-title case (RED under the substring check, GREEN after); the real trace table; `pnpm backlog:prove-red BUG-090-spec-trace-substring-proof`; `pnpm test:spec`; `pnpm test:checks`; `pnpm openspec:check`; `pnpm verify:fast`
