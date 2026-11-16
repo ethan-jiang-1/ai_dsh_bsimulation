@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-16
 severity: P2
 fix: proof-title-identity
+review: agent
+reviewed: 2026-11-16
+reviewer: subagent:effa8bea-5bd2-42c7-8899-acbc519ae691
+review_note: backlog:prove-red BUG-090-spec-trace-substring-proof RED then GREEN; independent review PASS after the comment-case fix
 ---
 
 # BUG-090: A proof can name a substring instead of a test
