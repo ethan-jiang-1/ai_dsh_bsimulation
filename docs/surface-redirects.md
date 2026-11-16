@@ -32,7 +32,6 @@ source paths, which the link gate already exempts.
 | `checks/release/dist-cleanup.mjs` | `tools/release/dist-cleanup.mjs` |
 | `checks/release/market-index.mjs` | `tools/release/market-index.mjs` |
 | `checks/release/manual-facts.mjs` | `tools/release/manual-facts.mjs` |
-| `checks/release/tag-archive.mjs` | `tools/release/tag-archive.mjs` |
 | `checks/release/dirty-guard.mjs` | `tools/release/dirty-guard.mjs` |
 | `tools/openspec/status-audit.mjs` | `checks/gates/archive-status.mjs` |
 | `probes/e2e/acceptance-setup.mjs` | `tools/dev/acceptance-setup.mjs` |

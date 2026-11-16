@@ -35,7 +35,6 @@ export const RETIRED_PREFIXES = [
   'checks/release/dist-cleanup.mjs',
   'checks/release/market-index.mjs',
   'checks/release/manual-facts.mjs',
-  'checks/release/tag-archive.mjs',
   'checks/release/dirty-guard.mjs',
   'tools/openspec/status-audit.mjs',
   'probes/e2e/acceptance-setup.mjs',

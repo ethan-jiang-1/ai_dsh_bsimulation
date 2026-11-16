@@ -159,7 +159,9 @@ The handoff's group table lists `tag-artifact`, `tag-manifest`, and
 `artifact-manifest` under the operate half of `release/`. On disk all three are
 **pure predicates**: they export `*Problems` functions, take their inputs from the
 caller, and never write a file. Their product is a verdict, so they are judge and
-they stay in `checks/release/`. The handoff classified them by name; its own
+they stay in `checks/release/`. `tag-archive.mjs` is the same case — a pure read
+that returns the pack subtree at a tag — so it returned to `checks/release/` on
+2026-11-17 and the redirect ledger no longer lists it. The handoff classified them by name; its own
 judgment order puts product ahead of name, so this is the rule applied, not an
 exception to it. `artifact-manifest.mjs` does contain `packDriftedPastCommit`,
 which shells out to `git diff`/`status` — read-only queries, not writes.

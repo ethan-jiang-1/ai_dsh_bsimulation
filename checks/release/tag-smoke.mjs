@@ -14,7 +14,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { makeRunner } from './smoke-run.mjs';
-import { readPackArchive } from '../../tools/release/tag-archive.mjs';
+import { readPackArchive } from './tag-archive.mjs';
 import { assertSingleWriter } from './single-writer.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
