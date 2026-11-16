@@ -48,7 +48,7 @@ CHARTER §13; the detector is `pnpm verify` (`surface`).
 
 | Root | Face | Holds | Must not hold | Exceptions |
 |---|---|---|---|---|
-| `checks/` | judge | verdict entries: the registered gates and their predicates, the aggregate `verify`, the coverage and mutation baselines, the release verdict half | an analyzer that only prints (→ `probes/analyze/`); anything that writes state — scaffolders, generators, release actions (→ `tools/`); product source and case data | pipeline `test/` and `report/`; data `terms.mjs`, `quality/*.json`, `release/artifact-manifest.json` |
+| `checks/` | judge | verdict entries: the registered gates and their predicates, the aggregate `verify`, the coverage and mutation baselines, the release verdict half | an analyzer that only prints (→ `probes/analyze/`); anything that writes state — scaffolders, generators, release actions (→ `tools/`); product source and case data | pipeline `test/` and `report/`; `terms.mjs`, `quality/*.json`, `release/artifact-manifest.json` are data, not entries |
 | `probes/` | show | evidence entries: live composition and session probes (`cdp/`, `e2e/`, `session/`) plus read-only analyzers over repository artifacts (`analyze/`) | a verdict that blocks a change (→ `checks/`); any write to disk (→ `tools/`); a suite the `pnpm test` runner schedules (→ `tests/`) | `e2e/dom-replay.mjs` is judge because CI consumes it; helpers and the `session-log` re-export are not surfaces |
 | `tools/` | operate | persistent-state entries: the dev environment (`tools/dev/`, run), card and change scaffolders, the client generator, the surface recorder, the release act half | a read-only verdict (→ `checks/`); a report or screenshot (→ `probes/`); an oracle suite (→ `tests/`) | `tools/dev/env.sh` is sourced configuration, not an entry; `tools/release/dirty-guard.mjs` is a guard function |
 
@@ -110,10 +110,11 @@ root names are not.
 ## Adding an entry
 
 Put it in the directory whose surface matches its product; the directory default
-covers it and there is nothing to register. If its product disagrees with the
-directory, add one row to the exception table below **with the failure class in the
-reason** — that row, not the directory, is what a reader trusts. A new entry that
-fits no group is evidence the group table is wrong, not that the entry is
+covers it and there is nothing to register. A library, helper or data file also
+needs nothing — it is not an entry. If an **entry's** product disagrees with the
+directory, add one row to the exception table below **with the failure class in
+the reason** — that row, not the directory, is what a reader trusts. A new entry
+that fits no group is evidence the group table is wrong, not that the entry is
 exceptional.
 
 There is no per-entry declaration. The mechanism is a directory default, one
@@ -124,27 +125,31 @@ paths to new ones. Three different facts, one owner each.
 
 ## Exceptions
 
-Only entries whose product is **not** their directory's surface are listed here.
-Everything else inherits its directory.
+An **entry** is a file whose first line is a `#!` shebang: the thing you start.
+Only an entry can be a surface. A library, helper, fixture, config or data file
+is not a surface and needs no row — its group already says what it is.
+
+The table has two kinds of row:
+
+- a **group row** for a `非面` group (`checks/test/*`, `checks/report/*`): it
+  covers every entry in that group;
+- an **entry row** for a file entry whose product is not its group's face.
+
+Every row must resolve: a file row names an existing entry, a glob row matches
+at least one file. A row that names a library is red, not documentation. That is
+what keeps the table from becoming a second copy of the tree.
 
 | Path | Surface | Why |
 |---|---|---|
 | `probes/e2e/dom-replay.mjs` | **judge** (CI exception) | the `dom-smoke` job in `.github/workflows/release-canary.yml` runs it on a pull request or a manual dispatch, and [evaluation.md](evaluation.md) names it as one of the two entries that may claim `deterministic test` for a `ui` seam |
-| `checks/terms.mjs` | not a surface | the term registry the `terms` gate reads |
-| `checks/quality/*.json` | not a surface | the complexity budget and the coverage baseline |
-| `checks/release/artifact-manifest.json` | not a surface | the recorded cut artifact: written by `tools/release/export-dist.mjs`, read by the `release` gate |
-| `checks/release/smoke-run.mjs` | not a surface | the child-process runner the release smokes share |
 | `checks/test/*` | not a surface | the `pnpm test` runner, lane grammar, preload, census — a pipeline that lives with the judge it serves |
-| `checks/report/junit.mjs` | not a surface | the JUnit reporter |
-| `tools/release/dirty-guard.mjs` | not a surface | a guard function consumed by `export-dist` |
-| `tools/dev/env.sh` | not a surface | a sourced environment, not an entry |
-| `probes/e2e/preflight`, `report` | not a surface | helpers that prepare and report a probe |
-| `probes/session/session-log.mjs` | not a surface | a re-export; the implementation lives in the pack |
+| `checks/report/*` | not a surface | the JUnit reporter |
+| `tools/dev/env.sh` | not a surface | a sourced environment: it has a shebang, but it is never started as an entry |
 
-Two of these are cross-surface on purpose, and both are one line each: an operate
-tool writes the record its judge reads, and one probe is consumed by CI. Anything
-else that needs a cross-surface explanation is a signal to re-read the judgment,
-not to add a row.
+One row is cross-surface on purpose: `dom-replay` is consumed by CI. The other
+cross-surface relationship is a write, not a row: `tools/release/export-dist.mjs`
+writes the record the `release` gate reads. Anything else that needs a
+cross-surface explanation is a signal to re-read the judgment, not to add a row.
 
 ## Where the retired paths went
 

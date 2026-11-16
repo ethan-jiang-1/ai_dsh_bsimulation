@@ -94,6 +94,26 @@ test('a valid minimal tree passes with no warnings', () => {
   assert.equal(result.ok, true);
 });
 
+test('an exception row may name an entry', () => {
+  const root = validRoot();
+  write(root, 'probes/e2e/dom-replay.mjs', '#!/usr/bin/env node\n// CI probe\n');
+  editContract(root, '| `checks/test/*` | not a surface | the runner |', '| `checks/test/*` | not a surface | the runner |\n| `probes/e2e/dom-replay.mjs` | judge | CI runs it |');
+  assert.deepEqual(checkSurface(root).errors, []);
+});
+
+test('an exception row naming a library is red, not documentation', () => {
+  const root = validRoot();
+  write(root, 'checks/terms.mjs', '// data only\n');
+  editContract(root, '| `checks/test/*` | not a surface | the runner |', '| `checks/test/*` | not a surface | the runner |\n| `checks/terms.mjs` | not a surface | data |');
+  expectError(checkSurface(root), /checks\/terms\.mjs names a non-entry/, 'library row');
+});
+
+test('an exception glob that matches nothing is red', () => {
+  const root = validRoot();
+  editContract(root, '| `checks/test/*` | not a surface | the runner |', '| `checks/test/*.json` | not a surface | the runner |');
+  expectError(checkSurface(root), /exception row checks\/test\/\*\.json matches nothing/, 'stale glob row');
+});
+
 // --- missing and wrong-type inputs are data, never a thrown fs exception ---
 
 test('a missing contract is a failure, not a silent pass', () => {

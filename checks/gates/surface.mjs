@@ -172,6 +172,52 @@ export function exceptionCovers(row, group) {
   return target.includes('*') && head !== '' && group.startsWith(head);
 }
 
+/** An entry is a file you start: its first line is a shebang. */
+export function isEntry(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const buffer = Buffer.alloc(2);
+    return fs.readSync(fd, buffer, 0, 2, 0) === 2 && buffer[0] === 0x23 && buffer[1] === 0x21;
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+/**
+ * The exception table lists entries, not a copy of the tree. A file row must
+ * name an existing entry (a shebang file); a glob row must match at least one
+ * file. A library, helper, config or data file needs no row: its group already
+ * says what it is. Without this, the table drifts into a parallel tree of
+ * supporting files and the one real exception gets lost in it.
+ */
+function entryRowErrors(root, rows) {
+  const errors = [];
+  for (const cells of rows ?? []) {
+    const target = pathCell(cells[0]);
+    if (!target) {
+      errors.push(`${CONTRACT_FILE}: an exception row has an empty path`);
+      continue;
+    }
+    const abs = path.join(root, target);
+    if (target.includes('*')) {
+      let matches = 0;
+      try { matches = fs.globSync(abs).length; } catch { matches = 0; }
+      if (matches === 0) errors.push(`${CONTRACT_FILE}: exception row ${target} matches nothing`);
+      continue;
+    }
+    if (!exists(abs)) {
+      errors.push(`${CONTRACT_FILE}: exception row ${target} does not resolve`);
+      continue;
+    }
+    if (fs.statSync(abs).isDirectory()) continue;
+    if (!isEntry(abs)) errors.push(`${CONTRACT_FILE}: exception row ${target} names a non-entry; a library or data file needs no row`);
+  }
+  return errors;
+}
+
 /** Every group is classified, and its verb is its root's verb unless it is plumbing. */
 function groupErrors(root, rows, exceptionPaths) {
   if (rows === null) return [`${CONTRACT_FILE}: no '## Groups' table (heading, header and separator required)`];
@@ -340,6 +386,7 @@ export function checkSurface(root) {
     ...positioningErrors(positioning),
     ...readmeErrors(root, positioning),
     ...groupErrors(root, groups, exceptions.map((cells) => cells[0])),
+    ...entryRowErrors(root, exceptions),
     ...redirectErrors(root, redirectRows),
     ...ledgerUse.errors,
   ];
