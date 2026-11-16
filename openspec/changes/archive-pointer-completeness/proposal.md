@@ -51,7 +51,7 @@ of syntax, and a pointer to an archived target follows the target to
 
 ## Impact
 
-- Owner files: `checks/gates/docs-links.mjs`, `tests/checks/repo-gates.test.mjs`, `_backlog/AGENTS.md`, `_backlog/_archive/bugs/BUG-015-h0-run-language-not-following-ui.md`, `_backlog/_archive/bugs/BUG-021-run-settings-entry-label-static.md`, `_backlog/_archive/bugs/BUG-051-utc-date-in-cards.md`, `_backlog/_archive/issues/2026-10-23-cockpit-v2-decision-surface.md`, `_backlog/_archive/issues/2026-10-23-cockpit-projection-ui.md`, `_backlog/_archive/issues/2026-11-13-unrun-proof-closeout.md`, `_backlog/_archive/issues/2026-11-14-decision-ledger-routing.md`, `_backlog/_archive/issues/2026-11-14-governance-and-grammar-ratchet.md`, `_backlog/_archive/issues/2026-11-15-test-tree-carrier-migration.md`.
+- Owner files: `checks/gates/docs-links.mjs`, `tests/checks/repo-gates.test.mjs`, `_backlog/AGENTS.md`, `_backlog/_archive/bugs/BUG-015-h0-run-language-not-following-ui.md`, `_backlog/_archive/bugs/BUG-021-run-settings-entry-label-static.md`, `_backlog/_archive/bugs/BUG-051-utc-date-in-cards.md`, `_backlog/_archive/issues/2026-10-23-cockpit-v2-decision-surface.md`, `_backlog/_archive/issues/2026-10-23-cockpit-projection-ui.md`, `_backlog/_archive/issues/2026-11-13-unrun-proof-closeout.md`, `_backlog/_archive/issues/2026-11-14-decision-ledger-routing.md`, `_backlog/_archive/issues/2026-11-14-governance-and-grammar-ratchet.md`, `_backlog/_archive/issues/2026-11-15-test-tree-carrier-migration.md`, `checks/test/suite-census.json`.
 - Compatibility: the BUG-083 Markdown shapes and the historical-test exemption
   keep their verdicts; only the `../_archive` and inline card-pointer shapes
   become visible.
