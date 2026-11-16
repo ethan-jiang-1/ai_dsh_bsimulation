@@ -97,14 +97,24 @@ test('a proof must name a real test title', () => {
   const suite = path.join(tmp, 'tests/lib/x.spec.mjs');
   fs.mkdirSync(path.dirname(trace), { recursive: true });
   fs.mkdirSync(path.dirname(suite), { recursive: true });
-  fs.writeFileSync(suite, "test('trace gate rejects a role-clone child', () => {});\n");
+  fs.writeFileSync(suite, "// test('commented title', () => {});\ntest('trace gate rejects a role-clone child', () => {});\n");
   const row = (proof) => `| run-gates | The trace gate reports child session evidence | ${proof} |\n`;
   try {
     fs.writeFileSync(trace, row('`tests/lib/x.spec.mjs` :: trace gate'));
-    assert.match(proofTitleErrors(tmp).join('; '), /does not name an exact test title/);
+    const substring = proofTitleErrors(tmp);
+    assert.equal(substring.length, 1, substring.join('; '));
+    assert.match(substring[0], /The trace gate reports child session evidence/);
+    assert.match(substring[0], /tests\/lib\/x\.spec\.mjs/);
+    assert.match(substring[0], /does not name an exact test title/);
+
+    fs.writeFileSync(trace, row('`tests/lib/x.spec.mjs` :: commented title'));
+    const comment = proofTitleErrors(tmp);
+    assert.equal(comment.length, 1, comment.join('; '));
+    assert.match(comment[0], /does not name an exact test title in tests\/lib\/x\.spec\.mjs/);
 
     fs.writeFileSync(trace, row('`tests/lib/x.spec.mjs` :: trace gate rejects a role-clone child'));
     assert.deepEqual(proofTitleErrors(tmp), []);
+    assert.deepEqual(proofTitleErrors(root), [], 'the live trace table must name exact titles');
 
     fs.writeFileSync(trace, row('gate: pack-install'));
     assert.deepEqual(proofTitleErrors(tmp), []);

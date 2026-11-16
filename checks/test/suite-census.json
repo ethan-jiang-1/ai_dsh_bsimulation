@@ -387,7 +387,7 @@
     },
     "tests/contracts/spec-trace.spec.mjs": {
       "lane": "spec",
-      "tests": 9
+      "tests": 8
     },
     "tests/contracts/stale-phrases.spec.mjs": {
       "lane": "spec",
