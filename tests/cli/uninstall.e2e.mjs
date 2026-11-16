@@ -123,6 +123,19 @@ test('uninstall refuses the global home without --allow-global', () => {
   assert.match(result.stderr, /global DSH home/);
 });
 
+test('uninstall refuses a home nested inside the global DSH home', () => {
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-uninstall-nested-'));
+  const nested = path.join(fakeHome, '.dsh', 'nested');
+  fs.mkdirSync(nested, { recursive: true });
+  const result = bsim(['uninstall', '--home', nested, '--profile', 'bizsim'], {
+    HOME: fakeHome,
+    DSH_HOME: '',
+    BSIM_HOME: '',
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /global DSH home/);
+});
+
 test('uninstall without --json prints the human report', () => {
   const { home } = temp();
   const result = bsim(['uninstall', '--home', home, '--profile', 'bizsim']);

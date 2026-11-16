@@ -49,7 +49,7 @@ containment.
 
 ## Impact
 
-- Owner files: `packages/bizsim-pack/src/lib/paths.mjs`, `packages/bizsim-pack/scripts/bsim/env.mjs`, `packages/bizsim-pack/scripts/bsim/commands/setup.mjs`, `tests/cli/init-workspace.e2e.mjs`, `tests/cli/setup.e2e.mjs`, `tests/cli/env.spec.mjs`.
+- Owner files: `packages/bizsim-pack/src/lib/paths.mjs`, `packages/bizsim-pack/scripts/bsim/env.mjs`, `packages/bizsim-pack/scripts/bsim/commands/setup.mjs`, `tests/cli/init-workspace.e2e.mjs`, `tests/cli/setup.e2e.mjs`, `tests/cli/setup-data.e2e.mjs`, `tests/cli/uninstall.e2e.mjs`, `tests/cli/env.spec.mjs`.
 - Compatibility: explicit-home refusal, the unset fallback, OS-home projects
   outside `.dsh`, and `portableCaseText` keep their behavior; `clean`/`uninstall`
   inherit the containment check through `isGlobalHome`.

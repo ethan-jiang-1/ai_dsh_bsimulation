@@ -180,6 +180,16 @@ test('setup refuses a home nested inside the global DSH home', () => {
   assert.match(result.stderr, /global DSH home/);
   assert.ok(result.stderr.includes(path.join(fakeHome, '.dsh')), 'the refusal names the global root');
   assert.equal(fs.existsSync(setupFile(nested)), false, 'a refused setup wrote a record');
+
+  const link = path.join(fakeHome, 'global-link');
+  fs.symlinkSync(path.join(fakeHome, '.dsh'), link, process.platform === 'win32' ? 'junction' : 'dir');
+  const symlinked = bsim(['setup', '--home', link, '--dsh', dsh], {
+    HOME: fakeHome,
+    DSH_HOME: '',
+    BSIM_HOME: '',
+  });
+  assert.equal(symlinked.status, 2, symlinked.stdout + symlinked.stderr);
+  assert.match(symlinked.stderr, /global DSH home/);
 });
 
 test('setup allows the exact global home with --allow-global', () => {

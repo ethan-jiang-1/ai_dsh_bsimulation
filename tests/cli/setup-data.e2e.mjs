@@ -151,6 +151,19 @@ test('clean refuses the global home and an invalid profile', () => {
   assert.match(profile.stderr, /invalid profile name/);
 });
 
+test('clean refuses a home nested inside the global DSH home', () => {
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-clean-nested-'));
+  const nested = path.join(fakeHome, '.dsh', 'nested');
+  fs.mkdirSync(nested, { recursive: true });
+  const result = bsim(['clean', '--home', nested, '--yes'], {
+    HOME: fakeHome,
+    DSH_HOME: '',
+    BSIM_HOME: '',
+  });
+  assert.equal(result.status, 2, result.stdout + result.stderr);
+  assert.match(result.stderr, /global DSH home/);
+});
+
 test('two profiles keep two records and clean --profile removes one', () => {
   const { root, dsh, home, workspace } = temp();
   const workspaceTwo = path.join(root, 'project-two');
