@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-16
 severity: P2
 fix: archive-inline-placeholder
+review: agent
+reviewed: 2026-11-16
+reviewer: subagent:7df8d384-bed6-4e67-8762-40615de74bbd
+review_note: backlog:prove-red BUG-094-archive-inline-placeholder RED then GREEN; independent review PASS
 ---
 
 # BUG-094: The archive inline check treats a placeholder as a card pointer
