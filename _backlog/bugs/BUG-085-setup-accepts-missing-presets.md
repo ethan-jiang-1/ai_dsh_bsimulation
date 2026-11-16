@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-16
 severity: P2
 fix: setup-preflight-completeness
@@ -72,10 +72,32 @@ BUG-077 only covers a missing CLI.
 
 ## 红绿证据
 
-未落地：修复后补先红/后绿/变异。
+- 先红: `node --test --test-name-pattern "setup refuses a pack layer with no preset skills" tests/cli/setup.e2e.mjs` → `not ok 1` with `expected: 2, actual: 0`; setup exited 0 and wrote the record for both `presets/missing` and `presets/empty-role`. With the reverse patch (skill-root preflight removed) the same test fails at the same assertion.
+- 后绿: the same command → `ok 1`; the missing tree and the empty role both refuse with `/presets/`, no record is written, and a post-setup broken layer still makes doctor print `FAIL skill-root`. The setup/doctor batch passes 69/69; `pnpm test:spec` (66), `pnpm test:checks` (54), `pnpm test:e2e` (48), and `pnpm openspec:check` pass.
+- 变异: `pnpm backlog:prove-red BUG-085-setup-accepts-missing-presets` → RED, then GREEN.
+- diff:
+
+```diff
+diff --git a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
+index 94ee67e..836cd40 100644
+--- a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
++++ b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
+@@ -180,10 +180,6 @@ export const setup = {
+     if (!cliStat?.isFile()) {
+       throw new Error(`installed pack has no scripts/bsim/cli.mjs at ${cli}; reinstall dsh-bizsim-pack in the profile`);
+     }
+-    const skillRoot = skillRootCheck(profileDir(home, profile));
+-    if (!skillRoot.ok) {
+-      throw new Error(`installed pack has no preset skills: ${skillRoot.detail}; reinstall ${PACK_NAME} in the profile`);
+-    }
+ 
+     const record = {
+       home,
+```
 
 ## 修复关联
 
 - `packages/bizsim-pack/scripts/bsim/commands/setup.mjs` (preflight)
 - `packages/bizsim-pack/scripts/bsim/commands/doctor.mjs` (`skill-root`)
+- `packages/bizsim-pack/scripts/bsim/env.mjs` (`skillRootCheck`)
 - `tests/cli/setup.e2e.mjs`

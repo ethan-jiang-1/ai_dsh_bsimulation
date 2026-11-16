@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-16
 severity: P2
 fix: setup-preflight-completeness
@@ -72,10 +72,31 @@ dependency.
 
 ## 红绿证据
 
-未落地：修复后补先红/后绿/变异。
+- 先红: `node --test --test-name-pattern "setup refuses a pack that is not a profile dependency" tests/cli/setup.e2e.mjs` → `not ok 1` with `expected: 2, actual: 0`; setup exited 0 and wrote the record while the profile manifest omitted the dependency. With the reverse patch (dependency preflight removed) the same test fails at the same assertion.
+- 后绿: the same command → `ok 1`; the missing dependency refuses with `/dependencies|profile dependency/` and no record, and a post-setup manifest without the dependency makes doctor print `FAIL pack-dependency`. The setup/doctor batch passes 69/69; the three lanes and `pnpm openspec:check` pass.
+- 变异: `pnpm backlog:prove-red BUG-086-setup-accepts-missing-dependency` → RED, then GREEN.
+- diff:
+
+```diff
+diff --git a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
+index 94ee67e..32f9096 100644
+--- a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
++++ b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
+@@ -167,9 +167,6 @@ export const setup = {
+     if (!installedBundles.includes(PACK_NAME)) {
+       throw new Error(`${PACK_NAME} is not in dsh.profile.bundles; rerun dsh plugin add`);
+     }
+-    if (!profileManifest.dependencies || !Object.hasOwn(profileManifest.dependencies, PACK_NAME)) {
+-      throw new Error(`profile manifest ${profileManifestFile} has ${PACK_NAME} in dsh.profile.bundles but not in dependencies; reinstall the pack with \`dsh plugin --profile ${profile} add <spec>\``);
+-    }
+     const cli = path.join(installedRoot, 'scripts', 'bsim', 'cli.mjs');
+     let cliStat = null;
+     try {
+```
 
 ## 修复关联
 
 - `packages/bizsim-pack/scripts/bsim/commands/setup.mjs` (preflight)
 - `packages/bizsim-pack/scripts/bsim/commands/doctor.mjs` (`pack-dependency`)
+- `packages/bizsim-pack/scripts/bsim/env.mjs` (`skillRootCheck`)
 - `tests/cli/setup.e2e.mjs`
