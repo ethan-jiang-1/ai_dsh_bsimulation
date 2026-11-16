@@ -51,9 +51,11 @@ a misdeclaration.
 `pnpm test` runs every lane; DSH's `pnpm test` runs its unit tier only, so
 `pnpm test:spec` is the closer analogue there.
 
-Measured 2026-11-15 on the handoff tree: `pnpm test` = 168 files (checks 53 /
-spec 66 / e2e 48 / entry 1), every test, 0 skipped, 39–84s across two runs; `pnpm test:spec` alone
-is 12.7s and `pnpm test:checks` 9.6s. These are cost figures, not a gate; the
+Measured 2026-11-16 on the handoff tree: `pnpm test` = 169 files (checks 54 /
+spec 66 / e2e 48 / entry 1), 1323 tests, 0 skipped, 179s; the entry lane needs
+`DSH_BIN="$(type -P dsh)"` on a tree without a vendored Web build, otherwise it
+compiles the vendored CLI from source and stalls. These are cost figures, not a
+gate; the live census is `pnpm test:census` and the
 clean-clone baseline is in [evaluation](evaluation.md#clean-clone-baseline).
 
 ## Which evidence for which change

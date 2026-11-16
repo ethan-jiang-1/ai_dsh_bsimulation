@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { exists, git } from './lib.mjs';
-import { artifactManifestProblems } from '../release/artifact-manifest.mjs';
+import { artifactManifestProblems, artifactSourceLagProblems, packDriftedPastCommit } from '../release/artifact-manifest.mjs';
 import { taggedArtifactProblems } from '../release/tag-artifact.mjs';
 import { tagManifestProblems } from '../release/tag-manifest.mjs';
 
@@ -203,6 +203,27 @@ export function checkRelease(root) {
       manifest,
       vendorTag,
     }));
+    // The clean-clone lag gate: the tracked record names its cut commit. The pack
+    // is packed deterministically from its tracked source, so a source diff past
+    // that cut means the recorded SHA-256 describes a stale tree — even when the
+    // gitignored tarball is absent and cannot be hashed. An untagged working cut
+    // is not exempt: this is the check that keeps its record honest.
+    const lagArtifactPath = path.join(root, 'checks/release/artifact-manifest.json');
+    if (exists(lagArtifactPath) && exists(path.join(root, '.git'))) {
+      let lagArtifact = null;
+      try { lagArtifact = JSON.parse(fs.readFileSync(lagArtifactPath, 'utf8')); } catch { lagArtifact = null; }
+      const artifactCommit = lagArtifact?.commit;
+      if (artifactCommit) {
+        let drift = [];
+        try {
+          drift = packDriftedPastCommit(root, artifactCommit);
+        } catch (error) {
+          warnings.push(`cannot verify artifact cut commit ${artifactCommit}: ${String(error.stderr ?? error.message).trim()}`);
+        }
+        errors.push(...artifactSourceLagProblems({ artifactCommit, packSourceChanged: drift.length > 0 }));
+        for (const finding of drift) errors.push(`artifact cut-commit drift: ${finding}`);
+      }
+    }
   }
   if (exists(path.join(root, '.git')) && exists(path.join(root, '_dist'))) {
     const tracked = git(root, ['-c', 'core.quotePath=false', 'ls-files', '_dist']).split('\n').filter(Boolean);

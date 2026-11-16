@@ -61,10 +61,11 @@ local evidence, not a new tag or a clean-machine claim.
 Measured 2026-11-15 at `76fdea2` (warm global pnpm store, local submodule
 mirror): the five steps total ≈70s; `export-dist` produced the same
 `009e2e40…` digest as the tracked manual and left the clone clean
-(`git status --porcelain` empty). `pnpm test` in the clone still needs the vendor
-build because `tests/contracts/client-modules.spec.mjs` imports the built loader;
-the full suite was measured in the handoff worktree on the same pack tree
-(168 files, every test, 0 skipped, 39–84s across two runs). This is a local, warm-store
+(`git status --porcelain` empty). Handoff-tree re-run 2026-11-16 after the
+artifact record started naming its cut commit: `pnpm test` passed with no
+vendor build present — 169 files, 1323 tests, 0 skipped, 179s — with the entry
+lane on the installed global dsh (`DSH_BIN`) instead of the vendored CLI source,
+which otherwise stalls past its timeout. This is a local, warm-store
 measurement — not a clean-machine, cold-store, or network claim.
 
 Coverage: `pnpm test:coverage` passed its gate; the detailed report stays under

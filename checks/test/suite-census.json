@@ -19,7 +19,7 @@
     },
     "tests/checks/artifact-manifest.test.mjs": {
       "lane": "checks",
-      "tests": 3
+      "tests": 8
     },
     "tests/checks/backlog-audit.test.mjs": {
       "lane": "checks",

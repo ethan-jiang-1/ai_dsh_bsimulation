@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { artifactManifestProblems } from '../../checks/release/artifact-manifest.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { artifactManifestProblems, artifactSourceLagProblems, packDriftedPastCommit } from '../../checks/release/artifact-manifest.mjs';
+import { ROOT } from '../helpers/run.mjs';
 
 const manifest = { name: 'dsh-bizsim-pack', version: '0.5.3' };
 const good = {
@@ -38,4 +41,30 @@ test('a version, tarball, digest or baseline mismatch fails', () => {
 test('a malformed manifest fails', () => {
   assert.match(artifactManifestProblems({ manifest, artifact: null }).join('\n'), /not an object/);
   assert.match(artifactManifestProblems({ manifest, artifact: { ...good, bytes: 0 } }).join('\n'), /bytes/);
+});
+
+test('a malformed cut commit fails', () => {
+  assert.match(artifactManifestProblems({ manifest, artifact: { ...good, commit: 'short' }, manualText: manual }).join('\n'), /commit/);
+});
+
+test('the lag gate fails when pack source moved past the cut commit', () => {
+  const errors = artifactSourceLagProblems({ artifactCommit: 'c'.repeat(40), packSourceChanged: true });
+  assert.ok(errors.length > 0, 'source lag was accepted');
+  assert.match(errors.join('\n'), /pnpm export-dist/);
+});
+
+test('the lag gate passes when the pack source is unchanged since the cut', () => {
+  assert.deepEqual(artifactSourceLagProblems({ artifactCommit: 'c'.repeat(40), packSourceChanged: false }), []);
+});
+
+test('a record that predates the cut-commit field is skipped, not failed', () => {
+  assert.deepEqual(artifactSourceLagProblems({ artifactCommit: undefined, packSourceChanged: true }), []);
+});
+
+test('the repository artifact record describes the current pack source', () => {
+  const artifact = JSON.parse(fs.readFileSync(path.join(ROOT, 'checks/release/artifact-manifest.json'), 'utf8'));
+  if (!artifact.commit) return; // predates the cut-commit record
+  const drift = packDriftedPastCommit(ROOT, artifact.commit);
+  assert.deepEqual(artifactSourceLagProblems({ artifactCommit: artifact.commit, packSourceChanged: drift.length > 0 }), []);
+  assert.deepEqual(drift, [], `the tracked artifact record lags the pack tree:\n${drift.join('\n')}`);
 });

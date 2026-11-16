@@ -33,6 +33,7 @@ const dist = path.join(root, '_dist');
 const manualName = '安装手册.md';
 const manifest = JSON.parse(fs.readFileSync(path.join(pack, 'package.json'), 'utf8'));
 const vendor = JSON.parse(fs.readFileSync(path.join(root, 'vendor/MANIFEST.json'), 'utf8'));
+const headCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 const tarballName = `${manifest.name}-${manifest.version}.tgz`;
 const date = new Date().toISOString().slice(0, 10);
 
@@ -61,7 +62,7 @@ if (!fs.existsSync(stagedTarball)) {
   console.error(`export-dist: pnpm pack did not produce ${stagedTarball}`);
   process.exit(2);
 }
-const artifactManifest = artifactManifestFor({ manifest, tarballPath: stagedTarball, vendorTag: vendor.tag });
+const artifactManifest = artifactManifestFor({ manifest, tarballPath: stagedTarball, vendorTag: vendor.tag, commit: headCommit });
 // One version, one artifact: a tagged version may only be re-cut when the bytes
 // match the tag's record. Otherwise bump the version; a released version is not
 // a moving target.

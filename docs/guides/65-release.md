@@ -175,9 +175,16 @@ so bump the version and cut a new tag instead. The tag check runs before
 `_dist/` is touched, so a refused re-cut leaves the existing tarball in place
 instead of deleting the only handoff artifact. It writes the tracked
 `checks/release/artifact-manifest.json` (name, version, tarball, bytes, SHA-256,
-baseline). The manifest is a check, not a fourth release carrier: it lets a
+baseline, and the HEAD commit the artifact was cut from). The manifest is a
+check, not a fourth release carrier: it lets a
 clean clone verify the manual's digest without the gitignored tarball, while a
-checkout that has the tarball still hashes it against the same manifest.
+checkout that has the tarball still hashes it against the same manifest. The
+commit row is the clean-clone lag gate: the tarball is gitignored, so a clone
+cannot hash anything — instead the `release` gate diffs the pack source against
+the recorded cut commit and fails a record whose pack source has moved past it,
+because the tracked SHA-256 then describes a stale tree. Re-run
+`pnpm export-dist` to re-cut the record; records from before the commit field
+are skipped, not failed.
 
 Every value a release can change is rendered from
 `checks/release/manual-facts.mjs`: the package name, version, tarball, engine
