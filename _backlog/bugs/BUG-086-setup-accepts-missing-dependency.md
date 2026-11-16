@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-16
 severity: P2
-fix: none
+fix: setup-preflight-completeness
 ---
 
 # BUG-086: `bsim setup` accepts a pack that is not a profile dependency

@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-16
 severity: P2
-fix: none
+fix: setup-preflight-completeness
 ---
 
 # BUG-085: `bsim setup` accepts a pack layer with no preset skills
