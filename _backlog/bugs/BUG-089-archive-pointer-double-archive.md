@@ -9,8 +9,9 @@ fix: archive-pointer-completeness
 
 ## 症状
 
-Three archived bug cards still link to an archived issue through
-`../_archive/...`:
+The three reported archived bug cards, plus six archived issue cards with the
+same shape (14 links across nine files), still link to an archived target
+through `../_archive/...`:
 
 ```text
 _backlog/_archive/bugs/BUG-021-run-settings-entry-label-static.md -> ../_archive/issues/...  (MISSING)
@@ -33,13 +34,14 @@ card's pre-move depth. The predicate is narrower than the rule.
 
 `archivePointerErrors` in `checks/gates/docs-links.mjs` filters only
 `../issues|bugs|research/`. It does not include the `_archive` pool segment, so
-the three links are neither resolved nor compared against their pre-move home.
+the fourteen links are neither resolved nor compared against their pre-move
+home.
 The inline historical test paths must stay exempt; this is a card pointer, not a
 test path.
 
-Boundary to keep green: the three `../../issues/...` links that BUG-083 fixed;
-historical inline test paths; `../_archive/...` pointers to archived research or
-bugs must also resolve.
+Boundary to keep green: the `../../issues/...` links that BUG-083 fixed;
+historical inline test paths; every `../_archive/...` pointer to an archived
+issue or research title must also resolve.
 
 ## 复现
 
@@ -73,11 +75,11 @@ is present but unreachable for this shape.
 ## 修好判据
 
 - 永久回归: `tests/checks/repo-gates.test.mjs` :: `a stale ../_archive pointer is reported`
-- The predicate accepts `issues|bugs|research|_archive` (and any other card
-  pool the archive uses) and resolves the pre-move home; historical test paths
-  remain exempt.
-- Boundary: the 17 correct `../../issues` links; archive research links;
-  inline test paths.
+- The predicate accepts `issues|bugs|research|_archive` and resolves the
+  pre-move home; the 14 stale pointers across nine archived issue/bug cards are
+  corrected to `../<pool>/...`; historical test paths remain exempt.
+- Boundary: the correct `../../issues` links; archive research links; inline
+  test paths.
 
 ## 红绿证据
 
@@ -88,3 +90,12 @@ is present but unreachable for this shape.
 - `checks/gates/docs-links.mjs` (`archivePointerErrors`)
 - `tests/checks/repo-gates.test.mjs`
 - `_backlog/AGENTS.md`
+- `_backlog/_archive/bugs/BUG-015-h0-run-language-not-following-ui.md`
+- `_backlog/_archive/bugs/BUG-021-run-settings-entry-label-static.md`
+- `_backlog/_archive/bugs/BUG-051-utc-date-in-cards.md`
+- `_backlog/_archive/issues/2026-10-23-cockpit-v2-decision-surface.md`
+- `_backlog/_archive/issues/2026-10-23-cockpit-projection-ui.md`
+- `_backlog/_archive/issues/2026-11-13-unrun-proof-closeout.md`
+- `_backlog/_archive/issues/2026-11-14-decision-ledger-routing.md`
+- `_backlog/_archive/issues/2026-11-14-governance-and-grammar-ratchet.md`
+- `_backlog/_archive/issues/2026-11-15-test-tree-carrier-migration.md`

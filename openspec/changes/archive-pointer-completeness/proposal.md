@@ -28,11 +28,12 @@ of syntax, and a pointer to an archived target follows the target to
 ## What Changes
 
 - `archivePointerErrors` accepts `issues|bugs|research|_archive` as the first
-  pool segment and still resolves the pre-move home; the three `../_archive`
-  pointers are corrected to `../issues`.
-- A new archive inline pass resolves `_backlog/(issues|bugs|research|_archive)/...`
-  pointers: the literal path or its `_backlog/_archive/...` counterpart must
-  exist; historical inline `tests/...` paths stay exempt.
+  pool segment and still resolves the pre-move home; the 14 stale `../_archive`
+  pointers across nine archived issue/bug cards are corrected to `../<pool>/...`.
+- A new archive inline pass resolves `_backlog/(issues|bugs|_archive/(issues|bugs))/...`
+  card pointers in archived issue/bug cards: the literal path or its
+  `_backlog/_archive/...` counterpart must exist; research materials and
+  historical inline `tests/...` paths stay exempt.
 - `tests/checks/repo-gates.test.mjs` gains one test per shape; `_backlog/AGENTS.md`
   states the syntax-independent archive pointer rule.
 - 明确不做：rewriting historical source/test links, scanning
@@ -50,7 +51,7 @@ of syntax, and a pointer to an archived target follows the target to
 
 ## Impact
 
-- Owner files: `checks/gates/docs-links.mjs`, `tests/checks/repo-gates.test.mjs`, `_backlog/AGENTS.md`, `_backlog/_archive/bugs/BUG-015-h0-run-language-not-following-ui.md`, `_backlog/_archive/bugs/BUG-021-run-settings-entry-label-static.md`, `_backlog/_archive/bugs/BUG-051-utc-date-in-cards.md`.
+- Owner files: `checks/gates/docs-links.mjs`, `tests/checks/repo-gates.test.mjs`, `_backlog/AGENTS.md`, `_backlog/_archive/bugs/BUG-015-h0-run-language-not-following-ui.md`, `_backlog/_archive/bugs/BUG-021-run-settings-entry-label-static.md`, `_backlog/_archive/bugs/BUG-051-utc-date-in-cards.md`, `_backlog/_archive/issues/2026-10-23-cockpit-v2-decision-surface.md`, `_backlog/_archive/issues/2026-10-23-cockpit-projection-ui.md`, `_backlog/_archive/issues/2026-11-13-unrun-proof-closeout.md`, `_backlog/_archive/issues/2026-11-14-decision-ledger-routing.md`, `_backlog/_archive/issues/2026-11-14-governance-and-grammar-ratchet.md`, `_backlog/_archive/issues/2026-11-15-test-tree-carrier-migration.md`.
 - Compatibility: the BUG-083 Markdown shapes and the historical-test exemption
   keep their verdicts; only the `../_archive` and inline card-pointer shapes
   become visible.

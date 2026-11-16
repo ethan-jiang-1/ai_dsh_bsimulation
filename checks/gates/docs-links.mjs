@@ -58,11 +58,28 @@ function archivePointerErrors(root, errors) {
       if (/^(https?:|mailto:)/.test(rawTarget) || rawTarget.includes('{{')) continue;
       if (fragment && /^L\d+/.test(fragment)) continue;
       const raw = rawTarget || path.basename(file);
-      if (!/^\.\.\/(issues|bugs|research)\//.test(raw)) continue;
+      if (!/^\.\.\/(issues|bugs|research|_archive)\//.test(raw)) continue;
       if (exists(path.resolve(path.dirname(file), raw))) continue;
       const liveResolved = path.resolve(path.dirname(liveFile), raw);
       if (!exists(liveResolved)) continue;
       errors.push(`${rel} -> stale archive pointer ${rawTarget} (live: ${path.relative(root, liveResolved)})`);
+    }
+
+    // Inline card pointers are how this repository often names a source card.
+    // Only archived issue/bug **cards** are in scope: a research shelf file is
+    // material, not a card. A live-card path follows its `_backlog/_archive/...`
+    // counterpart; a historical `tests/...` path is not a card pointer.
+    if (!rel.startsWith(`_backlog${path.sep}_archive${path.sep}issues${path.sep}`)
+      && !rel.startsWith(`_backlog${path.sep}_archive${path.sep}bugs${path.sep}`)) continue;
+    const inline = /`(_backlog\/(?:(?:issues|bugs)\/|_archive\/(?:issues|bugs)\/)[A-Za-z0-9_./-]+)`/g;
+    let token;
+    while ((token = inline.exec(text))) {
+      const raw = token[1].split('#')[0];
+      if (raw.includes('<') || raw.includes('*') || raw.includes('{{')) continue;
+      if (exists(path.resolve(root, raw))) continue;
+      if (!raw.startsWith('_backlog/_archive/')
+        && exists(path.resolve(root, raw.replace(/^_backlog\//, '_backlog/_archive/')))) continue;
+      errors.push(`${rel} -> archive inline card pointer ${raw} does not resolve (live or archive)`);
     }
   }
 }

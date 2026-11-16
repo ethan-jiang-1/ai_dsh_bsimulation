@@ -10,7 +10,7 @@ review_note: AC1: docs/decisions.md 20449 bytes under the 20480 hard cap; 15,360
 
 # Issue: 决策台账收敛为三层路由架构：现行/退役双表分离、全链可解析与结构门禁
 
-> 立卡：2026-11-14 ｜ 类型：Task ｜ 来源：兄弟仓跨仓决策体系对齐建议书 + 本仓前序研究 [`notes-discipline-borrow`](../_archive/research/2026-11-13-notes-discipline-borrow/notes-discipline-borrow.md)（候选 C `decision-ledger-supersession`）
+> 立卡：2026-11-14 ｜ 类型：Task ｜ 来源：兄弟仓跨仓决策体系对齐建议书 + 本仓前序研究 [`notes-discipline-borrow`](../research/2026-11-13-notes-discipline-borrow/notes-discipline-borrow.md)（候选 C `decision-ledger-supersession`）
 
 ## 问题与期望结果
 

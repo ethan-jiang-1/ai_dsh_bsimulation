@@ -22,7 +22,7 @@ review_note: Precedence flag>settings>default, check-log provenance, route local
 - 按 D118，`bsim pack` 和 FINAL/brief 的散文会按 `zh` 渲染。
 
 归档卡
-[`2026-11-12-run-settings`](../_archive/issues/2026-11-12-run-settings.md) 的 B4 明确写
+[`2026-11-12-run-settings`](../issues/2026-11-12-run-settings.md) 的 B4 明确写
 「页内没有语言选择；交付语言跟随界面」，D118 也把交付语言写进了 case。旧创建 API
 （`createCase` / `POST /bizsim/cases/new`）仍在：`51-surfaces-cases.js` 的 `NewCaseForm`
 把 `localeOf(props)` 作为 `form.language` 交给 `onCreate`，`createCase` 再把它传给

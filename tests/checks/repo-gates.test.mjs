@@ -78,6 +78,23 @@ test('archive card pointers resolve without re-checking historical test paths', 
   expectError(checkDocsLinks(root), /stale archive pointer \.\.\/research\/topic\/README\.md/, 'stale research pointer');
 });
 
+test('a stale ../_archive pointer is reported', () => {
+  const root = tempRoot();
+  write(root, '_backlog/_archive/issues/2026-01-01-x.md', '# archived\n');
+  write(root, '_backlog/_archive/bugs/BUG-001-x.md', '[issue](../_archive/issues/2026-01-01-x.md)\n');
+  expectError(checkDocsLinks(root), /BUG-001-x\.md -> stale archive pointer \.\.\/_archive\/issues\/2026-01-01-x\.md/, 'stale _archive pointer');
+});
+
+test('an archive inline card pointer follows its archived target', () => {
+  const root = tempRoot();
+  write(root, '_backlog/_archive/issues/2026-01-01-x.md', '# archived\n');
+  write(root, '_backlog/_archive/bugs/BUG-001-x.md', 'See `_backlog/issues/2026-01-01-x.md` and `tests/lib/gone.spec.mjs`.\n');
+  assert.deepEqual(checkDocsLinks(root).errors, []);
+
+  write(root, '_backlog/_archive/bugs/BUG-001-x.md', 'See `_backlog/issues/gone.md`.\n');
+  expectError(checkDocsLinks(root), /archive inline card pointer _backlog\/issues\/gone\.md does not resolve/, 'missing inline card pointer');
+});
+
 test('host-boundary gate catches a vendor/dsh import', () => {
   const root = tempRoot();
   write(root, 'packages/bizsim-pack/src/bad.mjs', "import x from '../../vendor/dsh/x.js';\n");

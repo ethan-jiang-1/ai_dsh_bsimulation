@@ -80,5 +80,5 @@ cases-open-owned-case`，生成 `_backlog/bugs/BUG-039-cases-open-owned-case.md`
 不改已在档案里的 `_archive/issues/2026-11-13-unrun-proof-closeout.md` 的
 `reviewed`：它是缺陷证据。本卡自身的 `reviewed` 由 pre-fix closeout 写成 12，已按
 本地日校正为 13。观察来源：
-[_archive/issues/2026-11-13-unrun-proof-closeout.md](../_archive/issues/2026-11-13-unrun-proof-closeout.md)
+[_archive/issues/2026-11-13-unrun-proof-closeout.md](../issues/2026-11-13-unrun-proof-closeout.md)
 的"相邻观察"一节。

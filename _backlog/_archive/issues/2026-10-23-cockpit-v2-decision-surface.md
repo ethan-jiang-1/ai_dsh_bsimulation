@@ -8,9 +8,9 @@ This is the **program index** for cockpit v2. The live detail is in three cards:
 
 - [Decision experience](2026-10-23-decision-experience.md) — the one to review
   first: moments, two surfaces, the ask card, copy, states.
-- [Decision brief contract](../_archive/issues/2026-10-23-decision-brief-contract.md) — C1: the
+- [Decision brief contract](../issues/2026-10-23-decision-brief-contract.md) — C1: the
   machine source, required depth, readiness, gates, skills.
-- [Projection and surfaces](../_archive/issues/2026-10-23-cockpit-projection-ui.md) — C2: the host
+- [Projection and surfaces](../issues/2026-10-23-cockpit-projection-ui.md) — C2: the host
   projection and the two client renderings.
 
 The problem, the root cause, and the principles are below; the decisions are in
@@ -58,7 +58,7 @@ It is read-only and does not replace `FINAL.md`, the decision ledger, or
 ## 2. Current state and evidence
 
 v1 shipped as `2026-10-22-client-cockpit` (archived). The closed follow-up
-[`2026-10-23-cockpit-tab-discovery`](../_archive/issues/2026-10-23-cockpit-tab-discovery.md)
+[`2026-10-23-cockpit-tab-discovery`](../issues/2026-10-23-cockpit-tab-discovery.md)
 landed the Start-page capsule and the reviewed HITL order; its change is
 archived. It is a prerequisite, not a parallel cockpit issue. The projection is
 [`src/cockpit/projection.mjs`](../../packages/bizsim-pack/src/cockpit/projection.mjs);
@@ -191,8 +191,8 @@ This card is the program index. Each axis has one owner:
 | Axis | Card | Change |
 |---|---|---|
 | The experience: moments, two surfaces, the ask card, copy, states | [Decision experience](2026-10-23-decision-experience.md) | 0 (design input) |
-| The artifact: `DECISION.json`, required depth, readiness, gates, skills | [Decision brief contract](../_archive/issues/2026-10-23-decision-brief-contract.md) | `2026-10-23-decision-brief-minimum` |
-| The implementation: projection v2, sidebar, `Decision` view, liveness | [Projection and surfaces](../_archive/issues/2026-10-23-cockpit-projection-ui.md) | `2026-10-23-cockpit-decision-surface` |
+| The artifact: `DECISION.json`, required depth, readiness, gates, skills | [Decision brief contract](../issues/2026-10-23-decision-brief-contract.md) | `2026-10-23-decision-brief-minimum` |
+| The implementation: projection v2, sidebar, `Decision` view, liveness | [Projection and surfaces](../issues/2026-10-23-cockpit-projection-ui.md) | `2026-10-23-cockpit-decision-surface` |
 
 The prototype that tested the brief shape and the two cold reads:
 [C0 brief prototype](../research/2026-10-23-cockpit-c0-brief-prototype/2026-10-23-cockpit-c0-brief-prototype.md).
@@ -243,8 +243,8 @@ and they are C1's requirements. The full result and transcripts:
 
 C0 is done (the prototype and the cold read). The program is two changes:
 
-1. `2026-10-23-decision-brief-minimum` — the [contract](../_archive/issues/2026-10-23-decision-brief-contract.md).
-2. `2026-10-23-cockpit-decision-surface` — the [implementation](../_archive/issues/2026-10-23-cockpit-projection-ui.md).
+1. `2026-10-23-decision-brief-minimum` — the [contract](../issues/2026-10-23-decision-brief-contract.md).
+2. `2026-10-23-cockpit-decision-surface` — the [implementation](../issues/2026-10-23-cockpit-projection-ui.md).
 
 The [experience](2026-10-23-decision-experience.md) is a zero-change design
 input to both. C0 stays a research step, not a change. The deferred items (dock,
@@ -260,8 +260,8 @@ condition.
 | # | Item | Kind | Enters when | Exits when |
 |---|---|---|---|---|
 | 0 | This review: settle the experience defaults; human approves C1's L2 scope and the two-change map | review | now | the three cards are `已完备` and the approval is in C1's proposal |
-| 1 | [`2026-10-23-decision-brief-minimum`](../_archive/issues/2026-10-23-decision-brief-contract.md) (v9) | change | C1 approval | the change archives; C1's card records `## 落地关联` (`毕业门: 已过` was set in the change-creation commit) |
-| 2 | [`2026-10-23-cockpit-decision-surface`](../_archive/issues/2026-10-23-cockpit-projection-ui.md) | change | change 1 archived; C2 approval (L3) | the change archives; C2's card records `## 落地关联` (`毕业门: 已过` was set in the change-creation commit) |
+| 1 | [`2026-10-23-decision-brief-minimum`](../issues/2026-10-23-decision-brief-contract.md) (v9) | change | C1 approval | the change archives; C1's card records `## 落地关联` (`毕业门: 已过` was set in the change-creation commit) |
+| 2 | [`2026-10-23-cockpit-decision-surface`](../issues/2026-10-23-cockpit-projection-ui.md) | change | change 1 archived; C2 approval (L3) | the change archives; C2's card records `## 落地关联` (`毕业门: 已过` was set in the change-creation commit) |
 | 3 | T-004 real BP run | trigger | change 1 or 2 archived, and a real BP + human reviewer are available | a `decision_review` reaches `closed`; evidence dated; trigger resolved |
 | 4 | `sample-2` H1 adjudication | human decision | a named human is ready | the decision is recorded in `runs/sample-2`; card closes |
 | 5 | T-013 workspace home | trigger | C2 lands and a user must choose among cases | a new issue/change; never a cockpit root scan |
@@ -335,8 +335,8 @@ Program-level check:
 ## 12. References
 
 - Experience: [decision experience](2026-10-23-decision-experience.md)
-- Contract: [decision brief contract](../_archive/issues/2026-10-23-decision-brief-contract.md)
-- Implementation: [projection and surfaces](../_archive/issues/2026-10-23-cockpit-projection-ui.md)
+- Contract: [decision brief contract](../issues/2026-10-23-decision-brief-contract.md)
+- Implementation: [projection and surfaces](../issues/2026-10-23-cockpit-projection-ui.md)
 - C0: [brief prototype](../research/2026-10-23-cockpit-c0-brief-prototype/2026-10-23-cockpit-c0-brief-prototype.md)
 - Review: [decision-surface review](../research/2026-10-23-cockpit-v2-decision-surface-review/2026-10-23-cockpit-v2-decision-surface-review.md)
 - v1 evidence: [2026-10-23-cockpit-v1](../research/2026-10-23-cockpit-v1/observation.md)

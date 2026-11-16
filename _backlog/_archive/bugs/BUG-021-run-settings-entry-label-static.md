@@ -14,7 +14,7 @@ review_note: Formatter covers five paces in zh/en and every no-claim state; real
 ## 症状
 
 输入框旁的设置入口始终显示固定的「设置 / Settings」。归档卡
-[`2026-11-12-run-settings`](../_archive/issues/2026-11-12-run-settings.md) 的 B3 要求：
+[`2026-11-12-run-settings`](../issues/2026-11-12-run-settings.md) 的 B3 要求：
 
 > 改一个值后按钮文案跟着变（`设置 · 快`）；H0 使用新值。
 

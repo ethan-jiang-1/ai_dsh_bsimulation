@@ -12,7 +12,7 @@ review_note: AC1: openspec/changes/archive/2026-11-14-closeout-proof-ratchet/tas
 
 > 立卡：2026-11-14 ｜ 类型：Task ｜ 来源：
 > [research/governance-ratchet](../../research/2026-11-14-governance-ratchet/README.md) ｜
-> 前序归档卡：[`2026-11-14-artifact-grammar`](../_archive/issues/2026-11-14-artifact-grammar.md)
+> 前序归档卡：[`2026-11-14-artifact-grammar`](../issues/2026-11-14-artifact-grammar.md)
 >
 > **结论/去向**：前序 `artifact-grammar` 虽已归档，但实测仍是“半截子底座 + 几个抓虫脚本”，且暴露了仓库治理在**宪章、流程对账、证明层级**上的系统性漏口。不做零敲碎打补丁：**先锁死制度与证明棘轮（1/3），再在棘轮约束下收口默认 Fail-closed 的单一产物通道（2/3），最后立起直打真实 `runGate` 的语料与整机变异基线（3/3）**。
 

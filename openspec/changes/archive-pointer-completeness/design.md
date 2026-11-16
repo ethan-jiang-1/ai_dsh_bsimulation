@@ -19,11 +19,11 @@ test links, scanning `openspec/changes/archive/`, or changing live inline checks
    `issues|bugs|research|_archive`; the pre-move resolution still decides whether
    the pointer was written one `../` short. The three reported pointers are
    corrected to `../issues`.
-2. **Add an archive inline card-pointer pass.** For `_backlog/(issues|bugs|research|_archive)/...`
-   tokens in archive Markdown, accept the literal path or, for a live-card path,
-   its `_backlog/_archive/...` counterpart. If neither exists, report the card
-   and the token. A historical `tests/...` inline path is not a card pointer and
-   stays exempt.
+2. **Add an archive inline card-pointer pass.** For `_backlog/(issues|bugs|_archive/(issues|bugs))/...`
+   tokens in archived issue/bug cards, accept the literal path or, for a
+   live-card path, its `_backlog/_archive/...` counterpart. If neither exists,
+   report the card and the token. Research materials and historical `tests/...`
+   inline paths stay exempt.
 3. **Keep one archive walk.** The Markdown and inline checks share the same
    `_backlog/_archive` file list; the live loop still skips the archive.
 4. **Do not rewrite history.** Only the three `../_archive` pointers need a

@@ -70,8 +70,9 @@ covers an inline card pointer.
 ## 修好判据
 
 - 永久回归: `tests/checks/repo-gates.test.mjs` :: `an archive inline card pointer follows its archived target`
-- Inline `_backlog/(issues|bugs|research|_archive)/...` card pointers in archive
-  files resolve; a historical inline `tests/...` path stays exempt.
+- Inline `_backlog/(issues|bugs|_archive/(issues|bugs))/...` card pointers in
+  archived issue/bug cards resolve; research materials and historical inline
+  `tests/...` paths stay exempt.
 - Boundary: live inline checks; Markdown archive pointers; archived research
   materials that are not cards.
 

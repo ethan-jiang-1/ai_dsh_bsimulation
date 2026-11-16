@@ -96,7 +96,7 @@ review_note: three changes archived; each fixture proved red with its rule disab
 
 ### 仓里已有正确方法的先例
 
-[mutation-audit](../_archive/research/2026-11-04-mutation-audit/mutation-audit.md)：
+[mutation-audit](../research/2026-11-04-mutation-audit/mutation-audit.md)：
 12 个 mutant，第一轮 6/12 存活，精确指出 `state`/`authorize` 的断言缺口。方法成立，
 但只是一次研究，没有变成常规动作。
 
