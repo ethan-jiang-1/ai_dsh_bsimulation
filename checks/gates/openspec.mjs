@@ -3,7 +3,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { auditArchive } from '../../probes/analyze/archive.mjs';
 import { archiveIndexErrors } from '../../tools/openspec/archive-index.mjs';
-import { statusAuditErrors } from '../../tools/openspec/status-audit.mjs';
+import { statusAuditErrors } from './archive-status.mjs';
 import { deltaCounts } from '../../tools/openspec/delta.mjs';
 import { exists, resolveChange } from './lib.mjs';
 import { parseDecisionLedger } from './ledger-routing.mjs';
@@ -168,7 +168,7 @@ function decisionExists(root, id) {
   const file = path.join(root, 'docs/decisions.md');
   if (!exists(file)) return false;
   // A protected change may cite a live decision only. History still resolves in
-  // status-audit/archive-index, which read both tables.
+  // archive-status/archive-index, which read both tables.
   return parseDecisionLedger(fs.readFileSync(file, 'utf8')).active.some((row) => row.id === id);
 }
 

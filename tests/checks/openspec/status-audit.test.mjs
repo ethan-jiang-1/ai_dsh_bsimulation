@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { statusAuditErrors } from '../../../tools/openspec/status-audit.mjs';
+import { statusAuditErrors } from '../../../checks/gates/archive-status.mjs';
 import { ROOT } from '../../helpers/paths.mjs';
 import { tempRoot, write } from '../../helpers/paths.mjs';
 

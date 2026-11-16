@@ -25,7 +25,7 @@ import {
   skipSpecsRuntimeErrors,
 } from '../../checks/gates/openspec.mjs';
 import { renderArchiveIndex } from './archive-index.mjs';
-import { statusAuditErrors } from './status-audit.mjs';
+import { statusAuditErrors } from '../../checks/gates/archive-status.mjs';
 import { findCard, linkCard, moveCard } from '../backlog/move.mjs';
 import { namedChangesOf, readCard, reviewErrors } from '../backlog/card.mjs';
 

@@ -1,8 +1,10 @@
-#!/usr/bin/env node
 /**
  * Audit `openspec/changes/archive/STATUS.md`, the hand-written reading map of
- * the archive. The map has no generator; this check keeps it tied to the
+ * the archive. The map has no generator; this predicate keeps it tied to the
  * directory and to `docs/decisions.md`.
+ *
+ * Consumed by the `openspec` gate and by `tools/openspec/archive-change.mjs`;
+ * it has no CLI of its own.
  *
  * Rules:
  * - every change named in STATUS.md resolves to an archived change;
@@ -13,9 +15,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../../checks/gates/lib.mjs';
-import { parseDecisionLedger } from '../../checks/gates/ledger-routing.mjs';
+import { repoRoot } from './lib.mjs';
+import { parseDecisionLedger } from './ledger-routing.mjs';
 
 const STATUS_REL = 'openspec/changes/archive/STATUS.md';
 const ARCHIVE_REL = 'openspec/changes/archive';
@@ -131,11 +132,4 @@ export function statusAuditErrors(root = repoRoot()) {
   }
 
   return errors;
-}
-
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const errors = statusAuditErrors();
-  for (const error of errors) process.stdout.write(`FAIL ${error}\n`);
-  process.stdout.write(errors.length ? `status-audit: FAIL (${errors.length})\n` : 'status-audit: PASS\n');
-  process.exitCode = errors.length ? 1 : 0;
 }
