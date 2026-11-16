@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-16
 severity: P2
 fix: mutant-runner-config
@@ -67,7 +67,7 @@ the internal-helper fence, not suite grammar.
 
 ## 修好判据
 
-- 永久回归: `tests/checks/` :: `a mutant suite must be a suite file, not any regular file`
+- 永久回归: `tests/checks/mutants.test.mjs` :: `a mutant suite must be a suite file, not any regular file`
 - A non-suite regular file exits non-zero with the mutant id and path before a
   mutation; a real suite still reports SURVIVED/KILLED.
 - Boundary: missing path (BUG-082), directories, `.spec`/`.e2e` suites, the

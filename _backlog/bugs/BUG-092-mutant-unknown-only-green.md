@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-16
 severity: P2
 fix: mutant-runner-config
@@ -59,7 +59,7 @@ value either.
 
 ## 修好判据
 
-- 永久回归: `tests/checks/` :: `an unknown mutant --only id is a configuration error`
+- 永久回归: `tests/checks/mutants.test.mjs` :: `an unknown mutant --only id is a configuration error`
 - `--only M99` exits non-zero and names the id; `--only` with no value also
   exits non-zero; `--only M1` still runs one mutant.
 - Boundary: `--list`, the dirty-tree refusal, and the report shape.
