@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { assignLane, isSuiteFile } from '../test/lanes.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const REPORT = path.join(ROOT, 'runtime/reports/mutants.json');
@@ -173,9 +174,27 @@ export function suiteConfigErrors(mutants, root = ROOT) {
     }
     if (!stat?.isFile()) {
       errors.push(`${mutant.id} ${mutant.name}: mutant suite is not a regular file: ${rel}`);
+      continue;
+    }
+    if (!isSuiteFile(rel) || !assignLane(rel).lane) {
+      errors.push(`${mutant.id} ${mutant.name}: mutant suite is not a suite file: ${rel}`);
     }
   }
   return errors;
+}
+
+/**
+ * Validate the `--only` selector before any mutation: a missing value or an id
+ * that matches no canonical mutant is a configuration error, not a zero-row
+ * success.
+ */
+export function onlySelectionErrors(argv, mutants = MUTANTS) {
+  const index = argv.indexOf('--only');
+  if (index < 0) return [];
+  const value = argv[index + 1];
+  if (!value || value.startsWith('--')) return ['--only needs a mutant id'];
+  if (!mutants.some((mutant) => mutant.id === value)) return [`unknown mutant id: ${value}`];
+  return [];
 }
 
 function apply(mutant) {
@@ -198,6 +217,12 @@ function main() {
   if (argv.includes('--list')) {
     for (const mutant of MUTANTS) process.stdout.write(`${mutant.id} ${mutant.name}\n`);
     return 0;
+  }
+  const selectionErrors = onlySelectionErrors(argv);
+  if (selectionErrors.length > 0) {
+    process.stdout.write('mutants: invalid mutant selection\n');
+    for (const error of selectionErrors) process.stdout.write(`  ${error}\n`);
+    return 2;
   }
   const only = argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : null;
   if (!cleanTree()) {

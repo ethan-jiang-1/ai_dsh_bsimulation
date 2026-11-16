@@ -104,6 +104,10 @@ A selected mutant whose `suite` is missing or not a regular file is a
 configuration error: the runner exits 2 before applying a mutation and writes no
 report or `KILLED` row.
 
+The `suite` must also be a `.spec.mjs` / `.e2e.mjs` suite in a known lane; a
+README, JSON, or source module is a configuration error. `--only` needs a known
+mutant id: a missing value or an unknown id exits 2 without running a mutation.
+
 ## Commands
 
 ```sh
