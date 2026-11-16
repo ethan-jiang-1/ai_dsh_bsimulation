@@ -134,6 +134,7 @@ The main ledger keeps the decision text and one short home hop. This page keeps 
 | <a id="d139"></a>D139 | [c](../openspec/changes/archive/2026-11-15-artifact-channel-strict) |
 | <a id="d141"></a>D141 | [contract](surface-contract.md) |
 | <a id="d142"></a>D142 | [gate](../checks/gates/surface.mjs) |
+| <a id="d143"></a>D143 | [contract](surface-contract.md) |
 | <a id="d4"></a>D4 | superseded by [#d115](decisions.md#d115); [research](../_backlog/_archive/research/2026-10-22-g8-agent-team-partial/2026-10-22-g8-agent-team-partial.md) |
 | <a id="d20"></a>D20 | superseded by [#d89](decisions.md#d89), [#d90](decisions.md#d90); [data](design/80-case-data.md) |
 | <a id="d31"></a>D31 | superseded by [#d84](decisions.md#d84); [change](../openspec/changes/archive/2026-10-30-bizsim-question-checkpoints/proposal.md) |

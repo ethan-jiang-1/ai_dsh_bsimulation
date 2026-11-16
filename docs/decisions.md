@@ -137,6 +137,7 @@ One route per decision; rationale lives in the linked change, spec, or research.
 | <a id="d139"></a>D139 | Fail-closed artifact channel; writes emit G17–G20 | [h](home.md#d139) |
 | <a id="d141"></a>D141 | Entry tree: `checks/`=judge, `probes/`=show, `tools/`=operate; `dev/` is a group | [h](home.md#d141) |
 | <a id="d142"></a>D142 | Surface positioning is gated: README first screen = contract; one verb per root; redirect ledger | [h](home.md#d142) |
+| <a id="d143"></a>D143 | Maintenance faces classify products: an entry is a shebang file, libraries/data need no exception row, one writer per tracked artifact | [h](home.md#d143) |
 
 ## Superseded / Void
 
