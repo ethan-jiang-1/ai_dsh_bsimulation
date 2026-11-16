@@ -492,6 +492,76 @@ try {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, Buffer.from(captured.data, 'base64'));
   report.screenshot = path.relative(ROOT, out);
+
+  // The Start entry (Cases tab) is the first thing a new user touches, and the
+  // Decision assertions above never open it — a broken cases surface would pass
+  // this probe otherwise. It runs after the photograph so the picture keeps its
+  // meaning (a picture of the brief); a failure here still fails the probe.
+  // Open it through the host's own affordance: the pane's add-tab button (a
+  // dockkit data attribute) opens the guide, and the guide's Cases row (the
+  // pack's registered guide title, in either locale) opens the tab. Free text
+  // like a workspace name ("cases") is never a selector — that chip sits in the
+  // composer and shares the spelling by coincidence.
+  const addTabHit = await evaluate(`(() => {
+    const button = document.querySelector('button[data-dockkit-add-tab]');
+    if (!button) return { clicked: false };
+    button.click();
+    return { clicked: true };
+  })()`);
+  if (!addTabHit.clicked) {
+    throw new Error('the pane add-tab button (data-dockkit-add-tab) was not found; the Cases entry is unreachable');
+  }
+  let guideHit = null;
+  for (let attempt = 0; attempt < 8 && !guideHit?.clicked; attempt += 1) {
+    await sleep(500);
+    guideHit = await evaluate(`(() => {
+      const target = /^(案件|Cases)$/;
+      const nodes = [...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="option"], [role="treeitem"]')];
+      const hit = nodes.find((node) => target.test((node.innerText || '').trim()));
+      if (!hit) return { clicked: false };
+      hit.click();
+      return { clicked: true };
+    })()`);
+  }
+  if (!guideHit?.clicked) {
+    const labels = await evaluate(`(() => [...new Set([...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="option"]')].map((node) => (node.innerText || '').trim()).filter(Boolean))].slice(0, 40))()`);
+    throw new Error(`the guide did not list a Cases entry; visible entries: ${JSON.stringify(labels)}`);
+  }
+  report.startClicked = true;
+  // The opened tab's chip attribute carries the tab's instance id (tab5), not
+  // the registered type id, so the proof pairs the chip's rendered title (the
+  // pack's guide title, in either locale) with the cases body rendering.
+  let casesChip = null;
+  let startMarker = null;
+  for (let attempt = 0; attempt < 8 && (!casesChip || !startMarker); attempt += 1) {
+    await sleep(500);
+    const probe = await evaluate(`(() => {
+      const visible = (node) => node.getClientRects().length > 0;
+      const chip = [...document.querySelectorAll('[data-sidebar-right-tab]')]
+        // The title chip is display:contents (no box), so getClientRects is
+        // always empty; it renders only for an open tab, which is the proof.
+        .find((node) => /^(案件|Cases)$/.test((node.innerText || '').trim()));
+      const card = [...document.querySelectorAll('.bsim-case')].find(visible);
+      const hint = [...document.querySelectorAll('.bsim-note')].find(visible);
+      return {
+        chip: chip ? (chip.innerText || '').trim() : null,
+        marker: card ? card.innerText.slice(0, 200)
+          : (hint && /^(开始一个新推演|Start a new run)/.test((hint.innerText || '').trim()) ? hint.innerText.slice(0, 200) : null),
+      };
+    })()`);
+    if (!casesChip) casesChip = probe.chip;
+    if (!startMarker) startMarker = probe.marker;
+  }
+  report.startTab = casesChip;
+  report.startMarker = startMarker;
+  if (!casesChip) {
+    const chips = await evaluate(`(() => [...document.querySelectorAll('[data-sidebar-right-tab]')].map((node) => node.getAttribute('data-sidebar-right-tab') + ': ' + (node.innerText || '').trim().slice(0, 30)))()`);
+    throw new Error(`the Cases tab never rendered a title chip; open tab chips: ${JSON.stringify(chips)}`);
+  }
+  if (!startMarker) {
+    throw new Error('the Cases tab rendered no case card and no new-run entry hint; the Start entry did not render');
+  }
+
   report.ok = true;
   ws.close();
 } catch (error) {

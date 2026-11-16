@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * P3a real DSH page gate: a fresh, isolated DSH home + synthetic case + sanitized
- * session fixture, then page-replay opens the real Decision tab. No model and no
- * credentials are used.
+ * session fixture, then page-replay opens the real Decision tab and the Start
+ * (Cases) entry. No model and no credentials are used.
  *
  *   node probes/e2e/dsh-page.mjs --dsh-bin /path/to/dsh [--out runtime/e2e/dsh-page/replay.png]
  *
@@ -173,6 +173,8 @@ function main() {
     found: report?.found === true,
     session: report?.sessionClicked === true,
     decision: report?.decisionClicked === true,
+    start: report?.startClicked === true && typeof report?.startTab === 'string'
+      && report.startTab.length > 0 && typeof report?.startMarker === 'string' && report.startMarker.length > 0,
     screenshot: Boolean(report?.screenshot && fs.existsSync(path.join(ROOT, report.screenshot)))
       // The picture must be a picture of the brief. The probe photographs before
       // a best-effort dialog dismissal, so this records the state at capture
