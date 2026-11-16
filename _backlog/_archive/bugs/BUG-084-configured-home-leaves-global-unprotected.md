@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-16
 severity: P2
 fix: dsh-home-boundaries
+review: agent
+reviewed: 2026-11-16
+reviewer: subagent:1ec7890b-9f1d-43e7-9bda-e6848132955e
+review_note: backlog:prove-red BUG-084-configured-home-leaves-global-unprotected RED then GREEN; independent review PASS
 ---
 
 # BUG-084: A configured `DSH_HOME` leaves the default `~/.dsh` unprotected

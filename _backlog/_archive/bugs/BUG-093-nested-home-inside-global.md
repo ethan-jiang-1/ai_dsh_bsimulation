@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-16
 severity: P2
 fix: dsh-home-boundaries
+review: agent
+reviewed: 2026-11-16
+reviewer: subagent:1ec7890b-9f1d-43e7-9bda-e6848132955e
+review_note: backlog:prove-red BUG-093-nested-home-inside-global RED then GREEN; independent review PASS
 ---
 
 # BUG-093: A home nested inside `~/.dsh` is accepted without `--allow-global`

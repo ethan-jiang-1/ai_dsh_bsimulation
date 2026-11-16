@@ -270,7 +270,7 @@ worktree；不跑 live；不改产品代码/测试/契约；探针在 `runtime/t
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R31-H1 | 配置了自定义 `DSH_HOME` 时，默认 `~/.dsh` 仍被拒绝 | deployment「explicit home → `BSIM_HOME` → `DSH_HOME` → `~/.dsh`」+「outside `$DSH_HOME`」 | **refuted** → [BUG-084](../bugs/BUG-084-configured-home-leaves-global-unprotected.md)（`dshHomeRoots` 是 either/or） |
+| R31-H1 | 配置了自定义 `DSH_HOME` 时，默认 `~/.dsh` 仍被拒绝 | deployment「explicit home → `BSIM_HOME` → `DSH_HOME` → `~/.dsh`」+「outside `$DSH_HOME`」 | **refuted** → [BUG-084](../_archive/bugs/BUG-084-configured-home-leaves-global-unprotected.md)（`dshHomeRoots` 是 either/or） |
 | R31-H2 | setup 不会记录 doctor 会因 preset skills 拒绝的部署 | deployment「verify the pack ... on disk」；doctor `skill-root` | **refuted** → [BUG-085](../bugs/BUG-085-setup-accepts-missing-presets.md)（setup 0，doctor FAIL skill-root） |
 | R31-H3 | setup 不会记录 doctor 会因缺少 profile dependency 拒绝的部署 | deployment「pack in bundles and on disk」；doctor `pack-dependency` | **refuted** → [BUG-086](../bugs/BUG-086-setup-accepts-missing-dependency.md)（setup 0，doctor FAIL pack-dependency） |
 | R31-H4 | census 固定的是“同一个套件+同一组用例”，不只是路径 | BUG-079 的 baseline 意图；migration AC6 的 `test(` 计数 | **refuted** → [BUG-087](../bugs/BUG-087-census-misses-test-cases.md)（删一个 test 块，8 pass，169 files） |
@@ -279,7 +279,7 @@ worktree；不跑 live；不改产品代码/测试/契约；探针在 `runtime/t
 | R31-H7 | proof 必须命名一个真实 test title，不是子串 | `spec-trace.spec.mjs` 的“names an existing test” | **refuted** → [BUG-090](../bugs/BUG-090-spec-trace-substring-proof.md)（`:: trace gate` 仍 6 pass） |
 | R31-H8 | archive 的 inline card pointer 也被检查 | `_backlog/AGENTS.md` 的 archived-card pointer 规则 | **refuted** → [BUG-091](../bugs/BUG-091-archive-inline-card-pointers.md)（两处内联指针随目标归档而断；docs-links 0） |
 | R31-H9 | 未知的 `--only` mutant id 是配置错误 | `--only` 的选择语义；BUG-082 的 config-error 先例 | **refuted** → [BUG-092](../bugs/BUG-092-mutant-unknown-only-green.md)（`--only M99` → `0/0 killed`，exit 0） |
-| R31-H10 | `~/.dsh` 的后代也算 global home | deployment「Global home」+ 仓规「never write `~/.dsh`」 | **refuted** → [BUG-093](../bugs/BUG-093-nested-home-inside-global.md)（`~/.dsh/nested` setup exit 0） |
+| R31-H10 | `~/.dsh` 的后代也算 global home | deployment「Global home」+ 仓规「never write `~/.dsh`」 | **refuted** → [BUG-093](../_archive/bugs/BUG-093-nested-home-inside-global.md)（`~/.dsh/nested` setup exit 0） |
 
 **实跑与证据：**
 
