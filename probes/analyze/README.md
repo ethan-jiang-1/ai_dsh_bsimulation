@@ -2,10 +2,11 @@
 
 > 面：show（默认只出报表；`--strict` 才裁决）。这是 probes 的数据源域：读仓库产物，不起活组合。规则 = [surface-contract](../../docs/surface-contract.md)。
 
-Three reports — `runs.mjs`, `backlog.mjs`, `archive.mjs` — no gate. None is part
-of `pnpm verify` because the inputs are local product data or history;
-`runs.mjs` and `archive.mjs` exit 0 unless their `--strict` form is asked for a
-defect, and `backlog.mjs` is a report either way.
+Three reports — `runs.mjs`, `backlog.mjs`, `archive.mjs`. None is a registered
+gate and none is scheduled by `pnpm test`, but the `openspec` gate calls
+`auditArchive` from `archive.mjs`, so an incomplete archive record can make
+`pnpm verify` red. The CLI forms still exit 0 unless their `--strict` form is
+asked for a defect; `backlog.mjs` is a report either way.
 
 ## Run bundles
 

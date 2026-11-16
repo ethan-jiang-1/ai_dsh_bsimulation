@@ -23,7 +23,7 @@ the group that owns the behavior, then register it here and in
 `tests/hitl/` holds the two HITL suites (`hitl`, `egress`): they prove
 `src/hitl`, so neither `run/` nor `evidence/` owns them.
 
-All files carry a lane suffix (`.spec.mjs` in-process, `.e2e.mjs` when they spawn
+Every suite carries a lane suffix (`.spec.mjs` in-process, `.e2e.mjs` when they spawn
 `bsim`) and run from the repository root:
 
 ```sh

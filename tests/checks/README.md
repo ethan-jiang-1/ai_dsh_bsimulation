@@ -7,9 +7,11 @@ whether that group is in `checks/`, `tools/`, or `probes/`. A docs/authority/
 conformance contract lives in [tests/contracts](../contracts/) as `.spec.mjs`,
 not here.
 
-The family directory names are the subject group names from the three entry
-trees. A new suite goes in the family whose group owns the behavior; a new family
-must already exist as a group directory under `checks/`, `tools/`, or `probes/`.
+Each family is named after the subject group it proves, and a new suite goes in
+the family whose group owns the behavior; a new family must already exist as a
+group directory under `checks/`, `tools/`, or `probes/`. Two families cover two
+groups each: `quality/` proves `checks/quality/` and `checks/mutants/`, and
+`release/` proves `checks/release/` and `tools/release/`.
 No flat suites and no nested suites: one suite lives one level deep, in exactly
 one family.
 

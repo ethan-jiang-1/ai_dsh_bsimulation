@@ -1,3 +1,0 @@
-- insert:
-    - id: credentials
-      name: '@deepseek-ai/dsh-credentials-local'

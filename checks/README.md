@@ -59,14 +59,13 @@ so the gate cannot pass by scanning nothing. Negative tests:
 `tests/checks/gates/surface.test.mjs`.
 
 `doc-maps` keeps the hand-written directory maps equal to the tree: every direct
-child of `checks/`, `tools/`, `tools/dev/`, `probes/`, `probes/analyze/`, `tests/`,
-`tests/helpers/`, `snapshots/`, `snapshots/session/`,
-`packages/bizsim-pack/scripts/bsim/`, and
-`packages/bizsim-pack/src/client/` must be named in its README (a backticked
-token or a link), every named directory must resolve, and `checks/README.md` must
-name every registered gate. A missing map or an empty child set fails; the map
-list is `MAPS` in `checks/gates/doc-maps.mjs`, and the red fixture lives in
-`tests/checks/gates/repo-gates.test.mjs`.
+child of a mapped directory must be named in its README (a backticked token or a
+link), every named directory must resolve, and `checks/README.md` must name every
+registered gate. The map list is `MAPS` in `checks/gates/doc-maps.mjs`: the four
+maintenance roots, their mapped groups, `tests/`, `tests/checks/`,
+`tests/contracts/`, `tests/helpers/`, `tests/lib/`, `snapshots/`, and the pack's
+`scripts/bsim/` and `src/client/`. A missing map or an empty child set fails; the red fixture lives
+in `tests/checks/gates/repo-gates.test.mjs`.
 
 `test:coverage` writes `runtime/reports/test/lcov.info`; `posttest:coverage` runs
 `pnpm coverage:gate`. The baseline (`checks/quality/coverage-baseline.json`,

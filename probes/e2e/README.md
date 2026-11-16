@@ -141,7 +141,7 @@ pnpm test:page
 
 It needs Chrome only; it does not start DSH or call a model, and it uses the
 tracked `tests/fixtures/brief/valid.json`. The P3a full-page spike is still
-blocked by the host onboarding/session cache; this gate proves the real browser
+blocked by the host onboarding/session cache; the `dom-smoke` job proves the real browser
 DOM/CSS of the document, not DSH slot hydration. CI runs it as `dom-smoke`.
 
 ## Signed-in Decision page (controlled observation)
@@ -190,7 +190,7 @@ it as a non-absolute path. `type -P` forces a PATH lookup and skips the function
 which is exactly what this probe wants: the installed npm release, not the dev
 shim.
 
-It needs the npm `dsh` executable and Chrome. The gate writes
+It needs the npm `dsh` executable and Chrome. The probe writes
 `runtime/e2e/dsh-page/report.json`, `dsh-page-report.json` and a full-page
 `replay.png`; `--keep` retains the temp home/case. A run leaves exactly one
 screenshot beside `out`: `replay.png` on success or `replay.failed.png` on
@@ -200,7 +200,7 @@ keyless dependencies.
 
 **State (2026-11-03, green on `dsh` 0.2.1-rc.5).** The sanitized fixture session
 opens in the sidebar but has no live agent, so `?session=` resolves to no-run and
-the Decision view reports "this session has no case open". The gate therefore does
+the Decision view reports "this session has no case open". The probe therefore does
 not click that session: it creates a live one through the page's own
 **New session** button (`--new-session`), binds it to the run through
 `POST /bizsim/session/enter` (200), and opens the BizSim panel. The panel then
@@ -219,6 +219,6 @@ pack that mounts on a newer rc but not on its own floor has a lying range.
 This is a pinned-host observation, now green, not a keyless `pnpm test` gate.
 
 The session fixture is multi-frame: the header must be its own zstd frame, or
-DSH treats the log as corrupt and drops the session. The gate also rewrites the
+DSH treats the log as corrupt and drops the session. The probe also rewrites the
 cache `workingDirectory` and the inbox prompt so the sidebar title and workspace
 match.

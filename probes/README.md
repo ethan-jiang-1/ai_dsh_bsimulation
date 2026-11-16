@@ -1,6 +1,6 @@
 # probes — observation and analysis (show)
 
-> 面：show。**装**：产物是证据的入口——活组合与会话探针（`cdp/`、`e2e/`、`session/`），以及只读分析仓库产物的 `analyze/`；红了只叫人来看，不拦变更。**不装**：会拦下变更的裁决（→ `checks/`）、任何写盘动作（→ `tools/`）、被 `pnpm test` runner 调度的测试（→ `tests/`）。例外：`dom-replay` 由 CI 直接消费，是 judge；helper 与 `session-log` re-export 是非面。规则 = [surface-contract](../docs/surface-contract.md)。
+> 面：show。**装**：产物是证据的入口——活组合与会话探针（`cdp/`、`e2e/`、`session/`），以及只读分析仓库产物的 `analyze/`；红了只叫人来看，不拦变更。**不装**：会拦下变更的裁决（→ `checks/`）、写持久状态的动作（→ `tools/`；探针自己的截图/报告是证据，不算）、被 `pnpm test` runner 调度的测试（→ `tests/`）。例外：`dom-replay` 由 CI 直接消费，是 judge；helper 与 `session-log` re-export 是库，不是面。规则 = [surface-contract](../docs/surface-contract.md)。
 
 Probes are not gates, with the one CI exception named above. They observe two
 data sources: a live composition or session, and the repository's own artifacts.

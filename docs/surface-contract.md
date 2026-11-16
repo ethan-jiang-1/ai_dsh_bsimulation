@@ -16,6 +16,9 @@ objects; this page never means those.
 | **oracle** | `tests/` | the `pnpm test` runner discovers it, assigns a lane, and runs it. Not a surface: judge the runner, not the process count. |
 | **entry** | `checks/`, `probes/`, `tools/` | you start the command, process, browser, or profile yourself. Only these are surfaces. |
 
+`tests/helpers` is the shared fixture layer: an entry may import a fixture, never
+a suite or the runner.
+
 ## Three surfaces, one per directory
 
 | Surface | Directory | The product that decides it |
@@ -122,6 +125,34 @@ classification row per **group**, and a short exception list — not a row per f
 which would be a copy of the tree that goes stale. The group table says what verb a
 group is; each root's README says what its groups do; the redirect ledger maps old
 paths to new ones. Three different facts, one owner each.
+
+## Moving an entry
+
+A move is a rename plus every reference class touching it. Land it as one
+commit, `git mv`, rename-only where possible, and update these in the same diff:
+
+1. imports (static and dynamic), and every `dirname/..`/`ROOT` whose depth moved;
+2. `package.json` scripts and shell entry points;
+3. Markdown links and backticked paths — `docs-links` fails a dead path and a
+   glob that matches nothing;
+4. the agent manuals: `AGENTS.md`, `_backlog/AGENTS.md`, `openspec/AGENTS.md`,
+   `scaffold/AGENTS.md`, `docs/00-index.md`;
+5. the test census and the family map for a suite move;
+6. the redirect ledger and `RETIRED_PREFIXES` for a face-root move; remove both
+   when a file returns to its old path;
+7. the exception table only if the entry's product changed, not its path.
+
+Never move:
+
+- `packages/bizsim-pack/**` — it invalidates the artifact record and the
+  assembled model-visible surface; that is a release change, not a move;
+- `snapshots/**`, `openspec/changes/archive/**`, `_backlog/_archive/**` — recorded
+  evidence and history; a stale path there is history, not a carrier;
+- `runs/**` or `runtime/**` — local state.
+
+After the move, run `pnpm verify:fast` and the moved file's lane. `git diff -M`
+must show a rename, the redirect warning count must not grow, and the pack and
+snapshot hashes must not change.
 
 ## Exceptions
 
