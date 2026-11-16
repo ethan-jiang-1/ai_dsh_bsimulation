@@ -171,7 +171,7 @@
     },
     "tests/checks/test/suite-discovery.test.mjs": {
       "lane": "checks",
-      "tests": 12
+      "tests": 13
     },
     "tests/checks/test/test-home.test.mjs": {
       "lane": "checks",

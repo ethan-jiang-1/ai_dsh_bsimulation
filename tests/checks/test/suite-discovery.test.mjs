@@ -28,6 +28,15 @@ test('the suffix grammar assigns each file to exactly one lane', () => {
   assert.equal(assignLane('tests/README.md').orphan, true);
 });
 
+test('a .test.mjs outside tests/checks is an orphan, not a policy suite', () => {
+  // CHARTER §11: the lane is path-owned, so the suffix alone cannot smuggle a
+  // policy test into tests/cli, tests/lib, or the repo root. The runner fails
+  // the orphan before it can run or enter the census.
+  for (const rel of ['tests/cli/x.test.mjs', 'tests/lib/run/x.test.mjs', 'tests/x.test.mjs', 'tests/contracts/x.test.mjs']) {
+    assert.equal(assignLane(rel).orphan, true, `${rel} must not join the checks lane`);
+  }
+});
+
 test('a spec that spawns is a misdeclaration, in code or through a helper', () => {
   assert.equal(misdeclaration('tests/lib/a.spec.mjs', "import { spawnSync } from 'node:child_process'"), 'imports child_process');
   assert.equal(misdeclaration('tests/lib/a.spec.mjs', 'const r = bsim(["--help"])'), 'calls bsim()');

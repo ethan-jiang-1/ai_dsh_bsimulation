@@ -9,7 +9,9 @@ import path from 'node:path';
  * `.e2e` runs the shipped product in a child process, `.entry` is the real
  * browser/host/tarball entry, and `.test` is reserved for the repository's
  * policy tests (DSH runs its policy tests with `node --test` and `.test.mjs`).
- * They do not overlap, so a shell glob can select a lane without the runner.
+ * The `.test` suffix is **path-owned**: it only names the checks lane inside
+ * `tests/checks/`. A `.test.mjs` anywhere else is an orphan, not a policy
+ * suite, so the path and the suffix cannot disagree (CHARTER §11).
  */
 export const LANES = [
   {
@@ -77,7 +79,8 @@ function laneById(id) {
 
 /**
  * Assign one repo-relative POSIX path to a lane.
- * Path-owned lanes win; otherwise the longest matching suffix wins. The declared
+ * Path-owned lanes win inside their path; outside it their suffix does not
+ * exist, so a `.test.mjs` outside `tests/checks/` is an orphan. The remaining
  * suffixes do not overlap, so the runner's result and a shell glob agree.
  * @returns {{ lane: object } | { lane: null, orphan: true } | { lane: null, ambiguous: string[] }}
  */
@@ -87,8 +90,11 @@ export function assignLane(rel) {
   if (owned.length === 1) return { lane: owned[0] };
   if (owned.length > 1) return { lane: null, ambiguous: owned.map((lane) => lane.id) };
 
+  // A path-owned lane's suffix is not a free-floating name: it only applies
+  // under its owner. Otherwise `tests/contracts/x.test.mjs` would silently
+  // become a policy suite and the census would bless it.
   const matching = LANES
-    .filter((lane) => lane.suffix && file.endsWith(lane.suffix))
+    .filter((lane) => lane.suffix && !lane.owner && file.endsWith(lane.suffix))
     .sort((a, b) => b.suffix.length - a.suffix.length);
   if (matching.length === 0) return { lane: null, orphan: true };
   const longest = matching[0].suffix.length;
