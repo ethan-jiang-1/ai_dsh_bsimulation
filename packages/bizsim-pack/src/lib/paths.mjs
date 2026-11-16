@@ -148,13 +148,18 @@ function dshHome() {
 }
 
 /**
- * The homes that can hold DSH-owned data: the explicitly configured home, or
- * the spec's default `~/.dsh` fallback. `portableCaseText` keeps using
- * `dshHome()` so trace output only rewrites a home the environment named.
+ * The homes that can hold DSH-owned data: the explicitly configured home and
+ * the spec's default `~/.dsh` fallback. A configured home does not make the
+ * default global home writable. `portableCaseText` keeps using `dshHome()` so
+ * trace output only rewrites a home the environment named.
  */
 export function dshHomeRoots() {
+  const roots = [];
   const configured = dshHome();
-  return [configured ?? path.resolve(os.homedir(), '.dsh')];
+  if (configured) roots.push(configured);
+  const fallback = path.resolve(os.homedir(), '.dsh');
+  if (!roots.some((root) => canonicalPath(root) === canonicalPath(fallback))) roots.push(fallback);
+  return roots;
 }
 
 /**

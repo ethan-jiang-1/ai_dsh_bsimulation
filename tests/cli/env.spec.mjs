@@ -63,6 +63,8 @@ test('resolveHome follows flags, env, and the default', () => {
   assert.equal(expandHome('~'), path.resolve(os.homedir()));
   assert.equal(expandHome('~nobody'), '~nobody');
   assert.equal(isGlobalHome(path.join(os.homedir(), '.dsh')), true);
+  assert.equal(isGlobalHome(path.join(os.homedir(), '.dsh', 'nested')), true);
+  assert.equal(isGlobalHome(path.join(os.homedir(), '.dsh2')), false);
   assert.equal(isGlobalHome(dir), false);
 });
 

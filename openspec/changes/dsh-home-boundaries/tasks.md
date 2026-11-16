@@ -22,7 +22,7 @@
 ## Delivery Record
 
 - 外部行为: with a configured home, the default `~/.dsh` is still refused; a home inside `~/.dsh` is global and needs `--allow-global`; custom-home projects and OS-home workspaces outside `.dsh` still work.
-- 影响面: `packages/bizsim-pack/src/lib/paths.mjs`, `packages/bizsim-pack/scripts/bsim/env.mjs`, `tests/cli/init-workspace.e2e.mjs`, `tests/cli/setup.e2e.mjs`, `tests/cli/env.spec.mjs`
+- 影响面: `packages/bizsim-pack/src/lib/paths.mjs`, `packages/bizsim-pack/scripts/bsim/env.mjs`, `packages/bizsim-pack/scripts/bsim/commands/setup.mjs`, `tests/cli/init-workspace.e2e.mjs`, `tests/cli/setup.e2e.mjs`, `tests/cli/env.spec.mjs`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: the three new cases (RED before the root set/containment, GREEN after); a fake-HOME init/setup sighting; `pnpm backlog:prove-red` for BUG-084/093; `pnpm test:spec`; `pnpm test:checks`; `pnpm test:e2e`; `pnpm openspec:check`; `pnpm verify:fast`

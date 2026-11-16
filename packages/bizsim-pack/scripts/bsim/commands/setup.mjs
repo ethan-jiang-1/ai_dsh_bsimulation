@@ -10,6 +10,7 @@ import {
   dshInvocation,
   dshVersion,
   inside,
+  globalHomeRoot,
   isGlobalHome,
   profileDir,
   readJson,
@@ -113,7 +114,7 @@ export const setup = {
     }
     const home = resolveHome(flags);
     if (isGlobalHome(home) && flags['allow-global'] !== true) {
-      throw new Error('refusing to write the global DSH home; pass --allow-global only if this home is the intended target');
+      throw new Error(`refusing to write the global DSH home (${globalHomeRoot()}); pass --allow-global only if this home is the intended target`);
     }
     const pack = currentPack();
     if (inside(pack.root, home)) throw new Error(`home ${home} is inside the pack; choose a directory outside ${pack.root}`);

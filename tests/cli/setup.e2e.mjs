@@ -149,6 +149,54 @@ test('setup refuses the default global DSH home as a workspace', () => {
   assert.equal(fs.existsSync(setupFile(home)), false, 'a refused setup wrote a record');
 });
 
+test('setup refuses the default global home when another DSH_HOME is configured', () => {
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-global-configured-'));
+  const global = path.join(fakeHome, '.dsh');
+  fs.mkdirSync(global, { recursive: true });
+  const { home, dsh } = temp();
+  const result = bsim(['setup', '--home', home, '--workspace', global, '--dsh', dsh], {
+    HOME: fakeHome,
+    DSH_HOME: home,
+    BSIM_HOME: '',
+  });
+  assert.equal(result.status, 2, result.stdout + result.stderr);
+  assert.match(result.stderr, /inside the DSH home/);
+  assert.ok(result.stderr.includes(global), 'the refusal names the default home');
+  assert.equal(fs.existsSync(setupFile(home)), false, 'a refused setup wrote a record');
+});
+
+test('setup refuses a home nested inside the global DSH home', () => {
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-nested-global-'));
+  const nested = path.join(fakeHome, '.dsh', 'nested');
+  fs.mkdirSync(nested, { recursive: true });
+  makeProfile(nested, 'bizsim', { pack: true });
+  const { dsh } = temp();
+  const result = bsim(['setup', '--home', nested, '--dsh', dsh], {
+    HOME: fakeHome,
+    DSH_HOME: '',
+    BSIM_HOME: '',
+  });
+  assert.equal(result.status, 2, result.stdout + result.stderr);
+  assert.match(result.stderr, /global DSH home/);
+  assert.ok(result.stderr.includes(path.join(fakeHome, '.dsh')), 'the refusal names the global root');
+  assert.equal(fs.existsSync(setupFile(nested)), false, 'a refused setup wrote a record');
+});
+
+test('setup allows the exact global home with --allow-global', () => {
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-exact-global-'));
+  const global = path.join(fakeHome, '.dsh');
+  fs.mkdirSync(global, { recursive: true });
+  makeProfile(global, 'bizsim', { pack: true });
+  const { dsh } = temp();
+  const result = bsim(['setup', '--home', global, '--allow-global', '--dsh', dsh], {
+    HOME: fakeHome,
+    DSH_HOME: '',
+    BSIM_HOME: '',
+  });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(fs.existsSync(setupFile(global)), true);
+});
+
 test('setup refuses the removed install and mode flags without writing', () => {
   const { home, workspace, dsh } = temp();
   for (const flag of ['--install', '--link', '--profile-mode', '--confine-workspace']) {

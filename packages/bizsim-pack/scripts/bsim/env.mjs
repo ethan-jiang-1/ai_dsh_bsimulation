@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { canonicalPath, packRoot } from '../../src/lib/paths.mjs';
+import { canonicalPath, insidePath, packRoot } from '../../src/lib/paths.mjs';
 import {
   DEFAULT_PROFILE,
   SETUP_DIR,
@@ -29,8 +29,14 @@ export {
 import { packIdentity } from '../../src/lib/pack-id.mjs';
 
 export const DEFAULT_PORT = 3132;
+export function globalHomeRoot() {
+  return path.join(os.homedir(), '.dsh');
+}
+
 export function isGlobalHome(home) {
-  return canonicalPath(home) === canonicalPath(path.join(os.homedir(), '.dsh'));
+  // The exact global home and every descendant are global; a sibling `~/.dsh2`
+  // is not. `insidePath` canonicalizes both sides.
+  return insidePath(globalHomeRoot(), home);
 }
 
 export function profileDir(home, profile = DEFAULT_PROFILE) {
