@@ -73,6 +73,7 @@ case runs; keep them for provenance and do not read them as runtime contract.
 - `2026-11-16-archive-pointer-integrity` — the docs-links gate resolves old-depth `../issues|bugs|research` pointers in `_backlog/_archive`; the eight stale live-card pointers are corrected and historical source/test links stay exempt.
 - `2026-11-16-lane-suffix-misdeclaration` — the lane grammar rejects a `.e2e.mjs` suite that never starts the product, the reverse of the spec rule.
 - `2026-11-16-suite-set-census` — the tracked path→lane suite census and the runner preflight: a missing, moved, or new suite fails until `pnpm test:census` records the deliberate change.
+- `2026-11-16-mutant-runner-config` — the mutant runner requires a suite in a lane and a known/matching `--only` id before it mutates anything.
 - `2026-11-15-lib-group-vocabulary` — one group vocabulary across `src/README` and `tests/lib`: a row-per-module map guard, the test tree regrouped into the six lib groups, and a name-scoped proof fence.
 - `2026-11-15-gate-grammar-corpus` — real-entry grammar corpus, fourteen-mutant kill-rate baseline, and pre-push/`release:smoke` wiring.
 - `2026-11-15-decision-ledger-routing` — two-table decision routes, one shared parser, and the `ledger-routing` + anchor-aware `docs-links` gates.

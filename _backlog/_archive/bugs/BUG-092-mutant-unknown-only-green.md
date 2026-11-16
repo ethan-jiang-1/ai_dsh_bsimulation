@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-16
 severity: P2
 fix: mutant-runner-config
+review: agent
+reviewed: 2026-11-16
+reviewer: subagent:dba63ac1-dd4c-488f-87fa-3c8109691e11
+review_note: backlog:prove-red BUG-092-mutant-unknown-only-green RED then GREEN; independent review PASS
 ---
 
 # BUG-092: An unknown mutant `--only` id exits 0 with 0/0 killed
