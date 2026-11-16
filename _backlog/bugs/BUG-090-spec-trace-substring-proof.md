@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-16
 severity: P2
 fix: proof-title-identity
@@ -73,7 +73,26 @@ current proof check is a substring check, not a name check.
 
 ## 红绿证据
 
-未落地：修复后补先红/后绿/变异。
+- 先红: the pre-fix `read(file).includes` accepted a proof of `trace gate`; `node --test --test-name-pattern "a proof must name a real test title" tests/contracts/spec-trace.spec.mjs` failed because `proofTitleErrors` returned no error for the substring. With the reverse patch (exact title membership replaced by `includes`) the same test fails at the same assertion. The real doctored row `tests/lib/evidence/trace.spec.mjs :: trace gate` made the trace test fail with `does not name an exact test title` and `pnpm openspec:check` exit 1.
+- 后绿: the new test → `ok 1`; the doctored row is rejected by both the trace test and `pnpm openspec:check`; restoring the row is green. All 186 current proof rows name exact titles, `testTitles` ignores commented-out test calls, and the `gate:`/`human:` forms pass. `pnpm test:spec` (66 files), `pnpm test:checks` (54 files), and `pnpm openspec:check` pass.
+- 变异: `pnpm backlog:prove-red BUG-090-spec-trace-substring-proof` → RED, then GREEN.
+- diff (exact membership reverted to `includes`; the new test fails on the substring):
+
+```diff
+diff --git a/checks/gates/openspec.mjs b/checks/gates/openspec.mjs
+index b185f21..7e86bcf 100644
+--- a/checks/gates/openspec.mjs
++++ b/checks/gates/openspec.mjs
+@@ -421,7 +421,7 @@ export function proofTitleErrors(root) {
+       errors.push(`docs/spec-trace.md: ${requirement} names a missing file ${file}`);
+       continue;
+     }
+-    if (!testTitles(fs.readFileSync(target, 'utf8')).includes(title)) {
++    if (!fs.readFileSync(target, 'utf8').includes(title)) {
+       errors.push(`docs/spec-trace.md: ${requirement} does not name an exact test title in ${file}: ${title}`);
+     }
+   }
+```
 
 ## 修复关联
 
