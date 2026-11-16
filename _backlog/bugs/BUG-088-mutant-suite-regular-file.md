@@ -75,11 +75,31 @@ the internal-helper fence, not suite grammar.
 
 ## 红绿证据
 
-未落地：修复后补先红/后绿/变异。
+- 先红: `node --test --test-name-pattern "a mutant suite must be a suite file, not any regular file" tests/checks/mutants.test.mjs` → `not ok 1` with `expected: 1, actual: 0`: `suiteConfigErrors` accepted the regular `tests/README.md`. The card's probe had already shown `KILLED M1 ... (tests/README.md)` and exit 0. With the reverse patch (suite-file predicate removed) the same test fails at the same assertion.
+- 后绿: the same command → `ok 1`; a clean worktree with M1 pointed at `tests/README.md` ran `node checks/mutants/run.mjs --only M1` → exit 2, `mutant suite is not a suite file: tests/README.md`, and no report; a real `.spec.mjs` still passes and `--only M1` reports `1/1 killed`.
+- 变异: `pnpm backlog:prove-red BUG-088-mutant-suite-regular-file` → RED, then GREEN.
+- diff:
+
+```diff
+diff --git a/checks/mutants/run.mjs b/checks/mutants/run.mjs
+index 838731f..45c2d53 100644
+--- a/checks/mutants/run.mjs
++++ b/checks/mutants/run.mjs
+@@ -176,9 +176,6 @@ export function suiteConfigErrors(mutants, root = ROOT) {
+       errors.push(`${mutant.id} ${mutant.name}: mutant suite is not a regular file: ${rel}`);
+       continue;
+     }
+-    if (!isSuiteFile(rel) || !assignLane(rel).lane) {
+-      errors.push(`${mutant.id} ${mutant.name}: mutant suite is not a suite file: ${rel}`);
+-    }
+   }
+   return errors;
+ }
+```
 
 ## 修复关联
 
 - `checks/mutants/run.mjs` (`suiteConfigErrors`, `runSuite`)
-- `checks/test/lanes.mjs` (`isSuiteFile`, `assignLane`)
-- `tests/checks/` (new runner guard)
+- `checks/test/lanes.mjs` (`isSuiteFile`, `assignLane`; consumed, not changed)
+- `tests/checks/mutants.test.mjs` (new suite-file guard)
 - `docs/testing.md`

@@ -66,10 +66,33 @@ value either.
 
 ## 红绿证据
 
-未落地：修复后补先红/后绿/变异。
+- 先红: `node --test --test-name-pattern "an unknown mutant --only id is a configuration error" tests/checks/mutants.test.mjs` → `not ok 1` with `expected: 1, actual: 0`: `onlySelectionErrors(["--only","M99"])` was empty. The card's probe had shown `--only M99` → `0/0 killed`, exit 0. With the reverse patch (validation body disabled) the same test fails at the same assertion.
+- 后绿: the same command → `ok 1`; `node checks/mutants/run.mjs --only M99` → exit 2 with `unknown mutant id: M99`; `--only` with no value → exit 2 with `--only needs a mutant id`; `--only M1` → exit 0 with `1/1 killed`.
+- 变异: `pnpm backlog:prove-red BUG-092-mutant-unknown-only-green` → RED, then GREEN.
+- diff:
+
+```diff
+diff --git a/checks/mutants/run.mjs b/checks/mutants/run.mjs
+index 838731f..75b93b7 100644
+--- a/checks/mutants/run.mjs
++++ b/checks/mutants/run.mjs
+@@ -188,12 +188,7 @@ export function suiteConfigErrors(mutants, root = ROOT) {
+  * that matches no canonical mutant is a configuration error, not a zero-row
+  * success.
+  */
+-export function onlySelectionErrors(argv, mutants = MUTANTS) {
+-  const index = argv.indexOf('--only');
+-  if (index < 0) return [];
+-  const value = argv[index + 1];
+-  if (!value || value.startsWith('--')) return ['--only needs a mutant id'];
+-  if (!mutants.some((mutant) => mutant.id === value)) return [`unknown mutant id: ${value}`];
++export function onlySelectionErrors() {
+   return [];
+ }
+```
 
 ## 修复关联
 
-- `checks/mutants/run.mjs` (`main`, `--only` selection)
-- `tests/checks/` (new argv guard)
+- `checks/mutants/run.mjs` (`main`, `onlySelectionErrors`, `--only` selection)
+- `tests/checks/mutants.test.mjs` (new argv guard)
 - `docs/testing.md`
