@@ -1,12 +1,13 @@
 # dev — tracked developer environment
 
-> 面：operate（run + act），是 `tools/` 下的组，不是第四个顶层面。**装**：起/复用进程的 run 入口（`gui.sh`、`headless.sh`）与改环境的 act（`vendor-build.sh`、hooks 安装）。**不装**：裁决（→ `checks/`）、证据报表（→ `probes/`）、run 产物（→ gitignored `runtime/`）。`env.sh` 与 `overlays/` 是 sourced 配置，非面。规则 = [surface-contract](../../docs/surface-contract.md)。
+> 面：operate（run + act），是 `tools/` 下的组，不是第四个顶层面。**装**：起/复用进程的 run 入口（`gui.sh`、`headless.sh`）与改环境的 act（`vendor-build.sh`、hooks 安装、acceptance 案件准备）。**不装**：裁决（→ `checks/`）、证据报表（→ `probes/`）、run 产物（→ gitignored `runtime/`）。`env.sh` 与 `overlays/` 是 sourced 配置，非面。规则 = [surface-contract](../../docs/surface-contract.md)。
 
 | File | Role |
 |---|---|
 | `env.sh` | `DSH_HOME` isolation and bare-`dsh` interception (source it) |
 | `gui.sh` | `pnpm dev:gui`: one-command dev GUI; same install/start path as a user, reuse-first, state in `runtime/gui.state` |
 | `headless.sh` | canonical one-shot headless entry: mounts the local credential store into the isolated headless profile, then runs the pinned CLI; refuses a `DSH_HOME` outside `runtime/` |
+| `acceptance-setup.mjs` | prepares a real acceptance case (candidate-retry walkthrough) in `runtime/acceptance-workspace` and prints the checklist; it writes persistent state, so it lives here, not under `probes/` |
 | `headless.patch.yml` | the credential-store insert fragment written into the headless profile patch |
 | `lib/headless-store.mjs` | idempotently mounts `@deepseek-ai/dsh-credentials-local` into the isolated headless profile; tested by `tests/checks/dev/dev-headless.test.mjs` |
 | `vendor-build.sh` | full host/client build (needs `CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore`; source CLI does not) |

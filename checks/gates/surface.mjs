@@ -38,6 +38,7 @@ export const RETIRED_PREFIXES = [
   'checks/release/tag-archive.mjs',
   'checks/release/dirty-guard.mjs',
   'tools/openspec/status-audit.mjs',
+  'probes/e2e/acceptance-setup.mjs',
 ];
 
 const FROZEN_ROOTS = ['openspec/changes/archive', '_backlog/_archive'];

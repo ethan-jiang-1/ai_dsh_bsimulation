@@ -5,7 +5,7 @@
 Probes are not gates, with the one CI exception named above. They observe two
 data sources: a live composition or session, and the repository's own artifacts.
 
-- [e2e/](e2e/README.md) — nine scripts: six drive or replay a page, three are
+- [e2e/](e2e/README.md) — eight scripts: six drive or replay a page, two are
   helpers. **Drivers:** `session.mjs` starts the dev GUI and Chrome, drives one
   turn through the composer, waits for a completed answer, and screenshots it;
   `page-replay.mjs` opens an existing session and its Decision view with no
@@ -13,7 +13,7 @@ data sources: a live composition or session, and the repository's own artifacts.
   the Decision tab; `decision-signedin.mjs` does the signed-in variant;
   `dom-replay.mjs` renders the client documents in headless Chrome (this one runs
   in CI); `cockpit-shot.mjs` captures one surface. **Helpers:**
-  `acceptance-setup.mjs`, `preflight.mjs`, `report.mjs`. Read the directory
+  `preflight.mjs`, `report.mjs`. Read the directory
   README before picking one: they disagree about what they prove;
 
 Two evidence rules apply to every probe. A run leaves **one** screenshot per

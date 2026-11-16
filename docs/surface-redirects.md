@@ -35,6 +35,7 @@ source paths, which the link gate already exempts.
 | `checks/release/tag-archive.mjs` | `tools/release/tag-archive.mjs` |
 | `checks/release/dirty-guard.mjs` | `tools/release/dirty-guard.mjs` |
 | `tools/openspec/status-audit.mjs` | `checks/gates/archive-status.mjs` |
+| `probes/e2e/acceptance-setup.mjs` | `tools/dev/acceptance-setup.mjs` |
 
 A directory row covers everything under it: `checks/openspec/new-change.mjs` is
 `tools/openspec/new-change.mjs`, and `dev/hooks/pre-commit` is

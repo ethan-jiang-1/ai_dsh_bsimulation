@@ -2,7 +2,7 @@
 /**
  * Prepare the human acceptance walkthrough for the candidate-retry contract.
  *
- *   node probes/e2e/acceptance-setup.mjs [--slug acceptance] [--rounds 3]
+ *   node tools/dev/acceptance-setup.mjs [--slug acceptance] [--rounds 3]
  *
  * Creates a REAL case in the isolated dev environment, records a confirmed
  * comparison set, fails PEV-C enough times to exhaust the retry budget, and

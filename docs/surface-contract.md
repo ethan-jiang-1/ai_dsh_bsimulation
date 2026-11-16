@@ -138,7 +138,7 @@ Everything else inherits its directory.
 | `checks/report/junit.mjs` | not a surface | the JUnit reporter |
 | `tools/release/dirty-guard.mjs` | not a surface | a guard function consumed by `export-dist` |
 | `tools/dev/env.sh` | not a surface | a sourced environment, not an entry |
-| `probes/e2e/acceptance-setup`, `preflight`, `report` | not a surface | helpers and fixtures that prepare and report a probe |
+| `probes/e2e/preflight`, `report` | not a surface | helpers that prepare and report a probe |
 | `probes/session/session-log.mjs` | not a surface | a re-export; the implementation lives in the pack |
 
 Two of these are cross-surface on purpose, and both are one line each: an operate
