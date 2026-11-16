@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-16
 severity: P2
 fix: archive-pointer-completeness
@@ -78,7 +78,27 @@ covers an inline card pointer.
 
 ## 红绿证据
 
-未落地：修复后补先红/后绿/变异。
+- 先红: `node --test --test-name-pattern "an archive inline card pointer follows its archived target" tests/checks/repo-gates.test.mjs` → `not ok 1` with `expected: false, actual: true` because a missing inline `_backlog/issues/...` pointer produced no error. With the reverse patch (inline pass removed) the same test fails.
+- 后绿: the same test → `ok 1`; the inline pointer to _backlog/issues/2026-01-01-x.md follows _backlog/_archive/issues/2026-01-01-x.md, a missing inline card pointer is reported, and the historical tests/lib/gone.spec.mjs inline path stays green; `pnpm test:checks` and `pnpm openspec:check` pass.
+- 变异: `pnpm backlog:prove-red BUG-091-archive-inline-card-pointers` → RED, then GREEN.
+- diff:
+
+```diff
+diff --git a/checks/gates/docs-links.mjs b/checks/gates/docs-links.mjs
+index 43842ce..1e19404 100644
+--- a/checks/gates/docs-links.mjs
++++ b/checks/gates/docs-links.mjs
+@@ -69,8 +69,7 @@ function archivePointerErrors(root, errors) {
+     // Only archived issue/bug **cards** are in scope: a research shelf file is
+     // material, not a card. A live-card path follows its `_backlog/_archive/...`
+     // counterpart; a historical `tests/...` path is not a card pointer.
+-    if (!rel.startsWith(`_backlog${path.sep}_archive${path.sep}issues${path.sep}`)
+-      && !rel.startsWith(`_backlog${path.sep}_archive${path.sep}bugs${path.sep}`)) continue;
++    if (true) continue;
+     const inline = /`(_backlog\/(?:(?:issues|bugs)\/|_archive\/(?:issues|bugs)\/)[A-Za-z0-9_./-]+)`/g;
+     let token;
+     while ((token = inline.exec(text))) {
+```
 
 ## 修复关联
 

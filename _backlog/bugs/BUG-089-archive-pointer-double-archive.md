@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-16
 severity: P2
 fix: archive-pointer-completeness
@@ -83,7 +83,26 @@ is present but unreachable for this shape.
 
 ## 红绿证据
 
-未落地：修复后补先红/后绿/变异。
+- 先红: `node --test --test-name-pattern "a stale ../_archive pointer is reported" tests/checks/repo-gates.test.mjs` → `not ok 1` with `expected: false, actual: true` because `checkDocsLinks` reported no error for the stale `../_archive` pointer. The real tree had 23 archive-pointer errors before the predicate fix (14 `../_archive` links across nine archived issue/bug cards, plus inline examples). With the reverse patch (no `_archive` in the predicate) the same test fails.
+- 后绿: the same test → `ok 1`; `checkDocsLinks(process.cwd())` reports 0 errors; the 14 stale pointers are corrected to `../<pool>/...`; `pnpm test:checks` (54 files) and `pnpm openspec:check` pass.
+- 变异: `pnpm backlog:prove-red BUG-089-archive-pointer-double-archive` → RED, then GREEN.
+- diff:
+
+```diff
+diff --git a/checks/gates/docs-links.mjs b/checks/gates/docs-links.mjs
+index 43842ce..8a56fde 100644
+--- a/checks/gates/docs-links.mjs
++++ b/checks/gates/docs-links.mjs
+@@ -58,7 +58,7 @@ function archivePointerErrors(root, errors) {
+       if (/^(https?:|mailto:)/.test(rawTarget) || rawTarget.includes('{{')) continue;
+       if (fragment && /^L\d+/.test(fragment)) continue;
+       const raw = rawTarget || path.basename(file);
+-      if (!/^\.\.\/(issues|bugs|research|_archive)\//.test(raw)) continue;
++      if (!/^\.\.\/(issues|bugs|research)\//.test(raw)) continue;
+       if (exists(path.resolve(path.dirname(file), raw))) continue;
+       const liveResolved = path.resolve(path.dirname(liveFile), raw);
+       if (!exists(liveResolved)) continue;
+```
 
 ## 修复关联
 
