@@ -63,9 +63,10 @@ mirror): the five steps total ≈70s; `export-dist` produced the same
 `009e2e40…` digest as the tracked manual and left the clone clean
 (`git status --porcelain` empty). Handoff-tree re-run 2026-11-16 after the
 artifact record started naming its cut commit: `pnpm test` passed with no
-vendor build present — 169 files, 1323 tests, 0 skipped, 179s — with the entry
-lane on the installed global dsh (`DSH_BIN`) instead of the vendored CLI source,
-which otherwise stalls past its timeout. This is a local, warm-store
+vendor build present, no case skipped, in 179s — with the entry lane on the
+installed global dsh (`DSH_BIN`) instead of the vendored CLI source, which
+otherwise stalls past its timeout. The suite set and case count are printed by
+`pnpm test:census`; this page does not restate them. This is a local, warm-store
 measurement — not a clean-machine, cold-store, or network claim.
 
 Coverage: `pnpm test:coverage` passed its gate; the detailed report stays under
