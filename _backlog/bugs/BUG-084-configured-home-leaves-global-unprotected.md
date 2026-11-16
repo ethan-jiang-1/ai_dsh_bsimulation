@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-16
 severity: P2
 fix: dsh-home-boundaries
@@ -75,7 +75,31 @@ workspace.
 
 ## 红绿证据
 
-未落地：修复后补先红/后绿/变异。
+- 先红: `node --test --test-name-pattern "init refuses the default global home even when another DSH_HOME is configured" tests/cli/init-workspace.e2e.mjs` → `not ok 1` with `Expected "actual" to be strictly unequal to: 0`; init exited 0 and created `$HOME/.dsh/runs/case-...`. With the reverse patch (`dshHomeRoots` returns one root) the same test fails at the same assertion.
+- 后绿: the same command → `ok 1`; the custom-home workspace is still refused, the OS-home project outside `.dsh` initializes, and the affected batch (`init-workspace`, `setup`, `env`, `workspace-resolve`, `setup-doctor-boundaries`, `setup-data`, `commands-errors`, `trace`) passes 114/114; `pnpm test:spec` (66 files), `pnpm test:checks` (54 files), `pnpm test:e2e` (48 files), and `pnpm openspec:check` pass.
+- 变异: `pnpm backlog:prove-red BUG-084-configured-home-leaves-global-unprotected` → RED, then GREEN.
+- diff:
+
+```diff
+diff --git a/packages/bizsim-pack/src/lib/paths.mjs b/packages/bizsim-pack/src/lib/paths.mjs
+index 6899886..fb727f0 100644
+--- a/packages/bizsim-pack/src/lib/paths.mjs
++++ b/packages/bizsim-pack/src/lib/paths.mjs
+@@ -154,12 +154,8 @@ function dshHome() {
+  * trace output only rewrites a home the environment named.
+  */
+ export function dshHomeRoots() {
+-  const roots = [];
+   const configured = dshHome();
+-  if (configured) roots.push(configured);
+-  const fallback = path.resolve(os.homedir(), '.dsh');
+-  if (!roots.some((root) => canonicalPath(root) === canonicalPath(fallback))) roots.push(fallback);
+-  return roots;
++  return [configured ?? path.resolve(os.homedir(), '.dsh')];
+ }
+ 
+ /**
+```
 
 ## 修复关联
 

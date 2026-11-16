@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-16
 severity: P2
 fix: dsh-home-boundaries
@@ -74,7 +74,28 @@ unit tests (if any) compare equality only.
 
 ## 红绿证据
 
-未落地：修复后补先红/后绿/变异。
+- 先红: `node --test --test-name-pattern "setup refuses a home nested inside the global DSH home" tests/cli/setup.e2e.mjs` → `not ok 1` with `expected: 2, actual: 0`; setup wrote `$HOME/.dsh/nested/bizsim/setup.json`. With the reverse patch (`isGlobalHome` uses equality) the same test fails at the same assertion.
+- 后绿: the same command → `ok 1`; `bsim setup --home "$HOME/.dsh" --allow-global` still writes the exact global home; the affected batch passes 114/114; `pnpm test:spec`, `pnpm test:checks`, `pnpm test:e2e`, and `pnpm openspec:check` pass.
+- 变异: `pnpm backlog:prove-red BUG-093-nested-home-inside-global` → RED, then GREEN.
+- diff:
+
+```diff
+diff --git a/packages/bizsim-pack/scripts/bsim/env.mjs b/packages/bizsim-pack/scripts/bsim/env.mjs
+index c01d8c0..525ffd2 100644
+--- a/packages/bizsim-pack/scripts/bsim/env.mjs
++++ b/packages/bizsim-pack/scripts/bsim/env.mjs
+@@ -34,9 +34,7 @@ export function globalHomeRoot() {
+ }
+ 
+ export function isGlobalHome(home) {
+-  // The exact global home and every descendant are global; a sibling `~/.dsh2`
+-  // is not. `insidePath` canonicalizes both sides.
+-  return insidePath(globalHomeRoot(), home);
++  return canonicalPath(home) === canonicalPath(globalHomeRoot());
+ }
+ 
+ export function profileDir(home, profile = DEFAULT_PROFILE) {
+```
 
 ## 修复关联
 
