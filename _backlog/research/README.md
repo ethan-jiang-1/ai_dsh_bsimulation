@@ -85,13 +85,14 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-11-15-subdir-vocabulary/](2026-11-15-subdir-vocabulary/README.md) | 源码树与测试树应各自拆出哪些子目录、按什么轴切，才能让同一个概念在两棵树里同名，并让「按名字找东西」这条路可被一条守卫检验？ | [2026-11-15-lib-group-vocabulary](../_archive/issues/2026-11-15-lib-group-vocabulary.md) | `subdir-vocabulary.md`、`2026-11-15-subdir-audit.md` |
-| [2026-11-15-test-tree-carrier-mirror/](2026-11-15-test-tree-carrier-mirror/README.md) | 测试子目录应如何与源码 carrier 对应，才能在红灯、模块名或动词名处一次找到证明它的文件？ | [2026-11-15-test-tree-carrier-migration](../issues/2026-11-15-test-tree-carrier-migration.md) | `test-tree-carrier-mirror.md`、`2026-11-15-test-tree-audit.md` |
-| [2026-11-14-governance-ratchet/](2026-11-14-governance-ratchet/README.md) | 为什么 artifact-grammar 在门禁全绿下仍缩水穿透，宪章、流程与 Gate 该怎样换成不贴膏药的真棘轮 | [2026-11-14-governance-and-grammar-ratchet](../_archive/issues/2026-11-14-governance-and-grammar-ratchet.md) | `governance-ratchet.md`、`2026-11-14-ratchet-evidence.md` |
 
 此前各题（产品旅程、workspace 边界、plugin-as-product、插件生命周期、第七维第一/二/三轮大扫除、
-DSH 编排原生契合、测试策略对照、为什么 bug 会漏出、notes 纪律对照）的消费者都已落地或转卡，
-题目录整体迁入归档区。归档题名见
+DSH 编排原生契合、测试策略对照、为什么 bug 会漏出、notes 纪律对照、治理棘轮、源码/测试树分组词汇）
+的消费者都已落地或转卡，题目录整体迁入归档区。三个题名（治理棘轮、源码/测试树分组词汇、测试树 carrier 对应）
+已于 2026-11-16 整目录迁入归档区：其中 `2026-11-15-test-tree-carrier-mirror` 的消费者
+[2026-11-15-test-tree-carrier-migration](../_archive/issues/2026-11-15-test-tree-carrier-migration.md)
+因阶段 0–2 从未开始、前提已被后续改造作废，经用户决定强制归档。引用归档材料不使研究「复活」。
+本页目前没有活跃题。归档题名见
 [_archive/research/README.md](../_archive/research/README.md)；本页只列活跃题名，不重复逐文件清单。
 
 ## 维护

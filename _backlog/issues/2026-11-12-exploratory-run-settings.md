@@ -67,7 +67,7 @@ fixture**还在跑。搬动恰好是最容易让“绿”与“语义”脱钩�
 | bug 卡改号 | `6348fd4`（2026-11-14） | 日期 slug → `BUG-nnn-` | 59 renames | 卡片链接跟随 | 未跑 archive 引用检查（`docs-links` 跳过 archive） |
 | lib 分组 | `18cd741`（2026-11-15） | `tests/lib` 六组 + `hitl` + `env` | 29 renames | 26 纯改名；3 个只改 import 深度 | 全量 `pnpm test` 168 / 1286 + `verify` 19 gates；无逐用例对照 |
 | 归档移动 | `040cc17` `4865155` 等 | change/card → `archive/` | 每次 5–28 | frontmatter / 链接跟随 | `openspec:check` + archive index |
-| **未落地** | `2026-11-15-test-tree-carrier-migration` | `tests/checks` 53 → 7 家族、`contracts` 解散、carrier 升格 | 约 70 | 计划“不改语义” | **AC6 只数每个文件的 `test(` 数** |
+| **未落地，已作废** | `2026-11-15-test-tree-carrier-migration`（已归档） | `tests/checks` 53 → 7 家族、`contracts` 解散、carrier 升格 | 约 70 | 计划“不改语义”；阶段 0–2 从未开始，2026-11-16 强制归档 | **AC6 只数每个文件的 `test(` 数** |
 
 **静态预扫（R30 输入）：** `84564c3` 的 53 个 rename 里 52 个 `0/0`，1 个 1 行改动（`surface.test.mjs` → `surface.proc.test.mjs`）；`18c818a` 的 113 个里 110 个 `0/0`，3 个改动（`surface.proc` → `surface.e2e` 1 行、`client-harness.test` → `.spec` 5 行、`doc-structure.test` → `.spec` 8 行）。这些改动是路径/断言名跟随还是语义变化，留给 R30 逐行判。
 
@@ -118,7 +118,7 @@ fixture**还在跑。搬动恰好是最容易让“绿”与“语义”脱钩�
 | M3 | **守卫 / 地图的咬合** | `doc-structure` 查名字与目录；`spec-trace` 用 `includes(testName)`；`doc-maps` 只查“每个子项被点名”。搬错时可能仍绿，或红在无关断言。 | [`doc-structure.spec.mjs`](../../tests/contracts/doc-structure.spec.mjs)、[`spec-trace.spec.mjs`](../../tests/contracts/spec-trace.spec.mjs)、[`lane-ssot.test.mjs`](../../tests/checks/lane-ssot.test.mjs)、[`client-harness.spec.mjs`](../../tests/contracts/client-harness.spec.mjs) |
 | M4 | **引用 / 归档** | live docs 的上百处 inline 路径、59 张 bug 卡改号、archive 移动；`docs-links` 有意跳过 archive，归档引用不在任何门禁里。 | [`docs-links.mjs`](../../checks/gates/docs-links.mjs)、[`_backlog/_archive`](../_archive/)、[`openspec/changes/archive`](../../openspec/changes/archive/INDEX.md) |
 | M5 | **命令 / 报表** | `test:<lane>` 选择、JUnit / lcov 目的地、`test:bilingual` 的 7 个显式路径、verify 的 gate 列表；搬动可能改变“跑了什么 / 报表写哪”而不红。 | [`package.json`](../../package.json)、[`checks/test/run.mjs`](../../checks/test/run.mjs)、[`checks/report/junit.mjs`](../../checks/report/junit.mjs)、[`checks/verify`](../../checks/verify/) |
-| M6 | **下一波搬动** | `test-tree-carrier-migration` 约 70 个文件，AC6 只数 `test(`；阶段 1/2 会改 lane 边界、carrier 目录和 `contracts` 解散；没有 pre/post 基线。 | [migration 卡](./2026-11-15-test-tree-carrier-migration.md)、[research 页](../research/2026-11-15-test-tree-carrier-mirror/README.md)、[audit 材料](../research/2026-11-15-test-tree-carrier-mirror/2026-11-15-test-tree-audit.md) |
+| M6 | **下一波搬动** | `test-tree-carrier-migration` 约 70 个文件，AC6 只数 `test(`；阶段 1/2 会改 lane 边界、carrier 目录和 `contracts` 解散；没有 pre/post 基线。 | [migration 卡](../_archive/issues/2026-11-15-test-tree-carrier-migration.md)、[research 页](../_archive/research/2026-11-15-test-tree-carrier-mirror/README.md)、[audit 材料](../_archive/research/2026-11-15-test-tree-carrier-mirror/2026-11-15-test-tree-audit.md) |
 
 **排除：**
 

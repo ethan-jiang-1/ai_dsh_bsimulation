@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-15
 type: Task
+review: user
+reviewed: 2026-11-16
+reviewer: human:user
+review_note: 用户决定强制归档（2026-11-16）：阶段 0–2 从未开始，卡内前提已被 lib-group-vocabulary 与后续改造作废，不再修补。AC1: tests/README.md（无 carrier/exception 表，未落地）AC2: tests/checks/lane-ssot.test.mjs（53 个平铺，未落地）AC3: tests/contracts/doc-structure.spec.mjs（contracts 仍存 21 文件，未落地）AC4: tests/lib/README.md（已被 lib-group-vocabulary 取代）AC5: pnpm openspec:check 与 pnpm test:checks 绿（332 pass / 54 files）验证的是归档本身，非本卡交付 AC6: _backlog/_archive/issues/2026-11-15-test-tree-carrier-migration.md
 ---
 
 # Issue: 测试树按 carrier 镜像：映射表、守卫与分批搬迁
@@ -85,9 +89,19 @@ tests/
 
 ## Change map
 
-- change_count: 1
-- changes: test-tree-carrier-migration
-- carried_by: —
-- why_this_many: 一条规则、一棵树、一次落地；阶段 0–2 是同一 change 的 tasks，不各自需要 delta spec。
-- not_split_because: checks 家族与 carrier 升格共享同一张表和同一条守卫；拆开会让第二半在旧规则下落地。
-- landing_order: 0（表与守卫）→ 1（checks 家族）→ 2（carriers + contracts 解散）；3（lib 平铺）已取消，被 [lib-group-vocabulary](../_archive/issues/2026-11-15-lib-group-vocabulary.md) 取代为按源码 6 个组名分组
+- change_count: 0
+- changes: none
+- carried_by: none
+- why_this_many: none: 本卡作废，不交付实现。阶段 0–2 从未开始（`openspec/changes/` 下始终无 `test-tree-carrier-migration`），且卡内假设已被后续改造作废：AC1 所依赖的 `doc-structure.spec.mjs` 八组断言已在 `2026-11-15-lib-group-vocabulary` 中换成 `LIB_GROUPS + LIB_CARRIERS` 守卫，AC4 与该卡的阶段 3 也已由同一张卡取代。用户于 2026-11-16 决定强制归档、不再修补："后面我们一调整了一大堆，有可能内容都老了，就不用管了"。
+- not_split_because: 零 change：没有任何一部分值得保留为待办；仍需的“测试目录 ↔ carrier”规则若要重做，应按现行 `tests/` 与 `checks/` 形态另开新卡，而不是复活本卡。
+- landing_order: none（无 change；阶段 0/1/2 未落地，阶段 3 已由 [lib-group-vocabulary](../_archive/issues/2026-11-15-lib-group-vocabulary.md) 取代）
+
+## 作废说明
+
+- 未落地的部分：阶段 0（carrier 表与双向守卫）、阶段 1（`tests/checks/` 七个家族目录）、阶段 2（`tests/{cockpit,host,hitl,client,presets,scaffold}` 升格与 `tests/contracts` 解散）。归档当日 `tests/checks/` 仍是 53 个平铺 `*.test.mjs`，`tests/contracts/` 仍有 21 个文件，六个 carrier 目录均不存在。
+- 已过时的前提：卡内写“`doc-structure.spec.mjs` 的八组断言要换”，但该守卫现已是按 `src/README.md` 表格解析的 `LIB_GROUPS`/`LIB_CARRIERS` 形态，原文描述不再对应盘上代码。
+- 仍成立且未做的事：`tests/README.md` 没有“目录 ↔ carrier ↔ 消费者”表，也没有 `exception` 声明；`tests/checks` 的家族归属仍无规则。这部分没有随归档消失，只是不再由本卡承载。
+
+## 落地关联
+
+- change: none (none: 本卡作废，不交付实现。阶段 0–2 从未开始（`openspec/changes/` 下始终无 `test-tree-carrier-migration`），且卡内假设已被后续改造作废：AC1 所依赖的 `doc-structure.spec.mjs` 八组断言已在 `2026-11-15-lib-group-vocabulary` 中换成 `LIB_GROUPS + LIB_CARRIERS` 守卫，AC4 与该卡的阶段 3 也已由同一张卡取代。用户于 2026-11-16 决定强制归档、不再修补："后面我们一调整了一大堆，有可能内容都老了，就不用管了"。)

@@ -27,7 +27,7 @@ intent: 解剖 2026-11-14-artifact-grammar 为何在 16 个仓库门禁全绿下
 
 ## 1. 复盘：73 分钟里发生了什么（漏斗逐级缩水）
 
-对照归档卡 [`_archive/issues/2026-11-14-artifact-grammar.md`](../../_archive/issues/2026-11-14-artifact-grammar.md) 的 7 条验收标准与 `HEAD` 实测（证据与复算命令见 [`2026-11-14-ratchet-evidence.md`](2026-11-14-ratchet-evidence.md)）：
+对照归档卡 [`_archive/issues/2026-11-14-artifact-grammar.md`](../../issues/2026-11-14-artifact-grammar.md) 的 7 条验收标准与 `HEAD` 实测（证据与复算命令见 [`2026-11-14-ratchet-evidence.md`](2026-11-14-ratchet-evidence.md)）：
 
 | 立卡承诺 | 归档宣称 | `HEAD` 实测真相 | 哪道防线失守 |
 |---|---|---|---|
@@ -52,14 +52,14 @@ intent: 解剖 2026-11-14-artifact-grammar 为何在 16 个仓库门禁全绿下
 
 ### 2.2 宪章层病灶：产物通道无主 + 零件自测冒充系统证明
 
-审视 [`CHARTER.md`](../../../CHARTER.md)：
+审视 [`CHARTER.md`](../../../../CHARTER.md)：
 
 - **`§2` 只保护了 `state.json`，没保护产物族**：产品真正的业务载体是 `GOAL`、`BASIS`、`DECISIONS`、`ASSESSMENT`、`PLAN`、`PANEL`、`FINAL`、`present.jsonl`。目前 `src/lib/` 里仍有 **12 个文件**直接 `writeFileSync`、**3 个文件**直接 `appendFileSync`、**4 个文件**手写 `.split('|')`、**6 个文件**裸调不抛错的 `parseDocument`。因为宪章没有确立“**产物单一读写与语法通道（One Artifact Channel）**”，各自为政在制度上是合法的。
 - **`§4` 的证明层级（Seam Level）没有硬约束**：`CHARTER §4` 写明反对“多子句契约挂在一个窄测试后”，但守卫只检查“测试标题字符串存在”。于是 `openspec/specs/run-gates/spec.md` 的网关级总契约（`The artifact grammar is one contract`），在 `docs/spec-trace.md` 里竟然挂在 `tests/lib/method/document.spec.mjs` 这个**内部 parser 单测**上！同理，`mutants/run.mjs` 允许把变异杀伤套件指给 `document.spec.mjs`。**当零件测试可以冒充整机网关证明时，管道没接通就成了必然。**
 
 ### 2.3 流程层病灶：严松倒挂 + 漏斗失真 + 自审闭环
 
-审视 [`_backlog/AGENTS.md`](../../AGENTS.md)、[`openspec/AGENTS.md`](../../../openspec/AGENTS.md) 与 [`checks/gates/openspec.mjs`](../../../checks/gates/openspec.mjs)：
+审视 [`_backlog/AGENTS.md`](../../../AGENTS.md)、[`openspec/AGENTS.md`](../../../../openspec/AGENTS.md) 与 [`checks/gates/openspec.mjs`](../../../../checks/gates/openspec.mjs)：
 
 1. **Bug 与 Issue 的严松倒挂**：一张 P2 Bug 卡要过 `已落修`，必须提供反向补丁并跑通 `pnpm backlog:prove-red`（先红后绿机械复验）；而一张改核心解析底座的 Issue 卡，拆出的 `2026-11-14-document-ast` 触碰了 11 个 `packages/bizsim-pack/src/` 产品文件，却用 `skip_specs: true` 直接跳过了 spec 场景约束（全仓 189 个归档 change 中仅 3 例用 `skip_specs` 改 `pack/src`，本次即占其一）。
 2. **声明与交付无对账（Intent-to-Diff Drift）**：`openspec.mjs` 精细检查了 `proposal.md` 的 `Owner files` 和 `tasks.md` 的 `Delivery Record.影响面`“不能为空、不能是占位符”，却**从不核对里面点名的文件在 git 里是否真的被改过**。于是 `proposal.md`、`tasks.md` 写着改了 `gates/panel.mjs`，代码纹丝不动也能归档。

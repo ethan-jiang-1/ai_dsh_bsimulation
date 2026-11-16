@@ -96,14 +96,16 @@
 |---|---|---|---|---|
 | [2026-11-13-notes-discipline-borrow/](2026-11-13-notes-discipline-borrow/README.md) · Notes 纪律对照：借到骨架，缺三条维护纪律 | DSH 的 notes 纪律，我们借鉴到哪一层、还缺哪几段、哪些不该照搬？ | 1 份 | [research-thread-closed-depth](../issues/2026-11-14-research-thread-closed-depth.md) | 2026-11-14 |
 
-## 测试证据系统与完成标准（2）
+## 测试证据系统与完成标准（6）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
 | [2026-11-13-dsh-test-strategy/](2026-11-13-dsh-test-strategy/README.md) · DSH 测试策略对照：从"测试资产"到"证据系统" | 我们的测试资产为什么反复返工；DSH 那套"让绿有意义"的证据系统哪些该借、哪些不该抄、怎样分阶段落地？ | 2 份 | [test-evidence-shape](../issues/2026-11-13-test-evidence-shape.md)、[test-asset-naming](../issues/2026-11-13-test-asset-naming.md)、[bug-guard-loop](../issues/2026-11-13-bug-guard-loop.md) | 2026-11-13 |
 | [2026-11-13-why-bugs-escape/](2026-11-13-why-bugs-escape/README.md) · 为什么"验收通过"的波次会漏出 22 个 bug：完成标准的替代品化 | 我们怎样在流程里把"完成"从"检查表绿了"改回"有人在真入口看到它工作"？ | 2 份 | [observable-done](../issues/2026-11-13-observable-done.md)、[landing-means-change](../issues/2026-11-13-landing-means-change.md)、[bug-guard-loop](../issues/2026-11-13-bug-guard-loop.md) | 2026-11-13 |
-
 | [2026-11-14-artifact-grammar/](2026-11-14-artifact-grammar/README.md) · 测试资产缺的不是用例，是文法 | 为什么修复波之后仍能在文档/路径/身份边界上找到 bug？ | 3 份 | [artifact-grammar](../issues/2026-11-14-artifact-grammar.md) | 2026-11-14 |
+| [2026-11-14-governance-ratchet/](2026-11-14-governance-ratchet/README.md) · 治理棘轮与产物底座：为什么 16 个门禁全绿仍能归档半截子实现 | 为什么 artifact-grammar 在门禁全绿下仍缩水穿透，宪章、流程与 Gate 该怎样换成不贴膏药的真棘轮 | 2 份 | [governance-and-grammar-ratchet](../issues/2026-11-14-governance-and-grammar-ratchet.md) | 2026-11-16 |
+| [2026-11-15-subdir-vocabulary/](2026-11-15-subdir-vocabulary/README.md) · 源码树与测试树的分组词汇 | 源码树与测试树应各自拆出哪些子目录、按什么轴切，才能让同一个概念在两棵树里同名，并让「按名字找东西」这条路可被一条守卫检验？ | 2 份 | [lib-group-vocabulary](../issues/2026-11-15-lib-group-vocabulary.md)；下游 [test-tree-carrier-migration](../../issues/2026-11-15-test-tree-carrier-migration.md)（仅阶段 3，已被取代） | 2026-11-16 |
+| [2026-11-15-test-tree-carrier-mirror/](2026-11-15-test-tree-carrier-mirror/README.md) · 测试树与源码树如何对应 | 测试子目录应如何与源码 carrier 对应，才能在红灯、模块名或动词名处一次找到证明它的文件？ | 2 份 | [test-tree-carrier-migration](../../issues/2026-11-15-test-tree-carrier-migration.md)（仍活跃：阶段 0–2 待落地） | 2026-11-16 |
 
 ## 维护
 
