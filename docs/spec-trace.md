@@ -64,7 +64,7 @@ block instead of scanning the whole table.
 | deployment | The case archive lives under the workspace's run set | `tests/cli/archive.e2e.mjs` :: purge needs the archived run id, --yes, and leaves a session log alone |
 | distribution | The repository states the distribution contract | `tests/contracts/distribution-contract.spec.mjs` :: 68 names the six axes with an owner each |
 | distribution | The pack manifest declares host compatibility and publish metadata | `tests/checks/gates/framework.test.mjs` :: pack manifest, presets, and skills are complete |
-| distribution | The release artifact is reproducible and data-free | `tests/installation/artifact-clean.e2e.mjs` :: a clean tracked surface passes, an untracked packed file fails |
+| distribution | The release artifact is reproducible and data-free | `tests/checks/release/artifact-clean.test.mjs` :: a clean tracked surface passes, an untracked packed file fails |
 | distribution | A clean profile installs the release artifact | gate: pack-install |
 | distribution | The repository exposes one generated handoff directory | `tests/checks/gates/repo-gates.test.mjs` :: dist manual pins version, tarball name, digest, and host baseline |
 | distribution | Pack identity records behavior and assets separately | `tests/lib/case/pack-id.spec.mjs` :: behavior and asset digests move independently |

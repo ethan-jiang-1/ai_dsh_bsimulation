@@ -117,6 +117,10 @@
       "lane": "checks",
       "tests": 3
     },
+    "tests/checks/release/artifact-clean.test.mjs": {
+      "lane": "checks",
+      "tests": 4
+    },
     "tests/checks/release/artifact-manifest.test.mjs": {
       "lane": "checks",
       "tests": 8
@@ -420,10 +424,6 @@
     "tests/hitl/hitl.spec.mjs": {
       "lane": "spec",
       "tests": 8
-    },
-    "tests/installation/artifact-clean.e2e.mjs": {
-      "lane": "e2e",
-      "tests": 4
     },
     "tests/installation/case-boundaries.e2e.mjs": {
       "lane": "e2e",

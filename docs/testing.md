@@ -51,8 +51,8 @@ a misdeclaration.
 `pnpm test` runs every lane; DSH's `pnpm test` runs its unit tier only, so
 `pnpm test:spec` is the closer analogue there.
 
-Measured 2026-11-17 on the grouped test tree: `pnpm test` = 171 files (checks 47 /
-spec 75 / e2e 48 / entry 1), 1371 tests, 0 skipped, 38.6s; the entry lane needs
+Measured 2026-11-17 on the grouped test tree: `pnpm test` = 171 files (checks 48 /
+spec 75 / e2e 47 / entry 1), 1371 tests, 0 skipped, 38.6s; the entry lane needs
 `DSH_BIN="$(type -P dsh)"` on a tree without a vendored Web build, otherwise it
 compiles the vendored CLI from source and stalls. These are cost figures, not a
 gate; the live census is `pnpm test:census` and the

@@ -133,7 +133,7 @@ implementation-level ones are:
 | Claim | Evidence |
 |---|---|
 | Bundle metadata/patch/icon/locale; no `bin`; bounded engine | `checks/gates/pack.mjs` + `tests/checks/gates/framework.test.mjs` |
-| Tarball contents / tracked surface | `checks/release/artifact.mjs` + `tests/checks/release/release-artifact.test.mjs` + `tests/installation/artifact-clean.e2e.mjs` |
+| Tarball contents / tracked surface | `checks/release/artifact.mjs` + `tests/checks/release/release-artifact.test.mjs` + `tests/checks/release/artifact-clean.test.mjs` |
 | Clean install + standalone + uninstall + no pack writes | `checks/release/profile-smoke.mjs` + `pack-install` |
 | Market index is a valid format-1 document | `tests/checks/release/market-index.test.mjs` (pinned host `parseMarketIndex`) |
 | Generated manual repeats the release facts | `tests/checks/release/manual-facts.test.mjs` + `checks/gates/release.mjs` digest row |

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { artifactViolations, trackedPackFiles } from '../../checks/release/artifact.mjs';
+import { artifactViolations, trackedPackFiles } from '../../../checks/release/artifact.mjs';
 
 const valid = [
   'package.json', 'README.md', 'cordis.patch.yml', 'LICENSE',
