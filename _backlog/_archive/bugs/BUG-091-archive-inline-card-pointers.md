@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-16
 severity: P2
 fix: archive-pointer-completeness
+review: agent
+reviewed: 2026-11-16
+reviewer: subagent:ce7882b4-4bf8-4c3c-ab8b-04285e653bef
+review_note: backlog:prove-red BUG-091-archive-inline-card-pointers RED then GREEN; independent review PASS
 ---
 
 # BUG-091: Archive inline card pointers are never checked
@@ -78,7 +82,7 @@ covers an inline card pointer.
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern "an archive inline card pointer follows its archived target" tests/checks/repo-gates.test.mjs` → `not ok 1` with `expected: false, actual: true` because a missing inline `_backlog/issues/...` pointer produced no error. With the reverse patch (inline pass removed) the same test fails.
+- 先红: `node --test --test-name-pattern "an archive inline card pointer follows its archived target" tests/checks/repo-gates.test.mjs` → `not ok 1` with `expected: false, actual: true` because a missing inline _backlog/issues/... pointer produced no error. With the reverse patch (inline pass removed) the same test fails.
 - 后绿: the same test → `ok 1`; the inline pointer to _backlog/issues/2026-01-01-x.md follows _backlog/_archive/issues/2026-01-01-x.md, a missing inline card pointer is reported, and the historical tests/lib/gone.spec.mjs inline path stays green; `pnpm test:checks` and `pnpm openspec:check` pass.
 - 变异: `pnpm backlog:prove-red BUG-091-archive-inline-card-pointers` → RED, then GREEN.
 - diff:

@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-16
 severity: P2
 fix: archive-pointer-completeness
+review: agent
+reviewed: 2026-11-16
+reviewer: subagent:ce7882b4-4bf8-4c3c-ab8b-04285e653bef
+review_note: backlog:prove-red BUG-089-archive-pointer-double-archive RED then GREEN; independent review PASS
 ---
 
 # BUG-089: The archive pointer check misses `../_archive` pointers
@@ -23,7 +27,7 @@ _backlog/_archive/bugs/BUG-015-h0-run-language-not-following-ui.md -> ../_archiv
 `archivePointerErrors` only matches `^\.\.\/(issues|bugs|research)\/`; a
 pointer written as `../_archive/issues/...` is skipped. From the card's
 pre-move home (`_backlog/bugs/`) that pointer resolves to
-`_backlog/_archive/issues/...`, which exists, so this is exactly the
+_backlog/_archive/issues/..., which exists, so this is exactly the
 pre-move-depth pointer the fix was meant to catch.
 
 Contract: `_backlog/AGENTS.md` says archived cards keep their live-card
