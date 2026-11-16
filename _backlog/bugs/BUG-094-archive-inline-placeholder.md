@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-16
 severity: P2
 fix: archive-inline-placeholder
@@ -71,16 +71,30 @@ it has no placeholder case.
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
+- 先红: the reproduction's `checkDocsLinks` returned two errors for the ellipsis tokens; `node --test --test-name-pattern "an archive inline placeholder is not a card pointer" tests/checks/repo-gates.test.mjs` → `not ok 1` with `_backlog/_archive/bugs/BUG-001-x.md -> archive inline card pointer _backlog/issues/... does not resolve (live or archive)` (and the `_archive/issues/...` twin). With the reverse patch (the `...` skip removed) the same test fails.
+- 后绿: the same test → `ok 1`; the reproduction reports 0 errors; a real missing _backlog/issues/gone.md still reports through the existing BUG-091 test; the followed archive target and historical `tests/...` paths stay green; the census was updated for the new repo-gates case; `pnpm test:checks` (54 files) and `pnpm openspec:check` pass.
+- 变异: `pnpm backlog:prove-red BUG-094-archive-inline-placeholder` → RED, then GREEN.
+- diff (the `...` skip is the reverse mutation; the named test fails on the placeholder errors):
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git a/checks/gates/docs-links.mjs b/checks/gates/docs-links.mjs
+index 54338a9..43842ce 100644
+--- a/checks/gates/docs-links.mjs
++++ b/checks/gates/docs-links.mjs
+@@ -75,7 +75,7 @@ function archivePointerErrors(root, errors) {
+     let token;
+     while ((token = inline.exec(text))) {
+       const raw = token[1].split('#')[0];
+-      if (raw.includes('<') || raw.includes('*') || raw.includes('{{') || raw.includes('...')) continue;
++      if (raw.includes('<') || raw.includes('*') || raw.includes('{{')) continue;
+       if (exists(path.resolve(root, raw))) continue;
+       if (!raw.startsWith('_backlog/_archive/')
+         && exists(path.resolve(root, raw.replace(/^_backlog\//, '_backlog/_archive/')))) continue;
 ```
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+- `checks/gates/docs-links.mjs` (archive inline pass)
+- `tests/checks/repo-gates.test.mjs` (new placeholder case)
+- `_backlog/AGENTS.md` (placeholder rule)
+- `checks/test/suite-census.json` (new repo-gates case)
