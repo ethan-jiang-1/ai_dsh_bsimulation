@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-16
 severity: P2
-fix: none
+fix: proof-title-identity
 ---
 
 # BUG-090: A proof can name a substring instead of a test
