@@ -151,8 +151,9 @@ Never move:
 
 - `packages/bizsim-pack/**` — it invalidates the artifact record and the
   assembled model-visible surface; that is a release change, not a move;
-- `snapshots/**`, `openspec/changes/archive/**`, `_backlog/_archive/**` — recorded
-  evidence and history; a stale path there is history, not a carrier;
+- the recorded evidence — `snapshots/`, the OpenSpec change archive, and the
+  archived intent cards under `_backlog` — is history; a stale path there stays
+  as recorded, it is not a carrier;
 - `runs/**` or `runtime/**` — local state.
 
 After the move, run `pnpm verify:fast` and the moved file's lane. `git diff -M`

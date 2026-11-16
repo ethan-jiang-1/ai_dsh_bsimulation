@@ -31,20 +31,21 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const REPORTS = path.join(ROOT, 'runtime/reports/test');
 
-// The host floor. The client half is measured by `--coverage --client` until the
-// `product-file-floor` change can put it under a floor; mixing it into this run
-// would lower the global branch number and hide the host's own debt.
+// The total host floor. The per-file ledger in checks/quality/coverage-baseline.json
+// is the binding gate; this flag makes node fail at the same 85.5 before the
+// ledger runs. Mixing the client half into this run would lower the global
+// branch number and hide the host's own debt.
 const COVERAGE = [
   '--experimental-test-coverage',
   '--test-coverage-lines=90',
-  '--test-coverage-branches=85',
+  '--test-coverage-branches=85.5',
   '--test-coverage-functions=90',
   '--test-coverage-include=packages/bizsim-pack/**',
   '--test-coverage-exclude=**/bsim-data-*/**',
   '--test-coverage-exclude=**/src/client/**',
 ];
-// Informational: a number for the client half, no threshold. The gate that reads
-// this file arrives with `product-file-floor`.
+// The client half has its own scope and its own 66 branch floor, enforced by
+// `checks/verify/coverage.mjs --client`.
 const CLIENT_COVERAGE = [
   '--experimental-test-coverage',
   '--test-coverage-include=packages/bizsim-pack/src/client/**',

@@ -86,7 +86,7 @@ pnpm test            # every lane, one process; works from any cwd
 pnpm test:spec       # the cheap lane (milliseconds per file)
 pnpm test:e2e        # the suites that spawn the product
 pnpm test:bilingual  # fast zh/en regression: dictionaries, tab/form copy, presets, pack (~3s)
-pnpm test:coverage   # same suite; the floor lives in checks/test/run.mjs
+pnpm test:coverage   # same suite; total branch floor in checks/test/run.mjs, per-file ledger in checks/quality/coverage-baseline.json
 ```
 
 Both commands write a JUnit report to `runtime/reports/test/junit.xml` (local,
@@ -116,8 +116,9 @@ Every file resolves fixtures from `tests/helpers/paths.mjs`, never from
 `process.cwd()`. A new suite must keep that property.
 
 The discovered set is tracked in `checks/test/suite-census.json` by path, lane,
-and `test(` count; after an intentional add, move, or case change run
-`pnpm test:census`, then commit the JSON with the suite.
+and static `test(` count (a `.test(` method call or a fixture string also counts;
+it is a drift detector, not the run's case count); after an intentional add,
+move, or case change run `pnpm test:census`, then commit the JSON with the suite.
 
 A new suite must also declare a lane. `checks/test/run.mjs` discovers
 `tests/**` and assigns each file by suffix (or by `tests/checks/`); a file that
@@ -143,7 +144,7 @@ the test corpus and reports a comfortable number that means nothing
 (`tests/checks/test/coverage-scope.test.mjs` fails if the scope is dropped).
 
 Branch coverage is the binding constraint: the reported branch number sits a
-fraction of a point above the floor declared in `package.json`, so a change that
+fraction of a point above the floor declared in `checks/quality/coverage-baseline.json`, so a change that
 drops a branch is expected to add a test, not to lower the floor. Neither number
 is restated here — `pnpm test:coverage` prints both.
 

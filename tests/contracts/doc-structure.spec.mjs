@@ -290,7 +290,9 @@ test('inline test paths name existing files', () => {
   const missing = [];
   for (const rel of files) {
     for (const match of read(rel).matchAll(/`(tests\/[^`]+\.mjs)`/g)) {
-      if (match[1].includes('*')) continue;
+      // A glob or an angle-bracket placeholder is a pattern, not a path claim
+      // (`tests/lib/<name>.spec.mjs`); the same rule docs-links uses.
+      if (/[*<>{}]/.exec(match[1])) continue;
       if (!fs.existsSync(path.join(root, match[1]))) missing.push(`${rel}: ${match[1]}`);
     }
   }

@@ -40,7 +40,8 @@ its owner. The entry lane has one tarball install; the client browser entry stay
 in the dispatch-only `dom-smoke`/`dsh-page` probes.
 
 The discovered suite set is tracked in `checks/test/suite-census.json` with a
-path, lane, and `test(` count per suite; a matching tree keeps `--list`
+path, lane, and static `test(` count per suite (a `.test(` method call or a
+fixture string also counts; it is a drift detector, not the run's case count); a matching tree keeps `--list`
 unchanged, and a missing, moved, new, or case-count-changed suite fails until
 `pnpm test:census` records the deliberate change.
 
@@ -51,8 +52,8 @@ a misdeclaration.
 `pnpm test` runs every lane; DSH's `pnpm test` runs its unit tier only, so
 `pnpm test:spec` is the closer analogue there.
 
-Measured 2026-11-17 on the grouped test tree: `pnpm test` = 171 files (checks 48 /
-spec 75 / e2e 47 / entry 1), 1371 tests, 0 skipped, 38.6s; the entry lane needs
+Measured 2026-11-17 on the grouped test tree: `pnpm test` = 172 files (checks 49 /
+spec 75 / e2e 47 / entry 1), 1382 tests, 0 skipped, 40.1s; the entry lane needs
 `DSH_BIN="$(type -P dsh)"` on a tree without a vendored Web build, otherwise it
 compiles the vendored CLI from source and stalls. These are cost figures, not a
 gate; the live census is `pnpm test:census` and the
