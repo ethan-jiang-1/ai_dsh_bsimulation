@@ -25,7 +25,7 @@ function patchFile(home, profile = 'bizsim') {
 }
 
 /** A profile on disk, optionally with the pack installed as a layer. */
-function makeProfile(home, profile = 'bizsim', { pack = true, patch = '', cli = 'file' } = {}) {
+function makeProfile(home, profile = 'bizsim', { pack = true, patch = '', cli = 'file', dependency = true, presets = 'file' } = {}) {
   const dir = path.join(home, 'profiles', profile);
   fs.mkdirSync(dir, { recursive: true });
   const bundles = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'];
@@ -34,7 +34,7 @@ function makeProfile(home, profile = 'bizsim', { pack = true, patch = '', cli = 
     name: `dsh-profile-${profile}`,
     private: true,
     dsh: { profile: { bundles } },
-    dependencies: pack ? { 'dsh-bizsim-pack': `file:${PACK}` } : {},
+    dependencies: pack && dependency ? { 'dsh-bizsim-pack': `file:${PACK}` } : {},
   };
   fs.writeFileSync(path.join(dir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   if (pack) {
@@ -43,8 +43,12 @@ function makeProfile(home, profile = 'bizsim', { pack = true, patch = '', cli = 
     fs.writeFileSync(path.join(installed, 'package.json'), `${JSON.stringify({ name: 'dsh-bizsim-pack', version })}\n`);
     if (cli === 'file') fs.writeFileSync(path.join(installed, 'scripts', 'bsim', 'cli.mjs'), '#!/usr/bin/env node\n');
     else if (cli === 'dir') fs.mkdirSync(path.join(installed, 'scripts', 'bsim', 'cli.mjs'), { recursive: true });
-    fs.mkdirSync(path.join(installed, 'presets', 'lead', 'skills', 'intake'), { recursive: true });
-    fs.writeFileSync(path.join(installed, 'presets', 'lead', 'skills', 'intake', 'SKILL.md'), '# intake\n');
+    if (presets === 'file') {
+      fs.mkdirSync(path.join(installed, 'presets', 'lead', 'skills', 'intake'), { recursive: true });
+      fs.writeFileSync(path.join(installed, 'presets', 'lead', 'skills', 'intake', 'SKILL.md'), '# intake\n');
+    } else if (presets === 'empty-role') {
+      fs.mkdirSync(path.join(installed, 'presets', 'lead', 'skills'), { recursive: true });
+    }
   }
   fs.writeFileSync(patchFile(home, profile), patch);
   return dir;
@@ -57,7 +61,7 @@ function fakeDsh(root) {
   return file;
 }
 
-function temp({ pack = true, patch = '', cli = 'file' } = {}) {
+function temp({ pack = true, patch = '', cli = 'file', dependency = true, presets = 'file' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-setup-'));
   const home = path.join(root, 'home');
   const workspace = path.join(root, 'project');
@@ -65,7 +69,7 @@ function temp({ pack = true, patch = '', cli = 'file' } = {}) {
   fs.mkdirSync(home, { recursive: true, mode: 0o700 });
   fs.chmodSync(home, 0o700);
   fs.mkdirSync(workspace, { recursive: true });
-  makeProfile(home, 'bizsim', { pack, patch, cli });
+  makeProfile(home, 'bizsim', { pack, patch, cli, dependency, presets });
   return { root, home, workspace, dsh };
 }
 
@@ -116,6 +120,41 @@ test('setup refuses a pack layer without scripts/bsim/cli.mjs', () => {
   const doctor = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
   assert.equal(doctor.status, 1, doctor.stdout + doctor.stderr);
   assert.match(doctor.stdout, /FAIL pack-cli/);
+});
+
+test('setup refuses a pack layer with no preset skills', () => {
+  for (const presets of ['missing', 'empty-role']) {
+    const { home, workspace, dsh } = temp({ presets });
+    const result = bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]);
+    assert.equal(result.status, 2, `${presets}: ${result.stdout}${result.stderr}`);
+    assert.match(result.stderr, /presets/);
+    assert.equal(fs.existsSync(setupFile(home)), false, `${presets}: a failed setup wrote a record`);
+  }
+
+  const { home, workspace, dsh } = temp();
+  assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
+  fs.rmSync(path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack/presets'), { recursive: true, force: true });
+  const doctor = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  assert.equal(doctor.status, 1, doctor.stdout + doctor.stderr);
+  assert.match(doctor.stdout, /FAIL skill-root/);
+});
+
+test('setup refuses a pack that is not a profile dependency', () => {
+  const broken = temp({ dependency: false });
+  const refused = bsim(['setup', '--home', broken.home, '--workspace', broken.workspace, '--dsh', broken.dsh]);
+  assert.equal(refused.status, 2, refused.stdout + refused.stderr);
+  assert.match(refused.stderr, /dependencies|profile dependency/);
+  assert.equal(fs.existsSync(setupFile(broken.home)), false, 'a failed setup wrote a record');
+
+  const { home, workspace, dsh } = temp();
+  assert.equal(bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh]).status, 0);
+  const manifestFile = path.join(home, 'profiles/bizsim/package.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+  delete manifest.dependencies['dsh-bizsim-pack'];
+  fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
+  const doctor = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--no-port']);
+  assert.equal(doctor.status, 1, doctor.stdout + doctor.stderr);
+  assert.match(doctor.stdout, /FAIL pack-dependency/);
 });
 
 test('setup refuses the global home and a workspace inside the pack', () => {

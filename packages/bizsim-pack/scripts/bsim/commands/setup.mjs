@@ -17,6 +17,7 @@ import {
   readSetup,
   resolveHome,
   runDsh,
+  skillRootCheck,
   writeSetup,
 } from '../env.mjs';
 
@@ -160,9 +161,14 @@ export const setup = {
     if (installedIdentity.name !== PACK_NAME) {
       throw new Error(`installed package is ${installedIdentity.name}, not ${PACK_NAME}`);
     }
-    const installedBundles = profileBundles(readJson(path.join(profileDir(home, profile), 'package.json')));
+    const profileManifestFile = path.join(profileDir(home, profile), 'package.json');
+    const profileManifest = readJson(profileManifestFile);
+    const installedBundles = profileBundles(profileManifest);
     if (!installedBundles.includes(PACK_NAME)) {
       throw new Error(`${PACK_NAME} is not in dsh.profile.bundles; rerun dsh plugin add`);
+    }
+    if (!profileManifest.dependencies || !Object.hasOwn(profileManifest.dependencies, PACK_NAME)) {
+      throw new Error(`profile manifest ${profileManifestFile} has ${PACK_NAME} in dsh.profile.bundles but not in dependencies; reinstall the pack with \`dsh plugin --profile ${profile} add <spec>\``);
     }
     const cli = path.join(installedRoot, 'scripts', 'bsim', 'cli.mjs');
     let cliStat = null;
@@ -173,6 +179,10 @@ export const setup = {
     }
     if (!cliStat?.isFile()) {
       throw new Error(`installed pack has no scripts/bsim/cli.mjs at ${cli}; reinstall dsh-bizsim-pack in the profile`);
+    }
+    const skillRoot = skillRootCheck(profileDir(home, profile));
+    if (!skillRoot.ok) {
+      throw new Error(`installed pack has no preset skills: ${skillRoot.detail}; reinstall ${PACK_NAME} in the profile`);
     }
 
     const record = {
