@@ -171,8 +171,10 @@ function main() {
   const surface = surfaceOf({ packRoot, configText, hostVersion });
   const text = `${JSON.stringify(surface, null, 2)}\n`;
 
-  if (stdout) process.stdout.write(text);
-  if (record || (!check && !stdout)) {
+  // Writing is opt-in. A bare invocation used to rewrite the tracked snapshot,
+  // so a reader who ran it to look would silently replace recorded evidence.
+  if (stdout || (!record && !check)) process.stdout.write(text);
+  if (record) {
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, text);
     process.stdout.write(`surface: wrote ${path.relative(ROOT, out)} (${Object.keys(surface.presets).length} presets, ${surface.composition?.ids.length ?? 0} rows)\n`);
