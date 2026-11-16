@@ -73,13 +73,9 @@ value either.
 
 ```diff
 diff --git a/checks/mutants/run.mjs b/checks/mutants/run.mjs
-index 838731f..75b93b7 100644
 --- a/checks/mutants/run.mjs
 +++ b/checks/mutants/run.mjs
-@@ -188,12 +188,7 @@ export function suiteConfigErrors(mutants, root = ROOT) {
-  * that matches no canonical mutant is a configuration error, not a zero-row
-  * success.
-  */
+@@ -191,8 +191,3 @@
 -export function onlySelectionErrors(argv, mutants = MUTANTS) {
 -  const index = argv.indexOf('--only');
 -  if (index < 0) return [];
