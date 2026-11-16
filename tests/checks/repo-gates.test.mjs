@@ -95,6 +95,12 @@ test('an archive inline card pointer follows its archived target', () => {
   expectError(checkDocsLinks(root), /archive inline card pointer _backlog\/issues\/gone\.md does not resolve/, 'missing inline card pointer');
 });
 
+test('an archive inline placeholder is not a card pointer', () => {
+  const root = tempRoot();
+  write(root, '_backlog/_archive/bugs/BUG-001-x.md', 'See `_backlog/issues/...` and `_backlog/_archive/issues/...`.\n');
+  assert.deepEqual(checkDocsLinks(root).errors, []);
+});
+
 test('host-boundary gate catches a vendor/dsh import', () => {
   const root = tempRoot();
   write(root, 'packages/bizsim-pack/src/bad.mjs', "import x from '../../vendor/dsh/x.js';\n");

@@ -75,7 +75,7 @@ function archivePointerErrors(root, errors) {
     let token;
     while ((token = inline.exec(text))) {
       const raw = token[1].split('#')[0];
-      if (raw.includes('<') || raw.includes('*') || raw.includes('{{')) continue;
+      if (raw.includes('<') || raw.includes('*') || raw.includes('{{') || raw.includes('...')) continue;
       if (exists(path.resolve(root, raw))) continue;
       if (!raw.startsWith('_backlog/_archive/')
         && exists(path.resolve(root, raw.replace(/^_backlog\//, '_backlog/_archive/')))) continue;

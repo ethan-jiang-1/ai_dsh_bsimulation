@@ -163,7 +163,7 @@
     },
     "tests/checks/repo-gates.test.mjs": {
       "lane": "checks",
-      "tests": 32
+      "tests": 33
     },
     "tests/checks/report-retention.test.mjs": {
       "lane": "checks",
