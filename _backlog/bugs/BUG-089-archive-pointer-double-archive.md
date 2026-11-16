@@ -83,7 +83,7 @@ is present but unreachable for this shape.
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern "a stale ../_archive pointer is reported" tests/checks/repo-gates.test.mjs` → `not ok 1` with `expected: false, actual: true` because `checkDocsLinks` reported no error for the stale `../_archive` pointer. The real tree had 23 archive-pointer errors before the predicate fix (14 `../_archive` links across nine archived issue/bug cards, plus inline examples). With the reverse patch (no `_archive` in the predicate) the same test fails.
+- 先红: `node --test --test-name-pattern "a stale ../_archive pointer is reported" tests/checks/repo-gates.test.mjs` → `not ok 1` with `expected: false, actual: true` because `checkDocsLinks` reported no error for the stale `../_archive` pointer. The card's original repro reported 0 errors because the predicate did not run; with the predicate enabled the real tree exposed 23 shapes, of which 14 are stale `../_archive` links across nine archived issue/bug cards. After correcting those and scoping inline to issue/bug cards, `checkDocsLinks` reports 0. With the reverse patch (no `_archive` in the predicate) the same test fails.
 - 后绿: the same test → `ok 1`; `checkDocsLinks(process.cwd())` reports 0 errors; the 14 stale pointers are corrected to `../<pool>/...`; `pnpm test:checks` (54 files) and `pnpm openspec:check` pass.
 - 变异: `pnpm backlog:prove-red BUG-089-archive-pointer-double-archive` → RED, then GREEN.
 - diff:
