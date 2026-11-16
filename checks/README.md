@@ -56,7 +56,7 @@ frozen layer are history and out of scope. A row with no frozen reference is a
 **warning**, not a failure: a moved file no archived document happens to name is
 still a real move. A missing or empty input fails, including an absent frozen root,
 so the gate cannot pass by scanning nothing. Negative tests:
-`tests/checks/surface.test.mjs`.
+`tests/checks/gates/surface.test.mjs`.
 
 `doc-maps` keeps the hand-written directory maps equal to the tree: every direct
 child of `checks/`, `tools/`, `tools/dev/`, `probes/`, `probes/analyze/`, `tests/`,
@@ -66,7 +66,7 @@ child of `checks/`, `tools/`, `tools/dev/`, `probes/`, `probes/analyze/`, `tests
 token or a link), every named directory must resolve, and `checks/README.md` must
 name every registered gate. A missing map or an empty child set fails; the map
 list is `MAPS` in `checks/gates/doc-maps.mjs`, and the red fixture lives in
-`tests/checks/repo-gates.test.mjs`.
+`tests/checks/gates/repo-gates.test.mjs`.
 
 `test:coverage` writes `runtime/reports/test/lcov.info`; `posttest:coverage` runs
 `pnpm coverage:gate`. The baseline (`checks/quality/coverage-baseline.json`,
@@ -104,7 +104,7 @@ card/change archive agreement. The state machine is
 manuals' presence/anchors and the doc budgets.
 
 The structural gates have negative tests in
-`tests/checks/repo-gates.test.mjs`; the process gate has a two-way test for the
+`tests/checks/gates/repo-gates.test.mjs`; the process gate has a two-way test for the
 Step 2 capability table. The `hygiene` gate rejects tracked local runtime,
 build, evidence, and home-path content (see
 [docs/guides/64-repo-hygiene.md](../docs/guides/64-repo-hygiene.md)). The
@@ -113,7 +113,7 @@ tag aligned with both (see
 [docs/guides/65-release.md](../docs/guides/65-release.md)). The `openspec` gate runs
 `openspec schema validate bizsim`, `openspec validate --all --strict`, and the
 change/card shape checks in `checks/gates/openspec.mjs`; its negative tests live
-in `tests/checks/openspec-flow.test.mjs`, and the archive-index checker has its
-own tests in `tests/checks/archive-index.test.mjs`. Only a version mismatch is a
+in `tests/checks/gates/openspec-flow.test.mjs`, and the archive-index checker has its
+own tests in `tests/checks/openspec/archive-index.test.mjs`. Only a version mismatch is a
 warning; a missing CLI, a red schema, a red validate, or a malformed change/card
 is an error.

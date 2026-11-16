@@ -26,7 +26,7 @@
     "test:entry": "node checks/test/run.mjs --lane entry --allow-empty",
     "test:checks": "node checks/test/run.mjs --lane checks",
     "test:census": "node checks/test/census.mjs",
-    "test:bilingual": "node --import ./checks/test/preload.mjs --test --test-reporter=spec tests/checks/market-index.test.mjs tests/contracts/locale-default.spec.mjs tests/contracts/cockpit-client.spec.mjs tests/contracts/executive-language.spec.mjs tests/lib/delivery/pack.e2e.mjs tests/lib/run/state.e2e.mjs tests/cli/case-creation.e2e.mjs",
+    "test:bilingual": "node --import ./checks/test/preload.mjs --test --test-reporter=spec tests/checks/release/market-index.test.mjs tests/contracts/locale-default.spec.mjs tests/contracts/cockpit-client.spec.mjs tests/contracts/executive-language.spec.mjs tests/lib/delivery/pack.e2e.mjs tests/lib/run/state.e2e.mjs tests/cli/case-creation.e2e.mjs",
     "pretest:coverage": "node -e \"require('node:fs').mkdirSync('runtime/reports/test',{recursive:true})\"",
     "test:coverage": "node checks/test/run.mjs --all --coverage",
     "test:coverage:client": "node checks/test/run.mjs --all --coverage --client",

@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { proveRed } from '../../../tools/backlog/prove-red.mjs';
+import { write } from '../../helpers/paths.mjs';
+
+const PATCH = [
+  '--- a/guard.mjs',
+  '+++ b/guard.mjs',
+  '@@ -1 +1 @@',
+  '-export const guard = true;',
+  '+export const guard = false;',
+].join('\n');
+
+function card(patch = PATCH) {
+  return `---
+status: 已落修
+opened: 2026-11-14
+severity: P2
+fix: direct
+---
+
+# Bug: guard
+
+## 症状
+
+s
+
+## 根因
+
+r
+
+## 复现
+
+p
+
+## 修好判据
+
+- 永久回归: tests/guard.spec.mjs :: a guard bites
+
+## 红绿证据
+
+- 先红: \`node --test\` -> not ok
+- 后绿: \`node --test\` -> pass
+- 变异: \`pnpm backlog:prove-red bug-guard\`
+
+\`\`\`diff
+${patch}
+\`\`\`
+
+## 修复关联
+
+\`guard.mjs\`
+`;
+}
+
+function repo() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-prove-red-'));
+  execFileSync('git', ['init', '-q'], { cwd: root });
+  execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: root });
+  execFileSync('git', ['config', 'user.name', 'test'], { cwd: root });
+  write(root, 'guard.mjs', 'export const guard = true;\n');
+  write(root, 'tests/guard.spec.mjs', [
+    "import test from 'node:test';",
+    "import assert from 'node:assert/strict';",
+    "import { guard } from '../guard.mjs';",
+    "test('a guard bites', () => assert.equal(guard, true));",
+    '',
+  ].join('\n'));
+  execFileSync('git', ['add', '-A'], { cwd: root });
+  execFileSync('git', ['commit', '-qm', 'fix'], { cwd: root });
+  write(root, '_backlog/bugs/bug-guard.md', card());
+  return root;
+}
+
+test('prove-red applies the reverse patch for RED and the clean tree for GREEN', () => {
+  const root = repo();
+  try {
+    const result = proveRed(root, 'bug-guard');
+    assert.equal(result.ok, true);
+    assert.equal(result.test.file, 'tests/guard.spec.mjs');
+    assert.match(result.red.first, /a guard bites/);
+    assert.equal(result.green.status, 0);
+    const listed = execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: root, encoding: 'utf8' });
+    assert.equal(listed.trim().split('\n\n').length, 1, 'the throwaway worktree was not removed');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('prove-red refuses dirty code and a missing reverse patch', () => {
+  const root = repo();
+  try {
+    fs.appendFileSync(path.join(root, 'guard.mjs'), '// dirty\n');
+    assert.throws(() => proveRed(root, 'bug-guard'), /uncommitted changes/);
+    execFileSync('git', ['checkout', '--', 'guard.mjs'], { cwd: root });
+
+    write(root, '_backlog/bugs/bug-guard.md', card(''));
+    assert.throws(() => proveRed(root, 'bug-guard'), /diff/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

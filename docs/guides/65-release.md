@@ -189,7 +189,7 @@ are skipped, not failed.
 Every value a release can change is rendered from
 `tools/release/manual-facts.mjs`: the package name, version, tarball, engine
 range, baseline, digest, profile name, and port. Prose stays in the template;
-changing a fact is one edit, and `tests/checks/manual-facts.test.mjs` fails when
+changing a fact is one edit, and `tests/checks/release/manual-facts.test.mjs` fails when
 the tracked manual stops repeating it. The artifact manifest is generated from
 the same pack by `checks/release/artifact-manifest.mjs`.
 
@@ -245,7 +245,7 @@ pack compatibility event; widen the ceiling only after the new host is tested.
 
    The generator copies `engines.dsh` unchanged, emits `name@version` as the
    install target, and carries the inline icon plus the declared
-   category/labels/sort keys. `tests/checks/market-index.test.mjs` runs the
+   category/labels/sort keys. `tests/checks/release/market-index.test.mjs` runs the
    pinned host's own `parseMarketIndex` over the generated document, and
    `pnpm verify` refuses a committed index whose version or engine range no
    longer matches the manifest (an absent file is accepted until the first

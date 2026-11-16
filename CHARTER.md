@@ -101,8 +101,8 @@ the policy owns the admission rule.
 ## 11. A test file's name is its evidence lane
 
 - **Invariant:** `.spec.mjs` in-process, `.e2e.mjs` spawns the product, `.entry.mjs` real entry,
-  `tests/checks/*.test.mjs` dev gates; no overlap; the name alone selects the lane.
-- **Owner:** [docs/testing.md](docs/testing.md) + `checks/test/lanes.mjs`; **detector:** `tests/checks/suite-discovery.test.mjs` + the runner.
+  `tests/checks/**/*.test.mjs` policy tests; no overlap; the name alone selects the lane.
+- **Owner:** [docs/testing.md](docs/testing.md) + `checks/test/lanes.mjs`; **detector:** `tests/checks/test/suite-discovery.test.mjs` + the runner.
 - **Anti-pattern:** `*.proc.test.mjs`; a `.test.mjs` outside `tests/checks/`; a suffix absent from the lane table.
 
 ## 12. One artifact channel — fail-closed grammar and contained writes
@@ -118,7 +118,7 @@ the policy owns the admission rule.
 
 - **Invariant:** `checks/` judges, `probes/` shows, `tools/` operates; each root states its face, what it holds and what it refuses on its own first screen and in the contract, and every group carries its root's verb or a registered exception.
 - **Owner:** [surface-contract](docs/surface-contract.md) + [surface-redirects](docs/surface-redirects.md).
-- **Detector:** `pnpm verify` (`surface`); negatives in `tests/checks/surface.test.mjs`.
+- **Detector:** `pnpm verify` (`surface`); negatives in `tests/checks/gates/surface.test.mjs`.
 - **Anti-pattern:** a face named without a holds/refuses statement, an unclassified group, a gate whose scan root no longer exists, or a retired path with no redirect row.
 
 ## See also

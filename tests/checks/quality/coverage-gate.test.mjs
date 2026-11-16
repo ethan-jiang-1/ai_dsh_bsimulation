@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  baselineFrom,
+  coverageProblems,
+  parseLcov,
+} from '../../../checks/quality/coverage-gate.mjs';
+
+function lcov(entries) {
+  return entries.map((entry) => [
+    `SF:${entry.file}`,
+    `LF:${entry.lf}`,
+    `LH:${entry.lh}`,
+    `BRF:${entry.brf}`,
+    `BRH:${entry.brh}`,
+    `FNF:${entry.fnf}`,
+    `FNH:${entry.fnh}`,
+    ...entry.uncoveredLines.map((line) => `DA:${line},0`),
+    'end_of_record',
+  ].join('\n')).join('\n');
+}
+
+const FILE = 'packages/bizsim-pack/src/lib/a.mjs';
+const record = { file: FILE, lf: 10, lh: 8, brf: 10, brh: 8, fnf: 5, fnh: 5, uncoveredLines: [4, 7] };
+
+function baseline(files = {}, extra = {}) {
+  return {
+    format: 3,
+    branchFloor: 0,
+    clientBranchFloor: 0,
+    lineAllowance: 2,
+    clientLineAllowance: 5,
+    files,
+    client: { files: {} },
+    exempt: {},
+    ...extra,
+  };
+}
+
+test('the parser keeps product records and counts uncovered lines', () => {
+  const parsed = parseLcov(lcov([
+    record,
+    { file: 'checks/a.mjs', lf: 1, lh: 1, brf: 1, brh: 1, fnf: 1, fnh: 1, uncoveredLines: [1] },
+  ]));
+  assert.equal(parsed.length, 1);
+  assert.deepEqual(parsed[0].uncoveredLines, [4, 7]);
+});
+
+test('a file within its ledger passes', () => {
+  assert.deepEqual(coverageProblems([record], baseline({ [FILE]: { maxUncovered: 3 } }), { productFiles: [FILE] }), []);
+});
+
+test('a file above its ledger fails, naming the lines', () => {
+  const errors = coverageProblems([record], baseline({ [FILE]: { maxUncovered: 1 } }), { productFiles: [FILE] });
+  assert.match(errors.join('\n'), /2 uncovered line\(s\) exceed the ledger's 1 \(4, 7\)/);
+});
+
+test('a new file with uncovered lines is a reviewed gap, not a silent pass', () => {
+  assert.match(coverageProblems([record], baseline({}), { productFiles: [FILE] }).join('\n'), /new file has 2 uncovered line\(s\)/);
+  const clean = { ...record, uncoveredLines: [] };
+  assert.deepEqual(coverageProblems([clean], baseline({}), { productFiles: [FILE] }), []);
+});
+
+test('a product file with no coverage record fails', () => {
+  assert.match(coverageProblems([], baseline({ [FILE]: { maxUncovered: 3 } }), { productFiles: [FILE] }).join('\n'), /no coverage record/);
+});
+
+test('a stale baseline entry fails', () => {
+  const base = baseline({ 'packages/bizsim-pack/src/lib/gone.mjs': { maxUncovered: 3 } });
+  assert.match(coverageProblems([record], base, { productFiles: [FILE] }).join('\n'), /not a product file/);
+});
+
+test('total branch coverage below the floor fails', () => {
+  const base = baseline({ [FILE]: { maxUncovered: 3 } }, { branchFloor: 90 });
+  assert.match(coverageProblems([record], base, { productFiles: [FILE] }).join('\n'), /total branch coverage 80% is below floor 90%/);
+});
+
+test('an exemption needs a reason and a removal condition, and cannot also be measured', () => {
+  const ok = baseline({}, { exempt: { [FILE]: { reason: 'external runner', remove: 'TODO(owner): when the runner lands' } } });
+  assert.deepEqual(coverageProblems([], ok, { productFiles: [FILE] }), []);
+  const noReason = baseline({}, { exempt: { [FILE]: { remove: 'TODO(x)' } } });
+  assert.match(coverageProblems([], noReason, { productFiles: [FILE] }).join('\n'), /needs a reason/);
+  const both = baseline({ [FILE]: { maxUncovered: 3 } }, { exempt: { [FILE]: { reason: 'x', remove: 'y' } } });
+  assert.match(coverageProblems([record], both, { productFiles: [FILE] }).join('\n'), /cannot be exempt and measured/);
+});
+
+test('update adds the allowance for a new file and never raises an existing ledger', () => {
+  const next = baselineFrom([record], { format: 3 }, { scope: 'files' });
+  assert.equal(next.files[FILE].maxUncovered, 4, 'observed 2 + allowance 2');
+  const kept = baselineFrom([record], { format: 3, files: { [FILE]: { maxUncovered: 1 } } }, { scope: 'files' });
+  assert.equal(kept.files[FILE].maxUncovered, 1, 'an existing lower ledger is kept');
+  assert.equal(next.format, 3);
+});
+
+test('the client scope has its own allowance and preserves the host scope', () => {
+  const previous = {
+    format: 3,
+    files: { host: { maxUncovered: 1 } },
+    client: { files: { c: { maxUncovered: 2 } } },
+    branchFloor: 85.5,
+    clientBranchFloor: 66,
+    lineAllowance: 2,
+    clientLineAllowance: 5,
+  };
+  const next = baselineFrom([record], previous, { scope: 'client' });
+  assert.deepEqual(next.files, previous.files);
+  assert.equal(next.client.files[FILE].maxUncovered, 7, 'observed 2 + client allowance 5');
+  assert.equal(next.branchFloor, 85.5);
+  assert.equal(next.clientBranchFloor, 66);
+});
+
+test('a v2 baseline is refused with the update instruction', () => {
+  const errors = coverageProblems([record], { format: 2, files: {}, branchFloor: 0 }, { productFiles: [FILE] });
+  assert.match(errors.join('\n'), /not format 3/);
+});

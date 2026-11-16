@@ -62,23 +62,23 @@ block instead of scanning the whole table.
 | deployment | Clean removes only deployment metadata | `tests/cli/setup-data.e2e.mjs` :: clean removes only deployment metadata and needs --yes |
 | deployment | The setup record is a per-profile registry | `tests/cli/setup-data.e2e.mjs` :: two profiles keep two records and clean --profile removes one |
 | deployment | The case archive lives under the workspace's run set | `tests/cli/archive.e2e.mjs` :: purge needs the archived run id, --yes, and leaves a session log alone |
-| distribution | The repository states the distribution contract | `tests/checks/distribution-contract.test.mjs` :: 68 names the six axes with an owner each |
-| distribution | The pack manifest declares host compatibility and publish metadata | `tests/checks/framework.test.mjs` :: pack manifest, presets, and skills are complete |
+| distribution | The repository states the distribution contract | `tests/contracts/distribution-contract.spec.mjs` :: 68 names the six axes with an owner each |
+| distribution | The pack manifest declares host compatibility and publish metadata | `tests/checks/gates/framework.test.mjs` :: pack manifest, presets, and skills are complete |
 | distribution | The release artifact is reproducible and data-free | `tests/installation/artifact-clean.e2e.mjs` :: a clean tracked surface passes, an untracked packed file fails |
 | distribution | A clean profile installs the release artifact | gate: pack-install |
-| distribution | The repository exposes one generated handoff directory | `tests/checks/repo-gates.test.mjs` :: dist manual pins version, tarball name, digest, and host baseline |
+| distribution | The repository exposes one generated handoff directory | `tests/checks/gates/repo-gates.test.mjs` :: dist manual pins version, tarball name, digest, and host baseline |
 | distribution | Pack identity records behavior and assets separately | `tests/lib/case/pack-id.spec.mjs` :: behavior and asset digests move independently |
 | distribution | An existing profile installs the pack explicitly | gate: pack-install |
-| distribution | The pack manifest is publishable and its engine range is a bounded tested range | `tests/checks/engine-range-authority.test.mjs` :: the distribution spec and the shipped manifest name the same engine range |
-| distribution | The generated manual names the artifact digest from one fact source | `tests/checks/manual-facts.test.mjs` :: the manual repeats every volatile fact from the one facts source |
-| distribution | A published version yields a valid market index | `tests/checks/market-index.test.mjs` :: a generated index validates against the pinned host and installs a version |
-| distribution | The install surface is the host's own | `tests/checks/install-surface.test.mjs` :: README opens its install section with the three host commands |
-| distribution | A repository market index matches the manifest or is absent | `tests/checks/market-index.test.mjs` :: a committed market-index.json matches the manifest when it exists |
+| distribution | The pack manifest is publishable and its engine range is a bounded tested range | `tests/contracts/engine-range-authority.spec.mjs` :: the distribution spec and the shipped manifest name the same engine range |
+| distribution | The generated manual names the artifact digest from one fact source | `tests/checks/release/manual-facts.test.mjs` :: the manual repeats every volatile fact from the one facts source |
+| distribution | A published version yields a valid market index | `tests/checks/release/market-index.test.mjs` :: a generated index validates against the pinned host and installs a version |
+| distribution | The install surface is the host's own | `tests/contracts/install-surface.spec.mjs` :: README opens its install section with the three host commands |
+| distribution | A repository market index matches the manifest or is absent | `tests/checks/release/market-index.test.mjs` :: a committed market-index.json matches the manifest when it exists |
 | expert-panel | Rubric precedes verdicts | `tests/lib/gates/artifact-gates.spec.mjs` :: panel gate requires the brief to name Basis and scenario inputs |
 | expert-panel | Verdicts are independent and structured | `tests/lib/gates/artifact-gates.spec.mjs` :: panel gate rejects content-free verdicts |
 | expert-panel | The chair preserves dissent | human: PANEL.md is prose; the H1 reviewer decides whether dissent survived, and the gate only requires the file. |
-| host-boundary | The pack imports only public DSH packages | `tests/checks/repo-gates.test.mjs` :: host-boundary gate catches a vendor/dsh import |
-| host-boundary | DSH source is a pinned submodule | `tests/checks/framework.test.mjs` :: vendor/dsh is a pinned submodule, not tracked source |
+| host-boundary | The pack imports only public DSH packages | `tests/checks/gates/repo-gates.test.mjs` :: host-boundary gate catches a vendor/dsh import |
+| host-boundary | DSH source is a pinned submodule | `tests/checks/gates/framework.test.mjs` :: vendor/dsh is a pinned submodule, not tracked source |
 | host-boundary | The host half reads the effective session directory from the public service | `tests/lib/host/host-directory.spec.mjs` :: the public working-directory service wins over the session header |
 | host-boundary | The host half records a portable present receipt | `tests/lib/host/host-receipt.spec.mjs` :: a presented file in a case gets one relative receipt |
 | host-boundary | The bundle defaults the GUI to Chinese | `tests/contracts/locale-default.spec.mjs` :: the bundle sets a Chinese locale base that a profile or user preference overrides |

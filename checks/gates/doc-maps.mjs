@@ -12,6 +12,7 @@ export const MAPS = [
   { file: 'checks/README.md', dir: 'checks', dirs: true, files: true },
   { file: 'probes/analyze/README.md', dir: 'probes/analyze', dirs: false, files: true },
   { file: 'tests/README.md', dir: 'tests', dirs: true, files: false },
+  { file: 'tests/checks/README.md', dir: 'tests/checks', dirs: true, files: true },
   { file: 'tests/helpers/README.md', dir: 'tests/helpers', dirs: true, files: true },
   { file: 'tools/README.md', dir: 'tools', dirs: true, files: true },
   { file: 'tools/dev/README.md', dir: 'tools/dev', dirs: true, files: true },

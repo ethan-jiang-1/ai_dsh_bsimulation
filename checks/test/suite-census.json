@@ -1,223 +1,191 @@
 {
   "schema": 2,
   "suites": {
-    "tests/checks/archive-audit.test.mjs": {
+    "tests/checks/analyze/archive-audit.test.mjs": {
       "lane": "checks",
       "tests": 4
     },
-    "tests/checks/archive-authority.test.mjs": {
-      "lane": "checks",
-      "tests": 2
-    },
-    "tests/checks/archive-change.test.mjs": {
-      "lane": "checks",
-      "tests": 12
-    },
-    "tests/checks/archive-index.test.mjs": {
-      "lane": "checks",
-      "tests": 5
-    },
-    "tests/checks/artifact-manifest.test.mjs": {
-      "lane": "checks",
-      "tests": 8
-    },
-    "tests/checks/backlog-audit.test.mjs": {
+    "tests/checks/analyze/backlog-audit.test.mjs": {
       "lane": "checks",
       "tests": 3
     },
-    "tests/checks/backlog-card.test.mjs": {
+    "tests/checks/analyze/run-audit.test.mjs": {
+      "lane": "checks",
+      "tests": 1
+    },
+    "tests/checks/backlog/backlog-card.test.mjs": {
       "lane": "checks",
       "tests": 8
     },
-    "tests/checks/backlog-move.test.mjs": {
+    "tests/checks/backlog/backlog-move.test.mjs": {
       "lane": "checks",
       "tests": 10
     },
-    "tests/checks/backlog-new.test.mjs": {
+    "tests/checks/backlog/backlog-new.test.mjs": {
       "lane": "checks",
       "tests": 7
     },
-    "tests/checks/complexity.test.mjs": {
+    "tests/checks/backlog/prove-red.test.mjs": {
+      "lane": "checks",
+      "tests": 3
+    },
+    "tests/checks/dev/dev-headless.test.mjs": {
+      "lane": "checks",
+      "tests": 4
+    },
+    "tests/checks/dev/fresh-start.test.mjs": {
+      "lane": "checks",
+      "tests": 4
+    },
+    "tests/checks/e2e/e2e-preflight.test.mjs": {
+      "lane": "checks",
+      "tests": 4
+    },
+    "tests/checks/e2e/probe-report.test.mjs": {
       "lane": "checks",
       "tests": 6
     },
-    "tests/checks/coverage-gate.test.mjs": {
+    "tests/checks/gates/complexity.test.mjs": {
       "lane": "checks",
-      "tests": 11
+      "tests": 6
     },
-    "tests/checks/coverage-scope.test.mjs": {
-      "lane": "checks",
-      "tests": 8
-    },
-    "tests/checks/dev-headless.test.mjs": {
-      "lane": "checks",
-      "tests": 4
-    },
-    "tests/checks/dist-cleanup.test.mjs": {
-      "lane": "checks",
-      "tests": 2
-    },
-    "tests/checks/dist-refresh.test.mjs": {
-      "lane": "checks",
-      "tests": 3
-    },
-    "tests/checks/distribution-contract.test.mjs": {
-      "lane": "checks",
-      "tests": 8
-    },
-    "tests/checks/document-only.test.mjs": {
+    "tests/checks/gates/document-only.test.mjs": {
       "lane": "checks",
       "tests": 16
     },
-    "tests/checks/e2e-preflight.test.mjs": {
+    "tests/checks/gates/framework.test.mjs": {
       "lane": "checks",
       "tests": 4
     },
-    "tests/checks/engine-range-authority.test.mjs": {
-      "lane": "checks",
-      "tests": 2
-    },
-    "tests/checks/export-dist.test.mjs": {
-      "lane": "checks",
-      "tests": 3
-    },
-    "tests/checks/framework.test.mjs": {
-      "lane": "checks",
-      "tests": 4
-    },
-    "tests/checks/fresh-start.test.mjs": {
-      "lane": "checks",
-      "tests": 4
-    },
-    "tests/checks/install-surface.test.mjs": {
-      "lane": "checks",
-      "tests": 4
-    },
-    "tests/checks/lane-ssot.test.mjs": {
-      "lane": "checks",
-      "tests": 3
-    },
-    "tests/checks/ledger-routing.test.mjs": {
+    "tests/checks/gates/ledger-routing.test.mjs": {
       "lane": "checks",
       "tests": 15
     },
-    "tests/checks/local-gates.test.mjs": {
-      "lane": "checks",
-      "tests": 1
-    },
-    "tests/checks/manual-facts.test.mjs": {
-      "lane": "checks",
-      "tests": 5
-    },
-    "tests/checks/manual-shape.test.mjs": {
-      "lane": "checks",
-      "tests": 4
-    },
-    "tests/checks/market-index.test.mjs": {
-      "lane": "checks",
-      "tests": 7
-    },
-    "tests/checks/mutants.test.mjs": {
-      "lane": "checks",
-      "tests": 3
-    },
-    "tests/checks/new-change.test.mjs": {
-      "lane": "checks",
-      "tests": 5
-    },
-    "tests/checks/openspec-config.test.mjs": {
-      "lane": "checks",
-      "tests": 8
-    },
-    "tests/checks/openspec-flow.test.mjs": {
+    "tests/checks/gates/openspec-flow.test.mjs": {
       "lane": "checks",
       "tests": 59
     },
-    "tests/checks/portable-paths.test.mjs": {
-      "lane": "checks",
-      "tests": 5
-    },
-    "tests/checks/probe-report.test.mjs": {
-      "lane": "checks",
-      "tests": 6
-    },
-    "tests/checks/profile-patch-writer.test.mjs": {
-      "lane": "checks",
-      "tests": 3
-    },
-    "tests/checks/prove-red.test.mjs": {
-      "lane": "checks",
-      "tests": 3
-    },
-    "tests/checks/readme-facts.test.mjs": {
-      "lane": "checks",
-      "tests": 3
-    },
-    "tests/checks/readme-manual-commands.test.mjs": {
-      "lane": "checks",
-      "tests": 8
-    },
-    "tests/checks/release-artifact.test.mjs": {
-      "lane": "checks",
-      "tests": 3
-    },
-    "tests/checks/repo-gates.test.mjs": {
+    "tests/checks/gates/repo-gates.test.mjs": {
       "lane": "checks",
       "tests": 33
     },
-    "tests/checks/report-retention.test.mjs": {
-      "lane": "checks",
-      "tests": 1
-    },
-    "tests/checks/research-shape.test.mjs": {
+    "tests/checks/gates/research-shape.test.mjs": {
       "lane": "checks",
       "tests": 16
     },
-    "tests/checks/run-audit.test.mjs": {
+    "tests/checks/gates/schema-gate.test.mjs": {
       "lane": "checks",
       "tests": 1
     },
-    "tests/checks/schema-gate.test.mjs": {
-      "lane": "checks",
-      "tests": 1
-    },
-    "tests/checks/static-shapes.test.mjs": {
+    "tests/checks/gates/static-shapes.test.mjs": {
       "lane": "checks",
       "tests": 8
     },
-    "tests/checks/status-audit.test.mjs": {
-      "lane": "checks",
-      "tests": 5
-    },
-    "tests/checks/suite-discovery.test.mjs": {
-      "lane": "checks",
-      "tests": 12
-    },
-    "tests/checks/surface.test.mjs": {
+    "tests/checks/gates/surface.test.mjs": {
       "lane": "checks",
       "tests": 43
     },
-    "tests/checks/tag-archive.test.mjs": {
-      "lane": "checks",
-      "tests": 2
-    },
-    "tests/checks/tag-artifact.test.mjs": {
+    "tests/checks/gates/terms.test.mjs": {
       "lane": "checks",
       "tests": 6
     },
-    "tests/checks/tag-manifest.test.mjs": {
+    "tests/checks/openspec/archive-change.test.mjs": {
+      "lane": "checks",
+      "tests": 12
+    },
+    "tests/checks/openspec/archive-index.test.mjs": {
       "lane": "checks",
       "tests": 5
     },
-    "tests/checks/terms.test.mjs": {
+    "tests/checks/openspec/new-change.test.mjs": {
       "lane": "checks",
-      "tests": 6
+      "tests": 5
     },
-    "tests/checks/test-home.test.mjs": {
+    "tests/checks/openspec/openspec-config.test.mjs": {
+      "lane": "checks",
+      "tests": 8
+    },
+    "tests/checks/openspec/status-audit.test.mjs": {
+      "lane": "checks",
+      "tests": 5
+    },
+    "tests/checks/quality/coverage-gate.test.mjs": {
+      "lane": "checks",
+      "tests": 11
+    },
+    "tests/checks/quality/mutants.test.mjs": {
+      "lane": "checks",
+      "tests": 3
+    },
+    "tests/checks/release/artifact-manifest.test.mjs": {
+      "lane": "checks",
+      "tests": 8
+    },
+    "tests/checks/release/dist-cleanup.test.mjs": {
       "lane": "checks",
       "tests": 2
     },
-    "tests/checks/verify-entry.test.mjs": {
+    "tests/checks/release/dist-refresh.test.mjs": {
+      "lane": "checks",
+      "tests": 3
+    },
+    "tests/checks/release/export-dist.test.mjs": {
+      "lane": "checks",
+      "tests": 3
+    },
+    "tests/checks/release/manual-facts.test.mjs": {
+      "lane": "checks",
+      "tests": 5
+    },
+    "tests/checks/release/market-index.test.mjs": {
+      "lane": "checks",
+      "tests": 7
+    },
+    "tests/checks/release/release-artifact.test.mjs": {
+      "lane": "checks",
+      "tests": 3
+    },
+    "tests/checks/release/tag-archive.test.mjs": {
+      "lane": "checks",
+      "tests": 2
+    },
+    "tests/checks/release/tag-artifact.test.mjs": {
+      "lane": "checks",
+      "tests": 6
+    },
+    "tests/checks/release/tag-manifest.test.mjs": {
+      "lane": "checks",
+      "tests": 5
+    },
+    "tests/checks/test/coverage-scope.test.mjs": {
+      "lane": "checks",
+      "tests": 8
+    },
+    "tests/checks/test/lane-ssot.test.mjs": {
+      "lane": "checks",
+      "tests": 3
+    },
+    "tests/checks/test/portable-paths.test.mjs": {
+      "lane": "checks",
+      "tests": 5
+    },
+    "tests/checks/test/suite-discovery.test.mjs": {
+      "lane": "checks",
+      "tests": 12
+    },
+    "tests/checks/test/test-home.test.mjs": {
+      "lane": "checks",
+      "tests": 2
+    },
+    "tests/checks/verify/local-gates.test.mjs": {
+      "lane": "checks",
+      "tests": 1
+    },
+    "tests/checks/verify/report-retention.test.mjs": {
+      "lane": "checks",
+      "tests": 1
+    },
+    "tests/checks/verify/verify-entry.test.mjs": {
       "lane": "checks",
       "tests": 3
     },
@@ -317,7 +285,15 @@
       "lane": "spec",
       "tests": 12
     },
+    "tests/contracts/archive-authority.spec.mjs": {
+      "lane": "spec",
+      "tests": 2
+    },
     "tests/contracts/authority.spec.mjs": {
+      "lane": "spec",
+      "tests": 5
+    },
+    "tests/contracts/checks-layout.spec.mjs": {
       "lane": "spec",
       "tests": 5
     },
@@ -357,6 +333,10 @@
       "lane": "spec",
       "tests": 4
     },
+    "tests/contracts/distribution-contract.spec.mjs": {
+      "lane": "spec",
+      "tests": 8
+    },
     "tests/contracts/doc-contract.spec.mjs": {
       "lane": "spec",
       "tests": 24
@@ -365,9 +345,17 @@
       "lane": "spec",
       "tests": 24
     },
+    "tests/contracts/engine-range-authority.spec.mjs": {
+      "lane": "spec",
+      "tests": 2
+    },
     "tests/contracts/executive-language.spec.mjs": {
       "lane": "spec",
       "tests": 3
+    },
+    "tests/contracts/install-surface.spec.mjs": {
+      "lane": "spec",
+      "tests": 4
     },
     "tests/contracts/launch-order.spec.mjs": {
       "lane": "spec",
@@ -377,6 +365,10 @@
       "lane": "spec",
       "tests": 2
     },
+    "tests/contracts/manual-shape.spec.mjs": {
+      "lane": "spec",
+      "tests": 4
+    },
     "tests/contracts/module-surface.spec.mjs": {
       "lane": "spec",
       "tests": 1
@@ -384,6 +376,18 @@
     "tests/contracts/presets.spec.mjs": {
       "lane": "spec",
       "tests": 11
+    },
+    "tests/contracts/profile-patch-writer.spec.mjs": {
+      "lane": "spec",
+      "tests": 3
+    },
+    "tests/contracts/readme-facts.spec.mjs": {
+      "lane": "spec",
+      "tests": 3
+    },
+    "tests/contracts/readme-manual-commands.spec.mjs": {
+      "lane": "spec",
+      "tests": 8
     },
     "tests/contracts/session-trace.spec.mjs": {
       "lane": "spec",

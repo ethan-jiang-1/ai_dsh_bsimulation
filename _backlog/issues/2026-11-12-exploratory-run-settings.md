@@ -94,10 +94,10 @@ fixture**还在跑。搬动恰好是最容易让“绿”与“语义”脱钩�
 
   | 守卫 | 它保证什么 | 它不保证什么 |
   |---|---|---|
-  | `tests/checks/suite-discovery.test.mjs` | 每个套件有唯一 lane；无 orphan / ambiguous；spec 不 spawn；checks 后缀正确 | 套件总数 / 集合；`files.length > 100`；e2e 是否真的 spawn |
+  | `tests/checks/test/suite-discovery.test.mjs` | 每个套件有唯一 lane；无 orphan / ambiguous；spec 不 spawn；checks 后缀正确 | 套件总数 / 集合；`files.length > 100`；e2e 是否真的 spawn |
   | `tests/contracts/doc-structure.spec.mjs` | `src/README` 六组、`tests/lib` 八目录、README 里的 suite 名 | 文件内容语义；用例名；搬动前后的用例集合 |
   | `tests/contracts/spec-trace.spec.mjs` | proof 路径存在；文件里含测试名；internal-helper 按 suite 名排除 | 同名测试串可能命中错文件；归档不查 |
-  | `tests/checks/lane-ssot.test.mjs` | `schema.yaml` 写着 `tests/checks/lane-ssot.test.mjs` 与 lane 后缀 | 其他硬编码路径 |
+  | `tests/checks/test/lane-ssot.test.mjs` | `schema.yaml` 写着 `tests/checks/test/lane-ssot.test.mjs` 与 lane 后缀 | 其他硬编码路径 |
   | `tests/contracts/client-harness.spec.mjs` | 5 个 `tests/contracts/cockpit-*.spec.mjs` 路径存在 | 移动这 5 个文件时的跟随 |
   | `checks/gates/docs-links.mjs` | live docs 的链接与 inline `tests/...` 路径 | archive（有意跳过）、`.md` 之外的引用 |
   | `checks/quality/coverage-gate.mjs` | 产品文件的 per-file uncovered 账本 | 测试文件移动；测试是否真的在跑 |
@@ -113,9 +113,9 @@ fixture**还在跑。搬动恰好是最容易让“绿”与“语义”脱钩�
 
 | ID | 面 | 为什么低置信 | 首批入口 |
 |---|---|---|---|
-| M1 | **发现 / 车道** | 没有 suite / case census；`files.length > 100`；后缀或 `tests/checks/` 边界一改，lane 静默变化；漏搬不红。 | [`checks/test/run.mjs`](../../checks/test/run.mjs)、[`lanes.mjs`](../../checks/test/lanes.mjs)、[`suite-discovery.test.mjs`](../../tests/checks/suite-discovery.test.mjs)、[`package.json`](../../package.json) |
+| M1 | **发现 / 车道** | 没有 suite / case census；`files.length > 100`；后缀或 `tests/checks/` 边界一改，lane 静默变化；漏搬不红。 | [`checks/test/run.mjs`](../../checks/test/run.mjs)、[`lanes.mjs`](../../checks/test/lanes.mjs)、[`suite-discovery.test.mjs`](../../tests/checks/test/suite-discovery.test.mjs)、[`package.json`](../../package.json) |
 | M2 | **被搬文件的语义** | 26/29 纯改名，3 个只改 import；没有逐用例名 / 数量的搬前搬后对照；AC6 只数 `test(`。 | `git show -M`、JUnit XML、[`tests/helpers`](../../tests/helpers/README.md)、fixtures |
-| M3 | **守卫 / 地图的咬合** | `doc-structure` 查名字与目录；`spec-trace` 用 `includes(testName)`；`doc-maps` 只查“每个子项被点名”。搬错时可能仍绿，或红在无关断言。 | [`doc-structure.spec.mjs`](../../tests/contracts/doc-structure.spec.mjs)、[`spec-trace.spec.mjs`](../../tests/contracts/spec-trace.spec.mjs)、[`lane-ssot.test.mjs`](../../tests/checks/lane-ssot.test.mjs)、[`client-harness.spec.mjs`](../../tests/contracts/client-harness.spec.mjs) |
+| M3 | **守卫 / 地图的咬合** | `doc-structure` 查名字与目录；`spec-trace` 用 `includes(testName)`；`doc-maps` 只查“每个子项被点名”。搬错时可能仍绿，或红在无关断言。 | [`doc-structure.spec.mjs`](../../tests/contracts/doc-structure.spec.mjs)、[`spec-trace.spec.mjs`](../../tests/contracts/spec-trace.spec.mjs)、[`lane-ssot.test.mjs`](../../tests/checks/test/lane-ssot.test.mjs)、[`client-harness.spec.mjs`](../../tests/contracts/client-harness.spec.mjs) |
 | M4 | **引用 / 归档** | live docs 的上百处 inline 路径、59 张 bug 卡改号、archive 移动；`docs-links` 有意跳过 archive，归档引用不在任何门禁里。 | [`docs-links.mjs`](../../checks/gates/docs-links.mjs)、[`_backlog/_archive`](../_archive/)、[`openspec/changes/archive`](../../openspec/changes/archive/INDEX.md) |
 | M5 | **命令 / 报表** | `test:<lane>` 选择、JUnit / lcov 目的地、`test:bilingual` 的 7 个显式路径、verify 的 gate 列表；搬动可能改变“跑了什么 / 报表写哪”而不红。 | [`package.json`](../../package.json)、[`checks/test/run.mjs`](../../checks/test/run.mjs)、[`checks/report/junit.mjs`](../../checks/report/junit.mjs)、[`checks/verify`](../../checks/verify/) |
 | M6 | **下一波搬动** | `test-tree-carrier-migration` 约 70 个文件，AC6 只数 `test(`；阶段 1/2 会改 lane 边界、carrier 目录和 `contracts` 解散；没有 pre/post 基线。 | [migration 卡](../_archive/issues/2026-11-15-test-tree-carrier-migration.md)、[research 页](../_archive/research/2026-11-15-test-tree-carrier-mirror/README.md)、[audit 材料](../_archive/research/2026-11-15-test-tree-carrier-mirror/2026-11-15-test-tree-audit.md) |
@@ -832,7 +832,7 @@ issue）；此后到 HEAD `31a922d` 共 **29 次提交**（从开卡基线 `8788
 | 变化 | 坐标 | 对探索的影响 |
 |---|---|---|
 | client `parts/*.js` → `*.mjs`；`client.js` 变为生成物 | `e7acf7d`：删 `parts/54-surfaces-settings.js`，新增 `client/settings.mjs`（374 行），`surfaces/settings.mjs` / `surfaces/brief.mjs` 重命名 | X2/X3 的 `.js` 入口失效；Round 11 的 live 截图早于拆分。`client-modules.spec.mjs` 保证 `client.js` 是模块图的新鲜构建，hook 套件 import 真模块而不是 `new Function` 旧 bundle |
-| 一条 runner + 四条车道 + 隔离 home + skip-is-red | `84564c3` / `18c818a` / `e55c5f6`：`pnpm test` → `checks/test/run.mjs`；`tests/checks/*.test.mjs` 之外的 `.test.mjs` 全部改后缀；`checks/test/preload.mjs` | 直接 `node --test tests/...` 不再是官方入口；证据命令应记 `pnpm test:<lane>`，直接跑只作窄复现。旧卡里的 `1088/1106 pass` 跨了车道口径，不能和新计数直接比 |
+| 一条 runner + 四条车道 + 隔离 home + skip-is-red | `84564c3` / `18c818a` / `e55c5f6`：`pnpm test` → `checks/test/run.mjs`；`tests/checks/**/*.test.mjs` 之外的 `.test.mjs` 全部改后缀；`checks/test/preload.mjs` | 直接 `node --test tests/...` 不再是官方入口；证据命令应记 `pnpm test:<lane>`，直接跑只作窄复现。旧卡里的 `1088/1106 pass` 跨了车道口径，不能和新计数直接比 |
 | 新的永久断言 | `tests/lib/run/run-settings.spec.mjs`（10 条：映射、空 custom、locale-null、atomic、legacy、skill 文案）；`tests/lib/run/posture.spec.mjs`（9 条：缺表、缺列、重复/未知/短行、placeholder、out-of-enum）；`cockpit-cases.e2e.mjs` 的 400 / run-bundle / 缺 payload | X1 的「只有一条 happy-path 路由测试」和 X5 的「duplicate posture 只是观察」前提都不再成立；R1/R2 的多数修复已有命名回归 |
 | 按文件记 `maxUncovered` 的覆盖率账本 | `e641e03`：`checks/quality/coverage-baseline.json` | 选面第一次有了可复算输入：`run-settings.mjs` 2、`posture.mjs` 2、`routes.mjs` 46、`client/settings.mjs` 19、`registration.mjs` 19、`surfaces/settings.mjs` 6 |
 | 新 P0/P1 bug 卡必须答 `## 本该红的检查`；修复写 `- 永久回归:` | `2be24e8`：`tools/backlog/templates/bug.md` + `checks/gates/openspec.mjs` | 本卡方法第 5 步已改；新 bug 卡不能再只写「复现 + oracle」 |

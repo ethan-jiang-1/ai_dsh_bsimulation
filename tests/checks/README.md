@@ -1,0 +1,36 @@
+# tests/checks — repository policy tests, grouped by subject
+
+`tests/checks/` is the `.test.mjs` lane for the repository's own maintenance
+machinery: the judge gates, the operate tools, and the show probes. It is **not**
+a mirror of `checks/`: a suite lives under the group name of the thing it proves,
+whether that group is in `checks/`, `tools/`, or `probes/`. A docs/authority/
+conformance contract lives in [tests/contracts](../contracts/) as `.spec.mjs`,
+not here.
+
+The family directory names are the subject group names from the three entry
+trees. A new suite goes in the family whose group owns the behavior; a new family
+must already exist as a group directory under `checks/`, `tools/`, or `probes/`.
+No flat suites and no nested suites: one suite lives one level deep, in exactly
+one family.
+
+This map is enforced by `tests/contracts/checks-layout.spec.mjs` and by the
+`doc-maps` gate. The layout guard also proves the rule can go red: a flat suite,
+an unknown family, a nested suite, and a missing map row are all rejected.
+
+| Family | Subject group(s) | Suites |
+|---|---|---|
+| `analyze/` | `probes/analyze/` | `archive-audit`, `backlog-audit`, `run-audit` |
+| `backlog/` | `tools/backlog/` | `backlog-card`, `backlog-move`, `backlog-new`, `prove-red` |
+| `dev/` | `tools/dev/` | `dev-headless`, `fresh-start` |
+| `e2e/` | `probes/e2e/` | `e2e-preflight`, `probe-report` |
+| `gates/` | `checks/gates/` | `complexity`, `document-only`, `framework`, `ledger-routing`, `openspec-flow`, `repo-gates`, `research-shape`, `schema-gate`, `static-shapes`, `surface`, `terms` |
+| `openspec/` | `tools/openspec/` | `archive-change`, `archive-index`, `new-change`, `openspec-config`, `status-audit` |
+| `quality/` | `checks/quality/` + `checks/mutants/` | `coverage-gate`, `mutants` |
+| `release/` | `checks/release/` + `tools/release/` | `artifact-manifest`, `dist-cleanup`, `dist-refresh`, `export-dist`, `manual-facts`, `market-index`, `release-artifact`, `tag-archive`, `tag-artifact`, `tag-manifest` |
+| `test/` | `checks/test/` | `coverage-scope`, `lane-ssot`, `portable-paths`, `suite-discovery`, `test-home` |
+| `verify/` | `checks/verify/` | `local-gates`, `report-retention`, `verify-entry` |
+
+Run the lane with `pnpm test:checks`. The suite census is
+[checks/test/suite-census.json](../../checks/test/suite-census.json); after an
+intentional add, move, or case change run `pnpm test:census` and commit the JSON
+with the suite.

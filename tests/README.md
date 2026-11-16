@@ -9,7 +9,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | `hitl/` | the two HITL suites (`hitl`, `egress`): they prove `src/hitl` |
 | `evidence/` | the recorded-turn baseline (`recorded-turn.spec.mjs`): a keyless projection of one real Lead turn from `snapshots/session/lead-short/` |
 | `contracts/` | product contracts: specs, docs↔code tables, module surfaces, authority text |
-| `checks/` | the dev gates and audits themselves (`checks/` infra) |
+| `checks/` | repository policy tests for the gates, operate tools, and show probes; subject-grouped in the [family map](checks/README.md) |
 | `cli/` | end-to-end `bsim` sequences (including init → closed); `surface.e2e.mjs` holds the command/flag surface |
 | `entry/` | one real tarball install into a temp profile; the low-level install gate is `pack-install` in `pnpm verify` |
 | `installation/` | install *logic* against a fake host: home resolution, profile patch, and setup/doctor boundaries; the real tarball entry lives in `entry/` |
@@ -28,7 +28,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | contract | `contracts/` | `pnpm test` | none |
 | CLI | `cli/` | `pnpm test` | a temp workspace + run; these test the command surface itself, not a library rule |
 | installation logic | `installation/` | `pnpm test` | temp `DSH_HOME`; a fake `dsh`, not a real install |
-| dev-gate | `checks/` | `pnpm test` | temp repo fixtures |
+| policy | `checks/` | `pnpm test` | temp repo fixtures; one family per subject group |
 | live probe | `../probes/` | manual / scheduled | Chrome and/or a model; **not** part of `pnpm test` |
 | real DOM | `../probes/e2e/dom-replay.mjs` | `pnpm test:page` | Chrome only; no DSH/model |
 | real DSH page | `../probes/e2e/dsh-page.mjs` | `pnpm test:page:dsh` | npm dsh (tested on rc.5) + Chrome; no model; green on 2026-11-03 (renders the case document in a real host; CI runs it on dispatch only) |
@@ -48,7 +48,7 @@ Every suite declares its lane by suffix; the table lives in
 | `*.spec.mjs` | spec | `pnpm test:spec` | in-process; no child process |
 | `*.e2e.mjs` | e2e | `pnpm test:e2e` | spawn the product or a script |
 | `*.entry.mjs` | entry | `pnpm test:entry` | real browser, host, or tarball |
-| `tests/checks/*.test.mjs` | checks | `pnpm test:checks` | exercise the dev gates |
+| `tests/checks/**/*.test.mjs` | checks | `pnpm test:checks` | exercise the repository gates and maintenance tools |
 
 The cheapest lane that can falsify the claim wins. A spec suite that starts
 spawning is a misdeclaration: the runner refuses to run it — rename the file to
@@ -71,13 +71,13 @@ set of files, not a mandate to read every test.
 | trace and session log | `lib/evidence/` |
 | recorded-turn baseline | `evidence/recorded-turn.spec.mjs` |
 | pack, publish, FINAL readiness | `lib/delivery/` |
-| cockpit | `lib/cockpit/`, `contracts/cockpit-*.test.mjs` |
+| cockpit | `lib/cockpit/`, `contracts/cockpit-*.spec.mjs` |
 | bilingual UI / locale regression | `pnpm test:bilingual` (locale metadata vs dictionaries, tab/form copy, presets/reference, pack, init language) |
 | CLI surface and lifecycle | `cli/surface.e2e.mjs`, `cli/lifecycle.e2e.mjs`, `cli/runs.e2e.mjs` |
 | setup, doctor, clean | `cli/setup.e2e.mjs`, `cli/setup-data.e2e.mjs`, `installation/setup-doctor-boundaries.e2e.mjs` |
-| dev gates and audits | `checks/*.test.mjs` |
+| policy tests (gates, tools, analyzers) | `checks/**/*.test.mjs`, grouped by family |
 | install and release artifact | `installation/*.test.mjs`; the real tarball install is the `pack-install` verify gate; tests cover the install logic only |
-| docs / specs / traceability | `contracts/doc-*.test.mjs`, `contracts/spec-trace.spec.mjs`, `contracts/module-surface.spec.mjs` |
+| docs / specs / traceability | `contracts/doc-*.spec.mjs`, `contracts/spec-trace.spec.mjs`, `contracts/module-surface.spec.mjs` |
 
 Run:
 
@@ -106,7 +106,7 @@ runs `verify` + `test:coverage`. The real tarball install is `pack-install` in
 
 **Hermetic home.** `pnpm test` (and `test:coverage` / `test:bilingual`) preloads
 `checks/test/preload.mjs`, so every test file gets its own empty temp `DSH_HOME`
-marked by `BSIM_TEST_HOME`; `tests/checks/test-home.test.mjs` fails when a test
+marked by `BSIM_TEST_HOME`; `tests/checks/test/test-home.test.mjs` fails when a test
 process sees the developer's global `~/.dsh`. A test that needs session logs
 passes a home explicitly with `withHome` — never the developer's home. Running
 `node --test` directly with `DSH_HOME=~/.dsh` is refused on purpose; use an
@@ -122,7 +122,7 @@ and `test(` count; after an intentional add, move, or case change run
 A new suite must also declare a lane. `checks/test/run.mjs` discovers
 `tests/**` and assigns each file by suffix (or by `tests/checks/`); a file that
 matches no lane, or a unit-lane file that spawns, fails before the run.
-`tests/checks/suite-discovery.test.mjs` holds the pure grammar and the live
+`tests/checks/test/suite-discovery.test.mjs` holds the pure grammar and the live
 tree check, so a suite written, reviewed, and never run is caught.
 
 **What the floor measures, and what it does not.** `pnpm test:coverage` scopes
@@ -140,7 +140,7 @@ by this floor. The client contracts are pinned by
 real-browser entry.
 Keep the `--test-coverage-include` scope in place; without it the same run counts
 the test corpus and reports a comfortable number that means nothing
-(`tests/checks/coverage-scope.test.mjs` fails if the scope is dropped).
+(`tests/checks/test/coverage-scope.test.mjs` fails if the scope is dropped).
 
 Branch coverage is the binding constraint: the reported branch number sits a
 fraction of a point above the floor declared in `package.json`, so a change that

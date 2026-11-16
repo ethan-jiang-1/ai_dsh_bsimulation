@@ -14,7 +14,7 @@ decoration, not evidence.
 | spec | `*.spec.mjs` | `pnpm test:spec` | in-process; no child process | milliseconds |
 | e2e | `*.e2e.mjs` | `pnpm test:e2e` | spawn the product or a script | seconds |
 | entry | `*.entry.mjs` | `pnpm test:entry` | real browser, host, or tarball | one per seam |
-| checks | `tests/checks/*.test.mjs` | `pnpm test:checks` | exercise the dev gates themselves | seconds |
+| checks | `tests/checks/**/*.test.mjs` | `pnpm test:checks` | exercise the repository gates and maintenance tools; subject-grouped | seconds |
 
 This is a CHARTER invariant (§11). The suffixes mirror DSH's vocabulary (`.spec`, `.e2e`, `.test` for its
 `node --test` policy suites) and do not overlap: the name alone selects the
@@ -25,7 +25,7 @@ required lane. They are reserved names, not lanes, until the assets exist.
 
 This table is the SSOT. `openspec/schemas/bizsim/schema.yaml` and the tasks
 template project it into the landing contract, and
-`tests/checks/lane-ssot.test.mjs` fails if the three disagree.
+`tests/checks/test/lane-ssot.test.mjs` fails if the three disagree.
 
 The assembled surface is recorded from a clean tarball install
 (`node checks/release/profile-smoke.mjs --record-surface`) and checked by the
@@ -51,8 +51,8 @@ a misdeclaration.
 `pnpm test` runs every lane; DSH's `pnpm test` runs its unit tier only, so
 `pnpm test:spec` is the closer analogue there.
 
-Measured 2026-11-16 on the handoff tree: `pnpm test` = 169 files (checks 54 /
-spec 66 / e2e 48 / entry 1), 1323 tests, 0 skipped, 179s; the entry lane needs
+Measured 2026-11-17 on the grouped test tree: `pnpm test` = 171 files (checks 47 /
+spec 75 / e2e 48 / entry 1), 1371 tests, 0 skipped, 38.6s; the entry lane needs
 `DSH_BIN="$(type -P dsh)"` on a tree without a vendored Web build, otherwise it
 compiles the vendored CLI from source and stalls. These are cost figures, not a
 gate; the live census is `pnpm test:census` and the

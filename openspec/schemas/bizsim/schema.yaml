@@ -262,9 +262,9 @@ artifacts:
       `docs/testing.md`; the runner (`checks/test/run.mjs`) enforces it. Use
       `*.spec.mjs` for an in-process suite, `*.e2e.mjs` for a suite that spawns
       the product, `*.entry.mjs` for a real browser/host/tarball entry, and
-      `tests/checks/*.test.mjs` only for the dev gates. Name the red test and
+      `tests/checks/**/*.test.mjs` only for the repository policy tests. Name the red test and
       every regression asset in this file with its suffix;
-      `tests/checks/lane-ssot.test.mjs` fails if this schema, the template, and
+      `tests/checks/test/lane-ssot.test.mjs` fails if this schema, the template, and
       the policy disagree.
 
       Example:

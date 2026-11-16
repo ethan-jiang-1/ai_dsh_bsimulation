@@ -8,7 +8,7 @@
 | `gui.sh` | `pnpm dev:gui`: one-command dev GUI; same install/start path as a user, reuse-first, state in `runtime/gui.state` |
 | `headless.sh` | canonical one-shot headless entry: mounts the local credential store into the isolated headless profile, then runs the pinned CLI; refuses a `DSH_HOME` outside `runtime/` |
 | `headless.patch.yml` | the credential-store insert fragment written into the headless profile patch |
-| `lib/headless-store.mjs` | idempotently mounts `@deepseek-ai/dsh-credentials-local` into the isolated headless profile; tested by `tests/checks/dev-headless.test.mjs` |
+| `lib/headless-store.mjs` | idempotently mounts `@deepseek-ai/dsh-credentials-local` into the isolated headless profile; tested by `tests/checks/dev/dev-headless.test.mjs` |
 | `vendor-build.sh` | full host/client build (needs `CI=true pnpm --dir vendor/dsh install --frozen-lockfile --pm-on-fail=ignore`; source CLI does not) |
 | `vendor-host-bundle.config.ts` / `vendor-typert-emit.mjs` | build helpers for the vendored tree |
 | `hooks/pre-commit` | fast local gate: `pnpm verify:fast` on every commit |

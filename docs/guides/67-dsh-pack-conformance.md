@@ -132,11 +132,11 @@ implementation-level ones are:
 
 | Claim | Evidence |
 |---|---|
-| Bundle metadata/patch/icon/locale; no `bin`; bounded engine | `checks/gates/pack.mjs` + `tests/checks/framework.test.mjs` |
-| Tarball contents / tracked surface | `checks/release/artifact.mjs` + `tests/checks/release-artifact.test.mjs` + `tests/installation/artifact-clean.e2e.mjs` |
+| Bundle metadata/patch/icon/locale; no `bin`; bounded engine | `checks/gates/pack.mjs` + `tests/checks/gates/framework.test.mjs` |
+| Tarball contents / tracked surface | `checks/release/artifact.mjs` + `tests/checks/release/release-artifact.test.mjs` + `tests/installation/artifact-clean.e2e.mjs` |
 | Clean install + standalone + uninstall + no pack writes | `checks/release/profile-smoke.mjs` + `pack-install` |
-| Market index is a valid format-1 document | `tests/checks/market-index.test.mjs` (pinned host `parseMarketIndex`) |
-| Generated manual repeats the release facts | `tests/checks/manual-facts.test.mjs` + `checks/gates/release.mjs` digest row |
+| Market index is a valid format-1 document | `tests/checks/release/market-index.test.mjs` (pinned host `parseMarketIndex`) |
+| Generated manual repeats the release facts | `tests/checks/release/manual-facts.test.mjs` + `checks/gates/release.mjs` digest row |
 | Real activation (boot, port accepts, no activation error) | `checks/release/profile-smoke.mjs` (boot) + `pack-install` |
 | Preset layout / bundled skill root resolves (keyless) | `tests/contracts/presets.spec.mjs` :: every preset bundledSkillDir resolves to a real skill root |
 | Pack identity / mismatch / moved run | `tests/lib/gates/agent-pack.e2e.mjs`, `tests/lib/case/portability.e2e.mjs` |

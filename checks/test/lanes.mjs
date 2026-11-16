@@ -7,14 +7,14 @@ import path from 'node:path';
  *
  * The suffixes mirror DSH's vocabulary: `.spec` is the in-process unit spec,
  * `.e2e` runs the shipped product in a child process, `.entry` is the real
- * browser/host/tarball entry, and `.test` is reserved for the dev gates
- * themselves (DSH runs its policy tests with `node --test` and `.test.mjs`).
+ * browser/host/tarball entry, and `.test` is reserved for the repository's
+ * policy tests (DSH runs its policy tests with `node --test` and `.test.mjs`).
  * They do not overlap, so a shell glob can select a lane without the runner.
  */
 export const LANES = [
   {
     id: 'checks',
-    describe: 'the dev gates and audits themselves',
+    describe: 'the repository policy tests (gates, tools, probes)',
     owner: 'tests/checks/',
     suffix: '.test.mjs',
     required: true,
