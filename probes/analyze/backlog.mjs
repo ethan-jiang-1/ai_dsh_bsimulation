@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { repoRoot } from '../../checks/gates/index.mjs';
+import { repoRoot } from '../../checks/gates/lib.mjs';
 import { resolveChange } from '../../checks/gates/lib.mjs';
 import { namedChangesOf, readCard } from '../../tools/backlog/card.mjs';
 import { parseFrontmatter } from '../../tools/backlog/frontmatter.mjs';

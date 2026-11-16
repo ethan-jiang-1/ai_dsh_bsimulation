@@ -19,6 +19,11 @@ objects; this page never means those.
 `tests/helpers` is the shared fixture layer: an entry may import a fixture, never
 a suite or the runner.
 
+Faces are products, not module boundaries. A face may import another face's
+**library**; it must not import `checks/gates/index.mjs` (the 21-gate aggregate),
+`checks/verify/*`, a test suite, or the test runner. The policy test
+`tests/checks/gates/dependency-direction.test.mjs` enforces this.
+
 ## Three surfaces, one per directory
 
 | Surface | Directory | The product that decides it |

@@ -49,6 +49,10 @@
       "lane": "checks",
       "tests": 6
     },
+    "tests/checks/gates/dependency-direction.test.mjs": {
+      "lane": "checks",
+      "tests": 5
+    },
     "tests/checks/gates/document-only.test.mjs": {
       "lane": "checks",
       "tests": 16
