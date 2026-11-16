@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-16
 severity: P2
 fix: census-case-baseline
@@ -82,7 +82,28 @@ path/lane only.
 
 ## 红绿证据
 
-未落地：修复后补先红/后绿/变异。
+- 先红: `node --test --test-name-pattern "the census pins each suite's case count" tests/checks/suite-discovery.test.mjs` → `not ok 1`; before the count schema the temp count mismatch was rejected as an invalid schema, and with the reverse patch (count comparison removed) the test fails because no `census 1, live 2` error is produced. The real removed-block sighting removed one `test(...)` from `run.spec.mjs`: the live-tree test failed with `suite test count changed: tests/lib/run/run.spec.mjs (census 24, live 23)`, and `node checks/test/run.mjs --list` exited 2 with the same message.
+- 后绿: restoring the block returns `--list` to exit 0; the named test → `ok 1`; the census holds 169 schema-2 entries with per-suite counts; `pnpm test:checks` (54 files) and `pnpm test` (169 files) pass; `pnpm openspec:check` passes.
+- 变异: `pnpm backlog:prove-red BUG-087-census-misses-test-cases` → RED, then GREEN.
+- diff (count comparison removed; the named test fails on the missing count error):
+
+```diff
+diff --git a/checks/test/lanes.mjs b/checks/test/lanes.mjs
+index a8c0b84..7e6bfbd 100644
+--- a/checks/test/lanes.mjs
++++ b/checks/test/lanes.mjs
+@@ -242,10 +242,6 @@ export function censusErrors(root) {
+     if (liveLane !== entry.lane) {
+       errors.push(`suite changed lane: ${rel} (census ${entry.lane}, live ${liveLane}); run pnpm test:census to accept the move`);
+     }
+-    const count = testCount(fs.readFileSync(path.join(root, rel), 'utf8'));
+-    if (entry.tests !== count) {
+-      errors.push(`suite test count changed: ${rel} (census ${entry.tests}, live ${count}); run pnpm test:census`);
+-    }
+   }
+   for (const [rel, lane] of live) {
+     if (!Object.hasOwn(census, rel)) {
+```
 
 ## 修复关联
 
