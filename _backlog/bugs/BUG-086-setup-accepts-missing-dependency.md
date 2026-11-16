@@ -1,0 +1,81 @@
+---
+status: 修就绪
+opened: 2026-11-16
+severity: P2
+fix: none
+---
+
+# BUG-086: `bsim setup` accepts a pack that is not a profile dependency
+
+## 症状
+
+A profile can list `dsh-bizsim-pack` in `dsh.profile.bundles`, contain the
+installed package and a CLI, but omit the `dependencies` entry that makes the
+layer installable. `bsim setup` exits 0 and writes the record; `bsim doctor`
+then fails:
+
+```text
+FAIL pack-dependency: dsh-bizsim-pack is not a profile dependency
+```
+
+The setup records a deployment that the read-only validator rejects.
+
+Contract: `openspec/specs/deployment/spec.md` “Setup records an installed
+deployment” says setup verifies the pack is in `dsh.profile.bundles` and on
+disk before writing the record; doctor checks the profile dependency as part of
+the same installed-pack contract.
+
+## 根因
+
+`setup.mjs` reads `installedManifest`, `installedIdentity`, the profile bundle
+list, and the CLI file, but never the profile manifest's `dependencies`.
+Doctor's `pack-dependency` check is separate. A bundle entry alone is not a
+complete installed layer.
+
+Boundary to keep green: a normal `dsh plugin add` profile with both the bundle
+and dependency; the CLI/preflight checks from BUG-077; doctor's warning/error
+level unchanged.
+
+## 复现
+
+`runtime/tmp/explore/setup-hunt/setup-preflight-gaps.mjs` (the
+`missing-dependency` case):
+
+```sh
+node runtime/tmp/explore/setup-hunt/setup-preflight-gaps.mjs
+# missing-dependency: setupStatus 0, doctorStatus 1, FAIL pack-dependency
+```
+
+Evidence: `runtime/tmp/explore/hunt10/setup-preflight-gaps.log`.
+
+## 本该红的检查
+
+`none: P2.` `tests/cli/setup.e2e.mjs`’s `makeProfile` always writes
+`dependencies.dsh-bizsim-pack`; no setup test covers a bundle entry without the
+dependency.
+
+## 修复编组
+
+- 编组: cluster
+- 共同契约: see BUG-085-setup-accepts-missing-presets
+- 同组: BUG-085-setup-accepts-missing-presets
+- 不并组: none
+- 落地顺序: 1/1
+
+## 修好判据
+
+- 永久回归: `tests/cli/setup.e2e.mjs` :: `setup refuses a pack that is not a profile dependency`
+- Setup exits non-zero before writing; the message names the missing
+  `dependencies` entry.
+- Boundary: a normal install still writes; doctor's `pack-dependency` check
+  still reports an already-recorded broken deployment.
+
+## 红绿证据
+
+未落地：修复后补先红/后绿/变异。
+
+## 修复关联
+
+- `packages/bizsim-pack/scripts/bsim/commands/setup.mjs` (preflight)
+- `packages/bizsim-pack/scripts/bsim/commands/doctor.mjs` (`pack-dependency`)
+- `tests/cli/setup.e2e.mjs`

@@ -1,0 +1,82 @@
+---
+status: 修就绪
+opened: 2026-11-16
+severity: P2
+fix: none
+---
+
+# BUG-090: A proof can name a substring instead of a test
+
+## 症状
+
+`docs/spec-trace.md` proofs must name a test; the guard checks
+`read(file).includes(testName)`, so a substring passes. Replace one proof's
+test name with `trace gate`:
+
+```text
+| run-gates | The trace gate reports child session evidence |
+  `tests/lib/evidence/trace.spec.mjs` :: trace gate |
+```
+
+`node --test tests/contracts/spec-trace.spec.mjs` → 6 pass / 0 fail. There is no
+test named `trace gate`; the string only appears inside longer test titles. A
+proof can also be satisfied by a comment or by a different test whose title
+contains the string.
+
+Contract: the assertion says “every proof names an existing test”; a substring
+is not a test name. The trace table is the contract-to-evidence map, so a
+wrong-but-substring proof hides an untested requirement.
+
+## 根因
+
+`tests/contracts/spec-trace.spec.mjs` validates the file with `fs.existsSync`
+and then `read(file).includes(testName)`. It never extracts `test('...')`
+titles or requires an exact title. `docs/spec-trace.md` proof cells are free
+text after `::`; the guard is the only validator.
+
+Boundary to keep green: real test titles with punctuation and backticks; the
+`human:` and `gate:` proof forms; every current proof row.
+
+## 复现
+
+```sh
+python3 - <<'PY'
+p='docs/spec-trace.md'
+s=open(p).read()
+old='| run-gates | The trace gate reports child session evidence | `tests/lib/evidence/trace.spec.mjs` :: trace gate rejects a role-clone child in a full run |'
+new='| run-gates | The trace gate reports child session evidence | `tests/lib/evidence/trace.spec.mjs` :: trace gate |'
+open(p,'w').write(s.replace(old,new,1))
+PY
+node --test tests/contracts/spec-trace.spec.mjs
+git checkout -- docs/spec-trace.md
+```
+
+Evidence: `runtime/tmp/explore/hunt10/spec-trace-substring.log` (6 pass).
+
+## 本该红的检查
+
+`none: P2.` `tests/checks/openspec-flow.test.mjs` covers the proof grammar and
+the helper fence; neither extracts test titles or checks exact membership. The
+current proof check is a substring check, not a name check.
+
+## 修复编组
+
+- 编组: solo
+- 不并组: BUG-081/089 are the proof-seam/archive fences; this is proof identity.
+
+## 修好判据
+
+- 永久回归: `tests/contracts/spec-trace.spec.mjs` :: `a proof must name a real test title`
+- A substring/comment/prefix fails with the requirement and the file; a real
+  title (including punctuation) passes; `gate:` and `human:` forms unchanged.
+- Boundary: every current trace row; the run-protocol map; the helper fence.
+
+## 红绿证据
+
+未落地：修复后补先红/后绿/变异。
+
+## 修复关联
+
+- `tests/contracts/spec-trace.spec.mjs`
+- `docs/spec-trace.md`
+- `checks/gates/openspec.mjs`

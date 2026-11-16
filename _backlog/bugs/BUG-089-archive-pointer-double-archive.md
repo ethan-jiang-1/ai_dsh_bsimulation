@@ -1,0 +1,90 @@
+---
+status: 修就绪
+opened: 2026-11-16
+severity: P2
+fix: none
+---
+
+# BUG-089: The archive pointer check misses `../_archive` pointers
+
+## 症状
+
+Three archived bug cards still link to an archived issue through
+`../_archive/...`:
+
+```text
+_backlog/_archive/bugs/BUG-021-run-settings-entry-label-static.md -> ../_archive/issues/...  (MISSING)
+_backlog/_archive/bugs/BUG-051-utc-date-in-cards.md            -> ../_archive/issues/...  (MISSING)
+_backlog/_archive/bugs/BUG-015-h0-run-language-not-following-ui.md -> ../_archive/issues/...  (MISSING)
+```
+
+`checkDocsLinks(process.cwd())` returns `ok: true, errors: 0`. The new
+`archivePointerErrors` only matches `^\.\.\/(issues|bugs|research)\/`; a
+pointer written as `../_archive/issues/...` is skipped. From the card's
+pre-move home (`_backlog/bugs/`) that pointer resolves to
+`_backlog/_archive/issues/...`, which exists, so this is exactly the
+pre-move-depth pointer the fix was meant to catch.
+
+Contract: `_backlog/AGENTS.md` says archived cards keep their live-card
+pointers resolving; the fix's own comment describes a pointer written for the
+card's pre-move depth. The predicate is narrower than the rule.
+
+## 根因
+
+`archivePointerErrors` in `checks/gates/docs-links.mjs` filters only
+`../issues|bugs|research/`. It does not include the `_archive` pool segment, so
+the three links are neither resolved nor compared against their pre-move home.
+The inline historical test paths must stay exempt; this is a card pointer, not a
+test path.
+
+Boundary to keep green: the three `../../issues/...` links that BUG-083 fixed;
+historical inline test paths; `../_archive/...` pointers to archived research or
+bugs must also resolve.
+
+## 复现
+
+```sh
+for f in _backlog/_archive/bugs/BUG-021-run-settings-entry-label-static.md \
+         _backlog/_archive/bugs/BUG-051-utc-date-in-cards.md \
+         _backlog/_archive/bugs/BUG-015-h0-run-language-not-following-ui.md; do
+  grep -oE '\]\(\.\./_archive/[^)]+\)' "$f"
+done
+node --input-type=module -e "import {checkDocsLinks} from './checks/gates/docs-links.mjs'; console.log(checkDocsLinks(process.cwd()).errors)"
+# []
+```
+
+Evidence: `runtime/tmp/explore/hunt10/archive-pointer-gaps.log` and
+`docs-links.log`.
+
+## 本该红的检查
+
+`none: P2.` The BUG-083 test covers `../issues` and `../research`; it never
+covers `../_archive` (a different first segment). The pre-move resolution logic
+is present but unreachable for this shape.
+
+## 修复编组
+
+- 编组: cluster
+- 共同契约: an archived card's card pointer resolves regardless of syntax (Markdown or inline) and follows an archived target to `_backlog/_archive/...`
+- 同组: BUG-091-archive-inline-card-pointers
+- 不并组: none: no other open card shares archive card-pointer integrity
+- 落地顺序: 1/1
+
+## 修好判据
+
+- 永久回归: `tests/checks/repo-gates.test.mjs` :: `a stale ../_archive pointer is reported`
+- The predicate accepts `issues|bugs|research|_archive` (and any other card
+  pool the archive uses) and resolves the pre-move home; historical test paths
+  remain exempt.
+- Boundary: the 17 correct `../../issues` links; archive research links;
+  inline test paths.
+
+## 红绿证据
+
+未落地：修复后补先红/后绿/变异。
+
+## 修复关联
+
+- `checks/gates/docs-links.mjs` (`archivePointerErrors`)
+- `tests/checks/repo-gates.test.mjs`
+- `_backlog/AGENTS.md`

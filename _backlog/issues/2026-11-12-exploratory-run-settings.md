@@ -258,6 +258,50 @@ suffix move: spec 65 / e2e 49, suite-discovery # pass 5 / # fail 0
 **未跑：** goal 的 live 停/续跑轮（需要一次小预算会话）；R31 的四类守卫对抗矩阵；
 R32 的 `6348fd4` 归档引用全量；R33 的 pending migration 预演。
 
+## Round 31（复审 2026-11-16 修复波：10 张卡）
+
+**选面理由：** 2026-11-16 的 8 个修复都已归档。修复本身是最低置信面：新守卫的边界
+通常比它修的症状窄。本轮只打修复的“下一格”——configured home、setup preflight 的
+其余 doctor 检查、census 的 test-case 维度、mutant 的 preflight/argv、archive 的
+其他指针形状、proof 的身份，以及 `isGlobalHome` 的包含关系。
+
+**本轮边界：** 只读 + keyless；setup 用 fake `dsh`/`HOME`；搬动/守卫探针在 clean
+worktree；不跑 live；不改产品代码/测试/契约；探针在 `runtime/tmp/explore/hunt10/`。
+
+| ID | 假设 | 独立 oracle | 结果 |
+|---|---|---|---|
+| R31-H1 | 配置了自定义 `DSH_HOME` 时，默认 `~/.dsh` 仍被拒绝 | deployment「explicit home → `BSIM_HOME` → `DSH_HOME` → `~/.dsh`」+「outside `$DSH_HOME`」 | **refuted** → [BUG-084](../bugs/BUG-084-configured-home-leaves-global-unprotected.md)（`dshHomeRoots` 是 either/or） |
+| R31-H2 | setup 不会记录 doctor 会因 preset skills 拒绝的部署 | deployment「verify the pack ... on disk」；doctor `skill-root` | **refuted** → [BUG-085](../bugs/BUG-085-setup-accepts-missing-presets.md)（setup 0，doctor FAIL skill-root） |
+| R31-H3 | setup 不会记录 doctor 会因缺少 profile dependency 拒绝的部署 | deployment「pack in bundles and on disk」；doctor `pack-dependency` | **refuted** → [BUG-086](../bugs/BUG-086-setup-accepts-missing-dependency.md)（setup 0，doctor FAIL pack-dependency） |
+| R31-H4 | census 固定的是“同一个套件+同一组用例”，不只是路径 | BUG-079 的 baseline 意图；migration AC6 的 `test(` 计数 | **refuted** → [BUG-087](../bugs/BUG-087-census-misses-test-cases.md)（删一个 test 块，8 pass，169 files） |
+| R31-H5 | mutant preflight 拒绝任何非 suite 的 regular file | `checks/mutants/run.mjs` 的“narrowest suite”；lane grammar | **refuted** → [BUG-088](../bugs/BUG-088-mutant-suite-regular-file.md)（`tests/README.md` 仍 1/1 killed） |
+| R31-H6 | archive pointer 检查覆盖 `../_archive/...` 的 pre-move 指针 | BUG-083 的 pre-move-depth 规则 | **refuted** → [BUG-089](../bugs/BUG-089-archive-pointer-double-archive.md)（3 张卡；`checkDocsLinks` 0 errors） |
+| R31-H7 | proof 必须命名一个真实 test title，不是子串 | `spec-trace.spec.mjs` 的“names an existing test” | **refuted** → [BUG-090](../bugs/BUG-090-spec-trace-substring-proof.md)（`:: trace gate` 仍 6 pass） |
+| R31-H8 | archive 的 inline card pointer 也被检查 | `_backlog/AGENTS.md` 的 archived-card pointer 规则 | **refuted** → [BUG-091](../bugs/BUG-091-archive-inline-card-pointers.md)（两处内联指针随目标归档而断；docs-links 0） |
+| R31-H9 | 未知的 `--only` mutant id 是配置错误 | `--only` 的选择语义；BUG-082 的 config-error 先例 | **refuted** → [BUG-092](../bugs/BUG-092-mutant-unknown-only-green.md)（`--only M99` → `0/0 killed`，exit 0） |
+| R31-H10 | `~/.dsh` 的后代也算 global home | deployment「Global home」+ 仓规「never write `~/.dsh`」 | **refuted** → [BUG-093](../bugs/BUG-093-nested-home-inside-global.md)（`~/.dsh/nested` setup exit 0） |
+
+**实跑与证据：**
+
+- setup：`runtime/tmp/explore/setup-hunt/configured-home-probe.mjs`、
+  `setup-preflight-gaps.mjs`、`nested-global-home.mjs`；输出在
+  `runtime/tmp/explore/hunt10/{configured-home,setup-preflight-gaps,nested-global-home}.log`。
+- census：worktree `runtime/tmp/explore/census-probe`，删一个 test 块后
+  `census-suite.log` / `census-discovery.log` / `census-list.log`。
+- mutant：worktree `runtime/tmp/explore/mutants-head`，
+  `mutant-nonsuite.log`（`tests/README.md` → KILLED）与
+  `mutant-unknown-only.log`（`--only M99` → 0/0）。
+- proof：worktree `runtime/tmp/explore/spec-trace-probe`，
+  `spec-trace-substring.log`（6 pass）。
+- archive：`archive-pointer-gaps.log` + `docs-links.log`（0 errors）。
+- 所有探针后恢复；`git status -- tests/` 干净（worktree 的 `vendor` 不作为测试面）。
+
+**结果：** 10 个 confirmed，全部 P2；已直接开卡并置 `修就绪`、`fix: none`。本轮
+未改产品代码、测试、契约。goal 的 live 面仍未跑（R34）。
+
+**未跑：** goal live 的 stop/续跑/blocked；pending migration 的预演；R32 的
+`6348fd4` 全量归档引用；全量 `pnpm test`（本轮只跑窄探针）。
+
 ## 历史：run-settings 面（Round 1–28）
 
 > 以下为原卡 2026-11-12 → 2026-11-13 的记录，保留原文与旧结论；不再排轮。
@@ -1142,21 +1186,19 @@ publish 的 FINAL identity。旧 client 复现（poll/cases/process/run-set/loca
 
 ## 下一步
 
-1. **R30 已完成（见 Round 30）**：setup / goal 邻面 + 搬动守卫，8 张 P2 卡已开并置
-   `修就绪`；goal 面只做了 keyless 复核，live 仍未跑。
-2. **R31（M3）· 守卫咬合矩阵**：在对照树里做四类破坏（藏套件、改后缀、搬回、proof
-   重锚），记录哪条守卫红、红在什么断言；R30 已把前两类开成 BUG-079/080/081，R31
-   补 `doc-structure` / `doc-maps` / `spec-trace` 的其余咬合面。
-3. **R32（M1/M2/M4）· 两波旧改名与引用**：对 `84564c3`（53）与 `18c818a`（113）做
+1. **R30 / R31 已完成**：R30 开 8 张 setup/搬动卡；R31 复审修复波再开 10 张
+   （BUG-084..093）。R30 的 8 张已由 2026-11-16 修复波归档；R31 的 10 张仍为
+   `修就绪`、`fix: none`。goal face 只有 keyless 复核，live 仍未跑。
+2. **R32（M1/M2/M4）· 两波旧改名与引用**：对 `84564c3`（53）与 `18c818a`（113）做
    parent / child 的逐用例集合与内容 allowlist；`6348fd4` 的 59 张卡改号 + 归档移动
    + live docs 的 inline 路径；`pnpm test:checks`、`docs-links`、`test:bilingual` 在
    clean worktree 各跑一次，记录 file / case 计数与报表落点。
-4. **R33（M6）· 给下一波搬动预演**：在 worktree 里按 migration 卡的阶段 1 搬一族
-   `tests/checks`，用 R30 的 census 做 pre/post；把 recipe 交给 migration 卡 owner，
-   不改那张卡。若 R33 证明 AC6 不够，补 BUG-079 的修好判据或开 test-harness 卡。
-5. **R34（可选）· goal live**：一次小预算会话验 H0 stop 的 goal complete、H2 前
+3. **R33（M6）· 给下一波搬动预演**：在 worktree 里按 migration 卡的阶段 1 搬一族
+   `tests/checks`，用 census + per-file case baseline 做 pre/post；把 recipe 交给
+   migration 卡 owner，不改那张卡。若 R33 证明 AC6 不够，补 BUG-087 的修好判据。
+4. **R34（可选）· goal live**：一次小预算会话验 H0 stop 的 goal complete、H2 前
    pause/resume、blocked 终态；跑不了就保留 owner，不把 keyless 合同当 live 证据。
-6. **收口**：M1–M6 每面至少一轮或写明未跑 + owner；confirmed 全部有卡或观察；
+5. **收口**：M1–M6 每面至少一轮或写明未跑 + owner；confirmed 全部有卡或观察；
    `pnpm backlog:status` 无阻塞；按 0-change `已结 --review` 关闭，不留“没有副作用”
    的结论。
 
