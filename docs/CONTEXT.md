@@ -79,6 +79,21 @@ remains the frame authority. The case **map** is `README.md`; the phase contract
 is `reference/PHASES.md`. The case manual `AGENTS.md` is a router, not a second
 manual.
 
+## Repository surfaces (维护面)
+
+Not the acceptance face (`验收面`, L0–L4) of [evaluation.md](evaluation.md), and
+not the client or model-visible surface. A **maintenance surface** names one entry
+you run by hand, by the one thing it mainly produces. The rules, this repo's
+groups, and the exception table live in [surface-contract](surface-contract.md);
+the words below are their register, not a second definition.
+
+| Term | Definition | Carrier |
+|---|---|---|
+| 维护面 / surface | one hand-run entry, classified by the one product it mainly produces; not the acceptance face | [contract](surface-contract.md) |
+| judge | the product is a verdict — it can go red, and a hook, CI, or an acceptance acts on it | [contract](surface-contract.md) |
+| show | the product is evidence — red means "come look", it blocks nothing | [contract](surface-contract.md) |
+| operate | the product is persistent state; `run` starts a process, `act` can stop halfway | [contract](surface-contract.md) |
+
 ## Naming discipline
 
 Package name, preset ids, tool wire names, event names, and slot names are

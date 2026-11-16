@@ -135,6 +135,7 @@ One route per decision; rationale lives in the linked change, spec, or research.
 | <a id="d137"></a>D137 | Every bug = fix change plus reproducible red→green | [h](home.md#d137) |
 | <a id="d138"></a>D138 | One artifact channel; seam proofs; itemized ACs | [h](home.md#d138) |
 | <a id="d139"></a>D139 | Fail-closed artifact channel; writes emit G17–G20 | [h](home.md#d139) |
+| <a id="d140"></a>D140 | Maintenance surfaces: judge/show/operate by product; `checks/` stays mixed; moves deferred | [h](home.md#d140) |
 
 ## Superseded / Void
 

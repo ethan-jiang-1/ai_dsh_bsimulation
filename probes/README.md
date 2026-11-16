@@ -1,6 +1,8 @@
 # probes — debugging only
 
-Probes are not gates. Use them to inspect a live composition or session:
+> 面：show（`dom-replay` 是 CI judge 例外；`acceptance-setup`/`preflight`/`report`/`session-log` 是非面）。与目录名冲突时，以合同例外表为准。规则 = [surface-contract](../docs/surface-contract.md)。
+
+Probes are not gates, with the one CI exception named above. Use them to inspect a live composition or session:
 
 - [e2e/](e2e/README.md) — nine scripts: six drive or replay a page, three are
   helpers. **Drivers:** `session.mjs` starts the dev GUI and Chrome, drives one

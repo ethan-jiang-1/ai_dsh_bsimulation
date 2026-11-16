@@ -1,5 +1,7 @@
 # dev — tracked developer environment
 
+> 面：operate（run + act）；`env.sh` 与 `overlays/` 是配置（非面）。与目录名冲突时，以合同例外表为准。规则 = [surface-contract](../docs/surface-contract.md)。
+
 | File | Role |
 |---|---|
 | `env.sh` | `DSH_HOME` isolation and bare-`dsh` interception (source it) |

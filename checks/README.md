@@ -1,5 +1,7 @@
 # checks — development gates
 
+> 面：mixed（judge + show + operate，待拆）。例外是多数，不是少数；与目录名或本页标题冲突时，以合同例外表为准。分组与例外 = [surface-contract](../docs/surface-contract.md)。
+
 | Dir / file | Role |
 |---|---|
 | `verify/` | aggregate L0 entry (`pnpm verify`), the fast `pnpm verify:fast` (skips `pack-artifact`/`pack-install`), the fast `pnpm typecheck` entry, `pnpm coverage:gate`, and the bridge alone in `verify/openspec.mjs` (`pnpm openspec:check`) |

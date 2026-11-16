@@ -33,11 +33,11 @@ The chain is a budget: reach a narrow, task-specific diff without reading every 
 vendor/dsh/                  pinned DSH submodule (gitlink; init before use)
 packages/bizsim-pack/        the only publish unit: presets/skills/run scaffold/bsim/client
 _dist/                      generated handoff: tarball (ignored) + tracked 安装手册.md
-dev/                         tracked dev env: env.sh, gui.sh, headless.sh, vendor-build.sh, hooks, overlays
+dev/                         面：operate（run+act）：env.sh / gui.sh / headless.sh / vendor-build.sh / hooks / overlays
 runtime/                     gitignored dev DSH home and smoke residue
 runs/                        this repo's gitignored dev run set (a workspace)
-checks/                      dev gates and audits
-probes/                      live observation (page render, page turn, session log)
+checks/                      面：mixed（待拆）：judge（verify/gates/quality/mutants）+ show（audit）+ operate（backlog/openspec/build/evidence/release act 半）
+probes/                      面：show：cdp / e2e / session；dom-replay 是 CI judge 例外；setup/preflight/report/session-log 是非面
 tests/                       keyless tests
 snapshots/                   tracked observation fixtures (page, session log, assembled surface)
 docs/                        current contracts, design, guides
@@ -46,7 +46,7 @@ openspec/                    contract: specs / changes / templates; manual `open
 ```
 No `notes/` lifecycle directory. No `_backlog/plans/`. A change's design
 reasoning lives in `openspec/changes/<id>/design.md`; cross-change decisions
-get one line in [docs/decisions.md](docs/decisions.md).
+get one line in [docs/decisions.md](docs/decisions.md). A maintenance surface（面）is declared, not inferred from a directory name: [surface-contract](docs/surface-contract.md).
 
 ## Workflow
 
