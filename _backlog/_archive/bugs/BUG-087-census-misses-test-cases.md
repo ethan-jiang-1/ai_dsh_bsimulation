@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-16
 severity: P2
 fix: census-case-baseline
+review: agent
+reviewed: 2026-11-16
+reviewer: subagent:2be22ac6-2f14-4fdc-b44f-b57495605809
+review_note: backlog:prove-red BUG-087-census-misses-test-cases RED then GREEN; independent review PASS
 ---
 
 # BUG-087: The suite census pins paths but not test cases
