@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-16
 severity: P2
-fix: none
+fix: mutant-runner-config
 ---
 
 # BUG-088: A regular non-suite mutant target is still reported KILLED

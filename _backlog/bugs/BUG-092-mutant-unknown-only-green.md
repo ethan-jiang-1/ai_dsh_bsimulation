@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-16
 severity: P2
-fix: none
+fix: mutant-runner-config
 ---
 
 # BUG-092: An unknown mutant `--only` id exits 0 with 0/0 killed
