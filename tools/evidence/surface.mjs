@@ -4,14 +4,19 @@
  * client inject list, and the runtime composition ids, captured as one
  * reviewable JSON file.
  *
- *   node tools/evidence/surface.mjs --home runtime/harness-home --record
  *   node tools/evidence/surface.mjs --home runtime/harness-home --check
  *   node tools/evidence/surface.mjs --pack packages/bizsim-pack --stdout
+ *   node tools/evidence/surface.mjs --home runtime/harness-home --record --out runtime/surface/dev.json
  *
  * `--home` reads the pack installed in that DSH home and the real
  * `dsh --profile bizsim --dump-config`; without it only the pack half is
  * available. The snapshot is keyless; a recorded model turn is a separate card
  * (it needs a credential).
+ *
+ * The tracked `snapshots/surface/assembled.json` has one writer:
+ * `node checks/release/profile-smoke.mjs --record-surface`, because it records
+ * from a clean tarball install. This CLI records a scratch copy under
+ * `runtime/` by default; pass `--out` for a deliberate destination.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -150,9 +155,12 @@ function main() {
   const argv = process.argv.slice(2);
   const home = flag(argv, '--home', null);
   const packArg = flag(argv, '--pack', null);
-  const out = path.resolve(flag(argv, '--out', DEFAULT_OUT));
   const record = argv.includes('--record');
   const check = argv.includes('--check');
+  // Recording defaults to a scratch copy: the tracked snapshot belongs to the
+  // clean-tarball release smoke, not to a developer home.
+  const scratch = path.join(ROOT, 'runtime/reports/surface/assembled.json');
+  const out = path.resolve(flag(argv, '--out', record ? scratch : DEFAULT_OUT));
   const stdout = argv.includes('--stdout');
 
   const packRoot = packArg
@@ -178,6 +186,7 @@ function main() {
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, text);
     process.stdout.write(`surface: wrote ${path.relative(ROOT, out)} (${Object.keys(surface.presets).length} presets, ${surface.composition?.ids.length ?? 0} rows)\n`);
+    if (out !== DEFAULT_OUT) process.stdout.write('surface: tracked snapshot is recorded by checks/release/profile-smoke.mjs --record-surface\n');
   }
   if (check) {
     if (!fs.existsSync(out)) {
