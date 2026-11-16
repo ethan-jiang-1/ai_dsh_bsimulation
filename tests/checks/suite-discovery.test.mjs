@@ -90,22 +90,40 @@ test('a removed suite, a lane change, or a new suite fails against the census', 
   const suite = path.join(root, 'tests/lib/a.spec.mjs');
   fs.mkdirSync(path.dirname(suite), { recursive: true });
   fs.mkdirSync(path.dirname(censusFile), { recursive: true });
-  fs.writeFileSync(suite, '// a\n');
-  const writeCensus = (suites) => fs.writeFileSync(censusFile, `${JSON.stringify({ schema: 1, suites }, null, 2)}\n`);
+  fs.writeFileSync(suite, "test('a', () => {});\n");
+  const writeCensus = (suites) => fs.writeFileSync(censusFile, `${JSON.stringify({ schema: 2, suites }, null, 2)}\n`);
   try {
-    writeCensus({ 'tests/lib/a.spec.mjs': 'spec' });
+    writeCensus({ 'tests/lib/a.spec.mjs': { lane: 'spec', tests: 1 } });
     assert.deepEqual(censusErrors(root), []);
 
-    writeCensus({ 'tests/lib/a.spec.mjs': 'e2e' });
+    writeCensus({ 'tests/lib/a.spec.mjs': { lane: 'e2e', tests: 1 } });
     assert.match(censusErrors(root).join('; '), /suite changed lane: tests\/lib\/a\.spec\.mjs \(census e2e, live spec\)/);
 
     fs.rmSync(suite);
-    writeCensus({ 'tests/lib/a.spec.mjs': 'spec' });
+    writeCensus({ 'tests/lib/a.spec.mjs': { lane: 'spec', tests: 1 } });
     assert.match(censusErrors(root).join('; '), /suite missing from the live tree: tests\/lib\/a\.spec\.mjs \(lane spec\)/);
 
-    fs.writeFileSync(suite, '// a\n');
+    fs.writeFileSync(suite, "test('a', () => {});\n");
     writeCensus({});
     assert.match(censusErrors(root).join('; '), /suite is not in the tracked census: tests\/lib\/a\.spec\.mjs \(lane spec\)/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the census pins each suite's case count", () => {
+  assert.deepEqual(censusErrors(ROOT), [], 'the live census must carry every suite and count');
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'census-count-'));
+  const suite = path.join(root, 'tests/lib/a.spec.mjs');
+  const censusFile = path.join(root, 'checks/test/suite-census.json');
+  fs.mkdirSync(path.dirname(suite), { recursive: true });
+  fs.mkdirSync(path.dirname(censusFile), { recursive: true });
+  fs.writeFileSync(suite, "test('a', () => {});\ntest('b', () => {});\n");
+  fs.writeFileSync(censusFile, `${JSON.stringify({ schema: 2, suites: { 'tests/lib/a.spec.mjs': { lane: 'spec', tests: 1 } } }, null, 2)}\n`);
+  try {
+    const errors = censusErrors(root);
+    assert.match(errors.join('; '), /suite test count changed: tests\/lib\/a\.spec\.mjs \(census 1, live 2\)/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

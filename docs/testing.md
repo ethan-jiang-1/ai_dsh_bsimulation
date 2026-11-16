@@ -39,9 +39,10 @@ file — do not silence the runner. An empty lane is a visible state and must na
 its owner. The entry lane has one tarball install; the client browser entry stays
 in the dispatch-only `dom-smoke`/`dsh-page` probes.
 
-The discovered suite set is tracked in `checks/test/suite-census.json`; a
-matching tree keeps `--list` unchanged, and a missing, moved, or new suite fails
-until `pnpm test:census` records the deliberate change.
+The discovered suite set is tracked in `checks/test/suite-census.json` with a
+path, lane, and `test(` count per suite; a matching tree keeps `--list`
+unchanged, and a missing, moved, new, or case-count-changed suite fails until
+`pnpm test:census` records the deliberate change.
 
 A suite that starts a child process is an `e2e` suite even when it lives under
 `tests/lib/`. The directory names the subject; the suffix names the evidence.
