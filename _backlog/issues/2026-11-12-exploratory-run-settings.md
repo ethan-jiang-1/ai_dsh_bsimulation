@@ -271,8 +271,8 @@ worktree；不跑 live；不改产品代码/测试/契约；探针在 `runtime/t
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
 | R31-H1 | 配置了自定义 `DSH_HOME` 时，默认 `~/.dsh` 仍被拒绝 | deployment「explicit home → `BSIM_HOME` → `DSH_HOME` → `~/.dsh`」+「outside `$DSH_HOME`」 | **refuted** → [BUG-084](../_archive/bugs/BUG-084-configured-home-leaves-global-unprotected.md)（`dshHomeRoots` 是 either/or） |
-| R31-H2 | setup 不会记录 doctor 会因 preset skills 拒绝的部署 | deployment「verify the pack ... on disk」；doctor `skill-root` | **refuted** → [BUG-085](../bugs/BUG-085-setup-accepts-missing-presets.md)（setup 0，doctor FAIL skill-root） |
-| R31-H3 | setup 不会记录 doctor 会因缺少 profile dependency 拒绝的部署 | deployment「pack in bundles and on disk」；doctor `pack-dependency` | **refuted** → [BUG-086](../bugs/BUG-086-setup-accepts-missing-dependency.md)（setup 0，doctor FAIL pack-dependency） |
+| R31-H2 | setup 不会记录 doctor 会因 preset skills 拒绝的部署 | deployment「verify the pack ... on disk」；doctor `skill-root` | **refuted** → [BUG-085](../_archive/bugs/BUG-085-setup-accepts-missing-presets.md)（setup 0，doctor FAIL skill-root） |
+| R31-H3 | setup 不会记录 doctor 会因缺少 profile dependency 拒绝的部署 | deployment「pack in bundles and on disk」；doctor `pack-dependency` | **refuted** → [BUG-086](../_archive/bugs/BUG-086-setup-accepts-missing-dependency.md)（setup 0，doctor FAIL pack-dependency） |
 | R31-H4 | census 固定的是“同一个套件+同一组用例”，不只是路径 | BUG-079 的 baseline 意图；migration AC6 的 `test(` 计数 | **refuted** → [BUG-087](../bugs/BUG-087-census-misses-test-cases.md)（删一个 test 块，8 pass，169 files） |
 | R31-H5 | mutant preflight 拒绝任何非 suite 的 regular file | `checks/mutants/run.mjs` 的“narrowest suite”；lane grammar | **refuted** → [BUG-088](../bugs/BUG-088-mutant-suite-regular-file.md)（`tests/README.md` 仍 1/1 killed） |
 | R31-H6 | archive pointer 检查覆盖 `../_archive/...` 的 pre-move 指针 | BUG-083 的 pre-move-depth 规则 | **refuted** → [BUG-089](../bugs/BUG-089-archive-pointer-double-archive.md)（3 张卡；`checkDocsLinks` 0 errors） |

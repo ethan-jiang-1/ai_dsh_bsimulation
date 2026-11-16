@@ -125,6 +125,7 @@ so a reader can load one capability block instead of scanning the whole table.
 | deployment | Setup verifies the recorded CLI exists | `tests/cli/setup.e2e.mjs` :: setup refuses a pack layer without scripts/bsim/cli.mjs |
 | deployment | The resolved default home is a protected root | `tests/cli/init-workspace.e2e.mjs` :: init refuses the default global DSH home when DSH_HOME is unset |
 | deployment | Every DSH-owned home is a protected root | `tests/cli/init-workspace.e2e.mjs` :: init refuses the default global home even when another DSH_HOME is configured |
+| deployment | Setup verifies the profile dependency and preset skills | `tests/cli/setup.e2e.mjs` :: setup refuses a pack layer with no preset skills |
 | run-protocol | Phases advance only through bsim | `tests/cli/surface.e2e.mjs` :: advance refuses a phase jump and leaves state unchanged |
 | run-protocol | state.json has exactly one writer | `tests/cli/concurrency.e2e.mjs` :: a held lock fails a second writer closed, then the writer proceeds |
 | run-protocol | BP and Basis are frozen | `tests/lib/run/run.spec.mjs` :: structure gate rejects a Basis changed after freeze |

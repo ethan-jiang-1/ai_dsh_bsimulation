@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-16
 severity: P2
 fix: setup-preflight-completeness
+review: agent
+reviewed: 2026-11-16
+reviewer: agent:deepseek-harness
+review_note: backlog:prove-red BUG-085-setup-accepts-missing-presets RED then GREEN; agent self-review, distribution seam (not guarded)
 ---
 
 # BUG-085: `bsim setup` accepts a pack layer with no preset skills

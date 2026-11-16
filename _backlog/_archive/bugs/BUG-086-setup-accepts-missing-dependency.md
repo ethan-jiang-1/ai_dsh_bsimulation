@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-16
 severity: P2
 fix: setup-preflight-completeness
+review: agent
+reviewed: 2026-11-16
+reviewer: agent:deepseek-harness
+review_note: backlog:prove-red BUG-086-setup-accepts-missing-dependency RED then GREEN; agent self-review, distribution seam (not guarded)
 ---
 
 # BUG-086: `bsim setup` accepts a pack that is not a profile dependency
