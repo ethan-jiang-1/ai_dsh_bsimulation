@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-16
 severity: P2
-fix: none
+fix: census-case-baseline
 ---
 
 # BUG-087: The suite census pins paths but not test cases
