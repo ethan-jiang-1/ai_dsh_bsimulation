@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-16
 severity: P2
-fix: none
+fix: archive-pointer-completeness
 ---
 
 # BUG-091: Archive inline card pointers are never checked
