@@ -62,6 +62,37 @@ test('docs-links gate does not rewrite archive history', () => {
   assert.deepEqual(checkDocsLinks(root).errors, []);
 });
 
+test('docs-links fails a glob that matches nothing', () => {
+  const root = tempRoot();
+  write(root, 'docs/a.md', 'See `tests/lib/*.spec.mjs` for the proof.\n');
+  expectError(checkDocsLinks(root), /inline glob tests\/lib\/\*\.spec\.mjs matches nothing/, 'docs-links');
+  write(root, 'tests/lib/one.spec.mjs', '// present\n');
+  assert.deepEqual(checkDocsLinks(root).errors, []);
+});
+
+test('docs-links resolves a relative token beside the document, and a named root at the repo root', () => {
+  const root = tempRoot();
+  write(root, 'tests/installation/one.e2e.mjs', '// present\n');
+  write(root, 'tests/README.md', 'See `installation/*.test.mjs`.\n');
+  expectError(checkDocsLinks(root), /inline glob installation\/\*\.test\.mjs matches nothing/, 'docs-links');
+  write(root, 'tests/README.md', 'See `installation/*.e2e.mjs`.\n');
+  assert.deepEqual(checkDocsLinks(root).errors, []);
+
+  // A named root must not fall back to the document's directory: `checks/**`
+  // in tests/README must not silently mean tests/checks/**.
+  write(root, 'tests/checks/one.test.mjs', '// present\n');
+  write(root, 'tests/README.md', 'See `checks/**/*.test.mjs`.\n');
+  expectError(checkDocsLinks(root), /inline glob checks\/\*\*\/\*\.test\.mjs matches nothing/, 'docs-links');
+  write(root, 'tests/README.md', 'See `tests/checks/**/*.test.mjs`.\n');
+  assert.deepEqual(checkDocsLinks(root).errors, []);
+});
+
+test('docs-links leaves explicit run-relative paths out of scope', () => {
+  const root = tempRoot();
+  write(root, 'docs/a.md', 'The run shows `./logs/present.jsonl` and `basis/BASIS.md`.\n');
+  assert.deepEqual(checkDocsLinks(root).errors, []);
+});
+
 test('archive card pointers resolve without re-checking historical test paths', () => {
   const root = tempRoot();
   write(root, '_backlog/issues/2026-01-01-x.md', '# live\n');

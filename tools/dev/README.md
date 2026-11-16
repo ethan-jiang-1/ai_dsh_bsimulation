@@ -65,7 +65,7 @@ the documents still describe the product path first.
 |---|---|---|---|---|---|
 | P1 | run-local `bin/bsim` resolution | `REPO_FALLBACK` when `bsim` is not on `PATH` | `PATH` (the profile's `.bin`) | yes — a moved run needs a fallback (67 §4.2), but both resolvers must pick the **same** branch | `tests/cli/resolver.e2e.mjs`; `bsim --which` |
 | P2 | install shape | `link:./packages/bizsim-pack` for edit-and-reload | `name@version` from a registry, or a tarball | **no** for release claims — a linked install exposes the checkout (including its `node_modules`); the tarball ships only `files` | `pack-artifact` + `pack-install` gates; `docs/guides/62-plugin-authoring.md` |
-| P3 | runtime and home | vendored tree: built `lib/bin.js` when present, tsx source fallback, or installed `dsh` via `--dsh-bin` when the vendor Web build is absent, under `runtime/harness-home` | installed `dsh`, the user's own `DSH_HOME` | yes — isolation requires it (63) | `dev-isolation` gate; `tools/dev/env.sh` |
+| P3 | runtime and home | vendored tree: built `<dsh>/lib/bin.js` when present, tsx source fallback, or installed `dsh` via `--dsh-bin` when the vendor Web build is absent, under `runtime/harness-home` | installed `dsh`, the user's own `DSH_HOME` | yes — isolation requires it (63) | `dev-isolation` gate; `tools/dev/env.sh` |
 | P4 | rebuild | `rm -rf runtime/harness-home/profiles/<p>` | `dsh plugin add/remove` then restart | yes — but the incremental path is what users hit, so `profile-smoke` exercises it | `checks/release/profile-smoke.mjs` |
 | P5 | `bsim setup --dsh` | an explicit wrapper path | the `dsh` on `PATH` | yes — CI has no installed CLI | `checks/release/profile-smoke.mjs` |
 | P6 | overlays | `tools/dev/overlays/*.yml` passed with `--patch` | none | yes — a green run **with an overlay** is not a product result; re-collect it without one | `docs/guides/64-repo-hygiene.md` |
@@ -95,7 +95,7 @@ is a known blocker for a fresh Web build. If it is blocked, launch with the
 installed DSH (`--dsh-bin`); the page then comes from that installation, not from
 `vendor/dsh`.
 
-Do **not** copy `lib/client.js` from the global DSH install:
+Do **not** copy `<dsh>/lib/client.js` from the global DSH install:
 `docs/guides/63-dev-environment.md` lists that as interference. If a Web build is
 required, fix the vendored toolchain or get explicit authorization to relax the
 isolation contract first. A dev home that already has a built

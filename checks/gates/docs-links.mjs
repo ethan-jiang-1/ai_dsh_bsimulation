@@ -90,6 +90,53 @@ function archivePointerErrors(root, errors) {
   }
 }
 
+/**
+ * A token resolves when a file exists there, or a glob matches at least one
+ * file. A glob that matches nothing is how `installation/*.test.mjs` and a
+ * pre-move `checks/**` hide: the old scan skipped every token containing `*`.
+ */
+function resolves(candidate) {
+  if (!candidate.includes('*')) return exists(candidate);
+  try {
+    return fs.globSync(candidate).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Generated or local-only trees: a doc may name them even when a clone is empty. */
+const LOCAL_ONLY = ['runtime/', 'runs/', '_dist/', 'node_modules/', '.git/'];
+
+/**
+ * The places a backticked path may be written relative to: the repo root, the
+ * document's own directory, or the pack root. A bare relative token (no known
+ * repo root) is only a path claim when its first segment is a real directory
+ * beside the document, at the root, or in the pack; otherwise it is a
+ * run-bundle path such as `basis/BASIS.md` and is not this tree's business.
+ */
+function tokenCandidates(root, file, token) {
+  const known = /^(?:tests|checks|docs|probes|tools|packages|dev|_backlog|openspec|snapshots|scripts|src|vendor)\//.test(token);
+  const dir = path.dirname(file);
+  if (known) {
+    // A named top-level root is repo- or pack-relative, never "next to this
+    // document": allowing that is how `checks/**` in tests/README passed by
+    // silently meaning tests/checks/**.
+    return [
+      path.join(root, token),
+      path.join(root, 'packages/bizsim-pack', token),
+    ];
+  }
+  if (token.startsWith('./') || token.startsWith('../')) return [];
+  if (LOCAL_ONLY.some((prefix) => token.startsWith(prefix))) return [];
+  const first = token.split('/')[0];
+  const candidates = [];
+  for (const base of [dir, root, path.join(root, 'packages/bizsim-pack')]) {
+    const head = path.join(base, first);
+    if (exists(head) && fs.statSync(head).isDirectory()) candidates.push(path.join(base, token));
+  }
+  return candidates;
+}
+
 export function checkDocsLinks(root) {
   const errors = [];
   const roots = [
@@ -135,20 +182,20 @@ export function checkDocsLinks(root) {
     // often than a markdown link. A stale one reads as "that file is gone" to a
     // fresh agent, so resolve the same way a reader would: repo root, the
     // document's own directory, or the pack root for pack-relative paths.
-    // Only repo-owned roots: a run bundle's own paths (`basis/BASIS.md`, ...) live
-    // inside a user's workspace and must not be resolved against this tree.
-    const code = /`((?:tests|checks|docs|probes|tools|packages|dev|_backlog|openspec|snapshots|scripts|src|vendor)\/[A-Za-z0-9_./-]+\.[a-z]{2,5})`/g;
+    // A token that starts with a slash-bearing first segment is a claim; a
+    // run-bundle path whose first segment exists nowhere here is not. Globs
+    // must match at least one file: a skipped `*` is how a moved path hides.
+    const code = /`((?:[A-Za-z0-9_.-]+\/)+[A-Za-z0-9_./*-]+\.[a-z]{2,5})`/g;
     if (!DEAD_PATH_REGISTRIES.has(rel)) {
       while ((match = code.exec(text))) {
         const token = match[1];
-        if (token.includes('<') || token.includes('*') || OPTIONAL_BUILD_OUTPUTS.has(token)) continue;
-        const candidates = [
-          path.join(root, token),
-          path.resolve(path.dirname(file), token),
-          path.join(root, 'packages/bizsim-pack', token),
-        ];
-        if (!candidates.some((candidate) => exists(candidate))) {
-          errors.push(`${path.relative(root, file)} -> inline path ${token} does not resolve`);
+        if (token.includes('<') || token.includes('{') || OPTIONAL_BUILD_OUTPUTS.has(token)) continue;
+        const candidates = tokenCandidates(root, file, token);
+        if (candidates.length === 0) continue;
+        if (!candidates.some(resolves)) {
+          errors.push(token.includes('*')
+            ? `${path.relative(root, file)} -> inline glob ${token} matches nothing`
+            : `${path.relative(root, file)} -> inline path ${token} does not resolve`);
         }
       }
     }

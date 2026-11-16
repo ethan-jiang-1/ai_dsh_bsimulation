@@ -75,8 +75,8 @@ set of files, not a mandate to read every test.
 | bilingual UI / locale regression | `pnpm test:bilingual` (locale metadata vs dictionaries, tab/form copy, presets/reference, pack, init language) |
 | CLI surface and lifecycle | `cli/surface.e2e.mjs`, `cli/lifecycle.e2e.mjs`, `cli/runs.e2e.mjs` |
 | setup, doctor, clean | `cli/setup.e2e.mjs`, `cli/setup-data.e2e.mjs`, `installation/setup-doctor-boundaries.e2e.mjs` |
-| policy tests (gates, tools, analyzers) | `checks/**/*.test.mjs`, grouped by family |
-| install and release artifact | `installation/*.test.mjs`; the real tarball install is the `pack-install` verify gate; tests cover the install logic only |
+| policy tests (gates, tools, analyzers) | `tests/checks/**/*.test.mjs`, grouped by family |
+| install and release artifact | `installation/` (install logic) and `entry/` (real tarball); the real install gate is `pack-install` |
 | docs / specs / traceability | `contracts/doc-*.spec.mjs`, `contracts/spec-trace.spec.mjs`, `contracts/module-surface.spec.mjs` |
 
 Run:
