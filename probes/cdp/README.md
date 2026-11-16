@@ -31,6 +31,9 @@ built Web client, so it can never be a keyless repository check.
 
 ## Run
 
+`page-probe.mjs` is the only entry here; it prints the title, visible text,
+affordances, console errors and a screenshot.
+
 ```sh
 node probes/cdp/page-probe.mjs \
   --url 'http://127.0.0.1:3110/?token=…' \

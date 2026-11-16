@@ -71,6 +71,10 @@ the page turn belongs to that workspace and preset. An empty workspace still
 proves the page path, not a product run. What it does not prove: answer quality,
 a fresh-clone build, or a human review.
 
+Two helpers are shared, not drivers: `preflight.mjs` holds the prerequisite and
+workspace checks the page drivers call before they type, and `report.mjs` writes
+the JSON report and its dated copies.
+
 Artifacts always land next to `--out`: the JSON report as `report.json`, a
 dated copy under `<out-dir>/reports/<ISO>.json` for every run (a second probe in
 the same directory cannot erase the first run's evidence), the success
@@ -146,7 +150,7 @@ DOM/CSS of the document, not DSH slot hydration. CI runs it as `dom-smoke`.
 pnpm test:page:decision
 ```
 
-This uses a signed-in dev home (`runtime/harness-home` by default) and the
+`decision-signedin.mjs` uses a signed-in dev home (`runtime/harness-home` by default) and the
 project workspace `runtime/page-decision/project`; it creates a fixture case,
 opens the real page's BizSim tab, binds the live session to the run, and
 requires the rendered `.bsim-doc` to carry the decision call. It needs provider
@@ -157,7 +161,7 @@ restores it in a `finally`; the temporary nested case is removed.
 
 ## New simulation first screen (no model)
 
-`cockpit-shot.mjs --view new --try-submit` starts the real GUI, opens the
+`cockpit-shot.mjs` (`--view new --try-submit`) starts the real GUI, opens the
 right-pane **New simulation**, and records the D88 task statement plus the
 empty-form refusal ("Not yet submittable: missing ..."). It writes a PNG and a
 JSON report; this is evidence, not a gate. Pass `--dsh-home` with a profile that

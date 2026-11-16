@@ -41,8 +41,9 @@ The suite map, fixtures, and helpers: [tests/README](../README.md).
 
 ## Suites that drive the CLI
 
-`lib/` names the **subject** under test, not the mechanism: a rule that lives in
-`lib/` is still a library rule when the only public door is the command line.
+The directory names the **subject** under test, not the mechanism: a rule that
+lives in a lib group is still a library rule when the only public door is the
+command line.
 These suites spawn `bsim` (or a shell) instead of importing a module, so they are
 slower and they can fail for environment reasons. The list is checked against the
 source by `tests/contracts/doc-structure.spec.mjs`; a suite that starts spawning

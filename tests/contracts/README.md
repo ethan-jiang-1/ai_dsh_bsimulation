@@ -1,0 +1,55 @@
+# tests/contracts — what ships, and what the docs promise
+
+> Read when: you are changing the pack, the install surface, the cockpit
+> documents, the distribution contract, or a README fact that a test repeats.
+
+Thirty `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
+no child process, no model, no browser. They assert the **written and shipped
+contract** — the pack's assembled surface, the install and distribution
+promises, the cockpit documents, the authority carriers, and the traceability
+tables. They are not policy tests for the maintenance tools; those live in
+[tests/checks](../checks/README.md).
+
+`checks-layout.spec.mjs` is the one conformance guard for the test tree itself:
+it keeps [tests/checks](../checks/README.md) subject-grouped. It lives here
+because it asserts a written layout contract, not a gate's behavior; the gate
+policy suites stay under `tests/checks/`.
+
+| Suite | Proves |
+|---|---|
+| `archive-authority.spec.mjs` | a live page cites a decision, not an archived card, as the reason |
+| `authority.spec.mjs` | authority carriers describe the pinned submodule, not a tracked copy |
+| `checks-layout.spec.mjs` | the `tests/checks/` tree is subject-grouped and its map is complete |
+| `client-harness.spec.mjs` | every client contract suite imports the shared harness |
+| `client-modules.spec.mjs` | `client.js` is the fresh build of the module graph |
+| `cockpit-client.spec.mjs` | the pack declares its client bundle and package edges |
+| `cockpit-documents.spec.mjs` | the brief, decision and process documents render without a fetch or a model |
+| `cockpit-first-screen.spec.mjs` | the first screen keeps the D88 task statement in both locales |
+| `cockpit-settings-client.spec.mjs` | the composer entry records the active locale through the browser route |
+| `cockpit-shell.spec.mjs` | the cockpit shell fills the pane and owns its scroll |
+| `cockpit-surface.spec.mjs` | `askOptions` lists every option with recommended and recorded flags |
+| `data-card.spec.mjs` | every card table carries the ten per-fact columns |
+| `distribution-contract.spec.mjs` | guide 68 names the six distribution axes with an owner each |
+| `doc-contract.spec.mjs` | every documented `--gate` list equals the gate registry |
+| `doc-structure.spec.mjs` | docs page shape, read-when, See also, the lib/helper maps, and inline test paths |
+| `engine-range-authority.spec.mjs` | the distribution spec and the shipped manifest name the same engine range |
+| `executive-language.spec.mjs` | the five presets carry the case-language rule |
+| `install-surface.spec.mjs` | the README opens its install section with the three host commands |
+| `launch-order.spec.mjs` | the dev launcher performs only the native DSH order |
+| `locale-default.spec.mjs` | the bundle sets a Chinese locale base that a profile or user preference overrides |
+| `manual-shape.spec.mjs` | the generated manual carries the ten install sections |
+| `module-surface.spec.mjs` | the pack's public module surface matches its declared map |
+| `presets.spec.mjs` | only the Lead has the web tool face |
+| `profile-patch-writer.spec.mjs` | exactly one module writes the user profile patch |
+| `readme-facts.spec.mjs` | the root README repeats the release version, tarball and DSH range |
+| `readme-manual-commands.spec.mjs` | every README command resolves to a real package script |
+| `session-trace.spec.mjs` | the session trace fixture exposes preset, persona, tool face, assistant and turn end |
+| `spec-trace.spec.mjs` | every requirement has exactly one proof row |
+| `stale-phrases.spec.mjs` | live carriers do not repeat retired phrases |
+| `surface.spec.mjs` | the recorded surface matches the pack the tarball ships |
+
+## See also
+
+- Which suite proves which requirement: [docs/spec-trace.md](../../docs/spec-trace.md)
+- The lane grammar: [docs/testing.md](../../docs/testing.md)
+- The policy lane: [tests/checks](../checks/README.md)

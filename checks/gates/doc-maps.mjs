@@ -11,8 +11,13 @@ import { exists } from './lib.mjs';
 export const MAPS = [
   { file: 'checks/README.md', dir: 'checks', dirs: true, files: true },
   { file: 'probes/analyze/README.md', dir: 'probes/analyze', dirs: false, files: true },
+  { file: 'probes/e2e/README.md', dir: 'probes/e2e', dirs: false, files: true },
+  { file: 'probes/cdp/README.md', dir: 'probes/cdp', dirs: false, files: true },
+  { file: 'probes/session/README.md', dir: 'probes/session', dirs: false, files: true },
   { file: 'tests/README.md', dir: 'tests', dirs: true, files: false },
   { file: 'tests/checks/README.md', dir: 'tests/checks', dirs: true, files: true },
+  { file: 'tests/contracts/README.md', dir: 'tests/contracts', dirs: false, files: true },
+  { file: 'tests/lib/README.md', dir: 'tests/lib', dirs: true, files: false },
   { file: 'tests/helpers/README.md', dir: 'tests/helpers', dirs: true, files: true },
   { file: 'tools/README.md', dir: 'tools', dirs: true, files: true },
   { file: 'tools/dev/README.md', dir: 'tools/dev', dirs: true, files: true },
