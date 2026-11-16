@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GATE_LIST } from '../../checks/gates/index.mjs';
 import { MUTANTS } from '../../checks/mutants/run.mjs';
-import { internalHelperSuites, seamProofErrors } from '../../checks/gates/openspec.mjs';
+import { internalHelperSuites, proofTitleErrors, seamProofErrors, testTitles } from '../../checks/gates/openspec.mjs';
 
 const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const GATE_NAMES = new Set(GATE_LIST.map(([name]) => name));
@@ -69,7 +69,7 @@ test('every proof names an existing test, a registered gate, or a human review r
     assert.ok(match, `${label} proof must be \`path\` :: test name, gate: <name>, or human: reason`);
     const [, file, testName] = match;
     assert.ok(fs.existsSync(path.join(root, file)), `${label} names a missing file: ${file}`);
-    assert.ok(read(file).includes(testName), `${label} names a test that ${file} does not contain: ${testName}`);
+    assert.ok(testTitles(read(file)).includes(testName), `${label} names a test title ${file} does not contain: ${testName}`);
   }
 });
 
@@ -89,6 +89,31 @@ test('gate proofs use a registered gate name', () => {
   assert.equal(gateName('gate: pack-install'), 'pack-install');
   assert.equal(gateName('`pack-install`'), null);
   assert.equal(GATE_NAMES.has(gateName('gate: not-a-gate')), false);
+});
+
+test('a proof must name a real test title', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-trace-title-'));
+  const trace = path.join(tmp, 'docs/spec-trace.md');
+  const suite = path.join(tmp, 'tests/lib/x.spec.mjs');
+  fs.mkdirSync(path.dirname(trace), { recursive: true });
+  fs.mkdirSync(path.dirname(suite), { recursive: true });
+  fs.writeFileSync(suite, "test('trace gate rejects a role-clone child', () => {});\n");
+  const row = (proof) => `| run-gates | The trace gate reports child session evidence | ${proof} |\n`;
+  try {
+    fs.writeFileSync(trace, row('`tests/lib/x.spec.mjs` :: trace gate'));
+    assert.match(proofTitleErrors(tmp).join('; '), /does not name an exact test title/);
+
+    fs.writeFileSync(trace, row('`tests/lib/x.spec.mjs` :: trace gate rejects a role-clone child'));
+    assert.deepEqual(proofTitleErrors(tmp), []);
+
+    fs.writeFileSync(trace, row('gate: pack-install'));
+    assert.deepEqual(proofTitleErrors(tmp), []);
+
+    fs.writeFileSync(trace, row('human: a real human review reason that is long enough'));
+    assert.deepEqual(proofTitleErrors(tmp), []);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test('the helper fence follows an internal suite moved outside tests/lib', () => {

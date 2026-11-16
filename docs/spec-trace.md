@@ -5,8 +5,10 @@
 `tests/contracts/spec-trace.spec.mjs` keeps this table honest: every requirement
 in `openspec/specs/` must have exactly one row, and the named proof must exist.
 A `human:` entry is a declared judgment that no keyless test can make; the reason
-is required. Rows are grouped by capability and follow the spec's requirement order,
-so a reader can load one capability block instead of scanning the whole table.
+is required. A `path` :: title proof names an exact `test('...')` title; a
+substring or a commented-out title is not proof. Rows are grouped by capability
+and follow the spec's requirement order, so a reader can load one capability
+block instead of scanning the whole table.
 
 | Capability | Requirement | Proof |
 |---|---|---|

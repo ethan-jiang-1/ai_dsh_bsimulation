@@ -384,6 +384,50 @@ export function internalHelperSuites(text) {
   });
 }
 
+/** Strip comments so a quoted `test(...)` in a comment is not a title. */
+function sourceWithoutComments(text) {
+  return String(text).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+}
+
+/** Extract exact `test('...')` titles from a suite source. */
+export function testTitles(text) {
+  const titles = [];
+  const re = /\btest\s*\(\s*(['"`])((?:\\.|(?!\1)[\s\S])*?)\1\s*,/g;
+  for (const match of sourceWithoutComments(text).matchAll(re)) {
+    titles.push(match[2].replace(/\\(['"`\\])/g, '$1'));
+  }
+  return titles;
+}
+
+/**
+ * Every proof in `docs/spec-trace.md` must name an exact test title (or be a
+ * `gate:` / `human:` form). A substring or a commented-out title is not proof.
+ */
+export function proofTitleErrors(root) {
+  const traceFile = path.join(root, 'docs/spec-trace.md');
+  if (!exists(traceFile)) return [];
+  const errors = [];
+  for (const line of fs.readFileSync(traceFile, 'utf8').split('\n')) {
+    if (!line.trim().startsWith('|')) continue;
+    const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+    if (cells.length !== 3 || cells[0] === 'Capability' || /^[-:]+$/.test(cells[0])) continue;
+    const [, requirement, proof] = cells;
+    if (proof.startsWith('human:') || /^gate:\s*/i.test(proof)) continue;
+    const match = proof.match(/^`([^`]+)`\s*::\s*(.+)$/);
+    if (!match) continue;
+    const [, file, title] = match;
+    const target = path.join(root, file);
+    if (!exists(target)) {
+      errors.push(`docs/spec-trace.md: ${requirement} names a missing file ${file}`);
+      continue;
+    }
+    if (!testTitles(fs.readFileSync(target, 'utf8')).includes(title)) {
+      errors.push(`docs/spec-trace.md: ${requirement} does not name an exact test title in ${file}: ${title}`);
+    }
+  }
+  return errors;
+}
+
 /** Reject `run-gates` trace rows or mutant suites that point at an internal helper suite. */
 export function seamProofErrors(root) {
   const errors = [];
@@ -1072,6 +1116,7 @@ export function checkOpenSpec(root) {
   for (const error of archiveIndexErrors(root)) errors.push(`archive index: ${error}`);
   for (const error of statusAuditErrors(root)) errors.push(`archive status: ${error}`);
   for (const error of seamProofErrors(root)) errors.push(error);
+  for (const error of proofTitleErrors(root)) errors.push(error);
 
   return { ok: errors.length === 0, errors, warnings };
 }
