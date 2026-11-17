@@ -123,16 +123,65 @@ sink，而是挂真实的 `@deepseek-ai/dsh-credentials-local`，走真实 host 
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="a fresh home inherits" tests/lib/host/host-credentials.spec.mjs`
-  → `not ok 1`, `the fresh home must resolve the user environment credential: false !== true`。
-- 后绿: 同一命令 → pass；真实入口 boot 后 `refs` 含 `DEEPSEEK_API_KEY`，
-  CDP 检查 `onboarding: false`。
-- 变异: `pnpm backlog:prove-red BUG-095-fresh-home-credential-inheritance`（反向补丁见下）
+- 先红: `node --import ./checks/test/preload.mjs --test --test-name-pattern "a fresh home inherits the default home model credential" tests/lib/host/host-credentials.spec.mjs`
+  → `not ok 1`，`the fresh home must resolve the user environment credential: false !== true`。
+  该用例复刻真实顺序：pack row 先 apply，`credentials` provider 后激活；修复前 `apply`
+  在 apply 时采样 seam，读到 `undefined`，什么也不写。
+- 先红（真实入口）: 全新 `DSH_HOME` 启动 `bizsim` 后 `.credentials.yaml` 只有 `records`
+  （161 B，`refs` 为空）；CDP 页面检查 `{"onboarding": true, "composer": true, "text": "开始使用"}`。
+- 后绿: 同一命令 → `ok 1`；同一新 home 启动后 store 含 8 个继承来的 ref（853 B），
+  CDP 检查 `{"onboarding": false, "composer": true}`。`pnpm verify:fast` 里
+  `dev-isolation`/`release`/`ledger-routing` 等本卡相关 gate 全绿（`openspec` 的剩余红
+  来自并发的 `release-fact-gates`，见 修复关联）。
+- 变异: `pnpm backlog:prove-red BUG-095-fresh-home-credential-inheritance` → RED then GREEN。
+  反向补丁只移除 `apply` 里的接线、保留模块本身，所以红落在断言而不是导入错误。
 
 ```diff
-<pending: reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/index.js a/packages/bizsim-pack/src/index.js
+index 12761bd..7a71a96 100644
+--- b/packages/bizsim-pack/src/index.js
++++ a/packages/bizsim-pack/src/index.js
+@@ -8,7 +8,6 @@
+ import { readHeadlessAnswerBatch } from './hitl/answers.mjs';
+ import { shellEgressDecision, webEgressDecision } from './hitl/egress.mjs';
+ import { registerCockpitRoutes } from './cockpit/routes.mjs';
+-import { installCredentialInheritance } from './host/credentials.mjs';
+ import { installPresentReceipts } from './host/receipts.mjs';
+ import { installSessionLink } from './host/session-link.mjs';
+ import { resolveRunForSession } from './host/workspace.mjs';
+@@ -48,14 +47,7 @@ export function sessionDirectoryOf(ctx, agent) {
+   return null;
+ }
+ 
+-export function apply(ctx, config = {}) {
+-  // A fresh environment must not ask the user for a key it already has
+-  // (BUG-095). The seam is provided by a sibling row that may activate after
+-  // this one, so the copy waits for it instead of sampling a missing service;
+-  // a composition with no seam (headless) leaves this fiber waiting, which is
+-  // how the optional cockpit route already behaves.
+-  installCredentialInheritance(ctx, config?.credentials);
+-
++export function apply(ctx) {
+   // Present receipts travel with the case; the log remains the fallback.
+   installPresentReceipts(ctx);
+ 
 ```
 
 ## 修复关联
 
-<pending>
+- fix change: `home-credential-inheritance`（spec delta: `deployment`）
+- 代码: `packages/bizsim-pack/src/host/credentials.mjs`（新）、`packages/bizsim-pack/src/index.js`
+- 永久回归: `tests/lib/host/host-credentials.spec.mjs`（18 例：真实 `credentials-local` +
+  真实 host 入口 + 边界）
+- 文档与决策: `docs/guides/63-dev-environment.md`、`README.md`、
+  `packages/bizsim-pack/README.md`、`packages/bizsim-pack/CHANGELOG.md`、`docs/decisions.md` D144、
+  生成物 `_dist/安装手册.md`（随 `pnpm export-dist` 重切）
+- 并发隔离: `checks/test/preload.mjs` 与 `checks/release/profile-smoke.mjs` 显式
+  `BSIM_INHERIT_CREDENTIALS=0`，测试面和 keyless smoke 永不读取开发者默认 home
+- 扫过未改: `tools/dev/gui.sh`（不变量在 pack 内，无需第二个入口）；
+  `probes/e2e/*`（弹窗仍按「可关闭」处理，修复后本机不再出现；CI 无凭据时仍成立）
+- 遗留 gap: 不含本 pack 的 profile（例如内置 `web`）在隔离 home 仍会问 key。
+  长期修复属于 DSH `credentials-local` 的回退层或启动导入；`vendor/dsh` 只读，
+  记为 host feature request，不在本仓库开第二运行时
+- 另一处同类位置: `tools/dev/headless.sh` 的 credential-store patch 仍然必要
+  （headless bundle 故意不挂 seam），本修复不替代它
