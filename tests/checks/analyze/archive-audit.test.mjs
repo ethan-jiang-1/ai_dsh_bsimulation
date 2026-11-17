@@ -44,6 +44,25 @@ test('an archived change with an empty Delivery Record field is incomplete', () 
   assert.match(result.errors.join('; '), /实际跑了什么 is empty/);
 });
 
+test('a Delivery Record field filled as a nested list is not empty', () => {
+  const root = tempRoot();
+  writeTasks(root, 'change-a', COMPLETE
+    .replace('- 影响面: one module', '- 影响面:\n  - `checks/gates/release.mjs`\n  - `README.md`')
+    .replace('- 实际跑了什么: `pnpm test` green 1/1', '- 实际跑了什么:\n  - `pnpm test` green 1/1\n  - `pnpm verify` all gates pass'));
+  const [result] = auditArchive(root);
+  assert.deepEqual(result.errors, []);
+});
+
+test('a nested list does not swallow the field that follows it', () => {
+  const root = tempRoot();
+  writeTasks(root, 'change-a', COMPLETE
+    .replace('- 影响面: one module', '- 影响面:\n  - `README.md`')
+    .replace('- 未执行的检查: none: no model run', '- 未执行的检查:'));
+  const [result] = auditArchive(root);
+  assert.match(result.errors.join('; '), /未执行的检查 is empty/);
+  assert.doesNotMatch(result.errors.join('; '), /影响面 is empty/);
+});
+
 test('a complete archived change passes', () => {
   const root = tempRoot();
   writeTasks(root, 'change-a', COMPLETE);

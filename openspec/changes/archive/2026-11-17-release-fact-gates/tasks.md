@@ -25,10 +25,10 @@
   - `docs/evaluation.md`
   - `openspec/changes/release-fact-gates/`
   - `_backlog/issues/2026-11-17-release-facts-gate.md`
-  # Landed after this change was opened by a concurrent change (BUG-095), so
-  # they sit inside this change's window and the reconciliation sees them.
-  - `packages/bizsim-pack/src/index.js`
-  - `packages/bizsim-pack/src/host/credentials.mjs`
+  - `packages/bizsim-pack/src/index.js` (landed by concurrent change BUG-095, so it sits inside this change's window)
+  - `packages/bizsim-pack/src/host/credentials.mjs` (same concurrent-change window)
+  - `probes/analyze/archive.mjs` (archive-time: the audit could not read a field continued as a nested list, the shape the template ships)
+  - `tests/checks/analyze/archive-audit.test.mjs` (archive-time: the two red cases that pin the nested-list read)
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么:
@@ -39,8 +39,9 @@
   - `pnpm test`：全车道绿、零 skip（173 文件，checks=50 spec=75 e2e=47 entry=1，42.4s）
   - `pnpm run release:upgrade-smoke -- --ref 0.5.5`：PASS（0.5.5 → 0.5.6，accept-pack continued，migrate-case forked，new case ok）
   - sighting 2.1/2.2 各自的红→还原绿往返
+  - archive 时：`node --test tests/checks/analyze/archive-audit.test.mjs` 先红（新两例 fail 2：nested-list 被读成空、且会吞掉后一个字段），修 `deliveryValue` 后 6/6 绿；`node checks/verify/verify.mjs`（21 门，含 pack-artifact/pack-install）PASS
 - 证据坐标: `runtime/reports/verify/latest.json`；升版彩排三条错误原文（README install path names dsh-bizsim-pack-0.5.6.tgz but the publish unit is 0.5.7；CHANGELOG.md has no "## 0.5.7" section；docs/guides/65-release.md never mentions 0.5.7）；upgrade-smoke PASS 行
-- 先红检查: ①install-literals 实现前整文件红（`# fail 1`，缺 export）②doc-contract `not ok 14`（旧行含裸 `--workspace`）③checks-layout `install-literals.test.mjs is not in tests/checks/README.md`（索引缺行）
+- 先红检查: ①install-literals 实现前整文件红（`# fail 1`，缺 export）②doc-contract `not ok 14`（旧行含裸 `--workspace`）③checks-layout `install-literals.test.mjs is not in tests/checks/README.md`（索引缺行）④archive-audit 两例（nested-list 空读 / 吞下一字段）在改 `deliveryValue` 前 fail 2
 - 未执行的检查: 真模型 turn（受控观察，需已签入的本地 home 与模型凭据；属 L3/发布面证据，keyless 门不依赖它）
 
 ## Deviation Register

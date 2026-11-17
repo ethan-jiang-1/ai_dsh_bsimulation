@@ -26,18 +26,26 @@ function section(text, name) {
   return body.join('\n');
 }
 
-/** Value of `- <label>: ...`, including a following indented line; null if absent. */
+/** Value of `- <label>: ...`, including a following indented list; null if absent. */
 function deliveryValue(body, label) {
   const lines = body.split('\n');
   const start = lines.findIndex((line) => new RegExp(`^[-*]\\s*${label}:`).test(line.trim()));
   if (start < 0) return null;
   const inline = lines[start].replace(new RegExp(`^[-*]\\s*${label}:\\s*`), '').trim();
   if (inline) return inline;
+  // The template ships the label with an empty value, so a filled record
+  // continues on indented lines. Only a sibling field or an unindented line
+  // closes the value; an indented `- item` is the value, not the end of it.
+  const nested = [];
   for (let i = start + 1; i < lines.length; i += 1) {
-    if (/^[-*]\s*/.test(lines[i].trim())) break;
-    if (lines[i].trim()) return lines[i].trim();
+    const line = lines[i];
+    if (!line.trim()) continue;
+    // An indented item belongs to this field; anything else (a sibling field
+    // or prose at column 0) ends it.
+    if (!/^\s+\S/.test(line)) break;
+    nested.push(line.trim());
   }
-  return '';
+  return nested.join(' ');
 }
 
 export function auditArchive(root = repoRoot()) {

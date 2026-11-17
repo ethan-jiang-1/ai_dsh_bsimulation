@@ -74,6 +74,8 @@ block instead of scanning the whole table.
 | distribution | A published version yields a valid market index | `tests/checks/release/market-index.test.mjs` :: a generated index validates against the pinned host and installs a version |
 | distribution | The install surface is the host's own | `tests/contracts/install-surface.spec.mjs` :: README opens its install section with the three host commands |
 | distribution | A repository market index matches the manifest or is absent | `tests/checks/release/market-index.test.mjs` :: a committed market-index.json matches the manifest when it exists |
+| distribution | Hand-edited release carriers state the current version | `tests/checks/release/install-literals.test.mjs` :: the hand-edited release carriers match the pack version on this tree |
+| distribution | Install troubleshooting rows name only entrances the CLI accepts | `tests/contracts/doc-contract.spec.mjs` :: the README no-workspace row names only entrances that accept the flag |
 | expert-panel | Rubric precedes verdicts | `tests/lib/gates/artifact-gates.spec.mjs` :: panel gate requires the brief to name Basis and scenario inputs |
 | expert-panel | Verdicts are independent and structured | `tests/lib/gates/artifact-gates.spec.mjs` :: panel gate rejects content-free verdicts |
 | expert-panel | The chair preserves dissent | human: PANEL.md is prose; the H1 reviewer decides whether dissent survived, and the gate only requires the file. |

@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-17
 type: Task
+review: agent
+reviewed: 2026-11-17
+reviewer: subagent:8223166e-079c-435d-a36a-9d9becdc208f
+review_note: review of 275f978: request-changes (1 blocking doc-contract regex + 2 minors); blocking fixed in 6b8201f with falsifier re-proven red->green; wiring test added (minor 2), census false-positive removed (minor 3), minors 4-6 accepted as design-documented tradeoffs; AC coordinates in the card ## 落地关联
 ---
 
 # Issue: Release-fact literals in prose carriers are unguarded; README status row misstates the CLI
@@ -54,4 +58,8 @@ L1 接手评估（2026-11-17，HEAD 9b2225a）判了两个黄：
 
 ## 落地关联
 
-- change: `release-fact-gates` (proposed)
+- change: `release-fact-gates` (archived 2026-11-17)
+- AC1: `tests/checks/release/install-literals.test.mjs` :: a stale README install path fails the release-fact row；sighting：版本翻 0.5.7 后 verify:fast 点名 README/CHANGELOG/65 三条，还原后 PASS release
+- AC2: `tests/checks/release/install-literals.test.mjs` :: a cut without its CHANGELOG section fails + a release guide that never names the current version fails
+- AC3: `tests/contracts/doc-contract.spec.mjs` :: the README no-workspace row names only entrances that accept the flag（falsifier：完整旧行还原 → not ok 14 → 修复 → 20/20）
+- AC4: `DSH_BIN="$(type -P dsh)" pnpm verify`（21 门含 pack-install）+ `pnpm test`（173 文件零 skip，42.4s）+ `pnpm run release:upgrade-smoke -- --ref 0.5.5` PASS；记录于 docs/evaluation.md（2026-11-17 re-run 段）与 runtime/reports/verify/latest.json
