@@ -15,7 +15,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { exists, walk } from './lib.mjs';
+import { exists, globFiles, walk } from './lib.mjs';
 import { splitLedgerRow } from './ledger-routing.mjs';
 
 export const ROOT_FACES = { checks: 'judge', probes: 'show', tools: 'operate' };
@@ -189,9 +189,11 @@ export function isEntry(file) {
 /**
  * The exception table lists entries, not a copy of the tree. A file row must
  * name an existing entry (a shebang file); a glob row must match at least one
- * file. A library, helper, config or data file needs no row: its group already
- * says what it is. Without this, the table drifts into a parallel tree of
- * supporting files and the one real exception gets lost in it.
+ * **file** — a directory is not a match, or a row could cover a group by naming
+ * its directory while the entry it claims to explain is gone. A library, helper,
+ * config or data file needs no row: its group already says what it is. Without
+ * this, the table drifts into a parallel tree of supporting files and the one
+ * real exception gets lost in it.
  */
 function entryRowErrors(root, rows) {
   const errors = [];
@@ -203,9 +205,7 @@ function entryRowErrors(root, rows) {
     }
     const abs = path.join(root, target);
     if (target.includes('*')) {
-      let matches = 0;
-      try { matches = fs.globSync(abs).length; } catch { matches = 0; }
-      if (matches === 0) errors.push(`${CONTRACT_FILE}: exception row ${target} matches nothing`);
+      if (globFiles(abs).length === 0) errors.push(`${CONTRACT_FILE}: exception row ${target} matches no file`);
       continue;
     }
     if (!exists(abs)) {

@@ -26,8 +26,16 @@ export function checkDevIsolation(root) {
   const pkg = readJson(path.join(root, 'package.json'));
   const dshScript = pkg.scripts?.dsh ?? '';
   if (!dshScript.includes('vendor/dsh')) errors.push('package.json dsh script does not use vendor/dsh');
-  const codeFiles = ['tools', 'probes', 'checks'].flatMap((dir) => walk(path.join(root, dir)))
-    .filter((file) => /\.(sh|mjs|js|ts)$/.test(file));
+  const codeFiles = [];
+  for (const dir of ['tools', 'probes', 'checks']) {
+    const found = walk(path.join(root, dir)).filter((file) => /\.(sh|mjs|js|ts)$/.test(file));
+    // An empty root is not a clean root: the forbidden-literal scan observed
+    // nothing, so it cannot report that nothing broke the rule.
+    if (found.length === 0) {
+      errors.push(`${dir}/: no code files found (a missing or empty scan root must fail, not pass)`);
+    }
+    codeFiles.push(...found);
+  }
   // Build the forbidden literals by concatenation so this gate does not match itself.
   const globalHome = ['~', '.dsh'].join('/');
   const homeHome = ['$HOME', '.dsh'].join('/');

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { exists, walk } from './lib.mjs';
+import { exists, globFiles, walk } from './lib.mjs';
 
 // GitHub-style heading slug; enough for relative docs links, not a full parser.
 function slug(text) {
@@ -92,16 +92,14 @@ function archivePointerErrors(root, errors) {
 
 /**
  * A token resolves when a file exists there, or a glob matches at least one
- * file. A glob that matches nothing is how `installation/*.test.mjs` and a
- * pre-move `checks/**` hide: the old scan skipped every token containing `*`.
+ * **file**. A glob that matches nothing is how `installation/*.test.mjs` and a
+ * pre-move `checks/**` hide: the old scan skipped every token containing `*`. A
+ * glob that matches only a directory is the same false positive one level down,
+ * so the match must be a regular file (`globFiles`).
  */
 function resolves(candidate) {
   if (!candidate.includes('*')) return exists(candidate);
-  try {
-    return fs.globSync(candidate).length > 0;
-  } catch {
-    return false;
-  }
+  return globFiles(candidate).length > 0;
 }
 
 /** Generated or local-only trees: a doc may name them even when a clone is empty. */
@@ -194,7 +192,7 @@ export function checkDocsLinks(root) {
         if (candidates.length === 0) continue;
         if (!candidates.some(resolves)) {
           errors.push(token.includes('*')
-            ? `${path.relative(root, file)} -> inline glob ${token} matches nothing`
+            ? `${path.relative(root, file)} -> inline glob ${token} matches no file`
             : `${path.relative(root, file)} -> inline path ${token} does not resolve`);
         }
       }

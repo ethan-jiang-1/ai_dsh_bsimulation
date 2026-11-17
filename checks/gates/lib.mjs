@@ -72,6 +72,29 @@ export function walk(dir, out = []) {
 }
 
 /**
+ * The regular files a glob matches. `fs.globSync` also returns directories, so
+ * counting its length let a directory stand in for the file a row or a document
+ * promised: `surface`'s exception rows and `docs-links`' inline globs both passed
+ * on a match that was not a file. A glob that matches no file observed nothing to
+ * resolve, which is a failure, not a pass (CHARTER §3).
+ */
+export function globFiles(pattern) {
+  let matches = [];
+  try {
+    matches = fs.globSync(pattern);
+  } catch {
+    return [];
+  }
+  return matches.filter((file) => {
+    try {
+      return fs.statSync(file).isFile();
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
  * Keep every failed verify report and the most recent successful ones. A failure
  * is durable evidence; a success is a checkpoint, not history that must grow
  * forever. `latest.json` is never pruned.

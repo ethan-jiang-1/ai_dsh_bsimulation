@@ -5,8 +5,13 @@ import { walk } from './lib.mjs';
 export function checkHostBoundary(root) {
   const errors = [];
   const pack = path.join(root, 'packages/bizsim-pack');
-  for (const file of walk(pack)) {
-    if (!/\.(mjs|js|ts|tsx)$/.test(file)) continue;
+  const codeFiles = walk(pack).filter((file) => /\.(mjs|js|ts|tsx)$/.test(file));
+  // A pack with no source is not a clean pack: the scan observed nothing, so it
+  // cannot claim the boundary held (`static-shapes`' empty-input rule, CHARTER §3).
+  if (codeFiles.length === 0) {
+    errors.push('packages/bizsim-pack: no code files found (an empty scan proves nothing)');
+  }
+  for (const file of codeFiles) {
     const text = fs.readFileSync(file, 'utf8');
     if (/from\s+['"][^'"]*vendor\/dsh/.test(text) || /import\s*\(['"][^'"]*vendor\/dsh/.test(text)) {
       errors.push(`${path.relative(root, file)} imports vendor/dsh internals`);

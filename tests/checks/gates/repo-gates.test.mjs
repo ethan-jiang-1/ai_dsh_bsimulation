@@ -65,7 +65,7 @@ test('docs-links gate does not rewrite archive history', () => {
 test('docs-links fails a glob that matches nothing', () => {
   const root = tempRoot();
   write(root, 'docs/a.md', 'See `tests/lib/*.spec.mjs` for the proof.\n');
-  expectError(checkDocsLinks(root), /inline glob tests\/lib\/\*\.spec\.mjs matches nothing/, 'docs-links');
+  expectError(checkDocsLinks(root), /inline glob tests\/lib\/\*\.spec\.mjs matches no file/, 'docs-links');
   write(root, 'tests/lib/one.spec.mjs', '// present\n');
   assert.deepEqual(checkDocsLinks(root).errors, []);
 });
@@ -74,7 +74,7 @@ test('docs-links resolves a relative token beside the document, and a named root
   const root = tempRoot();
   write(root, 'tests/installation/one.e2e.mjs', '// present\n');
   write(root, 'tests/README.md', 'See `installation/*.test.mjs`.\n');
-  expectError(checkDocsLinks(root), /inline glob installation\/\*\.test\.mjs matches nothing/, 'docs-links');
+  expectError(checkDocsLinks(root), /inline glob installation\/\*\.test\.mjs matches no file/, 'docs-links');
   write(root, 'tests/README.md', 'See `installation/*.e2e.mjs`.\n');
   assert.deepEqual(checkDocsLinks(root).errors, []);
 
@@ -82,8 +82,23 @@ test('docs-links resolves a relative token beside the document, and a named root
   // in tests/README must not silently mean tests/checks/**.
   write(root, 'tests/checks/one.test.mjs', '// present\n');
   write(root, 'tests/README.md', 'See `checks/**/*.test.mjs`.\n');
-  expectError(checkDocsLinks(root), /inline glob checks\/\*\*\/\*\.test\.mjs matches nothing/, 'docs-links');
+  expectError(checkDocsLinks(root), /inline glob checks\/\*\*\/\*\.test\.mjs matches no file/, 'docs-links');
   write(root, 'tests/README.md', 'See `tests/checks/**/*.test.mjs`.\n');
+  assert.deepEqual(checkDocsLinks(root).errors, []);
+});
+
+test('an inline glob that matches only a directory is not a resolved path', () => {
+  const root = tempRoot();
+  // A glob ending in `.mjs` matches `one.mjs/`, a directory, and nothing else:
+  // `fs.globSync` counts it, but a directory is not the file a reader was promised.
+  // The token is assembled so this fixture does not spell the glob-star sequence:
+  // the proof extractor strips block comments with a regex and would swallow the
+  // following tests (BUG-104).
+  const token = ['checks/probe/', '*', '.mjs'].join('');
+  fs.mkdirSync(path.join(root, 'checks/probe/one.mjs'), { recursive: true });
+  write(root, 'docs/probe.md', `\`${token}\`\n`);
+  expectError(checkDocsLinks(root), /inline glob checks\/probe\/\*\.mjs matches no file/, 'directory-only glob');
+  write(root, 'checks/probe/real.mjs', '// present\n');
   assert.deepEqual(checkDocsLinks(root).errors, []);
 });
 
@@ -232,6 +247,29 @@ test('dev-isolation gate catches a global-home reference', () => {
   write(root, 'package.json', JSON.stringify({ scripts: { dsh: 'node vendor/dsh/apps/cli/src/bin.ts' } }));
   write(root, 'probes/bad.mjs', 'const home = "~/.dsh";\n');
   expectError(checkDevIsolation(root), /references the global home/, 'dev-isolation');
+});
+
+/** The five independent inputs `checkDevIsolation` reads, plus a code file per scan root. */
+function isolationRoot() {
+  const root = tempRoot();
+  write(root, 'tools/dev/env.sh', 'export DSH_HOME="runtime/harness-home"\n');
+  write(root, 'tools/dev/README.md', '# dev\n\nIsolation contract\n');
+  write(root, 'AGENTS.md', 'Isolated dev home\n');
+  write(root, 'docs/guides/63-dev-environment.md', '# guide\n');
+  write(root, 'package.json', JSON.stringify({ scripts: { dsh: 'node vendor/dsh/apps/cli/src/bin.ts' } }));
+  write(root, 'tools/dev/run.mjs', '// code\n');
+  write(root, 'probes/p.mjs', '// code\n');
+  write(root, 'checks/gates/g.mjs', '// code\n');
+  return root;
+}
+
+test('a missing maintenance scan root is a gate error, not an empty pass', () => {
+  const root = isolationRoot();
+  assert.deepEqual(checkDevIsolation(root), { ok: true, errors: [] });
+  // No `probes/`: the forbidden-literal scan observed zero files and must say so
+  // instead of reporting that none of them broke the rule.
+  fs.rmSync(path.join(root, 'probes'), { recursive: true, force: true });
+  expectError(checkDevIsolation(root), /probes\/: no code files found/, 'empty scan root');
 });
 
 test('hygiene gate rejects tracked local data and run residue', () => {
@@ -442,4 +480,12 @@ test('host-boundary gate accepts a clean host half', () => {
   const root = tempRoot();
   write(root, 'packages/bizsim-pack/src/ok.mjs', 'export const value = 1;\n');
   assert.deepEqual(checkHostBoundary(root), { ok: true, errors: [] });
+});
+
+test('a host-boundary scan over no code files is red', () => {
+  const root = tempRoot();
+  // A pack with no source is not a clean pack: the scan observed nothing, so it
+  // cannot claim the boundary held (CHARTER §3, `static-shapes`' empty-input rule).
+  write(root, 'packages/bizsim-pack/README.md', '# pack\n');
+  expectError(checkHostBoundary(root), /packages\/bizsim-pack: no code files found/, 'empty host-boundary scan');
 });

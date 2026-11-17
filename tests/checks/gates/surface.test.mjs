@@ -111,7 +111,17 @@ test('an exception row naming a library is red, not documentation', () => {
 test('an exception glob that matches nothing is red', () => {
   const root = validRoot();
   editContract(root, '| `checks/test/*` | not a surface | the runner |', '| `checks/test/*.json` | not a surface | the runner |');
-  expectError(checkSurface(root), /exception row checks\/test\/\*\.json matches nothing/, 'stale glob row');
+  expectError(checkSurface(root), /exception row checks\/test\/\*\.json matches no file/, 'stale glob row');
+});
+
+test('an exception glob that matches only a directory is red', () => {
+  const root = validRoot();
+  // `checks/gate*` matches the `checks/gates/` directory and no file: the row
+  // would hide a real entry behind a directory that merely exists.
+  editContract(root, '| `checks/test/*` | not a surface | the runner |', '| `checks/test/*` | not a surface | the runner |\n| `checks/gate*` | not a surface | a glob that only matches a directory |');
+  expectError(checkSurface(root), /exception row checks\/gate\* matches no file/, 'directory-only glob row');
+  write(root, 'checks/gatekeeper.mjs', '#!/usr/bin/env node\n// entry\n');
+  assert.deepEqual(checkSurface(root).errors, []);
 });
 
 // --- missing and wrong-type inputs are data, never a thrown fs exception ---

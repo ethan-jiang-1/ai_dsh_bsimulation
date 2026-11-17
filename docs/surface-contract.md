@@ -139,7 +139,7 @@ commit, `git mv`, rename-only where possible, and update these in the same diff:
 1. imports (static and dynamic), and every `dirname/..`/`ROOT` whose depth moved;
 2. `package.json` scripts and shell entry points;
 3. Markdown links and backticked paths — `docs-links` fails a dead path and a
-   glob that matches nothing;
+   glob that matches no file (a directory is not a match);
 4. the agent manuals: `AGENTS.md`, `_backlog/AGENTS.md`, `openspec/AGENTS.md`,
    `scaffold/AGENTS.md`, `docs/00-index.md`;
 5. the test census and the family map for a suite move;
