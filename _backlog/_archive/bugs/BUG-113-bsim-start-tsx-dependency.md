@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-17
 severity: P2
 fix: run-cli-identity
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:c2692396-0bd4-4327-b29f-cf48ecff6bdc
+review_note: backlog:prove-red BUG-113-bsim-start-tsx-dependency RED then GREEN (its own regression, see 红绿证据); review findings fixed in 5777837
 ---
 
 # BUG-113: bsim start's .ts branch depends on tsx, a root devDependency not shipped with the pack

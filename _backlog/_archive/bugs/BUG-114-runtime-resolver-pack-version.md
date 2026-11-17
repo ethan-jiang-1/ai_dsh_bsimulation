@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-17
 severity: P2
 fix: run-cli-identity
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:c2692396-0bd4-4327-b29f-cf48ecff6bdc
+review_note: backlog:prove-red BUG-114-runtime-resolver-pack-version RED then GREEN (its own regression, see 红绿证据); review findings fixed in 5777837
 ---
 
 # BUG-114: the run-local bsim resolver picks any profile pack, not the pack recorded in the case
@@ -68,7 +72,7 @@ grep -n "profiles\|created_with\|installedPack" \
 
 ```diff
 diff --git b/packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs a/packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs
-index acf9559..5ab62a1 100644
+index 6400799..5ab62a1 100644
 --- b/packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs
 +++ a/packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs
 @@ -1,8 +1,6 @@
@@ -82,14 +86,14 @@ index acf9559..5ab62a1 100644
  import fs from 'node:fs';
  import path from 'node:path';
  import { spawnSync } from 'node:child_process';
-@@ -14,78 +12,42 @@ const fail = (message) => {
+@@ -14,79 +12,42 @@ const fail = (message) => {
    console.error(`bsim: ${message}`);
    process.exit(127);
  };
 -const viaNode = (branch, cli, note = '') => {
 +const viaNode = (branch, cli) => {
    if (args[0] === '--which') {
--    process.stdout.write(`bsim: branch=${branch} cli=${cli}${note}\n`);
+-    process.stdout.write(`bsim: branch=${branch}${note} cli=${cli}\n`);
 +    process.stdout.write(`bsim: branch=${branch} cli=${cli}\n`);
      process.exit(0);
    }
@@ -170,15 +174,16 @@ index acf9559..5ab62a1 100644
 -    fail(`case records dsh-bizsim-pack@${recorded}, but DSH_HOME has ${found}; install the recorded pack or set BSIM_PACK`);
 -  }
 -} else if (packs.length > 0) {
--  // A legacy/imported case records no version: keep the previous preference.
--  const preferred = packs.find((pack) => pack.name === 'bizsim') ?? packs[0];
+-  // A legacy/imported case records no version: `bizsim` first, then by name.
+-  packs.sort((a, b) => (a.name === 'bizsim' ? -1 : b.name === 'bizsim' ? 1 : a.name.localeCompare(b.name)));
+-  const preferred = packs[0];
 -  viaNode('INSTALLED_PACK', path.join(preferred.dir, 'scripts/bsim/cli.mjs'));
 -}
 -
  const extensions = process.platform === 'win32' ? ['.cmd', '.exe', ''] : [''];
  const isCaseBin = (dir) => fs.existsSync(path.join(dir, '..', 'state.json'))
    && fs.existsSync(path.join(dir, 'bsim.mjs'));
-@@ -111,4 +73,9 @@ for (const dir of String(process.env.PATH ?? '').split(path.delimiter)) {
+@@ -112,4 +73,9 @@ for (const dir of String(process.env.PATH ?? '').split(path.delimiter)) {
    }
  }
  

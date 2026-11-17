@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-17
 severity: P2
 fix: run-cli-identity
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:c2692396-0bd4-4327-b29f-cf48ecff6bdc
+review_note: backlog:prove-red BUG-112 RED then GREEN (not ok 1 - the run-local bsim resolver has no repository checkout fallback); independent review PASS WITH FINDINGS (resolver e2e still on the old branch, node-required wrapper, --which shape, legacy sort, dev README) — all fixed in 5777837 and re-proven; run-protocol delta keeps every existing scenario; verify:fast PASS
 ---
 
 # BUG-112: the run-local bsim resolver embeds a repository checkout fallback
@@ -65,10 +69,10 @@ grep -n 'packages/bizsim-pack' packages/bizsim-pack/src/lib/init.mjs \
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/init.mjs a/packages/bizsim-pack/src/lib/init.mjs
-index 0373d3c..f4cd986 100644
+index e4a4777..f4cd986 100644
 --- b/packages/bizsim-pack/src/lib/init.mjs
 +++ a/packages/bizsim-pack/src/lib/init.mjs
-@@ -9,32 +9,67 @@ function isDirEmpty(dir) {
+@@ -9,37 +9,39 @@ function isDirEmpty(dir) {
    return fs.readdirSync(dir).length === 0;
  }
  
@@ -82,7 +86,8 @@ index 0373d3c..f4cd986 100644
  set -eu
 -# The cross-platform resolver (bin/bsim.mjs, used by bsim.cmd) owns the branch
 -# order and the case's recorded pack. This wrapper keeps the BSIM_PACK fast path
--# and delegates everything else, so the two copies cannot drift apart.
+-# and the node-free PATH branch, and delegates the installed-profile discovery to
+-# bin/bsim.mjs, so the selection has one implementation.
 +# The cross-platform resolver (bin/bsim.mjs, used by bsim.cmd) keeps this order:
 +# BSIM_PACK, then PATH, then the repository fallback. --which names the branch.
 +which_branch() {
@@ -112,36 +117,50 @@ index 0373d3c..f4cd986 100644
    exit 127
  fi
  here=\$(CDPATH= cd "\$(dirname "\$0")" && pwd)
--exec node "\$here/bsim.mjs" "\$@"
+-# With node available the JS resolver owns the order: BSIM_PACK (above), the pack
+-# the case records under DSH_HOME, then PATH. Without node, keep a node-free PATH
+-# branch so a host whose bsim is not a node script can still hand off.
+-if command -v node >/dev/null 2>&1; then
+-  exec node "\$here/bsim.mjs" "\$@"
+-fi
+-self="\$here/bsim"
 +self="\$here/\$(basename "\$0")"
-+old_ifs=\$IFS
-+IFS=:
-+for dir in \$PATH; do
-+  [ -n "\$dir" ] || dir=.
-+  candidate="\$dir/bsim"
-+  [ -x "\$candidate" ] || continue
-+  candidate_abs=\$(CDPATH= cd "\$dir" 2>/dev/null && pwd)/bsim
+ old_ifs=\$IFS
+ IFS=:
+ for dir in \$PATH; do
+@@ -47,23 +49,27 @@ for dir in \$PATH; do
+   candidate="\$dir/bsim"
+   [ -x "\$candidate" ] || continue
+   candidate_abs=\$(CDPATH= cd "\$dir" 2>/dev/null && pwd)/bsim
+-  [ "\$candidate_abs" = "\$self" ] && continue
 +  if [ "\$candidate_abs" = "\$self" ]; then
 +    continue
 +  fi
-+  # Another case's bin is a resolver too; chaining two of them can cycle.
-+  case_root=\$(CDPATH= cd "\$dir/.." 2>/dev/null && pwd)
+   # Another case's bin is a resolver too; chaining two of them can cycle.
+   case_root=\$(CDPATH= cd "\$dir/.." 2>/dev/null && pwd)
+-  if [ -f "\$case_root/state.json" ] && [ -f "\$dir/bsim.mjs" ]; then continue; fi
+-  IFS=\$old_ifs
+-  if [ "\${1:-}" = "--which" ]; then
+-    echo "bsim: branch=PATH cli=\$candidate_abs"
+-    exit 0
 +  if [ -f "\$case_root/state.json" ] && [ -f "\$dir/bsim.mjs" ]; then
 +    continue
-+  fi
+   fi
 +  IFS=\$old_ifs
 +  [ "\$is_which" = yes ] && which_branch PATH "\$candidate_abs"
-+  exec "\$candidate" "\$@"
-+done
-+IFS=\$old_ifs
+   exec "\$candidate" "\$@"
+ done
+ IFS=\$old_ifs
+-echo "bsim: node is not on PATH and no bsim resolved; set BSIM_PACK or install the pack" >&2
 +pack=\$(CDPATH= cd "\$here/../../.." 2>/dev/null && pwd)/packages/bizsim-pack
 +if [ -f "\$pack/scripts/bsim/cli.mjs" ]; then
 +  [ "\$is_which" = yes ] && which_branch REPO_FALLBACK "\$pack/scripts/bsim/cli.mjs"
 +  exec node "\$pack/scripts/bsim/cli.mjs" "\$@"
 +fi
 +echo "bsim: no pack found; set BSIM_PACK, install the pack into a profile under DSH_HOME, or put bsim on PATH" >&2
-+exit 127
+ exit 127
  `;
+-
 -
    fs.writeFileSync(wrapper, script, 'utf8');
    fs.chmodSync(wrapper, 0o755);

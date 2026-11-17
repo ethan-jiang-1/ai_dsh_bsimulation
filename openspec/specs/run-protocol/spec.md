@@ -623,11 +623,12 @@ without the field SHALL be reported as unpinned, not passed as compatible.
 
 ### Requirement: A case entry and discovery are relocatable
 
-`bin/bsim` SHALL resolve `BSIM_PACK`, then `bsim` on `PATH`, then the repository
-fallback, and SHALL NOT contain an absolute path to the creating machine. Entry
-and discovery SHALL resolve a workspace as `deployment` specifies; `bsim adopt`
-SHALL copy a legacy case into `<workspace>/runs/` and record the source. Any path
-written into the case SHALL be relative to the case.
+`bin/bsim` SHALL resolve `BSIM_PACK`, then the pack the case records in
+`state.json.created_with`, installed under `$DSH_HOME`, then `bsim` on `PATH`. It SHALL
+have no checkout branch or absolute creating-machine path, and SHALL refuse a record no
+installed pack matches. Entry and discovery SHALL resolve a workspace as `deployment`
+specifies; `bsim adopt` SHALL copy a legacy case into `<workspace>/runs/`. Paths written
+into the case SHALL be relative.
 
 #### Scenario: A moved case
 
@@ -635,9 +636,21 @@ written into the case SHALL be relative to the case.
   compatible pack
 - **THEN** `bin/bsim status` runs without editing the wrapper
 
+#### Scenario: The recorded pack
+
+- **WHEN** `DSH_HOME` holds two profile packs of different versions and the case records
+  one of them
+- **THEN** `bin/bsim --which` names the installed pack whose version matches the record,
+  and `bin/bsim status` runs under that pack
+
+#### Scenario: A recorded version is not installed
+
+- **WHEN** the case records a pack version that no installed profile holds
+- **THEN** `bin/bsim` exits non-zero and names the recorded version and the versions found
+
 #### Scenario: A missing pack
 
-- **WHEN** no `BSIM_PACK`, `bsim` on `PATH`, or repository fallback resolves
+- **WHEN** no `BSIM_PACK`, installed profile pack, or `bsim` on `PATH` resolves
 - **THEN** `bin/bsim` exits non-zero and names the install/`BSIM_PACK` action
 
 #### Scenario: A configured data root is removed

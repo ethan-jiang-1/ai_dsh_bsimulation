@@ -1434,9 +1434,9 @@ import graph、probe；不跑 live；不改产品代码/测试/契约。10 张 P
 | R36-H4 | run manual 不含 repo dev 流程 | runtime case 没有 `_backlog`/tests | **refuted** — OPERATIONS:169 `_backlog` card + red test；method-library:19 `_backlog/methods` → [BUG-109](../_archive/bugs/BUG-109-scaffold-backlog-process.md) |
 | R36-H5 | run manual 的引用在 case 内可解析 | case 没有 `docs/` | **refuted** — PHASES:70 `docs/design/50-run-state.md` → [BUG-110](../_archive/bugs/BUG-110-scaffold-docs-design-path.md) |
 | R36-H6 | run manual 只列安装用户可用的 bsim 分支 | `./bin/bsim` 的 DSH_HOME/PATH/REPO_FALLBACK | **refuted** — AGENTS:38/README:36/OPERATIONS:112 都写 `repo copy` → [BUG-111](../_archive/bugs/BUG-111-scaffold-repo-copy-promise.md) |
-| R36-H7 | run-local resolver 不依赖 repo checkout | wrapper 注释 “self-sufficient” | **refuted** — `init.mjs` + `bin/bsim.mjs` 的 `REPO_FALLBACK` → [BUG-112](../bugs/BUG-112-runtime-resolver-repo-fallback.md) |
-| R36-H8 | runtime CLI 不依赖 devDependency | pack deps vs `node --import` | **refuted** — `.ts` → `tsx/esm`；clean cwd `ERR_MODULE_NOT_FOUND`；pack 无 tsx → [BUG-113](../bugs/BUG-113-bsim-start-tsx-dependency.md) |
-| R36-H9 | resolver 选 case 记录的 pack | `state.created_with` vs `installedPack` | **refuted** — 按 profile 名/顺序选，不读 `created_with` → [BUG-114](../bugs/BUG-114-runtime-resolver-pack-version.md) |
+| R36-H7 | run-local resolver 不依赖 repo checkout | wrapper 注释 “self-sufficient” | **refuted** — `init.mjs` + `bin/bsim.mjs` 的 `REPO_FALLBACK` → [BUG-112](../_archive/bugs/BUG-112-runtime-resolver-repo-fallback.md) |
+| R36-H8 | runtime CLI 不依赖 devDependency | pack deps vs `node --import` | **refuted** — `.ts` → `tsx/esm`；clean cwd `ERR_MODULE_NOT_FOUND`；pack 无 tsx → [BUG-113](../_archive/bugs/BUG-113-bsim-start-tsx-dependency.md) |
+| R36-H9 | resolver 选 case 记录的 pack | `state.created_with` vs `installedPack` | **refuted** — 按 profile 名/顺序选，不读 `created_with` → [BUG-114](../_archive/bugs/BUG-114-runtime-resolver-pack-version.md) |
 | R36-H10 | runtime error 指向用户安装 | `bsim setup` no-row 文案 | **refuted** — 只给 `link:` dev 安装 → [BUG-115](../_archive/bugs/BUG-115-setup-dev-link-advice.md) |
 | R36-H11 | runtime import 只到 pack 内 / node builtin | 静态 import 扫描 | **confirmed** — `packages/bizsim-pack/src` / `scripts` 无 external import；90-file graph 全 pack-relative |
 | R36-H12 | tarball 不含 tests/checks/tools/probes | tar 列表 | **confirmed** — 0 matches（tests/checks/tools/probes） |
