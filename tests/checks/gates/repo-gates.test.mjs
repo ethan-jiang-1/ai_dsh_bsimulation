@@ -152,6 +152,15 @@ test("a card's diff-fenced evidence patch is not resolved as prose", () => {
   // A path inside a non-diff example is still checked.
   write(root, '_backlog/bugs/BUG-900-x.md', '# x\n\n```sh\nsee `checks/nope.mjs`\n```\n');
   expectError(checkDocsLinks(root), /inline path checks\/nope\.mjs does not resolve/, 'example path');
+
+  // A tilde fence with the same language is the same data.
+  write(root, '_backlog/bugs/BUG-900-x.md', '# x\n\n~~~diff\n--- a/x\n+++ b/x\n@@ -1 +1 @@\n-[p](scaffold/AGENTS.md)\n+[q](scaffold/NODES.md)\n~~~\n');
+  assert.deepEqual(checkDocsLinks(root).errors, []);
+
+  // An unclosed diff opener is malformed: its text is scanned as prose, so a
+  // dead link there is reported rather than silently swallowed.
+  write(root, '_backlog/bugs/BUG-900-x.md', '# x\n\n```diff\n--- a/x\n+++ b/x\n[dead](gone.md)\n');
+  expectError(checkDocsLinks(root), /missing gone\.md/, 'unclosed diff fence');
 });
 
 test('docs-links leaves explicit run-relative paths out of scope', () => {

@@ -34,25 +34,16 @@ Boundary：围栏外的链接/token 仍按原规则解析；其它语言的围�
 
 ## 复现
 
-在一次性副本里建一张卡：
+复现即永久回归（避免本卡自己带一条死链）：
 
 ```sh
-printf '## 症状
-
-[dead](gone.md)
-
-```diff
---- a/x.md
-+++ b/x.md
-@@ -1 +1 @@
--[p](pack-relative.md)
-+[q](also-relative.md)
-```
-' > /tmp/card.md
+node --test --test-name-pattern="a card's diff-fenced evidence patch is not resolved as prose" tests/checks/gates/repo-gates.test.mjs
 ```
 
-把它放到 `_backlog/bugs/` 下再跑 `checkDocsLinks`：Observed 两条缺失（`gone.md` 与
-`pack-relative.md`）；Expected 只有 `gone.md`。
+用例建一张临时卡：正文一条死链 + 一个 ```diff 块，块内上下文行写 pack-relative 链接
+（`scaffold/AGENTS.md`、`scaffold/NODES.md`）。Observed（修复前）：块内链接按卡目录解析，
+报 `missing scaffold/AGENTS.md`；Expected：块内链接不解析，正文死链仍红，`~` 围栏与
+未闭合围栏按散文处理（只能多报）。
 
 ## 本该红的检查
 
@@ -112,4 +103,4 @@ index 26cbc5f..9a193b9 100644
 
 fixed by `evidence-vs-prose`；落地 `checks/gates/docs-links.mjs`（扫描前去掉 ```diff 围栏块），回归在 `tests/checks/gates/repo-gates.test.mjs`。
 
-同类位置：散文链接、非 diff 围栏（```sh 命令里的死路径）、archive 豁免都不变；`install-guidance`（BUG-108）的 README 反向补丁是这次修复的直接受益者。A 的 packed-doc 检查会采用同一规则。
+评审后又补：未闭合的 ```diff 开头不剥离（按散文扫描，只能多报不会漏报）、`~~~diff` 同等处理。同类位置：散文链接、非 diff 围栏（```sh 命令里的死路径）、archive 豁免都不变；`install-guidance`（BUG-108）的 README 反向补丁是这次修复的直接受益者。A 的 packed-doc 检查会采用同一规则。

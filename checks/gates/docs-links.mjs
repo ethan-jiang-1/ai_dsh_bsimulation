@@ -103,13 +103,33 @@ function resolves(candidate) {
 }
 
 /**
- * Drop ```diff blocks before the prose scan. A reverse patch is stored data: its
- * links are relative to the files it reverts, not to the document that carries it
- * (a card's evidence block). Other fences stay scanned — a command example that
- * names a dead path is a real claim (BUG-117).
+ * Drop ```diff (or ~~~diff) blocks before the prose scan. A reverse patch is stored
+ * data: its links are relative to the files it reverts, not to the document that
+ * carries it (a card's evidence block). Other fences stay scanned — a command
+ * example that names a dead path is a real claim (BUG-117). An opener without its
+ * own closing fence is not stripped: the text is then scanned as prose, which can
+ * only add an error, never hide one.
  */
 function withoutDiffFences(text) {
-  return String(text).replace(/^```diff[^\n]*\n[\s\S]*?^```[ \t]*$/gm, '');
+  const lines = String(text).split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const open = /^(`{3,}|~{3,})diff[ \t]*$/.exec(lines[i]);
+    if (!open) {
+      out.push(lines[i]);
+      continue;
+    }
+    const fence = open[1];
+    const close = new RegExp(`^${fence[0]}{${fence.length},}[ \\t]*$`);
+    let j = i + 1;
+    while (j < lines.length && !close.test(lines[j])) j += 1;
+    if (j >= lines.length) {
+      out.push(lines[i]);
+      continue;
+    }
+    i = j;
+  }
+  return out.join('\n');
 }
 
 /** Generated or local-only trees: a doc may name them even when a clone is empty. */
