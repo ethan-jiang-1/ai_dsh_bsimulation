@@ -1344,7 +1344,7 @@ read/restore 命令；对抗探针在一次性副本或 worktree；不改产品�
 | R32-H3 | 空 map / 缺 map dir 会红 | `doc-maps` 的空 map 承诺 | **confirmed** — `probes/analyze` 缺失与只剩 README 都红 |
 | R32-H4 | 新 group / 空 Groups / 重复 positioning 会红 | `surface` 的 group/positioning 承诺 | **confirmed** — 新 group、库文件 row、glob 0 匹配、只写 `不装：`、重复 positioning 都红 |
 | R32-H5 | 目录匹配 glob 也会红（glob 必须匹配文件） | surface-contract “a glob row matches at least one file”；docs-links “a glob matches at least one file” | **refuted** — `checks/gate*` 只匹配 `checks/gates` 目录时 `surface` 绿 → [BUG-097](../_archive/bugs/BUG-097-surface-directory-only-glob.md)；`checks/probe-dir-only/*` 只匹配空子目录时 `docs-links` 绿 → [BUG-098](../_archive/bugs/BUG-098-docs-links-directory-only-glob.md) |
-| R32-H6 | redirect 指向错但存在的文件会红 | surface-redirects “where a retired path went” | **refuted** — `dev/`→`tools/README.md` 仍绿；live `status-audit` 行指向 no-CLI 模块 → [BUG-101](../bugs/BUG-101-surface-redirect-identity.md) |
+| R32-H6 | redirect 指向错但存在的文件会红 | surface-redirects “where a retired path went” | **refuted** — `dev/`→`tools/README.md` 仍绿；live `status-audit` 行指向 no-CLI 模块 → [BUG-101](../_archive/bugs/BUG-101-surface-redirect-identity.md) |
 | R32-H7 | `_dist/安装手册.md` 的死路径会红 | 手册是 tracked handoff；docs-links 的 live carrier 承诺 | **refuted** — 手册加 `checks/<probe>.mjs` 后 `docs-links` 绿 → [BUG-099](../_archive/bugs/BUG-099-docs-links-install-manual.md) |
 | R32-H8 | `docs-links` 的 dead inline / dead glob / 归档指针仍会红 | 同一 gate 的 live 路径承诺 | **confirmed** — dead inline、dead glob 都红；20 张归档卡指针跟随新卡名后 `docs-links` 绿 |
 
@@ -1422,7 +1422,7 @@ confirmed 不重复开卡。按用户口径“找到差不多 10 来个收手”
    `gate-input` 守卫，仍是 open，由后续修复者决定；本卡不先写守卫。
 2. **census 的 case-name 维度**：R33 已回答 55/55 suite 的用例名不变（`r33-case-diff.json`），
    当前没有需要加 case-name baseline 的 defect；census 维持 path/lane/`test(` 数。
-3. **redirect 的内容身份**：R34 已确认 → [BUG-101](../bugs/BUG-101-surface-redirect-identity.md)；
+3. **redirect 的内容身份**：R34 已确认 → [BUG-101](../_archive/bugs/BUG-101-surface-redirect-identity.md)；
    修复 owner `checks/gates/surface.mjs` + `docs/surface-redirects.md`。
 4. **无 frozen 引用的 retired path**：R34 观察；`surface` 对 5 行无 frozen 引用只给 warning，
    无 frozen 引用的 move 可从两表消失。owner `checks`，未开卡。
