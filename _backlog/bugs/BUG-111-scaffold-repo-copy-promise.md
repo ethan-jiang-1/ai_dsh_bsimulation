@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-17
 severity: P2
 fix: run-manual-self-containment
@@ -58,13 +58,48 @@ repo copy 只出现在开发文档或显式 `--which` 说明里。
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="the run manual names only installed or run-local bsim branches" tests/contracts/doc-contract.spec.mjs` -> the run manual must not advertise a repository-copy branch（AGENTS.md/README.md/OPERATIONS.md 命中）
+- 后绿: 同一命令 -> pass（修复后）；`node --test tests/contracts/doc-contract.spec.mjs` 24 pass
+- 变异: `pnpm backlog:prove-red BUG-111-scaffold-repo-copy-promise`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scaffold/AGENTS.md a/packages/bizsim-pack/scaffold/AGENTS.md
+index 3947a27..492ab8b 100644
+--- b/packages/bizsim-pack/scaffold/AGENTS.md
++++ a/packages/bizsim-pack/scaffold/AGENTS.md
+@@ -36,5 +36,5 @@ procedure. Do not infer the phase from the directory listing.
+ - A v7 run keeps its copied manual; drift is a warning, not a migration.
+ ## Commands
+-`./bin/bsim` is the run-local CLI (`BSIM_PACK` → installed profile → `PATH`); Windows:
++`./bin/bsim` is the run-local CLI (`BSIM_PACK` → `PATH` → repo copy); Windows:
+ `bin\bsim.cmd`. `bsim list/index --workspace <project>` read `runs/`; legacy
+ `BSIM_CASES`/`--data` were removed in 0.3.0.
+diff --git b/packages/bizsim-pack/scaffold/templates/run/README.md a/packages/bizsim-pack/scaffold/templates/run/README.md
+index ad5c0b1..ddc8d2e 100644
+--- b/packages/bizsim-pack/scaffold/templates/run/README.md
++++ a/packages/bizsim-pack/scaffold/templates/run/README.md
+@@ -34,5 +34,5 @@ only when lost. It is not a second state or a gate input.
+ | `journal.md` | curated run diary | Ref | yes | init |
+ | `TRACE.md` | derived execution projection | Ref | no | `bsim trace --write` |
+-| `bin/` | run-local `bsim` resolver (`BSIM_PACK`/installed profile/`PATH`) | when running commands | no | init |
++| `bin/` | run-local `bsim` resolver (`BSIM_PACK`/`PATH`/repo) | when running commands | no | init |
+ 
+ Templates are scaffolds (`*.template.md`, `*.template.json`, `.example.json`):
+diff --git b/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md a/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md
+index a05c0a0..cc5c33e 100644
+--- b/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md
++++ a/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md
+@@ -109,6 +109,5 @@ carries the rationale.
+ ## Commands
+ 
+-`./bin/bsim` is the run-local CLI; it resolves `BSIM_PACK`, then the pack
+-installed in a profile under `DSH_HOME`, then `bsim` on `PATH`. `bsim` in prose
+-means it. `bsim list --workspace <project>`
++`./bin/bsim` is the run-local CLI; it resolves `BSIM_PACK`, then `bsim` on
++`PATH`, then the repository copy. `bsim` in prose means it. `bsim list --workspace <project>`
+ reads the project's `runs/`; the legacy `BSIM_CASES` path was removed in 0.3.0.
+```
 
 ## 修复关联
 
-待修复；owner `scaffold/AGENTS.md`、`scaffold/templates/run/README.md`、
-`OPERATIONS.md`、`tests/contracts/doc-contract.spec.mjs`。同类位置：
-[BUG-112](BUG-112-runtime-resolver-repo-fallback.md) 的 code fallback 与
-[BUG-109](BUG-109-scaffold-backlog-process.md) 的 dev 流程。
+fixed by `run-manual-self-containment`；落地 `packages/bizsim-pack/scaffold/AGENTS.md`、`scaffold/templates/run/README.md`、`scaffold/templates/run/reference/OPERATIONS.md` 的分支清单（`BSIM_PACK` → 已安装 profile → `PATH`）。代码侧的 repo fallback 由 `run-cli-identity`（BUG-112）删除；本卡只改手册。

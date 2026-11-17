@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-17
 severity: P2
 fix: run-manual-self-containment
@@ -52,13 +52,28 @@ Expected：手册引用 case-local 的 contract，或把必要段落复制进 `r
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="the run manual cites only case-local or pack-local references" tests/contracts/doc-contract.spec.mjs` -> the run manual must not cite a repository-only path（PHASES.md 的 `docs/design/50-run-state.md` 命中）
+- 后绿: 同一命令 -> pass（修复后）；`node --test tests/contracts/doc-contract.spec.mjs` 24 pass
+- 变异: `pnpm backlog:prove-red BUG-110-scaffold-docs-design-path`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md a/packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md
+index 0b3486b..7796dc9 100644
+--- b/packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md
++++ a/packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md
+@@ -67,7 +67,7 @@ The candidate lane is `candidates/C*/pev/c/iter-<n>`; PEV-C names
+ ## Gate set
+ 
+-The advance gate table is owned by the installed pack's `check.mjs` (what
+-`bsim check <runDir> --gate ...` runs against `state.json`). The gate column
+-above is a summary; when they disagree, the code wins.
++The advance gate table is owned by `check.mjs` and documented in
++`docs/design/50-run-state.md`. The gate column above is a summary; when they
++disagree, the code and the spec win.
+ 
+ ## See also
+```
 
 ## 修复关联
 
-待修复；owner `PHASES.md` + `tests/contracts/doc-contract.spec.mjs`。
-同类位置：[BUG-109](BUG-109-scaffold-backlog-process.md) 的 `_backlog` 指令和
-[BUG-111](BUG-111-scaffold-repo-copy-promise.md) 的 repo-copy 说明，都是
-runtime 手册指向仓库开发面。
+fixed by `run-manual-self-containment`；落地 `packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md`（gate 权威 = 已安装 pack 的 `check.mjs` + `state.json`）。同类位置：OPERATIONS/method-library 的 `_backlog`（BUG-109）、三处 repo copy（BUG-111）。

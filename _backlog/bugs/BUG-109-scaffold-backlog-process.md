@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-17
 severity: P2
 fix: run-manual-self-containment
@@ -56,13 +56,38 @@ Observed：scaffold 含 `_backlog`，init 后 case 的 reference 也有；case �
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="the run manual does not instruct the model to use _backlog cards or red tests" tests/contracts/doc-contract.spec.mjs` -> the run manual must not name `_backlog` / red tests（OPERATIONS.md/method-library.md 命中）
+- 后绿: 同一命令 -> pass（修复后）；`node --test tests/contracts/doc-contract.spec.mjs` 24 pass
+- 变异: `pnpm backlog:prove-red BUG-109-scaffold-backlog-process`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md a/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md
+index a05c0a0..cc5c33e 100644
+--- b/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md
++++ a/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md
+@@ -168,7 +167,6 @@ reads the project's `runs/`; the legacy `BSIM_CASES` path was removed in 0.3.0.
+ - `journal.md` is the human-readable diary; keep it short.
+ - `TRACE.md` is derived: `./bin/bsim trace <this-dir> --write`.
+-- A feedback item that changes behavior is recorded in `human/FEEDBACK.md` (and
+-  the journal) so the next iteration or the operator can act on it; this run has
+-  no repository card or test suite.
++- A feedback item that changes behavior gets a `_backlog` card and a red test
++  before the fix.
+ 
+ ## Headless HITL
+diff --git b/packages/bizsim-pack/scaffold/templates/run/reference/method-library.md a/packages/bizsim-pack/scaffold/templates/run/reference/method-library.md
+index 46f440a..ab7aa32 100644
+--- b/packages/bizsim-pack/scaffold/templates/run/reference/method-library.md
++++ a/packages/bizsim-pack/scaffold/templates/run/reference/method-library.md
+@@ -17,4 +17,4 @@ Methods are on-demand procedures. Read only the one the task or skill names.
+ 
+ Each method lives as a skill in the relevant preset; this page is a pointer, not
+-a second copy. If a method is missing, record the gap in `human/FEEDBACK.md` and
+-the journal rather than inventing one silently.
++a second copy. If a method is missing, record it in `_backlog/methods/` rather
++than inventing one silently.
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md` +
-`method-library.md` + `tests/contracts/doc-contract.spec.mjs`。同类位置：
-[BUG-110](BUG-110-scaffold-docs-design-path.md) 的 `docs/design` 引用也是
-runtime 手册指向 repo 开发文档。
+fixed by `run-manual-self-containment`；落地 `packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md`（feedback → `human/FEEDBACK.md` + journal）与 `method-library.md`（缺方法记为 feedback/journal gap）。同类位置：PHASES 的 `docs/design` 引用（BUG-110）、三处 repo copy（BUG-111）已在同一 change 修掉。
