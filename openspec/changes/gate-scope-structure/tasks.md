@@ -36,4 +36,4 @@
 
 ## Deviation Register
 
-- none: <reason>
+- none: no deviation; the pack CHANGELOG edit forced a `pnpm export-dist` re-cut, which is the documented artifact-lag cycle, not a scope change.
