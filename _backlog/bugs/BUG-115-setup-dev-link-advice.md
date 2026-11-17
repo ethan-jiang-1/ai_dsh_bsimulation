@@ -2,22 +2,24 @@
 status: 修就绪
 opened: 2026-11-17
 severity: P2
-fix: none
+fix: install-guidance
 ---
 
 # BUG-115: bsim setup's no-row error directs users to a link: development install
 
 ## 症状
 
-`bsim setup` 在 profile 没有 pack row 时返回的错误信息是：
+`bsim setup` 在 profile 没有 pack row 时返回的错误其实已经指向用户安装（Plugins 页 /
+`dsh plugin --profile <p> add <spec>`）。真正的缺陷在移除 flag 的提示：传 `--link` 时
+返回的是
 
 > bsim setup no longer installs; use `dsh plugin --profile <p> add link:<pack>` for a
 > development profile
 
-（[setup.mjs](../../packages/bizsim-pack/scripts/bsim/commands/setup.mjs) 第 102 行）。
-`setup` 是安装用户的 runtime 命令；错误信息只给了 `link:`（开发安装），没有给
-受支持的 `file:<tarball>` / registry 安装，也没有指向 `_dist/安装手册.md`。用户照着做
-会得到一个指向 checkout 的 dev profile，而不是正常的安装。
+（[setup.mjs](../../packages/bizsim-pack/scripts/bsim/commands/setup.mjs) 的 `REMOVED_FLAGS`）。
+它只给 `link:`（开发安装），没有并列给出受支持的 `dsh plugin --profile <p> add
+<tarball-or-registry>`；`bsim setup` 是安装用户的 runtime 命令，提示应先把用户安装写清楚，
+再把 `link:` 标成 development-only。
 
 ## 根因
 
@@ -43,7 +45,9 @@ grep -n "no longer installs\|link:<pack>" packages/bizsim-pack/scripts/bsim/comm
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-108（user-facing install guidance names the supported user install first）
+- 同组: BUG-108（primary）
 
 ## 修好判据
 

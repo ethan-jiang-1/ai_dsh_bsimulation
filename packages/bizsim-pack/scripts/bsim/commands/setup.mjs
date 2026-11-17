@@ -99,7 +99,7 @@ function ensureWebProfile(invocation, home, profile, env) {
 const REMOVED_FLAGS = new Map([
   ['install', 'bsim setup no longer installs; use the DSH Plugins page or `dsh plugin --profile <p> add <spec>`'],
   ['from-tarball', 'bsim setup no longer installs; use the DSH Plugins page or `dsh plugin --profile <p> add file:<tarball>`'],
-  ['link', 'bsim setup no longer installs; use `dsh plugin --profile <p> add link:<pack>` for a development profile'],
+  ['link', 'bsim setup no longer installs; add the pack with `dsh plugin --profile <p> add <tarball-or-registry>`. For a development checkout only, use `add link:<pack>`.'],
   ['profile-mode', 'profile modes are removed: the profile belongs to the user; select the Lead preset in the client or Settings'],
   ['confine-workspace', 'workspace confinement is removed: configure the workspace-controller row yourself if you want it'],
   ['data', '--data was removed in 0.3.0; pass --workspace <project directory>'],

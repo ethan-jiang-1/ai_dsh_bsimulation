@@ -3,8 +3,30 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { installLiteralProblems, checkRelease } from '../../../checks/gates/release.mjs';
+import { installLiteralProblems, checkRelease, packInstallBlockProblems, setupHintProblems } from '../../../checks/gates/release.mjs';
 import { ROOT } from '../../helpers/run.mjs';
+
+const packReadme = () => fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/README.md'), 'utf8');
+const setupSource = () => fs.readFileSync(path.join(ROOT, 'packages/bizsim-pack/scripts/bsim/commands/setup.mjs'), 'utf8');
+
+test('the published install block uses the installed dsh, not the checkout wrapper', () => {
+  assert.deepEqual(packInstallBlockProblems({ readmeText: packReadme() }), []);
+  // The checkout form inside the install section is the defect.
+  const withDev = packReadme().replace(
+    'dsh plugin --profile bizsim add',
+    'source tools/dev/env.sh\npnpm dsh plugin --profile bizsim add',
+  );
+  assert.match(packInstallBlockProblems({ readmeText: withDev }).join('; '), /checkout form/);
+  // A published README without an install section fails too.
+  assert.match(packInstallBlockProblems({ readmeText: '# x\n' }).join('; '), /no "## Install"/);
+});
+
+test("bsim setup's no-row error names the supported user install, not only link:", () => {
+  assert.deepEqual(setupHintProblems({ setupText: setupSource() }), []);
+  const linkOnly = "['link', 'bsim setup no longer installs; use `dsh plugin --profile <p> add link:<pack>` for a development profile'],\n"
+    + setupSource();
+  assert.match(setupHintProblems({ setupText: linkOnly }).join('; '), /names no supported user install/);
+});
 
 const manifest = { name: 'dsh-bizsim-pack', version: '0.6.0' };
 const readme = (version) => [

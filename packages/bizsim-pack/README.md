@@ -86,24 +86,23 @@ The pack is a normal DSH bundle: one profile, `dsh plugin add`, `dsh --profile`.
 Nothing else is required to open the product.
 
 ```sh
-source tools/dev/env.sh          # this repo only: pinned host + isolated DSH_HOME
-
 # 1) profile from the shipped web template (creates, does not boot)
-pnpm dsh --profile bizsim --from-default-profile web --dump-config
+dsh --profile bizsim --from-default-profile web --dump-config
 
 # 2) install (registry once published; a local tarball works today)
-pnpm dsh plugin --profile bizsim add dsh-bizsim-pack@<version>            # registry
-pnpm dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-<version>.tgz  # local
+dsh plugin --profile bizsim add dsh-bizsim-pack@<version>                 # registry
+dsh plugin --profile bizsim add /path/to/dsh-bizsim-pack-<version>.tgz    # local
 
 # 3) restart, verify the row, then start
-pnpm dsh --profile bizsim --dump-config
-pnpm dsh --profile bizsim --port 3132
+dsh --profile bizsim --dump-config
+dsh --profile bizsim --port 3132
 ```
 
-In this checkout, prefix every command with `source tools/dev/env.sh` and `pnpm dsh`
-(the pinned host, an isolated home). An installed user runs the same three
-commands as `dsh --profile …`; the generated
-[manual](../../_dist/安装手册.md) shows that form.
+The generated install manual carries the current version and the same three
+steps; it ships beside the release tarball in the repository's
+[handoff directory](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/_dist).
+Working from a checkout has its own form; see [Development](#development)
+below.
 
 Open the printed `http://127.0.0.1:3132/?token=…`; the first screen asks for your
 project folder. That is the whole install. Restart the profile after step 2 —
@@ -146,6 +145,20 @@ only the deployment record; a 0.3.x profile is cleaned once with
 `bsim uninstall --legacy-rows`. Deleting the pack never deletes a run. See
 [66-standalone](../../docs/guides/66-standalone.md) for the standalone home and
 the data boundaries.
+
+## Development
+
+Only inside a checkout of this repository. An installed user runs the `dsh` form
+above; these commands use the pinned host and an isolated DSH home.
+
+```sh
+source tools/dev/env.sh          # pinned host + isolated DSH_HOME
+
+pnpm dsh --profile bizsim --from-default-profile web --dump-config   # 1) profile
+pnpm dsh plugin --profile bizsim add <spec>                          # 2) install
+pnpm dsh --profile bizsim --dump-config                              # 3) verify
+pnpm dsh --profile bizsim --port 3132                                #    start
+```
 
 ## Verify
 

@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-17
 severity: P2
-fix: none
+fix: install-guidance
 ---
 
 # BUG-108: the pack README's install section leads with dev-checkout commands
@@ -44,7 +44,10 @@ tarball 内的缺失。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: user-facing install guidance names the supported user install first; a development install is labelled development-only.
+- 同组: BUG-115-setup-dev-link-advice
+- 不并组: BUG-106/107 是发布物内容（文件该不该 ship）；BUG-109/110/111 是 runtime 手册；本卡与 115 是"安装指引写给谁"。
 
 ## 修好判据
 

@@ -126,6 +126,56 @@ export function installLiteralProblems({ readmeText, changelogText, releaseDocTe
 }
 
 /**
+ * The pack README ships (npm always packs a package's README.md), so its install
+ * block must address the installed user: `dsh`, `dsh plugin --profile … add …`,
+ * and no checkout wrapper. The checkout form belongs in the development section;
+ * a published README that starts with `source tools/dev/env.sh` sends a user to a
+ * file they do not have (BUG-108).
+ */
+export function packInstallBlockProblems({ readmeText }) {
+  const text = String(readmeText ?? '');
+  const install = text.split(/^##\s+/m).find((block) => /^Install\b/i.test(block.trim()));
+  if (!install) return ['pack README has no "## Install" section; a published README must show the user install'];
+  const problems = [];
+  for (const needle of ['source tools/dev/env.sh', 'pnpm dsh']) {
+    if (install.includes(needle)) {
+      problems.push(`pack README install section uses the checkout form \`${needle}\`; the published README must use the installed \`dsh\``);
+    }
+  }
+  if (!/dsh plugin --profile\s+\S+\s+add\b/.test(install)) {
+    problems.push('pack README install section does not show `dsh plugin --profile <p> add <spec>`');
+  }
+  return problems;
+}
+
+/**
+ * `bsim setup` never installs. Its hints must name the supported install (a
+ * tarball or a registry spec) and mark the `link:` form as a development
+ * checkout install; a link-only hint is the development path presented as the
+ * remedy (BUG-115).
+ */
+export function setupHintProblems({ setupText }) {
+  const text = String(setupText ?? '');
+  const problems = [];
+  const noRow = text.split('\n').find((line) => line.includes('is not a profile layer'));
+  if (!noRow || !/dsh plugin --profile/.test(noRow) || !/\badd\b/.test(noRow)) {
+    problems.push('setup.mjs no-row error does not name the supported install (`dsh plugin --profile <p> add <spec>`)');
+  }
+  const link = text.split('\n').find((line) => /'link'/.test(line));
+  if (!link) {
+    problems.push('setup.mjs has no removed `link` hint row');
+    return problems;
+  }
+  if (!/<tarball-or-registry>|file:<tarball>|dsh-bizsim-pack@/.test(link)) {
+    problems.push('setup.mjs `link` hint names no supported user install (tarball or registry spec)');
+  }
+  if (!/development/i.test(link)) {
+    problems.push('setup.mjs `link` hint does not mark the link form as development-only');
+  }
+  return problems;
+}
+
+/**
  * The repository-root market index, when it exists, describes exactly the pack
  * in this commit: same name, same version, same engine range. An index entry is
  * a promise that the version is installable, so it is generated at publish time
