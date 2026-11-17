@@ -25,6 +25,10 @@
   - `docs/evaluation.md`
   - `openspec/changes/release-fact-gates/`
   - `_backlog/issues/2026-11-17-release-facts-gate.md`
+  # Landed after this change was opened by a concurrent change (BUG-095), so
+  # they sit inside this change's window and the reconciliation sees them.
+  - `packages/bizsim-pack/src/index.js`
+  - `packages/bizsim-pack/src/host/credentials.mjs`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么:
