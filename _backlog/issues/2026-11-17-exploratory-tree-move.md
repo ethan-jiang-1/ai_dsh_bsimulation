@@ -1428,8 +1428,8 @@ import graph、probe；不跑 live；不改产品代码/测试/契约。10 张 P
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R36-H1 | 发布 tarball 只含 runtime 可达的文件 | package exports + import graph + pack-artifact | **refuted** — 18 client source / 166,681 B = 60.8% of 274,189 B；runtime graph 0 个 `src/client/*.mjs` → [BUG-106](../bugs/BUG-106-runtime-client-source-in-pack.md) |
-| R36-H2 | tarball 内 doc 的 inline path 都能解析 | 解压后 `exists`；docs-links 的 live carrier 承诺 | **refuted** — README/CHANGELOG/src README/src client README/scripts README 引用 tests/checks/tools/docs/_backlog，解压后不存在 → [BUG-107](../bugs/BUG-107-runtime-dev-docs-in-tarball.md) |
+| R36-H1 | 发布 tarball 只含 runtime 可达的文件 | package exports + import graph + pack-artifact | **refuted** — 18 client source / 166,681 B = 60.8% of 274,189 B；runtime graph 0 个 `src/client/*.mjs` → [BUG-106](../_archive/bugs/BUG-106-runtime-client-source-in-pack.md) |
+| R36-H2 | tarball 内 doc 的 inline path 都能解析 | 解压后 `exists`；docs-links 的 live carrier 承诺 | **refuted** — README/CHANGELOG/src README/src client README/scripts README 引用 tests/checks/tools/docs/_backlog，解压后不存在 → [BUG-107](../_archive/bugs/BUG-107-runtime-dev-docs-in-tarball.md) |
 | R36-H3 | pack README 的 Install 段在 installed profile 可用 | “Install” 段 + 用户只有 `dsh` | **refuted** — 第一行 `source tools/dev/env.sh`，全部 `pnpm dsh` → [BUG-108](../_archive/bugs/BUG-108-pack-readme-install-dev-commands.md) |
 | R36-H4 | run manual 不含 repo dev 流程 | runtime case 没有 `_backlog`/tests | **refuted** — OPERATIONS:169 `_backlog` card + red test；method-library:19 `_backlog/methods` → [BUG-109](../_archive/bugs/BUG-109-scaffold-backlog-process.md) |
 | R36-H5 | run manual 的引用在 case 内可解析 | case 没有 `docs/` | **refuted** — PHASES:70 `docs/design/50-run-state.md` → [BUG-110](../_archive/bugs/BUG-110-scaffold-docs-design-path.md) |

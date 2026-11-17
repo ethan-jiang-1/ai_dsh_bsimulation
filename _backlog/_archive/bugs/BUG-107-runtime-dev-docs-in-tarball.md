@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-17
 severity: P2
 fix: pack-runtime-surface
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:a59e485b-6abd-4464-a583-fa2ccf2810be
+review_note: backlog:prove-red BUG-107 RED then GREEN (not ok 1 - the published pack carries no developer-only README or CHANGELOG path); shared hunk with BUG-106, each card's test is its own; review findings addressed
 ---
 
 # BUG-107: the published pack ships developer READMEs and CHANGELOG with dead dev paths

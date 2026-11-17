@@ -31,10 +31,12 @@ declare `dsh.compatibility.dshReleases` as a second compatibility source.
 
 ### Requirement: The release artifact is reproducible and data-free
 
-`pnpm pack` SHALL produce one tarball whose file list is the declared surface
-and SHALL NOT contain case data, `runs/`, `runtime/`, `node_modules`, another
-tarball, or an undeclared top-level file. The tarball SHALL contain the prebuilt
-client, the cockpit/HITL host half, every preset skill, and the run templates.
+`pnpm pack` SHALL produce one tarball whose file list is the declared surface and SHALL
+NOT contain case data, `runs/`, `runtime/`, `node_modules`, another tarball, an undeclared
+top-level file, a client build input other than the bundle, a dated `CHANGELOG.md`, or a
+packed document that names the repository by a checkout path. The tarball SHALL contain
+the prebuilt client, the cockpit/HITL host half, every preset skill, and the run
+templates.
 
 #### Scenario: A current artifact
 
@@ -52,6 +54,19 @@ client, the cockpit/HITL host half, every preset skill, and the run templates.
 
 - **WHEN** `src/client/client.js` is removed from the staged tree
 - **THEN** the release checker fails instead of reporting a valid artifact
+
+#### Scenario: A client build input
+
+- **WHEN** the pack ships a `src/client/*.mjs` module other than `client.js`, or a
+  `CHANGELOG.md`
+- **THEN** the release checker fails naming the build input or the dated record
+
+#### Scenario: A packed repository path
+
+- **WHEN** a document inside the tarball names `docs/`, `tests/`, `tools/`, `checks/`,
+  `_backlog/`, `packages/`, `runtime/`, `vendor/`, or `snapshots/`
+- **THEN** the release checker fails naming the document and the path, because a shipped
+  document addresses an installed reader
 
 ### Requirement: A clean profile installs the release artifact
 
