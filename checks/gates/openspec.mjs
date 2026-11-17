@@ -5,7 +5,7 @@ import { auditArchive } from '../../probes/analyze/archive.mjs';
 import { archiveIndexErrors } from '../../tools/openspec/archive-index.mjs';
 import { statusAuditErrors } from './archive-status.mjs';
 import { deltaCounts } from '../../tools/openspec/delta.mjs';
-import { exists, resolveChange } from './lib.mjs';
+import { exists, resolveChange, stripSourceComments } from './lib.mjs';
 import { parseDecisionLedger } from './ledger-routing.mjs';
 import {
   acceptanceIds,
@@ -391,16 +391,11 @@ export function internalHelperSuites(text) {
   });
 }
 
-/** Strip comments so a quoted `test(...)` in a comment is not a title. */
-function sourceWithoutComments(text) {
-  return String(text).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
-}
-
 /** Extract exact `test('...')` titles from a suite source. */
 export function testTitles(text) {
   const titles = [];
   const re = /\btest\s*\(\s*(['"`])((?:\\.|(?!\1)[\s\S])*?)\1\s*,/g;
-  for (const match of sourceWithoutComments(text).matchAll(re)) {
+  for (const match of stripSourceComments(text).matchAll(re)) {
     titles.push(match[2].replace(/\\(['"`\\])/g, '$1'));
   }
   return titles;

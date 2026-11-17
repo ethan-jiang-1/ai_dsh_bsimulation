@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { stripSourceComments } from '../gates/lib.mjs';
 
 /**
  * The test lane grammar: one file belongs to exactly one lane, and the suffix
@@ -68,9 +69,7 @@ export function spawnsProcess(text) {
 
 /** Strip comments so a predicate quoted in a comment cannot fail or pass a file. */
 export function stripComments(text) {
-  return String(text)
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+  return stripSourceComments(text);
 }
 
 function laneById(id) {

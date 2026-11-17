@@ -72,6 +72,78 @@ export function walk(dir, out = []) {
 }
 
 /**
+ * Strip JavaScript comments while keeping string, template, and regex literals
+ * intact. A plain `/* ... *\/` regex also matches a glob inside a fixture string
+ * (checks/probe/*.mjs) and then eats every following test title or case until the
+ * next `*\/`, which hid real titles from the spec-trace check and undercounted the
+ * suite census (BUG-104). One pass with lexical state is enough: `//` and `/*` are
+ * comments only outside a literal. A quote inside a regex literal (`/[\'"]/`) must
+ * not open a string either, so a `/` in expression position starts a regex;
+ * division after a value does not. A block comment becomes one space so
+ * `a/* x *\/b` does not join into `ab`.
+ */
+export function stripSourceComments(text) {
+  const src = String(text ?? '');
+  const REGEX_PRECEDERS = new Set('(,=:[!&|?{};+-*%~^<>'.split(''));
+  const REGEX_KEYWORDS = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'case', 'do', 'else', 'yield', 'await']);
+  let out = '';
+  let i = 0;
+  let significant = '';
+  let word = '';
+  const keep = (value) => { out += value; i += value.length; };
+  while (i < src.length) {
+    const ch = src[i];
+    const next = src[i + 1];
+    if (ch === '/' && next === '/') {
+      while (i < src.length && src[i] !== '\n') i += 1;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      i += 2;
+      while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) i += 1;
+      i += 2;
+      out += ' ';
+      continue;
+    }
+    if (ch === '/' && (significant === '' || REGEX_PRECEDERS.has(significant) || REGEX_KEYWORDS.has(word))) {
+      keep('/');
+      let inClass = false;
+      while (i < src.length) {
+        const c = src[i];
+        if (c === '\\') { keep(src.slice(i, i + 2)); continue; }
+        if (c === '[') inClass = true;
+        else if (c === ']') inClass = false;
+        else if (c === '/' && !inClass) { keep('/'); break; }
+        else if (c === '\n') break;
+        keep(c);
+      }
+      significant = '/';
+      word = '';
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      keep(ch);
+      const quote = ch;
+      while (i < src.length) {
+        const c = src[i];
+        if (c === '\\') { keep(src.slice(i, i + 2)); continue; }
+        keep(c);
+        if (c === quote) break;
+      }
+      significant = quote;
+      word = '';
+      continue;
+    }
+    keep(ch);
+    if (!/\s/.test(ch)) {
+      if (/\w/.test(ch)) word += ch;
+      else { significant = ch; word = ''; }
+    }
+  }
+  return out;
+}
+
+/**
  * The regular files a glob matches. `fs.globSync` also returns directories, so
  * counting its length let a directory stand in for the file a row or a document
  * promised: `surface`'s exception rows and `docs-links`' inline globs both passed

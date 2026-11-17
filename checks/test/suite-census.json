@@ -67,11 +67,11 @@
     },
     "tests/checks/gates/openspec-flow.test.mjs": {
       "lane": "checks",
-      "tests": 60
+      "tests": 64
     },
     "tests/checks/gates/repo-gates.test.mjs": {
       "lane": "checks",
-      "tests": 40
+      "tests": 41
     },
     "tests/checks/gates/research-shape.test.mjs": {
       "lane": "checks",
@@ -183,7 +183,7 @@
     },
     "tests/checks/test/suite-discovery.test.mjs": {
       "lane": "checks",
-      "tests": 13
+      "tests": 16
     },
     "tests/checks/test/test-home.test.mjs": {
       "lane": "checks",
@@ -407,7 +407,7 @@
     },
     "tests/contracts/spec-trace.spec.mjs": {
       "lane": "spec",
-      "tests": 8
+      "tests": 9
     },
     "tests/contracts/stale-phrases.spec.mjs": {
       "lane": "spec",

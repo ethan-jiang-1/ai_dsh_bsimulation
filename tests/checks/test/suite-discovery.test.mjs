@@ -12,9 +12,21 @@ import {
   laneViolations,
   misdeclaration,
   skippedByFile,
+  testCount,
 } from '../../../checks/test/lanes.mjs';
 
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+
+test('a glob inside a fixture is not a comment for the census', () => {
+  // The same stripper feeds the case count; a glob string used to swallow the
+  // following tests and undercount a suite (BUG-104).
+  const source = "const t = 'checks/probe/*.mjs';\ntest('a', () => {});\ntest('b', () => {});\n/* a later real comment */\n";
+  assert.equal(testCount(source), 2);
+  // A real block comment does not count.
+  assert.equal(testCount("/* test('hidden', () => {}) */\ntest('visible', () => {});"), 1);
+  // A regex literal with quotes must not hide a following case either.
+  assert.equal(testCount("const r = /['\"]/g;\n/* test('hidden', () => {}) */\ntest('real', () => {});"), 1);
+});
 
 test('the suffix grammar assigns each file to exactly one lane', () => {
   assert.equal(assignLane('tests/lib/run/run.spec.mjs').lane?.id, 'spec');

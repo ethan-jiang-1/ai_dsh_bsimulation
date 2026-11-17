@@ -12,6 +12,7 @@ import {
   resolveCli,
   seamProofErrors,
   skipSpecsRuntimeErrors,
+  testTitles,
 } from '../../../checks/gates/openspec.mjs';
 import { execFileSync } from 'node:child_process';
 import { tempRoot, write } from '../../helpers/paths.mjs';
@@ -1169,6 +1170,24 @@ test('a Delivery Record must name a modified release gate or release act', () =>
     impactReconciliationErrors(broad, ['checks/release/artifact.mjs']).join('; '),
     /omits modified core file `checks\/release\/artifact\.mjs`/,
   );
+});
+
+test('a glob inside a fixture does not hide the following test titles', () => {
+  // `checks/probe/*.mjs` inside a fixture string used to open a block comment and
+  // swallow every following title (BUG-104).
+  const source = [
+    "test('first', () => {});",
+    "const token = 'checks/probe/*.mjs';",
+    "test('second', () => {});",
+    '/* a later real comment closes the naive block comment */',
+  ].join('\n');
+  assert.deepEqual(testTitles(source), ['first', 'second']);
+  // A real comment still hides its quoted test, and a `//` inside a string is text.
+  const commented = "/* test('hidden', () => {}) */\ntest('visible', () => {});\nconst url = 'https://x/y';";
+  assert.deepEqual(testTitles(commented), ['visible']);
+  // A regex literal may contain quotes; they must not open a string either.
+  const regexSource = "const r = /['\"]/g;\ntest('after-regex', () => {});";
+  assert.deepEqual(testTitles(regexSource), ['after-regex']);
 });
 
 test('seamProofErrors rejects run-gates trace rows and mutant suites pointing at internal helper suites', () => {
