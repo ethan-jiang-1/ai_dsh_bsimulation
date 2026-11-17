@@ -96,7 +96,7 @@ test('BSIM_WORKSPACE resolves the list root and BSIM_CASES is rejected', async (
   assert.match(removed.stderr, /BSIM_CASES was removed in 0\.3\.0/);
 });
 
-test('the run-local resolver finds the repo pack three levels up', { skip: process.platform === 'win32' }, async () => {
+test('a repository-shaped pack above the workspace is not a resolver branch', { skip: process.platform === 'win32' }, async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-repo-fallback-'));
   const runDir = path.join(root, 'runs', 'case');
   fs.mkdirSync(path.join(root, 'packages'), { recursive: true });
@@ -104,13 +104,17 @@ test('the run-local resolver finds the repo pack three levels up', { skip: proce
   const { initRun } = await import('../../../packages/bizsim-pack/src/lib/init.mjs');
   initRun({ runDir, bpPath: path.join(ROOT, 'tests/fixtures/bp/sample.md'), runType: 'quick_review' });
   const cleanPath = `${path.dirname(process.execPath)}:/usr/bin:/bin`;
-  const env = { ...process.env, BSIM_PACK: '', PATH: cleanPath };
-  const shell = spawnSync('sh', [path.join(runDir, 'bin/bsim'), 'status', runDir], { encoding: 'utf8', env });
-  assert.equal(shell.status, 0, shell.stderr);
-  assert.match(shell.stdout, /"run_id": "case"/);
-  const node = spawnSync(process.execPath, [path.join(runDir, 'bin/bsim.mjs'), 'status', runDir], { encoding: 'utf8', env });
-  assert.equal(node.status, 0, node.stderr);
-  assert.match(node.stdout, /"run_id": "case"/);
+  const env = { ...process.env, BSIM_PACK: '', DSH_HOME: '', PATH: cleanPath };
+  for (const [label, command] of [
+    ['shell', ['sh', [path.join(runDir, 'bin/bsim'), 'status', runDir]]],
+    ['node', [process.execPath, [path.join(runDir, 'bin/bsim.mjs'), 'status', runDir]]],
+  ]) {
+    const result = spawnSync(command[0], command[1], { encoding: 'utf8', env });
+    assert.notEqual(result.status, 0, `${label} must not resolve through the checkout`);
+    const output = `${result.stdout}${result.stderr}`;
+    assert.doesNotMatch(output, /packages\/bizsim-pack/, `${label} names the checkout layout`);
+    assert.match(output, /BSIM_PACK|install the pack/i, `${label} does not name the install action`);
+  }
 });
 
 test('a fresh case ships a Windows cmd shim and a Node resolver', () => {

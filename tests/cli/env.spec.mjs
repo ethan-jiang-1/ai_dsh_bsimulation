@@ -134,8 +134,8 @@ test('removeSetup removes one profile, all profiles, or reports nothing', () => 
 });
 
 test('dshInvocation distinguishes ts, mjs, and a bare command', () => {
-  assert.equal(dshInvocation({ dsh: 'dsh.ts' }).file, process.execPath);
-  assert.deepEqual(dshInvocation({ dsh: 'dsh.ts' }).args, ['--import', 'tsx/esm', 'dsh.ts']);
+  // The pack ships no TypeScript loader: a .ts source CLI is refused, not guessed at.
+  assert.throws(() => dshInvocation({ dsh: 'dsh.ts' }), /TypeScript loader.*dsh\.ts/s);
   assert.deepEqual(dshInvocation({ dsh: 'dsh.mjs' }).args, ['dsh.mjs']);
   assert.deepEqual(dshInvocation({ dsh: 'dsh' }), { file: 'dsh', args: [] });
   assert.equal(inside('/a', '/a/b'), true);
