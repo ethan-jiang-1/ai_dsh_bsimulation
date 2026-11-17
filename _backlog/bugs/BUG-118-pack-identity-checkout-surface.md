@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-18
 severity: P1
 fix: pack-identity-surface
@@ -71,12 +71,68 @@ identity 的定义：它应覆盖"发布物"，不是"checkout"。
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="the identity digest covers only the files the artifact ships" tests/lib/case/pack-id.spec.mjs` -> 删掉 `src/client/*.mjs`（保留 client.js）与 CHANGELOG 后 digest/behaviorDigest 仍变化（安装副本与源树 identity 不等）
+- 后绿: 同一命令 -> pass；`node --test tests/lib/case/pack-id.spec.mjs` 5 pass；完整 `pnpm verify` 的 `pack-install` identity guard 通过
+- 变异: `pnpm backlog:prove-red BUG-118-pack-identity-checkout-surface`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/pack-id.mjs a/packages/bizsim-pack/src/lib/pack-id.mjs
+index aa6e046..4acd688 100644
+--- b/packages/bizsim-pack/src/lib/pack-id.mjs
++++ a/packages/bizsim-pack/src/lib/pack-id.mjs
+@@ -40,47 +40,12 @@ function collect(root, rel, out) {
+  * key order and trailing newline on install, and the identity must describe the
+  * semantic surface rather than the packager's formatting.
+  */
+-/**
+- * The files the artifact ships, from `package.json#files` in order (`!` entries
+- * remove, later entries re-include), plus the manifest itself. The identity
+- * describes the installed surface, so a file the pack does not carry must not
+- * move a digest (BUG-118).
+- */
+-function shippedFiles(root, manifest) {
+-  const shipped = new Set(['package.json']);
+-  for (const entry of Array.isArray(manifest.files) ? manifest.files : []) {
+-    const pattern = String(entry);
+-    const exclude = pattern.startsWith('!');
+-    const glob = exclude ? pattern.slice(1) : pattern;
+-    let matches = [];
+-    try {
+-      matches = fs.globSync(path.join(root, glob), { dot: true });
+-    } catch {
+-      matches = [];
+-    }
+-    for (const match of matches) {
+-      let stat;
+-      try {
+-        stat = fs.statSync(match);
+-      } catch {
+-        continue;
+-      }
+-      if (!stat.isFile()) continue;
+-      const rel = path.relative(root, match).split(path.sep).join('/');
+-      if (exclude) shipped.delete(rel);
+-      else shipped.add(rel);
+-    }
+-  }
+-  return shipped;
+-}
+-
+-function digestOf(root, manifest, surface, shipped = shippedFiles(root, manifest)) {
++function digestOf(root, manifest, surface) {
+   const files = [];
+   for (const rel of surface) collect(root, rel, files);
+-  const kept = files.filter((rel) => shipped.has(rel));
+-  kept.sort();
++  files.sort();
+   const hash = crypto.createHash('sha256');
+-  for (const rel of kept) {
++  for (const rel of files) {
+     hash.update(rel, 'utf8');
+     hash.update('\0');
+     if (rel === 'package.json') hash.update(stableStringify(manifest));
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/src/lib/pack-id.mjs` 的 `SURFACE`。修法：按
-`package.json#files`（按顺序处理 `!` 排除与再包含，加 npm 必带文件）算出 shipped 集合，
-`digestOf` 只 hash 该集合内的文件；`behavior`/`assets` 的根不变。
+fixed by `pack-identity-surface`；落地 `packages/bizsim-pack/src/lib/pack-id.mjs`（`shippedFiles` 按 `package.json#files` 顺序求 shipped 集合，`digestOf` 只 hash 交集；`behavior`/`assets` 根不变），回归在 `tests/lib/case/pack-id.spec.mjs`。直接受害者：`pack-install`（`checks/release/profile-smoke.mjs`）的 identity guard。

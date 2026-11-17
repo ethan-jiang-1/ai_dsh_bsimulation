@@ -46,7 +46,10 @@ correctly refuses: the same release cannot have two identities.
 
 - A file both excluded and needed at runtime would now be invisible to the identity; the
   artifact gate (BUG-106/107) and `pack-install` are the detectors for that.
-- `fs.globSync` is used for the manifest patterns; a pattern it cannot expand contributes
+- `fs.globSync` is used for the manifest patterns; it skips dot-named files (the two
+  shipped `.gitkeep` templates are therefore outside the digest on both sides, so the
+  source and installed identities still agree, and a needed dot-named file would be a
+  deliberate follow-up). A pattern it cannot expand contributes
   nothing, which fails closed for *inclusion* (a shipped file would be missing from the
   digest only if the pattern matched it in npm but not here — both use the same glob
   semantics).

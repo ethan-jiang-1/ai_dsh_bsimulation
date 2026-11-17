@@ -54,7 +54,7 @@ function shippedFiles(root, manifest) {
     const glob = exclude ? pattern.slice(1) : pattern;
     let matches = [];
     try {
-      matches = fs.globSync(path.join(root, glob), { dot: true });
+      matches = fs.globSync(path.join(root, glob));
     } catch {
       matches = [];
     }
