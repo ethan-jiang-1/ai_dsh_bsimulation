@@ -52,9 +52,8 @@ to the repository. Cards: [`BUG-106`](../../../_backlog/bugs/BUG-106-runtime-cli
 
 ### Modified Capabilities
 
-- none: the distribution contract already says the tarball is the runtime surface
-  ([68-distribution](../../../docs/guides/68-distribution.md)); this removes what the
-  list let in (`skip_specs`: pack manifest, docs, artifact gate, tests).
+- `distribution`: the release artifact is the runtime surface — no client build input, no
+  dated changelog, and no packed document that names the repository by a checkout path.
 
 ## Impact
 
