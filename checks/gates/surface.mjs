@@ -256,21 +256,74 @@ function groupErrors(root, rows, exceptionPaths) {
   return errors;
 }
 
-/** A redirect row must point from a path that is gone to a path that is here. */
+/**
+ * A redirect row names the retired path's **current product**, not any path that
+ * happens to exist: a directory row needs a directory, a file row needs a file with
+ * the retired name, and a row that changes the name must declare a replacement and
+ * name the command that does the work now. Existence alone let `dev/` point at
+ * `tools/README.md` and the status-audit row at a module with no CLI (BUG-101).
+ */
+/** The current path a redirect cell names: its first backticked token, or null. */
+function redirectPath(cell) {
+  const match = String(cell ?? '').match(/`([^`]+)`/);
+  return match ? trimSlash(match[1].trim()) : null;
+}
+
+function redirectTargetErrors(root, from, cell, dirRow) {
+  const raw = String(cell ?? '');
+  const match = raw.match(/`([^`]+)`/);
+  const target = redirectPath(cell);
+  const note = match ? raw.replace(match[0], '') : '';
+  if (!target) return [];
+  const abs = path.join(root, target);
+  if (!exists(abs)) return []; // the existence check reports its own error
+  const stat = fs.statSync(abs);
+  if (dirRow && !stat.isDirectory()) {
+    return [`${from}/ redirects to a file; a directory row needs a directory`];
+  }
+  if (dirRow) return [];
+  if (!stat.isFile()) return [`${from} redirects to a directory; a file row needs a file`];
+  if (path.basename(from) === path.basename(target)) return [];
+  if (!/\b(retired|replaced)\b/i.test(note)) {
+    return [`${from} redirects to ${target}, which does not keep its name; declare it retired/replaced and name the successor command`];
+  }
+  const script = note.match(/`pnpm\s+([A-Za-z0-9:_-]+)`/)?.[1] ?? null;
+  if (!script) return [`${from} declares a replacement but names no \`pnpm <script>\``];
+  let scripts = {};
+  try {
+    scripts = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts ?? {};
+  } catch {
+    scripts = {};
+  }
+  if (!scripts[script]) return [`${from} names \`pnpm ${script}\`, which package.json does not define`];
+  return [];
+}
+
+/** A redirect row must point from a path that is gone to that path's current product. */
 function redirectErrors(root, rows) {
   if (rows === null) return [`${REDIRECT_FILE}: no '## Redirects' table (heading, header and separator required)`];
   const errors = [];
   const olds = [];
   for (const cells of rows) {
     const from = pathCell(cells[0]);
-    const to = pathCell(cells[1]);
-    if (!from || !to) {
+    if (!from || !pathCell(cells[1])) {
       errors.push(`${REDIRECT_FILE}: a redirect row has an empty column`);
       continue;
     }
     olds.push(from);
     if (exists(path.join(root, from))) errors.push(`${REDIRECT_FILE}: ${from} still exists; it is not retired`);
+    const to = redirectPath(cells[1]);
+    if (!to) {
+      errors.push(`${REDIRECT_FILE}: ${from}'s current path is not a backticked path`);
+      continue;
+    }
     if (!exists(path.join(root, to))) errors.push(`${REDIRECT_FILE}: ${from} redirects to ${to}, which does not exist`);
+    // The retired path's kind comes from the gate input, not the table's typography:
+    // `dev` and `dev/` name the same retired directory.
+    const dirRow = RETIRED_PREFIXES.some((prefix) => prefix.endsWith('/') && trimSlash(prefix) === from);
+    for (const error of redirectTargetErrors(root, from, cells[1], dirRow)) {
+      errors.push(`${REDIRECT_FILE}: ${error}`);
+    }
   }
   const rowSet = new Set(olds);
   const gateSet = new Set(RETIRED_PREFIXES.map(trimSlash));

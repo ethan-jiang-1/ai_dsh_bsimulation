@@ -50,7 +50,10 @@ const EXCEPTIONS = `## Exceptions
 
 const declaration = (face) => `> 面：${face}。**装**：things。**不装**：others。规则 = [surface-contract](../docs/surface-contract.md)。`;
 
-const targetOf = (prefix) => `moved/${prefix.replaceAll('/', '_')}`;
+/** A move keeps the row's kind and (for a file) its name: dir → dir, file → same basename. */
+const targetOf = (prefix) => (prefix.endsWith('/')
+  ? `moved/${prefix.slice(0, -1).replaceAll('/', '_')}`
+  : `moved/${prefix.split('/').slice(0, -1).join('_')}/${prefix.split('/').pop()}`);
 const referenceOf = (prefix) => (prefix.endsWith('/') ? `${prefix}entry.mjs` : prefix);
 const ALL_REFERENCES = RETIRED_PREFIXES.map((p) => `\`${referenceOf(p)}\``).join(' ');
 
@@ -357,6 +360,50 @@ test('a redirect row pointing at a missing target is caught', () => {
   const root = validRoot();
   fs.rmSync(path.join(root, targetOf('checks/audit/')), { recursive: true });
   expectError(checkSurface(root), /redirects to .* which does not exist/, 'dead redirect target');
+});
+
+test("a redirect row must point at the retired entry's current product, not any existing file", () => {
+  // A directory row pointing at a file: existence, the old rule, was satisfied.
+  const dirRoot = validRoot();
+  write(dirRoot, 'moved/tools_readme.md', '# readme\n');
+  editRedirects(dirRoot, '| `dev/` | `moved/dev` |', '| `dev/` | `moved/tools_readme.md` |');
+  expectError(checkSurface(dirRoot), /dev\/ redirects to a file; a directory row needs a directory/, 'dir row -> file');
+
+  // A file row pointing at a different file name: also green under existence.
+  const fileRoot = validRoot();
+  write(fileRoot, 'moved/checks_release/other.mjs', '// other\n');
+  editRedirects(
+    fileRoot,
+    '| `checks/release/dirty-guard.mjs` | `moved/checks_release/dirty-guard.mjs` |',
+    '| `checks/release/dirty-guard.mjs` | `moved/checks_release/other.mjs` |',
+  );
+  expectError(checkSurface(fileRoot), /does not keep its name/, 'file row -> different name');
+});
+
+test('a renamed redirect target must declare its successor command', () => {
+  const root = validRoot();
+  write(root, 'package.json', JSON.stringify({ scripts: { 'openspec:check': 'node checks/verify/openspec.mjs' } }));
+  write(root, 'moved/checks_gates/archive-status.mjs', '// the predicate, no CLI\n');
+
+  // A rename without the marker is red even though the target exists.
+  editRedirects(
+    root,
+    '| `tools/openspec/status-audit.mjs` | `moved/tools_openspec/status-audit.mjs` |',
+    '| `tools/openspec/status-audit.mjs` | `moved/checks_gates/archive-status.mjs` |',
+  );
+  expectError(checkSurface(root), /does not keep its name/, 'undeclared rename');
+
+  // A declared replacement whose successor exists is the one legal rename.
+  editRedirects(
+    root,
+    '| `tools/openspec/status-audit.mjs` | `moved/checks_gates/archive-status.mjs` |',
+    '| `tools/openspec/status-audit.mjs` | `moved/checks_gates/archive-status.mjs` — retired CLI; run `pnpm openspec:check` |',
+  );
+  assert.deepEqual(checkSurface(root).errors, []);
+
+  // A dead successor script is not a declaration, it is a dead end.
+  editRedirects(root, 'run `pnpm openspec:check`', 'run `pnpm nope:check`');
+  expectError(checkSurface(root), /names `pnpm nope:check`, which package\.json does not define/, 'dead successor');
 });
 
 test('a retired prefix with no ledger row at all is caught', () => {

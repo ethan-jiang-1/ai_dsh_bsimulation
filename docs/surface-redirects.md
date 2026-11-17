@@ -33,7 +33,7 @@ source paths, which the link gate already exempts.
 | `checks/release/market-index.mjs` | `tools/release/market-index.mjs` |
 | `checks/release/manual-facts.mjs` | `tools/release/manual-facts.mjs` |
 | `checks/release/dirty-guard.mjs` | `tools/release/dirty-guard.mjs` |
-| `tools/openspec/status-audit.mjs` | `checks/gates/archive-status.mjs` |
+| `tools/openspec/status-audit.mjs` | `checks/gates/archive-status.mjs` — retired CLI; run `pnpm openspec:check` |
 | `probes/e2e/acceptance-setup.mjs` | `tools/dev/acceptance-setup.mjs` |
 
 A directory row covers everything under it: `checks/openspec/new-change.mjs` is
@@ -43,12 +43,24 @@ directory still exists — only its act half moved.
 
 ## How this stays true
 
+A row is a **move**, not a wish. A directory row must point at a directory: a
+subtree may be renamed (`checks/audit/` → `probes/analyze/` is that case), because
+the reader is looking for the group, not a file. A file row must point at a file
+that keeps the retired name; a file row that changes the name is a **replacement**,
+and it must say so (`retired` or `replaced`) and name the command that does the work
+now — `pnpm <script>` must exist in `package.json`. That is the status-audit case:
+the CLI was retired and its predicate became a library the `openspec` gate imports,
+so the row names `pnpm openspec:check` instead of a module with no CLI. The gate
+proves kind, name, and existence, not byte identity: a reviewer confirms a move's
+content.
+
 The `surface` gate holds the same retired-prefix list as a gate input and checks
-that every row's retired path is really gone, every row's current path really
-exists, and every backticked file or directory token in the frozen layer that names
-a retired path is covered by a row. The two lists must agree in both directions, so
-a future move cannot quietly skip the ledger. Adding a move means adding a row here
-**and** a prefix there, in the same diff.
+that every row's retired path is really gone, every row's current product is here
+(kind and name, or a declared replacement with a live command), and every backticked
+file or directory token in the frozen layer that names a retired path is covered by a
+row. The two lists must agree in both directions, so a future move cannot quietly
+skip the ledger. Adding a move means adding a row here **and** a prefix there, in the
+same diff.
 
 Coverage is judged against the disk, not against the retired-prefix list: a
 backticked path under a face root that no longer exists needs a row, which lets the

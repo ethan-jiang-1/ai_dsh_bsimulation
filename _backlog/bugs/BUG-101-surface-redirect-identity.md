@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-17
 severity: P2
-fix: none
+fix: redirect-identity
 ---
 
 # BUG-101: surface redirects are existence-only and can point at the wrong product
