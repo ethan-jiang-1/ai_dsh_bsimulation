@@ -1325,45 +1325,128 @@ publish 的 FINAL identity。旧 client 复现（poll/cases/process/run-set/loca
   不把并发改动当新缺陷。
 
 
+## Round 32–35（2026-11-17，搬动/清扫面）
+
+**选面理由：** 2026-11-16 的入口树收敛（`054833c`，110 files）和 11-17 的清扫把风险从
+“测试文件搬动”换到“gate 输入 / 清扫残留 / 交付物”。本轮按 N1–N4 一轮跑完，优先找
+“门禁还在扫有内容的树 / redirect 还是那个产品 / 交付物还是对的那一份”。
+
+**本轮边界：** 只读 + keyless；主树只跑 `pnpm verify` / `pnpm test` / `pnpm test:mutants` 等
+read/restore 命令；对抗探针在一次性副本或 worktree；不改产品代码、测试、契约。bug 卡
+`fix: none`、`修就绪`，不开 fix change。
+
+### R32（N1）· gate 输入与空扫描
+
+| ID | 假设 | 独立 oracle | 结果 |
+|---|---|---|---|
+| R32-H1 | 每个 gate 的路径输入都存在且非空 | surface-contract 的 “missing or empty input must fail” + `static-shapes` 先例 + `gate-inputs.json` | **confirmed（输入面）** — 157 项输入中 0 missing（retired 列表按“不应存在”排除）；无空目录；见 `gate-inputs.json` |
+| R32-H2 | 删掉一个 scan root 会让 owner gate 红 | 同 H1；`dev-isolation` 的迁移教训 | **refuted** — `probes`/`checks` 缺失时 `checkDevIsolation` 仍 `ok:true` → [BUG-096](../_archive/bugs/BUG-096-dev-isolation-empty-scan.md) |
+| R32-H3 | 空 map / 缺 map dir 会红 | `doc-maps` 的空 map 承诺 | **confirmed** — `probes/analyze` 缺失与只剩 README 都红 |
+| R32-H4 | 新 group / 空 Groups / 重复 positioning 会红 | `surface` 的 group/positioning 承诺 | **confirmed** — 新 group、库文件 row、glob 0 匹配、只写 `不装：`、重复 positioning 都红 |
+| R32-H5 | 目录匹配 glob 也会红（glob 必须匹配文件） | surface-contract “a glob row matches at least one file”；docs-links “a glob matches at least one file” | **refuted** — `checks/gate*` 只匹配 `checks/gates` 目录时 `surface` 绿 → [BUG-097](../_archive/bugs/BUG-097-surface-directory-only-glob.md)；`checks/probe-dir-only/*` 只匹配空子目录时 `docs-links` 绿 → [BUG-098](../_archive/bugs/BUG-098-docs-links-directory-only-glob.md) |
+| R32-H6 | redirect 指向错但存在的文件会红 | surface-redirects “where a retired path went” | **refuted** — `dev/`→`tools/README.md` 仍绿；live `status-audit` 行指向 no-CLI 模块 → [BUG-101](../bugs/BUG-101-surface-redirect-identity.md) |
+| R32-H7 | `_dist/安装手册.md` 的死路径会红 | 手册是 tracked handoff；docs-links 的 live carrier 承诺 | **refuted** — 手册加 `checks/<probe>.mjs` 后 `docs-links` 绿 → [BUG-099](../bugs/BUG-099-docs-links-install-manual.md) |
+| R32-H8 | `docs-links` 的 dead inline / dead glob / 归档指针仍会红 | 同一 gate 的 live 路径承诺 | **confirmed** — dead inline、dead glob 都红；20 张归档卡指针跟随新卡名后 `docs-links` 绿 |
+
+### R33（N2）· 搬动语义 / 用例集
+
+| ID | 假设 | 独立 oracle | 结果 |
+|---|---|---|---|
+| R33-H1 | `054833c` 的 110 个文件只改路径/depth/gate 输入，不改行为 | commit message 的 “rename + depth + gate inputs” | **unverified（部分）** — `--numstat` 有 130 个非 0/0（含 20 个 bug 卡指针、docs、gate 输入、depth）；未做逐 hunk allowlist，留 owner |
+| R33-H2 | `3896165` 的 55 个 suite 用例名不变 | “No product behavior” + JUnit `classname`+`name` | **confirmed** — parent 55 / child 55（47 checks + 8 contracts），按 rename map 对齐，`same=55/55`；见 `r33-case-diff.json` |
+| R33-H3 | 8 个 contracts suite 的 lane 从 checks→spec，且不 spawn | lane grammar + JUnit | **confirmed** — child spec 75 files；8 个 suite 全绿；`spec` 的 misdeclaration 未触发 |
+| R33-H4 | 搬动不改 generated client | `client-modules.spec.mjs` 的新鲜构建承诺 | **confirmed** — `node tools/build/client.mjs` 后 `git diff --exit-code packages/bizsim-pack/src/client/client.js` = 0 |
+| R33-H5 | `pnpm test:bilingual` 的 7 个显式路径仍存在 | package.json + 同一 command | **confirmed** — 89 tests pass / 0 fail |
+| R33-H6 | census 的 path/lane/`test(` 数在 parent/child 都自洽 | census baseline | **confirmed** — parent 55 checks / child 47 checks + 75 spec；两树 `--list` 均 exit 0 |
+| R33-H7 | redirect 目标的内容身份 | `git show -M` + 内容 | **unverified** — 目录行多为 delete/add，未逐文件 hash；BUG-101 的 status-audit 行是已知反例 |
+
+### R34（N3）· 契约 / 清扫残留
+
+| ID | 假设 | 独立 oracle | 结果 |
+|---|---|---|---|
+| R34-H1 | `surface` 的异常表/positioning/redirect 负例覆盖 14 条 | `surface.test.mjs` + live probe | **refuted（部分）** — 12/14 红；dir-only glob 与 wrong-existing redirect 绿（BUG-097/101） |
+| R34-H2 | `doc-maps` 的 map 缺项/空 map 会红 | doc-maps 承诺 | **confirmed** — 缺 dir、空 dir 都红 |
+| R34-H3 | `docs-links` 的 dead path/glob 会红 | docs-links 承诺 | **confirmed** — dead inline、dead glob 都红；`_dist` 未扫（BUG-099） |
+| R34-H4 | 正文 suite/case 数与 live 一致 | census / `--list` | **refuted** — live 174（50/76/47/1）/ 1416 tests；`docs/testing.md:55` 172（49/75/47/1）/ 1382；`docs/evaluation.md:24` 173；`evaluation.md:68` 说 “does not restate” 却又 restate 173 |
+| R34-H5 | 归档/快照引用在清扫后仍可解析 | docs-links archive pointer | **confirmed** — 20 张归档 bug 卡指针跟随新卡名后绿；archive 正文仍 exempt |
+| R34-H6 | `tests/lib/README` 的组数与表一致 | doc-structure + table | **refuted（观察）** — 第 3 行 “Six groups”，表 8 行（6 lib + host/cockpit carriers）；owner docs |
+| R34-H7 | `surface` 的 README 与 contract “同一句话” | surface-contract §Root positioning | **refuted（观察）** — gate 只查 `面：`/`装：`/`不装：` 标记，不比较正文；owner checks |
+| R34-H8 | ledger 对没有 frozen 引用的 retired path 也覆盖 | surface-contract “a future move cannot quietly skip the ledger” | **unverified/观察** — gate 对 5 行无 frozen 引用只给 warning；无 frozen 引用的 move 可从两表消失；owner checks |
+
+### R35（N4）· 交付 / 已安装态
+
+| ID | 假设 | 独立 oracle | 结果 |
+|---|---|---|---|
+| R35-H1 | HEAD 的 full `pnpm verify` 含 pack gates 全绿 | `pnpm verify` 的 21 gates | **confirmed** — PASS 21 gates；pack-artifact/pack-install 绿；report `runtime/reports/verify/...` |
+| R35-H2 | `verify:fast` 会跳过 pack gates | `verify.mjs --skip-pack` | **confirmed（已知）** — 19 gates PASS，SKIP pack-artifact/pack-install；两步窗口仍在，owner release |
+| R35-H3 | tarball install → profile → doctor 绿 | `pack-install` 的真实 tarball | **confirmed** — `pack-install` PASS；`gui.sh --check` “launch: ready” |
+| R35-H4 | `export-dist` 拒绝 dirty；`--allow-dirty` 的记录可被后续 gate 抓住 | dirty-guard + artifactSourceLag | **confirmed（静态）** — `export-dist` 先 `dirtyTreeProblem` 再 pack；`--allow-dirty` 的 pack 漂移会被 `artifactSourceLagProblems`/`packDriftedPastCommit` 红；未实跑 `--allow-dirty`（会写 `_dist`） |
+| R35-H5 | `build:client` 字节一致 | generated client | **confirmed** — same hash/diff 0 |
+| R35-H6 | dev-home profile 指向当前 pack | `runtime/harness-home` 本地 | **confirmed（local-only）** — `dsh-bizsim-pack -> ../../../../../packages/bizsim-pack`；`gui.sh --check` ready |
+| R35-H7 | 14 mutants 仍全 killed | `pnpm test:mutants` | **confirmed** — 14/14 killed |
+| R35-H8 | source map 覆盖所有 module/suite | `doc-structure.spec.mjs` | **confirmed** — src map / tests/lib map 全绿；`typecheck` / `test:bilingual` PASS |
+
+**本轮结果：** 6 张 P2 bug 卡（BUG-096..101），全部 `修就绪`、`fix: none`，未修复；
+5 条观察（docs 数字、tests/lib 组数、surface README 正文、ledger 无 frozen 引用、doc-maps
+dirs:false 子目录）保留 owner；另有 1 条 `unverified`（`054833c` 逐 hunk allowlist）。
+**不写“没有副作用”**：N1/N3 有 6 个确认缺口；N2/N4 的关键绿是 confirmed，不等于全绿。
+
+**实跑：**
+
+- `pnpm verify` → PASS（21 gates；`full-verify.log`）
+- `pnpm test` → 174 files / 1416 tests / 0 fail（31.3s；`full-test.log`）
+- `pnpm test:mutants` → 14/14 killed（`mutants.log`）
+- `pnpm typecheck` → PASS；`pnpm test:bilingual` → 89 pass（`typecheck.log` / `bilingual.log`）
+- `node checks/test/run.mjs --list` → checks 50 / spec 76 / e2e 47 / entry 1（exit 0）
+- `pnpm test:checks`（HEAD）→ 50 files / 389 tests；parent/child `checks` 55/47；child `spec` 75
+- `node probes/analyze/backlog.mjs --strict` → exit 0；`node probes/analyze/archive.mjs --strict` → 211/211 complete
+- `bash tools/dev/gui.sh --check` → launch ready；`runtime/harness-home` profile link 正确
+- 对抗探针：`runtime/tmp/explore/tree-audit/probe-empty-inputs.mjs` → `r32-probes.json`；
+  `gate-inputs.mjs` → `gate-inputs.json`；`compare-cases.mjs` → `r33-case-diff.json`
+
+**证据：** `runtime/tmp/explore/tree-audit/`（`gate-inputs.json`、`r32-probes.json`、
+`r33-case-diff.json`、`full-verify.log`、`full-test.log`、`mutants.log`、`typecheck.log`、
+`bilingual.log`、`gui-check.log`、`probe-empty-inputs.mjs`、`compare-cases.mjs`）+
+`runtime/tmp/explore/regroup-{parent,child}` / `head-build` worktree。
+
+**未跑：** `054833c` 的逐 hunk 内容 allowlist；`export-dist --allow-dirty` 的实跑（会写 `_dist`）；
+真页面 / live（本轮搬动未触及 `presets/`/`scaffold/`/`skills/`，keyless 足够）。
+
+**收手判断：** 6 张 P2 卡 + 5 条观察 ≈ 11 个发现；N1/N3 的缺口已直接开卡；N2/N4 的
+confirmed 不重复开卡。按用户口径“找到差不多 10 来个收手”，停止本轮，不修。
+
 ## 未决问题
 
-1. **gate-input census 的最终形态**：R32 会给出“每个 gate 的路径输入 + 非空”表；是否把它钉成
-   一份 gate-input 基线（JSON）或一个 `gate-input` 守卫，由 R32 的证据决定，本卡不先写守卫。
-2. **census 的 case-name 维度**：census 现在只钉 path/lane/`test(` 数；R33 的 JUnit 对照会回答
-   “搬动有没有改用例名”。若答案是“会”，下一张卡再讨论是否加 case-name baseline；本卡不改 census。
-3. **redirect 的内容身份**：`surface` 只查目标存在。R34 的“错但存在”探针会决定这是 P2/P3 还是
-   owner `docs` 的观察；不直接改 `surface`。
-4. **无 frozen 引用的 retired path**：`surface` 的覆盖来自冻结层 token；R34 会确认“完全无引用”
-   的搬动能否从两表消失。若确认，是 gate 的 claim 过强，还是 ledger 的 scope 本来如此，由 owner
-   `checks` 决定。
-5. **正文数字**：174（live）vs 172（[testing](../../docs/testing.md#L55)）vs 173（[evaluation](../../docs/evaluation.md#L24)）。
-   这是 docs 的 P3 观察还是 bug，由 R34 按“读者会不会被误导”判；本卡不直接改数字。
+1. **gate-input census 的最终形态**：R32 已产出 `runtime/tmp/explore/tree-audit/gate-inputs.json`
+   （157 项输入，0 missing；retired 列表按“不应存在”排除）。是否把它钉成仓库内的基线或一个
+   `gate-input` 守卫，仍是 open，由后续修复者决定；本卡不先写守卫。
+2. **census 的 case-name 维度**：R33 已回答 55/55 suite 的用例名不变（`r33-case-diff.json`），
+   当前没有需要加 case-name baseline 的 defect；census 维持 path/lane/`test(` 数。
+3. **redirect 的内容身份**：R34 已确认 → [BUG-101](../bugs/BUG-101-surface-redirect-identity.md)；
+   修复 owner `checks/gates/surface.mjs` + `docs/surface-redirects.md`。
+4. **无 frozen 引用的 retired path**：R34 观察；`surface` 对 5 行无 frozen 引用只给 warning，
+   无 frozen 引用的 move 可从两表消失。owner `checks`，未开卡。
+5. **正文数字**：live 174（50/76/47/1）/ 1416 tests；`docs/testing.md:55` 172（49/75/47/1）/
+   1382；`docs/evaluation.md:24` 173，且 `evaluation.md:68` 说 “does not restate” 又 restate。
+   P3 观察，owner `docs`，未开卡。
 6. **B5 语义（原卡 #4）**：H0 之后设置页只读是“当前 run 不可改”还是“页面整体禁用”。仍是
    run-settings 面唯一开放问题，owner 用户；本卡不再为它排轮。
-7. **旧卡真归档**：本轮用“改名 + 历史段”保留 1,292 行原文，没有搬进 `_backlog/_archive/`；
+7. **旧卡真归档**：本轮用“改名 + 历史段”保留原文，没有搬进 `_backlog/_archive/`；
    搬一个链接密集的卡本身就是一次新搬动。若以后要真归档，另做一次带引用跟随的移动。
-8. **`verify:fast` 的 pack 盲区**：R35 会记录“pack 改 + 未重切”在 fast 绿、full 红的两步窗口；
-   是接受为 documented tradeoff 还是加一条 pre-commit 提示，由 owner `release` 定。
+8. **`verify:fast` 的 pack 盲区**：R35 已确认 fast 跳过 `pack-artifact`/`pack-install`，
+   两步重切窗口仍在；是接受为 documented tradeoff 还是加一条 pre-commit 提示，由 owner
+   `release` 定。
+9. **`054833c` 的逐 hunk allowlist**：R33-H1 仍是 `unverified`；本轮没有把 130 个非 0/0
+   全部归类。后续要审这次 move 的语义，先补这一项。
 
-## 下一步（R32–R35）
+## 下一步（R32–R35 已完成）
 
-1. **R32（N1，keyless，先跑）· gate 输入与空扫描**：抽输入清单 → `stat` + 非空；
-   在临时副本里删/空 `dev-isolation` 的 scan root、`docs-links` 的 root、
-   `doc-maps` 的 map、`surface` 的 Groups/redirect；每次直接调用 gate，记录红/绿。
-   预期产出：gate-input 表 + 空扫描矩阵；不红的面开 P2/P3 卡或观察。
-2. **R33（N2，worktree）· 搬动语义**：`95a1f9e→054833c` 的 110 个文件做内容
-   allowlist；`3896165^→3896165` 的 47+8 个 suite 做 JUnit 用例名对照；
-   redirect 目标按内容核对；`pnpm build:client` 字节一致。
-3. **R34（N3，副本 + 静态）· 契约 / 清扫残留**：`surface` / `doc-maps` / `docs-links`
-   负例矩阵；三处文档数字；`_dist/安装手册.md` 的路径；`snapshots/` / archive 的
-   冻结边界。confirmed 开卡，注意区分“gate 不咬”和“世界真的坏了”。
-4. **R35（N4，keyless + 交付）· 交付 / 已安装态**：HEAD 上 full `pnpm verify`；
-   临时副本试 `export-dist` 的 dirty/`--allow-dirty`；`pnpm build:client`；
-   `gui.sh --check`；只读 `runtime/harness-home` profile。记录两步窗口和
-   `verify:fast` 盲区；不把本地 dev-home 写成 clean-clone 证据。
-5. **停**：N1–N4 每面至少一轮或写明未跑 + owner；confirmed 全部有卡或观察；
-   `pnpm backlog:status` 无阻塞；按 0-change `已结 --review` 关闭，不留“没有副作用”
-   的结论。
+- R32–R35 已跑：见 `## Round 32–35`；6 张 P2 卡（BUG-096..101）全部 `修就绪`、`fix: none`，
+  未修复；5 条观察留 owner。
+- 停止本轮，不修；如果用户要再开一轮，先做 `054833c` 的逐 hunk allowlist（R33-H1 未跑），
+  以及 `export-dist --allow-dirty` 的实跑（R35-H4 静态）。
+- 收口前：`pnpm backlog:status` 无阻塞；`pnpm openspec:check` PASS；按 0-change
+  `已结 --review` 关闭，不把“抓到卡”写成“已修复”，也不写“没有副作用”。
 
 ## 方案与取舍
 

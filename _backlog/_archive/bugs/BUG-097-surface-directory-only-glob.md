@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-17
 severity: P2
 fix: gate-observation-integrity
+review: agent
+reviewed: 2026-11-17
+reviewer: subagent:bde57df3-6a3c-4daf-a4f2-65ca40d3f70e
+review_note: backlog:prove-red BUG-097-surface-directory-only-glob RED then GREEN (its own regression, see 红绿证据); review: subagent review of the cluster, findings addressed before archive
 ---
 
 # BUG-097: surface exception rows accept a glob that matches only a directory

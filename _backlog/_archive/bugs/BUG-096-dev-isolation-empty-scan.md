@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-17
 severity: P2
 fix: gate-observation-integrity
+review: agent
+reviewed: 2026-11-17
+reviewer: subagent:bde57df3-6a3c-4daf-a4f2-65ca40d3f70e
+review_note: backlog:prove-red BUG-096 RED then GREEN (not ok 1 - a missing maintenance scan root is a gate error, not an empty pass); independent review found 1 blocker (stale census) + 3 should-fix/notes, all addressed: census re-recorded (repo-gates 38 cases), pnpm test:checks 393 pass, BUG-104 recorded as a non-member and the walk() sweep enumerated, repro/user-facing wording corrected; verify:fast PASS at 0fba85b
 ---
 
 # BUG-096: dev-isolation passes when a maintenance scan root is missing

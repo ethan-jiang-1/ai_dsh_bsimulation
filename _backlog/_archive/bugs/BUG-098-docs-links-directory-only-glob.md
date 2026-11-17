@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-17
 severity: P2
 fix: gate-observation-integrity
+review: agent
+reviewed: 2026-11-17
+reviewer: subagent:bde57df3-6a3c-4daf-a4f2-65ca40d3f70e
+review_note: backlog:prove-red BUG-098-docs-links-directory-only-glob RED then GREEN (its own regression, see 红绿证据); review: subagent review of the cluster, findings addressed before archive
 ---
 
 # BUG-098: docs-links accepts an inline glob that matches only a directory
@@ -11,7 +15,7 @@ fix: gate-observation-integrity
 
 [checks/gates/docs-links.mjs](../../checks/gates/docs-links.mjs) 的 `resolves` 注释说
 “a glob matches at least one file”，但实现是 `fs.globSync(candidate).length > 0`，
-目录也算匹配。在一次性副本里创建一个**名字以扩展名结尾的目录** `checks/probe/one.mjs/`
+目录也算匹配。在一次性副本里创建一个**名字以扩展名结尾的目录** `checks/probe/<one>.mjs/`
 （目录，没有文件），再在 docs/probe.md 写一个 inline-code token，内容是
 checks/probe/*.mjs；`checkDocsLinks` 仍返回 `{ ok: true }`。这个 glob 没有匹配到任何
 文件，只匹配到那个目录。（本卡里这两个死路径故意不写反引号：它们是复现输入，不是本卡的
