@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-17
 severity: P2
 fix: run-manual-self-containment
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:af0a1b9a-aaa5-4086-bec9-45c9f9ee5004
+review_note: backlog:prove-red BUG-111 RED then GREEN (not ok 1 - the run manual names only installed or run-local bsim branches); review findings addressed in 08a3be3
 ---
 
 # BUG-111: the run manual advertises a repository-copy fallback for the run-local bsim

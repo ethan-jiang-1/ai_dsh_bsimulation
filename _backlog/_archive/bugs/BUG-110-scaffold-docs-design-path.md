@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-17
 severity: P2
 fix: run-manual-self-containment
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:af0a1b9a-aaa5-4086-bec9-45c9f9ee5004
+review_note: backlog:prove-red BUG-110 RED then GREEN (not ok 1 - the run manual cites only case-local or pack-local references); review findings addressed in 08a3be3
 ---
 
 # BUG-110: the run manual points at docs/design/50-run-state.md, which a user case does not have

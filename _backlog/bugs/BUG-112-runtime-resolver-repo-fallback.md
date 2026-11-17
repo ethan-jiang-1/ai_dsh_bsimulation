@@ -64,5 +64,5 @@ grep -n 'packages/bizsim-pack' packages/bizsim-pack/src/lib/init.mjs \
 
 待修复；owner `packages/bizsim-pack/src/lib/init.mjs` +
 `scaffold/templates/run/bin/bsim.mjs` + `tests/checks/dev/fresh-start.test.mjs`。
-同类位置：[BUG-111](BUG-111-scaffold-repo-copy-promise.md)（manual 把同一 fallback
+同类位置：[BUG-111](../_archive/bugs/BUG-111-scaffold-repo-copy-promise.md)（manual 把同一 fallback
 写成产品能力）。

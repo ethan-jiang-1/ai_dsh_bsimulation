@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-17
 severity: P2
 fix: run-manual-self-containment
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:af0a1b9a-aaa5-4086-bec9-45c9f9ee5004
+review_note: backlog:prove-red BUG-109 RED then GREEN (not ok 1 - the run manual does not instruct the model to use _backlog cards or red tests); independent review PASS WITH FINDINGS (shallow .md discovery, repo-root list, PHASES nit fixed in 08a3be3; the generated-wrapper comment is BUG-112's code) — verify:fast PASS, real init case clean
 ---
 
 # BUG-109: the run manual tells the model to use _backlog cards and red tests
