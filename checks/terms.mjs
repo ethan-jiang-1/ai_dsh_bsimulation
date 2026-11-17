@@ -57,12 +57,67 @@ const LIVE_FILES = [
   'CLAUDE.md',
   'packages/bizsim-pack/README.md',
   'packages/bizsim-pack/CHANGELOG.md',
-  'packages/bizsim-pack/scaffold/AGENTS.md',
 ];
+const PACK_FILE = 'packages/bizsim-pack/package.json';
 const LEDGER = 'docs/CONTEXT.md';
 /** Historical decision log: entries are immutable records, not live prose. */
 const FROZEN = new Set(['docs/decisions.md']);
 const TERM_POLICY = 'term-policy';
+
+/** Collect `.md` under one repository-relative directory, as POSIX paths. */
+function walkMarkdown(root, rel, out) {
+  for (const entry of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
+    const child = path.posix.join(rel, entry.name);
+    if (entry.isDirectory()) walkMarkdown(root, child, out);
+    else if (entry.name.endsWith('.md')) out.push(child);
+  }
+}
+
+/**
+ * The Markdown the pack ships. It is derived from `package.json#files`, not
+ * listed here: the preset skills are the instructions a shipped agent reads, and
+ * the hand list that named README/CHANGELOG/scaffold left `presets/**` out, so a
+ * retired term there was invisible (BUG-105). A new shipped tree is scanned
+ * because it ships. A malformed manifest is the `pack` gate's finding; this walk
+ * degrades to the contract set instead of throwing.
+ */
+function packagedMarkdown(root) {
+  const out = [];
+  let entries = [];
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, PACK_FILE), 'utf8'));
+    if (Array.isArray(manifest.files)) entries = manifest.files;
+  } catch {
+    return out;
+  }
+  const base = path.join(root, 'packages/bizsim-pack');
+  for (const entry of entries) {
+    const rel = String(entry).replace(/^\.\//, '');
+    // A manifest entry may be a tree (`presets/**`), a plain path, or a glob
+    // (`locale/*.json`). Expand the glob so a future `*.md` pattern is read too.
+    if (rel.includes('*')) {
+      let matches = [];
+      try {
+        matches = fs.globSync(path.join(base, rel));
+      } catch {
+        matches = [];
+      }
+      for (const file of matches) {
+        if (!file.endsWith('.md') || file.includes(`${path.sep}node_modules${path.sep}`)) continue;
+        if (!fs.statSync(file).isFile()) continue;
+        out.push(path.relative(root, file).split(path.sep).join('/'));
+      }
+      continue;
+    }
+    const abs = path.join(base, rel);
+    if (!fs.existsSync(abs)) continue;
+    const stat = fs.statSync(abs);
+    const full = path.posix.join('packages/bizsim-pack', rel);
+    if (stat.isDirectory()) walkMarkdown(root, full, out);
+    else if (rel.endsWith('.md')) out.push(full);
+  }
+  return out;
+}
 
 function markdownFiles(root) {
   const files = [];
@@ -70,24 +125,17 @@ function markdownFiles(root) {
     if (fs.existsSync(path.join(root, rel))) files.push(rel);
   }
   for (const dir of LIVE_DIRS) {
-    const absolute = path.join(root, dir);
-    if (!fs.existsSync(absolute)) continue;
-    const walk = (rel) => {
-      for (const entry of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
-        const child = path.join(rel, entry.name);
-        if (entry.isDirectory()) walk(child);
-        else if (entry.name.endsWith('.md')) files.push(child);
-      }
-    };
-    walk(dir);
+    if (fs.existsSync(path.join(root, dir))) walkMarkdown(root, dir, files);
   }
+  files.push(...packagedMarkdown(root));
   const dist = path.join(root, '_dist');
   if (fs.existsSync(dist)) {
     for (const entry of fs.readdirSync(dist)) {
-      if (entry.endsWith('.md')) files.push(path.join('_dist', entry));
+      if (entry.endsWith('.md')) files.push(path.posix.join('_dist', entry));
     }
   }
-  return files;
+  // The pack CHANGELOG arrives from both the contract set and `files`.
+  return [...new Set(files)];
 }
 
 export function retiredHits(text) {

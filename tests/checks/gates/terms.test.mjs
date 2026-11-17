@@ -16,6 +16,45 @@ function fixture({ bad = '', policy = false } = {}) {
   return root;
 }
 
+/** A pack manifest plus one Markdown file under it, relative to the fixture root. */
+function shipped(root, files, rel, body) {
+  fs.mkdirSync(path.join(root, 'packages/bizsim-pack'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'packages/bizsim-pack/package.json'), JSON.stringify({ files }));
+  fs.mkdirSync(path.dirname(path.join(root, 'packages/bizsim-pack', rel)), { recursive: true });
+  fs.writeFileSync(path.join(root, 'packages/bizsim-pack', rel), body);
+}
+
+test('a retired term in a shipped preset skill is red', () => {
+  const root = fixture();
+  shipped(root, ['presets/**'], 'presets/lead/skills/intake/SKILL.md', 'Use a data plane here.\n');
+  const result = checkTerms(root);
+  assert.equal(result.ok, false, 'a shipped preset skill is a live carrier');
+  assert.match(result.errors.join('\n'), /presets\/lead\/skills\/intake\/SKILL\.md/);
+});
+
+test('a glob path in the pack files field is expanded', () => {
+  const root = fixture();
+  shipped(root, ['locale/*.md'], 'locale/zh.md', 'A data plane.\n');
+  assert.match(checkTerms(root).errors.join('\n'), /locale\/zh\.md/);
+});
+
+test('a missing or malformed pack manifest degrades without throwing', () => {
+  const root = fixture();
+  // No manifest: the contract set still runs.
+  assert.equal(checkTerms(root).ok, true);
+  fs.mkdirSync(path.join(root, 'packages/bizsim-pack'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'packages/bizsim-pack/package.json'), '{ not json');
+  assert.equal(checkTerms(root).ok, true);
+  fs.writeFileSync(path.join(root, 'packages/bizsim-pack/package.json'), JSON.stringify({ files: 'nope' }));
+  assert.equal(checkTerms(root).ok, true);
+});
+
+test('a new shipped tree in the pack files field is scanned', () => {
+  const root = fixture();
+  shipped(root, ['skills/**'], 'skills/new/SKILL.md', 'A data plane.\n');
+  assert.match(checkTerms(root).errors.join('\n'), /skills\/new\/SKILL\.md/);
+});
+
 test('a retired word in a live carrier fails the scan', () => {
   const root = fixture({ bad: 'A DSH-native plugin product ships here.\n' });
   const result = checkTerms(root);
