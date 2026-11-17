@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: evidence-vs-prose
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:bb2e293f-55f0-4054-a2ff-1a8a2dfb2e9f
+review_note: backlog:prove-red BUG-117 RED then GREEN (not ok 1 - a card's diff-fenced evidence patch is not resolved as prose); independent review PASS WITH FINDINGS (unclosed opener swallowed prose, ~~~diff unhandled) — both fixed in c26cd2b; verify:fast PASS
 ---
 
 # BUG-117: docs-links resolves a card's diff-fenced evidence patch as prose
@@ -68,27 +72,47 @@ node --test --test-name-pattern="a card's diff-fenced evidence patch is not reso
 
 ```diff
 diff --git b/checks/gates/docs-links.mjs a/checks/gates/docs-links.mjs
-index 26cbc5f..9a193b9 100644
+index 0f1f648..9a193b9 100644
 --- b/checks/gates/docs-links.mjs
 +++ a/checks/gates/docs-links.mjs
-@@ -102,16 +102,6 @@ function resolves(candidate) {
+@@ -102,36 +102,6 @@ function resolves(candidate) {
    return globFiles(candidate).length > 0;
  }
  
 -/**
-- * Drop ```diff blocks before the prose scan. A reverse patch is stored data: its
-- * links are relative to the files it reverts, not to the document that carries it
-- * (a card's evidence block). Other fences stay scanned — a command example that
-- * names a dead path is a real claim (BUG-117).
+- * Drop ```diff (or ~~~diff) blocks before the prose scan. A reverse patch is stored
+- * data: its links are relative to the files it reverts, not to the document that
+- * carries it (a card's evidence block). Other fences stay scanned — a command
+- * example that names a dead path is a real claim (BUG-117). An opener without its
+- * own closing fence is not stripped: the text is then scanned as prose, which can
+- * only add an error, never hide one.
 - */
 -function withoutDiffFences(text) {
--  return String(text).replace(/^```diff[^\n]*\n[\s\S]*?^```[ \t]*$/gm, '');
+-  const lines = String(text).split('\n');
+-  const out = [];
+-  for (let i = 0; i < lines.length; i += 1) {
+-    const open = /^(`{3,}|~{3,})diff[ \t]*$/.exec(lines[i]);
+-    if (!open) {
+-      out.push(lines[i]);
+-      continue;
+-    }
+-    const fence = open[1];
+-    const close = new RegExp(`^${fence[0]}{${fence.length},}[ \\t]*$`);
+-    let j = i + 1;
+-    while (j < lines.length && !close.test(lines[j])) j += 1;
+-    if (j >= lines.length) {
+-      out.push(lines[i]);
+-      continue;
+-    }
+-    i = j;
+-  }
+-  return out.join('\n');
 -}
 -
  /** Generated or local-only trees: a doc may name them even when a clone is empty. */
  const LOCAL_ONLY = ['runtime/', 'runs/', '_dist/', 'node_modules/', '.git/'];
  
-@@ -182,7 +172,7 @@ export function checkDocsLinks(root) {
+@@ -202,7 +172,7 @@ export function checkDocsLinks(root) {
      // returns backslashes on Windows, which would silently lapse them.
      const rel = path.relative(root, file).split(path.sep).join('/');
      if (rel.startsWith('openspec/changes/archive/') || rel.startsWith('_backlog/_archive/')) continue;
