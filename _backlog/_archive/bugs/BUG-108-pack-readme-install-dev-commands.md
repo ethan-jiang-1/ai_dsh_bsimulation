@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-17
 severity: P2
 fix: install-guidance
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:7a9dcac1-f8a5-48c2-b904-7e6a865f2be1
+review_note: backlog:prove-red BUG-108 RED then GREEN (not ok 1 - the published install block uses the installed dsh, not the checkout wrapper); independent review FAIL on a blocking docs-links failure from the card's own patch (fixed by evidence-vs-prose), plus test-only predicates, narrow needles, and a duplicate pre-Install dev section — all fixed before archive (README restructure, checkRelease wiring, tighter predicates); verify:fast PASS
 ---
 
 # BUG-108: the pack README's install section leads with dev-checkout commands

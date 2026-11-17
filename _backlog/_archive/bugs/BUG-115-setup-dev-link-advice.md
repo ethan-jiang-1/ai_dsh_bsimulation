@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-17
 severity: P2
 fix: install-guidance
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:7a9dcac1-f8a5-48c2-b904-7e6a865f2be1
+review_note: backlog:prove-red BUG-115 RED then GREEN (not ok 1 - bsim setup's no-row error names the supported user install, not only link:); review findings addressed (setupHint picks the ['link'] row; README restructure and predicate wiring)
 ---
 
 # BUG-115: bsim setup's no-row error directs users to a link: development install

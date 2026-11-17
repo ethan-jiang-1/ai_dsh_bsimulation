@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-18
 severity: P2
 fix: evidence-vs-prose
@@ -71,11 +71,45 @@ printf '## 症状
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a card's diff-fenced evidence patch is not resolved as prose" tests/checks/gates/repo-gates.test.mjs` -> patch 里的相对链接按卡目录解析，报 `missing scaffold/AGENTS.md`
+- 后绿: 同一命令 -> pass；`node --test tests/checks/gates/repo-gates.test.mjs` 41 pass；`install-guidance` 卡的 README 反向补丁不再让 `docs-links` 红
+- 变异: `pnpm backlog:prove-red BUG-117-docs-links-diff-fence-prose`（反向补丁见下）
+
+```diff
+diff --git b/checks/gates/docs-links.mjs a/checks/gates/docs-links.mjs
+index 26cbc5f..9a193b9 100644
+--- b/checks/gates/docs-links.mjs
++++ a/checks/gates/docs-links.mjs
+@@ -102,16 +102,6 @@ function resolves(candidate) {
+   return globFiles(candidate).length > 0;
+ }
+ 
+-/**
+- * Drop ```diff blocks before the prose scan. A reverse patch is stored data: its
+- * links are relative to the files it reverts, not to the document that carries it
+- * (a card's evidence block). Other fences stay scanned — a command example that
+- * names a dead path is a real claim (BUG-117).
+- */
+-function withoutDiffFences(text) {
+-  return String(text).replace(/^```diff[^\n]*\n[\s\S]*?^```[ \t]*$/gm, '');
+-}
+-
+ /** Generated or local-only trees: a doc may name them even when a clone is empty. */
+ const LOCAL_ONLY = ['runtime/', 'runs/', '_dist/', 'node_modules/', '.git/'];
+ 
+@@ -182,7 +172,7 @@ export function checkDocsLinks(root) {
+     // returns backslashes on Windows, which would silently lapse them.
+     const rel = path.relative(root, file).split(path.sep).join('/');
+     if (rel.startsWith('openspec/changes/archive/') || rel.startsWith('_backlog/_archive/')) continue;
+-    const text = withoutDiffFences(fs.readFileSync(file, 'utf8'));
++    const text = fs.readFileSync(file, 'utf8');
+     const re = /\]\(([^)]+)\)/g;
+     let match;
+     while ((match = re.exec(text))) {
+```
 
 ## 修复关联
 
-待修复；owner `checks/gates/docs-links.mjs`。修法：在链接/内联 token 扫描前去掉 ```diff
-围栏块（`^```diff…^```$`），其它围栏与散文照旧；A 的 packed-doc 检查采用同一规则。
+fixed by `evidence-vs-prose`；落地 `checks/gates/docs-links.mjs`（扫描前去掉 ```diff 围栏块），回归在 `tests/checks/gates/repo-gates.test.mjs`。
+
+同类位置：散文链接、非 diff 围栏（```sh 命令里的死路径）、archive 豁免都不变；`install-guidance`（BUG-108）的 README 反向补丁是这次修复的直接受益者。A 的 packed-doc 检查会采用同一规则。
