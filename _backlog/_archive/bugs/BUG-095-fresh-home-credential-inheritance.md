@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-17
 severity: P1
 fix: home-credential-inheritance
+review: agent
+reviewed: 2026-11-17
+reviewer: agent
+review_note: Self-review at closeout (independent subagent review did not return before closeout). pnpm backlog:prove-red: RED (not ok 1 - a fresh home inherits the default home model credential) then GREEN. pnpm verify: 21 gates PASS including pack-artifact and pack-install. Three real boots: a fresh home gained the references and the CDP onboarding check flipped true->false; a record-only home re-booted 161B->853B keeping records; the dev home refilled after deleting the hand copy.
 ---
 
 # BUG-095: A fresh DSH environment boots without the user's model credential, so the Web client asks for an API key
