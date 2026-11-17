@@ -5,7 +5,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { proveRed } from '../../../tools/backlog/prove-red.mjs';
+import { redGreenEvidence } from '../../../tools/backlog/card.mjs';
 import { write } from '../../helpers/paths.mjs';
+
+const FENCED_PATCH = [
+  '--- a/README.md',
+  '+++ b/README.md',
+  '@@ -1,3 +1,3 @@',
+  ' ```sh',
+  '-dsh --profile bizsim --dump-config',
+  '+pnpm dsh --profile bizsim --dump-config',
+  ' ```',
+].join('\n');
 
 const PATCH = [
   '--- a/guard.mjs',
@@ -14,6 +25,39 @@ const PATCH = [
   '-export const guard = true;',
   '+export const guard = false;',
 ].join('\n');
+
+test('a reverse patch that contains a fenced code line is read whole', () => {
+  // A patch whose own content quotes a code fence must not end the card's block.
+  const body = `## 红绿证据
+
+- 先红: x
+- 后绿: y
+- 变异: pnpm backlog:prove-red bug-a
+
+\`\`\`diff
+${FENCED_PATCH}
+\`\`\`
+
+## 修复关联
+
+\`checks/x.mjs\`
+`;
+  const evidence = redGreenEvidence(body);
+  assert.ok(evidence, 'the evidence block must parse');
+  assert.ok(evidence.patch.includes('+pnpm dsh --profile bizsim --dump-config'), 'the patch must not truncate at the inner fence');
+
+  // End to end: the extracted patch applies to a file that quotes a fence.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-fence-'));
+  fs.writeFileSync(path.join(dir, 'README.md'), '```sh\ndsh --profile bizsim --dump-config\n```\n');
+  execFileSync('git', ['init', '-q'], { cwd: dir });
+  fs.writeFileSync(path.join(dir, 'card.patch'), `${evidence.patch}\n`);
+  execFileSync('git', ['apply', 'card.patch'], { cwd: dir });
+  assert.match(fs.readFileSync(path.join(dir, 'README.md'), 'utf8'), /pnpm dsh --profile bizsim/);
+
+  // A longer outer fence (the Markdown escape) parses with a matching close.
+  const escaped = body.replace('\`\`\`diff', '\`\`\`\`diff').replace('\`\`\`\n\n## 修复关联', '\`\`\`\`\n\n## 修复关联');
+  assert.ok(redGreenEvidence(escaped).patch.includes('+pnpm dsh --profile bizsim --dump-config'));
+});
 
 function card(patch = PATCH) {
   return `---

@@ -25,7 +25,7 @@
 ## Delivery Record
 
 - 外部行为: the published pack README's Install section uses the installed `dsh` (and `dsh plugin --profile … add <spec>`), the checkout commands live in a `## Development` section, and `bsim setup`'s removed `--link` hint names the supported tarball/registry install while marking `link:` as development-only.
-- 影响面: `packages/bizsim-pack/README.md`, `packages/bizsim-pack/scripts/bsim/commands/setup.mjs`, `checks/gates/release.mjs`, `tests/checks/release/install-literals.test.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
+- 影响面: `packages/bizsim-pack/README.md`, `packages/bizsim-pack/scripts/bsim/commands/setup.mjs`, `checks/gates/release.mjs`, `tests/checks/release/install-literals.test.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`, `tools/backlog/card.mjs`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: the two new tests run by name before the fix (both red: the README install block used the checkout form, the `link` hint named only `link:`); after the fix `node --test tests/checks/release/install-literals.test.mjs` (9 pass, including the artifact record after the re-cut); `pnpm test:census` (174 suites; install-literals +2); `pnpm test:checks`, `pnpm verify:fast` after the re-cut; `pnpm backlog:prove-red` for BUG-108/115; a real `bsim setup --link` probe prints the user install and labels link development-only.
@@ -35,4 +35,4 @@
 
 ## Deviation Register
 
-- none: no deviation; the pack README and CLI text ship, so the artifact is re-cut after the text change (version/tag unchanged).
+- deviation: `tools/backlog/card.mjs` changed inside this change's window as its own fix change (`evidence-fence-parse`, BUG-116) — this change's README reverse patch needed the parser to read a fenced line. It is listed in 影响面 so the window reconciles; the parser has its own card, change, and review.

@@ -27,7 +27,7 @@
     },
     "tests/checks/backlog/prove-red.test.mjs": {
       "lane": "checks",
-      "tests": 3
+      "tests": 4
     },
     "tests/checks/dev/dev-headless.test.mjs": {
       "lane": "checks",

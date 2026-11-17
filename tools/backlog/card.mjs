@@ -459,7 +459,12 @@ export function permanentRegression(text) {
 export function redGreenEvidence(text) {
   const body = section(text, '红绿证据');
   if (body === null) return null;
-  const patch = body.match(/```diff\r?\n([\s\S]*?)```/)?.[1]?.trim() ?? '';
+  // The closing fence is a line of its own: a patch may quote a code fence
+  // (` ```sh ` in context, `-```sh` as a change) and must not be truncated there.
+  // The opener may be longer than three backticks (the Markdown escape) and the
+  // close must use the same run length; trailing spaces after either are fine.
+  const fence = body.match(/(^|\n)(`{3,})diff[ \t]*\r?\n([\s\S]*?)\r?\n\2[ \t]*(?:\r?\n|$)/);
+  const patch = fence?.[3]?.trim() ?? '';
   return {
     firstRed: field(body, '先红'),
     green: field(body, '后绿'),
