@@ -70,18 +70,17 @@ test('the case manual names the candidate lane the PEV gate scans', () => {
   assert.ok(phases.includes(CANDIDATE_PEV_PATH), `reference/PHASES.md must document ${CANDIDATE_PEV_PATH}`);
 });
 
-/** The model-visible run manual: the router plus everything `bsim init` copies. */
+/**
+ * The model-visible manuals: every Markdown under `scaffold/`, discovered
+ * recursively because `bsim init` copies the whole tree (the router, the run
+ * templates, NODES/question-patterns, and the reference shelf).
+ */
 function runManualFiles() {
-  const reference = 'packages/bizsim-pack/scaffold/templates/run/reference';
-  const discovered = fs.readdirSync(path.join(root, reference))
-    .filter((name) => name.endsWith('.md'))
+  return fs.readdirSync(path.join(root, 'packages/bizsim-pack/scaffold'), { recursive: true })
+    .map((rel) => String(rel).split(path.sep).join('/'))
+    .filter((rel) => rel.endsWith('.md'))
     .sort()
-    .map((name) => `${reference}/${name}`);
-  return [
-    'packages/bizsim-pack/scaffold/AGENTS.md',
-    'packages/bizsim-pack/scaffold/templates/run/README.md',
-    ...discovered,
-  ];
+    .map((rel) => `packages/bizsim-pack/scaffold/${rel}`);
 }
 
 test('the run manual does not instruct the model to use _backlog cards or red tests', () => {
@@ -95,7 +94,7 @@ test('the run manual does not instruct the model to use _backlog cards or red te
 test('the run manual cites only case-local or pack-local references', () => {
   // A case has state.json, human/, logs/, journal.md, reference/, bin/ and the
   // installed pack; it has no repository docs/tests/tools tree.
-  const repoOnly = /`(?:docs|tests|checks|tools|openspec|_backlog|vendor)\//;
+  const repoOnly = /`(?:docs|tests|checks|tools|openspec|_backlog|vendor|packages|snapshots|probes|_dist|runtime)\//;
   for (const rel of runManualFiles()) {
     const match = repoOnly.exec(read(rel));
     assert.equal(match, null, `${rel} cites a repository-only path: ${match?.[0]}`);

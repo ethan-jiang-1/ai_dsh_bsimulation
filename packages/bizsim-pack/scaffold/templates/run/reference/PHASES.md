@@ -67,8 +67,8 @@ The candidate lane is `candidates/C*/pev/c/iter-<n>`; PEV-C names
 ## Gate set
 
 The advance gate table is owned by the installed pack's `check.mjs` (what
-`bsim check --gate ...` runs) and `state.json`. The gate column above is a
-summary; when they disagree, the code wins.
+`bsim check <runDir> --gate ...` runs against `state.json`). The gate column
+above is a summary; when they disagree, the code wins.
 
 ## See also
 
