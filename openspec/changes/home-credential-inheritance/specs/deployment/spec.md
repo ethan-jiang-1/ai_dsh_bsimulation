@@ -2,16 +2,14 @@
 
 ## ADDED Requirements
 
-### Requirement: A fresh home inherits the user environment credentials
+### Requirement: A fresh home inherits the user environment references
 
 When the BizSim profile boots, the pack SHALL resolve each credential reference
 the current home does not already resolve, from the user environment's
 credentials document (`$BSIM_CREDENTIALS_HOME`, defaulting to the OS home's
-`.dsh`). Each missing reference SHALL be read through the host's own credential
-provider and written once into the current home through the credential seam
-before the client renders its first screen. The source document SHALL NOT be
-modified, and no credential value SHALL appear in a log, an error message, or a
-return value. Sign-in records SHALL NOT be copied.
+`.dsh`), and write it once into the current home through the credential seam
+before the client renders its first screen. The copy SHALL be one-way: the
+source document is read, never modified.
 
 #### Scenario: A fresh home learns the user environment references
 
@@ -22,9 +20,18 @@ return value. Sign-in records SHALL NOT be copied.
 
 #### Scenario: The user's own home
 
-- **WHEN** the boot home is the source home (the same home shares credentials
-  across profiles)
+- **WHEN** the boot home is the source home (one home shares credentials across
+  profiles)
 - **THEN** no copy happens and the store is unchanged
+
+### Requirement: Credential inheritance respects its boundaries
+
+Inheritance SHALL copy references only, SHALL NOT overwrite a reference that
+already resolves from the managed store, the launch environment, or either
+`.env`, and SHALL NOT copy sign-in records. It SHALL NOT put a credential value
+into a log, an error message, or a return value. A disabled switch, an absent or
+over-readable source, a missing seam, or a refused write SHALL leave the boot
+running with the store unchanged and name the condition once.
 
 #### Scenario: An already resolved reference
 
