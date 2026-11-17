@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { installLiteralProblems, checkRelease } from '../../../checks/gates/release.mjs';
 import { ROOT } from '../../helpers/run.mjs';
 
@@ -88,8 +91,31 @@ test('the hand-edited release carriers match the pack version on this tree', () 
   const result = checkRelease(ROOT);
   assert.equal(result.ok, true, `release gate on this tree:\n${result.errors.join('\n')}`);
   assert.deepEqual(
-    result.errors.filter((error) => /README\.md|CHANGELOG\.md|65-release\.md/.test(error)),
+    result.errors.filter((error) => /README\.md|CHANGELOG\.md|65-release\.md/.exec(error)),
     [],
     'the release-fact row must stay silent on a tree whose carriers match',
   );
+});
+
+test('checkRelease routes a stale carrier through the release gate on a fixture root', () => {
+  // Wiring proof: the pure detector could stay green while never called. A
+  // fixture root forces one stale README through the real gate entry.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'release-fact-root-'));
+  try {
+    const packDir = path.join(tmp, 'packages/bizsim-pack');
+    fs.mkdirSync(packDir, { recursive: true });
+    fs.mkdirSync(path.join(tmp, 'docs/guides'), { recursive: true });
+    fs.writeFileSync(path.join(packDir, 'package.json'), JSON.stringify({ name: 'dsh-bizsim-pack', version: '0.6.0' }));
+    fs.writeFileSync(path.join(tmp, 'README.md'), readme('0.5.6'));
+    fs.writeFileSync(path.join(packDir, 'CHANGELOG.md'), changelog('0.6.0'));
+    fs.writeFileSync(path.join(tmp, 'docs/guides/65-release.md'), releaseDoc('0.6.0'));
+    const result = checkRelease(tmp);
+    assert.equal(result.ok, false, 'the fixture root must fail the release gate');
+    assert.ok(
+      result.errors.some((error) => /README\.md install path names dsh-bizsim-pack-0\.5\.6\.tgz/.exec(error)),
+      `the gate did not name the stale README:\n${result.errors.join('\n')}`,
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
