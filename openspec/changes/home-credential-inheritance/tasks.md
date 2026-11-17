@@ -38,14 +38,22 @@
   `checks/release/artifact-manifest.json`.
 - 验收面: L0, L1
 - 证据等级: deterministic test, controlled observation
-- 实际跑了什么: `pnpm test`; `pnpm verify`; the fresh-home boot and the CDP page
-  check before and after; `pnpm backlog:prove-red`.
+- 实际跑了什么: `pnpm verify` (21 gates PASS, including `pack-artifact` and
+  `pack-install`); `pnpm verify:fast` (19 gates PASS); `node --test
+  tests/lib/host/*.spec.mjs` (48 pass, including this change's 18);
+  `pnpm backlog:prove-red` (RED then GREEN); three real boots (fresh home, a
+  record-only home re-booted, the dev home after deleting the hand copy) with a
+  CDP page check on two of them.
 - 证据坐标: `runtime/tmp/boot-fresh` (throwaway home; the tracked evidence is the
   test and the commands in `_backlog/bugs/BUG-095-fresh-home-credential-inheritance.md`).
 - 先红检查: `tests/lib/host/host-credentials.spec.mjs` — red before the module,
   green after.
-- 未执行的检查: a keyed model turn (no provider call is needed to prove the
-  credential resolves; the page check reads the same readiness the client does).
+- 未执行的检查: `pnpm test` (the whole suite) — a concurrent session's
+  uncommitted `tests/contracts/doc-contract.spec.mjs` trips the lane grammar and
+  the runner exits before running anything; the host lane was run file by file
+  instead. A keyed model turn was not run: no provider call is needed to prove
+  the credential resolves, and the page check reads the same readiness the client
+  does.
 
 ## Deviation Register
 
