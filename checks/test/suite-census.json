@@ -67,11 +67,11 @@
     },
     "tests/checks/gates/openspec-flow.test.mjs": {
       "lane": "checks",
-      "tests": 59
+      "tests": 60
     },
     "tests/checks/gates/repo-gates.test.mjs": {
       "lane": "checks",
-      "tests": 38
+      "tests": 39
     },
     "tests/checks/gates/research-shape.test.mjs": {
       "lane": "checks",
@@ -351,7 +351,7 @@
     },
     "tests/contracts/doc-contract.spec.mjs": {
       "lane": "spec",
-      "tests": 25
+      "tests": 26
     },
     "tests/contracts/doc-structure.spec.mjs": {
       "lane": "spec",

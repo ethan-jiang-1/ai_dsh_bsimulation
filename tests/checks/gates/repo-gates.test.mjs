@@ -102,6 +102,16 @@ test('an inline glob that matches only a directory is not a resolved path', () =
   assert.deepEqual(checkDocsLinks(root).errors, []);
 });
 
+test('a dead path in the tracked install manual is red', () => {
+  const root = tempRoot();
+  // `_dist/安装手册.md` is the one tracked handoff file and the install entry a
+  // reader follows. It was outside the old roots list, so its paths went unchecked.
+  write(root, '_dist/安装手册.md', '安装见 `checks/nope.mjs`。\n');
+  expectError(checkDocsLinks(root), /_dist\/安装手册\.md -> inline path checks\/nope\.mjs does not resolve/, 'install manual');
+  write(root, 'checks/nope.mjs', '// present\n');
+  assert.deepEqual(checkDocsLinks(root).errors, []);
+});
+
 test('docs-links leaves explicit run-relative paths out of scope', () => {
   const root = tempRoot();
   write(root, 'docs/a.md', 'The run shows `./logs/present.jsonl` and `basis/BASIS.md`.\n');

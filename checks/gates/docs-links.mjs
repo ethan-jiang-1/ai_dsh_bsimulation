@@ -135,21 +135,34 @@ function tokenCandidates(root, file, token) {
   return candidates;
 }
 
+/**
+ * The live carriers this gate judges: every Markdown file except the frozen layer
+ * (skipped per file below) and the trees that are tool state or a vendored copy.
+ * The set is an **exclusion** list on purpose. The old inclusion list named 18
+ * roots and silently omitted `_dist/安装手册.md` (the tracked install entry) and
+ * `packages/bizsim-pack/CHANGELOG.md`; a new carrier there was never read
+ * (BUG-099/102). Dot-directories are agent/profile state (` .agents`, `.dsh`,
+ * `.pnpm-store`) and CI config, not prose.
+ */
+const NON_CARRIER_ROOTS = new Set(['node_modules', 'vendor', 'runtime', 'runs']);
+
+export function carrierFiles(root) {
+  const files = [];
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    if (entry.name.startsWith('.') || NON_CARRIER_ROOTS.has(entry.name)) continue;
+    const full = path.join(root, entry.name);
+    if (entry.isDirectory()) walk(full, files);
+    else if (entry.name.endsWith('.md')) files.push(full);
+  }
+  return files;
+}
+
 export function checkDocsLinks(root) {
   const errors = [];
-  const roots = [
-    'README.md', 'CHARTER.md', 'AGENTS.md', 'CONTEXT-MAP.md',
-    'docs', 'checks', 'tests', 'probes', 'tools', 'snapshots',
-    '_backlog/README.md', '_backlog/triggers.md', '_backlog/methods', '_backlog/research', '_backlog/issues', '_backlog/bugs',
-    'openspec',
-    'packages/bizsim-pack/README.md', 'packages/bizsim-pack/src', 'packages/bizsim-pack/scripts', 'packages/bizsim-pack/scaffold',
-  ];
-  const files = [];
-  for (const rel of roots) {
-    const p = path.join(root, rel);
-    if (!exists(p)) continue;
-    if (fs.statSync(p).isDirectory()) walk(p, files);
-    else files.push(p);
+  const files = carrierFiles(root);
+  // A scan that found no carrier proves nothing; fail instead of reporting clean.
+  if (files.length === 0) {
+    errors.push('docs-links: no live Markdown carrier found (an empty scan proves nothing)');
   }
   for (const file of files) {
     if (!file.endsWith('.md')) continue;

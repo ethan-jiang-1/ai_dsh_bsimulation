@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-17
 severity: P2
-fix: none
+fix: gate-scope-structure
 ---
 
 # BUG-102: a live CHANGELOG names a test path that no longer exists

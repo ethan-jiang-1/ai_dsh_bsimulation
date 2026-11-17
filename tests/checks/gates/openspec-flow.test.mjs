@@ -1140,6 +1140,37 @@ test('applied Delivery Record.影响面 must reconcile bidirectionally with chan
   assert.match(skipSpecsRuntimeErrors(multilineSkip, TASKS, []).join('; '), /skip_specs/);
 });
 
+test('a Delivery Record must name a modified release gate or release act', () => {
+  const applied = TASKS
+    .replace('- [ ] 1.1 a test', '- [x] 1.1 a test')
+    .replace('- 影响面: `checks/gates/openspec.mjs`', '- 影响面: `docs/README.md`');
+  // The release verdict (`checks/release/`) and the act that writes the record
+  // (`tools/release/`) were outside the hand-maintained core set.
+  const omitted = impactReconciliationErrors(
+    applied,
+    ['docs/README.md', 'checks/release/artifact.mjs', 'tools/release/export-dist.mjs'],
+  );
+  assert.match(omitted.join('; '), /omits modified core file `checks\/release\/artifact\.mjs`/);
+  assert.match(omitted.join('; '), /omits modified core file `tools\/release\/export-dist\.mjs`/);
+
+  // A narrow directory declaration covers the act's directory; a doc-only change
+  // is not core; the whole face is still too broad to declare.
+  const declared = TASKS
+    .replace('- [ ] 1.1 a test', '- [x] 1.1 a test')
+    .replace('- 影响面: `checks/gates/openspec.mjs`', '- 影响面: `checks/release/`, `docs/guides/65-release.md`');
+  assert.deepEqual(
+    impactReconciliationErrors(declared, ['checks/release/artifact.mjs', 'docs/guides/65-release.md']),
+    [],
+  );
+  const broad = TASKS
+    .replace('- [ ] 1.1 a test', '- [x] 1.1 a test')
+    .replace('- 影响面: `checks/gates/openspec.mjs`', '- 影响面: `checks/`');
+  assert.match(
+    impactReconciliationErrors(broad, ['checks/release/artifact.mjs']).join('; '),
+    /omits modified core file `checks\/release\/artifact\.mjs`/,
+  );
+});
+
 test('seamProofErrors rejects run-gates trace rows and mutant suites pointing at internal helper suites', () => {
   const root = tempRoot();
   write(root, 'docs/spec-trace.md', [

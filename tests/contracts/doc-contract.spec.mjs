@@ -251,6 +251,15 @@ test('the conformance proof table names tests that exist', () => {
   }
 });
 
+test('the pack CHANGELOG names tests that exist', () => {
+  const text = read('packages/bizsim-pack/CHANGELOG.md');
+  const tokens = [...text.matchAll(/`(tests\/[\w./-]+\.(?:spec|e2e|entry|test)\.mjs)`/g)].map((match) => match[1]);
+  assert.ok(tokens.length > 0, 'the changelog names at least one test path');
+  for (const token of tokens) {
+    assert.ok(fs.existsSync(path.join(root, token)), `the changelog names ${token}, which does not exist`);
+  }
+});
+
 test('canonical docs state no repository inventory as a number', () => {
   // This used to be a four-item blocklist, which meant it caught the four counts
   // someone had already got wrong and nothing else: "ten scripts" (nine),

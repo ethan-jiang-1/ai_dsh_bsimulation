@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-17
 severity: P2
-fix: none
+fix: gate-scope-structure
 ---
 
 # BUG-099: docs-links does not scan the tracked install manual

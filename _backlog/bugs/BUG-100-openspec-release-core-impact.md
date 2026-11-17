@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-17
 severity: P2
-fix: none
+fix: gate-scope-structure
 ---
 
 # BUG-100: a Delivery Record may omit a modified release gate or release act

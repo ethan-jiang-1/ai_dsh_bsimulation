@@ -290,21 +290,28 @@ export function skipSpecsRuntimeErrors(proposalText, tasksText, changedFiles = [
   return [`skip_specs: true cannot be used when modifying runtime code under packages/bizsim-pack/src/ (${hits.join(', ')}); write a capability spec delta`];
 }
 
+/**
+ * Core = a file whose change can move a verdict or the delivery record: the judge
+ * half (`checks/`), the operate half (`tools/`), the product source, and CHARTER.
+ * The rule is face-level, not a path list. The hand-written list it replaces
+ * omitted `checks/release/` (the release verdicts) and `tools/release/` (the acts
+ * that write the record) after the 2026-11-16 split (BUG-100), and the same drift
+ * is how `_dist` and the pack CHANGELOG escaped `docs-links` (BUG-099/102). A new
+ * judge or operate subdirectory is core by default; over-inclusion costs one line
+ * in the record, under-inclusion is the bug.
+ */
 function isCoreImpactFile(rel) {
   return rel === 'CHARTER.md'
     || rel.startsWith('packages/bizsim-pack/src/')
-    || rel.startsWith('checks/gates/')
-    || rel.startsWith('tools/openspec/')
-    || rel.startsWith('tools/backlog/')
-    || rel.startsWith('checks/mutants/');
+    || rel.startsWith('checks/')
+    || rel.startsWith('tools/');
 }
 
+/** The face itself is too broad to declare; narrow to a subdirectory, as for `src/`. */
 function isAllowedCoreDirPrefix(dir) {
   return (dir.startsWith('packages/bizsim-pack/src/') && dir !== 'packages/bizsim-pack/src/')
-    || dir.startsWith('checks/gates/')
-    || dir.startsWith('tools/openspec/')
-    || dir.startsWith('tools/backlog/')
-    || dir.startsWith('checks/mutants/');
+    || (dir.startsWith('checks/') && dir !== 'checks/')
+    || (dir.startsWith('tools/') && dir !== 'tools/');
 }
 
 /** Bidirectional reconciliation between an applied `Delivery Record.影响面` and actual changed files. */
