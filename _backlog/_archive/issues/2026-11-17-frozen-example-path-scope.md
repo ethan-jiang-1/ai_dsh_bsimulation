@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-17
 type: Task
+review: agent
+reviewed: 2026-11-17
+reviewer: subagent:dfed14de-dd10-42aa-9ba7-9f06234b4bf8
+review_note: AC1: tests/checks/gates/surface.test.mjs :: a frozen path that never existed is an example, not a retired claim; AC2: tests/checks/gates/surface.test.mjs :: a frozen path that never existed is an example, not a retired claim (second half tracked-then-deleted); AC3: node --test tests/checks/gates/surface.test.mjs (no-.git fixtures keep their coverage errors); AC4: tests/checks/gates/surface.test.mjs :: a shallow checkout keeps the retired-path claim; independent review PASS WITH FINDINGS (shallow fail-open, AC2 coordinate, premature task tick) — all fixed in 7e224e9; verify:fast and the checks lane PASS; worktree sighting: a synthetic checks path is accepted
 ---
 
 # Issue: a synthetic face-root path in a frozen card has no declared out-of-scope channel
@@ -78,4 +82,4 @@ identity 规则都不变；`OLDER_DRIFT` 继续覆盖"本 ledger 不负责"的�
 
 ## 落地关联
 
-- change: `frozen-example-scope` (proposed)
+- change: `frozen-example-scope` (archived 2026-11-17)
