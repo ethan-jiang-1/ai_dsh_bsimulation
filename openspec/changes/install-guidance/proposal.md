@@ -88,3 +88,14 @@ Cards: [`BUG-108`](../../../_backlog/bugs/BUG-108-pack-readme-install-dev-comman
 - evidence seam: `tests/checks/release/install-literals.test.mjs` over the two carriers.
 - not in scope: changing setup's behavior, the release facts, or the manual.
 - triggered policies: none.
+
+## Approval
+
+- none: not a protected surface
+
+## Routing
+
+- class: contract
+- single home: the published pack README's install section and `setup.mjs`'s removed-flag hints
+- discovery entry: `pnpm test:checks` (`install-literals`) and `bsim setup --link`
+- earliest capture layer: the README install block and the CLI hint table
