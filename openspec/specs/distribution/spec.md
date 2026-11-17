@@ -31,12 +31,11 @@ declare `dsh.compatibility.dshReleases` as a second compatibility source.
 
 ### Requirement: The release artifact is reproducible and data-free
 
-`pnpm pack` SHALL produce one tarball whose file list is the declared surface and SHALL
+`pnpm pack` SHALL produce one tarball whose file list is the declared surface: it SHALL
 NOT contain case data, `runs/`, `runtime/`, `node_modules`, another tarball, an undeclared
 top-level file, a client build input other than the bundle, a dated `CHANGELOG.md`, or a
-packed document that names the repository by a checkout path. The tarball SHALL contain
-the prebuilt client, the cockpit/HITL host half, every preset skill, and the run
-templates.
+packed document naming the repository by a checkout path, and SHALL contain the prebuilt
+client, the cockpit/HITL host half, every preset skill, and the run templates.
 
 #### Scenario: A current artifact
 
@@ -129,11 +128,12 @@ version, package name, and host baseline SHALL match the manifest and vendor pin
 
 ### Requirement: Pack identity records behavior and assets separately
 
-`packIdentity` SHALL expose the existing full `digest` plus a `behaviorDigest`
-over `package.json`, `cordis.patch.yml`, `presets/`, `src/`, and `scripts/`, and
-an `assetsDigest` over `scaffold/`. A change under `scaffold/` SHALL move the
-assets and full digests but not the behavior digest. A change under `presets/`,
-`src/`, or `scripts/` SHALL move the behavior digest.
+`packIdentity` SHALL expose the full `digest` plus a `behaviorDigest` over `package.json`,
+`cordis.patch.yml`, `presets/`, `src/`, and `scripts/`, and an `assetsDigest` over
+`scaffold/`. The digests SHALL cover only files the artifact ships (`package.json#files`
+in order); an excluded file SHALL NOT move any digest. A `scaffold/` change SHALL move the
+assets and full digests but not the behavior digest; a `presets/`, `src/`, or `scripts/`
+change SHALL move the behavior digest.
 
 #### Scenario: A workspace-only change
 
@@ -144,6 +144,12 @@ assets and full digests but not the behavior digest. A change under `presets/`,
 
 - **WHEN** a skill under `presets/` changes
 - **THEN** `behaviorDigest` and `digest` move
+
+#### Scenario: A build input the artifact excludes
+
+- **WHEN** a file that `files` excludes (a client source module) is added or removed
+- **THEN** no digest moves, and installing the tarball yields the same identity as the
+  source tree
 
 #### Scenario: Determinism
 

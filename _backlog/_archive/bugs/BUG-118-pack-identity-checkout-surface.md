@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P1
 fix: pack-identity-surface
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:ee4a4667-7a48-4dc1-924a-1a71c46b2962
+review_note: backlog:prove-red BUG-118 RED then GREEN (not ok 1 - the identity digest covers only the files the artifact ships); independent review PASS WITH FINDINGS (dotfile glob, vacuous CHANGELOG line, re-include untested) — dotfiles kept as a documented limit (globSync has no options overload in the pinned types; both sides agree), the regression now edits the re-included bundle; source and installed digests equal; full verify 21 gates PASS
 ---
 
 # BUG-118: the pack identity digest covers files the artifact does not ship
