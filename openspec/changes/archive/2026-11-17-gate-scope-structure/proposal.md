@@ -18,8 +18,10 @@ lists were narrower than the class they claim to cover:
   omit a modified release gate or release act and still pass
   ([BUG-100](../../../_backlog/bugs/BUG-100-openspec-release-core-impact.md)).
 
-Both symptoms are one mechanism: a curated **inclusion** list that must be edited by
-hand when the class grows, and silence when it is not. The repository's own lesson is
+Both symptoms are one scope rule broken the same way: a curated **inclusion** list that
+must be edited by hand when the class grows, and silence when it is not. The two gates
+guard different contracts (link resolvability; verdict/record reconciliation); what they
+share is how membership is decided, and that is what this change replaces. The repository's own lesson is
 the same one `surface` and `docs-links` already apply elsewhere: a detector that can
 only see a list is a detector that drifts. The contract is stated by the gates
 themselves — `docs-links` is "the link gate over live carriers", and `openspec`'s

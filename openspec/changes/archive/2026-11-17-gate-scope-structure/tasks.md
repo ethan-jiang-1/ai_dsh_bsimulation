@@ -14,7 +14,7 @@
 
 ## 3. Sighting
 
-- [x] 3.1 Real entry: `pnpm verify` on the real tree stays green (`docs-links`, `openspec`); add a temporary top-level `probe-carrier.md` with a dead `checks/<gone>.mjs` token and `docs-links` goes red; remove it
+- [x] 3.1 Real entry: `pnpm verify` on the real tree stays green (`docs-links`, `openspec`); in a throwaway `git worktree`, a new top-level `probe-carrier.md` with a dead `checks/<gone>.mjs` token turns `docs-links` red; removing it restores green (the main tree is never written)
 - [x] 3.2 Falsifier: restore the old `docs-links` roots list; `repo-gates.test.mjs :: a dead path in the tracked install manual is red` must go red; restore the fix
 
 ## 4. Landing
@@ -29,8 +29,8 @@
 - 影响面: `checks/gates/docs-links.mjs`, `checks/gates/openspec.mjs`, `packages/bizsim-pack/CHANGELOG.md`, `tests/checks/gates/repo-gates.test.mjs`, `tests/checks/gates/openspec-flow.test.mjs`, `tests/contracts/doc-contract.spec.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
 - 验收面: L0
 - 证据等级: deterministic test
-- 实际跑了什么: the three new tests run by name before the fix (all red: the manual's dead path was green, the release gate/act omission returned `[]`, the pack CHANGELOG's test path did not resolve); after the fix `node --test` on the three files (118 pass); `pnpm test:census` (174 suites; `repo-gates`, `openspec-flow`, and `doc-contract` case counts changed); `pnpm verify:fast`; `pnpm test:checks`; `pnpm backlog:prove-red` for BUG-099/100/102; a temporary top-level carrier with a dead token (docs-links red) and the real tree green.
-- 证据坐标: `tests/checks/gates/repo-gates.test.mjs` :: `a dead path in the tracked install manual is red`; `tests/checks/gates/openspec-flow.test.mjs` :: `a Delivery Record must name a modified release gate or release act`; `tests/contracts/doc-contract.spec.mjs` :: `the pack CHANGELOG names tests that exist`.
+- 实际跑了什么: the four new tests run by name before the fix (all red: the manual's dead path was green, the release gate/act omission returned `[]`, the pack CHANGELOG's test path did not resolve, and an empty carrier set passed); after the fix `node --test` on the three files (119 pass); `pnpm test:census` (174 suites; `repo-gates`, `openspec-flow`, and `doc-contract` case counts changed); `pnpm verify:fast` (19 gates PASS after the re-cut); `pnpm test:checks` (50 files, 393 tests, all pass after the re-cut); `pnpm backlog:prove-red` for BUG-099/100/102 (each RED then GREEN); a git-worktree sighting: a new top-level `probe-carrier.md` with a dead `checks/<gone>.mjs` token turns docs-links red and removing it restores green; a real-tree check that the manual and the pack CHANGELOG are carriers.
+- 证据坐标: `tests/checks/gates/repo-gates.test.mjs` :: `a dead path in the tracked install manual is red`, `an empty carrier set is red, not a clean scan`; `tests/checks/gates/openspec-flow.test.mjs` :: `a Delivery Record must name a modified release gate or release act`; `tests/contracts/doc-contract.spec.mjs` :: `the pack CHANGELOG names tests that exist`.
 - 先红检查: before the fix `checkDocsLinks` returned `ok: true` with `_dist/安装手册.md` naming a missing file (the manual was outside the roots list); `impactReconciliationErrors` returned `[]` for a modified `checks/release/artifact.mjs` and `tools/release/export-dist.mjs` (outside the core set); the real-tree changelog check failed with `the changelog names tests/checks/tag-artifact.test.mjs, which does not exist`. Each new test failed at its own assertion.
 - 未执行的检查: full `pnpm verify` (including `pack-install`) is deferred to the branch close; no L1-L4 face (repository tooling only).
 

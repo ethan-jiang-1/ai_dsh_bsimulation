@@ -112,6 +112,14 @@ test('a dead path in the tracked install manual is red', () => {
   assert.deepEqual(checkDocsLinks(root).errors, []);
 });
 
+test('an empty carrier set is red, not a clean scan', () => {
+  const root = tempRoot();
+  // Fail-closed discovery must not pass by finding nothing.
+  expectError(checkDocsLinks(root), /no live Markdown carrier found/, 'empty carrier set');
+  write(root, 'docs/a.md', '# carrier\n');
+  assert.deepEqual(checkDocsLinks(root).errors, []);
+});
+
 test('docs-links leaves explicit run-relative paths out of scope', () => {
   const root = tempRoot();
   write(root, 'docs/a.md', 'The run shows `./logs/present.jsonl` and `basis/BASIS.md`.\n');

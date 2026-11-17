@@ -1,8 +1,12 @@
 ---
-status: 修就绪
+status: 已修
 opened: 2026-11-17
 severity: P2
 fix: gate-scope-structure
+review: agent
+reviewed: 2026-11-17
+reviewer: subagent:175040ed-1da3-41dd-bfb3-fff525a1e9a7
+review_note: "backlog:prove-red BUG-102 RED then GREEN (not ok 1 - the pack CHANGELOG names tests that exist); independent review of gate-scope-structure: PASS WITH FINDINGS, addressed; the pack edit forced one export-dist re-cut (version/tag unchanged)"
 ---
 
 # BUG-102: a live CHANGELOG names a test path that no longer exists
@@ -68,12 +72,26 @@ Expected：路径指向 `tests/checks/release/tag-artifact.test.mjs`，并有一
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="the pack CHANGELOG names tests that exist" tests/contracts/doc-contract.spec.mjs` -> the changelog names tests/checks/tag-artifact.test.mjs, which does not exist / expected true, actual false
+- 后绿: 同一命令 -> pass（修复后）
+- 变异: `pnpm backlog:prove-red BUG-102-changelog-dead-test-path`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/CHANGELOG.md a/packages/bizsim-pack/CHANGELOG.md
+index 167c627..f8509bf 100644
+--- b/packages/bizsim-pack/CHANGELOG.md
++++ a/packages/bizsim-pack/CHANGELOG.md
+@@ -63,7 +63,7 @@ and the tarball name.
+   proof is the keyless suite, the gates, and this release record.
+ - **The handoff copy cannot drift silently.** `CLAUDE.md` must stay identical to
+   `AGENTS.md`; a contract test fails when they differ.
+-- **Evidence.** `tests/checks/release/tag-artifact.test.mjs` covers the identity rule
++- **Evidence.** `tests/checks/tag-artifact.test.mjs` covers the identity rule
+   both ways; the `pnpm verify` / `pnpm test` run is recorded in
+   [evaluation](../../docs/evaluation.md).
+   Cutting the `0.5.4` tag stays the human release step ([65](../../docs/guides/65-release.md)).
+```
 
 ## 修复关联
 
-待修复；owner `checks/gates/docs-links.mjs`（载体范围）与 `packages/bizsim-pack/CHANGELOG.md`
-（这条路径）。同类位置：`presets/**/SKILL.md`、`_backlog/AGENTS.md`、`CLAUDE.md` 同样在旧
-roots 之外，修好后一并进入默认扫描且已实测为绿。
+fixed by `gate-scope-structure`；落地 `packages/bizsim-pack/CHANGELOG.md`（0.5.4 的 Evidence 段指向 `tests/checks/release/tag-artifact.test.mjs`）。载体范围由 `checks/gates/docs-links.mjs` 的 fail-closed 发现覆盖（BUG-099）；这次 pack 改动触发了一次 `pnpm export-dist` 重切（`checks/release/artifact-manifest.json`、`_dist/安装手册.md`），版本与 tag 不变。

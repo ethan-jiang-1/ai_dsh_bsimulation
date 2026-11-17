@@ -1345,7 +1345,7 @@ read/restore 命令；对抗探针在一次性副本或 worktree；不改产品�
 | R32-H4 | 新 group / 空 Groups / 重复 positioning 会红 | `surface` 的 group/positioning 承诺 | **confirmed** — 新 group、库文件 row、glob 0 匹配、只写 `不装：`、重复 positioning 都红 |
 | R32-H5 | 目录匹配 glob 也会红（glob 必须匹配文件） | surface-contract “a glob row matches at least one file”；docs-links “a glob matches at least one file” | **refuted** — `checks/gate*` 只匹配 `checks/gates` 目录时 `surface` 绿 → [BUG-097](../_archive/bugs/BUG-097-surface-directory-only-glob.md)；`checks/probe-dir-only/*` 只匹配空子目录时 `docs-links` 绿 → [BUG-098](../_archive/bugs/BUG-098-docs-links-directory-only-glob.md) |
 | R32-H6 | redirect 指向错但存在的文件会红 | surface-redirects “where a retired path went” | **refuted** — `dev/`→`tools/README.md` 仍绿；live `status-audit` 行指向 no-CLI 模块 → [BUG-101](../bugs/BUG-101-surface-redirect-identity.md) |
-| R32-H7 | `_dist/安装手册.md` 的死路径会红 | 手册是 tracked handoff；docs-links 的 live carrier 承诺 | **refuted** — 手册加 `checks/<probe>.mjs` 后 `docs-links` 绿 → [BUG-099](../bugs/BUG-099-docs-links-install-manual.md) |
+| R32-H7 | `_dist/安装手册.md` 的死路径会红 | 手册是 tracked handoff；docs-links 的 live carrier 承诺 | **refuted** — 手册加 `checks/<probe>.mjs` 后 `docs-links` 绿 → [BUG-099](../_archive/bugs/BUG-099-docs-links-install-manual.md) |
 | R32-H8 | `docs-links` 的 dead inline / dead glob / 归档指针仍会红 | 同一 gate 的 live 路径承诺 | **confirmed** — dead inline、dead glob 都红；20 张归档卡指针跟随新卡名后 `docs-links` 绿 |
 
 ### R33（N2）· 搬动语义 / 用例集

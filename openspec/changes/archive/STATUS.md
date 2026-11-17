@@ -68,6 +68,7 @@ change just because one clause moved.
 These changes have no spec delta. They define how the repository works, not how a
 case runs; keep them for provenance and do not read them as runtime contract.
 
+- `2026-11-17-gate-scope-structure` — carriers and core impact are class rules: `docs-links` scans every live Markdown carrier by exclusion (the install manual and pack CHANGELOG included) and fails an empty scan; `openspec` core is the judge/operate faces, so a release verdict or act cannot be omitted from `影响面`.
 - `2026-11-17-gate-observation-integrity` — one `globFiles` helper and two scan witnesses: a directory is not a glob match (`surface`, `docs-links`) and a scan root that yields no code file is red (`dev-isolation`, `host-boundary`).
 - `2026-11-16-proof-seam-fence` — one basename-scoped helper fence shared by the spec-trace test and the OpenSpec gate: an internal helper moved to `tests/cli` is rejected, while `tests/cli/*.e2e.mjs` remains the public CLI seam.
 - `2026-11-16-mutant-suite-preflight` — the mutation runner validates selected suite paths before injecting a defect; a missing or non-file suite is an exit-2 config error, not a KILLED row.

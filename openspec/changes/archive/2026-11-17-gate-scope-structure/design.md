@@ -2,6 +2,11 @@
 
 ## Bug cluster
 
+One scope rule — a gate's membership is the class of live members, discovered by rule,
+not a hand-maintained list — applied in two gates whose contracts differ (link
+resolvability in `docs-links`, verdict/record reconciliation in `openspec`), plus the
+carrier the omission had hidden.
+
 | Card | Trigger | Symptom | Permanent regression |
 |---|---|---|---|
 | BUG-099 | a dead inline path in `_dist/安装手册.md` | `checkDocsLinks` never reads the manual, so the dead path is invisible | `tests/checks/gates/repo-gates.test.mjs` :: `a dead path in the tracked install manual is red` |
@@ -31,7 +36,9 @@ membership is decided.
   stays a live carrier, but only the moved test path is corrected.
 - Non-goal: unify `terms`' carrier list. `terms` judges retired vocabulary; widening it
   changes which prose is vocabulary-checked, a different contract with its own
-  false-positive surface. Recorded as a non-member.
+  false-positive surface. Recorded as a non-member; no card is opened because there is
+  no observed defect — the list already names the pack CHANGELOG and `_dist`, and the
+  question is a policy decision, not a violation.
 - Non-goal: relax the `影响面` rule. The whole face (`checks/`) is still too broad to
   name; a subdirectory or file remains required.
 
