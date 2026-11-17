@@ -66,8 +66,8 @@ Cards: [`BUG-112`](../../../_backlog/bugs/BUG-112-runtime-resolver-repo-fallback
 
 ### Modified Capabilities
 
-- none: the manual's branch promise (BUG-111) and the resolver's code become the same
-  (`skip_specs`: `src/lib/init.mjs`, a scaffold template, the CLI env helper, tests).
+- `run-protocol`: the case entry resolves the pack its record names, from installed
+  profiles only; the repository fallback is removed and a version mismatch refuses.
 
 ## Impact
 
