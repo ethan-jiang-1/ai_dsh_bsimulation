@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-17
 severity: P2
 fix: install-guidance
@@ -56,13 +56,26 @@ grep -n "no longer installs\|link:<pack>" packages/bizsim-pack/scripts/bsim/comm
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="bsim setup's no-row error names the supported user install, not only link:" tests/checks/release/install-literals.test.mjs` -> `--link` 的移除提示只给 `link:<pack>`（dev 安装），没有并列给出 tarball/registry 安装
+- 后绿: 同一命令 -> pass；`node --test tests/checks/release/install-literals.test.mjs` 9 pass（含 re-cut 后的 artifact record）
+- 变异: `pnpm backlog:prove-red BUG-115-setup-dev-link-advice`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
+index 6fea8b6..94ee67e 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
+@@ -99,7 +99,7 @@ function ensureWebProfile(invocation, home, profile, env) {
+ const REMOVED_FLAGS = new Map([
+   ['install', 'bsim setup no longer installs; use the DSH Plugins page or `dsh plugin --profile <p> add <spec>`'],
+   ['from-tarball', 'bsim setup no longer installs; use the DSH Plugins page or `dsh plugin --profile <p> add file:<tarball>`'],
+-  ['link', 'bsim setup no longer installs; add the pack with `dsh plugin --profile <p> add <tarball-or-registry>`. For a development checkout only, use `add link:<pack>`.'],
++  ['link', 'bsim setup no longer installs; use `dsh plugin --profile <p> add link:<pack>` for a development profile'],
+   ['profile-mode', 'profile modes are removed: the profile belongs to the user; select the Lead preset in the client or Settings'],
+   ['confine-workspace', 'workspace confinement is removed: configure the workspace-controller row yourself if you want it'],
+   ['data', '--data was removed in 0.3.0; pass --workspace <project directory>'],
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/scripts/bsim/commands/setup.mjs` +
-`tests/checks/release/install-literals.test.mjs`。同类位置：
-[BUG-108](BUG-108-pack-readme-install-dev-commands.md) 的 README 安装块是同一
-“dev 安装当成默认”的问题。
+fixed by `install-guidance`；落地 `packages/bizsim-pack/scripts/bsim/commands/setup.mjs` 的 `REMOVED_FLAGS`（`--link` 提示改为先给 `add <tarball-or-registry>`，再把 `link:` 标成 development-only）与 `checks/gates/release.mjs` 的 `setupHintProblems`。同类位置：pack README 的 Install 段（BUG-108）。

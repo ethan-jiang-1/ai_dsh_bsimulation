@@ -137,12 +137,20 @@ export function packInstallBlockProblems({ readmeText }) {
   const install = text.split(/^##\s+/m).find((block) => /^Install\b/i.test(block.trim()));
   if (!install) return ['pack README has no "## Install" section; a published README must show the user install'];
   const problems = [];
-  for (const needle of ['source tools/dev/env.sh', 'pnpm dsh']) {
-    if (install.includes(needle)) {
-      problems.push(`pack README install section uses the checkout form \`${needle}\`; the published README must use the installed \`dsh\``);
+  const checkoutForms = [
+    [/\bsource\s+\.{0,2}\/?tools\/dev\//, 'source tools/dev/…'],
+    [/\btools\/dev\//, 'tools/dev/…'],
+    [/\bpnpm\s+(?:dsh|--dir)\b/, 'pnpm dsh / pnpm --dir'],
+  ];
+  for (const [pattern, label] of checkoutForms) {
+    if (pattern.test(install)) {
+      problems.push(`pack README install section uses the checkout form \`${label}\`; the published README must use the installed \`dsh\``);
     }
   }
-  if (!/dsh plugin --profile\s+\S+\s+add\b/.test(install)) {
+  if (/dsh plugin --profile\s+\S+\s+add\s+link:/.test(install)) {
+    problems.push('pack README install section shows the development `link:` form; the published README must name a tarball or registry spec');
+  }
+  if (!/dsh plugin --profile\s+\S+\s+add\s+(?!link:)\S+/.test(install)) {
     problems.push('pack README install section does not show `dsh plugin --profile <p> add <spec>`');
   }
   return problems;
@@ -161,7 +169,7 @@ export function setupHintProblems({ setupText }) {
   if (!noRow || !/dsh plugin --profile/.test(noRow) || !/\badd\b/.test(noRow)) {
     problems.push('setup.mjs no-row error does not name the supported install (`dsh plugin --profile <p> add <spec>`)');
   }
-  const link = text.split('\n').find((line) => /'link'/.test(line));
+  const link = text.split('\n').find((line) => /^\s*\['link'/.test(line));
   if (!link) {
     problems.push('setup.mjs has no removed `link` hint row');
     return problems;
@@ -305,6 +313,10 @@ export function checkRelease(root) {
       releaseDocText: readText(path.join('docs', 'guides', '65-release.md')),
       manifest,
     }));
+    // The pack README ships (npm-unconditional) and the CLI hints are user-facing:
+    // both must name the supported install, not only the checkout form.
+    errors.push(...packInstallBlockProblems({ readmeText: readText(path.join('packages', 'bizsim-pack', 'README.md')) }));
+    errors.push(...setupHintProblems({ setupText: readText(path.join('packages', 'bizsim-pack', 'scripts', 'bsim', 'commands', 'setup.mjs')) }));
     // The clean-clone lag gate: the tracked record names its cut commit. The pack
     // is packed deterministically from its tracked source, so a source diff past
     // that cut means the recorded SHA-256 describes a stale tree — even when the
