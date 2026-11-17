@@ -62,9 +62,11 @@ row. The two lists must agree in both directions, so a future move cannot quietl
 skip the ledger. Adding a move means adding a row here **and** a prefix there, in the
 same diff.
 
-Coverage is judged against the disk, not against the retired-prefix list: a
-backticked path under a face root that no longer exists needs a row, which lets the
-scan catch a path no prefix names. Paths retired by earlier eras are listed in the
+Coverage asks the tree's history, not only its disk: a backticked path under a face
+root that was once tracked and is now gone needs a row, which lets the scan catch a
+path no prefix names. A token that was **never** tracked is an example — a probe
+fixture or a wrong-target sample quoted in a frozen card — so it is not a retired
+path and needs no row. Paths retired before the current history are listed in the
 gate as out of scope; they are history this ledger does not own.
 
 A row no frozen document references produces a warning, not a failure — the move

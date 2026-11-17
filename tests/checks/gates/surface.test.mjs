@@ -7,7 +7,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
   checkSurface,
@@ -404,6 +406,47 @@ test('a renamed redirect target must declare its successor command', () => {
   // A dead successor script is not a declaration, it is a dead end.
   editRedirects(root, 'run `pnpm openspec:check`', 'run `pnpm nope:check`');
   expectError(checkSurface(root), /names `pnpm nope:check`, which package\.json does not define/, 'dead successor');
+});
+
+/** A fixture with a real git history, so "did this path ever exist?" can be asked. */
+function gitFixture() {
+  const root = validRoot();
+  const git = (...args) => execFileSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...args], { cwd: root });
+  git('init', '-q');
+  git('add', '-A');
+  git('commit', '-qm', 'fixture');
+  return { root, git };
+}
+
+test('a frozen path that never existed is an example, not a retired claim', () => {
+  const { root, git } = gitFixture();
+  // A synthetic probe path quoted by a frozen card was never tracked: no row.
+  write(root, '_backlog/_archive/bugs/BUG-900-example.md', 'probe `checks/never/here.mjs` then stop\n');
+  assert.deepEqual(checkSurface(root).errors, []);
+
+  // A path the tree had and then deleted is a retired path: it still needs a row.
+  write(root, 'checks/ghost/file.mjs', '// once\n');
+  git('add', '-A');
+  git('commit', '-qm', 'add ghost');
+  fs.rmSync(path.join(root, 'checks/ghost'), { recursive: true, force: true });
+  write(root, '_backlog/_archive/bugs/BUG-901-moved.md', 'moved `checks/ghost/file.mjs` away\n');
+  expectError(checkSurface(root), /names retired checks\/ghost\/file\.mjs/, 'a tracked path that moved');
+});
+
+test('a shallow checkout keeps the retired-path claim', () => {
+  const { root, git } = gitFixture();
+  write(root, 'checks/ghost/file.mjs', '// once\n');
+  git('add', '-A');
+  git('commit', '-qm', 'add ghost');
+  fs.rmSync(path.join(root, 'checks/ghost'), { recursive: true, force: true });
+  write(root, '_backlog/_archive/bugs/BUG-902-moved.md', 'moved `checks/ghost/file.mjs` away\n');
+  git('add', '-A');
+  git('commit', '-qm', 'retire ghost');
+  // CI clones shallow: the deletion is visible, the add is not. Failing open here
+  // would silently drop a real coverage error.
+  const shallow = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-shallow-'));
+  execFileSync('git', ['clone', '-q', '--depth', '1', `file://${root}`, shallow], { cwd: os.tmpdir() });
+  expectError(checkSurface(shallow), /names retired checks\/ghost\/file\.mjs/, 'shallow checkout');
 });
 
 test('a retired prefix with no ledger row at all is caught', () => {

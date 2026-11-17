@@ -15,7 +15,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { exists, globFiles, walk } from './lib.mjs';
+import { exists, git, globFiles, walk } from './lib.mjs';
 import { splitLedgerRow } from './ledger-routing.mjs';
 
 export const ROOT_FACES = { checks: 'judge', probes: 'show', tools: 'operate' };
@@ -361,6 +361,26 @@ const OLDER_DRIFT = new Set([
   'tools/lib/',
 ]);
 
+/**
+ * Did this tree ever have this path? A frozen record may quote a synthetic path —
+ * a probe fixture, a wrong-target example — that was never in the tree; it has no
+ * "where it went", so it is not a retired-path claim (issue
+ * 2026-11-17-frozen-example-path-scope). Git is the only mechanical answer; a
+ * tree without `.git`, or an unreadable history, keeps the claim rather than
+ * silently dropping a real coverage error.
+ */
+function everTracked(root, rel) {
+  if (!exists(path.join(root, '.git'))) return true;
+  try {
+    // A shallow checkout (CI often uses one) has no deletion commit to see, and
+    // would fail open on a real retired path; keep the claim there.
+    if (git(root, ['rev-parse', '--is-shallow-repository']).trim() === 'true') return true;
+    return git(root, ['log', '--all', '--format=%H', '-n', '1', '--', rel]) !== '';
+  } catch {
+    return true;
+  }
+}
+
 const FILE_TOKEN = /`((?:checks|probes|tools|dev)\/[A-Za-z0-9_./-]+\.[a-z]{2,5})`/g;
 const DIR_TOKEN = /`((?:checks|probes|tools|dev)\/[A-Za-z0-9_./-]*\/)`/g;
 
@@ -415,6 +435,8 @@ function ledgerUseErrors(root, rows) {
       continue;
     }
     if (OLDER_DRIFT.has(token)) continue;
+    // An example, not a claim: the path was never tracked, so there is no row to want.
+    if (!everTracked(root, token)) continue;
     errors.push(`${REDIRECT_FILE}: frozen ${where} names retired ${token}, which no row covers`);
   }
   // A moved file no archived document happens to name is still a real move, so

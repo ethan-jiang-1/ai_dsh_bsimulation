@@ -62,8 +62,10 @@ identity 规则都不变；`OLDER_DRIFT` 继续覆盖"本 ledger 不负责"的�
 
 - AC1: 冻结记录里一个从未存在的 face-root 路径不再要求 redirect 行（示例），门禁绿。
   coordinate: `tests/checks/gates/surface.test.mjs` :: `a frozen path that never existed is an example, not a retired claim`
-- AC2: 同一个测试里，一个曾经被跟踪、后来被删掉的路径仍然要求 redirect 行，门禁红。
-  coordinate: 同上用例的第二段（`a tracked path that moved still needs a row`）
+- AC2: 一个曾经被跟踪、后来被删掉的路径仍然要求 redirect 行，门禁红（同一用例的第二段）。
+  coordinate: `tests/checks/gates/surface.test.mjs` :: `a frozen path that never existed is an example, not a retired claim`（第二段 tracked-then-deleted）
+- AC4: 浅克隆/历史被改写的检出不得把真实退役路径当成示例（CI 常用 shallow clone）。
+  coordinate: `tests/checks/gates/surface.test.mjs` :: `a shallow checkout keeps the retired-path claim`
 - AC3: 没有 `.git` 的树（fixture/脱机副本）保持现状：不存在且未覆盖的 token 仍然红。
   coordinate: `tests/checks/gates/surface.test.mjs` :: `a retired prefix with no ledger row at all is caught`（保持绿）
 
@@ -73,3 +75,7 @@ identity 规则都不变；`OLDER_DRIFT` 继续覆盖"本 ledger 不负责"的�
 - why_this_many: one rule in one owner (the frozen-token coverage predicate in `surface`); one landing.
 - not_split_because: the history test, the no-history fallback, and the error text are one predicate.
 - landing_order: not applicable (one change).
+
+## 落地关联
+
+- change: `frozen-example-scope` (proposed)
