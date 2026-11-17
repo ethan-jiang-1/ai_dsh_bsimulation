@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-17
 severity: P2
 fix: run-cli-identity
@@ -60,13 +60,28 @@ profile 测 `bsim start --dsh <source>.ts`，所以 dev-leak 不会红。
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="bsim start does not require tsx outside the checkout" tests/checks/dev/fresh-start.test.mjs` -> `dshInvocation` 对 `.ts` 返回 `--import tsx/esm`，而 pack 不声明/不携带 tsx；干净 cwd 里崩
+- 后绿: 同一命令 -> pass；`node --test tests/checks/dev/fresh-start.test.mjs` 7 pass
+- 变异: `pnpm backlog:prove-red BUG-113-bsim-start-tsx-dependency`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/env.mjs a/packages/bizsim-pack/scripts/bsim/env.mjs
+index 74be24a..f35eb95 100644
+--- b/packages/bizsim-pack/scripts/bsim/env.mjs
++++ a/packages/bizsim-pack/scripts/bsim/env.mjs
+@@ -220,9 +220,7 @@ export function currentPack() {
+ /** One executable + fixed args; a source CLI runs through Node. */
+ export function dshInvocation(flags = {}) {
+   const raw = String(flags.dsh ?? process.env.DSH_BIN ?? 'dsh');
+-  if (raw.endsWith('.ts')) {
+-    throw new Error(`a .ts source CLI needs a TypeScript loader the pack does not ship; pass the installed dsh binary or its .mjs/.js entry instead of ${raw}`);
+-  }
++  if (raw.endsWith('.ts')) return { file: process.execPath, args: ['--import', 'tsx/esm', raw] };
+   if (raw.endsWith('.mjs') || raw.endsWith('.js')) return { file: process.execPath, args: [raw] };
+   return { file: raw, args: [] };
+ }
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/scripts/bsim/env.mjs` +
-`scripts/bsim/commands/start.mjs` + `tests/checks/dev/fresh-start.test.mjs`。
-同类位置：`src/lib/init.mjs` 的 repo fallback（[BUG-112](BUG-112-runtime-resolver-repo-fallback.md)）
-也是“runtime 代码里留了 dev-only 分支”。
+fixed by `run-cli-identity`；落地 `packages/bizsim-pack/scripts/bsim/env.mjs` 的 `dshInvocation`（`.ts` 直接抛出可执行的信息，指向已安装的 `dsh`），回归在 `tests/checks/dev/fresh-start.test.mjs`。`.mjs`/`.js` 与二进制分支不变。

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-17
 severity: P2
 fix: run-cli-identity
@@ -59,13 +59,95 @@ grep -n 'packages/bizsim-pack' packages/bizsim-pack/src/lib/init.mjs \
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="the run-local bsim resolver has no repository checkout fallback" tests/checks/dev/fresh-start.test.mjs` -> 生成的 `bin/bsim` 里含 `packages/bizsim-pack` 的 repo fallback（注释与 `REPO_FALLBACK` 分支）
+- 后绿: 同一命令 -> pass；`node --test tests/checks/dev/fresh-start.test.mjs` 7 pass
+- 变异: `pnpm backlog:prove-red BUG-112-runtime-resolver-repo-fallback`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/init.mjs a/packages/bizsim-pack/src/lib/init.mjs
+index 0373d3c..f4cd986 100644
+--- b/packages/bizsim-pack/src/lib/init.mjs
++++ a/packages/bizsim-pack/src/lib/init.mjs
+@@ -9,32 +9,67 @@ function isDirEmpty(dir) {
+   return fs.readdirSync(dir).length === 0;
+ }
+ 
+-/** Create a run-local `bin/bsim` resolver: the case records its pack, the resolver finds it. */
++/** Create a run-local `bin/bsim` resolver so a moved case is self-sufficient. */
+ function writeRunCli(runDir) {
+   const binDir = path.join(runDir, 'bin');
+   fs.mkdirSync(binDir, { recursive: true });
+   const wrapper = path.join(binDir, 'bsim');
+   const script = `#!/usr/bin/env sh
+ set -eu
+-# The cross-platform resolver (bin/bsim.mjs, used by bsim.cmd) owns the branch
+-# order and the case's recorded pack. This wrapper keeps the BSIM_PACK fast path
+-# and delegates everything else, so the two copies cannot drift apart.
++# The cross-platform resolver (bin/bsim.mjs, used by bsim.cmd) keeps this order:
++# BSIM_PACK, then PATH, then the repository fallback. --which names the branch.
++which_branch() {
++  echo "bsim: branch=$1 cli=$2"
++  exit 0
++}
++is_which=no
++[ "\${1:-}" = "--which" ] && is_which=yes
++# BSIM_PACK may name a checkout; otherwise discover the pack installed in a
++# profile under this DSH home. The branch name stays BSIM_PACK.
++if [ -z "\${BSIM_PACK:-}" ] && [ -n "\${DSH_HOME:-}" ]; then
++  for candidate in "\$DSH_HOME/profiles/bizsim/node_modules/dsh-bizsim-pack" "\$DSH_HOME"/profiles/*/node_modules/dsh-bizsim-pack; do
++    if [ -f "\$candidate/scripts/bsim/cli.mjs" ]; then BSIM_PACK="\$candidate"; break; fi
++  done
++fi
+ if [ -n "\${BSIM_PACK:-}" ]; then
+   cli="\$BSIM_PACK/scripts/bsim/cli.mjs"
+   if [ -f "\$cli" ]; then
+-    if [ "\${1:-}" = "--which" ]; then
+-      echo "bsim: branch=BSIM_PACK cli=\$cli"
+-      exit 0
+-    fi
++    [ "\$is_which" = yes ] && which_branch BSIM_PACK "\$cli"
+     exec node "\$cli" "\$@"
+   fi
+   echo "bsim: BSIM_PACK points at \$BSIM_PACK, but scripts/bsim/cli.mjs is missing" >&2
+   exit 127
+ fi
+ here=\$(CDPATH= cd "\$(dirname "\$0")" && pwd)
+-exec node "\$here/bsim.mjs" "\$@"
++self="\$here/\$(basename "\$0")"
++old_ifs=\$IFS
++IFS=:
++for dir in \$PATH; do
++  [ -n "\$dir" ] || dir=.
++  candidate="\$dir/bsim"
++  [ -x "\$candidate" ] || continue
++  candidate_abs=\$(CDPATH= cd "\$dir" 2>/dev/null && pwd)/bsim
++  if [ "\$candidate_abs" = "\$self" ]; then
++    continue
++  fi
++  # Another case's bin is a resolver too; chaining two of them can cycle.
++  case_root=\$(CDPATH= cd "\$dir/.." 2>/dev/null && pwd)
++  if [ -f "\$case_root/state.json" ] && [ -f "\$dir/bsim.mjs" ]; then
++    continue
++  fi
++  IFS=\$old_ifs
++  [ "\$is_which" = yes ] && which_branch PATH "\$candidate_abs"
++  exec "\$candidate" "\$@"
++done
++IFS=\$old_ifs
++pack=\$(CDPATH= cd "\$here/../../.." 2>/dev/null && pwd)/packages/bizsim-pack
++if [ -f "\$pack/scripts/bsim/cli.mjs" ]; then
++  [ "\$is_which" = yes ] && which_branch REPO_FALLBACK "\$pack/scripts/bsim/cli.mjs"
++  exec node "\$pack/scripts/bsim/cli.mjs" "\$@"
++fi
++echo "bsim: no pack found; set BSIM_PACK, install the pack into a profile under DSH_HOME, or put bsim on PATH" >&2
++exit 127
+ `;
+-
+   fs.writeFileSync(wrapper, script, 'utf8');
+   fs.chmodSync(wrapper, 0o755);
+ }
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/src/lib/init.mjs` +
-`scaffold/templates/run/bin/bsim.mjs` + `tests/checks/dev/fresh-start.test.mjs`。
-同类位置：[BUG-111](../_archive/bugs/BUG-111-scaffold-repo-copy-promise.md)（manual 把同一 fallback
-写成产品能力）。
+fixed by `run-cli-identity`；落地 `packages/bizsim-pack/src/lib/init.mjs` 的 `writeRunCli`（wrapper 只保留 `BSIM_PACK` 快路径，其余 `exec node bin/bsim.mjs`；repo fallback 分支删除），回归在 `tests/checks/dev/fresh-start.test.mjs`。resolver 侧（`scaffold/templates/run/bin/bsim.mjs`）的同一 fallback 与版本选择在 BUG-114 的补丁里。

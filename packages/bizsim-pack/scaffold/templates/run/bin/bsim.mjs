@@ -16,7 +16,7 @@ const fail = (message) => {
 };
 const viaNode = (branch, cli, note = '') => {
   if (args[0] === '--which') {
-    process.stdout.write(`bsim: branch=${branch} cli=${cli}${note}\n`);
+    process.stdout.write(`bsim: branch=${branch}${note} cli=${cli}\n`);
     process.exit(0);
   }
   const result = spawnSync(process.execPath, [cli, ...args], { stdio: 'inherit' });
@@ -81,8 +81,9 @@ if (recorded) {
     fail(`case records dsh-bizsim-pack@${recorded}, but DSH_HOME has ${found}; install the recorded pack or set BSIM_PACK`);
   }
 } else if (packs.length > 0) {
-  // A legacy/imported case records no version: keep the previous preference.
-  const preferred = packs.find((pack) => pack.name === 'bizsim') ?? packs[0];
+  // A legacy/imported case records no version: `bizsim` first, then by name.
+  packs.sort((a, b) => (a.name === 'bizsim' ? -1 : b.name === 'bizsim' ? 1 : a.name.localeCompare(b.name)));
+  const preferred = packs[0];
   viaNode('INSTALLED_PACK', path.join(preferred.dir, 'scripts/bsim/cli.mjs'));
 }
 

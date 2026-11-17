@@ -37,7 +37,7 @@ function resolve(run, resolver, { pathPrefix = '', bsimPack = '', dshHome = '' }
   const env = {
     ...process.env,
     DSH_HOME: dshHome,
-    PATH: [pathPrefix, '/usr/bin', '/bin', '/usr/local/bin'].filter(Boolean).join(path.delimiter),
+    PATH: [pathPrefix, path.dirname(process.execPath), '/usr/bin', '/bin', '/usr/local/bin'].filter(Boolean).join(path.delimiter),
     BSIM_PACK: bsimPack,
   };
   const command = resolver === 'shell'
@@ -47,9 +47,9 @@ function resolve(run, resolver, { pathPrefix = '', bsimPack = '', dshHome = '' }
   assert.equal(result.status, 0, `${resolver} --which failed: ${result.stderr}`);
   const lines = result.stdout.trim().split('\n');
   assert.equal(lines.length, 1, `${resolver} --which printed ${lines.length} lines`);
-  const match = /^bsim: branch=([A-Z_]+) cli=(.+)$/.exec(lines[0]);
+  const match = /^bsim: branch=([A-Z_]+)(?: recorded=(\S+))? cli=(.+)$/.exec(lines[0]);
   assert.ok(match, `${resolver} --which line is not the contract: ${lines[0]}`);
-  return { branch: match[1], cli: match[2] };
+  return { branch: match[1], recorded: match[2] ?? null, cli: match[3] };
 }
 
 test('both resolvers name the same branch for each condition', { skip: !posix }, () => {
@@ -58,7 +58,6 @@ test('both resolvers name the same branch for each condition', { skip: !posix },
 
   for (const condition of [
     { name: 'PATH', options: { pathPrefix: stub }, expected: 'PATH' },
-    { name: 'REPO_FALLBACK', options: {}, expected: 'REPO_FALLBACK' },
     { name: 'BSIM_PACK', options: { pathPrefix: stub, bsimPack: PACK }, expected: 'BSIM_PACK' },
   ]) {
     const fromShell = resolve(run, 'shell', condition.options);
@@ -70,20 +69,78 @@ test('both resolvers name the same branch for each condition', { skip: !posix },
   }
 });
 
-test('an installed pack is discovered under DSH_HOME before PATH', { skip: !posix }, () => {
+/**
+ * The checkout-shaped tree from `repoShapedRun()` still holds a pack; a user project
+ * must not. Both resolvers have to refuse rather than fall back to that layout.
+ */
+test('a checkout-shaped workspace is not a resolver branch', { skip: !posix }, () => {
+  const { run } = repoShapedRun();
+  for (const resolver of ['shell', 'mjs']) {
+    const env = {
+      ...process.env,
+      DSH_HOME: '',
+      BSIM_PACK: '',
+      PATH: [path.dirname(process.execPath), '/usr/bin', '/bin'].join(path.delimiter),
+    };
+    const command = resolver === 'shell'
+      ? [path.join(run, 'bin/bsim'), ['--which']]
+      : [process.execPath, [path.join(run, 'bin/bsim.mjs'), '--which']];
+    const result = spawnSync(command[0], command[1], { encoding: 'utf8', env });
+    assert.notEqual(result.status, 0, `${resolver} must not resolve through the checkout`);
+    assert.doesNotMatch(`${result.stdout}${result.stderr}`, /REPO_FALLBACK/, `${resolver} still names the checkout branch`);
+    assert.match(`${result.stdout}${result.stderr}`, /BSIM_PACK|install the pack/i, `${resolver} failure is not the guidance`);
+  }
+});
+
+test('the installed pack the case records wins over PATH', { skip: !posix }, () => {
   const { root, run } = repoShapedRun();
   const stub = stubBin(root);
   const home = path.join(root, 'home');
+  const recorded = JSON.parse(fs.readFileSync(path.join(run, 'state.json'), 'utf8')).created_with.replace('dsh-bizsim-pack@', '');
   const installed = path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack');
   fs.mkdirSync(path.join(installed, 'scripts/bsim'), { recursive: true });
-  fs.writeFileSync(path.join(installed, 'package.json'), '{"name":"dsh-bizsim-pack","version":"0.0.0"}\n');
+  fs.writeFileSync(path.join(installed, 'package.json'), JSON.stringify({ name: 'dsh-bizsim-pack', version: recorded }));
   fs.writeFileSync(path.join(installed, 'scripts/bsim/cli.mjs'), '#!/usr/bin/env node\n');
-  const resolved = resolve(run, 'shell', { pathPrefix: stub, dshHome: home });
-  assert.equal(resolved.branch, 'BSIM_PACK');
-  assert.equal(fs.realpathSync(resolved.cli), fs.realpathSync(path.join(installed, 'scripts/bsim/cli.mjs')));
+  for (const resolver of ['shell', 'mjs']) {
+    const resolved = resolve(run, resolver, { pathPrefix: stub, dshHome: home });
+    assert.equal(resolved.branch, 'INSTALLED_PACK', `${resolver} branch`);
+    assert.equal(resolved.recorded, `dsh-bizsim-pack@${recorded}`, `${resolver} names the record`);
+    assert.equal(fs.realpathSync(resolved.cli), fs.realpathSync(path.join(installed, 'scripts/bsim/cli.mjs')));
+  }
 });
 
-test('PATH wins over the repository fallback', { skip: !posix }, () => {
+test('a recorded version no installed pack matches refuses', { skip: !posix }, () => {
+  const { root, run } = repoShapedRun();
+  const stub = stubBin(root);
+  const home = path.join(root, 'home');
+  const other = path.join(home, 'profiles/other/node_modules/dsh-bizsim-pack');
+  fs.mkdirSync(path.join(other, 'scripts/bsim'), { recursive: true });
+  fs.writeFileSync(path.join(other, 'package.json'), JSON.stringify({ name: 'dsh-bizsim-pack', version: '0.0.0' }));
+  fs.writeFileSync(path.join(other, 'scripts/bsim/cli.mjs'), '#!/usr/bin/env node\n');
+  const recorded = JSON.parse(fs.readFileSync(path.join(run, 'state.json'), 'utf8')).created_with.replace('dsh-bizsim-pack@', '');
+  for (const resolver of ['shell', 'mjs']) {
+    const env = { ...process.env, DSH_HOME: home, BSIM_PACK: '', PATH: [stub, path.dirname(process.execPath), '/usr/bin', '/bin'].join(path.delimiter) };
+    const command = resolver === 'shell'
+      ? [path.join(run, 'bin/bsim'), ['--which']]
+      : [process.execPath, [path.join(run, 'bin/bsim.mjs'), '--which']];
+    const result = spawnSync(command[0], command[1], { encoding: 'utf8', env });
+    assert.notEqual(result.status, 0, `${resolver} must refuse a mismatch`);
+    assert.match(`${result.stdout}${result.stderr}`, new RegExp(recorded.replaceAll('.', '\\.')), `${resolver} names the recorded version`);
+    assert.match(`${result.stdout}${result.stderr}`, /other@0\.0\.0|0\.0\.0/, `${resolver} names the found version`);
+  }
+});
+
+test('the shell wrapper hands off on PATH without node', { skip: !posix }, () => {
+  const { root, run } = repoShapedRun();
+  const stub = stubBin(root);
+  // `/bin` has the shell the stub needs, not node (which lives in a node dir).
+  const env = { ...process.env, DSH_HOME: '', BSIM_PACK: '', PATH: [stub, '/bin'].join(path.delimiter) };
+  const result = spawnSync(path.join(run, 'bin/bsim'), ['--which'], { encoding: 'utf8', env });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout.trim(), /^bsim: branch=PATH cli=.+bsim$/);
+});
+
+test('PATH wins when no profile pack matches the record', { skip: !posix }, () => {
   const { root, run } = repoShapedRun();
   const stub = stubBin(root);
   const resolved = resolve(run, 'shell', { pathPrefix: stub });

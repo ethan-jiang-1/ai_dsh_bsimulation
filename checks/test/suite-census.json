@@ -263,7 +263,7 @@
     },
     "tests/cli/resolver.e2e.mjs": {
       "lane": "e2e",
-      "tests": 5
+      "tests": 8
     },
     "tests/cli/runs.e2e.mjs": {
       "lane": "e2e",

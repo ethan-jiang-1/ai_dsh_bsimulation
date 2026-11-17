@@ -18,7 +18,8 @@ function writeRunCli(runDir) {
 set -eu
 # The cross-platform resolver (bin/bsim.mjs, used by bsim.cmd) owns the branch
 # order and the case's recorded pack. This wrapper keeps the BSIM_PACK fast path
-# and delegates everything else, so the two copies cannot drift apart.
+# and the node-free PATH branch, and delegates the installed-profile discovery to
+# bin/bsim.mjs, so the selection has one implementation.
 if [ -n "\${BSIM_PACK:-}" ]; then
   cli="\$BSIM_PACK/scripts/bsim/cli.mjs"
   if [ -f "\$cli" ]; then
@@ -32,8 +33,36 @@ if [ -n "\${BSIM_PACK:-}" ]; then
   exit 127
 fi
 here=\$(CDPATH= cd "\$(dirname "\$0")" && pwd)
-exec node "\$here/bsim.mjs" "\$@"
+# With node available the JS resolver owns the order: BSIM_PACK (above), the pack
+# the case records under DSH_HOME, then PATH. Without node, keep a node-free PATH
+# branch so a host whose bsim is not a node script can still hand off.
+if command -v node >/dev/null 2>&1; then
+  exec node "\$here/bsim.mjs" "\$@"
+fi
+self="\$here/bsim"
+old_ifs=\$IFS
+IFS=:
+for dir in \$PATH; do
+  [ -n "\$dir" ] || dir=.
+  candidate="\$dir/bsim"
+  [ -x "\$candidate" ] || continue
+  candidate_abs=\$(CDPATH= cd "\$dir" 2>/dev/null && pwd)/bsim
+  [ "\$candidate_abs" = "\$self" ] && continue
+  # Another case's bin is a resolver too; chaining two of them can cycle.
+  case_root=\$(CDPATH= cd "\$dir/.." 2>/dev/null && pwd)
+  if [ -f "\$case_root/state.json" ] && [ -f "\$dir/bsim.mjs" ]; then continue; fi
+  IFS=\$old_ifs
+  if [ "\${1:-}" = "--which" ]; then
+    echo "bsim: branch=PATH cli=\$candidate_abs"
+    exit 0
+  fi
+  exec "\$candidate" "\$@"
+done
+IFS=\$old_ifs
+echo "bsim: node is not on PATH and no bsim resolved; set BSIM_PACK or install the pack" >&2
+exit 127
 `;
+
 
   fs.writeFileSync(wrapper, script, 'utf8');
   fs.chmodSync(wrapper, 0o755);

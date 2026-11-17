@@ -29,10 +29,14 @@
 - 影响面: `packages/bizsim-pack/src/lib/init.mjs`, `packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs`, `packages/bizsim-pack/scripts/bsim/env.mjs`, `tests/checks/dev/fresh-start.test.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
 - 验收面: L0
 - 证据等级: deterministic test
-- 实际跑了什么: the three new tests run by name before the fix (all red: the generated wrapper embedded `packages/bizsim-pack`, `dshInvocation` returned tsx args for a `.ts` path, and a two-profile home picked the enumeration-order pack); after the fix `node --test tests/checks/dev/fresh-start.test.mjs` (7 pass), `pnpm test:census` (174 suites; fresh-start +3), `pnpm test:checks`, `pnpm verify:fast` after the re-cut, `pnpm backlog:prove-red` for BUG-112/113/114.
+- 实际跑了什么: the three new tests run by name before the fix (all red: the generated wrapper embedded `packages/bizsim-pack`, `dshInvocation` returned tsx args for a `.ts` path, and a two-profile home picked the enumeration-order pack); after the fix `node --test tests/checks/dev/fresh-start.test.mjs` (7 pass), `pnpm test:census` (174 suites; fresh-start +3), `pnpm test:checks`, `pnpm verify:fast` after the re-cut, `pnpm backlog:prove-red` for BUG-112/113/114; `node --test tests/cli/resolver.e2e.mjs` (8 pass — updated to the new branch contract: no REPO_FALLBACK, INSTALLED_PACK with the recorded version, a mismatch refusal, and a node-free PATH handoff).
 - 证据坐标: `tests/checks/dev/fresh-start.test.mjs` :: `the run-local bsim resolver has no repository checkout fallback`, `bsim start does not require tsx outside the checkout`, `the run-local bsim resolver selects the pack recorded in the case`.
 - 先红检查: before the fix, a real `bsim init` case's wrapper contained `packages/bizsim-pack`; `dshInvocation({dsh: '/tmp/source-cli.ts'})` returned `{args: ['--import','tsx/esm', …]}`; and with profiles `alpha@0.5.5` and `zeta@0.5.6` a case recording 0.5.6 resolved `alpha` (order) — each test failed at its first assertion.
 - 未执行的检查: full `pnpm verify` (including `pack-install`) is deferred to the branch close; no L1-L4 face (runtime resolver and launcher).
+
+## Review and corrections
+
+The independent review found the e2e contract file still expected `REPO_FALLBACK` and the old `BSIM_PACK` label for profile discovery; the wrapper hard-required `node` on PATH; `--which` appended `recorded=` after `cli=`; the legacy profile fallback lost its name sort; and `tools/dev/README.md` still described the retired branch. All fixed before archive: the wrapper delegates to `bin/bsim.mjs` when node is available and keeps a node-free PATH handoff, `--which` prints `branch=… [recorded=…] cli=…`, packs sort `bizsim` first then by name, and the dev README documents the installed-profile branch.
 
 ## Deviation Register
 
