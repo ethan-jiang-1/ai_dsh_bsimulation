@@ -134,7 +134,10 @@ sink，而是挂真实的 `@deepseek-ai/dsh-credentials-local`，走真实 host 
 - 迁移（用户那个环境的形状）: 先以 `BSIM_INHERIT_CREDENTIALS=0` 启动一次，得到一个
   只有 browser-session record 的 161 B store；再用默认值重启动 → 8 个 ref 补入、
   `records` 保留（853 B），页面 `onboarding: false`。也就是说既有的空环境不需要手工重装
-  或删 store，下一次启动就修好。`pnpm verify:fast` 里
+  或删 store，下一次启动就修好。
+- 真实 dev home: 删掉那份人工 `cp` 的 `runtime/harness-home/.credentials.yaml`，用
+  `bash tools/dev/gui.sh`（link 安装的 `bizsim` profile）启动 3132 → 启动后 store 自动
+  出现同样的 8 个 ref（853 B），页面 303 正常。人工修复动作已不再需要。`pnpm verify:fast` 里
   `dev-isolation`/`release`/`ledger-routing` 等本卡相关 gate 全绿（`openspec` 的剩余红
   来自并发的 `release-fact-gates`，见 修复关联）。
 - 变异: `pnpm backlog:prove-red BUG-095-fresh-home-credential-inheritance` → RED then GREEN。
