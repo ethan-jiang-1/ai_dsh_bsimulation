@@ -3,7 +3,7 @@
   "suites": {
     "tests/checks/analyze/archive-audit.test.mjs": {
       "lane": "checks",
-      "tests": 4
+      "tests": 6
     },
     "tests/checks/analyze/backlog-audit.test.mjs": {
       "lane": "checks",
