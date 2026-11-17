@@ -206,7 +206,7 @@ test('the README no-workspace row names only entrances that accept the flag', ()
   // even when it keeps a status mention.
   const row = read('README.md').split('\n').find((line) => line.includes('`no workspace resolved`'));
   assert.ok(row, 'README lost its no-workspace troubleshooting row');
-  assert.match(row, /bsim (start|setup) --workspace/, 'the row names no entrance that resolves a workspace');
+  assert.match(row, /bsim[ ](?:start|setup) --workspace/, 'the row names no entrance that resolves a workspace');
   assert.match(row, /\bstatus\b/, 'the row should say that bsim status is run-local');
   for (const match of row.matchAll(/--workspace/g)) {
     const before = row.slice(Math.max(0, match.index - 14), match.index);
