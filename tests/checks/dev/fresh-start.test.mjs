@@ -169,3 +169,85 @@ test('a fresh clone can check, start and verify through an installed dsh', async
     fs.rmSync(temp, { recursive: true, force: true });
   }
 });
+
+import { dshInvocation } from '../../../packages/bizsim-pack/scripts/bsim/env.mjs';
+
+const PACK_CLI = 'packages/bizsim-pack/scripts/bsim/cli.mjs';
+const RUN_RESOLVER = 'packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs';
+
+function initCase() {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-resolver-'));
+  const result = spawnSync(process.execPath, [
+    path.join(ROOT, PACK_CLI), 'init',
+    '--workspace', workspace, '--slug', 'probe', '--type', 'decision_review',
+    '--bp', path.join(ROOT, 'tests/fixtures/bp/sample.md'),
+  ], { encoding: 'utf8', timeout: 60000 });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  return { workspace, caseDir: path.join(workspace, 'runs/case-probe') };
+}
+
+function profilePack(home, profile, version) {
+  const dir = path.join(home, 'profiles', profile, 'node_modules', 'dsh-bizsim-pack');
+  fs.mkdirSync(path.join(dir, 'scripts/bsim'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'dsh-bizsim-pack', version }));
+  fs.writeFileSync(path.join(dir, 'scripts/bsim/cli.mjs'), '// cli\n');
+  return dir;
+}
+
+test('the run-local bsim resolver has no repository checkout fallback', () => {
+  const { workspace, caseDir } = initCase();
+  const wrapper = fs.readFileSync(path.join(caseDir, 'bin/bsim'), 'utf8');
+  const resolver = fs.readFileSync(path.join(caseDir, 'bin/bsim.mjs'), 'utf8');
+  assert.doesNotMatch(wrapper, /packages\/bizsim-pack/, 'the wrapper must not embed the checkout layout');
+  assert.doesNotMatch(resolver, /REPO_FALLBACK|packages\/bizsim-pack/, 'the resolver must not embed the checkout layout');
+  const env = { ...process.env, BSIM_PACK: '', DSH_HOME: path.join(workspace, 'empty-home'), PATH: '/usr/bin:/bin' };
+  const which = spawnSync(process.execPath, [path.join(caseDir, 'bin/bsim.mjs'), '--which'], { encoding: 'utf8', env });
+  assert.notEqual(which.status, 0, 'no installed pack and no PATH bsim must not resolve');
+  assert.doesNotMatch(`${which.stdout}${which.stderr}`, /packages\/bizsim-pack/, 'the failure must not name a checkout path');
+  assert.match(`${which.stdout}${which.stderr}`, /BSIM_PACK|install the pack/i);
+});
+
+test('bsim start does not require tsx outside the checkout', () => {
+  assert.throws(() => dshInvocation({ dsh: '/tmp/source-cli.ts' }), /TypeScript|installed dsh/i);
+  const script = dshInvocation({ dsh: '/tmp/cli.mjs' });
+  assert.equal(script.file, process.execPath);
+  assert.deepEqual(script.args, ['/tmp/cli.mjs']);
+  assert.deepEqual(dshInvocation({ dsh: 'dsh' }), { file: 'dsh', args: [] });
+});
+
+test('the run-local bsim resolver selects the pack recorded in the case', () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-record-'));
+  const caseDir = path.join(workspace, 'runs/case-x');
+  fs.mkdirSync(path.join(caseDir, 'bin'), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, RUN_RESOLVER), path.join(caseDir, 'bin/bsim.mjs'));
+  const home = path.join(workspace, 'home');
+  profilePack(home, 'alpha', '0.5.5');
+  profilePack(home, 'zeta', '0.5.6');
+  const writeState = (createdWith) => fs.writeFileSync(
+    path.join(caseDir, 'state.json'),
+    JSON.stringify({ run_schema_version: 8, created_with: createdWith }),
+  );
+  const which = () => spawnSync(process.execPath, [path.join(caseDir, 'bin/bsim.mjs'), '--which'], {
+    encoding: 'utf8',
+    env: { ...process.env, BSIM_PACK: '', DSH_HOME: home, PATH: '/usr/bin:/bin' },
+  });
+
+  writeState('dsh-bizsim-pack@0.5.6');
+  const recorded = which();
+  assert.equal(recorded.status, 0, recorded.stderr);
+  assert.match(recorded.stdout, /branch=INSTALLED_PACK/);
+  assert.match(recorded.stdout, /profiles[\\/]zeta[\\/]/, 'the recorded pack wins, not profile order');
+  assert.match(recorded.stdout, /recorded=dsh-bizsim-pack@0\.5\.6/);
+
+  writeState('dsh-bizsim-pack@0.5.4');
+  const missing = which();
+  assert.notEqual(missing.status, 0, 'a recorded version no pack matches must refuse');
+  assert.match(`${missing.stdout}${missing.stderr}`, /0\.5\.4/);
+  assert.match(`${missing.stdout}${missing.stderr}`, /alpha|zeta/);
+
+  writeState('unknown');
+  const legacy = which();
+  assert.equal(legacy.status, 0, legacy.stderr);
+  assert.match(legacy.stdout, /branch=INSTALLED_PACK/);
+});
+

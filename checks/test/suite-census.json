@@ -35,7 +35,7 @@
     },
     "tests/checks/dev/fresh-start.test.mjs": {
       "lane": "checks",
-      "tests": 4
+      "tests": 7
     },
     "tests/checks/e2e/e2e-preflight.test.mjs": {
       "lane": "checks",

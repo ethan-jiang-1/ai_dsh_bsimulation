@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-17
 severity: P2
-fix: none
+fix: run-cli-identity
 ---
 
 # BUG-113: bsim start's .ts branch depends on tsx, a root devDependency not shipped with the pack
@@ -49,7 +49,9 @@ profile 测 `bsim start --dsh <source>.ts`，所以 dev-leak 不会红。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-112（no runtime branch depends on the checkout）
+- 同组: BUG-112（primary）, BUG-114
 
 ## 修好判据
 

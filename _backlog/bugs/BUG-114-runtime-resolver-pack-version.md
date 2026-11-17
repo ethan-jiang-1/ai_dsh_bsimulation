@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-17
 severity: P2
-fix: none
+fix: run-cli-identity
 ---
 
 # BUG-114: the run-local bsim resolver picks any profile pack, not the pack recorded in the case
@@ -51,7 +51,9 @@ grep -n "profiles\|created_with\|installedPack" \
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-112（the recorded pack wins）
+- 同组: BUG-112（primary）, BUG-113
 
 ## 修好判据
 

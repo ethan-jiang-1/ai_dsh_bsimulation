@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Cross-platform run-local resolver. The POSIX `bin/bsim` shell wrapper stays
-// for direct `./bin/bsim`; Windows uses `bin\bsim.cmd`, which calls this file.
+// Cross-platform run-local resolver. The POSIX `bin/bsim` wrapper keeps the
+// BSIM_PACK fast path and delegates here; Windows uses `bin\bsim.cmd`, which
+// calls this file. One resolver: select the pack the case records, from
+// installed locations only, and never a checkout layout.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -12,40 +14,76 @@ const fail = (message) => {
   console.error(`bsim: ${message}`);
   process.exit(127);
 };
-const viaNode = (branch, cli) => {
+const viaNode = (branch, cli, note = '') => {
   if (args[0] === '--which') {
-    process.stdout.write(`bsim: branch=${branch} cli=${cli}\n`);
+    process.stdout.write(`bsim: branch=${branch} cli=${cli}${note}\n`);
     process.exit(0);
   }
   const result = spawnSync(process.execPath, [cli, ...args], { stdio: 'inherit' });
   process.exit(result.status ?? 1);
 };
 
-// BSIM_PACK may name a checkout; otherwise discover the pack installed in a
-// profile under this DSH home. The branch name stays BSIM_PACK.
-function installedPack() {
-  const home = process.env.DSH_HOME;
-  if (!home) return null;
-  const profiles = path.join(home, 'profiles');
-  let names = [];
+/** The pack version this case records in state.json (write-once). */
+function recordedVersion() {
   try {
-    names = fs.readdirSync(profiles);
+    const state = JSON.parse(fs.readFileSync(path.resolve(here, '..', 'state.json'), 'utf8'));
+    const match = /^dsh-bizsim-pack@(\S+)$/.exec(String(state?.created_with ?? ''));
+    return match ? match[1] : null;
   } catch {
     return null;
   }
-  names.sort((a, b) => (a === 'bizsim' ? -1 : b === 'bizsim' ? 1 : a.localeCompare(b)));
-  for (const name of names) {
-    const dir = path.join(profiles, name, 'node_modules', 'dsh-bizsim-pack');
-    if (fs.existsSync(path.join(dir, 'scripts/bsim/cli.mjs'))) return dir;
-  }
-  return null;
 }
 
-const requested = process.env.BSIM_PACK ?? installedPack();
-if (requested) {
-  const cli = path.join(requested, 'scripts/bsim/cli.mjs');
-  if (!fs.existsSync(cli)) fail(`BSIM_PACK points at ${requested}, but scripts/bsim/cli.mjs is missing`);
+/**
+ * The packs installed in profiles under this DSH home. The case's recorded
+ * version decides; profile enumeration order never does. A record no installed
+ * pack matches is a refusal, not a silent downgrade.
+ */
+function installedPacks() {
+  const home = process.env.DSH_HOME;
+  if (!home) return [];
+  let names = [];
+  try {
+    names = fs.readdirSync(path.join(home, 'profiles'));
+  } catch {
+    return [];
+  }
+  const packs = [];
+  for (const name of names) {
+    const dir = path.join(home, 'profiles', name, 'node_modules', 'dsh-bizsim-pack');
+    if (!fs.existsSync(path.join(dir, 'scripts/bsim/cli.mjs'))) continue;
+    let version = null;
+    try {
+      version = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version ?? null;
+    } catch {
+      version = null;
+    }
+    packs.push({ name, dir, version });
+  }
+  return packs;
+}
+
+const explicit = process.env.BSIM_PACK;
+if (explicit) {
+  const cli = path.join(explicit, 'scripts/bsim/cli.mjs');
+  if (!fs.existsSync(cli)) fail(`BSIM_PACK points at ${explicit}, but scripts/bsim/cli.mjs is missing`);
   viaNode('BSIM_PACK', cli);
+}
+
+const recorded = recordedVersion();
+const packs = installedPacks();
+if (recorded) {
+  const exact = packs.find((pack) => pack.version === recorded);
+  if (exact) {
+    viaNode('INSTALLED_PACK', path.join(exact.dir, 'scripts/bsim/cli.mjs'), ` recorded=dsh-bizsim-pack@${recorded}`);
+  } else if (packs.length > 0) {
+    const found = packs.map((pack) => `${pack.name}@${pack.version ?? 'unknown'}`).join(', ');
+    fail(`case records dsh-bizsim-pack@${recorded}, but DSH_HOME has ${found}; install the recorded pack or set BSIM_PACK`);
+  }
+} else if (packs.length > 0) {
+  // A legacy/imported case records no version: keep the previous preference.
+  const preferred = packs.find((pack) => pack.name === 'bizsim') ?? packs[0];
+  viaNode('INSTALLED_PACK', path.join(preferred.dir, 'scripts/bsim/cli.mjs'));
 }
 
 const extensions = process.platform === 'win32' ? ['.cmd', '.exe', ''] : [''];
@@ -72,10 +110,5 @@ for (const dir of String(process.env.PATH ?? '').split(path.delimiter)) {
     process.exit(result.status ?? 1);
   }
 }
-
-// Last resort, and only after PATH: a moved run inside a checkout that holds the
-// pack. The POSIX wrapper has the same order; keep the two in step.
-const repoCli = path.resolve(here, '../../..', 'packages/bizsim-pack/scripts/bsim/cli.mjs');
-if (fs.existsSync(repoCli)) viaNode('REPO_FALLBACK', repoCli);
 
 fail('no pack found; set BSIM_PACK, install the pack into a profile under DSH_HOME, or put bsim on PATH');

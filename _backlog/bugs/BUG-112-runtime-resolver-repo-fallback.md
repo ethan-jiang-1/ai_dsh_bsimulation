@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-17
 severity: P2
-fix: none
+fix: run-cli-identity
 ---
 
 # BUG-112: the run-local bsim resolver embeds a repository checkout fallback
@@ -46,7 +46,10 @@ grep -n 'packages/bizsim-pack' packages/bizsim-pack/src/lib/init.mjs \
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: the run-local bsim resolver selects the pack the case records, from installed locations only; no runtime branch depends on the checkout
+- 同组: BUG-113-bsim-start-tsx-dependency, BUG-114-runtime-resolver-pack-version
+- 不并组: BUG-109/110/111 是手册文本（已归档）；BUG-106/107 是发布物内容；本卡组是 resolver 代码与启动路径
 
 ## 修好判据
 

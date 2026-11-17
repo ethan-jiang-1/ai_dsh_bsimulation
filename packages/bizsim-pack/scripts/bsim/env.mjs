@@ -220,7 +220,9 @@ export function currentPack() {
 /** One executable + fixed args; a source CLI runs through Node. */
 export function dshInvocation(flags = {}) {
   const raw = String(flags.dsh ?? process.env.DSH_BIN ?? 'dsh');
-  if (raw.endsWith('.ts')) return { file: process.execPath, args: ['--import', 'tsx/esm', raw] };
+  if (raw.endsWith('.ts')) {
+    throw new Error(`a .ts source CLI needs a TypeScript loader the pack does not ship; pass the installed dsh binary or its .mjs/.js entry instead of ${raw}`);
+  }
   if (raw.endsWith('.mjs') || raw.endsWith('.js')) return { file: process.execPath, args: [raw] };
   return { file: raw, args: [] };
 }
