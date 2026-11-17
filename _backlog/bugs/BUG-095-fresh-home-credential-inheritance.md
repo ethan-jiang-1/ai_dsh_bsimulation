@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-17
 severity: P1
 fix: home-credential-inheritance
@@ -141,16 +141,13 @@ diff --git b/packages/bizsim-pack/src/index.js a/packages/bizsim-pack/src/index.
 index 12761bd..7a71a96 100644
 --- b/packages/bizsim-pack/src/index.js
 +++ a/packages/bizsim-pack/src/index.js
-@@ -8,7 +8,6 @@
- import { readHeadlessAnswerBatch } from './hitl/answers.mjs';
+@@ -9,5 +9,4 @@ import { readHeadlessAnswerBatch } from './hitl/answers.mjs';
  import { shellEgressDecision, webEgressDecision } from './hitl/egress.mjs';
  import { registerCockpitRoutes } from './cockpit/routes.mjs';
 -import { installCredentialInheritance } from './host/credentials.mjs';
  import { installPresentReceipts } from './host/receipts.mjs';
  import { installSessionLink } from './host/session-link.mjs';
- import { resolveRunForSession } from './host/workspace.mjs';
-@@ -48,14 +47,7 @@ export function sessionDirectoryOf(ctx, agent) {
-   return null;
+@@ -49,12 +48,5 @@ export function sessionDirectoryOf(ctx, agent) {
  }
  
 -export function apply(ctx, config = {}) {
@@ -164,7 +161,6 @@ index 12761bd..7a71a96 100644
 +export function apply(ctx) {
    // Present receipts travel with the case; the log remains the fallback.
    installPresentReceipts(ctx);
- 
 ```
 
 ## 修复关联

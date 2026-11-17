@@ -33,7 +33,9 @@
   `README.md`, `packages/bizsim-pack/README.md`,
   `packages/bizsim-pack/CHANGELOG.md`, `docs/decisions.md`, `docs/home.md`,
   `tools/release/export-dist.mjs`, `checks/release/profile-smoke.mjs`,
-  `checks/test/preload.mjs`, `checks/quality/coverage-baseline.json`.
+  `checks/test/preload.mjs`, `checks/quality/coverage-baseline.json`,
+  `package.json`, `pnpm-lock.yaml`, `_dist/安装手册.md`,
+  `checks/release/artifact-manifest.json`.
 - 验收面: L0, L1
 - 证据等级: deterministic test, controlled observation
 - 实际跑了什么: `pnpm test`; `pnpm verify`; the fresh-home boot and the CDP page
