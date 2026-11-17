@@ -40,12 +40,47 @@ function collect(root, rel, out) {
  * key order and trailing newline on install, and the identity must describe the
  * semantic surface rather than the packager's formatting.
  */
-function digestOf(root, manifest, surface) {
+/**
+ * The files the artifact ships, from `package.json#files` in order (`!` entries
+ * remove, later entries re-include), plus the manifest itself. The identity
+ * describes the installed surface, so a file the pack does not carry must not
+ * move a digest (BUG-118).
+ */
+function shippedFiles(root, manifest) {
+  const shipped = new Set(['package.json']);
+  for (const entry of Array.isArray(manifest.files) ? manifest.files : []) {
+    const pattern = String(entry);
+    const exclude = pattern.startsWith('!');
+    const glob = exclude ? pattern.slice(1) : pattern;
+    let matches = [];
+    try {
+      matches = fs.globSync(path.join(root, glob));
+    } catch {
+      matches = [];
+    }
+    for (const match of matches) {
+      let stat;
+      try {
+        stat = fs.statSync(match);
+      } catch {
+        continue;
+      }
+      if (!stat.isFile()) continue;
+      const rel = path.relative(root, match).split(path.sep).join('/');
+      if (exclude) shipped.delete(rel);
+      else shipped.add(rel);
+    }
+  }
+  return shipped;
+}
+
+function digestOf(root, manifest, surface, shipped = shippedFiles(root, manifest)) {
   const files = [];
   for (const rel of surface) collect(root, rel, files);
-  files.sort();
+  const kept = files.filter((rel) => shipped.has(rel));
+  kept.sort();
   const hash = crypto.createHash('sha256');
-  for (const rel of files) {
+  for (const rel of kept) {
     hash.update(rel, 'utf8');
     hash.update('\0');
     if (rel === 'package.json') hash.update(stableStringify(manifest));

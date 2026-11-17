@@ -26,6 +26,24 @@ test('pack identity is deterministic over the agent surface', () => {
   assert.deepEqual(second, first);
 });
 
+test('the identity digest covers only the files the artifact ships', () => {
+  const root = copyPack();
+  const shipped = packIdentity(root);
+  // A file `files` excludes (the client build inputs) is not part of the artifact,
+  // so it is not part of the installed identity either.
+  for (const rel of fs.readdirSync(path.join(root, 'src/client')).filter((name) => name.endsWith('.mjs') && name !== 'client.js')) {
+    fs.rmSync(path.join(root, 'src/client', rel));
+  }
+  fs.rmSync(path.join(root, 'CHANGELOG.md'), { force: true });
+  const sameArtifact = packIdentity(root);
+  assert.equal(sameArtifact.digest, shipped.digest, 'an excluded file must not move the identity');
+  assert.equal(sameArtifact.behaviorDigest, shipped.behaviorDigest, 'an excluded file must not move the behavior digest');
+  // A shipped file still moves it.
+  fs.appendFileSync(path.join(root, 'src/lib/state.mjs'), '\n// identity check\n');
+  const edited = packIdentity(root);
+  assert.notEqual(edited.digest, shipped.digest);
+});
+
 test('behavior and asset digests move independently', () => {
   const root = copyPack();
   const before = packIdentity(root);
