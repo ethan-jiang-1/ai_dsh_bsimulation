@@ -24,9 +24,9 @@ never imports; `pack-artifact` accepts them because `src/` is a declared surface
 ## Decisions
 
 1. **Negate the client build inputs in `files`.** `!src/client/**` then
-   `src/client/client.js` keeps the bundle. npm honours the negation (measured); the
-   `src/client/README.md` is force-included as a README, so it must be made pack-correct
-   rather than excluded.
+   `src/client/client.js` keeps the bundle. npm honours the negation for the whole
+   directory (measured: `src/client/README.md` stops shipping too), so the client tree
+   carries exactly the bundle.
 2. **Stop shipping `CHANGELOG.md`.** It is a dated record whose rows cite repository
    tests and tools; `files` drops it (npm does not force-include a changelog). The
    release gate still reads the repository copy for the version section.
@@ -40,6 +40,14 @@ never imports; `pack-artifact` accepts them because `src/` is a declared surface
    build inputs, a shipped changelog, and repository-only tokens/links in a packed
    document; `checkPackArtifact` passes the packed `.md` texts (read from the pack dir).
    `docs-links`' diff-fence rule is mirrored: a ```diff block is data.
+5. **The document rule judges claims, not prose.** It reads backticked tokens and
+   Markdown link targets — the two ways a document promises a path — and a token matches
+   whether the path starts it or appears inside a command (`node --test tests/x.spec.mjs`).
+   A bare path in running prose is not a claim; a case-relative token that happens to
+   start with a repository-root word is the one false-positive shape, and no shipped
+   document has one. A future host-read asset under `src/client/` would be neither
+   declared nor bundled (`exports` exposes only `client.js`), which is the intended
+   trade-off for a self-contained bundle.
 
 ## Alternatives
 

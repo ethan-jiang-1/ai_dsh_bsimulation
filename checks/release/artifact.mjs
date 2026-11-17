@@ -43,8 +43,12 @@ export function isDeclaredSurface(rel) {
  * untracked case or probe file under `src/`.
  */
 const CLIENT_BUNDLE = 'src/client/client.js';
+// The client tree ships only the bundle; `exports['./client']` exposes nothing else,
+// so a future asset there would be a build input, not a runtime file.
 /** A shipped document addresses an installed reader: a repository path is a URL, not a checkout path. */
 const REPO_ONLY = /(^|\/)(docs|tests|checks|tools|openspec|_backlog|packages|runtime|vendor|snapshots)\//;
+/** A command or sentence can carry the path mid-token: `node --test tests/x.spec.mjs`. */
+const REPO_ONLY_ANY = /(^|[\s(（"'`])(docs|tests|checks|tools|openspec|_backlog|packages|runtime|vendor|snapshots)\//;
 
 /** Drop ```diff/~~~diff blocks: a reverse patch is data, not a document claim. */
 function withoutDiffFences(text) {
@@ -78,7 +82,7 @@ function packedDocProblems(files, docs) {
     for (const match of prose.matchAll(/`([^`\n]+)`/g)) {
       const token = match[1].trim();
       if (/^(https?:|mailto:)/.test(token)) continue;
-      if (REPO_ONLY.test(token)) problems.push(`packed ${rel} names repository-only path \`${token}\`; a shipped document addresses an installed reader`);
+      if (REPO_ONLY.test(token) || REPO_ONLY_ANY.test(token)) problems.push(`packed ${rel} names repository-only path \`${token}\`; a shipped document addresses an installed reader`);
     }
     for (const match of prose.matchAll(/\]\(([^)]+)\)/g)) {
       const target = match[1].split('#')[0];
