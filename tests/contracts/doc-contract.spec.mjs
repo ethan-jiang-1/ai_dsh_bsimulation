@@ -70,6 +70,48 @@ test('the case manual names the candidate lane the PEV gate scans', () => {
   assert.ok(phases.includes(CANDIDATE_PEV_PATH), `reference/PHASES.md must document ${CANDIDATE_PEV_PATH}`);
 });
 
+/** The model-visible run manual: the router plus everything `bsim init` copies. */
+function runManualFiles() {
+  const reference = 'packages/bizsim-pack/scaffold/templates/run/reference';
+  const discovered = fs.readdirSync(path.join(root, reference))
+    .filter((name) => name.endsWith('.md'))
+    .sort()
+    .map((name) => `${reference}/${name}`);
+  return [
+    'packages/bizsim-pack/scaffold/AGENTS.md',
+    'packages/bizsim-pack/scaffold/templates/run/README.md',
+    ...discovered,
+  ];
+}
+
+test('the run manual does not instruct the model to use _backlog cards or red tests', () => {
+  for (const rel of runManualFiles()) {
+    const text = read(rel);
+    assert.doesNotMatch(text, /_backlog/, `${rel} tells the model to use _backlog`);
+    assert.doesNotMatch(text, /\bred test\b/i, `${rel} tells the model to write a red test`);
+  }
+});
+
+test('the run manual cites only case-local or pack-local references', () => {
+  // A case has state.json, human/, logs/, journal.md, reference/, bin/ and the
+  // installed pack; it has no repository docs/tests/tools tree.
+  const repoOnly = /`(?:docs|tests|checks|tools|openspec|_backlog|vendor)\//;
+  for (const rel of runManualFiles()) {
+    const match = repoOnly.exec(read(rel));
+    assert.equal(match, null, `${rel} cites a repository-only path: ${match?.[0]}`);
+  }
+});
+
+test('the run manual names only installed or run-local bsim branches', () => {
+  for (const rel of runManualFiles()) {
+    assert.doesNotMatch(
+      read(rel),
+      /\brepo(?:sitory)? copy\b|REPO_FALLBACK/i,
+      `${rel} advertises a repository-copy resolver branch`,
+    );
+  }
+});
+
 test('the case router stays inside the entry budget and keeps the invariants', () => {
   const text = read('packages/bizsim-pack/scaffold/AGENTS.md').trim();
   const lines = text.split('\n').length;

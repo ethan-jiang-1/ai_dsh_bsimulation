@@ -16,5 +16,5 @@ Methods are on-demand procedures. Read only the one the task or skill names.
 | `decision-brief` | final delivery | `deliverables/FINAL.md` |
 
 Each method lives as a skill in the relevant preset; this page is a pointer, not
-a second copy. If a method is missing, record it in `_backlog/methods/` rather
-than inventing one silently.
+a second copy. If a method is missing, record the gap in `human/FEEDBACK.md` and
+the journal rather than inventing one silently.

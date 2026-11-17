@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-17
 severity: P2
-fix: none
+fix: run-manual-self-containment
 ---
 
 # BUG-109: the run manual tells the model to use _backlog cards and red tests
@@ -43,7 +43,10 @@ Observed：scaffold 含 `_backlog`，init 后 case 的 reference 也有；case �
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: a model-visible runtime manual references only case-local or pack-local artifacts; it does not instruct the model to use the repository's development process or repo-only docs
+- 同组: BUG-110-scaffold-docs-design-path, BUG-111-scaffold-repo-copy-promise
+- 不并组: BUG-112/113/114 是 resolver 代码的 dev-only 分支/身份（代码，不是手册）；BUG-106/107 是发布物内容；BUG-108/115 是安装指引
 
 ## 修好判据
 

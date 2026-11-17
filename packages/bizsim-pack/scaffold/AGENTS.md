@@ -35,7 +35,7 @@ procedure. Do not infer the phase from the directory listing.
 - The cockpit is read-only; never use it as a write surface or second answer.
 - A v7 run keeps its copied manual; drift is a warning, not a migration.
 ## Commands
-`./bin/bsim` is the run-local CLI (`BSIM_PACK` → `PATH` → repo copy); Windows:
+`./bin/bsim` is the run-local CLI (`BSIM_PACK` → installed profile → `PATH`); Windows:
 `bin\bsim.cmd`. `bsim list/index --workspace <project>` read `runs/`; legacy
 `BSIM_CASES`/`--data` were removed in 0.3.0.
 ```sh

@@ -351,7 +351,7 @@
     },
     "tests/contracts/doc-contract.spec.mjs": {
       "lane": "spec",
-      "tests": 26
+      "tests": 29
     },
     "tests/contracts/doc-structure.spec.mjs": {
       "lane": "spec",

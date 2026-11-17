@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-17
 severity: P2
-fix: none
+fix: run-manual-self-containment
 ---
 
 # BUG-111: the run manual advertises a repository-copy fallback for the run-local bsim
@@ -46,7 +46,9 @@ repo copy 只出现在开发文档或显式 `--which` 说明里。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-109（a runtime manual names only installed or run-local bsim branches）
+- 同组: BUG-109（primary）, BUG-110
 
 ## 修好判据
 

@@ -108,8 +108,9 @@ carries the rationale.
 
 ## Commands
 
-`./bin/bsim` is the run-local CLI; it resolves `BSIM_PACK`, then `bsim` on
-`PATH`, then the repository copy. `bsim` in prose means it. `bsim list --workspace <project>`
+`./bin/bsim` is the run-local CLI; it resolves `BSIM_PACK`, then the pack
+installed in a profile under `DSH_HOME`, then `bsim` on `PATH`. `bsim` in prose
+means it. `bsim list --workspace <project>`
 reads the project's `runs/`; the legacy `BSIM_CASES` path was removed in 0.3.0.
 
 ```sh
@@ -166,8 +167,9 @@ reads the project's `runs/`; the legacy `BSIM_CASES` path was removed in 0.3.0.
   nothing.
 - `journal.md` is the human-readable diary; keep it short.
 - `TRACE.md` is derived: `./bin/bsim trace <this-dir> --write`.
-- A feedback item that changes behavior gets a `_backlog` card and a red test
-  before the fix.
+- A feedback item that changes behavior is recorded in `human/FEEDBACK.md` (and
+  the journal) so the next iteration or the operator can act on it; this run has
+  no repository card or test suite.
 
 ## Headless HITL
 

@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-17
 severity: P2
-fix: none
+fix: run-manual-self-containment
 ---
 
 # BUG-110: the run manual points at docs/design/50-run-state.md, which a user case does not have
@@ -41,7 +41,9 @@ Expected：手册引用 case-local 的 contract，或把必要段落复制进 `r
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-109（a runtime manual may cite only case-local or pack-local references）
+- 同组: BUG-109（primary）, BUG-111
 
 ## 修好判据
 
