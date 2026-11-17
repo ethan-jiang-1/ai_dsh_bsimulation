@@ -62,6 +62,8 @@ block instead of scanning the whole table.
 | deployment | Clean removes only deployment metadata | `tests/cli/setup-data.e2e.mjs` :: clean removes only deployment metadata and needs --yes |
 | deployment | The setup record is a per-profile registry | `tests/cli/setup-data.e2e.mjs` :: two profiles keep two records and clean --profile removes one |
 | deployment | The case archive lives under the workspace's run set | `tests/cli/archive.e2e.mjs` :: purge needs the archived run id, --yes, and leaves a session log alone |
+| deployment | A fresh home inherits the user environment references | `tests/lib/host/host-credentials.spec.mjs` :: a fresh home inherits the default home model credential |
+| deployment | Credential inheritance respects its boundaries | `tests/lib/host/host-credentials.spec.mjs` :: an already configured reference is never overwritten |
 | distribution | The repository states the distribution contract | `tests/contracts/distribution-contract.spec.mjs` :: 68 names the six axes with an owner each |
 | distribution | The pack manifest declares host compatibility and publish metadata | `tests/checks/gates/framework.test.mjs` :: pack manifest, presets, and skills are complete |
 | distribution | The release artifact is reproducible and data-free | `tests/checks/release/artifact-clean.test.mjs` :: a clean tracked surface passes, an untracked packed file fails |
