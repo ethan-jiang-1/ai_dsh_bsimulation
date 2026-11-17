@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-17
 severity: P2
 fix: proof-title-extraction
+review: agent
+reviewed: 2026-11-17
+reviewer: subagent:5d59eadc-0e85-466b-a160-e5528e445694
+review_note: backlog:prove-red BUG-104 RED then GREEN (not ok 1 - a glob inside a fixture does not hide the following test titles); independent review PASS WITH FINDINGS (regex-quote gap, census wording) — both fixed in 889bff0; test:checks, census, verify:fast PASS
 ---
 
 # BUG-104: a glob inside a fixture hides later test titles from the proof check
@@ -98,27 +102,33 @@ Observed: `0`（glob 开了未闭合注释，两个 `test(` 都被吞）。Expec
 
 ```diff
 diff --git b/checks/gates/lib.mjs a/checks/gates/lib.mjs
-index fa85713..a493fa0 100644
+index 597a111..a493fa0 100644
 --- b/checks/gates/lib.mjs
 +++ a/checks/gates/lib.mjs
-@@ -71,57 +71,6 @@ export function walk(dir, out = []) {
+@@ -71,78 +71,6 @@ export function walk(dir, out = []) {
    return out;
  }
  
 -/**
-- * Strip JavaScript comments while keeping string and template literals intact.
-- * A plain `/* ... *\/` regex also matches a glob inside a fixture string
-- * (checks/probe/*.mjs) and then eats every following test title or case until
-- * the next `*\/`, which hid real titles from the spec-trace check and undercounted
-- * the suite census (BUG-104). One pass with quote state is enough: `//` and `/*`
-- * are comments only outside a literal. An unescaped `//` or `/*` cannot appear in
-- * a regex literal, so regex state is not needed. A block comment becomes one space
-- * so `a/* x *\/b` does not join into `ab`.
+- * Strip JavaScript comments while keeping string, template, and regex literals
+- * intact. A plain `/* ... *\/` regex also matches a glob inside a fixture string
+- * (checks/probe/*.mjs) and then eats every following test title or case until the
+- * next `*\/`, which hid real titles from the spec-trace check and undercounted the
+- * suite census (BUG-104). One pass with lexical state is enough: `//` and `/*` are
+- * comments only outside a literal. A quote inside a regex literal (`/[\'"]/`) must
+- * not open a string either, so a `/` in expression position starts a regex;
+- * division after a value does not. A block comment becomes one space so
+- * `a/* x *\/b` does not join into `ab`.
 - */
 -export function stripSourceComments(text) {
 -  const src = String(text ?? '');
+-  const REGEX_PRECEDERS = new Set('(,=:[!&|?{};+-*%~^<>'.split(''));
+-  const REGEX_KEYWORDS = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'case', 'do', 'else', 'yield', 'await']);
 -  let out = '';
 -  let i = 0;
+-  let significant = '';
+-  let word = '';
+-  const keep = (value) => { out += value; i += value.length; };
 -  while (i < src.length) {
 -    const ch = src[i];
 -    const next = src[i + 1];
@@ -133,25 +143,40 @@ index fa85713..a493fa0 100644
 -      out += ' ';
 -      continue;
 -    }
--    if (ch === '"' || ch === "'" || ch === '`') {
--      const quote = ch;
--      out += ch;
--      i += 1;
+-    if (ch === '/' && (significant === '' || REGEX_PRECEDERS.has(significant) || REGEX_KEYWORDS.has(word))) {
+-      keep('/');
+-      let inClass = false;
 -      while (i < src.length) {
 -        const c = src[i];
--        if (c === '\\') {
--          out += c + (src[i + 1] ?? '');
--          i += 2;
--          continue;
--        }
--        out += c;
--        i += 1;
--        if (c === quote) break;
+-        if (c === '\\') { keep(src.slice(i, i + 2)); continue; }
+-        if (c === '[') inClass = true;
+-        else if (c === ']') inClass = false;
+-        else if (c === '/' && !inClass) { keep('/'); break; }
+-        else if (c === '\n') break;
+-        keep(c);
 -      }
+-      significant = '/';
+-      word = '';
 -      continue;
 -    }
--    out += ch;
--    i += 1;
+-    if (ch === '"' || ch === "'" || ch === '`') {
+-      keep(ch);
+-      const quote = ch;
+-      while (i < src.length) {
+-        const c = src[i];
+-        if (c === '\\') { keep(src.slice(i, i + 2)); continue; }
+-        keep(c);
+-        if (c === quote) break;
+-      }
+-      significant = quote;
+-      word = '';
+-      continue;
+-    }
+-    keep(ch);
+-    if (!/\s/.test(ch)) {
+-      if (/\w/.test(ch)) word += ch;
+-      else { significant = ch; word = ''; }
+-    }
 -  }
 -  return out;
 -}
