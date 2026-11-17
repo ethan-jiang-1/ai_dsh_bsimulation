@@ -103,7 +103,7 @@ the package; neither removes your run.
 | `bsim: command not found` | The data CLI is not on PATH; use the `node .../scripts/bsim/cli.mjs` path above. |
 | No BizSim Lead on the page | On the Start page or right sidebar, choose **New simulation**; the Lead chip appears when the run's session starts. Check the `preset-lead` row, restart the profile, and hard-refresh. Presets mount only in the Web surface. |
 | The first page is not my project | The New simulation form defaults to a DSH workspace under Documents; use **Choose project folder** to pick your project. |
-| `no workspace resolved` | Pass `--workspace <dir>`, set `BSIM_WORKSPACE`, or use the optional setup. |
+| `no workspace resolved` | Name it to an entrance that takes it: `bsim start --workspace <dir>`, `BSIM_WORKSPACE=<dir>`, or `bsim setup --workspace <dir>`. `bsim status` is run-local and takes no flags. |
 | `workspace ... is inside the DSH home` | Choose a project outside `$DSH_HOME`. |
 
 The full troubleshooting table, upgrade, uninstall, security, and limits are in

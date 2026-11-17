@@ -141,6 +141,10 @@
       "lane": "checks",
       "tests": 3
     },
+    "tests/checks/release/install-literals.test.mjs": {
+      "lane": "checks",
+      "tests": 8
+    },
     "tests/checks/release/manual-facts.test.mjs": {
       "lane": "checks",
       "tests": 5
@@ -347,7 +351,7 @@
     },
     "tests/contracts/doc-contract.spec.mjs": {
       "lane": "spec",
-      "tests": 24
+      "tests": 25
     },
     "tests/contracts/doc-structure.spec.mjs": {
       "lane": "spec",

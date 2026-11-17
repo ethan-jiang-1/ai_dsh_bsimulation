@@ -86,6 +86,45 @@ export function distManualProblems({ manualPath, manifest, vendorTag, artifactPa
   return problems;
 }
 
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The hand-edited carriers repeat the release facts the manual generates: the
+ * README install command names the tarball, CHANGELOG has a section for the
+ * current version, and 65-release states the current cut. The manual is
+ * generated and checked by `distManualProblems`; these carriers are edited by
+ * hand, so this row is the detector that keeps them from lagging a version
+ * bump. Pure: the caller supplies the texts.
+ */
+export function installLiteralProblems({ readmeText, changelogText, releaseDocText, manifest }) {
+  const version = String(manifest?.version ?? '');
+  if (!SEMVER.test(version)) {
+    return ['pack package.json version is missing or not semver; the release-fact rows cannot be checked'];
+  }
+  const packName = String(manifest?.name ?? '');
+  const problems = [];
+  const tarball = new RegExp(
+    `${escapeRegExp(packName)}-(\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?)\\.tgz`,
+    'g',
+  );
+  const named = [...String(readmeText ?? '').matchAll(tarball)].map((match) => match[1]);
+  if (named.length === 0) {
+    problems.push(`README.md names no ${packName}-${version}.tgz install path; the recipient install command must name the current artifact`);
+  } else {
+    for (const stale of [...new Set(named)].filter((item) => item !== version)) {
+      problems.push(`README.md install path names ${packName}-${stale}.tgz but the publish unit is ${version}; update the README install commands for the bump`);
+    }
+  }
+  const heading = new RegExp(`^##\\s+${escapeRegExp(version)}(?:\\s|$)`, 'm');
+  if (!heading.test(String(changelogText ?? ''))) {
+    problems.push(`CHANGELOG.md has no "## ${version}" section; every cut documents itself there`);
+  }
+  if (!String(releaseDocText ?? '').includes(version)) {
+    problems.push(`docs/guides/65-release.md never mentions ${version}; its Current state section must name the working cut or the tagged release`);
+  }
+  return problems;
+}
+
 /**
  * The repository-root market index, when it exists, describes exactly the pack
  * in this commit: same name, same version, same engine range. An index entry is
@@ -120,6 +159,13 @@ export function checkRelease(root) {
   const readVersion = (rel) => {
     try {
       return JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8')).version;
+    } catch {
+      return null;
+    }
+  };
+  const readText = (rel) => {
+    try {
+      return fs.readFileSync(path.join(root, rel), 'utf8');
     } catch {
       return null;
     }
@@ -202,6 +248,12 @@ export function checkRelease(root) {
       artifactPath: path.join(root, 'checks/release/artifact-manifest.json'),
       manifest,
       vendorTag,
+    }));
+    errors.push(...installLiteralProblems({
+      readmeText: readText('README.md'),
+      changelogText: readText(path.join('packages', 'bizsim-pack', 'CHANGELOG.md')),
+      releaseDocText: readText(path.join('docs', 'guides', '65-release.md')),
+      manifest,
     }));
     // The clean-clone lag gate: the tracked record names its cut commit. The pack
     // is packed deterministically from its tracked source, so a source diff past

@@ -198,6 +198,17 @@ test('every dev dsh plugin example selects the isolated home', () => {
   }
 });
 
+test('the README no-workspace row names only entrances that accept the flag', () => {
+  // `bsim status` is run-local and takes no flags (scripts/bsim/args.mjs); the
+  // row must point at entrances that really resolve a workspace: start/setup,
+  // or the BSIM_WORKSPACE environment the CLI itself names in its error.
+  const row = read('README.md').split('\n').find((line) => line.includes('`no workspace resolved`'));
+  assert.ok(row, 'README lost its no-workspace troubleshooting row');
+  assert.doesNotMatch(row, /`Pass --workspace/, 'the row suggests a bare --workspace pass again');
+  assert.match(row, /bsim start --workspace|BSIM_WORKSPACE|bsim setup --workspace/, 'the row names no entrance that resolves a workspace');
+  assert.match(row, /\bstatus\b/, 'the row should say that bsim status is run-local');
+});
+
 test('the entry chain keeps its disclosure budget', () => {
   const budgets = {
     // The root bus grew by the Workflow section in backlog-lifecycle (D96);
