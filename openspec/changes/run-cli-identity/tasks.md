@@ -26,7 +26,7 @@
 ## Delivery Record
 
 - 外部行为: a case's `./bin/bsim` resolves the pack that `state.json.created_with` records, from installed profiles only — a profile holding a different version is refused with the recorded and found versions, and no branch falls back to a checkout layout. `bsim start` refuses a `.ts` source CLI with a message naming the installed `dsh` instead of crashing on a missing `tsx`.
-- 影响面: `packages/bizsim-pack/src/lib/init.mjs`, `packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs`, `packages/bizsim-pack/scripts/bsim/env.mjs`, `tests/checks/dev/fresh-start.test.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
+- 影响面: `packages/bizsim-pack/src/lib/init.mjs`, `packages/bizsim-pack/scaffold/templates/run/bin/bsim.mjs`, `packages/bizsim-pack/scripts/bsim/env.mjs`, `tests/checks/dev/fresh-start.test.mjs`, `tests/cli/resolver.e2e.mjs`, `tools/dev/README.md`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: the three new tests run by name before the fix (all red: the generated wrapper embedded `packages/bizsim-pack`, `dshInvocation` returned tsx args for a `.ts` path, and a two-profile home picked the enumeration-order pack); after the fix `node --test tests/checks/dev/fresh-start.test.mjs` (7 pass), `pnpm test:census` (174 suites; fresh-start +3), `pnpm test:checks`, `pnpm verify:fast` after the re-cut, `pnpm backlog:prove-red` for BUG-112/113/114; `node --test tests/cli/resolver.e2e.mjs` (8 pass — updated to the new branch contract: no REPO_FALLBACK, INSTALLED_PACK with the recorded version, a mismatch refusal, and a node-free PATH handoff).
