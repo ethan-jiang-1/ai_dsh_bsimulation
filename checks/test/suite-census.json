@@ -71,7 +71,7 @@
     },
     "tests/checks/gates/repo-gates.test.mjs": {
       "lane": "checks",
-      "tests": 41
+      "tests": 42
     },
     "tests/checks/gates/research-shape.test.mjs": {
       "lane": "checks",

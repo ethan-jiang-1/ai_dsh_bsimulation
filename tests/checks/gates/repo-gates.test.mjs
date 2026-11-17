@@ -120,6 +120,40 @@ test('an empty carrier set is red, not a clean scan', () => {
   assert.deepEqual(checkDocsLinks(root).errors, []);
 });
 
+test("a card's diff-fenced evidence patch is not resolved as prose", () => {
+  const root = tempRoot();
+  // A patch inside the evidence block names paths relative to the files it reverts;
+  // it is data, not a live claim from the card's directory.
+  write(root, '_backlog/bugs/BUG-900-x.md', [
+    '# x',
+    '',
+    '## 红绿证据',
+    '',
+    '```diff',
+    '--- a/README.md',
+    '+++ b/README.md',
+    '@@ -1 +1 @@',
+    '-[p](scaffold/AGENTS.md)',
+    '+[q](scaffold/NODES.md)',
+    '```',
+    '',
+    '## 修复关联',
+    '',
+    '`checks/present.mjs`',
+    '',
+  ].join('\n'));
+  write(root, 'checks/present.mjs', '// present\n');
+  assert.deepEqual(checkDocsLinks(root).errors, []);
+
+  // A dead link in the card's prose is still a claim.
+  write(root, '_backlog/bugs/BUG-900-x.md', '# x\n\n[dead](gone.md)\n');
+  expectError(checkDocsLinks(root), /missing gone\.md/, 'prose link');
+
+  // A path inside a non-diff example is still checked.
+  write(root, '_backlog/bugs/BUG-900-x.md', '# x\n\n```sh\nsee `checks/nope.mjs`\n```\n');
+  expectError(checkDocsLinks(root), /inline path checks\/nope\.mjs does not resolve/, 'example path');
+});
+
 test('docs-links leaves explicit run-relative paths out of scope', () => {
   const root = tempRoot();
   write(root, 'docs/a.md', 'The run shows `./logs/present.jsonl` and `basis/BASIS.md`.\n');

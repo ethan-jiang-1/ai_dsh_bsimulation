@@ -102,6 +102,16 @@ function resolves(candidate) {
   return globFiles(candidate).length > 0;
 }
 
+/**
+ * Drop ```diff blocks before the prose scan. A reverse patch is stored data: its
+ * links are relative to the files it reverts, not to the document that carries it
+ * (a card's evidence block). Other fences stay scanned — a command example that
+ * names a dead path is a real claim (BUG-117).
+ */
+function withoutDiffFences(text) {
+  return String(text).replace(/^```diff[^\n]*\n[\s\S]*?^```[ \t]*$/gm, '');
+}
+
 /** Generated or local-only trees: a doc may name them even when a clone is empty. */
 const LOCAL_ONLY = ['runtime/', 'runs/', '_dist/', 'node_modules/', '.git/'];
 
@@ -172,7 +182,7 @@ export function checkDocsLinks(root) {
     // returns backslashes on Windows, which would silently lapse them.
     const rel = path.relative(root, file).split(path.sep).join('/');
     if (rel.startsWith('openspec/changes/archive/') || rel.startsWith('_backlog/_archive/')) continue;
-    const text = fs.readFileSync(file, 'utf8');
+    const text = withoutDiffFences(fs.readFileSync(file, 'utf8'));
     const re = /\]\(([^)]+)\)/g;
     let match;
     while ((match = re.exec(text))) {

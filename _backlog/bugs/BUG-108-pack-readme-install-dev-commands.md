@@ -63,10 +63,64 @@ tarball 内的缺失。
 
 ```diff
 diff --git b/packages/bizsim-pack/README.md a/packages/bizsim-pack/README.md
-index e508d51..d2df316 100644
+index 28b771a..d2df316 100644
 --- b/packages/bizsim-pack/README.md
 +++ a/packages/bizsim-pack/README.md
-@@ -86,23 +86,24 @@ The pack is a normal DSH bundle: one profile, `dsh plugin add`, `dsh --profile`.
+@@ -32,29 +32,78 @@ The only publish unit. It contains:
+ - `src/` — host half (thin), pure libraries, and the prebuilt cockpit client;
+ - `LICENSE` — MIT.
+ 
++## Development install
++
++In this repo, always install through the isolated dev home:
++
++```sh
++source tools/dev/env.sh
++pnpm dsh plugin --profile <p> add link:./packages/bizsim-pack   # dev
++pnpm dsh plugin --profile <p> add file:./packages/bizsim-pack   # real copy
++```
++
++The handoff directory [`_dist/`](../../_dist/安装手册.md) contains the generated
++install manual; `pnpm export-dist` puts the current tarball beside it (the
++tarball is gitignored) and updates the tracked
++`checks/release/artifact-manifest.json`, so a clone can verify the manual
++digest without the tarball. The release artifact is the tarball;
++the distribution is the pack plus the profile, runtime, surface and lifecycle
++around it ([68-distribution](../../docs/guides/68-distribution.md)):
++
++```sh
++pnpm --dir packages/bizsim-pack pack
++DSH_HOME=<profile-home> dsh plugin --profile <p> add file:./dsh-bizsim-pack-<version>.tgz
++bsim doctor --profile <p>
++```
++
++Replace `<version>` with the release version; the generated
++[`_dist/安装手册.md`](../../_dist/安装手册.md) carries the current one.
++
++Never write the global home by accident; see
++[63-dev-environment](../../docs/guides/63-dev-environment.md). Presets mount only
++in the **Web** surface; a headless run bypasses preset composition.
++
++**The official Agent Teams profile is still refused.** The pack no longer
++inserts `agent-team`/`tool-agent-team`; full-run roles are fixed `tool-subagent`
++tools. Do not also install
++`@deepseek-ai/dsh-experimental-agent-team-profile`: that layer disables
++`tool-subagent*`, which the fixed role tools need. `bsim setup` preflights the
++conflict and `bsim doctor --profile <p>` names it.
++
++The bundle is a polite profile guest: it does not set the profile default
++preset and does not disable host subagent rows; it supplies a Chinese locale
++base that a profile or user preference overrides. `bsim setup` may create the
++bare web profile when it is missing, then requires the pack to be a profile
++layer; it never installs the pack or writes a preset/locale row.
++
++The pack is source-mode: `exports["."]` points at `src/index.js`. DSH loads it
++directly. A `lib/` build and npm publication remain later decisions; the release
++artifact is the tarball.
++
+ ## Install (DSH-native, three commands)
+ 
+ The pack is a normal DSH bundle: one profile, `dsh plugin add`, `dsh --profile`.
  Nothing else is required to open the product.
  
  ```sh
@@ -90,10 +144,10 @@ index e508d51..d2df316 100644
  ```
  
 -The generated install manual carries the current version and the same three
--steps; it ships beside the release tarball in the repository's
--[handoff directory](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/_dist).
--Working from a checkout has its own form; see [Development](#development)
--below.
+-steps; it is tracked in the repository's
+-[handoff directory](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/tree/master/_dist),
+-where a release publishes it beside the tarball.
+-Working from a checkout has its own form; see the Development section below.
 +In this checkout, prefix every command with `source tools/dev/env.sh` and `pnpm dsh`
 +(the pinned host, an isolated home). An installed user runs the same three
 +commands as `dsh --profile …`; the generated
@@ -101,10 +155,44 @@ index e508d51..d2df316 100644
  
  Open the printed `http://127.0.0.1:3132/?token=…`; the first screen asks for your
  project folder. That is the whole install. Restart the profile after step 2 —
-@@ -146,20 +147,6 @@ only the deployment record; a 0.3.x profile is cleaned once with
+@@ -71,10 +120,10 @@ Once a `market-index.json` exists for a published release, a market is an
+    `market-index.json` raw URL (jsDelivr or `raw.githubusercontent.com`).
+ 3. Search `BizSim` → install; the index pins the version and the registry.
+ 
+-The index is generated from this manifest when a release publishes it; it
+-lists only versions that exist in the registry, so it appears with the release
+-that publishes them. Until then the repository has no index file and the manual
+-says so.
++The index is generated from this manifest at publish time
++(`pnpm market:index --published-at <unix>`); it lists only versions that exist in
++the registry, so it appears with the release that publishes them. Until then the
++repository has no index file and the manual says so.
+ 
+ ### Optional: record the workspace once
+ 
+@@ -98,59 +147,6 @@ only the deployment record; a 0.3.x profile is cleaned once with
  [66-standalone](../../docs/guides/66-standalone.md) for the standalone home and
  the data boundaries.
  
+-## Agent Teams and profile limits
+-
+-**The official Agent Teams profile is still refused.** The pack no longer
+-inserts `agent-team`/`tool-agent-team`; full-run roles are fixed `tool-subagent`
+-tools. Do not also install
+-`@deepseek-ai/dsh-experimental-agent-team-profile`: that layer disables
+-`tool-subagent*`, which the fixed role tools need. `bsim setup` preflights the
+-conflict and `bsim doctor --profile <p>` names it.
+-
+-
+-The bundle is a polite profile guest: it does not set the profile default
+-preset and does not disable host subagent rows; it supplies a Chinese locale
+-base that a profile or user preference overrides. `bsim setup` may create the
+-bare web profile when it is missing, then requires the pack to be a profile
+-layer; it never installs the pack or writes a preset/locale row.
+-
+-
+-Presets mount only in the **Web** surface; a headless run bypasses preset composition.
+-
 -## Development
 -
 -Only inside a checkout of this repository. An installed user runs the `dsh` form
@@ -114,14 +202,42 @@ index e508d51..d2df316 100644
 -source tools/dev/env.sh          # pinned host + isolated DSH_HOME
 -
 -pnpm dsh --profile bizsim --from-default-profile web --dump-config   # 1) profile
--pnpm dsh plugin --profile bizsim add <spec>                          # 2) install
+-pnpm dsh plugin --profile bizsim add link:./packages/bizsim-pack       # 2) dev link
+-pnpm dsh plugin --profile bizsim add file:./packages/bizsim-pack       #    real copy
 -pnpm dsh --profile bizsim --dump-config                              # 3) verify
 -pnpm dsh --profile bizsim --port 3132                                #    start
 -```
 -
+-The handoff directory holds the generated install manual and, after
+-`pnpm export-dist`, the current tarball (gitignored) beside the tracked
+-`artifact-manifest.json`; a clone can verify the manual digest without it:
+-[handoff directory](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/tree/master/_dist).
+-The release artifact is the tarball; the distribution is the pack plus the
+-profile, runtime, surface and lifecycle around it
+-([68-distribution](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/guides/68-distribution.md)).
+-
+-```sh
+-pnpm --dir packages/bizsim-pack pack
+-DSH_HOME=<profile-home> dsh plugin --profile <p> add file:./dsh-bizsim-pack-<version>.tgz
+-bsim doctor --profile <p>
+-```
+-
+-Replace `<version>` with the release version; the generated manual carries the
+-current one. Never write the global home by accident; see
+-[63-dev-environment](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/guides/63-dev-environment.md).
+-
+-
  ## Verify
  
  ```sh
+@@ -335,7 +331,3 @@ into the run bundle.
+ - Acceptance faces: [evaluation](../../docs/evaluation.md)
+ - The run manual: [scaffold/AGENTS](scaffold/AGENTS.md)
+ - Standalone: [66-standalone](../../docs/guides/66-standalone.md)
+-
+-The pack is source-mode: `exports["."]` points at `src/index.js`. DSH loads it
+-directly. A `lib/` build and npm publication remain later decisions; the release
+-artifact is the tarball.
 ```
 
 ## 修复关联
