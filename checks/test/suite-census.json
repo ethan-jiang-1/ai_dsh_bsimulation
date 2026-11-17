@@ -115,7 +115,7 @@
     },
     "tests/checks/quality/coverage-gate.test.mjs": {
       "lane": "checks",
-      "tests": 11
+      "tests": 15
     },
     "tests/checks/quality/mutants.test.mjs": {
       "lane": "checks",
@@ -519,7 +519,7 @@
     },
     "tests/lib/evidence/trace.spec.mjs": {
       "lane": "spec",
-      "tests": 27
+      "tests": 28
     },
     "tests/lib/gates/agent-pack.e2e.mjs": {
       "lane": "e2e",

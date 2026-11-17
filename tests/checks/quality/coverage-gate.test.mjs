@@ -55,6 +55,40 @@ test('a file above its ledger fails, naming the lines', () => {
   assert.match(errors.join('\n'), /2 uncovered line\(s\) exceed the ledger's 1 \(4, 7\)/);
 });
 
+test('an ignored dead line is filtered from the count and needs a reason and removal condition', () => {
+  const reviewed = (ignore) => baseline({ [FILE]: { maxUncovered: 1, ignore } });
+  const ok = reviewed({ lines: [7], reason: 'unreachable guard', remove: 'when the guard is removed' });
+  assert.deepEqual(coverageProblems([record], ok, { productFiles: [FILE] }), []);
+  const noReason = reviewed({ lines: [7], remove: 'when the guard is removed' });
+  assert.match(coverageProblems([record], noReason, { productFiles: [FILE] }).join('\n'), /ignore needs a reason/);
+  const noRemove = reviewed({ lines: [7], reason: 'unreachable guard' });
+  assert.match(coverageProblems([record], noRemove, { productFiles: [FILE] }).join('\n'), /ignore needs a removal condition/);
+});
+
+test('ignore lines must be unique positive integers', () => {
+  const bad = baseline({ [FILE]: { maxUncovered: 1, ignore: { lines: [7, 7, 0], reason: 'x', remove: 'y' } } });
+  const errors = coverageProblems([record], bad, { productFiles: [FILE] }).join('\n');
+  assert.match(errors, /positive integers/);
+  assert.match(errors, /unique/);
+});
+
+test('an ignored line does not hide a different uncovered line', () => {
+  const base = baseline({ [FILE]: { maxUncovered: 1, ignore: { lines: [7], reason: 'x', remove: 'y' } } });
+  const worse = { ...record, uncoveredLines: [4, 5, 7] };
+  assert.match(coverageProblems([worse], base, { productFiles: [FILE] }).join('\n'), /2 uncovered line\(s\) exceed the ledger's 1 \(4, 5\)/);
+});
+
+test('update preserves the reviewed ignore list', () => {
+  const previous = {
+    format: 3,
+    files: { [FILE]: { maxUncovered: 1, ignore: { lines: [7], reason: 'x', remove: 'y' } } },
+    lineAllowance: 2,
+    clientLineAllowance: 5,
+  };
+  const next = baselineFrom([record], previous, { scope: 'files' });
+  assert.deepEqual(next.files[FILE].ignore, previous.files[FILE].ignore);
+});
+
 test('a new file with uncovered lines is a reviewed gap, not a silent pass', () => {
   assert.match(coverageProblems([record], baseline({}), { productFiles: [FILE] }).join('\n'), /new file has 2 uncovered line\(s\)/);
   const clean = { ...record, uncoveredLines: [] };

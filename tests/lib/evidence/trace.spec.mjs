@@ -50,6 +50,22 @@ test('trace gate reports a session directory without a log', () => {
   assert.match(text, /none of session\.v4\.jsonl/);
 });
 
+test('a corrupt session log is refused and the error names the log', () => {
+  const runDir = freshRun();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-home-'));
+  const sessionId = 'session-corrupt-0001';
+  const dir = path.join(home, 'sessions', '--group--', sessionId);
+  fs.mkdirSync(dir, { recursive: true });
+  // A .zstd log with no frame header: summarizeSessionLog throws ('bad zstd
+  // framing'), and attachSession must turn that into a refusal that names the
+  // file (not a bare zstd error). The plain .jsonl path tolerates bad lines.
+  fs.writeFileSync(path.join(dir, 'session.v4.jsonl.zstd'), Buffer.from('not a zstd frame\n'));
+  assert.throws(
+    () => withHome(home, () => attachSession(runDir, sessionId)),
+    /cannot read .*session\.v4\.jsonl\.zstd/,
+  );
+});
+
 function writeSessionLog(home, sessionId, workspace, run, overrides = {}) {
   const dir = path.join(home, 'sessions', '--group--', sessionId);
   fs.mkdirSync(dir, { recursive: true });

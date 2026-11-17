@@ -261,7 +261,15 @@
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/workspace.mjs": {
-      "maxUncovered": 4
+      "maxUncovered": 4,
+      "ignore": {
+        "lines": [
+          157,
+          158
+        ],
+        "reason": "the create-branch filesystem-root guard is unreachable for a path that does not exist; V8 attributes its if-body to these lines in some runs (DA 319 vs 0) and flips the ledger",
+        "remove": "when the guard is removed, or a test can execute it"
+      }
     },
     "packages/bizsim-pack/src/lib/state.mjs": {
       "maxUncovered": 10

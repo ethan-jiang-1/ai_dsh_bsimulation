@@ -135,7 +135,10 @@ it. `packages/bizsim-pack/src/client/client.js` is generated and **not**
 instrumented; its modules are. The printed percentages are context, not the
 gate: each file records how many uncovered lines it may have (observed + a
 2-line allowance; 5 for the client), and the total branch floor is 85.5 host /
-66 client. Repo tooling (`checks/`, `probes/`) is measured by its own tests, not
+66 client. A reviewed `ignore` list may name a dead line V8 attributes
+inconsistently (with a reason and a removal condition); the rest of the count
+still applies. The corrupt-zstd test in `lib/evidence/trace.spec.mjs` covers the
+other side of that flake by executing the catch instead of ignoring it. Repo tooling (`checks/`, `probes/`) is measured by its own tests, not
 by this floor. The client contracts are pinned by
 `tests/contracts/client-modules.spec.mjs`, the cockpit document tests, and the
 real-browser entry.

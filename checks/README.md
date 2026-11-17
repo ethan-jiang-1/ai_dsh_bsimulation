@@ -67,6 +67,13 @@ maintenance roots, their mapped groups, `tests/`, `tests/checks/`,
 `scripts/bsim/` and `src/client/`. A missing map or an empty child set fails; the red fixture lives
 in `tests/checks/gates/repo-gates.test.mjs`.
 
+A ledger entry may carry a reviewed `ignore` (`lines`, `reason`, `remove`): a
+line V8 attributes to a dead `if` body in some runs and not others would
+otherwise flip the count at the boundary. It is not a budget — every other
+uncovered line still counts against `maxUncovered`, and an ignored line that
+becomes covered is harmless. `workspace.mjs` uses it for the unreachable
+create-branch root guard; the reason and removal condition live in the JSON.
+
 `test:coverage` writes `runtime/reports/test/lcov.info`; `posttest:coverage` runs
 `pnpm coverage:gate`. The baseline (`checks/quality/coverage-baseline.json`,
 format 3) is a per-file ledger of **uncovered lines**: each product file records

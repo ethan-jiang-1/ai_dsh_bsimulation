@@ -22,7 +22,7 @@ import path from 'node:path';
  *   clientBranchFloor: 66,
  *   lineAllowance: 2,
  *   clientLineAllowance: 5,
- *   files: { "<path>": { maxUncovered: N } },
+ *   files: { "<path>": { maxUncovered: N, ignore?: { lines: [N], reason, remove } } },
  *   client: { files: { "<path>": { maxUncovered: N } } },
  *   exempt: { "<path>": { reason, remove } }
  * }
@@ -78,6 +78,30 @@ function lineLabel(lines) {
   return lines.length > 8 ? `${head}, … (${lines.length} total)` : head;
 }
 
+/**
+ * A reviewed dead-line list: a line V8 attributes to the if-body in some runs
+ * and not others (the same file reported DA:157,319 once and DA:157,0 the next)
+ * would otherwise flip the count at the ledger boundary. An ignored line still
+ * needs a reason and a removal condition, and any other uncovered line still
+ * counts against `maxUncovered`, so this is not a budget.
+ */
+function ignoreConfig(file, entry, errors) {
+  const ignore = entry?.ignore;
+  if (!ignore) return new Set();
+  const lines = Array.isArray(ignore.lines) ? ignore.lines : [];
+  if (lines.length === 0) {
+    errors.push(`${file}: ignore needs a non-empty lines array`);
+    return new Set();
+  }
+  if (lines.some((line) => !Number.isInteger(line) || line <= 0)) {
+    errors.push(`${file}: ignore lines must be positive integers`);
+  }
+  if (new Set(lines).size !== lines.length) errors.push(`${file}: ignore lines must be unique`);
+  if (!String(ignore.reason ?? '').trim()) errors.push(`${file}: ignore needs a reason`);
+  if (!String(ignore.remove ?? '').trim()) errors.push(`${file}: ignore needs a removal condition`);
+  return new Set(lines.filter((line) => Number.isInteger(line) && line > 0));
+}
+
 export function coverageProblems(records, baseline, { productFiles = [], scope = 'files' } = {}) {
   const errors = [];
   if (!baseline || baseline.format !== 3) {
@@ -96,14 +120,20 @@ export function coverageProblems(records, baseline, { productFiles = [], scope =
       errors.push(`${file}: no coverage record`);
       continue;
     }
-    const uncovered = record.uncoveredLines;
     const target = entries[file];
     if (!target) {
+      const uncovered = record.uncoveredLines;
       if (uncovered.length > 0) {
         errors.push(`${file}: new file has ${uncovered.length} uncovered line(s) (${lineLabel(uncovered)}); run \`pnpm coverage:gate --update\` and review the ledger`);
       }
       continue;
     }
+    if (!Number.isInteger(target.maxUncovered) || target.maxUncovered < 0) {
+      errors.push(`${file}: ledger needs a non-negative maxUncovered`);
+      continue;
+    }
+    const ignored = ignoreConfig(file, target, errors);
+    const uncovered = record.uncoveredLines.filter((line) => !ignored.has(line));
     if (uncovered.length > target.maxUncovered) {
       errors.push(`${file}: ${uncovered.length} uncovered line(s) exceed the ledger's ${target.maxUncovered} (${lineLabel(uncovered)})`);
     }
@@ -136,9 +166,12 @@ export function baselineFrom(records, previous = {}, { scope = 'files', allowanc
   const allow = allowance ?? (scope === 'client' ? previous.clientLineAllowance ?? CLIENT_LINE_ALLOWANCE : previous.lineAllowance ?? LINE_ALLOWANCE);
   const files = {};
   for (const record of records) {
-    const old = prior[record.file]?.maxUncovered;
+    const old = prior[record.file] ?? {};
     const observed = record.uncoveredLines.length;
-    files[record.file] = { maxUncovered: Math.min(old ?? Infinity, observed + allow) };
+    files[record.file] = {
+      maxUncovered: Math.min(old.maxUncovered ?? Infinity, observed + allow),
+      ...(old.ignore ? { ignore: old.ignore } : {}),
+    };
   }
   return {
     format: 3,
