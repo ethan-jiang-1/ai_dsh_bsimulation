@@ -70,4 +70,4 @@ find "$TMP/project" -maxdepth 3 -print
 workspace 上非法 question 退出非零且不创建 `runs/`、`.bizsim.json`、`.gitignore`。
 证据：`tests/cli/case-creation.test.mjs :: init refuses an invalid question before
 creating a run set` + rejected-input 矩阵；change 记录 `pnpm test 1081 pass /
-verify:fast PASS`。来源：[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-12-exploratory-run-settings.md) X3 相邻面。
+verify:fast PASS`。来源：[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md) X3 相邻面。

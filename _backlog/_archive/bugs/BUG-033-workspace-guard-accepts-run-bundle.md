@@ -87,4 +87,4 @@ ls "$TMP/project/runs/case-outer/runs"   # case-inner
 the parent is named`、`:: the filesystem root is refused as a workspace`；
 `tests/cli/case-creation.test.mjs :: init refuses a run bundle as workspace and writes
 nothing inside it`；`tests/lib/cockpit/cockpit-cases.test.mjs :: the settings route
-refuses a run bundle as workspace`。来源：[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-12-exploratory-run-settings.md) R2-X1/X3。
+refuses a run bundle as workspace`。来源：[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md) R2-X1/X3。

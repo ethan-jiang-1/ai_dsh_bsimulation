@@ -64,4 +64,4 @@ node runtime/tmp/explore/round2-route.mjs
 旧文件并删除 `.tmp`。证据：
 `tests/lib/cockpit/cockpit-cases.test.mjs :: a malformed settings payload is refused
 without changing the file`、`tests/lib/cockpit/run-settings.test.mjs :: a failed
-atomic write leaves no temporary file`。来源：[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-12-exploratory-run-settings.md) R2-X1。
+atomic write leaves no temporary file`。来源：[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md) R2-X1。

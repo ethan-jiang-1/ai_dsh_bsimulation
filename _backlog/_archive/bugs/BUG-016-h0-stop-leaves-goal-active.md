@@ -62,5 +62,5 @@ live 页面（dev GUI 3132，operator workspace）：
 Test: `tests/lib/cockpit/run-settings.test.mjs` :: the start skill's H0 stop
 closes the goal. Live rerun after the fix (Round 13) reached goal state
 `complete`, created no case, and produced no auto-continue. 来源：
-[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-12-exploratory-run-settings.md)
+[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md)
 X3 live。owner：`start` skill / goal 合同（D116）。

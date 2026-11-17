@@ -60,5 +60,5 @@ timer when the locale changes, and a timer only fires when its locale is still
 current. Test: `tests/contracts/cockpit-settings-client.test.mjs` :: a stale
 locale retry does not overwrite a newer locale. Targeted 11 pass; full
 suite/verify named in closeout. 来源：
-[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-12-exploratory-run-settings.md)
+[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md)
 X2。owner：`cockpit`（settings store）。

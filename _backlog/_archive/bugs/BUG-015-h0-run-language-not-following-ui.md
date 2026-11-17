@@ -99,5 +99,5 @@ grep -n "language" packages/bizsim-pack/src/cockpit/new-case.mjs
 `cockpit-settings-client` 的 keyless 测试（真实组件挂载写入 `locale: en`），
 `openspec validate --all --strict` 与 `pnpm openspec:check`；en/zh 真页面
 live H0 未跑（交付记录已注明）。来源卡：
-[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-12-exploratory-run-settings.md)
+[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md)
 R1-H8。

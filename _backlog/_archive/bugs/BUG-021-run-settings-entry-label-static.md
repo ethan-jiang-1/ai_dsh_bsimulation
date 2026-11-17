@@ -81,5 +81,5 @@ grep -n "settings.entry" \
 显示确定性回落，不声称档位。证据：`settingsEntryLabel` 覆盖五档 × zh/en 与
 各回落态的纯函数测试 + 真实 bundle 双组件挂载（`设置 · 自动` → 保存 →
 `设置 · 快`）；真页面截图未拍摄（交付记录已注明）。来源卡：
-[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-12-exploratory-run-settings.md)
+[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md)
 R1-H7。

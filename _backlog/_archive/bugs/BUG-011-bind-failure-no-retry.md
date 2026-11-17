@@ -62,5 +62,5 @@ refusal, and depends on the projection `failure` object so the next poll can
 retry. Test: `tests/contracts/cockpit-first-screen.test.mjs` :: a refused bind
 resets and remains retryable. Targeted 7 pass; full suite/verify named in
 closeout. 来源：
-[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-12-exploratory-run-settings.md)
+[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md)
 X3。owner：`cockpit`（client Brief）。

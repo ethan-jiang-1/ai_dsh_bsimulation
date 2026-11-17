@@ -54,4 +54,4 @@ node runtime/tmp/explore/round2-store.mjs
 失败后有界重试（最多 2 次、渐进延迟），成功后恢复正常，持续失败停止；重试期间入口
 保持 fallback，设置页显示错误态。证据：
 `tests/contracts/cockpit-settings-client.test.mjs :: a failed settings read retries
-and recovers while mounted`；change 记录 hook 测试 10 pass。来源：[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-12-exploratory-run-settings.md) R2-X2。
+and recovers while mounted`；change 记录 hook 测试 10 pass。来源：[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md) R2-X2。
