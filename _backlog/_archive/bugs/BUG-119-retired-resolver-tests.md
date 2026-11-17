@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: retired-resolver-tests
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:bf1d3493-28c8-4e33-92c6-ebd97baa4a81
+review_note: backlog:prove-red BUG-119 RED then GREEN (not ok 1 - dshInvocation distinguishes ts, mjs, and a bare command); the portability hunk's old assertions were run red directly (both tests failed in the buggy state); pnpm test 174 files green; verify:fast PASS
 ---
 
 # BUG-119: two tests still assert the retired resolver branches
@@ -114,3 +118,5 @@ index 96bcfce..f1b757c 100644
 fixed by `retired-resolver-tests`；落地 `tests/cli/env.spec.mjs`（`.ts` 断言可执行拒绝）与 `tests/lib/case/portability.e2e.mjs`（repo-shaped 树两个 resolver 都拒绝并报安装指引），回归就是这两个测试本身。
 
 同类位置：`tests/cli/resolver.e2e.mjs` 已在 `run-cli-identity` 内更新；`pnpm verify:fast` 不跑测试，因此这类滞后只能由 `pnpm test` 发现。
+
+评审记录：`prove-red` 只读第一条 `永久回归:` 行，所以工具证明的是 env.spec 那条；portability 的 hunk 在补丁里、两个测试在 buggy 状态下都实测红（见先红行），但工具只跑第一条——这是 prove-red 的已知边界，不是本卡的行为缺口。
