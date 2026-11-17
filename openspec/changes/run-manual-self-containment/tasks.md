@@ -27,7 +27,7 @@
 ## Delivery Record
 
 - 外部行为: the run manual `bsim init` copies tells the model where feedback goes (`human/FEEDBACK.md` + journal), which code owns the gate table (the installed pack's `check.mjs` + `state.json`), and which resolver branches exist (`BSIM_PACK` → installed profile → `PATH`); it no longer names `_backlog`, `docs/design`, tests, or a repository copy.
-- 影响面: `packages/bizsim-pack/scaffold/AGENTS.md`, `packages/bizsim-pack/scaffold/templates/run/README.md`, `packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md`, `.../method-library.md`, `.../PHASES.md`, `tests/contracts/doc-contract.spec.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
+- 影响面: `packages/bizsim-pack/scaffold/AGENTS.md`, `packages/bizsim-pack/scaffold/templates/run/README.md`, `packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md`, `packages/bizsim-pack/scaffold/templates/run/reference/method-library.md`, `packages/bizsim-pack/scaffold/templates/run/reference/PHASES.md`, `tests/contracts/doc-contract.spec.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: the three new tests run by name before the fix (all red: `_backlog` instruction, `docs/design` citation, repository-copy branch); after the fix `node --test tests/contracts/doc-contract.spec.mjs` (24 pass); `pnpm test:census` (174 suites; doc-contract +3); `pnpm test:checks` (50 files) and `pnpm verify:fast` after the re-cut; `pnpm backlog:prove-red` for BUG-109/110/111; a real `bsim init` case grep (no `_backlog`/`docs/design`/repository copy in `reference/`).
