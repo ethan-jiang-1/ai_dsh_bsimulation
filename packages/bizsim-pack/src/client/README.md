@@ -36,8 +36,8 @@ document in the reading column. Every title comes from the `bizsim` dictionary
 | `registration.mjs` | `apply` and the slot/registry contributions |
 | `index.mjs` | `createClient(react)`: the module the tests import |
 
-`tests/contracts/client-modules.spec.mjs` pins the build order (`ORDER` in
-`tools/build/client.mjs`), the 400-line budget, and the export shape. The
+[tests/contracts/client-modules.spec.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/contracts/client-modules.spec.mjs) pins the build order (`ORDER` in
+[tools/build/client.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tools/build/client.mjs)), the 400-line budget, and the export shape. The
 generated `client.js` is a `window.__ModuleLoader__.load` wrapper; the build
 concatenates the modules in `ORDER` and strips the `import`/`export` syntax. The
 host half is `src/cockpit/projection.mjs` + `src/cockpit/routes.mjs`; the cockpit
@@ -62,12 +62,12 @@ centered. The host `.tabBody` only clips (`overflow:hidden`); it never scrolls a
 tab body, so a plain block child loses everything below the fold. Every body
 branch — loading, error, legacy, not ready, and the loaded surface — goes
 through the shell. Live evidence:
-[BUG-001](../../../../_backlog/_archive/research/2026-10-25-cockpit-shell/observation.md).
+[BUG-001](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/_backlog/_archive/research/2026-10-25-cockpit-shell/observation.md).
 
-Tests: `tests/lib/cockpit/cockpit.e2e.mjs` (projection/route),
-`tests/lib/cockpit/cockpit-cases.e2e.mjs` (cases route),
-`tests/contracts/cockpit-client.spec.mjs` (module registration smoke),
-`tests/contracts/cockpit-documents.spec.mjs` (model-free document replay),
-`tests/contracts/cockpit-shell.spec.mjs` (shell height/overflow/inset), and
-`tests/contracts/client-modules.spec.mjs` (module graph, build freshness, export
+Tests: [tests/lib/cockpit/cockpit.e2e.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/lib/cockpit/cockpit.e2e.mjs) (projection/route),
+[tests/lib/cockpit/cockpit-cases.e2e.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/lib/cockpit/cockpit-cases.e2e.mjs) (cases route),
+[tests/contracts/cockpit-client.spec.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/contracts/cockpit-client.spec.mjs) (module registration smoke),
+[tests/contracts/cockpit-documents.spec.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/contracts/cockpit-documents.spec.mjs) (model-free document replay),
+[tests/contracts/cockpit-shell.spec.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/contracts/cockpit-shell.spec.mjs) (shell height/overflow/inset), and
+[tests/contracts/client-modules.spec.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/contracts/client-modules.spec.mjs) (module graph, build freshness, export
 shape against the real Loader).

@@ -43,7 +43,7 @@ Two traps this table exists to close:
 - **`bsim status` lives in `lifecycle.mjs`**, not in `runs.mjs` with `list`/`index`.
   The split is "phases and publishing" versus "reading the run set".
 
-`tests/contracts/doc-structure.spec.mjs` keeps the table equal to `COMMANDS` +
+[tests/contracts/doc-structure.spec.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/contracts/doc-structure.spec.mjs) keeps the table equal to `COMMANDS` +
 the imports, so a new verb that skips this page fails the suite.
 
 ## Adding a verb
@@ -52,11 +52,11 @@ the imports, so a new verb that skips this page fails the suite.
    safety boundary, as `migrate` and `clean` are).
 2. Add one entry to `COMMANDS` in `cli.mjs`.
 3. Add the row here — the guard fails without it.
-4. Add a case to `tests/cli/surface.e2e.mjs` so the help and flag surface is
+4. Add a case to [tests/cli/surface.e2e.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/cli/surface.e2e.mjs) so the help and flag surface is
    pinned.
 
 ## See also
 
-- The code map: [src/README](../../src/README.md)
-- The command surface test: [surface.e2e.mjs](../../../../tests/cli/surface.e2e.mjs)
-- The dev loop: [60-dev-loop](../../../../docs/guides/60-dev-loop.md)
+- The code map: [src/README](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/packages/bizsim-pack/src/README.md)
+- The command surface test: [surface.e2e.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/cli/surface.e2e.mjs)
+- The dev loop: [60-dev-loop](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/docs/guides/60-dev-loop.md)

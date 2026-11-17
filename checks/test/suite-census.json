@@ -123,7 +123,7 @@
     },
     "tests/checks/release/artifact-clean.test.mjs": {
       "lane": "checks",
-      "tests": 4
+      "tests": 6
     },
     "tests/checks/release/artifact-manifest.test.mjs": {
       "lane": "checks",

@@ -9,8 +9,9 @@
     "scaffold/**",
     "scripts/**",
     "src/**",
+    "!src/client/**",
+    "src/client/client.js",
     "cordis.patch.yml",
-    "CHANGELOG.md",
     "LICENSE",
     "icon.svg",
     "locale/*.json"

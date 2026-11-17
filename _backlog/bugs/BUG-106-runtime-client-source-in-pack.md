@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-17
 severity: P2
-fix: none
+fix: pack-runtime-surface
 ---
 
 # BUG-106: the published pack ships 166 KB of client source the runtime never loads
@@ -46,7 +46,10 @@ Expected：发布的 pack 只带 `client.js`（以及显式声明为 runtime 的
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: the published pack carries only what the runtime needs: no build inputs, no dated record, and no repository-only path in a shipped document.
+- 同组: BUG-107-runtime-dev-docs-in-tarball
+- 不并组: BUG-108/115 是安装指引（已归档）；BUG-109/110/111 是 runtime 手册；本组是发布物内容。
 
 ## 修好判据
 

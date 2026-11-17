@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-17
 severity: P2
-fix: none
+fix: pack-runtime-surface
 ---
 
 # BUG-107: the published pack ships developer READMEs and CHANGELOG with dead dev paths
@@ -50,7 +50,9 @@ Observed：`tests/`/`checks/`/`tools/`/`docs/`/`_backlog` 都不在 package 内�
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-106（the published pack carries only what the runtime needs）
+- 同组: BUG-106（primary）
 
 ## 修好判据
 

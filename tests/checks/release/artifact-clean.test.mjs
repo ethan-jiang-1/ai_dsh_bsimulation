@@ -27,6 +27,46 @@ test('a clean tracked surface passes, an untracked packed file fails', () => {
   assert.match(errors.join('\n'), /untracked src\/\.canary-untracked\.txt/);
 });
 
+test('the published pack does not ship client source the host never imports', () => {
+  const tracked = new Set(valid);
+  const errors = artifactViolations({
+    files: [...valid, 'src/client/status.mjs'],
+    filename: 'dsh-bizsim-pack-0.1.0.tgz', name: 'dsh-bizsim-pack', version: '0.1.0', tracked,
+  });
+  assert.match(errors.join('\n'), /client build input src\/client\/status\.mjs/);
+  // The bundle itself is the one client file the host loads.
+  assert.deepEqual(artifactViolations({
+    files: valid, filename: 'dsh-bizsim-pack-0.1.0.tgz', name: 'dsh-bizsim-pack', version: '0.1.0', tracked,
+  }), []);
+});
+
+test('the published pack carries no developer-only README or CHANGELOG path', () => {
+  const tracked = new Set(valid);
+  const withChangelog = artifactViolations({
+    files: [...valid, 'CHANGELOG.md'],
+    filename: 'dsh-bizsim-pack-0.1.0.tgz', name: 'dsh-bizsim-pack', version: '0.1.0', tracked,
+  });
+  assert.match(withChangelog.join('\n'), /CHANGELOG\.md/);
+
+  // A shipped document that names the repository by a checkout path is dead for a reader.
+  const repoPath = artifactViolations({
+    files: valid, filename: 'dsh-bizsim-pack-0.1.0.tgz', name: 'dsh-bizsim-pack', version: '0.1.0', tracked,
+    docs: [{ rel: 'README.md', text: 'Setup: `docs/decisions.md` and [guide](../../docs/guides/68-distribution.md)\n' }],
+  });
+  assert.match(repoPath.join('\n'), /repository-only path `docs\/decisions\.md`/);
+  assert.match(repoPath.join('\n'), /repository-only path `\.\.\/\.\.\/docs\/guides\/68-distribution\.md`/);
+
+  // A URL and a pack-relative token are fine; a diff block is data, not prose.
+  const clean = artifactViolations({
+    files: valid, filename: 'dsh-bizsim-pack-0.1.0.tgz', name: 'dsh-bizsim-pack', version: '0.1.0', tracked,
+    docs: [{
+      rel: 'README.md',
+      text: 'See `scaffold/AGENTS.md` and [distribution](https://example.com/docs/guides/68.md).\n\n```diff\n--- a/x\n+++ b/x\n-[p](../../docs/x.md)\n+[q](../../docs/y.md)\n```\n',
+    }],
+  });
+  assert.deepEqual(clean, []);
+});
+
 test('a tracked declared file missing from the tarball fails', () => {
   const tracked = new Set([...valid, 'src/extra.mjs']);
   const errors = artifactViolations({
