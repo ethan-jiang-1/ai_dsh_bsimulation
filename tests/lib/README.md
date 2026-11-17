@@ -17,7 +17,7 @@ the group that owns the behavior, then register it here and in
 | `delivery/` | `pack`, `publish` | one-page pack and FINAL/publish readiness |
 | `evidence/` | `trace`, `trace-run`, `session-log`, `session-adapter`, `replay`, `present-receipt` | trace, log adapter, replay, portable receipt |
 | `method/` | `document`, `md`, `calc`, `research` | the artifact grammar, the formula registry, approved research |
-| `host/` | `host-apply`, `host-directory`, `host-publish`, `host-receipt`, `host-session-link`, `host-workspace` | host-half wiring |
+| `host/` | `host-apply`, `host-credentials`, `host-directory`, `host-publish`, `host-receipt`, `host-session-link`, `host-workspace` | host-half wiring and credential inheritance |
 | `cockpit/` | `cockpit`, `cockpit-cases`, `cockpit-process`, `new-case` | projection, documents, new-case entry |
 
 `tests/hitl/` holds the two HITL suites (`hitl`, `egress`): they prove
