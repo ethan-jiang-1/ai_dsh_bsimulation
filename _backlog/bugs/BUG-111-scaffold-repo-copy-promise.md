@@ -1,0 +1,68 @@
+---
+status: 修就绪
+opened: 2026-11-17
+severity: P2
+fix: none
+---
+
+# BUG-111: the run manual advertises a repository-copy fallback for the run-local bsim
+
+## 症状
+
+三处模型可见的 runtime 手册把 `./bin/bsim` 的分支写成
+`BSIM_PACK → PATH → repo copy`：
+[AGENTS.md](../../packages/bizsim-pack/scaffold/AGENTS.md) 第 38 行、
+[run README](../../packages/bizsim-pack/scaffold/templates/run/README.md) 第 36 行、
+[OPERATIONS.md](../../packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md)
+第 112 行（“`PATH`, then the repository copy”）。用户项目没有 repository copy；
+模型可能把这个 dev-only 分支当成可用路径。
+
+## 根因
+
+手册记录了 resolver 的最后一个 fallback（仓库 checkout 的 `packages/bizsim-pack`），
+但这是开发布局，不是安装用户的运行面。owner：scaffold 文档 / package README。
+boundary：`BSIM_PACK` 和 `DSH_HOME` profile 分支保留；`PATH` 的 `bsim` 保留；
+repo copy 只应在显式的开发说明里出现。证伪：用户项目里存在可用的 repo copy
+（或手册明确标注 dev-only），这条就成立。
+
+## 复现
+
+```sh
+grep -n 'repo copy\|repository copy' \
+  packages/bizsim-pack/scaffold/AGENTS.md \
+  packages/bizsim-pack/scaffold/templates/run/README.md \
+  packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md
+tar -tzf _dist/dsh-bizsim-pack-0.5.6.tgz | grep 'packages/bizsim-pack'
+```
+
+Observed：三处手册都列 repo copy；tarball 没有 `packages/bizsim-pack`。
+Expected：手册只列安装用户可用的分支（`BSIM_PACK` / profile / PATH），
+repo copy 只出现在开发文档或显式 `--which` 说明里。
+
+## 本该红的检查
+
+`doc-contract` 只检查 case router 的关键标记；没有 gate 检查 run manual 的
+`bsim` 分支顺序是否只含 runtime 可用的分支。
+
+## 修复编组
+
+- 编组: solo
+
+## 修好判据
+
+- 永久回归: `tests/contracts/doc-contract.spec.mjs` :: `the run manual names only installed or run-local bsim branches`
+  同时保持 `./bin/bsim --which` 的分支顺序（代码）不变，直到
+  [BUG-112](BUG-112-runtime-resolver-repo-fallback.md) 决定是否删掉 code fallback。
+
+## 红绿证据
+
+- 先红: 待修复后补
+- 后绿: 待修复后补
+- 变异: 待修复后补
+
+## 修复关联
+
+待修复；owner `scaffold/AGENTS.md`、`scaffold/templates/run/README.md`、
+`OPERATIONS.md`、`tests/contracts/doc-contract.spec.mjs`。同类位置：
+[BUG-112](BUG-112-runtime-resolver-repo-fallback.md) 的 code fallback 与
+[BUG-109](BUG-109-scaffold-backlog-process.md) 的 dev 流程。
