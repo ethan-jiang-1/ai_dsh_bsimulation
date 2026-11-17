@@ -39,9 +39,12 @@ The tarball is the file you received, or `_dist/` after `pnpm export-dist` from 
 The manual pins its name and SHA-256; the **Plugins** page takes the same path.
 After a CLI install, restart the profile (stop/start); membership is read at startup. If `3132` is busy, pass another free port.
 
-`dsh plugin add` may warn about peer dependencies; DSH supplies them in-box. On a
-fresh home, dismiss preview/auth prompts, choose **New simulation** (`新建推演`) on
-the Start page (or right sidebar tab), and select your project folder.
+`dsh plugin add` may warn about peer dependencies; DSH supplies them in-box. A new
+DSH home inherits the model credential your environment already has (`~/.dsh`, or
+`$BSIM_CREDENTIALS_HOME`); `BSIM_INHERIT_CREDENTIALS=0` turns that off, and only a
+machine with no credential at all is asked for one. Choose **New simulation**
+(`新建推演`) on the Start page (or right sidebar tab), and select your project
+folder.
 
 Installed signs: **Plugins** shows `dsh-bizsim-pack`; Start page/right sidebar have
 **New simulation**, **BizSim Cockpit**, **Cases**, and **Run process** (`过程`); a

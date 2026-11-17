@@ -106,7 +106,9 @@ async function bootProfile(homeDir) {
     process.env.DSH_BIN ? args : ['--import', 'tsx/esm', sourceCli, ...args],
     {
       cwd: root,
-      env: { ...process.env, NODE_V8_COVERAGE: '', DSH_HOME: homeDir },
+      // The smoke is keyless and hermetic: a credential inheritance would
+      // read the user's default home, which this check promises not to touch.
+      env: { ...process.env, NODE_V8_COVERAGE: '', DSH_HOME: homeDir, BSIM_INHERIT_CREDENTIALS: '0' },
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );

@@ -4,6 +4,21 @@ All notable changes to `dsh-bizsim-pack`. The version here is the pack version,
 the same string as the root mirror, the git tag once the release step cuts it,
 and the tarball name.
 
+## Unreleased
+
+- **A new DSH home inherits the user environment's credentials.** Before the Web
+  client can ask for a model key, the pack's host half copies the references the
+  current home does not resolve from the user's default home
+  (`$BSIM_CREDENTIALS_HOME`, default `~/.dsh`) through the credential seam. It is
+  missing-only, references-only and one-way; sign-in records are not copied, no
+  value is logged, and `BSIM_INHERIT_CREDENTIALS=0` opts out. The previous
+  behaviour was a documented allowance with no mechanism, so every fresh
+  environment regressed to a hand copy.
+- **Evidence.** `tests/lib/host/host-credentials.spec.mjs` mounts the real
+  `credentials-local` provider; a fresh-home boot gains the references and a page
+  check shows no onboarding step. Card:
+  `BUG-095-fresh-home-credential-inheritance`.
+
 ## 0.5.6 — 2026-11-15
 
 - **The working cut is installable from a clean clone.** `0.5.6` is an untagged

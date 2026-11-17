@@ -19,6 +19,9 @@ import { TEST_HOME_ENV } from './home.mjs';
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-test-home-'));
 process.env.DSH_HOME = home;
 process.env[TEST_HOME_ENV] = home;
+// A suite must never read the developer's default home. Credential inheritance
+// is a product behavior with its own test, which opts back in explicitly.
+process.env.BSIM_INHERIT_CREDENTIALS = '0';
 
 process.on('exit', () => {
   try {

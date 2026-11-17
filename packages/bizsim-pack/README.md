@@ -276,11 +276,17 @@ inventory is `bsim doctor --data [--json]`.
   read-only snapshots of the run manual/templates; drift is warned, not used as
   authority.
 - **Cache**: none.
-- **Secrets**: none; provider credentials are DSH's concern. Web fetches are
-  denied by the host half when a run has a `restricted` or `secret` source.
-- **Configuration**: no row `Config`; the rows are static and constants (for
-  example the receipt walk-up depth of 8) live in code. Add `Config` only
-  when a value is genuinely user-tunable.
+- **Secrets**: the pack ships none. A fresh DSH home inherits the credential
+  references the user environment already stores (`~/.dsh/.credentials.yaml`, or
+  `$BSIM_CREDENTIALS_HOME`) at boot, missing only and never overwriting a value
+  the launch environment or an existing store supplies; no value is logged. Sign-in
+  records are not copied. `BSIM_INHERIT_CREDENTIALS=0` switches it off. Web
+  fetches are denied by the host half when a run has a `restricted` or `secret`
+  source.
+- **Configuration**: no row `Config` schema; the rows are static and constants
+  (for example the receipt walk-up depth of 8) live in code. The host row reads
+  one optional block from the profile patch — `credentials: { inherit, home,
+  sourceHome }` — and no other value is user-tunable there.
 
 Upgrade/uninstall replaces the installed pack but leaves the case, its agent
 identity, and its artifacts. A case without `agent_pack` is reported as

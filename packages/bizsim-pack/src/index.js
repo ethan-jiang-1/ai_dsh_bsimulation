@@ -8,6 +8,7 @@
 import { readHeadlessAnswerBatch } from './hitl/answers.mjs';
 import { shellEgressDecision, webEgressDecision } from './hitl/egress.mjs';
 import { registerCockpitRoutes } from './cockpit/routes.mjs';
+import { installCredentialInheritance } from './host/credentials.mjs';
 import { installPresentReceipts } from './host/receipts.mjs';
 import { installSessionLink } from './host/session-link.mjs';
 import { resolveRunForSession } from './host/workspace.mjs';
@@ -47,7 +48,14 @@ export function sessionDirectoryOf(ctx, agent) {
   return null;
 }
 
-export function apply(ctx) {
+export function apply(ctx, config = {}) {
+  // A fresh environment must not ask the user for a key it already has
+  // (BUG-095). The seam is provided by a sibling row that may activate after
+  // this one, so the copy waits for it instead of sampling a missing service;
+  // a composition with no seam (headless) leaves this fiber waiting, which is
+  // how the optional cockpit route already behaves.
+  installCredentialInheritance(ctx, config?.credentials);
+
   // Present receipts travel with the case; the log remains the fallback.
   installPresentReceipts(ctx);
 

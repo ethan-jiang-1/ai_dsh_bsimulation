@@ -255,7 +255,9 @@ dsh --profile ${facts.profile} --port ${facts.port}
 \`\`\`
 
 打开打印的 \`http://127.0.0.1:${facts.port}/?token=…\`；首次启动先出现 DSH 的预览
-提示（Continue），随后可能提示登录/API Key（运行推演需要，安装不需要）。在
+提示（Continue）。新环境会继承你已有环境里的模型凭据（默认 DSH home，或
+\`$BSIM_CREDENTIALS_HOME\`；\`BSIM_INHERIT_CREDENTIALS=0\` 关闭），所以只有整台机器
+从未配过凭据时才会提示登录/API Key。在
 **Start 页**（或右侧栏）打开 **新建推演**，在表单里选择项目目录：已有业务项目，
 不要选 \`runs/\` 本身。第一次选择后，页面会记住这个 workspace。
 
@@ -278,8 +280,10 @@ ${facts.cli} list --workspace ~/projects/acme
 ### 5.3 token 与访问
 
 DSH 原生首启的访问门是 token：无 token 401，带 token 303 + 30 天 HttpOnly cookie
-后进 SPA。首次启动还会看到 DSH 的预览提示和登录/API Key 提示；它们不是本插件的
-安装步骤。启动 URL 带 process token，是凭据；不要截图或贴日志。
+后进 SPA。本插件不要求你在页面里再填一次 provider key：新 home 启动时会把用户
+默认 DSH home（或 \`$BSIM_CREDENTIALS_HOME\`）里已有的凭据引用补进当前 home；只有整台
+机器没有可用凭据时 DSH 才会提示登录/API Key。启动 URL 带 process token，是凭据；
+不要截图或贴日志。
 
 ## 六、验证
 

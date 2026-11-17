@@ -101,6 +101,9 @@
     "packages/bizsim-pack/src/hitl/egress.mjs": {
       "maxUncovered": 6
     },
+    "packages/bizsim-pack/src/host/credentials.mjs": {
+      "maxUncovered": 0
+    },
     "packages/bizsim-pack/src/host/receipts.mjs": {
       "maxUncovered": 4
     },
@@ -254,6 +257,9 @@
     "packages/bizsim-pack/src/lib/setup-record.mjs": {
       "maxUncovered": 6
     },
+    "packages/bizsim-pack/src/lib/state.mjs": {
+      "maxUncovered": 10
+    },
     "packages/bizsim-pack/src/lib/trace.mjs": {
       "maxUncovered": 12
     },
@@ -270,9 +276,6 @@
         "reason": "the create-branch filesystem-root guard is unreachable for a path that does not exist; V8 attributes its if-body to these lines in some runs (DA 319 vs 0) and flips the ledger",
         "remove": "when the guard is removed, or a test can execute it"
       }
-    },
-    "packages/bizsim-pack/src/lib/state.mjs": {
-      "maxUncovered": 10
     }
   },
   "client": {
