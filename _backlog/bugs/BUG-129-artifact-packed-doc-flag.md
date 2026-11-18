@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: packed-doc-flag-paths
 ---
 
 # BUG-129: artifact doc scan misses repo paths in command flags

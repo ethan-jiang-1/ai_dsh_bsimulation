@@ -67,6 +67,23 @@ test('the published pack carries no developer-only README or CHANGELOG path', ()
   assert.deepEqual(clean, []);
 });
 
+test('a repo path in a command flag is red in a packed document', () => {
+  const tracked = new Set(valid);
+  const flag = (text) => artifactViolations({
+    files: valid, filename: 'dsh-bizsim-pack-0.1.0.tgz', name: 'dsh-bizsim-pack', version: '0.1.0', tracked,
+    docs: [{ rel: 'README.md', text }],
+  }).join('\n');
+
+  assert.match(flag('Run `bsim pack --out=docs/x.md`.\n'), /repository-only path/, 'equals flag');
+  assert.match(flag('Run `bsim pack --out: docs/x.md`.\n'), /repository-only path/, 'colon flag');
+
+  // URL, pack-relative token, and a diff block stay clean.
+  assert.equal(artifactViolations({
+    files: valid, filename: 'dsh-bizsim-pack-0.1.0.tgz', name: 'dsh-bizsim-pack', version: '0.1.0', tracked,
+    docs: [{ rel: 'README.md', text: 'See https://example.com/docs/x.md and `scaffold/AGENTS.md`.\n\n```diff\n+--out=docs/y.md\n```\n' }],
+  }).length, 0);
+});
+
 test('a tracked declared file missing from the tarball fails', () => {
   const tracked = new Set([...valid, 'src/extra.mjs']);
   const errors = artifactViolations({
