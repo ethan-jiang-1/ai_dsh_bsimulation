@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-18
 severity: P2
 fix: cockpit-cases-settings-freshness
@@ -47,17 +47,33 @@ workspace 的 list 更新（phase/question）”后的 refetch；`Cases` 的 ref
 
 ## 修好判据
 
-- 永久回归: `tests/lib/cockpit/cockpit-cases.e2e.mjs` :: `a workspace list update refetches the cases rows`
+- 永久回归: `tests/contracts/cockpit-cases-client.spec.mjs` :: `a workspace list update refetches the cases rows`
   同时保持初始加载、路径切换、50 路径上限、坏 row 降级、refresh 按钮。
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a workspace list update refetches the cases rows" tests/contracts/cockpit-cases-client.spec.mjs` -> 同一 path 集合下的 list 更新只重渲染，不再请求 `/bizsim/cases`
+- 后绿: 同一命令 -> pass；两个文件相关套件全绿
+- 变异: `pnpm backlog:prove-red BUG-141-cases-no-refetch-on-list-change`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/store.mjs a/packages/bizsim-pack/src/client/store.mjs
+index 2c20915..512c9c3 100644
+--- b/packages/bizsim-pack/src/client/store.mjs
++++ a/packages/bizsim-pack/src/client/store.mjs
+@@ -262,7 +262,7 @@ import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
+             setView(function (current) { return { loading: false, rows: current.rows, error: error.message }; });
+           });
+         return function () { alive = false; };
+-      }, [key, refresh, version[0]]);
++      }, [key, refresh]);
+       return { view: view, items: items, paths: paths, snapshot: snapshot };
+     }
+ 
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/src/client/store.mjs`。同类位置：
-[BUG-140](../_archive/bugs/BUG-140-projection-stale-data-after-no-run.md) 的 projection store 也是
-“新信号没有压过旧数据”。
+fixed by `cockpit-cases-settings-freshness`；落地 `src/client/store.mjs` 的 `useCases`（effect 依赖加入 list revision），回归在 `tests/contracts/cockpit-cases-client.spec.mjs`。
+
+本卡的补丁只包含 reintroduce 自己症状的最小 hunk（141: `useCases` 依赖；145: cases 错误分支；160: save 的 locale 调度；161: read 的 writeSeq 守卫）。

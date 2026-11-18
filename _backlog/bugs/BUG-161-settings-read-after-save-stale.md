@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-18
 severity: P2
 fix: cockpit-cases-settings-freshness
@@ -51,11 +51,29 @@ cockpit 的 “an older response SHALL NOT replace a newer value”
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a read superseded by a save does not overwrite it" tests/contracts/cockpit-settings-client.spec.mjs` -> save 成功后，先发的旧读失败把已保存的表单换成 read error
+- 后绿: 同一命令 -> pass；两个文件相关套件全绿
+- 变异: `pnpm backlog:prove-red BUG-161-settings-read-after-save-stale`（反向补丁见下）
+
+```diff
+diff --git a/packages/bizsim-pack/src/client/settings.mjs b/packages/bizsim-pack/src/client/settings.mjs
+index 822164e..82a3ef2 100644
+--- a/packages/bizsim-pack/src/client/settings.mjs
++++ b/packages/bizsim-pack/src/client/settings.mjs
+@@ -91,8 +91,7 @@ import { normalizePath } from './store.mjs';
+           notifySettings(current);
+         })
+         .catch(function (error) {
+-          // A read that a save already superseded must not surface its failure.
+-          if (seq !== current.loadSeq || writeSeq !== current.writeSeq) return;
++          if (seq !== current.loadSeq) return;
+           current.loading = false;
+           current.error = error.message;
+           notifySettings(current);
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/src/client/settings.mjs`。同类位置：
-[BUG-160](BUG-160-settings-locale-starved-by-failed-save.md) 的 read/write 串行。
+fixed by `cockpit-cases-settings-freshness`；落地 `src/client/settings.mjs`（read 的 catch 也尊重 `writeSeq`），回归在 `tests/contracts/cockpit-settings-client.spec.mjs`。
+
+本卡的补丁只包含 reintroduce 自己症状的最小 hunk（141: `useCases` 依赖；145: cases 错误分支；160: save 的 locale 调度；161: read 的 writeSeq 守卫）。

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-18
 severity: P2
 fix: cockpit-cases-settings-freshness
@@ -46,17 +46,43 @@ Cases 的 refresh 错误路径。`cockpit-cases.e2e.mjs` 覆盖初始坏 row 降
 
 ## 修好判据
 
-- 永久回归: `tests/lib/cockpit/cockpit-cases.e2e.mjs` :: `a failed refresh keeps the last good cases rows`
+- 永久回归: `tests/contracts/cockpit-cases-client.spec.mjs` :: `a failed refresh keeps the last good cases rows`
   同时保持首次加载失败、单 row 降级、retry 按钮。
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a failed refresh keeps the last good cases rows" tests/contracts/cockpit-cases-client.spec.mjs` -> refresh 500 后整个 cases home 被错误页替换，最后一行也看不到
+- 后绿: 同一命令 -> pass；两个文件相关套件全绿
+- 变异: `pnpm backlog:prove-red BUG-145-cases-error-hides-last-rows`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/client/surfaces/cases.mjs a/packages/bizsim-pack/src/client/surfaces/cases.mjs
+index 1f33cbe..4dff064 100644
+--- b/packages/bizsim-pack/src/client/surfaces/cases.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/cases.mjs
+@@ -314,9 +314,7 @@ export function CaseCard(props) {
+       if ((workspacePending || view.loading) && joined.cases.length === 0) {
+         return panel(React.createElement(Skeleton, null));
+       }
+-      // A failed refresh keeps the last good rows; only a home with no rows
+-      // becomes the error page.
+-      if (view.error && joined.cases.length === 0) {
++      if (view.error) {
+         return panel(React.createElement('div', null,
+           React.createElement(StateBox, { error: true }, tr(t, 'cases.error') + ': ' + view.error, retryButton)));
+       }
+@@ -378,7 +376,6 @@ export function CaseCard(props) {
+           })));
+       };
+       return panel(React.createElement('div', null,
+-        view.error ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'cases.error') + ': ' + view.error, retryButton) : null,
+         openError,
+         joined.notRun ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null,
+         renderGroup('needsYou', tr(t, 'cases.needsYou'), groups.needsYou),
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/src/client/surfaces/cases.mjs`。同类位置：
-[BUG-141](BUG-141-cases-no-refetch-on-list-change.md) 的 refresh 信号；
-[BUG-140](../_archive/bugs/BUG-140-projection-stale-data-after-no-run.md) 的“旧数据 vs 新失败”取舍。
+fixed by `cockpit-cases-settings-freshness`；落地 `src/client/surfaces/cases.mjs`（错误页只在无行时；有行时保留并加错误条 + retry），回归在 `tests/contracts/cockpit-cases-client.spec.mjs`。
+
+本卡的补丁只包含 reintroduce 自己症状的最小 hunk（141: `useCases` 依赖；145: cases 错误分支；160: save 的 locale 调度；161: read 的 writeSeq 守卫）。

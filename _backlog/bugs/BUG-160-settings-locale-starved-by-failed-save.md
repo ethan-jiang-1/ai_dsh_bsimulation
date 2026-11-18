@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-18
 severity: P2
 fix: cockpit-cases-settings-freshness
@@ -53,11 +53,31 @@ save。
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a failed save still hands the pending locale off" tests/contracts/cockpit-settings-client.spec.mjs` -> 飞行中的 save 失败后，待处理的 locale 从未写入（900ms 后仍无 locale POST）
+- 后绿: 同一命令 -> pass；两个文件相关套件全绿
+- 变异: `pnpm backlog:prove-red BUG-160-settings-locale-starved-by-failed-save`（反向补丁见下）
+
+```diff
+diff --git a/packages/bizsim-pack/src/client/settings.mjs b/packages/bizsim-pack/src/client/settings.mjs
+index 822164e..0ca1163 100644
+--- a/packages/bizsim-pack/src/client/settings.mjs
++++ b/packages/bizsim-pack/src/client/settings.mjs
+@@ -139,11 +139,6 @@ import { normalizePath } from './store.mjs';
+             current.saving = false;
+             current.saveError = error.message;
+             notifySettings(current);
+-            // A failed user save must not starve a pending locale handoff: the
+-            // interface language still has to reach the file.
+-            if (current.localeWanted && (!next || next.locale !== current.localeWanted)) {
+-              scheduleLocaleRetry(current, current.localeWanted);
+-            }
+             return null;
+           });
+       };
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/src/client/settings.mjs`。同类位置：
-[BUG-161](BUG-161-settings-read-after-save-stale.md) 的 read/write 串行。
+fixed by `cockpit-cases-settings-freshness`；落地 `src/client/settings.mjs`（save 的 catch 在 localeWanted 且本次 save 未带 locale 时调度 locale retry），回归在 `tests/contracts/cockpit-settings-client.spec.mjs`。
+
+本卡的补丁只包含 reintroduce 自己症状的最小 hunk（141: `useCases` 依赖；145: cases 错误分支；160: save 的 locale 调度；161: read 的 writeSeq 守卫）。
