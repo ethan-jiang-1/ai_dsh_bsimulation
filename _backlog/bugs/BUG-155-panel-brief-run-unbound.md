@@ -73,19 +73,10 @@ index b373c0d..4fac16c 100644
      if (gates.length > 0) {
        const result = runGates(runDir, gates);
 diff --git b/packages/bizsim-pack/src/lib/gates/final.mjs a/packages/bizsim-pack/src/lib/gates/final.mjs
-index c9a3a84..4aec4fa 100644
+index ea49c16..0209582 100644
 --- b/packages/bizsim-pack/src/lib/gates/final.mjs
 +++ a/packages/bizsim-pack/src/lib/gates/final.mjs
-@@ -1,7 +1,7 @@
- import path from 'node:path';
- import { decisionRows, hasDecisionTypeAt, latestDecision } from '../ledger.mjs';
- import { exists, read } from '../read.mjs';
--import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.mjs';
-+import { sectionBody, sectionTable, topHeaderValue } from '../md.mjs';
- import { readState } from '../state.mjs';
- import { briefDigest, readBrief, readRegion, regionDigest } from '../brief.mjs';
- import { parseDocument, registerRows } from '../document.mjs';
-@@ -58,43 +58,6 @@ function checkDids(refs, statuses, errors, where) {
+@@ -58,44 +58,6 @@ function checkDids(refs, statuses, errors, where) {
    }
  }
  
@@ -118,8 +109,9 @@ index c9a3a84..4aec4fa 100644
 -  for (const ref of new Set([...String(cells[columns[4]] ?? '').matchAll(/SRC-\d+/g)].map((match) => match[0]))) {
 -    if (!sources.has(ref)) errors.push(`FINAL source map ${claim} cites ${ref}, which is not in basis/sources.json`);
 -  }
--  for (const file of new Set(String(cells[columns[4]] ?? '').match(EVIDENCE_FILE) ?? [])) {
--    if (file.includes('://') || !exists(path.join(runDir, file))) {
+-  const evidenceCell = String(cells[columns[4]] ?? '').replace(/https?:\/\/\S+/g, ' ');
+-  for (const file of new Set(evidenceCell.match(EVIDENCE_FILE) ?? [])) {
+-    if (!exists(path.join(runDir, file))) {
 -      errors.push(`FINAL source map ${claim} names evidence ${file}, which does not exist in the case`);
 -    }
 -  }
@@ -129,7 +121,7 @@ index c9a3a84..4aec4fa 100644
  function checkSourceMap(runDir, text, statuses, errors) {
    const table = sectionTable(text, 'Evidence map');
    if (!table) {
-@@ -122,7 +85,6 @@ function checkSourceMap(runDir, text, statuses, errors) {
+@@ -123,7 +85,6 @@ function checkSourceMap(runDir, text, statuses, errors) {
      for (const id of [...new Set([...String(cells[columns[3]] ?? '').matchAll(/DEC-\d+/g)].map((match) => match[0]))]) {
        if (!decisionExists(runDir, id)) errors.push(`FINAL source map cites ${id}, which is not in decisions/DECISIONS.md`);
      }
@@ -137,37 +129,7 @@ index c9a3a84..4aec4fa 100644
    }
  }
  
-@@ -141,10 +103,8 @@ export function checkFinal(runDir) {
-   const v9 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 9;
-   const sections = v9 ? V9_FINAL_SECTIONS : FINAL_SECTIONS;
-   for (const section of sections) {
--    // Evidence map has its own empty-table check; Open gaps has its own disclosure check.
--    if (section === 'Evidence map' || section === 'Open gaps') continue;
-+    if (section === 'Evidence map') continue;
-     if (sectionBody(text, section) === null) errors.push(`FINAL missing section: ${section}`);
--    else if (!hasSectionContent(text, section)) errors.push(`FINAL section is empty: ${section}`);
-   }
-   if (/\b(TBD|TODO)\b/i.test(text)) errors.push('FINAL contains TBD/TODO');
- 
-@@ -165,17 +125,6 @@ export function checkFinal(runDir) {
- 
-   const v5 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 5;
-   const statuses = v5 ? didStatuses(runDir) : new Map();
--  if (v5) {
--    const file = path.join(runDir, 'assessment/DECISIONS.md');
--    if (exists(file)) {
--      const ids = new Set();
--      for (const cells of registerRows(parseDocument(read(file)), /^D-\d+$/)) {
--        if (!/^D-\d+$/.test(cells[0])) continue;
--        if (ids.has(cells[0])) errors.push(`assessment/DECISIONS.md lists ${cells[0]} more than once`);
--        else ids.add(cells[0]);
--      }
--    }
--  }
-   const disposition = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated']);
- 
-   if (v5) {
-@@ -211,13 +160,9 @@ export function checkFinal(runDir) {
+@@ -212,9 +173,6 @@ export function checkFinal(runDir) {
      for (const id of ids) {
        if (!decisionExists(runDir, id)) errors.push(`FINAL Human decision record cites ${id}, which is not in decisions/DECISIONS.md`);
      }
@@ -176,22 +138,14 @@ index c9a3a84..4aec4fa 100644
 -    }
    }
    const openGaps = sectionBody(text, 'Open gaps');
--  if (openGaps === null) errors.push('FINAL missing section: Open gaps');
--  else if (!hasSectionContent(text, 'Open gaps')) errors.push('FINAL Open gaps is empty; disclose a gap or write "none"');
-+  if (openGaps !== null && openGaps === '') errors.push('FINAL Open gaps is empty; disclose a gap or write "none"');
-   if (!hasDecisionTypeAt(runDir, 'candidate_disposition', ['reviewed', 'validated'])) {
-     errors.push('decisions/DECISIONS.md has no candidate_disposition (H2) row recorded at reviewed or validated');
-   }
+   if (openGaps === null) errors.push('FINAL missing section: Open gaps');
 diff --git b/packages/bizsim-pack/src/lib/gates/panel.mjs a/packages/bizsim-pack/src/lib/gates/panel.mjs
-index bf4ce93..02ea898 100644
+index bb2aa16..7e8c568 100644
 --- b/packages/bizsim-pack/src/lib/gates/panel.mjs
 +++ a/packages/bizsim-pack/src/lib/gates/panel.mjs
-@@ -1,9 +1,8 @@
- import fs from 'node:fs';
- import path from 'node:path';
+@@ -3,7 +3,6 @@ import path from 'node:path';
  import { labeledLines, parseDocument, unfencedText } from '../document.mjs';
--import { sectionBody, sectionContentLines, topHeaderValue } from '../md.mjs';
-+import { sectionBody, topHeaderValue } from '../md.mjs';
+ import { sectionBody, sectionContentLines, topHeaderValue } from '../md.mjs';
  import { exists, read } from '../read.mjs';
 -import { readState } from '../state.mjs';
  
@@ -213,39 +167,34 @@ index bf4ce93..02ea898 100644
    for (const row of rows) {
      if (row.value === '') errors.push(`brief.md: unfilled field "${row.label}"`);
    }
-@@ -46,27 +41,11 @@ const PLACEHOLDER_REPORT = /^(tbd|todo|pending|n\/a|<.*>|-|—)$/i;
- /** The content of one report: a real grammar section or a document-header key. */
- function reportContent(text, label) {
-   const body = sectionBody(text, label);
--  if (body !== null) return sectionContentLines(text, label)[0] ?? '';
--  return topHeaderValue(text, label);
--}
--
+@@ -50,26 +45,6 @@ function reportContent(text, label) {
+   return topHeaderValue(text, label);
+ }
+ 
 -/** The chair's consensus and dissent must agree with the verdict values (BUG-156). */
 -function checkChairConsistency(text, verdicts, errors) {
 -  const values = [...new Set(verdicts.map((verdict) => String(verdict ?? '').trim().toLowerCase()).filter(Boolean))];
 -  if (values.length === 0) return;
 -  const consensus = String(reportContent(text, 'consensus') ?? '').toLowerCase();
 -  const dissent = String(reportContent(text, 'dissent') ?? '').trim().toLowerCase();
--  const noDissent = /^(none|n\/a|—|-)$/.test(dissent);
+-  const dissentWord = dissent.replace(/[.!]+$/g, '').trim();
+-  const noDissent = /^(none|no dissent|n\/a|—|-)$/.test(dissentWord);
 -  if (values.length === 1) {
--    if (!consensus.startsWith(values[0])) {
+-    if (!new RegExp(`\\b${values[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(consensus)) {
 -      errors.push(`PANEL consensus "${consensus}" does not agree with the verdicts (all ${values[0]})`);
 -    }
 -    return;
 -  }
 -  if (!/\b(mixed|split)\b/.test(consensus)) {
 -    errors.push('PANEL consensus must say mixed or split when the verdicts differ');
-+  if (body !== null) {
-+    const firstLine = body.split('\n').map((line) => line.trim()).find(Boolean) ?? '';
-+    return firstLine;
-   }
+-  }
 -  if (noDissent) errors.push('PANEL dissent is none while the verdicts differ');
-+  return topHeaderValue(text, label);
- }
- 
+-}
+-
  /** The chair must report the four things the spec names, not just create the file. */
-@@ -112,14 +91,8 @@ export function checkPanel(runDir) {
+ function checkPanelReport(text) {
+   const errors = [];
+@@ -113,14 +88,8 @@ export function checkPanel(runDir) {
    for (const rel of ['panel/RUBRIC.md', 'panel/brief.md', 'panel/PANEL.md']) {
      if (!exists(path.join(runDir, rel))) errors.push(`missing ${rel}`);
    }
@@ -261,7 +210,7 @@ index bf4ce93..02ea898 100644
    const panelPath = path.join(runDir, 'panel/PANEL.md');
    if (exists(panelPath)) errors.push(...checkPanelReport(read(panelPath)));
    const dir = path.join(runDir, 'panel/verdicts');
-@@ -128,17 +101,13 @@ export function checkPanel(runDir) {
+@@ -129,17 +98,13 @@ export function checkPanel(runDir) {
    } else {
      const files = fs.readdirSync(dir).filter((file) => file.endsWith('.json'));
      if (files.length < 3) errors.push(`panel needs >=3 verdicts, found ${files.length}`);

@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: cockpit-projection-freshness
+fix: none
 ---
 
 # BUG-140: the projection keeps stale data after a no-run response
