@@ -1544,7 +1544,7 @@ P2 卡（`fix: none`、`修就绪`），其余 7 个转为候选记录。
 | R38-H4 | 坏 `runs/` 在 cases home 里可见 | `readCase` 的 error 降级契约 | **refuted（契约一致）** — project workspace 要求 `runs/` 是目录；`runs` 文件不是 project，isWorkspace false 正确 |
 | R38-H5 | import 拒绝 end marker 之后的字节 | tar 完整性 | **refuted（加固）** — USTAR 读标准忽略 end marker 后字节；不是 manifest file，P3 |
 | R38-H6 | packed doc 的 Windows 风格 repo path 也红 | BUG-129 的 flag 规则 | **refuted（不是 repo path）** — 仓库路径是 POSIX `/`；反斜杠是 Markdown 转义/Windows 拼写，P3 |
-| R38-H7 | same-basename redirect 目标必须是当前产品 | BUG-101/127/128 的 product 规则 | **refuted** — 同 basename 假文件仍绿 → [BUG-136](../bugs/BUG-136-surface-same-basename-target.md) |
+| R38-H7 | same-basename redirect 目标必须是当前产品 | BUG-101/127/128 的 product 规则 | **refuted** — 同 basename 假文件仍绿 → [BUG-136](../_archive/bugs/BUG-136-surface-same-basename-target.md) |
 | R38-H8 | export 拒绝非普通文件而不是静默丢 | symlink 已经拒绝的先例 | **refuted（加固）** — FIFO 不是合法 case 文件；拒绝比静默跳过好，但不是产品缺陷 |
 | R38-H9 | export 不在用户 `input/` 里全局跳过 manifest.json/*.tar | case 的 input 是用户数据 | **refuted（文档行为）** — 80-case-data 明确列 manifest.json/*.tar 为 excluded；不是隐藏缺陷 |
 | R38-H10 | dot-directory 的 identity/terms 仍被覆盖 | BUG-125/126 的修复 | **confirmed** — `src/<hidden>/x.mjs` 进 digest；`presets/<hidden>/SKILL.md` 的 term 红 |

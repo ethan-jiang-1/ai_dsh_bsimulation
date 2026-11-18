@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: redirect-declared-targets
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:ab0c2aef-de81-4c72-98a8-700feadad489
+review_note: backlog:prove-red BUG-136 RED then GREEN (not ok 1 - a same-basename redirect target must be the current product); independent review PASS WITH FINDINGS (missing-entry untested, no map agreement, short fixture chain) — all fixed; the repository's rows stay green; verify:fast PASS
 ---
 
 # BUG-136: surface accepts a same-basename redirect target that is the wrong product
