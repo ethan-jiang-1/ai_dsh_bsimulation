@@ -69,6 +69,7 @@ These changes have no spec delta. They define how the repository works, not how 
 case runs; keep them for provenance and do not read them as runtime contract.
 
 - `2026-11-17-frozen-example-scope` — the redirect ledger's coverage check asks git history whether a frozen token was ever tracked: a synthetic example is not a retired-path claim, while a tracked-and-gone path, a no-git tree, and a shallow clone keep the claim.
+- `2026-11-18-packed-doc-flag-paths` — a repository path after `=`/`:` in a shipped document's backticked command (`--out=docs/x.md`) fails the artifact check like prose; the URL exemption, pack-relative tokens, and diff fences are unchanged.
 - `2026-11-18-redirect-successor-integrity` — a redirect row names the current product: a directory row lands on a directory the contract declares as a group, and a renamed file row's `pnpm` script reaches the target through its static import closure.
 - `2026-11-18-retired-resolver-tests` — two tests assert the current resolver contract (a `.ts` CLI is refused; a checkout-shaped `packages/bizsim-pack` above a case is not a branch) instead of the retired `tsx` invocation and repository fallback; test lag from `run-cli-identity`, no product change.
 - `2026-11-18-evidence-vs-prose` — `docs-links` does not resolve links or inline paths inside a ```diff/~~~diff evidence block (a reverse patch is data, relative to the patched files); an unclosed opener stays prose, and a dead link in prose or a ```sh example is still reported.

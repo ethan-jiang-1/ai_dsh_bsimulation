@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: packed-doc-flag-paths
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:5e157088-e45a-4dc9-aec3-6f3338cb26c2
+review_note: backlog:prove-red BUG-129 RED then GREEN (not ok 1 - a repo path in a command flag is red in a packed document); review PASS WITH FINDINGS (the colon case was vacuous) — tightened to --out:docs/x.md; checkPackArtifact green on the real pack; verify:fast PASS
 ---
 
 # BUG-129: artifact doc scan misses repo paths in command flags
