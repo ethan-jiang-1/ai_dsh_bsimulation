@@ -2,32 +2,32 @@
 
 ## 1. Red tests
 
-- [ ] 1.1 `tests/cli/setup.e2e.mjs` :: `a valueless --port is a usage error, not port 1`
-- [ ] 1.2 `tests/cli/setup.e2e.mjs` :: `a version-changing upgrade is a doctor warning, not a failure`
-- [ ] 1.3 `tests/cli/setup.e2e.mjs` :: `the doctor command setup prints for a no-workspace setup exits 0`
-- [ ] 1.4 `tests/cli/setup.e2e.mjs` :: `doctor uses the recorded dsh when no --dsh is given`
-- [ ] 1.5 `tests/cli/setup-boundaries.e2e.mjs` :: `a failed dsh preflight leaves no created workspace`
-- [ ] 1.6 `tests/installation/setup-doctor-boundaries.e2e.mjs` :: `a symlinked spelling of the same home passes`
+- [x] 1.1 `tests/cli/setup.e2e.mjs` :: `a valueless --port is a usage error, not port 1`
+- [x] 1.2 `tests/cli/setup.e2e.mjs` :: `a version-changing upgrade is a doctor warning, not a failure`
+- [x] 1.3 `tests/cli/setup.e2e.mjs` :: `the doctor command setup prints for a no-workspace setup exits 0`
+- [x] 1.4 `tests/cli/setup.e2e.mjs` :: `doctor uses the recorded dsh when no --dsh is given`
+- [x] 1.5 `tests/cli/setup-boundaries.e2e.mjs` :: `a failed dsh preflight leaves no created workspace`
+- [x] 1.6 `tests/installation/setup-doctor-boundaries.e2e.mjs` :: `a symlinked spelling of the same home passes`
 
 ## 2. Implementation
 
-- [ ] 2.1 `setup.mjs`: a boolean flag value is a usage error; the port is parsed before the host
-- [ ] 2.2 `setup.mjs`: the host preflight runs before `--create`
-- [ ] 2.3 `setup.mjs`: the printed doctor line carries `--workspace` and `--dsh`
-- [ ] 2.4 `doctor.mjs`: a version-changing digest mismatch is a warning; the recorded dsh is probed
-- [ ] 2.5 `doctor.mjs`: homes compare by real path; a no-workspace record is a warning
-- [ ] 2.6 `doctor.mjs`: the setup-record rows move to a helper (complexity)
+- [x] 2.1 `setup.mjs`: a boolean flag value is a usage error; the port is parsed before the host
+- [x] 2.2 `setup.mjs`: the host preflight runs before `--create`
+- [x] 2.3 `setup.mjs`: the printed doctor line carries `--workspace` and `--dsh`
+- [x] 2.4 `doctor.mjs`: a version-changing digest mismatch is a warning; the recorded dsh is probed
+- [x] 2.5 `doctor.mjs`: homes compare by real path; a no-workspace record is a warning
+- [x] 2.6 `doctor.mjs`: the setup-record rows move to a helper (complexity)
 
 ## 3. Sighting
 
-- [ ] 3.1 Real entry: the six named tests pass with a fake host and a real profile
-- [ ] 3.2 Falsifier: restore any one behavior; its named regression goes red
+- [x] 3.1 Real entry: the six named tests pass with a fake host and a real profile
+- [x] 3.2 Falsifier: restore any one behavior; its named regression goes red
 
 ## 4. Landing
 
-- [ ] 4.1 `pnpm test:census`
-- [ ] 4.2 `pnpm backlog:prove-red` for BUG-147/149/150/157/158/159
-- [ ] 4.3 `pnpm test:spec`, `pnpm test:e2e`, `pnpm export-dist` re-cut, `pnpm verify:fast`
+- [x] 4.1 `pnpm test:census`
+- [x] 4.2 `pnpm backlog:prove-red` for BUG-147/149/150/157/158/159
+- [x] 4.3 `pnpm test:spec`, `pnpm test:e2e`, `pnpm export-dist` re-cut, `pnpm verify:fast`
 
 ## Delivery Record
 

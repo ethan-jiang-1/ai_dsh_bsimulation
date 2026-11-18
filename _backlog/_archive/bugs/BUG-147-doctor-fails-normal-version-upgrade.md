@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: setup-doctor-hygiene
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:f5469483-630b-4cb0-a8fe-ed6cd365c2e7
+review_note: backlog:prove-red BUG-147 RED then GREEN (not ok 1 - a version-changing upgrade is a doctor warning, not a failure); independent review PASS WITH FINDINGS (node-script host path, valueless --dsh, comment overclaim) — all fixed; deltas keep every existing scenario; verify:fast PASS
 ---
 
 # BUG-147: doctor hard-fails a normal version-changing pack upgrade

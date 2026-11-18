@@ -9,11 +9,12 @@ environment doctor.
 
 ### Requirement: Setup records an installed deployment
 
-`bsim setup` SHALL resolve the home and profile, ensure the profile exists through
-the native `dsh` commands, and verify the pack is in `dsh.profile.bundles` and on
-disk. Only then SHALL it write the record (workspace, port, pack identity, CLI
-path, start command). It SHALL NOT install a package, write a profile row/patch,
-or add a product default. It MAY create the bare web profile when missing.
+`bsim setup` SHALL resolve the home and profile, ensure the profile exists through the
+native `dsh` commands, and verify the pack is in `dsh.profile.bundles` and on disk. Only
+then SHALL it write the record (workspace, port, pack identity, CLI path, start command).
+It SHALL NOT install a package, write a profile row/patch, or add a product default. It MAY
+create the bare web profile when missing. A valueless flag is a usage error, and a failed
+host preflight leaves no created workspace.
 
 #### Scenario: A copied pack
 
@@ -59,13 +60,24 @@ or add a product default. It MAY create the bare web profile when missing.
 - **THEN** setup exits non-zero with the host command or the user-owned setting,
   and writes nothing
 
+#### Scenario: A flag without its value
+
+- **WHEN** `--port` (or another flag that needs a value) is passed with nothing after it
+- **THEN** setup exits non-zero with a usage error and writes no record
+
+#### Scenario: A failed host preflight
+
+- **WHEN** the host is missing and `--workspace <new> --create` was passed
+- **THEN** setup exits non-zero and the new workspace was not created
+
 ### Requirement: Doctor reports environment readiness
 
 `bsim doctor` SHALL verify the recorded home, profile, package dependency,
-`dsh.profile.bundles` roster, installed pack identity, workspace or run-set type
-and boundary, workspace confinement, and port against the live deployment, and
-report the DSH binary/mode. It SHALL exit 0 only when no error remains; it SHALL
-NOT write or install anything.
+`dsh.profile.bundles` roster, installed pack identity, workspace or run-set type and
+boundary, and port against the live deployment, and report the DSH binary/mode. It SHALL
+exit 0 only when no error remains; it SHALL NOT write or install anything. A
+version-changing upgrade SHALL be a warning; the recorded `dsh` SHALL be probed; and a
+symlinked spelling of the recorded home SHALL be the same home.
 
 #### Scenario: A clean setup
 
@@ -108,6 +120,22 @@ NOT write or install anything.
 
 - **WHEN** `--port` is not an integer from 1 through 65535
 - **THEN** doctor exits non-zero with a `FAIL port` line, not a raw Node error
+
+#### Scenario: A version-changing upgrade
+
+- **WHEN** the installed pack version differs from `setup.json#pack` and the digest changed
+  with it
+- **THEN** doctor reports a warning and exits 0
+
+#### Scenario: A custom host
+
+- **WHEN** setup recorded a `dsh` path outside `PATH` and doctor runs without `--dsh`
+- **THEN** doctor probes the recorded host and passes
+
+#### Scenario: A symlinked home
+
+- **WHEN** `--home` names a symlink to the recorded home
+- **THEN** the home check passes
 
 ### Requirement: The new-case route writes only under the workspace's run set
 

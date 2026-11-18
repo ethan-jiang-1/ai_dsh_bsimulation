@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: setup-doctor-hygiene
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:f5469483-630b-4cb0-a8fe-ed6cd365c2e7
+review_note: backlog:prove-red BUG-149-setup-valueless-port-records-one RED then GREEN (its own named regression, minimal hunk patch)
 ---
 
 # BUG-149: a valueless --port silently records port 1
