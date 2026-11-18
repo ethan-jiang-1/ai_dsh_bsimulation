@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-19
 severity: P1
 fix: run-protocol-integrity-2
@@ -52,12 +52,50 @@ advance 不变；同相位修复不变；被移动的 run 必须拒绝且不写 
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="a parked advance refuses a run that moved while it waited" tests/lib/run/state.e2e.mjs` -> `the parked advance must refuse a moved run (got: ... "phase": "basis" ...)`（exit 0，相位回退）
-- 后绿: 同一命令 -> pass；`phase=simulated` 保留，stderr 含 `run moved while the advance was parked`
+- 先红: `node --test --test-name-pattern="a parked advance refuses a run that moved while it waited" tests/lib/run/state.e2e.mjs` -> 见下方先红行
+- 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-165-advance-toctou-lock-stale`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/state.mjs a/packages/bizsim-pack/src/lib/state.mjs
+index b864781..dd0e30b 100644
+--- b/packages/bizsim-pack/src/lib/state.mjs
++++ a/packages/bizsim-pack/src/lib/state.mjs
+@@ -372,14 +372,9 @@ export function withLock(runDir, fn) {
+   }
+ }
+ 
+-export function mutateState(runDir, mutate, options = {}) {
++export function mutateState(runDir, mutate) {
+   return withLock(runDir, () => {
+     const state = readState(runDir);
+-    // A writer that decided on an earlier snapshot can refuse instead of
+-    // overwriting a fact another writer committed while it was parked.
+-    if (typeof options.expect === 'function' && !options.expect(state)) {
+-      throw new Error(options.staleMessage ?? `run state changed since it was read (revision ${state.revision}); reread and retry`);
+-    }
+     const next = { ...state };
+     mutate(next);
+     next.updated_at = nowIso();
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs a/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs
+index 7c24d0f..b373c0d 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs
+@@ -186,12 +186,6 @@ export const advance = {
+       draft.phase = target;
+       draft.status = target === 'closed' ? 'closed_unpublished' : target === 'reviewed' ? 'human_review_needed' : 'draft_by_agent';
+       if (target === 'simulated') draft.basis_digest = basisDigest(runDir);
+-    }, {
+-      // The transition and gates were decided on the snapshot read above; if the
+-      // run moved while this advance waited for the lock, applying the target
+-      // would overwrite the newer commit (even backwards).
+-      expect: (fresh) => fresh.phase === state.phase && fresh.revision === state.revision,
+-      staleMessage: `run moved while the advance was parked: expected ${state.phase}@${state.revision}, found a newer state; rerun bsim advance --to ${target}`,
+     });
+     appendCheckLog(runDir, `advance:${target}`, true, gates.length ? `gates ${gates.join('+')} PASS` : 'no gate');
+     process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`);
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs` +
-`packages/bizsim-pack/src/lib/state.mjs`。同类位置：`publish`/`publish` 的
-status 写也走 `mutateState`，但它们没有“先读后判”的窗口。
+fixed by `run-protocol-integrity-2`；owner `packages/bizsim-pack/src/lib/state.mjs` + `packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs`（165）、`.../rerun.mjs`（166）、`src/lib/ledger.mjs`（167），回归在 `tests/lib/run/state.e2e.mjs`。`mutateState` 的 expectation 钩子 + `advance` 传 phase/revision；不含 rerun/ledger。

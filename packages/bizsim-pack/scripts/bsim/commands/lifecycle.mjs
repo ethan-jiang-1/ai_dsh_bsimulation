@@ -178,11 +178,9 @@ export const advance = {
       appendCheckLog(runDir, `advance:${target}`, false, routeProblem);
       throw new Error(routeProblem);
     }
-    // Freeze the execution projection while the log is still reachable. A closed
-    // run outlives its DSH home; without this the only account of what happened
-    // leaves with the home. Best-effort: it must never fail the transition.
-    if (target === 'closed') freezeTraceSummary(runDir);
-    const next = mutateState(runDir, (draft) => {
+    let next;
+    try {
+      next = mutateState(runDir, (draft) => {
       draft.phase = target;
       draft.status = target === 'closed' ? 'closed_unpublished' : target === 'reviewed' ? 'human_review_needed' : 'draft_by_agent';
       if (target === 'simulated') draft.basis_digest = basisDigest(runDir);
@@ -192,7 +190,21 @@ export const advance = {
       // would overwrite the newer commit (even backwards).
       expect: (fresh) => fresh.phase === state.phase && fresh.revision === state.revision,
       staleMessage: `run moved while the advance was parked: expected ${state.phase}@${state.revision}, found a newer state; rerun bsim advance --to ${target}`,
-    });
+      });
+    } catch (error) {
+      // The pre-gate write normalized CURRENT from the snapshot; a refused
+      // advance must leave the derived view matching the state that won.
+      try {
+        writeCurrent(runDir, readState(runDir));
+      } catch {
+        /* the state is unreadable; the original error is the useful one */
+      }
+      throw error;
+    }
+    // Freeze the execution projection while the log is still reachable. A closed
+    // run outlives its DSH home; without this the only account of what happened
+    // leaves with the home. Best-effort: it must never fail the transition.
+    if (target === 'closed') freezeTraceSummary(runDir);
     appendCheckLog(runDir, `advance:${target}`, true, gates.length ? `gates ${gates.join('+')} PASS` : 'no gate');
     process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`);
     return 0;

@@ -38,12 +38,12 @@ It SHALL keep `input/`, `basis/`, and the record, and SHALL NOT write a second s
 
 ### Requirement: PEV follows the active candidate
 
-For a v4+ run, PEV-C SHALL be read per set member, with history keyed by candidate, PLAN
-digest, round, iteration, and verdict. H2 SHALL wait for a current-round pass on every
-member. A PLAN revision SHALL invalidate that member's pass and require an H1 set answer
-confirming unchanged membership, then re-comparison. A single selection SHALL NOT replace a
-confirmed set. Each candidate gets one attempt plus two retries; after both fail the run
-stays blocked with no disposition, H2, or FINAL.
+For a v4+ run, PEV-C SHALL be read per confirmed set member, with append-only history
+keyed by candidate, PLAN digest, round, iteration, and verdict. H2 SHALL wait for a
+current-round pass on every member. A PLAN revision SHALL invalidate that member's pass and
+require an H1 set answer confirming unchanged membership. A single selection SHALL NOT
+replace a confirmed set. Each candidate gets one attempt plus two retries; after both fail
+the run stays blocked with no disposition, H2, or FINAL.
 
 #### Scenario: One candidate remains unvalidated
 

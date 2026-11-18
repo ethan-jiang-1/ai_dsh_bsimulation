@@ -33,10 +33,15 @@ function isPresentedFinal(event, finalPath, runDir) {
     && files.some((file) => typeof file?.path === 'string' && resolve(file.path) === target);
 }
 
-function accept(runDir, source) {
+function accept(runDir, source, expected = null) {
   const next = mutateState(runDir, (draft) => {
     draft.status = 'accepted_working_view';
-  });
+  }, expected ? {
+    // The evidence scan ran against `expected`; a run that moved since must not
+    // be accepted on that stale read.
+    expect: (fresh) => fresh.phase === expected.phase && fresh.status === expected.status && fresh.revision === expected.revision,
+    staleMessage: 'run moved while publish was verifying the presentation; reread and retry',
+  } : {});
   appendCheckLog(runDir, 'publish', true, `FINAL presented: deliverables/FINAL.md (${source})`);
   return next;
 }
@@ -148,7 +153,7 @@ export function publishRun(runDir) {
   if (lookup.log) {
     if (receipt) {
       const found = scan(lookup.log, (event) => Number.isInteger(event?.seq) && event.seq === receipt.seq);
-      if (found.error) return accept(runDir, 'receipt-only; session log unreadable');
+      if (found.error) return accept(runDir, 'receipt-only; session log unreadable', state);
       if (!reconciles(receipt, found.event, final, runDir)) {
         const prefix = eventNamesOutsidePath(found.event, runDir) ? `${RULE.CONTAINMENT}: ` : '';
         fail(
@@ -157,7 +162,7 @@ export function publishRun(runDir) {
             + 'the receipt seq must name a deliverables/presented event for this session, and a shared call id must match',
         );
       }
-      return accept(runDir, 'session log');
+      return accept(runDir, 'session log', state);
     }
     const found = scan(lookup.log, (event) => isPresentedFinal(event, final, runDir));
     if (found.error) {
@@ -174,7 +179,7 @@ export function publishRun(runDir) {
         `${prefix}cannot publish: no matching receipt at ${receiptFile} and no deliverables/presented record for deliverables/FINAL.md in ${state.session_id}; call present on FINAL, then publish`,
       );
     }
-    return accept(runDir, 'session log');
+    return accept(runDir, 'session log', state);
   }
 
   // No readable log: the receipt is the evidence that travelled with the case.
@@ -182,7 +187,7 @@ export function publishRun(runDir) {
     const generation = lookup.unsupported?.length
       ? `; unsupported session generation ${lookup.unsupported.join(', ')}`
       : '';
-    return accept(runDir, `receipt-only${generation}`);
+    return accept(runDir, `receipt-only${generation}`, state);
   }
 
   if (!lookup.home) {

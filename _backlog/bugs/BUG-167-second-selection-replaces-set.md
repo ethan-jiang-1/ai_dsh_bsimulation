@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-19
 severity: P2
 fix: run-protocol-integrity-2
@@ -49,11 +49,30 @@ run-protocol 的 “a second set answer not opened by an owner PLAN revision”�
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a single selection cannot replace a confirmed set" tests/lib/run/comparison-set.e2e.mjs` -> 见下方先红行
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-167-second-selection-replaces-set`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/ledger.mjs a/packages/bizsim-pack/src/lib/ledger.mjs
+index adb8a9e..e1c5e0e 100644
+--- b/packages/bizsim-pack/src/lib/ledger.mjs
++++ a/packages/bizsim-pack/src/lib/ledger.mjs
+@@ -203,12 +203,6 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
+         }
+         effectiveCandidate = ids.join(',');
+       } else if (option === 'select' && candidate !== 'none') {
+-        // A confirmed set is the H1 fact; one selection may pick a member, but a
+-        // candidate outside the set would silently replace it (BUG-167).
+-        const members = comparisonSet(runDir);
+-        if (members && !members.includes(candidate)) {
+-          throw new Error('a single selection cannot replace the confirmed comparison set; record a PLAN revision and reconfirm the set');
+-        }
+         if (!/^[A-Za-z0-9._-]+$/.test(candidate)) throw new Error(`invalid candidate id: ${candidate}`);
+         const dir = path.join(runDir, 'candidates', candidate);
+         if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/src/lib/ledger.mjs`。同类位置：
-[BUG-166](BUG-166-rerun-stale-comparison-round.md) 的 set 作用域。
+fixed by `run-protocol-integrity-2`；owner `packages/bizsim-pack/src/lib/state.mjs` + `packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs`（165）、`.../rerun.mjs`（166）、`src/lib/ledger.mjs`（167），回归在 `tests/lib/run/comparison-set.e2e.mjs`。`ledger` 的 `--candidate` 分支在已确认 set 外拒绝；不含 rerun/state。

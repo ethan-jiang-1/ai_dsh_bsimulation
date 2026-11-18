@@ -107,5 +107,7 @@ test('a material rerun starts a fresh comparison round', () => {
   assert.equal(rerun.status, 0, rerun.stderr);
   assert.equal(readState(runDir).comparison_round ?? 0, 0, 'a rerun starts a fresh comparison round');
   assert.equal(comparisonSet(runDir), null, 'the old set does not carry into the new iteration');
+  const pev = runGate(runDir, 'pev');
+  assert.doesNotMatch(pev.errors.join('; '), /comparison round/, 'the archived round does not arm the PEV set flow');
 });
 

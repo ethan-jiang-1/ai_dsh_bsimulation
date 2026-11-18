@@ -222,15 +222,15 @@ test('a parked advance refuses a run that moved while it waited', async () => {
   const helper = path.join(runDir, '..', '..', 'mover.mjs');
   fs.writeFileSync(helper, `import { withLock, mutateState } from ${JSON.stringify(stateModule)};\n`
     + `withLock(${JSON.stringify(runDir)}, () => {\n`
-    + "  const hold = Date.now() + 400; while (Date.now() < hold) {}\n"
+    + "  const hold = Date.now() + 900; while (Date.now() < hold) {}\n"
     + `  mutateState(${JSON.stringify(runDir)}, (draft) => { draft.phase = 'basis'; });\n`
     + "  const gap = Date.now() + 50; while (Date.now() < gap) {}\n"
     + `  mutateState(${JSON.stringify(runDir)}, (draft) => { draft.phase = 'simulated'; });\n`
-    + "  const tail = Date.now() + 500; while (Date.now() < tail) {}\n"
+    + "  const tail = Date.now() + 300; while (Date.now() < tail) {}\n"
     + '});\n', 'utf8');
   const mover = spawn(process.execPath, [helper], { stdio: 'ignore' });
   const moverExit = new Promise((resolve) => mover.on('exit', resolve));
-  await new Promise((resolve) => setTimeout(resolve, 150));
+  await new Promise((resolve) => setTimeout(resolve, 200));
   const child = spawn(process.execPath, [at('packages/bizsim-pack/scripts/bsim/cli.mjs'), 'advance', runDir, '--to', 'basis']);
   let output = '';
   child.stdout.on('data', (chunk) => { output += chunk; });
@@ -241,5 +241,6 @@ test('a parked advance refuses a run that moved while it waited', async () => {
   assert.notEqual(code, 0, `the parked advance must refuse a moved run (got: ${output})`);
   assert.match(output, /moved while the advance was parked/);
   assert.equal(readState(runDir).phase, 'simulated', 'the advance did not overwrite the committed phase');
+  assert.match(fs.readFileSync(path.join(runDir, 'CURRENT.md'), 'utf8'), /- phase: simulated/, 'the derived view matches the winning state');
 });
 

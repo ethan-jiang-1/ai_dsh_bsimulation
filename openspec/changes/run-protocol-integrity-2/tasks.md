@@ -36,6 +36,10 @@
 - 先红检查: before the fix the parked advance exited 0 and wrote `phase=basis` over the committed `simulated`; the rerun left `comparison_round: 1` and the old set readable; a `--candidate C9` selection exited 0 and appended a second select row.
 - 未执行的检查: full `pnpm verify` (including `pack-install`) at the branch close; no L1-L4 face (run protocol).
 
+## Review and corrections
+
+The independent review found (1) a refused advance still rewrote CURRENT from its stale snapshot and `publish` shared the same unguarded read-then-write; (2) the delta dropped key PEV wording and duplicated a scenario heading; (3) the rerun regression did not assert the PEV gate. All fixed: the refusal repairs CURRENT from the winning state, `publish` passes the same expectation, the delta restores the wording under the shape budget, and the rerun test asserts the gate no longer reads the archived round. The 165 test also asserts CURRENT and uses wider timing margins.
+
 ## Deviation Register
 
 - deviation: the rerun archives `decisions/` with the iteration instead of scoping `comparisonSet` by the round; a single selection records no round, so the ledger is the set's only honest source. The 165 regression uses a helper process to hold the case lock deterministically.

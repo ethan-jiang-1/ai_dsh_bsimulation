@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-19
 severity: P2
 fix: run-protocol-integrity-2
@@ -57,11 +57,35 @@ quick_review at simulated（没有 comparison_round）；comparison-set/PEV 测�
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a material rerun starts a fresh comparison round" tests/lib/run/failure-rerun.e2e.mjs` -> 见下方先红行
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-166-rerun-stale-comparison-round`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/rerun.mjs a/packages/bizsim-pack/scripts/bsim/commands/rerun.mjs
+index 918cd9d..03c2de3 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/rerun.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/rerun.mjs
+@@ -6,7 +6,7 @@ import { appendCheckLog, appendJournal } from '../../../src/lib/ledger.mjs';
+ import { templateDir } from '../../../src/lib/paths.mjs';
+ import { mutateState, readState, withLock } from '../../../src/lib/state.mjs';
+ 
+-const ARCHIVE_DIRS = ['assessment', 'candidates', 'pev', 'panel', 'work', 'scenarios', 'deliverables', 'decisions'];
++const ARCHIVE_DIRS = ['assessment', 'candidates', 'pev', 'panel', 'work', 'scenarios', 'deliverables'];
+ 
+ export const rerun = {
+   usage: 'bsim rerun <runDir> --reason <text>',
+@@ -46,8 +46,6 @@ export const rerun = {
+         draft.basis_digest = null;
+         draft.active_candidate = null;
+         draft.active_decision = null;
+-        // A new iteration starts a new comparison; the old round never carries over.
+-        draft.comparison_round = 0;
+       });
+       appendJournal(runDir, 'lead', `Rerun from iteration ${old}: ${reason}`);
+       appendCheckLog(runDir, `rerun:iter-${old}`, true, `reason=${reason}; archived history/iter-${old}`);
+```
 
 ## 修复关联
 
-待修复；owner `rerun.mjs` + `pev.mjs` + `decisions.mjs`。同类位置：
-[BUG-167](BUG-167-second-selection-replaces-set.md) 的 H1 set 作用域。
+fixed by `run-protocol-integrity-2`；owner `packages/bizsim-pack/src/lib/state.mjs` + `packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs`（165）、`.../rerun.mjs`（166）、`src/lib/ledger.mjs`（167），回归在 `tests/lib/run/failure-rerun.e2e.mjs`。`rerun` 把 `decisions/` 归档并清 `comparison_round`；不含 state/ledger。
