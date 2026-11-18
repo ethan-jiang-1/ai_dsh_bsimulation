@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { labeledLines, parseDocument, unfencedText } from '../document.mjs';
-import { sectionBody, topHeaderValue } from '../md.mjs';
+import { sectionBody, sectionContentLines, topHeaderValue } from '../md.mjs';
 import { exists, read } from '../read.mjs';
 
 const VERDICT_KEYS = ['verdict', 'confidence', 'top_strengths', 'top_risks', 'must_answer', 'kill_criteria', 'basis_refs'];
@@ -41,10 +41,7 @@ const PLACEHOLDER_REPORT = /^(tbd|todo|pending|n\/a|<.*>|-|—)$/i;
 /** The content of one report: a real grammar section or a document-header key. */
 function reportContent(text, label) {
   const body = sectionBody(text, label);
-  if (body !== null) {
-    const firstLine = body.split('\n').map((line) => line.trim()).find(Boolean) ?? '';
-    return firstLine;
-  }
+  if (body !== null) return sectionContentLines(text, label)[0] ?? '';
   return topHeaderValue(text, label);
 }
 

@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: gate-content-presence
 ---
 
 # BUG-121: basis accepts an empty Readiness Summary
@@ -36,7 +36,9 @@ readiness；`sources` 只覆盖 `Sources`/`Coverage`，不覆盖它。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-120（a required section's content is data, not structure）
+- 同组: BUG-120-assessment-empty-sections（primary）
 
 ## 修好判据
 

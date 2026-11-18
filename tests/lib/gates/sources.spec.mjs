@@ -275,3 +275,21 @@ test('a v2 digest ignores readiness with a mixed-case header', () => {
   flipReadiness(runDir, 'SRC-1', 'reference_only');
   assert.equal(basisDigest(runDir), before);
 });
+
+test('sources rejects an empty Coverage table', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+  const file = path.join(runDir, 'basis/BASIS.md');
+  assert.equal(runGate(runDir, 'sources').ok, true, 'the fixture must start green');
+
+  const text = fs.readFileSync(file, 'utf8');
+  const scaffold = text.replace(
+    /## Coverage\n[\s\S]*?(?=\n## |$)/,
+    '## Coverage\n\n| item | requirement | state | route |\n|---|---|---|---|\n',
+  );
+  fs.writeFileSync(file, scaffold, 'utf8');
+  const result = runGate(runDir, 'sources');
+  assert.equal(result.ok, false, 'a header-only Coverage table must not satisfy the sources gate');
+  assert.match(result.errors.join('; '), /Coverage/);
+});
+

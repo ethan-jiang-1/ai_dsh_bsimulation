@@ -43,6 +43,35 @@ export function sectionBody(text, heading) {
     .trim();
 }
 
+/**
+ * A required section's content: unfenced lines that carry data — prose, list items, or
+ * table data rows. Blank lines, headings, table delimiters, and a table's header row are
+ * structure, not content (BUG-120..124).
+ */
+export function sectionContentLines(text, heading) {
+  const doc = docOf(text);
+  const section = findSection(doc, heading);
+  if (!section) return [];
+  const lines = [];
+  let inTable = false;
+  for (let i = section.bodyStart; i < section.bodyEnd; i += 1) {
+    if (doc.fences[i]) { inTable = false; continue; }
+    const line = String(doc.lines[i]).trim();
+    if (line === '' || /^#{1,6}\s/.test(line)) { inTable = false; continue; }
+    if (!line.startsWith('|')) { inTable = false; lines.push(line); continue; }
+    const cells = splitRow(line).map((cell) => String(cell).trim());
+    if (cells.every((cell) => cell === '' || /^:?-{3,}:?$/.test(cell))) continue;
+    if (!inTable) { inTable = true; continue; } // the table's header row
+    lines.push(line);
+  }
+  return lines;
+}
+
+/** True when a required section carries content, not just structure. */
+export function hasSectionContent(text, heading) {
+  return sectionContentLines(text, heading).length > 0;
+}
+
 /** The one table under a section, or null. */
 export function sectionTable(text, heading) {
   const doc = docOf(text);

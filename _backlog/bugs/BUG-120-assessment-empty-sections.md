@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: gate-content-presence
 ---
 
 # BUG-120: assessment accepts empty or fenced Core conclusion and Human decisions needed
@@ -37,7 +37,10 @@ empty/placeholder 的负例，assessment 没有。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: a required section's content is judged on data — unfenced prose lines or table data rows; headings, table scaffolding, and fenced blocks are not content.
+- 同组: BUG-121-basis-empty-readiness, BUG-122-sources-empty-coverage, BUG-123-final-empty-sections, BUG-124-panel-empty-reports
+- 不并组: B/C/D 是扫描边界（shipped dot 条目、redirect 目标、flag 路径），owner 不同；本组是同一谓词在五个产品 gate 的落点。
 
 ## 修好判据
 

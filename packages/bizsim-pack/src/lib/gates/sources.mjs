@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { exists, read } from '../read.mjs';
-import { sectionTable } from '../md.mjs';
+import { hasSectionContent, sectionTable } from '../md.mjs';
 import { readRunState } from './read-state.mjs';
 import { parseDocument, registerRows } from '../document.mjs';
 
@@ -121,6 +121,7 @@ function checkCoverage(runDir, errors) {
     columns[name] = table.headers.indexOf(name);
     if (columns[name] < 0) errors.push(`## Coverage needs a ${name} column`);
   }
+  if (!hasSectionContent(read(file), 'Coverage')) errors.push('## Coverage has no data rows');
   for (const row of table.data.filter((cells) => cells.some((cell) => cell !== ''))) {
     const item = row[columns.item] || '(no item)';
     const requirement = row[columns.requirement];

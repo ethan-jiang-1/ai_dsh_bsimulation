@@ -557,3 +557,94 @@ test('the residual PEV header and RUN.md question cases stay gate-level', () => 
   fs.writeFileSync(runMdFile, '# RUN\n\n## Decision question\n\n```\nShould we launch?\n```\n', 'utf8');
   assert.equal(runGate(frameRun, 'frame').ok, false, 'fenced decision question in RUN.md must fail frame');
 });
+
+/** Replace one section's body, keeping its heading and the following sections. */
+function setSectionBody(file, heading, body) {
+  const text = fs.readFileSync(file, 'utf8');
+  const start = text.indexOf(`## ${heading}\n`);
+  assert.notEqual(start, -1, `## ${heading} is not in ${file}`);
+  const headEnd = start + `## ${heading}\n`.length;
+  const next = text.indexOf('\n## ', headEnd);
+  fs.writeFileSync(file, `${text.slice(0, headEnd)}\n${body}\n${next === -1 ? '' : text.slice(next)}`, 'utf8');
+}
+
+test('assessment rejects an empty or fenced required section', () => {
+  const runDir = freshRun();
+  writeBasis(runDir);
+  writeAssessment(runDir);
+  const file = path.join(runDir, 'assessment/ASSESSMENT.md');
+  assert.equal(runGate(runDir, 'assessment').ok, true, 'the fixture must start green');
+
+  setSectionBody(file, 'Core conclusion', '');
+  const empty = runGate(runDir, 'assessment');
+  assert.equal(empty.ok, false, 'an empty Core conclusion must not satisfy the assessment gate');
+  assert.match(empty.errors.join('; '), /Core conclusion/);
+
+  setSectionBody(file, 'Core conclusion', '```\nthe plan holds\n```');
+  const fenced = runGate(runDir, 'assessment');
+  assert.equal(fenced.ok, false, 'a fenced Core conclusion must not satisfy the assessment gate');
+});
+
+test('basis rejects an empty Readiness Summary', () => {
+  const runDir = freshRun();
+  writeBasis(runDir);
+  const file = path.join(runDir, 'basis/BASIS.md');
+  assert.equal(runGate(runDir, 'basis').ok, true, 'the fixture must start green');
+
+  setSectionBody(file, 'Readiness Summary', '| readiness_class | basis_refs | safe_summary | route_or_revisit |\n|---|---|---|---|');
+  const scaffold = runGate(runDir, 'basis');
+  assert.equal(scaffold.ok, false, 'a header-only Readiness Summary must not satisfy the basis gate');
+  assert.match(scaffold.errors.join('; '), /Readiness Summary/);
+});
+
+test('final rejects an empty or fenced required section', () => {
+  const runDir = freshRun();
+  seedDisposition(runDir);
+  writeFinal(runDir);
+  const file = path.join(runDir, 'deliverables/FINAL.md');
+  assert.equal(runGate(runDir, 'final').ok, true, 'the fixture must start green');
+
+  setSectionBody(file, 'Risks and triggers', '');
+  const empty = runGate(runDir, 'final');
+  assert.equal(empty.ok, false, 'an empty Risks and triggers must not satisfy the final gate');
+  assert.match(empty.errors.join('; '), /Risks and triggers/);
+
+  setSectionBody(file, '90-day actions', '```\n```');
+  const fenced = runGate(runDir, 'final');
+  assert.equal(fenced.ok, false, 'a fenced 90-day actions must not satisfy the final gate');
+});
+
+test('panel rejects a heading-only or table-only report', () => {
+  const runDir = freshRun();
+  writeFilledBrief(runDir);
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()]);
+  const panel = path.join(runDir, 'panel/PANEL.md');
+  assert.equal(runGate(runDir, 'panel').ok, true, 'the fixture must start green');
+
+  const withConsensus = (consensus) => [
+    '# PANEL',
+    '',
+    '## Consensus',
+    consensus,
+    '',
+    '## Dissent',
+    'ops expects churn above plan.',
+    '',
+    '## Conditions',
+    'pilot below 10% churn.',
+    '',
+    '## Unanswered',
+    'who owns renewal?',
+    '',
+  ].join('\n');
+
+  fs.writeFileSync(panel, withConsensus('### none today'), 'utf8');
+  const headingOnly = runGate(runDir, 'panel');
+  assert.equal(headingOnly.ok, false, 'a heading-only Consensus must not satisfy the panel gate');
+  assert.match(headingOnly.errors.join('; '), /consensus/i);
+
+  fs.writeFileSync(panel, withConsensus('| lens | view |\n|---|---|'), 'utf8');
+  const tableOnly = runGate(runDir, 'panel');
+  assert.equal(tableOnly.ok, false, 'a table-header-only Consensus must not satisfy the panel gate');
+});
+
