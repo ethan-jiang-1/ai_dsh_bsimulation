@@ -55,8 +55,7 @@ Cards: [`BUG-168`](../../../_backlog/bugs/BUG-168-export-out-symlink-bypass.md) 
 ### Modified Capabilities
 
 - `deployment`: the workspace resolver refuses a run bundle and a valueless flag; a command
-  validates its flags/paths before acting; a purge audits before deleting.
-- `run-protocol`: the export target is judged lexically and a symlink is refused.
+  validates its flags and write targets before acting; a purge audits before deleting.
 - `cockpit`: the FINAL read route is a GET of a regular file inside the case.
 
 ## Impact
