@@ -136,6 +136,22 @@ test('the host parser reads the source value, not a line scanner', async (t) => 
   });
 });
 
+test('quoted refs keys are inherited', async (t) => {
+  // A hand-written store uses YAML quotes; the host provider reads both names, so
+  // the candidate scan must propose both too.
+  const body = `version: 1\n"refs":\n  "DEEPSEEK_API_KEY": ${USER_KEY}\n  'OPENROUTER_API_KEY': sk-openrouter\n`;
+  await withHomes(t, { sourceBody: body }, async ({ currentHome }) => {
+    const ctx = await bootHost(currentHome);
+    t.after(() => ctx.fiber.dispose());
+    await installCredentialInheritance(ctx);
+    for (const name of ['DEEPSEEK_API_KEY', 'OPENROUTER_API_KEY']) {
+      const info = await ctx.credentials.describe(name);
+      assert.equal(info.configured, true, `${name} must be inherited from a quoted key`);
+      assert.equal(info.source, 'file');
+    }
+  });
+});
+
 test('an already configured reference is never overwritten', async (t) => {
   await withHomes(t, { sourceBody: userStore() }, async ({ currentHome }) => {
     writeStore(currentHome, userStore({ key: 'sk-current-home-key' }));

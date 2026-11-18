@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: credential-quoted-refs
 ---
 
 # BUG-148: credential inheritance misses quoted refs keys the host can read

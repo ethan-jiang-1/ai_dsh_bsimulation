@@ -66,13 +66,14 @@ export function refsSectionNames(text) {
   const names = new Set();
   let inRefs = false;
   for (const line of String(text).split('\n')) {
-    if (/^[A-Za-z]/.test(line)) {
-      inRefs = /^refs:\s*(?:#.*)?$/.test(line);
+    if (/^[A-Za-z"']/.test(line)) {
+      inRefs = /^["']?refs["']?:\s*(?:#.*)?$/.test(line);
       continue;
     }
     if (!inRefs) continue;
-    const match = /^ {2}([A-Za-z_][A-Za-z0-9_]*):/.exec(line);
-    if (match) names.add(match[1]);
+    // A hand-written store may quote the key; the host provider resolves both forms.
+    const match = /^ {2}(?:"([^"]+)"|'([^']+)'|([A-Za-z_][A-Za-z0-9_]*)):/.exec(line);
+    if (match) names.add(match[1] ?? match[2] ?? match[3]);
   }
   return [...names];
 }

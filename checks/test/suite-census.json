@@ -583,7 +583,7 @@
     },
     "tests/lib/host/host-credentials.spec.mjs": {
       "lane": "spec",
-      "tests": 18
+      "tests": 19
     },
     "tests/lib/host/host-directory.spec.mjs": {
       "lane": "spec",
