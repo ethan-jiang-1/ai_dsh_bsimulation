@@ -46,6 +46,17 @@ test('the identity digest covers only the files the artifact ships', () => {
   assert.notEqual(packIdentity(root).digest, edited.digest);
 });
 
+test('the identity covers shipped dotfiles', () => {
+  const root = copyPack();
+  const before = packIdentity(root);
+  fs.writeFileSync(path.join(root, 'src/.probe.mjs'), 'export {};\n');
+  const added = packIdentity(root);
+  assert.notEqual(added.digest, before.digest, 'a shipped dotfile must move the identity');
+  assert.notEqual(added.behaviorDigest, before.behaviorDigest, 'a shipped dotfile is behavior');
+  fs.rmSync(path.join(root, 'src/.probe.mjs'));
+  assert.equal(packIdentity(root).digest, before.digest, 'removing it must restore the identity');
+});
+
 test('behavior and asset digests move independently', () => {
   const root = copyPack();
   const before = packIdentity(root);

@@ -91,7 +91,7 @@
     },
     "tests/checks/gates/terms.test.mjs": {
       "lane": "checks",
-      "tests": 10
+      "tests": 11
     },
     "tests/checks/openspec/archive-change.test.mjs": {
       "lane": "checks",
@@ -471,7 +471,7 @@
     },
     "tests/lib/case/pack-id.spec.mjs": {
       "lane": "spec",
-      "tests": 5
+      "tests": 6
     },
     "tests/lib/case/portability.e2e.mjs": {
       "lane": "e2e",

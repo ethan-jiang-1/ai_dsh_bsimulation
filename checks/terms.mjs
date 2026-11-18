@@ -96,16 +96,12 @@ function packagedMarkdown(root) {
     // A manifest entry may be a tree (`presets/**`), a plain path, or a glob
     // (`locale/*.json`). Expand the glob so a future `*.md` pattern is read too.
     if (rel.includes('*')) {
-      let matches = [];
-      try {
-        matches = fs.globSync(path.join(base, rel));
-      } catch {
-        matches = [];
-      }
-      for (const file of matches) {
-        if (!file.endsWith('.md') || file.includes(`${path.sep}node_modules${path.sep}`)) continue;
-        if (!fs.statSync(file).isFile()) continue;
-        out.push(path.relative(root, file).split(path.sep).join('/'));
+      // A walk, not a glob: `pnpm pack` ships dot-named files and directories, and a
+      // retired word in one of them is still model-visible (BUG-125, BUG-126).
+      const matcher = globToRegExp(rel);
+      for (const file of walkPack(base)) {
+        if (!matcher.test(file) || !file.endsWith('.md')) continue;
+        out.push(path.posix.join('packages/bizsim-pack', file));
       }
       continue;
     }
@@ -148,6 +144,54 @@ export function retiredHits(text) {
     }
   });
   return hits;
+}
+
+/** A manifest glob as a RegExp over posix relative paths (`**` crosses directories). */
+function globToRegExp(glob) {
+  let out = '^';
+  for (let i = 0; i < glob.length; i += 1) {
+    const char = glob[i];
+    if (char === '*') {
+      if (glob[i + 1] === '*') {
+        if (glob[i + 2] === '/') {
+          out += '(?:.*/)?';
+          i += 2;
+        } else {
+          out += '.*';
+          i += 1;
+        }
+      } else {
+        out += '[^/]*';
+      }
+    } else if (char === '?') {
+      out += '[^/]';
+    } else {
+      out += char.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+    }
+  }
+  return new RegExp(`${out}$`);
+}
+
+/** Regular files under `root` as posix relative paths; no node_modules, no symlinks. */
+function walkPack(root) {
+  const files = [];
+  const visit = (rel) => {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(rel === '' ? root : path.join(root, rel), { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.name === 'node_modules' || entry.name === '.git') continue;
+      const child = rel === '' ? entry.name : `${rel}/${entry.name}`;
+      if (entry.isSymbolicLink()) continue;
+      if (entry.isDirectory()) visit(child);
+      else if (entry.isFile()) files.push(child);
+    }
+  };
+  visit('');
+  return files;
 }
 
 export function checkTerms(root) {

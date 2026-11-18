@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: shipped-tree-dotfiles
 ---
 
 # BUG-126: terms scan misses retired words in shipped dot-directories
@@ -41,7 +41,9 @@ because it ships”；dot-directory 也是 shipped tree。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-125（a shipped-tree scanner sees dot entries）
+- 同组: BUG-125-pack-identity-shipped-dotfile（primary）
 
 ## 修好判据
 

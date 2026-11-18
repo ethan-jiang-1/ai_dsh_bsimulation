@@ -55,6 +55,14 @@ test('a new shipped tree in the pack files field is scanned', () => {
   assert.match(checkTerms(root).errors.join('\n'), /skills\/new\/SKILL\.md/);
 });
 
+test('a retired term in a shipped dot-directory is red', () => {
+  const root = fixture();
+  shipped(root, ['presets/**'], 'presets/.hidden/SKILL.md', 'Use a data plane here.\n');
+  const result = checkTerms(root);
+  assert.equal(result.ok, false, 'a shipped dot-directory is a live carrier');
+  assert.match(result.errors.join('\n'), /presets\/\.hidden\/SKILL\.md/);
+});
+
 test('a retired word in a live carrier fails the scan', () => {
   const root = fixture({ bad: 'A DSH-native plugin product ships here.\n' });
   const result = checkTerms(root);

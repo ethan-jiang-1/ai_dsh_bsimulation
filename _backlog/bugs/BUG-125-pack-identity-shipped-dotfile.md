@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: shipped-tree-dotfiles
 ---
 
 # BUG-125: pack identity digest omits shipped dotfiles
@@ -43,7 +43,10 @@ Expected：shipped dotfile 改变，digest 必须变。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: a scanner of the shipped tree must see exactly what `pnpm pack` ships, including dot-named files and dot-directories.
+- 同组: BUG-126-terms-shipped-dotfile
+- 不并组: BUG-120..124 是 gate 的内容谓词（已归档）；本组是"shipped tree"的枚举边界，owner 是 pack-id 与 terms。
 
 ## 修好判据
 

@@ -46,27 +46,69 @@ function collect(root, rel, out) {
  * describes the installed surface, so a file the pack does not carry must not
  * move a digest (BUG-118).
  */
+/** A manifest glob as a RegExp over posix relative paths (`**` crosses directories). */
+function globToRegExp(glob) {
+  let out = '^';
+  for (let i = 0; i < glob.length; i += 1) {
+    const char = glob[i];
+    if (char === '*') {
+      if (glob[i + 1] === '*') {
+        if (glob[i + 2] === '/') {
+          out += '(?:.*/)?';
+          i += 2;
+        } else {
+          out += '.*';
+          i += 1;
+        }
+      } else {
+        out += '[^/]*';
+      }
+    } else if (char === '?') {
+      out += '[^/]';
+    } else {
+      out += char.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+    }
+  }
+  return new RegExp(`${out}$`);
+}
+
+/** Regular files under `root` as posix relative paths; no node_modules, no symlinks. */
+function walkPack(root) {
+  const files = [];
+  const visit = (rel) => {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(rel === '' ? root : path.join(root, rel), { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.name === 'node_modules' || entry.name === '.git') continue;
+      const child = rel === '' ? entry.name : `${rel}/${entry.name}`;
+      if (entry.isSymbolicLink()) continue;
+      if (entry.isDirectory()) visit(child);
+      else if (entry.isFile()) files.push(child);
+    }
+  };
+  visit('');
+  return files;
+}
+
+/**
+ * The files the artifact ships, from `package.json#files` in order (`!` entries remove,
+ * later entries re-include), plus the manifest. A walk, not a glob: `pnpm pack` ships
+ * dot-named entries and the identity must describe the installed surface (BUG-118,
+ * BUG-125).
+ */
 function shippedFiles(root, manifest) {
   const shipped = new Set(['package.json']);
+  const files = walkPack(root);
   for (const entry of Array.isArray(manifest.files) ? manifest.files : []) {
     const pattern = String(entry);
     const exclude = pattern.startsWith('!');
-    const glob = exclude ? pattern.slice(1) : pattern;
-    let matches = [];
-    try {
-      matches = fs.globSync(path.join(root, glob));
-    } catch {
-      matches = [];
-    }
-    for (const match of matches) {
-      let stat;
-      try {
-        stat = fs.statSync(match);
-      } catch {
-        continue;
-      }
-      if (!stat.isFile()) continue;
-      const rel = path.relative(root, match).split(path.sep).join('/');
+    const matcher = globToRegExp(exclude ? pattern.slice(1) : pattern);
+    for (const rel of files) {
+      if (!matcher.test(rel)) continue;
       if (exclude) shipped.delete(rel);
       else shipped.add(rel);
     }
