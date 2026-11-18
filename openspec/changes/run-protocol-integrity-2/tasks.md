@@ -28,7 +28,7 @@
 ## Delivery Record
 
 - 外部行为: an advance that decided its target from an earlier snapshot refuses when the run moved before the write and leaves the newer state untouched (`run moved while the advance was parked`); a rerun archives the iteration's ledger with the other evidence and starts at `comparison_round: 0`, so the old set cannot arm the candidate route; and a single `candidate_selection` outside a confirmed set is refused without appending a row.
-- 影响面: `packages/bizsim-pack/src/lib/state.mjs`, `packages/bizsim-pack/src/lib/ledger.mjs`, `packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs`, `packages/bizsim-pack/scripts/bsim/commands/rerun.mjs`, `tests/lib/run/state.e2e.mjs`, `tests/lib/run/failure-rerun.e2e.mjs`, `tests/lib/run/comparison-set.e2e.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
+- 影响面: `packages/bizsim-pack/src/lib/state.mjs`, `packages/bizsim-pack/src/lib/ledger.mjs`, `packages/bizsim-pack/src/lib/publish.mjs`, `packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs`, `packages/bizsim-pack/scripts/bsim/commands/rerun.mjs`, `tests/lib/run/state.e2e.mjs`, `tests/lib/run/failure-rerun.e2e.mjs`, `tests/lib/run/comparison-set.e2e.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: the three tests run by name against the pre-fix code (all red: the parked advance committed `basis`, the rerun kept `comparison_round: 1`, the stray selection appended a row) and after (all green); `pnpm test:spec` (77 files), `pnpm test:e2e` (47 files), `pnpm test:census` (175 suites); `pnpm export-dist` re-cut; `pnpm verify:fast`; `pnpm backlog:prove-red` for BUG-165/166/167.
