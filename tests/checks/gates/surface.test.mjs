@@ -15,6 +15,7 @@ import {
   checkSurface,
   exceptionCovers,
   RETIRED_PREFIXES,
+  RETIRED_TARGETS,
   sectionRows,
 } from '../../../checks/gates/surface.mjs';
 import { tempRoot, write } from '../../helpers/paths.mjs';
@@ -41,6 +42,7 @@ const GROUPS = `## Groups
 | \`checks/test/\` | 非面 |
 | \`probes/e2e/\` | show |
 | \`tools/dev/\` | operate |
+| \`tools/release/\` | operate |
 `;
 
 const EXCEPTIONS = `## Exceptions
@@ -53,9 +55,12 @@ const EXCEPTIONS = `## Exceptions
 const declaration = (face) => `> 面：${face}。**装**：things。**不装**：others。规则 = [surface-contract](../docs/surface-contract.md)。`;
 
 /** A move keeps the row's kind and (for a file) its name: dir → dir, file → same basename. */
+/** The one real row that changes its name: its product is the gate, not a moved module. */
+const RENAMED_TARGET = 'checks/gates/archive-status.mjs';
 const targetOf = (prefix) => (prefix.endsWith('/')
   ? `probes/e2e/moved_${prefix.slice(0, -1).replaceAll('/', '_')}`
-  : `moved/${prefix.split('/').slice(0, -1).join('_')}/${prefix.split('/').pop()}`);
+  : RETIRED_TARGETS[prefix]
+    ?? (prefix === 'tools/openspec/status-audit.mjs' ? RENAMED_TARGET : `moved/${prefix.split('/').slice(0, -1).join('_')}/${prefix.split('/').pop()}`));
 const referenceOf = (prefix) => (prefix.endsWith('/') ? `${prefix}entry.mjs` : prefix);
 const ALL_REFERENCES = RETIRED_PREFIXES.map((p) => `\`${referenceOf(p)}\``).join(' ');
 
@@ -63,7 +68,8 @@ const ALL_REFERENCES = RETIRED_PREFIXES.map((p) => `\`${referenceOf(p)}\``).join
 function validRoot() {
   const root = tempRoot();
   write(root, 'docs/surface-contract.md', `# contract\n\n${POSITIONING}\n${GROUPS}\n${EXCEPTIONS}`);
-  const rows = RETIRED_PREFIXES.map((p) => `| \`${p}\` | \`${targetOf(p)}\` |`).join('\n');
+  const note = (p) => (p === 'tools/openspec/status-audit.mjs' ? ' — retired CLI; run `pnpm openspec:check`' : '');
+  const rows = RETIRED_PREFIXES.map((p) => `| \`${p}\` | \`${targetOf(p)}\`${note(p)} |`).join('\n');
   write(root, 'docs/surface-redirects.md', `# redirects\n\n## Redirects\n\n| Retired path | Current path |\n|---|---|\n${rows}\n`);
   for (const prefix of RETIRED_PREFIXES) {
     const target = targetOf(prefix);
@@ -72,9 +78,15 @@ function validRoot() {
   for (const [dir, face] of [['checks', 'judge'], ['probes', 'show'], ['tools', 'operate']]) {
     write(root, `${dir}/README.md`, `# ${dir}\n\n${declaration(face)}\n`);
   }
-  for (const group of ['checks/gates', 'checks/test', 'probes/e2e', 'tools/dev']) {
+  for (const group of ['checks/gates', 'checks/test', 'probes/e2e', 'tools/dev', 'tools/release']) {
     write(root, `${group}/entry.mjs`, '// entry\n');
   }
+  // The renamed row's successor command: its entry statically imports the target.
+  write(root, 'package.json', JSON.stringify({ scripts: {
+    'openspec:check': 'node checks/test/successor.mjs',
+    test: 'node checks/test/entry.mjs',
+  } }, null, 2));
+  write(root, 'checks/test/successor.mjs', "import '../gates/archive-status.mjs';\n");
   // Both frozen roots exist and reference every retired prefix, so the ledger is
   // exercised rather than passing over an empty scan.
   write(root, 'openspec/changes/archive/2026-01-01-old/tasks.md', `ran ${ALL_REFERENCES}\n`);
@@ -137,22 +149,6 @@ test('a missing contract is a failure, not a silent pass', () => {
   expectError(checkSurface(root), /surface-contract\.md: unreadable/, 'missing contract');
 });
 
-const RENAMED_ROW = '| `checks/release/market-index.mjs` | `checks/gates/archive-status.mjs` retired; use `pnpm openspec:check` |';
-
-/** A root whose ledger can express a renamed file row: one real successor chain. */
-function renamedRoot() {
-  const root = validRoot();
-  write(root, 'checks/gates/archive-status.mjs', 'export const audit = true;\n');
-  write(root, 'checks/gates/openspec.mjs', "import { audit } from './archive-status.mjs';\nexport default audit;\n");
-  write(root, 'checks/gates/verify.mjs', "import audit from './openspec.mjs';\nexport default audit;\n");
-  write(root, 'package.json', JSON.stringify({ scripts: {
-    'openspec:check': 'node checks/gates/verify.mjs',
-    test: 'node checks/test/entry.mjs',
-  } }, null, 2));
-  editRedirects(root, '| `checks/release/market-index.mjs` | `moved/checks_release/market-index.mjs` |', RENAMED_ROW);
-  return root;
-}
-
 test('a directory redirect row names the current product directory', () => {
   const root = validRoot();
   assert.deepEqual(checkSurface(root).errors, [], 'the fixture starts green');
@@ -164,10 +160,27 @@ test('a directory redirect row names the current product directory', () => {
   expectError(checkSurface(root), /dev\/ redirects to tools, which is not a declared surface group/, 'face root as product');
 });
 
+test('a same-basename redirect target must be the current product', () => {
+  const root = validRoot();
+  assert.deepEqual(checkSurface(root).errors, [], 'the fixture starts green');
+  // A same-name file planted in another group is not the retired entry's product.
+  write(root, 'tools/dev/market-index.mjs', '// a different file with the same name\n');
+  editRedirects(
+    root,
+    '| `checks/release/market-index.mjs` | `tools/release/market-index.mjs` |',
+    '| `checks/release/market-index.mjs` | `tools/dev/market-index.mjs` |',
+  );
+  expectError(
+    checkSurface(root),
+    /market-index\.mjs redirects to tools\/dev\/market-index\.mjs, which is not its declared current product \(tools\/release\/market-index\.mjs\)/,
+    'same-name fake',
+  );
+});
+
 test('a renamed redirect row names the successor command, not any pnpm script', () => {
-  const root = renamedRoot();
-  assert.deepEqual(checkSurface(root).errors, [], 'a script that statically runs the target passes');
-  editRedirects(root, RENAMED_ROW, RENAMED_ROW.replace('pnpm openspec:check', 'pnpm test'));
+  const root = validRoot();
+  assert.deepEqual(checkSurface(root).errors, [], 'the declared successor passes');
+  editRedirects(root, 'run `pnpm openspec:check`', 'run `pnpm test`');
   expectError(checkSurface(root), /does not run checks\/gates\/archive-status\.mjs/, 'a defined but unrelated script');
 });
 
@@ -315,7 +328,7 @@ test('a missing Groups table is caught', () => {
 test('an empty Groups table is caught even when the roots have no groups', () => {
   const root = validRoot();
   editContract(root, GROUPS, '## Groups\n\n| Group | Face |\n|---|---|\n');
-  for (const group of ['checks/gates', 'checks/test', 'probes/e2e', 'tools/dev']) {
+  for (const group of ['checks/gates', 'checks/test', 'probes/e2e', 'tools/dev', 'tools/release']) {
     fs.rmSync(path.join(root, group), { recursive: true });
   }
   expectError(checkSurface(root), /Groups table is empty/, 'empty classification');
@@ -410,7 +423,7 @@ test("a redirect row must point at the retired entry's current product, not any 
   write(fileRoot, 'moved/checks_release/other.mjs', '// other\n');
   editRedirects(
     fileRoot,
-    '| `checks/release/dirty-guard.mjs` | `moved/checks_release/dirty-guard.mjs` |',
+    '| `checks/release/dirty-guard.mjs` | `tools/release/dirty-guard.mjs` |',
     '| `checks/release/dirty-guard.mjs` | `moved/checks_release/other.mjs` |',
   );
   expectError(checkSurface(fileRoot), /does not keep its name/, 'file row -> different name');
@@ -418,30 +431,36 @@ test("a redirect row must point at the retired entry's current product, not any 
 
 test('a renamed redirect target must declare its successor command', () => {
   const root = validRoot();
-  write(root, 'package.json', JSON.stringify({ scripts: { 'openspec:check': 'node checks/test/successor.mjs' } }));
   write(root, 'moved/checks_gates/archive-status.mjs', '// the predicate, no CLI\n');
-  // The successor must really be run by the script: a static import reaches it.
-  write(root, 'checks/test/successor.mjs', "import '../../moved/checks_gates/archive-status.mjs';\n");
+  const baseline = '| `tools/openspec/status-audit.mjs` | `checks/gates/archive-status.mjs` — retired CLI; run `pnpm openspec:check` |';
 
   // A rename without the marker is red even though the target exists.
   editRedirects(
     root,
-    '| `tools/openspec/status-audit.mjs` | `moved/tools_openspec/status-audit.mjs` |',
+    baseline,
     '| `tools/openspec/status-audit.mjs` | `moved/checks_gates/archive-status.mjs` |',
   );
   expectError(checkSurface(root), /does not keep its name/, 'undeclared rename');
 
-  // A declared replacement whose successor exists is the one legal rename.
+  // A declared replacement without a command is red.
   editRedirects(
     root,
     '| `tools/openspec/status-audit.mjs` | `moved/checks_gates/archive-status.mjs` |',
-    '| `tools/openspec/status-audit.mjs` | `moved/checks_gates/archive-status.mjs` — retired CLI; run `pnpm openspec:check` |',
+    '| `tools/openspec/status-audit.mjs` | `moved/checks_gates/archive-status.mjs` — retired CLI |',
   );
-  assert.deepEqual(checkSurface(root).errors, []);
+  expectError(checkSurface(root), /names no `pnpm <script>`/, 'no successor command');
 
   // A dead successor script is not a declaration, it is a dead end.
-  editRedirects(root, 'run `pnpm openspec:check`', 'run `pnpm nope:check`');
+  editRedirects(root, '— retired CLI |', '— retired CLI; run `pnpm nope:check` |');
   expectError(checkSurface(root), /names `pnpm nope:check`, which package\.json does not define/, 'dead successor');
+
+  // The declared successor (the fixture's baseline row) is the one legal rename.
+  editRedirects(
+    root,
+    '| `tools/openspec/status-audit.mjs` | `moved/checks_gates/archive-status.mjs` — retired CLI; run `pnpm nope:check` |',
+    baseline,
+  );
+  assert.deepEqual(checkSurface(root).errors, []);
 });
 
 /** A fixture with a real git history, so "did this path ever exist?" can be asked. */

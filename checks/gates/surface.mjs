@@ -40,6 +40,20 @@ export const RETIRED_PREFIXES = [
   'probes/e2e/acceptance-setup.mjs',
 ];
 
+/**
+ * Same-basename file rows: the declared current product. The gate holds this the way it
+ * holds `RETIRED_PREFIXES` — the ledger must name exactly this target (BUG-136).
+ */
+export const RETIRED_TARGETS = {
+  'checks/release/export-dist.mjs': 'tools/release/export-dist.mjs',
+  'checks/release/dist-refresh.mjs': 'tools/release/dist-refresh.mjs',
+  'checks/release/dist-cleanup.mjs': 'tools/release/dist-cleanup.mjs',
+  'checks/release/market-index.mjs': 'tools/release/market-index.mjs',
+  'checks/release/manual-facts.mjs': 'tools/release/manual-facts.mjs',
+  'checks/release/dirty-guard.mjs': 'tools/release/dirty-guard.mjs',
+  'probes/e2e/acceptance-setup.mjs': 'tools/dev/acceptance-setup.mjs',
+};
+
 const FROZEN_ROOTS = ['openspec/changes/archive', '_backlog/_archive'];
 const FIRST_SCREEN_LINES = 12;
 const NOT_A_FACE = '非面';
@@ -291,7 +305,18 @@ function redirectTargetErrors(root, from, cell, dirRow, groups) {
     return [];
   }
   if (!stat.isFile()) return [`${from} redirects to a directory; a file row needs a file`];
-  if (path.basename(from) === path.basename(target)) return [];
+  if (path.basename(from) === path.basename(target)) {
+    // A name match is a coincidence; the row must name the declared product.
+    const declared = RETIRED_TARGETS[from];
+    const named = path.posix.normalize(String(target)).replace(/^\.\//, '');
+    if (!declared) {
+      return [`${from} keeps its name, but the gate declares no current product; add it to RETIRED_TARGETS`];
+    }
+    if (declared !== named) {
+      return [`${from} redirects to ${target}, which is not its declared current product (${declared})`];
+    }
+    return [];
+  }
   if (!/\b(retired|replaced)\b/i.test(note)) {
     return [`${from} redirects to ${target}, which does not keep its name; declare it retired/replaced and name the successor command`];
   }

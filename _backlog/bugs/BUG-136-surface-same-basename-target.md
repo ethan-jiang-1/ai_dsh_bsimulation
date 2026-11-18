@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: redirect-declared-targets
 ---
 
 # BUG-136: surface accepts a same-basename redirect target that is the wrong product
