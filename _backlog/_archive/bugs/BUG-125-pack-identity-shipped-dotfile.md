@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: shipped-tree-dotfiles
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:8ce61dab-5966-405e-9d07-70df9919cd96
+review_note: backlog:prove-red BUG-125 RED then GREEN (not ok 1 - the identity covers shipped dotfiles); independent review PASS WITH FINDINGS (dots in uncommitted card evidence, terms ignoring '!' entries) — both fixed, terms is order-aware with an exclusion regression; source and installed digests equal on all three; verify:fast PASS
 ---
 
 # BUG-125: pack identity digest omits shipped dotfiles

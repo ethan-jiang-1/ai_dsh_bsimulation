@@ -130,10 +130,10 @@ version, package name, and host baseline SHALL match the manifest and vendor pin
 
 `packIdentity` SHALL expose the full `digest` plus a `behaviorDigest` over `package.json`,
 `cordis.patch.yml`, `presets/`, `src/`, and `scripts/`, and an `assetsDigest` over
-`scaffold/`. The digests SHALL cover only files the artifact ships (`package.json#files`
-in order); an excluded file SHALL NOT move any digest. A `scaffold/` change SHALL move the
-assets and full digests but not the behavior digest; a `presets/`, `src/`, or `scripts/`
-change SHALL move the behavior digest.
+`scaffold/`. The digests SHALL cover only files the artifact ships (`package.json#files`,
+dot-named entries included); an excluded file SHALL NOT move a digest. A `scaffold/`
+change SHALL move the assets and full digests but not the behavior digest; a `presets/`,
+`src/`, or `scripts/` change SHALL move the behavior digest.
 
 #### Scenario: A workspace-only change
 
@@ -150,6 +150,12 @@ change SHALL move the behavior digest.
 - **WHEN** a file that `files` excludes (a client source module) is added or removed
 - **THEN** no digest moves, and installing the tarball yields the same identity as the
   source tree
+
+#### Scenario: A shipped dotfile
+
+- **WHEN** a dot-named file or a file under a dot-named directory that `files` covers is
+  added or removed
+- **THEN** the digests move (or move back), because `pnpm pack` ships it
 
 #### Scenario: Determinism
 
