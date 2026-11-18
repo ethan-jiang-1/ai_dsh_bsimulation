@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-19
 severity: P2
-fix: none
+fix: markdown-structure-integrity
 ---
 
 # BUG-176: a table cell ending in an escaped pipe is corrupted by splitRow
@@ -40,7 +40,9 @@ G10 的 escaped pipe 规则。现有
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-164（the grammar sees only visible structure）
+- 同组: BUG-164-html-comment-content-satisfies-gate（primary）
 
 ## 修好判据
 

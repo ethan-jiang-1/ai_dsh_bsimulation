@@ -27,13 +27,22 @@ export const RULE = Object.freeze({
   SYMLINK: 'G18',
   ATOMIC: 'G19',
   TRANSACTION: 'G20',
+  COMMENT: 'G21',
 });
 
 /** G10: split a table row on unescaped pipes, dropping the outer edges. */
 export function splitRow(line) {
   const cells = [];
   let current = '';
-  const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  let trimmed = line.trim();
+  if (trimmed.startsWith('|')) trimmed = trimmed.slice(1);
+  if (trimmed.endsWith('|')) {
+    // G10: a trailing pipe is the table edge only when it is not escaped; an odd
+    // run of backslashes before it means the pipe is cell content.
+    let slashes = 0;
+    for (let back = trimmed.length - 2; back >= 0 && trimmed[back] === '\\'; back -= 1) slashes += 1;
+    if (slashes % 2 === 0) trimmed = trimmed.slice(0, -1);
+  }
   for (let i = 0; i < trimmed.length; i += 1) {
     if (trimmed[i] === '\\' && trimmed[i + 1] === '|') {
       current += '\\|';
@@ -100,6 +109,53 @@ export function scanFences(lines) {
   return { flags, issues };
 }
 
+/**
+ * G21: HTML comment regions are invisible to structure. Fenced lines are literal
+ * text (a `<!--` inside a fence is not a comment). An unclosed comment is an issue.
+ */
+export function scanComments(lines, fences) {
+  const flags = new Array(lines.length).fill(false);
+  const visible = new Array(lines.length);
+  const issues = [];
+  let open = false;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = String(lines[index]);
+    if (fences[index]) {
+      visible[index] = line;
+      continue;
+    }
+    let rest = line;
+    let text = '';
+    let touched = false;
+    for (;;) {
+      if (!open) {
+        const start = rest.indexOf('<!--');
+        if (start < 0) {
+          text += rest;
+          break;
+        }
+        text += rest.slice(0, start);
+        rest = rest.slice(start + 4);
+        open = true;
+        touched = true;
+        continue;
+      }
+      const end = rest.indexOf('-->');
+      touched = true;
+      if (end < 0) {
+        rest = '';
+        break;
+      }
+      rest = rest.slice(end + 3);
+      open = false;
+    }
+    flags[index] = touched;
+    visible[index] = text;
+  }
+  if (open) issues.push({ rule: RULE.COMMENT, message: 'an HTML comment is never closed' });
+  return { flags, visible, issues };
+}
+
 const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/;
 const DELIMITER = /^\s*\|?[\s:|-]+\|?\s*$/;
 const DELIMITER_CELL = /^:?-+:?$/;
@@ -156,23 +212,22 @@ function recordHeaderKey(line, index, key, value, header, headerKeys, headerIssu
   }
 }
 
-function wireSectionHierarchy(sections, byName) {
-  // G6: a section body ends at the next heading of level <= its own.
-  for (let index = 0; index < sections.length; index += 1) {
-    const section = sections[index];
-    for (let next = index + 1; next < sections.length; next += 1) {
-      if (sections[next].level <= section.level) {
-        section.end = sections[next].start;
-        section.bodyEnd = sections[next].start;
-        break;
-      }
+function wireSectionHierarchy(sections, byName, headings) {
+  // G6: a section body ends at the next heading of level <= its own; a level-1
+  // heading is a boundary even though it is not a section.
+  const ordered = [...headings].sort((left, right) => left.start - right.start);
+  for (const section of sections) {
+    const next = ordered.find((heading) => heading.start > section.start && heading.level <= section.level);
+    if (next) {
+      section.end = next.start;
+      section.bodyEnd = next.start;
     }
-    for (let back = index - 1; back >= 0; back -= 1) {
-      if (sections[back].level < section.level) {
-        section.parent = sections[back].normalized;
-        break;
-      }
+    let parent = null;
+    for (const heading of ordered) {
+      if (heading.start >= section.start) break;
+      if (heading.level < section.level) parent = heading;
     }
+    section.parent = parent ? (parent.level === 1 ? `title:${parent.start}` : normalizeHeading(parent.name)) : null;
   }
   // G8: duplicate sibling headings are ambiguous; cross-parent duplicates are ambiguous on flat lookup.
   const seen = new Map();
@@ -203,18 +258,24 @@ function wireSectionHierarchy(sections, byName) {
  */
 export function parseDocument(text) {
   const lines = normalizeLines(text);
-  const { flags, issues } = scanFences(lines);
+  const fences = scanFences(lines);
+  const comments = scanComments(lines, fences.flags);
+  const flags = fences.flags;
+  const visible = comments.visible;
+  const issues = [...fences.issues, ...comments.issues];
 
   const sections = [];
   const byName = new Map();
+  const headings = [];
   let title = null;
 
   for (let index = 0; index < lines.length; index += 1) {
     if (flags[index]) continue;
-    const match = lines[index].match(HEADING);
+    const match = visible[index].match(HEADING);
     if (!match) continue;
     const level = match[1].length;
     const name = match[2].trim();
+    headings.push({ level, start: index, name });
     if (level === 1) {
       if (title === null) title = name;
       continue;
@@ -236,19 +297,19 @@ export function parseDocument(text) {
     });
   }
 
-  wireSectionHierarchy(sections, byName);
+  wireSectionHierarchy(sections, byName, headings);
 
   const documentTables = [];
   const documentTableIssues = [];
   // G10-G13: tables, scoped to their section or document header.
   const sectionOfLine = (line) => sectionAt({ sections }, line);
   for (let index = 0; index < lines.length; index += 1) {
-    if (flags[index] || !isTableLine(lines[index])) continue;
+    if (flags[index] || !isTableLine(visible[index])) continue;
     if (index > 0 && isTableLine(lines[index - 1]) && !flags[index - 1]) continue;
     const start = index;
     const rows = [];
-    while (index < lines.length && !flags[index] && isTableLine(lines[index])) {
-      rows.push(lines[index].trim());
+    while (index < lines.length && !flags[index] && isTableLine(visible[index])) {
+      rows.push(visible[index].trim());
       index += 1;
     }
     const section = sectionOfLine(start);
@@ -288,15 +349,17 @@ export function parseDocument(text) {
     const section = sectionOfLine(index);
     if (section) break;
     if (flags[index]) continue;
-    const match = lines[index].match(HEADER_KEY_LINE);
+    const match = visible[index].match(HEADER_KEY_LINE);
     if (!match) continue;
     const key = match[1].toLowerCase();
-    recordHeaderKey(lines[index], index, key, match[2].trim(), header, headerKeys, headerIssues);
+    recordHeaderKey(visible[index], index, key, match[2].trim(), header, headerKeys, headerIssues);
   }
 
   return {
     lines,
+    visible,
     fences: flags,
+    comments: comments.flags,
     issues,
     sections,
     byName,
@@ -352,9 +415,9 @@ export function keyLines(doc) {
   assertStructuralClean(doc);
   const rows = [];
   const seen = new Set();
-  for (let index = 0; index < doc.lines.length; index += 1) {
+  for (let index = 0; index < doc.visible.length; index += 1) {
     if (doc.fences[index]) continue;
-    const match = doc.lines[index].match(KEY_LINE);
+    const match = doc.visible[index].match(KEY_LINE);
     if (!match) continue;
     const section = sectionAt(doc, index);
     const scope = section ? section.normalized : null;
@@ -374,9 +437,9 @@ export function labeledLines(doc) {
   assertStructuralClean(doc);
   const rows = [];
   const seen = new Set();
-  for (let index = 0; index < doc.lines.length; index += 1) {
+  for (let index = 0; index < doc.visible.length; index += 1) {
     if (doc.fences[index]) continue;
-    const match = doc.lines[index].match(LABELED_LINE);
+    const match = doc.visible[index].match(LABELED_LINE);
     if (!match) continue;
     const section = sectionAt(doc, index);
     const scope = section ? section.normalized : null;
@@ -395,15 +458,29 @@ export function labeledLines(doc) {
 /** Unfenced document text, failing closed on structural grammar errors. */
 export function unfencedText(doc) {
   assertStructuralClean(doc);
-  return doc.lines.filter((_, index) => !doc.fences[index]).join('\n');
+  return doc.visible.filter((_, index) => !doc.fences[index]).join('\n');
 }
 
 /** G4/G8: the section, or null; an unclosed fence or ambiguous name throws. */
 export function findSection(doc, heading) {
   assertStructuralClean(doc);
-  const name = normalizeHeading(heading);
-  const section = doc.byName.get(name);
-  if (!section) return null;
+  const raw = String(heading ?? '').trim();
+  const explicit = raw.match(/^(#{1,6})\s+/);
+  const level = explicit ? explicit[1].length : 2;
+  const name = normalizeHeading(raw);
+  const section = doc.sections.find((candidate) => candidate.level === level && candidate.normalized === name);
+  if (!section) {
+    // A generic lookup still surfaces a cross-parent duplicate at another level;
+    // an unambiguous deeper heading is simply not the required section.
+    const fallback = doc.byName.get(name);
+    if (fallback) {
+      assertSectionClean(fallback);
+      if (fallback.flatAmbiguous) {
+        throw new GrammarError(RULE.DUPLICATE, `heading "${fallback.name}" appears under multiple parent sections`);
+      }
+    }
+    return null;
+  }
   assertSectionClean(section);
   if (section.flatAmbiguous) {
     throw new GrammarError(RULE.DUPLICATE, `heading "${section.name}" appears under multiple parent sections`);
@@ -424,11 +501,11 @@ export function headerOf(doc, key) {
   const keyIssue = doc.headerIssues.find((issue) => issue.key === wanted);
   if (keyIssue) throw new GrammarError(keyIssue.rule, keyIssue.message);
   const firstHeader = doc.headerKeys.find((entry) => entry.key === wanted);
-  for (let index = 0; index < doc.lines.length; index += 1) {
+  for (let index = 0; index < doc.visible.length; index += 1) {
     if (doc.fences[index] || index === firstHeader?.line) continue;
     const section = sectionAt(doc, index);
     if (!section) continue;
-    const match = doc.lines[index].match(HEADER_KEY_LINE);
+    const match = doc.visible[index].match(HEADER_KEY_LINE);
     if (match && match[1].toLowerCase() === wanted) {
       throw new GrammarError(RULE.KEY_SCOPE, `header key "${wanted}" appears under section "${section.name}", after the first heading`);
     }

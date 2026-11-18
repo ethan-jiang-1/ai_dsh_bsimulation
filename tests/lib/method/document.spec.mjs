@@ -6,6 +6,7 @@ import {
   labeledLines,
   tableRows,
   registerRows,
+  splitRow,
 } from '../../../packages/bizsim-pack/src/lib/document.mjs';
 import * as mdModule from '../../../packages/bizsim-pack/src/lib/md.mjs';
 import { hasLine, hasSection, sectionBody, sectionTable, topHeaderValue, headerValue } from '../../../packages/bizsim-pack/src/lib/md.mjs';
@@ -157,3 +158,36 @@ test('G16: key lines name their scope, and a fenced one is not a key line', () =
     ['owner', 'lead', 'details'],
   ]);
 });
+
+test('a level-1 heading ends a level-2 section', () => {
+  assert.equal(sectionBody('## Open gaps\n\n# Appendix\n\nnone\n', 'Open gaps'), '');
+  assert.equal(
+    sectionTable('## T\n\n| a |\n|---|\n| 1 |\n\n# Appendix\n\n| b |\n|---|\n| 2 |\n', 'T').data.length,
+    1,
+    'an appendix table after a level-1 heading is not the section table',
+  );
+  assert.equal(
+    sectionBody('## Basis Items\n\n| a |\n|---|\n| 1 |\n\n# Appendix\n\nprose\n', 'Basis Items').includes('prose'),
+    false,
+  );
+});
+
+test('a cell ending in an escaped pipe keeps the pipe', () => {
+  assert.deepEqual(splitRow('| a | b \\|'), ['a', 'b \\|']);
+  assert.deepEqual(splitRow('| a | b |'), ['a', 'b']);
+  assert.deepEqual(splitRow('| a | b \\\\|'), ['a', 'b \\\\'], 'an escaped backslash leaves a real trailing pipe');
+});
+
+test('a commented-out heading is invisible to G8 and table ownership', () => {
+  assert.equal(hasSection('<!--\n## Basis Items\n-->\n', 'Basis Items'), false);
+  const text = '## T\n\n<!--\n## Notes\n-->\n\n| a |\n|---|\n| 1 |\n';
+  assert.equal(hasSection(text, 'Notes'), false, 'a commented heading is not a section');
+  assert.equal(sectionTable(text, 'T').data.length, 1, 'the commented heading does not steal the table');
+  assert.doesNotThrow(() => sectionTable(text, 'T'));
+});
+
+test('a required section is not satisfied by a deeper heading', () => {
+  assert.equal(hasSection('### Basis Items\n\n| a |\n|---|\n| 1 |\n', 'Basis Items'), false);
+  assert.equal(sectionTable('### Basis Items\n\n| a |\n|---|\n| 1 |\n', 'Basis Items'), null);
+});
+

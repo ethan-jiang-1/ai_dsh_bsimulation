@@ -535,7 +535,7 @@
     },
     "tests/lib/gates/artifact-gates.spec.mjs": {
       "lane": "spec",
-      "tests": 28
+      "tests": 29
     },
     "tests/lib/gates/brief.e2e.mjs": {
       "lane": "e2e",
@@ -563,7 +563,7 @@
     },
     "tests/lib/gates/grammar-corpus.spec.mjs": {
       "lane": "spec",
-      "tests": 5
+      "tests": 6
     },
     "tests/lib/gates/iteration-binding.e2e.mjs": {
       "lane": "e2e",
@@ -615,7 +615,7 @@
     },
     "tests/lib/method/document.spec.mjs": {
       "lane": "spec",
-      "tests": 14
+      "tests": 18
     },
     "tests/lib/method/md.spec.mjs": {
       "lane": "spec",

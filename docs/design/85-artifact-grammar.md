@@ -28,15 +28,16 @@ applied. A rule violation is a gate failure, never a silent skip.
 | G3 | A document is a sequence of blocks; a blank line separates blocks. Blocks are: heading, fenced code, table, list, paragraph. | Gives one vocabulary for "where am I". |
 | G4 | A fence opens with ```` ``` ```` or `~~~` (three or more), may carry an info string, and closes with the same character and at least the opening length. An unclosed fence runs to end of document and makes the document malformed. | Failing closed beats reading an example as content. |
 | G5 | Headings are ATX only: `#`…`######`, optional trailing `#`s trimmed. Setext headings are not part of the grammar. | The product writes ATX; accepting setext would invent a second dialect. |
-| G6 | A section is a heading of level 2–6 outside a fence. Its body runs to the next heading of level ≤ its own. A level-1 heading is the document title, not a section. | One definition every gate shares. |
+| G6 | A section is a heading of level 2–6 outside a fence. Its body runs to the next heading of level ≤ its own, including a level-1 heading. A level-1 heading is the document title, not a section. | One definition every gate shares. |
 
 ## 3. Sections
 
 | Id | Rule | Why / incident |
 |---|---|---|
-| G7 | Section lookup normalises the heading: trim, collapse internal whitespace, compare case-insensitively. | `## Readiness summary` and `## readiness  summary` are the same section. |
+| G7 | Section lookup normalises the heading: trim, collapse internal whitespace, compare case-insensitively, at the requested level. A required `##` section is not satisfied by `###`. | `## Readiness summary` and `## readiness  summary` are the same section; a deeper heading is a different section (BUG-183). |
 | G8 | Two sibling headings with the same normalised text are ambiguous: any read of that section fails naming `G8`. | BUG-068's duplicate-posture hole. |
 | G9 | Fenced content is not structure: a heading, table row, or key line inside a fence never satisfies a structural read, in any gate. | BUG-068, and the surviving fenced-table mutant. |
+| G21 | An HTML comment region (`<!-- … -->`) is invisible: a heading, table row, or key line inside it never satisfies a structural read. An unclosed comment makes the document malformed. | A commented-out block was read as content (BUG-164/182). |
 
 ## 4. Tables
 
@@ -117,8 +118,8 @@ A rule is added here and implemented once; case law must say why it cannot be.
 
 ## 10. Limits
 
-Out of scope, deliberately: nested fences of the same character, HTML blocks,
-setext headings, reference-style links, tabs as list indentation, and
+Out of scope, deliberately: nested fences of the same character, HTML blocks
+other than comments, setext headings, reference-style links, tabs as list indentation, and
 right-to-left text handling. An unclosed fence fails closed (`G4`); nested
 fences are read as one fence. If a document needs one of these, that is a
 grammar change, not a gate-local workaround.

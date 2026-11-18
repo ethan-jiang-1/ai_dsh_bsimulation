@@ -28,7 +28,7 @@ export function hasLine(text, needle) {
   const target = String(needle ?? '').toLowerCase();
   if (target === '') return false;
   const doc = docOf(text);
-  return doc.lines.some((line, index) => !doc.fences[index] && line.toLowerCase().includes(target));
+  return doc.visible.some((line, index) => !doc.fences[index] && line.toLowerCase().includes(target));
 }
 
 /** Unfenced body of one section, or null when the section is absent. */
@@ -36,7 +36,7 @@ export function sectionBody(text, heading) {
   const doc = docOf(text);
   const section = findSection(doc, heading);
   if (!section) return null;
-  return doc.lines
+  return doc.visible
     .slice(section.bodyStart, section.bodyEnd)
     .filter((_, offset) => !doc.fences[section.bodyStart + offset])
     .join('\n')
@@ -60,7 +60,7 @@ export function sectionContentLines(text, heading) {
   let inTable = false;
   for (let i = section.bodyStart; i < section.bodyEnd; i += 1) {
     if (doc.fences[i]) { inTable = false; continue; }
-    const line = String(doc.lines[i]).trim();
+    const line = String(doc.visible[i]).trim();
     if (line === '' || /^#{1,6}\s/.test(line) || HTML_COMMENT.test(line)) { inTable = false; continue; }
     if (!line.startsWith('|')) {
       inTable = false;

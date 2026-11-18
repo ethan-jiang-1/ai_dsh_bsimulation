@@ -229,3 +229,18 @@ test('the corpus covers at least four gates, the rule ids, and the seven BUG sym
     assert.ok(bugs.has(bug), `the corpus has no fixture for ${bug}`);
   }
 });
+
+test('HTML comments cannot satisfy required content', () => {
+  const doc = documents('valid').find((entry) => entry.attrs.gate === 'basis');
+  assert.ok(doc, 'the corpus carries a valid basis document');
+  const run = baseline('basis');
+  const commented = doc.text.replace(
+    /(## Basis Items\n\n)((?:\|[^\n]*\n)+)/,
+    (_, head, table) => `${head}<!--\n${table}-->\n`,
+  );
+  assert.notEqual(commented, doc.text, 'the fixture carries the Basis Items table');
+  fs.writeFileSync(path.join(run, doc.attrs.target), commented, 'utf8');
+  const result = runGate(run, 'basis');
+  assert.equal(result.ok, false, 'a commented table satisfied the basis gate');
+});
+

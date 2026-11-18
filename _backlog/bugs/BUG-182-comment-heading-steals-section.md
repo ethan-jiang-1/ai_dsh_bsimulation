@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-19
 severity: P2
-fix: none
+fix: markdown-structure-integrity
 ---
 
 # BUG-182: a commented-out heading creates a duplicate or steals the following table
@@ -40,7 +40,9 @@ G8 duplicate sibling headings、G6 table ownership；comments 应像 fenced code
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-164（the grammar sees only visible structure）
+- 同组: BUG-164-html-comment-content-satisfies-gate（primary）
 
 ## 修好判据
 

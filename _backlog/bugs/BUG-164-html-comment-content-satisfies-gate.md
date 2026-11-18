@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-19
 severity: P2
-fix: none
+fix: markdown-structure-integrity
 ---
 
 # BUG-164: HTML comments satisfy required sections and tables
@@ -52,7 +52,10 @@ comment-only 的 required table 用例。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: the document grammar sees only visible structure — HTML comment regions are invisible, a required `##` section is matched at its level, a level-1 heading ends a level-2 section, and an escaped pipe is content.
+- 同组: BUG-175-h1-does-not-end-section, BUG-176-escaped-pipe-cell-corrupted, BUG-182-comment-heading-steals-section, BUG-183-heading-level-ignored
+- 不并组: BUG-165..167 是 run protocol（另一 change）；本组是 `document.mjs`/`md.mjs` 的可见结构与 splitRow。
 
 ## 修好判据
 

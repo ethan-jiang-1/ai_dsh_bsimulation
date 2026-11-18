@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-19
 severity: P2
-fix: none
+fix: markdown-structure-integrity
 ---
 
 # BUG-175: a level-1 heading does not end a section, so an appendix supplies empty content
@@ -41,7 +41,9 @@ subsection；`sectionBody` 测试只停在下一个 H2；没有第二个 H1 的 
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-164（the grammar sees only visible structure）
+- 同组: BUG-164-html-comment-content-satisfies-gate（primary）
 
 ## 修好判据
 
