@@ -100,4 +100,4 @@ index 311b890..357737d 100644
 
 ## 修复关联
 
-fixed by `markdown-structure-integrity`；本卡的补丁只回退 findSection 的 level 匹配（含其 G8 fallback），不含 comment/H1/splitRow。
+fixed by `markdown-structure-integrity`；owner `packages/bizsim-pack/src/lib/document.mjs`（+`packages/bizsim-pack/src/lib/md.mjs`），回归在 `tests/lib/gates/artifact-gates.spec.mjs`。本卡的补丁只回退 findSection 的 level 匹配（含 G8 fallback），不含 comment/H1/splitRow。

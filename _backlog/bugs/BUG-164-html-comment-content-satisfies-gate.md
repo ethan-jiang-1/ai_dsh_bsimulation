@@ -269,4 +269,4 @@ index 0883683..4991aa7 100644
 
 ## 修复关联
 
-fixed by `markdown-structure-integrity`；本卡与 182 共享同一 comment 可见性补丁（scanComments + visible 读取 + md.mjs）；不包含 splitRow/H1/level 的改动。
+fixed by `markdown-structure-integrity`；owner `packages/bizsim-pack/src/lib/document.mjs`（+`packages/bizsim-pack/src/lib/md.mjs`），回归在 `tests/lib/gates/grammar-corpus.spec.mjs`。本卡与 182 共享同一 comment 可见性补丁（scanComments + visible 读取 + md.mjs）；不含 splitRow/H1/level。

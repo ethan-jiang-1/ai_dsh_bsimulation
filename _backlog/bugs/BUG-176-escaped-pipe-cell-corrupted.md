@@ -88,4 +88,4 @@ index 311b890..357737d 100644
 
 ## 修复关联
 
-fixed by `markdown-structure-integrity`；本卡的补丁只回退 splitRow 的引号外的 parity 扫描，不含 G21/H1/level。
+fixed by `markdown-structure-integrity`；owner `packages/bizsim-pack/src/lib/document.mjs`（+`packages/bizsim-pack/src/lib/md.mjs`），回归在 `tests/lib/method/document.spec.mjs`。本卡的补丁只回退 splitRow 的 parity 扫描，不含 G21/H1/level。

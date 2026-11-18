@@ -154,4 +154,4 @@ index 311b890..357737d 100644
 
 ## 修复关联
 
-fixed by `markdown-structure-integrity`；本卡的补丁是 H1 边界机制的整块回退（含 heading 收集与 wireSectionHierarchy 调用），不含 comment/level/splitRow。
+fixed by `markdown-structure-integrity`；owner `packages/bizsim-pack/src/lib/document.mjs`（+`packages/bizsim-pack/src/lib/md.mjs`），回归在 `tests/lib/method/document.spec.mjs`。本卡的补丁是 H1 边界机制的整块回退（heading 收集 + wireSectionHierarchy），不含 comment/level/splitRow。

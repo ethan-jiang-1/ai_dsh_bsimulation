@@ -217,4 +217,4 @@ index 0883683..4991aa7 100644
 
 ## 修复关联
 
-fixed by `markdown-structure-integrity`；本卡与 164 共享同一 comment 可见性补丁；不包含 splitRow/H1/level 的改动。
+fixed by `markdown-structure-integrity`；owner `packages/bizsim-pack/src/lib/document.mjs`（+`packages/bizsim-pack/src/lib/md.mjs`），回归在 `tests/lib/method/document.spec.mjs`。本卡与 164 共享同一 comment 可见性补丁；不含 splitRow/H1/level。
