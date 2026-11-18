@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-18
 severity: P2
 fix: case-move-atomicity
@@ -49,13 +49,56 @@ boundary：成功路径的 `runs/<leaf>`、sidecar 删除、audit 行不变；�
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="restore rolls back the move when the audit append fails" tests/lib/case/case-archive.spec.mjs` -> append 失败后 case 已在 `runs/<leaf>`、sidecar 仍在，命令报失败
+- 后绿: 同一命令 -> pass；`node --test tests/lib/case/case-archive.spec.mjs` 6 tests pass
+- 变异: `pnpm backlog:prove-red BUG-139-restore-append-failure-after-move`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/case-archive.mjs a/packages/bizsim-pack/src/lib/case-archive.mjs
+index c0bba86..b4f1aa3 100644
+--- b/packages/bizsim-pack/src/lib/case-archive.mjs
++++ a/packages/bizsim-pack/src/lib/case-archive.mjs
+@@ -58,17 +58,7 @@ export function archiveCase(caseDir, { yes = false } = {}) {
+     fs.rmSync(sidecar, { force: true });
+     throw new Error(`archive move failed: ${error.message}`);
+   }
+-  try {
+-    appendCheckLog(target, 'archive', true, `to=.archive/${name}`);
+-  } catch (error) {
+-    try {
+-      fs.renameSync(target, source);
+-    } catch (rollbackError) {
+-      throw new Error(`archive moved the case to ${target}, but its audit row failed (${error.message}); rollback failed: ${rollbackError.message}`);
+-    }
+-    fs.rmSync(sidecar, { force: true });
+-    throw new Error(`archive rolled back: the audit row could not be written (${error.message}); the case stays at ${source}`);
+-  }
++  appendCheckLog(target, 'archive', true, `to=.archive/${name}`);
+   return { from: source, to: target, sidecar, runId: state.run_id };
+ }
+ 
+@@ -104,16 +94,7 @@ export function restoreCase(archivedDir, { to = null } = {}) {
+   }
+   if (fs.existsSync(target)) fs.rmdirSync(target);
+   fs.renameSync(source, target);
+-  try {
+-    appendCheckLog(target, 'restore', true, `to=${path.basename(target)}`);
+-  } catch (error) {
+-    try {
+-      fs.renameSync(target, source);
+-    } catch (rollbackError) {
+-      throw new Error(`restore moved the case to ${target}, but its audit row failed (${error.message}); rollback failed: ${rollbackError.message}`);
+-    }
+-    throw new Error(`restore rolled back: the audit row could not be written (${error.message}); the case stays at ${source}`);
+-  }
++  appendCheckLog(target, 'restore', true, `to=${path.basename(target)}`);
+   if (fs.existsSync(sidecarFile)) fs.rmSync(sidecarFile, { force: true });
+   return { from: source, to: target, runId: state.run_id };
+ }
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/src/lib/case-archive.mjs`。同类位置：
-[BUG-131](BUG-131-archive-append-failure-after-move.md) 的 archive 是同一
-move-then-append 顺序；修复者应把 audit append 放在 move 前，或统一成
-“moved, audit pending”的可恢复状态。
+fixed by `case-move-atomicity`；落地 `packages/bizsim-pack/src/lib/case-archive.mjs` 的 `restoreCase`（rename 后 append 失败 → rename 回 archive、保留 sidecar、报 "rolled back"），回归在 `tests/lib/case/case-archive.spec.mjs`。
+
+两张卡共享 `case-archive.mjs` 的同一次结构性回退（两个 move-then-append 顺序在同一个模块）：`prove-red` 各自只跑自己的命名测试。

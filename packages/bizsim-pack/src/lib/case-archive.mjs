@@ -36,6 +36,7 @@ export function archiveCase(caseDir, { yes = false } = {}) {
   }
   const root = path.dirname(source);
   const archiveDir = path.join(root, ARCHIVE_DIR);
+  const archiveExisted = fs.existsSync(archiveDir);
   fs.mkdirSync(archiveDir, { recursive: true, mode: 0o700 });
   const base = path.basename(source);
   let name = `${base}__${stamp()}`;
@@ -67,6 +68,7 @@ export function archiveCase(caseDir, { yes = false } = {}) {
       throw new Error(`archive moved the case to ${target}, but its audit row failed (${error.message}); rollback failed: ${rollbackError.message}`);
     }
     fs.rmSync(sidecar, { force: true });
+    if (!archiveExisted) fs.rmdirSync(archiveDir, { recursive: false });
     throw new Error(`archive rolled back: the audit row could not be written (${error.message}); the case stays at ${source}`);
   }
   return { from: source, to: target, sidecar, runId: state.run_id };

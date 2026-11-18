@@ -92,8 +92,7 @@ test('archive rolls back the move when the audit append fails', () => {
   const archiveDir = path.join(path.dirname(runDir), '.archive');
   assert.throws(() => archiveCase(runDir, { yes: true }), /append failed/);
   assert.equal(fs.existsSync(runDir), true, 'the case stays in the run set');
-  const left = fs.existsSync(archiveDir) ? fs.readdirSync(archiveDir) : [];
-  assert.deepEqual(left, [], 'no archived directory and no sidecar survive');
+  assert.equal(fs.existsSync(archiveDir), false, 'the .archive directory this call created is gone too');
 });
 
 test('restore rolls back the move when the audit append fails', () => {

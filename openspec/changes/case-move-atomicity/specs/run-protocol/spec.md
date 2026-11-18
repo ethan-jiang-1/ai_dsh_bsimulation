@@ -23,7 +23,8 @@ SHALL read or delete a DSH session log.
 #### Scenario: An unwritable audit log
 
 - **WHEN** the audit row cannot be appended (for example `logs/checks.md` is a directory)
-- **THEN** archive and restore roll the move back, keep the sidecar, and report the failure
+- **THEN** archive rolls the move back and removes its sidecar, restore rolls the move
+  back and keeps its sidecar, and both report the failure
 
 #### Scenario: A live lock
 
