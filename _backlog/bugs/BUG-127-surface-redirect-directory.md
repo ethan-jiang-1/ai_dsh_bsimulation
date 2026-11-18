@@ -51,7 +51,7 @@ Observed：`{ok:true}`；Expected：红，说明目标不是 `dev/` 的当前产
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="a directory redirect row names the directory's current product" tests/checks/gates/surface.test.mjs` -> `| dev/ | tools/ |` 仍 `ok:true`（只验目标存在且是目录）
+- 先红: `node --test --test-name-pattern="a directory redirect row names the current product directory" tests/checks/gates/surface.test.mjs` -> `| dev/ | tools/ |` 仍 `ok:true`（只验目标存在且是目录）
 - 后绿: 同一命令 -> pass；`node --test tests/checks/gates/surface.test.mjs` 53 tests pass
 - 变异: `pnpm backlog:prove-red BUG-127-surface-redirect-directory`（反向补丁见下）
 

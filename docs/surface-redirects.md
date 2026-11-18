@@ -43,16 +43,17 @@ directory still exists — only its act half moved.
 
 ## How this stays true
 
-A row is a **move**, not a wish. A directory row must point at a directory: a
-subtree may be renamed (`checks/audit/` → `probes/analyze/` is that case), because
-the reader is looking for the group, not a file. A file row must point at a file
-that keeps the retired name; a file row that changes the name is a **replacement**,
-and it must say so (`retired` or `replaced`) and name the command that does the work
-now — `pnpm <script>` must exist in `package.json`. That is the status-audit case:
-the CLI was retired and its predicate became a library the `openspec` gate imports,
-so the row names `pnpm openspec:check` instead of a module with no CLI. The gate
-proves kind, name, and existence, not byte identity: a reviewer confirms a move's
-content.
+A row is a **move**, not a wish. A directory row must point at a directory the
+[surface contract](surface-contract.md) declares as a **group** (or a directory under
+one): `tools/dev/` is a product, `tools/` is only a face root. A file row must point at
+a file that keeps the retired name; a file row that changes the name is a
+**replacement**, and it must say so (`retired` or `replaced`) and name the command that
+does the work now — `pnpm <script>` must exist in `package.json` and, through its
+`node <entry>` command and static relative imports, actually reach the target. That is
+the status-audit case: the CLI was retired and its predicate became a library the
+`openspec` gate imports, so the row names `pnpm openspec:check` instead of a module with
+no CLI. The gate proves kind, name, group, and reach — not byte identity: a reviewer
+confirms a move's content.
 
 The `surface` gate holds the same retired-prefix list as a gate input and checks
 that every row's retired path is really gone, every row's current product is here

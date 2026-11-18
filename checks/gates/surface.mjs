@@ -314,7 +314,9 @@ function redirectTargetErrors(root, from, cell, dirRow, groups) {
 /**
  * The files a package.json script runs, plus their static relative imports. A script
  * whose command is `node <entry>` and whose closure reaches the target really runs it;
- * a dynamic runner (`pnpm test`) does not statically reach a successor.
+ * a dynamic runner (`pnpm test`) does not statically reach a successor. The read is
+ * deliberately static: `node --test`, a flag before the path, or `pnpm -r` yields no
+ * entry, so such a row is a false negative the reviewer resolves by editing the row.
  */
 function scriptClosure(root, script) {
   let scripts = {};

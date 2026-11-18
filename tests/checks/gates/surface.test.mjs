@@ -156,6 +156,10 @@ function renamedRoot() {
 test('a directory redirect row names the current product directory', () => {
   const root = validRoot();
   assert.deepEqual(checkSurface(root).errors, [], 'the fixture starts green');
+  // A target that *is* a declared group is the equality branch.
+  editRedirects(root, '| `checks/audit/` | `probes/e2e/moved_checks_audit` |', '| `checks/audit/` | `probes/e2e` |');
+  assert.deepEqual(checkSurface(root).errors, [], 'a declared group is a product');
+  editRedirects(root, '| `checks/audit/` | `probes/e2e` |', '| `checks/audit/` | `probes/e2e/moved_checks_audit` |');
   editRedirects(root, '| `dev/` | `probes/e2e/moved_dev` |', '| `dev/` | `tools/` |');
   expectError(checkSurface(root), /dev\/ redirects to tools, which is not a declared surface group/, 'face root as product');
 });
