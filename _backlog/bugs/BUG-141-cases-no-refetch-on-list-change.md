@@ -56,5 +56,5 @@ workspace 的 list 更新（phase/question）”后的 refetch；`Cases` 的 ref
 ## 修复关联
 
 待修复；owner `packages/bizsim-pack/src/client/store.mjs`。同类位置：
-[BUG-140](BUG-140-projection-stale-data-after-no-run.md) 的 projection store 也是
+[BUG-140](../_archive/bugs/BUG-140-projection-stale-data-after-no-run.md) 的 projection store 也是
 “新信号没有压过旧数据”。

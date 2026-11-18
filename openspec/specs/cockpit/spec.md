@@ -10,11 +10,21 @@ with no browser filesystem scan and no write path.
 
 ### Requirement: The cockpit reads one host projection
 
-A read-only cockpit SHALL obtain one host projection for the session's bound run, not
-a browser scan. It SHALL return run identity, readiness, the parsed brief, missing
-fields, process evidence, the ask, provenance, audit counts, FINAL path, and a
-legacy flag; read only known files; write nothing; and degrade with `errors[]`
-instead of throwing. `legacy` SHALL mean `run_schema_version < 9`.
+The cockpit SHALL read one host projection route, poll it on a bounded interval, and
+serve both the sidebar and the full view from one store. A response SHALL apply only to
+the request that produced it: a stale response SHALL NOT overwrite a newer one, and a
+`no-run` refusal SHALL clear the previous projection data so the panel renders the
+no-case state instead of the last case.
+
+#### Scenario: One store, two renderers
+
+- **WHEN** the projection changes
+- **THEN** the sidebar and the view read the same snapshot with one fetch
+
+#### Scenario: A late response
+
+- **WHEN** an older projection request resolves after a newer one for the same key
+- **THEN** the store keeps the newer snapshot
 
 #### Scenario: A valid run
 
@@ -48,6 +58,11 @@ instead of throwing. `legacy` SHALL mean `run_schema_version < 9`.
 
 - **WHEN** the run has `run_schema_version` below 9
 - **THEN** the projection carries `legacy` and no parsed brief
+
+#### Scenario: A no-case refusal clears stale data
+
+- **WHEN** a session that previously projected a case answers `no-run`
+- **THEN** the store drops the previous data and the panel renders the no-case state
 
 ### Requirement: The client tab is read-only and session-local
 
@@ -99,12 +114,27 @@ The client SHALL register a `BizSim Cockpit` guide entry on the right-sidebar St
 
 ### Requirement: The client registers one Decision view
 
-The client SHALL register one `conversation.view` entry with a locale label and render the full case from one store. Both surfaces SHALL render the same call, crux, and ask; one refresh SHALL update both; no second fetch. The sidebar ask SHALL list each option's label and consequence, tag recommended and recorded ones, state when none is recommended, and fold beyond three. Neither SHALL write a run file, answer HITL, or scan `runs/`; the sidebar SHALL NOT render a view-selection control.
+The client SHALL register one `conversation.view` entry with a locale label and render the
+full case from one store. Its injection SHALL carry the session id; the view SHALL key the
+projection by `session:<id>` and render it even when cwd is absent. Both surfaces SHALL
+render the same call, crux, and ask; one refresh SHALL update both with one fetch. Neither
+SHALL write a run file, answer HITL, or scan `runs/`; the sidebar SHALL NOT render a
+view-selection control.
 
 #### Scenario: A view registers
 
 - **WHEN** the client bundle applies with the slots, conversation, and locale services
 - **THEN** it registers `conversation.view` with id `bizsim-decision` and a locale-bound label
+
+#### Scenario: The injection carries the session
+
+- **WHEN** the host injects the view for a session
+- **THEN** the props carry that session id and the projection URL is `?session=<id>`
+
+#### Scenario: A session without a workspace yet
+
+- **WHEN** the injected cwd is absent but a valid session projection exists
+- **THEN** the view renders the document instead of the no-workspace state
 
 #### Scenario: One store, two renderers
 

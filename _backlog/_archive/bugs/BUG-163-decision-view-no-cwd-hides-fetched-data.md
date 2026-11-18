@@ -1,49 +1,49 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: cockpit-projection-freshness
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:d1ba2acf-c03c-4fff-a84c-7385dc21e430
+review_note: backlog:prove-red BUG-163-decision-view-no-cwd-hides-fetched-data RED then GREEN (its own named regression); shared client patch, each card's test is its own
 ---
 
-# BUG-144: the conversation view injection drops sessionId and reads the workspace as a run
+# BUG-163: the decision view shows no-workspace over a valid session projection
 
 ## 症状
 
-`conversation.view` 的 `inject(sessionId)` 返回 `{cwd, t, locale}`，**没有
-`sessionId`**。`DecisionView` 用 `cwdKey(props, cwd)`；`props.sessionId` 是
-undefined，key 退化成 workspace 路径，projection 请求变成
-`/bizsim/projection?run=<workspace>`。一个 workspace 有 2 个 run 时，这个请求
-命中 `runFrom` 的 multiple-runs 分支，返回 `404 not-a-run`；主对话视图看不到
-会话已经绑定的 run。单 run workspace 靠“single run”侥幸能工作，所以测试容易绿。
+打开一个刚创建的 session 的 Decision 对话视图时，`sessions.list` 的 snapshot
+还没有这个 session 的 summary，`registration.inject` 返回 `cwd: undefined`。
+`DecisionView` 仍然用 `session:<id>` 发了一次 projection 并拿到有效数据，但
+`if (!cwd)` 先渲染 “没有工作区”，永远不显示 call/crux/ask；Brief tab 通过
+reactive `useSessions` selector 能恢复，两个 surface 对同一 store 不一致。
 
 ## 根因
 
 [registration.mjs](../../packages/bizsim-pack/src/client/registration.mjs) 的
-`inject: function (sessionId) { ... return { cwd: summary ? summary.cwd : undefined, t: t, locale: localeId }; }`
-没有把收到的 `sessionId` 放进 props；
+`inject` 只从 one-shot `sessions.list.getSnapshot()` 取 cwd；
 [brief.mjs](../../packages/bizsim-pack/src/client/surfaces/brief.mjs) 的
-`DecisionView` 依赖 `props.sessionId` 走 `session:<id>` key 和 `FinalLink`。
-owner：`packages/bizsim-pack/src/client/registration.mjs` +
-`surfaces/brief.mjs`。boundary：真正的单 run、run-set、no-case 分支不变；
-多 run workspace + 已绑定 session 必须用 `session:<id>`。证伪：inject 返回
-sessionId 或 DecisionView 在多 run workspace 下仍显示绑定 run，这个观察就不成立。
+`DecisionView` 在 `if (!cwd)` 分支先于 `view.data`。owner：
+`packages/bizsim-pack/src/client/surfaces/brief.mjs` +
+`registration.mjs`。boundary：真正的 no-session/no-cwd 仍显示 no workspace；有
+sessionId + 有效 projection 时要渲染数据（或不要发请求）；host 是否 re-inject
+cwd 是未验证的外部条件。证伪：inject cwd undefined 时 DecisionView 渲染出
+run id/call，这个观察就不成立。
 
 ## 复现
 
-静态：`view.inject('session-1')` 的返回对象没有 `sessionId` 键
-（`tests/contracts/cockpit-client.spec.mjs` 的
-`the client registers one Decision view and its session-local injection` 只断言
-`cwd`/`t`）。运行时：把 inject 的 props 直接挂到 `DecisionView`，fake fetch 记录
-URL；key 是 workspace，URL 是 `?run=<workspace>`，不是 `?session=session-1`。
-多 run 的 projection 结果见 R38 的 multiple-runs 404 观察
-的 404 形状（已归档）。
+`node runtime/tmp/explore/contract-first/client/probe-lifecycle.mjs` 的 P7：
+inject cwd undefined；projectionFetches=1（`/bizsim/projection?session=session-x`）；
+tree text “没有工作区”；hasRunId=false。
 
 ## 本该红的检查
 
-cockpit 的 “one conversation.view entry ... session-local injection”
-（`openspec/specs/cockpit/spec.md`）与 session-bound projection。现有测试只
-断言 inject 有 cwd/t，没有断言 sessionId；多 run 的 Cases 测试也没有挂
-conversation.view。
+cockpit 的 “one conversation.view … Both surfaces SHALL render the same call,
+crux, and ask; one refresh SHALL update both; no second fetch”
+（`openspec/specs/cockpit/spec.md`）。现有
+[cockpit-client.spec.mjs](../../tests/contracts/cockpit-client.spec.mjs) 只断言
+`inject('session-1').cwd === '/tmp/case'`（预填 byId），没有测 summary 缺失。
 
 ## 修复编组
 
@@ -53,15 +53,14 @@ conversation.view。
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/cockpit-client.spec.mjs` :: `the conversation view injection carries the session id`
-  同时断言 `DecisionView` 的 projection URL 用 `session:<id>`，并保持单 run、
-  run-set、no-case 的现有分支。
+- 永久回归: `tests/contracts/cockpit-client.spec.mjs` :: `the decision view renders a session projection when inject cwd is absent`
+  同时保持真正 no-session、预填 cwd、run-set/no-case 分支。
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="the conversation view injection carries the session id" tests/contracts/cockpit-client.spec.mjs` -> `inject()` 不返回 sessionId，projection URL 用 workspace 路径
+- 先红: `node --test --test-name-pattern="the decision view renders a session projection when inject cwd is absent" tests/contracts/cockpit-client.spec.mjs` -> `!cwd` 分支先渲染 no-workspace，即使 session projection 已有数据
 - 后绿: 同一命令 -> pass；`pnpm test:spec` 76 files pass
-- 变异: `pnpm backlog:prove-red BUG-144-decision-view-inject-drops-session`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-163-decision-view-no-cwd-hides-fetched-data`（反向补丁见下）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/helpers.mjs a/packages/bizsim-pack/src/client/helpers.mjs
@@ -168,6 +167,6 @@ index 6ba24a5..ed56f14 100644
 
 ## 修复关联
 
-fixed by `cockpit-projection-freshness`；落地 `src/client/registration.mjs`（injection 带 `sessionId`），回归在 `tests/contracts/cockpit-client.spec.mjs`。
+fixed by `cockpit-projection-freshness`；落地 `src/client/surfaces/brief.mjs`（no-workspace 需要既无 cwd 也无 sessionId），回归在 `tests/contracts/cockpit-client.spec.mjs`。
 
 本组四张卡共享同一次结构性回退（store/helpers/registration/brief 的同一 hunk 集；`client.js` 由这些源生成）：`prove-red` 各自只跑自己的命名测试。

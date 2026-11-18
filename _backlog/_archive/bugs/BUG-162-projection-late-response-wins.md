@@ -1,60 +1,61 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: cockpit-projection-freshness
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:d1ba2acf-c03c-4fff-a84c-7385dc21e430
+review_note: backlog:prove-red BUG-162-projection-late-response-wins RED then GREEN (its own named regression); shared client patch, each card's test is its own
 ---
 
-# BUG-140: the projection keeps stale data after a no-run response
+# BUG-162: an older projection response overwrites the newer one
 
 ## 症状
 
-一个 session 的 projection 先返回 200（`run.id = case-a`），随后主机返回
-`404 {code:'no-run'}`。`projectionState(view)` 仍然返回 `ready`，`Brief` 继续渲染
-`case-a`；页面不会切到 `brief.noCase` 的空态。契约要求“A session without a case
-reads as empty, not as an error”（`openspec/specs/cockpit/spec.md`，projection
-codes 段）。
+Brief 的 projection 有一个 GET 在飞行；用户 focus（或 auto-bind 的 reload）发起
+第二个 GET。第二个先返回并渲染 `newer`；随后第一个返回，把 `newer` 覆盖成
+`older`。用户看到旧 case 数据，最长到下一次 2s poll。一个 no-run 的旧响应也可
+把刚 bind 成功的 panel 打回 no-case。
 
 ## 根因
 
-[store.mjs](../../packages/bizsim-pack/src/client/store.mjs) 的 `load` 在失败分支
-只写 `current.error` / `current.failure`，**不清 `current.data`**；
-[helpers.mjs](../../packages/bizsim-pack/src/client/helpers.mjs) 的
-`projectionState` 先 `if (view.data) return {kind:'ready'}`，再读 `view.failure`。
-于是“上一次成功的数据 + 这一次 no-run 的 failure”被分类成 ready。owner：
-`packages/bizsim-pack/src/client/store.mjs` + `helpers.mjs`。boundary：真正的
-ready / loading / run-set / no-case / error 分类不变；`no-run` 必须压过旧 data。
-证伪：第二次 404 后页面显示 no-case 空态，这个观察就不成立。
+[store.mjs](../../packages/bizsim-pack/src/client/store.mjs) 的 `load` 没有
+per-key request sequence；每个 `.then`/`.catch` 无条件写
+`current.data/error/failure`，subscribe→load、window focus、`view.reload` 可以
+重叠。owner：`packages/bizsim-pack/src/client/store.mjs`。boundary：正常单请求、
+late response after unsubscribe 不 rearm poll、轮询 2s 不变；旧请求的响应不能
+覆盖新请求。证伪：旧响应最后落地但页面保持 newer，这个观察就不成立。
 
 ## 复现
 
-`node runtime/tmp/explore/contract-first/probe-client-r39.mjs` 的
-`projection-stale-after-no-run`：`projections=2`，`secondHasCase=true`，
-`secondHasNoCase=false`。探针挂载真 `dsh-bizsim-pack` tab，用真 hook runtime；
-第二个 projection 404 后仍渲染 `case-a`。
+`node runtime/tmp/explore/contract-first/client/probe-lifecycle.mjs` 的 P5：
+mount Brief；window focus 发 request 2；先 resolve newer → tree `newer`；再
+resolve request 1 → tree `older`，`newer` 消失，gets=2。
 
 ## 本该红的检查
 
-`cockpit` 的 no-run 空态。`cockpit-first-screen.spec.mjs` / `cockpit-client.spec.mjs`
-覆盖首次 no-run，但没有覆盖“成功之后又 no-run”的同 key 过渡。
+cockpit 的 one projection/“one refresh SHALL update both”
+（`openspec/specs/cockpit/spec.md`）。现有
+[cockpit-client.spec.mjs](../../tests/contracts/cockpit-client.spec.mjs) 的 late
+test 只断言 unsubscribe 后不 rearm timer，没有重叠两个已 resolve 的读。
 
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: the cockpit renders the latest successful projection for the session it was opened on — a no-case response clears stale data, the view is keyed by the session it belongs to, and an older response never overwrites a newer one.
-- 同组: BUG-144-decision-view-inject-drops-session, BUG-162-projection-late-response-wins, BUG-163-decision-view-no-cwd-hides-fetched-data
-- 不并组: BUG-141/145/160/161 是 cases/settings 的刷新与表单（另一 change）；本组是 projection store 与 Decision view 的会话身份/时序。
+- 共同契约: see BUG-140（the projection renders the latest fact for its session）
+- 同组: BUG-140-projection-stale-data-after-no-run（primary）
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/cockpit-first-screen.spec.mjs` :: `a no-run response clears the previous projection data`
-  同时保持首次 no-run、run-set-as-workspace、真实 ready、loading 的分类。
+- 永久回归: `tests/contracts/cockpit-client.spec.mjs` :: `an older projection response cannot overwrite a newer one`
+  同时保持单请求、unsubscribe timer、focus/reload、no-run 分类。
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="a no-run response clears the previous projection data" tests/contracts/cockpit-first-screen.spec.mjs` -> `projectionState({data, failure:{code:"no-run"}})` 仍返回 `ready`，页面继续渲染旧 case
+- 先红: `node --test --test-name-pattern="an older projection response cannot overwrite a newer one" tests/contracts/cockpit-client.spec.mjs` -> 先发的旧响应后到，覆盖新数据
 - 后绿: 同一命令 -> pass；`pnpm test:spec` 76 files pass
-- 变异: `pnpm backlog:prove-red BUG-140-projection-stale-data-after-no-run`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-162-projection-late-response-wins`（反向补丁见下）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/helpers.mjs a/packages/bizsim-pack/src/client/helpers.mjs
@@ -161,6 +162,6 @@ index 6ba24a5..ed56f14 100644
 
 ## 修复关联
 
-fixed by `cockpit-projection-freshness`；落地 `src/client/helpers.mjs`（先分类 refusal）与 `src/client/store.mjs`（`no-run` 清 data），回归在 `tests/contracts/cockpit-first-screen.spec.mjs`。
+fixed by `cockpit-projection-freshness`；落地 `src/client/store.mjs` 的 per-key request sequence，回归在 `tests/contracts/cockpit-client.spec.mjs`。
 
 本组四张卡共享同一次结构性回退（store/helpers/registration/brief 的同一 hunk 集；`client.js` 由这些源生成）：`prove-red` 各自只跑自己的命名测试。

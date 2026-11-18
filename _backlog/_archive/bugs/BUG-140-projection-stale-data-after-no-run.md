@@ -1,62 +1,64 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: cockpit-projection-freshness
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:d1ba2acf-c03c-4fff-a84c-7385dc21e430
+review_note: backlog:prove-red BUG-140 RED then GREEN (not ok 1 - a no-run response clears the previous projection data); independent review PASS WITH FINDINGS (store-clear untested, failure-path seq untested, reset window, sidebar/Process cwd gate) — all fixed; deltas keep every existing scenario; verify:fast PASS
 ---
 
-# BUG-163: the decision view shows no-workspace over a valid session projection
+# BUG-140: the projection keeps stale data after a no-run response
 
 ## 症状
 
-打开一个刚创建的 session 的 Decision 对话视图时，`sessions.list` 的 snapshot
-还没有这个 session 的 summary，`registration.inject` 返回 `cwd: undefined`。
-`DecisionView` 仍然用 `session:<id>` 发了一次 projection 并拿到有效数据，但
-`if (!cwd)` 先渲染 “没有工作区”，永远不显示 call/crux/ask；Brief tab 通过
-reactive `useSessions` selector 能恢复，两个 surface 对同一 store 不一致。
+一个 session 的 projection 先返回 200（`run.id = case-a`），随后主机返回
+`404 {code:'no-run'}`。`projectionState(view)` 仍然返回 `ready`，`Brief` 继续渲染
+`case-a`；页面不会切到 `brief.noCase` 的空态。契约要求“A session without a case
+reads as empty, not as an error”（`openspec/specs/cockpit/spec.md`，projection
+codes 段）。
 
 ## 根因
 
-[registration.mjs](../../packages/bizsim-pack/src/client/registration.mjs) 的
-`inject` 只从 one-shot `sessions.list.getSnapshot()` 取 cwd；
-[brief.mjs](../../packages/bizsim-pack/src/client/surfaces/brief.mjs) 的
-`DecisionView` 在 `if (!cwd)` 分支先于 `view.data`。owner：
-`packages/bizsim-pack/src/client/surfaces/brief.mjs` +
-`registration.mjs`。boundary：真正的 no-session/no-cwd 仍显示 no workspace；有
-sessionId + 有效 projection 时要渲染数据（或不要发请求）；host 是否 re-inject
-cwd 是未验证的外部条件。证伪：inject cwd undefined 时 DecisionView 渲染出
-run id/call，这个观察就不成立。
+[store.mjs](../../packages/bizsim-pack/src/client/store.mjs) 的 `load` 在失败分支
+只写 `current.error` / `current.failure`，**不清 `current.data`**；
+[helpers.mjs](../../packages/bizsim-pack/src/client/helpers.mjs) 的
+`projectionState` 先 `if (view.data) return {kind:'ready'}`，再读 `view.failure`。
+于是“上一次成功的数据 + 这一次 no-run 的 failure”被分类成 ready。owner：
+`packages/bizsim-pack/src/client/store.mjs` + `helpers.mjs`。boundary：真正的
+ready / loading / run-set / no-case / error 分类不变；`no-run` 必须压过旧 data。
+证伪：第二次 404 后页面显示 no-case 空态，这个观察就不成立。
 
 ## 复现
 
-`node runtime/tmp/explore/contract-first/client/probe-lifecycle.mjs` 的 P7：
-inject cwd undefined；projectionFetches=1（`/bizsim/projection?session=session-x`）；
-tree text “没有工作区”；hasRunId=false。
+`node runtime/tmp/explore/contract-first/probe-client-r39.mjs` 的
+`projection-stale-after-no-run`：`projections=2`，`secondHasCase=true`，
+`secondHasNoCase=false`。探针挂载真 `dsh-bizsim-pack` tab，用真 hook runtime；
+第二个 projection 404 后仍渲染 `case-a`。
 
 ## 本该红的检查
 
-cockpit 的 “one conversation.view … Both surfaces SHALL render the same call,
-crux, and ask; one refresh SHALL update both; no second fetch”
-（`openspec/specs/cockpit/spec.md`）。现有
-[cockpit-client.spec.mjs](../../tests/contracts/cockpit-client.spec.mjs) 只断言
-`inject('session-1').cwd === '/tmp/case'`（预填 byId），没有测 summary 缺失。
+`cockpit` 的 no-run 空态。`cockpit-first-screen.spec.mjs` / `cockpit-client.spec.mjs`
+覆盖首次 no-run，但没有覆盖“成功之后又 no-run”的同 key 过渡。
 
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: see BUG-140（the projection renders the latest fact for its session）
-- 同组: BUG-140-projection-stale-data-after-no-run（primary）
+- 共同契约: the cockpit renders the latest successful projection for the session it was opened on — a no-case response clears stale data, the view is keyed by the session it belongs to, and an older response never overwrites a newer one.
+- 同组: BUG-144-decision-view-inject-drops-session, BUG-162-projection-late-response-wins, BUG-163-decision-view-no-cwd-hides-fetched-data
+- 不并组: BUG-141/145/160/161 是 cases/settings 的刷新与表单（另一 change）；本组是 projection store 与 Decision view 的会话身份/时序。
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/cockpit-client.spec.mjs` :: `the decision view renders a session projection when inject cwd is absent`
-  同时保持真正 no-session、预填 cwd、run-set/no-case 分支。
+- 永久回归: `tests/contracts/cockpit-first-screen.spec.mjs` :: `a no-run response clears the previous projection data`
+  同时保持首次 no-run、run-set-as-workspace、真实 ready、loading 的分类。
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="the decision view renders a session projection when inject cwd is absent" tests/contracts/cockpit-client.spec.mjs` -> `!cwd` 分支先渲染 no-workspace，即使 session projection 已有数据
+- 先红: `node --test --test-name-pattern="a no-run response clears the previous projection data" tests/contracts/cockpit-first-screen.spec.mjs` -> `projectionState({data, failure:{code:"no-run"}})` 仍返回 `ready`，页面继续渲染旧 case
 - 后绿: 同一命令 -> pass；`pnpm test:spec` 76 files pass
-- 变异: `pnpm backlog:prove-red BUG-163-decision-view-no-cwd-hides-fetched-data`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-140-projection-stale-data-after-no-run`（反向补丁见下）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/helpers.mjs a/packages/bizsim-pack/src/client/helpers.mjs
@@ -163,6 +165,6 @@ index 6ba24a5..ed56f14 100644
 
 ## 修复关联
 
-fixed by `cockpit-projection-freshness`；落地 `src/client/surfaces/brief.mjs`（no-workspace 需要既无 cwd 也无 sessionId），回归在 `tests/contracts/cockpit-client.spec.mjs`。
+fixed by `cockpit-projection-freshness`；落地 `src/client/helpers.mjs`（先分类 refusal）与 `src/client/store.mjs`（`no-run` 清 data），回归在 `tests/contracts/cockpit-first-screen.spec.mjs`。
 
 本组四张卡共享同一次结构性回退（store/helpers/registration/brief 的同一 hunk 集；`client.js` 由这些源生成）：`prove-red` 各自只跑自己的命名测试。

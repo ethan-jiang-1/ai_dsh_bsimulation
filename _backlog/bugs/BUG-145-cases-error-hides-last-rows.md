@@ -57,4 +57,4 @@ Cases 的 refresh 错误路径。`cockpit-cases.e2e.mjs` 覆盖初始坏 row 降
 
 待修复；owner `packages/bizsim-pack/src/client/surfaces/cases.mjs`。同类位置：
 [BUG-141](BUG-141-cases-no-refetch-on-list-change.md) 的 refresh 信号；
-[BUG-140](BUG-140-projection-stale-data-after-no-run.md) 的“旧数据 vs 新失败”取舍。
+[BUG-140](../_archive/bugs/BUG-140-projection-stale-data-after-no-run.md) 的“旧数据 vs 新失败”取舍。
