@@ -1493,8 +1493,8 @@ assessment/basis/sources/final/panel 的 section，直接 `runGate`；fix-bounda
 | R37-H5 | panel 的 heading-only / table-only report 会红 | 四个 report 必须有正文 | **refuted** — `### none today`、仅表头都算内容 → [BUG-124](../_archive/bugs/BUG-124-panel-empty-reports.md) |
 | R37-H6 | pack identity 覆盖 shipped dotfile | BUG-118 的“完整 installed surface” | **refuted** — `pnpm pack` ship `src/<probe>.mjs`，digest 不变 → [BUG-125](../_archive/bugs/BUG-125-pack-identity-shipped-dotfile.md) |
 | R37-H7 | terms 扫 shipped dot-directory | BUG-105 的“shipped tree is scanned” | **refuted** — `presets/<hidden>/SKILL.md` 的 retired term 不红 → [BUG-126](../_archive/bugs/BUG-126-terms-shipped-dotfile.md) |
-| R37-H8 | directory redirect row 必须指向产品目录 | BUG-101 的 “names the product” | **refuted** — `dev/`→`tools/` 仍绿 → [BUG-127](../bugs/BUG-127-surface-redirect-directory.md) |
-| R37-H9 | renamed redirect row 的 script 必须是 successor | 同上 | **refuted** — `... retired; use pnpm test` 仍绿 → [BUG-128](../bugs/BUG-128-surface-redirect-script.md) |
+| R37-H8 | directory redirect row 必须指向产品目录 | BUG-101 的 “names the product” | **refuted** — `dev/`→`tools/` 仍绿 → [BUG-127](../_archive/bugs/BUG-127-surface-redirect-directory.md) |
+| R37-H9 | renamed redirect row 的 script 必须是 successor | 同上 | **refuted** — `... retired; use pnpm test` 仍绿 → [BUG-128](../_archive/bugs/BUG-128-surface-redirect-script.md) |
 | R37-H10 | packed doc 的 flag 形状 repo path 会红 | BUG-106/107 的 packed-document rule | **refuted** — `--out=docs/x.md` 不红 → [BUG-129](../bugs/BUG-129-artifact-packed-doc-flag.md) |
 | R37-H11 | shipped symlink 也进 identity | 同 H6 | **refuted（无 bug）** — `pnpm pack` 不 ship symlink（`symlinkShipped:false`），digest 不变是正确行为 |
 | R37-H12 | 修复波原来的负例仍会红 | 096..119 的 tests | **confirmed（抽样）** — R32/R36 的 baseline green + 10 个新 mutation；未重跑全部旧负例 |

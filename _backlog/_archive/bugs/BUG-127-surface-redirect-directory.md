@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: redirect-successor-integrity
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:160b2929-95a9-41f6-a713-7e7128706d75
+review_note: backlog:prove-red BUG-127 RED then GREEN (not ok 1 - a directory redirect row names the current product directory); independent review PASS WITH FINDINGS (stale 先红 title, understated ledger doc, static-closure limit, equality branch untested) — all fixed; the repository's own rows stay green; verify:fast PASS
 ---
 
 # BUG-127: surface redirects a directory row to any existing directory

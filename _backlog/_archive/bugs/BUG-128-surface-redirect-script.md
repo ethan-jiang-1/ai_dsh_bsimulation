@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: redirect-successor-integrity
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:160b2929-95a9-41f6-a713-7e7128706d75
+review_note: backlog:prove-red BUG-128 RED then GREEN (not ok 1 - a renamed redirect row names the successor command, not any pnpm script); shared surface.mjs patch with BUG-127, each card's test is its own
 ---
 
 # BUG-128: surface redirects a renamed file to any existing pnpm script
