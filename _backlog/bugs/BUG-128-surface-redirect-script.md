@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-18
 severity: P2
 fix: redirect-successor-integrity
@@ -54,11 +54,117 @@ retired entry 的当前命令。完整探针：`probe-fix-boundaries.mjs` 的
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a renamed redirect row names the successor command, not any pnpm script" tests/checks/gates/surface.test.mjs` -> 改名行写 `retired; use pnpm test` 仍 `ok:true`（只验 script 名存在）
+- 后绿: 同一命令 -> pass；`node --test tests/checks/gates/surface.test.mjs` 53 tests pass
+- 变异: `pnpm backlog:prove-red BUG-128-surface-redirect-script`（反向补丁见下）
+
+```diff
+diff --git b/checks/gates/surface.mjs a/checks/gates/surface.mjs
+index 11200b6..7655d4c 100644
+--- b/checks/gates/surface.mjs
++++ a/checks/gates/surface.mjs
+@@ -269,7 +269,7 @@ function redirectPath(cell) {
+   return match ? trimSlash(match[1].trim()) : null;
+ }
+ 
+-function redirectTargetErrors(root, from, cell, dirRow, groups) {
++function redirectTargetErrors(root, from, cell, dirRow) {
+   const raw = String(cell ?? '');
+   const match = raw.match(/`([^`]+)`/);
+   const target = redirectPath(cell);
+@@ -281,15 +281,7 @@ function redirectTargetErrors(root, from, cell, dirRow, groups) {
+   if (dirRow && !stat.isDirectory()) {
+     return [`${from}/ redirects to a file; a directory row needs a directory`];
+   }
+-  if (dirRow) {
+-    // The row names the retired directory's current product, which the contract
+-    // declares as a group: `tools/dev/` is a product, `tools/` is only a face root.
+-    const targetPath = trimSlash(target);
+-    if (groups !== null && !groups.some((group) => targetPath === group || targetPath.startsWith(`${group}/`))) {
+-      return [`${from}/ redirects to ${target}, which is not a declared surface group; a directory row names the product`];
+-    }
+-    return [];
+-  }
++  if (dirRow) return [];
+   if (!stat.isFile()) return [`${from} redirects to a directory; a file row needs a file`];
+   if (path.basename(from) === path.basename(target)) return [];
+   if (!/\b(retired|replaced)\b/i.test(note)) {
+@@ -304,52 +296,11 @@ function redirectTargetErrors(root, from, cell, dirRow, groups) {
+     scripts = {};
+   }
+   if (!scripts[script]) return [`${from} names \`pnpm ${script}\`, which package.json does not define`];
+-  const targetRel = path.relative(root, abs).split(path.sep).join('/');
+-  if (!scriptClosure(root, script).has(targetRel)) {
+-    return [`${from} names \`pnpm ${script}\`, but that script does not run ${target}`];
+-  }
+   return [];
+ }
+ 
+-/**
+- * The files a package.json script runs, plus their static relative imports. A script
+- * whose command is `node <entry>` and whose closure reaches the target really runs it;
+- * a dynamic runner (`pnpm test`) does not statically reach a successor.
+- */
+-function scriptClosure(root, script) {
+-  let scripts = {};
+-  try {
+-    scripts = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts ?? {};
+-  } catch {
+-    scripts = {};
+-  }
+-  const command = String(scripts[script] ?? '');
+-  const queue = command
+-    .split(/&&|\|\|/)
+-    .map((part) => part.trim())
+-    .map((part) => /^node\s+(\S+\.m?js)/.exec(part)?.[1])
+-    .filter(Boolean)
+-    .map((entry) => String(entry).replace(/^\.\//, ''));
+-  const seen = new Set();
+-  while (queue.length > 0) {
+-    const rel = path.posix.normalize(String(queue.shift()));
+-    if (seen.has(rel)) continue;
+-    seen.add(rel);
+-    let text = '';
+-    try {
+-      text = fs.readFileSync(path.join(root, rel), 'utf8');
+-    } catch {
+-      continue;
+-    }
+-    for (const match of text.matchAll(/(?:from|import)\s*\(?\s*['"](\.[^'"]+)['"]/g)) {
+-      queue.push(path.posix.join(path.posix.dirname(rel), match[1]));
+-    }
+-  }
+-  return seen;
+-}
+-
+ /** A redirect row must point from a path that is gone to that path's current product. */
+-function redirectErrors(root, rows, groups) {
++function redirectErrors(root, rows) {
+   if (rows === null) return [`${REDIRECT_FILE}: no '## Redirects' table (heading, header and separator required)`];
+   const errors = [];
+   const olds = [];
+@@ -370,7 +321,7 @@ function redirectErrors(root, rows, groups) {
+     // The retired path's kind comes from the gate input, not the table's typography:
+     // `dev` and `dev/` name the same retired directory.
+     const dirRow = RETIRED_PREFIXES.some((prefix) => prefix.endsWith('/') && trimSlash(prefix) === from);
+-    for (const error of redirectTargetErrors(root, from, cells[1], dirRow, groups)) {
++    for (const error of redirectTargetErrors(root, from, cells[1], dirRow)) {
+       errors.push(`${REDIRECT_FILE}: ${error}`);
+     }
+   }
+@@ -511,7 +462,7 @@ export function checkSurface(root) {
+     ...readmeErrors(root, positioning),
+     ...groupErrors(root, groups, exceptions.map((cells) => cells[0])),
+     ...entryRowErrors(root, exceptions),
+-    ...redirectErrors(root, redirectRows, groups === null ? null : groups.map((cells) => trimSlash(pathCell(cells[0])))),
++    ...redirectErrors(root, redirectRows),
+     ...ledgerUse.errors,
+   ];
+   return { ok: errors.length === 0, errors, warnings: ledgerUse.warnings };
+```
 
 ## 修复关联
 
-待修复；owner `checks/gates/surface.mjs`。同类位置：
-[BUG-127](BUG-127-surface-redirect-directory.md) 的目录行目标也是“存在即可”。
+fixed by `redirect-successor-integrity`；落地 `checks/gates/surface.mjs` 的 `scriptClosure`（script 的 `node <entry>` + 静态相对 import 闭包必须包含 target），回归在 `tests/checks/gates/surface.test.mjs`。
+
+两张卡共享 `surface.mjs` 的同一次结构性回退（`redirectTargetErrors` 的目录组规则与 script 闭包规则在同一文件）：`prove-red` 各自只跑自己的命名测试。

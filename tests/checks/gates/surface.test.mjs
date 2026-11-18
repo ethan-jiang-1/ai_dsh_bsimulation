@@ -153,7 +153,7 @@ function renamedRoot() {
   return root;
 }
 
-test('a directory redirect row names the directory\'s current product', () => {
+test('a directory redirect row names the current product directory', () => {
   const root = validRoot();
   assert.deepEqual(checkSurface(root).errors, [], 'the fixture starts green');
   editRedirects(root, '| `dev/` | `probes/e2e/moved_dev` |', '| `dev/` | `tools/` |');
