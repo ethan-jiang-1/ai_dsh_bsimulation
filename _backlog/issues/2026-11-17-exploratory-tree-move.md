@@ -126,7 +126,7 @@ artifact / source map。**这些都不是“跑一遍回归”能回答的**。
 - 证据：Round 29–31 的 `runtime/tmp/explore/move-audit/`、`census-probe`、
   `spec-trace-probe` 等保留；本轮新证据落 `runtime/tmp/explore/tree-audit/`。
 
-## 探索宪章（搬动 / 清扫 / runtime-dev 面，N1–N6）
+## 探索宪章（搬动 / 清扫 / runtime-dev 面，N1–N7）
 
 | ID | 面 | 为什么低置信 | 首批入口 |
 |---|---|---|---|
@@ -136,6 +136,7 @@ artifact / source map。**这些都不是“跑一遍回归”能回答的**。
 | **N4** | **交付 / 已安装态（DSH 特有）** | 交付单元是 tarball+profile+assembled surface，不是 repo 图；`verify:fast` 跳过 pack-artifact/pack-install；两步重切和 hook bypass 是真实操作。 | [`68-distribution`](../../docs/guides/68-distribution.md)、[`67-dsh-pack-conformance`](../../docs/guides/67-dsh-pack-conformance.md)、[`export-dist.mjs`](../../tools/release/export-dist.mjs)、[`profile-smoke.mjs`](../../checks/release/profile-smoke.mjs)、[`assembled.json`](../../snapshots/surface/assembled.json)、`runtime/harness-home` |
 | **N5** | **runtime / development-time 分离** | 发布 tarball 混入 166 KB client source 与 dev README；runtime 手册/错误信息引用 `_backlog`/`docs/design`/repo copy；run-local resolver 保留 repo fallback 且按 profile 顺序选 pack；`bsim start` 的 `.ts` 分支依赖 root devDependency `tsx`。 | [`packages/bizsim-pack/package.json`](../../packages/bizsim-pack/package.json)、[`README`](../../packages/bizsim-pack/README.md)、[`scaffold/AGENTS.md`](../../packages/bizsim-pack/scaffold/AGENTS.md)、[`env.mjs`](../../packages/bizsim-pack/scripts/bsim/env.mjs)、[`init.mjs`](../../packages/bizsim-pack/src/lib/init.mjs)、`_dist/*.tgz` |
 | **N6** | **低置信度 / 修复下一格** | 每个修复只钉住当时那个形状；empty/fenced section、dotfile glob、redirect 目标、flag 形状的 repo path 都可能是下一格。 | [`assessment.mjs`](../../packages/bizsim-pack/src/lib/gates/assessment.mjs)、[`basis.mjs`](../../packages/bizsim-pack/src/lib/gates/basis.mjs)、[`sources.mjs`](../../packages/bizsim-pack/src/lib/gates/sources.mjs)、[`final.mjs`](../../packages/bizsim-pack/src/lib/gates/final.mjs)、[`panel.mjs`](../../packages/bizsim-pack/src/lib/gates/panel.mjs)、[`pack-id.mjs`](../../packages/bizsim-pack/src/lib/pack-id.mjs)、[`terms.mjs`](../../checks/terms.mjs)、[`surface.mjs`](../../checks/gates/surface.mjs)、[`artifact.mjs`](../../checks/release/artifact.mjs) |
+| **N7** | **case lifecycle / cockpit read 边界** | export/import 的 tar/目录完整性、archive/restore 的 move-then-append、cockpit cases/projection 的降级错误都可能只钉了当时那个形状。 | [`case-export.mjs`](../../packages/bizsim-pack/src/lib/case-export.mjs)、[`case-tar.mjs`](../../packages/bizsim-pack/src/lib/case-tar.mjs)、[`case-archive.mjs`](../../packages/bizsim-pack/src/lib/case-archive.mjs)、[`routes.mjs`](../../packages/bizsim-pack/src/cockpit/routes.mjs)、[`cases.mjs`](../../packages/bizsim-pack/src/cockpit/cases.mjs) |
 
 **排除：**
 
@@ -146,7 +147,7 @@ artifact / source map。**这些都不是“跑一遍回归”能回答的**。
 
 ## 方法（每轮固定，2026-11-17 版）
 
-1. **选面 + 先写期望**：从 N1–N6 选一个面，先写 6–10 条可证伪假设与独立 oracle。
+1. **选面 + 先写期望**：从 N1–N7 选一个面，先写 6–10 条可证伪假设与独立 oracle。
    假设一律写成“搬动/清扫应保持的行为”：`confirmed` = 保持，`refuted` = 出现副作用。
    oracle 只能是搬动 commit 的声明、contract 的公开承诺、用户可见路径、delivery
    contract，不拿实现当 oracle。
@@ -1517,7 +1518,57 @@ assessment/basis/sources/final/panel 的 section，直接 `runGate`；fix-bounda
 **未跑：** `runGate('all')` 的完整组合（每张卡是单 gate probe）；panel “None” 的
 语义判定；live。
 
-**收手判断：** 10 张 P2 卡 ≥ 用户要求；收手。
+**收手判断：** 10 个候选里只有 3 个过契约复核；没有凑到 10 张 P2。收手，不把 P3
+写成 P2；下一轮换面再挖。
+
+## Round 38（2026-11-18，N7 case lifecycle / cockpit read 边界）
+
+**选面理由：** 修复波之后，最薄的地方从“gate 内容”换到 **case 的字节形状** 和
+**cockpit 读路由的降级**：export/import 的 tar 与目录、archive/restore 的
+move-then-append、cases/projection 对坏 workspaces 的响应。这些都是 keyless 可判、
+但现有测试只覆盖 happy path 的面。
+
+**本轮边界：** 只读 + keyless；用测试 helper 造真 case、真 tar、真 route handler；
+一次性副本/临时 workspace；不改产品代码/测试/契约。10 个候选；契约复核后保留 3 张
+P2 卡（`fix: none`、`修就绪`），其余 7 个转为候选记录。
+
+| ID | 假设 | 独立 oracle | 结果 |
+|---|---|---|---|
+| R38-H1 | export/import 保留 case 的目录形状 | `bsim init` 的 19 个目录；round-trip | **refuted（契约一致）** — 80-case-data 的 export 是 USTAR + manifest 文件；空目录不在契约，观察 |
+| R38-H2 | archive/restore 的 move + audit 是一个动作 | move-then-append 的失败语义 | **refuted** — append EISDIR 后 case 已移动/已恢复 → [BUG-131](../bugs/BUG-131-archive-append-failure-after-move.md) / [BUG-139](../bugs/BUG-139-restore-append-failure-after-move.md) |
+| R38-H3 | multi-run workspace 的 projection 命名原因 | `resolveRunForSession` 的 error/runs | **refuted（契约一致）** — cockpit spec 的 projection codes 只有 no-run/not-a-run/run-set-as-workspace；multiple-runs 不是契约码 |
+| R38-H4 | 坏 `runs/` 在 cases home 里可见 | `readCase` 的 error 降级契约 | **refuted（契约一致）** — project workspace 要求 `runs/` 是目录；`runs` 文件不是 project，isWorkspace false 正确 |
+| R38-H5 | import 拒绝 end marker 之后的字节 | tar 完整性 | **refuted（加固）** — USTAR 读标准忽略 end marker 后字节；不是 manifest file，P3 |
+| R38-H6 | packed doc 的 Windows 风格 repo path 也红 | BUG-129 的 flag 规则 | **refuted（不是 repo path）** — 仓库路径是 POSIX `/`；反斜杠是 Markdown 转义/Windows 拼写，P3 |
+| R38-H7 | same-basename redirect 目标必须是当前产品 | BUG-101/127/128 的 product 规则 | **refuted** — 同 basename 假文件仍绿 → [BUG-136](../bugs/BUG-136-surface-same-basename-target.md) |
+| R38-H8 | export 拒绝非普通文件而不是静默丢 | symlink 已经拒绝的先例 | **refuted（加固）** — FIFO 不是合法 case 文件；拒绝比静默跳过好，但不是产品缺陷 |
+| R38-H9 | export 不在用户 `input/` 里全局跳过 manifest.json/*.tar | case 的 input 是用户数据 | **refuted（文档行为）** — 80-case-data 明确列 manifest.json/*.tar 为 excluded；不是隐藏缺陷 |
+| R38-H10 | dot-directory 的 identity/terms 仍被覆盖 | BUG-125/126 的修复 | **confirmed** — `src/<hidden>/x.mjs` 进 digest；`presets/<hidden>/SKILL.md` 的 term 红 |
+| R38-H11 | duplicate required section 仍会红 | G8 的 duplicate-heading 规则 | **confirmed** — 第二个空 `## Readiness Summary` 被 G8 拒绝 |
+| R38-H12 | case tar 的 PAX/GNU 长名可导入 | 用户可能用系统 tar | **unverified** — 未跑；`readTar` 只接受 USTAR type 0/0x30 |
+
+**本轮结果：** **3 张 P2 卡**（BUG-131 / 136 / 139），全部 `修就绪`、`fix: none`，未修复。
+10 个候选里 **7 个被契约复核杀掉**：130/138 是文档行为，132/133 是 cockpit 契约码，
+134/135/137 是加固/P3（证据保留在 `runtime/tmp/explore/low-confidence-2/candidates/`）。
+H10/H11 只说明修复的那个形状仍在；H12 仍是 unverified。**不写“没有副作用”**。
+
+**实跑：**
+
+- `node runtime/tmp/explore/low-confidence-2/probe-case-lifecycle.mjs` → `case-lifecycle.json`
+- `node runtime/tmp/explore/low-confidence-2/probe-round38.mjs` → `round38.json`
+- `node runtime/tmp/explore/low-confidence-2/probe-round38b.mjs` → `round38b.json`
+- `node runtime/tmp/explore/low-confidence-2/probe-round38c.mjs` → `round38c.json`
+- `pnpm openspec:check` / `docs-links` → PASS（10 张卡 shape）
+
+**证据：** `runtime/tmp/explore/low-confidence-2/`（4 个 probe + 4 个 JSON）。
+3 张卡在 `_backlog/bugs/BUG-131/136/139`；7 个候选记录在
+`runtime/tmp/explore/low-confidence-2/candidates/`。
+
+**未跑：** PAX/GNU tar 的实测；cases route 的任意绝对路径读（观察，未开卡）；
+`readCase` 的无界文件读（观察）；live。
+
+**收手判断：** 10 个候选里只有 3 个过契约复核；没有凑到 10 张 P2。收手，不把 P3
+写成 P2；下一轮换面再挖。
 
 ## 未决问题
 
@@ -1547,16 +1598,17 @@ assessment/basis/sources/final/panel 的 section，直接 `runGate`；fix-bounda
     `bsim start` 的 `.ts` 分支是删掉还是声明一个可安装的 loader、run-local resolver 是否读
     `state.created_with` 选 pack——三者的产品取舍由修复者决定；本卡只报缺口，不改产品。
 
-## 下一步（R32–R37 已完成）
+## 下一步（R32–R38 已完成）
 
 - R32–R35：见 `## Round 32–35`；6 张 P2 卡（BUG-096..101）已由后续修复波归档；5 条观察
   留 owner。
 - R36：见 `## Round 36`；10 张 P2 卡（BUG-106..115）已由后续修复波归档；4 条 P3 观察
   留 owner。
-- R37：见 `## Round 37`；10 张 P2 卡（BUG-120..129）全部 `修就绪`、`fix: none`，未修复；
-  1 个 refuted（shipped symlink），1 个 panel “None” 观察。
-- 停止，不修；如果继续：`054833c` 的逐 hunk allowlist（R33-H1）、`export-dist --allow-dirty`
-  实跑（R35-H4）、`runGate('all')` 的组合验证、panel “None” 的语义判定。
+- R37：见 `## Round 37`；10 张 P2 卡（BUG-120..129）已由后续修复波归档。
+- R38：见 `## Round 38`；10 个候选里 3 张 P2 卡（BUG-131/136/139）保留，7 个被契约
+  复核杀掉；3 张全部 `修就绪`、`fix: none`，未修复；1 个 unverified（PAX/GNU tar）。
+- 停止，不修；如果继续：PAX/GNU tar、cases route 任意绝对路径读、`readCase` 无界读、
+  `054833c` 的逐 hunk allowlist（R33-H1）。
 - 收口前：`pnpm backlog:status` 无阻塞；`pnpm openspec:check` PASS；按 0-change
   `已结 --review` 关闭，不把“抓到卡”写成“已修复”，也不写“没有副作用”。
 
@@ -1597,7 +1649,7 @@ assessment/basis/sources/final/panel 的 section，直接 `runGate`；fix-bounda
 
 ## 验收标准
 
-- AC1: N1–N6 每面至少一轮，或逐项写“未跑 + 原因 + owner”；每轮有选面理由、假设表、
+- AC1: N1–N7 每面至少一轮，或逐项写“未跑 + 原因 + owner”；每轮有选面理由、假设表、
   实跑证据、逐格判决。
 - AC2: 每格判决只能是 `confirmed / refuted / unverified`；confirmed 必须有 bug 卡或
   观察落点（owner）；unverified 必须写为什么没跑、下次从哪进。
@@ -1616,10 +1668,12 @@ assessment/basis/sources/final/panel 的 section，直接 `runGate`；fix-bounda
   （bytes / %）。
 - AC8: N6 至少一轮；产品 gate 的 empty/fenced 形状与修复下一格（dotfile glob、redirect
   product、flag-shaped path）各有 confirmed 卡或 refuted 记录；每张卡有单 gate/纯函数 repro。
+- AC9: N7 至少一轮；export/import 的目录与 tar 完整性、archive/restore 的事务性、cockpit
+  cases/projection 的降级错误各有 confirmed 卡或 refuted 记录；PAX/GNU 等未跑面写 owner。
 
 ## 关闭条件
 
-- AC1–AC8 满足；N1–N6 每面有判决或未跑 owner；没有悬空的 FAIL。
+- AC1–AC9 满足；N1–N7 每面有判决或未跑 owner；没有悬空的 FAIL。
 - 所有 confirmed 已开 bug 卡或记录观察；P0/P1 卡有 `## 本该红的检查`；修复有
   `- 永久回归:`（若本卡期间有修复落地）。
 - `pnpm backlog:status` 无本卡阻塞；`pnpm openspec:check` PASS；证据路径可复读。
