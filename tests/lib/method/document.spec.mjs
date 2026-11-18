@@ -178,6 +178,17 @@ test('a cell ending in an escaped pipe keeps the pipe', () => {
   assert.deepEqual(splitRow('| a | b \\\\|'), ['a', 'b \\\\'], 'an escaped backslash leaves a real trailing pipe');
 });
 
+test('a mid-row escaped backslash leaves a real separator', () => {
+  assert.deepEqual(splitRow(String.raw`| a | b \\| c |`), ['a', String.raw`b \\`, 'c']);
+  assert.deepEqual(splitRow(String.raw`| a | b \\| c \\|`), ['a', String.raw`b \\`, String.raw`c \\`]);
+});
+
+test('an unclosed HTML comment fails the read naming G21', () => {
+  const text = '## T\n\n<!--\n## Hidden\n';
+  assert.equal(parseDocument(text).issues[0].rule, 'G21');
+  assert.throws(() => hasSection(text, 'T'), /G21/);
+});
+
 test('a commented-out heading is invisible to G8 and table ownership', () => {
   assert.equal(hasSection('<!--\n## Basis Items\n-->\n', 'Basis Items'), false);
   const text = '## T\n\n<!--\n## Notes\n-->\n\n| a |\n|---|\n| 1 |\n';

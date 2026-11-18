@@ -6,7 +6,7 @@
 - [x] 1.2 `tests/lib/method/document.spec.mjs` :: `a level-1 heading ends a level-2 section`
 - [x] 1.3 `tests/lib/method/document.spec.mjs` :: `a cell ending in an escaped pipe keeps the pipe`
 - [x] 1.4 `tests/lib/method/document.spec.mjs` :: `a commented-out heading is invisible to G8 and table ownership`
-- [x] 1.5 `tests/lib/gates/artifact-gates.spec.mjs` :: `a required ## section is not satisfied by a deeper heading`
+- [x] 1.5 `tests/lib/gates/artifact-gates.spec.mjs` :: `a required section is not satisfied by a deeper heading`
 
 ## 2. Implementation
 
@@ -35,7 +35,7 @@
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: the five tests run by name before the fix (all red) and after (all green); `pnpm test:spec` (77 files), `pnpm test:e2e` (47 files), `pnpm test:census` (175 suites); `pnpm export-dist` re-cut; `pnpm verify:fast`; `pnpm backlog:prove-red` for BUG-164/175/176/182/183.
-- 证据坐标: `tests/lib/gates/grammar-corpus.spec.mjs` :: `HTML comments cannot satisfy required content`; `tests/lib/method/document.spec.mjs` :: `a level-1 heading ends a level-2 section`, `a cell ending in an escaped pipe keeps the pipe`, `a commented-out heading is invisible to G8 and table ownership`; `tests/lib/gates/artifact-gates.spec.mjs` :: `a required ## section is not satisfied by a deeper heading`.
+- 证据坐标: `tests/lib/gates/grammar-corpus.spec.mjs` :: `HTML comments cannot satisfy required content`; `tests/lib/method/document.spec.mjs` :: `a level-1 heading ends a level-2 section`, `a cell ending in an escaped pipe keeps the pipe`, `a commented-out heading is invisible to G8 and table ownership`; `tests/lib/gates/artifact-gates.spec.mjs` :: `a required section is not satisfied by a deeper heading`.
 - 先红检查: before the fix a commented Basis Items table passed the basis gate; `## Open gaps` + `# Appendix` prose read as content; `### Basis Items` satisfied the required `##`; `splitRow('| a | b \|')` returned `b \`; a commented heading was a section and a table owner.
 - 未执行的检查: full `pnpm verify` (including `pack-install`) at the branch close; no L1-L4 face (grammar/parser).
 

@@ -615,7 +615,7 @@
     },
     "tests/lib/method/document.spec.mjs": {
       "lane": "spec",
-      "tests": 18
+      "tests": 20
     },
     "tests/lib/method/md.spec.mjs": {
       "lane": "spec",

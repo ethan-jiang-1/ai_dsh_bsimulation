@@ -36,25 +36,40 @@ export function splitRow(line) {
   let current = '';
   let trimmed = line.trim();
   if (trimmed.startsWith('|')) trimmed = trimmed.slice(1);
+  // G10: the trailing pipe is the table edge unless an odd run of backslashes
+  // escapes it.
   if (trimmed.endsWith('|')) {
-    // G10: a trailing pipe is the table edge only when it is not escaped; an odd
-    // run of backslashes before it means the pipe is cell content.
     let slashes = 0;
     for (let back = trimmed.length - 2; back >= 0 && trimmed[back] === '\\'; back -= 1) slashes += 1;
     if (slashes % 2 === 0) trimmed = trimmed.slice(0, -1);
   }
-  for (let i = 0; i < trimmed.length; i += 1) {
-    if (trimmed[i] === '\\' && trimmed[i + 1] === '|') {
-      current += '\\|';
-      i += 1;
+  for (let index = 0; index < trimmed.length; index += 1) {
+    if (trimmed[index] === '\\') {
+      let slashes = 0;
+      while (trimmed[index] === '\\') {
+        slashes += 1;
+        current += '\\';
+        index += 1;
+      }
+      if (trimmed[index] === '|') {
+        if (slashes % 2 === 1) {
+          current += '|';
+          index += 1;
+        } else {
+          cells.push(current.trim());
+          current = '';
+          index += 1;
+        }
+      }
+      index -= 1;
       continue;
     }
-    if (trimmed[i] === '|') {
+    if (trimmed[index] === '|') {
       cells.push(current.trim());
       current = '';
       continue;
     }
-    current += trimmed[i];
+    current += trimmed[index];
   }
   cells.push(current.trim());
   return cells;

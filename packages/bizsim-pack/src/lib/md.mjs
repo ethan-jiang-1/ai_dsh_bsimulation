@@ -3,7 +3,7 @@
  *
  * The rules live in `docs/design/85-artifact-grammar.md`; the parser lives in
  * `document.mjs`. Every helper here fails closed with `GrammarError` on a
- * grammar violation (`G4`, `G8`, `G11`-`G13`, `G15`-`G16`) rather than
+ * grammar violation (`G4`, `G8`, `G11`-`G13`, `G15`-`G16`, `G21`) rather than
  * answering from raw text or skipping malformed constructs.
  */
 import { parseDocument, findSection, tableOf, headerOf, assertStructuralClean, splitRow } from './document.mjs';

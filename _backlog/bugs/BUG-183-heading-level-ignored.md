@@ -100,4 +100,4 @@ index 311b890..357737d 100644
 
 ## 修复关联
 
-fixed by `markdown-structure-integrity`；owner `packages/bizsim-pack/src/lib/document.mjs`（+`md.mjs` 的可见行读取），回归在 `tests/lib/method/document.spec.mjs`。164/182 共享同一 comment 可见性补丁（100 行级联），175/183/176 各自只含自己的 hunk。
+fixed by `markdown-structure-integrity`；本卡的补丁只回退 findSection 的 level 匹配（含其 G8 fallback），不含 comment/H1/splitRow。
