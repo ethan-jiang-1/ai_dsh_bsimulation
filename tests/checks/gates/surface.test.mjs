@@ -86,7 +86,8 @@ function validRoot() {
     'openspec:check': 'node checks/test/successor.mjs',
     test: 'node checks/test/entry.mjs',
   } }, null, 2));
-  write(root, 'checks/test/successor.mjs', "import '../gates/archive-status.mjs';\n");
+  write(root, 'checks/test/hop.mjs', "import '../gates/archive-status.mjs';\n");
+  write(root, 'checks/test/successor.mjs', "import './hop.mjs';\n");
   // Both frozen roots exist and reference every retired prefix, so the ledger is
   // exercised rather than passing over an empty scan.
   write(root, 'openspec/changes/archive/2026-01-01-old/tasks.md', `ran ${ALL_REFERENCES}\n`);
@@ -175,6 +176,15 @@ test('a same-basename redirect target must be the current product', () => {
     /market-index\.mjs redirects to tools\/dev\/market-index\.mjs, which is not its declared current product \(tools\/release\/market-index\.mjs\)/,
     'same-name fake',
   );
+
+  // A same-basename row with no declared entry is an error, not a pass.
+  write(root, 'moved/status-audit.mjs', '// same name, undeclared\n');
+  editRedirects(
+    root,
+    '| `tools/openspec/status-audit.mjs` | `checks/gates/archive-status.mjs` — retired CLI; run `pnpm openspec:check` |',
+    '| `tools/openspec/status-audit.mjs` | `moved/status-audit.mjs` |',
+  );
+  expectError(checkSurface(root), /declares no current product/, 'undeclared same-name row');
 });
 
 test('a renamed redirect row names the successor command, not any pnpm script', () => {

@@ -416,6 +416,13 @@ function redirectErrors(root, rows, groups) {
       errors.push(`checks/gates/surface.mjs: RETIRED_PREFIXES does not list ${old} from the redirect table`);
     }
   }
+  // The declared-target map is a second gate input; a stale key would otherwise
+  // never be read (the same-basename branch only looks up rows it sees).
+  for (const key of Object.keys(RETIRED_TARGETS)) {
+    if (!gateSet.has(key)) {
+      errors.push(`checks/gates/surface.mjs: RETIRED_TARGETS lists ${key}, which is not a retired prefix in the ledger`);
+    }
+  }
   return errors;
 }
 

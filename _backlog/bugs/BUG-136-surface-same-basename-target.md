@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-18
 severity: P2
 fix: redirect-declared-targets
@@ -48,13 +48,37 @@ basename 相同不等于 product 相同。
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a same-basename redirect target must be the current product" tests/checks/gates/surface.test.mjs` -> 同 basename 的假目标（`tools/dev/<market-index>.mjs`）仍 `ok:true`
+- 后绿: 同一命令 -> pass；`node --test tests/checks/gates/surface.test.mjs` 54 tests pass；真树 `checkSurface` 绿
+- 变异: `pnpm backlog:prove-red BUG-136-surface-same-basename-target`（反向补丁见下）
+
+```diff
+diff --git b/checks/gates/surface.mjs a/checks/gates/surface.mjs
+index edea52f..1f1ce1e 100644
+--- b/checks/gates/surface.mjs
++++ a/checks/gates/surface.mjs
+@@ -305,18 +291,7 @@ function redirectTargetErrors(root, from, cell, dirRow, groups) {
+     return [];
+   }
+   if (!stat.isFile()) return [`${from} redirects to a directory; a file row needs a file`];
+-  if (path.basename(from) === path.basename(target)) {
+-    // A name match is a coincidence; the row must name the declared product.
+-    const declared = RETIRED_TARGETS[from];
+-    const named = path.posix.normalize(String(target)).replace(/^\.\//, '');
+-    if (!declared) {
+-      return [`${from} keeps its name, but the gate declares no current product; add it to RETIRED_TARGETS`];
+-    }
+-    if (declared !== named) {
+-      return [`${from} redirects to ${target}, which is not its declared current product (${declared})`];
+-    }
+-    return [];
+-  }
++  if (path.basename(from) === path.basename(target)) return [];
+   if (!/\b(retired|replaced)\b/i.test(note)) {
+     return [`${from} redirects to ${target}, which does not keep its name; declare it retired/replaced and name the successor command`];
+   }
+```
 
 ## 修复关联
 
-待修复；owner `checks/gates/surface.mjs`。同类位置：
-[BUG-127](../_archive/bugs/BUG-127-surface-redirect-directory.md) / [BUG-128](../_archive/bugs/BUG-128-surface-redirect-script.md)
-是同一“目标存在 ≠ 目标正确”的家族；修复者可以引入一份 declared mapping
-（rename map）而不是继续按 basename 猜。
+fixed by `redirect-declared-targets`；落地 `checks/gates/surface.mjs` 的 `RETIRED_TARGETS`（同 basename 的 7 条 file row 的声明目标）与 `redirectTargetErrors` 的同名分支（目标必须等于声明值；缺声明即报错），回归在 `tests/checks/gates/surface.test.mjs`。同类位置：目录行的 group 规则、不同 basename 的 script 闭包规则都不变。

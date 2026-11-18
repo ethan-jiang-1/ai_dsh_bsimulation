@@ -55,7 +55,7 @@ the status-audit case: the CLI was retired and its predicate became a library th
 no CLI. The gate proves kind, name, group, and reach — not byte identity: a reviewer
 confirms a move's content.
 
-The `surface` gate holds the same retired-prefix list as a gate input and checks
+The `surface` gate holds the same retired-prefix list as a gate input, plus a declared target for every file row that keeps its basename (`RETIRED_TARGETS`), and checks
 that every row's retired path is really gone, every row's current product is here
 (kind and name, or a declared replacement with a live command), and every backticked
 file or directory token in the frozen layer that names a retired path is covered by a
