@@ -71,9 +71,17 @@ export function refsSectionNames(text) {
       continue;
     }
     if (!inRefs) continue;
-    // A hand-written store may quote the key; the host provider resolves both forms.
-    const match = /^ {2}(?:"([^"]+)"|'([^']+)'|([A-Za-z_][A-Za-z0-9_]*)):/.exec(line);
-    if (match) names.add(match[1] ?? match[2] ?? match[3]);
+    // A hand-written store may quote the key (escaped quotes included); the host
+    // provider resolves both forms, so the candidate name is the unquoted scalar.
+    const match = /^ {2}(?:"((?:[^"\\]|\\.)+)"|'((?:[^']|'')+)'|([A-Za-z_][A-Za-z0-9_]*)):/.exec(line);
+    if (match) {
+      const name = match[1] !== undefined
+        ? match[1].replace(/\\(["\\])/g, '$1')
+        : match[2] !== undefined
+          ? match[2].replace(/''/g, "'")
+          : match[3];
+      names.add(name);
+    }
   }
   return [...names];
 }

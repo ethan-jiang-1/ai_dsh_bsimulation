@@ -149,6 +149,8 @@ test('quoted refs keys are inherited', async (t) => {
       assert.equal(info.configured, true, `${name} must be inherited from a quoted key`);
       assert.equal(info.source, 'file');
     }
+    // A double-quoted key may escape a quote; the candidate is the unescaped scalar.
+    assert.deepEqual(refsSectionNames('version: 1\nrefs:\n  "A\\"B": sk\n'), ['A"B']);
   });
 });
 

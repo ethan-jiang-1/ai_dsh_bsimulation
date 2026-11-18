@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-18
 severity: P2
 fix: credential-quoted-refs
@@ -56,12 +56,36 @@ deployment 的 credential inheritance。现有
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="quoted refs keys are inherited" tests/lib/host/host-credentials.spec.mjs` -> fresh home 的 `describe` 仍 `configured:false`（扫描只看裸键）
+- 后绿: 同一命令 -> pass；`node --test tests/lib/host/host-credentials.spec.mjs` 19 tests pass
+- 变异: `pnpm backlog:prove-red BUG-148-credential-inherit-quoted-refs`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/host/credentials.mjs a/packages/bizsim-pack/src/host/credentials.mjs
+index e45aa3f..9dfebb9 100644
+--- b/packages/bizsim-pack/src/host/credentials.mjs
++++ a/packages/bizsim-pack/src/host/credentials.mjs
+@@ -66,14 +66,13 @@ export function refsSectionNames(text) {
+   const names = new Set();
+   let inRefs = false;
+   for (const line of String(text).split('\n')) {
+-    if (/^[A-Za-z"']/.test(line)) {
+-      inRefs = /^["']?refs["']?:\s*(?:#.*)?$/.test(line);
++    if (/^[A-Za-z]/.test(line)) {
++      inRefs = /^refs:\s*(?:#.*)?$/.test(line);
+       continue;
+     }
+     if (!inRefs) continue;
+-    // A hand-written store may quote the key; the host provider resolves both forms.
+-    const match = /^ {2}(?:"([^"]+)"|'([^']+)'|([A-Za-z_][A-Za-z0-9_]*)):/.exec(line);
+-    if (match) names.add(match[1] ?? match[2] ?? match[3]);
++    const match = /^ {2}([A-Za-z_][A-Za-z0-9_]*):/.exec(line);
++    if (match) names.add(match[1]);
+   }
+   return [...names];
+ }
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/src/host/credentials.mjs`。同类位置：
-[BUG-147](BUG-147-doctor-fails-normal-version-upgrade.md) 的“合法输入被记录/扫描
-漏掉”家族。
+fixed by `credential-quoted-refs`；落地 `packages/bizsim-pack/src/host/credentials.mjs` 的 `refsSectionNames`（quoted entry keys 与 quoted `refs:` key），回归在 `tests/lib/host/host-credentials.spec.mjs`。同类位置：块标量/引号值/裸键/records 边界不变。
