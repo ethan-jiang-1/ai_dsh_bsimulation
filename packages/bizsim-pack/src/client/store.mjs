@@ -5,6 +5,9 @@ import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
 
     // --- Host bridge: one store, conditional fetch, polling hooks ---
     export var store = {};
+    // resetStore() bumps the generation so an in-flight response cannot write an
+    // orphaned entry or wake the listeners a re-applied client left behind.
+    var storeGeneration = 0;
     export function entry(key) {
       if (!store[key]) {
         store[key] = { data: null, error: null, failure: null, loading: true, listeners: [], timer: null, started: false, seq: 0 };
@@ -48,6 +51,7 @@ import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
       // produced it, so a focus reload cannot be overwritten by an older poll.
       current.seq = (current.seq || 0) + 1;
       var seq = current.seq;
+      var generation = storeGeneration;
       if (current.loading && !current.data) notify(current);
       if (typeof fetch !== 'function') {
         current.loading = false;
@@ -69,7 +73,7 @@ import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
           });
         })
         .then(function (data) {
-          if (seq !== current.seq) return;
+          if (generation !== storeGeneration || seq !== current.seq) return;
           current.data = data;
           current.error = null;
           current.failure = null;
@@ -78,7 +82,7 @@ import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
           schedule(key);
         })
         .catch(function (error) {
-          if (seq !== current.seq) return;
+          if (generation !== storeGeneration || seq !== current.seq) return;
           current.error = error.message;
           current.failure = {
             code: error.code || 'error',
@@ -264,6 +268,7 @@ import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
 
     /** Drop every cached projection and its poll timer; a fresh client starts empty. */
     export function resetStore() {
+      storeGeneration += 1;
       Object.keys(store).forEach(function (key) { pause(key); });
       store = {};
     }

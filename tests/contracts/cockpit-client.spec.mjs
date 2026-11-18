@@ -5,6 +5,11 @@ import path from 'node:path';
 import { at } from '../helpers/paths.mjs';
 import { hookedReact, loadClientBundle, textOf } from '../helpers/client-bundle.mjs';
 import { hooksRuntime, settle, settleAll } from '../helpers/client-hooks.mjs';
+
+/** Flush the promise microtasks a fetch/response chain schedules. */
+async function flushMicro() {
+  for (let i = 0; i < 6; i += 1) await new Promise((resolve) => setImmediate(resolve));
+}
 import { entry, load, resetStore, subscribe } from '../../packages/bizsim-pack/src/client/store.mjs';
 import { RunSetState } from '../../packages/bizsim-pack/src/client/helpers.mjs';
 
@@ -1172,6 +1177,134 @@ test('the decision view renders a session projection when inject cwd is absent',
     assert.doesNotMatch(text, /brief\.noWorkspace/, 'a fetched session projection must render without a cwd');
     assert.match(text, /view\.decision/, 'the fetched document renders');
     assert.match(text, /"go"/, 'the recommendation value renders');
+  } finally {
+    globalThis.fetch = previousFetch;
+    runtime.dispose();
+  }
+});
+
+test('a no-run answer clears the stored projection data', async () => {
+  const queue = [];
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => queue.shift();
+  resetStore();
+  const seen = [];
+  const key = 'session:no-run';
+  queue.push({ ok: true, status: 200, json: async () => ({ run: { id: 'case-a' } }) });
+  const unsubscribe = subscribe(key, (snapshot) => seen.push(snapshot));
+  try {
+    await flushMicro();
+    assert.equal(seen[seen.length - 1].data.run.id, 'case-a', 'the first answer lands');
+    queue.push({ ok: false, status: 404, json: async () => ({ code: 'no-run' }) });
+    load(key);
+    await flushMicro();
+    assert.equal(seen[seen.length - 1].data, null, 'the store drops the previous case');
+    assert.equal(seen[seen.length - 1].failure.code, 'no-run');
+  } finally {
+    unsubscribe();
+    globalThis.fetch = previousFetch;
+    resetStore();
+  }
+});
+
+test('a superseded projection failure cannot blank newer data', async () => {
+  const pending = [];
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = () => new Promise((resolve, reject) => pending.push({ resolve, reject }));
+  resetStore();
+  const seen = [];
+  const key = 'session:failure-order';
+  const unsubscribe = subscribe(key, (snapshot) => seen.push(snapshot));
+  try {
+    load(key);
+    pending[1].resolve({ ok: true, status: 200, json: async () => ({ run: { id: 'newer' } }) });
+    await flushMicro();
+    pending[0].reject(new Error('network down'));
+    await flushMicro();
+    assert.equal(seen[seen.length - 1].data.run.id, 'newer', 'the newer answer stays');
+    assert.equal(seen[seen.length - 1].error, null, 'the older failure must not surface');
+  } finally {
+    unsubscribe();
+    globalThis.fetch = previousFetch;
+    resetStore();
+  }
+});
+
+test('a response after resetStore does not wake the old entry', async () => {
+  const pending = [];
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = () => new Promise((resolve) => pending.push(resolve));
+  resetStore();
+  const seen = [];
+  const unsubscribe = subscribe('session:reset', (snapshot) => seen.push(snapshot));
+  try {
+    resetStore();
+    pending[0]({ ok: true, status: 200, json: async () => ({ run: { id: 'late' } }) });
+    await flushMicro();
+    assert.equal(seen.length, 1, 'the orphaned listener is not notified after a reset');
+  } finally {
+    unsubscribe();
+    globalThis.fetch = previousFetch;
+    resetStore();
+  }
+});
+
+test('the sidebar and Process tab render a session projection without a cwd', async () => {
+  const runtime = hooksRuntime();
+  const { exported } = loadClientBundle({ react: runtime.React });
+  const projection = {
+    run: { id: 'case-x', path: '/ws/case-x', type: 'quick_review', iteration: 1, schema: 11 },
+    brief: {
+      call: { recommendation: 'go', confidence: 'high', confidence_reason: '', owner: 'CEO', clock: 'Q1', trigger: null },
+      crux: [],
+      change: [],
+      against: { dissent: [], red_team: [] },
+      gaps: [],
+      ask: { question: 'Q?', options: [], recommended: null, recorded: null },
+      instrument: { not_done: '', validation: { conditions: [] } },
+    },
+    process: { level: 'decision', steps: [], refusals: [], gates: [], conditions: [] },
+    ask: { question: 'Q?', options: [], recommended: null, hitl: null, recorded: null },
+    provenance: { source_digest: null, sources: [], reviewed_by: null, as_of: null },
+    audit: { dids: 0, sources: 0, decisions: 0, checks: 0 },
+    reliability: { evidence: { state: 'unknown' }, panel: { state: 'missing' }, validation: { state: 'missing' } },
+    readiness: { state: 'ready', missing: [] },
+    missing: [],
+    errors: [],
+    legacy: false,
+    final: { path: 'deliverables/FINAL.md', exists: true },
+    session: 'linked',
+  };
+  const processDoc = {
+    scope: { kind: 'simulated', owners: [], counts: {}, status: 'none' },
+    phases: [], gates: [], verdicts: [], pev: null, hitl: [],
+    checks: { total: 0, shown: 0, rows: [] }, truncated: false, errors: [], stage: 'done',
+    summary: { key: 'reviewedNone', params: {} }, exception: null,
+  };
+  const urls = [];
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    urls.push(String(url));
+    return { ok: true, status: 200, json: async () => (String(url).includes('detail=process') ? processDoc : projection) };
+  };
+  try {
+    const registrations = [];
+    exported.apply(decisionContext(registrations));
+    const props = { sessionId: 'session-9', cwd: undefined, t: (key) => key, locale: () => 'en' };
+    const results = [];
+    for (const key of ['dsh-bizsim-pack', 'dsh-bizsim-process']) {
+      const entry = registrations.find((item) => item.key === key);
+      assert.ok(entry, `${key} registers`);
+      const surface = entry.component(props);
+      results.push(await settle(runtime, surface.type, surface.props));
+    }
+    for (const tree of results) {
+      assert.doesNotMatch(JSON.stringify(tree), /brief\.noWorkspace/, 'a session projection renders without a cwd');
+    }
+    assert.ok(
+      urls.filter((url) => url.includes('session=session-9')).length >= 2,
+      `both tabs ask the session projection (got ${urls.join(', ')})`,
+    );
   } finally {
     globalThis.fetch = previousFetch;
     runtime.dispose();

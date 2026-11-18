@@ -73,7 +73,7 @@ import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../styl
           ? { label: tr(t, 'readiness.' + p.readiness.state, p.readiness.state), tone: toneForReadiness(p.readiness.state) }
           : null;
       }
-      if (!cwd) {
+      if (!cwd && !props.sessionId) {
         body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
       } else if (view.loading && !p) {
         body = React.createElement(Skeleton, null);

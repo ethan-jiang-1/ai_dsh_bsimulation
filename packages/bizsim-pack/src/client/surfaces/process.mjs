@@ -25,7 +25,7 @@ export function ProcessTab(props) {
         ? { label: tr(t, 'readiness.' + p.readiness.state, p.readiness.state), tone: toneForReadiness(p.readiness.state) }
         : null;
       var body = null;
-      if (!cwd) {
+      if (!cwd && !props.sessionId) {
         body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
       } else if (base.loading && !p) {
         body = React.createElement(Skeleton, null);

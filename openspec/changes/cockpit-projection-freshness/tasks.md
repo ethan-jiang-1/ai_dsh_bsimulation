@@ -37,6 +37,10 @@
 - 先红检查: before the fix `projectionState({data, failure:{code:'no-run'}})` was `ready`; `inject()` returned no `sessionId` and the projection URL used the workspace; the older deferred response overwrote the newer; and the no-cwd branch rendered `brief.noWorkspace` over valid data; each test failed at its first assertion.
 - 未执行的检查: full `pnpm verify` (including `pack-install`) is deferred to the branch close; no L1-L4 face (client data path); the browser e2e probes were not rerun.
 
+## Review and corrections
+
+The independent review found the store-clear path and the failure-path sequence untested, `resetStore` leaving in-flight responses to write an orphaned entry, and the sidebar/Process tabs still gating on `!cwd`. All fixed before archive: a store-level no-run test, a superseded-failure test, a reset-generation guard with its test, and the two tabs render with a session id (a combined sidebar/Process test). The no-run clear leaves `error` populated; no projection surface reads it, and the next snapshot is classified by `failure`.
+
 ## Deviation Register
 
 - none: no deviation; the projection route, poll interval, and copy are unchanged, and `client.js` is regenerated from the sources.
