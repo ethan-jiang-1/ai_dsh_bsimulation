@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: credential-quoted-refs
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:616d54a1-95a7-474d-b939-3578cfae3480
+review_note: backlog:prove-red BUG-148 RED then GREEN (not ok 1 - quoted refs keys are inherited); independent review PASS WITH FINDINGS (escaped-quote key missed) — fixed with YAML unescaping and a scanner assertion; deployment delta keeps both existing scenarios; verify:fast PASS
 ---
 
 # BUG-148: credential inheritance misses quoted refs keys the host can read
@@ -62,25 +66,27 @@ deployment 的 credential inheritance。现有
 
 ```diff
 diff --git b/packages/bizsim-pack/src/host/credentials.mjs a/packages/bizsim-pack/src/host/credentials.mjs
-index e45aa3f..9dfebb9 100644
+index 0129ec7..e45aa3f 100644
 --- b/packages/bizsim-pack/src/host/credentials.mjs
 +++ a/packages/bizsim-pack/src/host/credentials.mjs
-@@ -66,14 +66,13 @@ export function refsSectionNames(text) {
-   const names = new Set();
-   let inRefs = false;
-   for (const line of String(text).split('\n')) {
--    if (/^[A-Za-z"']/.test(line)) {
--      inRefs = /^["']?refs["']?:\s*(?:#.*)?$/.test(line);
-+    if (/^[A-Za-z]/.test(line)) {
-+      inRefs = /^refs:\s*(?:#.*)?$/.test(line);
+@@ -71,17 +71,9 @@ export function refsSectionNames(text) {
        continue;
      }
      if (!inRefs) continue;
--    // A hand-written store may quote the key; the host provider resolves both forms.
--    const match = /^ {2}(?:"([^"]+)"|'([^']+)'|([A-Za-z_][A-Za-z0-9_]*)):/.exec(line);
--    if (match) names.add(match[1] ?? match[2] ?? match[3]);
-+    const match = /^ {2}([A-Za-z_][A-Za-z0-9_]*):/.exec(line);
-+    if (match) names.add(match[1]);
+-    // A hand-written store may quote the key (escaped quotes included); the host
+-    // provider resolves both forms, so the candidate name is the unquoted scalar.
+-    const match = /^ {2}(?:"((?:[^"\\]|\\.)+)"|'((?:[^']|'')+)'|([A-Za-z_][A-Za-z0-9_]*)):/.exec(line);
+-    if (match) {
+-      const name = match[1] !== undefined
+-        ? match[1].replace(/\\(["\\])/g, '$1')
+-        : match[2] !== undefined
+-          ? match[2].replace(/''/g, "'")
+-          : match[3];
+-      names.add(name);
+-    }
++    // A hand-written store may quote the key; the host provider resolves both forms.
++    const match = /^ {2}(?:"([^"]+)"|'([^']+)'|([A-Za-z_][A-Za-z0-9_]*)):/.exec(line);
++    if (match) names.add(match[1] ?? match[2] ?? match[3]);
    }
    return [...names];
  }
