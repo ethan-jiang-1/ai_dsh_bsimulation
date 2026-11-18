@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: artifact-settlement-integrity
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:3b5a1861-e74a-4fb1-a0a5-b03476efd286
+review_note: backlog:prove-red BUG-156-panel-report-verdict-consistency RED then GREEN (its own named regression); shared settlement patch, each card's test is its own
 ---
 
 # BUG-156: PANEL.md consensus/dissent is not reconciled with the verdicts

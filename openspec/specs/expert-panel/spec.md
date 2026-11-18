@@ -8,12 +8,12 @@ Define an independent expert panel whose verdicts are evidence, not votes.
 
 ### Requirement: Rubric precedes verdicts
 
-The Lead SHALL write `panel/RUBRIC.md` and a filled `panel/brief.md` before any
-panelist produces a verdict. The brief SHALL freeze the Basis and scenario
-inputs; every `- <label>:` field it declares SHALL carry a value. The brief SHALL
-name at least one `B-*` Basis input and one scenario input (`S-*`, or
-base/upside/downside). The panel gate SHALL fail on a brief field with an empty
-value, and on a brief that names neither a Basis nor a scenario input.
+The Lead SHALL write `panel/RUBRIC.md` and a filled `panel/brief.md` before any panelist
+produces a verdict. The brief SHALL freeze the Basis and scenario inputs; every
+`- <label>:` field SHALL carry a value, and its `- Run:` SHALL be the run's `run_id`. The
+brief SHALL name at least one `B-*` Basis input and one scenario input (`S-*`, or
+base/upside/downside). The panel gate SHALL fail on an empty field, a brief bound to another
+run, and a brief naming neither input.
 
 #### Scenario: Panel starts without a rubric
 
@@ -30,6 +30,11 @@ value, and on a brief that names neither a Basis nor a scenario input.
 - **WHEN** `panel/brief.md` has filled labels but no `B-*` Basis reference or no
   scenario reference
 - **THEN** the panel gate fails naming the missing frozen input
+
+#### Scenario: Brief bound to another run
+
+- **WHEN** `panel/brief.md`'s `- Run:` value differs from `state.json`'s `run_id`
+- **THEN** the panel gate fails naming the run binding
 
 ### Requirement: Verdicts are independent and structured
 
@@ -67,12 +72,11 @@ SHALL reject a verdict whose judgment or evidence content is blank;
 
 ### Requirement: The chair preserves dissent
 
-`panel/PANEL.md` SHALL report consensus, dissent, conditions, and unanswered
-questions. It SHALL NOT average verdicts into a single score or hide a
-disagreement. The report SHALL carry one labelled section for each of the four
-(`## Consensus`, `## Dissent`, `## Conditions`, `## Unanswered`) with at least
-one non-placeholder line; the four labels are the authoring contract the panel
-gate reads.
+`panel/PANEL.md` SHALL report consensus, dissent, conditions, and unanswered questions. It
+SHALL NOT average verdicts into a single score or hide a disagreement: when the verdicts are
+not unanimous, the consensus line SHALL say mixed/split and the dissent line SHALL name
+someone. The report SHALL carry one labelled section for each of the four, with at least one
+non-placeholder line; the four labels are the authoring contract the panel gate reads.
 
 #### Scenario: Strong opposition
 
@@ -94,3 +98,9 @@ gate reads.
 
 - **WHEN** the `simulate` skill is read
 - **THEN** it names the four sections the chair must write
+
+#### Scenario: A consensus that contradicts the verdicts
+
+- **WHEN** the verdicts agree on `conditional` and the chair writes `approve`, or the
+  verdicts differ and the chair writes a single verdict with `none` dissent
+- **THEN** `bsim check --gate panel` fails naming the chair line

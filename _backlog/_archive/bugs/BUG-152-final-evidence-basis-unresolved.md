@@ -1,63 +1,62 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: artifact-settlement-integrity
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:3b5a1861-e74a-4fb1-a0a5-b03476efd286
+review_note: backlog:prove-red BUG-152-final-evidence-basis-unresolved RED then GREEN (its own named regression); shared settlement patch, each card's test is its own
 ---
 
-# BUG-151: FINAL Human decision record accepts any existing DEC, even one that contradicts H2
+# BUG-152: FINAL Evidence map never resolves B-* or the evidence cell
 
 ## 症状
 
-一个已经关闭的 quick_review 基线里，H2 是 `DEC-004 adopt`，但 FINAL 的
-`## Human decision record` 写的是 `DEC-001 adopted.`（DEC-001 是
-`frame_run confirm`）；把 FINAL 改成 `DEC-002 rejected outright.`（DEC-002 是
-`basis_authorize approve`），`bsim check --gate final` 仍然 `PASS final`。
-FINAL 记录的人类决定可以与真正的 H2 disposition/outcome 相反，gate 只检查
-“DEC 存在”。
+FINAL 的 source map 行写成
+`| summary | B-999 | none | DEC-004 | SRC-999 / missing.md |`，其中 B-999、
+SRC-999、`missing.md` 都不存在；`bsim check --gate final` 仍然 `PASS final`。
+gate 只解析 `D-*` 和 `DEC-*`，不解析 basis 的 B-*，也不检查 evidence 列指向
+的文件。
 
 ## 根因
 
 [final.mjs](../../packages/bizsim-pack/src/lib/gates/final.mjs) 的
-`Human decision record` 检查只对 `DEC-\d+` 调 `decisionExists`，不读该行的
-`type`/`option`/`candidate`，也不与 H2 `candidate_disposition` 或
-`outcome_kind` 对照。owner：`packages/bizsim-pack/src/lib/gates/final.mjs`。
-boundary：未知 DEC 仍红；H2 缺失仍红；真正的 adopt/revise/alternative/reject
-行仍绿。证伪：FINAL 引用 `DEC-002 rejected` 而 H2 是 adopt 时 final 红，这个
-观察就不成立。
+`checkSourceMap`：对 `decision` 列跑 `checkDids`，对 `DEC-*` 跑
+`decisionExists`；`basis` 列和 `evidence` 列只做非空判断，没有 basis 查找或
+文件存在性检查。owner：`packages/bizsim-pack/src/lib/gates/final.mjs`。
+boundary：未知 D/DEC 仍红；空行仍红；真正的 B-*/文件仍绿。证伪：B-999 或
+missing.md 让 final 红，这个观察就不成立。
 
 ## 复现
 
-`runtime/tmp/explore/contract-first/identity/probe1.mjs` 的 P5；用真 gate engine
-和真 CLI：
-`node packages/bizsim-pack/scripts/bsim/cli.mjs check <p5> --gate final` →
-`PASS final`。基线 helper `tests/helpers/bundle/final.mjs` 本身写
-`DEC-001 adopted.`，与 H2 DEC-004 不一致，所有绿测试把这个错 baked in。
+`runtime/tmp/explore/contract-first/identity/probe1.mjs` 的 P4；真 CLI：
+`node packages/bizsim-pack/scripts/bsim/cli.mjs check <p4> --gate final` →
+`PASS final`。基线用 `writeFinal` 的真实 source map，只改 basis/evidence 两格。
 
 ## 本该红的检查
 
-decision-brief 的 “Human decision record 记录真实决定”
-（`openspec/specs/decision-brief/spec.md`）与 run-protocol 的 H2。现有
-[did-settlement.e2e.mjs](../../tests/lib/gates/did-settlement.e2e.mjs) 只测未知
-`DEC-999`，没有测“存在但错”的 DEC。
+decision-brief 的“每个 material claim cites a B-*, D-*, or named file”
+（`openspec/specs/decision-brief/spec.md`）。现有
+[did-settlement.e2e.mjs](../../tests/lib/gates/did-settlement.e2e.mjs) 覆盖未知
+D、未知 DEC、空行，没有未知 B 或缺失 evidence 文件。
 
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: an aggregate must cite the decision it aggregates — FINAL's human record names the H2 decision, its source map resolves the basis/evidence it cites, the panel brief is bound to the run, and the chair's consensus/dissent agree with the verdicts.
-- 同组: BUG-152-final-evidence-basis-unresolved, BUG-155-panel-brief-run-unbound, BUG-156-panel-report-verdict-consistency
-- 不并组: BUG-142..154 是 run 记录/结构（已归档）；本组是 FINAL/panel 的跨文件引用与一致性。
+- 共同契约: see BUG-151（an aggregate cites the decision it aggregates）
+- 同组: BUG-151-final-human-decision-contradicts-h2（primary）
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/did-settlement.e2e.mjs` :: `FINAL Human decision record must cite the H2 decision`
-  同时保持未知 DEC、H2 缺失、真正匹配的 adopt/revise/alternative/reject。
+- 永久回归: `tests/lib/gates/did-settlement.e2e.mjs` :: `FINAL source map resolves basis ids and evidence files`
+  同时保持未知 D/DEC、空行、真实 B/文件。
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="FINAL Human decision record must cite the H2 decision" tests/lib/gates/did-settlement.e2e.mjs` -> FINAL 的 Human record 写 `DEC-001`（frame_run）而 H2 是别的 DEC，gate 仍绿
+- 先红: `node --test --test-name-pattern="FINAL source map resolves basis ids and evidence files" tests/lib/gates/did-settlement.e2e.mjs` -> source map 引用不存在的 `B-999`/`SRC-999`/`missing.md` 仍绿
 - 后绿: 同一命令 -> pass；两个文件 41 tests pass
-- 变异: `pnpm backlog:prove-red BUG-151-final-human-decision-contradicts-h2`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-152-final-evidence-basis-unresolved`（反向补丁见下）
 
 ```diff
 diff --git b/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs a/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs
@@ -235,6 +234,6 @@ index bb2aa16..7e8c568 100644
 
 ## 修复关联
 
-fixed by `artifact-settlement-integrity`；落地 `src/lib/gates/final.mjs`（Human record 必须含 H2 `candidate_disposition` 的 DEC id），回归在 `tests/lib/gates/did-settlement.e2e.mjs`。
+fixed by `artifact-settlement-integrity`；落地 `src/lib/gates/final.mjs` 的 `referenceErrors`（B-* 进 basis.json、SRC-* 进 sources.json、文件证据必须存在），回归在 `tests/lib/gates/did-settlement.e2e.mjs`。
 
 本组四张卡共享同一次结构性回退（final/panel 两个 gate 与 advance 的 compass 刷新在同一 hunk 集）：`prove-red` 各自只跑自己的命名测试。
