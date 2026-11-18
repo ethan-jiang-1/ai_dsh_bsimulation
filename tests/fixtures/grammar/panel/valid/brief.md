@@ -1,7 +1,7 @@
 <!-- corpus: gate=panel target=panel/brief.md expect=pass -->
 # Panel brief (frozen)
 
-- Run: fixture-run
+- Run: {{RUN_ID}}
 - Decision question: does the plan hold?
 - Basis summary (B-* refs): B-001 seats at 120
 - Scenario table (S-* refs): base, upside

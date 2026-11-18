@@ -3,6 +3,7 @@ import path from 'node:path';
 
 export function writePanel(runDir, verdicts = [0, 1, 2]) {
   fs.mkdirSync(path.join(runDir, 'panel/verdicts'), { recursive: true });
+  const runId = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')).run_id;
   fs.writeFileSync(
     path.join(runDir, 'panel/RUBRIC.md'),
     '# Panel rubric\n\n| criterion | weight | what good looks like |\n|---|---|---|\n| evidence | 0.4 | cites B-* |\n',
@@ -16,7 +17,7 @@ export function writePanel(runDir, verdicts = [0, 1, 2]) {
     [
       '# Panel brief (frozen)',
       '',
-      '- Run: fixture-run',
+      `- Run: ${runId}`,
       '- Decision question: does the plan hold?',
       '- Basis summary (B-* refs): B-001 seats at 120',
       '- Scenario table (S-* refs): base, upside',

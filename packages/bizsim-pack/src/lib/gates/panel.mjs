@@ -3,6 +3,7 @@ import path from 'node:path';
 import { labeledLines, parseDocument, unfencedText } from '../document.mjs';
 import { sectionBody, sectionContentLines, topHeaderValue } from '../md.mjs';
 import { exists, read } from '../read.mjs';
+import { readState } from '../state.mjs';
 
 const VERDICT_KEYS = ['verdict', 'confidence', 'top_strengths', 'top_risks', 'must_answer', 'kill_criteria', 'basis_refs'];
 
@@ -19,10 +20,14 @@ function hasContent(value) {
   return false;
 }
 
-function checkBrief(text) {
+function checkBrief(text, runId = null) {
   const errors = [];
   const doc = parseDocument(text);
   const rows = labeledLines(doc);
+  const run = rows.find((row) => String(row.label).toLowerCase() === 'run');
+  if (runId && run && run.value !== '' && run.value !== runId) {
+    errors.push(`brief.md: - Run is ${run.value}, not this run (${runId})`);
+  }
   for (const row of rows) {
     if (row.value === '') errors.push(`brief.md: unfilled field "${row.label}"`);
   }
@@ -43,6 +48,25 @@ function reportContent(text, label) {
   const body = sectionBody(text, label);
   if (body !== null) return sectionContentLines(text, label)[0] ?? '';
   return topHeaderValue(text, label);
+}
+
+/** The chair's consensus and dissent must agree with the verdict values (BUG-156). */
+function checkChairConsistency(text, verdicts, errors) {
+  const values = [...new Set(verdicts.map((verdict) => String(verdict ?? '').trim().toLowerCase()).filter(Boolean))];
+  if (values.length === 0) return;
+  const consensus = String(reportContent(text, 'consensus') ?? '').toLowerCase();
+  const dissent = String(reportContent(text, 'dissent') ?? '').trim().toLowerCase();
+  const noDissent = /^(none|n\/a|—|-)$/.test(dissent);
+  if (values.length === 1) {
+    if (!consensus.startsWith(values[0])) {
+      errors.push(`PANEL consensus "${consensus}" does not agree with the verdicts (all ${values[0]})`);
+    }
+    return;
+  }
+  if (!/\b(mixed|split)\b/.test(consensus)) {
+    errors.push('PANEL consensus must say mixed or split when the verdicts differ');
+  }
+  if (noDissent) errors.push('PANEL dissent is none while the verdicts differ');
 }
 
 /** The chair must report the four things the spec names, not just create the file. */
@@ -88,8 +112,14 @@ export function checkPanel(runDir) {
   for (const rel of ['panel/RUBRIC.md', 'panel/brief.md', 'panel/PANEL.md']) {
     if (!exists(path.join(runDir, rel))) errors.push(`missing ${rel}`);
   }
+  let runId = null;
+  try {
+    runId = readState(runDir).run_id;
+  } catch {
+    runId = null;
+  }
   const briefPath = path.join(runDir, 'panel/brief.md');
-  if (exists(briefPath)) errors.push(...checkBrief(read(briefPath)));
+  if (exists(briefPath)) errors.push(...checkBrief(read(briefPath), runId));
   const panelPath = path.join(runDir, 'panel/PANEL.md');
   if (exists(panelPath)) errors.push(...checkPanelReport(read(panelPath)));
   const dir = path.join(runDir, 'panel/verdicts');
@@ -98,13 +128,17 @@ export function checkPanel(runDir) {
   } else {
     const files = fs.readdirSync(dir).filter((file) => file.endsWith('.json'));
     if (files.length < 3) errors.push(`panel needs >=3 verdicts, found ${files.length}`);
+    const verdicts = [];
     for (const file of files) {
       try {
-        errors.push(...checkVerdict(file, JSON.parse(read(path.join(dir, file)))));
+        const verdict = JSON.parse(read(path.join(dir, file)));
+        verdicts.push(verdict.verdict);
+        errors.push(...checkVerdict(file, verdict));
       } catch (error) {
         errors.push(`${file}: ${error.message}`);
       }
     }
+    if (exists(panelPath)) checkChairConsistency(read(panelPath), verdicts, errors);
   }
   return { ok: errors.length === 0, errors };
 }

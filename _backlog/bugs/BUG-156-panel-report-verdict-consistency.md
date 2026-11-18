@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: artifact-settlement-integrity
 ---
 
 # BUG-156: PANEL.md consensus/dissent is not reconciled with the verdicts
@@ -40,7 +40,9 @@ expert-panel 的 “SHALL NOT average verdicts or hide a disagreement”
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-151（an aggregate cites the decision it aggregates）
+- 同组: BUG-151-final-human-decision-contradicts-h2（primary）
 
 ## 修好判据
 

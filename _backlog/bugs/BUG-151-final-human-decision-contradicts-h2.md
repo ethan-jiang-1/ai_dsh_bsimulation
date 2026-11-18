@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: artifact-settlement-integrity
 ---
 
 # BUG-151: FINAL Human decision record accepts any existing DEC, even one that contradicts H2
@@ -43,7 +43,10 @@ decision-brief 的 “Human decision record 记录真实决定”
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: an aggregate must cite the decision it aggregates — FINAL's human record names the H2 decision, its source map resolves the basis/evidence it cites, the panel brief is bound to the run, and the chair's consensus/dissent agree with the verdicts.
+- 同组: BUG-152-final-evidence-basis-unresolved, BUG-155-panel-brief-run-unbound, BUG-156-panel-report-verdict-consistency
+- 不并组: BUG-142..154 是 run 记录/结构（已归档）；本组是 FINAL/panel 的跨文件引用与一致性。
 
 ## 修好判据
 

@@ -152,6 +152,9 @@ export const advance = {
         throw new Error(message);
       }
     }
+    // The compass is derived: repair it from state before the gates read it, so a
+    // hand-edited CURRENT.md does not block the advance that would normalize it.
+    writeCurrent(runDir, state);
     const gates = phaseGates(state.run_type, target, state.run_schema_version ?? 0);
     if (gates.length > 0) {
       const result = runGates(runDir, gates);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { latestDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { advanceViaCli, bsim, initViaCli, writeFinal } from '../../helpers/run.mjs';
 
 function atReviewed() {
@@ -84,6 +85,7 @@ test('FINAL key judgments and source map only cite settled D-IDs', () => {
   writeFinal(runDir);
   assert.equal(runGate(runDir, 'final').ok, true);
 
+  const h2 = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated']).id;
   const file = final(runDir);
   const text = fs.readFileSync(file, 'utf8');
   fs.writeFileSync(file, text.replace('## Key judgments\n\nThe plan depends on seat pricing and cash.', '## Key judgments\n\nD-999 is settled.'), 'utf8');
@@ -91,12 +93,12 @@ test('FINAL key judgments and source map only cite settled D-IDs', () => {
   assert.equal(unknown.ok, false);
   assert.match(unknown.errors.join('; '), /D-999/);
 
-  fs.writeFileSync(file, text.replace('| summary | B-001 | none | DEC-001 | BP |', '| summary | B-001 | D-001 | DEC-999 | BP |'), 'utf8');
+  fs.writeFileSync(file, text.replace(`| summary | B-001 | none | ${h2} | BP |`, '| summary | B-001 | D-001 | DEC-999 | BP |'), 'utf8');
   const ghost = runGate(runDir, 'final');
   assert.equal(ghost.ok, false);
   assert.match(ghost.errors.join('; '), /DEC-999/);
 
-  fs.writeFileSync(file, text.replace(/\| claim \| basis \| judgment \| decision \| evidence \|\n\|---\|---\|---\|---\|---\|\n\| summary \| B-001 \| none \| DEC-001 \| BP \|/, ''), 'utf8');
+  fs.writeFileSync(file, text.replace(new RegExp(`\\| claim \\| basis \\| judgment \\| decision \\| evidence \\|\\n\\|---\\|---\\|---\\|---\\|---\\|\\n\\| summary \\| B-001 \\| none \\| ${h2} \\| BP \\|`), ''), 'utf8');
   const noTable = runGate(runDir, 'final');
   assert.equal(noTable.ok, false);
   assert.match(noTable.errors.join('; '), /source-map table/);
@@ -190,29 +192,65 @@ test('the assessment gate names each malformed D row and reference', () => {
 });
 
 test('the final gate names a missing section and each malformed evidence-map row', () => {
-  const table = '## Evidence map\n\n| claim | basis | judgment | decision | evidence |\n|---|---|---|---|---|\n| summary | B-001 | none | DEC-001 | BP |';
+  const ROW = (decision) => `| summary | B-001 | none | ${decision} | BP |`;
   const cases = [
     ['missing section', (text) => text.replace(/## Red team[\s\S]*?(?=## )/, ''), /missing section: Red team/],
-    ['missing table', () => undefined, /needs a source-map table/],
-    ['missing column', (text) => text
+    ['missing table', (text) => text, /needs a source-map table/],
+    ['missing column', (text, row) => text
       .replace('| claim | basis | judgment | decision | evidence |', '| claim | basis | judgment | decision |')
-      .replace('| summary | B-001 | none | DEC-001 | BP |', '| summary | B-001 | none | DEC-001 |'), /needs claim, basis, judgment, decision, and evidence columns/],
-    ['no rows', (text) => text.replace(table, '## Evidence map\n\n| claim | basis | judgment | decision | evidence |\n|---|---|---|---|---|'), /has no source-map row/],
-    ['no claim', (text) => text.replace('| summary | B-001 | none | DEC-001 | BP |', '|  | B-001 | none | DEC-001 | BP |'), /row has no claim/],
-    ['unknown D-ID', (text) => text.replace('| summary | B-001 | none | DEC-001 | BP |', '| summary | B-001 | D-999 | DEC-001 | BP |'), /not a settled D-ID/],
-    ['unknown DEC', (text) => text.replace('| summary | B-001 | none | DEC-001 | BP |', '| summary | B-001 | none | DEC-999 | BP |'), /DEC-999, which is not in decisions/],
-    ['empty row', (text) => text.replace('| summary | B-001 | none | DEC-001 | BP |', '| summary |  |  |  |  |'), /names no basis, judgment, decision, or evidence/],
+      .replace('|---|---|---|---|---|', '|---|---|---|---|')
+      .replace(row, row.replace(/ \| [^|\n]+ \|$/, ' |')), /needs claim, basis, judgment, decision, and evidence columns/],
+    ['no rows', (text) => text.replace(/\| summary \|[^\n]+/, ''), /has no source-map row/],
+    ['no claim', (text, row) => text.replace(row, row.replace('| summary |', '|  |')), /row has no claim/],
+    ['unknown D-ID', (text, row) => text.replace(row, row.replace('| none |', '| D-999 |')), /not a settled D-ID/],
+    ['unknown DEC', (text, row) => text.replace(row, row.replace(/\| DEC-\d+ \|/, '| DEC-999 |')), /DEC-999, which is not in decisions/],
+    ['empty row', (text, row) => text.replace(row, '| summary |  |  |  |  |'), /names no basis, judgment, decision, or evidence/],
   ];
   for (const [label, mutate, pattern] of cases) {
     const runDir = atReviewed();
     assert.equal(bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator']).status, 0);
     writeFinal(runDir);
     assert.equal(runGate(runDir, 'final').ok, true, label);
+    const h2 = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated']).id;
+    const row = ROW(h2);
     const file = final(runDir);
     const text = fs.readFileSync(file, 'utf8');
-    fs.writeFileSync(file, label === 'missing table' ? text.replace(table, '## Evidence map\n\nno table') : mutate(text), 'utf8');
+    const withoutTable = text.replace(/## Evidence map\n\n(?:\|.*\n?)+/, '## Evidence map\n\nno table');
+    fs.writeFileSync(file, label === 'missing table' ? withoutTable : mutate(text, row), 'utf8');
     const result = runGate(runDir, 'final');
     assert.equal(result.ok, false, label);
     assert.match(result.errors.join('; '), pattern, label);
   }
 });
+
+test('FINAL Human decision record must cite the H2 decision', () => {
+  const runDir = atReviewed();
+  assert.equal(bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator']).status, 0);
+  writeFinal(runDir);
+  const file = final(runDir);
+  assert.equal(runGate(runDir, 'final').ok, true, 'the fixture cites the H2 row');
+  const withOther = fs.readFileSync(file, 'utf8').replace(/\nDEC-\d+ adopted\./, '\nDEC-001 adopted.');
+  fs.writeFileSync(file, withOther, 'utf8');
+  const result = runGate(runDir, 'final');
+  assert.equal(result.ok, false, 'another existing DEC is not the H2 decision');
+  assert.match(result.errors.join('; '), /H2 decision/);
+});
+
+test('FINAL source map resolves B-* and evidence files', () => {
+  const runDir = atReviewed();
+  assert.equal(bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator']).status, 0);
+  writeFinal(runDir);
+  const file = final(runDir);
+  assert.equal(runGate(runDir, 'final').ok, true, 'the fixture resolves');
+  const good = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, good.replace('| summary | B-001 |', '| summary | B-999 |'), 'utf8');
+  const missingBasis = runGate(runDir, 'final');
+  assert.equal(missingBasis.ok, false, 'an unknown B-* must fail');
+  assert.match(missingBasis.errors.join('; '), /B-999/);
+
+  fs.writeFileSync(file, good.replace('| BP |', '| SRC-999 / missing.md |'), 'utf8');
+  const missingFile = runGate(runDir, 'final');
+  assert.equal(missingFile.ok, false, 'a missing evidence file must fail');
+  assert.match(missingFile.errors.join('; '), /missing\.md|SRC-999/);
+});
+

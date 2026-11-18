@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { planDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
+import { latestDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/final.mjs';
 import { briefBlock, ensureBrief } from '../brief.mjs';
 
@@ -21,6 +22,8 @@ export const FINAL_SECTIONS = [
 
 export function writeFinal(runDir, { sections = null, body = 'The plan depends on seat pricing and cash.' } = {}) {
   const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+  const disposition = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated']);
+  const decision = disposition?.id ?? 'DEC-001';
   const v9 = Number.isInteger(state.run_schema_version) && state.run_schema_version >= 9;
   const list = (sections ?? (v9 ? V9_FINAL_SECTIONS : FINAL_SECTIONS))
     .map((section) => (v9 && section === 'One-minute summary' ? 'Decision brief' : section));
@@ -30,9 +33,9 @@ export function writeFinal(runDir, { sections = null, body = 'The plan depends o
     .map((section) => {
       if (section === 'Decision brief') return block;
       if (section === 'Evidence map') {
-        return '## Evidence map\n\n| claim | basis | judgment | decision | evidence |\n|---|---|---|---|---|\n| summary | B-001 | none | DEC-001 | BP |';
+        return `## Evidence map\n\n| claim | basis | judgment | decision | evidence |\n|---|---|---|---|---|\n| summary | B-001 | none | ${decision} | BP |`;
       }
-      if (section === 'Human decision record') return '## Human decision record\n\nDEC-001 adopted.';
+      if (section === 'Human decision record') return `## Human decision record\n\n${decision} adopted.`;
       if (section === 'Open gaps') return '## Open gaps\n\nnone';
       return `## ${section}\n\n${body}`;
     })

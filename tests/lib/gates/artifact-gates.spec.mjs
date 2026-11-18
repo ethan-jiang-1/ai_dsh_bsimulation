@@ -60,7 +60,7 @@ function writeFilledBrief(runDir) {
     [
       '# Panel brief (frozen)',
       '',
-      '- Run: sample-1',
+      `- Run: ${JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')).run_id}`,
       '- Decision question: price the second year?',
       '- Basis summary (B-* refs): B-001 seats at 120',
       '- Scenario table (S-* refs): base, upside',
@@ -79,6 +79,7 @@ test('final gate requires the open gaps section', () => {
   const runDir = freshRun();
   seedDisposition(runDir);
 
+  writeBasis(runDir);
   writeFinal(runDir, { sections: FINAL_SECTIONS });
   const missing = runGate(runDir, 'final');
   assert.equal(missing.ok, false);
@@ -392,6 +393,7 @@ test('final gate rejects an H2 row recorded before the review route', () => {
     '| DEC-900 | candidate_disposition | intake | adopt | none | user | confirmed | old |\n',
     'utf8',
   );
+  writeBasis(runDir);
   writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] });
   const result = runGate(runDir, 'final');
   assert.equal(result.ok, false, 'an intake-recorded H2 row must not satisfy the final gate');
@@ -401,6 +403,7 @@ test('final gate rejects an H2 row recorded before the review route', () => {
 test('final gate requires a real DEC reference and non-empty open gaps', () => {
   const runDir = freshRun();
   seedDisposition(runDir);
+  writeBasis(runDir);
   writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] });
   const valid = runGate(runDir, 'final');
   assert.equal(valid.ok, true, valid.errors.join('; '));
@@ -427,7 +430,8 @@ test('panel gate requires the brief to name Basis and scenario inputs', () => {
   const runDir = freshRun();
   writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()]);
   const brief = path.join(runDir, 'panel/brief.md');
-  const base = ['# Panel brief', '', '- Run: x', '- Decision question: y', '- Basis summary: seats', '- Scenario table: two cases', ''].join('\n');
+  const runId = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8')).run_id;
+  const base = ['# Panel brief', '', `- Run: ${runId}`, '- Decision question: y', '- Basis summary: seats', '- Scenario table: two cases', ''].join('\n');
 
   fs.writeFileSync(brief, base, 'utf8');
   const noBasis = runGate(runDir, 'panel');
@@ -506,6 +510,7 @@ test('a heading inside a fenced block does not satisfy the gate', () => {
 test('outcome_kind must be in the top identity block, not a section body', () => {
   const runDir = freshRun();
   seedDisposition(runDir);
+  writeBasis(runDir);
   writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] });
   const file = path.join(runDir, 'deliverables/FINAL.md');
   const text = fs.readFileSync(file, 'utf8');
@@ -608,6 +613,7 @@ test('basis rejects an empty Readiness Summary', () => {
 test('final rejects an empty or fenced required section', () => {
   const runDir = freshRun();
   seedDisposition(runDir);
+  writeBasis(runDir);
   writeFinal(runDir);
   const file = path.join(runDir, 'deliverables/FINAL.md');
   assert.equal(runGate(runDir, 'final').ok, true, 'the fixture must start green');
@@ -654,5 +660,42 @@ test('panel rejects a heading-only or table-only report', () => {
   fs.writeFileSync(panel, withConsensus('| lens | view |\n|---|---|'), 'utf8');
   const tableOnly = runGate(runDir, 'panel');
   assert.equal(tableOnly.ok, false, 'a table-header-only Consensus must not satisfy the panel gate');
+});
+
+test('panel/brief.md Run must match state.run_id', () => {
+  const runDir = freshRun();
+  writeFilledBrief(runDir);
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()]);
+  assert.equal(runGate(runDir, 'panel').ok, true, 'the fixture is bound to the run');
+  const brief = path.join(runDir, 'panel/brief.md');
+  fs.writeFileSync(brief, fs.readFileSync(brief, 'utf8').replace(/^- Run: .*$/m, '- Run: another-run'), 'utf8');
+  const result = runGate(runDir, 'panel');
+  assert.equal(result.ok, false, 'a brief for another run must fail');
+  assert.match(result.errors.join('; '), /run/i);
+});
+
+test('PANEL consensus and dissent agree with the verdicts', () => {
+  const runDir = freshRun();
+  writeFilledBrief(runDir);
+  writePanel(runDir, [writtenVerdict(), writtenVerdict(), writtenVerdict()]);
+  const panel = path.join(runDir, 'panel/PANEL.md');
+  const sections = (consensus, dissent) => [
+    '# PANEL', '', '## Consensus', consensus, '', '## Dissent', dissent, '',
+    '## Conditions', 'pilot below 10% churn.', '', '## Unanswered', 'who owns renewal?', '',
+  ].join('\n');
+
+  fs.writeFileSync(panel, sections('conditional: proceed with conditions.', 'none'), 'utf8');
+  assert.equal(runGate(runDir, 'panel').ok, true, 'unanimous conditional with no dissent passes');
+
+  fs.writeFileSync(panel, sections('approve: all good.', 'none'), 'utf8');
+  const wrong = runGate(runDir, 'panel');
+  assert.equal(wrong.ok, false, 'a consensus the verdicts do not support must fail');
+  assert.match(wrong.errors.join('; '), /consensus/i);
+
+  writePanel(runDir, [writtenVerdict(), writtenVerdict({ verdict: 'reject' }), writtenVerdict()]);
+  fs.writeFileSync(panel, sections('split: two of three conditional.', 'cfo argues for reject.'), 'utf8');
+  assert.equal(runGate(runDir, 'panel').ok, true, 'a split panel with dissent passes');
+  fs.writeFileSync(panel, sections('split: two of three conditional.', 'none'), 'utf8');
+  assert.equal(runGate(runDir, 'panel').ok, false, 'a split panel may not claim no dissent');
 });
 

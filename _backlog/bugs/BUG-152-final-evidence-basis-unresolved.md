@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: artifact-settlement-integrity
 ---
 
 # BUG-152: FINAL Evidence map never resolves B-* or the evidence cell
@@ -39,7 +39,9 @@ D、未知 DEC、空行，没有未知 B 或缺失 evidence 文件。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-151（an aggregate cites the decision it aggregates）
+- 同组: BUG-151-final-human-decision-contradicts-h2（primary）
 
 ## 修好判据
 

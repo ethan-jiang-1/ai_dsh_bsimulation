@@ -58,6 +58,43 @@ function checkDids(refs, statuses, errors, where) {
   }
 }
 
+function basisIds(runDir) {
+  try {
+    return new Set((JSON.parse(read(path.join(runDir, 'basis/basis.json'))).items ?? []).map((item) => item.basis_id));
+  } catch {
+    return new Set();
+  }
+}
+
+function sourceIds(runDir) {
+  try {
+    return new Set((JSON.parse(read(path.join(runDir, 'basis/sources.json'))).sources ?? []).map((source) => source.source_id));
+  } catch {
+    return new Set();
+  }
+}
+
+const EVIDENCE_FILE = /[A-Za-z0-9_./-]+\.(?:md|json|jsonl|csv|txt|ya?ml|png|svg|tgz)\b/g;
+
+/** A source-map row's basis ids, source ids, and named evidence files resolve in the case. */
+function referenceErrors(runDir, cells, columns, claim) {
+  const errors = [];
+  const basis = basisIds(runDir);
+  const sources = sourceIds(runDir);
+  for (const ref of new Set([...String(cells[columns[1]] ?? '').matchAll(/B-\d+/g)].map((match) => match[0]))) {
+    if (!basis.has(ref)) errors.push(`FINAL source map ${claim} cites ${ref}, which is not in basis/basis.json`);
+  }
+  for (const ref of new Set([...String(cells[columns[4]] ?? '').matchAll(/SRC-\d+/g)].map((match) => match[0]))) {
+    if (!sources.has(ref)) errors.push(`FINAL source map ${claim} cites ${ref}, which is not in basis/sources.json`);
+  }
+  for (const file of new Set(String(cells[columns[4]] ?? '').match(EVIDENCE_FILE) ?? [])) {
+    if (file.includes('://') || !exists(path.join(runDir, file))) {
+      errors.push(`FINAL source map ${claim} names evidence ${file}, which does not exist in the case`);
+    }
+  }
+  return errors;
+}
+
 function checkSourceMap(runDir, text, statuses, errors) {
   const table = sectionTable(text, 'Evidence map');
   if (!table) {
@@ -85,6 +122,7 @@ function checkSourceMap(runDir, text, statuses, errors) {
     for (const id of [...new Set([...String(cells[columns[3]] ?? '').matchAll(/DEC-\d+/g)].map((match) => match[0]))]) {
       if (!decisionExists(runDir, id)) errors.push(`FINAL source map cites ${id}, which is not in decisions/DECISIONS.md`);
     }
+    errors.push(...referenceErrors(runDir, cells, columns, claim || '?'));
   }
 }
 
@@ -172,6 +210,9 @@ export function checkFinal(runDir) {
     if (ids.length === 0) errors.push('FINAL Human decision record has no DEC-* reference');
     for (const id of ids) {
       if (!decisionExists(runDir, id)) errors.push(`FINAL Human decision record cites ${id}, which is not in decisions/DECISIONS.md`);
+    }
+    if (disposition && !ids.includes(disposition.id)) {
+      errors.push(`FINAL Human decision record must cite the H2 decision (${disposition.id})`);
     }
   }
   const openGaps = sectionBody(text, 'Open gaps');

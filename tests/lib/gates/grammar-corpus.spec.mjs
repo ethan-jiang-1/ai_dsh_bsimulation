@@ -60,6 +60,7 @@ function baseline(gate) {
   if (gate === 'panel') writePanel(run);
   if (gate === 'final') {
     mutateState(run, (state) => { state.phase = 'reviewed'; });
+    writeBasis(run);
     appendDecision(run, { type: 'candidate_disposition', option: 'adopt' });
     writeFinal(run);
   }
@@ -67,7 +68,9 @@ function baseline(gate) {
 }
 
 function place(run, doc) {
-  const text = doc.text.includes('{{BRIEF_REGION}}') ? doc.text.replace('{{BRIEF_REGION}}', briefBlock(run)) : doc.text;
+  const runId = JSON.parse(fs.readFileSync(path.join(run, 'state.json'), 'utf8')).run_id;
+  let text = doc.text.replaceAll('{{RUN_ID}}', runId);
+  text = text.includes('{{BRIEF_REGION}}') ? text.replace('{{BRIEF_REGION}}', briefBlock(run)) : text;
   fs.writeFileSync(path.join(run, doc.attrs.target), text, 'utf8');
 }
 
