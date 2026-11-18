@@ -60,12 +60,20 @@ function compassErrors(compass, state) {
     ['active_decision', state.active_decision ?? 'none'],
     ['active_candidate', state.active_candidate ?? 'none'],
   ];
+  // A pre-field legacy compass may simply lack a line the current writer emits;
+  // a versioned run's compass must carry every field.
+  const versioned = Number.isInteger(state.run_schema_version);
   for (const [field, value] of expected) {
-    if (compassValue(compass, field) !== String(value)) {
+    const actual = compassValue(compass, field);
+    if (actual === null && !versioned) continue;
+    if (actual !== String(value)) {
       errors.push(`CURRENT.md is not derived from state.json (${field} mismatch)`);
     }
   }
-  if (!String(compassValue(compass, 'status') ?? '').endsWith(` (${state.status})`)) {
+  const status = compassValue(compass, 'status');
+  if (status !== null && !status.endsWith(` (${state.status})`)) {
+    errors.push('CURRENT.md is not derived from state.json (status mismatch)');
+  } else if (status === null && versioned) {
     errors.push('CURRENT.md is not derived from state.json (status mismatch)');
   }
   return errors;

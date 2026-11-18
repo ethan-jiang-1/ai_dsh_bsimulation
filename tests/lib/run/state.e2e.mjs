@@ -105,12 +105,14 @@ test('CURRENT.md must match every derived field, not only phase', () => {
     ['- schema: 11', '- schema: 10'],
     ['- run_type: quick_review', '- run_type: stress_test'],
     ['- active_decision: none', '- active_decision: DEC-001'],
+    ['- active_candidate: none', '- active_candidate: cand-a'],
   ]) {
     assert.ok(good.includes(from), `the fresh compass has ${from}`);
     fs.writeFileSync(compass, good.replace(from, to), 'utf8');
     const result = runGate(runDir, 'structure');
     assert.equal(result.ok, false, `${from} must not satisfy structure`);
     assert.match(result.errors.join('; '), /CURRENT\.md/, from);
+    assert.match(result.errors.join('; '), /mismatch/, `${from} names the field`);
   }
 });
 

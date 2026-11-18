@@ -127,6 +127,17 @@ export function checkFinal(runDir) {
 
   const v5 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 5;
   const statuses = v5 ? didStatuses(runDir) : new Map();
+  if (v5) {
+    const file = path.join(runDir, 'assessment/DECISIONS.md');
+    if (exists(file)) {
+      const ids = new Set();
+      for (const cells of registerRows(parseDocument(read(file)), /^D-\d+$/)) {
+        if (!/^D-\d+$/.test(cells[0])) continue;
+        if (ids.has(cells[0])) errors.push(`assessment/DECISIONS.md lists ${cells[0]} more than once`);
+        else ids.add(cells[0]);
+      }
+    }
+  }
   const disposition = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated']);
 
   if (v5) {
