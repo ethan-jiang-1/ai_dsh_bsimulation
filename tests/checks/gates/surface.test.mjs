@@ -54,7 +54,7 @@ const declaration = (face) => `> 面：${face}。**装**：things。**不装**�
 
 /** A move keeps the row's kind and (for a file) its name: dir → dir, file → same basename. */
 const targetOf = (prefix) => (prefix.endsWith('/')
-  ? `moved/${prefix.slice(0, -1).replaceAll('/', '_')}`
+  ? `probes/e2e/moved_${prefix.slice(0, -1).replaceAll('/', '_')}`
   : `moved/${prefix.split('/').slice(0, -1).join('_')}/${prefix.split('/').pop()}`);
 const referenceOf = (prefix) => (prefix.endsWith('/') ? `${prefix}entry.mjs` : prefix);
 const ALL_REFERENCES = RETIRED_PREFIXES.map((p) => `\`${referenceOf(p)}\``).join(' ');
@@ -135,6 +135,36 @@ test('a missing contract is a failure, not a silent pass', () => {
   const root = validRoot();
   fs.rmSync(path.join(root, 'docs/surface-contract.md'));
   expectError(checkSurface(root), /surface-contract\.md: unreadable/, 'missing contract');
+});
+
+const RENAMED_ROW = '| `checks/release/market-index.mjs` | `checks/gates/archive-status.mjs` retired; use `pnpm openspec:check` |';
+
+/** A root whose ledger can express a renamed file row: one real successor chain. */
+function renamedRoot() {
+  const root = validRoot();
+  write(root, 'checks/gates/archive-status.mjs', 'export const audit = true;\n');
+  write(root, 'checks/gates/openspec.mjs', "import { audit } from './archive-status.mjs';\nexport default audit;\n");
+  write(root, 'checks/gates/verify.mjs', "import audit from './openspec.mjs';\nexport default audit;\n");
+  write(root, 'package.json', JSON.stringify({ scripts: {
+    'openspec:check': 'node checks/gates/verify.mjs',
+    test: 'node checks/test/entry.mjs',
+  } }, null, 2));
+  editRedirects(root, '| `checks/release/market-index.mjs` | `moved/checks_release/market-index.mjs` |', RENAMED_ROW);
+  return root;
+}
+
+test('a directory redirect row names the directory\'s current product', () => {
+  const root = validRoot();
+  assert.deepEqual(checkSurface(root).errors, [], 'the fixture starts green');
+  editRedirects(root, '| `dev/` | `probes/e2e/moved_dev` |', '| `dev/` | `tools/` |');
+  expectError(checkSurface(root), /dev\/ redirects to tools, which is not a declared surface group/, 'face root as product');
+});
+
+test('a renamed redirect row names the successor command, not any pnpm script', () => {
+  const root = renamedRoot();
+  assert.deepEqual(checkSurface(root).errors, [], 'a script that statically runs the target passes');
+  editRedirects(root, RENAMED_ROW, RENAMED_ROW.replace('pnpm openspec:check', 'pnpm test'));
+  expectError(checkSurface(root), /does not run checks\/gates\/archive-status\.mjs/, 'a defined but unrelated script');
 });
 
 test('a missing redirect ledger is a failure', () => {
@@ -368,7 +398,7 @@ test("a redirect row must point at the retired entry's current product, not any 
   // A directory row pointing at a file: existence, the old rule, was satisfied.
   const dirRoot = validRoot();
   write(dirRoot, 'moved/tools_readme.md', '# readme\n');
-  editRedirects(dirRoot, '| `dev/` | `moved/dev` |', '| `dev/` | `moved/tools_readme.md` |');
+  editRedirects(dirRoot, '| `dev/` | `probes/e2e/moved_dev` |', '| `dev/` | `moved/tools_readme.md` |');
   expectError(checkSurface(dirRoot), /dev\/ redirects to a file; a directory row needs a directory/, 'dir row -> file');
 
   // A file row pointing at a different file name: also green under existence.
@@ -384,8 +414,10 @@ test("a redirect row must point at the retired entry's current product, not any 
 
 test('a renamed redirect target must declare its successor command', () => {
   const root = validRoot();
-  write(root, 'package.json', JSON.stringify({ scripts: { 'openspec:check': 'node checks/verify/openspec.mjs' } }));
+  write(root, 'package.json', JSON.stringify({ scripts: { 'openspec:check': 'node checks/test/successor.mjs' } }));
   write(root, 'moved/checks_gates/archive-status.mjs', '// the predicate, no CLI\n');
+  // The successor must really be run by the script: a static import reaches it.
+  write(root, 'checks/test/successor.mjs', "import '../../moved/checks_gates/archive-status.mjs';\n");
 
   // A rename without the marker is red even though the target exists.
   editRedirects(

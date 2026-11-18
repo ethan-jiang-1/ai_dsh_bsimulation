@@ -87,7 +87,7 @@
     },
     "tests/checks/gates/surface.test.mjs": {
       "lane": "checks",
-      "tests": 51
+      "tests": 53
     },
     "tests/checks/gates/terms.test.mjs": {
       "lane": "checks",

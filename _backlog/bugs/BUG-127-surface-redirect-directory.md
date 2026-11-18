@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: redirect-successor-integrity
 ---
 
 # BUG-127: surface redirects a directory row to any existing directory
@@ -38,7 +38,10 @@ Observed：`{ok:true}`；Expected：红，说明目标不是 `dev/` 的当前产
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: a redirect row names the retired path's current product: a directory row lands on a declared surface group, and a renamed file row names a pnpm script whose static import closure runs the target.
+- 同组: BUG-128-surface-redirect-script
+- 不并组: BUG-120..126 是 gate 内容与 shipped 枚举（已归档）；本组是 redirect ledger 的目标语义，owner 是 surface gate。
 
 ## 修好判据
 

@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: redirect-successor-integrity
 ---
 
 # BUG-128: surface redirects a renamed file to any existing pnpm script
@@ -43,7 +43,9 @@ retired entry 的当前命令。完整探针：`probe-fix-boundaries.mjs` 的
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-127（a redirect row names the current product, not any existing path）
+- 同组: BUG-127-surface-redirect-directory（primary）
 
 ## 修好判据
 

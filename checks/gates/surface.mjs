@@ -269,7 +269,7 @@ function redirectPath(cell) {
   return match ? trimSlash(match[1].trim()) : null;
 }
 
-function redirectTargetErrors(root, from, cell, dirRow) {
+function redirectTargetErrors(root, from, cell, dirRow, groups) {
   const raw = String(cell ?? '');
   const match = raw.match(/`([^`]+)`/);
   const target = redirectPath(cell);
@@ -281,7 +281,15 @@ function redirectTargetErrors(root, from, cell, dirRow) {
   if (dirRow && !stat.isDirectory()) {
     return [`${from}/ redirects to a file; a directory row needs a directory`];
   }
-  if (dirRow) return [];
+  if (dirRow) {
+    // The row names the retired directory's current product, which the contract
+    // declares as a group: `tools/dev/` is a product, `tools/` is only a face root.
+    const targetPath = trimSlash(target);
+    if (groups !== null && !groups.some((group) => targetPath === group || targetPath.startsWith(`${group}/`))) {
+      return [`${from}/ redirects to ${target}, which is not a declared surface group; a directory row names the product`];
+    }
+    return [];
+  }
   if (!stat.isFile()) return [`${from} redirects to a directory; a file row needs a file`];
   if (path.basename(from) === path.basename(target)) return [];
   if (!/\b(retired|replaced)\b/i.test(note)) {
@@ -296,11 +304,52 @@ function redirectTargetErrors(root, from, cell, dirRow) {
     scripts = {};
   }
   if (!scripts[script]) return [`${from} names \`pnpm ${script}\`, which package.json does not define`];
+  const targetRel = path.relative(root, abs).split(path.sep).join('/');
+  if (!scriptClosure(root, script).has(targetRel)) {
+    return [`${from} names \`pnpm ${script}\`, but that script does not run ${target}`];
+  }
   return [];
 }
 
+/**
+ * The files a package.json script runs, plus their static relative imports. A script
+ * whose command is `node <entry>` and whose closure reaches the target really runs it;
+ * a dynamic runner (`pnpm test`) does not statically reach a successor.
+ */
+function scriptClosure(root, script) {
+  let scripts = {};
+  try {
+    scripts = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts ?? {};
+  } catch {
+    scripts = {};
+  }
+  const command = String(scripts[script] ?? '');
+  const queue = command
+    .split(/&&|\|\|/)
+    .map((part) => part.trim())
+    .map((part) => /^node\s+(\S+\.m?js)/.exec(part)?.[1])
+    .filter(Boolean)
+    .map((entry) => String(entry).replace(/^\.\//, ''));
+  const seen = new Set();
+  while (queue.length > 0) {
+    const rel = path.posix.normalize(String(queue.shift()));
+    if (seen.has(rel)) continue;
+    seen.add(rel);
+    let text = '';
+    try {
+      text = fs.readFileSync(path.join(root, rel), 'utf8');
+    } catch {
+      continue;
+    }
+    for (const match of text.matchAll(/(?:from|import)\s*\(?\s*['"](\.[^'"]+)['"]/g)) {
+      queue.push(path.posix.join(path.posix.dirname(rel), match[1]));
+    }
+  }
+  return seen;
+}
+
 /** A redirect row must point from a path that is gone to that path's current product. */
-function redirectErrors(root, rows) {
+function redirectErrors(root, rows, groups) {
   if (rows === null) return [`${REDIRECT_FILE}: no '## Redirects' table (heading, header and separator required)`];
   const errors = [];
   const olds = [];
@@ -321,7 +370,7 @@ function redirectErrors(root, rows) {
     // The retired path's kind comes from the gate input, not the table's typography:
     // `dev` and `dev/` name the same retired directory.
     const dirRow = RETIRED_PREFIXES.some((prefix) => prefix.endsWith('/') && trimSlash(prefix) === from);
-    for (const error of redirectTargetErrors(root, from, cells[1], dirRow)) {
+    for (const error of redirectTargetErrors(root, from, cells[1], dirRow, groups)) {
       errors.push(`${REDIRECT_FILE}: ${error}`);
     }
   }
@@ -462,7 +511,7 @@ export function checkSurface(root) {
     ...readmeErrors(root, positioning),
     ...groupErrors(root, groups, exceptions.map((cells) => cells[0])),
     ...entryRowErrors(root, exceptions),
-    ...redirectErrors(root, redirectRows),
+    ...redirectErrors(root, redirectRows, groups === null ? null : groups.map((cells) => trimSlash(pathCell(cells[0])))),
     ...ledgerUse.errors,
   ];
   return { ok: errors.length === 0, errors, warnings: ledgerUse.warnings };
