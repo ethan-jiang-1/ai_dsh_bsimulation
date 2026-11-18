@@ -87,8 +87,9 @@ function referenceErrors(runDir, cells, columns, claim) {
   for (const ref of new Set([...String(cells[columns[4]] ?? '').matchAll(/SRC-\d+/g)].map((match) => match[0]))) {
     if (!sources.has(ref)) errors.push(`FINAL source map ${claim} cites ${ref}, which is not in basis/sources.json`);
   }
-  for (const file of new Set(String(cells[columns[4]] ?? '').match(EVIDENCE_FILE) ?? [])) {
-    if (file.includes('://') || !exists(path.join(runDir, file))) {
+  const evidenceCell = String(cells[columns[4]] ?? '').replace(/https?:\/\/\S+/g, ' ');
+  for (const file of new Set(evidenceCell.match(EVIDENCE_FILE) ?? [])) {
+    if (!exists(path.join(runDir, file))) {
       errors.push(`FINAL source map ${claim} names evidence ${file}, which does not exist in the case`);
     }
   }

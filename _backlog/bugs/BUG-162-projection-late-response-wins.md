@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: cockpit-projection-freshness
 ---
 
 # BUG-162: an older projection response overwrites the newer one
@@ -38,7 +38,9 @@ test 只断言 unsubscribe 后不 rearm timer，没有重叠两个已 resolve �
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-140（the projection renders the latest fact for its session）
+- 同组: BUG-140-projection-stale-data-after-no-run（primary）
 
 ## 修好判据
 

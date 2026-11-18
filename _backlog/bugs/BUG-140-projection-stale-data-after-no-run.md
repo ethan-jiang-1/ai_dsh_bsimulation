@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: cockpit-projection-freshness
 ---
 
 # BUG-140: the projection keeps stale data after a no-run response
@@ -40,7 +40,10 @@ ready / loading / run-set / no-case / error 分类不变；`no-run` 必须压过
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: the cockpit renders the latest successful projection for the session it was opened on — a no-case response clears stale data, the view is keyed by the session it belongs to, and an older response never overwrites a newer one.
+- 同组: BUG-144-decision-view-inject-drops-session, BUG-162-projection-late-response-wins, BUG-163-decision-view-no-cwd-hides-fetched-data
+- 不并组: BUG-141/145/160/161 是 cases/settings 的刷新与表单（另一 change）；本组是 projection store 与 Decision view 的会话身份/时序。
 
 ## 修好判据
 

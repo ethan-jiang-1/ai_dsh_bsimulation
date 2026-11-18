@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: cockpit-projection-freshness
 ---
 
 # BUG-144: the conversation view injection drops sessionId and reads the workspace as a run
@@ -47,7 +47,9 @@ conversation.view。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-140（the projection renders the latest fact for its session）
+- 同组: BUG-140-projection-stale-data-after-no-run（primary）
 
 ## 修好判据
 

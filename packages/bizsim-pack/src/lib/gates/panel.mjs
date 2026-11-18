@@ -56,9 +56,10 @@ function checkChairConsistency(text, verdicts, errors) {
   if (values.length === 0) return;
   const consensus = String(reportContent(text, 'consensus') ?? '').toLowerCase();
   const dissent = String(reportContent(text, 'dissent') ?? '').trim().toLowerCase();
-  const noDissent = /^(none|n\/a|—|-)$/.test(dissent);
+  const dissentWord = dissent.replace(/[.!]+$/g, '').trim();
+  const noDissent = /^(none|no dissent|n\/a|—|-)$/.test(dissentWord);
   if (values.length === 1) {
-    if (!consensus.startsWith(values[0])) {
+    if (!new RegExp(`\\b${values[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(consensus)) {
       errors.push(`PANEL consensus "${consensus}" does not agree with the verdicts (all ${values[0]})`);
     }
     return;

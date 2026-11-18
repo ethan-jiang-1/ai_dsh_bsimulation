@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: cockpit-projection-freshness
 ---
 
 # BUG-163: the decision view shows no-workspace over a valid session projection
@@ -43,7 +43,9 @@ crux, and ask; one refresh SHALL update both; no second fetch”
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-140（the projection renders the latest fact for its session）
+- 同组: BUG-140-projection-stale-data-after-no-run（primary）
 
 ## 修好判据
 

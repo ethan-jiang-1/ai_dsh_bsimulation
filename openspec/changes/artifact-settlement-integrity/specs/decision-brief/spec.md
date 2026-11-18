@@ -6,8 +6,8 @@ Every material claim SHALL cite a `B-*`, `D-*`, or a named file. FINAL SHALL rec
 `DEC-*` in `## Human decision record`, disclose open gaps, and carry a non-empty
 `## Evidence map`. The final gate SHALL require a `candidate_disposition` row, an
 evidence-map reference, a `DEC-*` that exists in the ledger, and a non-empty `## Open gaps`.
-The human record SHALL cite the H2 decision itself, not any other `DEC-*`. Line-level
-citation quality stays human review.
+The human record SHALL cite the H2 decision itself. Line-level citation quality stays
+human review.
 
 #### Scenario: A claim has no source
 
@@ -48,7 +48,8 @@ citation quality stays human review.
 For a v5+ run, `## Evidence map` SHALL be a `claim | basis | judgment | decision | evidence`
 table with at least one row and a non-empty claim. Every `D-*` in the source map and in
 `## Key judgments` SHALL be known and accepted/revised; every `DEC-*` SHALL exist, every
-`B-*` SHALL resolve in `basis/basis.json`, and every named evidence file SHALL exist.
+`B-*` SHALL resolve in `basis/basis.json`, every `SRC-*` in `basis/sources.json`, and every
+named evidence file SHALL exist.
 
 #### Scenario: An unknown judgment
 
