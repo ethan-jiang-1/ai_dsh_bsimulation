@@ -61,15 +61,13 @@ diff --git b/packages/bizsim-pack/src/client/store.mjs a/packages/bizsim-pack/sr
 index 2c20915..512c9c3 100644
 --- b/packages/bizsim-pack/src/client/store.mjs
 +++ a/packages/bizsim-pack/src/client/store.mjs
-@@ -262,7 +262,7 @@ import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
-             setView(function (current) { return { loading: false, rows: current.rows, error: error.message }; });
+@@ -263,5 +263,5 @@ import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
            });
          return function () { alive = false; };
 -      }, [key, refresh, version[0]]);
 +      }, [key, refresh]);
        return { view: view, items: items, paths: paths, snapshot: snapshot };
      }
- 
 ```
 
 ## 修复关联
