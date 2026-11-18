@@ -1648,6 +1648,76 @@ symlink home 不一致。
 
 **收手判断：** 23 张 ≥ 20；没有把 P3 写成 P2；收手。下一步只修卡，不再扩面。
 
+## 下一轮计划（R42–R46，合同复核）
+
+> 2026-11-18 晚：R39–R41 的 23 张卡已由修复波归档；换面，继续合同复核。
+> 目标仍是“每个 confirmed 有 contract/spec/test 坐标”，不以数量压过合同。
+
+| 轮 | 面 | 首批入口 |
+|---|---|---|
+| **R42** | run protocol 状态机 | `bsim advance/rerun/status/check`、phase gates、H0/H1/H2、history/iter、lock、CURRENT/ledger |
+| **R43** | document grammar / gate parser | `document.mjs`、`md.mjs`、`gates/*`；注释、重复标题、case-fold、表格/围栏/CRLF/Unicode |
+| **R44** | case 剩余 + CLI + server routes | adopt/migrate/export/import/archive；参数/JSON/exit；`/bizsim/*` 边界 |
+| **R45** | preset/skill/run manual | presets、skills、scaffold、cordis/preset patch、terms/copy |
+| **R46** | publish/trace/session | receipt、TRACE、session log、goal/child、check log |
+
+规则沿用 R39：先合同坐标，再看证据；文档行为/加固降为观察；P3 不写 P2；
+被合同杀掉的候选在 Round 留一行。证据落
+`runtime/tmp/explore/contract-first-2/`。
+
+## Round 42–46（2026-11-19，合同复核：protocol / parsers / case+CLI+routes / preset / publish）
+
+**结果：20 张卡（3 P1 / 17 P2），全部 `fix: none`、`修就绪`，未修复。**
+R42–R45 有 confirmed；R46 publish/trace 的 subagent 中途失败，没有产出，
+本轮不写 publish 结论。
+
+| 轮 | 面 | 卡 |
+|---|---|---|
+| **R42** | run protocol 状态机 | [BUG-165](../bugs/BUG-165-advance-toctou-lock-stale.md)（P1）、[BUG-166](../bugs/BUG-166-rerun-stale-comparison-round.md)、[BUG-167](../bugs/BUG-167-second-selection-replaces-set.md) |
+| **R43** | document grammar / gate parser | [BUG-164](../bugs/BUG-164-html-comment-content-satisfies-gate.md)、[BUG-175](../bugs/BUG-175-h1-does-not-end-section.md)、[BUG-176](../bugs/BUG-176-escaped-pipe-cell-corrupted.md)、[BUG-182](../bugs/BUG-182-comment-heading-steals-section.md)、[BUG-183](../bugs/BUG-183-heading-level-ignored.md) |
+| **R44** | case + CLI + server routes | [BUG-168](../bugs/BUG-168-export-out-symlink-bypass.md)、[BUG-169](../bugs/BUG-169-adopt-no-positional-cwd-move.md)（P1）、[BUG-170](../bugs/BUG-170-boolean-flag-eats-positional.md)、[BUG-171](../bugs/BUG-171-index-workspace-run-dir.md)、[BUG-172](../bugs/BUG-172-valueless-workspace-ignored.md)、[BUG-173](../bugs/BUG-173-purge-deletes-before-audit.md)、[BUG-174](../bugs/BUG-174-final-symlink-outside-case.md)（P1） |
+| **R45** | preset / skill / run manual | [BUG-177](../bugs/BUG-177-h1-h2-card-contract-contradiction.md)、[BUG-178](../bugs/BUG-178-panel-brief-template-missing.md)、[BUG-179](../bugs/BUG-179-assessment-brief-markers-impossible.md)、[BUG-180](../bugs/BUG-180-basis-skill-missing-readiness.md)、[BUG-181](../bugs/BUG-181-candidate-route-dead-end.md) |
+| **R46** | publish / trace / session | 未产出（subagent 失败）；不把未跑写成结论 |
+
+**R42 关键：** 真 CLI + 锁。`BUG-165` 是 TOCTOU：advance 在锁外读 state，
+park 后 holder 把 run 推到 basis，stale advance 仍把 phase 写成 framed，丢更新；
+`BUG-166` 是 rerun 不清 comparison_round，新 iteration 被旧 set 卡在 simulated；
+`BUG-167` 是单条 candidate_selection 替换 H1 set。
+
+**R43 关键：** 真 `runGate`。`BUG-164` 注释里的 table/section 满足 gate；
+`BUG-175` H1 不结束 H2，appendix 内容算进 Open gaps/Readiness；
+`BUG-176` trailing `\|` 被 splitRow 破坏；`BUG-182` 注释 heading 触发 G8/抢表；
+`BUG-183` `###`/`####` 满足 `##` requirement。
+
+**R44 关键：** 真 CLI + 真 route handler。`BUG-168` symlink `--out` 绕过
+inside-case；`BUG-169` adopt 缺 positional 回退 cwd + `--move` 删除该 run；
+`BUG-170` boolean flag 吞下一个 positional；`BUG-171` list/index 把 run 当
+workspace；`BUG-172` 无值 `--workspace` 回退 ancestor；`BUG-173` purge 先删后
+audit；`BUG-174` `/bizsim/final` 跟随 symlink 出 case，POST/HEAD 也 200。
+
+**R45 关键：** shipped 文本 vs gate。`BUG-177` H1/H2 一张/两张/三张三套说法；
+`BUG-178` panel gate 指向不存在的 brief 模板；`BUG-179` synthesize 要求
+ASSESSMENT 里“keep”模板/skill 都没给的 brief marker；`BUG-180` basis skill
+不命名 `## Readiness Summary`/`source_id`/Coverage 列；`BUG-181` candidate route
+没有 advance 到 candidates/validated。
+
+**合同复核杀掉 / 降为观察：**
+
+- parser C5 delimiter width、C6 closing fence info、C8 indented heading：P3/契约
+  未定，不开卡；C4 已由 BUG-183 覆盖。
+- case #8 adopt root symlink 的 raw EEXIST：P3 观察。
+- preset #6 deliver 的 “step 2b” 不存在、#7 COMMUNICATION.md 不在 manual
+  drift、#8 simulate 对 quick_review 也要求 panel：P3 观察。
+- run protocol 的 `decide` row-before-state 非原子、rerun archive 非事务、
+  closed 后 candidates-route 的 idempotent advance：unverified，不开卡。
+- R46 publish/trace 未跑；不写 PASS/FAIL。
+
+**实跑：** `runtime/tmp/explore/contract-first-2/` 下
+`run-protocol/probe-*.mjs`、`parsers/probe-*.mjs`、`presets/init*`、
+`case-cli-routes/README.md`；`pnpm openspec:check` / `docs-links` / `verify:fast`。
+
+**收手判断：** 20 张 ≥ 20；3 P1 / 17 P2；没有把 P3 写成 P2；收手。
+
 ## 未决问题
 
 1. **gate-input census 的最终形态**：R32 已产出 `runtime/tmp/explore/tree-audit/gate-inputs.json`
@@ -1676,7 +1746,7 @@ symlink home 不一致。
     `bsim start` 的 `.ts` 分支是删掉还是声明一个可安装的 loader、run-local resolver 是否读
     `state.created_with` 选 pack——三者的产品取舍由修复者决定；本卡只报缺口，不改产品。
 
-## 下一步（R32–R41 已完成）
+## 下一步（R32–R46 已完成）
 
 - R32–R35：见 `## Round 32–35`；6 张 P2 卡（BUG-096..101）已由后续修复波归档；5 条观察
   留 owner。
@@ -1687,9 +1757,11 @@ symlink home 不一致。
   复核杀掉；3 张全部 `修就绪`、`fix: none`，未修复；1 个 unverified（PAX/GNU tar）。
 - R39–R41：见 `## Round 39–41`；**23 张 P2 卡**（140–145、147–163；146 被合同
   复核杀掉），全部 `修就绪`、`fix: none`，未修复；3 个 P3 观察 + 1 个弱契约。
-- 停止，不修；如果继续：client interleaved opens（P3）、no-run cases probe per
-  poll（P3）、install uninstall kept-row 报告（P3）、RUN.md identity（弱契约）、
-  PAX/GNU tar、`054833c` 的逐 hunk allowlist（R33-H1）。
+- R42–R46：见 `## Round 42–46`；**20 张卡（3 P1 / 17 P2）**（164–183），全部
+  `修就绪`、`fix: none`，未修复；R46 publish/trace 未产出；P3 观察见 Round。
+- 停止，不修；如果继续：parser C5/C6/C8（P3）、adopt root symlink EEXIST（P3）、
+  deliver step 2b / COMMUNICATION drift / simulate panel（P3）、decide 非原子
+  （unverified）、publish/trace（未跑）、PAX/GNU tar、`054833c` allowlist。
 - 收口前：`pnpm backlog:status` 无阻塞；`pnpm openspec:check` PASS；按 0-change
   `已结 --review` 关闭，不把“抓到卡”写成“已修复”，也不写“没有副作用”。
 
