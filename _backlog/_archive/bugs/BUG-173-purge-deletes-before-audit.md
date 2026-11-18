@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-19
 severity: P2
 fix: cli-route-boundaries
+review: agent
+reviewed: 2026-11-19
+reviewer: subagent:8808f4fa-e251-40b6-a3ed-f4a846229ea4
+review_note: backlog:prove-red BUG-173-purge-deletes-before-audit RED then GREEN (its own named regression, one-file reverse patch)
 ---
 
 # BUG-173: purge deletes the case before the audit row and leaves the sidecar on failure

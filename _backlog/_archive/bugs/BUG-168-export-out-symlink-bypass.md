@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-19
 severity: P2
 fix: cli-route-boundaries
+review: agent
+reviewed: 2026-11-19
+reviewer: subagent:8808f4fa-e251-40b6-a3ed-f4a846229ea4
+review_note: backlog:prove-red BUG-168 RED then GREEN (not ok 1 - a symlink --out inside the case is refused); independent review PASS WITH FINDINGS (dangling link, run-bundle detection, lstat coverage) — all fixed; deltas keep every existing scenario; verify:fast PASS
 ---
 
 # BUG-168: export --out through a symlink bypasses the inside-case guard and writes into the case
