@@ -58,19 +58,11 @@ level-sensitive required section 测试。
 - 变异: `pnpm backlog:prove-red BUG-183-heading-level-ignored`（反向补丁见下）
 
 ```diff
-diff --git diff --git b/packages/bizsim-pack/src/lib/document.mjs a/packages/bizsim-pack/src/lib/document.mjs
-index 311b890..357737d 100644
---- b/packages/bizsim-pack/src/lib/document.mjs
-+++ a/packages/bizsim-pack/src/lib/document.mjs
-@@ -458,29 +395,15 @@ export function labeledLines(doc) {
- /** Unfenced document text, failing closed on structural grammar errors. */
- export function unfencedText(doc) {
-   assertStructuralClean(doc);
--  return doc.visible.filter((_, index) => !doc.fences[index]).join('\n');
-+  return doc.lines.filter((_, index) => !doc.fences[index]).join('\n');
- }
- 
- /** G4/G8: the section, or null; an unclosed fence or ambiguous name throws. */
+diff --git a/packages/bizsim-pack/src/lib/document.mjs b/packages/bizsim-pack/src/lib/document.mjs
+index e81ecf7..27ef532 100644
+--- a/packages/bizsim-pack/src/lib/document.mjs
++++ b/packages/bizsim-pack/src/lib/document.mjs
+@@ -480,21 +480,7 @@ export function unfencedText(doc) {
  export function findSection(doc, heading) {
    assertStructuralClean(doc);
 -  const raw = String(heading ?? '').trim();
@@ -95,7 +87,6 @@ index 311b890..357737d 100644
 +  if (!section) return null;
    assertSectionClean(section);
    if (section.flatAmbiguous) {
-     throw new GrammarError(RULE.DUPLICATE, `heading "${section.name}" appears under multiple parent sections`);
 ```
 
 ## 修复关联

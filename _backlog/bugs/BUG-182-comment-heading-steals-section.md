@@ -56,43 +56,12 @@ G8 duplicate sibling headings、G6 table ownership；comments 应像 fenced code
 - 变异: `pnpm backlog:prove-red BUG-182-comment-heading-steals-section`（反向补丁见下）
 
 ```diff
-diff --git diff --git b/packages/bizsim-pack/src/lib/document.mjs a/packages/bizsim-pack/src/lib/document.mjs
-index 311b890..357737d 100644
---- b/packages/bizsim-pack/src/lib/document.mjs
-+++ a/packages/bizsim-pack/src/lib/document.mjs
-@@ -27,22 +27,13 @@ export const RULE = Object.freeze({
-   SYMLINK: 'G18',
-   ATOMIC: 'G19',
-   TRANSACTION: 'G20',
--  COMMENT: 'G21',
- });
- 
- /** G10: split a table row on unescaped pipes, dropping the outer edges. */
- export function splitRow(line) {
-   const cells = [];
-   let current = '';
--  let trimmed = line.trim();
--  if (trimmed.startsWith('|')) trimmed = trimmed.slice(1);
--  if (trimmed.endsWith('|')) {
--    // G10: a trailing pipe is the table edge only when it is not escaped; an odd
--    // run of backslashes before it means the pipe is cell content.
--    let slashes = 0;
--    for (let back = trimmed.length - 2; back >= 0 && trimmed[back] === '\\'; back -= 1) slashes += 1;
--    if (slashes % 2 === 0) trimmed = trimmed.slice(0, -1);
--  }
-+  const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
-   for (let i = 0; i < trimmed.length; i += 1) {
-     if (trimmed[i] === '\\' && trimmed[i + 1] === '|') {
-       current += '\\|';
-@@ -109,53 +100,6 @@ export function scanFences(lines) {
-   return { flags, issues };
- }
- 
--/**
-- * G21: HTML comment regions are invisible to structure. Fenced lines are literal
-- * text (a `<!--` inside a fence is not a comment). An unclosed comment is an issue.
-- */
--export function scanComments(lines, fences) {
+diff --git a/packages/bizsim-pack/src/lib/document.mjs b/packages/bizsim-pack/src/lib/document.mjs
+index e81ecf7..f473335 100644
+--- a/packages/bizsim-pack/src/lib/document.mjs
++++ b/packages/bizsim-pack/src/lib/document.mjs
+@@ -131,42 +131,3 @@ export function scanFences(lines) {
+ export function scanComments(lines, fences) {
 -  const flags = new Array(lines.length).fill(false);
 -  const visible = new Array(lines.length);
 -  const issues = [];
@@ -133,86 +102,8 @@ index 311b890..357737d 100644
 -  }
 -  if (open) issues.push({ rule: RULE.COMMENT, message: 'an HTML comment is never closed' });
 -  return { flags, visible, issues };
--}
--
- const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/;
- const DELIMITER = /^\s*\|?[\s:|-]+\|?\s*$/;
- const DELIMITER_CELL = /^:?-+:?$/;
-@@ -297,19 +236,19 @@ export function parseDocument(text) {
-     });
-   }
- 
--  wireSectionHierarchy(sections, byName, headings);
-+  wireSectionHierarchy(sections, byName);
- 
-   const documentTables = [];
-   const documentTableIssues = [];
-   // G10-G13: tables, scoped to their section or document header.
-   const sectionOfLine = (line) => sectionAt({ sections }, line);
-   for (let index = 0; index < lines.length; index += 1) {
--    if (flags[index] || !isTableLine(visible[index])) continue;
-+    if (flags[index] || !isTableLine(lines[index])) continue;
-     if (index > 0 && isTableLine(lines[index - 1]) && !flags[index - 1]) continue;
-     const start = index;
-     const rows = [];
--    while (index < lines.length && !flags[index] && isTableLine(visible[index])) {
--      rows.push(visible[index].trim());
-+    while (index < lines.length && !flags[index] && isTableLine(lines[index])) {
-+      rows.push(lines[index].trim());
-       index += 1;
-     }
-     const section = sectionOfLine(start);
-@@ -349,17 +288,15 @@ export function parseDocument(text) {
-     const section = sectionOfLine(index);
-     if (section) break;
-     if (flags[index]) continue;
--    const match = visible[index].match(HEADER_KEY_LINE);
-+    const match = lines[index].match(HEADER_KEY_LINE);
-     if (!match) continue;
-     const key = match[1].toLowerCase();
--    recordHeaderKey(visible[index], index, key, match[2].trim(), header, headerKeys, headerIssues);
-+    recordHeaderKey(lines[index], index, key, match[2].trim(), header, headerKeys, headerIssues);
-   }
- 
-   return {
-     lines,
--    visible,
-     fences: flags,
--    comments: comments.flags,
-     issues,
-     sections,
-     byName,
-diff --git diff --git b/packages/bizsim-pack/src/lib/md.mjs a/packages/bizsim-pack/src/lib/md.mjs
-index 0883683..4991aa7 100644
---- b/packages/bizsim-pack/src/lib/md.mjs
-+++ a/packages/bizsim-pack/src/lib/md.mjs
-@@ -28,7 +28,7 @@ export function hasLine(text, needle) {
-   const target = String(needle ?? '').toLowerCase();
-   if (target === '') return false;
-   const doc = docOf(text);
--  return doc.visible.some((line, index) => !doc.fences[index] && line.toLowerCase().includes(target));
-+  return doc.lines.some((line, index) => !doc.fences[index] && line.toLowerCase().includes(target));
++  return { flags: new Array(lines.length).fill(false), visible: lines.map((line, index) => (fences[index] ? line : String(line))), issues: [] };
  }
- 
- /** Unfenced body of one section, or null when the section is absent. */
-@@ -36,7 +36,7 @@ export function sectionBody(text, heading) {
-   const doc = docOf(text);
-   const section = findSection(doc, heading);
-   if (!section) return null;
--  return doc.visible
-+  return doc.lines
-     .slice(section.bodyStart, section.bodyEnd)
-     .filter((_, offset) => !doc.fences[section.bodyStart + offset])
-     .join('\n')
-@@ -60,7 +60,7 @@ export function sectionContentLines(text, heading) {
-   let inTable = false;
-   for (let i = section.bodyStart; i < section.bodyEnd; i += 1) {
-     if (doc.fences[i]) { inTable = false; continue; }
--    const line = String(doc.visible[i]).trim();
-+    const line = String(doc.lines[i]).trim();
-     if (line === '' || /^#{1,6}\s/.test(line) || HTML_COMMENT.test(line)) { inTable = false; continue; }
-     if (!line.startsWith('|')) {
-       inTable = false;
 ```
 
 ## 修复关联

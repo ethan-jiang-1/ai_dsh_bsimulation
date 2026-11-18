@@ -56,34 +56,58 @@ G10 的 escaped pipe 规则。现有
 - 变异: `pnpm backlog:prove-red BUG-176-escaped-pipe-cell-corrupted`（反向补丁见下）
 
 ```diff
-diff --git diff --git b/packages/bizsim-pack/src/lib/document.mjs a/packages/bizsim-pack/src/lib/document.mjs
-index 311b890..357737d 100644
---- b/packages/bizsim-pack/src/lib/document.mjs
-+++ a/packages/bizsim-pack/src/lib/document.mjs
-@@ -27,22 +27,13 @@ export const RULE = Object.freeze({
-   SYMLINK: 'G18',
-   ATOMIC: 'G19',
-   TRANSACTION: 'G20',
--  COMMENT: 'G21',
- });
- 
- /** G10: split a table row on unescaped pipes, dropping the outer edges. */
- export function splitRow(line) {
+diff --git a/packages/bizsim-pack/src/lib/document.mjs b/packages/bizsim-pack/src/lib/document.mjs
+index e81ecf7..8cdd343 100644
+--- a/packages/bizsim-pack/src/lib/document.mjs
++++ b/packages/bizsim-pack/src/lib/document.mjs
+@@ -35,40 +35,17 @@ export function splitRow(line) {
    const cells = [];
    let current = '';
 -  let trimmed = line.trim();
 -  if (trimmed.startsWith('|')) trimmed = trimmed.slice(1);
+-  // G10: the trailing pipe is the table edge unless an odd run of backslashes
+-  // escapes it.
 -  if (trimmed.endsWith('|')) {
--    // G10: a trailing pipe is the table edge only when it is not escaped; an odd
--    // run of backslashes before it means the pipe is cell content.
 -    let slashes = 0;
 -    for (let back = trimmed.length - 2; back >= 0 && trimmed[back] === '\\'; back -= 1) slashes += 1;
 -    if (slashes % 2 === 0) trimmed = trimmed.slice(0, -1);
 -  }
+-  for (let index = 0; index < trimmed.length; index += 1) {
+-    if (trimmed[index] === '\\') {
+-      let slashes = 0;
+-      while (trimmed[index] === '\\') {
+-        slashes += 1;
+-        current += '\\';
+-        index += 1;
+-      }
+-      if (trimmed[index] === '|') {
+-        if (slashes % 2 === 1) {
+-          current += '|';
+-          index += 1;
+-        } else {
+-          cells.push(current.trim());
+-          current = '';
+-          index += 1;
+-        }
+-      }
+-      index -= 1;
 +  const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
-   for (let i = 0; i < trimmed.length; i += 1) {
-     if (trimmed[i] === '\\' && trimmed[i + 1] === '|') {
-       current += '\\|';
++  for (let i = 0; i < trimmed.length; i += 1) {
++    if (trimmed[i] === '\\' && trimmed[i + 1] === '|') {
++      current += '\\|';
++      i += 1;
+       continue;
+     }
+-    if (trimmed[index] === '|') {
++    if (trimmed[i] === '|') {
+       cells.push(current.trim());
+       current = '';
+       continue;
+     }
+-    current += trimmed[index];
++    current += trimmed[i];
+   }
+   cells.push(current.trim());
 ```
 
 ## 修复关联
