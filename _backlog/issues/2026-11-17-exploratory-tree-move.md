@@ -1539,7 +1539,7 @@ P2 卡（`fix: none`、`修就绪`），其余 7 个转为候选记录。
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
 | R38-H1 | export/import 保留 case 的目录形状 | `bsim init` 的 19 个目录；round-trip | **refuted（契约一致）** — 80-case-data 的 export 是 USTAR + manifest 文件；空目录不在契约，观察 |
-| R38-H2 | archive/restore 的 move + audit 是一个动作 | move-then-append 的失败语义 | **refuted** — append EISDIR 后 case 已移动/已恢复 → [BUG-131](../bugs/BUG-131-archive-append-failure-after-move.md) / [BUG-139](../bugs/BUG-139-restore-append-failure-after-move.md) |
+| R38-H2 | archive/restore 的 move + audit 是一个动作 | move-then-append 的失败语义 | **refuted** — append EISDIR 后 case 已移动/已恢复 → [BUG-131](../_archive/bugs/BUG-131-archive-append-failure-after-move.md) / [BUG-139](../_archive/bugs/BUG-139-restore-append-failure-after-move.md) |
 | R38-H3 | multi-run workspace 的 projection 命名原因 | `resolveRunForSession` 的 error/runs | **refuted（契约一致）** — cockpit spec 的 projection codes 只有 no-run/not-a-run/run-set-as-workspace；multiple-runs 不是契约码 |
 | R38-H4 | 坏 `runs/` 在 cases home 里可见 | `readCase` 的 error 降级契约 | **refuted（契约一致）** — project workspace 要求 `runs/` 是目录；`runs` 文件不是 project，isWorkspace false 正确 |
 | R38-H5 | import 拒绝 end marker 之后的字节 | tar 完整性 | **refuted（加固）** — USTAR 读标准忽略 end marker 后字节；不是 manifest file，P3 |

@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: case-move-atomicity
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:9ad012e7-0c2c-42ac-9902-f4b6b962e49b
+review_note: backlog:prove-red BUG-131 RED then GREEN (not ok 1 - archive rolls back the move when the audit append fails); independent review PASS WITH FINDINGS (delta said both keep the sidecar; empty .archive left behind) — fixed: archive removes its sidecar and the directory it created, restore keeps its sidecar; run-protocol delta keeps every existing scenario; verify:fast PASS
 ---
 
 # BUG-131: archive moves the case before the audit append and leaves it moved on failure
@@ -54,10 +58,18 @@ target/sidecar/audit 不变；失败必须让 source 留在原位或明确报告
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/case-archive.mjs a/packages/bizsim-pack/src/lib/case-archive.mjs
-index c0bba86..b4f1aa3 100644
+index ff074c0..b4f1aa3 100644
 --- b/packages/bizsim-pack/src/lib/case-archive.mjs
 +++ a/packages/bizsim-pack/src/lib/case-archive.mjs
-@@ -58,17 +58,7 @@ export function archiveCase(caseDir, { yes = false } = {}) {
+@@ -36,7 +36,6 @@ export function archiveCase(caseDir, { yes = false } = {}) {
+   }
+   const root = path.dirname(source);
+   const archiveDir = path.join(root, ARCHIVE_DIR);
+-  const archiveExisted = fs.existsSync(archiveDir);
+   fs.mkdirSync(archiveDir, { recursive: true, mode: 0o700 });
+   const base = path.basename(source);
+   let name = `${base}__${stamp()}`;
+@@ -59,18 +58,7 @@ export function archiveCase(caseDir, { yes = false } = {}) {
      fs.rmSync(sidecar, { force: true });
      throw new Error(`archive move failed: ${error.message}`);
    }
@@ -70,13 +82,14 @@ index c0bba86..b4f1aa3 100644
 -      throw new Error(`archive moved the case to ${target}, but its audit row failed (${error.message}); rollback failed: ${rollbackError.message}`);
 -    }
 -    fs.rmSync(sidecar, { force: true });
+-    if (!archiveExisted) fs.rmdirSync(archiveDir, { recursive: false });
 -    throw new Error(`archive rolled back: the audit row could not be written (${error.message}); the case stays at ${source}`);
 -  }
 +  appendCheckLog(target, 'archive', true, `to=.archive/${name}`);
    return { from: source, to: target, sidecar, runId: state.run_id };
  }
  
-@@ -104,16 +94,7 @@ export function restoreCase(archivedDir, { to = null } = {}) {
+@@ -106,16 +94,7 @@ export function restoreCase(archivedDir, { to = null } = {}) {
    }
    if (fs.existsSync(target)) fs.rmdirSync(target);
    fs.renameSync(source, target);
