@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: setup-doctor-hygiene
 ---
 
 # BUG-147: doctor hard-fails a normal version-changing pack upgrade
@@ -45,7 +45,10 @@ records a different pack version" 只改 record 的 version、digest 保持相�
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: setup and doctor treat the recorded deployment as the truth — a valueless flag is a usage error, a failed preflight leaves no residue, a version upgrade is a warning, the printed verification command works for the deployment it describes, the recorded dsh is used, and the same home through a symlink is the same home.
+- 同组: BUG-149-setup-valueless-port-records-one, BUG-150-setup-create-residue, BUG-157-setup-prints-failing-doctor-without-workspace, BUG-158-doctor-ignores-recorded-dsh, BUG-159-doctor-symlink-home-false-fail
+- 不并组: 其余族是 client/gate（已归档）；本组是 setup/doctor 命令与其打印的验证命令。
 
 ## 修好判据
 

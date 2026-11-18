@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: setup-doctor-hygiene
 ---
 
 # BUG-157: a valid no-workspace setup prints a doctor command that fails
@@ -42,7 +42,9 @@ deployment 的 setup/doctor 一致性：setup “No workspace given” 成功 vs
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-147（the recorded deployment is the truth）
+- 同组: BUG-147-doctor-fails-normal-version-upgrade（primary）
 
 ## 修好判据
 

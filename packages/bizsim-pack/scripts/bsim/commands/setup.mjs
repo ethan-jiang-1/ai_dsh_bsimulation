@@ -27,6 +27,8 @@ const PACK_NAME = 'dsh-bizsim-pack';
 
 function numberFlag(flags, name, fallback) {
   if (flags[name] === undefined) return fallback;
+  // A valueless flag parses as `true`; Number(true) is 1, a port nobody asked for.
+  if (typeof flags[name] === 'boolean') throw new Error(`--${name} must be a TCP port`);
   const value = Number(flags[name]);
   if (!Number.isInteger(value) || value < 1 || value > 65535) throw new Error(`--${name} must be a TCP port`);
   return value;
@@ -129,6 +131,14 @@ export const setup = {
     const requestedWorkspace = flags.workspace !== undefined
       ? flags.workspace
       : (envWorkspace !== '' ? envWorkspace : (existing?.workspace?.path ?? null));
+    // Validate the flags before touching the host: a usage error must not probe
+    // or start anything.
+    const port = numberFlag(flags, 'port', DEFAULT_PORT);
+    // Preflight the host before `--create` makes a directory: a missing dsh must
+    // not leave a workspace behind.
+    const invocation = dshInvocation(flags);
+    const version = dshVersion(invocation);
+    if (!version) throw new Error('dsh not found; install DSH or pass --dsh <path> (or set DSH_BIN)');
     let wsTarget = null;
     if (requestedWorkspace !== null && requestedWorkspace !== undefined) {
       if (typeof requestedWorkspace !== 'string' || requestedWorkspace.trim() === '') throw new Error('missing --workspace <dir>');
@@ -137,10 +147,6 @@ export const setup = {
       // setup must not leave a workspace inside the home or the pack.
       wsTarget = assertWorkspace(candidate, { packRoot: pack.root, home, create: flags.create === true });
     }
-    const port = numberFlag(flags, 'port', DEFAULT_PORT);
-    const invocation = dshInvocation(flags);
-    const version = dshVersion(invocation);
-    if (!version) throw new Error('dsh not found; install DSH or pass --dsh <path> (or set DSH_BIN)');
 
     ensureDirectory(home, 'home');
     const env = { ...process.env, DSH_HOME: home, ...(wsTarget ? { BSIM_WORKSPACE: wsTarget } : {}) };
@@ -216,7 +222,9 @@ export const setup = {
       `bsim: ${shellQuote(cli)}`,
       record.dshCommand,
       ...(wsTarget ? [`bsim init --workspace ${shellQuote(wsTarget)} --bp <bp> --type quick_review`] : []),
-      `bsim doctor --home ${shellQuote(home)} --profile ${shellQuote(profile)}`,
+      `bsim doctor --home ${shellQuote(home)} --profile ${shellQuote(profile)}`
+        + (wsTarget ? ` --workspace ${shellQuote(wsTarget)}` : '')
+        + (invocation.file !== 'dsh' ? ` --dsh ${shellQuote(invocation.file)}` : ''),
       '',
     ].join('\n'));
     return 0;

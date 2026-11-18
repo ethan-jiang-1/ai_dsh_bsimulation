@@ -477,3 +477,51 @@ test('doctor fails when a preset role keeps no skills directory', () => {
   assert.match(result.stdout, /FAIL skill-root/);
   assert.match(result.stdout, /presets\/lead/);
 });
+
+test('a valueless --port is a usage error, not port 1', () => {
+  const { home, workspace, dsh } = temp();
+  const result = bsim(['setup', '--home', home, '--workspace', workspace, '--port', '--dsh', dsh, '--json'], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /--port must be a TCP port/);
+  assert.equal(fs.existsSync(path.join(home, 'bizsim/setup.json')), false, 'a usage error must not write a record');
+});
+
+test('a version-changing upgrade is a doctor warning, not a failure', () => {
+  const { home, workspace, dsh } = temp();
+  const installed = bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh, '--json'], { DSH_HOME: '' });
+  assert.equal(installed.status, 0, installed.stderr);
+  const packManifest = path.join(home, 'profiles/bizsim/node_modules/dsh-bizsim-pack/package.json');
+  const manifest = JSON.parse(fs.readFileSync(packManifest, 'utf8'));
+  fs.writeFileSync(packManifest, `${JSON.stringify({ ...manifest, version: '0.5.7' }, null, 2)}\n`);
+  const doctor = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--workspace', workspace, '--dsh', dsh, '--no-port', '--json'], { DSH_HOME: '' });
+  assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
+  const payload = JSON.parse(doctor.stdout);
+  assert.equal(payload.ok, true, 'a normal version upgrade is not a doctor failure');
+  const digest = payload.checks.find((check) => check.id === 'setup-pack-digest');
+  assert.equal(digest.level, 'warning');
+  assert.equal(digest.ok, false);
+});
+
+test('the doctor command setup prints for a no-workspace setup exits 0', () => {
+  const { home, dsh } = temp();
+  const setup = bsim(['setup', '--home', home, '--dsh', dsh], { DSH_HOME: '', BSIM_WORKSPACE: '' });
+  assert.equal(setup.status, 0, setup.stderr);
+  const printed = setup.stdout.split('\n').find((line) => line.startsWith('bsim doctor'));
+  assert.ok(printed, 'setup prints the verification command');
+  const doctorArgs = printed.split(' ').slice(1).map((arg) => arg.replace(/^'|'$/g, '').replace(/'\\''/g, "'"));
+  const doctor = bsim(doctorArgs, { DSH_HOME: '', BSIM_WORKSPACE: '' });
+  assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
+});
+
+test('doctor uses the recorded dsh when no --dsh is given', () => {
+  const { home, workspace, dsh } = temp();
+  const setup = bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh], { DSH_HOME: '' });
+  assert.equal(setup.status, 0, setup.stderr);
+  const printed = setup.stdout.split('\n').find((line) => line.startsWith('bsim doctor'));
+  assert.match(printed, /--dsh /, 'the printed doctor command carries the dsh it was set up with');
+  const doctor = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--workspace', workspace, '--no-port', '--json'], { DSH_HOME: '', DSH_BIN: '' });
+  assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
+  const payload = JSON.parse(doctor.stdout);
+  assert.equal(payload.checks.find((check) => check.id === 'dsh').detail, '0.2.1-rc.2', 'the recorded fake host is the one probed');
+});
+

@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: setup-doctor-hygiene
 ---
 
 # BUG-150: a failed setup --create leaves the new workspace behind
@@ -42,7 +42,9 @@ protected root，没有测 missing dsh。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-147（the recorded deployment is the truth）
+- 同组: BUG-147-doctor-fails-normal-version-upgrade（primary）
 
 ## 修好判据
 

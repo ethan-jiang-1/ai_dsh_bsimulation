@@ -271,7 +271,7 @@
     },
     "tests/cli/setup-boundaries.e2e.mjs": {
       "lane": "e2e",
-      "tests": 2
+      "tests": 3
     },
     "tests/cli/setup-data.e2e.mjs": {
       "lane": "e2e",
@@ -279,7 +279,7 @@
     },
     "tests/cli/setup.e2e.mjs": {
       "lane": "e2e",
-      "tests": 28
+      "tests": 32
     },
     "tests/cli/start.e2e.mjs": {
       "lane": "e2e",
@@ -451,7 +451,7 @@
     },
     "tests/installation/setup-doctor-boundaries.e2e.mjs": {
       "lane": "e2e",
-      "tests": 7
+      "tests": 8
     },
     "tests/lib/case/adopt.spec.mjs": {
       "lane": "spec",

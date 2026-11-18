@@ -87,12 +87,22 @@ export const doctor = {
     const add = (id, ok, detail, level = 'error') => checks.push({ id, ok, detail, level });
 
     add('home', isDirectory(home), home);
-    const invocation = dshInvocation(flags);
+    // The setup record names the dsh this installation was made with; using it
+    // keeps a custom (non-PATH) host diagnosable.
+    const invocation = dshInvocation({ ...flags, dsh: flags.dsh ?? setup?.dsh });
     const version = dshVersion(invocation);
     add('dsh', Boolean(version), version ?? `${invocation.file} --version failed; install DSH or pass --dsh`);
 
     if (setup) {
-      const sameHome = path.resolve(setup.home) === path.resolve(home);
+      // The same tree reached through a symlink is the same home.
+      const sameTree = (left, right) => {
+        try {
+          return fs.realpathSync(left) === fs.realpathSync(right);
+        } catch {
+          return path.resolve(left) === path.resolve(right);
+        }
+      };
+      const sameHome = sameTree(setup.home, home);
       add('setup-home', sameHome, sameHome
         ? setup.home
         : `setup.json records ${setup.home}; rerun bsim setup for ${home}`);
@@ -170,9 +180,12 @@ export const doctor = {
             ? `setup.json records ${recorded}`
             : `setup.json records ${recorded}, installed ${installedVersion}; rerun bsim setup`, 'warning');
           const sameDigest = setup.pack.digest === installedIdentity.digest;
+          // A version-changing upgrade is normal: the record is stale, not broken.
+          // A same-version digest change is a tampered or mixed install.
           add('setup-pack-digest', sameDigest, sameDigest
             ? installedIdentity.digest
-            : `setup.json records ${setup.pack.digest}, installed ${installedIdentity.digest}; rerun bsim setup or reinstall the recorded pack`);
+            : `setup.json records ${setup.pack.digest}, installed ${installedIdentity.digest}; rerun bsim setup or reinstall the recorded pack`,
+            sameVersion ? 'error' : 'warning');
         }
       } catch (error) {
         add('pack-installed', false, `${installedManifest} is unreadable: ${error.message}`);
@@ -206,7 +219,13 @@ export const doctor = {
     if (workspaceError) {
       add('workspace', false, workspaceError);
     } else if (!workspace) {
-      add('workspace', false, 'no workspace; pass --workspace <dir> or rerun bsim setup --workspace <dir>');
+      // A no-workspace setup is a valid deployment (deployment spec): the printed
+      // doctor command must not fail on the absence it recorded.
+      if (setup && flags.workspace === undefined && (process.env.BSIM_WORKSPACE || '').trim() === '') {
+        add('workspace', false, 'no workspace recorded; pass --workspace <dir> to check one', 'warning');
+      } else {
+        add('workspace', false, 'no workspace; pass --workspace <dir> or rerun bsim setup --workspace <dir>');
+      }
     } else {
       add('workspace', isDirectory(workspace), workspace);
       const runsStat = statOf(casesRoot);

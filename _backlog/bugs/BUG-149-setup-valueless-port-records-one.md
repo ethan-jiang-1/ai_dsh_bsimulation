@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: setup-doctor-hygiene
 ---
 
 # BUG-149: a valueless --port silently records port 1
@@ -38,7 +38,9 @@ CLI 的 required-value 约定。现有 setup 测试覆盖 0/70000/非数字，�
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-147（the recorded deployment is the truth）
+- 同组: BUG-147-doctor-fails-normal-version-upgrade（primary）
 
 ## 修好判据
 

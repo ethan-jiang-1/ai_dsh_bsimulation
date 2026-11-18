@@ -176,3 +176,17 @@ test('the installer reads and upgrades a schema-1 setup record on the next setup
   assert.equal(after.profiles.bizsim.profile, 'bizsim');
   assert.equal(after.profiles.bizsim.profileMode, undefined);
 });
+
+test('a symlinked spelling of the same home passes', () => {
+  const { root, dsh } = temp();
+  const realHome = path.join(root, 'home');
+  install(root, dsh);
+  const link = path.join(root, 'home-link');
+  fs.symlinkSync(realHome, link, 'dir');
+  const setup = bsim(['setup', '--home', link, '--workspace', workspaceOf(root), '--dsh', dsh, '--json']);
+  assert.equal(setup.status, 0, setup.stderr);
+  const doctor = bsim(['doctor', '--home', realHome, '--profile', 'bizsim', '--workspace', workspaceOf(root), '--dsh', dsh, '--no-port']);
+  assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
+  assert.match(doctor.stdout, /PASS setup-home/, 'the same tree through a symlink is the same home');
+});
+
