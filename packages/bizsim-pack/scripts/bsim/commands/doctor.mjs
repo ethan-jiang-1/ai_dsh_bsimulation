@@ -75,6 +75,35 @@ function writableParent(dir) {
   }
 }
 
+/** The setup-record rows: recorded home/profile must describe this home/profile. */
+function setupRecordChecks({ setup, home, profile, allProfiles, add }) {
+  const sameTree = (left, right) => {
+    try {
+      return fs.realpathSync(left) === fs.realpathSync(right);
+    } catch {
+      return path.resolve(left) === path.resolve(right);
+    }
+  };
+  if (setup) {
+    const sameHome = sameTree(setup.home, home);
+    add('setup-home', sameHome, sameHome
+      ? setup.home
+      : `setup.json records ${setup.home}; rerun bsim setup for ${home}`);
+    const sameProfile = setup.profile === profile;
+    add('setup-profile', sameProfile, sameProfile
+      ? setup.profile
+      : `setup.json records profile ${setup.profile}, selected ${profile}; rerun bsim setup`);
+  } else if (allProfiles.length === 0 && fs.existsSync(setupPath(home))) {
+    add('setup-record', false,
+      `${setupPath(home)} holds no profile records; rerun bsim setup`,
+      'error');
+  } else if (allProfiles.length > 0) {
+    add('setup-record', false,
+      `no setup record for profile ${profile}; recorded: ${allProfiles.map((entry) => entry.profile).join(', ')}; rerun bsim setup`,
+      'warning');
+  }
+}
+
 export const doctor = {
   usage: 'bsim doctor [--home <dir>] [--profile <name>] [--workspace <dir>] [--port <n>] [--dsh <path>] [--no-port] [--json] [--data]',
   async run({ flags }) {
@@ -93,32 +122,7 @@ export const doctor = {
     const version = dshVersion(invocation);
     add('dsh', Boolean(version), version ?? `${invocation.file} --version failed; install DSH or pass --dsh`);
 
-    if (setup) {
-      // The same tree reached through a symlink is the same home.
-      const sameTree = (left, right) => {
-        try {
-          return fs.realpathSync(left) === fs.realpathSync(right);
-        } catch {
-          return path.resolve(left) === path.resolve(right);
-        }
-      };
-      const sameHome = sameTree(setup.home, home);
-      add('setup-home', sameHome, sameHome
-        ? setup.home
-        : `setup.json records ${setup.home}; rerun bsim setup for ${home}`);
-      const sameProfile = setup.profile === profile;
-      add('setup-profile', sameProfile, sameProfile
-        ? setup.profile
-        : `setup.json records profile ${setup.profile}, selected ${profile}; rerun bsim setup`);
-    } else if (allProfiles.length === 0 && fs.existsSync(setupPath(home))) {
-      add('setup-record', false,
-        `${setupPath(home)} holds no profile records; rerun bsim setup`,
-        'error');
-    } else if (allProfiles.length > 0) {
-      add('setup-record', false,
-        `no setup record for profile ${profile}; recorded: ${allProfiles.map((entry) => entry.profile).join(', ')}; rerun bsim setup`,
-        'warning');
-    }
+    setupRecordChecks({ setup, home, profile, allProfiles, add });
 
     const dir = profileDir(home, profile);
     let manifest = null;

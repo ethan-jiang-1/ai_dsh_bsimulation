@@ -1,15 +1,33 @@
 # Tasks
 
-## 1. <group>
+## 1. Red tests
 
-- [x] 1.1 <red test first, named with its lane suffix (.spec / .e2e / .entry; tests/checks/**/*.test)>
-- [x] 1.2 <implementation>
-- [x] 1.3 <docs + decision entry>
+- [ ] 1.1 `tests/cli/setup.e2e.mjs` :: `a valueless --port is a usage error, not port 1`
+- [ ] 1.2 `tests/cli/setup.e2e.mjs` :: `a version-changing upgrade is a doctor warning, not a failure`
+- [ ] 1.3 `tests/cli/setup.e2e.mjs` :: `the doctor command setup prints for a no-workspace setup exits 0`
+- [ ] 1.4 `tests/cli/setup.e2e.mjs` :: `doctor uses the recorded dsh when no --dsh is given`
+- [ ] 1.5 `tests/cli/setup-boundaries.e2e.mjs` :: `a failed dsh preflight leaves no created workspace`
+- [ ] 1.6 `tests/installation/setup-doctor-boundaries.e2e.mjs` :: `a symlinked spelling of the same home passes`
 
-## 2. Sighting
+## 2. Implementation
 
-- [x] 2.1 Real entry: <who> does <what> at <entry>; record where you saw it
-- [x] 2.2 Falsifier: break <line>; <check> must go red; restore it
+- [ ] 2.1 `setup.mjs`: a boolean flag value is a usage error; the port is parsed before the host
+- [ ] 2.2 `setup.mjs`: the host preflight runs before `--create`
+- [ ] 2.3 `setup.mjs`: the printed doctor line carries `--workspace` and `--dsh`
+- [ ] 2.4 `doctor.mjs`: a version-changing digest mismatch is a warning; the recorded dsh is probed
+- [ ] 2.5 `doctor.mjs`: homes compare by real path; a no-workspace record is a warning
+- [ ] 2.6 `doctor.mjs`: the setup-record rows move to a helper (complexity)
+
+## 3. Sighting
+
+- [ ] 3.1 Real entry: the six named tests pass with a fake host and a real profile
+- [ ] 3.2 Falsifier: restore any one behavior; its named regression goes red
+
+## 4. Landing
+
+- [ ] 4.1 `pnpm test:census`
+- [ ] 4.2 `pnpm backlog:prove-red` for BUG-147/149/150/157/158/159
+- [ ] 4.3 `pnpm test:spec`, `pnpm test:e2e`, `pnpm export-dist` re-cut, `pnpm verify:fast`
 
 ## Delivery Record
 
@@ -24,4 +42,5 @@
 
 ## Deviation Register
 
-- deviation: the printed doctor command now carries `--workspace`/`--dsh` (the deployment it describes); the existing `--create` boundary test was rewritten because the preflight now runs before the workspace is created (the old assertion encoded the residue the card removes). | <deviation + basis + landing place>
+- none: no deviation; the printed command is a superset and the old --create test now
+  asserts the new preflight order.
