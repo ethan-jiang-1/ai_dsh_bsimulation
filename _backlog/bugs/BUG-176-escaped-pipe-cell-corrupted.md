@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-19
 severity: P2
 fix: markdown-structure-integrity
@@ -51,12 +51,41 @@ G10 的 escaped pipe 规则。现有
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a cell ending in an escaped pipe keeps the pipe" tests/lib/method/document.spec.mjs` -> `splitRow` 丢掉 cell 末尾转义 pipe
+- 后绿: 同一命令 -> pass；相关套件全绿
+- 变异: `pnpm backlog:prove-red BUG-176-escaped-pipe-cell-corrupted`（反向补丁见下）
+
+```diff
+diff --git diff --git b/packages/bizsim-pack/src/lib/document.mjs a/packages/bizsim-pack/src/lib/document.mjs
+index 311b890..357737d 100644
+--- b/packages/bizsim-pack/src/lib/document.mjs
++++ a/packages/bizsim-pack/src/lib/document.mjs
+@@ -27,22 +27,13 @@ export const RULE = Object.freeze({
+   SYMLINK: 'G18',
+   ATOMIC: 'G19',
+   TRANSACTION: 'G20',
+-  COMMENT: 'G21',
+ });
+ 
+ /** G10: split a table row on unescaped pipes, dropping the outer edges. */
+ export function splitRow(line) {
+   const cells = [];
+   let current = '';
+-  let trimmed = line.trim();
+-  if (trimmed.startsWith('|')) trimmed = trimmed.slice(1);
+-  if (trimmed.endsWith('|')) {
+-    // G10: a trailing pipe is the table edge only when it is not escaped; an odd
+-    // run of backslashes before it means the pipe is cell content.
+-    let slashes = 0;
+-    for (let back = trimmed.length - 2; back >= 0 && trimmed[back] === '\\'; back -= 1) slashes += 1;
+-    if (slashes % 2 === 0) trimmed = trimmed.slice(0, -1);
+-  }
++  const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+   for (let i = 0; i < trimmed.length; i += 1) {
+     if (trimmed[i] === '\\' && trimmed[i + 1] === '|') {
+       current += '\\|';
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/src/lib/document.mjs`。同类位置：
-[BUG-164](BUG-164-html-comment-content-satisfies-gate.md) 的 table/comment
-解析。
+fixed by `markdown-structure-integrity`；owner `packages/bizsim-pack/src/lib/document.mjs`（+`md.mjs` 的可见行读取），回归在 `tests/lib/method/document.spec.mjs`。164/182 共享同一 comment 可见性补丁（100 行级联），175/183/176 各自只含自己的 hunk。

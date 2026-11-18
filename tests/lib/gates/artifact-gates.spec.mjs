@@ -699,7 +699,7 @@ test('PANEL consensus and dissent agree with the verdicts', () => {
   assert.equal(runGate(runDir, 'panel').ok, false, 'a split panel may not claim no dissent');
 });
 
-test('a required ## section is not satisfied by a deeper heading', () => {
+test('a required section is not satisfied by a deeper heading', () => {
   const runDir = freshRun();
   writeBasis(runDir);
   const file = path.join(runDir, 'basis/BASIS.md');

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-19
 severity: P2
 fix: markdown-structure-integrity
@@ -52,11 +52,106 @@ subsection；`sectionBody` 测试只停在下一个 H2；没有第二个 H1 的 
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a level-1 heading ends a level-2 section" tests/lib/method/document.spec.mjs` -> `## Open gaps` 空段后接 `# Appendix` prose 仍算内容
+- 后绿: 同一命令 -> pass；相关套件全绿
+- 变异: `pnpm backlog:prove-red BUG-175-h1-does-not-end-section`（反向补丁见下）
+
+```diff
+diff --git diff --git b/packages/bizsim-pack/src/lib/document.mjs a/packages/bizsim-pack/src/lib/document.mjs
+index 311b890..357737d 100644
+--- b/packages/bizsim-pack/src/lib/document.mjs
++++ a/packages/bizsim-pack/src/lib/document.mjs
+@@ -212,22 +156,23 @@ function recordHeaderKey(line, index, key, value, header, headerKeys, headerIssu
+   }
+ }
+ 
+-function wireSectionHierarchy(sections, byName, headings) {
+-  // G6: a section body ends at the next heading of level <= its own; a level-1
+-  // heading is a boundary even though it is not a section.
+-  const ordered = [...headings].sort((left, right) => left.start - right.start);
+-  for (const section of sections) {
+-    const next = ordered.find((heading) => heading.start > section.start && heading.level <= section.level);
+-    if (next) {
+-      section.end = next.start;
+-      section.bodyEnd = next.start;
++function wireSectionHierarchy(sections, byName) {
++  // G6: a section body ends at the next heading of level <= its own.
++  for (let index = 0; index < sections.length; index += 1) {
++    const section = sections[index];
++    for (let next = index + 1; next < sections.length; next += 1) {
++      if (sections[next].level <= section.level) {
++        section.end = sections[next].start;
++        section.bodyEnd = sections[next].start;
++        break;
++      }
+     }
+-    let parent = null;
+-    for (const heading of ordered) {
+-      if (heading.start >= section.start) break;
+-      if (heading.level < section.level) parent = heading;
++    for (let back = index - 1; back >= 0; back -= 1) {
++      if (sections[back].level < section.level) {
++        section.parent = sections[back].normalized;
++        break;
++      }
+     }
+-    section.parent = parent ? (parent.level === 1 ? `title:${parent.start}` : normalizeHeading(parent.name)) : null;
+   }
+   // G8: duplicate sibling headings are ambiguous; cross-parent duplicates are ambiguous on flat lookup.
+   const seen = new Map();
+@@ -258,24 +203,18 @@ function wireSectionHierarchy(sections, byName, headings) {
+  */
+ export function parseDocument(text) {
+   const lines = normalizeLines(text);
+-  const fences = scanFences(lines);
+-  const comments = scanComments(lines, fences.flags);
+-  const flags = fences.flags;
+-  const visible = comments.visible;
+-  const issues = [...fences.issues, ...comments.issues];
++  const { flags, issues } = scanFences(lines);
+ 
+   const sections = [];
+   const byName = new Map();
+-  const headings = [];
+   let title = null;
+ 
+   for (let index = 0; index < lines.length; index += 1) {
+     if (flags[index]) continue;
+-    const match = visible[index].match(HEADING);
++    const match = lines[index].match(HEADING);
+     if (!match) continue;
+     const level = match[1].length;
+     const name = match[2].trim();
+-    headings.push({ level, start: index, name });
+     if (level === 1) {
+       if (title === null) title = name;
+       continue;
+@@ -297,19 +236,19 @@ export function parseDocument(text) {
+     });
+   }
+ 
+-  wireSectionHierarchy(sections, byName, headings);
++  wireSectionHierarchy(sections, byName);
+ 
+   const documentTables = [];
+   const documentTableIssues = [];
+   // G10-G13: tables, scoped to their section or document header.
+   const sectionOfLine = (line) => sectionAt({ sections }, line);
+   for (let index = 0; index < lines.length; index += 1) {
+-    if (flags[index] || !isTableLine(visible[index])) continue;
++    if (flags[index] || !isTableLine(lines[index])) continue;
+     if (index > 0 && isTableLine(lines[index - 1]) && !flags[index - 1]) continue;
+     const start = index;
+     const rows = [];
+-    while (index < lines.length && !flags[index] && isTableLine(visible[index])) {
+-      rows.push(visible[index].trim());
++    while (index < lines.length && !flags[index] && isTableLine(lines[index])) {
++      rows.push(lines[index].trim());
+       index += 1;
+     }
+     const section = sectionOfLine(start);
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/src/lib/document.mjs`。同类位置：
-[BUG-164](BUG-164-html-comment-content-satisfies-gate.md) 的 section 结构解析。
+fixed by `markdown-structure-integrity`；owner `packages/bizsim-pack/src/lib/document.mjs`（+`md.mjs` 的可见行读取），回归在 `tests/lib/method/document.spec.mjs`。164/182 共享同一 comment 可见性补丁（100 行级联），175/183/176 各自只含自己的 hunk。

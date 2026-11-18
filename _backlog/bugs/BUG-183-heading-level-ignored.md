@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-19
 severity: P2
 fix: markdown-structure-integrity
@@ -48,16 +48,56 @@ level-sensitive required section 测试。
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/artifact-gates.spec.mjs` :: `a required ## section is not satisfied by a deeper heading`
+- 永久回归: `tests/lib/gates/artifact-gates.spec.mjs` :: `a required section is not satisfied by a deeper heading`
   同时保持真正的 `##`、subsection ownership、normalize case/whitespace。
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a required section is not satisfied by a deeper heading" tests/lib/gates/artifact-gates.spec.mjs` -> `### Basis Items` 满足 required `##` section
+- 后绿: 同一命令 -> pass；相关套件全绿
+- 变异: `pnpm backlog:prove-red BUG-183-heading-level-ignored`（反向补丁见下）
+
+```diff
+diff --git diff --git b/packages/bizsim-pack/src/lib/document.mjs a/packages/bizsim-pack/src/lib/document.mjs
+index 311b890..357737d 100644
+--- b/packages/bizsim-pack/src/lib/document.mjs
++++ a/packages/bizsim-pack/src/lib/document.mjs
+@@ -458,29 +395,15 @@ export function labeledLines(doc) {
+ /** Unfenced document text, failing closed on structural grammar errors. */
+ export function unfencedText(doc) {
+   assertStructuralClean(doc);
+-  return doc.visible.filter((_, index) => !doc.fences[index]).join('\n');
++  return doc.lines.filter((_, index) => !doc.fences[index]).join('\n');
+ }
+ 
+ /** G4/G8: the section, or null; an unclosed fence or ambiguous name throws. */
+ export function findSection(doc, heading) {
+   assertStructuralClean(doc);
+-  const raw = String(heading ?? '').trim();
+-  const explicit = raw.match(/^(#{1,6})\s+/);
+-  const level = explicit ? explicit[1].length : 2;
+-  const name = normalizeHeading(raw);
+-  const section = doc.sections.find((candidate) => candidate.level === level && candidate.normalized === name);
+-  if (!section) {
+-    // A generic lookup still surfaces a cross-parent duplicate at another level;
+-    // an unambiguous deeper heading is simply not the required section.
+-    const fallback = doc.byName.get(name);
+-    if (fallback) {
+-      assertSectionClean(fallback);
+-      if (fallback.flatAmbiguous) {
+-        throw new GrammarError(RULE.DUPLICATE, `heading "${fallback.name}" appears under multiple parent sections`);
+-      }
+-    }
+-    return null;
+-  }
++  const name = normalizeHeading(heading);
++  const section = doc.byName.get(name);
++  if (!section) return null;
+   assertSectionClean(section);
+   if (section.flatAmbiguous) {
+     throw new GrammarError(RULE.DUPLICATE, `heading "${section.name}" appears under multiple parent sections`);
+```
 
 ## 修复关联
 
-待修复；owner `document.mjs` + `md.mjs`。同类位置：
-[BUG-182](BUG-182-comment-heading-steals-section.md) 的 heading 结构。
+fixed by `markdown-structure-integrity`；owner `packages/bizsim-pack/src/lib/document.mjs`（+`md.mjs` 的可见行读取），回归在 `tests/lib/method/document.spec.mjs`。164/182 共享同一 comment 可见性补丁（100 行级联），175/183/176 各自只含自己的 hunk。
