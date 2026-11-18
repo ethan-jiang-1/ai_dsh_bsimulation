@@ -395,7 +395,12 @@ missing terminal phase SHALL fail.
 
 ### Requirement: A gate reads document structure, not fenced text
 
-A gate that requires a Markdown section, a table, or a key line SHALL accept it only when the artifact grammar accepts it: a real block outside fenced code, a table with header, delimiter, and equal-width rows, or a case-insensitive `key: value` line (`G14`). A fenced example, prose mention, or quoted copy SHALL NOT satisfy any structural read in any gate, including `panel`.
+A gate that requires a Markdown section, a table, or a key line SHALL accept it only when
+the grammar accepts it: a real block outside fenced code, a table with header, delimiter,
+and equal-width rows, or a case-insensitive `key: value` line (`G14`). A required section
+SHALL carry content — prose lines or table data rows; headings, table scaffolds, and
+fences alone SHALL NOT satisfy it. Fenced examples and quoted copies SHALL NOT satisfy any
+structural read in any gate, including `panel`.
 
 #### Scenario: A fenced heading does not satisfy the gate
 
@@ -425,6 +430,17 @@ A gate that requires a Markdown section, a table, or a key line SHALL accept it 
 - **WHEN** the required heading is a real `##` section and the rest of the
   document is valid
 - **THEN** the gate passes
+
+#### Scenario: An empty required section does not satisfy the gate
+
+- **WHEN** a required section's body is empty, or holds only a fenced block or a
+  heading
+- **THEN** the gate fails naming the section as empty
+
+#### Scenario: A table scaffold is not content
+
+- **WHEN** a required table keeps its header and delimiter but has no data row
+- **THEN** the gate fails naming the section as having no data rows
 
 ### Requirement: The artifact grammar is one contract
 

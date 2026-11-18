@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: gate-content-presence
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:359bf4c2-b35f-44b8-8d4a-491a896d73a4
+review_note: backlog:prove-red BUG-120 RED then GREEN (not ok 1 - assessment rejects an empty or fenced required section); independent review PASS WITH FINDINGS (Open gaps double-report, horizontal-rule/comment as content, card note imprecise) — all fixed and re-proven; run-gates delta keeps every existing scenario; verify:fast PASS
 ---
 
 # BUG-120: assessment accepts empty or fenced Core conclusion and Human decisions needed
@@ -98,7 +102,7 @@ index d7566ae..b5f7781 100644
    const markdownIds = new Set();
    const table = sectionTable(text, 'Basis Items');
 diff --git b/packages/bizsim-pack/src/lib/gates/final.mjs a/packages/bizsim-pack/src/lib/gates/final.mjs
-index e41339a..4aec4fa 100644
+index 324e9f5..4aec4fa 100644
 --- b/packages/bizsim-pack/src/lib/gates/final.mjs
 +++ a/packages/bizsim-pack/src/lib/gates/final.mjs
 @@ -1,7 +1,7 @@
@@ -110,14 +114,28 @@ index e41339a..4aec4fa 100644
  import { readState } from '../state.mjs';
  import { briefDigest, readBrief, readRegion, regionDigest } from '../brief.mjs';
  import { parseDocument, registerRows } from '../document.mjs';
-@@ -105,7 +105,6 @@ export function checkFinal(runDir) {
+@@ -103,10 +103,8 @@ export function checkFinal(runDir) {
+   const v9 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 9;
+   const sections = v9 ? V9_FINAL_SECTIONS : FINAL_SECTIONS;
    for (const section of sections) {
-     if (section === 'Evidence map') continue;
+-    // Evidence map has its own empty-table check; Open gaps has its own disclosure check.
+-    if (section === 'Evidence map' || section === 'Open gaps') continue;
++    if (section === 'Evidence map') continue;
      if (sectionBody(text, section) === null) errors.push(`FINAL missing section: ${section}`);
 -    else if (!hasSectionContent(text, section)) errors.push(`FINAL section is empty: ${section}`);
    }
    if (/\b(TBD|TODO)\b/i.test(text)) errors.push('FINAL contains TBD/TODO');
  
+@@ -164,8 +162,7 @@ export function checkFinal(runDir) {
+     }
+   }
+   const openGaps = sectionBody(text, 'Open gaps');
+-  if (openGaps === null) errors.push('FINAL missing section: Open gaps');
+-  else if (!hasSectionContent(text, 'Open gaps')) errors.push('FINAL Open gaps is empty; disclose a gap or write "none"');
++  if (openGaps !== null && openGaps === '') errors.push('FINAL Open gaps is empty; disclose a gap or write "none"');
+   if (!hasDecisionTypeAt(runDir, 'candidate_disposition', ['reviewed', 'validated'])) {
+     errors.push('decisions/DECISIONS.md has no candidate_disposition (H2) row recorded at reviewed or validated');
+   }
 diff --git b/packages/bizsim-pack/src/lib/gates/panel.mjs a/packages/bizsim-pack/src/lib/gates/panel.mjs
 index 7e8c568..02ea898 100644
 --- b/packages/bizsim-pack/src/lib/gates/panel.mjs
@@ -164,10 +182,10 @@ index 8d88507..bd8843f 100644
      const item = row[columns.item] || '(no item)';
      const requirement = row[columns.requirement];
 diff --git b/packages/bizsim-pack/src/lib/md.mjs a/packages/bizsim-pack/src/lib/md.mjs
-index 586c20b..9eadfda 100644
+index 4991aa7..9eadfda 100644
 --- b/packages/bizsim-pack/src/lib/md.mjs
 +++ a/packages/bizsim-pack/src/lib/md.mjs
-@@ -43,35 +43,6 @@ export function sectionBody(text, heading) {
+@@ -43,43 +43,6 @@ export function sectionBody(text, heading) {
      .trim();
  }
  
@@ -176,6 +194,10 @@ index 586c20b..9eadfda 100644
 - * table data rows. Blank lines, headings, table delimiters, and a table's header row are
 - * structure, not content (BUG-120..124).
 - */
+-/** A line carries a word/number (Latin or CJK), not just Markdown punctuation. */
+-const SUBSTANTIVE = /[A-Za-z0-9\u00c0-\u024f\u4e00-\u9fff]/;
+-const HTML_COMMENT = /^<!--[\s\S]*-->$/;
+-
 -export function sectionContentLines(text, heading) {
 -  const doc = docOf(text);
 -  const section = findSection(doc, heading);
@@ -185,12 +207,16 @@ index 586c20b..9eadfda 100644
 -  for (let i = section.bodyStart; i < section.bodyEnd; i += 1) {
 -    if (doc.fences[i]) { inTable = false; continue; }
 -    const line = String(doc.lines[i]).trim();
--    if (line === '' || /^#{1,6}\s/.test(line)) { inTable = false; continue; }
--    if (!line.startsWith('|')) { inTable = false; lines.push(line); continue; }
+-    if (line === '' || /^#{1,6}\s/.test(line) || HTML_COMMENT.test(line)) { inTable = false; continue; }
+-    if (!line.startsWith('|')) {
+-      inTable = false;
+-      if (SUBSTANTIVE.test(line)) lines.push(line);
+-      continue;
+-    }
 -    const cells = splitRow(line).map((cell) => String(cell).trim());
 -    if (cells.every((cell) => cell === '' || /^:?-{3,}:?$/.test(cell))) continue;
 -    if (!inTable) { inTable = true; continue; } // the table's header row
--    lines.push(line);
+-    if (cells.some((cell) => SUBSTANTIVE.test(cell))) lines.push(line);
 -  }
 -  return lines;
 -}

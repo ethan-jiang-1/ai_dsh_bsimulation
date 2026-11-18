@@ -1486,11 +1486,11 @@ assessment/basis/sources/final/panel 的 section，直接 `runGate`；fix-bounda
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R37-H1 | assessment 的空/fenced required section 会红 | `## Core conclusion` / `## Human decisions needed` 是结论面 | **refuted** — 空 body、空 fence 都绿 → [BUG-120](../bugs/BUG-120-assessment-empty-sections.md) |
-| R37-H2 | basis 的空 Readiness Summary 会红 | readiness 是 Basis 的人类结论 | **refuted** — 只留表头/分隔行仍绿 → [BUG-121](../bugs/BUG-121-basis-empty-readiness.md) |
-| R37-H3 | sources 的空 Coverage 表会红 | coverage 是 sources gate 的覆盖面 | **refuted** — 表头保留、0 数据行仍绿 → [BUG-122](../bugs/BUG-122-sources-empty-coverage.md) |
-| R37-H4 | final 的空/fenced required section 会红 | required section 的内容是 FINAL 的结论 | **refuted** — `Risks and triggers` 空、`90-day actions` 空 fence 都绿 → [BUG-123](../bugs/BUG-123-final-empty-sections.md) |
-| R37-H5 | panel 的 heading-only / table-only report 会红 | 四个 report 必须有正文 | **refuted** — `### none today`、仅表头都算内容 → [BUG-124](../bugs/BUG-124-panel-empty-reports.md) |
+| R37-H1 | assessment 的空/fenced required section 会红 | `## Core conclusion` / `## Human decisions needed` 是结论面 | **refuted** — 空 body、空 fence 都绿 → [BUG-120](../_archive/bugs/BUG-120-assessment-empty-sections.md) |
+| R37-H2 | basis 的空 Readiness Summary 会红 | readiness 是 Basis 的人类结论 | **refuted** — 只留表头/分隔行仍绿 → [BUG-121](../_archive/bugs/BUG-121-basis-empty-readiness.md) |
+| R37-H3 | sources 的空 Coverage 表会红 | coverage 是 sources gate 的覆盖面 | **refuted** — 表头保留、0 数据行仍绿 → [BUG-122](../_archive/bugs/BUG-122-sources-empty-coverage.md) |
+| R37-H4 | final 的空/fenced required section 会红 | required section 的内容是 FINAL 的结论 | **refuted** — `Risks and triggers` 空、`90-day actions` 空 fence 都绿 → [BUG-123](../_archive/bugs/BUG-123-final-empty-sections.md) |
+| R37-H5 | panel 的 heading-only / table-only report 会红 | 四个 report 必须有正文 | **refuted** — `### none today`、仅表头都算内容 → [BUG-124](../_archive/bugs/BUG-124-panel-empty-reports.md) |
 | R37-H6 | pack identity 覆盖 shipped dotfile | BUG-118 的“完整 installed surface” | **refuted** — `pnpm pack` ship `src/<probe>.mjs`，digest 不变 → [BUG-125](../bugs/BUG-125-pack-identity-shipped-dotfile.md) |
 | R37-H7 | terms 扫 shipped dot-directory | BUG-105 的“shipped tree is scanned” | **refuted** — `presets/<hidden>/SKILL.md` 的 retired term 不红 → [BUG-126](../bugs/BUG-126-terms-shipped-dotfile.md) |
 | R37-H8 | directory redirect row 必须指向产品目录 | BUG-101 的 “names the product” | **refuted** — `dev/`→`tools/` 仍绿 → [BUG-127](../bugs/BUG-127-surface-redirect-directory.md) |

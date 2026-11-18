@@ -1,38 +1,43 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: gate-content-presence
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:359bf4c2-b35f-44b8-8d4a-491a896d73a4
+review_note: backlog:prove-red BUG-122-sources-empty-coverage RED then GREEN (its own named regression); shared mutation with BUG-120, each card's test is its own; review findings fixed
 ---
 
-# BUG-123: final accepts empty or fenced required sections
+# BUG-122: sources accepts an empty Coverage table
 
 ## 症状
 
-`checkFinal` 对每个 required section 只做 `sectionBody(text, section) === null`。
-把 `## Risks and triggers` 的正文清空，或把 `## 90-day actions` 的正文换成一个
-空的 fenced block，`bsim check --gate final` 仍返回 `ok:true`。
-`TBD`/`TODO` 只被全文正则拦；空 body 和空 fence 都不触发。
+`checkCoverage` 要求 `## Coverage` 表存在、列存在，但**不要求任何数据行**。
+把 `| item | requirement | state | route |` 的表头留下、数据行删掉，
+`bsim check --gate sources` 仍返回 `ok:true`。一个完全没有 coverage 记录的
+Basis 因此通过 sources gate。
 
 ## 根因
 
-[final.mjs](../../packages/bizsim-pack/src/lib/gates/final.mjs) 只检查 heading
-存在；`Evidence map` 有专门的空表检查，`Open gaps` 有 `=== ''` 检查，
-其他 required section 没有。owner：`packages/bizsim-pack/src/lib/gates/final.mjs`。
-boundary：v9 brief region/digest、Evidence map 的 source-map 行、Human decision
-record 的 DEC-*、outcome_kind、H2 disposition 不变。证伪：空/仅 fence 的 required
-section 让 gate 红，这个观察就不成立。
+[sources.mjs](../../packages/bizsim-pack/src/lib/gates/sources.mjs) 的
+`checkCoverage` 只遍历 `table.data.filter(...)`；空数组不产生错误。
+owner：`packages/bizsim-pack/src/lib/gates/sources.mjs`。boundary：
+`basis/sources.json` 的非空数组、`## Sources` 的 SRC-* 双向对账、
+required+missing 的 route 规则不变。证伪：空 Coverage 表让 gate 红，这个观察
+就不成立。
 
 ## 复现
 
-`node runtime/tmp/explore/low-confidence/probe-gate-empties.mjs` 的
-`final-empty-risks-and-triggers` 与 `final-fenced-90-day-actions`。
-Observed：`green`；Expected：红，说明 required section 没有内容。
+`node runtime/tmp/explore/low-confidence/probe-more-gates.mjs` 的
+`sources-empty-coverage` case；或手工删掉 `basis/BASIS.md` 的 Coverage 数据行，
+`runGate(runDir, 'sources')`。Observed：`green`；Expected：红，说明没有 coverage
+条目。
 
 ## 本该红的检查
 
-`final` 自己。一个 FINAL 的“风险与触发”“90 天行动”空着，和“Open gaps 空着”
-是同一类形状；后者已有检查。
+`sources` 自己。Basis Items 有 item/requirement/state/route 的语义；一张空表
+证明不了“每个 required item 都被覆盖”。
 
 ## 修复编组
 
@@ -42,15 +47,14 @@ Observed：`green`；Expected：红，说明 required section 没有内容。
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/artifact-gates.spec.mjs` :: `final rejects an empty or fenced required section`
-  同时保持 `Evidence map` 行、`Open gaps` 的 `none`、Human decision record 的
-  DEC-* 和 v9 brief digest 检查。
+- 永久回归: `tests/lib/gates/sources.spec.mjs` :: `sources rejects an empty Coverage table`
+  同时保持 `Sources` 表的 SRC-* 双向对账和 required+missing 的 route 检查。
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="final rejects an empty or fenced required section" tests/lib/gates/artifact-gates.spec.mjs tests/lib/gates/sources.spec.mjs` -> 空 `## Risks and triggers` 与仅 fence 的 `## 90-day actions` 仍 `ok:true`
+- 先红: `node --test --test-name-pattern="sources rejects an empty Coverage table" tests/lib/gates/artifact-gates.spec.mjs tests/lib/gates/sources.spec.mjs` -> 0 数据行的 `## Coverage` 仍 `ok:true`
 - 后绿: 同一命令 -> pass；两个文件 39 tests pass；`pnpm test:spec` 76 files pass
-- 变异: `pnpm backlog:prove-red BUG-123-final-empty-sections`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-122-sources-empty-coverage`（反向补丁见下）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/gates/assessment.mjs a/packages/bizsim-pack/src/lib/gates/assessment.mjs
@@ -97,7 +101,7 @@ index d7566ae..b5f7781 100644
    const markdownIds = new Set();
    const table = sectionTable(text, 'Basis Items');
 diff --git b/packages/bizsim-pack/src/lib/gates/final.mjs a/packages/bizsim-pack/src/lib/gates/final.mjs
-index e41339a..4aec4fa 100644
+index 324e9f5..4aec4fa 100644
 --- b/packages/bizsim-pack/src/lib/gates/final.mjs
 +++ a/packages/bizsim-pack/src/lib/gates/final.mjs
 @@ -1,7 +1,7 @@
@@ -109,14 +113,28 @@ index e41339a..4aec4fa 100644
  import { readState } from '../state.mjs';
  import { briefDigest, readBrief, readRegion, regionDigest } from '../brief.mjs';
  import { parseDocument, registerRows } from '../document.mjs';
-@@ -105,7 +105,6 @@ export function checkFinal(runDir) {
+@@ -103,10 +103,8 @@ export function checkFinal(runDir) {
+   const v9 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 9;
+   const sections = v9 ? V9_FINAL_SECTIONS : FINAL_SECTIONS;
    for (const section of sections) {
-     if (section === 'Evidence map') continue;
+-    // Evidence map has its own empty-table check; Open gaps has its own disclosure check.
+-    if (section === 'Evidence map' || section === 'Open gaps') continue;
++    if (section === 'Evidence map') continue;
      if (sectionBody(text, section) === null) errors.push(`FINAL missing section: ${section}`);
 -    else if (!hasSectionContent(text, section)) errors.push(`FINAL section is empty: ${section}`);
    }
    if (/\b(TBD|TODO)\b/i.test(text)) errors.push('FINAL contains TBD/TODO');
  
+@@ -164,8 +162,7 @@ export function checkFinal(runDir) {
+     }
+   }
+   const openGaps = sectionBody(text, 'Open gaps');
+-  if (openGaps === null) errors.push('FINAL missing section: Open gaps');
+-  else if (!hasSectionContent(text, 'Open gaps')) errors.push('FINAL Open gaps is empty; disclose a gap or write "none"');
++  if (openGaps !== null && openGaps === '') errors.push('FINAL Open gaps is empty; disclose a gap or write "none"');
+   if (!hasDecisionTypeAt(runDir, 'candidate_disposition', ['reviewed', 'validated'])) {
+     errors.push('decisions/DECISIONS.md has no candidate_disposition (H2) row recorded at reviewed or validated');
+   }
 diff --git b/packages/bizsim-pack/src/lib/gates/panel.mjs a/packages/bizsim-pack/src/lib/gates/panel.mjs
 index 7e8c568..02ea898 100644
 --- b/packages/bizsim-pack/src/lib/gates/panel.mjs
@@ -163,10 +181,10 @@ index 8d88507..bd8843f 100644
      const item = row[columns.item] || '(no item)';
      const requirement = row[columns.requirement];
 diff --git b/packages/bizsim-pack/src/lib/md.mjs a/packages/bizsim-pack/src/lib/md.mjs
-index 586c20b..9eadfda 100644
+index 4991aa7..9eadfda 100644
 --- b/packages/bizsim-pack/src/lib/md.mjs
 +++ a/packages/bizsim-pack/src/lib/md.mjs
-@@ -43,35 +43,6 @@ export function sectionBody(text, heading) {
+@@ -43,43 +43,6 @@ export function sectionBody(text, heading) {
      .trim();
  }
  
@@ -175,6 +193,10 @@ index 586c20b..9eadfda 100644
 - * table data rows. Blank lines, headings, table delimiters, and a table's header row are
 - * structure, not content (BUG-120..124).
 - */
+-/** A line carries a word/number (Latin or CJK), not just Markdown punctuation. */
+-const SUBSTANTIVE = /[A-Za-z0-9\u00c0-\u024f\u4e00-\u9fff]/;
+-const HTML_COMMENT = /^<!--[\s\S]*-->$/;
+-
 -export function sectionContentLines(text, heading) {
 -  const doc = docOf(text);
 -  const section = findSection(doc, heading);
@@ -184,12 +206,16 @@ index 586c20b..9eadfda 100644
 -  for (let i = section.bodyStart; i < section.bodyEnd; i += 1) {
 -    if (doc.fences[i]) { inTable = false; continue; }
 -    const line = String(doc.lines[i]).trim();
--    if (line === '' || /^#{1,6}\s/.test(line)) { inTable = false; continue; }
--    if (!line.startsWith('|')) { inTable = false; lines.push(line); continue; }
+-    if (line === '' || /^#{1,6}\s/.test(line) || HTML_COMMENT.test(line)) { inTable = false; continue; }
+-    if (!line.startsWith('|')) {
+-      inTable = false;
+-      if (SUBSTANTIVE.test(line)) lines.push(line);
+-      continue;
+-    }
 -    const cells = splitRow(line).map((cell) => String(cell).trim());
 -    if (cells.every((cell) => cell === '' || /^:?-{3,}:?$/.test(cell))) continue;
 -    if (!inTable) { inTable = true; continue; } // the table's header row
--    lines.push(line);
+-    if (cells.some((cell) => SUBSTANTIVE.test(cell))) lines.push(line);
 -  }
 -  return lines;
 -}
@@ -206,6 +232,6 @@ index 586c20b..9eadfda 100644
 
 ## 修复关联
 
-fixed by `gate-content-presence`；落地 `sectionContentLines`/`hasSectionContent` 与 `src/lib/gates/final.mjs`，回归在 `tests/lib/gates/artifact-gates.spec.mjs`。
+fixed by `gate-content-presence`；落地 `sectionContentLines`/`hasSectionContent` 与 `src/lib/gates/sources.mjs`，回归在 `tests/lib/gates/sources.spec.mjs`。
 
 本组五张卡共享同一次结构性回退（`sectionContentLines` + 五个 wiring 的同一 hunk 集）：`prove-red` 各自只跑自己的命名测试。同类位置：`final` 的 `Evidence map` 保留专用空表检查；`Open gaps` 的专用检查现在也要求内容（空、仅 heading、仅 fence 或仅分隔线都红），不再只拦完全空 body。
