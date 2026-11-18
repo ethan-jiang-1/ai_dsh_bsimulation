@@ -49,6 +49,12 @@ test('a missing or malformed pack manifest degrades without throwing', () => {
   assert.equal(checkTerms(root).ok, true);
 });
 
+test('an excluded shipped path is not scanned', () => {
+  const root = fixture();
+  shipped(root, ['presets/**', '!presets/private/**'], 'presets/private/SKILL.md', 'A data plane.\n');
+  assert.equal(checkTerms(root).ok, true, 'an excluded file does not ship');
+});
+
 test('a new shipped tree in the pack files field is scanned', () => {
   const root = fixture();
   shipped(root, ['skills/**'], 'skills/new/SKILL.md', 'A data plane.\n');

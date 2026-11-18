@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-18
 severity: P2
 fix: shipped-tree-dotfiles
@@ -56,11 +56,103 @@ Expected：shipped dotfile 改变，digest 必须变。
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="the identity covers shipped dotfiles" tests/lib/case/pack-id.spec.mjs` -> 加入 `src/.<probe>.mjs` 前后 `digest`/`behaviorDigest` 不变（walk/glob 跳过 dot 条目）
+- 后绿: 同一命令 -> pass；两个文件 17 tests pass；`pnpm test:spec`/`test:checks` 无新增红
+- 变异: `pnpm backlog:prove-red BUG-125-pack-identity-shipped-dotfile`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/pack-id.mjs a/packages/bizsim-pack/src/lib/pack-id.mjs
+index 81a97dc..3f13c0b 100644
+--- b/packages/bizsim-pack/src/lib/pack-id.mjs
++++ a/packages/bizsim-pack/src/lib/pack-id.mjs
+@@ -46,69 +46,27 @@ function collect(root, rel, out) {
+  * describes the installed surface, so a file the pack does not carry must not
+  * move a digest (BUG-118).
+  */
+-/** A manifest glob as a RegExp over posix relative paths (`**` crosses directories). */
+-function globToRegExp(glob) {
+-  let out = '^';
+-  for (let i = 0; i < glob.length; i += 1) {
+-    const char = glob[i];
+-    if (char === '*') {
+-      if (glob[i + 1] === '*') {
+-        if (glob[i + 2] === '/') {
+-          out += '(?:.*/)?';
+-          i += 2;
+-        } else {
+-          out += '.*';
+-          i += 1;
+-        }
+-      } else {
+-        out += '[^/]*';
+-      }
+-    } else if (char === '?') {
+-      out += '[^/]';
+-    } else {
+-      out += char.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+-    }
+-  }
+-  return new RegExp(`${out}$`);
+-}
+-
+-/** Regular files under `root` as posix relative paths; no node_modules, no symlinks. */
+-function walkPack(root) {
+-  const files = [];
+-  const visit = (rel) => {
+-    let entries = [];
+-    try {
+-      entries = fs.readdirSync(rel === '' ? root : path.join(root, rel), { withFileTypes: true });
+-    } catch {
+-      return;
+-    }
+-    for (const entry of entries) {
+-      if (entry.name === 'node_modules' || entry.name === '.git') continue;
+-      const child = rel === '' ? entry.name : `${rel}/${entry.name}`;
+-      if (entry.isSymbolicLink()) continue;
+-      if (entry.isDirectory()) visit(child);
+-      else if (entry.isFile()) files.push(child);
+-    }
+-  };
+-  visit('');
+-  return files;
+-}
+-
+-/**
+- * The files the artifact ships, from `package.json#files` in order (`!` entries remove,
+- * later entries re-include), plus the manifest. A walk, not a glob: `pnpm pack` ships
+- * dot-named entries and the identity must describe the installed surface (BUG-118,
+- * BUG-125).
+- */
+ function shippedFiles(root, manifest) {
+   const shipped = new Set(['package.json']);
+-  const files = walkPack(root);
+   for (const entry of Array.isArray(manifest.files) ? manifest.files : []) {
+     const pattern = String(entry);
+     const exclude = pattern.startsWith('!');
+-    const matcher = globToRegExp(exclude ? pattern.slice(1) : pattern);
+-    for (const rel of files) {
+-      if (!matcher.test(rel)) continue;
++    const glob = exclude ? pattern.slice(1) : pattern;
++    let matches = [];
++    try {
++      matches = fs.globSync(path.join(root, glob));
++    } catch {
++      matches = [];
++    }
++    for (const match of matches) {
++      let stat;
++      try {
++        stat = fs.statSync(match);
++      } catch {
++        continue;
++      }
++      if (!stat.isFile()) continue;
++      const rel = path.relative(root, match).split(path.sep).join('/');
+       if (exclude) shipped.delete(rel);
+       else shipped.add(rel);
+     }
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/src/lib/pack-id.mjs`。同类位置：
-[BUG-126](BUG-126-terms-shipped-dotfile.md) 的 `terms` 也用了 dot-default glob。
+fixed by `shipped-tree-dotfiles`；落地 `packages/bizsim-pack/src/lib/pack-id.mjs`（`walkPack` + `globToRegExp`，按 `files` 顺序求 shipped 集合，dot 条目计入），回归在 `tests/lib/case/pack-id.spec.mjs`。

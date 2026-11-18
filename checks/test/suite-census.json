@@ -91,7 +91,7 @@
     },
     "tests/checks/gates/terms.test.mjs": {
       "lane": "checks",
-      "tests": 11
+      "tests": 12
     },
     "tests/checks/openspec/archive-change.test.mjs": {
       "lane": "checks",

@@ -81,6 +81,29 @@ function walkMarkdown(root, rel, out) {
  * because it ships. A malformed manifest is the `pack` gate's finding; this walk
  * degrades to the contract set instead of throwing.
  */
+/** The files `files` ships, in order (`!` removes, later entries re-include). */
+function shippedPackFiles(base, entries) {
+  const shipped = new Set();
+  const files = walkPack(base);
+  for (const entry of entries) {
+    const pattern = String(entry).replace(/^\.\//, '');
+    const exclude = pattern.startsWith('!');
+    const bare = exclude ? pattern.slice(1) : pattern;
+    const matchers = [globToRegExp(bare)];
+    try {
+      if (fs.statSync(path.join(base, bare)).isDirectory()) matchers.push(globToRegExp(`${bare}/**`));
+    } catch {
+      // a file entry: the exact matcher is enough
+    }
+    for (const file of files) {
+      if (!matchers.some((matcher) => matcher.test(file))) continue;
+      if (exclude) shipped.delete(file);
+      else shipped.add(file);
+    }
+  }
+  return shipped;
+}
+
 function packagedMarkdown(root) {
   const out = [];
   let entries = [];
@@ -91,26 +114,11 @@ function packagedMarkdown(root) {
     return out;
   }
   const base = path.join(root, 'packages/bizsim-pack');
-  for (const entry of entries) {
-    const rel = String(entry).replace(/^\.\//, '');
-    // A manifest entry may be a tree (`presets/**`), a plain path, or a glob
-    // (`locale/*.json`). Expand the glob so a future `*.md` pattern is read too.
-    if (rel.includes('*')) {
-      // A walk, not a glob: `pnpm pack` ships dot-named files and directories, and a
-      // retired word in one of them is still model-visible (BUG-125, BUG-126).
-      const matcher = globToRegExp(rel);
-      for (const file of walkPack(base)) {
-        if (!matcher.test(file) || !file.endsWith('.md')) continue;
-        out.push(path.posix.join('packages/bizsim-pack', file));
-      }
-      continue;
-    }
-    const abs = path.join(base, rel);
-    if (!fs.existsSync(abs)) continue;
-    const stat = fs.statSync(abs);
-    const full = path.posix.join('packages/bizsim-pack', rel);
-    if (stat.isDirectory()) walkMarkdown(root, full, out);
-    else if (rel.endsWith('.md')) out.push(full);
+  // A walk, not a glob: `pnpm pack` ships dot-named files and directories, and the
+  // ordered entries decide what actually ships (`!` removes, a later entry re-includes).
+  for (const rel of shippedPackFiles(base, entries)) {
+    if (!rel.endsWith('.md')) continue;
+    out.push(path.posix.join('packages/bizsim-pack', rel));
   }
   return out;
 }
