@@ -56,7 +56,7 @@ case unchanged；source read-only。现有
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/case-export.mjs a/packages/bizsim-pack/src/lib/case-export.mjs
-index 22c60fd..83778a5 100644
+index 968c192..83778a5 100644
 --- b/packages/bizsim-pack/src/lib/case-export.mjs
 +++ a/packages/bizsim-pack/src/lib/case-export.mjs
 @@ -2,5 +2,5 @@ import fs from 'node:fs';
@@ -66,19 +66,27 @@ index 22c60fd..83778a5 100644
 +import { assertCaseTarget, insidePath } from './paths.mjs';
  import { packIdentity } from './pack-id.mjs';
  import { readState } from './state.mjs';
-@@ -58,11 +58,5 @@ export function exportCase(runDir, { out = null, noHistory = false, force = fals
+@@ -58,18 +58,6 @@ export function exportCase(runDir, { out = null, noHistory = false, force = fals
    const state = readState(source);
    const target = out ? path.resolve(out) : path.join(path.dirname(source), `${path.basename(source)}.tar`);
 -  // Judge the target by where the path *is*, not where a symlink points: a link
 -  // inside the case that resolves outside would otherwise pass and be written.
 -  const lexicalInside = target === source || target.startsWith(`${source}${path.sep}`);
 -  if (lexicalInside) throw new Error(`export target is inside the case: ${target}`);
--  if (fs.existsSync(target) && fs.lstatSync(target).isSymbolicLink()) {
--    throw new Error(`export target is a symlink: ${target}`);
+-  // existsSync follows links, so a dangling symlink would slip through; lstat
+-  // unconditionally and treat ENOENT as absent.
+-  let targetStat = null;
+-  try {
+-    targetStat = fs.lstatSync(target);
+-  } catch {
+-    targetStat = null;
 -  }
+-  if (targetStat?.isSymbolicLink()) throw new Error(`export target is a symlink: ${target}`);
+-  if (targetStat && !force) throw new Error(`export target exists: ${target}; pass --force to replace it`);
 +  if (insidePath(source, target)) throw new Error(`export target is inside the case: ${target}`);
-   if (fs.existsSync(target) && !force) throw new Error(`export target exists: ${target}; pass --force to replace it`);
++  if (fs.existsSync(target) && !force) throw new Error(`export target exists: ${target}; pass --force to replace it`);
    const files = collect(source, '', { noHistory });
+   const manifest = {
 ```
 
 ## 修复关联

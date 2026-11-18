@@ -56,13 +56,13 @@ deployment/run-protocol 的 run-set/workspace 分离与 run bundle 不是 worksp
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/workspace.mjs a/packages/bizsim-pack/src/lib/workspace.mjs
-index 5394b9c..e4c18a2 100644
+index 8f4a589..e4c18a2 100644
 --- b/packages/bizsim-pack/src/lib/workspace.mjs
 +++ a/packages/bizsim-pack/src/lib/workspace.mjs
 @@ -35,9 +35,4 @@ export function qualifiesAsWorkspace(dir) {
  function refuseRunSet(resolved, shown = resolved) {
    const canonical = canonicalPath(resolved);
--  if (fs.existsSync(path.join(canonical, 'state.json'))) {
+-  if (fs.existsSync(path.join(canonical, 'state.json')) && fs.existsSync(path.join(canonical, 'RUN_RECORD.md'))) {
 -    const parent = path.dirname(canonical);
 -    const project = path.basename(parent) === 'runs' ? path.dirname(parent) : parent;
 -    throw new Error(`workspace ${shown} is a run bundle, not a project directory; pass ${project} as the workspace`);
