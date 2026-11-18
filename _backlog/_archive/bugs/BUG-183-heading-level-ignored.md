@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-19
 severity: P2
 fix: markdown-structure-integrity
+review: agent
+reviewed: 2026-11-19
+reviewer: subagent:39cdf61d-0d75-4071-9eda-25d9dc43635b
+review_note: backlog:prove-red BUG-183-heading-level-ignored RED then GREEN (its own named regression, minimal patch)
 ---
 
 # BUG-183: a deeper heading satisfies a required ## section

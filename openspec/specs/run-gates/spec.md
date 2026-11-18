@@ -395,12 +395,12 @@ missing terminal phase SHALL fail.
 
 ### Requirement: A gate reads document structure, not fenced text
 
-A gate that requires a section, a table, or a key line SHALL accept it only when the
-grammar accepts it: a real unfenced block, a table with header/delimiter/equal-width rows,
-or a case-insensitive `key: value` line. A required section SHALL carry content — prose or
-table data rows; headings, scaffolds, and fences alone SHALL NOT satisfy it. A register
-SHALL NOT carry one id twice. Fenced examples and quoted copies SHALL NOT satisfy any
-structural read, including `panel`.
+A gate SHALL accept a required section, table, or key line only when the grammar accepts
+it. A required section SHALL carry content — prose or data rows; headings, scaffolds,
+fences, and HTML comments alone SHALL NOT satisfy it. A `##` section SHALL match at its
+level and end at the next heading of level ≤ its own. A register SHALL NOT carry one id
+twice. Fenced examples, comments, and quoted copies SHALL NOT satisfy any structural read,
+including `panel`.
 
 #### Scenario: A fenced heading does not satisfy the gate
 
@@ -447,9 +447,34 @@ structural read, including `panel`.
 - **WHEN** `assessment/DECISIONS.md` carries the same `D-*` id twice
 - **THEN** the assessment gate fails naming the duplicated id
 
+#### Scenario: A commented heading or table
+
+- **WHEN** a required heading or its only table appears inside an HTML comment
+- **THEN** the gate fails as if the content were absent
+
+#### Scenario: A deeper heading
+
+- **WHEN** a required `##` section is written as `###`
+- **THEN** the gate fails naming the missing section
+
+#### Scenario: A level-1 heading ends a section
+
+- **WHEN** a `##` section is empty and an `#` appendix with prose follows
+- **THEN** the section is empty and the gate fails
+
+#### Scenario: An escaped trailing pipe
+
+- **WHEN** a table cell ends in `\|`
+- **THEN** the cell keeps the pipe and the row is not truncated
+
 ### Requirement: The artifact grammar is one contract
 
-The product SHALL read and write case documents through one channel governed by rule ids `G1`–`G20` in `docs/design/85-artifact-grammar.md`, and no gate SHALL infer Markdown structure from raw text. Every public structural query SHALL fail closed with `GrammarError` naming the violated rule (`G4`, `G8`, `G11`–`G13`, `G15`, `G16`). Path containment and document writes SHALL surface `G17`–`G20` on containment, symlink, atomic-write, or rollback failure.
+The product SHALL read and write case documents through one channel governed by rule ids
+`G1`–`G21` in `docs/design/85-artifact-grammar.md`, and no gate SHALL infer Markdown
+structure from raw text. Every public structural query SHALL fail closed with
+`GrammarError` naming the violated rule (`G4`, `G8`, `G11`–`G13`, `G15`, `G16`, `G21`).
+Path containment and document writes SHALL surface `G17`–`G20` on containment, symlink,
+atomic-write, or rollback failure.
 
 #### Scenario: A duplicate sibling heading fails with its rule id
 
@@ -494,3 +519,13 @@ The product SHALL read and write case documents through one channel governed by 
 - **WHEN** one file commit fails partway through a multi-document case write
 - **THEN** prior files are restored, temporary files are removed, and the error
   names `G20`
+
+#### Scenario: An unclosed comment
+
+- **WHEN** a document opens `<!--` and never closes it
+- **THEN** any structural read of it fails naming `G21`
+
+#### Scenario: A comment-only document is empty
+
+- **WHEN** a document's only heading or table sits inside an HTML comment
+- **THEN** the structural read sees no such block

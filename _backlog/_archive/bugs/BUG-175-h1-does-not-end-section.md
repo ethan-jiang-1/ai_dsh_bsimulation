@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-19
 severity: P2
 fix: markdown-structure-integrity
+review: agent
+reviewed: 2026-11-19
+reviewer: subagent:39cdf61d-0d75-4071-9eda-25d9dc43635b
+review_note: backlog:prove-red BUG-175-h1-does-not-end-section RED then GREEN (its own named regression, minimal patch)
 ---
 
 # BUG-175: a level-1 heading does not end a section, so an appendix supplies empty content
