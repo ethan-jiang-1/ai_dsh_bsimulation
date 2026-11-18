@@ -3,8 +3,8 @@
   "name": "dsh-bizsim-pack",
   "version": "0.5.6",
   "tarball": "dsh-bizsim-pack-0.5.6.tgz",
-  "bytes": 233760,
-  "sha256": "3f8ce0b3306a6c77d70b642ae94e8517afb275f4e9da5d5373275a387cfd2600",
+  "bytes": 233876,
+  "sha256": "f1aaa097a4c14f24c9da2994a946351233058590cca725811f9e324f9417b89e",
   "baseline": "dsh-v0.2.1-rc.5",
-  "commit": "7f463f6541d823e969a47df3c3f91c9196a10a70"
+  "commit": "88aff7030e18f25ba823f153361e1cd299365289"
 }
