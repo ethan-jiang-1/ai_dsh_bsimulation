@@ -126,7 +126,7 @@ artifact / source map。**这些都不是“跑一遍回归”能回答的**。
 - 证据：Round 29–31 的 `runtime/tmp/explore/move-audit/`、`census-probe`、
   `spec-trace-probe` 等保留；本轮新证据落 `runtime/tmp/explore/tree-audit/`。
 
-## 探索宪章（搬动 / 清扫 / runtime-dev 面，N1–N5）
+## 探索宪章（搬动 / 清扫 / runtime-dev 面，N1–N6）
 
 | ID | 面 | 为什么低置信 | 首批入口 |
 |---|---|---|---|
@@ -135,6 +135,7 @@ artifact / source map。**这些都不是“跑一遍回归”能回答的**。
 | **N3** | **契约 / 清扫残留** | `surface` gate 只有一天大；group/exception/redirect 三张表刚成型；`doc-maps` 刚扩；`docs-links` 刚修 glob/root；文档数字无人看。 | [`surface-contract.md`](../../docs/surface-contract.md)、[`surface-redirects.md`](../../docs/surface-redirects.md)、[`surface.test.mjs`](../../tests/checks/gates/surface.test.mjs)、[`testing.md`](../../docs/testing.md)、[`_dist/安装手册.md`](../../_dist/安装手册.md) |
 | **N4** | **交付 / 已安装态（DSH 特有）** | 交付单元是 tarball+profile+assembled surface，不是 repo 图；`verify:fast` 跳过 pack-artifact/pack-install；两步重切和 hook bypass 是真实操作。 | [`68-distribution`](../../docs/guides/68-distribution.md)、[`67-dsh-pack-conformance`](../../docs/guides/67-dsh-pack-conformance.md)、[`export-dist.mjs`](../../tools/release/export-dist.mjs)、[`profile-smoke.mjs`](../../checks/release/profile-smoke.mjs)、[`assembled.json`](../../snapshots/surface/assembled.json)、`runtime/harness-home` |
 | **N5** | **runtime / development-time 分离** | 发布 tarball 混入 166 KB client source 与 dev README；runtime 手册/错误信息引用 `_backlog`/`docs/design`/repo copy；run-local resolver 保留 repo fallback 且按 profile 顺序选 pack；`bsim start` 的 `.ts` 分支依赖 root devDependency `tsx`。 | [`packages/bizsim-pack/package.json`](../../packages/bizsim-pack/package.json)、[`README`](../../packages/bizsim-pack/README.md)、[`scaffold/AGENTS.md`](../../packages/bizsim-pack/scaffold/AGENTS.md)、[`env.mjs`](../../packages/bizsim-pack/scripts/bsim/env.mjs)、[`init.mjs`](../../packages/bizsim-pack/src/lib/init.mjs)、`_dist/*.tgz` |
+| **N6** | **低置信度 / 修复下一格** | 每个修复只钉住当时那个形状；empty/fenced section、dotfile glob、redirect 目标、flag 形状的 repo path 都可能是下一格。 | [`assessment.mjs`](../../packages/bizsim-pack/src/lib/gates/assessment.mjs)、[`basis.mjs`](../../packages/bizsim-pack/src/lib/gates/basis.mjs)、[`sources.mjs`](../../packages/bizsim-pack/src/lib/gates/sources.mjs)、[`final.mjs`](../../packages/bizsim-pack/src/lib/gates/final.mjs)、[`panel.mjs`](../../packages/bizsim-pack/src/lib/gates/panel.mjs)、[`pack-id.mjs`](../../packages/bizsim-pack/src/lib/pack-id.mjs)、[`terms.mjs`](../../checks/terms.mjs)、[`surface.mjs`](../../checks/gates/surface.mjs)、[`artifact.mjs`](../../checks/release/artifact.mjs) |
 
 **排除：**
 
@@ -145,7 +146,7 @@ artifact / source map。**这些都不是“跑一遍回归”能回答的**。
 
 ## 方法（每轮固定，2026-11-17 版）
 
-1. **选面 + 先写期望**：从 N1–N5 选一个面，先写 6–10 条可证伪假设与独立 oracle。
+1. **选面 + 先写期望**：从 N1–N6 选一个面，先写 6–10 条可证伪假设与独立 oracle。
    假设一律写成“搬动/清扫应保持的行为”：`confirmed` = 保持，`refuted` = 出现副作用。
    oracle 只能是搬动 commit 的声明、contract 的公开承诺、用户可见路径、delivery
    contract，不拿实现当 oracle。
@@ -1473,6 +1474,51 @@ import graph、probe；不跑 live；不改产品代码/测试/契约。10 张 P
 
 **收手判断：** 10 张 P2 卡 + 4 条 P3 观察 = 14 个发现；用户要求 ≥10，收手。
 
+## Round 37（2026-11-18，N6 低置信度 / 修复下一格）
+
+**选面理由：** 2026-11-17/18 的修复波（BUG-096..119）把上一轮缺口都钉住了；修复本身是
+最低置信面——新 guard 的边界通常比症状窄。本轮只打“修复的下一格”和产品 gate 的
+empty/fenced 形状，不重复上一波的同一测试。
+
+**本轮边界：** 只读 + keyless；用测试 helper 构造真 run bundle；副本里改
+assessment/basis/sources/final/panel 的 section，直接 `runGate`；fix-boundary 探针在
+一次性副本/临时包；不改产品代码/测试/契约。10 张 P2 卡全部 `fix: none`、`修就绪`。
+
+| ID | 假设 | 独立 oracle | 结果 |
+|---|---|---|---|
+| R37-H1 | assessment 的空/fenced required section 会红 | `## Core conclusion` / `## Human decisions needed` 是结论面 | **refuted** — 空 body、空 fence 都绿 → [BUG-120](../bugs/BUG-120-assessment-empty-sections.md) |
+| R37-H2 | basis 的空 Readiness Summary 会红 | readiness 是 Basis 的人类结论 | **refuted** — 只留表头/分隔行仍绿 → [BUG-121](../bugs/BUG-121-basis-empty-readiness.md) |
+| R37-H3 | sources 的空 Coverage 表会红 | coverage 是 sources gate 的覆盖面 | **refuted** — 表头保留、0 数据行仍绿 → [BUG-122](../bugs/BUG-122-sources-empty-coverage.md) |
+| R37-H4 | final 的空/fenced required section 会红 | required section 的内容是 FINAL 的结论 | **refuted** — `Risks and triggers` 空、`90-day actions` 空 fence 都绿 → [BUG-123](../bugs/BUG-123-final-empty-sections.md) |
+| R37-H5 | panel 的 heading-only / table-only report 会红 | 四个 report 必须有正文 | **refuted** — `### none today`、仅表头都算内容 → [BUG-124](../bugs/BUG-124-panel-empty-reports.md) |
+| R37-H6 | pack identity 覆盖 shipped dotfile | BUG-118 的“完整 installed surface” | **refuted** — `pnpm pack` ship `src/<probe>.mjs`，digest 不变 → [BUG-125](../bugs/BUG-125-pack-identity-shipped-dotfile.md) |
+| R37-H7 | terms 扫 shipped dot-directory | BUG-105 的“shipped tree is scanned” | **refuted** — `presets/<hidden>/SKILL.md` 的 retired term 不红 → [BUG-126](../bugs/BUG-126-terms-shipped-dotfile.md) |
+| R37-H8 | directory redirect row 必须指向产品目录 | BUG-101 的 “names the product” | **refuted** — `dev/`→`tools/` 仍绿 → [BUG-127](../bugs/BUG-127-surface-redirect-directory.md) |
+| R37-H9 | renamed redirect row 的 script 必须是 successor | 同上 | **refuted** — `... retired; use pnpm test` 仍绿 → [BUG-128](../bugs/BUG-128-surface-redirect-script.md) |
+| R37-H10 | packed doc 的 flag 形状 repo path 会红 | BUG-106/107 的 packed-document rule | **refuted** — `--out=docs/x.md` 不红 → [BUG-129](../bugs/BUG-129-artifact-packed-doc-flag.md) |
+| R37-H11 | shipped symlink 也进 identity | 同 H6 | **refuted（无 bug）** — `pnpm pack` 不 ship symlink（`symlinkShipped:false`），digest 不变是正确行为 |
+| R37-H12 | 修复波原来的负例仍会红 | 096..119 的 tests | **confirmed（抽样）** — R32/R36 的 baseline green + 10 个新 mutation；未重跑全部旧负例 |
+
+**本轮结果：** 10 张 P2 卡（BUG-120..129），全部 `修就绪`、`fix: none`，未修复；
+1 个 refuted（symlink 不 ship，不是 bug）；1 个 panel “None” 观察
+（`PLACEHOLDER_REPORT` 不含 `none`，但 “None” 可能是合法的“无 consensus”，未开卡）。
+**不写“没有副作用”**：H1–H10 是 10 个确认缺口；H12 只抽样。
+
+**实跑：**
+
+- `node runtime/tmp/explore/low-confidence/probe-gate-empties.mjs` → `gate-empties.json`
+- `node runtime/tmp/explore/low-confidence/probe-more-gates.mjs` → `more-gates.json`
+- `node runtime/tmp/explore/low-confidence/probe-fix-boundaries.mjs` → `fix-boundaries.json`
+- `pnpm openspec:check` / `docs-links` → PASS（10 张卡 shape）
+
+**证据：** `runtime/tmp/explore/low-confidence/`（README、3 个 probe、3 个 JSON）。
+10 张卡在 `_backlog/bugs/BUG-120..129`。
+
+**未跑：** `runGate('all')` 的完整组合（每张卡是单 gate probe）；panel “None” 的
+语义判定；live。
+
+**收手判断：** 10 张 P2 卡 ≥ 用户要求；收手。
+
 ## 未决问题
 
 1. **gate-input census 的最终形态**：R32 已产出 `runtime/tmp/explore/tree-audit/gate-inputs.json`
@@ -1501,14 +1547,16 @@ import graph、probe；不跑 live；不改产品代码/测试/契约。10 张 P
     `bsim start` 的 `.ts` 分支是删掉还是声明一个可安装的 loader、run-local resolver 是否读
     `state.created_with` 选 pack——三者的产品取舍由修复者决定；本卡只报缺口，不改产品。
 
-## 下一步（R32–R36 已完成）
+## 下一步（R32–R37 已完成）
 
 - R32–R35：见 `## Round 32–35`；6 张 P2 卡（BUG-096..101）已由后续修复波归档；5 条观察
   留 owner。
-- R36：见 `## Round 36`；10 张 P2 卡（BUG-106..115）全部 `修就绪`、`fix: none`，未修复；
-  4 条 P3 观察（client.js banner、credentials 注释、preset 注释、README 的 pnpm 前提）。
+- R36：见 `## Round 36`；10 张 P2 卡（BUG-106..115）已由后续修复波归档；4 条 P3 观察
+  留 owner。
+- R37：见 `## Round 37`；10 张 P2 卡（BUG-120..129）全部 `修就绪`、`fix: none`，未修复；
+  1 个 refuted（shipped symlink），1 个 panel “None” 观察。
 - 停止，不修；如果继续：`054833c` 的逐 hunk allowlist（R33-H1）、`export-dist --allow-dirty`
-  实跑（R35-H4）、BUG-114 的双 profile 行为复现。
+  实跑（R35-H4）、`runGate('all')` 的组合验证、panel “None” 的语义判定。
 - 收口前：`pnpm backlog:status` 无阻塞；`pnpm openspec:check` PASS；按 0-change
   `已结 --review` 关闭，不把“抓到卡”写成“已修复”，也不写“没有副作用”。
 
@@ -1549,7 +1597,7 @@ import graph、probe；不跑 live；不改产品代码/测试/契约。10 张 P
 
 ## 验收标准
 
-- AC1: N1–N5 每面至少一轮，或逐项写“未跑 + 原因 + owner”；每轮有选面理由、假设表、
+- AC1: N1–N6 每面至少一轮，或逐项写“未跑 + 原因 + owner”；每轮有选面理由、假设表、
   实跑证据、逐格判决。
 - AC2: 每格判决只能是 `confirmed / refuted / unverified`；confirmed 必须有 bug 卡或
   观察落点（owner）；unverified 必须写为什么没跑、下次从哪进。
@@ -1566,10 +1614,12 @@ import graph、probe；不跑 live；不改产品代码/测试/契约。10 张 P
 - AC7: N5 至少一轮；tarball / runtime import graph / installed profile 三者有证据；published
   dev docs、scaffold、resolver、`tsx` 的 confirmed 各有卡或观察；artifact 最小性有量化
   （bytes / %）。
+- AC8: N6 至少一轮；产品 gate 的 empty/fenced 形状与修复下一格（dotfile glob、redirect
+  product、flag-shaped path）各有 confirmed 卡或 refuted 记录；每张卡有单 gate/纯函数 repro。
 
 ## 关闭条件
 
-- AC1–AC7 满足；N1–N5 每面有判决或未跑 owner；没有悬空的 FAIL。
+- AC1–AC8 满足；N1–N6 每面有判决或未跑 owner；没有悬空的 FAIL。
 - 所有 confirmed 已开 bug 卡或记录观察；P0/P1 卡有 `## 本该红的检查`；修复有
   `- 永久回归:`（若本卡期间有修复落地）。
 - `pnpm backlog:status` 无本卡阻塞；`pnpm openspec:check` PASS；证据路径可复读。

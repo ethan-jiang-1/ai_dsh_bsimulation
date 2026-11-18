@@ -1,0 +1,63 @@
+---
+status: 修就绪
+opened: 2026-11-18
+severity: P2
+fix: none
+---
+
+# BUG-125: pack identity digest omits shipped dotfiles
+
+## 症状
+
+`pnpm pack --dry-run` 会把 `src/<probe>.mjs` 打进 tarball（162 files，
+dotfile shipped true）；但 `packIdentity()` 在加入这个文件前后返回**同一个**
+`digest` / `behaviorDigest` / `assetsDigest`。一个随包发布、能被 host 读到的
+dotfile 可以改变，而 case 记录的 pack identity 不动。
+
+## 根因
+
+[pack-id.mjs](../../packages/bizsim-pack/src/lib/pack-id.mjs) 的
+`shippedFiles` 用 `fs.globSync(pattern)` 的默认行为（不匹配 dotfile）；
+`collect` 本身不排除 dotfile，但 `kept = files.filter(shipped.has)` 把它滤掉了。
+`package.json#files` 是 `src/**` 等 glob，`pnpm pack` 会带 dotfile，两个集合不一致。
+owner：`packages/bizsim-pack/src/lib/pack-id.mjs`。boundary：`package.json` 的
+canonical JSON、`files` 的 `!`/re-include 语义、README/CHANGELOG 排除不变；
+shipped dotfile 必须进入 digest。证伪：dotfile 改变让 digest 变，这个观察就不成立。
+
+## 复现
+
+```sh
+node runtime/tmp/explore/low-confidence/probe-fix-boundaries.mjs
+# pack-identity-shipped-dotfile -> CONFIRMED; dotShipped true, digestMoved false
+```
+
+或复制包，新增 `src/<probe>.mjs`，`packIdentity` 前后比较；再用
+`pnpm pack --dry-run --json` 确认它在 `files` 里。Observed：digest 相同。
+Expected：shipped dotfile 改变，digest 必须变。
+
+## 本该红的检查
+
+`pack-id` 的 `shippedFiles`/`digestOf`。BUG-118 的 review 把 dotfile 记为
+“documented limit”；但 identity 的注释说它描述“the complete installed surface”，
+这个 limit 与该承诺冲突。
+
+## 修复编组
+
+- 编组: solo
+
+## 修好判据
+
+- 永久回归: `tests/lib/case/pack-id.spec.mjs` :: `the identity covers shipped dotfiles`
+  同时保持 `src/client/*.mjs` 被 `!src/client/**` 排除、`client.js` 被 re-include、
+  README/CHANGELOG 不移动 digest。
+
+## 红绿证据
+
+- 先红: 待修复后补
+- 后绿: 待修复后补
+- 变异: 待修复后补
+
+## 修复关联
+
+待修复；owner `packages/bizsim-pack/src/lib/pack-id.mjs`。同类位置：
+[BUG-126](BUG-126-terms-shipped-dotfile.md) 的 `terms` 也用了 dot-default glob。
