@@ -48,6 +48,10 @@ export function sectionBody(text, heading) {
  * table data rows. Blank lines, headings, table delimiters, and a table's header row are
  * structure, not content (BUG-120..124).
  */
+/** A line carries a word/number (Latin or CJK), not just Markdown punctuation. */
+const SUBSTANTIVE = /[A-Za-z0-9\u00c0-\u024f\u4e00-\u9fff]/;
+const HTML_COMMENT = /^<!--[\s\S]*-->$/;
+
 export function sectionContentLines(text, heading) {
   const doc = docOf(text);
   const section = findSection(doc, heading);
@@ -57,12 +61,16 @@ export function sectionContentLines(text, heading) {
   for (let i = section.bodyStart; i < section.bodyEnd; i += 1) {
     if (doc.fences[i]) { inTable = false; continue; }
     const line = String(doc.lines[i]).trim();
-    if (line === '' || /^#{1,6}\s/.test(line)) { inTable = false; continue; }
-    if (!line.startsWith('|')) { inTable = false; lines.push(line); continue; }
+    if (line === '' || /^#{1,6}\s/.test(line) || HTML_COMMENT.test(line)) { inTable = false; continue; }
+    if (!line.startsWith('|')) {
+      inTable = false;
+      if (SUBSTANTIVE.test(line)) lines.push(line);
+      continue;
+    }
     const cells = splitRow(line).map((cell) => String(cell).trim());
     if (cells.every((cell) => cell === '' || /^:?-{3,}:?$/.test(cell))) continue;
     if (!inTable) { inTable = true; continue; } // the table's header row
-    lines.push(line);
+    if (cells.some((cell) => SUBSTANTIVE.test(cell))) lines.push(line);
   }
   return lines;
 }

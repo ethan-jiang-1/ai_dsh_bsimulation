@@ -583,6 +583,14 @@ test('assessment rejects an empty or fenced required section', () => {
   setSectionBody(file, 'Core conclusion', '```\nthe plan holds\n```');
   const fenced = runGate(runDir, 'assessment');
   assert.equal(fenced.ok, false, 'a fenced Core conclusion must not satisfy the assessment gate');
+
+  setSectionBody(file, 'Core conclusion', '---');
+  assert.equal(runGate(runDir, 'assessment').ok, false, 'a horizontal rule is not content');
+
+  setSectionBody(file, 'Human decisions needed', '```\napprove the base case\n```');
+  const fencedHuman = runGate(runDir, 'assessment');
+  assert.equal(fencedHuman.ok, false, 'a fenced Human decisions needed must not satisfy the assessment gate');
+  assert.match(fencedHuman.errors.join('; '), /Human decisions/);
 });
 
 test('basis rejects an empty Readiness Summary', () => {

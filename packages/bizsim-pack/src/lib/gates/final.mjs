@@ -103,7 +103,8 @@ export function checkFinal(runDir) {
   const v9 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 9;
   const sections = v9 ? V9_FINAL_SECTIONS : FINAL_SECTIONS;
   for (const section of sections) {
-    if (section === 'Evidence map') continue;
+    // Evidence map has its own empty-table check; Open gaps has its own disclosure check.
+    if (section === 'Evidence map' || section === 'Open gaps') continue;
     if (sectionBody(text, section) === null) errors.push(`FINAL missing section: ${section}`);
     else if (!hasSectionContent(text, section)) errors.push(`FINAL section is empty: ${section}`);
   }
@@ -163,7 +164,8 @@ export function checkFinal(runDir) {
     }
   }
   const openGaps = sectionBody(text, 'Open gaps');
-  if (openGaps !== null && openGaps === '') errors.push('FINAL Open gaps is empty; disclose a gap or write "none"');
+  if (openGaps === null) errors.push('FINAL missing section: Open gaps');
+  else if (!hasSectionContent(text, 'Open gaps')) errors.push('FINAL Open gaps is empty; disclose a gap or write "none"');
   if (!hasDecisionTypeAt(runDir, 'candidate_disposition', ['reviewed', 'validated'])) {
     errors.push('decisions/DECISIONS.md has no candidate_disposition (H2) row recorded at reviewed or validated');
   }
