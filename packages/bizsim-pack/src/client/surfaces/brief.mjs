@@ -204,7 +204,7 @@ import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../styl
       var view = useProjection(key);
       var p = view.data;
       var body = null;
-      if (!cwd) {
+      if (!cwd && !props.sessionId) {
         body = React.createElement(StateBox, null, tr(t, 'brief.noWorkspace'));
       } else if (view.loading && !p) {
         body = React.createElement(Skeleton, null);

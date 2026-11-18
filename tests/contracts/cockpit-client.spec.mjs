@@ -5,7 +5,7 @@ import path from 'node:path';
 import { at } from '../helpers/paths.mjs';
 import { hookedReact, loadClientBundle, textOf } from '../helpers/client-bundle.mjs';
 import { hooksRuntime, settle, settleAll } from '../helpers/client-hooks.mjs';
-import { entry, resetStore, subscribe } from '../../packages/bizsim-pack/src/client/store.mjs';
+import { entry, load, resetStore, subscribe } from '../../packages/bizsim-pack/src/client/store.mjs';
 import { RunSetState } from '../../packages/bizsim-pack/src/client/helpers.mjs';
 
 const PACKAGE = at('packages/bizsim-pack/package.json');
@@ -1067,3 +1067,114 @@ test('a late projection response does not rearm polling after unsubscribe', asyn
     globalThis.fetch = previousFetch;
   }
 });
+
+/** A client context that only registers the slots the Decision view needs. */
+function decisionContext(registrations) {
+  return {
+    effect: (fn) => fn(),
+    locale: { bind: () => (key) => key, register: () => () => {}, getLocale: () => ({ active: 'en' }), subscribe: () => () => {} },
+    sessions: { create: () => Promise.resolve('session-9'), list: { getSnapshot: () => ({ byId: {} }) } },
+    workspaces: { list: { getSnapshot: () => ({ items: [], phase: 'ready' }), subscribe: () => () => {} } },
+    get: () => undefined,
+    sidebarRightTabs: { register: () => () => {} },
+    sidebarRight: { openTab: () => {} },
+    slots: {
+      inject: (_name, callback) => callback(),
+      register: (options, component) => { registrations.push({ ...options, component }); return () => {}; },
+    },
+  };
+}
+
+test('the conversation view injection carries the session id', async () => {
+  const runtime = hooksRuntime();
+  const { exported } = loadClientBundle({ react: runtime.React });
+  const registrations = [];
+  const urls = [];
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => { urls.push(String(url)); return { ok: true, status: 200, json: async () => null }; };
+  try {
+    exported.apply(decisionContext(registrations));
+    const view = registrations.find((entry) => entry.name === 'conversation.view');
+    assert.ok(view, 'the decision view registers');
+    assert.equal(view.inject('session-9').sessionId, 'session-9', 'the injection carries the session');
+    const props = { ...view.inject('session-9'), sessionId: 'session-9', t: (key) => key, locale: () => 'en' };
+    await settle(runtime, view.component, props);
+    assert.ok(
+      urls.some((url) => url.includes('session=session-9')),
+      `the projection must be session-keyed (got ${urls.join(', ')})`,
+    );
+  } finally {
+    globalThis.fetch = previousFetch;
+    runtime.dispose();
+  }
+});
+
+test('an older projection response cannot overwrite a newer one', async () => {
+  const pending = [];
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = () => new Promise((resolve) => pending.push(resolve));
+  const flush = async () => { for (let i = 0; i < 4; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
+  resetStore();
+  const seen = [];
+  const key = 'session:s1';
+  const unsubscribe = subscribe(key, (snapshot) => seen.push(snapshot));
+  try {
+    assert.equal(pending.length, 1, 'subscribe starts one load');
+    load(key);
+    assert.equal(pending.length, 2, 'the focus load is a second request');
+    pending[1]({ ok: true, status: 200, json: async () => ({ run: { id: 'newer' } }) });
+    await flush();
+    pending[0]({ ok: true, status: 200, json: async () => ({ run: { id: 'older' } }) });
+    await flush();
+    assert.equal(seen[seen.length - 1].data.run.id, 'newer', 'the late older answer must not win');
+  } finally {
+    unsubscribe();
+    globalThis.fetch = previousFetch;
+    resetStore();
+  }
+});
+
+test('the decision view renders a session projection when inject cwd is absent', async () => {
+  const runtime = hooksRuntime();
+  const { exported } = loadClientBundle({ react: runtime.React });
+  const projection = {
+    run: { id: 'case-x', path: '/ws/case-x', type: 'quick_review', iteration: 1, schema: 11 },
+    brief: {
+      call: { recommendation: 'go', confidence: 'high', confidence_reason: '', owner: 'CEO', clock: 'Q1', trigger: null },
+      crux: [],
+      change: [],
+      against: { dissent: [], red_team: [] },
+      gaps: [],
+      ask: { question: 'Q?', options: [], recommended: null, recorded: null },
+      instrument: { not_done: '', validation: { conditions: [] } },
+    },
+    process: { level: 'decision', steps: [], refusals: [], gates: [], conditions: [] },
+    ask: { question: 'Q?', options: [], recommended: null, hitl: null, recorded: null },
+    provenance: { source_digest: null, sources: [], reviewed_by: null, as_of: null },
+    audit: { dids: 0, sources: 0, decisions: 0, checks: 0 },
+    reliability: { evidence: { state: 'unknown' }, panel: { state: 'missing' }, validation: { state: 'missing' } },
+    readiness: { state: 'ready', missing: [] },
+    missing: [],
+    errors: [],
+    legacy: false,
+    final: { path: 'deliverables/FINAL.md', exists: true },
+    session: 'linked',
+  };
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => projection });
+  try {
+    const registrations = [];
+    exported.apply(decisionContext(registrations));
+    const view = registrations.find((entry) => entry.name === 'conversation.view');
+    const props = { ...view.inject('session-9'), sessionId: 'session-9', cwd: undefined, t: (key) => key, locale: () => 'en' };
+    const tree = await settle(runtime, view.component, props);
+    const text = JSON.stringify(tree);
+    assert.doesNotMatch(text, /brief\.noWorkspace/, 'a fetched session projection must render without a cwd');
+    assert.match(text, /view\.decision/, 'the fetched document renders');
+    assert.match(text, /"go"/, 'the recommendation value renders');
+  } finally {
+    globalThis.fetch = previousFetch;
+    runtime.dispose();
+  }
+});
+

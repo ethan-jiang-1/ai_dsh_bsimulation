@@ -67,16 +67,15 @@ import { text, tr } from './style.mjs';
     // broken. Kept pure so both ends of the contract can be tested by name.
     export function projectionState(view) {
       if (!view) return { kind: 'empty' };
-      if (view.data) return { kind: 'ready', data: view.data };
-      if (view.loading) return { kind: 'loading' };
       var failure = view.failure || null;
       var code = failure && failure.code ? failure.code : null;
+      // A refusal about the session is newer than any data it still carries.
       if (code === 'no-run') return { kind: 'no-case' };
-      // The session was opened on the case directory itself. Saying "no case
-      // open" is true and useless: the cases are one directory up.
       if (code === 'run-set-as-workspace') {
         return { kind: 'run-set', workspace: failure.workspace || null };
       }
+      if (view.data) return { kind: 'ready', data: view.data };
+      if (view.loading) return { kind: 'loading' };
       return { kind: 'error' };
     }
 

@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: cockpit-projection-freshness
 ---
 
 # BUG-162: an older projection response overwrites the newer one

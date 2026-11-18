@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: cockpit-projection-freshness
 ---
 
 # BUG-144: the conversation view injection drops sessionId and reads the workspace as a run

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { projectionState } from '../../packages/bizsim-pack/src/client/helpers.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const BUNDLE = path.join(ROOT, 'packages/bizsim-pack/src/client/client.js');
@@ -61,3 +62,19 @@ test('a refused bind resets and remains retryable', () => {
   assert.match(tail, /bindRef\.current = null/, 'a refused bind must clear the token');
   assert.match(source, /\[props\.sessionId, cwd, view\.failure\]/, 'the poll must be able to retry the bind');
 });
+
+test('a no-run response clears the previous projection data', () => {
+  const previous = { run: { id: 'case-a' }, readiness: { state: 'ready' }, legacy: false };
+  assert.equal(projectionState({ data: previous, failure: null }).kind, 'ready');
+  assert.equal(
+    projectionState({ data: previous, failure: { code: 'no-run' } }).kind,
+    'no-case',
+    'a session that lost its case must not keep rendering the last one',
+  );
+  assert.equal(
+    projectionState({ data: previous, failure: { code: 'run-set-as-workspace', workspace: '/ws' } }).kind,
+    'run-set',
+    'the run-set refusal keeps its parent',
+  );
+});
+

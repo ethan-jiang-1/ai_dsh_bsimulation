@@ -211,7 +211,7 @@ import { EN } from './dictionaries-en.mjs';
                 ? ctx.sessions.list.getSnapshot()
                 : null;
               var summary = list && list.byId ? list.byId[sessionId] : null;
-              return { cwd: summary ? summary.cwd : undefined, t: t, locale: localeId };
+              return { cwd: summary ? summary.cwd : undefined, sessionId: sessionId, t: t, locale: localeId };
             },
           }, DecisionView);
         });

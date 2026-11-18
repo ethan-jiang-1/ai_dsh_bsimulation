@@ -131,6 +131,8 @@ test('the v7 structure gate keeps the 19-file list', () => {
   delete state.created_with;
   fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
   fs.rmSync(path.join(v7, 'RUN_RECORD.md'), { force: true });
+  // A legacy bundle's compass is derived from its version-less state too.
+  writeCurrent(v7, readState(v7));
   assert.equal(runGate(v7, 'structure').ok, true, runGate(v7, 'structure').errors.join('; '));
 
   fs.rmSync(path.join(v7, 'panel/RUBRIC.md'));

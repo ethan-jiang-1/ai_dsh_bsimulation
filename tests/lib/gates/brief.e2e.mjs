@@ -323,6 +323,7 @@ test('a v8 FINAL keeps the twelve-section list and needs no region', () => {
   const record = path.join(runDir, 'RUN_RECORD.md');
   fs.writeFileSync(record, fs.readFileSync(record, 'utf8').replace('| run_schema_version | 11 |', '| run_schema_version | 8 |'), 'utf8');
   mutateState(runDir, (state) => { state.run_schema_version = 8; state.phase = 'reviewed'; });
+  writeBasis(runDir);
   appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' });
   writeFinal(runDir, { sections: FINAL_SECTIONS });
   const result = runGate(runDir, 'final');
