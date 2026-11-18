@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: cockpit-cases-settings-freshness
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:287448af-256b-4f00-9f79-ab33073ca2e3
+review_note: backlog:prove-red BUG-141 RED then GREEN (not ok 1 - a workspace list update refetches the cases rows); independent review PASS WITH FINDINGS (shared cluster patches, a fake-React suite in .e2e) — both fixed: minimal per-card hunks and the Cases client tests in tests/contracts/cockpit-cases-client.spec.mjs; the deltas keep every existing scenario; verify:fast PASS
 ---
 
 # BUG-141: the cases home does not refetch when the workspace list changes under the same paths

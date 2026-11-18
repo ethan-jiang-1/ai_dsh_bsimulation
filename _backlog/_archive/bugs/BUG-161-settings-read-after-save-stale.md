@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: cockpit-cases-settings-freshness
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:287448af-256b-4f00-9f79-ab33073ca2e3
+review_note: backlog:prove-red BUG-161-settings-read-after-save-stale RED then GREEN (its own named regression, minimal hunk patch)
 ---
 
 # BUG-161: a read that started before a save applies its outcome after the save

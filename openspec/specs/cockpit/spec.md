@@ -228,7 +228,12 @@ render as locale-aware relative copy with the full value on the `title`.
 
 ### Requirement: The cockpit has a cases home
 
-The cockpit SHALL list project workspaces (user project directories whose `runs/` holds a marker or a run) and the runs inside each, read through the host projection only. It SHALL treat a run directory as a run, never as a project workspace, and SHALL NOT scan a runs root in the browser. Each rendered run SHALL be identified by its run path; only the opened run is busy, and the current row is the session's bound run.
+The cockpit SHALL list project workspaces and the runs inside each, read through the
+host projection only. It SHALL treat a run directory as a run, never as a project
+workspace, and SHALL NOT scan a runs root in the browser. Each run is identified by its
+path; only the opened run is busy, and the current row is the session's bound run. A
+workspace-list revision SHALL refetch the rows even when the path set is unchanged, and a
+failed refresh SHALL keep the last good rows and name the failure.
 
 #### Scenario: Cases list
 
@@ -259,6 +264,16 @@ The cockpit SHALL list project workspaces (user project directories whose `runs/
 
 - **WHEN** no project workspace is known
 - **THEN** the home shows the picker and reads no directory
+
+#### Scenario: A list revision
+
+- **WHEN** the workspace list notifies with the same paths and a changed run phase
+- **THEN** the cases rows are fetched again and the new phase renders
+
+#### Scenario: A failed refresh
+
+- **WHEN** a refresh answers 500 after a row was shown
+- **THEN** the row stays on the page and the failure is named with a retry
 
 ### Requirement: A newly created case opens its own empty state
 
@@ -535,13 +550,12 @@ a composer entry SHALL open it.
 
 ### Requirement: Run settings persist as one workspace file
 
-The page SHALL read/write `<workspace>/runs/_run-settings.json` via
-`GET/POST /bizsim/run-settings`; the route SHALL validate the workspace and write
-only it. A `POST` SHALL require a plain `settings` object; a missing or
-non-object payload SHALL be refused without changing the file, and a failed
-write SHALL leave the previous file and no temporary file. Labels SHALL exist in both
-locales; no CJK outside `zh`. The file MAY carry `locale` (`zh`|`en`);
-no page control, and no save may drop it.
+The page SHALL read/write `<workspace>/runs/_run-settings.json` through
+`GET/POST /bizsim/run-settings`, and the route SHALL validate the workspace. A `POST`
+requires a plain `settings` object; a bad payload or a failed write leaves the previous
+file. Labels exist in both locales; no CJK outside `zh`. The file MAY carry `locale`; no
+save may drop it. A failed save SHALL NOT starve a pending locale handoff, and a read a
+save superseded SHALL NOT apply.
 
 #### Scenario: Both locales carry the copy
 
@@ -578,6 +592,16 @@ no page control, and no save may drop it.
 
 - **WHEN** a POST writes the three groups and omits `locale`
 - **THEN** the stored `locale` is unchanged
+
+#### Scenario: A failed save with a pending locale
+
+- **WHEN** a pace save is in flight, the interface locale changes, and the save fails
+- **THEN** the locale handoff is still attempted and writes the active locale
+
+#### Scenario: A read superseded by a save
+
+- **WHEN** a settings read is in flight and a save completes before it
+- **THEN** the read's outcome does not replace the saved form
 
 ### Requirement: The client offers one entry: a new session plus a pasted BP
 

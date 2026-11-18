@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: cockpit-cases-settings-freshness
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:287448af-256b-4f00-9f79-ab33073ca2e3
+review_note: backlog:prove-red BUG-160-settings-locale-starved-by-failed-save RED then GREEN (its own named regression, minimal hunk patch)
 ---
 
 # BUG-160: a failed in-flight save starves the pending locale handoff
