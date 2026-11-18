@@ -63,10 +63,10 @@ records a different pack version" 只改 record 的 version、digest 保持相�
 
 ```diff
 diff --git b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
-index 48c77b1..3299139 100644
+index 9d40773..3299139 100644
 --- b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
 +++ a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
-@@ -180,12 +170,9 @@ export const doctor = {
+@@ -187,12 +170,9 @@ export const doctor = {
              ? `setup.json records ${recorded}`
              : `setup.json records ${recorded}, installed ${installedVersion}; rerun bsim setup`, 'warning');
            const sameDigest = setup.pack.digest === installedIdentity.digest;

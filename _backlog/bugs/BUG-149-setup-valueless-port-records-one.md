@@ -55,7 +55,7 @@ CLI 的 required-value 约定。现有 setup 测试覆盖 0/70000/非数字，�
 
 ```diff
 diff --git b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
-index 23c5cba..6fea8b6 100644
+index 16172db..6fea8b6 100644
 --- b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
 +++ a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
 @@ -27,8 +27,6 @@ const PACK_NAME = 'dsh-bizsim-pack';

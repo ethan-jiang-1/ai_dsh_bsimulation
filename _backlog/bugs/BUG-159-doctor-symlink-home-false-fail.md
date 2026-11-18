@@ -57,16 +57,14 @@ home” 与 setup home normalization。现有
 - 变异: `pnpm backlog:prove-red BUG-159-doctor-symlink-home-false-fail`（反向补丁见下）
 
 ```diff
-diff --git b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
-index f1217d9..3299139 100644
---- b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
-+++ a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
-@@ -75,35 +75,6 @@ function writableParent(dir) {
-   }
- }
+diff --git a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
+index 9d40773..fe813e9 100644
+--- a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
++++ b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
+@@ -77,13 +77,7 @@ function writableParent(dir) {
  
--/** The setup-record rows: recorded home/profile must describe this home/profile. */
--function setupRecordChecks({ setup, home, profile, allProfiles, add }) {
+ /** The setup-record rows: recorded home/profile must describe this home/profile. */
+ function setupRecordChecks({ setup, home, profile, allProfiles, add }) {
 -  const sameTree = (left, right) => {
 -    try {
 -      return fs.realpathSync(left) === fs.realpathSync(right);
@@ -74,29 +72,10 @@ index f1217d9..3299139 100644
 -      return path.resolve(left) === path.resolve(right);
 -    }
 -  };
--  if (setup) {
--    const sameHome = sameTree(setup.home, home);
--    add('setup-home', sameHome, sameHome
--      ? setup.home
--      : `setup.json records ${setup.home}; rerun bsim setup for ${home}`);
--    const sameProfile = setup.profile === profile;
--    add('setup-profile', sameProfile, sameProfile
--      ? setup.profile
--      : `setup.json records profile ${setup.profile}, selected ${profile}; rerun bsim setup`);
--  } else if (allProfiles.length === 0 && fs.existsSync(setupPath(home))) {
--    add('setup-record', false,
--      `${setupPath(home)} holds no profile records; rerun bsim setup`,
--      'error');
--  } else if (allProfiles.length > 0) {
--    add('setup-record', false,
--      `no setup record for profile ${profile}; recorded: ${allProfiles.map((entry) => entry.profile).join(', ')}; rerun bsim setup`,
--      'warning');
--  }
--}
--
- export const doctor = {
-   usage: 'bsim doctor [--home <dir>] [--profile <name>] [--workspace <dir>] [--port <n>] [--dsh <path>] [--no-port] [--json] [--data]',
-   async run({ flags }) {
++  const sameTree = (left, right) => path.resolve(left) === path.resolve(right);
+   if (setup) {
+     const sameHome = sameTree(setup.home, home);
+     add('setup-home', sameHome, sameHome
 ```
 
 ## 修复关联

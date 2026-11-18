@@ -58,43 +58,31 @@ deployment 的 setup record（pack identity、CLI path、start command）与 doc
 - 变异: `pnpm backlog:prove-red BUG-158-doctor-ignores-recorded-dsh`（反向补丁见下）
 
 ```diff
-diff --git b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
-index f1217d9..3299139 100644
---- b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
-+++ a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
-@@ -116,13 +87,28 @@ export const doctor = {
-     const add = (id, ok, detail, level = 'error') => checks.push({ id, ok, detail, level });
- 
-     add('home', isDirectory(home), home);
--    // The setup record names the dsh this installation was made with; using it
--    // keeps a custom (non-PATH) host diagnosable.
--    const invocation = dshInvocation({ ...flags, dsh: flags.dsh ?? setup?.dsh });
+diff --git a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
+index 9d40773..9aabc48 100644
+--- a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
++++ b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
+@@ -120,7 +120,5 @@ export const doctor = {
+     // keeps a custom (non-PATH) host diagnosable. A node-run host is rebuilt from
+     // its script (an `--dsh` naming `node` would probe Node itself).
+-    const givenDsh = typeof flags.dsh === 'string' && flags.dsh !== '' ? flags.dsh : undefined;
+-    const recordedDsh = Array.isArray(setup?.dshArgs) && setup.dshArgs.length > 0 ? setup.dshArgs[0] : setup?.dsh;
+-    const invocation = dshInvocation({ ...flags, dsh: givenDsh ?? recordedDsh });
 +    const invocation = dshInvocation(flags);
      const version = dshVersion(invocation);
      add('dsh', Boolean(version), version ?? `${invocation.file} --version failed; install DSH or pass --dsh`);
- 
--    setupRecordChecks({ setup, home, profile, allProfiles, add });
-+    if (setup) {
-+      const sameHome = path.resolve(setup.home) === path.resolve(home);
-+      add('setup-home', sameHome, sameHome
-+        ? setup.home
-+        : `setup.json records ${setup.home}; rerun bsim setup for ${home}`);
-+      const sameProfile = setup.profile === profile;
-+      add('setup-profile', sameProfile, sameProfile
-+        ? setup.profile
-+        : `setup.json records profile ${setup.profile}, selected ${profile}; rerun bsim setup`);
-+    } else if (allProfiles.length === 0 && fs.existsSync(setupPath(home))) {
-+      add('setup-record', false,
-+        `${setupPath(home)} holds no profile records; rerun bsim setup`,
-+        'error');
-+    } else if (allProfiles.length > 0) {
-+      add('setup-record', false,
-+        `no setup record for profile ${profile}; recorded: ${allProfiles.map((entry) => entry.profile).join(', ')}; rerun bsim setup`,
-+        'warning');
-+    }
- 
-     const dir = profileDir(home, profile);
-     let manifest = null;
+diff --git a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
+index 16172db..a521a59 100644
+--- a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
++++ b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
+@@ -230,6 +230,5 @@ export const setup = {
+       `bsim doctor --home ${shellQuote(home)} --profile ${shellQuote(profile)}`
+         + (wsTarget ? ` --workspace ${shellQuote(wsTarget)}` : '')
+-        // A node-run host is probed through its script, not through `node`.
+-        + (probeOf(invocation) !== 'dsh' ? ` --dsh ${shellQuote(probeOf(invocation))}` : ''),
++        + (invocation.file !== 'dsh' ? ` --dsh ${shellQuote(invocation.file)}` : ''),
+       '',
+     ].join('\n'));
 ```
 
 ## 修复关联

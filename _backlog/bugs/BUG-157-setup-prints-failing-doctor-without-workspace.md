@@ -59,25 +59,26 @@ deployment 的 setup/doctor 一致性：setup “No workspace given” 成功 vs
 
 ```diff
 diff --git b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
-index 23c5cba..6fea8b6 100644
+index 16172db..6fea8b6 100644
 --- b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
 +++ a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
-@@ -222,9 +216,7 @@ export const setup = {
+@@ -227,10 +216,7 @@ export const setup = {
        `bsim: ${shellQuote(cli)}`,
        record.dshCommand,
        ...(wsTarget ? [`bsim init --workspace ${shellQuote(wsTarget)} --bp <bp> --type quick_review`] : []),
 -      `bsim doctor --home ${shellQuote(home)} --profile ${shellQuote(profile)}`
 -        + (wsTarget ? ` --workspace ${shellQuote(wsTarget)}` : '')
--        + (invocation.file !== 'dsh' ? ` --dsh ${shellQuote(invocation.file)}` : ''),
+-        // A node-run host is probed through its script, not through `node`.
+-        + (probeOf(invocation) !== 'dsh' ? ` --dsh ${shellQuote(probeOf(invocation))}` : ''),
 +      `bsim doctor --home ${shellQuote(home)} --profile ${shellQuote(profile)}`,
        '',
      ].join('\n'));
      return 0;
 diff --git b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
-index 48c77b1..3299139 100644
+index 9d40773..3299139 100644
 --- b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
 +++ a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
-@@ -219,13 +206,7 @@ export const doctor = {
+@@ -226,13 +206,7 @@ export const doctor = {
      if (workspaceError) {
        add('workspace', false, workspaceError);
      } else if (!workspace) {

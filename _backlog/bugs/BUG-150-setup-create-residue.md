@@ -59,14 +59,14 @@ protected root，没有测 missing dsh。
 
 ```diff
 diff --git b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
-index 23c5cba..6fea8b6 100644
+index 16172db..6fea8b6 100644
 --- b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
 +++ a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
-@@ -131,14 +129,6 @@ export const setup = {
+@@ -136,14 +129,6 @@ export const setup = {
      const requestedWorkspace = flags.workspace !== undefined
        ? flags.workspace
        : (envWorkspace !== '' ? envWorkspace : (existing?.workspace?.path ?? null));
--    // Validate the flags before touching the host: a usage error must not probe
+-    // Validate the port before touching the host: a usage error must not probe
 -    // or start anything.
 -    const port = numberFlag(flags, 'port', DEFAULT_PORT);
 -    // Preflight the host before `--create` makes a directory: a missing dsh must
@@ -77,7 +77,7 @@ index 23c5cba..6fea8b6 100644
      let wsTarget = null;
      if (requestedWorkspace !== null && requestedWorkspace !== undefined) {
        if (typeof requestedWorkspace !== 'string' || requestedWorkspace.trim() === '') throw new Error('missing --workspace <dir>');
-@@ -147,6 +137,10 @@ export const setup = {
+@@ -152,6 +137,10 @@ export const setup = {
        // setup must not leave a workspace inside the home or the pack.
        wsTarget = assertWorkspace(candidate, { packRoot: pack.root, home, create: flags.create === true });
      }
