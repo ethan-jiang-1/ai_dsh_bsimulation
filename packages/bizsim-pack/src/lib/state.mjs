@@ -372,9 +372,14 @@ export function withLock(runDir, fn) {
   }
 }
 
-export function mutateState(runDir, mutate) {
+export function mutateState(runDir, mutate, options = {}) {
   return withLock(runDir, () => {
     const state = readState(runDir);
+    // A writer that decided on an earlier snapshot can refuse instead of
+    // overwriting a fact another writer committed while it was parked.
+    if (typeof options.expect === 'function' && !options.expect(state)) {
+      throw new Error(options.staleMessage ?? `run state changed since it was read (revision ${state.revision}); reread and retry`);
+    }
     const next = { ...state };
     mutate(next);
     next.updated_at = nowIso();

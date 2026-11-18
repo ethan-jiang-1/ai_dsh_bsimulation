@@ -635,11 +635,11 @@
     },
     "tests/lib/run/comparison-set.e2e.mjs": {
       "lane": "e2e",
-      "tests": 9
+      "tests": 10
     },
     "tests/lib/run/failure-rerun.e2e.mjs": {
       "lane": "e2e",
-      "tests": 6
+      "tests": 7
     },
     "tests/lib/run/h2-no-candidate.e2e.mjs": {
       "lane": "e2e",
@@ -699,7 +699,7 @@
     },
     "tests/lib/run/state.e2e.mjs": {
       "lane": "e2e",
-      "tests": 16
+      "tests": 17
     }
   }
 }

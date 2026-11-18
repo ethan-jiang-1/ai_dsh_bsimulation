@@ -185,3 +185,17 @@ test('a named baseline stays outside the user-candidate cap', () => {
   assert.equal(withBaseline.status, 0, withBaseline.stderr);
   assert.deepEqual(comparisonSet(runDir), ['C1', 'C2', 'C3']);
 });
+
+test('a single selection cannot replace a confirmed set', () => {
+  const runDir = reviewedCandidatesRun('run', ['C1', 'C2', 'C9']);
+  const set = bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidates', 'C1,C2']);
+  assert.equal(set.status, 0, set.stderr);
+  const ledgerFile = path.join(runDir, 'decisions/DECISIONS.md');
+  const before = fs.readFileSync(ledgerFile, 'utf8');
+  const stray = bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidate', 'C9']);
+  assert.equal(stray.status, 2, 'a single selection outside the set is refused');
+  assert.match(stray.stderr, /comparison set/);
+  assert.equal(fs.readFileSync(ledgerFile, 'utf8'), before, 'a refused selection writes no row');
+  assert.deepEqual(comparisonSet(runDir), ['C1', 'C2'], 'the confirmed set is unchanged');
+});
+

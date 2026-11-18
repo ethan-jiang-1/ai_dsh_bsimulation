@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
-import { advanceViaCli, bsim, initViaCli } from '../../helpers/run.mjs';
+import { advanceViaCli, bsim, initViaCli, writeCandidate } from '../../helpers/run.mjs';
+import { comparisonSet } from '../../../packages/bizsim-pack/src/lib/decisions.mjs';
 
 function atSimulated() {
   const runDir = initViaCli('quick_review', { seed: true });
@@ -90,3 +91,21 @@ test('rerun is refused on a legacy run and outside the material phases', () => {
   assert.equal(early.status, 2);
   assert.match(early.stderr, /simulated\|reviewed\|validated/);
 });
+
+test('a material rerun starts a fresh comparison round', () => {
+  const runDir = initViaCli('decision_review', { seed: true });
+  const stateFile = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  state.phase = 'reviewed';
+  state.status = 'human_review_needed';
+  fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`);
+  for (const id of ['C1', 'C2']) writeCandidate(runDir, id);
+  const set = bsim(['decide', runDir, '--type', 'candidate_selection', '--option', 'select', '--candidates', 'C1,C2']);
+  assert.equal(set.status, 0, set.stderr);
+  assert.equal(readState(runDir).comparison_round, 1);
+  const rerun = bsim(['rerun', runDir, '--reason', 'material assumption changed']);
+  assert.equal(rerun.status, 0, rerun.stderr);
+  assert.equal(readState(runDir).comparison_round ?? 0, 0, 'a rerun starts a fresh comparison round');
+  assert.equal(comparisonSet(runDir), null, 'the old set does not carry into the new iteration');
+});
+

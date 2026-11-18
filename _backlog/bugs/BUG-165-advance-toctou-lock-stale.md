@@ -1,58 +1,63 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-19
 severity: P1
-fix: none
+fix: run-protocol-integrity-2
 ---
 
 # BUG-165: a parked advance commits a stale phase after the lock holder moves the run
 
 ## 症状
 
-<!-- 观察到的输出 vs 契约要求的输出；引用被违反的 spec/CHARTER/test 行。不在此处诊断。 -->
+run 在 `framed`。进程 A 运行 `bsim advance --to basis`：它读到 `framed`、校验
+transition、跑 basis gates，然后在 `mutateState` 的 `.bsim.lock` 上等待。持有
+锁的进程 B 在此期间把 run 推进到 `basis` 再 `simulated` 并释放锁。A 拿到锁后
+仍把 `phase` 写成 `basis`——一个 B 已经离开的相位；A 的 gate 结果是基于旧
+相位的，`state.revision` 增加了，但相位**回退**了。期望：A 拒绝并写 0 行
+（exit 2，提示 run moved），run 保持 `simulated`。
 
 ## 根因
 
-<!-- 机制而非位置：trigger → mechanism → symptom；点名 owner（模块/符号），不写行号；
-     说出哪些相邻路径必须不受影响（boundary），以及什么观察能证伪它。 -->
+[lifecycle.mjs](../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs)
+的 `advance` 用进入函数时读到的 `state` 做 `isTransitionAllowed` 与 gates，
+之后 [state.mjs](../../packages/bizsim-pack/src/lib/state.mjs) 的
+`mutateState` 在锁内**重新读** state，却无条件执行 `draft.phase = target`；
+`mutateState` 只保证串行化，不保证“读到的前提仍然成立”。owner：
+`scripts/bsim/commands/lifecycle.mjs`（advance）+ `src/lib/state.mjs`
+（`mutateState` 没有 expectation 钩子）。boundary：没有并发 writer 的
+advance 不变；同相位修复不变；被移动的 run 必须拒绝且不写 state/CURRENT。
 
 ## 复现
 
-<!-- 最小、确定、走真实入口（CLI/tarball/client）。`runtime/` 下的脚本只是便利，
-     不是复现：把命令/输入写进卡里，或让永久回归测试成为复现。 -->
+一个进程用 `withLock` 持有 `.bsim.lock`：先 busy-wait 400ms，再
+`mutateState(basis)`、50ms 后 `mutateState(simulated)`，再持有 500ms 后释放；
+150ms 时 spawn `bsim advance <run> --to basis`。无修复：advance 最终 exit 0，
+`phase=basis`；有修复：exit 2 且 `phase=simulated`。
 
 ## 本该红的检查
 
-<!-- P0/P1：这次漏掉了哪条检查面（空间/执行/类型/入口/断言/可见性），为什么它没红；
-     没有就写 `none: this is a new face`。 -->
+执行/并发面：现有 advance 测试都是单进程、无锁竞争；没有测试在“读到前提”与
+“写入”之间插入另一个 writer，所以这条 TOCTOU 从未被测到。
 
 ## 修复编组
 
-<!-- 单修写 solo；多修写 cluster。primary 写共同契约与全组卡号，member 在 同组 写 primary。
-     编组边界是“一个契约家族（一条规则 + 必须应用它的 owner 集合）”，不是同一文件/同一波/同一症状。
-     一个 cluster 用一个 fix change：primary 卡 --issue，其余 --carried。 -->
-- 编组: <solo | cluster>
-- 共同契约: <one sentence; cluster only>
-- 同组: <BUG-xxx, ...; cluster only>
-- 不并组: <BUG-yyy: different contract; optional>
+- 编组: cluster
+- 共同契约: a run-moving operation is decided against the state it will write to — a stale expectation refuses and writes nothing, and a rerun/selection starts a fresh identity instead of reusing the old one.
+- 同组: BUG-166-rerun-stale-comparison-round, BUG-167-second-selection-replaces-set
+- 不并组: BUG-164/175/176/182/183 是 document grammar（另一 change）。
 
 ## 修好判据
 
-<!-- 永久回归 + 必须保持绿色的 boundary；测试最晚在 `已落修` 时存在。 -->
-- 永久回归: <file> :: <test title>
+- 永久回归: `tests/lib/run/state.e2e.mjs` :: `a parked advance refuses a run that moved while it waited`
 
 ## 红绿证据
 
-<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
-- 变异: `pnpm backlog:prove-red <card-id>`（反向补丁见下）
-
-```diff
-<reverse patch of the fix; must apply to HEAD>
-```
+- 先红: `node --test --test-name-pattern="a parked advance refuses a run that moved while it waited" tests/lib/run/state.e2e.mjs` -> `the parked advance must refuse a moved run (got: ... "phase": "basis" ...)`（exit 0，相位回退）
+- 后绿: 同一命令 -> pass；`phase=simulated` 保留，stderr 含 `run moved while the advance was parked`
+- 变异: `pnpm backlog:prove-red BUG-165-advance-toctou-lock-stale`（反向补丁见下）
 
 ## 修复关联
 
-<!-- 必须至少命名一个存在的系统路径（代码/测试/文档/gate），用反引号。
-     同时点名 fix change，以及扫过或有意留下的同类位置。 -->
+待修复；owner `packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs` +
+`packages/bizsim-pack/src/lib/state.mjs`。同类位置：`publish`/`publish` 的
+status 写也走 `mutateState`，但它们没有“先读后判”的窗口。

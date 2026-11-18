@@ -19,7 +19,8 @@ import {
 } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
-import { freshRun } from '../../helpers/run.mjs';
+import { bsim, confirmFrame, freshRun, initViaCli } from '../../helpers/run.mjs';
+import { at } from '../../helpers/paths.mjs';
 
 test('phase graph has no accidental skips', () => {
   assert.deepEqual(Object.keys(TRANSITIONS), PHASES);
@@ -211,3 +212,34 @@ test('appendDecision names each invalid type, option, owner, digest, and phase',
   mutateState(runDir, (state) => { state.status = 'draft_by_agent'; state.phase = 'reviewed'; });
   assert.throws(() => appendDecision(runDir, { type: 'candidate_selection', option: 'select' }), /requires --candidate/);
 });
+
+test('a parked advance refuses a run that moved while it waited', async () => {
+  const runDir = initViaCli('quick_review');
+  confirmFrame(runDir);
+  assert.equal(bsim(['advance', runDir, '--to', 'framed']).status, 0);
+  assert.equal(readState(runDir).phase, 'framed');
+  const stateModule = at('packages/bizsim-pack/src/lib/state.mjs');
+  const helper = path.join(runDir, '..', '..', 'mover.mjs');
+  fs.writeFileSync(helper, `import { withLock, mutateState } from ${JSON.stringify(stateModule)};\n`
+    + `withLock(${JSON.stringify(runDir)}, () => {\n`
+    + "  const hold = Date.now() + 400; while (Date.now() < hold) {}\n"
+    + `  mutateState(${JSON.stringify(runDir)}, (draft) => { draft.phase = 'basis'; });\n`
+    + "  const gap = Date.now() + 50; while (Date.now() < gap) {}\n"
+    + `  mutateState(${JSON.stringify(runDir)}, (draft) => { draft.phase = 'simulated'; });\n`
+    + "  const tail = Date.now() + 500; while (Date.now() < tail) {}\n"
+    + '});\n', 'utf8');
+  const mover = spawn(process.execPath, [helper], { stdio: 'ignore' });
+  const moverExit = new Promise((resolve) => mover.on('exit', resolve));
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  const child = spawn(process.execPath, [at('packages/bizsim-pack/scripts/bsim/cli.mjs'), 'advance', runDir, '--to', 'basis']);
+  let output = '';
+  child.stdout.on('data', (chunk) => { output += chunk; });
+  child.stderr.on('data', (chunk) => { output += chunk; });
+  const childExit = new Promise((resolve) => child.on('exit', resolve));
+  const code = await childExit;
+  await moverExit;
+  assert.notEqual(code, 0, `the parked advance must refuse a moved run (got: ${output})`);
+  assert.match(output, /moved while the advance was parked/);
+  assert.equal(readState(runDir).phase, 'simulated', 'the advance did not overwrite the committed phase');
+});
+

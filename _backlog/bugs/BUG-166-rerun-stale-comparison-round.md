@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-19
 severity: P2
-fix: none
+fix: run-protocol-integrity-2
 ---
 
 # BUG-166: rerun keeps the old comparison round, so the new iteration cannot reach reviewed

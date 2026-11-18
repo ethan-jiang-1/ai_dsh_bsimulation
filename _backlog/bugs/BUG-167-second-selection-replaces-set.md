@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-19
 severity: P2
-fix: none
+fix: run-protocol-integrity-2
 ---
 
 # BUG-167: a single candidate selection replaces the H1 comparison set without a PLAN revision

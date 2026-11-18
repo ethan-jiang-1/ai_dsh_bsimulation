@@ -6,7 +6,7 @@ import { appendCheckLog, appendJournal } from '../../../src/lib/ledger.mjs';
 import { templateDir } from '../../../src/lib/paths.mjs';
 import { mutateState, readState, withLock } from '../../../src/lib/state.mjs';
 
-const ARCHIVE_DIRS = ['assessment', 'candidates', 'pev', 'panel', 'work', 'scenarios', 'deliverables'];
+const ARCHIVE_DIRS = ['assessment', 'candidates', 'pev', 'panel', 'work', 'scenarios', 'deliverables', 'decisions'];
 
 export const rerun = {
   usage: 'bsim rerun <runDir> --reason <text>',
@@ -46,6 +46,8 @@ export const rerun = {
         draft.basis_digest = null;
         draft.active_candidate = null;
         draft.active_decision = null;
+        // A new iteration starts a new comparison; the old round never carries over.
+        draft.comparison_round = 0;
       });
       appendJournal(runDir, 'lead', `Rerun from iteration ${old}: ${reason}`);
       appendCheckLog(runDir, `rerun:iter-${old}`, true, `reason=${reason}; archived history/iter-${old}`);

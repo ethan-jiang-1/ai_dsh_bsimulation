@@ -186,6 +186,12 @@ export const advance = {
       draft.phase = target;
       draft.status = target === 'closed' ? 'closed_unpublished' : target === 'reviewed' ? 'human_review_needed' : 'draft_by_agent';
       if (target === 'simulated') draft.basis_digest = basisDigest(runDir);
+    }, {
+      // The transition and gates were decided on the snapshot read above; if the
+      // run moved while this advance waited for the lock, applying the target
+      // would overwrite the newer commit (even backwards).
+      expect: (fresh) => fresh.phase === state.phase && fresh.revision === state.revision,
+      staleMessage: `run moved while the advance was parked: expected ${state.phase}@${state.revision}, found a newer state; rerun bsim advance --to ${target}`,
     });
     appendCheckLog(runDir, `advance:${target}`, true, gates.length ? `gates ${gates.join('+')} PASS` : 'no gate');
     process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`);

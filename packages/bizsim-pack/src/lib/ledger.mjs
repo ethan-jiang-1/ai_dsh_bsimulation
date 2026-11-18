@@ -203,6 +203,12 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
         }
         effectiveCandidate = ids.join(',');
       } else if (option === 'select' && candidate !== 'none') {
+        // A confirmed set is the H1 fact; one selection may pick a member, but a
+        // candidate outside the set would silently replace it (BUG-167).
+        const members = comparisonSet(runDir);
+        if (members && !members.includes(candidate)) {
+          throw new Error('a single selection cannot replace the confirmed comparison set; record a PLAN revision and reconfirm the set');
+        }
         if (!/^[A-Za-z0-9._-]+$/.test(candidate)) throw new Error(`invalid candidate id: ${candidate}`);
         const dir = path.join(runDir, 'candidates', candidate);
         if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
