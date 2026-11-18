@@ -2,6 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hooksRuntime, loadBundle, settle, settleAll, stubFetch } from '../helpers/client-hooks.mjs';
 import { textOf } from '../helpers/client-bundle.mjs';
+import { saveSettings, subscribeSettings, syncSettingsLocale } from '../../packages/bizsim-pack/src/client/settings.mjs';
+
+/** Flush the promise microtasks a fetch/response chain schedules. */
+async function flushSettings() {
+  for (let i = 0; i < 6; i += 1) await new Promise((resolve) => setImmediate(resolve));
+}
 
 const WORKSPACE = '/tmp/bsim-settings-project';
 const SESSION = 'session-1';
@@ -628,3 +634,60 @@ test('the real DSH locale snapshot shape records en', async () => {
     b.runtime.dispose();
   }
 });
+
+test('a failed save still hands the pending locale off', async () => {
+  const requests = [];
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = (url, options = {}) => new Promise((resolve, reject) => {
+    requests.push({ url: String(url), method: options.method ?? 'GET', body: options.body ? JSON.parse(options.body) : null, resolve, reject });
+  });
+  const seen = [];
+  const off = subscribeSettings(WORKSPACE, (snapshot) => seen.push(snapshot));
+  try {
+    requests[0].resolve({ ok: true, status: 200, json: async () => ({ settings: settings({ locale: null }) }) });
+    await flushSettings();
+    const save = saveSettings(WORKSPACE, settings({ pace: 'fast', locale: null }));
+    syncSettingsLocale(WORKSPACE, 'en');
+    await flushSettings();
+    requests[1].resolve({ ok: false, status: 500, json: async () => ({ error: 'boom' }) });
+    await save;
+    await new Promise((resolve) => setTimeout(resolve, 650));
+    const localePosts = requests.filter((request) => request.method === 'POST'
+      && request.body && request.body.settings && request.body.settings.locale === 'en');
+    assert.ok(localePosts.length >= 1, 'the interface locale still reaches the file after a failed save');
+    for (const request of requests) {
+      if (request.method === 'POST' && !request.settled) {
+        request.resolve({ ok: true, status: 200, json: async () => ({ settings: settings({ locale: 'en' }) }) });
+      }
+    }
+    await flushSettings();
+  } finally {
+    off();
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test('a read superseded by a save does not overwrite it', async () => {
+  const requests = [];
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = (url, options = {}) => new Promise((resolve, reject) => {
+    requests.push({ method: options.method ?? 'GET', resolve, reject });
+  });
+  const seen = [];
+  const off = subscribeSettings(WORKSPACE, (snapshot) => seen.push(snapshot));
+  try {
+    const save = saveSettings(WORKSPACE, settings({ pace: 'fast' }));
+    await flushSettings();
+    requests[1].resolve({ ok: true, status: 200, json: async () => ({ settings: settings({ pace: 'fast' }) }) });
+    await save;
+    assert.equal(seen[seen.length - 1].saved, true);
+    requests[0].reject(new Error('network down'));
+    await flushSettings();
+    assert.equal(seen[seen.length - 1].error, null, 'the superseded read failure must not surface');
+    assert.equal(seen[seen.length - 1].saved, true, 'the saved form stays');
+  } finally {
+    off();
+    globalThis.fetch = previousFetch;
+  }
+});
+

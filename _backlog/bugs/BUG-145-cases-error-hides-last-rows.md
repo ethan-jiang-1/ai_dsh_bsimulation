@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: cockpit-cases-settings-freshness
 ---
 
 # BUG-145: a failed cases refresh replaces the last good rows with an error page
@@ -40,7 +40,9 @@ Cases 的 refresh 错误路径。`cockpit-cases.e2e.mjs` 覆盖初始坏 row 降
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-141（the list or form keeps its last good face）
+- 同组: BUG-141-cases-no-refetch-on-list-change（primary）
 
 ## 修好判据
 

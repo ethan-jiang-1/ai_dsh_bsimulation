@@ -262,7 +262,7 @@ import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
             setView(function (current) { return { loading: false, rows: current.rows, error: error.message }; });
           });
         return function () { alive = false; };
-      }, [key, refresh]);
+      }, [key, refresh, version[0]]);
       return { view: view, items: items, paths: paths, snapshot: snapshot };
     }
 

@@ -314,7 +314,9 @@ export function CaseCard(props) {
       if ((workspacePending || view.loading) && joined.cases.length === 0) {
         return panel(React.createElement(Skeleton, null));
       }
-      if (view.error) {
+      // A failed refresh keeps the last good rows; only a home with no rows
+      // becomes the error page.
+      if (view.error && joined.cases.length === 0) {
         return panel(React.createElement('div', null,
           React.createElement(StateBox, { error: true }, tr(t, 'cases.error') + ': ' + view.error, retryButton)));
       }
@@ -376,6 +378,7 @@ export function CaseCard(props) {
           })));
       };
       return panel(React.createElement('div', null,
+        view.error ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'cases.error') + ': ' + view.error, retryButton) : null,
         openError,
         joined.notRun ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null,
         renderGroup('needsYou', tr(t, 'cases.needsYou'), groups.needsYou),

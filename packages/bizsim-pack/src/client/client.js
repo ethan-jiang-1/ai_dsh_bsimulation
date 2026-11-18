@@ -993,7 +993,7 @@ var EN = {
             setView(function (current) { return { loading: false, rows: current.rows, error: error.message }; });
           });
         return function () { alive = false; };
-      }, [key, refresh]);
+      }, [key, refresh, version[0]]);
       return { view: view, items: items, paths: paths, snapshot: snapshot };
     }
 
@@ -1165,7 +1165,8 @@ function caseReadiness(t, ready) {
           notifySettings(current);
         })
         .catch(function (error) {
-          if (seq !== current.loadSeq) return;
+          // A read that a save already superseded must not surface its failure.
+          if (seq !== current.loadSeq || writeSeq !== current.writeSeq) return;
           current.loading = false;
           current.error = error.message;
           notifySettings(current);
@@ -1212,6 +1213,11 @@ function caseReadiness(t, ready) {
             current.saving = false;
             current.saveError = error.message;
             notifySettings(current);
+            // A failed user save must not starve a pending locale handoff: the
+            // interface language still has to reach the file.
+            if (current.localeWanted && (!next || next.locale !== current.localeWanted)) {
+              scheduleLocaleRetry(current, current.localeWanted);
+            }
             return null;
           });
       };
@@ -2479,7 +2485,9 @@ function CaseCard(props) {
       if ((workspacePending || view.loading) && joined.cases.length === 0) {
         return panel(React.createElement(Skeleton, null));
       }
-      if (view.error) {
+      // A failed refresh keeps the last good rows; only a home with no rows
+      // becomes the error page.
+      if (view.error && joined.cases.length === 0) {
         return panel(React.createElement('div', null,
           React.createElement(StateBox, { error: true }, tr(t, 'cases.error') + ': ' + view.error, retryButton)));
       }
@@ -2541,6 +2549,7 @@ function CaseCard(props) {
           })));
       };
       return panel(React.createElement('div', null,
+        view.error ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'cases.error') + ': ' + view.error, retryButton) : null,
         openError,
         joined.notRun ? React.createElement('p', { className: 'bsim-note' }, tr(t, 'cases.notRun') + ': ' + joined.notRun) : null,
         renderGroup('needsYou', tr(t, 'cases.needsYou'), groups.needsYou),

@@ -91,7 +91,8 @@ import { normalizePath } from './store.mjs';
           notifySettings(current);
         })
         .catch(function (error) {
-          if (seq !== current.loadSeq) return;
+          // A read that a save already superseded must not surface its failure.
+          if (seq !== current.loadSeq || writeSeq !== current.writeSeq) return;
           current.loading = false;
           current.error = error.message;
           notifySettings(current);
@@ -138,6 +139,11 @@ import { normalizePath } from './store.mjs';
             current.saving = false;
             current.saveError = error.message;
             notifySettings(current);
+            // A failed user save must not starve a pending locale handoff: the
+            // interface language still has to reach the file.
+            if (current.localeWanted && (!next || next.locale !== current.localeWanted)) {
+              scheduleLocaleRetry(current, current.localeWanted);
+            }
             return null;
           });
       };

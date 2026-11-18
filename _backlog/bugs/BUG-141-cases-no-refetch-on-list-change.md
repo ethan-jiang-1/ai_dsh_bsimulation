@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: cockpit-cases-settings-freshness
 ---
 
 # BUG-141: the cases home does not refetch when the workspace list changes under the same paths
@@ -40,7 +40,10 @@ workspace 的 list 更新（phase/question）”后的 refetch；`Cases` 的 ref
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: a list or form keeps its last good face: a workspace-list revision refetches the cases rows, a failed refresh keeps the rows it already had, a failed save still hands the pending locale off, and a read a save superseded never overwrites it.
+- 同组: BUG-145-cases-error-hides-last-rows, BUG-160-settings-locale-starved-by-failed-save, BUG-161-settings-read-after-save-stale
+- 不并组: BUG-140/144/162/163 是 projection store 与 Decision view（已归档）；本组是 cases 列表与 settings 表单的刷新/提交顺序。
 
 ## 修好判据
 

@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: cockpit-cases-settings-freshness
 ---
 
 # BUG-160: a failed in-flight save starves the pending locale handoff
@@ -42,7 +42,9 @@ save。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-141（the list or form keeps its last good face）
+- 同组: BUG-141-cases-no-refetch-on-list-change（primary）
 
 ## 修好判据
 

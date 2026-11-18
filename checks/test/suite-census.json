@@ -331,7 +331,7 @@
     },
     "tests/contracts/cockpit-settings-client.spec.mjs": {
       "lane": "spec",
-      "tests": 16
+      "tests": 18
     },
     "tests/contracts/cockpit-shell.spec.mjs": {
       "lane": "spec",
@@ -479,7 +479,7 @@
     },
     "tests/lib/cockpit/cockpit-cases.e2e.mjs": {
       "lane": "e2e",
-      "tests": 16
+      "tests": 18
     },
     "tests/lib/cockpit/cockpit-process.spec.mjs": {
       "lane": "spec",
