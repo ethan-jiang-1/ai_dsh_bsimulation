@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { listRuns } from '../../packages/bizsim-pack/scripts/bsim/commands/runs.mjs';
-import { BP, bsim, writeAssessment, writeBasis, writePanel, writeScenarios } from '../helpers/run.mjs';
+import { spawnSync } from 'node:child_process';
+import { BP, CLI, bsim, writeAssessment, writeBasis, writePanel, writeScenarios } from '../helpers/run.mjs';
 import { makeLegacy } from '../helpers/legacy.mjs';
 
 function root() {
@@ -257,3 +258,25 @@ test('list and index name a runs file instead of throwing ENOTDIR', () => {
     assert.doesNotMatch(result.stderr, /ENOTDIR/);
   }
 });
+
+test('list and index refuse a run bundle as workspace', () => {
+  const ws = workspace();
+  const run = initBundle(ws, 'a');
+  const listed = bsim(['list', '--workspace', run], { BSIM_WORKSPACE: '' });
+  assert.equal(listed.status, 2, listed.stdout);
+  assert.match(listed.stderr, /run bundle/);
+  const indexed = bsim(['index', '--workspace', run], { BSIM_WORKSPACE: '' });
+  assert.equal(indexed.status, 2);
+  assert.match(indexed.stderr, /run bundle/);
+  assert.equal(fs.existsSync(path.join(run, 'runs')), false, 'a refused index wrote into the run');
+});
+
+test('a valueless --workspace is a usage error', () => {
+  const ws = workspace();
+  initBundle(ws, 'a');
+  const env = { ...process.env, DSH_HOME: '', BSIM_WORKSPACE: '', BSIM_CASES: '' };
+  const result = spawnSync(process.execPath, [CLI, 'list', '--workspace'], { cwd: ws, encoding: 'utf8', env });
+  assert.equal(result.status, 2, result.stdout + result.stderr);
+  assert.match(result.stderr, /missing --workspace/);
+});
+

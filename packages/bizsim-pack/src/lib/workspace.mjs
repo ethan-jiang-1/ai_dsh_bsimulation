@@ -34,6 +34,11 @@ export function qualifiesAsWorkspace(dir) {
  */
 function refuseRunSet(resolved, shown = resolved) {
   const canonical = canonicalPath(resolved);
+  if (fs.existsSync(path.join(canonical, 'state.json'))) {
+    const parent = path.dirname(canonical);
+    const project = path.basename(parent) === 'runs' ? path.dirname(parent) : parent;
+    throw new Error(`workspace ${shown} is a run bundle, not a project directory; pass ${project} as the workspace`);
+  }
   if (qualifiesAsRunSet(canonical) && !qualifiesAsWorkspace(canonical)) {
     throw new Error(
       `workspace ${shown} is a run set, not a project directory; pass ${path.dirname(resolved)}`,

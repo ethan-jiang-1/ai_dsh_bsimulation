@@ -203,7 +203,7 @@
     },
     "tests/cli/adopt.e2e.mjs": {
       "lane": "e2e",
-      "tests": 11
+      "tests": 12
     },
     "tests/cli/archive.e2e.mjs": {
       "lane": "e2e",
@@ -223,7 +223,7 @@
     },
     "tests/cli/commands-errors.e2e.mjs": {
       "lane": "e2e",
-      "tests": 15
+      "tests": 16
     },
     "tests/cli/commands.spec.mjs": {
       "lane": "spec",
@@ -267,7 +267,7 @@
     },
     "tests/cli/runs.e2e.mjs": {
       "lane": "e2e",
-      "tests": 15
+      "tests": 17
     },
     "tests/cli/setup-boundaries.e2e.mjs": {
       "lane": "e2e",
@@ -459,11 +459,11 @@
     },
     "tests/lib/case/case-archive.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 7
     },
     "tests/lib/case/case-export.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 7
     },
     "tests/lib/case/case-tar.spec.mjs": {
       "lane": "spec",
@@ -491,7 +491,7 @@
     },
     "tests/lib/cockpit/cockpit.e2e.mjs": {
       "lane": "e2e",
-      "tests": 22
+      "tests": 23
     },
     "tests/lib/cockpit/new-case.e2e.mjs": {
       "lane": "e2e",

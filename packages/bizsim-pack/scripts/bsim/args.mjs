@@ -1,5 +1,12 @@
 import path from 'node:path';
 
+/** Flags that never carry a value; a valueless form must not eat a positional. */
+export const BOOLEAN_FLAGS = new Set([
+  'move', 'yes', 'json', 'force', 'create', 'allow-global', 'no-port', 'no-history',
+  'authorize-candidates', 'dry-run', 'legacy-rows', 'orphans', 'write', 'no-open',
+  'install', 'link', 'from-tarball', 'profile-mode', 'confine-workspace', 'data',
+]);
+
 export function parse(argv) {
   const positional = [];
   const flags = {};
@@ -8,7 +15,7 @@ export function parse(argv) {
     if (arg.startsWith('--')) {
       const key = arg.slice(2);
       const next = argv[i + 1];
-      if (!next || next.startsWith('--')) {
+      if (BOOLEAN_FLAGS.has(key) || !next || next.startsWith('--')) {
         flags[key] = true;
       } else {
         flags[key] = next;

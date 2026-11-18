@@ -14,7 +14,8 @@ export const adopt = {
   usage: 'bsim adopt <caseDir> --workspace <dir> [--move] [--slug <s>]',
   run({ positional, flags }) {
     allowFlags(flags, ['workspace', 'move', 'slug']);
-    const source = path.resolve(positional[1] ?? '');
+    if (!positional[1]) throw new Error('missing <caseDir>');
+    const source = path.resolve(positional[1]);
     if (!fs.existsSync(source) || !fs.statSync(source).isDirectory()) throw new Error(`case not found: ${source}`);
     if (!isRun(source)) throw new Error(`${source} is not a run bundle (no state.json)`);
     const workspaceFlag = optionalText(flags, 'workspace', null);

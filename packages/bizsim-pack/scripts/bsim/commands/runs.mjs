@@ -19,6 +19,7 @@ const COLUMNS = ['case', 'run_type', 'phase', 'status', 'schema', 'updated_at', 
  * third discovery contract.
  */
 export function resolveWorkspace({ explicit = null } = {}) {
+  if (explicit === true) throw new Error('missing --workspace <dir>');
   if (typeof explicit === 'string' && explicit.trim() !== '') {
     return workspaceAt(explicit, 'argument');
   }

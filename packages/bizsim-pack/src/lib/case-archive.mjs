@@ -133,13 +133,19 @@ export function purgeCase(archivedDir, { id, yes = false } = {}) {
   const state = readState(source);
   if (state.run_id !== id) throw new Error(`run id mismatch: ${state.run_id} != ${id}`);
   const archiveDir = path.dirname(source);
+  // The audit row is the purge's evidence: write it first, so a failed append
+  // leaves the case in place instead of deleting it and then reporting failure.
+  try {
+    appendAudit(archiveDir, {
+      schema: 1,
+      run_id: state.run_id,
+      basename: path.basename(source),
+      purged_at: new Date().toISOString(),
+    });
+  } catch (error) {
+    throw new Error(`purge audit failed; the archived case is unchanged: ${error.message}`);
+  }
   fs.rmSync(source, { recursive: true, force: true });
-  appendAudit(archiveDir, {
-    schema: 1,
-    run_id: state.run_id,
-    basename: path.basename(source),
-    purged_at: new Date().toISOString(),
-  });
   const sidecarFile = sidecarFor(source);
   if (fs.existsSync(sidecarFile)) fs.rmSync(sidecarFile, { force: true });
   return { purged: source, runId: state.run_id };

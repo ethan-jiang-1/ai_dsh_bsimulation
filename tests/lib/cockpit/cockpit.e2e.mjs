@@ -457,3 +457,30 @@ test('a candidate PEV-C lane appears in the projection and process detail', () =
   assert.equal(detail.pev.verdict, 'pass');
   assert.equal(detail.pev.findings.total, 1);
 });
+
+test('final refuses a symlink outside the case and non-GET methods', () => {
+  const runDir = reviewedRun();
+  writeFinal(runDir);
+  const outside = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-final-')), 'secret.txt');
+  fs.writeFileSync(outside, 'TOP-SECRET-OUTSIDE-THE-CASE');
+  fs.rmSync(path.join(runDir, 'deliverables/FINAL.md'), { force: true });
+  fs.symlinkSync(outside, path.join(runDir, 'deliverables/FINAL.md'));
+  const routes = new Map();
+  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  const response = () => {
+    const out = { status: 0, headers: {}, body: '' };
+    return { out, res: { writeHead: (status, headers) => { out.status = status; out.headers = headers; }, end: (body) => { out.body = body ?? ''; } } };
+  };
+  const url = `/bizsim/final?run=${encodeURIComponent(runDir)}`;
+  const got = response();
+  routes.get('/bizsim/final')({ url, method: 'GET' }, got.res);
+  assert.notEqual(got.out.status, 200, 'a symlinked FINAL was served');
+  assert.doesNotMatch(got.out.body, /TOP-SECRET/);
+  const posted = response();
+  routes.get('/bizsim/final')({ url, method: 'POST' }, posted.res);
+  assert.equal(posted.out.status, 405);
+  const headed = response();
+  routes.get('/bizsim/final')({ url, method: 'HEAD' }, headed.res);
+  assert.equal(headed.out.status, 405);
+});
+

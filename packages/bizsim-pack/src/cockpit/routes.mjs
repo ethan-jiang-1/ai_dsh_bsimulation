@@ -92,6 +92,11 @@ function projectionRoute(req, res) {
 }
 
 function finalRoute(req, res) {
+  const method = String(req?.method ?? 'GET').toUpperCase();
+  if (method !== 'GET') {
+    send(res, 405, { error: 'FINAL is a read-only route; use GET', code: 'method-not-allowed' });
+    return;
+  }
   const onRunSet = runSetRefusal(req);
   if (onRunSet) {
     send(res, 404, { error: 'this workspace is a run set, not a project directory', ...onRunSet });
@@ -109,6 +114,18 @@ function finalRoute(req, res) {
   const file = path.join(run, 'deliverables/FINAL.md');
   if (!fs.existsSync(file)) {
     send(res, 404, { error: 'FINAL.md not found', code: 'no-final' });
+    return;
+  }
+  // A symlinked FINAL can name any file on the host; the case's FINAL is a real
+  // file inside the case, never a link out of it.
+  let stat = null;
+  try {
+    stat = fs.lstatSync(file);
+  } catch {
+    stat = null;
+  }
+  if (!stat || !stat.isFile()) {
+    send(res, 400, { error: 'FINAL.md is not a readable regular file inside the case; a symlink, directory, or special file is refused', code: 'symlink-final' });
     return;
   }
   let final = '';

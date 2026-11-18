@@ -149,3 +149,15 @@ test('import refuses a file target and a non-empty target', () => {
   fs.writeFileSync(path.join(nonempty, 'keep'), 'x');
   assert.throws(() => importCase(out, nonempty), /not empty/);
 });
+
+test('a symlink --out inside the case is refused', () => {
+  const runDir = caseDir();
+  const outside = path.join(path.dirname(runDir), 'outside.tar');
+  fs.writeFileSync(outside, 'outside-content');
+  const link = path.join(runDir, 'export.tar');
+  fs.symlinkSync(outside, link);
+  assert.throws(() => exportCase(runDir, { out: link, force: true }), /inside the case|symlink/);
+  assert.equal(fs.readFileSync(outside, 'utf8'), 'outside-content', 'the outside target is untouched');
+  assert.equal(fs.lstatSync(link).isSymbolicLink(), true, 'the symlink is not replaced by a tar');
+});
+

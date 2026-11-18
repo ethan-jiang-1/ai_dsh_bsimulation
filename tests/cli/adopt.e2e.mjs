@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
 import { packRoot } from '../../packages/bizsim-pack/src/lib/paths.mjs';
 import { BP, tempDir } from '../helpers/paths.mjs';
-import { bsim as runBsim } from '../helpers/run.mjs';
+import { bsim as runBsim, CLI } from '../helpers/run.mjs';
 
 function bsim(args, env = {}) {
   return runBsim(args, { DSH_HOME: '', ...env });
@@ -131,8 +131,10 @@ test('adopt names a missing workspace, a bad slug, and an absent source', () => 
   assert.match(bsim(['adopt', path.join(base, 'nope'), '--workspace', ws]).stderr, /case not found/);
 });
 
-test('adopt with no positional resolves the current directory and refuses it', () => {
-  assert.match(bsim(['adopt']).stderr, /is not a run bundle/);
+test('adopt with no positional is a usage error, not a cwd guess', () => {
+  const result = bsim(['adopt']);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /missing <caseDir>/);
 });
 
 test('adopt accepts an explicit slug', () => {
@@ -173,3 +175,16 @@ test('adopt refuses a symlink in the source case', () => {
   assert.equal(fs.existsSync(path.join(ws, 'runs')), false, 'a refused symlink copy left a run set');
   assert.ok(fs.existsSync(run), 'the source stays intact');
 });
+
+test('a missing caseDir is a usage error even inside a run', () => {
+  const base = tmp();
+  const run = makeRun(base);
+  const ws = path.join(base, 'project');
+  fs.mkdirSync(ws);
+  const env = { ...process.env, DSH_HOME: '', BSIM_HOME: '', BSIM_WORKSPACE: '' };
+  const result = spawnSync(process.execPath, [CLI, 'adopt', '--workspace', ws, '--move'], { cwd: run, encoding: 'utf8', env });
+  assert.equal(result.status, 2, result.stdout + result.stderr);
+  assert.match(result.stderr, /missing <caseDir>|missing run directory/);
+  assert.ok(fs.existsSync(run), 'the source run is not deleted');
+});
+

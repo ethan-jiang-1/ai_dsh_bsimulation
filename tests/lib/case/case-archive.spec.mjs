@@ -107,3 +107,13 @@ test('restore rolls back the move when the audit append fails', () => {
   assert.equal(fs.existsSync(archived.sidecar), true, 'the sidecar stays');
 });
 
+test('a failed purge audit leaves the case and names the failure', () => {
+  const runDir = caseDir();
+  const archived = archiveCase(runDir, { yes: true });
+  const archiveDir = path.dirname(archived.to);
+  fs.rmSync(path.join(archiveDir, '_audit.jsonl'), { force: true });
+  fs.mkdirSync(path.join(archiveDir, '_audit.jsonl'));
+  assert.throws(() => purgeCase(archived.to, { id: archived.runId, yes: true }), /EISDIR|directory|audit/);
+  assert.ok(fs.existsSync(archived.to), 'a failed audit deleted the archived case');
+});
+

@@ -232,3 +232,14 @@ test('trace --events reports an unlinked session', () => {
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /no session linked/);
 });
+
+test('a boolean flag does not consume the next positional', () => {
+  const source = freshRun();
+  const ws = path.join(path.dirname(path.dirname(source)), 'other-workspace');
+  fs.mkdirSync(ws, { recursive: true });
+  const result = bsim(['adopt', '--move', source, '--workspace', ws], { DSH_HOME: '', BSIM_WORKSPACE: '' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(fs.existsSync(source), false, '--move applied to the source positional after the flag');
+  assert.ok(fs.existsSync(path.join(ws, 'runs', 'case-run', 'state.json')));
+});
+
