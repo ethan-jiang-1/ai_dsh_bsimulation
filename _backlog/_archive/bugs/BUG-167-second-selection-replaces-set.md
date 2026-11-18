@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-19
 severity: P2
 fix: run-protocol-integrity-2
+review: agent
+reviewed: 2026-11-19
+reviewer: subagent:b04026e0-9b6b-410f-8467-8c685c9cab10
+review_note: backlog:prove-red BUG-167-second-selection-replaces-set RED then GREEN (its own named regression, minimal patch)
 ---
 
 # BUG-167: a single candidate selection replaces the H1 comparison set without a PLAN revision
@@ -75,4 +79,4 @@ index adb8a9e..e1c5e0e 100644
 
 ## 修复关联
 
-fixed by `run-protocol-integrity-2`；owner `packages/bizsim-pack/src/lib/state.mjs` + `packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs`（165）、`.../rerun.mjs`（166）、`src/lib/ledger.mjs`（167），回归在 `tests/lib/run/comparison-set.e2e.mjs`。`ledger` 的 `--candidate` 分支在已确认 set 外拒绝；不含 rerun/state。
+fixed by `run-protocol-integrity-2`；owner `packages/bizsim-pack/src/lib/ledger.mjs`，回归在 `tests/lib/run/comparison-set.e2e.mjs`。`ledger` 的 `--candidate` 分支在已确认 set 外拒绝；不含 rerun/state。

@@ -9,12 +9,20 @@ Define the phase protocol, the single state writer, and the BP/Basis freeze.
 ### Requirement: Phases advance only through bsim
 
 A run SHALL advance only along the declared phase graph, and only through
-`bsim advance`. Illegal transitions SHALL fail without changing state.
+`bsim advance`. Illegal transitions SHALL fail without changing state. An advance that
+decided its target from a state snapshot SHALL refuse when the run moved before the write
+(another writer committed a phase), leaving the newer state untouched.
 
 #### Scenario: Skip a phase
 
 - **WHEN** a run at `intake` requests `simulated`
 - **THEN** the command fails and `state.json` is unchanged
+
+#### Scenario: A run that moved while the advance waited
+
+- **WHEN** an advance read `framed`, parked on the case lock, and another writer committed
+  `simulated` before the lock was released
+- **THEN** the advance fails naming the moved run and writes no phase
 
 ### Requirement: state.json has exactly one writer
 
@@ -255,7 +263,12 @@ For a v4+ run, `assessment/ASSESSMENT.md` and the active candidate `PLAN.md` SHA
 
 ### Requirement: PEV follows the active candidate
 
-For a v4+ run, PEV-C SHALL be read per confirmed set member, each with an append-only history keyed by candidate, PLAN digest, comparison round, iteration, and verdict. H2 SHALL wait for a current-round pass on every member. A PLAN revision SHALL invalidate that member's pass and require an H1 answer confirming unchanged membership, then full-set re-comparison. Each candidate SHALL get one attempt plus two retries; after both fail the run stays blocked with no disposition, H2, or FINAL.
+For a v4+ run, PEV-C SHALL be read per confirmed set member, with append-only history
+keyed by candidate, PLAN digest, round, iteration, and verdict. H2 SHALL wait for a
+current-round pass on every member. A PLAN revision SHALL invalidate that member's pass and
+require an H1 set answer confirming unchanged membership. A single selection SHALL NOT
+replace a confirmed set. Each candidate gets one attempt plus two retries; after both fail
+the run stays blocked with no disposition, H2, or FINAL.
 
 #### Scenario: One candidate remains unvalidated
 
@@ -286,6 +299,8 @@ For a v4+ run, PEV-C SHALL be read per confirmed set member, each with an append
 
 - **WHEN** a run at `candidates` requests a PEV-C check without selecting a member of the confirmed comparison set for the next attempt
 - **THEN** the PEV gate fails naming the missing target attempt
+
+#### Scenario: A changed candidate plan after PEV-C
 
 #### Scenario: A changed candidate plan after PEV-C
 
@@ -592,12 +607,21 @@ that declares a version SHALL fail the gate instead of skipping the contract.
 
 ### Requirement: A current run's rerun is a material iteration
 
-For a v4+ run at `simulated|reviewed|validated`, `bsim rerun` SHALL move `assessment/`, `candidates/`, `pev/`, `panel/`, `work/`, `scenarios/`, and `deliverables/` to `history/iter-<old>/`, restore the templates, increment `iteration`, return to `basis`, and clear `basis_digest`, `active_candidate`, and `active_decision`. It SHALL keep `input/`, `basis/`, and the record, and SHALL NOT write a second state store.
+For a v4+ run at `simulated|reviewed|validated`, `bsim rerun` SHALL move `assessment/`,
+`candidates/`, `pev/`, `panel/`, `work/`, `scenarios/`, and `deliverables/` to
+`history/iter-<old>/`, restore the templates, increment `iteration`, return to `basis`,
+and clear `basis_digest`, `active_candidate`, `active_decision`, and the comparison round.
+It SHALL keep `input/`, `basis/`, and the record, and SHALL NOT write a second state store.
 
 #### Scenario: A rerun after simulation
 
 - **WHEN** a v4+ run at `simulated` reruns
 - **THEN** the phase is `basis`, the iteration is incremented, and the old evidence is under `history/iter-<old>/`
+
+#### Scenario: A fresh comparison round
+
+- **WHEN** a run with a confirmed comparison set and `comparison_round: 1` reruns
+- **THEN** the new iteration starts at round 0 and the old set does not arm the candidate route
 
 ### Requirement: Current research is one approved, frozen batch
 

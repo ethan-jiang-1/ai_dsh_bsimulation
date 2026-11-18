@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-19
 severity: P2
 fix: run-protocol-integrity-2
+review: agent
+reviewed: 2026-11-19
+reviewer: subagent:b04026e0-9b6b-410f-8467-8c685c9cab10
+review_note: backlog:prove-red BUG-166-rerun-stale-comparison-round RED then GREEN (its own named regression, minimal patch)
 ---
 
 # BUG-166: rerun keeps the old comparison round, so the new iteration cannot reach reviewed
@@ -88,4 +92,4 @@ index 918cd9d..03c2de3 100644
 
 ## 修复关联
 
-fixed by `run-protocol-integrity-2`；owner `packages/bizsim-pack/src/lib/state.mjs` + `packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs`（165）、`.../rerun.mjs`（166）、`src/lib/ledger.mjs`（167），回归在 `tests/lib/run/failure-rerun.e2e.mjs`。`rerun` 把 `decisions/` 归档并清 `comparison_round`；不含 state/ledger。
+fixed by `run-protocol-integrity-2`；owner `packages/bizsim-pack/scripts/bsim/commands/rerun.mjs`，回归在 `tests/lib/run/failure-rerun.e2e.mjs`。`rerun` 把 `decisions/` 归档并清 `comparison_round`；不含 state/ledger。
