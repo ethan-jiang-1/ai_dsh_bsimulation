@@ -75,7 +75,7 @@ test('a repo path in a command flag is red in a packed document', () => {
   }).join('\n');
 
   assert.match(flag('Run `bsim pack --out=docs/x.md`.\n'), /repository-only path/, 'equals flag');
-  assert.match(flag('Run `bsim pack --out: docs/x.md`.\n'), /repository-only path/, 'colon flag');
+  assert.match(flag('Run `bsim pack --out:docs/x.md`.\n'), /repository-only path/, 'colon flag (no space: the old whitespace boundary does not cover it)');
 
   // URL, pack-relative token, and a diff block stay clean.
   assert.equal(artifactViolations({

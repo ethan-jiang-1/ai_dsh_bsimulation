@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-18
 severity: P2
 fix: packed-doc-flag-paths
@@ -49,12 +49,28 @@ Observed：`[]`；Expected：一条 `repository-only path` 错误。
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a repo path in a command flag is red in a packed document" tests/checks/release/artifact-clean.test.mjs` -> `--out=docs/x.md` 返回 `[]`（边界类只有空白/括号/引号）
+- 后绿: 同一命令 -> pass；`node --test tests/checks/release/artifact-clean.test.mjs` 7 pass；真树 `checkPackArtifact` 0 错误
+- 变异: `pnpm backlog:prove-red BUG-129-artifact-packed-doc-flag`（反向补丁见下）
+
+```diff
+diff --git b/checks/release/artifact.mjs a/checks/release/artifact.mjs
+index ea6fa1a..e3d9f80 100644
+--- b/checks/release/artifact.mjs
++++ a/checks/release/artifact.mjs
+@@ -47,8 +47,8 @@ const CLIENT_BUNDLE = 'src/client/client.js';
+ // so a future asset there would be a build input, not a runtime file.
+ /** A shipped document addresses an installed reader: a repository path is a URL, not a checkout path. */
+ const REPO_ONLY = /(^|\/)(docs|tests|checks|tools|openspec|_backlog|packages|runtime|vendor|snapshots)\//;
+-/** A command or sentence can carry the path mid-token: `node --test tests/x.spec.mjs`, `--out=docs/x.md`. */
+-const REPO_ONLY_ANY = /(^|[\s(（"'`=:])(docs|tests|checks|tools|openspec|_backlog|packages|runtime|vendor|snapshots)\//;
++/** A command or sentence can carry the path mid-token: `node --test tests/x.spec.mjs`. */
++const REPO_ONLY_ANY = /(^|[\s(（"'`])(docs|tests|checks|tools|openspec|_backlog|packages|runtime|vendor|snapshots)\//;
+ 
+ /** Drop ```diff/~~~diff blocks: a reverse patch is data, not a document claim. */
+ function withoutDiffFences(text) {
+```
 
 ## 修复关联
 
-待修复；owner `checks/release/artifact.mjs`。同类位置：
-`--out:docs/x`、`--input=docs/x` 等 flag 形状；修复者应先定义“path 前后什么边界
-算 claim”，再写负例。
+fixed by `packed-doc-flag-paths`；落地 `checks/release/artifact.mjs` 的 `REPO_ONLY_ANY`（边界类加 `=`/`:`），回归在 `tests/checks/release/artifact-clean.test.mjs`。同类位置：URL 豁免、pack-relative token、diff 围栏不变。
