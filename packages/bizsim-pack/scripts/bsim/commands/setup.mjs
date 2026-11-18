@@ -56,6 +56,11 @@ function commandOf(invocation, args) {
   return [invocation.file, ...invocation.args, ...args].map(shellQuote).join(' ');
 }
 
+/** The path a `--dsh` flag should name: a node-run host's script, else the binary. */
+function probeOf(invocation) {
+  return invocation.args.length > 0 ? invocation.args[0] : invocation.file;
+}
+
 function profileBundles(manifest) {
   const bundles = manifest?.dsh?.profile?.bundles;
   if (!Array.isArray(bundles)) throw new Error('profile manifest has no dsh.profile.bundles array');
@@ -131,7 +136,7 @@ export const setup = {
     const requestedWorkspace = flags.workspace !== undefined
       ? flags.workspace
       : (envWorkspace !== '' ? envWorkspace : (existing?.workspace?.path ?? null));
-    // Validate the flags before touching the host: a usage error must not probe
+    // Validate the port before touching the host: a usage error must not probe
     // or start anything.
     const port = numberFlag(flags, 'port', DEFAULT_PORT);
     // Preflight the host before `--create` makes a directory: a missing dsh must
@@ -224,7 +229,8 @@ export const setup = {
       ...(wsTarget ? [`bsim init --workspace ${shellQuote(wsTarget)} --bp <bp> --type quick_review`] : []),
       `bsim doctor --home ${shellQuote(home)} --profile ${shellQuote(profile)}`
         + (wsTarget ? ` --workspace ${shellQuote(wsTarget)}` : '')
-        + (invocation.file !== 'dsh' ? ` --dsh ${shellQuote(invocation.file)}` : ''),
+        // A node-run host is probed through its script, not through `node`.
+        + (probeOf(invocation) !== 'dsh' ? ` --dsh ${shellQuote(probeOf(invocation))}` : ''),
       '',
     ].join('\n'));
     return 0;

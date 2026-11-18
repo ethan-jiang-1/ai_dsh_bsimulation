@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-18
 severity: P2
 fix: setup-doctor-hygiene
@@ -53,12 +53,47 @@ deployment 的 setup/doctor 一致性：setup “No workspace given” 成功 vs
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="the doctor command setup prints for a no-workspace setup exits 0" tests/cli/setup.e2e.mjs` -> no-workspace setup 打印的 doctor 命令退出 1
+- 后绿: 同一命令 -> pass；`pnpm test:e2e` 47 files pass
+- 变异: `pnpm backlog:prove-red BUG-157-setup-prints-failing-doctor-without-workspace`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
+index 23c5cba..6fea8b6 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
+@@ -222,9 +216,7 @@ export const setup = {
+       `bsim: ${shellQuote(cli)}`,
+       record.dshCommand,
+       ...(wsTarget ? [`bsim init --workspace ${shellQuote(wsTarget)} --bp <bp> --type quick_review`] : []),
+-      `bsim doctor --home ${shellQuote(home)} --profile ${shellQuote(profile)}`
+-        + (wsTarget ? ` --workspace ${shellQuote(wsTarget)}` : '')
+-        + (invocation.file !== 'dsh' ? ` --dsh ${shellQuote(invocation.file)}` : ''),
++      `bsim doctor --home ${shellQuote(home)} --profile ${shellQuote(profile)}`,
+       '',
+     ].join('\n'));
+     return 0;
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
+index 48c77b1..3299139 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
+@@ -219,13 +206,7 @@ export const doctor = {
+     if (workspaceError) {
+       add('workspace', false, workspaceError);
+     } else if (!workspace) {
+-      // A no-workspace setup is a valid deployment (deployment spec): the printed
+-      // doctor command must not fail on the absence it recorded.
+-      if (setup && flags.workspace === undefined && (process.env.BSIM_WORKSPACE || '').trim() === '') {
+-        add('workspace', false, 'no workspace recorded; pass --workspace <dir> to check one', 'warning');
+-      } else {
+-        add('workspace', false, 'no workspace; pass --workspace <dir> or rerun bsim setup --workspace <dir>');
+-      }
++      add('workspace', false, 'no workspace; pass --workspace <dir> or rerun bsim setup --workspace <dir>');
+     } else {
+       add('workspace', isDirectory(workspace), workspace);
+       const runsStat = statOf(casesRoot);
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/scripts/bsim/commands/doctor.mjs` +
-`setup.mjs`。同类位置：
-[BUG-147](BUG-147-doctor-fails-normal-version-upgrade.md) 的 doctor 误报。
+fixed by `setup-doctor-hygiene`；owner `packages/bizsim-pack/scripts/bsim/commands/{setup,doctor}.mjs`，回归在 `tests/cli/setup.e2e.mjs`。本卡的补丁只含 reintroduce 自己症状的最小 hunk（157/158 共享 setup 的打印 hunk；158/159 共享 doctor 的 `setupRecordChecks` hunk，因为两处修复相邻）。

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-18
 severity: P2
 fix: setup-doctor-hygiene
@@ -53,11 +53,43 @@ protected root，没有测 missing dsh。
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a failed dsh preflight leaves no created workspace" tests/cli/setup-boundaries.e2e.mjs` -> `--create` 先建目录，missing dsh 后退出 2 但目录留下
+- 后绿: 同一命令 -> pass；`pnpm test:e2e` 47 files pass
+- 变异: `pnpm backlog:prove-red BUG-150-setup-create-residue`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
+index 23c5cba..6fea8b6 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
+@@ -131,14 +129,6 @@ export const setup = {
+     const requestedWorkspace = flags.workspace !== undefined
+       ? flags.workspace
+       : (envWorkspace !== '' ? envWorkspace : (existing?.workspace?.path ?? null));
+-    // Validate the flags before touching the host: a usage error must not probe
+-    // or start anything.
+-    const port = numberFlag(flags, 'port', DEFAULT_PORT);
+-    // Preflight the host before `--create` makes a directory: a missing dsh must
+-    // not leave a workspace behind.
+-    const invocation = dshInvocation(flags);
+-    const version = dshVersion(invocation);
+-    if (!version) throw new Error('dsh not found; install DSH or pass --dsh <path> (or set DSH_BIN)');
+     let wsTarget = null;
+     if (requestedWorkspace !== null && requestedWorkspace !== undefined) {
+       if (typeof requestedWorkspace !== 'string' || requestedWorkspace.trim() === '') throw new Error('missing --workspace <dir>');
+@@ -147,6 +137,10 @@ export const setup = {
+       // setup must not leave a workspace inside the home or the pack.
+       wsTarget = assertWorkspace(candidate, { packRoot: pack.root, home, create: flags.create === true });
+     }
++    const port = numberFlag(flags, 'port', DEFAULT_PORT);
++    const invocation = dshInvocation(flags);
++    const version = dshVersion(invocation);
++    if (!version) throw new Error('dsh not found; install DSH or pass --dsh <path> (or set DSH_BIN)');
+ 
+     ensureDirectory(home, 'home');
+     const env = { ...process.env, DSH_HOME: home, ...(wsTarget ? { BSIM_WORKSPACE: wsTarget } : {}) };
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/scripts/bsim/commands/setup.mjs`。同类位置：
-[BUG-149](BUG-149-setup-valueless-port-records-one.md) 的 setup 先写后验。
+fixed by `setup-doctor-hygiene`；owner `packages/bizsim-pack/scripts/bsim/commands/{setup,doctor}.mjs`，回归在 `tests/cli/setup-boundaries.e2e.mjs`。本卡的补丁只含 reintroduce 自己症状的最小 hunk（157/158 共享 setup 的打印 hunk；158/159 共享 doctor 的 `setupRecordChecks` hunk，因为两处修复相邻）。

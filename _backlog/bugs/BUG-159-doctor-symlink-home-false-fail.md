@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-18
 severity: P2
 fix: setup-doctor-hygiene
@@ -52,12 +52,53 @@ home” 与 setup home normalization。现有
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a symlinked spelling of the same home passes" tests/installation/setup-doctor-boundaries.e2e.mjs` -> 同一 home 的 symlink 拼写让 setup-home FAIL
+- 后绿: 同一命令 -> pass；`pnpm test:e2e` 47 files pass
+- 变异: `pnpm backlog:prove-red BUG-159-doctor-symlink-home-false-fail`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
+index f1217d9..3299139 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
+@@ -75,35 +75,6 @@ function writableParent(dir) {
+   }
+ }
+ 
+-/** The setup-record rows: recorded home/profile must describe this home/profile. */
+-function setupRecordChecks({ setup, home, profile, allProfiles, add }) {
+-  const sameTree = (left, right) => {
+-    try {
+-      return fs.realpathSync(left) === fs.realpathSync(right);
+-    } catch {
+-      return path.resolve(left) === path.resolve(right);
+-    }
+-  };
+-  if (setup) {
+-    const sameHome = sameTree(setup.home, home);
+-    add('setup-home', sameHome, sameHome
+-      ? setup.home
+-      : `setup.json records ${setup.home}; rerun bsim setup for ${home}`);
+-    const sameProfile = setup.profile === profile;
+-    add('setup-profile', sameProfile, sameProfile
+-      ? setup.profile
+-      : `setup.json records profile ${setup.profile}, selected ${profile}; rerun bsim setup`);
+-  } else if (allProfiles.length === 0 && fs.existsSync(setupPath(home))) {
+-    add('setup-record', false,
+-      `${setupPath(home)} holds no profile records; rerun bsim setup`,
+-      'error');
+-  } else if (allProfiles.length > 0) {
+-    add('setup-record', false,
+-      `no setup record for profile ${profile}; recorded: ${allProfiles.map((entry) => entry.profile).join(', ')}; rerun bsim setup`,
+-      'warning');
+-  }
+-}
+-
+ export const doctor = {
+   usage: 'bsim doctor [--home <dir>] [--profile <name>] [--workspace <dir>] [--port <n>] [--dsh <path>] [--no-port] [--json] [--data]',
+   async run({ flags }) {
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/scripts/bsim/commands/doctor.mjs` +
-`setup.mjs`。同类位置：
-[BUG-147](BUG-147-doctor-fails-normal-version-upgrade.md) 的 doctor 误报。
+fixed by `setup-doctor-hygiene`；owner `packages/bizsim-pack/scripts/bsim/commands/{setup,doctor}.mjs`，回归在 `tests/installation/setup-doctor-boundaries.e2e.mjs`。本卡的补丁只含 reintroduce 自己症状的最小 hunk（157/158 共享 setup 的打印 hunk；158/159 共享 doctor 的 `setupRecordChecks` hunk，因为两处修复相邻）。

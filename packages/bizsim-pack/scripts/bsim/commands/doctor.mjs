@@ -117,8 +117,11 @@ export const doctor = {
 
     add('home', isDirectory(home), home);
     // The setup record names the dsh this installation was made with; using it
-    // keeps a custom (non-PATH) host diagnosable.
-    const invocation = dshInvocation({ ...flags, dsh: flags.dsh ?? setup?.dsh });
+    // keeps a custom (non-PATH) host diagnosable. A node-run host is rebuilt from
+    // its script (an `--dsh` naming `node` would probe Node itself).
+    const givenDsh = typeof flags.dsh === 'string' && flags.dsh !== '' ? flags.dsh : undefined;
+    const recordedDsh = Array.isArray(setup?.dshArgs) && setup.dshArgs.length > 0 ? setup.dshArgs[0] : setup?.dsh;
+    const invocation = dshInvocation({ ...flags, dsh: givenDsh ?? recordedDsh });
     const version = dshVersion(invocation);
     add('dsh', Boolean(version), version ?? `${invocation.file} --version failed; install DSH or pass --dsh`);
 

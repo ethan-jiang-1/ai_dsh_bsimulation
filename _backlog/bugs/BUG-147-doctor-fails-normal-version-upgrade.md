@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-18
 severity: P2
 fix: setup-doctor-hygiene
@@ -57,11 +57,31 @@ records a different pack version" 只改 record 的 version、digest 保持相�
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a version-changing upgrade is a doctor warning, not a failure" tests/cli/setup.e2e.mjs` -> 版本升级后 digest 检查 FAIL，doctor 退出 1
+- 后绿: 同一命令 -> pass；`pnpm test:e2e` 47 files pass
+- 变异: `pnpm backlog:prove-red BUG-147-doctor-fails-normal-version-upgrade`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
+index 48c77b1..3299139 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
+@@ -180,12 +170,9 @@ export const doctor = {
+             ? `setup.json records ${recorded}`
+             : `setup.json records ${recorded}, installed ${installedVersion}; rerun bsim setup`, 'warning');
+           const sameDigest = setup.pack.digest === installedIdentity.digest;
+-          // A version-changing upgrade is normal: the record is stale, not broken.
+-          // A same-version digest change is a tampered or mixed install.
+           add('setup-pack-digest', sameDigest, sameDigest
+             ? installedIdentity.digest
+-            : `setup.json records ${setup.pack.digest}, installed ${installedIdentity.digest}; rerun bsim setup or reinstall the recorded pack`,
+-            sameVersion ? 'error' : 'warning');
++            : `setup.json records ${setup.pack.digest}, installed ${installedIdentity.digest}; rerun bsim setup or reinstall the recorded pack`);
+         }
+       } catch (error) {
+         add('pack-installed', false, `${installedManifest} is unreadable: ${error.message}`);
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/scripts/bsim/commands/doctor.mjs`。同类位置：
-[BUG-149](BUG-149-setup-valueless-port-records-one.md) 的 setup/doctor 记录一致性。
+fixed by `setup-doctor-hygiene`；owner `packages/bizsim-pack/scripts/bsim/commands/{setup,doctor}.mjs`，回归在 `tests/cli/setup.e2e.mjs`。本卡的补丁只含 reintroduce 自己症状的最小 hunk（157/158 共享 setup 的打印 hunk；158/159 共享 doctor 的 `setupRecordChecks` hunk，因为两处修复相邻）。

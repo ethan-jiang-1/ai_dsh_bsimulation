@@ -525,3 +525,20 @@ test('doctor uses the recorded dsh when no --dsh is given', () => {
   assert.equal(payload.checks.find((check) => check.id === 'dsh').detail, '0.2.1-rc.2', 'the recorded fake host is the one probed');
 });
 
+test('a node-script host is printed and probed as the script', () => {
+  const { root, home, workspace } = temp();
+  const script = path.join(root, 'host.mjs');
+  fs.writeFileSync(script, "if (process.argv[2] === '--version') console.log('0.2.1-rc.2');\n", 'utf8');
+  const setup = bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', script], { DSH_HOME: '' });
+  assert.equal(setup.status, 0, setup.stderr);
+  const record = JSON.parse(fs.readFileSync(path.join(home, 'bizsim/setup.json'), 'utf8'));
+  const doc = record.schema === 2 ? record.profiles.bizsim : record;
+  assert.equal(doc.dsh, process.execPath);
+  assert.deepEqual(doc.dshArgs, [script]);
+  const printed = setup.stdout.split('\n').find((line) => line.startsWith('bsim doctor'));
+  assert.match(printed, new RegExp(`--dsh '${script.replaceAll('/', '\\/')}'`), 'the printed command names the script, not node');
+  const doctor = bsim(['doctor', '--home', home, '--profile', 'bizsim', '--workspace', workspace, '--no-port', '--json'], { DSH_HOME: '', DSH_BIN: '' });
+  assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
+  assert.equal(JSON.parse(doctor.stdout).checks.find((check) => check.id === 'dsh').detail, '0.2.1-rc.2');
+});
+

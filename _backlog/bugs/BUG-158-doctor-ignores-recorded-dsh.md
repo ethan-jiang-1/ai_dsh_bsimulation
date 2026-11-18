@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-18
 severity: P2
 fix: setup-doctor-hygiene
@@ -53,13 +53,50 @@ deployment 的 setup record（pack identity、CLI path、start command）与 doc
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="doctor uses the recorded dsh when no --dsh is given" tests/cli/setup.e2e.mjs` -> doctor 不读 setup.json 的 dsh，打印的命令也不带 --dsh
+- 后绿: 同一命令 -> pass；`pnpm test:e2e` 47 files pass
+- 变异: `pnpm backlog:prove-red BUG-158-doctor-ignores-recorded-dsh`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
+index f1217d9..3299139 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
+@@ -116,13 +87,28 @@ export const doctor = {
+     const add = (id, ok, detail, level = 'error') => checks.push({ id, ok, detail, level });
+ 
+     add('home', isDirectory(home), home);
+-    // The setup record names the dsh this installation was made with; using it
+-    // keeps a custom (non-PATH) host diagnosable.
+-    const invocation = dshInvocation({ ...flags, dsh: flags.dsh ?? setup?.dsh });
++    const invocation = dshInvocation(flags);
+     const version = dshVersion(invocation);
+     add('dsh', Boolean(version), version ?? `${invocation.file} --version failed; install DSH or pass --dsh`);
+ 
+-    setupRecordChecks({ setup, home, profile, allProfiles, add });
++    if (setup) {
++      const sameHome = path.resolve(setup.home) === path.resolve(home);
++      add('setup-home', sameHome, sameHome
++        ? setup.home
++        : `setup.json records ${setup.home}; rerun bsim setup for ${home}`);
++      const sameProfile = setup.profile === profile;
++      add('setup-profile', sameProfile, sameProfile
++        ? setup.profile
++        : `setup.json records profile ${setup.profile}, selected ${profile}; rerun bsim setup`);
++    } else if (allProfiles.length === 0 && fs.existsSync(setupPath(home))) {
++      add('setup-record', false,
++        `${setupPath(home)} holds no profile records; rerun bsim setup`,
++        'error');
++    } else if (allProfiles.length > 0) {
++      add('setup-record', false,
++        `no setup record for profile ${profile}; recorded: ${allProfiles.map((entry) => entry.profile).join(', ')}; rerun bsim setup`,
++        'warning');
++    }
+ 
+     const dir = profileDir(home, profile);
+     let manifest = null;
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/scripts/bsim/commands/doctor.mjs` +
-`setup.mjs`。同类位置：
-[BUG-157](BUG-157-setup-prints-failing-doctor-without-workspace.md) 的 setup
-输出与 doctor 不一致。
+fixed by `setup-doctor-hygiene`；owner `packages/bizsim-pack/scripts/bsim/commands/{setup,doctor}.mjs`，回归在 `tests/cli/setup.e2e.mjs`。本卡的补丁只含 reintroduce 自己症状的最小 hunk（157/158 共享 setup 的打印 hunk；158/159 共享 doctor 的 `setupRecordChecks` hunk，因为两处修复相邻）。

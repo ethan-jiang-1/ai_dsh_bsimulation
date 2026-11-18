@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-18
 severity: P2
 fix: setup-doctor-hygiene
@@ -49,11 +49,26 @@ CLI 的 required-value 约定。现有 setup 测试覆盖 0/70000/非数字，�
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a valueless --port is a usage error, not port 1" tests/cli/setup.e2e.mjs` -> valueless `--port` 记录成 1，退出 0
+- 后绿: 同一命令 -> pass；`pnpm test:e2e` 47 files pass
+- 变异: `pnpm backlog:prove-red BUG-149-setup-valueless-port-records-one`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
+index 23c5cba..6fea8b6 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/setup.mjs
+@@ -27,8 +27,6 @@ const PACK_NAME = 'dsh-bizsim-pack';
+ 
+ function numberFlag(flags, name, fallback) {
+   if (flags[name] === undefined) return fallback;
+-  // A valueless flag parses as `true`; Number(true) is 1, a port nobody asked for.
+-  if (typeof flags[name] === 'boolean') throw new Error(`--${name} must be a TCP port`);
+   const value = Number(flags[name]);
+   if (!Number.isInteger(value) || value < 1 || value > 65535) throw new Error(`--${name} must be a TCP port`);
+   return value;
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/scripts/bsim/commands/setup.mjs`。同类位置：
-[BUG-150](BUG-150-setup-create-residue.md) 的 setup 在验证前写状态。
+fixed by `setup-doctor-hygiene`；owner `packages/bizsim-pack/scripts/bsim/commands/{setup,doctor}.mjs`，回归在 `tests/cli/setup.e2e.mjs`。本卡的补丁只含 reintroduce 自己症状的最小 hunk（157/158 共享 setup 的打印 hunk；158/159 共享 doctor 的 `setupRecordChecks` hunk，因为两处修复相邻）。
