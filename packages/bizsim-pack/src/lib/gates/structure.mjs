@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { exists, read } from '../read.mjs';
-import { hasLine } from '../md.mjs';
 import { basisDigest } from '../digest.mjs';
 import { hasDecisionTypeAt } from '../ledger.mjs';
 import { readState, sha256 } from '../state.mjs';
@@ -48,6 +47,56 @@ const V8_BASE = [
 
 const PHASE_ORDER = ['intake', 'framed', 'basis', 'simulated', 'reviewed', 'candidates', 'validated', 'closed'];
 const LONG_RUNS = ['stress_test', 'decision_review'];
+
+/** CURRENT.md must agree with every field it derives from state (BUG-142). */
+function compassErrors(compass, state) {
+  const errors = [];
+  const expected = [
+    ['phase', state.phase],
+    ['run_type', state.run_type],
+    ['language', ['zh', 'en'].includes(state.language) ? state.language : 'zh'],
+    ['iteration', String(state.iteration)],
+    ['schema', Number.isInteger(state.run_schema_version) ? String(state.run_schema_version) : 'legacy'],
+    ['active_decision', state.active_decision ?? 'none'],
+    ['active_candidate', state.active_candidate ?? 'none'],
+  ];
+  for (const [field, value] of expected) {
+    if (compassValue(compass, field) !== String(value)) {
+      errors.push(`CURRENT.md is not derived from state.json (${field} mismatch)`);
+    }
+  }
+  if (!String(compassValue(compass, 'status') ?? '').endsWith(` (${state.status})`)) {
+    errors.push('CURRENT.md is not derived from state.json (status mismatch)');
+  }
+  return errors;
+}
+
+/** A present BP.source.json note is data: it must match state and stay relative (BUG-153). */
+function bpNoteErrors(runDir, state) {
+  const file = path.join(runDir, 'input/BP.source.json');
+  if (!exists(file)) return [];
+  try {
+    const note = JSON.parse(read(file));
+    const errors = [];
+    if (note.schema !== 1) errors.push('input/BP.source.json schema is not 1');
+    if (note.sha256 !== state.bp_sha256) errors.push('input/BP.source.json sha256 does not match bp_sha256');
+    if (typeof note.name !== 'string' || note.name === '' || /[\\/]/.test(note.name)) {
+      errors.push('input/BP.source.json name is not a basename');
+    }
+    return errors;
+  } catch (error) {
+    return [`input/BP.source.json: ${error.message}`];
+  }
+}
+
+/** The value of one `- <field>: <value>` compass line, or null. */
+function compassValue(text, field) {
+  for (const line of String(text).split('\n')) {
+    const match = new RegExp(`^- ${field}: (.*)$`).exec(line.trim());
+    if (match) return match[1].trim();
+  }
+  return null;
+}
 
 function hasIteration(dir) {
   if (!fs.existsSync(dir)) return false;
@@ -100,12 +149,13 @@ export function checkStructure(runDir) {
     if (!exists(path.join(runDir, rel))) errors.push(`missing ${rel}`);
   }
   if (state) {
-    if (Number.isInteger(state.run_schema_version)) {
-      const record = checkRecord(runDir);
-      if (!record.ok) errors.push(...record.errors);
-      if (state.run_schema_version >= 3 && !exists(path.join(runDir, 'frame/GOAL.md'))) {
-        errors.push('missing frame/GOAL.md');
-      }
+    // The record is compared even when the state lost its version: a record that
+    // declares one is evidence against reading the run as legacy.
+    const record = checkRecord(runDir);
+    if (!record.ok) errors.push(...record.errors);
+    if (Number.isInteger(state.run_schema_version) && state.run_schema_version >= 3
+      && !exists(path.join(runDir, 'frame/GOAL.md'))) {
+      errors.push('missing frame/GOAL.md');
     }
     if (v8 && LONG_RUNS.includes(state.run_type) && PHASE_ORDER.indexOf(state.phase) >= PHASE_ORDER.indexOf('simulated')) {
       if (!hasIteration(path.join(runDir, 'pev/a'))) errors.push('missing pev/a/iter-<n> for a long run');
@@ -116,9 +166,8 @@ export function checkStructure(runDir) {
       if (actual !== state.bp_sha256) errors.push('input/BP.md does not match bp_sha256');
     }
     const current = path.join(runDir, 'CURRENT.md');
-    if (exists(current) && !hasLine(read(current), `- phase: ${state.phase}`)) {
-      errors.push('CURRENT.md is not derived from state.json (phase mismatch)');
-    }
+    if (exists(current)) errors.push(...compassErrors(read(current), state));
+    errors.push(...bpNoteErrors(runDir, state));
     const final = path.join(runDir, 'deliverables/FINAL.md');
     if (exists(final)) {
       const allowed = ['reviewed', 'validated', 'closed'];

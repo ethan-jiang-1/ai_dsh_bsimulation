@@ -31,6 +31,24 @@ test('init records the BP basename, digest, and capture time', () => {
   assert.match(source.captured_at, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
 });
 
+test('a present BP.source.json note must match state and stay relative', () => {
+  const { runDir } = freshRun();
+  initRun({ runDir, bpPath: BP, runType: 'quick_review' });
+  assert.equal(runGate(runDir, 'structure').ok, true, 'the fresh note passes');
+
+  const file = path.join(runDir, 'input/BP.source.json');
+  const original = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, original.replace(/"sha256": "[a-f0-9]+"/, `"sha256": "${'a'.repeat(64)}"`));
+  const digest = runGate(runDir, 'structure');
+  assert.equal(digest.ok, false, 'a tampered digest must fail');
+  assert.match(digest.errors.join('; '), /BP\.source\.json/);
+
+  fs.writeFileSync(file, original.replace(/"name": "[^"]+"/, '"name": "/srv/private/bp.md"'));
+  const name = runGate(runDir, 'structure');
+  assert.equal(name.ok, false, 'a path in the name must fail');
+  assert.match(name.errors.join('; '), /BP\.source\.json/);
+});
+
 test('the provenance note never carries the source directory', () => {
   const { runDir } = freshRun();
   initRun({ runDir, bpPath: BP, runType: 'quick_review' });

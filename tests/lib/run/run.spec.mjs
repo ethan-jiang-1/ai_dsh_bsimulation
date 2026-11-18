@@ -14,6 +14,20 @@ function freshRun(type = 'stress_test') {
   return makeRun({ type });
 }
 
+test('duplicate D-IDs are rejected', () => {
+  const runDir = freshRun('quick_review');
+  writeBasis(runDir);
+  writeAssessment(runDir);
+  const file = path.join(runDir, 'assessment/DECISIONS.md');
+  const text = fs.readFileSync(file, 'utf8');
+  const row = text.split('\n').find((line) => line.startsWith('| D-001 |'));
+  assert.ok(row, 'the fixture has a D-001 row');
+  fs.writeFileSync(file, `${text.trimEnd()}\n${row}\n`);
+  const result = runGate(runDir, 'assessment');
+  assert.equal(result.ok, false, 'a duplicate id must not satisfy the assessment gate');
+  assert.match(result.errors.join('; '), /D-001/);
+});
+
 test('init creates a structurally valid run', () => {
   const runDir = freshRun();
   const result = runGate(runDir, 'structure');

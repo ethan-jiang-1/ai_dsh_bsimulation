@@ -25,6 +25,14 @@ function sourceLedger(runDir) {
 }
 
 function checkSettlement(runDir, rows, errors) {
+  // One id, one row: the settlement map would otherwise silently keep the last.
+  const seen = new Set();
+  for (const cells of rows) {
+    const id = cells[0];
+    if (!/^D-\d+$/.test(id)) continue;
+    if (seen.has(id)) errors.push(`${id} appears more than once in assessment/DECISIONS.md`);
+    else seen.add(id);
+  }
   const sources = sourceLedger(runDir);
   const ledger = decisionRows(runDir);
   const known = new Map(rows.map((cells) => [cells[0], cells]));

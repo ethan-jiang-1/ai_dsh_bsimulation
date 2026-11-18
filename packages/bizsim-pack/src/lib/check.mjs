@@ -10,7 +10,7 @@ import { checkFrame } from './gates/frame.mjs';
 import { checkPanel } from './gates/panel.mjs';
 import { checkPev } from './gates/pev.mjs';
 import { checkPlan } from './gates/plan.mjs';
-import { checkRecord } from './gates/record.mjs';
+import { checkRecord, declaredRecordVersion } from './gates/record.mjs';
 import { checkReview } from './gates/review.mjs';
 import { checkScenario } from './gates/scenario.mjs';
 import { checkSources } from './gates/sources.mjs';
@@ -73,7 +73,10 @@ function gateApplies(gate, version) {
 function runSchemaVersion(runDir) {
   try {
     const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
-    return Number.isInteger(state.run_schema_version) ? state.run_schema_version : 0;
+    if (Number.isInteger(state.run_schema_version)) return state.run_schema_version;
+    // A version-declaring record means the state lost its version, not that the
+    // run is legacy: use the record so the gates run and the mismatch is reported.
+    return declaredRecordVersion(runDir) ?? 0;
   } catch {
     return null;
   }

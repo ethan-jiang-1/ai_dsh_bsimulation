@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: run-record-integrity
 ---
 
 # BUG-153: BP.source.json identity can disagree with state and leak an absolute path
@@ -41,7 +41,9 @@ note 仍有效，没有改 note 或跑 gate。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-142（the run's records are cross-checked with state）
+- 同组: BUG-142-current-md-partial-derived-check（primary）
 
 ## 修好判据
 

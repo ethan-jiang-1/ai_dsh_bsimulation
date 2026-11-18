@@ -627,7 +627,7 @@
     },
     "tests/lib/run/bp-source.spec.mjs": {
       "lane": "spec",
-      "tests": 3
+      "tests": 4
     },
     "tests/lib/run/comparison-set.e2e.mjs": {
       "lane": "e2e",
@@ -683,7 +683,7 @@
     },
     "tests/lib/run/run-record.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 7
     },
     "tests/lib/run/run-settings.spec.mjs": {
       "lane": "spec",
@@ -691,11 +691,11 @@
     },
     "tests/lib/run/run.spec.mjs": {
       "lane": "spec",
-      "tests": 24
+      "tests": 25
     },
     "tests/lib/run/state.e2e.mjs": {
       "lane": "e2e",
-      "tests": 15
+      "tests": 16
     }
   }
 }

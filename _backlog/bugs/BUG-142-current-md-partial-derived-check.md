@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: run-record-integrity
 ---
 
 # BUG-142: structure checks only CURRENT.md phase, not the rest of its derived state
@@ -38,7 +38,10 @@ boundary：真正的 phase 不匹配仍红；`CURRENT.md` 缺失/额外行不改
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: a run's own records are cross-checked with state — the compass must carry every state-derived field, a RUN_RECORD that declares a version means the state is not legacy, a BP.source note must match state and stay relative, and a register may not carry one id twice.
+- 同组: BUG-143-schema-downgrade-skips-gates, BUG-153-bp-source-identity-ungated, BUG-154-assessment-duplicate-d-ids
+- 不并组: BUG-151/152/155/156 是 final/panel 的结算与证据（另一 change）；本组是 run 记录/结构的交叉核对。
 
 ## 修好判据
 

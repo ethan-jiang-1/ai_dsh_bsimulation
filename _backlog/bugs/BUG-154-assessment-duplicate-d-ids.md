@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: run-record-integrity
 ---
 
 # BUG-154: the assessment register accepts duplicate D-IDs and final resolves them last-wins
@@ -40,7 +40,9 @@ duplicate D-*；did-settlement 只覆盖未知/rejected/draft。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-142（the run's records are cross-checked with state）
+- 同组: BUG-142-current-md-partial-derived-check（primary）
 
 ## 修好判据
 

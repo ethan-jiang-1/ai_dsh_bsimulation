@@ -43,6 +43,21 @@ test('a legacy run has no record obligation and is skipped, not passed', () => {
   assert.deepEqual(set.legacy, ['record']);
 });
 
+test('a v11 RUN_RECORD with a missing state version is not legacy', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  const file = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  delete state.run_schema_version;
+  fs.writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`);
+  const record = runGate(runDir, 'record');
+  assert.equal(record.ok, false, 'the record still declares a version');
+  assert.notEqual(record.legacy, true);
+  assert.match(record.errors.join('; '), /run_schema_version/);
+  const structure = runGate(runDir, 'structure');
+  assert.equal(structure.ok, false);
+  assert.match(structure.errors.join('; '), /run_schema_version/);
+});
+
 test('gate applicability follows the run schema version', () => {
   assert.deepEqual(phaseGates('quick_review', 'closed', 0), ['structure', 'final']);
   assert.deepEqual(phaseGates('quick_review', 'closed', 1), ['structure', 'record', 'final']);

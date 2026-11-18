@@ -18,6 +18,7 @@ import {
   withLock,
 } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { freshRun } from '../../helpers/run.mjs';
 
 test('phase graph has no accidental skips', () => {
@@ -90,6 +91,27 @@ test('CURRENT is derived from state', () => {
   assert.match(text, /- session_id: none/);
   assert.match(text, /## Next action/);
   assert.match(text, /H0/);
+});
+
+test('CURRENT.md must match every derived field, not only phase', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  const compass = path.join(runDir, 'CURRENT.md');
+  const good = fs.readFileSync(compass, 'utf8');
+  assert.equal(runGate(runDir, 'structure').ok, true, 'the fresh compass passes');
+  for (const [from, to] of [
+    ['- status: agent working (draft_by_agent)', '- status: blocked by agent (blocked_by_agent)'],
+    ['- language: zh', '- language: en'],
+    ['- iteration: 0', '- iteration: 99'],
+    ['- schema: 11', '- schema: 10'],
+    ['- run_type: quick_review', '- run_type: stress_test'],
+    ['- active_decision: none', '- active_decision: DEC-001'],
+  ]) {
+    assert.ok(good.includes(from), `the fresh compass has ${from}`);
+    fs.writeFileSync(compass, good.replace(from, to), 'utf8');
+    const result = runGate(runDir, 'structure');
+    assert.equal(result.ok, false, `${from} must not satisfy structure`);
+    assert.match(result.errors.join('; '), /CURRENT\.md/, from);
+  }
 });
 
 test('validateState rejects a status outside the declared enum', () => {

@@ -20,10 +20,30 @@ const PACK_FIELDS = ['agent_pack_name', 'agent_pack_version', 'agent_pack_digest
  * A legacy run (no `run_schema_version`) has no record contract and reports
  * `legacy`, not PASS; the caller must not count it as a satisfied gate.
  */
+/** The version `RUN_RECORD.md` declares, or null when the record has none. */
+export function declaredRecordVersion(runDir) {
+  const file = path.join(runDir, 'RUN_RECORD.md');
+  if (!exists(file)) return null;
+  const table = sectionTable(read(file), 'Identity');
+  const row = table?.data.find((cells) => cells[0] === 'run_schema_version');
+  const version = Number(row?.[1]);
+  return Number.isInteger(version) ? version : null;
+}
+
 export function checkRecord(runDir) {
   const { state, error } = readRunState(runDir);
   if (error) return { ok: false, errors: [error] };
   if (!Number.isInteger(state.run_schema_version)) {
+    // A version-less state is legacy only when the run's own record says nothing:
+    // deleting the field from a v11 state must not skip the record contract.
+    const declared = declaredRecordVersion(runDir);
+    if (declared !== null) {
+      return {
+        ok: false,
+        errors: [`state.json lost run_schema_version; RUN_RECORD.md declares ${declared}`],
+        legacy: false,
+      };
+    }
     return { ok: true, errors: [], legacy: true, note: 'legacy: no run_schema_version' };
   }
   const file = path.join(runDir, 'RUN_RECORD.md');

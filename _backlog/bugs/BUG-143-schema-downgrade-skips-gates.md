@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: run-record-integrity
 ---
 
 # BUG-143: deleting run_schema_version downgrades a v11 run and skips seven gates
@@ -44,7 +44,9 @@ boundary：真正的 legacy run（没有 `RUN_RECORD`、没有 v11 字段）仍�
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-142（the run's records are cross-checked with state）
+- 同组: BUG-142-current-md-partial-derived-check（primary）
 
 ## 修好判据
 
