@@ -236,7 +236,7 @@ test('FINAL Human decision record must cite the H2 decision', () => {
   assert.match(result.errors.join('; '), /H2 decision/);
 });
 
-test('FINAL source map resolves B-* and evidence files', () => {
+test('FINAL source map resolves basis ids and evidence files', () => {
   const runDir = atReviewed();
   assert.equal(bsim(['decide', runDir, '--type', 'candidate_disposition', '--option', 'adopt', '--owner', 'operator']).status, 0);
   writeFinal(runDir);
