@@ -395,12 +395,12 @@ missing terminal phase SHALL fail.
 
 ### Requirement: A gate reads document structure, not fenced text
 
-A gate that requires a Markdown section, a table, or a key line SHALL accept it only when
-the grammar accepts it: a real block outside fenced code, a table with header, delimiter,
-and equal-width rows, or a case-insensitive `key: value` line (`G14`). A required section
-SHALL carry content — prose lines or table data rows; headings, table scaffolds, and
-fences alone SHALL NOT satisfy it. Fenced examples and quoted copies SHALL NOT satisfy any
-structural read in any gate, including `panel`.
+A gate that requires a section, a table, or a key line SHALL accept it only when the
+grammar accepts it: a real unfenced block, a table with header/delimiter/equal-width rows,
+or a case-insensitive `key: value` line. A required section SHALL carry content — prose or
+table data rows; headings, scaffolds, and fences alone SHALL NOT satisfy it. A register
+SHALL NOT carry one id twice. Fenced examples and quoted copies SHALL NOT satisfy any
+structural read, including `panel`.
 
 #### Scenario: A fenced heading does not satisfy the gate
 
@@ -441,6 +441,11 @@ structural read in any gate, including `panel`.
 
 - **WHEN** a required table keeps its header and delimiter but has no data row
 - **THEN** the gate fails naming the section as having no data rows
+
+#### Scenario: A duplicate register id
+
+- **WHEN** `assessment/DECISIONS.md` carries the same `D-*` id twice
+- **THEN** the assessment gate fails naming the duplicated id
 
 ### Requirement: The artifact grammar is one contract
 

@@ -1,58 +1,63 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: run-record-integrity
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:99bba8a3-0558-4339-9b19-762a63ca6dfb
+review_note: backlog:prove-red BUG-154-assessment-duplicate-d-ids RED then GREEN (its own named regression); shared record-cross-check patch, each card's test is its own
 ---
 
-# BUG-142: structure checks only CURRENT.md phase, not the rest of its derived state
+# BUG-154: the assessment register accepts duplicate D-IDs and final resolves them last-wins
 
 ## 症状
 
-`CURRENT.md` 自己写着 “Derived compass. Do not edit. Regenerate with `bsim status`”，
-但 `structure` 只核对 `- phase:` 一行。把 `- status:` 改成 `blocked_by_agent`、
-`- language:` 改成 `en`、`- iteration:` 改成 `99` 后，`runGate('structure')` 仍然
-`ok:true`，`errors:[]`。模型读到的 compass 与 `state.json` 不一致，gate 不报。
+`assessment/DECISIONS.md` 里出现两条 `D-001`（一条 accepted、一条 draft）时，
+`bsim check --gate assessment` 仍然 `PASS assessment`。FINAL 的
+`didStatuses` 用 `statuses.set(cells[0], …)` 建 Map，后一条覆盖前一条；如果
+draft 在后，一个未 settled 的 D-ID 可以被 FINAL 当成 settled 引用。D-ID 是
+identity key，重复行应红。
 
 ## 根因
 
-[structure.mjs](../../packages/bizsim-pack/src/lib/gates/structure.mjs) 的
-`CURRENT.md` 检查只有
-`hasLine(read(current), '- phase: ' + state.phase)`；`status`、`language`、
-`iteration`、`posture`、`schema`、`active_decision`、`active_candidate` 都没有
-和 state 对照。owner：`packages/bizsim-pack/src/lib/gates/structure.mjs`。
-boundary：真正的 phase 不匹配仍红；`CURRENT.md` 缺失/额外行不改变现有行为；
-派生的其它字段要一致。证伪：改这三个字段让 structure 红，这个观察就不成立。
+[assessment.mjs](../../packages/bizsim-pack/src/lib/gates/assessment.mjs) 的
+register 解析没有 duplicate 检查；[final.mjs](../../packages/bizsim-pack/src/lib/gates/final.mjs)
+的 `didStatuses` 是 last-wins Map。owner：
+`packages/bizsim-pack/src/lib/gates/assessment.mjs` +
+`packages/bizsim-pack/src/lib/gates/final.mjs`。boundary：未知 D、rejected、
+draft 仍红；单条 D 的现有状态不变；重复 D 要红。证伪：两条 D-001 让
+assessment 红，这个观察就不成立。
 
 ## 复现
 
-`node runtime/tmp/explore/contract-first/probe-identity-current.mjs`：
-`runGate('structure')` → `{ok:true, errors:[]}`；CURRENT.md 保留
-`blocked_by_agent` / `en` / `99`，而 state 是 `draft_by_agent` / `zh` / `0`。
-探针用真 `freshRun`。
+`runtime/tmp/explore/contract-first/identity/probe1.mjs` 的 P7；真 CLI：
+`node packages/bizsim-pack/scripts/bsim/cli.mjs check <p7> --gate assessment` →
+`PASS assessment`。重复行是 accepted + draft 两个 identity。
 
 ## 本该红的检查
 
-`CURRENT.md` 的“derived”契约。现有 `run-record.spec.mjs` / `state.e2e.mjs`
-覆盖 RUN_RECORD 和 phase 派生，没有覆盖 CURRENT 的 status/language/iteration。
+assessment 的 D-ID identity-keyed register（`openspec/specs/assessment/spec.md`）
+与 run-protocol 的 “Only settled D-IDs support a conclusion”。现有
+[run.spec.mjs](../../tests/lib/run/run.spec.mjs) 有 duplicate B-* 测试，没有
+duplicate D-*；did-settlement 只覆盖未知/rejected/draft。
 
 ## 修复编组
 
 - 编组: cluster
-- 共同契约: a run's own records are cross-checked with state — the compass must carry every state-derived field, a RUN_RECORD that declares a version means the state is not legacy, a BP.source note must match state and stay relative, and a register may not carry one id twice.
-- 同组: BUG-143-schema-downgrade-skips-gates, BUG-153-bp-source-identity-ungated, BUG-154-assessment-duplicate-d-ids
-- 不并组: BUG-151/152/155/156 是 final/panel 的结算与证据（另一 change）；本组是 run 记录/结构的交叉核对。
+- 共同契约: see BUG-142（the run's records are cross-checked with state）
+- 同组: BUG-142-current-md-partial-derived-check（primary）
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/state.e2e.mjs` :: `CURRENT.md must match every derived field, not only phase`
-  同时保持 phase mismatch、RUN_RECORD、BP hash、basis freeze 的现有检查。
+- 永久回归: `tests/lib/run/run.spec.mjs` :: `duplicate D-IDs are rejected`
+  同时保持 duplicate B、未知 D、settled/rejected/draft 的现有行为。
 
 ## 红绿证据
 
-- 先红: `node --test --test-name-pattern="CURRENT.md must match every derived field, not only phase" tests/lib/run/state.e2e.mjs` -> 把 `- status:`/`- language:`/`- iteration:` 改掉后 structure 仍绿（只查 phase）
+- 先红: `node --test --test-name-pattern="duplicate D-IDs are rejected" tests/lib/run/run.spec.mjs` -> 同一个 `D-001` 出现两次 assessment 仍绿，settlement 后者覆盖前者
 - 后绿: 同一命令 -> pass；四个文件 52 tests pass
-- 变异: `pnpm backlog:prove-red BUG-142-current-md-partial-derived-check`（反向补丁见下）
+- 变异: `pnpm backlog:prove-red BUG-154-assessment-duplicate-d-ids`（反向补丁见下）
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/check.mjs a/packages/bizsim-pack/src/lib/check.mjs
@@ -118,6 +123,59 @@ index 720553a..1bb4d48 100644
  
    let state = null;
    try {
+diff --git b/packages/bizsim-pack/src/lib/gates/final.mjs a/packages/bizsim-pack/src/lib/gates/final.mjs
+index 0209582..4aec4fa 100644
+--- b/packages/bizsim-pack/src/lib/gates/final.mjs
++++ a/packages/bizsim-pack/src/lib/gates/final.mjs
+@@ -1,7 +1,7 @@
+ import path from 'node:path';
+ import { decisionRows, hasDecisionTypeAt, latestDecision } from '../ledger.mjs';
+ import { exists, read } from '../read.mjs';
+-import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.mjs';
++import { sectionBody, sectionTable, topHeaderValue } from '../md.mjs';
+ import { readState } from '../state.mjs';
+ import { briefDigest, readBrief, readRegion, regionDigest } from '../brief.mjs';
+ import { parseDocument, registerRows } from '../document.mjs';
+@@ -103,10 +103,8 @@ export function checkFinal(runDir) {
+   const v9 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 9;
+   const sections = v9 ? V9_FINAL_SECTIONS : FINAL_SECTIONS;
+   for (const section of sections) {
+-    // Evidence map has its own empty-table check; Open gaps has its own disclosure check.
+-    if (section === 'Evidence map' || section === 'Open gaps') continue;
++    if (section === 'Evidence map') continue;
+     if (sectionBody(text, section) === null) errors.push(`FINAL missing section: ${section}`);
+-    else if (!hasSectionContent(text, section)) errors.push(`FINAL section is empty: ${section}`);
+   }
+   if (/\b(TBD|TODO)\b/i.test(text)) errors.push('FINAL contains TBD/TODO');
+ 
+@@ -127,17 +125,6 @@ export function checkFinal(runDir) {
+ 
+   const v5 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 5;
+   const statuses = v5 ? didStatuses(runDir) : new Map();
+-  if (v5) {
+-    const file = path.join(runDir, 'assessment/DECISIONS.md');
+-    if (exists(file)) {
+-      const ids = new Set();
+-      for (const cells of registerRows(parseDocument(read(file)), /^D-\d+$/)) {
+-        if (!/^D-\d+$/.test(cells[0])) continue;
+-        if (ids.has(cells[0])) errors.push(`assessment/DECISIONS.md lists ${cells[0]} more than once`);
+-        else ids.add(cells[0]);
+-      }
+-    }
+-  }
+   const disposition = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated']);
+ 
+   if (v5) {
+@@ -175,8 +162,7 @@ export function checkFinal(runDir) {
+     }
+   }
+   const openGaps = sectionBody(text, 'Open gaps');
+-  if (openGaps === null) errors.push('FINAL missing section: Open gaps');
+-  else if (!hasSectionContent(text, 'Open gaps')) errors.push('FINAL Open gaps is empty; disclose a gap or write "none"');
++  if (openGaps !== null && openGaps === '') errors.push('FINAL Open gaps is empty; disclose a gap or write "none"');
+   if (!hasDecisionTypeAt(runDir, 'candidate_disposition', ['reviewed', 'validated'])) {
+     errors.push('decisions/DECISIONS.md has no candidate_disposition (H2) row recorded at reviewed or validated');
+   }
 diff --git b/packages/bizsim-pack/src/lib/gates/record.mjs a/packages/bizsim-pack/src/lib/gates/record.mjs
 index d10d93e..8762a73 100644
 --- b/packages/bizsim-pack/src/lib/gates/record.mjs
@@ -154,7 +212,7 @@ index d10d93e..8762a73 100644
    }
    const file = path.join(runDir, 'RUN_RECORD.md');
 diff --git b/packages/bizsim-pack/src/lib/gates/structure.mjs a/packages/bizsim-pack/src/lib/gates/structure.mjs
-index 1441dc0..4d20a84 100644
+index c8b0370..4d20a84 100644
 --- b/packages/bizsim-pack/src/lib/gates/structure.mjs
 +++ a/packages/bizsim-pack/src/lib/gates/structure.mjs
 @@ -1,6 +1,7 @@
@@ -165,7 +223,7 @@ index 1441dc0..4d20a84 100644
  import { basisDigest } from '../digest.mjs';
  import { hasDecisionTypeAt } from '../ledger.mjs';
  import { readState, sha256 } from '../state.mjs';
-@@ -48,56 +49,6 @@ const V8_BASE = [
+@@ -48,64 +49,6 @@ const V8_BASE = [
  const PHASE_ORDER = ['intake', 'framed', 'basis', 'simulated', 'reviewed', 'candidates', 'validated', 'closed'];
  const LONG_RUNS = ['stress_test', 'decision_review'];
  
@@ -181,12 +239,20 @@ index 1441dc0..4d20a84 100644
 -    ['active_decision', state.active_decision ?? 'none'],
 -    ['active_candidate', state.active_candidate ?? 'none'],
 -  ];
+-  // A pre-field legacy compass may simply lack a line the current writer emits;
+-  // a versioned run's compass must carry every field.
+-  const versioned = Number.isInteger(state.run_schema_version);
 -  for (const [field, value] of expected) {
--    if (compassValue(compass, field) !== String(value)) {
+-    const actual = compassValue(compass, field);
+-    if (actual === null && !versioned) continue;
+-    if (actual !== String(value)) {
 -      errors.push(`CURRENT.md is not derived from state.json (${field} mismatch)`);
 -    }
 -  }
--  if (!String(compassValue(compass, 'status') ?? '').endsWith(` (${state.status})`)) {
+-  const status = compassValue(compass, 'status');
+-  if (status !== null && !status.endsWith(` (${state.status})`)) {
+-    errors.push('CURRENT.md is not derived from state.json (status mismatch)');
+-  } else if (status === null && versioned) {
 -    errors.push('CURRENT.md is not derived from state.json (status mismatch)');
 -  }
 -  return errors;
@@ -222,7 +288,7 @@ index 1441dc0..4d20a84 100644
  function hasIteration(dir) {
    if (!fs.existsSync(dir)) return false;
    return fs.readdirSync(dir).some((name) => /^iter-\d+$/.test(name));
-@@ -149,13 +100,12 @@ export function checkStructure(runDir) {
+@@ -157,13 +100,12 @@ export function checkStructure(runDir) {
      if (!exists(path.join(runDir, rel))) errors.push(`missing ${rel}`);
    }
    if (state) {
@@ -242,7 +308,7 @@ index 1441dc0..4d20a84 100644
      }
      if (v8 && LONG_RUNS.includes(state.run_type) && PHASE_ORDER.indexOf(state.phase) >= PHASE_ORDER.indexOf('simulated')) {
        if (!hasIteration(path.join(runDir, 'pev/a'))) errors.push('missing pev/a/iter-<n> for a long run');
-@@ -166,8 +116,9 @@ export function checkStructure(runDir) {
+@@ -174,8 +116,9 @@ export function checkStructure(runDir) {
        if (actual !== state.bp_sha256) errors.push('input/BP.md does not match bp_sha256');
      }
      const current = path.join(runDir, 'CURRENT.md');
@@ -258,6 +324,6 @@ index 1441dc0..4d20a84 100644
 
 ## 修复关联
 
-fixed by `run-record-integrity`；落地 `src/lib/gates/structure.mjs` 的 `compassErrors`（status/run_type/language/iteration/schema/active decision/candidate 逐字段核对），回归在 `tests/lib/run/state.e2e.mjs`。
+fixed by `run-record-integrity`；落地 `src/lib/gates/assessment.mjs` 的重复 id 扫描，回归在 `tests/lib/run/run.spec.mjs`。
 
 本组四张卡共享同一次结构性回退（四个 gate/helper 的同一 hunk 集）：`prove-red` 各自只跑自己的命名测试。

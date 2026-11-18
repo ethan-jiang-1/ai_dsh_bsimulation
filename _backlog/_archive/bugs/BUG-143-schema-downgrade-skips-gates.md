@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-18
 severity: P2
 fix: run-record-integrity
+review: agent
+reviewed: 2026-11-18
+reviewer: subagent:99bba8a3-0558-4339-9b19-762a63ca6dfb
+review_note: backlog:prove-red BUG-143-schema-downgrade-skips-gates RED then GREEN (its own named regression); shared record-cross-check patch, each card's test is its own
 ---
 
 # BUG-143: deleting run_schema_version downgrades a v11 run and skips seven gates
@@ -123,6 +127,59 @@ index 720553a..1bb4d48 100644
  
    let state = null;
    try {
+diff --git b/packages/bizsim-pack/src/lib/gates/final.mjs a/packages/bizsim-pack/src/lib/gates/final.mjs
+index 0209582..4aec4fa 100644
+--- b/packages/bizsim-pack/src/lib/gates/final.mjs
++++ a/packages/bizsim-pack/src/lib/gates/final.mjs
+@@ -1,7 +1,7 @@
+ import path from 'node:path';
+ import { decisionRows, hasDecisionTypeAt, latestDecision } from '../ledger.mjs';
+ import { exists, read } from '../read.mjs';
+-import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.mjs';
++import { sectionBody, sectionTable, topHeaderValue } from '../md.mjs';
+ import { readState } from '../state.mjs';
+ import { briefDigest, readBrief, readRegion, regionDigest } from '../brief.mjs';
+ import { parseDocument, registerRows } from '../document.mjs';
+@@ -103,10 +103,8 @@ export function checkFinal(runDir) {
+   const v9 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 9;
+   const sections = v9 ? V9_FINAL_SECTIONS : FINAL_SECTIONS;
+   for (const section of sections) {
+-    // Evidence map has its own empty-table check; Open gaps has its own disclosure check.
+-    if (section === 'Evidence map' || section === 'Open gaps') continue;
++    if (section === 'Evidence map') continue;
+     if (sectionBody(text, section) === null) errors.push(`FINAL missing section: ${section}`);
+-    else if (!hasSectionContent(text, section)) errors.push(`FINAL section is empty: ${section}`);
+   }
+   if (/\b(TBD|TODO)\b/i.test(text)) errors.push('FINAL contains TBD/TODO');
+ 
+@@ -127,17 +125,6 @@ export function checkFinal(runDir) {
+ 
+   const v5 = Number.isInteger(state?.run_schema_version) && state.run_schema_version >= 5;
+   const statuses = v5 ? didStatuses(runDir) : new Map();
+-  if (v5) {
+-    const file = path.join(runDir, 'assessment/DECISIONS.md');
+-    if (exists(file)) {
+-      const ids = new Set();
+-      for (const cells of registerRows(parseDocument(read(file)), /^D-\d+$/)) {
+-        if (!/^D-\d+$/.test(cells[0])) continue;
+-        if (ids.has(cells[0])) errors.push(`assessment/DECISIONS.md lists ${cells[0]} more than once`);
+-        else ids.add(cells[0]);
+-      }
+-    }
+-  }
+   const disposition = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated']);
+ 
+   if (v5) {
+@@ -175,8 +162,7 @@ export function checkFinal(runDir) {
+     }
+   }
+   const openGaps = sectionBody(text, 'Open gaps');
+-  if (openGaps === null) errors.push('FINAL missing section: Open gaps');
+-  else if (!hasSectionContent(text, 'Open gaps')) errors.push('FINAL Open gaps is empty; disclose a gap or write "none"');
++  if (openGaps !== null && openGaps === '') errors.push('FINAL Open gaps is empty; disclose a gap or write "none"');
+   if (!hasDecisionTypeAt(runDir, 'candidate_disposition', ['reviewed', 'validated'])) {
+     errors.push('decisions/DECISIONS.md has no candidate_disposition (H2) row recorded at reviewed or validated');
+   }
 diff --git b/packages/bizsim-pack/src/lib/gates/record.mjs a/packages/bizsim-pack/src/lib/gates/record.mjs
 index d10d93e..8762a73 100644
 --- b/packages/bizsim-pack/src/lib/gates/record.mjs
@@ -159,7 +216,7 @@ index d10d93e..8762a73 100644
    }
    const file = path.join(runDir, 'RUN_RECORD.md');
 diff --git b/packages/bizsim-pack/src/lib/gates/structure.mjs a/packages/bizsim-pack/src/lib/gates/structure.mjs
-index 1441dc0..4d20a84 100644
+index c8b0370..4d20a84 100644
 --- b/packages/bizsim-pack/src/lib/gates/structure.mjs
 +++ a/packages/bizsim-pack/src/lib/gates/structure.mjs
 @@ -1,6 +1,7 @@
@@ -170,7 +227,7 @@ index 1441dc0..4d20a84 100644
  import { basisDigest } from '../digest.mjs';
  import { hasDecisionTypeAt } from '../ledger.mjs';
  import { readState, sha256 } from '../state.mjs';
-@@ -48,56 +49,6 @@ const V8_BASE = [
+@@ -48,64 +49,6 @@ const V8_BASE = [
  const PHASE_ORDER = ['intake', 'framed', 'basis', 'simulated', 'reviewed', 'candidates', 'validated', 'closed'];
  const LONG_RUNS = ['stress_test', 'decision_review'];
  
@@ -186,12 +243,20 @@ index 1441dc0..4d20a84 100644
 -    ['active_decision', state.active_decision ?? 'none'],
 -    ['active_candidate', state.active_candidate ?? 'none'],
 -  ];
+-  // A pre-field legacy compass may simply lack a line the current writer emits;
+-  // a versioned run's compass must carry every field.
+-  const versioned = Number.isInteger(state.run_schema_version);
 -  for (const [field, value] of expected) {
--    if (compassValue(compass, field) !== String(value)) {
+-    const actual = compassValue(compass, field);
+-    if (actual === null && !versioned) continue;
+-    if (actual !== String(value)) {
 -      errors.push(`CURRENT.md is not derived from state.json (${field} mismatch)`);
 -    }
 -  }
--  if (!String(compassValue(compass, 'status') ?? '').endsWith(` (${state.status})`)) {
+-  const status = compassValue(compass, 'status');
+-  if (status !== null && !status.endsWith(` (${state.status})`)) {
+-    errors.push('CURRENT.md is not derived from state.json (status mismatch)');
+-  } else if (status === null && versioned) {
 -    errors.push('CURRENT.md is not derived from state.json (status mismatch)');
 -  }
 -  return errors;
@@ -227,7 +292,7 @@ index 1441dc0..4d20a84 100644
  function hasIteration(dir) {
    if (!fs.existsSync(dir)) return false;
    return fs.readdirSync(dir).some((name) => /^iter-\d+$/.test(name));
-@@ -149,13 +100,12 @@ export function checkStructure(runDir) {
+@@ -157,13 +100,12 @@ export function checkStructure(runDir) {
      if (!exists(path.join(runDir, rel))) errors.push(`missing ${rel}`);
    }
    if (state) {
@@ -247,7 +312,7 @@ index 1441dc0..4d20a84 100644
      }
      if (v8 && LONG_RUNS.includes(state.run_type) && PHASE_ORDER.indexOf(state.phase) >= PHASE_ORDER.indexOf('simulated')) {
        if (!hasIteration(path.join(runDir, 'pev/a'))) errors.push('missing pev/a/iter-<n> for a long run');
-@@ -166,8 +116,9 @@ export function checkStructure(runDir) {
+@@ -174,8 +116,9 @@ export function checkStructure(runDir) {
        if (actual !== state.bp_sha256) errors.push('input/BP.md does not match bp_sha256');
      }
      const current = path.join(runDir, 'CURRENT.md');
