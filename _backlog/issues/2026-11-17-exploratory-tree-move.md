@@ -1598,6 +1598,56 @@ H10/H11 只说明修复的那个形状仍在；H12 仍是 unverified。**不写�
 **顺序：** R39 先跑（最便宜、真 hook 可判）；R40 次之（需要构造跨文件 fixture）；
 R41 最后（tarball/profile 成本最高）。每轮结束由用户决定是否继续。
 
+## Round 39–41（2026-11-18，合同复核：client / identity / install）
+
+**结果：23 张 P2 卡，全部 `fix: none`、`修就绪`，未修复。** 10 个方向候选里
+`BUG-146`（settings host field）在合同复核时被判定 unreachable，没有留卡；3 个
+P3 观察（client interleaved opens、no-run cases probe per poll、install
+uninstall kept-row report）和 1 个弱契约（RUN.md identity）只记录，不占卡。
+
+| 轮 | 面 | 卡 | 合同坐标 |
+|---|---|---|---|
+| **R39** | N8 cockpit client store/surfaces | [BUG-140](../bugs/BUG-140-projection-stale-data-after-no-run.md)、[BUG-141](../bugs/BUG-141-cases-no-refetch-on-list-change.md)、[BUG-144](../bugs/BUG-144-decision-view-inject-drops-session.md)、[BUG-145](../bugs/BUG-145-cases-error-hides-last-rows.md)、[BUG-160](../bugs/BUG-160-settings-locale-starved-by-failed-save.md)、[BUG-161](../bugs/BUG-161-settings-read-after-save-stale.md)、[BUG-162](../bugs/BUG-162-projection-late-response-wins.md)、[BUG-163](../bugs/BUG-163-decision-view-no-cwd-hides-fetched-data.md) | `openspec/specs/cockpit/spec.md`（projection/cases/settings/conversation view） |
+| **R40** | N9 run-gate 跨文件 identity | [BUG-142](../bugs/BUG-142-current-md-partial-derived-check.md)、[BUG-143](../bugs/BUG-143-schema-downgrade-skips-gates.md)、[BUG-151](../bugs/BUG-151-final-human-decision-contradicts-h2.md)、[BUG-152](../bugs/BUG-152-final-evidence-basis-unresolved.md)、[BUG-153](../bugs/BUG-153-bp-source-identity-ungated.md)、[BUG-154](../bugs/BUG-154-assessment-duplicate-d-ids.md)、[BUG-155](../bugs/BUG-155-panel-brief-run-unbound.md)、[BUG-156](../bugs/BUG-156-panel-report-verdict-consistency.md) | `run-protocol` / `decision-brief` / `assessment` / `expert-panel` |
+| **R41** | N10 DSH install/upgrade lifecycle | [BUG-147](../bugs/BUG-147-doctor-fails-normal-version-upgrade.md)、[BUG-148](../bugs/BUG-148-credential-inherit-quoted-refs.md)、[BUG-149](../bugs/BUG-149-setup-valueless-port-records-one.md)、[BUG-150](../bugs/BUG-150-setup-create-residue.md)、[BUG-157](../bugs/BUG-157-setup-prints-failing-doctor-without-workspace.md)、[BUG-158](../bugs/BUG-158-doctor-ignores-recorded-dsh.md)、[BUG-159](../bugs/BUG-159-doctor-symlink-home-false-fail.md) | `deployment/spec.md` / `distribution` / `68` / `66` |
+
+**R39 关键证据：** 用真 hook runtime 挂真注册组件，控制 fetch promise；不是
+fixture 文本。`BUG-140` 是成功→no-run 的 stale data；`BUG-141` 是 list 同路径
+不 refetch；`BUG-144` 是 conversation.view inject 丢 sessionId；`BUG-145` 是
+refresh 500 用 error page 替换 last-good rows；`BUG-160/161` 是 locale/read 与
+save 的串行缺口；`BUG-162` 是旧 projection 响应覆盖新响应；`BUG-163` 是
+DecisionView `!cwd` 先于有效 session data。
+
+**R40 关键证据：** 真 gate engine + 真 CLI，closed quick_review 基线；每次只改
+一侧。`BUG-142` 只核 phase；`BUG-143` 删 `run_schema_version` 后 record legacy、
+7 个 gate 跳过；`BUG-151/152` FINAL 只查 DEC 存在、B-* 不解析；`BUG-153`
+BP.source note 无 gate；`BUG-154` duplicate D-Id last-wins；`BUG-155` panel brief
+Run 不绑 state；`BUG-156` PANEL consensus/dissent 不读 verdicts。
+
+**R41 关键证据：** 临时 DSH_HOME/profile、fake dsh、真 CLI。`BUG-147` 正常
+0.5.6→0.5.7 升级被 setup-pack-digest 硬 FAIL；`BUG-148` 引号 refs 键 host 能读、
+继承 empty-source；`BUG-149` 无值 --port 记 1；`BUG-150` --create 后 dsh 缺失
+留目录；`BUG-157/158/159` setup 打印的 doctor 与 no-workspace/recorded dsh/
+symlink home 不一致。
+
+**合同复核杀掉 / 降为观察：**
+
+- `BUG-146` settings field：`settingsFailure` 保留 `field` 但客户端丢；唯一
+  route-produced field `custom-requires-text` 被 `settingsForSave` 预检拦住，
+  当前不可达。候选卡移到 `runtime/tmp/explore/contract-first/candidates/`。
+- client #4 交错 open 的 busy token（P3）、#6 no-run session 每 2s POST cases
+  （P3）、install #7 uninstall kept-row 报告（P3）、identity RUN.md 身份（弱契约）
+  → 观察，不开 P2。
+- `TRACE.md` 明确不是 gate 输入；`logs/present.jsonl` 由 publish 自己核对；未
+  重复挖。
+
+**实跑：** `node runtime/tmp/explore/contract-first/client/probe-lifecycle.mjs`；
+`.../identity/probe1.mjs`、`probe2.mjs`；`.../install/probe1.mjs`、`probe2.mjs`、
+`probe3.mjs`；卡片里另列 `probe-client-r39.mjs`、`probe-identity-*.mjs`、
+`probe-panel-*.mjs`。`pnpm openspec:check` / `docs-links` / `verify:fast`。
+
+**收手判断：** 23 张 ≥ 20；没有把 P3 写成 P2；收手。下一步只修卡，不再扩面。
+
 ## 未决问题
 
 1. **gate-input census 的最终形态**：R32 已产出 `runtime/tmp/explore/tree-audit/gate-inputs.json`
@@ -1626,7 +1676,7 @@ R41 最后（tarball/profile 成本最高）。每轮结束由用户决定是否
     `bsim start` 的 `.ts` 分支是删掉还是声明一个可安装的 loader、run-local resolver 是否读
     `state.created_with` 选 pack——三者的产品取舍由修复者决定；本卡只报缺口，不改产品。
 
-## 下一步（R32–R38 已完成，R39 未跑）
+## 下一步（R32–R41 已完成）
 
 - R32–R35：见 `## Round 32–35`；6 张 P2 卡（BUG-096..101）已由后续修复波归档；5 条观察
   留 owner。
@@ -1635,10 +1685,11 @@ R41 最后（tarball/profile 成本最高）。每轮结束由用户决定是否
 - R37：见 `## Round 37`；10 张 P2 卡（BUG-120..129）已由后续修复波归档。
 - R38：见 `## Round 38`；10 个候选里 3 张 P2 卡（BUG-131/136/139）保留，7 个被契约
   复核杀掉；3 张全部 `修就绪`、`fix: none`，未修复；1 个 unverified（PAX/GNU tar）。
-- 下一轮：见 `## 下一轮计划（R39–R41，合同复核）`；R39 cockpit client，R40 跨文件
-  identity，R41 install/upgrade；等用户 push 再跑，本轮不启动。
-- 停止，不修；如果继续：PAX/GNU tar、cases route 任意绝对路径读、`readCase` 无界读、
-  `054833c` 的逐 hunk allowlist（R33-H1）。
+- R39–R41：见 `## Round 39–41`；**23 张 P2 卡**（140–145、147–163；146 被合同
+  复核杀掉），全部 `修就绪`、`fix: none`，未修复；3 个 P3 观察 + 1 个弱契约。
+- 停止，不修；如果继续：client interleaved opens（P3）、no-run cases probe per
+  poll（P3）、install uninstall kept-row 报告（P3）、RUN.md identity（弱契约）、
+  PAX/GNU tar、`054833c` 的逐 hunk allowlist（R33-H1）。
 - 收口前：`pnpm backlog:status` 无阻塞；`pnpm openspec:check` PASS；按 0-change
   `已结 --review` 关闭，不把“抓到卡”写成“已修复”，也不写“没有副作用”。
 
