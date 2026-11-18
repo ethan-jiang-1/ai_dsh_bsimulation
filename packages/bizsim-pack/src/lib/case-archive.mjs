@@ -58,7 +58,17 @@ export function archiveCase(caseDir, { yes = false } = {}) {
     fs.rmSync(sidecar, { force: true });
     throw new Error(`archive move failed: ${error.message}`);
   }
-  appendCheckLog(target, 'archive', true, `to=.archive/${name}`);
+  try {
+    appendCheckLog(target, 'archive', true, `to=.archive/${name}`);
+  } catch (error) {
+    try {
+      fs.renameSync(target, source);
+    } catch (rollbackError) {
+      throw new Error(`archive moved the case to ${target}, but its audit row failed (${error.message}); rollback failed: ${rollbackError.message}`);
+    }
+    fs.rmSync(sidecar, { force: true });
+    throw new Error(`archive rolled back: the audit row could not be written (${error.message}); the case stays at ${source}`);
+  }
   return { from: source, to: target, sidecar, runId: state.run_id };
 }
 
@@ -94,7 +104,16 @@ export function restoreCase(archivedDir, { to = null } = {}) {
   }
   if (fs.existsSync(target)) fs.rmdirSync(target);
   fs.renameSync(source, target);
-  appendCheckLog(target, 'restore', true, `to=${path.basename(target)}`);
+  try {
+    appendCheckLog(target, 'restore', true, `to=${path.basename(target)}`);
+  } catch (error) {
+    try {
+      fs.renameSync(target, source);
+    } catch (rollbackError) {
+      throw new Error(`restore moved the case to ${target}, but its audit row failed (${error.message}); rollback failed: ${rollbackError.message}`);
+    }
+    throw new Error(`restore rolled back: the audit row could not be written (${error.message}); the case stays at ${source}`);
+  }
   if (fs.existsSync(sidecarFile)) fs.rmSync(sidecarFile, { force: true });
   return { from: source, to: target, runId: state.run_id };
 }

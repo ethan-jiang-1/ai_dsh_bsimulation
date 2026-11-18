@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: case-move-atomicity
 ---
 
 # BUG-131: archive moves the case before the audit append and leaves it moved on failure
@@ -36,7 +36,10 @@ target/sidecar/audit 不变；失败必须让 source 留在原位或明确报告
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: a case move and its audit row are one action: if the append fails, the move is rolled back (and a rollback failure names the moved path), so the command's result matches the tree.
+- 同组: BUG-139-restore-append-failure-after-move
+- 不并组: BUG-136 是 surface gate 的 redirect 目标（checks 层），owner 不同。
 
 ## 修好判据
 

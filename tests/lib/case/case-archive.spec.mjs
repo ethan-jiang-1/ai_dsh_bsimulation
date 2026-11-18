@@ -83,3 +83,28 @@ test('purge refuses no-yes, no-id, non-archived, and a wrong id; then writes the
   const audit = path.join(path.dirname(archived.to), '_audit.jsonl');
   assert.match(fs.readFileSync(audit, 'utf8'), new RegExp(`"run_id":"${runId}"`));
 });
+
+test('archive rolls back the move when the audit append fails', () => {
+  const runDir = caseDir();
+  const log = path.join(runDir, 'logs/checks.md');
+  fs.rmSync(log, { force: true });
+  fs.mkdirSync(log, { recursive: true });
+  const archiveDir = path.join(path.dirname(runDir), '.archive');
+  assert.throws(() => archiveCase(runDir, { yes: true }), /append failed/);
+  assert.equal(fs.existsSync(runDir), true, 'the case stays in the run set');
+  const left = fs.existsSync(archiveDir) ? fs.readdirSync(archiveDir) : [];
+  assert.deepEqual(left, [], 'no archived directory and no sidecar survive');
+});
+
+test('restore rolls back the move when the audit append fails', () => {
+  const runDir = caseDir();
+  const archived = archiveCase(runDir, { yes: true });
+  const log = path.join(archived.to, 'logs/checks.md');
+  fs.rmSync(log, { force: true });
+  fs.mkdirSync(log, { recursive: true });
+  assert.throws(() => restoreCase(archived.to), /append failed/);
+  assert.equal(fs.existsSync(archived.to), true, 'the case stays archived');
+  assert.equal(fs.existsSync(runDir), false, 'nothing returned to the run set');
+  assert.equal(fs.existsSync(archived.sidecar), true, 'the sidecar stays');
+});
+

@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-18
 severity: P2
-fix: none
+fix: case-move-atomicity
 ---
 
 # BUG-139: restore moves the case before the audit append and leaves it restored on failure
@@ -38,7 +38,9 @@ boundary：成功路径的 `runs/<leaf>`、sidecar 删除、audit 行不变；�
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-131（move + audit append is one action）
+- 同组: BUG-131-archive-append-failure-after-move（primary）
 
 ## 修好判据
 

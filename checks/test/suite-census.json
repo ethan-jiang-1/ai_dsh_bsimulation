@@ -455,7 +455,7 @@
     },
     "tests/lib/case/case-archive.spec.mjs": {
       "lane": "spec",
-      "tests": 4
+      "tests": 6
     },
     "tests/lib/case/case-export.spec.mjs": {
       "lane": "spec",
