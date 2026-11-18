@@ -145,7 +145,7 @@ artifact / source map。**这些都不是“跑一遍回归”能回答的**。
 - 把单次全绿写成“没有副作用”；把搬动清单写成证据；把窄套件绿写成全量绿。
 - 默认不跑 live；只有 `presets/` `scaffold/` `skills/` 的搬动才考虑一次小预算。
 
-## 方法（每轮固定，2026-11-17 版）
+## 方法（每轮固定，2026-11-18 版）
 
 1. **选面 + 先写期望**：从 N1–N7 选一个面，先写 6–10 条可证伪假设与独立 oracle。
    假设一律写成“搬动/清扫应保持的行为”：`confirmed` = 保持，`refuted` = 出现副作用。
@@ -176,6 +176,8 @@ artifact / source map。**这些都不是“跑一遍回归”能回答的**。
    `- 永久回归: <file> :: <title>`；P2 至少写 `## 根因` / `## 修好判据`。观察标 owner。
 7. **回填**：追加 `## Round N`，不覆盖旧结论；同步 `pnpm backlog:status`；记录
    commit、lane、file / test 计数与证据路径；本卡不改产品代码 / 测试 / 契约。
+8. **合同复核（2026-11-18 加）**：每个 confirmed 候选先在卡里写 contract/spec/test
+   坐标；合同说是文档行为/排除项/标准行为的，降为观察；加固默认 P3；不以张数为目标。
 
 **证据落点：** `runtime/tmp/explore/tree-audit/`（gitignored，可复跑）
 + 卡内 Round；命令面记原文，文件面记路径 / SHA / 大小 / 哈希。证据 ≤ 8 MiB；
@@ -316,6 +318,8 @@ fixture**还在跑。搬动恰好是最容易让“绿”与“语义”脱钩�
    `- 永久回归: <file> :: <title>`；P2 至少写 `## 根因` / `## 修好判据`。观察标 owner。
 7. **回填**：追加 `## Round N`，不覆盖旧结论；同步 `pnpm backlog:status`；记录
    commit、lane、file / test 计数与证据路径；本卡不改产品代码 / 测试 / 契约。
+8. **合同复核（2026-11-18 加）**：每个 confirmed 候选先在卡里写 contract/spec/test
+   坐标；合同说是文档行为/排除项/标准行为的，降为观察；加固默认 P3；不以张数为目标。
 
 **证据落点：** `runtime/tmp/explore/move-<sha>/` 与 `move-audit/`（gitignored，可复跑）
 + 卡内 Round；命令面记原文，文件面记路径 / SHA / 大小 / 哈希。证据 ≤ 8 MiB；
@@ -1570,6 +1574,30 @@ H10/H11 只说明修复的那个形状仍在；H12 仍是 unverified。**不写�
 **收手判断：** 10 个候选里只有 3 个过契约复核；没有凑到 10 张 P2。收手，不把 P3
 写成 P2；下一轮换面再挖。
 
+## 下一轮计划（R39–R41，合同复核）
+
+> 2026-11-18 用户决定：先不继续在 case/cockpit 读边界上凑数；换面，按合同复核。
+> 目标不是“至少 10 张卡”，而是“每个 confirmed 都有 contract/spec/test 坐标”。
+
+| 轮 | 面 | 为什么低置信 | 首批入口 | 合同 oracle |
+|---|---|---|---|---|
+| **R39** | **N8 · cockpit client store / surfaces** | 现有 client 测试大多是 fixture/hook harness；store 的轮询/订阅/切换、settings 的保存/失败、surfaces 的空态/部分态仍容易“fixture 绿、真页面不对”。 | [`store.mjs`](../../packages/bizsim-pack/src/client/store.mjs)、[`settings.mjs`](../../packages/bizsim-pack/src/client/settings.mjs)、[`surfaces/`](../../packages/bizsim-pack/src/client/surfaces/)、[`client-hooks.mjs`](../../tests/helpers/client-hooks.mjs)、[`client-bundle.mjs`](../../tests/helpers/client-bundle.mjs) | `openspec/specs/cockpit/spec.md` + 真页面 probe |
+| **R40** | **N9 · run-gate 跨文件 identity** | 每个 gate 看自己的文件，但 basis digest / brief digest / publish receipt / trace 的**跨文件身份**可能只校验了一侧：文件存在、字段在，不等于两处指向同一个对象。 | [`digest.mjs`](../../packages/bizsim-pack/src/lib/digest.mjs)、[`brief.mjs`](../../packages/bizsim-pack/src/lib/brief.mjs)、[`publish.mjs`](../../packages/bizsim-pack/src/lib/publish.mjs)、[`trace.mjs`](../../packages/bizsim-pack/src/lib/trace.mjs)、[`gates/`](../../packages/bizsim-pack/src/lib/gates/) | `openspec/specs/run-protocol/spec.md`、`decision-brief/spec.md` |
+| **R41** | **N10 · DSH install / upgrade lifecycle** | setup/doctor/upgrade/uninstall、profile 行、global-home、credential 的“已安装态”跨 tarball/profile/DSH home；回归常只测 setup 的 happy path。 | [`commands/`](../../packages/bizsim-pack/scripts/bsim/commands/)、[`setup-record.mjs`](../../packages/bizsim-pack/src/lib/setup-record.mjs)、[`pack-id.mjs`](../../packages/bizsim-pack/src/lib/pack-id.mjs)、[`profile-smoke.mjs`](../../checks/release/profile-smoke.mjs) | `openspec/specs/deployment/spec.md`、`distribution/spec.md` |
+
+**合同复核规则（从 R39 起固定）：**
+
+1. 每个 confirmed 候选先在卡里写 **contract/spec/test 坐标**；找不到坐标的，只能是观察。
+2. 合同明确说“这是文档行为 / 排除项 / 标准 tar 行为”的，**降为观察**，不开 P2。
+3. 加固（更严的拒绝、更早的报错）默认 P3 观察；只有“状态已变而命令报失败”“同一个对象两处不一致”这类才升 P2。
+4. 不设张数配额：一面 6–10 条假设，命中 3–5 个 solid P1/P2 或面 exhausted 就收；宁可少，不虚报。
+5. 被合同杀掉的候选也在 Round 里留一行 + 坐标；证据落
+   `runtime/tmp/explore/contract-first/`。
+6. 仍不改产品代码 / 测试 / 契约；缺陷只开 `_backlog/bugs/` 卡。
+
+**顺序：** R39 先跑（最便宜、真 hook 可判）；R40 次之（需要构造跨文件 fixture）；
+R41 最后（tarball/profile 成本最高）。每轮结束由用户决定是否继续。
+
 ## 未决问题
 
 1. **gate-input census 的最终形态**：R32 已产出 `runtime/tmp/explore/tree-audit/gate-inputs.json`
@@ -1598,7 +1626,7 @@ H10/H11 只说明修复的那个形状仍在；H12 仍是 unverified。**不写�
     `bsim start` 的 `.ts` 分支是删掉还是声明一个可安装的 loader、run-local resolver 是否读
     `state.created_with` 选 pack——三者的产品取舍由修复者决定；本卡只报缺口，不改产品。
 
-## 下一步（R32–R38 已完成）
+## 下一步（R32–R38 已完成，R39 未跑）
 
 - R32–R35：见 `## Round 32–35`；6 张 P2 卡（BUG-096..101）已由后续修复波归档；5 条观察
   留 owner。
@@ -1607,6 +1635,8 @@ H10/H11 只说明修复的那个形状仍在；H12 仍是 unverified。**不写�
 - R37：见 `## Round 37`；10 张 P2 卡（BUG-120..129）已由后续修复波归档。
 - R38：见 `## Round 38`；10 个候选里 3 张 P2 卡（BUG-131/136/139）保留，7 个被契约
   复核杀掉；3 张全部 `修就绪`、`fix: none`，未修复；1 个 unverified（PAX/GNU tar）。
+- 下一轮：见 `## 下一轮计划（R39–R41，合同复核）`；R39 cockpit client，R40 跨文件
+  identity，R41 install/upgrade；等用户 push 再跑，本轮不启动。
 - 停止，不修；如果继续：PAX/GNU tar、cases route 任意绝对路径读、`readCase` 无界读、
   `054833c` 的逐 hunk allowlist（R33-H1）。
 - 收口前：`pnpm backlog:status` 无阻塞；`pnpm openspec:check` PASS；按 0-change
@@ -1670,10 +1700,13 @@ H10/H11 只说明修复的那个形状仍在；H12 仍是 unverified。**不写�
   product、flag-shaped path）各有 confirmed 卡或 refuted 记录；每张卡有单 gate/纯函数 repro。
 - AC9: N7 至少一轮；export/import 的目录与 tar 完整性、archive/restore 的事务性、cockpit
   cases/projection 的降级错误各有 confirmed 卡或 refuted 记录；PAX/GNU 等未跑面写 owner。
+- AC10: 每个 confirmed 候选有 contract/spec/test 坐标；被合同杀掉的候选有坐标并降为观察；
+  不以数量目标压过合同。
 
 ## 关闭条件
 
-- AC1–AC9 满足；N1–N7 每面有判决或未跑 owner；没有悬空的 FAIL。
+- AC1–AC10 满足；N1–N7 每面有判决或未跑 owner；R39–R41 按计划执行或写明未跑；
+  没有悬空的 FAIL。
 - 所有 confirmed 已开 bug 卡或记录观察；P0/P1 卡有 `## 本该红的检查`；修复有
   `- 永久回归:`（若本卡期间有修复落地）。
 - `pnpm backlog:status` 无本卡阻塞；`pnpm openspec:check` PASS；证据路径可复读。
