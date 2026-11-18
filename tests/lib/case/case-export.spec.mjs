@@ -159,5 +159,9 @@ test('a symlink --out inside the case is refused', () => {
   assert.throws(() => exportCase(runDir, { out: link, force: true }), /inside the case|symlink/);
   assert.equal(fs.readFileSync(outside, 'utf8'), 'outside-content', 'the outside target is untouched');
   assert.equal(fs.lstatSync(link).isSymbolicLink(), true, 'the symlink is not replaced by a tar');
+  const dangling = path.join(path.dirname(runDir), 'dangling.tar');
+  fs.symlinkSync(path.join(path.dirname(runDir), 'missing-target'), dangling);
+  assert.throws(() => exportCase(runDir, { out: dangling, force: true }), /symlink/, 'a dangling symlink target is refused too');
+  assert.equal(fs.lstatSync(dangling).isSymbolicLink(), true);
 });
 

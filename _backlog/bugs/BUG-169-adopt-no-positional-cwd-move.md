@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-19
 severity: P1
-fix: none
+fix: cli-route-boundaries
 ---
 
 # BUG-169: adopt with no caseDir resolves cwd, and --move deletes that run
@@ -47,11 +47,25 @@ repo cwd 跑（不是 run），没有 cwd-is-run + `--move`。
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a missing caseDir is a usage error even inside a run" tests/cli/adopt.e2e.mjs` -> 见卡内先红行
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-169-adopt-no-positional-cwd-move`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/adopt.mjs a/packages/bizsim-pack/scripts/bsim/commands/adopt.mjs
+index d21dddf..ce21673 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/adopt.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/adopt.mjs
+@@ -15,6 +15,5 @@ export const adopt = {
+   run({ positional, flags }) {
+     allowFlags(flags, ['workspace', 'move', 'slug']);
+-    if (!positional[1]) throw new Error('missing <caseDir>');
+-    const source = path.resolve(positional[1]);
++    const source = path.resolve(positional[1] ?? '');
+     if (!fs.existsSync(source) || !fs.statSync(source).isDirectory()) throw new Error(`case not found: ${source}`);
+     if (!isRun(source)) throw new Error(`${source} is not a run bundle (no state.json)`);
+```
 
 ## 修复关联
 
-待修复；owner `adopt.mjs`。同类位置：
-[BUG-170](BUG-170-boolean-flag-eats-positional.md) 的同一条 positional 解析。
+fixed by `cli-route-boundaries`；owner `packages/bizsim-pack/scripts/bsim/commands/adopt.mjs`，回归在 `tests/cli/adopt.e2e.mjs`。本卡补丁只回退该文件的边界检查。

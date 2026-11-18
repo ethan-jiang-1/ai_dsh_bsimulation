@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-19
 severity: P2
-fix: none
+fix: cli-route-boundaries
 ---
 
 # BUG-170: the flag parser gives a boolean flag the next positional
@@ -49,11 +49,36 @@ text flag 和未知 flag，没有 boolean 在 positional 前。
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a boolean flag does not consume the next positional" tests/cli/commands-errors.e2e.mjs` -> 见卡内先红行
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-170-boolean-flag-eats-positional`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/args.mjs a/packages/bizsim-pack/scripts/bsim/args.mjs
+index 1d14919..5b739c4 100644
+--- b/packages/bizsim-pack/scripts/bsim/args.mjs
++++ a/packages/bizsim-pack/scripts/bsim/args.mjs
+@@ -1,11 +1,4 @@
+ import path from 'node:path';
+ 
+-/** Flags that never carry a value; a valueless form must not eat a positional. */
+-export const BOOLEAN_FLAGS = new Set([
+-  'move', 'yes', 'json', 'force', 'create', 'allow-global', 'no-port', 'no-history',
+-  'authorize-candidates', 'dry-run', 'legacy-rows', 'orphans', 'write', 'no-open',
+-  'install', 'link', 'from-tarball', 'profile-mode', 'confine-workspace', 'data',
+-]);
+-
+ export function parse(argv) {
+   const positional = [];
+@@ -16,5 +9,5 @@ export function parse(argv) {
+       const key = arg.slice(2);
+       const next = argv[i + 1];
+-      if (BOOLEAN_FLAGS.has(key) || !next || next.startsWith('--')) {
++      if (!next || next.startsWith('--')) {
+         flags[key] = true;
+       } else {
+```
 
 ## 修复关联
 
-待修复；owner `args.mjs`。同类位置：
-[BUG-169](BUG-169-adopt-no-positional-cwd-move.md) 的 cwd 回退。
+fixed by `cli-route-boundaries`；owner `packages/bizsim-pack/scripts/bsim/args.mjs`，回归在 `tests/cli/commands-errors.e2e.mjs`。本卡补丁只回退该文件的边界检查。

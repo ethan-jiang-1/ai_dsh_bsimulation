@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-19
 severity: P2
-fix: none
+fix: cli-route-boundaries
 ---
 
 # BUG-173: purge deletes the case before the audit row and leaves the sidecar on failure
@@ -49,12 +49,41 @@ purge 和 archive/restore audit failure，没有 purge audit failure。
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a failed purge audit leaves the case and names the failure" tests/lib/case/case-archive.spec.mjs` -> 见卡内先红行
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-173-purge-deletes-before-audit`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/case-archive.mjs a/packages/bizsim-pack/src/lib/case-archive.mjs
+index 00ad694..ff074c0 100644
+--- b/packages/bizsim-pack/src/lib/case-archive.mjs
++++ a/packages/bizsim-pack/src/lib/case-archive.mjs
+@@ -134,17 +134,11 @@ export function purgeCase(archivedDir, { id, yes = false } = {}) {
+   if (state.run_id !== id) throw new Error(`run id mismatch: ${state.run_id} != ${id}`);
+   const archiveDir = path.dirname(source);
+-  // The audit row is the purge's evidence: write it first, so a failed append
+-  // leaves the case in place instead of deleting it and then reporting failure.
+-  try {
+-    appendAudit(archiveDir, {
+-      schema: 1,
+-      run_id: state.run_id,
+-      basename: path.basename(source),
+-      purged_at: new Date().toISOString(),
+-    });
+-  } catch (error) {
+-    throw new Error(`purge audit failed; the archived case is unchanged: ${error.message}`);
+-  }
+   fs.rmSync(source, { recursive: true, force: true });
++  appendAudit(archiveDir, {
++    schema: 1,
++    run_id: state.run_id,
++    basename: path.basename(source),
++    purged_at: new Date().toISOString(),
++  });
+   const sidecarFile = sidecarFor(source);
+   if (fs.existsSync(sidecarFile)) fs.rmSync(sidecarFile, { force: true });
+```
 
 ## 修复关联
 
-待修复；owner `case-archive.mjs`。同类位置：
-[BUG-131](../_archive/bugs/BUG-131-archive-append-failure-after-move.md) 的
-archive/restore audit failure（已归档修复）。
+fixed by `cli-route-boundaries`；owner `packages/bizsim-pack/src/lib/case-archive.mjs`，回归在 `tests/lib/case/case-archive.spec.mjs`。本卡补丁只回退该文件的边界检查。

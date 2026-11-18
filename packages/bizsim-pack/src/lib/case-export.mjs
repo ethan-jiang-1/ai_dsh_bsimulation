@@ -61,10 +61,16 @@ export function exportCase(runDir, { out = null, noHistory = false, force = fals
   // inside the case that resolves outside would otherwise pass and be written.
   const lexicalInside = target === source || target.startsWith(`${source}${path.sep}`);
   if (lexicalInside) throw new Error(`export target is inside the case: ${target}`);
-  if (fs.existsSync(target) && fs.lstatSync(target).isSymbolicLink()) {
-    throw new Error(`export target is a symlink: ${target}`);
+  // existsSync follows links, so a dangling symlink would slip through; lstat
+  // unconditionally and treat ENOENT as absent.
+  let targetStat = null;
+  try {
+    targetStat = fs.lstatSync(target);
+  } catch {
+    targetStat = null;
   }
-  if (fs.existsSync(target) && !force) throw new Error(`export target exists: ${target}; pass --force to replace it`);
+  if (targetStat?.isSymbolicLink()) throw new Error(`export target is a symlink: ${target}`);
+  if (targetStat && !force) throw new Error(`export target exists: ${target}; pass --force to replace it`);
   const files = collect(source, '', { noHistory });
   const manifest = {
     schema: MANIFEST_SCHEMA,

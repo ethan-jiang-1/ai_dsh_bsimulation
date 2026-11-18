@@ -42,6 +42,10 @@
 - 先红检查: before the fix the symlink `--out` was replaced by a tar inside the case, adopt moved the cwd run, `--move` ate the case positional, list/index wrote `<run>/runs/INDEX.md`, a valueless `--workspace` listed an ancestor, the purge lost the case before the audit failed, and the FINAL route served `TOP-SECRET-OUTSIDE-THE-CASE` to GET/POST/HEAD.
 - 未执行的检查: full `pnpm verify` (including `pack-install`) at the branch close; no L1-L4 face (CLI/route boundaries).
 
+## Review and corrections
+
+The independent review found the export symlink guard was gated on `existsSync` (a dangling link slipped through), the run-bundle refusal keyed on `state.json` alone (a project with its own state file was misrefused), and the lstat branch had no red proof. All fixed: the target is lstatted unconditionally, a run bundle also needs `RUN_RECORD.md`, and the 168 test covers a dangling link outside the case.
+
 ## Deviation Register
 
 - deviations: the old `adopt` test asserted the cwd resolution; it now asserts the usage error (the card's contract). The run-bundle refusal reuses the resolver's message, so `workspaceOfInput` and `assertWorkspace` name the same parent.

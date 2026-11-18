@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-19
 severity: P2
-fix: none
+fix: cli-route-boundaries
 ---
 
 # BUG-168: export --out through a symlink bypasses the inside-case guard and writes into the case
@@ -50,11 +50,37 @@ case unchanged；source read-only。现有
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a symlink --out inside the case is refused" tests/lib/case/case-export.spec.mjs` -> 见卡内先红行
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-168-export-out-symlink-bypass`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/case-export.mjs a/packages/bizsim-pack/src/lib/case-export.mjs
+index 22c60fd..83778a5 100644
+--- b/packages/bizsim-pack/src/lib/case-export.mjs
++++ a/packages/bizsim-pack/src/lib/case-export.mjs
+@@ -2,5 +2,5 @@ import fs from 'node:fs';
+ import path from 'node:path';
+ import crypto from 'node:crypto';
+-import { assertCaseTarget } from './paths.mjs';
++import { assertCaseTarget, insidePath } from './paths.mjs';
+ import { packIdentity } from './pack-id.mjs';
+ import { readState } from './state.mjs';
+@@ -58,11 +58,5 @@ export function exportCase(runDir, { out = null, noHistory = false, force = fals
+   const state = readState(source);
+   const target = out ? path.resolve(out) : path.join(path.dirname(source), `${path.basename(source)}.tar`);
+-  // Judge the target by where the path *is*, not where a symlink points: a link
+-  // inside the case that resolves outside would otherwise pass and be written.
+-  const lexicalInside = target === source || target.startsWith(`${source}${path.sep}`);
+-  if (lexicalInside) throw new Error(`export target is inside the case: ${target}`);
+-  if (fs.existsSync(target) && fs.lstatSync(target).isSymbolicLink()) {
+-    throw new Error(`export target is a symlink: ${target}`);
+-  }
++  if (insidePath(source, target)) throw new Error(`export target is inside the case: ${target}`);
+   if (fs.existsSync(target) && !force) throw new Error(`export target exists: ${target}; pass --force to replace it`);
+   const files = collect(source, '', { noHistory });
+```
 
 ## 修复关联
 
-待修复；owner `case-export.mjs` + `case-tar.mjs`。同类位置：
-[BUG-174](BUG-174-final-symlink-outside-case.md) 的 symlink containment。
+fixed by `cli-route-boundaries`；owner `packages/bizsim-pack/src/lib/case-export.mjs`，回归在 `tests/lib/case/case-export.spec.mjs`。本卡补丁只回退该文件的边界检查。

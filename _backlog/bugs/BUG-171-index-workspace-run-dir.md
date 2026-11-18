@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-19
 severity: P2
-fix: none
+fix: cli-route-boundaries
 ---
 
 # BUG-171: list/index accept a run dir as workspace and write runs/INDEX.md inside the run
@@ -50,11 +50,27 @@ deployment/run-protocol 的 run-set/workspace 分离与 run bundle 不是 worksp
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="list and index refuse a run bundle as workspace" tests/cli/runs.e2e.mjs` -> 见卡内先红行
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-171-index-workspace-run-dir`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/workspace.mjs a/packages/bizsim-pack/src/lib/workspace.mjs
+index 5394b9c..e4c18a2 100644
+--- b/packages/bizsim-pack/src/lib/workspace.mjs
++++ a/packages/bizsim-pack/src/lib/workspace.mjs
+@@ -35,9 +35,4 @@ export function qualifiesAsWorkspace(dir) {
+ function refuseRunSet(resolved, shown = resolved) {
+   const canonical = canonicalPath(resolved);
+-  if (fs.existsSync(path.join(canonical, 'state.json'))) {
+-    const parent = path.dirname(canonical);
+-    const project = path.basename(parent) === 'runs' ? path.dirname(parent) : parent;
+-    throw new Error(`workspace ${shown} is a run bundle, not a project directory; pass ${project} as the workspace`);
+-  }
+   if (qualifiesAsRunSet(canonical) && !qualifiesAsWorkspace(canonical)) {
+     throw new Error(
+```
 
 ## 修复关联
 
-待修复；owner `runs.mjs` + `workspace.mjs`。同类位置：
-[BUG-172](BUG-172-valueless-workspace-ignored.md) 的 workspace 解析。
+fixed by `cli-route-boundaries`；owner `packages/bizsim-pack/src/lib/workspace.mjs`，回归在 `tests/cli/runs.e2e.mjs`。本卡补丁只回退该文件的边界检查。

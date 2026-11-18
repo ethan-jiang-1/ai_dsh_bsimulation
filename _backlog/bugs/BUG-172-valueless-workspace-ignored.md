@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-19
 severity: P2
-fix: none
+fix: cli-route-boundaries
 ---
 
 # BUG-172: a valueless --workspace is ignored and falls back to an ancestor
@@ -46,11 +46,23 @@ deployment 的 “A valueless flag is a usage error”；list/index usage。
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a valueless --workspace is a usage error" tests/cli/runs.e2e.mjs` -> 见卡内先红行
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-172-valueless-workspace-ignored`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/runs.mjs a/packages/bizsim-pack/scripts/bsim/commands/runs.mjs
+index 5a36025..c1b6d77 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/runs.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/runs.mjs
+@@ -20,5 +20,4 @@ const COLUMNS = ['case', 'run_type', 'phase', 'status', 'schema', 'updated_at',
+  */
+ export function resolveWorkspace({ explicit = null } = {}) {
+-  if (explicit === true) throw new Error('missing --workspace <dir>');
+   if (typeof explicit === 'string' && explicit.trim() !== '') {
+     return workspaceAt(explicit, 'argument');
+```
 
 ## 修复关联
 
-待修复；owner `runs.mjs` + `args.mjs`。同类位置：
-[BUG-171](BUG-171-index-workspace-run-dir.md) 的 workspace 解析。
+fixed by `cli-route-boundaries`；owner `packages/bizsim-pack/scripts/bsim/commands/runs.mjs`，回归在 `tests/cli/runs.e2e.mjs`。本卡补丁只回退该文件的边界检查。

@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-19
 severity: P1
-fix: none
+fix: cli-route-boundaries
 ---
 
 # BUG-174: /bizsim/final follows a symlink outside the case and answers POST/HEAD
@@ -46,11 +46,44 @@ GET（没有 method 字段），没有 symlink 或 POST/HEAD。
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="final refuses a symlink outside the case and non-GET methods" tests/lib/cockpit/cockpit.e2e.mjs` -> 见卡内先红行
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-174-final-symlink-outside-case`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/src/cockpit/routes.mjs a/packages/bizsim-pack/src/cockpit/routes.mjs
+index 4b65ae6..ba9e9cc 100644
+--- b/packages/bizsim-pack/src/cockpit/routes.mjs
++++ a/packages/bizsim-pack/src/cockpit/routes.mjs
+@@ -93,9 +93,4 @@ function projectionRoute(req, res) {
+ 
+ function finalRoute(req, res) {
+-  const method = String(req?.method ?? 'GET').toUpperCase();
+-  if (method !== 'GET') {
+-    send(res, 405, { error: 'FINAL is a read-only route; use GET', code: 'method-not-allowed' });
+-    return;
+-  }
+   const onRunSet = runSetRefusal(req);
+   if (onRunSet) {
+@@ -117,16 +112,4 @@ function finalRoute(req, res) {
+     return;
+   }
+-  // A symlinked FINAL can name any file on the host; the case's FINAL is a real
+-  // file inside the case, never a link out of it.
+-  let stat = null;
+-  try {
+-    stat = fs.lstatSync(file);
+-  } catch {
+-    stat = null;
+-  }
+-  if (!stat || !stat.isFile()) {
+-    send(res, 400, { error: 'FINAL.md is not a readable regular file inside the case; a symlink, directory, or special file is refused', code: 'symlink-final' });
+-    return;
+-  }
+   let final = '';
+   try {
+```
 
 ## 修复关联
 
-待修复；owner `packages/bizsim-pack/src/cockpit/routes.mjs`。同类位置：
-[BUG-168](BUG-168-export-out-symlink-bypass.md) 的 symlink containment。
+fixed by `cli-route-boundaries`；owner `packages/bizsim-pack/src/cockpit/routes.mjs`，回归在 `tests/lib/cockpit/cockpit.e2e.mjs`。本卡补丁只回退该文件的边界检查。
