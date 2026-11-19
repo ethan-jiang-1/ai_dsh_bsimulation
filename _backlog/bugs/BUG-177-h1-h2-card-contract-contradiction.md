@@ -97,15 +97,15 @@ index 5d43210..8989f3b 100644
 +answer supplies both rows. Do not record H2, write FINAL, or publish from this
  skill.
 diff --git b/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md a/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md
-index 154497f..a05c0a0 100644
+index 3077d2e..a05c0a0 100644
 --- b/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md
 +++ a/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md
 @@ -5,6 +5,7 @@
  Only H0, H1, H2. Use one `ask_user_question` call per checkpoint. H0 puts the
 -recommended option first with `(Recommended)`. Each checkpoint is one card: for a
 -run without candidates, H1 records `review_route finalize`, then H2 asks
--`candidate_disposition` on its own card (no timeout; the recommendation is in
--the body). A candidate run keeps a second H2 card after PEV-C. Do not ask mid-phase. Ordinary gaps become
+-`candidate_disposition` on its own card (no timeout, no `(Recommended)` tag; the recommendation is
+-in the body). A candidate run keeps a second H2 card after PEV-C. Do not ask mid-phase. Ordinary gaps become
 +recommended option first with `(Recommended)`. For a run without candidates,
 +H1 and H2 are **one** decision card: no timeout, no `(Recommended)` tag (the
 +recommendation is in the body), and an optional rationale; record both

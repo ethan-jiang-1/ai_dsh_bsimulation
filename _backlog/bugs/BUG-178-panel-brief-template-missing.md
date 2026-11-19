@@ -59,19 +59,18 @@ brief，没有 skill→gate 的路径；没有测试读 skill 文本或检查模
 
 ```diff
 diff --git b/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md a/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md
-index fadbe45..7fed9bf 100644
+index de3ac18..7fed9bf 100644
 --- b/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md
 +++ a/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md
-@@ -39,8 +39,5 @@ description: Use when the Basis is ready and the Lead must assemble the fixed wo
-    - PEV-C follows the same rule with `source_iteration` + `plan_digest`; the
+@@ -40,7 +40,3 @@ description: Use when the Basis is ready and the Lead must assemble the fixed wo
       gate checks only `state.active_candidate`.
--5. Panel: write `panel/RUBRIC.md` and `brief.md` (copy
+-5. Panel: write `panel/RUBRIC.md` and `brief.md` (copy the run-local
+-   `panel/brief.template.md`; the pack ships it at
 -   `scaffold/templates/run/panel/brief.template.md`) before spawning; the brief carries
 -   `- Run`, `- Question`, `- Basis` with a `B-*`, and `- Scenarios` with a
 -   scenario id. The brief
 +5. Panel: write `panel/RUBRIC.md` and `brief.md` before spawning. The brief
     names at least one `B-*` and one scenario input (`base`/`upside`/`downside`).
-    Start 3–5 `panelist` children with different lenses. Each writes one verdict
 diff --git b/packages/bizsim-pack/scaffold/templates/run/panel/brief.template.md a/packages/bizsim-pack/scaffold/templates/run/panel/brief.template.md
 deleted file mode 100644
 index 41426fe..0000000
