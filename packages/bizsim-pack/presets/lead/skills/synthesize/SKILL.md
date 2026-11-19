@@ -39,8 +39,14 @@ For a v9+ case (`run_schema_version >= 9`), before the reviewed advance:
    carries a unit and a period; every computed number a formula and inputs; an
    evidence route is not the candidate decision. The `brief` gate names a
    missing or placeholder field.
-2. Keep the `## Decision brief` region markers in ASSESSMENT, and run
-   `./bin/bsim brief <run> --write`.
+2. Write the `## Decision brief` region into ASSESSMENT with these exact markers
+   (the writer reads them), then run `./bin/bsim brief <run> --write`:
+
+   ```markdown
+   <!-- bizsim:brief:start -->
+   ## Decision brief
+   <!-- bizsim:brief:end -->
+   ```
 3. Run `./bin/bsim check <run> --gate assessment` and `--gate brief`, then
    `./bin/bsim advance <run> --to reviewed`; the v9+ structure gate requires the
    brief too.
@@ -50,6 +56,6 @@ A v8 or earlier case skips steps 1–3 and keeps its twelve-section FINAL.
 At `reviewed`, record the H1 route:
 `./bin/bsim decide <run> --type review_route --option <finalize|candidates|stop>`.
 If `finalize`, load `deliver`; if `candidates`, load `candidate`; if `stop`, stay
-at `reviewed`. For a run without candidates, H1 and H2 are one human card; the
-answer supplies both rows. Do not record H2, write FINAL, or publish from this
+at `reviewed`. Each checkpoint is one card: for a run without candidates, the H1 answer records
+`review_route`, and `deliver` asks a separate H2 `candidate_disposition` card. Do not record H2, write FINAL, or publish from this
 skill.

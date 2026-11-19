@@ -21,6 +21,7 @@ block instead of scanning the whole table.
 | cockpit | The client offers one entry: a new session plus a pasted BP | `tests/contracts/cockpit-client.spec.mjs` :: the client registers four sidebar tabs and their chips |
 | cockpit | The client tab is read-only and session-local | `tests/contracts/cockpit-client.spec.mjs` :: the client registers four sidebar tabs and their chips |
 | cockpit | The cockpit tab is discoverable and names the next HITL | `tests/contracts/cockpit-client.spec.mjs` :: the cockpit tab is discoverable and carries the next HITL ask |
+| cockpit | The FINAL read route serves a regular file inside the case | `tests/lib/cockpit/cockpit.e2e.mjs` :: final refuses a symlink outside the case and non-GET methods |
 | cockpit | The client registers one Decision view | `tests/contracts/cockpit-client.spec.mjs` :: the client registers one Decision view and its session-local injection |
 | cockpit | The client identifies the pack in the sidebar | `tests/contracts/cockpit-client.spec.mjs` :: the client identifies the pack in the sidebar without owning the document title |
 | cockpit | Every cockpit string is bilingual and key-complete | `tests/contracts/cockpit-client.spec.mjs` :: every static dictionary key resolves and no CJK literal lives outside the zh dictionary |
@@ -53,6 +54,7 @@ block instead of scanning the whole table.
 | decision-brief | The decision pack renders one page from case files | `tests/lib/delivery/pack.e2e.mjs` :: the pack renders one page with the appendix and provenance |
 | decision-brief | The decision pack degrades explicitly instead of inventing | `tests/lib/delivery/pack.e2e.mjs` :: a legacy case degrades to the FINAL link |
 | decision-brief | The brief writer commits all documents or none | `tests/cli/commands.spec.mjs` :: a failed FINAL write leaves ASSESSMENT and DECISION.json unchanged |
+| deployment | A command validates its flags and paths before acting | `tests/cli/adopt.e2e.mjs` :: a missing caseDir is a usage error even inside a run |
 | deployment | Setup records an installed deployment | `tests/cli/setup.e2e.mjs` :: setup records a deployment and leaves the profile patch byte-identical |
 | deployment | Doctor reports environment readiness | `tests/cli/setup.e2e.mjs` :: doctor passes a clean setup and fails a missing pack or a one-of-two conflict |
 | deployment | Case data stays outside the pack | `tests/installation/case-boundaries.e2e.mjs` :: init and index refuse to write inside the pack |

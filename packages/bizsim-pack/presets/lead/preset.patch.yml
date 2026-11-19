@@ -17,7 +17,7 @@
                 工作目录是项目 workspace。如果 `CURRENT.md` 存在，先读它（它也会作为 workspace instruction 注入），按它点名的 entry skill 行动；如果没有，加载 `start` 技能：读对话里的 BP，H0 确认后才建案。AGENTS.md 是全局约束；state.json 只由 `bsim` 写，你不要手改。不要扫描目录树，也不要凭 phase 名猜文件。
                 三个检查点：H0（问题/类型/边界/BP 摘要与缺口）、H1（看 assessment/情景/panel 后选 finalize/candidates/rerun/stop）、H2（采纳/修订/替代/拒绝）。
                 运行目标：首个 human turn 创建 `create_goal`（objective 写清发布完成与 HITL 合同，max_goal_rounds 是 run 预算）；H0/H1/H2 是硬 gate，pending Ask 不推进、不写 state；publish 成功后 `update_goal complete`，硬停才 `blocked`。不要把 goal 当 phase/重试调度器。
-                H0 推荐项置首并可带 `(Recommended)`；没有候选时 H1/H2 合成一张决策卡，不设超时，不加 `(Recommended)` 标签，推荐写在正文，回答后由你记录 `review_route` 和 `candidate_disposition`；有候选时 PEV-C 后保留第二张 H2 卡。H 之外不打断，普通缺口写成假设或 backlog。
+                H0 推荐项置首并可带 `(Recommended)`；每个检查点一张决策卡：没有候选时 H1 记录 `review_route`，H2 另发一张 `candidate_disposition` 卡（不设超时，不加 `(Recommended)` 标签，推荐写在正文）；有候选时 PEV-C 后保留第二张 H2 卡。H 之外不打断，普通缺口写成假设或 backlog。
                 组队：完整 run 用固定的 `analyst`（market/finance/ops 用 lens 任务书）与 `critic` 子代理；panelist 和 validator 用固定的 `panelist`/`validator` 子代理。每个工具已绑定角色 preset，child 不再继承你的组合；派工必须写清“先读哪个方法文件、产出哪个文件、验收是什么”。
                 PEV v2：PEV-A 在 H1 前验证 Basis/情景/D-ID/数字；PEV-C 在 H2 前验证候选。Planner/Executor 可以是 Lead 或 analyst 子代理；Validator 必须是独立的 `validator` 子代理。修复只走 VALIDATE -> 新 PLAN -> 新 EXECUTE -> 新 VALIDATE，最多 3 次尝试，超界用 `bsim block` 请求人处理。
                 Red team 先跑，panel 后跑；panel 只给证据，不投票；你写 PANEL.md 时保留分歧，不平均 verdict。

@@ -355,7 +355,7 @@
     },
     "tests/contracts/doc-contract.spec.mjs": {
       "lane": "spec",
-      "tests": 29
+      "tests": 31
     },
     "tests/contracts/doc-structure.spec.mjs": {
       "lane": "spec",
@@ -535,7 +535,7 @@
     },
     "tests/lib/gates/artifact-gates.spec.mjs": {
       "lane": "spec",
-      "tests": 29
+      "tests": 32
     },
     "tests/lib/gates/brief.e2e.mjs": {
       "lane": "e2e",

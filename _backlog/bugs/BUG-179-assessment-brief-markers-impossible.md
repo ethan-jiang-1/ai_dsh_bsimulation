@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-19
 severity: P2
-fix: none
+fix: preset-skill-contract
 ---
 
 # BUG-179: synthesize says keep ASSESSMENT brief markers that no template or skill names
@@ -40,7 +40,9 @@ ASSESSMENT，没有从 shipped scaffold/skill 开始。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-177（the shipped carriers name the gate contract）
+- 同组: BUG-177-h1-h2-card-contract-contradiction（primary）
 
 ## 修好判据
 

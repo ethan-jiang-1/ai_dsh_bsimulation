@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-19
 severity: P2
-fix: none
+fix: preset-skill-contract
 ---
 
 # BUG-178: the panel gate names a brief template the pack does not ship
@@ -42,7 +42,9 @@ brief，没有 skill→gate 的路径；没有测试读 skill 文本或检查模
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: see BUG-177（the shipped carriers name the gate contract）
+- 同组: BUG-177-h1-h2-card-contract-contradiction（primary）
 
 ## 修好判据
 

@@ -300,7 +300,7 @@ test('the v9 template, skills, persona, and ledger carry the contract', () => {
   assert.match(deliver, /--gate brief/);
 
   const persona = read('packages/bizsim-pack/presets/lead/preset.patch.yml');
-  assert.match(persona, /H1\/H2 合成一张决策卡/);
+  assert.match(persona, /每个检查点一张决策卡/);
   assert.match(persona, /不加 `\(Recommended\)`/);
 });
 

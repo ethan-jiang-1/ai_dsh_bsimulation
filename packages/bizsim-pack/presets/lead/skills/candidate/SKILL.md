@@ -38,3 +38,13 @@ description: Use when the H1 route is candidates and the Lead must build or revi
    `human_review_required` and `bsim block`; the human records
    `block_disposition`. The route stays terminal-blocked with no H2 or FINAL.
 8. Do not judge whether the strategy is good; PEV-C and the human H2 do that.
+
+## Route
+
+- After `bsim check <run> --gate plan` passes and the H1 `review_route` is
+  `candidates`, `bsim advance <run> --to candidates` enters the comparison.
+- Record the H1 set with `bsim decide --type candidate_selection --option select
+  --candidates <ids>`; each member needs a passing `bsim check --gate pev` lane in
+  the current comparison round.
+- When every member passes, `bsim advance <run> --to validated`; H2 then records
+  the disposition in `deliver`.

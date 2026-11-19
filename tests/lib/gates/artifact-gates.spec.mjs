@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { readRegion } from '../../../packages/bizsim-pack/src/lib/brief-render.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
@@ -11,7 +12,7 @@ import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { checkAuthorize } from '../../../packages/bizsim-pack/src/lib/gates/authorize.mjs';
 import { V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/final.mjs';
 import { confirmFrame, writeAssessment, writeBasis, writeFinal, writePevLane, writeScenarios } from '../../helpers/run.mjs';
-import { BP } from '../../helpers/paths.mjs';
+import { BP, at } from '../../helpers/paths.mjs';
 
 const bp = BP;
 const FINAL_SECTIONS = V9_FINAL_SECTIONS.filter((section) => section !== 'Open gaps');
@@ -708,5 +709,38 @@ test('a required section is not satisfied by a deeper heading', () => {
   const result = runGate(runDir, 'basis');
   assert.equal(result.ok, false, 'a ### heading satisfied the required ## section');
   assert.match(result.errors.join('; '), /Basis Items/);
+});
+
+test('the panel brief template exists and the skill names its required labels', () => {
+  const tmpl = fs.readFileSync(at('packages/bizsim-pack/scaffold/templates/run/panel/brief.template.md'), 'utf8');
+  for (const label of ['- Run', '- Question', '- Basis', '- Scenarios']) {
+    assert.match(tmpl, new RegExp(label.replace('- ', '^\\s*- '), 'm'), `the brief template lacks ${label}`);
+  }
+  const skill = fs.readFileSync(at('packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md'), 'utf8');
+  for (const name of ['brief.md', '- Run', '- Basis', '- Scenarios']) {
+    assert.match(skill, new RegExp(name.replace(/[-]/g, '\\-')), `the simulate skill does not name ${name}`);
+  }
+});
+
+test('a fresh case can write the ASSESSMENT brief region from the shipped scaffold', () => {
+  const skill = fs.readFileSync(at('packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md'), 'utf8');
+  assert.match(skill, /<!-- bizsim:brief:start -->/);
+  assert.match(skill, /<!-- bizsim:brief:end -->/);
+  const document = `# Assessment\n\n${skill.match(/<!-- bizsim:brief:start -->[\s\S]*?<!-- bizsim:brief:end -->/)[0]}\n`;
+  const region = readRegion(document);
+  assert.notEqual(region, null, 'the shipped skeleton is not a readable region');
+  assert.equal(readRegion('# Assessment\n\n## Decision brief\n'), null, 'a heading without the markers is not a region');
+});
+
+test('the basis skill names every section and column the gate requires', () => {
+  const skill = fs.readFileSync(at('packages/bizsim-pack/presets/lead/skills/basis/SKILL.md'), 'utf8');
+  assert.match(skill, /## Readiness Summary/);
+  const requiredColumns = ['basis_id', 'role', 'source_ref', 'value_kind', 'materiality', 'use_mode', 'status', 'route_or_revisit'];
+  for (const column of requiredColumns) {
+    assert.match(skill, new RegExp(column), `the basis skill does not name ${column}`);
+  }
+  for (const column of ['readiness_class', 'basis_refs', 'safe_summary', 'route_or_revisit']) {
+    assert.match(skill, new RegExp(column), `the basis skill does not name ${column}`);
+  }
 });
 

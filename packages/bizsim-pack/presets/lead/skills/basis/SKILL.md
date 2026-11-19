@@ -33,6 +33,8 @@ Rules:
 - Conflicting BP figures = `status: conflicting` and a `human_now` route.
 - A `decision_critical` row that is `missing` or `conflicting` routes
   `human_now` or `hard_stop`; `needs ...` is a gap, not a routed decision.
+- `## Readiness Summary` is required: one row per decision-critical class with
+  `readiness_class | basis_refs | safe_summary | route_or_revisit`.
 - Every row is also a full `basis.json` item with the same fields. A conflict
   register is a Markdown convention, not a second JSON schema.
 - A `constraint` or `decision_preference` row cites `frame_ref` (`FC-*`/`DP-*`)

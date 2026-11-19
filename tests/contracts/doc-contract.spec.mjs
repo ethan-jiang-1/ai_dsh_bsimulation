@@ -348,3 +348,27 @@ test('every decision row stays one line', () => {
     .map((row) => row.id);
   assert.deepEqual(long, [], `decision cells over 160 characters: ${long.join(', ')}`);
 });
+
+test('the human checkpoint card contract agrees across carriers', () => {
+  const carriers = [
+    'packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md',
+    'packages/bizsim-pack/presets/lead/skills/deliver/SKILL.md',
+    'packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md',
+    'packages/bizsim-pack/scaffold/templates/run/reference/COMMUNICATION.md',
+    'packages/bizsim-pack/presets/lead/preset.patch.yml',
+  ];
+  for (const rel of carriers) {
+    const text = read(rel).replace(/\s+/g, ' ');
+    assert.doesNotMatch(text, /H1 and H2 (?:are )?\*{0,2}one\*{0,2}(?: human)? (?:decision )?card|H1\/H2 合成一张/, `${rel} still merges H1 and H2 into one card`);
+    assert.match(text, /one card per checkpoint|each checkpoint is one card|每个检查点一张|各一张|separate H2|separate cards/i, `${rel} does not state the one-card-per-checkpoint rule`);
+  }
+});
+
+test('the candidate route skills name their advance and gate', () => {
+  const candidate = read('packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md');
+  assert.match(candidate, /advance <run> --to candidates/);
+  assert.match(candidate, /advance <run> --to validated/);
+  assert.match(candidate, /check <run> --gate pev/);
+  assert.match(read('packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md'), /candidates/);
+});
+

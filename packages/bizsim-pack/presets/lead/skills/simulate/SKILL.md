@@ -38,7 +38,10 @@ description: Use when the Basis is ready and the Lead must assemble the fixed wo
    - Lead writes `DISPOSITION.md`, then `./bin/bsim check <run> --gate pev`.
    - PEV-C follows the same rule with `source_iteration` + `plan_digest`; the
      gate checks only `state.active_candidate`.
-5. Panel: write `panel/RUBRIC.md` and `brief.md` before spawning. The brief
+5. Panel: write `panel/RUBRIC.md` and `brief.md` (copy
+   `scaffold/templates/run/panel/brief.template.md`) before spawning; the brief carries
+   `- Run`, `- Question`, `- Basis` with a `B-*`, and `- Scenarios` with a
+   scenario id. The brief
    names at least one `B-*` and one scenario input (`base`/`upside`/`downside`).
    Start 3–5 `panelist` children with different lenses. Each writes one verdict
    JSON, no cross-talk. Lead writes `PANEL.md` with four labelled sections —

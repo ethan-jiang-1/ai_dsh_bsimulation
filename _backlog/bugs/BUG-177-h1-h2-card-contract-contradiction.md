@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-19
 severity: P2
-fix: none
+fix: preset-skill-contract
 ---
 
 # BUG-177: shipped carriers disagree on whether H1 and H2 are one card or two
@@ -46,7 +46,10 @@ Lead preset 文本；没有测试 cross-check card-count/tag prose。
 
 ## 修复编组
 
-- 编组: solo
+- 编组: cluster
+- 共同契约: the shipped carriers (preset, skills, scaffold/reference, templates) name the contract the gates enforce — one card per checkpoint, the panel brief fields, the ASSESSMENT brief region, the basis sections and columns, and the candidate route's advance/gate.
+- 同组: BUG-178-panel-brief-template-missing, BUG-179-assessment-brief-markers-impossible, BUG-180-basis-skill-missing-readiness, BUG-181-candidate-route-dead-end
+- 不并组: 前三组是 parser/protocol/CLI 代码；本组只改随包发布的文本、模板与 skill，不改 `src/**`。
 
 ## 修好判据
 
