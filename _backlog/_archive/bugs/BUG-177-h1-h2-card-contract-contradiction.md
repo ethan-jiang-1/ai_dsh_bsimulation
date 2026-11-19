@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-19
 severity: P2
 fix: preset-skill-contract
+review: agent
+reviewed: 2026-11-19
+reviewer: subagent:cddf6c64-d7ed-482b-9974-9ddc164da946
+review_note: backlog:prove-red BUG-177 RED then GREEN (not ok 1 - the human checkpoint card contract agrees across carriers); independent review PASS WITH FINDINGS (run-local template path, no-Recommended clause, init assertion) — all fixed; carriers only, no src change; verify:fast PASS
 ---
 
 # BUG-177: shipped carriers disagree on whether H1 and H2 are one card or two

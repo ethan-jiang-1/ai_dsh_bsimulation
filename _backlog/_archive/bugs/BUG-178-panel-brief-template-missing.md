@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-19
 severity: P2
 fix: preset-skill-contract
+review: agent
+reviewed: 2026-11-19
+reviewer: subagent:cddf6c64-d7ed-482b-9974-9ddc164da946
+review_note: backlog:prove-red BUG-178-panel-brief-template-missing RED then GREEN (its own named regression, minimal carrier patch)
 ---
 
 # BUG-178: the panel gate names a brief template the pack does not ship
