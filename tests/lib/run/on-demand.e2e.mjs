@@ -51,6 +51,7 @@ test('a v8 init has no later-phase real artifacts', () => {
     'bin/bsim',
     'reference/PHASES.md',
     'decisions/DECISIONS.md',
+    'panel/brief.template.md',
     'human/FEEDBACK.md',
     'logs/checks.md',
     'journal.md',

@@ -40,6 +40,10 @@
 - 先红检查: before the edit three carriers merged H1/H2, the brief template was absent, the skill had no region markers, the basis skill omitted the Readiness Summary, and the candidate skill named no advance.
 - 未执行的检查: full `pnpm verify` at the branch close. `skip_specs`: only `presets/**`, `scaffold/**`, tests, and records changed; no `src/**` behavior.
 
+## Review and corrections
+
+The independent review found the simulate skill named only the pack-relative template path (absent in a case), OPERATIONS had dropped the no-`(Recommended)` clause, and the init test did not assert the template is copied. All fixed: the skill names both the run-local copy and its pack source, the clause is restored, and the init allowlist asserts `panel/brief.template.md`.
+
 ## Deviation Register
 
 - deviation: the ASSESSMENT brief region ships as literal markers in the synthesize skill,

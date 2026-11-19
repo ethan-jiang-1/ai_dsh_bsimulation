@@ -5,8 +5,8 @@
 Only H0, H1, H2. Use one `ask_user_question` call per checkpoint. H0 puts the
 recommended option first with `(Recommended)`. Each checkpoint is one card: for a
 run without candidates, H1 records `review_route finalize`, then H2 asks
-`candidate_disposition` on its own card (no timeout; the recommendation is in
-the body). A candidate run keeps a second H2 card after PEV-C. Do not ask mid-phase. Ordinary gaps become
+`candidate_disposition` on its own card (no timeout, no `(Recommended)` tag; the recommendation is
+in the body). A candidate run keeps a second H2 card after PEV-C. Do not ask mid-phase. Ordinary gaps become
 assumptions, branches, or backlog.
 
 - H0: fill `frame/GOAL.md`, write the exact question in `RUN.md`, record
