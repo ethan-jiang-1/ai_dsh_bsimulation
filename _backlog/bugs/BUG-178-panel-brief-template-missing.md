@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-19
 severity: P2
 fix: preset-skill-contract
@@ -53,12 +53,42 @@ brief，没有 skill→gate 的路径；没有测试读 skill 文本或检查模
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="the panel brief template exists and the skill names its required labels" tests/lib/gates/artifact-gates.spec.mjs` -> 载体文本/文件缺失，断言失败
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-178-panel-brief-template-missing`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md a/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md
+index fadbe45..7fed9bf 100644
+--- b/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md
++++ a/packages/bizsim-pack/presets/lead/skills/simulate/SKILL.md
+@@ -39,8 +39,5 @@ description: Use when the Basis is ready and the Lead must assemble the fixed wo
+    - PEV-C follows the same rule with `source_iteration` + `plan_digest`; the
+      gate checks only `state.active_candidate`.
+-5. Panel: write `panel/RUBRIC.md` and `brief.md` (copy
+-   `scaffold/templates/run/panel/brief.template.md`) before spawning; the brief carries
+-   `- Run`, `- Question`, `- Basis` with a `B-*`, and `- Scenarios` with a
+-   scenario id. The brief
++5. Panel: write `panel/RUBRIC.md` and `brief.md` before spawning. The brief
+    names at least one `B-*` and one scenario input (`base`/`upside`/`downside`).
+    Start 3–5 `panelist` children with different lenses. Each writes one verdict
+diff --git b/packages/bizsim-pack/scaffold/templates/run/panel/brief.template.md a/packages/bizsim-pack/scaffold/templates/run/panel/brief.template.md
+deleted file mode 100644
+index 41426fe..0000000
+--- b/packages/bizsim-pack/scaffold/templates/run/panel/brief.template.md
++++ /dev/null
+@@ -1,9 +0,0 @@
+-<!-- Copy to panel/brief.md and fill every field. The panel gate reads these labels. -->
+-# Panel brief
+-
+-- Run: <run_id>
+-- Question: <the decision question>
+-- Basis: <B-001 and the one fact it pins>
+-- Scenarios: <S-1 base / upside / downside>
+-- Ask: <the H1 question the panel informs>
+-- Constraints: <budget, time, or policy that bounds the answer>
+```
 
 ## 修复关联
 
-待修复；owner `simulate/SKILL.md` + `panel.mjs` + `scaffold/templates/run/panel/`。
-同类位置：[BUG-180](BUG-180-basis-skill-missing-readiness.md) 的 skill 省略
-gate-required section。
+fixed by `preset-skill-contract`；owner `packages/bizsim-pack/scaffold/templates/run/panel/brief.template.md` 等载体文件，回归在 `tests/lib/gates/artifact-gates.spec.mjs`。本卡补丁只回退该载体的文本/模板。

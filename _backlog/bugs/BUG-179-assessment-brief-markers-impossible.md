@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-19
 severity: P2
 fix: preset-skill-contract
@@ -51,11 +51,40 @@ ASSESSMENT，没有从 shipped scaffold/skill 开始。
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="a fresh case can write the ASSESSMENT brief region from the shipped scaffold" tests/lib/gates/artifact-gates.spec.mjs` -> 载体文本/文件缺失，断言失败
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-179-assessment-brief-markers-impossible`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md a/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md
+index 5d43210..8989f3b 100644
+--- b/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md
++++ a/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md
+@@ -40,12 +40,6 @@ For a v9+ case (`run_schema_version >= 9`), before the reviewed advance:
+    evidence route is not the candidate decision. The `brief` gate names a
+    missing or placeholder field.
+-2. Write the `## Decision brief` region into ASSESSMENT with these exact markers
+-   (the writer reads them), then run `./bin/bsim brief <run> --write`:
+-
+-   ```markdown
+-   <!-- bizsim:brief:start -->
+-   ## Decision brief
+-   <!-- bizsim:brief:end -->
+-   ```
++2. Keep the `## Decision brief` region markers in ASSESSMENT, and run
++   `./bin/bsim brief <run> --write`.
+ 3. Run `./bin/bsim check <run> --gate assessment` and `--gate brief`, then
+    `./bin/bsim advance <run> --to reviewed`; the v9+ structure gate requires the
+@@ -57,5 +51,5 @@ At `reviewed`, record the H1 route:
+ `./bin/bsim decide <run> --type review_route --option <finalize|candidates|stop>`.
+ If `finalize`, load `deliver`; if `candidates`, load `candidate`; if `stop`, stay
+-at `reviewed`. Each checkpoint is one card: for a run without candidates, the H1 answer records
+-`review_route`, and `deliver` asks a separate H2 `candidate_disposition` card. Do not record H2, write FINAL, or publish from this
++at `reviewed`. For a run without candidates, H1 and H2 are one human card; the
++answer supplies both rows. Do not record H2, write FINAL, or publish from this
+ skill.
+```
 
 ## 修复关联
 
-待修复；owner `synthesize/SKILL.md` + `brief-render.mjs` + `scaffold/templates/run/assessment/`。
-同类位置：[BUG-178](BUG-178-panel-brief-template-missing.md) 的缺失模板。
+fixed by `preset-skill-contract`；owner `packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md` 等载体文件，回归在 `tests/lib/gates/artifact-gates.spec.mjs`。本卡补丁只回退该载体的文本/模板。

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-19
 severity: P2
 fix: preset-skill-contract
@@ -58,13 +58,62 @@ Lead preset 文本；没有测试 cross-check card-count/tag prose。
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="the human checkpoint card contract agrees across carriers" tests/contracts/doc-contract.spec.mjs` -> 载体文本/文件缺失，断言失败
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-177-h1-h2-card-contract-contradiction`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/presets/lead/preset.patch.yml a/packages/bizsim-pack/presets/lead/preset.patch.yml
+index a8df28f..da4d06e 100644
+--- b/packages/bizsim-pack/presets/lead/preset.patch.yml
++++ a/packages/bizsim-pack/presets/lead/preset.patch.yml
+@@ -19,3 +19,3 @@
+                 运行目标：首个 human turn 创建 `create_goal`（objective 写清发布完成与 HITL 合同，max_goal_rounds 是 run 预算）；H0/H1/H2 是硬 gate，pending Ask 不推进、不写 state；publish 成功后 `update_goal complete`，硬停才 `blocked`。不要把 goal 当 phase/重试调度器。
+-                H0 推荐项置首并可带 `(Recommended)`；每个检查点一张决策卡：没有候选时 H1 记录 `review_route`，H2 另发一张 `candidate_disposition` 卡（不设超时，不加 `(Recommended)` 标签，推荐写在正文）；有候选时 PEV-C 后保留第二张 H2 卡。H 之外不打断，普通缺口写成假设或 backlog。
++                H0 推荐项置首并可带 `(Recommended)`；没有候选时 H1/H2 合成一张决策卡，不设超时，不加 `(Recommended)` 标签，推荐写在正文，回答后由你记录 `review_route` 和 `candidate_disposition`；有候选时 PEV-C 后保留第二张 H2 卡。H 之外不打断，普通缺口写成假设或 backlog。
+                 组队：完整 run 用固定的 `analyst`（market/finance/ops 用 lens 任务书）与 `critic` 子代理；panelist 和 validator 用固定的 `panelist`/`validator` 子代理。每个工具已绑定角色 preset，child 不再继承你的组合；派工必须写清“先读哪个方法文件、产出哪个文件、验收是什么”。
+diff --git b/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md a/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md
+index 5d43210..8989f3b 100644
+--- b/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md
++++ a/packages/bizsim-pack/presets/lead/skills/synthesize/SKILL.md
+@@ -41,10 +41,4 @@ For a v9+ case (`run_schema_version >= 9`), before the reviewed advance:
+    missing or placeholder field.
+-2. Write the `## Decision brief` region into ASSESSMENT with these exact markers
+-   (the writer reads them), then run `./bin/bsim brief <run> --write`:
+-
+-   ```markdown
+-   <!-- bizsim:brief:start -->
+-   ## Decision brief
+-   <!-- bizsim:brief:end -->
+-   ```
++2. Keep the `## Decision brief` region markers in ASSESSMENT, and run
++   `./bin/bsim brief <run> --write`.
+ 3. Run `./bin/bsim check <run> --gate assessment` and `--gate brief`, then
+@@ -58,4 +52,4 @@ At `reviewed`, record the H1 route:
+ If `finalize`, load `deliver`; if `candidates`, load `candidate`; if `stop`, stay
+-at `reviewed`. Each checkpoint is one card: for a run without candidates, the H1 answer records
+-`review_route`, and `deliver` asks a separate H2 `candidate_disposition` card. Do not record H2, write FINAL, or publish from this
++at `reviewed`. For a run without candidates, H1 and H2 are one human card; the
++answer supplies both rows. Do not record H2, write FINAL, or publish from this
+ skill.
+diff --git b/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md a/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md
+index 154497f..a05c0a0 100644
+--- b/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md
++++ a/packages/bizsim-pack/scaffold/templates/run/reference/OPERATIONS.md
+@@ -5,6 +5,7 @@
+ Only H0, H1, H2. Use one `ask_user_question` call per checkpoint. H0 puts the
+-recommended option first with `(Recommended)`. Each checkpoint is one card: for a
+-run without candidates, H1 records `review_route finalize`, then H2 asks
+-`candidate_disposition` on its own card (no timeout; the recommendation is in
+-the body). A candidate run keeps a second H2 card after PEV-C. Do not ask mid-phase. Ordinary gaps become
++recommended option first with `(Recommended)`. For a run without candidates,
++H1 and H2 are **one** decision card: no timeout, no `(Recommended)` tag (the
++recommendation is in the body), and an optional rationale; record both
++`review_route` and `candidate_disposition` from that answer. A candidate run
++keeps a second H2 card after PEV-C. Do not ask mid-phase. Ordinary gaps become
+ assumptions, branches, or backlog.
+```
 
 ## 修复关联
 
-待修复；owner `presets/lead/preset.patch.yml` + `scaffold/templates/run/reference/*` +
-`presets/lead/skills/{synthesize,deliver}/SKILL.md`。同类位置：
-[BUG-178](BUG-178-panel-brief-template-missing.md) / [BUG-180](BUG-180-basis-skill-missing-readiness.md)
-的 skill 与 gate 不一致。
+fixed by `preset-skill-contract`；owner `packages/bizsim-pack/presets/lead/preset.patch.yml` 等载体文件，回归在 `tests/contracts/doc-contract.spec.mjs`。本卡补丁只回退该载体的文本/模板。

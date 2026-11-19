@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-19
 severity: P2
 fix: preset-skill-contract
@@ -51,11 +51,30 @@ pattern-match frontmatter。
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="the candidate route skills name their advance and gate" tests/contracts/doc-contract.spec.mjs` -> 载体文本/文件缺失，断言失败
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-181-candidate-route-dead-end`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md a/packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md
+index bbb44e0..deb7e75 100644
+--- b/packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md
++++ a/packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md
+@@ -39,12 +39,2 @@ description: Use when the H1 route is candidates and the Lead must build or revi
+    `block_disposition`. The route stays terminal-blocked with no H2 or FINAL.
+ 8. Do not judge whether the strategy is good; PEV-C and the human H2 do that.
+-
+-## Route
+-
+-- After `bsim check <run> --gate plan` passes and the H1 `review_route` is
+-  `candidates`, `bsim advance <run> --to candidates` enters the comparison.
+-- Record the H1 set with `bsim decide --type candidate_selection --option select
+-  --candidates <ids>`; each member needs a passing `bsim check --gate pev` lane in
+-  the current comparison round.
+-- When every member passes, `bsim advance <run> --to validated`; H2 then records
+-  the disposition in `deliver`.
+```
 
 ## 修复关联
 
-待修复；owner `candidate/SKILL.md` + `synthesize/SKILL.md`。同类位置：
-[BUG-177](BUG-177-h1-h2-card-contract-contradiction.md) 的 skill 文本不一致。
+fixed by `preset-skill-contract`；owner `packages/bizsim-pack/presets/lead/skills/candidate/SKILL.md` 等载体文件，回归在 `tests/contracts/doc-contract.spec.mjs`。本卡补丁只回退该载体的文本/模板。

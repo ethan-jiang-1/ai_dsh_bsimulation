@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-19
 severity: P2
 fix: preset-skill-contract
@@ -51,11 +51,24 @@ simulation-basis spec、PHASES 的 per-phase minimum。现有
 
 ## 红绿证据
 
-- 先红: 待修复后补
-- 后绿: 待修复后补
-- 变异: 待修复后补
+- 先红: `node --test --test-name-pattern="the basis skill names every section and column the gate requires" tests/lib/gates/artifact-gates.spec.mjs` -> 载体文本/文件缺失，断言失败
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-180-basis-skill-missing-readiness`（反向补丁见下）
+
+```diff
+diff --git b/packages/bizsim-pack/presets/lead/skills/basis/SKILL.md a/packages/bizsim-pack/presets/lead/skills/basis/SKILL.md
+index 968154e..108bfb0 100644
+--- b/packages/bizsim-pack/presets/lead/skills/basis/SKILL.md
++++ a/packages/bizsim-pack/presets/lead/skills/basis/SKILL.md
+@@ -34,6 +34,4 @@ Rules:
+ - A `decision_critical` row that is `missing` or `conflicting` routes
+   `human_now` or `hard_stop`; `needs ...` is a gap, not a routed decision.
+-- `## Readiness Summary` is required: one row per decision-critical class with
+-  `readiness_class | basis_refs | safe_summary | route_or_revisit`.
+ - Every row is also a full `basis.json` item with the same fields. A conflict
+   register is a Markdown convention, not a second JSON schema.
+```
 
 ## 修复关联
 
-待修复；owner `basis/SKILL.md` + `PHASES.md`。同类位置：
-[BUG-178](BUG-178-panel-brief-template-missing.md) 的 skill 省略 gate 要求。
+fixed by `preset-skill-contract`；owner `packages/bizsim-pack/presets/lead/skills/basis/SKILL.md` 等载体文件，回归在 `tests/lib/gates/artifact-gates.spec.mjs`。本卡补丁只回退该载体的文本/模板。
