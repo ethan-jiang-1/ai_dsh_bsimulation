@@ -14,7 +14,7 @@ import { resolveTarget } from '../workspace.mjs';
 export const start = {
   usage: 'bsim start [--workspace <dir>] [--home <dir>] [--profile <name>] [--port <n>] [--dsh <path>] [--dry-run]',
   flags: {
-    workspace: { type: 'string' },
+    workspace: { type: 'string', role: 'workspace' },
     home: { type: 'string' },
     profile: { type: 'string' },
     port: { type: 'string', allowNumber: true, missingMessage: '--port must be a TCP port' },

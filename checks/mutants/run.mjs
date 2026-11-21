@@ -148,7 +148,7 @@ export const MUTANTS = [
     from: `    if (next === undefined || next.startsWith('--') || next.trim() === '') {\n      throw missingValueError(key, spec);\n    }`,
     to: `    if (next === undefined || next.startsWith('--') || next.trim() === '') {\n      flags[key] = true;\n      continue;\n    }`,
     alsoFrom: `    if (typeof value === 'boolean') throw missingValueError(key, spec);`,
-    alsoTo: `    if (false) throw missingValueError(key, spec);`,
+    alsoTo: `    if (typeof value === 'boolean') continue;`,
     suite: 'tests/cli/commands-errors.e2e.mjs',
   },
 ];

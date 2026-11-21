@@ -27,8 +27,6 @@ const PACK_NAME = 'dsh-bizsim-pack';
 
 function numberFlag(flags, name, fallback) {
   if (flags[name] === undefined) return fallback;
-  // A valueless flag parses as `true`; Number(true) is 1, a port nobody asked for.
-  if (typeof flags[name] === 'boolean') throw new Error(`--${name} must be a TCP port`);
   const value = Number(flags[name]);
   if (!Number.isInteger(value) || value < 1 || value > 65535) throw new Error(`--${name} must be a TCP port`);
   return value;
@@ -117,7 +115,7 @@ export const setup = {
   flags: {
     home: { type: 'string' },
     profile: { type: 'string' },
-    workspace: { type: 'string', missingMessage: 'missing --workspace <dir>' },
+    workspace: { type: 'string', role: 'workspace', missingMessage: 'missing --workspace <dir>' },
     create: { type: 'boolean' },
     port: { type: 'string', allowNumber: true, missingMessage: '--port must be a TCP port' },
     dsh: { type: 'string' },

@@ -44,7 +44,7 @@ export async function main(raw = process.argv.slice(2)) {
     return 0;
   }
   const name = raw[0];
-  const command = COMMANDS[name];
+  const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (!command) throw new Error(`unknown command: ${name}`);
   if (command.subcommands) {
     const sub = raw[1];

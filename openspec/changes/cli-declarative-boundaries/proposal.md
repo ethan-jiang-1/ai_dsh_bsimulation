@@ -20,7 +20,7 @@ Card: [`2026-11-21-preventive-single-owners`](../../../_backlog/issues/2026-11-2
 
 ## What Changes
 
-- `packages/bizsim-pack/scripts/bsim/args.mjs`: replace global `BOOLEAN_FLAGS` + untyped `parse`/`allowFlags` with declarative `parseCommand(argv, schema)` and `validateFlags(flags, schema)` supporting `boolean`, `string` (with optional `required`, `allowNumber`, `missingMessage`), and `removed` (with migration `message`).
+- `packages/bizsim-pack/scripts/bsim/args.mjs`: replace global `BOOLEAN_FLAGS` + untyped `parse`/`allowFlags` with declarative `parseCommand(argv, schema)` and `validateFlags(flags, schema)` supporting `boolean`, `string` (with optional `role`, `allowNumber`, `missingMessage`), and `removed` (with migration `message`).
 - `packages/bizsim-pack/scripts/bsim/cli.mjs`: export the live `COMMANDS` registry, resolve command (and `research` subcommand) before parsing flags, and parse every invocation through `parseCommand`.
 - `packages/bizsim-pack/scripts/bsim/commands/*.mjs`: declare `flags` schema on every command (and `research` subcommand), call `validateFlags(flags, schema)` in direct `run()` entry points, and remove ad-hoc `String(flags.*)` / `Number(flags.*)` / `BOOLEAN_FLAGS` workarounds.
 - `tests/cli/`: add a dynamic all-commands boundary matrix that imports the live `COMMANDS` registry, verifies every command declares `flags` matching its `usage`, and tests valueless valued flags, boolean-before-positional, and unknown flags across real CLI invocations.
@@ -50,7 +50,7 @@ Card: [`2026-11-21-preventive-single-owners`](../../../_backlog/issues/2026-11-2
 - this_change: 1/3
 - carried_issues: none
 - why_this_many: 按 OpenSpec 能力边界与单 change 门禁上限（最多 2 个 capability、4 条 delta requirement）切分为 3 个独立可落地的垂直切片：1) CLI 声明式边界（`deployment`）；2) 文法/载体/`shippedFiles` 契约（`run-gates`+`distribution`）；3) Cockpit 单一拥有者与客户端异步控制器（`cockpit`）。
-- not_split_because: `args.mjs`、`cli.mjs` 与全部 20 个命令文件的 `flags` 声明构成同一套单拥有者解析契约，拆成部分命令会导致新旧解析双轨并存。
+- not_split_because: `args.mjs`、`cli.mjs` 与全部 19 个命令文件的 `flags` 声明构成同一套单拥有者解析契约，拆成部分命令会导致新旧解析双轨并存。
 - landing_order: `cli-declarative-boundaries` (1/3) → `carrier-grammar-surface-contracts` (2/3) → `cockpit-single-owner` (3/3)
 
 ## Change Focus

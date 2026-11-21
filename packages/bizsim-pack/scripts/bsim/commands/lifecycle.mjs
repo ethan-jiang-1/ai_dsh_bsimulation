@@ -25,7 +25,7 @@ import { assertWorkspace } from '../workspace.mjs';
 export const init = {
   usage: 'bsim init --workspace <dir> [--slug <s>] --bp <path> --type <quick_review|stress_test|decision_review> [--language <zh|en>] [--question <text>]',
   flags: {
-    workspace: { type: 'string', missingMessage: 'missing --workspace <project dir>' },
+    workspace: { type: 'string', role: 'workspace', missingMessage: 'missing --workspace <project dir>' },
     slug: { type: 'string' },
     bp: { type: 'string' },
     type: { type: 'string' },
@@ -34,11 +34,9 @@ export const init = {
   },
   run({ flags }) {
     validateFlags(flags, init.flags);
-    if (flags.workspace === undefined || String(flags.workspace).trim() === '') {
-      throw new Error('missing --workspace <project dir>');
-    }
+    const workspaceInput = requireText(flags, 'workspace', init.flags.workspace.missingMessage);
     const home = (process.env.BSIM_HOME || process.env.DSH_HOME || '').trim();
-    const workspace = assertWorkspace(path.resolve(String(flags.workspace)), {
+    const workspace = assertWorkspace(path.resolve(workspaceInput), {
       packRoot: packRoot(),
       home: home === '' ? undefined : path.resolve(home),
     });

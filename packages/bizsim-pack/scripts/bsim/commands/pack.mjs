@@ -6,7 +6,7 @@ import { renderDecisionPack } from '../../../src/lib/pack.mjs';
 export const pack = {
   usage: 'bsim pack <runDir> [--out <file>] [--json]',
   flags: {
-    out: { type: 'string', missingMessage: 'missing --out <file>' },
+    out: { type: 'string', role: 'outFile', missingMessage: 'missing --out <file>' },
     json: { type: 'boolean' },
   },
   run({ positional, flags }) {
@@ -20,6 +20,13 @@ export const pack = {
     const out = optionalText(flags, 'out', null);
     if (out) {
       const file = path.resolve(out);
+      let stat = null;
+      try {
+        stat = fs.lstatSync(file);
+      } catch {
+        stat = null;
+      }
+      if (stat?.isSymbolicLink()) throw new Error(`pack target is a symlink: ${file}`);
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, result.markdown, 'utf8');
       process.stdout.write(`${file}\n`);

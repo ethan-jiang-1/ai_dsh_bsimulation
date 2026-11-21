@@ -109,7 +109,7 @@ export const doctor = {
   flags: {
     home: { type: 'string' },
     profile: { type: 'string' },
-    workspace: { type: 'string' },
+    workspace: { type: 'string', role: 'workspace' },
     port: { type: 'string', allowNumber: true },
     dsh: { type: 'string' },
     'no-port': { type: 'boolean' },
@@ -216,7 +216,7 @@ export const doctor = {
 
     const envWorkspace = (process.env.BSIM_WORKSPACE || '').trim();
     const requestedWorkspace = flags.workspace !== undefined
-      ? String(flags.workspace)
+      ? flags.workspace
       : (envWorkspace !== '' ? envWorkspace : (setup?.workspace?.path ?? null));
     // One resolver decides what a workspace input is: a run set passed here used
     // to read as `<input>/runs` and pass as a directory that does not exist.
@@ -293,7 +293,7 @@ export const doctor = {
     } else {
       const raw = flags.port === undefined ? (setup?.port ?? DEFAULT_PORT) : flags.port;
       const port = typeof raw === 'number' ? raw : Number(raw);
-      if ( flags.port === true || !Number.isInteger(port) || port < 1 || port > 65535) {
+      if (!Number.isInteger(port) || port < 1 || port > 65535) {
         add('port', false, `${String(raw)} is not a TCP port (1-65535)`);
       } else {
         const free = await portFree(port);

@@ -5,7 +5,7 @@ import { exportCase, importCase } from '../../../src/lib/case-export.mjs';
 export const exportCaseCommand = {
   usage: 'bsim export <runDir> [--out <file>] [--no-history] [--force] [--json]',
   flags: {
-    out: { type: 'string' },
+    out: { type: 'string', role: 'outFile' },
     'no-history': { type: 'boolean' },
     force: { type: 'boolean' },
     json: { type: 'boolean' },

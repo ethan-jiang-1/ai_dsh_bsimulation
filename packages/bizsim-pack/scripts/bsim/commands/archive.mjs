@@ -43,10 +43,10 @@ export const purge = {
   run({ positional, flags }) {
     validateFlags(flags, purge.flags);
     const runDir = requireDir(positional[1]);
-    const id = requireText(flags, 'id');
+    const id = requireText(flags, 'id', purge.flags.id.missingMessage);
     const result = purgeCase(runDir, { id, yes: flags.yes === true });
     if (flags.json === true) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
-    else process.stdout.write(`purged ${result.runId}\n`);
+    else process.stdout.write(`purged ${result.runId} (${result.purged})\n`);
     return 0;
   },
 };

@@ -272,6 +272,10 @@ test('every registered command declares and enforces its flag schema', async () 
 
   let checkedBooleans = 0;
   let checkedStrings = 0;
+  let checkedRemoved = 0;
+  let checkedWorkspaceRoles = 0;
+  let checkedOutFileRoles = 0;
+  const runDir = freshRun();
   for (const { argvPrefix, label, command } of entries) {
     assert.ok(command.flags && typeof command.flags === 'object' && !Array.isArray(command.flags), `${label}: missing flags schema`);
     const usageFlags = new Set([...String(command.usage ?? '').matchAll(/--([a-z][a-z0-9-]*)/g)].map((m) => m[1]));
@@ -285,12 +289,41 @@ test('every registered command declares and enforces its flag schema', async () 
         const parsed = args.parseCommand([`--${flag}`, '__sentinel_pos__'], command.flags);
         assert.equal(parsed.flags[flag], true, `${label} --${flag}: boolean flag must parse true`);
         assert.deepEqual(parsed.positional, ['__sentinel_pos__'], `${label} --${flag}: boolean flag consumed positional`);
+        assert.throws(() => args.validateFlags({ [flag]: 'yes' }, command.flags), /takes no value/);
       } else if (spec.type === 'string') {
         checkedStrings += 1;
         assert.throws(() => args.parseCommand([`--${flag}`], command.flags), /missing --|must be a TCP port/i, `${label} --${flag}: parseCommand must reject valueless string flag`);
+        assert.throws(() => args.parseCommand([`--${flag}`, '   '], command.flags), /missing --|must be a TCP port/i, `${label} --${flag}: parseCommand must reject blank string flag`);
+        assert.throws(() => args.validateFlags({ [flag]: '   ' }, command.flags), /missing --|must be a TCP port/i);
+        if (!spec.allowNumber) {
+          assert.throws(() => args.validateFlags({ [flag]: 42 }, command.flags), /missing --|must be a TCP port/i);
+        }
         const valueless = bsim([...argvPrefix, `--${flag}`], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
         assert.equal(valueless.status, 2, `${label} --${flag} without value must exit 2 (got ${valueless.status}: ${valueless.stderr})`);
         assert.match(valueless.stderr, /missing --|must be a TCP port/i, `${label} --${flag} stderr: ${valueless.stderr}`);
+        if (spec.role === 'workspace') {
+          checkedWorkspaceRoles += 1;
+          const badWs = bsim([...argvPrefix, `--${flag}`, runDir], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
+          assert.notEqual(badWs.status, 0, `${label} --${flag} <runDir> must refuse a run bundle as workspace`);
+          assert.equal(fs.existsSync(path.join(runDir, 'runs')), false, `${label}: refused workspace must not create nested runs/`);
+        }
+        if (spec.role === 'outFile') {
+          checkedOutFileRoles += 1;
+          const linkDir = tempDir();
+          const outside = path.join(linkDir, 'outside.txt');
+          const link = path.join(linkDir, 'link.out');
+          fs.writeFileSync(outside, 'untouched\n', 'utf8');
+          fs.symlinkSync(outside, link);
+          const sym = bsim([...argvPrefix, runDir, `--${flag}`, link], { DSH_HOME: '' });
+          assert.equal(sym.status, 2, `${label} --${flag} symlink must exit 2 (got ${sym.status}: ${sym.stderr})`);
+          assert.match(sym.stderr, /symlink/i, `${label} --${flag} symlink stderr: ${sym.stderr}`);
+          assert.equal(fs.readFileSync(outside, 'utf8'), 'untouched\n', `${label} --${flag} must not write through symlink`);
+        }
+      } else if (spec.type === 'removed') {
+        checkedRemoved += 1;
+        const removed = bsim([...argvPrefix, `--${flag}`], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
+        assert.equal(removed.status, 2, `${label} --${flag} removed flag must exit 2`);
+        assert.ok(removed.stderr.includes(spec.message), `${label} --${flag} stderr missing migration message: ${removed.stderr}`);
       }
     }
     for (const flag of usageFlags) {
@@ -302,9 +335,18 @@ test('every registered command declares and enforces its flag schema', async () 
   }
   assert.ok(checkedBooleans >= 18, `expected >=18 boolean flags checked, got ${checkedBooleans}`);
   assert.ok(checkedStrings >= 40, `expected >=40 string flags checked, got ${checkedStrings}`);
+  assert.ok(checkedRemoved >= 6, `expected >=6 removed flags checked, got ${checkedRemoved}`);
+  assert.ok(checkedWorkspaceRoles >= 7, `expected >=7 workspace role flags checked, got ${checkedWorkspaceRoles}`);
+  assert.ok(checkedOutFileRoles >= 2, `expected >=2 outFile role flags checked, got ${checkedOutFileRoles}`);
+
+  // Prototype-key commands must be rejected as unknown commands, never crash on Object.prototype.
+  for (const proto of ['toString', 'constructor']) {
+    const res = bsim([proto], { DSH_HOME: '' });
+    assert.equal(res.status, 2);
+    assert.match(res.stderr, /unknown command/i);
+  }
 
   // Concrete side-effect guard: valueless `export --out` must never create a file named `true`.
-  const runDir = freshRun();
   const scratchCwd = tempDir();
   const exp = spawnSync(process.execPath, [CLI, 'export', runDir, '--out'], {
     cwd: scratchCwd,
@@ -316,5 +358,8 @@ test('every registered command declares and enforces its flag schema', async () 
   const startPort = bsim(['start', '--port', '--dry-run'], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
   assert.equal(startPort.status, 2);
   assert.match(startPort.stderr, /missing --port|must be a TCP port/i);
+  const blankVal = bsim(['trace', runDir, '--tail', '   '], { DSH_HOME: '' });
+  assert.equal(blankVal.status, 2);
+  assert.match(blankVal.stderr, /missing --tail/i);
 });
 

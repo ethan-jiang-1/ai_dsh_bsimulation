@@ -84,10 +84,10 @@ export function requireDir(arg) {
 }
 
 /** A flag that must carry a non-empty string value. */
-export function requireText(flags, name) {
+export function requireText(flags, name, missingMessage) {
   const value = flags[name];
   if (typeof value !== 'string' || value.trim() === '') {
-    throw new Error(`missing --${name} <value>`);
+    throw new Error(missingMessage ?? `missing --${name} <value>`);
   }
   return value;
 }

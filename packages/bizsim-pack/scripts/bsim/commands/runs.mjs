@@ -139,7 +139,7 @@ export const digest = {
 export const list = {
   usage: 'bsim list --workspace <dir> [--json]',
   flags: {
-    workspace: { type: 'string', missingMessage: 'missing --workspace <dir>' },
+    workspace: { type: 'string', role: 'workspace', missingMessage: 'missing --workspace <dir>' },
     json: { type: 'boolean' },
   },
   run({ flags }) {
@@ -158,7 +158,7 @@ export const list = {
 export const index = {
   usage: 'bsim index --workspace <dir>',
   flags: {
-    workspace: { type: 'string', missingMessage: 'missing --workspace <dir>' },
+    workspace: { type: 'string', role: 'workspace', missingMessage: 'missing --workspace <dir>' },
   },
   run({ flags }) {
     validateFlags(flags, index.flags);
