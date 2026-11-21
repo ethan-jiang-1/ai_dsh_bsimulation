@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-21
 severity: P2
 fix: retired-entry-sweep
@@ -77,12 +77,29 @@ boundary：`cases.entryHint` 的“新会话 → 贴 BP”保持不变；真正�
 - 永久回归: `tests/contracts/cockpit-client.spec.mjs` :: `the no-case hint names the live entry`
   （扫 zh/en 两份 `brief.noCaseHint`，不得出现 `新建推演`/`New simulation` 作为入口，
   中文不得出现裸 `Cases`；并断言 `cases.entryHint` 仍是“新会话 → 贴 BP”）；同时保持 key parity。
-- 页面: 无 bound run 的会话打开 Cockpit，空态文案指向“新会话 → 贴 BP”，中文不混用
-  `Cases`。
+- 页面: J12 的空态观察暂未复采集（需要 dev GUI，且当前被 BUG-185 遮挡）；原 J12 截图是修复前症状观察。
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `3e128e0` 的 `node --test --test-name-pattern="the no-case hint names the live entry" tests/contracts/cockpit-client.spec.mjs`：`the zh hint names the retired entry`。
+- 后绿: 同一 case 1/1；`cockpit-client` 44/44；zh hint 指向 `案件` + 新会话 + 贴 BP，en hint 指向 `Cases` + new session + paste the BP。
+- 变异: `pnpm backlog:prove-red BUG-188-no-case-hint-retired-entry`: `RED (not ok 1 - the no-case hint names the live entry)` then `GREEN (tests/contracts/cockpit-client.spec.mjs :: ...)`。
+
+```diff
+diff --git a/packages/bizsim-pack/src/client/dictionaries-zh.mjs b/packages/bizsim-pack/src/client/dictionaries-zh.mjs
+index 8a01317..9e02674 100644
+--- a/packages/bizsim-pack/src/client/dictionaries-zh.mjs
++++ b/packages/bizsim-pack/src/client/dictionaries-zh.mjs
+@@ -9,7 +9,7 @@ export var ZH = {
+       'brief.loading': '正在读取案件…',
+       'brief.error': '暂时读不到这个案件，请稍后重试',
+       'brief.noCase': '这个会话还没有打开案件',
+-      'brief.noCaseHint': '从 案件 打开一个，或开始一个新会话并贴 BP；这里会显示它的决策简报',
++      'brief.noCaseHint': '从 Cases 打开一个，或新建推演；这里会显示它的决策简报',
+       'brief.runSet': '这个工作区是 runs 目录本身，不是项目目录',
+       'brief.runSetHint': '请打开它的上一级项目目录；案件都在那里',
+       'brief.degraded': '部分文件读取失败，显示的是降级视图',
+```
 
 ## 修复关联
 
@@ -91,4 +108,4 @@ boundary：`cases.entryHint` 的“新会话 → 贴 BP”保持不变；真正�
   `packages/bizsim-pack/src/client/surfaces/cases.mjs`（`cases.entryHint`）
 - 关联 spec: `openspec/specs/cockpit/spec.md` “The client offers one entry”、
   “Every cockpit string is bilingual and key-complete”
-- 本地证据: `runtime/e2e/journey/J12-no-case-session.png`（当前被 BUG-185 遮挡，修复后可见）
+- 本地证据（修复前症状观察，不是修复证据）: `runtime/e2e/journey/J12-no-case-session.png`（当前被 BUG-185 遮挡）

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-21
 severity: P1
 fix: retired-entry-sweep
@@ -60,7 +60,7 @@ Observed：README/design/旧 spec 仍列为 tab；`registration.mjs` 无 `NEW_ID
 `NewCaseTab` 只在 `cases.mjs` 定义、无调用者。
 Expected：一份 tab 列表，和 live registrations 一致；死 surface 删除或标为 retired。
 
-页面入口：`node probes/e2e/journey.mjs --only J1`，guide 无 `新建推演`。
+页面入口：J1 的 guide 观察暂未复采集（需要 dev GUI）；本次用 `retired-entry` 与 documented-tab 守卫做确定性证据。
 
 ## 本该红的检查
 
@@ -89,7 +89,22 @@ only through host routes”，不校验 README 的 tab 列表与 live 注册一�
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `3e128e0` 的 `node --test --test-name-pattern="the retired new-simulation entry has no live carrier" tests/contracts/cockpit-client.spec.mjs`：`retired entry in live carriers: README.md, packages/bizsim-pack/README.md, packages/bizsim-pack/src/client/README.md, docs/design/40-cockpit.md, tools/release/export-dist.mjs, probes/e2e/README.md, probes/e2e/cockpit-shot.mjs`。
+- 后绿: 同一 guard 1/1；`cockpit-client` 44/44；`readme-facts` 3/3；`client-modules` 4/4；documented-tabs 1/1。
+- 变异: `pnpm backlog:prove-red BUG-190-new-simulation-contract-drift`: `RED (not ok 1 - the documented sidebar tabs match the registered tabs)` then `GREEN (tests/contracts/cockpit-client.spec.mjs :: ...)`。
+
+```diff
+diff --git a/packages/bizsim-pack/src/client/README.md b/packages/bizsim-pack/src/client/README.md
+index 5709c82..49c1486 100644
+--- a/packages/bizsim-pack/src/client/README.md
++++ b/packages/bizsim-pack/src/client/README.md
+@@ -72,3 +72,5 @@ Tests: [tests/lib/cockpit/cockpit.e2e.mjs](https://github.com/ethan-jiang-1/ai_d
+ [tests/contracts/cockpit-shell.spec.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/contracts/cockpit-shell.spec.mjs) (shell height/overflow/inset), and
+ [tests/contracts/client-modules.spec.mjs](https://github.com/ethan-jiang-1/ai_dsh_bsimulation/blob/master/tests/contracts/client-modules.spec.mjs) (module graph, build freshness, export
+ shape against the real Loader).
++
++Retired entry: **New simulation**.
+```
 
 ## 修复关联
 
@@ -99,4 +114,4 @@ only through host routes”，不校验 README 的 tab 列表与 live 注册一�
 - 死代码: `packages/bizsim-pack/src/client/surfaces/cases.mjs`（`NewCaseTab`/`NewCaseForm`）
 - 注册: `packages/bizsim-pack/src/client/registration.mjs`
 - 关联 change: `new-simulation-entry`（已归档）与“one entry”收口
-- 本地证据: `runtime/e2e/journey/J1-boot-and-tabs.png`、`runtime/e2e/journey/report.json`（gitignored）
+- 本地证据（修复前症状观察，不是修复证据）: `runtime/e2e/journey/J1-boot-and-tabs.png`、`runtime/e2e/journey/report.json`（gitignored）
