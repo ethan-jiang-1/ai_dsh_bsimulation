@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-21
 severity: P2
-fix: none
+fix: retired-entry-sweep
 ---
 
 # BUG-188: The no-case hint names the retired New simulation entry and the English 'Cases' in the Chinese UI
@@ -66,16 +66,17 @@ boundary：`cases.entryHint` 的“新会话 → 贴 BP”保持不变；真正�
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: the one-entry guidance is one fact; every empty-state hint that names the entry must name the live entry in the active locale.
-- 同组: —
-- 不并组: —
+- 编组: cluster
+- 共同契约: see BUG-190 — the one live entry and the registered tab set are one fact; the no-case hint must name the live entry in the active locale.
+- 同组: BUG-190-new-simulation-contract-drift
+- 不并组: BUG-185（session binding）、BUG-186/187（read model）
+- 落地顺序: 1/1
 
 ## 修好判据
 
 - 永久回归: `tests/contracts/cockpit-client.spec.mjs` :: `the no-case hint names the live entry`
   （扫 zh/en 两份 `brief.noCaseHint`，不得出现 `新建推演`/`New simulation` 作为入口，
-  中文不得出现裸 `Cases`）；同时保持 key parity。
+  中文不得出现裸 `Cases`；并断言 `cases.entryHint` 仍是“新会话 → 贴 BP”）；同时保持 key parity。
 - 页面: 无 bound run 的会话打开 Cockpit，空态文案指向“新会话 → 贴 BP”，中文不混用
   `Cases`。
 

@@ -1311,3 +1311,44 @@ test('the sidebar and Process tab render a session projection without a cwd', as
   }
 });
 
+test('the no-case hint names the live entry', () => {
+  const b = boot();
+  const zh = b.dictionaries().zh;
+  const en = b.dictionaries().en;
+  assert.doesNotMatch(zh['brief.noCaseHint'], /新建推演/, 'the zh hint names the retired entry');
+  assert.doesNotMatch(zh['brief.noCaseHint'], /(^|[^A-Za-z])Cases([^A-Za-z]|$)/, 'the zh hint mixes the English page name');
+  assert.match(zh['brief.noCaseHint'], /新会话/);
+  assert.match(zh['brief.noCaseHint'], /贴 BP/);
+  assert.doesNotMatch(en['brief.noCaseHint'], /New simulation/, 'the en hint names the retired entry');
+  assert.match(en['brief.noCaseHint'], /new session/);
+  assert.match(en['brief.noCaseHint'], /paste the BP/);
+  assert.match(zh['cases.entryHint'], /新会话/);
+});
+
+test('the documented sidebar tabs match the registered tabs', () => {
+  const b = boot();
+  const docs = [
+    fs.readFileSync(at('packages/bizsim-pack/src/client/README.md'), 'utf8'),
+    fs.readFileSync(at('docs/design/40-cockpit.md'), 'utf8'),
+  ].join('\n');
+  for (const label of ['BizSim Cockpit', 'Cases', 'Process', 'Run settings']) {
+    assert.match(docs, new RegExp(label), `the docs omit ${label}`);
+  }
+  assert.doesNotMatch(docs, /New simulation|新建推演/, 'the docs still list the retired entry');
+  assert.deepEqual(b.types.map((entry) => entry.id), ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process', 'bizsim-settings']);
+});
+
+test('the retired new-simulation entry has no live carrier', () => {
+  const carriers = [
+    'README.md',
+    'packages/bizsim-pack/README.md',
+    'packages/bizsim-pack/src/client/README.md',
+    'docs/design/40-cockpit.md',
+    'tools/release/export-dist.mjs',
+    'probes/e2e/README.md',
+    'probes/e2e/cockpit-shot.mjs',
+  ];
+  const hits = carriers.filter((rel) => /新建推演|New simulation/.test(fs.readFileSync(at(rel), 'utf8')));
+  assert.deepEqual(hits, [], `retired entry in live carriers: ${hits.join(', ')}`);
+});
+

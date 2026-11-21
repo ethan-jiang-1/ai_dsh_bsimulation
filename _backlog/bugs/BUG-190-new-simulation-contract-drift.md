@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-21
-severity: P2
-fix: none
+severity: P1
+fix: retired-entry-sweep
 ---
 
 # BUG-190: The client contract still names a retired New simulation tab and keeps its dead surface
@@ -71,16 +71,19 @@ only through host routes”，不校验 README 的 tab 列表与 live 注册一�
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: the registered sidebar tab set is one fact; README, design, and spec must derive from it, and a retired surface must not remain as a callable export.
-- 同组: —
-- 不并组: —
+- 编组: cluster
+- 共同契约: the one live entry and the registered sidebar tab set are one fact; no live carrier may name the retired `新建推演` entry, and a retired surface must not remain as a callable export.
+- 同组: BUG-188-no-case-hint-retired-entry
+- 不并组: BUG-185-new-session-inherits-case（session binding）、BUG-186/187（read model）不共享这条规则
+- 落地顺序: 1/1
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/client-modules.spec.mjs` :: `the documented tab list matches the registered tabs`
-  （从 live registrations 派生 tab 列表，断言 README/spec 的列表一致；或用一个
-  `TABS` 常量供两处消费）。
+- 永久回归: `tests/contracts/cockpit-client.spec.mjs` :: `the documented sidebar tabs match the registered tabs`
+  （从 live registrations 派生四个 tab，断言 client README / design 的列表一致；spec 的
+  tab 列表由本 change 的 delta 修正，archive 时合并）。
+- 死面守卫: `the retired new-simulation entry has no live carrier`（README/design/
+  export-dist/probe/死导出）。
 - boundary: `one entry` 行为、Cases 空态、四个现有 tab、`POST /bizsim/cases/new` 路由
   均不变。
 
