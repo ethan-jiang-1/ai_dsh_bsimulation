@@ -103,9 +103,9 @@ Observed：两条 G11。Expected：`errors: []`（该 run 的表格是 3 列，�
 
 ## 红绿证据
 
-- 先红: `7b1bf8d` 的 `node --test --test-name-pattern="table cells keep a pipe inside inline code" tests/lib/gates/grammar-corpus.spec.mjs`：`G11: table under document header row 2 has 10 cells, header has 9`。
+- 先红: `940a10e` 的 `node --test --test-name-pattern="table cells keep a pipe inside inline code" tests/lib/gates/grammar-corpus.spec.mjs`：`G11: table under document header row 2 has 10 cells, header has 9`。
 - 后绿: 同一 case 通过；`grammar-corpus.spec.mjs` 全套 56/56 通过；最小文档的 `tableRows()` 得到 `["H-1","pass","`basis|sources`"]`；`runs/l4-lead-20261028` 的 `buildProjection().errors` 为 `[]`。
-- 变异: `pnpm backlog:prove-red BUG-184-grammar-inline-code-table-pipe` — RED then GREEN（提交后记录）。
+- 变异: `pnpm backlog:prove-red BUG-184-grammar-inline-code-table-pipe`: `RED (not ok 1 - table cells keep a pipe inside inline code)` then `GREEN (tests/lib/gates/grammar-corpus.spec.mjs :: table cells keep a pipe inside inline code)`。
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/document.mjs a/packages/bizsim-pack/src/lib/document.mjs
