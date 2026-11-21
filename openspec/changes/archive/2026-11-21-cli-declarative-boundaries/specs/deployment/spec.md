@@ -3,13 +3,10 @@
 ### Requirement: A command validates its flags and paths before acting
 
 Every registered `bsim` command (and subcommand) SHALL declare its own flag schema
-(boolean, valued, or removed) enforced by one shared parser before the handler writes or
-deletes: no global boolean-flag list SHALL drift from command definitions, a boolean flag
-SHALL NOT consume the next positional, a valued flag passed without a value SHALL fail
-with exit 2 rather than coerce to `1` or `"true"` or fall back silently, an unknown flag
-SHALL fail with exit 2, and a required positional SHALL be present. A write target SHALL
-be judged by its own path, not by a symlink's resolution; a symlink target SHALL be
-refused. A refusal SHALL exit 2 and leave the filesystem unchanged.
+(boolean, valued, or removed) enforced by one shared parser before acting: boolean flags
+SHALL NOT consume positionals, valueless valued flags and unknown flags SHALL exit 2
+without coercing or side effects, and required positionals SHALL be present. Write targets
+SHALL be judged by their own path, refusing symlinks with exit 2 and no filesystem change.
 
 #### Scenario: A boolean flag before a positional
 

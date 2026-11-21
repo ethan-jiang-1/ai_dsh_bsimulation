@@ -934,16 +934,21 @@ running with the store unchanged and name the condition once.
 
 ### Requirement: A command validates its flags and paths before acting
 
-Every `bsim` command SHALL reject a malformed invocation before it writes or deletes: a
-boolean flag SHALL NOT consume the next positional, a required positional SHALL be present,
-and a path flag that needs a value SHALL carry one. A write target SHALL be judged by its own
-path, not by a symlink's resolution; a symlink target SHALL be refused. A refusal SHALL exit 2
-and leave the filesystem unchanged.
+Every registered `bsim` command (and subcommand) SHALL declare its own flag schema
+(boolean, valued, or removed) enforced by one shared parser before acting: boolean flags
+SHALL NOT consume positionals, valueless valued flags and unknown flags SHALL exit 2
+without coercing or side effects, and required positionals SHALL be present. Write targets
+SHALL be judged by their own path, refusing symlinks with exit 2 and no filesystem change.
 
 #### Scenario: A boolean flag before a positional
 
-- **WHEN** `bsim adopt --move <caseDir> --workspace <project>` runs
-- **THEN** `<caseDir>` is the source and `--move` is true
+- **WHEN** `bsim adopt --move <caseDir> --workspace <project>` or `bsim trace --events <runDir>` runs
+- **THEN** the positional path is preserved and the boolean flag is true
+
+#### Scenario: A valueless valued flag on any registered command
+
+- **WHEN** any command that declares a valued flag (such as `start --port`, `export <run> --out`, `restore <arch> --to`, `doctor --workspace`, `trace <run> --tail`, or `init --workspace`) is invoked with nothing (or another `--flag`) after that flag
+- **THEN** it exits 2 naming the missing value and leaves the filesystem unchanged
 
 #### Scenario: A missing positional
 
