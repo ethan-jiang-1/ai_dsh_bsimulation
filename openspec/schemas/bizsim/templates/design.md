@@ -16,3 +16,8 @@
 ## Risks / Trade-offs
 
 ## Migration Plan
+
+## Open Questions
+
+<!-- optional: omit when none; do not park a decision that would change the
+     spec, the approach, or the task breakdown -->

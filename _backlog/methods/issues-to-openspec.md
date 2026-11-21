@@ -181,9 +181,10 @@ Before treating the change as ready for review, check that:
   shape, not semantic correctness or user acceptance; live/page claims need live
   evidence, and uncollected evidence remains uncollected.
 
-This is a human/agent review, not a prose-quality gate. A green `openspec status`
-only means configured artifact outputs exist; run the repository checks and make
-any remaining human judgment explicit.
+This is a human/agent review, not a prose-quality gate. The artifact inventory
+(`openspec status --change <id>`) and the shape check
+(`openspec validate --all --strict`) are mechanical; run the repository checks
+and make any remaining human judgment explicit.
 
 ## Step 4 — create the change
 

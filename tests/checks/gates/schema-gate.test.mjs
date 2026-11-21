@@ -4,9 +4,35 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { repoRoot } from '../../../checks/gates/lib.mjs';
-import { checkOpenSpec } from '../../../checks/gates/openspec.mjs';
+import { checkOpenSpec, cliVersionWarning, declaredCliVersion } from '../../../checks/gates/openspec.mjs';
 
 const root = repoRoot();
+
+function pin(manifest) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cli-pin-'));
+  fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify(manifest), 'utf8');
+  return tmp;
+}
+
+test('the CLI version warning is derived from package.json', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const exact = pin({ devDependencies: { '@fission-ai/openspec': '2.1.1' } });
+  const range = pin({ devDependencies: { '@fission-ai/openspec': '~2.1.1' } });
+  const caret = pin({ devDependencies: { '@fission-ai/openspec': '^2.1.1' } });
+  const none = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cli-pin-'));
+  try {
+    assert.equal(declaredCliVersion(root), manifest.devDependencies['@fission-ai/openspec']);
+    assert.equal(cliVersionWarning(exact, '2.1.1'), null);
+    assert.match(cliVersionWarning(exact, '1.14.3'), /expected 2\.1\.1 from package\.json/);
+    assert.equal(cliVersionWarning(range, '2.1.4'), null);
+    assert.match(cliVersionWarning(range, '2.2.0'), /expected 2\.1\.1 from package\.json/);
+    assert.equal(cliVersionWarning(caret, '2.2.0'), null);
+    assert.match(cliVersionWarning(caret, '3.0.0'), /expected 2\.1\.1 from package\.json/);
+    assert.match(cliVersionWarning(none, '2.1.1'), /does not declare @fission-ai\/openspec/);
+  } finally {
+    for (const dir of [exact, range, caret, none]) fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('checkOpenSpec fails when the project schema does not validate', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-schema-gate-'));

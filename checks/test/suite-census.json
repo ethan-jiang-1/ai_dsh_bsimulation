@@ -79,7 +79,7 @@
     },
     "tests/checks/gates/schema-gate.test.mjs": {
       "lane": "checks",
-      "tests": 1
+      "tests": 2
     },
     "tests/checks/gates/static-shapes.test.mjs": {
       "lane": "checks",

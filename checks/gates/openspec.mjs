@@ -979,6 +979,41 @@ export function resolveCli(root) {
 }
 
 /**
+ * The CLI version `package.json` pins. Deriving the expectation from the
+ * manifest keeps an upgrade in one place; a literal here is how the gate kept
+ * asserting 1.14.x while the installed CLI moved to 2.1.1.
+ */
+export function declaredCliVersion(root) {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+    const declared = String(
+      pkg.devDependencies?.['@fission-ai/openspec'] ?? pkg.dependencies?.['@fission-ai/openspec'] ?? '',
+    ).trim();
+    return declared || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The warning for an installed CLI that does not match the manifest pin. An
+ * exact pin must match exactly; `~` accepts a newer patch of the same minor and
+ * `^` a newer version of the same major, which is what those ranges mean. A
+ * missing declaration warns rather than fails: the schema and validate checks
+ * still run.
+ */
+export function cliVersionWarning(root, version) {
+  const declared = declaredCliVersion(root);
+  if (!declared) return `openspec ${version} (package.json does not declare @fission-ai/openspec)`;
+  const expected = declared.replace(/^[~^=v>\s]+/, '');
+  if (version === expected) return null;
+  const [major, minor] = expected.split('.');
+  if (declared.startsWith('~') && major && minor && version.startsWith(`${major}.${minor}.`)) return null;
+  if (declared.startsWith('^') && major && version.startsWith(`${major}.`)) return null;
+  return `openspec ${version} (expected ${expected} from package.json)`;
+}
+
+/**
  * Repository gate for the intent → contract bridge: the OpenSpec CLI must be
  * present and green, the project schema must validate, every active change must
  * carry the repo's shape, every live card must be actionable, and both research
@@ -1045,7 +1080,8 @@ export function checkOpenSpec(root) {
 
   try {
     const version = execFileSync(cli, ['--version'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-    if (!/^1\.14\./.test(version)) warnings.push(`openspec ${version} (expected 1.14.x)`);
+    const versionWarning = cliVersionWarning(root, version);
+    if (versionWarning) warnings.push(versionWarning);
   } catch {
     errors.push('openspec CLI not found; run `pnpm install` (the CLI is a pinned devDependency)');
   }

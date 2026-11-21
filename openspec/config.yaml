@@ -1,7 +1,8 @@
-# Prompt input for `openspec instructions` and the process rules the gate reads.
-# Shape: `pnpm openspec:check` + `schemas/bizsim/templates/`. Local lifecycle:
-# `openspec/AGENTS.md`. Bridge: `_backlog/methods/issues-to-openspec.md`. This
-# file is a prompt cache; the manual and gate win on conflict.
+# Prompt input for `openspec instructions`, the process rules the gate reads, and
+# the `skillsScope` setting. Shape: `pnpm openspec:check` +
+# `schemas/bizsim/templates/`. Local lifecycle: `openspec/AGENTS.md`. Bridge:
+# `_backlog/methods/issues-to-openspec.md`. The prompt fields are a cache; the
+# manual and gate win on conflict.
 
 schema: bizsim
 

@@ -2,8 +2,8 @@
 
 Authoritative for current behavior and pending changes. `_backlog` is intent;
 code is delivery. One change channel. Shapes are owned by
-`schemas/bizsim/templates/` + `pnpm openspec:check`; `config.yaml` is the CLI
-prompt cache, not the manual.
+`schemas/bizsim/templates/` + `pnpm openspec:check`; `config.yaml` is CLI input
+plus the `skillsScope` record, not the manual.
 
 ## What lives here
 
@@ -13,7 +13,7 @@ prompt cache, not the manual.
 | `changes/<id>/` | pending: proposal, design, tasks, delta, `.openspec.yaml` |
 | `changes/archive/` | history: read `STATUS.md` first; `INDEX.md` is generated |
 | `schemas/bizsim/` | project schema and templates |
-| `config.yaml`, `policies/` | CLI prompt rules and cross-cutting policies |
+| `config.yaml`, `policies/` | CLI prompt rules, the `skillsScope` setting, and cross-cutting policies |
 
 ## Change lifecycle
 
@@ -43,7 +43,7 @@ prompt cache, not the manual.
 - **bugs are changes:** every bug lands through a fix change; a cluster sharing one contract family uses one change (`--carried`), each member keeping its own red→green; `fix: direct` is retired; the diagnosis method is [bug-fix](../_backlog/methods/bug-fix.md).
 - **决策登记:** a new `D-*` is one row in `docs/decisions.md`: `<a id="dN"></a>DN`, a ≤160-character present-tense conclusion, and one resolvable home link; rationale and rejected options live in `design.md`. Replacing or voiding a row moves it to `## Superseded / Void` in the same commit; keep the file under the 20,480-byte cap (adding a row may require compressing another).
 - **history:** `STATUS.md` first; add a supersession row rather than rewriting history; `INDEX.md` is generated.
-- **skills:** generic OpenSpec skills are procedures; this manual and the wrappers are the local contract.
+- **skills:** the generic `openspec-*` skills are upstream procedures, not this repo's entry: create only through `pnpm openspec:new`, archive only through `pnpm openspec:archive`, and never sync main specs outside archive. A fresh clone installs them with `openspec update`; `.agents/skills/` is local, not tracked.
 
 ## Commands
 
