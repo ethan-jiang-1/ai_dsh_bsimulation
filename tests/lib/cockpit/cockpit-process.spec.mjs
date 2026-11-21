@@ -316,6 +316,23 @@ test('the process document narrates stages and keeps gate detail', () => {
   assert.equal(reviewed.summary.params.seats, 3);
 });
 
+test('a closed run with FINAL is summarized as delivered even after a gate exception', () => {
+  const runDir = processRun();
+  fs.appendFileSync(path.join(runDir, 'logs/checks.md'), '\n| 2026-10-25T00:20:00.000Z | check:trace | FAIL | trace failed after close |\n');
+  const data = buildProcessDetail(runDir, stateOf(runDir));
+  const closed = data.phases.find((phase) => phase.id === 'closed');
+  assert.equal(closed.summary.key, 'closedDelivered');
+  assert.equal(closed.exception.key, 'gate');
+});
+
+test('a closed run without FINAL stays pending', () => {
+  const runDir = processRun();
+  fs.rmSync(path.join(runDir, 'deliverables/FINAL.md'), { force: true });
+  const data = buildProcessDetail(runDir, stateOf(runDir));
+  const closed = data.phases.find((phase) => phase.id === 'closed');
+  assert.equal(closed.summary.key, 'closedPending');
+});
+
 test('an unresolved gate blocks the current stage', () => {
   const runDir = processRun({ phase: 'reviewed' });
   fs.appendFileSync(path.join(runDir, 'logs/checks.md'), '\n| 2026-10-25T00:10:00.000Z | check:pev | FAIL | verdict fail |\n');
