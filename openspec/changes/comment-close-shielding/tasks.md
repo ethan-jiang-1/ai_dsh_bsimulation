@@ -17,7 +17,7 @@
 - 影响面: `packages/bizsim-pack/src/lib/document.mjs`, `tests/lib/gates/grammar-corpus.spec.mjs`, `checks/test/suite-census.json`
 - 验收面: L0
 - 证据等级: deterministic test
-- 实际跑了什么: named case RED at `895e8a4` (`expected false, actual true`), GREEN after the fix; `grammar-corpus.spec.mjs` 7/7; real `runGate(run, 'basis')` returns `false` with `missing ## Basis Items table`; suite census 7->8; `prove-red` after this commit
+- 实际跑了什么: named case RED at `895e8a4` (`expected false, actual true`), GREEN after the fix; `grammar-corpus.spec.mjs` 7/7; real `runGate(run, 'basis')` returns `false` with `missing ## Basis Items table`; suite census 7->8; `prove-red` RED (`not ok 1 - an inline-code comment close stays inside the comment`) then GREEN
 - 证据坐标: `tests/lib/gates/grammar-corpus.spec.mjs` :: `an inline-code comment close stays inside the comment`
 - 先红检查: the named case failed because `runGate(run, 'basis')` returned `ok: true` for the commented table
 - 未执行的检查: `prove-red`, full `verify`, and the release-clean full test after the Wave 5 `export-dist` re-cut
