@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-21
 severity: P2
 fix: brief-readiness-attribution
+review: agent
+reviewed: 2026-11-22
+reviewer: subagent:3618c149-5e2a-4547-97f1-090650e45aa9
+review_note: independent reviewer conditional approve; J8 deferred and pre-fix report qualified; client accepted-contract reverse mutation recorded; backlog:prove-red BUG-186-malformed-brief-reads-as-missing RED (not ok 1 - a truncated brief is unreadable, not missing) then GREEN; host 2/2, cockpit-documents 11/11
 ---
 
 # BUG-186: A truncated DECISION.json is reported as a missing brief and the parse error is hidden
