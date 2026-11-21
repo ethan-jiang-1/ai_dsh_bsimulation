@@ -106,7 +106,7 @@ Expected：readiness 区分 unreadable 与 missing；Brief 显示“读取失败
 
 - 先红: `07c1b03` 的 `node --test --test-name-pattern="a truncated brief is unreadable, not missing" tests/lib/cockpit/brief-readiness.spec.mjs`：`expected 'unreadable:brief', actual 'missing:brief'`。
 - 后绿: 同一 case 2/2（含 absent boundary）；`tests/contracts/cockpit-documents.spec.mjs` 的 `an unreadable brief is named as unreadable, not missing` 1/1；`node tools/build/client.mjs` 重建。
-- 变异: `pnpm backlog:prove-red BUG-186-malformed-brief-reads-as-missing` — RED then GREEN（提交后记录）。
+- 变异: `pnpm backlog:prove-red BUG-186-malformed-brief-reads-as-missing`: `RED (not ok 1 - a truncated brief is unreadable, not missing)` then `GREEN (tests/lib/cockpit/brief-readiness.spec.mjs :: ...)`。
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/brief-readiness.mjs a/packages/bizsim-pack/src/lib/brief-readiness.mjs
