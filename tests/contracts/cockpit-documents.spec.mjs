@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { loadClientBundle, textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
 
+const BUNDLE = fileURLToPath(new URL('../../packages/bizsim-pack/src/client/client.js', import.meta.url));
 const t = (key) => key === 'brief.final' ? 'FINAL' : key;
 
 // The documents suite joins with a space and reads label/value/title props; the
@@ -242,7 +245,7 @@ test('an unreadable brief is named as unreadable, not missing', () => {
   const tree = b.briefNotReady({
     t,
     p: {
-      readiness: { state: 'not_ready' },
+      readiness: { state: 'not_ready', completeness: 'unreadable:brief' },
       missing: [{ field: 'brief', why: 'assessment/DECISION.json is unreadable: Unexpected end of JSON input' }],
     },
     cwd: '/tmp/case',
@@ -252,4 +255,15 @@ test('an unreadable brief is named as unreadable, not missing', () => {
   assert.match(text, /brief\.unreadable/);
   assert.match(text, /Unexpected end of JSON input/);
   assert.doesNotMatch(text, /brief\.notReady/);
+});
+
+test('both cockpit documents use the shared not-ready renderer', () => {
+  const source = fs.readFileSync(BUNDLE, 'utf8');
+  assert.match(source, /brief\.unreadable/);
+  for (const fn of ['function Brief(', 'function DecisionView(']) {
+    const start = source.indexOf(fn);
+    assert.ok(start >= 0, `${fn} is missing`);
+    const body = source.slice(start, source.indexOf('\n    function ', start + 10));
+    assert.match(body, /briefNotReady\(/, `${fn} does not use the shared renderer`);
+  }
 });

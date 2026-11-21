@@ -100,12 +100,13 @@ Expected：readiness 区分 unreadable 与 missing；Brief 显示“读取失败
 - 永久回归: `tests/lib/cockpit/brief-readiness.spec.mjs` :: `a truncated brief is unreadable, not missing`
   （客户端文案另加 `tests/contracts/cockpit-documents.spec.mjs` 的 case）；同时保持真正缺失 brief
   的 `missing: brief`、legacy、字段级 invalid、以及不 500。
-- 页面: `probes/e2e/journey.mjs` J8 的 `read failure is named` 从 KNOWN 转 PASS。
+- 页面: J8 的 `read failure is named` 仍未采集（需要 dev GUI）；`runtime/e2e/journey/J8-malformed-brief.png` 与 `report.json` 是修复前的症状观察，不作为修复证据。
 
 ## 红绿证据
 
 - 先红: `07c1b03` 的 `node --test --test-name-pattern="a truncated brief is unreadable, not missing" tests/lib/cockpit/brief-readiness.spec.mjs`：`expected 'unreadable:brief', actual 'missing:brief'`。
-- 后绿: 同一 case 2/2（含 absent boundary）；`tests/contracts/cockpit-documents.spec.mjs` 的 `an unreadable brief is named as unreadable, not missing` 1/1；`node tools/build/client.mjs` 重建。
+- 后绿: host case 2/2（含 absent boundary）；`tests/contracts/cockpit-documents.spec.mjs` 11/11（含 unreadable 与 shared-use）；`cockpit.e2e` 的 legacy/absent/no-500 3/3；`node tools/build/client.mjs` 重建。
+- client 反向变异（accepted-contract consistency，不是 prove-red）: 在 HEAD 临时移除 `briefNotReady` 的 unreadable 分支并重建 `client.js`，`an unreadable brief is named as unreadable, not missing` 报 `The input did not match the regular expression /brief\.unreadable/. Input: 'brief.notReady: brief.missing brief FINAL'`；恢复并重建后 1/1 pass。
 - 变异: `pnpm backlog:prove-red BUG-186-malformed-brief-reads-as-missing`: `RED (not ok 1 - a truncated brief is unreadable, not missing)` then `GREEN (tests/lib/cockpit/brief-readiness.spec.mjs :: ...)`。
 
 ```diff
@@ -158,4 +159,4 @@ index 3b63f17..13fd961 100644
 - 永久回归: `tests/lib/cockpit/brief-readiness.spec.mjs`、`tests/contracts/cockpit-documents.spec.mjs`
 - 相邻消费者: `packages/bizsim-pack/src/lib/brief.mjs`、`packages/bizsim-pack/src/cockpit/projection.mjs`
 - 关联 spec: `openspec/specs/cockpit/spec.md` “A half-written brief”
-- 本地证据: `runtime/e2e/journey/J8-malformed-brief.png`、`runtime/e2e/journey/report.json`（gitignored）
+- 本地证据（修复前症状观察，不是修复证据）: `runtime/e2e/journey/J8-malformed-brief.png`、`runtime/e2e/journey/report.json`（gitignored）

@@ -36,7 +36,7 @@ The user is told to write a file that already exists.
 
 - Owner files: `packages/bizsim-pack/src/lib/brief-readiness.mjs`, `packages/bizsim-pack/src/client/surfaces/brief.mjs`, `packages/bizsim-pack/src/client/index.mjs`, `packages/bizsim-pack/src/client/dictionaries-zh.mjs`, `packages/bizsim-pack/src/client/dictionaries-en.mjs`, `packages/bizsim-pack/src/client/client.js`, `tests/lib/cockpit/brief-readiness.spec.mjs`, `tests/contracts/cockpit-documents.spec.mjs`, `checks/test/suite-census.json`.
 - Compatibility: a genuinely absent brief still says `not written`; a legacy v8 run, a field-invalid brief, and any parse error stay non-500.
-- Acceptance: host readiness test and client not-ready test; `prove-red` RED then GREEN; J8 KNOWN→PASS as controlled observation.
+- Acceptance: host readiness test (deterministic) + client accepted-contract consistency; `prove-red` RED then GREEN for the host; J8 KNOWN→PASS is deferred, and the pre-fix report/png are symptom observations, not fix evidence.
 
 ## Decomposition
 

@@ -12,15 +12,15 @@ import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../styl
       var t = props.t || function (key) { return key; };
       var p = props.p || {};
       var missing = p.missing || [];
-      var unreadable = missing.find(function (item) {
-        return item && item.field === 'brief'
-          && /unreadable|not valid JSON|Unexpected end|parse/i.test(String(item.why || ''));
-      });
+      var completeness = p.readiness && p.readiness.completeness;
+      var briefMissing = missing.find(function (item) { return item && item.field === 'brief'; });
+      var unreadable = briefMissing && (completeness === 'unreadable:brief'
+        || (!completeness && /unreadable|not valid JSON|Unexpected end|parse/i.test(String(briefMissing.why || ''))));
       if (unreadable) {
         return React.createElement(StateBox, null,
           React.createElement('div', null, tr(t, 'brief.unreadable')),
           React.createElement('div', null, tr(t, 'brief.unreadableHint')),
-          React.createElement('div', { className: 'bsim-note' }, String(unreadable.why || '')),
+          React.createElement('div', { className: 'bsim-note' }, String(briefMissing.why || '')),
           React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
       }
       var fields = missing.map(function (item) { return item.field; }).join(', ');
