@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-21
 severity: P1
 fix: inline-code-shielding
+review: agent
+reviewed: 2026-11-22
+reviewer: subagent:3618c149-5e2a-4547-97f1-090650e45aa9
+review_note: independent reviewer approve after narrowing: delta claims only <!-- opening, not --> closing; comment-close hole is BUG-191; backlog:prove-red BUG-184-grammar-inline-code-table-pipe RED (not ok 1 - table cells keep a pipe inside inline code) then GREEN; grammar-corpus 6/6; full suite only the deferred artifact-cut failures
 ---
 
 # BUG-184: Grammar counts a pipe inside inline code as a table cell, so valid tables fail G11
@@ -45,7 +49,9 @@ runs/l4-lead-20261028/pev/a/iter-2/VALIDATE.md: G11: table under "Hook results" 
 “行内代码遮蔽文法元字符”的事实没有应用到 `splitRow`；这是同一机制的另一个消费者。
 owner：`packages/bizsim-pack/src/lib/document.mjs` 的 `splitRow`（表格单元格切分）。
 boundary：反斜杠转义的 `|` 仍应保留为字面量；真正的多列表格仍应报 G11；代码围栏内的
-表格行仍不参与解析；HTML 注释里的表格行仍被遮蔽。证伪：若 `splitRow` 在反引号跨度内
+表格行仍不参与解析；正常的 HTML 注释里的表格行仍被遮蔽。`-->` 出现在行内代码里时
+提前关闭注释、让被注释的表格重新可见，是同一“行内代码遮蔽元字符”规则在 **comment close**
+分支的另一个机制，已另开 BUG-191，不在本卡修复范围。证伪：若 `splitRow` 在反引号跨度内
 不切分，且上述最小文档不再产生 G11，则本判断不成立。
 
 ## 复现
@@ -97,7 +103,7 @@ Observed：两条 G11。Expected：`errors: []`（该 run 的表格是 3 列，�
 - 永久回归: `tests/lib/gates/grammar-corpus.spec.mjs` :: `table cells keep a pipe inside inline code`
   （同一份文档也作为 `tests/fixtures/grammar/assessment/valid/register.md` 的合法语料跑真实
   assessment gate）；同时保持反斜杠转义 `\|` 的字面量、真正多列表格的 G11、围栏内表格不解析、
-  注释内表格不解析。
+  正常注释内表格不解析。`-->` 在行内代码里提前关闭注释是 BUG-191 的另一个机制，不并入本卡。
 - boundary: `runs/l4-lead-20261028` 的 `buildProjection()` 不再报这两条 G11；
   `bsim check` 对同一 VALIDATE 仍能通过原先的 pev 规则。
 

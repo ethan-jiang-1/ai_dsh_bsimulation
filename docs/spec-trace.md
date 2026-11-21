@@ -117,6 +117,7 @@ block instead of scanning the whole table.
 | run-gates | A current-schema case requires the decision brief | `tests/lib/gates/brief.e2e.mjs` :: structure requires the brief at simulated for v9 |
 | run-gates | A gate reads document structure, not fenced text | `tests/lib/gates/artifact-gates.spec.mjs` :: a heading inside a fenced block does not satisfy the gate |
 | run-gates | The artifact grammar is one contract | `tests/lib/gates/grammar-corpus.spec.mjs` :: every invalid document fails its real gate with the rule id it declares |
+| run-gates | Inline code hides a table-cell pipe and comment opening | `tests/lib/gates/grammar-corpus.spec.mjs` :: table cells keep a pipe inside inline code |
 | deployment | Setup resolves the default workspace | `tests/cli/setup.e2e.mjs` :: setup --create makes a missing workspace and refuses without it |
 | deployment | Run-set discovery resolves a workspace | `tests/cli/read-path.e2e.mjs` :: an explicit workspace resolves to its runs container |
 | deployment | bsim start resolves a workspace and launches the profile | `tests/cli/start.e2e.mjs` :: start --dry-run plans the native profile launch with BSIM_WORKSPACE |

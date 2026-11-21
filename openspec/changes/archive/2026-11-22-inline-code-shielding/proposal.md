@@ -31,7 +31,7 @@ has no owner shared with table-cell splitting
 
 ### Modified Capabilities
 
-- `run-gates`: inline code hides a table-cell pipe and comment markers; an escaped pipe outside a span stays literal.
+- `run-gates`: inline code hides a table-cell pipe and comment opening; an escaped pipe outside a span stays literal.
 
 ## Impact
 
