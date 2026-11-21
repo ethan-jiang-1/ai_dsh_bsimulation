@@ -35,7 +35,7 @@ has no owner shared with table-cell splitting
 
 ## Impact
 
-- Owner files: `packages/bizsim-pack/src/lib/document.mjs`, `tests/lib/gates/grammar-corpus.spec.mjs`, `tests/fixtures/grammar/assessment/valid/register.md`.
+- Owner files: `packages/bizsim-pack/src/lib/document.mjs`, `tests/lib/gates/grammar-corpus.spec.mjs`, `tests/fixtures/grammar/assessment/valid/register.md`, `checks/test/suite-census.json`.
 - Compatibility: valid tables with inline-code pipes now pass; truly multi-column tables still fail G11; escaped pipes, fences, and comments keep their behavior.
 - Acceptance: red corpus case before the fix, green after; `prove-red` RED then GREEN; the named run's projection has no G11.
 

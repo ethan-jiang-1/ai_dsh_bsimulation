@@ -279,7 +279,7 @@
     },
     "tests/cli/setup.e2e.mjs": {
       "lane": "e2e",
-      "tests": 33
+      "tests": 34
     },
     "tests/cli/start.e2e.mjs": {
       "lane": "e2e",
@@ -583,7 +583,7 @@
     },
     "tests/lib/gates/grammar-corpus.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 7
     },
     "tests/lib/gates/iteration-binding.e2e.mjs": {
       "lane": "e2e",
