@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-21
 severity: P2
-fix: none
+fix: brief-readiness-attribution
 ---
 
 # BUG-186: A truncated DECISION.json is reported as a missing brief and the parse error is hidden
@@ -97,8 +97,8 @@ Expected：readiness 区分 unreadable 与 missing；Brief 显示“读取失败
 
 ## 修好判据
 
-- 永久回归: `tests/lib/cockpit/cockpit.e2e.mjs` :: `a truncated brief is unreadable, not missing`
-  （或 `tests/contracts/cockpit-documents.spec.mjs` 同名 case）；同时保持真正缺失 brief
+- 永久回归: `tests/lib/cockpit/brief-readiness.spec.mjs` :: `a truncated brief is unreadable, not missing`
+  （客户端文案另加 `tests/contracts/cockpit-documents.spec.mjs` 的 case）；同时保持真正缺失 brief
   的 `missing: brief`、legacy、字段级 invalid、以及不 500。
 - 页面: `probes/e2e/journey.mjs` J8 的 `read failure is named` 从 KNOWN 转 PASS。
 
@@ -109,7 +109,8 @@ Expected：readiness 区分 unreadable 与 missing；Brief 显示“读取失败
 ## 修复关联
 
 - owner: `packages/bizsim-pack/src/lib/brief-readiness.mjs`（`briefStatus` / `readiness`）
-- 客户端: `packages/bizsim-pack/src/client/surfaces/brief.mjs`（not_ready 分支）
+- 客户端: `packages/bizsim-pack/src/client/surfaces/brief.mjs`（共享 `briefNotReady`，not_ready 分支）
+- 永久回归: `tests/lib/cockpit/brief-readiness.spec.mjs`、`tests/contracts/cockpit-documents.spec.mjs`
 - 相邻消费者: `packages/bizsim-pack/src/lib/brief.mjs`、`packages/bizsim-pack/src/cockpit/projection.mjs`
 - 关联 spec: `openspec/specs/cockpit/spec.md` “A half-written brief”
 - 本地证据: `runtime/e2e/journey/J8-malformed-brief.png`、`runtime/e2e/journey/report.json`（gitignored）

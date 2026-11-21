@@ -236,3 +236,20 @@ test('the brief translates reversibility and does not repeat the recommendation'
   assert.match(text, /可逆/);
   assert.doesNotMatch(text, /推荐: /);
 });
+
+test('an unreadable brief is named as unreadable, not missing', () => {
+  const b = loadBundle();
+  const tree = b.briefNotReady({
+    t,
+    p: {
+      readiness: { state: 'not_ready' },
+      missing: [{ field: 'brief', why: 'assessment/DECISION.json is unreadable: Unexpected end of JSON input' }],
+    },
+    cwd: '/tmp/case',
+    sessionId: 'session-1',
+  });
+  const text = textOf(tree);
+  assert.match(text, /brief\.unreadable/);
+  assert.match(text, /Unexpected end of JSON input/);
+  assert.doesNotMatch(text, /brief\.notReady/);
+});
