@@ -83,7 +83,8 @@ Expected：该 case 通过（环境端口忙碌不应让“no-workspace setup”
 
 - 先红: `node --test --test-name-pattern="the doctor command setup prints for a no-workspace setup exits 0" tests/cli/setup.e2e.mjs` at `909a243` (test holds 3132, no `--no-port`): `FAIL port: 3132 is in use`, `1 !== 0`.
 - 后绿: same command after `doctorArgs.push('--no-port')`: 1 pass, 0 fail.
-- 变异: `pnpm backlog:prove-red BUG-189-test-suite-port-3132-collision`（等价 `node tools/backlog/prove-red.mjs ...`）: `RED (not ok 1 - the doctor command setup prints for a no-workspace setup exits 0)` then `GREEN (tests/cli/setup.e2e.mjs :: ...)`.- boundary: while the test holds 3132, `doctor` without `--no-port` exits 1 with `FAIL port: 3132 is in use`; the explicit port check is covered by its own case, not just a comment.
+- 变异: `pnpm backlog:prove-red BUG-189-test-suite-port-3132-collision`（等价 `node tools/backlog/prove-red.mjs ...`）: `RED (not ok 1 - the doctor command setup prints for a no-workspace setup exits 0)` then `GREEN (tests/cli/setup.e2e.mjs :: ...)`.
+- boundary: while the test holds 3132, `doctor` without `--no-port` exits 1 with `FAIL port: 3132 is in use`; the explicit port check is covered by its own case, not just a comment.
 
 ```diff
 diff --git b/tests/cli/setup.e2e.mjs a/tests/cli/setup.e2e.mjs
