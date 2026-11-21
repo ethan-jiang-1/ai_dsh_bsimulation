@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { allowFlags, optionalText } from '../args.mjs';
+import { optionalText, validateFlags } from '../args.mjs';
 import { assertWorkspace } from '../workspace.mjs';
 import { assertCaseSlug, ensureRunsDir } from '../../../src/lib/case-create.mjs';
 import { copyCaseInto } from '../../../src/lib/case-adopt.mjs';
@@ -12,8 +12,13 @@ function isRun(dir) {
 
 export const adopt = {
   usage: 'bsim adopt <caseDir> --workspace <dir> [--move] [--slug <s>]',
+  flags: {
+    workspace: { type: 'string' },
+    move: { type: 'boolean' },
+    slug: { type: 'string' },
+  },
   run({ positional, flags }) {
-    allowFlags(flags, ['workspace', 'move', 'slug']);
+    validateFlags(flags, adopt.flags);
     if (!positional[1]) throw new Error('missing <caseDir>');
     const source = path.resolve(positional[1]);
     if (!fs.existsSync(source) || !fs.statSync(source).isDirectory()) throw new Error(`case not found: ${source}`);

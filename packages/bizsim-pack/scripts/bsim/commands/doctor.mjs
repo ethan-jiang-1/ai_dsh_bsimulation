@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import { allowFlags } from '../args.mjs';
+import { validateFlags } from '../args.mjs';
 import { packIdentity } from '../../../src/lib/pack-id.mjs';
 import {
   DEFAULT_PORT,
@@ -106,8 +106,18 @@ function setupRecordChecks({ setup, home, profile, allProfiles, add }) {
 
 export const doctor = {
   usage: 'bsim doctor [--home <dir>] [--profile <name>] [--workspace <dir>] [--port <n>] [--dsh <path>] [--no-port] [--json] [--data]',
+  flags: {
+    home: { type: 'string' },
+    profile: { type: 'string' },
+    workspace: { type: 'string' },
+    port: { type: 'string', allowNumber: true },
+    dsh: { type: 'string' },
+    'no-port': { type: 'boolean' },
+    json: { type: 'boolean' },
+    data: { type: 'boolean' },
+  },
   async run({ flags }) {
-    allowFlags(flags, ['home', 'profile', 'workspace', 'port', 'dsh', 'no-port', 'json', 'data']);
+    validateFlags(flags, doctor.flags);
     const home = resolveHome(flags);
     const setup = readSetup(home, flags.profile);
     const profile = flags.profile ?? setup?.profile ?? resolveSetupProfile(home, null) ?? DEFAULT_PROFILE;

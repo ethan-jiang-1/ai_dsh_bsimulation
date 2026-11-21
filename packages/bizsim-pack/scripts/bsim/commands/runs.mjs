@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { allowFlags, requireDir } from '../args.mjs';
+import { requireDir, validateFlags } from '../args.mjs';
 import { basisDigest } from '../../../src/lib/digest.mjs';
 import { readQuestion } from '../../../src/lib/navigation.mjs';
 import { assertCaseRoot } from '../../../src/lib/paths.mjs';
@@ -128,8 +128,9 @@ function table(rows) {
 
 export const digest = {
   usage: 'bsim digest <runDir>',
+  flags: {},
   run({ positional, flags }) {
-    allowFlags(flags, []);
+    validateFlags(flags, digest.flags);
     process.stdout.write(`${basisDigest(requireDir(positional[1]))}\n`);
     return 0;
   },
@@ -137,8 +138,12 @@ export const digest = {
 
 export const list = {
   usage: 'bsim list --workspace <dir> [--json]',
+  flags: {
+    workspace: { type: 'string', missingMessage: 'missing --workspace <dir>' },
+    json: { type: 'boolean' },
+  },
   run({ flags }) {
-    allowFlags(flags, ['workspace', 'json']);
+    validateFlags(flags, list.flags);
     const resolved = resolveWorkspace({ explicit: flags.workspace });
     const rows = listRuns(resolved.root);
     if (flags.json) {
@@ -152,8 +157,11 @@ export const list = {
 
 export const index = {
   usage: 'bsim index --workspace <dir>',
+  flags: {
+    workspace: { type: 'string', missingMessage: 'missing --workspace <dir>' },
+  },
   run({ flags }) {
-    allowFlags(flags, ['workspace']);
+    validateFlags(flags, index.flags);
     const resolved = resolveWorkspace({ explicit: flags.workspace });
     const runsRoot = resolved.root;
     assertCaseRoot(runsRoot);

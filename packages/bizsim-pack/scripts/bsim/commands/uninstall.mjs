@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { allowFlags, optionalText } from '../args.mjs';
+import { optionalText, validateFlags } from '../args.mjs';
 import { hasBlockRow, removeRows } from '../profile-patch.mjs';
 import {
   DEFAULT_PROFILE,
@@ -38,8 +38,15 @@ function list(values) {
 
 export const uninstall = {
   usage: 'bsim uninstall --home <dir> [--profile <name>] [--legacy-rows] [--allow-global] [--json]',
+  flags: {
+    home: { type: 'string' },
+    profile: { type: 'string' },
+    'legacy-rows': { type: 'boolean' },
+    'allow-global': { type: 'boolean' },
+    json: { type: 'boolean' },
+  },
   run({ flags }) {
-    allowFlags(flags, ['home', 'profile', 'legacy-rows', 'allow-global', 'json']);
+    validateFlags(flags, uninstall.flags);
     const home = resolveHome(flags);
     if (isGlobalHome(home) && flags['allow-global'] !== true) {
       throw new Error('refusing to change the global DSH home; pass --allow-global only if this home is the intended target');

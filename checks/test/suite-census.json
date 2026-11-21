@@ -223,7 +223,7 @@
     },
     "tests/cli/commands-errors.e2e.mjs": {
       "lane": "e2e",
-      "tests": 16
+      "tests": 18
     },
     "tests/cli/commands.spec.mjs": {
       "lane": "spec",

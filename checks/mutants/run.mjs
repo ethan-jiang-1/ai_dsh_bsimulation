@@ -141,6 +141,14 @@ export const MUTANTS = [
     to: `    for (const plan of []) {`,
     suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
   },
+  {
+    id: 'M15',
+    name: 'valueless flag coerced to boolean',
+    file: 'packages/bizsim-pack/scripts/bsim/args.mjs',
+    from: `    if (next === undefined || next.startsWith('--') || next.trim() === '') {\n      throw missingValueError(key, spec);\n    }`,
+    to: `    if (next === undefined || next.startsWith('--') || next.trim() === '') {\n      flags[key] = true;\n      continue;\n    }`,
+    suite: 'tests/cli/commands-errors.e2e.mjs',
+  },
 ];
 
 function git(args) {

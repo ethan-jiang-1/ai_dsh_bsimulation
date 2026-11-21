@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { allowFlags } from '../args.mjs';
+import { optionalText, validateFlags } from '../args.mjs';
 import {
   DEFAULT_PORT,
   DEFAULT_PROFILE,
@@ -13,9 +13,17 @@ import { resolveTarget } from '../workspace.mjs';
 
 export const start = {
   usage: 'bsim start [--workspace <dir>] [--home <dir>] [--profile <name>] [--port <n>] [--dsh <path>] [--dry-run]',
+  flags: {
+    workspace: { type: 'string' },
+    home: { type: 'string' },
+    profile: { type: 'string' },
+    port: { type: 'string', allowNumber: true, missingMessage: '--port must be a TCP port' },
+    dsh: { type: 'string' },
+    'dry-run': { type: 'boolean' },
+  },
   run({ flags }) {
-    allowFlags(flags, ['workspace', 'home', 'profile', 'port', 'dsh', 'dry-run']);
-    const profile = typeof flags.profile === 'string' && flags.profile.trim() !== '' ? flags.profile : DEFAULT_PROFILE;
+    validateFlags(flags, start.flags);
+    const profile = optionalText(flags, 'profile', DEFAULT_PROFILE);
     const port = flags.port === undefined ? DEFAULT_PORT : Number(flags.port);
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('--port must be a TCP port');
     if ((process.env.BSIM_CASES || '').trim() !== '') {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { at } from '../helpers/paths.mjs';
 import { advance, init, publish, status } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs';
 import { block, decide, feedback, session, trace } from '../../packages/bizsim-pack/scripts/bsim/commands/ledger.mjs';
@@ -10,7 +11,7 @@ import { doctor } from '../../packages/bizsim-pack/scripts/bsim/commands/doctor.
 import { setup } from '../../packages/bizsim-pack/scripts/bsim/commands/setup.mjs';
 import { acceptPack } from '../../packages/bizsim-pack/scripts/bsim/commands/compat.mjs';
 import { migrateCase } from '../../packages/bizsim-pack/scripts/bsim/commands/migrate.mjs';
-import { bsim, freshRun } from '../helpers/run.mjs';
+import { bsim, CLI, freshRun } from '../helpers/run.mjs';
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-command-'));
@@ -241,5 +242,78 @@ test('a boolean flag does not consume the next positional', () => {
   assert.equal(result.status, 0, result.stderr);
   assert.equal(fs.existsSync(source), false, '--move applied to the source positional after the flag');
   assert.ok(fs.existsSync(path.join(ws, 'runs', 'case-run', 'state.json')));
+});
+
+test('trace --events before the run directory keeps the positional', () => {
+  const runDir = freshRun();
+  const result = bsim(['trace', '--events', runDir]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /no session linked/);
+});
+
+test('every registered command declares and enforces its flag schema', async () => {
+  const cli = await import('../../packages/bizsim-pack/scripts/bsim/cli.mjs');
+  const args = await import('../../packages/bizsim-pack/scripts/bsim/args.mjs');
+  assert.equal(typeof cli.COMMANDS, 'object', 'cli.mjs must export COMMANDS');
+  assert.equal(typeof args.parseCommand, 'function', 'args.mjs must export parseCommand');
+  assert.equal(args.BOOLEAN_FLAGS, undefined, 'global BOOLEAN_FLAGS must be retired');
+
+  const entries = [];
+  for (const [name, command] of Object.entries(cli.COMMANDS)) {
+    if (command.subcommands) {
+      for (const [sub, subCommand] of Object.entries(command.subcommands)) {
+        entries.push({ argvPrefix: [name, sub], label: `${name} ${sub}`, command: subCommand });
+      }
+    } else {
+      entries.push({ argvPrefix: [name], label: name, command });
+    }
+  }
+  assert.ok(entries.length >= 34, `expected at least 34 commands/subcommands, got ${entries.length}`);
+
+  let checkedBooleans = 0;
+  let checkedStrings = 0;
+  for (const { argvPrefix, label, command } of entries) {
+    assert.ok(command.flags && typeof command.flags === 'object' && !Array.isArray(command.flags), `${label}: missing flags schema`);
+    const usageFlags = new Set([...String(command.usage ?? '').matchAll(/--([a-z][a-z0-9-]*)/g)].map((m) => m[1]));
+    for (const [flag, spec] of Object.entries(command.flags)) {
+      assert.ok(['boolean', 'string', 'removed'].includes(spec.type), `${label} --${flag}: invalid flag type ${spec.type}`);
+      if (spec.type !== 'removed') {
+        assert.ok(usageFlags.has(flag), `${label}: schema flag --${flag} missing from usage`);
+      }
+      if (spec.type === 'boolean') {
+        checkedBooleans += 1;
+        const parsed = args.parseCommand([`--${flag}`, '__sentinel_pos__'], command.flags);
+        assert.equal(parsed.flags[flag], true, `${label} --${flag}: boolean flag must parse true`);
+        assert.deepEqual(parsed.positional, ['__sentinel_pos__'], `${label} --${flag}: boolean flag consumed positional`);
+      } else if (spec.type === 'string') {
+        checkedStrings += 1;
+        const valueless = bsim([...argvPrefix, `--${flag}`], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
+        assert.equal(valueless.status, 2, `${label} --${flag} without value must exit 2 (got ${valueless.status}: ${valueless.stderr})`);
+        assert.match(valueless.stderr, /missing --|must be a TCP port/i, `${label} --${flag} stderr: ${valueless.stderr}`);
+      }
+    }
+    for (const flag of usageFlags) {
+      assert.ok(Object.hasOwn(command.flags, flag), `${label}: usage flag --${flag} missing from schema`);
+    }
+    const unknown = bsim([...argvPrefix, '--no-such-flag-xyz'], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
+    assert.equal(unknown.status, 2, `${label}: unknown flag must exit 2`);
+    assert.match(unknown.stderr, /unknown flag/i, `${label}: unknown flag stderr: ${unknown.stderr}`);
+  }
+  assert.ok(checkedBooleans >= 18, `expected >=18 boolean flags checked, got ${checkedBooleans}`);
+  assert.ok(checkedStrings >= 40, `expected >=40 string flags checked, got ${checkedStrings}`);
+
+  // Concrete side-effect guard: valueless `export --out` must never create a file named `true`.
+  const runDir = freshRun();
+  const scratchCwd = tempDir();
+  const exp = spawnSync(process.execPath, [CLI, 'export', runDir, '--out'], {
+    cwd: scratchCwd,
+    encoding: 'utf8',
+    env: { ...process.env, DSH_HOME: '' },
+  });
+  assert.equal(exp.status, 2);
+  assert.equal(fs.existsSync(path.join(scratchCwd, 'true')), false);
+  const startPort = bsim(['start', '--port', '--dry-run'], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
+  assert.equal(startPort.status, 2);
+  assert.match(startPort.stderr, /missing --port|must be a TCP port/i);
 });
 

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { allowFlags, statusOf } from '../args.mjs';
+import { statusOf, validateFlags } from '../args.mjs';
 import { describeSchemaRange, isSupportedSchema } from '../../../src/lib/compat.mjs';
 import { appendCheckLog } from '../../../src/lib/ledger.mjs';
 import { readQuestion } from '../../../src/lib/navigation.mjs';
@@ -34,8 +34,9 @@ function refuse(message) {
 /** Copy a case forward to a new directory and a new identity; never edit the source. */
 export const migrateCase = {
   usage: 'bsim migrate-case <oldRunDir> <newRunDir>',
+  flags: {},
   run({ positional, flags }) {
-    allowFlags(flags, []);
+    validateFlags(flags, migrateCase.flags);
     if (!positional[1] || !positional[2]) throw new Error('usage: bsim migrate-case <oldRunDir> <newRunDir>');
     const source = path.resolve(positional[1]);
     const target = path.resolve(positional[2]);

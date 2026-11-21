@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { allowFlags } from '../args.mjs';
+import { optionalText, validateFlags } from '../args.mjs';
 import {
   isGlobalHome,
   profileDir,
@@ -10,8 +10,15 @@ import {
 
 export const clean = {
   usage: 'bsim clean --home <dir> [--profile <name>] --yes [--allow-global] [--json]',
+  flags: {
+    home: { type: 'string' },
+    profile: { type: 'string' },
+    yes: { type: 'boolean' },
+    'allow-global': { type: 'boolean' },
+    json: { type: 'boolean' },
+  },
   run({ flags }) {
-    allowFlags(flags, ['home', 'profile', 'yes', 'allow-global', 'json']);
+    validateFlags(flags, clean.flags);
     const home = resolveHome(flags);
     if (flags.yes !== true) {
       throw new Error(`refusing to delete deployment metadata without --yes; rerun: bsim clean --home ${home} --yes`);
@@ -19,7 +26,7 @@ export const clean = {
     if (isGlobalHome(home) && flags['allow-global'] !== true) {
       throw new Error('refusing to clean the global DSH home; pass --allow-global only if this home is the intended target');
     }
-    const profile = flags.profile;
+    const profile = optionalText(flags, 'profile', undefined);
     if (profile !== undefined) profileDir(home, profile);
     if (!fs.existsSync(home) || !fs.statSync(home).isDirectory()) {
       throw new Error(`home ${home} is not a directory`);

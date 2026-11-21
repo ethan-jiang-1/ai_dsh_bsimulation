@@ -75,3 +75,7 @@ type: Task
 - why_this_many: 按 OpenSpec 能力边界与单 change 门禁上限（`checks/gates/openspec.mjs` 限制每 change 最多 2 个 capability、4 条 delta requirement）切分为 3 个独立可落地、可审查的垂直切片：1) `deployment`+`run-protocol`（CLI 声明式边界）；2) `run-gates`+`distribution`（文法/载体/`shippedFiles`）；3) `cockpit`（host 路由/投影/客户端异步控制器）。
 - not_split_because: 同一能力内不按文件、函数或测试类型再切分；例如 `cockpit` 的路由、投影、过程文档与客户端异步控制器同属一个 `cockpit` 能力且共用同一套只读契约，合在 1 个 change 内一次审完。
 - landing_order: `cli-declarative-boundaries` (1/3) → `carrier-grammar-surface-contracts` (2/3) → `cockpit-single-owner` (3/3)
+
+## 落地关联
+
+- change: `cli-declarative-boundaries` (proposed)

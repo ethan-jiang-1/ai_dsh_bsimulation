@@ -1,13 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { allowFlags, requireDir } from '../args.mjs';
+import { requireDir, validateFlags } from '../args.mjs';
 import { GATES, runGate } from '../../../src/lib/check.mjs';
 import { appendCheckLog } from '../../../src/lib/ledger.mjs';
 
 export const check = {
   usage: `bsim check <runDir> --gate <${GATES.join('|')}>`,
+  flags: {
+    gate: { type: 'string', missingMessage: `missing --gate; one of ${GATES.join(', ')}` },
+  },
   run({ positional, flags }) {
-    allowFlags(flags, ['gate']);
+    validateFlags(flags, check.flags);
     const runDir = requireDir(positional[1]);
     const gate = flags.gate;
     if (typeof gate !== 'string' || gate === '') {

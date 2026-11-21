@@ -1,10 +1,14 @@
-import { allowFlags, requireDir } from '../args.mjs';
+import { optionalText, requireDir, requireText, validateFlags } from '../args.mjs';
 import { archiveCase, purgeCase, restoreCase } from '../../../src/lib/case-archive.mjs';
 
 export const archive = {
   usage: 'bsim archive <runDir> --yes [--json]',
+  flags: {
+    yes: { type: 'boolean' },
+    json: { type: 'boolean' },
+  },
   run({ positional, flags }) {
-    allowFlags(flags, ['yes', 'json']);
+    validateFlags(flags, archive.flags);
     const runDir = requireDir(positional[1]);
     const result = archiveCase(runDir, { yes: flags.yes === true });
     if (flags.json === true) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
@@ -15,10 +19,14 @@ export const archive = {
 
 export const restore = {
   usage: 'bsim restore <archivedRunDir> [--to <runDir>] [--json]',
+  flags: {
+    to: { type: 'string' },
+    json: { type: 'boolean' },
+  },
   run({ positional, flags }) {
-    allowFlags(flags, ['to', 'json']);
+    validateFlags(flags, restore.flags);
     const runDir = requireDir(positional[1]);
-    const result = restoreCase(runDir, { to: flags.to === undefined ? null : String(flags.to) });
+    const result = restoreCase(runDir, { to: optionalText(flags, 'to', null) });
     if (flags.json === true) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     else process.stdout.write(`restored ${result.runId} -> ${result.to}\n`);
     return 0;
@@ -27,13 +35,18 @@ export const restore = {
 
 export const purge = {
   usage: 'bsim purge <archivedRunDir> --id <run_id> --yes [--json]',
+  flags: {
+    id: { type: 'string', missingMessage: 'missing --id <run_id>' },
+    yes: { type: 'boolean' },
+    json: { type: 'boolean' },
+  },
   run({ positional, flags }) {
-    allowFlags(flags, ['id', 'yes', 'json']);
+    validateFlags(flags, purge.flags);
     const runDir = requireDir(positional[1]);
-    if (typeof flags.id !== 'string' || flags.id.trim() === '') throw new Error('missing --id <run_id>');
-    const result = purgeCase(runDir, { id: flags.id, yes: flags.yes === true });
+    const id = requireText(flags, 'id');
+    const result = purgeCase(runDir, { id, yes: flags.yes === true });
     if (flags.json === true) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
-    else process.stdout.write(`purged ${result.runId} (${result.purged})\n`);
+    else process.stdout.write(`purged ${result.runId}\n`);
     return 0;
   },
 };

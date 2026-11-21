@@ -1,12 +1,22 @@
-import { allowFlags, optionalText, requireDir, requireText, statusOf } from '../args.mjs';
+import { optionalText, requireDir, requireText, statusOf, validateFlags } from '../args.mjs';
 import { appendDecision, appendFeedback, appendJournal } from '../../../src/lib/ledger.mjs';
 import { readState } from '../../../src/lib/state.mjs';
 import { attachSession, findWorkspaceSessions, traceEvents, traceFacts, traceRun, writeTrace } from '../../../src/lib/trace.mjs';
 
 export const decide = {
   usage: 'bsim decide <runDir> --type <frame_run|basis_authorize|review_route|block_disposition|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--candidates <id,id,id>]   # candidates: one H1 answer, 1-3 distinct ids, [--digest <64-hex>] [--owner human|operator] [--note <text>] [--authorize-candidates]   # authorize-candidates: frame_run confirm only, owner human',
+  flags: {
+    type: { type: 'string' },
+    option: { type: 'string' },
+    candidate: { type: 'string' },
+    candidates: { type: 'string' },
+    digest: { type: 'string' },
+    owner: { type: 'string' },
+    note: { type: 'string' },
+    'authorize-candidates': { type: 'boolean' },
+  },
   run({ positional, flags }) {
-    allowFlags(flags, ['type', 'option', 'candidate', 'candidates', 'digest', 'owner', 'note', 'authorize-candidates']);
+    validateFlags(flags, decide.flags);
     const id = appendDecision(requireDir(positional[1]), {
       type: requireText(flags, 'type'),
       option: requireText(flags, 'option'),
@@ -24,8 +34,11 @@ export const decide = {
 
 export const session = {
   usage: 'bsim session <runDir> --id <sessionId>',
+  flags: {
+    id: { type: 'string' },
+  },
   run({ positional, flags }) {
-    allowFlags(flags, ['id']);
+    validateFlags(flags, session.flags);
     const state = attachSession(requireDir(positional[1]), requireText(flags, 'id'));
     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`);
     return 0;
@@ -34,8 +47,11 @@ export const session = {
 
 export const block = {
   usage: 'bsim block <runDir> --reason <text>',
+  flags: {
+    reason: { type: 'string' },
+  },
   run({ positional, flags }) {
-    allowFlags(flags, ['reason']);
+    validateFlags(flags, block.flags);
     const runDir = requireDir(positional[1]);
     const reason = requireText(flags, 'reason');
     const state = readState(runDir);
@@ -51,8 +67,15 @@ export const block = {
 
 export const feedback = {
   usage: 'bsim feedback <runDir> --text <text> [--source human|system] [--disposition <state>] [--route <route>] [--evidence <ref>]',
+  flags: {
+    text: { type: 'string' },
+    source: { type: 'string' },
+    disposition: { type: 'string' },
+    route: { type: 'string' },
+    evidence: { type: 'string' },
+  },
   run({ positional, flags }) {
-    allowFlags(flags, ['text', 'source', 'disposition', 'route', 'evidence']);
+    validateFlags(flags, feedback.flags);
     const row = appendFeedback(requireDir(positional[1]), {
       source: optionalText(flags, 'source', 'human'),
       text: requireText(flags, 'text'),
@@ -67,8 +90,15 @@ export const feedback = {
 
 export const trace = {
   usage: 'bsim trace <runDir> [--write] [--json] [--events] [--orphans] [--tail <n>]',
+  flags: {
+    write: { type: 'boolean' },
+    json: { type: 'boolean' },
+    events: { type: 'boolean' },
+    orphans: { type: 'boolean' },
+    tail: { type: 'string', allowNumber: true },
+  },
   run({ positional, flags }) {
-    allowFlags(flags, ['write', 'json', 'events', 'orphans', 'tail']);
+    validateFlags(flags, trace.flags);
     const runDir = requireDir(positional[1]);
     if (flags.orphans) {
       const { state } = traceFacts(runDir);

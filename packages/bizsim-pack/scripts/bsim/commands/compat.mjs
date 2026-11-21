@@ -1,4 +1,4 @@
-import { allowFlags, requireDir, statusOf } from '../args.mjs';
+import { requireDir, statusOf, validateFlags } from '../args.mjs';
 import { describeSchemaRange, isSupportedSchema } from '../../../src/lib/compat.mjs';
 import { appendCheckLog } from '../../../src/lib/ledger.mjs';
 import { compareAgentPack, packIdentity } from '../../../src/lib/pack-id.mjs';
@@ -11,8 +11,9 @@ import { mutateState, nowIso, readState } from '../../../src/lib/state.mjs';
  */
 export const acceptPack = {
   usage: 'bsim accept-pack <runDir>',
+  flags: {},
   run({ positional, flags }) {
-    allowFlags(flags, []);
+    validateFlags(flags, acceptPack.flags);
     const runDir = requireDir(positional[1]);
     const state = readState(runDir);
     if (!isSupportedSchema(state.run_schema_version)) {

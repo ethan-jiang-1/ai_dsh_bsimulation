@@ -1,14 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { allowFlags, requireDir } from '../args.mjs';
+import { requireDir, validateFlags } from '../args.mjs';
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
 import { computeMetric, numericBasisValues } from '../../../src/lib/calc.mjs';
 import { writeAtomic } from '../../../src/lib/write.mjs';
 
 export const calc = {
   usage: 'bsim calc <runDir>',
+  flags: {},
   run({ positional, flags }) {
-    allowFlags(flags, []);
+    validateFlags(flags, calc.flags);
     const runDir = requireDir(positional[1]);
     assertAgentPack(runDir);
     const modelFile = path.join(runDir, 'scenarios/model.json');

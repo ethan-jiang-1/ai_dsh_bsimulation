@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { allowFlags, requireDir, requireText, statusOf } from '../args.mjs';
+import { requireDir, requireText, statusOf, validateFlags } from '../args.mjs';
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
 import { appendCheckLog, appendJournal } from '../../../src/lib/ledger.mjs';
 import { templateDir } from '../../../src/lib/paths.mjs';
@@ -10,8 +10,11 @@ const ARCHIVE_DIRS = ['assessment', 'candidates', 'pev', 'panel', 'work', 'scena
 
 export const rerun = {
   usage: 'bsim rerun <runDir> --reason <text>',
+  flags: {
+    reason: { type: 'string' },
+  },
   run({ positional, flags }) {
-    allowFlags(flags, ['reason']);
+    validateFlags(flags, rerun.flags);
     const runDir = requireDir(positional[1]);
     const reason = requireText(flags, 'reason');
     assertAgentPack(runDir);

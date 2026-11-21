@@ -1,21 +1,25 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { allowFlags, requireDir } from '../args.mjs';
+import { optionalText, requireDir, validateFlags } from '../args.mjs';
 import { renderDecisionPack } from '../../../src/lib/pack.mjs';
 
 export const pack = {
   usage: 'bsim pack <runDir> [--out <file>] [--json]',
+  flags: {
+    out: { type: 'string', missingMessage: 'missing --out <file>' },
+    json: { type: 'boolean' },
+  },
   run({ positional, flags }) {
-    allowFlags(flags, ['out', 'json']);
+    validateFlags(flags, pack.flags);
     const runDir = requireDir(positional[1]);
     const result = renderDecisionPack(runDir);
     if (flags.json) {
       process.stdout.write(`${JSON.stringify({ degraded: result.degraded, errors: result.errors }, null, 2)}\n`);
       return 0;
     }
-    if (flags.out) {
-      if (typeof flags.out !== 'string') throw new Error('missing --out <file>');
-      const file = path.resolve(flags.out);
+    const out = optionalText(flags, 'out', null);
+    if (out) {
+      const file = path.resolve(out);
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, result.markdown, 'utf8');
       process.stdout.write(`${file}\n`);

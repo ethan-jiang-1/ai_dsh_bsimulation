@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { allowFlags, optionalText, requireDir, requireText, statusOf } from '../args.mjs';
+import { optionalText, requireDir, requireText, statusOf, validateFlags } from '../args.mjs';
 import { assertAgentPack, checkAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
 import { basisDigest } from '../../../src/lib/digest.mjs';
 import { initRun } from '../../../src/lib/init.mjs';
@@ -24,8 +24,16 @@ import { assertWorkspace } from '../workspace.mjs';
 
 export const init = {
   usage: 'bsim init --workspace <dir> [--slug <s>] --bp <path> --type <quick_review|stress_test|decision_review> [--language <zh|en>] [--question <text>]',
+  flags: {
+    workspace: { type: 'string', missingMessage: 'missing --workspace <project dir>' },
+    slug: { type: 'string' },
+    bp: { type: 'string' },
+    type: { type: 'string' },
+    language: { type: 'string' },
+    question: { type: 'string' },
+  },
   run({ flags }) {
-    allowFlags(flags, ['workspace', 'slug', 'bp', 'type', 'language', 'question']);
+    validateFlags(flags, init.flags);
     if (flags.workspace === undefined || String(flags.workspace).trim() === '') {
       throw new Error('missing --workspace <project dir>');
     }
@@ -80,8 +88,9 @@ export const init = {
 
 export const status = {
   usage: 'bsim status <runDir>',
+  flags: {},
   run({ positional, flags }) {
-    allowFlags(flags, []);
+    validateFlags(flags, status.flags);
     const runDir = requireDir(positional[1]);
     // Serialize with advance: a status that reads state before a commit and
     // writes CURRENT after it would publish a stale phase.
@@ -115,8 +124,11 @@ export const status = {
 
 export const advance = {
   usage: 'bsim advance <runDir> --to <phase>',
+  flags: {
+    to: { type: 'string' },
+  },
   run({ positional, flags }) {
-    allowFlags(flags, ['to']);
+    validateFlags(flags, advance.flags);
     const runDir = requireDir(positional[1]);
     const state = readState(runDir);
     assertAgentPack(runDir);
@@ -213,8 +225,9 @@ export const advance = {
 
 export const publish = {
   usage: 'bsim publish <runDir>',
+  flags: {},
   run({ positional, flags }) {
-    allowFlags(flags, []);
+    validateFlags(flags, publish.flags);
     const runDir = requireDir(positional[1]);
     assertAgentPack(runDir);
     const current = readState(runDir);

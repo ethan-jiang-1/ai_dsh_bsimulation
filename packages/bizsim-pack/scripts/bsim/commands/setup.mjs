@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { allowFlags, optionalText } from '../args.mjs';
+import { optionalText, validateFlags } from '../args.mjs';
 import { assertWorkspace } from '../workspace.mjs';
 import { packIdentity } from '../../../src/lib/pack-id.mjs';
 import {
@@ -103,23 +103,30 @@ function ensureWebProfile(invocation, home, profile, env) {
   return { created: false, manifest };
 }
 
-const REMOVED_FLAGS = new Map([
+const REMOVED_FLAGS = [
   ['install', 'bsim setup no longer installs; use the DSH Plugins page or `dsh plugin --profile <p> add <spec>`'],
   ['from-tarball', 'bsim setup no longer installs; use the DSH Plugins page or `dsh plugin --profile <p> add file:<tarball>`'],
   ['link', 'bsim setup no longer installs; add the pack with `dsh plugin --profile <p> add <tarball-or-registry>`. For a development checkout only, use `add link:<pack>`.'],
   ['profile-mode', 'profile modes are removed: the profile belongs to the user; select the Lead preset in the client or Settings'],
   ['confine-workspace', 'workspace confinement is removed: configure the workspace-controller row yourself if you want it'],
   ['data', '--data was removed in 0.3.0; pass --workspace <project directory>'],
-]);
+];
 
 export const setup = {
   usage: 'bsim setup --home <dir> [--profile <name>] [--workspace <dir>] [--create] [--port <n>] [--dsh <path>] [--allow-global] [--json]',
+  flags: {
+    home: { type: 'string' },
+    profile: { type: 'string' },
+    workspace: { type: 'string', missingMessage: 'missing --workspace <dir>' },
+    create: { type: 'boolean' },
+    port: { type: 'string', allowNumber: true, missingMessage: '--port must be a TCP port' },
+    dsh: { type: 'string' },
+    'allow-global': { type: 'boolean' },
+    json: { type: 'boolean' },
+    ...Object.fromEntries(REMOVED_FLAGS.map(([name, message]) => [name, { type: 'removed', message }])),
+  },
   async run({ flags }) {
-    allowFlags(flags, ['home', 'profile', 'workspace', 'create', 'port', 'dsh', 'allow-global', 'json',
-      'install', 'link', 'from-tarball', 'profile-mode', 'confine-workspace', 'data']);
-    for (const [name, message] of REMOVED_FLAGS) {
-      if (flags[name] !== undefined) throw new Error(message);
-    }
+    validateFlags(flags, setup.flags);
     const home = resolveHome(flags);
     if (isGlobalHome(home) && flags['allow-global'] !== true) {
       throw new Error(`refusing to write the global DSH home (${globalHomeRoot()}); pass --allow-global only if this home is the intended target`);

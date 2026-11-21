@@ -1,13 +1,19 @@
 import path from 'node:path';
-import { allowFlags, requireDir } from '../args.mjs';
+import { optionalText, requireDir, validateFlags } from '../args.mjs';
 import { exportCase, importCase } from '../../../src/lib/case-export.mjs';
 
 export const exportCaseCommand = {
   usage: 'bsim export <runDir> [--out <file>] [--no-history] [--force] [--json]',
+  flags: {
+    out: { type: 'string' },
+    'no-history': { type: 'boolean' },
+    force: { type: 'boolean' },
+    json: { type: 'boolean' },
+  },
   run({ positional, flags }) {
-    allowFlags(flags, ['out', 'no-history', 'force', 'json']);
+    validateFlags(flags, exportCaseCommand.flags);
     const runDir = requireDir(positional[1]);
-    const out = flags.out === undefined ? null : String(flags.out);
+    const out = optionalText(flags, 'out', null);
     const result = exportCase(runDir, {
       out,
       noHistory: flags['no-history'] === true,
@@ -24,8 +30,11 @@ export const exportCaseCommand = {
 
 export const importCaseCommand = {
   usage: 'bsim import <archive.tar> <newRunDir> [--json]',
+  flags: {
+    json: { type: 'boolean' },
+  },
   run({ positional, flags }) {
-    allowFlags(flags, ['json']);
+    validateFlags(flags, importCaseCommand.flags);
     if (!positional[1] || !positional[2]) throw new Error('usage: bsim import <archive.tar> <newRunDir>');
     const result = importCase(path.resolve(positional[1]), path.resolve(positional[2]));
     if (flags.json === true) {

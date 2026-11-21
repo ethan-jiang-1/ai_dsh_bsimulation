@@ -1,31 +1,81 @@
 import path from 'node:path';
 
-/** Flags that never carry a value; a valueless form must not eat a positional. */
-export const BOOLEAN_FLAGS = new Set([
-  'move', 'yes', 'json', 'force', 'create', 'allow-global', 'no-port', 'no-history',
-  'authorize-candidates', 'dry-run', 'legacy-rows', 'orphans', 'write', 'no-open',
-  'install', 'link', 'from-tarball', 'profile-mode', 'confine-workspace', 'data',
-]);
+function allowedList(schema) {
+  return Object.entries(schema)
+    .filter(([, spec]) => spec.type !== 'removed')
+    .map(([key]) => `--${key}`)
+    .join(', ') || 'none';
+}
 
-export function parse(argv) {
+function unknownFlagsError(unknown, schema) {
+  return new Error(`unknown flag(s): ${unknown.map((key) => `--${key}`).join(', ')}; allowed: ${allowedList(schema)}`);
+}
+
+function missingValueError(key, spec) {
+  return new Error(spec.missingMessage ?? `missing --${key} <value>`);
+}
+
+/**
+ * Parse command argv (after the command/subcommand name) against its declared
+ * flag schema. Every registered command owns its boolean, valued, and removed
+ * flags here — no global boolean list can drift from a command definition.
+ */
+export function parseCommand(argv, schema = {}) {
   const positional = [];
   const flags = {};
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg.startsWith('--')) {
-      const key = arg.slice(2);
-      const next = argv[i + 1];
-      if (BOOLEAN_FLAGS.has(key) || !next || next.startsWith('--')) {
-        flags[key] = true;
-      } else {
-        flags[key] = next;
-        i += 1;
-      }
-    } else {
+    if (!arg.startsWith('--')) {
       positional.push(arg);
+      continue;
     }
+    const key = arg.slice(2);
+    if (!Object.hasOwn(schema, key)) {
+      throw unknownFlagsError([key], schema);
+    }
+    const spec = schema[key];
+    if (spec.type === 'removed') {
+      throw new Error(spec.message);
+    }
+    if (spec.type === 'boolean') {
+      flags[key] = true;
+      continue;
+    }
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith('--') || next.trim() === '') {
+      throw missingValueError(key, spec);
+    }
+    flags[key] = next;
+    i += 1;
   }
   return { positional, flags };
+}
+
+/**
+ * Validate a flags object against the command's declared schema. Enforces the
+ * same contract for direct `command.run({ positional, flags })` callers.
+ */
+export function validateFlags(flags = {}, schema = {}) {
+  const unknown = Object.keys(flags).filter((key) => !Object.hasOwn(schema, key));
+  if (unknown.length > 0) throw unknownFlagsError(unknown, schema);
+  for (const [key, value] of Object.entries(flags)) {
+    if (value === undefined) continue;
+    const spec = schema[key];
+    if (spec.type === 'removed') throw new Error(spec.message);
+    if (spec.type === 'boolean') {
+      if (typeof value !== 'boolean') throw new Error(`--${key} takes no value`);
+      continue;
+    }
+    if (typeof value === 'boolean') throw missingValueError(key, spec);
+    if (typeof value === 'number') {
+      if (!spec.allowNumber) throw missingValueError(key, spec);
+      continue;
+    }
+    if (typeof value !== 'string' || value.trim() === '') {
+      throw missingValueError(key, spec);
+    }
+  }
+  return flags;
 }
 
 export function requireDir(arg) {
@@ -33,7 +83,7 @@ export function requireDir(arg) {
   return path.resolve(arg);
 }
 
-/** A flag that must carry a value; `--flag` at the end parses as `true`. */
+/** A flag that must carry a non-empty string value. */
 export function requireText(flags, name) {
   const value = flags[name];
   if (typeof value !== 'string' || value.trim() === '') {
@@ -49,14 +99,6 @@ export function optionalText(flags, name, fallback) {
     throw new Error(`missing --${name} <value>`);
   }
   return value;
-}
-
-/** Reject typos instead of silently ignoring an unknown flag. */
-export function allowFlags(flags, allowed) {
-  const unknown = Object.keys(flags).filter((key) => !allowed.includes(key));
-  if (unknown.length > 0) {
-    throw new Error(`unknown flag(s): ${unknown.map((key) => `--${key}`).join(', ')}; allowed: ${allowed.map((key) => `--${key}`).join(', ') || 'none'}`);
-  }
 }
 
 export function statusOf(state) {

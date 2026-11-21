@@ -1,11 +1,15 @@
-import { allowFlags, requireDir } from '../args.mjs';
+import { requireDir, validateFlags } from '../args.mjs';
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
 import { briefDigest, briefStatus, renderBriefText, writeBrief } from '../../../src/lib/brief.mjs';
 
 export const brief = {
   usage: 'bsim brief <runDir> [--write] [--json]',
+  flags: {
+    write: { type: 'boolean' },
+    json: { type: 'boolean' },
+  },
   run({ positional, flags }) {
-    allowFlags(flags, ['write', 'json']);
+    validateFlags(flags, brief.flags);
     const runDir = requireDir(positional[1]);
     if (flags.write) {
       assertAgentPack(runDir);
