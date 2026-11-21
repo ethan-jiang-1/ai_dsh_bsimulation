@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-22
 severity: P1
-fix: none
+fix: comment-close-shielding
 ---
 
 # BUG-191: A `-->` inside inline code closes an HTML comment early and exposes a commented table

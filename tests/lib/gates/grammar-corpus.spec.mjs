@@ -60,6 +60,21 @@ test('table cells keep a pipe inside inline code', () => {
   assert.equal(row.cells[1], 'Basis covers `basis|sources`');
 });
 
+test('an inline-code comment close stays inside the comment', () => {
+  const run = baseline('basis');
+  const file = path.join(run, 'basis/BASIS.md');
+  const text = fs.readFileSync(file, 'utf8');
+  const start = text.indexOf('## Basis Items');
+  assert.ok(start >= 0, 'the valid basis has the table heading');
+  const next = text.indexOf('\n## ', start + 3);
+  const stop = next < 0 ? text.length : next;
+  const wrapped = `<!--\n\`-->\`\n${text.slice(start, stop)}-->\n${text.slice(stop)}`;
+  fs.writeFileSync(file, text.slice(0, start) + wrapped, 'utf8');
+  const result = runGate(run, 'basis');
+  assert.equal(result.ok, false, 'a commented table must not satisfy the gate');
+  assert.match(result.errors.join('; '), /Basis Items|table/);
+});
+
 /** A minimal valid run for one gate; the fixture then replaces one file. */
 function baseline(gate) {
   const run = freshRun();
