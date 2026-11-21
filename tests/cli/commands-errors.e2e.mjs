@@ -287,6 +287,7 @@ test('every registered command declares and enforces its flag schema', async () 
         assert.deepEqual(parsed.positional, ['__sentinel_pos__'], `${label} --${flag}: boolean flag consumed positional`);
       } else if (spec.type === 'string') {
         checkedStrings += 1;
+        assert.throws(() => args.parseCommand([`--${flag}`], command.flags), /missing --|must be a TCP port/i, `${label} --${flag}: parseCommand must reject valueless string flag`);
         const valueless = bsim([...argvPrefix, `--${flag}`], { DSH_HOME: '', DSH_BIN: '', BSIM_WORKSPACE: '' });
         assert.equal(valueless.status, 2, `${label} --${flag} without value must exit 2 (got ${valueless.status}: ${valueless.stderr})`);
         assert.match(valueless.stderr, /missing --|must be a TCP port/i, `${label} --${flag} stderr: ${valueless.stderr}`);

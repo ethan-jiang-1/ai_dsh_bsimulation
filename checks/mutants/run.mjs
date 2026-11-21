@@ -147,6 +147,8 @@ export const MUTANTS = [
     file: 'packages/bizsim-pack/scripts/bsim/args.mjs',
     from: `    if (next === undefined || next.startsWith('--') || next.trim() === '') {\n      throw missingValueError(key, spec);\n    }`,
     to: `    if (next === undefined || next.startsWith('--') || next.trim() === '') {\n      flags[key] = true;\n      continue;\n    }`,
+    alsoFrom: `    if (typeof value === 'boolean') throw missingValueError(key, spec);`,
+    alsoTo: `    if (false) throw missingValueError(key, spec);`,
     suite: 'tests/cli/commands-errors.e2e.mjs',
   },
 ];
