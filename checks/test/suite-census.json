@@ -583,7 +583,7 @@
     },
     "tests/lib/gates/grammar-corpus.spec.mjs": {
       "lane": "spec",
-      "tests": 8
+      "tests": 9
     },
     "tests/lib/gates/iteration-binding.e2e.mjs": {
       "lane": "e2e",

@@ -100,7 +100,8 @@ Observed：`ok: true`。Expected：`ok: false`，错误指向缺失的 `## Basis
 ## 红绿证据
 
 - 先红: `895e8a4` 的 `node --test --test-name-pattern="an inline-code comment close stays inside the comment" tests/lib/gates/grammar-corpus.spec.mjs`：`expected false, actual true`（被注释的 Basis 表仍满足 gate）。
-- 后绿: 同一 case 通过；`grammar-corpus.spec.mjs` 7/7；真实入口 `runGate(run, 'basis')` 返回 `false`，错误 `missing ## Basis Items table`。
+- 后绿: 同一 case 通过；`grammar-corpus.spec.mjs` 8/8；真实入口 `runGate(run, 'basis')` 返回 `false`，错误 `missing ## Basis Items table`。
+- boundary: 未闭合 span 不隐藏后续 `-->`（`an unclosed span does not hide a comment close` 通过）。
 - 变异: `pnpm backlog:prove-red BUG-191-inline-code-comment-close`: `RED (not ok 1 - an inline-code comment close stays inside the comment)` then `GREEN (tests/lib/gates/grammar-corpus.spec.mjs :: an inline-code comment close stays inside the comment)`。
 
 ```diff

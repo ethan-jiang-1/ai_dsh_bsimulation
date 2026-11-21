@@ -75,6 +75,15 @@ test('an inline-code comment close stays inside the comment', () => {
   assert.match(result.errors.join('; '), /Basis Items|table/);
 });
 
+test('an unclosed span does not hide a comment close', () => {
+  const run = baseline('basis');
+  const file = path.join(run, 'basis/BASIS.md');
+  const text = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, `<!--\n\`unclosed\n-->\n${text}`, 'utf8');
+  const result = runGate(run, 'basis');
+  assert.equal(result.ok, true, 'the comment closes at the literal --> and the basis remains visible');
+});
+
 /** A minimal valid run for one gate; the fixture then replaces one file. */
 function baseline(gate) {
   const run = freshRun();
