@@ -97,7 +97,7 @@ process 契约测试覆盖了 reader 与 verdict，不覆盖摘要归因。
 
 - 先红: `efef2ab` 的 `node --test --test-name-pattern="a closed run with FINAL is summarized as delivered" tests/lib/cockpit/cockpit-process.spec.mjs`：`actual 'closedPending'` vs `expected 'closedDelivered'`。
 - 后绿: 同一文件 3/3（delivered + exception、no-FINAL pending、narrates stages）；`buildProcessDetail` 返回 `closedDelivered` 且 `exception.key='gate'`。
-- 变异: `pnpm backlog:prove-red BUG-187-closed-case-summary-pending` — RED then GREEN（提交后记录）。
+- 变异: `pnpm backlog:prove-red BUG-187-closed-case-summary-pending`: `RED (not ok 1 - a closed run with FINAL is summarized as delivered even after a gate exception)` then `GREEN (tests/lib/cockpit/cockpit-process.spec.mjs :: ...)`。
 
 ```diff
 diff --git b/packages/bizsim-pack/src/cockpit/process.mjs a/packages/bizsim-pack/src/cockpit/process.mjs
