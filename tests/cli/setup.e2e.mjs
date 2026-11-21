@@ -541,6 +541,7 @@ test('the doctor command setup prints for a no-workspace setup exits 0', async (
     doctorArgs.push('--no-port');
     const doctor = bsim(doctorArgs, { DSH_HOME: '', BSIM_WORKSPACE: '' });
     assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
+    assert.doesNotMatch(printed, /--no-port/, 'the printed command must keep its own port check');
   });
 });
 
