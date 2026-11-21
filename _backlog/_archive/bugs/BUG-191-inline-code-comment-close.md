@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P1
 fix: comment-close-shielding
+review: agent
+reviewed: 2026-11-22
+reviewer: subagent:3618c149-5e2a-4547-97f1-090650e45aa9
+review_note: independent reviewer conditional approve; backlog:prove-red BUG-191-inline-code-comment-close RED (not ok 1 - an inline-code comment close stays inside the comment) then GREEN; grammar-corpus 8/8; real basis gate false; spec-trace row added before merge; unclosed-span boundary added
 ---
 
 # BUG-191: A `-->` inside inline code closes an HTML comment early and exposes a commented table
