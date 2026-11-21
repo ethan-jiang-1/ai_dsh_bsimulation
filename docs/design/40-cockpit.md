@@ -103,15 +103,12 @@ registry row whose path is a run is legacy and is not a project workspace.
   fill, 1px colored border, same-color text), which stays legible on both
   palettes.
   Timestamps are locale-aware relative copy with the raw ISO on `title`.
-- **New simulation entry**: a fourth tab type (`新建推演`, order 39) opens a form
-  for the project workspace, the decision question, BP text or file content, and
-  run type. Submit posts `POST /bizsim/cases/new`; the host creates
-  `case-<slug>` under `<workspace>/runs/`, writes the BP, and runs `initRun`. The
-  client then creates the Lead session on the **project workspace**, calls
-  `POST /bizsim/session/enter` to bind the run, and opens it; it never registers
-  the run as a workspace. A failed create shows the host error and opens no
-  session. The same form is reachable from the Cases page header. A new run
-  renders `not_ready`; an existing run keeps its records.
+- **One entry**: a new session plus a pasted BP. The Cases page lists and opens
+  existing cases and offers **Choose project folder**; it renders no create form.
+  The Lead creates the case on the project workspace, calls
+  `POST /bizsim/session/enter` to bind the run, and opens it. The host route
+  `POST /bizsim/cases/new` remains for CLI/tests. A new run renders `not_ready`;
+  an existing run keeps its records.
 - **Process tab**: one rail of eight phases rendered from `stage` and
   `summary { key, params }`; an unresolved `exception` moves to the top block.
   Gate names, attempts, and the raw `checks` rows live under a collapsed

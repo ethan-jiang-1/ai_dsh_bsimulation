@@ -33,5 +33,5 @@ test('the code maps agree with the registered routes and tabs', () => {
   assert.match(srcReadme, /seven routes: four read-only \+ two write \+ settings/);
   assert.match(clientReadme, /four right-sidebar tab types/);
   assert.doesNotMatch(clientReadme, /no write control/);
-  assert.match(clientReadme, /New simulation form writes only through host routes/);
+  assert.match(clientReadme, /one entry is a new session plus a pasted BP/i);
 });

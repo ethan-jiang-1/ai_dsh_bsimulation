@@ -2,9 +2,8 @@
 
 `client.js` is the pack's generated browser bundle; its source is the ES module
 graph in this directory (`pnpm build:client`). The bundle registers
-four right-sidebar tab types — **New simulation**, **BizSim Cockpit**, **Cases**, and
-**Process** — and one conversation view, **Decision**: the `新建推演`/New
-simulation tab opens the create form; `BizSim Cockpit` fetches
+four right-sidebar tab types — **BizSim Cockpit**, **Cases**, **Process**, and
+**Run settings** — and one conversation view, **Decision**: `BizSim Cockpit` fetches
 `/bizsim/projection?run=<session cwd>` and links to `/bizsim/final`; the
 `案件`/`Cases` page lists the registered project workspaces, posts their bounded
 paths to `/bizsim/cases`, and opens one through `sessions.create` +
@@ -43,8 +42,9 @@ generated `client.js` is a `window.__ModuleLoader__.load` wrapper; the build
 concatenates the modules in `ORDER` and strips the `import`/`export` syntax. The
 host half is `src/cockpit/projection.mjs` + `src/cockpit/routes.mjs`; the cockpit
 projections are read-only, and the client never writes a run file directly.
-The New simulation form writes only through host routes (`POST /bizsim/cases/new`,
-`POST /bizsim/session/enter`).
+The one entry is a new session plus a pasted BP; the Cases page opens existing
+cases. The host routes (`POST /bizsim/cases/new`, `POST /bizsim/session/enter`)
+remain for CLI/tests.
 
 ## Adding a string
 

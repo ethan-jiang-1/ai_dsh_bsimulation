@@ -42,12 +42,11 @@ After a CLI install, restart the profile (stop/start); membership is read at sta
 `dsh plugin add` may warn about peer dependencies; DSH supplies them in-box. A new
 DSH home inherits the model credential your environment already has (`~/.dsh`, or
 `$BSIM_CREDENTIALS_HOME`); `BSIM_INHERIT_CREDENTIALS=0` turns that off, and only a
-machine with no credential at all is asked for one. Choose **New simulation**
-(`新建推演`) on the Start page (or right sidebar tab), and select your project
-folder.
+machine with no credential at all is asked for one. Start a **new session** in
+your project workspace and paste the BP; the Lead creates the run.
 
 Installed signs: **Plugins** shows `dsh-bizsim-pack`; Start page/right sidebar have
-**New simulation**, **BizSim Cockpit**, **Cases**, and **Run process** (`过程`); a
+**BizSim Cockpit**, **Cases**, **Run process** (`过程`), and **Run settings** (`推演设置`); a
 run's session shows the **BizSim Lead** preset; no `did not activate` on startup stderr. Check:
 
 ```sh
@@ -60,9 +59,8 @@ The pack is not on npm yet; the local tarball is the only current install path (
 
 ## First simulation
 
-1. On the Start page (or in the right sidebar), choose **New simulation**;
-   choose your project folder (not its `runs/` directory).
-2. Add the BP and question; choose quick review, stress test, or decision review.
+1. Start a **new session** in your project workspace (not its `runs/` directory).
+2. Paste the BP and question; choose quick review, stress test, or decision review.
 3. Answer H0 (question and goal), then wait for the Basis and scenarios.
 4. Review the panel and evidence, then answer H1 (route) and H2 (adopt/revise/reject).
 5. Read `deliverables/FINAL.md`, confirm, then `present` and `publish`.
@@ -104,8 +102,8 @@ the package; neither removes your run.
 | Symptom | Fix |
 |---|---|
 | `bsim: command not found` | The data CLI is not on PATH; use the `node .../scripts/bsim/cli.mjs` path above. |
-| No BizSim Lead on the page | On the Start page or right sidebar, choose **New simulation**; the Lead chip appears when the run's session starts. Check the `preset-lead` row, restart the profile, and hard-refresh. Presets mount only in the Web surface. |
-| The first page is not my project | The New simulation form defaults to a DSH workspace under Documents; use **Choose project folder** to pick your project. |
+| No BizSim Lead on the page | Start a new session in the project workspace; the Lead chip appears when the run's session starts. Check the `preset-lead` row, restart the profile, and hard-refresh. Presets mount only in the Web surface. |
+| The first page is not my project | The project picker defaults to a DSH workspace under Documents; open the **Cases** page and use **Choose project folder** to pick your project. |
 | `no workspace resolved` | Name it to an entrance that takes it: `bsim start --workspace <dir>`, `BSIM_WORKSPACE=<dir>`, or `bsim setup --workspace <dir>`. `bsim status` is run-local and takes no flags. |
 | `workspace ... is inside the DSH home` | Choose a project outside `$DSH_HOME`. |
 

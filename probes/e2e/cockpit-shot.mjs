@@ -292,8 +292,8 @@ try {
 
   // Other cockpit tabs are entries in the same right-pane guide list: the new
   // case form and the main BizSim cockpit (Brief / Decision / FINAL).
-  if (view === 'new' || view === 'brief') {
-    const labels = view === 'new' ? ['新建推演', 'New simulation'] : ['BizSim Cockpit'];
+  if (view === 'brief') {
+    const labels = ['BizSim Cockpit'];
     const picked = await evaluate(`(async () => {
       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       const wantedLabels = ${JSON.stringify(labels)};

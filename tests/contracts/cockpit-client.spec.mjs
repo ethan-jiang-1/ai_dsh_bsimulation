@@ -374,10 +374,10 @@ test('the client section map names every section and pins the public exports', (
     'apply',
     'askOptions',
     'briefDocument',
+    'briefNotReady',
     'decisionDocument',
     'groupCases',
     'inject',
-    'newCaseMissing',
     'openCase',
     'processDocument',
     'projectionState',
@@ -386,40 +386,6 @@ test('the client section map names every section and pins the public exports', (
     'settingsForSave',
     'settingsLocalePatch',
   ]);
-});
-
-test('the new-case form preflights sensitivity, size, storage, and link state', () => {
-  const src = fs.readFileSync(BUNDLE, 'utf8');
-  assert.match(src, /MAX_NEW_BP_BYTES/, 'the client bounds the BP before POST');
-  assert.match(src, /byteLength/, 'the size guard measures bytes');
-  assert.match(src, /new\.sensitivity/, 'the form asks the declared sensitivity');
-  assert.match(src, /sensitivity === 'secret'/, 'a declared secret blocks submission before the POST');
-  assert.match(src, /new\.secretBlocked/, 'the secret refusal is explained');
-  assert.match(src, /new\.restrictedNotice/, 'restricted discloses local-only processing');
-  assert.match(src, /new\.storageNote/, 'the form discloses local storage and deletion');
-  assert.match(src, /new\.mixedConfirm/, 'a mixed task asks the user to confirm narrowing');
-  assert.match(src, /window\.confirm/, 'narrowing confirmation is an explicit user step');
-  assert.match(src, /new\.tooLarge/, 'an oversized file is explained before POST');
-  assert.match(src, /new\.advanced/, 'non-primary run depth sits behind an advanced control');
-  assert.match(src, /form\.advanced/, 'the run-type choice is not a first-screen task');
-  assert.match(src, /new\.pendingLink/, 'a created case shows the pending-link state');
-  assert.match(src, /session === 'pending'/, 'the created panel distinguishes unlinked from linked');
-});
-
-test('the entry form covers the preflight-affected intake scenarios', () => {
-  const src = fs.readFileSync(BUNDLE, 'utf8');
-  // Scenario 3: no decidable question -> submit stays disabled (no POST).
-  assert.match(src, /!form\.question\.trim\(\) \|\| !form\.bpText\.trim\(\) return undefined|!form\.question\.trim\(\)/);
-  // Scenario 7: mixed narrowing confirmation before POST.
-  assert.match(src, /new\.mixedConfirm/);
-  // Scenario 12: unreadable file reports recovery instead of treating it as missing.
-  assert.match(src, /onerror/);
-  assert.match(src, /new\.readFailed/);
-  // Scenario 14: a short one-line question with a BP is accepted (no length gate on question).
-  assert.doesNotMatch(src, /question\.trim\(\)\.length < \d+/);
-  // Scenario 16: declared secret blocks before POST; restricted allows with notice.
-  assert.match(src, /sensitivity === 'secret'/);
-  assert.match(src, /new\.restrictedNotice/);
 });
 
 test('the cases page shows whether each case is linked to its Lead session', () => {
@@ -551,8 +517,6 @@ test('locale JSON is display metadata while the client dictionaries hold the UI 
   }
   assert.equal(dict.zh['cases.title'], '案件');
   assert.equal(dict.en['cases.title'], 'Cases');
-  assert.equal(dict.zh['new.language'], '交付语言');
-  assert.equal(dict.en['new.language'], 'Delivery language');
 });
 
 test('the bundle binds a run by the session id, not by option labels', () => {
@@ -560,15 +524,6 @@ test('the bundle binds a run by the session id, not by option labels', () => {
   assert.match(source, /runs\[j\]\.sessionId === props\.sessionId/);
   assert.match(source, /run: match\.path/);
   assert.match(source, /sessionId: props\.sessionId/);
-});
-
-test('a blocked new-case submission names the missing input', () => {
-  const b = boot();
-  const dict = b.dictionaries().zh;
-  const t = (key) => dict[key] ?? key;
-  assert.deepEqual(b.exported.newCaseMissing(t, { question: '', bpText: '' }), ['决策问题', '商业计划']);
-  assert.deepEqual(b.exported.newCaseMissing(t, { question: 'should we pilot?', bpText: '' }), ['商业计划']);
-  assert.deepEqual(b.exported.newCaseMissing(t, { question: 'should we pilot?', bpText: '# BP' }), []);
 });
 
 test('the cases empty state names the new entry', () => {

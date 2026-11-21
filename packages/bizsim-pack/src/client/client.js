@@ -24,8 +24,6 @@ var ID = 'dsh-bizsim-pack';
     var PROCESS_ID = 'dsh-bizsim-process';
     var PROCESS_KIND = 'bizsim-process';
     var VIEW_ID = 'bizsim-decision';
-    var NEW_ID = 'bizsim-new';
-    var NEW_KIND = 'bizsim-new';
     var SETTINGS_ID = 'bizsim-settings';
     var SETTINGS_KIND = 'bizsim-settings';
     var NS = 'bizsim';
@@ -44,7 +42,7 @@ var ZH = {
       'brief.loading': '正在读取案件…',
       'brief.error': '暂时读不到这个案件，请稍后重试',
       'brief.noCase': '这个会话还没有打开案件',
-      'brief.noCaseHint': '从 Cases 打开一个，或新建推演；这里会显示它的决策简报',
+      'brief.noCaseHint': '从 案件 打开一个，或开始一个新会话并贴 BP；这里会显示它的决策简报',
       'brief.runSet': '这个工作区是 runs 目录本身，不是项目目录',
       'brief.runSetHint': '请打开它的上一级项目目录；案件都在那里',
       'brief.degraded': '部分文件读取失败，显示的是降级视图',
@@ -296,43 +294,10 @@ var ZH = {
       'settings.entryLocaleLost': '设置 · 语言未记录',
       'settings.localeUnrecorded': '界面语言没有写入设置文件；H0 会按 zh 回退。检查连接后重试，或在 H0 说明交付语言。',
       'settings.note': '只写工作区的设置文件；不碰案件文件。',
-      'new.title': '新建推演',
-      'new.guide': '新建推演',
-      'new.guideDesc': '提出问题并提供 BP，创建一个新案件',
-      'new.workspace': '项目目录',
-      'new.pickWorkspace': '选择项目目录',
-      'new.workspaceRequired': '先选一个已存在的项目目录；产品只会在其中创建 run 目录',
-      'new.question': '决策问题',
-      'new.questionHint': '一句话说明要决定什么',
-      'new.task': 'BizSim 评审一个已有业务方案里的具体决策',
       'new.taskDetail': '需要：一个决策问题 + 可读的商业计划。交付：决策简报与一页纸 FINAL，带出处。拍板：你——系统只给建议，不代替你采纳。',
-      'new.nonGoals': '不做预测、不代替专业签字、不自动采纳。',
-      'new.missing': '还不能提交：还缺 {fields}。',
-      'new.needQuestion': '决策问题',
-      'new.needBp': '商业计划',
-      'new.slug': '案件短名（可选）',
-      'new.bp': '商业计划（粘贴文本）',
-      'new.bpFile': '或选择文件',
-      'new.type': '评审类型',
-      'new.language': '交付语言',
-      'new.languageHint': '这份交付物用什么语言；默认跟随界面语言',
       'language.zh': '中文',
       'language.en': 'English',
-      'new.advanced': '高级：更换评审类型',
-      'new.sensitivity': '材料敏感度',
-      'new.secretBlocked': '已声明 secret：本工具不受理，请改用受限环境线下处理',
-      'new.restrictedNotice': '已声明 restricted：仅本地处理，全程禁用外部网页访问',
-      'new.storageNote': '案件只保存在项目的运行目录；可用 bsim archive/purge 归档或删除，不会自动外发',
-      'new.mixedConfirm': '请求中可能包含本工具不受理的内容（如预测/专业意见）。确认只保留决策评审部分并继续？',
-      'new.tooLarge': '材料超过 1 MiB 上限：请拆分，或只粘贴与决策相关的文本',
-      'new.readFailed': '文件无法读取：请粘贴关键文字，或换可读取版本；材料不会因此被误判为缺失',
-      'new.pendingLink': '案件已创建（{id}）；Lead 会话建立后自动挂接，当前：等待挂接',
-      'new.submit': '创建并开始',
       'new.submitting': '正在创建…',
-      'new.failed': '创建失败',
-      'new.created': '已创建案件 {id}',
-      'new.cancel': '取消',
-      'new.open': '新建推演',
     };
 
 // The en dictionary: every key is bilingual; cockpit-client.spec.mjs checks parity.
@@ -345,7 +310,7 @@ var EN = {
       'brief.loading': 'Reading the case…',
       'brief.error': 'The case is not available right now; try again',
       'brief.noCase': 'This session has no case open yet',
-      'brief.noCaseHint': 'Open one from Cases, or start a new review; its brief appears here',
+      'brief.noCaseHint': 'Open one from Cases, or start a new session and paste the BP; its brief appears here',
       'brief.runSet': 'This workspace is the runs folder itself, not the project',
       'brief.runSetHint': 'Open the parent project directory; the cases live there',
       'brief.degraded': 'Some files failed to read; this is a degraded view',
@@ -597,43 +562,10 @@ var EN = {
       'settings.entryLocaleLost': 'Settings · Language not recorded',
       'settings.localeUnrecorded': 'The interface language was not written to the settings file; H0 will fall back to zh. Retry after checking the connection, or state the delivery language in H0.',
       'settings.note': 'Writes the workspace settings file only; no case file.',
-      'new.title': 'New simulation',
-      'new.guide': 'New simulation',
-      'new.guideDesc': 'Ask a question and provide the BP to create a new case',
-      'new.workspace': 'Project folder',
-      'new.pickWorkspace': 'Choose project folder',
-      'new.workspaceRequired': 'Choose an existing project folder first; the product only creates its run folder inside it',
-      'new.question': 'Decision question',
-      'new.questionHint': 'One sentence: what must be decided',
-      'new.task': 'BizSim reviews one specific decision inside an existing business plan',
       'new.taskDetail': 'Needs: one decision question plus a readable business plan. Delivers: a decision brief and a one-page FINAL with provenance. Decides: you; the system only recommends.',
-      'new.nonGoals': 'No forecast, no professional sign-off, no automatic adoption.',
-      'new.missing': 'Not yet submittable: missing {fields}.',
-      'new.needQuestion': 'decision question',
-      'new.needBp': 'business plan',
-      'new.slug': 'Case slug (optional)',
-      'new.bp': 'Business plan (paste text)',
-      'new.bpFile': 'or choose a file',
-      'new.type': 'Review type',
-      'new.language': 'Delivery language',
-      'new.languageHint': 'Language for this deliverable; defaults to the UI language',
       'language.zh': '中文',
       'language.en': 'English',
-      'new.advanced': 'Advanced: change review type',
-      'new.sensitivity': 'Material sensitivity',
-      'new.secretBlocked': 'Declared secret: not accepted here; use a restricted environment offline',
-      'new.restrictedNotice': 'Declared restricted: local processing only; external web access stays disabled',
-      'new.storageNote': "Cases stay in your project's run folder; use bsim archive/purge to archive or delete. Nothing is sent out automatically",
-      'new.mixedConfirm': 'The request may include out-of-scope content (forecasts, professional advice). Keep only the decision-review part and continue?',
-      'new.tooLarge': 'The material exceeds the 1 MiB limit: split it, or paste only decision-relevant text',
-      'new.readFailed': 'The file could not be read: paste the key text or use a readable copy; it will not be treated as missing material',
-      'new.pendingLink': 'Case created ({id}); it links automatically once the Lead session exists. Current: awaiting link',
-      'new.submit': 'Create and start',
       'new.submitting': 'Creating…',
-      'new.failed': 'Create failed',
-      'new.created': 'Created case {id}',
-      'new.cancel': 'Cancel',
-      'new.open': 'New simulation',
     };
 
 // Client module: style.js.
@@ -2267,214 +2199,6 @@ function CaseCard(props) {
           }, busy ? tr(t, 'cases.opening') : tr(t, 'cases.open'))));
     }
 
-    /**
-     * The inputs the entry still needs before it can submit. Kept pure so the
-     * contract test can prove the copy names the missing input, not just that a
-     * button is disabled.
-     */
-    function newCaseMissing(t, form) {
-      var missing = [];
-      if (!String((form && form.question) || '').trim()) missing.push(tr(t, 'new.needQuestion'));
-      if (!String((form && form.bpText) || '').trim()) missing.push(tr(t, 'new.needBp'));
-      return missing;
-    }
-
-    function NewCaseForm(props) {
-      var t = props.t;
-      var state = React.useState({ question: '', slug: '', bpText: '', runType: 'decision_review', language: localeOf(props), sensitivity: 'public', advanced: false, busy: false, error: null, created: null, workspace: props.workspace || '' });
-      var form = state[0];
-      var setForm = state[1];
-      var update = function (patch) {
-        setForm(function (current) { return Object.assign({}, current, patch); });
-      };
-      var effectiveWorkspace = (form.workspace || props.workspace || '').trim();
-      var missing = newCaseMissing(t, form);
-      var byteLength = function (text) { return new TextEncoder().encode(text).length; };
-      var pickWorkspace = function () {
-        if (typeof props.pickProject !== 'function') {
-          update({ error: tr(t, 'cases.noService') });
-          return undefined;
-        }
-        update({ busy: true, error: null });
-        return Promise.resolve(props.pickProject()).then(function (picked) {
-          update({ busy: false, workspace: picked || form.workspace });
-        }).catch(function (error) {
-          update({ busy: false, error: error && error.message ? error.message : String(error) });
-        });
-      };
-      var submit = function (event) {
-        if (event && typeof event.preventDefault === 'function') event.preventDefault();
-        if (form.busy || !form.question.trim() || !form.bpText.trim()) return undefined;
-        if (!effectiveWorkspace) {
-          update({ error: tr(t, 'new.workspaceRequired') });
-          return undefined;
-        }
-        if (form.sensitivity === 'secret') {
-          update({ error: tr(t, 'new.secretBlocked') });
-          return undefined;
-        }
-        if (form.sensitivity === 'mixed' && !window.confirm(tr(t, 'new.mixedConfirm'))) return undefined;
-        if (byteLength(form.bpText) > MAX_NEW_BP_BYTES) {
-          update({ error: tr(t, 'new.tooLarge') });
-          return undefined;
-        }
-        update({ busy: true, error: null });
-        return props.onCreate({ question: form.question, slug: form.slug, bpText: form.bpText, runType: form.runType, language: form.language, workspace: effectiveWorkspace })
-          .then(function (created) { update({ busy: false, created: created }); })
-          .catch(function (error) { update({ busy: false, error: error && error.message ? error.message : String(error) }); });
-      };
-      var readFile = function (event) {
-        var file = event && event.target && event.target.files ? event.target.files[0] : null;
-        if (!file) return;
-        var reader = new FileReader();
-        reader.onload = function () {
-          var text = String(reader.result || '');
-          if (byteLength(text) > MAX_NEW_BP_BYTES) {
-            update({ bpText: '', error: tr(t, 'new.tooLarge') });
-            return;
-          }
-          update({ bpText: text, error: null });
-        };
-        reader.onerror = function () {
-          update({ bpText: '', error: tr(t, 'new.readFailed') });
-        };
-        reader.readAsText(file);
-      };
-      var children = [
-        React.createElement('div', { className: 'bsim-note', key: 'task' },
-          React.createElement('p', null, tr(t, 'new.task')),
-          React.createElement('p', null, tr(t, 'new.taskDetail')),
-          React.createElement('p', null, tr(t, 'new.nonGoals'))),
-        React.createElement('div', { className: 'bsim-field', key: 'workspace' },
-          React.createElement('span', null, tr(t, 'new.workspace')),
-          React.createElement('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
-            React.createElement('code', null, effectiveWorkspace || tr(t, 'new.workspaceRequired')),
-            React.createElement('button', {
-              type: 'button',
-              className: 'bsim-button',
-              disabled: form.busy || typeof props.pickProject !== 'function',
-              onClick: pickWorkspace,
-            }, tr(t, 'new.pickWorkspace')))),
-        React.createElement('label', { className: 'bsim-field', key: 'q' },
-          React.createElement('span', null, tr(t, 'new.question')),
-          React.createElement('input', {
-            value: form.question,
-            placeholder: tr(t, 'new.questionHint'),
-            onChange: function (event) { update({ question: event.target.value }); },
-          })),
-        React.createElement('label', { className: 'bsim-field', key: 'slug' },
-          React.createElement('span', null, tr(t, 'new.slug')),
-          React.createElement('input', {
-            value: form.slug,
-            placeholder: 'dach-2026',
-            onChange: function (event) { update({ slug: event.target.value }); },
-          })),
-        React.createElement('label', { className: 'bsim-field', key: 'bp' },
-          React.createElement('span', null, tr(t, 'new.bp')),
-          React.createElement('textarea', {
-            value: form.bpText,
-            onChange: function (event) { update({ bpText: event.target.value }); },
-          }),
-          React.createElement('input', { type: 'file', accept: '.md,.markdown,.txt,text/plain', onChange: readFile })),
-        React.createElement('p', { className: 'bsim-note', key: 'storage' }, tr(t, 'new.storageNote')),
-        React.createElement('label', { className: 'bsim-field', key: 'sens' },
-          React.createElement('span', null, tr(t, 'new.sensitivity')),
-          React.createElement('select', {
-            value: form.sensitivity,
-            onChange: function (event) { update({ sensitivity: event.target.value }); },
-          },
-          React.createElement('option', { value: 'public' }, 'public'),
-          React.createElement('option', { value: 'restricted' }, 'restricted'),
-          React.createElement('option', { value: 'mixed' }, 'mixed'),
-          React.createElement('option', { value: 'secret' }, 'secret'))),
-      ];
-      if (form.sensitivity === 'restricted') {
-        children.push(React.createElement('p', { className: 'bsim-note', key: 'restricted' }, tr(t, 'new.restrictedNotice')));
-      }
-      children.push(React.createElement('label', { className: 'bsim-field', key: 'advanced' },
-        React.createElement('span', null, tr(t, 'new.advanced')),
-        React.createElement('input', {
-          type: 'checkbox',
-          checked: form.advanced,
-          onChange: function (event) { update({ advanced: event.target.checked }); },
-        })));
-      if (form.advanced) {
-        children.push(React.createElement('label', { className: 'bsim-field', key: 'type' },
-          React.createElement('span', null, tr(t, 'new.type')),
-          React.createElement('select', {
-            value: form.runType,
-            onChange: function (event) { update({ runType: event.target.value }); },
-          },
-          React.createElement('option', { value: 'decision_review' }, tr(t, 'level.decision')),
-          React.createElement('option', { value: 'stress_test' }, tr(t, 'level.stress')),
-          React.createElement('option', { value: 'quick_review' }, tr(t, 'level.quick')))));
-      }
-      children.push(React.createElement('label', { className: 'bsim-field', key: 'language' },
-        React.createElement('span', null, tr(t, 'new.language')),
-        React.createElement('select', {
-          value: form.language,
-          onChange: function (event) { update({ language: event.target.value }); },
-        },
-        React.createElement('option', { value: 'zh' }, tr(t, 'language.zh')),
-        React.createElement('option', { value: 'en' }, tr(t, 'language.en'))),
-        React.createElement('span', { className: 'bsim-note' }, tr(t, 'new.languageHint'))));
-      if (form.error) {
-        children.push(React.createElement('p', { className: 'bsim-state bsim-state--error', key: 'error' }, form.error));
-      }
-      if (form.created) {
-        children.push(React.createElement('p', { className: 'bsim-note', key: 'created' },
-          form.created.session === 'pending'
-            ? trParams(t, 'new.pendingLink', { id: form.created.runId })
-            : trParams(t, 'new.created', { id: form.created.runId })));
-      }
-      if (missing.length > 0) {
-        children.push(React.createElement('p', { className: 'bsim-note', key: 'missing' },
-          trParams(t, 'new.missing', { fields: missing.join(props.locale === 'en' ? ', ' : '、') })));
-      }
-      children.push(React.createElement('div', { className: 'bsim-form-actions', key: 'actions' },
-        React.createElement('button', {
-          type: 'submit',
-          className: 'bsim-button bsim-button--primary',
-          disabled: form.busy || !form.question.trim() || !form.bpText.trim() || form.sensitivity === 'secret',
-        }, form.busy ? tr(t, 'new.submitting') : tr(t, 'new.submit'))));
-      return React.createElement('form', { className: 'bsim-form', onSubmit: submit }, children);
-    }
-
-    function NewCaseTab(props) {
-      var t = props.t;
-      var currentCwd = props.useSessions
-        ? props.useSessions(function (state) {
-          var session = state && state.byId ? state.byId[props.sessionId] : undefined;
-          return session ? session.cwd : undefined;
-        })
-        : undefined;
-      var state = React.useState(currentCwd || '');
-      var workspace = state[0];
-      var setWorkspace = state[1];
-      React.useEffect(function () {
-        if (workspace || typeof fetch !== 'function') return undefined;
-        var alive = true;
-        fetch('/bizsim/workspace', { cache: 'no-store' })
-          .then(function (response) { return response.ok ? response.json() : null; })
-          .then(function (data) {
-            if (alive && data && data.workspace && data.exists) setWorkspace(data.workspace);
-          })
-          .catch(function () { /* the picker is the fallback */ });
-        return function () { alive = false; };
-      }, [workspace]);
-      return React.createElement(CockpitShell, {
-        kind: 'cockpit',
-        header: React.createElement(SurfaceHeader, { t: t, title: tr(t, 'new.title'), locale: props.locale }),
-        children: React.createElement(NewCaseForm, {
-          t: t,
-          locale: props.locale,
-          workspace: workspace,
-          pickProject: props.pickProject,
-          onCreate: props.onCreate,
-        }),
-      });
-    }
-
     function Cases(props) {
       var t = props.t || function (key) { return key; };
       var currentCwd = props.useSessions
@@ -3296,7 +3020,6 @@ function createClient(react) {
     SURFACE_CSS,
     askOptions,
     projectionState,
-    newCaseMissing,
     settingsLocalePatch,
     settingsForSave,
     settingsEntryLabel,

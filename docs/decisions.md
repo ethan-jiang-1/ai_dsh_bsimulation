@@ -78,7 +78,6 @@ One route per decision; rationale lives in the linked change, spec, or research.
 | <a id="d77"></a>D77 | User method: case snapshot or deployer skill row only | [h](home.md#d77) |
 | <a id="d78"></a>D78 | `behaviorDigest` is pack-level; composition is T-020 | [h](home.md#d78) |
 | <a id="d79"></a>D79 | Chinese output default, English identifiers, five-line brief; D118 sets per-run language | [h](home.md#d79) |
-| <a id="d80"></a>D80 | New question via `新建推演`; host creates case and session | [h](home.md#d80) |
 | <a id="d81"></a>D81 | Land `case-entry-integrity`, `bizsim-question-checkpoints`, then `bizsim-candidate-pev` | [h](home.md#d81) |
 | <a id="d82"></a>D82 | Readiness starts from confirmed intent and acceptance | [h](home.md#d82) |
 | <a id="d83"></a>D83 | Entry hardening only; no parallel create route | [h](home.md#d83) |
@@ -139,6 +138,7 @@ One route per decision; rationale lives in the linked change, spec, or research.
 | <a id="d142"></a>D142 | Surface positioning is gated: README first screen = contract; one verb per root; redirect ledger | [h](home.md#d142) |
 | <a id="d143"></a>D143 | Maintenance faces classify products: an entry is a shebang file, libraries/data need no exception row, one writer per tracked artifact | [h](home.md#d143) |
 | <a id="d144"></a>D144 | A new DSH home inherits the user environment's missing credential references at boot | [h](home.md#d144) |
+| <a id="d145"></a>D145 | One entry: a new session plus a pasted BP; the 新建推演 tab/form is retired | [h](home.md#d145) |
 
 ## Superseded / Void
 
@@ -154,6 +154,7 @@ One route per decision; rationale lives in the linked change, spec, or research.
 | <a id="d66"></a>D66 | Pre-0.4.0 hardening: legacy profiles, defaults, summaries | [h](home.md#d66) void: |
 | <a id="d67"></a>D67 | The case root defaults outside `$DSH_HOME` | [h](home.md#d67) [#d89](#d89) [#d90](#d90) |
 | <a id="d71"></a>D71 | Root: explicit, `BSIM_CASES`, setup, then `./runs` | [h](home.md#d71) [#d89](#d89) [#d90](#d90) |
+| <a id="d80"></a>D80 | New question via `新建推演`; host creates case and session | [h](home.md#d80) void: D145 |
 | <a id="d91"></a>D91 | Evidence-based profile ownership via `--profile-mode` | [h](home.md#d91) void: |
 | <a id="d105"></a>D105 | Coverage: new-file floor, 0% rule, per-file advisory | [h](home.md#d105) [#d108](#d108) |
 | <a id="d106"></a>D106 | Gates tier by path; the install test reuses a report | [h](home.md#d106) [#d107](#d107) |

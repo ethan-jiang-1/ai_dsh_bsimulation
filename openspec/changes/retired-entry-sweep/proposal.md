@@ -36,7 +36,7 @@ The no-case hint also names it, and the Chinese hint mixes the English `Cases`
 
 ## Impact
 
-- Owner files: `README.md`, `packages/bizsim-pack/README.md`, `packages/bizsim-pack/src/client/README.md`, `docs/design/40-cockpit.md`, `docs/decisions.md`, `tools/release/export-dist.mjs`, `_dist/安装手册.md`, `packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs`, `packages/bizsim-pack/src/client/surfaces/cases.mjs`, `packages/bizsim-pack/src/client/constants.mjs`, `packages/bizsim-pack/src/client/client.js`, `probes/e2e/cockpit-shot.mjs`, `probes/e2e/README.md`, `tests/contracts/cockpit-client.spec.mjs`, `tests/contracts/readme-facts.spec.mjs`, `checks/test/suite-census.json`.
+- Owner files: `README.md`, `packages/bizsim-pack/README.md`, `packages/bizsim-pack/src/client/README.md`, `docs/design/40-cockpit.md`, `docs/decisions.md`, `tools/release/export-dist.mjs`, `_dist/安装手册.md`, `packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs`, `packages/bizsim-pack/src/client/surfaces/cases.mjs`, `packages/bizsim-pack/src/client/constants.mjs`, `packages/bizsim-pack/src/client/index.mjs`, `packages/bizsim-pack/src/client/client.js`, `probes/e2e/cockpit-shot.mjs`, `probes/e2e/README.md`, `tests/contracts/cockpit-client.spec.mjs`, `tests/contracts/readme-facts.spec.mjs`, `checks/test/suite-census.json`.
 - Compatibility: the four live tabs, the one-entry route, and `POST /bizsim/cases/new` are unchanged; the install manual is regenerated.
 - Acceptance: red guards before the sweep, green after; `prove-red` for BUG-190 and BUG-188; J1/J12 controlled observation.
 

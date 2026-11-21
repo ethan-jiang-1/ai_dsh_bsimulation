@@ -8,7 +8,6 @@ import { openCase } from './surfaces/actions.mjs';
 import { CockpitShell, SHELL, SURFACE_CSS } from './shell.mjs';
 import { askOptions, projectionState, relativeTime } from './helpers.mjs';
 import { groupCases } from './cases.mjs';
-import { newCaseMissing } from './surfaces/cases.mjs';
 import { settingsForSave, settingsLocalePatch } from './settings.mjs';
 import { settingsEntryLabel } from './surfaces/settings.mjs';
 import { briefDocument, briefNotReady, decisionDocument } from './surfaces/brief.mjs';
@@ -27,7 +26,6 @@ export function createClient(react) {
     SURFACE_CSS,
     askOptions,
     projectionState,
-    newCaseMissing,
     settingsLocalePatch,
     settingsForSave,
     settingsEntryLabel,
