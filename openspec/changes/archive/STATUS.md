@@ -68,6 +68,7 @@ change just because one clause moved.
 These changes have no spec delta. They define how the repository works, not how a
 case runs; keep them for provenance and do not read them as runtime contract.
 
+- `2026-11-21-keyless-llm-replay-baseline` — a keyless e2e test replays the recorded Lead turn through the vendored source CLI + `llm-replay` (npm `dsh` does not bundle the package); the static fixture test is labeled a shape guard. No spec delta.
 - `2026-11-17-frozen-example-scope` — the redirect ledger's coverage check asks git history whether a frozen token was ever tracked: a synthetic example is not a retired-path claim, while a tracked-and-gone path, a no-git tree, and a shallow clone keep the claim.
 - `2026-11-18-redirect-declared-targets` — a same-basename redirect row must name the declared current product (`RETIRED_TARGETS`); a same-name file elsewhere, or a row with no declaration, is red.
 - `2026-11-18-packed-doc-flag-paths` — a repository path after `=`/`:` in a shipped document's backticked command (`--out=docs/x.md`) fails the artifact check like prose; the URL exemption, pack-relative tokens, and diff fences are unchanged.
