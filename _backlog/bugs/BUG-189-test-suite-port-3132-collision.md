@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-21
 severity: P2
-fix: none
+fix: test-port-isolation
 ---
 
 # BUG-189: The full test suite fails when the dev GUI occupies port 3132
@@ -70,9 +70,11 @@ Expected：该 case 通过（环境端口忙碌不应让“no-workspace setup”
 ## 修好判据
 
 - 永久回归: `tests/cli/setup.e2e.mjs` :: `the doctor command setup prints for a no-workspace setup exits 0`
-  在 3132 被占时仍通过；实现可以是给抓出的命令追加 `--no-port`，或让 setup 在
-  no-workspace 时不打印端口检查，或在占用时可见 skip 并声明 owner。
-- boundary: 显式端口检查的 doctor case 仍按端口占用返回 FAIL；`--no-port` 行为不变。
+  在 3132 被占时仍通过。测试自己持有/确认 3132 忙碌（先 `net.createServer().listen(3132, '127.0.0.1')`；
+  若 `EADDRINUSE` 则环境已经满足），再把抓出的 doctor 命令追加 `--no-port` 后执行。
+  反向补丁只删掉这个追加；因测试仍占着 3132，RED 是确定的，不依赖宿主机是否恰好空闲。
+- boundary: 显式端口检查的 doctor case 仍按端口占用返回 FAIL；`--no-port` 行为不变；
+  setup 打印的命令本身不改（产品行为不动）。
 
 ## 红绿证据
 

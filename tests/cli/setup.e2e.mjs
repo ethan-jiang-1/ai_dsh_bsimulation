@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { bsim, ROOT } from '../helpers/run.mjs';
@@ -72,6 +73,31 @@ function temp({ pack = true, patch = '', cli = 'file', dependency = true, preset
   makeProfile(home, 'bizsim', { pack, patch, cli, dependency, presets });
   return { root, home, workspace, dsh };
 }
+
+/**
+ * Hold one loopback port for the duration of `fn`. A port already in use is the
+ * same condition, so the test does not depend on the host being idle there.
+ */
+async function withPortBusy(port, fn) {
+  const server = net.createServer();
+  let held = false;
+  try {
+    await new Promise((resolve, reject) => {
+      server.once('error', (error) => {
+        if (error.code === 'EADDRINUSE') resolve();
+        else reject(error);
+      });
+      server.listen(port, '127.0.0.1', () => {
+        held = true;
+        resolve();
+      });
+    });
+    return await fn();
+  } finally {
+    if (held) await new Promise((resolve) => server.close(resolve));
+  }
+}
+
 
 test('setup records a deployment and leaves the profile patch byte-identical', () => {
   const prior = '# user-owned header\n- id: locale\n  config:\n    preference: en\n';
@@ -502,15 +528,17 @@ test('a version-changing upgrade is a doctor warning, not a failure', () => {
   assert.equal(digest.ok, false);
 });
 
-test('the doctor command setup prints for a no-workspace setup exits 0', () => {
-  const { home, dsh } = temp();
-  const setup = bsim(['setup', '--home', home, '--dsh', dsh], { DSH_HOME: '', BSIM_WORKSPACE: '' });
-  assert.equal(setup.status, 0, setup.stderr);
-  const printed = setup.stdout.split('\n').find((line) => line.startsWith('bsim doctor'));
-  assert.ok(printed, 'setup prints the verification command');
-  const doctorArgs = printed.split(' ').slice(1).map((arg) => arg.replace(/^'|'$/g, '').replace(/'\\''/g, "'"));
-  const doctor = bsim(doctorArgs, { DSH_HOME: '', BSIM_WORKSPACE: '' });
-  assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
+test('the doctor command setup prints for a no-workspace setup exits 0', async () => {
+  await withPortBusy(3132, async () => {
+    const { home, dsh } = temp();
+    const setup = bsim(['setup', '--home', home, '--dsh', dsh], { DSH_HOME: '', BSIM_WORKSPACE: '' });
+    assert.equal(setup.status, 0, setup.stderr);
+    const printed = setup.stdout.split('\n').find((line) => line.startsWith('bsim doctor'));
+    assert.ok(printed, 'setup prints the verification command');
+    const doctorArgs = printed.split(' ').slice(1).map((arg) => arg.replace(/^'|'$/g, '').replace(/'\\''/g, "'"));
+    const doctor = bsim(doctorArgs, { DSH_HOME: '', BSIM_WORKSPACE: '' });
+    assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
+  });
 });
 
 test('doctor uses the recorded dsh when no --dsh is given', () => {
