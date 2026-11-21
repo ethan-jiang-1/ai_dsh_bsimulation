@@ -76,6 +76,8 @@ function waitForToken(child, output, timeoutMs = 60000) {
 async function bootAndReplay(home, workspace, { mountReplay = true } = {}) {
   fs.mkdirSync(path.join(workspace, 'runs'), { recursive: true });
   const env = cleanEnv(home);
+  // Bootstrap the profile from the web template before the pack layer is added;
+  // the dump proves the base profile composes and gives the source CLI a warm boot.
   dsh(['--profile', 'bizsim', '--from-default-profile', 'web', '--dump-config'], env);
   dsh(['plugin', '--profile', 'bizsim', 'add', `link:${PACK}`], env);
   const rows = ['- id: llm-deepseek', '  disabled: true'];
@@ -139,12 +141,12 @@ async function bootAndReplay(home, workspace, { mountReplay = true } = {}) {
     });
 
     const { findSessionDir, resolveSessionLog, readEvents } = await import('../../packages/bizsim-pack/src/lib/session-log.mjs');
-    process.env.DSH_HOME = home;
+    const sessionsRoot = path.join(home, 'sessions');
     const deadline = Date.now() + 90000;
     let events = [];
     let done = false;
     while (Date.now() < deadline && !done) {
-      const dir = findSessionDir(sessionId);
+      const dir = findSessionDir(sessionId, sessionsRoot);
       const logPath = dir ? resolveSessionLog(dir) : null;
       if (logPath) {
         try {
