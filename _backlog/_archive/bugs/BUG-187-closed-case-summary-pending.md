@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-21
 severity: P2
 fix: process-summary-outcome
+review: agent
+reviewed: 2026-11-22
+reviewer: agent
+review_note: self-review; backlog:prove-red BUG-187-closed-case-summary-pending RED (not ok 1 - a closed run with FINAL is summarized as delivered even after a gate exception) then GREEN; process tests 3/3; J10 deferred
 ---
 
 # BUG-187: A closed, delivered case is summarized as '待关闭与交付' in the Process tab
