@@ -3,6 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { at } from '../helpers/paths.mjs';
 
+/**
+ * Static fixture-shape contract. It pins the projected `session.v4.jsonl`
+ * (header, seq/time projection, tool faces, answer, no credential) so a fixture
+ * corruption or an accidental `refresh` rewrite fails here. It does NOT run the
+ * host: runtime execution of the same fixture through the real Lead assembly is
+ * `tests/evidence/recorded-turn-replay.e2e.mjs`.
+ */
+
 const FIXTURE = at('snapshots/session/lead-short/session.v4.jsonl');
 
 function load() {

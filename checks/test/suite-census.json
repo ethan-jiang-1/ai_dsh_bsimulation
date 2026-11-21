@@ -433,6 +433,10 @@
       "lane": "entry",
       "tests": 1
     },
+    "tests/evidence/recorded-turn-replay.e2e.mjs": {
+      "lane": "e2e",
+      "tests": 2
+    },
     "tests/evidence/recorded-turn.spec.mjs": {
       "lane": "spec",
       "tests": 5

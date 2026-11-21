@@ -1,5 +1,5 @@
 ---
-status: 推敲中
+status: 待落地
 opened: 2026-11-21
 type: Task
 ---
@@ -19,19 +19,28 @@ type: Task
 ## 当前情况
 
 - 已确认 pinned `vendor/dsh/packages/test-support/` 存在 `llm-replay`、`session-snapshot`、`loader-smoke`。
-- 尚未验证在无 `vendor:build` 的 clean-clone 环境下运行 `llm-replay` 的真实依赖链、墙钟耗时、以及是否与 `DSH_BIN` 策略冲突（参见 `docs/evaluation.md` clean-clone 基线）。
-- 本卡保持 `推敲中` 与 `change_count: pending`，排在 [2026-11-21-preventive-single-owners](../_archive/issues/2026-11-21-preventive-single-owners.md) 之后顺序推进，避免构建不确定性阻塞确定性主干的归档。
+- **尖峰已执行并判 GO**：`llm-replay` 经 vendored 源码 CLI 以 keyless 方式驱动真实 BizSim `lead` 装配并回放现有 `lead-short` 录制回合，详见 `## 尖峰证据`。
+
+## 尖峰证据
+
+在隔离临时 `DSH_HOME`（无 `.credentials.yaml`、`env -u DEEPSEEK_API_KEY -u OPENROUTER_API_KEY BSIM_INHERIT_CREDENTIALS=0`）下实测：
+
+1. **加载路径（Q1）**：`@deepseek-ai/dsh-llm-replay` 通过 vendored 源码 CLI（`node --import tsx/esm vendor/dsh/apps/cli/src/bin.ts`，即 `pnpm dsh`）组合进 `bizsim` profile（`--dump-config` 出现 `llm-replay` 行）；源码 CLI 经 tsconfig `paths` 把该包解析到 `vendor/dsh/packages/test-support/llm-replay/src`（实测：移走 `lib/` 仍能回放，零构建）。**关键边界**：npm 全局 `dsh`（`DSH_BIN`，`0.2.1-rc.5`）不打包该 test-support 包，用它启动报 `ERR_MODULE_NOT_FOUND: Cannot find package '@deepseek-ai/dsh-llm-replay'`。因此本测试**必须**用 vendored 源码 CLI，不能走 `DSH_BIN`。
+2. **真实回合执行（Q3）**：bizsim `lead` 回合经 `llm-replay`（`providers: [deepseek-official]` + `- id: llm-deepseek / disabled: true`）零 key 回放，会话日志落盘 `session.v4.jsonl`：`agentPreset: lead`、`cwd` 为隔离 workspace、`version: 4`、23 个当前工具面、persona（BizSim+Lead）由当前 Loader 重新生成、`assistant/message` 答案 `BIZSIM-LEAD-RECORD-OK`。`llm-replay` 是纯本地适配器（README：routes never perform provider I/O），无模型服务商外网请求。
+3. **负控可红（Q3/AC3）**：临时从 `packages/bizsim-pack/presets/lead/preset.patch.yml` 移除 `tool-present` 后重跑，工具面 23→22、`present` 消失，答案不变——证明断言读的是**今天代码重新生成的工具面**，而非静态读旧日志；已还原，`git status` 干净。
+4. **墙钟**：冷启动 + 一回合 + 读日志约 **7s**（tsx 源码 CLI 已暖）；在 `pnpm test`（现有约 42–180s）预算内。
+5. **clean-clone 归属（Q2）**：`tests/lib/host/*.spec.mjs` 只 import `packages/bizsim-pack/src/`，不 import `vendor/dsh`/`@deepseek-ai/*`。回放测试用 vendored 源码 CLI，落在 `e2e` 车道（spawn 产品），归 `pnpm test`（其已要求 vendor build 供 spec 车道 `client-modules`；回放测试本身经 tsx 源码解析 llm-replay，不新增构建前提）；`pnpm verify` 不跑测试车道，不受影响。
 
 ## 未决问题
 
-1. **Clean-clone 边界**：调用 `vendor/dsh/packages/test-support/llm-replay` 是可直接通过 `tsx`/Node 源码启动，还是强依赖 `pnpm vendor:build`？若强依赖构建产物，应放入 `entry` 车道、独立可选命令，还是判定 no-go？
-2. **录制资产与隐私**：是否复用现有 `snapshots/session/lead-short/session.v4.jsonl` 作为脱敏剧本，还是需要一次新的带工具调用的 `with-key` 最小录制（由独立人工审阅 `git diff`）？
-3. **停止（no-go）判据**：若实现需要修改只读 `vendor/dsh`、破坏无密钥 clean-clone `pnpm verify` / `pnpm test`、或单场景耗时超过可接受预算且无法稳定隔离，立即停止并记录边界，不强行保留脆弱资产。
+1. **Clean-clone 边界**：已答——经 tsx 源码 CLI 启动、`llm-replay` 解析到 `src`（零构建）；测试落 `e2e` 车道、归 `pnpm test`，不用 `DSH_BIN`。
+2. **录制资产与隐私**：复用现有脱敏 `snapshots/session/lead-short/session.v4.jsonl`（无凭据、投影化）；工具调用/工作区副产物需要一次新 `with-key` 录制，本 change 不做（属后续 human 录制工作，独立审阅 `git diff`）。
+3. **停止判据**：未触发——不改 `vendor/dsh`、keyless clean-clone 不破坏（e2e 归 `pnpm test`）、单场景 ~7s。
 
 ## 下一步
 
-1. 完成 [2026-11-21-preventive-single-owners](../_archive/issues/2026-11-21-preventive-single-owners.md) 后，为本卡执行 ≤1 工作日的可行性尖峰（验证加载路径、无密钥零外网请求、独立工作区期望与负控）；
-2. 根据尖峰结果把 `## Change map` 从 `pending` 决断为 `1`（`keyless-llm-replay-baseline`，能力 `host-boundary`）或 `0`（`none: <no-go 证据>`），随后按 `_backlog/AGENTS.md` 流转至 `待落地` 实施或 `已结` 归档。
+1. ~~执行 ≤1 工作日的可行性尖峰~~ 已完成并判 GO；
+2. 将 `## Change map` 决断为 `1`（`keyless-llm-replay-baseline`，能力 `host-boundary`），`pnpm backlog:move` 至 `待落地`，按 Path A 落地。
 
 ## 方案与取舍
 
@@ -47,8 +56,12 @@ type: Task
 
 ## Change map
 
-- change_count: pending
-- changes: none
-- why_this_many: 需先完成时间盒可行性尖峰，确认 `vendor/dsh` `llm-replay` 在 clean-clone 下的构建前提与车道归属，再决断为 `host-boundary` 1 change 落地，或触发 no-go 转 `0` change 收口。
-- not_split_because: 仅涉及单一 `keyless` 回放能力与 `host-boundary` 接缝，若 go 则 1 个 change 即可完整承载。
+- change_count: 1
+- changes: keyless-llm-replay-baseline
+- why_this_many: 尖峰已实证可经 vendored 源码 CLI 零 key 回放真实 `lead` 装配（AC1..AC3 全部满足），是一个可观察行为、归单一 `host-boundary` 能力，1 个 change 完整承载。
+- not_split_because: 仅涉及单一 `keyless` 回放能力与 `host-boundary` 接缝；测试与静态降级标注同属一个可观察行为，不按文件/车道拆分。
 - landing_order: 排在 [2026-11-21-preventive-single-owners](../_archive/issues/2026-11-21-preventive-single-owners.md) 全部 3 个 change 落地之后执行。
+
+## 落地关联
+
+- change: `keyless-llm-replay-baseline` (proposed)
