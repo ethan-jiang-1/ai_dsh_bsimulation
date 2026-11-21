@@ -26,7 +26,7 @@ review_note: AC1: packages/bizsim-pack/scripts/bsim/args.mjs + cli.mjs declarati
 
 - 已完成一手调研与 HEAD `50a8749` 只读探针复算，见 [2026-11-21-bsim-recurrence-audit.md](../research/2026-11-21-preventive-quality/2026-11-21-bsim-recurrence-audit.md)。
 - 尚未创建任何 OpenSpec change，尚未修改产品代码、测试或文档。
-- 活跃探索卡 [2026-11-17-exploratory-tree-move.md](../../issues/2026-11-17-exploratory-tree-move.md) 已滚动至 1860 行，待本卡启动落地时同步明确其收口/退出边界。
+- 活跃探索卡 [2026-11-17-exploratory-tree-move.md](./2026-11-17-exploratory-tree-move.md) 已滚动至 1860 行，待本卡启动落地时同步明确其收口/退出边界。
 
 ## 未决问题
 

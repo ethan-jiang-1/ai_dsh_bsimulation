@@ -64,5 +64,5 @@ override; `null`/empty/unknown keep the recorded locale. Test:
 `tests/lib/cockpit/run-settings.test.mjs` :: a null or invalid locale keeps the
 recorded interface locale. Targeted 9 pass; full suite/verify named in the
 closeout. 来源：
-[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md)
+[`2026-11-12-exploratory-run-settings`](../issues/2026-11-17-exploratory-tree-move.md)
 X1。owner：`cockpit`（settings writer）。

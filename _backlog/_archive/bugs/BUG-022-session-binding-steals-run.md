@@ -83,5 +83,5 @@ settle，不调用 `attachSession`；无 run 的 workspace 不 settle，后续�
 （`surface.test.mjs`）、并发 writer（`concurrency.test.mjs`）。证据：
 `pnpm test` 1098 pass / 0 fail；`pnpm verify:fast` 15 gates PASS；
 `runtime/tmp/explore/race-bind.mjs` 两个并发 writer 只留下一个 owner。
-来源：[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md)
+来源：[`2026-11-12-exploratory-run-settings`](../issues/2026-11-17-exploratory-tree-move.md)
 R2-X3。owner：`run-protocol` + host session link。

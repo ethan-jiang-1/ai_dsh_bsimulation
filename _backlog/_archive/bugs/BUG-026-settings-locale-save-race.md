@@ -65,4 +65,4 @@ workspace 的设置写入串行化（write chain），延迟的 locale POST 不�
 用户保存；乱序响应不回退 `settings` / `persisted`。证据：
 `tests/contracts/cockpit-settings-client.test.mjs :: a delayed locale write cannot
 overwrite a later user save`（以及 `a stale locale retry does not overwrite a newer
-locale`）；change 记录 hook 测试 10 pass。来源：[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md) R2-X2。
+locale`）；change 记录 hook 测试 10 pass。来源：[`2026-11-12-exploratory-run-settings`](../issues/2026-11-17-exploratory-tree-move.md) R2-X2。

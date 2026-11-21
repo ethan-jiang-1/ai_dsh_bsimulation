@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-12
 type: Task
+review: user
+reviewed: 2026-11-21
+reviewer: human:user
+review_note: 0-change exploratory task closed per Exploratory exit: AC1..AC10 itemized in ## 落地关联; all spawned bugs (through BUG-183) fixed & archived; preventive classes graduated in 2026-11-21-preventive-single-owners and 2026-11-21-keyless-llm-replay
 ---
 
 # Issue: 搬动与清扫的探索性测试：入口树、门禁输入与交付物
@@ -79,8 +83,8 @@ artifact / source map。**这些都不是“跑一遍回归”能回答的**。
 **静态预扫（2026-11-17，HEAD `89e53ae`；只跑了 `--list` 和静态 grep）：**
 
 - live census **174 suites**（checks 50 / spec 76 / e2e 47 / entry 1），`--list` exit 0；
-  [docs/testing.md](../../docs/testing.md#L55) 写 172（49/75/47/1），
-  [docs/evaluation.md](../../docs/evaluation.md#L24) 写 173。
+  [docs/testing.md](../../../docs/testing.md#L55) 写 172（49/75/47/1），
+  [docs/evaluation.md](../../../docs/evaluation.md#L24) 写 173。
 - 卡内旧 `168 files` 和“R31 的 10 张仍为 `修就绪`”已过期；`_backlog/bugs/` 无 live bug。
 - `dev-isolation` 的 scan roots 没有“至少扫到一个文件”的断言；`docs-links` 的 roots
   缺失时直接跳过（见上）。
@@ -130,13 +134,13 @@ artifact / source map。**这些都不是“跑一遍回归”能回答的**。
 
 | ID | 面 | 为什么低置信 | 首批入口 |
 |---|---|---|---|
-| **N1** | **gate 输入 / 空扫描** | 搬动最大的失败模式是输入指旧路径；`dev-isolation` 已发生过一次；新 gate 的输入仍是手写路径；没有“非空扫描”断言。 | [`root.mjs`](../../checks/gates/root.mjs)、[`dev-isolation.mjs`](../../checks/gates/dev-isolation.mjs)、[`doc-maps.mjs`](../../checks/gates/doc-maps.mjs)、[`docs-links.mjs`](../../checks/gates/docs-links.mjs)、[`surface.mjs`](../../checks/gates/surface.mjs)、[`verify.mjs`](../../checks/verify/verify.mjs) |
-| **N2** | **搬动语义 / 用例集** | `054833c` 110 个文件、`3896165` 47+8 个 suite；census 只钉 path/lane/`test(` 数，不钉用例名；redirect 不钉内容；`spec-trace` 只覆盖被 trace 的 requirement。 | `git show -M`、JUnit、[`lanes.mjs`](../../checks/test/lanes.mjs)、[`checks-layout.spec.mjs`](../../tests/contracts/checks-layout.spec.mjs)、[`docs/spec-trace.md`](../../docs/spec-trace.md) |
-| **N3** | **契约 / 清扫残留** | `surface` gate 只有一天大；group/exception/redirect 三张表刚成型；`doc-maps` 刚扩；`docs-links` 刚修 glob/root；文档数字无人看。 | [`surface-contract.md`](../../docs/surface-contract.md)、[`surface-redirects.md`](../../docs/surface-redirects.md)、[`surface.test.mjs`](../../tests/checks/gates/surface.test.mjs)、[`testing.md`](../../docs/testing.md)、[`_dist/安装手册.md`](../../_dist/安装手册.md) |
-| **N4** | **交付 / 已安装态（DSH 特有）** | 交付单元是 tarball+profile+assembled surface，不是 repo 图；`verify:fast` 跳过 pack-artifact/pack-install；两步重切和 hook bypass 是真实操作。 | [`68-distribution`](../../docs/guides/68-distribution.md)、[`67-dsh-pack-conformance`](../../docs/guides/67-dsh-pack-conformance.md)、[`export-dist.mjs`](../../tools/release/export-dist.mjs)、[`profile-smoke.mjs`](../../checks/release/profile-smoke.mjs)、[`assembled.json`](../../snapshots/surface/assembled.json)、`runtime/harness-home` |
-| **N5** | **runtime / development-time 分离** | 发布 tarball 混入 166 KB client source 与 dev README；runtime 手册/错误信息引用 `_backlog`/`docs/design`/repo copy；run-local resolver 保留 repo fallback 且按 profile 顺序选 pack；`bsim start` 的 `.ts` 分支依赖 root devDependency `tsx`。 | [`packages/bizsim-pack/package.json`](../../packages/bizsim-pack/package.json)、[`README`](../../packages/bizsim-pack/README.md)、[`scaffold/AGENTS.md`](../../packages/bizsim-pack/scaffold/AGENTS.md)、[`env.mjs`](../../packages/bizsim-pack/scripts/bsim/env.mjs)、[`init.mjs`](../../packages/bizsim-pack/src/lib/init.mjs)、`_dist/*.tgz` |
-| **N6** | **低置信度 / 修复下一格** | 每个修复只钉住当时那个形状；empty/fenced section、dotfile glob、redirect 目标、flag 形状的 repo path 都可能是下一格。 | [`assessment.mjs`](../../packages/bizsim-pack/src/lib/gates/assessment.mjs)、[`basis.mjs`](../../packages/bizsim-pack/src/lib/gates/basis.mjs)、[`sources.mjs`](../../packages/bizsim-pack/src/lib/gates/sources.mjs)、[`final.mjs`](../../packages/bizsim-pack/src/lib/gates/final.mjs)、[`panel.mjs`](../../packages/bizsim-pack/src/lib/gates/panel.mjs)、[`pack-id.mjs`](../../packages/bizsim-pack/src/lib/pack-id.mjs)、[`terms.mjs`](../../checks/terms.mjs)、[`surface.mjs`](../../checks/gates/surface.mjs)、[`artifact.mjs`](../../checks/release/artifact.mjs) |
-| **N7** | **case lifecycle / cockpit read 边界** | export/import 的 tar/目录完整性、archive/restore 的 move-then-append、cockpit cases/projection 的降级错误都可能只钉了当时那个形状。 | [`case-export.mjs`](../../packages/bizsim-pack/src/lib/case-export.mjs)、[`case-tar.mjs`](../../packages/bizsim-pack/src/lib/case-tar.mjs)、[`case-archive.mjs`](../../packages/bizsim-pack/src/lib/case-archive.mjs)、[`routes.mjs`](../../packages/bizsim-pack/src/cockpit/routes.mjs)、[`cases.mjs`](../../packages/bizsim-pack/src/cockpit/cases.mjs) |
+| **N1** | **gate 输入 / 空扫描** | 搬动最大的失败模式是输入指旧路径；`dev-isolation` 已发生过一次；新 gate 的输入仍是手写路径；没有“非空扫描”断言。 | [`root.mjs`](../../../checks/gates/root.mjs)、[`dev-isolation.mjs`](../../../checks/gates/dev-isolation.mjs)、[`doc-maps.mjs`](../../../checks/gates/doc-maps.mjs)、[`docs-links.mjs`](../../../checks/gates/docs-links.mjs)、[`surface.mjs`](../../../checks/gates/surface.mjs)、[`verify.mjs`](../../../checks/verify/verify.mjs) |
+| **N2** | **搬动语义 / 用例集** | `054833c` 110 个文件、`3896165` 47+8 个 suite；census 只钉 path/lane/`test(` 数，不钉用例名；redirect 不钉内容；`spec-trace` 只覆盖被 trace 的 requirement。 | `git show -M`、JUnit、[`lanes.mjs`](../../../checks/test/lanes.mjs)、[`checks-layout.spec.mjs`](../../../tests/contracts/checks-layout.spec.mjs)、[`docs/spec-trace.md`](../../../docs/spec-trace.md) |
+| **N3** | **契约 / 清扫残留** | `surface` gate 只有一天大；group/exception/redirect 三张表刚成型；`doc-maps` 刚扩；`docs-links` 刚修 glob/root；文档数字无人看。 | [`surface-contract.md`](../../../docs/surface-contract.md)、[`surface-redirects.md`](../../../docs/surface-redirects.md)、[`surface.test.mjs`](../../../tests/checks/gates/surface.test.mjs)、[`testing.md`](../../../docs/testing.md)、[`_dist/安装手册.md`](../../../_dist/安装手册.md) |
+| **N4** | **交付 / 已安装态（DSH 特有）** | 交付单元是 tarball+profile+assembled surface，不是 repo 图；`verify:fast` 跳过 pack-artifact/pack-install；两步重切和 hook bypass 是真实操作。 | [`68-distribution`](../../../docs/guides/68-distribution.md)、[`67-dsh-pack-conformance`](../../../docs/guides/67-dsh-pack-conformance.md)、[`export-dist.mjs`](../../../tools/release/export-dist.mjs)、[`profile-smoke.mjs`](../../../checks/release/profile-smoke.mjs)、[`assembled.json`](../../../snapshots/surface/assembled.json)、`runtime/harness-home` |
+| **N5** | **runtime / development-time 分离** | 发布 tarball 混入 166 KB client source 与 dev README；runtime 手册/错误信息引用 `_backlog`/`docs/design`/repo copy；run-local resolver 保留 repo fallback 且按 profile 顺序选 pack；`bsim start` 的 `.ts` 分支依赖 root devDependency `tsx`。 | [`packages/bizsim-pack/package.json`](../../../packages/bizsim-pack/package.json)、[`README`](../../../packages/bizsim-pack/README.md)、[`scaffold/AGENTS.md`](../../../packages/bizsim-pack/scaffold/AGENTS.md)、[`env.mjs`](../../../packages/bizsim-pack/scripts/bsim/env.mjs)、[`init.mjs`](../../../packages/bizsim-pack/src/lib/init.mjs)、`_dist/*.tgz` |
+| **N6** | **低置信度 / 修复下一格** | 每个修复只钉住当时那个形状；empty/fenced section、dotfile glob、redirect 目标、flag 形状的 repo path 都可能是下一格。 | [`assessment.mjs`](../../../packages/bizsim-pack/src/lib/gates/assessment.mjs)、[`basis.mjs`](../../../packages/bizsim-pack/src/lib/gates/basis.mjs)、[`sources.mjs`](../../../packages/bizsim-pack/src/lib/gates/sources.mjs)、[`final.mjs`](../../../packages/bizsim-pack/src/lib/gates/final.mjs)、[`panel.mjs`](../../../packages/bizsim-pack/src/lib/gates/panel.mjs)、[`pack-id.mjs`](../../../packages/bizsim-pack/src/lib/pack-id.mjs)、[`terms.mjs`](../../../checks/terms.mjs)、[`surface.mjs`](../../../checks/gates/surface.mjs)、[`artifact.mjs`](../../../checks/release/artifact.mjs) |
+| **N7** | **case lifecycle / cockpit read 边界** | export/import 的 tar/目录完整性、archive/restore 的 move-then-append、cockpit cases/projection 的降级错误都可能只钉了当时那个形状。 | [`case-export.mjs`](../../../packages/bizsim-pack/src/lib/case-export.mjs)、[`case-tar.mjs`](../../../packages/bizsim-pack/src/lib/case-tar.mjs)、[`case-archive.mjs`](../../../packages/bizsim-pack/src/lib/case-archive.mjs)、[`routes.mjs`](../../../packages/bizsim-pack/src/cockpit/routes.mjs)、[`cases.mjs`](../../../packages/bizsim-pack/src/cockpit/cases.mjs) |
 
 **排除：**
 
@@ -278,12 +282,12 @@ fixture**还在跑。搬动恰好是最容易让“绿”与“语义”脱钩�
 
 | ID | 面 | 为什么低置信 | 首批入口 |
 |---|---|---|---|
-| M1 | **发现 / 车道** | 没有 suite / case census；`files.length > 100`；后缀或 `tests/checks/` 边界一改，lane 静默变化；漏搬不红。 | [`checks/test/run.mjs`](../../checks/test/run.mjs)、[`lanes.mjs`](../../checks/test/lanes.mjs)、[`suite-discovery.test.mjs`](../../tests/checks/test/suite-discovery.test.mjs)、[`package.json`](../../package.json) |
-| M2 | **被搬文件的语义** | 26/29 纯改名，3 个只改 import；没有逐用例名 / 数量的搬前搬后对照；AC6 只数 `test(`。 | `git show -M`、JUnit XML、[`tests/helpers`](../../tests/helpers/README.md)、fixtures |
-| M3 | **守卫 / 地图的咬合** | `doc-structure` 查名字与目录；`spec-trace` 用 `includes(testName)`；`doc-maps` 只查“每个子项被点名”。搬错时可能仍绿，或红在无关断言。 | [`doc-structure.spec.mjs`](../../tests/contracts/doc-structure.spec.mjs)、[`spec-trace.spec.mjs`](../../tests/contracts/spec-trace.spec.mjs)、[`lane-ssot.test.mjs`](../../tests/checks/test/lane-ssot.test.mjs)、[`client-harness.spec.mjs`](../../tests/contracts/client-harness.spec.mjs) |
-| M4 | **引用 / 归档** | live docs 的上百处 inline 路径、59 张 bug 卡改号、archive 移动；`docs-links` 有意跳过 archive，归档引用不在任何门禁里。 | [`docs-links.mjs`](../../checks/gates/docs-links.mjs)、[`_backlog/_archive`](../_archive/)、[`openspec/changes/archive`](../../openspec/changes/archive/INDEX.md) |
-| M5 | **命令 / 报表** | `test:<lane>` 选择、JUnit / lcov 目的地、`test:bilingual` 的 7 个显式路径、verify 的 gate 列表；搬动可能改变“跑了什么 / 报表写哪”而不红。 | [`package.json`](../../package.json)、[`checks/test/run.mjs`](../../checks/test/run.mjs)、[`checks/report/junit.mjs`](../../checks/report/junit.mjs)、[`checks/verify`](../../checks/verify/) |
-| M6 | **下一波搬动** | `test-tree-carrier-migration` 约 70 个文件，AC6 只数 `test(`；阶段 1/2 会改 lane 边界、carrier 目录和 `contracts` 解散；没有 pre/post 基线。 | [migration 卡](../_archive/issues/2026-11-15-test-tree-carrier-migration.md)、[research 页](../_archive/research/2026-11-15-test-tree-carrier-mirror/README.md)、[audit 材料](../_archive/research/2026-11-15-test-tree-carrier-mirror/2026-11-15-test-tree-audit.md) |
+| M1 | **发现 / 车道** | 没有 suite / case census；`files.length > 100`；后缀或 `tests/checks/` 边界一改，lane 静默变化；漏搬不红。 | [`checks/test/run.mjs`](../../../checks/test/run.mjs)、[`lanes.mjs`](../../../checks/test/lanes.mjs)、[`suite-discovery.test.mjs`](../../../tests/checks/test/suite-discovery.test.mjs)、[`package.json`](../../../package.json) |
+| M2 | **被搬文件的语义** | 26/29 纯改名，3 个只改 import；没有逐用例名 / 数量的搬前搬后对照；AC6 只数 `test(`。 | `git show -M`、JUnit XML、[`tests/helpers`](../../../tests/helpers/README.md)、fixtures |
+| M3 | **守卫 / 地图的咬合** | `doc-structure` 查名字与目录；`spec-trace` 用 `includes(testName)`；`doc-maps` 只查“每个子项被点名”。搬错时可能仍绿，或红在无关断言。 | [`doc-structure.spec.mjs`](../../../tests/contracts/doc-structure.spec.mjs)、[`spec-trace.spec.mjs`](../../../tests/contracts/spec-trace.spec.mjs)、[`lane-ssot.test.mjs`](../../../tests/checks/test/lane-ssot.test.mjs)、[`client-harness.spec.mjs`](../../../tests/contracts/client-harness.spec.mjs) |
+| M4 | **引用 / 归档** | live docs 的上百处 inline 路径、59 张 bug 卡改号、archive 移动；`docs-links` 有意跳过 archive，归档引用不在任何门禁里。 | [`docs-links.mjs`](../../../checks/gates/docs-links.mjs)、[`_backlog/_archive`](../)、[`openspec/changes/archive`](../../../openspec/changes/archive/INDEX.md) |
+| M5 | **命令 / 报表** | `test:<lane>` 选择、JUnit / lcov 目的地、`test:bilingual` 的 7 个显式路径、verify 的 gate 列表；搬动可能改变“跑了什么 / 报表写哪”而不红。 | [`package.json`](../../../package.json)、[`checks/test/run.mjs`](../../../checks/test/run.mjs)、[`checks/report/junit.mjs`](../../../checks/report/junit.mjs)、[`checks/verify`](../../../checks/verify/) |
+| M6 | **下一波搬动** | `test-tree-carrier-migration` 约 70 个文件，AC6 只数 `test(`；阶段 1/2 会改 lane 边界、carrier 目录和 `contracts` 解散；没有 pre/post 基线。 | [migration 卡](../issues/2026-11-15-test-tree-carrier-migration.md)、[research 页](../research/2026-11-15-test-tree-carrier-mirror/README.md)、[audit 材料](../research/2026-11-15-test-tree-carrier-mirror/2026-11-15-test-tree-audit.md) |
 
 **排除：**
 
@@ -395,14 +399,14 @@ suffix move: spec 65 / e2e 49, suite-discovery # pass 5 / # fail 0
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R30-H1 | profile 名是 registry 的键：合法名字写入自己的记录，doctor 能读回 | deployment「Setup records an installed deployment」；`writeSetup` 的 merge 语义 | **refuted** → [BUG-076](../_archive/bugs/BUG-076-setup-proto-profile-loses-record.md)（`__proto__` 记录丢失，doctor 仍 PASS） |
-| R30-H2 | setup 只记录它验证过的 CLI 路径 | deployment「verify the pack ... on disk ... CLI path」 | **refuted** → [BUG-077](../_archive/bugs/BUG-077-setup-records-missing-cli.md)（缺 `scripts/bsim/cli.mjs` 仍 exit 0） |
-| R30-H3 | `DSH_HOME` 未设时，`init` 仍拒绝默认的 `~/.dsh` | deployment「explicit home, `BSIM_HOME`, `DSH_HOME`, then `~/.dsh`」+「outside `$DSH_HOME`」 | **refuted** → [BUG-078](../_archive/bugs/BUG-078-init-writes-default-global-home.md)（unset 时写入 `$HOME/.dsh/runs`；explicit 时拒绝） |
-| R30-H4 | 丢一个套件会让 discovery 门变红 | `suite-discovery` 的 live tree；`docs/testing.md` 的套件选择 | **refuted** → [BUG-079](../_archive/bugs/BUG-079-suite-discovery-no-census.md)（藏 `run.spec.mjs`，5 pass，spec 66→65） |
-| R30-H5 | 改一个后缀不会静默换 lane | `docs/testing.md`：`.e2e` spawns the product；`lanes.mjs` | **refuted** → [BUG-080](../_archive/bugs/BUG-080-lane-suffix-silent-change.md)（`md.spec`→`md.e2e`，66/48→65/49，5 pass） |
-| R30-H6 | 搬动后 run-gates 的 internal-helper 围栏仍覆盖每个成员 | `spec-trace.spec.mjs` 的测试标题；`INTERNAL_HELPER_SUITES` | **refuted** → [BUG-081](../_archive/bugs/BUG-081-spec-trace-helper-fence-after-move.md)（`env` 搬到 `tests/cli` 后，proof 指向它仍 5 pass） |
-| R30-H7 | 缺失的 mutant 套件是配置错误，不是 KILLED | `checks/mutants/run.mjs` 的「narrowest suite that should notice it」 | **refuted** → [BUG-082](../_archive/bugs/BUG-082-mutants-missing-suite-killed.md)（缺失路径仍 `1/1 killed`） |
-| R30-H8 | 归档移动后，卡片的 live 指针仍可解析 | `_backlog/AGENTS.md` 归档约定 | **refuted** → [BUG-083](../_archive/bugs/BUG-083-archive-links-broken-after-move.md)（3 张 `../issues/` 断链；`docs-links` 跳过 archive） |
+| R30-H1 | profile 名是 registry 的键：合法名字写入自己的记录，doctor 能读回 | deployment「Setup records an installed deployment」；`writeSetup` 的 merge 语义 | **refuted** → [BUG-076](../bugs/BUG-076-setup-proto-profile-loses-record.md)（`__proto__` 记录丢失，doctor 仍 PASS） |
+| R30-H2 | setup 只记录它验证过的 CLI 路径 | deployment「verify the pack ... on disk ... CLI path」 | **refuted** → [BUG-077](../bugs/BUG-077-setup-records-missing-cli.md)（缺 `scripts/bsim/cli.mjs` 仍 exit 0） |
+| R30-H3 | `DSH_HOME` 未设时，`init` 仍拒绝默认的 `~/.dsh` | deployment「explicit home, `BSIM_HOME`, `DSH_HOME`, then `~/.dsh`」+「outside `$DSH_HOME`」 | **refuted** → [BUG-078](../bugs/BUG-078-init-writes-default-global-home.md)（unset 时写入 `$HOME/.dsh/runs`；explicit 时拒绝） |
+| R30-H4 | 丢一个套件会让 discovery 门变红 | `suite-discovery` 的 live tree；`docs/testing.md` 的套件选择 | **refuted** → [BUG-079](../bugs/BUG-079-suite-discovery-no-census.md)（藏 `run.spec.mjs`，5 pass，spec 66→65） |
+| R30-H5 | 改一个后缀不会静默换 lane | `docs/testing.md`：`.e2e` spawns the product；`lanes.mjs` | **refuted** → [BUG-080](../bugs/BUG-080-lane-suffix-silent-change.md)（`md.spec`→`md.e2e`，66/48→65/49，5 pass） |
+| R30-H6 | 搬动后 run-gates 的 internal-helper 围栏仍覆盖每个成员 | `spec-trace.spec.mjs` 的测试标题；`INTERNAL_HELPER_SUITES` | **refuted** → [BUG-081](../bugs/BUG-081-spec-trace-helper-fence-after-move.md)（`env` 搬到 `tests/cli` 后，proof 指向它仍 5 pass） |
+| R30-H7 | 缺失的 mutant 套件是配置错误，不是 KILLED | `checks/mutants/run.mjs` 的「narrowest suite that should notice it」 | **refuted** → [BUG-082](../bugs/BUG-082-mutants-missing-suite-killed.md)（缺失路径仍 `1/1 killed`） |
+| R30-H8 | 归档移动后，卡片的 live 指针仍可解析 | `_backlog/AGENTS.md` 归档约定 | **refuted** → [BUG-083](../bugs/BUG-083-archive-links-broken-after-move.md)（3 张 `../issues/` 断链；`docs-links` 跳过 archive） |
 | R30-H9 | close/blocked 的 goal 合同拒绝 active，接受 complete/blocked | `tests/lib/evidence/trace.spec.mjs` 的 goal 用例；D116/D123 | **confirmed（keyless only）** — active/blocked/empty 均有命名用例；本轮未发现新 goal 缺陷，live 未跑 |
 
 **实跑与证据：**
@@ -437,16 +441,16 @@ worktree；不跑 live；不改产品代码/测试/契约；探针在 `runtime/t
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R31-H1 | 配置了自定义 `DSH_HOME` 时，默认 `~/.dsh` 仍被拒绝 | deployment「explicit home → `BSIM_HOME` → `DSH_HOME` → `~/.dsh`」+「outside `$DSH_HOME`」 | **refuted** → [BUG-084](../_archive/bugs/BUG-084-configured-home-leaves-global-unprotected.md)（`dshHomeRoots` 是 either/or） |
-| R31-H2 | setup 不会记录 doctor 会因 preset skills 拒绝的部署 | deployment「verify the pack ... on disk」；doctor `skill-root` | **refuted** → [BUG-085](../_archive/bugs/BUG-085-setup-accepts-missing-presets.md)（setup 0，doctor FAIL skill-root） |
-| R31-H3 | setup 不会记录 doctor 会因缺少 profile dependency 拒绝的部署 | deployment「pack in bundles and on disk」；doctor `pack-dependency` | **refuted** → [BUG-086](../_archive/bugs/BUG-086-setup-accepts-missing-dependency.md)（setup 0，doctor FAIL pack-dependency） |
-| R31-H4 | census 固定的是“同一个套件+同一组用例”，不只是路径 | BUG-079 的 baseline 意图；migration AC6 的 `test(` 计数 | **refuted** → [BUG-087](../_archive/bugs/BUG-087-census-misses-test-cases.md)（删一个 test 块，8 pass，169 files） |
-| R31-H5 | mutant preflight 拒绝任何非 suite 的 regular file | `checks/mutants/run.mjs` 的“narrowest suite”；lane grammar | **refuted** → [BUG-088](../_archive/bugs/BUG-088-mutant-suite-regular-file.md)（`tests/README.md` 仍 1/1 killed） |
-| R31-H6 | archive pointer 检查覆盖 `../_archive/...` 的 pre-move 指针 | BUG-083 的 pre-move-depth 规则 | **refuted** → [BUG-089](../_archive/bugs/BUG-089-archive-pointer-double-archive.md)（3 张卡；`checkDocsLinks` 0 errors） |
-| R31-H7 | proof 必须命名一个真实 test title，不是子串 | `spec-trace.spec.mjs` 的“names an existing test” | **refuted** → [BUG-090](../_archive/bugs/BUG-090-spec-trace-substring-proof.md)（`:: trace gate` 仍 6 pass） |
-| R31-H8 | archive 的 inline card pointer 也被检查 | `_backlog/AGENTS.md` 的 archived-card pointer 规则 | **refuted** → [BUG-091](../_archive/bugs/BUG-091-archive-inline-card-pointers.md)（两处内联指针随目标归档而断；docs-links 0） |
-| R31-H9 | 未知的 `--only` mutant id 是配置错误 | `--only` 的选择语义；BUG-082 的 config-error 先例 | **refuted** → [BUG-092](../_archive/bugs/BUG-092-mutant-unknown-only-green.md)（`--only M99` → `0/0 killed`，exit 0） |
-| R31-H10 | `~/.dsh` 的后代也算 global home | deployment「Global home」+ 仓规「never write `~/.dsh`」 | **refuted** → [BUG-093](../_archive/bugs/BUG-093-nested-home-inside-global.md)（`~/.dsh/nested` setup exit 0） |
+| R31-H1 | 配置了自定义 `DSH_HOME` 时，默认 `~/.dsh` 仍被拒绝 | deployment「explicit home → `BSIM_HOME` → `DSH_HOME` → `~/.dsh`」+「outside `$DSH_HOME`」 | **refuted** → [BUG-084](../bugs/BUG-084-configured-home-leaves-global-unprotected.md)（`dshHomeRoots` 是 either/or） |
+| R31-H2 | setup 不会记录 doctor 会因 preset skills 拒绝的部署 | deployment「verify the pack ... on disk」；doctor `skill-root` | **refuted** → [BUG-085](../bugs/BUG-085-setup-accepts-missing-presets.md)（setup 0，doctor FAIL skill-root） |
+| R31-H3 | setup 不会记录 doctor 会因缺少 profile dependency 拒绝的部署 | deployment「pack in bundles and on disk」；doctor `pack-dependency` | **refuted** → [BUG-086](../bugs/BUG-086-setup-accepts-missing-dependency.md)（setup 0，doctor FAIL pack-dependency） |
+| R31-H4 | census 固定的是“同一个套件+同一组用例”，不只是路径 | BUG-079 的 baseline 意图；migration AC6 的 `test(` 计数 | **refuted** → [BUG-087](../bugs/BUG-087-census-misses-test-cases.md)（删一个 test 块，8 pass，169 files） |
+| R31-H5 | mutant preflight 拒绝任何非 suite 的 regular file | `checks/mutants/run.mjs` 的“narrowest suite”；lane grammar | **refuted** → [BUG-088](../bugs/BUG-088-mutant-suite-regular-file.md)（`tests/README.md` 仍 1/1 killed） |
+| R31-H6 | archive pointer 检查覆盖 `../_archive/...` 的 pre-move 指针 | BUG-083 的 pre-move-depth 规则 | **refuted** → [BUG-089](../bugs/BUG-089-archive-pointer-double-archive.md)（3 张卡；`checkDocsLinks` 0 errors） |
+| R31-H7 | proof 必须命名一个真实 test title，不是子串 | `spec-trace.spec.mjs` 的“names an existing test” | **refuted** → [BUG-090](../bugs/BUG-090-spec-trace-substring-proof.md)（`:: trace gate` 仍 6 pass） |
+| R31-H8 | archive 的 inline card pointer 也被检查 | `_backlog/AGENTS.md` 的 archived-card pointer 规则 | **refuted** → [BUG-091](../bugs/BUG-091-archive-inline-card-pointers.md)（两处内联指针随目标归档而断；docs-links 0） |
+| R31-H9 | 未知的 `--only` mutant id 是配置错误 | `--only` 的选择语义；BUG-082 的 config-error 先例 | **refuted** → [BUG-092](../bugs/BUG-092-mutant-unknown-only-green.md)（`--only M99` → `0/0 killed`，exit 0） |
+| R31-H10 | `~/.dsh` 的后代也算 global home | deployment「Global home」+ 仓规「never write `~/.dsh`」 | **refuted** → [BUG-093](../bugs/BUG-093-nested-home-inside-global.md)（`~/.dsh/nested` setup exit 0） |
 
 **实跑与证据：**
 
@@ -499,11 +503,11 @@ bug 卡或观察。不写「没有 bug」；未跑面逐条保留并标 owner。
 ### 原当前情况（run-settings，2026-11-12）
 
 - 三个 change 已归档：
-  [run-posture-contract](../../openspec/changes/archive/2026-11-12-run-posture-contract/proposal.md)、
-  [run-start-at-h0](../../openspec/changes/archive/2026-11-12-run-start-at-h0/proposal.md)、
-  [run-settings-surface](../../openspec/changes/archive/2026-11-12-run-settings-surface/proposal.md)。
+  [run-posture-contract](../../../openspec/changes/archive/2026-11-12-run-posture-contract/proposal.md)、
+  [run-start-at-h0](../../../openspec/changes/archive/2026-11-12-run-start-at-h0/proposal.md)、
+  [run-settings-surface](../../../openspec/changes/archive/2026-11-12-run-settings-surface/proposal.md)。
 - 源卡已归档：
-  [_archive/issues/2026-11-12-run-settings.md](../_archive/issues/2026-11-12-run-settings.md)；
+  [_archive/issues/2026-11-12-run-settings.md](../issues/2026-11-12-run-settings.md)；
   B3/B4/B5/A4/A5/C2 的原文在「验收标准」一节。
 - 已知实跑：`pnpm test`（交付记录 1032 pass）、`pnpm verify:fast`（15 gates PASS）、
   `pnpm openspec:check`；`frame` gate 的 negative cases；`CURRENT.md` 的 posture 行；
@@ -515,7 +519,7 @@ bug 卡或观察。不写「没有 bug」；未跑面逐条保留并标 owner。
   设置页会话切换；`export/import` 的 posture。
 - 相邻未结卡：`2026-11-12-retire-new-case-form` 已经覆盖「旧表单入口」；本卡不重复它的
   范围，只在 X5 里确认它没有被这次探索误伤。其 change 已在探索期间归档：
-  [retire-new-case-form](../../openspec/changes/archive/2026-11-13-retire-new-case-form/proposal.md)。
+  [retire-new-case-form](../../../openspec/changes/archive/2026-11-13-retire-new-case-form/proposal.md)。
 - 开卡基线：HEAD `878826c`（Land the run settings surface and its posture contract），
   当时另有未提交的归档/文档修正（`_backlog` 归档移动、D119 链接、`start` skill 文案）。
   探索期间工作树还出现了 `retire-new-case-form` 的归档改动（非本卡产生）；本卡证据
@@ -528,11 +532,11 @@ bug 卡或观察。不写「没有 bug」；未跑面逐条保留并标 owner。
 
 | ID | 面 | 为什么低置信 | 首批入口 |
 |---|---|---|---|
-| X1 | **设置存储 / 路由**（`_run-settings.json`、`GET/POST /bizsim/run-settings`） | **R20 降级**：`run-settings.spec.mjs` 已有 10 条 writer/mapping 断言，route 的 400 / run-bundle / 缺 payload 在 `cockpit-cases.e2e.mjs`；`run-settings.mjs` 仅 2 行未覆盖。剩余风险是「回归时命名断言真的会红吗」，不是未知实现。 | [`run-settings.mjs`](../../packages/bizsim-pack/src/lib/run-settings.mjs)、[`routes.mjs`](../../packages/bizsim-pack/src/cockpit/routes.mjs)、[`run-settings.spec.mjs`](../../tests/lib/run/run-settings.spec.mjs)、[`cockpit-cases.e2e.mjs`](../../tests/lib/cockpit/cockpit-cases.e2e.mjs) |
-| X2 | **设置界面 / 入口** | **R20 重开（证据衰减）**：B3 默认/保存已有 hook 断言（`cockpit-settings-client.spec.mjs:267`），但 live 截图早于 `e7acf7d` 的 `.mjs` 拆分；`client/settings.mjs` 是拆分后新增的 374 行 store（19 行未覆盖）。B5 仍是语义问题。 | [`surfaces/settings.mjs`](../../packages/bizsim-pack/src/client/surfaces/settings.mjs)、[`settings.mjs`](../../packages/bizsim-pack/src/client/settings.mjs)、[`registration.mjs`](../../packages/bizsim-pack/src/client/registration.mjs)、[`cockpit-client.spec.mjs`](../../tests/contracts/cockpit-client.spec.mjs) |
-| X3 | **H0 创建 / 绑定** | **R20 维持**：`start` skill 自 `3669ffb`（04:20）后未变，Round 10 的 live H0 仍对 skill 有效；`surfaces/brief.mjs` 的 bind 轮询被 refactor 改过，由 hook 套件覆盖。未跑：同会话第二个 run、缺 `DSH_SESSION_ID`。 | [`start/SKILL.md`](../../packages/bizsim-pack/presets/lead/skills/start/SKILL.md)、[`surfaces/brief.mjs`](../../packages/bizsim-pack/src/client/surfaces/brief.mjs)、[`cases.mjs`](../../packages/bizsim-pack/src/cockpit/cases.mjs)、[`host/workspace.mjs`](../../packages/bizsim-pack/src/host/workspace.mjs) |
-| X4 | **设置 → 运行**（pace / evidence / output / language） | **R20 维持（最薄）**：`POSTURE_MAP` 与 `start` 文案已有 spec，A4/A5 的模型复述仍只能 live；assembled surface 只记 skill `description`、不记正文，不能替代 live。 | [`start/SKILL.md`](../../packages/bizsim-pack/presets/lead/skills/start/SKILL.md)、[`init.mjs`](../../packages/bizsim-pack/src/lib/init.mjs)、[`state.mjs`](../../packages/bizsim-pack/src/lib/state.mjs)、[`posture.mjs`](../../packages/bizsim-pack/src/lib/posture.mjs) |
-| X5 | **契约 / 生命周期 / 旧入口** | **R20 收口**：`posture.spec.mjs` 已覆盖 duplicate / unknown / out-of-enum；export/import、v10、旧路由 keyless 均 PASS。旧路由真页面不再必要（UI 已退役）。 | [`frame.mjs`](../../packages/bizsim-pack/src/lib/gates/frame.mjs)、[`navigation.mjs`](../../packages/bizsim-pack/src/lib/navigation.mjs)、[`retire-new-case-form` change](../../openspec/changes/archive/2026-11-13-retire-new-case-form/proposal.md) |
+| X1 | **设置存储 / 路由**（`_run-settings.json`、`GET/POST /bizsim/run-settings`） | **R20 降级**：`run-settings.spec.mjs` 已有 10 条 writer/mapping 断言，route 的 400 / run-bundle / 缺 payload 在 `cockpit-cases.e2e.mjs`；`run-settings.mjs` 仅 2 行未覆盖。剩余风险是「回归时命名断言真的会红吗」，不是未知实现。 | [`run-settings.mjs`](../../../packages/bizsim-pack/src/lib/run-settings.mjs)、[`routes.mjs`](../../../packages/bizsim-pack/src/cockpit/routes.mjs)、[`run-settings.spec.mjs`](../../../tests/lib/run/run-settings.spec.mjs)、[`cockpit-cases.e2e.mjs`](../../../tests/lib/cockpit/cockpit-cases.e2e.mjs) |
+| X2 | **设置界面 / 入口** | **R20 重开（证据衰减）**：B3 默认/保存已有 hook 断言（`cockpit-settings-client.spec.mjs:267`），但 live 截图早于 `e7acf7d` 的 `.mjs` 拆分；`client/settings.mjs` 是拆分后新增的 374 行 store（19 行未覆盖）。B5 仍是语义问题。 | [`surfaces/settings.mjs`](../../../packages/bizsim-pack/src/client/surfaces/settings.mjs)、[`settings.mjs`](../../../packages/bizsim-pack/src/client/settings.mjs)、[`registration.mjs`](../../../packages/bizsim-pack/src/client/registration.mjs)、[`cockpit-client.spec.mjs`](../../../tests/contracts/cockpit-client.spec.mjs) |
+| X3 | **H0 创建 / 绑定** | **R20 维持**：`start` skill 自 `3669ffb`（04:20）后未变，Round 10 的 live H0 仍对 skill 有效；`surfaces/brief.mjs` 的 bind 轮询被 refactor 改过，由 hook 套件覆盖。未跑：同会话第二个 run、缺 `DSH_SESSION_ID`。 | [`start/SKILL.md`](../../../packages/bizsim-pack/presets/lead/skills/start/SKILL.md)、[`surfaces/brief.mjs`](../../../packages/bizsim-pack/src/client/surfaces/brief.mjs)、[`cases.mjs`](../../../packages/bizsim-pack/src/cockpit/cases.mjs)、[`host/workspace.mjs`](../../../packages/bizsim-pack/src/host/workspace.mjs) |
+| X4 | **设置 → 运行**（pace / evidence / output / language） | **R20 维持（最薄）**：`POSTURE_MAP` 与 `start` 文案已有 spec，A4/A5 的模型复述仍只能 live；assembled surface 只记 skill `description`、不记正文，不能替代 live。 | [`start/SKILL.md`](../../../packages/bizsim-pack/presets/lead/skills/start/SKILL.md)、[`init.mjs`](../../../packages/bizsim-pack/src/lib/init.mjs)、[`state.mjs`](../../../packages/bizsim-pack/src/lib/state.mjs)、[`posture.mjs`](../../../packages/bizsim-pack/src/lib/posture.mjs) |
+| X5 | **契约 / 生命周期 / 旧入口** | **R20 收口**：`posture.spec.mjs` 已覆盖 duplicate / unknown / out-of-enum；export/import、v10、旧路由 keyless 均 PASS。旧路由真页面不再必要（UI 已退役）。 | [`frame.mjs`](../../../packages/bizsim-pack/src/lib/gates/frame.mjs)、[`navigation.mjs`](../../../packages/bizsim-pack/src/lib/navigation.mjs)、[`retire-new-case-form` change](../../../openspec/changes/archive/2026-11-13-retire-new-case-form/proposal.md) |
 
 **排除：**
 
@@ -576,14 +580,14 @@ export/import 留到下一轮，不在本轮用模型调用代替 keyless 证据
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
 | R1-H1 | 未知 `pace/evidence/output` 会被**拒绝**或以可识别方式报错，而不是静默回落 `auto` | `run-settings-surface` task 1.2「validate and normalize」；route 返回值应能解释写入 | **refuted** — 200 + 回落 `auto`，不报错；按 normalize 语义可接受 |
-| R1-H2 | `custom` 档在没有 `pace_text` 时不会被持久化（或被当作 `auto`），因为 H0 无法复述一个空要求 | 归档卡 B2「选自定义才出现输入框」+ A4「自定义输入被映射并复述」+ `start` skill「`custom` uses `pace_text` and must be echoed」 | **confirmed** — [BUG custom](../_archive/bugs/BUG-020-run-settings-custom-not-consumed.md) |
+| R1-H2 | `custom` 档在没有 `pace_text` 时不会被持久化（或被当作 `auto`），因为 H0 无法复述一个空要求 | 归档卡 B2「选自定义才出现输入框」+ A4「自定义输入被映射并复述」+ `start` skill「`custom` uses `pace_text` and must be echoed」 | **confirmed** — [BUG custom](../bugs/BUG-020-run-settings-custom-not-consumed.md) |
 | R1-H3 | settings 文件损坏 / 不可读时，GET 不会把「损坏」伪装成「默认 auto」；至少与「从未设置」可区分 | 归档卡「数据只落两处」+ design「No existing file: defaults auto」只授权缺失，不授权损坏 | **confirmed（观察）** — 损坏/目录都读成默认 auto；design 只授权缺失，未判缺陷 |
 | R1-H4 | 路由只接受真正的 workspace（或至少不会在任意目录创建 `runs/_run-settings.json`） | `run-settings-surface` design「bounded host route ... after `assertWorkspace`」；`workspaceOfInput` 的 workspace 语义 | **confirmed（观察）** — 普通目录被当 workspace，创建 `runs/_run-settings.json`；新项目可为空，未判缺陷 |
 | R1-H5 | 两次并发 POST 不会留下半文件 / 临时文件，最终文件是其中一次完整写入 | task 1.2「atomic write」；`writeRunSettings` 的 rename 承诺 | **refuted** — 两次 200，最终完整，无 `.tmp` |
 | R1-H6 | 带空格 / unicode / symlink 的 workspace 路径可读写，且不会写到链接外 | portability 规则；`assertWorkspace` / `canonicalPath` 先例 | **refuted** — 空格/unicode 读写通过、mode 600；symlink 写进真实目录 |
-| R1-H7 | 设置入口按钮会反映当前档位（`设置 · 快`），而不是固定文案 | 归档卡 B3 原文 | **confirmed** — [BUG entry](../_archive/bugs/BUG-021-run-settings-entry-label-static.md) |
-| R1-H8 | H0 建案会把界面语言写进 `state.language`（en 界面 → en 交付），而不是永远 `zh` | 归档卡 B4「交付语言跟随界面」；D118；旧 `createCase` 的 `language` 参数 | **confirmed** — [BUG language](../_archive/bugs/BUG-015-h0-run-language-not-following-ui.md) |
-| R1-H9 | `evidence` / `output` 的 `custom` 与 `named_human` 在设置选项、posture 枚举、`start` skill 之间有确定的映射，不会出现「UI 可选、合同不可写」 | `run-settings.mjs` 的 `EVIDENCE_VALUES` / `OUTPUT_VALUES`；`posture.mjs` 的 `POSTURE_VALUES`；`start` skill 第 3 步 | **confirmed** — 与 H2 同一张 [BUG custom](../_archive/bugs/BUG-020-run-settings-custom-not-consumed.md) |
+| R1-H7 | 设置入口按钮会反映当前档位（`设置 · 快`），而不是固定文案 | 归档卡 B3 原文 | **confirmed** — [BUG entry](../bugs/BUG-021-run-settings-entry-label-static.md) |
+| R1-H8 | H0 建案会把界面语言写进 `state.language`（en 界面 → en 交付），而不是永远 `zh` | 归档卡 B4「交付语言跟随界面」；D118；旧 `createCase` 的 `language` 参数 | **confirmed** — [BUG language](../bugs/BUG-015-h0-run-language-not-following-ui.md) |
+| R1-H9 | `evidence` / `output` 的 `custom` 与 `named_human` 在设置选项、posture 枚举、`start` skill 之间有确定的映射，不会出现「UI 可选、合同不可写」 | `run-settings.mjs` 的 `EVIDENCE_VALUES` / `OUTPUT_VALUES`；`posture.mjs` 的 `POSTURE_VALUES`；`start` skill 第 3 步 | **confirmed** — 与 H2 同一张 [BUG custom](../bugs/BUG-020-run-settings-custom-not-consumed.md) |
 
 **首批入口：**
 
@@ -663,16 +667,16 @@ settings store、locale handoff、workspace guard、binding 路径和 posture pa
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R2-H1 | 第二个 session 不能把已属于别人的 run 抢走 | cockpit spec「A run created by another session SHALL NOT be bound」；D119 | **confirmed** → [BUG binding](../_archive/bugs/BUG-022-session-binding-steals-run.md) |
-| R2-H2 | run bundle / 文件系统根不能当 workspace | run-protocol「case only under `<workspace>/runs`」；D89/D90 | **confirmed** → [BUG workspace](../_archive/bugs/BUG-033-workspace-guard-accepts-run-bundle.md) |
-| R2-H3 | 设置 POST 缺 `settings` 不能重置已有值 | cockpit「Run settings persist as one workspace file」 | **confirmed** → [BUG reset](../_archive/bugs/BUG-029-settings-post-missing-settings-resets.md) |
-| R2-H4 | 设置写入失败不能留下 `.tmp` | 同一 requirement 的「write only that file」 | **confirmed** → [BUG temp](../_archive/bugs/BUG-032-settings-write-failure-leaves-temp.md) |
-| R2-H5 | 延迟的 locale POST 不能覆盖后发的用户保存 | cockpit「A settings save preserves the locale」+ D120 | **confirmed** → [BUG race](../_archive/bugs/BUG-026-settings-locale-save-race.md) |
-| R2-H6 | locale 写入失败要有有界重试，不能永远回退 zh | 归档卡 B4「交付语言跟随界面」；D120 | **confirmed** → [BUG retry](../_archive/bugs/BUG-027-settings-locale-write-failure-not-retried.md) |
-| R2-H7 | 设置读取失败后要能恢复，不能永久不可用 | 归档卡 B2/B3 的可用性 | **confirmed** → [BUG read](../_archive/bugs/BUG-030-settings-read-failure-no-retry.md) |
-| R2-H8 | cwd 清空后不能继续写旧 workspace | 设置页的 workspace 单一来源 | **confirmed** → [BUG stale](../_archive/bugs/BUG-031-settings-workspace-stale-after-session-clear.md) |
-| R2-H9 | 第二张 Run posture 表必须让 frame gate 红 | run-protocol「exactly one table」 | **confirmed** → [BUG posture](../_archive/bugs/BUG-019-posture-duplicate-table-ignored.md) |
-| R2-H10 | 非法 `--question` 必须在 run-set 写入前被拒 | deployment「A rejected init leaves the workspace unchanged」 | **confirmed** → [BUG question](../_archive/bugs/BUG-017-init-question-failure-leaves-run-set.md) |
+| R2-H1 | 第二个 session 不能把已属于别人的 run 抢走 | cockpit spec「A run created by another session SHALL NOT be bound」；D119 | **confirmed** → [BUG binding](../bugs/BUG-022-session-binding-steals-run.md) |
+| R2-H2 | run bundle / 文件系统根不能当 workspace | run-protocol「case only under `<workspace>/runs`」；D89/D90 | **confirmed** → [BUG workspace](../bugs/BUG-033-workspace-guard-accepts-run-bundle.md) |
+| R2-H3 | 设置 POST 缺 `settings` 不能重置已有值 | cockpit「Run settings persist as one workspace file」 | **confirmed** → [BUG reset](../bugs/BUG-029-settings-post-missing-settings-resets.md) |
+| R2-H4 | 设置写入失败不能留下 `.tmp` | 同一 requirement 的「write only that file」 | **confirmed** → [BUG temp](../bugs/BUG-032-settings-write-failure-leaves-temp.md) |
+| R2-H5 | 延迟的 locale POST 不能覆盖后发的用户保存 | cockpit「A settings save preserves the locale」+ D120 | **confirmed** → [BUG race](../bugs/BUG-026-settings-locale-save-race.md) |
+| R2-H6 | locale 写入失败要有有界重试，不能永远回退 zh | 归档卡 B4「交付语言跟随界面」；D120 | **confirmed** → [BUG retry](../bugs/BUG-027-settings-locale-write-failure-not-retried.md) |
+| R2-H7 | 设置读取失败后要能恢复，不能永久不可用 | 归档卡 B2/B3 的可用性 | **confirmed** → [BUG read](../bugs/BUG-030-settings-read-failure-no-retry.md) |
+| R2-H8 | cwd 清空后不能继续写旧 workspace | 设置页的 workspace 单一来源 | **confirmed** → [BUG stale](../bugs/BUG-031-settings-workspace-stale-after-session-clear.md) |
+| R2-H9 | 第二张 Run posture 表必须让 frame gate 红 | run-protocol「exactly one table」 | **confirmed** → [BUG posture](../bugs/BUG-019-posture-duplicate-table-ignored.md) |
+| R2-H10 | 非法 `--question` 必须在 run-set 写入前被拒 | deployment「A rejected init leaves the workspace unchanged」 | **confirmed** → [BUG question](../bugs/BUG-017-init-question-failure-leaves-run-set.md) |
 
 **实跑：**
 
@@ -719,7 +723,7 @@ B5 只读语义、真实会话切换。
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R3-H1 | 第一轮无 case 的 session，在 H0 建案后仍能被 host auto-link 链接 | host-boundary「the host half binds a session」；D119 | **confirmed** → [BUG settle](../_archive/bugs/BUG-023-session-link-settles-before-case.md) |
+| R3-H1 | 第一轮无 case 的 session，在 H0 建案后仍能被 host auto-link 链接 | host-boundary「the host half binds a session」；D119 | **confirmed** → [BUG settle](../bugs/BUG-023-session-link-settles-before-case.md) |
 
 **实跑：** `runtime/tmp/explore/round3-session-link-settle.mjs`：修复前
 `session_id:null`（第一轮无 case 即 `settled`，后续建案不再尝试）；修复后
@@ -739,7 +743,7 @@ locale 擦掉」还没判。规范写得很硬：`no save may drop it`。
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R4-H1 | `locale: null` 或非法 locale 的保存不能覆盖已记录的 `en` | cockpit「Run settings persist as one workspace file」 | **confirmed** → [BUG locale-null](../_archive/bugs/BUG-028-settings-null-locale-drops-recorded.md) |
+| R4-H1 | `locale: null` 或非法 locale 的保存不能覆盖已记录的 `en` | cockpit「Run settings persist as one workspace file」 | **confirmed** → [BUG locale-null](../bugs/BUG-028-settings-null-locale-drops-recorded.md) |
 
 **实跑：** `writeRunSettings({locale:'en'})` → `writeRunSettings({pace:'fast',
 locale:null})` 后读回 `locale:null`；路由同样 200 并丢值。
@@ -756,7 +760,7 @@ locale；新增 writer 测试。`pnpm test` 1083 pass / 0 fail；`verify:fast` 1
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R5-H1 | 旧 locale 的重试不能覆盖新 locale 的写入 | D120「the interface locale the client last observed」 | **confirmed** → [BUG retry-stale](../_archive/bugs/BUG-018-locale-retry-stale-after-switch.md) |
+| R5-H1 | 旧 locale 的重试不能覆盖新 locale 的写入 | D120「the interface locale the client last observed」 | **confirmed** → [BUG retry-stale](../bugs/BUG-018-locale-retry-stale-after-switch.md) |
 
 **实跑/修复：** 新增 hook 测试（en 写失败 → 切 zh → zh 也失败 → 放行）；修复前
 最后一次成功 POST 为 en，修复后为 zh。`syncSettingsLocale` 记录 `localeWanted`，
@@ -773,7 +777,7 @@ locale；新增 writer 测试。`pnpm test` 1083 pass / 0 fail；`verify:fast` 1
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R6-H1 | bind 非 2xx 后不应永久保留 token，下一次投影轮询应能重试 | cockpit「The client binds the run created by its session」 | **confirmed** → [BUG bind-retry](../_archive/bugs/BUG-011-bind-failure-no-retry.md) |
+| R6-H1 | bind 非 2xx 后不应永久保留 token，下一次投影轮询应能重试 | cockpit「The client binds the run created by its session」 | **confirmed** → [BUG bind-retry](../bugs/BUG-011-bind-failure-no-retry.md) |
 
 **实跑/修复：** `Brief` 原来不检查 `response.ok`，非 2xx 仍 reload 且保留 `bindRef`
 token；effect 只依赖 `failure.code`，轮询无法重跑。改为检查 `ok`、失败清 token，
@@ -815,7 +819,7 @@ token；effect 只依赖 `failure.code`，轮询无法重跑。改为检查 `ok`
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R8-H1 | H0 停后 run goal 不应继续自动续跑 | `start` step 5、D116「publish 完成 / 硬停 blocked」 | **confirmed** → [BUG H0-goal](../_archive/bugs/BUG-016-h0-stop-leaves-goal-active.md) |
+| R8-H1 | H0 停后 run goal 不应继续自动续跑 | `start` step 5、D116「publish 完成 / 硬停 blocked」 | **confirmed** → [BUG H0-goal](../bugs/BUG-016-h0-stop-leaves-goal-active.md) |
 
 **修复：** `start` skill 第 5 步在 stop 时调用 `update_goal complete`（note
 `H0 stopped; no case`），D123 修订 D116 的终止口径；skill contract 测试 +
@@ -839,7 +843,7 @@ frame / session log。
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R9-H1 | H0 建案路径按 `start` 技能即可完成 session 记录 | D119；`start` 第 6 步 | **confirmed** → [BUG bind-order](../_archive/bugs/BUG-014-h0-bind-needs-working-directory.md) |
+| R9-H1 | H0 建案路径按 `start` 技能即可完成 session 记录 | D119；`start` 第 6 步 | **confirmed** → [BUG bind-order](../bugs/BUG-014-h0-bind-needs-working-directory.md) |
 
 **修复：** `h0-bind-order`（protected，D124）—— skill 在建案后先用
 `working_directory` 工具切到 run，再 `bsim session`；attach proof / client bind 不变。
@@ -951,7 +955,7 @@ host 时序/队列观察。
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R17-H1 | 设置组件卸载（listener 归零）后，locale 失败重试不应再写文件 | 设置页只对当前打开 workspace 生效；Round 5 的 bounded retry | **confirmed** → [BUG unmount-retry](../_archive/bugs/BUG-025-settings-locale-retry-after-unmount.md) |
+| R17-H1 | 设置组件卸载（listener 归零）后，locale 失败重试不应再写文件 | 设置页只对当前打开 workspace 生效；Round 5 的 bounded retry | **confirmed** → [BUG unmount-retry](../bugs/BUG-025-settings-locale-retry-after-unmount.md) |
 
 **修复：** listener 归零时清 locale timer/count/`localeWanted`；timer 和
 `syncSettingsLocale` 都检查 `listeners.length`。新增 unmount hook 测试；
@@ -1096,7 +1100,7 @@ R9 bind-order 没有纳入本轮。
 **判决：** 15 个变异里 **13 个在正确的层变红**；M10 是冗余重试路径，行为仍被
 effect 覆盖，未升级为卡；M11 的命名测试是**空转**——卸载前 effect 已完成了第二次
 POST（`MOUNTED_POSTS 2`），把 cleanup 撤掉后仍 1 pass，说明永久回归没有咬住 Round 17
-的修复。已开 [BUG unmount-test](../_archive/bugs/BUG-050-unmount-locale-retry-test-not-biting.md)
+的修复。已开 [BUG unmount-test](../bugs/BUG-050-unmount-locale-retry-test-not-biting.md)
 （P2，`修就绪`，test-only）。
 
 **证据：**
@@ -1117,9 +1121,9 @@ client→host 两层。本轮用真 `loadBundle` + `hooksRuntime` + 真实 handl
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R22-H1 | Cases 打开会把 `runPath` 与 `view` 传到 `/bizsim/session/enter` | cockpit spec「session-open-view」；D125；Cases 的 `openSelected` 三参调用 | **confirmed** → [BUG cases-open](../_archive/bugs/BUG-038-cases-open-drops-run-path.md) |
-| R22-H2 | 客户端从 DSH locale 快照读到的 id 等于真实 active locale | `LocaleSnapshot {active,...}`（vendor）；cockpit spec:517-521 | **confirmed** → [BUG locale](../_archive/bugs/BUG-043-locale-snapshot-id-shape.md) |
-| R22-H3 | loaded Brief / Decision / Process 的 FINAL 链接都通过 session 指向 bound run | cockpit spec:54/289；双 run workspace | **confirmed** → [BUG final-link](../_archive/bugs/BUG-042-final-link-drops-session.md)（三处都丢 session） |
+| R22-H1 | Cases 打开会把 `runPath` 与 `view` 传到 `/bizsim/session/enter` | cockpit spec「session-open-view」；D125；Cases 的 `openSelected` 三参调用 | **confirmed** → [BUG cases-open](../bugs/BUG-038-cases-open-drops-run-path.md) |
+| R22-H2 | 客户端从 DSH locale 快照读到的 id 等于真实 active locale | `LocaleSnapshot {active,...}`（vendor）；cockpit spec:517-521 | **confirmed** → [BUG locale](../bugs/BUG-043-locale-snapshot-id-shape.md) |
+| R22-H3 | loaded Brief / Decision / Process 的 FINAL 链接都通过 session 指向 bound run | cockpit spec:54/289；双 run workspace | **confirmed** → [BUG final-link](../bugs/BUG-042-final-link-drops-session.md)（三处都丢 session） |
 | R22-H4 | 同一 workspace 的多个 CaseCard 有唯一 key 且 busy 不串 | React list key 契约；cockpit spec:205-210 | **confirmed（P3 观察，未开卡）** — 两卡 key 都是 `w1`；点一个两条都 busy/“Opening…”；owner `client` |
 | R22-H5 | Cases 的 `current` 标记能命中当前 run | 代码语义 | **confirmed（P3 观察，未开卡）** — 比较 `row.path`（run）与 session workspace cwd，Current 标签/排序不触发；owner `client` |
 | R22-H6 | 设置读在途时保存会把 `loading` 卡住 | 设置页可用性 | **refuted** — `settings` 已非空，页面不走 skeleton；不 material |
@@ -1146,10 +1150,10 @@ client→host 两层。本轮用真 `loadBundle` + `hooksRuntime` + 真实 handl
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R23-H1 | 拒绝的 `/cases/new` 不改 workspace | deployment「rejected init leaves unchanged」；route 注释 | **confirmed** → [BUG create-case residue](../_archive/bugs/BUG-041-create-case-refusal-residue.md)（非法 question 留 `runs/`；重复 slug 留 `.claim`） |
-| R23-H2 | `bsim adopt` 拒绝 pack 内的 workspace | deployment「Case data stays outside the pack」 | **confirmed** → [BUG adopt-pack](../_archive/bugs/BUG-034-adopt-accepts-pack-root.md) |
-| R23-H3 | 失败的 adopt 不在空 workspace 留 run set | adopt 注释「must not add `.gitignore`」 | **confirmed** → [BUG adopt-residue](../_archive/bugs/BUG-035-adopt-failure-leaves-run-set.md) |
-| R23-H4 | `setup --create` 在受保护根校验之后才建目录 | deployment setup 边界 | **confirmed** → [BUG setup-create](../_archive/bugs/BUG-048-setup-create-before-guard.md) |
+| R23-H1 | 拒绝的 `/cases/new` 不改 workspace | deployment「rejected init leaves unchanged」；route 注释 | **confirmed** → [BUG create-case residue](../bugs/BUG-041-create-case-refusal-residue.md)（非法 question 留 `runs/`；重复 slug 留 `.claim`） |
+| R23-H2 | `bsim adopt` 拒绝 pack 内的 workspace | deployment「Case data stays outside the pack」 | **confirmed** → [BUG adopt-pack](../bugs/BUG-034-adopt-accepts-pack-root.md) |
+| R23-H3 | 失败的 adopt 不在空 workspace 留 run set | adopt 注释「must not add `.gitignore`」 | **confirmed** → [BUG adopt-residue](../bugs/BUG-035-adopt-failure-leaves-run-set.md) |
+| R23-H4 | `setup --create` 在受保护根校验之后才建目录 | deployment setup 边界 | **confirmed** → [BUG setup-create](../bugs/BUG-048-setup-create-before-guard.md) |
 | R23-H5 | `bsim init` 的 BP 不可读也在建 run set 前失败 | deployment「rejected init leaves unchanged」 | **confirmed（观察，未开卡）** — `chmod 000 bp` 后留 `runs/.bizsim.json`/`.gitignore`；owner `deployment` |
 
 **实跑：** `/cases/new` 非法 question：400 + `['runs']` + `['.gitignore']`；重复 slug：
@@ -1166,14 +1170,14 @@ PEV lane；这些 gate 的负例最容易只测“错误 phase”，漏掉“正
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R24-H1 | 2–3 成员候选集能 advance 到 validated 并记录 H2 | run-protocol:258/275/331 | **confirmed** → [BUG candidate-set](../_archive/bugs/BUG-037-candidate-set-never-validates.md)（P1） |
-| R24-H2 | 候选路线 H2 只在 validated 被接受 | run-protocol:331/369-371 | **confirmed** → [BUG H2-before](../_archive/bugs/BUG-036-candidate-h2-before-validation.md) |
-| R24-H3 | 已 publish 的 run 不会被再次 advance 降级 | run-protocol:661-687；D14 | **confirmed** → [BUG published-demote](../_archive/bugs/BUG-046-published-run-demoted-by-advance.md) |
-| R24-H4 | 一个 frame 恰好一张 posture 表 | run-protocol:1325-1330/1354-1358 | **confirmed** → [BUG posture-table](../_archive/bugs/BUG-045-posture-duplicate-table-accepted.md)（同 heading 第二张表被忽略） |
-| R24-H5 | `/bizsim/cases` 对坏 bundle 降级而不是抛 | cockpit「no 500」；cases home | **confirmed** → [BUG cases-throw](../_archive/bugs/BUG-040-cases-route-throws-on-bad-ledger.md) |
+| R24-H1 | 2–3 成员候选集能 advance 到 validated 并记录 H2 | run-protocol:258/275/331 | **confirmed** → [BUG candidate-set](../bugs/BUG-037-candidate-set-never-validates.md)（P1） |
+| R24-H2 | 候选路线 H2 只在 validated 被接受 | run-protocol:331/369-371 | **confirmed** → [BUG H2-before](../bugs/BUG-036-candidate-h2-before-validation.md) |
+| R24-H3 | 已 publish 的 run 不会被再次 advance 降级 | run-protocol:661-687；D14 | **confirmed** → [BUG published-demote](../bugs/BUG-046-published-run-demoted-by-advance.md) |
+| R24-H4 | 一个 frame 恰好一张 posture 表 | run-protocol:1325-1330/1354-1358 | **confirmed** → [BUG posture-table](../bugs/BUG-045-posture-duplicate-table-accepted.md)（同 heading 第二张表被忽略） |
+| R24-H5 | `/bizsim/cases` 对坏 bundle 降级而不是抛 | cockpit「no 500」；cases home | **confirmed** → [BUG cases-throw](../bugs/BUG-040-cases-route-throws-on-bad-ledger.md) |
 | R24-H6 | doctor `--json`/run-set 报真实检查对象 | doctor 输出契约 | **confirmed（观察，未开卡）** — `--json --port 59999` 仍报 3132；`runs` 是文件时 run-set 假 PASS |
-| R24-H7 | custom 文本要么完整保存、要么显式拒绝，不静默截断 | cockpit:483-499/524-540 | **confirmed** → [BUG settings-truncate](../_archive/bugs/BUG-047-settings-custom-text-truncated.md) |
-| R24-H8 | 候选 PEV-C lane 出现在 projection/process | cockpit:265/306-313；run-protocol:256-260 | **confirmed** → [BUG pevc-invisible](../_archive/bugs/BUG-044-pevc-lane-invisible.md) |
+| R24-H7 | custom 文本要么完整保存、要么显式拒绝，不静默截断 | cockpit:483-499/524-540 | **confirmed** → [BUG settings-truncate](../bugs/BUG-047-settings-custom-text-truncated.md) |
+| R24-H8 | 候选 PEV-C lane 出现在 projection/process | cockpit:265/306-313；run-protocol:256-260 | **confirmed** → [BUG pevc-invisible](../bugs/BUG-044-pevc-lane-invisible.md) |
 
 **实跑：** `repro-set-validated.mjs`：PEV 绿但 `advance validated` exit 2
 `plan gate needs an active candidate`；`repro-h2-before-validation.mjs`：
@@ -1207,8 +1211,8 @@ bad ledger → handler rejected（EISDIR/EACCES/ENOTDIR）；`04-settings-trunca
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R25-H1 | blocked/superseded run 的 goal 必须 complete/blocked | run-gates:354-380 | **confirmed** → [BUG trace-blocked](../_archive/bugs/BUG-067-trace-blocked-goal-unchecked.md)（active goal 的 blocked run 仍 ok:true） |
-| R25-H2 | panel/PANEL.md 必须报告 consensus/dissent/conditions/unanswered | expert-panel:68-72 | **confirmed** → [BUG panel-empty](../_archive/bugs/BUG-058-panel-empty-not-checked.md)（空文件仍 ok:true） |
+| R25-H1 | blocked/superseded run 的 goal 必须 complete/blocked | run-gates:354-380 | **confirmed** → [BUG trace-blocked](../bugs/BUG-067-trace-blocked-goal-unchecked.md)（active goal 的 blocked run 仍 ok:true） |
+| R25-H2 | panel/PANEL.md 必须报告 consensus/dissent/conditions/unanswered | expert-panel:68-72 | **confirmed** → [BUG panel-empty](../bugs/BUG-058-panel-empty-not-checked.md)（空文件仍 ok:true） |
 | R25-H3 | FINAL 的 Open gaps 空白（含空格）必须失败 | decision-brief:70-73 | **refuted** — `sectionBody` trim 后为 `''`，gate 已失败 |
 | R25-H4 | 每个 gate 的必需 section 用真实 section 判定，不用 substring | 各 gate 的 section 契约 | **unverified（观察）** — `basis`/`assessment` 的 `has('## ...')` 可被正文/代码块命中；未开卡 |
 
@@ -1226,12 +1230,12 @@ doctor、list/index、restore、adopt/migrate 复制、publish receipt。仍避�
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R26-H1 | doctor 的 run-set 必须区分目录/文件 | doctor 输出契约 | **confirmed** → [BUG doctor run-set](../_archive/bugs/BUG-055-doctor-run-set-false-pass.md)（runs 是文件仍 PASS） |
-| R26-H2 | list/index 对 runs 文件给 actionable error，不抛 ENOTDIR | `bsim list` read-only 枚举 | **confirmed** → [BUG list/index](../_archive/bugs/BUG-057-list-index-broken-run-set-raw-error.md) |
-| R26-H3 | doctor --json 的 port 等于实际检查的 port | --json 报告实际检查对象 | **confirmed** → [BUG doctor port](../_archive/bugs/BUG-054-doctor-json-port-mismatch.md)（`--port 59999` 仍报 3132） |
-| R26-H4 | restore --to 不能写进 pack/home | deployment:158-162；assertCaseRoot 先例 | **confirmed** → [BUG restore](../_archive/bugs/BUG-063-restore-target-inside-home.md) |
-| R26-H5 | adopt/migrate 不把源 symlink 带进目标 case | case-export 的 symlink refusal；run bundle 自包含 | **confirmed** → [BUG symlink copy](../_archive/bugs/BUG-052-case-copy-preserves-symlinks.md) |
-| R26-H6 | publish 的 receipt seq 必须对应 FINAL 的 presented 事件 | publish/present 契约（FINAL 语义） | **confirmed** → [BUG publish receipt](../_archive/bugs/BUG-061-publish-receipt-wrong-file.md) |
+| R26-H1 | doctor 的 run-set 必须区分目录/文件 | doctor 输出契约 | **confirmed** → [BUG doctor run-set](../bugs/BUG-055-doctor-run-set-false-pass.md)（runs 是文件仍 PASS） |
+| R26-H2 | list/index 对 runs 文件给 actionable error，不抛 ENOTDIR | `bsim list` read-only 枚举 | **confirmed** → [BUG list/index](../bugs/BUG-057-list-index-broken-run-set-raw-error.md) |
+| R26-H3 | doctor --json 的 port 等于实际检查的 port | --json 报告实际检查对象 | **confirmed** → [BUG doctor port](../bugs/BUG-054-doctor-json-port-mismatch.md)（`--port 59999` 仍报 3132） |
+| R26-H4 | restore --to 不能写进 pack/home | deployment:158-162；assertCaseRoot 先例 | **confirmed** → [BUG restore](../bugs/BUG-063-restore-target-inside-home.md) |
+| R26-H5 | adopt/migrate 不把源 symlink 带进目标 case | case-export 的 symlink refusal；run bundle 自包含 | **confirmed** → [BUG symlink copy](../bugs/BUG-052-case-copy-preserves-symlinks.md) |
+| R26-H6 | publish 的 receipt seq 必须对应 FINAL 的 presented 事件 | publish/present 契约（FINAL 语义） | **confirmed** → [BUG publish receipt](../bugs/BUG-061-publish-receipt-wrong-file.md) |
 
 **实跑：** doctor runs-file → `PASS run-set`；`bsim list/index` → status 2 +
 `ENOTDIR ... scandir .../runs`；doctor `--json --port 59999` → `port:3132` /
@@ -1264,14 +1268,14 @@ symlink → exit 0 + 目标 symlink；publish 用 DRAFT 的 seq 7 + FINAL receip
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R27-H1 | 最后一个 projection subscriber 离开后不再 poll | store 的 subscription/pause 契约 | **confirmed** → [BUG store-poll](../_archive/bugs/BUG-066-store-poll-after-unsubscribe.md) |
-| R27-H2 | 同一 workspace 多 run 的 CaseCard key/busy/current 正确 | cockpit:205-210；React key | **confirmed** → [BUG cases-key](../_archive/bugs/BUG-053-cases-key-busy-current.md) |
-| R27-H3 | Process 在 not_ready 时仍展示已取到的 phase/gates | cockpit:289/320 | **confirmed** → [BUG process-not-ready](../_archive/bugs/BUG-060-process-not-ready-hides-detail.md) |
-| R27-H4 | run-set 拒绝面板同时命名 parent 与 run-set | cockpit:370-377/384-388 | **confirmed** → [BUG run-set-parent](../_archive/bugs/BUG-064-run-set-refusal-loses-parent.md) |
-| R27-H5 | `bsim init` 的 BP 不可读也不留 run set | deployment:603-614 | **confirmed** → [BUG init-bp](../_archive/bugs/BUG-056-init-bp-unreadable-leaves-run-set.md) |
-| R27-H6 | `bsim setup` 在 pack 预检失败前不创建 profile | D94；setup preflight 注释 | **confirmed** → [BUG setup-profile](../_archive/bugs/BUG-065-setup-creates-profile-before-preflight.md) |
-| R27-H7 | panel gate 接受语义完整但不带四个标签的 PANEL | expert-panel:68-72（语义，无标签） | **confirmed** → [BUG panel-labels](../_archive/bugs/BUG-059-panel-report-requires-labels.md)（gate 与 skill/模板契约不一致） |
-| R27-H8 | restore 的 sidecar basename 不能逃出 `runs/` | run bundle 位于 `<workspace>/runs` | **confirmed** → [BUG restore-sidecar](../_archive/bugs/BUG-062-restore-sidecar-basename-escapes-runs.md) |
+| R27-H1 | 最后一个 projection subscriber 离开后不再 poll | store 的 subscription/pause 契约 | **confirmed** → [BUG store-poll](../bugs/BUG-066-store-poll-after-unsubscribe.md) |
+| R27-H2 | 同一 workspace 多 run 的 CaseCard key/busy/current 正确 | cockpit:205-210；React key | **confirmed** → [BUG cases-key](../bugs/BUG-053-cases-key-busy-current.md) |
+| R27-H3 | Process 在 not_ready 时仍展示已取到的 phase/gates | cockpit:289/320 | **confirmed** → [BUG process-not-ready](../bugs/BUG-060-process-not-ready-hides-detail.md) |
+| R27-H4 | run-set 拒绝面板同时命名 parent 与 run-set | cockpit:370-377/384-388 | **confirmed** → [BUG run-set-parent](../bugs/BUG-064-run-set-refusal-loses-parent.md) |
+| R27-H5 | `bsim init` 的 BP 不可读也不留 run set | deployment:603-614 | **confirmed** → [BUG init-bp](../bugs/BUG-056-init-bp-unreadable-leaves-run-set.md) |
+| R27-H6 | `bsim setup` 在 pack 预检失败前不创建 profile | D94；setup preflight 注释 | **confirmed** → [BUG setup-profile](../bugs/BUG-065-setup-creates-profile-before-preflight.md) |
+| R27-H7 | panel gate 接受语义完整但不带四个标签的 PANEL | expert-panel:68-72（语义，无标签） | **confirmed** → [BUG panel-labels](../bugs/BUG-059-panel-report-requires-labels.md)（gate 与 skill/模板契约不一致） |
+| R27-H8 | restore 的 sidecar basename 不能逃出 `runs/` | run bundle 位于 `<workspace>/runs` | **confirmed** → [BUG restore-sidecar](../bugs/BUG-062-restore-sidecar-basename-escapes-runs.md) |
 
 **实跑：**
 
@@ -1302,13 +1306,13 @@ publish 的 FINAL identity。旧 client 复现（poll/cases/process/run-set/loca
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R28-H1 | gate 的 section 检查不会被代码块/prose 标题骗过 | structure 的 CURRENT 派生；assessment 的 Core conclusion；basis 模板的 Readiness Summary | **confirmed** → [BUG-068](../_archive/bugs/BUG-068-gate-heading-substring.md)（structure/assessment/basis 三个 gate） |
-| R28-H2 | final gate 只从 FINAL 顶部 header 读 outcome_kind | decision-brief:75-91；FINAL 模板 | **confirmed** → [BUG-069](../_archive/bugs/BUG-069-final-outcome-header-anywhere.md)（移进 Open gaps 仍 PASS） |
-| R28-H3 | `brief --write` 多文件失败要么全成功、要么全不变 | `writeBrief` 注释；brief gate 三文件 digest 一致 | **confirmed** → [BUG-070](../_archive/bugs/BUG-070-brief-write-partial.md)（FINAL 只读时 ASSESSMENT 已改） |
-| R28-H4 | `brief --write` 不跟随 case 内 symlink 写到 bundle 外 | run bundle 自包含；case-export 的 symlink refusal | **confirmed** → [BUG-071](../_archive/bugs/BUG-071-brief-write-symlink.md) |
-| R28-H5 | v2 basis digest 按 header 名规范化 readiness，大小写无关 | simulation-basis:116-128；sources gate 的大小写不敏感 | **confirmed** → [BUG-072](../_archive/bugs/BUG-072-digest-readiness-header-case.md)（只有小写 header 稳定） |
-| R28-H6 | import/migrate/restore 不接受 run-set 根作为 case target | deployment:158-162；`<workspace>/runs/<case>` 布局 | **confirmed** → [BUG-073](../_archive/bugs/BUG-073-case-writer-accepts-run-set-root.md)（import 到空 `runs/` 破坏 workspace） |
-| R28-H7 | publish 的 presented FINAL 必须属于当前 case，不是同名后缀 | publish/present；deliverables/presented 的 FINAL 语义 | **confirmed** → [BUG-074](../_archive/bugs/BUG-074-publish-presented-final-suffix.md)（另一个 workspace 同名 case 的 FINAL 事件也接受） |
+| R28-H1 | gate 的 section 检查不会被代码块/prose 标题骗过 | structure 的 CURRENT 派生；assessment 的 Core conclusion；basis 模板的 Readiness Summary | **confirmed** → [BUG-068](../bugs/BUG-068-gate-heading-substring.md)（structure/assessment/basis 三个 gate） |
+| R28-H2 | final gate 只从 FINAL 顶部 header 读 outcome_kind | decision-brief:75-91；FINAL 模板 | **confirmed** → [BUG-069](../bugs/BUG-069-final-outcome-header-anywhere.md)（移进 Open gaps 仍 PASS） |
+| R28-H3 | `brief --write` 多文件失败要么全成功、要么全不变 | `writeBrief` 注释；brief gate 三文件 digest 一致 | **confirmed** → [BUG-070](../bugs/BUG-070-brief-write-partial.md)（FINAL 只读时 ASSESSMENT 已改） |
+| R28-H4 | `brief --write` 不跟随 case 内 symlink 写到 bundle 外 | run bundle 自包含；case-export 的 symlink refusal | **confirmed** → [BUG-071](../bugs/BUG-071-brief-write-symlink.md) |
+| R28-H5 | v2 basis digest 按 header 名规范化 readiness，大小写无关 | simulation-basis:116-128；sources gate 的大小写不敏感 | **confirmed** → [BUG-072](../bugs/BUG-072-digest-readiness-header-case.md)（只有小写 header 稳定） |
+| R28-H6 | import/migrate/restore 不接受 run-set 根作为 case target | deployment:158-162；`<workspace>/runs/<case>` 布局 | **confirmed** → [BUG-073](../bugs/BUG-073-case-writer-accepts-run-set-root.md)（import 到空 `runs/` 破坏 workspace） |
+| R28-H7 | publish 的 presented FINAL 必须属于当前 case，不是同名后缀 | publish/present；deliverables/presented 的 FINAL 语义 | **confirmed** → [BUG-074](../bugs/BUG-074-publish-presented-final-suffix.md)（另一个 workspace 同名 case 的 FINAL 事件也接受） |
 
 **实跑：**
 
@@ -1347,12 +1351,12 @@ read/restore 命令；对抗探针在一次性副本或 worktree；不改产品�
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
 | R32-H1 | 每个 gate 的路径输入都存在且非空 | surface-contract 的 “missing or empty input must fail” + `static-shapes` 先例 + `gate-inputs.json` | **confirmed（输入面）** — 157 项输入中 0 missing（retired 列表按“不应存在”排除）；无空目录；见 `gate-inputs.json` |
-| R32-H2 | 删掉一个 scan root 会让 owner gate 红 | 同 H1；`dev-isolation` 的迁移教训 | **refuted** — `probes`/`checks` 缺失时 `checkDevIsolation` 仍 `ok:true` → [BUG-096](../_archive/bugs/BUG-096-dev-isolation-empty-scan.md) |
+| R32-H2 | 删掉一个 scan root 会让 owner gate 红 | 同 H1；`dev-isolation` 的迁移教训 | **refuted** — `probes`/`checks` 缺失时 `checkDevIsolation` 仍 `ok:true` → [BUG-096](../bugs/BUG-096-dev-isolation-empty-scan.md) |
 | R32-H3 | 空 map / 缺 map dir 会红 | `doc-maps` 的空 map 承诺 | **confirmed** — `probes/analyze` 缺失与只剩 README 都红 |
 | R32-H4 | 新 group / 空 Groups / 重复 positioning 会红 | `surface` 的 group/positioning 承诺 | **confirmed** — 新 group、库文件 row、glob 0 匹配、只写 `不装：`、重复 positioning 都红 |
-| R32-H5 | 目录匹配 glob 也会红（glob 必须匹配文件） | surface-contract “a glob row matches at least one file”；docs-links “a glob matches at least one file” | **refuted** — `checks/gate*` 只匹配 `checks/gates` 目录时 `surface` 绿 → [BUG-097](../_archive/bugs/BUG-097-surface-directory-only-glob.md)；`checks/probe-dir-only/*` 只匹配空子目录时 `docs-links` 绿 → [BUG-098](../_archive/bugs/BUG-098-docs-links-directory-only-glob.md) |
-| R32-H6 | redirect 指向错但存在的文件会红 | surface-redirects “where a retired path went” | **refuted** — `dev/`→`tools/README.md` 仍绿；live `status-audit` 行指向 no-CLI 模块 → [BUG-101](../_archive/bugs/BUG-101-surface-redirect-identity.md) |
-| R32-H7 | `_dist/安装手册.md` 的死路径会红 | 手册是 tracked handoff；docs-links 的 live carrier 承诺 | **refuted** — 手册加 `checks/<probe>.mjs` 后 `docs-links` 绿 → [BUG-099](../_archive/bugs/BUG-099-docs-links-install-manual.md) |
+| R32-H5 | 目录匹配 glob 也会红（glob 必须匹配文件） | surface-contract “a glob row matches at least one file”；docs-links “a glob matches at least one file” | **refuted** — `checks/gate*` 只匹配 `checks/gates` 目录时 `surface` 绿 → [BUG-097](../bugs/BUG-097-surface-directory-only-glob.md)；`checks/probe-dir-only/*` 只匹配空子目录时 `docs-links` 绿 → [BUG-098](../bugs/BUG-098-docs-links-directory-only-glob.md) |
+| R32-H6 | redirect 指向错但存在的文件会红 | surface-redirects “where a retired path went” | **refuted** — `dev/`→`tools/README.md` 仍绿；live `status-audit` 行指向 no-CLI 模块 → [BUG-101](../bugs/BUG-101-surface-redirect-identity.md) |
+| R32-H7 | `_dist/安装手册.md` 的死路径会红 | 手册是 tracked handoff；docs-links 的 live carrier 承诺 | **refuted** — 手册加 `checks/<probe>.mjs` 后 `docs-links` 绿 → [BUG-099](../bugs/BUG-099-docs-links-install-manual.md) |
 | R32-H8 | `docs-links` 的 dead inline / dead glob / 归档指针仍会红 | 同一 gate 的 live 路径承诺 | **confirmed** — dead inline、dead glob 都红；20 张归档卡指针跟随新卡名后 `docs-links` 绿 |
 
 ### R33（N2）· 搬动语义 / 用例集
@@ -1434,16 +1438,16 @@ import graph、probe；不跑 live；不改产品代码/测试/契约。10 张 P
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R36-H1 | 发布 tarball 只含 runtime 可达的文件 | package exports + import graph + pack-artifact | **refuted** — 18 client source / 166,681 B = 60.8% of 274,189 B；runtime graph 0 个 `src/client/*.mjs` → [BUG-106](../_archive/bugs/BUG-106-runtime-client-source-in-pack.md) |
-| R36-H2 | tarball 内 doc 的 inline path 都能解析 | 解压后 `exists`；docs-links 的 live carrier 承诺 | **refuted** — README/CHANGELOG/src README/src client README/scripts README 引用 tests/checks/tools/docs/_backlog，解压后不存在 → [BUG-107](../_archive/bugs/BUG-107-runtime-dev-docs-in-tarball.md) |
-| R36-H3 | pack README 的 Install 段在 installed profile 可用 | “Install” 段 + 用户只有 `dsh` | **refuted** — 第一行 `source tools/dev/env.sh`，全部 `pnpm dsh` → [BUG-108](../_archive/bugs/BUG-108-pack-readme-install-dev-commands.md) |
-| R36-H4 | run manual 不含 repo dev 流程 | runtime case 没有 `_backlog`/tests | **refuted** — OPERATIONS:169 `_backlog` card + red test；method-library:19 `_backlog/methods` → [BUG-109](../_archive/bugs/BUG-109-scaffold-backlog-process.md) |
-| R36-H5 | run manual 的引用在 case 内可解析 | case 没有 `docs/` | **refuted** — PHASES:70 `docs/design/50-run-state.md` → [BUG-110](../_archive/bugs/BUG-110-scaffold-docs-design-path.md) |
-| R36-H6 | run manual 只列安装用户可用的 bsim 分支 | `./bin/bsim` 的 DSH_HOME/PATH/REPO_FALLBACK | **refuted** — AGENTS:38/README:36/OPERATIONS:112 都写 `repo copy` → [BUG-111](../_archive/bugs/BUG-111-scaffold-repo-copy-promise.md) |
-| R36-H7 | run-local resolver 不依赖 repo checkout | wrapper 注释 “self-sufficient” | **refuted** — `init.mjs` + `bin/bsim.mjs` 的 `REPO_FALLBACK` → [BUG-112](../_archive/bugs/BUG-112-runtime-resolver-repo-fallback.md) |
-| R36-H8 | runtime CLI 不依赖 devDependency | pack deps vs `node --import` | **refuted** — `.ts` → `tsx/esm`；clean cwd `ERR_MODULE_NOT_FOUND`；pack 无 tsx → [BUG-113](../_archive/bugs/BUG-113-bsim-start-tsx-dependency.md) |
-| R36-H9 | resolver 选 case 记录的 pack | `state.created_with` vs `installedPack` | **refuted** — 按 profile 名/顺序选，不读 `created_with` → [BUG-114](../_archive/bugs/BUG-114-runtime-resolver-pack-version.md) |
-| R36-H10 | runtime error 指向用户安装 | `bsim setup` no-row 文案 | **refuted** — 只给 `link:` dev 安装 → [BUG-115](../_archive/bugs/BUG-115-setup-dev-link-advice.md) |
+| R36-H1 | 发布 tarball 只含 runtime 可达的文件 | package exports + import graph + pack-artifact | **refuted** — 18 client source / 166,681 B = 60.8% of 274,189 B；runtime graph 0 个 `src/client/*.mjs` → [BUG-106](../bugs/BUG-106-runtime-client-source-in-pack.md) |
+| R36-H2 | tarball 内 doc 的 inline path 都能解析 | 解压后 `exists`；docs-links 的 live carrier 承诺 | **refuted** — README/CHANGELOG/src README/src client README/scripts README 引用 tests/checks/tools/docs/_backlog，解压后不存在 → [BUG-107](../bugs/BUG-107-runtime-dev-docs-in-tarball.md) |
+| R36-H3 | pack README 的 Install 段在 installed profile 可用 | “Install” 段 + 用户只有 `dsh` | **refuted** — 第一行 `source tools/dev/env.sh`，全部 `pnpm dsh` → [BUG-108](../bugs/BUG-108-pack-readme-install-dev-commands.md) |
+| R36-H4 | run manual 不含 repo dev 流程 | runtime case 没有 `_backlog`/tests | **refuted** — OPERATIONS:169 `_backlog` card + red test；method-library:19 `_backlog/methods` → [BUG-109](../bugs/BUG-109-scaffold-backlog-process.md) |
+| R36-H5 | run manual 的引用在 case 内可解析 | case 没有 `docs/` | **refuted** — PHASES:70 `docs/design/50-run-state.md` → [BUG-110](../bugs/BUG-110-scaffold-docs-design-path.md) |
+| R36-H6 | run manual 只列安装用户可用的 bsim 分支 | `./bin/bsim` 的 DSH_HOME/PATH/REPO_FALLBACK | **refuted** — AGENTS:38/README:36/OPERATIONS:112 都写 `repo copy` → [BUG-111](../bugs/BUG-111-scaffold-repo-copy-promise.md) |
+| R36-H7 | run-local resolver 不依赖 repo checkout | wrapper 注释 “self-sufficient” | **refuted** — `init.mjs` + `bin/bsim.mjs` 的 `REPO_FALLBACK` → [BUG-112](../bugs/BUG-112-runtime-resolver-repo-fallback.md) |
+| R36-H8 | runtime CLI 不依赖 devDependency | pack deps vs `node --import` | **refuted** — `.ts` → `tsx/esm`；clean cwd `ERR_MODULE_NOT_FOUND`；pack 无 tsx → [BUG-113](../bugs/BUG-113-bsim-start-tsx-dependency.md) |
+| R36-H9 | resolver 选 case 记录的 pack | `state.created_with` vs `installedPack` | **refuted** — 按 profile 名/顺序选，不读 `created_with` → [BUG-114](../bugs/BUG-114-runtime-resolver-pack-version.md) |
+| R36-H10 | runtime error 指向用户安装 | `bsim setup` no-row 文案 | **refuted** — 只给 `link:` dev 安装 → [BUG-115](../bugs/BUG-115-setup-dev-link-advice.md) |
 | R36-H11 | runtime import 只到 pack 内 / node builtin | 静态 import 扫描 | **confirmed** — `packages/bizsim-pack/src` / `scripts` 无 external import；90-file graph 全 pack-relative |
 | R36-H12 | tarball 不含 tests/checks/tools/probes | tar 列表 | **confirmed** — 0 matches（tests/checks/tools/probes） |
 
@@ -1472,7 +1476,7 @@ import graph、probe；不跑 live；不改产品代码/测试/契约。10 张 P
 
 **证据：** `runtime/tmp/explore/runtime-boundary/`（`README.md`、
 `probe-runtime-boundary.mjs`、`probe.json`、`tarball/`、`clean-cwd/`）。
-10 张卡在 `_backlog/bugs/BUG-106..115`。
+10 张卡已归档于 `_backlog/_archive/bugs/`（BUG-106..115）。
 
 **未跑：** 真实 `pnpm export-dist` 新切（用的是 17:01 的 0.5.6 tarball）；installed profile
 的双版本行为复现（BUG-114 是静态/代码路径，留修复者）；live。
@@ -1491,16 +1495,16 @@ assessment/basis/sources/final/panel 的 section，直接 `runGate`；fix-bounda
 
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
-| R37-H1 | assessment 的空/fenced required section 会红 | `## Core conclusion` / `## Human decisions needed` 是结论面 | **refuted** — 空 body、空 fence 都绿 → [BUG-120](../_archive/bugs/BUG-120-assessment-empty-sections.md) |
-| R37-H2 | basis 的空 Readiness Summary 会红 | readiness 是 Basis 的人类结论 | **refuted** — 只留表头/分隔行仍绿 → [BUG-121](../_archive/bugs/BUG-121-basis-empty-readiness.md) |
-| R37-H3 | sources 的空 Coverage 表会红 | coverage 是 sources gate 的覆盖面 | **refuted** — 表头保留、0 数据行仍绿 → [BUG-122](../_archive/bugs/BUG-122-sources-empty-coverage.md) |
-| R37-H4 | final 的空/fenced required section 会红 | required section 的内容是 FINAL 的结论 | **refuted** — `Risks and triggers` 空、`90-day actions` 空 fence 都绿 → [BUG-123](../_archive/bugs/BUG-123-final-empty-sections.md) |
-| R37-H5 | panel 的 heading-only / table-only report 会红 | 四个 report 必须有正文 | **refuted** — `### none today`、仅表头都算内容 → [BUG-124](../_archive/bugs/BUG-124-panel-empty-reports.md) |
-| R37-H6 | pack identity 覆盖 shipped dotfile | BUG-118 的“完整 installed surface” | **refuted** — `pnpm pack` ship `src/<probe>.mjs`，digest 不变 → [BUG-125](../_archive/bugs/BUG-125-pack-identity-shipped-dotfile.md) |
-| R37-H7 | terms 扫 shipped dot-directory | BUG-105 的“shipped tree is scanned” | **refuted** — `presets/<hidden>/SKILL.md` 的 retired term 不红 → [BUG-126](../_archive/bugs/BUG-126-terms-shipped-dotfile.md) |
-| R37-H8 | directory redirect row 必须指向产品目录 | BUG-101 的 “names the product” | **refuted** — `dev/`→`tools/` 仍绿 → [BUG-127](../_archive/bugs/BUG-127-surface-redirect-directory.md) |
-| R37-H9 | renamed redirect row 的 script 必须是 successor | 同上 | **refuted** — `... retired; use pnpm test` 仍绿 → [BUG-128](../_archive/bugs/BUG-128-surface-redirect-script.md) |
-| R37-H10 | packed doc 的 flag 形状 repo path 会红 | BUG-106/107 的 packed-document rule | **refuted** — `--out=docs/x.md` 不红 → [BUG-129](../_archive/bugs/BUG-129-artifact-packed-doc-flag.md) |
+| R37-H1 | assessment 的空/fenced required section 会红 | `## Core conclusion` / `## Human decisions needed` 是结论面 | **refuted** — 空 body、空 fence 都绿 → [BUG-120](../bugs/BUG-120-assessment-empty-sections.md) |
+| R37-H2 | basis 的空 Readiness Summary 会红 | readiness 是 Basis 的人类结论 | **refuted** — 只留表头/分隔行仍绿 → [BUG-121](../bugs/BUG-121-basis-empty-readiness.md) |
+| R37-H3 | sources 的空 Coverage 表会红 | coverage 是 sources gate 的覆盖面 | **refuted** — 表头保留、0 数据行仍绿 → [BUG-122](../bugs/BUG-122-sources-empty-coverage.md) |
+| R37-H4 | final 的空/fenced required section 会红 | required section 的内容是 FINAL 的结论 | **refuted** — `Risks and triggers` 空、`90-day actions` 空 fence 都绿 → [BUG-123](../bugs/BUG-123-final-empty-sections.md) |
+| R37-H5 | panel 的 heading-only / table-only report 会红 | 四个 report 必须有正文 | **refuted** — `### none today`、仅表头都算内容 → [BUG-124](../bugs/BUG-124-panel-empty-reports.md) |
+| R37-H6 | pack identity 覆盖 shipped dotfile | BUG-118 的“完整 installed surface” | **refuted** — `pnpm pack` ship `src/<probe>.mjs`，digest 不变 → [BUG-125](../bugs/BUG-125-pack-identity-shipped-dotfile.md) |
+| R37-H7 | terms 扫 shipped dot-directory | BUG-105 的“shipped tree is scanned” | **refuted** — `presets/<hidden>/SKILL.md` 的 retired term 不红 → [BUG-126](../bugs/BUG-126-terms-shipped-dotfile.md) |
+| R37-H8 | directory redirect row 必须指向产品目录 | BUG-101 的 “names the product” | **refuted** — `dev/`→`tools/` 仍绿 → [BUG-127](../bugs/BUG-127-surface-redirect-directory.md) |
+| R37-H9 | renamed redirect row 的 script 必须是 successor | 同上 | **refuted** — `... retired; use pnpm test` 仍绿 → [BUG-128](../bugs/BUG-128-surface-redirect-script.md) |
+| R37-H10 | packed doc 的 flag 形状 repo path 会红 | BUG-106/107 的 packed-document rule | **refuted** — `--out=docs/x.md` 不红 → [BUG-129](../bugs/BUG-129-artifact-packed-doc-flag.md) |
 | R37-H11 | shipped symlink 也进 identity | 同 H6 | **refuted（无 bug）** — `pnpm pack` 不 ship symlink（`symlinkShipped:false`），digest 不变是正确行为 |
 | R37-H12 | 修复波原来的负例仍会红 | 096..119 的 tests | **confirmed（抽样）** — R32/R36 的 baseline green + 10 个新 mutation；未重跑全部旧负例 |
 
@@ -1517,7 +1521,7 @@ assessment/basis/sources/final/panel 的 section，直接 `runGate`；fix-bounda
 - `pnpm openspec:check` / `docs-links` → PASS（10 张卡 shape）
 
 **证据：** `runtime/tmp/explore/low-confidence/`（README、3 个 probe、3 个 JSON）。
-10 张卡在 `_backlog/bugs/BUG-120..129`。
+10 张卡已归档于 `_backlog/_archive/bugs/`（BUG-120..129）。
 
 **未跑：** `runGate('all')` 的完整组合（每张卡是单 gate probe）；panel “None” 的
 语义判定；live。
@@ -1539,12 +1543,12 @@ P2 卡（`fix: none`、`修就绪`），其余 7 个转为候选记录。
 | ID | 假设 | 独立 oracle | 结果 |
 |---|---|---|---|
 | R38-H1 | export/import 保留 case 的目录形状 | `bsim init` 的 19 个目录；round-trip | **refuted（契约一致）** — 80-case-data 的 export 是 USTAR + manifest 文件；空目录不在契约，观察 |
-| R38-H2 | archive/restore 的 move + audit 是一个动作 | move-then-append 的失败语义 | **refuted** — append EISDIR 后 case 已移动/已恢复 → [BUG-131](../_archive/bugs/BUG-131-archive-append-failure-after-move.md) / [BUG-139](../_archive/bugs/BUG-139-restore-append-failure-after-move.md) |
+| R38-H2 | archive/restore 的 move + audit 是一个动作 | move-then-append 的失败语义 | **refuted** — append EISDIR 后 case 已移动/已恢复 → [BUG-131](../bugs/BUG-131-archive-append-failure-after-move.md) / [BUG-139](../bugs/BUG-139-restore-append-failure-after-move.md) |
 | R38-H3 | multi-run workspace 的 projection 命名原因 | `resolveRunForSession` 的 error/runs | **refuted（契约一致）** — cockpit spec 的 projection codes 只有 no-run/not-a-run/run-set-as-workspace；multiple-runs 不是契约码 |
 | R38-H4 | 坏 `runs/` 在 cases home 里可见 | `readCase` 的 error 降级契约 | **refuted（契约一致）** — project workspace 要求 `runs/` 是目录；`runs` 文件不是 project，isWorkspace false 正确 |
 | R38-H5 | import 拒绝 end marker 之后的字节 | tar 完整性 | **refuted（加固）** — USTAR 读标准忽略 end marker 后字节；不是 manifest file，P3 |
 | R38-H6 | packed doc 的 Windows 风格 repo path 也红 | BUG-129 的 flag 规则 | **refuted（不是 repo path）** — 仓库路径是 POSIX `/`；反斜杠是 Markdown 转义/Windows 拼写，P3 |
-| R38-H7 | same-basename redirect 目标必须是当前产品 | BUG-101/127/128 的 product 规则 | **refuted** — 同 basename 假文件仍绿 → [BUG-136](../_archive/bugs/BUG-136-surface-same-basename-target.md) |
+| R38-H7 | same-basename redirect 目标必须是当前产品 | BUG-101/127/128 的 product 规则 | **refuted** — 同 basename 假文件仍绿 → [BUG-136](../bugs/BUG-136-surface-same-basename-target.md) |
 | R38-H8 | export 拒绝非普通文件而不是静默丢 | symlink 已经拒绝的先例 | **refuted（加固）** — FIFO 不是合法 case 文件；拒绝比静默跳过好，但不是产品缺陷 |
 | R38-H9 | export 不在用户 `input/` 里全局跳过 manifest.json/*.tar | case 的 input 是用户数据 | **refuted（文档行为）** — 80-case-data 明确列 manifest.json/*.tar 为 excluded；不是隐藏缺陷 |
 | R38-H10 | dot-directory 的 identity/terms 仍被覆盖 | BUG-125/126 的修复 | **confirmed** — `src/<hidden>/x.mjs` 进 digest；`presets/<hidden>/SKILL.md` 的 term 红 |
@@ -1565,7 +1569,7 @@ H10/H11 只说明修复的那个形状仍在；H12 仍是 unverified。**不写�
 - `pnpm openspec:check` / `docs-links` → PASS（10 张卡 shape）
 
 **证据：** `runtime/tmp/explore/low-confidence-2/`（4 个 probe + 4 个 JSON）。
-3 张卡在 `_backlog/bugs/BUG-131/136/139`；7 个候选记录在
+3 张卡已归档于 `_backlog/_archive/bugs/`（BUG-131 / BUG-136 / BUG-139）；7 个候选记录在
 `runtime/tmp/explore/low-confidence-2/candidates/`。
 
 **未跑：** PAX/GNU tar 的实测；cases route 的任意绝对路径读（观察，未开卡）；
@@ -1581,9 +1585,9 @@ H10/H11 只说明修复的那个形状仍在；H12 仍是 unverified。**不写�
 
 | 轮 | 面 | 为什么低置信 | 首批入口 | 合同 oracle |
 |---|---|---|---|---|
-| **R39** | **N8 · cockpit client store / surfaces** | 现有 client 测试大多是 fixture/hook harness；store 的轮询/订阅/切换、settings 的保存/失败、surfaces 的空态/部分态仍容易“fixture 绿、真页面不对”。 | [`store.mjs`](../../packages/bizsim-pack/src/client/store.mjs)、[`settings.mjs`](../../packages/bizsim-pack/src/client/settings.mjs)、[`surfaces/`](../../packages/bizsim-pack/src/client/surfaces/)、[`client-hooks.mjs`](../../tests/helpers/client-hooks.mjs)、[`client-bundle.mjs`](../../tests/helpers/client-bundle.mjs) | `openspec/specs/cockpit/spec.md` + 真页面 probe |
-| **R40** | **N9 · run-gate 跨文件 identity** | 每个 gate 看自己的文件，但 basis digest / brief digest / publish receipt / trace 的**跨文件身份**可能只校验了一侧：文件存在、字段在，不等于两处指向同一个对象。 | [`digest.mjs`](../../packages/bizsim-pack/src/lib/digest.mjs)、[`brief.mjs`](../../packages/bizsim-pack/src/lib/brief.mjs)、[`publish.mjs`](../../packages/bizsim-pack/src/lib/publish.mjs)、[`trace.mjs`](../../packages/bizsim-pack/src/lib/trace.mjs)、[`gates/`](../../packages/bizsim-pack/src/lib/gates/) | `openspec/specs/run-protocol/spec.md`、`decision-brief/spec.md` |
-| **R41** | **N10 · DSH install / upgrade lifecycle** | setup/doctor/upgrade/uninstall、profile 行、global-home、credential 的“已安装态”跨 tarball/profile/DSH home；回归常只测 setup 的 happy path。 | [`commands/`](../../packages/bizsim-pack/scripts/bsim/commands/)、[`setup-record.mjs`](../../packages/bizsim-pack/src/lib/setup-record.mjs)、[`pack-id.mjs`](../../packages/bizsim-pack/src/lib/pack-id.mjs)、[`profile-smoke.mjs`](../../checks/release/profile-smoke.mjs) | `openspec/specs/deployment/spec.md`、`distribution/spec.md` |
+| **R39** | **N8 · cockpit client store / surfaces** | 现有 client 测试大多是 fixture/hook harness；store 的轮询/订阅/切换、settings 的保存/失败、surfaces 的空态/部分态仍容易“fixture 绿、真页面不对”。 | [`store.mjs`](../../../packages/bizsim-pack/src/client/store.mjs)、[`settings.mjs`](../../../packages/bizsim-pack/src/client/settings.mjs)、[`surfaces/`](../../../packages/bizsim-pack/src/client/surfaces/)、[`client-hooks.mjs`](../../../tests/helpers/client-hooks.mjs)、[`client-bundle.mjs`](../../../tests/helpers/client-bundle.mjs) | `openspec/specs/cockpit/spec.md` + 真页面 probe |
+| **R40** | **N9 · run-gate 跨文件 identity** | 每个 gate 看自己的文件，但 basis digest / brief digest / publish receipt / trace 的**跨文件身份**可能只校验了一侧：文件存在、字段在，不等于两处指向同一个对象。 | [`digest.mjs`](../../../packages/bizsim-pack/src/lib/digest.mjs)、[`brief.mjs`](../../../packages/bizsim-pack/src/lib/brief.mjs)、[`publish.mjs`](../../../packages/bizsim-pack/src/lib/publish.mjs)、[`trace.mjs`](../../../packages/bizsim-pack/src/lib/trace.mjs)、[`gates/`](../../../packages/bizsim-pack/src/lib/gates/) | `openspec/specs/run-protocol/spec.md`、`decision-brief/spec.md` |
+| **R41** | **N10 · DSH install / upgrade lifecycle** | setup/doctor/upgrade/uninstall、profile 行、global-home、credential 的“已安装态”跨 tarball/profile/DSH home；回归常只测 setup 的 happy path。 | [`commands/`](../../../packages/bizsim-pack/scripts/bsim/commands/)、[`setup-record.mjs`](../../../packages/bizsim-pack/src/lib/setup-record.mjs)、[`pack-id.mjs`](../../../packages/bizsim-pack/src/lib/pack-id.mjs)、[`profile-smoke.mjs`](../../../checks/release/profile-smoke.mjs) | `openspec/specs/deployment/spec.md`、`distribution/spec.md` |
 
 **合同复核规则（从 R39 起固定）：**
 
@@ -1607,9 +1611,9 @@ uninstall kept-row report）和 1 个弱契约（RUN.md identity）只记录，�
 
 | 轮 | 面 | 卡 | 合同坐标 |
 |---|---|---|---|
-| **R39** | N8 cockpit client store/surfaces | [BUG-140](../_archive/bugs/BUG-140-projection-stale-data-after-no-run.md)、[BUG-141](../_archive/bugs/BUG-141-cases-no-refetch-on-list-change.md)、[BUG-144](../_archive/bugs/BUG-144-decision-view-inject-drops-session.md)、[BUG-145](../_archive/bugs/BUG-145-cases-error-hides-last-rows.md)、[BUG-160](../_archive/bugs/BUG-160-settings-locale-starved-by-failed-save.md)、[BUG-161](../_archive/bugs/BUG-161-settings-read-after-save-stale.md)、[BUG-162](../_archive/bugs/BUG-162-projection-late-response-wins.md)、[BUG-163](../_archive/bugs/BUG-163-decision-view-no-cwd-hides-fetched-data.md) | `openspec/specs/cockpit/spec.md`（projection/cases/settings/conversation view） |
-| **R40** | N9 run-gate 跨文件 identity | [BUG-142](../_archive/bugs/BUG-142-current-md-partial-derived-check.md)、[BUG-143](../_archive/bugs/BUG-143-schema-downgrade-skips-gates.md)、[BUG-151](../_archive/bugs/BUG-151-final-human-decision-contradicts-h2.md)、[BUG-152](../_archive/bugs/BUG-152-final-evidence-basis-unresolved.md)、[BUG-153](../_archive/bugs/BUG-153-bp-source-identity-ungated.md)、[BUG-154](../_archive/bugs/BUG-154-assessment-duplicate-d-ids.md)、[BUG-155](../_archive/bugs/BUG-155-panel-brief-run-unbound.md)、[BUG-156](../_archive/bugs/BUG-156-panel-report-verdict-consistency.md) | `run-protocol` / `decision-brief` / `assessment` / `expert-panel` |
-| **R41** | N10 DSH install/upgrade lifecycle | [BUG-147](../_archive/bugs/BUG-147-doctor-fails-normal-version-upgrade.md)、[BUG-148](../_archive/bugs/BUG-148-credential-inherit-quoted-refs.md)、[BUG-149](../_archive/bugs/BUG-149-setup-valueless-port-records-one.md)、[BUG-150](../_archive/bugs/BUG-150-setup-create-residue.md)、[BUG-157](../_archive/bugs/BUG-157-setup-prints-failing-doctor-without-workspace.md)、[BUG-158](../_archive/bugs/BUG-158-doctor-ignores-recorded-dsh.md)、[BUG-159](../_archive/bugs/BUG-159-doctor-symlink-home-false-fail.md) | `deployment/spec.md` / `distribution` / `68` / `66` |
+| **R39** | N8 cockpit client store/surfaces | [BUG-140](../bugs/BUG-140-projection-stale-data-after-no-run.md)、[BUG-141](../bugs/BUG-141-cases-no-refetch-on-list-change.md)、[BUG-144](../bugs/BUG-144-decision-view-inject-drops-session.md)、[BUG-145](../bugs/BUG-145-cases-error-hides-last-rows.md)、[BUG-160](../bugs/BUG-160-settings-locale-starved-by-failed-save.md)、[BUG-161](../bugs/BUG-161-settings-read-after-save-stale.md)、[BUG-162](../bugs/BUG-162-projection-late-response-wins.md)、[BUG-163](../bugs/BUG-163-decision-view-no-cwd-hides-fetched-data.md) | `openspec/specs/cockpit/spec.md`（projection/cases/settings/conversation view） |
+| **R40** | N9 run-gate 跨文件 identity | [BUG-142](../bugs/BUG-142-current-md-partial-derived-check.md)、[BUG-143](../bugs/BUG-143-schema-downgrade-skips-gates.md)、[BUG-151](../bugs/BUG-151-final-human-decision-contradicts-h2.md)、[BUG-152](../bugs/BUG-152-final-evidence-basis-unresolved.md)、[BUG-153](../bugs/BUG-153-bp-source-identity-ungated.md)、[BUG-154](../bugs/BUG-154-assessment-duplicate-d-ids.md)、[BUG-155](../bugs/BUG-155-panel-brief-run-unbound.md)、[BUG-156](../bugs/BUG-156-panel-report-verdict-consistency.md) | `run-protocol` / `decision-brief` / `assessment` / `expert-panel` |
+| **R41** | N10 DSH install/upgrade lifecycle | [BUG-147](../bugs/BUG-147-doctor-fails-normal-version-upgrade.md)、[BUG-148](../bugs/BUG-148-credential-inherit-quoted-refs.md)、[BUG-149](../bugs/BUG-149-setup-valueless-port-records-one.md)、[BUG-150](../bugs/BUG-150-setup-create-residue.md)、[BUG-157](../bugs/BUG-157-setup-prints-failing-doctor-without-workspace.md)、[BUG-158](../bugs/BUG-158-doctor-ignores-recorded-dsh.md)、[BUG-159](../bugs/BUG-159-doctor-symlink-home-false-fail.md) | `deployment/spec.md` / `distribution` / `68` / `66` |
 
 **R39 关键证据：** 用真 hook runtime 挂真注册组件，控制 fetch promise；不是
 fixture 文本。`BUG-140` 是成功→no-run 的 stale data；`BUG-141` 是 list 同路径
@@ -1673,10 +1677,10 @@ R42–R45 有 confirmed；R46 publish/trace 的 subagent 中途失败，没有�
 
 | 轮 | 面 | 卡 |
 |---|---|---|
-| **R42** | run protocol 状态机 | [BUG-165](../_archive/bugs/BUG-165-advance-toctou-lock-stale.md)（P1）、[BUG-166](../_archive/bugs/BUG-166-rerun-stale-comparison-round.md)、[BUG-167](../_archive/bugs/BUG-167-second-selection-replaces-set.md) |
-| **R43** | document grammar / gate parser | [BUG-164](../_archive/bugs/BUG-164-html-comment-content-satisfies-gate.md)、[BUG-175](../_archive/bugs/BUG-175-h1-does-not-end-section.md)、[BUG-176](../_archive/bugs/BUG-176-escaped-pipe-cell-corrupted.md)、[BUG-182](../_archive/bugs/BUG-182-comment-heading-steals-section.md)、[BUG-183](../_archive/bugs/BUG-183-heading-level-ignored.md) |
-| **R44** | case + CLI + server routes | [BUG-168](../_archive/bugs/BUG-168-export-out-symlink-bypass.md)、[BUG-169](../_archive/bugs/BUG-169-adopt-no-positional-cwd-move.md)（P1）、[BUG-170](../_archive/bugs/BUG-170-boolean-flag-eats-positional.md)、[BUG-171](../_archive/bugs/BUG-171-index-workspace-run-dir.md)、[BUG-172](../_archive/bugs/BUG-172-valueless-workspace-ignored.md)、[BUG-173](../_archive/bugs/BUG-173-purge-deletes-before-audit.md)、[BUG-174](../_archive/bugs/BUG-174-final-symlink-outside-case.md)（P1） |
-| **R45** | preset / skill / run manual | [BUG-177](../_archive/bugs/BUG-177-h1-h2-card-contract-contradiction.md)、[BUG-178](../_archive/bugs/BUG-178-panel-brief-template-missing.md)、[BUG-179](../_archive/bugs/BUG-179-assessment-brief-markers-impossible.md)、[BUG-180](../_archive/bugs/BUG-180-basis-skill-missing-readiness.md)、[BUG-181](../_archive/bugs/BUG-181-candidate-route-dead-end.md) |
+| **R42** | run protocol 状态机 | [BUG-165](../bugs/BUG-165-advance-toctou-lock-stale.md)（P1）、[BUG-166](../bugs/BUG-166-rerun-stale-comparison-round.md)、[BUG-167](../bugs/BUG-167-second-selection-replaces-set.md) |
+| **R43** | document grammar / gate parser | [BUG-164](../bugs/BUG-164-html-comment-content-satisfies-gate.md)、[BUG-175](../bugs/BUG-175-h1-does-not-end-section.md)、[BUG-176](../bugs/BUG-176-escaped-pipe-cell-corrupted.md)、[BUG-182](../bugs/BUG-182-comment-heading-steals-section.md)、[BUG-183](../bugs/BUG-183-heading-level-ignored.md) |
+| **R44** | case + CLI + server routes | [BUG-168](../bugs/BUG-168-export-out-symlink-bypass.md)、[BUG-169](../bugs/BUG-169-adopt-no-positional-cwd-move.md)（P1）、[BUG-170](../bugs/BUG-170-boolean-flag-eats-positional.md)、[BUG-171](../bugs/BUG-171-index-workspace-run-dir.md)、[BUG-172](../bugs/BUG-172-valueless-workspace-ignored.md)、[BUG-173](../bugs/BUG-173-purge-deletes-before-audit.md)、[BUG-174](../bugs/BUG-174-final-symlink-outside-case.md)（P1） |
+| **R45** | preset / skill / run manual | [BUG-177](../bugs/BUG-177-h1-h2-card-contract-contradiction.md)、[BUG-178](../bugs/BUG-178-panel-brief-template-missing.md)、[BUG-179](../bugs/BUG-179-assessment-brief-markers-impossible.md)、[BUG-180](../bugs/BUG-180-basis-skill-missing-readiness.md)、[BUG-181](../bugs/BUG-181-candidate-route-dead-end.md) |
 | **R46** | publish / trace / session | 未产出（subagent 失败）；不把未跑写成结论 |
 
 **R42 关键：** 真 CLI + 锁。`BUG-165` 是 TOCTOU：advance 在锁外读 state，
@@ -1725,7 +1729,7 @@ ASSESSMENT 里“keep”模板/skill 都没给的 brief marker；`BUG-180` basis
    `gate-input` 守卫，仍是 open，由后续修复者决定；本卡不先写守卫。
 2. **census 的 case-name 维度**：R33 已回答 55/55 suite 的用例名不变（`r33-case-diff.json`），
    当前没有需要加 case-name baseline 的 defect；census 维持 path/lane/`test(` 数。
-3. **redirect 的内容身份**：R34 已确认 → [BUG-101](../_archive/bugs/BUG-101-surface-redirect-identity.md)；
+3. **redirect 的内容身份**：R34 已确认 → [BUG-101](../bugs/BUG-101-surface-redirect-identity.md)；
    修复 owner `checks/gates/surface.mjs` + `docs/surface-redirects.md`。
 4. **无 frozen 引用的 retired path**：R34 观察；`surface` 对 5 行无 frozen 引用只给 warning，
    无 frozen 引用的 move 可从两表消失。owner `checks`，未开卡。
@@ -1847,14 +1851,28 @@ ASSESSMENT 里“keep”模板/skill 都没给的 brief marker；`BUG-180` basis
 
 R1 的三张 confirmed BUG 已修复并归档（change + card 同一 closeout）：
 
-- [H0 语言](../_archive/bugs/BUG-015-h0-run-language-not-following-ui.md) →
+- [H0 语言](../bugs/BUG-015-h0-run-language-not-following-ui.md) →
   `run-language-at-h0`：接口 `locale` 记入 `_run-settings.json`，`bsim init`
   按 `--language` > `locale` > `zh` 解析并记录 provenance。
-- [custom 与映射](../_archive/bugs/BUG-020-run-settings-custom-not-consumed.md) →
+- [custom 与映射](../bugs/BUG-020-run-settings-custom-not-consumed.md) →
   `run-settings-custom-contract`：空 custom 400 + 行内错误；`named_human`
   可选；`POSTURE_MAP` 覆盖三枚举，`custom` → 最近合法枚举 + `note`。
-- [入口标签](../_archive/bugs/BUG-021-run-settings-entry-label-static.md) →
+- [入口标签](../bugs/BUG-021-run-settings-entry-label-static.md) →
   `run-settings-entry-pace`：入口按共享缓存渲染 `设置 · <档位>`，保存后即时更新。
 
 （2026-11-13 时点）当时剩余面（X2 会话切换 / B5、X3 live H0、X5 export/import）
 后来已由 Round 14–28 收口；上面的「先分诊 3 张 BUG」已完成。
+
+## 落地关联
+
+- change: none (none: 本卡是探索性测试，只产生证据与 bug 卡，不产生产品契约或代码改动；重复缺陷类已毕业至 `_backlog/_archive/issues/2026-11-21-preventive-single-owners.md` 与 `_backlog/_archive/issues/2026-11-21-keyless-llm-replay.md`，遵循 `_backlog/methods/bug-fix.md` 的 Exploratory exit 规则退出，不再续轮)
+- AC1: Round 32–38 覆盖 N1–N7，Round 39–46 覆盖 N8–N10 与 protocol/parsers/case+CLI+routes/preset，R46 publish/trace 明确标明未产出；证据见本卡 `## Round 32–35`、`## Round 36`、`## Round 37`、`## Round 38`、`## Round 39–41`、`## Round 42–46` 及 `_backlog/_archive/bugs/BUG-096-dev-isolation-empty-scan.md` 等全部已修归档 bug 卡
+- AC2: 每格判决均记为 `confirmed / refuted / unverified`，全部 confirmed 缺陷已开卡并修复归档（`_backlog/_archive/bugs/BUG-076-setup-proto-profile-loses-record.md` 至 `_backlog/_archive/bugs/BUG-183-heading-level-ignored.md`，当前 `_backlog/bugs/` 0 live），未跑项与观察已标明 owner
+- AC3: `054833c` 与 `3896165` 的 parent/child 对照见本卡 `### R33（N2）· 搬动语义 / 用例集` 与 `runtime/tmp/explore/tree-audit/r33-case-diff.json`（55/55 suite 用例名一致；`054833c` 逐 hunk allowlist 显式记为 unverified + owner）
+- AC4: gate-input 157 项扫描与空输入/目录 glob/redirect/install-manual 对抗探针见 `### R32（N1）`、`### R34（N3）`、`runtime/tmp/explore/tree-audit/gate-inputs.json` 与 `_backlog/_archive/bugs/BUG-096-dev-isolation-empty-scan.md`..`_backlog/_archive/bugs/BUG-101-surface-redirect-identity.md`
+- AC5: HEAD 全量 `pnpm verify`（21 gates 含 `pack-artifact` / `pack-install`）及 `verify:fast` 盲区与 local-only dev-home 证据见 `### R35（N4）· 交付 / 已安装态` 与 `runtime/tmp/explore/tree-audit/full-verify.log`
+- AC6: 本卡未修改产品代码/测试/契约，探针落 `runtime/tmp/explore/tree-audit/`，按 0-change 经 `pnpm backlog:move 2026-11-17-exploratory-tree-move --status 已结 --review user` 归档收口
+- AC7: N5 runtime/development-time 分离证据（含 client source 166,681 B / 60.8% 量化与 import graph）见 `## Round 36`、`runtime/tmp/explore/runtime-boundary/probe.json` 与 `_backlog/_archive/bugs/BUG-106-runtime-client-source-in-pack.md`..`_backlog/_archive/bugs/BUG-115-setup-dev-link-advice.md`
+- AC8: N6 产品 gate empty/fenced 与修复下一格单 gate 复现见 `## Round 37`、`runtime/tmp/explore/low-confidence/gate-empties.json` 与 `_backlog/_archive/bugs/BUG-120-assessment-empty-sections.md`..`_backlog/_archive/bugs/BUG-129-artifact-packed-doc-flag.md`
+- AC9: N7 case lifecycle / cockpit read 边界与 PAX/GNU unverified 归属见 `## Round 38`、`runtime/tmp/explore/low-confidence-2/case-lifecycle.json` 与 `_backlog/_archive/bugs/BUG-131-archive-append-failure-after-move.md` / `_backlog/_archive/bugs/BUG-136-surface-same-basename-target.md` / `_backlog/_archive/bugs/BUG-139-restore-append-failure-after-move.md`
+- AC10: 合同复核规则（先写 contract/spec/test 坐标、拒绝凑数、文档/加固项降观察）已在 `## Round 38`、`## Round 39–41`、`## Round 42–46` 落实，并由 `_backlog/methods/bug-fix.md` 与 `_backlog/_archive/issues/2026-11-21-preventive-single-owners.md` 固化类级毕业与退出机制

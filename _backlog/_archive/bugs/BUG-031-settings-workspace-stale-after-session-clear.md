@@ -62,4 +62,4 @@ workspace 读取。
 `/bizsim/workspace` fallback 或显示 `settings.noWorkspace`；A → B 与 A → 空 → B
 都不残留 A。证据：
 `tests/contracts/cockpit-settings-client.test.mjs :: clearing the session cwd clears
-the settings workspace`。来源：[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md) R2-X2。
+the settings workspace`。来源：[`2026-11-12-exploratory-run-settings`](../issues/2026-11-17-exploratory-tree-move.md) R2-X2。

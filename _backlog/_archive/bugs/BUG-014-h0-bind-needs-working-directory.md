@@ -78,5 +78,5 @@ bind are unchanged. Skill contract test passes; `pnpm test` 1098 pass / 0 fail,
 the working directory at seq 117/119 (`working-directory/change` at 119), then
 `./bin/bsim session .` at seq 129 succeeded first try; case-alpine-robotics-de
 reached framed with a session id. 来源：
-[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md)
+[`2026-11-12-exploratory-run-settings`](../issues/2026-11-17-exploratory-tree-move.md)
 X3 live。owner：`start` skill / H0 创建顺序。

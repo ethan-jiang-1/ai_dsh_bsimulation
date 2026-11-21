@@ -70,4 +70,4 @@ locale`。
 失败可见性当时未实现：入口只有裸 `Settings`、设置页只有通用「保存失败」。该缺口由
 [`BUG-024-settings-locale-failure-invisible`](BUG-024-settings-locale-failure-invisible.md)
 补齐（独立的 `localeError` → 入口 `设置 · 语言未记录`、设置页
-`settings.localeUnrecorded`，重试成功后清除）。来源：[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md) R2-X2/X4。
+`settings.localeUnrecorded`，重试成功后清除）。来源：[`2026-11-12-exploratory-run-settings`](../issues/2026-11-17-exploratory-tree-move.md) R2-X2/X4。

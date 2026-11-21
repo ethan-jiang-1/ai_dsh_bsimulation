@@ -53,7 +53,7 @@ intent: 给出为什么探索补洞不收敛的机制诊断、按“删掉的义
 1. **先冻结命题与预算，不设“最少找 N 个 BUG”配额**：每轮探索只声明 1–2 个具体风险轴（例如“新增命令的 flag 边界”或“v12 schema 迁移兼容”）与固定时间/样本预算；允许产出为 `confirmed / refuted / unknown`；预算耗尽即收口，不因“感觉还能再找”自动续轮。
 2. **每条发现必须做“类级毕业”归因，而不仅是单卡红绿**：修复时除既有 `prove-red` 外，回答 FAQ 30 `05` 的核心问题——**这次把哪份事实副本或哪项调用者义务删掉了？还是只补了一个点位？** 若连续出现同家族第 2 个消费者/入口逃逸，强制先做“单一拥有者 + 动态矩阵”，暂停继续零散刷卡。
 3. **收尾核对消费者清单与接线负控**：把 `checks/mutants/run.mjs` 从 2026-11-14 的静态 14 条演进为“每个核心不变量 1 条实现 mutant + 1 条消费者接线 mutant”（例如：删去 `cockpit` 对 `document.mjs` 的调用、删去 `finalRoute` 对 `assertContainedPath` 的调用、删去命令对 `args` schema 的调用）。
-4. **探索卡明确退出条件**：当某一风险轴已由 P1/P2/P3/P4 之一完成单一拥有者收敛与负控验证后，停止针对该轴的主动探索轮；**只有在新入口、新消费者、新语法/schema 版本或真实逃逸出现时才重开对应命题**。对于当前已滚动至 1860 行的 [2026-11-17-exploratory-tree-move](../../../issues/2026-11-17-exploratory-tree-move.md)，建议在决定首个预防试点后顺势为其收口退出，不再继续无限追加轮次。
+4. **探索卡明确退出条件**：当某一风险轴已由 P1/P2/P3/P4 之一完成单一拥有者收敛与负控验证后，停止针对该轴的主动探索轮；**只有在新入口、新消费者、新语法/schema 版本或真实逃逸出现时才重开对应命题**。对于当前已滚动至 1860 行的 [2026-11-17-exploratory-tree-move](../../issues/2026-11-17-exploratory-tree-move.md)，建议在决定首个预防试点后顺势为其收口退出，不再继续无限追加轮次。
 
 ---
 
@@ -65,4 +65,4 @@ intent: 给出为什么探索补洞不收敛的机制诊断、按“删掉的义
    - `1/3` `cli-declarative-boundaries` → `2/3` `carrier-grammar-surface-contracts` → `3/3` `cockpit-single-owner`，逐个开单、实施、验证、独立盲审并归档；
 2. **再落 [2026-11-21-keyless-llm-replay](../../issues/2026-11-21-keyless-llm-replay.md)（`推敲中`，`change_count: pending`）**：
    - Issue 1 收口后执行 ≤1 日可行性尖峰，按实测结果决断为 1-change 落地或 0-change 降级收口。
-3. **探索卡收口**：在 Issue 1 实施期同步明确活跃探索卡 [2026-11-17-exploratory-tree-move](../../../issues/2026-11-17-exploratory-tree-move.md) 的退出条件，不再无界续轮。
+3. **探索卡收口**：在 Issue 1 实施期同步明确活跃探索卡 [2026-11-17-exploratory-tree-move](../../issues/2026-11-17-exploratory-tree-move.md) 的退出条件，不再无界续轮。

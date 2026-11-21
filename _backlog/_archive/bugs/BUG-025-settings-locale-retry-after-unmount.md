@@ -55,5 +55,5 @@ locale 写入失败会安排一个有界重试（500ms/1000ms）。如果用户�
 `localeWanted`; the timer also checks `listeners.length`. Test:
 `an unmounted settings consumer does not retry a locale write`. Targeted 15
 pass; full suite/verify named in closeout. 来源：
-[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md)
+[`2026-11-12-exploratory-run-settings`](../issues/2026-11-17-exploratory-tree-move.md)
 X2。owner：`cockpit`（settings store）。

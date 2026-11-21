@@ -55,4 +55,4 @@ node runtime/tmp/explore/round2-route.mjs
 `writeRunSettings` 用 `committed` 标记 + `finally` 清理，写失败时不留下
 `*.tmp`、旧文件保持不变。证据：`tests/lib/cockpit/run-settings.test.mjs :: a failed
 atomic write leaves no temporary file`；change 记录 targeted route/writer tests pass。
-来源：[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md) R2-X1。
+来源：[`2026-11-12-exploratory-run-settings`](../issues/2026-11-17-exploratory-tree-move.md) R2-X1。

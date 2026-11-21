@@ -60,4 +60,4 @@ node runtime/tmp/explore/round2-posture.mjs
 单表与 v10 行为不变。证据：`tests/lib/gates/frame-binding.test.mjs :: a duplicate
 posture table fails the frame gate`、
 `tests/lib/state/navigation.test.mjs :: a duplicate posture table shows none in the
-compass`；change 记录 `pnpm test 1080 pass / verify:fast PASS`。来源：[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md) R1-X5 / R2-X5。
+compass`；change 记录 `pnpm test 1080 pass / verify:fast PASS`。来源：[`2026-11-12-exploratory-run-settings`](../issues/2026-11-17-exploratory-tree-move.md) R1-X5 / R2-X5。

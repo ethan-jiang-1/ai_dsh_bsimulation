@@ -115,5 +115,5 @@ R1-H9c: start skill has custom but no named_human guidance — custom=true named
 `run-settings` / `cockpit-cases` / `cockpit-client` / `cockpit-settings-client`
 测试（组件挂载证明空 custom 不落盘、另一组保存会替换为上次落盘值）；live
 自定义证据 H0 未跑（交付记录已注明）。来源卡：
-[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md)
+[`2026-11-12-exploratory-run-settings`](../issues/2026-11-17-exploratory-tree-move.md)
 R1-H2 / R1-H9。

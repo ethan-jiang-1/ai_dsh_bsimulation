@@ -72,4 +72,4 @@ node runtime/tmp/explore/round3-session-link-settle.mjs
 `session/event` 重新解析 workspace 并自动链接；成功链接仍幂等，owner 拒绝仍走
 warning。证据：`tests/lib/host/host-session-link.test.mjs :: a session with no case at
 the first event links after the case is created`；change 记录 `pnpm test 1082 pass /
-verify:fast PASS`。来源：[`2026-11-12-exploratory-run-settings`](../../issues/2026-11-17-exploratory-tree-move.md) X3。
+verify:fast PASS`。来源：[`2026-11-12-exploratory-run-settings`](../issues/2026-11-17-exploratory-tree-move.md) X3。
