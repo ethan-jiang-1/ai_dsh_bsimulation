@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-21
 severity: P2
 fix: retired-entry-sweep
+review: agent
+reviewed: 2026-11-22
+reviewer: agent
+review_note: carried by retired-entry-sweep; backlog:prove-red BUG-188-no-case-hint-retired-entry RED (not ok 1 - the no-case hint names the live entry) then GREEN; cockpit-client 44/44
 ---
 
 # BUG-188: The no-case hint names the retired New simulation entry and the English 'Cases' in the Chinese UI

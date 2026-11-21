@@ -78,7 +78,7 @@ failures keep the last good value and resets drop in-flight responses.
 
 ### Requirement: The client tab is read-only and session-local
 
-The client SHALL register each BizSim sidebar tab (`BizSim Cockpit`, `Cases`, `Process`, `新建推演`) with its own type, body, and title; each body SHALL fetch only the projection or case route for the session cwd and SHALL link to FINAL where applicable. No tab SHALL scan a runs root, write a run file, add a second HITL answer path, or fork the Web shell.
+The client SHALL register each BizSim sidebar tab (`BizSim Cockpit`, `Cases`, `Process`, `Run settings`) with its own type, body, and title; each body SHALL fetch only the projection or case route for the session cwd and SHALL link to FINAL where applicable. No tab SHALL scan a runs root, write a run file, add a second HITL answer path, or fork the Web shell.
 
 #### Scenario: A tab type
 
@@ -97,7 +97,7 @@ The client SHALL register each BizSim sidebar tab (`BizSim Cockpit`, `Cases`, `P
 
 ### Requirement: The cockpit tab is discoverable and names the next HITL
 
-The client SHALL register a `BizSim Cockpit` Start-page guide entry opening the cockpit tab. Each BizSim tab chip SHALL show the 16px mark plus its `bizsim` dictionary label (`BizSim`, `案件`/`Cases`, `过程`/`Process`, `新建推演`/`New`), never a literal. Pending HITL SHALL derive from the decision ledger's phase table: at `reviewed`, `review_route` until recorded, then `candidate_disposition`.
+The client SHALL register a `BizSim Cockpit` Start-page guide entry opening the cockpit tab. Each BizSim tab chip SHALL show the 16px mark plus its `bizsim` dictionary label (`BizSim`, `案件`/`Cases`, `过程`/`Process`, `推演设置`/`Run settings`), never a literal. Pending HITL SHALL derive from the decision ledger's phase table: at `reviewed`, `review_route` until recorded, then `candidate_disposition`.
 
 #### Scenario: The Start page
 

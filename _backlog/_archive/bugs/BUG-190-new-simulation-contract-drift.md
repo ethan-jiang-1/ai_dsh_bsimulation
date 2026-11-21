@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-21
 severity: P1
 fix: retired-entry-sweep
+review: agent
+reviewed: 2026-11-22
+reviewer: agent
+review_note: self-review; backlog:prove-red BUG-190-new-simulation-contract-drift RED (not ok 1 - the documented sidebar tabs match the registered tabs) then GREEN; BUG-188-no-case-hint-retired-entry RED (not ok 1 - the no-case hint names the live entry) then GREEN; cockpit-client 44/44; J1/J12 deferred
 ---
 
 # BUG-190: The client contract still names a retired New simulation tab and keeps its dead surface
