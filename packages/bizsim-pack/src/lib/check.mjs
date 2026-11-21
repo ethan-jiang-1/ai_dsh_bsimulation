@@ -99,6 +99,22 @@ const PHASE_GATES = {
 };
 
 /**
+ * The append-only `logs/checks.md` gate strings each phase's rail shows. This is
+ * the one vocabulary for the cockpit: `check:<gate>` for a standalone check and
+ * `advance:<phase>` for a phase advance, plus the fixed `init`/`publish` rows.
+ */
+export const PHASE_LOG_GATES = {
+  intake: ['init', 'check:frame', 'check:record'],
+  framed: ['check:frame', 'advance:framed'],
+  basis: ['check:basis', 'check:sources', 'check:authorize', 'advance:basis'],
+  simulated: ['check:scenario', 'check:assessment', 'advance:simulated'],
+  reviewed: ['check:panel', 'check:pev', 'check:review', 'advance:reviewed'],
+  candidates: ['check:plan', 'advance:candidates'],
+  validated: ['check:final', 'advance:validated'],
+  closed: ['check:final', 'check:brief', 'check:record', 'check:trace', 'publish', 'advance:closed'],
+};
+
+/**
  * Gates a run must pass to enter `target`, derived from its run type and the
  * run's contract version. A gate above the version is filtered out; it is not
  * silently passed.

@@ -7,7 +7,8 @@ import { enterSession, resolveRunForSession, resolveStartupWorkspace } from '../
 import { readState } from '../lib/state.mjs';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
 import { readSetup, resolveHome } from '../lib/setup-record.mjs';
-import { canonicalPath, packRoot } from '../lib/paths.mjs';
+import { assertContainedPath, canonicalPath, packRoot } from '../lib/paths.mjs';
+import { GrammarError, RULE } from '../lib/document.mjs';
 import { assertWorkspace, qualifiesAsRunSet, qualifiesAsWorkspace } from '../lib/workspace.mjs';
 import { readRunSettings, writeRunSettings } from '../lib/run-settings.mjs';
 
@@ -115,6 +116,18 @@ function finalRoute(req, res) {
   if (!fs.existsSync(file)) {
     send(res, 404, { error: 'FINAL.md not found', code: 'no-final' });
     return;
+  }
+  // Containment first: a symlinked FINAL or a symlinked `deliverables/` parent
+  // can name any file on the host; the case's FINAL is a real file inside the
+  // case, never a link out of it (G17/G18).
+  try {
+    assertContainedPath(run, 'deliverables/FINAL.md', { rejectSymlinks: true });
+  } catch (error) {
+    if (error instanceof GrammarError && (error.rule === RULE.SYMLINK || error.rule === RULE.CONTAINMENT)) {
+      send(res, 400, { error: 'FINAL.md is not a readable regular file inside the case; a symlink, directory, or special file is refused', code: 'symlink-final' });
+      return;
+    }
+    throw error;
   }
   // A symlinked FINAL can name any file on the host; the case's FINAL is a real
   // file inside the case, never a link out of it.

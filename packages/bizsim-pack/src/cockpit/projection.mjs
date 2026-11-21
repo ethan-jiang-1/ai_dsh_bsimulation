@@ -3,14 +3,28 @@ import path from 'node:path';
 import { basisCounts } from './basis-counts.mjs';
 import { exists, read } from '../lib/read.mjs';
 import { comparisonSet, retryExhausted } from '../lib/decisions.mjs';
-import { latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
+import { DECISION_OPTIONS, DECISION_PHASES, latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
 import { readState } from '../lib/state.mjs';
 import { phaseGates } from '../lib/check.mjs';
 import { briefStatus } from '../lib/brief.mjs';
+import { GrammarError, parseDocument, registerRows, tableRows } from '../lib/document.mjs';
+import { validationVerdict } from '../lib/md.mjs';
 
-function tableRows(file, pattern) {
+/** Count the data rows of one table through the grammar; a malformed table is an error row. */
+function countTableRows(runDir, errors, rel, matcher = null) {
+  const file = path.join(runDir, rel);
   if (!exists(file)) return 0;
-  return read(file).split('\n').filter((line) => pattern.test(line.trim())).length;
+  try {
+    const doc = parseDocument(read(file));
+    if (matcher) return registerRows(doc, matcher).length;
+    return tableRows(doc).length;
+  } catch (error) {
+    if (error instanceof GrammarError) {
+      errors.push(`${rel}: ${error.message}`);
+      return 0;
+    }
+    throw error;
+  }
 }
 
 function sourceIds(runDir) {
@@ -72,7 +86,7 @@ function candidateLaneIds(runDir, state) {
  * root candidate (c) lane, and the real `candidates/<id>/pev/c` lanes the
  * protocol, gates, and scaffold write.
  */
-function latestValidation(runDir, state) {
+function latestValidation(runDir, state, errors) {
   let best = null;
   const lanes = [
     { dir: path.join(runDir, 'pev/a'), lane: 'a', candidate: null },
@@ -94,9 +108,18 @@ function latestValidation(runDir, state) {
     for (const name of names) {
       const file = path.join(dir, name, 'VALIDATE.md');
       if (!exists(file)) continue;
-      const match = read(file).match(/validation_verdict:\s*([a-z_]+)/i);
-      if (!match) continue;
-      const candidate = { verdict: match[1].toLowerCase(), iteration: name, lane, ...(id ? { candidate: id } : {}) };
+      let verdict;
+      try {
+        verdict = validationVerdict(read(file));
+      } catch (error) {
+        if (error instanceof GrammarError) {
+          errors.push(`${file}: ${error.message}`);
+          continue;
+        }
+        throw error;
+      }
+      if (!verdict) continue;
+      const candidate = { verdict, iteration: name, lane, ...(id ? { candidate: id } : {}) };
       const rank = (item) => Number(item.iteration.slice(5));
       if (!best || rank(candidate) > rank(best) || (rank(candidate) === rank(best) && lane === 'c')) best = candidate;
     }
@@ -108,7 +131,7 @@ function reliability(runDir, state, errors) {
   const quick = state.run_type === 'quick_review';
   const basis = basisStats(runDir, errors);
   const panel = panelStats(runDir, errors);
-  const validation = latestValidation(runDir, state);
+  const validation = latestValidation(runDir, state, errors);
   return {
     evidence: basis
       ? { ...basis, state: basis.missing + basis.conflicting > 0 ? 'gaps' : 'ok' }
@@ -155,17 +178,22 @@ function processLevel(runType) {
 /** The checkpoint a human still owes, or null; exported for the cases home. */
 export function pendingHitl(runDir, state) {
   const phase = state.phase;
-  if (phase === 'intake' && !latestDecision(runDir, 'frame_run')) {
-    return { type: 'frame_run', phase, options: 'confirm|revise|stop' };
+  const due = (type) => !latestDecision(runDir, type, DECISION_PHASES[type] ?? null);
+  const options = (type) => DECISION_OPTIONS[type].join('|');
+  if (phase === 'intake' && due('frame_run')) {
+    return { type: 'frame_run', phase, options: options('frame_run') };
   }
-  if (phase === 'framed' && !latestDecision(runDir, 'basis_authorize')) {
-    return { type: 'basis_authorize', phase, options: 'approve|revise|stop' };
+  if (phase === 'basis' && due('basis_authorize')) {
+    return { type: 'basis_authorize', phase, options: options('basis_authorize') };
   }
-  if (phase === 'candidates' && !latestDecision(runDir, 'candidate_selection')) {
-    return { type: 'candidate_selection', phase, options: 'select|build_alternatives|revise' };
-  }
-  if (phase === 'reviewed' && !latestDecision(runDir, 'review_route')) {
-    return { type: 'review_route', phase, options: 'finalize|candidates|stop' };
+  if (phase === 'reviewed') {
+    if (due('review_route')) {
+      return { type: 'review_route', phase, options: options('review_route') };
+    }
+    const route = latestDecision(runDir, 'review_route', DECISION_PHASES.review_route);
+    if (route?.option === 'candidates' && due('candidate_selection')) {
+      return { type: 'candidate_selection', phase, options: options('candidate_selection') };
+    }
   }
   // An exhausted candidate route must never look like a pending H2: the CLI
   // refuses the disposition, so presenting the four options would mislead.
@@ -179,8 +207,8 @@ export function pendingHitl(runDir, state) {
       reason: 'retry cap exhausted: the candidate route is terminal-blocked; a human must review or start a new case',
     };
   }
-  if ((phase === 'reviewed' || phase === 'validated') && !latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated'])) {
-    return { type: 'candidate_disposition', phase, options: 'adopt|revise|alternative|reject' };
+  if ((phase === 'reviewed' || phase === 'validated') && due('candidate_disposition')) {
+    return { type: 'candidate_disposition', phase, options: options('candidate_disposition') };
   }
   return null;
 }
@@ -259,10 +287,10 @@ export function buildProjection(runDir) {
     },
     reliability: reliability(runDir, state, errors),
     audit: {
-      dids: tableRows(path.join(runDir, 'assessment/DECISIONS.md'), /^\|\s*D-\d+\s*\|/),
+      dids: countTableRows(runDir, errors, 'assessment/DECISIONS.md', /^D-\d+$/),
       sources: sources?.length ?? 0,
-      decisions: tableRows(path.join(runDir, 'decisions/DECISIONS.md'), /^\|\s*DEC-\d+\s*\|/),
-      checks: tableRows(path.join(runDir, 'logs/checks.md'), /^\|/),
+      decisions: countTableRows(runDir, errors, 'decisions/DECISIONS.md', /^DEC-\d+$/),
+      checks: countTableRows(runDir, errors, 'logs/checks.md'),
     },
     final: { path: 'deliverables/FINAL.md', exists: exists(path.join(runDir, 'deliverables/FINAL.md')) },
     session: state.session_id ? 'linked' : 'unlinked',

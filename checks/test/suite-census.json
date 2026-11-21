@@ -321,6 +321,10 @@
       "lane": "spec",
       "tests": 4
     },
+    "tests/contracts/cockpit-async-interleaving.spec.mjs": {
+      "lane": "spec",
+      "tests": 6
+    },
     "tests/contracts/cockpit-cases-client.spec.mjs": {
       "lane": "spec",
       "tests": 2
@@ -495,11 +499,11 @@
     },
     "tests/lib/cockpit/cockpit-process.spec.mjs": {
       "lane": "spec",
-      "tests": 23
+      "tests": 24
     },
     "tests/lib/cockpit/cockpit.e2e.mjs": {
       "lane": "e2e",
-      "tests": 23
+      "tests": 25
     },
     "tests/lib/cockpit/new-case.e2e.mjs": {
       "lane": "e2e",

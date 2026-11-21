@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const SCAN_DIR = 'packages/bizsim-pack/src/lib';
+const SCAN_DIRS = ['packages/bizsim-pack/src/lib', 'packages/bizsim-pack/src/cockpit'];
 
 /** Only the grammar parser and its query wrapper implement Markdown lexing. */
 export const CHANNEL_FILES = new Set([
@@ -78,8 +78,11 @@ function collectMjsFiles(dir, root) {
 }
 
 export function scannedFiles(root) {
-  return collectMjsFiles(path.join(root, SCAN_DIR), root)
-    .filter((rel) => !CHANNEL_FILES.has(rel));
+  const out = [];
+  for (const dir of SCAN_DIRS) {
+    out.push(...collectMjsFiles(path.join(root, dir), root));
+  }
+  return out.filter((rel) => !CHANNEL_FILES.has(rel)).sort();
 }
 
 /** Structural re-derivations in one module source, excluding its allowlist. */

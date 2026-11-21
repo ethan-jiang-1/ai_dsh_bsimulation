@@ -49,7 +49,7 @@ export const FEEDBACK_DISPOSITIONS = ['pending', 'accepted', 'deferred', 'reject
 export const FEEDBACK_ROUTES = ['polish', 'rerun', 'new_run', 'new_project', 'human_decision'];
 
 /** The finite option set for each decision type that has one; candidate types are I4. */
-const DECISION_OPTIONS = {
+export const DECISION_OPTIONS = {
   frame_run: ['confirm', 'revise', 'stop'],
   basis_authorize: ['approve', 'revise', 'stop'],
   review_route: ['finalize', 'candidates', 'stop'],
@@ -60,7 +60,7 @@ const DECISION_OPTIONS = {
 };
 
 /** Types that may only be recorded at a named phase (the row's node). */
-const DECISION_PHASES = {
+export const DECISION_PHASES = {
   frame_run: ['intake'],
   basis_authorize: ['basis'],
   review_route: ['reviewed'],

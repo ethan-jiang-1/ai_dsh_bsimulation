@@ -2,12 +2,16 @@
 
 import { React } from './react.mjs';
 import { normalizePath } from './store.mjs';
+import { bump, createGeneration } from './async-guard.mjs';
 
 // Run settings store: one cached workspace read/write shared by the page and
     // the composer entry. It sits beside the projection store because both are
     // the host bridge. The interface locale handoff rides the same file, so a
     // save that does not mention `locale` must not be the only writer.
     export var settingsCache = {};
+    // resetSettings() bumps the generation so an in-flight response cannot write
+    // an entry the reset cleared or wake a listener the reset removed.
+    var settingsGeneration = createGeneration();
     export function settingsEntry(workspace) {
       var key = normalizePath(workspace);
       if (!key) return null;
@@ -69,6 +73,7 @@ import { normalizePath } from './store.mjs';
       }
       var seq = (current.loadSeq += 1);
       var writeSeq = current.writeSeq;
+      var generation = settingsGeneration.value;
       clearReadRetry(current);
       current.loading = true;
       current.error = null;
@@ -79,7 +84,7 @@ import { normalizePath } from './store.mjs';
           return response.json();
         })
         .then(function (data) {
-          if (seq !== current.loadSeq || writeSeq !== current.writeSeq) return;
+          if (seq !== current.loadSeq || writeSeq !== current.writeSeq || generation !== settingsGeneration.value) return;
           current.settings = data && data.settings ? data.settings : null;
           current.persisted = current.settings;
           current.loading = false;
@@ -92,7 +97,7 @@ import { normalizePath } from './store.mjs';
         })
         .catch(function (error) {
           // A read that a save already superseded must not surface its failure.
-          if (seq !== current.loadSeq || writeSeq !== current.writeSeq) return;
+          if (seq !== current.loadSeq || writeSeq !== current.writeSeq || generation !== settingsGeneration.value) return;
           current.loading = false;
           current.error = error.message;
           notifySettings(current);
@@ -108,6 +113,7 @@ import { normalizePath } from './store.mjs';
         return Promise.resolve(null);
       }
       var seq = (current.writeSeq += 1);
+      var generation = settingsGeneration.value;
       current.settings = next;
       current.saving = true;
       current.saved = false;
@@ -125,7 +131,7 @@ import { normalizePath } from './store.mjs';
             return response.json();
           })
           .then(function (data) {
-            if (seq !== current.writeSeq) return current.settings;
+            if (seq !== current.writeSeq || generation !== settingsGeneration.value) return current.settings;
             current.settings = data && data.settings ? data.settings : current.settings;
             current.persisted = current.settings;
             current.saving = false;
@@ -135,7 +141,7 @@ import { normalizePath } from './store.mjs';
             return current.settings;
           })
           .catch(function (error) {
-            if (seq !== current.writeSeq) return null;
+            if (seq !== current.writeSeq || generation !== settingsGeneration.value) return null;
             current.saving = false;
             current.saveError = error.message;
             notifySettings(current);
@@ -370,6 +376,7 @@ import { normalizePath } from './store.mjs';
 
     /** Drop every cached settings entry and its retry timer; a fresh client starts empty. */
     export function resetSettings() {
+      bump(settingsGeneration);
       Object.keys(settingsCache).forEach(function (key) {
         var current = settingsCache[key];
         if (!current) return;

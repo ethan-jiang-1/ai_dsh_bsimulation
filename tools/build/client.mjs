@@ -29,6 +29,7 @@ export const ORDER = [
   'dictionaries-zh.mjs',
   'dictionaries-en.mjs',
   'style.mjs',
+  'async-guard.mjs',
   'store.mjs',
   'cases.mjs',
   'settings.mjs',

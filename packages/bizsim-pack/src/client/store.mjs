@@ -2,15 +2,16 @@
 
 import { React } from './react.mjs';
 import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
+import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
 
     // --- Host bridge: one store, conditional fetch, polling hooks ---
     export var store = {};
     // resetStore() bumps the generation so an in-flight response cannot write an
     // orphaned entry or wake the listeners a re-applied client left behind.
-    var storeGeneration = 0;
+    var storeGeneration = createGeneration();
     export function entry(key) {
       if (!store[key]) {
-        store[key] = { data: null, error: null, failure: null, loading: true, listeners: [], timer: null, started: false, seq: 0 };
+        store[key] = { data: null, error: null, failure: null, loading: true, listeners: [], timer: null, started: false, seq: { value: 0 } };
       }
       return store[key];
     }
@@ -49,9 +50,7 @@ import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
       var current = entry(key);
       // One key, one current answer: a response applies only to the request that
       // produced it, so a focus reload cannot be overwritten by an older poll.
-      current.seq = (current.seq || 0) + 1;
-      var seq = current.seq;
-      var generation = storeGeneration;
+      var token = begin(current.seq, storeGeneration);
       if (current.loading && !current.data) notify(current);
       if (typeof fetch !== 'function') {
         current.loading = false;
@@ -73,7 +72,7 @@ import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
           });
         })
         .then(function (data) {
-          if (generation !== storeGeneration || seq !== current.seq) return;
+          if (!isCurrent(current.seq, storeGeneration, token)) return;
           current.data = data;
           current.error = null;
           current.failure = null;
@@ -82,7 +81,7 @@ import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
           schedule(key);
         })
         .catch(function (error) {
-          if (generation !== storeGeneration || seq !== current.seq) return;
+          if (!isCurrent(current.seq, storeGeneration, token)) return;
           current.error = error.message;
           current.failure = {
             code: error.code || 'error',
@@ -190,17 +189,23 @@ import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
         }
         setView({ loading: true, data: null, error: null });
         var alive = true;
+        var seq = { value: 0 };
         var fetchProcess = function () {
+          var token = begin(seq, storeGeneration);
           fetch(projectionUrl(cwd, 'process'), { cache: 'no-store' })
             .then(function (response) {
               if (!response.ok) throw new Error('process HTTP ' + response.status);
               return response.json();
             })
             .then(function (data) {
-              if (alive) setView({ loading: false, data: data, error: null });
+              if (!alive || !isCurrent(seq, storeGeneration, token)) return;
+              setView({ loading: false, data: data, error: null });
             })
             .catch(function (error) {
-              if (alive) setView({ loading: false, data: null, error: error && error.message ? error.message : String(error) });
+              if (!alive || !isCurrent(seq, storeGeneration, token)) return;
+              setView(function (current) {
+                return { loading: false, data: current.data, error: error && error.message ? error.message : String(error) };
+              });
             });
         };
         fetchProcess();
@@ -268,7 +273,7 @@ import { MAX_CASE_PATHS, POLL_MS } from './constants.mjs';
 
     /** Drop every cached projection and its poll timer; a fresh client starts empty. */
     export function resetStore() {
-      storeGeneration += 1;
+      bump(storeGeneration);
       Object.keys(store).forEach(function (key) { pause(key); });
       store = {};
     }

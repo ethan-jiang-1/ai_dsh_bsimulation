@@ -80,3 +80,4 @@ type: Task
 
 - change: `cli-declarative-boundaries` (archived 2026-11-21)
 - change: `carrier-grammar-surface-contracts` (archived 2026-11-21)
+- change: `cockpit-single-owner` (proposed)

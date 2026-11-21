@@ -22,6 +22,7 @@ document in the reading column. Every title comes from the `bizsim` dictionary
 | `dictionaries-zh.mjs` | the zh dictionary (`bizsim` namespace) |
 | `dictionaries-en.mjs` | the en dictionary; key parity is tested |
 | `style.mjs` | style tokens and the text/tr/fill helpers |
+| `async-guard.mjs` | the latest-wins/generation controller shared by the async surfaces |
 | `store.mjs` | projection cache, conditional fetch, polling hooks |
 | `cases.mjs` | pure case helpers (readiness, question, grouping) |
 | `settings.mjs` | run-settings cache, save queue, locale handoff |

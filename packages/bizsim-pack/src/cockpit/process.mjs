@@ -1,7 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { basisCounts } from './basis-counts.mjs';
-import { comparisonSet, retryExhausted } from '../lib/decisions.mjs';
+import { comparisonSet, decisionRows, retryExhausted } from '../lib/decisions.mjs';
+import { GrammarError, parseDocument } from '../lib/document.mjs';
+import { validationVerdict } from '../lib/md.mjs';
+import { PHASES } from '../lib/state.mjs';
+import { PHASE_LOG_GATES } from '../lib/check.mjs';
 
 /**
  * Read-only process document for the cockpit. It reads only known bundle files,
@@ -10,23 +14,11 @@ import { comparisonSet, retryExhausted } from '../lib/decisions.mjs';
  */
 
 const SCHEMA = 'bizsim-process/1';
-const PHASES = ['intake', 'framed', 'basis', 'simulated', 'reviewed', 'candidates', 'validated', 'closed'];
 const MAX_CHECKS = 200;
 const MAX_VERDICTS = 12;
 const MAX_PEV_DIRS = 50;
 const MAX_FILE_BYTES = 1024 * 1024;
 const SUMMARY_CHARS = 180;
-
-const PHASE_GATES = {
-  intake: ['init', 'check:frame', 'check:record'],
-  framed: ['check:frame', 'advance:framed'],
-  basis: ['check:basis', 'check:sources', 'check:authorize', 'advance:basis'],
-  simulated: ['check:scenario', 'check:assessment', 'advance:simulated'],
-  reviewed: ['check:panel', 'check:pev', 'check:review', 'advance:reviewed'],
-  candidates: ['check:plan', 'advance:candidates'],
-  validated: ['check:final', 'advance:validated'],
-  closed: ['check:final', 'check:brief', 'check:record', 'check:trace', 'publish', 'advance:closed'],
-};
 
 function exists(file) {
   return fs.existsSync(file);
@@ -49,13 +41,19 @@ function readBounded(file, errors) {
 /** Parse the append-only checks table into rows; the header and separators are skipped. */
 function parseChecks(text, errors) {
   const rows = [];
-  for (const line of String(text).split('\n')) {
-    const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
-    if (cells.length < 3) continue;
-    const [at, gate, result] = cells;
-    if (!/^\d{4}-\d{2}-\d{2}T/.test(at)) continue;
-    if (!gate || !result) continue;
-    rows.push({ at, gate, result });
+  const doc = parseDocument(String(text));
+  // The append-only log is read leniently through the grammar's table structure
+  // (a partial or empty-gate row is skipped), while the product gates stay
+  // fail-closed on the same document.
+  for (const table of [...(doc.documentTables ?? []), ...doc.sections.flatMap((section) => section.tables)]) {
+    for (const cells of table.data) {
+      const at = String(cells[0] ?? '').trim();
+      const gate = String(cells[1] ?? '').trim();
+      const result = String(cells[2] ?? '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}T/.test(at)) continue;
+      if (!gate || !result) continue;
+      rows.push({ at, gate, result });
+    }
   }
   if (rows.length === 0) errors.push('logs/checks.md: no readable rows');
   return rows;
@@ -75,17 +73,25 @@ function aggregateGates(rows) {
   return [...byGate.values()];
 }
 
-/** Parse the decisions ledger (HITL records), newest last. */
-function parseHitl(text) {
-  const rows = [];
-  for (const line of String(text).split('\n')) {
-    const cells = line.trim().split('|').map((cell) => cell.trim());
-    if (cells.length < 9) continue;
-    const [, id, type, node, option, candidate, owner, status] = cells;
-    if (!/^DEC-\d+$/.test(id)) continue;
-    rows.push({ id, type, node, option, candidate, owner, status });
+/** Parse the decisions ledger (HITL records), newest last, through the shared reader. */
+function parseHitl(runDir, errors) {
+  try {
+    return decisionRows(runDir).map((row) => ({
+      id: row.id,
+      type: row.type,
+      node: row.phase,
+      option: row.option,
+      candidate: row.candidate,
+      owner: row.owner,
+      status: row.status,
+    }));
+  } catch (error) {
+    if (error instanceof GrammarError) {
+      errors.push(`decisions/DECISIONS.md: ${error.message}`);
+      return [];
+    }
+    throw error;
   }
-  return rows;
 }
 
 function readVerdicts(runDir, errors) {
@@ -161,6 +167,41 @@ function pevIterations(runDir, state, errors) {
   return best;
 }
 
+/** First matching column index across accepted names, or -1. */
+function column(headers, names) {
+  for (const name of names) {
+    const index = headers.indexOf(name);
+    if (index >= 0) return index;
+  }
+  return -1;
+}
+
+/** Finding rows from any table in the document, matched on id/severity columns. */
+function readFindings(doc) {
+  const items = [];
+  for (const table of [...(doc.documentTables ?? []), ...doc.sections.flatMap((section) => section.tables)]) {
+    const idCol = column(table.headers, ['id', 'finding_id']);
+    const severityCol = column(table.headers, ['severity']);
+    const locationCol = column(table.headers, ['location']);
+    const descriptionCol = column(table.headers, ['description', 'required_action', 'basis_refs']);
+    if (idCol < 0 || severityCol < 0) continue;
+    for (const cells of table.data) {
+      const id = String(cells[idCol] ?? '').trim();
+      const severity = String(cells[severityCol] ?? '').trim();
+      if (!/^F-\d+$/.test(id) || !/^(MINOR|MAJOR|CRITICAL)$/i.test(severity)) continue;
+      const location = String(cells[locationCol] ?? '').trim();
+      const description = String(cells[descriptionCol] ?? '').trim();
+      items.push({
+        id,
+        severity: severity.toUpperCase(),
+        location: location.slice(0, SUMMARY_CHARS),
+        summary: (description || location).slice(0, SUMMARY_CHARS),
+      });
+    }
+  }
+  return items;
+}
+
 function readPev(runDir, state, errors) {
   const { dir, latest, truncated } = pevIterations(runDir, state, errors);
   if (!latest) return { iteration: null, verdict: null, findings: { total: 0, minor: 0, major: 0, critical: 0 }, items: [], truncated };
@@ -169,20 +210,16 @@ function readPev(runDir, state, errors) {
   const items = [];
   let verdict = null;
   if (text !== null) {
-    const match = text.match(/validation_verdict:\s*([a-z]+)/i);
-    verdict = match ? match[1].toLowerCase() : null;
-    for (const line of text.split('\n')) {
-      const cells = line.trim().split('|').map((cell) => cell.trim());
-      if (cells.length < 5) continue;
-      const [, id, severity, location, description] = cells;
-      if (!/^F-\d+$/.test(id) || !/^(MINOR|MAJOR|CRITICAL)$/i.test(severity)) continue;
-      items.push({
-        id,
-        severity: severity.toUpperCase(),
-        location: location.slice(0, SUMMARY_CHARS),
-        summary: (description || location).slice(0, SUMMARY_CHARS),
-      });
+    try {
+      verdict = validationVerdict(text);
+    } catch (error) {
+      if (error instanceof GrammarError) {
+        errors.push(`${file}: ${error.message}`);
+      } else {
+        throw error;
+      }
     }
+    items.push(...readFindings(parseDocument(text)));
   }
   const count = (severity) => items.filter((item) => item.severity === severity).length;
   return {
@@ -348,8 +385,7 @@ function exceptionOf(phase, state, pev) {
  */
 export function buildProcessDetail(runDir, state) {
   const errors = [];
-  const decisionsText = readBounded(path.join(runDir, 'decisions/DECISIONS.md'), errors);
-  const hitl = decisionsText === null ? [] : parseHitl(decisionsText);
+  const hitl = parseHitl(runDir, errors);
   const checksText = readBounded(path.join(runDir, 'logs/checks.md'), errors);
   const checks = checksText === null ? [] : parseChecks(checksText, errors);
   const gates = aggregateGates(checks);
@@ -364,7 +400,7 @@ export function buildProcessDetail(runDir, state) {
     const withGates = {
       ...phase,
       artifacts: artifacts[phase.id] ?? [],
-      gates: gates.filter((gate) => (PHASE_GATES[phase.id] ?? []).includes(gate.gate)),
+      gates: gates.filter((gate) => (PHASE_LOG_GATES[phase.id] ?? []).includes(gate.gate)),
     };
     const stage = stageOf(withGates);
     return {

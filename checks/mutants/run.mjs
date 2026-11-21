@@ -167,6 +167,32 @@ export const MUTANTS = [
     to: `      if (false) {`,
     suite: 'tests/lib/gates/grammar-combinatorial.spec.mjs',
   },
+  {
+    id: 'M18',
+    name: 'finalRoute containment removed',
+    file: 'packages/bizsim-pack/src/cockpit/routes.mjs',
+    from: `    assertContainedPath(run, 'deliverables/FINAL.md', { rejectSymlinks: true });`,
+    to: `    // containment removed; the leaf lstat alone is not enough`,
+    suite: 'tests/lib/cockpit/cockpit.e2e.mjs',
+  },
+  {
+    id: 'M19',
+    name: 'cockpit verdict truncated to human',
+    file: 'packages/bizsim-pack/src/cockpit/process.mjs',
+    from: `      verdict = validationVerdict(text);`,
+    to: `      verdict = (String(text).match(/validation_verdict:\\s*([a-z]+)/i) || [])[1] || null;`,
+    suite: 'tests/lib/cockpit/cockpit-process.spec.mjs',
+  },
+  {
+    id: 'M20',
+    name: 'useProcess sequence guard removed',
+    file: 'packages/bizsim-pack/src/client/store.mjs',
+    from: `              if (!alive || !isCurrent(seq, storeGeneration, token)) return;
+              setView({ loading: false, data: data, error: null });`,
+    to: `              if (!alive) return;
+              setView({ loading: false, data: data, error: null });`,
+    suite: 'tests/contracts/cockpit-async-interleaving.spec.mjs',
+  },
 ];
 
 function git(args) {

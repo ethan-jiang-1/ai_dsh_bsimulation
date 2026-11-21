@@ -9,6 +9,8 @@ import { basisCounts } from '../../../packages/bizsim-pack/src/cockpit/basis-cou
 import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/process.mjs';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { DECISION_OPTIONS, DECISION_PHASES } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { pendingHitl } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { advanceViaCli, freshRun, initViaCli, workspaceOf, writeFinal } from '../../helpers/run.mjs';
 import { fileHashes } from '../../helpers/hash.mjs';
 import { writeExhaustedCandidate } from './fixtures.mjs';
@@ -135,10 +137,10 @@ test('the projection names the next HITL by phase and degrades malformed sources
   assert.equal(buildProjection(runDir).ask.hitl.type, 'frame_run');
 
   mutateState(runDir, (state) => { state.phase = 'framed'; });
-  assert.equal(buildProjection(runDir).ask.hitl.type, 'basis_authorize');
+  assert.equal(buildProjection(runDir).ask.hitl, null, 'no HITL is due at framed');
 
-  mutateState(runDir, (state) => { state.phase = 'candidates'; });
-  assert.equal(buildProjection(runDir).ask.hitl.type, 'candidate_selection');
+  mutateState(runDir, (state) => { state.phase = 'basis'; });
+  assert.equal(buildProjection(runDir).ask.hitl.type, 'basis_authorize', 'basis_authorize is due at basis');
 
   mutateState(runDir, (state) => { state.phase = 'reviewed'; });
   assert.equal(buildProjection(runDir).ask.hitl.type, 'review_route');
@@ -482,5 +484,56 @@ test('final refuses a symlink outside the case and non-GET methods', () => {
   const headed = response();
   routes.get('/bizsim/final')({ url, method: 'HEAD' }, headed.res);
   assert.equal(headed.out.status, 405);
+});
+
+test('final refuses a symlinked deliverables parent directory', () => {
+  const runDir = reviewedRun();
+  writeFinal(runDir);
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-final-parent-'));
+  fs.writeFileSync(path.join(outside, 'FINAL.md'), 'OUTSIDE-SECRET-THROUGH-PARENT');
+  fs.rmSync(path.join(runDir, 'deliverables'), { recursive: true, force: true });
+  fs.symlinkSync(outside, path.join(runDir, 'deliverables'));
+  const routes = new Map();
+  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  const response = () => {
+    const out = { status: 0, headers: {}, body: '' };
+    return { out, res: { writeHead: (status, headers) => { out.status = status; out.headers = headers; }, end: (body) => { out.body = body ?? ''; } } };
+  };
+  const got = response();
+  routes.get('/bizsim/final')({ url: `/bizsim/final?run=${encodeURIComponent(runDir)}`, method: 'GET' }, got.res);
+  assert.notEqual(got.out.status, 200, 'a symlinked deliverables parent was served');
+  assert.doesNotMatch(got.out.body, /OUTSIDE-SECRET/);
+  assert.equal(JSON.parse(got.out.body).code, 'symlink-final');
+});
+
+test('the pending HITL derives from the ledger decision phases and options', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  const state = readState(runDir);
+
+  // Every HITL decision type the projection can name must be recorded at the
+  // ledger's phase and offer exactly the ledger's options — no private copy.
+  for (const type of Object.keys(DECISION_PHASES)) {
+    assert.ok(DECISION_OPTIONS[type], `${type} has no options in the ledger`);
+  }
+  // The basis authorize is due at `basis`, not `framed`; candidate selection is
+  // due at `reviewed` after a candidates review route.
+  mutateState(runDir, (next) => { next.phase = 'basis'; });
+  const basis = pendingHitl(runDir, readState(runDir));
+  assert.equal(basis.type, 'basis_authorize');
+  assert.equal(basis.options, DECISION_OPTIONS.basis_authorize.join('|'));
+  assert.ok(DECISION_PHASES.basis_authorize.includes(basis.phase));
+
+  mutateState(runDir, (next) => { next.phase = 'reviewed'; });
+  // A candidates review route makes candidate_selection the next HITL.
+  fs.appendFileSync(
+    path.join(runDir, 'decisions/DECISIONS.md'),
+    '| DEC-001 | review_route | reviewed | candidates | none | user | confirmed | |\n',
+    'utf8',
+  );
+  const selection = pendingHitl(runDir, readState(runDir));
+  assert.equal(selection.type, 'candidate_selection');
+  assert.equal(selection.options, DECISION_OPTIONS.candidate_selection.join('|'));
+  assert.ok(DECISION_PHASES.candidate_selection.includes(selection.phase));
+  assert.equal(state.run_id, readState(runDir).run_id);
 });
 

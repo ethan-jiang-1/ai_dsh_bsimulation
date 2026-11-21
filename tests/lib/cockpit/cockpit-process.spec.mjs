@@ -346,3 +346,24 @@ test('a retry-exhausted route shows validated as blocked, not current', () => {
   const validated = detail.phases.find((phase) => phase.id === 'validated');
   assert.equal(validated.state, 'blocked', 'an exhausted route must not look current');
 });
+
+test('a human_review_required validation verdict is never truncated to human', () => {
+  const runDir = processRun();
+  writeFile(path.join(runDir, 'pev/a/iter-1/VALIDATE.md'), [
+    '# PEV VALIDATE',
+    '',
+    'validation_verdict: human_review_required',
+    '',
+    '## Findings',
+    '',
+    '| id | severity | location | description |',
+    '|---|---|---|---|',
+    '| F-001 | CRITICAL | basis/BASIS.md L19 | unresolved source |',
+    '',
+  ].join('\n'));
+  const detail = buildProcessDetail(runDir, stateOf(runDir));
+  assert.equal(detail.pev.verdict, 'human_review_required', 'the process document truncated the verdict');
+  const projection = buildProjection(runDir);
+  assert.equal(projection.reliability.validation.verdict, 'human_review_required');
+  assert.equal(projection.reliability.validation.state, 'human_review_required');
+});

@@ -89,7 +89,8 @@ export function createCase({ question, slug, bpText, runType = 'decision_review'
         throw new Error(`case already exists: ${runDir}`);
       }
       // Reclaim a dead creator's marker so a further loser sees a live owner.
-      fs.writeFileSync(claimMarker, `${process.pid}\n`, { encoding: 'utf8', mode: 0o600 });
+      fs.rmSync(claimMarker, { force: true });
+      fs.writeFileSync(claimMarker, `${process.pid}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
       ownsMarker = true;
     }
     try {
@@ -104,7 +105,7 @@ export function createCase({ question, slug, bpText, runType = 'decision_review'
 
     staging = fs.mkdtempSync(path.join(root, `.new-`));
     const bpPath = path.join(staging, 'BP.md');
-    fs.writeFileSync(bpPath, bpText, { encoding: 'utf8', mode: 0o600 });
+    fs.writeFileSync(bpPath, bpText, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
     let created = false;
     try {
       initRunFn({ runDir, bpPath, runType, language: delivery.language, languageSource: delivery.source, question });

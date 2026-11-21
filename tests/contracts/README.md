@@ -26,6 +26,7 @@ policy suites stay under `tests/checks/`.
 | `cockpit-client.spec.mjs` | the pack declares its client bundle and package edges |
 | `cockpit-documents.spec.mjs` | the brief, decision and process documents render without a fetch or a model |
 | `cockpit-cases-client.spec.mjs` | the Cases home refetches on a list revision and keeps its rows on a failed refresh |
+| `cockpit-async-interleaving.spec.mjs` | the four client async surfaces share one latest-wins/generation controller |
 | `cockpit-first-screen.spec.mjs` | the first screen keeps the D88 task statement in both locales |
 | `cockpit-settings-client.spec.mjs` | the composer entry records the active locale through the browser route |
 | `cockpit-shell.spec.mjs` | the cockpit shell fills the pane and owns its scroll |

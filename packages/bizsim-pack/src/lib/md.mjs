@@ -100,6 +100,16 @@ export function headerValue(text, key) {
   return headerOf(docOf(text), key);
 }
 
+/**
+ * The normalized `validation_verdict` header value (`pass` | `fail` |
+ * `human_review_required`), or null when absent. The one reader every consumer
+ * uses, so the underscore in `human_review_required` is never truncated.
+ */
+export function validationVerdict(text) {
+  const raw = headerValue(text, 'validation_verdict');
+  return raw ? raw.split(/\s+/)[0].toLowerCase() : null;
+}
+
 export function columnIndex(headers, ...needles) {
   return headers.findIndex((header) => needles.every((needle) => header.includes(needle)));
 }

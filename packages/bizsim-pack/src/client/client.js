@@ -731,6 +731,34 @@ var EN = {
 
     // One store per run path. Both surfaces subscribe; one fetch feeds both.
 
+// Client module: async-guard.js.
+
+// One latest-wins/generation controller for the client's four async surfaces
+// (`useProjection`, `useProcess`, `useCases`, `settings`). A surface owns one
+// generation counter (a reset bumps it) and each entry owns one sequence counter
+// (a request bumps it). A token is current only while both still match, so a
+// stale response, a late failure, or a response from before a reset never writes
+// state.
+
+function createGeneration() {
+  return { value: 0 };
+}
+
+function bump(generation) {
+  generation.value += 1;
+}
+
+function begin(seq, generation) {
+  seq.value += 1;
+  return { seq: seq.value, generation: generation.value };
+}
+
+function isCurrent(seq, generation, token) {
+  return token !== null
+    && token.seq === seq.value
+    && token.generation === generation.value;
+}
+
 // Client module: store.js.
 
 
@@ -738,10 +766,10 @@ var EN = {
     var store = {};
     // resetStore() bumps the generation so an in-flight response cannot write an
     // orphaned entry or wake the listeners a re-applied client left behind.
-    var storeGeneration = 0;
+    var storeGeneration = createGeneration();
     function entry(key) {
       if (!store[key]) {
-        store[key] = { data: null, error: null, failure: null, loading: true, listeners: [], timer: null, started: false, seq: 0 };
+        store[key] = { data: null, error: null, failure: null, loading: true, listeners: [], timer: null, started: false, seq: { value: 0 } };
       }
       return store[key];
     }
@@ -780,9 +808,7 @@ var EN = {
       var current = entry(key);
       // One key, one current answer: a response applies only to the request that
       // produced it, so a focus reload cannot be overwritten by an older poll.
-      current.seq = (current.seq || 0) + 1;
-      var seq = current.seq;
-      var generation = storeGeneration;
+      var token = begin(current.seq, storeGeneration);
       if (current.loading && !current.data) notify(current);
       if (typeof fetch !== 'function') {
         current.loading = false;
@@ -804,7 +830,7 @@ var EN = {
           });
         })
         .then(function (data) {
-          if (generation !== storeGeneration || seq !== current.seq) return;
+          if (!isCurrent(current.seq, storeGeneration, token)) return;
           current.data = data;
           current.error = null;
           current.failure = null;
@@ -813,7 +839,7 @@ var EN = {
           schedule(key);
         })
         .catch(function (error) {
-          if (generation !== storeGeneration || seq !== current.seq) return;
+          if (!isCurrent(current.seq, storeGeneration, token)) return;
           current.error = error.message;
           current.failure = {
             code: error.code || 'error',
@@ -921,17 +947,23 @@ var EN = {
         }
         setView({ loading: true, data: null, error: null });
         var alive = true;
+        var seq = { value: 0 };
         var fetchProcess = function () {
+          var token = begin(seq, storeGeneration);
           fetch(projectionUrl(cwd, 'process'), { cache: 'no-store' })
             .then(function (response) {
               if (!response.ok) throw new Error('process HTTP ' + response.status);
               return response.json();
             })
             .then(function (data) {
-              if (alive) setView({ loading: false, data: data, error: null });
+              if (!alive || !isCurrent(seq, storeGeneration, token)) return;
+              setView({ loading: false, data: data, error: null });
             })
             .catch(function (error) {
-              if (alive) setView({ loading: false, data: null, error: error && error.message ? error.message : String(error) });
+              if (!alive || !isCurrent(seq, storeGeneration, token)) return;
+              setView(function (current) {
+                return { loading: false, data: current.data, error: error && error.message ? error.message : String(error) };
+              });
             });
         };
         fetchProcess();
@@ -999,7 +1031,7 @@ var EN = {
 
     /** Drop every cached projection and its poll timer; a fresh client starts empty. */
     function resetStore() {
-      storeGeneration += 1;
+      bump(storeGeneration);
       Object.keys(store).forEach(function (key) { pause(key); });
       store = {};
     }
@@ -1082,6 +1114,9 @@ function caseReadiness(t, ready) {
     // the host bridge. The interface locale handoff rides the same file, so a
     // save that does not mention `locale` must not be the only writer.
     var settingsCache = {};
+    // resetSettings() bumps the generation so an in-flight response cannot write
+    // an entry the reset cleared or wake a listener the reset removed.
+    var settingsGeneration = createGeneration();
     function settingsEntry(workspace) {
       var key = normalizePath(workspace);
       if (!key) return null;
@@ -1143,6 +1178,7 @@ function caseReadiness(t, ready) {
       }
       var seq = (current.loadSeq += 1);
       var writeSeq = current.writeSeq;
+      var generation = settingsGeneration.value;
       clearReadRetry(current);
       current.loading = true;
       current.error = null;
@@ -1153,7 +1189,7 @@ function caseReadiness(t, ready) {
           return response.json();
         })
         .then(function (data) {
-          if (seq !== current.loadSeq || writeSeq !== current.writeSeq) return;
+          if (seq !== current.loadSeq || writeSeq !== current.writeSeq || generation !== settingsGeneration.value) return;
           current.settings = data && data.settings ? data.settings : null;
           current.persisted = current.settings;
           current.loading = false;
@@ -1166,7 +1202,7 @@ function caseReadiness(t, ready) {
         })
         .catch(function (error) {
           // A read that a save already superseded must not surface its failure.
-          if (seq !== current.loadSeq || writeSeq !== current.writeSeq) return;
+          if (seq !== current.loadSeq || writeSeq !== current.writeSeq || generation !== settingsGeneration.value) return;
           current.loading = false;
           current.error = error.message;
           notifySettings(current);
@@ -1182,6 +1218,7 @@ function caseReadiness(t, ready) {
         return Promise.resolve(null);
       }
       var seq = (current.writeSeq += 1);
+      var generation = settingsGeneration.value;
       current.settings = next;
       current.saving = true;
       current.saved = false;
@@ -1199,7 +1236,7 @@ function caseReadiness(t, ready) {
             return response.json();
           })
           .then(function (data) {
-            if (seq !== current.writeSeq) return current.settings;
+            if (seq !== current.writeSeq || generation !== settingsGeneration.value) return current.settings;
             current.settings = data && data.settings ? data.settings : current.settings;
             current.persisted = current.settings;
             current.saving = false;
@@ -1209,7 +1246,7 @@ function caseReadiness(t, ready) {
             return current.settings;
           })
           .catch(function (error) {
-            if (seq !== current.writeSeq) return null;
+            if (seq !== current.writeSeq || generation !== settingsGeneration.value) return null;
             current.saving = false;
             current.saveError = error.message;
             notifySettings(current);
@@ -1444,6 +1481,7 @@ function caseReadiness(t, ready) {
 
     /** Drop every cached settings entry and its retry timer; a fresh client starts empty. */
     function resetSettings() {
+      bump(settingsGeneration);
       Object.keys(settingsCache).forEach(function (key) {
         var current = settingsCache[key];
         if (!current) return;

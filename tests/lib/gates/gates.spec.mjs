@@ -10,8 +10,8 @@ import { BP } from '../../helpers/paths.mjs';
 
 const bp = BP;
 
-test('the gate module exposes four names, not eight check functions', () => {
-  assert.deepEqual(Object.keys(gateModule).sort(), ['GATES', 'phaseGates', 'runGate', 'runGates']);
+test('the gate module exposes five curated names, not the check functions', () => {
+  assert.deepEqual(Object.keys(gateModule).sort(), ['GATES', 'PHASE_LOG_GATES', 'phaseGates', 'runGate', 'runGates']);
 });
 
 test('phase gate matrix follows the run type', () => {
