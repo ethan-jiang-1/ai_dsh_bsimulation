@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-21
 severity: P2
-fix: none
+fix: process-summary-outcome
 ---
 
 # BUG-187: A closed, delivered case is summarized as '待关闭与交付' in the Process tab
@@ -91,11 +91,28 @@ process 契约测试覆盖了 reader 与 verdict，不覆盖摘要归因。
 - 永久回归: `tests/lib/cockpit/cockpit-process.spec.mjs` :: `a closed run with FINAL is summarized as delivered even after a gate exception`
   同时保持 pending 的 closed run 仍 `待关闭与交付`、无 FINAL 的 closed run 仍 pending
   （`a closed run without FINAL stays pending`）、后续 gate 失败仍显示 exception。
-- 页面: `probes/e2e/journey.mjs` J10 的 `closed summary is delivered` 从 KNOWN 转 PASS。
+- 页面: J10 的 `closed summary is delivered` 仍未采集（需要 dev GUI）；`runtime/e2e/journey/J10-process-narration.png` 与 `report.json` 是修复前的症状观察，不作为修复证据。
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `efef2ab` 的 `node --test --test-name-pattern="a closed run with FINAL is summarized as delivered" tests/lib/cockpit/cockpit-process.spec.mjs`：`actual 'closedPending'` vs `expected 'closedDelivered'`。
+- 后绿: 同一文件 3/3（delivered + exception、no-FINAL pending、narrates stages）；`buildProcessDetail` 返回 `closedDelivered` 且 `exception.key='gate'`。
+- 变异: `pnpm backlog:prove-red BUG-187-closed-case-summary-pending` — RED then GREEN（提交后记录）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/cockpit/process.mjs a/packages/bizsim-pack/src/cockpit/process.mjs
+index 1f1e23b..5dd9b5c 100644
+--- b/packages/bizsim-pack/src/cockpit/process.mjs
++++ a/packages/bizsim-pack/src/cockpit/process.mjs
+@@ -361,6 +361,7 @@ function summaryOf(phase, context) {
+             ? { key: 'validatedPending' }
+             : { key: 'validatedDone' };
+     case 'closed':
++      if (phase.state === 'pending' || phase.state === 'current') return { key: 'closedPending' };
+       return present('final') ? { key: 'closedDelivered' } : { key: 'closedPending' };
+     default:
+       return { key: 'unknown' };
+```
 
 ## 修复关联
 
@@ -104,4 +121,4 @@ process 契约测试覆盖了 reader 与 verdict，不覆盖摘要归因。
 - 客户端: `packages/bizsim-pack/src/client/surfaces/process.mjs`、`packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs`
 - 相邻消费者: `packages/bizsim-pack/src/cockpit/projection.mjs`（案件卡不显示该摘要）
 - 关联 spec: `openspec/specs/cockpit/spec.md` “The process tab narrates phases and folds gate detail”
-- 本地证据: `runtime/e2e/journey/J10-process-narration.png`、`runtime/e2e/journey/report.json`（gitignored）
+- 本地证据（修复前症状观察，不是修复证据）: `runtime/e2e/journey/J10-process-narration.png`、`runtime/e2e/journey/report.json`（gitignored）

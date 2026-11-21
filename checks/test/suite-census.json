@@ -335,7 +335,7 @@
     },
     "tests/contracts/cockpit-documents.spec.mjs": {
       "lane": "spec",
-      "tests": 10
+      "tests": 11
     },
     "tests/contracts/cockpit-first-screen.spec.mjs": {
       "lane": "spec",
@@ -507,7 +507,7 @@
     },
     "tests/lib/cockpit/cockpit-process.spec.mjs": {
       "lane": "spec",
-      "tests": 24
+      "tests": 26
     },
     "tests/lib/cockpit/cockpit.e2e.mjs": {
       "lane": "e2e",

@@ -361,7 +361,6 @@ function summaryOf(phase, context) {
             ? { key: 'validatedPending' }
             : { key: 'validatedDone' };
     case 'closed':
-      if (phase.state === 'pending' || phase.state === 'current') return { key: 'closedPending' };
       return present('final') ? { key: 'closedDelivered' } : { key: 'closedPending' };
     default:
       return { key: 'unknown' };
