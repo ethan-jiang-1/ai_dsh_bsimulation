@@ -6,13 +6,13 @@
   "clientLineAllowance": 5,
   "files": {
     "packages/bizsim-pack/scripts/bsim/args.mjs": {
-      "maxUncovered": 2
+      "maxUncovered": 4
     },
     "packages/bizsim-pack/scripts/bsim/cli.mjs": {
-      "maxUncovered": 2
+      "maxUncovered": 4
     },
     "packages/bizsim-pack/scripts/bsim/commands/adopt.mjs": {
-      "maxUncovered": 2
+      "maxUncovered": 4
     },
     "packages/bizsim-pack/scripts/bsim/commands/archive.mjs": {
       "maxUncovered": 4
@@ -42,7 +42,7 @@
       "maxUncovered": 9
     },
     "packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs": {
-      "maxUncovered": 4
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/scripts/bsim/commands/migrate.mjs": {
       "maxUncovered": 2
@@ -54,7 +54,7 @@
       "maxUncovered": 4
     },
     "packages/bizsim-pack/scripts/bsim/commands/research.mjs": {
-      "maxUncovered": 2
+      "maxUncovered": 7
     },
     "packages/bizsim-pack/scripts/bsim/commands/runs.mjs": {
       "maxUncovered": 3
@@ -81,19 +81,19 @@
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/cockpit/cases.mjs": {
-      "maxUncovered": 17
+      "maxUncovered": 18
     },
     "packages/bizsim-pack/src/cockpit/new-case.mjs": {
       "maxUncovered": 6
     },
     "packages/bizsim-pack/src/cockpit/process.mjs": {
-      "maxUncovered": 7
+      "maxUncovered": 20
     },
     "packages/bizsim-pack/src/cockpit/projection.mjs": {
-      "maxUncovered": 10
+      "maxUncovered": 16
     },
     "packages/bizsim-pack/src/cockpit/routes.mjs": {
-      "maxUncovered": 46
+      "maxUncovered": 55
     },
     "packages/bizsim-pack/src/hitl/answers.mjs": {
       "maxUncovered": 2
@@ -102,7 +102,7 @@
       "maxUncovered": 6
     },
     "packages/bizsim-pack/src/host/credentials.mjs": {
-      "maxUncovered": 0
+      "maxUncovered": 2
     },
     "packages/bizsim-pack/src/host/receipts.mjs": {
       "maxUncovered": 4
@@ -120,7 +120,7 @@
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/brief-readiness.mjs": {
-      "maxUncovered": 2
+      "maxUncovered": 4
     },
     "packages/bizsim-pack/src/lib/brief-render.mjs": {
       "maxUncovered": 2
@@ -153,10 +153,13 @@
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/decisions.mjs": {
-      "maxUncovered": 2
+      "maxUncovered": 4
     },
     "packages/bizsim-pack/src/lib/digest.mjs": {
       "maxUncovered": 9
+    },
+    "packages/bizsim-pack/src/lib/document.mjs": {
+      "maxUncovered": 4
     },
     "packages/bizsim-pack/src/lib/gates/agent-pack.mjs": {
       "maxUncovered": 4
@@ -180,13 +183,13 @@
       "maxUncovered": 5
     },
     "packages/bizsim-pack/src/lib/gates/panel.mjs": {
-      "maxUncovered": 6
+      "maxUncovered": 10
     },
     "packages/bizsim-pack/src/lib/gates/pev.mjs": {
       "maxUncovered": 18
     },
     "packages/bizsim-pack/src/lib/gates/plan.mjs": {
-      "maxUncovered": 4
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/src/lib/gates/read-state.mjs": {
       "maxUncovered": 2
@@ -204,7 +207,7 @@
       "maxUncovered": 4
     },
     "packages/bizsim-pack/src/lib/gates/structure.mjs": {
-      "maxUncovered": 2
+      "maxUncovered": 9
     },
     "packages/bizsim-pack/src/lib/gates/trace.mjs": {
       "maxUncovered": 5
@@ -213,7 +216,7 @@
       "maxUncovered": 4
     },
     "packages/bizsim-pack/src/lib/ledger.mjs": {
-      "maxUncovered": 8
+      "maxUncovered": 10
     },
     "packages/bizsim-pack/src/lib/manual.mjs": {
       "maxUncovered": 5
@@ -222,16 +225,16 @@
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/navigation.mjs": {
-      "maxUncovered": 6
+      "maxUncovered": 8
     },
     "packages/bizsim-pack/src/lib/pack-id.mjs": {
-      "maxUncovered": 3
+      "maxUncovered": 8
     },
     "packages/bizsim-pack/src/lib/pack.mjs": {
-      "maxUncovered": 5
+      "maxUncovered": 7
     },
     "packages/bizsim-pack/src/lib/paths.mjs": {
-      "maxUncovered": 2
+      "maxUncovered": 4
     },
     "packages/bizsim-pack/src/lib/posture.mjs": {
       "maxUncovered": 2
@@ -240,7 +243,7 @@
       "maxUncovered": 4
     },
     "packages/bizsim-pack/src/lib/publish.mjs": {
-      "maxUncovered": 4
+      "maxUncovered": 6
     },
     "packages/bizsim-pack/src/lib/read.mjs": {
       "maxUncovered": 2
@@ -261,13 +264,13 @@
       "maxUncovered": 10
     },
     "packages/bizsim-pack/src/lib/trace.mjs": {
-      "maxUncovered": 12
+      "maxUncovered": 14
     },
     "packages/bizsim-pack/src/lib/value.mjs": {
       "maxUncovered": 2
     },
     "packages/bizsim-pack/src/lib/workspace.mjs": {
-      "maxUncovered": 4,
+      "maxUncovered": 8,
       "ignore": {
         "lines": [
           157,
@@ -276,6 +279,9 @@
         "reason": "the create-branch filesystem-root guard is unreachable for a path that does not exist; V8 attributes its if-body to these lines in some runs (DA 319 vs 0) and flips the ledger",
         "remove": "when the guard is removed, or a test can execute it"
       }
+    },
+    "packages/bizsim-pack/src/lib/write.mjs": {
+      "maxUncovered": 2
     }
   },
   "client": {

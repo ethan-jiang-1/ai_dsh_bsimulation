@@ -211,19 +211,6 @@ export function scanFences(lines) {
   return { flags: structure.fences, issues: structure.issues.filter((issue) => issue.rule === RULE.FENCE) };
 }
 
-/**
- * G21: HTML comment regions are invisible to structure. Fenced lines are literal
- * text (a `<!--` inside a fence is not a comment). An unclosed comment is an issue.
- */
-export function scanComments(lines, _fences) {
-  const structure = scanStructure(lines);
-  return {
-    flags: structure.comments,
-    visible: structure.visible,
-    issues: structure.issues.filter((issue) => issue.rule === RULE.COMMENT),
-  };
-}
-
 const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/;
 const DELIMITER = /^\s*\|?[\s:|-]+\|?\s*$/;
 const DELIMITER_CELL = /^:?-+:?$/;
