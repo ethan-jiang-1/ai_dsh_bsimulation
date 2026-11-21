@@ -10,7 +10,7 @@ review_note: AC1: packages/bizsim-pack/scripts/bsim/args.mjs + cli.mjs declarati
 
 # Issue: 确定性源头预防与跨消费者单一拥有者契约
 
-> 来源研究：[2026-11-21-preventive-quality](../../research/2026-11-21-preventive-quality/README.md)（[复发链审计](../../research/2026-11-21-preventive-quality/2026-11-21-bsim-recurrence-audit.md) + [预防蓝图](../../research/2026-11-21-preventive-quality/2026-11-21-prevention-blueprint.md)）；关联后续卡：[2026-11-21-keyless-llm-replay](../../_archive/issues/2026-11-21-keyless-llm-replay.md)（本卡优先落地）。
+> 来源研究：[2026-11-21-preventive-quality](../research/2026-11-21-preventive-quality/README.md)（[复发链审计](../research/2026-11-21-preventive-quality/2026-11-21-bsim-recurrence-audit.md) + [预防蓝图](../research/2026-11-21-preventive-quality/2026-11-21-prevention-blueprint.md)）；关联后续卡：[2026-11-21-keyless-llm-replay](../../_archive/issues/2026-11-21-keyless-llm-replay.md)（本卡优先落地）。
 
 ## 问题与期望结果
 
@@ -24,7 +24,7 @@ review_note: AC1: packages/bizsim-pack/scripts/bsim/args.mjs + cli.mjs declarati
 
 ## 当前情况
 
-- 已完成一手调研与 HEAD `50a8749` 只读探针复算，见 [2026-11-21-bsim-recurrence-audit.md](../../research/2026-11-21-preventive-quality/2026-11-21-bsim-recurrence-audit.md)。
+- 已完成一手调研与 HEAD `50a8749` 只读探针复算，见 [2026-11-21-bsim-recurrence-audit.md](../research/2026-11-21-preventive-quality/2026-11-21-bsim-recurrence-audit.md)。
 - 尚未创建任何 OpenSpec change，尚未修改产品代码、测试或文档。
 - 活跃探索卡 [2026-11-17-exploratory-tree-move.md](../../issues/2026-11-17-exploratory-tree-move.md) 已滚动至 1860 行，待本卡启动落地时同步明确其收口/退出边界。
 

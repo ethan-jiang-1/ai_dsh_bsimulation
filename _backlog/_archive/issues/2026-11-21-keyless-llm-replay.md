@@ -10,7 +10,7 @@ review_note: AC1: tests/evidence/recorded-turn-replay.e2e.mjs :: the recorded tu
 
 # Issue: 用真实 dsh-llm-replay 升级静态录制回合快照（Tier-1 keyless）
 
-> 来源研究：[2026-11-21-preventive-quality](../../research/2026-11-21-preventive-quality/README.md)（[底座与跨仓借鉴](../../research/2026-11-21-preventive-quality/2026-11-21-foundations-and-borrowing.md) + [预防蓝图](../../research/2026-11-21-preventive-quality/2026-11-21-prevention-blueprint.md)）；执行次序：在 [2026-11-21-preventive-single-owners](../2026-11-21-preventive-single-owners.md) 落地之后推进。
+> 来源研究：[2026-11-21-preventive-quality](../research/2026-11-21-preventive-quality/README.md)（[底座与跨仓借鉴](../research/2026-11-21-preventive-quality/2026-11-21-foundations-and-borrowing.md) + [预防蓝图](../research/2026-11-21-preventive-quality/2026-11-21-prevention-blueprint.md)）；执行次序：在 [2026-11-21-preventive-single-owners](2026-11-21-preventive-single-owners.md) 落地之后推进。
 
 ## 问题与期望结果
 
@@ -64,7 +64,7 @@ review_note: AC1: tests/evidence/recorded-turn-replay.e2e.mjs :: the recorded tu
 - changes: keyless-llm-replay-baseline
 - why_this_many: 尖峰已实证可经 vendored 源码 CLI 零 key 回放真实 `lead` 装配（AC1..AC3 全部满足），是一个可观察行为、归单一 `host-boundary` 能力，1 个 change 完整承载。
 - not_split_because: 仅涉及单一 `keyless` 回放能力与 `host-boundary` 接缝；测试与静态降级标注同属一个可观察行为，不按文件/车道拆分。
-- landing_order: 排在 [2026-11-21-preventive-single-owners](../2026-11-21-preventive-single-owners.md) 全部 3 个 change 落地之后执行。
+- landing_order: 排在 [2026-11-21-preventive-single-owners](2026-11-21-preventive-single-owners.md) 全部 3 个 change 落地之后执行。
 
 ## 落地关联
 

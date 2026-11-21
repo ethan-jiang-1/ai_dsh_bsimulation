@@ -10,10 +10,10 @@ review_note: 用户审阅调研结论并拍板收敛为 2 张 Issue 卡（确定
 # 预防性质量：从无尽探索补洞转向源头约束与跨消费者契约
 
 > 问题：为什么已有治理棘轮与产物文法后仍连续出现百余个探索缺陷？应从 DSH FAQ 29/30 与两兄弟仓借鉴什么，并在本仓哪些生产源头、跨消费者接缝和验证资产上做有界试点？
-> 消费者：[2026-11-21-preventive-single-owners](../../_archive/issues/2026-11-21-preventive-single-owners.md)、[2026-11-21-keyless-llm-replay](../../_archive/issues/2026-11-21-keyless-llm-replay.md)；关联探索卡 [2026-11-17-exploratory-tree-move](../../issues/2026-11-17-exploratory-tree-move.md)
-> 产出的卡：[2026-11-21-preventive-single-owners](../../_archive/issues/2026-11-21-preventive-single-owners.md)（确定性源头预防总卡，3 changes 顺序落地）、[2026-11-21-keyless-llm-replay](../../_archive/issues/2026-11-21-keyless-llm-replay.md)（真 `dsh-llm-replay` 尖峰与升级卡，排在首卡之后）
+> 消费者：[2026-11-21-preventive-single-owners](../../issues/2026-11-21-preventive-single-owners.md)、[2026-11-21-keyless-llm-replay](../../issues/2026-11-21-keyless-llm-replay.md)；关联探索卡 [2026-11-17-exploratory-tree-move](../../../issues/2026-11-17-exploratory-tree-move.md)
+> 产出的卡：[2026-11-21-preventive-single-owners](../../issues/2026-11-21-preventive-single-owners.md)（确定性源头预防总卡，3 changes 顺序落地）、[2026-11-21-keyless-llm-replay](../../issues/2026-11-21-keyless-llm-replay.md)（真 `dsh-llm-replay` 尖峰与升级卡，排在首卡之后）
 > 结论：后棘轮 100 张探索缺陷集中在 7 条事实副本与每入口手工义务复发链（CLI `args`、Cockpit 绕开 `document.mjs`/`paths.mjs`/`ledger.mjs`、客户端手写异步竞态、`shippedFiles` 双份分叉、模型载体与门禁脱钩、静态伪回放及冻结 14-mutant）；已收敛为 2 张 Issue 卡顺序落地（Issue 1 吃下全部确定性单一拥有者改造与接线负控，Issue 2 独立承接有构建不确定性的真 `dsh-llm-replay` 升级）。
-> 归档：—
+> 归档：2026-11-21
 
 ## 研究边界与时态约定
 

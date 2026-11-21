@@ -96,10 +96,11 @@
 |---|---|---|---|---|
 | [2026-11-13-notes-discipline-borrow/](2026-11-13-notes-discipline-borrow/README.md) · Notes 纪律对照：借到骨架，缺三条维护纪律 | DSH 的 notes 纪律，我们借鉴到哪一层、还缺哪几段、哪些不该照搬？ | 1 份 | [research-thread-closed-depth](../issues/2026-11-14-research-thread-closed-depth.md) | 2026-11-14 |
 
-## 测试证据系统与完成标准（6）
+## 测试证据系统与完成标准（7）
 
 | 题名 | 问题 | 材料 | 历史消费者 | 归档 |
 |---|---|---|---|---|
+| [2026-11-21-preventive-quality/](2026-11-21-preventive-quality/README.md) · 预防性质量：从无尽探索补洞转向源头约束与跨消费者契约 | 为什么已有治理棘轮与产物文法后仍连续出现百余个探索缺陷？应从 DSH FAQ 29/30 与两兄弟仓借鉴什么，并在本仓哪些生产源头、跨消费者接缝和验证资产上做有界试点？ | 3 份 | [preventive-single-owners](../issues/2026-11-21-preventive-single-owners.md)、[keyless-llm-replay](../issues/2026-11-21-keyless-llm-replay.md) | 2026-11-21 |
 | [2026-11-13-dsh-test-strategy/](2026-11-13-dsh-test-strategy/README.md) · DSH 测试策略对照：从"测试资产"到"证据系统" | 我们的测试资产为什么反复返工；DSH 那套"让绿有意义"的证据系统哪些该借、哪些不该抄、怎样分阶段落地？ | 2 份 | [test-evidence-shape](../issues/2026-11-13-test-evidence-shape.md)、[test-asset-naming](../issues/2026-11-13-test-asset-naming.md)、[bug-guard-loop](../issues/2026-11-13-bug-guard-loop.md) | 2026-11-13 |
 | [2026-11-13-why-bugs-escape/](2026-11-13-why-bugs-escape/README.md) · 为什么"验收通过"的波次会漏出 22 个 bug：完成标准的替代品化 | 我们怎样在流程里把"完成"从"检查表绿了"改回"有人在真入口看到它工作"？ | 2 份 | [observable-done](../issues/2026-11-13-observable-done.md)、[landing-means-change](../issues/2026-11-13-landing-means-change.md)、[bug-guard-loop](../issues/2026-11-13-bug-guard-loop.md) | 2026-11-13 |
 | [2026-11-14-artifact-grammar/](2026-11-14-artifact-grammar/README.md) · 测试资产缺的不是用例，是文法 | 为什么修复波之后仍能在文档/路径/身份边界上找到 bug？ | 3 份 | [artifact-grammar](../issues/2026-11-14-artifact-grammar.md) | 2026-11-14 |

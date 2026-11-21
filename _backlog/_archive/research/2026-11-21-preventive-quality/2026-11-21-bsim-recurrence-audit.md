@@ -9,8 +9,8 @@ intent: 审计本仓 174 张归档缺陷（尤其 2026-11-16..19 后棘轮 100 �
 
 本仓此前已经历两轮高质量的测试与治理改造：
 
-- `2026-11-13`：[why-bugs-escape](../../_archive/research/2026-11-13-why-bugs-escape/README.md) 与 [dsh-test-strategy](../../_archive/research/2026-11-13-dsh-test-strategy/README.md) 落地了四车道、`prove-red` 与可观察完成标准；
-- `2026-11-14..16`：[artifact-grammar](../../_archive/research/2026-11-14-artifact-grammar/README.md) 与 [governance-ratchet](../../_archive/research/2026-11-14-governance-ratchet/README.md) 落地了 `CHARTER.md` §4/§7/§12、`document.mjs`（G1–G20）、`document-only` 门禁与 14 个规范 mutant。
+- `2026-11-13`：[why-bugs-escape](../2026-11-13-why-bugs-escape/README.md) 与 [dsh-test-strategy](../2026-11-13-dsh-test-strategy/README.md) 落地了四车道、`prove-red` 与可观察完成标准；
+- `2026-11-14..16`：[artifact-grammar](../2026-11-14-artifact-grammar/README.md) 与 [governance-ratchet](../2026-11-14-governance-ratchet/README.md) 落地了 `CHARTER.md` §4/§7/§12、`document.mjs`（G1–G20）、`document-only` 门禁与 14 个规范 mutant。
 
 但实盘统计 `_backlog/_archive/bugs/` 全部 **174 张归档缺陷卡**（`BUG-001`..`BUG-183`，含早期日期命名卡）的立卡日期分布：
 
