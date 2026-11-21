@@ -335,7 +335,7 @@
     },
     "tests/contracts/cockpit-documents.spec.mjs": {
       "lane": "spec",
-      "tests": 9
+      "tests": 10
     },
     "tests/contracts/cockpit-first-screen.spec.mjs": {
       "lane": "spec",
@@ -496,6 +496,10 @@
     "tests/lib/case/shipped-surface.e2e.mjs": {
       "lane": "e2e",
       "tests": 1
+    },
+    "tests/lib/cockpit/brief-readiness.spec.mjs": {
+      "lane": "spec",
+      "tests": 3
     },
     "tests/lib/cockpit/cockpit-cases.e2e.mjs": {
       "lane": "e2e",

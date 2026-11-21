@@ -11,7 +11,7 @@ import { groupCases } from './cases.mjs';
 import { newCaseMissing } from './surfaces/cases.mjs';
 import { settingsForSave, settingsLocalePatch } from './settings.mjs';
 import { settingsEntryLabel } from './surfaces/settings.mjs';
-import { briefDocument, decisionDocument } from './surfaces/brief.mjs';
+import { briefDocument, briefNotReady, decisionDocument } from './surfaces/brief.mjs';
 import { processDocument } from './surfaces/process.mjs';
 
 export function createClient(react) {
@@ -34,6 +34,7 @@ export function createClient(react) {
     relativeTime,
     groupCases,
     briefDocument,
+    briefNotReady,
     decisionDocument,
     processDocument,
   };

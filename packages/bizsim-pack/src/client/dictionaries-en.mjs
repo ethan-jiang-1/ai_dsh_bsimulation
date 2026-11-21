@@ -15,6 +15,8 @@ export var EN = {
       'brief.legacy': 'This case predates the decision brief; FINAL is available',
       'brief.notReady': 'The brief is not ready',
       'brief.missing': 'Missing',
+      'brief.unreadable': 'The brief file cannot be read',
+      'brief.unreadableHint': 'The file exists but cannot be parsed; repair assessment/DECISION.json and refresh.',
       'brief.call': 'The call',
       'brief.crux': 'The crux',
       'brief.ask': 'Your decision',

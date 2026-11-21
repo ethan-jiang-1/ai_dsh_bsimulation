@@ -8,6 +8,27 @@ import { cwdKey, useProjection } from '../store.mjs';
 import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../style.mjs';
 
     // --- Surface renderers: Brief, Decision, Cases, Process ---
+    export function briefNotReady(props) {
+      var t = props.t || function (key) { return key; };
+      var p = props.p || {};
+      var missing = p.missing || [];
+      var unreadable = missing.find(function (item) {
+        return item && item.field === 'brief'
+          && /unreadable|not valid JSON|Unexpected end|parse/i.test(String(item.why || ''));
+      });
+      if (unreadable) {
+        return React.createElement(StateBox, null,
+          React.createElement('div', null, tr(t, 'brief.unreadable')),
+          React.createElement('div', null, tr(t, 'brief.unreadableHint')),
+          React.createElement('div', { className: 'bsim-note' }, String(unreadable.why || '')),
+          React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+      }
+      var fields = missing.map(function (item) { return item.field; }).join(', ');
+      return React.createElement(StateBox, null,
+        React.createElement('div', null, tr(t, 'brief.notReady') + (fields ? ': ' + tr(t, 'brief.missing') + ' ' + fields : '')),
+        React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+    }
+
     export function Brief(props) {
       var t = props.t;
       var cwd = props.useSessions
@@ -90,10 +111,7 @@ import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../styl
           React.createElement('div', null, tr(t, 'brief.legacy')),
           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
       } else if (p.readiness.state === 'not_ready') {
-        var missing = (p.missing || []).map(function (item) { return item.field; }).join(', ');
-        body = React.createElement(StateBox, null,
-          React.createElement('div', null, tr(t, 'brief.notReady') + (missing ? ': ' + tr(t, 'brief.missing') + ' ' + missing : '')),
-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId });
       } else {
         body = briefDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId });
       }
@@ -221,10 +239,7 @@ import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../styl
           React.createElement('div', null, tr(t, 'brief.legacy')),
           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
       } else if (p.readiness.state === 'not_ready') {
-        var missing = (p.missing || []).map(function (item) { return item.field; }).join(', ');
-        body = React.createElement(StateBox, null,
-          React.createElement('div', null, tr(t, 'brief.notReady') + (missing ? ': ' + tr(t, 'brief.missing') + ' ' + missing : '')),
-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId });
       } else {
         body = decisionDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, locale: localeOf(props) });
       }

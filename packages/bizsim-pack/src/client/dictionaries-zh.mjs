@@ -16,6 +16,8 @@ export var ZH = {
       'brief.legacy': '这个案件早于决策简报；可以打开 FINAL',
       'brief.notReady': '简报还没准备好',
       'brief.missing': '还缺',
+      'brief.unreadable': '简报文件读不了',
+      'brief.unreadableHint': '文件存在但无法解析；修复 assessment/DECISION.json 后再刷新。',
       'brief.call': '我的判断',
       'brief.crux': '关键点',
       'brief.ask': '你的决定',

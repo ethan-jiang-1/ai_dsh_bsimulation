@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-21
 severity: P2
 fix: brief-readiness-attribution
@@ -104,7 +104,52 @@ Expected：readiness 区分 unreadable 与 missing；Brief 显示“读取失败
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `07c1b03` 的 `node --test --test-name-pattern="a truncated brief is unreadable, not missing" tests/lib/cockpit/brief-readiness.spec.mjs`：`expected 'unreadable:brief', actual 'missing:brief'`。
+- 后绿: 同一 case 2/2（含 absent boundary）；`tests/contracts/cockpit-documents.spec.mjs` 的 `an unreadable brief is named as unreadable, not missing` 1/1；`node tools/build/client.mjs` 重建。
+- 变异: `pnpm backlog:prove-red BUG-186-malformed-brief-reads-as-missing` — RED then GREEN（提交后记录）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/brief-readiness.mjs a/packages/bizsim-pack/src/lib/brief-readiness.mjs
+index 3b63f17..13fd961 100644
+--- b/packages/bizsim-pack/src/lib/brief-readiness.mjs
++++ a/packages/bizsim-pack/src/lib/brief-readiness.mjs
+@@ -40,7 +40,7 @@ function processState(runDir, runType) {
+ }
+ 
+ /** Derived readiness: completeness x evidence x judgments, never authored. */
+-export function readiness(runDir, { state = null, brief = null, validation = null, briefError = null } = {}) {
++export function readiness(runDir, { state = null, brief = null, validation = null } = {}) {
+   let runState = state;
+   if (runState === null) {
+     try { runState = readState(runDir); } catch { runState = null; }
+@@ -48,17 +48,6 @@ export function readiness(runDir, { state = null, brief = null, validation = nul
+   if (runState && Number.isInteger(runState.run_schema_version) && runState.run_schema_version < BRIEF_SCHEMA_VERSION) {
+     return { state: 'legacy', completeness: 'legacy', evidence: 'legacy', judgments: 'legacy', missing: [], errors: [] };
+   }
+-  if (briefError) {
+-    const why = `assessment/DECISION.json is unreadable: ${briefError}`;
+-    return {
+-      state: 'not_ready',
+-      completeness: 'unreadable:brief',
+-      evidence: 'unknown',
+-      judgments: 'draft',
+-      missing: [{ field: 'brief', why, owner_file: 'assessment/DECISION.json', next_action: 'repair the file' }],
+-      errors: [`assessment/DECISION.json: ${briefError}`],
+-    };
+-  }
+   const result = validation ?? (brief ? validateBrief(brief, { runType: runState?.run_type }) : { errors: ['brief: missing assessment/DECISION.json'], missing: ['brief'] });
+   const errors = result.errors;
+   if (!brief) {
+@@ -133,7 +122,7 @@ export function briefStatus(runDir) {
+     return {
+       ok: false,
+       errors: [`assessment/DECISION.json: ${error.message}`],
+-      readiness: readiness(runDir, { state, brief: null, briefError: error.message }),
++      readiness: readiness(runDir, { state, brief: null }),
+       brief: null,
+       digest: null,
+     };
+```
 
 ## 修复关联
 

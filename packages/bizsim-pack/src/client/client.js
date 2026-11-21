@@ -51,6 +51,8 @@ var ZH = {
       'brief.legacy': '这个案件早于决策简报；可以打开 FINAL',
       'brief.notReady': '简报还没准备好',
       'brief.missing': '还缺',
+      'brief.unreadable': '简报文件读不了',
+      'brief.unreadableHint': '文件存在但无法解析；修复 assessment/DECISION.json 后再刷新。',
       'brief.call': '我的判断',
       'brief.crux': '关键点',
       'brief.ask': '你的决定',
@@ -350,6 +352,8 @@ var EN = {
       'brief.legacy': 'This case predates the decision brief; FINAL is available',
       'brief.notReady': 'The brief is not ready',
       'brief.missing': 'Missing',
+      'brief.unreadable': 'The brief file cannot be read',
+      'brief.unreadableHint': 'The file exists but cannot be parsed; repair assessment/DECISION.json and refresh.',
       'brief.call': 'The call',
       'brief.crux': 'The crux',
       'brief.ask': 'Your decision',
@@ -1909,6 +1913,27 @@ var SHELL = {
 
 
     // --- Surface renderers: Brief, Decision, Cases, Process ---
+    function briefNotReady(props) {
+      var t = props.t || function (key) { return key; };
+      var p = props.p || {};
+      var missing = p.missing || [];
+      var unreadable = missing.find(function (item) {
+        return item && item.field === 'brief'
+          && /unreadable|not valid JSON|Unexpected end|parse/i.test(String(item.why || ''));
+      });
+      if (unreadable) {
+        return React.createElement(StateBox, null,
+          React.createElement('div', null, tr(t, 'brief.unreadable')),
+          React.createElement('div', null, tr(t, 'brief.unreadableHint')),
+          React.createElement('div', { className: 'bsim-note' }, String(unreadable.why || '')),
+          React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+      }
+      var fields = missing.map(function (item) { return item.field; }).join(', ');
+      return React.createElement(StateBox, null,
+        React.createElement('div', null, tr(t, 'brief.notReady') + (fields ? ': ' + tr(t, 'brief.missing') + ' ' + fields : '')),
+        React.createElement(FinalLink, { cwd: props.cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+    }
+
     function Brief(props) {
       var t = props.t;
       var cwd = props.useSessions
@@ -1991,10 +2016,7 @@ var SHELL = {
           React.createElement('div', null, tr(t, 'brief.legacy')),
           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
       } else if (p.readiness.state === 'not_ready') {
-        var missing = (p.missing || []).map(function (item) { return item.field; }).join(', ');
-        body = React.createElement(StateBox, null,
-          React.createElement('div', null, tr(t, 'brief.notReady') + (missing ? ': ' + tr(t, 'brief.missing') + ' ' + missing : '')),
-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId });
       } else {
         body = briefDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId });
       }
@@ -2122,10 +2144,7 @@ var SHELL = {
           React.createElement('div', null, tr(t, 'brief.legacy')),
           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
       } else if (p.readiness.state === 'not_ready') {
-        var missing = (p.missing || []).map(function (item) { return item.field; }).join(', ');
-        body = React.createElement(StateBox, null,
-          React.createElement('div', null, tr(t, 'brief.notReady') + (missing ? ': ' + tr(t, 'brief.missing') + ' ' + missing : '')),
-          React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+        body = briefNotReady({ t: t, p: p, cwd: cwd, sessionId: props.sessionId });
       } else {
         body = decisionDocument({ t: t, p: p, cwd: cwd, sessionId: props.sessionId, locale: localeOf(props) });
       }
@@ -3284,6 +3303,7 @@ function createClient(react) {
     relativeTime,
     groupCases,
     briefDocument,
+    briefNotReady,
     decisionDocument,
     processDocument,
   };

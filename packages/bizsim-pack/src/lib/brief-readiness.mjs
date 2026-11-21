@@ -40,13 +40,24 @@ function processState(runDir, runType) {
 }
 
 /** Derived readiness: completeness x evidence x judgments, never authored. */
-export function readiness(runDir, { state = null, brief = null, validation = null } = {}) {
+export function readiness(runDir, { state = null, brief = null, validation = null, briefError = null } = {}) {
   let runState = state;
   if (runState === null) {
     try { runState = readState(runDir); } catch { runState = null; }
   }
   if (runState && Number.isInteger(runState.run_schema_version) && runState.run_schema_version < BRIEF_SCHEMA_VERSION) {
     return { state: 'legacy', completeness: 'legacy', evidence: 'legacy', judgments: 'legacy', missing: [], errors: [] };
+  }
+  if (briefError) {
+    const why = `assessment/DECISION.json is unreadable: ${briefError}`;
+    return {
+      state: 'not_ready',
+      completeness: 'unreadable:brief',
+      evidence: 'unknown',
+      judgments: 'draft',
+      missing: [{ field: 'brief', why, owner_file: 'assessment/DECISION.json', next_action: 'repair the file' }],
+      errors: [`assessment/DECISION.json: ${briefError}`],
+    };
   }
   const result = validation ?? (brief ? validateBrief(brief, { runType: runState?.run_type }) : { errors: ['brief: missing assessment/DECISION.json'], missing: ['brief'] });
   const errors = result.errors;
@@ -122,7 +133,7 @@ export function briefStatus(runDir) {
     return {
       ok: false,
       errors: [`assessment/DECISION.json: ${error.message}`],
-      readiness: readiness(runDir, { state, brief: null }),
+      readiness: readiness(runDir, { state, brief: null, briefError: error.message }),
       brief: null,
       digest: null,
     };

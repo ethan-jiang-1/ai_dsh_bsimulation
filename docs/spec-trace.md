@@ -41,6 +41,7 @@ block instead of scanning the whole table.
 | cockpit | The composer settings entry names the current pace | `tests/contracts/cockpit-client.spec.mjs` :: the composer entry names the current pace in both locales |
 | cockpit | Run settings resolve to one posture vocabulary | `tests/lib/run/run-settings.spec.mjs` :: every settings option resolves to one posture value or a declared derivation |
 | cockpit | The cockpit stops polling when no subscriber remains | `tests/contracts/cockpit-client.spec.mjs` :: a late projection response does not rearm polling after unsubscribe |
+| cockpit | An unreadable brief is named as unreadable | `tests/lib/cockpit/brief-readiness.spec.mjs` :: a truncated brief is unreadable, not missing |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.e2e.mjs` :: FINAL outcome cannot contradict the disposition |
