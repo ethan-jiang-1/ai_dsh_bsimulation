@@ -537,11 +537,25 @@ test('the doctor command setup prints for a no-workspace setup exits 0', async (
     assert.ok(printed, 'setup prints the verification command');
     const doctorArgs = printed.split(' ').slice(1).map((arg) => arg.replace(/^'|'$/g, '').replace(/'\\''/g, "'"));
     // This test owns the busy port above; the printed command's port check is
-    // covered by the dedicated port tests, so run it with that check skipped.
+    // covered by the explicit boundary case below, so run it with that check skipped.
     doctorArgs.push('--no-port');
     const doctor = bsim(doctorArgs, { DSH_HOME: '', BSIM_WORKSPACE: '' });
     assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
     assert.doesNotMatch(printed, /--no-port/, 'the printed command must keep its own port check');
+  });
+});
+
+test('doctor fails its explicit port check when 3132 is in use', async () => {
+  await withPortBusy(3132, async () => {
+    const { home, workspace, dsh } = temp();
+    const setup = bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh], { DSH_HOME: '' });
+    assert.equal(setup.status, 0, setup.stderr);
+    const doctor = bsim(['doctor', '--home', home, '--workspace', workspace, '--dsh', dsh, '--json'], { DSH_HOME: '' });
+    assert.equal(doctor.status, 1, doctor.stdout + doctor.stderr);
+    const payload = JSON.parse(doctor.stdout);
+    const port = payload.checks.find((check) => check.id === 'port');
+    assert.equal(port.ok, false);
+    assert.match(port.detail, /3132 is in use/);
   });
 });
 

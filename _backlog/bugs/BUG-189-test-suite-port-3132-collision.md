@@ -81,13 +81,14 @@ Expected：该 case 通过（环境端口忙碌不应让“no-workspace setup”
 - 先红: `node --test --test-name-pattern="the doctor command setup prints for a no-workspace setup exits 0" tests/cli/setup.e2e.mjs` at `909a243` (test holds 3132, no `--no-port`): `FAIL port: 3132 is in use`, `1 !== 0`.
 - 后绿: same command after `doctorArgs.push('--no-port')`: 1 pass, 0 fail.
 - 变异: `pnpm backlog:prove-red BUG-189-test-suite-port-3132-collision`（等价 `node tools/backlog/prove-red.mjs ...`）: `RED (not ok 1 - the doctor command setup prints for a no-workspace setup exits 0)` then `GREEN (tests/cli/setup.e2e.mjs :: ...)`.
+- boundary: while the test holds 3132, `doctor` without `--no-port` exits 1 with `FAIL port: 3132 is in use`; the explicit port check is covered by its own case, not just a comment.
 
 ```diff
 diff --git b/tests/cli/setup.e2e.mjs a/tests/cli/setup.e2e.mjs
-index 80d40fe..98c4d13 100644
+index e39db6a..98c4d13 100644
 --- b/tests/cli/setup.e2e.mjs
 +++ a/tests/cli/setup.e2e.mjs
-@@ -536,9 +536,6 @@ test('the doctor command setup prints for a no-workspace setup exits 0', async (
+@@ -536,12 +536,8 @@ test('the doctor command setup prints for a no-workspace setup exits 0', async (
      const printed = setup.stdout.split('\n').find((line) => line.startsWith('bsim doctor'));
      assert.ok(printed, 'setup prints the verification command');
      const doctorArgs = printed.split(' ').slice(1).map((arg) => arg.replace(/^'|'$/g, '').replace(/'\\''/g, "'"));
@@ -96,7 +97,9 @@ index 80d40fe..98c4d13 100644
 -    doctorArgs.push('--no-port');
      const doctor = bsim(doctorArgs, { DSH_HOME: '', BSIM_WORKSPACE: '' });
      assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
+-    assert.doesNotMatch(printed, /--no-port/, 'the printed command must keep its own port check');
    });
+ });
 ```
 
 ## 修复关联
