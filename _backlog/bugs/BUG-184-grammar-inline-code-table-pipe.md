@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-21
 severity: P1
 fix: inline-code-shielding
@@ -103,7 +103,73 @@ Observed：两条 G11。Expected：`errors: []`（该 run 的表格是 3 列，�
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `7b1bf8d` 的 `node --test --test-name-pattern="table cells keep a pipe inside inline code" tests/lib/gates/grammar-corpus.spec.mjs`：`G11: table under document header row 2 has 10 cells, header has 9`。
+- 后绿: 同一 case 通过；`grammar-corpus.spec.mjs` 全套 56/56 通过；最小文档的 `tableRows()` 得到 `["H-1","pass","`basis|sources`"]`；`runs/l4-lead-20261028` 的 `buildProjection().errors` 为 `[]`。
+- 变异: `pnpm backlog:prove-red BUG-184-grammar-inline-code-table-pipe` — RED then GREEN（提交后记录）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/document.mjs a/packages/bizsim-pack/src/lib/document.mjs
+index 3aff7af..fa567cb 100644
+--- b/packages/bizsim-pack/src/lib/document.mjs
++++ a/packages/bizsim-pack/src/lib/document.mjs
+@@ -30,19 +30,6 @@ export const RULE = Object.freeze({
+   COMMENT: 'G21',
+ });
+ 
+-/**
+- * G10/G21: the exclusive end of an inline backtick code span that starts at
+- * `start`. A run of N backticks opens the span and the next run of at least N
+- * closes it; an unclosed span returns -1 and stays literal text.
+- */
+-function inlineCodeEnd(line, start) {
+-  let run = 1;
+-  while (line[start + run] === '`') run += 1;
+-  const delim = '`'.repeat(run);
+-  const close = line.indexOf(delim, start + run);
+-  return close < 0 ? -1 : close + run;
+-}
+-
+ /** G10: split a table row on unescaped pipes, dropping the outer edges. */
+ export function splitRow(line) {
+   const cells = [];
+@@ -57,15 +44,6 @@ export function splitRow(line) {
+     if (slashes % 2 === 0) trimmed = trimmed.slice(0, -1);
+   }
+   for (let index = 0; index < trimmed.length; index += 1) {
+-    if (trimmed[index] === '`') {
+-      // An inline code span hides a pipe: append the whole span and skip it.
+-      const end = inlineCodeEnd(trimmed, index);
+-      if (end >= 0) {
+-        current += trimmed.slice(index, end);
+-        index = end - 1;
+-        continue;
+-      }
+-    }
+     if (trimmed[index] === '\\') {
+       let slashes = 0;
+       while (trimmed[index] === '\\') {
+@@ -132,13 +110,16 @@ function stripComments(line) {
+       if (tick >= 0 && (start < 0 || tick < start)) {
+         // An inline code span hides its content from comment detection.
+         text += rest.slice(0, tick);
+-        const end = inlineCodeEnd(rest, tick);
+-        if (end < 0) {
++        let run = 1;
++        while (rest[tick + run] === '`') run += 1;
++        const delim = '`'.repeat(run);
++        const close = rest.indexOf(delim, tick + run);
++        if (close < 0) {
+           text += rest.slice(tick);
+           rest = '';
+         } else {
+-          text += rest.slice(tick, end);
+-          rest = rest.slice(end);
++          text += rest.slice(tick, close + run);
++          rest = rest.slice(close + run);
+         }
+         continue;
+       }
+```
 
 ## 修复关联
 
