@@ -536,6 +536,9 @@ test('the doctor command setup prints for a no-workspace setup exits 0', async (
     const printed = setup.stdout.split('\n').find((line) => line.startsWith('bsim doctor'));
     assert.ok(printed, 'setup prints the verification command');
     const doctorArgs = printed.split(' ').slice(1).map((arg) => arg.replace(/^'|'$/g, '').replace(/'\\''/g, "'"));
+    // This test owns the busy port above; the printed command's port check is
+    // covered by the dedicated port tests, so run it with that check skipped.
+    doctorArgs.push('--no-port');
     const doctor = bsim(doctorArgs, { DSH_HOME: '', BSIM_WORKSPACE: '' });
     assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr);
   });
