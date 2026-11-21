@@ -1,0 +1,26 @@
+# Spec Delta — run-gates
+
+## ADDED Requirements
+
+### Requirement: Inline code hides a table-cell pipe and comment markers
+
+Inline backtick code spans SHALL hide `|` from table-cell splitting and `<!--` /
+`-->` from comment detection. A pipe inside a span SHALL be cell content, not a
+column separator; a comment marker inside a span SHALL not open or close a
+comment. A backslash-escaped pipe outside a span SHALL remain a literal cell
+character. Fence and comment precedence SHALL stay unchanged.
+
+#### Scenario: A pipe inside inline code in a table cell
+
+- **WHEN** a table cell contains an inline code span such as `` `basis|sources` ``
+- **THEN** the span is one cell, the row has the header's width, and no G11 is reported
+
+#### Scenario: An escaped pipe outside inline code
+
+- **WHEN** a table cell ends in `\|`
+- **THEN** the pipe stays in the cell and the row is not truncated
+
+#### Scenario: An inline-code comment marker
+
+- **WHEN** a cell or prose line contains `` `<!--` ``
+- **THEN** it does not open an HTML comment, and no G21 is reported

@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-21
 severity: P1
-fix: none
+fix: inline-code-shielding
 ---
 
 # BUG-184: Grammar counts a pipe inside inline code as a table cell, so valid tables fail G11
@@ -94,9 +94,10 @@ Observed：两条 G11。Expected：`errors: []`（该 run 的表格是 3 列，�
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/cockpit-documents.spec.mjs` :: `table cells keep a pipe inside inline code`
-  （或文法套件里同名的组合 case）；同时保持反斜杠转义 `\|` 的字面量、真正多列表格的
-  G11、围栏内表格不解析、注释内表格不解析。
+- 永久回归: `tests/lib/gates/grammar-corpus.spec.mjs` :: `table cells keep a pipe inside inline code`
+  （同一份文档也作为 `tests/fixtures/grammar/assessment/valid/register.md` 的合法语料跑真实
+  assessment gate）；同时保持反斜杠转义 `\|` 的字面量、真正多列表格的 G11、围栏内表格不解析、
+  注释内表格不解析。
 - boundary: `runs/l4-lead-20261028` 的 `buildProjection()` 不再报这两条 G11；
   `bsim check` 对同一 VALIDATE 仍能通过原先的 pev 规则。
 
@@ -107,6 +108,7 @@ Observed：两条 G11。Expected：`errors: []`（该 run 的表格是 3 列，�
 ## 修复关联
 
 - owner: `packages/bizsim-pack/src/lib/document.mjs`（`splitRow`，以及需要复用的 inline-code 扫描）
+- 永久回归: `tests/lib/gates/grammar-corpus.spec.mjs`、`tests/fixtures/grammar/assessment/valid/register.md`
 - 受影响消费者: `packages/bizsim-pack/src/cockpit/projection.mjs`、`packages/bizsim-pack/src/cockpit/process.mjs`、`checks/gates/document-only.mjs`
 - 同类位置: `scanComments`（已处理行内代码）与 `scanFences`（围栏优先）是同一事实的另外两个消费者；本次要把“行内代码遮蔽元字符”收敛成一处共享判定，而不是在 `splitRow` 再抄一份
 - 关联 change: `carrier-grammar-surface-contracts`（已归档；本卡是其“行内代码优先级”收敛遗漏的 sibling）

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { parseDocument, tableRows } from '../../../packages/bizsim-pack/src/lib/document.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { assertCaseTarget } from '../../../packages/bizsim-pack/src/lib/paths.mjs';
@@ -46,6 +47,18 @@ function documents(kind) {
     return { file, name: path.basename(file), attrs: attrs(match[1]), text: text.slice(match[0].length).replace(/^\n/, '') };
   });
 }
+
+/** The corpus register keeps an inline-code pipe as one table cell. */
+test('table cells keep a pipe inside inline code', () => {
+  const text = fs.readFileSync(path.join(DIR, 'assessment/valid/register.md'), 'utf8');
+  const body = text.replace(DIRECTIVE, '').replace(/^\n/, '');
+  const doc = parseDocument(body);
+  assert.deepEqual(doc.documentTableIssues, []);
+  const row = tableRows(doc).find(({ cells }) => cells[0] === 'D-002');
+  assert.ok(row, 'the inline-code row is read');
+  assert.equal(row.cells.length, 9, 'the span must not add a cell');
+  assert.equal(row.cells[1], 'Basis covers `basis|sources`');
+});
 
 /** A minimal valid run for one gate; the fixture then replaces one file. */
 function baseline(gate) {
