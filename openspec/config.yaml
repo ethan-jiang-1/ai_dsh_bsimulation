@@ -100,3 +100,4 @@ operations:
       - "Before archiving, scan `_backlog/triggers.md` and record why each active trigger does not fire."
       - "Review is a guard, not a state: protected → user; contract → agent|user; skip_specs/0-change → skipped with a note."
       - "Closeout: `pnpm openspec:check` → when the tradeoff is durable add one `docs/decisions.md` row (anchor, <=160-character present-tense conclusion, home link; retired table if it replaces a row) → `pnpm openspec:archive <id> --issue <card> --close --review ...` (the wrapper archives and closes the card in one closeout) → update `openspec/changes/archive/STATUS.md` when the change is superseded, process-only, or load-bearing."
+skillsScope: project
