@@ -1,8 +1,11 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-21
 severity: P2
 fix: test-port-isolation
+review: skipped
+reviewed: 2026-11-22
+review_note: test-only; node tools/backlog:prove-red BUG-189-test-suite-port-3132-collision RED then GREEN after regenerating the fix-only patch; independent review also required a busy-port boundary case, added and passing; full-suite green deferred to Wave 5 because a concurrent openspec/AGENTS.md edit owns the one remaining doc-contract failure
 ---
 
 # BUG-189: The full test suite fails when the dev GUI occupies port 3132
