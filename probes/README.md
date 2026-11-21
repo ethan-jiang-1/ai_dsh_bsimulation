@@ -5,8 +5,9 @@
 Probes are not gates, with the one CI exception named above. They observe two
 data sources: a live composition or session, and the repository's own artifacts.
 
-- [e2e/](e2e/README.md) — eight scripts: six drive or replay a page, two are
-  helpers. **Drivers:** `session.mjs` starts the dev GUI and Chrome, drives one
+- [e2e/](e2e/README.md) — nine scripts: seven drive or replay a page, two are
+  helpers. **Drivers:** `journey.mjs` walks named browser journeys over the
+  Cases/Brief/Process/Settings pages; `session.mjs` starts the dev GUI and Chrome, drives one
   turn through the composer, waits for a completed answer, and screenshots it;
   `page-replay.mjs` opens an existing session and its Decision view with no
   prompt/model; `dsh-page.mjs` mounts the pack in a real npm `dsh` and replays

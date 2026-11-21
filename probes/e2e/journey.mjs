@@ -1,0 +1,635 @@
+#!/usr/bin/env node
+/**
+ * Drive the real BizSim Web GUI through named end-to-end journeys.
+ *
+ * This is a dev probe, not a gate. It reuses an already-running dev GUI and a
+ * headless Chrome DevTools endpoint, opens real cases through the Cases page,
+ * and records what a human sees: visible copy, route status, console errors, and
+ * a screenshot per journey. It never sends a model turn and never writes a run
+ * file.
+ *
+ * Prerequisites:
+ *   bash tools/dev/gui.sh --json
+ *   Chrome --headless=new --no-sandbox --remote-debugging-port=9333 ...
+ *
+ * Usage:
+ *   node probes/e2e/journey.mjs --url "$GUI_URL" --cdp http://127.0.0.1:9333 \
+ *     --workspace runtime/e2e-operator/project --out runtime/e2e/journey
+ *
+ * The fixtures are created by `--fixtures` from the local run set under
+ * `runtime/` (see `--help`); they are not tracked evidence.
+ */
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import WebSocket from 'ws';
+
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const argv = process.argv.slice(2);
+const flag = (name, fallback = null) => {
+  const index = argv.indexOf(name);
+  return index >= 0 ? argv[index + 1] ?? fallback : fallback;
+};
+const has = (name) => argv.includes(name);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+if (has('--help')) {
+  console.log(`journey.mjs — drive real BizSim browser journeys
+
+  --url <token-url>        GUI URL; defaults to runtime/gui.state's GUI_URL
+  --cdp <endpoint>         Chrome DevTools endpoint (default http://127.0.0.1:9333)
+  --workspace <dir>        project workspace with the fixture runs
+                           (default runtime/e2e-operator/project)
+  --out <dir>              report and screenshots (default runtime/e2e/journey)
+  --only <J1,J3>           run a subset
+  --strict                 fail on a known defect too
+  --fixtures               create the fixture runs under <workspace>/runs from
+                           runtime/final-page-workspace and runs/
+  --timeout-ms <n>         per-wait timeout (default 20000)
+  --help                   this text`);
+  process.exit(0);
+}
+
+function guiUrlFromState() {
+  try {
+    const state = fs.readFileSync(path.join(ROOT, 'runtime/gui.state'), 'utf8');
+    const match = /^GUI_URL=(.*)$/m.exec(state);
+    return match ? match[1].replace(/\\\?/g, '?') : null;
+  } catch {
+    return null;
+  }
+}
+
+const url = flag('--url') ?? guiUrlFromState();
+const cdpBase = flag('--cdp', 'http://127.0.0.1:9333');
+const workspace = path.resolve(flag('--workspace', 'runtime/e2e-operator/project'));
+const outDir = path.resolve(flag('--out', 'runtime/e2e/journey'));
+const timeoutMs = Number(flag('--timeout-ms', '20000'));
+const only = new Set((flag('--only', '') || '').split(',').map((value) => value.trim()).filter(Boolean));
+const strict = has('--strict');
+if (!url) {
+  console.error('journey: --url is required (or start the dev GUI with runtime/gui.state)');
+  process.exit(2);
+}
+
+// ---------------------------------------------------------------------------
+// Fixtures: copy real runs and mutate only the input state each journey needs.
+// The source run set is local and gitignored; a fresh clone must create its own.
+// ---------------------------------------------------------------------------
+function copyDir(from, to) {
+  fs.rmSync(to, { recursive: true, force: true });
+  fs.cpSync(from, to, { recursive: true });
+}
+
+function setState(runDir, patch) {
+  const file = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  fs.writeFileSync(file, `${JSON.stringify({ ...state, ...patch }, null, 2)}\n`);
+}
+
+function makeFixtures() {
+  const runs = path.join(workspace, 'runs');
+  fs.mkdirSync(runs, { recursive: true });
+  const rich = path.join(ROOT, 'runs/l4-lead-20261028');
+  const reviewed = path.join(ROOT, 'runs/case-c2-e2e');
+  const blocked = path.join(ROOT, 'runs/case-pev-live');
+  const legacy = path.join(ROOT, 'runs/cockpit-smoke');
+  const intake = path.join(ROOT, 'runtime/final-page-workspace/runs/case-fixture');
+  for (const [source, name] of [[rich, 'case-rich'], [reviewed, 'case-reviewed'], [blocked, 'case-blocked'], [legacy, 'case-legacy'], [intake, 'case-intake']]) {
+    copyDir(source, path.join(runs, name));
+  }
+  copyDir(intake, path.join(runs, 'case-notready'));
+  fs.rmSync(path.join(runs, 'case-notready/assessment/DECISION.json'), { force: true });
+  copyDir(rich, path.join(runs, 'case-symlink'));
+  const outside = path.join(ROOT, 'runtime/e2e-quality/outside');
+  fs.mkdirSync(outside, { recursive: true });
+  fs.writeFileSync(path.join(outside, 'FINAL.md'), '# OUTSIDE FINAL\n\nThis file lives outside the case.\n');
+  fs.rmSync(path.join(runs, 'case-symlink/deliverables'), { recursive: true, force: true });
+  fs.symlinkSync(outside, path.join(runs, 'case-symlink/deliverables'));
+  copyDir(rich, path.join(runs, 'case-malformed'));
+  fs.writeFileSync(path.join(runs, 'case-malformed/assessment/DECISION.json'), '{"call":');
+  for (const [name, id] of [['case-rich', 'case-rich'], ['case-symlink', 'case-symlink'], ['case-malformed', 'case-malformed'], ['case-intake', 'case-intake'], ['case-notready', 'case-notready']]) {
+    setState(path.join(runs, name), { run_id: id });
+  }
+  console.log(`fixtures: ${runs}`);
+}
+
+if (has('--fixtures')) {
+  makeFixtures();
+  process.exit(0);
+}
+
+function hashTree(dir, { skip = [] } = {}) {
+  const hash = crypto.createHash('sha256');
+  const walk = (current) => {
+    for (const entry of fs.readdirSync(current, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const full = path.join(current, entry.name);
+      const rel = path.relative(dir, full);
+      if (skip.some((prefix) => rel === prefix || rel.startsWith(`${prefix}/`))) continue;
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile()) {
+        hash.update(rel);
+        hash.update(fs.readFileSync(full));
+      } else if (entry.isSymbolicLink()) {
+        hash.update(rel);
+        hash.update(fs.readlinkSync(full));
+      }
+    }
+  };
+  walk(dir);
+  return hash.digest('hex');
+}
+
+// ---------------------------------------------------------------------------
+// CDP plumbing
+// ---------------------------------------------------------------------------
+const targets = await (await fetch(`${cdpBase}/json/list`, { signal: AbortSignal.timeout(3000) })).json();
+const page = targets.find((target) => target.type === 'page' && target.webSocketDebuggerUrl);
+if (!page) {
+  console.error(`journey: no page target at ${cdpBase}`);
+  process.exit(2);
+}
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((resolve, reject) => {
+  ws.once('open', resolve);
+  ws.once('error', reject);
+});
+let seq = 0;
+const pending = new Map();
+let consoleErrors = [];
+ws.on('message', (raw) => {
+  const message = JSON.parse(raw.toString());
+  if (message.id && pending.has(message.id)) {
+    const entry = pending.get(message.id);
+    pending.delete(message.id);
+    if (message.error) entry.reject(new Error(message.error.message));
+    else entry.resolve(message.result);
+    return;
+  }
+  if (message.method === 'Runtime.exceptionThrown') {
+    consoleErrors.push(message.params.exceptionDetails?.exception?.description ?? message.params.exceptionDetails?.text ?? 'exception');
+  }
+  if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') {
+    consoleErrors.push(message.params.args.map((arg) => arg.value ?? arg.description ?? '').join(' '));
+  }
+});
+const send = (method, params = {}) => new Promise((resolve, reject) => {
+  const id = ++seq;
+  const timer = setTimeout(() => {
+    pending.delete(id);
+    reject(new Error(`CDP ${method} timed out`));
+  }, 30000);
+  pending.set(id, {
+    resolve: (value) => { clearTimeout(timer); resolve(value); },
+    reject: (error) => { clearTimeout(timer); reject(error); },
+  });
+  ws.send(JSON.stringify({ id, method, params }));
+});
+async function evaluate(expression) {
+  const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  if (result.exceptionDetails) {
+    throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text ?? 'evaluate failed');
+  }
+  return result.result?.value;
+}
+async function screenshot(file) {
+  const shot = await send('Page.captureScreenshot', { format: 'png' });
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, Buffer.from(shot.data, 'base64'));
+}
+
+async function waitFor(label, expression, timeout = timeoutMs) {
+  const deadline = Date.now() + timeout;
+  let last = null;
+  while (Date.now() < deadline) {
+    try {
+      last = await evaluate(expression);
+      if (last) return last;
+    } catch {
+      // The page is navigating or the node is detached; retry until the budget.
+    }
+    await sleep(250);
+  }
+  throw new Error(`waitFor ${label} timed out after ${timeout}ms (last: ${JSON.stringify(last)})`);
+}
+
+const clickExact = (text, { top = false } = {}) => evaluate(`(() => {
+  const wanted = ${JSON.stringify(text)};
+  const nodes = [...document.querySelectorAll('button,[role=button],[role=tab],a,div,span,li,label')]
+    .filter((el) => (el.innerText || '').trim() === wanted && el.getClientRects().length > 0);
+  if (nodes.length === 0) return false;
+  const pick = ${top ? 'nodes.find((el) => el.getBoundingClientRect().top < 80) || nodes[0]' : 'nodes[nodes.length - 1]'};
+  pick.click();
+  return true;
+})()`);
+
+const clickAria = (label) => evaluate(`(() => {
+  const node = [...document.querySelectorAll('[aria-label]')]
+    .find((el) => el.getAttribute('aria-label') === ${JSON.stringify(label)} && el.getClientRects().length > 0);
+  if (!node) return false;
+  node.click();
+  return true;
+})()`);
+
+async function closeMenus() {
+  await evaluate(`(() => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.body.click();
+    return true;
+  })()`);
+  await sleep(250);
+}
+
+async function openRight() {
+  const already = await evaluate(`(() => [...document.querySelectorAll('[aria-label]')]
+    .some((el) => /^(收起右侧边栏|Collapse right sidebar)$/.test(el.getAttribute('aria-label'))))()`);
+  if (already) return true;
+  const opened = await evaluate(`(() => {
+    const node = [...document.querySelectorAll('[aria-label]')]
+      .find((el) => /^(打开右侧边栏|Open right sidebar)$/.test(el.getAttribute('aria-label')));
+    if (!node) return false;
+    node.click();
+    return true;
+  })()`);
+  if (opened) await sleep(700);
+  return opened;
+}
+
+const hasTopTab = (label) => evaluate(`(() => [...document.querySelectorAll('div,button,[role=tab]')]
+  .some((el) => (el.innerText || '').trim() === ${JSON.stringify(label)} && el.getClientRects().length > 0 && el.getBoundingClientRect().top < 80))()`);
+
+async function focusTab(label) {
+  if (await hasTopTab(label)) {
+    await clickExact(label, { top: true });
+    await sleep(600);
+    return;
+  }
+  // The add-tab guide may already be open (it has no "新标签页" button while
+  // open); click its entry directly, otherwise open it first.
+  const guideOpen = await evaluate(`(() => !document.querySelector('[aria-label="新标签页"]') && document.body.innerText.includes('更多工具'))()`);
+  if (!guideOpen) {
+    const opened = await clickAria('新标签页');
+    if (!opened) throw new Error(`no add-tab button for ${label}`);
+    await sleep(500);
+  }
+  const clicked = await clickExact(label);
+  if (!clicked) throw new Error(`guide entry not found: ${label}`);
+  await sleep(700);
+}
+
+async function shellText(kind) {
+  return evaluate(`(() => {
+    const node = [...document.querySelectorAll('[data-bizsim-shell="${kind}"]')]
+      .find((el) => el.getClientRects().length > 0);
+    return node ? node.innerText : '';
+  })()`);
+}
+
+async function openCases() {
+  await focusTab('案件');
+  await waitFor('cases shell', `Boolean(document.querySelector('[data-bizsim-shell="cases"]'))`);
+  await waitFor('case cards', `Boolean(document.querySelector('.bsim-case'))`, timeoutMs);
+}
+
+async function openCase(slug) {
+  await openCases();
+  const clicked = await evaluate(`(() => {
+    const card = [...document.querySelectorAll('.bsim-case')]
+      .find((el) => (el.innerText || '').includes(${JSON.stringify(slug)}));
+    if (!card) return false;
+    const button = [...card.querySelectorAll('button')]
+      .find((el) => /^(打开|Open)$/.test((el.innerText || '').trim()));
+    if (!button) return false;
+    button.click();
+    return true;
+  })()`);
+  if (!clicked) throw new Error(`case card not found: ${slug}`);
+  await sleep(1500);
+  await waitFor('new session composer', `Boolean(document.querySelector('[role=textbox]'))`);
+  await openRight();
+  await focusTab('BizSim Cockpit');
+  await waitFor('cockpit shell', `Boolean(document.querySelector('[data-bizsim-shell="cockpit"]'))`);
+  await sleep(1200);
+  return shellText('cockpit');
+}
+
+function finalHref() {
+  return evaluate(`(() => {
+    const link = [...document.querySelectorAll('a')]
+      .find((el) => /^FINAL$/.test((el.innerText || '').trim()) && el.getClientRects().length > 0);
+    return link ? link.getAttribute('href') : null;
+  })()`);
+}
+
+async function fetchRoute(href) {
+  return evaluate(`fetch(${JSON.stringify(href)}, { cache: 'no-store' }).then(async (response) => ({
+    status: response.status,
+    body: await response.text(),
+  }))`);
+}
+
+// ---------------------------------------------------------------------------
+// Journeys
+// ---------------------------------------------------------------------------
+const results = [];
+function check(result, label, ok, detail = null) {
+  result.checks.push({ label, ok: Boolean(ok), detail });
+}
+function known(result, label, ok, bug) {
+  if (ok) result.checks.push({ label, ok: true });
+  else result.known.push({ label, bug });
+}
+function surfaceHas(text, needle) {
+  return String(text ?? '').includes(needle);
+}
+
+const journeys = [
+  {
+    id: 'J1',
+    name: 'boot-and-tabs',
+    async run(result) {
+      await send('Page.navigate', { url });
+      await waitFor('ready', `document.readyState === 'complete' && Boolean(document.querySelector('[aria-label="打开右侧边栏"], [aria-label="收起右侧边栏"]'))`);
+      const title = await evaluate('document.title');
+      const body = await evaluate('document.body.innerText');
+      check(result, 'page title', /DSH|本地构建|Local Build/i.test(title), title);
+      check(result, 'BizSim brand', /BizSim/.test(body));
+      check(result, 'no raw dictionary key', !/bizsim\.[a-zA-Z]/.test(body));
+      await openRight();
+      await sleep(500);
+      await clickAria('新标签页');
+      await sleep(600);
+      const pane = await evaluate('document.body.innerText');
+      for (const label of ['BizSim Cockpit', '案件', '推演过程', '推演设置']) {
+        check(result, `guide ${label}`, pane.includes(label));
+      }
+      await closeMenus();
+      check(result, 'no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 4));
+    },
+  },
+  {
+    id: 'J2',
+    name: 'cases-home',
+    async run(result) {
+      const before = hashTree(path.join(workspace, 'runs'));
+      await openCases();
+      const rows = await evaluate(`[...document.querySelectorAll('.bsim-case')].map((el) => el.innerText)`);
+      const text = await shellText('cases');
+      check(result, 'nine fixture cards', rows.length === 9, rows.length);
+      for (const label of ['待你决定', '进行中', '已关闭']) check(result, `group ${label}`, text.includes(label));
+      for (const label of ['旧版', '未就绪', '已阻塞']) check(result, `tag ${label}`, text.includes(label));
+      const after = hashTree(path.join(workspace, 'runs'));
+      check(result, 'read-only cases home', before === after);
+    },
+  },
+  {
+    id: 'J3',
+    name: 'closed-brief',
+    async run(result) {
+      const stateFile = path.join(workspace, 'runs/case-rich/state.json');
+      const ownerBefore = JSON.parse(fs.readFileSync(stateFile, 'utf8')).session_id ?? null;
+      const text = await openCase('case-rich');
+      const ownerAfter = JSON.parse(fs.readFileSync(stateFile, 'utf8')).session_id ?? null;
+      check(result, 'linked case keeps its owner', ownerBefore === ownerAfter, { ownerBefore, ownerAfter });
+      check(result, 'header names the run', text.includes('case-rich'), text.slice(0, 80));
+      for (const label of ['有条件进入', '关键点', '你的决定', '可靠性', 'FINAL']) {
+        check(result, `brief ${label}`, surfaceHas(text, label));
+      }
+      check(result, 'ask folds four options', text.includes('查看全部选项'));
+      const href = await finalHref();
+      check(result, 'FINAL link present', Boolean(href));
+      if (href) {
+        const response = await fetchRoute(href);
+        check(result, 'FINAL 200', response.status === 200, response.status);
+      }
+      // BUG-184: a valid table with a pipe inside inline code is flagged G11,
+      // so the projection degrades this otherwise complete brief.
+      known(result, 'brief is not degraded', !text.includes('部分文件读取失败'), 'BUG-184');
+    },
+  },
+  {
+    id: 'J4',
+    name: 'blocked-brief',
+    async run(result) {
+      const text = await openCase('case-pev-live');
+      check(result, 'blocked next step', text.includes('已阻塞，待人工复核'), text.slice(-200));
+      check(result, 'retry cap named', text.includes('retry cap exhausted'));
+      check(result, 'verdict not passing', text.includes('验证 未通过'));
+      const controls = await evaluate(`document.querySelectorAll('[data-bizsim-shell="cockpit"] .bsim-doc button').length`);
+      check(result, 'no answer control', controls === 0, controls);
+    },
+  },
+  {
+    id: 'J5',
+    name: 'reviewed-hitl',
+    async run(result) {
+      const text = await openCase('case-c2-e2e');
+      check(result, 'review_route is pending', text.includes('待你决定：路线选择'), text.slice(-200));
+      const controls = await evaluate(`document.querySelectorAll('[data-bizsim-shell="cockpit"] .bsim-doc button').length`);
+      check(result, 'no answer control', controls === 0, controls);
+    },
+  },
+  {
+    id: 'J6',
+    name: 'legacy-brief',
+    async run(result) {
+      const text = await openCase('cockpit-smoke');
+      check(result, 'legacy notice', text.includes('这个案件早于决策简报'), text.slice(0, 120));
+      const href = await finalHref();
+      check(result, 'FINAL link present', Boolean(href));
+      if (href) {
+        const response = await fetchRoute(href);
+        check(result, 'legacy FINAL 200', response.status === 200, response.status);
+      }
+    },
+  },
+  {
+    id: 'J7',
+    name: 'not-ready-brief',
+    async run(result) {
+      const text = await openCase('case-notready');
+      check(result, 'not ready', text.includes('未就绪'), text.slice(0, 120));
+      check(result, 'missing brief named', text.includes('简报还没准备好'));
+      check(result, 'no stale call', !text.includes('Cash is not the binding constraint'));
+    },
+  },
+  {
+    id: 'J8',
+    name: 'malformed-brief',
+    async run(result) {
+      const text = await openCase('case-malformed');
+      check(result, 'not ready', text.includes('未就绪'));
+      // A truncated DECISION.json is a read failure, not an absent file. The
+      // current copy says "is not written" and hides the parse error.
+      known(result, 'read failure is named', /读取失败|解析|损坏|Unexpected end/.test(text), 'BUG-186');
+    },
+  },
+  {
+    id: 'J9',
+    name: 'final-containment',
+    async run(result) {
+      const text = await openCase('case-symlink');
+      check(result, 'symlink case opens', text.includes('case-symlink'), text.slice(0, 80));
+      const href = await finalHref();
+      check(result, 'FINAL link present', Boolean(href));
+      if (href) {
+        const response = await fetchRoute(href);
+        check(result, 'symlink refused', response.status === 400, response.status);
+        check(result, 'symlink-final code', response.body.includes('symlink-final'), response.body.slice(0, 120));
+      }
+    },
+  },
+  {
+    id: 'J10',
+    name: 'process-narration',
+    async run(result) {
+      await openCase('case-rich');
+      await focusTab('推演过程');
+      await waitFor('process shell', `Boolean(document.querySelector('[data-bizsim-shell="process"]'))`);
+      const text = await shellText('process');
+      for (const label of ['立项', '已框定', '基准', '已模拟', '已评审', '候选', '已验证', '已关闭']) {
+        check(result, `phase ${label}`, text.includes(label));
+      }
+      check(result, 'technical detail folded', text.includes('技术明细'));
+      check(result, 'no raw gate token in main list', !/check:|PASS|FAIL/.test(text), text.match(/check:[a-z-]+|PASS|FAIL/));
+      // A closed, delivered run is summarized as "待关闭与交付" whenever its
+      // terminal phase is current; the summary contradicts the closed rail.
+      known(result, 'closed summary is delivered', !text.includes('待关闭与交付'), 'BUG-187');
+    },
+  },
+  {
+    id: 'J11',
+    name: 'run-set-refusal',
+    async run(result) {
+      const target = `${workspace}/runs`;
+      const response = await evaluate(`fetch('/bizsim/projection?run=' + encodeURIComponent(${JSON.stringify(target)}), { cache: 'no-store' }).then(async (r) => ({ status: r.status, body: await r.text() }))`);
+      check(result, 'run set 404', response.status === 404, response.status);
+      check(result, 'run-set code', response.body.includes('run-set-as-workspace'), response.body.slice(0, 160));
+    },
+  },
+  {
+    id: 'J12',
+    name: 'no-case-session',
+    async run(result) {
+      await closeMenus();
+      await clickExact('新会话', { top: true });
+      await sleep(1500);
+      await openRight();
+      await focusTab('BizSim Cockpit');
+      await waitFor('cockpit shell', `Boolean(document.querySelector('[data-bizsim-shell="cockpit"]'))`);
+      await sleep(800);
+      const text = await shellText('cockpit');
+      check(result, 'no-case state', text.includes('这个会话还没有打开案件'), text.slice(0, 160));
+      check(result, 'no stale brief', !text.includes('有条件进入') && !text.includes('Cash is not the binding constraint'));
+      // The retired "新建推演" entry no longer exists in the UI; the hint still
+      // names it, so a first-run user is sent to a dead end.
+      known(result, 'empty-state hint names a live entry', !text.includes('新建推演'), 'BUG-188');
+    },
+  },
+  {
+    id: 'J14',
+    name: 'quick-review-process',
+    async run(result) {
+      await openCase('case-c2-e2e');
+      await focusTab('推演过程');
+      await waitFor('process shell', `Boolean(document.querySelector('[data-bizsim-shell="process"]'))`);
+      const text = await shellText('process');
+      check(result, 'panel and PEV are n/a', text.includes('不适用'), text.slice(0, 200));
+      check(result, 'no raw gate token in main list', !/check:|PASS|FAIL/.test(text), text.match(/check:[a-z-]+|PASS|FAIL/));
+      check(result, 'technical detail folded', text.includes('技术明细'));
+    },
+  },
+  {
+    id: 'J13',
+    name: 'settings-write',
+    async run(result) {
+      const runs = path.join(workspace, 'runs');
+      const settings = path.join(runs, '_run-settings.json');
+      const original = fs.existsSync(settings) ? fs.readFileSync(settings, 'utf8') : null;
+      let currentPace = null;
+      try { currentPace = original ? JSON.parse(original).pace : null; } catch { currentPace = null; }
+      const target = currentPace === 'fast'
+        ? { label: '中速 — 2～3 天，评审团 + 红队', pace: 'medium' }
+        : { label: '快 — 半天～1 天，直接判断', pace: 'fast' };
+      const beforeRunHash = hashTree(runs, { skip: ['_run-settings.json'] });
+      try {
+        await focusTab('推演设置');
+        await waitFor('settings shell', `Boolean(document.querySelector('[data-bizsim-shell="cockpit"]'))`);
+        await sleep(500);
+        const clicked = await clickExact(target.label);
+        check(result, 'pace option clicked', clicked);
+        await sleep(1200);
+        const after = fs.existsSync(settings) ? fs.readFileSync(settings, 'utf8') : null;
+        check(result, 'settings file written', after !== original, { before: original, after });
+        let parsed = null;
+        try { parsed = after ? JSON.parse(after) : null; } catch { parsed = null; }
+        check(result, 'settings parsed', Boolean(parsed));
+        check(result, 'saved pace is the clicked one', parsed?.pace === target.pace, { pace: parsed?.pace, expected: target.pace });
+        const afterRunHash = hashTree(runs, { skip: ['_run-settings.json'] });
+        check(result, 'run files untouched', beforeRunHash === afterRunHash);
+      } finally {
+        if (original === null) fs.rmSync(settings, { force: true });
+        else fs.writeFileSync(settings, original);
+      }
+    },
+  },
+];
+
+const wanted = journeys.filter((journey) => only.size === 0 || only.has(journey.id));
+if (wanted.length === 0) {
+  console.error(`journey: --only matched no journey (${[...only].join(',')})`);
+  process.exit(2);
+}
+
+await send('Runtime.enable');
+await send('Page.enable');
+fs.mkdirSync(outDir, { recursive: true });
+for (const journey of wanted) {
+  consoleErrors = [];
+  const result = { id: journey.id, name: journey.name, checks: [], known: [], error: null, consoleErrors: [] };
+  const started = Date.now();
+  try {
+    await journey.run(result);
+  } catch (error) {
+    result.error = error.message;
+  }
+  await sleep(400);
+  result.consoleErrors = [...new Set(consoleErrors)];
+  if (result.id === 'J1' && result.consoleErrors.length > 0) {
+    check(result, 'no late console errors', false, result.consoleErrors.slice(0, 4));
+  }
+  result.ok = !result.error && result.checks.every((entry) => entry.ok);
+  result.durationMs = Date.now() - started;
+  try {
+    await screenshot(path.join(outDir, `${result.id}-${result.name}.png`));
+  } catch {
+    // A dead page still gets its JSON report.
+  }
+  results.push(result);
+  const failed = result.checks.filter((entry) => !entry.ok);
+  console.log(`${result.ok ? 'PASS' : 'FAIL'} ${result.id} ${result.name} (${result.durationMs}ms)${failed.length ? ` — ${failed.map((entry) => entry.label).join('; ')}` : ''}`);
+  for (const finding of result.known) console.log(`  KNOWN ${finding.bug ?? '—'}: ${finding.label}`);
+  if (result.error) console.log(`  ERROR ${result.error}`);
+}
+
+const report = {
+  url,
+  cdp: cdpBase,
+  workspace: path.relative(ROOT, workspace),
+  startedAt: new Date().toISOString(),
+  results,
+  summary: {
+    journeys: results.length,
+    passed: results.filter((result) => result.ok).length,
+    failed: results.filter((result) => !result.ok).length,
+    known: results.reduce((sum, result) => sum + result.known.length, 0),
+  },
+};
+fs.writeFileSync(path.join(outDir, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
+console.log(`report: ${path.relative(ROOT, path.join(outDir, 'report.json'))}`);
+ws.close();
+
+const unexpected = results.filter((result) => !result.ok);
+const knownCount = results.reduce((sum, result) => sum + result.known.length, 0);
+if (unexpected.length > 0 || (strict && knownCount > 0)) process.exit(1);

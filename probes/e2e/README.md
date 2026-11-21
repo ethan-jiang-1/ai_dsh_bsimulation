@@ -85,6 +85,24 @@ A spawn failure (for example a bad `--chrome` path) is caught, the server is
 stopped, and the report still lands. A run that ends in a page-level failure is
 still evidence: the report carries the failure text and a screenshot.
 
+## Browser journeys (no model)
+
+`journey.mjs` reuses a running dev GUI and a Chrome DevTools endpoint and walks
+named journeys over real cases: boot/tabs, the cases home, closed/blocked/
+reviewed/legacy/not-ready/malformed briefs, FINAL containment, process
+narration, the run-set refusal, a no-case session, a settings write, and the
+quick-review process. Each journey records one screenshot and a JSON report; a
+`KNOWN` row names a filed bug.
+
+```sh
+node probes/e2e/journey.mjs --url "$GUI_URL" --cdp http://127.0.0.1:9333 \
+  --workspace runtime/e2e-operator/project --out runtime/e2e/journey
+```
+
+`--fixtures` builds the local fixture runs under `<workspace>/runs` from the
+untracked `runtime/` and `runs/` sets. This is a controlled observation, not a
+keyless gate: it sends no model turn and writes no run file.
+
 ## Model-free page replay
 
 `page-replay.mjs` opens an **existing** session in the page, switches to its

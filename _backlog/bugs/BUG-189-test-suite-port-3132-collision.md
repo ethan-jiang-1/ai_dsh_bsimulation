@@ -1,0 +1,86 @@
+---
+status: 调查中
+opened: 2026-11-21
+severity: P2
+fix: none
+---
+
+# BUG-189: The full test suite fails when the dev GUI occupies port 3132
+
+## 症状
+
+按 [63-dev-environment](../../docs/guides/63-dev-environment.md) 正常启动 dev GUI（默认
+3132）后，运行完整 `pnpm test`，`tests/cli/setup.e2e.mjs` 有一条确定性失败：
+
+```text
+test at tests/cli/setup.e2e.mjs:505:1
+✖ the doctor command setup prints for a no-workspace setup exits 0
+  AssertionError: ... PASS ... WARN workspace: no workspace recorded; pass --workspace <dir> to check one
+  FAIL port: 3132 is in use
+  doctor: FAIL (1 warning(s))
+  1 !== 0
+```
+
+`node checks/test/run.mjs --all` 的结果是 180 files、1550 tests、1549 pass / 1 fail；
+这条失败与产品改动无关，是测试自己把“3132 空闲”当成前提。同一轮里所有显式传
+`--no-port` 的 doctor 测试都过。
+
+## 根因
+
+触发：dev GUI 占据 3132（本仓 agent 日常态；`tools/dev/gui.sh` 冷启动默认 3132）。
+机制：`tests/cli/setup.e2e.mjs` 的 “the doctor command setup prints for a no-workspace
+setup exits 0” 先跑 `bsim setup --home <tmp> --dsh <fake>`，从 stdout 抓出
+`bsim doctor …` 这一行，再原样执行。setup 在没有 `--no-port` 时把默认端口 3132 写进
+打印的 doctor 命令；doctor 的 `port` 检查看到 3132 被占，判 FAIL 并以 1 退出。
+测试没有给这条“打印出来的命令”加 `--no-port`，也没有把端口忙碌当成环境前提。
+owner：`tests/cli/setup.e2e.mjs` 该 case（以及 `setup` 打印 doctor 命令时对默认端口的
+选择）；不是 `doctor` 的 port 判定本身——端口被占报 FAIL 是正确行为。
+boundary：显式 `--no-port` 的 doctor 仍不查端口；真正空闲/忙碌的端口判定不变；
+setup 的打印命令要能直接运行且不依赖宿主机 3132 空闲。
+
+## 复现
+
+```sh
+bash tools/dev/gui.sh --json          # 3132 被占
+node --test --test-name-pattern="the doctor command setup prints for a no-workspace setup exits 0" tests/cli/setup.e2e.mjs
+# 或
+node checks/test/run.mjs --all
+```
+
+Observed：1 fail，`FAIL port: 3132 is in use`。
+Expected：该 case 通过（环境端口忙碌不应让“no-workspace setup”失败），或者测试显式
+声明它需要 3132 空闲并在占用时 skip（可见 skip）。
+
+停掉 dev GUI 后同一 case 通过，说明不是产品回归。
+
+## 本该红的检查
+
+这是测试自身的隔离缺口：`tests/cli/setup.e2e.mjs` 其它 doctor case 都显式
+`--no-port`，唯独“把 setup 打印的命令原样执行”这条没有；测试运行器的 preload 也
+没有为 e2e 测试预留/声明 3132。`pnpm verify:fast` 不含 `pnpm test`，所以这个冲突
+只在完整测试或 pre-push 时暴露。
+
+## 修复编组
+
+- 编组: solo
+- 共同契约: a test that executes a printed command owns the command's environment assumptions; a shared default port is not one.
+- 同组: —
+- 不并组: —
+
+## 修好判据
+
+- 永久回归: `tests/cli/setup.e2e.mjs` :: `the doctor command setup prints for a no-workspace setup exits 0`
+  在 3132 被占时仍通过；实现可以是给抓出的命令追加 `--no-port`，或让 setup 在
+  no-workspace 时不打印端口检查，或在占用时可见 skip 并声明 owner。
+- boundary: 显式端口检查的 doctor case 仍按端口占用返回 FAIL；`--no-port` 行为不变。
+
+## 红绿证据
+
+（待修；本卡只登记，不修。）
+
+## 修复关联
+
+- owner: `tests/cli/setup.e2e.mjs`（该 case）
+- 相邻: `packages/bizsim-pack/scripts/bsim/commands/setup.mjs`（打印 doctor 命令）
+- 运行器: `checks/test/run.mjs`（没有声明 e2e 的宿主机端口前提）
+- 本地证据: `runtime/reports/test/`（gitignored）
