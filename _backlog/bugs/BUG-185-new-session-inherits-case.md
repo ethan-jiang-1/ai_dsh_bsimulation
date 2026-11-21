@@ -1,8 +1,9 @@
 ---
-status: 调查中
+status: 需要人
 opened: 2026-11-21
 severity: P1
 fix: none
+blocked_by: human:owner
 ---
 
 # BUG-185: A new session in the same project inherits the previous case and never reaches the no-case state
@@ -36,23 +37,41 @@ any case：THEN it shows the no-case empty state and its next step”。用户�
 
 ## 根因
 
-触发：同一项目 workspace 里先打开一个案件（`POST /bizsim/session/enter` 把该会话的
-effective working directory 指向 run），再点「新会话」创建第二个会话。
+触发：同一 project workspace 里先打开一个**别人拥有的**案件（`mode: view`），再点
+「新会话」。
 
-机制：`resolveRunForSession`（`packages/bizsim-pack/src/host/workspace.mjs`）在
-session 的 header.cwd 不是 run 时，先查 `workingDirectory.get(session)`；如果返回一个
-run，就直接当 `source: 'binding'`。新会话本身没有 bound run，但 working-directory
-服务返回了上一个会话设置/继承的 run，于是 `/bizsim/projection?session=<new>` 被
-`bindRoute` 改写成 `?run=<case-rich>` 并返回 200。客户端按 `session:<id>` 请求，
-拿到什么就渲染什么，没有第二道所有权检查；因此它无法区分“本会话绑定的 run”和
-“同 workspace 上一个会话残留的 effective directory”。
+证据（本地 session projection cache）：
+`runtime/harness-home/storages/session_projcache/sessions/session-9f376b85-9434-451a-9b5d-2acbb9741ffb.json`
+的 `identity.cwd` 是 project，`inheritedEventCount: 0`，但 `workingDirectory.val` 是
+`.../runs/case-rich`，`sessionListMetadata.blank: true`；`case-rich/state.json` 的
+`session_id` 是 `session-a7dc...`，不是 9f。也就是说 9f 是一个**没有开 turn 的 view
+会话**，它仍是 blank；DSH 的“新会话”按 `summary.blank && summary.cwd === workspace.path`
+复用它（`ui-workspace/src/client/navigation.ts` 的 `createInWorkspace`；`summary.cwd`
+取 `header.cwd`，blank 只在 `turn/start` 时翻 false）。复用的仍是同一个 9f，它的
+effective directory 仍是 case-rich，所以 `/bizsim/projection?session=9f` 返回案件。
 
-责任分层：直接触发点是 pack 的 `resolveRunForSession` 把 `workingDirectory.get`
-当成显式 binding，没有校验 `state.session_id` 是否属于该会话；但 working-directory
-projection 为什么在新会话里是 case-rich（而不是它自己 header.cwd 的 project），
-需要 owner 回查 DSH 的 session projection 是否在新建会话时继承了当前会话状态。
-本卡不把根因只归给 pack；修复至少要在 pack 侧加所有权/显式 view 的判定，并确认
-vendor 侧是否需要重置。
+机制：这是 DSH 的 blank-session 复用与 pack 的 view binding 的组合；不是
+`resolveRunForSession` 把“另一个会话”的 run 误当 binding。`state.session_id` 是
+a7dc，而 view 会话本来就不拥有 run；加严格 ownership 会直接破坏 `mode: view`。
+pack 没有公开的“把这个会话标成非 blank”的入口（blank 只在 `turn/start` 翻转），
+vendor 只读，无法在 pack 侧做出干净修复。
+
+owner：DSH 的 blank-session 复用（`sessionListMetadata`/`summary.cwd`）与 pack 的
+`enterSession` view 语义交界；不是单个 `resolveRunForSession` 分支。
+
+boundary：显式 bind 的会话仍读自己的 run；`mode: view` 仍可读；另一个会话拥有的 run
+仍不能被静默认领；`state.session_id` 不改；多 run 的 no-run 仍 404。
+
+证伪：若复用后的会话 id 与打开案件时的 id 不同，或 `summary.cwd` 变成 run 而不复用，
+则本判断不成立。
+
+**决策：`需要人`。** 三个可行方向都需要用户/上游拍板：
+
+1. **上游 DSH**：blank 复用排除 effective directory 已偏离 `header.cwd` 的会话（推荐；
+   这是 DSH 的 session 语义）。
+2. **产品**：pack 打开 view 时改开 owner 会话，或要求 DSH 提供“不可复用 blank”的公开
+   入口；前者会改变 view 的只读会话边界。
+3. **接受**：新会话回到当前 blank 案件，改 spec/预期；不推荐，和 J12 的 no-case 期望冲突。
 
 owner：`packages/bizsim-pack/src/host/workspace.mjs` 的 `resolveRunForSession`
 （以及 `enterSession` 对 `workingDirectory.set` 的使用方式；必要时回报
