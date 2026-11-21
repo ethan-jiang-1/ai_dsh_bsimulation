@@ -85,7 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-11-21-preventive-quality/](2026-11-21-preventive-quality/README.md) | 为什么已有治理棘轮与产物文法后仍连续出现百余个探索缺陷？应从 DSH FAQ 29/30 与两兄弟仓借鉴什么，并在本仓哪些生产源头、跨消费者接缝和验证资产上做有界试点？ | [preventive-single-owners](../issues/2026-11-21-preventive-single-owners.md)、[keyless-llm-replay](../issues/2026-11-21-keyless-llm-replay.md) | 3 份 |
+| [2026-11-21-preventive-quality/](2026-11-21-preventive-quality/README.md) | 为什么已有治理棘轮与产物文法后仍连续出现百余个探索缺陷？应从 DSH FAQ 29/30 与两兄弟仓借鉴什么，并在本仓哪些生产源头、跨消费者接缝和验证资产上做有界试点？ | [preventive-single-owners](../_archive/issues/2026-11-21-preventive-single-owners.md)、[keyless-llm-replay](../issues/2026-11-21-keyless-llm-replay.md) | 3 份 |
 
 此前各题（产品旅程、workspace 边界、plugin-as-product、插件生命周期、第七维第一/二/三轮大扫除、
 DSH 编排原生契合、测试策略对照、为什么 bug 会漏出、notes 纪律对照、治理棘轮、源码/测试树分组词汇）

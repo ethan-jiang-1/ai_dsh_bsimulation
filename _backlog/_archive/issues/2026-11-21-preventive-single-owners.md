@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-21
 type: Task
+review: agent
+reviewed: 2026-11-21
+reviewer: subagent:f18bac7a-bd11-4ad3-9bf3-edd97a660389
+review_note: AC1: packages/bizsim-pack/scripts/bsim/args.mjs + cli.mjs declarative flag schemas, tests/cli/commands-errors.e2e.mjs, M15 (archived cli-declarative-boundaries). AC2: packages/bizsim-pack/src/lib/pack-id.mjs shippedFiles shared with checks/terms.mjs, tests/lib/case/pack-id.spec.mjs + tests/lib/case/shipped-surface.e2e.mjs (pnpm pack --dry-run), M16. AC3: packages/bizsim-pack/src/lib/document.mjs combined scan, tests/lib/gates/grammar-combinatorial.spec.mjs + tests/contracts/carrier-consistency.spec.mjs, M17. AC4: checks/gates/document-only.mjs scans src/cockpit (ALLOW {}), projection.mjs/process.mjs shared grammar + md.mjs validationVerdict, pendingHitl from ledger.mjs, tests/lib/cockpit/cockpit-process.spec.mjs (human_review_required intact), M19. AC5: routes.mjs finalRoute assertContainedPath, tests/lib/cockpit/cockpit.e2e.mjs (symlinked deliverables parent refused code symlink-final), M18. AC6: src/client/async-guard.mjs shared by store.mjs/settings.mjs, tests/contracts/cockpit-async-interleaving.spec.mjs, M20. AC7: checks/mutants/run.mjs M15..M20, node checks/mutants/run.mjs 20/20 killed. AC8: pnpm verify 21 gates + pnpm test 1548 + pnpm test:coverage + pnpm openspec:check, _backlog/methods/bug-fix.md + docs/testing.md exploratory-exit, subagent:03a855de (2/3) + subagent:f18bac7a (3/3).
 ---
 
 # Issue: 确定性源头预防与跨消费者单一拥有者契约
 
-> 来源研究：[2026-11-21-preventive-quality](../research/2026-11-21-preventive-quality/README.md)（[复发链审计](../research/2026-11-21-preventive-quality/2026-11-21-bsim-recurrence-audit.md) + [预防蓝图](../research/2026-11-21-preventive-quality/2026-11-21-prevention-blueprint.md)）；关联后续卡：[2026-11-21-keyless-llm-replay](2026-11-21-keyless-llm-replay.md)（本卡优先落地）。
+> 来源研究：[2026-11-21-preventive-quality](../../research/2026-11-21-preventive-quality/README.md)（[复发链审计](../../research/2026-11-21-preventive-quality/2026-11-21-bsim-recurrence-audit.md) + [预防蓝图](../../research/2026-11-21-preventive-quality/2026-11-21-prevention-blueprint.md)）；关联后续卡：[2026-11-21-keyless-llm-replay](../../issues/2026-11-21-keyless-llm-replay.md)（本卡优先落地）。
 
 ## 问题与期望结果
 
@@ -20,9 +24,9 @@ type: Task
 
 ## 当前情况
 
-- 已完成一手调研与 HEAD `50a8749` 只读探针复算，见 [2026-11-21-bsim-recurrence-audit.md](../research/2026-11-21-preventive-quality/2026-11-21-bsim-recurrence-audit.md)。
+- 已完成一手调研与 HEAD `50a8749` 只读探针复算，见 [2026-11-21-bsim-recurrence-audit.md](../../research/2026-11-21-preventive-quality/2026-11-21-bsim-recurrence-audit.md)。
 - 尚未创建任何 OpenSpec change，尚未修改产品代码、测试或文档。
-- 活跃探索卡 [2026-11-17-exploratory-tree-move.md](2026-11-17-exploratory-tree-move.md) 已滚动至 1860 行，待本卡启动落地时同步明确其收口/退出边界。
+- 活跃探索卡 [2026-11-17-exploratory-tree-move.md](../../issues/2026-11-17-exploratory-tree-move.md) 已滚动至 1860 行，待本卡启动落地时同步明确其收口/退出边界。
 
 ## 未决问题
 
@@ -36,11 +40,11 @@ type: Task
 
 1. 用户确认本卡范围、3 个 change 的落地顺序与上述兼容取舍；
 2. 按 `1/3 → 2/3 → 3/3` 次序逐个调用 `pnpm openspec:new <change> --issue 2026-11-21-preventive-single-owners --count 3 --this-change <n>/3` 开单、实施、验证、独立审查并归档；
-3. 本卡全部 3 个 change 归档关闭后，再转入 [2026-11-21-keyless-llm-replay](2026-11-21-keyless-llm-replay.md) 的可行性尖峰实验。
+3. 本卡全部 3 个 change 归档关闭后，再转入 [2026-11-21-keyless-llm-replay](../../issues/2026-11-21-keyless-llm-replay.md) 的可行性尖峰实验。
 
 ## 方案与取舍
 
-采用**单一 Issue + 3 个按 OpenSpec 能力边界切分的有界 Change**（满足 `checks/gates/openspec.mjs` 单 change 最多 2 个 capability、最多 4 条 delta requirement 的门禁硬约束，也满足 [issues-to-openspec.md](../methods/issues-to-openspec.md) 的 `N ≤ 3` 原则）：
+采用**单一 Issue + 3 个按 OpenSpec 能力边界切分的有界 Change**（满足 `checks/gates/openspec.mjs` 单 change 最多 2 个 capability、最多 4 条 delta requirement 的门禁硬约束，也满足 [issues-to-openspec.md](../../methods/issues-to-openspec.md) 的 `N ≤ 3` 原则）：
 
 1. **`cli-declarative-boundaries`（1/3，能力：`deployment` + `run-protocol`）**：
    - 将 `packages/bizsim-pack/scripts/bsim/args.mjs` 升级为声明式命令参数规格（显式声明 `boolean` / `string` / `integer` 与路径角色 `workspace` / `runDir` / `outFile`），删除全局手维护 `BOOLEAN_FLAGS` 与 14 个命令中的零散强转。
@@ -55,7 +59,7 @@ type: Task
    - `packages/bizsim-pack/src/cockpit/routes.mjs`（`finalRoute`）改用 `assertContainedPath(run, 'deliverables/FINAL.md', { rejectSymlinks: true })`，封堵父目录 symlink 绕过。
    - `packages/bizsim-pack/src/client/` 抽出单一最新胜出/代际异步资源控制器，统一 `useProjection`、`useProcess`、`useCases` 与 `settings.mjs`（含 `resetSettings` generation 守卫），配套受控 Promise 交错并发套件与 `cockpit` 接线 mutant。
 
-**明确不做**：不新建第 22 个仓库门禁或缺陷/守卫总账；不引入第三方 CLI/Schema/前端状态库；不把 Markdown 产物改成 JSON 双写；不包含 `dsh-llm-replay`（归 [2026-11-21-keyless-llm-replay](2026-11-21-keyless-llm-replay.md)）。
+**明确不做**：不新建第 22 个仓库门禁或缺陷/守卫总账；不引入第三方 CLI/Schema/前端状态库；不把 Markdown 产物改成 JSON 双写；不包含 `dsh-llm-replay`（归 [2026-11-21-keyless-llm-replay](../../issues/2026-11-21-keyless-llm-replay.md)）。
 
 ## 验收标准
 
@@ -80,4 +84,4 @@ type: Task
 
 - change: `cli-declarative-boundaries` (archived 2026-11-21)
 - change: `carrier-grammar-surface-contracts` (archived 2026-11-21)
-- change: `cockpit-single-owner` (proposed)
+- change: `cockpit-single-owner` (archived 2026-11-21)

@@ -6,7 +6,7 @@ type: Task
 
 # Issue: 用真实 dsh-llm-replay 升级静态录制回合快照（Tier-1 keyless）
 
-> 来源研究：[2026-11-21-preventive-quality](../research/2026-11-21-preventive-quality/README.md)（[底座与跨仓借鉴](../research/2026-11-21-preventive-quality/2026-11-21-foundations-and-borrowing.md) + [预防蓝图](../research/2026-11-21-preventive-quality/2026-11-21-prevention-blueprint.md)）；执行次序：在 [2026-11-21-preventive-single-owners](2026-11-21-preventive-single-owners.md) 落地之后推进。
+> 来源研究：[2026-11-21-preventive-quality](../research/2026-11-21-preventive-quality/README.md)（[底座与跨仓借鉴](../research/2026-11-21-preventive-quality/2026-11-21-foundations-and-borrowing.md) + [预防蓝图](../research/2026-11-21-preventive-quality/2026-11-21-prevention-blueprint.md)）；执行次序：在 [2026-11-21-preventive-single-owners](../_archive/issues/2026-11-21-preventive-single-owners.md) 落地之后推进。
 
 ## 问题与期望结果
 
@@ -20,7 +20,7 @@ type: Task
 
 - 已确认 pinned `vendor/dsh/packages/test-support/` 存在 `llm-replay`、`session-snapshot`、`loader-smoke`。
 - 尚未验证在无 `vendor:build` 的 clean-clone 环境下运行 `llm-replay` 的真实依赖链、墙钟耗时、以及是否与 `DSH_BIN` 策略冲突（参见 `docs/evaluation.md` clean-clone 基线）。
-- 本卡保持 `推敲中` 与 `change_count: pending`，排在 [2026-11-21-preventive-single-owners](2026-11-21-preventive-single-owners.md) 之后顺序推进，避免构建不确定性阻塞确定性主干的归档。
+- 本卡保持 `推敲中` 与 `change_count: pending`，排在 [2026-11-21-preventive-single-owners](../_archive/issues/2026-11-21-preventive-single-owners.md) 之后顺序推进，避免构建不确定性阻塞确定性主干的归档。
 
 ## 未决问题
 
@@ -30,7 +30,7 @@ type: Task
 
 ## 下一步
 
-1. 完成 [2026-11-21-preventive-single-owners](2026-11-21-preventive-single-owners.md) 后，为本卡执行 ≤1 工作日的可行性尖峰（验证加载路径、无密钥零外网请求、独立工作区期望与负控）；
+1. 完成 [2026-11-21-preventive-single-owners](../_archive/issues/2026-11-21-preventive-single-owners.md) 后，为本卡执行 ≤1 工作日的可行性尖峰（验证加载路径、无密钥零外网请求、独立工作区期望与负控）；
 2. 根据尖峰结果把 `## Change map` 从 `pending` 决断为 `1`（`keyless-llm-replay-baseline`，能力 `host-boundary`）或 `0`（`none: <no-go 证据>`），随后按 `_backlog/AGENTS.md` 流转至 `待落地` 实施或 `已结` 归档。
 
 ## 方案与取舍
@@ -51,4 +51,4 @@ type: Task
 - changes: none
 - why_this_many: 需先完成时间盒可行性尖峰，确认 `vendor/dsh` `llm-replay` 在 clean-clone 下的构建前提与车道归属，再决断为 `host-boundary` 1 change 落地，或触发 no-go 转 `0` change 收口。
 - not_split_because: 仅涉及单一 `keyless` 回放能力与 `host-boundary` 接缝，若 go 则 1 个 change 即可完整承载。
-- landing_order: 排在 [2026-11-21-preventive-single-owners](2026-11-21-preventive-single-owners.md) 全部 3 个 change 落地之后执行。
+- landing_order: 排在 [2026-11-21-preventive-single-owners](../_archive/issues/2026-11-21-preventive-single-owners.md) 全部 3 个 change 落地之后执行。
