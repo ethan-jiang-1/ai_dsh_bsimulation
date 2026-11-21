@@ -5,7 +5,7 @@ import { readState } from '../state.mjs';
 import { isRecord } from '../value.mjs';
 import { parseDocument, registerRows } from '../document.mjs';
 
-const REQUIRED_COLUMNS = [
+export const REQUIRED_COLUMNS = [
   'basis_id',
   'role',
   'source_ref',
@@ -15,6 +15,9 @@ const REQUIRED_COLUMNS = [
   'status',
   'route_or_revisit',
 ];
+
+/** The two required sections a scaffolded BASIS.md must declare. */
+export const BASIS_SECTIONS = ['Readiness Summary', 'Basis Items'];
 
 const FRAME_ROLES = ['constraint', 'decision_preference'];
 

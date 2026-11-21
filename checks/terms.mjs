@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { shippedFiles } from '../packages/bizsim-pack/src/lib/pack-id.mjs';
 
 /**
  * Retired vocabulary. A live carrier may not reintroduce these words; the
@@ -82,41 +83,22 @@ function walkMarkdown(root, rel, out) {
  * degrades to the contract set instead of throwing.
  */
 /** The files `files` ships, in order (`!` removes, later entries re-include). */
-function shippedPackFiles(base, entries) {
-  const shipped = new Set();
-  const files = walkPack(base);
-  for (const entry of entries) {
-    const pattern = String(entry).replace(/^\.\//, '');
-    const exclude = pattern.startsWith('!');
-    const bare = exclude ? pattern.slice(1) : pattern;
-    const matchers = [globToRegExp(bare)];
-    try {
-      if (fs.statSync(path.join(base, bare)).isDirectory()) matchers.push(globToRegExp(`${bare}/**`));
-    } catch {
-      // a file entry: the exact matcher is enough
-    }
-    for (const file of files) {
-      if (!matchers.some((matcher) => matcher.test(file))) continue;
-      if (exclude) shipped.delete(file);
-      else shipped.add(file);
-    }
-  }
-  return shipped;
-}
-
+/**
+ * The shipped Markdown is derived from `package.json#files` through the pack's one
+ * `shippedFiles` owner (`packages/bizsim-pack/src/lib/pack-id.mjs`), never re-walked
+ * here: a new shipped tree is scanned because it ships, and a second walk would drift
+ * from the identity the digest covers (BUG-105, BUG-125/126).
+ */
 function packagedMarkdown(root) {
   const out = [];
-  let entries = [];
+  const base = path.join(root, 'packages/bizsim-pack');
+  let manifest;
   try {
-    const manifest = JSON.parse(fs.readFileSync(path.join(root, PACK_FILE), 'utf8'));
-    if (Array.isArray(manifest.files)) entries = manifest.files;
+    manifest = JSON.parse(fs.readFileSync(path.join(root, PACK_FILE), 'utf8'));
   } catch {
     return out;
   }
-  const base = path.join(root, 'packages/bizsim-pack');
-  // A walk, not a glob: `pnpm pack` ships dot-named files and directories, and the
-  // ordered entries decide what actually ships (`!` removes, a later entry re-includes).
-  for (const rel of shippedPackFiles(base, entries)) {
+  for (const rel of shippedFiles(base, manifest)) {
     if (!rel.endsWith('.md')) continue;
     out.push(path.posix.join('packages/bizsim-pack', rel));
   }
@@ -152,54 +134,6 @@ export function retiredHits(text) {
     }
   });
   return hits;
-}
-
-/** A manifest glob as a RegExp over posix relative paths (`**` crosses directories). */
-function globToRegExp(glob) {
-  let out = '^';
-  for (let i = 0; i < glob.length; i += 1) {
-    const char = glob[i];
-    if (char === '*') {
-      if (glob[i + 1] === '*') {
-        if (glob[i + 2] === '/') {
-          out += '(?:.*/)?';
-          i += 2;
-        } else {
-          out += '.*';
-          i += 1;
-        }
-      } else {
-        out += '[^/]*';
-      }
-    } else if (char === '?') {
-      out += '[^/]';
-    } else {
-      out += char.replace(/[.+^${}()|[\]\\]/g, '\\$&');
-    }
-  }
-  return new RegExp(`${out}$`);
-}
-
-/** Regular files under `root` as posix relative paths; no node_modules, no symlinks. */
-function walkPack(root) {
-  const files = [];
-  const visit = (rel) => {
-    let entries = [];
-    try {
-      entries = fs.readdirSync(rel === '' ? root : path.join(root, rel), { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      if (entry.name === 'node_modules' || entry.name === '.git') continue;
-      const child = rel === '' ? entry.name : `${rel}/${entry.name}`;
-      if (entry.isSymbolicLink()) continue;
-      if (entry.isDirectory()) visit(child);
-      else if (entry.isFile()) files.push(child);
-    }
-  };
-  visit('');
-  return files;
 }
 
 export function checkTerms(root) {

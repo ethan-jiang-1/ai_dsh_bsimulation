@@ -17,11 +17,11 @@ exists; `closed` is terminal. Delete the copy if the run is not terminal.
 
 ## Scenario table
 
-## Key judgments (D-*)
+## Key judgments
 
-## Expert panel: consensus, dissent, conditions
+## Expert panel
 
-## Red team: failure modes and kill criteria
+## Red team
 
 ## Risks and triggers
 

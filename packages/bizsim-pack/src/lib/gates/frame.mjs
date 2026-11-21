@@ -11,6 +11,19 @@ function placeholder(value) {
   return text === '' || /^(<.*>|TBD|TODO)$/i.test(text);
 }
 
+/** The required prose sections a filled GOAL.md must declare. */
+export const FRAME_SECTIONS = ['Objective', 'Intended outcome', 'Decision owner', 'Non-goals', 'Risk posture'];
+
+/** The required/optional tables a filled GOAL.md must declare, with their id and fields. */
+export const FRAME_TABLES = [
+  { heading: 'Success measures', idPattern: /^SM-\d+$/, fields: ['measure', 'target', 'horizon', 'owner'], required: true },
+  { heading: 'Fixed constraints', idPattern: /^FC-\d+$/, fields: ['constraint', 'source'], required: true },
+  { heading: 'Decision preferences', idPattern: /^DP-\d+$/, fields: ['preference', 'tradeoff'], required: false },
+];
+
+/** The run-posture section required at schema >= 11. */
+export const FRAME_POSTURE_SECTION = 'Run posture';
+
 function checkTable(text, heading, idPattern, fields, errors, { required = true } = {}) {
   const table = sectionTable(text, heading);
   if (!table) {
@@ -58,14 +71,14 @@ export function checkFrame(runDir) {
     errors.push('missing frame/GOAL.md');
   } else {
     const text = read(file);
-    for (const heading of ['Objective', 'Intended outcome', 'Decision owner', 'Non-goals', 'Risk posture']) {
+    for (const heading of FRAME_SECTIONS) {
       const body = sectionBody(text, heading);
       if (body === null) errors.push(`frame missing ## ${heading}`);
       else if (placeholder(body)) errors.push(`frame ## ${heading} is empty or a placeholder`);
     }
-    checkTable(text, 'Success measures', /^SM-\d+$/, ['measure', 'target', 'horizon', 'owner'], errors);
-    checkTable(text, 'Fixed constraints', /^FC-\d+$/, ['constraint', 'source'], errors);
-    checkTable(text, 'Decision preferences', /^DP-\d+$/, ['preference', 'tradeoff'], errors, { required: false });
+    for (const table of FRAME_TABLES) {
+      checkTable(text, table.heading, table.idPattern, table.fields, errors, { required: table.required });
+    }
     if (state.run_schema_version >= 11) {
       const posture = parsePosture(text);
       if (!posture.present) errors.push('missing ## Run posture table');

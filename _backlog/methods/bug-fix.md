@@ -355,6 +355,13 @@ Do not close a carried card with the primary's note: that is batch evidence, not
 a per-symptom proof. If the missed check face needs a new gate or test space,
 open an issue; do not expand the fix into a test-infrastructure project.
 
+- **graduate the class, not the symptom** — a fix that only patches the call
+  site while the mechanism lives in a duplicated fact or a per-entry obligation
+  graduates nothing. The repair must answer one question: `删掉了哪份事实副本或
+  调用者义务` — which second copy of a fact, or which obligation every entry had
+  to remember by hand, did this diff delete and hand to one owner? If the answer
+  is "none, I fixed this one line", the same bug will reappear at the next entry.
+
 ## Stop conditions
 
 Stop and return to the card, or open an issue, when:
@@ -372,6 +379,17 @@ Stop and return to the card, or open an issue, when:
   rest;
 - a member has no symptom or no regression it can call its own — it does not
   belong in the cluster.
+
+## Exploratory exit
+
+An exploratory probe that keeps turning up neighbors is not "more testing"; it is
+evidence the fact still has more than one owner. Stop widening the corpus when
+the same mechanism has already produced a sibling in the same class: record the
+class, name the duplicated fact or per-entry obligation the repair deletes
+(`删掉了哪份事实副本或调用者义务`), and open one carrier — an issue → OpenSpec
+change — that deletes it. The exit boundary is the class, not a card count or a
+timebox, and the closeout is the archived change plus its mutation guard, not a
+new standing ledger or gate.
 
 ## Anti-patterns
 

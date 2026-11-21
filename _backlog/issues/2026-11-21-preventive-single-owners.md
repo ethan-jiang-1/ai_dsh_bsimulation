@@ -79,3 +79,4 @@ type: Task
 ## 落地关联
 
 - change: `cli-declarative-boundaries` (archived 2026-11-21)
+- change: `carrier-grammar-surface-contracts` (proposed)

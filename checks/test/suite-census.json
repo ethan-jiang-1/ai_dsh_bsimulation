@@ -305,6 +305,10 @@
       "lane": "spec",
       "tests": 5
     },
+    "tests/contracts/carrier-consistency.spec.mjs": {
+      "lane": "spec",
+      "tests": 7
+    },
     "tests/contracts/checks-layout.spec.mjs": {
       "lane": "spec",
       "tests": 5
@@ -475,11 +479,15 @@
     },
     "tests/lib/case/pack-id.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 11
     },
     "tests/lib/case/portability.e2e.mjs": {
       "lane": "e2e",
       "tests": 8
+    },
+    "tests/lib/case/shipped-surface.e2e.mjs": {
+      "lane": "e2e",
+      "tests": 1
     },
     "tests/lib/cockpit/cockpit-cases.e2e.mjs": {
       "lane": "e2e",
@@ -560,6 +568,10 @@
     "tests/lib/gates/gates.spec.mjs": {
       "lane": "spec",
       "tests": 7
+    },
+    "tests/lib/gates/grammar-combinatorial.spec.mjs": {
+      "lane": "spec",
+      "tests": 9
     },
     "tests/lib/gates/grammar-corpus.spec.mjs": {
       "lane": "spec",

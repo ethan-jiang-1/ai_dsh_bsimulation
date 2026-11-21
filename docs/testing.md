@@ -90,18 +90,33 @@ cross rows; give each row its own evidence.
 4. **Visible skip.** A skipped case is a hole, not a pass. The runner fails a
    required lane when a case is skipped; an empty lane names its owner.
 
+## Class graduation and the exploratory exit
+
+A change graduates a defect class only when it deletes the duplicated fact or
+per-entry obligation that produced it — the check is `删掉了哪份事实副本或调用者
+义务` (which second copy, or which hand-remembered duty, did the diff remove and
+hand to one owner). A test that widens the corpus without deleting the copy is
+exploration, not graduation.
+
+Exploration ends at the class boundary, not at a card count or a timebox: when
+the same mechanism has already yielded a sibling in the same class, stop probing,
+name the copy/obligation, and open one carrier (issue → OpenSpec change) that
+removes it. The closeout is the archived change plus its wiring mutant in
+`checks/mutants/run.mjs`; no new standing ledger or gate is added.
+
 ## Kill-rate baseline
 
-`pnpm test:mutants` injects fourteen canonical defects — fence-blind heading and
+`pnpm test:mutants` injects seventeen canonical defects — fence-blind heading and
 table, header case, header scope, duplicate heading, table width, second table,
 run-set root, sibling prefix, non-transactional write, panel fence-blind report,
-cross-workspace receipt, unchecked symlink segment, and skipped transaction
-rollback — runs the narrowest gate/CLI suite that should notice each, and
-restores the file with `git checkout`. It refuses a dirty tree and runs at
-pre-push and `release:smoke`, not on every commit.
+cross-workspace receipt, unchecked symlink segment, skipped transaction
+rollback, valueless flag coercion, a dropped `shippedFiles` `./` prefix, and an
+inline-code comment marker that reopens G21 — runs the narrowest gate/CLI suite
+that should notice each, and restores the file with `git checkout`. It refuses a
+dirty tree and runs at pre-push and `release:smoke`, not on every commit.
 
 A survivor is a hole in the assets, not a product verdict: add a document under
-`tests/fixtures/grammar/` or a case to the suite it names. The current fourteen
+`tests/fixtures/grammar/` or a case to the suite it names. The current seventeen
 are all killed; the first baseline run was 7/10.
 
 A selected mutant whose `suite` is missing or not a regular file is a
@@ -118,7 +133,7 @@ mutant id: a missing value or an unknown id exits 2 without running a mutation.
 pnpm test:spec      # the cheap lane while iterating
 pnpm test:e2e       # the suites that spawn the product
 pnpm test           # all lanes, one process
-pnpm test:mutants   # the fourteen-defect kill-rate baseline (clean tree; pre-push/release)
+pnpm test:mutants   # the seventeen-defect kill-rate baseline (clean tree; pre-push/release)
 pnpm test:coverage  # all lanes + the floor in checks/test/run.mjs
 pnpm verify         # structure, pack, install, docs
 ```

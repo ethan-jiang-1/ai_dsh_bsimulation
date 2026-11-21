@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compareAgentPack, packIdentity } from '../../../packages/bizsim-pack/src/lib/pack-id.mjs';
+import { compareAgentPack, packIdentity, shippedFiles } from '../../../packages/bizsim-pack/src/lib/pack-id.mjs';
 
 const PACK = path.resolve(fileURLToPath(new URL('../../..', import.meta.url)), 'packages/bizsim-pack');
 
@@ -99,4 +99,73 @@ test('compareAgentPack distinguishes match, mismatch, and unpinned', () => {
   const accepted = { digest: 'b'.repeat(64), behavior_digest: 'c'.repeat(64) };
   assert.equal(compareAgentPack({ ...current, behaviorDigest: 'a'.repeat(64) }, current, accepted).status, 'accepted');
   assert.equal(compareAgentPack({ ...current, behaviorDigest: 'a'.repeat(64) }, current, null).status, 'mismatch');
+});
+
+/**
+ * `shippedFiles` is the single owner of the pack's shipped surface, shared by
+ * `packIdentity` and `checks/terms.mjs`. These fixtures exercise the edges that
+ * previously forked into two copies: bare directory entries, `./` prefixes,
+ * dotfiles, and ordered `!` exclusions/re-inclusions.
+ */
+function shippedFixture(files, entries) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-shipped-'));
+  fs.writeFileSync(path.join(root, 'package.json'), '{}');
+  for (const rel of files) {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), 'x');
+  }
+  return { root, manifest: { files: entries } };
+}
+
+test('shippedFiles expands a bare directory entry and keeps the manifest', () => {
+  const { root, manifest } = shippedFixture(
+    ['presets/lead/skills/a/SKILL.md', 'scaffold/templates/x.md', 'src/lib/x.mjs'],
+    ['presets', 'src/lib/x.mjs'],
+  );
+  assert.deepEqual([...shippedFiles(root, manifest)].sort(), [
+    'package.json',
+    'presets/lead/skills/a/SKILL.md',
+    'src/lib/x.mjs',
+  ]);
+});
+
+test('shippedFiles normalises a ./ prefix', () => {
+  const { root, manifest } = shippedFixture(['presets/a.md'], ['./presets/**']);
+  assert.deepEqual([...shippedFiles(root, manifest)].sort(), ['package.json', 'presets/a.md']);
+});
+
+test('shippedFiles ships dotfiles and honours ordered ! exclusions and re-inclusions', () => {
+  const { root, manifest } = shippedFixture(
+    ['src/.probe.md', 'src/client/a.mjs', 'src/client/client.js', 'src/lib/x.mjs'],
+    ['src/**', '!src/client/**', 'src/client/client.js'],
+  );
+  assert.deepEqual([...shippedFiles(root, manifest)].sort(), [
+    'package.json',
+    'src/.probe.md',
+    'src/client/client.js',
+    'src/lib/x.mjs',
+  ]);
+});
+
+test('shippedFiles skips node_modules and tarball residue', () => {
+  const { root, manifest } = shippedFixture(
+    ['src/a.mjs', 'node_modules/x/y.js', 'src/pack.tgz'],
+    ['src/**'],
+  );
+  assert.deepEqual([...shippedFiles(root, manifest)].sort(), ['package.json', 'src/a.mjs']);
+});
+
+test('shippedFiles always ships the manifest and the readme/license when present', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-shipped-auto-'));
+  fs.writeFileSync(path.join(root, 'package.json'), '{}');
+  fs.writeFileSync(path.join(root, 'README.md'), 'readme');
+  fs.writeFileSync(path.join(root, 'LICENSE'), 'license');
+  fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'src/a.mjs'), 'x');
+  assert.deepEqual([...shippedFiles(root, { files: ['src/**'] })].sort(), [
+    'LICENSE',
+    'README.md',
+    'package.json',
+    'src/a.mjs',
+  ]);
 });

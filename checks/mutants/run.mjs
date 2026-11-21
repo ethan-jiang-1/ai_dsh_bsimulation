@@ -28,19 +28,19 @@ export const MUTANTS = [
     file: 'packages/bizsim-pack/src/lib/document.mjs',
     from: `  for (let index = 0; index < lines.length; index += 1) {
     if (flags[index]) continue;
-    const match = lines[index].match(HEADING);`,
+    const match = visible[index].match(HEADING);`,
     to: `  for (let index = 0; index < lines.length; index += 1) {
-    const match = lines[index].match(HEADING);`,
+    const match = visible[index].match(HEADING);`,
     suite: 'tests/lib/gates/artifact-gates.spec.mjs',
   },
   {
     id: 'M2',
     name: 'fence-blind table',
     file: 'packages/bizsim-pack/src/lib/document.mjs',
-    from: `    if (flags[index] || !isTableLine(lines[index])) continue;`,
-    to: `    if (!isTableLine(lines[index])) continue;`,
-    alsoFrom: `    while (index < lines.length && !flags[index] && isTableLine(lines[index])) {`,
-    alsoTo: `    while (index < lines.length && isTableLine(lines[index])) {`,
+    from: `    if (flags[index] || !isTableLine(visible[index])) continue;`,
+    to: `    if (!isTableLine(visible[index])) continue;`,
+    alsoFrom: `    while (index < lines.length && !flags[index] && isTableLine(visible[index])) {`,
+    alsoTo: `    while (index < lines.length && isTableLine(visible[index])) {`,
     suite: 'tests/lib/gates/grammar-corpus.spec.mjs',
   },
   {
@@ -150,6 +150,22 @@ export const MUTANTS = [
     alsoFrom: `    if (typeof value === 'boolean') throw missingValueError(key, spec);`,
     alsoTo: `    if (typeof value === 'boolean') continue;`,
     suite: 'tests/cli/commands-errors.e2e.mjs',
+  },
+  {
+    id: 'M16',
+    name: 'shippedFiles ./ prefix dropped',
+    file: 'packages/bizsim-pack/src/lib/pack-id.mjs',
+    from: `    const pattern = String(entry).replace(/^\\.\\//, '');`,
+    to: `    const pattern = String(entry);`,
+    suite: 'tests/lib/case/pack-id.spec.mjs',
+  },
+  {
+    id: 'M17',
+    name: 'inline code does not hide comment markers',
+    file: 'packages/bizsim-pack/src/lib/document.mjs',
+    from: `      if (tick >= 0 && (start < 0 || tick < start)) {`,
+    to: `      if (false) {`,
+    suite: 'tests/lib/gates/grammar-combinatorial.spec.mjs',
   },
 ];
 

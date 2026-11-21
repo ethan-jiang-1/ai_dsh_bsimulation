@@ -3,7 +3,7 @@
 > Read when: you are changing the pack, the install surface, the cockpit
 > documents, the distribution contract, or a README fact that a test repeats.
 
-Thirty `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
+Thirty-one `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
 no child process, no model, no browser. They assert the **written and shipped
 contract** — the pack's assembled surface, the install and distribution
 promises, the cockpit documents, the authority carriers, and the traceability
@@ -20,6 +20,7 @@ policy suites stay under `tests/checks/`.
 | `archive-authority.spec.mjs` | a live page cites a decision, not an archived card, as the reason |
 | `authority.spec.mjs` | authority carriers describe the pinned submodule, not a tracked copy |
 | `checks-layout.spec.mjs` | the `tests/checks/` tree is subject-grouped and its map is complete |
+| `carrier-consistency.spec.mjs` | every phase is advance-reachable from a shipped skill and every gate template heading matches its gate constant |
 | `client-harness.spec.mjs` | every client contract suite imports the shared harness |
 | `client-modules.spec.mjs` | `client.js` is the fresh build of the module graph |
 | `cockpit-client.spec.mjs` | the pack declares its client bundle and package edges |

@@ -8,7 +8,8 @@ description: Use when the run is framed and the Lead must build the Simulation B
 Output: `basis/BASIS.md` (human) + `basis/basis.json` (machine) +
 `basis/sources.json` (the source ledger). The BP is `SRC-1`.
 
-For every simulation-relevant item, emit one `B-*` row with:
+For every simulation-relevant item, emit one `B-*` row in the `## Basis Items`
+table with:
 
 ```text
 basis_id | role | source_ref | value_kind | value | unit | time_scope |
@@ -49,6 +50,8 @@ Rules:
   `bsim calc` writes the computed output, not the model.
 - Then run `./bin/bsim check <run> --gate basis` and
   `./bin/bsim check <run> --gate sources`.
+- Advance the phase to `basis` before authorizing:
+  `./bin/bsim advance <run> --to basis`.
 - Authorize the material basis before simulation, as its own control Ask
   outside the H0/H1/H2 checkpoint cards. First compute and show the current
   digest and a material summary (B-* row count, decision-critical gaps and

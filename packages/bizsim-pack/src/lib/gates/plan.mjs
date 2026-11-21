@@ -6,7 +6,7 @@ import { readState } from '../state.mjs';
 
 const LEVELS = ['sketch', 'draft', 'candidate'];
 
-const TABLES = {
+export const TABLES = {
   'Plan At A Glance': { level: 'sketch', columns: ['item', 'statement', 'linked D-ID or assumption'] },
   'Decision Basis': { level: 'sketch', columns: ['claim', 'linked D-ID / assumption', 'review status', 'evidence', 'plan effect', 'validation route'] },
   'Scenario Fit': { level: 'sketch', columns: ['scenario', 'why this path fits', 'key assumption', 'trigger'] },

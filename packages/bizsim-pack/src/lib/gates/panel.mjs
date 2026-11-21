@@ -40,7 +40,7 @@ function checkBrief(text, runId = null) {
   return errors;
 }
 
-const PANEL_REPORTS = ['consensus', 'dissent', 'conditions', 'unanswered'];
+export const PANEL_REPORTS = ['consensus', 'dissent', 'conditions', 'unanswered'];
 const PLACEHOLDER_REPORT = /^(tbd|todo|pending|n\/a|<.*>|-|—)$/i;
 
 /** The content of one report: a real grammar section or a document-header key. */

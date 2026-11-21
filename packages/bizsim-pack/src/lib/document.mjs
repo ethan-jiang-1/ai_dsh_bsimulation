@@ -93,82 +93,135 @@ export function normalizeHeading(name) {
   return String(name ?? '').replace(/^#+\s*/, '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-/** G4/G9: mark fence markers and fenced content. An unclosed fence is an issue. */
-export function scanFences(lines) {
-  const flags = new Array(lines.length).fill(false);
-  const issues = [];
-  let open = null;
-  for (let index = 0; index < lines.length; index += 1) {
-    const match = lines[index].match(/^\s*(`{3,}|~{3,})(.*)$/);
-    if (match) {
-      const char = match[1][0];
-      const length = match[1].length;
-      if (open === null) {
-        open = { char, length, index };
-        flags[index] = true;
+/**
+ * Strip HTML comments from one top-level line, hiding comment markers inside
+ * inline backtick code spans. Returns the visible text, whether any comment
+ * marker was touched, and whether a comment is left open at the end of the line.
+ */
+function stripComments(line) {
+  let rest = String(line);
+  let text = '';
+  let touched = false;
+  let open = false;
+  while (rest !== '') {
+    if (!open) {
+      const tick = rest.indexOf('`');
+      const start = rest.indexOf('<!--');
+      if (tick >= 0 && (start < 0 || tick < start)) {
+        // An inline code span hides its content from comment detection.
+        text += rest.slice(0, tick);
+        let run = 1;
+        while (rest[tick + run] === '`') run += 1;
+        const delim = '`'.repeat(run);
+        const close = rest.indexOf(delim, tick + run);
+        if (close < 0) {
+          text += rest.slice(tick);
+          rest = '';
+        } else {
+          text += rest.slice(tick, close + run);
+          rest = rest.slice(close + run);
+        }
         continue;
       }
-      if (char === open.char && length >= open.length) {
-        open = null;
-        flags[index] = true;
+      if (start < 0) {
+        text += rest;
+        rest = '';
         continue;
       }
-      flags[index] = true;
+      text += rest.slice(0, start);
+      rest = rest.slice(start + 4);
+      open = true;
+      touched = true;
       continue;
     }
-    if (open !== null) flags[index] = true;
+    const end = rest.indexOf('-->');
+    touched = true;
+    if (end < 0) {
+      rest = '';
+    } else {
+      rest = rest.slice(end + 3);
+      open = false;
+    }
   }
-  if (open !== null) {
-    issues.push({ rule: RULE.FENCE, message: `fence opened at line ${open.index + 1} is never closed` });
+  return { text, touched, open };
+}
+
+/**
+ * One pass over the lines that resolves the mutual precedence between fences and
+ * comments: a fence marker inside an HTML comment is comment content (never G4),
+ * an `<!--` inside a fence is literal text (never G21), and an inline backtick
+ * code span hides its `<!--`/`-->` from comment detection.
+ */
+function scanStructure(lines) {
+  const fences = new Array(lines.length).fill(false);
+  const comments = new Array(lines.length).fill(false);
+  const visible = new Array(lines.length);
+  const issues = [];
+  let openFence = null;
+  let inComment = false;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = String(lines[index]);
+    if (openFence !== null) {
+      const match = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
+      if (match && match[1][0] === openFence.char && match[1].length >= openFence.length) {
+        openFence = null;
+        fences[index] = true;
+        visible[index] = line;
+      } else {
+        fences[index] = true;
+        visible[index] = line;
+      }
+      continue;
+    }
+    if (inComment) {
+      comments[index] = true;
+      const end = line.indexOf('-->');
+      if (end < 0) {
+        visible[index] = '';
+      } else {
+        visible[index] = line.slice(end + 3);
+        inComment = false;
+      }
+      continue;
+    }
+    const match = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
+    if (match) {
+      openFence = { char: match[1][0], length: match[1].length, index };
+      fences[index] = true;
+      visible[index] = line;
+      continue;
+    }
+    const stripped = stripComments(line);
+    visible[index] = stripped.text;
+    if (stripped.touched) comments[index] = true;
+    if (stripped.open) inComment = true;
   }
-  return { flags, issues };
+  if (openFence !== null) {
+    issues.push({ rule: RULE.FENCE, message: `fence opened at line ${openFence.index + 1} is never closed` });
+  }
+  if (inComment) {
+    issues.push({ rule: RULE.COMMENT, message: 'an HTML comment is never closed' });
+  }
+  return { fences, comments, visible, issues };
+}
+
+/** G4/G9: mark fence markers and fenced content. An unclosed fence is an issue. */
+export function scanFences(lines) {
+  const structure = scanStructure(lines);
+  return { flags: structure.fences, issues: structure.issues.filter((issue) => issue.rule === RULE.FENCE) };
 }
 
 /**
  * G21: HTML comment regions are invisible to structure. Fenced lines are literal
  * text (a `<!--` inside a fence is not a comment). An unclosed comment is an issue.
  */
-export function scanComments(lines, fences) {
-  const flags = new Array(lines.length).fill(false);
-  const visible = new Array(lines.length);
-  const issues = [];
-  let open = false;
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = String(lines[index]);
-    if (fences[index]) {
-      visible[index] = line;
-      continue;
-    }
-    let rest = line;
-    let text = '';
-    let touched = false;
-    for (;;) {
-      if (!open) {
-        const start = rest.indexOf('<!--');
-        if (start < 0) {
-          text += rest;
-          break;
-        }
-        text += rest.slice(0, start);
-        rest = rest.slice(start + 4);
-        open = true;
-        touched = true;
-        continue;
-      }
-      const end = rest.indexOf('-->');
-      touched = true;
-      if (end < 0) {
-        rest = '';
-        break;
-      }
-      rest = rest.slice(end + 3);
-      open = false;
-    }
-    flags[index] = touched;
-    visible[index] = text;
-  }
-  if (open) issues.push({ rule: RULE.COMMENT, message: 'an HTML comment is never closed' });
-  return { flags, visible, issues };
+export function scanComments(lines, _fences) {
+  const structure = scanStructure(lines);
+  return {
+    flags: structure.comments,
+    visible: structure.visible,
+    issues: structure.issues.filter((issue) => issue.rule === RULE.COMMENT),
+  };
 }
 
 const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/;
@@ -273,11 +326,10 @@ function wireSectionHierarchy(sections, byName, headings) {
  */
 export function parseDocument(text) {
   const lines = normalizeLines(text);
-  const fences = scanFences(lines);
-  const comments = scanComments(lines, fences.flags);
-  const flags = fences.flags;
-  const visible = comments.visible;
-  const issues = [...fences.issues, ...comments.issues];
+  const structure = scanStructure(lines);
+  const flags = structure.fences;
+  const visible = structure.visible;
+  const issues = structure.issues;
 
   const sections = [];
   const byName = new Map();
@@ -374,7 +426,7 @@ export function parseDocument(text) {
     lines,
     visible,
     fences: flags,
-    comments: comments.flags,
+    comments: structure.comments,
     issues,
     sections,
     byName,

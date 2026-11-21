@@ -72,7 +72,7 @@ function globToRegExp(glob) {
   return new RegExp(`${out}$`);
 }
 
-/** Regular files under `root` as posix relative paths; no node_modules, no symlinks. */
+/** Regular files under `root` as posix relative paths; no node_modules, symlinks, or build residue. */
 function walkPack(root) {
   const files = [];
   const visit = (rel) => {
@@ -84,6 +84,7 @@ function walkPack(root) {
     }
     for (const entry of entries) {
       if (entry.name === 'node_modules' || entry.name === '.git') continue;
+      if (entry.name === '.DS_Store' || entry.name.endsWith('.tgz')) continue;
       const child = rel === '' ? entry.name : `${rel}/${entry.name}`;
       if (entry.isSymbolicLink()) continue;
       if (entry.isDirectory()) visit(child);
@@ -94,21 +95,31 @@ function walkPack(root) {
   return files;
 }
 
+/** Files `pnpm pack` ships regardless of `files`, when they exist (npm packlist). */
+const ALWAYS_SHIPPED = ['package.json', 'README.md', 'LICENSE'];
+
 /**
  * The files the artifact ships, from `package.json#files` in order (`!` entries remove,
- * later entries re-include), plus the manifest. A walk, not a glob: `pnpm pack` ships
- * dot-named entries and the identity must describe the installed surface (BUG-118,
- * BUG-125).
+ * later entries re-include), plus the manifest and the always-shipped README/LICENSE.
+ * A walk, not a glob: `pnpm pack` ships dot-named entries and the identity must describe
+ * the installed surface (BUG-118, BUG-125). Bare directory entries and `./` prefixes are
+ * normalised so both `packIdentity` and `checks/terms.mjs` agree with the packager.
  */
-function shippedFiles(root, manifest) {
-  const shipped = new Set(['package.json']);
+export function shippedFiles(root, manifest) {
+  const shipped = new Set(ALWAYS_SHIPPED.filter((rel) => fs.existsSync(path.join(root, rel))));
   const files = walkPack(root);
   for (const entry of Array.isArray(manifest.files) ? manifest.files : []) {
-    const pattern = String(entry);
+    const pattern = String(entry).replace(/^\.\//, '');
     const exclude = pattern.startsWith('!');
-    const matcher = globToRegExp(exclude ? pattern.slice(1) : pattern);
+    const bare = exclude ? pattern.slice(1) : pattern;
+    const matchers = [globToRegExp(bare)];
+    try {
+      if (fs.statSync(path.join(root, bare)).isDirectory()) matchers.push(globToRegExp(`${bare}/**`));
+    } catch {
+      // a file entry: the exact matcher is enough
+    }
     for (const rel of files) {
-      if (!matcher.test(rel)) continue;
+      if (!matchers.some((matcher) => matcher.test(rel))) continue;
       if (exclude) shipped.delete(rel);
       else shipped.add(rel);
     }
