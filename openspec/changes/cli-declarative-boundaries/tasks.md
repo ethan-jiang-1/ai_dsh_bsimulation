@@ -20,7 +20,7 @@
 ## Delivery Record
 
 - 外部行为: 每个已注册的 `bsim` 命令（31 个顶层命令 + 4 个 `research` 子命令）各自声明 `flags` 契约并由 `parseCommand`/`validateFlags` 统一解析与校验；全局 `BOOLEAN_FLAGS` 退场；无值字符串选项一律 exit 2 且不产生副作用，布尔选项不再吞噬后续位置参数
-- 影响面: `packages/bizsim-pack/scripts/bsim/args.mjs`, `packages/bizsim-pack/scripts/bsim/cli.mjs`, `packages/bizsim-pack/scripts/bsim/commands/`, `tests/cli/commands-errors.e2e.mjs`, `checks/mutants/run.mjs`, `checks/test/suite-census.json`, `docs/spec-trace.md`
+- 影响面: `packages/bizsim-pack/scripts/bsim/args.mjs`, `packages/bizsim-pack/scripts/bsim/cli.mjs`, `packages/bizsim-pack/scripts/bsim/commands/`, `tests/cli/commands-errors.e2e.mjs`, `checks/mutants/run.mjs`, `checks/test/suite-census.json`, `docs/spec-trace.md`, `_dist/安装手册.md`, `checks/release/artifact-manifest.json`
 - 验收面: L0, L1
 - 证据等级: deterministic test
 - 实际跑了什么: `node --test tests/cli/adopt.e2e.mjs tests/cli/commands-errors.e2e.mjs`; `DSH_BIN="$(type -P dsh)" pnpm test`; `DSH_BIN="$(type -P dsh)" pnpm verify`; `pnpm test:mutants`
