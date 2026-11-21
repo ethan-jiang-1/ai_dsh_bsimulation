@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-21
 severity: P2
 fix: none
@@ -88,10 +88,9 @@ process 契约测试覆盖了 reader 与 verdict，不覆盖摘要归因。
 
 ## 修好判据
 
-- 永久回归: `tests/lib/cockpit/cockpit.e2e.mjs` :: `a closed run with FINAL is summarized as delivered`
-  （或 `tests/contracts/cockpit-documents.spec.mjs` 同名 case）；同时保持 pending 的
-  closed run 仍 `待关闭与交付`、无 FINAL 的 closed run 仍 pending、后续 gate 失败仍
-  显示 exception。
+- 永久回归: `tests/lib/cockpit/cockpit-process.spec.mjs` :: `a closed run with FINAL is summarized as delivered even after a gate exception`
+  同时保持 pending 的 closed run 仍 `待关闭与交付`、无 FINAL 的 closed run 仍 pending
+  （`a closed run without FINAL stays pending`）、后续 gate 失败仍显示 exception。
 - 页面: `probes/e2e/journey.mjs` J10 的 `closed summary is delivered` 从 KNOWN 转 PASS。
 
 ## 红绿证据
@@ -101,6 +100,7 @@ process 契约测试覆盖了 reader 与 verdict，不覆盖摘要归因。
 ## 修复关联
 
 - owner: `packages/bizsim-pack/src/cockpit/process.mjs`（closed summary）
+- 永久回归: `tests/lib/cockpit/cockpit-process.spec.mjs`
 - 客户端: `packages/bizsim-pack/src/client/surfaces/process.mjs`、`packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs`
 - 相邻消费者: `packages/bizsim-pack/src/cockpit/projection.mjs`（案件卡不显示该摘要）
 - 关联 spec: `openspec/specs/cockpit/spec.md` “The process tab narrates phases and folds gate detail”
