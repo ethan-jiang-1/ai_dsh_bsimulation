@@ -80,6 +80,8 @@ block instead of scanning the whole table.
 | distribution | A repository market index matches the manifest or is absent | `tests/checks/release/market-index.test.mjs` :: a committed market-index.json matches the manifest when it exists |
 | distribution | Hand-edited release carriers state the current version | `tests/checks/release/install-literals.test.mjs` :: the hand-edited release carriers match the pack version on this tree |
 | distribution | Install troubleshooting rows name only entrances the CLI accepts | `tests/contracts/doc-contract.spec.mjs` :: the README no-workspace row names only entrances that accept the flag |
+| distribution | The shipped surface has one owner | `tests/lib/case/shipped-surface.e2e.mjs` :: shippedFiles matches pnpm pack --dry-run --json for the live manifest |
+| distribution | Shipped carriers name the phase and gate contract | `tests/contracts/carrier-consistency.spec.mjs` :: every phase reachable from the state model is reachable from a shipped Lead skill |
 | expert-panel | Rubric precedes verdicts | `tests/lib/gates/artifact-gates.spec.mjs` :: panel gate requires the brief to name Basis and scenario inputs |
 | expert-panel | Verdicts are independent and structured | `tests/lib/gates/artifact-gates.spec.mjs` :: panel gate rejects content-free verdicts |
 | expert-panel | The chair preserves dissent | human: PANEL.md is prose; the H1 reviewer decides whether dissent survived, and the gate only requires the file. |

@@ -467,6 +467,20 @@ including `panel`.
 - **WHEN** a table cell ends in `\|`
 - **THEN** the cell keeps the pipe and the row is not truncated
 
+#### Scenario: A fence inside an HTML comment
+
+- **WHEN** an HTML comment block (`<!-- ... -->`) contains a fenced-code marker on
+  one of its lines
+- **THEN** the marker is comment content, not a fence: the document has no `G4`
+  unclosed fence and the comment closes normally at its `-->`
+
+#### Scenario: An inline-code comment marker
+
+- **WHEN** an inline backtick code span such as `` `<!--` `` appears in ordinary
+  prose
+- **THEN** the span does not open an HTML comment, and no `G21` unclosed comment
+  is reported
+
 ### Requirement: The artifact grammar is one contract
 
 The product SHALL read and write case documents through one channel governed by rule ids
