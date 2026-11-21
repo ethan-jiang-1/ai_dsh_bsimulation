@@ -9,6 +9,7 @@ opened: 2026-11-21
 > 消费者：[2026-11-21-preventive-single-owners](../../_archive/issues/2026-11-21-preventive-single-owners.md)（已归档）
 > 产出的卡：BUG-184（P1，行内代码管道符/表格 G11）、BUG-185（P1，新会话继承旧案件）、BUG-186（P2，半写 brief 归因）、BUG-187（P2，已关闭案件摘要）、BUG-188（P2，no-case 文案指向退役入口）、BUG-189（P2，全量测试与 dev GUI 的 3132 冲突）、BUG-190（P2，已退役的新建推演 tab 仍留在合同/README/死代码）
 > 结论：端到端旅程在 14 条里抓到 7 个缺陷，其中 5 个是入口组合/归因/合同漂移问题，单测与探索都难覆盖；但本轮仍是 controlled observation，未形成 keyless CI，也未覆盖并发与真实模型 turn。
+> 修复计划：[2026-11-22-remediation-plan.md](2026-11-22-remediation-plan.md)（草案，待批准；7 卡收敛为 5 个 fix change + 1 个 185 诊断/决策点）。
 > 归档：—
 
 ## 材料
@@ -17,6 +18,7 @@ opened: 2026-11-21
 |---|---|---|
 | [2026-11-21-e2e-matrix.md](2026-11-21-e2e-matrix.md) | E2E 设计：入口、状态矩阵、断言、场景 J1–J14、证据分级与不承诺项 | 2026-11-21 |
 | [2026-11-21-e2e-run.md](2026-11-21-e2e-run.md) | 本轮执行记录：跑过的入口、观察、缺陷与盲区 | 2026-11-21 |
+| [2026-11-22-remediation-plan.md](2026-11-22-remediation-plan.md) | 修复次序、契约家族编组、流程门、系统视角、风险与 goal seed（草案） | 2026-11-22 |
 
 ## 边界
 
