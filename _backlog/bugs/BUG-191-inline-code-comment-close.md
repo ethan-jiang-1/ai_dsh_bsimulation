@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P1
 fix: comment-close-shielding
@@ -99,12 +99,67 @@ Observed：`ok: true`。Expected：`ok: false`，错误指向缺失的 `## Basis
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `895e8a4` 的 `node --test --test-name-pattern="an inline-code comment close stays inside the comment" tests/lib/gates/grammar-corpus.spec.mjs`：`expected false, actual true`（被注释的 Basis 表仍满足 gate）。
+- 后绿: 同一 case 通过；`grammar-corpus.spec.mjs` 7/7；真实入口 `runGate(run, 'basis')` 返回 `false`，错误 `missing ## Basis Items table`。
+- 变异: `pnpm backlog:prove-red BUG-191-inline-code-comment-close` — RED then GREEN（提交后记录）。
+
+```diff
+diff --git b/packages/bizsim-pack/src/lib/document.mjs a/packages/bizsim-pack/src/lib/document.mjs
+index 2e24504..3aff7af 100644
+--- b/packages/bizsim-pack/src/lib/document.mjs
++++ a/packages/bizsim-pack/src/lib/document.mjs
+@@ -43,27 +43,6 @@ function inlineCodeEnd(line, start) {
+   return close < 0 ? -1 : close + run;
+ }
+ 
+-/**
+- * G21: the first `-->` outside an inline backtick code span. A span that opens
+- * before the close hides it; an unclosed span leaves the close literal, matching
+- * the old behavior for malformed input.
+- */
+-function commentClose(line) {
+-  let offset = 0;
+-  while (offset < line.length) {
+-    const tick = line.indexOf('`', offset);
+-    const end = line.indexOf('-->', offset);
+-    if (tick >= 0 && (end < 0 || tick < end)) {
+-      const spanEnd = inlineCodeEnd(line, tick);
+-      if (spanEnd < 0) return end;
+-      offset = spanEnd;
+-      continue;
+-    }
+-    return end;
+-  }
+-  return -1;
+-}
+-
+ /** G10: split a table row on unescaped pipes, dropping the outer edges. */
+ export function splitRow(line) {
+   const cells = [];
+@@ -174,7 +153,7 @@ function stripComments(line) {
+       touched = true;
+       continue;
+     }
+-    const end = commentClose(rest);
++    const end = rest.indexOf('-->');
+     touched = true;
+     if (end < 0) {
+       rest = '';
+@@ -215,7 +194,7 @@ function scanStructure(lines) {
+     }
+     if (inComment) {
+       comments[index] = true;
+-      const end = commentClose(line);
++      const end = line.indexOf('-->');
+       if (end < 0) {
+         visible[index] = '';
+       } else {
+```
 
 ## 修复关联
 
-- owner: `packages/bizsim-pack/src/lib/document.mjs`（`stripComments` / `scanStructure` 的 open-comment 分支）
-- 永久回归: `tests/lib/gates/grammar-corpus.spec.mjs`
-- 受影响消费者: `scanStructure`、`stripComments`、所有经 `parseDocument` 的 gate
-- 关联: `BUG-184-grammar-inline-code-table-pipe`（同一 inline-code 规则的 sibling）
-- 关联 change: 待定
+- owner: `packages/bizsim-pack/src/lib/document.mjs`（`stripComments` / `scanStructure` 的 open-comment 分支，共享 `commentClose`）
+- 永久回归: `tests/lib/gates/grammar-corpus.spec.mjs` :: `an inline-code comment close stays inside the comment`
+- 关联: `BUG-184-grammar-inline-code-table-pipe`（同一 inline-code 规则的 sibling；本卡只修 comment close）
+- 关联 change: `comment-close-shielding`
+- 真实入口: `runGate(run, 'basis')`（被注释的 Basis 表视为缺失）

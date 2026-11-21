@@ -43,6 +43,27 @@ function inlineCodeEnd(line, start) {
   return close < 0 ? -1 : close + run;
 }
 
+/**
+ * G21: the first `-->` outside an inline backtick code span. A span that opens
+ * before the close hides it; an unclosed span leaves the close literal, matching
+ * the old behavior for malformed input.
+ */
+function commentClose(line) {
+  let offset = 0;
+  while (offset < line.length) {
+    const tick = line.indexOf('`', offset);
+    const end = line.indexOf('-->', offset);
+    if (tick >= 0 && (end < 0 || tick < end)) {
+      const spanEnd = inlineCodeEnd(line, tick);
+      if (spanEnd < 0) return end;
+      offset = spanEnd;
+      continue;
+    }
+    return end;
+  }
+  return -1;
+}
+
 /** G10: split a table row on unescaped pipes, dropping the outer edges. */
 export function splitRow(line) {
   const cells = [];
@@ -153,7 +174,7 @@ function stripComments(line) {
       touched = true;
       continue;
     }
-    const end = rest.indexOf('-->');
+    const end = commentClose(rest);
     touched = true;
     if (end < 0) {
       rest = '';
@@ -194,7 +215,7 @@ function scanStructure(lines) {
     }
     if (inComment) {
       comments[index] = true;
-      const end = line.indexOf('-->');
+      const end = commentClose(line);
       if (end < 0) {
         visible[index] = '';
       } else {
