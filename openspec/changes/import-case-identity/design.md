@@ -53,6 +53,10 @@ schema, pack digest, session id, and time.
 - The imported `state.json` differs from the archive's by design; the manifest still
   hashes the archive copy, which import verifies before writing. A re-export computes
   fresh hashes, so no downstream check breaks.
+- Re-importing an already migrated case overwrites its earlier `migrated_from` row
+  (the state schema holds one). The new row names the immediate source; the older
+  chain is not preserved. Accepted: a chain would need a new state shape, which is a
+  decision, not this fix.
 
 ## Migration Plan
 
