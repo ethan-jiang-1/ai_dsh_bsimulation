@@ -41,7 +41,7 @@ intent: 把第二轮 e2e 产出的 7 张缺陷卡收敛成有次序、可机械�
 | [BUG-193](../../_archive/bugs/BUG-193-workspace-runs-symlink-escape.md) | P1 | 调查中 | `ws/runs -> /tmp/…/outside`，`bsim init --workspace ws …` → **exit 0**，`outside/case-symlink-write` 出现 |
 | [BUG-194](../../_archive/bugs/BUG-194-corrupt-settings-overwrite.md) | P2 | 调查中 | 截断的 `_run-settings.json`，`readRunSettings(ws)` → **默认对象（`pace:"auto"`）**；读取本身不改字节，覆盖发生在页面挂载的 locale handoff |
 | [BUG-195](../../_archive/bugs/BUG-195-null-brief-reported-missing.md) | P2 | 调查中 | `DECISION.json` 内容 `null`，`buildProjection()` → **`completeness:"missing:brief"` + `why:"… is not written"`**，`errors: []` |
-| [BUG-196](../../bugs/BUG-196-retired-entry-sweep-leftovers.md) | P2 | 调查中 | `openspec/specs/cockpit/spec.md` Purpose 仍列 `新建推演`；`client/README.md` 仍写 “the create form”；`surfaces/cases.mjs` 无 `NewCaseForm`/`NewCaseTab` |
+| [BUG-196](../../_archive/bugs/BUG-196-retired-entry-sweep-leftovers.md) | P2 | 调查中 | `openspec/specs/cockpit/spec.md` Purpose 仍列 `新建推演`；`client/README.md` 仍写 “the create form”；`surfaces/cases.mjs` 无 `NewCaseForm`/`NewCaseTab` |
 | [BUG-197](../../_archive/bugs/BUG-197-malformed-case-card-hides-error.md) | P2 | 调查中 | 代码读证：`cockpit/cases.mjs` 的 row 保留 `error`；`client/surfaces/cases.mjs` 的 `CaseCard` 不读它；`cockpit-client.spec.mjs` 无该断言 |
 | [BUG-198](../../_archive/bugs/BUG-198-g18-read-containment.md) | P1 | 调查中 | `assessment/DECISION.json` 叶子 symlink 到案例外，`bsim check --gate brief` → **`PASS brief`, exit 0**；`buildProjection()` → `ready_with_gaps conditional_go []`（读了外部 brief） |
 | [BUG-185](../../bugs/BUG-185-new-session-inherits-case.md) | P1 | **需要人** | 阻塞于 blank-session 复用/产品预期三选一；本程序不做状态变更 |

@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P2
 fix: retired-entry-carrier-guard
+review: agent
+reviewed: 2026-11-22
+reviewer: subagent:69b99ddb-9746-4093-9739-1d48136eeacd
+review_note: backlog:prove-red BUG-196-retired-entry-sweep-leftovers RED then GREEN; REVIEW PASS (subagent 69b99ddb): the spec Purpose names the four live tabs, the module table names the Cases page, and the guard derives the labels from the dictionary and the carriers from git ls-files (history, ledger, specs' negative rule, changelog, three asserting files excluded). Review findings addressed after PASS: all four labels scoped to the Purpose, specs scanned outside the one-entry requirement, probe exclusion recorded.
 ---
 
 # BUG-196: The retired New simulation entry still lives in the cockpit spec Purpose and the client README module row
