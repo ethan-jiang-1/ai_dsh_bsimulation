@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-23
 severity: P2
-fix: none
+fix: import-case-identity
 ---
 
 # BUG-221: bsim import keeps a foreign session_id, so the imported case is linked and its trace gate fails
