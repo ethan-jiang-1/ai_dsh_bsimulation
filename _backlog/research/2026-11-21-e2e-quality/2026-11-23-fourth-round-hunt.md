@@ -65,6 +65,15 @@ verify warning、mutants 存活、spec-trace 未覆盖 requirement、openspec �
     `owner=operator`、`CURRENT.md` 手改后被重新派生、adopt `--move` 源删目标完整、
     `bsim calc` 跳过非数值行、文档里的 `bsim` 命令/flag 解析（仅历史文件命中，已豁免）。
 
+- **第 2 轮 sweep（publish / accept-pack / compass / 数字漂移）**：
+  - `tests/contracts/README.md` 开篇写 “Thirty-one suites”，目录实际 33 个；表格被 doc-maps 强制，
+    只有这句手抄数字没有 guard → **BUG-210**（P2）。
+  - 扫过但**无缺陷**：publish 的两条失败路径（未链接 session、已 published）与状态不变；
+    `accept-pack` 记录 digest/behavior/assets/version/schema/at + checks 行；`advance` 在 pack 不匹配时
+    点名 `accept-pack`；`CURRENT.md` 的 FINAL 行与实际文件一致（fresh case 为 “not yet”，无
+    “exists before reviewed” 误报）；session-log 适配器是唯一一处（`SUPPORTED_GENERATIONS` v4/v3）；
+    `/bizsim/session/enter` 的 4xx 映射与 body 校验；`bsim status` 的 stderr 警告纪律。
+
 ## 缺陷门槛（同前，不放宽）
 
 契约引用 + 确定性复现（test / CLI / e2e）+ 根因（机制，非位置）+ 边界 + falsifier。
