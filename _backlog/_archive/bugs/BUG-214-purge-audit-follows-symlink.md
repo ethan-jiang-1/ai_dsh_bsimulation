@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P2
 fix: archive-audit-containment
+review: agent
+reviewed: 2026-11-23
+reviewer: subagent:a0a6616f-eccc-4b42-8fd5-505e9f401a50
+review_note: backlog:prove-red BUG-214-purge-audit-follows-symlink RED then GREEN. REVIEW PASS (subagent a0a6616f): the leaf is refused by name before any write for a symlink and a non-regular file, a regular/absent file still appends, the audit-first-then-delete order is intact, and no other behavior changed. Findings addressed after PASS: the audit leaf is opened with O_NOFOLLOW so a swap between check and write cannot follow a link, and a directory at the path is asserted. User authorised the agent to stand in for human review on this round.
 ---
 
 # BUG-214: purge writes its audit row through a symlink, outside the run set

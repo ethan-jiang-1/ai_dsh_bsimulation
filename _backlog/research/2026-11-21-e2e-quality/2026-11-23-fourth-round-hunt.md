@@ -128,7 +128,36 @@ schema 保留场景）。评审 PASS；跟进：v11 当前 schema 场景补齐�
 评审 PASS；跟进：批量测试断言“上报的一半”、`referenceFiles` 过滤普通文件并 fail-closed、
 文档块合一、drift 用例消费派生清单。
 
+
+## 第四轮结果（2026-11-23）
+
+**实际数量：8 个真实缺陷（207–214），全部修复归档；0 个凑数。5 个 change 归档。**
+
+| 卡 | 严重度 | 面 | change |
+|---|---|---|---|
+| BUG-207 | P1 | 命令面：多余/缺失目标参数静默回退（clean 删错 home） | `cli-target-integrity` |
+| BUG-209 | P2 | 命令面：restore/migrate 可把案件建到 run set 之外 | 同上（carried） |
+| BUG-208 | P2 | doctor 缺 docs 承诺的 mode / confinement 检查 | `doctor-mode-confinement` |
+| BUG-210 | P2 | 手抄事实：contracts README 的 suite 数（31 vs 33） | `derived-fact-guards` |
+| BUG-212 | P2 | 手抄事实：run-gates 说 current=v10，产品写 v11 | 同上（carried） |
+| BUG-211 | P2 | 批量写：一个只读案件吃掉整批 receipt | `per-item-completeness` |
+| BUG-213 | P2 | 手抄清单：drift 漏 `COMMUNICATION.md` | 同上（carried） |
+| BUG-214 | P2 | 写包含：purge 审计行被 symlink 重定向到工作区外 | `archive-audit-containment` |
+
+- **发现面执行情况**：主攻了第三轮未走的 archive/export/tar、session-log、publish、adopt/init/setup-record、
+  HITL、host、`scripts/bsim/commands/*` 与文档↔代码常量对照；`dom-replay` 全绿。**J20–J26 新旅程仍未系统执行**
+  （发现面已由命令面/模块矩阵饱和），这是本轮明确未覆盖的面。
+- **证据**：每卡 own `prove-red` RED→GREEN；5 个 change 各自独立 subagent REVIEW PASS 后归档；用户在本轮
+  授权 agent 代行人类评审。`verify` 21 gates、`test` 185 files 全绿；`openspec:index` 已重生成。
+- **评审跟进（都在同一 change 内修掉）**：doctor 的 v11 场景与“整句消失也失败”、receipt 的 `onSkip` 断言、
+  `referenceFiles` 的 fail-closed 与过滤、purge 审计的 `O_NOFOLLOW` 与非普通文件断言、
+  `init` 的位置形式消息正则（由通用 arity 套件锁优先级）。
+- **残差**：`import` 的目标规则未纳入 `assertRunSetChild`（同族但缺证据）；`<any>/runs/<case>` 只校验父目录名、
+  不校验 `.bizsim.json` marker；未记录的 `profileMode` 按 dedicated 通过；`spec-trace` 的 schema 守卫只匹配
+  固定措辞；`manual.mjs` 的非 Grammar 读错误仍归 missing。
+
 ## 缺陷门槛（同前，不放宽）
+
 
 契约引用 + 确定性复现（test / CLI / e2e）+ 根因（机制，非位置）+ 边界 + falsifier。
 不登记：风格、纯文案偏好、无契约依据的“应该”、需要新入口/新契约的产品决策（→ issue）。
