@@ -11,7 +11,7 @@ import { canonicalPath, packRoot } from '../lib/paths.mjs';
 import { finalFile } from '../lib/read.mjs';
 import { GrammarError, RULE } from '../lib/document.mjs';
 import { assertWorkspace, qualifiesAsRunSet, qualifiesAsWorkspace } from '../lib/workspace.mjs';
-import { readRunSettings, writeRunSettings } from '../lib/run-settings.mjs';
+import { readRunSettingsResult, writeRunSettings } from '../lib/run-settings.mjs';
 
 /** Raw-body ceiling for the bounded cases request. */
 const MAX_CASE_BODY_BYTES = 256 * 1024;
@@ -278,7 +278,12 @@ async function runSettingsRoute(req, res) {
   if (req.method === undefined || req.method === 'GET') {
     try {
       const workspace = workspaceOfRequest(url, null);
-      send(res, 200, { settings: readRunSettings(workspace) });
+      const result = readRunSettingsResult(workspace);
+      if (!result.ok) {
+        send(res, 500, { error: result.error, code: result.code });
+        return;
+      }
+      send(res, 200, { settings: result.settings });
     } catch (error) {
       send(res, 400, { error: error.message });
     }

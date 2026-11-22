@@ -167,14 +167,46 @@ export function runSettingsPath(workspace) {
   return path.join(runSetDir(workspace), RUN_SETTINGS_FILE);
 }
 
-/** Read the workspace default; a missing or malformed file is the default. */
-export function readRunSettings(workspace) {
+/**
+ * One read result for the workspace default:
+ * - missing file: `{ ok: true, absent: true, settings: <defaults> }`
+ * - readable file: `{ ok: true, absent: false, settings }`
+ * - present but unreadable/unparsable: `{ ok: false, code: 'settings-unreadable', error }`
+ *
+ * A present file that cannot be used is a read failure, never an empty file; no
+ * automatic write may replace it.
+ */
+export function readRunSettingsResult(workspace) {
   const file = runSettingsPath(workspace);
+  let text;
   try {
-    return normalizeRunSettings(JSON.parse(fs.readFileSync(file, 'utf8')));
-  } catch {
-    return defaultRunSettings();
+    text = fs.readFileSync(file, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return { ok: true, absent: true, settings: defaultRunSettings() };
+    return {
+      ok: false,
+      absent: false,
+      code: 'settings-unreadable',
+      error: `settings file ${file} is unreadable: ${error.message}`,
+    };
   }
+  try {
+    return { ok: true, absent: false, settings: normalizeRunSettings(JSON.parse(text)) };
+  } catch (error) {
+    return {
+      ok: false,
+      absent: false,
+      code: 'settings-unreadable',
+      error: `settings file ${file} is not valid JSON: ${error.message}`,
+    };
+  }
+}
+
+/** The raw reader: throws on an unreadable file, so no caller silently gets defaults. */
+export function readRunSettings(workspace) {
+  const result = readRunSettingsResult(workspace);
+  if (!result.ok) throw Object.assign(new Error(result.error), { code: result.code });
+  return result.settings;
 }
 
 /**
@@ -187,7 +219,8 @@ export function writeRunSettings(workspace, input) {
   validateRunSettingsInput(input);
   const dir = runSetDir(workspace);
   fs.mkdirSync(dir, { recursive: true });
-  const recorded = readRunSettings(workspace).locale;
+  const recordedResult = readRunSettingsResult(workspace);
+  const recorded = recordedResult.ok ? recordedResult.settings.locale : null;
   const requested = input !== null && typeof input === 'object' && 'locale' in input ? input.locale : undefined;
   const cleaned = typeof requested === 'string' ? requested.trim() : '';
   // Surrounding whitespace is the same value, not an unknown one that silently
@@ -221,9 +254,10 @@ export function resolveDeliveryLanguage({ workspace = null, explicit = null } = 
   if (explicit !== null && explicit !== undefined) {
     return { language: assertLanguage(String(explicit).trim()), source: 'explicit' };
   }
-  const recorded = typeof workspace === 'string' && workspace.trim() !== ''
-    ? readRunSettings(workspace).locale
+  const settings = typeof workspace === 'string' && workspace.trim() !== ''
+    ? readRunSettingsResult(workspace)
     : null;
+  const recorded = settings?.ok ? settings.settings.locale : null;
   if (recorded) return { language: assertLanguage(recorded), source: 'settings' };
   return { language: DEFAULT_LANGUAGE, source: 'default' };
 }

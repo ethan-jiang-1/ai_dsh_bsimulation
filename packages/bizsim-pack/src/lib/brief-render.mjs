@@ -226,7 +226,12 @@ function targetProblem(runDir, file) {
 
 export function writeBrief(runDir, deps = {}) {
   const rename = deps.rename ?? fs.renameSync;
-  const { brief } = readBrief(runDir);
+  let brief;
+  try {
+    ({ brief } = readBrief(runDir));
+  } catch (error) {
+    return { ok: false, errors: [error.message] };
+  }
   if (!brief) return { ok: false, errors: ['assessment/DECISION.json is missing'] };
   const state = readState(runDir);
   if (!Number.isInteger(state.run_schema_version) || state.run_schema_version < BRIEF_SCHEMA_VERSION) {

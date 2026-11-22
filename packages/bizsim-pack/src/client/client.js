@@ -2661,8 +2661,11 @@ function ProcessTab(props) {
     // the label never claims a value the file does not have.
     function settingsEntryLabel(t, view) {
       var base = tr(t, 'settings.entry');
-      if (!view || !view.settings) return base;
+      if (!view) return base;
+      // A failed read outranks the empty snapshot: a first-load failure has no
+      // settings object, and the entry must still say the file was not read.
       if (view.error) return tr(t, 'settings.entryUnread', base);
+      if (!view.settings) return base;
       // H0 falls back to zh when the locale write never lands; the entry says so
       // instead of pretending the language will follow the interface.
       if (view.localeError) return tr(t, 'settings.entryLocaleLost', base);

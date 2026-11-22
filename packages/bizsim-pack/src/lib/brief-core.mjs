@@ -83,7 +83,11 @@ export function readBrief(runDir) {
   const files = caseFiles(runDir);
   if (!files.exists(file)) return { brief: null, text: null };
   const text = files.read(file);
-  return { brief: JSON.parse(text), text };
+  const brief = JSON.parse(text);
+  // A parsed non-object (null, array, scalar) is not a brief; it is an invalid
+  // shape, not an absent file. The caller's unreadable branch names it.
+  if (!isObject(brief)) throw new Error('assessment/DECISION.json must contain a JSON object');
+  return { brief, text };
 }
 
 function isObject(value) {
