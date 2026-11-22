@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P2
 fix: derived-fact-guards
+review: agent
+reviewed: 2026-11-22
+reviewer: subagent:9d5a3c85-4633-4ca0-9996-e8fe129d25e2
+review_note: backlog:prove-red BUG-212-spec-current-schema-v10 RED then GREEN; cluster carried by BUG-210-contracts-readme-suite-count.
 ---
 
 # BUG-212: the brief requirement calls v10 the current schema while the pack writes v11
@@ -57,6 +61,8 @@ reaches simulated”）作为“受支持版本之一”的用例保留。
 - 先红: `b759716d` 的 `tests/contracts/spec-trace.spec.mjs`：`run-gates/spec.md calls v10 the current schema; the pack writes v11`
 - 后绿: 同一断言 PASS（`pnpm test` 185 files 全绿；`pnpm verify` 21 gates）。
 - 变异: `pnpm backlog:prove-red BUG-212-spec-current-schema-v10` 在下面的反向补丁上 RED（同一断言的 RED 形态（v10 vs 11）），HEAD 上 GREEN。
+- 评审跟进（2026-11-22）：run-gates 的 brief requirement 保留一对 v11 当前 schema 场景、v10 命名为
+  “supported older schema”；schema 守卫在整句消失时也失败（不再可能空过）。
 - 反向补丁（把该事实改回旧值）：
 
 ```diff

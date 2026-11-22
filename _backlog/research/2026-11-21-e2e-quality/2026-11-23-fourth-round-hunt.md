@@ -117,6 +117,11 @@ verify warning、mutants 存活、spec-trace 未覆盖 requirement、openspec �
 - `doctor-mode-confinement` 归档，BUG-208 已修：doctor 新增 `mode` 与 `confinement`（shared 且未 confine →
   warning）。guard = `doctor-checks.e2e.mjs`（shared 告警 + dedicated 反例）。评审 PASS。
 
+### 修复结果（change C）
+`derived-fact-guards` 归档，BUG-210/212 已修。两个守卫对着源比较（目录里的 suite 数、
+`RUN_SCHEMA_VERSION`）；README 改为 Thirty-three，run-gates 改为 v11（v10 作为 supported older
+schema 保留场景）。评审 PASS；跟进：v11 当前 schema 场景补齐、schema 守卫在整句消失时也失败。
+
 ## 缺陷门槛（同前，不放宽）
 
 契约引用 + 确定性复现（test / CLI / e2e）+ 根因（机制，非位置）+ 边界 + falsifier。
