@@ -189,3 +189,14 @@ test('the start skill sets the working directory before the bind', () => {
   assert.ok(bind > workingDirectory, 'the bind must come after the working-directory step');
   assert.match(skill, /working-directory\/change/, 'the skill says why the step exists');
 });
+
+test('the settings write refuses a symlinked runs', () => {
+  const { root, workspace } = tempWorkspace();
+  const outside = path.join(root, 'outside');
+  fs.mkdirSync(workspace);
+  fs.mkdirSync(outside);
+  fs.symlinkSync(outside, path.join(workspace, 'runs'), 'dir');
+
+  assert.throws(() => writeRunSettings(workspace, { pace: 'slow' }), /symlinked runs/);
+  assert.deepEqual(fs.readdirSync(outside), [], 'settings were written through the link');
+});

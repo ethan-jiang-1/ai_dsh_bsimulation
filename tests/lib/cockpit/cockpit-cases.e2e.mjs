@@ -445,3 +445,35 @@ test('a malformed settings payload is refused without changing the file', async 
     assert.equal(fs.readFileSync(file, 'utf8'), before, 'a malformed POST must not change the file');
   }
 });
+
+test('the cases route refuses a symlinked runs', async () => {
+  const runDir = makeRun('case-leak');
+  const project = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-cases-link-')), 'project');
+  fs.mkdirSync(project);
+  fs.symlinkSync(path.dirname(runDir), path.join(project, 'runs'), 'dir');
+  const before = fileHashes(runDir);
+
+  const result = await postCases(caseHandler(), { paths: [project] });
+  assert.equal(result.status, 400, JSON.stringify(result.body));
+  assert.match(result.body.error, /symlinked runs/);
+  assert.equal(result.body.code, 'symlink-runs');
+  assert.deepEqual(fileHashes(runDir), before, 'the read route must not touch the link target');
+});
+
+test('the settings route refuses a symlinked runs', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-settings-link-'));
+  const workspace = path.join(root, 'project');
+  const outside = path.join(root, 'outside');
+  fs.mkdirSync(workspace);
+  fs.mkdirSync(outside);
+  fs.symlinkSync(outside, path.join(workspace, 'runs'), 'dir');
+
+  const result = await callRoute(settingsHandler(), {
+    method: 'POST',
+    url: '/bizsim/run-settings',
+    body: { workspace, settings: { pace: 'slow' } },
+  });
+  assert.equal(result.status, 400, JSON.stringify(result.body));
+  assert.match(result.body.error, /symlinked runs/);
+  assert.deepEqual(fs.readdirSync(outside), [], 'settings were written through the link');
+});

@@ -381,3 +381,33 @@ test('createCase follows the recorded interface locale when no language is passe
     /language=zh language_source=explicit/,
   );
 }));
+
+test('createCase refuses a symlinked runs and writes nothing through it', () => withWorkspace(({ base, workspace }) => {
+  const outside = path.join(base, 'outside');
+  fs.mkdirSync(outside);
+  fs.symlinkSync(outside, path.join(workspace, 'runs'), 'dir');
+  assert.throws(
+    () => createCase({ question: 'Q?', slug: 'link', bpText: BP, workspace }),
+    /symlinked runs/,
+  );
+  assert.deepEqual(fs.readdirSync(outside), [], 'a case was created through the symlinked runs');
+}));
+
+test('cases/new does not write through a symlinked runs', () => withWorkspaceAsync(async ({ base, workspace }) => {
+  const outside = path.join(base, 'outside');
+  fs.mkdirSync(outside);
+  fs.symlinkSync(outside, path.join(workspace, 'runs'), 'dir');
+  const routes = new Map();
+  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  const handler = routes.get('/bizsim/cases/new');
+  const sink = { status: 0, out: '' };
+  const req = Object.assign(Readable.from([JSON.stringify({ question: 'Q?', slug: 'route-link', bpText: BP, workspace })]), { method: 'POST' });
+  const res = {
+    writeHead: (status) => { sink.status = status; },
+    end: (text) => { sink.out = text ?? ''; },
+  };
+  await handler(req, res);
+  assert.equal(sink.status, 400, sink.out);
+  assert.match(JSON.parse(sink.out).error, /symlinked runs/);
+  assert.deepEqual(fs.readdirSync(outside), [], 'the route wrote a case through the link');
+}));

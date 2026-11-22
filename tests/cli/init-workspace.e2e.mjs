@@ -127,3 +127,20 @@ test('init refuses a run set and writes a nested run set nowhere', () => {
   assert.ok(result.stderr.includes(project), 'the refusal names the parent project');
   assert.equal(fs.existsSync(path.join(runSet, 'runs')), false, 'no nested run set is created');
 });
+
+test('a symlinked runs directory is refused before the first write', () => {
+  const base = tmp();
+  const ws = path.join(base, 'project');
+  const outside = path.join(base, 'outside');
+  fs.mkdirSync(ws);
+  fs.mkdirSync(outside);
+  fs.symlinkSync(outside, path.join(ws, 'runs'), 'dir');
+  const bp = path.join(base, 'bp.md');
+  fs.writeFileSync(bp, '# bp\n');
+
+  const result = bsim(['init', '--workspace', ws, '--slug', 'symlink-write', '--bp', bp, '--type', 'quick_review']);
+  assert.notEqual(result.status, 0, 'a symlinked runs must be refused');
+  assert.match(result.stderr, /symlinked runs/);
+  assert.ok(result.stderr.includes(outside), 'the refusal names the link target');
+  assert.deepEqual(fs.readdirSync(outside), [], 'nothing may be written through the link');
+});
