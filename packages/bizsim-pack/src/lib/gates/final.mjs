@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { decisionRows, hasDecisionTypeAt, latestDecision } from '../ledger.mjs';
-import { exists, read } from '../read.mjs';
+import { caseFiles } from '../read.mjs';
 import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.mjs';
 import { readState } from '../state.mjs';
 import { briefDigest, readBrief, readRegion, regionDigest } from '../brief.mjs';
@@ -41,10 +41,11 @@ function decisionExists(runDir, id) {
 
 /** D-ID status from the v5 assessment register; empty for a legacy row set. */
 function didStatuses(runDir) {
+  const files = caseFiles(runDir);
   const file = path.join(runDir, 'assessment/DECISIONS.md');
-  if (!exists(file)) return new Map();
+  if (!files.exists(file)) return new Map();
   const statuses = new Map();
-  for (const cells of registerRows(parseDocument(read(file)), /^D-\d+$/)) {
+  for (const cells of registerRows(parseDocument(files.read(file)), /^D-\d+$/)) {
     if (cells.length >= 9) statuses.set(cells[0], cells[6]);
   }
   return statuses;
@@ -59,16 +60,18 @@ function checkDids(refs, statuses, errors, where) {
 }
 
 function basisIds(runDir) {
+  const files = caseFiles(runDir);
   try {
-    return new Set((JSON.parse(read(path.join(runDir, 'basis/basis.json'))).items ?? []).map((item) => item.basis_id));
+    return new Set((JSON.parse(files.read(path.join(runDir, 'basis/basis.json'))).items ?? []).map((item) => item.basis_id));
   } catch {
     return new Set();
   }
 }
 
 function sourceIds(runDir) {
+  const files = caseFiles(runDir);
   try {
-    return new Set((JSON.parse(read(path.join(runDir, 'basis/sources.json'))).sources ?? []).map((source) => source.source_id));
+    return new Set((JSON.parse(files.read(path.join(runDir, 'basis/sources.json'))).sources ?? []).map((source) => source.source_id));
   } catch {
     return new Set();
   }
@@ -78,6 +81,7 @@ const EVIDENCE_FILE = /[A-Za-z0-9_./-]+\.(?:md|json|jsonl|csv|txt|ya?ml|png|svg|
 
 /** A source-map row's basis ids, source ids, and named evidence files resolve in the case. */
 function referenceErrors(runDir, cells, columns, claim) {
+  const files = caseFiles(runDir);
   const errors = [];
   const basis = basisIds(runDir);
   const sources = sourceIds(runDir);
@@ -89,7 +93,7 @@ function referenceErrors(runDir, cells, columns, claim) {
   }
   const evidenceCell = String(cells[columns[4]] ?? '').replace(/https?:\/\/\S+/g, ' ');
   for (const file of new Set(evidenceCell.match(EVIDENCE_FILE) ?? [])) {
-    if (!exists(path.join(runDir, file))) {
+    if (!files.exists(path.join(runDir, file))) {
       errors.push(`FINAL source map ${claim} names evidence ${file}, which does not exist in the case`);
     }
   }
@@ -128,10 +132,11 @@ function checkSourceMap(runDir, text, statuses, errors) {
 }
 
 export function checkFinal(runDir) {
+  const files = caseFiles(runDir);
   const errors = [];
   const final = path.join(runDir, 'deliverables/FINAL.md');
-  if (!exists(final)) return { ok: false, errors: ['missing deliverables/FINAL.md'] };
-  const text = read(final);
+  if (!files.exists(final)) return { ok: false, errors: ['missing deliverables/FINAL.md'] };
+  const text = files.read(final);
 
   let state = null;
   try {
@@ -168,9 +173,9 @@ export function checkFinal(runDir) {
   const statuses = v5 ? didStatuses(runDir) : new Map();
   if (v5) {
     const file = path.join(runDir, 'assessment/DECISIONS.md');
-    if (exists(file)) {
+    if (files.exists(file)) {
       const ids = new Set();
-      for (const cells of registerRows(parseDocument(read(file)), /^D-\d+$/)) {
+      for (const cells of registerRows(parseDocument(files.read(file)), /^D-\d+$/)) {
         if (!/^D-\d+$/.test(cells[0])) continue;
         if (ids.has(cells[0])) errors.push(`assessment/DECISIONS.md lists ${cells[0]} more than once`);
         else ids.add(cells[0]);

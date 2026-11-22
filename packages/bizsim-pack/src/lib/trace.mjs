@@ -13,6 +13,7 @@ import {
   summarizeSessionLog,
 } from './session-log.mjs';
 import { mutateState, readState } from './state.mjs';
+import { caseFiles, finalFile } from './read.mjs';
 
 /** One owner, one error: the fast check and the locked repeat share it. */
 function assertNoForeignOwner(state, sessionId) {
@@ -83,10 +84,10 @@ export function attachSession(runDir, sessionId) {
   return state;
 }
 
-function tableRows(file, limit = 20) {
-  if (!fs.existsSync(file)) return [];
+function tableRows(files, file, limit = 20) {
+  if (!files.exists(file)) return [];
   try {
-    const doc = parseDocument(fs.readFileSync(file, 'utf8'));
+    const doc = parseDocument(files.read(file));
     const data = docTableRows(doc);
     const tables = [...(doc.documentTables ?? []), ...doc.sections.flatMap((section) => section.tables)];
     const header = tables[0] ? [`| ${tables[0].headers.join(' | ')} |`] : [];
@@ -146,6 +147,7 @@ export function traceFacts(runDir) {
 
 /** Read-only derived trace. The DSH session log is the raw execution trace. */
 export function traceRun(runDir) {
+  const files = caseFiles(runDir);
   const { state, lookup, summary, logError, cwdMismatch, childSessions } = traceFacts(runDir);
   // A closed run whose home has moved still has the frozen projection; using it
   // is the difference between "we do not know" and "this is what we recorded".
@@ -160,7 +162,6 @@ export function traceRun(runDir) {
       : !lookup.dir
         ? `not found under ${lookup.sessions}`
         : (lookup.log ?? `no session log in ${lookup.dir}`);
-  const final = path.join(runDir, 'deliverables/FINAL.md');
   // A cwd-is-run session is the pre-D90 shape: the page/read model may still
   // show it, but the trace gate rejects it. Say so here, or an agent reads
   // "this case" and misses the red gate.
@@ -183,7 +184,7 @@ export function traceRun(runDir) {
       : legacyCwd
         ? ['', '> WARNING: this session was created on the run directory, not the project workspace; the trace gate rejects it. Open a new session on the project and bind this run.', '']
         : []),
-    `- FINAL: ${fs.existsSync(final) ? 'present' : 'absent'}`,
+    `- FINAL: ${finalFile(runDir).isFile ? 'present' : 'absent'}`,
     '',
     '## Execution symptoms (session log)',
     '',
@@ -244,20 +245,20 @@ export function traceRun(runDir) {
     '',
     '## Human decisions',
     '',
-    ...tableRows(path.join(runDir, 'decisions/DECISIONS.md'), 20),
+    ...tableRows(files, path.join(runDir, 'decisions/DECISIONS.md'), 20),
     '',
     '## Gate checks (last 20)',
     '',
-    ...tableRows(path.join(runDir, 'logs/checks.md'), 20),
+    ...tableRows(files, path.join(runDir, 'logs/checks.md'), 20),
     '',
     '## Feedback',
     '',
-    ...tableRows(path.join(runDir, 'human/FEEDBACK.md'), 20),
+    ...tableRows(files, path.join(runDir, 'human/FEEDBACK.md'), 20),
     '',
     '## Journal',
     '',
-    ...(fs.existsSync(path.join(runDir, 'journal.md'))
-      ? normalizeLines(fs.readFileSync(path.join(runDir, 'journal.md'), 'utf8')).slice(-30)
+    ...(files.exists(path.join(runDir, 'journal.md'))
+      ? normalizeLines(files.read(path.join(runDir, 'journal.md'))).slice(-30)
       : ['(missing journal.md)']),
     '',
   ];
@@ -433,7 +434,7 @@ export function freezeTraceSummary(runDir) {
 /** The frozen summary of a closed run, or null when none was taken. */
 export function readTraceSummary(runDir) {
   try {
-    const record = JSON.parse(fs.readFileSync(summaryPath(runDir), 'utf8'));
+    const record = JSON.parse(caseFiles(runDir).read(summaryPath(runDir)));
     return record && record.schema === 1 && record.summary ? record : null;
   } catch {
     return null;

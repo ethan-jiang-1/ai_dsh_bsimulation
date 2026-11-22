@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { exists, read } from '../read.mjs';
+import { caseFiles } from '../read.mjs';
 import { headerValue, sectionBody, sectionTable } from '../md.mjs';
 import { comparisonSet } from '../decisions.mjs';
 import { readState } from '../state.mjs';
@@ -75,10 +75,11 @@ function planSubjects(runDir, state) {
 }
 
 function checkCandidatePlan(runDir, candidate) {
+  const files = caseFiles(runDir);
   const file = path.join(runDir, 'candidates', candidate, 'PLAN.md');
-  if (!exists(file)) return [`candidates/${candidate}/PLAN.md is missing`];
+  if (!files.exists(file)) return [`candidates/${candidate}/PLAN.md is missing`];
   const errors = [];
-  const text = read(file);
+  const text = files.read(file);
   const level = headerValue(text, 'plan_level');
   if (!LEVELS.includes(level)) errors.push(`PLAN.md plan_level ${level ?? 'missing'} is not sketch|draft|candidate`);
 

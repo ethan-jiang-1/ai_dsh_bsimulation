@@ -1,16 +1,73 @@
 /**
- * The two filesystem reads every gate needs.
+ * The one case-document read owner.
  *
- * These lived inside `md.mjs`, which made a markdown helper the module you
- * imported to check whether a file exists. Sixteen modules imported `md.mjs`;
- * three of them wanted nothing but these.
+ * A gate, projection, process, or helper reads case files through `caseFiles`,
+ * which binds the read to the case root and asserts every target stays inside
+ * it: a `..` escape fails G17, a symlink resolving outside fails G18, and a
+ * symlink whose target stays inside is read normally. The raw `exists`/`read`
+ * pair is deliberately not exported: a reader cannot opt out of the boundary.
  */
 import fs from 'node:fs';
+import path from 'node:path';
+import { assertContainedPath } from './paths.mjs';
 
-export function exists(p) {
-  return fs.existsSync(p);
+/**
+ * A reader bound to one case root. Every method takes the case-relative or
+ * absolute path the caller already builds; the containment walk decides.
+ * @param {string} runDir
+ */
+export function caseFiles(runDir) {
+  const root = path.resolve(runDir);
+  const contained = (target) => assertContainedPath(root, target).target;
+  return {
+    root,
+    /** The contained absolute path (for a parser that needs a path, not text). */
+    path(target) {
+      return contained(target);
+    },
+    exists(target) {
+      return fs.existsSync(contained(target));
+    },
+    read(target) {
+      return fs.readFileSync(contained(target), 'utf8');
+    },
+    stat(target) {
+      try {
+        return fs.statSync(contained(target));
+      } catch {
+        return null;
+      }
+    },
+    /** File names under a contained directory. */
+    list(target) {
+      return fs.readdirSync(contained(target));
+    },
+    /** `Dirent` entries under a contained directory. */
+    dirents(target) {
+      return fs.readdirSync(contained(target), { withFileTypes: true });
+    },
+  };
 }
 
-export function read(p) {
-  return fs.readFileSync(p, 'utf8');
+/**
+ * The one FINAL predicate: `deliverables/FINAL.md` counts only when it is a
+ * regular file inside the case with no symlinked segment. A symlinked parent or
+ * leaf fails G18; a directory is present but not a file; a missing file is
+ * absent. Gate, route, projection, process, and publish all consume this.
+ * @param {string} runDir
+ */
+export function finalFile(runDir) {
+  const root = path.resolve(runDir);
+  const { target } = assertContainedPath(root, 'deliverables/FINAL.md', { rejectSymlinks: true });
+  let stat = null;
+  try {
+    stat = fs.lstatSync(target);
+  } catch {
+    stat = null;
+  }
+  return {
+    path: target,
+    exists: stat !== null,
+    isFile: Boolean(stat?.isFile()),
+  };
 }

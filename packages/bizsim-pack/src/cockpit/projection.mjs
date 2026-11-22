@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { basisCounts } from './basis-counts.mjs';
-import { exists, read } from '../lib/read.mjs';
+import { caseFiles, finalFile } from '../lib/read.mjs';
 import { comparisonSet, retryExhausted } from '../lib/decisions.mjs';
 import { DECISION_OPTIONS, DECISION_PHASES, latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
 import { readState } from '../lib/state.mjs';
@@ -13,9 +13,10 @@ import { validationVerdict } from '../lib/md.mjs';
 /** Count the data rows of one table through the grammar; a malformed table is an error row. */
 function countTableRows(runDir, errors, rel, matcher = null) {
   const file = path.join(runDir, rel);
-  if (!exists(file)) return 0;
+  const files = caseFiles(runDir);
+  if (!files.exists(file)) return 0;
   try {
-    const doc = parseDocument(read(file));
+    const doc = parseDocument(files.read(file));
     if (matcher) return registerRows(doc, matcher).length;
     return tableRows(doc).length;
   } catch (error) {
@@ -29,9 +30,10 @@ function countTableRows(runDir, errors, rel, matcher = null) {
 
 function sourceIds(runDir) {
   const file = path.join(runDir, 'basis/sources.json');
-  if (!exists(file)) return [];
+  const files = caseFiles(runDir);
+  if (!files.exists(file)) return [];
   try {
-    const data = JSON.parse(read(file));
+    const data = JSON.parse(files.read(file));
     return (data.sources ?? []).map((source) => source.source_id).filter(Boolean);
   } catch {
     return null;
@@ -40,9 +42,10 @@ function sourceIds(runDir) {
 
 function basisStats(runDir, errors) {
   const file = path.join(runDir, 'basis/basis.json');
-  if (!exists(file)) return null;
+  const files = caseFiles(runDir);
+  if (!files.exists(file)) return null;
   try {
-    return basisCounts(JSON.parse(read(file)).items);
+    return basisCounts(JSON.parse(files.read(file)).items);
   } catch (error) {
     errors.push(`basis/basis.json: ${error.message}`);
     return null;
@@ -51,10 +54,11 @@ function basisStats(runDir, errors) {
 
 function panelStats(runDir, errors) {
   const dir = path.join(runDir, 'panel/verdicts');
-  if (!exists(dir)) return null;
+  const files = caseFiles(runDir);
+  if (!files.exists(dir)) return null;
   let names = [];
   try {
-    names = fs.readdirSync(dir).filter((name) => name.endsWith('.json'));
+    names = files.list(dir).filter((name) => name.endsWith('.json'));
   } catch (error) {
     errors.push(`panel/verdicts: ${error.message}`);
     return null;
@@ -62,7 +66,7 @@ function panelStats(runDir, errors) {
   const distribution = { support: 0, conditional: 0, oppose: 0, other: 0 };
   for (const name of names) {
     try {
-      const verdict = JSON.parse(read(path.join(dir, name))).verdict;
+      const verdict = JSON.parse(files.read(path.join(dir, name))).verdict;
       if (verdict === 'support' || verdict === 'strong_support') distribution.support += 1;
       else if (verdict === 'conditional') distribution.conditional += 1;
       else if (verdict === 'oppose' || verdict === 'strong_oppose') distribution.oppose += 1;
@@ -97,20 +101,21 @@ function latestValidation(runDir, state, errors) {
       candidate: id,
     })),
   ];
+  const files = caseFiles(runDir);
   for (const { dir, lane, candidate: id } of lanes) {
-    if (!exists(dir)) continue;
+    if (!files.exists(dir)) continue;
     let names = [];
     try {
-      names = fs.readdirSync(dir).filter((name) => /^iter-\d+$/.test(name));
+      names = files.list(dir).filter((name) => /^iter-\d+$/.test(name));
     } catch {
       continue;
     }
     for (const name of names) {
       const file = path.join(dir, name, 'VALIDATE.md');
-      if (!exists(file)) continue;
+      if (!files.exists(file)) continue;
       let verdict;
       try {
-        verdict = validationVerdict(read(file));
+        verdict = validationVerdict(files.read(file));
       } catch (error) {
         if (error instanceof GrammarError) {
           errors.push(`${file}: ${error.message}`);
@@ -149,24 +154,35 @@ function reliability(runDir, state, errors) {
   };
 }
 
-function hasIteration(dir) {
-  if (!exists(dir)) return false;
-  return fs.readdirSync(dir).some((name) => /^iter-\d+$/.test(name));
+function hasIteration(files, dir) {
+  if (!files.exists(dir)) return false;
+  return files.list(dir).some((name) => /^iter-\d+$/.test(name));
 }
 
-function hasVerdict(dir) {
-  if (!exists(dir)) return false;
-  return fs.readdirSync(dir).some((name) => name.endsWith('.json'));
+function hasVerdict(files, dir) {
+  if (!files.exists(dir)) return false;
+  return files.list(dir).some((name) => name.endsWith('.json'));
 }
 
 function processEvidence(runDir, state) {
+  const files = caseFiles(runDir);
   return [
-    { id: 'basis', state: exists(path.join(runDir, 'basis/BASIS.md')) && exists(path.join(runDir, 'basis/basis.json')) ? 'ran' : 'missing' },
-    { id: 'scenario', state: exists(path.join(runDir, 'scenarios/SCENARIOS.md')) ? 'ran' : 'missing' },
-    { id: 'assessment', state: exists(path.join(runDir, 'assessment/ASSESSMENT.md')) ? 'ran' : 'missing' },
-    { id: 'panel', state: state.run_type === 'quick_review' ? 'n/a' : hasVerdict(path.join(runDir, 'panel/verdicts')) ? 'ran' : 'missing' },
-    { id: 'pev-a', state: state.run_type === 'quick_review' ? 'n/a' : hasIteration(path.join(runDir, 'pev/a')) ? 'ran' : 'missing' },
+    { id: 'basis', state: files.exists(path.join(runDir, 'basis/BASIS.md')) && files.exists(path.join(runDir, 'basis/basis.json')) ? 'ran' : 'missing' },
+    { id: 'scenario', state: files.exists(path.join(runDir, 'scenarios/SCENARIOS.md')) ? 'ran' : 'missing' },
+    { id: 'assessment', state: files.exists(path.join(runDir, 'assessment/ASSESSMENT.md')) ? 'ran' : 'missing' },
+    { id: 'panel', state: state.run_type === 'quick_review' ? 'n/a' : hasVerdict(files, path.join(runDir, 'panel/verdicts')) ? 'ran' : 'missing' },
+    { id: 'pev-a', state: state.run_type === 'quick_review' ? 'n/a' : hasIteration(files, path.join(runDir, 'pev/a')) ? 'ran' : 'missing' },
   ];
+}
+
+/** The one FINAL answer for the page: contained, regular, never served through a link. */
+function finalProjection(runDir, errors) {
+  try {
+    return { path: 'deliverables/FINAL.md', exists: finalFile(runDir).isFile };
+  } catch (error) {
+    errors.push(`deliverables/FINAL.md: ${error.message}`);
+    return { path: 'deliverables/FINAL.md', exists: false };
+  }
 }
 
 function processLevel(runType) {
@@ -229,10 +245,12 @@ function refusal(runDir) {
 export function isRunDir(runDir) {
   if (typeof runDir !== 'string' || !path.isAbsolute(runDir)) return false;
   try {
-    return fs.statSync(runDir).isDirectory()
-      && fs.existsSync(path.join(runDir, 'state.json'))
-      && fs.existsSync(path.join(runDir, 'RUN_RECORD.md'));
+    if (!fs.statSync(runDir).isDirectory()) return false;
+    const files = caseFiles(runDir);
+    return files.exists(path.join(runDir, 'state.json'))
+      && files.exists(path.join(runDir, 'RUN_RECORD.md'));
   } catch {
+    // A symlinked identity document is not a run bundle; the route answers 404.
     return false;
   }
 }
@@ -292,7 +310,7 @@ export function buildProjection(runDir) {
       decisions: countTableRows(runDir, errors, 'decisions/DECISIONS.md', /^DEC-\d+$/),
       checks: countTableRows(runDir, errors, 'logs/checks.md'),
     },
-    final: { path: 'deliverables/FINAL.md', exists: exists(path.join(runDir, 'deliverables/FINAL.md')) },
+    final: finalProjection(runDir, errors),
     session: state.session_id ? 'linked' : 'unlinked',
     legacy: readiness.state === 'legacy',
     errors,

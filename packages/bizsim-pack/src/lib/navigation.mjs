@@ -1,8 +1,8 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { comparisonSet, latestDecision, retryExhausted } from './decisions.mjs';
 import { sectionBody } from './md.mjs';
 import { postureSummary } from './posture.mjs';
+import { caseFiles, finalFile } from './read.mjs';
 
 const PANEL_RUN_TYPES = ['stress_test', 'decision_review'];
 
@@ -183,10 +183,11 @@ export function readQuestionSafe(runDir) {
 
 export function readQuestion(runDir) {
   const file = path.join(runDir, 'RUN.md');
-  if (!fs.existsSync(file)) return '(H0 pending)';
+  const files = caseFiles(runDir);
+  if (!files.exists(file)) return '(H0 pending)';
   const confirmation = latestDecision(runDir, 'frame_run', ['intake']);
   if (confirmation?.option !== 'confirm') return '(H0 pending)';
-  const body = sectionBody(fs.readFileSync(file, 'utf8'), 'Decision question');
+  const body = sectionBody(files.read(file), 'Decision question');
   if (!body) return '(H0 pending)';
   const text = body.replace(/\s+/g, ' ').trim();
   if (!text || /^(TBD in H0\.?|<.*>)$/i.test(text)) return '(H0 pending)';
@@ -195,7 +196,8 @@ export function readQuestion(runDir) {
 
 /** Derived case compass; never authority; never a second writer. */
 export function deriveCompass(runDir, state = null) {
-  const current = state ?? JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+  const files = caseFiles(runDir);
+  const current = state ?? JSON.parse(files.read(path.join(runDir, 'state.json')));
   let facts = { reviewRoute: null, candidateDisposition: null, routeExhausted: false };
   try {
     facts = { ...readCompassFacts(runDir), routeExhausted: routeExhausted(runDir) };
@@ -205,8 +207,7 @@ export function deriveCompass(runDir, state = null) {
   const skill = phaseSkill(current, facts);
   const action = nextAction(current, facts);
   const gate = current.phase === 'reviewed' ? reviewedGate(current, facts) : nextGate(current);
-  const final = path.join(runDir, 'deliverables/FINAL.md');
-  const finalState = fs.existsSync(final) ? 'exists' : 'not yet';
+  const finalState = finalFile(runDir).isFile ? 'exists' : 'not yet';
   const language = ['zh', 'en'].includes(current.language) ? current.language : 'zh';
   const gateText = gate.target
     ? `${gate.target}: ${gate.gates.length ? gate.gates.map((name) => `\`${name}\``).join(' + ') : 'none'}`

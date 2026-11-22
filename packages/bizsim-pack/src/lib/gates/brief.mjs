@@ -1,11 +1,10 @@
-import fs from 'node:fs';
 import path from 'node:path';
+import { caseFiles, finalFile } from '../read.mjs';
 import { sectionBody } from '../md.mjs';
 import { readState } from '../state.mjs';
 import {
   BRIEF_SCHEMA_VERSION,
   assessmentPath,
-  finalPath,
   readRegion,
   regionDigest,
   briefStatus,
@@ -15,11 +14,12 @@ import { V9_FINAL_SECTIONS } from './final.mjs';
 const PLACEHOLDER_LINE = /^(?:\*|-\s*)?(?:Cited\s+[A-Z]+-\d+\.?|TBD|TODO|\.\.\.|pending:.*|\(pending:.*\)|<[^>]*>|not set)$/i;
 
 function regionErrors(runDir, file, label, digest, errors) {
-  if (!fs.existsSync(file)) {
+  const files = caseFiles(runDir);
+  if (!files.exists(file)) {
     errors.push(`missing ${path.relative(runDir, file)}`);
     return;
   }
-  const text = fs.readFileSync(file, 'utf8');
+  const text = files.read(file);
   const region = readRegion(text);
   if (!region) {
     errors.push(`${label} has no marked decision-brief region`);
@@ -58,10 +58,10 @@ export function checkBrief(runDir) {
   }
 
   regionErrors(runDir, assessmentPath(runDir), 'ASSESSMENT.md', status.digest, errors);
-  const final = finalPath(runDir);
-  if (fs.existsSync(final)) {
-    regionErrors(runDir, final, 'FINAL.md', status.digest, errors);
-    const text = fs.readFileSync(final, 'utf8');
+  const final = finalFile(runDir);
+  if (final.isFile) {
+    regionErrors(runDir, final.path, 'FINAL.md', status.digest, errors);
+    const text = caseFiles(runDir).read(final.path);
     for (const section of V9_FINAL_SECTIONS) {
       if (section === 'Evidence map' || section === 'Decision brief') continue;
       const body = sectionBody(text, section);

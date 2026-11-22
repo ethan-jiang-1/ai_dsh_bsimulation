@@ -1,7 +1,7 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { parseDocument, registerRows } from './document.mjs';
 import { readState } from './state.mjs';
+import { caseFiles } from './read.mjs';
 import {
   BRIEF_SCHEMA_VERSION,
   array,
@@ -14,10 +14,11 @@ import {
 /** The assessment D-ID register's judgment axis: draft until every row settles. */
 export function judgmentState(runDir) {
   const file = path.join(runDir, 'assessment/DECISIONS.md');
-  if (!fs.existsSync(file)) return 'draft';
+  const files = caseFiles(runDir);
+  if (!files.exists(file)) return 'draft';
   let rows = [];
   try {
-    rows = registerRows(parseDocument(fs.readFileSync(file, 'utf8')), /^D-\d+$/);
+    rows = registerRows(parseDocument(files.read(file)), /^D-\d+$/);
   } catch {
     return 'draft';
   }
@@ -32,10 +33,11 @@ function processState(runDir, runType) {
   if (runType === 'quick_review') return 'quick_review';
   const verdicts = path.join(runDir, 'panel/verdicts');
   const pev = path.join(runDir, 'pev/a');
-  const hasVerdict = fs.existsSync(verdicts)
-    && fs.readdirSync(verdicts).some((name) => name.endsWith('.json'));
-  const hasPev = fs.existsSync(pev)
-    && fs.readdirSync(pev).some((name) => /^iter-\d+$/.test(name));
+  const files = caseFiles(runDir);
+  const hasVerdict = files.exists(verdicts)
+    && files.list(verdicts).some((name) => name.endsWith('.json'));
+  const hasPev = files.exists(pev)
+    && files.list(pev).some((name) => /^iter-\d+$/.test(name));
   return hasVerdict && hasPev ? 'ran' : 'missing';
 }
 

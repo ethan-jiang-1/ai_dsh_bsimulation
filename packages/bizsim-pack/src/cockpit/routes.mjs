@@ -7,7 +7,8 @@ import { enterSession, resolveRunForSession, resolveStartupWorkspace } from '../
 import { readState } from '../lib/state.mjs';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
 import { readSetup, resolveHome } from '../lib/setup-record.mjs';
-import { assertContainedPath, canonicalPath, packRoot } from '../lib/paths.mjs';
+import { canonicalPath, packRoot } from '../lib/paths.mjs';
+import { finalFile } from '../lib/read.mjs';
 import { GrammarError, RULE } from '../lib/document.mjs';
 import { assertWorkspace, qualifiesAsRunSet, qualifiesAsWorkspace } from '../lib/workspace.mjs';
 import { readRunSettings, writeRunSettings } from '../lib/run-settings.mjs';
@@ -112,16 +113,11 @@ function finalRoute(req, res) {
     send(res, 404, { error: 'run bundle not found', code: 'not-a-run' });
     return;
   }
-  const file = path.join(run, 'deliverables/FINAL.md');
-  if (!fs.existsSync(file)) {
-    send(res, 404, { error: 'FINAL.md not found', code: 'no-final' });
-    return;
-  }
-  // Containment first: a symlinked FINAL or a symlinked `deliverables/` parent
-  // can name any file on the host; the case's FINAL is a real file inside the
-  // case, never a link out of it (G17/G18).
+  // The one FINAL predicate: a symlinked FINAL or a symlinked `deliverables/`
+  // parent can name any file on the host, so it is refused before any read.
+  let file;
   try {
-    assertContainedPath(run, 'deliverables/FINAL.md', { rejectSymlinks: true });
+    file = finalFile(run);
   } catch (error) {
     if (error instanceof GrammarError && (error.rule === RULE.SYMLINK || error.rule === RULE.CONTAINMENT)) {
       send(res, 400, { error: 'FINAL.md is not a readable regular file inside the case; a symlink, directory, or special file is refused', code: 'symlink-final' });
@@ -129,21 +125,17 @@ function finalRoute(req, res) {
     }
     throw error;
   }
-  // A symlinked FINAL can name any file on the host; the case's FINAL is a real
-  // file inside the case, never a link out of it.
-  let stat = null;
-  try {
-    stat = fs.lstatSync(file);
-  } catch {
-    stat = null;
+  if (!file.exists) {
+    send(res, 404, { error: 'FINAL.md not found', code: 'no-final' });
+    return;
   }
-  if (!stat || !stat.isFile()) {
+  if (!file.isFile) {
     send(res, 400, { error: 'FINAL.md is not a readable regular file inside the case; a symlink, directory, or special file is refused', code: 'symlink-final' });
     return;
   }
   let final = '';
   try {
-    final = fs.readFileSync(file, 'utf8');
+    final = fs.readFileSync(file.path, 'utf8');
   } catch (error) {
     // An unreadable FINAL (a directory, a permission error) is a row-level
     // read failure, not a rejected handler the host turns into an empty 400.

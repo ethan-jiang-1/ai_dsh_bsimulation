@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { computeMetric, numericBasisValues } from '../calc.mjs';
-import { exists, read } from '../read.mjs';
+import { caseFiles } from '../read.mjs';
 import { columnIndex, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
 
@@ -19,14 +19,15 @@ function numberFrom(value) {
 }
 
 function basisValues(runDir, errors) {
+  const files = caseFiles(runDir);
   const file = path.join(runDir, 'basis/basis.json');
   const values = new Map();
-  if (!exists(file)) {
+  if (!files.exists(file)) {
     errors.push('missing basis/basis.json for the calculator');
     return values;
   }
   try {
-    const data = JSON.parse(read(file));
+    const data = JSON.parse(files.read(file));
     for (const [basisId, value] of numericBasisValues(data.items)) values.set(basisId, value);
   } catch (error) {
     errors.push(`basis.json: ${error.message}`);
@@ -92,6 +93,7 @@ function checkDerivedRow(row, columns, entries, values, seen, errors) {
 }
 
 function checkDerivedV6(runDir, text, errors) {
+  const files = caseFiles(runDir);
   const table = sectionTable(text, 'Derived Metrics');
   if (!table) {
     errors.push('missing ## Derived Metrics table');
@@ -110,11 +112,11 @@ function checkDerivedV6(runDir, text, errors) {
 
   const modelFile = path.join(runDir, 'scenarios/model.json');
   let model = null;
-  if (!exists(modelFile)) {
+  if (!files.exists(modelFile)) {
     errors.push('missing scenarios/model.json (the machine view of derived metrics)');
   } else {
     try {
-      model = JSON.parse(read(modelFile));
+      model = JSON.parse(files.read(modelFile));
       if (!Array.isArray(model.derived)) errors.push('scenarios/model.json needs a derived array');
     } catch (error) {
       errors.push(`scenarios/model.json: ${error.message}`);
@@ -156,10 +158,11 @@ function checkDerivedLegacy(text, errors) {
 }
 
 export function checkScenario(runDir) {
+  const files = caseFiles(runDir);
   const errors = [];
   const file = path.join(runDir, 'scenarios/SCENARIOS.md');
-  if (!exists(file)) return { ok: false, errors: ['missing scenarios/SCENARIOS.md'] };
-  const text = read(file);
+  if (!files.exists(file)) return { ok: false, errors: ['missing scenarios/SCENARIOS.md'] };
+  const text = files.read(file);
 
   let state = null;
   try {

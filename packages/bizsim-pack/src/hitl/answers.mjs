@@ -1,6 +1,6 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { isRecord } from '../lib/value.mjs';
+import { caseFiles } from '../lib/read.mjs';
 
 const ANSWERS_FILE = 'human/ANSWERS.json';
 
@@ -13,10 +13,11 @@ const ANSWERS_FILE = 'human/ANSWERS.json';
 export function readOperatorAnswerBatch(runDir, questions) {
   if (typeof runDir !== 'string' || !Array.isArray(questions) || questions.length === 0) return null;
   const file = path.join(runDir, ANSWERS_FILE);
-  if (!fs.existsSync(file)) return null;
+  const files = caseFiles(runDir);
   let data;
   try {
-    data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!files.exists(file)) return null;
+    data = JSON.parse(files.read(file));
   } catch {
     return null;
   }
@@ -51,7 +52,7 @@ export function readOperatorAnswerBatch(runDir, questions) {
 /** Read the phase from the run state; null when absent or invalid. */
 function readRunPhase(runDir) {
   try {
-    const state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+    const state = JSON.parse(caseFiles(runDir).read(path.join(runDir, 'state.json')));
     return typeof state.phase === 'string' ? state.phase : null;
   } catch {
     return null;

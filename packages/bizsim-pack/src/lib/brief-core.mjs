@@ -1,6 +1,6 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { latestDecision } from './decisions.mjs';
+import { caseFiles } from './read.mjs';
 import { sha256 } from './state.mjs';
 import { stableStringify } from './value.mjs';
 
@@ -80,8 +80,9 @@ export function briefDigest(runDir, brief) {
 
 export function readBrief(runDir) {
   const file = briefPath(runDir);
-  if (!fs.existsSync(file)) return { brief: null, text: null };
-  const text = fs.readFileSync(file, 'utf8');
+  const files = caseFiles(runDir);
+  if (!files.exists(file)) return { brief: null, text: null };
+  const text = files.read(file);
   return { brief: JSON.parse(text), text };
 }
 

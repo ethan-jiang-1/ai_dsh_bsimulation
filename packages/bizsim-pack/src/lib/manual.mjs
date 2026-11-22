@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { packRoot } from './paths.mjs';
+import { caseFiles } from './read.mjs';
 
 /** The four root run-facing docs `bsim init` copies into a bundle. */
 const MANUAL_FILES = ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-patterns.md'];
@@ -24,27 +25,36 @@ const REFERENCE_FILES = [
 export function manualDrift(runDir) {
   const stale = [];
   const missing = [];
+  const files = caseFiles(runDir);
+  const runText = (target) => {
+    try {
+      return files.exists(target) ? files.read(target) : null;
+    } catch {
+      // A manual that resolves outside the case is unreadable, not trusted.
+      return null;
+    }
+  };
   for (const name of MANUAL_FILES) {
-    const runFile = path.join(runDir, name);
-    if (!fs.existsSync(runFile)) {
+    const text = runText(path.join(runDir, name));
+    if (text === null) {
       missing.push(name);
       continue;
     }
     const packFile = path.join(packRoot(), 'scaffold', name);
     if (!fs.existsSync(packFile)) continue;
-    if (fs.readFileSync(runFile, 'utf8') !== fs.readFileSync(packFile, 'utf8')) stale.push(name);
+    if (text !== fs.readFileSync(packFile, 'utf8')) stale.push(name);
   }
-  if (fs.existsSync(path.join(runDir, 'reference/PHASES.md'))) {
+  if (runText(path.join(runDir, 'reference/PHASES.md')) !== null) {
     for (const name of REFERENCE_FILES) {
       const rel = `reference/${name}`;
-      const runFile = path.join(runDir, rel);
-      const packFile = path.join(packRoot(), 'scaffold/templates/run', rel);
-      if (!fs.existsSync(runFile)) {
+      const text = runText(path.join(runDir, rel));
+      if (text === null) {
         missing.push(rel);
         continue;
       }
+      const packFile = path.join(packRoot(), 'scaffold/templates/run', rel);
       if (!fs.existsSync(packFile)) continue;
-      if (fs.readFileSync(runFile, 'utf8') !== fs.readFileSync(packFile, 'utf8')) stale.push(rel);
+      if (text !== fs.readFileSync(packFile, 'utf8')) stale.push(rel);
     }
   }
   return { stale, missing };

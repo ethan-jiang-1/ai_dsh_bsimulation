@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import {
   comparisonSet,
@@ -16,6 +15,7 @@ import { assertAgentPack } from './gates/agent-pack.mjs';
 import { portableCaseText } from './paths.mjs';
 import { mutateState, nowIso, readState, withLock } from './state.mjs';
 import { appendContained, writeAtomic } from './write.mjs';
+import { caseFiles } from './read.mjs';
 
 export { decisionNoteValue, decisionRows, hasDecisionTypeAt, latestDecision };
 
@@ -111,6 +111,7 @@ function resolveDispositionCandidate(runDir, state, candidate, setMembers) {
 }
 
 export function appendDecision(runDir, { type, option, candidate = 'none', candidates = null, note = '', owner = 'human', digest = null, authorizeCandidates = false }) {
+  const files = caseFiles(runDir);
   assertAgentPack(runDir);
   if (!DECISION_TYPES.includes(type)) {
     throw new Error(`unknown decision type: ${type} (expected ${DECISION_TYPES.join('|')})`);
@@ -197,7 +198,7 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
         for (const id of ids) {
           if (!/^[A-Za-z0-9._-]+$/.test(id)) throw new Error(`invalid candidate id: ${id}`);
           const dir = path.join(runDir, 'candidates', id);
-          if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+          if (!files.exists(dir) || !files.stat(dir)?.isDirectory()) {
             throw new Error(`candidate ${id} has no candidates/${id}/ directory`);
           }
         }
@@ -211,7 +212,7 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
         }
         if (!/^[A-Za-z0-9._-]+$/.test(candidate)) throw new Error(`invalid candidate id: ${candidate}`);
         const dir = path.join(runDir, 'candidates', candidate);
-        if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+        if (!files.exists(dir) || !files.stat(dir)?.isDirectory()) {
           throw new Error(`candidate ${candidate} has no candidates/${candidate}/ directory`);
         }
       }
@@ -219,10 +220,10 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
     if (type === 'candidate_disposition') {
       if (option === 'adopt') {
         const briefFile = path.join(runDir, 'assessment/DECISION.json');
-        if (fs.existsSync(briefFile)) {
+        if (files.exists(briefFile)) {
           let brief = null;
           try {
-            brief = JSON.parse(fs.readFileSync(briefFile, 'utf8'));
+            brief = JSON.parse(files.read(briefFile));
           } catch {
             brief = null;
           }
@@ -277,14 +278,15 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
 /** The plan_digest recorded by the newest PEV-C iteration of one candidate. */
 function latestPevDigest(runDir, candidate) {
   const lane = path.join(runDir, 'candidates', candidate, 'pev/c');
-  if (!fs.existsSync(lane)) return null;
-  const iters = fs.readdirSync(lane)
+  const files = caseFiles(runDir);
+  if (!files.exists(lane)) return null;
+  const iters = files.list(lane)
     .filter((name) => /^iter-(\d+)$/.test(name))
     .sort((a, b) => Number(a.slice(5)) - Number(b.slice(5)));
   if (iters.length === 0) return null;
   const validate = path.join(lane, iters.at(-1), 'VALIDATE.md');
-  if (!fs.existsSync(validate)) return null;
-  return headerValue(fs.readFileSync(validate, 'utf8'), 'plan_digest');
+  if (!files.exists(validate)) return null;
+  return headerValue(files.read(validate), 'plan_digest');
 }
 
 /** Append one curated feedback row. The DSH session log remains the raw trace. */
@@ -302,7 +304,8 @@ export function appendFeedback(runDir, { source = 'human', text, disposition = '
   return withLock(runDir, () => {
     const state = readState(runDir);
     const file = path.join(runDir, 'human/FEEDBACK.md');
-    if (!fs.existsSync(file)) {
+    const files = caseFiles(runDir);
+    if (!files.exists(file)) {
       writeAtomic(runDir, 'human/FEEDBACK.md', '# Feedback (append-only)\n\n| timestamp | phase | source | session_id | feedback | disposition | route | evidence |\n|---|---|---|---|---|---|---|---|\n');
     }
     const row = `| ${nowIso()} | ${state.phase} | ${source} | ${state.session_id ?? 'none'} | ${cell(text)} | ${cell(disposition)} | ${cell(route)} | ${cell(evidence)} |\n`;
@@ -314,9 +317,10 @@ export function appendFeedback(runDir, { source = 'human', text, disposition = '
 /** The latest pending human-decision feedback, used by `bsim status` to warn. */
 export function pendingBlockRequest(runDir) {
   const file = path.join(runDir, 'human/FEEDBACK.md');
-  if (!fs.existsSync(file)) return null;
+  const files = caseFiles(runDir);
+  if (!files.exists(file)) return null;
   let latest = null;
-  for (const { cells } of tableRows(parseDocument(fs.readFileSync(file, 'utf8')))) {
+  for (const { cells } of tableRows(parseDocument(files.read(file)))) {
     if (cells.length >= 7 && cells[5] === 'pending' && cells[6] === 'human_decision') latest = cells[4];
   }
   return latest;

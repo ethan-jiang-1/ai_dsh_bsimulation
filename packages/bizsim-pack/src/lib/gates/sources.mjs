@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { exists, read } from '../read.mjs';
+import { caseFiles } from '../read.mjs';
 import { hasSectionContent, sectionTable } from '../md.mjs';
 import { readRunState } from './read-state.mjs';
 import { parseDocument, registerRows } from '../document.mjs';
@@ -22,13 +22,13 @@ function sourceTokens(value) {
   return [...String(value ?? '').matchAll(/SRC-\d+/g)].map((match) => match[0]);
 }
 
-function readJson(file, errors, label) {
-  if (!exists(file)) {
+function readJson(files, file, errors, label) {
+  if (!files.exists(file)) {
     errors.push(`missing ${label}`);
     return null;
   }
   try {
-    return JSON.parse(read(file));
+    return JSON.parse(files.read(file));
   } catch (error) {
     errors.push(`${label}: ${error.message}`);
     return null;
@@ -36,8 +36,9 @@ function readJson(file, errors, label) {
 }
 
 function checkLedger(runDir, errors) {
+  const files = caseFiles(runDir);
   const file = path.join(runDir, 'basis/sources.json');
-  const data = readJson(file, errors, 'basis/sources.json');
+  const data = readJson(files, file, errors, 'basis/sources.json');
   if (!data) return new Set();
   if (data.schema !== 1) errors.push('basis/sources.json schema must be 1');
   if (!Array.isArray(data.sources) || data.sources.length === 0) {
@@ -75,12 +76,13 @@ function checkLedger(runDir, errors) {
 }
 
 function checkSourceTable(runDir, ids, errors) {
+  const files = caseFiles(runDir);
   const file = path.join(runDir, 'basis/BASIS.md');
-  if (!exists(file)) {
+  if (!files.exists(file)) {
     errors.push('missing basis/BASIS.md');
     return;
   }
-  const table = sectionTable(read(file), 'Sources');
+  const table = sectionTable(files.read(file), 'Sources');
   if (!table) {
     errors.push('missing ## Sources table');
     return;
@@ -107,11 +109,12 @@ function checkSourceTable(runDir, ids, errors) {
 }
 
 function checkCoverage(runDir, errors) {
+  const files = caseFiles(runDir);
   const file = path.join(runDir, 'basis/BASIS.md');
   // `checkSourceTable` already names a missing BASIS; do not crash the gate
   // with a raw ENOENT on the follow-up read.
-  if (!exists(file)) return;
-  const table = sectionTable(read(file), 'Coverage');
+  if (!files.exists(file)) return;
+  const table = sectionTable(files.read(file), 'Coverage');
   if (!table) {
     errors.push('missing ## Coverage table');
     return;
@@ -121,7 +124,7 @@ function checkCoverage(runDir, errors) {
     columns[name] = table.headers.indexOf(name);
     if (columns[name] < 0) errors.push(`## Coverage needs a ${name} column`);
   }
-  if (!hasSectionContent(read(file), 'Coverage')) errors.push('## Coverage has no data rows');
+  if (!hasSectionContent(files.read(file), 'Coverage')) errors.push('## Coverage has no data rows');
   for (const row of table.data.filter((cells) => cells.some((cell) => cell !== ''))) {
     const item = row[columns.item] || '(no item)';
     const requirement = row[columns.requirement];
@@ -136,9 +139,10 @@ function checkCoverage(runDir, errors) {
 }
 
 function checkBasisRefs(runDir, ids, errors) {
+  const files = caseFiles(runDir);
   const basis = path.join(runDir, 'basis/BASIS.md');
-  if (!exists(basis)) return;
-  const table = sectionTable(read(basis), 'Basis Items');
+  if (!files.exists(basis)) return;
+  const table = sectionTable(files.read(basis), 'Basis Items');
   if (table) {
     const sourceCol = table.headers.indexOf('source_ref');
     const idCol = table.headers.indexOf('basis_id');
@@ -153,9 +157,9 @@ function checkBasisRefs(runDir, ids, errors) {
   }
 
   const jsonFile = path.join(runDir, 'basis/basis.json');
-  if (exists(jsonFile)) {
+  if (files.exists(jsonFile)) {
     try {
-      const data = JSON.parse(read(jsonFile));
+      const data = JSON.parse(files.read(jsonFile));
       if (Array.isArray(data.items)) {
         for (const [index, item] of data.items.entries()) {
           const label = item && typeof item.basis_id === 'string' ? item.basis_id : `items[${index}]`;
@@ -179,9 +183,10 @@ function checkToken(token, ids, errors, label) {
 }
 
 function checkDecisionRefs(runDir, ids, errors) {
+  const files = caseFiles(runDir);
   const file = path.join(runDir, 'assessment/DECISIONS.md');
-  if (!exists(file)) return;
-  for (const cells of registerRows(parseDocument(read(file)), /^D-\d+$/)) {
+  if (!files.exists(file)) return;
+  for (const cells of registerRows(parseDocument(files.read(file)), /^D-\d+$/)) {
     const id = cells[0];
     const evidence = cells[3] ?? '';
     for (const token of sourceTokens(evidence)) {

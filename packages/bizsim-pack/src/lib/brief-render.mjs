@@ -4,6 +4,7 @@ import { GrammarError, keyLines, parseDocument, scanFences } from './document.mj
 import { assertContainedPath } from './paths.mjs';
 import { readState } from './state.mjs';
 import { writeTransaction } from './write.mjs';
+import { caseFiles, finalFile } from './read.mjs';
 import {
   BRIEF_SCHEMA,
   BRIEF_SCHEMA_VERSION,
@@ -13,7 +14,6 @@ import {
   assessmentPath,
   briefDigest,
   briefPath,
-  finalPath,
   readBrief,
   text,
   validateBrief,
@@ -246,13 +246,14 @@ export function writeBrief(runDir, deps = {}) {
     };
   }
   const targets = [assessmentPath(runDir)];
-  if (fs.existsSync(finalPath(runDir))) targets.push(finalPath(runDir));
+  const final = finalFile(runDir);
+  if (final.isFile) targets.push(final.path);
   const decisionFile = briefPath(runDir);
   const problems = [...targets, decisionFile].map((file) => targetProblem(runDir, file)).filter(Boolean);
   if (problems.length > 0) return { ok: false, errors: problems };
   const writes = [];
   for (const file of targets) {
-    const sourceText = fs.readFileSync(file, 'utf8');
+    const sourceText = caseFiles(runDir).read(file);
     let replaced = null;
     try {
       replaced = replaceRegion(sourceText, block);

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { decisionRows } from '../ledger.mjs';
-import { exists, read } from '../read.mjs';
+import { caseFiles } from '../read.mjs';
 import { hasSection, hasSectionContent, headerValue, sectionBody } from '../md.mjs';
 import { readState } from '../state.mjs';
 import { parseDocument, registerRows } from '../document.mjs';
@@ -14,10 +14,11 @@ function decisionRowsOf(text) {
 }
 
 function sourceLedger(runDir) {
+  const files = caseFiles(runDir);
   const file = path.join(runDir, 'basis/sources.json');
-  if (!exists(file)) return null;
+  if (!files.exists(file)) return null;
   try {
-    const data = JSON.parse(read(file));
+    const data = JSON.parse(files.read(file));
     return new Map((data.sources ?? []).map((source) => [source.source_id, source]));
   } catch {
     return new Map();
@@ -25,6 +26,7 @@ function sourceLedger(runDir) {
 }
 
 function checkSettlement(runDir, rows, errors) {
+  const files = caseFiles(runDir);
   // One id, one row: the settlement map would otherwise silently keep the last.
   const seen = new Set();
   for (const cells of rows) {
@@ -71,7 +73,7 @@ function checkSettlement(runDir, rows, errors) {
     }
   }
 
-  const conclusion = sectionBody(read(path.join(runDir, 'assessment/ASSESSMENT.md')), 'Core conclusion');
+  const conclusion = sectionBody(files.read(path.join(runDir, 'assessment/ASSESSMENT.md')), 'Core conclusion');
   if (conclusion) {
     for (const ref of [...new Set([...conclusion.matchAll(/D-\d+/g)].map((match) => match[0]))]) {
       const cells = known.get(ref);
@@ -82,10 +84,11 @@ function checkSettlement(runDir, rows, errors) {
 }
 
 export function checkAssessment(runDir) {
+  const files = caseFiles(runDir);
   const errors = [];
   const assessment = path.join(runDir, 'assessment/ASSESSMENT.md');
-  if (!exists(assessment)) return { ok: false, errors: ['missing assessment/ASSESSMENT.md'] };
-  const text = read(assessment);
+  if (!files.exists(assessment)) return { ok: false, errors: ['missing assessment/ASSESSMENT.md'] };
+  const text = files.read(assessment);
   if (!hasSection(text, '## Core conclusion')) errors.push('missing ## Core conclusion');
   else if (!hasSectionContent(text, 'Core conclusion')) errors.push('## Core conclusion is empty');
   if (!hasSection(text, '## Human decisions needed')) errors.push('missing ## Human decisions needed');
@@ -110,10 +113,10 @@ export function checkAssessment(runDir) {
   }
 
   const decisions = path.join(runDir, 'assessment/DECISIONS.md');
-  if (!exists(decisions)) {
+  if (!files.exists(decisions)) {
     errors.push('missing assessment/DECISIONS.md');
   } else {
-    const rows = decisionRowsOf(read(decisions));
+    const rows = decisionRowsOf(files.read(decisions));
     if (rows.length === 0) errors.push('assessment/DECISIONS.md has no D-* row');
     if (version >= 5) {
       checkSettlement(runDir, rows, errors);

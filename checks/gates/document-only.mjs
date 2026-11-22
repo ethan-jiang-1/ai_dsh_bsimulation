@@ -53,6 +53,15 @@ export const PATTERNS = [
   { id: 'verdict regex', re: /validation_verdict:\\s\*/i },
   { id: 'structural has()', re: /\bhas\([^,]+,\s*['"`](##\s|-\s|\|\s)/ },
   {
+    id: 'raw case read',
+    // Every read in a gate body and the two cockpit readers is a case read:
+    // it must go through `caseFiles`/`finalFile`, never a bare fs call.
+    only: (rel) => rel.startsWith('packages/bizsim-pack/src/lib/gates/')
+      || rel === 'packages/bizsim-pack/src/cockpit/projection.mjs'
+      || rel === 'packages/bizsim-pack/src/cockpit/process.mjs',
+    re: /\bfs\.(?:existsSync|readFileSync|readdirSync)\s*\(/,
+  },
+  {
     id: 'raw file write',
     re: /\bfs\.(?:promises\.)?(?:writeFileSync|appendFileSync|writeFile|appendFile|createWriteStream|renameSync)\s*\((?![^\n;]*flag:\s*['"`]wx['"`])|\bfsp\.(?:writeFile|appendFile|rename)\s*\(|import\s*\{[^}]*\b(?:writeFileSync|appendFileSync|writeFile|appendFile|createWriteStream|renameSync)\b[^}]*\}\s*from\s*['"](?:node:)?fs/,
     skipFiles: STORAGE_CHANNEL_FILES,
@@ -89,14 +98,18 @@ export function scannedFiles(root) {
 export function violationsIn(source, rel, allow = ALLOW) {
   const allowed = new Set((allow[rel] ?? []).map((entry) => entry.id));
   const out = [];
-  for (const { id, re, skipFiles } of PATTERNS) {
+  for (const { id, re, skipFiles, only } of PATTERNS) {
     if (allowed.has(id) || skipFiles?.has(rel)) continue;
+    if (only && !only(rel)) continue;
     const flags = re.flags.includes('g') ? re.flags : `${re.flags}g`;
     const pattern = new RegExp(re.source, flags);
     let match;
     while ((match = pattern.exec(source)) !== null) {
       const line = source.slice(0, match.index).split('\n').length;
-      out.push(`${rel}:${line}: ${id} — read it through document.mjs (${match[0].slice(0, 40)})`);
+      const hint = id === 'raw case read'
+        ? 'read it through caseFiles/finalFile'
+        : 'read it through document.mjs';
+      out.push(`${rel}:${line}: ${id} — ${hint} (${match[0].slice(0, 40)})`);
       if (match.index === pattern.lastIndex) pattern.lastIndex += 1;
     }
   }

@@ -1,6 +1,6 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { basisCounts } from './basis-counts.mjs';
+import { caseFiles, finalFile } from '../lib/read.mjs';
 import { comparisonSet, decisionRows, retryExhausted } from '../lib/decisions.mjs';
 import { GrammarError, parseDocument } from '../lib/document.mjs';
 import { validationVerdict } from '../lib/md.mjs';
@@ -20,18 +20,15 @@ const MAX_PEV_DIRS = 50;
 const MAX_FILE_BYTES = 1024 * 1024;
 const SUMMARY_CHARS = 180;
 
-function exists(file) {
-  return fs.existsSync(file);
-}
-
-function readBounded(file, errors) {
+function readBounded(files, file, errors) {
   try {
-    const stat = fs.statSync(file);
+    const stat = files.stat(file);
+    if (stat === null) throw new Error('missing');
     if (stat.size > MAX_FILE_BYTES) {
       errors.push(`${file}: larger than ${MAX_FILE_BYTES} bytes; ignored`);
       return null;
     }
-    return fs.readFileSync(file, 'utf8');
+    return files.read(file);
   } catch (error) {
     errors.push(`${file}: ${error.message}`);
     return null;
@@ -96,10 +93,11 @@ function parseHitl(runDir, errors) {
 
 function readVerdicts(runDir, errors) {
   const dir = path.join(runDir, 'panel/verdicts');
-  if (!exists(dir)) return { verdicts: [], truncated: false };
+  const files = caseFiles(runDir);
+  if (!files.exists(dir)) return { verdicts: [], truncated: false };
   let names = [];
   try {
-    names = fs.readdirSync(dir).filter((name) => name.endsWith('.json')).sort();
+    names = files.list(dir).filter((name) => name.endsWith('.json')).sort();
   } catch (error) {
     errors.push(`panel/verdicts: ${error.message}`);
     return { verdicts: [], truncated: false };
@@ -107,7 +105,7 @@ function readVerdicts(runDir, errors) {
   const truncated = names.length > MAX_VERDICTS;
   const verdicts = [];
   for (const name of names.slice(0, MAX_VERDICTS)) {
-    const text = readBounded(path.join(dir, name), errors);
+    const text = readBounded(files, path.join(dir, name), errors);
     if (text === null) continue;
     try {
       const data = JSON.parse(text);
@@ -139,6 +137,7 @@ function candidateLaneIds(runDir, state) {
 
 /** Latest iteration across `pev/a`, the legacy root `pev/c`, and the candidate lanes. */
 function pevIterations(runDir, state, errors) {
+  const files = caseFiles(runDir);
   const lanes = [
     { dir: path.join(runDir, 'pev/a'), label: 'pev/a' },
     { dir: path.join(runDir, 'pev/c'), label: 'pev/c' },
@@ -149,10 +148,10 @@ function pevIterations(runDir, state, errors) {
   ];
   let best = { dir: null, latest: null, truncated: false };
   for (const { dir, label } of lanes) {
-    if (!exists(dir)) continue;
+    if (!files.exists(dir)) continue;
     let names = [];
     try {
-      names = fs.readdirSync(dir).filter((name) => /^iter-\d+$/.test(name));
+      names = files.list(dir).filter((name) => /^iter-\d+$/.test(name));
     } catch (error) {
       errors.push(`${label}: ${error.message}`);
       continue;
@@ -206,7 +205,8 @@ function readPev(runDir, state, errors) {
   const { dir, latest, truncated } = pevIterations(runDir, state, errors);
   if (!latest) return { iteration: null, verdict: null, findings: { total: 0, minor: 0, major: 0, critical: 0 }, items: [], truncated };
   const file = path.join(dir, latest, 'VALIDATE.md');
-  const text = readBounded(file, errors);
+  const files = caseFiles(runDir);
+  const text = readBounded(files, file, errors);
   const items = [];
   let verdict = null;
   if (text !== null) {
@@ -231,15 +231,24 @@ function readPev(runDir, state, errors) {
   };
 }
 
-function phaseArtifacts(runDir, state, verdicts, pev) {
+function phaseArtifacts(runDir, state, verdicts, pev, errors) {
+  const files = caseFiles(runDir);
+  const finalPresent = (() => {
+    try {
+      return finalFile(runDir).isFile;
+    } catch (error) {
+      errors.push(`deliverables/FINAL.md: ${error.message}`);
+      return false;
+    }
+  })();
   const quick = state.run_type === 'quick_review';
   return {
-    intake: [{ id: 'frame', present: exists(path.join(runDir, 'frame/GOAL.md')) }],
+    intake: [{ id: 'frame', present: files.exists(path.join(runDir, 'frame/GOAL.md')) }],
     framed: [],
-    basis: [{ id: 'basis', present: exists(path.join(runDir, 'basis/BASIS.md')) && exists(path.join(runDir, 'basis/basis.json')) }],
+    basis: [{ id: 'basis', present: files.exists(path.join(runDir, 'basis/BASIS.md')) && files.exists(path.join(runDir, 'basis/basis.json')) }],
     simulated: [
-      { id: 'scenario', present: exists(path.join(runDir, 'scenarios/SCENARIOS.md')) },
-      { id: 'assessment', present: exists(path.join(runDir, 'assessment/ASSESSMENT.md')) },
+      { id: 'scenario', present: files.exists(path.join(runDir, 'scenarios/SCENARIOS.md')) },
+      { id: 'assessment', present: files.exists(path.join(runDir, 'assessment/ASSESSMENT.md')) },
     ],
     reviewed: [
       { id: 'panel', present: verdicts.length > 0, na: quick },
@@ -247,7 +256,7 @@ function phaseArtifacts(runDir, state, verdicts, pev) {
     ],
     candidates: [],
     validated: [],
-    closed: [{ id: 'final', present: exists(path.join(runDir, 'deliverables/FINAL.md')) }],
+    closed: [{ id: 'final', present: finalPresent }],
   };
 }
 
@@ -284,9 +293,10 @@ function scopeOf(hitl, state) {
 
 function basisSummary(runDir) {
   const file = path.join(runDir, 'basis/basis.json');
-  if (!exists(file)) return null;
+  const files = caseFiles(runDir);
+  if (!files.exists(file)) return null;
   try {
-    return basisCounts(JSON.parse(fs.readFileSync(file, 'utf8')).items);
+    return basisCounts(JSON.parse(files.read(file)).items);
   } catch {
     return null;
   }
@@ -385,12 +395,13 @@ function exceptionOf(phase, state, pev) {
 export function buildProcessDetail(runDir, state) {
   const errors = [];
   const hitl = parseHitl(runDir, errors);
-  const checksText = readBounded(path.join(runDir, 'logs/checks.md'), errors);
+  const files = caseFiles(runDir);
+  const checksText = readBounded(files, path.join(runDir, 'logs/checks.md'), errors);
   const checks = checksText === null ? [] : parseChecks(checksText, errors);
   const gates = aggregateGates(checks);
   const { verdicts, truncated: verdictsTruncated } = readVerdicts(runDir, errors);
   const pev = readPev(runDir, state, errors);
-  const artifacts = phaseArtifacts(runDir, state, verdicts, pev);
+  const artifacts = phaseArtifacts(runDir, state, verdicts, pev, errors);
   const basis = basisSummary(runDir);
   const distribution = verdictDistribution(verdicts);
   const members = comparisonSet(runDir);

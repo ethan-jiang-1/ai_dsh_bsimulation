@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { exists, read } from '../read.mjs';
+import { caseFiles } from '../read.mjs';
 import { sectionTable } from '../md.mjs';
 import { readRunState } from './read-state.mjs';
 
@@ -22,15 +22,17 @@ const PACK_FIELDS = ['agent_pack_name', 'agent_pack_version', 'agent_pack_digest
  */
 /** The version `RUN_RECORD.md` declares, or null when the record has none. */
 export function declaredRecordVersion(runDir) {
+  const files = caseFiles(runDir);
   const file = path.join(runDir, 'RUN_RECORD.md');
-  if (!exists(file)) return null;
-  const table = sectionTable(read(file), 'Identity');
+  if (!files.exists(file)) return null;
+  const table = sectionTable(files.read(file), 'Identity');
   const row = table?.data.find((cells) => cells[0] === 'run_schema_version');
   const version = Number(row?.[1]);
   return Number.isInteger(version) ? version : null;
 }
 
 export function checkRecord(runDir) {
+  const files = caseFiles(runDir);
   const { state, error } = readRunState(runDir);
   if (error) return { ok: false, errors: [error] };
   if (!Number.isInteger(state.run_schema_version)) {
@@ -47,8 +49,8 @@ export function checkRecord(runDir) {
     return { ok: true, errors: [], legacy: true, note: 'legacy: no run_schema_version' };
   }
   const file = path.join(runDir, 'RUN_RECORD.md');
-  if (!exists(file)) return { ok: false, errors: ['missing RUN_RECORD.md'] };
-  const table = sectionTable(read(file), 'Identity');
+  if (!files.exists(file)) return { ok: false, errors: ['missing RUN_RECORD.md'] };
+  const table = sectionTable(files.read(file), 'Identity');
   if (!table) return { ok: false, errors: ['RUN_RECORD.md missing ## Identity table'] };
 
   const data = new Map(table.data.map((row) => [row[0], row[1]]));

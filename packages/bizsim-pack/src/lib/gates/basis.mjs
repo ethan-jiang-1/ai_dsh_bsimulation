@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { exists, read } from '../read.mjs';
+import { caseFiles } from '../read.mjs';
 import { hasSection, hasSectionContent, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
 import { isRecord } from '../value.mjs';
@@ -39,10 +39,11 @@ function runVersion(runDir) {
 
 /** The `FC-*` and `DP-*` ids declared in frame/GOAL.md. */
 function frameIds(runDir) {
+  const files = caseFiles(runDir);
   const file = path.join(runDir, 'frame/GOAL.md');
-  const ids = { FC: new Set(), DP: new Set(), found: exists(file) };
+  const ids = { FC: new Set(), DP: new Set(), found: files.exists(file) };
   if (!ids.found) return ids;
-  const text = read(file);
+  const text = files.read(file);
   for (const [heading, prefix] of [['Fixed constraints', 'FC'], ['Decision preferences', 'DP']]) {
     const table = sectionTable(text, heading);
     if (!table) continue;
@@ -83,14 +84,15 @@ function checkRoute(errors, id, status, materiality, route) {
 }
 
 export function checkBasis(runDir) {
+  const files = caseFiles(runDir);
   const errors = [];
   const requireFrame = runVersion(runDir) >= 3;
   const frame = requireFrame ? frameIds(runDir) : null;
   if (requireFrame && !frame.found) errors.push('missing frame/GOAL.md');
 
   const basis = path.join(runDir, 'basis/BASIS.md');
-  if (!exists(basis)) return { ok: false, errors: ['missing basis/BASIS.md'] };
-  const text = read(basis);
+  if (!files.exists(basis)) return { ok: false, errors: ['missing basis/BASIS.md'] };
+  const text = files.read(basis);
   if (!hasSection(text, '## Readiness Summary')) errors.push('missing ## Readiness Summary');
   else if (!hasSectionContent(text, 'Readiness Summary')) errors.push('## Readiness Summary has no data rows');
 
@@ -137,11 +139,11 @@ export function checkBasis(runDir) {
 
   const json = path.join(runDir, 'basis/basis.json');
   const jsonIds = new Set();
-  if (!exists(json)) {
+  if (!files.exists(json)) {
     errors.push('missing basis/basis.json');
   } else {
     try {
-      const data = JSON.parse(read(json));
+      const data = JSON.parse(files.read(json));
       if (!Array.isArray(data.items)) {
         errors.push('basis.json items must be an array');
       } else {

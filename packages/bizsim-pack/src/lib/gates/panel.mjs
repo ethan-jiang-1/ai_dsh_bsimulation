@@ -1,8 +1,7 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { labeledLines, parseDocument, unfencedText } from '../document.mjs';
 import { sectionBody, sectionContentLines, topHeaderValue } from '../md.mjs';
-import { exists, read } from '../read.mjs';
+import { caseFiles } from '../read.mjs';
 import { readState } from '../state.mjs';
 
 const VERDICT_KEYS = ['verdict', 'confidence', 'top_strengths', 'top_risks', 'must_answer', 'kill_criteria', 'basis_refs'];
@@ -109,9 +108,10 @@ function checkVerdict(file, verdict) {
 }
 
 export function checkPanel(runDir) {
+  const files = caseFiles(runDir);
   const errors = [];
   for (const rel of ['panel/RUBRIC.md', 'panel/brief.md', 'panel/PANEL.md']) {
-    if (!exists(path.join(runDir, rel))) errors.push(`missing ${rel}`);
+    if (!files.exists(path.join(runDir, rel))) errors.push(`missing ${rel}`);
   }
   let runId = null;
   try {
@@ -120,26 +120,26 @@ export function checkPanel(runDir) {
     runId = null;
   }
   const briefPath = path.join(runDir, 'panel/brief.md');
-  if (exists(briefPath)) errors.push(...checkBrief(read(briefPath), runId));
+  if (files.exists(briefPath)) errors.push(...checkBrief(files.read(briefPath), runId));
   const panelPath = path.join(runDir, 'panel/PANEL.md');
-  if (exists(panelPath)) errors.push(...checkPanelReport(read(panelPath)));
+  if (files.exists(panelPath)) errors.push(...checkPanelReport(files.read(panelPath)));
   const dir = path.join(runDir, 'panel/verdicts');
-  if (!exists(dir)) {
+  if (!files.exists(dir)) {
     errors.push('missing panel/verdicts/');
   } else {
-    const files = fs.readdirSync(dir).filter((file) => file.endsWith('.json'));
-    if (files.length < 3) errors.push(`panel needs >=3 verdicts, found ${files.length}`);
+    const names = files.list(dir).filter((file) => file.endsWith('.json'));
+    if (names.length < 3) errors.push(`panel needs >=3 verdicts, found ${names.length}`);
     const verdicts = [];
-    for (const file of files) {
+    for (const file of names) {
       try {
-        const verdict = JSON.parse(read(path.join(dir, file)));
+        const verdict = JSON.parse(files.read(path.join(dir, file)));
         verdicts.push(verdict.verdict);
         errors.push(...checkVerdict(file, verdict));
       } catch (error) {
         errors.push(`${file}: ${error.message}`);
       }
     }
-    if (exists(panelPath)) checkChairConsistency(read(panelPath), verdicts, errors);
+    if (files.exists(panelPath)) checkChairConsistency(files.read(panelPath), verdicts, errors);
   }
   return { ok: errors.length === 0, errors };
 }

@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { deriveCompass } from './navigation.mjs';
 import { packIdentity } from './pack-id.mjs';
 import { writeAtomic } from './write.mjs';
+import { caseFiles } from './read.mjs';
 
 export const PHASES = [
   'intake',
@@ -111,10 +112,11 @@ function statePath(runDir) {
 
 export function readState(runDir) {
   const file = statePath(runDir);
-  if (!fs.existsSync(file)) {
+  const files = caseFiles(runDir);
+  if (!files.exists(file)) {
     throw new Error(`state.json missing in ${runDir}`);
   }
-  const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const state = JSON.parse(files.read(file));
   validateState(state);
   return state;
 }

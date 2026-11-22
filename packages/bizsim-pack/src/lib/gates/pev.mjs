@@ -1,8 +1,7 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { planDigest } from '../digest.mjs';
 import { comparisonSet } from '../decisions.mjs';
-import { exists, read } from '../read.mjs';
+import { caseFiles } from '../read.mjs';
 import { childSessionsForRun } from '../trace.mjs';
 import { headerValue, sectionBody, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
@@ -13,11 +12,11 @@ const LANE_FILES = ['PLAN.md', 'EXECUTE.md', 'VALIDATE.md', 'DISPOSITION.md'];
 /** The one candidate-lane path the run manual must document. */
 export const CANDIDATE_PEV_PATH = 'candidates/C*/pev/c/iter-<n>';
 
-function checkLaneHeaders(errors, rel, name, iterDir, expected) {
+function checkLaneHeaders(files, errors, rel, name, iterDir, expected) {
   for (const file of ['PLAN.md', 'VALIDATE.md']) {
     const target = path.join(iterDir, file);
-    if (!exists(target)) continue;
-    const text = read(target);
+    if (!files.exists(target)) continue;
+    const text = files.read(target);
     for (const [key, value] of Object.entries(expected)) {
       const actual = headerValue(text, key);
       if (actual !== value) {
@@ -204,14 +203,15 @@ function checkValidatorEvidence(validate, { state, runDir, rel, errors, notes })
 }
 
 function checkPevEvidence({ rel, iterDir, runDir, state, errors, notes }) {
+  const files = caseFiles(runDir);
   const planFile = path.join(iterDir, 'PLAN.md');
   const validateFile = path.join(iterDir, 'VALIDATE.md');
   const dispositionFile = path.join(iterDir, 'DISPOSITION.md');
-  if (!exists(planFile) || !exists(validateFile) || !exists(dispositionFile)) return;
-  const hookIds = checkPlanHooks(read(planFile), rel, errors);
-  const validate = read(validateFile);
+  if (!files.exists(planFile) || !files.exists(validateFile) || !files.exists(dispositionFile)) return;
+  const hookIds = checkPlanHooks(files.read(planFile), rel, errors);
+  const validate = files.read(validateFile);
   const { verdict, findingIds } = checkValidateEvidence(validate, hookIds, rel, errors);
-  checkDispositions(read(dispositionFile), findingIds, verdict, rel, errors);
+  checkDispositions(files.read(dispositionFile), findingIds, verdict, rel, errors);
   checkValidatorEvidence(validate, { state, runDir, rel, errors, notes });
 }
 
@@ -222,6 +222,7 @@ function checkAttempts(valid, rel, errors) {
 }
 
 export function checkPev(runDir) {
+  const files = caseFiles(runDir);
   const errors = [];
   const notes = [];
   let state = null;
@@ -261,11 +262,11 @@ export function checkPev(runDir) {
 
   const superseded = [];
   const candidatesRoot = path.join(runDir, 'candidates');
-  if (exists(candidatesRoot)) {
-    for (const entry of fs.readdirSync(candidatesRoot)) {
+  if (files.exists(candidatesRoot)) {
+    for (const entry of files.list(candidatesRoot)) {
       if (entry === active || memberLanes.has(entry)) continue;
       const lane = path.join(candidatesRoot, entry, 'pev/c');
-      if (exists(lane)) superseded.push(entry);
+      if (files.exists(lane)) superseded.push(entry);
     }
   }
 
@@ -273,9 +274,9 @@ export function checkPev(runDir) {
   let candidateLanes = 0;
   const inspectedMembers = new Set();
   for (const lane of lanes) {
-    if (!exists(lane.dir)) continue;
+    if (!files.exists(lane.dir)) continue;
     if (lane.kind === 'candidate') inspectedMembers.add(lane.candidate);
-    const iters = fs.readdirSync(lane.dir).filter((entry) => entry.startsWith('iter-'));
+    const iters = files.list(lane.dir).filter((entry) => entry.startsWith('iter-'));
     if (iters.length === 0) continue;
 
     const parsed = iters.map((name) => ({ name, number: iterationNumber(name) }));
@@ -291,24 +292,24 @@ export function checkPev(runDir) {
     const newest = valid.at(-1).name;
     const iterDir = path.join(lane.dir, newest);
     for (const file of LANE_FILES) {
-      if (!exists(path.join(iterDir, file))) errors.push(`missing ${lane.rel}/${newest}/${file}`);
+      if (!files.exists(path.join(iterDir, file))) errors.push(`missing ${lane.rel}/${newest}/${file}`);
     }
     checkPevEvidence({ rel: `${lane.rel}/${newest}`, iterDir, runDir, state, errors, notes });
     const validate = path.join(iterDir, 'VALIDATE.md');
-    if (exists(validate)) {
-      const verdict = readVerdict(read(validate));
+    if (files.exists(validate)) {
+      const verdict = readVerdict(files.read(validate));
       if (!verdict) {
         errors.push(`${lane.rel}/${newest}/VALIDATE.md missing validation_verdict`);
       } else if (verdict !== 'pass') {
         errors.push(`${lane.rel}/${newest} validation_verdict is ${verdict}, not pass`);
       }
     }
-    if (v7 && lane.kind === 'candidate' && exists(validate) && !/PLAN\.md/.test(read(validate))) {
+    if (v7 && lane.kind === 'candidate' && files.exists(validate) && !/PLAN\.md/.test(files.read(validate))) {
       errors.push(`${lane.rel}/${newest}/VALIDATE.md source set does not name PLAN.md`);
     }
     if (v4 && state.basis_digest) {
       if (lane.kind === 'assessment') {
-        checkLaneHeaders(errors, lane.rel, newest, iterDir, {
+        checkLaneHeaders(files, errors, lane.rel, newest, iterDir, {
           source_iteration: String(state.iteration),
           source_basis_digest: state.basis_digest ?? 'null',
         });
@@ -320,7 +321,7 @@ export function checkPev(runDir) {
           errors.push(`candidates/${lane.candidate}/PLAN.md unavailable: ${error.message}`);
           continue;
         }
-        checkLaneHeaders(errors, lane.rel, newest, iterDir, {
+        checkLaneHeaders(files, errors, lane.rel, newest, iterDir, {
           source_iteration: String(state.iteration),
           plan_digest: digest,
           ...(Number.isInteger(state.comparison_round) && state.comparison_round >= 1
@@ -328,8 +329,8 @@ export function checkPev(runDir) {
             : {}),
         });
         const plan = path.join(runDir, 'candidates', lane.candidate, 'PLAN.md');
-        if (exists(plan)) {
-          const planText = read(plan);
+        if (files.exists(plan)) {
+          const planText = files.read(plan);
           const iteration = headerValue(planText, 'source_iteration');
           const basis = headerValue(planText, 'source_basis_digest');
           if (iteration !== String(state.iteration)) {

@@ -1,5 +1,5 @@
-import fs from 'node:fs';
 import path from 'node:path';
+import { caseFiles } from '../lib/read.mjs';
 
 const WEB_TOOLS = new Set(['web_fetch', 'web_search']);
 const FROZEN_PHASES = ['reviewed', 'candidates', 'validated', 'closed'];
@@ -26,7 +26,7 @@ const SHELL_CHAIN = /[;|`]|&&|\$\(/;
 function restrictedSourceOf(runDir) {
   if (typeof runDir !== 'string' || runDir.trim() === '') return null;
   try {
-    const ledger = JSON.parse(fs.readFileSync(path.join(runDir, 'basis/sources.json'), 'utf8'));
+    const ledger = JSON.parse(caseFiles(runDir).read(path.join(runDir, 'basis/sources.json')));
     const sources = Array.isArray(ledger?.sources) ? ledger.sources : [];
     return sources.find((source) => source?.sensitivity === 'restricted' || source?.sensitivity === 'secret') ?? null;
   } catch {
@@ -58,7 +58,7 @@ export function webEgressDecision(runDir, toolName, args = {}) {
 
   let state;
   try {
-    state = JSON.parse(fs.readFileSync(path.join(runDir, 'state.json'), 'utf8'));
+    state = JSON.parse(caseFiles(runDir).read(path.join(runDir, 'state.json')));
   } catch {
     return null;
   }
@@ -66,7 +66,7 @@ export function webEgressDecision(runDir, toolName, args = {}) {
 
   let ledger;
   try {
-    ledger = JSON.parse(fs.readFileSync(path.join(runDir, 'basis/sources.json'), 'utf8'));
+    ledger = JSON.parse(caseFiles(runDir).read(path.join(runDir, 'basis/sources.json')));
   } catch (error) {
     return { kind: 'deny', reason: `web access denied: the v2+ source ledger is unreadable (${error.message})` };
   }
@@ -90,7 +90,7 @@ export function webEgressDecision(runDir, toolName, args = {}) {
 
   let plan;
   try {
-    plan = JSON.parse(fs.readFileSync(path.join(runDir, 'research/plan.json'), 'utf8'));
+    plan = JSON.parse(caseFiles(runDir).read(path.join(runDir, 'research/plan.json')));
   } catch {
     return { kind: 'deny', reason: 'web access denied: no approved research plan; run bsim research plan|approve first' };
   }

@@ -1,12 +1,12 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { findSection, parseDocument, splitRow, tableOf } from './document.mjs';
 import { readState, sha256 } from './state.mjs';
+import { caseFiles } from './read.mjs';
 
 /** The digest of one candidate PLAN, used by PEV-C binding. */
 export function planDigest(runDir, candidateId) {
   const file = path.join(runDir, 'candidates', candidateId, 'PLAN.md');
-  return sha256(fs.readFileSync(file, 'utf8'));
+  return sha256(caseFiles(runDir).read(file));
 }
 
 /** The ledger identity for the digest: readiness/review are review state, not material identity. */
@@ -60,9 +60,10 @@ export function basisDigest(runDir) {
   } catch {
     version = 1;
   }
-  const text = canonicalBasisText(fs.readFileSync(path.join(runDir, 'basis/BASIS.md'), 'utf8'), version);
-  const json = fs.readFileSync(path.join(runDir, 'basis/basis.json'), 'utf8');
+  const files = caseFiles(runDir);
+  const text = canonicalBasisText(files.read(path.join(runDir, 'basis/BASIS.md')), version);
+  const json = files.read(path.join(runDir, 'basis/basis.json'));
   const sources = path.join(runDir, 'basis/sources.json');
-  const ledger = fs.existsSync(sources) ? canonicalLedger(fs.readFileSync(sources, 'utf8')) : '';
+  const ledger = files.exists(sources) ? canonicalLedger(files.read(sources)) : '';
   return sha256(`${text}\n${json}\n${ledger}\n`);
 }

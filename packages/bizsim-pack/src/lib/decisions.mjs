@@ -1,7 +1,7 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { parseDocument, registerRows } from './document.mjs';
 import { topHeaderValue } from './md.mjs';
+import { caseFiles } from './read.mjs';
 
 /** Numeric iteration suffix of `iter-<n>`; null otherwise. The `iter-<n>` naming
  * contract has one owner (here); the PEV gate imports it. */
@@ -16,16 +16,17 @@ export function iterationNumber(name) {
  */
 function pevAttempts(runDir, candidate) {
   const lane = path.join(runDir, 'candidates', candidate, 'pev/c');
-  if (!fs.existsSync(lane)) return [];
+  const files = caseFiles(runDir);
+  if (!files.exists(lane)) return [];
   const attempts = [];
-  for (const name of fs.readdirSync(lane)) {
+  for (const name of files.list(lane)) {
     const iteration = iterationNumber(name);
     if (iteration === null) continue;
     const validate = path.join(lane, name, 'VALIDATE.md');
-    if (!fs.existsSync(validate)) continue;
+    if (!files.exists(validate)) continue;
     let verdict = 'unreadable';
     try {
-      const raw = topHeaderValue(fs.readFileSync(validate, 'utf8'), 'validation_verdict');
+      const raw = topHeaderValue(files.read(validate), 'validation_verdict');
       if (raw) verdict = raw.split(/\s+/)[0].toLowerCase();
     } catch {
       verdict = 'unreadable';
@@ -46,9 +47,10 @@ export function retryExhausted(runDir, candidates) {
 /** Parse the decision ledger into rows; the note is optional. */
 export function decisionRows(runDir) {
   const file = path.join(runDir, 'decisions/DECISIONS.md');
-  if (!fs.existsSync(file)) return [];
+  const files = caseFiles(runDir);
+  if (!files.exists(file)) return [];
   const rows = [];
-  for (const cells of registerRows(parseDocument(fs.readFileSync(file, 'utf8')), /^DEC-\d+$/)) {
+  for (const cells of registerRows(parseDocument(files.read(file)), /^DEC-\d+$/)) {
     if (cells.length < 7) continue;
     rows.push({
       id: cells[0],

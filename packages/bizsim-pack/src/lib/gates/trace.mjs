@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { canonicalPath } from '../paths.mjs';
-import { exists } from '../read.mjs';
+import { caseFiles } from '../read.mjs';
 import { LOG_CANDIDATES, SUPPORTED_GENERATIONS, describeSessionLookup, summarizeSessionLog } from '../session-log.mjs';
 import { readState } from '../state.mjs';
 import { childSessionsForRun } from '../trace.mjs';
@@ -28,6 +28,7 @@ function checkRunGoal(state, summary, errors) {
 }
 
 export function checkTrace(runDir) {
+  const files = caseFiles(runDir);
   const errors = [];
   let state = null;
   try {
@@ -97,7 +98,7 @@ export function checkTrace(runDir) {
       }
     }
   }
-  if (!exists(path.join(runDir, 'human/FEEDBACK.md'))) errors.push('missing human/FEEDBACK.md');
+  if (!files.exists(path.join(runDir, 'human/FEEDBACK.md'))) errors.push('missing human/FEEDBACK.md');
   const childSessions = state?.session_id ? childSessionsForRun(runDir, state.session_id) : [];
   const roleSet = new Set(['analyst', 'critic', 'panelist', 'validator']);
   const roleClones = childSessions.filter((child) => child.agentPreset === 'lead');

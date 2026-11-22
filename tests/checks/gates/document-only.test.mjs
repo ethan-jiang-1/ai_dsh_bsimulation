@@ -74,3 +74,24 @@ test('document-only scans all of src/lib with an empty allowlist', () => {
   assert.ok(files.some((rel) => rel.endsWith('/gates/panel.mjs')), 'must scan gate modules');
   assert.deepEqual(checkDocumentOnly(ROOT).errors, []);
 });
+
+test('a bare case read in a gate or cockpit reader is a raw case read', () => {
+  assert.match(
+    violationsIn('fs.readFileSync(file);\n', 'packages/bizsim-pack/src/lib/gates/final.mjs').join('; '),
+    /raw case read/,
+  );
+  assert.match(
+    violationsIn('fs.readdirSync(dir);\n', 'packages/bizsim-pack/src/cockpit/process.mjs').join('; '),
+    /raw case read/,
+  );
+  assert.deepEqual(
+    violationsIn('fs.readFileSync(file);\n', 'packages/bizsim-pack/src/lib/ledger.mjs'),
+    [],
+    'a helper outside the hot surface is not claimed by this rule',
+  );
+  assert.deepEqual(
+    violationsIn('const files = caseFiles(runDir);\nfiles.read(file);\n', 'packages/bizsim-pack/src/lib/gates/final.mjs'),
+    [],
+    'the contained reader is the allowed channel',
+  );
+});

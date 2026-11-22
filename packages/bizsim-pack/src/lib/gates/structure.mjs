@@ -1,6 +1,5 @@
-import fs from 'node:fs';
 import path from 'node:path';
-import { exists, read } from '../read.mjs';
+import { caseFiles } from '../read.mjs';
 import { basisDigest } from '../digest.mjs';
 import { hasDecisionTypeAt } from '../ledger.mjs';
 import { readState, sha256 } from '../state.mjs';
@@ -81,10 +80,11 @@ function compassErrors(compass, state) {
 
 /** A present BP.source.json note is data: it must match state and stay relative (BUG-153). */
 function bpNoteErrors(runDir, state) {
+  const files = caseFiles(runDir);
   const file = path.join(runDir, 'input/BP.source.json');
-  if (!exists(file)) return [];
+  if (!files.exists(file)) return [];
   try {
-    const note = JSON.parse(read(file));
+    const note = JSON.parse(files.read(file));
     const errors = [];
     if (note.schema !== 1) errors.push('input/BP.source.json schema is not 1');
     if (note.sha256 !== state.bp_sha256) errors.push('input/BP.source.json sha256 does not match bp_sha256');
@@ -106,9 +106,9 @@ function compassValue(text, field) {
   return null;
 }
 
-function hasIteration(dir) {
-  if (!fs.existsSync(dir)) return false;
-  return fs.readdirSync(dir).some((name) => /^iter-\d+$/.test(name));
+function hasIteration(files, dir) {
+  if (!files.exists(dir)) return false;
+  return files.list(dir).some((name) => /^iter-\d+$/.test(name));
 }
 
 function v8Required(state) {
@@ -144,6 +144,7 @@ function v8Required(state) {
 }
 
 export function checkStructure(runDir) {
+  const files = caseFiles(runDir);
   const errors = [];
   let state = null;
   try {
@@ -154,7 +155,7 @@ export function checkStructure(runDir) {
   const v8 = Boolean(state && Number.isInteger(state.run_schema_version) && state.run_schema_version >= 8);
   const required = v8 ? v8Required(state) : LEGACY_REQUIRED;
   for (const rel of required) {
-    if (!exists(path.join(runDir, rel))) errors.push(`missing ${rel}`);
+    if (!files.exists(path.join(runDir, rel))) errors.push(`missing ${rel}`);
   }
   if (state) {
     // The record is compared even when the state lost its version: a record that
@@ -162,22 +163,22 @@ export function checkStructure(runDir) {
     const record = checkRecord(runDir);
     if (!record.ok) errors.push(...record.errors);
     if (Number.isInteger(state.run_schema_version) && state.run_schema_version >= 3
-      && !exists(path.join(runDir, 'frame/GOAL.md'))) {
+      && !files.exists(path.join(runDir, 'frame/GOAL.md'))) {
       errors.push('missing frame/GOAL.md');
     }
     if (v8 && LONG_RUNS.includes(state.run_type) && PHASE_ORDER.indexOf(state.phase) >= PHASE_ORDER.indexOf('simulated')) {
-      if (!hasIteration(path.join(runDir, 'pev/a'))) errors.push('missing pev/a/iter-<n> for a long run');
+      if (!hasIteration(files, path.join(runDir, 'pev/a'))) errors.push('missing pev/a/iter-<n> for a long run');
     }
     const bp = path.join(runDir, 'input/BP.md');
-    if (exists(bp)) {
-      const actual = sha256(read(bp));
+    if (files.exists(bp)) {
+      const actual = sha256(files.read(bp));
       if (actual !== state.bp_sha256) errors.push('input/BP.md does not match bp_sha256');
     }
     const current = path.join(runDir, 'CURRENT.md');
-    if (exists(current)) errors.push(...compassErrors(read(current), state));
+    if (files.exists(current)) errors.push(...compassErrors(files.read(current), state));
     errors.push(...bpNoteErrors(runDir, state));
     const final = path.join(runDir, 'deliverables/FINAL.md');
-    if (exists(final)) {
+    if (files.exists(final)) {
       const allowed = ['reviewed', 'validated', 'closed'];
       if (!allowed.includes(state.phase)) {
         errors.push(`deliverables/FINAL.md exists before reviewed (phase ${state.phase})`);
@@ -189,7 +190,7 @@ export function checkStructure(runDir) {
     if (frozenPhases.includes(state.phase)) {
       const basis = path.join(runDir, 'basis/BASIS.md');
       const json = path.join(runDir, 'basis/basis.json');
-      if (!exists(basis) || !exists(json)) {
+      if (!files.exists(basis) || !files.exists(json)) {
         errors.push('Basis files missing after freeze');
       } else if (!state.basis_digest) {
         errors.push('basis_digest missing after simulated');

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendCheckLog } from './ledger.mjs';
+import { caseFiles, finalFile } from './read.mjs';
 import { RULE } from './document.mjs';
 import { assertAgentPack } from './gates/agent-pack.mjs';
 import { insidePath } from './paths.mjs';
@@ -55,7 +56,7 @@ function accept(runDir, source, expected = null) {
 /** A move this case records: adopt writes logs/migration.json. */
 function migrationSource(runDir) {
   try {
-    const record = JSON.parse(fs.readFileSync(path.join(runDir, 'logs/migration.json'), 'utf8'));
+    const record = JSON.parse(caseFiles(runDir).read(path.join(runDir, 'logs/migration.json')));
     return typeof record?.migrated_from === 'string' ? path.resolve(record.migrated_from) : null;
   } catch {
     return null;
@@ -133,8 +134,13 @@ export function publishRun(runDir) {
   if (state.run_schema_version >= 10 && state.status !== 'closed_unpublished') {
     fail(runDir, `cannot publish: status is ${state.status}, expected closed_unpublished`);
   }
-  const final = path.join(runDir, 'deliverables/FINAL.md');
-  if (!fs.existsSync(final)) {
+  let final;
+  try {
+    final = finalFile(runDir);
+  } catch (error) {
+    fail(runDir, `cannot publish: ${error.message}`);
+  }
+  if (!final.isFile) {
     fail(runDir, 'cannot publish: deliverables/FINAL.md missing');
   }
   if (!state.session_id) {
@@ -154,7 +160,7 @@ export function publishRun(runDir) {
     if (receipt) {
       const found = scan(lookup.log, (event) => Number.isInteger(event?.seq) && event.seq === receipt.seq);
       if (found.error) return accept(runDir, 'receipt-only; session log unreadable', state);
-      if (!reconciles(receipt, found.event, final, runDir)) {
+      if (!reconciles(receipt, found.event, final.path, runDir)) {
         const prefix = eventNamesOutsidePath(found.event, runDir) ? `${RULE.CONTAINMENT}: ` : '';
         fail(
           runDir,
@@ -164,7 +170,7 @@ export function publishRun(runDir) {
       }
       return accept(runDir, 'session log', state);
     }
-    const found = scan(lookup.log, (event) => isPresentedFinal(event, final, runDir));
+    const found = scan(lookup.log, (event) => isPresentedFinal(event, final.path, runDir));
     if (found.error) {
       fail(runDir, `cannot publish: no matching receipt at ${receiptFile}; session log unreadable: ${found.error.message}`);
     }

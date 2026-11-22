@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { exists, read } from '../read.mjs';
+import { caseFiles } from '../read.mjs';
 import { sectionBody, sectionTable } from '../md.mjs';
 import { latestDecision } from '../ledger.mjs';
 import { readQuestion } from '../navigation.mjs';
@@ -50,6 +50,7 @@ function checkTable(text, heading, idPattern, fields, errors, { required = true 
 
 /** H0 frame: one filled GOAL and a confirmed frame_run at intake. */
 export function checkFrame(runDir) {
+  const files = caseFiles(runDir);
   let state;
   try {
     state = readState(runDir);
@@ -67,10 +68,10 @@ export function checkFrame(runDir) {
   }
   const errors = [];
   const file = path.join(runDir, 'frame/GOAL.md');
-  if (!exists(file)) {
+  if (!files.exists(file)) {
     errors.push('missing frame/GOAL.md');
   } else {
-    const text = read(file);
+    const text = files.read(file);
     for (const heading of FRAME_SECTIONS) {
       const body = sectionBody(text, heading);
       if (body === null) errors.push(`frame missing ## ${heading}`);

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { exists, read } from './read.mjs';
+import { caseFiles } from './read.mjs';
 import { sectionTable } from './md.mjs';
 
 /** The three declared rows; `conventions` is optional and free text. */
@@ -92,9 +92,10 @@ export function parsePosture(text) {
 
 /** Read the posture from a run's frame. Missing frame is not an error here. */
 export function readPosture(runDir) {
+  const files = caseFiles(runDir);
   const file = path.join(runDir, 'frame/GOAL.md');
-  if (!exists(file)) return { present: false, rows: [], errors: [] };
-  return parsePosture(read(file));
+  if (!files.exists(file)) return { present: false, rows: [], errors: [] };
+  return parsePosture(files.read(file));
 }
 
 /** One derived line for the compass; `none` when the table is absent or invalid. */

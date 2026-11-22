@@ -55,7 +55,7 @@
     },
     "tests/checks/gates/document-only.test.mjs": {
       "lane": "checks",
-      "tests": 16
+      "tests": 17
     },
     "tests/checks/gates/framework.test.mjs": {
       "lane": "checks",
@@ -511,7 +511,7 @@
     },
     "tests/lib/cockpit/cockpit.e2e.mjs": {
       "lane": "e2e",
-      "tests": 25
+      "tests": 29
     },
     "tests/lib/cockpit/new-case.e2e.mjs": {
       "lane": "e2e",
@@ -555,7 +555,7 @@
     },
     "tests/lib/gates/artifact-gates.spec.mjs": {
       "lane": "spec",
-      "tests": 32
+      "tests": 38
     },
     "tests/lib/gates/brief.e2e.mjs": {
       "lane": "e2e",
