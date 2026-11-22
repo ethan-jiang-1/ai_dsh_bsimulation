@@ -25,8 +25,3 @@ an ordinary target outside the case SHALL still be written.
 
 - **WHEN** `--out` names an ordinary path outside the case
 - **THEN** the rendered page is written there and the command reports the path
-
-#### Scenario: No `--out`
-
-- **WHEN** the command runs without `--out`
-- **THEN** the page goes to stdout and the case is byte-identical

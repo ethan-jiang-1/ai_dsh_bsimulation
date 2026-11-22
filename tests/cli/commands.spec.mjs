@@ -211,10 +211,11 @@ test('pack --out refuses a target inside the case', () => {
 test('pack --out still writes outside the case', () => {
   const runDir = freshRun();
   writeAssessment(runDir);
-  const out = path.join(path.dirname(runDir), 'pack.md');
+  const out = path.join(path.dirname(runDir), 'nested', 'pack.md');
   assert.equal(pack.run({ positional: ['pack', runDir], flags: { out } }), 0);
   const page = fs.readFileSync(out, 'utf8');
   assert.match(page, /^# /, 'the rendered page is written');
+  assert.equal(fs.lstatSync(path.dirname(out)).isDirectory(), true, 'a missing parent is created');
   assert.equal(pack.run({ positional: ['pack', runDir], flags: {} }), 0, 'the stdout mode still works');
   const symlinkTarget = path.join(path.dirname(runDir), 'pack-symlink.md');
   fs.symlinkSync(out, symlinkTarget);
