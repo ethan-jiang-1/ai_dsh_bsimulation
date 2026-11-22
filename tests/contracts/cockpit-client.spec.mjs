@@ -688,6 +688,92 @@ test('the composer entry names the current pace in both locales', () => {
   assert.equal(typeof registration.label, 'function');
 });
 
+test('a viewer-opened run is marked current', async () => {
+  const runtime = hooksRuntime();
+  const { exported } = loadClientBundle({ react: runtime.React });
+  const registrations = [];
+  const previousFetch = globalThis.fetch;
+  const row = (path, sessionId) => ({
+    path,
+    isRun: true,
+    slug: path.split('/').pop(),
+    question: 'Q',
+    phase: 'reviewed',
+    updatedAt: '2026-11-13T00:00:00.000Z',
+    ready: 'ready',
+    session: sessionId ? 'linked' : 'unlinked',
+    sessionId,
+    pending: null,
+    error: null,
+  });
+  globalThis.fetch = async (url, options = {}) => {
+    if (String(url) === '/bizsim/cases') {
+      const body = JSON.parse(options.body);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          cases: [{
+            path: '/ws',
+            isWorkspace: true,
+            runs: [row('/ws/runs/case-a', 'session-owner'), row('/ws/runs/case-b', null)],
+          }],
+          ...(body.session === 'session-viewer' ? { currentRun: '/ws/runs/case-a' } : {}),
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  try {
+    const ctx = {
+      effect: (fn) => fn(),
+      locale: {
+        bind: () => (key) => key,
+        register: () => () => {},
+        getLocale: () => ({ active: 'en', locales: [], revision: 1 }),
+        subscribe: () => () => {},
+      },
+      sessions: { create: () => Promise.resolve('session-new'), list: { getSnapshot: () => ({ byId: {} }) } },
+      workspaces: {
+        list: {
+          getSnapshot: () => ({ items: [{ id: 'w1', workspaceId: 'w1', path: '/ws', title: 'ws' }], phase: 'ready', state: 'idle', error: null }),
+          subscribe: () => () => {},
+        },
+      },
+      get: (name) => (name === 'uiWorkspace' ? { openSession: () => {} } : undefined),
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: { openTab: () => {} },
+      slots: {
+        inject: (_name, callback) => callback(),
+        register: (options, component) => { registrations.push({ ...options, component }); return () => {}; },
+      },
+    };
+    exported.apply(ctx);
+    const cases = registrations.find((entry) => entry.key === 'dsh-bizsim-cases');
+    const surface = cases.component({ sessionId: 'session-viewer', t: (key) => key, locale: () => 'en' });
+    const tree = await settle(runtime, surface.type, surface.props);
+    const cards = [];
+    const walk = (node) => {
+      if (!node || typeof node !== 'object') return;
+      if (Array.isArray(node)) { node.forEach(walk); return; }
+      if (node.props && node.props.row && typeof node.props.open === 'function') cards.push(node);
+      const children = node.props && node.props.children;
+      const kids = [...(node.kids ?? []), ...(Array.isArray(children) ? children : children ? [children] : [])];
+      for (const kid of kids) walk(kid);
+    };
+    walk(tree);
+    assert.equal(cards.length, 2, 'both runs render');
+    const [first] = cards;
+    assert.equal(first.props.row.path, '/ws/runs/case-a', 'the bound run sorts first');
+    assert.equal(first.props.current, true, 'the viewer-opened run is current');
+    assert.match(flatText(first.type(first.props)), /cases\.current/, 'the card carries the current tag');
+    assert.equal(cards[1].props.current, false, 'the unrelated run is not current');
+  } finally {
+    globalThis.fetch = previousFetch;
+    runtime.dispose();
+  }
+});
+
 test('clicking a case passes its run path and view mode to openCase', async () => {
   const runtime = hooksRuntime();
   const { exported } = loadClientBundle({ react: runtime.React });

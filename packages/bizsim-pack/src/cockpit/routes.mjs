@@ -164,7 +164,7 @@ async function readJsonBody(req, limit = MAX_CASE_BODY_BYTES) {
  * not a run becomes an `isRun: false` row; a malformed request is a 400, never
  * a 500. Nothing is written and no runs root is scanned.
  */
-async function casesRoute(req, res) {
+async function casesRoute(ctx, req, res) {
   if (req.method !== undefined && req.method !== 'POST') {
     send(res, 405, { error: 'POST required' });
     return;
@@ -194,7 +194,23 @@ async function casesRoute(req, res) {
     send(res, 400, { error: error.message, code: error.code ?? 'cases-unreadable' });
     return;
   }
-  send(res, 200, { cases });
+  // The caller asks which run its session is bound to: only the host can resolve
+  // the effective working directory (a viewer's header cwd is the project). No
+  // session, a dead one, or an unresolvable one simply answers no current run.
+  let currentRun = null;
+  if (typeof payload.session === 'string' && payload.session !== '') {
+    try {
+      const agent = ctx?.get?.('agents')?.get?.(payload.session) ?? null;
+      if (agent) {
+        const service = ctx?.get?.('workingDirectory') ?? null;
+        const resolved = resolveRunForSession(agent.session, { workingDirectory: service });
+        if (typeof resolved?.run === 'string' && resolved.run !== '') currentRun = resolved.run;
+      }
+    } catch {
+      currentRun = null;
+    }
+  }
+  send(res, 200, currentRun ? { cases, currentRun } : { cases });
 }
 
 /**
@@ -322,7 +338,7 @@ export function registerCockpitRoutes(ctx) {
   const disposers = [
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/projection', handler: bindRoute(ctx, projectionRoute) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/final', handler: bindRoute(ctx, finalRoute) }),
-    ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases', handler: casesRoute }),
+    ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases', handler: (req, res) => casesRoute(ctx, req, res) }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/cases/new', handler: newCaseRoute }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/run-settings', handler: runSettingsRoute }),
     ctx.webServer.register({ kind: 'exact', path: '/bizsim/workspace', handler: workspaceRoute }),

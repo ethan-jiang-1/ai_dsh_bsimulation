@@ -683,6 +683,22 @@ const journeys = [
       }
     },
   },
+  {
+    id: 'J19',
+    name: 'cases-current-run',
+    async run(result) {
+      // Open a linked case as a viewer (the working directory becomes the run) and
+      // return to Cases: the opened run must carry the current marker. The header
+      // cwd is still the project, so only the host-resolved binding can mark it.
+      await openCase('case-rich');
+      await openCases();
+      await sleep(1200);
+      const rows = await evaluate(`[...document.querySelectorAll('.bsim-case')].map((el) => el.innerText)`);
+      const rich = rows.find((text) => (text || '').includes('case-rich')) || '';
+      check(result, 'card is listed', Boolean(rich), rows.join('\n---\n'));
+      check(result, 'current run is marked', /当前|Current/.test(rich), rich);
+    },
+  },
 ];
 
 const wanted = journeys.filter((journey) => only.size === 0 || only.has(journey.id));

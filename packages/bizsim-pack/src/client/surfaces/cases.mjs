@@ -65,7 +65,7 @@ export function CaseCard(props) {
       var refreshState = React.useState(0);
       var refresh = refreshState[0];
       var setRefresh = refreshState[1];
-      var loaded = useCases(props.workspaces, refresh);
+      var loaded = useCases(props.workspaces, refresh, props.sessionId);
       var view = loaded.view;
       var joined = joinCases(loaded.items, view.rows, loaded.paths);
       var snapshot = loaded.snapshot;
@@ -156,10 +156,10 @@ export function CaseCard(props) {
       var openError = opening.error
         ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'cases.openFailed') + ': ' + opening.error)
         : null;
-      // The current run is the session's bound run; a session opened on the
-      // project directory has no run path there, so the rows' sessionId is the
-      // authoritative binding.
-      var boundRun = currentCwd;
+      // The current run is the session's bound run: the host resolves it from the
+      // effective working directory (which a viewer session sets), so it wins over
+      // the header cwd; the owner row remains the fallback.
+      var boundRun = view.currentRun || currentCwd;
       for (var boundIndex = 0; boundIndex < joined.cases.length; boundIndex += 1) {
         if (props.sessionId && joined.cases[boundIndex].row.sessionId === props.sessionId) {
           boundRun = joined.cases[boundIndex].row.path;

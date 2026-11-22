@@ -918,7 +918,7 @@ function isCurrent(seq, generation, token) {
       return view;
     }
 
-    function useCases(workspaces, refresh) {
+    function useCases(workspaces, refresh, sessionId) {
       var version = React.useState(0);
       var setVersion = version[1];
       React.useEffect(function () {
@@ -930,24 +930,24 @@ function isCurrent(seq, generation, token) {
       var items = snapshot && snapshot.items ? snapshot.items : [];
       var paths = workspacePaths(items);
       var key = paths.join('\n');
-      var state = React.useState({ loading: true, rows: [], error: null });
+      var state = React.useState({ loading: true, rows: [], error: null, currentRun: null });
       var view = state[0];
       var setView = state[1];
       React.useEffect(function () {
         if (paths.length === 0) {
-          setView({ loading: false, rows: [], error: null });
+          setView({ loading: false, rows: [], error: null, currentRun: null });
           return undefined;
         }
         if (typeof fetch !== 'function') {
-          setView({ loading: false, rows: [], error: 'fetch unavailable' });
+          setView({ loading: false, rows: [], error: 'fetch unavailable', currentRun: null });
           return undefined;
         }
         var alive = true;
-        setView(function (current) { return { loading: true, rows: current.rows, error: null }; });
+        setView(function (current) { return { loading: true, rows: current.rows, error: null, currentRun: current.currentRun ?? null }; });
         fetch('/bizsim/cases', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ paths: paths }),
+          body: JSON.stringify(sessionId ? { paths: paths, session: sessionId } : { paths: paths }),
           cache: 'no-store',
         })
           .then(function (response) {
@@ -957,16 +957,17 @@ function isCurrent(seq, generation, token) {
           .then(function (data) {
             if (!alive) return;
             var rows = Array.isArray(data) ? data : data && Array.isArray(data.cases) ? data.cases : [];
-            setView({ loading: false, rows: rows, error: null });
+            var currentRun = !Array.isArray(data) && data && typeof data.currentRun === 'string' ? data.currentRun : null;
+            setView({ loading: false, rows: rows, error: null, currentRun: currentRun });
           })
           .catch(function (error) {
             if (!alive) return;
             // Keep the last good rows: one failed refresh must not blank the
             // whole cases home while a single degraded row is being reported.
-            setView(function (current) { return { loading: false, rows: current.rows, error: error.message }; });
+            setView(function (current) { return { loading: false, rows: current.rows, error: error.message, currentRun: current.currentRun ?? null }; });
           });
         return function () { alive = false; };
-      }, [key, refresh, version[0]]);
+      }, [key, refresh, version[0], sessionId]);
       return { view: view, items: items, paths: paths, snapshot: snapshot };
     }
 
@@ -2231,7 +2232,7 @@ function CaseCard(props) {
       var refreshState = React.useState(0);
       var refresh = refreshState[0];
       var setRefresh = refreshState[1];
-      var loaded = useCases(props.workspaces, refresh);
+      var loaded = useCases(props.workspaces, refresh, props.sessionId);
       var view = loaded.view;
       var joined = joinCases(loaded.items, view.rows, loaded.paths);
       var snapshot = loaded.snapshot;
@@ -2322,10 +2323,10 @@ function CaseCard(props) {
       var openError = opening.error
         ? React.createElement('div', { className: 'bsim-state bsim-state--error', style: { marginBottom: 10 } }, tr(t, 'cases.openFailed') + ': ' + opening.error)
         : null;
-      // The current run is the session's bound run; a session opened on the
-      // project directory has no run path there, so the rows' sessionId is the
-      // authoritative binding.
-      var boundRun = currentCwd;
+      // The current run is the session's bound run: the host resolves it from the
+      // effective working directory (which a viewer session sets), so it wins over
+      // the header cwd; the owner row remains the fallback.
+      var boundRun = view.currentRun || currentCwd;
       for (var boundIndex = 0; boundIndex < joined.cases.length; boundIndex += 1) {
         if (props.sessionId && joined.cases[boundIndex].row.sessionId === props.sessionId) {
           boundRun = joined.cases[boundIndex].row.path;

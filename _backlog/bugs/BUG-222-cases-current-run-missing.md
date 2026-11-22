@@ -90,7 +90,29 @@ header cwd）；J19 报告在 `runtime/e2e/journey3/`。harness 缺口见下。
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `tests/contracts/cockpit-client.spec.mjs` 的 `a viewer-opened run is marked current`
+  与 `tests/lib/cockpit/cockpit-cases.e2e.mjs` 的 `the cases route marks the session's bound run`
+  在未修树上失败：client 的 `boundRun` 只来自 header cwd，host 的响应没有 `currentRun`。
+- 后绿: 两个用例 PASS；`cockpit-client.spec`、`cockpit-cases.e2e` 全绿；真实入口
+  `node probes/e2e/journey.mjs --only J19` 在 dev GUI（3132，隔离 home）上
+  **PASS J19 cases-current-run**，报告 `runtime/e2e/journey5/report.json`（gitignored）。
+- 变异: `pnpm backlog:prove-red BUG-222-cases-current-run-missing` 在下面的反向补丁上 RED
+  （`not ok 1 - a viewer-opened run is marked current`），HEAD 上 GREEN。
+- 反向补丁（client 不再使用 host 的 currentRun）：
+
+```diff
+--- a/packages/bizsim-pack/src/client/surfaces/cases.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/cases.mjs
+@@ -159,7 +159,7 @@
+       // The current run is the session's bound run: the host resolves it from the
+       // effective working directory (which a viewer session sets), so it wins over
+       // the header cwd; the owner row remains the fallback.
+-      var boundRun = view.currentRun || currentCwd;
++      var boundRun = currentCwd;
+       for (var boundIndex = 0; boundIndex < joined.cases.length; boundIndex += 1) {
+         if (props.sessionId && joined.cases[boundIndex].row.sessionId === props.sessionId) {
+           boundRun = joined.cases[boundIndex].row.path;
+```
 
 ## 修复关联
 

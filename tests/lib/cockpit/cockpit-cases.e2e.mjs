@@ -48,9 +48,9 @@ function runRow(result, runDir) {
   return null;
 }
 
-function caseHandler() {
+function caseHandler(extras = {}) {
   const routes = new Map();
-  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } }, ...extras });
   assert.deepEqual([...routes.keys()], ['/bizsim/projection', '/bizsim/final', '/bizsim/cases', '/bizsim/cases/new', '/bizsim/run-settings', '/bizsim/workspace', '/bizsim/session/enter']);
   return routes.get('/bizsim/cases');
 }
@@ -74,6 +74,34 @@ async function postCases(handler, payload, { method = 'POST', raw = null } = {})
   const parsed = sink.out.body === '' ? null : JSON.parse(sink.out.body);
   return { status: sink.out.status, headers: sink.out.headers, body: parsed };
 }
+
+test("the cases route marks the session's bound run", async () => {
+  const runDir = makeRun('case-alpha', 'Should we open a second store?');
+  const project = projectOf(runDir);
+  const extras = {
+    get: (name) => {
+      if (name === 'agents') {
+        return { get: (id) => (id === 'session-viewer' ? { session: { header: { cwd: project } } } : null) };
+      }
+      if (name === 'workingDirectory') return { get: () => runDir };
+      return undefined;
+    },
+  };
+
+  const marked = await postCases(caseHandler(extras), { paths: [project], session: 'session-viewer' });
+  assert.equal(marked.status, 200);
+  assert.equal(marked.body.currentRun, path.resolve(runDir), 'the viewer binding is the current run');
+  assert.equal(marked.body.cases.length, 1);
+
+  const noSession = await postCases(caseHandler(extras), { paths: [project] });
+  assert.deepEqual(Object.keys(noSession.body), ['cases'], 'no session asked, no extra field');
+
+  const unknown = await postCases(caseHandler(extras), { paths: [project], session: 'session-other' });
+  assert.deepEqual(Object.keys(unknown.body), ['cases'], 'an unresolvable session marks nothing');
+
+  const noAgent = await postCases(caseHandler({ get: () => undefined }), { paths: [project], session: 'session-viewer' });
+  assert.deepEqual(Object.keys(noAgent.body), ['cases'], 'a host without the services marks nothing');
+});
 
 test('the cases route returns project metadata and writes nothing', async () => {
   const runDir = makeRun('case-alpha', 'Should we open a second store?');

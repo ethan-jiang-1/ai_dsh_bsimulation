@@ -219,7 +219,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
       return view;
     }
 
-    export function useCases(workspaces, refresh) {
+    export function useCases(workspaces, refresh, sessionId) {
       var version = React.useState(0);
       var setVersion = version[1];
       React.useEffect(function () {
@@ -231,24 +231,24 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
       var items = snapshot && snapshot.items ? snapshot.items : [];
       var paths = workspacePaths(items);
       var key = paths.join('\n');
-      var state = React.useState({ loading: true, rows: [], error: null });
+      var state = React.useState({ loading: true, rows: [], error: null, currentRun: null });
       var view = state[0];
       var setView = state[1];
       React.useEffect(function () {
         if (paths.length === 0) {
-          setView({ loading: false, rows: [], error: null });
+          setView({ loading: false, rows: [], error: null, currentRun: null });
           return undefined;
         }
         if (typeof fetch !== 'function') {
-          setView({ loading: false, rows: [], error: 'fetch unavailable' });
+          setView({ loading: false, rows: [], error: 'fetch unavailable', currentRun: null });
           return undefined;
         }
         var alive = true;
-        setView(function (current) { return { loading: true, rows: current.rows, error: null }; });
+        setView(function (current) { return { loading: true, rows: current.rows, error: null, currentRun: current.currentRun ?? null }; });
         fetch('/bizsim/cases', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ paths: paths }),
+          body: JSON.stringify(sessionId ? { paths: paths, session: sessionId } : { paths: paths }),
           cache: 'no-store',
         })
           .then(function (response) {
@@ -258,16 +258,17 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
           .then(function (data) {
             if (!alive) return;
             var rows = Array.isArray(data) ? data : data && Array.isArray(data.cases) ? data.cases : [];
-            setView({ loading: false, rows: rows, error: null });
+            var currentRun = !Array.isArray(data) && data && typeof data.currentRun === 'string' ? data.currentRun : null;
+            setView({ loading: false, rows: rows, error: null, currentRun: currentRun });
           })
           .catch(function (error) {
             if (!alive) return;
             // Keep the last good rows: one failed refresh must not blank the
             // whole cases home while a single degraded row is being reported.
-            setView(function (current) { return { loading: false, rows: current.rows, error: error.message }; });
+            setView(function (current) { return { loading: false, rows: current.rows, error: error.message, currentRun: current.currentRun ?? null }; });
           });
         return function () { alive = false; };
-      }, [key, refresh, version[0]]);
+      }, [key, refresh, version[0], sessionId]);
       return { view: view, items: items, paths: paths, snapshot: snapshot };
     }
 
