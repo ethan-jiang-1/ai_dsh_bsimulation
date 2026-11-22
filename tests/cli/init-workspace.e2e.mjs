@@ -144,3 +144,28 @@ test('a symlinked runs directory is refused before the first write', () => {
   assert.ok(result.stderr.includes(outside), 'the refusal names the link target');
   assert.deepEqual(fs.readdirSync(outside), [], 'nothing may be written through the link');
 });
+
+test('a dangling run-set bootstrap symlink is not followed', () => {
+  const base = tmp();
+  const bp = path.join(base, 'bp.md');
+  fs.writeFileSync(bp, '# bp\n');
+
+  const ws1 = path.join(base, 'p1');
+  fs.mkdirSync(path.join(ws1, 'runs'), { recursive: true });
+  const victim1 = path.join(base, 'victim-gitignore');
+  fs.symlinkSync(victim1, path.join(ws1, 'runs', '.gitignore'));
+  const first = bsim(['init', '--workspace', ws1, '--slug', 's1', '--bp', bp, '--type', 'quick_review']);
+  assert.notEqual(first.status, 0, 'a symlinked bootstrap file is refused');
+  assert.match(first.stderr, /symlink/i);
+  assert.equal(fs.existsSync(victim1), false, 'nothing is created outside the workspace');
+
+  const ws2 = path.join(base, 'p2');
+  fs.mkdirSync(path.join(ws2, 'runs'), { recursive: true });
+  const victim2 = path.join(base, 'victim-marker');
+  fs.symlinkSync(victim2, path.join(ws2, 'runs', '.bizsim.json'));
+  const second = bsim(['init', '--workspace', ws2, '--slug', 's2', '--bp', bp, '--type', 'quick_review']);
+  assert.notEqual(second.status, 0, 'a symlinked marker is refused');
+  assert.match(second.stderr, /symlink/i);
+  assert.equal(fs.existsSync(victim2), false, 'nothing is created outside the workspace');
+});
+

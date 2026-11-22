@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-22
 severity: P2
-fix: none
+fix: run-set-bootstrap-write
 ---
 
 # BUG-203: run-set bootstrap writes follow a dangling symlink
