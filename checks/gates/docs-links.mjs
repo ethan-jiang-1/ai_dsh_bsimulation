@@ -194,6 +194,30 @@ export function checkDocsLinks(root) {
   if (files.length === 0) {
     errors.push('docs-links: no live Markdown carrier found (an empty scan proves nothing)');
   }
+
+  // A probe's KNOWN row names a *filed* bug. Once its card archives the row is a
+  // stale pointer: it would report a fixed check as known and hide a regression.
+  let probeFiles = [];
+  try {
+    probeFiles = globFiles(path.join(root, 'probes/**/*.mjs'));
+  } catch {
+    probeFiles = [];
+  }
+  for (const file of probeFiles) {
+    const rel = path.relative(root, file).split(path.sep).join('/');
+    const text = fs.readFileSync(file, 'utf8');
+    for (const match of text.matchAll(/\bknown\([^\n]*?['"](BUG-\d{3})['"]/g)) {
+      const id = match[1];
+      let live = false;
+      try {
+        live = fs.readdirSync(path.join(root, '_backlog/bugs'))
+          .some((name) => name.startsWith(`${id}-`) && name.endsWith('.md'));
+      } catch {
+        live = false;
+      }
+      if (!live) errors.push(`${rel} -> KNOWN ${id} is not a live bug card`);
+    }
+  }
   for (const file of files) {
     if (!file.endsWith('.md')) continue;
     // Archive is history: an old change's test paths were true when it landed,

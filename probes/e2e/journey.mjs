@@ -481,7 +481,7 @@ const journeys = [
       await focusTab('推演过程');
       await waitFor('process shell', `Boolean(document.querySelector('[data-bizsim-shell="process"]'))`);
       const processText = await shellText('process');
-      known(result, 'symlinked FINAL is not delivered', !processText.includes('已关闭并交付'), 'BUG-192', processText.slice(0, 120));
+      check(result, 'symlinked FINAL is not delivered', !processText.includes('已关闭并交付'), processText.slice(0, 120));
     },
   },
   {
@@ -599,8 +599,8 @@ const journeys = [
         })()`);
         // A corrupt settings file is a read failure, not an empty file: it must
         // not be rewritten with defaults, and the entry must not claim a pace.
-        known(result, 'corrupt settings survive a reload', after === corrupt, 'BUG-194', { before: corrupt, after });
-        known(result, 'entry does not claim a pace', !/设置 · 自动|Settings · Auto/.test(entry), 'BUG-194', entry);
+        check(result, 'corrupt settings survive a reload', after === corrupt, { before: corrupt, after });
+        check(result, 'entry does not claim a pace', !/设置 · 自动|Settings · Auto/.test(entry), entry);
       } finally {
         if (original === null) fs.rmSync(settings, { force: true });
         else fs.writeFileSync(settings, original);
@@ -626,7 +626,7 @@ const journeys = [
           return node ? node.innerText : '';
         })()`);
         check(result, 'card is listed', Boolean(card), card);
-        known(result, 'card shows the read failure', /读取失败|读不了|损坏|Expected/.test(card), 'BUG-197', card);
+        check(result, 'card shows the read failure', /读取失败|读不了|损坏|Expected/.test(card), card);
       } finally {
         fs.rmSync(bad, { recursive: true, force: true });
       }
@@ -646,8 +646,12 @@ const journeys = [
       fs.symlinkSync(outside, path.join(dir, 'assessment/DECISION.json'));
       try {
         const response = await evaluate(`fetch('/bizsim/projection?run=' + encodeURIComponent(${JSON.stringify(dir)}), { cache: 'no-store' }).then(async (r) => ({ status: r.status, body: await r.text() }))`);
-        // G18: a case read through a symlink outside the case root must fail.
-        known(result, 'symlinked brief is refused', response.status === 400 && /G18|symlink/.test(response.body), 'BUG-198', { status: response.status, body: response.body.slice(0, 160) });
+        // The cockpit contract for an unreadable brief is 200 + brief:null +
+        // errors[] naming G18 + completeness unreadable:brief (never a 400).
+        check(result, 'symlinked brief is refused', response.status === 200
+          && /"brief":\s*null/.test(response.body)
+          && /G18/.test(response.body)
+          && /unreadable:brief/.test(response.body), { status: response.status, body: response.body.slice(0, 160) });
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
         fs.rmSync(outside, { force: true });
@@ -669,7 +673,7 @@ const journeys = [
         }).then(async (r) => ({ status: r.status, body: await r.json() }))`);
         const count = (response.body.cases || []).reduce((sum, entry) => sum + (entry.runs || []).length, 0);
         // A symlinked runs directory must not expose another workspace's cases.
-        known(result, 'symlinked runs exposes no cases', response.status !== 200 || count === 0, 'BUG-193', { status: response.status, count });
+        check(result, 'symlinked runs exposes no cases', response.status !== 200 || count === 0, { status: response.status, count });
       } finally {
         fs.rmSync(ws, { recursive: true, force: true });
       }
