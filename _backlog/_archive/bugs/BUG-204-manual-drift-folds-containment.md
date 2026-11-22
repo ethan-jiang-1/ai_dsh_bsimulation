@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P2
 fix: case-read-containment-residuals
+review: agent
+reviewed: 2026-11-22
+reviewer: subagent:a755c31b-f6ce-4f63-99cd-90ac6a1b4ebd
+review_note: backlog:prove-red BUG-204-manual-drift-folds-containment RED then GREEN; cluster carried by BUG-199-pack-evidence-follows-symlink. REVIEW PASS (subagent a755c31b).
 ---
 
 # BUG-204: manual drift reports an escaping symlink as missing

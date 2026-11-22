@@ -70,6 +70,12 @@ requirement、`openspec` 漂移、`git log` 回归点、`KNOWN` 列表。
   `withLock`（wx）。
 - **本轮合计**：8 张新卡（199–206），达到目标下限；编组见下轮。
 
+### 修复结果（change A）
+`case-read-containment-residuals` 归档，BUG-199（primary）/200/201/204 已修。guard：`raw case read`
+新增 `lib/pack.mjs`、`lib/present-receipt.mjs`。Reviewer 残差（非阻塞，已记）：host/ 与 manual
+在静态规则扫描面之外（靠命名测试）；`isBizSimCase` 把被篡改的 state 折成 false（不 stamping，可接受）；
+`readPresentReceipts` 新增抛错契约由 receipt 场景覆盖；manual 的非 GrammarError（EACCES 等）仍归 missing。
+
 ## 缺陷门槛（每张卡必须过）
 
 - 契约引用（spec/README/方法/既有测试）+ **确定性复现**（test 命令或 e2e 行）+ 根因（不是症状）

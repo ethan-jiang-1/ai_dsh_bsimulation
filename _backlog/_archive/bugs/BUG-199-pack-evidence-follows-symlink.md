@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P1
 fix: case-read-containment-residuals
+review: agent
+reviewed: 2026-11-22
+reviewer: subagent:a755c31b-f6ce-4f63-99cd-90ac6a1b4ebd
+review_note: backlog:prove-red BUG-199-pack-evidence-follows-symlink RED then GREEN; cluster carried BUG-200/201/204 (each RED then GREEN). REVIEW PASS (subagent a755c31b): all four owners read through caseFiles, escapes surface (pack G18, receipt G18, host throw, manual unreadable), missing/malformed boundaries hold, no test bent. Residuals recorded: the raw-case-read static rule scans lib+cockpit only so host/manual rely on their named tests; isBizSimCase folds a tampered state to false; readPresentReceipts' throw contract is covered by the receipt scenario.
 ---
 
 # BUG-199: pack counts evidence through an escaping symlink

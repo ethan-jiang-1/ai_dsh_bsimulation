@@ -623,3 +623,27 @@ read. A missing document SHALL read as missing, not as a containment error.
 
 - **WHEN** the document does not exist
 - **THEN** the reader reports it missing and no containment rule is named
+
+#### Scenario: A pack appendix symlink outside the case
+
+- **WHEN** `basis/basis.json` (or a sources/panel/PEV appendix) is a symlink
+  resolving outside the case and `bsim pack` renders it
+- **THEN** the pack fails naming `G18` and counts no outside item
+
+#### Scenario: A receipt file symlink outside the case
+
+- **WHEN** `logs/present.jsonl` is a symlink resolving outside the case and
+  `bsim publish` reads receipts
+- **THEN** the read fails naming `G18` and returns no outside row
+
+#### Scenario: A state symlink outside the case
+
+- **WHEN** `state.json` is a symlink resolving outside the case and the host
+  resolves the case owner
+- **THEN** it fails naming `G18` and uses no outside `session_id`
+
+#### Scenario: A manual symlink outside the case
+
+- **WHEN** `AGENTS.md` or a reference manual is a symlink resolving outside the
+  case and the drift check runs
+- **THEN** the file is reported unreadable, not missing
