@@ -131,15 +131,23 @@ function checkSourceMap(runDir, text, statuses, errors) {
   }
 }
 
+/**
+ * The one FINAL predicate, applied: a symlinked segment or a non-regular file
+ * is not a deliverable, so the gate answers exactly like the route and the page.
+ */
+function readFinal(runDir, files) {
+  const final = finalFile(runDir);
+  if (!final.exists) return { error: 'missing deliverables/FINAL.md' };
+  if (!final.isFile) return { error: 'deliverables/FINAL.md is not a regular file inside the case' };
+  return { text: files.read(final.path) };
+}
+
 export function checkFinal(runDir) {
   const files = caseFiles(runDir);
   const errors = [];
-  // The one FINAL predicate: a symlinked segment or a non-regular file is not
-  // a deliverable, so the gate answers exactly like the route and the page.
-  const final = finalFile(runDir);
-  if (!final.exists) return { ok: false, errors: ['missing deliverables/FINAL.md'] };
-  if (!final.isFile) return { ok: false, errors: ['deliverables/FINAL.md is not a regular file inside the case'] };
-  const text = files.read(final.path);
+  const final = readFinal(runDir, files);
+  if (final.error) return { ok: false, errors: [final.error] };
+  const text = final.text;
 
   let state = null;
   try {
