@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P2
 fix: case-row-error-visibility
+review: agent
+reviewed: 2026-11-22
+reviewer: subagent:871ebcbb-5c1f-4c15-bc30-a64c5db0d866
+review_note: backlog:prove-red BUG-197-malformed-case-card-hides-error RED then GREEN; REVIEW PASS (subagent 871ebcbb): localized card state in both locales, raw diagnostic as a detail, Open disabled and the closure guarded, readable rows unchanged, client.js byte-identical to a rebuild. Nits recorded: the detail is title-only (keyboard), new key copy covered by key symmetry.
 ---
 
 # BUG-197: A malformed case card hides its read error and offers Open
