@@ -48,8 +48,7 @@ J12 的真实会话 `session-9f376b85…`：
 1. 向 DSH 上游提交（草稿见下）；入口是 [deepseek-ai/deepseek-harness Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions) 或其 issue tracker。
 2. 上游确认/发布修复版本后，pin 版本并按 [BUG-185](../bugs/BUG-185-new-session-inherits-case.md)
    的复现重跑 J12。
-3. 如果 DSH 修复改变了 blank 语义，在 pack 侧补一条真实 host 回归
-   （S1 开案 → 新会话 S2 → projection 404 `no-run`；显式 bind/view 仍读自己的 run）。
+3. **包侧 mitigation 已落地**：[BUG-185](../bugs/BUG-185-new-session-inherits-case.md) / `case-view-transient` 让 Cases 打开的 viewer 不再挂到 workspace session 列表，因此 DSH 的 blank 复用不会选中它；本 issue 保留为上游语义改进（复用应看 effective directory），不是当前 bug 的阻塞。
 
 ## 方案与取舍
 

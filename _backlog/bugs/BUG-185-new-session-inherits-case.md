@@ -128,20 +128,39 @@ binding 时不得继承前一个会话的 effective directory”。这是入口�
 
 - 先红: `f08f49f` 的 `node --test --test-name-pattern="the cases page opens a transient viewer session" tests/contracts/cockpit-client.spec.mjs`：`actual { workspaceId: 'workspace-1', agentPreset: 'lead' }` vs `expected { cwd: '/ws', agentPreset: 'lead' }`。
 - 后绿: 同一 case 1/1；`cockpit-client` 45/45；`client-modules` 4/4；bundle 3081 行，含 `workspacePath: item.workspace.path`。
-- 变异: `pnpm backlog:prove-red BUG-185-new-session-inherits-case` — RED then GREEN（提交后记录）。
+- 变异: `pnpm backlog:prove-red BUG-185-new-session-inherits-case`: `RED (not ok 1 - the cases page opens a transient viewer session)` then `GREEN (tests/contracts/cockpit-client.spec.mjs :: ...)`。
 
 ```diff
+diff --git a/packages/bizsim-pack/src/client/client.js b/packages/bizsim-pack/src/client/client.js
+index a017b45a..06aeef63 100644
+--- a/packages/bizsim-pack/src/client/client.js
++++ b/packages/bizsim-pack/src/client/client.js
+@@ -2385,9 +2385,7 @@ function openCase(ctx, workspaceId, runPath, options) {
+           : null;
+         if (match && match.path) workspacePath = match.path;
+       }
+-      var request = workspacePath
+-        ? { cwd: workspacePath, agentPreset: 'lead' }
+-        : { workspaceId: workspaceId, agentPreset: 'lead' };
++      var request = { workspaceId: workspaceId, agentPreset: 'lead' };
+       return Promise.resolve()
+         .then(function () {
+           return sessions.create(request);
 diff --git a/packages/bizsim-pack/src/client/surfaces/actions.mjs b/packages/bizsim-pack/src/client/surfaces/actions.mjs
-index 0000000..0000000 100644
+index 81d1bf99..12c82412 100644
 --- a/packages/bizsim-pack/src/client/surfaces/actions.mjs
 +++ b/packages/bizsim-pack/src/client/surfaces/actions.mjs
-@@ -7,9 +7,9 @@ export function openCase(ctx, workspaceId, runPath, options) {
-       var mode = options && options.view ? 'view' : 'bind';
-       var workspacePath = options && options.workspacePath;
-...
-       var request = workspacePath
-         ? { cwd: workspacePath, agentPreset: 'lead' }
-         : { workspaceId: workspaceId, agentPreset: 'lead' };
+@@ -17,9 +17,7 @@ export function openCase(ctx, workspaceId, runPath, options) {
+           : null;
+         if (match && match.path) workspacePath = match.path;
+       }
+-      var request = workspacePath
+-        ? { cwd: workspacePath, agentPreset: 'lead' }
+-        : { workspaceId: workspaceId, agentPreset: 'lead' };
++      var request = { workspaceId: workspaceId, agentPreset: 'lead' };
+       return Promise.resolve()
+         .then(function () {
+           return sessions.create(request);
 ```
 
 
