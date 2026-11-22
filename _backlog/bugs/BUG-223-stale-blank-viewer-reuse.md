@@ -123,13 +123,13 @@ J12 这条入口检查在 `case-view-transient` 的 Delivery Record 里被显式
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="enterSession view retires a prior blank viewer" tests/lib/host/host-workspace.spec.mjs` -> `not ok 1`：`only the prior blank view binding is retired`，actual `[]`，expected `['session-stale-0002']`（修复前 enter 不接收 candidates）
+- 先红: `node --test --test-name-pattern="enterSession view retires a prior blank viewer" tests/lib/host/host-workspace.spec.mjs` -> `not ok 1`：`a blank view binding to any run in the workspace is retired; the owner drafts are not`，actual `[]`，expected `['session-stale-0002', 'session-other-0006']`（修复前 enter 不接收 candidates）
 - 后绿: 同一命令 -> pass（host-workspace 14/14）
 - 变异: `pnpm backlog:prove-red BUG-223-stale-blank-viewer-reuse`（反向补丁见下）
 
 ````diff
 diff --git b/packages/bizsim-pack/src/client/client.js a/packages/bizsim-pack/src/client/client.js
-index 0522e36d..a017b45a 100644
+index ec481dda..a017b45a 100644
 --- b/packages/bizsim-pack/src/client/client.js
 +++ a/packages/bizsim-pack/src/client/client.js
 @@ -29,7 +29,6 @@ var ID = 'dsh-bizsim-pack';
@@ -173,7 +173,7 @@ index 0522e36d..a017b45a 100644
        var request = workspacePath
          ? { cwd: workspacePath, agentPreset: 'lead' }
          : { workspaceId: workspaceId, agentPreset: 'lead' };
-@@ -2397,40 +2398,16 @@ function openCase(ctx, workspaceId, runPath, options) {
+@@ -2397,43 +2398,16 @@ function openCase(ctx, workspaceId, runPath, options) {
            // among runs. A case owned by another session opens in view mode:
            // the working directory changes, the owner does not.
            if (!runPath) return sessionId;
@@ -207,18 +207,21 @@ index 0522e36d..a017b45a 100644
 -              if (retired.length === 0 || !workspaces || typeof workspaces.archiveSession !== 'function') return sessionId;
 -              return Promise.all(retired.map(function (id) {
 -                try {
--                  return Promise.resolve(workspaces.archiveSession(id)).catch(function () {});
--                } catch (_error) {
+-                  return Promise.resolve(workspaces.archiveSession(id)).catch(function (error) {
+-                    console.warn('bizsim: retired viewer archive sync failed', error);
+-                  });
+-                } catch (error) {
+-                  console.warn('bizsim: retired viewer archive sync failed', error);
 -                  return Promise.resolve();
 -                }
 -              })).then(function () { return sessionId; });
--            }).catch(function () { return sessionId; });
+-            }, function () { return sessionId; });
 +              throw new Error(body && body.error ? body.error : 'HTTP ' + response.status);
 +            });
            });
          })
          .then(function (sessionId) {
-@@ -2443,40 +2420,6 @@ function openCase(ctx, workspaceId, runPath, options) {
+@@ -2446,40 +2420,6 @@ function openCase(ctx, workspaceId, runPath, options) {
          });
      }
  
@@ -270,7 +273,7 @@ index 037e0fba..2e46f65b 100644
 -    export var MAX_VIEW_CANDIDATES = 200;
      export var MAX_NEW_BP_BYTES = 1024 * 1024;
 diff --git b/packages/bizsim-pack/src/client/surfaces/actions.mjs a/packages/bizsim-pack/src/client/surfaces/actions.mjs
-index 723c9e1d..81d1bf99 100644
+index 2a563000..81d1bf99 100644
 --- b/packages/bizsim-pack/src/client/surfaces/actions.mjs
 +++ a/packages/bizsim-pack/src/client/surfaces/actions.mjs
 @@ -1,21 +1,22 @@
@@ -306,7 +309,7 @@ index 723c9e1d..81d1bf99 100644
        var request = workspacePath
          ? { cwd: workspacePath, agentPreset: 'lead' }
          : { workspaceId: workspaceId, agentPreset: 'lead' };
-@@ -29,40 +30,16 @@ export function openCase(ctx, workspaceId, runPath, options) {
+@@ -29,43 +30,16 @@ export function openCase(ctx, workspaceId, runPath, options) {
            // among runs. A case owned by another session opens in view mode:
            // the working directory changes, the owner does not.
            if (!runPath) return sessionId;
@@ -340,18 +343,21 @@ index 723c9e1d..81d1bf99 100644
 -              if (retired.length === 0 || !workspaces || typeof workspaces.archiveSession !== 'function') return sessionId;
 -              return Promise.all(retired.map(function (id) {
 -                try {
--                  return Promise.resolve(workspaces.archiveSession(id)).catch(function () {});
--                } catch (_error) {
+-                  return Promise.resolve(workspaces.archiveSession(id)).catch(function (error) {
+-                    console.warn('bizsim: retired viewer archive sync failed', error);
+-                  });
+-                } catch (error) {
+-                  console.warn('bizsim: retired viewer archive sync failed', error);
 -                  return Promise.resolve();
 -                }
 -              })).then(function () { return sessionId; });
--            }).catch(function () { return sessionId; });
+-            }, function () { return sessionId; });
 +              throw new Error(body && body.error ? body.error : 'HTTP ' + response.status);
 +            });
            });
          })
          .then(function (sessionId) {
-@@ -75,40 +52,6 @@ export function openCase(ctx, workspaceId, runPath, options) {
+@@ -78,40 +52,6 @@ export function openCase(ctx, workspaceId, runPath, options) {
          });
      }
  
@@ -411,15 +417,19 @@ index fc173074..0a6bdcbe 100644
    };
  }
 diff --git b/packages/bizsim-pack/src/host/workspace.mjs a/packages/bizsim-pack/src/host/workspace.mjs
-index cdbd84f4..3fcaabfa 100644
+index 365f007e..3fcaabfa 100644
 --- b/packages/bizsim-pack/src/host/workspace.mjs
 +++ a/packages/bizsim-pack/src/host/workspace.mjs
-@@ -115,104 +115,14 @@ export function sessionOwnerOf(run) {
+@@ -115,119 +115,14 @@ export function sessionOwnerOf(run) {
    return typeof state.session_id === 'string' && state.session_id !== '' ? state.session_id : null;
  }
  
 -/** Bound the read-only retirement work one enter request can request. */
 -const MAX_VIEW_CANDIDATES = 200;
+-/** One candidate read must not stall the read-only open. */
+-const RETIRE_READ_TIMEOUT_MS = 500;
+-/** Total retirement budget; the view binds even when candidates remain. */
+-const RETIRE_BUDGET_MS = 2000;
 -
 -/** A host service by name, or null; a missing host seam is not an error here. */
 -function hostService(ctx, name) {
@@ -440,27 +450,28 @@ index cdbd84f4..3fcaabfa 100644
 -}
 -
 -/**
-- * Retire blank workspace members that only carry a read-only binding to `run`.
+- * Retire blank workspace members that only carry a read-only binding to a run.
 - *
 - * DSH's blank reuse selects a workspace member by `blank && header.cwd ===
 - * workspace`; it never turns `blank` off, so a viewer created by the old
 - * Cases flow would be reused forever. The client names the members it believes
 - * are blank; this host side re-reads each candidate's log and archives only one
-- * that is still blank, still a member, bound to this run, and not the run's
-- * owner. The owner's blank draft, a session with a turn or a user message, and
-- * any other run stay untouched.
+- * that is still blank and still carries a view binding under this workspace's
+- * run set. The bound run's owner (a new-case draft), a session with a turn or a
+- * user message, and any session outside the run set stay untouched. The cleanup
+- * covers every run in the workspace, not only the case being opened, because
+- * DSH's reuse predicate ignores the effective directory.
 - * @param {any} ctx
-- * @param {{ workspace?: string, run?: string, owner?: string|null, keep?: string|null, candidates?: string[] }} [options]
+- * @param {{ workspace?: string, keep?: string|null, candidates?: string[] }} [options]
 - * @returns {Promise<string[]>} archived session ids, in candidate order.
 - */
--export async function retirePriorViewers(ctx, { workspace, run, owner = null, keep = null, candidates = [] } = {}) {
+-export async function retirePriorViewers(ctx, { workspace, keep = null, candidates = [] } = {}) {
 -  const ids = [...new Set((Array.isArray(candidates) ? candidates : [])
 -    .filter((id) => typeof id === 'string' && id !== '' && id !== keep))]
 -    .slice(0, MAX_VIEW_CANDIDATES);
 -  if (ids.length === 0) return [];
--  const target = canonicalOrNull(run);
 -  const workspacePath = canonicalOrNull(workspace);
--  if (!target || !workspacePath) return [];
+-  if (!workspacePath) return [];
 -  const registry = hostService(ctx, 'workspaceRegistry');
 -  if (!registry || typeof registry.list !== 'function' || typeof registry.archiveSession !== 'function') return [];
 -  let entity = null;
@@ -473,11 +484,13 @@ index cdbd84f4..3fcaabfa 100644
 -  const query = hostService(ctx, 'sessionQuery');
 -  if (!query || typeof query.observeSession !== 'function') return [];
 -  const retired = [];
+-  const deadline = Date.now() + RETIRE_BUDGET_MS;
 -  for (const id of ids) {
--    if (owner === id || !entity.sessionIds.includes(id)) continue;
+-    if (Date.now() >= deadline) break;
+-    if (!entity.sessionIds.includes(id)) continue;
 -    let observed;
 -    try {
--      observed = await query.observeSession(id);
+-      observed = await query.observeSession(id, { signal: AbortSignal.timeout(RETIRE_READ_TIMEOUT_MS) });
 -    } catch {
 -      continue;
 -    }
@@ -488,7 +501,15 @@ index cdbd84f4..3fcaabfa 100644
 -      if (events.some((event) => event.type === 'turn/start')) continue;
 -      if (events.some((event) => event.type === 'user/message' && event.data?.source?.kind === 'user')) continue;
 -      const change = events.findLast((event) => event.type === 'working-directory/change');
--      if (!change || canonicalOrNull(change.data?.cwd) !== target) continue;
+-      const bound = canonicalOrNull(change?.data?.cwd);
+-      if (!bound || !isRunDir(bound) || !runInsideWorkspace(bound, workspacePath)) continue;
+-      let owner;
+-      try {
+-        owner = sessionOwnerOf(bound);
+-      } catch {
+-        continue;
+-      }
+-      if (owner === id) continue;
 -      try {
 -        await registry.archiveSession(id);
 -        retired.push(id);
@@ -523,7 +544,7 @@ index cdbd84f4..3fcaabfa 100644
    if (typeof sessionId !== 'string' || sessionId === '') return { error: 'sessionId is required' };
    if (typeof run !== 'string' || run === '') return { error: 'run is required' };
    if (!['bind', 'view'].includes(mode)) return { error: `mode must be bind|view (got ${mode})` };
-@@ -238,19 +148,9 @@ export async function enterSession(ctx, { sessionId, run, mode = 'bind', candida
+@@ -253,19 +148,9 @@ export async function enterSession(ctx, { sessionId, run, mode = 'bind', candida
    }
    const service = ctx?.get?.('workingDirectory');
    if (!service || typeof service.set !== 'function') return { error: 'working-directory service is unavailable' };
@@ -537,7 +558,7 @@ index cdbd84f4..3fcaabfa 100644
 -  let retired = [];
 -  if (mode === 'view') {
 -    try {
--      retired = await retirePriorViewers(ctx, { workspace, run, owner, keep: sessionId, candidates });
+-      retired = await retirePriorViewers(ctx, { workspace, keep: sessionId, candidates });
 -    } catch {
 -      retired = [];
 -    }
