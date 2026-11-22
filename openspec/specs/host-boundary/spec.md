@@ -143,7 +143,8 @@ The host half SHALL bind a session to a contained run through
 `POST /bizsim/session/enter`, using the public Agent registry and
 `workingDirectory.set`, and SHALL expose `GET /bizsim/workspace` (env → setup
 record → null) read-only. A binding failure SHALL leave the session usable and
-never fail agent creation. A cwd-is-run session SHALL be rejected as legacy.
+never fail agent creation. A cwd-is-run session SHALL be rejected as legacy. A
+run bundle without its `RUN_RECORD.md` SHALL NOT be a binding target.
 
 #### Scenario: A bound session
 
@@ -164,6 +165,13 @@ never fail agent creation. A cwd-is-run session SHALL be rejected as legacy.
 
 - **WHEN** the request names a session with no live Agent
 - **THEN** the route answers with a diagnostic error and creates nothing
+
+#### Scenario: A state-only directory
+
+- **WHEN** the request names a directory carrying `state.json` but no
+  `RUN_RECORD.md`
+- **THEN** the host reports it as not a run bundle and leaves the session
+  unbound, and the cockpit agrees it is not a renderable run
 
 ### Requirement: The host session link retries a case created later
 

@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P2
 fix: run-bundle-predicate
+review: agent
+reviewed: 2026-11-22
+reviewer: subagent:8953b4eb-d11d-4f77-a159-dead4de77986
+review_note: backlog:prove-red BUG-202-run-bundle-predicate-split RED then GREEN; REVIEW PASS (subagent 8953b4eb): one isRenderableRun owner, host/cockpit delegate, a state-only directory is refused at bind and render, the refusal rule is untouched, fixtures corrected without weakening. Findings addressed after PASS: refuseRunSet's inline two-file probe now delegates to the owner, and the host test permanently asserts the bind refusal.
 ---
 
 # BUG-202: host and cockpit disagree on what a run bundle is

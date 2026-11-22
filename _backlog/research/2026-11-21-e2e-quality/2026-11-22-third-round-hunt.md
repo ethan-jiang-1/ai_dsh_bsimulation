@@ -76,6 +76,12 @@ requirement、`openspec` 漂移、`git log` 回归点、`KNOWN` 列表。
 在静态规则扫描面之外（靠命名测试）；`isBizSimCase` 把被篡改的 state 折成 false（不 stamping，可接受）；
 `readPresentReceipts` 新增抛错契约由 receipt 场景覆盖；manual 的非 GrammarError（EACCES 等）仍归 missing。
 
+### 修复结果（change B）
+`run-bundle-predicate` 归档，BUG-202 已修。`isRenderableRun`（`lib/read.mjs`）是绑定/渲染的唯一
+谓词；host 与 cockpit 委托；拒绝规则仍是 spec 定义的 `state.json` 探测。Reviewer 残差：host 测试
+现在永久断言 state-only 目录不会被 bind；`cockpit/cases.mjs` 静默过滤 state-only 目录（一致但未测）；
+`refuseRunSet` 的内联两文件探测已改为委托 owner。
+
 ## 缺陷门槛（每张卡必须过）
 
 - 契约引用（spec/README/方法/既有测试）+ **确定性复现**（test 命令或 e2e 行）+ 根因（不是症状）
