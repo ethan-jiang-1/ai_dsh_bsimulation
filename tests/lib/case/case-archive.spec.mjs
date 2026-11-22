@@ -117,3 +117,16 @@ test('a failed purge audit leaves the case and names the failure', () => {
   assert.ok(fs.existsSync(archived.to), 'a failed audit deleted the archived case');
 });
 
+test('restore refuses a target outside a run set', () => {
+  const runDir = freshRun();
+  const archived = archiveCase(runDir, { yes: true });
+  const outside = path.join(path.dirname(path.dirname(archived.to)), 'outside-home');
+  assert.throws(
+    () => restoreCase(archived.to, { to: outside }),
+    /run set|runs\//,
+    'restoring outside <workspace>/runs must be refused',
+  );
+  assert.ok(fs.existsSync(archived.to), 'a refused restore leaves the archived case in place');
+  assert.equal(fs.existsSync(outside), false, 'nothing is created outside the run set');
+});
+

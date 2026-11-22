@@ -50,6 +50,21 @@ intent: 指导第四轮缺陷发现与修复：目标 8–10 个真实新缺陷�
 
 verify warning、mutants 存活、spec-trace 未覆盖 requirement、openspec 漂移、git log 回归点。
 
+## 发现日志
+
+- **第 1 轮 sweep（命令面：目标解析 / doctor / 往返）**：
+  - 目标参数缺失或错位时静默回退到环境默认，`clean` 因此在**未被点名的 home** 上删除记录
+    （`clean <home> --yes` 与不带 `--home` 两种形态都复现）；`index <path>` 把 INDEX.md 写进
+    默认 run set → **BUG-207**（P1）。
+  - `bsim doctor` 从不执行 docs 承诺的 mode 检查与“shared 且未 confine → WARN” → **BUG-208**（P2）。
+  - `restore --to` / `migrate-case` 可把案件建到 run set 之外，之后 list/Cases 都看不到
+    → **BUG-209**（P2）。
+  - 扫过但**无缺陷**：archive/restore/purge 的 sidecar 与回滚；export→import 往返（manifest/哈希/
+    权限/`bin/bsim`）、`export` 无 `--force` 拒绝覆盖、`--json` 错误走 stderr、
+    `decide --owner robot` 拒绝、`advance` 无 frame_run confirm 拒绝、operator 决策记录
+    `owner=operator`、`CURRENT.md` 手改后被重新派生、adopt `--move` 源删目标完整、
+    `bsim calc` 跳过非数值行、文档里的 `bsim` 命令/flag 解析（仅历史文件命中，已豁免）。
+
 ## 缺陷门槛（同前，不放宽）
 
 契约引用 + 确定性复现（test / CLI / e2e）+ 根因（机制，非位置）+ 边界 + falsifier。

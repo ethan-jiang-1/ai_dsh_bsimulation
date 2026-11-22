@@ -233,6 +233,10 @@
       "lane": "e2e",
       "tests": 2
     },
+    "tests/cli/doctor-checks.e2e.mjs": {
+      "lane": "e2e",
+      "tests": 1
+    },
     "tests/cli/doctor.e2e.mjs": {
       "lane": "e2e",
       "tests": 2
@@ -288,6 +292,10 @@
     "tests/cli/surface.e2e.mjs": {
       "lane": "e2e",
       "tests": 31
+    },
+    "tests/cli/target-argument.e2e.mjs": {
+      "lane": "e2e",
+      "tests": 2
     },
     "tests/cli/uninstall.e2e.mjs": {
       "lane": "e2e",
@@ -471,7 +479,7 @@
     },
     "tests/lib/case/case-archive.spec.mjs": {
       "lane": "spec",
-      "tests": 7
+      "tests": 8
     },
     "tests/lib/case/case-export.spec.mjs": {
       "lane": "spec",
