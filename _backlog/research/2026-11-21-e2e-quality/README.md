@@ -7,8 +7,8 @@ opened: 2026-11-21
 
 > 问题：在预防性单一拥有者改造之后，端到端用户旅程能否比探索测试更有效地暴露近期改动引入的回归？
 > 消费者：[2026-11-21-preventive-single-owners](../../_archive/issues/2026-11-21-preventive-single-owners.md)（已归档）
-> 产出的卡：第一轮 BUG-184..190（7 个；185 仍 `需要人`）；第二轮 BUG-192..198（7 个；192/198 同一 G18 读簇，193 独立 workspace 边界）；BUG-191 由用户发现并修复
-> 结论：两轮共登记 14 个缺陷（P1 × 5、P2 × 9，未计 191）；第二轮 7 个再次集中在“同一事实的多个消费者”（FINAL 读、workspace/runs symlink、settings 读失败、null brief、坏卡片、spec/README 漂移）。端到端有效，但仍未形成 keyless CI，并发/真实 turn 仍是盲区。
+> 产出的卡：第一轮 BUG-184..190（7）；第二轮 BUG-192..198（7）；第三轮 BUG-215..222（8）；BUG-191 由用户发现；199–214 与 BUG-223 由修复 Agent 发现/开出。
+> 结论：三轮共登记 22 个缺陷（P1 × 8、P2 × 14，未计 191 与 199–214）；第三轮 8 个集中在 destination 父路径、archive source、import 身份、空推荐 Brief 和 Cases current。端到端仍有效，但仍是 controlled observation，未形成 keyless CI；并发/真实 turn/语言仍是盲区。
 > 修复计划：[2026-11-22-remediation-plan.md](2026-11-22-remediation-plan.md)（第一轮 7 卡，已执行）；
 > 第二轮执行计划：[2026-11-22-repair-program-round2.md](2026-11-22-repair-program-round2.md)（7 卡 → 5 个 fix change + 1 个人类决策）。
 > 第二轮结果（2026-11-22）：**5/5 change 归档，7/7 新卡归档**；BUG-185 保持 `需要人`，附只读诊断与三选一备忘（见 §结果）。
@@ -21,6 +21,7 @@ opened: 2026-11-21
 | [2026-11-21-e2e-matrix.md](2026-11-21-e2e-matrix.md) | E2E 设计：入口、状态矩阵、断言、场景 J1–J19、证据分级与不承诺项 | 2026-11-21（J15–J18 于 11-22 扩充） |
 | [2026-11-21-e2e-run.md](2026-11-21-e2e-run.md) | 第一轮执行记录：入口、观察、缺陷与盲区 | 2026-11-21 |
 | [2026-11-22-e2e-round2.md](2026-11-22-e2e-round2.md) | 第二轮：上一轮修复回归、J15–J18、7 个新缺陷与盲区 | 2026-11-22 |
+| [2026-11-23-e2e-round3.md](2026-11-23-e2e-round3.md) | 第三轮：192–214 修复回归、J19、8 个新缺陷与盲区 | 2026-11-23 |
 | [2026-11-22-remediation-plan.md](2026-11-22-remediation-plan.md) | 修复次序、契约家族编组、流程门、系统视角、风险与 goal seed（草案） | 2026-11-22 |
 | [2026-11-23-fourth-round-hunt.md](2026-11-23-fourth-round-hunt.md) | 第四轮：8–10 个真实缺陷，主攻 J20–J26 与未扫模块矩阵 | 2026-11-23 |
 | [2026-11-22-third-round-hunt.md](2026-11-22-third-round-hunt.md) | 第三轮发现+修复：8–10 个真实缺陷目标、J1–J26 发现面、缺陷门槛、编组与预算 | 2026-11-22 |
