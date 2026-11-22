@@ -87,7 +87,7 @@ restore 用例都从真实归档目录出发。检查面停在“目标侧”，
 
 - 先红: `tests/lib/case/case-archive.spec.mjs` 的 `restore refuses a symlinked source`
   失败（`Missing expected exception`）：链接被移进 run set，restore 行写回原案件。
-- 后绿: 同一用例 PASS；`case-archive.spec` 16/16、`archive.e2e` 11/11。
+- 后绿: 同一用例 PASS；`case-archive.spec` 15/15、`archive.e2e` 11/11。
 - 变异: `pnpm backlog:prove-red BUG-225-restore-symlink-source` 在下面的反向补丁上 RED
   （`not ok 1 - restore refuses a symlinked source`），HEAD 上 GREEN。
 - 反向补丁（删掉 `restoreCase` 的 source 守卫）：
