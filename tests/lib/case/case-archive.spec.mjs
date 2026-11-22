@@ -151,3 +151,22 @@ test('purge refuses a symlinked audit file and keeps the case', () => {
   }
 });
 
+test('purge refuses a non-regular audit file and keeps the case', () => {
+  const runDir = caseDir();
+  const archived = archiveCase(runDir, { yes: true });
+  const archiveDir = path.dirname(archived.to);
+  const occupied = path.join(archiveDir, AUDIT_FILE);
+  fs.mkdirSync(occupied);
+  try {
+    assert.throws(
+      () => purgeCase(archived.to, { id: path.basename(archived.to).split('__')[0], yes: true }),
+      /not a regular file/,
+      'a directory at the audit path is refused before anything is deleted',
+    );
+    assert.ok(fs.existsSync(archived.to), 'a refused purge keeps the archived case');
+    assert.ok(fs.existsSync(`${archived.to}.json`), 'the sidecar stays too');
+  } finally {
+    fs.rmSync(occupied, { recursive: true, force: true });
+  }
+});
+

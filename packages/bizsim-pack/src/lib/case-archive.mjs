@@ -26,7 +26,9 @@ function appendAudit(archiveDir, row) {
   fs.mkdirSync(archiveDir, { recursive: true, mode: 0o700 });
   const file = path.join(archiveDir, AUDIT_FILE);
   // A symlink at the audit leaf would send the only evidence outside the run
-  // set while the case is deleted; refuse it by name before writing.
+  // set while the case is deleted; refuse it by name before writing. The leaf is
+  // then opened with O_NOFOLLOW, so a swap between the check and the write still
+  // cannot follow a link (POSIX; the flag is absent on Windows).
   let leaf = null;
   try {
     leaf = fs.lstatSync(file);
@@ -39,7 +41,22 @@ function appendAudit(archiveDir, row) {
   if (leaf && !leaf.isFile()) {
     throw new Error(`refusing to write the purge audit: ${file} is not a regular file`);
   }
-  fs.appendFileSync(file, `${JSON.stringify(row)}\n`, { encoding: 'utf8', mode: 0o600 });
+  const { O_WRONLY, O_APPEND, O_CREAT, O_NOFOLLOW } = fs.constants;
+  const flags = O_WRONLY | O_APPEND | O_CREAT | (O_NOFOLLOW ?? 0);
+  let fd;
+  try {
+    fd = fs.openSync(file, flags, 0o600);
+  } catch (error) {
+    if (error.code === 'ELOOP' || error.code === 'EMLINK') {
+      throw new Error(`refusing to write the purge audit through a symlinked ${AUDIT_FILE}; replace it with a regular file`);
+    }
+    throw error;
+  }
+  try {
+    fs.writeSync(fd, `${JSON.stringify(row)}\n`);
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 /** Move a case under <root>/.archive; reversible and non-destructive. */

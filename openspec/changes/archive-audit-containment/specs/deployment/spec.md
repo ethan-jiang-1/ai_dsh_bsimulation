@@ -15,6 +15,16 @@ and the archived case and its sidecar SHALL remain.
 - **THEN** the command refuses naming the file, writes nothing outside the run
   set, and keeps the case
 
+#### Scenario: A swap between the check and the write
+
+- **WHEN** the audit leaf becomes a symbolic link after the check
+- **THEN** the write is refused without following it, and the case stays
+
+#### Scenario: A non-regular audit file
+
+- **WHEN** a directory occupies the audit path
+- **THEN** the command refuses naming the path and keeps the case and sidecar
+
 #### Scenario: A normal purge
 
 - **WHEN** the audit path is absent or a regular file
