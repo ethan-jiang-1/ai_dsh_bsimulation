@@ -239,7 +239,7 @@
     },
     "tests/cli/doctor-checks.e2e.mjs": {
       "lane": "e2e",
-      "tests": 1
+      "tests": 2
     },
     "tests/cli/doctor.e2e.mjs": {
       "lane": "e2e",
