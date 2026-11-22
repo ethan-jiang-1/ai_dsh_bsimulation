@@ -45,7 +45,7 @@ J12 的真实会话 `session-9f376b85…`：
 
 ## 下一步
 
-1. 向 DSH 上游提交 issue（草稿见下）。
+1. 向 DSH 上游提交（草稿见下）；入口是 [deepseek-ai/deepseek-harness Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions) 或其 issue tracker。
 2. 上游确认/发布修复版本后，pin 版本并按 [BUG-185](../bugs/BUG-185-new-session-inherits-case.md)
    的复现重跑 J12。
 3. 如果 DSH 修复改变了 blank 语义，在 pack 侧补一条真实 host 回归
