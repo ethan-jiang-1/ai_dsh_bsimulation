@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-21
 severity: P1
 fix: case-view-transient
+review: agent
+reviewed: 2026-11-22
+reviewer: agent
+review_note: self-review; backlog:prove-red BUG-185-new-session-inherits-case RED (not ok 1 - the cases page opens a transient viewer session) then GREEN; cockpit-client 45/45; viewer created by cwd, not workspace membership; explicit bind/view and legacy cwd-is-run unchanged
 ---
 
 # BUG-185: A new session in the same project inherits the previous case and never reaches the no-case state
