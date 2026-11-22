@@ -91,6 +91,7 @@ Read with [66-standalone](../guides/66-standalone.md) and [65-release](../guides
 - `bsim calc reads only numeric basis values`
 - `Export writes a verifiable case package`
 - `Import verifies a package and creates a new case`
+- `An imported case carries no foreign session pointer`
 - `Archive, restore, and purge are explicit lifecycle commands`
 - `The archive move is a real-directory operation`
 
