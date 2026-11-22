@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P1
 fix: pack-output-containment
+review: agent
+reviewed: 2026-11-23
+reviewer: subagent:9dd3bca4-508c-42e0-8988-6bb138a85d51
+review_note: backlog:prove-red BUG-215-pack-target-inside-case RED then GREEN. Review PASS (subagent 9dd3bca4): the guard refuses inside and link-into targets, export's local rule is deleted not duplicated, no gate bent. Nits fixed before archive: duplicate scenario removed, created parent covered.
 ---
 
 # BUG-215: bsim pack --out can overwrite a case file and destroy its state
