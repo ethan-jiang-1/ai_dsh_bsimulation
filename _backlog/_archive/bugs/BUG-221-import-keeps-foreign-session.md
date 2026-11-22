@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P2
 fix: import-case-identity
+review: agent
+reviewed: 2026-11-23
+reviewer: subagent:59438ad1-aa18-4de7-a1ab-51ee81e4db98
+review_note: backlog:prove-red BUG-221-import-keeps-foreign-session RED then GREEN. Review PASS (subagent 59438ad1): only state.json is substituted after hash verification; the trace gate still fails honestly with 'not linked'. The migration-chain overwrite is recorded as an accepted limit.
 ---
 
 # BUG-221: bsim import keeps a foreign session_id, so the imported case is linked and its trace gate fails
@@ -126,8 +130,7 @@ roundtrip 只跑 `bsim status`。检查面停在“文件字节 roundtrip”，�
 -      at: new Date().toISOString(),
 -    },
 -  };
--  const importedStateData = Buffer.from(`${JSON.stringify(importedState, null, 2)}
-`, 'utf8');
+-  const importedStateData = Buffer.from(`${JSON.stringify(importedState, null, 2)}\n`, 'utf8');
    const parent = path.dirname(target);
    fs.mkdirSync(parent, { recursive: true });
    const staging = fs.mkdtempSync(path.join(parent, `.${path.basename(target)}.import-`));
