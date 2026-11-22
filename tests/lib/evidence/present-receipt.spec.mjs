@@ -66,3 +66,21 @@ test('the case root is found by walking up from a presented file', () => {
   fs.writeFileSync(path.join(outside, 'RUN_RECORD.md'), '# record\n');
   assert.equal(findCaseRootForFile(path.join(outside, 'FINAL.md')), null);
 });
+
+test('an escaping receipt file is refused, not followed', () => {
+  const runDir = caseWithSession();
+  fs.mkdirSync(path.join(runDir, 'logs'), { recursive: true });
+  const outside = path.join(runDir, '..', `outside-receipt-${process.pid}.jsonl`);
+  fs.writeFileSync(outside, '{"schema":1,"session_id":"session-other","path":"deliverables/FINAL.md"}\n');
+  fs.symlinkSync(outside, path.join(runDir, 'logs/present.jsonl'));
+  try {
+    assert.throws(
+      () => readPresentReceipts(runDir),
+      (error) => /G18|contain|symlink/i.test(String(error.message)),
+      'an escaping receipt file must be refused, not read',
+    );
+  } finally {
+    fs.rmSync(outside, { force: true });
+  }
+});
+

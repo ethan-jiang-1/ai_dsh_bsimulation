@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-22
 severity: P1
-fix: none
+fix: case-read-containment-residuals
 ---
 
 # BUG-199: pack counts evidence through an escaping symlink

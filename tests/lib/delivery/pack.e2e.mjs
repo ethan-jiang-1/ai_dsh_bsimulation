@@ -251,3 +251,21 @@ test('an English case without appendices says Not provided', () => {
   assert.match(pack.markdown, /Data: Not provided/);
   assert.match(pack.markdown, /Source: Not provided/);
 });
+
+test('an escaping basis symlink fails the pack instead of counting outside evidence', () => {
+  const runDir = packRun();
+  const outside = path.join(runDir, '..', `outside-basis-${process.pid}.json`);
+  fs.writeFileSync(outside, JSON.stringify({ items: [{ status: 'usable' }, { status: 'usable' }, { status: 'usable' }] }));
+  fs.rmSync(path.join(runDir, 'basis/basis.json'));
+  fs.symlinkSync(outside, path.join(runDir, 'basis/basis.json'));
+  try {
+    assert.throws(
+      () => renderDecisionPack(runDir),
+      (error) => /G18|contain|symlink/i.test(String(error.message)),
+      'an escaping appendix symlink must fail the pack, not be counted',
+    );
+  } finally {
+    fs.rmSync(outside, { force: true });
+  }
+});
+

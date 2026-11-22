@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isRunDir, resolveRunForSession } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
+import { isRunDir, resolveRunForSession, sessionOwnerOf } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
 import { tempDir } from '../../helpers/paths.mjs';
 
 function tmp() {
@@ -138,3 +138,22 @@ test('enterSession binds a contained run and reports every refusal', async () =>
   const linked = await enterSession(linkedCtx, { sessionId: 's2', run: a });
   assert.equal(linked.run, a, 'a workspace reached through a symlink must still contain its runs');
 });
+
+test('an escaping state symlink is not read as the case owner', () => {
+  const ws = tmp();
+  const a = run(ws, 'case-a');
+  const outside = path.join(ws, `outside-state-${process.pid}.json`);
+  fs.writeFileSync(outside, JSON.stringify({ run_id: 'x', session_id: 'session-outside' }));
+  fs.rmSync(path.join(a, 'state.json'));
+  fs.symlinkSync(outside, path.join(a, 'state.json'));
+  try {
+    assert.throws(
+      () => sessionOwnerOf(a),
+      (error) => /G18|contain|symlink/i.test(String(error.message)),
+      'a state symlink outside the case must not become the owner',
+    );
+  } finally {
+    fs.rmSync(outside, { force: true });
+  }
+});
+

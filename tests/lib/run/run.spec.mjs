@@ -329,3 +329,19 @@ test('structure gate rejects a missing basis_digest after simulated', () => {
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /basis_digest missing/);
 });
+
+test('an escaping manual symlink is unreadable, not missing', () => {
+  const runDir = freshRun('quick_review');
+  const outside = path.join(runDir, '..', `outside-agents-${process.pid}.md`);
+  fs.writeFileSync(outside, 'outside manual\n');
+  fs.rmSync(path.join(runDir, 'AGENTS.md'));
+  fs.symlinkSync(outside, path.join(runDir, 'AGENTS.md'));
+  try {
+    const drift = manualDrift(runDir);
+    assert.ok(drift.unreadable.includes('AGENTS.md'), 'the drift check reports the escape as unreadable');
+    assert.ok(!drift.missing.includes('AGENTS.md'), 'an escaping manual is not missing');
+  } finally {
+    fs.rmSync(outside, { force: true });
+  }
+});
+
