@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P1
 fix: case-read-containment
+review: agent
+reviewed: 2026-11-22
+reviewer: subagent:2d300898-273d-4ab9-a015-8d06ce5c29a5
+review_note: backlog:prove-red BUG-192-final-containment-gate RED then GREEN; BUG-198-g18-read-containment RED then GREEN. REVIEW round 1 FAIL (the gate built its own FINAL path; trace unguarded) -> fixed in 5ad7376/9b10f79/c3c70d7 with in-case and trace tests; round 2 PASS; pack legacy/not-ready pages switched to finalLabel after PASS. verify 21 gates PASS.
 ---
 
 # BUG-192: The final gate and cockpit read FINAL through a symlink while the route refuses it

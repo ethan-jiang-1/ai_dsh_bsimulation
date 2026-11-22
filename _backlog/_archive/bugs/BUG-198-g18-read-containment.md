@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P1
 fix: case-read-containment
+review: agent
+reviewed: 2026-11-22
+reviewer: subagent:2d300898-273d-4ab9-a015-8d06ce5c29a5
+review_note: backlog:prove-red BUG-198-g18-read-containment RED then GREEN; cluster carried by BUG-192-final-containment-gate. REVIEW round 1 FAIL then round 2 PASS (subagent 2d300898); caseFiles is the one contained reader and the brief gate fails naming G18.
 ---
 
 # BUG-198: G18 read containment is unenforced: the brief gate and cockpit follow a symlink outside the case
