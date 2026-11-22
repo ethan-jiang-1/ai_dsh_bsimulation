@@ -20,7 +20,7 @@
 ## Delivery Record
 
 - 外部行为: the cockpit spec Purpose and the client README name the four live tabs and the one entry; the guard scans the tracked tree for the retired token (history/ledger aside) and derives the tab labels from the live registration, so a new live carrier fails without a list edit.
-- 影响面: `openspec/specs/cockpit/spec.md`, `packages/bizsim-pack/src/client/README.md`, `tests/contracts/cockpit-client.spec.mjs`, `tests/lib/cockpit/retired-entry-carrier.e2e.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`
+- 影响面: `openspec/specs/cockpit/spec.md`, `packages/bizsim-pack/src/client/README.md`, `tests/contracts/cockpit-client.spec.mjs`, `tests/lib/cockpit/retired-entry-carrier.e2e.mjs`, `tests/lib/README.md`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: 先红：扫描在 `openspec/specs/cockpit/spec.md` 命中（Purpose 仍列退役 tab），模块表仍写 “the create form”。修复后：Purpose 四项 live tab、README 模块行改为 Cases page；扫描改用 `git ls-files`（排除 `_backlog/`、`openspec/changes/`、`openspec/specs/`、`docs/decisions.md`、`CHANGELOG.md` 与两个断言文件），label 从 live registration/字典派生，Purpose 单列断言；`cockpit-client` 46/46。
