@@ -45,6 +45,31 @@ intent: 指导第三轮缺陷发现与修复：目标 8–10 个真实新缺陷�
 verify warning（现 6 条，5 条既有）、mutants 存活、test 慢/不稳定、`spec-trace` 未覆盖的
 requirement、`openspec` 漂移、`git log` 回归点、`KNOWN` 列表。
 
+## 发现日志
+
+- **2026-11-22 第 1 轮 sweep（读/写边界 + 谓词）**：
+  - `lib/pack.mjs` 的 basis/sources/panel/PEV 读跟随 escaping symlink → **BUG-199**（P1）。
+  - `lib/present-receipt.mjs` 的 receipt 文件读跟随 escaping symlink → **BUG-200**（P2）。
+  - `host/workspace.mjs` 的 `sessionOwnerOf` 读 state.json 跟随 escaping symlink → **BUG-201**（P2）。
+  - `host.isRunDir` 与 `projection.isRunDir` 对“只有 state.json”的目录给出相反答案 → **BUG-202**（P2）。
+  - `lib/case-create.ensureRunsDir`/`writeRunSetMarker` 对悬空 symlink 跟随写 → **BUG-203**（P2）。
+  - `lib/manual.manualDrift` 把 G18 折成 missing → **BUG-204**（P2）。
+  - 扫过但**不是**缺陷：`case-export`/`import`（symlink 拒绝 + tar 名验证）、`case-adopt`（拒绝非案件）、
+    `appendContained`/`writeAtomic`（rejectSymlinks）、`withLock`（wx）、`bsim list` 的损坏 state 归因、
+    `doctor` 的 run-set 检查、slug 正则、嵌套 `manifest.json` 被排除（设计文档明说）。
+- **2026-11-22 E2E J1–J18（真实 dev GUI 3132 + Chrome CDP 9333，非 model turn）**：
+  J1–J11、J13–J18 全部 PASS；J12 FAIL 是 BUG-185（已知，`case-view-transient` 在飞）；
+  J17 的 `KNOWN BUG-198` 仍触发（投影 200 + `brief:null`/`errors[]`，探针却要求 400）→
+  **BUG-205**（证据系统：KNOWN 指向已归档卡 + 断言与契约相反）。
+  其余 KNOWN 行（192/193/194/197）修复后已不触发，但指针仍是已归档卡（同卡）。
+- **2026-11-22 第 2 轮 sweep（gate 归因）**：
+  `bsim check --gate brief` 对 `DECISION.json = null` 同时报 “must contain a JSON object” 与
+  “is missing” → **BUG-206**（P2，readiness 的 unreadable 通道没有进 gate）。
+  扫过但**不是**缺陷：`bsim list`（损坏 state 有 error 行）、`adopt`（拒绝非案件）、
+  `case-export`/`import`（traversal 已验证）、`writeAtomic`/`appendContained`（rejectSymlinks）、
+  `withLock`（wx）。
+- **本轮合计**：8 张新卡（199–206），达到目标下限；编组见下轮。
+
 ## 缺陷门槛（每张卡必须过）
 
 - 契约引用（spec/README/方法/既有测试）+ **确定性复现**（test 命令或 e2e 行）+ 根因（不是症状）

@@ -1,0 +1,65 @@
+---
+status: 修就绪
+opened: 2026-11-22
+severity: P2
+fix: none
+---
+
+# BUG-206: the brief gate calls an unreadable brief missing
+
+## 症状
+
+`bsim check --gate brief` 对一个**存在但不可用**的 `assessment/DECISION.json`
+（例如内容为 `null`）输出两条互相矛盾的行：
+
+```
+FAIL brief
+  - assessment/DECISION.json: assessment/DECISION.json must contain a JSON object
+  - assessment/DECISION.json is missing
+```
+
+第二行是假的：文件存在，只是不是 brief 对象。契约（cockpit “An unreadable brief is named
+as unreadable”；run-gates 的读失败命名）要求把“读失败/形状非法”与“缺失”区分开。
+
+## 根因
+
+`packages/bizsim-pack/src/lib/gates/brief.mjs` 的 `checkBrief`：
+`const status = briefStatus(runDir); errors.push(...status.errors);` 之后
+`if (!status.brief) return { ..., errors: [...errors, 'assessment/DECISION.json is missing'] }`。
+`briefStatus` 对“文件存在但顶层非对象”返回 `brief:null` + errors（W3 的 `readBrief` 抛
+“must contain a JSON object”），于是这个分支既保留了读失败，又无条件补了一条 missing。
+boundary：真正缺失仍只报 missing；字段级非法仍走字段错误；NULL 只报读失败。
+
+## 复现
+
+1. 取一个 v9 案件，`printf 'null' > assessment/DECISION.json`；
+2. `bsim check <case> --gate brief`；
+3. 期望：只有 “must contain a JSON object”（或等价的 unreadable 行），没有 “is missing”。
+
+## 本该红的检查
+
+`tests/lib/gates/brief.e2e.mjs` 覆盖了截断 brief 的 G18、缺字段、字段非法，但没有
+“文件存在、顶层非对象”的 gate 用例；W3 只在 readiness 层加了该用例。
+
+## 修复编组
+
+- 编组: solo
+- 共同契约: —
+- 同组: —
+- 不并组: BUG-199..205
+
+## 修好判据
+
+- 永久回归: `tests/lib/gates/brief.e2e.mjs` :: `the brief gate does not call an unreadable brief missing`
+- boundary: 缺失仍只报 missing；字段非法仍走字段级错误；截断 JSON 仍是 G18/读失败；
+  `checkBrief` 的 legacy 分支不变。
+
+## 红绿证据
+
+（待修；本卡只登记。）
+
+## 修复关联
+
+- owner: `packages/bizsim-pack/src/lib/gates/brief.mjs`（`checkBrief`）
+- readiness: `packages/bizsim-pack/src/lib/brief-readiness.mjs`（`briefStatus`，W3 的 unreadable 通道）
+- 回归: `tests/lib/gates/brief.e2e.mjs`
