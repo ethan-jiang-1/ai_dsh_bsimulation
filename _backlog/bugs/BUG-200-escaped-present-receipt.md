@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P2
-fix: none
+fix: case-read-containment-residuals
 ---
 
 # BUG-200: an escaping present receipt is read and trusted
@@ -52,7 +52,29 @@ contained”）要求 G18 且不跟随。
 
 ## 红绿证据
 
-（待修；本卡只登记。）
+- 先红: `3052c664` 的 `node --test --test-name-pattern="an escaping receipt file is refused, not followed" tests/lib/evidence/present-receipt.spec.mjs`：`AssertionError: an escaping receipt file must be refused, not read`（外部 receipt 行被返回）
+- 后绿: 同一用例 PASS；affected 七个 suite 95/95；`pnpm test` 全 lane 仅两条 release-record
+  用例外绿（重切 `c3699d82` 后全绿）。
+- 变异: `pnpm backlog:prove-red BUG-200-escaped-present-receipt` 在下面的反向补丁上 RED，
+  HEAD 上 GREEN。
+- 反向补丁：
+
+```diff
+diff --git a/packages/bizsim-pack/src/lib/present-receipt.mjs b/packages/bizsim-pack/src/lib/present-receipt.mjs
+index 8b55b788..03533830 100644
+--- a/packages/bizsim-pack/src/lib/present-receipt.mjs
++++ b/packages/bizsim-pack/src/lib/present-receipt.mjs
+@@ -80,6 +80,6 @@ export function appendPresentReceipt(runDir, row) {
+ export function readPresentReceipts(runDir) {
+-  const files = caseFiles(runDir);
+-  if (!files.exists(RECEIPT_FILE)) return [];
++  const file = receiptPath(runDir);
++  if (!fs.existsSync(file)) return [];
+   const rows = [];
+-  for (const line of files.read(RECEIPT_FILE).split('\n')) {
++  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+     if (!line.trim()) continue;
+```
 
 ## 修复关联
 
@@ -60,4 +82,4 @@ contained”）要求 G18 且不跟随。
 - 唯一 reader: `packages/bizsim-pack/src/lib/read.mjs`（`caseFiles`）
 - 机械 guard: `checks/gates/document-only.mjs` 的 `raw case read` owner 列表
 - 回归: `tests/lib/evidence/present-receipt.spec.mjs`
-- change: 待编组（carried，primary BUG-199）
+- change: `case-read-containment-residuals`（carried，primary BUG-199）

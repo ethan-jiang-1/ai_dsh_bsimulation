@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P2
-fix: none
+fix: case-read-containment-residuals
 ---
 
 # BUG-201: session owner reads state.json through an escaping symlink
@@ -49,12 +49,29 @@ symlink 时，它跟随 symlink，把外部文件的 `session_id` 当成本案�
 
 ## 红绿证据
 
-（待修；本卡只登记。）
+- 先红: `3052c664` 的 `node --test --test-name-pattern="an escaping state symlink is not read as the case owner" tests/lib/host/host-workspace.spec.mjs`：`AssertionError: a state symlink outside the case must not become the owner`（返回外部 `session-outside`）
+- 后绿: 同一用例 PASS；affected 七个 suite 95/95；`pnpm test` 全 lane 仅两条 release-record
+  用例外绿（重切 `c3699d82` 后全绿）。
+- 变异: `pnpm backlog:prove-red BUG-201-session-owner-follows-state-symlink` 在下面的反向补丁上 RED，
+  HEAD 上 GREEN。
+- 反向补丁：
+
+```diff
+diff --git a/packages/bizsim-pack/src/host/workspace.mjs b/packages/bizsim-pack/src/host/workspace.mjs
+index b1aee6a8..1eee4cb9 100644
+--- a/packages/bizsim-pack/src/host/workspace.mjs
++++ b/packages/bizsim-pack/src/host/workspace.mjs
+@@ -113,3 +113,3 @@ export function sessionOwnerOf(run) {
+   try {
+-    state = JSON.parse(caseFiles(run).read('state.json'));
++    state = JSON.parse(fs.readFileSync(file, 'utf8'));
+   } catch (error) {
+```
 
 ## 修复关联
 
 - 读 owner: `packages/bizsim-pack/src/host/workspace.mjs`（`sessionOwnerOf`）
-- 唯一 reader: `packages/bizsim-pack/src/lib/state.mjs`（`readState`）/ `lib/read.mjs`（`caseFiles`）
-- 机械 guard: `checks/gates/document-only.mjs` 的 `raw case read` owner 列表
+- 唯一 reader: `packages/bizsim-pack/src/lib/read.mjs`（`caseFiles`）
+- 机械 guard: `tests/lib/host/host-workspace.spec.mjs`（host 仍用 fs 做 run-bundle 谓词，规则覆盖留给 BUG-202 的 change）
 - 回归: `tests/lib/host/host-workspace.spec.mjs`
-- change: 待编组（carried，primary BUG-199）
+- change: `case-read-containment-residuals`（carried，primary BUG-199）

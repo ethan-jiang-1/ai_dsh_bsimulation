@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P1
 fix: case-read-containment-residuals
@@ -56,13 +56,34 @@ SHALL fail with `G18` and SHALL NOT be followed.” 这里既没走一个 reader
 
 ## 红绿证据
 
-（待修；本卡只登记。）
+- 先红: `3052c664` 的 `node --test --test-name-pattern="an escaping basis symlink fails the pack instead of counting outside evidence" tests/lib/delivery/pack.e2e.mjs`：`AssertionError: an escaping appendix symlink must fail the pack, not be counted`（pack 正常渲染，外部 3 个 usable 被计数）
+- 后绿: 同一用例 PASS；affected 七个 suite 95/95；`pnpm test` 全 lane 仅两条 release-record
+  用例外绿（重切 `c3699d82` 后全绿）。
+- 变异: `pnpm backlog:prove-red BUG-199-pack-evidence-follows-symlink` 在下面的反向补丁上 RED，
+  HEAD 上 GREEN。
+- 反向补丁：
+
+```diff
+diff --git a/packages/bizsim-pack/src/lib/pack.mjs b/packages/bizsim-pack/src/lib/pack.mjs
+index 55808a00..c9a2ecff 100644
+--- a/packages/bizsim-pack/src/lib/pack.mjs
++++ b/packages/bizsim-pack/src/lib/pack.mjs
+@@ -1,2 +1,3 @@
+ import path from 'node:path';
++import fs from 'node:fs';
+ import { readBrief } from './brief.mjs';
+@@ -137,3 +138,4 @@ function line(label, value, c) {
+ function caseText(files, rel) {
+-  return files.exists(rel) ? files.read(rel) : null;
++  const target = path.join(files.root, rel);
++  return fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
+ }
+```
 
 ## 修复关联
 
-- 读 owner: `packages/bizsim-pack/src/lib/pack.mjs`（`evidenceAppendix` / `panelAppendix` /
-  `validationAppendix`）
+- 读 owner: `packages/bizsim-pack/src/lib/pack.mjs`（`caseText` + `evidenceAppendix` / `scenarioAppendix` / `panelAppendix` / `validationAppendix`）
 - 唯一 reader: `packages/bizsim-pack/src/lib/read.mjs`（`caseFiles`）
-- 机械 guard: `checks/gates/document-only.mjs` 的 `raw case read` owner 列表
+- 机械 guard: `checks/gates/document-only.mjs` 的 `raw case read` owner 列表（新增 `lib/pack.mjs`、`lib/present-receipt.mjs`）
 - 回归: `tests/lib/delivery/pack.e2e.mjs`
-- change: 待编组（primary）
+- change: `case-read-containment-residuals`（primary）

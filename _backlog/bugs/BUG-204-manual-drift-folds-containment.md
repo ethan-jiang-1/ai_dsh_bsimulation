@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P2
-fix: none
+fix: case-read-containment-residuals
 ---
 
 # BUG-204: manual drift reports an escaping symlink as missing
@@ -48,11 +48,29 @@ stale 判定不变；案件内 symlink 可读。
 
 ## 红绿证据
 
-（待修；本卡只登记。）
+- 先红: `3052c664` 的 `node --test --test-name-pattern="an escaping manual symlink is unreadable, not missing" tests/lib/run/run.spec.mjs`：`drift.unreadable` 为空、`AGENTS.md` 落在 `missing`（TypeError: drift.unreadable` undefined 之前先断言失败）
+- 后绿: 同一用例 PASS；affected 七个 suite 95/95；`pnpm test` 全 lane 仅两条 release-record
+  用例外绿（重切 `c3699d82` 后全绿）。
+- 变异: `pnpm backlog:prove-red BUG-204-manual-drift-folds-containment` 在下面的反向补丁上 RED，
+  HEAD 上 GREEN。
+- 反向补丁：
+
+```diff
+diff --git a/packages/bizsim-pack/src/lib/manual.mjs b/packages/bizsim-pack/src/lib/manual.mjs
+index 90892b69..6ae35878 100644
+--- a/packages/bizsim-pack/src/lib/manual.mjs
++++ b/packages/bizsim-pack/src/lib/manual.mjs
+@@ -39,3 +39,3 @@ export function manualDrift(runDir) {
+     } catch (error) {
+-      if (error instanceof GrammarError) return { unreadable: target };
++      if (error instanceof GrammarError) return null;
+       return null;
+```
 
 ## 修复关联
 
-- owner: `packages/bizsim-pack/src/lib/manual.mjs`（`runText` / `manualDrift`）
-- reader: `packages/bizsim-pack/src/lib/read.mjs`（`caseFiles`）
+- 读 owner: `packages/bizsim-pack/src/lib/manual.mjs`（`runText` / `manualDrift` / `describeManualDrift`）
+- 唯一 reader: `packages/bizsim-pack/src/lib/read.mjs`（`caseFiles`）
+- 机械 guard: `tests/lib/run/run.spec.mjs`（`manual.mjs` 仍读 pack scaffold，规则覆盖留给按 owner 的目录规则）
 - 回归: `tests/lib/run/run.spec.mjs`
-- change: 待编组（carried，primary BUG-199）
+- change: `case-read-containment-residuals`（carried，primary BUG-199）
