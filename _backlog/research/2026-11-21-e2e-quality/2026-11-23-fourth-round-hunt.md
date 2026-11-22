@@ -91,6 +91,24 @@ verify warning、mutants 存活、spec-trace 未覆盖 requirement、openspec �
     `isSupportedSchema` 由 `RUN_SCHEMA_VERSION` 派生（v7..v11），不存在“v11 反而不受支持”
     的陷阱；`bsim brief --write` 对缺失/`null` brief 各给正确诊断。
 
+- **第 5 轮 sweep（手抄清单 / 写包含）**：达到目标下限 **8 张**（207–214），转入修复。
+  - `manualDrift` 的 `REFERENCE_FILES` 是手抄清单，漏了随每个 run 复制的
+    `reference/COMMUNICATION.md`，改脏后 drift 报 null → **BUG-213**（P2）。
+  - `bsim purge` 的审计行跟随 symlink：审计证据被写到工作区外、案件照删 → **BUG-214**（P2）。
+  - 扫过但**无缺陷**：`MANUAL_FILES` 与 scaffold 根一致；client 字典的动态 key 前缀
+    （`readiness.`/`phase.` 等）都不是缺失 key；`doc-maps` 的 17 个映射与其豁免面成立；
+    `research`/`feedback`/`brief --write` 的 flag 与状态前置校验。
+
+### 编组（8 卡 → 5 个契约家族）
+
+| change | 卡 | 家族 |
+|---|---|---|
+| `cli-target-integrity` | 207（primary）+ 209 | 命令只作用于它被点名的目标；创建的目标必须是 run set 内的案件 |
+| `doctor-mode-confinement` | 208 | doctor 的检查表必须覆盖它对用户承诺的项 |
+| `derived-fact-guards` | 210（primary）+ 212 | 手抄的派生事实必须被 guard（或改为派生） |
+| `receipt-batch-isolation` | 211 | 批量写入必须 per-item 隔离 |
+| `archive-audit-containment` | 214 | 写入不得被 symlink 重定向 |
+
 ## 缺陷门槛（同前，不放宽）
 
 契约引用 + 确定性复现（test / CLI / e2e）+ 根因（机制，非位置）+ 边界 + falsifier。
