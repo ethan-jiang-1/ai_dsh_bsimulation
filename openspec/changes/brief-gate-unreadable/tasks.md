@@ -16,7 +16,7 @@
 ## Delivery Record
 
 - 外部行为: the brief gate reports an unreadable brief (invalid/parse failure) as unreadable and an absent brief as missing, never both; the field-invalid and legacy paths are unchanged.
-- 影响面: `packages/bizsim-pack/src/lib/gates/brief.mjs`, `tests/lib/gates/brief.e2e.mjs`, `docs/spec-trace.md`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
+- 影响面: `packages/bizsim-pack/src/lib/gates/brief.mjs`, `tests/lib/gates/brief.e2e.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: 先红：gate 同时报 “must contain a JSON object” 与 “is missing”；修复后 brief suite 31/31；缺失仍只报 missing、字段非法不变；`pnpm test` 全 lane 仅 release-record（重切后绿）。trace 行沿用既有 requirement 行（MODIFIED 不新增 requirement）。
