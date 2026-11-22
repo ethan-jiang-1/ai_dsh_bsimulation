@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-22
 severity: P2
-fix: none
+fix: archive-audit-containment
 ---
 
 # BUG-214: purge writes its audit row through a symlink, outside the run set

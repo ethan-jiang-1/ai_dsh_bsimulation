@@ -19,9 +19,27 @@ function sidecarFor(archivedDir) {
   return `${path.resolve(archivedDir)}.json`;
 }
 
+/** The audit row is the purge's evidence: it lands here or the purge fails. */
+export const AUDIT_FILE = '_audit.jsonl';
+
 function appendAudit(archiveDir, row) {
   fs.mkdirSync(archiveDir, { recursive: true, mode: 0o700 });
-  fs.appendFileSync(path.join(archiveDir, '_audit.jsonl'), `${JSON.stringify(row)}\n`, { encoding: 'utf8', mode: 0o600 });
+  const file = path.join(archiveDir, AUDIT_FILE);
+  // A symlink at the audit leaf would send the only evidence outside the run
+  // set while the case is deleted; refuse it by name before writing.
+  let leaf = null;
+  try {
+    leaf = fs.lstatSync(file);
+  } catch {
+    leaf = null;
+  }
+  if (leaf?.isSymbolicLink()) {
+    throw new Error(`refusing to write the purge audit through a symlinked ${AUDIT_FILE}; replace it with a regular file`);
+  }
+  if (leaf && !leaf.isFile()) {
+    throw new Error(`refusing to write the purge audit: ${file} is not a regular file`);
+  }
+  fs.appendFileSync(file, `${JSON.stringify(row)}\n`, { encoding: 'utf8', mode: 0o600 });
 }
 
 /** Move a case under <root>/.archive; reversible and non-destructive. */

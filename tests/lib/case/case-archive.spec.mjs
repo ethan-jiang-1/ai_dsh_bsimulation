@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { archiveCase, purgeCase, restoreCase } from '../../../packages/bizsim-pack/src/lib/case-archive.mjs';
+import { AUDIT_FILE, archiveCase, purgeCase, restoreCase } from '../../../packages/bizsim-pack/src/lib/case-archive.mjs';
 import { freshRun } from '../../helpers/run.mjs';
 
 function caseDir() {
@@ -136,7 +136,7 @@ test('purge refuses a symlinked audit file and keeps the case', () => {
   const archived = archiveCase(runDir, { yes: true });
   const archiveDir = path.dirname(archived.to);
   const victim = path.join(path.dirname(archiveDir), 'outside-audit.jsonl');
-  fs.symlinkSync(victim, path.join(archiveDir, '_audit.jsonl'));
+  fs.symlinkSync(victim, path.join(archiveDir, AUDIT_FILE));
   try {
     assert.throws(
       () => purgeCase(archived.to, { id: path.basename(archived.to).split('__')[0], yes: true }),
@@ -146,7 +146,7 @@ test('purge refuses a symlinked audit file and keeps the case', () => {
     assert.equal(fs.existsSync(victim), false, 'nothing is written outside the run set');
     assert.ok(fs.existsSync(archived.to), 'a refused purge keeps the archived case');
   } finally {
-    fs.rmSync(path.join(archiveDir, '_audit.jsonl'), { force: true });
+    fs.rmSync(path.join(archiveDir, AUDIT_FILE), { force: true });
     fs.rmSync(victim, { force: true });
   }
 });

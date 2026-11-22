@@ -47,6 +47,7 @@ block instead of scanning the whole table.
 | cockpit | Every FINAL consumer gives the same answer | `tests/lib/cockpit/cockpit.e2e.mjs` :: process and brief agree with the final route on a symlinked FINAL |
 | deployment | A command acts on the target it declares | `tests/cli/command-arity.e2e.mjs` :: every command refuses a positional it does not take |
 | run-gates | The drift warning covers every shipped reference file | `tests/lib/run/run.spec.mjs` :: the drift check covers every reference file the pack ships |
+| deployment | The purge audit lands in the run set or the purge fails | `tests/lib/case/case-archive.spec.mjs` :: purge refuses a symlinked audit file and keeps the case |
 | host-boundary | A present event serves every readable case | `tests/lib/host/host-receipt.spec.mjs` :: a read-only case in a batch does not cost the other cases their receipt |
 | deployment | Doctor reports the recorded mode and confinement | `tests/cli/doctor-checks.e2e.mjs` :: doctor names the profile mode and warns when a shared profile is unconfined |
 | deployment | Run-set bootstrap files are created, never followed | `tests/cli/init-workspace.e2e.mjs` :: a dangling run-set bootstrap symlink is not followed |
