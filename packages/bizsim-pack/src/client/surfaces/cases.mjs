@@ -15,6 +15,22 @@ export function CaseCard(props) {
       var busy = props.busy;
       var phase = row.phase ? tr(t, 'phase.' + row.phase, row.phase) : '—';
       var updated = relativeTime(row.updatedAt, localeOf(props)) || text(row.updatedAt, '—');
+      // A row whose bundle cannot be read is its own state, not an unstarted
+      // case: name the failure and refuse an Open that is known to fail.
+      if (row.error) {
+        return React.createElement('div', { className: 'bsim-case' },
+          React.createElement('div', { className: 'bsim-case-head' },
+            React.createElement('span', { className: 'bsim-case-title' }, text(workspace.title, workspace.workspaceId)),
+            React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—'))),
+          React.createElement('p', { className: 'bsim-case-question', title: String(row.error) }, tr(t, 'cases.unreadableHint')),
+          React.createElement('div', { className: 'bsim-case-meta' },
+            React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.unreadable')),
+            React.createElement('button', {
+              type: 'button',
+              disabled: true,
+              className: 'bsim-button',
+            }, tr(t, 'cases.open'))));
+      }
       return React.createElement('div', { className: 'bsim-case' },
         React.createElement('div', { className: 'bsim-case-head' },
           React.createElement('span', { className: 'bsim-case-title' }, text(workspace.title, workspace.workspaceId)),
@@ -164,7 +180,12 @@ export function CaseCard(props) {
               current: (props.sessionId && item.row.sessionId === props.sessionId)
                 || normalizePath(item.row.path) === normalizePath(boundRun),
               busy: opening.id === item.row.path,
-              open: function () { openSelected(item.workspace.workspaceId, item.row.path, item.row.session === 'linked'); },
+              open: function () {
+                // The card disabled the button; the closure is guarded too, so a
+                // programmatic click cannot start an open that must fail.
+                if (item.row.error) return;
+                openSelected(item.workspace.workspaceId, item.row.path, item.row.session === 'linked');
+              },
             });
           })));
       };

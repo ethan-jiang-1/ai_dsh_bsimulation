@@ -114,6 +114,8 @@ export var ZH = {
       'cases.refresh': '刷新',
       'cases.open': '打开',
       'cases.linked': '会话已挂接',
+      'cases.unreadable': '案件读不了',
+      'cases.unreadableHint': '这个案件的 state.json 无法读取；修复后刷新再打开',
       'cases.unlinked': '会话未挂接',
       'cases.opening': '正在打开…',
       'cases.openFailed': '打开失败',

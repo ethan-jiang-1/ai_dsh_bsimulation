@@ -113,6 +113,8 @@ export var EN = {
       'cases.refresh': 'Refresh',
       'cases.open': 'Open',
       'cases.linked': 'Session linked',
+      'cases.unreadable': 'Case unreadable',
+      'cases.unreadableHint': 'This case state.json cannot be read; repair it and refresh',
       'cases.unlinked': 'Session not linked',
       'cases.opening': 'Opening…',
       'cases.openFailed': 'Could not open the case',
