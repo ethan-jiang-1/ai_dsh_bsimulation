@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P2
 fix: probe-known-guard
@@ -48,17 +48,64 @@ boundary：修复后 J17 仍必须断言“不跟随外部 brief 且错误可见
 
 ## 修好判据
 
-- 永久回归: `tests/checks/gates/repo-gates.test.mjs` :: `every probe KNOWN row names a live bug`
+- 永久回归: `tests/checks/gates/repo-gates.test.mjs` :: `docs-links gate flags a probe KNOWN row for an archived bug`
   （repo gate 扫描 `probes/e2e/journey.mjs`：`known(..., 'BUG-xxx')` 的卡必须在 `_backlog/bugs/` 活着；
   J17 的期望改为 200 + `brief:null` + `errors[]` 含 G18 语义，且不再走 `known`）
 - boundary: 探针的 J1–J19 语义不变；`--strict` 在无真实 known 时应通过；其它 `checks` 套件不受影响。
 
 ## 红绿证据
 
-（待修；本卡只登记。）
+- 先红: `d135fa3e` 的 `node --test --test-name-pattern="docs-links gate flags a probe KNOWN row for an archived bug" tests/checks/gates/repo-gates.test.mjs`：
+  gate 不扫 `probes/`，archived `known(..., 'BUG-192')` 不产生错误。
+- 后绿: 同一用例 PASS；repo-gates 42/42；`verify:fast` PASS；真仓 `docs-links` 无 KNOWN 残留；
+  J17 改为断言 200 + `brief:null` + G18 + `unreadable:brief`。
+- 变异: `pnpm backlog:prove-red BUG-205-probe-known-points-at-archived-cards` 在下面的反向补丁上 RED
+  （`not ok 1 - docs-links gate flags a probe KNOWN row for an archived bug`），HEAD 上 GREEN。
+- 反向补丁（移除 gate 的 probe 扫描）：
+
+```diff
+diff --git b/checks/gates/docs-links.mjs a/checks/gates/docs-links.mjs
+index 7b190f38..0f1f648c 100644
+--- b/checks/gates/docs-links.mjs
++++ a/checks/gates/docs-links.mjs
+@@ -194,30 +194,6 @@ export function checkDocsLinks(root) {
+   if (files.length === 0) {
+     errors.push('docs-links: no live Markdown carrier found (an empty scan proves nothing)');
+   }
+-
+-  // A probe's KNOWN row names a *filed* bug. Once its card archives the row is a
+-  // stale pointer: it would report a fixed check as known and hide a regression.
+-  let probeFiles = [];
+-  try {
+-    probeFiles = globFiles(path.join(root, 'probes/**/*.mjs'));
+-  } catch {
+-    probeFiles = [];
+-  }
+-  for (const file of probeFiles) {
+-    const rel = path.relative(root, file).split(path.sep).join('/');
+-    const text = fs.readFileSync(file, 'utf8');
+-    for (const match of text.matchAll(/\bknown\([^\n]*?['"](BUG-\d{3})['"]/g)) {
+-      const id = match[1];
+-      let live = false;
+-      try {
+-        live = fs.readdirSync(path.join(root, '_backlog/bugs'))
+-          .some((name) => name.startsWith(`${id}-`) && name.endsWith('.md'));
+-      } catch {
+-        live = false;
+-      }
+-      if (!live) errors.push(`${rel} -> KNOWN ${id} is not a live bug card`);
+-    }
+-  }
+   for (const file of files) {
+     if (!file.endsWith('.md')) continue;
+     // Archive is history: an old change's test paths were true when it landed,
+```
 
 ## 修复关联
 
-- owner: `probes/e2e/journey.mjs`（`known()` 与 J17）
-- guard: `checks/gates/docs-links.mjs`（指针 gate 已有 `_backlog` 卡的解析；扩展为探针 KNOWN 指针）
+- owner: `probes/e2e/journey.mjs`（六条 `known` 转 `check`；J17 断言 200 + `brief:null` + G18 +
+  `unreadable:brief`）
+- gate: `checks/gates/docs-links.mjs`（扫 `probes/**/*.mjs` 的 `known(..., 'BUG-NNN')`，要求
+  `_backlog/bugs/<id>-*.md` 活卡）
 - 回归: `tests/checks/gates/repo-gates.test.mjs`
+- change: `probe-known-guard`（skip_specs）
