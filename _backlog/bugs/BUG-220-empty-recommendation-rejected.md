@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-23
 severity: P2
-fix: none
+fix: brief-no-recommendation
 ---
 
 # BUG-220: An empty ask.recommended is rejected as missing, so the no-recommendation Brief is unreachable
