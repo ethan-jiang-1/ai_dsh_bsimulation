@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P1
 fix: doctor-mode-confinement
@@ -50,12 +50,38 @@ docs 是对用户的承诺，产品从未兑现。`setup.json` 已有 `profileMo
 
 ## 红绿证据
 
-（待修；本卡只登记。）
+- 先红: `db607c3e`（红测提交）的 `doctor names the profile mode and warns when a shared profile is unconfined`
+  失败——`doctor --json` 的 checks 里没有 `mode`/`confinement`。
+- 后绿: 同一用例 PASS；新增的 dedicated 反例也绿（setup/doctor 16/16）；`pnpm verify` 21 gates PASS。
+- 变异: `pnpm backlog:prove-red BUG-208-doctor-mode-confinement` 在下面的反向补丁上 RED
+  （两条 doctor 用例），HEAD 上 GREEN。
+- 反向补丁：
+
+```diff
+diff --git a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
+index 0c2734cf..339d8cb8 100644
+--- a/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
++++ b/packages/bizsim-pack/scripts/bsim/commands/doctor.mjs
+@@ -130,12 +130,2 @@ function setupRecordChecks({ setup, home, profile, allProfiles, add }) {
+       : `setup.json records profile ${setup.profile}, selected ${profile}; rerun bsim setup`);
+-    // The guide promises these two: a recorded mode, and a WARN when a shared
+-    // profile is not confined to the workspace.
+-    const mode = typeof setup.profileMode === 'string' ? setup.profileMode : 'dedicated (not recorded)';
+-    add('mode', true, mode);
+-    const shared = setup.profileMode === 'shared';
+-    const confined = setup.workspaceConfined === true;
+-    add('confinement', !shared || confined, shared && !confined
+-      ? 'a shared profile without workspace confinement can write outside the project; rerun bsim setup with a dedicated profile or confinement'
+-      : (confined ? 'workspace confinement is on' : 'a dedicated profile confines the workspace'),
+-    'warning');
+   } else if (allProfiles.length === 0 && fs.existsSync(setupPath(home))) {
+```
 
 ## 修复关联
 
-- owner: `packages/bizsim-pack/scripts/bsim/commands/doctor.mjs`
+- owner: `packages/bizsim-pack/scripts/bsim/commands/doctor.mjs`（`setupRecordChecks` 里新增
+  `mode` 与 `confinement` 两项；shared+unconfined = `level: warning`）
 - 数据源: `packages/bizsim-pack/src/lib/setup-record.mjs`（`profileMode` / `workspaceConfined`）
-- 契约: `docs/guides/66-standalone.md`（doctor 检查表）
+- 契约: `openspec/specs/deployment/spec.md` 新增 “Doctor reports the recorded mode and confinement”
 - 回归: `tests/cli/doctor-checks.e2e.mjs`
-- change: 待编组（solo）
+- change: `doctor-mode-confinement`
