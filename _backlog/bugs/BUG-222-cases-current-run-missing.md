@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P2
 fix: cases-current-run
@@ -79,7 +79,7 @@ header cwd）；J19 报告在 `runtime/e2e/journey3/`。harness 缺口见下。
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/cockpit-client.spec.mjs` :: `a viewer-opened run is marked current`。
+- 永久回归: `tests/contracts/cockpit-client.spec.mjs` :: `a viewer-opened run is marked current`
   必须覆盖：owner-bound session、viewer-bound session、project path only、no session。
 - 观察（controlled observation，非 gate）: `probes/e2e/journey.mjs` J19
   `cases-current-run`。**注意**：第三轮跑 J19 用的是未提交的 journey.mjs，当前树里没有
