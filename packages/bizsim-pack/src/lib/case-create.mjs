@@ -31,13 +31,35 @@ export function assertRunType(runType) {
   return runType;
 }
 
-/** Create `runs/` and its one-shot `*` gitignore; never touches an existing file. */
+/** The bootstrap leaf's state, or null when it does not exist (a dangling link exists). */
+function leafOf(target) {
+  try {
+    return fs.lstatSync(target);
+  } catch {
+    return null;
+  }
+}
+
+function refuseBootstrapSymlink(target, leaf) {
+  if (leaf?.isSymbolicLink()) {
+    throw new Error(`refusing to write through a symlinked ${target}; replace it with a regular file`);
+  }
+}
+
+/**
+ * Create `runs/` and its one-shot `*` gitignore; never touches an existing file.
+ * The leaf is opened with `wx` and a symlink is refused by name, so a dangling
+ * link can never redirect the write outside the workspace.
+ */
 export function ensureRunsDir(workspace) {
   const runs = runSetDir(workspace);
   fs.mkdirSync(runs, { recursive: true, mode: 0o700 });
   const gitignore = path.join(runs, '.gitignore');
-  if (!fs.existsSync(gitignore)) {
-    fs.writeFileSync(gitignore, '*\n', { encoding: 'utf8', mode: 0o600 });
+  try {
+    fs.writeFileSync(gitignore, '*\n', { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    refuseBootstrapSymlink(gitignore, leafOf(gitignore));
   }
   return runs;
 }
@@ -49,14 +71,23 @@ export function ensureRunsDir(workspace) {
  */
 export function writeRunSetMarker(runs) {
   const marker = path.join(runs, RUN_SET_MARKER);
-  if (fs.existsSync(marker)) return marker;
+  const existing = leafOf(marker);
+  if (existing) {
+    refuseBootstrapSymlink(marker, existing);
+    return marker;
+  }
   // `packRoot()` resolves with `fileURLToPath`; deriving it again from
   // `import.meta.url.pathname` percent-encodes a path with a space.
   const pack = JSON.parse(fs.readFileSync(path.join(packRoot(), 'package.json'), 'utf8'));
-  fs.writeFileSync(marker, `${JSON.stringify({
-    schema: 1,
-    created_at: new Date().toISOString(),
-    pack: { name: pack.name, version: pack.version },
-  }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+  try {
+    fs.writeFileSync(marker, `${JSON.stringify({
+      schema: 1,
+      created_at: new Date().toISOString(),
+      pack: { name: pack.name, version: pack.version },
+    }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    refuseBootstrapSymlink(marker, leafOf(marker));
+  }
   return marker;
 }

@@ -45,6 +45,7 @@ block instead of scanning the whole table.
 | cockpit | The Cases page opens a transient viewer session | `tests/contracts/cockpit-client.spec.mjs` :: the cases page opens a transient viewer session |
 | cockpit | A closed run with FINAL is summarized as delivered | `tests/lib/cockpit/cockpit-process.spec.mjs` :: a closed run with FINAL is summarized as delivered even after a gate exception |
 | cockpit | Every FINAL consumer gives the same answer | `tests/lib/cockpit/cockpit.e2e.mjs` :: process and brief agree with the final route on a symlinked FINAL |
+| deployment | Run-set bootstrap files are created, never followed | `tests/cli/init-workspace.e2e.mjs` :: a dangling run-set bootstrap symlink is not followed |
 | cockpit | An unreadable case row is named on its card | `tests/contracts/cockpit-client.spec.mjs` :: a malformed case row renders its error and does not offer a failing open |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
