@@ -74,6 +74,15 @@ verify warning、mutants 存活、spec-trace 未覆盖 requirement、openspec �
     “exists before reviewed” 误报）；session-log 适配器是唯一一处（`SUPPORTED_GENERATIONS` v4/v3）；
     `/bizsim/session/enter` 的 4xx 映射与 body 校验；`bsim status` 的 stderr 警告纪律。
 
+- **第 3 轮 sweep（keyless 回放 / host receipt / 404 code 分类）**：
+  - `recordPresentEvent` 对同一 present 事件里的文件**没有 per-file 边界**：第一个文件所在案件
+    只读时抛 G19，整批中断，后面正常案件拿不到 receipt → **BUG-211**（P2）。
+  - `probes/e2e/dom-replay.mjs` 全绿（9 项 checks、265 个字典 key、无泄漏 key）；
+    `projectionState` 对 `no-run` 判 empty、`not-a-run` 判 error（分类正确）；
+    `sessionIdOf` 读 `header.id`/`id`（测试假对象须匹配）。
+  - 扫过但**无缺陷**：dom-replay 的截图/无 undefined 文案；client 对 `run-set-as-workspace` 的
+    runSet 面板；`/bizsim/session/enter` 的 4xx 映射（前轮）。
+
 ## 缺陷门槛（同前，不放宽）
 
 契约引用 + 确定性复现（test / CLI / e2e）+ 根因（机制，非位置）+ 边界 + falsifier。
