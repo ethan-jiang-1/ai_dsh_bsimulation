@@ -24,7 +24,8 @@ test('opening a run points its session at the run before opening it', () => {
   const open = source.indexOf('uiWorkspace.openSession(sessionId)', enter);
   assert.ok(enter > 0, 'the client must call the enter route');
   assert.ok(open > enter, 'the session opens only after the binding request');
-  assert.match(source, /openSelected\(item\.workspace\.workspaceId, item\.row\.path, item\.row\.session === 'linked'\)/);
+  assert.match(source, /openSelected\(item\.workspace\.workspaceId, item\.row\.path, \{/);
+  assert.match(source, /workspacePath: item\.workspace\.path/);
 });
 
 test('a refused bind resets and remains retryable', () => {

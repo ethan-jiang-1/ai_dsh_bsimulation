@@ -15,7 +15,7 @@ false；因此一个被 `POST /bizsim/session/enter` 用 `mode: view` 指到案�
 的会话，仍然是“可复用 blank”。点“新会话”会回到同一个会话，案件继续显示，无法到达
 no-case 空态。
 
-消费者：[BUG-185-new-session-inherits-case](../bugs/BUG-185-new-session-inherits-case.md)
+消费者：[BUG-185-new-session-inherits-case](../_archive/bugs/BUG-185-new-session-inherits-case.md)
 （P1，`需要人`，用户已选 A：上游 DSH）。
 
 期望：blank 复用的判定必须排除“effective working directory 已偏离 `header.cwd`”的
@@ -46,9 +46,9 @@ J12 的真实会话 `session-9f376b85…`：
 ## 下一步
 
 1. 向 DSH 上游提交（草稿见下）；入口是 [deepseek-ai/deepseek-harness Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions) 或其 issue tracker。
-2. 上游确认/发布修复版本后，pin 版本并按 [BUG-185](../bugs/BUG-185-new-session-inherits-case.md)
+2. 上游确认/发布修复版本后，pin 版本并按 [BUG-185](../_archive/bugs/BUG-185-new-session-inherits-case.md)
    的复现重跑 J12。
-3. **包侧 mitigation 已落地**：[BUG-185](../bugs/BUG-185-new-session-inherits-case.md) / `case-view-transient` 让 Cases 打开的 viewer 不再挂到 workspace session 列表，因此 DSH 的 blank 复用不会选中它；本 issue 保留为上游语义改进（复用应看 effective directory），不是当前 bug 的阻塞。
+3. **包侧 mitigation 已落地**：[BUG-185](../_archive/bugs/BUG-185-new-session-inherits-case.md) / `case-view-transient` 让 Cases 打开的 viewer 不再挂到 workspace session 列表，因此 DSH 的 blank 复用不会选中它；本 issue 保留为上游语义改进（复用应看 effective directory），不是当前 bug 的阻塞。
 
 ## 方案与取舍
 

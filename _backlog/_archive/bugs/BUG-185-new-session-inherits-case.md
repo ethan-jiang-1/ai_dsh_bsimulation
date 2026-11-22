@@ -82,7 +82,7 @@ boundary：显式 bind 的会话仍读自己的 run；`mode: view` 仍可读；�
   legacy cwd-is-run 仍拒绝。
 - viewer 的 main view 由 `uiWorkspace.openSession` 打开；Cases 页是它的入口，不从
   workspace session 树复用。
-- 上游 issue [2026-11-22-dsh-blank-session-reuse](../issues/2026-11-22-dsh-blank-session-reuse.md)
+- 上游 issue [2026-11-22-dsh-blank-session-reuse](../../issues/2026-11-22-dsh-blank-session-reuse.md)
   保留为语义改进（blank 复用不看 effective directory），但不再是本卡的阻塞项。
 
 这修的是“Cases 打开案件留下可复用 blank”这个实际入口；不动 DSH vendor，不伪造 turn，
