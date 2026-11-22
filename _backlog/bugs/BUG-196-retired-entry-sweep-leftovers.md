@@ -82,7 +82,7 @@ Purpose，也没有对 client README 模块表做“create form”断言；`read
 
 ## 修好判据
 
-- 永久回归: `tests/contracts/cockpit-client.spec.mjs` :: `the retired entry has no live carrier`
+- 永久回归: `tests/lib/cockpit/retired-entry-carrier.e2e.mjs` :: `the retired entry has no live carrier`
   的手写路径清单换成 tracked-tree 派生扫描（`git ls-files` 命中 `新建推演`/`New simulation`，
   排除 `_backlog/**`、`openspec/changes/archive/**`、`docs/decisions.md` 与 guard 自身）；
   同时断言 `openspec/specs/cockpit/spec.md` 的 Purpose、client README 模块表与 live
@@ -125,7 +125,7 @@ index c0b3c982..5709c820 100644
 - 合同: `openspec/specs/cockpit/spec.md`（Purpose 改为四项 live tab；requirement “The client offers
   one entry” 经 change 加 carrier 场景）
 - README: `packages/bizsim-pack/src/client/README.md`（`surfaces/cases.mjs` = the Cases page）
-- 派生 guard: `tests/contracts/cockpit-client.spec.mjs`（`git ls-files` 全树扫描，排除
+- 派生 guard: `tests/lib/cockpit/retired-entry-carrier.e2e.mjs`（`git ls-files` 全树扫描，排除
   `_backlog/`、`openspec/changes/`、`openspec/specs/`、`docs/decisions.md`、`CHANGELOG.md` 与两个
   断言文件；tab label 从 live registration/字典派生；Purpose 单列断言）
 - change: `retired-entry-carrier-guard`
