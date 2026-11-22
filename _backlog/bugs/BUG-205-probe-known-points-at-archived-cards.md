@@ -60,5 +60,5 @@ boundary：修复后 J17 仍必须断言“不跟随外部 brief 且错误可见
 ## 修复关联
 
 - owner: `probes/e2e/journey.mjs`（`known()` 与 J17）
-- guard: `checks/gates/doc-links.mjs`（指针 gate 已有 `_backlog` 卡的解析；扩展为探针 KNOWN 指针）
+- guard: `checks/gates/docs-links.mjs`（指针 gate 已有 `_backlog` 卡的解析；扩展为探针 KNOWN 指针）
 - 回归: `tests/checks/gates/repo-gates.test.mjs`
