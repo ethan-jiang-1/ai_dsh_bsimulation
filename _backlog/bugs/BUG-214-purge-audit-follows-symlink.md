@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P2
 fix: archive-audit-containment
@@ -56,12 +56,46 @@ boundary：正常 purge 行为不变（行仍写在 run set 内、先写再删�
 
 ## 红绿证据
 
-（待修；本卡只登记。）
+- 先红: `tests/lib/case/case-archive.spec.mjs` 的 `purge refuses a symlinked audit file and keeps the case`
+  失败（`Missing expected exception`）：审计行被写到 `/tmp` 的 victim 文件、案件照删。
+- 后绿: 同一用例 PASS（case-archive 9/9、archive e2e 7/7）；`pnpm verify` 21 gates PASS。
+- 变异: `pnpm backlog:prove-red BUG-214-purge-audit-follows-symlink` 在下面的反向补丁上 RED
+  （`not ok 1 - purge refuses a symlinked audit file and keeps the case`），HEAD 上 GREEN。
+- 反向补丁（`appendAudit` 恢复裸 append）：
+
+```diff
+diff --git a/packages/bizsim-pack/src/lib/case-archive.mjs b/packages/bizsim-pack/src/lib/case-archive.mjs
+index 66b7091a..7a4a42ec 100644
+--- a/packages/bizsim-pack/src/lib/case-archive.mjs
++++ b/packages/bizsim-pack/src/lib/case-archive.mjs
+@@ -26,18 +26,3 @@ function appendAudit(archiveDir, row) {
+   fs.mkdirSync(archiveDir, { recursive: true, mode: 0o700 });
+-  const file = path.join(archiveDir, AUDIT_FILE);
+-  // A symlink at the audit leaf would send the only evidence outside the run
+-  // set while the case is deleted; refuse it by name before writing.
+-  let leaf = null;
+-  try {
+-    leaf = fs.lstatSync(file);
+-  } catch {
+-    leaf = null;
+-  }
+-  if (leaf?.isSymbolicLink()) {
+-    throw new Error(`refusing to write the purge audit through a symlinked ${AUDIT_FILE}; replace it with a regular file`);
+-  }
+-  if (leaf && !leaf.isFile()) {
+-    throw new Error(`refusing to write the purge audit: ${file} is not a regular file`);
+-  }
+-  fs.appendFileSync(file, `${JSON.stringify(row)}\n`, { encoding: 'utf8', mode: 0o600 });
++  fs.appendFileSync(path.join(archiveDir, AUDIT_FILE), `${JSON.stringify(row)}\n`, { encoding: 'utf8', mode: 0o600 });
+ }
+```
 
 ## 修复关联
 
-- owner: `packages/bizsim-pack/src/lib/case-archive.mjs`（`appendAudit`）
-- 契约: `docs/design/80-case-data.md`（purge audit 行）、`openspec/specs/run-protocol/spec.md`
+- owner: `packages/bizsim-pack/src/lib/case-archive.mjs`（`appendAudit`：`lstat` leaf，symlink /
+  非普通文件按名拒绝；`AUDIT_FILE` 单一常量）
+- 契约: `openspec/specs/deployment/spec.md` 新增 “The purge audit lands in the run set or the purge fails”
 - 回归: `tests/lib/case/case-archive.spec.mjs`
-- change: 待编组（solo）
-
+- change: `archive-audit-containment`
+- 同类扫描: `lib/case-archive` 其余写入（sidecar、rename）固定路径、不经 symlink 声明；`_audit.jsonl`
+  是唯一 append 目标
