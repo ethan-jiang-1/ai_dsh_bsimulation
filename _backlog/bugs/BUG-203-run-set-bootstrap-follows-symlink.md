@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P2
 fix: run-set-bootstrap-write
@@ -49,10 +49,89 @@ boundary：正常首次引导仍各写一次；已有普通文件不重写；mar
 
 ## 红绿证据
 
-（待修；本卡只登记。）
+- 先红: `e86e0252^` 的 `node --test --test-name-pattern="a dangling run-set bootstrap symlink is not followed" tests/cli/init-workspace.e2e.mjs`：
+  `bsim init` 成功并跟随悬空 symlink，`.gitignore` 目标出现 `*`、marker 目标被创建。
+- 后绿: 同一用例 PASS；init/adopt/new-case/cockpit 五个 suite 98/98；`pnpm verify` 21 gates PASS；
+  `pnpm test` 全 lane 仅两条 release-record（重切 `e89e2bb3` 后全绿）。
+- 变异: `pnpm backlog:prove-red BUG-203-run-set-bootstrap-follows-symlink` 在下面的反向补丁上 RED
+  （`not ok 1 - a dangling run-set bootstrap symlink is not followed`），HEAD 上 GREEN。
+- 反向补丁（`ensureRunsDir`/`writeRunSetMarker` 恢复裸写）：
+
+```diff
+diff --git a/packages/bizsim-pack/src/lib/case-create.mjs b/packages/bizsim-pack/src/lib/case-create.mjs
+index 423d60e5..4f7c962c 100644
+--- a/packages/bizsim-pack/src/lib/case-create.mjs
++++ b/packages/bizsim-pack/src/lib/case-create.mjs
+@@ -33,22 +33,3 @@ export function assertRunType(runType) {
+ 
+-/** The bootstrap leaf's state, or null when it does not exist (a dangling link exists). */
+-function leafOf(target) {
+-  try {
+-    return fs.lstatSync(target);
+-  } catch {
+-    return null;
+-  }
+-}
+-
+-function refuseBootstrapSymlink(target, leaf) {
+-  if (leaf?.isSymbolicLink()) {
+-    throw new Error(`refusing to write through a symlinked ${target}; replace it with a regular file`);
+-  }
+-}
+-
+-/**
+- * Create `runs/` and its one-shot `*` gitignore; never touches an existing file.
+- * The leaf is opened with `wx` and a symlink is refused by name, so a dangling
+- * link can never redirect the write outside the workspace.
+- */
++/** Create `runs/` and its one-shot `*` gitignore; never touches an existing file. */
+ export function ensureRunsDir(workspace) {
+@@ -57,7 +38,4 @@ export function ensureRunsDir(workspace) {
+   const gitignore = path.join(runs, '.gitignore');
+-  try {
+-    fs.writeFileSync(gitignore, '*\n', { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+-  } catch (error) {
+-    if (error.code !== 'EEXIST') throw error;
+-    refuseBootstrapSymlink(gitignore, leafOf(gitignore));
++  if (!fs.existsSync(gitignore)) {
++    fs.writeFileSync(gitignore, '*\n', { encoding: 'utf8', mode: 0o600 });
+   }
+@@ -73,7 +51,3 @@ export function writeRunSetMarker(runs) {
+   const marker = path.join(runs, RUN_SET_MARKER);
+-  const existing = leafOf(marker);
+-  if (existing) {
+-    refuseBootstrapSymlink(marker, existing);
+-    return marker;
+-  }
++  if (fs.existsSync(marker)) return marker;
+   // `packRoot()` resolves with `fileURLToPath`; deriving it again from
+@@ -81,12 +55,7 @@ export function writeRunSetMarker(runs) {
+   const pack = JSON.parse(fs.readFileSync(path.join(packRoot(), 'package.json'), 'utf8'));
+-  try {
+-    fs.writeFileSync(marker, `${JSON.stringify({
+-      schema: 1,
+-      created_at: new Date().toISOString(),
+-      pack: { name: pack.name, version: pack.version },
+-    }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+-  } catch (error) {
+-    if (error.code !== 'EEXIST') throw error;
+-    refuseBootstrapSymlink(marker, leafOf(marker));
+-  }
++  fs.writeFileSync(marker, `${JSON.stringify({
++    schema: 1,
++    created_at: new Date().toISOString(),
++    pack: { name: pack.name, version: pack.version },
++  }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+   return marker;
+```
 
 ## 修复关联
 
-- owner: `packages/bizsim-pack/src/lib/case-create.mjs`（`ensureRunsDir` / `writeRunSetMarker`）
+- owner: `packages/bizsim-pack/src/lib/case-create.mjs`（`ensureRunsDir` / `writeRunSetMarker`：
+  `wx` 打开，EEXIST 后再 `lstat`——symlink 按名拒绝，普通文件保留）
+- 契约: `openspec/specs/deployment/spec.md` “Run-set bootstrap files are created, never followed”
+  （ADDED；spec-trace 行随 change 加）
 - 回归: `tests/cli/init-workspace.e2e.mjs`
-- 同类扫描: `lib/case-archive.mjs` 的 `_audit.jsonl` append（同一 symlink 跟随模式，修复时一并处理或记残留）
+- change: `run-set-bootstrap-write`
+- 同类扫描: `lib/case-archive.mjs` 的 `_audit.jsonl` append（同一 symlink 跟随模式；本卡修复未覆盖，
+  已记入 research 残差）
