@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P1
-fix: none
+fix: case-move-containment
 ---
 
 # BUG-218: bsim restore --to follows a symlinked parent and moves the case outside the run set
@@ -81,7 +81,26 @@ physically outside”。
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `tests/lib/case/case-archive.spec.mjs` 的 `restore refuses a symlinked target parent`
+  失败（`Missing expected exception`）：`restoreCase` 经 `<ws>/link` 把案件移出 run set。
+- 后绿: 同一用例 PASS；`case-archive.spec` 13/13、`archive.e2e` 10/10。
+- 变异: `pnpm backlog:prove-red BUG-218-restore-target-parent-symlink` 在下面的反向补丁上 RED
+  （`not ok 1 - restore refuses a symlinked target parent`），HEAD 上 GREEN。
+- 反向补丁（删掉 `restoreCase` 的目标链守卫）：
+
+```diff
+--- a/packages/bizsim-pack/src/lib/case-archive.mjs
++++ b/packages/bizsim-pack/src/lib/case-archive.mjs
+@@ -143,8 +143,6 @@
+   if (to) assertRunSetChild(target);
+   // The restore target names <workspace>/runs/<case>: judge all three components,
+   // so a symlinked workspace or runs directory cannot relocate the move.
+-  const workspace = path.dirname(path.dirname(target));
+-  assertRealPath(path.dirname(workspace), target, { label: 'restore target' });
+   if (fs.existsSync(target)) {
+     if (!fs.statSync(target).isDirectory()) throw new Error(`restore target is not a directory: ${target}`);
+     if (fs.readdirSync(target).length > 0) throw new Error(`restore target is not empty: ${target}`);
+```
 
 ## 修复关联
 

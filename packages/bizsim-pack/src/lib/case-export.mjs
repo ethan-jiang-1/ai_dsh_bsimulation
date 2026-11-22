@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { assertCaseTarget } from './paths.mjs';
+import { assertCaseTarget, assertRealPath } from './paths.mjs';
 import { packIdentity } from './pack-id.mjs';
 import { readState } from './state.mjs';
 import { readTar, writeTar } from './case-tar.mjs';
@@ -104,6 +104,9 @@ export function exportCase(runDir, { out = null, noHistory = false, force = fals
 export function importCase(archiveFile, targetDir) {
   const target = path.resolve(targetDir);
   assertCaseTarget(target);
+  // The import names its target parent: a symlinked parent may not silently
+  // relocate the new case. Missing ancestors are created as real directories.
+  assertRealPath(path.dirname(path.dirname(target)), target, { label: 'import target' });
   if (fs.existsSync(target)) {
     if (!fs.statSync(target).isDirectory()) throw new Error(`import target is not a directory: ${target}`);
     if (fs.readdirSync(target).length > 0) throw new Error(`import target is not empty: ${target}`);

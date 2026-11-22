@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P2
-fix: none
+fix: case-move-containment
 ---
 
 # BUG-217: bsim import follows a symlinked target parent and writes the case outside the named target
@@ -85,7 +85,25 @@ restore 上落了 case。
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `tests/lib/case/case-export.spec.mjs` 的 `import refuses a symlinked target parent`
+  失败（`Missing expected exception`）：`importCase` 经父链接把案件写到 `<ws>` 外。
+- 后绿: 同一用例 PASS；`case-export.spec` 8/8、`export.e2e` 10/10。
+- 变异: `pnpm backlog:prove-red BUG-217-import-target-parent-symlink` 在下面的反向补丁上 RED
+  （`not ok 1 - import refuses a symlinked target parent`），HEAD 上 GREEN。
+- 反向补丁（删掉 `importCase` 的父路径守卫）：
+
+```diff
+--- a/packages/bizsim-pack/src/lib/case-export.mjs
++++ b/packages/bizsim-pack/src/lib/case-export.mjs
+@@ -106,7 +106,6 @@
+   assertCaseTarget(target);
+   // The import names its target parent: a symlinked parent may not silently
+   // relocate the new case. Missing ancestors are created as real directories.
+-  assertRealPath(path.dirname(path.dirname(target)), target, { label: 'import target' });
+   if (fs.existsSync(target)) {
+     if (!fs.statSync(target).isDirectory()) throw new Error(`import target is not a directory: ${target}`);
+     if (fs.readdirSync(target).length > 0) throw new Error(`import target is not empty: ${target}`);
+```
 
 ## 修复关联
 

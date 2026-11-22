@@ -124,3 +124,56 @@ test('a sidecar basename cannot escape runs/', () => {
   assert.equal(fs.existsSync(path.join(workspace, 'escaped')), false, 'restore escaped the runs root');
   assert.ok(fs.existsSync(path.join(runs, 'escaped', 'state.json')), 'the sanitized target is under runs/');
 });
+
+test('archive leaves the case in place when .archive is a symlink', () => {
+  const runDir = withCase();
+  const runs = path.dirname(runDir);
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-archive-link-'));
+  const archiveDir = path.join(runs, '.archive');
+  fs.symlinkSync(outside, archiveDir);
+  try {
+    const refused = bsim(['archive', runDir, '--yes']);
+    assert.notEqual(refused.status, 0, 'a symlinked .archive must not archive');
+    assert.match(refused.stderr, /symlink/i);
+    assert.ok(fs.existsSync(runDir), 'the case stays in the run set');
+    assert.deepEqual(fs.readdirSync(outside), [], 'nothing lands outside the run set');
+  } finally {
+    fs.rmSync(archiveDir, { force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test('archive leaves a symlinked source untouched', () => {
+  const runDir = withCase();
+  const runs = path.dirname(runDir);
+  const link = path.join(runs, 'case-link');
+  fs.symlinkSync(runDir, link);
+  try {
+    const refused = bsim(['archive', link, '--yes']);
+    assert.notEqual(refused.status, 0, 'a symlinked case source must not archive');
+    assert.match(refused.stderr, /symlink/i);
+    assert.ok(fs.lstatSync(link).isSymbolicLink(), 'the link stays where it was');
+    assert.equal(fs.existsSync(path.join(runs, '.archive')), false, 'no archive directory is created');
+  } finally {
+    fs.rmSync(link, { force: true });
+  }
+});
+
+test('restore does not move through a symlinked parent', () => {
+  const runDir = withCase();
+  const archived = JSON.parse(bsim(['archive', runDir, '--yes', '--json']).stdout);
+  const workspace = path.dirname(path.dirname(path.dirname(archived.to)));
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-restore-link-'));
+  const link = path.join(workspace, 'link');
+  fs.symlinkSync(outside, link);
+  try {
+    const refused = bsim(['restore', archived.to, '--to', path.join(link, 'runs', 'restored')]);
+    assert.notEqual(refused.status, 0, 'a symlinked target parent must not restore');
+    assert.match(refused.stderr, /symlink/i);
+    assert.ok(fs.existsSync(archived.to), 'the archived case stays in place');
+    assert.equal(fs.existsSync(path.join(outside, 'runs')), false, 'nothing is created outside');
+  } finally {
+    fs.rmSync(link, { force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
+});

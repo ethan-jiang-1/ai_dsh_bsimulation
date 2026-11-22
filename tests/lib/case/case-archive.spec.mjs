@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { AUDIT_FILE, archiveCase, purgeCase, restoreCase } from '../../../packages/bizsim-pack/src/lib/case-archive.mjs';
 import { freshRun } from '../../helpers/run.mjs';
@@ -129,6 +130,79 @@ test('restore refuses a target outside a run set', () => {
   );
   assert.ok(fs.existsSync(archived.to), 'a refused restore leaves the archived case in place');
   assert.equal(fs.existsSync(outside), false, 'nothing is created outside the run set');
+});
+
+test('archive refuses a symlinked .archive destination', () => {
+  const runDir = caseDir();
+  const root = path.dirname(runDir);
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-archive-out-'));
+  const archiveDir = path.join(root, '.archive');
+  fs.symlinkSync(outside, archiveDir);
+  try {
+    assert.throws(
+      () => archiveCase(runDir, { yes: true }),
+      /symlink|real directory/i,
+      'a symlinked .archive is refused before the move',
+    );
+    assert.ok(fs.existsSync(runDir), 'the case stays in the run set');
+    assert.doesNotMatch(
+      fs.readFileSync(path.join(runDir, 'logs/checks.md'), 'utf8'),
+      /\| archive \|/,
+      'no archive audit row is written',
+    );
+    assert.deepEqual(fs.readdirSync(outside), [], 'nothing lands outside the run set');
+  } finally {
+    fs.rmSync(archiveDir, { force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test('archive refuses a symlinked source', () => {
+  const runDir = caseDir();
+  const root = path.dirname(runDir);
+  const link = path.join(root, 'case-link');
+  fs.symlinkSync(runDir, link);
+  const before = fs.readFileSync(path.join(runDir, 'state.json'));
+  try {
+    assert.throws(
+      () => archiveCase(link, { yes: true }),
+      /symlink|real directory/i,
+      'a symlinked case source is refused before the move',
+    );
+    assert.ok(fs.lstatSync(link).isSymbolicLink(), 'the link itself is not moved');
+    assert.equal(fs.existsSync(path.join(root, '.archive')), false, 'no .archive is created');
+    assert.deepEqual(fs.readFileSync(path.join(runDir, 'state.json')), before, 'the real case is byte-identical');
+    assert.doesNotMatch(
+      fs.readFileSync(path.join(runDir, 'logs/checks.md'), 'utf8'),
+      /\| archive \|/,
+      'the audit row does not follow the link into the original case',
+    );
+  } finally {
+    fs.rmSync(link, { force: true });
+  }
+});
+
+test('restore refuses a symlinked target parent', () => {
+  const runDir = caseDir();
+  const archived = archiveCase(runDir, { yes: true });
+  const runsRoot = path.dirname(path.dirname(archived.to));
+  const workspace = path.dirname(runsRoot);
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-restore-out-'));
+  const link = path.join(workspace, 'link');
+  fs.symlinkSync(outside, link);
+  const target = path.join(link, 'runs', 'restored');
+  try {
+    assert.throws(
+      () => restoreCase(archived.to, { to: target }),
+      /symlink|real directory/i,
+      'a symlinked workspace component is refused before the move',
+    );
+    assert.ok(fs.existsSync(archived.to), 'the archived case stays in place');
+    assert.equal(fs.existsSync(path.join(outside, 'runs')), false, 'nothing is created outside');
+  } finally {
+    fs.rmSync(link, { force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
 });
 
 test('purge refuses a symlinked audit file and keeps the case', () => {

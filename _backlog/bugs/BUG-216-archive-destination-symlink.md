@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P1
-fix: none
+fix: case-move-containment
 ---
 
 # BUG-216: bsim archive follows a symlinked .archive directory and moves the case outside the run set
@@ -84,7 +84,25 @@ BUG-214 只覆盖 purge audit 的叶节点，不覆盖 archive 的目标目录�
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `tests/lib/case/case-archive.spec.mjs` 的 `archive refuses a symlinked .archive destination`
+  失败（`Missing expected exception`）：`archiveCase` 沿 `.archive` 链接把案件与 sidecar 移到 run set 外。
+- 后绿: 同一用例 PASS；`case-archive.spec` 13/13、`archive.e2e` 10/10。
+- 变异: `pnpm backlog:prove-red BUG-216-archive-destination-symlink` 在下面的反向补丁上 RED
+  （`not ok 1 - archive refuses a symlinked .archive destination`），HEAD 上 GREEN。
+- 反向补丁（删掉 `archiveCase` 的 `.archive` 守卫）：
+
+```diff
+--- a/packages/bizsim-pack/src/lib/case-archive.mjs
++++ b/packages/bizsim-pack/src/lib/case-archive.mjs
+@@ -75,7 +75,6 @@
+     throw new Error(`refusing to archive a locked case; wait for bsim to finish: ${path.join(source, '.bsim.lock')}`);
+   }
+   const archiveDir = path.join(root, ARCHIVE_DIR);
+-  assertRealPath(root, archiveDir, { label: 'archive destination' });
+   const archiveExisted = fs.existsSync(archiveDir);
+   fs.mkdirSync(archiveDir, { recursive: true, mode: 0o700 });
+   const base = path.basename(source);
+```
 
 ## 修复关联
 

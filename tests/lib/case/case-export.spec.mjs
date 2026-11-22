@@ -150,6 +150,27 @@ test('import refuses a file target and a non-empty target', () => {
   assert.throws(() => importCase(out, nonempty), /not empty/);
 });
 
+test('import refuses a symlinked target parent', () => {
+  const runDir = caseDir();
+  const out = path.join(path.dirname(runDir), 'case-link-parent.tar');
+  exportCase(runDir, { out });
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-import-link-'));
+  const outside = path.join(base, 'outside');
+  fs.mkdirSync(outside);
+  const link = path.join(base, 'link');
+  fs.symlinkSync(outside, link);
+  try {
+    assert.throws(
+      () => importCase(out, path.join(link, 'case-imported')),
+      /symlink|real directory/i,
+      'a symlinked target parent is refused before the write',
+    );
+    assert.deepEqual(fs.readdirSync(outside), [], 'the case is not written through the link');
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
 test('a symlink --out inside the case is refused', () => {
   const runDir = caseDir();
   const outside = path.join(path.dirname(runDir), 'outside.tar');

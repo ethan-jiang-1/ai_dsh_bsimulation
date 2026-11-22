@@ -5,7 +5,7 @@ import { describeSchemaRange, isSupportedSchema } from '../../../src/lib/compat.
 import { appendCheckLog } from '../../../src/lib/ledger.mjs';
 import { readQuestion } from '../../../src/lib/navigation.mjs';
 import { packIdentity } from '../../../src/lib/pack-id.mjs';
-import { assertCaseTarget, assertRunSetChild, insidePath, templateDir } from '../../../src/lib/paths.mjs';
+import { assertCaseTarget, assertRealPath, assertRunSetChild, insidePath, templateDir } from '../../../src/lib/paths.mjs';
 import { writeRunMd, writeRunRecord } from '../../../src/lib/init.mjs';
 import { nowIso, readState, writeCurrent, writeStateAtomic } from '../../../src/lib/state.mjs';
 
@@ -46,6 +46,10 @@ export const migrateCase = {
     if (insidePath(target, source)) refuse('the source is inside the target');
     assertCaseTarget(target);
     assertRunSetChild(target);
+    // The target names <workspace>/runs/<case>: judge all three components, so a
+    // symlinked workspace or runs directory cannot relocate the copy.
+    const workspace = path.dirname(path.dirname(target));
+    assertRealPath(path.dirname(workspace), target, { label: 'migrate target' });
     if (fs.existsSync(target)) {
       if (!fs.statSync(target).isDirectory()) refuse(`target ${target} is not a directory`);
       if (fs.readdirSync(target).length > 0) refuse(`target ${target} is not empty`);

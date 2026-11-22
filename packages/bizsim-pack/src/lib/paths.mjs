@@ -70,7 +70,7 @@ function uncollapsedRelative(raw, resolvedRoot, canonicalRoot) {
   return null;
 }
 
-function walkContainedSegments(canonicalRoot, resolvedRoot, rawRel, targetPath, rejectSymlinks) {
+function walkContainedSegments(canonicalRoot, resolvedRoot, rawRel, targetPath, rejectSymlinks, requireDirectory = false) {
   let cursor = canonicalRoot;
   for (const part of rawRel.split(path.sep)) {
     if (part === '' || part === '.') continue;
@@ -82,21 +82,29 @@ function walkContainedSegments(canonicalRoot, resolvedRoot, rawRel, targetPath, 
       continue;
     }
     cursor = path.join(cursor, part);
-    let isLink = false;
+    let stat = null;
     try {
-      isLink = fs.lstatSync(cursor).isSymbolicLink();
+      stat = fs.lstatSync(cursor);
     } catch {
-      isLink = false;
+      stat = null;
     }
-    if (isLink) {
+    if (stat?.isSymbolicLink()) {
+      let linkTarget = 'unresolved';
+      try {
+        linkTarget = fs.readlinkSync(cursor);
+      } catch {
+        linkTarget = 'unresolved';
+      }
       if (rejectSymlinks) {
-        throw new GrammarError(RULE.SYMLINK, `${rawRel} is a symlink; refusing to write through it`);
+        throw new GrammarError(RULE.SYMLINK, `${cursor} is a symlink -> ${linkTarget}; refusing to write through it`);
       }
       const hop = canonicalPath(cursor);
       if (!insidePath(canonicalRoot, hop)) {
-        throw new GrammarError(RULE.SYMLINK, `symlink ${rawRel} leaves the case root (${resolvedRoot})`);
+        throw new GrammarError(RULE.SYMLINK, `symlink ${cursor} -> ${linkTarget} leaves the case root (${resolvedRoot})`);
       }
       cursor = hop;
+    } else if (stat !== null && requireDirectory && !stat.isDirectory()) {
+      throw new GrammarError(RULE.CONTAINMENT, `${cursor} is not a directory; a case path is a chain of real directories`);
     }
   }
   return cursor;
@@ -105,15 +113,16 @@ function walkContainedSegments(canonicalRoot, resolvedRoot, rawRel, targetPath, 
 /**
  * G17/G18: assert `targetPath` resolves strictly below `rootDir`, naming G18 when
  * a symlink inside `rootDir` escapes (or when `rejectSymlinks` forbids any
- * symlinked segment) and G17 on containment escape.
+ * symlinked segment) and G17 on containment escape. `requireDirectory` also
+ * refuses an existing non-directory component.
  */
-export function assertContainedPath(rootDir, targetPath, { rejectSymlinks = false, allowRoot = false } = {}) {
+export function assertContainedPath(rootDir, targetPath, { rejectSymlinks = false, allowRoot = false, requireDirectory = false } = {}) {
   const resolvedRoot = path.resolve(rootDir);
   const canonicalRoot = canonicalPath(resolvedRoot);
   const raw = String(targetPath ?? '');
   const rawRel = uncollapsedRelative(raw, resolvedRoot, canonicalRoot);
   const walked = rawRel !== null
-    ? walkContainedSegments(canonicalRoot, resolvedRoot, rawRel, targetPath, rejectSymlinks)
+    ? walkContainedSegments(canonicalRoot, resolvedRoot, rawRel, targetPath, rejectSymlinks, requireDirectory)
     : null;
   const resolvedTarget = path.isAbsolute(raw) ? path.resolve(raw) : path.resolve(resolvedRoot, raw);
   const canonicalTarget = walked !== null ? canonicalPath(walked) : canonicalPath(resolvedTarget);
@@ -122,6 +131,23 @@ export function assertContainedPath(rootDir, targetPath, { rejectSymlinks = fals
     throw new GrammarError(RULE.CONTAINMENT, `presented file is outside the case: ${targetPath}`);
   }
   return { target: resolvedTarget, canonical: canonicalTarget, rel: rel.split(path.sep).join('/') };
+}
+
+/**
+ * The case-move guard: every existing component the caller was *named* must be a
+ * real directory, so no symlink can relocate a case's source, destination, or
+ * destination parent. `anchor` is the named root (its ancestors are the
+ * environment and stay unjudged); `target` may be missing and is then created as
+ * real directories. Built on the G18 walker so containment keeps one owner.
+ */
+export function assertRealPath(anchor, target, { label = 'case path', requireDir = true } = {}) {
+  try {
+    return assertContainedPath(anchor, target, { rejectSymlinks: true, requireDirectory: requireDir });
+  } catch (error) {
+    if (!(error instanceof GrammarError)) throw error;
+    const detail = error.message.replace(/^G\d+:\s*/, '');
+    throw new GrammarError(error.rule, `${label}: ${detail}`);
+  }
 }
 
 /**

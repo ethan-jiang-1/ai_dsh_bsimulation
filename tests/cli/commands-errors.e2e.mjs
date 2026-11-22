@@ -56,6 +56,23 @@ test('migrate-case refuses a source symlink and leaves no target', () => {
   assert.ok(fs.existsSync(path.join(source, 'state.json')), 'the source stays intact');
 });
 
+test('migrate-case refuses a symlinked target parent', () => {
+  const source = freshRun();
+  const base = tempDir();
+  const outside = path.join(base, 'outside');
+  fs.mkdirSync(path.join(outside, 'runs'), { recursive: true });
+  const link = path.join(base, 'link');
+  fs.symlinkSync(outside, link);
+  const target = path.join(link, 'runs', 'case-moved');
+  assert.throws(
+    () => migrateCase.run({ positional: ['migrate-case', source, target], flags: {} }),
+    /symlink|real directory/i,
+    'a symlinked target parent is refused before the copy',
+  );
+  assert.deepEqual(fs.readdirSync(path.join(outside, 'runs')), [], 'nothing is written through the link');
+  assert.ok(fs.existsSync(path.join(source, 'state.json')), 'the source stays intact');
+});
+
 test('setup rejects invalid profile, data, port, tarball, and dsh before installing', async () => {
   const dir = tempDir();
   await assert.rejects(setup.run({ flags: { 'profile-mode': 'other' } }), /profile modes are removed/);

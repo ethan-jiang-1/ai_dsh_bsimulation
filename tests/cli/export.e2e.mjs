@@ -148,3 +148,40 @@ test('import refuses the run-set root as a case target', () => {
   assert.notEqual(migrated.status, 0);
   assert.equal(fs.existsSync(path.join(migratedTarget, 'state.json')), false);
 });
+
+test('import does not write through a symlinked parent', () => {
+  const runDir = withCase();
+  const tar = path.join(path.dirname(runDir), 'case-link-import.tar');
+  assert.equal(bsim(['export', runDir, '--out', tar]).status, 0);
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-import-link-'));
+  const outside = path.join(base, 'outside');
+  fs.mkdirSync(outside);
+  const link = path.join(base, 'link');
+  fs.symlinkSync(outside, link);
+  try {
+    const refused = bsim(['import', tar, path.join(link, 'case-imported')]);
+    assert.notEqual(refused.status, 0, 'a symlinked target parent must not import');
+    assert.match(refused.stderr, /symlink/i);
+    assert.deepEqual(fs.readdirSync(outside), [], 'the case is not written through the link');
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('migrate-case does not write through a symlinked parent', () => {
+  const runDir = withCase();
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-migrate-link-'));
+  const outside = path.join(base, 'outside');
+  fs.mkdirSync(path.join(outside, 'runs'), { recursive: true });
+  const link = path.join(base, 'link');
+  fs.symlinkSync(outside, link);
+  try {
+    const refused = bsim(['migrate-case', runDir, path.join(link, 'runs', 'case-moved')]);
+    assert.notEqual(refused.status, 0, 'a symlinked target parent must not migrate');
+    assert.match(refused.stderr, /symlink/i);
+    assert.deepEqual(fs.readdirSync(path.join(outside, 'runs')), [], 'nothing is written through the link');
+    assert.ok(fs.existsSync(path.join(runDir, 'state.json')), 'the source stays intact');
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});

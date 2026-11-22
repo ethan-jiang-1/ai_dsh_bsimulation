@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendCheckLog } from './ledger.mjs';
-import { assertCaseTarget, assertRunSetChild } from './paths.mjs';
+import { assertCaseTarget, assertRealPath, assertRunSetChild } from './paths.mjs';
 import { readState } from './state.mjs';
 
 const ARCHIVE_DIR = '.archive';
@@ -65,12 +65,17 @@ export function archiveCase(caseDir, { yes = false } = {}) {
   const source = path.resolve(caseDir);
   if (!fs.existsSync(source) || !fs.statSync(source).isDirectory()) throw new Error(`case not found: ${source}`);
   if (isArchivedDir(source)) throw new Error(`case is already archived: ${source}`);
+  const root = path.dirname(source);
+  // A move is judged by the components the caller named: the case itself and the
+  // .archive destination. A symlink at either is refused, so neither the case nor
+  // its audit row can land outside the run set.
+  assertRealPath(root, source, { label: 'archive source' });
   const state = readState(source);
   if (fs.existsSync(path.join(source, '.bsim.lock'))) {
     throw new Error(`refusing to archive a locked case; wait for bsim to finish: ${path.join(source, '.bsim.lock')}`);
   }
-  const root = path.dirname(source);
   const archiveDir = path.join(root, ARCHIVE_DIR);
+  assertRealPath(root, archiveDir, { label: 'archive destination' });
   const archiveExisted = fs.existsSync(archiveDir);
   fs.mkdirSync(archiveDir, { recursive: true, mode: 0o700 });
   const base = path.basename(source);
@@ -136,6 +141,10 @@ export function restoreCase(archivedDir, { to = null } = {}) {
   // import and migrate-case applies before anything moves.
   assertCaseTarget(target);
   if (to) assertRunSetChild(target);
+  // The restore target names <workspace>/runs/<case>: judge all three components,
+  // so a symlinked workspace or runs directory cannot relocate the move.
+  const workspace = path.dirname(path.dirname(target));
+  assertRealPath(path.dirname(workspace), target, { label: 'restore target' });
   if (fs.existsSync(target)) {
     if (!fs.statSync(target).isDirectory()) throw new Error(`restore target is not a directory: ${target}`);
     if (fs.readdirSync(target).length > 0) throw new Error(`restore target is not empty: ${target}`);

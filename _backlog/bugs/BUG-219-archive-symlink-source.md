@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P2
-fix: none
+fix: case-move-containment
 ---
 
 # BUG-219: bsim archive accepts a symlinked case source, archives the link, and writes the audit into the original case
@@ -83,7 +83,25 @@ archive 没有复用。
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `tests/lib/case/case-archive.spec.mjs` 的 `archive refuses a symlinked source`
+  失败（`Missing expected exception`）：`archiveCase` 移动链接本身并把审计行写回原案件。
+- 后绿: 同一用例 PASS；`case-archive.spec` 13/13、`archive.e2e` 10/10。
+- 变异: `pnpm backlog:prove-red BUG-219-archive-symlink-source` 在下面的反向补丁上 RED
+  （`not ok 1 - archive refuses a symlinked source`），HEAD 上 GREEN。
+- 反向补丁（删掉 `archiveCase` 的 source 守卫）：
+
+```diff
+--- a/packages/bizsim-pack/src/lib/case-archive.mjs
++++ b/packages/bizsim-pack/src/lib/case-archive.mjs
+@@ -69,7 +69,6 @@
+   // A move is judged by the components the caller named: the case itself and the
+   // .archive destination. A symlink at either is refused, so neither the case nor
+   // its audit row can land outside the run set.
+-  assertRealPath(root, source, { label: 'archive source' });
+   const state = readState(source);
+   if (fs.existsSync(path.join(source, '.bsim.lock'))) {
+     throw new Error(`refusing to archive a locked case; wait for bsim to finish: ${path.join(source, '.bsim.lock')}`);
+```
 
 ## 修复关联
 

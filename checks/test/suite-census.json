@@ -207,7 +207,7 @@
     },
     "tests/cli/archive.e2e.mjs": {
       "lane": "e2e",
-      "tests": 7
+      "tests": 10
     },
     "tests/cli/brief.e2e.mjs": {
       "lane": "e2e",
@@ -227,7 +227,7 @@
     },
     "tests/cli/commands-errors.e2e.mjs": {
       "lane": "e2e",
-      "tests": 18
+      "tests": 19
     },
     "tests/cli/commands.spec.mjs": {
       "lane": "spec",
@@ -251,7 +251,7 @@
     },
     "tests/cli/export.e2e.mjs": {
       "lane": "e2e",
-      "tests": 8
+      "tests": 10
     },
     "tests/cli/frame-decision.e2e.mjs": {
       "lane": "e2e",
@@ -483,11 +483,11 @@
     },
     "tests/lib/case/case-archive.spec.mjs": {
       "lane": "spec",
-      "tests": 10
+      "tests": 13
     },
     "tests/lib/case/case-export.spec.mjs": {
       "lane": "spec",
-      "tests": 7
+      "tests": 8
     },
     "tests/lib/case/case-tar.spec.mjs": {
       "lane": "spec",
