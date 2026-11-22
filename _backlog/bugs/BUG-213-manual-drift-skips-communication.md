@@ -53,26 +53,64 @@ fix: per-item-completeness
 
 - 先红: `558b371c` 的 `tests/lib/run/run.spec.mjs`：`the drift check covers every reference file the pack ships`：`reference/COMMUNICATION.md` 不在 `stale` 里
 - 后绿: 同一用例 PASS（host 6/6、run suite 27/27；`pnpm test` 185 files、`pnpm verify` 21 gates）。
+- 评审跟进（2026-11-23）：`referenceFiles()` 过滤普通文件、目录缺失返回空集、其它读失败抛出
+  （不再 fail-open），并保留单一文档块；drift 用例改为消费 `referenceFiles()` 本身。反向补丁
+  同时还原该用例的 import，使 RED 是真实断言失败而不是模块缺失。
 - 变异: `pnpm backlog:prove-red BUG-213-manual-drift-skips-communication` 在下面的反向补丁上 RED（同一用例红（漏掉 COMMUNICATION.md）），HEAD 上 GREEN。
 - 反向补丁：
 
 ```diff
 diff --git a/packages/bizsim-pack/src/lib/manual.mjs b/packages/bizsim-pack/src/lib/manual.mjs
-index fc0a8d27..cb483184 100644
+index 7ee032f2..90892b69 100644
 --- a/packages/bizsim-pack/src/lib/manual.mjs
 +++ b/packages/bizsim-pack/src/lib/manual.mjs
-@@ -15,2 +15,6 @@ const MANUAL_FILES = ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-pa
- /** Every reference file the pack ships; the drift loop iterates exactly this. */
+@@ -10,19 +10,10 @@ const MANUAL_FILES = ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-pa
+ /** The reference files copied into a new run; old runs never had them. */
+-/**
+- * Every reference file the pack ships, derived from its own scaffold so a new
+- * file is compared the day it ships rather than the day someone updates a list.
+- * A missing scaffold directory means the pack has no reference set (an older
+- * pack), not a silent pass; another read failure is raised.
+- */
+-export function referenceFiles(root = packRoot()) {
+-  const dir = path.join(root, 'scaffold/templates/run/reference');
+-  let names;
+-  try {
+-    names = fs.readdirSync(dir, { withFileTypes: true });
+-  } catch (error) {
+-    if (error.code === 'ENOENT') return [];
+-    throw error;
+-  }
+-  return names.filter((entry) => entry.isFile()).map((entry) => entry.name).sort();
+-}
 +const REFERENCE_FILES = [
-+  'PHASES.md', 'OWNERS.md', 'EVIDENCE.md', 'OPERATIONS.md', 'method-library.md', 'question-patterns.md',
++  'PHASES.md',
++  'OWNERS.md',
++  'EVIDENCE.md',
++  'OPERATIONS.md',
++  'method-library.md',
++  'question-patterns.md',
 +];
-+
- export function referenceFiles(root = packRoot()) {
-@@ -62,3 +66,3 @@ export function manualDrift(runDir) {
+ 
+@@ -67,3 +58,3 @@ export function manualDrift(runDir) {
    if (runText(path.join(runDir, 'reference/PHASES.md')) !== null) {
 -    for (const name of referenceFiles()) {
 +    for (const name of REFERENCE_FILES) {
        const rel = `reference/${name}`;
+diff --git a/tests/lib/run/run.spec.mjs b/tests/lib/run/run.spec.mjs
+index d5d300fe..d4d33710 100644
+--- a/tests/lib/run/run.spec.mjs
++++ b/tests/lib/run/run.spec.mjs
+@@ -8,3 +8,3 @@ import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
+ import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+-import { describeManualDrift, manualDrift, referenceFiles } from '../../../packages/bizsim-pack/src/lib/manual.mjs';
++import { describeManualDrift, manualDrift } from '../../../packages/bizsim-pack/src/lib/manual.mjs';
+ import { packRoot } from '../../../packages/bizsim-pack/src/lib/paths.mjs';
+@@ -351,3 +351,3 @@ test('the drift check covers every reference file the pack ships', () => {
+   const runDir = freshRun('quick_review');
+-  const shipped = referenceFiles().sort();
++  const shipped = fs.readdirSync(path.join(packRoot(), 'scaffold/templates/run/reference')).sort();
+   for (const name of shipped) {
 ```
 
 ## 修复关联
