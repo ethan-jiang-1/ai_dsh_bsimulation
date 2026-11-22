@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { at } from '../helpers/paths.mjs';
 import { hookedReact, loadClientBundle, textOf } from '../helpers/client-bundle.mjs';
 import { hooksRuntime, settle, settleAll } from '../helpers/client-hooks.mjs';
@@ -1405,17 +1406,44 @@ test('the documented sidebar tabs match the registered tabs', () => {
   assert.deepEqual(b.types.map((entry) => entry.id), ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process', 'bizsim-settings']);
 });
 
-test('the retired new-simulation entry has no live carrier', () => {
-  const carriers = [
-    'README.md',
-    'packages/bizsim-pack/README.md',
-    'packages/bizsim-pack/src/client/README.md',
-    'docs/design/40-cockpit.md',
-    'tools/release/export-dist.mjs',
-    'probes/e2e/README.md',
-    'probes/e2e/cockpit-shot.mjs',
-  ];
-  const hits = carriers.filter((rel) => /新建推演|New simulation/.test(fs.readFileSync(at(rel), 'utf8')));
+test('the retired entry has no live carrier', () => {
+  const b = boot();
+  // The labels come from the live registration, not a second list.
+  const docs = [
+    fs.readFileSync(at('openspec/specs/cockpit/spec.md'), 'utf8'),
+    fs.readFileSync(at('packages/bizsim-pack/src/client/README.md'), 'utf8'),
+    fs.readFileSync(at('docs/design/40-cockpit.md'), 'utf8'),
+  ].join('\n');
+  for (const entry of b.types) {
+    const label = entry.title('');
+    assert.ok(docs.includes(label), `the documented tabs omit the registered label "${label}"`);
+  }
+  const guide = b.dictionaries().en['tab.guide'];
+  assert.ok(docs.includes(guide), `the documented tabs omit the guide title "${guide}"`);
+
+  // The carrier set is the tracked tree, not a hand-written list: only recorded
+  // history, the ledger, and the two files that assert the absence may name it.
+  const retired = new RegExp(['新', '建推演'].join('') + '|New simulation');
+  const excluded = (rel) => rel.startsWith('_backlog/')
+    || rel.startsWith('openspec/changes/')
+    || rel === 'docs/decisions.md'
+    || rel === 'packages/bizsim-pack/CHANGELOG.md'
+    || rel === 'tests/contracts/cockpit-client.spec.mjs'
+    || rel === 'probes/e2e/journey.mjs';
+  const tracked = execFileSync('git', ['ls-files'], { cwd: at('.'), encoding: 'utf8' })
+    .split('\n').filter(Boolean).filter((rel) => !excluded(rel));
+  const hits = tracked.filter((rel) => {
+    try {
+      return retired.test(fs.readFileSync(at(rel), 'utf8'));
+    } catch {
+      return false;
+    }
+  });
   assert.deepEqual(hits, [], `retired entry in live carriers: ${hits.join(', ')}`);
+
+  const casesRow = fs.readFileSync(at('packages/bizsim-pack/src/client/README.md'), 'utf8')
+    .split('\n').find((line) => line.includes('`surfaces/cases.mjs`'));
+  assert.ok(casesRow, 'the client module table has a surfaces/cases.mjs row');
+  assert.doesNotMatch(casesRow, /create form/i, 'the module table describes a create form');
 });
 
