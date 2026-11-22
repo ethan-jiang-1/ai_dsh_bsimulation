@@ -1,17 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { canonicalPath, insidePath } from '../lib/paths.mjs';
-import { caseFiles } from '../lib/read.mjs';
+import { caseFiles, isRenderableRun } from '../lib/read.mjs';
 import { runSetDir } from '../lib/workspace.mjs';
 
-/** A directory is a run bundle when it carries the machine state. */
-export function isRunDir(dir) {
-  try {
-    return fs.existsSync(path.join(dir, 'state.json'));
-  } catch {
-    return false;
-  }
-}
+/** The renderable-run predicate shared with the cockpit (`lib/read.mjs`). */
+export const isRunDir = isRenderableRun;
 
 /** Every run directly under `<workspace>/runs/`, dot and `_*` entries excluded. */
 function runsIn(workspace) {

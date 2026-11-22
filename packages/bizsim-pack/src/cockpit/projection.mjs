@@ -1,7 +1,6 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { basisCounts } from './basis-counts.mjs';
-import { caseFiles, finalFile } from '../lib/read.mjs';
+import { caseFiles, finalFile, isRenderableRun } from '../lib/read.mjs';
 import { comparisonSet, retryExhausted } from '../lib/decisions.mjs';
 import { DECISION_OPTIONS, DECISION_PHASES, latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
 import { readState } from '../lib/state.mjs';
@@ -241,19 +240,8 @@ function refusal(runDir) {
   return [];
 }
 
-/** True when a directory is a run bundle the projection may read. */
-export function isRunDir(runDir) {
-  if (typeof runDir !== 'string' || !path.isAbsolute(runDir)) return false;
-  try {
-    if (!fs.statSync(runDir).isDirectory()) return false;
-    const files = caseFiles(runDir);
-    return files.exists(path.join(runDir, 'state.json'))
-      && files.exists(path.join(runDir, 'RUN_RECORD.md'));
-  } catch {
-    // A symlinked identity document is not a run bundle; the route answers 404.
-    return false;
-  }
-}
+/** The one renderable-run predicate (owned by `lib/read.mjs`). */
+export const isRunDir = isRenderableRun;
 
 /**
  * Read-only v2 projection: the brief plus the evidence around it. It reads only

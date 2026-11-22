@@ -50,6 +50,23 @@ export function caseFiles(runDir) {
 }
 
 /**
+ * A renderable run bundle: `state.json` and `RUN_RECORD.md` both exist inside the
+ * case. A state-only directory is a tampered/hand-made bundle, not something the
+ * host may bind or the cockpit may render; containment failures answer false.
+ * The spec's protected-root refusal keeps its own `state.json` probe.
+ * @param {string} runDir
+ */
+export function isRenderableRun(runDir) {
+  if (typeof runDir !== 'string' || !path.isAbsolute(runDir)) return false;
+  try {
+    const files = caseFiles(runDir);
+    return files.exists('state.json') && files.exists('RUN_RECORD.md');
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The one FINAL predicate: `deliverables/FINAL.md` counts only when it is a
  * regular file inside the case with no symlinked segment. A symlinked parent or
  * leaf fails G18; a directory is present but not a file; a missing file is

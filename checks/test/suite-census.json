@@ -635,7 +635,7 @@
     },
     "tests/lib/host/host-workspace.spec.mjs": {
       "lane": "spec",
-      "tests": 11
+      "tests": 12
     },
     "tests/lib/method/calc.spec.mjs": {
       "lane": "spec",

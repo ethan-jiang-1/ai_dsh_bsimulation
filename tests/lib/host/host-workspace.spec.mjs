@@ -14,6 +14,7 @@ function run(ws, name) {
   const dir = path.join(ws, 'runs', name);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'state.json'), '{"run_id":"x"}');
+  fs.writeFileSync(path.join(dir, 'RUN_RECORD.md'), '# RUN_RECORD\n');
   return dir;
 }
 const sessionOn = (cwd) => ({ header: { cwd } });
@@ -109,6 +110,7 @@ test('enterSession binds a contained run and reports every refusal', async () =>
   const stranger = path.join(outside, 'runs', 'case-z');
   fs.mkdirSync(stranger, { recursive: true });
   fs.writeFileSync(path.join(stranger, 'state.json'), '{}');
+  fs.writeFileSync(path.join(stranger, 'RUN_RECORD.md'), '# RUN_RECORD\n');
   const agent = { session: { header: { cwd: ws } } };
   const ctxWith = (set) => ({
     get: (name) => (name === 'agents' ? { get: () => agent } : name === 'workingDirectory' ? { set } : null),
@@ -127,6 +129,7 @@ test('enterSession binds a contained run and reports every refusal', async () =>
   assert.match(throws.error, /could not bind/);
 
   fs.writeFileSync(path.join(outside, 'state.json'), '{}');
+  fs.writeFileSync(path.join(outside, 'RUN_RECORD.md'), '# RUN_RECORD\n');
   const escape = path.join(ws, 'runs', 'case-escape');
   fs.symlinkSync(outside, escape, 'dir');
   const escapeErr = await enterSession(ctxWith(async () => a), { sessionId: 's1', run: escape });
