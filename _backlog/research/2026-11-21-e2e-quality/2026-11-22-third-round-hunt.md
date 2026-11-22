@@ -82,6 +82,11 @@ requirement、`openspec` 漂移、`git log` 回归点、`KNOWN` 列表。
 现在永久断言 state-only 目录不会被 bind；`cockpit/cases.mjs` 静默过滤 state-only 目录（一致但未测）；
 `refuseRunSet` 的内联两文件探测已改为委托 owner。
 
+### 修复结果（change C）
+`run-set-bootstrap-write` 归档，BUG-203 已修。`.gitignore`/`.bizsim.json` 用 `wx` + EEXIST→`lstat`
+按名拒绝 symlink，普通文件保留；`deployment` 新增 requirement，trace 行随 change 加。Reviewer 的
+“第二次 init 不重写 / 既有普通文件保留”已在归档前补成永久断言。
+
 ## 缺陷门槛（每张卡必须过）
 
 - 契约引用（spec/README/方法/既有测试）+ **确定性复现**（test 命令或 e2e 行）+ 根因（不是症状）

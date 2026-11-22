@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P2
 fix: run-set-bootstrap-write
+review: agent
+reviewed: 2026-11-22
+reviewer: subagent:453ae729-43f1-46d2-b4d5-ad5695b86035
+review_note: backlog:prove-red BUG-203-run-set-bootstrap-follows-symlink RED then GREEN; REVIEW PASS (subagent 453ae729): both bootstrap leaves open with wx, EEXIST+lstat refuses a symlink by name, a regular file is kept, and a normal first init writes both once. Finding addressed after PASS: the keep-boundary (existing regular file kept; a second init rewrites neither) is permanently asserted.
 ---
 
 # BUG-203: run-set bootstrap writes follow a dangling symlink
