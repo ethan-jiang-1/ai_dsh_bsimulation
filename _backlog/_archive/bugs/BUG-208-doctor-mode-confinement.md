@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P1
 fix: doctor-mode-confinement
+review: agent
+reviewed: 2026-11-22
+reviewer: subagent:53571a1b-0037-48ed-9dc5-19ad2503a563
+review_note: backlog:prove-red BUG-208-doctor-mode-confinement RED then GREEN; REVIEW PASS (subagent 53571a1b): exactly two new checks (mode, confinement), warning level for shared+unconfined, dedicated passes, existing ids and exit codes unchanged.
 ---
 
 # BUG-208: doctor-mode-confinement

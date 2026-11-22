@@ -109,6 +109,14 @@ verify warning、mutants 存活、spec-trace 未覆盖 requirement、openspec �
 | `receipt-batch-isolation` | 211 | 批量写入必须 per-item 隔离 |
 | `archive-audit-containment` | 214 | 写入不得被 symlink 重定向 |
 
+### 修复结果（change A + B）
+- `cli-target-integrity` 归档，BUG-207/209 已修：`positionalMax` + dispatch 拒绝多余位置参数；`clean`/`uninstall`
+  要求显式 `--home`；`assertRunSetChild` 限制 restore/migrate 目标。guard = `command-arity.e2e.mjs`
+  （声明值 = usage 里的位置参数个数）。评审 PASS；残差：`<any>/runs/<case>` 只校验父目录名、不校验 marker；
+  未记录的 `profileMode` 按 dedicated 通过。
+- `doctor-mode-confinement` 归档，BUG-208 已修：doctor 新增 `mode` 与 `confinement`（shared 且未 confine →
+  warning）。guard = `doctor-checks.e2e.mjs`（shared 告警 + dedicated 反例）。评审 PASS。
+
 ## 缺陷门槛（同前，不放宽）
 
 契约引用 + 确定性复现（test / CLI / e2e）+ 根因（机制，非位置）+ 边界 + falsifier。

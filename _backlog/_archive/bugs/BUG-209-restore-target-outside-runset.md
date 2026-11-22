@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P1
 fix: cli-target-integrity
+review: agent
+reviewed: 2026-11-22
+reviewer: subagent:53571a1b-0037-48ed-9dc5-19ad2503a563
+review_note: backlog:prove-red BUG-209-restore-target-outside-runset RED then GREEN; cluster carried by BUG-207-cli-target-fallback.
 ---
 
 # BUG-209: restore-target-outside-runset

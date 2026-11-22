@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P1
 fix: cli-target-integrity
+review: agent
+reviewed: 2026-11-22
+reviewer: subagent:53571a1b-0037-48ed-9dc5-19ad2503a563
+review_note: backlog:prove-red BUG-207-cli-target-fallback RED then GREEN; cluster carried BUG-209-restore-target-outside-runset (RED then GREEN). REVIEW PASS (subagent 53571a1b): every command declares its arity and dispatch refuses an extra positional by name, clean/uninstall require an explicit --home after their safety refusals, restore --to and migrate-case require a runs parent after the protected-root check, and no legal invocation broke. Findings recorded: the generic arity suite pins the precedence that the init test now accepts either way, an unrecorded profileMode passes, and the runs-parent rule does not require the marker.
 ---
 
 # BUG-207: cli-target-fallback
