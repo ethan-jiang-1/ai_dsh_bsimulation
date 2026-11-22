@@ -48,9 +48,9 @@ boundary：修复后 J17 仍必须断言“不跟随外部 brief 且错误可见
 
 ## 修好判据
 
-- 永久回归: `tests/checks/probes/journey-known.test.mjs` :: `every KNOWN row names a live bug and the fixed probe checks are real checks`
-  （`tests/checks/**/*.test.mjs` 规则扫描 `probes/e2e/journey.mjs`：`known(..., 'BUG-xxx')` 的卡必须在
-  `_backlog/bugs/` 活着；J17 的期望改为 200 + `brief:null` + `errors[]` 含 G18 语义，且不再走 `known`）
+- 永久回归: `tests/checks/gates/repo-gates.test.mjs` :: `every probe KNOWN row names a live bug`
+  （repo gate 扫描 `probes/e2e/journey.mjs`：`known(..., 'BUG-xxx')` 的卡必须在 `_backlog/bugs/` 活着；
+  J17 的期望改为 200 + `brief:null` + `errors[]` 含 G18 语义，且不再走 `known`）
 - boundary: 探针的 J1–J19 语义不变；`--strict` 在无真实 known 时应通过；其它 `checks` 套件不受影响。
 
 ## 红绿证据
@@ -60,5 +60,5 @@ boundary：修复后 J17 仍必须断言“不跟随外部 brief 且错误可见
 ## 修复关联
 
 - owner: `probes/e2e/journey.mjs`（`known()` 与 J17）
-- guard: `checks/` 新规则 + `tests/checks/` 套件（或 `checks/gates/` 的既有规则扩展）
-- 回归: `tests/checks/probes/journey-known.test.mjs`
+- guard: `checks/gates/doc-links.mjs`（指针 gate 已有 `_backlog` 卡的解析；扩展为探针 KNOWN 指针）
+- 回归: `tests/checks/gates/repo-gates.test.mjs`
