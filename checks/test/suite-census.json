@@ -523,7 +523,7 @@
     },
     "tests/lib/delivery/pack.e2e.mjs": {
       "lane": "e2e",
-      "tests": 17
+      "tests": 19
     },
     "tests/lib/delivery/publish.spec.mjs": {
       "lane": "spec",
@@ -531,7 +531,7 @@
     },
     "tests/lib/evidence/present-receipt.spec.mjs": {
       "lane": "spec",
-      "tests": 4
+      "tests": 6
     },
     "tests/lib/evidence/replay.spec.mjs": {
       "lane": "spec",
@@ -635,7 +635,7 @@
     },
     "tests/lib/host/host-workspace.spec.mjs": {
       "lane": "spec",
-      "tests": 9
+      "tests": 11
     },
     "tests/lib/method/calc.spec.mjs": {
       "lane": "spec",
@@ -723,7 +723,7 @@
     },
     "tests/lib/run/run.spec.mjs": {
       "lane": "spec",
-      "tests": 25
+      "tests": 26
     },
     "tests/lib/run/state.e2e.mjs": {
       "lane": "e2e",

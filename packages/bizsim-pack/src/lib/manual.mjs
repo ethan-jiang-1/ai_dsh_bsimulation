@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { packRoot } from './paths.mjs';
+import { GrammarError } from './document.mjs';
 import { caseFiles } from './read.mjs';
 
 /** The four root run-facing docs `bsim init` copies into a bundle. */
@@ -25,12 +26,18 @@ const REFERENCE_FILES = [
 export function manualDrift(runDir) {
   const stale = [];
   const missing = [];
+  const unreadable = [];
   const files = caseFiles(runDir);
+  /**
+   * A manual that resolves outside the case is a containment failure, not an
+   * absent copy; the warning names it instead of telling the human to copy a
+   * file that exists.
+   */
   const runText = (target) => {
     try {
       return files.exists(target) ? files.read(target) : null;
-    } catch {
-      // A manual that resolves outside the case is unreadable, not trusted.
+    } catch (error) {
+      if (error instanceof GrammarError) return { unreadable: target };
       return null;
     }
   };
@@ -38,6 +45,10 @@ export function manualDrift(runDir) {
     const text = runText(path.join(runDir, name));
     if (text === null) {
       missing.push(name);
+      continue;
+    }
+    if (typeof text === 'object' && text.unreadable) {
+      unreadable.push(name);
       continue;
     }
     const packFile = path.join(packRoot(), 'scaffold', name);
@@ -52,20 +63,25 @@ export function manualDrift(runDir) {
         missing.push(rel);
         continue;
       }
+      if (typeof text === 'object' && text.unreadable) {
+        unreadable.push(rel);
+        continue;
+      }
       const packFile = path.join(packRoot(), 'scaffold/templates/run', rel);
       if (!fs.existsSync(packFile)) continue;
       if (text !== fs.readFileSync(packFile, 'utf8')) stale.push(rel);
     }
   }
-  return { stale, missing };
+  return { stale, missing, unreadable };
 }
 
 /** One actionable line, or null when the run manual is current. */
 export function describeManualDrift(runDir) {
-  const { stale, missing } = manualDrift(runDir);
-  if (stale.length === 0 && missing.length === 0) return null;
+  const { stale, missing, unreadable } = manualDrift(runDir);
+  if (stale.length === 0 && missing.length === 0 && unreadable.length === 0) return null;
   const parts = [];
   if (stale.length > 0) parts.push(`stale ${stale.join(', ')}`);
   if (missing.length > 0) parts.push(`missing ${missing.join(', ')}`);
+  if (unreadable.length > 0) parts.push(`unreadable ${unreadable.join(', ')}`);
   return `run manual does not match the pack (${parts.join('; ')}); compare packages/bizsim-pack/scaffold before trusting this run`;
 }

@@ -1,6 +1,6 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { readBrief } from './brief.mjs';
+import { caseFiles } from './read.mjs';
 import { parseDocument, unfencedText } from './document.mjs';
 import { topHeaderValue } from './md.mjs';
 import { readQuestionSafe } from './navigation.mjs';
@@ -133,14 +133,20 @@ function line(label, value, c) {
   return `- ${label}${c.separator}${value}`;
 }
 
+/** A contained case text, or null when the file is missing; an escape throws G18. */
+function caseText(files, rel) {
+  return files.exists(rel) ? files.read(rel) : null;
+}
+
 function evidenceAppendix(runDir, c) {
+  const files = caseFiles(runDir);
   const lines = [];
-  const basisFile = path.join(runDir, 'basis/basis.json');
-  if (!fs.existsSync(basisFile)) {
+  const basisText = caseText(files, 'basis/basis.json');
+  if (basisText === null) {
     lines.push(line(c.data, c.notProvided, c));
   } else {
     try {
-      const items = JSON.parse(fs.readFileSync(basisFile, 'utf8')).items;
+      const items = JSON.parse(basisText).items;
       const count = (status) => items.filter((item) => item && item.status === status).length;
       lines.push(`- ${c.data}${c.separator}${items.length} ${c.rows}${c.paren(
         `${c.usable} ${count('usable')} / ${c.conditional} ${count('conditional')} / ${c.missingCount} ${count('missing')} / ${c.conflicting} ${count('conflicting')}`,
@@ -149,26 +155,27 @@ function evidenceAppendix(runDir, c) {
       lines.push(line(c.data, c.notProvided, c));
     }
   }
-  const sourcesFile = path.join(runDir, 'basis/sources.json');
-  if (fs.existsSync(sourcesFile)) {
+  const sourcesText = caseText(files, 'basis/sources.json');
+  if (sourcesText === null) {
+    lines.push(line(c.source, c.notProvided, c));
+  } else {
     try {
-      const sources = (JSON.parse(fs.readFileSync(sourcesFile, 'utf8')).sources ?? []).map((source) => source.source_id).filter(Boolean);
+      const sources = (JSON.parse(sourcesText).sources ?? []).map((source) => source.source_id).filter(Boolean);
       lines.push(line(c.source, sources.length ? sources.join(', ') : c.notProvided, c));
     } catch {
       lines.push(line(c.source, c.notProvided, c));
     }
-  } else {
-    lines.push(line(c.source, c.notProvided, c));
   }
   return lines;
 }
 
 function scenarioAppendix(runDir, c) {
-  const file = path.join(runDir, 'scenarios/SCENARIOS.md');
-  if (!fs.existsSync(file)) return [`- ${c.notProvided}`];
+  const files = caseFiles(runDir);
+  const text = caseText(files, 'scenarios/SCENARIOS.md');
+  if (text === null) return [`- ${c.notProvided}`];
   let rows = [];
   try {
-    rows = unfencedText(parseDocument(fs.readFileSync(file, 'utf8'))).split('\n').filter((row) => row.trim()).slice(0, 8);
+    rows = unfencedText(parseDocument(text)).split('\n').filter((row) => row.trim()).slice(0, 8);
   } catch {
     return [`- ${c.notProvided}`];
   }
@@ -178,12 +185,14 @@ function scenarioAppendix(runDir, c) {
 }
 
 function panelAppendix(runDir, c) {
-  const dir = path.join(runDir, 'panel/verdicts');
-  if (!fs.existsSync(dir)) return [`- ${c.notProvided}`];
+  const files = caseFiles(runDir);
+  const dir = 'panel/verdicts';
+  if (!files.exists(dir)) return [`- ${c.notProvided}`];
   const lines = [];
-  for (const name of fs.readdirSync(dir).filter((item) => item.endsWith('.json')).sort()) {
+  for (const name of files.list(dir).filter((item) => item.endsWith('.json')).sort()) {
+    const text = caseText(files, `${dir}/${name}`);
     try {
-      const verdict = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
+      const verdict = JSON.parse(text);
       const confidence = verdict.confidence === null || verdict.confidence === undefined
         ? c.notProvided
         : `${verdict.confidence}/5`;
@@ -196,16 +205,18 @@ function panelAppendix(runDir, c) {
 }
 
 function validationAppendix(runDir, c) {
+  const files = caseFiles(runDir);
   let best = null;
   for (const lane of ['a', 'c']) {
-    const dir = path.join(runDir, 'pev', lane);
-    if (!fs.existsSync(dir)) continue;
-    for (const name of fs.readdirSync(dir).filter((item) => /^iter-\d+$/.test(item))) {
-      const file = path.join(dir, name, 'VALIDATE.md');
-      if (!fs.existsSync(file)) continue;
+    const dir = `pev/${lane}`;
+    if (!files.exists(dir)) continue;
+    for (const name of files.list(dir).filter((item) => /^iter-\d+$/.test(item))) {
+      const file = `${dir}/${name}/VALIDATE.md`;
+      const text = caseText(files, file);
+      if (text === null) continue;
       let rawVerdict = null;
       try {
-        rawVerdict = topHeaderValue(fs.readFileSync(file, 'utf8'), 'validation_verdict');
+        rawVerdict = topHeaderValue(text, 'validation_verdict');
       } catch {
         rawVerdict = null;
       }

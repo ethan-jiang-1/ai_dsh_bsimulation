@@ -3,6 +3,7 @@ import path from 'node:path';
 import { GrammarError, RULE } from './document.mjs';
 import { assertContainedPath, canonicalPath } from './paths.mjs';
 import { readState } from './state.mjs';
+import { caseFiles } from './read.mjs';
 import { appendContained } from './write.mjs';
 
 const RECEIPT_FILE = 'logs/present.jsonl';
@@ -16,8 +17,8 @@ export function receiptPath(runDir) {
 function isBizSimCase(dir) {
   try {
     if (!fs.statSync(dir).isDirectory()) return false;
-    if (!fs.existsSync(path.join(dir, 'state.json'))) return false;
-    if (!fs.existsSync(path.join(dir, 'RUN_RECORD.md'))) return false;
+    const files = caseFiles(dir);
+    if (!files.exists('state.json') || !files.exists('RUN_RECORD.md')) return false;
     const state = readState(dir);
     return state?.agent_pack?.name === 'dsh-bizsim-pack';
   } catch {
@@ -77,10 +78,10 @@ export function appendPresentReceipt(runDir, row) {
 }
 
 export function readPresentReceipts(runDir) {
-  const file = receiptPath(runDir);
-  if (!fs.existsSync(file)) return [];
+  const files = caseFiles(runDir);
+  if (!files.exists(RECEIPT_FILE)) return [];
   const rows = [];
-  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+  for (const line of files.read(RECEIPT_FILE).split('\n')) {
     if (!line.trim()) continue;
     try {
       const row = JSON.parse(line);
@@ -119,7 +120,15 @@ export function findPresentReceipt(runDir, sessionId, relativeFile) {
  * `sessionId` names a path outside `runDir` or traverses an escaping symlink.
  */
 export function findReceiptContainmentError(runDir, sessionId) {
-  for (const row of readPresentReceipts(runDir).reverse()) {
+  let rows;
+  try {
+    rows = readPresentReceipts(runDir);
+  } catch (error) {
+    return error instanceof GrammarError
+      ? error
+      : new GrammarError(RULE.CONTAINMENT, `receipt file is unreadable: ${error.message}`);
+  }
+  for (const row of rows.reverse()) {
     if (row.session_id !== sessionId) continue;
     if (path.isAbsolute(row.path) || row.path.split('/').includes('..')) {
       try {

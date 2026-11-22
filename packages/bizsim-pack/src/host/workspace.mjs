@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { canonicalPath, insidePath } from '../lib/paths.mjs';
+import { caseFiles } from '../lib/read.mjs';
 import { runSetDir } from '../lib/workspace.mjs';
 
 /** A directory is a run bundle when it carries the machine state. */
@@ -110,7 +111,7 @@ export function sessionOwnerOf(run) {
   const file = path.join(run, 'state.json');
   let state;
   try {
-    state = JSON.parse(fs.readFileSync(file, 'utf8'));
+    state = JSON.parse(caseFiles(run).read('state.json'));
   } catch (error) {
     throw new Error(`cannot read ${file}: ${error.message}`);
   }

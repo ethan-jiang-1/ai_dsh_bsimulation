@@ -54,11 +54,14 @@ export const PATTERNS = [
   { id: 'structural has()', re: /\bhas\([^,]+,\s*['"`](##\s|-\s|\|\s)/ },
   {
     id: 'raw case read',
-    // Every read in a gate body and the two cockpit readers is a case read:
-    // it must go through `caseFiles`/`finalFile`, never a bare fs call.
+    // Every read in a gate body, the two cockpit readers, and the pack/receipt
+    // readers is a case read: it must go through `caseFiles`/`finalFile`, never
+    // a bare fs call.
     only: (rel) => rel.startsWith('packages/bizsim-pack/src/lib/gates/')
       || rel === 'packages/bizsim-pack/src/cockpit/projection.mjs'
-      || rel === 'packages/bizsim-pack/src/cockpit/process.mjs',
+      || rel === 'packages/bizsim-pack/src/cockpit/process.mjs'
+      || rel === 'packages/bizsim-pack/src/lib/pack.mjs'
+      || rel === 'packages/bizsim-pack/src/lib/present-receipt.mjs',
     re: /\bfs\.(?:existsSync|readFileSync|readdirSync)\s*\(/,
   },
   {
