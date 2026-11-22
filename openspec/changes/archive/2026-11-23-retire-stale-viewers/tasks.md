@@ -20,7 +20,7 @@
 ## Delivery Record
 
 - 外部行为: a case opened read-only retires a prior blank workspace viewer for that case; the run owner's blank session, the case, and `state.session_id` are unchanged, and the next new session cannot reuse the retired viewer.
-- 影响面: `packages/bizsim-pack/src/host/workspace.mjs`, `packages/bizsim-pack/src/cockpit/routes.mjs`, `packages/bizsim-pack/src/client/surfaces/actions.mjs`, `packages/bizsim-pack/src/client/constants.mjs`, `packages/bizsim-pack/src/client/client.js`, `tests/lib/host/host-workspace.spec.mjs`, `tests/contracts/cockpit-client.spec.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`
+- 影响面: `packages/bizsim-pack/src/host/workspace.mjs`, `packages/bizsim-pack/src/cockpit/routes.mjs`, `packages/bizsim-pack/src/client/surfaces/actions.mjs`, `packages/bizsim-pack/src/client/constants.mjs`, `packages/bizsim-pack/src/client/client.js`, `tests/lib/host/host-workspace.spec.mjs`, `tests/contracts/cockpit-client.spec.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `docs/spec-trace.md`
 - 验收面: L0 + L1
 - 证据等级: deterministic test
 - 实际跑了什么: host red `not ok 1 - enterSession view retires a prior blank viewer and leaves the owner session`（actual `[]` vs `['session-stale-0002']`）；client red（actual `undefined` vs `['session-stale']`）；green: host-workspace 14/14（含 another-run viewer + owner drafts）, cockpit-client 46/46, client-modules 4/4；`pnpm test:census` 185 suites；real entry: J10 在 fixture workspace 上打开 `case-rich` 后，`workspace.json` 的 `archivedSessionIds` 增加上述三个 id，`case-rich/state.json` 的 `session_id` 仍为 `session-a7dc…`；host 用例同时证明另一个 run 的旧 viewer 被退役、两个 run 的 owner 草案不被退役

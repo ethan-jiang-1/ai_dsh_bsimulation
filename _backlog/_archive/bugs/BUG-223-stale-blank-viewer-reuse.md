@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P1
 fix: retire-stale-viewers
+review: agent
+reviewed: 2026-11-23
+reviewer: subagent:b7487949-6a86-464b-9adb-13326d7c703d
+review_note: independent review PASS-WITH-FINDINGS; findings 1-4 fixed (any run-bound viewer, 200 cap, 2s budget/500ms reads, archive-sync diagnostic); finding 5 pre-existing; backlog:prove-red RED (not ok 1 - enterSession view retires a prior blank viewer and leaves the owner session) then GREEN; host 14/14, cockpit-client 46/46, client-modules 4/4; J12 page assertion unexecuted (probe cannot drive the New session control)
 ---
 
 # BUG-223: An existing blank view session is still reused by the new session

@@ -43,6 +43,7 @@ block instead of scanning the whole table.
 | cockpit | The cockpit stops polling when no subscriber remains | `tests/contracts/cockpit-client.spec.mjs` :: a late projection response does not rearm polling after unsubscribe |
 | cockpit | An unreadable brief is named as unreadable | `tests/lib/cockpit/brief-readiness.spec.mjs` :: a truncated brief is unreadable, not missing |
 | cockpit | The Cases page opens a transient viewer session | `tests/contracts/cockpit-client.spec.mjs` :: the cases page opens a transient viewer session |
+| cockpit | A read-only open retires prior blank viewers | `tests/lib/host/host-workspace.spec.mjs` :: enterSession view retires a prior blank viewer and leaves the owner session |
 | cockpit | A closed run with FINAL is summarized as delivered | `tests/lib/cockpit/cockpit-process.spec.mjs` :: a closed run with FINAL is summarized as delivered even after a gate exception |
 | cockpit | Every FINAL consumer gives the same answer | `tests/lib/cockpit/cockpit.e2e.mjs` :: process and brief agree with the final route on a symlinked FINAL |
 | deployment | A command acts on the target it declares | `tests/cli/command-arity.e2e.mjs` :: every command refuses a positional it does not take |

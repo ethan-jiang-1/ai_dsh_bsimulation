@@ -7,7 +7,7 @@ did not clean viewers created before that change. DSH's blank-session reuse sele
 a workspace member by `summary.blank && summary.cwd === workspace.path`, and reuse
 never starts a turn, so a pre-fix blank viewer is selected **every** time, not once.
 The no-case state is unreachable on any workspace that already has one
-([BUG-223](../../../_backlog/bugs/BUG-223-stale-blank-viewer-reuse.md); J12 fails
+([BUG-223](../../../../_backlog/_archive/bugs/BUG-223-stale-blank-viewer-reuse.md); J12 fails
 on `runtime/e2e-operator/project` with a viewer created five minutes before the
 previous fix).
 

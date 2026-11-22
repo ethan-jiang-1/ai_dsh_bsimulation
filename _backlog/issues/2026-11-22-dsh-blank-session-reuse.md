@@ -64,7 +64,7 @@ J12 的页面断言仍未采集：当前页面把「新会话」渲染成 `aria-
    的复现重跑 J12。
 3. **包侧 mitigation 已落地**：[BUG-185](../_archive/bugs/BUG-185-new-session-inherits-case.md) / `case-view-transient` 让 Cases
    打开的 viewer 不再挂到 workspace session 列表；**2026-11-23** 又由
-   [BUG-223](../bugs/BUG-223-stale-blank-viewer-reuse.md) / `retire-stale-viewers` 退役修复前
+   [BUG-223](../_archive/bugs/BUG-223-stale-blank-viewer-reuse.md) / `retire-stale-viewers` 退役修复前
    遗留的 blank 成员。本 issue 保留为上游语义改进（复用应看 effective directory），不是
    当前 bug 的阻塞。
 4. 采集 AC4：先单独修 `probes/e2e/journey.mjs` 的 New session 入口驱动（当前按钮是
