@@ -42,6 +42,41 @@ function statOf(file) {
   }
 }
 
+/** The directory entry, not what it resolves to: a symlinked run set is broken. */
+function lstatOf(file) {
+  try {
+    return fs.lstatSync(file);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolve the doctor's workspace without collapsing a broken run set into a
+ * workspace failure: the root can be fine while `runs` is a file or a symlink,
+ * and the run-set check is what should report that.
+ */
+function resolveDoctorWorkspace(requestedWorkspace) {
+  if (!requestedWorkspace) return { workspace: null, casesRoot: null, error: null };
+  try {
+    const resolved = workspaceOfInput(requestedWorkspace, 'argument');
+    return { workspace: resolved.workspace, casesRoot: resolved.runSet, error: null };
+  } catch (error) {
+    if (error.code !== 'runs-not-directory' && error.code !== 'symlink-runs') {
+      return { workspace: null, casesRoot: null, error: error.message };
+    }
+    try {
+      const root = path.resolve(requestedWorkspace);
+      if (fs.statSync(root).isDirectory()) {
+        return { workspace: root, casesRoot: path.join(root, 'runs'), error: null };
+      }
+    } catch {
+      /* fall through to the refusal */
+    }
+    return { workspace: null, casesRoot: null, error: error.message };
+  }
+}
+
 function isDirectory(file) {
   const stat = statOf(file);
   return Boolean(stat?.isDirectory());
@@ -220,16 +255,10 @@ export const doctor = {
       : (envWorkspace !== '' ? envWorkspace : (setup?.workspace?.path ?? null));
     // One resolver decides what a workspace input is: a run set passed here used
     // to read as `<input>/runs` and pass as a directory that does not exist.
-    let workspace = null;
-    let workspaceError = null;
-    if (requestedWorkspace) {
-      try {
-        workspace = workspaceOfInput(requestedWorkspace, 'argument').workspace;
-      } catch (error) {
-        workspaceError = error.message;
-      }
-    }
-    const casesRoot = workspace ? path.join(workspace, 'runs') : null;
+    const resolvedWorkspace = resolveDoctorWorkspace(requestedWorkspace);
+    const workspace = resolvedWorkspace.workspace;
+    const casesRoot = resolvedWorkspace.casesRoot;
+    const workspaceError = resolvedWorkspace.error;
     if ((process.env.BSIM_CASES || '').trim() !== '') {
       add('BSIM_CASES', false, 'BSIM_CASES was removed in 0.3.0; pass --workspace <project directory>');
     }
@@ -245,9 +274,11 @@ export const doctor = {
       }
     } else {
       add('workspace', isDirectory(workspace), workspace);
-      const runsStat = statOf(casesRoot);
+      const runsStat = lstatOf(casesRoot);
       if (runsStat && !runsStat.isDirectory()) {
-        add('run-set', false, `${casesRoot} is a file; bsim init cannot create the run set there; move it or choose another workspace`);
+        add('run-set', false, runsStat.isSymbolicLink()
+          ? `${casesRoot} is a symlink; the run set must be a real directory inside the workspace`
+          : `${casesRoot} is a file; bsim init cannot create the run set there; move it or choose another workspace`);
       } else {
         add('run-set', isDirectory(casesRoot) || writableParent(casesRoot), casesRoot);
       }

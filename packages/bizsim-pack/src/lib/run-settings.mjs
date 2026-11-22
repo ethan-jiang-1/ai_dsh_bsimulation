@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_LANGUAGE, assertLanguage } from './state.mjs';
+import { runSetDir } from './workspace.mjs';
 
 /** The workspace default settings file; `_*` is run-set meta. */
 export const RUN_SETTINGS_FILE = '_run-settings.json';
@@ -163,7 +164,7 @@ export function postureFromSettings(input) {
 }
 
 export function runSettingsPath(workspace) {
-  return path.join(workspace, 'runs', RUN_SETTINGS_FILE);
+  return path.join(runSetDir(workspace), RUN_SETTINGS_FILE);
 }
 
 /** Read the workspace default; a missing or malformed file is the default. */
@@ -184,7 +185,7 @@ export function readRunSettings(workspace) {
  */
 export function writeRunSettings(workspace, input) {
   validateRunSettingsInput(input);
-  const dir = path.join(workspace, 'runs');
+  const dir = runSetDir(workspace);
   fs.mkdirSync(dir, { recursive: true });
   const recorded = readRunSettings(workspace).locale;
   const requested = input !== null && typeof input === 'object' && 'locale' in input ? input.locale : undefined;

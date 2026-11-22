@@ -20,7 +20,7 @@ import {
   ensureRunsDir,
   writeRunSetMarker,
 } from '../../../src/lib/case-create.mjs';
-import { assertWorkspace } from '../workspace.mjs';
+import { assertWorkspace, runSetDir } from '../workspace.mjs';
 
 export const init = {
   usage: 'bsim init --workspace <dir> [--slug <s>] --bp <path> --type <quick_review|stress_test|decision_review> [--language <zh|en>] [--question <text>]',
@@ -66,7 +66,7 @@ export const init = {
     if (typeof question !== 'string' || question.trim() === '' || /[\r\n]/.test(question)) {
       throw new Error('question must be a non-empty single line');
     }
-    const runs = path.join(workspace, 'runs');
+    const runs = runSetDir(workspace);
     const runDir = path.join(runs, `case-${slug}`);
     if (fs.existsSync(runDir)) throw new Error(`case-${slug} already exists in ${runs}; choose another --slug`);
     ensureRunsDir(workspace);

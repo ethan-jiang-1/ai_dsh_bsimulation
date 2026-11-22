@@ -7,7 +7,7 @@ import { readQuestion } from '../../../src/lib/navigation.mjs';
 import { assertCaseRoot } from '../../../src/lib/paths.mjs';
 import { readState } from '../../../src/lib/state.mjs';
 import { expandHome, readSetup, setupProfiles } from '../env.mjs';
-import { qualifiesAsWorkspace, workspaceOfInput } from '../workspace.mjs';
+import { qualifiesAsWorkspace, runSetDir, workspaceOfInput } from '../workspace.mjs';
 
 const COLUMNS = ['case', 'run_type', 'phase', 'status', 'schema', 'updated_at', 'question'];
 
@@ -49,8 +49,9 @@ export function resolveWorkspace({ explicit = null } = {}) {
   }
   let dir = path.resolve(process.cwd());
   for (;;) {
+    const runSet = runSetDir(dir);
     if (qualifiesAsWorkspace(dir)) {
-      return { workspace: dir, root: path.join(dir, 'runs'), source: 'ancestor' };
+      return { workspace: dir, root: runSet, source: 'ancestor' };
     }
     const parent = path.dirname(dir);
     if (parent === dir) break;

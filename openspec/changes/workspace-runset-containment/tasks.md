@@ -14,7 +14,7 @@
   `runSettingsPath`, `readWorkspace`, and `bsim adopt` through it; the cases read
   route answers 400 with `{ error, code, path }`
 - [ ] 1.7 Update `checks/test/suite-census.json` for the new cases
-- [ ] 1.8 Update `docs/spec-trace.md` rows for the two modified deployment requirements
+- [ ] 1.8 Confirm `docs/spec-trace.md`: both modified requirements keep their existing rows (no requirement was added, no row edit); record the confirmation in the Delivery Record
 
 ## 2. Sighting
 
@@ -28,7 +28,7 @@
 ## Delivery Record
 
 - 外部行为: a workspace whose `runs` is a symlink or a non-directory is refused before the first write or read, naming the link and its target; `bsim init`, `bsim adopt`, the new-case route, the settings route, and the cases read route all refuse; an ordinary workspace and an absent `runs` keep their behavior.
-- 影响面: `packages/bizsim-pack/src/lib/workspace.mjs`, `packages/bizsim-pack/src/lib/case-create.mjs`, `packages/bizsim-pack/src/lib/run-settings.mjs`, `packages/bizsim-pack/src/cockpit/cases.mjs`, `packages/bizsim-pack/src/cockpit/routes.mjs`, `packages/bizsim-pack/scripts/bsim/commands/adopt.mjs`, `tests/cli/init-workspace.e2e.mjs`, `tests/lib/cockpit/new-case.e2e.mjs`, `tests/lib/cockpit/cockpit-cases.e2e.mjs`, `tests/lib/run/run-settings.spec.mjs`, `checks/test/suite-census.json`, `docs/spec-trace.md`
+- 影响面: `packages/bizsim-pack/src/lib/workspace.mjs`, `packages/bizsim-pack/src/lib/case-create.mjs`, `packages/bizsim-pack/src/lib/run-settings.mjs`, `packages/bizsim-pack/src/cockpit/cases.mjs`, `packages/bizsim-pack/src/cockpit/routes.mjs`, `packages/bizsim-pack/src/host/workspace.mjs`, `packages/bizsim-pack/scripts/bsim/commands/adopt.mjs`, `packages/bizsim-pack/scripts/bsim/commands/doctor.mjs`, `packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs`, `packages/bizsim-pack/scripts/bsim/commands/runs.mjs`, `tests/cli/init-workspace.e2e.mjs`, `tests/cli/workspace-resolve.spec.mjs`, `tests/lib/cockpit/new-case.e2e.mjs`, `tests/lib/cockpit/cockpit-cases.e2e.mjs`, `tests/lib/run/run-settings.spec.mjs`, `checks/test/suite-census.json`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: red/green and `prove-red` recorded after the fix

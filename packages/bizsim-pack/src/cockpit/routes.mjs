@@ -192,9 +192,17 @@ async function casesRoute(req, res) {
     send(res, 400, { error: `at most ${MAX_CASE_PATHS} paths` });
     return;
   }
-  // `readCase` degrades one bad bundle as a row and never throws, so the route
-  // has no separate backstop: malformed payloads above are already a 400.
-  send(res, 200, { cases: readCases(payload.paths) });
+  // `readCase` degrades one bad bundle as a row and never throws. A workspace
+  // whose `runs` is a symlink or a non-directory is a payload refusal: answer
+  // 400 rather than listing runs from outside the workspace.
+  let cases;
+  try {
+    cases = readCases(payload.paths);
+  } catch (error) {
+    send(res, 400, { error: error.message, code: error.code ?? 'cases-unreadable' });
+    return;
+  }
+  send(res, 200, { cases });
 }
 
 /**

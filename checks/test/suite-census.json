@@ -251,7 +251,7 @@
     },
     "tests/cli/init-workspace.e2e.mjs": {
       "lane": "e2e",
-      "tests": 7
+      "tests": 8
     },
     "tests/cli/lifecycle.e2e.mjs": {
       "lane": "e2e",
@@ -295,7 +295,7 @@
     },
     "tests/cli/workspace-resolve.spec.mjs": {
       "lane": "spec",
-      "tests": 12
+      "tests": 13
     },
     "tests/contracts/archive-authority.spec.mjs": {
       "lane": "spec",
@@ -503,7 +503,7 @@
     },
     "tests/lib/cockpit/cockpit-cases.e2e.mjs": {
       "lane": "e2e",
-      "tests": 16
+      "tests": 18
     },
     "tests/lib/cockpit/cockpit-process.spec.mjs": {
       "lane": "spec",
@@ -515,7 +515,7 @@
     },
     "tests/lib/cockpit/new-case.e2e.mjs": {
       "lane": "e2e",
-      "tests": 20
+      "tests": 22
     },
     "tests/lib/delivery/pack.e2e.mjs": {
       "lane": "e2e",
@@ -715,7 +715,7 @@
     },
     "tests/lib/run/run-settings.spec.mjs": {
       "lane": "spec",
-      "tests": 12
+      "tests": 13
     },
     "tests/lib/run/run.spec.mjs": {
       "lane": "spec",

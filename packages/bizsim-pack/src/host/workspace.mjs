@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { canonicalPath, insidePath } from '../lib/paths.mjs';
+import { runSetDir } from '../lib/workspace.mjs';
 
 /** A directory is a run bundle when it carries the machine state. */
 export function isRunDir(dir) {
@@ -14,8 +15,8 @@ export function isRunDir(dir) {
 /** Every run directly under `<workspace>/runs/`, dot and `_*` entries excluded. */
 function runsIn(workspace) {
   if (typeof workspace !== 'string' || workspace.trim() === '') return [];
-  const root = path.join(workspace, 'runs');
   try {
+    const root = runSetDir(workspace);
     return fs.readdirSync(root, { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && !entry.name.startsWith('_'))
       .map((entry) => path.join(root, entry.name))
@@ -90,7 +91,12 @@ export function resolveRunForSession(session, { workingDirectory = null, bound =
  * adds only the domain rule that the run set itself is not a run.
  */
 function runInsideWorkspace(run, workspace) {
-  const root = path.join(workspace, 'runs');
+  let root;
+  try {
+    root = runSetDir(workspace);
+  } catch {
+    return false;
+  }
   if (canonicalPath(root) === canonicalPath(run)) return false;
   return insidePath(root, run);
 }

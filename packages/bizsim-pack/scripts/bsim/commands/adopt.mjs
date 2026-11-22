@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { optionalText, validateFlags } from '../args.mjs';
-import { assertWorkspace } from '../workspace.mjs';
+import { assertWorkspace, runSetDir } from '../workspace.mjs';
 import { assertCaseSlug, ensureRunsDir } from '../../../src/lib/case-create.mjs';
 import { copyCaseInto } from '../../../src/lib/case-adopt.mjs';
 import { packRoot } from '../../../src/lib/paths.mjs';
@@ -34,15 +34,14 @@ export const adopt = {
     const slug = optionalText(flags, 'slug', null);
     const finalSlug = slug === null ? null : assertCaseSlug(slug);
     const name = finalSlug === null ? path.basename(source) : `case-${finalSlug}`;
-    const runs = path.join(workspace, 'runs');
+    const runs = runSetDir(workspace);
     const target = path.join(runs, name);
     // Reject an occupied target before creating the run set: a refused adopt
     // must not add `.gitignore` (or anything else) to the workspace. A source
     // that is already the target is occupied by the source itself.
     if (fs.existsSync(target)) throw new Error(`target already exists: ${target}`);
 
-    const runsDir = path.join(workspace, 'runs');
-    const runsExisted = fs.existsSync(runsDir);
+    const runsExisted = fs.existsSync(runs);
     ensureRunsDir(workspace);
     try {
       copyCaseInto(source, target);
@@ -54,12 +53,12 @@ export const adopt = {
       if (!runsExisted) {
         let entries = null;
         try {
-          entries = fs.readdirSync(runsDir);
+          entries = fs.readdirSync(runs);
         } catch {
           entries = null;
         }
         if (entries && entries.every((name) => name === '.gitignore' || name.startsWith('.adopt-'))) {
-          fs.rmSync(runsDir, { recursive: true, force: true });
+          fs.rmSync(runs, { recursive: true, force: true });
         }
       }
       throw error;

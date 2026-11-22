@@ -3,6 +3,7 @@ import path from 'node:path';
 import { briefStatus } from '../lib/brief.mjs';
 import { readQuestionSafe } from '../lib/navigation.mjs';
 import { readState } from '../lib/state.mjs';
+import { runSetDir } from '../lib/workspace.mjs';
 import { isRunDir, pendingHitl } from './projection.mjs';
 
 /** The client-side workspace bound the cases route accepts. */
@@ -86,7 +87,9 @@ function readWorkspace(pathValue) {
   if (isRunDir(dir)) {
     return { path: dir, isWorkspace: false, runs: [], legacyRun: true };
   }
-  const runsDir = path.join(dir, 'runs');
+  // The run set is a real directory inside the workspace; `runSetDir` refuses a
+  // symlink or non-directory, and `readCases` lets that refusal reach the route.
+  const runsDir = runSetDir(dir);
   let entries = [];
   try {
     entries = fs.readdirSync(runsDir, { withFileTypes: true });

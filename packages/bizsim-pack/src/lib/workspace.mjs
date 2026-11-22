@@ -23,6 +23,54 @@ export function qualifiesAsWorkspace(dir) {
   return qualifiesAsRunSet(path.join(dir, 'runs'));
 }
 
+/** A typed refusal: `code` is what the routes and doctor report. */
+function runSetRefusal(code, message) {
+  return Object.assign(new Error(message), { code });
+}
+
+/**
+ * The one owner of the run-set path: `<workspace>/runs` is a real directory
+ * inside the workspace. Missing is legal (the caller may create it); a directory
+ * is legal; a symlink or a non-directory is refused with the link and target
+ * named, so no consumer follows it to write or read outside the workspace.
+ *
+ * `lstat`, not `stat`: the point is the directory entry, not what it resolves to.
+ */
+export function runSetDir(workspace) {
+  const root = path.resolve(workspace);
+  const runs = path.join(root, 'runs');
+  let stat = null;
+  try {
+    stat = fs.lstatSync(runs);
+  } catch {
+    stat = null;
+  }
+  if (stat === null) return runs;
+  if (stat.isSymbolicLink()) {
+    let target = '';
+    try {
+      target = canonicalPath(runs);
+    } catch {
+      target = '';
+    }
+    throw runSetRefusal(
+      'symlink-runs',
+      `workspace ${root} has a symlinked runs directory (${runs} -> ${target || 'unresolved'}); `
+      + 'move the real run set into the workspace and pass the project directory',
+    );
+  }
+  if (!stat.isDirectory()) {
+    throw runSetRefusal(
+      'runs-not-directory',
+      stat.isFile()
+        ? `workspace ${root}: ${runs} is a file, not a run set directory; move it or choose another workspace`
+        : `workspace ${root} has a runs path that is not a directory (${runs}); `
+          + 'remove it or pass a project whose runs/ is a real directory',
+    );
+  }
+  return runs;
+}
+
 /**
  * The run-set refusal, shared by the read resolver and the write guard.
  *
@@ -59,9 +107,11 @@ export function workspaceOfInput(value, source = 'argument') {
   }
   if (!stat.isDirectory()) throw new Error(`workspace ${value} is not a directory`);
   // Keep the caller's spelling in the answer: a read path must not rewrite the
-  // directory a user typed.
+  // directory a user typed. The run-set path is validated before `refuseRunSet`
+  // reads it, so even that predicate cannot follow a link.
+  const runSet = runSetDir(resolved);
   refuseRunSet(resolved, value);
-  return { workspace: resolved, runSet: path.join(resolved, 'runs'), source };
+  return { workspace: resolved, runSet, source };
 }
 
 function requireDirectory(value, label) {
@@ -98,13 +148,14 @@ export function resolveTarget({
       return { kind: 'run', run: resolved, runSet: path.dirname(resolved), source };
     }
     if (qualifiesAsRunSet(resolved)) return { kind: 'runSet', runSet: resolved, source };
-    return { kind: 'workspace', workspace: resolved, runSet: path.join(resolved, 'runs'), source };
+    return { kind: 'workspace', workspace: resolved, runSet: runSetDir(resolved), source };
   }
 
   let dir = canonicalPath(cwd);
   for (;;) {
+    const runSet = runSetDir(dir);
     if (qualifiesAsWorkspace(dir)) {
-      return { kind: 'workspace', workspace: dir, runSet: path.join(dir, 'runs'), source: 'ancestor' };
+      return { kind: 'workspace', workspace: dir, runSet, source: 'ancestor' };
     }
     const parent = path.dirname(dir);
     if (parent === dir) break;
@@ -175,6 +226,7 @@ export function assertWorkspace(dir, { packRoot, home, create = false } = {}) {
       `workspace ${target} is a run bundle, not a project directory; pass ${project} as the workspace`,
     );
   }
+  runSetDir(target);
   refuseRunSet(target, dir);
   refuseProtected(target, { packRoot, home });
   return target;

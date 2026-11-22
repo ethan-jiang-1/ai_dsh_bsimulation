@@ -59,8 +59,8 @@ protected-root refusal that only sees the workspace root.
   `packages/bizsim-pack/src/cockpit/cases.mjs`,
   `packages/bizsim-pack/src/cockpit/routes.mjs`,
   `packages/bizsim-pack/scripts/bsim/commands/adopt.mjs`,
-  `openspec/specs/deployment/spec.md`, `docs/spec-trace.md`,
-  `checks/test/suite-census.json`, the four test files below.
+  `openspec/specs/deployment/spec.md`, `checks/test/suite-census.json`, the five test
+  files below.
 - Compatibility: a workspace that relied on a symlinked `runs` now fails closed
   with an actionable message; no other workspace changes. The cases read route
   answers 400 instead of returning rows read through the link.

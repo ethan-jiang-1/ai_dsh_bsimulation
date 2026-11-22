@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { RUN_SET_MARKER, packRoot } from './paths.mjs';
 import { RUN_TYPES } from './state.mjs';
+import { runSetDir } from './workspace.mjs';
 
 /**
  * The input rules every case-creation path shares: a slug, a run type, and the
@@ -32,7 +33,7 @@ export function assertRunType(runType) {
 
 /** Create `runs/` and its one-shot `*` gitignore; never touches an existing file. */
 export function ensureRunsDir(workspace) {
-  const runs = path.join(workspace, 'runs');
+  const runs = runSetDir(workspace);
   fs.mkdirSync(runs, { recursive: true, mode: 0o700 });
   const gitignore = path.join(runs, '.gitignore');
   if (!fs.existsSync(gitignore)) {

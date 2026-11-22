@@ -128,3 +128,25 @@ test('a directory that qualifies as both stays a workspace', () => {
   const resolved = workspaceOfInput(project);
   assert.equal(resolved.workspace, project);
 });
+
+test('a symlinked run set is refused by the resolver and the write guard', () => {
+  const base = tmp();
+  const outside = path.join(base, 'outside');
+  fs.mkdirSync(outside);
+  const project = path.join(base, 'project');
+  fs.mkdirSync(project);
+  fs.symlinkSync(outside, path.join(project, 'runs'), 'dir');
+
+  assert.throws(() => workspaceOfInput(project), /symlinked runs/);
+  assert.throws(() => assertWorkspace(project), /symlinked runs/);
+  assert.throws(() => resolveTarget({ explicit: project, env: null }), /symlinked runs/);
+
+  const fresh = path.join(base, 'fresh');
+  fs.mkdirSync(fresh);
+  assert.equal(workspaceOfInput(fresh).runSet, path.join(fresh, 'runs'), 'an absent runs/ is legal');
+
+  const fileWorkspace = path.join(base, 'file-workspace');
+  fs.mkdirSync(fileWorkspace);
+  fs.writeFileSync(path.join(fileWorkspace, 'runs'), 'not a directory\n');
+  assert.throws(() => workspaceOfInput(fileWorkspace), /not a run set directory/);
+});
