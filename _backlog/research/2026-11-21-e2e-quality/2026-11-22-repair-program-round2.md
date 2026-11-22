@@ -38,7 +38,7 @@ intent: 把第二轮 e2e 产出的 7 张缺陷卡收敛成有次序、可机械�
 | 卡 | 严重度 | 状态 | 复验（命令 → observed） |
 |---|---|---|---|
 | [BUG-192](../../bugs/BUG-192-final-containment-gate.md) | P1 | 调查中 | `cp -R runs/case-c2-e2e /tmp/…/case-final`，`deliverables/` 移到案例外再 symlink 回来，`bsim check --gate final` → **`PASS final`, exit 0** |
-| [BUG-193](../../bugs/BUG-193-workspace-runs-symlink-escape.md) | P1 | 调查中 | `ws/runs -> /tmp/…/outside`，`bsim init --workspace ws …` → **exit 0**，`outside/case-symlink-write` 出现 |
+| [BUG-193](../../_archive/bugs/BUG-193-workspace-runs-symlink-escape.md) | P1 | 调查中 | `ws/runs -> /tmp/…/outside`，`bsim init --workspace ws …` → **exit 0**，`outside/case-symlink-write` 出现 |
 | [BUG-194](../../bugs/BUG-194-corrupt-settings-overwrite.md) | P2 | 调查中 | 截断的 `_run-settings.json`，`readRunSettings(ws)` → **默认对象（`pace:"auto"`）**；读取本身不改字节，覆盖发生在页面挂载的 locale handoff |
 | [BUG-195](../../bugs/BUG-195-null-brief-reported-missing.md) | P2 | 调查中 | `DECISION.json` 内容 `null`，`buildProjection()` → **`completeness:"missing:brief"` + `why:"… is not written"`**，`errors: []` |
 | [BUG-196](../../bugs/BUG-196-retired-entry-sweep-leftovers.md) | P2 | 调查中 | `openspec/specs/cockpit/spec.md` Purpose 仍列 `新建推演`；`client/README.md` 仍写 “the create form”；`surfaces/cases.mjs` 无 `NewCaseForm`/`NewCaseTab` |

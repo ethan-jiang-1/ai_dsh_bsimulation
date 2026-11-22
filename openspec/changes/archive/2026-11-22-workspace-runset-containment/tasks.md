@@ -12,7 +12,7 @@
   symlink and non-directory refused with the link and target named)
 - [x] 1.6 Route `assertWorkspace`, `workspaceOfInput`, `resolveTarget`, `ensureRunsDir`,
   `runSettingsPath`, `readWorkspace`, and `bsim adopt` through it; the cases read
-  route answers 400 with `{ error, code, path }`
+  route answers 400 with `{ error, code }`
 - [x] 1.7 Update `checks/test/suite-census.json` for the new cases
 - [x] 1.8 Confirm `docs/spec-trace.md`: both modified requirements keep their existing rows (no requirement was added, no row edit); record the confirmation in the Delivery Record
 

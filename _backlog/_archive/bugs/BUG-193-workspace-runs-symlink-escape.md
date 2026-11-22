@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P1
 fix: workspace-runset-containment
+review: agent
+reviewed: 2026-11-22
+reviewer: subagent:e4b5d808-c414-43c4-a72f-7af4469b69bc
+review_note: backlog:prove-red BUG-193-workspace-runs-symlink-escape RED then GREEN; REVIEW PASS (subagent e4b5d808): init/adopt/new-case/settings/cases read all refuse a symlinked or non-directory runs; sweep leaves only the owner, the predicate, and doctor's diagnostic fallback; spec delta additive, no test bent. Nits: ancestor-walk fail-closed and the doctor fallback spelling recorded in design Risks; design Decision 5 payload and the card route repro aligned.
 ---
 
 # BUG-193: A workspace with a symlinked runs directory escapes the project for init, settings, cases, and adopt
@@ -67,20 +71,24 @@ boundary：普通 workspace 仍正常创建/读取；`runs` 是普通目录或�
 ```sh
 mkdir -p /tmp/ws /tmp/outside
 ln -s /tmp/outside /tmp/ws/runs
+printf '# bp\n' > /tmp/bp.md
 node packages/bizsim-pack/scripts/bsim/cli.mjs init \
   --workspace /tmp/ws --slug symlink-write --bp /tmp/bp.md --type quick_review
 ls /tmp/outside        # case-symlink-write
 ```
 
-路由复现（dev GUI 已启动）：
+路由复现（dev GUI 已启动；用独立的 `/tmp` workspace，不依赖本机 `runtime/`）：
 
 ```sh
-node probes/e2e/journey.mjs --url "$GUI_URL" --cdp http://127.0.0.1:9333 \
-  --workspace runtime/e2e-operator/project --out runtime/e2e/journey2   # 仅作入口
+mkdir -p /tmp/ws2 /tmp/outside2
+ln -s /tmp/outside2 /tmp/ws2/runs
+curl -s -X POST "$GUI_URL/bizsim/cases" -H 'content-type: application/json' \
+  -d '{"paths":["/tmp/ws2"]}'
+# -> 200 + 链接目标里的案件（修复后 400 {"code":"symlink-runs"}）
+curl -s -X POST "$GUI_URL/bizsim/run-settings" -H 'content-type: application/json' \
+  -d '{"workspace":"/tmp/ws2","settings":{"pace":"slow"}}'
+# -> 200 并写进 outside2（修复后 400）
 ```
-
-或直接向页面同源 `fetch('/bizsim/cases/new', ...)` / `fetch('/bizsim/run-settings', ...)`
-传上面的 workspace；Observed 见“症状”。
 
 ## 本该红的检查
 

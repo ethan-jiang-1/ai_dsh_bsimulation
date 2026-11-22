@@ -49,7 +49,7 @@ HTTP failure copy; a Windows symlink-privilege branch.
    longer create through a link. `runSettingsPath` joins the resolved path, so a
    new caller cannot bypass the rule by calling it directly.
 5. **The cases route refuses a posted workspace** whose `runs` is refused: 400
-   `{ error, code, path }`, no rows read through the link. `readCases` throws the
+   `{ error, code }` (the message names the path), no rows read through the link. `readCases` throws the
    typed refusal; the route catches it. A posted run directory keeps the existing
    `legacyRun` row; only project workspaces are validated.
 6. **No client change.** The Cases page already renders a failed refresh with a
@@ -81,6 +81,15 @@ HTTP failure copy; a Windows symlink-privilege branch.
 - Test fixtures need symlink creation; the suite already uses symlinks
   (`tests/cli/commands.spec.mjs`, `tests/cli/adopt.e2e.mjs`), so no new platform
   assumption is introduced.
+- The ancestor-discovery walk validates every ancestor's `runs` before it
+  qualifies it, so a symlinked or non-directory `runs` on a directory that is not
+  a workspace makes the walk refuse and names that ancestor, instead of silently
+  resolving an outer workspace. Deliberate fail-closed; the message names the
+  exact path a user must fix.
+- `bsim doctor` joins `<root>/runs` once in its broken-run-set fallback: the owner
+  refuses that path by design, and the `run-set` check has to name its shape
+  rather than collapse into a workspace failure. That one spelling is the
+  diagnostic, not a second resolver.
 
 ## Migration Plan
 
