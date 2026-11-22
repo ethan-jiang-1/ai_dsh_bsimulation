@@ -346,6 +346,7 @@ test('an escaping manual symlink is unreadable, not missing', () => {
   }
 });
 
+/** The drift set is derived: a shipped file cannot be missing from it. */
 test('the drift check covers every reference file the pack ships', () => {
   const runDir = freshRun('quick_review');
   const shipped = fs.readdirSync(path.join(packRoot(), 'scaffold/templates/run/reference')).sort();

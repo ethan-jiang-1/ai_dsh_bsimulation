@@ -12,6 +12,7 @@ const MANUAL_FILES = ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-pa
  * The reference files a run copies, derived from the pack's own scaffold: a new
  * file is covered the day it ships, never the day someone remembers the list.
  */
+/** Every reference file the pack ships; the drift loop iterates exactly this. */
 export function referenceFiles(root = packRoot()) {
   try {
     return fs.readdirSync(path.join(root, 'scaffold/templates/run/reference')).sort();
