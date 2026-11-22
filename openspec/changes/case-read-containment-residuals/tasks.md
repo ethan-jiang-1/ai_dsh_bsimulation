@@ -22,7 +22,7 @@
 ## Delivery Record
 
 - 外部行为: pack, publish, the host owner check, and the manual drift warning read case documents through the one containment reader; an escaping symlink fails G18 (or is reported unreadable) and never contributes outside content, while missing/malformed documents keep their existing degrade behavior.
-- 影响面: `packages/bizsim-pack/src/lib/pack.mjs`, `packages/bizsim-pack/src/lib/present-receipt.mjs`, `packages/bizsim-pack/src/lib/manual.mjs`, `packages/bizsim-pack/src/host/workspace.mjs`, `packages/bizsim-pack/src/lib/publish.mjs`, `checks/gates/document-only.mjs`, `tests/lib/delivery/pack.e2e.mjs`, `tests/lib/evidence/present-receipt.spec.mjs`, `tests/lib/host/host-workspace.spec.mjs`, `tests/lib/run/run.spec.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
+- 影响面: `packages/bizsim-pack/src/lib/pack.mjs`, `packages/bizsim-pack/src/lib/present-receipt.mjs`, `packages/bizsim-pack/src/lib/manual.mjs`, `packages/bizsim-pack/src/host/workspace.mjs`, `checks/gates/document-only.mjs`, `tests/lib/delivery/pack.e2e.mjs`, `tests/lib/evidence/present-receipt.spec.mjs`, `tests/lib/host/host-workspace.spec.mjs`, `tests/lib/run/run.spec.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: 先红：四条用例全红（pack 计数外部 basis、receipt 返回外部行、owner 取外部 session_id、manual 报 missing）；修复后 affected 95/95，全 lane 仅两条 release-record（重切后绿）；`raw case read` 规则新增 `lib/pack.mjs` 与 `lib/present-receipt.mjs`；census 更新。
