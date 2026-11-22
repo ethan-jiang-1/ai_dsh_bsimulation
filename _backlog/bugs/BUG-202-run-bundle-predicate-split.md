@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P2
 fix: run-bundle-predicate
@@ -65,12 +65,44 @@ run bundle 的拒绝不变；合法案件的 list/read 不变。
 
 ## 红绿证据
 
-（待修；本卡只登记。）
+- 先红: `52c7746e` 的 `node --test --test-name-pattern="the host and the cockpit agree on what a run bundle is" tests/lib/host/host-workspace.spec.mjs`：
+  `a state-only directory is not a renderable run bundle`——host 答 true、cockpit 答 false。
+- 后绿: 同一用例 PASS；host 11/11、cockpit 三个 suite 90/90；`pnpm verify` 21 gates PASS；
+  `pnpm test` 全 lane 仅两条 release-record（重切 `021f6c2a` 后全绿）。
+- 变异: `pnpm backlog:prove-red BUG-202-run-bundle-predicate-split` 在下面的反向补丁上 RED
+  （`not ok 1 - the host and the cockpit agree on what a run bundle is`），HEAD 上 GREEN。
+- 反向补丁（host 的本地 `isRunDir` 恢复）：
+
+```diff
+diff --git a/packages/bizsim-pack/src/host/workspace.mjs b/packages/bizsim-pack/src/host/workspace.mjs
+--- a/packages/bizsim-pack/src/host/workspace.mjs
++++ b/packages/bizsim-pack/src/host/workspace.mjs
+@@ -4,8 +4,14 @@
+ import { caseFiles, isRenderableRun } from '../lib/read.mjs';
+ import { runSetDir } from '../lib/workspace.mjs';
+ 
+-/** The renderable-run predicate shared with the cockpit (`lib/read.mjs`). */
+-export const isRunDir = isRenderableRun;
++/** A directory is a run bundle when it carries the machine state. */
++export function isRunDir(dir) {
++  try {
++    return fs.existsSync(path.join(dir, 'state.json'));
++  } catch {
++    return false;
++  }
++}
+ 
+ /** Every run directly under `<workspace>/runs/`, dot and `_*` entries excluded. */
+ function runsIn(workspace) {
+ 
+```
 
 ## 修复关联
 
-- 谓词 owner: `packages/bizsim-pack/src/lib/read.mjs`（`isRenderableRun`）
-- 两处入口: `packages/bizsim-pack/src/host/workspace.mjs`、`packages/bizsim-pack/src/cockpit/projection.mjs`
-- 拒绝规则保持: `lib/workspace.mjs` / `lib/paths.mjs` 的 `state.json` 判定（spec 的 run-bundle 定义）
+- 谓词 owner: `packages/bizsim-pack/src/lib/read.mjs`（`isRenderableRun`：两个文件 + containment）
+- 两处入口: `packages/bizsim-pack/src/host/workspace.mjs`（binding/runsIn）、
+  `packages/bizsim-pack/src/cockpit/projection.mjs`（`isRunDir` 委托）
+- 保持不动: `packages/bizsim-pack/src/lib/workspace.mjs` / `lib/paths.mjs` 的 `state.json` 拒绝规则
+  （spec 的 run-bundle 定义）
 - 回归: `tests/lib/host/host-workspace.spec.mjs`
-- change: 待编组（solo）
+- change: `run-bundle-predicate`
