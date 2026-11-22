@@ -45,10 +45,11 @@ boundary：普通 `.archive` 目录仍创建/使用；`.archive` 是 symlink/非
 ## 复现
 
 ```sh
-mkdir -p /tmp/ws/runs /tmp/outside
-cp -R runs/case-c2-e2e /tmp/ws/runs/case-x
+mkdir -p /tmp/ws
+bsim init --workspace /tmp/ws --slug x --bp tests/fixtures/bp/sample.md --type quick_review
+mkdir -p /tmp/outside
 ln -s /tmp/outside /tmp/ws/runs/.archive
-node packages/bizsim-pack/scripts/bsim/cli.mjs archive /tmp/ws/runs/case-x --yes
+bsim archive /tmp/ws/runs/case-x --yes
 ls /tmp/outside        # case-x__... + sidecar
 ```
 
@@ -70,7 +71,8 @@ BUG-214 只覆盖 purge audit 的叶节点，不覆盖 archive 的目标目录�
   source, destination, or destination parent. One owner: `lib/paths.mjs`; callers:
   `archiveCase`, `restoreCase`, `importCase`.
 - 同组: BUG-217-import-target-parent-symlink, BUG-218-restore-target-parent-symlink,
-  BUG-219-archive-symlink-source
+  BUG-219-archive-symlink-source, BUG-224-migrate-target-parent-symlink,
+  BUG-225-restore-symlink-source
 - 不并组: BUG-214 (purge audit leaf) is fixed by its own leaf guard; BUG-215 is a
   renderer's output boundary (`pack`), not a case move; BUG-221 is imported
   identity, not a path.

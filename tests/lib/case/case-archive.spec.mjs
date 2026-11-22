@@ -141,7 +141,7 @@ test('archive refuses a symlinked .archive destination', () => {
   try {
     assert.throws(
       () => archiveCase(runDir, { yes: true }),
-      /symlink|real directory/i,
+      /is a symlink ->/i,
       'a symlinked .archive is refused before the move',
     );
     assert.ok(fs.existsSync(runDir), 'the case stays in the run set');
@@ -166,7 +166,7 @@ test('archive refuses a symlinked source', () => {
   try {
     assert.throws(
       () => archiveCase(link, { yes: true }),
-      /symlink|real directory/i,
+      /is a symlink ->/i,
       'a symlinked case source is refused before the move',
     );
     assert.ok(fs.lstatSync(link).isSymbolicLink(), 'the link itself is not moved');
@@ -194,7 +194,7 @@ test('restore refuses a symlinked target parent', () => {
   try {
     assert.throws(
       () => restoreCase(archived.to, { to: target }),
-      /symlink|real directory/i,
+      /is a symlink ->/i,
       'a symlinked workspace component is refused before the move',
     );
     assert.ok(fs.existsSync(archived.to), 'the archived case stays in place');
@@ -202,6 +202,51 @@ test('restore refuses a symlinked target parent', () => {
   } finally {
     fs.rmSync(link, { force: true });
     fs.rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test('restore refuses a symlinked source', () => {
+  const runDir = caseDir();
+  const archived = archiveCase(runDir, { yes: true });
+  const archiveDir = path.dirname(archived.to);
+  const real = path.join(archiveDir, 'real-case');
+  fs.renameSync(archived.to, real);
+  fs.symlinkSync(real, archived.to);
+  const before = fs.readFileSync(path.join(real, 'state.json'));
+  try {
+    assert.throws(
+      () => restoreCase(archived.to),
+      /is a symlink ->/i,
+      'a symlinked archived case is refused before the move',
+    );
+    assert.ok(fs.lstatSync(archived.to).isSymbolicLink(), 'the link is not moved');
+    assert.equal(fs.existsSync(runDir), false, 'nothing lands in the run set');
+    assert.deepEqual(fs.readFileSync(path.join(real, 'state.json')), before, 'the real case is byte-identical');
+    assert.doesNotMatch(
+      fs.readFileSync(path.join(real, 'logs/checks.md'), 'utf8'),
+      /\| restore \|/,
+      'the audit row does not follow the link into the original case',
+    );
+  } finally {
+    fs.rmSync(archived.to, { force: true });
+    fs.rmSync(real, { recursive: true, force: true });
+  }
+});
+
+test('archive refuses a non-directory .archive', () => {
+  const runDir = caseDir();
+  const root = path.dirname(runDir);
+  const archiveDir = path.join(root, '.archive');
+  fs.writeFileSync(archiveDir, 'not a directory\n');
+  try {
+    assert.throws(
+      () => archiveCase(runDir, { yes: true }),
+      /not a directory/i,
+      'a file at .archive is refused by name',
+    );
+    assert.ok(fs.existsSync(runDir), 'the case stays in the run set');
+  } finally {
+    fs.rmSync(archiveDir, { force: true });
   }
 });
 

@@ -207,7 +207,7 @@
     },
     "tests/cli/archive.e2e.mjs": {
       "lane": "e2e",
-      "tests": 10
+      "tests": 11
     },
     "tests/cli/brief.e2e.mjs": {
       "lane": "e2e",
@@ -483,11 +483,11 @@
     },
     "tests/lib/case/case-archive.spec.mjs": {
       "lane": "spec",
-      "tests": 13
+      "tests": 15
     },
     "tests/lib/case/case-export.spec.mjs": {
       "lane": "spec",
-      "tests": 8
+      "tests": 9
     },
     "tests/lib/case/case-tar.spec.mjs": {
       "lane": "spec",

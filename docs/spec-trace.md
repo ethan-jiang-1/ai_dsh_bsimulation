@@ -151,6 +151,7 @@ block instead of scanning the whole table.
 | deployment | The resolved default home is a protected root | `tests/cli/init-workspace.e2e.mjs` :: init refuses the default global DSH home when DSH_HOME is unset |
 | deployment | Every DSH-owned home is a protected root | `tests/cli/init-workspace.e2e.mjs` :: init refuses the default global home even when another DSH_HOME is configured |
 | deployment | Setup verifies the profile dependency and preset skills | `tests/cli/setup.e2e.mjs` :: setup refuses a pack layer with no preset skills |
+| deployment | A case move judges the path components it was named | `tests/cli/commands-errors.e2e.mjs` :: migrate-case refuses a symlinked target parent |
 | run-protocol | Phases advance only through bsim | `tests/cli/surface.e2e.mjs` :: advance refuses a phase jump and leaves state unchanged |
 | run-protocol | state.json has exactly one writer | `tests/cli/concurrency.e2e.mjs` :: a held lock fails a second writer closed, then the writer proceeds |
 | run-protocol | BP and Basis are frozen | `tests/lib/run/run.spec.mjs` :: structure gate rejects a Basis changed after freeze |
@@ -208,6 +209,7 @@ block instead of scanning the whole table.
 | run-protocol | Run posture values are closed enums | `tests/lib/gates/frame-binding.spec.mjs` :: an unknown posture value fails |
 | run-protocol | The compass names the run posture | `tests/lib/run/navigation.e2e.mjs` :: the compass names a declared posture |
 | run-protocol | H0 creates the case from the BP it read | `tests/lib/run/run-settings.spec.mjs` :: the start skill sets the working directory before the bind |
+| run-protocol | The archive move is a real-directory operation | `tests/lib/case/case-archive.spec.mjs` :: archive refuses a symlinked .archive destination |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/gates/scenario.spec.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/gates/scenario.spec.mjs` :: derived metrics need a formula and a B-* input |
 | scenario-model | Derived metrics use a registered formula | `tests/lib/method/calc.spec.mjs` :: the registered formulas compute their declared values |

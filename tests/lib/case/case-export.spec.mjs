@@ -162,10 +162,27 @@ test('import refuses a symlinked target parent', () => {
   try {
     assert.throws(
       () => importCase(out, path.join(link, 'case-imported')),
-      /symlink|real directory/i,
+      /is a symlink ->/i,
       'a symlinked target parent is refused before the write',
     );
     assert.deepEqual(fs.readdirSync(outside), [], 'the case is not written through the link');
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('import creates a missing parent as real directories', () => {
+  const runDir = caseDir();
+  const out = path.join(path.dirname(runDir), 'case-missing-parent.tar');
+  exportCase(runDir, { out });
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-import-missing-'));
+  const target = path.join(base, 'a', 'b', 'case-imported');
+  try {
+    const result = importCase(out, target);
+    assert.equal(result.target, target);
+    assert.equal(fs.existsSync(path.join(target, 'state.json')), true);
+    assert.equal(fs.lstatSync(path.join(base, 'a')).isDirectory(), true, 'the created parent is a real directory');
+    assert.equal(fs.lstatSync(path.join(base, 'a')).isSymbolicLink(), false);
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }

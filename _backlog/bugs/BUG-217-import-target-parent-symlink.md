@@ -47,10 +47,12 @@ import 的 manifest/hash 校验不变。
 ## 复现
 
 ```sh
-mkdir -p /tmp/ws /tmp/outside
+mkdir -p /tmp/ws
+bsim init --workspace /tmp/ws --slug x --bp tests/fixtures/bp/sample.md --type quick_review
+mkdir -p /tmp/outside
 ln -s /tmp/outside /tmp/ws/link
-bsim export runs/case-c2-e2e --out /tmp/case.tar
-node packages/bizsim-pack/scripts/bsim/cli.mjs import /tmp/case.tar /tmp/ws/link/case-imported
+bsim export /tmp/ws/runs/case-x --out /tmp/case.tar
+bsim import /tmp/case.tar /tmp/ws/link/case-imported
 ls /tmp/outside        # case-imported
 ```
 

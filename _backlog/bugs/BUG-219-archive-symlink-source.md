@@ -45,10 +45,11 @@ boundary：普通目录仍 archive；source 是 symlink 时应拒绝且不移动
 ## 复现
 
 ```sh
-cp -R runs/case-c2-e2e /tmp/src-case
-mkdir -p /tmp/ws/runs
+mkdir -p /tmp/ws
+bsim init --workspace /tmp/ws --slug x --bp tests/fixtures/bp/sample.md --type quick_review
+mv /tmp/ws/runs/case-x /tmp/src-case        # 真案件移出 run set
 ln -s /tmp/src-case /tmp/ws/runs/case-link
-node packages/bizsim-pack/scripts/bsim/cli.mjs archive /tmp/ws/runs/case-link --yes
+bsim archive /tmp/ws/runs/case-link --yes
 ls -la /tmp/ws/runs/.archive       # symlink
 tail -1 /tmp/src-case/logs/checks.md  # archive row
 ```

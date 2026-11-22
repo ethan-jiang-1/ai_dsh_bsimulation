@@ -9,6 +9,7 @@
 | BUG-218 | restore `--to` names a symlinked workspace | the case moves outside the run set | `tests/lib/case/case-archive.spec.mjs :: restore refuses a symlinked target parent` |
 | BUG-219 | archive source is a symlink | the link is archived and the audit row lands in the original case | `tests/lib/case/case-archive.spec.mjs :: archive refuses a symlinked source` |
 | BUG-224 | migrate target names a symlinked workspace | the copy lands outside the run set | `tests/cli/commands-errors.e2e.mjs :: migrate-case refuses a symlinked target parent` |
+| BUG-225 | the archived case named by restore is a symlink | the link moves into the run set and the restore row lands in the target | `tests/lib/case/case-archive.spec.mjs :: restore refuses a symlinked source` |
 
 ## Context
 
@@ -40,7 +41,8 @@ refuse, name the link and its target, do not accept a second layout.
    (`requireDirectory`) instead of a second walker.
 2. **The boundary is the components the argument names.**
    - archive: the case source and `.archive` inside the run set;
-   - restore / migrate: `<workspace>`, `<workspace>/runs`, and the case leaf;
+   - restore / migrate: the archived source, `<workspace>`, `<workspace>/runs`,
+     and the case leaf;
    - import: the target parent and the leaf.
    Components *above* the named root are the environment: a client that reaches
    its workspace through a symlink keeps working.
@@ -74,6 +76,10 @@ refuse, name the link and its target, do not accept a second layout.
   and any ancestor walk would be OS-dependent.
 - The `.archive` non-directory refusal changes an `EEXIST` into a named refusal;
   the case was already safe, only the message improves.
+- `purgeCase` is a named non-member: it writes no case data and `rmSync` on a link
+  unlinks the entry rather than the target, so the contract here (a move that
+  carries the case) does not apply. If purge's audit or `--id` read ever trusts a
+  link, that is its own card.
 
 ## Migration Plan
 

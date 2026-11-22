@@ -13,6 +13,11 @@
   `migrate-case does not write through a symlinked parent`
 - [x] 1.8 `assertRealPath` in `lib/paths.mjs` (G18 walker + `requireDirectory`); call it in
   `archiveCase` (source, `.archive`), `restoreCase`, `importCase`, `migrateCase`
+- [ ] 1.10 Review gap (BUG-225): `tests/lib/case/case-archive.spec.mjs` :: `restore refuses a symlinked source`
+- [ ] 1.11 Review gap (BUG-225): `tests/cli/archive.e2e.mjs` :: `restore leaves a symlinked archived case alone`
+- [ ] 1.12 `restoreCase` guards the archived source (`assertRealPath(<runs root>, source)`)
+- [ ] 1.13 Boundary regressions: `import creates a missing parent as real directories`,
+  `archive refuses a non-directory .archive`; message oracles assert the link target is named
 - [x] 1.9 Update `checks/test/suite-census.json`; re-cut `_dist/安装手册.md` (`pnpm export-dist`)
 
 ## 2. Sighting
@@ -29,9 +34,9 @@
 - 影响面: `packages/bizsim-pack/src/lib/paths.mjs`, `packages/bizsim-pack/src/lib/case-archive.mjs`, `packages/bizsim-pack/src/lib/case-export.mjs`, `packages/bizsim-pack/scripts/bsim/commands/migrate.mjs`, `tests/lib/case/case-archive.spec.mjs`, `tests/lib/case/case-export.spec.mjs`, `tests/cli/archive.e2e.mjs`, `tests/cli/export.e2e.mjs`, `tests/cli/commands-errors.e2e.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
 - 验收面: L0
 - 证据等级: deterministic test
-- 实际跑了什么: 先红：10 个新 case 在未修树上失败，失败原因已记录；实现后同 10 个 case 与所在文件全绿（`case-archive.spec` 13/13、`case-export.spec` 8/8、`paths.spec` 31/31、`archive.e2e` 10/10、`export.e2e` 10/10、`commands-errors.e2e` 19/19）；`pnpm backlog:prove-red` 五张卡全部 RED→GREEN；全量 `pnpm test` 185 files 通过（0 fail）；`pnpm verify:fast` 19 gates PASS；re-cut 后 `release` 门禁转绿。真实 CLI 五个入口的 sighting 见 2.1。
-- 证据坐标: `tests/lib/case/case-archive.spec.mjs` :: `archive refuses a symlinked .archive destination`；`tests/lib/case/case-export.spec.mjs` :: `import refuses a symlinked target parent`；`tests/cli/commands-errors.e2e.mjs` :: `migrate-case refuses a symlinked target parent`
-- 先红检查: 未修树上 `archiveCase`/`restoreCase`/`importCase`/`migrateCase` 都成功返回并跟随链接；断言“必须 throw”失败，e2e 断言 exit 0 且 run set 外出现案件。
+- 实际跑了什么: 先红：首轮 10 个新 case 在未修树上失败；评审补 3 个（restore source + 两个 boundary）。实现后 `case-archive.spec` 16/16、`case-export.spec` 9/9、`paths.spec` 6/6、`archive.e2e` 11/11、`export.e2e` 10/10、`commands-errors.e2e` 19/19；`pnpm backlog:prove-red` 六张卡全部 RED→GREEN；全量 `pnpm test` 通过；`pnpm verify:fast` 19 gates PASS；re-cut 后 `release` 门禁转绿。真实 CLI 六个入口的 sighting 见 2.1。
+- 证据坐标: `tests/lib/case/case-archive.spec.mjs` :: `archive refuses a symlinked .archive destination`；`tests/lib/case/case-export.spec.mjs` :: `import refuses a symlinked target parent`；`tests/cli/commands-errors.e2e.mjs` :: `migrate-case refuses a symlinked target parent`；`tests/lib/case/case-archive.spec.mjs` :: `restore refuses a symlinked source`
+- 先红检查: 未修树上 `archiveCase`/`restoreCase`/`importCase`/`migrateCase` 都成功返回并跟随链接（含 restore 的源侧：链接被移入 run set、restore 行写回原案件）；断言“必须 throw”失败，e2e 断言 exit 0 且 run set 外出现案件。
 - 未执行的检查: none
 
 ## Deviation Register

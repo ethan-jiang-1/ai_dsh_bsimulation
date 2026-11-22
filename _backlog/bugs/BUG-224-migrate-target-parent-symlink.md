@@ -43,11 +43,11 @@ boundary：普通 `<workspace>/runs/case-x` 目标仍工作；非空目标仍拒
 ## 复现
 
 ```sh
-mkdir -p /tmp/ws/runs /tmp/outside/runs
-cp -R runs/case-c2-e2e /tmp/ws/runs/case-m
+mkdir -p /tmp/ws
+bsim init --workspace /tmp/ws --slug x --bp tests/fixtures/bp/sample.md --type quick_review
+mkdir -p /tmp/outside/runs
 ln -s /tmp/outside /tmp/ws/link
-node packages/bizsim-pack/scripts/bsim/cli.mjs migrate-case \
-  /tmp/ws/runs/case-m /tmp/ws/link/runs/case-moved
+bsim migrate-case /tmp/ws/runs/case-x /tmp/ws/link/runs/case-moved
 ls /tmp/outside/runs        # case-moved
 ```
 

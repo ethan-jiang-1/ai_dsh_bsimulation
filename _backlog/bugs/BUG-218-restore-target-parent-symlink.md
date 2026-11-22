@@ -40,10 +40,13 @@ run set 内仍拒绝（BUG-209）；目标父目录是 symlink 时应拒绝或 c
 ## 复现
 
 ```sh
-mkdir -p /tmp/ws/runs /tmp/outside/runs
-# 先用正常 archive 造一个 case
+mkdir -p /tmp/ws
+bsim init --workspace /tmp/ws --slug x --bp tests/fixtures/bp/sample.md --type quick_review
+bsim archive /tmp/ws/runs/case-x --yes
+ARCHIVED=$(ls -d /tmp/ws/runs/.archive/case-x__* | grep -v '\.json$')
+mkdir -p /tmp/outside/runs
 ln -s /tmp/outside /tmp/ws/link
-bsim restore /tmp/ws/runs/.archive/<case> --to /tmp/ws/link/runs/restored
+bsim restore "$ARCHIVED" --to /tmp/ws/link/runs/restored
 ls /tmp/outside/runs     # restored
 ```
 

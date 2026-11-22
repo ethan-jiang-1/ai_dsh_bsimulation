@@ -8,8 +8,14 @@
 when an existing path component they were named is a symbolic link, and SHALL
 name the link and its target. A missing component SHALL be created as a real
 directory. The named boundary SHALL be `<workspace>` for `migrate-case` and
-`restore --to`, and the target's parent for `import`; a symlink above it SHALL
-NOT fail the command.
+`restore --to`, the archived case itself for `bsim restore <archived>`, and the
+target's parent for `import`; a symlink above it SHALL NOT fail the command.
+
+#### Scenario: A symlinked archived case
+
+- **WHEN** `bsim restore <archived>` names a symbolic link inside `.archive`
+- **THEN** the command refuses naming the link and its target, moves nothing, and
+  the real case keeps its bytes and gains no restore audit row
 
 #### Scenario: A symlinked import parent
 

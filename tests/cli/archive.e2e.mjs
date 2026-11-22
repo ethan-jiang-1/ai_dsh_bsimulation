@@ -177,3 +177,27 @@ test('restore does not move through a symlinked parent', () => {
     fs.rmSync(outside, { recursive: true, force: true });
   }
 });
+
+test('restore leaves a symlinked archived case alone', () => {
+  const runDir = withCase();
+  const archived = JSON.parse(bsim(['archive', runDir, '--yes', '--json']).stdout);
+  const runs = path.dirname(path.dirname(archived.to));
+  const real = path.join(runs, '.archive', 'real-case');
+  fs.renameSync(archived.to, real);
+  fs.symlinkSync(real, archived.to);
+  try {
+    const refused = bsim(['restore', archived.to]);
+    assert.notEqual(refused.status, 0, 'a symlinked archived case must not restore');
+    assert.match(refused.stderr, /symlink/i);
+    assert.ok(fs.lstatSync(archived.to).isSymbolicLink(), 'the link stays in the archive');
+    assert.equal(fs.existsSync(runDir), false, 'nothing lands in the run set');
+    assert.doesNotMatch(
+      fs.readFileSync(path.join(real, 'logs/checks.md'), 'utf8'),
+      /\| restore \|/,
+      'the audit row does not follow the link',
+    );
+  } finally {
+    fs.rmSync(archived.to, { force: true });
+    fs.rmSync(real, { recursive: true, force: true });
+  }
+});

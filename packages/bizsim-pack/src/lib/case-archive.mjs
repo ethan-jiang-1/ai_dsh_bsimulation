@@ -119,6 +119,9 @@ export function restoreCase(archivedDir, { to = null } = {}) {
   const source = path.resolve(archivedDir);
   if (!fs.existsSync(source) || !fs.statSync(source).isDirectory()) throw new Error(`archived case not found: ${source}`);
   if (!isArchivedDir(source)) throw new Error(`not an archived case (parent must be ${ARCHIVE_DIR}): ${source}`);
+  // The archived case it was named is a real directory too: a link here would move
+  // the link into the run set and write the restore row into its target.
+  assertRealPath(path.dirname(path.dirname(source)), source, { label: 'restore source' });
   const state = readState(source);
   const sidecarFile = sidecarFor(source);
   let sidecar = null;

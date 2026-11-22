@@ -15,7 +15,10 @@ resolves to:
 - `bsim import <tar> <ws>/link/case` writes the new case outside the named parent
   ([BUG-217](../../../_backlog/bugs/BUG-217-import-target-parent-symlink.md));
 - `bsim migrate-case <old> <ws>/link/runs/case` does the same for a migration
-  ([BUG-224](../../../_backlog/bugs/BUG-224-migrate-target-parent-symlink.md)).
+  ([BUG-224](../../../_backlog/bugs/BUG-224-migrate-target-parent-symlink.md));
+- `bsim restore <archived>` with a symlinked archived case moves the link and
+  writes the restore row into its target
+  ([BUG-225](../../../_backlog/bugs/BUG-225-restore-symlink-source.md)).
 
 Every one of them passes `assertCaseTarget`/`assertRunSetChild`, which judge the
 spelling (`basename(dirname(target)) === 'runs'`), not the location. Each caller
@@ -27,6 +30,7 @@ G17/G18 for case-internal paths — the case *move* never asked it.
 - 入口: `bsim archive <runs>/case-x --yes` (symlinked `.archive`),
   `bsim archive <runs>/case-link --yes` (symlinked case),
   `bsim restore <archived> --to <ws>/link/runs/x`,
+  `bsim restore <archived>` (symlinked archived case),
   `bsim import <tar> <ws>/link/case`,
   `bsim migrate-case <old> <ws>/link/runs/case`.
 - 看到: each command exits non-zero, names the symbolic link and its target, and
@@ -41,9 +45,9 @@ G17/G18 for case-internal paths — the case *move* never asked it.
 - One `assertRealPath(anchor, target)` guard in `lib/paths.mjs` on the G18 walker:
   every existing component the command was named must be a real directory, and a
   symlinked component is refused by name.
-- `archiveCase` guards the case source and `.archive`; `restoreCase` guards
-  `<workspace>/runs/<case>`; `importCase` guards the target parent and leaf;
-  `migrateCase` guards its `<workspace>/runs/<case>` target.
+- `archiveCase` guards the case source and `.archive`; `restoreCase` guards the
+  archived case source and `<workspace>/runs/<case>`; `importCase` guards the
+  target parent and leaf; `migrateCase` guards its `<workspace>/runs/<case>` target.
 - Two contract clauses: `deployment` (import/migrate/restore targets) and
   `run-protocol` (archive source and destination).
 - 明确不做：no canonicalize-and-continue (a second layout is refused, not accepted);
@@ -86,13 +90,13 @@ G17/G18 for case-internal paths — the case *move* never asked it.
 - this_change: none
 - carried_issues: `BUG-217-import-target-parent-symlink`,
   `BUG-218-restore-target-parent-symlink`, `BUG-219-archive-symlink-source`,
-  `BUG-224-migrate-target-parent-symlink`
+  `BUG-224-migrate-target-parent-symlink`, `BUG-225-restore-symlink-source`
 - why_this_many: one contract — a case command judges the path components it was
-  named, and every named component must be a real directory; five symptoms, one
+  named, and every named component must be a real directory; six symptoms, one
   guard, one landing.
-- not_split_because: the guard and its five call sites are one diff; the members
-  differ only in which named component is the link (source, destination
-  directory, destination parent, workspace/run-set chain).
+- not_split_because: the guard and its call sites are one diff; the members differ
+  only in which named component is the link (source, destination directory,
+  destination parent, archived source, workspace/run-set chain).
 - landing_order: 1/1.
 
 ## Change Focus
