@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P2
 fix: per-item-completeness
+review: agent
+reviewed: 2026-11-23
+reviewer: subagent:4b65b2ba-262b-4f0d-a0a4-21adf7808fbb
+review_note: backlog:prove-red BUG-211-receipt-batch-aborts-on-one RED then GREEN; carried BUG-213-manual-drift-skips-communication (RED then GREEN). REVIEW PASS (subagent 4b65b2ba): each append failure stays isolated and is reported through onSkip/logger, the drift set is derived from the scaffold with the legacy skip intact, no extra behavior change, and the only pre-archive red is the two new proof rows. Findings addressed after PASS: the batch test asserts the reported half, referenceFiles filters regular files and raises a read failure instead of passing silently, the stacked doc blocks are one, and the drift test consumes the derived list.
 ---
 
 # BUG-211: one unreadable case aborts the whole present-receipt batch

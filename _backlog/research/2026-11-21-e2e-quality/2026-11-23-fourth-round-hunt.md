@@ -122,6 +122,12 @@ verify warning、mutants 存活、spec-trace 未覆盖 requirement、openspec �
 `RUN_SCHEMA_VERSION`）；README 改为 Thirty-three，run-gates 改为 v11（v10 作为 supported older
 schema 保留场景）。评审 PASS；跟进：v11 当前 schema 场景补齐、schema 守卫在整句消失时也失败。
 
+### 修复结果（change D）
+`per-item-completeness` 归档，BUG-211/213 已修。receipt 批量 per-file 隔离（拒绝经 `onSkip` 上报，
+不 throw into session）；drift 清单从 scaffold 派生（`referenceFiles()`，缺失目录=空集、其它读失败抛出）。
+评审 PASS；跟进：批量测试断言“上报的一半”、`referenceFiles` 过滤普通文件并 fail-closed、
+文档块合一、drift 用例消费派生清单。
+
 ## 缺陷门槛（同前，不放宽）
 
 契约引用 + 确定性复现（test / CLI / e2e）+ 根因（机制，非位置）+ 边界 + falsifier。

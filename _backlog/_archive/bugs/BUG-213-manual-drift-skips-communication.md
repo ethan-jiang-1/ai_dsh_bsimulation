@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P2
 fix: per-item-completeness
+review: agent
+reviewed: 2026-11-23
+reviewer: subagent:4b65b2ba-262b-4f0d-a0a4-21adf7808fbb
+review_note: backlog:prove-red BUG-213-manual-drift-skips-communication RED then GREEN; cluster carried by BUG-211-receipt-batch-aborts-on-one.
 ---
 
 # BUG-213: the manual drift check skips reference/COMMUNICATION.md
