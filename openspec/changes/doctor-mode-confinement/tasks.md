@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: `bsim doctor` reports the recorded profile mode and warns when a shared profile has no workspace confinement, as its guide documents; every existing check, id, and the exit code are unchanged.
-- 影响面: `packages/bizsim-pack/scripts/bsim/commands/doctor.mjs`, `tests/cli/doctor-checks.e2e.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
+- 影响面: `packages/bizsim-pack/scripts/bsim/commands/doctor.mjs`, `tests/cli/doctor-checks.e2e.mjs`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: 先红：`doctor --json` 里没有 mode/confinement 两项；修复后测试绿，setup/doctor 16/16；`--json` 多两项；既有检查与退出码不变。

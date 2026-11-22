@@ -47,3 +47,14 @@ test('doctor names the profile mode and warns when a shared profile is unconfine
   assert.equal(byId.get('confinement').level, 'warning', 'shared + unconfined is a WARN');
   assert.equal(byId.get('confinement').ok, false);
 });
+
+test('a dedicated profile has no confinement warning', () => {
+  const { home, workspace } = homeWith({ profileMode: 'dedicated', workspaceConfined: true });
+  const result = bsim(['doctor', '--workspace', workspace, '--no-port', '--json'], { DSH_HOME: home });
+  const payload = JSON.parse(result.stdout);
+  const confinement = payload.checks.find((check) => check.id === 'confinement');
+  assert.ok(confinement, 'doctor always reports confinement');
+  assert.equal(confinement.ok, true);
+  assert.equal(confinement.level, 'warning', 'the check keeps its level vocabulary');
+});
+
