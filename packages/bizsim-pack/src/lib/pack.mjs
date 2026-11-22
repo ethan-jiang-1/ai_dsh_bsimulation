@@ -220,16 +220,18 @@ function validationAppendix(runDir, c) {
     : [`- ${c.notProvided}`];
 }
 
-function footer(runDir, state, brief, c) {
-  let final = null;
+/** The FINAL label every page variant shares: a symlinked FINAL reads as absent. */
+function finalLabel(runDir, c) {
   try {
-    final = finalFile(runDir);
+    return finalFile(runDir).isFile ? 'deliverables/FINAL.md' : c.notProvided;
   } catch {
-    // A FINAL that resolves outside the case is not a deliverable; report absent.
-    final = null;
+    return c.notProvided;
   }
+}
+
+function footer(runDir, state, brief, c) {
   return [
-    line('FINAL', final?.isFile ? 'deliverables/FINAL.md' : c.notProvided, c),
+    line('FINAL', finalLabel(runDir, c), c),
     line(c.caseLabel, text(state.run_id, path.basename(runDir)), c),
     line(c.asOf, text(state.updated_at, c.notProvided), c),
     line(c.digest, text(brief?.brief_digest, text(brief?.provenance?.source_basis_digest, c.notProvided)), c),
@@ -243,7 +245,7 @@ function legacyPage(runDir, state, c) {
     line(c.caseLabel, text(state.run_id, path.basename(runDir)), c),
     line(c.statusLabel, c.legacyStatus, c),
     `- ${c.legacyNote}`,
-    line('FINAL', fs.existsSync(path.join(runDir, 'deliverables/FINAL.md')) ? 'deliverables/FINAL.md' : c.notProvided, c),
+    line('FINAL', finalLabel(runDir, c), c),
     '',
   ].join('\n');
 }
@@ -255,7 +257,7 @@ function notReadyPage(runDir, state, c) {
     line(c.caseLabel, text(state.run_id, path.basename(runDir)), c),
     line(c.statusLabel, c.notReady, c),
     line(c.missingLabel, 'assessment/DECISION.json', c),
-    line('FINAL', fs.existsSync(path.join(runDir, 'deliverables/FINAL.md')) ? 'deliverables/FINAL.md' : c.notProvided, c),
+    line('FINAL', finalLabel(runDir, c), c),
     '',
   ].join('\n');
 }
