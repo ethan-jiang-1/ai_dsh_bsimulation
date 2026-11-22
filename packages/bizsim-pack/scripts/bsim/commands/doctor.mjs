@@ -128,6 +128,16 @@ function setupRecordChecks({ setup, home, profile, allProfiles, add }) {
     add('setup-profile', sameProfile, sameProfile
       ? setup.profile
       : `setup.json records profile ${setup.profile}, selected ${profile}; rerun bsim setup`);
+    // The guide promises these two: a recorded mode, and a WARN when a shared
+    // profile is not confined to the workspace.
+    const mode = typeof setup.profileMode === 'string' ? setup.profileMode : 'dedicated (not recorded)';
+    add('mode', true, mode);
+    const shared = setup.profileMode === 'shared';
+    const confined = setup.workspaceConfined === true;
+    add('confinement', !shared || confined, shared && !confined
+      ? 'a shared profile without workspace confinement can write outside the project; rerun bsim setup with a dedicated profile or confinement'
+      : (confined ? 'workspace confinement is on' : 'a dedicated profile confines the workspace'),
+    'warning');
   } else if (allProfiles.length === 0 && fs.existsSync(setupPath(home))) {
     add('setup-record', false,
       `${setupPath(home)} holds no profile records; rerun bsim setup`,

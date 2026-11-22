@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-22
 severity: P1
-fix: none
+fix: doctor-mode-confinement
 ---
 
 # BUG-208: doctor-mode-confinement
