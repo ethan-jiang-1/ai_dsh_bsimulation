@@ -29,7 +29,7 @@ document in the reading column. Every title comes from the `bizsim` dictionary
 | `shell.mjs` | `CockpitShell`, `SHELL`, and the surface CSS |
 | `helpers.mjs` | time, ask fold, tone, brand marks |
 | `surfaces/brief.mjs` | Brief and Decision documents |
-| `surfaces/cases.mjs` | the Cases page and the create form |
+| `surfaces/cases.mjs` | the Cases page |
 | `surfaces/actions.mjs` | open/choose/create entry actions |
 | `surfaces/process.mjs` | the Process page and document |
 | `surfaces/settings.mjs` | the settings page and composer entry |

@@ -1420,12 +1420,20 @@ test('the retired entry has no live carrier', () => {
   }
   const guide = b.dictionaries().en['tab.guide'];
   assert.ok(docs.includes(guide), `the documented tabs omit the guide title "${guide}"`);
+  // A spec requirement may quote the retired entry in a negative rule; the
+  // Purpose must not. This is the carrier the sweep missed.
+  const specText = fs.readFileSync(at('openspec/specs/cockpit/spec.md'), 'utf8');
+  const purpose = specText.slice(specText.indexOf('## Purpose'), specText.indexOf('## Requirements'));
+  const retired = new RegExp(['新', '建推演'].join('') + '|New simulation');
+  assert.doesNotMatch(purpose, retired, 'the spec Purpose names the retired entry');
+  assert.ok(purpose.includes(guide), 'the spec Purpose names the live guide title');
 
   // The carrier set is the tracked tree, not a hand-written list: only recorded
-  // history, the ledger, and the two files that assert the absence may name it.
-  const retired = new RegExp(['新', '建推演'].join('') + '|New simulation');
+  // history, the ledger, the specs (a negative requirement may quote it), and the
+  // two files that assert the absence may name it.
   const excluded = (rel) => rel.startsWith('_backlog/')
     || rel.startsWith('openspec/changes/')
+    || rel.startsWith('openspec/specs/')
     || rel === 'docs/decisions.md'
     || rel === 'packages/bizsim-pack/CHANGELOG.md'
     || rel === 'tests/contracts/cockpit-client.spec.mjs'

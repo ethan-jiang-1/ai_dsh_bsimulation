@@ -3,7 +3,7 @@
 ## Purpose
 
 Define the read-only cockpit: one host run projection, four right-sidebar tabs
-(`BizSim Cockpit`, `Cases`, `Process`, and `新建推演`), and one Decision view,
+(`BizSim Cockpit`, `Cases`, `Process`, and `Run settings`), and one Decision view,
 with no browser filesystem scan and no write path.
 
 ## Requirements
