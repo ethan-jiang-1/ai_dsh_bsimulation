@@ -639,7 +639,7 @@
     },
     "tests/lib/host/host-receipt.spec.mjs": {
       "lane": "spec",
-      "tests": 5
+      "tests": 6
     },
     "tests/lib/host/host-session-link.spec.mjs": {
       "lane": "spec",
@@ -735,7 +735,7 @@
     },
     "tests/lib/run/run.spec.mjs": {
       "lane": "spec",
-      "tests": 26
+      "tests": 27
     },
     "tests/lib/run/state.e2e.mjs": {
       "lane": "e2e",

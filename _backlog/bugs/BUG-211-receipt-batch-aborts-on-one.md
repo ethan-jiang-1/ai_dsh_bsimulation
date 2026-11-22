@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-22
 severity: P2
-fix: none
+fix: per-item-completeness
 ---
 
 # BUG-211: one unreadable case aborts the whole present-receipt batch

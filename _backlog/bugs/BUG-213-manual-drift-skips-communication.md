@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-22
 severity: P2
-fix: none
+fix: per-item-completeness
 ---
 
 # BUG-213: the manual drift check skips reference/COMMUNICATION.md

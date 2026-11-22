@@ -8,6 +8,8 @@ import { freshRun } from '../../helpers/run.mjs';
 
 const SESSION = 'session-host-0001';
 
+// Each case stands alone: a refused append is reported, never fatal to the batch.
+
 function eventFor(runDir, name = 'deliverables/FINAL.md') {
   return {
     type: 'deliverables/presented',

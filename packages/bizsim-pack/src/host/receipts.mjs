@@ -9,8 +9,8 @@ import { sessionIdOf } from './session-link.mjs';
 /**
  * Stamp one receipt per presented file that belongs to a BizSim case.
  *
- * The host half is a passive observer: it never blocks the session event and
- * never writes `state.json`. A file outside a case, a missing session id, or a
+ * The host half is a passive observer: it never blocks the session event, never
+ * writes `state.json`, and isolates one case's refusal from the rest of the event. A file outside a case, a missing session id, or a
  * malformed event is skipped; publish still has the log fallback.
  */
 export function recordPresentEvent({ session, event, onSkip = null }) {
