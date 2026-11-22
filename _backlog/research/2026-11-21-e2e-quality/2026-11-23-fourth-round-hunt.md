@@ -83,6 +83,14 @@ verify warning、mutants 存活、spec-trace 未覆盖 requirement、openspec �
   - 扫过但**无缺陷**：dom-replay 的截图/无 undefined 文案；client 对 `run-set-as-workspace` 的
     runSet 面板；`/bizsim/session/enter` 的 4xx 映射（前轮）。
 
+- **第 4 轮 sweep（枚举/常量 ↔ 规格）**：
+  - run-gates 的 brief 要求仍写 “current `run_schema_version` (v10)”，而
+    `RUN_SCHEMA_VERSION = 11`、`bsim init` 写 11、run-protocol 已有 v11 要求 → **BUG-212**（P2）。
+  - 对照无缺陷：`PHASES`、`RUN_TYPES`、`FEEDBACK_ROUTES`（polish|rerun|new_run|new_project|
+    human_decision）、`DECISION_TYPES`/options、`LANGUAGES` 与规格一致；
+    `isSupportedSchema` 由 `RUN_SCHEMA_VERSION` 派生（v7..v11），不存在“v11 反而不受支持”
+    的陷阱；`bsim brief --write` 对缺失/`null` brief 各给正确诊断。
+
 ## 缺陷门槛（同前，不放宽）
 
 契约引用 + 确定性复现（test / CLI / e2e）+ 根因（机制，非位置）+ 边界 + falsifier。
