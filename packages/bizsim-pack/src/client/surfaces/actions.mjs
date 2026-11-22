@@ -6,9 +6,23 @@ export function openCase(ctx, workspaceId, runPath, options) {
         return Promise.reject(new Error('sessions.create is unavailable'));
       }
       var mode = options && options.view ? 'view' : 'bind';
+      var workspacePath = options && options.workspacePath;
+      if (!workspacePath) {
+        var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
+        var listed = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === 'function'
+          ? workspaces.list.getSnapshot()
+          : null;
+        var match = listed && Array.isArray(listed.items)
+          ? listed.items.find(function (item) { return item.workspaceId === workspaceId; })
+          : null;
+        if (match && match.path) workspacePath = match.path;
+      }
+      var request = workspacePath
+        ? { cwd: workspacePath, agentPreset: 'lead' }
+        : { workspaceId: workspaceId, agentPreset: 'lead' };
       return Promise.resolve()
         .then(function () {
-          return sessions.create({ workspaceId: workspaceId, agentPreset: 'lead' });
+          return sessions.create(request);
         })
         .then(function (sessionId) {
           // Point the session at its run before opening, so the host resolves

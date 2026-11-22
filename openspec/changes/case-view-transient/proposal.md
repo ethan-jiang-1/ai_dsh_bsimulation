@@ -41,12 +41,11 @@ shows the old case; the no-case state is unreachable
 
 ## Impact
 
-- Owner files: `packages/bizsim-pack/src/client/actions.mjs`,
+- Owner files: `packages/bizsim-pack/src/client/surfaces/actions.mjs`,
   `packages/bizsim-pack/src/client/surfaces/cases.mjs`,
   `packages/bizsim-pack/src/client/client.js`,
   `tests/contracts/cockpit-client.spec.mjs`,
-  `checks/test/suite-census.json`, `docs/spec-trace.md`,
-  `openspec/specs/cockpit/spec.md`.
+  `checks/test/suite-census.json`, `docs/spec-trace.md`.
 - Compatibility: explicit bind still reads its run; `mode: view` still reads a
   foreign case; legacy cwd-is-run still refuses; a project workspace with multiple
   runs still returns 404 `no-run` for an unbound session.

@@ -82,14 +82,14 @@ export function CaseCard(props) {
       var retry = function () { setRefresh(refresh + 1); };
       var retryButton = React.createElement('div', { style: { marginTop: 6 } },
         React.createElement('button', { type: 'button', onClick: retry, className: 'bsim-button' }, tr(t, 'cases.refresh')));
-      function openSelected(workspaceId, runPath, view) {
+      function openSelected(workspaceId, runPath, options) {
         if (typeof props.openCase !== 'function') {
           setOpening({ id: null, error: tr(t, 'cases.noService') });
           return;
         }
         var token = runPath || workspaceId;
         setOpening({ id: token, error: null });
-        props.openCase(workspaceId, runPath, { view: Boolean(view) }).then(function () {
+        props.openCase(workspaceId, runPath, options).then(function () {
           setOpening({ id: null, error: null });
         }).catch(function (error) {
           setOpening({ id: null, error: error && error.message ? error.message : String(error) });
@@ -184,7 +184,10 @@ export function CaseCard(props) {
                 // The card disabled the button; the closure is guarded too, so a
                 // programmatic click cannot start an open that must fail.
                 if (item.row.error) return;
-                openSelected(item.workspace.workspaceId, item.row.path, item.row.session === 'linked');
+                openSelected(item.workspace.workspaceId, item.row.path, {
+                  view: item.row.session === 'linked',
+                  workspacePath: item.workspace.path,
+                });
               },
             });
           })));

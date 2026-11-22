@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-21
 severity: P1
 fix: case-view-transient
@@ -126,7 +126,24 @@ binding 时不得继承前一个会话的 effective directory”。这是入口�
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `f08f49f` 的 `node --test --test-name-pattern="the cases page opens a transient viewer session" tests/contracts/cockpit-client.spec.mjs`：`actual { workspaceId: 'workspace-1', agentPreset: 'lead' }` vs `expected { cwd: '/ws', agentPreset: 'lead' }`。
+- 后绿: 同一 case 1/1；`cockpit-client` 45/45；`client-modules` 4/4；bundle 3081 行，含 `workspacePath: item.workspace.path`。
+- 变异: `pnpm backlog:prove-red BUG-185-new-session-inherits-case` — RED then GREEN（提交后记录）。
+
+```diff
+diff --git a/packages/bizsim-pack/src/client/surfaces/actions.mjs b/packages/bizsim-pack/src/client/surfaces/actions.mjs
+index 0000000..0000000 100644
+--- a/packages/bizsim-pack/src/client/surfaces/actions.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/actions.mjs
+@@ -7,9 +7,9 @@ export function openCase(ctx, workspaceId, runPath, options) {
+       var mode = options && options.view ? 'view' : 'bind';
+       var workspacePath = options && options.workspacePath;
+...
+       var request = workspacePath
+         ? { cwd: workspacePath, agentPreset: 'lead' }
+         : { workspaceId: workspaceId, agentPreset: 'lead' };
+```
+
 
 ## 决策
 

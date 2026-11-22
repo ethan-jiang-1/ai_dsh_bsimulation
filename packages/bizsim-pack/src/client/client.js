@@ -2247,14 +2247,14 @@ function CaseCard(props) {
       var retry = function () { setRefresh(refresh + 1); };
       var retryButton = React.createElement('div', { style: { marginTop: 6 } },
         React.createElement('button', { type: 'button', onClick: retry, className: 'bsim-button' }, tr(t, 'cases.refresh')));
-      function openSelected(workspaceId, runPath, view) {
+      function openSelected(workspaceId, runPath, options) {
         if (typeof props.openCase !== 'function') {
           setOpening({ id: null, error: tr(t, 'cases.noService') });
           return;
         }
         var token = runPath || workspaceId;
         setOpening({ id: token, error: null });
-        props.openCase(workspaceId, runPath, { view: Boolean(view) }).then(function () {
+        props.openCase(workspaceId, runPath, options).then(function () {
           setOpening({ id: null, error: null });
         }).catch(function (error) {
           setOpening({ id: null, error: error && error.message ? error.message : String(error) });
@@ -2349,7 +2349,10 @@ function CaseCard(props) {
                 // The card disabled the button; the closure is guarded too, so a
                 // programmatic click cannot start an open that must fail.
                 if (item.row.error) return;
-                openSelected(item.workspace.workspaceId, item.row.path, item.row.session === 'linked');
+                openSelected(item.workspace.workspaceId, item.row.path, {
+                  view: item.row.session === 'linked',
+                  workspacePath: item.workspace.path,
+                });
               },
             });
           })));
@@ -2371,9 +2374,23 @@ function openCase(ctx, workspaceId, runPath, options) {
         return Promise.reject(new Error('sessions.create is unavailable'));
       }
       var mode = options && options.view ? 'view' : 'bind';
+      var workspacePath = options && options.workspacePath;
+      if (!workspacePath) {
+        var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
+        var listed = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === 'function'
+          ? workspaces.list.getSnapshot()
+          : null;
+        var match = listed && Array.isArray(listed.items)
+          ? listed.items.find(function (item) { return item.workspaceId === workspaceId; })
+          : null;
+        if (match && match.path) workspacePath = match.path;
+      }
+      var request = workspacePath
+        ? { cwd: workspacePath, agentPreset: 'lead' }
+        : { workspaceId: workspaceId, agentPreset: 'lead' };
       return Promise.resolve()
         .then(function () {
-          return sessions.create({ workspaceId: workspaceId, agentPreset: 'lead' });
+          return sessions.create(request);
         })
         .then(function (sessionId) {
           // Point the session at its run before opening, so the host resolves
