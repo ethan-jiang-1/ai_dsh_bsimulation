@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P2
 fix: brief-gate-unreadable
@@ -56,10 +56,35 @@ boundary：真正缺失仍只报 missing；字段级非法仍走字段错误；N
 
 ## 红绿证据
 
-（待修；本卡只登记。）
+- 先红: `a16bf3cd`的 `node --test --test-name-pattern="the brief gate does not call an unreadable brief missing" tests/lib/gates/brief.e2e.mjs`：
+  `an existing brief is not called missing`——gate 同时输出 “must contain a JSON object” 与
+  “assessment/DECISION.json is missing”。
+- 后绿: 同一用例 PASS；brief suite 31/31；`pnpm verify` 21 gates PASS；`pnpm test` 全 lane 仅两条
+  release-record（重切后绿）。
+- 变异: `pnpm backlog:prove-red BUG-206-brief-gate-calls-unreadable-missing` 在下面的反向补丁上 RED
+  （`not ok 1 - the brief gate does not call an unreadable brief missing`），HEAD 上 GREEN。
+- 反向补丁（恢复无条件 missing 行）：
+
+```diff
+diff --git a/packages/bizsim-pack/src/lib/gates/brief.mjs b/packages/bizsim-pack/src/lib/gates/brief.mjs
+index ba528824..2211388c 100644
+--- a/packages/bizsim-pack/src/lib/gates/brief.mjs
++++ b/packages/bizsim-pack/src/lib/gates/brief.mjs
+@@ -52,6 +52,2 @@ export function checkBrief(runDir) {
+   if (!status.brief) {
+-    // A read failure is its own diagnosis; only an absent brief is "missing".
+-    if (status.errors.length > 0) {
+-      return { ok: false, errors: [...new Set(errors)], readiness: status.readiness };
+-    }
+     return { ok: false, errors: [...new Set([...errors, 'assessment/DECISION.json is missing'])], readiness: status.readiness };
+```
 
 ## 修复关联
 
-- owner: `packages/bizsim-pack/src/lib/gates/brief.mjs`（`checkBrief`）
-- readiness: `packages/bizsim-pack/src/lib/brief-readiness.mjs`（`briefStatus`，W3 的 unreadable 通道）
+- owner: `packages/bizsim-pack/src/lib/gates/brief.mjs`（`checkBrief`：`status.errors` 非空时不补
+  missing 行）
+- readiness: `packages/bizsim-pack/src/lib/brief-readiness.mjs`（`briefStatus` 的 unreadable 通道）
+- 契约: `openspec/specs/run-gates/spec.md` “A current-schema case requires the decision brief”
+  （MODIFIED：不可读 ≠ 缺失；场景 “An unreadable brief is not missing”）
 - 回归: `tests/lib/gates/brief.e2e.mjs`
+- change: `brief-gate-unreadable`
