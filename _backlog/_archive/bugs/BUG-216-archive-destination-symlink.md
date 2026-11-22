@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P1
 fix: case-move-containment
+review: agent
+reviewed: 2026-11-23
+reviewer: subagent:5b566b3a-79f8-4a3b-8dcc-234adc34300b
+review_note: backlog:prove-red BUG-216-archive-destination-symlink RED then GREEN. Review PASS (subagent 5b566b3a) after a FAIL round: the restore-source sibling is guarded and carded as BUG-225. Contains: one assertRealPath guard on the G18 walker, applied to archive source/.archive, restore source/target, import parent, migrate target.
 ---
 
 # BUG-216: bsim archive follows a symlinked .archive directory and moves the case outside the run set

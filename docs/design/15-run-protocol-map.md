@@ -92,6 +92,7 @@ Read with [66-standalone](../guides/66-standalone.md) and [65-release](../guides
 - `Export writes a verifiable case package`
 - `Import verifies a package and creates a new case`
 - `Archive, restore, and purge are explicit lifecycle commands`
+- `The archive move is a real-directory operation`
 
 ## Human-facing protocol
 

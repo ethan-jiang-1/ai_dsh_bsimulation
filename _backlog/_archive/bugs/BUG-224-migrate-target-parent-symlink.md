@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P2
 fix: case-move-containment
+review: agent
+reviewed: 2026-11-23
+reviewer: subagent:5b566b3a-79f8-4a3b-8dcc-234adc34300b
+review_note: backlog:prove-red BUG-224-migrate-target-parent-symlink RED then GREEN (own reverse patch; see the card). Review PASS (subagent 5b566b3a).
 ---
 
 # BUG-224: bsim migrate-case follows a symlinked target parent and writes the case outside the named run set
