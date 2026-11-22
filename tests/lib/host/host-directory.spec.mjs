@@ -11,6 +11,7 @@ function fixture() {
   const run = path.join(workspace, 'runs', 'case-x');
   fs.mkdirSync(run, { recursive: true });
   fs.writeFileSync(path.join(run, 'state.json'), JSON.stringify({ run_id: 'case-x', phase: 'intake' }), 'utf8');
+  fs.writeFileSync(path.join(run, 'RUN_RECORD.md'), '# RUN_RECORD\n', 'utf8');
   return { root, workspace, run };
 }
 
