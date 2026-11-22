@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P2
 fix: brief-no-recommendation
+review: agent
+reviewed: 2026-11-23
+reviewer: subagent:3dd539f8-04cb-429c-afe3-1358a57760e1
+review_note: backlog:prove-red BUG-220-empty-recommendation-rejected RED then GREEN. Review PASS (subagent 3dd539f8): the predicate accepts absent/null/whitespace-only and still refuses a non-empty non-label; the delta restates the cockpit scenario; the stub does not leak.
 ---
 
 # BUG-220: An empty ask.recommended is rejected as missing, so the no-recommendation Brief is unreachable

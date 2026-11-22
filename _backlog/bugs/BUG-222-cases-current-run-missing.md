@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-23
 severity: P2
-fix: none
+fix: cases-current-run
 ---
 
 # BUG-222: The opened case is not marked current in the Cases home
