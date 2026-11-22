@@ -7,6 +7,7 @@ import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { describeManualDrift, manualDrift } from '../../../packages/bizsim-pack/src/lib/manual.mjs';
+import { packRoot } from '../../../packages/bizsim-pack/src/lib/paths.mjs';
 import { mutateState, readState, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { BP as bp, freshRun as makeRun, writeAssessment, writeBasis, writePevLane, writeScenarios } from '../../helpers/run.mjs';
 
@@ -343,5 +344,18 @@ test('an escaping manual symlink is unreadable, not missing', () => {
   } finally {
     fs.rmSync(outside, { force: true });
   }
+});
+
+test('the drift check covers every reference file the pack ships', () => {
+  const runDir = freshRun('quick_review');
+  const shipped = fs.readdirSync(path.join(packRoot(), 'scaffold/templates/run/reference')).sort();
+  for (const name of shipped) {
+    const file = path.join(runDir, 'reference', name);
+    assert.ok(fs.existsSync(file), `a new run copies reference/${name}`);
+    fs.appendFileSync(file, '\nstale addition\n');
+  }
+  const drift = manualDrift(runDir);
+  assert.deepEqual([...drift.stale].sort(), shipped.map((name) => `reference/${name}`),
+    'every shipped reference file is compared, so none can age silently');
 });
 

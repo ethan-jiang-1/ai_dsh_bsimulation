@@ -8,14 +8,17 @@ import { caseFiles } from './read.mjs';
 const MANUAL_FILES = ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-patterns.md'];
 
 /** The reference files copied into a new run; old runs never had them. */
-const REFERENCE_FILES = [
-  'PHASES.md',
-  'OWNERS.md',
-  'EVIDENCE.md',
-  'OPERATIONS.md',
-  'method-library.md',
-  'question-patterns.md',
-];
+/**
+ * The reference files a run copies, derived from the pack's own scaffold: a new
+ * file is covered the day it ships, never the day someone remembers the list.
+ */
+export function referenceFiles(root = packRoot()) {
+  try {
+    return fs.readdirSync(path.join(root, 'scaffold/templates/run/reference')).sort();
+  } catch {
+    return [];
+  }
+}
 
 /**
  * Compare a run's copied manual with the current pack. A run is a snapshot:
@@ -56,7 +59,7 @@ export function manualDrift(runDir) {
     if (text !== fs.readFileSync(packFile, 'utf8')) stale.push(name);
   }
   if (runText(path.join(runDir, 'reference/PHASES.md')) !== null) {
-    for (const name of REFERENCE_FILES) {
+    for (const name of referenceFiles()) {
       const rel = `reference/${name}`;
       const text = runText(path.join(runDir, rel));
       if (text === null) {

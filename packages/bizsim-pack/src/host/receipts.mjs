@@ -13,13 +13,14 @@ import { sessionIdOf } from './session-link.mjs';
  * never writes `state.json`. A file outside a case, a missing session id, or a
  * malformed event is skipped; publish still has the log fallback.
  */
-export function recordPresentEvent({ session, event }) {
+export function recordPresentEvent({ session, event, onSkip = null }) {
   if (event?.type !== 'deliverables/presented') return [];
   const files = event?.data?.files;
   if (!Array.isArray(files)) return [];
   const sessionId = sessionIdOf(session);
   if (typeof sessionId !== 'string' || sessionId.trim() === '') return [];
   const written = [];
+  const skipped = [];
   for (const entry of files) {
     if (!entry || typeof entry.path !== 'string' || entry.path.trim() === '') continue;
     const caseDir = findCaseRootForFile(entry.path);
@@ -35,7 +36,17 @@ export function recordPresentEvent({ session, event }) {
       file: entry.path,
       pack,
     });
-    written.push(appendPresentReceipt(caseDir, row));
+    // One case's failure (read-only directory, tampered receipt file) must not
+    // cost the other cases in the same event their receipt.
+    try {
+      written.push(appendPresentReceipt(caseDir, row));
+    } catch (error) {
+      const skip = { path: entry.path, error: error.message };
+      skipped.push(skip);
+      // The listener reports the failure without throwing; a direct caller may
+      // pass its own reporter.
+      if (typeof onSkip === 'function') onSkip(skip);
+    }
   }
   return written;
 }
@@ -44,7 +55,7 @@ export function recordPresentEvent({ session, event }) {
 export function installPresentReceipts(ctx) {
   const dispose = ctx.on('session/event', (session, event) => {
     try {
-      recordPresentEvent({ session, event });
+      recordPresentEvent({ session, event, onSkip: (skip) => ctx.logger?.warn?.(`bizsim: present receipt skipped for ${skip.path}: ${skip.error}`) });
     } catch (error) {
       try {
         ctx.logger?.warn?.(`bizsim: present receipt skipped: ${error.message}`);
