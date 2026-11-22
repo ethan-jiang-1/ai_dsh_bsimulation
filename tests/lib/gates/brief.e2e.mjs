@@ -539,3 +539,16 @@ test('a commit failure restores the previous documents and leaves no temp', () =
   assert.equal(rollbackErr.ok, false);
   assert.match(rollbackErr.errors.join('; '), /\bG20\b.*rollback failed/);
 });
+
+test('the brief gate does not call an unreadable brief missing', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  writeAssessment(runDir);
+  writeBasis(runDir);
+  fs.writeFileSync(path.join(runDir, 'assessment/DECISION.json'), 'null');
+  const result = runGate(runDir, 'brief');
+  assert.equal(result.ok, false);
+  const text = result.errors.join('; ');
+  assert.match(text, /must contain a JSON object/, 'the read failure is named');
+  assert.doesNotMatch(text, /assessment\/DECISION\.json is missing/, 'an existing brief is not called missing');
+});
+

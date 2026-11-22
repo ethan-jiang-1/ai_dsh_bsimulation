@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-22
 severity: P2
-fix: none
+fix: brief-gate-unreadable
 ---
 
 # BUG-206: the brief gate calls an unreadable brief missing
