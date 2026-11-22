@@ -251,7 +251,7 @@
     },
     "tests/cli/init-workspace.e2e.mjs": {
       "lane": "e2e",
-      "tests": 9
+      "tests": 10
     },
     "tests/cli/lifecycle.e2e.mjs": {
       "lane": "e2e",

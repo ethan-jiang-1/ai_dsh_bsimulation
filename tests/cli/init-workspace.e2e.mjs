@@ -169,3 +169,21 @@ test('a dangling run-set bootstrap symlink is not followed', () => {
   assert.equal(fs.existsSync(victim2), false, 'nothing is created outside the workspace');
 });
 
+test('init keeps an existing bootstrap file and a second run rewrites neither', () => {
+  const base = tmp();
+  const ws = path.join(base, 'project');
+  fs.mkdirSync(ws);
+  const bp = path.join(base, 'bp.md');
+  fs.writeFileSync(bp, '# bp\n');
+  fs.mkdirSync(path.join(ws, 'runs'));
+  const gitignore = path.join(ws, 'runs', '.gitignore');
+  fs.writeFileSync(gitignore, 'custom\n');
+  assert.equal(bsim(['init', '--workspace', ws, '--slug', 'first', '--bp', bp, '--type', 'quick_review']).status, 0);
+  assert.equal(fs.readFileSync(gitignore, 'utf8'), 'custom\n', 'an existing regular file is kept');
+  const marker = path.join(ws, 'runs', '.bizsim.json');
+  const markerBefore = fs.readFileSync(marker, 'utf8');
+  assert.equal(bsim(['init', '--workspace', ws, '--slug', 'second', '--bp', bp, '--type', 'quick_review']).status, 0);
+  assert.equal(fs.readFileSync(gitignore, 'utf8'), 'custom\n', 'a second run does not rewrite it');
+  assert.equal(fs.readFileSync(marker, 'utf8'), markerBefore, 'the marker is never rewritten');
+});
+
