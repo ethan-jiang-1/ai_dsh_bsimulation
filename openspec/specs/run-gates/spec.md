@@ -273,7 +273,11 @@ active candidate.
 
 ### Requirement: A current-schema case requires the decision brief
 
-A case at the current schema SHALL require `assessment/DECISION.json` at the same phase set as ASSESSMENT (`simulated` and later), and the final gate SHALL require `## Decision brief`. New runs SHALL use the current `run_schema_version` (v10).
+A case at the current schema SHALL require `assessment/DECISION.json` at the same
+phase set as ASSESSMENT (`simulated` and later), and the final gate SHALL require
+`## Decision brief`. New runs SHALL use the current `run_schema_version` (v10). A
+brief that exists but cannot be parsed, or does not parse to an object, SHALL
+fail as unreadable, not as missing.
 
 #### Scenario: A current-schema simulated case
 
@@ -284,6 +288,13 @@ A case at the current schema SHALL require `assessment/DECISION.json` at the sam
 
 - **WHEN** a v10 run advances to `reviewed` without the brief
 - **THEN** the advance fails on `structure` and no phase change is recorded
+
+#### Scenario: An unreadable brief is not missing
+
+- **WHEN** a v10 case's `assessment/DECISION.json` parses to `null` (or another
+  non-object) and `bsim check --gate brief` runs
+- **THEN** the gate fails naming the brief as unreadable and does not report it
+  as missing
 
 ### Requirement: The trace gate reports child session evidence
 

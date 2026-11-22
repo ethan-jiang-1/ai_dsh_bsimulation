@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P2
 fix: brief-gate-unreadable
+review: agent
+reviewed: 2026-11-22
+reviewer: subagent:38179c4f-6d1b-419d-baa5-288bd4ee2948
+review_note: backlog:prove-red BUG-206-brief-gate-calls-unreadable-missing RED then GREEN; REVIEW PASS (subagent 38179c4f): the missing line is added only when briefStatus reports no read error, an absent brief still reports missing, field-invalid and legacy paths are unchanged, and the delta keeps both existing scenarios.
 ---
 
 # BUG-206: the brief gate calls an unreadable brief missing

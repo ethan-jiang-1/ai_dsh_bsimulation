@@ -87,6 +87,10 @@ requirement、`openspec` 漂移、`git log` 回归点、`KNOWN` 列表。
 按名拒绝 symlink，普通文件保留；`deployment` 新增 requirement，trace 行随 change 加。Reviewer 的
 “第二次 init 不重写 / 既有普通文件保留”已在归档前补成永久断言。
 
+### 修复结果（change D1）
+`brief-gate-unreadable` 归档，BUG-206 已修：brief gate 只在没有读错误时补 “is missing”，不可读
+（`null`/非对象）保留自身诊断；`run-gates` 的 brief requirement 加“不可读 ≠ 缺失”子句与场景。
+
 ## 缺陷门槛（每张卡必须过）
 
 - 契约引用（spec/README/方法/既有测试）+ **确定性复现**（test 命令或 e2e 行）+ 根因（不是症状）
