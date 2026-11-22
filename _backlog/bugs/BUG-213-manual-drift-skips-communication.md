@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P2
 fix: per-item-completeness
@@ -51,12 +51,34 @@ fix: per-item-completeness
 
 ## 红绿证据
 
-（待修；本卡只登记。）
+- 先红: `558b371c` 的 `tests/lib/run/run.spec.mjs`：`the drift check covers every reference file the pack ships`：`reference/COMMUNICATION.md` 不在 `stale` 里
+- 后绿: 同一用例 PASS（host 6/6、run suite 27/27；`pnpm test` 185 files、`pnpm verify` 21 gates）。
+- 变异: `pnpm backlog:prove-red BUG-213-manual-drift-skips-communication` 在下面的反向补丁上 RED（同一用例红（漏掉 COMMUNICATION.md）），HEAD 上 GREEN。
+- 反向补丁：
+
+```diff
+diff --git a/packages/bizsim-pack/src/lib/manual.mjs b/packages/bizsim-pack/src/lib/manual.mjs
+index fc0a8d27..cb483184 100644
+--- a/packages/bizsim-pack/src/lib/manual.mjs
++++ b/packages/bizsim-pack/src/lib/manual.mjs
+@@ -15,2 +15,6 @@ const MANUAL_FILES = ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-pa
+ /** Every reference file the pack ships; the drift loop iterates exactly this. */
++const REFERENCE_FILES = [
++  'PHASES.md', 'OWNERS.md', 'EVIDENCE.md', 'OPERATIONS.md', 'method-library.md', 'question-patterns.md',
++];
++
+ export function referenceFiles(root = packRoot()) {
+@@ -62,3 +66,3 @@ export function manualDrift(runDir) {
+   if (runText(path.join(runDir, 'reference/PHASES.md')) !== null) {
+-    for (const name of referenceFiles()) {
++    for (const name of REFERENCE_FILES) {
+       const rel = `reference/${name}`;
+```
 
 ## 修复关联
 
-- owner: `packages/bizsim-pack/src/lib/manual.mjs`（`REFERENCE_FILES` / `manualDrift`）
-- 派生源: `packages/bizsim-pack/scaffold/templates/run/reference/`
+- owner: `packages/bizsim-pack/src/lib/manual.mjs`（`referenceFiles()` 从
+  `scaffold/templates/run/reference` 派生；`manualDrift` 迭代它）
+- 契约: `openspec/specs/run-gates/spec.md` 新增 “The drift warning covers every shipped reference file”
 - 回归: `tests/lib/run/run.spec.mjs`
-- change: 待编组（solo）
-
+- change: `per-item-completeness`

@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P2
 fix: per-item-completeness
@@ -53,12 +53,37 @@ fix: per-item-completeness
 
 ## 红绿证据
 
-（待修；本卡只登记。）
+- 先红: `558b371c` 的 `tests/lib/host/host-receipt.spec.mjs`：`a read-only case in a batch does not cost the other cases their receipt`：`G19: append failed for present.jsonl: EACCES`（整批中断）
+- 后绿: 同一用例 PASS（host 6/6、run suite 27/27；`pnpm test` 185 files、`pnpm verify` 21 gates）。
+- 变异: `pnpm backlog:prove-red BUG-211-receipt-batch-aborts-on-one` 在下面的反向补丁上 RED（同一用例红（G19 从批量里抛出）），HEAD 上 GREEN。
+- 反向补丁：
+
+```diff
+diff --git a/packages/bizsim-pack/src/host/receipts.mjs b/packages/bizsim-pack/src/host/receipts.mjs
+index b76e9009..e2f5c8e6 100644
+--- a/packages/bizsim-pack/src/host/receipts.mjs
++++ b/packages/bizsim-pack/src/host/receipts.mjs
+@@ -38,13 +38,3 @@ export function recordPresentEvent({ session, event, onSkip = null }) {
+     });
+-    // One case's failure (read-only directory, tampered receipt file) must not
+-    // cost the other cases in the same event their receipt.
+-    try {
+-      written.push(appendPresentReceipt(caseDir, row));
+-    } catch (error) {
+-      const skip = { path: entry.path, error: error.message };
+-      skipped.push(skip);
+-      // The listener reports the failure without throwing; a direct caller may
+-      // pass its own reporter.
+-      if (typeof onSkip === 'function') onSkip(skip);
+-    }
++    written.push(appendPresentReceipt(caseDir, row));
+   }
+```
 
 ## 修复关联
 
-- owner: `packages/bizsim-pack/src/host/receipts.mjs`（`recordPresentEvent`）
-- 写通道: `packages/bizsim-pack/src/lib/present-receipt.mjs`（`appendPresentReceipt`，G19）
+- owner: `packages/bizsim-pack/src/host/receipts.mjs`（`recordPresentEvent` 的 per-file 边界 +
+  `onSkip`；listener 负责记日志）
+- 契约: `openspec/specs/host-boundary/spec.md` 新增 “A present event serves every readable case”
 - 回归: `tests/lib/host/host-receipt.spec.mjs`
-- change: 待编组（solo）
-
+- change: `per-item-completeness`
