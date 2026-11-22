@@ -519,7 +519,7 @@
     },
     "tests/lib/cockpit/retired-entry-carrier.e2e.mjs": {
       "lane": "e2e",
-      "tests": 2
+      "tests": 3
     },
     "tests/lib/delivery/pack.e2e.mjs": {
       "lane": "e2e",
