@@ -101,6 +101,17 @@ test("the cases route marks the session's bound run", async () => {
 
   const noAgent = await postCases(caseHandler({ get: () => undefined }), { paths: [project], session: 'session-viewer' });
   assert.deepEqual(Object.keys(noAgent.body), ['cases'], 'a host without the services marks nothing');
+
+  // A project-only session: the resolver's single-run fallback is not a binding.
+  const projectOnly = {
+    get: (name) => {
+      if (name === 'agents') return { get: () => ({ session: { header: { cwd: project } } }) };
+      if (name === 'workingDirectory') return { get: () => null };
+      return undefined;
+    },
+  };
+  const unbound = await postCases(caseHandler(projectOnly), { paths: [project], session: 'session-project' });
+  assert.deepEqual(Object.keys(unbound.body), ['cases'], 'the project path alone marks no run');
 });
 
 test('the cases route returns project metadata and writes nothing', async () => {

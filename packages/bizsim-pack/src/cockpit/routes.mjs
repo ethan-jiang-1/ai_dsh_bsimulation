@@ -204,7 +204,11 @@ async function casesRoute(ctx, req, res) {
       if (agent) {
         const service = ctx?.get?.('workingDirectory') ?? null;
         const resolved = resolveRunForSession(agent.session, { workingDirectory: service });
-        if (typeof resolved?.run === 'string' && resolved.run !== '') currentRun = resolved.run;
+        // Only an explicit binding counts: the resolver's single-run fallback is a
+        // projection convenience, and the project path alone must not mark a run.
+        if (resolved?.source === 'binding' && typeof resolved.run === 'string' && resolved.run !== '') {
+          currentRun = resolved.run;
+        }
       }
     } catch {
       currentRun = null;
