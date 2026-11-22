@@ -315,6 +315,44 @@ test('opening an owned case asks the host for a view, not a rebind', async () =>
   }
 });
 
+test('the cases page opens a transient viewer session', async () => {
+  const exported = loadBundle();
+  const created = [];
+  const opened = [];
+  const requests = [];
+  const previous = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    requests.push({ url, body: JSON.parse(options.body) });
+    return { ok: true, status: 200, json: async () => ({ run: '/ws/runs/case-a' }) };
+  };
+  try {
+    const ctx = {
+      sessions: {
+        create: (options) => {
+          created.push(options);
+          return Promise.resolve('session-viewer');
+        },
+      },
+      get: (name) => name === 'uiWorkspace'
+        ? { openSession: (id) => opened.push(id) }
+        : undefined,
+    };
+    const sessionId = await exported.openCase(ctx, 'workspace-1', '/ws/runs/case-a', {
+      view: true,
+      workspacePath: '/ws',
+    });
+    assert.equal(sessionId, 'session-viewer');
+    assert.deepEqual(created, [{ cwd: '/ws', agentPreset: 'lead' }], 'a viewer must be created by cwd, not workspace membership');
+    assert.equal(created[0].workspaceId, undefined, 'a viewer must not be attached to the workspace session list');
+    assert.deepEqual(requests.map((request) => request.body.mode), ['view']);
+    assert.deepEqual(opened, ['session-viewer']);
+    const source = fs.readFileSync(BUNDLE, 'utf8');
+    assert.match(source, /workspacePath: item\.workspace\.path/, 'the Cases surface must pass the workspace path');
+  } finally {
+    globalThis.fetch = previous;
+  }
+});
+
 test('the cases page posts only bounded workspace paths and never scans a runs root', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
   assert.match(source, /MAX_CASE_PATHS = 50/);

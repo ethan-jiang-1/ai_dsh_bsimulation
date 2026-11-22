@@ -1,9 +1,8 @@
 ---
-status: 需要人
+status: 修就绪
 opened: 2026-11-21
 severity: P1
-fix: none
-blocked_by: human:owner
+fix: case-view-transient
 ---
 
 # BUG-185: A new session in the same project inherits the previous case and never reaches the no-case state
@@ -67,49 +66,23 @@ boundary：显式 bind 的会话仍读自己的 run；`mode: view` 仍可读；�
 证伪：若复用后的会话 id 与打开案件时的 id 不同，或 `summary.cwd` 变成 run 而不复用，
 则本判断不成立。
 
-**决策：`需要人`。** 三个可行方向都需要用户/上游拍板：
+## 修复选择（2026-11-22）
 
-1. **上游 DSH**：blank 复用排除 effective directory 已偏离 `header.cwd` 的会话（推荐；
-   这是 DSH 的 session 语义）。
-2. **产品**：pack 打开 view 时改开 owner 会话，或要求 DSH 提供“不可复用 blank”的公开
-   入口；前者会改变 view 的只读会话边界。
-3. **接受**：新会话回到当前 blank 案件，改 spec/预期；不推荐，和 J12 的 no-case 期望冲突。
+用户要求完全修复，不依赖上游。采用 **transient viewer session**：
 
-owner：`packages/bizsim-pack/src/host/workspace.mjs` 的 `resolveRunForSession`
-（以及 `enterSession` 对 `workingDirectory.set` 的使用方式；必要时回报
-`vendor/dsh` 的 working-directory projection 继承问题）。
-boundary：**显式 bind** 的会话仍必须读到自己的 run；`mode: view` 打开的只读案件仍必须
-可看；另一个会话拥有的 run 仍不能被新会话静默认领；`state.session_id` 不得被这个
-修复改写；项目 workspace 下真正多 run 的 no-run 仍回 404 `no-run`。
-证伪：如果新会话的 `workingDirectory.get` 返回 null 且路由回 404 `no-run`，本判断不成立。
+- `openCase` 从 Cases 打开案件时用 `sessions.create({ cwd: workspacePath, agentPreset: 'lead' })`，
+  不传 `workspaceId`。DSH 的 blank 复用只挑 `workspace.sessionIds` 里的会话
+  (`createInWorkspace`)，这个 viewer 不在其中，因此「新会话」不会再选到它。
+- viewer 的 `header.cwd` 仍是 project（不是 run），`enterSession` 仍用 `mode: view`
+  设置 `workingDirectory`；`state.session_id` 不改；显式 bind 仍读自己的 run；
+  legacy cwd-is-run 仍拒绝。
+- viewer 的 main view 由 `uiWorkspace.openSession` 打开；Cases 页是它的入口，不从
+  workspace session 树复用。
+- 上游 issue [2026-11-22-dsh-blank-session-reuse](../issues/2026-11-22-dsh-blank-session-reuse.md)
+  保留为语义改进（blank 复用不看 effective directory），但不再是本卡的阻塞项。
 
-## 决策备忘（2026-11-22 只读诊断；状态保持 `需要人`）
-
-本轮只读重放，不改代码、不改状态：
-
-- `runtime/harness-home/storages/session_projcache/sessions/` 的 121 个缓存会话里，**65 个**
-  同时满足 `identity.cwd` = 项目目录、`workingDirectory.val` = `.../runs/case-<slug>`、
-  `sessionListMetadata.blank: true`。也就是说“blank 会话的有效目录是某个案件”不是一次事故，
-  而是 view 打开留下的常态。
-- vendor 的复用谓词在 `vendor/dsh/packages/client/ui-workspace/src/client/navigation.ts` 的
-  `createInWorkspace`：`summary.blank && summary.cwd === workspace.path`（再按 preset/archived
-  过滤），**不比较 effective working directory**。pack 的 `enterSession`（view）只
-  `workingDirectory.set`、不开 turn；`blank` 只在 `turn/start` 翻 false。两者组合即本卡症状。
-- pack 侧没有公开的“把该 blank 标成不可复用”入口；`state.session_id` 仍是 owner 会话，
-  所以严格 ownership 会破坏 view。
-
-三个方向（供拍板）：
-
-1. **上游 DSH（推荐）**：`createInWorkspace` 的 blank 复用排除 effective directory 已偏离
-   `summary.cwd` 的会话（或给 `enterSession` 一个公开的“不可复用 blank”入口）。
-   代价：vendor/上游版本；收益：一次修好所有“新会话回到旧案件”的实例。
-2. **产品**：pack 打开 view 时改开 owner 会话，或要求 DSH 提供上述入口。
-   代价：改变 view 的只读会话边界；收益：不依赖上游。
-3. **接受**：改 spec/预期，让“新会话回到当前 blank 案件”成为产品行为。代价：与 spec 的
-   no-case 空态和 J12 冲突；不推荐。
-
-拍板后：方向 1/2 开对应 change（同步 `openspec/specs/cockpit/spec.md` 的会话/空态要求）；
-方向 3 是 spec 变更（issue，不是 bug fix）。在此之前本卡保持 `需要人`。
+这修的是“Cases 打开案件留下可复用 blank”这个实际入口；不动 DSH vendor，不伪造 turn，
+不改 ownership，不 archive 当前会话。
 
 ## 复现
 
@@ -143,12 +116,13 @@ binding 时不得继承前一个会话的 effective directory”。这是入口�
 
 ## 修好判据
 
-- 永久回归: `tests/lib/cockpit/cockpit.e2e.mjs` :: `a new session in the same project does not inherit the previous case`
-  （host 侧可复用 `tests/lib/host/host-workspace.spec.mjs` 的夹具）；必须覆盖：S1 打开 run → S2 新建 →
-  `resolveRunForSession(S2)` 不是 `case-rich`，且 `/bizsim/projection?session=S2` 回
-  404 `no-run`。
-- boundary: 显式 bind 的 S1 仍返回自己的 run；`mode: view` 的只读打开仍可读；
-  `state.session_id` 不变；多 run workspace 的 no-run 仍 404 `no-run`。
+- 永久回归: `tests/contracts/cockpit-client.spec.mjs` :: `the cases page opens a transient viewer session`
+  （`openCase` 用 `cwd: workspacePath`，不传 `workspaceId`；`cases.mjs` 把
+  `item.workspace.path` 传下来；新会话因此不会选到 viewer）。
+- 边界: 显式 bind 的 S1 仍读自己的 run；`mode: view` 的 viewer 仍可读；`state.session_id`
+  不变；legacy cwd-is-run 仍拒绝；多 run 的 no-run 仍 404 `no-run`。
+- 页面: J12 在 dev GUI 复测；本轮用 client contract + viewer 不挂 workspace 的机制，
+  页面观察若未跑，证据等级按实际写。
 
 ## 红绿证据
 
@@ -156,18 +130,14 @@ binding 时不得继承前一个会话的 effective directory”。这是入口�
 
 ## 决策
 
-- 2026-11-22：用户选 **A**（上游 DSH 修 blank 复用），见
-  [2026-11-22-dsh-blank-session-reuse](../issues/2026-11-22-dsh-blank-session-reuse.md)。
-- 本卡保持 `需要人`，直到 DSH 上游确认修复并 pin 新版本；届时重跑 J12，
-  再决定是否新建 fix change（若语义改变，按新契约开卡）。
-- 不做 pack-only workaround：严格 ownership 会破坏 `mode: view`，pack 也没有公开的
-  non-blank 标记入口。
+- 2026-11-22：用户先选 A（上游），随后要求完全修复；改为上面的 **transient viewer**，
+  不依赖上游。上游 issue 保留为语义改进，不是阻塞。
 
 ## 修复关联
 
-- owner: `packages/bizsim-pack/src/host/workspace.mjs`（`resolveRunForSession` / `enterSession`）
+- owner: `packages/bizsim-pack/src/client/actions.mjs`（`openCase` 建 transient viewer）+ `surfaces/cases.mjs`（传 `workspacePath`）
 - 路由: `packages/bizsim-pack/src/cockpit/routes.mjs`（`bindRoute` 把 `?session=` 改写成 `?run=`）
-- 客户端: `packages/bizsim-pack/src/client/store.mjs`（`session:<id>` 的 key 假定 host 解析正确）
+- 回归: `tests/contracts/cockpit-client.spec.mjs`
 - 相邻消费者: `probes/e2e/journey.mjs` J12；`tests/lib/cockpit/` 的 no-case 场景
-- 关联 spec: `openspec/specs/cockpit/spec.md` “A session without a case reads as empty”
+- 关联 spec: `openspec/specs/cockpit/spec.md` “The Cases page opens a transient viewer session”
 - 本地证据: `runtime/e2e/journey/J12-no-case-session.png`、`runtime/e2e/journey/report.json`（gitignored）
