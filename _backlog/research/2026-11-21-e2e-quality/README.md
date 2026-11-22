@@ -10,7 +10,8 @@ opened: 2026-11-21
 > 产出的卡：第一轮 BUG-184..190（7 个；185 仍 `需要人`）；第二轮 BUG-192..198（7 个；192/198 同一 G18 读簇，193 独立 workspace 边界）；BUG-191 由用户发现并修复
 > 结论：两轮共登记 14 个缺陷（P1 × 5、P2 × 9，未计 191）；第二轮 7 个再次集中在“同一事实的多个消费者”（FINAL 读、workspace/runs symlink、settings 读失败、null brief、坏卡片、spec/README 漂移）。端到端有效，但仍未形成 keyless CI，并发/真实 turn 仍是盲区。
 > 修复计划：[2026-11-22-remediation-plan.md](2026-11-22-remediation-plan.md)（第一轮 7 卡，已执行）；
-> 第二轮执行计划：[2026-11-22-repair-program-round2.md](2026-11-22-repair-program-round2.md)（7 卡 → 5 个 fix change + 1 个人类决策，待 goal 执行）。
+> 第二轮执行计划：[2026-11-22-repair-program-round2.md](2026-11-22-repair-program-round2.md)（7 卡 → 5 个 fix change + 1 个人类决策）。
+> 第二轮结果（2026-11-22）：**5/5 change 归档，7/7 新卡归档**；BUG-185 保持 `需要人`，附只读诊断与三选一备忘（见 §结果）。
 > 归档：—
 
 ## 材料
@@ -22,6 +23,27 @@ opened: 2026-11-21
 | [2026-11-22-e2e-round2.md](2026-11-22-e2e-round2.md) | 第二轮：上一轮修复回归、J15–J18、7 个新缺陷与盲区 | 2026-11-22 |
 | [2026-11-22-remediation-plan.md](2026-11-22-remediation-plan.md) | 修复次序、契约家族编组、流程门、系统视角、风险与 goal seed（草案） | 2026-11-22 |
 | [2026-11-22-repair-program-round2.md](2026-11-22-repair-program-round2.md) | 第二轮 7 卡修复程序：本机复验、三类结构缺陷、5 个 change 的次序/契约/guard、流程保障、自主边界、完成判据 | 2026-11-22 |
+
+## 第二轮结果（2026-11-22）
+
+计划在 [2026-11-22-repair-program-round2.md](2026-11-22-repair-program-round2.md)；执行按 goal 静默完成。
+
+| change（已归档） | 卡 | guard / 删掉的义务 |
+|---|---|---|
+| `workspace-runset-containment` | BUG-193 | `runSetDir` 是 `<workspace>/runs` 唯一 owner；14 处手拼收口；cases 读 400；`doctor` 仍按 `run-set` 报坏路径 |
+| `case-read-containment` | BUG-192 primary ← BUG-198 | `caseFiles` 是唯一 case 读入口（G17/G18）；`finalFile` 是唯一 FINAL 谓词（gate/route/projection/process/publish/pack 一致）；`document-only` 的 `raw case read` 规则 |
+| `read-failure-attribution` | BUG-194 primary ← BUG-195 | `readRunSettingsResult` 区分缺失/不可读；GET 500 `settings-unreadable`；entry `未读取`；`readBrief` 非对象 → `unreadable:brief` |
+| `case-row-error-visibility` | BUG-197 | 卡片渲染 row.error + 禁用 Open + 闭包短路；双语 key；`client.js` 重建 |
+| `retired-entry-carrier-guard` | BUG-196 | guard 从手写清单改为 `git ls-files` 全树扫描 + 字典派生 label；spec Purpose / README 模块表修正；一个 MODIFIED one-entry requirement |
+
+- 每张卡都有自己的 `prove-red` **RED → GREEN**；每个 change 经独立 subagent 评审后归档。
+- 收口证据：`pnpm verify` **21 gates PASS**；`pnpm test` **182 files / 0 fail**；工作树干净；
+  `openspec:index` 由归档工具重生成。
+- **BUG-185** 仍 `需要人`：只读诊断在 65/121 个缓存会话上复现“`blank:true` 但有效目录是案件”，
+  根因是 vendor `createInWorkspace` 只比 `summary.blank && summary.cwd`，不比 effective directory；
+  卡内已附三选一备忘（上游 DSH / pack 改开 owner 会话 / 接受预期），等用户拍板。
+- 残差（已记录、非阻塞）：卡片错误详情只在 `title`（键盘不可达）；`readRunSettings` 仅测试调用；
+  census 对 `.test(` 的计数 quirk；`openspec/specs/` 的扫描只对 one-entry requirement 豁免。
 
 ## 边界
 

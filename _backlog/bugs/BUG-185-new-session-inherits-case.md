@@ -83,6 +83,34 @@ boundary：**显式 bind** 的会话仍必须读到自己的 run；`mode: view` 
 修复改写；项目 workspace 下真正多 run 的 no-run 仍回 404 `no-run`。
 证伪：如果新会话的 `workingDirectory.get` 返回 null 且路由回 404 `no-run`，本判断不成立。
 
+## 决策备忘（2026-11-22 只读诊断；状态保持 `需要人`）
+
+本轮只读重放，不改代码、不改状态：
+
+- `runtime/harness-home/storages/session_projcache/sessions/` 的 121 个缓存会话里，**65 个**
+  同时满足 `identity.cwd` = 项目目录、`workingDirectory.val` = `.../runs/case-<slug>`、
+  `sessionListMetadata.blank: true`。也就是说“blank 会话的有效目录是某个案件”不是一次事故，
+  而是 view 打开留下的常态。
+- vendor 的复用谓词在 `vendor/dsh/packages/client/ui-workspace/src/client/navigation.ts` 的
+  `createInWorkspace`：`summary.blank && summary.cwd === workspace.path`（再按 preset/archived
+  过滤），**不比较 effective working directory**。pack 的 `enterSession`（view）只
+  `workingDirectory.set`、不开 turn；`blank` 只在 `turn/start` 翻 false。两者组合即本卡症状。
+- pack 侧没有公开的“把该 blank 标成不可复用”入口；`state.session_id` 仍是 owner 会话，
+  所以严格 ownership 会破坏 view。
+
+三个方向（供拍板）：
+
+1. **上游 DSH（推荐）**：`createInWorkspace` 的 blank 复用排除 effective directory 已偏离
+   `summary.cwd` 的会话（或给 `enterSession` 一个公开的“不可复用 blank”入口）。
+   代价：vendor/上游版本；收益：一次修好所有“新会话回到旧案件”的实例。
+2. **产品**：pack 打开 view 时改开 owner 会话，或要求 DSH 提供上述入口。
+   代价：改变 view 的只读会话边界；收益：不依赖上游。
+3. **接受**：改 spec/预期，让“新会话回到当前 blank 案件”成为产品行为。代价：与 spec 的
+   no-case 空态和 J12 冲突；不推荐。
+
+拍板后：方向 1/2 开对应 change（同步 `openspec/specs/cockpit/spec.md` 的会话/空态要求）；
+方向 3 是 spec 变更（issue，不是 bug fix）。在此之前本卡保持 `需要人`。
+
 ## 复现
 
 真实入口（dev GUI + 真实 host）：
