@@ -151,6 +151,23 @@ export function assertRealPath(anchor, target, { label = 'case path', requireDir
 }
 
 /**
+ * A renderer's output is never its input case. The target is judged twice: by its
+ * spelling (a link written inside the case stays refused) and by its real location
+ * (a link outside the case that resolves inside it is refused too). This is the
+ * one rule `bsim pack` and `bsim export` share; a third renderer calls it rather
+ * than re-implementing the comparison.
+ */
+export function assertOutputOutsideCase(caseDir, target, { label = 'output' } = {}) {
+  const source = path.resolve(caseDir);
+  const file = path.resolve(target);
+  const lexicalInside = file === source || file.startsWith(`${source}${path.sep}`);
+  if (lexicalInside || insidePath(source, file)) {
+    throw new Error(`${label} is inside the case: ${file}`);
+  }
+  return file;
+}
+
+/**
  * Machine roots in text that is persisted inside a case become portable tokens:
  * the case root is `.`, the DSH home is `$DSH_HOME`, the OS home is `~`.
  * Callers keep the real path in what they print; only the on-disk copy travels.

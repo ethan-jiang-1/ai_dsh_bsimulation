@@ -231,7 +231,7 @@
     },
     "tests/cli/commands.spec.mjs": {
       "lane": "spec",
-      "tests": 14
+      "tests": 16
     },
     "tests/cli/concurrency.e2e.mjs": {
       "lane": "e2e",

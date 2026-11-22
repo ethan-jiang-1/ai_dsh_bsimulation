@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P1
 fix: pack-output-containment
@@ -75,11 +75,33 @@ head -3 /tmp/pack-target/state.json   # -> # 决策包
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `tests/cli/commands.spec.mjs` 的 `pack --out refuses a target inside the case`
+  失败（`Missing expected exception`）：`pack.run` 返回 0，`state.json` 被渲染页覆写。
+- 后绿: 同一用例 PASS；`commands.spec` 全绿、`case-export.spec` 9/9、`export.e2e` 10/10、
+  `pack.e2e` 全绿；真实 CLI sighting：案内目标 exit 2 且 `state.json` 哈希不变，案外目标
+  exit 0 并写出 `# 决策包`。
+- 变异: `pnpm backlog:prove-red BUG-215-pack-target-inside-case` 在下面的反向补丁上 RED
+  （`not ok 1 - pack --out refuses a target inside the case`），HEAD 上 GREEN。
+- 反向补丁（删掉 `pack.mjs` 的 inside-case 守卫）：
+
+```diff
+--- a/packages/bizsim-pack/scripts/bsim/commands/pack.mjs
++++ b/packages/bizsim-pack/scripts/bsim/commands/pack.mjs
+@@ -22,7 +22,7 @@
+     const out = optionalText(flags, 'out', null);
+     if (out) {
+       // The case is input, not output: a target inside it would overwrite state.
+-      const file = assertOutputOutsideCase(runDir, out, { label: 'pack target' });
++      const file = path.resolve(out);
+       let stat = null;
+       try {
+         stat = fs.lstatSync(file);
+```
 
 ## 修复关联
 
 - owner: `packages/bizsim-pack/scripts/bsim/commands/pack.mjs`
-- 对照: `packages/bizsim-pack/src/lib/case-export.mjs`（`lexicalInside`）
+- guard: `packages/bizsim-pack/src/lib/paths.mjs`（`assertOutputOutsideCase`）
+- 对照: `packages/bizsim-pack/src/lib/case-export.mjs`（同一 `assertOutputOutsideCase`，本地 `lexicalInside` 已删）
 - 相邻: `packages/bizsim-pack/scripts/bsim/commands/export.mjs`
 - 本地证据: `runtime/e2e-quality/pack-target/`（gitignored）

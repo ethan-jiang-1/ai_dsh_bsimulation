@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { optionalText, requireDir, validateFlags } from '../args.mjs';
 import { renderDecisionPack } from '../../../src/lib/pack.mjs';
+import { assertOutputOutsideCase } from '../../../src/lib/paths.mjs';
 
 export const pack = {
   usage: 'bsim pack <runDir> [--out <file>] [--json]',
@@ -20,7 +21,8 @@ export const pack = {
     }
     const out = optionalText(flags, 'out', null);
     if (out) {
-      const file = path.resolve(out);
+      // The case is input, not output: a target inside it would overwrite state.
+      const file = assertOutputOutsideCase(runDir, out, { label: 'pack target' });
       let stat = null;
       try {
         stat = fs.lstatSync(file);

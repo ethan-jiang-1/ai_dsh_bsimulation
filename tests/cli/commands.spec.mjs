@@ -10,6 +10,7 @@ import { clean } from '../../packages/bizsim-pack/scripts/bsim/commands/clean.mj
 import { status } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs';
 import { archive, purge, restore } from '../../packages/bizsim-pack/scripts/bsim/commands/archive.mjs';
 import { exportCaseCommand, importCaseCommand } from '../../packages/bizsim-pack/scripts/bsim/commands/export.mjs';
+import { pack } from '../../packages/bizsim-pack/scripts/bsim/commands/pack.mjs';
 import { freshRun, writeAssessment, writeBasis, writeFinal, writeScenarios } from '../helpers/run.mjs';
 
 test('calc names a missing dir, a missing model, and a missing formula input', () => {
@@ -175,4 +176,55 @@ test('brief --write refuses a symlinked target', () => {
     /symlink/i,
   );
   assert.equal(fs.readFileSync(outside, 'utf8'), beforeOutside);
+});
+
+test('pack --out refuses a target inside the case', () => {
+  const runDir = freshRun();
+  writeAssessment(runDir);
+  const stateFile = path.join(runDir, 'state.json');
+  const before = fs.readFileSync(stateFile);
+  assert.throws(
+    () => pack.run({ positional: ['pack', runDir], flags: { out: stateFile } }),
+    /inside the case/,
+    'a target inside the case is refused',
+  );
+  assert.deepEqual(fs.readFileSync(stateFile), before, 'state.json is byte-identical');
+  assert.throws(
+    () => pack.run({ positional: ['pack', runDir], flags: { out: path.join(runDir, 'deliverables/FINAL.md') } }),
+    /inside the case/,
+    'any case file is refused, not only state.json',
+  );
+  const link = path.join(path.dirname(runDir), 'alias.json');
+  fs.symlinkSync(stateFile, link);
+  try {
+    assert.throws(
+      () => pack.run({ positional: ['pack', runDir], flags: { out: link } }),
+      /inside the case/,
+      'a link outside the case that resolves inside it is refused',
+    );
+    assert.deepEqual(fs.readFileSync(stateFile), before, 'the link target is untouched');
+  } finally {
+    fs.rmSync(link, { force: true });
+  }
+});
+
+test('pack --out still writes outside the case', () => {
+  const runDir = freshRun();
+  writeAssessment(runDir);
+  const out = path.join(path.dirname(runDir), 'pack.md');
+  assert.equal(pack.run({ positional: ['pack', runDir], flags: { out } }), 0);
+  const page = fs.readFileSync(out, 'utf8');
+  assert.match(page, /^# /, 'the rendered page is written');
+  assert.equal(pack.run({ positional: ['pack', runDir], flags: {} }), 0, 'the stdout mode still works');
+  const symlinkTarget = path.join(path.dirname(runDir), 'pack-symlink.md');
+  fs.symlinkSync(out, symlinkTarget);
+  try {
+    assert.throws(
+      () => pack.run({ positional: ['pack', runDir], flags: { out: symlinkTarget } }),
+      /symlink/i,
+      'a symlinked leaf is still refused',
+    );
+  } finally {
+    fs.rmSync(symlinkTarget, { force: true });
+  }
 });

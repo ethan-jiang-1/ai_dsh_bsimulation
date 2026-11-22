@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { assertCaseTarget, assertRealPath } from './paths.mjs';
+import { assertCaseTarget, assertOutputOutsideCase, assertRealPath } from './paths.mjs';
 import { packIdentity } from './pack-id.mjs';
 import { readState } from './state.mjs';
 import { readTar, writeTar } from './case-tar.mjs';
@@ -57,10 +57,8 @@ export function exportCase(runDir, { out = null, noHistory = false, force = fals
   const source = path.resolve(runDir);
   const state = readState(source);
   const target = out ? path.resolve(out) : path.join(path.dirname(source), `${path.basename(source)}.tar`);
-  // Judge the target by where the path *is*, not where a symlink points: a link
-  // inside the case that resolves outside would otherwise pass and be written.
-  const lexicalInside = target === source || target.startsWith(`${source}${path.sep}`);
-  if (lexicalInside) throw new Error(`export target is inside the case: ${target}`);
+  // One writer, one rule, one owner: the case is input, never an output target.
+  assertOutputOutsideCase(source, target, { label: 'export target' });
   // existsSync follows links, so a dangling symlink would slip through; lstat
   // unconditionally and treat ENOENT as absent.
   let targetStat = null;
