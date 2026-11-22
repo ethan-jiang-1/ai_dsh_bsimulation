@@ -78,6 +78,23 @@ export function validateFlags(flags = {}, schema = {}) {
   return flags;
 }
 
+/**
+ * Reject a positional argument the command does not take. A misplaced target
+ * (for example `bsim clean <home>`) must be an error: dropping it would let the
+ * command act on its ambient default instead of the path the caller named.
+ */
+export function assertPositionalLimit(commandName, positional, max) {
+  const taken = positional.length - 1;
+  if (Number.isInteger(max) && taken > max) {
+    const extra = positional.slice(1 + max);
+    throw new Error(
+      `unexpected argument for bsim ${commandName}: ${extra.join(' ')}`
+      + `${max === 0 ? ' (the command takes no positional argument)' : ` (takes ${max})`}`,
+    );
+  }
+  return positional;
+}
+
 export function requireDir(arg) {
   if (!arg) throw new Error('missing run directory');
   return path.resolve(arg);

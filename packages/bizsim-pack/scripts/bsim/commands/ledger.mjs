@@ -5,6 +5,7 @@ import { attachSession, findWorkspaceSessions, traceEvents, traceFacts, traceRun
 
 export const decide = {
   usage: 'bsim decide <runDir> --type <frame_run|basis_authorize|review_route|block_disposition|candidate_selection|candidate_disposition> --option <option> [--candidate <id>] [--candidates <id,id,id>]   # candidates: one H1 answer, 1-3 distinct ids, [--digest <64-hex>] [--owner human|operator] [--note <text>] [--authorize-candidates]   # authorize-candidates: frame_run confirm only, owner human',
+  positionalMax: 1,
   flags: {
     type: { type: 'string' },
     option: { type: 'string' },
@@ -34,6 +35,7 @@ export const decide = {
 
 export const session = {
   usage: 'bsim session <runDir> --id <sessionId>',
+  positionalMax: 1,
   flags: {
     id: { type: 'string' },
   },
@@ -47,6 +49,7 @@ export const session = {
 
 export const block = {
   usage: 'bsim block <runDir> --reason <text>',
+  positionalMax: 1,
   flags: {
     reason: { type: 'string' },
   },
@@ -67,6 +70,7 @@ export const block = {
 
 export const feedback = {
   usage: 'bsim feedback <runDir> --text <text> [--source human|system] [--disposition <state>] [--route <route>] [--evidence <ref>]',
+  positionalMax: 1,
   flags: {
     text: { type: 'string' },
     source: { type: 'string' },
@@ -90,6 +94,7 @@ export const feedback = {
 
 export const trace = {
   usage: 'bsim trace <runDir> [--write] [--json] [--events] [--orphans] [--tail <n>]',
+  positionalMax: 1,
   flags: {
     write: { type: 'boolean' },
     json: { type: 'boolean' },

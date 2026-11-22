@@ -10,6 +10,7 @@ import {
 
 export const clean = {
   usage: 'bsim clean --home <dir> [--profile <name>] --yes [--allow-global] [--json]',
+  positionalMax: 0,
   flags: {
     home: { type: 'string' },
     profile: { type: 'string' },
@@ -19,10 +20,15 @@ export const clean = {
   },
   run({ flags }) {
     validateFlags(flags, clean.flags);
-    const home = resolveHome(flags);
     if (flags.yes !== true) {
-      throw new Error(`refusing to delete deployment metadata without --yes; rerun: bsim clean --home ${home} --yes`);
+      throw new Error('refusing to delete deployment metadata without --yes; rerun: bsim clean --home <dir> --yes');
     }
+    // The target home is explicit: a fallback to the ambient home would delete a
+    // record the caller never named.
+    if (typeof flags.home !== 'string' || flags.home.trim() === '') {
+      throw new Error('missing --home <dir>; the target home must be explicit');
+    }
+    const home = resolveHome(flags);
     if (isGlobalHome(home) && flags['allow-global'] !== true) {
       throw new Error('refusing to clean the global DSH home; pass --allow-global only if this home is the intended target');
     }

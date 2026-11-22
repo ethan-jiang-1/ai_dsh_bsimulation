@@ -7,6 +7,7 @@ import { writeAtomic } from '../../../src/lib/write.mjs';
 
 export const calc = {
   usage: 'bsim calc <runDir>',
+  positionalMax: 1,
   flags: {},
   run({ positional, flags }) {
     validateFlags(flags, calc.flags);

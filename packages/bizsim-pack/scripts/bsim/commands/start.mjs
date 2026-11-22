@@ -13,6 +13,7 @@ import { resolveTarget } from '../workspace.mjs';
 
 export const start = {
   usage: 'bsim start [--workspace <dir>] [--home <dir>] [--profile <name>] [--port <n>] [--dsh <path>] [--dry-run]',
+  positionalMax: 0,
   flags: {
     workspace: { type: 'string', role: 'workspace' },
     home: { type: 'string' },

@@ -108,7 +108,8 @@ test('the positional form is removed', () => {
   fs.writeFileSync(bp, '# bp\n');
   const result = bsim(['init', run, '--bp', bp, '--type', 'quick_review']);
   assert.equal(result.status, 2);
-  assert.match(result.stderr, /missing --workspace/);
+  // The removed positional is an unexpected argument first: `init` takes none.
+  assert.match(result.stderr, /unexpected argument for bsim init|missing --workspace/);
   assert.equal(fs.existsSync(path.join(run, 'state.json')), false);
 });
 

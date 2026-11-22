@@ -20,6 +20,7 @@ import { nowIso, readState } from '../../../src/lib/state.mjs';
 
 const plan = {
   usage: 'bsim research plan <runDir> --file <plan.json>',
+  positionalMax: 1,
   flags: {
     file: { type: 'string' },
   },
@@ -38,6 +39,7 @@ const plan = {
 
 const approve = {
   usage: 'bsim research approve <runDir> --plan <id> [--owner human|operator]',
+  positionalMax: 1,
   flags: {
     plan: { type: 'string' },
     owner: { type: 'string' },
@@ -67,6 +69,7 @@ const approve = {
 
 const record = {
   usage: 'bsim research record <runDir> --url <https> --sha256 <hex> --retrieved-at <iso> --license <text> --freshness <text> --quality <text> [--note <text>]',
+  positionalMax: 1,
   flags: {
     url: { type: 'string' },
     sha256: { type: 'string' },
@@ -123,6 +126,7 @@ const record = {
 
 const accept = {
   usage: 'bsim research accept <runDir> --source <id> --reviewer <DEC-id>',
+  positionalMax: 1,
   flags: {
     source: { type: 'string' },
     reviewer: { type: 'string' },

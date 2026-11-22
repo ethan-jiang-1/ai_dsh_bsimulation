@@ -10,6 +10,7 @@ const ARCHIVE_DIRS = ['assessment', 'candidates', 'pev', 'panel', 'work', 'scena
 
 export const rerun = {
   usage: 'bsim rerun <runDir> --reason <text>',
+  positionalMax: 1,
   flags: {
     reason: { type: 'string' },
   },

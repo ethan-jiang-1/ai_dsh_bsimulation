@@ -181,6 +181,19 @@ function protectedCaseRoots() {
 }
 
 /** Refuse a case target that is a run-set directory rather than a case leaf. */
+/**
+ * G-target: a case this command creates must live in a run set —
+ * `<workspace>/runs/<case>`. A bundle elsewhere is invisible to `bsim list` and
+ * to the cockpit's Cases page, which read only the run set.
+ */
+export function assertRunSetChild(target) {
+  const resolved = path.resolve(target);
+  if (path.basename(path.dirname(resolved)) !== 'runs') {
+    throw new Error(`case target ${resolved} is not inside a run set; pass <workspace>/runs/case-<slug>`);
+  }
+  return resolved;
+}
+
 export function assertCaseTarget(dir) {
   const target = assertCaseRoot(dir);
   if (path.basename(target) === 'runs') {

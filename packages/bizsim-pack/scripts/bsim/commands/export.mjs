@@ -4,6 +4,7 @@ import { exportCase, importCase } from '../../../src/lib/case-export.mjs';
 
 export const exportCaseCommand = {
   usage: 'bsim export <runDir> [--out <file>] [--no-history] [--force] [--json]',
+  positionalMax: 1,
   flags: {
     out: { type: 'string', role: 'outFile' },
     'no-history': { type: 'boolean' },
@@ -30,6 +31,7 @@ export const exportCaseCommand = {
 
 export const importCaseCommand = {
   usage: 'bsim import <archive.tar> <newRunDir> [--json]',
+  positionalMax: 2,
   flags: {
     json: { type: 'boolean' },
   },

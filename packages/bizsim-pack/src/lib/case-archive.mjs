@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendCheckLog } from './ledger.mjs';
-import { assertCaseTarget } from './paths.mjs';
+import { assertCaseTarget, assertRunSetChild } from './paths.mjs';
 import { readState } from './state.mjs';
 
 const ARCHIVE_DIR = '.archive';
@@ -100,6 +100,7 @@ export function restoreCase(archivedDir, { to = null } = {}) {
   // Restore moves a whole run bundle; the same pack/home/DSH-owned boundary as
   // import and migrate-case applies before anything moves.
   assertCaseTarget(target);
+  if (to) assertRunSetChild(target);
   if (fs.existsSync(target)) {
     if (!fs.statSync(target).isDirectory()) throw new Error(`restore target is not a directory: ${target}`);
     if (fs.readdirSync(target).length > 0) throw new Error(`restore target is not empty: ${target}`);

@@ -5,7 +5,7 @@ import { describeSchemaRange, isSupportedSchema } from '../../../src/lib/compat.
 import { appendCheckLog } from '../../../src/lib/ledger.mjs';
 import { readQuestion } from '../../../src/lib/navigation.mjs';
 import { packIdentity } from '../../../src/lib/pack-id.mjs';
-import { assertCaseTarget, insidePath, templateDir } from '../../../src/lib/paths.mjs';
+import { assertCaseTarget, assertRunSetChild, insidePath, templateDir } from '../../../src/lib/paths.mjs';
 import { writeRunMd, writeRunRecord } from '../../../src/lib/init.mjs';
 import { nowIso, readState, writeCurrent, writeStateAtomic } from '../../../src/lib/state.mjs';
 
@@ -34,6 +34,7 @@ function refuse(message) {
 /** Copy a case forward to a new directory and a new identity; never edit the source. */
 export const migrateCase = {
   usage: 'bsim migrate-case <oldRunDir> <newRunDir>',
+  positionalMax: 2,
   flags: {},
   run({ positional, flags }) {
     validateFlags(flags, migrateCase.flags);
@@ -44,6 +45,7 @@ export const migrateCase = {
     if (insidePath(source, target)) refuse('the target is inside the source');
     if (insidePath(target, source)) refuse('the source is inside the target');
     assertCaseTarget(target);
+    assertRunSetChild(target);
     if (fs.existsSync(target)) {
       if (!fs.statSync(target).isDirectory()) refuse(`target ${target} is not a directory`);
       if (fs.readdirSync(target).length > 0) refuse(`target ${target} is not empty`);

@@ -120,7 +120,8 @@ test('a failed purge audit leaves the case and names the failure', () => {
 test('restore refuses a target outside a run set', () => {
   const runDir = freshRun();
   const archived = archiveCase(runDir, { yes: true });
-  const outside = path.join(path.dirname(path.dirname(archived.to)), 'outside-home');
+  const workspace = path.dirname(path.dirname(path.dirname(archived.to)));
+  const outside = path.join(workspace, 'outside-home');
   assert.throws(
     () => restoreCase(archived.to, { to: outside }),
     /run set|runs\//,

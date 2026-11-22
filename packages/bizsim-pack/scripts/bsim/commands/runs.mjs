@@ -129,6 +129,7 @@ function table(rows) {
 
 export const digest = {
   usage: 'bsim digest <runDir>',
+  positionalMax: 1,
   flags: {},
   run({ positional, flags }) {
     validateFlags(flags, digest.flags);
@@ -139,6 +140,7 @@ export const digest = {
 
 export const list = {
   usage: 'bsim list --workspace <dir> [--json]',
+  positionalMax: 0,
   flags: {
     workspace: { type: 'string', role: 'workspace', missingMessage: 'missing --workspace <dir>' },
     json: { type: 'boolean' },
@@ -158,6 +160,7 @@ export const list = {
 
 export const index = {
   usage: 'bsim index --workspace <dir>',
+  positionalMax: 0,
   flags: {
     workspace: { type: 'string', role: 'workspace', missingMessage: 'missing --workspace <dir>' },
   },

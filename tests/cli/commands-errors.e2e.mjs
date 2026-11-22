@@ -47,7 +47,7 @@ test('migrate-case refuses a source symlink and leaves no target', () => {
   const secret = path.join(tempDir(), 'secret.txt');
   fs.writeFileSync(secret, 'secret\n', 'utf8');
   fs.symlinkSync(secret, path.join(source, 'logs/leak.txt'));
-  const target = path.join(tempDir(), 'case-migrated');
+  const target = path.join(tempDir(), 'runs', 'case-migrated');
   assert.throws(
     () => migrateCase.run({ positional: ['migrate-case', source, target], flags: {} }),
     /symlink/,

@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseCommand } from './args.mjs';
+import { assertPositionalLimit, parseCommand } from './args.mjs';
 import { brief } from './commands/brief.mjs';
 import { calc } from './commands/calc.mjs';
 import { check } from './commands/check.mjs';
@@ -53,9 +53,11 @@ export async function main(raw = process.argv.slice(2)) {
     }
     const subCommand = command.subcommands[sub];
     const { positional, flags } = parseCommand(raw.slice(2), subCommand.flags);
+    assertPositionalLimit(`${name} ${sub}`, [sub, ...positional], subCommand.positionalMax ?? 0);
     return await subCommand.run({ positional: [sub, ...positional], flags });
   }
   const { positional, flags } = parseCommand(raw.slice(1), command.flags);
+  assertPositionalLimit(name, [name, ...positional], command.positionalMax ?? 0);
   return await command.run({ positional: [name, ...positional], flags });
 }
 

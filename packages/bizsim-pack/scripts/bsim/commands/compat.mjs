@@ -11,6 +11,7 @@ import { mutateState, nowIso, readState } from '../../../src/lib/state.mjs';
  */
 export const acceptPack = {
   usage: 'bsim accept-pack <runDir>',
+  positionalMax: 1,
   flags: {},
   run({ positional, flags }) {
     validateFlags(flags, acceptPack.flags);

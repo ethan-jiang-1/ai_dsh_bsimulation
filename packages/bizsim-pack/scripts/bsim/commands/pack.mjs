@@ -5,6 +5,7 @@ import { renderDecisionPack } from '../../../src/lib/pack.mjs';
 
 export const pack = {
   usage: 'bsim pack <runDir> [--out <file>] [--json]',
+  positionalMax: 1,
   flags: {
     out: { type: 'string', role: 'outFile', missingMessage: 'missing --out <file>' },
     json: { type: 'boolean' },

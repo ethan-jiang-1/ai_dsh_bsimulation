@@ -38,6 +38,7 @@ function list(values) {
 
 export const uninstall = {
   usage: 'bsim uninstall --home <dir> [--profile <name>] [--legacy-rows] [--allow-global] [--json]',
+  positionalMax: 0,
   flags: {
     home: { type: 'string' },
     profile: { type: 'string' },
@@ -47,6 +48,11 @@ export const uninstall = {
   },
   run({ flags }) {
     validateFlags(flags, uninstall.flags);
+    // The target home is explicit: a fallback to the ambient home would delete a
+    // record the caller never named.
+    if (typeof flags.home !== 'string' || flags.home.trim() === '') {
+      throw new Error('missing --home <dir>; the target home must be explicit');
+    }
     const home = resolveHome(flags);
     if (isGlobalHome(home) && flags['allow-global'] !== true) {
       throw new Error('refusing to change the global DSH home; pass --allow-global only if this home is the intended target');

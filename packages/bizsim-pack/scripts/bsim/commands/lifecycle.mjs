@@ -24,6 +24,7 @@ import { assertWorkspace, runSetDir } from '../workspace.mjs';
 
 export const init = {
   usage: 'bsim init --workspace <dir> [--slug <s>] --bp <path> --type <quick_review|stress_test|decision_review> [--language <zh|en>] [--question <text>]',
+  positionalMax: 0,
   flags: {
     workspace: { type: 'string', role: 'workspace', missingMessage: 'missing --workspace <project dir>' },
     slug: { type: 'string' },
@@ -86,6 +87,7 @@ export const init = {
 
 export const status = {
   usage: 'bsim status <runDir>',
+  positionalMax: 1,
   flags: {},
   run({ positional, flags }) {
     validateFlags(flags, status.flags);
@@ -122,6 +124,7 @@ export const status = {
 
 export const advance = {
   usage: 'bsim advance <runDir> --to <phase>',
+  positionalMax: 1,
   flags: {
     to: { type: 'string' },
   },
@@ -223,6 +226,7 @@ export const advance = {
 
 export const publish = {
   usage: 'bsim publish <runDir>',
+  positionalMax: 1,
   flags: {},
   run({ positional, flags }) {
     validateFlags(flags, publish.flags);

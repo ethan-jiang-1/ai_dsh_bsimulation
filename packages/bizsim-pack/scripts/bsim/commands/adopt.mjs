@@ -12,6 +12,7 @@ function isRun(dir) {
 
 export const adopt = {
   usage: 'bsim adopt <caseDir> --workspace <dir> [--move] [--slug <s>]',
+  positionalMax: 1,
   flags: {
     workspace: { type: 'string', role: 'workspace' },
     move: { type: 'boolean' },

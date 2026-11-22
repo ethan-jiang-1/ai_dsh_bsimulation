@@ -6,6 +6,7 @@ import { appendCheckLog } from '../../../src/lib/ledger.mjs';
 
 export const check = {
   usage: `bsim check <runDir> --gate <${GATES.join('|')}>`,
+  positionalMax: 1,
   flags: {
     gate: { type: 'string', missingMessage: `missing --gate; one of ${GATES.join(', ')}` },
   },

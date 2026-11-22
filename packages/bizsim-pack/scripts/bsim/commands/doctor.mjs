@@ -141,6 +141,7 @@ function setupRecordChecks({ setup, home, profile, allProfiles, add }) {
 
 export const doctor = {
   usage: 'bsim doctor [--home <dir>] [--profile <name>] [--workspace <dir>] [--port <n>] [--dsh <path>] [--no-port] [--json] [--data]',
+  positionalMax: 0,
   flags: {
     home: { type: 'string' },
     profile: { type: 'string' },

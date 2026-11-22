@@ -4,6 +4,7 @@ import { briefDigest, briefStatus, renderBriefText, writeBrief } from '../../../
 
 export const brief = {
   usage: 'bsim brief <runDir> [--write] [--json]',
+  positionalMax: 1,
   flags: {
     write: { type: 'boolean' },
     json: { type: 'boolean' },
