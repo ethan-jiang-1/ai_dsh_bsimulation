@@ -67,3 +67,30 @@ test('malformed present events are ignored instead of throwing', () => {
   const callIdFallback = { type: 'deliverables/presented', seq: 12, data: { turn: 2, callID: 'call-10', files: [{ path: path.join(runDir, 'deliverables/FINAL.md') }] } };
   assert.equal(recordPresentEvent({ session: { header: { id: SESSION } }, event: callIdFallback }).length, 1);
 });
+
+test('a read-only case in a batch does not cost the other cases their receipt', () => {
+  const writable = freshRun();
+  const readOnly = freshRun();
+  fs.chmodSync(path.join(readOnly, 'logs'), 0o500);
+  try {
+    const event = {
+      type: 'deliverables/presented',
+      seq: 12,
+      data: {
+        turn: 1,
+        callId: 'call-10',
+        files: [
+          { path: path.join(readOnly, 'deliverables/FINAL.md') },
+          { path: path.join(writable, 'deliverables/FINAL.md') },
+        ],
+      },
+    };
+    const written = recordPresentEvent({ session: { header: { id: SESSION } }, event });
+    assert.equal(written.length, 1, 'the writable case still gets its receipt');
+    assert.equal(readPresentReceipts(writable).length, 1);
+    assert.deepEqual(readPresentReceipts(readOnly), [], 'the read-only case has no receipt');
+  } finally {
+    fs.chmodSync(path.join(readOnly, 'logs'), 0o700);
+  }
+});
+
