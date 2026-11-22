@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P2
 fix: case-row-error-visibility
@@ -96,11 +96,75 @@ throw”，没有覆盖“客户端把 error 显示出来”。
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `f27efdf2` 的
+  `node --test --test-name-pattern="a malformed case row renders its error and does not offer a failing open" tests/contracts/cockpit-client.spec.mjs`：
+  `the card names the read failure`——坏 row 渲染成普通未开始卡片（`— / — / 未就绪`），Open 可用。
+- 后绿: 同一用例 PASS；client+cockpit 六个 suite 124/124；`pnpm test` 全 lane 除两条
+  release-record 用例外绿（重切后全绿）；`build:client` 重建 `client.js`。
+- 变异: `pnpm backlog:prove-red BUG-197-malformed-case-card-hides-error` 在下面的反向补丁上
+  RED（`not ok 1 - a malformed case row renders its error and does not offer a failing open`），
+  HEAD 上 GREEN。
+- 反向补丁（`surfaces/cases.mjs` 的错误分支及其在 `client.js` 的生成副本）：
+
+```diff
+diff --git a/packages/bizsim-pack/src/client/client.js b/packages/bizsim-pack/src/client/client.js
+index 1ec96b2d..22f906e4 100644
+--- a/packages/bizsim-pack/src/client/client.js
++++ b/packages/bizsim-pack/src/client/client.js
+@@ -2182,18 +2182,2 @@ function CaseCard(props) {
+       var updated = relativeTime(row.updatedAt, localeOf(props)) || text(row.updatedAt, '—');
+-      // A row whose bundle cannot be read is its own state, not an unstarted
+-      // case: name the failure and refuse an Open that is known to fail.
+-      if (row.error) {
+-        return React.createElement('div', { className: 'bsim-case' },
+-          React.createElement('div', { className: 'bsim-case-head' },
+-            React.createElement('span', { className: 'bsim-case-title' }, text(workspace.title, workspace.workspaceId)),
+-            React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—'))),
+-          React.createElement('p', { className: 'bsim-case-question', title: String(row.error) }, tr(t, 'cases.unreadableHint')),
+-          React.createElement('div', { className: 'bsim-case-meta' },
+-            React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.unreadable')),
+-            React.createElement('button', {
+-              type: 'button',
+-              disabled: true,
+-              className: 'bsim-button',
+-            }, tr(t, 'cases.open'))));
+-      }
+       return React.createElement('div', { className: 'bsim-case' },
+diff --git a/packages/bizsim-pack/src/client/surfaces/cases.mjs b/packages/bizsim-pack/src/client/surfaces/cases.mjs
+index 33282a8b..9dbc77d4 100644
+--- a/packages/bizsim-pack/src/client/surfaces/cases.mjs
++++ b/packages/bizsim-pack/src/client/surfaces/cases.mjs
+@@ -17,18 +17,2 @@ export function CaseCard(props) {
+       var updated = relativeTime(row.updatedAt, localeOf(props)) || text(row.updatedAt, '—');
+-      // A row whose bundle cannot be read is its own state, not an unstarted
+-      // case: name the failure and refuse an Open that is known to fail.
+-      if (row.error) {
+-        return React.createElement('div', { className: 'bsim-case' },
+-          React.createElement('div', { className: 'bsim-case-head' },
+-            React.createElement('span', { className: 'bsim-case-title' }, text(workspace.title, workspace.workspaceId)),
+-            React.createElement('span', { className: 'bsim-case-slug' }, text(row.slug, '—'))),
+-          React.createElement('p', { className: 'bsim-case-question', title: String(row.error) }, tr(t, 'cases.unreadableHint')),
+-          React.createElement('div', { className: 'bsim-case-meta' },
+-            React.createElement(Tag, { tone: 'warn' }, tr(t, 'cases.unreadable')),
+-            React.createElement('button', {
+-              type: 'button',
+-              disabled: true,
+-              className: 'bsim-button',
+-            }, tr(t, 'cases.open'))));
+-      }
+       return React.createElement('div', { className: 'bsim-case' },
+```
 
 ## 修复关联
 
-- host row: `packages/bizsim-pack/src/cockpit/cases.mjs`（`readCase` 的 `error`）
-- 客户端: `packages/bizsim-pack/src/client/surfaces/cases.mjs`（`CaseCard` / `openSelected`）
-- 契约: `tests/contracts/cockpit-client.spec.mjs`、`tests/lib/cockpit/cockpit-cases.e2e.mjs`
+- owner: `packages/bizsim-pack/src/client/surfaces/cases.mjs`（`CaseCard` 的 `row.error` 分支：
+  `cases.unreadable` 标签 + `cases.unreadableHint` 行，原始解析文本只进 `title`；Open 禁用，
+  且 `Cases` 传给卡片的 `open` 闭包在 error 行短路）
+- 文案: `packages/bizsim-pack/src/client/dictionaries-zh.mjs`、`packages/bizsim-pack/src/client/dictionaries-en.mjs`
+  （`cases.unreadable` / `cases.unreadableHint`，同 change 双语）
+- 生成物: `packages/bizsim-pack/src/client/client.js`（`pnpm build:client`）
+- 宿主行不变: `packages/bizsim-pack/src/cockpit/cases.mjs` 的 `readCase` 仍返回 `error`，本 change 只消费它
+- 契约: `tests/contracts/cockpit-client.spec.mjs`（card 用例）；`openspec/specs/cockpit/spec.md`
+  “An unreadable case row is named on its card”
+- change: `case-row-error-visibility`
 - 本地证据: `runtime/e2e-quality/shots/bad-state-card.png`（gitignored）
