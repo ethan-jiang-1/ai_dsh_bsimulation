@@ -126,8 +126,10 @@ index c0b3c982..5709c820 100644
   one entry” 经 change 加 carrier 场景）
 - README: `packages/bizsim-pack/src/client/README.md`（`surfaces/cases.mjs` = the Cases page）
 - 派生 guard: `tests/lib/cockpit/retired-entry-carrier.e2e.mjs`（`git ls-files` 全树扫描，排除
-  `_backlog/`、`openspec/changes/`、`openspec/specs/`、`docs/decisions.md`、`CHANGELOG.md` 与两个
-  断言文件；tab label 从 live registration/字典派生；Purpose 单列断言）
+  `_backlog/`、`openspec/changes/`、`docs/decisions.md`、`CHANGELOG.md` 与三个断言文件
+  （本 suite、`cockpit-client.spec.mjs` 的 documented-tabs 用例、`probes/e2e/journey.mjs`）；
+  specs 单独扫描，只允许 one-entry requirement 的否定句引用；tab label 从字典派生；
+  Purpose 单独断言四项 live tab）
 - change: `retired-entry-carrier-guard`
 - 已正确的对照: `docs/design/40-cockpit.md`、`packages/bizsim-pack/src/client/surfaces/cases.mjs`
 - 本地证据: `runtime/e2e/journey2/J1-boot-and-tabs.png`（gitignored）

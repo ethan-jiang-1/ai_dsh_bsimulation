@@ -11,6 +11,11 @@ import { EN } from '../../../packages/bizsim-pack/src/client/dictionaries-en.mjs
  * tracked tree instead of a hand-written carrier list. History and the intent
  * ledger may name the retired entry; a live carrier may not.
  *
+ * Three files must name the token to assert its absence: this suite,
+ * `tests/contracts/cockpit-client.spec.mjs` (the documented-tabs test), and
+ * `probes/e2e/journey.mjs` (the empty-state hint check). A spec requirement may
+ * quote it in a negative rule; every other spec line is scanned.
+ *
  * This is an e2e suite because it runs `git ls-files`; a spec suite may not
  * start a child process.
  */
@@ -37,13 +42,31 @@ test('the retired entry has no live carrier', () => {
   }
 
   // A spec requirement may quote the retired entry in a negative rule; the
-  // Purpose must not. This is the carrier the sweep missed.
+  // Purpose must not, and it must name all four live tabs (the sweep missed it).
   const purpose = specText.slice(specText.indexOf('## Purpose'), specText.indexOf('## Requirements'));
   assert.doesNotMatch(purpose, RETIRED, 'the spec Purpose names the retired entry');
-  assert.ok(purpose.includes(EN['tab.guide']), 'the spec Purpose names the live guide title');
+  const purposeLabels = ['tab.guide', 'cases.title', 'process.title', 'settings.title'].map((key) => EN[key]);
+  for (const label of purposeLabels) {
+    assert.ok(purpose.includes(label), `the spec Purpose omits the live tab "${label}"`);
+  }
 
-  const tracked = execFileSync('git', ['ls-files'], { cwd: at('.'), encoding: 'utf8' })
-    .split('\n').filter(Boolean).filter((rel) => !EXCLUDED(rel));
+  const trackedFiles = execFileSync('git', ['ls-files'], { cwd: at('.'), encoding: 'utf8' })
+    .split('\n').filter(Boolean);
+
+  // Specs are scanned too; only the one-entry requirement may quote the retired
+  // entry (a negative rule). Any other spec carrier is a live-carrier defect.
+  const oneEntry = '### Requirement: The client offers one entry: a new session plus a pasted BP';
+  for (const rel of trackedFiles.filter((file) => file.startsWith('openspec/specs/'))) {
+    const text = fs.readFileSync(at(rel), 'utf8');
+    if (!RETIRED.test(text)) continue;
+    assert.equal(rel, 'openspec/specs/cockpit/spec.md', `${rel} names the retired entry`);
+    const start = text.indexOf(oneEntry);
+    const next = text.indexOf('\n### Requirement:', start + oneEntry.length);
+    const rest = text.slice(0, start) + (next < 0 ? '' : text.slice(next));
+    assert.doesNotMatch(rest, RETIRED, 'the retired entry appears outside the one-entry requirement');
+  }
+
+  const tracked = trackedFiles.filter((rel) => !EXCLUDED(rel));
   const hits = tracked.filter((rel) => {
     try {
       return RETIRED.test(fs.readFileSync(at(rel), 'utf8'));
