@@ -58,21 +58,25 @@ boundary：正常 purge 行为不变（行仍写在 run set 内、先写再删�
 
 - 先红: `tests/lib/case/case-archive.spec.mjs` 的 `purge refuses a symlinked audit file and keeps the case`
   失败（`Missing expected exception`）：审计行被写到 `/tmp` 的 victim 文件、案件照删。
-- 后绿: 同一用例 PASS（case-archive 9/9、archive e2e 7/7）；`pnpm verify` 21 gates PASS。
+- 后绿: 同一用例 PASS（case-archive 10/10、archive e2e 7/7）；`pnpm verify` 21 gates PASS。
+- 评审跟进（2026-11-23）：审计叶子改为 `O_NOFOLLOW` 打开，关掉 lstat 与写入之间的换链窗口
+  （POSIX；Windows 无该 flag 时保留 lstat 检查）；新增“审计路径是目录”的断言。
 - 变异: `pnpm backlog:prove-red BUG-214-purge-audit-follows-symlink` 在下面的反向补丁上 RED
   （`not ok 1 - purge refuses a symlinked audit file and keeps the case`），HEAD 上 GREEN。
 - 反向补丁（`appendAudit` 恢复裸 append）：
 
 ```diff
 diff --git a/packages/bizsim-pack/src/lib/case-archive.mjs b/packages/bizsim-pack/src/lib/case-archive.mjs
-index 66b7091a..7a4a42ec 100644
+index 6ec7b687..7a4a42ec 100644
 --- a/packages/bizsim-pack/src/lib/case-archive.mjs
 +++ b/packages/bizsim-pack/src/lib/case-archive.mjs
-@@ -26,18 +26,3 @@ function appendAudit(archiveDir, row) {
+@@ -26,35 +26,3 @@ function appendAudit(archiveDir, row) {
    fs.mkdirSync(archiveDir, { recursive: true, mode: 0o700 });
 -  const file = path.join(archiveDir, AUDIT_FILE);
 -  // A symlink at the audit leaf would send the only evidence outside the run
--  // set while the case is deleted; refuse it by name before writing.
+-  // set while the case is deleted; refuse it by name before writing. The leaf is
+-  // then opened with O_NOFOLLOW, so a swap between the check and the write still
+-  // cannot follow a link (POSIX; the flag is absent on Windows).
 -  let leaf = null;
 -  try {
 -    leaf = fs.lstatSync(file);
@@ -85,7 +89,22 @@ index 66b7091a..7a4a42ec 100644
 -  if (leaf && !leaf.isFile()) {
 -    throw new Error(`refusing to write the purge audit: ${file} is not a regular file`);
 -  }
--  fs.appendFileSync(file, `${JSON.stringify(row)}\n`, { encoding: 'utf8', mode: 0o600 });
+-  const { O_WRONLY, O_APPEND, O_CREAT, O_NOFOLLOW } = fs.constants;
+-  const flags = O_WRONLY | O_APPEND | O_CREAT | (O_NOFOLLOW ?? 0);
+-  let fd;
+-  try {
+-    fd = fs.openSync(file, flags, 0o600);
+-  } catch (error) {
+-    if (error.code === 'ELOOP' || error.code === 'EMLINK') {
+-      throw new Error(`refusing to write the purge audit through a symlinked ${AUDIT_FILE}; replace it with a regular file`);
+-    }
+-    throw error;
+-  }
+-  try {
+-    fs.writeSync(fd, `${JSON.stringify(row)}\n`);
+-  } finally {
+-    fs.closeSync(fd);
+-  }
 +  fs.appendFileSync(path.join(archiveDir, AUDIT_FILE), `${JSON.stringify(row)}\n`, { encoding: 'utf8', mode: 0o600 });
  }
 ```
