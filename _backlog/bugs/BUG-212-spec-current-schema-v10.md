@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P2
 fix: derived-fact-guards
@@ -54,13 +54,26 @@ reaches simulated”）作为“受支持版本之一”的用例保留。
 
 ## 红绿证据
 
-（待修；本卡只登记。）
+- 先红: `b759716d` 的 `tests/contracts/spec-trace.spec.mjs`：`run-gates/spec.md calls v10 the current schema; the pack writes v11`
+- 后绿: 同一断言 PASS（`pnpm test` 185 files 全绿；`pnpm verify` 21 gates）。
+- 变异: `pnpm backlog:prove-red BUG-212-spec-current-schema-v10` 在下面的反向补丁上 RED（同一断言的 RED 形态（v10 vs 11）），HEAD 上 GREEN。
+- 反向补丁（把该事实改回旧值）：
+
+```diff
+diff --git a/openspec/specs/run-gates/spec.md b/openspec/specs/run-gates/spec.md
+index 86a948ed..b3c8bb9e 100644
+--- a/openspec/specs/run-gates/spec.md
++++ b/openspec/specs/run-gates/spec.md
+@@ -277,3 +277,3 @@ A case at the current schema SHALL require `assessment/DECISION.json` at the sam
+ phase set as ASSESSMENT (`simulated` and later), and the final gate SHALL require
+-`## Decision brief`. New runs SHALL use the current `run_schema_version` (v11). A
++`## Decision brief`. New runs SHALL use the current `run_schema_version` (v10). A
+ brief that exists but cannot be parsed, or does not parse to an object, SHALL
+```
 
 ## 修复关联
 
-- owner: `openspec/specs/run-gates/spec.md`（那句 current 版本）
-- guard: `tests/contracts/spec-trace.spec.mjs`（新增：规格里的 `current run_schema_version (vN)`
-  必须等于 `RUN_SCHEMA_VERSION`）
-- 对照: `packages/bizsim-pack/src/lib/state.mjs`、`lib/compat.mjs`、`docs/spec-trace.md:201`
-- change: 待编组（solo）
-
+- owner: `openspec/specs/run-gates/spec.md`（“current `run_schema_version` (v11)”）
+- guard: tests/contracts/spec-trace.spec.mjs
+- 派生源: `packages/bizsim-pack/src/lib/state.mjs` 的 `RUN_SCHEMA_VERSION`
+- change: `derived-fact-guards`

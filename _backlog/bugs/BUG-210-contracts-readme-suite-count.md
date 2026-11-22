@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P2
 fix: derived-fact-guards
@@ -50,12 +50,26 @@ boundary：表格与其它断言不变；数字改成派生表述或与目录一
 
 ## 红绿证据
 
-（待修；本卡只登记。）
+- 先红: `b759716d` 的 `tests/contracts/doc-structure.spec.mjs`：`the README says Thirty-one but 33 spec suites exist`（31 !== 33）
+- 后绿: 同一断言 PASS（`pnpm test` 185 files 全绿；`pnpm verify` 21 gates）。
+- 变异: `pnpm backlog:prove-red BUG-210-contracts-readme-suite-count` 在下面的反向补丁上 RED（同一断言的 RED 形态（Thirty-one vs 33）），HEAD 上 GREEN。
+- 反向补丁（把该事实改回旧值）：
+
+```diff
+diff --git a/tests/contracts/README.md b/tests/contracts/README.md
+index 4d81fa1e..18601037 100644
+--- a/tests/contracts/README.md
++++ b/tests/contracts/README.md
+@@ -5,3 +5,3 @@
+ 
+-Thirty-three `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
++Thirty-one `.spec.mjs` suites, one subject each, all in the spec lane: in-process,
+ no child process, no model, no browser. They assert the **written and shipped
+```
 
 ## 修复关联
 
-- owner: `tests/contracts/README.md`
-- guard: `tests/contracts/doc-structure.spec.mjs`
-- 同类扫描: 其它 live README/docs 的拼写数字已扫描，无第二处（本轮 grep `Twenty|Thirty|Forty|Twelve|Thirteen` 仅此一处）
-- change: 待编组（solo）
-
+- owner: `tests/contracts/README.md`（“Thirty-three suites”）
+- guard: tests/contracts/doc-structure.spec.mjs
+- 派生源: `tests/contracts/*.spec.mjs` 的实际数量
+- change: `derived-fact-guards`
