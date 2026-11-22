@@ -1,0 +1,74 @@
+---
+topic: e2e-quality
+intent: 指导第四轮缺陷发现与修复：目标 8–10 个真实新缺陷，主攻前几轮未走的面（J20–J26、keyless 回放、未扫模块矩阵）
+---
+
+# 第四轮缺陷发现与修复程序（目标 8–10 个真实缺陷）
+
+> 状态：计划（2026-11-23）。执行：goal。
+> 前三轮：14 + 8 = 22 个登记，21 个已修；BUG-185 走上游 issue。
+> 本轮目标：**8–10 个新的、可复现、可修的真实缺陷**；找不到那么多就如实报数，不凑数。
+
+## 相对第三轮的差异
+
+第三轮主要扫了“读/写包含、谓词、gate 归因、e2e 探针”四个面，且 **J20–J26 未执行**。
+本轮优先补上这些洞，按“新面优先、旧面复查”排序，避免重复登记同一事实。
+
+### A. J20–J26 新旅程（真实 dev GUI + Chrome/CDP）
+
+- **J20 多 run workspace / 会话绑定**：bind S1 → 新会话 S2 → projection 404 `no-run`；
+  view/bind 只读边界；`case-view-transient` 后的行为。
+- **J21 adopt**：把已有 runs set adopt 进新 workspace；`--move`/`--slug`；半套 run、symlink、
+  lock 的拒绝；adopt 后 state/日志/手册是否一致。
+- **J22 archive / export / import 往返**：`bsim archive` → `restore` → 内容逐字节一致；
+  `export` → `import` → manifest/哈希/权限；archive 的 `_audit.jsonl`。
+- **J23 publish / present**：FINAL → present → publish；receipt 与 session log 两条路径；
+  失败态的页面文案。
+- **J24 setup / init / doctor / clean**：fresh、只读目录、已有项目、坏 setup.json、
+  缺 runs、`clean --yes` 的边界。
+- **J25 HITL**：回答/egress/receipt；重复回答、越权 session、缺 receipt。
+- **J26 刷新/并发/恢复**：settings 交错、cases/process/brief 刷新、失败态恢复、
+  慢请求下的 latest-wins。
+
+### B. keyless 回放与文档层（快，无模型）
+
+`probes/dom-replay`、`probes/page-replay`、`tests/contracts/cockpit-documents.spec.mjs`。
+页面/文档的“同事实多消费者”仍是高发类。
+
+### C. 未扫的代码矩阵（前三轮只覆盖了一部分）
+
+- `lib/case-archive.mjs`、`lib/case-export.mjs`、`lib/case-tar.mjs`（往返、权限、审计行）
+- `lib/session-log.mjs`、`lib/trace.mjs`、`lib/present-receipt.mjs`（事件源一致性）
+- `lib/publish.mjs`、`lib/check.mjs`、`lib/digest.mjs`、`lib/ledger.mjs`、`lib/decisions.mjs`
+- `lib/case-adopt.mjs`、`lib/init.mjs`、`lib/setup-record.mjs`、`lib/compat.mjs`、`lib/migrate` 命令
+- `hitl/answers.mjs`、`hitl/egress.mjs`、`host/credentials.mjs`、`host/receipts.mjs`、
+  `host/session-link.mjs`
+- `cockpit/new-case.mjs`、`cockpit/process.mjs`、`cockpit/routes.mjs` 的错误归因
+- `scripts/bsim/commands/*`（adopt/archive/export/clean/compat/doctor/migrate/rerun/uninstall）
+
+### D. 仓库自身信号
+
+verify warning、mutants 存活、spec-trace 未覆盖 requirement、openspec 漂移、git log 回归点。
+
+## 缺陷门槛（同前，不放宽）
+
+契约引用 + 确定性复现（test / CLI / e2e）+ 根因（机制，非位置）+ 边界 + falsifier。
+不登记：风格、纯文案偏好、无契约依据的“应该”、需要新入口/新契约的产品决策（→ issue）。
+
+## 编组与次序
+
+- 先发现、凑够 8 张再编组；按契约家族编 2–5 个 change。
+- 单卡 solo；同家族 primary ← carried，各自 prove-red。
+- 每 change 一条机械 guard；删掉对应事实副本/调用者义务。
+- 每卡：调查中 → 修就绪 → 已落修 → 已修；先红 → 修 → prove-red → 独立评审 → 同 closeout 归档。
+
+## 完成判据
+
+- 8–10 张新卡 `已修` 归档；对应 change 归档；`openspec:index` 已跑；verify 21 gates + test 全绿；
+  无新增 warning；research thread 记录发现矩阵（面 × 结果）、实际数量、残差。
+- 少于 8 个真实缺陷时如实报数并记录已穷尽的面。
+
+## 自主边界
+
+同前：不编辑 `vendor/dsh`、不写 `~/.dsh` 或 3080、不放松 spec/gate/test、不发明入口/契约、
+不 push 远端、不做 L4/release 声明；BUG-185/上游 issue 不在范围；人类决策或契约缺口 → 停该卡。
