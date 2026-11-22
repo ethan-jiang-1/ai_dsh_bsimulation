@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-22
 severity: P2
-fix: none
+fix: case-row-error-visibility
 ---
 
 # BUG-197: A malformed case card hides its read error and offers Open

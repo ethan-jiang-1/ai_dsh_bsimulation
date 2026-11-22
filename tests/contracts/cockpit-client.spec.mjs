@@ -699,6 +699,118 @@ test('clicking a case passes its run path and view mode to openCase', async () =
   }
 });
 
+function flatText(node) {
+  if (node === null || node === undefined) return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(flatText).join(' ');
+  const children = node.props && node.props.children;
+  const kids = [...(node.kids ?? []), ...(Array.isArray(children) ? children : children ? [children] : [])];
+  return kids.map(flatText).join(' ');
+}
+
+function findElement(node, predicate) {
+  if (!node || typeof node !== 'object') return null;
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = findElement(child, predicate);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (predicate(node)) return node;
+  const children = node.props && node.props.children;
+  const kids = [...(node.kids ?? []), ...(Array.isArray(children) ? children : children ? [children] : [])];
+  for (const kid of kids) {
+    const found = findElement(kid, predicate);
+    if (found) return found;
+  }
+  return null;
+}
+
+test('a malformed case row renders its error and does not offer a failing open', async () => {
+  const runtime = hooksRuntime();
+  const { exported } = loadClientBundle({ react: runtime.React });
+  const registrations = [];
+  const entered = [];
+  const previousFetch = globalThis.fetch;
+  const badRow = {
+    path: '/ws/runs/case-bad', isRun: true, slug: 'case-bad', question: null, phase: null,
+    updatedAt: null, ready: 'not_ready', session: 'unlinked', sessionId: null, pending: null,
+    error: 'Unexpected token { in JSON at position 1',
+  };
+  const goodRow = {
+    path: '/ws/runs/case-good', isRun: true, slug: 'case-good', question: 'Q?', phase: 'reviewed',
+    updatedAt: '2026-11-13T00:00:00.000Z', ready: 'ready', session: 'linked', sessionId: 'session-a',
+    pending: null, error: null,
+  };
+  globalThis.fetch = async (url, options = {}) => {
+    const target = String(url);
+    if (target === '/bizsim/cases') {
+      return { ok: true, status: 200, json: async () => ({ cases: [{ path: '/ws', isWorkspace: true, runs: [badRow, goodRow] }] }) };
+    }
+    if (target === '/bizsim/session/enter') {
+      entered.push(JSON.parse(options.body));
+      return { ok: true, status: 200, json: async () => ({}) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  try {
+    const ctx = {
+      effect: (fn) => fn(),
+      locale: {
+        bind: () => (key) => key,
+        register: () => () => {},
+        getLocale: () => ({ active: 'en', locales: [], revision: 1 }),
+        subscribe: () => () => {},
+      },
+      sessions: {
+        create: () => Promise.resolve('session-new'),
+        list: { getSnapshot: () => ({ byId: {} }) },
+      },
+      workspaces: {
+        list: {
+          getSnapshot: () => ({ items: [{ id: 'w1', workspaceId: 'w1', path: '/ws', title: 'ws' }], phase: 'ready', state: 'idle', error: null }),
+          subscribe: () => () => {},
+        },
+      },
+      get: (name) => name === 'uiWorkspace' ? { openSession: () => {} } : undefined,
+      sidebarRightTabs: { register: () => () => {} },
+      sidebarRight: { openTab: () => {} },
+      slots: {
+        inject: (_name, callback) => callback(),
+        register: (options, component) => { registrations.push({ ...options, component }); return () => {}; },
+      },
+    };
+    exported.apply(ctx);
+    const cases = registrations.find((entry) => entry.key === 'dsh-bizsim-cases');
+    const surface = cases.component({ sessionId: 'session-x', t: (key) => key, locale: () => 'en' });
+    const tree = await settle(runtime, surface.type, surface.props);
+    const cards = cardNodes(tree);
+    const bySlug = Object.fromEntries(cards.map((card) => [card.props.row.slug, card]));
+    assert.ok(bySlug['case-bad'], 'the malformed run still renders a card');
+
+    const badTree = bySlug['case-bad'].type(bySlug['case-bad'].props);
+    const visible = flatText(badTree);
+    assert.match(visible, /cases\.unreadable/, 'the card names the read failure');
+    assert.doesNotMatch(visible, /Unexpected token/, 'the raw parser text is not the visible line');
+    const button = findElement(badTree, (node) => node.type === 'button');
+    assert.ok(button, 'the card has an Open button');
+    assert.equal(button.props.disabled, true, 'Open is disabled for an unreadable row');
+
+    bySlug['case-bad'].props.open();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(entered.length, 0, 'a guarded open does not start the failing case');
+
+    assert.match(flatText(bySlug['case-good'].type(bySlug['case-good'].props)), /cases\.open/);
+    bySlug['case-good'].props.open();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(entered.length, 1, 'a readable sibling still opens');
+  } finally {
+    globalThis.fetch = previousFetch;
+    runtime.dispose();
+  }
+});
+
 test('the loaded Brief, Decision, and Process link FINAL through the session', async () => {
   const runtime = hooksRuntime();
   const { exported } = loadClientBundle({ react: runtime.React });
