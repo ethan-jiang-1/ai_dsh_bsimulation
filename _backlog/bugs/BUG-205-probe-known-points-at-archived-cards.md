@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-22
 severity: P2
-fix: none
+fix: probe-known-guard
 ---
 
 # BUG-205: the e2e probe keeps KNOWN rows for archived bugs

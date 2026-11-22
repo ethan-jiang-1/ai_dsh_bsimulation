@@ -550,3 +550,11 @@ test('a host-boundary scan over no code files is red', () => {
   write(root, 'packages/bizsim-pack/README.md', '# pack\n');
   expectError(checkHostBoundary(root), /packages\/bizsim-pack: no code files found/, 'empty host-boundary scan');
 });
+
+test('docs-links gate flags a probe KNOWN row for an archived bug', () => {
+  const root = tempRoot();
+  write(root, 'probes/e2e/journey.mjs', "known(result, 'x', false, 'BUG-192', null);\n");
+  write(root, '_backlog/_archive/bugs/BUG-192-old.md', '# BUG-192\n');
+  expectError(checkDocsLinks(root), /KNOWN BUG-192/, 'docs-links');
+});
+
