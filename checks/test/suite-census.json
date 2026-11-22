@@ -379,7 +379,7 @@
     },
     "tests/contracts/doc-structure.spec.mjs": {
       "lane": "spec",
-      "tests": 24
+      "tests": 25
     },
     "tests/contracts/engine-range-authority.spec.mjs": {
       "lane": "spec",
@@ -431,7 +431,7 @@
     },
     "tests/contracts/spec-trace.spec.mjs": {
       "lane": "spec",
-      "tests": 9
+      "tests": 10
     },
     "tests/contracts/stale-phrases.spec.mjs": {
       "lane": "spec",

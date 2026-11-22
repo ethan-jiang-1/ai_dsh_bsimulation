@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-22
 severity: P2
-fix: none
+fix: derived-fact-guards
 ---
 
 # BUG-210: the contracts README's suite count is a stale hand copy

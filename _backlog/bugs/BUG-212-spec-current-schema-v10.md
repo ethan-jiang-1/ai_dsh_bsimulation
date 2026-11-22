@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-22
 severity: P2
-fix: none
+fix: derived-fact-guards
 ---
 
 # BUG-212: the brief requirement calls v10 the current schema while the pack writes v11

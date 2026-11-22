@@ -275,7 +275,7 @@ active candidate.
 
 A case at the current schema SHALL require `assessment/DECISION.json` at the same
 phase set as ASSESSMENT (`simulated` and later), and the final gate SHALL require
-`## Decision brief`. New runs SHALL use the current `run_schema_version` (v10). A
+`## Decision brief`. New runs SHALL use the current `run_schema_version` (v11). A
 brief that exists but cannot be parsed, or does not parse to an object, SHALL
 fail as unreadable, not as missing.
 
