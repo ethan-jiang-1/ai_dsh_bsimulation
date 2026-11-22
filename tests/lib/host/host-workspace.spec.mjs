@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { isRunDir, resolveRunForSession, sessionOwnerOf } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
+import { isRunDir as cockpitIsRunDir } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { tempDir } from '../../helpers/paths.mjs';
 
 function tmp() {
@@ -155,5 +156,21 @@ test('an escaping state symlink is not read as the case owner', () => {
   } finally {
     fs.rmSync(outside, { force: true });
   }
+});
+
+test('the host and the cockpit agree on what a run bundle is', () => {
+  const ws = tmp();
+  const complete = path.join(ws, 'runs', 'case-complete');
+  fs.mkdirSync(complete, { recursive: true });
+  fs.writeFileSync(path.join(complete, 'state.json'), '{"run_id":"x"}');
+  fs.writeFileSync(path.join(complete, 'RUN_RECORD.md'), '# RUN_RECORD\n');
+  const half = path.join(ws, 'runs', 'case-half');
+  fs.mkdirSync(half, { recursive: true });
+  fs.writeFileSync(path.join(half, 'state.json'), '{"run_id":"x"}');
+
+  assert.equal(isRunDir(complete), true, 'a complete run is a run for the host');
+  assert.equal(cockpitIsRunDir(complete), true, 'a complete run is a run for the cockpit');
+  assert.equal(isRunDir(half), cockpitIsRunDir(half), 'the host and the cockpit give one answer');
+  assert.equal(isRunDir(half), false, 'a state-only directory is not a renderable run bundle');
 });
 
