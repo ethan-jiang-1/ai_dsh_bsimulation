@@ -32,3 +32,24 @@ test('an absent brief is still missing, not unreadable', () => {
   assert.equal(status.readiness.completeness, 'missing:brief');
   assert.equal(status.readiness.missing[0].why, 'assessment/DECISION.json is not written');
 });
+
+test('a null brief is unreadable, not missing', () => {
+  const dir = runDir();
+  fs.writeFileSync(path.join(dir, 'assessment/DECISION.json'), 'null', 'utf8');
+  const status = briefStatus(dir);
+  assert.equal(status.readiness.state, 'not_ready');
+  assert.equal(status.readiness.completeness, 'unreadable:brief');
+  assert.match(status.readiness.missing[0].why, /JSON object/i);
+  assert.equal(status.readiness.missing[0].next_action, 'repair the file');
+  assert.ok(status.errors.some((error) => /object/i.test(error)));
+});
+
+test('a non-object brief is unreadable for null, an array, and a scalar', () => {
+  for (const body of ['null', '[]', '"x"']) {
+    const dir = runDir();
+    fs.writeFileSync(path.join(dir, 'assessment/DECISION.json'), body, 'utf8');
+    const status = briefStatus(dir);
+    assert.equal(status.readiness.completeness, 'unreadable:brief', `${body} must read as unreadable`);
+    assert.notEqual(status.readiness.completeness, 'missing:brief', `${body} must not read as absent`);
+  }
+});

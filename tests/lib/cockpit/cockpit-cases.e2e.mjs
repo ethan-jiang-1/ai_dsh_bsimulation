@@ -460,6 +460,21 @@ test('the cases route refuses a symlinked runs', async () => {
   assert.deepEqual(fileHashes(runDir), before, 'the read route must not touch the link target');
 });
 
+test('the settings route answers an unreadable file as a read failure', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-settings-corrupt-'));
+  const workspace = path.join(root, 'project');
+  fs.mkdirSync(path.join(workspace, 'runs'), { recursive: true });
+  const file = path.join(workspace, 'runs', '_run-settings.json');
+  fs.writeFileSync(file, '{"v":1,"pace":"slow",', 'utf8');
+
+  const result = await callRoute(settingsHandler(), {
+    url: '/bizsim/run-settings?workspace=' + encodeURIComponent(workspace),
+  });
+  assert.equal(result.status, 500, JSON.stringify(result.body));
+  assert.equal(result.body.code, 'settings-unreadable');
+  assert.equal(fs.readFileSync(file, 'utf8'), '{"v":1,"pace":"slow",', 'the read must not rewrite the file');
+});
+
 test('the settings route refuses a symlinked runs', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-settings-link-'));
   const workspace = path.join(root, 'project');

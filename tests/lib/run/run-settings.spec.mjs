@@ -200,3 +200,18 @@ test('the settings write refuses a symlinked runs', () => {
   assert.throws(() => writeRunSettings(workspace, { pace: 'slow' }), /symlinked runs/);
   assert.deepEqual(fs.readdirSync(outside), [], 'settings were written through the link');
 });
+
+test('an unreadable settings file is not replaced by defaults', () => {
+  const { workspace } = tempWorkspace();
+  fs.mkdirSync(path.join(workspace, 'runs'), { recursive: true });
+  const file = path.join(workspace, 'runs', '_run-settings.json');
+  fs.writeFileSync(file, '{"v":1,"pace":"slow",', 'utf8');
+  const before = fs.readFileSync(file, 'utf8');
+
+  assert.throws(
+    () => readRunSettings(workspace),
+    /unreadable|not valid JSON/i,
+    'a present but unparsable file is a read failure, not an empty file',
+  );
+  assert.equal(fs.readFileSync(file, 'utf8'), before, 'a failed read must not rewrite the file');
+});

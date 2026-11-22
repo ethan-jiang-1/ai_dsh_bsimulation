@@ -691,3 +691,34 @@ test('a read superseded by a save does not overwrite it', async () => {
   }
 });
 
+test('a corrupt settings read falls back and never writes', async () => {
+  const b = boot({ locale: 'en' });
+  const calls = [];
+  globalThis.fetch = async (url, options = {}) => {
+    const method = options.method ?? 'GET';
+    calls.push({ url: String(url), method });
+    if (method === 'GET' && String(url).startsWith('/bizsim/run-settings?')) {
+      return { ok: false, status: 500, json: async () => ({ error: 'settings file is unreadable', code: 'settings-unreadable' }) };
+    }
+    if (method === 'POST') return { ok: true, status: 200, json: async () => ({ settings: settings() }) };
+    throw new Error(`unexpected fetch: ${method} ${url}`);
+  };
+  try {
+    const entryElement = b.entry.component({ ...sessionProps(), locale: () => 'en', label: 'Settings', title: 'Run settings', open: () => {} });
+    const tabElement = b.tab.component(sessionProps());
+    const entries = [
+      { Component: entryElement.type, props: entryElement.props },
+      { Component: tabElement.type, props: tabElement.props },
+    ];
+    const [entryTree] = await settleAll(b.runtime, entries);
+    await flushSettings();
+    assert.match(textOf(expand(entryTree)), /Settings · Unavailable/);
+    assert.equal(
+      calls.filter((call) => call.method === 'POST').length,
+      0,
+      'a failed read must not be written back',
+    );
+  } finally {
+    b.runtime.dispose();
+  }
+});

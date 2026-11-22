@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-22
 severity: P2
-fix: none
+fix: read-failure-attribution
 ---
 
 # BUG-195: A NULL DECISION.json is reported as a missing brief
