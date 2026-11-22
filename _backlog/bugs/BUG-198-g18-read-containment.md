@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P1
 fix: case-read-containment
@@ -102,15 +102,52 @@ gate 读取测试使用它。检查面停在“写路径有 containment”，读
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `43ef396` 的 `node --test --test-name-pattern="a brief symlink outside the case fails G18" tests/lib/gates/artifact-gates.spec.mjs`：
+  `an outside brief must not pass the gate`（`expected: false`, `actual: true`）——brief gate 对外部 symlink 的 DECISION.json 仍 PASS。
+- 后绿: 同一用例 PASS；定向 `artifact-gates`/`brief`/`cockpit.e2e` 93/93；`pnpm test` 全 lane 除两条
+  release-record 用例外绿（package source 先于 artifact cut，重切 `156df3f` 后全绿）。
+- 变异: `pnpm backlog:prove-red BUG-198-g18-read-containment` 在下面的反向补丁上 RED
+  （`not ok 1 - a brief symlink outside the case fails G18`），HEAD 上 GREEN。该补丁只去掉 `caseFiles`/`finalFile` 的 containment，
+  同时让本卡的用例与 BUG-192/BUG-198 的另一条用例复现；两个 cluster 成员共用这一个 hunk。
+- 反向补丁：
+
+```diff
+diff --git a/packages/bizsim-pack/src/lib/read.mjs b/packages/bizsim-pack/src/lib/read.mjs
+index 6e9f13a..051d28b 100644
+--- a/packages/bizsim-pack/src/lib/read.mjs
++++ b/packages/bizsim-pack/src/lib/read.mjs
+@@ -18,7 +18,7 @@ import { assertContainedPath } from './paths.mjs';
+  */
+ export function caseFiles(runDir) {
+   const root = path.resolve(runDir);
+-  const contained = (target) => assertContainedPath(root, target).target;
++  const contained = (target) => path.resolve(root, target);
+   return {
+     root,
+     /** The contained absolute path (for a parser that needs a path, not text). */
+@@ -58,7 +58,7 @@ export function caseFiles(runDir) {
+  */
+ export function finalFile(runDir) {
+   const root = path.resolve(runDir);
+-  const { target } = assertContainedPath(root, 'deliverables/FINAL.md', { rejectSymlinks: true });
++  const target = path.join(root, 'deliverables/FINAL.md');
+   let stat = null;
+   try {
+     stat = fs.lstatSync(target);
+```
 
 ## 修复关联
 
-- 读入口: `packages/bizsim-pack/src/lib/read.mjs`
-- 直接读者: `packages/bizsim-pack/src/lib/brief-core.mjs`（`readBrief`）
+- 读入口/owner: `packages/bizsim-pack/src/lib/read.mjs`（`caseFiles`：`assertContainedPath` 的
+  G17/G18；缺失仍是缺失；case 内 symlink 仍可读；裸 `exists`/`read` 导出已删除）
+- 直接读者: `packages/bizsim-pack/src/lib/brief-core.mjs`（`readBrief`）、
+  `packages/bizsim-pack/src/lib/state.mjs`（`readState`）、
+  `packages/bizsim-pack/src/lib/brief-readiness.mjs`、`packages/bizsim-pack/src/lib/navigation.mjs`、
+  `packages/bizsim-pack/src/lib/posture.mjs`
 - gate 消费者: `packages/bizsim-pack/src/lib/gates/*`、
   `packages/bizsim-pack/src/cockpit/projection.mjs`、`packages/bizsim-pack/src/cockpit/process.mjs`
-- 已有 containment: `packages/bizsim-pack/src/lib/write.mjs`、
-  `packages/bizsim-pack/src/lib/present-receipt.mjs`、`packages/bizsim-pack/src/cockpit/routes.mjs`
-- 关联 spec: `openspec/specs/run-gates/spec.md` “A symlink outside the case root fails with its rule id”
+- 传递读者: `packages/bizsim-pack/src/lib/{ledger,decisions,digest,check,trace,brief-render,manual}.mjs`、
+  `packages/bizsim-pack/src/hitl/{answers,egress}.mjs`
+- guard: `checks/gates/document-only.mjs` 的 `raw case read` 规则
+- 关联 spec: `openspec/specs/run-gates/spec.md` “Every case document read is contained”
 - 本地证据: `runtime/e2e-quality/brief-symlink/`、`runtime/e2e-quality/brief-outside.json`（gitignored）

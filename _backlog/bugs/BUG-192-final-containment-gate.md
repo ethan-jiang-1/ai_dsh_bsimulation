@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P1
 fix: case-read-containment
@@ -110,13 +110,51 @@ curl -s 'http://127.0.0.1:3132/bizsim/final?run=%2Ftmp%2Fcase-symlink-final'
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `43ef396` 的 `node --test --test-name-pattern="the final gate refuses a FINAL outside the case" tests/lib/gates/artifact-gates.spec.mjs`：
+  `a FINAL outside the case must not pass the gate`（`expected: false`, `actual: true`）——gate 对外部 symlink 的 FINAL 仍 PASS。
+- 后绿: 同一用例 PASS；定向 `artifact-gates`/`brief`/`cockpit.e2e` 93/93；`pnpm test` 全 lane 除两条
+  release-record 用例外绿（package source 先于 artifact cut，重切 `156df3f` 后全绿）。
+- 变异: `pnpm backlog:prove-red BUG-192-final-containment-gate` 在下面的反向补丁上 RED
+  （`not ok 1 - the final gate refuses a FINAL outside the case`），HEAD 上 GREEN。该补丁只去掉 `caseFiles`/`finalFile` 的 containment，
+  同时让本卡的用例与 BUG-192/BUG-198 的另一条用例复现；两个 cluster 成员共用这一个 hunk。
+- 反向补丁：
+
+```diff
+diff --git a/packages/bizsim-pack/src/lib/read.mjs b/packages/bizsim-pack/src/lib/read.mjs
+index 6e9f13a..051d28b 100644
+--- a/packages/bizsim-pack/src/lib/read.mjs
++++ b/packages/bizsim-pack/src/lib/read.mjs
+@@ -18,7 +18,7 @@ import { assertContainedPath } from './paths.mjs';
+  */
+ export function caseFiles(runDir) {
+   const root = path.resolve(runDir);
+-  const contained = (target) => assertContainedPath(root, target).target;
++  const contained = (target) => path.resolve(root, target);
+   return {
+     root,
+     /** The contained absolute path (for a parser that needs a path, not text). */
+@@ -58,7 +58,7 @@ export function caseFiles(runDir) {
+  */
+ export function finalFile(runDir) {
+   const root = path.resolve(runDir);
+-  const { target } = assertContainedPath(root, 'deliverables/FINAL.md', { rejectSymlinks: true });
++  const target = path.join(root, 'deliverables/FINAL.md');
+   let stat = null;
+   try {
+     stat = fs.lstatSync(target);
+```
 
 ## 修复关联
 
-- gate: `packages/bizsim-pack/src/lib/gates/final.mjs`
-- 投影/过程: `packages/bizsim-pack/src/cockpit/projection.mjs`、`packages/bizsim-pack/src/cockpit/process.mjs`
-- route: `packages/bizsim-pack/src/cockpit/routes.mjs`（`finalRoute`，已有 containment）
-- 共享谓词: `packages/bizsim-pack/src/lib/paths.mjs`（`assertContainedPath`）、`packages/bizsim-pack/src/lib/document.mjs`（G17/G18）
-- 关联 change: `cockpit-single-owner`（route 修复）与 `process-summary-outcome`（closed summary）
+- owner: `packages/bizsim-pack/src/lib/read.mjs`（`finalFile`：contained + 无 symlink 段 + 常规文件；
+  四个消费者与 `bsim publish` 都只认它）
+- gate: `packages/bizsim-pack/src/lib/gates/final.mjs`（`GrammarError` → gate FAIL 命名 G18）
+- 投影/过程: `packages/bizsim-pack/src/cockpit/projection.mjs`（`final.exists` 由 `finalFile` 决定，
+  失败记入 `errors[]`）、`packages/bizsim-pack/src/cockpit/process.mjs`（`present('final')` 同源，
+  closed summary 退回 `closedPending`）
+- route: `packages/bizsim-pack/src/cockpit/routes.mjs`（`finalRoute` 改用 `finalFile`，`symlink-final`/
+  `no-final`/`unreadable-final` 码不变）
+- 第五个消费者: `packages/bizsim-pack/src/lib/publish.mjs`（publish 不再读 symlink FINAL）
+- guard: `checks/gates/document-only.mjs` 的 `raw case read` 规则（gate 与两个 cockpit reader 禁止裸 fs 读）
+- change: `case-read-containment`
 - 本地证据: `runtime/e2e-quality/final-variants/`、`runtime/e2e-quality/journey2/`（gitignored）
