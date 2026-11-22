@@ -154,6 +154,15 @@ binding 时不得继承前一个会话的 effective directory”。这是入口�
 
 （待修；本卡只登记，不修。）
 
+## 决策
+
+- 2026-11-22：用户选 **A**（上游 DSH 修 blank 复用），见
+  [2026-11-22-dsh-blank-session-reuse](../issues/2026-11-22-dsh-blank-session-reuse.md)。
+- 本卡保持 `需要人`，直到 DSH 上游确认修复并 pin 新版本；届时重跑 J12，
+  再决定是否新建 fix change（若语义改变，按新契约开卡）。
+- 不做 pack-only workaround：严格 ownership 会破坏 `mode: view`，pack 也没有公开的
+  non-blank 标记入口。
+
 ## 修复关联
 
 - owner: `packages/bizsim-pack/src/host/workspace.mjs`（`resolveRunForSession` / `enterSession`）
