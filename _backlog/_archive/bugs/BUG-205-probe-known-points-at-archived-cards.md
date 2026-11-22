@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P2
 fix: probe-known-guard
+review: agent
+reviewed: 2026-11-22
+reviewer: subagent:5e4f254b-5c28-4864-b986-aa592d8b51c6
+review_note: backlog:prove-red BUG-205-probe-known-points-at-archived-cards RED then GREEN; REVIEW PASS (subagent 5e4f254b): all six KNOWN rows are real checks, J17 asserts the 200/brief:null/G18/unreadable:brief contract, and docs-links requires a live card for every known() id. Findings addressed after PASS: the scan reads a 400-character window (multiline, 3/4-digit ids) and a positive-control case pins a live-card pass; the helper is documented as the live-bug marker.
 ---
 
 # BUG-205: the e2e probe keeps KNOWN rows for archived bugs

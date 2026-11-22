@@ -46,6 +46,26 @@ opened: 2026-11-21
 - 残差（已记录、非阻塞）：卡片错误详情只在 `title`（键盘不可达）；`readRunSettings` 仅测试调用；
   census 对 `.test(` 的计数 quirk；`openspec/specs/` 的扫描只对 one-entry requirement 豁免。
 
+## 第三轮结果（2026-11-22）
+
+目标 8–10 个真实新缺陷；**实际 8 个（BUG-199..206），全部修复归档；0 个凑数**。执行的发现面与结果：
+
+- **代码审计（containment/写/谓词）**：pack 附录、receipt、host owner、manual drift 四处裸读
+  （199/200/201/204，一个读包含 cluster）；host/cockpit 的 run-bundle 谓词同名两义（202）；
+  引导文件悬空 symlink 跟随写（203）。
+- **真实 CLI / e2e 探针**：brief gate 把不可读 brief 说成 missing（206）；探针 KNOWN 指向
+  已归档卡 + J17 断言反契约（205）。
+- **J1–J18 真实 dev GUI + Chrome**：第二轮修复在页面上无回归；J12 的 BUG-185 由并行
+  `case-view-transient` 修复；J17 的 KNOWN 成为 BUG-205。**J20–J26 新旅程未执行**（8 张卡达成
+  下限后停止扩展），这是本轮明确未覆盖的面。
+- **change**：`case-read-containment-residuals`、`run-bundle-predicate`、`run-set-bootstrap-write`、
+  `brief-gate-unreadable`、`probe-known-guard`（5 个契约家族；计划估 2–3，实际按家族拆为 5）。
+- **证据**：每卡 own `prove-red` RED→GREEN；每个 change 独立 subagent REVIEW PASS 后归档；
+  `verify` 21 gates、`test` 182 files 全绿；`openspec:index` 已重生成。
+- **残差**：`raw case read` 只扫 `lib`+`cockpit`；`isBizSimCase` 折叠被篡改 state；manual 的
+  EACCES 仍归 missing；`cockpit/cases.mjs` 过滤 state-only 目录未测；`case-archive` 的
+  `_audit.jsonl` append 仍可能跟随 symlink。
+
 ## 边界
 
 - 本轮只做 **观察与登记**：发现缺陷写 `_backlog/bugs/`，不改产品、不改测试、不开 fix change。
