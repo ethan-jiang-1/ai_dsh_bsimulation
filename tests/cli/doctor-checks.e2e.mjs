@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { tempDir } from '../helpers/paths.mjs';
-import { bsim as runBsim } from '../helpers/run.mjs';
+import { bsim } from '../helpers/run.mjs';
 
 function tmp() {
   return tempDir('bsim-doctor-');
@@ -37,7 +37,7 @@ function homeWith({ profileMode, workspaceConfined }) {
 
 test('doctor names the profile mode and warns when a shared profile is unconfined', () => {
   const { home, workspace } = homeWith({ profileMode: 'shared', workspaceConfined: false });
-  const result = runBsim(['doctor', '--workspace', workspace, '--no-port', '--json'], { DSH_HOME: home });
+  const result = bsim(['doctor', '--workspace', workspace, '--no-port', '--json'], { DSH_HOME: home });
   const payload = JSON.parse(result.stdout);
   const byId = new Map(payload.checks.map((check) => [check.id, check]));
   assert.ok(byId.has('mode'), 'doctor reports the recorded profile mode');

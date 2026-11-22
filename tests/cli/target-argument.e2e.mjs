@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { tempDir } from '../helpers/paths.mjs';
-import { bsim as runBsim } from '../helpers/run.mjs';
+import { bsim } from '../helpers/run.mjs';
 
 function tmp() {
   return tempDir('bsim-target-');
@@ -37,7 +37,7 @@ test('an extra positional argument is refused instead of retargeting the command
   const ambientFile = writeSetup(ambient);
   const namedFile = writeSetup(named);
 
-  const result = runBsim(['clean', named, '--yes', '--json'], { DSH_HOME: ambient });
+  const result = bsim(['clean', named, '--yes', '--json'], { DSH_HOME: ambient });
   assert.notEqual(result.status, 0, 'a positional the command does not take is an error');
   assert.match(result.stderr, /unexpected argument|--home/i);
   assert.ok(fs.existsSync(ambientFile), 'the ambient home must not be touched');
@@ -47,7 +47,7 @@ test('an extra positional argument is refused instead of retargeting the command
 test('clean refuses to act without an explicit --home', () => {
   const ambient = tmp();
   const ambientFile = writeSetup(ambient);
-  const result = runBsim(['clean', '--yes', '--json'], { DSH_HOME: ambient });
+  const result = bsim(['clean', '--yes', '--json'], { DSH_HOME: ambient });
   assert.notEqual(result.status, 0, 'clean must name its target');
   assert.match(result.stderr, /--home/);
   assert.ok(fs.existsSync(ambientFile), 'the ambient home must not be cleaned implicitly');
