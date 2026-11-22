@@ -2,17 +2,17 @@
 
 ## 1. One guard for the two renderers
 
-- [ ] 1.1 Red: `tests/cli/commands.spec.mjs` :: `pack --out refuses a target inside the case`
-- [ ] 1.2 Red: `tests/cli/commands.spec.mjs` :: `pack --out still writes outside the case`
-- [ ] 1.3 `assertOutputOutsideCase` in `lib/paths.mjs`; call it in `pack.mjs` and
+- [x] 1.1 Red: `tests/cli/commands.spec.mjs` :: `pack --out refuses a target inside the case`
+- [x] 1.2 Red: `tests/cli/commands.spec.mjs` :: `pack --out still writes outside the case`
+- [x] 1.3 `assertOutputOutsideCase` in `lib/paths.mjs`; call it in `pack.mjs` and
   `exportCase`; delete export's local `lexicalInside`
-- [ ] 1.4 Update `checks/test/suite-census.json`; re-cut `_dist/安装手册.md`
+- [x] 1.4 Update `checks/test/suite-census.json`; re-cut `_dist/安装手册.md`
 
 ## 2. Sighting
 
-- [ ] 2.1 Real entry: `bsim pack <case> --out <case>/state.json` refuses and the
+- [x] 2.1 Real entry: `bsim pack <case> --out <case>/state.json` refuses and the
   case stays readable; `--out` outside still writes
-- [ ] 2.2 Falsifier: remove the call in `pack.mjs`; the named regression goes red
+- [x] 2.2 Falsifier: remove the call in `pack.mjs`; the named regression goes red
   and `state.json` becomes the Markdown page
 
 ## Delivery Record
@@ -21,10 +21,10 @@
 - 影响面: `packages/bizsim-pack/scripts/bsim/commands/pack.mjs`, `packages/bizsim-pack/src/lib/paths.mjs`, `packages/bizsim-pack/src/lib/case-export.mjs`, `tests/cli/commands.spec.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
 - 验收面: L0
 - 证据等级: deterministic test
-- 实际跑了什么: 已复现（`runtime/verify-wave/a`）：`pack --out <case>/state.json` exit 0，`state.json` 被覆写为 `# 决策包`。新回归测试与全量验证在 apply 后补齐。
-- 证据坐标: `_backlog/bugs/BUG-215-pack-target-inside-case.md` 的复现段与 `runtime/verify-wave/a/state.json`（gitignored）
+- 实际跑了什么: 先红：`pack --out` exit 0 且 `state.json` 被覆写为 `# 决策包`；修复后 `pack --out refuses a target inside the case` 与 `pack --out still writes outside the case` PASS，`commands.spec` 全绿、`case-export.spec` 9/9、`export.e2e` 10/10、`pack.e2e` 全绿；`pnpm backlog:prove-red` RED→GREEN；全量 `pnpm test` 除 `spec-trace :: every requirement has exactly one proof row`（新行先加，合并后转绿）外全绿；`pnpm verify:fast` 19 gates PASS。
+- 证据坐标: `tests/cli/commands.spec.mjs` :: `pack --out refuses a target inside the case`
 - 先红检查: 未修树上 `pack.run` 返回 0 且案例文件被写；断言“必须 throw”失败。
-- 未执行的检查: 两个新回归、`prove-red`、全量 `pnpm test` 与 `verify:fast` 待 apply 后执行。
+- 未执行的检查: none
 
 ## Deviation Register
 
