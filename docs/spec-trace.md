@@ -67,6 +67,7 @@ block instead of scanning the whole table.
 | decision-brief | The decision pack degrades explicitly instead of inventing | `tests/lib/delivery/pack.e2e.mjs` :: a legacy case degrades to the FINAL link |
 | decision-brief | The brief writer commits all documents or none | `tests/cli/commands.spec.mjs` :: a failed FINAL write leaves ASSESSMENT and DECISION.json unchanged |
 | decision-brief | The pack output is never the case | `tests/cli/commands.spec.mjs` :: pack --out refuses a target inside the case |
+| decision-brief | An empty recommendation is a legal brief state | `tests/lib/cockpit/brief-readiness.spec.mjs` :: an empty recommendation is ready, not missing |
 | deployment | A command validates its flags and paths before acting | `tests/cli/commands-errors.e2e.mjs` :: every registered command declares and enforces its flag schema |
 | deployment | Setup records an installed deployment | `tests/cli/setup.e2e.mjs` :: setup records a deployment and leaves the profile patch byte-identical |
 | deployment | Doctor reports environment readiness | `tests/cli/setup.e2e.mjs` :: doctor passes a clean setup and fails a missing pack or a one-of-two conflict |
