@@ -85,7 +85,7 @@ intent: <这份材料回答什么 / 为什么存在>
 
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
-| [2026-11-21-e2e-quality/](2026-11-21-e2e-quality/README.md) | 在预防性单一拥有者改造之后，端到端用户旅程能否比探索测试更有效地暴露近期改动引入的回归？ | 2026-11-21-preventive-single-owners（已归档） | [设计](2026-11-21-e2e-quality/2026-11-21-e2e-matrix.md)、[执行](2026-11-21-e2e-quality/2026-11-21-e2e-run.md) |
+| [2026-11-21-e2e-quality/](2026-11-21-e2e-quality/README.md) | 在预防性单一拥有者改造之后，端到端用户旅程能否比探索测试更有效地暴露近期改动引入的回归？ | 2026-11-21-preventive-single-owners（已归档） | [设计](2026-11-21-e2e-quality/2026-11-21-e2e-matrix.md)、[第一轮](2026-11-21-e2e-quality/2026-11-21-e2e-run.md)、[第二轮](2026-11-21-e2e-quality/2026-11-22-e2e-round2.md) |
 
 此前各题（产品旅程、workspace 边界、plugin-as-product、插件生命周期、第七维第一/二/三轮大扫除、
 DSH 编排原生契合、测试策略对照、为什么 bug 会漏出、notes 纪律对照、治理棘轮、源码/测试树分组词汇）

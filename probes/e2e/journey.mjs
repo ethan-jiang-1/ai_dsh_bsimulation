@@ -336,9 +336,9 @@ const results = [];
 function check(result, label, ok, detail = null) {
   result.checks.push({ label, ok: Boolean(ok), detail });
 }
-function known(result, label, ok, bug) {
-  if (ok) result.checks.push({ label, ok: true });
-  else result.known.push({ label, bug });
+function known(result, label, ok, bug, detail = null) {
+  if (ok) result.checks.push({ label, ok: true, detail });
+  else result.known.push({ label, bug, detail });
 }
 function surfaceHas(text, needle) {
   return String(text ?? '').includes(needle);
@@ -405,7 +405,7 @@ const journeys = [
       }
       // BUG-184: a valid table with a pipe inside inline code is flagged G11,
       // so the projection degrades this otherwise complete brief.
-      known(result, 'brief is not degraded', !text.includes('部分文件读取失败'), 'BUG-184');
+      check(result, 'brief is not degraded', !text.includes('部分文件读取失败'));
     },
   },
   {
@@ -462,7 +462,7 @@ const journeys = [
       check(result, 'not ready', text.includes('未就绪'));
       // A truncated DECISION.json is a read failure, not an absent file. The
       // current copy says "is not written" and hides the parse error.
-      known(result, 'read failure is named', /读取失败|解析|损坏|Unexpected end/.test(text), 'BUG-186');
+      check(result, 'read failure is named', /读取失败|解析|损坏|Unexpected end/.test(text));
     },
   },
   {
@@ -478,6 +478,10 @@ const journeys = [
         check(result, 'symlink refused', response.status === 400, response.status);
         check(result, 'symlink-final code', response.body.includes('symlink-final'), response.body.slice(0, 120));
       }
+      await focusTab('推演过程');
+      await waitFor('process shell', `Boolean(document.querySelector('[data-bizsim-shell="process"]'))`);
+      const processText = await shellText('process');
+      known(result, 'symlinked FINAL is not delivered', !processText.includes('已关闭并交付'), 'BUG-192', processText.slice(0, 120));
     },
   },
   {
@@ -495,7 +499,7 @@ const journeys = [
       check(result, 'no raw gate token in main list', !/check:|PASS|FAIL/.test(text), text.match(/check:[a-z-]+|PASS|FAIL/));
       // A closed, delivered run is summarized as "待关闭与交付" whenever its
       // terminal phase is current; the summary contradicts the closed rail.
-      known(result, 'closed summary is delivered', !text.includes('待关闭与交付'), 'BUG-187');
+      check(result, 'closed summary is delivered', !text.includes('待关闭与交付'));
     },
   },
   {
@@ -524,7 +528,7 @@ const journeys = [
       check(result, 'no stale brief', !text.includes('有条件进入') && !text.includes('Cash is not the binding constraint'));
       // The retired "新建推演" entry no longer exists in the UI; the hint still
       // names it, so a first-run user is sent to a dead end.
-      known(result, 'empty-state hint names a live entry', !text.includes('新建推演'), 'BUG-188');
+      check(result, 'empty-state hint names a live entry', !text.includes('新建推演'));
     },
   },
   {
@@ -571,6 +575,103 @@ const journeys = [
       } finally {
         if (original === null) fs.rmSync(settings, { force: true });
         else fs.writeFileSync(settings, original);
+      }
+    },
+  },
+  {
+    id: 'J15',
+    name: 'corrupt-settings',
+    async run(result) {
+      const settings = path.join(workspace, 'runs/_run-settings.json');
+      const original = fs.existsSync(settings) ? fs.readFileSync(settings, 'utf8') : null;
+      const corrupt = '{"v":1,"pace":"slow",';
+      try {
+        await openCase('case-rich');
+        fs.writeFileSync(settings, corrupt);
+        await send('Page.navigate', { url });
+        await waitFor('composer', `Boolean(document.querySelector('[role=textbox]'))`);
+        await sleep(2500);
+        const after = fs.existsSync(settings) ? fs.readFileSync(settings, 'utf8') : '';
+        const entry = await evaluate(`(() => {
+          const button = [...document.querySelectorAll('button')]
+            .find((el) => (el.getAttribute('title') || '') === '推演设置');
+          return button ? (button.innerText || '').trim() : '';
+        })()`);
+        // A corrupt settings file is a read failure, not an empty file: it must
+        // not be rewritten with defaults, and the entry must not claim a pace.
+        known(result, 'corrupt settings survive a reload', after === corrupt, 'BUG-194', { before: corrupt, after });
+        known(result, 'entry does not claim a pace', !/设置 · 自动|Settings · Auto/.test(entry), 'BUG-194', entry);
+      } finally {
+        if (original === null) fs.rmSync(settings, { force: true });
+        else fs.writeFileSync(settings, original);
+      }
+    },
+  },
+  {
+    id: 'J16',
+    name: 'malformed-case-card',
+    async run(result) {
+      const source = path.join(workspace, 'runs/case-intake');
+      const bad = path.join(workspace, 'runs/case-bad-state');
+      fs.rmSync(bad, { recursive: true, force: true });
+      fs.cpSync(source, bad, { recursive: true });
+      fs.writeFileSync(path.join(bad, 'state.json'), '{');
+      try {
+        await openCases();
+        await clickExact('刷新');
+        await sleep(1500);
+        const card = await evaluate(`(() => {
+          const node = [...document.querySelectorAll('.bsim-case')]
+            .find((el) => (el.innerText || '').includes('case-bad-state'));
+          return node ? node.innerText : '';
+        })()`);
+        check(result, 'card is listed', Boolean(card), card);
+        known(result, 'card shows the read failure', /读取失败|读不了|损坏|Expected/.test(card), 'BUG-197', card);
+      } finally {
+        fs.rmSync(bad, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    id: 'J17',
+    name: 'brief-symlink-read',
+    async run(result) {
+      const base = path.join(workspace, 'runs/case-reviewed');
+      const dir = path.join(workspace, 'runs/case-brief-symlink');
+      const outside = path.join(ROOT, 'runtime/e2e-quality/brief-outside-journey.json');
+      fs.rmSync(dir, { recursive: true, force: true });
+      fs.cpSync(base, dir, { recursive: true });
+      fs.copyFileSync(path.join(dir, 'assessment/DECISION.json'), outside);
+      fs.rmSync(path.join(dir, 'assessment/DECISION.json'));
+      fs.symlinkSync(outside, path.join(dir, 'assessment/DECISION.json'));
+      try {
+        const response = await evaluate(`fetch('/bizsim/projection?run=' + encodeURIComponent(${JSON.stringify(dir)}), { cache: 'no-store' }).then(async (r) => ({ status: r.status, body: await r.text() }))`);
+        // G18: a case read through a symlink outside the case root must fail.
+        known(result, 'symlinked brief is refused', response.status === 400 && /G18|symlink/.test(response.body), 'BUG-198', { status: response.status, body: response.body.slice(0, 160) });
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+        fs.rmSync(outside, { force: true });
+      }
+    },
+  },
+  {
+    id: 'J18',
+    name: 'workspace-runs-symlink',
+    async run(result) {
+      const ws = path.join(ROOT, 'runtime/e2e-quality/journey-leak-ws');
+      fs.rmSync(ws, { recursive: true, force: true });
+      fs.mkdirSync(ws, { recursive: true });
+      fs.symlinkSync(path.join(workspace, 'runs'), path.join(ws, 'runs'));
+      try {
+        const response = await evaluate(`fetch('/bizsim/cases', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ paths: [${JSON.stringify(ws)}] }),
+        }).then(async (r) => ({ status: r.status, body: await r.json() }))`);
+        const count = (response.body.cases || []).reduce((sum, entry) => sum + (entry.runs || []).length, 0);
+        // A symlinked runs directory must not expose another workspace's cases.
+        known(result, 'symlinked runs exposes no cases', response.status !== 200 || count === 0, 'BUG-193', { status: response.status, count });
+      } finally {
+        fs.rmSync(ws, { recursive: true, force: true });
       }
     },
   },

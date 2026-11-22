@@ -1,0 +1,116 @@
+---
+status: 调查中
+opened: 2026-11-22
+severity: P1
+fix: none
+---
+
+# BUG-198: G18 read containment is unenforced: the brief gate and cockpit follow a symlink outside the case
+
+## 症状
+
+把案例的 `assessment/DECISION.json` 移到案例外，再 symlink 回来：
+
+```text
+$ mv case/assessment/DECISION.json /tmp/outside-brief.json
+$ ln -s /tmp/outside-brief.json case/assessment/DECISION.json
+$ bsim check case --gate brief
+PASS brief
+exit 0
+$ buildProjection(case)
+{ "readiness": { "state": "ready_with_gaps", ... },
+  "brief": { "call": { "recommendation": "conditional_go", ... } },
+  "errors": [] }
+```
+
+brief gate 读取了案例外的文件并 PASS，Cockpit 把外部 brief 当成本案例的决策简报渲染。
+`openspec/specs/run-gates/spec.md` 的 G18 明确要求：
+
+> **WHEN** a target path inside a case traverses a symlink resolving outside the
+> canonical case root
+> **THEN** the read or write fails naming `G18`
+
+同一 requirement 还写 “Path containment and document writes SHALL surface `G17`–`G20` on
+containment, symlink, atomic-write, or rollback failure.” 当前只有写入
+(`write.mjs`)、receipt (`present-receipt.mjs`) 和 FINAL route 调用了
+`assertContainedPath`；gate/cockpit 的普通读取没有。BUG-192 的 FINAL gate 是同一缺口的
+另一个消费者。
+
+## 根因
+
+触发：案例内任一被 gate/cockpit 读取的文档（`assessment/DECISION.json`、`basis/BASIS.md`、
+`VALIDATE.md`、`FINAL.md` 等）通过 symlink 指向案例外。
+机制：`packages/bizsim-pack/src/lib/read.mjs` 只有裸 `exists`/`read`，没有 containment；
+`packages/bizsim-pack/src/lib/brief-core.mjs` 的 `readBrief` 也直接 `fs.readFileSync`。
+`finalRoute`、`write.mjs`、`present-receipt.mjs` 各自调用 `assertContainedPath`，所以只有
+“写 + FINAL 读 + receipt”受保护，gate 的读取链不受保护。`read.mjs` 的注释说它是
+“the two filesystem reads every gate needs”，但它没有把 G18 作为读的一部分。
+owner：`packages/bizsim-pack/src/lib/read.mjs`（首个读入口）+ `brief-core.mjs`
+（直接读 brief 的消费者）；`packages/bizsim-pack/src/lib/gates/*` 和
+`packages/bizsim-pack/src/cockpit/projection.mjs` 是消费者。
+boundary：普通文件读仍成功；缺失文件仍 `exists=false`/missing；G18 应在 symlink 父目录、
+叶子 symlink、以及指向案例外的相对/绝对路径上都触发；不能把 G18 变成 500；写入路径的
+G17/G18/G20 行为不变；FINAL route 的 400 行为不变。
+证伪：若 brief gate 对上述 symlink 案例 FAIL 并命名 G18，且 projection 不渲染外部 brief，
+本判断不成立。
+
+## 复现
+
+```sh
+cp -R runs/case-c2-e2e /tmp/case-brief-symlink
+mv /tmp/case-brief-symlink/assessment/DECISION.json /tmp/outside-brief.json
+ln -s /tmp/outside-brief.json /tmp/case-brief-symlink/assessment/DECISION.json
+
+node packages/bizsim-pack/scripts/bsim/cli.mjs check /tmp/case-brief-symlink --gate brief
+# -> PASS brief, exit 0
+
+node --input-type=module -e '
+import path from "node:path";
+import { buildProjection } from "./packages/bizsim-pack/src/cockpit/projection.mjs";
+const p = buildProjection(path.resolve("/tmp/case-brief-symlink"));
+console.log(p.readiness.state, p.brief?.call?.recommendation, p.errors);
+'
+# -> ready_with_gaps conditional_go []
+```
+
+本轮运行证据（gitignored）：`runtime/e2e-quality/brief-symlink`（gate PASS，
+projection 读了 `runtime/e2e-quality/brief-outside.json`）。
+
+## 本该红的检查
+
+`tests/lib/gates/artifact-gates.spec.mjs` 只喂普通文件；`tests/lib/gates/grammar-corpus.spec.mjs`
+测文本文法，不测路径；`tests/lib/cockpit/cockpit.e2e.mjs` 的 symlink case 只测 FINAL
+route，不测 brief/basis gate。`docs/design/85-artifact-grammar.md` 的 G18 行写了
+“A referenced path is resolved through realpath before the containment check”，但没有一条
+gate 读取测试使用它。检查面停在“写路径有 containment”，读路径没有。
+
+## 修复编组
+
+- 编组: cluster
+- 共同契约: every case read resolves through realpath and fails G18 when the target leaves the canonical case root; the read helper owns it, not each gate.
+- 同组: BUG-192（FINAL gate/process/brief 的同一读缺口；primary）
+- 不并组: BUG-193 is a workspace `runs` symlink, not a case-internal read.
+
+## 修好判据
+
+- 永久回归: `tests/lib/gates/artifact-gates.spec.mjs` :: `a brief symlink outside the case fails G18`
+  以及 `tests/lib/cockpit/cockpit.e2e.mjs` :: `projection does not render a symlinked brief outside the case`。
+  必须覆盖：brief、basis、assessment、final 四类读取的叶子/父目录 symlink 都 G18；
+  普通文件/缺失文件行为不变；不 500。
+- boundary: 写路径的 G17/G18/G20 不变；FINAL route 400 不变；普通案例全绿；
+  `read.mjs` 的 `exists`/`read` 语义对合法路径不变。
+
+## 红绿证据
+
+（待修；本卡只登记，不修。）
+
+## 修复关联
+
+- 读入口: `packages/bizsim-pack/src/lib/read.mjs`
+- 直接读者: `packages/bizsim-pack/src/lib/brief-core.mjs`（`readBrief`）
+- gate 消费者: `packages/bizsim-pack/src/lib/gates/*`、
+  `packages/bizsim-pack/src/cockpit/projection.mjs`、`packages/bizsim-pack/src/cockpit/process.mjs`
+- 已有 containment: `packages/bizsim-pack/src/lib/write.mjs`、
+  `packages/bizsim-pack/src/lib/present-receipt.mjs`、`packages/bizsim-pack/src/cockpit/routes.mjs`
+- 关联 spec: `openspec/specs/run-gates/spec.md` “A symlink outside the case root fails with its rule id”
+- 本地证据: `runtime/e2e-quality/brief-symlink/`、`runtime/e2e-quality/brief-outside.json`（gitignored）
