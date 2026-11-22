@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-22
 severity: P2
 fix: read-failure-attribution
+review: agent
+reviewed: 2026-11-22
+reviewer: subagent:0afc3539-0c4e-4725-a2ea-11341dc1331e
+review_note: backlog:prove-red BUG-195-null-brief-reported-missing RED then GREEN; cluster carried by BUG-194-corrupt-settings-overwrite. REVIEW PASS (subagent 0afc3539): a parsed non-object brief is unreadable with a why naming the JSON object; missing and field-invalid stay distinct.
 ---
 
 # BUG-195: A NULL DECISION.json is reported as a missing brief

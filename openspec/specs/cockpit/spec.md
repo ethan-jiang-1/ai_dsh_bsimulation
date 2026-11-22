@@ -636,6 +636,12 @@ save superseded SHALL NOT apply.
 - **WHEN** a settings read is in flight and a save completes before it
 - **THEN** the read's outcome does not replace the saved form
 
+#### Scenario: An unreadable file is a read failure
+
+- **WHEN** the file exists but cannot be read or parsed
+- **THEN** the `GET` answers a read failure with a code, the file bytes are
+  unchanged, and no automatic write replaces it
+
 ### Requirement: The client offers one entry: a new session plus a pasted BP
 
 The client SHALL offer exactly one entry: a new session plus a pasted BP. It
@@ -729,6 +735,11 @@ entry SHALL NOT claim a pace; it SHALL render a deterministic fallback.
 - **THEN** it writes no file, and the `start` skill still reads
   `runs/_run-settings.json` for the pace
 
+#### Scenario: A read failure at page load
+
+- **WHEN** the first settings read fails and the entry has no prior snapshot
+- **THEN** it renders the unread fallback, never a pace
+
 ### Requirement: Run settings writes serialize and recover
 
 The client SHALL serialize run-settings writes per workspace in call order; a
@@ -813,16 +824,23 @@ check, so a symlinked parent directory SHALL be refused exactly like a symlinked
 
 ### Requirement: An unreadable brief is named as unreadable
 
-When `assessment/DECISION.json` exists but cannot be parsed, the projection SHALL
-return `not_ready` with `brief: null` and `errors[]`, and readiness SHALL carry
-`completeness: unreadable:brief` with a `why` that names the read/parse failure,
-distinct from the absent-file why. The Brief SHALL render the read failure, not
-instruct the user to write a file that exists.
+When `assessment/DECISION.json` exists but cannot be parsed, or parses to a value
+that is not a brief object, the projection SHALL return `not_ready` with `brief:
+null` and `errors[]`, and readiness SHALL carry `completeness: unreadable:brief`
+with a `why` that names the read/parse failure, distinct from the absent-file
+why. The Brief SHALL render the read failure, not instruct the user to write a
+file that exists.
 
 #### Scenario: A truncated brief
 
 - **WHEN** `assessment/DECISION.json` is truncated
 - **THEN** readiness is `unreadable:brief`, the `why` names the parse failure, and the Brief shows the read failure
+
+#### Scenario: A non-object brief
+
+- **WHEN** the JSON parses to `null`, an array, or a scalar
+- **THEN** readiness is `unreadable:brief`, the `why` names the required JSON
+  object, and the Brief shows the read failure
 
 #### Scenario: An absent brief
 
