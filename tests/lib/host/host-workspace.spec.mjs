@@ -87,6 +87,103 @@ test('enterSession view mode points at a foreign-owned run without taking it', a
   assert.equal(JSON.parse(fs.readFileSync(path.join(owned, 'state.json'), 'utf8')).session_id, 'session-owner-0001');
 });
 
+test('enterSession view retires a prior blank viewer and leaves the owner session', async () => {
+  const ws = tmp();
+  const owned = run(ws, 'case-owned');
+  const other = run(ws, 'case-other');
+  fs.writeFileSync(path.join(owned, 'state.json'), JSON.stringify({ run_id: 'case-owned', session_id: 'session-owner-0001' }));
+  const agent = { session: { header: { cwd: ws } } };
+  const bound = [];
+  const archived = [];
+  const observations = {
+    'session-owner-0001': { header: { cwd: ws }, events: [{ type: 'working-directory/change', data: { cwd: owned } }] },
+    'session-stale-0002': { header: { cwd: ws }, events: [{ type: 'working-directory/change', data: { cwd: owned } }] },
+    'session-history-0004': { header: { cwd: ws }, events: [{ type: 'turn/start' }, { type: 'working-directory/change', data: { cwd: owned } }] },
+    'session-draft-0005': { header: { cwd: ws }, events: [{ type: 'user/message', data: { source: { kind: 'user' } } }, { type: 'working-directory/change', data: { cwd: owned } }] },
+    'session-other-0006': { header: { cwd: ws }, events: [{ type: 'working-directory/change', data: { cwd: other } }] },
+    'session-viewer-0003': { header: { cwd: ws }, events: [{ type: 'working-directory/change', data: { cwd: owned } }] },
+  };
+  const ctx = {
+    get: (name) => {
+      if (name === 'agents') return { get: (id) => (id === 'session-viewer-0003' ? agent : undefined) };
+      if (name === 'workingDirectory') return { set: async (_agent, target) => { bound.push(target); return target; } };
+      if (name === 'workspaceRegistry') {
+        return {
+          list: () => [{ path: ws, sessionIds: Object.keys(observations) }],
+          archiveSession: async (id) => { archived.push(id); },
+        };
+      }
+      if (name === 'sessionQuery') return { observeSession: async (id) => observations[id] };
+      return null;
+    },
+  };
+  const result = await enterSession(ctx, {
+    sessionId: 'session-viewer-0003',
+    run: owned,
+    mode: 'view',
+    candidates: ['session-owner-0001', 'session-stale-0002', 'session-history-0004', 'session-draft-0005', 'session-other-0006', 'session-viewer-0003'],
+  });
+  assert.equal(result.run, owned);
+  assert.deepEqual(bound, [owned], 'a view request still points at the run');
+  assert.deepEqual(archived, ['session-stale-0002'], 'only the prior blank view binding is retired');
+  assert.deepEqual(result.retired, ['session-stale-0002']);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(owned, 'state.json'), 'utf8')).session_id, 'session-owner-0001');
+});
+
+test('enterSession view keeps reading when retirement fails or is unavailable', async () => {
+  const ws = tmp();
+  const owned = run(ws, 'case-owned');
+  fs.writeFileSync(path.join(owned, 'state.json'), JSON.stringify({ run_id: 'case-owned', session_id: 'session-owner-0001' }));
+  const agent = { session: { header: { cwd: ws } } };
+  const bound = [];
+  const observe = async () => ({ header: { cwd: ws }, events: [{ type: 'working-directory/change', data: { cwd: owned } }] });
+  const ctxWith = (registry) => ({
+    get: (name) => {
+      if (name === 'agents') return { get: () => agent };
+      if (name === 'workingDirectory') return { set: async (_agent, target) => { bound.push(target); return target; } };
+      if (name === 'workspaceRegistry') return registry;
+      if (name === 'sessionQuery') return { observeSession: observe };
+      return null;
+    },
+  });
+  const failing = await enterSession(ctxWith({
+    list: () => [{ path: ws, sessionIds: ['session-stale-0002', 'session-viewer-0003'] }],
+    archiveSession: async () => { throw new Error('archive refused'); },
+  }), { sessionId: 'session-viewer-0003', run: owned, mode: 'view', candidates: ['session-stale-0002'] });
+  assert.equal(failing.run, owned);
+  assert.deepEqual(failing.retired, []);
+  const unavailable = await enterSession(ctxWith(null), {
+    sessionId: 'session-viewer-0003', run: owned, mode: 'view', candidates: ['session-stale-0002'],
+  });
+  assert.equal(unavailable.run, owned);
+  assert.deepEqual(unavailable.retired, []);
+  assert.deepEqual(bound, [owned, owned], 'the case stays readable either way');
+});
+
+test('enterSession bind never retires candidates', async () => {
+  const ws = tmp();
+  const owned = run(ws, 'case-owned');
+  const agent = { session: { header: { cwd: ws } } };
+  const archived = [];
+  const ctx = {
+    get: (name) => {
+      if (name === 'agents') return { get: () => agent };
+      if (name === 'workingDirectory') return { set: async (_agent, target) => target };
+      if (name === 'workspaceRegistry') return {
+        list: () => [{ path: ws, sessionIds: ['session-stale-0002'] }],
+        archiveSession: async (id) => { archived.push(id); },
+      };
+      if (name === 'sessionQuery') {
+        return { observeSession: async () => ({ header: { cwd: ws }, events: [{ type: 'working-directory/change', data: { cwd: owned } }] }) };
+      }
+      return null;
+    },
+  };
+  const result = await enterSession(ctx, { sessionId: 'session-owner-0001', run: owned, candidates: ['session-stale-0002'] });
+  assert.equal(result.run, owned);
+  assert.deepEqual(archived, [], 'the bind path owns the run and must leave other sessions alone');
+});
+
 test('enterSession refuses an unreadable owner state before it changes the directory', async () => {
   const { enterSession } = await import('../../../packages/bizsim-pack/src/host/workspace.mjs');
   const ws = tmp();

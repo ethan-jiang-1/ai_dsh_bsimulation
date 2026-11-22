@@ -16,4 +16,5 @@ export var ID = 'dsh-bizsim-pack';
     export var NS = 'bizsim';
     export var POLL_MS = 2000;
     export var MAX_CASE_PATHS = 50;
+    export var MAX_VIEW_CANDIDATES = 200;
     export var MAX_NEW_BP_BYTES = 1024 * 1024;

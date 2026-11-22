@@ -355,7 +355,12 @@ function sessionEnterRoute(ctx) {
       send(res, 400, { error: 'expected a JSON object' });
       return;
     }
-    const result = await enterSession(ctx, { sessionId: payload.sessionId, run: payload.run, mode: payload.mode });
+    const result = await enterSession(ctx, {
+      sessionId: payload.sessionId,
+      run: payload.run,
+      mode: payload.mode,
+      candidates: payload.candidates,
+    });
     send(res, result.error ? 400 : 200, result);
   };
 }

@@ -1,22 +1,21 @@
 // Client module: surfaces/actions.js.
 
+import { MAX_VIEW_CANDIDATES } from '../constants.mjs';
+
 export function openCase(ctx, workspaceId, runPath, options) {
       var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
       if (!sessions || typeof sessions.create !== 'function') {
         return Promise.reject(new Error('sessions.create is unavailable'));
       }
       var mode = options && options.view ? 'view' : 'bind';
-      var workspacePath = options && options.workspacePath;
-      if (!workspacePath) {
-        var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
-        var listed = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === 'function'
-          ? workspaces.list.getSnapshot()
-          : null;
-        var match = listed && Array.isArray(listed.items)
-          ? listed.items.find(function (item) { return item.workspaceId === workspaceId; })
-          : null;
-        if (match && match.path) workspacePath = match.path;
-      }
+      var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
+      var listed = workspaces && workspaces.list && typeof workspaces.list.getSnapshot === 'function'
+        ? workspaces.list.getSnapshot()
+        : null;
+      var match = listed && Array.isArray(listed.items)
+        ? listed.items.find(function (item) { return item.workspaceId === workspaceId; })
+        : null;
+      var workspacePath = (options && options.workspacePath) || (match && match.path) || undefined;
       var request = workspacePath
         ? { cwd: workspacePath, agentPreset: 'lead' }
         : { workspaceId: workspaceId, agentPreset: 'lead' };
@@ -30,16 +29,40 @@ export function openCase(ctx, workspaceId, runPath, options) {
           // among runs. A case owned by another session opens in view mode:
           // the working directory changes, the owner does not.
           if (!runPath) return sessionId;
+          var body = { sessionId: sessionId, run: runPath, mode: mode };
+          if (mode === 'view') {
+            // The same predicate DSH's blank reuse reads: an unarchived member
+            // of this workspace with this project cwd and no turn. The host
+            // re-reads each one and retires only a prior blank view binding, so
+            // a viewer from before this flow cannot hijack "New session" again.
+            body.candidates = blankWorkspaceMembers(sessions, listed, match, workspacePath, sessionId, runPath);
+          }
           return fetch('/bizsim/session/enter', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sessionId: sessionId, run: runPath, mode: mode }),
+            body: JSON.stringify(body),
             cache: 'no-store',
           }).then(function (response) {
-            if (response.ok) return sessionId;
+            if (!response.ok) {
+              return response.json().then(function (body) {
+                throw new Error(body && body.error ? body.error : 'HTTP ' + response.status);
+              });
+            }
+            // The host archived these to stop blank reuse; the client's own
+            // workspace store still holds the old archive set, and DSH's reuse
+            // predicate reads that store. Re-issue the idempotent archive
+            // through the client controller so the next "New session" sees it.
             return response.json().then(function (body) {
-              throw new Error(body && body.error ? body.error : 'HTTP ' + response.status);
-            });
+              var retired = body && Array.isArray(body.retired) ? body.retired : [];
+              if (retired.length === 0 || !workspaces || typeof workspaces.archiveSession !== 'function') return sessionId;
+              return Promise.all(retired.map(function (id) {
+                try {
+                  return Promise.resolve(workspaces.archiveSession(id)).catch(function () {});
+                } catch (_error) {
+                  return Promise.resolve();
+                }
+              })).then(function () { return sessionId; });
+            }).catch(function () { return sessionId; });
           });
         })
         .then(function (sessionId) {
@@ -50,6 +73,40 @@ export function openCase(ctx, workspaceId, runPath, options) {
           uiWorkspace.openSession(sessionId);
           return sessionId;
         });
+    }
+
+    /**
+     * The workspace members DSH's blank reuse would select: listed, unarchived,
+     * blank, and still on the project cwd. A member whose cached effective
+     * directory is this run goes first, because DSH picks the first match in
+     * list order and a bounded list must not drop the one it would reuse; the
+     * rest stay as a fallback for a session whose cached projection is missing.
+     * A missing list is a no-op, never an error.
+     */
+    function blankWorkspaceMembers(sessions, listed, workspace, workspacePath, keepId, runPath) {
+      try {
+        if (!workspace || !Array.isArray(workspace.sessionIds) || !workspacePath) return [];
+        var snapshot = sessions.list && typeof sessions.list.getSnapshot === 'function'
+          ? sessions.list.getSnapshot()
+          : null;
+        if (!snapshot || !snapshot.byId) return [];
+        var ids = Array.isArray(snapshot.ids) ? snapshot.ids : Object.keys(snapshot.byId);
+        var archived = listed && Array.isArray(listed.archivedSessionIds) ? listed.archivedSessionIds : [];
+        var matches = [];
+        var rest = [];
+        for (var i = 0; i < ids.length; i += 1) {
+          var id = ids[i];
+          if (id === keepId || archived.indexOf(id) >= 0 || workspace.sessionIds.indexOf(id) < 0) continue;
+          var summary = snapshot.byId[id];
+          if (!summary || !summary.blank || summary.cwd !== workspacePath) continue;
+          var workingDirectory = summary.projectionValues && summary.projectionValues.workingDirectory;
+          if (workingDirectory === runPath) matches.push(id);
+          else rest.push(id);
+        }
+        return matches.concat(rest).slice(0, MAX_VIEW_CANDIDATES);
+      } catch (_error) {
+        return [];
+      }
     }
 
     /**

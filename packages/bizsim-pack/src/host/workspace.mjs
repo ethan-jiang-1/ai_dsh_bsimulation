@@ -115,14 +115,104 @@ export function sessionOwnerOf(run) {
   return typeof state.session_id === 'string' && state.session_id !== '' ? state.session_id : null;
 }
 
+/** Bound the read-only retirement work one enter request can request. */
+const MAX_VIEW_CANDIDATES = 200;
+
+/** A host service by name, or null; a missing host seam is not an error here. */
+function hostService(ctx, name) {
+  try {
+    return ctx?.get?.(name) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Canonical absolute path, or null when the value is not a usable path. */
+function canonicalOrNull(value) {
+  try {
+    return typeof value === 'string' && value !== '' ? canonicalPath(value) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Retire blank workspace members that only carry a read-only binding to `run`.
+ *
+ * DSH's blank reuse selects a workspace member by `blank && header.cwd ===
+ * workspace`; it never turns `blank` off, so a viewer created by the old
+ * Cases flow would be reused forever. The client names the members it believes
+ * are blank; this host side re-reads each candidate's log and archives only one
+ * that is still blank, still a member, bound to this run, and not the run's
+ * owner. The owner's blank draft, a session with a turn or a user message, and
+ * any other run stay untouched.
+ * @param {any} ctx
+ * @param {{ workspace?: string, run?: string, owner?: string|null, keep?: string|null, candidates?: string[] }} [options]
+ * @returns {Promise<string[]>} archived session ids, in candidate order.
+ */
+export async function retirePriorViewers(ctx, { workspace, run, owner = null, keep = null, candidates = [] } = {}) {
+  const ids = [...new Set((Array.isArray(candidates) ? candidates : [])
+    .filter((id) => typeof id === 'string' && id !== '' && id !== keep))]
+    .slice(0, MAX_VIEW_CANDIDATES);
+  if (ids.length === 0) return [];
+  const target = canonicalOrNull(run);
+  const workspacePath = canonicalOrNull(workspace);
+  if (!target || !workspacePath) return [];
+  const registry = hostService(ctx, 'workspaceRegistry');
+  if (!registry || typeof registry.list !== 'function' || typeof registry.archiveSession !== 'function') return [];
+  let entity = null;
+  try {
+    entity = (registry.list() ?? []).find((item) => canonicalOrNull(item?.path) === workspacePath) ?? null;
+  } catch {
+    return [];
+  }
+  if (!entity || !Array.isArray(entity.sessionIds)) return [];
+  const query = hostService(ctx, 'sessionQuery');
+  if (!query || typeof query.observeSession !== 'function') return [];
+  const retired = [];
+  for (const id of ids) {
+    if (owner === id || !entity.sessionIds.includes(id)) continue;
+    let observed;
+    try {
+      observed = await query.observeSession(id);
+    } catch {
+      continue;
+    }
+    try {
+      const header = observed?.header ?? observed?.session ?? null;
+      if (!header || canonicalOrNull(header.cwd) !== workspacePath) continue;
+      const events = Array.isArray(observed?.events) ? observed.events : [];
+      if (events.some((event) => event.type === 'turn/start')) continue;
+      if (events.some((event) => event.type === 'user/message' && event.data?.source?.kind === 'user')) continue;
+      const change = events.findLast((event) => event.type === 'working-directory/change');
+      if (!change || canonicalOrNull(change.data?.cwd) !== target) continue;
+      try {
+        await registry.archiveSession(id);
+        retired.push(id);
+      } catch {
+        // Best-effort: a failed archive must not make the read-only view fail.
+      }
+    } finally {
+      try {
+        observed?.[Symbol.dispose]?.();
+      } catch {
+        // A lease that already closed is still a finished read.
+      }
+    }
+  }
+  return retired;
+}
+
 /**
  * Bind one live session to a run, or (mode `view`) point its working directory
- * at the run without claiming ownership. Returns `{ run }` or `{ error }`; it
- * never throws, because a binding failure must leave the session usable.
+ * at the run without claiming ownership. A view request also retires the blank
+ * workspace members it offered, so an old read-only viewer cannot stay reusable.
+ * Returns `{ run, retired }` or `{ error }`; it never throws, because a binding
+ * failure must leave the session usable.
  * @param {any} ctx
- * @param {{ sessionId?: string, run?: string, mode?: 'bind'|'view' }} [options]
+ * @param {{ sessionId?: string, run?: string, mode?: 'bind'|'view', candidates?: string[] }} [options]
  */
-export async function enterSession(ctx, { sessionId, run, mode = 'bind' } = {}) {
+export async function enterSession(ctx, { sessionId, run, mode = 'bind', candidates = [] } = {}) {
   if (typeof sessionId !== 'string' || sessionId === '') return { error: 'sessionId is required' };
   if (typeof run !== 'string' || run === '') return { error: 'run is required' };
   if (!['bind', 'view'].includes(mode)) return { error: `mode must be bind|view (got ${mode})` };
@@ -148,9 +238,19 @@ export async function enterSession(ctx, { sessionId, run, mode = 'bind' } = {}) 
   }
   const service = ctx?.get?.('workingDirectory');
   if (!service || typeof service.set !== 'function') return { error: 'working-directory service is unavailable' };
+  let bound;
   try {
-    return { run: await service.set(agent, run) };
+    bound = await service.set(agent, run);
   } catch (error) {
     return { error: `could not bind ${run}: ${error?.message ?? error}` };
   }
+  let retired = [];
+  if (mode === 'view') {
+    try {
+      retired = await retirePriorViewers(ctx, { workspace, run, owner, keep: sessionId, candidates });
+    } catch {
+      retired = [];
+    }
+  }
+  return { run: bound, retired };
 }

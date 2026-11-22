@@ -353,6 +353,51 @@ test('the cases page opens a transient viewer session', async () => {
   }
 });
 
+test('the cases page offers prior blank workspace members for retirement', async () => {
+  const exported = loadBundle();
+  const requests = [];
+  const archivedCalls = [];
+  const previous = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    requests.push({ url, body: JSON.parse(options.body) });
+    return { ok: true, status: 200, json: async () => ({ run: '/ws/runs/case-a', retired: ['session-stale'] }) };
+  };
+  try {
+    const summaries = {
+      'session-other-run': { id: 'session-other-run', blank: true, cwd: '/ws', projectionValues: { workingDirectory: '/ws/runs/case-b' } },
+      'session-stale': { id: 'session-stale', blank: true, cwd: '/ws', projectionValues: { workingDirectory: '/ws/runs/case-a' } },
+      'session-owner': { id: 'session-owner', blank: false, cwd: '/ws' },
+      'session-other-ws': { id: 'session-other-ws', blank: true, cwd: '/elsewhere' },
+      'session-viewer': { id: 'session-viewer', blank: true, cwd: '/ws' },
+    };
+    const ctx = {
+      sessions: {
+        create: () => Promise.resolve('session-viewer'),
+        list: { getSnapshot: () => ({ ids: Object.keys(summaries), byId: summaries }) },
+      },
+      workspaces: {
+        list: {
+          getSnapshot: () => ({
+            items: [{ workspaceId: 'workspace-1', path: '/ws', sessionIds: ['session-other-run', 'session-stale', 'session-owner', 'session-viewer'] }],
+            archivedSessionIds: ['session-archived'],
+          }),
+        },
+        archiveSession: (id) => {
+          archivedCalls.push(id);
+          return Promise.resolve();
+        },
+      },
+      get: (name) => name === 'uiWorkspace' ? { openSession: () => {} } : undefined,
+    };
+    await exported.openCase(ctx, 'workspace-1', '/ws/runs/case-a', { view: true });
+    const enter = requests.find((request) => request.url === '/bizsim/session/enter');
+    assert.deepEqual(enter.body.candidates, ['session-stale', 'session-other-run'], 'the run-matched member comes first; another workspace and the new viewer are never offered');
+    assert.deepEqual(archivedCalls, ['session-stale'], 'the client syncs the host retirement into its own archive set');
+  } finally {
+    globalThis.fetch = previous;
+  }
+});
+
 test('the cases page posts only bounded workspace paths and never scans a runs root', () => {
   const source = fs.readFileSync(BUNDLE, 'utf8');
   assert.match(source, /MAX_CASE_PATHS = 50/);
