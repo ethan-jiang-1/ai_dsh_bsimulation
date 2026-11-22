@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P1
 fix: cli-target-integrity
@@ -47,7 +47,30 @@ run set 内”的用例；`migrate-case` 也没有。
 
 ## 红绿证据
 
-（待修；本卡只登记。）
+- 先红: `db607c3e`（红测提交）的用例失败——`restoreCase(archived, { to: <not-under-runs> })` 不报错，案件被移到 run set 之外。
+- 后绿: 修复 `0f5d8c4c` 后同一用例 PASS；CLI lane 249 测例除 doctor 卡（BUG-208 的 change，尚未落地）外全绿；
+  `pnpm verify` 21 gates PASS；`pnpm test` 见 change 的收口记录。
+- 变异: `pnpm backlog:prove-red BUG-209-restore-target-outside-runset` 在下面的反向补丁上 RED（`restore refuses a target outside a run set` 红（Missing expected exception）。），HEAD 上 GREEN。
+- 反向补丁：
+
+```diff
+diff --git a/packages/bizsim-pack/scripts/bsim/commands/migrate.mjs b/packages/bizsim-pack/scripts/bsim/commands/migrate.mjs
+index 40fc47a9..50ae0e57 100644
+--- a/packages/bizsim-pack/scripts/bsim/commands/migrate.mjs
++++ b/packages/bizsim-pack/scripts/bsim/commands/migrate.mjs
+@@ -47,3 +47,2 @@ export const migrateCase = {
+     assertCaseTarget(target);
+-    assertRunSetChild(target);
+     if (fs.existsSync(target)) {
+diff --git a/packages/bizsim-pack/src/lib/case-archive.mjs b/packages/bizsim-pack/src/lib/case-archive.mjs
+index d33e8215..8facdd8a 100644
+--- a/packages/bizsim-pack/src/lib/case-archive.mjs
++++ b/packages/bizsim-pack/src/lib/case-archive.mjs
+@@ -102,3 +102,2 @@ export function restoreCase(archivedDir, { to = null } = {}) {
+   assertCaseTarget(target);
+-  if (to) assertRunSetChild(target);
+   if (fs.existsSync(target)) {
+```
 
 ## 修复关联
 

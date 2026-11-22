@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P1
 fix: cli-target-integrity
@@ -57,7 +57,50 @@ boundary：合法调用（正确的 `--home`/`--workspace`、或者确实要默�
 
 ## 红绿证据
 
-（待修；本卡只登记。）
+- 先红: `db607c3e`（红测提交）的用例失败——`bsim clean <path> --yes` 删掉**环境默认 home** 的 setup 记录、点名目录原封不动；`clean --yes`（无 `--home`）同样；`bsim index <path>` 写进默认 run set。
+- 后绿: 修复 `0f5d8c4c` 后同一用例 PASS；CLI lane 249 测例除 doctor 卡（BUG-208 的 change，尚未落地）外全绿；
+  `pnpm verify` 21 gates PASS；`pnpm test` 见 change 的收口记录。
+- 变异: `pnpm backlog:prove-red BUG-207-cli-target-fallback` 在下面的反向补丁上 RED（`tests/cli/target-argument.e2e.mjs` 的两条用例全红（status 0 + ambient 记录被删）。），HEAD 上 GREEN。
+- 反向补丁：
+
+```diff
+diff --git a/packages/bizsim-pack/scripts/bsim/cli.mjs b/packages/bizsim-pack/scripts/bsim/cli.mjs
+index 5556031b..b7f48099 100755
+--- a/packages/bizsim-pack/scripts/bsim/cli.mjs
++++ b/packages/bizsim-pack/scripts/bsim/cli.mjs
+@@ -55,3 +55,2 @@ export async function main(raw = process.argv.slice(2)) {
+     const { positional, flags } = parseCommand(raw.slice(2), subCommand.flags);
+-    assertPositionalLimit(`${name} ${sub}`, [sub, ...positional], subCommand.positionalMax ?? 0);
+     return await subCommand.run({ positional: [sub, ...positional], flags });
+@@ -59,3 +58,2 @@ export async function main(raw = process.argv.slice(2)) {
+   const { positional, flags } = parseCommand(raw.slice(1), command.flags);
+-  assertPositionalLimit(name, [name, ...positional], command.positionalMax ?? 0);
+   return await command.run({ positional: [name, ...positional], flags });
+diff --git a/packages/bizsim-pack/scripts/bsim/commands/clean.mjs b/packages/bizsim-pack/scripts/bsim/commands/clean.mjs
+index 6590e7db..b8a0b711 100644
+--- a/packages/bizsim-pack/scripts/bsim/commands/clean.mjs
++++ b/packages/bizsim-pack/scripts/bsim/commands/clean.mjs
+@@ -25,7 +25,2 @@ export const clean = {
+     }
+-    // The target home is explicit: a fallback to the ambient home would delete a
+-    // record the caller never named.
+-    if (typeof flags.home !== 'string' || flags.home.trim() === '') {
+-      throw new Error('missing --home <dir>; the target home must be explicit');
+-    }
+     const home = resolveHome(flags);
+diff --git a/packages/bizsim-pack/scripts/bsim/commands/uninstall.mjs b/packages/bizsim-pack/scripts/bsim/commands/uninstall.mjs
+index c64c9bde..0897d22b 100644
+--- a/packages/bizsim-pack/scripts/bsim/commands/uninstall.mjs
++++ b/packages/bizsim-pack/scripts/bsim/commands/uninstall.mjs
+@@ -50,7 +50,2 @@ export const uninstall = {
+     validateFlags(flags, uninstall.flags);
+-    // The target home is explicit: a fallback to the ambient home would delete a
+-    // record the caller never named.
+-    if (typeof flags.home !== 'string' || flags.home.trim() === '') {
+-      throw new Error('missing --home <dir>; the target home must be explicit');
+-    }
+     const home = resolveHome(flags);
+```
 
 ## 修复关联
 
