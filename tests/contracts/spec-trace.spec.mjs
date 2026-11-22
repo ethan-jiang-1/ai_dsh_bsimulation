@@ -169,3 +169,17 @@ test('run-gates proofs and canonical mutants exercise public gate/CLI seams, nev
     );
   }
 });
+
+test('the specs name the current run schema the pack writes', async () => {
+  const { RUN_SCHEMA_VERSION } = await import('../../packages/bizsim-pack/src/lib/state.mjs');
+  for (const capability of fs.readdirSync(path.join(root, 'openspec/specs'))) {
+    const file = path.join(root, 'openspec/specs', capability, 'spec.md');
+    if (!fs.existsSync(file)) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    for (const match of text.matchAll(/current `run_schema_version` \(v(\d+)\)/g)) {
+      assert.equal(Number(match[1]), RUN_SCHEMA_VERSION,
+        `${capability}/spec.md calls v${match[1]} the current schema; the pack writes v${RUN_SCHEMA_VERSION}`);
+    }
+  }
+});
+
