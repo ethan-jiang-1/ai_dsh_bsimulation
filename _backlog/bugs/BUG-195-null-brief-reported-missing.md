@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P2
 fix: read-failure-attribution
@@ -89,12 +89,35 @@ schema 对象。检查面停在“JSON.parse 成功 = 有 brief”，没有检�
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `f8f40316` 的 `node --test --test-name-pattern="a null brief is unreadable, not missing" tests/lib/cockpit/brief-readiness.spec.mjs`：`null` 得到 `missing:brief`（`expected: "unreadable:brief"`, `actual: "missing:brief"`）——存在但顶层非对象被说成“没写”。
+- 后绿: 同一用例 PASS；settings/brief/cockpit 七个 suite 137/137；`pnpm test` 全 lane 除两条
+  release-record 用例外绿（重切 `c5a41d64` 后全绿）；`build:client` 重建 `client.js`。 `null`/`[]`/`"x"` 统一为 `unreadable:brief`，`why` 命名 JSON object；缺失仍 `missing:brief`。
+- 变异: `pnpm backlog:prove-red BUG-195-null-brief-reported-missing` 在下面的反向补丁上 RED
+  （`not ok 1 - a null brief is unreadable, not missing`），HEAD 上 GREEN。
+- 反向补丁：
+
+```diff
+diff --git a/packages/bizsim-pack/src/lib/brief-core.mjs b/packages/bizsim-pack/src/lib/brief-core.mjs
+index 8b451576..8444784c 100644
+--- a/packages/bizsim-pack/src/lib/brief-core.mjs
++++ b/packages/bizsim-pack/src/lib/brief-core.mjs
+@@ -86,5 +86,2 @@ export function readBrief(runDir) {
+   const brief = JSON.parse(text);
+-  // A parsed non-object (null, array, scalar) is not a brief; it is an invalid
+-  // shape, not an absent file. The caller's unreadable branch names it.
+-  if (!isObject(brief)) throw new Error('assessment/DECISION.json must contain a JSON object');
+   return { brief, text };
+```
 
 ## 修复关联
 
-- 读 owner: `packages/bizsim-pack/src/lib/brief-core.mjs`（`readBrief`）
-- readiness: `packages/bizsim-pack/src/lib/brief-readiness.mjs`
-- 客户端: `packages/bizsim-pack/src/client/surfaces/brief.mjs`（`briefNotReady`）
-- 关联 spec: `openspec/specs/cockpit/spec.md` “A half-written brief” / “An absent brief” / “A field-invalid brief”
+- 读 owner: `packages/bizsim-pack/src/lib/brief-core.mjs`（`readBrief`：解析成功但顶层非对象
+  抛 “must contain a JSON object”，缺失仍返回 `{brief:null}`）
+- readiness: `packages/bizsim-pack/src/lib/brief-readiness.mjs`（既有 `briefError` 分支 →
+  `unreadable:brief`，`why` 命名读取失败，`next_action: repair the file`）
+- 写路径: `packages/bizsim-pack/src/lib/brief-render.mjs`（`writeBrief` 保持
+  `{ok:false, errors}` 契约，不把 shape 错误抛出 CLI）
+- 客户端: `packages/bizsim-pack/src/client/surfaces/brief.mjs`（既有 unreadable 渲染，无需新 key）
+- 关联 spec: `openspec/specs/cockpit/spec.md` “An unreadable brief is named as unreadable”
+- change: `read-failure-attribution`
 - 本地证据: `runtime/e2e-quality/brief-variants/null/`（gitignored）

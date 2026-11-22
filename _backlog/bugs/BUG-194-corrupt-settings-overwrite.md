@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P2
 fix: read-failure-attribution
@@ -96,13 +96,57 @@ default，客户端 fixture 里的 read failure 永远不会在真实宿主发�
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `f8f40316` 的 `node --test --test-name-pattern="an unreadable settings file is not replaced by defaults" tests/lib/run/run-settings.spec.mjs`：`Missing expected exception: a present but unparsable file is a read failure, not an empty file`——`readRunSettings` 把截断 JSON 折成默认值，settings GET 仍 200。
+- 后绿: 同一用例 PASS；settings/brief/cockpit 七个 suite 137/137；`pnpm test` 全 lane 除两条
+  release-record 用例外绿（重切 `c5a41d64` 后全绿）；`build:client` 重建 `client.js`。 settings GET 对损坏文件返回 500 `settings-unreadable`，页面 entry 显示 `设置 · 未读取` 且不发 POST（新增客户端用例）。
+- 变异: `pnpm backlog:prove-red BUG-194-corrupt-settings-overwrite` 在下面的反向补丁上 RED
+  （`not ok 1 - an unreadable settings file is not replaced by defaults`），HEAD 上 GREEN。
+- 反向补丁：
+
+```diff
+diff --git a/packages/bizsim-pack/src/lib/run-settings.mjs b/packages/bizsim-pack/src/lib/run-settings.mjs
+index 6fc3a8cf..a4c51e4c 100644
+--- a/packages/bizsim-pack/src/lib/run-settings.mjs
++++ b/packages/bizsim-pack/src/lib/run-settings.mjs
+@@ -180,23 +180,6 @@ export function readRunSettingsResult(workspace) {
+   const file = runSettingsPath(workspace);
+-  let text;
+   try {
+-    text = fs.readFileSync(file, 'utf8');
+-  } catch (error) {
+-    if (error.code === 'ENOENT') return { ok: true, absent: true, settings: defaultRunSettings() };
+-    return {
+-      ok: false,
+-      absent: false,
+-      code: 'settings-unreadable',
+-      error: `settings file ${file} is unreadable: ${error.message}`,
+-    };
+-  }
+-  try {
+-    return { ok: true, absent: false, settings: normalizeRunSettings(JSON.parse(text)) };
+-  } catch (error) {
+-    return {
+-      ok: false,
+-      absent: false,
+-      code: 'settings-unreadable',
+-      error: `settings file ${file} is not valid JSON: ${error.message}`,
+-    };
++    return { ok: true, absent: false, settings: normalizeRunSettings(JSON.parse(fs.readFileSync(file, 'utf8'))) };
++  } catch {
++    return { ok: true, absent: true, settings: defaultRunSettings() };
+   }
+```
 
 ## 修复关联
 
-- 读 owner: `packages/bizsim-pack/src/lib/run-settings.mjs`（`readRunSettings`）
-- 客户端: `packages/bizsim-pack/src/client/settings.mjs`（locale handoff / read failure）、
-  `packages/bizsim-pack/src/client/surfaces/settings.mjs`（entry fallback）
-- 下游: `resolveDeliveryLanguage`（`packages/bizsim-pack/src/lib/run-settings.mjs`）
-- 关联 spec: `openspec/specs/cockpit/spec.md` “The composer settings entry names the current pace”
-- 本地证据: `runtime/e2e-quality/run-settings.backup.json`、页面 Observed（gitignored）
+- 读 owner: `packages/bizsim-pack/src/lib/run-settings.mjs`（`readRunSettingsResult`：
+  缺失 = 默认 + `absent`；可读 = settings；存在但不可读/不可解析 = `ok:false` +
+  `settings-unreadable`。`readRunSettings` 对不可读抛错，不再折成默认值）
+- route: `packages/bizsim-pack/src/cockpit/routes.mjs`（GET 回 500 `settings-unreadable`；
+  POST 仍是显式保存，可用结果读到的 locale 保留，读不到就用请求/default）
+- 写路径: `writeRunSettings` 经结果读 locale；`resolveDeliveryLanguage` 读失败回退 `zh`
+- 客户端: `packages/bizsim-pack/src/client/settings.mjs`（失败读不写回，`persisted` 保持 null）、
+  `packages/bizsim-pack/src/client/surfaces/settings.mjs`（`settingsEntryLabel`：error 优先于空快照）、
+  `packages/bizsim-pack/src/client/client.js`（`pnpm build:client`）
+- change: `read-failure-attribution`
+- 本地证据: `runtime/e2e-quality/run-settings.backup.json`（gitignored）
