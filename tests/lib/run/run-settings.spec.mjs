@@ -215,3 +215,18 @@ test('an unreadable settings file is not replaced by defaults', () => {
   );
   assert.equal(fs.readFileSync(file, 'utf8'), before, 'a failed read must not rewrite the file');
 });
+
+test('an explicit save replaces a corrupt file', () => {
+  const { workspace } = tempWorkspace();
+  fs.mkdirSync(path.join(workspace, 'runs'), { recursive: true });
+  const file = path.join(workspace, 'runs', '_run-settings.json');
+  fs.writeFileSync(file, '{"v":1,"pace":"slow",', 'utf8');
+
+  const saved = writeRunSettings(workspace, { pace: 'fast' });
+  assert.equal(saved.pace, 'fast');
+  assert.equal(
+    JSON.parse(fs.readFileSync(file, 'utf8')).pace,
+    'fast',
+    'an explicit save is a user write and may replace a corrupt file',
+  );
+});
