@@ -65,10 +65,10 @@ boundary：修复后 J17 仍必须断言“不跟随外部 brief 且错误可见
 
 ```diff
 diff --git b/checks/gates/docs-links.mjs a/checks/gates/docs-links.mjs
-index 7b190f38..0f1f648c 100644
+index cacce0bb..0f1f648c 100644
 --- b/checks/gates/docs-links.mjs
 +++ a/checks/gates/docs-links.mjs
-@@ -194,30 +194,6 @@ export function checkDocsLinks(root) {
+@@ -194,35 +194,6 @@ export function checkDocsLinks(root) {
    if (files.length === 0) {
      errors.push('docs-links: no live Markdown carrier found (an empty scan proves nothing)');
    }
@@ -84,16 +84,21 @@ index 7b190f38..0f1f648c 100644
 -  for (const file of probeFiles) {
 -    const rel = path.relative(root, file).split(path.sep).join('/');
 -    const text = fs.readFileSync(file, 'utf8');
--    for (const match of text.matchAll(/\bknown\([^\n]*?['"](BUG-\d{3})['"]/g)) {
--      const id = match[1];
+-    const calls = /\bknown\(/g;
+-    let call;
+-    while ((call = calls.exec(text)) !== null) {
+-      // A call may span lines; a 400-character window carries its bug id.
+-      const tail = text.slice(call.index, call.index + 400);
+-      const id = /['"](BUG-\d{3,4})['"]/.exec(tail);
+-      if (!id) continue;
 -      let live = false;
 -      try {
 -        live = fs.readdirSync(path.join(root, '_backlog/bugs'))
--          .some((name) => name.startsWith(`${id}-`) && name.endsWith('.md'));
+-          .some((name) => name.startsWith(`${id[1]}-`) && name.endsWith('.md'));
 -      } catch {
 -        live = false;
 -      }
--      if (!live) errors.push(`${rel} -> KNOWN ${id} is not a live bug card`);
+-      if (!live) errors.push(`${rel} -> KNOWN ${id[1]} is not a live bug card`);
 -    }
 -  }
    for (const file of files) {
