@@ -537,3 +537,51 @@ test('the pending HITL derives from the ledger decision phases and options', () 
   assert.equal(state.run_id, readState(runDir).run_id);
 });
 
+test('process and brief agree with the final route on a symlinked FINAL', () => {
+  const runDir = reviewedRun();
+  writeFinal(runDir);
+  mutateState(runDir, (next) => { next.phase = 'closed'; });
+  const routes = new Map();
+  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  const call = (handler, url) => {
+    const out = { status: 0, body: '' };
+    handler({ url }, { writeHead: (status) => { out.status = status; }, end: (body) => { out.body = body ?? ''; } });
+    return out;
+  };
+  const closed = (detail) => detail.phases.find((phase) => phase.id === 'closed').summary.key;
+
+  assert.equal(buildProjection(runDir).final.exists, true, 'the fixture must start with a regular FINAL');
+  assert.equal(closed(buildProcessDetail(runDir, readState(runDir))), 'closedDelivered');
+
+  const outside = path.join(path.dirname(runDir), 'outside-deliverables');
+  fs.renameSync(path.join(runDir, 'deliverables'), outside);
+  fs.symlinkSync(outside, path.join(runDir, 'deliverables'), 'dir');
+
+  const response = call(routes.get('/bizsim/final'), `/bizsim/final?run=${encodeURIComponent(runDir)}`);
+  assert.equal(response.status, 400);
+  assert.equal(JSON.parse(response.body).code, 'symlink-final');
+
+  const projection = buildProjection(runDir);
+  assert.equal(projection.final.exists, false, 'the page must not claim an outside FINAL');
+  assert.ok(projection.errors.some((error) => /G18/.test(error)), projection.errors.join('; '));
+
+  assert.equal(closed(buildProcessDetail(runDir, readState(runDir))), 'closedPending', 'a symlinked FINAL is not delivered');
+});
+
+test('projection does not render a symlinked brief outside the case', () => {
+  const runDir = reviewedRun();
+  writeFinal(runDir);
+  const before = buildProjection(runDir);
+  assert.ok(before.brief, 'the fixture must start with a brief');
+
+  const file = path.join(runDir, 'assessment/DECISION.json');
+  const outside = path.join(path.dirname(runDir), 'outside-brief.json');
+  fs.renameSync(file, outside);
+  fs.symlinkSync(outside, file);
+
+  const after = buildProjection(runDir);
+  assert.equal(after.brief, null, 'the projection rendered a brief read through a symlink');
+  assert.equal(after.readiness.completeness, 'unreadable:brief');
+  assert.ok(after.errors.some((error) => /G18/.test(error)), after.errors.join('; '));
+});
+

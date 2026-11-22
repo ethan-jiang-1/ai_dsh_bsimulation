@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-22
 severity: P1
-fix: none
+fix: case-read-containment
 ---
 
 # BUG-198: G18 read containment is unenforced: the brief gate and cockpit follow a symlink outside the case

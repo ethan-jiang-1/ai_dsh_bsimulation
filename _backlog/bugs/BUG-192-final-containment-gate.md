@@ -1,8 +1,8 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-22
 severity: P1
-fix: none
+fix: case-read-containment
 ---
 
 # BUG-192: The final gate and cockpit read FINAL through a symlink while the route refuses it

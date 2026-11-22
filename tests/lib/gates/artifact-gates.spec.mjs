@@ -744,3 +744,94 @@ test('the basis skill names every section and column the gate requires', () => {
   }
 });
 
+test('the final gate refuses a FINAL outside the case', () => {
+  const runDir = freshRun();
+  seedDisposition(runDir);
+  writeBasis(runDir);
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] });
+  assert.equal(runGate(runDir, 'final').ok, true, 'the fixture must start green');
+
+  const outside = path.join(path.dirname(runDir), 'outside-deliverables');
+  fs.renameSync(path.join(runDir, 'deliverables'), outside);
+  fs.symlinkSync(outside, path.join(runDir, 'deliverables'), 'dir');
+
+  const result = runGate(runDir, 'final');
+  assert.equal(result.ok, false, 'a FINAL outside the case must not pass the gate');
+  assert.match(result.errors.join('; '), /G18/);
+});
+
+test('a brief symlink outside the case fails G18', () => {
+  const runDir = freshRun();
+  writeBasis(runDir);
+  writeScenarios(runDir);
+  writeAssessment(runDir);
+  assert.equal(runGate(runDir, 'brief').ok, true, 'the fixture must start green');
+
+  const file = path.join(runDir, 'assessment/DECISION.json');
+  const outside = path.join(path.dirname(runDir), 'outside-brief.json');
+  fs.renameSync(file, outside);
+  fs.symlinkSync(outside, file);
+
+  const result = runGate(runDir, 'brief');
+  assert.equal(result.ok, false, 'an outside brief must not pass the gate');
+  assert.match(result.errors.join('; '), /G18/);
+});
+
+test('a basis symlink outside the case fails G18', () => {
+  const runDir = freshRun();
+  writeBasis(runDir);
+  assert.equal(runGate(runDir, 'basis').ok, true, 'the fixture must start green');
+
+  const file = path.join(runDir, 'basis/BASIS.md');
+  const outside = path.join(path.dirname(runDir), 'outside-basis.md');
+  fs.renameSync(file, outside);
+  fs.symlinkSync(outside, file);
+
+  const result = runGate(runDir, 'basis');
+  assert.equal(result.ok, false, 'an outside basis must not pass the gate');
+  assert.match(result.errors.join('; '), /G18/);
+});
+
+test('a case-internal symlink still reads', () => {
+  const runDir = freshRun();
+  writeBasis(runDir);
+  const file = path.join(runDir, 'basis/BASIS.md');
+  const copy = path.join(runDir, 'basis/BASIS-copy.md');
+  fs.copyFileSync(file, copy);
+  fs.rmSync(file);
+  fs.symlinkSync(copy, file);
+
+  const result = runGate(runDir, 'basis');
+  assert.equal(result.ok, true, `a case-internal symlink must read: ${result.errors.join('; ')}`);
+});
+
+test('an evidence path leaving the case fails G17', () => {
+  const runDir = freshRun();
+  seedDisposition(runDir);
+  writeBasis(runDir);
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] });
+  const outside = path.join(path.dirname(runDir), 'outside-evidence.md');
+  fs.writeFileSync(outside, 'outside evidence\n', 'utf8');
+  const file = path.join(runDir, 'deliverables/FINAL.md');
+  const text = fs.readFileSync(file, 'utf8').replace(
+    '| summary | B-001 | none | DEC-001 | BP |',
+    '| summary | B-001 | none | DEC-001 | ../outside-evidence.md |',
+  );
+  fs.writeFileSync(file, text, 'utf8');
+
+  const result = runGate(runDir, 'final');
+  assert.equal(result.ok, false, 'an evidence path outside the case must not pass');
+  assert.match(result.errors.join('; '), /G17/);
+});
+
+test('a missing FINAL is missing, not a containment error', () => {
+  const runDir = freshRun();
+  seedDisposition(runDir);
+  writeBasis(runDir);
+  fs.rmSync(path.join(runDir, 'deliverables/FINAL.md'), { force: true });
+  const result = runGate(runDir, 'final');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /missing deliverables\/FINAL\.md/);
+  assert.doesNotMatch(result.errors.join('; '), /G1[78]/);
+});
+
