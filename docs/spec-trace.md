@@ -44,6 +44,7 @@ block instead of scanning the whole table.
 | cockpit | An unreadable brief is named as unreadable | `tests/lib/cockpit/brief-readiness.spec.mjs` :: a truncated brief is unreadable, not missing |
 | cockpit | A closed run with FINAL is summarized as delivered | `tests/lib/cockpit/cockpit-process.spec.mjs` :: a closed run with FINAL is summarized as delivered even after a gate exception |
 | cockpit | Every FINAL consumer gives the same answer | `tests/lib/cockpit/cockpit.e2e.mjs` :: process and brief agree with the final route on a symlinked FINAL |
+| cockpit | An unreadable case row is named on its card | `tests/contracts/cockpit-client.spec.mjs` :: a malformed case row renders its error and does not offer a failing open |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.e2e.mjs` :: FINAL outcome cannot contradict the disposition |
