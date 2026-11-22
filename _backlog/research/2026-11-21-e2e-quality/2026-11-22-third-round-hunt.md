@@ -122,3 +122,29 @@ requirement、`openspec` 漂移、`git log` 回归点、`KNOWN` 列表。
 
 同上一轮：不编辑 `vendor/dsh`、不写 `~/.dsh` 或 3080、不放松 spec/gate/test、不发明入口/契约、
 不 push、不做 L4/release 声明；人类决策或契约缺口 → 停该卡（需要人/issue）并继续其余。
+
+## 第三轮结果（2026-11-22）
+
+**实际数量：8 个真实缺陷（199–206），全部修复归档；0 个凑数。**
+
+| 卡 | 面 | change |
+|---|---|---|
+| 199 P1 | 代码审计：pack 附录裸读 containment | `case-read-containment-residuals` |
+| 200 P2 | 代码审计：receipt 文件裸读 | 同上（cluster） |
+| 201 P2 | 代码审计：host owner 裸读 | 同上（cluster） |
+| 204 P2 | 代码审计：manual drift 折叠 G18 | 同上（cluster） |
+| 202 P2 | 代码审计：run-bundle 谓词同名两义 | `run-bundle-predicate` |
+| 203 P2 | 代码审计：引导文件悬空 symlink 跟随写 | `run-set-bootstrap-write` |
+| 206 P2 | 真实 CLI：brief gate 把不可读说成 missing | `brief-gate-unreadable` |
+| 205 P2 | 真实 e2e 探针：KNOWN 指向已归档卡 + J17 断言反契约 | `probe-known-guard` |
+
+- **发现面执行情况**：J1–J18 在真实 dev GUI + Chrome 上跑过（J12 的 BUG-185 由并行
+  `case-view-transient` 修复；J17 的 KNOWN 变成 BUG-205）；J20–J26 的新旅程**未执行**——在
+  8 张卡（目标下限）达成前，代码审计/真实 CLI 已足够产出，未再展开；这是本轮明确未覆盖的面。
+- **证据**：每卡 own `prove-red` RED→GREEN；5 个 change 各自独立 subagent REVIEW PASS 后归档；
+  `verify` 21 gates、`test` 182 files 全绿；`openspec:index` 已重生成。
+- **残差**：`raw case read` 静态规则只扫 `lib`+`cockpit`（host/manual 靠命名测试）；
+  `isBizSimCase` 把被篡改 state 折成 false；receipt 抛错契约由场景覆盖；manual 的 EACCES 仍 missing；
+  `cockpit/cases.mjs` 静默过滤 state-only 目录（一致但未测）；`case-archive` 的 `_audit.jsonl`
+  append 仍可能跟随 symlink。
+- **未做**：L4/release/clean-machine 声明、远端 push、vendor 编辑、`~/.dsh` 或 3080 写入。

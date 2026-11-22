@@ -558,3 +558,11 @@ test('docs-links gate flags a probe KNOWN row for an archived bug', () => {
   expectError(checkDocsLinks(root), /KNOWN BUG-192/, 'docs-links');
 });
 
+test('docs-links gate accepts a probe KNOWN row on a live bug', () => {
+  const root = tempRoot();
+  write(root, 'probes/e2e/journey.mjs', 'known(result, "x", false, "BUG-777", null);\n');
+  write(root, '_backlog/bugs/BUG-777-live-example.md', '# BUG-777\n');
+  write(root, 'docs/a.md', '# a\n');
+  assert.deepEqual(checkDocsLinks(root).errors.filter((error) => error.includes('KNOWN')), []);
+});
+

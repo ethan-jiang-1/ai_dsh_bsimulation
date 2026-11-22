@@ -336,6 +336,10 @@ const results = [];
 function check(result, label, ok, detail = null) {
   result.checks.push({ label, ok: Boolean(ok), detail });
 }
+/**
+ * A known failure belongs to a *live* `_backlog/bugs/<id>-*.md`; the
+ * docs-links gate rejects an archived id, so a fixed row must become check().
+ */
 function known(result, label, ok, bug, detail = null) {
   if (ok) result.checks.push({ label, ok: true, detail });
   else result.known.push({ label, bug, detail });

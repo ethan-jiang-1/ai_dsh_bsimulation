@@ -206,16 +206,21 @@ export function checkDocsLinks(root) {
   for (const file of probeFiles) {
     const rel = path.relative(root, file).split(path.sep).join('/');
     const text = fs.readFileSync(file, 'utf8');
-    for (const match of text.matchAll(/\bknown\([^\n]*?['"](BUG-\d{3})['"]/g)) {
-      const id = match[1];
+    const calls = /\bknown\(/g;
+    let call;
+    while ((call = calls.exec(text)) !== null) {
+      // A call may span lines; a 400-character window carries its bug id.
+      const tail = text.slice(call.index, call.index + 400);
+      const id = /['"](BUG-\d{3,4})['"]/.exec(tail);
+      if (!id) continue;
       let live = false;
       try {
         live = fs.readdirSync(path.join(root, '_backlog/bugs'))
-          .some((name) => name.startsWith(`${id}-`) && name.endsWith('.md'));
+          .some((name) => name.startsWith(`${id[1]}-`) && name.endsWith('.md'));
       } catch {
         live = false;
       }
-      if (!live) errors.push(`${rel} -> KNOWN ${id} is not a live bug card`);
+      if (!live) errors.push(`${rel} -> KNOWN ${id[1]} is not a live bug card`);
     }
   }
   for (const file of files) {
