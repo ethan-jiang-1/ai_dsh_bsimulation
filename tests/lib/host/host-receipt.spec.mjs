@@ -87,8 +87,15 @@ test('a read-only case in a batch does not cost the other cases their receipt', 
         ],
       },
     };
-    const written = recordPresentEvent({ session: { header: { id: SESSION } }, event });
+    const skipped = [];
+    const written = recordPresentEvent({
+      session: { header: { id: SESSION } },
+      event,
+      onSkip: (skip) => skipped.push(skip),
+    });
     assert.equal(written.length, 1, 'the writable case still gets its receipt');
+    assert.equal(skipped.length, 1, 'the refusal is reported, not swallowed');
+    assert.match(String(skipped[0].error), /G19|EACCES|denied/);
     assert.equal(readPresentReceipts(writable).length, 1);
     assert.deepEqual(readPresentReceipts(readOnly), [], 'the read-only case has no receipt');
   } finally {

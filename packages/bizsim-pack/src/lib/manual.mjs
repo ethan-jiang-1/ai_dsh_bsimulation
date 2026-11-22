@@ -9,16 +9,21 @@ const MANUAL_FILES = ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-pa
 
 /** The reference files copied into a new run; old runs never had them. */
 /**
- * The reference files a run copies, derived from the pack's own scaffold: a new
- * file is covered the day it ships, never the day someone remembers the list.
+ * Every reference file the pack ships, derived from its own scaffold so a new
+ * file is compared the day it ships rather than the day someone updates a list.
+ * A missing scaffold directory means the pack has no reference set (an older
+ * pack), not a silent pass; another read failure is raised.
  */
-/** Every reference file the pack ships; the drift loop iterates exactly this. */
 export function referenceFiles(root = packRoot()) {
+  const dir = path.join(root, 'scaffold/templates/run/reference');
+  let names;
   try {
-    return fs.readdirSync(path.join(root, 'scaffold/templates/run/reference')).sort();
-  } catch {
-    return [];
+    names = fs.readdirSync(dir, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
   }
+  return names.filter((entry) => entry.isFile()).map((entry) => entry.name).sort();
 }
 
 /**
