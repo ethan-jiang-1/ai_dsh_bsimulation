@@ -102,7 +102,7 @@ gate 读取测试使用它。检查面停在“写路径有 containment”，读
 
 ## 红绿证据
 
-- 先红: `43ef396` 的 `node --test --test-name-pattern="a brief symlink outside the case fails G18" tests/lib/gates/artifact-gates.spec.mjs`：
+- 先红: `f0dccc0` 的 `node --test --test-name-pattern="a brief symlink outside the case fails G18" tests/lib/gates/artifact-gates.spec.mjs`：
   `an outside brief must not pass the gate`（`expected: false`, `actual: true`）——brief gate 对外部 symlink 的 DECISION.json 仍 PASS。
 - 后绿: 同一用例 PASS；定向 `artifact-gates`/`brief`/`cockpit.e2e` 93/93；`pnpm test` 全 lane 除两条
   release-record 用例外绿（package source 先于 artifact cut，重切 `156df3f` 后全绿）。

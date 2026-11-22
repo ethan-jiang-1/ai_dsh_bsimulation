@@ -511,7 +511,7 @@
     },
     "tests/lib/cockpit/cockpit.e2e.mjs": {
       "lane": "e2e",
-      "tests": 29
+      "tests": 31
     },
     "tests/lib/cockpit/new-case.e2e.mjs": {
       "lane": "e2e",
@@ -547,7 +547,7 @@
     },
     "tests/lib/evidence/trace.spec.mjs": {
       "lane": "spec",
-      "tests": 28
+      "tests": 29
     },
     "tests/lib/gates/agent-pack.e2e.mjs": {
       "lane": "e2e",
@@ -555,7 +555,7 @@
     },
     "tests/lib/gates/artifact-gates.spec.mjs": {
       "lane": "spec",
-      "tests": 38
+      "tests": 39
     },
     "tests/lib/gates/brief.e2e.mjs": {
       "lane": "e2e",

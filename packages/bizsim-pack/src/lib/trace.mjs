@@ -98,6 +98,15 @@ function tableRows(files, file, limit = 20) {
   }
 }
 
+/** A trace line must not crash because FINAL resolves outside the case. */
+function finalLine(runDir) {
+  try {
+    return finalFile(runDir).isFile ? 'present' : 'absent';
+  } catch {
+    return 'absent (leaves the case)';
+  }
+}
+
 /** Read-only facts behind the trace: state, the resolved log, its symptoms. */
 export function traceFacts(runDir) {
   const state = readState(runDir);
@@ -184,7 +193,7 @@ export function traceRun(runDir) {
       : legacyCwd
         ? ['', '> WARNING: this session was created on the run directory, not the project workspace; the trace gate rejects it. Open a new session on the project and bind this run.', '']
         : []),
-    `- FINAL: ${finalFile(runDir).isFile ? 'present' : 'absent'}`,
+    `- FINAL: ${finalLine(runDir)}`,
     '',
     '## Execution symptoms (session log)',
     '',

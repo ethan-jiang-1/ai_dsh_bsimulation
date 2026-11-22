@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { decisionRows, hasDecisionTypeAt, latestDecision } from '../ledger.mjs';
-import { caseFiles } from '../read.mjs';
+import { caseFiles, finalFile } from '../read.mjs';
 import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.mjs';
 import { readState } from '../state.mjs';
 import { briefDigest, readBrief, readRegion, regionDigest } from '../brief.mjs';
@@ -134,9 +134,12 @@ function checkSourceMap(runDir, text, statuses, errors) {
 export function checkFinal(runDir) {
   const files = caseFiles(runDir);
   const errors = [];
-  const final = path.join(runDir, 'deliverables/FINAL.md');
-  if (!files.exists(final)) return { ok: false, errors: ['missing deliverables/FINAL.md'] };
-  const text = files.read(final);
+  // The one FINAL predicate: a symlinked segment or a non-regular file is not
+  // a deliverable, so the gate answers exactly like the route and the page.
+  const final = finalFile(runDir);
+  if (!final.exists) return { ok: false, errors: ['missing deliverables/FINAL.md'] };
+  if (!final.isFile) return { ok: false, errors: ['deliverables/FINAL.md is not a regular file inside the case'] };
+  const text = files.read(final.path);
 
   let state = null;
   try {

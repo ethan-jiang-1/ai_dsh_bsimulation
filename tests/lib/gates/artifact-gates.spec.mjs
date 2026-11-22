@@ -760,6 +760,24 @@ test('the final gate refuses a FINAL outside the case', () => {
   assert.match(result.errors.join('; '), /G18/);
 });
 
+test('an in-case symlinked FINAL is not delivered', () => {
+  const runDir = freshRun();
+  seedDisposition(runDir);
+  writeBasis(runDir);
+  writeFinal(runDir, { sections: [...FINAL_SECTIONS, 'Open gaps'] });
+  assert.equal(runGate(runDir, 'final').ok, true, 'the fixture must start green');
+
+  const finalPath = path.join(runDir, 'deliverables/FINAL.md');
+  const copy = path.join(runDir, 'deliverables/FINAL-real.md');
+  fs.copyFileSync(finalPath, copy);
+  fs.rmSync(finalPath);
+  fs.symlinkSync(copy, finalPath);
+
+  const result = runGate(runDir, 'final');
+  assert.equal(result.ok, false, 'a symlinked FINAL is not a deliverable even when the target is inside');
+  assert.match(result.errors.join('; '), /G18/);
+});
+
 test('a brief symlink outside the case fails G18', () => {
   const runDir = freshRun();
   writeBasis(runDir);

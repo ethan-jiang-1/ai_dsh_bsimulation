@@ -568,6 +568,33 @@ test('process and brief agree with the final route on a symlinked FINAL', () => 
   assert.equal(closed(buildProcessDetail(runDir, readState(runDir))), 'closedPending', 'a symlinked FINAL is not delivered');
 });
 
+test('the FINAL consumers agree on an in-case symlink', () => {
+  const runDir = reviewedRun();
+  writeFinal(runDir);
+  mutateState(runDir, (next) => { next.phase = 'closed'; });
+  const routes = new Map();
+  registerCockpitRoutes({ webServer: { register: (route) => { routes.set(route.path, route.handler); return () => {}; } } });
+  const file = path.join(runDir, 'deliverables/FINAL.md');
+  const copy = path.join(runDir, 'deliverables/FINAL-real.md');
+  fs.copyFileSync(file, copy);
+  fs.rmSync(file);
+  fs.symlinkSync(copy, file);
+
+  const out = { status: 0, body: '' };
+  routes.get('/bizsim/final')({ url: `/bizsim/final?run=${encodeURIComponent(runDir)}` }, {
+    writeHead: (status) => { out.status = status; },
+    end: (body) => { out.body = body ?? ''; },
+  });
+  assert.equal(out.status, 400, out.body);
+  assert.equal(JSON.parse(out.body).code, 'symlink-final');
+
+  const projection = buildProjection(runDir);
+  assert.equal(projection.final.exists, false, 'an in-case symlink is still not a deliverable');
+  assert.ok(projection.errors.some((error) => /G18/.test(error)), projection.errors.join('; '));
+  const closed = buildProcessDetail(runDir, readState(runDir)).phases.find((phase) => phase.id === 'closed');
+  assert.equal(closed.summary.key, 'closedPending');
+});
+
 test('projection does not render a symlinked brief outside the case', () => {
   const runDir = reviewedRun();
   writeFinal(runDir);

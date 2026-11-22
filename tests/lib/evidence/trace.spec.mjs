@@ -428,3 +428,14 @@ test('a closed run keeps its projection when the home is gone', () => {
   assert.match(after, /The session log is gone\. These are the facts frozen into the run at/);
   assert.doesNotMatch(after, /symptoms unavailable/);
 });
+
+test('the trace page reports an escaping FINAL as absent instead of throwing', () => {
+  const runDir = freshRun();
+  fs.mkdirSync(path.join(runDir, 'deliverables'), { recursive: true });
+  const outside = path.join(path.dirname(runDir), 'outside-final.md');
+  fs.writeFileSync(outside, '# FINAL\n', 'utf8');
+  fs.symlinkSync(outside, path.join(runDir, 'deliverables/FINAL.md'), 'file');
+
+  const text = traceRun(runDir);
+  assert.match(text, /FINAL: absent \(leaves the case\)/);
+});

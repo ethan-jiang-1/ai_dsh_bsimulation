@@ -43,6 +43,7 @@ block instead of scanning the whole table.
 | cockpit | The cockpit stops polling when no subscriber remains | `tests/contracts/cockpit-client.spec.mjs` :: a late projection response does not rearm polling after unsubscribe |
 | cockpit | An unreadable brief is named as unreadable | `tests/lib/cockpit/brief-readiness.spec.mjs` :: a truncated brief is unreadable, not missing |
 | cockpit | A closed run with FINAL is summarized as delivered | `tests/lib/cockpit/cockpit-process.spec.mjs` :: a closed run with FINAL is summarized as delivered even after a gate exception |
+| cockpit | Every FINAL consumer gives the same answer | `tests/lib/cockpit/cockpit.e2e.mjs` :: process and brief agree with the final route on a symlinked FINAL |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.e2e.mjs` :: FINAL outcome cannot contradict the disposition |
@@ -121,6 +122,7 @@ block instead of scanning the whole table.
 | run-gates | The artifact grammar is one contract | `tests/lib/gates/grammar-corpus.spec.mjs` :: every invalid document fails its real gate with the rule id it declares |
 | run-gates | Inline code hides a table-cell pipe and comment opening | `tests/lib/gates/grammar-corpus.spec.mjs` :: table cells keep a pipe inside inline code |
 | run-gates | Inline code hides a comment close | `tests/lib/gates/grammar-corpus.spec.mjs` :: an inline-code comment close stays inside the comment |
+| run-gates | Every case document read is contained | `tests/lib/gates/artifact-gates.spec.mjs` :: the final gate refuses a FINAL outside the case |
 | deployment | Setup resolves the default workspace | `tests/cli/setup.e2e.mjs` :: setup --create makes a missing workspace and refuses without it |
 | deployment | Run-set discovery resolves a workspace | `tests/cli/read-path.e2e.mjs` :: an explicit workspace resolves to its runs container |
 | deployment | bsim start resolves a workspace and launches the profile | `tests/cli/start.e2e.mjs` :: start --dry-run plans the native profile launch with BSIM_WORKSPACE |

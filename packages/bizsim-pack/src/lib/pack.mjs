@@ -4,6 +4,7 @@ import { readBrief } from './brief.mjs';
 import { parseDocument, unfencedText } from './document.mjs';
 import { topHeaderValue } from './md.mjs';
 import { readQuestionSafe } from './navigation.mjs';
+import { finalFile } from './read.mjs';
 import { languageOf, readState } from './state.mjs';
 
 const COPY = {
@@ -220,9 +221,15 @@ function validationAppendix(runDir, c) {
 }
 
 function footer(runDir, state, brief, c) {
-  const final = path.join(runDir, 'deliverables/FINAL.md');
+  let final = null;
+  try {
+    final = finalFile(runDir);
+  } catch {
+    // A FINAL that resolves outside the case is not a deliverable; report absent.
+    final = null;
+  }
   return [
-    line('FINAL', fs.existsSync(final) ? 'deliverables/FINAL.md' : c.notProvided, c),
+    line('FINAL', final?.isFile ? 'deliverables/FINAL.md' : c.notProvided, c),
     line(c.caseLabel, text(state.run_id, path.basename(runDir)), c),
     line(c.asOf, text(state.updated_at, c.notProvided), c),
     line(c.digest, text(brief?.brief_digest, text(brief?.provenance?.source_basis_digest, c.notProvided)), c),

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { caseFiles } from '../read.mjs';
+import { caseFiles, finalFile } from '../read.mjs';
 import { basisDigest } from '../digest.mjs';
 import { hasDecisionTypeAt } from '../ledger.mjs';
 import { readState, sha256 } from '../state.mjs';
@@ -177,8 +177,8 @@ export function checkStructure(runDir) {
     const current = path.join(runDir, 'CURRENT.md');
     if (files.exists(current)) errors.push(...compassErrors(files.read(current), state));
     errors.push(...bpNoteErrors(runDir, state));
-    const final = path.join(runDir, 'deliverables/FINAL.md');
-    if (files.exists(final)) {
+    const final = finalFile(runDir);
+    if (final.isFile) {
       const allowed = ['reviewed', 'validated', 'closed'];
       if (!allowed.includes(state.phase)) {
         errors.push(`deliverables/FINAL.md exists before reviewed (phase ${state.phase})`);

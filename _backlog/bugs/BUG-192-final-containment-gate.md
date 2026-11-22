@@ -110,7 +110,7 @@ curl -s 'http://127.0.0.1:3132/bizsim/final?run=%2Ftmp%2Fcase-symlink-final'
 
 ## 红绿证据
 
-- 先红: `43ef396` 的 `node --test --test-name-pattern="the final gate refuses a FINAL outside the case" tests/lib/gates/artifact-gates.spec.mjs`：
+- 先红: `f0dccc0` 的 `node --test --test-name-pattern="the final gate refuses a FINAL outside the case" tests/lib/gates/artifact-gates.spec.mjs`：
   `a FINAL outside the case must not pass the gate`（`expected: false`, `actual: true`）——gate 对外部 symlink 的 FINAL 仍 PASS。
 - 后绿: 同一用例 PASS；定向 `artifact-gates`/`brief`/`cockpit.e2e` 93/93；`pnpm test` 全 lane 除两条
   release-record 用例外绿（package source 先于 artifact cut，重切 `156df3f` 后全绿）。
