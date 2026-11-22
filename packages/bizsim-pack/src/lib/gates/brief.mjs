@@ -50,6 +50,10 @@ export function checkBrief(runDir) {
   const status = briefStatus(runDir);
   errors.push(...status.errors);
   if (!status.brief) {
+    // A read failure is its own diagnosis; only an absent brief is "missing".
+    if (status.errors.length > 0) {
+      return { ok: false, errors: [...new Set(errors)], readiness: status.readiness };
+    }
     return { ok: false, errors: [...new Set([...errors, 'assessment/DECISION.json is missing'])], readiness: status.readiness };
   }
   if (status.readiness.state === 'not_ready') {
