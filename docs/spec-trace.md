@@ -26,6 +26,7 @@ block instead of scanning the whole table.
 | cockpit | The client identifies the pack in the sidebar | `tests/contracts/cockpit-client.spec.mjs` :: the client identifies the pack in the sidebar without owning the document title |
 | cockpit | Every cockpit string is bilingual and key-complete | `tests/contracts/cockpit-client.spec.mjs` :: every static dictionary key resolves and no CJK literal lives outside the zh dictionary |
 | cockpit | The cockpit has a cases home | `tests/lib/cockpit/cockpit-cases.e2e.mjs` :: the cases route returns project metadata and writes nothing |
+| cockpit | The cases home marks the run its session is bound to | `tests/contracts/cockpit-client.spec.mjs` :: a viewer-opened run is marked current |
 | cockpit | The run settings page is a right-sidebar page | `tests/contracts/cockpit-settings-client.spec.mjs` :: selecting custom with no text shows an inline error and writes nothing |
 | cockpit | Run settings persist as one workspace file | `tests/lib/cockpit/cockpit-cases.e2e.mjs` :: the settings route records the interface locale and preserves it on a save |
 | cockpit | Run settings writes serialize and recover | `tests/contracts/cockpit-settings-client.spec.mjs` :: a delayed locale write cannot overwrite a later user save |

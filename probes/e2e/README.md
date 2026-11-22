@@ -92,8 +92,9 @@ named journeys over real cases: boot/tabs, the cases home, closed/blocked/
 reviewed/legacy/not-ready/malformed briefs, FINAL containment, process
 narration, the run-set refusal, a no-case session, a settings write, the
 quick-review process, a corrupt settings file, a malformed case card, a
-symlinked brief, and a symlinked workspace run set. Each journey records one
-screenshot and a JSON report; a `KNOWN` row names a filed bug.
+symlinked brief, a symlinked workspace run set, and the Cases current marker.
+Each journey records one screenshot and a JSON report; a `KNOWN` row names a
+filed bug.
 
 ```sh
 node probes/e2e/journey.mjs --url "$GUI_URL" --cdp http://127.0.0.1:9333 \

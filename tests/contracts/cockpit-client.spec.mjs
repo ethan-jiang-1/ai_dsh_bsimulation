@@ -407,7 +407,13 @@ test('the cases page posts only bounded workspace paths and never scans a runs r
   assert.match(source, /\/bizsim\/projection\?session=/, 'and the session form');
   assert.equal((source.match(/method:\s*['"]POST['"]/g) ?? []).length, 7);
   assert.doesNotMatch(source, /method:\s*['"](?:PUT|PATCH|DELETE)['"]/);
-  assert.ok(source.includes("body: JSON.stringify({ paths: paths })"));
+  // The cases request carries the bounded paths plus, when the page knows it, the
+  // caller's own session id so the host can answer which run is current.
+  assert.match(
+    source,
+    /body: JSON\.stringify\(sessionId \? \{ paths: paths, session: sessionId \} : \{ paths: paths \}\)/,
+    'the cases request posts its paths and only the optional session id',
+  );
   assert.match(source, /openSession\(sessionId\)/);
 });
 
