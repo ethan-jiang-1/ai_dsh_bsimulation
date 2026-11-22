@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadClientBundle, textOf as sharedTextOf } from '../helpers/client-bundle.mjs';
+import * as react from '../../packages/bizsim-pack/src/client/react.mjs';
+import { AskOptions } from '../../packages/bizsim-pack/src/client/primitives.mjs';
 
 const BUNDLE = fileURLToPath(new URL('../../packages/bizsim-pack/src/client/client.js', import.meta.url));
 const t = (key) => key === 'brief.final' ? 'FINAL' : key;
@@ -57,6 +59,29 @@ test('the brief document renders a projection without a fetch or a model', () =>
   assert.match(text, /Which route\?/);
   assert.match(text, /FINAL/);
   assert.match(text, /\bgo\b/);
+});
+
+test('the Brief renders noRecommendation for an empty recommended', () => {
+  // The component reads React at render time; a stub is enough to see which copy
+  // it chooses. The browser entry proves fidelity, not this branch.
+  const stub = {
+    createElement: (type, props, ...kids) => ({ type, props: props ?? {}, kids }),
+    useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}],
+  };
+  react.setReact(stub);
+  const ask = {
+    question: 'Which route?',
+    options: [
+      { label: 'Go', protocol_option: 'go', consequence: 'close the case' },
+      { label: 'Hold', protocol_option: 'hold', consequence: 'wait' },
+    ],
+  };
+  const empty = textOf(AskOptions({ t, ask: { ...ask, recommended: '' }, footnote: 'answer' }));
+  assert.match(empty, /ask\.noRecommendation/, 'the no-recommendation copy is reachable');
+  assert.doesNotMatch(empty, /view\.recommended: /, 'no option is tagged');
+
+  const recommended = textOf(AskOptions({ t, ask: { ...ask, recommended: 'Go' }, footnote: 'answer' }));
+  assert.match(recommended, /view\.recommended/, 'a valid recommendation still tags its option');
 });
 
 test('the Decision view document renders call, dissent, gaps, and evidence', () => {

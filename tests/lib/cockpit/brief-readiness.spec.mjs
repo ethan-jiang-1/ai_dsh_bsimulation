@@ -5,7 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { briefStatus } from '../../../packages/bizsim-pack/src/lib/brief-readiness.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
+import { fileURLToPath } from 'node:url';
 import { BP } from '../../helpers/paths.mjs';
+
+const VALID_BRIEF = fileURLToPath(new URL('../../fixtures/brief/valid.json', import.meta.url));
 
 function runDir() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-brief-'));
@@ -52,4 +55,32 @@ test('a non-object brief is unreadable for null, an array, and a scalar', () => 
     assert.equal(status.readiness.completeness, 'unreadable:brief', `${body} must read as unreadable`);
     assert.notEqual(status.readiness.completeness, 'missing:brief', `${body} must not read as absent`);
   }
+});
+
+test('an empty recommendation is ready, not missing', () => {
+  const dir = runDir();
+  const file = path.join(dir, 'assessment/DECISION.json');
+  const brief = JSON.parse(fs.readFileSync(VALID_BRIEF, 'utf8'));
+
+  brief.ask.recommended = '';
+  fs.writeFileSync(file, JSON.stringify(brief, null, 2), 'utf8');
+  const empty = briefStatus(dir);
+  assert.ok(
+    !empty.readiness.missing.some((item) => item.field === 'ask.recommended'),
+    'an empty recommendation is a state, not a missing field',
+  );
+  assert.notEqual(empty.readiness.state, 'not_ready');
+  assert.equal(empty.readiness.completeness, 'complete');
+
+  delete brief.ask.recommended;
+  fs.writeFileSync(file, JSON.stringify(brief, null, 2), 'utf8');
+  const omitted = briefStatus(dir);
+  assert.ok(!omitted.readiness.missing.some((item) => item.field === 'ask.recommended'));
+  assert.notEqual(omitted.readiness.state, 'not_ready');
+
+  brief.ask.recommended = 'not-an-option';
+  fs.writeFileSync(file, JSON.stringify(brief, null, 2), 'utf8');
+  const bad = briefStatus(dir);
+  assert.equal(bad.readiness.state, 'not_ready', 'a non-empty value that names no option is still refused');
+  assert.match(bad.readiness.completeness, /ask\.recommended/);
 });

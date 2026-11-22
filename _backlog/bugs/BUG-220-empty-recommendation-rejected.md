@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P2
 fix: brief-no-recommendation
@@ -97,7 +97,39 @@ console.log(p.readiness.state, p.readiness.completeness, p.readiness.missing);
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `tests/lib/cockpit/brief-readiness.spec.mjs` 的 `an empty recommendation is ready, not missing`
+  失败：空 `recommended` 被 `validateAsk` 判为非法，readiness 返回 `not_ready` +
+  `missing:ask.recommended`。（`cockpit-documents` 的渲染用例在修前即为绿：组件本来就会显示
+  “未给出推荐”，这正是“copy 存在却不可达”的证据。）
+- 后绿: 该用例 PASS；`brief-readiness.spec`、`cockpit-documents.spec`、`brief.e2e`、`cli/brief.e2e`
+  共 51 例全绿；真实入口 `runtime/verify-wave/norec` 的 projection 变为
+  `ready_with_gaps` / `complete` / `missing: []`。
+- 变异: `pnpm backlog:prove-red BUG-220-empty-recommendation-rejected` 在下面的反向补丁上 RED
+  （`not ok 1 - an empty recommendation is ready, not missing`），HEAD 上 GREEN。
+- 反向补丁（恢复“非空才合法”的旧守卫）：
+
+```diff
+--- a/packages/bizsim-pack/src/lib/brief-core.mjs
++++ b/packages/bizsim-pack/src/lib/brief-core.mjs
+@@ -235,15 +235,9 @@
+     const where = `ask.options[${index}]`;
+     for (const key of ['label', 'consequence', 'protocol_option']) if (!text(option?.[key])) fail(`${where}.${key}`, 'is required');
+   }
+-  // An empty recommendation is a state the Brief renders (ask.noRecommendation),
+-  // not a missing field: absent, null, and whitespace-only are one state.
+-  const recommended = ask.recommended;
+-  const noRecommendation = recommended === undefined
+-    || recommended === null
+-    || (typeof recommended === 'string' && recommended.trim() === '');
+-  if (!noRecommendation) {
++  if (ask.recommended !== undefined && ask.recommended !== null) {
+     const labels = options.map((option) => text(option?.label));
+-    if (!labels.includes(text(recommended)) && !Number.isInteger(recommended)) {
++    if (!labels.includes(text(ask.recommended)) && !Number.isInteger(ask.recommended)) {
+       fail('ask.recommended', 'must name an option label or index');
+     }
+   }
+```
 
 ## 修复关联
 

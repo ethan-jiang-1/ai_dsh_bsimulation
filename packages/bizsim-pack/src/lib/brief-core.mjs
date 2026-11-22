@@ -235,9 +235,15 @@ function validateAsk(ask, fail) {
     const where = `ask.options[${index}]`;
     for (const key of ['label', 'consequence', 'protocol_option']) if (!text(option?.[key])) fail(`${where}.${key}`, 'is required');
   }
-  if (ask.recommended !== undefined && ask.recommended !== null) {
+  // An empty recommendation is a state the Brief renders (ask.noRecommendation),
+  // not a missing field: absent, null, and whitespace-only are one state.
+  const recommended = ask.recommended;
+  const noRecommendation = recommended === undefined
+    || recommended === null
+    || (typeof recommended === 'string' && recommended.trim() === '');
+  if (!noRecommendation) {
     const labels = options.map((option) => text(option?.label));
-    if (!labels.includes(text(ask.recommended)) && !Number.isInteger(ask.recommended)) {
+    if (!labels.includes(text(recommended)) && !Number.isInteger(recommended)) {
       fail('ask.recommended', 'must name an option label or index');
     }
   }
