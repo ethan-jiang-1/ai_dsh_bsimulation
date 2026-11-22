@@ -18,7 +18,7 @@ the group that owns the behavior, then register it here and in
 | `evidence/` | `trace`, `trace-run`, `session-log`, `session-adapter`, `replay`, `present-receipt` | trace, log adapter, replay, portable receipt |
 | `method/` | `document`, `md`, `calc`, `research` | the artifact grammar, the formula registry, approved research |
 | `host/` | `host-apply`, `host-credentials`, `host-directory`, `host-publish`, `host-receipt`, `host-session-link`, `host-workspace` | host-half wiring and credential inheritance |
-| `cockpit/` | `cockpit`, `cockpit-cases`, `cockpit-process`, `brief-readiness`, `new-case` | projection, documents, new-case entry |
+| `cockpit/` | `cockpit`, `cockpit-cases`, `cockpit-process`, `brief-readiness`, `new-case`, `retired-entry-carrier` | projection, documents, new-case entry |
 
 `tests/hitl/` holds the two HITL suites (`hitl`, `egress`): they prove
 `src/hitl`, so neither `run/` nor `evidence/` owns them.
@@ -57,5 +57,5 @@ the CLI without appearing here fails the suite.
   `gates/pev-contract`
 - `method/research`, `evidence/session-adapter`
 - `case/compat`, `case/portability`, `case/shipped-surface`
-- `cockpit/cockpit`, `cockpit/cockpit-cases`, `cockpit/new-case`
+- `cockpit/cockpit`, `cockpit/cockpit-cases`, `cockpit/new-case`, `cockpit/retired-entry-carrier` (spawns `git ls-files`, not `bsim`)
 - `delivery/pack`
