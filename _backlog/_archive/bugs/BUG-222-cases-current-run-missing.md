@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P2
 fix: cases-current-run
+review: agent
+reviewed: 2026-11-23
+reviewer: subagent:94b5f5d7-5608-4e11-a035-b0109cbd37ae
+review_note: backlog:prove-red BUG-222-cases-current-run-missing RED then GREEN. Review PASS (subagent 94b5f5d7) after one record fix: the host now counts only an explicit binding (not the single-run fallback), J19 re-ran PASS on the dev GUI; J19 is a controlled observation, the contract test is the gate.
 ---
 
 # BUG-222: The opened case is not marked current in the Cases home
