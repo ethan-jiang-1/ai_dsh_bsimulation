@@ -131,3 +131,23 @@ test('restore refuses a target outside a run set', () => {
   assert.equal(fs.existsSync(outside), false, 'nothing is created outside the run set');
 });
 
+test('purge refuses a symlinked audit file and keeps the case', () => {
+  const runDir = caseDir();
+  const archived = archiveCase(runDir, { yes: true });
+  const archiveDir = path.dirname(archived.to);
+  const victim = path.join(path.dirname(archiveDir), 'outside-audit.jsonl');
+  fs.symlinkSync(victim, path.join(archiveDir, '_audit.jsonl'));
+  try {
+    assert.throws(
+      () => purgeCase(archived.to, { id: path.basename(archived.to).split('__')[0], yes: true }),
+      /symlink|audit/i,
+      'a symlinked audit file is refused before anything is deleted',
+    );
+    assert.equal(fs.existsSync(victim), false, 'nothing is written outside the run set');
+    assert.ok(fs.existsSync(archived.to), 'a refused purge keeps the archived case');
+  } finally {
+    fs.rmSync(path.join(archiveDir, '_audit.jsonl'), { force: true });
+    fs.rmSync(victim, { force: true });
+  }
+});
+
