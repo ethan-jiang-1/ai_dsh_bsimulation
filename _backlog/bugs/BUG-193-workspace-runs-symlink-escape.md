@@ -101,8 +101,8 @@ workspace 内”。
 ## 修好判据
 
 - 永久回归: `tests/cli/init-workspace.e2e.mjs` :: `a symlinked runs directory is refused before the first write`
-  以及 `tests/lib/cockpit/new-case.e2e.mjs` :: `cases/new does not write through a symlinked runs`。
-  必须覆盖：`bsim init`、`POST /bizsim/cases/new`、`POST /bizsim/run-settings`、`POST /bizsim/cases`
+- 附加判据: `tests/lib/cockpit/new-case.e2e.mjs` :: `cases/new does not write through a symlinked runs`
+- 必须覆盖：`bsim init`、`POST /bizsim/cases/new`、`POST /bizsim/run-settings`、`POST /bizsim/cases`
   对 symlink `runs` 的拒绝（或真实目标被显式记录），且 workspace 外无新文件。
 - boundary: 普通 workspace 的 init/new-case/settings/cases 全部不变；缺失 `runs` 仍自动创建；
   `runs` 是文件仍报错；pack/home/run-set 的拒绝不变。

@@ -71,17 +71,19 @@ schema 对象。检查面停在“JSON.parse 成功 = 有 brief”，没有检�
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: a present file whose JSON is not a brief object is unreadable/invalid, never “not written”.
-- 同组: —
-- 不并组: BUG-186 (truncated JSON) is repaired; this is the parsed-but-non-object sibling.
+- 编组: cluster
+- 共同契约: see BUG-194-corrupt-settings-overwrite
+- 同组: BUG-194-corrupt-settings-overwrite（primary）
+- 不并组: BUG-186 (truncated JSON) is repaired; this is the parsed-but-non-object sibling in the same rule family
+- 落地顺序: 1/1（一个 change：`read-failure-attribution`）
 
 ## 修好判据
 
 - 永久回归: `tests/lib/cockpit/brief-readiness.spec.mjs` :: `a null brief is unreadable, not missing`
-  以及 `tests/contracts/cockpit-documents.spec.mjs` :: `the Brief does not say missing for a null brief`。
-  必须覆盖 `null`、`[]`、`"x"`、`{`（截断）、缺失五种输入，分别得到
-  unreadable/missing/field-invalid，且没有 500。
+- 附加判据: `tests/contracts/cockpit-documents.spec.mjs` :: `the Brief does not say missing for a null brief`
+- 必须覆盖五种输入：`null`、`[]`、`"x"`（解析成功但顶层非对象 → `unreadable:brief`，`why`
+  命名顶层必须是对象）、`{`（截断 → `unreadable:brief`）、缺失（→ `missing:brief` +
+  `not written`）；对象内字段非法仍走字段级 `missing:<fields>`；都不 500。
 - boundary: 缺失仍 `not written`；截断仍 `unreadable`；合法 schema 对象不受影响；
   legacy/field-invalid 行为不变。
 

@@ -83,8 +83,10 @@ Purpose，也没有对 client README 模块表做“create form”断言；`read
 ## 修好判据
 
 - 永久回归: `tests/contracts/cockpit-client.spec.mjs` :: `the retired entry has no live carrier`
-  的扫描集合加入 `openspec/specs/cockpit/spec.md` 与 client README 模块表，并断言
-  Purpose 的 tab 列表与 live registration 一致；删除/改写 “the create form” 行。
+  的手写路径清单换成 tracked-tree 派生扫描（`git ls-files` 命中 `新建推演`/`New simulation`，
+  排除 `_backlog/**`、`openspec/changes/archive/**`、`docs/decisions.md` 与 guard 自身）；
+  同时断言 `openspec/specs/cockpit/spec.md` 的 Purpose、client README 模块表与 live
+  registration 的四个 tab 一致，并删除/改写 “the create form” 行。
 - boundary: live tab 集合、one entry 行为、`POST /bizsim/cases/new` 路由、历史归档不变。
 
 ## 红绿证据

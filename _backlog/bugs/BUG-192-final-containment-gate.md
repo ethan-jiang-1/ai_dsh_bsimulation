@@ -102,8 +102,8 @@ curl -s 'http://127.0.0.1:3132/bizsim/final?run=%2Ftmp%2Fcase-symlink-final'
 ## 修好判据
 
 - 永久回归: `tests/lib/gates/artifact-gates.spec.mjs` :: `the final gate refuses a FINAL outside the case`
-  以及 `tests/lib/cockpit/cockpit.e2e.mjs` :: `process and brief agree with the final route on a symlinked FINAL`。
-  必须覆盖：普通 FINAL PASS/200；symlink 父目录、叶子 symlink、目录、不可读文件在 gate、
+- 附加判据: `tests/lib/cockpit/cockpit.e2e.mjs` :: `process and brief agree with the final route on a symlinked FINAL`
+- 必须覆盖：普通 FINAL PASS/200；symlink 父目录、叶子 symlink、目录、不可读文件在 gate、
   projection、process、route 四处都拒绝；缺失 FINAL 仍 `no-final`/`closedPending`。
 - boundary: `bsim check --gate final` 对合法案例仍 PASS；`/bizsim/final` 对普通文件仍 200；
   `closedDelivered` 只在普通 FINAL 存在时出现；现有 `final` gate 的内容规则不变。

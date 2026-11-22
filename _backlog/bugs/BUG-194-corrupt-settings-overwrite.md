@@ -80,16 +80,17 @@ default，客户端 fixture 里的 read failure 永远不会在真实宿主发�
 
 ## 修复编组
 
-- 编组: solo
-- 共同契约: an unreadable settings file is a read failure, not an empty file; no automatic write may replace it.
-- 同组: —
-- 不并组: BUG-186 (brief readiness attribution) is the same attribution principle in the brief domain; this card's owner is `run-settings`, not `brief-readiness`.
+- 编组: cluster
+- 共同契约: a present file that cannot be used is a read failure, not an absence or a default; no automatic write may replace it.
+- 同组: BUG-195-null-brief-reported-missing
+- 不并组: BUG-197 (the host row already carries the error; the client drops it — a different rule instance); BUG-192/198 (path containment, not attribution); BUG-186 (archived brief-domain predecessor of the same principle)
+- 落地顺序: 1/1（一个 change：`read-failure-attribution`）
 
 ## 修好判据
 
 - 永久回归: `tests/lib/run/run-settings.spec.mjs` :: `an unreadable settings file is not replaced by defaults`
-  以及 `tests/contracts/cockpit-settings-client.spec.mjs` :: `the entry falls back after a corrupt read`。
-  必须覆盖：损坏 JSON / 目录 / 不可读文件读取返回可区分错误；页面挂载后文件字节不变；
+- 附加判据: `tests/contracts/cockpit-settings-client.spec.mjs` :: `the entry falls back after a corrupt read`
+- 必须覆盖：损坏 JSON / 目录 / 不可读文件读取返回可区分错误；页面挂载后文件字节不变；
   entry 显示 fallback；合法缺失文件仍 `设置 · 自动`；合法写入仍成功。
 - boundary: 不存在文件、合法文件、字段级 normalize、locale handoff 成功路径、失败写清理均不变。
 

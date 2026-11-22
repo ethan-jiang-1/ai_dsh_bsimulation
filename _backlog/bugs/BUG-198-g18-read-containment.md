@@ -94,8 +94,8 @@ gate 读取测试使用它。检查面停在“写路径有 containment”，读
 ## 修好判据
 
 - 永久回归: `tests/lib/gates/artifact-gates.spec.mjs` :: `a brief symlink outside the case fails G18`
-  以及 `tests/lib/cockpit/cockpit.e2e.mjs` :: `projection does not render a symlinked brief outside the case`。
-  必须覆盖：brief、basis、assessment、final 四类读取的叶子/父目录 symlink 都 G18；
+- 附加判据: `tests/lib/cockpit/cockpit.e2e.mjs` :: `projection does not render a symlinked brief outside the case`
+- 必须覆盖：brief、basis、assessment、final 四类读取的叶子/父目录 symlink 都 G18；
   普通文件/缺失文件行为不变；不 500。
 - boundary: 写路径的 G17/G18/G20 不变；FINAL route 400 不变；普通案例全绿；
   `read.mjs` 的 `exists`/`read` 语义对合法路径不变。

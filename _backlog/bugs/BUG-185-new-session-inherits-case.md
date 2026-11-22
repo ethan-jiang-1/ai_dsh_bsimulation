@@ -40,19 +40,21 @@ any case：THEN it shows the no-case empty state and its next step”。用户�
 触发：同一 project workspace 里先打开一个**别人拥有的**案件（`mode: view`），再点
 「新会话」。
 
-证据（本地 session projection cache）：
-`runtime/harness-home/storages/session_projcache/sessions/session-9f376b85-9434-451a-9b5d-2acbb9741ffb.json`
+证据（本地 session projection cache；路径与 id 用占位符）：
+`runtime/harness-home/storages/session_projcache/sessions/<session-a>.json`
 的 `identity.cwd` 是 project，`inheritedEventCount: 0`，但 `workingDirectory.val` 是
 `.../runs/case-rich`，`sessionListMetadata.blank: true`；`case-rich/state.json` 的
-`session_id` 是 `session-a7dc...`，不是 9f。也就是说 9f 是一个**没有开 turn 的 view
-会话**，它仍是 blank；DSH 的“新会话”按 `summary.blank && summary.cwd === workspace.path`
-复用它（`ui-workspace/src/client/navigation.ts` 的 `createInWorkspace`；`summary.cwd`
-取 `header.cwd`，blank 只在 `turn/start` 时翻 false）。复用的仍是同一个 9f，它的
-effective directory 仍是 case-rich，所以 `/bizsim/projection?session=9f` 返回案件。
+`session_id` 是 `<session-b>`，不是 `<session-a>`。也就是说 `<session-a>` 是一个**没有开
+turn 的 view 会话**，它仍是 blank；DSH 的“新会话”按
+`summary.blank && summary.cwd === workspace.path` 复用它
+（`ui-workspace/src/client/navigation.ts` 的 `createInWorkspace`；`summary.cwd`
+取 `header.cwd`，blank 只在 `turn/start` 时翻 false）。复用的仍是同一个 `<session-a>`，
+它的 effective directory 仍是 case-rich，所以
+`/bizsim/projection?session=<session-a>` 返回案件。
 
 机制：这是 DSH 的 blank-session 复用与 pack 的 view binding 的组合；不是
 `resolveRunForSession` 把“另一个会话”的 run 误当 binding。`state.session_id` 是
-a7dc，而 view 会话本来就不拥有 run；加严格 ownership 会直接破坏 `mode: view`。
+`<session-b>`，而 view 会话本来就不拥有 run；加严格 ownership 会直接破坏 `mode: view`。
 pack 没有公开的“把这个会话标成非 blank”的入口（blank 只在 `turn/start` 翻转），
 vendor 只读，无法在 pack 侧做出干净修复。
 
