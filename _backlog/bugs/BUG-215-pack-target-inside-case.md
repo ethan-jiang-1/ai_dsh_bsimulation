@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-23
 severity: P1
-fix: none
+fix: pack-output-containment
 ---
 
 # BUG-215: bsim pack --out can overwrite a case file and destroy its state
