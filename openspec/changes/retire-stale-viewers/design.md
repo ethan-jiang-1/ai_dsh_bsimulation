@@ -12,8 +12,8 @@ the viewer stays reusable forever.
 
 `case-view-transient` stopped *new* viewers from joining the workspace. A viewer
 created before that change keeps its membership slot, so DSH keeps selecting it. The
-fixture workspace has exactly one: `session-6243c8a1…`, created 19:08, five minutes
-before the fix landed at 19:12.
+fixture workspace had several: `session-6243c8a1…` (created 19:08, five minutes
+before the fix landed at 19:12), `session-07535377…`, and `session-394a07db…`.
 
 ## Goals / Non-Goals
 
@@ -44,15 +44,19 @@ owner drafts, touch `state.session_id`, or add a second write route.
    when: it is a member of the requested workspace; its header cwd is the workspace;
    its log has no `turn/start` and no `user/message` whose `source.kind` is `user`
    (the working-directory notice has its own source kind); and its last
-   `working-directory/change` is the requested run. A legacy session whose header
-   cwd is the run has no such change and is left to the resolver's legacy refusal.
+   `working-directory/change` is a run bundle under this workspace. The bound run's
+   `state.json` supplies the owner: that owner's blank draft is skipped, and an
+   unreadable state skips the candidate. A legacy session whose header cwd is the
+   run has no such change and is left to the resolver's legacy refusal.
 
 5. **Best-effort, after the binding.** `enterSession` sets the working directory
-   first, then retires. A failed archive or an unavailable registry/sessionQuery is
-   reported in `retired`/skipped but never turns a readable view into an error.
+   first, then retires under a 2 s total budget and a 500 ms per-read timeout. A
+   failed archive, an unavailable registry/sessionQuery, a slow log read, or the
+   budget running out is reported in `retired`/skipped but never turns a readable
+   view into an error.
 
 6. **Carry candidates in the existing enter request.** `POST /bizsim/session/enter`
-   gains an optional bounded `candidates` array (at most 50 ids). No new route, no
+   gains an optional bounded `candidates` array (at most 200 ids). No new route, no
    new auth surface, and non-Cases callers keep their current body.
 
 ## Alternatives
@@ -60,6 +64,9 @@ owner drafts, touch `state.session_id`, or add a second write route.
 - **Host scans all workspace members** (lost): observing every cold log on each view
   open is unbounded work for a cleanup; the client list is the exact reuse set and
   costs nothing extra.
+- **Retire only the opened case's viewers** (lost): DSH's reuse ignores the effective
+  directory, so a blank viewer bound to another case would still be selected; the
+  cleanup covers any run under the workspace.
 - **Client archives directly** (lost): it cannot distinguish the owner's blank draft
   (a run whose `state.session_id` is the session) from a view binding, so it would
   retire the draft and detach the run from its intended owner.
@@ -77,6 +84,11 @@ owner drafts, touch `state.session_id`, or add a second write route.
 - A blank view session that a user is deliberately holding (no message, no turn) can
   be archived by a later view open. The guard excludes user-authored messages and
   turns; a read-only viewer with no content is disposable by definition.
+- The first Cases open after upgrade may retire blank viewers for several cases, not
+  just the opened one. Every target is blank, a member, bound to a run under the
+  workspace, and not that run's owner; no user content or owner draft is lost.
+- The 2 s budget can leave later candidates for the next view open; retiring is
+  idempotent and the next open retries the remainder.
 - The client candidate list can be stale; the host re-verifies and a missed candidate
   is retried on the next view open. A candidate missing from the client list is not
   retired, but it also is not in DSH's reuse set for this client.
@@ -88,5 +100,6 @@ owner drafts, touch `state.session_id`, or add a second write route.
 ## Migration Plan
 
 Forward-only. No stored state is rewritten: the retirement only adds ids to
-`archivedSessionIds`. Existing viewers are retired lazily the next time their case
-is opened from Cases; no startup scan and no bulk migration.
+`archivedSessionIds`. Existing viewers for any run are retired lazily on the next
+Cases open (the candidate set is the whole workspace, not the opened case); no
+startup scan and no bulk migration.

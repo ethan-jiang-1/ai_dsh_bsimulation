@@ -57,12 +57,15 @@ export function openCase(ctx, workspaceId, runPath, options) {
               if (retired.length === 0 || !workspaces || typeof workspaces.archiveSession !== 'function') return sessionId;
               return Promise.all(retired.map(function (id) {
                 try {
-                  return Promise.resolve(workspaces.archiveSession(id)).catch(function () {});
-                } catch (_error) {
+                  return Promise.resolve(workspaces.archiveSession(id)).catch(function (error) {
+                    console.warn('bizsim: retired viewer archive sync failed', error);
+                  });
+                } catch (error) {
+                  console.warn('bizsim: retired viewer archive sync failed', error);
                   return Promise.resolve();
                 }
               })).then(function () { return sessionId; });
-            }).catch(function () { return sessionId; });
+            }, function () { return sessionId; });
           });
         })
         .then(function (sessionId) {

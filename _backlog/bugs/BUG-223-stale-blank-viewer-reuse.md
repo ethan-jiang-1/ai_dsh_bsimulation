@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P1
 fix: retire-stale-viewers
@@ -55,9 +55,11 @@ owner：pack 的 Cases open 流程遗留的 blank 成员（`openCase` 的历史�
 blank 复用语义交界；退役动作的 owner 是 pack 的 view 绑定路径（`enterSession`）加
 Cases 客户端入口。
 
-boundary：run 的 owner session（`state.session_id === session`）不得退役；已有 turn /
+boundary：每个 run 的 owner session（`state.session_id === session`）不得退役；已有 turn /
 真实用户消息的会话不得退役；`mode: view` 仍可读；显式 bind 仍读自己的 run；
-`state.session_id` 不改；多 run 的 no-run 仍 404；退役失败不得阻止 view。
+`state.session_id` 不改；多 run 的 no-run 仍 404；退役失败/慢日志/预算耗尽不得阻止 view。
+修复覆盖 workspace 的**所有 run**（不只看被打开的 case），因为 DSH 的复用谓词不看
+effective directory：只清当前 case 会留下另一个 case 的旧 viewer 继续被复用。
 
 证伪：若 J12 的新会话 id 与旧 viewer 不同、且投影是 404 `no-run`，或旧 viewer 在复用前
 已被退役，则本判断不成立。
@@ -102,10 +104,13 @@ J12 这条入口检查在 `case-view-transient` 的 Delivery Record 里被显式
 ## 修好判据
 
 - 永久回归: `tests/lib/host/host-workspace.spec.mjs` :: `enterSession view retires a prior blank viewer and leaves the owner session`
+- 该用例覆盖：同 run 的旧 viewer、另一个 run 的旧 viewer、两个 run 的 owner 草案、turn/用户消息、非成员、请求会话
 - 永久回归: `tests/contracts/cockpit-client.spec.mjs` :: `the cases page offers prior blank workspace members for retirement`
 - 必须保持绿色：`tests/lib/host/host-workspace.spec.mjs` 的 bind/view/owner/legacy 用例；
   `tests/contracts/cockpit-client.spec.mjs` 的 transient viewer 用例；`client-modules` 的
   bundle 新鲜度守卫。
+- 退役是 best-effort：read-only 绑定先完成；2 s 总预算、500 ms 单次读取；失败/超时/缺失
+  registry/sessionQuery 都只跳过候选，不改变 `{ run }` 结果。
 - 真实入口：在 `runtime/e2e-operator/project` 上，J10 打开 `case-rich` 后，三个 pre-fix
   viewer（`session-6243c8a1…`、`session-07535377…`、`session-394a07db…`）被写入
   `workspace.json` 的 `archivedSessionIds`，不再进入 DSH 的 blank 复用集合；

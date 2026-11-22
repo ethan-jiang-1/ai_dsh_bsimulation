@@ -15,8 +15,8 @@ previous fix).
 
 - 入口: 在 Cases 页打开一个已有旧 viewer 的案件，再点「新会话」。
 - 看到: Cockpit 是 no-case 空态，`/bizsim/projection?session=<new>` 是 404
-  `no-run`；旧 blank viewer 已归档，run 的 owner 空白会话和该 run 的
-  `state.session_id` 都不变。
+  `no-run`；旧 blank viewer（属于该 case 或同一 workspace 的另一个 run）已归档，
+  各 run 的 owner 空白会话和 `state.session_id` 都不变。
 - 反例: 让 host 忽略 `candidates`（旧 viewer 仍在复用集合里），J12 与
   “retires a prior blank viewer” 用例转红；把 owner 会话也归档，
   “leaves the owner session” 用例转红。
@@ -28,10 +28,12 @@ previous fix).
   candidate predicate is exactly DSH's reuse predicate, so the cleanup target set
   matches the reuse target set.
 - `enterSession` retires a candidate when it is still blank (no `turn/start`, no
-  real user message), its last `working-directory/change` is this run, it is a
-  member of this workspace, and it is not the run's recorded owner. Retirement is
-  `workspaceRegistry.archiveSession`; it happens after the view binding and is
-  best-effort, so a cleanup failure cannot break the read-only case view.
+  real user message), it is a member of this workspace, its last
+  `working-directory/change` is a run under this workspace, and the bound run's
+  recorded owner is not the candidate. Retirement is
+  `workspaceRegistry.archiveSession`; it happens after the view binding, under a
+  2 s budget with a 500 ms per-read timeout, so a cleanup failure or a slow log
+  cannot break the read-only case view. The candidate array is capped at 200.
 - 明确不做：no `vendor/dsh` edit, no new route, no session-log deletion, no
   retirement of the owner's blank draft, no change to DSH's blank-reuse predicate
   (the upstream semantic remains `issues/2026-11-22-dsh-blank-session-reuse`).

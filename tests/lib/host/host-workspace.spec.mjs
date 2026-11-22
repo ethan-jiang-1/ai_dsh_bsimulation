@@ -92,6 +92,7 @@ test('enterSession view retires a prior blank viewer and leaves the owner sessio
   const owned = run(ws, 'case-owned');
   const other = run(ws, 'case-other');
   fs.writeFileSync(path.join(owned, 'state.json'), JSON.stringify({ run_id: 'case-owned', session_id: 'session-owner-0001' }));
+  fs.writeFileSync(path.join(other, 'state.json'), JSON.stringify({ run_id: 'case-other', session_id: 'session-other-owner-0007' }));
   const agent = { session: { header: { cwd: ws } } };
   const bound = [];
   const archived = [];
@@ -101,6 +102,7 @@ test('enterSession view retires a prior blank viewer and leaves the owner sessio
     'session-history-0004': { header: { cwd: ws }, events: [{ type: 'turn/start' }, { type: 'working-directory/change', data: { cwd: owned } }] },
     'session-draft-0005': { header: { cwd: ws }, events: [{ type: 'user/message', data: { source: { kind: 'user' } } }, { type: 'working-directory/change', data: { cwd: owned } }] },
     'session-other-0006': { header: { cwd: ws }, events: [{ type: 'working-directory/change', data: { cwd: other } }] },
+    'session-other-owner-0007': { header: { cwd: ws }, events: [{ type: 'working-directory/change', data: { cwd: other } }] },
     'session-viewer-0003': { header: { cwd: ws }, events: [{ type: 'working-directory/change', data: { cwd: owned } }] },
   };
   const ctx = {
@@ -121,12 +123,12 @@ test('enterSession view retires a prior blank viewer and leaves the owner sessio
     sessionId: 'session-viewer-0003',
     run: owned,
     mode: 'view',
-    candidates: ['session-owner-0001', 'session-stale-0002', 'session-history-0004', 'session-draft-0005', 'session-other-0006', 'session-viewer-0003'],
+    candidates: ['session-owner-0001', 'session-stale-0002', 'session-history-0004', 'session-draft-0005', 'session-other-0006', 'session-other-owner-0007', 'session-viewer-0003'],
   });
   assert.equal(result.run, owned);
   assert.deepEqual(bound, [owned], 'a view request still points at the run');
-  assert.deepEqual(archived, ['session-stale-0002'], 'only the prior blank view binding is retired');
-  assert.deepEqual(result.retired, ['session-stale-0002']);
+  assert.deepEqual(archived, ['session-stale-0002', 'session-other-0006'], 'a blank view binding to any run in the workspace is retired; the owner drafts are not');
+  assert.deepEqual(result.retired, ['session-stale-0002', 'session-other-0006']);
   assert.equal(JSON.parse(fs.readFileSync(path.join(owned, 'state.json'), 'utf8')).session_id, 'session-owner-0001');
 });
 
