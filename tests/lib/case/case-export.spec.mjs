@@ -188,6 +188,33 @@ test('import creates a missing parent as real directories', () => {
   }
 });
 
+test('import clears a foreign session pointer', () => {
+  const runDir = caseDir();
+  const stateFile = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  state.session_id = 'session-foreign-1';
+  fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`);
+  const out = path.join(path.dirname(runDir), 'case-foreign.tar');
+  exportCase(runDir, { out });
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-import-identity-'));
+  const target = path.join(base, 'case');
+  try {
+    const result = importCase(out, target);
+    const imported = JSON.parse(fs.readFileSync(path.join(target, 'state.json'), 'utf8'));
+    assert.equal(imported.session_id, null, 'the foreign session pointer is cleared');
+    assert.equal(imported.migrated_from.session_id, 'session-foreign-1');
+    assert.equal(imported.migrated_from.run_id, state.run_id);
+    assert.match(imported.migrated_from.at, /^\d{4}-\d{2}-\d{2}T/);
+    const entries = readTar(out);
+    for (const file of result.manifest.files) {
+      if (file.path === 'state.json') continue;
+      assert.deepEqual(fs.readFileSync(path.join(target, file.path)), entries.get(file.path), file.path);
+    }
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
 test('a symlink --out inside the case is refused', () => {
   const runDir = caseDir();
   const outside = path.join(path.dirname(runDir), 'outside.tar');

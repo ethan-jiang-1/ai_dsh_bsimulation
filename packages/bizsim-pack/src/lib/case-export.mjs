@@ -142,6 +142,22 @@ export function importCase(archiveFile, targetDir) {
   if (state.run_id !== manifest.case.run_id) {
     throw new Error(`manifest run id ${manifest.case.run_id} does not match state run id ${state.run_id}`);
   }
+  // An imported case is a new identity in this home: the source session cannot be
+  // resolved here, so the state carries no pointer to it — it is recorded in
+  // `migrated_from`, the same shape migrate-case writes. Every other entry is
+  // written from the verified archive byte for byte.
+  const importedState = {
+    ...state,
+    session_id: null,
+    migrated_from: {
+      run_id: state.run_id,
+      schema: state.run_schema_version ?? null,
+      digest: state.agent_pack?.digest ?? null,
+      session_id: state.session_id ?? null,
+      at: new Date().toISOString(),
+    },
+  };
+  const importedStateData = Buffer.from(`${JSON.stringify(importedState, null, 2)}\n`, 'utf8');
   const parent = path.dirname(target);
   fs.mkdirSync(parent, { recursive: true });
   const staging = fs.mkdtempSync(path.join(parent, `.${path.basename(target)}.import-`));
@@ -151,7 +167,8 @@ export function importCase(archiveFile, targetDir) {
       const filePath = path.join(staging, file.path);
       fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
       const mode = file.path === 'bin/bsim' ? 0o755 : 0o644;
-      fs.writeFileSync(filePath, entries.get(file.path), { mode });
+      const data = file.path === 'state.json' ? importedStateData : entries.get(file.path);
+      fs.writeFileSync(filePath, data, { mode });
     }
     if (fs.existsSync(target)) fs.rmdirSync(target);
     fs.renameSync(staging, target);

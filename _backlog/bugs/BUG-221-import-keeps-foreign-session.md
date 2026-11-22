@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P2
 fix: import-case-identity
@@ -94,7 +94,54 @@ roundtrip 只跑 `bsim status`。检查面停在“文件字节 roundtrip”，�
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `tests/lib/case/case-export.spec.mjs` 的 `import clears a foreign session pointer`
+  与 `tests/cli/export.e2e.mjs` 的 `an imported case is unlinked, not foreign` 失败：
+  imported `state.session_id` 仍是源 home 的 id，trace gate 报外来 session 的 missing log。
+- 后绿: 两个用例 PASS；`case-export.spec` 10/10、`export.e2e` 11/11；真实 CLI：import 后
+  `session_id: null`、`migrated_from.session_id = session-foreign-1`，`bsim check --gate trace`
+  报 `session_id not linked; run bsim session …`（不再提外来 id）。
+- 变异: `pnpm backlog:prove-red BUG-221-import-keeps-foreign-session` 在下面的反向补丁上 RED
+  （`not ok 1 - import clears a foreign session pointer`），HEAD 上 GREEN。
+- 反向补丁（写回归档的 state.json，不做身份改写）：
+
+```diff
+--- a/packages/bizsim-pack/src/lib/case-export.mjs
++++ b/packages/bizsim-pack/src/lib/case-export.mjs
+@@ -142,22 +142,6 @@
+   if (state.run_id !== manifest.case.run_id) {
+     throw new Error(`manifest run id ${manifest.case.run_id} does not match state run id ${state.run_id}`);
+   }
+-  // An imported case is a new identity in this home: the source session cannot be
+-  // resolved here, so the state carries no pointer to it — it is recorded in
+-  // `migrated_from`, the same shape migrate-case writes. Every other entry is
+-  // written from the verified archive byte for byte.
+-  const importedState = {
+-    ...state,
+-    session_id: null,
+-    migrated_from: {
+-      run_id: state.run_id,
+-      schema: state.run_schema_version ?? null,
+-      digest: state.agent_pack?.digest ?? null,
+-      session_id: state.session_id ?? null,
+-      at: new Date().toISOString(),
+-    },
+-  };
+-  const importedStateData = Buffer.from(`${JSON.stringify(importedState, null, 2)}
+`, 'utf8');
+   const parent = path.dirname(target);
+   fs.mkdirSync(parent, { recursive: true });
+   const staging = fs.mkdtempSync(path.join(parent, `.${path.basename(target)}.import-`));
+@@ -167,8 +151,7 @@
+       const filePath = path.join(staging, file.path);
+       fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
+       const mode = file.path === 'bin/bsim' ? 0o755 : 0o644;
+-      const data = file.path === 'state.json' ? importedStateData : entries.get(file.path);
+-      fs.writeFileSync(filePath, data, { mode });
++      fs.writeFileSync(filePath, entries.get(file.path), { mode });
+     }
+     if (fs.existsSync(target)) fs.rmdirSync(target);
+     fs.renameSync(staging, target);
+```
 
 ## 修复关联
 

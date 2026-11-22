@@ -149,6 +149,27 @@ test('import refuses the run-set root as a case target', () => {
   assert.equal(fs.existsSync(path.join(migratedTarget, 'state.json')), false);
 });
 
+test('an imported case is unlinked, not foreign', () => {
+  const runDir = withCase();
+  const stateFile = path.join(runDir, 'state.json');
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  state.session_id = 'session-foreign-1';
+  fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`);
+  const tar = path.join(path.dirname(runDir), 'case-foreign.tar');
+  assert.equal(bsim(['export', runDir, '--out', tar]).status, 0);
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-import-identity-')), 'case');
+  const imported = bsim(['import', tar, target]);
+  assert.equal(imported.status, 0, imported.stderr);
+  const importedState = JSON.parse(fs.readFileSync(path.join(target, 'state.json'), 'utf8'));
+  assert.equal(importedState.session_id, null);
+  assert.equal(importedState.migrated_from.session_id, 'session-foreign-1');
+  const gate = bsim(['check', target, '--gate', 'trace']);
+  const output = `${gate.stdout}${gate.stderr}`;
+  assert.notEqual(gate.status, 0, 'an unlinked case still fails the trace gate');
+  assert.match(output, /not linked/i, 'the gate names the actionable state');
+  assert.doesNotMatch(output, /session-foreign-1/, 'the gate does not chase the foreign session');
+});
+
 test('import does not write through a symlinked parent', () => {
   const runDir = withCase();
   const tar = path.join(path.dirname(runDir), 'case-link-import.tar');
