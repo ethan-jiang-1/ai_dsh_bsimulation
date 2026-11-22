@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { isRenderableRun } from './read.mjs';
 import { canonicalPath, dshHomeRoots, insidePath } from './paths.mjs';
 
 /** A run set is `<something>/runs`-shaped content: a marker or a real run child. */
@@ -82,7 +83,7 @@ export function runSetDir(workspace) {
  */
 function refuseRunSet(resolved, shown = resolved) {
   const canonical = canonicalPath(resolved);
-  if (fs.existsSync(path.join(canonical, 'state.json')) && fs.existsSync(path.join(canonical, 'RUN_RECORD.md'))) {
+  if (isRenderableRun(canonical)) {
     const parent = path.dirname(canonical);
     const project = path.basename(parent) === 'runs' ? path.dirname(parent) : parent;
     throw new Error(`workspace ${shown} is a run bundle, not a project directory; pass ${project} as the workspace`);

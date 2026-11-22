@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isRunDir, resolveRunForSession, sessionOwnerOf } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
+import { enterSession, isRunDir, resolveRunForSession, sessionOwnerOf } from '../../../packages/bizsim-pack/src/host/workspace.mjs';
 import { isRunDir as cockpitIsRunDir } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { tempDir } from '../../helpers/paths.mjs';
 
@@ -161,7 +161,7 @@ test('an escaping state symlink is not read as the case owner', () => {
   }
 });
 
-test('the host and the cockpit agree on what a run bundle is', () => {
+test('the host and the cockpit agree on what a run bundle is', async () => {
   const ws = tmp();
   const complete = path.join(ws, 'runs', 'case-complete');
   fs.mkdirSync(complete, { recursive: true });
@@ -175,5 +175,15 @@ test('the host and the cockpit agree on what a run bundle is', () => {
   assert.equal(cockpitIsRunDir(complete), true, 'a complete run is a run for the cockpit');
   assert.equal(isRunDir(half), cockpitIsRunDir(half), 'the host and the cockpit give one answer');
   assert.equal(isRunDir(half), false, 'a state-only directory is not a renderable run bundle');
+
+  const set = [];
+  const ctx = {
+    get: (name) => name === 'agents'
+      ? { get: () => ({ session: { header: { cwd: ws } } }) }
+      : name === 'workingDirectory' ? { set: (value) => set.push(value) } : null,
+  };
+  const refused = await enterSession(ctx, { sessionId: 's-half', run: half });
+  assert.match(refused.error, /not a run bundle/, 'the bind path refuses a state-only directory');
+  assert.deepEqual(set, [], 'a state-only directory is never bound');
 });
 

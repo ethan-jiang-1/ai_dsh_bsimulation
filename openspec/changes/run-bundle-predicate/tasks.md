@@ -17,7 +17,7 @@
 ## Delivery Record
 
 - 外部行为: a session may bind only a renderable run bundle (`state.json` + `RUN_RECORD.md`); a state-only directory is refused by the host and the cockpit alike, while a complete run keeps binding and rendering. The protected-root refusal rule still uses its spec-defined `state.json` probe.
-- 影响面: `packages/bizsim-pack/src/lib/read.mjs`, `packages/bizsim-pack/src/host/workspace.mjs`, `packages/bizsim-pack/src/cockpit/projection.mjs`, `tests/lib/host/host-workspace.spec.mjs`, `tests/lib/host/host-directory.spec.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
+- 影响面: `packages/bizsim-pack/src/lib/read.mjs`, `packages/bizsim-pack/src/lib/workspace.mjs`, `packages/bizsim-pack/src/host/workspace.mjs`, `packages/bizsim-pack/src/cockpit/projection.mjs`, `tests/lib/host/host-workspace.spec.mjs`, `tests/lib/host/host-directory.spec.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
 - 验收面: L0
 - 证据等级: deterministic test
 - 实际跑了什么: 先红：host 对只有 state.json 的目录答 true、cockpit 答 false；修复后 host 11/11、cockpit 三个 suite 90/90；`isRenderableRun` 成为唯一 owner；`pnpm test` 全 lane 仅 release-record（重切后绿）。
