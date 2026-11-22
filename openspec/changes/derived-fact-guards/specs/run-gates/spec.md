@@ -12,13 +12,18 @@ fail as unreadable, not as missing.
 
 #### Scenario: A current-schema simulated case
 
-- **WHEN** a v10 `decision_review` reaches `simulated` and `assessment/DECISION.json` is absent
+- **WHEN** a v11 `decision_review` reaches `simulated` and `assessment/DECISION.json` is absent
 - **THEN** the structure gate fails and names the brief
 
 #### Scenario: A current-schema reviewed advance
 
-- **WHEN** a v10 run advances to `reviewed` without the brief
+- **WHEN** a v11 run advances to `reviewed` without the brief
 - **THEN** the advance fails on `structure` and no phase change is recorded
+
+#### Scenario: A supported older schema
+
+- **WHEN** a v10 run reaches `simulated` without the brief
+- **THEN** the same brief requirement applies, because v10 is inside the supported range
 
 #### Scenario: An unreadable brief is not missing
 
