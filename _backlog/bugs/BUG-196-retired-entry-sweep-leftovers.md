@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-22
 severity: P2
 fix: retired-entry-carrier-guard
@@ -91,12 +91,43 @@ Purpose，也没有对 client README 模块表做“create form”断言；`read
 
 ## 红绿证据
 
-（待修；本卡只登记，不修。）
+- 先红: `5e0ee46d` 的 `node --test --test-name-pattern="the retired entry has no live carrier" tests/contracts/cockpit-client.spec.mjs`：
+  `retired entry in live carriers: openspec/specs/cockpit/spec.md`（Purpose 仍列退役 tab；模块表另由
+  `the module table describes a create form` 覆盖）。
+- 后绿: 同一用例 PASS；`cockpit-client` 46/46；`pnpm verify` 21 gates PASS；`pnpm test` 全 lane PASS（重切后）。
+- 变异: `pnpm backlog:prove-red BUG-196-retired-entry-sweep-leftovers` 在下面的反向补丁上 RED
+  （`not ok 1 - the retired entry has no live carrier`），HEAD 上 GREEN。
+- 反向补丁（Purpose 的 tab 列表 + client README 模块行）：
+
+```diff
+diff --git a/openspec/specs/cockpit/spec.md b/openspec/specs/cockpit/spec.md
+index fb6e9003..e3db5830 100644
+--- a/openspec/specs/cockpit/spec.md
++++ b/openspec/specs/cockpit/spec.md
+@@ -5,3 +5,3 @@
+ Define the read-only cockpit: one host run projection, four right-sidebar tabs
+-(`BizSim Cockpit`, `Cases`, `Process`, and `Run settings`), and one Decision view,
++(`BizSim Cockpit`, `Cases`, `Process`, and `新建推演`), and one Decision view,
+ with no browser filesystem scan and no write path.
+diff --git a/packages/bizsim-pack/src/client/README.md b/packages/bizsim-pack/src/client/README.md
+index c0b3c982..5709c820 100644
+--- a/packages/bizsim-pack/src/client/README.md
++++ b/packages/bizsim-pack/src/client/README.md
+@@ -31,3 +31,3 @@ document in the reading column. Every title comes from the `bizsim` dictionary
+ | `surfaces/brief.mjs` | Brief and Decision documents |
+-| `surfaces/cases.mjs` | the Cases page |
++| `surfaces/cases.mjs` | the Cases page and the create form |
+ | `surfaces/actions.mjs` | open/choose/create entry actions |
+```
 
 ## 修复关联
 
-- 合同: `openspec/specs/cockpit/spec.md`（Purpose）
-- README: `packages/bizsim-pack/src/client/README.md`（模块表）
+- 合同: `openspec/specs/cockpit/spec.md`（Purpose 改为四项 live tab；requirement “The client offers
+  one entry” 经 change 加 carrier 场景）
+- README: `packages/bizsim-pack/src/client/README.md`（`surfaces/cases.mjs` = the Cases page）
+- 派生 guard: `tests/contracts/cockpit-client.spec.mjs`（`git ls-files` 全树扫描，排除
+  `_backlog/`、`openspec/changes/`、`openspec/specs/`、`docs/decisions.md`、`CHANGELOG.md` 与两个
+  断言文件；tab label 从 live registration/字典派生；Purpose 单列断言）
+- change: `retired-entry-carrier-guard`
 - 已正确的对照: `docs/design/40-cockpit.md`、`packages/bizsim-pack/src/client/surfaces/cases.mjs`
-- 关联 change: `retired-entry-sweep`（已归档）与 `new-simulation-entry`
 - 本地证据: `runtime/e2e/journey2/J1-boot-and-tabs.png`（gitignored）
