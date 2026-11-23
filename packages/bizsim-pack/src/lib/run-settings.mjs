@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { lstatOrNull } from './case-ops.mjs';
+import { parseJsonObject } from './read.mjs';
 import { DEFAULT_LANGUAGE, assertLanguage } from './state.mjs';
 import { runSetDir } from './workspace.mjs';
 
@@ -184,6 +186,26 @@ export function runSettingsPath(workspace) {
  */
 export function readRunSettingsResult(workspace) {
   const file = runSettingsPath(workspace);
+  let stat;
+  try {
+    stat = lstatOrNull(file);
+  } catch (error) {
+    return {
+      ok: false,
+      absent: false,
+      code: 'settings-unreadable',
+      error: `settings file ${file} is unreadable: ${error.message}`,
+    };
+  }
+  if (!stat) return { ok: true, absent: true, settings: defaultRunSettings() };
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    return {
+      ok: false,
+      absent: false,
+      code: 'settings-unreadable',
+      error: `settings file ${file} is ${stat.isSymbolicLink() ? 'a symlink' : 'not a regular file'}`,
+    };
+  }
   let text;
   try {
     // bizsim-lint-allow no-raw-case-fs: reads workspace-level .run-settings.json with explicit ENOENT/unreadable codes
@@ -197,16 +219,16 @@ export function readRunSettingsResult(workspace) {
       error: `settings file ${file} is unreadable: ${error.message}`,
     };
   }
-  try {
-    return { ok: true, absent: false, settings: normalizeRunSettings(JSON.parse(text)) };
-  } catch (error) {
+  const parsed = parseJsonObject(text, file);
+  if (!parsed.ok) {
     return {
       ok: false,
       absent: false,
       code: 'settings-unreadable',
-      error: `settings file ${file} is not valid JSON: ${error.message}`,
+      error: `settings file ${file} is not valid JSON: ${parsed.error.message}`,
     };
   }
+  return { ok: true, absent: false, settings: normalizeRunSettings(parsed.value) };
 }
 
 /** The raw reader: throws on an unreadable file, so no caller silently gets defaults. */

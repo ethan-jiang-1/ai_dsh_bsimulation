@@ -326,3 +326,32 @@ test('RunSettings enums align with POSTURE_MAP and unreadable settings reach Set
     runtime.dispose();
   }
 });
+
+test('readRunSettingsResult rejects null, array, and symlinked _run-settings.json as settings-unreadable', () => {
+  const dir = tempDir('bsim-settings-bug234-');
+  const ws = path.join(dir, 'ws');
+  const runsDir = path.join(ws, 'runs');
+  fs.mkdirSync(runsDir, { recursive: true });
+  const settingsFile = path.join(runsDir, '_run-settings.json');
+
+  for (const payload of ['null\n', '[]\n', '"fast"\n']) {
+    fs.writeFileSync(settingsFile, payload, 'utf8');
+    const res = readRunSettingsResult(ws);
+    assert.equal(res.ok, false, `expected ${payload.trim()} to fail`);
+    assert.equal(res.code, 'settings-unreadable');
+  }
+
+  const outside = path.join(dir, 'outside-settings.json');
+  fs.writeFileSync(outside, JSON.stringify({ v: 1, pace: 'slow', evidence: 'auto', output: 'auto', locale: 'en' }), 'utf8');
+  fs.rmSync(settingsFile, { force: true });
+  fs.symlinkSync(outside, settingsFile);
+  const symRes = readRunSettingsResult(ws);
+  assert.equal(symRes.ok, false, 'symlinked _run-settings.json must be rejected');
+  assert.equal(symRes.code, 'settings-unreadable');
+
+  // Boundary: missing file remains absent: true with defaults.
+  fs.rmSync(settingsFile, { force: true });
+  const absentRes = readRunSettingsResult(ws);
+  assert.equal(absentRes.ok, true);
+  assert.equal(absentRes.absent, true);
+});

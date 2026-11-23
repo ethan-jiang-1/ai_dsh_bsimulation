@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P1
-fix: none
+fix: run-settings-containment-and-object
 ---
 
 # BUG-234: readRunSettingsResult 把 null/数组当默认设置且跟随 symlink 越界读取
@@ -60,14 +60,74 @@ fs.rmSync(tmp, { recursive: true, force: true });
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="readRunSettingsResult rejects null, array, and symlinked _run-settings.json as settings-unreadable" tests/lib/cockpit/reachability.spec.mjs` -> fail (`expected null to fail: true !== false`)
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-234-run-settings-accepts-null-and-symlink`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/run-settings.mjs a/packages/bizsim-pack/src/lib/run-settings.mjs
+index cbf3dd4d..042e7deb 100644
+--- b/packages/bizsim-pack/src/lib/run-settings.mjs
++++ a/packages/bizsim-pack/src/lib/run-settings.mjs
+@@ -1,7 +1,5 @@
+ import fs from 'node:fs';
+ import path from 'node:path';
+-import { lstatOrNull } from './case-ops.mjs';
+-import { parseJsonObject } from './read.mjs';
+ import { DEFAULT_LANGUAGE, assertLanguage } from './state.mjs';
+ import { runSetDir } from './workspace.mjs';
+ 
+@@ -186,26 +184,6 @@ export function runSettingsPath(workspace) {
+  */
+ export function readRunSettingsResult(workspace) {
+   const file = runSettingsPath(workspace);
+-  let stat;
+-  try {
+-    stat = lstatOrNull(file);
+-  } catch (error) {
+-    return {
+-      ok: false,
+-      absent: false,
+-      code: 'settings-unreadable',
+-      error: `settings file ${file} is unreadable: ${error.message}`,
+-    };
+-  }
+-  if (!stat) return { ok: true, absent: true, settings: defaultRunSettings() };
+-  if (stat.isSymbolicLink() || !stat.isFile()) {
+-    return {
+-      ok: false,
+-      absent: false,
+-      code: 'settings-unreadable',
+-      error: `settings file ${file} is ${stat.isSymbolicLink() ? 'a symlink' : 'not a regular file'}`,
+-    };
+-  }
+   let text;
+   try {
+     // bizsim-lint-allow no-raw-case-fs: reads workspace-level .run-settings.json with explicit ENOENT/unreadable codes
+@@ -219,16 +197,16 @@ export function readRunSettingsResult(workspace) {
+       error: `settings file ${file} is unreadable: ${error.message}`,
+     };
+   }
+-  const parsed = parseJsonObject(text, file);
+-  if (!parsed.ok) {
++  try {
++    return { ok: true, absent: false, settings: normalizeRunSettings(JSON.parse(text)) };
++  } catch (error) {
+     return {
+       ok: false,
+       absent: false,
+       code: 'settings-unreadable',
+-      error: `settings file ${file} is not valid JSON: ${parsed.error.message}`,
++      error: `settings file ${file} is not valid JSON: ${error.message}`,
+     };
+   }
+-  return { ok: true, absent: false, settings: normalizeRunSettings(parsed.value) };
+ }
+ 
+ /** The raw reader: throws on an unreadable file, so no caller silently gets defaults. */
 ```
 
 ## 修复关联
 
+- 修复变更：`run-settings-containment-and-object`
 - 涉及路径：`packages/bizsim-pack/src/lib/run-settings.mjs`、`tests/lib/cockpit/reachability.spec.mjs`
