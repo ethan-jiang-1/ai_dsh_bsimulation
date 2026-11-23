@@ -6,6 +6,7 @@ import { Readable } from 'node:stream';
 import { GATES, runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { CORRUPT_JSON, createAdversarialWorld } from '../../helpers/adversarial.mjs';
+import { writeBasis } from '../../helpers/run.mjs';
 
 function makeResponseCapture() {
   return {
@@ -160,4 +161,44 @@ test('cockpit read routes fail closed cleanly on symlinks, run sets, dir collisi
   assert.equal(casesRes.statusCode, 400);
 
   world.assertIntact(snap, 'cockpit read routes adversarial matrix');
+});
+
+test('checkBasis fails closed when state.json is corrupt or symlink-escaped even with valid BASIS artifacts', () => {
+  const world = createAdversarialWorld();
+  const snap = world.snapshot();
+
+  const makeValidBasisRun = (name) => {
+    const runDir = path.join(world.root, name, 'runs', 'case-basis');
+    fs.cpSync(world.runDir, runDir, { recursive: true });
+    writeBasis(runDir);
+    assert.equal(runGate(runDir, 'basis').ok, true, `${name} starts valid`);
+    return runDir;
+  };
+
+  // Corrupt state.json
+  const corruptRun = makeValidBasisRun('basis-corrupt-ws');
+  fs.writeFileSync(path.join(corruptRun, 'state.json'), '{bad json', 'utf8');
+  const corruptRes = runGate(corruptRun, 'basis');
+  assert.equal(corruptRes.ok, false);
+  assert.ok(corruptRes.errors.some((e) => /state/i.test(e)), corruptRes.errors.join('; '));
+
+  // Escaping symlink state.json
+  const symRun = makeValidBasisRun('basis-sym-ws');
+  fs.rmSync(path.join(symRun, 'state.json'), { force: true });
+  fs.symlinkSync(world.outsideSecret, path.join(symRun, 'state.json'));
+  const symRes = runGate(symRun, 'basis');
+  assert.equal(symRes.ok, false);
+  assert.ok(symRes.errors.some((e) => /G18|symlink|state/i.test(e)), symRes.errors.join('; '));
+
+  // Boundary: legitimate v0 legacy state.json (without run_schema_version) still skips frame_ref.
+  const legacyRun = makeValidBasisRun('basis-legacy-ws');
+  const stFile = path.join(legacyRun, 'state.json');
+  const st = JSON.parse(fs.readFileSync(stFile, 'utf8'));
+  delete st.run_schema_version;
+  delete st.created_with;
+  delete st.agent_pack;
+  fs.writeFileSync(stFile, `${JSON.stringify(st, null, 2)}\n`, 'utf8');
+  assert.equal(runGate(legacyRun, 'basis').ok, true);
+
+  world.assertIntact(snap, 'basis corrupt/symlink state');
 });

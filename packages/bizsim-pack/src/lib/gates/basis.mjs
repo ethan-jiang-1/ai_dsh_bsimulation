@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { caseFiles } from '../read.mjs';
 import { hasSection, hasSectionContent, sectionTable } from '../md.mjs';
-import { readState } from '../state.mjs';
+import { readRunState } from './read-state.mjs';
 import { isRecord } from '../value.mjs';
 import { parseDocument, registerRows } from '../document.mjs';
 
@@ -28,13 +28,13 @@ function exactColumn(headers, name) {
 }
 
 /** The run's contract version; 0 for a legacy run or an unreadable state. */
-function runVersion(runDir) {
-  try {
-    const state = readState(runDir);
-    return Number.isInteger(state.run_schema_version) ? state.run_schema_version : 0;
-  } catch {
+function runVersion(runDir, errors) {
+  const result = readRunState(runDir);
+  if (result.error) {
+    errors.push(result.error);
     return 0;
   }
+  return Number.isInteger(result.state.run_schema_version) ? result.state.run_schema_version : 0;
 }
 
 /** The `FC-*` and `DP-*` ids declared in frame/GOAL.md. */
@@ -86,12 +86,15 @@ function checkRoute(errors, id, status, materiality, route) {
 export function checkBasis(runDir) {
   const files = caseFiles(runDir);
   const errors = [];
-  const requireFrame = runVersion(runDir) >= 3;
+  const requireFrame = runVersion(runDir, errors) >= 3;
   const frame = requireFrame ? frameIds(runDir) : null;
   if (frame && !frame.found) errors.push('missing frame/GOAL.md');
 
   const basis = path.join(runDir, 'basis/BASIS.md');
-  if (!files.exists(basis)) return { ok: false, errors: ['missing basis/BASIS.md'] };
+  if (!files.exists(basis)) {
+    errors.push('missing basis/BASIS.md');
+    return { ok: false, errors };
+  }
   const text = files.read(basis);
   if (!hasSection(text, '## Readiness Summary')) errors.push('missing ## Readiness Summary');
   else if (!hasSectionContent(text, 'Readiness Summary')) errors.push('## Readiness Summary has no data rows');

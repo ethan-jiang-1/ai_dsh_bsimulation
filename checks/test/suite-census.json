@@ -579,7 +579,7 @@
     },
     "tests/lib/gates/adversarial-matrix.spec.mjs": {
       "lane": "spec",
-      "tests": 2
+      "tests": 5
     },
     "tests/lib/gates/agent-pack.e2e.mjs": {
       "lane": "e2e",

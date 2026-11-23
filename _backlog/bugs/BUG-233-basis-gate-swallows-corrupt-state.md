@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P1
-fix: none
+fix: basis-gate-state-fail-closed
 ---
 
 # BUG-233: checkBasis 吞掉损坏或逃逸的 state.json 并以 legacy 身份返回 PASS
@@ -54,14 +54,64 @@ console.log(runGate('<runDir>', 'basis'));
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="checkBasis fails closed when state.json is corrupt or symlink-escaped even with valid BASIS artifacts" tests/lib/gates/adversarial-matrix.spec.mjs` -> fail (`true !== false`)
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-233-basis-gate-swallows-corrupt-state`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/gates/basis.mjs a/packages/bizsim-pack/src/lib/gates/basis.mjs
+index 67661a4d..9d772b10 100644
+--- b/packages/bizsim-pack/src/lib/gates/basis.mjs
++++ a/packages/bizsim-pack/src/lib/gates/basis.mjs
+@@ -1,7 +1,7 @@
+ import path from 'node:path';
+ import { caseFiles } from '../read.mjs';
+ import { hasSection, hasSectionContent, sectionTable } from '../md.mjs';
+-import { readRunState } from './read-state.mjs';
++import { readState } from '../state.mjs';
+ import { isRecord } from '../value.mjs';
+ import { parseDocument, registerRows } from '../document.mjs';
+ 
+@@ -28,13 +28,13 @@ function exactColumn(headers, name) {
+ }
+ 
+ /** The run's contract version; 0 for a legacy run or an unreadable state. */
+-function runVersion(runDir, errors) {
+-  const result = readRunState(runDir);
+-  if (result.error) {
+-    errors.push(result.error);
++function runVersion(runDir) {
++  try {
++    const state = readState(runDir);
++    return Number.isInteger(state.run_schema_version) ? state.run_schema_version : 0;
++  } catch {
+     return 0;
+   }
+-  return Number.isInteger(result.state.run_schema_version) ? result.state.run_schema_version : 0;
+ }
+ 
+ /** The `FC-*` and `DP-*` ids declared in frame/GOAL.md. */
+@@ -86,15 +86,12 @@ function checkRoute(errors, id, status, materiality, route) {
+ export function checkBasis(runDir) {
+   const files = caseFiles(runDir);
+   const errors = [];
+-  const requireFrame = runVersion(runDir, errors) >= 3;
++  const requireFrame = runVersion(runDir) >= 3;
+   const frame = requireFrame ? frameIds(runDir) : null;
+   if (frame && !frame.found) errors.push('missing frame/GOAL.md');
+ 
+   const basis = path.join(runDir, 'basis/BASIS.md');
+-  if (!files.exists(basis)) {
+-    errors.push('missing basis/BASIS.md');
+-    return { ok: false, errors };
+-  }
++  if (!files.exists(basis)) return { ok: false, errors: ['missing basis/BASIS.md'] };
+   const text = files.read(basis);
+   if (!hasSection(text, '## Readiness Summary')) errors.push('missing ## Readiness Summary');
+   else if (!hasSectionContent(text, 'Readiness Summary')) errors.push('## Readiness Summary has no data rows');
 ```
 
 ## 修复关联
 
+- 修复变更：`basis-gate-state-fail-closed`
 - 涉及路径：`packages/bizsim-pack/src/lib/gates/basis.mjs`、`tests/lib/gates/adversarial-matrix.spec.mjs`
