@@ -93,12 +93,7 @@ function readWorkspace(pathValue) {
   // The run set is a real directory inside the workspace; `runSetDir` refuses a
   // symlink or non-directory, and `readCases` lets that refusal reach the route.
   const runsDir = runSetDir(dir);
-  let entries = [];
-  try {
-    entries = readRunSetEntries(runsDir);
-  } catch {
-    return { path: dir, isWorkspace: false, runs: [] };
-  }
+  const entries = readRunSetEntries(runsDir);
   const runs = entries
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && !entry.name.startsWith('_'))
     .map((entry) => path.join(runsDir, entry.name))

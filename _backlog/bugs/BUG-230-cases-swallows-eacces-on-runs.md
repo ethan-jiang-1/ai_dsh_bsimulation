@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P1
-fix: none
+fix: cases-runs-eacces-refusal
 ---
 
 # BUG-230: cockpit cases 吞掉 runs/ 权限错误并与 bsim list 判定分裂
@@ -51,14 +51,32 @@ chmod 000 /tmp/eacces-ws/runs
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="unreadable runs directory \(EACCES\) fails closed across bsim list, readCases, and /bizsim/cases" tests/cli/cross-consumer-dirty-home.e2e.mjs` -> fail (`Missing expected exception`)
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-230-cases-swallows-eacces-on-runs`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/cockpit/cases.mjs a/packages/bizsim-pack/src/cockpit/cases.mjs
+index 8a5657bc..1e28aa3c 100644
+--- b/packages/bizsim-pack/src/cockpit/cases.mjs
++++ a/packages/bizsim-pack/src/cockpit/cases.mjs
+@@ -93,7 +93,12 @@ function readWorkspace(pathValue) {
+   // The run set is a real directory inside the workspace; `runSetDir` refuses a
+   // symlink or non-directory, and `readCases` lets that refusal reach the route.
+   const runsDir = runSetDir(dir);
+-  const entries = readRunSetEntries(runsDir);
++  let entries = [];
++  try {
++    entries = readRunSetEntries(runsDir);
++  } catch {
++    return { path: dir, isWorkspace: false, runs: [] };
++  }
+   const runs = entries
+     .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && !entry.name.startsWith('_'))
+     .map((entry) => path.join(runsDir, entry.name))
 ```
 
 ## 修复关联
 
+- 修复变更：`cases-runs-eacces-refusal`
 - 涉及路径：`packages/bizsim-pack/src/cockpit/cases.mjs`、`packages/bizsim-pack/src/cockpit/routes.mjs`、`tests/cli/cross-consumer-dirty-home.e2e.mjs`

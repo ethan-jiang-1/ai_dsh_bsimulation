@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Readable } from 'node:stream';
 import { webEgressDecision } from '../../packages/bizsim-pack/src/hitl/egress.mjs';
+import { registerCockpitRoutes } from '../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { resolveRunForSession } from '../../packages/bizsim-pack/src/host/workspace.mjs';
 import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.mjs';
@@ -170,4 +172,49 @@ test('legacy-homes corpus materializes cleanly for v7 bundles, schema-1 setup, s
   assert.match(resolved.error ?? '', /legacy-cwd-is-run/);
   const [runAsWs] = readCases([v7Run]);
   assert.equal(runAsWs.legacyRun, true);
+});
+
+test('unreadable runs directory (EACCES) fails closed across bsim list, readCases, and /bizsim/cases', async () => {
+  const work = tempDir('bsim-eacces-runs-');
+  const ws = path.join(work, 'ws');
+  const runsDir = path.join(ws, 'runs');
+  fs.mkdirSync(runsDir, { recursive: true });
+  fs.chmodSync(runsDir, 0o000);
+  try {
+    if (process.getuid?.() === 0) return;
+
+    const listRes = bsim(['list', '--workspace', ws]);
+    assert.notEqual(listRes.status, 0);
+    assert.match(listRes.stderr, /EACCES|permission/i);
+
+    assert.throws(
+      () => readCases([ws]),
+      /EACCES|permission/i,
+      'readCases must propagate EACCES instead of returning isWorkspace: false',
+    );
+
+    const handlers = new Map();
+    registerCockpitRoutes({
+      webServer: {
+        register(entry) {
+          handlers.set(entry.path, entry.handler);
+          return () => {};
+        },
+      },
+    });
+    const handler = handlers.get('/bizsim/cases');
+    const req = Readable.from([Buffer.from(JSON.stringify({ paths: [ws] }), 'utf8')]);
+    req.method = 'POST';
+    let statusCode = 0;
+    let rawBody = '';
+    const res = {
+      writeHead(code) { statusCode = code; },
+      end(chunk = '') { rawBody += String(chunk); },
+    };
+    await handler(req, res);
+    assert.equal(statusCode, 400);
+    assert.match(JSON.parse(rawBody).error ?? '', /EACCES|permission/i);
+  } finally {
+    fs.chmodSync(runsDir, 0o755);
+  }
 });
