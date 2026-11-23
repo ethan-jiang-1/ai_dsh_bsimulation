@@ -61,7 +61,7 @@ diff --git b/packages/bizsim-pack/src/lib/document.mjs a/packages/bizsim-pack/sr
 index e8e82650..2e245045 100644
 --- b/packages/bizsim-pack/src/lib/document.mjs
 +++ a/packages/bizsim-pack/src/lib/document.mjs
-@@ -32,24 +32,15 @@ export const RULE = Object.freeze({
+@@ -32,23 +32,14 @@ export const RULE = Object.freeze({
  
  /**
   * G10/G21: the exclusive end of an inline backtick code span that starts at
