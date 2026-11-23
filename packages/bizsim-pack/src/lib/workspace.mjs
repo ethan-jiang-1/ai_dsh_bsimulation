@@ -7,15 +7,17 @@ import { canonicalPath, dshHomeRoots, insidePath, RUN_SET_MARKER } from './paths
 export function qualifiesAsRunSet(dir) {
   try {
     if (!fs.statSync(dir).isDirectory()) return false;
-  } catch {
-    return false;
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return false;
+    throw error;
   }
   if (fs.existsSync(path.join(dir, '.bizsim.json'))) return true;
   try {
     return fs.readdirSync(dir, { withFileTypes: true })
       .some((entry) => entry.isDirectory() && fs.existsSync(path.join(dir, entry.name, 'state.json')));
-  } catch {
-    return false;
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return false;
+    throw error;
   }
 }
 
@@ -237,8 +239,9 @@ export function assertWorkspace(dir, { packRoot, home, create = false } = {}) {
 export function isDirectoryPath(dir) {
   try {
     return fs.statSync(dir).isDirectory();
-  } catch {
-    return false;
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return false;
+    throw error;
   }
 }
 

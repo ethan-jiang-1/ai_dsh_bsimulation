@@ -27,8 +27,12 @@ function emptyCase(pathValue) {
 function readinessOf(runDir) {
   try {
     return briefStatus(runDir).readiness.state;
-  } catch {
-    return null;
+  } catch (error) {
+    if (error?.name === 'GrammarError' || error?.name === 'SyntaxError'
+      || error?.code === 'ENOENT' || error?.code === 'ENOTDIR' || error?.code === 'EISDIR' || error?.code === 'EACCES') {
+      return null;
+    }
+    throw error;
   }
 }
 

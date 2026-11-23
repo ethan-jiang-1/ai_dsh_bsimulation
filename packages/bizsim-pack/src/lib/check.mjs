@@ -1,5 +1,4 @@
-import path from 'node:path';
-import { caseFiles } from './read.mjs';
+import { readJsonObject } from './read.mjs';
 import { checkAgentPack } from './gates/agent-pack.mjs';
 import { checkAssessment } from './gates/assessment.mjs';
 import { checkAuthorize } from './gates/authorize.mjs';
@@ -71,15 +70,12 @@ function gateApplies(gate, version) {
 
 /** The run's contract version; 0 for a legacy run, null when state is absent. */
 function runSchemaVersion(runDir) {
-  try {
-    const state = JSON.parse(caseFiles(runDir).read(path.join(runDir, 'state.json')));
-    if (Number.isInteger(state.run_schema_version)) return state.run_schema_version;
-    // A version-declaring record means the state lost its version, not that the
-    // run is legacy: use the record so the gates run and the mismatch is reported.
-    return declaredRecordVersion(runDir) ?? 0;
-  } catch {
-    return null;
-  }
+  const res = readJsonObject(runDir, 'state.json');
+  if (!res.ok) return null;
+  if (Number.isInteger(res.value.run_schema_version)) return res.value.run_schema_version;
+  // A version-declaring record means the state lost its version, not that the
+  // run is legacy: use the record so the gates run and the mismatch is reported.
+  return declaredRecordVersion(runDir) ?? 0;
 }
 
 /**

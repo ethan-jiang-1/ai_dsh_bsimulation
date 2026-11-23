@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { basisCounts } from './basis-counts.mjs';
-import { caseFiles, finalFile } from '../lib/read.mjs';
+import { caseFiles, finalFile, readJsonObject } from '../lib/read.mjs';
 import { comparisonSet, decisionRows, retryExhausted } from '../lib/decisions.mjs';
 import { GrammarError, parseDocument } from '../lib/document.mjs';
 import { validationVerdict } from '../lib/md.mjs';
@@ -291,15 +291,14 @@ function scopeOf(hitl, state) {
   return { kind, owners, counts, status: state.status ?? null };
 }
 
-function basisSummary(runDir) {
-  const file = path.join(runDir, 'basis/basis.json');
-  const files = caseFiles(runDir);
-  if (!files.exists(file)) return null;
-  try {
-    return basisCounts(JSON.parse(files.read(file)).items);
-  } catch {
+function basisSummary(runDir, errors) {
+  const res = readJsonObject(runDir, 'basis/basis.json');
+  if (res.status === 'absent') return null;
+  if (!res.ok) {
+    errors.push(`basis/basis.json: ${res.error.message}`);
     return null;
   }
+  return basisCounts(res.value.items);
 }
 
 function verdictDistribution(verdicts) {
@@ -402,7 +401,7 @@ export function buildProcessDetail(runDir, state) {
   const { verdicts, truncated: verdictsTruncated } = readVerdicts(runDir, errors);
   const pev = readPev(runDir, state, errors);
   const artifacts = phaseArtifacts(runDir, state, verdicts, pev, errors);
-  const basis = basisSummary(runDir);
+  const basis = basisSummary(runDir, errors);
   const distribution = verdictDistribution(verdicts);
   const members = comparisonSet(runDir);
   const exhausted = members !== null && retryExhausted(runDir, members);

@@ -2,8 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { GrammarError, RULE } from './document.mjs';
 import { assertContainedPath, canonicalPath } from './paths.mjs';
-import { readState } from './state.mjs';
-import { caseFiles } from './read.mjs';
+import { caseFiles, readJsonObject } from './read.mjs';
 import { isDirectoryPath } from './workspace.mjs';
 import { appendContained } from './write.mjs';
 
@@ -16,15 +15,16 @@ export function receiptPath(runDir) {
 
 /** True when `dir` is a BizSim case this pack may stamp. */
 function isBizSimCase(dir) {
+  if (!isDirectoryPath(dir)) return false;
   try {
-    if (!isDirectoryPath(dir)) return false;
     const files = caseFiles(dir);
-    if (!files.exists('state.json') || !files.exists('RUN_RECORD.md')) return false;
-    const state = readState(dir);
-    return state?.agent_pack?.name === 'dsh-bizsim-pack';
-  } catch {
-    return false;
+    if (!files.exists('RUN_RECORD.md')) return false;
+  } catch (error) {
+    if (error?.name === 'GrammarError' || error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return false;
+    throw error;
   }
+  const state = readJsonObject(dir, 'state.json');
+  return state.ok && state.value?.agent_pack?.name === 'dsh-bizsim-pack';
 }
 
 /**
@@ -47,8 +47,9 @@ export function findCaseRootForFile(file, limit = 8) {
 export function caseRelativePath(caseDir, file) {
   try {
     return assertContainedPath(caseDir, file).rel;
-  } catch {
-    return null;
+  } catch (error) {
+    if (error?.name === 'GrammarError') return null;
+    throw error;
   }
 }
 

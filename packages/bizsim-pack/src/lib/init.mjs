@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendCheckLog } from './ledger.mjs';
+import { packIdentity } from './pack-id.mjs';
 import { assertCaseRoot, packRoot, templateDir } from './paths.mjs';
 import { DEFAULT_LANGUAGE, RUN_TYPES, assertLanguage, newState, sha256, writeCurrent, writeStateAtomic } from './state.mjs';
 
@@ -75,8 +76,7 @@ exit 127
 
 /** The pack version stamped into a new run's write-once record. */
 function packVersion() {
-  // bizsim-lint-allow no-raw-case-fs: reads shipped pack package.json version
-  return JSON.parse(fs.readFileSync(path.join(packRoot(), 'package.json'), 'utf8')).version;
+  return packIdentity().version;
 }
 
 /**

@@ -214,3 +214,44 @@ test('no-duplicate-exported-predicate flags duplicate is*/has* exports across mo
   });
   assert.match(dup.join('; '), /no-duplicate-exported-predicate.*isRunDir/);
 });
+
+test('no-silent-error-collapse and no-unchecked-json-deref catch silent collapse and raw JSON derefs', () => {
+  const silentCatch = 'function f() { try { return x(); } catch { return null; } }\n';
+  assert.match(
+    violationsIn(silentCatch, 'packages/bizsim-pack/src/lib/pack.mjs').join('; '),
+    /no-silent-error-collapse/,
+  );
+
+  const codeCheckedCatch = 'function f() { try { return x(); } catch (e) { if (e?.code === "ENOENT") return null; throw e; } }\n';
+  assert.deepEqual(
+    violationsIn(codeCheckedCatch, 'packages/bizsim-pack/src/lib/pack.mjs'),
+    [],
+    'inspecting error.code before returning null passes no-silent-error-collapse',
+  );
+
+  const reasonedAllowCatch = [
+    'function f() {',
+    '  try { return x(); } catch {',
+    '    // bizsim-lint-allow no-silent-error-collapse: best-effort cleanup when host socket already closed',
+    '    return null;',
+    '  }',
+    '}',
+  ].join('\n');
+  assert.deepEqual(
+    violationsIn(reasonedAllowCatch, 'packages/bizsim-pack/src/lib/pack.mjs'),
+    [],
+    'reasoned line exemption passes no-silent-error-collapse',
+  );
+
+  const rawJsonDeref = 'function itemsOf(raw) { return JSON.parse(raw).items; }\n';
+  assert.match(
+    violationsIn(rawJsonDeref, 'packages/bizsim-pack/src/lib/pack.mjs').join('; '),
+    /no-unchecked-json-deref/,
+  );
+
+  const checkedJson = 'function parseOnly(raw) { const v = JSON.parse(raw); return v; }\n';
+  assert.deepEqual(
+    violationsIn(checkedJson, 'packages/bizsim-pack/src/lib/pack.mjs'),
+    [],
+  );
+});

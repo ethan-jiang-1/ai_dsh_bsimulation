@@ -224,8 +224,9 @@ const heldLocks = new Set();
 function readLockToken(file) {
   try {
     return fs.readFileSync(file, 'utf8').trim();
-  } catch {
-    return null;
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return null;
+    throw error;
   }
 }
 
@@ -257,8 +258,9 @@ function clearStaleClaim(claim) {
   try {
     fs.rmSync(claim, { force: true });
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return false;
+    throw error;
   }
 }
 

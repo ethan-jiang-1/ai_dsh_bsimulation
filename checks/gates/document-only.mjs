@@ -523,6 +523,95 @@ function applyAllows(rawViolations, allows, malformErrors, rel, allowMap) {
   return kept;
 }
 
+function isSentinelReturn(expr) {
+  if (!expr) return false;
+  if (expr.kind === ts.SyntaxKind.NullKeyword) return true;
+  if (expr.kind === ts.SyntaxKind.FalseKeyword) return true;
+  if (ts.isIdentifier(expr) && expr.text === 'undefined') return true;
+  if (ts.isArrayLiteralExpression(expr) && expr.elements.length === 0) return true;
+  if (ts.isObjectLiteralExpression(expr) && expr.properties.length === 0) return true;
+  return false;
+}
+
+function catchInspectsOrReports(block, errName) {
+  let handles = false;
+  const check = (node) => {
+    if (handles) return;
+    if (ts.isThrowStatement(node)) { handles = true; return; }
+    if (errName) {
+      if (ts.isPropertyAccessExpression(node) && node.expression.getText() === errName) {
+        if (['code', 'name', 'status'].includes(node.name.text)) { handles = true; return; }
+      }
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword) {
+        if (node.left.getText() === errName) { handles = true; return; }
+      }
+      if (ts.isCallExpression(node)) {
+        const callText = node.getText();
+        if (callText.includes(errName) && (callText.includes('push') || callText.includes('warn') || callText.includes('error') || callText.includes('reject'))) {
+          handles = true;
+          return;
+        }
+      }
+    }
+    ts.forEachChild(node, check);
+  };
+  check(block);
+  return handles;
+}
+
+function checkSilentErrorCollapse(sourceFile, rel, out) {
+  const scan = (node) => {
+    if (ts.isTryStatement(node) && node.catchClause) {
+      const errName = node.catchClause.variableDeclaration && ts.isIdentifier(node.catchClause.variableDeclaration.name)
+        ? node.catchClause.variableDeclaration.name.text
+        : null;
+      const block = node.catchClause.block;
+      if (!catchInspectsOrReports(block, errName)) {
+        const findReturns = (cur) => {
+          if (ts.isFunctionLike(cur)) return;
+          if (ts.isReturnStatement(cur) && isSentinelReturn(cur.expression)) {
+            const line = lineOf(sourceFile, cur);
+            out.push({
+              line,
+              ruleId: 'no-silent-error-collapse',
+              message: `${rel}:${line}: [no-silent-error-collapse] — catch returns sentinel without checking error.code/GrammarError or reporting error`,
+            });
+            return;
+          }
+          ts.forEachChild(cur, findReturns);
+        };
+        findReturns(block);
+      }
+    }
+    ts.forEachChild(node, scan);
+  };
+  scan(sourceFile);
+}
+
+function unwrapParens(expr) {
+  let cur = expr;
+  while (cur && ts.isParenthesizedExpression(cur)) cur = cur.expression;
+  return cur;
+}
+
+function checkUncheckedJsonDeref(sourceFile, rel, out) {
+  const scan = (node) => {
+    if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
+      const base = unwrapParens(node.expression);
+      if (base && ts.isCallExpression(base) && base.expression.getText(sourceFile) === 'JSON.parse') {
+        const line = lineOf(sourceFile, node);
+        out.push({
+          line,
+          ruleId: 'no-unchecked-json-deref',
+          message: `${rel}:${line}: [no-unchecked-json-deref] — check parsed JSON object via readJsonObject/parseJsonObject before dereferencing`,
+        });
+      }
+    }
+    ts.forEachChild(node, scan);
+  };
+  scan(sourceFile);
+}
+
 /** Structural and domain invariant violations in one module source, excluding reviewed line exemptions. */
 export function violationsIn(source, rel, allow = ALLOW, options = {}) {
   const sourceFile = parseSource(source, rel);
@@ -535,6 +624,8 @@ export function violationsIn(source, rel, allow = ALLOW, options = {}) {
     if (isCaseDomainFile(rel)) checkRawCaseFs(sourceFile, rel, raw, bindings);
     checkExistsBeforeWriteToctou(sourceFile, rel, raw, bindings);
     checkAmbientDefaultInDestructiveCli(sourceFile, rel, raw);
+    checkSilentErrorCollapse(sourceFile, rel, raw);
+    checkUncheckedJsonDeref(sourceFile, rel, raw);
   }
   if (isTestPortTarget(rel)) {
     checkHardcodedDevPortInTests(sourceFile, rel, raw);

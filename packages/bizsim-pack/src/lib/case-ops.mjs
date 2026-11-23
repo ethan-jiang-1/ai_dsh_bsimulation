@@ -27,8 +27,9 @@ const OS_SYMLINK_ROOTS = new Set([
 export function lstatOrNull(target) {
   try {
     return fs.lstatSync(target);
-  } catch {
-    return null;
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return null;
+    throw error;
   }
 }
 

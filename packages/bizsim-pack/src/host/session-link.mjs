@@ -11,6 +11,7 @@ function workingDirectoryOf(ctx) {
     const service = typeof ctx?.get === 'function' ? ctx.get('workingDirectory') : null;
     return service && typeof service.get === 'function' ? service : null;
   } catch {
+    // bizsim-lint-allow no-silent-error-collapse: optional DSH workingDirectory service lookup returns null when unregistered
     return null;
   }
 }

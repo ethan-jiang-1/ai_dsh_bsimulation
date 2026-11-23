@@ -176,8 +176,12 @@ function reviewedGate(state, facts = {}) {
 export function readQuestionSafe(runDir) {
   try {
     return readQuestion(runDir);
-  } catch {
-    return null;
+  } catch (error) {
+    if (error?.name === 'GrammarError' || error?.name === 'SyntaxError'
+      || error?.code === 'ENOENT' || error?.code === 'ENOTDIR' || error?.code === 'EISDIR' || error?.code === 'EACCES') {
+      return null;
+    }
+    throw error;
   }
 }
 

@@ -36,8 +36,9 @@ function leafOf(target) {
   try {
     // bizsim-lint-allow no-raw-case-fs: lstatSync leaf check for bootstrap symlink guard
     return fs.lstatSync(target);
-  } catch {
-    return null;
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return null;
+    throw error;
   }
 }
 
@@ -103,8 +104,9 @@ function markerOwnerAlive(markerPath) {
   try {
     // bizsim-lint-allow no-raw-case-fs: reads PID from .new-<slug>.claim marker
     pid = Number.parseInt(fs.readFileSync(markerPath, 'utf8').trim(), 10);
-  } catch {
-    return false;
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return false;
+    throw error;
   }
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try {

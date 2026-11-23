@@ -37,8 +37,11 @@ function portFree(port) {
 function statOf(file) {
   try {
     return fs.statSync(file);
-  } catch {
-    return null;
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR' || error?.code === 'ELOOP' || error?.code === 'EACCES') {
+      return null;
+    }
+    throw error;
   }
 }
 
@@ -46,8 +49,11 @@ function statOf(file) {
 function lstatOf(file) {
   try {
     return fs.lstatSync(file);
-  } catch {
-    return null;
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR' || error?.code === 'ELOOP' || error?.code === 'EACCES') {
+      return null;
+    }
+    throw error;
   }
 }
 
@@ -102,9 +108,14 @@ function writableParent(dir) {
     try {
       fs.accessSync(probe, fs.constants.W_OK);
       return true;
-    } catch {
+    } catch (error) {
       const parent = path.dirname(probe);
-      if (parent === probe) return false;
+      if (parent === probe) {
+        if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR' || error?.code === 'EACCES' || error?.code === 'EROFS') {
+          return false;
+        }
+        throw error;
+      }
       probe = parent;
     }
   }

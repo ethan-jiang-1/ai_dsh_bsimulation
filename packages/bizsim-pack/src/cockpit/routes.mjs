@@ -408,6 +408,7 @@ function safeService(ctx) {
     const service = ctx.get?.('workingDirectory');
     return service && typeof service.get === 'function' ? service : null;
   } catch {
+    // bizsim-lint-allow no-silent-error-collapse: optional DSH workingDirectory service returns null when unregistered
     return null;
   }
 }

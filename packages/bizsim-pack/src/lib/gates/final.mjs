@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { decisionRows, hasDecisionTypeAt, latestDecision } from '../ledger.mjs';
-import { caseFiles, finalFile } from '../read.mjs';
+import { caseFiles, finalFile, readJsonObject } from '../read.mjs';
 import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.mjs';
 import { readState } from '../state.mjs';
 import { briefDigest, readBrief, readRegion, regionDigest } from '../brief.mjs';
@@ -60,21 +60,19 @@ function checkDids(refs, statuses, errors, where) {
 }
 
 function basisIds(runDir) {
-  const files = caseFiles(runDir);
-  try {
-    return new Set((JSON.parse(files.read(path.join(runDir, 'basis/basis.json'))).items ?? []).map((item) => item.basis_id));
-  } catch {
-    return new Set();
-  }
+  const res = readJsonObject(runDir, 'basis/basis.json');
+  if (res.status === 'escaped') throw res.error;
+  if (!res.ok) return new Set();
+  const items = Array.isArray(res.value.items) ? res.value.items : [];
+  return new Set(items.map((item) => item?.basis_id).filter(Boolean));
 }
 
 function sourceIds(runDir) {
-  const files = caseFiles(runDir);
-  try {
-    return new Set((JSON.parse(files.read(path.join(runDir, 'basis/sources.json'))).sources ?? []).map((source) => source.source_id));
-  } catch {
-    return new Set();
-  }
+  const res = readJsonObject(runDir, 'basis/sources.json');
+  if (res.status === 'escaped') throw res.error;
+  if (!res.ok) return new Set();
+  const sources = Array.isArray(res.value.sources) ? res.value.sources : [];
+  return new Set(sources.map((source) => source?.source_id).filter(Boolean));
 }
 
 const EVIDENCE_FILE = /[A-Za-z0-9_./-]+\.(?:md|json|jsonl|csv|txt|ya?ml|png|svg|tgz)\b/g;

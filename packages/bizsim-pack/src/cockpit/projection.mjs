@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { basisCounts } from './basis-counts.mjs';
 import { isRunDir } from '../host/workspace.mjs';
-import { caseFiles, finalFile } from '../lib/read.mjs';
+import { caseFiles, finalFile, readJsonObject } from '../lib/read.mjs';
 import { comparisonSet, retryExhausted } from '../lib/decisions.mjs';
 import { DECISION_OPTIONS, DECISION_PHASES, latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
 import { readState } from '../lib/state.mjs';
@@ -29,27 +29,21 @@ function countTableRows(runDir, errors, rel, matcher = null) {
 }
 
 function sourceIds(runDir) {
-  const file = path.join(runDir, 'basis/sources.json');
-  const files = caseFiles(runDir);
-  if (!files.exists(file)) return [];
-  try {
-    const data = JSON.parse(files.read(file));
-    return (data.sources ?? []).map((source) => source.source_id).filter(Boolean);
-  } catch {
-    return null;
-  }
+  const res = readJsonObject(runDir, 'basis/sources.json');
+  if (res.status === 'absent') return [];
+  if (!res.ok) return null;
+  const list = Array.isArray(res.value.sources) ? res.value.sources : [];
+  return list.map((source) => source?.source_id).filter(Boolean);
 }
 
 function basisStats(runDir, errors) {
-  const file = path.join(runDir, 'basis/basis.json');
-  const files = caseFiles(runDir);
-  if (!files.exists(file)) return null;
-  try {
-    return basisCounts(JSON.parse(files.read(file)).items);
-  } catch (error) {
-    errors.push(`basis/basis.json: ${error.message}`);
+  const res = readJsonObject(runDir, 'basis/basis.json');
+  if (res.status === 'absent') return null;
+  if (!res.ok) {
+    errors.push(`basis/basis.json: ${res.error.message}`);
     return null;
   }
+  return basisCounts(res.value.items);
 }
 
 function panelStats(runDir, errors) {
@@ -65,15 +59,16 @@ function panelStats(runDir, errors) {
   }
   const distribution = { support: 0, conditional: 0, oppose: 0, other: 0 };
   for (const name of names) {
-    try {
-      const verdict = JSON.parse(files.read(path.join(dir, name))).verdict;
-      if (verdict === 'support' || verdict === 'strong_support') distribution.support += 1;
-      else if (verdict === 'conditional') distribution.conditional += 1;
-      else if (verdict === 'oppose' || verdict === 'strong_oppose') distribution.oppose += 1;
-      else distribution.other += 1;
-    } catch (error) {
-      errors.push(`panel/verdicts/${name}: ${error.message}`);
+    const res = readJsonObject(runDir, path.join('panel/verdicts', name));
+    if (!res.ok) {
+      errors.push(`panel/verdicts/${name}: ${res.error.message}`);
+      continue;
     }
+    const verdict = res.value.verdict;
+    if (verdict === 'support' || verdict === 'strong_support') distribution.support += 1;
+    else if (verdict === 'conditional') distribution.conditional += 1;
+    else if (verdict === 'oppose' || verdict === 'strong_oppose') distribution.oppose += 1;
+    else distribution.other += 1;
   }
   return { seats: names.length, distribution };
 }

@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
+import * as readLib from '../../../packages/bizsim-pack/src/lib/read.mjs';
+import { BP, tempDir } from '../../helpers/paths.mjs';
+
+function makeCase() {
+  const root = tempDir('bsim-read-spec-');
+  const runDir = path.join(root, 'project', 'runs', 'case-read');
+  initRun({ runDir, bpPath: BP, runType: 'quick_review' });
+  const outside = path.join(root, 'outside-secret.txt');
+  fs.writeFileSync(outside, 'TOP-SECRET\n', 'utf8');
+  return { root, runDir, outside };
+}
+
+test('caseFiles.stat returns null only for ENOENT and propagates G17/G18 escapes', () => {
+  const { runDir, outside } = makeCase();
+  const files = readLib.caseFiles(runDir);
+
+  assert.equal(files.stat('missing-file.md'), null, 'genuine ENOENT returns null');
+  assert.equal(files.stat('state.json')?.isFile(), true, 'existing regular file returns Stats');
+
+  const escapeLink = path.join(runDir, 'deliverables', 'FINAL.md');
+  fs.mkdirSync(path.dirname(escapeLink), { recursive: true });
+  fs.symlinkSync(outside, escapeLink);
+
+  assert.throws(
+    () => files.stat('deliverables/FINAL.md'),
+    (err) => err?.name === 'GrammarError' && /G18/.test(err.message),
+    'caseFiles.stat must never swallow symlink escape G18 as null',
+  );
+  assert.throws(
+    () => files.stat('../outside-secret.txt'),
+    (err) => err?.name === 'GrammarError' && /G17/.test(err.message),
+    'caseFiles.stat must never swallow containment escape G17 as null',
+  );
+});
+
+test('readTextResult and readJsonObject discriminate ok, absent, escaped, corrupt, and unreadable', () => {
+  assert.equal(typeof readLib.readTextResult, 'function', 'readTextResult must be exported');
+  assert.equal(typeof readLib.parseJsonObject, 'function', 'parseJsonObject must be exported');
+  assert.equal(typeof readLib.readJsonObject, 'function', 'readJsonObject must be exported');
+
+  const { runDir, outside } = makeCase();
+
+  assert.equal(readLib.readTextResult(runDir, 'missing.txt').status, 'absent');
+  const escapedText = readLib.readTextResult(runDir, '../outside-secret.txt');
+  assert.equal(escapedText.ok, false);
+  assert.equal(escapedText.status, 'escaped');
+
+  const dirCollision = path.join(runDir, 'logs', 'dir-not-file.json');
+  fs.mkdirSync(dirCollision, { recursive: true });
+  const unreadableText = readLib.readTextResult(runDir, 'logs/dir-not-file.json');
+  assert.equal(unreadableText.ok, false);
+  assert.equal(unreadableText.status, 'unreadable');
+
+  const escapeJsonLink = path.join(runDir, 'assessment', 'escape.json');
+  fs.mkdirSync(path.dirname(escapeJsonLink), { recursive: true });
+  fs.symlinkSync(outside, escapeJsonLink);
+  assert.equal(readLib.readJsonObject(runDir, 'assessment/escape.json').status, 'escaped');
+
+  assert.equal(readLib.readJsonObject(runDir, 'missing.json').status, 'absent');
+
+  for (const [label, raw] of [
+    ['empty', ''],
+    ['truncated', '{"a":'],
+    ['null', 'null'],
+    ['array', '[]'],
+    ['string', '"hi"'],
+    ['number', '42'],
+  ]) {
+    const parsed = readLib.parseJsonObject(raw, label);
+    assert.equal(parsed.ok, false, `${label} must fail parseJsonObject`);
+    assert.equal(parsed.status, 'corrupt', `${label} must be classified corrupt`);
+  }
+
+  fs.writeFileSync(path.join(runDir, 'logs', 'null.json'), 'null\n', 'utf8');
+  assert.equal(readLib.readJsonObject(runDir, 'logs/null.json').status, 'corrupt');
+
+  const okJson = readLib.readJsonObject(runDir, 'state.json');
+  assert.equal(okJson.ok, true);
+  assert.equal(okJson.status, 'ok');
+  assert.equal(okJson.value.run_id, 'case-read');
+});

@@ -55,7 +55,7 @@
     },
     "tests/checks/gates/document-only.test.mjs": {
       "lane": "checks",
-      "tests": 20
+      "tests": 21
     },
     "tests/checks/gates/framework.test.mjs": {
       "lane": "checks",
@@ -668,6 +668,10 @@
     "tests/lib/method/md.spec.mjs": {
       "lane": "spec",
       "tests": 5
+    },
+    "tests/lib/method/read.spec.mjs": {
+      "lane": "spec",
+      "tests": 4
     },
     "tests/lib/method/research.e2e.mjs": {
       "lane": "e2e",

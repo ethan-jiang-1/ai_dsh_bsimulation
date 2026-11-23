@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendCheckLog } from './ledger.mjs';
-import { caseFiles, finalFile } from './read.mjs';
+import { finalFile, readJsonObject } from './read.mjs';
 import { RULE } from './document.mjs';
 import { assertAgentPack } from './gates/agent-pack.mjs';
 import { insidePath } from './paths.mjs';
@@ -56,12 +56,9 @@ function accept(runDir, source, expected = null) {
 /** True when a presented event's file list names this run's FINAL.md. */
 /** A move this case records: adopt writes logs/migration.json. */
 function migrationSource(runDir) {
-  try {
-    const record = JSON.parse(caseFiles(runDir).read(path.join(runDir, 'logs/migration.json')));
-    return typeof record?.migrated_from === 'string' ? path.resolve(record.migrated_from) : null;
-  } catch {
-    return null;
-  }
+  const res = readJsonObject(runDir, 'logs/migration.json');
+  if (!res.ok) return null;
+  return typeof res.value.migrated_from === 'string' ? path.resolve(res.value.migrated_from) : null;
 }
 
 function presentedFinal(event, finalPath, runDir) {
@@ -88,8 +85,9 @@ function presentedFinal(event, finalPath, runDir) {
       try {
         // bizsim-lint-allow no-raw-case-fs: compares historical presented case against migrated_from realpath
         if (fs.realpathSync(candidateCase) === fs.realpathSync(source)) return true;
-      } catch {
-        return false;
+      } catch (error) {
+        if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return false;
+        throw error;
       }
     }
     return false;

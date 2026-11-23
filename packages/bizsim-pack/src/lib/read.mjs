@@ -10,6 +10,72 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { assertContainedPath } from './paths.mjs';
+import { isRecord } from './value.mjs';
+
+function isMissingFsError(error) {
+  return error?.code === 'ENOENT' || error?.code === 'ENOTDIR';
+}
+
+/**
+ * Parse a JSON string and accept only non-null plain objects.
+ * Returns a discriminated `ReadResult`: `{ ok: true, status: 'ok', value }` or
+ * `{ ok: false, status: 'corrupt', error }`.
+ * @param {string} raw
+ * @param {string} [label]
+ */
+export function parseJsonObject(raw, label = 'JSON') {
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    return { ok: false, status: 'corrupt', error: new Error(`${label} is empty`) };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    return { ok: false, status: 'corrupt', error };
+  }
+  if (!isRecord(parsed)) {
+    return { ok: false, status: 'corrupt', error: new Error(`${label} must be a JSON object`) };
+  }
+  return { ok: true, status: 'ok', value: parsed };
+}
+
+/**
+ * Read one contained case file as a discriminated `ReadResult`:
+ * `ok | absent | escaped | unreadable`.
+ * @param {string} runDir
+ * @param {string} target
+ */
+export function readTextResult(runDir, target) {
+  let resolved;
+  try {
+    resolved = assertContainedPath(path.resolve(runDir), target).target;
+  } catch (error) {
+    if (error?.name === 'GrammarError') {
+      return { ok: false, status: 'escaped', error };
+    }
+    return { ok: false, status: 'unreadable', error };
+  }
+  try {
+    return { ok: true, status: 'ok', value: fs.readFileSync(resolved, 'utf8') };
+  } catch (error) {
+    if (isMissingFsError(error)) {
+      return { ok: false, status: 'absent', error, code: error.code };
+    }
+    return { ok: false, status: 'unreadable', error, code: error?.code };
+  }
+}
+
+/**
+ * Read and parse a contained case JSON object as a discriminated `ReadResult`:
+ * `ok | absent | escaped | corrupt | unreadable`.
+ * @param {string} runDir
+ * @param {string} target
+ */
+export function readJsonObject(runDir, target) {
+  const text = readTextResult(runDir, target);
+  if (!text.ok) return text;
+  return parseJsonObject(text.value, String(target));
+}
 
 /**
  * A reader bound to one case root. Every method takes the case-relative or
@@ -32,10 +98,12 @@ export function caseFiles(runDir) {
       return fs.readFileSync(contained(target), 'utf8');
     },
     stat(target) {
+      const resolved = contained(target);
       try {
-        return fs.statSync(contained(target));
-      } catch {
-        return null;
+        return fs.statSync(resolved);
+      } catch (error) {
+        if (isMissingFsError(error)) return null;
+        throw error;
       }
     },
     /** File names under a contained directory. */
@@ -61,8 +129,9 @@ export function isRenderableRun(runDir) {
   try {
     const files = caseFiles(runDir);
     return files.exists('state.json') && files.exists('RUN_RECORD.md');
-  } catch {
-    return false;
+  } catch (error) {
+    if (error?.name === 'GrammarError' || isMissingFsError(error)) return false;
+    throw error;
   }
 }
 
@@ -79,8 +148,9 @@ export function finalFile(runDir) {
   let stat = null;
   try {
     stat = fs.lstatSync(target);
-  } catch {
-    stat = null;
+  } catch (error) {
+    if (isMissingFsError(error)) stat = null;
+    else throw error;
   }
   return {
     path: target,

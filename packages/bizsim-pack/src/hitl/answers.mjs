@@ -1,6 +1,5 @@
-import path from 'node:path';
 import { isRecord } from '../lib/value.mjs';
-import { caseFiles } from '../lib/read.mjs';
+import { readJsonObject } from '../lib/read.mjs';
 
 const ANSWERS_FILE = 'human/ANSWERS.json';
 
@@ -12,15 +11,9 @@ const ANSWERS_FILE = 'human/ANSWERS.json';
  */
 export function readOperatorAnswerBatch(runDir, questions) {
   if (typeof runDir !== 'string' || !Array.isArray(questions) || questions.length === 0) return null;
-  const file = path.join(runDir, ANSWERS_FILE);
-  const files = caseFiles(runDir);
-  let data;
-  try {
-    if (!files.exists(file)) return null;
-    data = JSON.parse(files.read(file));
-  } catch {
-    return null;
-  }
+  const res = readJsonObject(runDir, ANSWERS_FILE);
+  if (!res.ok) return null;
+  const data = res.value;
   if (!isRecord(data) || data.schema !== 1 || data.operatorSupplied !== true || !isRecord(data.answers)) return null;
 
   const answers = [];
@@ -51,12 +44,9 @@ export function readOperatorAnswerBatch(runDir, questions) {
 
 /** Read the phase from the run state; null when absent or invalid. */
 function readRunPhase(runDir) {
-  try {
-    const state = JSON.parse(caseFiles(runDir).read(path.join(runDir, 'state.json')));
-    return typeof state.phase === 'string' ? state.phase : null;
-  } catch {
-    return null;
-  }
+  const res = readJsonObject(runDir, 'state.json');
+  if (!res.ok) return null;
+  return typeof res.value.phase === 'string' ? res.value.phase : null;
 }
 
 /**

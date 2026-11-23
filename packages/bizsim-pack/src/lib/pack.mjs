@@ -1,10 +1,9 @@
 import path from 'node:path';
 import { readBrief } from './brief.mjs';
-import { caseFiles } from './read.mjs';
+import { caseFiles, finalFile, readJsonObject } from './read.mjs';
 import { parseDocument, unfencedText } from './document.mjs';
 import { topHeaderValue } from './md.mjs';
 import { readQuestionSafe } from './navigation.mjs';
-import { finalFile } from './read.mjs';
 import { languageOf, readState } from './state.mjs';
 
 const COPY = {
@@ -139,32 +138,26 @@ function caseText(files, rel) {
 }
 
 function evidenceAppendix(runDir, c) {
-  const files = caseFiles(runDir);
   const lines = [];
-  const basisText = caseText(files, 'basis/basis.json');
-  if (basisText === null) {
+  const basisRes = readJsonObject(runDir, 'basis/basis.json');
+  if (basisRes.status === 'escaped') throw basisRes.error;
+  if (!basisRes.ok || !Array.isArray(basisRes.value.items)) {
     lines.push(line(c.data, c.notProvided, c));
   } else {
-    try {
-      const items = JSON.parse(basisText).items;
-      const count = (status) => items.filter((item) => item && item.status === status).length;
-      lines.push(`- ${c.data}${c.separator}${items.length} ${c.rows}${c.paren(
-        `${c.usable} ${count('usable')} / ${c.conditional} ${count('conditional')} / ${c.missingCount} ${count('missing')} / ${c.conflicting} ${count('conflicting')}`,
-      )}`);
-    } catch {
-      lines.push(line(c.data, c.notProvided, c));
-    }
+    const items = basisRes.value.items;
+    const count = (status) => items.filter((item) => item && item.status === status).length;
+    lines.push(`- ${c.data}${c.separator}${items.length} ${c.rows}${c.paren(
+      `${c.usable} ${count('usable')} / ${c.conditional} ${count('conditional')} / ${c.missingCount} ${count('missing')} / ${c.conflicting} ${count('conflicting')}`,
+    )}`);
   }
-  const sourcesText = caseText(files, 'basis/sources.json');
-  if (sourcesText === null) {
+  const sourcesRes = readJsonObject(runDir, 'basis/sources.json');
+  if (sourcesRes.status === 'escaped') throw sourcesRes.error;
+  if (!sourcesRes.ok) {
     lines.push(line(c.source, c.notProvided, c));
   } else {
-    try {
-      const sources = (JSON.parse(sourcesText).sources ?? []).map((source) => source.source_id).filter(Boolean);
-      lines.push(line(c.source, sources.length ? sources.join(', ') : c.notProvided, c));
-    } catch {
-      lines.push(line(c.source, c.notProvided, c));
-    }
+    const rawSources = Array.isArray(sourcesRes.value.sources) ? sourcesRes.value.sources : [];
+    const sources = rawSources.map((source) => source?.source_id).filter(Boolean);
+    lines.push(line(c.source, sources.length ? sources.join(', ') : c.notProvided, c));
   }
   return lines;
 }

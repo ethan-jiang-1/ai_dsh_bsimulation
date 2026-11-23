@@ -267,6 +267,44 @@ export const MUTANTS = [
     to: `    if (false) {`,
     suite: 'tests/lib/gates/adversarial-matrix.spec.mjs',
   },
+  {
+    id: 'M30',
+    name: 'caseFiles.stat swallows G18 escape as null',
+    file: 'packages/bizsim-pack/src/lib/read.mjs',
+    from: `    stat(target) {
+      const resolved = contained(target);
+      try {
+        return fs.statSync(resolved);
+      } catch (error) {
+        if (isMissingFsError(error)) return null;
+        throw error;
+      }
+    },`,
+    to: `    stat(target) {
+      try {
+        return fs.statSync(contained(target));
+      } catch {
+        return null;
+      }
+    },`,
+    suite: 'tests/lib/method/read.spec.mjs',
+  },
+  {
+    id: 'M31',
+    name: 'no-silent-error-collapse AST rule disabled',
+    file: 'checks/gates/document-only.mjs',
+    from: `    checkSilentErrorCollapse(sourceFile, rel, raw);`,
+    to: `    /* mutant: skip checkSilentErrorCollapse */`,
+    suite: 'tests/checks/gates/document-only.test.mjs',
+  },
+  {
+    id: 'M32',
+    name: 'no-unchecked-json-deref AST rule disabled',
+    file: 'checks/gates/document-only.mjs',
+    from: `    checkUncheckedJsonDeref(sourceFile, rel, raw);`,
+    to: `    /* mutant: skip checkUncheckedJsonDeref */`,
+    suite: 'tests/checks/gates/document-only.test.mjs',
+  },
 ];
 
 function git(args) {

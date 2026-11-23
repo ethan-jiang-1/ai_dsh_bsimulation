@@ -257,7 +257,8 @@ export function dshVersion(invocation) {
   try {
     return runDsh(invocation, ['--version'], { timeout: 90000 }).trim();
   } catch (error) {
-    return null;
+    if (error?.code === 'ENOENT' || error?.status !== undefined) return null;
+    throw error;
   }
 }
 
@@ -278,8 +279,9 @@ export function profileBundles(home, profile = DEFAULT_PROFILE) {
     const manifest = JSON.parse(fs.readFileSync(path.join(profileDir(home, profile), 'package.json'), 'utf8'));
     const bundles = manifest?.dsh?.profile?.bundles;
     return Array.isArray(bundles) ? bundles : null;
-  } catch {
-    return null;
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR' || error?.name === 'SyntaxError') return null;
+    throw error;
   }
 }
 

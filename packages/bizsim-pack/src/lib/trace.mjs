@@ -13,7 +13,7 @@ import {
   summarizeSessionLog,
 } from './session-log.mjs';
 import { mutateState, readState } from './state.mjs';
-import { caseFiles, finalFile } from './read.mjs';
+import { caseFiles, finalFile, readJsonObject } from './read.mjs';
 
 /** One owner, one error: the fast check and the locked repeat share it. */
 function assertNoForeignOwner(state, sessionId) {
@@ -93,8 +93,9 @@ function tableRows(files, file, limit = 20) {
     const header = tables[0] ? [`| ${tables[0].headers.join(' | ')} |`] : [];
     const body = data.map(({ cells }) => `| ${cells.join(' | ')} |`);
     return [...header, ...body].slice(-limit);
-  } catch {
-    return [];
+  } catch (error) {
+    if (error instanceof GrammarError || error?.code === 'ENOENT') return [];
+    throw error;
   }
 }
 
@@ -281,6 +282,7 @@ export function traceEvents(runDir, options = {}) {
   try {
     return sessionTimeline(lookup.log, options);
   } catch {
+    // bizsim-lint-allow no-silent-error-collapse: external session timeline degrades to empty array while traceFacts keeps logError
     return [];
   }
 }
@@ -383,6 +385,7 @@ export function childSessionsForRun(runDir, leadSessionId) {
   try {
     sessions = findWorkspaceSessions(runDir, { includeUnreadable: true });
   } catch {
+    // bizsim-lint-allow no-silent-error-collapse: child-session lookup returns empty list when DSH_HOME is unset
     return [];
   }
   return sessions
@@ -414,10 +417,6 @@ export function writeTrace(runDir) {
  */
 const SUMMARY_FILE = 'logs/session-summary.json';
 
-function summaryPath(runDir) {
-  return path.join(runDir, SUMMARY_FILE);
-}
-
 /**
  * Freeze the current projection into the run. Returns the written path, or null
  * when there is nothing to freeze (no link, or the log cannot be read). Never
@@ -447,10 +446,8 @@ export function freezeTraceSummary(runDir) {
 
 /** The frozen summary of a closed run, or null when none was taken. */
 export function readTraceSummary(runDir) {
-  try {
-    const record = JSON.parse(caseFiles(runDir).read(summaryPath(runDir)));
-    return record && record.schema === 1 && record.summary ? record : null;
-  } catch {
-    return null;
-  }
+  const res = readJsonObject(runDir, SUMMARY_FILE);
+  if (!res.ok) return null;
+  const record = res.value;
+  return record.schema === 1 && record.summary ? record : null;
 }

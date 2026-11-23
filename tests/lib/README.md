@@ -16,7 +16,7 @@ the group that owns the behavior, then register it here and in
 | `case/` | `pack-id`, `shipped-surface`, `compat`, `portability`, `case-tar`, `case-archive`, `case-export`, `adopt` | identity, portability, archive/export, staged adopt |
 | `delivery/` | `pack`, `publish` | one-page pack and FINAL/publish readiness |
 | `evidence/` | `trace`, `trace-run`, `session-log`, `session-adapter`, `replay`, `present-receipt` | trace, log adapter, replay, portable receipt |
-| `method/` | `document`, `md`, `calc`, `research` | the artifact grammar, the formula registry, approved research |
+| `method/` | `document`, `md`, `read`, `calc`, `research` | the artifact grammar, read containment/result contract, the formula registry, approved research |
 | `host/` | `host-apply`, `host-credentials`, `host-directory`, `host-publish`, `host-receipt`, `host-session-link`, `host-workspace` | host-half wiring and credential inheritance |
 | `cockpit/` | `cockpit`, `cockpit-cases`, `cockpit-process`, `brief-readiness`, `new-case`, `retired-entry-carrier` | projection, documents, new-case entry |
 

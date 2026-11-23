@@ -15,8 +15,11 @@ function runsIn(workspace) {
       .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && !entry.name.startsWith('_'))
       .map((entry) => path.join(root, entry.name))
       .filter(isRunDir);
-  } catch {
-    return [];
+  } catch (error) {
+    if (error?.code === 'symlink-runs' || error?.code === 'runs-not-directory' || error?.code === 'ENOENT' || error?.code === 'ENOTDIR') {
+      return [];
+    }
+    throw error;
   }
 }
 
@@ -88,8 +91,9 @@ function runInsideWorkspace(run, workspace) {
   let root;
   try {
     root = runSetDir(workspace);
-  } catch {
-    return false;
+  } catch (error) {
+    if (error?.code === 'symlink-runs' || error?.code === 'runs-not-directory' || error?.code === 'ENOENT') return false;
+    throw error;
   }
   if (canonicalPath(root) === canonicalPath(run)) return false;
   return insidePath(root, run);
@@ -126,6 +130,7 @@ function hostService(ctx, name) {
   try {
     return ctx?.get?.(name) ?? null;
   } catch {
+    // bizsim-lint-allow no-silent-error-collapse: host service lookup returns null when optional DSH service is absent
     return null;
   }
 }
@@ -134,8 +139,9 @@ function hostService(ctx, name) {
 function canonicalOrNull(value) {
   try {
     return typeof value === 'string' && value !== '' ? canonicalPath(value) : null;
-  } catch {
-    return null;
+  } catch (error) {
+    if (error?.name === 'GrammarError' || error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return null;
+    throw error;
   }
 }
 
@@ -168,6 +174,7 @@ export async function retirePriorViewers(ctx, { workspace, keep = null, candidat
   try {
     entity = (registry.list() ?? []).find((item) => canonicalOrNull(item?.path) === workspacePath) ?? null;
   } catch {
+    // bizsim-lint-allow no-silent-error-collapse: best-effort viewer retirement degrades cleanly when registry query fails
     return [];
   }
   if (!entity || !Array.isArray(entity.sessionIds)) return [];

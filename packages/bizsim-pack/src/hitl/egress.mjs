@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { caseFiles } from '../lib/read.mjs';
+import { caseFiles, readJsonObject } from '../lib/read.mjs';
 
 const WEB_TOOLS = new Set(['web_fetch', 'web_search']);
 const FROZEN_PHASES = ['reviewed', 'candidates', 'validated', 'closed'];
@@ -25,13 +25,11 @@ const SHELL_CHAIN = /[;|`]|&&|\$\(/;
 /** The restricted/secret source a readable ledger declares, or null. */
 function restrictedSourceOf(runDir) {
   if (typeof runDir !== 'string' || runDir.trim() === '') return null;
-  try {
-    const ledger = JSON.parse(caseFiles(runDir).read(path.join(runDir, 'basis/sources.json')));
-    const sources = Array.isArray(ledger?.sources) ? ledger.sources : [];
-    return sources.find((source) => source?.sensitivity === 'restricted' || source?.sensitivity === 'secret') ?? null;
-  } catch {
-    return null;
-  }
+  const res = readJsonObject(runDir, 'basis/sources.json');
+  if (res.status === 'absent') return null;
+  if (!res.ok) return { source_id: 'basis/sources.json', sensitivity: res.status };
+  const sources = Array.isArray(res.value.sources) ? res.value.sources : [];
+  return sources.find((source) => source?.sensitivity === 'restricted' || source?.sensitivity === 'secret') ?? null;
 }
 
 /**
@@ -56,20 +54,19 @@ export function webEgressDecision(runDir, toolName, args = {}) {
   if (!WEB_TOOLS.has(toolName)) return null;
   if (typeof runDir !== 'string' || runDir.trim() === '') return null;
 
-  let state;
-  try {
-    state = JSON.parse(caseFiles(runDir).read(path.join(runDir, 'state.json')));
-  } catch {
-    return null;
+  const stateRes = readJsonObject(runDir, 'state.json');
+  if (stateRes.status === 'escaped' || stateRes.status === 'corrupt') {
+    return { kind: 'deny', reason: `web access denied: state.json is ${stateRes.status}` };
   }
+  if (!stateRes.ok) return null;
+  const state = stateRes.value;
   if (!Number.isInteger(state.run_schema_version) || state.run_schema_version < 2) return null;
 
-  let ledger;
-  try {
-    ledger = JSON.parse(caseFiles(runDir).read(path.join(runDir, 'basis/sources.json')));
-  } catch (error) {
-    return { kind: 'deny', reason: `web access denied: the v2+ source ledger is unreadable (${error.message})` };
+  const ledgerRes = readJsonObject(runDir, 'basis/sources.json');
+  if (!ledgerRes.ok) {
+    return { kind: 'deny', reason: `web access denied: the v2+ source ledger is unreadable (${ledgerRes.error.message})` };
   }
+  const ledger = ledgerRes.value;
   const sources = Array.isArray(ledger?.sources) ? ledger.sources : null;
   if (!sources) {
     return { kind: 'deny', reason: 'web access denied: the v2+ source ledger has no sources array' };
