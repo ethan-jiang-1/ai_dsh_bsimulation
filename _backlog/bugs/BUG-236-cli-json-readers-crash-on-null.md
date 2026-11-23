@@ -51,7 +51,7 @@ none: `no-unchecked-json-deref` 当前只检查 `JSON.parse(...).prop` 单句形
 ## 红绿证据
 
 - 先红: `node --test --test-name-pattern="calc, research, and import fail with explicit object-JSON errors on null JSON instead of TypeError" tests/cli/adversarial-matrix.e2e.mjs` -> fail (`bsim: Cannot read properties of null (reading 'derived')`)
-- 后绿: 同一命令 + `tests/cli/calc.e2e.mjs` + `tests/cli/export.e2e.mjs` + `tests/lib/method/research.e2e.mjs` -> pass
+- 后绿: 同一命令 + `tests/cli/calc.e2e.mjs` + `tests/cli/export.e2e.mjs` + `tests/lib/method/research.e2e.mjs` + `tests/lib/case/case-export.spec.mjs` -> pass (37/37)
 - 变异: `pnpm backlog:prove-red BUG-236-cli-json-readers-crash-on-null`（反向补丁见下）
 
 ```diff
@@ -85,7 +85,7 @@ index 472d3ae8..57dce1b4 100644
      const values = numericBasisValues(basis.items);
      for (const entry of model.derived) {
 diff --git b/packages/bizsim-pack/src/lib/case-export.mjs a/packages/bizsim-pack/src/lib/case-export.mjs
-index 2ea12a6b..d3f9c787 100644
+index d48b5c42..d3f9c787 100644
 --- b/packages/bizsim-pack/src/lib/case-export.mjs
 +++ a/packages/bizsim-pack/src/lib/case-export.mjs
 @@ -9,7 +9,6 @@ import {
@@ -96,22 +96,7 @@ index 2ea12a6b..d3f9c787 100644
  import { readState } from './state.mjs';
  import { readTar, writeTar } from './case-tar.mjs';
  
-@@ -96,13 +95,9 @@ export function importCase(archiveFile, targetDir) {
-       const entries = readTar(archiveFile);
-       const manifestData = entries.get(MANIFEST_NAME);
-       if (!manifestData) throw new Error(`archive has no ${MANIFEST_NAME}`);
--      const manifestParsed = parseJsonObject(manifestData.toString('utf8'), MANIFEST_NAME);
--      if (!manifestParsed.ok) {
--        throw new Error(`invalid case manifest: ${manifestParsed.error.message}`);
--      }
-       let manifest;
-       try {
--        manifest = validateManifest(manifestParsed.value);
-+        manifest = validateManifest(JSON.parse(manifestData.toString('utf8')));
-       } catch (error) {
-         throw new Error(`invalid case manifest: ${error.message}`);
-       }
-@@ -121,11 +116,12 @@ export function importCase(archiveFile, targetDir) {
+@@ -117,11 +116,12 @@ export function importCase(archiveFile, targetDir) {
        if (!entries.has('state.json') || !entries.has('RUN_RECORD.md')) {
          throw new Error('archive is not a case: state.json and RUN_RECORD.md are required');
        }

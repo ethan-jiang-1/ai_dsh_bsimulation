@@ -96,13 +96,9 @@ export function importCase(archiveFile, targetDir) {
       const entries = readTar(archiveFile);
       const manifestData = entries.get(MANIFEST_NAME);
       if (!manifestData) throw new Error(`archive has no ${MANIFEST_NAME}`);
-      const manifestParsed = parseJsonObject(manifestData.toString('utf8'), MANIFEST_NAME);
-      if (!manifestParsed.ok) {
-        throw new Error(`invalid case manifest: ${manifestParsed.error.message}`);
-      }
       let manifest;
       try {
-        manifest = validateManifest(manifestParsed.value);
+        manifest = validateManifest(JSON.parse(manifestData.toString('utf8')));
       } catch (error) {
         throw new Error(`invalid case manifest: ${error.message}`);
       }
