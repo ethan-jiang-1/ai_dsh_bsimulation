@@ -14,13 +14,13 @@
 ## Delivery Record
 
 - 外部行为: `bsim import` refuses a symlinked `<workspace>` parent when importing into `<workspace>/runs/<case>` instead of writing outside the named workspace (`BUG-226`).
-- 影响面: `packages/bizsim-pack/src/lib/case-export.mjs`, `tests/cli/export.e2e.mjs`, `checks/test/suite-census.json`
+- 影响面: `packages/bizsim-pack/src/lib/case-export.mjs`, `tests/cli/export.e2e.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`
 - 验收面: L0
 - 证据等级: deterministic test
-- 实际跑了什么: `node --test tests/cli/export.e2e.mjs tests/lib/case/case-export.spec.mjs tests/lib/case/compat.e2e.mjs` (33/33 PASS)
+- 实际跑了什么: `node --test tests/cli/export.e2e.mjs tests/lib/case/case-export.spec.mjs tests/lib/case/compat.e2e.mjs` (33/33 PASS), `pnpm backlog:prove-red BUG-226-import-symlink-workspace`, `pnpm verify` (21 gates)
 - 证据坐标: `tests/cli/export.e2e.mjs#L227-L244`, `packages/bizsim-pack/src/lib/case-export.mjs#L84-L90`
-- 先红检查: `import refuses a symlinked workspace parent directory` failed RED (`actual: 0`) before `case-export.mjs` edit
-- 未执行的检查: `pnpm verify`, `pnpm backlog:prove-red BUG-226-import-symlink-workspace` (scheduled on clean tree post re-cut)
+- 先红检查: `import refuses a symlinked workspace parent directory` failed RED (`actual: 0`) before `case-export.mjs` edit and via `prove-red` reverse patch
+- 未执行的检查: none (all relevant suites, `prove-red`, and `pnpm verify` run on clean tree)
 
 ## Deviation Register
 
