@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P1
-fix: none
+fix: publish-receipt-audit
 ---
 
 # BUG-240: publish-reads-receipt-before-containment-check
@@ -77,15 +77,40 @@ EOF
 
 ## 红绿证据
 
-- 先红: 补丁合入前执行上述回归测试
-- 后绿: 修复后同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-240`
+- 先红: `node --test --test-name-pattern="publishRun logs a FAIL audit row and names receipt when present.jsonl is EISDIR or escapes case" tests/lib/evidence/present-receipt.spec.mjs` -> fail (`checks.md` unmodified)
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-240-publish-reads-receipt-before-containment-check`
 
 ```diff
+diff --git b/packages/bizsim-pack/src/lib/publish.mjs a/packages/bizsim-pack/src/lib/publish.mjs
+index c73dc5a9..ffa0247e 100644
+--- b/packages/bizsim-pack/src/lib/publish.mjs
++++ a/packages/bizsim-pack/src/lib/publish.mjs
+@@ -148,17 +148,12 @@ export function publishRun(runDir) {
+     fail(runDir, 'cannot publish: session_id not linked; run bsim session <run> --id <sessionId>');
+   }
+ 
+-  const receiptFile = receiptPath(runDir);
++  const receipt = findPresentReceipt(runDir, state.session_id, 'deliverables/FINAL.md');
+   const receiptContainment = findReceiptContainmentError(runDir, state.session_id);
++  const receiptFile = receiptPath(runDir);
+   if (receiptContainment) {
+     fail(runDir, `${receiptContainment.message} (cannot publish from receipt at ${receiptFile})`);
+   }
+-  let receipt;
+-  try {
+-    receipt = findPresentReceipt(runDir, state.session_id, 'deliverables/FINAL.md');
+-  } catch (error) {
+-    fail(runDir, `receipt file at ${receiptFile} is unreadable: ${error.message}`);
+-  }
+   const lookup = describeSessionLookup(state.session_id);
+ 
+   // A readable log is the evidence; a receipt only has to corroborate it.
 ```
 
 ## 修复关联
 
+- 修复变更：`publish-receipt-audit`
 - `packages/bizsim-pack/src/lib/publish.mjs` (`publishRun`, `fail`)
 - `packages/bizsim-pack/src/lib/present-receipt.mjs` (`findPresentReceipt`, `findReceiptContainmentError`, `readPresentReceipts`)
 - `tests/lib/evidence/present-receipt.spec.mjs`

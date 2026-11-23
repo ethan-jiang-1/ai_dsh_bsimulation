@@ -555,7 +555,7 @@
     },
     "tests/lib/evidence/present-receipt.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 10
     },
     "tests/lib/evidence/replay.spec.mjs": {
       "lane": "spec",

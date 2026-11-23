@@ -148,11 +148,16 @@ export function publishRun(runDir) {
     fail(runDir, 'cannot publish: session_id not linked; run bsim session <run> --id <sessionId>');
   }
 
-  const receipt = findPresentReceipt(runDir, state.session_id, 'deliverables/FINAL.md');
-  const receiptContainment = findReceiptContainmentError(runDir, state.session_id);
   const receiptFile = receiptPath(runDir);
+  const receiptContainment = findReceiptContainmentError(runDir, state.session_id);
   if (receiptContainment) {
     fail(runDir, `${receiptContainment.message} (cannot publish from receipt at ${receiptFile})`);
+  }
+  let receipt;
+  try {
+    receipt = findPresentReceipt(runDir, state.session_id, 'deliverables/FINAL.md');
+  } catch (error) {
+    fail(runDir, `receipt file at ${receiptFile} is unreadable: ${error.message}`);
   }
   const lookup = describeSessionLookup(state.session_id);
 

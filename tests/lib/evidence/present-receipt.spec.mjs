@@ -12,6 +12,7 @@ import {
   readPresentReceipts,
 } from '../../../packages/bizsim-pack/src/lib/present-receipt.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
+import { publishRun } from '../../../packages/bizsim-pack/src/lib/publish.mjs';
 import { freshRun } from '../../helpers/run.mjs';
 
 const SESSION = 'session-receipt-0001';
@@ -79,6 +80,50 @@ test('an escaping receipt file is refused, not followed', () => {
       (error) => /G18|contain|symlink/i.test(String(error.message)),
       'an escaping receipt file must be refused, not read',
     );
+  } finally {
+    fs.rmSync(outside, { force: true });
+  }
+});
+
+test('publishRun logs a FAIL audit row and names receipt when present.jsonl is EISDIR or escapes case', () => {
+  const makeClosedRun = () => {
+    const runDir = caseWithSession();
+    mutateState(runDir, (state) => {
+      state.phase = 'closed';
+      state.status = 'closed_unpublished';
+    });
+    fs.mkdirSync(path.join(runDir, 'deliverables'), { recursive: true });
+    fs.writeFileSync(path.join(runDir, 'deliverables/FINAL.md'), '# FINAL\n', 'utf8');
+    return runDir;
+  };
+
+  // Case 1: logs/present.jsonl is a directory (EISDIR).
+  const dirRun = makeClosedRun();
+  fs.mkdirSync(path.join(dirRun, 'logs/present.jsonl'), { recursive: true });
+  const beforeDirChecks = fs.readFileSync(path.join(dirRun, 'logs/checks.md'), 'utf8');
+  assert.throws(
+    () => publishRun(dirRun),
+    (error) => /receipt|unreadable|EISDIR/i.test(String(error?.message)),
+  );
+  const afterDirChecks = fs.readFileSync(path.join(dirRun, 'logs/checks.md'), 'utf8');
+  assert.notEqual(afterDirChecks, beforeDirChecks);
+  assert.match(afterDirChecks.slice(beforeDirChecks.length), /\|\s*publish\s*\|\s*FAIL\s*\|/);
+
+  // Case 2: logs/present.jsonl is an escaping symlink (G18).
+  const symRun = makeClosedRun();
+  const outside = path.join(path.dirname(symRun), `outside-publish-receipt-${process.pid}.jsonl`);
+  fs.writeFileSync(outside, '{"schema":1,"session_id":"session-receipt-0001","seq":1,"path":"deliverables/FINAL.md"}\n', 'utf8');
+  fs.mkdirSync(path.join(symRun, 'logs'), { recursive: true });
+  fs.symlinkSync(outside, path.join(symRun, 'logs/present.jsonl'));
+  try {
+    const beforeSymChecks = fs.readFileSync(path.join(symRun, 'logs/checks.md'), 'utf8');
+    assert.throws(
+      () => publishRun(symRun),
+      (error) => /G18|symlink/i.test(String(error?.message)) && /cannot publish from receipt/i.test(String(error?.message)),
+    );
+    const afterSymChecks = fs.readFileSync(path.join(symRun, 'logs/checks.md'), 'utf8');
+    assert.notEqual(afterSymChecks, beforeSymChecks);
+    assert.match(afterSymChecks.slice(beforeSymChecks.length), /\|\s*publish\s*\|\s*FAIL\s*\|/);
   } finally {
     fs.rmSync(outside, { force: true });
   }
