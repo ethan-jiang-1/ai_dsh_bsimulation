@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P2
 fix: digest-fail-closed-readers
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:b546f7cb-f4c8-4ca7-b8a7-1b484f4151de
+review_note: pnpm backlog:prove-red BUG-237-digest-swallows-corrupt-state-and-sources: RED -> GREEN; subagent:b546f7cb PASS
 ---
 
 # BUG-237: bsim digest 吞掉损坏 state.json 与 null sources.json 并静默产出错误 v1 摘要
