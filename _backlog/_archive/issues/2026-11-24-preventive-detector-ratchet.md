@@ -1,7 +1,11 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-24
 type: Task
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:cfe52573-1f00-418c-9243-f0405d16f883
+review_note: AC1: checks/gates/document-only.mjs + tests/checks/gates/document-only.test.mjs + packages/bizsim-pack/src/lib/gates/assessment.mjs; AC2: checks/gates/document-only.mjs + tests/checks/gates/document-only.test.mjs + packages/bizsim-pack/src/lib/gates/sources.mjs; AC3: checks/gates/static-shapes.mjs + packages/bizsim-pack/src/client/react.mjs + tests/checks/gates/static-shapes.test.mjs + node checks/verify/typecheck.mjs; AC4: checks/mutants/run.mjs#M37-M42 (42/42 KILLED) + 345/345 gate tests + subagent cfe52573 PASS
 ---
 
 # Issue: 预防性检测棘轮收紧（AST 吞错/解引用扩展 + STRICT_FILES 扩表 + 回归 Mutant）
@@ -60,4 +64,4 @@ type: Task
 
 ## 落地关联
 
-- change: `preventive-detector-ratchet` (proposed)
+- change: `preventive-detector-ratchet` (archived 2026-11-24)

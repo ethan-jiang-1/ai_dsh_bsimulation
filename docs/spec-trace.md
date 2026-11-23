@@ -54,6 +54,10 @@ block instead of scanning the whole table.
 | deployment | Doctor reports the recorded mode and confinement | `tests/cli/doctor-checks.e2e.mjs` :: doctor names the profile mode and warns when a shared profile is unconfined |
 | deployment | Run-set bootstrap files are created, never followed | `tests/cli/init-workspace.e2e.mjs` :: a dangling run-set bootstrap symlink is not followed |
 | cockpit | An unreadable case row is named on its card | `tests/contracts/cockpit-client.spec.mjs` :: a malformed case row renders its error and does not offer a failing open |
+| cockpit | Workspace run-settings reader rejects symlinks and non-object JSON | `tests/lib/cockpit/reachability.spec.mjs` :: readRunSettingsResult rejects null, array, and symlinked _run-settings.json as settings-unreadable |
+| cockpit | Cockpit cases reader refuses unreadable runs directories consistently with bsim list | `tests/cli/cross-consumer-dirty-home.e2e.mjs` :: unreadable runs directory EACCES fails closed across bsim list, readCases, and /bizsim/cases |
+| cockpit | Cockpit surface tabs tolerate null settings and null readiness without crashing | `tests/lib/cockpit/reachability.spec.mjs` :: SettingsTab and ProcessTab render without throwing when settings or readiness is null |
+| cockpit | Client case actions fall back to HTTP status on non-JSON error responses | `tests/contracts/cockpit-client.spec.mjs` :: openCase and createNewCase fall back to HTTP status when error response body is not JSON |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.e2e.mjs` :: FINAL outcome cannot contradict the disposition |
@@ -139,6 +143,13 @@ block instead of scanning the whole table.
 | run-gates | Repository domain linter enforces case I/O and invariant boundaries via AST | `tests/checks/gates/document-only.test.mjs` :: a bare case read or write in any case-domain module fails no-raw-case-fs |
 | run-gates | AST domain linter enforces no-silent-error-collapse and no-unchecked-json-deref | `tests/checks/gates/document-only.test.mjs` :: no-silent-error-collapse and no-unchecked-json-deref catch silent collapse and raw JSON derefs |
 | run-gates | Static shape gate enforces strictNullChecks over core boundary modules | `tests/checks/gates/static-shapes.test.mjs` :: strictFiles check catches unguarded nullable dereferences and fails on missing strict targets |
+| run-gates | Adoption guard verification inspects brief.call.recommendation and fails closed on corrupt DECISION.json | `tests/lib/run/adoption-guard.e2e.mjs` :: corrupt or null DECISION.json fails closed on adoption |
+| run-gates | Artifact grammar parser enforces exact inline code delimiters, whitespace-only closing fences, comment reopen re-stripping, and G11 delimiter row width | `tests/lib/gates/grammar-combinatorial.spec.mjs` :: multiline comment reopen on closing line and fence line with trailing text stay invisible |
+| run-gates | Publish failure audit covers receipt containment and read errors | `tests/lib/delivery/publish.spec.mjs` :: G17/G18: publish rejects a cross-workspace receipt or escaping symlink receipt naming its rule id |
+| run-gates | Basis gate fails closed on corrupt, missing, or escaped state.json | `tests/lib/gates/adversarial-matrix.spec.mjs` :: checkBasis fails closed when state.json is corrupt or symlink-escaped even with valid BASIS artifacts |
+| run-gates | Manual drift distinguishes unreadable manual files from missing files | `tests/lib/run/run.spec.mjs` :: manualDrift classifies EACCES and EISDIR manual files as unreadable, not missing |
+| run-gates | AST error-collapse and JSON-dereference rules cover tail fallbacks, empty containers, and multi-statement JSON.parse | `tests/checks/gates/document-only.test.mjs` :: no-silent-error-collapse and no-unchecked-json-deref catch silent collapse and raw JSON derefs |
+| run-gates | Strict null-check floor includes client surfaces and Bug-227..247 domain modules | `tests/checks/gates/static-shapes.test.mjs` :: strictFiles check catches unguarded nullable dereferences and fails on missing strict targets |
 | deployment | Setup resolves the default workspace | `tests/cli/setup.e2e.mjs` :: setup --create makes a missing workspace and refuses without it |
 | deployment | Run-set discovery resolves a workspace | `tests/cli/read-path.e2e.mjs` :: an explicit workspace resolves to its runs container |
 | deployment | bsim start resolves a workspace and launches the profile | `tests/cli/start.e2e.mjs` :: start --dry-run plans the native profile launch with BSIM_WORKSPACE |
@@ -159,6 +170,8 @@ block instead of scanning the whole table.
 | deployment | Every DSH-owned home is a protected root | `tests/cli/init-workspace.e2e.mjs` :: init refuses the default global home even when another DSH_HOME is configured |
 | deployment | Setup verifies the profile dependency and preset skills | `tests/cli/setup.e2e.mjs` :: setup refuses a pack layer with no preset skills |
 | deployment | A case move judges the path components it was named | `tests/cli/commands-errors.e2e.mjs` :: migrate-case refuses a symlinked target parent |
+| deployment | bsim adopt rejects overlapping source and target paths before staging | `tests/cli/adopt.e2e.mjs` :: adopt refuses when target workspace is inside source case |
+| deployment | Archive restore refuses symlinked or non-object sidecar metadata | `tests/lib/case/case-archive.spec.mjs` :: restore refuses a symlinked or non-object archive sidecar |
 | run-protocol | Phases advance only through bsim | `tests/cli/surface.e2e.mjs` :: advance refuses a phase jump and leaves state unchanged |
 | run-protocol | state.json has exactly one writer | `tests/cli/concurrency.e2e.mjs` :: a held lock fails a second writer closed, then the writer proceeds |
 | run-protocol | BP and Basis are frozen | `tests/lib/run/run.spec.mjs` :: structure gate rejects a Basis changed after freeze |
@@ -222,6 +235,13 @@ block instead of scanning the whole table.
 | run-protocol | Case lifecycle moves, identity transfers, and external outputs use shared operation skeletons | `tests/cli/adopt.e2e.mjs` :: adopt refuses a symlinked target workspace/runs parent and a symlinked source |
 | run-protocol | Case and JSON readers return discriminated ReadResult states without swallowing escapes | `tests/lib/method/read.spec.mjs` :: readTextResult and readJsonObject discriminate ok, absent, escaped, corrupt, and unreadable |
 | run-protocol | Core boundary modules declare nullable signatures, branded path types, and exhaustive switches | `tests/lib/method/read.spec.mjs` :: assertNever rejects unexpected discriminated variants |
+| run-protocol | State mutation commits state.json and derived CURRENT.md atomically | `tests/lib/run/state.e2e.mjs` :: mutateState does not commit state.json when deriving CURRENT.md fails |
+| run-protocol | Rerun directory rotation rejects target collisions and rolls back partial moves | `tests/lib/run/failure-rerun.e2e.mjs` :: rerun leaves all iteration directories intact when history target already collides |
+| run-protocol | HITL web egress guard fails closed on non-object research/plan.json | `tests/cli/cross-consumer-dirty-home.e2e.mjs` :: webEgressDecision denies null-JSON research/plan.json without throwing |
+| run-protocol | Calc, research, and archive import readers reject non-object JSON explicitly | `tests/cli/adversarial-matrix.e2e.mjs` :: calc, research, and import fail with explicit object-JSON errors on null JSON instead of TypeError |
+| run-protocol | Basis digest calculation fails closed on corrupt state or non-object sources ledger | `tests/cli/adversarial-matrix.e2e.mjs` :: bsim digest refuses corrupt state.json and non-object sources.json |
+| run-protocol | Session log streaming readers skip non-object JSONL rows without crashing | `tests/lib/evidence/session-log.spec.mjs` :: skips non-object JSONL rows such as null, scalars, and arrays without crashing |
+| run-protocol | Formula calculation accepts only finite numbers and non-empty numeric strings | `tests/lib/method/calc.spec.mjs` :: computeMetric rejects null, empty string, boolean, and array parameters as not numeric |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/gates/scenario.spec.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/gates/scenario.spec.mjs` :: derived metrics need a formula and a B-* input |
 | scenario-model | Derived metrics use a registered formula | `tests/lib/method/calc.spec.mjs` :: the registered formulas compute their declared values |

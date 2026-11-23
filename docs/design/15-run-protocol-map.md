@@ -16,12 +16,14 @@ Read with [50-run-state](50-run-state.md).
 - `Phases advance only through bsim`
 - `state.json has exactly one writer`
 - `BP and Basis are frozen`
+- `State mutation commits state.json and derived CURRENT.md atomically`
 - `A frozen BP copy names its source`
 - `Runs are listed without selecting a latest`
 - `The run index is derived data`
 - `The run-set index is manual and derived`
 - `A run's identity record is write-once`
 - `A current run's rerun is a material iteration`
+- `Rerun directory rotation rejects target collisions and rolls back partial moves`
 
 ## Human control and decisions
 
@@ -62,7 +64,9 @@ Read with [70-feedback-and-traces](70-feedback-and-traces.md).
 - `Feedback carries a finite route`
 - `Research results are recorded with provenance`
 - `Current research is one approved, frozen batch`
+- `HITL web egress guard fails closed on non-object research/plan.json`
 - `Session-log access uses one supported-generation adapter`
+- `Session log streaming readers skip non-object JSONL rows without crashing`
 - `A closed run keeps a frozen trace summary`
 - `The effective agent preset is the last selection event`
 - `The trace gate identifies a Lead run without prompt prose`
@@ -89,6 +93,8 @@ Read with [80-case-data](80-case-data.md) and [66-standalone](../guides/66-stand
 Read with [66-standalone](../guides/66-standalone.md) and [65-release](../guides/65-release.md).
 
 - `bsim calc reads only numeric basis values`
+- `Formula calculation accepts only finite numbers and non-empty numeric strings`
+- `Basis digest calculation fails closed on corrupt state or non-object sources ledger`
 - `Export writes a verifiable case package`
 - `Import verifies a package and creates a new case`
 - `An imported case carries no foreign session pointer`
@@ -97,6 +103,7 @@ Read with [66-standalone](../guides/66-standalone.md) and [65-release](../guides
 - `Case-domain commands and helpers read and write through contained channels`
 - `Case lifecycle moves, identity transfers, and external outputs use shared operation skeletons`
 - `Case and JSON readers return discriminated ReadResult states without swallowing escapes`
+- `Calc, research, and archive import readers reject non-object JSON explicitly`
 - `Core boundary modules declare nullable signatures, branded path types, and exhaustive switches`
 
 ## Human-facing protocol

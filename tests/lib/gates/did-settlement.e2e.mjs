@@ -198,7 +198,7 @@ test('the final gate names a missing section and each malformed evidence-map row
     ['missing table', (text) => text, /needs a source-map table/],
     ['missing column', (text, row) => text
       .replace('| claim | basis | judgment | decision | evidence |', '| claim | basis | judgment | decision |')
-      .replace('|---|---|---|---|---|', '|---|---|---|---|')
+      .replace(/\n\|---\|---\|---\|---\|---\|\n/, '\n|---|---|---|---|\n')
       .replace(row, row.replace(/ \| [^|\n]+ \|$/, ' |')), /needs claim, basis, judgment, decision, and evidence columns/],
     ['no rows', (text) => text.replace(/\| summary \|[^\n]+/, ''), /has no source-map row/],
     ['no claim', (text, row) => text.replace(row, row.replace('| summary |', '|  |')), /row has no claim/],
