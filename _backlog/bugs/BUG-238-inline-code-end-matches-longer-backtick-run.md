@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P2
-fix: none
+fix: document-grammar-fail-closed
 ---
 
 # BUG-238: document.mjs inlineCodeEnd 匹配更长反引号前缀导致 G21/G10 行内代码提前闭合
@@ -39,8 +39,10 @@ none: 组合测试与 M17 只覆盖了单/双反引号普通情形，未覆盖�
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: 与 `BUG-231`（`scanStructure` 多行状态流）同在 `document.mjs`，但属于 `inlineCodeEnd` 行内定界符长度匹配独立函数机制。
+- 编组: cluster
+- 共同契约: see `BUG-231-document-comment-reopen-and-fence-close`
+- 同组: `BUG-231-document-comment-reopen-and-fence-close`, `BUG-244-parse-document-table-comment-and-delimiter-width`, `BUG-238-inline-code-end-matches-longer-backtick-run`
+- 不并组: none
 
 ## 修好判据
 
@@ -50,14 +52,45 @@ none: 组合测试与 M17 只覆盖了单/双反引号普通情形，未覆盖�
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="inlineCodeEnd matches only exact-length backtick runs" tests/lib/gates/grammar-combinatorial.spec.mjs` -> fail (`actual: [ 'Should Be Hidden' ]`)
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-238-inline-code-end-matches-longer-backtick-run`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/document.mjs a/packages/bizsim-pack/src/lib/document.mjs
+index e8e82650..2e245045 100644
+--- b/packages/bizsim-pack/src/lib/document.mjs
++++ a/packages/bizsim-pack/src/lib/document.mjs
+@@ -32,24 +32,15 @@ export const RULE = Object.freeze({
+ 
+ /**
+  * G10/G21: the exclusive end of an inline backtick code span that starts at
+- * `start`. A run of N backticks opens the span and the next run of exactly N
++ * `start`. A run of N backticks opens the span and the next run of at least N
+  * closes it; an unclosed span returns -1 and stays literal text.
+  */
+ function inlineCodeEnd(line, start) {
+   let run = 1;
+   while (line[start + run] === '`') run += 1;
+-  let pos = start + run;
+-  while (pos < line.length) {
+-    if (line[pos] !== '`') {
+-      pos += 1;
+-      continue;
+-    }
+-    let end = pos + 1;
+-    while (line[end] === '`') end += 1;
+-    if (end - pos === run) return end;
+-    pos = end;
+-  }
+-  return -1;
++  const delim = '`'.repeat(run);
++  const close = line.indexOf(delim, start + run);
++  return close < 0 ? -1 : close + run;
+ }
 ```
 
 ## 修复关联
 
+- 修复变更：`document-grammar-fail-closed`
 - 涉及路径：`packages/bizsim-pack/src/lib/document.mjs`、`tests/lib/gates/grammar-combinatorial.spec.mjs`

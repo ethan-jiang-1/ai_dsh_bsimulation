@@ -615,7 +615,7 @@
     },
     "tests/lib/gates/grammar-combinatorial.spec.mjs": {
       "lane": "spec",
-      "tests": 9
+      "tests": 11
     },
     "tests/lib/gates/grammar-corpus.spec.mjs": {
       "lane": "spec",
@@ -671,7 +671,7 @@
     },
     "tests/lib/method/document.spec.mjs": {
       "lane": "spec",
-      "tests": 20
+      "tests": 21
     },
     "tests/lib/method/md.spec.mjs": {
       "lane": "spec",

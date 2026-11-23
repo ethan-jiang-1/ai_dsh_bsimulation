@@ -202,3 +202,39 @@ test('a required section is not satisfied by a deeper heading', () => {
   assert.equal(sectionTable('### Basis Items\n\n| a |\n|---|\n| 1 |\n', 'Basis Items'), null);
 });
 
+test('parseDocument preserves tables after commented pipe lines and rejects G11 mismatched delimiter widths', () => {
+  const afterCommentedPipe = [
+    '## Basis Items',
+    '',
+    '<!-- old table',
+    '| fake | col | -->',
+    '| a | b |',
+    '|---|---|',
+    '| 1 | 2 |',
+  ].join('\n');
+  const table = sectionTable(afterCommentedPipe, 'Basis Items');
+  assert.ok(table, 'table immediately following commented pipe line must remain visible');
+  assert.deepEqual(table.headers, ['a', 'b']);
+  assert.deepEqual(table.data, [['1', '2']]);
+
+  // A second real table after a commented pipe line still triggers G13.
+  const twoTables = [
+    '## Basis Items',
+    '',
+    '| a | b |',
+    '|---|---|',
+    '| 1 | 2 |',
+    '<!-- | fake | -->',
+    '| c | d |',
+    '|---|---|',
+    '| 3 | 4 |',
+  ].join('\n');
+  assert.throws(() => sectionTable(twoTables, 'Basis Items'), /G13/);
+
+  // Delimiter row width mismatch must fail with G11.
+  const shortDelim = '## Basis Items\n\n| a | b |\n|---|\n| 1 | 2 |\n';
+  assert.throws(() => sectionTable(shortDelim, 'Basis Items'), /G11/);
+  const wideDelim = '## Basis Items\n\n| a | b |\n|---|---|---|\n| 1 | 2 |\n';
+  assert.throws(() => sectionTable(wideDelim, 'Basis Items'), /G11/);
+});
+

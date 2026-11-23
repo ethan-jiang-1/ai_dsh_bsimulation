@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P1
-fix: none
+fix: document-grammar-fail-closed
 ---
 
 # BUG-244: parse-document-table-comment-and-delimiter-width
@@ -52,8 +52,10 @@ EOF
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-231: different `document.mjs` stage (`scanStructure` comment/fence scanner); BUG-238: different helper (`inlineCodeEnd`)
+- 编组: cluster
+- 共同契约: see `BUG-231-document-comment-reopen-and-fence-close`
+- 同组: `BUG-231-document-comment-reopen-and-fence-close`, `BUG-244-parse-document-table-comment-and-delimiter-width`, `BUG-238-inline-code-end-matches-longer-backtick-run`
+- 不并组: none
 
 ## 修好判据
 
@@ -62,15 +64,42 @@ EOF
 
 ## 红绿证据
 
-- 先红: 补丁合入前执行上述回归测试
-- 后绿: 修复后同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-244`
+- 先红: `node --test --test-name-pattern="parseDocument preserves tables after commented pipe lines and rejects G11 mismatched delimiter widths" tests/lib/method/document.spec.mjs` -> fail (`table immediately following commented pipe line must remain visible`)
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-244-parse-document-table-comment-and-delimiter-width`
 
 ```diff
+diff --git b/packages/bizsim-pack/src/lib/document.mjs a/packages/bizsim-pack/src/lib/document.mjs
+index e8e82650..2e245045 100644
+--- b/packages/bizsim-pack/src/lib/document.mjs
++++ a/packages/bizsim-pack/src/lib/document.mjs
+@@ -409,7 +409,7 @@ export function parseDocument(text) {
+   const sectionOfLine = (line) => sectionAt({ sections }, line);
+   for (let index = 0; index < lines.length; index += 1) {
+     if (flags[index] || !isTableLine(visible[index])) continue;
+-    if (index > 0 && isTableLine(visible[index - 1]) && !flags[index - 1]) continue;
++    if (index > 0 && isTableLine(lines[index - 1]) && !flags[index - 1]) continue;
+     const start = index;
+     const rows = [];
+     while (index < lines.length && !flags[index] && isTableLine(visible[index])) {
+@@ -425,10 +425,9 @@ export function parseDocument(text) {
+       continue;
+     }
+     const width = cells[0].length;
+-    for (let row = 1; row < cells.length; row += 1) {
++    for (let row = 2; row < cells.length; row += 1) {
+       if (cells[row].length !== width) {
+-        const rowLabel = row === 1 ? 'delimiter row' : `row ${row - 1}`;
+-        targetIssues.push({ rule: RULE.WIDTH, message: `table under ${label} ${rowLabel} has ${cells[row].length} cells, header has ${width}` });
++        targetIssues.push({ rule: RULE.WIDTH, message: `table under ${label} row ${row - 1} has ${cells[row].length} cells, header has ${width}` });
+       }
+     }
+     const table = { headers: cells[0].map((cell) => cell.toLowerCase()), data: cells.slice(2), startLine: start, endLine: index };
 ```
 
 ## 修复关联
 
+- 修复变更：`document-grammar-fail-closed`
 - `packages/bizsim-pack/src/lib/document.mjs` (`parseDocument`)
 - `packages/bizsim-pack/src/lib/md.mjs` (`sectionTable`)
 - `tests/lib/method/document.spec.mjs`

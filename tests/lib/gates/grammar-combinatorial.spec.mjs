@@ -84,3 +84,34 @@ test('the combinatorial cases parse without phantom G4/G21', () => {
     assert.deepEqual(rulesOf(text), [], `unexpected issues for: ${JSON.stringify(text)}`);
   }
 });
+
+test('multiline comment reopen on closing line and fence line with trailing text stay invisible', () => {
+  const reopenDoc = parseDocument('<!-- start\nend --> <!-- hidden\n## Secret Heading\n-->\n');
+  assert.deepEqual(reopenDoc.issues, []);
+  assert.deepEqual(reopenDoc.sections.map((s) => s.name), []);
+
+  // Boundary: a real heading after a clean close on the same line stays visible,
+  // and unclosed trailing reopen still reports G21.
+  const unclosedReopen = parseDocument('<!-- start\nend --> <!-- still open\n');
+  assert.deepEqual(unclosedReopen.issues.map((i) => i.rule), ['G21']);
+
+  const fenceDoc = parseDocument('```markdown\n```not-closing-has-info\n## Should Be Fenced\n```\n');
+  assert.deepEqual(fenceDoc.issues, []);
+  assert.deepEqual(fenceDoc.sections.map((s) => s.name), []);
+
+  // Boundary: closing fence with trailing spaces/tabs still closes cleanly.
+  const trailingWsFence = parseDocument('```markdown\n```   \t\n## Visible After Fence\n');
+  assert.deepEqual(trailingWsFence.issues, []);
+  assert.deepEqual(trailingWsFence.sections.map((s) => s.name), ['Visible After Fence']);
+});
+
+test('inlineCodeEnd matches only exact-length backtick runs', () => {
+  const doc = parseDocument('<!-- ``a ``` --> ``\n## Should Be Hidden\n-->\n');
+  assert.deepEqual(doc.issues, []);
+  assert.deepEqual(doc.sections.map((s) => s.name), []);
+
+  // Shorter backtick runs inside longer spans are also skipped until exact-length close.
+  const shorterInside = parseDocument('<!-- ```a `` --> ```\n## Still Hidden\n-->\n');
+  assert.deepEqual(shorterInside.issues, []);
+  assert.deepEqual(shorterInside.sections.map((s) => s.name), []);
+});

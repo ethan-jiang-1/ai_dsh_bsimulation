@@ -32,15 +32,24 @@ export const RULE = Object.freeze({
 
 /**
  * G10/G21: the exclusive end of an inline backtick code span that starts at
- * `start`. A run of N backticks opens the span and the next run of at least N
+ * `start`. A run of N backticks opens the span and the next run of exactly N
  * closes it; an unclosed span returns -1 and stays literal text.
  */
 function inlineCodeEnd(line, start) {
   let run = 1;
   while (line[start + run] === '`') run += 1;
-  const delim = '`'.repeat(run);
-  const close = line.indexOf(delim, start + run);
-  return close < 0 ? -1 : close + run;
+  let pos = start + run;
+  while (pos < line.length) {
+    if (line[pos] !== '`') {
+      pos += 1;
+      continue;
+    }
+    let end = pos + 1;
+    while (line[end] === '`') end += 1;
+    if (end - pos === run) return end;
+    pos = end;
+  }
+  return -1;
 }
 
 /**
@@ -202,7 +211,7 @@ function scanStructure(lines) {
   for (let index = 0; index < lines.length; index += 1) {
     const line = String(lines[index]);
     if (openFence !== null) {
-      const match = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
+      const match = line.match(/^\s*(`{3,}|~{3,})([ \t]*)$/);
       if (match && match[1][0] === openFence.char && match[1].length >= openFence.length) {
         openFence = null;
         fences[index] = true;
@@ -219,8 +228,9 @@ function scanStructure(lines) {
       if (end < 0) {
         visible[index] = '';
       } else {
-        visible[index] = line.slice(end + 3);
-        inComment = false;
+        const tail = stripComments(line.slice(end + 3));
+        visible[index] = tail.text;
+        inComment = tail.open;
       }
       continue;
     }
@@ -399,7 +409,7 @@ export function parseDocument(text) {
   const sectionOfLine = (line) => sectionAt({ sections }, line);
   for (let index = 0; index < lines.length; index += 1) {
     if (flags[index] || !isTableLine(visible[index])) continue;
-    if (index > 0 && isTableLine(lines[index - 1]) && !flags[index - 1]) continue;
+    if (index > 0 && isTableLine(visible[index - 1]) && !flags[index - 1]) continue;
     const start = index;
     const rows = [];
     while (index < lines.length && !flags[index] && isTableLine(visible[index])) {
@@ -415,9 +425,10 @@ export function parseDocument(text) {
       continue;
     }
     const width = cells[0].length;
-    for (let row = 2; row < cells.length; row += 1) {
+    for (let row = 1; row < cells.length; row += 1) {
       if (cells[row].length !== width) {
-        targetIssues.push({ rule: RULE.WIDTH, message: `table under ${label} row ${row - 1} has ${cells[row].length} cells, header has ${width}` });
+        const rowLabel = row === 1 ? 'delimiter row' : `row ${row - 1}`;
+        targetIssues.push({ rule: RULE.WIDTH, message: `table under ${label} ${rowLabel} has ${cells[row].length} cells, header has ${width}` });
       }
     }
     const table = { headers: cells[0].map((cell) => cell.toLowerCase()), data: cells.slice(2), startLine: start, endLine: index };

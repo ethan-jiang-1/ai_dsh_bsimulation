@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P1
-fix: none
+fix: document-grammar-fail-closed
 ---
 
 # BUG-231: document.mjs 多行注释闭合行续开注释及带文本围栏提前闭合
@@ -59,8 +59,11 @@ console.log(parseDocument('\`\`\`markdown\n\`\`\`not-closing-has-info\n## Should
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: 属于 `document.mjs` 唯一文法解析通道内部状态机边界，其他门禁均已禁止自行解析 Markdown。
+- 编组: cluster
+- 共同契约: `packages/bizsim-pack/src/lib/document.mjs` 单一产物文法解析通道必须严格遵守 CHARTER §12 与 G4/G9/G10/G11/G21 fail-closed 词法/结构边界（行内反引号定界、注释/围栏扫描、表前驱与分隔行宽度）。
+- 同组: `BUG-231-document-comment-reopen-and-fence-close`, `BUG-244-parse-document-table-comment-and-delimiter-width`, `BUG-238-inline-code-end-matches-longer-backtick-run`
+- 不并组: none: 其余开放缺陷不在 `document.mjs` 文法通道内
+- 落地顺序: 1/1
 
 ## 修好判据
 
@@ -70,14 +73,39 @@ console.log(parseDocument('\`\`\`markdown\n\`\`\`not-closing-has-info\n## Should
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="multiline comment reopen on closing line and fence line with trailing text stay invisible" tests/lib/gates/grammar-combinatorial.spec.mjs` -> fail (`actual: [ 'Secret Heading' ]`)
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-231-document-comment-reopen-and-fence-close`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/document.mjs a/packages/bizsim-pack/src/lib/document.mjs
+index e8e82650..2e245045 100644
+--- b/packages/bizsim-pack/src/lib/document.mjs
++++ a/packages/bizsim-pack/src/lib/document.mjs
+@@ -211,7 +202,7 @@ function scanStructure(lines) {
+   for (let index = 0; index < lines.length; index += 1) {
+     const line = String(lines[index]);
+     if (openFence !== null) {
+-      const match = line.match(/^\s*(`{3,}|~{3,})([ \t]*)$/);
++      const match = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
+       if (match && match[1][0] === openFence.char && match[1].length >= openFence.length) {
+         openFence = null;
+         fences[index] = true;
+@@ -228,9 +219,8 @@ function scanStructure(lines) {
+       if (end < 0) {
+         visible[index] = '';
+       } else {
+-        const tail = stripComments(line.slice(end + 3));
+-        visible[index] = tail.text;
+-        inComment = tail.open;
++        visible[index] = line.slice(end + 3);
++        inComment = false;
+       }
+       continue;
+     }
 ```
 
 ## 修复关联
 
+- 修复变更：`document-grammar-fail-closed`
 - 涉及路径：`packages/bizsim-pack/src/lib/document.mjs`、`tests/lib/gates/grammar-combinatorial.spec.mjs`
