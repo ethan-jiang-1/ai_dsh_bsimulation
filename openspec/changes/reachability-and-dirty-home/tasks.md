@@ -9,7 +9,7 @@
 
 ## 2. Sighting & verification
 
-- [ ] 2.1 Real entry: run `pnpm verify` (21 gates incl. `pack-install`), `env -u OPENROUTER_API_KEY -u DEEPSEEK_API_KEY pnpm test`, `pnpm openspec:check`, and `pnpm test:mutants` on a clean tree with zero modifications to `packages/bizsim-pack/src/`
+- [x] 2.1 Real entry: run `pnpm verify` (21 gates incl. `pack-install`), `env -u OPENROUTER_API_KEY -u DEEPSEEK_API_KEY pnpm test`, `pnpm openspec:check`, and `pnpm test:mutants` on a clean tree with zero modifications to `packages/bizsim-pack/src/`
 - [x] 2.2 Falsifier: verify `M35` and `M36` kill cleanly against the new reachability and cross-consumer dirty-home suites
 
 ## Delivery Record
@@ -18,10 +18,10 @@
 - 影响面: `tests/fixtures/legacy-homes/`, `tests/README.md`, `tests/lib/cockpit/reachability.spec.mjs`, `tests/lib/README.md`, `tests/cli/cross-consumer-dirty-home.e2e.mjs`, `checks/mutants/run.mjs`, `checks/test/suite-census.json`
 - 验收面: L0
 - 证据等级: deterministic test
-- 实际跑了什么: `tests/lib/cockpit/reachability.spec.mjs`, `tests/cli/cross-consumer-dirty-home.e2e.mjs`, `tests/contracts/{doc-structure,spec-trace}.spec.mjs` (29/29 PASS); `pnpm test:census` (190 suites); `pnpm openspec:check` PASS; `pnpm verify:fast` (19 gates PASS)
+- 实际跑了什么: `pnpm verify` (21 gates incl. `pack-artifact` + `pack-install` PASS); `env -u OPENROUTER_API_KEY -u DEEPSEEK_API_KEY pnpm test` (190 files, 1659/1659 PASS, 0 fail, 0 skipped); `pnpm test:mutants` (36/36 KILLED, M1–M36); `pnpm openspec:check` PASS
 - 证据坐标: `tests/lib/cockpit/reachability.spec.mjs`, `tests/cli/cross-consumer-dirty-home.e2e.mjs`, `tests/fixtures/legacy-homes/README.md`, `checks/mutants/run.mjs#M35-M36`
 - 先红检查: verified real failure modes before adjusting assertions and targeted mutant kill hooks `M35`–`M36`
-- 未执行的检查: `pnpm verify`, `pnpm test`, `pnpm test:mutants` (queued right after Beat 2 clean-tree commit)
+- 未执行的检查: none
 
 ## Deviation Register
 
