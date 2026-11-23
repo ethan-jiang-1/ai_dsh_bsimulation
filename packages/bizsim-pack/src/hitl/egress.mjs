@@ -1,5 +1,4 @@
-import path from 'node:path';
-import { caseFiles, readJsonObject } from '../lib/read.mjs';
+import { readJsonObject } from '../lib/read.mjs';
 
 const WEB_TOOLS = new Set(['web_fetch', 'web_search']);
 const FROZEN_PHASES = ['reviewed', 'candidates', 'validated', 'closed'];
@@ -85,12 +84,14 @@ export function webEgressDecision(runDir, toolName, args = {}) {
     return { kind: 'deny', reason: `web access denied: the research batch is frozen at ${state.phase}; no fetch after H1` };
   }
 
-  let plan;
-  try {
-    plan = JSON.parse(caseFiles(runDir).read(path.join(runDir, 'research/plan.json')));
-  } catch {
-    return { kind: 'deny', reason: 'web access denied: no approved research plan; run bsim research plan|approve first' };
+  const planRes = readJsonObject(runDir, 'research/plan.json');
+  if (!planRes.ok) {
+    if (planRes.status === 'absent') {
+      return { kind: 'deny', reason: 'web access denied: no approved research plan; run bsim research plan|approve first' };
+    }
+    return { kind: 'deny', reason: `web access denied: research plan is unreadable (${planRes.error.message})` };
   }
+  const plan = planRes.value;
   if (plan.status !== 'approved') {
     return { kind: 'deny', reason: `web access denied: research plan is ${plan.status ?? 'unapproved'}, not approved` };
   }

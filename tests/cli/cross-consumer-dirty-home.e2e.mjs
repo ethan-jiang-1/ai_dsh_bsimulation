@@ -218,3 +218,35 @@ test('unreadable runs directory EACCES fails closed across bsim list, readCases,
     fs.chmodSync(runsDir, 0o755);
   }
 });
+
+test('webEgressDecision denies null-JSON research/plan.json without throwing', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeFile(path.join(runDir, 'basis/sources.json'), JSON.stringify({
+    schema: 1,
+    sources: [{
+      source_id: 'SRC-001',
+      kind: 'bp',
+      locator: 'bp.md',
+      owner: 'founder',
+      sha256: 'a'.repeat(64),
+      readiness: 'evidence_ready',
+      sensitivity: 'public',
+    }],
+  }, null, 2));
+
+  for (const payload of ['null\n', '[]\n', '{bad json\n']) {
+    writeFile(path.join(runDir, 'research/plan.json'), payload);
+    const decision = webEgressDecision(runDir, 'web_fetch', { url: 'https://example.com' });
+    assert.equal(decision?.kind, 'deny');
+    assert.match(decision?.reason ?? '', /research plan/i);
+  }
+
+  // Boundary: approved plan with matching URL still returns null (allow).
+  writeFile(path.join(runDir, 'research/plan.json'), JSON.stringify({
+    schema: 1,
+    plan_id: 'P-1',
+    status: 'approved',
+    urls: [{ url: 'https://example.com', purpose: 'verify' }],
+  }));
+  assert.equal(webEgressDecision(runDir, 'web_fetch', { url: 'https://example.com' }), null);
+});

@@ -243,7 +243,7 @@
     },
     "tests/cli/cross-consumer-dirty-home.e2e.mjs": {
       "lane": "e2e",
-      "tests": 7
+      "tests": 8
     },
     "tests/cli/doctor-checks.e2e.mjs": {
       "lane": "e2e",

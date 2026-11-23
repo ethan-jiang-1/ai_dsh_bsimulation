@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P1
-fix: none
+fix: egress-plan-json-object
 ---
 
 # BUG-232: hitl/egress 遇 null JSON 的 research/plan.json 抛未捕获 TypeError
@@ -53,14 +53,45 @@ console.log(webEgressDecision('<runDir>', 'web_fetch', { url: 'https://example.c
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="webEgressDecision denies null-JSON research/plan.json without throwing" tests/cli/cross-consumer-dirty-home.e2e.mjs` -> fail (`TypeError: Cannot read properties of null (reading 'status')`)
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-232-egress-crashes-on-null-plan-json`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/hitl/egress.mjs a/packages/bizsim-pack/src/hitl/egress.mjs
+index e6b35357..d14a2e9a 100644
+--- b/packages/bizsim-pack/src/hitl/egress.mjs
++++ a/packages/bizsim-pack/src/hitl/egress.mjs
+@@ -1,4 +1,5 @@
+-import { readJsonObject } from '../lib/read.mjs';
++import path from 'node:path';
++import { caseFiles, readJsonObject } from '../lib/read.mjs';
+ 
+ const WEB_TOOLS = new Set(['web_fetch', 'web_search']);
+ const FROZEN_PHASES = ['reviewed', 'candidates', 'validated', 'closed'];
+@@ -84,14 +85,12 @@ export function webEgressDecision(runDir, toolName, args = {}) {
+     return { kind: 'deny', reason: `web access denied: the research batch is frozen at ${state.phase}; no fetch after H1` };
+   }
+ 
+-  const planRes = readJsonObject(runDir, 'research/plan.json');
+-  if (!planRes.ok) {
+-    if (planRes.status === 'absent') {
+-      return { kind: 'deny', reason: 'web access denied: no approved research plan; run bsim research plan|approve first' };
+-    }
+-    return { kind: 'deny', reason: `web access denied: research plan is unreadable (${planRes.error.message})` };
++  let plan;
++  try {
++    plan = JSON.parse(caseFiles(runDir).read(path.join(runDir, 'research/plan.json')));
++  } catch {
++    return { kind: 'deny', reason: 'web access denied: no approved research plan; run bsim research plan|approve first' };
+   }
+-  const plan = planRes.value;
+   if (plan.status !== 'approved') {
+     return { kind: 'deny', reason: `web access denied: research plan is ${plan.status ?? 'unapproved'}, not approved` };
+   }
 ```
 
 ## 修复关联
 
+- 修复变更：`egress-plan-json-object`
 - 涉及路径：`packages/bizsim-pack/src/hitl/egress.mjs`、`tests/cli/cross-consumer-dirty-home.e2e.mjs`
