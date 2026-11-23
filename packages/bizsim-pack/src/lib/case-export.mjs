@@ -9,6 +9,7 @@ import {
   writeKernelFile,
 } from './case-ops.mjs';
 import { packIdentity } from './pack-id.mjs';
+import { parseJsonObject } from './read.mjs';
 import { readState } from './state.mjs';
 import { readTar, writeTar } from './case-tar.mjs';
 
@@ -95,9 +96,13 @@ export function importCase(archiveFile, targetDir) {
       const entries = readTar(archiveFile);
       const manifestData = entries.get(MANIFEST_NAME);
       if (!manifestData) throw new Error(`archive has no ${MANIFEST_NAME}`);
+      const manifestParsed = parseJsonObject(manifestData.toString('utf8'), MANIFEST_NAME);
+      if (!manifestParsed.ok) {
+        throw new Error(`invalid case manifest: ${manifestParsed.error.message}`);
+      }
       let manifest;
       try {
-        manifest = validateManifest(JSON.parse(manifestData.toString('utf8')));
+        manifest = validateManifest(manifestParsed.value);
       } catch (error) {
         throw new Error(`invalid case manifest: ${error.message}`);
       }
@@ -116,12 +121,11 @@ export function importCase(archiveFile, targetDir) {
       if (!entries.has('state.json') || !entries.has('RUN_RECORD.md')) {
         throw new Error('archive is not a case: state.json and RUN_RECORD.md are required');
       }
-      let state;
-      try {
-        state = JSON.parse(entries.get('state.json').toString('utf8'));
-      } catch (error) {
-        throw new Error(`archive state.json is not valid JSON: ${error.message}`);
+      const stateParsed = parseJsonObject(entries.get('state.json').toString('utf8'), 'state.json');
+      if (!stateParsed.ok) {
+        throw new Error(`archive state.json is not valid JSON: ${stateParsed.error.message}`);
       }
+      const state = stateParsed.value;
       if (state.run_id !== manifest.case.run_id) {
         throw new Error(`manifest run id ${manifest.case.run_id} does not match state run id ${state.run_id}`);
       }

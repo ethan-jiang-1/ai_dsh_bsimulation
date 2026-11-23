@@ -1,6 +1,6 @@
 import { findSection, parseDocument, splitRow, tableOf } from './document.mjs';
 import { decisionRows } from './ledger.mjs';
-import { caseFiles } from './read.mjs';
+import { caseFiles, readJsonObject } from './read.mjs';
 import { writeAtomic } from './write.mjs';
 
 const PLAN_FILE = 'research/plan.json';
@@ -8,13 +8,12 @@ const RESULTS_FILE = 'research/results.json';
 const SOURCES_FILE = 'basis/sources.json';
 
 function readJson(runDir, relFile) {
-  const files = caseFiles(runDir);
-  if (!files.exists(relFile)) throw new Error(`missing ${relFile}`);
-  try {
-    return JSON.parse(files.read(relFile));
-  } catch (error) {
-    throw new Error(`${relFile}: ${error.message}`);
+  const result = readJsonObject(runDir, relFile);
+  if (!result.ok) {
+    if (result.status === 'absent') throw new Error(`missing ${relFile}`);
+    throw new Error(`${relFile}: ${result.error?.message ?? result.status}`);
   }
+  return result.value;
 }
 
 function writeJson(runDir, relFile, data) {

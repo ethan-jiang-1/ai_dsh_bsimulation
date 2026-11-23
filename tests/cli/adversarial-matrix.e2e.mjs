@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { COMMANDS } from '../../packages/bizsim-pack/scripts/bsim/cli.mjs';
+import { sha256 } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { writeTar } from '../../packages/bizsim-pack/src/lib/case-tar.mjs';
+import { importCase, MANIFEST_NAME } from '../../packages/bizsim-pack/src/lib/case-export.mjs';
 import { CORRUPT_JSON, createAdversarialWorld } from '../helpers/adversarial.mjs';
 import { bsim } from '../helpers/run.mjs';
 
@@ -166,4 +169,72 @@ test('corrupted state.json variants fail closed across state-reading commands', 
   }
 
   world.assertIntact(snap, 'corrupted state.json matrix');
+});
+
+test('calc, research, and import fail with explicit object-JSON errors on null JSON instead of TypeError', () => {
+  const world = createAdversarialWorld();
+  const snap = world.snapshot();
+
+  // 1. bsim calc with null scenarios/model.json
+  const calcRun = path.join(world.root, 'null-calc-ws', 'runs', 'case-calc');
+  fs.cpSync(world.runDir, calcRun, { recursive: true });
+  fs.mkdirSync(path.join(calcRun, 'scenarios'), { recursive: true });
+  fs.writeFileSync(path.join(calcRun, 'scenarios/model.json'), 'null\n', 'utf8');
+  fs.mkdirSync(path.join(calcRun, 'basis'), { recursive: true });
+  fs.writeFileSync(path.join(calcRun, 'basis/basis.json'), JSON.stringify({ items: [] }), 'utf8');
+  const calcRes = bsim(['calc', calcRun]);
+  assert.equal(calcRes.status, 2);
+  assert.match(calcRes.stderr, /must be a JSON object/);
+  assert.doesNotMatch(calcRes.stderr, /Cannot read properties of null/);
+
+  // 2. bsim research record with null research/results.json
+  const resRun = path.join(world.root, 'null-res-ws', 'runs', 'case-res');
+  fs.cpSync(world.runDir, resRun, { recursive: true });
+  fs.mkdirSync(path.join(resRun, 'research'), { recursive: true });
+  fs.writeFileSync(path.join(resRun, 'research/plan.json'), JSON.stringify({
+    schema: 1,
+    plan_id: 'P-1',
+    status: 'approved',
+    urls: [{ url: 'https://example.com', purpose: 'verify' }],
+  }), 'utf8');
+  fs.mkdirSync(path.join(resRun, 'basis'), { recursive: true });
+  fs.writeFileSync(path.join(resRun, 'basis/sources.json'), JSON.stringify({ schema: 1, sources: [] }), 'utf8');
+  fs.writeFileSync(path.join(resRun, 'research/results.json'), 'null\n', 'utf8');
+  const recRes = bsim([
+    'research', 'record', resRun,
+    '--url', 'https://example.com',
+    '--sha256', 'a'.repeat(64),
+    '--retrieved-at', '2026-11-23T00:00:00Z',
+    '--license', 'CC0',
+    '--freshness', 'current',
+    '--quality', 'high',
+  ]);
+  assert.equal(recRes.status, 2);
+  assert.match(recRes.stderr, /must be a JSON object/);
+  assert.doesNotMatch(recRes.stderr, /Cannot read properties of null/);
+
+  // 3. importCase with null state.json inside tar archive
+  const tarPath = path.join(world.root, 'null-state.tar');
+  const stateBuf = Buffer.from('null\n', 'utf8');
+  const runRecBuf = Buffer.from('# RUN RECORD\n', 'utf8');
+  const manifest = {
+    schema: 1,
+    kind: 'bizsim-case',
+    case: { run_id: 'case-null' },
+    files: [
+      { path: 'state.json', bytes: stateBuf.length, sha256: sha256(stateBuf) },
+      { path: 'RUN_RECORD.md', bytes: runRecBuf.length, sha256: sha256(runRecBuf) },
+    ],
+  };
+  writeTar(tarPath, [
+    { path: MANIFEST_NAME, data: Buffer.from(JSON.stringify(manifest), 'utf8') },
+    { path: 'state.json', data: stateBuf },
+    { path: 'RUN_RECORD.md', data: runRecBuf },
+  ]);
+  assert.throws(
+    () => importCase(tarPath, path.join(world.root, 'import-null-ws', 'runs', 'case-imported')),
+    /must be a JSON object/,
+  );
+
+  world.assertIntact(snap, 'calc/research/import null JSON');
 });

@@ -1,7 +1,7 @@
 import { requireDir, validateFlags } from '../args.mjs';
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
 import { computeMetric, numericBasisValues } from '../../../src/lib/calc.mjs';
-import { caseFiles } from '../../../src/lib/read.mjs';
+import { describeReadFailure, readJsonObject } from '../../../src/lib/read.mjs';
 import { writeAtomic } from '../../../src/lib/write.mjs';
 
 export const calc = {
@@ -12,9 +12,12 @@ export const calc = {
     validateFlags(flags, calc.flags);
     const runDir = requireDir(positional[1]);
     assertAgentPack(runDir);
-    const files = caseFiles(runDir);
-    const model = JSON.parse(files.read('scenarios/model.json'));
-    const basis = JSON.parse(files.read('basis/basis.json'));
+    const modelRes = readJsonObject(runDir, 'scenarios/model.json');
+    if (!modelRes.ok) throw new Error(describeReadFailure(/** @type {import('../../../src/lib/read.mjs').ReadFailure} */ (modelRes)));
+    const basisRes = readJsonObject(runDir, 'basis/basis.json');
+    if (!basisRes.ok) throw new Error(describeReadFailure(/** @type {import('../../../src/lib/read.mjs').ReadFailure} */ (basisRes)));
+    const model = modelRes.value;
+    const basis = basisRes.value;
     if (!Array.isArray(model.derived)) throw new Error('scenarios/model.json needs a derived array');
     const values = numericBasisValues(basis.items);
     for (const entry of model.derived) {
