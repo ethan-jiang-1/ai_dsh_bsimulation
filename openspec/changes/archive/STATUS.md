@@ -68,6 +68,7 @@ change just because one clause moved.
 These changes have no spec delta. They define how the repository works, not how a
 case runs; keep them for provenance and do not read them as runtime contract.
 
+- `2026-11-23-reachability-and-dirty-home` — portable legacy dirty-home fixtures (`tests/fixtures/legacy-homes/`), bidirectional Brief/Process/Cases/RunSettings reachability (`tests/lib/cockpit/reachability.spec.mjs`), cross-consumer differential matrix (`tests/cli/cross-consumer-dirty-home.e2e.mjs`), and wiring mutants `M35`–`M36`. No spec delta.
 - `2026-11-23-adversarial-fs-matrix` — auto-enumerating CLI/gate/cockpit chaos matrix (`COMMANDS`, `GATES`, cockpit read routes), sibling command symmetry matrix, shared canary world (`tests/helpers/adversarial.mjs`), and wiring mutants `M28`–`M29`. No spec delta.
 - `2026-11-22-probe-known-guard` — BUG-205: every probe `known()` row is a real `check()` (J17 asserts the 200/`brief:null`/G18/`unreadable:brief` contract), and `docs-links` requires a live `_backlog/bugs/<id>-*.md` for every `known()` id; an archived pointer is red. No spec delta.
 - `2026-11-22-test-port-isolation` — a test-only setup case holds `127.0.0.1:3132` and runs the printed doctor command with `--no-port`; a busy-port boundary asserts doctor still fails its explicit check. No spec delta.

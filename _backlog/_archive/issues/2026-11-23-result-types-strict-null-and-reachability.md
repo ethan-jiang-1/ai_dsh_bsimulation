@@ -1,12 +1,16 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-23
 type: Task
+review: agent
+reviewed: 2026-11-23
+reviewer: subagent:628cbdbe-317c-4982-95aa-d057085fb313
+review_note: AC1: ReadResult/readJsonObject in read.mjs (tests/lib/method/read.spec.mjs); AC2: caseFiles.stat G18 propagation and catch closures across src/ and scripts/; AC3: no-silent-error-collapse and no-unchecked-json-deref AST rules (tests/checks/gates/document-only.test.mjs); AC4: STRICT_FILES strictNullChecks ratchet, branded paths, and assertNever (tests/checks/gates/static-shapes.test.mjs); AC5: bidirectional Brief/Process/Cases/RunSettings reachability (tests/lib/cockpit/reachability.spec.mjs); AC6: cross-consumer parity and legacy-homes fixtures (tests/cli/cross-consumer-dirty-home.e2e.mjs); AC7: M30-M36 36/36 KILLED, verify 21/21 PASS, 190 suites / 1659 PASS.
 ---
 
 # Issue: 显式读取结果、吞错 AST 门禁、核心 strictNullChecks 棘轮与双向可达性
 
-> 来源研究：[2026-11-23-preventive-coding-and-detection](../research/2026-11-23-preventive-coding-and-detection/README.md)（[尸检与现状](../research/2026-11-23-preventive-coding-and-detection/2026-11-23-post-single-owner-autopsy.md) + [预防编程实践](../research/2026-11-23-preventive-coding-and-detection/coding-practices-prevention.md) + [非 E2E 找 Bug](../research/2026-11-23-preventive-coding-and-detection/bug-finding-methods-beyond-e2e.md) + [自研领域 Linter](../research/2026-11-23-preventive-coding-and-detection/custom-domain-linter.md)）；前置首发卡：[2026-11-23-domain-linter-and-chaos-matrix](../_archive/issues/2026-11-23-domain-linter-and-chaos-matrix.md)（已结）。
+> 来源研究：[2026-11-23-preventive-coding-and-detection](../../research/2026-11-23-preventive-coding-and-detection/README.md)（[尸检与现状](../../research/2026-11-23-preventive-coding-and-detection/2026-11-23-post-single-owner-autopsy.md) + [预防编程实践](../../research/2026-11-23-preventive-coding-and-detection/coding-practices-prevention.md) + [非 E2E 找 Bug](../../research/2026-11-23-preventive-coding-and-detection/bug-finding-methods-beyond-e2e.md) + [自研领域 Linter](../../research/2026-11-23-preventive-coding-and-detection/custom-domain-linter.md)）；前置首发卡：[2026-11-23-domain-linter-and-chaos-matrix](../../_archive/issues/2026-11-23-domain-linter-and-chaos-matrix.md)（已结）。
 
 ## 问题与期望结果
 
@@ -20,7 +24,7 @@ type: Task
 
 ## 当前情况
 
-- 前置卡 [`2026-11-23-domain-linter-and-chaos-matrix`](../_archive/issues/2026-11-23-domain-linter-and-chaos-matrix.md) 已完成全部 3 个 change 及衍生缺陷 `BUG-226` 并归档结单（`HEAD 8ea6188c`，`21/21 verify`、`187 suites / 1648 PASS`、`29/29 mutants KILLED`）。
+- 前置卡 [`2026-11-23-domain-linter-and-chaos-matrix`](../../_archive/issues/2026-11-23-domain-linter-and-chaos-matrix.md) 已完成全部 3 个 change 及衍生缺陷 `BUG-226` 并归档结单（`HEAD 8ea6188c`，`21/21 verify`、`187 suites / 1648 PASS`、`29/29 mutants KILLED`）。
 - HEAD `8ea6188c` 实测定标：未检 `error.code`/`GrammarError` 直接 `return null/false/[]/{}` 的宽 `catch` 共 45 处；顶层 `JSON.parse(...).prop` 裸解引用共 8 处；对 10 个核心候选文件实跑 `tsc --strictNullChecks --noImplicitAny false`（含传递依赖共 36 文件），核心 10 文件自身合计 45 错（`paths.mjs: 0`、`read.mjs: 0`、`brief-core.mjs: 1`、`case-export.mjs: 3`、`case-archive.mjs: 5`、`case-ops.mjs: 6`、`run-settings.mjs: 6`、`write.mjs: 8`、`cockpit/projection.mjs: 8`、`cockpit/process.mjs: 8`）。
 
 ## 未决问题
@@ -37,7 +41,7 @@ type: Task
 
 ## 方案与取舍
 
-采用**单一 Issue + 3 个按 OpenSpec 能力边界切分的有界 Change**（严格满足每 change ≤ 2 个 capability、≤ 4 条 delta requirement 及 [`issues-to-openspec.md`](../methods/issues-to-openspec.md) `N ≤ 3` 规则）：
+采用**单一 Issue + 3 个按 OpenSpec 能力边界切分的有界 Change**（严格满足每 change ≤ 2 个 capability、≤ 4 条 delta requirement 及 [`issues-to-openspec.md`](../../methods/issues-to-openspec.md) `N ≤ 3` 规则）：
 
 1. **`read-result-and-catch-linter`（1/3，能力：`run-protocol` + `run-gates`）**：
    - 在 `packages/bizsim-pack/src/lib/read.mjs` 提供判别式 `ReadResult`（`ok | absent | escaped | corrupt | unreadable`）与单一 `readJsonObject`（拒绝 `null`/`Array`/非对象 JSON）；修复 `caseFiles.stat` 盲吞 `GrammarError`（仅 `ENOENT` 返回 `null`，symlink 逃逸等必须透传）。
@@ -75,4 +79,4 @@ type: Task
 
 - change: `read-result-and-catch-linter` (archived 2026-11-23)
 - change: `strict-null-brand-ratchet` (archived 2026-11-23)
-- change: `reachability-and-dirty-home` (proposed)
+- change: `reachability-and-dirty-home` (archived 2026-11-23)
