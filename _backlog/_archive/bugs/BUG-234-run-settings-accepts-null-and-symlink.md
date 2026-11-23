@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P1
 fix: run-settings-containment-and-object
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:564ff205-f9fe-4843-83b9-9d28e1dc4ec4
+review_note: backlog:prove-red BUG-234 RED then GREEN; subagent review PASS
 ---
 
 # BUG-234: readRunSettingsResult 把 null/数组当默认设置且跟随 symlink 越界读取
