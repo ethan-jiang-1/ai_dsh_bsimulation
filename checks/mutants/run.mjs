@@ -197,8 +197,8 @@ export const MUTANTS = [
     id: 'M21',
     name: 'case-domain raw fs default-deny disabled',
     file: 'checks/gates/document-only.mjs',
-    from: `    if (isCaseDomainFile(rel)) checkRawCaseFs(sourceFile, rel, raw);`,
-    to: `    if (false && isCaseDomainFile(rel)) checkRawCaseFs(sourceFile, rel, raw);`,
+    from: `    if (isCaseDomainFile(rel)) checkRawCaseFs(sourceFile, rel, raw, bindings);`,
+    to: `    if (false && isCaseDomainFile(rel)) checkRawCaseFs(sourceFile, rel, raw, bindings);`,
     suite: 'tests/checks/gates/document-only.test.mjs',
   },
   {
