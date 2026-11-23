@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P2
 fix: document-grammar-fail-closed
+review: agent
+reviewed: 2026-11-23
+reviewer: subagent:15512c47-6ba0-4328-b6dc-f09e0c539d05
+review_note: backlog:prove-red BUG-238 RED then GREEN; subagent review PASS
 ---
 
 # BUG-238: document.mjs inlineCodeEnd 匹配更长反引号前缀导致 G21/G10 行内代码提前闭合
