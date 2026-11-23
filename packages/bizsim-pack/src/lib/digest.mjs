@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { findSection, parseDocument, splitRow, tableOf } from './document.mjs';
 import { readState, sha256 } from './state.mjs';
-import { caseFiles } from './read.mjs';
+import { caseFiles, describeReadFailure, parseJsonObject, readJsonObject } from './read.mjs';
 
 /** The digest of one candidate PLAN, used by PEV-C binding. */
 export function planDigest(runDir, candidateId) {
@@ -11,16 +11,20 @@ export function planDigest(runDir, candidateId) {
 
 /** The ledger identity for the digest: readiness/review are review state, not material identity. */
 function canonicalLedger(text) {
-  try {
-    const data = JSON.parse(text);
-    const sources = (data.sources ?? []).map((source) => {
-      const { readiness, reviewed_by, ...identity } = source;
-      return identity;
-    });
-    return JSON.stringify({ schema: data.schema, sources });
-  } catch {
-    return text;
+  const parsed = parseJsonObject(text, 'basis/sources.json');
+  if (!parsed.ok) throw new Error(parsed.error.message);
+  const data = parsed.value;
+  if (data.sources !== undefined && !Array.isArray(data.sources)) {
+    throw new Error('basis/sources.json sources must be an array');
   }
+  const sources = (data.sources ?? []).map((source) => {
+    if (!source || typeof source !== 'object' || Array.isArray(source)) {
+      throw new Error('basis/sources.json source entry must be a JSON object');
+    }
+    const { readiness, reviewed_by, ...identity } = source;
+    return identity;
+  });
+  return JSON.stringify({ schema: data.schema, sources });
 }
 
 /**
@@ -55,10 +59,12 @@ function canonicalBasisText(text, version = 1) {
 /** Canonical digest for the frozen Basis pair, plus the source ledger when present. */
 export function basisDigest(runDir) {
   let version = 1;
-  try {
+  const stateRes = readJsonObject(runDir, 'state.json');
+  if (stateRes.status !== 'absent') {
+    if (!stateRes.ok) {
+      throw new Error(describeReadFailure(/** @type {import('./read.mjs').ReadFailure} */ (stateRes)));
+    }
     version = readState(runDir).basis_digest_version ?? 1;
-  } catch {
-    version = 1;
   }
   const files = caseFiles(runDir);
   const text = canonicalBasisText(files.read(path.join(runDir, 'basis/BASIS.md')), version);

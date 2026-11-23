@@ -238,3 +238,29 @@ test('calc, research, and import fail with explicit object-JSON errors on null J
 
   world.assertIntact(snap, 'calc/research/import null JSON');
 });
+
+test('bsim digest refuses corrupt state.json and non-object sources.json', () => {
+  const world = createAdversarialWorld();
+  const snap = world.snapshot();
+
+  const corruptStateRun = path.join(world.root, 'digest-bad-state', 'runs', 'case-digest-state');
+  fs.cpSync(world.runDir, corruptStateRun, { recursive: true });
+  fs.mkdirSync(path.join(corruptStateRun, 'basis'), { recursive: true });
+  fs.writeFileSync(path.join(corruptStateRun, 'basis/BASIS.md'), '# Basis\n', 'utf8');
+  fs.writeFileSync(path.join(corruptStateRun, 'basis/basis.json'), JSON.stringify({ items: [] }), 'utf8');
+  fs.writeFileSync(path.join(corruptStateRun, 'state.json'), '{bad json', 'utf8');
+  const stateFail = bsim(['digest', corruptStateRun]);
+  assert.notEqual(stateFail.status, 0);
+
+  const nullSourcesRun = path.join(world.root, 'digest-null-sources', 'runs', 'case-digest-sources');
+  fs.cpSync(world.runDir, nullSourcesRun, { recursive: true });
+  fs.mkdirSync(path.join(nullSourcesRun, 'basis'), { recursive: true });
+  fs.writeFileSync(path.join(nullSourcesRun, 'basis/BASIS.md'), '# Basis\n', 'utf8');
+  fs.writeFileSync(path.join(nullSourcesRun, 'basis/basis.json'), JSON.stringify({ items: [] }), 'utf8');
+  fs.writeFileSync(path.join(nullSourcesRun, 'basis/sources.json'), 'null\n', 'utf8');
+  const sourcesFail = bsim(['digest', nullSourcesRun]);
+  assert.notEqual(sourcesFail.status, 0);
+  assert.match(sourcesFail.stderr, /must be a JSON object/);
+
+  world.assertIntact(snap, 'digest corrupt state and null sources');
+});

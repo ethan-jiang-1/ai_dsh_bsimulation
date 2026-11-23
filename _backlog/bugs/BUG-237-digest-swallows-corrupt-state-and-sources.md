@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P2
-fix: none
+fix: digest-fail-closed-readers
 ---
 
 # BUG-237: bsim digest 吞掉损坏 state.json 与 null sources.json 并静默产出错误 v1 摘要
@@ -48,12 +48,70 @@ none: `no-silent-error-collapse` 未覆盖赋值回退 `catch { version = 1; }` 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
-- 后绿: 同一命令 -> pass
+- 先红: `node --test --test-name-pattern="bsim digest refuses corrupt state.json and non-object sources.json" tests/cli/adversarial-matrix.e2e.mjs` -> fail (exit code 0 on `{bad json` state.json)
+- 后绿: 同一命令 + `tests/lib/gates/sources.spec.mjs` + `tests/lib/gates/artifact-gates.spec.mjs` + `tests/lib/run/run.spec.mjs` -> pass (85/85)
 - 变异: `pnpm backlog:prove-red BUG-237-digest-swallows-corrupt-state-and-sources`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/digest.mjs a/packages/bizsim-pack/src/lib/digest.mjs
+index 229cabe8..871218ba 100644
+--- b/packages/bizsim-pack/src/lib/digest.mjs
++++ a/packages/bizsim-pack/src/lib/digest.mjs
+@@ -1,7 +1,7 @@
+ import path from 'node:path';
+ import { findSection, parseDocument, splitRow, tableOf } from './document.mjs';
+ import { readState, sha256 } from './state.mjs';
+-import { caseFiles, describeReadFailure, parseJsonObject, readJsonObject } from './read.mjs';
++import { caseFiles } from './read.mjs';
+ 
+ /** The digest of one candidate PLAN, used by PEV-C binding. */
+ export function planDigest(runDir, candidateId) {
+@@ -11,20 +11,16 @@ export function planDigest(runDir, candidateId) {
+ 
+ /** The ledger identity for the digest: readiness/review are review state, not material identity. */
+ function canonicalLedger(text) {
+-  const parsed = parseJsonObject(text, 'basis/sources.json');
+-  if (!parsed.ok) throw new Error(parsed.error.message);
+-  const data = parsed.value;
+-  if (data.sources !== undefined && !Array.isArray(data.sources)) {
+-    throw new Error('basis/sources.json sources must be an array');
++  try {
++    const data = JSON.parse(text);
++    const sources = (data.sources ?? []).map((source) => {
++      const { readiness, reviewed_by, ...identity } = source;
++      return identity;
++    });
++    return JSON.stringify({ schema: data.schema, sources });
++  } catch {
++    return text;
+   }
+-  const sources = (data.sources ?? []).map((source) => {
+-    if (!source || typeof source !== 'object' || Array.isArray(source)) {
+-      throw new Error('basis/sources.json source entry must be a JSON object');
+-    }
+-    const { readiness, reviewed_by, ...identity } = source;
+-    return identity;
+-  });
+-  return JSON.stringify({ schema: data.schema, sources });
+ }
+ 
+ /**
+@@ -59,12 +55,10 @@ function canonicalBasisText(text, version = 1) {
+ /** Canonical digest for the frozen Basis pair, plus the source ledger when present. */
+ export function basisDigest(runDir) {
+   let version = 1;
+-  const stateRes = readJsonObject(runDir, 'state.json');
+-  if (stateRes.status !== 'absent') {
+-    if (!stateRes.ok) {
+-      throw new Error(describeReadFailure(/** @type {import('./read.mjs').ReadFailure} */ (stateRes)));
+-    }
++  try {
+     version = readState(runDir).basis_digest_version ?? 1;
++  } catch {
++    version = 1;
+   }
+   const files = caseFiles(runDir);
+   const text = canonicalBasisText(files.read(path.join(runDir, 'basis/BASIS.md')), version);
 ```
 
 ## 修复关联

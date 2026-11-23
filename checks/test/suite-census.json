@@ -207,7 +207,7 @@
     },
     "tests/cli/adversarial-matrix.e2e.mjs": {
       "lane": "e2e",
-      "tests": 4
+      "tests": 5
     },
     "tests/cli/archive.e2e.mjs": {
       "lane": "e2e",
