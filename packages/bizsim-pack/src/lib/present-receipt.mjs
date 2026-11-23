@@ -4,6 +4,7 @@ import { GrammarError, RULE } from './document.mjs';
 import { assertContainedPath, canonicalPath } from './paths.mjs';
 import { readState } from './state.mjs';
 import { caseFiles } from './read.mjs';
+import { isDirectoryPath } from './workspace.mjs';
 import { appendContained } from './write.mjs';
 
 const RECEIPT_FILE = 'logs/present.jsonl';
@@ -16,7 +17,7 @@ export function receiptPath(runDir) {
 /** True when `dir` is a BizSim case this pack may stamp. */
 function isBizSimCase(dir) {
   try {
-    if (!fs.statSync(dir).isDirectory()) return false;
+    if (!isDirectoryPath(dir)) return false;
     const files = caseFiles(dir);
     if (!files.exists('state.json') || !files.exists('RUN_RECORD.md')) return false;
     const state = readState(dir);
@@ -70,6 +71,7 @@ export function makePresentReceipt({ sessionId, seq, callId, turn, caseDir, file
 export function appendPresentReceipt(runDir, row) {
   const file = appendContained(runDir, RECEIPT_FILE, `${JSON.stringify(row)}\n`, { mode: 0o600 });
   try {
+    // bizsim-lint-allow no-raw-case-fs: enforces 0600 on pre-existing receipt file
     fs.chmodSync(file, 0o600);
   } catch {
     /* an existing file keeps its mode */

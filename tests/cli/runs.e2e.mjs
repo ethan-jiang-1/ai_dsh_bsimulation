@@ -222,6 +222,30 @@ test('index refuses to overwrite a non-derived INDEX.md', () => {
   assert.equal(fs.readFileSync(file, 'utf8'), 'user data\n');
 });
 
+test('index refuses a symlinked INDEX.md and listRuns flags an escaping state symlink', () => {
+  const ws = workspace();
+  const runs = runsDir(ws);
+  fs.mkdirSync(runs, { recursive: true });
+  const outside = path.join(path.dirname(ws), 'outside-index.md');
+  fs.writeFileSync(outside, '# Cases (derived)\nkeep\n');
+  fs.symlinkSync(outside, path.join(runs, 'INDEX.md'));
+
+  const result = bsim(['index', '--workspace', ws], { BSIM_WORKSPACE: '' });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /G18|symlink/i);
+  assert.equal(fs.readFileSync(outside, 'utf8'), '# Cases (derived)\nkeep\n');
+
+  const evilCase = path.join(runs, 'case-link');
+  fs.mkdirSync(evilCase, { recursive: true });
+  const outsideState = path.join(path.dirname(ws), 'outside-state.json');
+  fs.writeFileSync(outsideState, JSON.stringify({ run_id: 'outside' }));
+  fs.symlinkSync(outsideState, path.join(evilCase, 'state.json'));
+  const rows = listRuns(runs);
+  const row = rows.find((entry) => entry.dir === 'case-link');
+  assert.ok(row?.error, 'escaping state.json symlink must report an error row');
+  assert.match(row.error, /G18/);
+});
+
 test('list requires a workspace and never falls back to the cwd', () => {
   const ws = workspace();
   const missing = path.join(ws, 'missing');
@@ -246,6 +270,10 @@ test('listRuns skips hidden and stateless dirs and reports an invalid state', ()
   const rows = listRuns(directory);
   assert.deepEqual(rows.map((row) => row.dir), ['case-bad', 'case-good']);
   assert.match(rows.find((row) => row.dir === 'case-bad').error, /JSON|state/);
+
+  const notDir = path.join(path.dirname(directory), 'runs-file');
+  fs.writeFileSync(notDir, 'not a dir\n');
+  assert.throws(() => listRuns(notDir), /not a run set directory/);
 });
 
 test('list and index name a runs file instead of throwing ENOTDIR', () => {

@@ -529,6 +529,7 @@ test('a version-changing upgrade is a doctor warning, not a failure', () => {
 });
 
 test('the doctor command setup prints for a no-workspace setup exits 0', async () => {
+  // bizsim-lint-allow no-hardcoded-dev-port-in-tests: tests default port 3132 busy tolerance
   await withPortBusy(3132, async () => {
     const { home, dsh } = temp();
     const setup = bsim(['setup', '--home', home, '--dsh', dsh], { DSH_HOME: '', BSIM_WORKSPACE: '' });
@@ -546,6 +547,7 @@ test('the doctor command setup prints for a no-workspace setup exits 0', async (
 });
 
 test('doctor fails its explicit port check when 3132 is in use', async () => {
+  // bizsim-lint-allow no-hardcoded-dev-port-in-tests: tests doctor default 3132 busy-port detection
   await withPortBusy(3132, async () => {
     const { home, workspace, dsh } = temp();
     const setup = bsim(['setup', '--home', home, '--workspace', workspace, '--dsh', dsh], { DSH_HOME: '' });

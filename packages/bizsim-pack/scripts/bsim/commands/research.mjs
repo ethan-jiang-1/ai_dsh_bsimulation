@@ -29,6 +29,7 @@ const plan = {
     const runDir = requireDir(positional[1]);
     assertAgentPack(runDir);
     const file = path.resolve(requireText(flags, 'file'));
+    // bizsim-lint-allow no-raw-case-fs: reads external --file <plan.json> supplied on CLI
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));
     validatePlan(data);
     writePlan(runDir, data);

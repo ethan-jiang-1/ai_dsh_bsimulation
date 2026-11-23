@@ -12,7 +12,9 @@ import { nowIso, readState, writeCurrent, writeStateAtomic } from '../../../src/
 const SKIP = new Set(['state.json', 'RUN.md', 'RUN_RECORD.md', 'CURRENT.md', '.bsim.lock']);
 
 function copyTree(source, target) {
+  // bizsim-lint-allow no-raw-case-fs: staging tree copy before Change 2/3 withCaseMove
   fs.mkdirSync(target, { recursive: true });
+  // bizsim-lint-allow no-raw-case-fs: staging tree copy before Change 2/3 withCaseMove
   for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
     if (SKIP.has(entry.name) || entry.name.endsWith('.tmp')) continue;
     const from = path.join(source, entry.name);
@@ -22,6 +24,7 @@ function copyTree(source, target) {
     } else if (entry.isDirectory()) {
       copyTree(from, to);
     } else if (entry.isFile()) {
+      // bizsim-lint-allow no-raw-case-fs: staging tree copy before Change 2/3 withCaseMove
       fs.copyFileSync(from, to);
     }
   }
@@ -41,6 +44,7 @@ export const migrateCase = {
     if (!positional[1] || !positional[2]) throw new Error('usage: bsim migrate-case <oldRunDir> <newRunDir>');
     const source = path.resolve(positional[1]);
     const target = path.resolve(positional[2]);
+    // bizsim-lint-allow no-raw-case-fs: source dir check before Change 2/3 withCaseMove
     if (!fs.existsSync(source) || !fs.statSync(source).isDirectory()) refuse(`source ${source} is not a directory`);
     if (insidePath(source, target)) refuse('the target is inside the source');
     if (insidePath(target, source)) refuse('the source is inside the target');
@@ -50,8 +54,11 @@ export const migrateCase = {
     // symlinked workspace or runs directory cannot relocate the copy.
     const workspace = path.dirname(path.dirname(target));
     assertRealPath(path.dirname(workspace), target, { label: 'migrate target' });
+    // bizsim-lint-allow no-raw-case-fs: empty target precheck before Change 2/3 withCaseMove
     if (fs.existsSync(target)) {
+      // bizsim-lint-allow no-raw-case-fs: empty target precheck before Change 2/3 withCaseMove
       if (!fs.statSync(target).isDirectory()) refuse(`target ${target} is not a directory`);
+      // bizsim-lint-allow no-raw-case-fs: empty target precheck before Change 2/3 withCaseMove
       if (fs.readdirSync(target).length > 0) refuse(`target ${target} is not empty`);
     }
     const state = readState(source);
@@ -60,19 +67,24 @@ export const migrateCase = {
     }
     const current = packIdentity();
     const parent = path.dirname(target);
+    // bizsim-lint-allow no-raw-case-fs: staging dir creation before Change 2/3 withCaseMove
     fs.mkdirSync(parent, { recursive: true });
+    // bizsim-lint-allow no-raw-case-fs: staging dir creation before Change 2/3 withCaseMove
     const staging = fs.mkdtempSync(path.join(parent, `.${path.basename(target)}.migrate-`));
     try {
       copyTree(source, staging);
       // A migrated case keeps the old absolute path as its migration source;
       // publish uses that record instead of a basename suffix.
+      // bizsim-lint-allow no-raw-case-fs: migration metadata dir inside isolated staging
       fs.mkdirSync(path.join(staging, 'logs'), { recursive: true });
+      // bizsim-lint-allow no-raw-case-fs: migration metadata file inside isolated staging
       fs.writeFileSync(
         path.join(staging, 'logs/migration.json'),
         `${JSON.stringify({ schema: 1, migrated_from: source, migrated_at: new Date().toISOString() }, null, 2)}\n`,
         { encoding: 'utf8', mode: 0o600 },
       );
       for (const name of ['RUN.md', 'RUN_RECORD.md']) {
+        // bizsim-lint-allow no-raw-case-fs: copies run-record template into isolated staging
         fs.copyFileSync(path.join(templateDir(), name), path.join(staging, name));
       }
       const at = nowIso();
@@ -100,11 +112,14 @@ export const migrateCase = {
       writeRunRecord(staging, next);
       writeCurrent(staging, next);
       appendCheckLog(staging, 'migrate', true, `source=${state.run_id} schema=${state.run_schema_version ?? 'legacy'} pack=${current.version}`);
+      // bizsim-lint-allow no-raw-case-fs: atomic commit of verified staging dir before Change 2/3 withCaseMove
       if (fs.existsSync(target)) fs.rmdirSync(target);
+      // bizsim-lint-allow no-raw-case-fs: atomic commit of verified staging dir before Change 2/3 withCaseMove
       fs.renameSync(staging, target);
       process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`);
       return 0;
     } catch (error) {
+      // bizsim-lint-allow no-raw-case-fs: removes staging directory on migrate failure
       fs.rmSync(staging, { recursive: true, force: true });
       throw error;
     }

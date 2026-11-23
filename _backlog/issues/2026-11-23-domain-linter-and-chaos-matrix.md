@@ -79,4 +79,4 @@ type: Task
 
 ## 落地关联
 
-- change: none (pending start)
+- change: `case-io-domain-linter` (proposed)

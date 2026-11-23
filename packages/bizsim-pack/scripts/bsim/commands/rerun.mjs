@@ -1,10 +1,9 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { requireDir, requireText, statusOf, validateFlags } from '../args.mjs';
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
 import { appendCheckLog, appendJournal } from '../../../src/lib/ledger.mjs';
 import { templateDir } from '../../../src/lib/paths.mjs';
 import { mutateState, readState, withLock } from '../../../src/lib/state.mjs';
+import { rotateRunIterationDirs } from '../../../src/lib/write.mjs';
 
 const ARCHIVE_DIRS = ['assessment', 'candidates', 'pev', 'panel', 'work', 'scenarios', 'deliverables', 'decisions'];
 
@@ -31,18 +30,7 @@ export const rerun = {
         throw new Error(`cannot rerun a ${state.status} run; resolve the control state first`);
       }
       const old = state.iteration;
-      const history = path.join(runDir, 'history', `iter-${old}`);
-      fs.mkdirSync(history, { recursive: true });
-      for (const name of ARCHIVE_DIRS) {
-        const source = path.join(runDir, name);
-        if (!fs.existsSync(source)) continue;
-        fs.renameSync(source, path.join(history, name));
-      }
-      for (const name of ARCHIVE_DIRS) {
-        const source = path.join(templateDir(), name);
-        if (!fs.existsSync(source)) continue;
-        fs.cpSync(source, path.join(runDir, name), { recursive: true, force: true });
-      }
+      rotateRunIterationDirs(runDir, old, ARCHIVE_DIRS, templateDir());
       const next = mutateState(runDir, (draft) => {
         draft.iteration = old + 1;
         draft.phase = 'basis';

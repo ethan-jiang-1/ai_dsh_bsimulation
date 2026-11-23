@@ -25,12 +25,15 @@ export const pack = {
       const file = assertOutputOutsideCase(runDir, out, { label: 'pack target' });
       let stat = null;
       try {
+        // bizsim-lint-allow no-raw-case-fs: external output file lstat before Change 2/3 withExternalCaseOutput
         stat = fs.lstatSync(file);
       } catch {
         stat = null;
       }
       if (stat?.isSymbolicLink()) throw new Error(`pack target is a symlink: ${file}`);
+      // bizsim-lint-allow no-raw-case-fs: external output parent dir before Change 2/3 withExternalCaseOutput
       fs.mkdirSync(path.dirname(file), { recursive: true });
+      // bizsim-lint-allow no-raw-case-fs: external output file write before Change 2/3 withExternalCaseOutput
       fs.writeFileSync(file, result.markdown, 'utf8');
       process.stdout.write(`${file}\n`);
       return 0;

@@ -180,6 +180,7 @@ export function readRunSettingsResult(workspace) {
   const file = runSettingsPath(workspace);
   let text;
   try {
+    // bizsim-lint-allow no-raw-case-fs: reads workspace-level .run-settings.json with explicit ENOENT/unreadable codes
     text = fs.readFileSync(file, 'utf8');
   } catch (error) {
     if (error.code === 'ENOENT') return { ok: true, absent: true, settings: defaultRunSettings() };
@@ -218,6 +219,7 @@ export function readRunSettings(workspace) {
 export function writeRunSettings(workspace, input) {
   validateRunSettingsInput(input);
   const dir = runSetDir(workspace);
+  // bizsim-lint-allow no-raw-case-fs: ensures workspace runs/ dir exists before atomic settings write
   fs.mkdirSync(dir, { recursive: true });
   const recordedResult = readRunSettingsResult(workspace);
   const recorded = recordedResult.ok ? recordedResult.settings.locale : null;
@@ -231,10 +233,13 @@ export function writeRunSettings(workspace, input) {
   const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
   let committed = false;
   try {
+    // bizsim-lint-allow no-raw-case-fs: stages workspace .run-settings.json temp file for atomic rename
     fs.writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+    // bizsim-lint-allow no-raw-case-fs: atomic rename for workspace .run-settings.json
     fs.renameSync(tmp, file);
     committed = true;
   } finally {
+    // bizsim-lint-allow no-raw-case-fs: cleans up uncommitted workspace .run-settings.json temp file
     if (!committed) fs.rmSync(tmp, { force: true });
   }
   return next;

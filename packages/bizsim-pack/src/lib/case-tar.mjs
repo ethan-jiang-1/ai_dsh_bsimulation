@@ -82,7 +82,7 @@ export function writeTar(outFile, entries) {
     fs.renameSync(tmp, file);
     fs.chmodSync(file, 0o600);
   } finally {
-    if (fs.existsSync(tmp)) fs.rmSync(tmp, { force: true });
+    fs.rmSync(tmp, { force: true });
   }
   return file;
 }

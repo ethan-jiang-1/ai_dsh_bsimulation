@@ -1,8 +1,7 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { requireDir, validateFlags } from '../args.mjs';
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
 import { computeMetric, numericBasisValues } from '../../../src/lib/calc.mjs';
+import { caseFiles } from '../../../src/lib/read.mjs';
 import { writeAtomic } from '../../../src/lib/write.mjs';
 
 export const calc = {
@@ -13,10 +12,9 @@ export const calc = {
     validateFlags(flags, calc.flags);
     const runDir = requireDir(positional[1]);
     assertAgentPack(runDir);
-    const modelFile = path.join(runDir, 'scenarios/model.json');
-    const basisFile = path.join(runDir, 'basis/basis.json');
-    const model = JSON.parse(fs.readFileSync(modelFile, 'utf8'));
-    const basis = JSON.parse(fs.readFileSync(basisFile, 'utf8'));
+    const files = caseFiles(runDir);
+    const model = JSON.parse(files.read('scenarios/model.json'));
+    const basis = JSON.parse(files.read('basis/basis.json'));
     if (!Array.isArray(model.derived)) throw new Error('scenarios/model.json needs a derived array');
     const values = numericBasisValues(basis.items);
     for (const entry of model.derived) {

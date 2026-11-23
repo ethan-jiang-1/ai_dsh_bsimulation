@@ -18,6 +18,7 @@ export function referenceFiles(root = packRoot()) {
   const dir = path.join(root, 'scaffold/templates/run/reference');
   let names;
   try {
+    // bizsim-lint-allow no-raw-case-fs: enumerates shipped reference templates under packRoot()
     names = fs.readdirSync(dir, { withFileTypes: true });
   } catch (error) {
     if (error.code === 'ENOENT') return [];
@@ -61,7 +62,9 @@ export function manualDrift(runDir) {
       continue;
     }
     const packFile = path.join(packRoot(), 'scaffold', name);
+    // bizsim-lint-allow no-raw-case-fs: reads shipped manual template under packRoot()
     if (!fs.existsSync(packFile)) continue;
+    // bizsim-lint-allow no-raw-case-fs: reads shipped manual template under packRoot()
     if (text !== fs.readFileSync(packFile, 'utf8')) stale.push(name);
   }
   if (runText(path.join(runDir, 'reference/PHASES.md')) !== null) {
@@ -77,7 +80,9 @@ export function manualDrift(runDir) {
         continue;
       }
       const packFile = path.join(packRoot(), 'scaffold/templates/run', rel);
+      // bizsim-lint-allow no-raw-case-fs: reads shipped reference template under packRoot()
       if (!fs.existsSync(packFile)) continue;
+      // bizsim-lint-allow no-raw-case-fs: reads shipped reference template under packRoot()
       if (text !== fs.readFileSync(packFile, 'utf8')) stale.push(rel);
     }
   }

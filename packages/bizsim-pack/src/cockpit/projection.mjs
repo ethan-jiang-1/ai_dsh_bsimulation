@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { basisCounts } from './basis-counts.mjs';
-import { caseFiles, finalFile, isRenderableRun } from '../lib/read.mjs';
+import { isRunDir } from '../host/workspace.mjs';
+import { caseFiles, finalFile } from '../lib/read.mjs';
 import { comparisonSet, retryExhausted } from '../lib/decisions.mjs';
 import { DECISION_OPTIONS, DECISION_PHASES, latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
 import { readState } from '../lib/state.mjs';
@@ -240,8 +241,8 @@ function refusal(runDir) {
   return [];
 }
 
-/** The one renderable-run predicate (owned by `lib/read.mjs`). */
-export const isRunDir = isRenderableRun;
+/** The one renderable-run predicate (re-exported from `host/workspace.mjs`). */
+export { isRunDir };
 
 /**
  * Read-only v2 projection: the brief plus the evidence around it. It reads only

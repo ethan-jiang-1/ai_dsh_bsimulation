@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { GrammarError, RULE } from './document.mjs';
-import { assertContainedPath } from './paths.mjs';
+import { assertContainedPath, assertRealPath } from './paths.mjs';
 
 function tempFor(file) {
   return `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
@@ -103,11 +103,57 @@ export function appendContained(rootDir, targetFile, content, options = {}) {
   });
   const mode = options.mode ?? 0o600;
   fs.mkdirSync(path.dirname(target), { recursive: true });
+  const { O_WRONLY, O_APPEND, O_CREAT, O_NOFOLLOW } = fs.constants;
+  const flags = O_WRONLY | O_APPEND | O_CREAT | (O_NOFOLLOW ?? 0);
+  let fd;
   try {
-    fs.appendFileSync(target, String(content ?? ''), { encoding: 'utf8', mode });
+    fd = fs.openSync(target, flags, mode);
+  } catch (error) {
+    if (error instanceof GrammarError) throw error;
+    if (error.code === 'ELOOP' || error.code === 'EMLINK') {
+      throw new GrammarError(RULE.SYMLINK, `refusing to append through a symlinked ${path.basename(target)}`);
+    }
+    throw new GrammarError(RULE.ATOMIC, `append failed for ${path.basename(target)}: ${error.message}`);
+  }
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile()) {
+      throw new GrammarError(RULE.ATOMIC, `append failed for ${path.basename(target)}: target is not a regular file`);
+    }
+    fs.writeSync(fd, String(content ?? ''), undefined, 'utf8');
   } catch (error) {
     if (error instanceof GrammarError) throw error;
     throw new GrammarError(RULE.ATOMIC, `append failed for ${path.basename(target)}: ${error.message}`);
+  } finally {
+    fs.closeSync(fd);
   }
   return target;
+}
+
+/**
+ * Rotate iteration directories into `history/iter-<old>` and copy fresh
+ * templates from `templateRoot` after asserting every source and history path
+ * stays inside `runDir` without symlinks.
+ */
+export function rotateRunIterationDirs(runDir, oldIteration, dirs, templateRoot) {
+  const historyRoot = assertRealPath(runDir, 'history', { label: 'rerun history' }).target;
+  const history = assertRealPath(runDir, path.join('history', `iter-${oldIteration}`), { label: 'rerun history' }).target;
+  const present = [];
+  for (const name of dirs) {
+    const source = path.join(runDir, name);
+    if (!fs.existsSync(source)) continue;
+    assertRealPath(runDir, name, { label: `rerun ${name}` });
+    present.push(name);
+  }
+  fs.mkdirSync(historyRoot, { recursive: true });
+  fs.mkdirSync(history, { recursive: true });
+  for (const name of present) {
+    fs.renameSync(path.join(runDir, name), path.join(history, name));
+  }
+  for (const name of dirs) {
+    const source = path.join(templateRoot, name);
+    if (!fs.existsSync(source)) continue;
+    fs.cpSync(source, path.join(runDir, name), { recursive: true, force: true });
+  }
+  return history;
 }

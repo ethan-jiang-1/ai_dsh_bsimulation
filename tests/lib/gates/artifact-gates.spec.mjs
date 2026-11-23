@@ -853,3 +853,26 @@ test('a missing FINAL is missing, not a containment error', () => {
   assert.doesNotMatch(result.errors.join('; '), /G1[78]/);
 });
 
+test('appendContained refuses a symlinked leaf via O_NOFOLLOW and leaves outside targets intact', async () => {
+  const { appendContained } = await import('../../../packages/bizsim-pack/src/lib/write.mjs');
+  const runDir = freshRun();
+  const outside = path.join(path.dirname(runDir), 'outside-audit.md');
+  fs.writeFileSync(outside, 'safe\n', 'utf8');
+  const insideTarget = path.join(runDir, 'logs/checks.md');
+  fs.rmSync(insideTarget, { force: true });
+  fs.symlinkSync(outside, insideTarget);
+
+  assert.throws(
+    () => appendContained(runDir, 'logs/checks.md', 'leaked\n', { rejectSymlinks: false }),
+    /G18|symlink|ELOOP/i,
+  );
+  assert.equal(fs.readFileSync(outside, 'utf8'), 'safe\n');
+
+  const dirLeaf = path.join(runDir, 'logs/dir-leaf.md');
+  fs.mkdirSync(dirLeaf, { recursive: true });
+  assert.throws(
+    () => appendContained(runDir, 'logs/dir-leaf.md', 'nope\n'),
+    /G19|EISDIR|regular file/i,
+  );
+});
+

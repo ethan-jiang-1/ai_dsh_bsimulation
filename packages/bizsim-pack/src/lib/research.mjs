@@ -1,19 +1,19 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { findSection, parseDocument, splitRow, tableOf } from './document.mjs';
 import { decisionRows } from './ledger.mjs';
+import { caseFiles } from './read.mjs';
 import { writeAtomic } from './write.mjs';
 
 const PLAN_FILE = 'research/plan.json';
 const RESULTS_FILE = 'research/results.json';
 const SOURCES_FILE = 'basis/sources.json';
 
-function readJson(file, label) {
-  if (!fs.existsSync(file)) throw new Error(`missing ${label}`);
+function readJson(runDir, relFile) {
+  const files = caseFiles(runDir);
+  if (!files.exists(relFile)) throw new Error(`missing ${relFile}`);
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    return JSON.parse(files.read(relFile));
   } catch (error) {
-    throw new Error(`${label}: ${error.message}`);
+    throw new Error(`${relFile}: ${error.message}`);
   }
 }
 
@@ -22,7 +22,7 @@ function writeJson(runDir, relFile, data) {
 }
 
 export function readPlan(runDir) {
-  return readJson(path.join(runDir, PLAN_FILE), PLAN_FILE);
+  return readJson(runDir, PLAN_FILE);
 }
 
 export function writePlan(runDir, plan) {
@@ -69,9 +69,9 @@ export function validatePlan(plan) {
 }
 
 export function readResults(runDir) {
-  const file = path.join(runDir, RESULTS_FILE);
-  if (!fs.existsSync(file)) return { schema: 1, results: [] };
-  return readJson(file, RESULTS_FILE);
+  const files = caseFiles(runDir);
+  if (!files.exists(RESULTS_FILE)) return { schema: 1, results: [] };
+  return readJson(runDir, RESULTS_FILE);
 }
 
 export function writeResults(runDir, data) {
@@ -88,9 +88,7 @@ export function writeResults(runDir, data) {
 }
 
 export function readSources(runDir) {
-  const file = path.join(runDir, SOURCES_FILE);
-  if (!fs.existsSync(file)) throw new Error('missing basis/sources.json');
-  return readJson(file, SOURCES_FILE);
+  return readJson(runDir, SOURCES_FILE);
 }
 
 export function writeSources(runDir, data) {
@@ -103,8 +101,7 @@ function sourceRow(source) {
 
 /** Append one source row to the `## Sources` human table; the JSON is the machine view. */
 export function appendSourceRow(runDir, source) {
-  const file = path.join(runDir, 'basis/BASIS.md');
-  const doc = parseDocument(fs.readFileSync(file, 'utf8'));
+  const doc = parseDocument(caseFiles(runDir).read('basis/BASIS.md'));
   const section = findSection(doc, 'Sources');
   if (!section) throw new Error('basis/BASIS.md has no ## Sources table');
   const table = tableOf(section);
@@ -116,8 +113,7 @@ export function appendSourceRow(runDir, source) {
 
 /** Update the human readiness cell for one source (the JSON is updated separately). */
 export function updateSourceReadiness(runDir, sourceId, readiness) {
-  const file = path.join(runDir, 'basis/BASIS.md');
-  const doc = parseDocument(fs.readFileSync(file, 'utf8'));
+  const doc = parseDocument(caseFiles(runDir).read('basis/BASIS.md'));
   const table = tableOf(findSection(doc, 'Sources'));
   if (!table) throw new Error(`source ${sourceId} is missing from ## Sources`);
   const lines = [...doc.lines];

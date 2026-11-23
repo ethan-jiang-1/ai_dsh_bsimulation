@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isRenderableRun } from './read.mjs';
-import { canonicalPath, dshHomeRoots, insidePath } from './paths.mjs';
+import { canonicalPath, dshHomeRoots, insidePath, RUN_SET_MARKER } from './paths.mjs';
 
 /** A run set is `<something>/runs`-shaped content: a marker or a real run child. */
 export function qualifiesAsRunSet(dir) {
@@ -231,4 +231,36 @@ export function assertWorkspace(dir, { packRoot, home, create = false } = {}) {
   refuseRunSet(target, dir);
   refuseProtected(target, { packRoot, home });
   return target;
+}
+
+/** True when `dir` exists and is a directory. */
+export function isDirectoryPath(dir) {
+  try {
+    return fs.statSync(dir).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** True when `dir` exists and directly holds a `state.json` entry. */
+export function hasDirectStateFile(dir) {
+  return Boolean(dir) && fs.existsSync(dir) && fs.existsSync(path.join(dir, 'state.json'));
+}
+
+/** True when `runsDir` holds the `.bizsim.json` run-set marker. */
+export function hasRunSetMarker(runsDir) {
+  return fs.existsSync(path.join(runsDir, RUN_SET_MARKER));
+}
+
+/** Enumerate `Dirent` entries in a run-set directory, or `[]` when absent. */
+export function readRunSetEntries(runsRoot) {
+  if (!fs.existsSync(runsRoot)) return [];
+  try {
+    return fs.readdirSync(runsRoot, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === 'ENOTDIR') {
+      throw new Error(`${runsRoot} is a file, not a run set directory; move it or choose another workspace`);
+    }
+    throw error;
+  }
 }

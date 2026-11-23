@@ -44,10 +44,12 @@ export const init = {
     // Validate every input before the first write: a usage typo must not leave
     // a run set (or a marker) in the user's project.
     const bpPath = path.resolve(requireText(flags, 'bp'));
+    // bizsim-lint-allow no-raw-case-fs: validates user-supplied external --bp input file before initRun
     if (!fs.existsSync(bpPath) || !fs.statSync(bpPath).isFile()) throw new Error(`BP not found: ${bpPath}`);
     // Readability is part of the precheck: the real read happens in initRun,
     // after the run set would already exist.
     try {
+      // bizsim-lint-allow no-raw-case-fs: validates external --bp readability before creating runs/
       fs.accessSync(bpPath, fs.constants.R_OK);
     } catch (error) {
       throw new Error(`BP is not readable: ${bpPath} (${error.code ?? error.message})`);
@@ -69,6 +71,7 @@ export const init = {
     }
     const runs = runSetDir(workspace);
     const runDir = path.join(runs, `case-${slug}`);
+    // bizsim-lint-allow no-raw-case-fs: pre-checks collision before creating new run directory
     if (fs.existsSync(runDir)) throw new Error(`case-${slug} already exists in ${runs}; choose another --slug`);
     ensureRunsDir(workspace);
     writeRunSetMarker(runs);

@@ -215,8 +215,10 @@ function targetProblem(runDir, file) {
     return error.message;
   }
   const rel = path.relative(runDir, file);
+  // bizsim-lint-allow no-raw-case-fs: existence/writable precheck after assertContainedPath(rejectSymlinks)
   if (!fs.existsSync(file)) return `${rel} is missing`;
   try {
+    // bizsim-lint-allow no-raw-case-fs: W_OK precheck after assertContainedPath(rejectSymlinks)
     fs.accessSync(file, fs.constants.W_OK);
   } catch {
     return `${rel} is not writable`;

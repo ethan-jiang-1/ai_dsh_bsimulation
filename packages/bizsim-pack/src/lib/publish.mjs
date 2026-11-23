@@ -16,6 +16,7 @@ function fail(runDir, message) {
 
 function realpathOrResolve(file) {
   try {
+    // bizsim-lint-allow no-raw-case-fs: canonicalizes presented event path for receipt reconciliation
     return fs.realpathSync(file);
   } catch {
     return path.resolve(file);
@@ -77,6 +78,7 @@ function presentedFinal(event, finalPath, runDir) {
     const candidate = path.resolve(value);
     if (candidate === target) return true;
     try {
+      // bizsim-lint-allow no-raw-case-fs: compares historical presented path against current FINAL realpath
       if (fs.realpathSync(candidate) === fs.realpathSync(target)) return true;
     } catch {
       /* candidate is gone; the migration record below may still identify it */
@@ -84,6 +86,7 @@ function presentedFinal(event, finalPath, runDir) {
     if (source) {
       const candidateCase = path.dirname(path.dirname(candidate));
       try {
+        // bizsim-lint-allow no-raw-case-fs: compares historical presented case against migrated_from realpath
         if (fs.realpathSync(candidateCase) === fs.realpathSync(source)) return true;
       } catch {
         return false;

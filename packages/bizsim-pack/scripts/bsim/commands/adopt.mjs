@@ -5,9 +5,11 @@ import { assertWorkspace, runSetDir } from '../workspace.mjs';
 import { assertCaseSlug, ensureRunsDir } from '../../../src/lib/case-create.mjs';
 import { copyCaseInto } from '../../../src/lib/case-adopt.mjs';
 import { packRoot } from '../../../src/lib/paths.mjs';
+import { caseFiles } from '../../../src/lib/read.mjs';
+import { isDirectoryPath } from '../../../src/lib/workspace.mjs';
 
 function isRun(dir) {
-  return fs.existsSync(path.join(dir, 'state.json'));
+  return caseFiles(dir).exists('state.json');
 }
 
 export const adopt = {
@@ -22,7 +24,7 @@ export const adopt = {
     validateFlags(flags, adopt.flags);
     if (!positional[1]) throw new Error('missing <caseDir>');
     const source = path.resolve(positional[1]);
-    if (!fs.existsSync(source) || !fs.statSync(source).isDirectory()) throw new Error(`case not found: ${source}`);
+    if (!isDirectoryPath(source)) throw new Error(`case not found: ${source}`);
     if (!isRun(source)) throw new Error(`${source} is not a run bundle (no state.json)`);
     const workspaceFlag = optionalText(flags, 'workspace', null);
     if (!workspaceFlag) throw new Error('missing --workspace <dir>');
@@ -40,8 +42,10 @@ export const adopt = {
     // Reject an occupied target before creating the run set: a refused adopt
     // must not add `.gitignore` (or anything else) to the workspace. A source
     // that is already the target is occupied by the source itself.
+    // bizsim-lint-allow no-raw-case-fs: target existence guard before Change 2/3 withCaseMove
     if (fs.existsSync(target)) throw new Error(`target already exists: ${target}`);
 
+    // bizsim-lint-allow no-raw-case-fs: checks whether runs/ pre-existed for rollback cleanup
     const runsExisted = fs.existsSync(runs);
     ensureRunsDir(workspace);
     try {
@@ -54,11 +58,14 @@ export const adopt = {
       if (!runsExisted) {
         let entries = null;
         try {
+          // bizsim-lint-allow no-raw-case-fs: inspects newly created runs/ during adopt rollback
           entries = fs.readdirSync(runs);
         } catch {
           entries = null;
         }
-        if (entries && entries.every((name) => name === '.gitignore' || name.startsWith('.adopt-'))) {
+        if (entries && entries.every((entry) => entry === '.gitignore' || entry.startsWith('.adopt-'))) {
+          // bizsim-lint-allow no-exists-before-write-toctou: rollback cleanup after verifying only adopt residue exists
+          // bizsim-lint-allow no-raw-case-fs: removes empty adopt-created runs/ on failure
           fs.rmSync(runs, { recursive: true, force: true });
         }
       }
@@ -66,6 +73,7 @@ export const adopt = {
     }
 
     if (flags.move === true) {
+      // bizsim-lint-allow no-raw-case-fs: removes adopt --move source after verified copy (Change 2/3 withCaseMove)
       fs.rmSync(source, { recursive: true, force: true });
     }
     process.stdout.write(`${JSON.stringify({ source, target, moved: flags.move === true }, null, 2)}\n`);

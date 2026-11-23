@@ -5,13 +5,16 @@ import { assertCaseRoot, packRoot, templateDir } from './paths.mjs';
 import { DEFAULT_LANGUAGE, RUN_TYPES, assertLanguage, newState, sha256, writeCurrent, writeStateAtomic } from './state.mjs';
 
 function isDirEmpty(dir) {
+  // bizsim-lint-allow no-raw-case-fs: pre-checks whether new run target directory is empty
   if (!fs.existsSync(dir)) return true;
+  // bizsim-lint-allow no-raw-case-fs: pre-checks whether new run target directory is empty
   return fs.readdirSync(dir).length === 0;
 }
 
 /** Create a run-local `bin/bsim` resolver: the case records its pack, the resolver finds it. */
 function writeRunCli(runDir) {
   const binDir = path.join(runDir, 'bin');
+  // bizsim-lint-allow no-raw-case-fs: creates bin/ in isolated init staging dir
   fs.mkdirSync(binDir, { recursive: true });
   const wrapper = path.join(binDir, 'bsim');
   const script = `#!/usr/bin/env sh
@@ -64,12 +67,15 @@ exit 127
 `;
 
 
+  // bizsim-lint-allow no-raw-case-fs: writes bin/bsim launcher inside isolated init staging dir
   fs.writeFileSync(wrapper, script, 'utf8');
+  // bizsim-lint-allow no-raw-case-fs: sets executable mode on bin/bsim inside isolated init staging dir
   fs.chmodSync(wrapper, 0o755);
 }
 
 /** The pack version stamped into a new run's write-once record. */
 function packVersion() {
+  // bizsim-lint-allow no-raw-case-fs: reads shipped pack package.json version
   return JSON.parse(fs.readFileSync(path.join(packRoot(), 'package.json'), 'utf8')).version;
 }
 
@@ -85,6 +91,7 @@ function writeBpSource(runDir, state, source) {
     sha256: state.bp_sha256,
     captured_at: state.created_at,
   };
+  // bizsim-lint-allow no-raw-case-fs: writes input/BP.source.json inside isolated init staging dir
   fs.writeFileSync(path.join(runDir, 'input/BP.source.json'), `${JSON.stringify(note, null, 2)}\n`, 'utf8');
 }
 
@@ -104,6 +111,7 @@ export function initRun({ runDir, bpPath, runType, language, languageSource = nu
   if (typeof question !== 'string' || question.trim() === '' || /[\r\n]/.test(question)) {
     throw new Error('question must be a non-empty single line');
   }
+  // bizsim-lint-allow no-raw-case-fs: verifies external --bp input file before staging
   if (!fs.existsSync(bp) || !fs.statSync(bp).isFile()) {
     throw new Error(`BP not found: ${bp}`);
   }
@@ -111,16 +119,21 @@ export function initRun({ runDir, bpPath, runType, language, languageSource = nu
   if (!isDirEmpty(dir)) {
     throw new Error(`run directory is not empty: ${dir}`);
   }
+  // bizsim-lint-allow no-raw-case-fs: reads external --bp input file
   const bpText = fs.readFileSync(bp, 'utf8');
   const bpSha = sha256(bpText);
   const parent = path.dirname(dir);
+  // bizsim-lint-allow no-raw-case-fs: creates parent runs/ dir before staging new case
   fs.mkdirSync(parent, { recursive: true });
   // Stage the whole bundle next to the target, then rename once. A failure in
   // the middle leaves no run-shaped residue.
+  // bizsim-lint-allow no-raw-case-fs: creates isolated init staging dir before atomic rename
   const staging = fs.mkdtempSync(path.join(parent, `.${path.basename(dir)}.init-`));
   try {
+    // bizsim-lint-allow no-raw-case-fs: copies run scaffold template into isolated init staging dir
     fs.cpSync(templateDir(), staging, { recursive: true, force: false });
     for (const name of ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-patterns.md']) {
+      // bizsim-lint-allow no-raw-case-fs: copies shipped manual into isolated init staging dir
       fs.copyFileSync(path.join(packRoot(), 'scaffold', name), path.join(staging, name));
     }
     // Empty phase dirs are not artifacts, but they keep the skill's write path
@@ -130,9 +143,11 @@ export function initRun({ runDir, bpPath, runType, language, languageSource = nu
       'pev/a', 'candidates', 'deliverables', 'decisions', 'human', 'logs',
       'reference', 'frame', 'input',
     ]) {
+      // bizsim-lint-allow no-raw-case-fs: creates phase dirs inside isolated init staging dir
       fs.mkdirSync(path.join(staging, rel), { recursive: true });
     }
     writeRunCli(staging);
+    // bizsim-lint-allow no-raw-case-fs: freezes input/BP.md inside isolated init staging dir
     fs.writeFileSync(path.join(staging, 'input/BP.md'), bpText, 'utf8');
 
     const state = newState({
@@ -154,13 +169,18 @@ export function initRun({ runDir, bpPath, runType, language, languageSource = nu
       `run_type=${runType} bp_sha256=${bpSha} language=${delivery.language} language_source=${delivery.source}`,
     );
 
+    // bizsim-lint-allow no-raw-case-fs: removes empty pre-claimed dir before atomic rename
     if (fs.existsSync(dir)) {
+      // bizsim-lint-allow no-raw-case-fs: verifies pre-claimed dir is empty before rmdir
       if (fs.readdirSync(dir).length > 0) throw new Error(`run directory is not empty: ${dir}`);
+      // bizsim-lint-allow no-raw-case-fs: removes empty pre-claimed dir before atomic rename
       fs.rmdirSync(dir);
     }
+    // bizsim-lint-allow no-raw-case-fs: atomic commit of initialized bundle
     fs.renameSync(staging, dir);
     return state;
   } catch (error) {
+    // bizsim-lint-allow no-raw-case-fs: cleans up init staging directory on failure
     fs.rmSync(staging, { recursive: true, force: true });
     throw error;
   }
@@ -168,6 +188,7 @@ export function initRun({ runDir, bpPath, runType, language, languageSource = nu
 
 export function writeRunMd(runDir, state, question = 'TBD in H0.') {
   const file = path.join(runDir, 'RUN.md');
+  // bizsim-lint-allow no-raw-case-fs: reads RUN.md template inside staging bundle
   const template = fs.readFileSync(file, 'utf8');
   const text = template
     .replaceAll('{{RUN_ID}}', state.run_id)
@@ -175,12 +196,14 @@ export function writeRunMd(runDir, state, question = 'TBD in H0.') {
     .replaceAll('{{CREATED_AT}}', state.created_at)
     .replaceAll('{{BP_SHA256}}', state.bp_sha256)
     .replaceAll('{{DECISION_QUESTION}}', question);
+  // bizsim-lint-allow no-raw-case-fs: writes rendered RUN.md inside staging bundle
   fs.writeFileSync(file, text, 'utf8');
 }
 
 /** Fill the write-once identity template once; no command rewrites it later. */
 export function writeRunRecord(runDir, state) {
   const file = path.join(runDir, 'RUN_RECORD.md');
+  // bizsim-lint-allow no-raw-case-fs: reads RUN_RECORD.md template inside staging bundle
   const template = fs.readFileSync(file, 'utf8');
   const text = template
     .replaceAll('{{RUN_ID}}', state.run_id)
@@ -194,5 +217,6 @@ export function writeRunRecord(runDir, state) {
     .replaceAll('{{CREATED_AT}}', state.created_at)
     .replaceAll('{{RUN_TYPE}}', state.run_type)
     .replaceAll('{{BP_SHA256}}', state.bp_sha256);
+  // bizsim-lint-allow no-raw-case-fs: writes rendered RUN_RECORD.md inside staging bundle
   fs.writeFileSync(file, text, 'utf8');
 }

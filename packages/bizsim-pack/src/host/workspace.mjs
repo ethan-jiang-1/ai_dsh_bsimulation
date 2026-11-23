@@ -1,8 +1,7 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { canonicalPath, insidePath } from '../lib/paths.mjs';
 import { caseFiles, isRenderableRun } from '../lib/read.mjs';
-import { runSetDir } from '../lib/workspace.mjs';
+import { readRunSetEntries, runSetDir } from '../lib/workspace.mjs';
 
 /** The renderable-run predicate shared with the cockpit (`lib/read.mjs`). */
 export const isRunDir = isRenderableRun;
@@ -12,7 +11,7 @@ function runsIn(workspace) {
   if (typeof workspace !== 'string' || workspace.trim() === '') return [];
   try {
     const root = runSetDir(workspace);
-    return fs.readdirSync(root, { withFileTypes: true })
+    return readRunSetEntries(root)
       .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && !entry.name.startsWith('_'))
       .map((entry) => path.join(root, entry.name))
       .filter(isRunDir);

@@ -53,7 +53,13 @@ export function readJson(file) {
 function writeSetupRegistry(home, registry) {
   const file = setupPath(home);
   const dir = path.dirname(file);
-  if (fs.existsSync(dir) && fs.lstatSync(dir).isSymbolicLink()) {
+  let dirStat = null;
+  try {
+    dirStat = fs.lstatSync(dir);
+  } catch {
+    dirStat = null;
+  }
+  if (dirStat?.isSymbolicLink()) {
     throw new Error(`refusing to write ${dir}: it is a symbolic link`);
   }
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -68,7 +74,7 @@ function writeSetupRegistry(home, registry) {
     fs.renameSync(tmp, file);
     fs.chmodSync(file, 0o600);
   } finally {
-    if (fs.existsSync(tmp)) fs.rmSync(tmp, { force: true });
+    fs.rmSync(tmp, { force: true });
   }
 }
 
@@ -95,7 +101,13 @@ export function writeSetup(home, record) {
 /** Remove one profile entry; `profile` omitted removes the whole registry. */
 export function removeSetup(home, profile) {
   const file = setupPath(home);
-  if (!fs.existsSync(file)) return { removed: [], file };
+  let fileStat = null;
+  try {
+    fileStat = fs.lstatSync(file);
+  } catch {
+    fileStat = null;
+  }
+  if (!fileStat) return { removed: [], file };
   const dir = path.dirname(file);
   if (fs.lstatSync(dir).isSymbolicLink()) throw new Error(`refusing to remove through a symbolic link: ${dir}`);
   if (!profile) {
@@ -144,16 +156,21 @@ export function readProfilePatch(home, profile = DEFAULT_PROFILE) {
 
 /** Replace the profile patch atomically, keeping its mode. */
 export function writeProfilePatch(file, text) {
-  const mode = fs.existsSync(file) ? fs.statSync(file).mode & 0o777 : 0o644;
+  let mode = 0o644;
+  try {
+    mode = fs.statSync(file).mode & 0o777;
+  } catch {
+    mode = 0o644;
+  }
   const dir = path.dirname(file);
   fs.mkdirSync(dir, { recursive: true });
   const tmp = path.join(dir, `.${path.basename(file)}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
   try {
     fs.writeFileSync(tmp, text, { encoding: 'utf8', mode });
+    fs.chmodSync(tmp, mode);
     fs.renameSync(tmp, file);
-    fs.chmodSync(file, mode);
   } finally {
-    if (fs.existsSync(tmp)) fs.rmSync(tmp, { force: true });
+    fs.rmSync(tmp, { force: true });
   }
 }
 

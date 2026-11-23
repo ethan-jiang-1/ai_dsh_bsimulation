@@ -111,3 +111,15 @@ test('a material rerun starts a fresh comparison round', () => {
   assert.doesNotMatch(pev.errors.join('; '), /comparison round/, 'the archived round does not arm the PEV set flow');
 });
 
+test('rerun refuses a symlinked history directory without writing outside the case', () => {
+  const runDir = atSimulated();
+  const outside = path.join(path.dirname(runDir), 'outside-history');
+  fs.mkdirSync(outside, { recursive: true });
+  fs.symlinkSync(outside, path.join(runDir, 'history'), 'dir');
+
+  const result = bsim(['rerun', runDir, '--reason', 'escape test']);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /G18|symlink/i);
+  assert.deepEqual(fs.readdirSync(outside), []);
+});
+

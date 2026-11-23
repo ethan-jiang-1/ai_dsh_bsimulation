@@ -193,6 +193,30 @@ export const MUTANTS = [
               setView({ loading: false, data: data, error: null });`,
     suite: 'tests/contracts/cockpit-async-interleaving.spec.mjs',
   },
+  {
+    id: 'M21',
+    name: 'case-domain raw fs default-deny disabled',
+    file: 'checks/gates/document-only.mjs',
+    from: `    if (isCaseDomainFile(rel)) checkRawCaseFs(sourceFile, rel, raw);`,
+    to: `    if (false && isCaseDomainFile(rel)) checkRawCaseFs(sourceFile, rel, raw);`,
+    suite: 'tests/checks/gates/document-only.test.mjs',
+  },
+  {
+    id: 'M22',
+    name: 'appendContained O_NOFOLLOW dropped',
+    file: 'packages/bizsim-pack/src/lib/write.mjs',
+    from: `  const flags = O_WRONLY | O_APPEND | O_CREAT | (O_NOFOLLOW ?? 0);`,
+    to: `  const flags = O_WRONLY | O_APPEND | O_CREAT;`,
+    suite: 'tests/lib/gates/artifact-gates.spec.mjs',
+  },
+  {
+    id: 'M23',
+    name: 'rerun history symlink guard dropped',
+    file: 'packages/bizsim-pack/src/lib/write.mjs',
+    from: `  const historyRoot = assertRealPath(runDir, 'history', { label: 'rerun history' }).target;`,
+    to: `  const historyRoot = path.join(runDir, 'history');`,
+    suite: 'tests/lib/run/failure-rerun.e2e.mjs',
+  },
 ];
 
 function git(args) {

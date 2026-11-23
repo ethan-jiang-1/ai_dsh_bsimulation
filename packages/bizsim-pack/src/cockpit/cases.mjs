@@ -1,9 +1,8 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { briefStatus } from '../lib/brief.mjs';
 import { readQuestionSafe } from '../lib/navigation.mjs';
 import { readState } from '../lib/state.mjs';
-import { runSetDir } from '../lib/workspace.mjs';
+import { hasRunSetMarker, readRunSetEntries, runSetDir } from '../lib/workspace.mjs';
 import { isRunDir, pendingHitl } from './projection.mjs';
 
 /** The client-side workspace bound the cases route accepts. */
@@ -92,7 +91,7 @@ function readWorkspace(pathValue) {
   const runsDir = runSetDir(dir);
   let entries = [];
   try {
-    entries = fs.readdirSync(runsDir, { withFileTypes: true });
+    entries = readRunSetEntries(runsDir);
   } catch {
     return { path: dir, isWorkspace: false, runs: [] };
   }
@@ -101,7 +100,7 @@ function readWorkspace(pathValue) {
     .map((entry) => path.join(runsDir, entry.name))
     .filter(isRunDir)
     .map(readCase);
-  const marked = fs.existsSync(path.join(runsDir, '.bizsim.json'));
+  const marked = hasRunSetMarker(runsDir);
   return { path: dir, isWorkspace: marked || runs.length > 0, runs };
 }
 

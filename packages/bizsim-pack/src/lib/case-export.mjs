@@ -19,16 +19,19 @@ function sha256(buffer) {
 function collect(runDir, rel = '', options = {}) {
   const dir = path.join(runDir, rel);
   const entries = [];
+  // bizsim-lint-allow no-raw-case-fs: raw tree walk rejects every symlink before Change 2/3 withExternalCaseOutput
   for (const name of fs.readdirSync(dir).sort()) {
     const childRel = rel ? `${rel}/${name}` : name;
     if (SKIP_NAMES.has(name) || SKIP_SUFFIX.some((suffix) => name.endsWith(suffix))) continue;
     if (options.noHistory && (childRel === 'history' || childRel.startsWith('history/'))) continue;
     const abs = path.join(runDir, childRel);
+    // bizsim-lint-allow no-raw-case-fs: lstat rejects symlink entries before reading bytes
     const stat = fs.lstatSync(abs);
     if (stat.isSymbolicLink()) throw new Error(`refusing to export a symlink: ${childRel}`);
     if (stat.isDirectory()) {
       entries.push(...collect(runDir, childRel, options));
     } else if (stat.isFile()) {
+      // bizsim-lint-allow no-raw-case-fs: reads raw bytes after lstat regular-file check
       entries.push({ path: childRel, data: fs.readFileSync(abs) });
     }
   }
@@ -63,6 +66,7 @@ export function exportCase(runDir, { out = null, noHistory = false, force = fals
   // unconditionally and treat ENOENT as absent.
   let targetStat = null;
   try {
+    // bizsim-lint-allow no-raw-case-fs: external export tar target lstat before Change 2/3 withExternalCaseOutput
     targetStat = fs.lstatSync(target);
   } catch {
     targetStat = null;
@@ -105,8 +109,11 @@ export function importCase(archiveFile, targetDir) {
   // The import names its target parent: a symlinked parent may not silently
   // relocate the new case. Missing ancestors are created as real directories.
   assertRealPath(path.dirname(path.dirname(target)), target, { label: 'import target' });
+  // bizsim-lint-allow no-raw-case-fs: checks import target emptiness before Change 2/3 withCaseMove
   if (fs.existsSync(target)) {
+    // bizsim-lint-allow no-raw-case-fs: checks import target is a directory
     if (!fs.statSync(target).isDirectory()) throw new Error(`import target is not a directory: ${target}`);
+    // bizsim-lint-allow no-raw-case-fs: checks import target is empty
     if (fs.readdirSync(target).length > 0) throw new Error(`import target is not empty: ${target}`);
   }
   const entries = readTar(archiveFile);
@@ -159,20 +166,28 @@ export function importCase(archiveFile, targetDir) {
   };
   const importedStateData = Buffer.from(`${JSON.stringify(importedState, null, 2)}\n`, 'utf8');
   const parent = path.dirname(target);
+  // bizsim-lint-allow no-raw-case-fs: creates parent runs/ dir before staging import
   fs.mkdirSync(parent, { recursive: true });
+  // bizsim-lint-allow no-raw-case-fs: creates isolated import staging dir before atomic rename
   const staging = fs.mkdtempSync(path.join(parent, `.${path.basename(target)}.import-`));
   try {
+    // bizsim-lint-allow no-raw-case-fs: sets 0700 mode on isolated import staging dir
     fs.chmodSync(staging, 0o700);
     for (const file of manifest.files) {
       const filePath = path.join(staging, file.path);
+      // bizsim-lint-allow no-raw-case-fs: creates verified tar entry parent dir inside staging
       fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
       const mode = file.path === 'bin/bsim' ? 0o755 : 0o644;
       const data = file.path === 'state.json' ? importedStateData : entries.get(file.path);
+      // bizsim-lint-allow no-raw-case-fs: writes verified tar entry bytes inside staging
       fs.writeFileSync(filePath, data, { mode });
     }
+    // bizsim-lint-allow no-raw-case-fs: removes empty import target placeholder before atomic rename
     if (fs.existsSync(target)) fs.rmdirSync(target);
+    // bizsim-lint-allow no-raw-case-fs: atomic commit of imported case bundle
     fs.renameSync(staging, target);
   } catch (error) {
+    // bizsim-lint-allow no-raw-case-fs: cleans up import staging dir on failure
     fs.rmSync(staging, { recursive: true, force: true });
     throw error;
   }

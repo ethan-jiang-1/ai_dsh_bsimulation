@@ -1,18 +1,23 @@
 /**
- * Runtime case documents are read and written through one artifact channel
- * (CHARTER.md §12, docs/design/85-artifact-grammar.md).
+ * Repository domain invariant linter (CHARTER.md §12, docs/design/85-artifact-grammar.md).
  *
- * Every `.mjs` module under `packages/bizsim-pack/src/lib/` outside the grammar
- * parser/query pair (`document.mjs`, `md.mjs`) is scanned for ad-hoc structural
- * re-derivations (manual pipe-splitting, heading regexes, bullet/verdict key
- * regexes, or retired `has()` needles). Iterating a section body's lines for
- * prose content is allowed — the grammar already scoped it; re-deciding
- * Markdown structure is what fails.
+ * Parses shipped `.mjs`/`.js` modules and test files with TypeScript's AST and enforces:
+ *   1. `no-md-structure-rederive` — structural Markdown parsing stays in document.mjs / md.mjs
+ *   2. `no-raw-case-fs` — case & run-set domain modules default-deny raw `node:fs`
+ *   3. `no-exists-before-write-toctou` — no `existsSync(p)` followed by direct write/remove on `p`
+ *   4. `no-duplicate-exported-predicate` — no duplicate exported `is*`/`has*` predicates across modules
+ *   5. `no-ambient-default-in-destructive-cli` — `destructive: true` CLI commands forbid ambient defaults
+ *   6. `no-hardcoded-dev-port-in-tests` — tests never bind dev GUI ports 3132/3080 without exemption
+ *
+ * Exemptions require a line-level reason (`// bizsim-lint-allow <rule>: <reason>`);
+ * unreasoned or unused exemptions fail the gate.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import ts from 'typescript';
 
-const SCAN_DIRS = ['packages/bizsim-pack/src/lib', 'packages/bizsim-pack/src/cockpit'];
+const PROD_SCAN_DIRS = ['packages/bizsim-pack/src', 'packages/bizsim-pack/scripts'];
+const TEST_SCAN_DIR = 'tests';
 
 /** Only the grammar parser and its query wrapper implement Markdown lexing. */
 export const CHANNEL_FILES = new Set([
@@ -20,69 +25,85 @@ export const CHANNEL_FILES = new Set([
   'packages/bizsim-pack/src/lib/md.mjs',
 ]);
 
-/** Storage/bootstrap modules outside active case-document mutation. */
-const STORAGE_CHANNEL_FILES = new Set([
+/** Low-level case I/O & boundary kernels that implement contained FS primitives. */
+export const CASE_IO_KERNEL_FILES = new Set([
+  'packages/bizsim-pack/src/lib/paths.mjs',
+  'packages/bizsim-pack/src/lib/read.mjs',
   'packages/bizsim-pack/src/lib/write.mjs',
-  'packages/bizsim-pack/src/lib/init.mjs',
-  'packages/bizsim-pack/src/lib/case-create.mjs',
-  'packages/bizsim-pack/src/lib/case-adopt.mjs',
-  'packages/bizsim-pack/src/lib/case-archive.mjs',
-  'packages/bizsim-pack/src/lib/case-export.mjs',
+  'packages/bizsim-pack/src/lib/state.mjs',
   'packages/bizsim-pack/src/lib/case-tar.mjs',
-  'packages/bizsim-pack/src/lib/run-settings.mjs',
+  'packages/bizsim-pack/src/lib/workspace.mjs',
 ]);
 
-/** A structural re-derivation or uncontained write no module outside the channel may contain. */
-export const PATTERNS = [
-  {
-    id: 'table-row scan',
-    re: /\.startsWith\(['"`]\|['"`]\)|\.split\((?:['"`]\|['"`]|\/\\\|\/)\)|\/\^(?:\\s\*)?\\\||new\s+RegExp\(\s*['"`]\^\\\\\||\[0\]\s*===?\s*['"`]\||charAt\(0\)\s*===?\s*['"`]\|/,
-  },
-  {
-    id: 'heading scan',
-    re: /\/\^\(?(?: \{0,3\})?#|\.startsWith\(['"`]#|new\s+RegExp\(\s*['"`]\^#+/,
-  },
-  {
-    id: 'fence scan',
-    re: /\.startsWith\(['"`](?:```|~~~)|\/\^(?:\\s\*)?\(?[`~]/,
-  },
-  {
-    id: 'key-line scan',
-    re: /\/\^(?:\\s\*)?(?:-|\[-\*\])\??(?:\\s\*|\\s\+|\s+)(?:\([^)]+\)|[A-Za-z0-9_-]+):/,
-  },
-  { id: 'verdict regex', re: /validation_verdict:\\s\*/i },
-  { id: 'structural has()', re: /\bhas\([^,]+,\s*['"`](##\s|-\s|\|\s)/ },
-  {
-    id: 'raw case read',
-    // Every read in a gate body, the two cockpit readers, and the pack/receipt
-    // readers is a case read: it must go through `caseFiles`/`finalFile`, never
-    // a bare fs call.
-    only: (rel) => rel.startsWith('packages/bizsim-pack/src/lib/gates/')
-      || rel === 'packages/bizsim-pack/src/cockpit/projection.mjs'
-      || rel === 'packages/bizsim-pack/src/cockpit/process.mjs'
-      || rel === 'packages/bizsim-pack/src/lib/pack.mjs'
-      || rel === 'packages/bizsim-pack/src/lib/present-receipt.mjs',
-    re: /\bfs\.(?:existsSync|readFileSync|readdirSync)\s*\(/,
-  },
-  {
-    id: 'raw file write',
-    re: /\bfs\.(?:promises\.)?(?:writeFileSync|appendFileSync|writeFile|appendFile|createWriteStream|renameSync)\s*\((?![^\n;]*flag:\s*['"`]wx['"`])|\bfsp\.(?:writeFile|appendFile|rename)\s*\(|import\s*\{[^}]*\b(?:writeFileSync|appendFileSync|writeFile|appendFile|createWriteStream|renameSync)\b[^}]*\}\s*from\s*['"](?:node:)?fs/,
-    skipFiles: STORAGE_CHANNEL_FILES,
-  },
-];
+/** Domain 2: DSH home, deployment, host credentials, and session-log access. */
+export const DSH_HOME_DEPLOY_FILES = new Set([
+  'packages/bizsim-pack/src/host/credentials.mjs',
+  'packages/bizsim-pack/src/lib/session-log.mjs',
+  'packages/bizsim-pack/src/lib/setup-record.mjs',
+  'packages/bizsim-pack/scripts/bsim/cli.mjs',
+  'packages/bizsim-pack/scripts/bsim/env.mjs',
+  'packages/bizsim-pack/scripts/bsim/commands/setup.mjs',
+  'packages/bizsim-pack/scripts/bsim/commands/doctor.mjs',
+  'packages/bizsim-pack/scripts/bsim/commands/clean.mjs',
+  'packages/bizsim-pack/scripts/bsim/commands/uninstall.mjs',
+  'packages/bizsim-pack/scripts/bsim/commands/start.mjs',
+]);
 
-/** Reviewed exceptions. Empty by contract (D139). */
+/** Domain 3: Pack self-identity and shipped manifest enumeration. */
+export const PACK_META_FILES = new Set([
+  'packages/bizsim-pack/src/lib/pack-id.mjs',
+]);
+
+/** Reviewed structural exceptions. Empty by contract (D139). */
 export const ALLOW = {};
+
+const FS_METHODS = new Set([
+  'accessSync', 'appendFile', 'appendFileSync', 'chmodSync', 'copyFileSync',
+  'cpSync', 'createWriteStream', 'existsSync', 'lstatSync', 'mkdirSync',
+  'mkdtempSync', 'openSync', 'readdir', 'readdirSync', 'readFile',
+  'readFileSync', 'readlinkSync', 'realpathSync', 'rename', 'renameSync',
+  'rmdirSync', 'rmSync', 'statSync', 'unlinkSync', 'writeFile', 'writeFileSync',
+]);
+
+const FS_WRITE_METHODS = new Set([
+  'appendFile', 'appendFileSync', 'chmodSync', 'createWriteStream',
+  'mkdirSync', 'rmdirSync', 'rmSync', 'unlinkSync', 'writeFile', 'writeFileSync',
+]);
+
+const RE_TABLE = /\/\^(?:\\s\*)?\\\||^\|/;
+const RE_HEADING = /\/\^\(?(?: \{0,3\}|\\s\*)?#|^\s*\/\^#/;
+const RE_FENCE = /\/\^(?:\\s\*)?\(?[`~]/;
+const RE_KEY_LINE = /\/\^(?:\\s\*)?(?:-|\[-\*\])\??(?:\\s\*|\\s\+|\s+)(?:\([^)]+\)|[A-Za-z0-9_-]+):/;
+const RE_VERDICT = /validation_verdict:\\s\*/i;
 
 const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-function collectMjsFiles(dir, root) {
+function isProductFile(rel) {
+  return (rel.startsWith('packages/bizsim-pack/src/') || rel.startsWith('packages/bizsim-pack/scripts/'))
+    && rel !== 'packages/bizsim-pack/src/client/client.js';
+}
+
+function isCaseDomainFile(rel) {
+  return isProductFile(rel)
+    && !CASE_IO_KERNEL_FILES.has(rel)
+    && !DSH_HOME_DEPLOY_FILES.has(rel)
+    && !PACK_META_FILES.has(rel);
+}
+
+function isTestPortTarget(rel) {
+  return rel.startsWith('tests/')
+    && !rel.startsWith('tests/contracts/')
+    && !rel.startsWith('tests/checks/release/');
+}
+
+function collectJsFiles(dir, root) {
   if (!fs.existsSync(dir)) return [];
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules') continue;
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...collectMjsFiles(full, root));
-    else if (entry.isFile() && entry.name.endsWith('.mjs')) {
+    if (entry.isDirectory()) out.push(...collectJsFiles(full, root));
+    else if (entry.isFile() && /\.(mjs|js)$/.test(entry.name)) {
       out.push(path.relative(root, full).split(path.sep).join('/'));
     }
   }
@@ -91,38 +112,406 @@ function collectMjsFiles(dir, root) {
 
 export function scannedFiles(root) {
   const out = [];
-  for (const dir of SCAN_DIRS) {
-    out.push(...collectMjsFiles(path.join(root, dir), root));
+  for (const dir of PROD_SCAN_DIRS) {
+    out.push(...collectJsFiles(path.join(root, dir), root));
   }
-  return out.filter((rel) => !CHANNEL_FILES.has(rel)).sort();
+  return out
+    .filter((rel) => rel !== 'packages/bizsim-pack/src/client/client.js' && !CHANNEL_FILES.has(rel))
+    .sort();
 }
 
-/** Structural re-derivations in one module source, excluding its allowlist. */
-export function violationsIn(source, rel, allow = ALLOW) {
-  const allowed = new Set((allow[rel] ?? []).map((entry) => entry.id));
-  const out = [];
-  for (const { id, re, skipFiles, only } of PATTERNS) {
-    if (allowed.has(id) || skipFiles?.has(rel)) continue;
-    if (only && !only(rel)) continue;
-    const flags = re.flags.includes('g') ? re.flags : `${re.flags}g`;
-    const pattern = new RegExp(re.source, flags);
-    let match;
-    while ((match = pattern.exec(source)) !== null) {
-      const line = source.slice(0, match.index).split('\n').length;
-      const hint = id === 'raw case read'
-        ? 'read it through caseFiles/finalFile'
-        : 'read it through document.mjs';
-      out.push(`${rel}:${line}: ${id} — ${hint} (${match[0].slice(0, 40)})`);
-      if (match.index === pattern.lastIndex) pattern.lastIndex += 1;
+function scannedTestFiles(root) {
+  return collectJsFiles(path.join(root, TEST_SCAN_DIR), root);
+}
+
+function parseSource(source, rel) {
+  return ts.createSourceFile(rel, source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+}
+
+function lineOf(sourceFile, node) {
+  return sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
+}
+
+function stringValue(node) {
+  if (!node) return null;
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  if (ts.isTemplateExpression(node)) return node.head.text;
+  return null;
+}
+
+function collectSingleLineComments(sourceFile, sourceText) {
+  const seen = new Set();
+  const comments = [];
+  const addRanges = (ranges) => {
+    if (!ranges) return;
+    for (const r of ranges) {
+      if (r.kind !== ts.SyntaxKind.SingleLineCommentTrivia || seen.has(r.pos)) continue;
+      seen.add(r.pos);
+      comments.push({ pos: r.pos, text: sourceText.slice(r.pos, r.end) });
+    }
+  };
+  const visit = (node) => {
+    addRanges(ts.getLeadingCommentRanges(sourceText, node.pos));
+    addRanges(ts.getTrailingCommentRanges(sourceText, node.end));
+    ts.forEachChild(node, visit);
+  };
+  addRanges(ts.getLeadingCommentRanges(sourceText, 0));
+  visit(sourceFile);
+  addRanges(ts.getTrailingCommentRanges(sourceText, sourceFile.endOfFileToken.pos));
+  return comments;
+}
+
+function parseLineAllows(sourceFile, sourceText, rel) {
+  const allows = [];
+  const errors = [];
+  const lines = String(sourceText ?? '').split('\n');
+  for (const { pos, text: comment } of collectSingleLineComments(sourceFile, sourceText)) {
+    const idx = comment.indexOf('bizsim-lint-allow');
+    if (idx < 0) continue;
+    const lineNum = sourceText.slice(0, pos).split('\n').length;
+    const directive = comment.slice(idx);
+    const match = directive.match(/^bizsim-lint-allow\s+([a-z0-9-]+)\s*:\s*(.+)$/);
+    const reason = match ? match[2].trim() : '';
+    if (!match || reason.length === 0) {
+      errors.push(`${rel}:${lineNum}: malformed bizsim-lint-allow — require \`// bizsim-lint-allow <rule>: <reason>\``);
+      continue;
+    }
+    const lineText = lines[lineNum - 1] ?? '';
+    const commentStart = lineText.indexOf(comment);
+    const codeBefore = commentStart >= 0 ? lineText.slice(0, commentStart).trim() : '';
+    let targetLine = lineNum;
+    if (codeBefore.length === 0) {
+      targetLine = lineNum + 1;
+      while (targetLine <= lines.length && lines[targetLine - 1].trim().startsWith('//')) {
+        targetLine += 1;
+      }
+    }
+    allows.push({
+      ruleId: match[1],
+      reason,
+      line: lineNum,
+      targetLine,
+      used: false,
+    });
+  }
+  return { allows, errors };
+}
+
+function checkMdStructureRederive(sourceFile, rel, out) {
+  const push = (node, subkind, snippet) => {
+    out.push({
+      line: lineOf(sourceFile, node),
+      ruleId: 'no-md-structure-rederive',
+      message: `${rel}:${lineOf(sourceFile, node)}: [no-md-structure-rederive: ${subkind}] — read it through document.mjs (${snippet})`,
+    });
+  };
+  const visit = (node) => {
+    if (ts.isRegularExpressionLiteral(node)) {
+      const text = node.text;
+      if (RE_TABLE.test(text)) push(node, 'table-row scan', text.slice(0, 40));
+      else if (RE_HEADING.test(text) || /^\/\^\(\?#|^\/\^\(\?: \{0,3\}\)?#|^\/\^#/.test(text)) push(node, 'heading scan', text.slice(0, 40));
+      else if (RE_FENCE.test(text)) push(node, 'fence scan', text.slice(0, 40));
+      else if (RE_KEY_LINE.test(text)) push(node, 'key-line scan', text.slice(0, 40));
+      else if (RE_VERDICT.test(text)) push(node, 'verdict regex', text.slice(0, 40));
+    } else if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'RegExp') {
+      const arg = stringValue(node.arguments?.[0]);
+      if (arg && /^\^\\\|/.test(arg)) push(node, 'table-row scan', arg.slice(0, 40));
+      else if (arg && /^\^#+/.test(arg)) push(node, 'heading scan', arg.slice(0, 40));
+    } else if (ts.isCallExpression(node)) {
+      checkMdCall(node, sourceFile, push);
+    } else if (ts.isBinaryExpression(node) && (node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken || node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsToken)) {
+      const right = stringValue(node.right);
+      const leftText = node.left.getText(sourceFile);
+      if (right === '|' && (leftText.endsWith('[0]') || leftText.endsWith('.charAt(0)'))) {
+        push(node, 'table-row scan', node.getText(sourceFile).slice(0, 40));
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+}
+
+function checkMdCall(node, sourceFile, push) {
+  const expr = node.expression;
+  if (ts.isPropertyAccessExpression(expr)) {
+    const prop = expr.name.text;
+    const arg0 = node.arguments[0];
+    const lit0 = stringValue(arg0);
+    if (prop === 'startsWith' && lit0 !== null) {
+      if (lit0 === '|') push(node, 'table-row scan', `.startsWith('|')`);
+      else if (/^#{1,6}\s*$/.test(lit0)) push(node, 'heading scan', `.startsWith('${lit0}')`);
+      else if (lit0 === '```' || lit0 === '~~~') push(node, 'fence scan', `.startsWith('${lit0}')`);
+    } else if (prop === 'split' && arg0) {
+      if (lit0 === '|') push(node, 'table-row scan', `.split('|')`);
+      else if (ts.isRegularExpressionLiteral(arg0) && arg0.text === '/\\|/') push(node, 'table-row scan', `.split(/\\|/)`);
+    }
+  } else if (ts.isIdentifier(expr) && expr.text === 'has' && node.arguments.length >= 2) {
+    const lit1 = stringValue(node.arguments[1]);
+    if (lit1 && /^(##\s|-\s|\|\s)/.test(lit1)) push(node, 'structural has()', `has(..., '${lit1}')`);
+  }
+}
+
+function fsCallInfo(node, sourceFile) {
+  if (!ts.isCallExpression(node)) return null;
+  const expr = node.expression;
+  if (!ts.isPropertyAccessExpression(expr)) return null;
+  const method = expr.name.text;
+  if (!FS_METHODS.has(method)) return null;
+  const target = expr.expression.getText(sourceFile);
+  if (target === 'fs' || target === 'fsp' || target === 'fs.promises') {
+    return { method, text: `${target}.${method}(` };
+  }
+  return null;
+}
+
+function hasWxFlag(callNode) {
+  return callNode.arguments.some((arg) => {
+    if (!ts.isObjectLiteralExpression(arg)) return false;
+    return arg.properties.some(
+      (p) => ts.isPropertyAssignment(p) && p.name.getText() === 'flag' && stringValue(p.initializer) === 'wx',
+    );
+  });
+}
+
+function checkRawCaseFs(sourceFile, rel, out) {
+  const visit = (node) => {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+      const mod = node.moduleSpecifier.text;
+      if (mod === 'node:fs' || mod === 'fs' || mod === 'node:fs/promises' || mod === 'fs/promises') {
+        const clause = node.importClause;
+        if (clause?.namedBindings && ts.isNamedImports(clause.namedBindings)) {
+          const names = clause.namedBindings.elements.map((e) => e.name.text).filter((n) => FS_METHODS.has(n));
+          if (names.length > 0) {
+            out.push({
+              line: lineOf(sourceFile, node),
+              ruleId: 'no-raw-case-fs',
+              message: `${rel}:${lineOf(sourceFile, node)}: [no-raw-case-fs: raw file write] — use caseFiles/writeAtomic instead of importing ${names.join(', ')}`,
+            });
+          }
+        }
+      }
+    }
+    const info = fsCallInfo(node, sourceFile);
+    if (info) {
+      const subkind = FS_WRITE_METHODS.has(info.method) || info.method.startsWith('rename') ? 'raw file write' : 'raw case read';
+      const hint = subkind === 'raw file write' ? 'route through writeAtomic/appendContained/assertRealPath' : 'read through caseFiles/finalFile';
+      out.push({
+        line: lineOf(sourceFile, node),
+        ruleId: 'no-raw-case-fs',
+        message: `${rel}:${lineOf(sourceFile, node)}: [no-raw-case-fs: ${subkind}] — ${hint} (${info.text})`,
+      });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+}
+
+function isFunctionNode(node) {
+  return ts.isFunctionDeclaration(node)
+    || ts.isFunctionExpression(node)
+    || ts.isArrowFunction(node)
+    || ts.isMethodDeclaration(node);
+}
+
+function checkExistsBeforeWriteToctou(sourceFile, rel, out) {
+  const scanScope = (scopeNode) => {
+    const existsArgs = new Map();
+    const walk = (node) => {
+      if (node !== scopeNode && isFunctionNode(node)) {
+        scanScope(node);
+        return;
+      }
+      const info = fsCallInfo(node, sourceFile);
+      if (info) {
+        if (info.method === 'existsSync' && node.arguments[0]) {
+          const key = node.arguments[0].getText(sourceFile);
+          if (!existsArgs.has(key)) existsArgs.set(key, lineOf(sourceFile, node));
+        } else if (['writeFileSync', 'appendFileSync', 'rmSync', 'unlinkSync', 'chmodSync'].includes(info.method) && !hasWxFlag(node) && node.arguments[0]) {
+          const key = node.arguments[0].getText(sourceFile);
+          if (existsArgs.has(key)) {
+            out.push({
+              line: lineOf(sourceFile, node),
+              ruleId: 'no-exists-before-write-toctou',
+              message: `${rel}:${lineOf(sourceFile, node)}: [no-exists-before-write-toctou] — existsSync(${key}) at line ${existsArgs.get(key)} before ${info.method}; use lstatSync, O_NOFOLLOW, or flag:'wx'`,
+            });
+          }
+        }
+      }
+      ts.forEachChild(node, walk);
+    };
+    walk(scopeNode);
+  };
+  scanScope(sourceFile);
+}
+
+function checkAmbientDefaultInDestructiveCli(sourceFile, rel, out) {
+  if (!rel.startsWith('packages/bizsim-pack/scripts/bsim/')) return;
+  const checkCommandObject = (obj) => {
+    const isDestructive = obj.properties.some(
+      (p) => ts.isPropertyAssignment(p) && p.name.getText(sourceFile) === 'destructive' && p.initializer.kind === ts.SyntaxKind.TrueKeyword,
+    );
+    if (!isDestructive) return;
+    const visit = (node) => {
+      if (ts.isPropertyAccessExpression(node)) {
+        const text = node.getText(sourceFile);
+        if (text === 'process.env.DSH_HOME' || text === 'process.env.BSIM_HOME' || text === 'process.env.BSIM_WORKSPACE') {
+          out.push({
+            line: lineOf(sourceFile, node),
+            ruleId: 'no-ambient-default-in-destructive-cli',
+            message: `${rel}:${lineOf(sourceFile, node)}: [no-ambient-default-in-destructive-cli] — destructive command cannot fall back to ${text}`,
+          });
+        }
+      } else if (ts.isCallExpression(node)) {
+        const callee = node.expression.getText(sourceFile);
+        if (callee === 'os.homedir' || callee === 'process.cwd') {
+          out.push({
+            line: lineOf(sourceFile, node),
+            ruleId: 'no-ambient-default-in-destructive-cli',
+            message: `${rel}:${lineOf(sourceFile, node)}: [no-ambient-default-in-destructive-cli] — destructive command cannot fall back to ${callee}()`,
+          });
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(obj);
+  };
+  const walk = (node) => {
+    if (ts.isObjectLiteralExpression(node)) checkCommandObject(node);
+    ts.forEachChild(node, walk);
+  };
+  walk(sourceFile);
+}
+
+function checkHardcodedDevPortInTests(sourceFile, rel, out) {
+  if (!isTestPortTarget(rel)) return;
+  const visit = (node) => {
+    if (ts.isCallExpression(node)) {
+      const callee = ts.isPropertyAccessExpression(node.expression)
+        ? node.expression.name.text
+        : node.expression.getText(sourceFile);
+      const first = node.arguments[0];
+      if ((callee === 'listen' || callee === 'withPortBusy' || callee === 'probe') && first && ts.isNumericLiteral(first) && (first.text === '3132' || first.text === '3080')) {
+        out.push({
+          line: lineOf(sourceFile, node),
+          ruleId: 'no-hardcoded-dev-port-in-tests',
+          message: `${rel}:${lineOf(sourceFile, node)}: [no-hardcoded-dev-port-in-tests] — bind port 0 instead of hardcoded dev port ${first.text}`,
+        });
+      }
+    } else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+      if (/(?:--port\s+|(?:127\.0\.0\.1|localhost):)(?:3132|3080)\b/.test(node.text)) {
+        out.push({
+          line: lineOf(sourceFile, node),
+          ruleId: 'no-hardcoded-dev-port-in-tests',
+          message: `${rel}:${lineOf(sourceFile, node)}: [no-hardcoded-dev-port-in-tests] — avoid binding dev GUI port 3132/3080 in tests`,
+        });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+}
+
+function collectExportedPredicates(sourceFile, rel, map) {
+  const record = (name, node) => {
+    if (!/^(?:is|has)[A-Z]/.test(name)) return;
+    if (!map.has(name)) map.set(name, []);
+    map.get(name).push({ rel, line: lineOf(sourceFile, node) });
+  };
+  for (const stmt of sourceFile.statements) {
+    const isExported = stmt.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+    if (!isExported) continue;
+    if (ts.isFunctionDeclaration(stmt) && stmt.name) {
+      record(stmt.name.text, stmt);
+    } else if (ts.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (ts.isIdentifier(decl.name)) record(decl.name.text, decl);
+      }
     }
   }
-  return out;
+}
+
+function applyAllows(rawViolations, allows, malformErrors, rel, allowMap) {
+  const LegacyAllowed = new Set((allowMap[rel] ?? []).map((entry) => entry.id));
+  const kept = [...malformErrors];
+  for (const v of rawViolations) {
+    if (LegacyAllowed.has(v.ruleId)) continue;
+    const hit = allows.find((a) => a.ruleId === v.ruleId && a.targetLine === v.line);
+    if (hit) {
+      hit.used = true;
+      continue;
+    }
+    kept.push(v.message);
+  }
+  for (const a of allows) {
+    if (!a.used) {
+      kept.push(`${rel}:${a.line}: stale bizsim-lint-allow (${a.ruleId}) — remove unused exemption`);
+    }
+  }
+  return kept;
+}
+
+/** Structural and domain invariant violations in one module source, excluding reviewed line exemptions. */
+export function violationsIn(source, rel, allow = ALLOW, options = {}) {
+  const sourceFile = parseSource(source, rel);
+  const { allows, errors: malformErrors } = parseLineAllows(sourceFile, source, rel);
+  const raw = [];
+
+  if (isProductFile(rel)) {
+    if (!CHANNEL_FILES.has(rel)) checkMdStructureRederive(sourceFile, rel, raw);
+    if (isCaseDomainFile(rel)) checkRawCaseFs(sourceFile, rel, raw);
+    checkExistsBeforeWriteToctou(sourceFile, rel, raw);
+    checkAmbientDefaultInDestructiveCli(sourceFile, rel, raw);
+  }
+  if (isTestPortTarget(rel)) {
+    checkHardcodedDevPortInTests(sourceFile, rel, raw);
+  }
+
+  if (Array.isArray(options.extraSources) && options.extraSources.length > 0) {
+    const preds = new Map();
+    if (isProductFile(rel)) collectExportedPredicates(sourceFile, rel, preds);
+    for (const extra of options.extraSources) {
+      collectExportedPredicates(parseSource(extra.source, extra.rel), extra.rel, preds);
+    }
+    for (const [name, locs] of preds) {
+      const files = new Set(locs.map((l) => l.rel));
+      if (files.size > 1) {
+        const where = locs.map((l) => `${l.rel}:${l.line}`).join(', ');
+        raw.push({
+          line: locs[0].line,
+          ruleId: 'no-duplicate-exported-predicate',
+          message: `${locs[0].rel}:${locs[0].line}: [no-duplicate-exported-predicate] — \`${name}\` exported by multiple modules (${where})`,
+        });
+      }
+    }
+  }
+
+  return applyAllows(raw, allows, malformErrors, rel, allow);
 }
 
 export function checkDocumentOnly(root) {
   const errors = [];
-  for (const rel of scannedFiles(root)) {
-    errors.push(...violationsIn(fs.readFileSync(path.join(root, rel), 'utf8'), rel));
+  const predicates = new Map();
+  const prodFiles = [];
+  for (const dir of PROD_SCAN_DIRS) {
+    prodFiles.push(...collectJsFiles(path.join(root, dir), root));
+  }
+  for (const rel of prodFiles) {
+    if (rel === 'packages/bizsim-pack/src/client/client.js') continue;
+    const source = fs.readFileSync(path.join(root, rel), 'utf8');
+    errors.push(...violationsIn(source, rel));
+    collectExportedPredicates(parseSource(source, rel), rel, predicates);
+  }
+  for (const [name, locs] of predicates) {
+    const files = new Set(locs.map((l) => l.rel));
+    if (files.size > 1) {
+      const where = locs.map((l) => `${l.rel}:${l.line}`).join(', ');
+      errors.push(`${locs[0].rel}:${locs[0].line}: [no-duplicate-exported-predicate] — \`${name}\` exported by multiple modules (${where})`);
+    }
+  }
+  for (const rel of scannedTestFiles(root)) {
+    if (!isTestPortTarget(rel)) continue;
+    const source = fs.readFileSync(path.join(root, rel), 'utf8');
+    errors.push(...violationsIn(source, rel));
   }
   return { ok: errors.length === 0, errors };
 }

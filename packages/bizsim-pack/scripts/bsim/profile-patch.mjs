@@ -47,7 +47,7 @@ function nonEmptyFlowArray(patch) {
   const text = String(patch ?? '')
     .split('\n')
     .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith('#'))
+    .filter((line) => line && !line.startsWith('#')) // bizsim-lint-allow no-md-structure-rederive: YAML comment prefix in cordis.patch.yml
     .join('\n');
   return text.startsWith('[') && text !== '[]' && !text.startsWith('[]');
 }
@@ -71,6 +71,7 @@ export function findBlockRow(patch, id) {
       continue;
     }
     if (!current) continue;
+    // bizsim-lint-allow no-md-structure-rederive: YAML comment prefix in cordis.patch.yml
     if (line.trim() === '' || line.trim().startsWith('#')) continue;
     if (indent === 0) {
       current = null;

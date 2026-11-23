@@ -299,6 +299,7 @@ export function traceEvents(runDir, options = {}) {
  */
 export function findWorkspaceSessions(runDir, { includeUnreadable = false } = {}) {
   const root = sessionsRoot();
+  // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions directory
   if (!fs.existsSync(root)) return [];
   const runPath = path.resolve(runDir);
   const parent = path.dirname(runPath);
@@ -306,14 +307,18 @@ export function findWorkspaceSessions(runDir, { includeUnreadable = false } = {}
   const runKey = canonicalPath(runPath);
   const workspaceKey = canonicalPath(workspace);
   const found = [];
+  // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions group dirs
   for (const group of fs.readdirSync(root)) {
     const groupDir = path.join(root, group);
+    // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions group dirs
     if (!insidePath(root, groupDir) || !fs.statSync(groupDir).isDirectory()) continue;
+    // bizsim-lint-allow no-raw-case-fs: scans external $DSH_HOME/sessions entries
     for (const id of fs.readdirSync(groupDir)) {
       const dir = path.join(groupDir, id);
       if (!insidePath(root, dir)) continue;
       let stat;
       try {
+        // bizsim-lint-allow no-raw-case-fs: inspects external $DSH_HOME/sessions entry
         stat = fs.statSync(dir);
       } catch {
         continue;

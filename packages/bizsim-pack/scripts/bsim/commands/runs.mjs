@@ -1,13 +1,14 @@
-import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { requireDir, validateFlags } from '../args.mjs';
 import { basisDigest } from '../../../src/lib/digest.mjs';
 import { readQuestion } from '../../../src/lib/navigation.mjs';
 import { assertCaseRoot } from '../../../src/lib/paths.mjs';
+import { caseFiles } from '../../../src/lib/read.mjs';
 import { readState } from '../../../src/lib/state.mjs';
+import { writeAtomic } from '../../../src/lib/write.mjs';
 import { expandHome, readSetup, setupProfiles } from '../env.mjs';
-import { qualifiesAsWorkspace, runSetDir, workspaceOfInput } from '../workspace.mjs';
+import { qualifiesAsWorkspace, readRunSetEntries, runSetDir, workspaceOfInput } from '../workspace.mjs';
 
 const COLUMNS = ['case', 'run_type', 'phase', 'status', 'schema', 'updated_at', 'question'];
 
@@ -71,22 +72,13 @@ function workspaceAt(value, source) {
  * latest.
  */
 export function listRuns(runsRoot) {
-  if (!fs.existsSync(runsRoot)) return [];
-  let entries = [];
-  try {
-    entries = fs.readdirSync(runsRoot, { withFileTypes: true });
-  } catch (error) {
-    if (error.code === 'ENOTDIR') {
-      throw new Error(`${runsRoot} is a file, not a run set directory; move it or choose another workspace`);
-    }
-    throw error;
-  }
+  const entries = readRunSetEntries(runsRoot);
   const rows = [];
   for (const entry of entries) {
     if (!entry.isDirectory() || entry.name.startsWith('.') || entry.name.startsWith('_')) continue;
     const runDir = path.join(runsRoot, entry.name);
-    if (!fs.existsSync(path.join(runDir, 'state.json'))) continue;
     try {
+      if (!caseFiles(runDir).exists('state.json')) continue;
       const state = readState(runDir);
       rows.push({
         run_id: state.run_id,
@@ -186,18 +178,14 @@ export const index = {
       }),
       '',
     ];
-    const file = path.join(runsRoot, 'INDEX.md');
-    if (fs.existsSync(file)) {
-      const stat = fs.lstatSync(file);
-      if (!stat.isFile()) throw new Error(`refusing to overwrite ${file}: not a regular file`);
-      const current = fs.readFileSync(file, 'utf8');
+    const runSetFiles = caseFiles(runsRoot);
+    if (runSetFiles.exists('INDEX.md')) {
+      const current = runSetFiles.read('INDEX.md');
       if (!current.startsWith('# Cases (derived)\n')) {
-        throw new Error(`refusing to overwrite ${file}: not a generated case index; move it or choose another workspace`);
+        throw new Error(`refusing to overwrite ${path.join(runsRoot, 'INDEX.md')}: not a generated case index; move it or choose another workspace`);
       }
     }
-    fs.mkdirSync(runsRoot, { recursive: true });
-    fs.writeFileSync(file, lines.join('\n'), { encoding: 'utf8', mode: 0o600 });
-    fs.chmodSync(file, 0o600);
+    const file = writeAtomic(runsRoot, 'INDEX.md', lines.join('\n'), { rejectSymlinks: true, mode: 0o600 });
     process.stdout.write(`wrote ${file} (${rows.length} case(s))\n`);
     return 0;
   },

@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { buildProjection, isRunDir } from './projection.mjs';
 import { buildProcessDetail } from './process.mjs';
@@ -8,9 +7,15 @@ import { readState } from '../lib/state.mjs';
 import { MAX_CASE_PATHS, readCases } from './cases.mjs';
 import { readSetup, resolveHome } from '../lib/setup-record.mjs';
 import { canonicalPath, packRoot } from '../lib/paths.mjs';
-import { finalFile } from '../lib/read.mjs';
+import { caseFiles, finalFile } from '../lib/read.mjs';
 import { GrammarError, RULE } from '../lib/document.mjs';
-import { assertWorkspace, qualifiesAsRunSet, qualifiesAsWorkspace } from '../lib/workspace.mjs';
+import {
+  assertWorkspace,
+  hasDirectStateFile,
+  isDirectoryPath,
+  qualifiesAsRunSet,
+  qualifiesAsWorkspace,
+} from '../lib/workspace.mjs';
 import { readRunSettingsResult, writeRunSettings } from '../lib/run-settings.mjs';
 
 /** Raw-body ceiling for the bounded cases request. */
@@ -34,7 +39,7 @@ function runFrom(req) {
   // The client sends the session cwd (the workspace). A workspace path is not a
   // run bundle, so resolve the session's run from it: the single-run rule keeps
   // today's client working without it ever learning a run path.
-  if (value && fs.existsSync(value) && !fs.existsSync(path.join(value, 'state.json'))) {
+  if (value && isDirectoryPath(value) && !hasDirectStateFile(value)) {
     const resolved = resolveRunForSession({ header: { cwd: value } }, {});
     if (resolved?.run) return resolved.run;
   }
@@ -50,12 +55,7 @@ function runFrom(req) {
  */
 function runSetRefusal(req) {
   const value = new URL(req.url ?? '/', 'http://localhost').searchParams.get('run');
-  if (!value) return null;
-  try {
-    if (!fs.statSync(value).isDirectory()) return null;
-  } catch {
-    return null;
-  }
+  if (!value || !isDirectoryPath(value)) return null;
   const canonical = canonicalPath(value);
   if (qualifiesAsRunSet(canonical) && !qualifiesAsWorkspace(canonical)) {
     return { code: 'run-set-as-workspace', workspace: path.dirname(value) };
@@ -135,7 +135,7 @@ function finalRoute(req, res) {
   }
   let final = '';
   try {
-    final = fs.readFileSync(file.path, 'utf8');
+    final = caseFiles(run).read('deliverables/FINAL.md');
   } catch (error) {
     // An unreadable FINAL (a directory, a permission error) is a row-level
     // read failure, not a rejected handler the host turns into an empty 400.
@@ -271,14 +271,7 @@ function workspaceRoute(req, res) {
     record = null;
   }
   const resolved = resolveStartupWorkspace({ env: process.env.BSIM_WORKSPACE, record });
-  let exists = false;
-  if (resolved.workspace) {
-    try {
-      exists = fs.statSync(resolved.workspace).isDirectory();
-    } catch {
-      exists = false;
-    }
-  }
+  const exists = Boolean(resolved.workspace) && isDirectoryPath(resolved.workspace);
   send(res, 200, { ...resolved, exists });
 }
 

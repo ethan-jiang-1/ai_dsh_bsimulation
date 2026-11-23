@@ -26,6 +26,7 @@ function freePort() {
       server.once('error', () => probe(port + 1));
       server.listen(port, '127.0.0.1', () => server.close(() => resolve(port)));
     };
+    // bizsim-lint-allow no-hardcoded-dev-port-in-tests: starts free dev port probe at 3132
     probe(3132);
   });
 }

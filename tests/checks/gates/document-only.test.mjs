@@ -75,23 +75,114 @@ test('document-only scans all of src/lib with an empty allowlist', () => {
   assert.deepEqual(checkDocumentOnly(ROOT).errors, []);
 });
 
-test('a bare case read in a gate or cockpit reader is a raw case read', () => {
+test('a bare case read or write in any case-domain module fails no-raw-case-fs', () => {
   assert.match(
     violationsIn('fs.readFileSync(file);\n', 'packages/bizsim-pack/src/lib/gates/final.mjs').join('; '),
-    /raw case read/,
+    /no-raw-case-fs/,
   );
   assert.match(
     violationsIn('fs.readdirSync(dir);\n', 'packages/bizsim-pack/src/cockpit/process.mjs').join('; '),
-    /raw case read/,
+    /no-raw-case-fs/,
+  );
+  assert.match(
+    violationsIn('fs.readFileSync(file);\n', 'packages/bizsim-pack/src/lib/ledger.mjs').join('; '),
+    /no-raw-case-fs/,
+  );
+  assert.match(
+    violationsIn("import { readFileSync } from 'node:fs';\n", 'packages/bizsim-pack/scripts/bsim/commands/calc.mjs').join('; '),
+    /no-raw-case-fs/,
   );
   assert.deepEqual(
-    violationsIn('fs.readFileSync(file);\n', 'packages/bizsim-pack/src/lib/ledger.mjs'),
+    violationsIn('fs.readFileSync(file);\n', 'packages/bizsim-pack/scripts/bsim/commands/setup.mjs'),
     [],
-    'a helper outside the hot surface is not claimed by this rule',
+    'DSH-home/deployment domain modules are excluded from no-raw-case-fs',
+  );
+  assert.deepEqual(
+    violationsIn('fs.readFileSync(file);\n', 'packages/bizsim-pack/src/lib/read.mjs'),
+    [],
+    'case I/O kernel modules are excluded from no-raw-case-fs',
   );
   assert.deepEqual(
     violationsIn('const files = caseFiles(runDir);\nfiles.read(file);\n', 'packages/bizsim-pack/src/lib/gates/final.mjs'),
     [],
     'the contained reader is the allowed channel',
   );
+});
+
+test('AST domain rules ignore comments and catch TOCTOU, destructive ambient defaults, duplicate predicates, and dev ports', () => {
+  const commentOnly = "// fs.readFileSync(file)\n// line.split('|')\n// withPortBusy(3132)\nexport const ok = true;\n";
+  assert.deepEqual(violationsIn(commentOnly, 'packages/bizsim-pack/src/lib/gates/final.mjs'), []);
+
+  const toctou = [
+    'export function badWrite(p) {',
+    '  if (fs.existsSync(p)) {',
+    '    fs.writeFileSync(p, "x");',
+    '  }',
+    '}',
+  ].join('\n');
+  assert.match(
+    violationsIn(toctou, 'packages/bizsim-pack/scripts/bsim/commands/setup.mjs').join('; '),
+    /no-exists-before-write-toctou/,
+  );
+
+  const destructive = [
+    'export const wipe = {',
+    '  destructive: true,',
+    '  run() { return process.env.DSH_HOME || os.homedir(); },',
+    '};',
+  ].join('\n');
+  assert.match(
+    violationsIn(destructive, 'packages/bizsim-pack/scripts/bsim/commands/clean.mjs').join('; '),
+    /no-ambient-default-in-destructive-cli/,
+  );
+
+  const devPort = 'await withPortBusy(3132, async () => {});\n';
+  assert.match(
+    violationsIn(devPort, 'tests/cli/some.e2e.mjs').join('; '),
+    /no-hardcoded-dev-port-in-tests/,
+  );
+  assert.deepEqual(
+    violationsIn('assert.match(readme, /3132/);\n', 'tests/contracts/readme-facts.spec.mjs'),
+    [],
+    'contract assertions in tests/contracts/ are not port bindings',
+  );
+});
+
+test('line-level reasoned exemptions pass while unreasoned or stale exemptions fail', () => {
+  const reasoned = [
+    '// bizsim-lint-allow no-raw-case-fs: reads CLI-supplied external input path',
+    "const raw = fs.readFileSync(externalPath, 'utf8');",
+  ].join('\n');
+  assert.deepEqual(
+    violationsIn(reasoned, 'packages/bizsim-pack/scripts/bsim/commands/research.mjs'),
+    [],
+  );
+
+  const unreasoned = [
+    '// bizsim-lint-allow no-raw-case-fs',
+    "const raw = fs.readFileSync(externalPath, 'utf8');",
+  ].join('\n');
+  assert.match(
+    violationsIn(unreasoned, 'packages/bizsim-pack/scripts/bsim/commands/research.mjs').join('; '),
+    /bizsim-lint-allow.*reason/i,
+  );
+
+  const stale = [
+    '// bizsim-lint-allow no-raw-case-fs: no longer uses raw fs',
+    'const data = caseFiles(runDir).read("basis/BASIS.md");',
+  ].join('\n');
+  assert.match(
+    violationsIn(stale, 'packages/bizsim-pack/src/lib/research.mjs').join('; '),
+    /stale|unused/i,
+  );
+});
+
+test('no-duplicate-exported-predicate flags duplicate is*/has* exports across modules', () => {
+  const dup = violationsIn('', 'packages/bizsim-pack/src/lib/x.mjs', ALLOW, {
+    extraSources: [
+      { rel: 'packages/bizsim-pack/src/lib/a.mjs', source: 'export function isRunDir(x) { return Boolean(x); }\n' },
+      { rel: 'packages/bizsim-pack/src/cockpit/b.mjs', source: 'export const isRunDir = (x) => Boolean(x);\n' },
+    ],
+  });
+  assert.match(dup.join('; '), /no-duplicate-exported-predicate.*isRunDir/);
 });

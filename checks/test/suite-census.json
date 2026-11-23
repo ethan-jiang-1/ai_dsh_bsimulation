@@ -55,7 +55,7 @@
     },
     "tests/checks/gates/document-only.test.mjs": {
       "lane": "checks",
-      "tests": 17
+      "tests": 20
     },
     "tests/checks/gates/framework.test.mjs": {
       "lane": "checks",
@@ -275,7 +275,7 @@
     },
     "tests/cli/runs.e2e.mjs": {
       "lane": "e2e",
-      "tests": 17
+      "tests": 18
     },
     "tests/cli/setup-boundaries.e2e.mjs": {
       "lane": "e2e",
@@ -571,7 +571,7 @@
     },
     "tests/lib/gates/artifact-gates.spec.mjs": {
       "lane": "spec",
-      "tests": 39
+      "tests": 40
     },
     "tests/lib/gates/brief.e2e.mjs": {
       "lane": "e2e",
@@ -679,7 +679,7 @@
     },
     "tests/lib/run/failure-rerun.e2e.mjs": {
       "lane": "e2e",
-      "tests": 7
+      "tests": 8
     },
     "tests/lib/run/h2-no-candidate.e2e.mjs": {
       "lane": "e2e",
