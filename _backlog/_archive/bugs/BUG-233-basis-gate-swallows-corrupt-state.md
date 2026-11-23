@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P1
 fix: basis-gate-state-fail-closed
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:3ac20a4a-4a27-4899-9a60-a4a482a6478f
+review_note: backlog:prove-red BUG-233 RED then GREEN; subagent review PASS
 ---
 
 # BUG-233: checkBasis 吞掉损坏或逃逸的 state.json 并以 legacy 身份返回 PASS
