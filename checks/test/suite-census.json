@@ -241,6 +241,10 @@
       "lane": "e2e",
       "tests": 2
     },
+    "tests/cli/cross-consumer-dirty-home.e2e.mjs": {
+      "lane": "e2e",
+      "tests": 6
+    },
     "tests/cli/doctor-checks.e2e.mjs": {
       "lane": "e2e",
       "tests": 2
@@ -532,6 +536,10 @@
     "tests/lib/cockpit/new-case.e2e.mjs": {
       "lane": "e2e",
       "tests": 22
+    },
+    "tests/lib/cockpit/reachability.spec.mjs": {
+      "lane": "spec",
+      "tests": 4
     },
     "tests/lib/cockpit/retired-entry-carrier.e2e.mjs": {
       "lane": "e2e",

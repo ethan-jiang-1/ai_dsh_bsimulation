@@ -18,6 +18,7 @@ child process with a temp workspace and one `runs/case-<slug>` run bundle.
 | `fixtures/brief/` | the v9 brief corpus: valid, hollow, and circular documents ([brief/README](fixtures/brief/README.md)) |
 | `fixtures/page/` | sanitized session log/cache for the real DSH page probe ([page/README](fixtures/page/README.md)) |
 | `fixtures/grammar/` | one valid document per artifact and one invalid document per grammar rule, each declaring `<!-- expect: Gnn -->` |
+| `fixtures/legacy-homes/` | portable legacy v7 run, schema-1 `setup.json`, stale dead-PID lock residue, and pre-upgrade viewer session fixtures ([legacy-homes/README](fixtures/legacy-homes/README.md)) |
 
 ## Test types
 

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "home": "__HOME__",
+  "profile": "bizsim",
+  "installSpec": "dsh-bizsim-pack",
+  "port": 3080,
+  "workspace": {
+    "path": "__WORKSPACE__"
+  },
+  "pack": {
+    "name": "dsh-bizsim-pack",
+    "version": "0.5.0",
+    "digest": "__PACK_DIGEST__"
+  }
+}

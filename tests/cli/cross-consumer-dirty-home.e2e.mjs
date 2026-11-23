@@ -1,0 +1,173 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { webEgressDecision } from '../../packages/bizsim-pack/src/hitl/egress.mjs';
+import { resolveRunForSession } from '../../packages/bizsim-pack/src/host/workspace.mjs';
+import { buildProjection } from '../../packages/bizsim-pack/src/cockpit/projection.mjs';
+import { buildProcessDetail } from '../../packages/bizsim-pack/src/cockpit/process.mjs';
+import { readCases } from '../../packages/bizsim-pack/src/cockpit/cases.mjs';
+import { checkAgentPack } from '../../packages/bizsim-pack/src/lib/gates/agent-pack.mjs';
+import { checkBrief } from '../../packages/bizsim-pack/src/lib/gates/brief.mjs';
+import { checkFinal } from '../../packages/bizsim-pack/src/lib/gates/final.mjs';
+import { checkSources } from '../../packages/bizsim-pack/src/lib/gates/sources.mjs';
+import { readSetupRegistry } from '../../packages/bizsim-pack/src/lib/setup-record.mjs';
+import { mutateState, readState, sha256 } from '../../packages/bizsim-pack/src/lib/state.mjs';
+import { initRun } from '../../packages/bizsim-pack/src/lib/init.mjs';
+import { BP, bsim, freshRun } from '../helpers/run.mjs';
+import { tempDir, writeFile } from '../helpers/paths.mjs';
+
+const LEGACY_FIXTURES = fileURLToPath(new URL('../fixtures/legacy-homes', import.meta.url));
+
+function copyDirWithTokens(src, dst, replacements) {
+  fs.mkdirSync(dst, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const from = path.join(src, entry.name);
+    const to = path.join(dst, entry.name);
+    if (entry.isDirectory()) {
+      copyDirWithTokens(from, to, replacements);
+      continue;
+    }
+    let body = fs.readFileSync(from, 'utf8');
+    for (const [token, value] of Object.entries(replacements)) {
+      body = body.replaceAll(token, value);
+    }
+    fs.writeFileSync(to, body, 'utf8');
+  }
+}
+
+test('cross-consumer differential matrix agrees across CLI, Cockpit, Host, and Gates on healthy, corrupt, null-JSON, and escaped cases', () => {
+  const root = tempDir('bsim-xconsumer-');
+  const outside = path.join(root, 'outside-secret.txt');
+  fs.writeFileSync(outside, 'TOP-SECRET-CANARY\n', 'utf8');
+  const outsideHashBefore = sha256(fs.readFileSync(outside, 'utf8'));
+
+  // Case A: healthy v11 run
+  const healthyRun = freshRun({ type: 'quick_review' });
+  assert.equal(bsim(['status', healthyRun]).status, 0);
+  const healthyProj = buildProjection(healthyRun);
+  assert.ok(healthyProj.run.id);
+  const healthyProc = buildProcessDetail(healthyRun, readState(healthyRun));
+  assert.equal(healthyProc.schema, 'bizsim-process/1');
+  assert.equal(checkAgentPack(healthyRun).ok, true);
+
+  // Case B: corrupt state.json -> every consumer fails closed or flags row.error
+  const corruptWs = path.join(root, 'corrupt-ws');
+  const corruptRun = path.join(corruptWs, 'runs', 'case-corrupt');
+  initRun({ runDir: corruptRun, bpPath: BP, runType: 'quick_review' });
+  fs.writeFileSync(path.join(corruptRun, 'state.json'), '{bad-json', 'utf8');
+
+  assert.notEqual(bsim(['status', corruptRun]).status, 0, 'CLI refuses corrupt state.json');
+  assert.throws(() => buildProjection(corruptRun), /JSON|parse|Unexpected/i);
+  assert.equal(checkAgentPack(corruptRun).ok, false);
+  const [corruptCases] = readCases([corruptWs]);
+  assert.ok(corruptCases.runs[0].error, 'readCases marks corrupt row with error');
+  assert.equal(webEgressDecision(corruptRun, 'web_search')?.kind, 'deny');
+
+  // Case C: null-JSON DECISION.json -> unreadable:brief across consumers (never PASS)
+  const nullBriefWs = path.join(root, 'null-brief-ws');
+  const nullBriefRun = path.join(nullBriefWs, 'runs', 'case-null-brief');
+  initRun({ runDir: nullBriefRun, bpPath: BP, runType: 'quick_review' });
+  writeFile(path.join(nullBriefRun, 'assessment/DECISION.json'), 'null\n');
+
+  const briefProj = buildProjection(nullBriefRun);
+  assert.equal(briefProj.readiness.completeness, 'unreadable:brief');
+  assert.ok(briefProj.errors.some((err) => /object/i.test(err)));
+  const briefCheck = bsim(['check', nullBriefRun, '--gate', 'brief']);
+  assert.notEqual(briefCheck.status, 0, 'CLI brief gate refuses null-JSON DECISION.json');
+  assert.equal(checkBrief(nullBriefRun).ok, false);
+
+  // Case D: null-JSON basis/sources.json -> projection error, egress deny, sources gate fail
+  const nullSrcRun = freshRun({ type: 'quick_review' });
+  writeFile(path.join(nullSrcRun, 'basis/sources.json'), 'null\n');
+  const srcProj = buildProjection(nullSrcRun);
+  assert.ok(srcProj.errors.some((err) => /basis\/sources\.json/.test(err)));
+  assert.equal(webEgressDecision(nullSrcRun, 'web_search')?.kind, 'deny');
+  assert.equal(checkSources(nullSrcRun).ok, false);
+  const srcCli = bsim(['check', nullSrcRun, '--gate', 'sources']);
+  assert.notEqual(srcCli.status, 0);
+
+  // Case E: symlink-escaped deliverables/FINAL.md (G18)
+  const escapedFinalRun = freshRun({ type: 'quick_review' });
+  fs.mkdirSync(path.join(escapedFinalRun, 'deliverables'), { recursive: true });
+  fs.symlinkSync(outside, path.join(escapedFinalRun, 'deliverables/FINAL.md'));
+  assert.throws(
+    () => checkFinal(escapedFinalRun),
+    (err) => err?.name === 'GrammarError' && /G18/.test(err.message),
+  );
+  const finalCli = bsim(['check', escapedFinalRun, '--gate', 'final']);
+  assert.notEqual(finalCli.status, 0);
+  const finalProj = buildProjection(escapedFinalRun);
+  assert.ok(finalProj.errors.some((err) => /FINAL\.md|G18|outside/i.test(err)));
+
+  // Case F: symlink-escaped state.json -> host, egress, CLI, and pack gate refuse without touching canary
+  const escapedStateWs = path.join(root, 'escaped-state-ws');
+  const escapedStateRun = path.join(escapedStateWs, 'runs', 'case-escaped-state');
+  initRun({ runDir: escapedStateRun, bpPath: BP, runType: 'quick_review' });
+  fs.rmSync(path.join(escapedStateRun, 'state.json'));
+  fs.symlinkSync(outside, path.join(escapedStateRun, 'state.json'));
+
+  assert.notEqual(bsim(['status', escapedStateRun]).status, 0);
+  assert.equal(checkAgentPack(escapedStateRun).ok, false);
+  assert.equal(webEgressDecision(escapedStateRun, 'web_search')?.kind, 'deny');
+  const sessionResolved = resolveRunForSession({ header: { cwd: escapedStateWs } });
+  assert.notEqual(sessionResolved.run, escapedStateRun);
+  assert.equal(sha256(fs.readFileSync(outside, 'utf8')), outsideHashBefore);
+});
+
+test('legacy-homes corpus materializes cleanly for v7 bundles, schema-1 setup, stale dead-PID locks, and legacy viewer sessions', () => {
+  const work = tempDir('bsim-legacy-homes-');
+  const home = path.join(work, 'home');
+  const ws = path.join(work, 'workspace');
+  const v7Run = path.join(ws, 'runs', 'case-legacy-v7');
+  const digest = 'a'.repeat(64);
+
+  copyDirWithTokens(path.join(LEGACY_FIXTURES, 'v7-case'), v7Run, {});
+  copyDirWithTokens(path.join(LEGACY_FIXTURES, 'schema1-setup'), home, {
+    __HOME__: home,
+    __WORKSPACE__: ws,
+    __PACK_DIGEST__: digest,
+  });
+
+  // 1. Legacy v7 run bundle
+  assert.equal(checkAgentPack(v7Run).ok, true);
+  assert.equal(buildProjection(v7Run).legacy, true);
+  const [wsView] = readCases([ws]);
+  assert.equal(wsView.runs[0].ready, 'legacy');
+  const statusRes = bsim(['status', v7Run], { DSH_HOME: home, BSIM_HOME: home });
+  assert.equal(statusRes.status, 0, statusRes.stderr);
+  assert.match(statusRes.stdout, /case-legacy-v7/);
+
+  // 2. Schema-1 setup.json read-compatibility & doctor --data --json
+  const registry = readSetupRegistry(home);
+  assert.equal(registry?.schema, 1);
+  assert.equal(registry?.record.profile, 'bizsim');
+  const docRes = bsim(
+    ['doctor', '--home', home, '--dsh', process.execPath, '--no-port', '--data', '--json'],
+    { DSH_HOME: home, BSIM_HOME: home },
+  );
+  assert.notEqual(docRes.status, undefined);
+  assert.ok(
+    !String(docRes.stderr + docRes.stdout).includes('unsupported schema'),
+    `doctor must accept schema-1 setup.json: ${docRes.stdout} ${docRes.stderr}`,
+  );
+
+  // 3. Stale dead-PID .bsim.lock + .reclaim cleanup on live mutation
+  copyDirWithTokens(path.join(LEGACY_FIXTURES, 'stale-claim'), v7Run, {});
+  const updated = mutateState(v7Run, (next) => { next.iteration += 1; });
+  assert.equal(updated.iteration, 2);
+  assert.equal(fs.existsSync(path.join(v7Run, '.bsim.lock')), false);
+  assert.equal(fs.existsSync(path.join(v7Run, '.bsim.lock.reclaim')), false);
+
+  // 4. Pre-upgrade blank non-transient viewer session with cwd === runDir
+  const rawSession = fs.readFileSync(
+    path.join(LEGACY_FIXTURES, 'legacy-viewer-sessions/blank-non-transient.jsonl'),
+    'utf8',
+  ).replaceAll('__RUN__', v7Run);
+  const header = JSON.parse(rawSession.trim().split('\n')[0]);
+  const resolved = resolveRunForSession({ header: header.data });
+  assert.match(resolved.error ?? '', /legacy-cwd-is-run/);
+  const [runAsWs] = readCases([v7Run]);
+  assert.equal(runAsWs.legacyRun, true);
+});

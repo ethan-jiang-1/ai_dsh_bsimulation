@@ -321,6 +321,22 @@ export const MUTANTS = [
     to: `  return /** @type {never} */ (value);`,
     suite: 'tests/lib/method/read.spec.mjs',
   },
+  {
+    id: 'M35',
+    name: 'corrupt case row Open button remains enabled in CaseCard',
+    file: 'packages/bizsim-pack/src/client/surfaces/cases.mjs',
+    from: `              disabled: true,`,
+    to: `              disabled: false,`,
+    suite: 'tests/lib/cockpit/reachability.spec.mjs',
+  },
+  {
+    id: 'M36',
+    name: 'setup.json schema-1 legacy fallback disabled in readSetupRegistry',
+    file: 'packages/bizsim-pack/src/lib/setup-record.mjs',
+    from: `  if (value.schema === 1) {`,
+    to: `  if (false && value.schema === 1) {`,
+    suite: 'tests/cli/cross-consumer-dirty-home.e2e.mjs',
+  },
 ];
 
 function git(args) {
