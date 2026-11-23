@@ -109,10 +109,15 @@ export function importCase(archiveFile, targetDir) {
   // The import names its target parent: a symlinked parent may not silently
   // relocate the new case. Missing ancestors are created as real directories.
   assertRealPath(path.dirname(path.dirname(target)), target, { label: 'import target' });
-  // bizsim-lint-allow no-raw-case-fs: checks import target emptiness before Change 2/3 withCaseMove
-  if (fs.existsSync(target)) {
-    // bizsim-lint-allow no-raw-case-fs: checks import target is a directory
-    if (!fs.statSync(target).isDirectory()) throw new Error(`import target is not a directory: ${target}`);
+  let targetStat = null;
+  try {
+    // bizsim-lint-allow no-raw-case-fs: checks import target emptiness before Change 2/3 withCaseMove
+    targetStat = fs.lstatSync(target);
+  } catch {
+    targetStat = null;
+  }
+  if (targetStat) {
+    if (!targetStat.isDirectory()) throw new Error(`import target is not a directory: ${target}`);
     // bizsim-lint-allow no-raw-case-fs: checks import target is empty
     if (fs.readdirSync(target).length > 0) throw new Error(`import target is not empty: ${target}`);
   }
@@ -182,8 +187,10 @@ export function importCase(archiveFile, targetDir) {
       // bizsim-lint-allow no-raw-case-fs: writes verified tar entry bytes inside staging
       fs.writeFileSync(filePath, data, { mode });
     }
-    // bizsim-lint-allow no-raw-case-fs: removes empty import target placeholder before atomic rename
-    if (fs.existsSync(target)) fs.rmdirSync(target);
+    if (targetStat) {
+      // bizsim-lint-allow no-raw-case-fs: removes empty import target placeholder before atomic rename
+      fs.rmdirSync(target);
+    }
     // bizsim-lint-allow no-raw-case-fs: atomic commit of imported case bundle
     fs.renameSync(staging, target);
   } catch (error) {

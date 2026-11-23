@@ -169,8 +169,14 @@ export function initRun({ runDir, bpPath, runType, language, languageSource = nu
       `run_type=${runType} bp_sha256=${bpSha} language=${delivery.language} language_source=${delivery.source}`,
     );
 
-    // bizsim-lint-allow no-raw-case-fs: removes empty pre-claimed dir before atomic rename
-    if (fs.existsSync(dir)) {
+    let dirStat = null;
+    try {
+      // bizsim-lint-allow no-raw-case-fs: checks pre-claimed dir before atomic rename
+      dirStat = fs.lstatSync(dir);
+    } catch {
+      dirStat = null;
+    }
+    if (dirStat) {
       // bizsim-lint-allow no-raw-case-fs: verifies pre-claimed dir is empty before rmdir
       if (fs.readdirSync(dir).length > 0) throw new Error(`run directory is not empty: ${dir}`);
       // bizsim-lint-allow no-raw-case-fs: removes empty pre-claimed dir before atomic rename

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { appendCheckLog } from './ledger.mjs';
 import { assertCaseTarget, assertRealPath, assertRunSetChild } from './paths.mjs';
 import { readState } from './state.mjs';
+import { isDirectoryPath } from './workspace.mjs';
 
 const ARCHIVE_DIR = '.archive';
 const SIDECAR_SCHEMA = 1;
@@ -56,6 +57,7 @@ function appendAudit(archiveDir, row) {
     throw error;
   }
   try {
+    // bizsim-lint-allow no-raw-case-fs: writes purge audit row to O_NOFOLLOW fd
     fs.writeSync(fd, `${JSON.stringify(row)}\n`);
   } finally {
     fs.closeSync(fd);
@@ -66,8 +68,7 @@ function appendAudit(archiveDir, row) {
 export function archiveCase(caseDir, { yes = false } = {}) {
   if (yes !== true) throw new Error('refusing to archive without --yes');
   const source = path.resolve(caseDir);
-  // bizsim-lint-allow no-raw-case-fs: archive source check before Change 2/3 withCaseMove
-  if (!fs.existsSync(source) || !fs.statSync(source).isDirectory()) throw new Error(`case not found: ${source}`);
+  if (!isDirectoryPath(source)) throw new Error(`case not found: ${source}`);
   if (isArchivedDir(source)) throw new Error(`case is already archived: ${source}`);
   const root = path.dirname(source);
   // A move is judged by the components the caller named: the case itself and the
@@ -81,8 +82,7 @@ export function archiveCase(caseDir, { yes = false } = {}) {
   }
   const archiveDir = path.join(root, ARCHIVE_DIR);
   assertRealPath(root, archiveDir, { label: 'archive destination' });
-  // bizsim-lint-allow no-raw-case-fs: records whether .archive pre-existed for rollback
-  const archiveExisted = fs.existsSync(archiveDir);
+  const archiveExisted = isDirectoryPath(archiveDir);
   // bizsim-lint-allow no-raw-case-fs: creates .archive dir before Change 2/3 withCaseMove
   fs.mkdirSync(archiveDir, { recursive: true, mode: 0o700 });
   const base = path.basename(source);
@@ -131,8 +131,7 @@ export function archiveCase(caseDir, { yes = false } = {}) {
 /** Move an archived case back to its original basename or an explicit target. */
 export function restoreCase(archivedDir, { to = null } = {}) {
   const source = path.resolve(archivedDir);
-  // bizsim-lint-allow no-raw-case-fs: restore source check before Change 2/3 withCaseMove
-  if (!fs.existsSync(source) || !fs.statSync(source).isDirectory()) throw new Error(`archived case not found: ${source}`);
+  if (!isDirectoryPath(source)) throw new Error(`archived case not found: ${source}`);
   if (!isArchivedDir(source)) throw new Error(`not an archived case (parent must be ${ARCHIVE_DIR}): ${source}`);
   // The archived case it was named is a real directory too: a link here would move
   // the link into the run set and write the restore row into its target.
@@ -140,14 +139,11 @@ export function restoreCase(archivedDir, { to = null } = {}) {
   const state = readState(source);
   const sidecarFile = sidecarFor(source);
   let sidecar = null;
-  // bizsim-lint-allow no-raw-case-fs: reads archive sidecar metadata outside case dir
-  if (fs.existsSync(sidecarFile)) {
-    try {
-      // bizsim-lint-allow no-raw-case-fs: reads archive sidecar JSON outside case dir
-      sidecar = JSON.parse(fs.readFileSync(sidecarFile, 'utf8'));
-    } catch (error) {
-      throw new Error(`invalid archive sidecar: ${error.message}`);
-    }
+  try {
+    // bizsim-lint-allow no-raw-case-fs: reads archive sidecar JSON outside case dir
+    sidecar = JSON.parse(fs.readFileSync(sidecarFile, 'utf8'));
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw new Error(`invalid archive sidecar: ${error.message}`);
   }
   const runsRoot = path.dirname(path.dirname(source));
   const original = sidecar?.original_basename ?? path.basename(source).split('__')[0] ?? state.run_id;
@@ -165,15 +161,20 @@ export function restoreCase(archivedDir, { to = null } = {}) {
   // so a symlinked workspace or runs directory cannot relocate the move.
   const workspace = path.dirname(path.dirname(target));
   assertRealPath(path.dirname(workspace), target, { label: 'restore target' });
-  // bizsim-lint-allow no-raw-case-fs: checks restore target emptiness before rename
-  if (fs.existsSync(target)) {
-    // bizsim-lint-allow no-raw-case-fs: checks restore target is a directory
-    if (!fs.statSync(target).isDirectory()) throw new Error(`restore target is not a directory: ${target}`);
+  let targetStat = null;
+  try {
+    // bizsim-lint-allow no-raw-case-fs: checks restore target before Change 2/3 withCaseMove
+    targetStat = fs.lstatSync(target);
+  } catch {
+    targetStat = null;
+  }
+  if (targetStat) {
+    if (!targetStat.isDirectory()) throw new Error(`restore target is not a directory: ${target}`);
     // bizsim-lint-allow no-raw-case-fs: verifies restore target is empty
     if (fs.readdirSync(target).length > 0) throw new Error(`restore target is not empty: ${target}`);
+    // bizsim-lint-allow no-raw-case-fs: removes empty restore target placeholder before rename
+    fs.rmdirSync(target);
   }
-  // bizsim-lint-allow no-raw-case-fs: removes empty restore target placeholder before rename
-  if (fs.existsSync(target)) fs.rmdirSync(target);
   // bizsim-lint-allow no-raw-case-fs: atomic directory rename out of .archive
   fs.renameSync(source, target);
   try {
@@ -187,9 +188,8 @@ export function restoreCase(archivedDir, { to = null } = {}) {
     }
     throw new Error(`restore rolled back: the audit row could not be written (${error.message}); the case stays at ${source}`);
   }
-  // bizsim-lint-allow no-exists-before-write-toctou: removes archive sidecar only after restore rename + audit succeed
   // bizsim-lint-allow no-raw-case-fs: removes obsolete archive sidecar after restore
-  if (fs.existsSync(sidecarFile)) fs.rmSync(sidecarFile, { force: true });
+  fs.rmSync(sidecarFile, { force: true });
   return { from: source, to: target, runId: state.run_id };
 }
 

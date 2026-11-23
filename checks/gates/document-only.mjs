@@ -58,17 +58,25 @@ export const PACK_META_FILES = new Set([
 export const ALLOW = {};
 
 const FS_METHODS = new Set([
-  'accessSync', 'appendFile', 'appendFileSync', 'chmodSync', 'copyFileSync',
-  'cpSync', 'createWriteStream', 'existsSync', 'lstatSync', 'mkdirSync',
-  'mkdtempSync', 'openSync', 'readdir', 'readdirSync', 'readFile',
-  'readFileSync', 'readlinkSync', 'realpathSync', 'rename', 'renameSync',
-  'rmdirSync', 'rmSync', 'statSync', 'unlinkSync', 'writeFile', 'writeFileSync',
+  'access', 'accessSync', 'appendFile', 'appendFileSync', 'chmod', 'chmodSync',
+  'copyFile', 'copyFileSync', 'cp', 'cpSync', 'createReadStream', 'createWriteStream',
+  'existsSync', 'link', 'linkSync', 'lstat', 'lstatSync', 'mkdir', 'mkdirSync',
+  'mkdtemp', 'mkdtempSync', 'open', 'openSync', 'readdir', 'readdirSync',
+  'readFile', 'readFileSync', 'readlink', 'readlinkSync', 'readSync',
+  'realpath', 'realpathSync', 'rename', 'renameSync', 'rm', 'rmdir', 'rmdirSync',
+  'rmSync', 'stat', 'statSync', 'symlink', 'symlinkSync', 'unlink', 'unlinkSync',
+  'writeFile', 'writeFileSync', 'writeSync',
 ]);
 
 const FS_WRITE_METHODS = new Set([
-  'appendFile', 'appendFileSync', 'chmodSync', 'createWriteStream',
-  'mkdirSync', 'rmdirSync', 'rmSync', 'unlinkSync', 'writeFile', 'writeFileSync',
+  'appendFile', 'appendFileSync', 'chmod', 'chmodSync', 'copyFile', 'copyFileSync',
+  'cp', 'cpSync', 'createWriteStream', 'link', 'linkSync', 'mkdir', 'mkdirSync',
+  'open', 'openSync', 'rename', 'renameSync', 'rm', 'rmdir', 'rmdirSync', 'rmSync',
+  'symlink', 'symlinkSync', 'unlink', 'unlinkSync', 'writeFile', 'writeFileSync',
+  'writeSync',
 ]);
+
+const DESTRUCTIVE_COMMANDS = new Set(['clean', 'uninstall', 'archive', 'restore', 'purge']);
 
 const RE_TABLE = /\/\^(?:\\s\*)?\\\||^\|/;
 const RE_HEADING = /\/\^\(?(?: \{0,3\}|\\s\*)?#|^\s*\/\^#/;
@@ -251,15 +259,51 @@ function checkMdCall(node, sourceFile, push) {
   }
 }
 
-function fsCallInfo(node, sourceFile) {
+function collectFsBindings(sourceFile) {
+  const aliases = new Set(['fs', 'fsp', 'fs.promises']);
+  const namedFns = new Map();
+  for (const stmt of sourceFile.statements) {
+    if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue;
+    const mod = stmt.moduleSpecifier.text;
+    if (mod !== 'node:fs' && mod !== 'fs' && mod !== 'node:fs/promises' && mod !== 'fs/promises') continue;
+    const clause = stmt.importClause;
+    if (!clause) continue;
+    if (clause.name) {
+      aliases.add(clause.name.text);
+      aliases.add(`${clause.name.text}.promises`);
+    }
+    if (clause.namedBindings) {
+      if (ts.isNamespaceImport(clause.namedBindings)) {
+        aliases.add(clause.namedBindings.name.text);
+        aliases.add(`${clause.namedBindings.name.text}.promises`);
+      } else if (ts.isNamedImports(clause.namedBindings)) {
+        for (const el of clause.namedBindings.elements) {
+          const imported = (el.propertyName ?? el.name).text;
+          const local = el.name.text;
+          if (imported === 'promises') aliases.add(local);
+          else if (FS_METHODS.has(imported)) namedFns.set(local, imported);
+        }
+      }
+    }
+  }
+  return { aliases, namedFns };
+}
+
+function fsCallInfo(node, sourceFile, bindings = { aliases: new Set(['fs', 'fsp', 'fs.promises']), namedFns: new Map() }) {
   if (!ts.isCallExpression(node)) return null;
   const expr = node.expression;
-  if (!ts.isPropertyAccessExpression(expr)) return null;
-  const method = expr.name.text;
-  if (!FS_METHODS.has(method)) return null;
-  const target = expr.expression.getText(sourceFile);
-  if (target === 'fs' || target === 'fsp' || target === 'fs.promises') {
-    return { method, text: `${target}.${method}(` };
+  if (ts.isPropertyAccessExpression(expr)) {
+    const method = expr.name.text;
+    if (!FS_METHODS.has(method)) return null;
+    const target = expr.expression.getText(sourceFile);
+    if (bindings.aliases.has(target)) {
+      return { method, text: `${target}.${method}(` };
+    }
+    return null;
+  }
+  if (ts.isIdentifier(expr) && bindings.namedFns.has(expr.text)) {
+    const method = bindings.namedFns.get(expr.text);
+    return { method, text: `${expr.text}(` };
   }
   return null;
 }
@@ -273,14 +317,16 @@ function hasWxFlag(callNode) {
   });
 }
 
-function checkRawCaseFs(sourceFile, rel, out) {
+function checkRawCaseFs(sourceFile, rel, out, bindings) {
   const visit = (node) => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       const mod = node.moduleSpecifier.text;
       if (mod === 'node:fs' || mod === 'fs' || mod === 'node:fs/promises' || mod === 'fs/promises') {
         const clause = node.importClause;
         if (clause?.namedBindings && ts.isNamedImports(clause.namedBindings)) {
-          const names = clause.namedBindings.elements.map((e) => e.name.text).filter((n) => FS_METHODS.has(n));
+          const names = clause.namedBindings.elements
+            .map((e) => (e.propertyName ?? e.name).text)
+            .filter((n) => FS_METHODS.has(n));
           if (names.length > 0) {
             out.push({
               line: lineOf(sourceFile, node),
@@ -291,9 +337,9 @@ function checkRawCaseFs(sourceFile, rel, out) {
         }
       }
     }
-    const info = fsCallInfo(node, sourceFile);
+    const info = fsCallInfo(node, sourceFile, bindings);
     if (info) {
-      const subkind = FS_WRITE_METHODS.has(info.method) || info.method.startsWith('rename') ? 'raw file write' : 'raw case read';
+      const subkind = FS_WRITE_METHODS.has(info.method) ? 'raw file write' : 'raw case read';
       const hint = subkind === 'raw file write' ? 'route through writeAtomic/appendContained/assertRealPath' : 'read through caseFiles/finalFile';
       out.push({
         line: lineOf(sourceFile, node),
@@ -313,7 +359,17 @@ function isFunctionNode(node) {
     || ts.isMethodDeclaration(node);
 }
 
-function checkExistsBeforeWriteToctou(sourceFile, rel, out) {
+function toctouTargetArg(method, callNode) {
+  if (['writeFileSync', 'appendFileSync', 'rmSync', 'rmdirSync', 'unlinkSync', 'chmodSync', 'openSync', 'createWriteStream'].includes(method)) {
+    return callNode.arguments[0] ?? null;
+  }
+  if (['renameSync', 'copyFileSync', 'cpSync'].includes(method)) {
+    return callNode.arguments[1] ?? null;
+  }
+  return null;
+}
+
+function checkExistsBeforeWriteToctou(sourceFile, rel, out, bindings) {
   const scanScope = (scopeNode) => {
     const existsArgs = new Map();
     const walk = (node) => {
@@ -321,19 +377,22 @@ function checkExistsBeforeWriteToctou(sourceFile, rel, out) {
         scanScope(node);
         return;
       }
-      const info = fsCallInfo(node, sourceFile);
+      const info = fsCallInfo(node, sourceFile, bindings);
       if (info) {
         if (info.method === 'existsSync' && node.arguments[0]) {
           const key = node.arguments[0].getText(sourceFile);
           if (!existsArgs.has(key)) existsArgs.set(key, lineOf(sourceFile, node));
-        } else if (['writeFileSync', 'appendFileSync', 'rmSync', 'unlinkSync', 'chmodSync'].includes(info.method) && !hasWxFlag(node) && node.arguments[0]) {
-          const key = node.arguments[0].getText(sourceFile);
-          if (existsArgs.has(key)) {
-            out.push({
-              line: lineOf(sourceFile, node),
-              ruleId: 'no-exists-before-write-toctou',
-              message: `${rel}:${lineOf(sourceFile, node)}: [no-exists-before-write-toctou] — existsSync(${key}) at line ${existsArgs.get(key)} before ${info.method}; use lstatSync, O_NOFOLLOW, or flag:'wx'`,
-            });
+        } else if (!hasWxFlag(node)) {
+          const targetArg = toctouTargetArg(info.method, node);
+          if (targetArg) {
+            const key = targetArg.getText(sourceFile);
+            if (existsArgs.has(key)) {
+              out.push({
+                line: lineOf(sourceFile, node),
+                ruleId: 'no-exists-before-write-toctou',
+                message: `${rel}:${lineOf(sourceFile, node)}: [no-exists-before-write-toctou] — existsSync(${key}) at line ${existsArgs.get(key)} before ${info.method}; use lstatSync, O_NOFOLLOW, or flag:'wx'`,
+              });
+            }
           }
         }
       }
@@ -346,10 +405,10 @@ function checkExistsBeforeWriteToctou(sourceFile, rel, out) {
 
 function checkAmbientDefaultInDestructiveCli(sourceFile, rel, out) {
   if (!rel.startsWith('packages/bizsim-pack/scripts/bsim/')) return;
-  const checkCommandObject = (obj) => {
+  const checkCommandObject = (obj, varName = null) => {
     const isDestructive = obj.properties.some(
       (p) => ts.isPropertyAssignment(p) && p.name.getText(sourceFile) === 'destructive' && p.initializer.kind === ts.SyntaxKind.TrueKeyword,
-    );
+    ) || (varName !== null && DESTRUCTIVE_COMMANDS.has(varName));
     if (!isDestructive) return;
     const visit = (node) => {
       if (ts.isPropertyAccessExpression(node)) {
@@ -376,7 +435,12 @@ function checkAmbientDefaultInDestructiveCli(sourceFile, rel, out) {
     visit(obj);
   };
   const walk = (node) => {
-    if (ts.isObjectLiteralExpression(node)) checkCommandObject(node);
+    if (ts.isObjectLiteralExpression(node)) {
+      const varName = ts.isVariableDeclaration(node.parent) && ts.isIdentifier(node.parent.name)
+        ? node.parent.name.text
+        : null;
+      checkCommandObject(node, varName);
+    }
     ts.forEachChild(node, walk);
   };
   walk(sourceFile);
@@ -457,9 +521,10 @@ export function violationsIn(source, rel, allow = ALLOW, options = {}) {
   const raw = [];
 
   if (isProductFile(rel)) {
+    const bindings = collectFsBindings(sourceFile);
     if (!CHANNEL_FILES.has(rel)) checkMdStructureRederive(sourceFile, rel, raw);
-    if (isCaseDomainFile(rel)) checkRawCaseFs(sourceFile, rel, raw);
-    checkExistsBeforeWriteToctou(sourceFile, rel, raw);
+    if (isCaseDomainFile(rel)) checkRawCaseFs(sourceFile, rel, raw, bindings);
+    checkExistsBeforeWriteToctou(sourceFile, rel, raw, bindings);
     checkAmbientDefaultInDestructiveCli(sourceFile, rel, raw);
   }
   if (isTestPortTarget(rel)) {

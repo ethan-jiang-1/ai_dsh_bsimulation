@@ -121,5 +121,14 @@ test('rerun refuses a symlinked history directory without writing outside the ca
   assert.equal(result.status, 2);
   assert.match(result.stderr, /G18|symlink/i);
   assert.deepEqual(fs.readdirSync(outside), []);
+
+  const dangling = atSimulated();
+  const deliv = path.join(dangling, 'deliverables');
+  fs.rmSync(deliv, { recursive: true, force: true });
+  fs.symlinkSync(path.join(path.dirname(dangling), 'missing-outside-deliverables'), deliv, 'dir');
+  const danglingRes = bsim(['rerun', dangling, '--reason', 'dangling symlink']);
+  assert.equal(danglingRes.status, 2);
+  assert.match(danglingRes.stderr, /G18|symlink/i);
+  assert.equal(fs.existsSync(path.join(path.dirname(dangling), 'missing-outside-deliverables')), false);
 });
 

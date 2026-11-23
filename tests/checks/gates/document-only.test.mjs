@@ -92,6 +92,18 @@ test('a bare case read or write in any case-domain module fails no-raw-case-fs',
     violationsIn("import { readFileSync } from 'node:fs';\n", 'packages/bizsim-pack/scripts/bsim/commands/calc.mjs').join('; '),
     /no-raw-case-fs/,
   );
+  assert.match(
+    violationsIn("import { readFileSync as r } from 'node:fs';\nr(file);\n", 'packages/bizsim-pack/scripts/bsim/commands/calc.mjs').join('; '),
+    /no-raw-case-fs/,
+  );
+  assert.match(
+    violationsIn("import nodeFs from 'node:fs';\nnodeFs.symlinkSync(a, b);\n", 'packages/bizsim-pack/src/lib/gates/final.mjs').join('; '),
+    /no-raw-case-fs/,
+  );
+  assert.match(
+    violationsIn("import fsp from 'node:fs/promises';\nfsp.rm(file);\n", 'packages/bizsim-pack/src/lib/gates/final.mjs').join('; '),
+    /no-raw-case-fs/,
+  );
   assert.deepEqual(
     violationsIn('fs.readFileSync(file);\n', 'packages/bizsim-pack/scripts/bsim/commands/setup.mjs'),
     [],
@@ -134,6 +146,17 @@ test('AST domain rules ignore comments and catch TOCTOU, destructive ambient def
   assert.match(
     violationsIn(destructive, 'packages/bizsim-pack/scripts/bsim/commands/clean.mjs').join('; '),
     /no-ambient-default-in-destructive-cli/,
+  );
+  const namedDestructive = 'export const clean = { run() { return process.env.DSH_HOME; } };\n';
+  assert.match(
+    violationsIn(namedDestructive, 'packages/bizsim-pack/scripts/bsim/commands/clean.mjs').join('; '),
+    /no-ambient-default-in-destructive-cli/,
+  );
+
+  const rmdirToctou = 'function f(d) { if (fs.existsSync(d)) fs.rmdirSync(d); }\n';
+  assert.match(
+    violationsIn(rmdirToctou, 'packages/bizsim-pack/scripts/bsim/commands/setup.mjs').join('; '),
+    /no-exists-before-write-toctou/,
   );
 
   const devPort = 'await withPortBusy(3132, async () => {});\n';

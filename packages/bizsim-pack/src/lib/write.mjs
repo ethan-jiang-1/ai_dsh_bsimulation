@@ -140,8 +140,14 @@ export function rotateRunIterationDirs(runDir, oldIteration, dirs, templateRoot)
   const present = [];
   for (const name of dirs) {
     const source = path.join(runDir, name);
-    if (!fs.existsSync(source)) continue;
-    assertRealPath(runDir, name, { label: `rerun ${name}` });
+    let stat = null;
+    try {
+      stat = fs.lstatSync(source);
+    } catch (error) {
+      if (error.code === 'ENOENT') continue;
+      throw error;
+    }
+    if (stat) assertRealPath(runDir, name, { label: `rerun ${name}` });
     present.push(name);
   }
   fs.mkdirSync(history, { recursive: true });

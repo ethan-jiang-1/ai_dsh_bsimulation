@@ -5,7 +5,7 @@
 - [x] 1.1 Write failing red tests first: positive/negative unit tests for all 6 rules and line-level reasoned/stale exemptions in `tests/checks/gates/document-only.test.mjs`, `appendContained` `O_NOFOLLOW` containment tests in `tests/lib/gates/artifact-gates.spec.mjs`, `bsim index`/`listRuns` symlink tests in `tests/cli/runs.e2e.mjs`, and `bsim rerun` symlink refusal in `tests/lib/run/failure-rerun.e2e.mjs`
 - [x] 1.2 Upgrade `checks/gates/document-only.mjs` to a TypeScript-AST domain invariant linter with the 3-domain partition, 6 rules, and line-level reasoned/stale exemption validation (removing `STORAGE_CHANNEL_FILES` and the 5-file raw-read allowlist)
 - [x] 1.3 Harden `packages/bizsim-pack/src/lib/write.mjs#appendContained` (`O_NOFOLLOW` + `fstatSync(fd).isFile()`), add `rotateRunIterationDirs` in `write.mjs`, and route `research.mjs`, `calc.mjs`, `rerun.mjs`, `runs.mjs`, `new-case.mjs` (via `case-create.mjs` + `readState`), `check.mjs`, `routes.mjs`, `cases.mjs`, `host/workspace.mjs`, and `workspace.mjs` through contained channels; deduplicate `isRunDir` re-export in `projection.mjs`; eliminate TOCTOU in `env.mjs`/`case-tar.mjs`/`case-archive.mjs`; add explicit line-level `// bizsim-lint-allow` comments only for genuine low-level primitives and the 3 intentional port-probe tests
-- [x] 1.4 Add wiring mutants (`M21`–`M23` + fix stale `M12`/`M13`/`M18`) in `checks/mutants/run.mjs`; sync `checks/test/suite-census.json`; run `pnpm export-dist` (`_dist/安装手册.md`, `checks/release/artifact-manifest.json`); queue `docs/spec-trace.md` rows for the archive merge commit so `spec-trace.spec.mjs` stays synced with `openspec/specs/`
+- [x] 1.4 Add wiring mutants (`M21`–`M23` + fix stale `M12`/`M13`/`M18`) in `checks/mutants/run.mjs`; sync `checks/test/suite-census.json`; run `pnpm export-dist` (`_dist/安装手册.md`, `checks/release/artifact-manifest.json`); queue `docs/spec-trace.md` and `docs/design/15-run-protocol-map.md` rows for the archive merge commit so `spec-trace.spec.mjs` stays synced with `openspec/specs/`
 
 ## 2. Sighting & verification
 
@@ -25,4 +25,4 @@
 
 ## Deviation Register
 
-- none: all scoped deliverables of Change 1/3 landed; `docs/spec-trace.md` rows for the two ADDED requirements are committed in the archive step when `openspec/specs/` receives the delta so `spec-trace.spec.mjs` remains green before and after archive.
+- none: all scoped deliverables of Change 1/3 landed; `docs/spec-trace.md` and `docs/design/15-run-protocol-map.md` entries for the two ADDED requirements are committed in the archive step when `openspec/specs/` receives the delta so `spec-trace.spec.mjs` remains green before and after archive.

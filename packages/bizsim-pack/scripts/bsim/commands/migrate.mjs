@@ -54,10 +54,15 @@ export const migrateCase = {
     // symlinked workspace or runs directory cannot relocate the copy.
     const workspace = path.dirname(path.dirname(target));
     assertRealPath(path.dirname(workspace), target, { label: 'migrate target' });
-    // bizsim-lint-allow no-raw-case-fs: empty target precheck before Change 2/3 withCaseMove
-    if (fs.existsSync(target)) {
+    let targetStat = null;
+    try {
       // bizsim-lint-allow no-raw-case-fs: empty target precheck before Change 2/3 withCaseMove
-      if (!fs.statSync(target).isDirectory()) refuse(`target ${target} is not a directory`);
+      targetStat = fs.lstatSync(target);
+    } catch {
+      targetStat = null;
+    }
+    if (targetStat) {
+      if (!targetStat.isDirectory()) refuse(`target ${target} is not a directory`);
       // bizsim-lint-allow no-raw-case-fs: empty target precheck before Change 2/3 withCaseMove
       if (fs.readdirSync(target).length > 0) refuse(`target ${target} is not empty`);
     }
@@ -112,8 +117,10 @@ export const migrateCase = {
       writeRunRecord(staging, next);
       writeCurrent(staging, next);
       appendCheckLog(staging, 'migrate', true, `source=${state.run_id} schema=${state.run_schema_version ?? 'legacy'} pack=${current.version}`);
-      // bizsim-lint-allow no-raw-case-fs: atomic commit of verified staging dir before Change 2/3 withCaseMove
-      if (fs.existsSync(target)) fs.rmdirSync(target);
+      if (targetStat) {
+        // bizsim-lint-allow no-raw-case-fs: atomic commit of verified staging dir before Change 2/3 withCaseMove
+        fs.rmdirSync(target);
+      }
       // bizsim-lint-allow no-raw-case-fs: atomic commit of verified staging dir before Change 2/3 withCaseMove
       fs.renameSync(staging, target);
       process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`);

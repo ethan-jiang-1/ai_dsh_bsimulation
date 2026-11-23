@@ -167,10 +167,13 @@ export function runWithNewCaseReservation(root, slug, bpText, create) {
       // bizsim-lint-allow no-raw-case-fs: removes temporary BP staging directory
       fs.rmSync(staging, { recursive: true, force: true });
       staging = null;
-      // bizsim-lint-allow no-raw-case-fs: cleans only this request's empty directory reservation
-      if (!created && claimed && fs.existsSync(runDir) && fs.readdirSync(runDir).length === 0) {
-        // bizsim-lint-allow no-raw-case-fs: removes empty failed new-case reservation
-        fs.rmdirSync(runDir);
+      if (!created && claimed) {
+        try {
+          // bizsim-lint-allow no-raw-case-fs: cleans only this request's empty directory reservation
+          if (fs.readdirSync(runDir).length === 0) fs.rmdirSync(runDir);
+        } catch {
+          /* directory was already removed or never materialized */
+        }
       }
     }
   } finally {
