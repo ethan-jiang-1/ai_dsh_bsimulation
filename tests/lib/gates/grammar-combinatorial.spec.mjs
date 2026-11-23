@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseDocument, findSection } from '../../../packages/bizsim-pack/src/lib/document.mjs';
+import { parseDocument, findSection, splitRow } from '../../../packages/bizsim-pack/src/lib/document.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { freshRun, writeBasis } from '../../helpers/run.mjs';
 
@@ -106,9 +106,12 @@ test('multiline comment reopen on closing line and fence line with trailing text
 });
 
 test('inlineCodeEnd matches only exact-length backtick runs', () => {
-  const doc = parseDocument('<!-- ``a ``` --> ``\n## Should Be Hidden\n-->\n');
+  const doc = parseDocument('<!-- `a ``` --> `\n## Should Be Hidden\n-->\n');
   assert.deepEqual(doc.issues, []);
   assert.deepEqual(doc.sections.map((s) => s.name), []);
+
+  // Table cells (G10) must not split on a pipe inside ``...`` when ``` appears inside.
+  assert.deepEqual(splitRow('| ``a ``` | b`` | c |'), ['``a ``` | b``', 'c']);
 
   // Shorter backtick runs inside longer spans are also skipped until exact-length close.
   const shorterInside = parseDocument('<!-- ```a `` --> ```\n## Still Hidden\n-->\n');
