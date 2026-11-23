@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P1
 fix: cases-runs-eacces-refusal
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:a91c5b17-8c3c-42e7-8282-9effc2962ae5
+review_note: backlog:prove-red BUG-230 RED then GREEN; subagent review PASS
 ---
 
 # BUG-230: cockpit cases 吞掉 runs/ 权限错误并与 bsim list 判定分裂
