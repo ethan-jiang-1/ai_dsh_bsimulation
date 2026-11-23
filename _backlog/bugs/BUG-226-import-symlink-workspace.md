@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P2
 fix: fix-import-symlink-workspace
