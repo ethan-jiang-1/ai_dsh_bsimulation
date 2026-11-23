@@ -75,3 +75,4 @@ type: Task
 
 - change: `read-result-and-catch-linter` (archived 2026-11-23)
 - change: `strict-null-brand-ratchet` (archived 2026-11-23)
+- change: `reachability-and-dirty-home` (proposed)
