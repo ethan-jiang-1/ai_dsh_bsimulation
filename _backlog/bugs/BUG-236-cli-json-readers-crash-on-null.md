@@ -51,7 +51,7 @@ none: `no-unchecked-json-deref` 当前只检查 `JSON.parse(...).prop` 单句形
 ## 红绿证据
 
 - 先红: `node --test --test-name-pattern="calc, research, and import fail with explicit object-JSON errors on null JSON instead of TypeError" tests/cli/adversarial-matrix.e2e.mjs` -> fail (`bsim: Cannot read properties of null (reading 'derived')`)
-- 后绿: 同一命令 + `tests/cli/calc.e2e.mjs` + `tests/cli/export.e2e.mjs` + `tests/cli/research.e2e.mjs` -> pass (19/19)
+- 后绿: 同一命令 + `tests/cli/calc.e2e.mjs` + `tests/cli/export.e2e.mjs` + `tests/lib/method/research.e2e.mjs` -> pass
 - 变异: `pnpm backlog:prove-red BUG-236-cli-json-readers-crash-on-null`（反向补丁见下）
 
 ```diff

@@ -17,7 +17,7 @@
 - 影响面: `packages/bizsim-pack/scripts/bsim/commands/calc.mjs`, `packages/bizsim-pack/src/lib/research.mjs`, `packages/bizsim-pack/src/lib/case-export.mjs`, `tests/cli/adversarial-matrix.e2e.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
 - 验收面: L2
 - 证据等级: deterministic test
-- 实际跑了什么: `node --test tests/cli/adversarial-matrix.e2e.mjs tests/cli/calc.e2e.mjs tests/cli/export.e2e.mjs tests/cli/research.e2e.mjs`, `pnpm test:census`, `pnpm typecheck`, `pnpm backlog:prove-red BUG-236-cli-json-readers-crash-on-null`
+- 实际跑了什么: `node --test tests/cli/adversarial-matrix.e2e.mjs tests/cli/calc.e2e.mjs tests/cli/export.e2e.mjs tests/lib/method/research.e2e.mjs`, `pnpm test:census`, `pnpm typecheck`, `pnpm backlog:prove-red BUG-236-cli-json-readers-crash-on-null`
 - 证据坐标: `tests/cli/adversarial-matrix.e2e.mjs` :: `calc, research, and import fail with explicit object-JSON errors on null JSON instead of TypeError`
 - 先红检查: `node --test --test-name-pattern="calc, research, and import fail with explicit object-JSON errors on null JSON instead of TypeError" tests/cli/adversarial-matrix.e2e.mjs` -> FAIL (`bsim: Cannot read properties of null (reading 'derived')`)
 - 未执行的检查: none
