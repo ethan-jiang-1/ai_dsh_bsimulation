@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P2
 fix: client-null-state-guards
+review: agent
+reviewed: 2026-11-24
+reviewer: agent:lead
+review_note: pnpm backlog:prove-red BUG-243-client-surfaces-crash-on-null-settings-or-readiness: RED -> GREEN; 82/82 cockpit+contract specs pass
 ---
 
 # BUG-243: client-surfaces-crash-on-null-settings-or-readiness
