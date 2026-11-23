@@ -12,6 +12,7 @@ async function flushMicro() {
 }
 import { entry, load, resetStore, subscribe } from '../../packages/bizsim-pack/src/client/store.mjs';
 import { RunSetState } from '../../packages/bizsim-pack/src/client/helpers.mjs';
+import { createNewCase, openCase } from '../../packages/bizsim-pack/src/client/surfaces/actions.mjs';
 
 const PACKAGE = at('packages/bizsim-pack/package.json');
 const BUNDLE = at('packages/bizsim-pack/src/client/client.js');
@@ -1578,4 +1579,60 @@ test('the documented sidebar tabs match the registered tabs', () => {
   }
   assert.doesNotMatch(docs, /New simulation|新建推演/, 'the docs still list the retired entry');
   assert.deepEqual(b.types.map((entry) => entry.id), ['dsh-bizsim-pack', 'dsh-bizsim-cases', 'dsh-bizsim-process', 'bizsim-settings']);
+});
+
+test('openCase and createNewCase fall back to HTTP status when error response body is not JSON', async () => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 502,
+    json: async () => { throw new SyntaxError('Unexpected token < in JSON'); },
+  });
+  try {
+    await assert.rejects(
+      () => createNewCase(
+        {
+          workspaces: { create: async () => ({ id: 'w1' }) },
+          sessions: { create: async () => 's1' },
+          uiWorkspace: { openSession: () => {} },
+        },
+        { workspace: '/tmp/ws', bpText: 'bp', runType: 'quick_review', question: 'q' },
+      ),
+      /^Error: HTTP 502$/,
+    );
+
+    await assert.rejects(
+      () => openCase(
+        {
+          sessions: { create: async () => 's1' },
+          workspaces: { list: { getSnapshot: () => ({ items: [] }) } },
+          uiWorkspace: { openSession: () => {} },
+        },
+        'w1',
+        '/tmp/ws/runs/c1',
+        {},
+      ),
+      /^Error: HTTP 502$/,
+    );
+
+    globalThis.fetch = async (url) => {
+      if (String(url) === '/bizsim/cases/new') {
+        return { ok: true, status: 200, json: async () => ({ casePath: '/tmp/ws/runs/c2' }) };
+      }
+      return { ok: false, status: 502, json: async () => { throw new SyntaxError('Unexpected token < in JSON'); } };
+    };
+    await assert.rejects(
+      () => createNewCase(
+        {
+          workspaces: { create: async () => ({ id: 'w1' }) },
+          sessions: { create: async () => 's1' },
+          uiWorkspace: { openSession: () => {} },
+        },
+        { workspace: '/tmp/ws', bpText: 'bp', runType: 'quick_review', question: 'q' },
+      ),
+      /^Error: HTTP 502$/,
+    );
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
 });

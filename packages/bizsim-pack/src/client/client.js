@@ -2371,6 +2371,12 @@ function CaseCard(props) {
 // Client module: surfaces/actions.js.
 
 
+function readHttpError(response) {
+  return response.json().catch(function () { return null; }).then(function (body) {
+    throw new Error(body && body.error ? body.error : 'HTTP ' + response.status);
+  });
+}
+
 function openCase(ctx, workspaceId, runPath, options) {
       var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
       if (!sessions || typeof sessions.create !== 'function') {
@@ -2413,9 +2419,7 @@ function openCase(ctx, workspaceId, runPath, options) {
             cache: 'no-store',
           }).then(function (response) {
             if (!response.ok) {
-              return response.json().then(function (body) {
-                throw new Error(body && body.error ? body.error : 'HTTP ' + response.status);
-              });
+              return readHttpError(response);
             }
             // The host archived these to stop blank reuse; the client's own
             // workspace store still holds the old archive set, and DSH's reuse
@@ -2517,10 +2521,8 @@ function openCase(ctx, workspaceId, runPath, options) {
         body: JSON.stringify(input),
         cache: 'no-store',
       }).then(function (response) {
-        return response.json().then(function (body) {
-          if (!response.ok) throw new Error(body && body.error ? body.error : 'HTTP ' + response.status);
-          return body;
-        });
+        if (!response.ok) return readHttpError(response);
+        return response.json();
       }).then(function (created) {
         var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
         var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
@@ -2543,9 +2545,7 @@ function openCase(ctx, workspaceId, runPath, options) {
               cache: 'no-store',
             }).then(function (response) {
               if (!response.ok) {
-                return response.json().then(function (body) {
-                  throw new Error(body && body.error ? body.error : 'HTTP ' + response.status);
-                });
+                return readHttpError(response);
               }
               var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
               if (!uiWorkspace || typeof uiWorkspace.openSession !== 'function') {

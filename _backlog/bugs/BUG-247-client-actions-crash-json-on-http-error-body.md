@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P2
-fix: none
+fix: client-http-error-body-fallback
 ---
 
 # BUG-247: client-actions-crash-json-on-http-error-body
@@ -67,11 +67,63 @@ EOF
 
 ## 红绿证据
 
-- 先红: 补丁合入前执行上述回归测试
-- 后绿: 修复后同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-247`
+- 先红: `node --test --test-name-pattern="openCase and createNewCase fall back to HTTP status when error response body is not JSON" tests/contracts/cockpit-client.spec.mjs` -> fail (`SyntaxError: Unexpected token < in JSON`)
+- 后绿: `node --test tests/contracts/cockpit-client.spec.mjs tests/lib/cockpit/*.spec.mjs` -> pass (83/83)
+- 变异: `pnpm backlog:prove-red BUG-247-client-actions-crash-json-on-http-error-body`
 
 ```diff
+diff --git b/packages/bizsim-pack/src/client/surfaces/actions.mjs a/packages/bizsim-pack/src/client/surfaces/actions.mjs
+index 4fdada9b..db483987 100644
+--- b/packages/bizsim-pack/src/client/surfaces/actions.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/actions.mjs
+@@ -2,12 +2,6 @@
+ 
+ import { MAX_VIEW_CANDIDATES } from '../constants.mjs';
+ 
+-function readHttpError(response) {
+-  return response.json().catch(function () { return null; }).then(function (body) {
+-    throw new Error(body && body.error ? body.error : 'HTTP ' + response.status);
+-  });
+-}
+-
+ export function openCase(ctx, workspaceId, runPath, options) {
+       var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
+       if (!sessions || typeof sessions.create !== 'function') {
+@@ -50,7 +44,9 @@ export function openCase(ctx, workspaceId, runPath, options) {
+             cache: 'no-store',
+           }).then(function (response) {
+             if (!response.ok) {
+-              return readHttpError(response);
++              return response.json().then(function (body) {
++                throw new Error(body && body.error ? body.error : 'HTTP ' + response.status);
++              });
+             }
+             // The host archived these to stop blank reuse; the client's own
+             // workspace store still holds the old archive set, and DSH's reuse
+@@ -152,8 +148,10 @@ export function openCase(ctx, workspaceId, runPath, options) {
+         body: JSON.stringify(input),
+         cache: 'no-store',
+       }).then(function (response) {
+-        if (!response.ok) return readHttpError(response);
+-        return response.json();
++        return response.json().then(function (body) {
++          if (!response.ok) throw new Error(body && body.error ? body.error : 'HTTP ' + response.status);
++          return body;
++        });
+       }).then(function (created) {
+         var workspaces = ctx.workspaces || (typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined);
+         var sessions = ctx.sessions || (typeof ctx.get === 'function' ? ctx.get('sessions') : undefined);
+@@ -176,7 +174,9 @@ export function openCase(ctx, workspaceId, runPath, options) {
+               cache: 'no-store',
+             }).then(function (response) {
+               if (!response.ok) {
+-                return readHttpError(response);
++                return response.json().then(function (body) {
++                  throw new Error(body && body.error ? body.error : 'HTTP ' + response.status);
++                });
+               }
+               var uiWorkspace = typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : ctx.uiWorkspace;
+               if (!uiWorkspace || typeof uiWorkspace.openSession !== 'function') {
 ```
 
 ## 修复关联
