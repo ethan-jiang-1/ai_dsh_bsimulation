@@ -94,6 +94,7 @@ Read with [66-standalone](../guides/66-standalone.md) and [65-release](../guides
 - `An imported case carries no foreign session pointer`
 - `Archive, restore, and purge are explicit lifecycle commands`
 - `The archive move is a real-directory operation`
+- `Case-domain commands and helpers read and write through contained channels`
 
 ## Human-facing protocol
 

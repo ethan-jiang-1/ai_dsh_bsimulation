@@ -135,6 +135,7 @@ block instead of scanning the whole table.
 | run-gates | Inline code hides a table-cell pipe and comment opening | `tests/lib/gates/grammar-corpus.spec.mjs` :: table cells keep a pipe inside inline code |
 | run-gates | Inline code hides a comment close | `tests/lib/gates/grammar-corpus.spec.mjs` :: an inline-code comment close stays inside the comment |
 | run-gates | Every case document read is contained | `tests/lib/gates/artifact-gates.spec.mjs` :: the final gate refuses a FINAL outside the case |
+| run-gates | Repository domain linter enforces case I/O and invariant boundaries via AST | `tests/checks/gates/document-only.test.mjs` :: a bare case read or write in any case-domain module fails no-raw-case-fs |
 | deployment | Setup resolves the default workspace | `tests/cli/setup.e2e.mjs` :: setup --create makes a missing workspace and refuses without it |
 | deployment | Run-set discovery resolves a workspace | `tests/cli/read-path.e2e.mjs` :: an explicit workspace resolves to its runs container |
 | deployment | bsim start resolves a workspace and launches the profile | `tests/cli/start.e2e.mjs` :: start --dry-run plans the native profile launch with BSIM_WORKSPACE |
@@ -214,6 +215,7 @@ block instead of scanning the whole table.
 | run-protocol | H0 creates the case from the BP it read | `tests/lib/run/run-settings.spec.mjs` :: the start skill sets the working directory before the bind |
 | run-protocol | The archive move is a real-directory operation | `tests/lib/case/case-archive.spec.mjs` :: archive refuses a symlinked .archive destination |
 | run-protocol | An imported case carries no foreign session pointer | `tests/lib/case/case-export.spec.mjs` :: import clears a foreign session pointer |
+| run-protocol | Case-domain commands and helpers read and write through contained channels | `tests/lib/gates/artifact-gates.spec.mjs` :: appendContained refuses a symlinked leaf via O_NOFOLLOW and leaves outside targets intact |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/gates/scenario.spec.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/gates/scenario.spec.mjs` :: derived metrics need a formula and a B-* input |
 | scenario-model | Derived metrics use a registered formula | `tests/lib/method/calc.spec.mjs` :: the registered formulas compute their declared values |
