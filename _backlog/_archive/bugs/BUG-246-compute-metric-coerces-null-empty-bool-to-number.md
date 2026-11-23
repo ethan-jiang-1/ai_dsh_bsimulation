@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P2
 fix: calc-strict-numeric-args
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:93a3acd4-c66f-4736-a7ff-236adddb227a
+review_note: pnpm backlog:prove-red BUG-246-compute-metric-coerces-null-empty-bool-to-number: RED -> GREEN; subagent:93a3acd4 PASS
 ---
 
 # BUG-246: compute-metric-coerces-null-empty-bool-to-number
