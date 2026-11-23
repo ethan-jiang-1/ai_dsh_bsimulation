@@ -46,6 +46,7 @@ export const adopt = {
         target: rawTarget,
         targetAnchor: path.dirname(rawWorkspace),
         targetLabel: 'adopt target',
+        checkOverlap: true,
         checkCaseTarget: true,
         checkRunSetChild: true,
         allowExistingEmptyDir: false,

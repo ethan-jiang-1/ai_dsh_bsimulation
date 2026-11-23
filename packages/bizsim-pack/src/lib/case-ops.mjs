@@ -256,7 +256,7 @@ export function withCaseMove(options, fn) {
   const resolvedTarget = target ? path.resolve(target) : null;
   let targetExists = false;
   if (resolvedTarget) {
-    if (resolvedSource && checkOverlap) {
+    if (resolvedSource && checkOverlap && resolvedSource !== resolvedTarget) {
       if (insidePath(resolvedSource, resolvedTarget)) throw new Error('the target is inside the source');
       if (insidePath(resolvedTarget, resolvedSource)) throw new Error('the source is inside the target');
     }
@@ -264,6 +264,9 @@ export function withCaseMove(options, fn) {
     if (checkRunSetChild) assertRunSetChild(resolvedTarget);
     assertRealPath(targetAnchor, resolvedTarget, { label: targetLabel });
     targetExists = validateTargetState(resolvedTarget, { allowExistingEmptyDir, targetLabel });
+    if (resolvedSource && checkOverlap && resolvedSource === resolvedTarget) {
+      throw new Error(`target already exists: ${resolvedTarget}`);
+    }
   }
 
   return fn({ source: resolvedSource, target: resolvedTarget, targetExists });

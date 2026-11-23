@@ -203,7 +203,7 @@
     },
     "tests/cli/adopt.e2e.mjs": {
       "lane": "e2e",
-      "tests": 13
+      "tests": 14
     },
     "tests/cli/adversarial-matrix.e2e.mjs": {
       "lane": "e2e",

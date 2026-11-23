@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P1
-fix: none
+fix: adopt-overlap-containment
 ---
 
 # BUG-229: bsim adopt 缺失源目标重叠检查导致自包含无限递归拷贝
@@ -50,14 +50,26 @@ bsim adopt src-case --workspace src-case/subws --slug self --move
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="adopt refuses when target workspace is inside source case" tests/cli/adopt.e2e.mjs` -> fail (`ENAMETOOLONG`)
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-229-adopt-missing-overlap-check`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/adopt.mjs a/packages/bizsim-pack/scripts/bsim/commands/adopt.mjs
+index f9149462..63d1e574 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/adopt.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/adopt.mjs
+@@ -46,7 +46,6 @@ export const adopt = {
+         target: rawTarget,
+         targetAnchor: path.dirname(rawWorkspace),
+         targetLabel: 'adopt target',
+-        checkOverlap: true,
+         checkCaseTarget: true,
+         checkRunSetChild: true,
+         allowExistingEmptyDir: false,
 ```
 
 ## 修复关联
 
+- 修复变更：`adopt-overlap-containment`
 - 涉及路径：`packages/bizsim-pack/scripts/bsim/commands/adopt.mjs`、`packages/bizsim-pack/src/lib/case-ops.mjs`、`tests/cli/adopt.e2e.mjs`
