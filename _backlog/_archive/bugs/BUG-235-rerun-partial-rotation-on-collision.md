@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P1
 fix: rerun-rotation-rollback
+review: agent
+reviewed: 2026-11-23
+reviewer: subagent:c4df3a1e-395f-42d8-865c-0fbcd52aa9a7
+review_note: backlog:prove-red BUG-235 RED then GREEN; subagent review PASS
 ---
 
 # BUG-235: bsim rerun 在 history/iter 目录碰撞时半途崩溃导致案例目录撕裂
