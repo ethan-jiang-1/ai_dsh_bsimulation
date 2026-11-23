@@ -136,7 +136,6 @@ export function appendContained(rootDir, targetFile, content, options = {}) {
  * stays inside `runDir` without symlinks.
  */
 export function rotateRunIterationDirs(runDir, oldIteration, dirs, templateRoot) {
-  const historyRoot = assertRealPath(runDir, 'history', { label: 'rerun history' }).target;
   const history = assertRealPath(runDir, path.join('history', `iter-${oldIteration}`), { label: 'rerun history' }).target;
   const present = [];
   for (const name of dirs) {
@@ -145,7 +144,6 @@ export function rotateRunIterationDirs(runDir, oldIteration, dirs, templateRoot)
     assertRealPath(runDir, name, { label: `rerun ${name}` });
     present.push(name);
   }
-  fs.mkdirSync(historyRoot, { recursive: true });
   fs.mkdirSync(history, { recursive: true });
   for (const name of present) {
     fs.renameSync(path.join(runDir, name), path.join(history, name));

@@ -868,6 +868,16 @@ test('appendContained refuses a symlinked leaf via O_NOFOLLOW and leaves outside
   );
   assert.equal(fs.readFileSync(outside, 'utf8'), 'safe\n');
 
+  const inCaseReal = path.join(runDir, 'logs/checks-real.md');
+  fs.writeFileSync(inCaseReal, 'in-case\n', 'utf8');
+  const inCaseLink = path.join(runDir, 'logs/checks-link.md');
+  fs.symlinkSync(inCaseReal, inCaseLink);
+  assert.throws(
+    () => appendContained(runDir, 'logs/checks-link.md', 'via-link\n', { rejectSymlinks: false }),
+    /G18|symlink|ELOOP/i,
+  );
+  assert.equal(fs.readFileSync(inCaseReal, 'utf8'), 'in-case\n');
+
   const dirLeaf = path.join(runDir, 'logs/dir-leaf.md');
   fs.mkdirSync(dirLeaf, { recursive: true });
   assert.throws(
