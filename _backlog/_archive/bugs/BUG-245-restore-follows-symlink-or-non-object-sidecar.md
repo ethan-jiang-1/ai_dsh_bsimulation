@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P1
 fix: restore-sidecar-containment
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:f6b94197-6364-4667-aa6a-ac0fd025ab45
+review_note: backlog:prove-red BUG-245 RED then GREEN; subagent review PASS
 ---
 
 # BUG-245: restore-follows-symlink-or-non-object-sidecar
