@@ -261,10 +261,10 @@ export const MUTANTS = [
   },
   {
     id: 'M29',
-    name: 'cockpit finalRoute regular-file check dropped',
+    name: 'cockpit finalRoute symlink containment catch removed',
     file: 'packages/bizsim-pack/src/cockpit/routes.mjs',
-    from: `  if (!file.isFile) {`,
-    to: `  if (false && !file.isFile) {`,
+    from: `    if (error instanceof GrammarError && (error.rule === RULE.SYMLINK || error.rule === RULE.CONTAINMENT)) {`,
+    to: `    if (false) {`,
     suite: 'tests/lib/gates/adversarial-matrix.spec.mjs',
   },
 ];
