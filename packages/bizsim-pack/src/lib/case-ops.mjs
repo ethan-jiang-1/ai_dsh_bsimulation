@@ -11,6 +11,7 @@ import {
   insidePath,
 } from './paths.mjs';
 import { nowIso } from './state.mjs';
+import { parseJsonObject } from './read.mjs';
 import { isDirectoryPath } from './workspace.mjs';
 
 const OS_SYMLINK_ROOTS = new Set([
@@ -128,14 +129,22 @@ export function ensurePrivateDir(dir, mode = 0o700) {
   return dir;
 }
 
-/** Read a JSON sidecar/metadata file if present; returns null on ENOENT. */
+/** Read a JSON object sidecar/metadata file if present; returns null on ENOENT. */
 export function readOptionalJson(file, label = 'metadata') {
+  const stat = lstatOrNull(file);
+  if (!stat) return null;
+  if (stat.isSymbolicLink()) throw new Error(`invalid ${label}: refusing symlinked file ${file}`);
+  if (!stat.isFile()) throw new Error(`invalid ${label}: not a regular file`);
+  let raw;
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    raw = fs.readFileSync(file, 'utf8');
   } catch (error) {
-    if (error.code === 'ENOENT') return null;
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return null;
     throw new Error(`invalid ${label}: ${error.message}`);
   }
+  const parsed = parseJsonObject(raw, label);
+  if (!parsed.ok) throw new Error(`invalid ${label}: ${parsed.error.message}`);
+  return parsed.value;
 }
 
 /** Write a file inside a staging or archive control directory. */

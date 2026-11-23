@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P1
-fix: none
+fix: restore-sidecar-containment
 ---
 
 # BUG-245: restore-follows-symlink-or-non-object-sidecar
@@ -72,15 +72,54 @@ EOF
 
 ## 红绿证据
 
-- 先红: 补丁合入前执行上述回归测试
-- 后绿: 修复后同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-245`
+- 先红: `node --test --test-name-pattern="restore refuses a symlinked or non-object archive sidecar" tests/lib/case/case-archive.spec.mjs` -> fail (`Missing expected exception: a symlinked sidecar must be refused before restoring`)
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-245-restore-follows-symlink-or-non-object-sidecar`
 
 ```diff
+diff --git b/packages/bizsim-pack/src/lib/case-ops.mjs a/packages/bizsim-pack/src/lib/case-ops.mjs
+index e698d5e7..1630f3f3 100644
+--- b/packages/bizsim-pack/src/lib/case-ops.mjs
++++ a/packages/bizsim-pack/src/lib/case-ops.mjs
+@@ -11,7 +11,6 @@ import {
+   insidePath,
+ } from './paths.mjs';
+ import { nowIso } from './state.mjs';
+-import { parseJsonObject } from './read.mjs';
+ import { isDirectoryPath } from './workspace.mjs';
+ 
+ const OS_SYMLINK_ROOTS = new Set([
+@@ -129,22 +128,14 @@ export function ensurePrivateDir(dir, mode = 0o700) {
+   return dir;
+ }
+ 
+-/** Read a JSON object sidecar/metadata file if present; returns null on ENOENT. */
++/** Read a JSON sidecar/metadata file if present; returns null on ENOENT. */
+ export function readOptionalJson(file, label = 'metadata') {
+-  const stat = lstatOrNull(file);
+-  if (!stat) return null;
+-  if (stat.isSymbolicLink()) throw new Error(`invalid ${label}: refusing symlinked file ${file}`);
+-  if (!stat.isFile()) throw new Error(`invalid ${label}: not a regular file`);
+-  let raw;
+   try {
+-    raw = fs.readFileSync(file, 'utf8');
++    return JSON.parse(fs.readFileSync(file, 'utf8'));
+   } catch (error) {
+-    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return null;
++    if (error.code === 'ENOENT') return null;
+     throw new Error(`invalid ${label}: ${error.message}`);
+   }
+-  const parsed = parseJsonObject(raw, label);
+-  if (!parsed.ok) throw new Error(`invalid ${label}: ${parsed.error.message}`);
+-  return parsed.value;
+ }
+ 
+ /** Write a file inside a staging or archive control directory. */
 ```
 
 ## 修复关联
 
+- 修复变更：`restore-sidecar-containment`
 - `packages/bizsim-pack/src/lib/case-ops.mjs` (`readOptionalJson`)
 - `packages/bizsim-pack/src/lib/case-archive.mjs` (`restoreCase`)
 - `tests/lib/case/case-archive.spec.mjs`

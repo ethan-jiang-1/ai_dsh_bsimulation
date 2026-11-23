@@ -289,3 +289,36 @@ test('purge refuses a non-regular audit file and keeps the case', () => {
   }
 });
 
+test('restore refuses a symlinked or non-object archive sidecar', () => {
+  const runDir = caseDir();
+  const archived = archiveCase(runDir, { yes: true });
+  const root = path.dirname(path.dirname(archived.to));
+  const outside = path.join(path.dirname(root), `outside-sidecar-${process.pid}.json`);
+  fs.writeFileSync(outside, JSON.stringify({ schema: 1, original_basename: 'case-stolen' }));
+  fs.rmSync(archived.sidecar, { force: true });
+  fs.symlinkSync(outside, archived.sidecar);
+  try {
+    assert.throws(
+      () => restoreCase(archived.to),
+      /invalid archive sidecar.*symlink/i,
+      'a symlinked sidecar must be refused before restoring',
+    );
+    assert.equal(fs.existsSync(path.join(root, 'case-stolen')), false);
+    assert.ok(fs.existsSync(archived.to));
+    assert.ok(fs.lstatSync(archived.sidecar).isSymbolicLink());
+
+    fs.rmSync(archived.sidecar, { force: true });
+    for (const payload of ['null\n', '[]\n', '"bad"\n', '123\n']) {
+      fs.writeFileSync(archived.sidecar, payload, 'utf8');
+      assert.throws(
+        () => restoreCase(archived.to),
+        /invalid archive sidecar/,
+        `non-object sidecar ${payload.trim()} must fail closed`,
+      );
+      assert.ok(fs.existsSync(archived.to));
+    }
+  } finally {
+    fs.rmSync(outside, { force: true });
+  }
+});
+
