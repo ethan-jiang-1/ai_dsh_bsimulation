@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P1
 fix: adopt-overlap-containment
+review: agent
+reviewed: 2026-11-23
+reviewer: subagent:d9fb90ca-4a8a-4cb1-b3ad-433a78773548
+review_note: backlog:prove-red BUG-229 RED then GREEN; subagent review PASS
 ---
 
 # BUG-229: bsim adopt 缺失源目标重叠检查导致自包含无限递归拷贝
