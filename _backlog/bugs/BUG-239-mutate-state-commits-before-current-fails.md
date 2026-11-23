@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P1
-fix: none
+fix: state-compass-atomicity
 ---
 
 # BUG-239: mutate-state-commits-before-current-fails
@@ -72,15 +72,44 @@ EOF
 
 ## 红绿证据
 
-- 先红: 补丁合入前执行上述回归测试（需先写测试再 fill）
-- 后绿: 修复后同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-239`
+- 先红: `node --test --test-name-pattern="mutateState does not commit state.json when deriving CURRENT.md fails" tests/lib/run/state.e2e.mjs` -> fail (`'framed' !== 'intake'`)
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-239-mutate-state-commits-before-current-fails`
 
 ```diff
+diff --git b/packages/bizsim-pack/src/lib/state.mjs a/packages/bizsim-pack/src/lib/state.mjs
+index 9086d2d9..344c6868 100644
+--- b/packages/bizsim-pack/src/lib/state.mjs
++++ a/packages/bizsim-pack/src/lib/state.mjs
+@@ -3,7 +3,7 @@ import path from 'node:path';
+ import crypto from 'node:crypto';
+ import { deriveCompass } from './navigation.mjs';
+ import { packIdentity } from './pack-id.mjs';
+-import { writeAtomic, writeTransaction } from './write.mjs';
++import { writeAtomic } from './write.mjs';
+ import { caseFiles } from './read.mjs';
+ 
+ export const PHASES = [
+@@ -388,12 +388,8 @@ export function mutateState(runDir, mutate, options = {}) {
+     mutate(next);
+     next.updated_at = nowIso();
+     next.revision = state.revision + 1;
+-    validateState(next);
+-    const compass = deriveCompass(runDir, next);
+-    writeTransaction(runDir, [
+-      { file: 'state.json', text: `${JSON.stringify(next, null, 2)}\n` },
+-      { file: 'CURRENT.md', text: compass },
+-    ]);
++    writeStateAtomic(runDir, next);
++    writeCurrent(runDir, next);
+     return next;
+   });
+ }
 ```
 
 ## 修复关联
 
+- 修复变更：`state-compass-atomicity`
 - `packages/bizsim-pack/src/lib/state.mjs` (`mutateState`, `writeCurrent`)
 - `packages/bizsim-pack/src/lib/navigation.mjs` (`deriveCompass`)
 - `tests/lib/run/state.e2e.mjs`

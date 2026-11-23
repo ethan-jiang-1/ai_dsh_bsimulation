@@ -3,7 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { deriveCompass } from './navigation.mjs';
 import { packIdentity } from './pack-id.mjs';
-import { writeAtomic } from './write.mjs';
+import { writeAtomic, writeTransaction } from './write.mjs';
 import { caseFiles } from './read.mjs';
 
 export const PHASES = [
@@ -388,8 +388,12 @@ export function mutateState(runDir, mutate, options = {}) {
     mutate(next);
     next.updated_at = nowIso();
     next.revision = state.revision + 1;
-    writeStateAtomic(runDir, next);
-    writeCurrent(runDir, next);
+    validateState(next);
+    const compass = deriveCompass(runDir, next);
+    writeTransaction(runDir, [
+      { file: 'state.json', text: `${JSON.stringify(next, null, 2)}\n` },
+      { file: 'CURRENT.md', text: compass },
+    ]);
     return next;
   });
 }

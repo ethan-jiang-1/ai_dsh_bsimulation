@@ -244,3 +244,27 @@ test('a parked advance refuses a run that moved while it waited', async () => {
   assert.match(fs.readFileSync(path.join(runDir, 'CURRENT.md'), 'utf8'), /- phase: simulated/, 'the derived view matches the winning state');
 });
 
+test('mutateState does not commit state.json when deriving CURRENT.md fails', () => {
+  const runDir = initViaCli('quick_review');
+  const beforeState = readState(runDir);
+  const beforeCurrent = fs.readFileSync(path.join(runDir, 'CURRENT.md'), 'utf8');
+  const outside = path.join(path.dirname(runDir), `outside-goal-${process.pid}.md`);
+  fs.writeFileSync(outside, '# GOAL\n', 'utf8');
+  const goalFile = path.join(runDir, 'frame', 'GOAL.md');
+  fs.rmSync(goalFile, { force: true });
+  fs.symlinkSync(outside, goalFile);
+
+  try {
+    assert.throws(
+      () => mutateState(runDir, (draft) => { draft.phase = 'framed'; }),
+      (error) => error?.name === 'GrammarError' && error?.rule === 'G18',
+    );
+    const afterState = readState(runDir);
+    assert.equal(afterState.phase, beforeState.phase);
+    assert.equal(afterState.revision, beforeState.revision);
+    assert.equal(fs.readFileSync(path.join(runDir, 'CURRENT.md'), 'utf8'), beforeCurrent);
+  } finally {
+    fs.rmSync(outside, { force: true });
+  }
+});
+
