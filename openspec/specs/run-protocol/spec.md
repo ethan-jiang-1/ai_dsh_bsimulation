@@ -1604,3 +1604,8 @@ Case-domain reads and writes in `research.mjs`, `calc`, `rerun`, `runs` (`listRu
 
 - **WHEN** `bsim migrate-case` or `bsim import` materializes a case carrying a foreign `session_id`
 - **THEN** the resulting `state.json` sets `session_id: null` and records `migrated_from` via `transferCaseIdentity`
+
+#### Scenario: import refuses a symlinked workspace parent
+
+- **WHEN** `bsim import <archive> <link-ws>/runs/<case>` targets a `<workspace>` parent directory that is a symlink
+- **THEN** `bsim import` refuses before creating any directories or files inside the symlink target

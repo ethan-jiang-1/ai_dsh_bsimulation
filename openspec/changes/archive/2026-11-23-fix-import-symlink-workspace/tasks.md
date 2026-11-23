@@ -24,4 +24,4 @@
 
 ## Deviation Register
 
-- none: isolated `BUG-226` solo fix change (`skip_specs: true`) opened cleanly before resuming `adversarial-fs-matrix`
+- none: isolated `BUG-226` solo fix change with `run-protocol` delta opened cleanly before resuming `adversarial-fs-matrix` (`skip_specs: true`)

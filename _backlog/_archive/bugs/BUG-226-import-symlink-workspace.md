@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P2
 fix: fix-import-symlink-workspace
+review: agent
+reviewed: 2026-11-23
+reviewer: subagent:0dabc2b0-4ae0-48aa-a69d-80ddbe24288a
+review_note: backlog:prove-red BUG-226-import-symlink-workspace RED then GREEN; 33/33 export/compat PASS; 21/21 verify PASS; subagent:0dabc2b0-4ae0-48aa-a69d-80ddbe24288a APPROVE
 ---
 
 # BUG-226: bsim import follows a symlinked workspace parent and writes the case outside the named run set
