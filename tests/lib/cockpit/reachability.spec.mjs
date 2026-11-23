@@ -21,6 +21,7 @@ import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/pr
 import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { readCases } from '../../../packages/bizsim-pack/src/cockpit/cases.mjs';
 import { EN } from '../../../packages/bizsim-pack/src/client/dictionaries-en.mjs';
+import { setReact } from '../../../packages/bizsim-pack/src/client/react.mjs';
 import { Brief } from '../../../packages/bizsim-pack/src/client/surfaces/brief.mjs';
 import { ProcessTab } from '../../../packages/bizsim-pack/src/client/surfaces/process.mjs';
 import { CaseCard, Cases } from '../../../packages/bizsim-pack/src/client/surfaces/cases.mjs';
@@ -354,4 +355,43 @@ test('readRunSettingsResult rejects null, array, and symlinked _run-settings.jso
   const absentRes = readRunSettingsResult(ws);
   assert.equal(absentRes.ok, true);
   assert.equal(absentRes.absent, true);
+});
+
+test('SettingsTab and ProcessTab render without throwing when settings or readiness is null', () => {
+  const walkRendered = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(walkRendered); return; }
+    if (typeof node.type === 'function') { walkRendered(node.type(node.props || {})); return; }
+    if (node.props?.children !== undefined) walkRendered(node.props.children);
+  };
+  const makeOverrideReact = (override) => ({
+    useState: (init) => [override(typeof init === 'function' ? init() : init), () => {}],
+    useEffect: () => {},
+    useMemo: (fn) => fn(),
+    useRef: (v) => ({ current: v }),
+    createElement: (type, props, ...children) => {
+      const ch = children.length > 0 ? (children.length === 1 ? children[0] : children) : props?.children;
+      return { type, props: { ...(props || {}), ...(ch !== undefined ? { children: ch } : {}) } };
+    },
+  });
+
+  setReact(makeOverrideReact((v) => (
+    v === '' ? '/tmp/ws' : (v && typeof v === 'object' && 'settings' in v
+      ? { ...v, loading: false, settings: null, error: null }
+      : v)
+  )));
+  walkRendered(SettingsTab({ t: EN_T, locale: 'en' }));
+
+  let dataHookIndex = 0;
+  setReact(makeOverrideReact((v) => {
+    if (v && typeof v === 'object' && 'data' in v && 'loading' in v) {
+      dataHookIndex += 1;
+      if (dataHookIndex === 1) {
+        return { loading: false, failure: null, error: null, data: { run: { id: 'case-1', as_of: null }, readiness: null } };
+      }
+      return { loading: false, failure: null, error: null, data: null };
+    }
+    return v;
+  }));
+  walkRendered(ProcessTab({ t: EN_T, sessionId: 's1', useSessions: (s) => s({ byId: { s1: { cwd: '/ws' } } }) }));
 });

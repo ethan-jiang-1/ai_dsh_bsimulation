@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P2
-fix: none
+fix: client-null-state-guards
 ---
 
 # BUG-243: client-surfaces-crash-on-null-settings-or-readiness
@@ -79,11 +79,37 @@ EOF
 
 ## 红绿证据
 
-- 先红: 补丁合入前执行上述回归测试
-- 后绿: 修复后同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-243`
+- 先红: `node --test --test-name-pattern="SettingsTab and ProcessTab render without throwing when settings or readiness is null" tests/lib/cockpit/reachability.spec.mjs` -> fail (`TypeError: Cannot read properties of null (reading 'pace')`)
+- 后绿: `node --test tests/lib/cockpit/*.spec.mjs tests/contracts/cockpit-client.spec.mjs` -> pass (82/82)
+- 变异: `pnpm backlog:prove-red BUG-243-client-surfaces-crash-on-null-settings-or-readiness`
 
 ```diff
+diff --git b/packages/bizsim-pack/src/client/surfaces/process.mjs a/packages/bizsim-pack/src/client/surfaces/process.mjs
+index 7dda74b3..542d07d9 100644
+--- b/packages/bizsim-pack/src/client/surfaces/process.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/process.mjs
+@@ -41,7 +41,7 @@ export function ProcessTab(props) {
+         body = React.createElement(StateBox, null,
+           React.createElement('div', null, tr(t, 'brief.legacy')),
+           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+-      } else if (p.readiness && p.readiness.state === 'not_ready' && !d) {
++      } else if (p.readiness.state === 'not_ready' && !d) {
+         body = React.createElement(StateBox, null,
+           React.createElement('div', null, tr(t, 'brief.notReady')),
+           React.createElement(FinalLink, { cwd: cwd, sessionId: props.sessionId, label: tr(t, 'brief.final') }));
+diff --git b/packages/bizsim-pack/src/client/surfaces/settings.mjs a/packages/bizsim-pack/src/client/surfaces/settings.mjs
+index 57fd0e7f..f854932d 100644
+--- b/packages/bizsim-pack/src/client/surfaces/settings.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/settings.mjs
+@@ -103,8 +103,6 @@ import { fill, tr } from '../style.mjs';
+         body = React.createElement('p', { className: 'bsim-note' }, tr(t, 'common.loading'));
+       } else if (view.error) {
+         body = React.createElement('p', { className: 'bsim-state bsim-state--error' }, view.error);
+-      } else if (!settings) {
+-        body = React.createElement('p', { className: 'bsim-state bsim-state--error' }, tr(t, 'settings.entryUnread', tr(t, 'settings.entry')));
+       } else {
+         body = React.createElement('div', { className: 'bsim-form' },
+           React.createElement(SettingsGroup, {
 ```
 
 ## 修复关联
