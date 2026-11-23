@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P1
 fix: egress-plan-json-object
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:474e2266-97ec-4b97-a01c-17bbe6430dae
+review_note: backlog:prove-red BUG-232 RED then GREEN; subagent review PASS
 ---
 
 # BUG-232: hitl/egress 遇 null JSON 的 research/plan.json 抛未捕获 TypeError
