@@ -7,6 +7,10 @@ import { GrammarError, RULE } from './document.mjs';
 /** The run-set marker filename; bookkeeping, not a state file. */
 export const RUN_SET_MARKER = '.bizsim.json';
 
+/** @typedef {string & { readonly __brand: 'CaseRootPath' }} CaseRootPath */
+/** @typedef {string & { readonly __brand: 'WorkspaceRootPath' }} WorkspaceRootPath */
+/** @typedef {string & { readonly __brand: 'ContainedPath' }} ContainedPath */
+
 export function packRoot() {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 }
@@ -50,9 +54,12 @@ function resolveCanonical(value, hops = 0) {
   return joined;
 }
 
-/** Canonicalize the deepest existing ancestor (following dangling symlinks), then restore missing segments. */
+/** Canonicalize the deepest existing ancestor (following dangling symlinks), then restore missing segments.
+ * @param {string} value
+ * @returns {ContainedPath}
+ */
 export function canonicalPath(value) {
-  return resolveCanonical(value, 0);
+  return /** @type {ContainedPath} */ (resolveCanonical(value, 0));
 }
 
 /** True when `child` is `parent` or below it after symlink canonicalization. */
@@ -115,6 +122,10 @@ function walkContainedSegments(canonicalRoot, resolvedRoot, rawRel, targetPath, 
  * a symlink inside `rootDir` escapes (or when `rejectSymlinks` forbids any
  * symlinked segment) and G17 on containment escape. `requireDirectory` also
  * refuses an existing non-directory component.
+ * @param {string} rootDir
+ * @param {string} targetPath
+ * @param {{ rejectSymlinks?: boolean, allowRoot?: boolean, requireDirectory?: boolean }} [options]
+ * @returns {{ target: ContainedPath, canonical: ContainedPath, rel: string }}
  */
 export function assertContainedPath(rootDir, targetPath, { rejectSymlinks = false, allowRoot = false, requireDirectory = false } = {}) {
   const resolvedRoot = path.resolve(rootDir);
@@ -130,7 +141,11 @@ export function assertContainedPath(rootDir, targetPath, { rejectSymlinks = fals
   if ((!allowRoot && rel === '') || rel.startsWith('..') || path.isAbsolute(rel)) {
     throw new GrammarError(RULE.CONTAINMENT, `presented file is outside the case: ${targetPath}`);
   }
-  return { target: resolvedTarget, canonical: canonicalTarget, rel: rel.split(path.sep).join('/') };
+  return {
+    target: /** @type {ContainedPath} */ (resolvedTarget),
+    canonical: /** @type {ContainedPath} */ (canonicalTarget),
+    rel: rel.split(path.sep).join('/'),
+  };
 }
 
 /**

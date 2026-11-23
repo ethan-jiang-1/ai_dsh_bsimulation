@@ -20,3 +20,13 @@ export function stableStringify(value) {
   }
   return JSON.stringify(value);
 }
+
+/**
+ * Exhaustive branch guard for discriminated unions and closed enums.
+ * @param {never} value
+ * @param {string} [context]
+ * @returns {never}
+ */
+export function assertNever(value, context = 'value') {
+  throw new Error(`unexpected ${context}: ${JSON.stringify(value)}`);
+}

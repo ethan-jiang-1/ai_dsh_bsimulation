@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import * as readLib from '../../../packages/bizsim-pack/src/lib/read.mjs';
+import * as valueLib from '../../../packages/bizsim-pack/src/lib/value.mjs';
 import { BP, tempDir } from '../../helpers/paths.mjs';
 
 function makeCase() {
@@ -83,4 +84,20 @@ test('readTextResult and readJsonObject discriminate ok, absent, escaped, corrup
   assert.equal(okJson.ok, true);
   assert.equal(okJson.status, 'ok');
   assert.equal(okJson.value.run_id, 'case-read');
+});
+
+test('assertNever rejects unexpected discriminated variants', () => {
+  assert.equal(typeof valueLib.assertNever, 'function', 'value.mjs must export assertNever');
+  assert.throws(
+    () => valueLib.assertNever(/** @type {never} */ ('unexpected_status'), 'ReadResult.status'),
+    /unexpected.*ReadResult\.status.*unexpected_status/i,
+  );
+  assert.match(readLib.describeReadFailure({ ok: false, status: 'absent', error: new Error('ENOENT') }), /ENOENT/);
+  assert.match(readLib.describeReadFailure({ ok: false, status: 'escaped', error: new Error('G18') }), /G18/);
+  assert.match(readLib.describeReadFailure({ ok: false, status: 'corrupt', error: new Error('bad json') }), /bad json/);
+  assert.match(readLib.describeReadFailure({ ok: false, status: 'unreadable', error: new Error('EACCES') }), /EACCES/);
+  assert.throws(
+    () => readLib.describeReadFailure(/** @type {any} */ ({ ok: false, status: 'unknown', error: null })),
+    /unexpected.*ReadResult\.status/i,
+  );
 });

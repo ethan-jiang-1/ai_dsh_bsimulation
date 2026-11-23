@@ -140,6 +140,18 @@ function readFinal(runDir, files) {
   return { text: files.read(final.path) };
 }
 
+function checkFinalOutcome(text, disposition, errors) {
+  if (!disposition) return;
+  const expected = OUTCOME[disposition.option];
+  if (!expected) return;
+  const outcome = topHeaderValue(text, 'outcome_kind');
+  if (!outcome) {
+    errors.push(`FINAL needs - outcome_kind: ${expected}`);
+  } else if (outcome !== expected) {
+    errors.push(`FINAL outcome_kind ${outcome} does not match the disposition ${disposition.option} (${expected})`);
+  }
+}
+
 export function checkFinal(runDir) {
   const files = caseFiles(runDir);
   const errors = [];
@@ -194,15 +206,7 @@ export function checkFinal(runDir) {
   const disposition = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated']);
 
   if (v5) {
-    const expected = disposition ? OUTCOME[disposition.option] : null;
-    const outcome = topHeaderValue(text, 'outcome_kind');
-    if (!expected) {
-      // The missing H2 row is reported below; do not duplicate the error here.
-    } else if (!outcome) {
-      errors.push(`FINAL needs - outcome_kind: ${expected}`);
-    } else if (outcome !== expected) {
-      errors.push(`FINAL outcome_kind ${outcome} does not match the disposition ${disposition.option} (${expected})`);
-    }
+    checkFinalOutcome(text, disposition, errors);
 
     const keyJudgments = sectionBody(text, 'Key judgments');
     if (keyJudgments !== null) {

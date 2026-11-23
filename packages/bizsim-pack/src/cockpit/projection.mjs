@@ -11,6 +11,12 @@ import { GrammarError, parseDocument, registerRows, tableRows } from '../lib/doc
 import { validationVerdict } from '../lib/md.mjs';
 
 /** Count the data rows of one table through the grammar; a malformed table is an error row. */
+/**
+ * @param {string} runDir
+ * @param {string[]} errors
+ * @param {string} rel
+ * @param {RegExp | null} [matcher]
+ */
 function countTableRows(runDir, errors, rel, matcher = null) {
   const file = path.join(runDir, rel);
   const files = caseFiles(runDir);

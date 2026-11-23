@@ -41,7 +41,10 @@ function processState(runDir, runType) {
   return hasVerdict && hasPev ? 'ran' : 'missing';
 }
 
-/** Derived readiness: completeness x evidence x judgments, never authored. */
+/** Derived readiness: completeness x evidence x judgments, never authored.
+ * @param {string} runDir
+ * @param {{ state?: any, brief?: any, validation?: any, briefError?: string | null }} [options]
+ */
 export function readiness(runDir, { state = null, brief = null, validation = null, briefError = null } = {}) {
   let runState = state;
   if (runState === null) {

@@ -47,6 +47,10 @@ export const POSTURE_MAP = {
 
 /** A settings input that cannot be stored; the route maps it to a 400. */
 export class RunSettingsError extends Error {
+  /**
+   * @param {string} message
+   * @param {{ code?: string, field?: string | null }} [options]
+   */
   constructor(message, { code = 'invalid-run-settings', field = null } = {}) {
     super(message);
     this.name = 'RunSettingsError';
@@ -175,6 +179,8 @@ export function runSettingsPath(workspace) {
  *
  * A present file that cannot be used is a read failure, never an empty file; no
  * automatic write may replace it.
+ * @param {string} workspace
+ * @returns {{ ok: true, absent: boolean, settings: ReturnType<typeof defaultRunSettings>, code?: never, error?: never } | { ok: false, absent: false, code: string, error: string, settings?: never }}
  */
 export function readRunSettingsResult(workspace) {
   const file = runSettingsPath(workspace);

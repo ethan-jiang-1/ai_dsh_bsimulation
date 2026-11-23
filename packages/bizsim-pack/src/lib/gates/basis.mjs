@@ -88,7 +88,7 @@ export function checkBasis(runDir) {
   const errors = [];
   const requireFrame = runVersion(runDir) >= 3;
   const frame = requireFrame ? frameIds(runDir) : null;
-  if (requireFrame && !frame.found) errors.push('missing frame/GOAL.md');
+  if (frame && !frame.found) errors.push('missing frame/GOAL.md');
 
   const basis = path.join(runDir, 'basis/BASIS.md');
   if (!files.exists(basis)) return { ok: false, errors: ['missing basis/BASIS.md'] };

@@ -284,7 +284,7 @@ function latestPevDigest(runDir, candidate) {
     .filter((name) => /^iter-(\d+)$/.test(name))
     .sort((a, b) => Number(a.slice(5)) - Number(b.slice(5)));
   if (iters.length === 0) return null;
-  const validate = path.join(lane, iters.at(-1), 'VALIDATE.md');
+  const validate = path.join(lane, iters[iters.length - 1], 'VALIDATE.md');
   if (!files.exists(validate)) return null;
   return headerValue(files.read(validate), 'plan_digest');
 }

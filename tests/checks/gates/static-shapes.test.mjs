@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { checkStaticShapes, checkedFiles, productFiles } from '../../../checks/gates/static-shapes.mjs';
+import { STRICT_FILES, checkStaticShapes, checkedFiles, productFiles } from '../../../checks/gates/static-shapes.mjs';
 import { ROOT } from '../../helpers/run.mjs';
 import { tempDir } from '../../helpers/paths.mjs';
 
@@ -81,4 +81,24 @@ test('the shape gate checks the client modules but not the generated bundle', ()
   const files = checkedFiles(ROOT);
   assert.ok(files.includes('packages/bizsim-pack/src/client/index.mjs'), 'the module graph is shipped source');
   assert.equal(files.includes('packages/bizsim-pack/src/client/client.js'), false, 'the bundle is an artifact');
+});
+
+test('strictFiles check catches unguarded nullable dereferences and fails on missing strict targets', () => {
+  assert.ok(Array.isArray(STRICT_FILES) && STRICT_FILES.length >= 10, 'STRICT_FILES lists the core boundary modules');
+  assert.ok(STRICT_FILES.includes('packages/bizsim-pack/src/lib/brief-core.mjs'));
+  assert.ok(STRICT_FILES.includes('packages/bizsim-pack/src/cockpit/process.mjs'));
+
+  const root = tmp();
+  fs.writeFileSync(
+    path.join(root, 'strict-bad.mjs'),
+    '/** @param {string | null} name */\nexport function len(name) { return name.length; }\n',
+  );
+  const nullable = checkStaticShapes(root, { files: ['strict-bad.mjs'], strictFiles: ['strict-bad.mjs'], types: [] });
+  assert.equal(nullable.ok, false, 'pass-2 strictNullChecks must reject unguarded nullable dereference');
+  assert.match(nullable.errors.join('\n'), /TS18047|possibly.*null/i);
+
+  fs.writeFileSync(path.join(root, 'clean.mjs'), 'export const value = 1;\n');
+  const missing = checkStaticShapes(root, { files: ['clean.mjs'], strictFiles: ['missing-strict.mjs'], types: [] });
+  assert.equal(missing.ok, false, 'missing strictFiles target must fail closed');
+  assert.match(missing.errors.join('\n'), /missing/i);
 });

@@ -133,7 +133,7 @@ export function forEachSessionEvent(logPath, visit) {
   const feed = (text, final = false) => {
     if (stopped) return;
     const lines = (carry + text).split('\n');
-    carry = final ? '' : lines.pop();
+    carry = final ? '' : (lines.pop() ?? '');
     for (const line of lines) {
       if (stopped) return;
       if (!line.trim()) continue;
@@ -379,7 +379,7 @@ export function summarizeSessionLog(logPath) {
       if (Number.isInteger(data.roundsStarted)) goalRounds = data.roundsStarted;
     }
   });
-  const goalSnapshot = goal;
+  const goalSnapshot = /** @type {any} */ (goal);
   return {
     eventCount,
     skippedLines: skipped,

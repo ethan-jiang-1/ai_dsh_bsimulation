@@ -305,6 +305,22 @@ export const MUTANTS = [
     to: `    /* mutant: skip checkUncheckedJsonDeref */`,
     suite: 'tests/checks/gates/document-only.test.mjs',
   },
+  {
+    id: 'M33',
+    name: 'strictNullChecks ratchet disabled in static-shapes',
+    file: 'checks/gates/static-shapes.mjs',
+    from: `    ...(strictNullChecks ? ['--strictNullChecks', 'true'] : []),`,
+    to: `    /* mutant: skip strictNullChecks */`,
+    suite: 'tests/checks/gates/static-shapes.test.mjs',
+  },
+  {
+    id: 'M34',
+    name: 'assertNever exhaustiveness check disabled',
+    file: 'packages/bizsim-pack/src/lib/value.mjs',
+    from: `  throw new Error(\`unexpected \${context}: \${JSON.stringify(value)}\`);`,
+    to: `  return /** @type {never} */ (value);`,
+    suite: 'tests/lib/method/read.spec.mjs',
+  },
 ];
 
 function git(args) {

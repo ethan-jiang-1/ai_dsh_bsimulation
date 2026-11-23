@@ -146,6 +146,7 @@ function pevIterations(runDir, state, errors) {
       label: `candidates/${id}/pev/c`,
     })),
   ];
+  /** @type {{ dir: string | null, latest: string | null, truncated: boolean }} */
   let best = { dir: null, latest: null, truncated: false };
   for (const { dir, label } of lanes) {
     if (!files.exists(dir)) continue;
@@ -203,7 +204,7 @@ function readFindings(doc) {
 
 function readPev(runDir, state, errors) {
   const { dir, latest, truncated } = pevIterations(runDir, state, errors);
-  if (!latest) return { iteration: null, verdict: null, findings: { total: 0, minor: 0, major: 0, critical: 0 }, items: [], truncated };
+  if (!dir || !latest) return { iteration: null, verdict: null, findings: { total: 0, minor: 0, major: 0, critical: 0 }, items: [], truncated };
   const file = path.join(dir, latest, 'VALIDATE.md');
   const files = caseFiles(runDir);
   const text = readBounded(files, file, errors);

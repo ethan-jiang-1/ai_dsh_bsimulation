@@ -69,7 +69,10 @@ export function countRegularTree(dir) {
   return { files, bytes };
 }
 
-/** Collect every regular file under `runDir` while refusing any symlink. */
+/** Collect every regular file under `runDir` while refusing any symlink.
+ * @param {string} runDir
+ * @param {{ skipNames?: Set<string>, skipSuffixes?: string[], noHistory?: boolean }} [options]
+ */
 export function collectCaseFiles(runDir, { skipNames = new Set(), skipSuffixes = [], noHistory = false } = {}) {
   const entries = [];
   const walk = (rel) => {

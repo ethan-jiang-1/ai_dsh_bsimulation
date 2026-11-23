@@ -133,6 +133,7 @@ function requireDirectory(value, label) {
  * One classifier for every read path. Explicit input wins, then the env value,
  * then the recorded workspace, then the nearest qualifying ancestor. Returns
  * { kind, workspace, runSet, source } or throws with actionable commands.
+ * @param {{ explicit?: string | null, env?: string | null, record?: string | null, cwd?: string }} [options]
  */
 export function resolveTarget({
   explicit = null,
@@ -154,6 +155,7 @@ export function resolveTarget({
     return { kind: 'workspace', workspace: resolved, runSet: runSetDir(resolved), source };
   }
 
+  /** @type {string} */
   let dir = canonicalPath(cwd);
   for (;;) {
     const runSet = runSetDir(dir);

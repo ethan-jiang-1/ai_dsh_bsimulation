@@ -10,7 +10,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { assertContainedPath } from './paths.mjs';
-import { isRecord } from './value.mjs';
+import { assertNever, isRecord } from './value.mjs';
+
+/** @typedef {{ ok: true, status: 'ok', value: string, error?: never, code?: never }} ReadTextOk */
+/** @typedef {{ ok: true, status: 'ok', value: Record<string, any>, error?: never, code?: never }} ReadJsonOk */
+/** @typedef {{ ok: false, status: 'absent' | 'escaped' | 'unreadable', error: any, code?: string, value?: never }} ReadTextFailure */
+/** @typedef {{ ok: false, status: 'absent' | 'escaped' | 'corrupt' | 'unreadable', error: any, code?: string, value?: never }} ReadFailure */
+/** @typedef {ReadTextOk | ReadTextFailure} ReadTextResult */
+/** @typedef {ReadJsonOk | ReadFailure} ReadJsonResult */
 
 function isMissingFsError(error) {
   return error?.code === 'ENOENT' || error?.code === 'ENOTDIR';
@@ -22,6 +29,7 @@ function isMissingFsError(error) {
  * `{ ok: false, status: 'corrupt', error }`.
  * @param {string} raw
  * @param {string} [label]
+ * @returns {ReadJsonOk | { ok: false, status: 'corrupt', error: any }}
  */
 export function parseJsonObject(raw, label = 'JSON') {
   if (typeof raw !== 'string' || raw.trim() === '') {
@@ -44,6 +52,7 @@ export function parseJsonObject(raw, label = 'JSON') {
  * `ok | absent | escaped | unreadable`.
  * @param {string} runDir
  * @param {string} target
+ * @returns {ReadTextResult}
  */
 export function readTextResult(runDir, target) {
   let resolved;
@@ -70,11 +79,29 @@ export function readTextResult(runDir, target) {
  * `ok | absent | escaped | corrupt | unreadable`.
  * @param {string} runDir
  * @param {string} target
+ * @returns {ReadJsonResult}
  */
 export function readJsonObject(runDir, target) {
   const text = readTextResult(runDir, target);
-  if (!text.ok) return text;
+  if (!text.ok) return /** @type {ReadTextFailure} */ (text);
   return parseJsonObject(text.value, String(target));
+}
+
+/**
+ * Exhaustive message formatter for failed ReadResult outcomes.
+ * @param {ReadFailure} result
+ * @returns {string}
+ */
+export function describeReadFailure(result) {
+  switch (result.status) {
+    case 'absent':
+    case 'escaped':
+    case 'corrupt':
+    case 'unreadable':
+      return result.error?.message ?? String(result.error ?? result.status);
+    default:
+      return assertNever(result.status, 'ReadResult.status');
+  }
 }
 
 /**

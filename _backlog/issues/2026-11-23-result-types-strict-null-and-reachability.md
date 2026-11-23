@@ -74,3 +74,4 @@ type: Task
 ## 落地关联
 
 - change: `read-result-and-catch-linter` (archived 2026-11-23)
+- change: `strict-null-brand-ratchet` (proposed)

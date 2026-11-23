@@ -40,6 +40,6 @@ export function assertAgentPack(runDir) {
     throw new Error(schemaError(state.run_schema_version));
   }
   const result = compareAgentPack(state.agent_pack, undefined, state.pack_accept);
-  if (result.status === 'mismatch') throw new Error(describeAgentPack(result));
+  if (result.status === 'mismatch') throw new Error(describeAgentPack(result) ?? 'agent pack mismatch');
   return result;
 }

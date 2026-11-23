@@ -167,7 +167,7 @@ export function traceRun(runDir) {
     : (Array.isArray(frozen?.childSessions) ? frozen.childSessions : childSessions);
   const logLine = !state.session_id
     ? 'not linked'
-    : !lookup.home
+    : !lookup?.home
       ? 'DSH_HOME unset; cannot resolve session log'
       : !lookup.dir
         ? `not found under ${lookup.sessions}`

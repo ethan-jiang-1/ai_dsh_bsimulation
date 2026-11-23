@@ -66,7 +66,11 @@ export function decisionRows(runDir) {
   return rows;
 }
 
-/** Latest row of one type, optionally restricted to the row's phase. */
+/** Latest row of one type, optionally restricted to the row's phase.
+ * @param {string} runDir
+ * @param {string} type
+ * @param {string[] | null} [phases]
+ */
 export function latestDecision(runDir, type, phases = null) {
   const rows = decisionRows(runDir).filter((row) => row.type === type && (!phases || phases.includes(row.phase)));
   return rows.at(-1) ?? null;

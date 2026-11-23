@@ -283,13 +283,13 @@ export function checkPev(runDir) {
     for (const entry of parsed.filter((entry) => entry.number === null)) {
       errors.push(`${lane.rel}/${entry.name}: invalid iteration name (expected iter-<number>)`);
     }
-    const valid = parsed.filter((entry) => entry.number !== null).sort((a, b) => a.number - b.number);
+    const valid = parsed.filter((entry) => entry.number !== null).sort((a, b) => Number(a.number) - Number(b.number));
     if (valid.length === 0) continue;
     checkAttempts(valid, lane.rel, errors);
 
     inspected += 1;
     if (lane.kind === 'candidate') candidateLanes += 1;
-    const newest = valid.at(-1).name;
+    const newest = valid[valid.length - 1].name;
     const iterDir = path.join(lane.dir, newest);
     for (const file of LANE_FILES) {
       if (!files.exists(path.join(iterDir, file))) errors.push(`missing ${lane.rel}/${newest}/${file}`);

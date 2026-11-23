@@ -28,6 +28,7 @@ function runsIn(workspace) {
  * environment value, then the selected setup record. It never writes and never
  * creates a directory; a missing path is returned as-is so the client can ask
  * the user to re-select instead of silently falling back.
+ * @param {{ env?: string | null, record?: any }} [options]
  */
 export function resolveStartupWorkspace({ env = null, record = null } = {}) {
   if (typeof env === 'string' && env.trim() !== '') {
@@ -46,6 +47,8 @@ export function resolveStartupWorkspace({ env = null, record = null } = {}) {
  * session's project workspace. A session whose header cwd is a run is a
  * legacy session and is rejected: the new model always puts the project in the
  * header and the run in the working directory.
+ * @param {any} session
+ * @param {{ workingDirectory?: any, bound?: string | null }} [options]
  */
 export function resolveRunForSession(session, { workingDirectory = null, bound = null } = {}) {
   if (typeof bound === 'string' && bound !== '') {
