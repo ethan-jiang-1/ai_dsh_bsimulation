@@ -206,3 +206,20 @@ test('migrate-case does not write through a symlinked parent', () => {
     fs.rmSync(base, { recursive: true, force: true });
   }
 });
+
+test('export refuses a symlinked output parent directory', () => {
+  const runDir = withCase();
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-export-link-'));
+  const outside = path.join(base, 'outside');
+  fs.mkdirSync(outside);
+  const link = path.join(base, 'link');
+  fs.symlinkSync(outside, link, 'dir');
+  try {
+    const refused = bsim(['export', runDir, '--out', path.join(link, 'case.tar')]);
+    assert.notEqual(refused.status, 0, 'a symlinked output parent must be refused');
+    assert.match(refused.stderr, /symlink/i);
+    assert.deepEqual(fs.readdirSync(outside), []);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});

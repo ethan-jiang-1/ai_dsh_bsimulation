@@ -37,7 +37,7 @@ Card: [`2026-11-23-domain-linter-and-chaos-matrix`](../../../_backlog/issues/202
 
 ## Impact
 
-- Owner files: new `case-ops.mjs` module under `packages/bizsim-pack/src/lib/`, `packages/bizsim-pack/src/lib/{case-archive,case-export,case-adopt}.mjs`, `packages/bizsim-pack/scripts/bsim/commands/{adopt,migrate,pack,clean,uninstall,archive}.mjs`, `checks/gates/document-only.mjs`, `_backlog/methods/bug-fix.md`, `tests/cli/{adopt,commands-errors}.e2e.mjs`, `tests/cli/commands.spec.mjs`, `tests/checks/gates/document-only.test.mjs`, `checks/mutants/run.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md` (re-cut).
+- Owner files: `packages/bizsim-pack/src/lib/case-ops.mjs`, `packages/bizsim-pack/src/lib/{case-archive,case-export,case-adopt}.mjs`, `packages/bizsim-pack/scripts/bsim/commands/{adopt,migrate,pack,clean,uninstall,archive}.mjs`, `checks/gates/document-only.mjs`, `_backlog/methods/bug-fix.md`, `tests/cli/{adopt,export,commands-errors}.e2e.mjs`, `tests/cli/commands.spec.mjs`, `tests/checks/gates/document-only.test.mjs`, `checks/mutants/run.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md` (re-cut).
 - Compatibility: existing valid CLI and library invocations behave identically; `adopt` now also refuses a symlinked target workspace/runs parent or symlinked source, and `pack --out` / `export` also refuse a symlinked target parent directory and stage writes atomically.
 - Acceptance: AC3 and the Change 2/3 portions of AC6/AC7 from `2026-11-23-domain-linter-and-chaos-matrix`.
 
@@ -53,7 +53,7 @@ Card: [`2026-11-23-domain-linter-and-chaos-matrix`](../../../_backlog/issues/202
 
 ## Change Focus
 
-- primary owner: `packages/bizsim-pack/src/lib/case-archive.mjs` (and new `case-ops.mjs` under `packages/bizsim-pack/src/lib/`)
+- primary owner: `packages/bizsim-pack/src/lib/case-ops.mjs` (and `packages/bizsim-pack/src/lib/case-archive.mjs`)
 - seam: protocol
 - bounded question: Do sibling case-move, external-output, identity-transfer, and destructive CLI commands inherit uniform containment, symlink refusal, rollback, and no-ambient-default guarantees from shared skeletons rather than ad-hoc per-command code?
 - adjacent contracts: `packages/bizsim-pack/src/lib/{paths,write,state}.mjs`, `checks/gates/document-only.mjs`, `checks/mutants/run.mjs`.

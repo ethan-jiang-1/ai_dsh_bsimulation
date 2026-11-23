@@ -380,3 +380,25 @@ test('every registered command declares and enforces its flag schema', async () 
   assert.match(blankVal.stderr, /missing --tail/i);
 });
 
+test('destructive commands declare destructive:true and never fall back to ambient DSH_HOME or BSIM_WORKSPACE', async () => {
+  const cli = await import('../../packages/bizsim-pack/scripts/bsim/cli.mjs');
+  for (const name of ['clean', 'uninstall', 'archive', 'restore', 'purge']) {
+    assert.equal(cli.COMMANDS[name]?.destructive, true, `${name} must declare destructive: true`);
+  }
+
+  const ambientHome = tempDir();
+  fs.mkdirSync(path.join(ambientHome, 'bizsim'), { recursive: true });
+  const setupFile = path.join(ambientHome, 'bizsim/setup.json');
+  fs.writeFileSync(setupFile, '{"schema":2,"profiles":{"bizsim":{}}}\n');
+  const ambientWs = tempDir();
+  const runDir = freshRun();
+  const env = { DSH_HOME: ambientHome, BSIM_HOME: ambientHome, BSIM_WORKSPACE: ambientWs };
+
+  for (const argv of [['clean', '--yes'], ['uninstall'], ['archive', '--yes'], ['restore'], ['purge', '--id', 'case-run', '--yes']]) {
+    const res = bsim(argv, env);
+    assert.equal(res.status, 2, `${argv.join(' ')} without target must exit 2`);
+  }
+  assert.equal(fs.readFileSync(setupFile, 'utf8'), '{"schema":2,"profiles":{"bizsim":{}}}\n');
+  assert.ok(fs.existsSync(path.join(runDir, 'state.json')));
+});
+

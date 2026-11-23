@@ -10,6 +10,7 @@ import {
 
 export const clean = {
   usage: 'bsim clean --home <dir> [--profile <name>] --yes [--allow-global] [--json]',
+  destructive: true,
   positionalMax: 0,
   flags: {
     home: { type: 'string' },

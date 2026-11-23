@@ -38,6 +38,7 @@ function list(values) {
 
 export const uninstall = {
   usage: 'bsim uninstall --home <dir> [--profile <name>] [--legacy-rows] [--allow-global] [--json]',
+  destructive: true,
   positionalMax: 0,
   flags: {
     home: { type: 'string' },

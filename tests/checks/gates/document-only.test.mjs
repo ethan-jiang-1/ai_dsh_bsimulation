@@ -152,6 +152,11 @@ test('AST domain rules ignore comments and catch TOCTOU, destructive ambient def
     violationsIn(namedDestructive, 'packages/bizsim-pack/scripts/bsim/commands/clean.mjs').join('; '),
     /no-ambient-default-in-destructive-cli/,
   );
+  const missingDestructiveFlag = 'export const clean = { usage: "bsim clean", run() { return 0; } };\n';
+  assert.match(
+    violationsIn(missingDestructiveFlag, 'packages/bizsim-pack/scripts/bsim/commands/clean.mjs').join('; '),
+    /destructive:\s*true/,
+  );
 
   const rmdirToctou = 'function f(d) { if (fs.existsSync(d)) fs.rmdirSync(d); }\n';
   assert.match(

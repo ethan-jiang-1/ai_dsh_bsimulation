@@ -217,6 +217,38 @@ export const MUTANTS = [
     to: `  const history = path.join(runDir, 'history', \`iter-\${oldIteration}\`);`,
     suite: 'tests/lib/run/failure-rerun.e2e.mjs',
   },
+  {
+    id: 'M24',
+    name: 'withCaseMove target real-path check dropped',
+    file: 'packages/bizsim-pack/src/lib/case-ops.mjs',
+    from: `    assertRealPath(targetAnchor, resolvedTarget, { label: targetLabel });`,
+    to: `    /* mutant: skip assertRealPath */`,
+    suite: 'tests/cli/adopt.e2e.mjs',
+  },
+  {
+    id: 'M25',
+    name: 'withExternalCaseOutput parent symlink check dropped',
+    file: 'packages/bizsim-pack/src/lib/case-ops.mjs',
+    from: `  assertNoOutputParentSymlinks(target, label);`,
+    to: `  /* mutant: skip parent symlink guard */`,
+    suite: 'tests/cli/export.e2e.mjs',
+  },
+  {
+    id: 'M26',
+    name: 'transferCaseIdentity preserves foreign session pointer',
+    file: 'packages/bizsim-pack/src/lib/case-ops.mjs',
+    from: `    session_id: null,`,
+    to: `    session_id: state.session_id ?? null,`,
+    suite: 'tests/lib/case/case-export.spec.mjs',
+  },
+  {
+    id: 'M27',
+    name: 'destructive: true enforcement disabled in document-only',
+    file: 'checks/gates/document-only.mjs',
+    from: `    if (isListedDestructive && !hasDestructiveFlag) {`,
+    to: `    if (false && isListedDestructive && !hasDestructiveFlag) {`,
+    suite: 'tests/checks/gates/document-only.test.mjs',
+  },
 ];
 
 function git(args) {

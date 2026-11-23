@@ -32,6 +32,7 @@ export const CASE_IO_KERNEL_FILES = new Set([
   'packages/bizsim-pack/src/lib/write.mjs',
   'packages/bizsim-pack/src/lib/state.mjs',
   'packages/bizsim-pack/src/lib/case-tar.mjs',
+  'packages/bizsim-pack/src/lib/case-ops.mjs',
   'packages/bizsim-pack/src/lib/workspace.mjs',
 ]);
 
@@ -406,10 +407,18 @@ function checkExistsBeforeWriteToctou(sourceFile, rel, out, bindings) {
 function checkAmbientDefaultInDestructiveCli(sourceFile, rel, out) {
   if (!rel.startsWith('packages/bizsim-pack/scripts/bsim/')) return;
   const checkCommandObject = (obj, varName = null) => {
-    const isDestructive = obj.properties.some(
+    const hasDestructiveFlag = obj.properties.some(
       (p) => ts.isPropertyAssignment(p) && p.name.getText(sourceFile) === 'destructive' && p.initializer.kind === ts.SyntaxKind.TrueKeyword,
-    ) || (varName !== null && DESTRUCTIVE_COMMANDS.has(varName));
-    if (!isDestructive) return;
+    );
+    const isListedDestructive = varName !== null && DESTRUCTIVE_COMMANDS.has(varName);
+    if (isListedDestructive && !hasDestructiveFlag) {
+      out.push({
+        line: lineOf(sourceFile, obj),
+        ruleId: 'no-ambient-default-in-destructive-cli',
+        message: `${rel}:${lineOf(sourceFile, obj)}: [no-ambient-default-in-destructive-cli] — destructive command \`${varName}\` must declare destructive: true`,
+      });
+    }
+    if (!hasDestructiveFlag && !isListedDestructive) return;
     const visit = (node) => {
       if (ts.isPropertyAccessExpression(node)) {
         const text = node.getText(sourceFile);

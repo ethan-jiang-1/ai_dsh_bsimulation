@@ -3,6 +3,7 @@ import { archiveCase, purgeCase, restoreCase } from '../../../src/lib/case-archi
 
 export const archive = {
   usage: 'bsim archive <runDir> --yes [--json]',
+  destructive: true,
   positionalMax: 1,
   flags: {
     yes: { type: 'boolean' },
@@ -20,6 +21,7 @@ export const archive = {
 
 export const restore = {
   usage: 'bsim restore <archivedRunDir> [--to <runDir>] [--json]',
+  destructive: true,
   positionalMax: 1,
   flags: {
     to: { type: 'string' },
@@ -37,6 +39,7 @@ export const restore = {
 
 export const purge = {
   usage: 'bsim purge <archivedRunDir> --id <run_id> --yes [--json]',
+  destructive: true,
   positionalMax: 1,
   flags: {
     id: { type: 'string', missingMessage: 'missing --id <run_id>' },

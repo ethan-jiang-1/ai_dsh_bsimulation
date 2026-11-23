@@ -228,4 +228,20 @@ test('pack --out still writes outside the case', () => {
   } finally {
     fs.rmSync(symlinkTarget, { force: true });
   }
+
+  const outside = path.join(path.dirname(runDir), 'pack-outside-dir');
+  fs.mkdirSync(outside, { recursive: true });
+  const linkParent = path.join(path.dirname(runDir), 'pack-link-dir');
+  fs.symlinkSync(outside, linkParent, 'dir');
+  try {
+    assert.throws(
+      () => pack.run({ positional: ['pack', runDir], flags: { out: path.join(linkParent, 'pack.md') } }),
+      /symlink/i,
+      'a symlinked target parent must be refused',
+    );
+    assert.deepEqual(fs.readdirSync(outside), []);
+  } finally {
+    fs.rmSync(linkParent, { force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
 });

@@ -1,8 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { optionalText, requireDir, validateFlags } from '../args.mjs';
+import { withExternalCaseOutput } from '../../../src/lib/case-ops.mjs';
 import { renderDecisionPack } from '../../../src/lib/pack.mjs';
-import { assertOutputOutsideCase } from '../../../src/lib/paths.mjs';
 
 export const pack = {
   usage: 'bsim pack <runDir> [--out <file>] [--json]',
@@ -21,20 +19,10 @@ export const pack = {
     }
     const out = optionalText(flags, 'out', null);
     if (out) {
-      // The case is input, not output: a target inside it would overwrite state.
-      const file = assertOutputOutsideCase(runDir, out, { label: 'pack target' });
-      let stat = null;
-      try {
-        // bizsim-lint-allow no-raw-case-fs: external output file lstat before Change 2/3 withExternalCaseOutput
-        stat = fs.lstatSync(file);
-      } catch {
-        stat = null;
-      }
-      if (stat?.isSymbolicLink()) throw new Error(`pack target is a symlink: ${file}`);
-      // bizsim-lint-allow no-raw-case-fs: external output parent dir before Change 2/3 withExternalCaseOutput
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      // bizsim-lint-allow no-raw-case-fs: external output file write before Change 2/3 withExternalCaseOutput
-      fs.writeFileSync(file, result.markdown, 'utf8');
+      const file = withExternalCaseOutput(
+        { caseDir: runDir, out, allowOverwrite: true, label: 'pack target' },
+        () => result.markdown,
+      );
       process.stdout.write(`${file}\n`);
       return 0;
     }

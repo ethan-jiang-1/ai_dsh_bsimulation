@@ -188,3 +188,27 @@ test('a missing caseDir is a usage error even inside a run', () => {
   assert.ok(fs.existsSync(run), 'the source run is not deleted');
 });
 
+test('adopt refuses a symlinked target workspace/runs parent and a symlinked source', () => {
+  const base = tmp();
+  const run = makeRun(base);
+  const outside = path.join(base, 'outside');
+  fs.mkdirSync(path.join(outside, 'runs'), { recursive: true });
+  const linkWs = path.join(base, 'link-ws');
+  fs.symlinkSync(outside, linkWs, 'dir');
+
+  const refusedParent = bsim(['adopt', run, '--workspace', linkWs]);
+  assert.notEqual(refusedParent.status, 0);
+  assert.match(refusedParent.stderr, /symlink/i);
+  assert.deepEqual(fs.readdirSync(path.join(outside, 'runs')), []);
+  assert.ok(fs.existsSync(run), 'source stays intact');
+
+  const linkSource = path.join(base, 'link-source');
+  fs.symlinkSync(run, linkSource, 'dir');
+  const realWs = path.join(base, 'real-ws');
+  fs.mkdirSync(realWs);
+  const refusedSource = bsim(['adopt', linkSource, '--workspace', realWs]);
+  assert.notEqual(refusedSource.status, 0);
+  assert.match(refusedSource.stderr, /symlink/i);
+  assert.equal(fs.existsSync(path.join(realWs, 'runs')), false);
+});
+

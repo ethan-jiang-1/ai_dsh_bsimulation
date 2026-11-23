@@ -391,6 +391,25 @@ change — that deletes it. The exit boundary is the class, not a card count or 
 timebox, and the closeout is the archived change plus its mutation guard, not a
 new standing ledger or gate.
 
+## Surface-triggered adversarial review
+
+When a bug is confirmed on one command or boundary (for instance symlink
+containment, target-parent traversal, or ambient home/workspace fallback), scan
+the whole surface family before writing the fix:
+
+1. List every sibling entrypoint that shares the same structural operation
+   (`archive`/`restore`/`purge`, `adopt`/`migrate-case`/`import`,
+   `export`/`pack --out`, or destructive CLI commands).
+2. Check whether any sibling lacks the same boundary guard or still carries a
+   per-caller reimplementation of the guard.
+3. Prefer moving the check into the shared operation skeleton (`case-ops` /
+   `paths`) rather than patching individual handlers.
+4. Keep the fix scoped to the confirmed defect class; if the scan uncovers a
+   separate failure mode outside the card's contract, open a sibling bug card
+   instead of expanding the patch silently.
+5. Verify every sibling checked in the scan with a targeted adversarial regression
+   or differential check before closing.
+
 ## Anti-patterns
 
 - fix first, reproduce later;
