@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P2
 fix: cli-json-object-readers
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:b287303b-c183-4c8c-af67-f519a660608c
+review_note: pnpm backlog:prove-red BUG-236-cli-json-readers-crash-on-null: RED -> GREEN; subagent:b287303b PASS
 ---
 
 # BUG-236: calc/research/importCase 遇 null JSON 抛未捕获 TypeError 崩溃
