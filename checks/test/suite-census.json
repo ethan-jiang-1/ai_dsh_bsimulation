@@ -687,7 +687,7 @@
     },
     "tests/lib/run/adoption-guard.e2e.mjs": {
       "lane": "e2e",
-      "tests": 1
+      "tests": 3
     },
     "tests/lib/run/bp-source.spec.mjs": {
       "lane": "spec",

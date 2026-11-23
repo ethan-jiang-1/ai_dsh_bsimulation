@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P1
-fix: none
+fix: adopt-guard-contract
 ---
 
 # BUG-227: conditional_go 关键守卫读取错位的顶层 brief.recommendation 而失效
@@ -54,15 +54,43 @@ bsim decide <runDir> --type candidate_disposition --option adopt --owner human
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="an unsatisfied critical guard in brief.call.recommendation blocks adoption" tests/lib/run/adoption-guard.e2e.mjs` -> fail (`AssertionError: Expected values to be strictly equal: 0 !== 2`)
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-227-conditional-go-guard-wrong-field`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/brief-core.mjs a/packages/bizsim-pack/src/lib/brief-core.mjs
+index 3f480899..447deb4f 100644
+--- b/packages/bizsim-pack/src/lib/brief-core.mjs
++++ a/packages/bizsim-pack/src/lib/brief-core.mjs
+@@ -17,22 +17,13 @@ export const EFFECT_KINDS = ['delta', 'ending_cash', 'level', 'ratio', 'duration
+ export const ROUTE_KINDS = ['evidence', 'decision'];
+ export const SEVERITIES = ['critical', 'major', 'minor'];
+ 
+-/**
+- * @typedef {{ id?: string, severity?: string, status?: string, text?: string }} DecisionBriefGuard
+- * @typedef {{
+- *   call?: { recommendation?: string } | null,
+- *   instrument?: { validation?: { conditions?: DecisionBriefGuard[] } | null } | null,
+- * }} DecisionBrief
+- */
+-
+ /**
+  * The critical guards a conditional_go adoption still owes: severity critical
+  * conditions whose status is anything but satisfied. Empty for every other
+  * recommendation or when all critical guards are satisfied.
+- * @param {DecisionBrief | null | undefined} brief
+  */
+ export function adoptionGuardsOpen(brief) {
+-  if (!brief || brief.call?.recommendation !== 'conditional_go') return [];
++  if (!brief || brief.recommendation !== 'conditional_go') return [];
+   const conditions = Array.isArray(brief.instrument?.validation?.conditions)
+     ? brief.instrument.validation.conditions
+     : [];
 ```
 
 ## 修复关联
 
+- 修复变更：`adopt-guard-contract`
 - 涉及路径：`packages/bizsim-pack/src/lib/brief-core.mjs`、`tests/lib/run/adoption-guard.e2e.mjs`
 - 关联卡：`BUG-228`（同一契约家族：损坏 `DECISION.json` 时 `ledger.mjs` 吞错放行）

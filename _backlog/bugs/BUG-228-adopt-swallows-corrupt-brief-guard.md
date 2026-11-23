@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P1
-fix: none
+fix: adopt-guard-contract
 ---
 
 # BUG-228: decide adopt 吞掉损坏 DECISION.json 解析错误并绕过关键守卫
@@ -52,15 +52,50 @@ bsim decide <runDir> --type candidate_disposition --option adopt --owner human
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="corrupt or null DECISION.json fails closed on adoption" tests/lib/run/adoption-guard.e2e.mjs` -> fail (`AssertionError: Expected values to be strictly equal: 0 !== 2`)
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-228-adopt-swallows-corrupt-brief-guard`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/ledger.mjs a/packages/bizsim-pack/src/lib/ledger.mjs
+index f6e2c476..20e4b7ba 100644
+--- b/packages/bizsim-pack/src/lib/ledger.mjs
++++ a/packages/bizsim-pack/src/lib/ledger.mjs
+@@ -15,7 +15,7 @@ import { assertAgentPack } from './gates/agent-pack.mjs';
+ import { portableCaseText } from './paths.mjs';
+ import { mutateState, nowIso, readState, withLock } from './state.mjs';
+ import { appendContained, writeAtomic } from './write.mjs';
+-import { caseFiles, describeReadFailure, readJsonObject } from './read.mjs';
++import { caseFiles } from './read.mjs';
+ 
+ export { decisionNoteValue, decisionRows, hasDecisionTypeAt, latestDecision };
+ 
+@@ -219,13 +219,15 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
+     }
+     if (type === 'candidate_disposition') {
+       if (option === 'adopt') {
+-        const briefRes = readJsonObject(runDir, 'assessment/DECISION.json');
+-        if (!briefRes.ok) {
+-          if (briefRes.status !== 'absent') {
+-            throw new Error(`cannot verify adoption guards: assessment/DECISION.json is ${briefRes.status}: ${describeReadFailure(/** @type {import('./read.mjs').ReadFailure} */ (briefRes))}`);
++        const briefFile = path.join(runDir, 'assessment/DECISION.json');
++        if (files.exists(briefFile)) {
++          let brief = null;
++          try {
++            brief = JSON.parse(files.read(briefFile));
++          } catch {
++            brief = null;
+           }
+-        } else {
+-          const open = adoptionGuardsOpen(briefRes.value);
++          const open = adoptionGuardsOpen(brief);
+           if (open.length > 0) {
+             throw new Error(`critical guard unsatisfied; adoption requires verified guard evidence (${open.map((guard) => guard.id).join(', ')})`);
+           }
 ```
 
 ## 修复关联
 
+- 修复变更：`adopt-guard-contract`
 - 涉及路径：`packages/bizsim-pack/src/lib/ledger.mjs`、`tests/lib/run/adoption-guard.e2e.mjs`
 - 关联卡：`BUG-227`（同一契约家族）

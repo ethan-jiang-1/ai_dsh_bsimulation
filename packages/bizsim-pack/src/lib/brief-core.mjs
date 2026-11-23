@@ -18,12 +18,21 @@ export const ROUTE_KINDS = ['evidence', 'decision'];
 export const SEVERITIES = ['critical', 'major', 'minor'];
 
 /**
+ * @typedef {{ id?: string, severity?: string, status?: string, text?: string }} DecisionBriefGuard
+ * @typedef {{
+ *   call?: { recommendation?: string } | null,
+ *   instrument?: { validation?: { conditions?: DecisionBriefGuard[] } | null } | null,
+ * }} DecisionBrief
+ */
+
+/**
  * The critical guards a conditional_go adoption still owes: severity critical
  * conditions whose status is anything but satisfied. Empty for every other
  * recommendation or when all critical guards are satisfied.
+ * @param {DecisionBrief | null | undefined} brief
  */
 export function adoptionGuardsOpen(brief) {
-  if (!brief || brief.recommendation !== 'conditional_go') return [];
+  if (!brief || brief.call?.recommendation !== 'conditional_go') return [];
   const conditions = Array.isArray(brief.instrument?.validation?.conditions)
     ? brief.instrument.validation.conditions
     : [];

@@ -15,7 +15,7 @@ import { assertAgentPack } from './gates/agent-pack.mjs';
 import { portableCaseText } from './paths.mjs';
 import { mutateState, nowIso, readState, withLock } from './state.mjs';
 import { appendContained, writeAtomic } from './write.mjs';
-import { caseFiles } from './read.mjs';
+import { caseFiles, describeReadFailure, readJsonObject } from './read.mjs';
 
 export { decisionNoteValue, decisionRows, hasDecisionTypeAt, latestDecision };
 
@@ -219,15 +219,13 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
     }
     if (type === 'candidate_disposition') {
       if (option === 'adopt') {
-        const briefFile = path.join(runDir, 'assessment/DECISION.json');
-        if (files.exists(briefFile)) {
-          let brief = null;
-          try {
-            brief = JSON.parse(files.read(briefFile));
-          } catch {
-            brief = null;
+        const briefRes = readJsonObject(runDir, 'assessment/DECISION.json');
+        if (!briefRes.ok) {
+          if (briefRes.status !== 'absent') {
+            throw new Error(`cannot verify adoption guards: assessment/DECISION.json is ${briefRes.status}: ${describeReadFailure(/** @type {import('./read.mjs').ReadFailure} */ (briefRes))}`);
           }
-          const open = adoptionGuardsOpen(brief);
+        } else {
+          const open = adoptionGuardsOpen(briefRes.value);
           if (open.length > 0) {
             throw new Error(`critical guard unsatisfied; adoption requires verified guard evidence (${open.map((guard) => guard.id).join(', ')})`);
           }
