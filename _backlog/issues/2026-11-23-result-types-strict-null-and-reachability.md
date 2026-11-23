@@ -73,4 +73,4 @@ type: Task
 
 ## 落地关联
 
-- change: `read-result-and-catch-linter` (proposed)
+- change: `read-result-and-catch-linter` (archived 2026-11-23)
