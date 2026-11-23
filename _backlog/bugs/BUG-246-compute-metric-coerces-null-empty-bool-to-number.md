@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P2
-fix: none
+fix: calc-strict-numeric-args
 ---
 
 # BUG-246: compute-metric-coerces-null-empty-bool-to-number
@@ -57,11 +57,59 @@ EOF
 
 ## 红绿证据
 
-- 先红: 补丁合入前执行上述回归测试
-- 后绿: 修复后同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-246`
+- 先红: `node --test --test-name-pattern="computeMetric rejects null, empty string, boolean, and array parameters as not numeric" tests/lib/method/calc.spec.mjs` -> fail (`Missing expected exception: expected rejection for null`)
+- 后绿: `node --test tests/lib/method/calc.spec.mjs tests/cli/calc.e2e.mjs tests/lib/gates/scenario.spec.mjs` -> pass (21/21)
+- 变异: `pnpm backlog:prove-red BUG-246-compute-metric-coerces-null-empty-bool-to-number`
 
 ```diff
+diff --git b/packages/bizsim-pack/src/lib/calc.mjs a/packages/bizsim-pack/src/lib/calc.mjs
+index 0d765773..29b99848 100644
+--- b/packages/bizsim-pack/src/lib/calc.mjs
++++ a/packages/bizsim-pack/src/lib/calc.mjs
+@@ -54,28 +54,19 @@ function roundMetric(value, decimals) {
+   return Number(Number(value).toFixed(decimals));
+ }
+ 
+-/** Reject JS implicit numeric coercion (`null`, blanks, booleans, arrays, objects). */
+-function parseStrictNumeric(raw) {
+-  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+-  if (typeof raw === 'string') {
+-    const trimmed = raw.trim();
+-    if (trimmed === '') return null;
+-    const value = Number(trimmed);
+-    return Number.isFinite(value) ? value : null;
+-  }
+-  return null;
+-}
+-
+ /**
+  * Compute one registered formula from numeric parameter values.
+  * Unknown refs, missing/extra parameters, and non-finite results are errors.
+  */
+ export function computeMetric(formulaRef, values) {
+   const formula = FORMULAS[formulaRef];
+   if (!formula) throw new Error(`unknown formula_ref: ${formulaRef}`);
+-  if (!values || typeof values !== 'object' || Array.isArray(values)) {
+-    throw new Error(`${formulaRef} parameters must be an object`);
+-  }
+-  const given = Object.keys(values);
++  const given = Object.keys(values ?? {});
+   for (const param of formula.params) {
+-    if (!(param in values)) throw new Error(`${formulaRef} missing parameter: ${param}`);
++    if (!(param in (values ?? {}))) throw new Error(`${formulaRef} missing parameter: ${param}`);
+   }
+   for (const param of given) {
+     if (!formula.params.includes(param)) throw new Error(`${formulaRef} unknown parameter: ${param}`);
+   }
+   const args = {};
+   for (const param of formula.params) {
+-    const value = parseStrictNumeric(values[param]);
+-    if (value === null) throw new Error(`${formulaRef} parameter ${param} is not numeric`);
++    const value = Number(values[param]);
++    if (!Number.isFinite(value)) throw new Error(`${formulaRef} parameter ${param} is not numeric`);
+     args[param] = value;
+   }
+   const raw = formula.compute(args);
 ```
 
 ## 修复关联

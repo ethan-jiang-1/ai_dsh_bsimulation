@@ -54,6 +54,18 @@ function roundMetric(value, decimals) {
   return Number(Number(value).toFixed(decimals));
 }
 
+/** Reject JS implicit numeric coercion (`null`, blanks, booleans, arrays, objects). */
+function parseStrictNumeric(raw) {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (trimmed === '') return null;
+    const value = Number(trimmed);
+    return Number.isFinite(value) ? value : null;
+  }
+  return null;
+}
+
 /**
  * Compute one registered formula from numeric parameter values.
  * Unknown refs, missing/extra parameters, and non-finite results are errors.
@@ -61,17 +73,20 @@ function roundMetric(value, decimals) {
 export function computeMetric(formulaRef, values) {
   const formula = FORMULAS[formulaRef];
   if (!formula) throw new Error(`unknown formula_ref: ${formulaRef}`);
-  const given = Object.keys(values ?? {});
+  if (!values || typeof values !== 'object' || Array.isArray(values)) {
+    throw new Error(`${formulaRef} parameters must be an object`);
+  }
+  const given = Object.keys(values);
   for (const param of formula.params) {
-    if (!(param in (values ?? {}))) throw new Error(`${formulaRef} missing parameter: ${param}`);
+    if (!(param in values)) throw new Error(`${formulaRef} missing parameter: ${param}`);
   }
   for (const param of given) {
     if (!formula.params.includes(param)) throw new Error(`${formulaRef} unknown parameter: ${param}`);
   }
   const args = {};
   for (const param of formula.params) {
-    const value = Number(values[param]);
-    if (!Number.isFinite(value)) throw new Error(`${formulaRef} parameter ${param} is not numeric`);
+    const value = parseStrictNumeric(values[param]);
+    if (value === null) throw new Error(`${formulaRef} parameter ${param} is not numeric`);
     args[param] = value;
   }
   const raw = formula.compute(args);

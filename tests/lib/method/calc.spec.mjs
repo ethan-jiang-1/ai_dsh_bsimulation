@@ -50,3 +50,14 @@ test('numericBasisValues skips rules, statements, and gaps', () => {
   assert.equal(values.has('B-2'), false);
   assert.equal(values.has('B-4'), false);
 });
+
+test('computeMetric rejects null, empty string, boolean, and array parameters as not numeric', () => {
+  for (const bad of [null, '', '   ', true, false, [], {}]) {
+    assert.throws(
+      () => computeMetric('calc.revenue.v1', { customers: bad, arpu: 10 }),
+      /not numeric/,
+      `expected rejection for ${JSON.stringify(bad)}`,
+    );
+  }
+  assert.equal(computeMetric('calc.revenue.v1', { customers: 0, arpu: '10' }).value, 0);
+});
