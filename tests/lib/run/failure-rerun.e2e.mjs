@@ -132,3 +132,22 @@ test('rerun refuses a symlinked history directory without writing outside the ca
   assert.equal(fs.existsSync(path.join(path.dirname(dangling), 'missing-outside-deliverables')), false);
 });
 
+test('rerun leaves all iteration directories intact when history target already collides', () => {
+  const runDir = atSimulated();
+  const collisionFile = path.join(runDir, 'history/iter-0/panel/keep.txt');
+  fs.mkdirSync(path.dirname(collisionFile), { recursive: true });
+  fs.writeFileSync(collisionFile, 'keep\n', 'utf8');
+  const assessmentBefore = fs.readdirSync(path.join(runDir, 'assessment'));
+  const stateBefore = readState(runDir);
+
+  const result = bsim(['rerun', runDir, '--reason', 'collision check']);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /G20|collision|exists|iter-0/i);
+  assert.deepEqual(fs.readdirSync(path.join(runDir, 'assessment')), assessmentBefore);
+  assert.equal(fs.existsSync(path.join(runDir, 'candidates')), true);
+  assert.equal(fs.existsSync(path.join(runDir, 'pev')), true);
+  assert.equal(fs.existsSync(path.join(runDir, 'panel')), true);
+  assert.equal(fs.readFileSync(collisionFile, 'utf8'), 'keep\n');
+  assert.equal(readState(runDir).iteration, stateBefore.iteration);
+});
+

@@ -699,7 +699,7 @@
     },
     "tests/lib/run/failure-rerun.e2e.mjs": {
       "lane": "e2e",
-      "tests": 8
+      "tests": 9
     },
     "tests/lib/run/h2-no-candidate.e2e.mjs": {
       "lane": "e2e",

@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P1
-fix: none
+fix: rerun-rotation-rollback
 ---
 
 # BUG-235: bsim rerun 在 history/iter 目录碰撞时半途崩溃导致案例目录撕裂
@@ -48,14 +48,83 @@ bsim rerun <runDir> --reason "partial rotation"
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="rerun leaves all iteration directories intact when history target already collides" tests/lib/run/failure-rerun.e2e.mjs` -> fail (`ENOENT ... assessment`)
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-235-rerun-partial-rotation-on-collision`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/write.mjs a/packages/bizsim-pack/src/lib/write.mjs
+index d2ec6375..d15383ea 100644
+--- b/packages/bizsim-pack/src/lib/write.mjs
++++ a/packages/bizsim-pack/src/lib/write.mjs
+@@ -150,57 +150,14 @@ export function rotateRunIterationDirs(runDir, oldIteration, dirs, templateRoot)
+     if (stat) assertRealPath(runDir, name, { label: `rerun ${name}` });
+     present.push(name);
+   }
+-  let historyStat = null;
+-  try {
+-    historyStat = fs.lstatSync(history);
+-  } catch (error) {
+-    if (error.code !== 'ENOENT') throw error;
+-  }
+-  if (historyStat) {
+-    if (!historyStat.isDirectory()) {
+-      throw new GrammarError(RULE.TRANSACTION, `rerun history target history/iter-${oldIteration} is not a directory`);
+-    }
+-    for (const name of present) {
+-      try {
+-        fs.lstatSync(path.join(history, name));
+-        throw new GrammarError(RULE.TRANSACTION, `rerun history collision: history/iter-${oldIteration}/${name} already exists`);
+-      } catch (error) {
+-        if (error instanceof GrammarError) throw error;
+-        if (error.code !== 'ENOENT') throw error;
+-      }
+-    }
+-  }
+-  const createdHistory = !historyStat;
+   fs.mkdirSync(history, { recursive: true });
+-  const moved = [];
+-  const copied = [];
+-  try {
+-    for (const name of present) {
+-      fs.renameSync(path.join(runDir, name), path.join(history, name));
+-      moved.push(name);
+-    }
+-    for (const name of dirs) {
+-      const source = path.join(templateRoot, name);
+-      if (!fs.existsSync(source)) continue;
+-      fs.cpSync(source, path.join(runDir, name), { recursive: true, force: true });
+-      copied.push(name);
+-    }
+-  } catch (error) {
+-    for (const name of copied) {
+-      fs.rmSync(path.join(runDir, name), { recursive: true, force: true });
+-    }
+-    for (const name of moved.reverse()) {
+-      fs.renameSync(path.join(history, name), path.join(runDir, name));
+-    }
+-    if (createdHistory) {
+-      try {
+-        fs.rmdirSync(history);
+-      } catch {
+-        /* leave pre-existing or non-empty dir undisturbed */
+-      }
+-    }
+-    if (error instanceof GrammarError) throw error;
+-    throw new GrammarError(RULE.TRANSACTION, `rerun rotation failed: ${error.message}`);
++  for (const name of present) {
++    fs.renameSync(path.join(runDir, name), path.join(history, name));
++  }
++  for (const name of dirs) {
++    const source = path.join(templateRoot, name);
++    if (!fs.existsSync(source)) continue;
++    fs.cpSync(source, path.join(runDir, name), { recursive: true, force: true });
+   }
+   return history;
+ }
 ```
 
 ## 修复关联
 
+- 修复变更：`rerun-rotation-rollback`
 - 涉及路径：`packages/bizsim-pack/src/lib/write.mjs`、`tests/lib/run/failure-rerun.e2e.mjs`

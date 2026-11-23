@@ -150,14 +150,57 @@ export function rotateRunIterationDirs(runDir, oldIteration, dirs, templateRoot)
     if (stat) assertRealPath(runDir, name, { label: `rerun ${name}` });
     present.push(name);
   }
-  fs.mkdirSync(history, { recursive: true });
-  for (const name of present) {
-    fs.renameSync(path.join(runDir, name), path.join(history, name));
+  let historyStat = null;
+  try {
+    historyStat = fs.lstatSync(history);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
   }
-  for (const name of dirs) {
-    const source = path.join(templateRoot, name);
-    if (!fs.existsSync(source)) continue;
-    fs.cpSync(source, path.join(runDir, name), { recursive: true, force: true });
+  if (historyStat) {
+    if (!historyStat.isDirectory()) {
+      throw new GrammarError(RULE.TRANSACTION, `rerun history target history/iter-${oldIteration} is not a directory`);
+    }
+    for (const name of present) {
+      try {
+        fs.lstatSync(path.join(history, name));
+        throw new GrammarError(RULE.TRANSACTION, `rerun history collision: history/iter-${oldIteration}/${name} already exists`);
+      } catch (error) {
+        if (error instanceof GrammarError) throw error;
+        if (error.code !== 'ENOENT') throw error;
+      }
+    }
+  }
+  const createdHistory = !historyStat;
+  fs.mkdirSync(history, { recursive: true });
+  const moved = [];
+  const copied = [];
+  try {
+    for (const name of present) {
+      fs.renameSync(path.join(runDir, name), path.join(history, name));
+      moved.push(name);
+    }
+    for (const name of dirs) {
+      const source = path.join(templateRoot, name);
+      if (!fs.existsSync(source)) continue;
+      fs.cpSync(source, path.join(runDir, name), { recursive: true, force: true });
+      copied.push(name);
+    }
+  } catch (error) {
+    for (const name of copied) {
+      fs.rmSync(path.join(runDir, name), { recursive: true, force: true });
+    }
+    for (const name of moved.reverse()) {
+      fs.renameSync(path.join(history, name), path.join(runDir, name));
+    }
+    if (createdHistory) {
+      try {
+        fs.rmdirSync(history);
+      } catch {
+        /* leave pre-existing or non-empty dir undisturbed */
+      }
+    }
+    if (error instanceof GrammarError) throw error;
+    throw new GrammarError(RULE.TRANSACTION, `rerun rotation failed: ${error.message}`);
   }
   return history;
 }
