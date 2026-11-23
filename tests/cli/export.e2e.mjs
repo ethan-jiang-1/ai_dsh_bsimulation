@@ -223,3 +223,22 @@ test('export refuses a symlinked output parent directory', () => {
     fs.rmSync(base, { recursive: true, force: true });
   }
 });
+
+test('import refuses a symlinked workspace parent directory', () => {
+  const runDir = withCase();
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-import-ws-link-'));
+  const archive = path.join(base, 'case.tar');
+  assert.equal(bsim(['export', runDir, '--out', archive]).status, 0);
+  const outside = path.join(base, 'outside');
+  fs.mkdirSync(path.join(outside, 'runs'), { recursive: true });
+  const linkWs = path.join(base, 'link-ws');
+  fs.symlinkSync(outside, linkWs, 'dir');
+  try {
+    const refused = bsim(['import', archive, path.join(linkWs, 'runs', 'case-imported')]);
+    assert.notEqual(refused.status, 0, 'a symlinked workspace parent must not import');
+    assert.match(refused.stderr, /symlink/i);
+    assert.deepEqual(fs.readdirSync(path.join(outside, 'runs')), []);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});

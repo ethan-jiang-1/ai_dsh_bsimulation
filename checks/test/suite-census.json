@@ -251,7 +251,7 @@
     },
     "tests/cli/export.e2e.mjs": {
       "lane": "e2e",
-      "tests": 12
+      "tests": 13
     },
     "tests/cli/frame-decision.e2e.mjs": {
       "lane": "e2e",

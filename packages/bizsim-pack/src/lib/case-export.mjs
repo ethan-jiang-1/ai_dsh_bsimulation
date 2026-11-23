@@ -84,7 +84,9 @@ export function importCase(archiveFile, targetDir) {
   return withCaseMove(
     {
       target: candidate,
-      targetAnchor: path.dirname(path.dirname(candidate)),
+      targetAnchor: path.basename(path.dirname(candidate)) === 'runs'
+        ? path.dirname(path.dirname(path.dirname(candidate)))
+        : path.dirname(path.dirname(candidate)),
       targetLabel: 'import target',
       checkCaseTarget: true,
       allowExistingEmptyDir: true,
