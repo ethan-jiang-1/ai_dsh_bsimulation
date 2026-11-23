@@ -360,3 +360,23 @@ test('the drift check covers every reference file the pack ships', () => {
     'every shipped reference file is compared, so none can age silently');
 });
 
+test('manualDrift classifies EACCES and EISDIR manual files as unreadable, not missing', () => {
+  const runDir = freshRun('quick_review');
+  const agentsPath = path.join(runDir, 'AGENTS.md');
+  const phasesPath = path.join(runDir, 'reference/PHASES.md');
+  fs.chmodSync(agentsPath, 0o000);
+  fs.rmSync(phasesPath);
+  fs.mkdirSync(phasesPath);
+  try {
+    const drift = manualDrift(runDir);
+    assert.ok(drift.unreadable.includes('AGENTS.md'), 'EACCES manual must be unreadable');
+    assert.ok(!drift.missing.includes('AGENTS.md'), 'EACCES manual must not be missing');
+    assert.ok(drift.unreadable.includes('reference/PHASES.md'), 'EISDIR reference/PHASES.md must be unreadable');
+    assert.ok(!drift.missing.includes('reference/PHASES.md'), 'EISDIR reference/PHASES.md must not be missing');
+    assert.match(describeManualDrift(runDir) ?? '', /unreadable .*AGENTS\.md/);
+  } finally {
+    fs.chmodSync(agentsPath, 0o600);
+    fs.rmSync(phasesPath, { recursive: true, force: true });
+  }
+});
+

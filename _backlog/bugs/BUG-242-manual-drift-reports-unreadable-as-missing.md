@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P2
-fix: none
+fix: manual-drift-unreadable-class
 ---
 
 # BUG-242: manual-drift-reports-unreadable-as-missing
@@ -64,16 +64,117 @@ EOF
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/` 或 `tests/lib/run/` :: `manualDrift classifies EACCES and EISDIR manual files as unreadable, not missing`
+- 永久回归: `tests/lib/run/run.spec.mjs` :: `manualDrift classifies EACCES and EISDIR manual files as unreadable, not missing`
 - boundary: 真实缺失仍入 `missing`，老 run 缺失 `reference/PHASES.md` 仍跳过 `reference/*`，正常手册对比结果不变。
 
 ## 红绿证据
 
-- 先红: 补丁合入前执行上述回归测试
-- 后绿: 修复后同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-242`
+- 先红: `node --test --test-name-pattern="manualDrift classifies EACCES and EISDIR manual files as unreadable, not missing" tests/lib/run/run.spec.mjs` -> fail (`EACCES manual must be unreadable`)
+- 后绿: `node --test tests/lib/run/run.spec.mjs tests/lib/gates/artifact-gates.spec.mjs tests/lib/gates/gates.spec.mjs` -> pass (75/75)
+- 变异: `pnpm backlog:prove-red BUG-242-manual-drift-reports-unreadable-as-missing`
 
 ```diff
+diff --git b/packages/bizsim-pack/src/lib/manual.mjs a/packages/bizsim-pack/src/lib/manual.mjs
+index 5b8ab006..5b981195 100644
+--- b/packages/bizsim-pack/src/lib/manual.mjs
++++ a/packages/bizsim-pack/src/lib/manual.mjs
+@@ -1,7 +1,8 @@
+ import fs from 'node:fs';
+ import path from 'node:path';
+ import { packRoot } from './paths.mjs';
+-import { readTextResult } from './read.mjs';
++import { GrammarError } from './document.mjs';
++import { caseFiles } from './read.mjs';
+ 
+ /** The four root run-facing docs `bsim init` copies into a bundle. */
+ const MANUAL_FILES = ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-patterns.md'];
+@@ -26,24 +27,6 @@ export function referenceFiles(root = packRoot()) {
+   return names.filter((entry) => entry.isFile()).map((entry) => entry.name).sort();
+ }
+ 
+-/**
+- * Compare one contained manual copy against its pack template; only `ENOENT`/
+- * `ENOTDIR` (`absent`) classifies as missing, while containment escapes, `EACCES`,
+- * and `EISDIR` classify as unreadable.
+- */
+-function compareManualFile(runDir, rel, packFile, { stale, missing, unreadable }) {
+-  const result = readTextResult(runDir, rel);
+-  if (!result.ok) {
+-    if (result.status === 'absent') missing.push(rel);
+-    else unreadable.push(rel);
+-    return;
+-  }
+-  // bizsim-lint-allow no-raw-case-fs: reads shipped manual template under packRoot()
+-  if (!fs.existsSync(packFile)) return;
+-  // bizsim-lint-allow no-raw-case-fs: reads shipped manual template under packRoot()
+-  if (result.value !== fs.readFileSync(packFile, 'utf8')) stale.push(rel);
+-}
+-
+ /**
+  * Compare a run's copied manual with the current pack. A run is a snapshot:
+  * the copy is allowed to age, but an agent must not trust it silently. A run
+@@ -54,17 +37,56 @@ export function manualDrift(runDir) {
+   const stale = [];
+   const missing = [];
+   const unreadable = [];
+-  const buckets = { stale, missing, unreadable };
++  const files = caseFiles(runDir);
++  /**
++   * A manual that resolves outside the case is a containment failure, not an
++   * absent copy; the warning names it instead of telling the human to copy a
++   * file that exists.
++   */
++  const runText = (target) => {
++    try {
++      return files.exists(target) ? files.read(target) : null;
++    } catch (error) {
++      if (error instanceof GrammarError) return { unreadable: target };
++      return null;
++    }
++  };
+   for (const name of MANUAL_FILES) {
+-    compareManualFile(runDir, name, path.join(packRoot(), 'scaffold', name), buckets);
++    const text = runText(path.join(runDir, name));
++    if (text === null) {
++      missing.push(name);
++      continue;
++    }
++    if (typeof text === 'object' && text.unreadable) {
++      unreadable.push(name);
++      continue;
++    }
++    const packFile = path.join(packRoot(), 'scaffold', name);
++    // bizsim-lint-allow no-raw-case-fs: reads shipped manual template under packRoot()
++    if (!fs.existsSync(packFile)) continue;
++    // bizsim-lint-allow no-raw-case-fs: reads shipped manual template under packRoot()
++    if (text !== fs.readFileSync(packFile, 'utf8')) stale.push(name);
+   }
+-  if (readTextResult(runDir, 'reference/PHASES.md').status !== 'absent') {
++  if (runText(path.join(runDir, 'reference/PHASES.md')) !== null) {
+     for (const name of referenceFiles()) {
+       const rel = `reference/${name}`;
+-      compareManualFile(runDir, rel, path.join(packRoot(), 'scaffold/templates/run', rel), buckets);
++      const text = runText(path.join(runDir, rel));
++      if (text === null) {
++        missing.push(rel);
++        continue;
++      }
++      if (typeof text === 'object' && text.unreadable) {
++        unreadable.push(rel);
++        continue;
++      }
++      const packFile = path.join(packRoot(), 'scaffold/templates/run', rel);
++      // bizsim-lint-allow no-raw-case-fs: reads shipped reference template under packRoot()
++      if (!fs.existsSync(packFile)) continue;
++      // bizsim-lint-allow no-raw-case-fs: reads shipped reference template under packRoot()
++      if (text !== fs.readFileSync(packFile, 'utf8')) stale.push(rel);
+     }
+   }
+-  return buckets;
++  return { stale, missing, unreadable };
+ }
+ 
+ /** One actionable line, or null when the run manual is current. */
 ```
 
 ## 修复关联

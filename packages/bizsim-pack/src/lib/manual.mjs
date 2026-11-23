@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { packRoot } from './paths.mjs';
-import { GrammarError } from './document.mjs';
-import { caseFiles } from './read.mjs';
+import { readTextResult } from './read.mjs';
 
 /** The four root run-facing docs `bsim init` copies into a bundle. */
 const MANUAL_FILES = ['AGENTS.md', 'NODES.md', 'method-library.md', 'question-patterns.md'];
@@ -28,6 +27,24 @@ export function referenceFiles(root = packRoot()) {
 }
 
 /**
+ * Compare one contained manual copy against its pack template; only `ENOENT`/
+ * `ENOTDIR` (`absent`) classifies as missing, while containment escapes, `EACCES`,
+ * and `EISDIR` classify as unreadable.
+ */
+function compareManualFile(runDir, rel, packFile, { stale, missing, unreadable }) {
+  const result = readTextResult(runDir, rel);
+  if (!result.ok) {
+    if (result.status === 'absent') missing.push(rel);
+    else unreadable.push(rel);
+    return;
+  }
+  // bizsim-lint-allow no-raw-case-fs: reads shipped manual template under packRoot()
+  if (!fs.existsSync(packFile)) return;
+  // bizsim-lint-allow no-raw-case-fs: reads shipped manual template under packRoot()
+  if (result.value !== fs.readFileSync(packFile, 'utf8')) stale.push(rel);
+}
+
+/**
  * Compare a run's copied manual with the current pack. A run is a snapshot:
  * the copy is allowed to age, but an agent must not trust it silently. A run
  * without `reference/PHASES.md` predates the reference move; it is not warned
@@ -37,56 +54,17 @@ export function manualDrift(runDir) {
   const stale = [];
   const missing = [];
   const unreadable = [];
-  const files = caseFiles(runDir);
-  /**
-   * A manual that resolves outside the case is a containment failure, not an
-   * absent copy; the warning names it instead of telling the human to copy a
-   * file that exists.
-   */
-  const runText = (target) => {
-    try {
-      return files.exists(target) ? files.read(target) : null;
-    } catch (error) {
-      if (error instanceof GrammarError) return { unreadable: target };
-      return null;
-    }
-  };
+  const buckets = { stale, missing, unreadable };
   for (const name of MANUAL_FILES) {
-    const text = runText(path.join(runDir, name));
-    if (text === null) {
-      missing.push(name);
-      continue;
-    }
-    if (typeof text === 'object' && text.unreadable) {
-      unreadable.push(name);
-      continue;
-    }
-    const packFile = path.join(packRoot(), 'scaffold', name);
-    // bizsim-lint-allow no-raw-case-fs: reads shipped manual template under packRoot()
-    if (!fs.existsSync(packFile)) continue;
-    // bizsim-lint-allow no-raw-case-fs: reads shipped manual template under packRoot()
-    if (text !== fs.readFileSync(packFile, 'utf8')) stale.push(name);
+    compareManualFile(runDir, name, path.join(packRoot(), 'scaffold', name), buckets);
   }
-  if (runText(path.join(runDir, 'reference/PHASES.md')) !== null) {
+  if (readTextResult(runDir, 'reference/PHASES.md').status !== 'absent') {
     for (const name of referenceFiles()) {
       const rel = `reference/${name}`;
-      const text = runText(path.join(runDir, rel));
-      if (text === null) {
-        missing.push(rel);
-        continue;
-      }
-      if (typeof text === 'object' && text.unreadable) {
-        unreadable.push(rel);
-        continue;
-      }
-      const packFile = path.join(packRoot(), 'scaffold/templates/run', rel);
-      // bizsim-lint-allow no-raw-case-fs: reads shipped reference template under packRoot()
-      if (!fs.existsSync(packFile)) continue;
-      // bizsim-lint-allow no-raw-case-fs: reads shipped reference template under packRoot()
-      if (text !== fs.readFileSync(packFile, 'utf8')) stale.push(rel);
+      compareManualFile(runDir, rel, path.join(packRoot(), 'scaffold/templates/run', rel), buckets);
     }
   }
-  return { stale, missing, unreadable };
+  return buckets;
 }
 
 /** One actionable line, or null when the run manual is current. */
