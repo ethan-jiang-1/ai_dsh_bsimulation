@@ -174,7 +174,7 @@ test('legacy-homes corpus materializes cleanly for v7 bundles, schema-1 setup, s
   assert.equal(runAsWs.legacyRun, true);
 });
 
-test('unreadable runs directory (EACCES) fails closed across bsim list, readCases, and /bizsim/cases', async () => {
+test('unreadable runs directory EACCES fails closed across bsim list, readCases, and /bizsim/cases', async () => {
   const work = tempDir('bsim-eacces-runs-');
   const ws = path.join(work, 'ws');
   const runsDir = path.join(ws, 'runs');

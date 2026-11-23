@@ -45,7 +45,7 @@ chmod 000 /tmp/eacces-ws/runs
 
 ## 修好判据
 
-- 永久回归: `tests/cli/cross-consumer-dirty-home.e2e.mjs` :: `unreadable runs directory (EACCES) fails closed across bsim list, readCases, and /bizsim/cases`
+- 永久回归: `tests/cli/cross-consumer-dirty-home.e2e.mjs` :: `unreadable runs directory EACCES fails closed across bsim list, readCases, and /bizsim/cases`
 - boundary: `runs/` 缺失的新空目录、`runs/` 为 symlink、`runs/` 为文件、以及单案例 `state.json` 损坏的行级降级均保持原有语义不变。
 
 ## 红绿证据
