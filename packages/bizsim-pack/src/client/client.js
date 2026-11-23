@@ -2477,6 +2477,7 @@ function openCase(ctx, workspaceId, runPath, options) {
         }
         return matches.concat(rest).slice(0, MAX_VIEW_CANDIDATES);
       } catch (_error) {
+        // bizsim-lint-allow no-silent-error-collapse: best-effort client session-store query returns no candidates when store is unavailable
         return [];
       }
     }

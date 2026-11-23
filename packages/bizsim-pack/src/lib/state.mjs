@@ -225,7 +225,7 @@ function readLockToken(file) {
   try {
     return fs.readFileSync(file, 'utf8').trim();
   } catch (error) {
-    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return null;
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR' || error?.code === 'EISDIR' || error?.code === 'EACCES') return null;
     throw error;
   }
 }
