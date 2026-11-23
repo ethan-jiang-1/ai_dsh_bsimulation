@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P1
 fix: state-compass-atomicity
+review: agent
+reviewed: 2026-11-23
+reviewer: subagent:bebe5888-ef50-41a3-ae33-cd72292b84e4
+review_note: backlog:prove-red BUG-239 RED then GREEN; subagent review PASS
 ---
 
 # BUG-239: mutate-state-commits-before-current-fails

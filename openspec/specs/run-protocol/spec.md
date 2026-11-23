@@ -1632,3 +1632,12 @@ Core boundary modules in `STRICT_FILES` and their imported helpers SHALL annotat
 
 - **WHEN** a discriminated switch receives an unexpected status or caller code reads `ReadResult` fields without checking `.ok`
 - **THEN** `assertNever` throws an explicit error at runtime and `strictNullChecks` flags unchecked access statically
+
+### Requirement: State mutation commits state.json and derived CURRENT.md atomically
+
+`mutateState` SHALL validate the next state and derive `CURRENT.md` before writing, and SHALL commit `state.json` and `CURRENT.md` transactionally so any failure in `deriveCompass` or `CURRENT.md` write leaves `state.json` and `CURRENT.md` unchanged.
+
+#### Scenario: deriveCompass fails with G18 during mutateState
+
+- **WHEN** `frame/GOAL.md` is an escaping symlink and `mutateState` attempts a state transition
+- **THEN** `mutateState` throws `GrammarError` (`G18`) and both `state.json` (including `phase` and `revision`) and `CURRENT.md` remain unchanged
