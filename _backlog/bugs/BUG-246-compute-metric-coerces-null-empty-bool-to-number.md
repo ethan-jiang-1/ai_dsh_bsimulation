@@ -63,10 +63,10 @@ EOF
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/calc.mjs a/packages/bizsim-pack/src/lib/calc.mjs
-index 0d765773..29b99848 100644
+index 386187ca..e927d8f8 100644
 --- b/packages/bizsim-pack/src/lib/calc.mjs
 +++ a/packages/bizsim-pack/src/lib/calc.mjs
-@@ -54,28 +54,19 @@ function roundMetric(value, decimals) {
+@@ -54,18 +54,6 @@ function roundMetric(value, decimals) {
    return Number(Number(value).toFixed(decimals));
  }
  
@@ -85,7 +85,7 @@ index 0d765773..29b99848 100644
  /**
   * Compute one registered formula from numeric parameter values.
   * Unknown refs, missing/extra parameters, and non-finite results are errors.
-  */
+@@ -73,20 +61,17 @@ function parseStrictNumeric(raw) {
  export function computeMetric(formulaRef, values) {
    const formula = FORMULAS[formulaRef];
    if (!formula) throw new Error(`unknown formula_ref: ${formulaRef}`);
