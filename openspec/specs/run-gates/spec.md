@@ -768,3 +768,13 @@ H2 `candidate_disposition --option adopt` SHALL inspect `brief.call.recommendati
 
 - **WHEN** `basis/BASIS.md` and `basis/basis.json` exist and `state.json` contains malformed JSON or is an escaping symlink (`G18`)
 - **THEN** `runGate(runDir, 'basis')` returns `ok: false` with a `state:` error in `errors`
+
+### Requirement: Manual drift distinguishes unreadable manual files from missing files
+
+`manualDrift` and `describeManualDrift` SHALL report existing manual files that fail to read with `EACCES`, `EISDIR`, or containment escapes under `unreadable` rather than `missing`, and SHALL NOT skip `reference/*` drift inspection when `reference/PHASES.md` is unreadable.
+
+#### Scenario: EACCES and EISDIR manuals are classified as unreadable
+
+- **WHEN** `AGENTS.md` has mode `0000` (`EACCES`) or `reference/PHASES.md` is replaced by a directory (`EISDIR`)
+- **THEN** `manualDrift` includes them in `unreadable` and omits them from `missing`
+- **AND** genuinely absent (`ENOENT`) manual files continue to be reported in `missing`

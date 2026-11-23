@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P2
 fix: manual-drift-unreadable-class
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:464d952a-1f26-41fe-919e-f72cc42c04f5
+review_note: pnpm backlog:prove-red BUG-242-manual-drift-reports-unreadable-as-missing: RED -> GREEN; subagent:464d952a PASS
 ---
 
 # BUG-242: manual-drift-reports-unreadable-as-missing
