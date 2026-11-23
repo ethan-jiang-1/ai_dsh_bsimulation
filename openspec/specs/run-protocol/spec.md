@@ -1678,3 +1678,13 @@ Core boundary modules in `STRICT_FILES` and their imported helpers SHALL annotat
 - **WHEN** `bsim digest <runDir>` is invoked on a case with corrupt `{bad json` in `state.json` or `null` in `basis/sources.json`
 - **THEN** the command fails with a non-zero exit code and explicit error message instead of emitting a v1 digest
 - **AND** valid v1 and v2 cases produce identical digests as before
+
+### Requirement: Session log streaming readers skip non-object JSONL rows without crashing
+
+`forEachSessionEvent` and `firstSessionEvent` SHALL ignore valid-JSON lines that are not plain objects (`null`, booleans, numbers, strings, and arrays), counting them toward `skipped` (`skippedLines`) rather than forwarding them to event visitors.
+
+#### Scenario: Non-object JSONL rows do not crash summary, timeline, or findSessionEvent
+
+- **WHEN** a session JSONL log contains valid object events interspersed with `null`, `123`, `"text"`, and `[]` lines
+- **THEN** `summarizeSessionLog`, `sessionTimeline`, and `findSessionEvent` succeed without throwing `TypeError`
+- **AND** `summarizeSessionLog` reports each skipped non-object line in `skippedLines`

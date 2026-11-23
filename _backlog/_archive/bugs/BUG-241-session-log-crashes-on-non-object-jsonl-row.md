@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P2
 fix: session-log-non-object-rows
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:5f2574cb-ab62-4033-ab15-096ebd0443d4
+review_note: pnpm backlog:prove-red BUG-241-session-log-crashes-on-non-object-jsonl-row: RED -> GREEN; subagent:5f2574cb PASS
 ---
 
 # BUG-241: session-log-crashes-on-non-object-jsonl-row
