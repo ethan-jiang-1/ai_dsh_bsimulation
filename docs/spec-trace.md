@@ -81,6 +81,7 @@ block instead of scanning the whole table.
 | deployment | The case archive lives under the workspace's run set | `tests/cli/archive.e2e.mjs` :: purge needs the archived run id, --yes, and leaves a session log alone |
 | deployment | A fresh home inherits the user environment references | `tests/lib/host/host-credentials.spec.mjs` :: a fresh home inherits the default home model credential |
 | deployment | Credential inheritance respects its boundaries | `tests/lib/host/host-credentials.spec.mjs` :: an already configured reference is never overwritten |
+| deployment | Destructive CLI commands declare destructive mode and reject ambient defaults | `tests/cli/commands-errors.e2e.mjs` :: destructive commands declare destructive:true and never fall back to ambient DSH_HOME or BSIM_WORKSPACE |
 | distribution | The repository states the distribution contract | `tests/contracts/distribution-contract.spec.mjs` :: 68 names the six axes with an owner each |
 | distribution | The pack manifest declares host compatibility and publish metadata | `tests/checks/gates/framework.test.mjs` :: pack manifest, presets, and skills are complete |
 | distribution | The release artifact is reproducible and data-free | `tests/checks/release/artifact-clean.test.mjs` :: a clean tracked surface passes, an untracked packed file fails |
@@ -216,6 +217,7 @@ block instead of scanning the whole table.
 | run-protocol | The archive move is a real-directory operation | `tests/lib/case/case-archive.spec.mjs` :: archive refuses a symlinked .archive destination |
 | run-protocol | An imported case carries no foreign session pointer | `tests/lib/case/case-export.spec.mjs` :: import clears a foreign session pointer |
 | run-protocol | Case-domain commands and helpers read and write through contained channels | `tests/lib/gates/artifact-gates.spec.mjs` :: appendContained refuses a symlinked leaf via O_NOFOLLOW and leaves outside targets intact |
+| run-protocol | Case lifecycle moves, identity transfers, and external outputs use shared operation skeletons | `tests/cli/adopt.e2e.mjs` :: adopt refuses a symlinked target workspace/runs parent and a symlinked source |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/gates/scenario.spec.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/gates/scenario.spec.mjs` :: derived metrics need a formula and a B-* input |
 | scenario-model | Derived metrics use a registered formula | `tests/lib/method/calc.spec.mjs` :: the registered formulas compute their declared values |

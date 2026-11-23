@@ -37,7 +37,7 @@ Card: [`2026-11-23-domain-linter-and-chaos-matrix`](../../../_backlog/issues/202
 
 ## Impact
 
-- Owner files: `packages/bizsim-pack/src/lib/case-ops.mjs`, `packages/bizsim-pack/src/lib/{case-archive,case-export,case-adopt}.mjs`, `packages/bizsim-pack/scripts/bsim/commands/{adopt,migrate,pack,clean,uninstall,archive}.mjs`, `checks/gates/document-only.mjs`, `_backlog/methods/bug-fix.md`, `tests/cli/{adopt,export,commands-errors}.e2e.mjs`, `tests/cli/commands.spec.mjs`, `tests/checks/gates/document-only.test.mjs`, `checks/mutants/run.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md` (re-cut).
+- Owner files: `packages/bizsim-pack/src/lib/case-ops.mjs`, `packages/bizsim-pack/src/lib/{case-archive,case-export,case-adopt}.mjs`, `packages/bizsim-pack/src/README.md`, `packages/bizsim-pack/scripts/bsim/commands/{adopt,migrate,pack,clean,uninstall,archive}.mjs`, `checks/gates/document-only.mjs`, `_backlog/methods/bug-fix.md`, `tests/cli/{adopt,export,commands-errors}.e2e.mjs`, `tests/cli/commands.spec.mjs`, `tests/checks/gates/document-only.test.mjs`, `checks/mutants/run.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md` (re-cut).
 - Compatibility: existing valid CLI and library invocations behave identically; `adopt` now also refuses a symlinked target workspace/runs parent or symlinked source, and `pack --out` / `export` also refuse a symlinked target parent directory and stage writes atomically.
 - Acceptance: AC3 and the Change 2/3 portions of AC6/AC7 from `2026-11-23-domain-linter-and-chaos-matrix`.
 

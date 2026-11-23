@@ -80,4 +80,4 @@ type: Task
 ## 落地关联
 
 - change: `case-io-domain-linter` (archived 2026-11-23)
-- change: `case-operation-skeletons` (proposed)
+- change: `case-operation-skeletons` (archived 2026-11-23)
