@@ -81,3 +81,4 @@ type: Task
 
 - change: `case-io-domain-linter` (archived 2026-11-23)
 - change: `case-operation-skeletons` (archived 2026-11-23)
+- change: `adversarial-fs-matrix` (proposed)
