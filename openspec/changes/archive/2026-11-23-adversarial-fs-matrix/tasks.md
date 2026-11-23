@@ -9,7 +9,7 @@
 
 ## 2. Sighting & verification
 
-- [ ] 2.1 Real entry: run `pnpm verify` (21 gates incl. `pack-install`), `env -u OPENROUTER_API_KEY -u DEEPSEEK_API_KEY pnpm test` (187 suites), `pnpm openspec:check`, and `pnpm test:mutants` (29/29 KILLED) on a clean tree with zero runtime `packages/bizsim-pack/` edits
+- [x] 2.1 Real entry: run `pnpm verify` (21 gates incl. `pack-install`), `env -u OPENROUTER_API_KEY -u DEEPSEEK_API_KEY pnpm test` (187 suites), `pnpm openspec:check`, and `pnpm test:mutants` (29/29 KILLED) on a clean tree with zero runtime `packages/bizsim-pack/` edits
 - [x] 2.2 Falsifier: uncovered `BUG-226` (`bsim import` following symlinked `<workspace>` parent) during live matrix execution before its independent fix commit (`c6c478a5`), and verified `M28`/`M29` kill on the updated matrix
 
 ## Delivery Record
@@ -18,10 +18,10 @@
 - 影响面: `tests/helpers/adversarial.mjs`, `tests/cli/adversarial-matrix.e2e.mjs`, `tests/lib/gates/adversarial-matrix.spec.mjs`, `tests/helpers/README.md`, `tests/lib/README.md`, `checks/mutants/run.mjs`, `checks/test/suite-census.json`
 - 验收面: L0
 - 证据等级: deterministic test
-- 实际跑了什么: `node --import ./checks/test/preload.mjs --test tests/cli/adversarial-matrix.e2e.mjs tests/lib/gates/adversarial-matrix.spec.mjs tests/contracts/doc-structure.spec.mjs` (20/20 PASS); `checks/gates/{static-shapes,complexity}.mjs` PASS
-- 证据坐标: `tests/helpers/adversarial.mjs`, `tests/cli/adversarial-matrix.e2e.mjs`, `tests/lib/gates/adversarial-matrix.spec.mjs`, `checks/mutants/run.mjs#M28-M29`
+- 实际跑了什么: clean-tree `env -u OPENROUTER_API_KEY -u DEEPSEEK_API_KEY pnpm verify` (21/21 gates PASS incl. `pack-artifact` + `pack-install`), `env -u OPENROUTER_API_KEY -u DEEPSEEK_API_KEY pnpm test` (187 files, 1648/1648 PASS), `pnpm test:mutants` (29/29 KILLED, `M1`-`M29`), `pnpm openspec:check` (PASS)
+- 证据坐标: `tests/helpers/adversarial.mjs`, `tests/cli/adversarial-matrix.e2e.mjs`, `tests/lib/gates/adversarial-matrix.spec.mjs`, `checks/mutants/run.mjs#M28-M29`, `runtime/reports/verify/2026-11-23T05-49-00-399Z.json`
 - 先红检查: `tests/cli/adversarial-matrix.e2e.mjs` caught `bsim import` following `<link-ws>/runs/case-imported` RED (`actual: 0`, extracted as `BUG-226-import-symlink-workspace` and fixed/closed cleanly at `c6c478a5` before turning GREEN); `tests/lib/gates/adversarial-matrix.spec.mjs` caught gate expectations and `FINAL.md` directory collisions
-- 未执行的检查: `pnpm verify`, `pnpm test`, `pnpm test:mutants` (scheduled immediately after Beat 2 clean commit)
+- 未执行的检查: none (all deterministic gates, suites, and 29 mutants verified green on clean tree)
 
 ## Deviation Register
 

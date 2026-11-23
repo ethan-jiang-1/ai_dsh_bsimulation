@@ -6,7 +6,7 @@ type: Task
 
 # Issue: 显式读取结果、34 处吞错收口、核心 strictNullChecks 棘轮与双向可达性
 
-> 来源研究：[2026-11-23-preventive-coding-and-detection](../research/2026-11-23-preventive-coding-and-detection/README.md)（[尸检与现状](../research/2026-11-23-preventive-coding-and-detection/2026-11-23-post-single-owner-autopsy.md) + [预防编程实践](../research/2026-11-23-preventive-coding-and-detection/coding-practices-prevention.md) + [非 E2E 找 Bug](../research/2026-11-23-preventive-coding-and-detection/bug-finding-methods-beyond-e2e.md) + [自研领域 Linter](../research/2026-11-23-preventive-coding-and-detection/custom-domain-linter.md)）；前置首发卡：[2026-11-23-domain-linter-and-chaos-matrix](./2026-11-23-domain-linter-and-chaos-matrix.md)（本卡在其归档验效后再定稿推进）。
+> 来源研究：[2026-11-23-preventive-coding-and-detection](../research/2026-11-23-preventive-coding-and-detection/README.md)（[尸检与现状](../research/2026-11-23-preventive-coding-and-detection/2026-11-23-post-single-owner-autopsy.md) + [预防编程实践](../research/2026-11-23-preventive-coding-and-detection/coding-practices-prevention.md) + [非 E2E 找 Bug](../research/2026-11-23-preventive-coding-and-detection/bug-finding-methods-beyond-e2e.md) + [自研领域 Linter](../research/2026-11-23-preventive-coding-and-detection/custom-domain-linter.md)）；前置首发卡：[2026-11-23-domain-linter-and-chaos-matrix](../_archive/issues/2026-11-23-domain-linter-and-chaos-matrix.md)（已结，本卡待结合其实测数据进行定稿推进）。
 
 ## 问题与期望结果
 
@@ -25,14 +25,13 @@ type: Task
 
 ## 未决问题
 
-1. **首发卡实测反馈**：待 [2026-11-23-domain-linter-and-chaos-matrix](./2026-11-23-domain-linter-and-chaos-matrix.md) 的混沌矩阵跑完后，确认其中已暴露并顺手修掉的损坏 JSON/错误归因缺口，避免两张卡重复设计。
-2. **品牌类型覆盖面**：`STRICT_FILES` 首批锁定 7 个核心文件（`paths`/`read`/`write`/`brief-core`/`run-settings`/`case-archive`/`case-export`）还是同步纳入 `cockpit/projection`/`process`？待启动本卡时按实际报错量定标。
+1. **首发卡实测反馈**：[2026-11-23-domain-linter-and-chaos-matrix](../_archive/issues/2026-11-23-domain-linter-and-chaos-matrix.md) 3 个 change（及衍生的 `BUG-226`）已全部归档关闭；其混沌矩阵已覆盖 `state.json` 损毁直拒，剩余 34 处隐蔽吞错（如 `read.mjs:stat`、`cockpit/process.mjs`、`hitl/`）与 `STRICT_FILES` 核心范围仍归本卡定稿。
+2. **品牌类型覆盖面**：`STRICT_FILES` 首批锁定 7 个核心文件（`paths`/`read`/`write`/`brief-core`/`run-settings`/`case-archive`/`case-export`）还是同步纳入 `case-ops`/`cockpit/projection`/`process`？待启动本卡时按实际报错量定标。
 3. **第三波储备是否顺带并入**：若首发卡后文法或状态机交互仍有新逃逸，再评估是否把 `document.mjs` 状态机化/Fuzz 并入本卡或另立第三卡。
 
 ## 下一步
 
-1. 等待前置首发卡 [2026-11-23-domain-linter-and-chaos-matrix](./2026-11-23-domain-linter-and-chaos-matrix.md) 全部 3 个 change 归档关闭；
-2. 结合首发卡落地后的实际运行数据，敲定本卡 `AC1..ACn` 与 `## Change map`（预计 2–3 个 change），再推进至 `待落地`。
+1. 基于前置首发卡 [2026-11-23-domain-linter-and-chaos-matrix](../_archive/issues/2026-11-23-domain-linter-and-chaos-matrix.md) 归档实测，按实际清单敲定本卡 `AC1..ACn` 与 `## Change map`（候选 3 个 change），再推进至 `待落地`。
 
 ## 方案与取舍
 

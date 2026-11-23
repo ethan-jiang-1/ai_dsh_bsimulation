@@ -1,16 +1,20 @@
 ---
-status: 待落地
+status: 已结
 opened: 2026-11-23
 type: Task
+review: agent
+reviewed: 2026-11-23
+reviewer: subagent:f879ad2b-7458-4868-8b91-fce679865c4d
+review_note: AC1: checks/gates/document-only.mjs + tests/checks/gates/document-only.test.mjs#L78-L215; AC2: packages/bizsim-pack/src/lib/write.mjs#L100-L107 + tests/lib/gates/artifact-gates.spec.mjs; AC3: packages/bizsim-pack/src/lib/case-ops.mjs + tests/cli/commands-errors.e2e.mjs; AC4: tests/helpers/adversarial.mjs + tests/cli/adversarial-matrix.e2e.mjs + BUG-226; AC5: tests/cli/adversarial-matrix.e2e.mjs + tests/lib/gates/adversarial-matrix.spec.mjs; AC6: checks/mutants/run.mjs#M21-M29 (29/29 KILLED); AC7: _backlog/methods/bug-fix.md#L394 + 21/21 verify gates + subagents 7a51a1ac,c28b139d,f879ad2b APPROVE
 ---
 
 # Issue: 领域 AST Linter、案例 I/O 不可绕过边界与跨命令混沌矩阵
 
-> 来源研究：[2026-11-23-preventive-coding-and-detection](../research/2026-11-23-preventive-coding-and-detection/README.md)（[尸检与现状](../research/2026-11-23-preventive-coding-and-detection/2026-11-23-post-single-owner-autopsy.md) + [预防编程实践](../research/2026-11-23-preventive-coding-and-detection/coding-practices-prevention.md) + [非 E2E 找 Bug](../research/2026-11-23-preventive-coding-and-detection/bug-finding-methods-beyond-e2e.md) + [自研领域 Linter](../research/2026-11-23-preventive-coding-and-detection/custom-domain-linter.md)）；关联次发卡：[2026-11-23-result-types-strict-null-and-reachability](./2026-11-23-result-types-strict-null-and-reachability.md)（本卡优先落地验效）。
+> 来源研究：[2026-11-23-preventive-coding-and-detection](../../research/2026-11-23-preventive-coding-and-detection/README.md)（[尸检与现状](../../research/2026-11-23-preventive-coding-and-detection/2026-11-23-post-single-owner-autopsy.md) + [预防编程实践](../../research/2026-11-23-preventive-coding-and-detection/coding-practices-prevention.md) + [非 E2E 找 Bug](../../research/2026-11-23-preventive-coding-and-detection/bug-finding-methods-beyond-e2e.md) + [自研领域 Linter](../../research/2026-11-23-preventive-coding-and-detection/custom-domain-linter.md)）；关联次发卡：[2026-11-23-result-types-strict-null-and-reachability](../../issues/2026-11-23-result-types-strict-null-and-reachability.md)（本卡优先落地验效）。
 
 ## 问题与期望结果
 
-[2026-11-21-preventive-single-owners](../_archive/issues/2026-11-21-preventive-single-owners.md) 落地后，在 `2026-11-21..23` 仍通过多轮 E2E 与代码扫查暴露了 **42 张真实缺陷（`BUG-184..225`，15 P1 + 27 P2）**。其中最集中的复发源是**案例/推演集 I/O 仍可绕过（16/42 张，8 P1）**与**兄弟操作各自手写导致不对称漏网（BUG-215..225）**：
+[2026-11-21-preventive-single-owners](./2026-11-21-preventive-single-owners.md) 落地后，在 `2026-11-21..23` 仍通过多轮 E2E 与代码扫查暴露了 **42 张真实缺陷（`BUG-184..225`，15 P1 + 27 P2）**。其中最集中的复发源是**案例/推演集 I/O 仍可绕过（16/42 张，8 P1）**与**兄弟操作各自手写导致不对称漏网（BUG-215..225）**：
 
 1. **门禁是白名单+整文件豁免，默认放行漏网**：`checks/gates/document-only.mjs` 仅以正则扫描 `src/lib` 与 `src/cockpit`，`raw case read` 靠手写 5 项白名单、`raw file write` 整文件豁免 8 个存储文件；对 HEAD `2199c714` 的只读扫描证实现存未收口裸读/写：`src/lib/research.mjs`（6 处裸读）、`scripts/bsim/commands/calc.mjs`（2 处裸读）、`scripts/bsim/commands/rerun.mjs`（裸 `mkdirSync`/`renameSync`/`cpSync`）、`scripts/bsim/commands/runs.mjs`（裸写 `INDEX.md`）、`src/cockpit/new-case.mjs:129`（裸读 `state.json`）及 `scripts/bsim/commands/adopt.mjs`。同时 `write.mjs#appendContained` 尚未统一内置 `O_NOFOLLOW` 防 swap 窗口。
 2. **兄弟操作各自拼装安全与身份逻辑**：`archive`/`restore`/`adopt`/`migrate-case`/`import` 与 `pack`/`export` 各自手写源/目标路径检查、回滚与身份剥离，导致“修了 `export` 忘 `pack`（BUG-215）、修了 `archive` 忘 `restore`（BUG-225）、修了 `migrate-case` 忘 `import`（BUG-221）”；破坏性 CLI 命令也缺声明式禁止环境默认回退的统一约束（BUG-207）。
@@ -20,7 +24,7 @@ type: Task
 
 ## 当前情况
 
-- 已完成 `BUG-184..225` 42 卡 MECE 尸检与 HEAD `2199c714` 只读定标（明确全部 41 个含 `fs.*` 文件的三域划分：案例/推演集域 vs DSH Home/部署域 vs Pack 元数据域），见 [2026-11-23-post-single-owner-autopsy.md](../research/2026-11-23-preventive-coding-and-detection/2026-11-23-post-single-owner-autopsy.md) 与 [custom-domain-linter.md](../research/2026-11-23-preventive-coding-and-detection/custom-domain-linter.md)。
+- 已完成 `BUG-184..225` 42 卡 MECE 尸检与 HEAD `2199c714` 只读定标（明确全部 41 个含 `fs.*` 文件的三域划分：案例/推演集域 vs DSH Home/部署域 vs Pack 元数据域），见 [2026-11-23-post-single-owner-autopsy.md](../../research/2026-11-23-preventive-coding-and-detection/2026-11-23-post-single-owner-autopsy.md) 与 [custom-domain-linter.md](../../research/2026-11-23-preventive-coding-and-detection/custom-domain-linter.md)。
 - 尚未创建任何 OpenSpec change，尚未修改产品代码、门禁、测试或文档。
 
 ## 未决问题
@@ -32,11 +36,11 @@ type: Task
 
 1. 按 `1/3 → 2/3 → 3/3` 次序串行开单、实施、验证、独立审查并归档：
    `pnpm openspec:new <change> --issue 2026-11-23-domain-linter-and-chaos-matrix --count 3 --this-change <n>/3`
-2. 全部 3 个 change 归档关闭本卡后，复盘实际拦截效果，再决定是否细化并推进次发卡 [2026-11-23-result-types-strict-null-and-reachability](./2026-11-23-result-types-strict-null-and-reachability.md)。
+2. 全部 3 个 change 归档关闭本卡后，复盘实际拦截效果，再决定是否细化并推进次发卡 [2026-11-23-result-types-strict-null-and-reachability](../../issues/2026-11-23-result-types-strict-null-and-reachability.md)。
 
 ## 方案与取舍
 
-采用**单一 Issue + 3 个按 OpenSpec 能力边界切分的有界 Change**（严格满足单 change 最多 2 个 capability、4 条 delta requirement 及 [issues-to-openspec.md](../methods/issues-to-openspec.md) 的 `N ≤ 3` 约束）：
+采用**单一 Issue + 3 个按 OpenSpec 能力边界切分的有界 Change**（严格满足单 change 最多 2 个 capability、4 条 delta requirement 及 [issues-to-openspec.md](../../methods/issues-to-openspec.md) 的 `N ≤ 3` 约束）：
 
 1. **`case-io-domain-linter`（1/3，能力：`run-gates` + `run-protocol`）**：
    - 升级 `checks/gates/document-only.mjs` 为基于已有 `typescript 6.0.3` AST 的**领域 Linter**（零新依赖，不新建门禁），支持行级理由豁免 `// bizsim-lint-allow <rule>: <reason>`（同时拒绝无理由豁免与过期僵尸豁免），移除 `STORAGE_CHANNEL_FILES` 整文件豁免与 5 文件 `raw case read` 手工白名单。
@@ -81,4 +85,4 @@ type: Task
 
 - change: `case-io-domain-linter` (archived 2026-11-23)
 - change: `case-operation-skeletons` (archived 2026-11-23)
-- change: `adversarial-fs-matrix` (proposed)
+- change: `adversarial-fs-matrix` (archived 2026-11-23)
