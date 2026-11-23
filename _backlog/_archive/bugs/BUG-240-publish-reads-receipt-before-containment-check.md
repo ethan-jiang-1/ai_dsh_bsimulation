@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P1
 fix: publish-receipt-audit
+review: agent
+reviewed: 2026-11-23
+reviewer: subagent:009f11b2-0ff7-4776-8238-64bc4d3bb5af
+review_note: backlog:prove-red BUG-240 RED then GREEN; subagent review PASS
 ---
 
 # BUG-240: publish-reads-receipt-before-containment-check
