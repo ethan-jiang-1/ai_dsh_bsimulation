@@ -32,7 +32,7 @@ Card: [`2026-11-23-domain-linter-and-chaos-matrix`](../../../_backlog/issues/202
 
 ## Impact
 
-- Owner files: new shared adversarial helper under `tests/helpers/`, new CLI chaos e2e matrix under `tests/cli/`, new gate/cockpit adversarial spec matrix under `tests/lib/gates/`, `tests/helpers/README.md`, `tests/lib/README.md`, `checks/mutants/run.mjs`, `checks/test/suite-census.json`.
+- Owner files: `tests/helpers/adversarial.mjs`, `tests/cli/adversarial-matrix.e2e.mjs`, `tests/lib/gates/adversarial-matrix.spec.mjs`, `tests/helpers/README.md`, `tests/lib/README.md`, `checks/mutants/run.mjs`, `checks/test/suite-census.json`.
 - Compatibility: zero runtime code or spec changes (`skip_specs: true`); strictly additive test suites and wiring mutants.
 - Acceptance: AC4, AC5, and AC6/AC7 completion for `2026-11-23-domain-linter-and-chaos-matrix`.
 

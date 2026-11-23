@@ -7,6 +7,7 @@ seam can be read independently.
 | Module | Owns |
 |---|---|
 | `run.mjs` | the flat re-export surface every `tests/lib` suite imports; the builders live under `bundle/` |
+| `adversarial.mjs` | shared adversarial-world builder (symlink placements, corrupt JSON corpus, ambient & outside byte-hash canaries) |
 | `brief.mjs` | `sampleBrief(runDir)` — a complete v9 brief every run type accepts |
 | `client-bundle.mjs` | the generated client bundle text plus an element-only React stub for client contract suites |
 | `client-hooks.mjs` | the minimal mount/effect/state runtime used by client data-flow tests; not a renderer |

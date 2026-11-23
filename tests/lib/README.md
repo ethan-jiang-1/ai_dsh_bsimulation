@@ -12,7 +12,7 @@ the group that owns the behavior, then register it here and in
 | Dir | Suites | Owns |
 |---|---|---|
 | `run/` | `state`, `lock-internals`, `phase-graph`, `run`, `run-record`, `run-settings`, `posture`, `paths`, `permissions`, `isolation`, `bp-source`, `navigation`, `human-control`, `on-demand`, `comparison-set`, `adoption-guard`, `failure-rerun`, `h2-no-candidate`, `review-route` | phases, state writer, route, run settings, containment, HITL routing, rerun |
-| `gates/` | `gates`, `artifact-gates`, `grammar-corpus`, `grammar-combinatorial`, `brief`, `candidate-plan`, `did-settlement`, `frame-binding`, `iteration-binding`, `comparison-round`, `pev-contract`, `agent-pack`, `scenario`, `sources` | run gates and artifact contracts |
+| `gates/` | `gates`, `artifact-gates`, `adversarial-matrix`, `grammar-corpus`, `grammar-combinatorial`, `brief`, `candidate-plan`, `did-settlement`, `frame-binding`, `iteration-binding`, `comparison-round`, `pev-contract`, `agent-pack`, `scenario`, `sources` | run gates and artifact contracts |
 | `case/` | `pack-id`, `shipped-surface`, `compat`, `portability`, `case-tar`, `case-archive`, `case-export`, `adopt` | identity, portability, archive/export, staged adopt |
 | `delivery/` | `pack`, `publish` | one-page pack and FINAL/publish readiness |
 | `evidence/` | `trace`, `trace-run`, `session-log`, `session-adapter`, `replay`, `present-receipt` | trace, log adapter, replay, portable receipt |

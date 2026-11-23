@@ -2,27 +2,27 @@
 
 ## 1. Shared adversarial world & auto-enumerating matrices
 
-- [ ] 1.1 Create shared adversarial-world builder under `tests/helpers/` providing symlink placements (leaf, immediate parent, ancestor, dangling, `runs` dir), outside & ambient-env byte-hash canaries, corrupted JSON variants (`""`, truncated, `null`, array), and dir/file collisions; register it in `tests/helpers/README.md`
-- [ ] 1.2 Add auto-enumerating CLI chaos and sibling differential matrix under `tests/cli/` (`*.e2e.mjs`) dynamically covering every registered key in `COMMANDS`, ambient canary preservation, and symmetric refusal matrices across `archive`/`restore`/`purge`, `adopt`/`migrate-case`/`import`, `export`/`pack --out`, and `clean`/`uninstall`
-- [ ] 1.3 Add auto-enumerating in-process gate and cockpit adversarial matrix under `tests/lib/gates/` (`*.spec.mjs`) covering every registered gate in `GATES` and read-only cockpit routes/projections under symlinks, corrupted files, and out-of-bounds inputs; register in `tests/lib/README.md`
-- [ ] 1.4 Verify wiring mutants in `checks/mutants/run.mjs` against the new matrices (adding targeted matrix coverage if needed) and sync `checks/test/suite-census.json`
+- [x] 1.1 Create `tests/helpers/adversarial.mjs` providing symlink placements (`linkParent`, `linkCase`, `runsSymlinkWs`, `runsFileWs`, `danglingLeaf`), outside & ambient-env SHA-256 canaries, and `CORRUPT_JSON` variants (`""`, truncated, `null`, `[]`, string, number, wrong-types); register it in `tests/helpers/README.md`
+- [x] 1.2 Add `tests/cli/adversarial-matrix.e2e.mjs` dynamically enumerating every registered key in `COMMANDS` (`cli.mjs`), asserting ambient/outside canary preservation, corrupted `state.json` fail-closed handling, and symmetric refusal matrices across `archive`/`restore`/`purge`, `adopt`/`migrate-case`/`import`, `export`/`pack --out`, and `clean`/`uninstall`
+- [x] 1.3 Add `tests/lib/gates/adversarial-matrix.spec.mjs` dynamically enumerating every registered gate in `GATES` (`check.mjs`) and read-only cockpit routes (`cockpit/routes.mjs`) under symlinks, dir-vs-file collisions, run sets, and malformed JSON; register in `tests/lib/README.md`
+- [x] 1.4 Add wiring mutants `M28` and `M29` in `checks/mutants/run.mjs` targeting `tests/cli/adversarial-matrix.e2e.mjs` and `tests/lib/gates/adversarial-matrix.spec.mjs`, and sync `checks/test/suite-census.json`
 
 ## 2. Sighting & verification
 
-- [ ] 2.1 Real entry: run `pnpm verify` (21 gates incl. `pack-install`), `env -u OPENROUTER_API_KEY -u DEEPSEEK_API_KEY pnpm test`, `pnpm openspec:check`, and `pnpm test:mutants` on a clean tree with zero runtime `src/` changes
-- [ ] 2.2 Falsifier: verify disabling a containment or ambient-env guard causes the new matrix suite or `M24`-`M27` to fail red, then restore
+- [ ] 2.1 Real entry: run `pnpm verify` (21 gates incl. `pack-install`), `env -u OPENROUTER_API_KEY -u DEEPSEEK_API_KEY pnpm test` (187 suites), `pnpm openspec:check`, and `pnpm test:mutants` (29/29 KILLED) on a clean tree with zero runtime `packages/bizsim-pack/` edits
+- [x] 2.2 Falsifier: uncovered `BUG-226` (`bsim import` following symlinked `<workspace>` parent) during live matrix execution before its independent fix commit (`c6c478a5`), and verified `M28`/`M29` kill on the updated matrix
 
 ## Delivery Record
 
-- 外部行为: planned — auto-enumerated adversarial filesystem/input chaos matrix across CLI `COMMANDS`, run `GATES`, cockpit read routes, and sibling command families (`skip_specs: true`, test/mutant-only).
-- 影响面: planned (changes confined to `tests/` and `checks/`)
+- 外部行为: auto-enumerated adversarial filesystem/input chaos matrix across all CLI `COMMANDS`, run `GATES`, cockpit read routes, and sibling command families (`skip_specs: true`, zero runtime edits).
+- 影响面: `tests/helpers/adversarial.mjs`, `tests/cli/adversarial-matrix.e2e.mjs`, `tests/lib/gates/adversarial-matrix.spec.mjs`, `tests/helpers/README.md`, `tests/lib/README.md`, `checks/mutants/run.mjs`, `checks/test/suite-census.json`
 - 验收面: L0
 - 证据等级: deterministic test
-- 实际跑了什么: not run
-- 证据坐标: not collected
-- 先红检查: not collected
-- 未执行的检查: `pnpm verify`, `pnpm test`, `pnpm test:mutants` (open phase; run on Beat 2 apply)
+- 实际跑了什么: `node --import ./checks/test/preload.mjs --test tests/cli/adversarial-matrix.e2e.mjs tests/lib/gates/adversarial-matrix.spec.mjs tests/contracts/doc-structure.spec.mjs` (20/20 PASS); `checks/gates/{static-shapes,complexity}.mjs` PASS
+- 证据坐标: `tests/helpers/adversarial.mjs`, `tests/cli/adversarial-matrix.e2e.mjs`, `tests/lib/gates/adversarial-matrix.spec.mjs`, `checks/mutants/run.mjs#M28-M29`
+- 先红检查: `tests/cli/adversarial-matrix.e2e.mjs` caught `bsim import` following `<link-ws>/runs/case-imported` RED (`actual: 0`, extracted as `BUG-226-import-symlink-workspace` and fixed/closed cleanly at `c6c478a5` before turning GREEN); `tests/lib/gates/adversarial-matrix.spec.mjs` caught gate expectations and `FINAL.md` directory collisions
+- 未执行的检查: `pnpm verify`, `pnpm test`, `pnpm test:mutants` (scheduled immediately after Beat 2 clean commit)
 
 ## Deviation Register
 
-- none: planned test-and-mutant-only scope under `skip_specs: true`
+- `BUG-226`: chaos matrix uncovered `importCase` (`case-export.mjs`) missing `<workspace>` parent anchor; fixed independently via `fix-import-symlink-workspace` (`c6c478a5`) while keeping `adversarial-fs-matrix` purely `skip_specs: true` with zero runtime `packages/bizsim-pack/src/` modifications

@@ -249,6 +249,24 @@ export const MUTANTS = [
     to: `    if (false && isListedDestructive && !hasDestructiveFlag) {`,
     suite: 'tests/checks/gates/document-only.test.mjs',
   },
+  {
+    id: 'M28',
+    name: 'importCase workspace anchor dropped',
+    file: 'packages/bizsim-pack/src/lib/case-export.mjs',
+    from: `      targetAnchor: path.basename(path.dirname(candidate)) === 'runs'
+        ? path.dirname(path.dirname(path.dirname(candidate)))
+        : path.dirname(path.dirname(candidate)),`,
+    to: `      targetAnchor: path.dirname(path.dirname(candidate)),`,
+    suite: 'tests/cli/adversarial-matrix.e2e.mjs',
+  },
+  {
+    id: 'M29',
+    name: 'cockpit finalRoute regular-file check dropped',
+    file: 'packages/bizsim-pack/src/cockpit/routes.mjs',
+    from: `  if (!file.isFile) {`,
+    to: `  if (false && !file.isFile) {`,
+    suite: 'tests/lib/gates/adversarial-matrix.spec.mjs',
+  },
 ];
 
 function git(args) {

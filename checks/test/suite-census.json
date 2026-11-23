@@ -205,6 +205,10 @@
       "lane": "e2e",
       "tests": 13
     },
+    "tests/cli/adversarial-matrix.e2e.mjs": {
+      "lane": "e2e",
+      "tests": 3
+    },
     "tests/cli/archive.e2e.mjs": {
       "lane": "e2e",
       "tests": 11
@@ -564,6 +568,10 @@
     "tests/lib/evidence/trace.spec.mjs": {
       "lane": "spec",
       "tests": 29
+    },
+    "tests/lib/gates/adversarial-matrix.spec.mjs": {
+      "lane": "spec",
+      "tests": 2
     },
     "tests/lib/gates/agent-pack.e2e.mjs": {
       "lane": "e2e",
