@@ -45,7 +45,7 @@
 ## Change Focus
 
 - primary owner: `packages/bizsim-pack/src/lib/session-log.mjs`
-- seam: adapter
+- seam: protocol
 - bounded question: Does `forEachSessionEvent` skip `null`, scalar, and array JSONL lines as `skipped` without passing them to visitors?
 - adjacent contracts: `summarizeSessionLog`, `sessionTimeline`, `findSessionEvent`, `firstSessionEvent`.
 - evidence seam: `tests/lib/evidence/session-log.spec.mjs`.
