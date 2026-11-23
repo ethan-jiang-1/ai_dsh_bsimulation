@@ -355,11 +355,11 @@ export const MUTANTS = [
   },
   {
     id: 'M39',
-    name: 'calc computeMetric reverts to bare Number coercion',
-    file: 'packages/bizsim-pack/src/lib/calc.mjs',
-    from: `    const value = parseStrictNumeric(values[param]);`,
-    to: `    const value = Number(values[param]);`,
-    suite: 'tests/lib/method/calc.spec.mjs',
+    name: 'assessment gate sourceLedger swallows corrupt or non-object sources.json',
+    file: 'packages/bizsim-pack/src/lib/gates/assessment.mjs',
+    from: `    if (result.status !== 'absent') {`,
+    to: `    if (false) {`,
+    suite: 'tests/lib/gates/sources.spec.mjs',
   },
   {
     id: 'M40',

@@ -4,7 +4,7 @@
 
 - [x] 1.1 Write failing unit tests in `tests/checks/gates/document-only.test.mjs` and `tests/checks/gates/static-shapes.test.mjs` for tail sentinel fallthroughs, empty Map/Set returns, unguarded catch assignments, multi-statement `JSON.parse` derefs, and expanded `STRICT_FILES`
 - [x] 1.2 Tighten `no-silent-error-collapse` and `no-unchecked-json-deref` in `checks/gates/document-only.mjs`, annotate `src/client/react.mjs`, and expand `STRICT_FILES` in `checks/gates/static-shapes.mjs`
-- [x] 1.3 Remediate live hits in `packages/bizsim-pack/src/` (`gates/assessment.mjs`, `gates/sources.mjs`, `gates/scenario.mjs`, `gates/structure.mjs`, `pack-id.mjs`, `scripts/bsim/env.mjs`), rebuild `client.js`, and add regression mutants `M37`..`M42` in `checks/mutants/run.mjs`
+- [x] 1.3 Remediate live hits in `packages/bizsim-pack/src/` (`gates/assessment.mjs`, `gates/sources.mjs`, `gates/scenario.mjs`, `gates/structure.mjs`, `pack-id.mjs`, `scripts/bsim/env.mjs`), rebuild `client.js`, and add regression mutants `M37`..`M42` in `checks/mutants/run.mjs` (covering AST rules, `assessment.mjs`, `manual.mjs`, `session-log.mjs`, and `digest.mjs`)
 - [x] 1.4 Verify `node --test tests/checks/gates/*.test.mjs tests/lib/gates/*.spec.mjs`, `pnpm test:census`, `pnpm test:mutants`, `pnpm verify`, and complete independent review
 
 ## 2. Sighting
