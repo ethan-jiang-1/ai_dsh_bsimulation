@@ -97,6 +97,7 @@ Read with [66-standalone](../guides/66-standalone.md) and [65-release](../guides
 - `Case-domain commands and helpers read and write through contained channels`
 - `Case lifecycle moves, identity transfers, and external outputs use shared operation skeletons`
 - `Case and JSON readers return discriminated ReadResult states without swallowing escapes`
+- `Core boundary modules declare nullable signatures, branded path types, and exhaustive switches`
 
 ## Human-facing protocol
 

@@ -138,6 +138,7 @@ block instead of scanning the whole table.
 | run-gates | Every case document read is contained | `tests/lib/gates/artifact-gates.spec.mjs` :: the final gate refuses a FINAL outside the case |
 | run-gates | Repository domain linter enforces case I/O and invariant boundaries via AST | `tests/checks/gates/document-only.test.mjs` :: a bare case read or write in any case-domain module fails no-raw-case-fs |
 | run-gates | AST domain linter enforces no-silent-error-collapse and no-unchecked-json-deref | `tests/checks/gates/document-only.test.mjs` :: no-silent-error-collapse and no-unchecked-json-deref catch silent collapse and raw JSON derefs |
+| run-gates | Static shape gate enforces strictNullChecks over core boundary modules | `tests/checks/gates/static-shapes.test.mjs` :: strictFiles check catches unguarded nullable dereferences and fails on missing strict targets |
 | deployment | Setup resolves the default workspace | `tests/cli/setup.e2e.mjs` :: setup --create makes a missing workspace and refuses without it |
 | deployment | Run-set discovery resolves a workspace | `tests/cli/read-path.e2e.mjs` :: an explicit workspace resolves to its runs container |
 | deployment | bsim start resolves a workspace and launches the profile | `tests/cli/start.e2e.mjs` :: start --dry-run plans the native profile launch with BSIM_WORKSPACE |
@@ -220,6 +221,7 @@ block instead of scanning the whole table.
 | run-protocol | Case-domain commands and helpers read and write through contained channels | `tests/lib/gates/artifact-gates.spec.mjs` :: appendContained refuses a symlinked leaf via O_NOFOLLOW and leaves outside targets intact |
 | run-protocol | Case lifecycle moves, identity transfers, and external outputs use shared operation skeletons | `tests/cli/adopt.e2e.mjs` :: adopt refuses a symlinked target workspace/runs parent and a symlinked source |
 | run-protocol | Case and JSON readers return discriminated ReadResult states without swallowing escapes | `tests/lib/method/read.spec.mjs` :: readTextResult and readJsonObject discriminate ok, absent, escaped, corrupt, and unreadable |
+| run-protocol | Core boundary modules declare nullable signatures, branded path types, and exhaustive switches | `tests/lib/method/read.spec.mjs` :: assertNever rejects unexpected discriminated variants |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/gates/scenario.spec.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/gates/scenario.spec.mjs` :: derived metrics need a formula and a B-* input |
 | scenario-model | Derived metrics use a registered formula | `tests/lib/method/calc.spec.mjs` :: the registered formulas compute their declared values |
