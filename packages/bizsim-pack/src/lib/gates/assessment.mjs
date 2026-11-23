@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { decisionRows } from '../ledger.mjs';
-import { caseFiles } from '../read.mjs';
+import { caseFiles, readJsonObject } from '../read.mjs';
 import { hasSection, hasSectionContent, headerValue, sectionBody } from '../md.mjs';
 import { readState } from '../state.mjs';
 import { parseDocument, registerRows } from '../document.mjs';
@@ -13,16 +13,24 @@ function decisionRowsOf(text) {
   return registerRows(parseDocument(text), /^D-\d+$/);
 }
 
-function sourceLedger(runDir) {
-  const files = caseFiles(runDir);
-  const file = path.join(runDir, 'basis/sources.json');
-  if (!files.exists(file)) return null;
-  try {
-    const data = JSON.parse(files.read(file));
-    return new Map((data.sources ?? []).map((source) => [source.source_id, source]));
-  } catch {
-    return new Map();
+function sourceLedger(runDir, errors) {
+  const result = readJsonObject(runDir, 'basis/sources.json');
+  if (!result.ok) {
+    if (result.status !== 'absent') {
+      errors.push(`basis/sources.json: ${result.error?.message ?? result.status}`);
+    }
+    return null;
   }
+  const sources = result.value.sources;
+  if (sources !== undefined && !Array.isArray(sources)) {
+    errors.push('basis/sources.json sources must be an array');
+    return null;
+  }
+  return new Map(
+    (sources ?? [])
+      .filter((source) => source && typeof source === 'object' && !Array.isArray(source))
+      .map((source) => [source.source_id, source]),
+  );
 }
 
 function checkSettlement(runDir, rows, errors) {
@@ -35,7 +43,7 @@ function checkSettlement(runDir, rows, errors) {
     if (seen.has(id)) errors.push(`${id} appears more than once in assessment/DECISIONS.md`);
     else seen.add(id);
   }
-  const sources = sourceLedger(runDir);
+  const sources = sourceLedger(runDir, errors);
   const ledger = decisionRows(runDir);
   const known = new Map(rows.map((cells) => [cells[0], cells]));
   for (const cells of rows) {

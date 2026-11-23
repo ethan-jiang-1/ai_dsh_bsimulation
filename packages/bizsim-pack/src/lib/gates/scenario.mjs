@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { computeMetric, numericBasisValues } from '../calc.mjs';
-import { caseFiles } from '../read.mjs';
+import { caseFiles, readJsonObject } from '../read.mjs';
 import { columnIndex, sectionTable } from '../md.mjs';
 import { readState } from '../state.mjs';
 
@@ -19,19 +19,14 @@ function numberFrom(value) {
 }
 
 function basisValues(runDir, errors) {
-  const files = caseFiles(runDir);
-  const file = path.join(runDir, 'basis/basis.json');
+  const result = readJsonObject(runDir, 'basis/basis.json');
   const values = new Map();
-  if (!files.exists(file)) {
-    errors.push('missing basis/basis.json for the calculator');
+  if (!result.ok) {
+    if (result.status === 'absent') errors.push('missing basis/basis.json for the calculator');
+    else errors.push(`basis.json: ${result.error?.message ?? result.status}`);
     return values;
   }
-  try {
-    const data = JSON.parse(files.read(file));
-    for (const [basisId, value] of numericBasisValues(data.items)) values.set(basisId, value);
-  } catch (error) {
-    errors.push(`basis.json: ${error.message}`);
-  }
+  for (const [basisId, value] of numericBasisValues(result.value.items)) values.set(basisId, value);
   return values;
 }
 

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { caseFiles } from '../read.mjs';
+import { caseFiles, readJsonObject } from '../read.mjs';
 import { hasSectionContent, sectionTable } from '../md.mjs';
 import { readRunState } from './read-state.mjs';
 import { parseDocument, registerRows } from '../document.mjs';
@@ -22,23 +22,18 @@ function sourceTokens(value) {
   return [...String(value ?? '').matchAll(/SRC-\d+/g)].map((match) => match[0]);
 }
 
-function readJson(files, file, errors, label) {
-  if (!files.exists(file)) {
-    errors.push(`missing ${label}`);
+function readJson(runDir, relFile, errors, label) {
+  const result = readJsonObject(runDir, relFile);
+  if (!result.ok) {
+    if (result.status === 'absent') errors.push(`missing ${label}`);
+    else errors.push(`${label}: ${result.error?.message ?? result.status}`);
     return null;
   }
-  try {
-    return JSON.parse(files.read(file));
-  } catch (error) {
-    errors.push(`${label}: ${error.message}`);
-    return null;
-  }
+  return result.value;
 }
 
 function checkLedger(runDir, errors) {
-  const files = caseFiles(runDir);
-  const file = path.join(runDir, 'basis/sources.json');
-  const data = readJson(files, file, errors, 'basis/sources.json');
+  const data = readJson(runDir, 'basis/sources.json', errors, 'basis/sources.json');
   if (!data) return new Set();
   if (data.schema !== 1) errors.push('basis/sources.json schema must be 1');
   if (!Array.isArray(data.sources) || data.sources.length === 0) {
@@ -156,20 +151,13 @@ function checkBasisRefs(runDir, ids, errors) {
     }
   }
 
-  const jsonFile = path.join(runDir, 'basis/basis.json');
-  if (files.exists(jsonFile)) {
-    try {
-      const data = JSON.parse(files.read(jsonFile));
-      if (Array.isArray(data.items)) {
-        for (const [index, item] of data.items.entries()) {
-          const label = item && typeof item.basis_id === 'string' ? item.basis_id : `items[${index}]`;
-          for (const token of tokens(item?.source_ref)) {
-            checkToken(token, ids, errors, `${label} source_ref`);
-          }
-        }
+  const basisRes = readJsonObject(runDir, 'basis/basis.json');
+  if (basisRes.ok && Array.isArray(basisRes.value.items)) {
+    for (const [index, item] of basisRes.value.items.entries()) {
+      const label = item && typeof item.basis_id === 'string' ? item.basis_id : `items[${index}]`;
+      for (const token of tokens(item?.source_ref)) {
+        checkToken(token, ids, errors, `${label} source_ref`);
       }
-    } catch {
-      // The basis gate names the JSON error; this gate only resolves tokens.
     }
   }
 }

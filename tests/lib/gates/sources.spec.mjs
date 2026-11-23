@@ -6,7 +6,7 @@ import path from 'node:path';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
-import { freshRun, writeBasis } from '../../helpers/run.mjs';
+import { freshRun, writeAssessment, writeBasis } from '../../helpers/run.mjs';
 import { readText, writeFile } from '../../helpers/paths.mjs';
 
 function read(runDir, rel) {
@@ -291,5 +291,19 @@ test('sources rejects an empty Coverage table', () => {
   const result = runGate(runDir, 'sources');
   assert.equal(result.ok, false, 'a header-only Coverage table must not satisfy the sources gate');
   assert.match(result.errors.join('; '), /Coverage/);
+});
+
+test('sources and assessment gates fail closed on non-object or corrupt basis/sources.json', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+  writeAssessment(runDir);
+  write(runDir, 'basis/sources.json', 'null\n');
+  const srcRes = runGate(runDir, 'sources');
+  assert.equal(srcRes.ok, false);
+  assert.match(srcRes.errors.join('; '), /must be a JSON object/);
+
+  const assessRes = runGate(runDir, 'assessment');
+  assert.equal(assessRes.ok, false);
+  assert.match(assessRes.errors.join('; '), /must be a JSON object/);
 });
 

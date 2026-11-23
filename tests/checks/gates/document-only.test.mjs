@@ -254,4 +254,40 @@ test('no-silent-error-collapse and no-unchecked-json-deref catch silent collapse
     violationsIn(checkedJson, 'packages/bizsim-pack/src/lib/pack.mjs'),
     [],
   );
+
+  const mapCatch = 'function f() { try { return x(); } catch { return new Map(); } }\n';
+  assert.match(
+    violationsIn(mapCatch, 'packages/bizsim-pack/src/lib/pack.mjs').join('; '),
+    /no-silent-error-collapse/,
+  );
+
+  const partialTailCatch = 'function f() { try { return x(); } catch (e) { if (e instanceof GrammarError) return { unreadable: true }; return null; } }\n';
+  assert.match(
+    violationsIn(partialTailCatch, 'packages/bizsim-pack/src/lib/pack.mjs').join('; '),
+    /no-silent-error-collapse/,
+  );
+
+  const assignFallbackCatch = 'function f() { let version = 1; try { version = x(); } catch { version = 1; } return version; }\n';
+  assert.match(
+    violationsIn(assignFallbackCatch, 'packages/bizsim-pack/src/lib/pack.mjs').join('; '),
+    /no-silent-error-collapse/,
+  );
+
+  const multiStmtJsonDeref = 'function itemsOf(raw) { const data = JSON.parse(raw); return data.items; }\n';
+  assert.match(
+    violationsIn(multiStmtJsonDeref, 'packages/bizsim-pack/src/lib/pack.mjs').join('; '),
+    /no-unchecked-json-deref/,
+  );
+
+  const guardedMultiStmtJson = [
+    'function itemsOf(raw) {',
+    '  const data = JSON.parse(raw);',
+    '  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("bad");',
+    '  return data.items;',
+    '}',
+  ].join('\n');
+  assert.deepEqual(
+    violationsIn(guardedMultiStmtJson, 'packages/bizsim-pack/src/lib/pack.mjs'),
+    [],
+  );
 });

@@ -530,33 +530,84 @@ function isSentinelReturn(expr) {
   if (ts.isIdentifier(expr) && expr.text === 'undefined') return true;
   if (ts.isArrayLiteralExpression(expr) && expr.elements.length === 0) return true;
   if (ts.isObjectLiteralExpression(expr) && expr.properties.length === 0) return true;
+  if (
+    ts.isNewExpression(expr)
+    && (!expr.arguments || expr.arguments.length === 0)
+    && ts.isIdentifier(expr.expression)
+    && (expr.expression.text === 'Map' || expr.expression.text === 'Set')
+  ) {
+    return true;
+  }
   return false;
 }
 
-function catchInspectsOrReports(block, errName) {
-  let handles = false;
+function isFallbackValue(expr) {
+  if (!expr) return false;
+  return ts.isNumericLiteral(expr);
+}
+
+function isSentinelAssign(stmt) {
+  if (!ts.isExpressionStatement(stmt)) return false;
+  const expr = stmt.expression;
+  return ts.isBinaryExpression(expr)
+    && expr.operatorToken.kind === ts.SyntaxKind.EqualsToken
+    && isFallbackValue(unwrapParens(expr.right));
+}
+
+function catchReportsError(block, errName) {
+  let reported = false;
   const check = (node) => {
-    if (handles) return;
-    if (ts.isThrowStatement(node)) { handles = true; return; }
-    if (errName) {
-      if (ts.isPropertyAccessExpression(node) && node.expression.getText() === errName) {
-        if (['code', 'name', 'status'].includes(node.name.text)) { handles = true; return; }
-      }
-      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword) {
-        if (node.left.getText() === errName) { handles = true; return; }
-      }
-      if (ts.isCallExpression(node)) {
-        const callText = node.getText();
-        if (callText.includes(errName) && (callText.includes('push') || callText.includes('warn') || callText.includes('error') || callText.includes('reject'))) {
-          handles = true;
-          return;
-        }
+    if (reported || ts.isFunctionLike(node)) return;
+    if (ts.isThrowStatement(node)) { reported = true; return; }
+    if (errName && ts.isCallExpression(node)) {
+      const callText = node.getText();
+      if (callText.includes(errName) && (callText.includes('push') || callText.includes('warn') || callText.includes('error') || callText.includes('reject'))) {
+        reported = true;
+        return;
       }
     }
     ts.forEachChild(node, check);
   };
   check(block);
-  return handles;
+  return reported;
+}
+
+function catchInspectsError(block, errName) {
+  let inspected = false;
+  const check = (node) => {
+    if (inspected || ts.isFunctionLike(node)) return;
+    if (errName) {
+      if (ts.isPropertyAccessExpression(node) && node.expression.getText() === errName) {
+        if (['code', 'name', 'status'].includes(node.name.text)) { inspected = true; return; }
+      }
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword) {
+        if (node.left.getText() === errName) { inspected = true; return; }
+      }
+    }
+    ts.forEachChild(node, check);
+  };
+  check(block);
+  return inspected;
+}
+
+function catchThrowsUnknown(block) {
+  let throws = false;
+  const walk = (node) => {
+    if (throws || ts.isFunctionLike(node)) return;
+    if (ts.isThrowStatement(node)) { throws = true; return; }
+    ts.forEachChild(node, walk);
+  };
+  walk(block);
+  return throws;
+}
+
+function reportSilentCollapse(sourceFile, rel, node, reason, out) {
+  const line = lineOf(sourceFile, node);
+  out.push({
+    line,
+    ruleId: 'no-silent-error-collapse',
+    message: `${rel}:${line}: [no-silent-error-collapse] — ${reason}`,
+  });
 }
 
 function checkSilentErrorCollapse(sourceFile, rel, out) {
@@ -566,21 +617,30 @@ function checkSilentErrorCollapse(sourceFile, rel, out) {
         ? node.catchClause.variableDeclaration.name.text
         : null;
       const block = node.catchClause.block;
-      if (!catchInspectsOrReports(block, errName)) {
-        const findReturns = (cur) => {
-          if (ts.isFunctionLike(cur)) return;
-          if (ts.isReturnStatement(cur) && isSentinelReturn(cur.expression)) {
-            const line = lineOf(sourceFile, cur);
-            out.push({
-              line,
-              ruleId: 'no-silent-error-collapse',
-              message: `${rel}:${line}: [no-silent-error-collapse] — catch returns sentinel without checking error.code/GrammarError or reporting error`,
-            });
-            return;
+      if (!catchReportsError(block, errName)) {
+        if (!catchInspectsError(block, errName)) {
+          const findFallbacks = (cur) => {
+            if (ts.isFunctionLike(cur)) return;
+            if (ts.isReturnStatement(cur) && isSentinelReturn(cur.expression)) {
+              reportSilentCollapse(sourceFile, rel, cur, 'catch returns sentinel without checking error.code/GrammarError or reporting error', out);
+              return;
+            }
+            if (isSentinelAssign(cur)) {
+              reportSilentCollapse(sourceFile, rel, cur, 'catch assigns default fallback without checking error.code/GrammarError or reporting error', out);
+              return;
+            }
+            ts.forEachChild(cur, findFallbacks);
+          };
+          findFallbacks(block);
+        } else if (!catchThrowsUnknown(block)) {
+          // Even when an earlier `if (error ...)` branch inspects a specific error subset,
+          // an unconditional tail `return <sentinel>` still hides unknown errors.
+          for (const stmt of block.statements) {
+            if (ts.isReturnStatement(stmt) && isSentinelReturn(stmt.expression)) {
+              reportSilentCollapse(sourceFile, rel, stmt, 'catch tail returns sentinel unconditionally after partial error check without rethrowing unknown errors', out);
+            }
           }
-          ts.forEachChild(cur, findReturns);
-        };
-        findReturns(block);
+        }
       }
     }
     ts.forEachChild(node, scan);
@@ -594,22 +654,117 @@ function unwrapParens(expr) {
   return cur;
 }
 
-function checkUncheckedJsonDeref(sourceFile, rel, out) {
-  const scan = (node) => {
-    if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
-      const base = unwrapParens(node.expression);
-      if (base && ts.isCallExpression(base) && base.expression.getText(sourceFile) === 'JSON.parse') {
-        const line = lineOf(sourceFile, node);
-        out.push({
-          line,
-          ruleId: 'no-unchecked-json-deref',
-          message: `${rel}:${line}: [no-unchecked-json-deref] — check parsed JSON object via readJsonObject/parseJsonObject before dereferencing`,
-        });
+function isJsonParseCall(expr, sourceFile) {
+  const base = unwrapParens(expr);
+  return Boolean(base && ts.isCallExpression(base) && base.expression.getText(sourceFile) === 'JSON.parse');
+}
+
+function hasObjectGuardInNode(node, varName, sourceFile) {
+  let guarded = false;
+  const walk = (cur) => {
+    if (guarded || ts.isFunctionLike(cur)) return;
+    if (ts.isPrefixUnaryExpression(cur) && cur.operator === ts.SyntaxKind.ExclamationToken) {
+      const inner = unwrapParens(cur.operand);
+      if (ts.isIdentifier(inner) && inner.text === varName) { guarded = true; return; }
+    }
+    if (ts.isTypeOfExpression(cur)) {
+      const inner = unwrapParens(cur.expression);
+      if (ts.isIdentifier(inner) && inner.text === varName) { guarded = true; return; }
+    }
+    if (ts.isCallExpression(cur) && cur.arguments.some((arg) => {
+      const a = unwrapParens(arg);
+      return ts.isIdentifier(a) && a.text === varName;
+    })) {
+      const callee = cur.expression.getText(sourceFile);
+      if (/^(?:isRecord|Array\.isArray|validate\w+)$/.test(callee)) { guarded = true; return; }
+    }
+    if (ts.isBinaryExpression(cur)) {
+      const l = unwrapParens(cur.left);
+      const r = unwrapParens(cur.right);
+      const isNullishCmp = (node) => node.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier(node) && node.text === 'undefined');
+      if ((ts.isIdentifier(l) && l.text === varName && isNullishCmp(r))
+        || (ts.isIdentifier(r) && r.text === varName && isNullishCmp(l))) {
+        guarded = true;
+        return;
       }
     }
-    ts.forEachChild(node, scan);
+    ts.forEachChild(cur, walk);
   };
-  scan(sourceFile);
+  walk(node);
+  return guarded;
+}
+
+function checkUncheckedJsonDeref(sourceFile, rel, out) {
+  const seen = new Set();
+  const report = (node) => {
+    const line = lineOf(sourceFile, node);
+    const key = `${line}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({
+      line,
+      ruleId: 'no-unchecked-json-deref',
+      message: `${rel}:${line}: [no-unchecked-json-deref] — check parsed JSON object via readJsonObject/parseJsonObject before dereferencing`,
+    });
+  };
+  const scanInline = (node) => {
+    if ((ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) && !node.questionDotToken) {
+      if (isJsonParseCall(node.expression, sourceFile)) report(node);
+    }
+    ts.forEachChild(node, scanInline);
+  };
+  scanInline(sourceFile);
+
+  const scanBlock = (stmts) => {
+    const unchecked = new Set();
+    const visitExpr = (cur) => {
+      if (ts.isFunctionLike(cur)) {
+        if (cur.body && ts.isBlock(cur.body)) scanBlock(cur.body.statements);
+        return;
+      }
+      if (hasObjectGuardInNode(cur, [...unchecked].find((name) => cur.getText(sourceFile).includes(name)) ?? '', sourceFile)) {
+        for (const name of [...unchecked]) {
+          if (hasObjectGuardInNode(cur, name, sourceFile)) unchecked.delete(name);
+        }
+      }
+      if ((ts.isPropertyAccessExpression(cur) || ts.isElementAccessExpression(cur)) && !cur.questionDotToken) {
+        const base = unwrapParens(cur.expression);
+        if (base && ts.isIdentifier(base) && unchecked.has(base.text)) {
+          report(cur);
+        }
+      }
+      ts.forEachChild(cur, visitExpr);
+    };
+    for (const stmt of stmts) {
+      if (ts.isVariableStatement(stmt)) {
+        for (const decl of stmt.declarationList.declarations) {
+          if (ts.isIdentifier(decl.name) && decl.initializer && isJsonParseCall(decl.initializer, sourceFile)) {
+            unchecked.add(decl.name.text);
+          } else if (decl.initializer) {
+            visitExpr(decl.initializer);
+          }
+        }
+        continue;
+      }
+      if (ts.isIfStatement(stmt)) {
+        for (const name of [...unchecked]) {
+          if (hasObjectGuardInNode(stmt.expression, name, sourceFile)) unchecked.delete(name);
+        }
+      }
+      if (ts.isBlock(stmt)) {
+        scanBlock(stmt.statements);
+        continue;
+      }
+      if (ts.isTryStatement(stmt)) {
+        scanBlock(stmt.tryBlock.statements);
+        if (stmt.catchClause) scanBlock(stmt.catchClause.block.statements);
+        if (stmt.finallyBlock) scanBlock(stmt.finallyBlock.statements);
+        continue;
+      }
+      visitExpr(stmt);
+    }
+  };
+  scanBlock(sourceFile.statements);
 }
 
 /** Structural and domain invariant violations in one module source, excluding reviewed line exemptions. */

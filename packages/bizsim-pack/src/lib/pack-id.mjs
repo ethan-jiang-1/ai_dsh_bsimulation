@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { packRoot } from './paths.mjs';
+import { parseJsonObject } from './read.mjs';
 import { stableStringify } from './value.mjs';
 
 /** Paths whose bytes identify the complete installed surface. */
@@ -144,7 +145,9 @@ function digestOf(root, manifest, surface, shipped = shippedFiles(root, manifest
 }
 
 export function packIdentity(root = packRoot()) {
-  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const parsed = parseJsonObject(fs.readFileSync(path.join(root, 'package.json'), 'utf8'), 'package.json');
+  if (!parsed.ok) throw parsed.error;
+  const manifest = parsed.value;
   return {
     name: manifest.name,
     version: manifest.version,

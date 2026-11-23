@@ -87,6 +87,21 @@ test('strictFiles check catches unguarded nullable dereferences and fails on mis
   assert.ok(Array.isArray(STRICT_FILES) && STRICT_FILES.length >= 10, 'STRICT_FILES lists the core boundary modules');
   assert.ok(STRICT_FILES.includes('packages/bizsim-pack/src/lib/brief-core.mjs'));
   assert.ok(STRICT_FILES.includes('packages/bizsim-pack/src/cockpit/process.mjs'));
+  for (const required of [
+    'packages/bizsim-pack/src/client/surfaces/settings.mjs',
+    'packages/bizsim-pack/src/client/surfaces/process.mjs',
+    'packages/bizsim-pack/src/client/surfaces/actions.mjs',
+    'packages/bizsim-pack/src/lib/digest.mjs',
+    'packages/bizsim-pack/src/lib/manual.mjs',
+    'packages/bizsim-pack/src/lib/ledger.mjs',
+    'packages/bizsim-pack/src/lib/session-log.mjs',
+    'packages/bizsim-pack/src/lib/calc.mjs',
+    'packages/bizsim-pack/src/lib/research.mjs',
+    'packages/bizsim-pack/src/hitl/egress.mjs',
+    'packages/bizsim-pack/src/cockpit/cases.mjs',
+  ]) {
+    assert.ok(STRICT_FILES.includes(required), `STRICT_FILES must include ${required}`);
+  }
 
   const root = tmp();
   fs.writeFileSync(

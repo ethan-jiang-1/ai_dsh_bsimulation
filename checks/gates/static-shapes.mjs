@@ -21,6 +21,17 @@ export const STRICT_FILES = [
   'packages/bizsim-pack/src/lib/case-ops.mjs',
   'packages/bizsim-pack/src/cockpit/projection.mjs',
   'packages/bizsim-pack/src/cockpit/process.mjs',
+  'packages/bizsim-pack/src/cockpit/cases.mjs',
+  'packages/bizsim-pack/src/lib/digest.mjs',
+  'packages/bizsim-pack/src/lib/manual.mjs',
+  'packages/bizsim-pack/src/lib/ledger.mjs',
+  'packages/bizsim-pack/src/lib/session-log.mjs',
+  'packages/bizsim-pack/src/lib/calc.mjs',
+  'packages/bizsim-pack/src/lib/research.mjs',
+  'packages/bizsim-pack/src/hitl/egress.mjs',
+  'packages/bizsim-pack/src/client/surfaces/settings.mjs',
+  'packages/bizsim-pack/src/client/surfaces/process.mjs',
+  'packages/bizsim-pack/src/client/surfaces/actions.mjs',
 ];
 
 function resolveTsc(tscPath) {

@@ -159,7 +159,8 @@ export function writeProfilePatch(file, text) {
   let mode = 0o644;
   try {
     mode = fs.statSync(file).mode & 0o777;
-  } catch {
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
     mode = 0o644;
   }
   const dir = path.dirname(file);
@@ -216,7 +217,13 @@ export function skillRootCheck(dir) {
       for (const skill of fs.readdirSync(skillsDir)) {
         if (fs.existsSync(path.join(skillsDir, skill, 'SKILL.md'))) skillFiles += 1;
       }
-    } catch {
+    } catch (error) {
+      if (error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR') {
+        return {
+          ok: false,
+          detail: `unreadable ${path.relative(dir, skillsDir)} in the installed pack: ${error.message}`,
+        };
+      }
       skillFiles = 0;
     }
     if (skillFiles === 0) emptyRoles.push(role);

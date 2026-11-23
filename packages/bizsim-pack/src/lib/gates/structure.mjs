@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { caseFiles, finalFile } from '../read.mjs';
+import { caseFiles, finalFile, readJsonObject } from '../read.mjs';
 import { basisDigest } from '../digest.mjs';
 import { hasDecisionTypeAt } from '../ledger.mjs';
 import { readState, sha256 } from '../state.mjs';
@@ -80,21 +80,19 @@ function compassErrors(compass, state) {
 
 /** A present BP.source.json note is data: it must match state and stay relative (BUG-153). */
 function bpNoteErrors(runDir, state) {
-  const files = caseFiles(runDir);
-  const file = path.join(runDir, 'input/BP.source.json');
-  if (!files.exists(file)) return [];
-  try {
-    const note = JSON.parse(files.read(file));
-    const errors = [];
-    if (note.schema !== 1) errors.push('input/BP.source.json schema is not 1');
-    if (note.sha256 !== state.bp_sha256) errors.push('input/BP.source.json sha256 does not match bp_sha256');
-    if (typeof note.name !== 'string' || note.name === '' || /[\\/]/.test(note.name)) {
-      errors.push('input/BP.source.json name is not a basename');
-    }
-    return errors;
-  } catch (error) {
-    return [`input/BP.source.json: ${error.message}`];
+  const result = readJsonObject(runDir, 'input/BP.source.json');
+  if (!result.ok) {
+    if (result.status === 'absent') return [];
+    return [`input/BP.source.json: ${result.error?.message ?? result.status}`];
   }
+  const note = result.value;
+  const errors = [];
+  if (note.schema !== 1) errors.push('input/BP.source.json schema is not 1');
+  if (note.sha256 !== state.bp_sha256) errors.push('input/BP.source.json sha256 does not match bp_sha256');
+  if (typeof note.name !== 'string' || note.name === '' || /[\\/]/.test(note.name)) {
+    errors.push('input/BP.source.json name is not a basename');
+  }
+  return errors;
 }
 
 /** The value of one `- <field>: <value>` compass line, or null. */
