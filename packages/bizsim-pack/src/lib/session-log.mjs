@@ -144,6 +144,10 @@ export function forEachSessionEvent(logPath, visit) {
         skipped += 1;
         continue;
       }
+      if (!event || typeof event !== 'object' || Array.isArray(event)) {
+        skipped += 1;
+        continue;
+      }
       count += 1;
       if (visit(event) === false) {
         stopped = true;
@@ -209,7 +213,9 @@ function firstSessionEvent(text) {
     if (!line.trim()) continue;
     try {
       const event = JSON.parse(line);
-      if (String(event.type ?? '') === 'session') return event;
+      if (event && typeof event === 'object' && !Array.isArray(event) && String(event.type ?? '') === 'session') {
+        return event;
+      }
     } catch {
       /* skip unreadable lines; the header is the first well-formed session row */
     }

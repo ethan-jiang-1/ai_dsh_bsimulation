@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-23
 severity: P2
-fix: none
+fix: session-log-non-object-rows
 ---
 
 # BUG-241: session-log-crashes-on-non-object-jsonl-row
@@ -64,11 +64,37 @@ EOF
 
 ## 红绿证据
 
-- 先红: 补丁合入前执行上述回归测试
-- 后绿: 修复后同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-241`
+- 先红: `node --test --test-name-pattern="skips non-object JSONL rows such as null, scalars, and arrays without crashing" tests/lib/evidence/session-log.spec.mjs` -> fail (`TypeError: Cannot read properties of null (reading 'type')`)
+- 后绿: `node --test tests/lib/evidence/session-log.spec.mjs tests/lib/evidence/trace.spec.mjs tests/lib/evidence/trace-run.spec.mjs` (full `tests/lib/evidence/*.spec.mjs`: 55/55) -> pass
+- 变异: `pnpm backlog:prove-red BUG-241-session-log-crashes-on-non-object-jsonl-row`
 
 ```diff
+diff --git b/packages/bizsim-pack/src/lib/session-log.mjs a/packages/bizsim-pack/src/lib/session-log.mjs
+index 33d7a08b..25724836 100644
+--- b/packages/bizsim-pack/src/lib/session-log.mjs
++++ a/packages/bizsim-pack/src/lib/session-log.mjs
+@@ -144,10 +144,6 @@ export function forEachSessionEvent(logPath, visit) {
+         skipped += 1;
+         continue;
+       }
+-      if (!event || typeof event !== 'object' || Array.isArray(event)) {
+-        skipped += 1;
+-        continue;
+-      }
+       count += 1;
+       if (visit(event) === false) {
+         stopped = true;
+@@ -213,9 +209,7 @@ function firstSessionEvent(text) {
+     if (!line.trim()) continue;
+     try {
+       const event = JSON.parse(line);
+-      if (event && typeof event === 'object' && !Array.isArray(event) && String(event.type ?? '') === 'session') {
+-        return event;
+-      }
++      if (String(event.type ?? '') === 'session') return event;
+     } catch {
+       /* skip unreadable lines; the header is the first well-formed session row */
+     }
 ```
 
 ## 修复关联

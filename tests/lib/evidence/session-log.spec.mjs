@@ -204,3 +204,24 @@ test('a line split across zstd frames parses once', () => {
   assert.equal(result.events, 1);
   assert.deepEqual(seen, [7]);
 });
+
+test('skips non-object JSONL rows such as null, scalars, and arrays without crashing', () => {
+  const file = tempFile('non-object-rows.v4.jsonl');
+  const rows = [
+    JSON.stringify({ type: 'session', cwd: '/tmp/ws', agentPreset: 'lead' }),
+    'null',
+    '123',
+    '"text"',
+    '[]',
+    JSON.stringify({ type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'ok' }] } } }),
+    JSON.stringify({ type: 'turn/end' }),
+  ];
+  fs.writeFileSync(file, `${rows.join('\n')}\n`, 'utf8');
+
+  const summary = summarizeSessionLog(file);
+  assert.equal(summary.skippedLines, 4);
+  assert.equal(summary.eventCount, 3);
+  assert.equal(summary.turnEnded, true);
+  assert.equal(sessionTimeline(file).length, 3);
+  assert.equal(findSessionEvent(file, (event) => event.type === 'turn/end')?.type, 'turn/end');
+});
