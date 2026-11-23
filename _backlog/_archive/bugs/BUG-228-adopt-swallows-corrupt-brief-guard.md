@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-23
 severity: P1
 fix: adopt-guard-contract
+review: agent
+reviewed: 2026-11-23
+reviewer: subagent:d6d3a731-6bef-4ea8-a59f-32aebf09297c
+review_note: backlog:prove-red BUG-228 RED then GREEN; subagent review PASS
 ---
 
 # BUG-228: decide adopt 吞掉损坏 DECISION.json 解析错误并绕过关键守卫
