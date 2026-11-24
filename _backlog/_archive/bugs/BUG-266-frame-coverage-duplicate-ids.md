@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: table-integrity
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:17f5140b-112d-4ed6-8143-cbc4339c1183
+review_note: backlog:prove-red BUG-266 RED then GREEN; frame and coverage tables now remember their ids
 ---
 
 # BUG-266: frame-coverage-duplicate-ids

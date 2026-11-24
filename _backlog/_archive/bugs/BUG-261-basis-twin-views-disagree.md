@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P1
 fix: table-integrity
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:17f5140b-112d-4ed6-8143-cbc4339c1183
+review_note: backlog:prove-red BUG-261 RED then GREEN; reviewer 17f5140b APPROVE; comparison normalized for backticks/whitespace and checkBasis split so the complexity allowlist entry is gone
 ---
 
 # BUG-261: basis-twin-views-disagree
