@@ -98,7 +98,7 @@ EOF
    for (const key of VERDICT_KEYS) {
      if (!(key in verdict)) errors.push(`${file} missing ${key}`);
    }
--  if (typeof verdict.lens !== 'string' || verdict.lens.trim() === '') {
+-  if ('lens' in verdict && (typeof verdict.lens !== 'string' || verdict.lens.trim() === '')) {
 -    errors.push(`${file}: lens is empty`);
 -  }
    if (typeof verdict.verdict !== 'string' || verdict.verdict.trim() === '') {
@@ -113,7 +113,7 @@ EOF
        try {
          const verdict = JSON.parse(files.read(path.join(dir, file)));
          verdicts.push(verdict.verdict);
--        if (typeof verdict.lens === 'string' && verdict.lens.trim() !== '') lenses.push(verdict.lens.trim());
+-        if (typeof verdict.lens === 'string' && verdict.lens.trim() !== '') lenses.push(verdict.lens.trim().toLowerCase());
          errors.push(...checkVerdict(file, verdict));
        } catch (error) {
          errors.push(`${file}: ${error.message}`);
