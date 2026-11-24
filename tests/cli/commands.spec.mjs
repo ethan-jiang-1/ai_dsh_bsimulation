@@ -255,3 +255,20 @@ test('digest and calc name a missing artifact instead of leaking ENOENT', () => 
     assert.match(result.stderr, /basis\/BASIS\.md is missing|basis\/basis\.json is missing|scenarios\/model\.json/);
   }
 });
+
+test('digest and calc name a directory artifact without a kernel errno', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  const basis = path.join(runDir, 'basis/BASIS.md');
+  fs.mkdirSync(basis, { recursive: true });
+  const digest = bsim(['digest', runDir]);
+  assert.notEqual(digest.status, 0);
+  assert.match(digest.stderr, /basis\/BASIS\.md is not a regular file/);
+  assert.doesNotMatch(digest.stderr, /EISDIR/);
+
+  const model = path.join(runDir, 'scenarios/model.json');
+  fs.mkdirSync(model, { recursive: true });
+  const calc = bsim(['calc', runDir]);
+  assert.notEqual(calc.status, 0);
+  assert.match(calc.stderr, /scenarios\/model\.json is not a regular file/);
+  assert.doesNotMatch(calc.stderr, /EISDIR/);
+});

@@ -1,7 +1,7 @@
 import { requireDir, validateFlags } from '../args.mjs';
 import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
 import { computeMetric, numericBasisValues } from '../../../src/lib/calc.mjs';
-import { describeReadFailure, readJsonObject } from '../../../src/lib/read.mjs';
+import { describeArtifactProblem, readJsonObject } from '../../../src/lib/read.mjs';
 import { writeAtomic } from '../../../src/lib/write.mjs';
 
 export const calc = {
@@ -16,13 +16,13 @@ export const calc = {
     if (!modelRes.ok) {
       throw new Error(modelRes.status === 'absent'
         ? 'scenarios/model.json is missing; this run has not reached the scenario phase'
-        : `scenarios/model.json: ${describeReadFailure(/** @type {any} */ (modelRes))}`);
+        : describeArtifactProblem('scenarios/model.json', modelRes));
     }
     const basisRes = readJsonObject(runDir, 'basis/basis.json');
     if (!basisRes.ok) {
       throw new Error(basisRes.status === 'absent'
         ? 'basis/basis.json is missing; this run has not reached the basis phase'
-        : `basis/basis.json: ${describeReadFailure(/** @type {any} */ (basisRes))}`);
+        : describeArtifactProblem('basis/basis.json', basisRes));
     }
     const model = modelRes.value;
     const basis = basisRes.value;

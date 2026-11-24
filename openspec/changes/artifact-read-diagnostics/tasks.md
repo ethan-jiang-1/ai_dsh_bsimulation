@@ -21,6 +21,7 @@
 - 证据坐标: `tests/cli/commands.spec.mjs`, `tests/cli/commands-errors.e2e.mjs`
 - 先红检查: 两个新回归在修复前失败（`ENOENT`/`EISDIR` 泄漏），修复后通过
 - 未执行的检查: 全量 test/mutants/verify（本批收尾统一执行）
+- 审查修正: 独立审查（subagent `84b88531`，CHANGES-REQUIRED）指出 digest/calc 在目录工件上仍透传 `EISDIR`、status 对 FEEDBACK 双重报告、`kind` 用 `lstat` 会把案内软链误判为 other；已在同一 change 内改用 `describeArtifactProblem`（不含 errno）、只由 `pendingBlockRequest` 报 FEEDBACK、`kind` 改为 `stat`（案内软链按目标类型），并补目录工件回归
 
 ## Deviation Register
 

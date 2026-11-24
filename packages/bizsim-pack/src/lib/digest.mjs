@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { findSection, parseDocument, splitRow, tableOf } from './document.mjs';
 import { readState, sha256 } from './state.mjs';
-import { caseFiles, describeReadFailure, parseJsonObject, readJsonObject, readTextResult } from './read.mjs';
+import { caseFiles, describeArtifactProblem, parseJsonObject, readJsonObject, readTextResult } from './read.mjs';
 
 /** The digest of one candidate PLAN, used by PEV-C binding. */
 export function planDigest(runDir, candidateId) {
@@ -71,13 +71,13 @@ export function basisDigest(runDir) {
   if (!basisRes.ok) {
     throw new Error(basisRes.status === 'absent'
       ? 'basis/BASIS.md is missing; this run has not reached the basis phase'
-      : `basis/BASIS.md: ${describeReadFailure(/** @type {any} */ (basisRes))}`);
+      : describeArtifactProblem('basis/BASIS.md', basisRes));
   }
   const jsonRes = readTextResult(runDir, 'basis/basis.json');
   if (!jsonRes.ok) {
     throw new Error(jsonRes.status === 'absent'
       ? 'basis/basis.json is missing; this run has not reached the basis phase'
-      : `basis/basis.json: ${describeReadFailure(/** @type {any} */ (jsonRes))}`);
+      : describeArtifactProblem('basis/basis.json', jsonRes));
   }
   const text = canonicalBasisText(basisRes.value, version);
   const json = jsonRes.value;

@@ -120,10 +120,10 @@ export const status = {
     const problems = [];
     // The compass reads these; a wrong-kind entry is a diagnostic, not silence.
     const compassFiles = caseFiles(runDir);
-    for (const rel of ['decisions/DECISIONS.md', 'human/FEEDBACK.md']) {
+    for (const rel of ['decisions/DECISIONS.md']) {
       const kind = compassFiles.kind(rel);
       if (kind !== 'missing' && kind !== 'file') {
-        const label = kind === 'dir' ? 'a directory' : kind === 'unreadable' ? 'unreadable' : `a ${kind} entry`;
+        const label = kind === 'dir' ? 'a directory' : 'unreadable';
         const line = `${rel} is ${label}, not a regular file`;
         if (!problems.includes(line)) problems.push(line);
       }

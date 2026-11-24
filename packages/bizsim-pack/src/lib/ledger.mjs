@@ -331,7 +331,7 @@ export function pendingBlockRequest(runDir, problems = null) {
   if (kind !== 'file') {
     // A directory or an unreadable entry is not "no pending block": it is an
     // artifact a caller may want to name.
-    if (Array.isArray(problems)) problems.push(`human/FEEDBACK.md is ${kind === 'dir' ? 'a directory' : kind}, not a regular file`);
+    if (Array.isArray(problems)) problems.push(`human/FEEDBACK.md is ${kind === 'dir' ? 'a directory' : 'unreadable'}, not a regular file`);
     return null;
   }
   let latest = null;
