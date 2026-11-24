@@ -307,3 +307,65 @@ test('sources and assessment gates fail closed on non-object or corrupt basis/so
   assert.match(assessRes.errors.join('; '), /must be a JSON object/);
 });
 
+
+test('SRC-1 is the BP: a drifted sha256, a non-bp kind, or an absent SRC-1 fails the sources gate', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+  const ledgerFile = path.join(runDir, 'basis/sources.json');
+  const mdFile = path.join(runDir, 'basis/BASIS.md');
+  const ledger = readJson(runDir, 'basis/sources.json');
+  const md = read(runDir, 'basis/BASIS.md');
+  const good = JSON.stringify(ledger, null, 2) + '\n';
+
+  // A drifted BP fingerprint in both views.
+  ledger.sources[0].sha256 = 'f'.repeat(64);
+  fs.writeFileSync(ledgerFile, JSON.stringify(ledger, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(mdFile, md.replace(ledger.sources[0].sha256, 'f'.repeat(64)), 'utf8');
+  const drifted = runGate(runDir, 'sources');
+  assert.equal(drifted.ok, false);
+  assert.match(drifted.errors.join('; '), /SRC-1.*bp_sha256/);
+
+  // A non-bp kind for the BP row.
+  const kind = JSON.parse(good);
+  kind.sources[0].kind = 'url';
+  kind.sources[0].sha256 = 'not_available';
+  fs.writeFileSync(ledgerFile, JSON.stringify(kind, null, 2) + '\n', 'utf8');
+  const kindRow = runGate(runDir, 'sources');
+  assert.equal(kindRow.ok, false);
+  assert.match(kindRow.errors.join('; '), /SRC-1.*kind bp/);
+
+  // The ledger renumbered away from SRC-1: both views agree, and it still fails.
+  const renamed = JSON.parse(good);
+  renamed.sources[0].source_id = 'SRC-2';
+  fs.writeFileSync(ledgerFile, JSON.stringify(renamed, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(mdFile, md.replaceAll('SRC-1', 'SRC-2'), 'utf8');
+  const absent = runGate(runDir, 'sources');
+  assert.equal(absent.ok, false);
+  assert.match(absent.errors.join('; '), /SRC-1 is missing/);
+});
+
+test('the Markdown Sources view rejects an unknown kind, readiness, or sensitivity, including secret', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+  const mdFile = path.join(runDir, 'basis/BASIS.md');
+  const original = read(runDir, 'basis/BASIS.md');
+
+  fs.writeFileSync(mdFile, original.replace('| SRC-1 | bp |', '| SRC-1 | nonsense_kind |'), 'utf8');
+  const kind = runGate(runDir, 'sources');
+  assert.equal(kind.ok, false);
+  assert.match(kind.errors.join('; '), /SRC-1 has unknown kind "nonsense_kind" in ## Sources/);
+
+  fs.writeFileSync(mdFile, original.replace('| evidence_ready |', '| ready_maybe |'), 'utf8');
+  const readiness = runGate(runDir, 'sources');
+  assert.equal(readiness.ok, false);
+  assert.match(readiness.errors.join('; '), /SRC-1 has unknown readiness "ready_maybe" in ## Sources/);
+
+  fs.writeFileSync(mdFile, original.replace('| internal |', '| secret |'), 'utf8');
+  const secret = runGate(runDir, 'sources');
+  assert.equal(secret.ok, false);
+  assert.match(secret.errors.join('; '), /SRC-1 is secret in ## Sources/);
+
+  fs.writeFileSync(mdFile, original, 'utf8');
+  const ok = runGate(runDir, 'sources');
+  assert.equal(ok.ok, true, ok.errors.join('; '));
+});

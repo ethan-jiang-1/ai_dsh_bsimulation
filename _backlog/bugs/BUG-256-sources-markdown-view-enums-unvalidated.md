@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: sources-ledger-bp-binding
 ---
 
 # BUG-256: sources-markdown-view-enums-unvalidated
@@ -77,12 +77,64 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="the Markdown Sources view rejects an unknown kind, readiness, or sensitivity, including secret" tests/lib/gates/sources.spec.mjs` -> fail
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-256-sources-markdown-view-enums-unvalidated`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/gates/sources.mjs
++++ b/packages/bizsim-pack/src/lib/gates/sources.mjs
+@@ -32,19 +32,6 @@
+   return result.value;
+ }
+ 
+-/** The declared values of one source, shared by the JSON ledger and its Markdown view. */
+-function checkSourceFields(errors, label, source, where) {
+-  if (!KINDS.includes(source.kind)) errors.push(`${label} has unknown kind "${source.kind}"${where}`);
+-  if (!READINESS.includes(source.readiness)) errors.push(`${label} has unknown readiness "${source.readiness}"${where}`);
+-  if (!SENSITIVITY.includes(source.sensitivity)) errors.push(`${label} has unknown sensitivity "${source.sensitivity}"${where}`);
+-  if (source.sha256 !== 'not_available' && !/^[a-f0-9]{64}$/.test(source.sha256 ?? '')) {
+-    errors.push(`${label} sha256 must be 64 hex or not_available${where}`);
+-  }
+-  if (source.sensitivity === 'secret') {
+-    errors.push(`${label} is secret${where}; a secret source must not enter the run bundle`);
+-  }
+-}
+-
+ /**
+  * `SRC-1` is the BP: the ledger's own BP fingerprint must be the fingerprint the
+  * run froze. Two views that agree with each other but not with `state.bp_sha256`
+@@ -90,7 +77,15 @@
+     for (const key of SOURCE_COLUMNS) {
+       if (typeof source[key] !== 'string' || source[key].trim() === '') errors.push(`${label} has no ${key}`);
+     }
+-    checkSourceFields(errors, label, source, '');
++    if (!KINDS.includes(source.kind)) errors.push(`${label} has unknown kind "${source.kind}"`);
++    if (!READINESS.includes(source.readiness)) errors.push(`${label} has unknown readiness "${source.readiness}"`);
++    if (!SENSITIVITY.includes(source.sensitivity)) errors.push(`${label} has unknown sensitivity "${source.sensitivity}"`);
++    if (source.sha256 !== 'not_available' && !/^[a-f0-9]{64}$/.test(source.sha256 ?? '')) {
++      errors.push(`${label} sha256 must be 64 hex or not_available`);
++    }
++    if (source.sensitivity === 'secret') {
++      errors.push(`${label} is secret; a secret source must not enter the run bundle`);
++    }
+   }
+   checkBpBinding(data.sources, state, errors);
+   return ids;
+@@ -124,13 +119,6 @@
+         errors.push(`${id} has no ${name} in ## Sources`);
+       }
+     }
+-    const cell = (name) => (columns[name] >= 0 ? String(row[columns[name]] ?? '').trim() : '');
+-    checkSourceFields(errors, id, {
+-      kind: cell('kind'),
+-      readiness: cell('readiness'),
+-      sensitivity: cell('sensitivity'),
+-      sha256: cell('sha256'),
+-    }, ' in ## Sources');
+   }
+   for (const id of ids) if (!markdownIds.has(id)) errors.push(`${id} is missing from ## Sources`);
+   for (const id of markdownIds) if (!ids.has(id)) errors.push(`${id} is missing from basis/sources.json`);
 ```
 
 ## 修复关联

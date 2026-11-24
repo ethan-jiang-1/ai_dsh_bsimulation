@@ -635,7 +635,7 @@
     },
     "tests/lib/gates/sources.spec.mjs": {
       "lane": "spec",
-      "tests": 14
+      "tests": 16
     },
     "tests/lib/host/host-apply.spec.mjs": {
       "lane": "spec",

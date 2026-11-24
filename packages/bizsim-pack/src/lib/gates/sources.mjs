@@ -32,7 +32,40 @@ function readJson(runDir, relFile, errors, label) {
   return result.value;
 }
 
-function checkLedger(runDir, errors) {
+/** The declared values of one source, shared by the JSON ledger and its Markdown view. */
+function checkSourceFields(errors, label, source, where) {
+  if (!KINDS.includes(source.kind)) errors.push(`${label} has unknown kind "${source.kind}"${where}`);
+  if (!READINESS.includes(source.readiness)) errors.push(`${label} has unknown readiness "${source.readiness}"${where}`);
+  if (!SENSITIVITY.includes(source.sensitivity)) errors.push(`${label} has unknown sensitivity "${source.sensitivity}"${where}`);
+  if (source.sha256 !== 'not_available' && !/^[a-f0-9]{64}$/.test(source.sha256 ?? '')) {
+    errors.push(`${label} sha256 must be 64 hex or not_available${where}`);
+  }
+  if (source.sensitivity === 'secret') {
+    errors.push(`${label} is secret${where}; a secret source must not enter the run bundle`);
+  }
+}
+
+/**
+ * `SRC-1` is the BP: the ledger's own BP fingerprint must be the fingerprint the
+ * run froze. Two views that agree with each other but not with `state.bp_sha256`
+ * are still a drifted provenance chain.
+ */
+function checkBpBinding(sources, state, errors) {
+  const bp = sources.find((source) => source && source.source_id === 'SRC-1');
+  if (!bp) {
+    errors.push('SRC-1 is missing: the BP is the first source');
+    return;
+  }
+  if (bp.kind !== 'bp') errors.push(`SRC-1 must be the BP source (kind bp), not "${bp.kind}"`);
+  const expected = typeof state?.bp_sha256 === 'string' ? state.bp_sha256 : '';
+  if (!expected) {
+    errors.push('state.bp_sha256 is missing; SRC-1 cannot be verified against the frozen BP');
+    return;
+  }
+  if (bp.sha256 !== expected) errors.push('SRC-1 sha256 does not match state.bp_sha256');
+}
+
+function checkLedger(runDir, errors, state) {
   const data = readJson(runDir, 'basis/sources.json', errors, 'basis/sources.json');
   if (!data) return new Set();
   if (data.schema !== 1) errors.push('basis/sources.json schema must be 1');
@@ -57,16 +90,9 @@ function checkLedger(runDir, errors) {
     for (const key of SOURCE_COLUMNS) {
       if (typeof source[key] !== 'string' || source[key].trim() === '') errors.push(`${label} has no ${key}`);
     }
-    if (!KINDS.includes(source.kind)) errors.push(`${label} has unknown kind "${source.kind}"`);
-    if (!READINESS.includes(source.readiness)) errors.push(`${label} has unknown readiness "${source.readiness}"`);
-    if (!SENSITIVITY.includes(source.sensitivity)) errors.push(`${label} has unknown sensitivity "${source.sensitivity}"`);
-    if (source.sha256 !== 'not_available' && !/^[a-f0-9]{64}$/.test(source.sha256 ?? '')) {
-      errors.push(`${label} sha256 must be 64 hex or not_available`);
-    }
-    if (source.sensitivity === 'secret') {
-      errors.push(`${label} is secret; a secret source must not enter the run bundle`);
-    }
+    checkSourceFields(errors, label, source, '');
   }
+  checkBpBinding(data.sources, state, errors);
   return ids;
 }
 
@@ -98,6 +124,13 @@ function checkSourceTable(runDir, ids, errors) {
         errors.push(`${id} has no ${name} in ## Sources`);
       }
     }
+    const cell = (name) => (columns[name] >= 0 ? String(row[columns[name]] ?? '').trim() : '');
+    checkSourceFields(errors, id, {
+      kind: cell('kind'),
+      readiness: cell('readiness'),
+      sensitivity: cell('sensitivity'),
+      sha256: cell('sha256'),
+    }, ' in ## Sources');
   }
   for (const id of ids) if (!markdownIds.has(id)) errors.push(`${id} is missing from ## Sources`);
   for (const id of markdownIds) if (!ids.has(id)) errors.push(`${id} is missing from basis/sources.json`);
@@ -195,7 +228,7 @@ export function checkSources(runDir) {
     return { ok: true, errors: [], legacy: true, note: 'legacy: no run_schema_version' };
   }
   const errors = [];
-  const ids = checkLedger(runDir, errors);
+  const ids = checkLedger(runDir, errors, state);
   checkSourceTable(runDir, ids, errors);
   checkCoverage(runDir, errors);
   checkBasisRefs(runDir, ids, errors);

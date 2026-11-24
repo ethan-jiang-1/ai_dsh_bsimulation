@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P1
-fix: none
+fix: sources-ledger-bp-binding
 ---
 
 # BUG-253: sources-src1-bp-provenance-unverified
@@ -102,12 +102,59 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="SRC-1 is the BP: a drifted sha256, a non-bp kind, or an absent SRC-1 fails the sources gate" tests/lib/gates/sources.spec.mjs` -> fail
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-253-sources-src1-bp-provenance-unverified`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+--- a/packages/bizsim-pack/src/lib/gates/sources.mjs
++++ b/packages/bizsim-pack/src/lib/gates/sources.mjs
+@@ -45,27 +45,7 @@
+   }
+ }
+ 
+-/**
+- * `SRC-1` is the BP: the ledger's own BP fingerprint must be the fingerprint the
+- * run froze. Two views that agree with each other but not with `state.bp_sha256`
+- * are still a drifted provenance chain.
+- */
+-function checkBpBinding(sources, state, errors) {
+-  const bp = sources.find((source) => source && source.source_id === 'SRC-1');
+-  if (!bp) {
+-    errors.push('SRC-1 is missing: the BP is the first source');
+-    return;
+-  }
+-  if (bp.kind !== 'bp') errors.push(`SRC-1 must be the BP source (kind bp), not "${bp.kind}"`);
+-  const expected = typeof state?.bp_sha256 === 'string' ? state.bp_sha256 : '';
+-  if (!expected) {
+-    errors.push('state.bp_sha256 is missing; SRC-1 cannot be verified against the frozen BP');
+-    return;
+-  }
+-  if (bp.sha256 !== expected) errors.push('SRC-1 sha256 does not match state.bp_sha256');
+-}
+-
+-function checkLedger(runDir, errors, state) {
++function checkLedger(runDir, errors) {
+   const data = readJson(runDir, 'basis/sources.json', errors, 'basis/sources.json');
+   if (!data) return new Set();
+   if (data.schema !== 1) errors.push('basis/sources.json schema must be 1');
+@@ -92,7 +72,6 @@
+     }
+     checkSourceFields(errors, label, source, '');
+   }
+-  checkBpBinding(data.sources, state, errors);
+   return ids;
+ }
+ 
+@@ -228,7 +207,7 @@
+     return { ok: true, errors: [], legacy: true, note: 'legacy: no run_schema_version' };
+   }
+   const errors = [];
+-  const ids = checkLedger(runDir, errors, state);
++  const ids = checkLedger(runDir, errors);
+   checkSourceTable(runDir, ids, errors);
+   checkCoverage(runDir, errors);
+   checkBasisRefs(runDir, ids, errors);
 ```
 
 ## 修复关联
