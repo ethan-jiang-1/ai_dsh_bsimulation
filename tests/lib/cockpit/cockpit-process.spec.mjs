@@ -384,3 +384,20 @@ test('a human_review_required validation verdict is never truncated to human', (
   assert.equal(projection.reliability.validation.verdict, 'human_review_required');
   assert.equal(projection.reliability.validation.state, 'human_review_required');
 });
+
+test('the process and projection documents report a directory artifact as unreadable instead of throwing', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  const ledger = path.join(runDir, 'decisions/DECISIONS.md');
+  const saved = fs.readFileSync(ledger, 'utf8');
+  fs.rmSync(ledger);
+  fs.mkdirSync(ledger);
+  const state = readState(runDir);
+  let process = null;
+  let projection = null;
+  assert.doesNotThrow(() => { process = buildProcessDetail(runDir, state); });
+  assert.doesNotThrow(() => { projection = buildProjection(runDir); });
+  assert.ok(process.errors.some((line) => /decisions\/DECISIONS\.md/.test(line)), 'the process names the artifact');
+  assert.ok(projection.errors.some((line) => /decisions\/DECISIONS\.md/.test(line)), 'the projection names the artifact');
+  fs.rmdirSync(ledger);
+  fs.writeFileSync(ledger, saved, 'utf8');
+});

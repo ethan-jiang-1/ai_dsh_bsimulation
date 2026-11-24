@@ -105,6 +105,15 @@ export function describeReadFailure(result) {
 }
 
 /**
+ * An artifact read that the caller can report as data: a grammar violation or an
+ * fs failure (EISDIR, EACCES, ENOTDIR). A programming error is not one.
+ * @param {any} error
+ */
+export function isArtifactReadError(error) {
+  return error?.name === 'GrammarError' || typeof error?.code === 'string';
+}
+
+/**
  * A reader bound to one case root. Every method takes the case-relative or
  * absolute path the caller already builds; the containment walk decides.
  * @param {string} runDir
@@ -123,6 +132,24 @@ export function caseFiles(runDir) {
     },
     read(target) {
       return fs.readFileSync(contained(target), 'utf8');
+    },
+    /**
+     * The entry kind of a contained path: `file`, `dir`, `other`, or `missing`.
+     * A gate that requires a *regular file* asks this, not `exists`: a directory
+     * exists but is not the artifact.
+     */
+    kind(target) {
+      const resolved = contained(target);
+      let stat = null;
+      try {
+        stat = fs.lstatSync(resolved);
+      } catch (error) {
+        if (isMissingFsError(error)) return 'missing';
+        throw error;
+      }
+      if (stat.isFile()) return 'file';
+      if (stat.isDirectory()) return 'dir';
+      return 'other';
     },
     stat(target) {
       const resolved = contained(target);

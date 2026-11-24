@@ -152,9 +152,18 @@ export function checkStructure(runDir) {
   }
   const v8 = Boolean(state && Number.isInteger(state.run_schema_version) && state.run_schema_version >= 8);
   const required = v8 ? v8Required(state) : LEGACY_REQUIRED;
+  // "Exists" must mean "is a regular file": a directory (or another entry type)
+  // at a required path would either crash the next read or silently pass.
+  const wrongType = [];
   for (const rel of required) {
-    if (!files.exists(path.join(runDir, rel))) errors.push(`missing ${rel}`);
+    const kind = files.kind(path.join(runDir, rel));
+    if (kind === 'missing') errors.push(`missing ${rel}`);
+    else if (kind !== 'file') {
+      wrongType.push(rel);
+      errors.push(`${rel} is a ${kind === 'dir' ? 'directory' : kind}, not a regular file`);
+    }
   }
+  if (wrongType.length > 0) return { ok: false, errors };
   if (state) {
     // The record is compared even when the state lost its version: a record that
     // declares one is evidence against reading the run as legacy.

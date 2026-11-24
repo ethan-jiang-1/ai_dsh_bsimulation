@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { basisCounts } from './basis-counts.mjs';
-import { caseFiles, finalFile, readJsonObject } from '../lib/read.mjs';
+import { caseFiles, finalFile, isArtifactReadError, readJsonObject } from '../lib/read.mjs';
 import { comparisonSet, decisionRows, retryExhausted } from '../lib/decisions.mjs';
 import { GrammarError, parseDocument } from '../lib/document.mjs';
 import { validationVerdict } from '../lib/md.mjs';
@@ -70,6 +70,18 @@ function aggregateGates(rows) {
   return [...byGate.values()];
 }
 
+/** `comparisonSet` reads the decisions ledger; an unreadable one is data, not a crash. */
+function safeComparisonSet(runDir, errors) {
+  try {
+    return comparisonSet(runDir);
+  } catch (error) {
+    if (!isArtifactReadError(error)) throw error;
+    const line = `decisions/DECISIONS.md: ${error.message}`;
+    if (!errors.includes(line)) errors.push(line);
+    return null;
+  }
+}
+
 /** Parse the decisions ledger (HITL records), newest last, through the shared reader. */
 function parseHitl(runDir, errors) {
   try {
@@ -83,11 +95,10 @@ function parseHitl(runDir, errors) {
       status: row.status,
     }));
   } catch (error) {
-    if (error instanceof GrammarError) {
-      errors.push(`decisions/DECISIONS.md: ${error.message}`);
-      return [];
-    }
-    throw error;
+    // A directory or an unreadable ledger is reportable data for the surface.
+    if (!isArtifactReadError(error)) throw error;
+    errors.push(`decisions/DECISIONS.md: ${error.message}`);
+    return [];
   }
 }
 
@@ -124,10 +135,10 @@ function readVerdicts(runDir, errors) {
 }
 
 /** The candidate ids whose real `candidates/<id>/pev/c` lane the process may show. */
-function candidateLaneIds(runDir, state) {
+function candidateLaneIds(runDir, state, errors) {
   let set = null;
   try {
-    set = comparisonSet(runDir);
+    set = safeComparisonSet(runDir, errors);
   } catch {
     set = null;
   }
@@ -141,7 +152,7 @@ function pevIterations(runDir, state, errors) {
   const lanes = [
     { dir: path.join(runDir, 'pev/a'), label: 'pev/a' },
     { dir: path.join(runDir, 'pev/c'), label: 'pev/c' },
-    ...candidateLaneIds(runDir, state).map((id) => ({
+    ...candidateLaneIds(runDir, state, errors).map((id) => ({
       dir: path.join(runDir, 'candidates', id, 'pev/c'),
       label: `candidates/${id}/pev/c`,
     })),
@@ -404,7 +415,7 @@ export function buildProcessDetail(runDir, state) {
   const artifacts = phaseArtifacts(runDir, state, verdicts, pev, errors);
   const basis = basisSummary(runDir, errors);
   const distribution = verdictDistribution(verdicts);
-  const members = comparisonSet(runDir);
+  const members = safeComparisonSet(runDir, errors);
   const exhausted = members !== null && retryExhausted(runDir, members);
   const phases = phaseStates(state, hitl, exhausted).map((phase) => {
     const withGates = {

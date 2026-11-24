@@ -954,3 +954,22 @@ test('pev gate still requires a Next section when the Disposition table is absen
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /pev\/a\/iter-1: DISPOSITION\.md has no ## Next/);
 });
+
+test('structure fails when a required path is a directory instead of a regular file', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+  const healthy = runGate(runDir, 'structure');
+  assert.equal(healthy.ok, true, healthy.errors.join('; '));
+
+  for (const rel of ['RUN.md', 'RUN_RECORD.md', 'frame/GOAL.md', 'CURRENT.md']) {
+    const target = path.join(runDir, rel);
+    const saved = fs.readFileSync(target, 'utf8');
+    fs.rmSync(target);
+    fs.mkdirSync(target);
+    const result = runGate(runDir, 'structure');
+    assert.equal(result.ok, false, `${rel} as a directory fails the gate`);
+    assert.match(result.errors.join('; '), new RegExp(`${rel.replace(/\./g, '\\.')} is a directory`), rel);
+    fs.rmdirSync(target);
+    fs.writeFileSync(target, saved, 'utf8');
+  }
+});

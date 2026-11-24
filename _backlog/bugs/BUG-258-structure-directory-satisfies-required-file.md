@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P1
-fix: none
+fix: regular-file-existence
 ---
 
 # BUG-258: structure-directory-satisfies-required-file
@@ -81,12 +81,64 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="structure fails when a required path is a directory instead of a regular file" tests/lib/gates/artifact-gates.spec.mjs` -> fail
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-258-structure-directory-satisfies-required-file`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/gates/structure.mjs a/packages/bizsim-pack/src/lib/gates/structure.mjs
+index 53e7bbc1..fa3b458c 100644
+--- b/packages/bizsim-pack/src/lib/gates/structure.mjs
++++ a/packages/bizsim-pack/src/lib/gates/structure.mjs
+@@ -152,18 +152,9 @@ export function checkStructure(runDir) {
+   }
+   const v8 = Boolean(state && Number.isInteger(state.run_schema_version) && state.run_schema_version >= 8);
+   const required = v8 ? v8Required(state) : LEGACY_REQUIRED;
+-  // "Exists" must mean "is a regular file": a directory (or another entry type)
+-  // at a required path would either crash the next read or silently pass.
+-  const wrongType = [];
+   for (const rel of required) {
+-    const kind = files.kind(path.join(runDir, rel));
+-    if (kind === 'missing') errors.push(`missing ${rel}`);
+-    else if (kind !== 'file') {
+-      wrongType.push(rel);
+-      errors.push(`${rel} is a ${kind === 'dir' ? 'directory' : kind}, not a regular file`);
+-    }
++    if (!files.exists(path.join(runDir, rel))) errors.push(`missing ${rel}`);
+   }
+-  if (wrongType.length > 0) return { ok: false, errors };
+   if (state) {
+     // The record is compared even when the state lost its version: a record that
+     // declares one is evidence against reading the run as legacy.
+diff --git b/packages/bizsim-pack/src/lib/read.mjs a/packages/bizsim-pack/src/lib/read.mjs
+index a6e0188d..947d8302 100644
+--- b/packages/bizsim-pack/src/lib/read.mjs
++++ a/packages/bizsim-pack/src/lib/read.mjs
+@@ -133,24 +124,6 @@ export function caseFiles(runDir) {
+     read(target) {
+       return fs.readFileSync(contained(target), 'utf8');
+     },
+-    /**
+-     * The entry kind of a contained path: `file`, `dir`, `other`, or `missing`.
+-     * A gate that requires a *regular file* asks this, not `exists`: a directory
+-     * exists but is not the artifact.
+-     */
+-    kind(target) {
+-      const resolved = contained(target);
+-      let stat = null;
+-      try {
+-        stat = fs.lstatSync(resolved);
+-      } catch (error) {
+-        if (isMissingFsError(error)) return 'missing';
+-        throw error;
+-      }
+-      if (stat.isFile()) return 'file';
+-      if (stat.isDirectory()) return 'dir';
+-      return 'other';
+-    },
+     stat(target) {
+       const resolved = contained(target);
+       try {
 ```
 
 ## 修复关联

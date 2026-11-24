@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { basisCounts } from './basis-counts.mjs';
 import { isRunDir } from '../host/workspace.mjs';
-import { caseFiles, finalFile, readJsonObject } from '../lib/read.mjs';
+import { caseFiles, finalFile, isArtifactReadError, readJsonObject } from '../lib/read.mjs';
 import { comparisonSet, retryExhausted } from '../lib/decisions.mjs';
 import { DECISION_OPTIONS, DECISION_PHASES, latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
 import { readState } from '../lib/state.mjs';
@@ -17,6 +17,30 @@ import { validationVerdict } from '../lib/md.mjs';
  * @param {string} rel
  * @param {RegExp | null} [matcher]
  */
+/** `comparisonSet` reads the decisions ledger; an unreadable one is data, not a crash. */
+function safeComparisonSet(runDir, errors) {
+  try {
+    return comparisonSet(runDir);
+  } catch (error) {
+    if (!isArtifactReadError(error)) throw error;
+    const line = `decisions/DECISIONS.md: ${error.message}`;
+    if (!errors.includes(line)) errors.push(line);
+    return null;
+  }
+}
+
+/** `latestDecision` reads the decisions ledger; an unreadable one is data, not a crash. */
+function safeLatestDecision(runDir, type, phases, errors) {
+  try {
+    return latestDecision(runDir, type, phases);
+  } catch (error) {
+    if (!isArtifactReadError(error)) throw error;
+    const line = `decisions/DECISIONS.md: ${error.message}`;
+    if (!errors.includes(line)) errors.push(line);
+    return null;
+  }
+}
+
 function countTableRows(runDir, errors, rel, matcher = null) {
   const file = path.join(runDir, rel);
   const files = caseFiles(runDir);
@@ -26,11 +50,9 @@ function countTableRows(runDir, errors, rel, matcher = null) {
     if (matcher) return registerRows(doc, matcher).length;
     return tableRows(doc).length;
   } catch (error) {
-    if (error instanceof GrammarError) {
-      errors.push(`${rel}: ${error.message}`);
-      return 0;
-    }
-    throw error;
+    if (!isArtifactReadError(error)) throw error;
+    errors.push(`${rel}: ${error.message}`);
+    return 0;
   }
 }
 
@@ -80,8 +102,8 @@ function panelStats(runDir, errors) {
 }
 
 /** The candidates whose PEV-C lane the projection may read: the confirmed set, else the active slot. */
-function candidateLaneIds(runDir, state) {
-  const set = comparisonSet(runDir);
+function candidateLaneIds(runDir, state, errors) {
+  const set = safeComparisonSet(runDir, errors);
   if (set && set.length > 0) return set;
   return state?.active_candidate ? [state.active_candidate] : [];
 }
@@ -96,7 +118,7 @@ function latestValidation(runDir, state, errors) {
   const lanes = [
     { dir: path.join(runDir, 'pev/a'), lane: 'a', candidate: null },
     { dir: path.join(runDir, 'pev/c'), lane: 'c', candidate: null },
-    ...candidateLaneIds(runDir, state).map((id) => ({
+    ...candidateLaneIds(runDir, state, errors).map((id) => ({
       dir: path.join(runDir, 'candidates', id, 'pev/c'),
       lane: 'c',
       candidate: id,
@@ -193,7 +215,7 @@ function processLevel(runType) {
 }
 
 /** The checkpoint a human still owes, or null; exported for the cases home. */
-export function pendingHitl(runDir, state) {
+export function pendingHitl(runDir, state, errors = []) {
   const phase = state.phase;
   const due = (type) => !latestDecision(runDir, type, DECISION_PHASES[type] ?? null);
   const options = (type) => DECISION_OPTIONS[type].join('|');
@@ -214,7 +236,7 @@ export function pendingHitl(runDir, state) {
   }
   // An exhausted candidate route must never look like a pending H2: the CLI
   // refuses the disposition, so presenting the four options would mislead.
-  const members = comparisonSet(runDir);
+  const members = safeComparisonSet(runDir, errors);
   const exhausted = members !== null && retryExhausted(runDir, members);
   if (exhausted && (phase === 'reviewed' || phase === 'validated')) {
     return {
@@ -230,12 +252,19 @@ export function pendingHitl(runDir, state) {
   return null;
 }
 
-function refusal(runDir) {
+function refusal(runDir, errors) {
   const block = pendingBlockRequest(runDir);
   if (block) return ['block requested: a human must record block_disposition'];
-  const route = latestDecision(runDir, 'review_route');
+  let route = null;
+  try {
+    route = latestDecision(runDir, 'review_route');
+  } catch (error) {
+    if (!isArtifactReadError(error)) throw error;
+    const line = `decisions/DECISIONS.md: ${error.message}`;
+    if (!errors.includes(line)) errors.push(line);
+  }
   if (route?.option === 'stop') return ['review_route: stop'];
-  const members = comparisonSet(runDir);
+  const members = safeComparisonSet(runDir, errors);
   if (members && retryExhausted(runDir, members)) {
     return ['retry cap exhausted: the candidate route is terminal-blocked; no H2 or FINAL in this run (human review or a new case)'];
   }
@@ -258,8 +287,15 @@ export function buildProjection(runDir) {
   const errors = status.errors.filter((error) => /^assessment\/DECISION\.json:|^state:/.test(error));
   const sources = sourceIds(runDir);
   if (sources === null) errors.push('basis/sources.json: unreadable or malformed');
-  const record = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated', 'closed']);
-  const hitl = pendingHitl(runDir, state);
+  const record = safeLatestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated', 'closed'], errors);
+  let hitl = null;
+  try {
+    hitl = pendingHitl(runDir, state, errors);
+  } catch (error) {
+    if (!isArtifactReadError(error)) throw error;
+    const line = `decisions/DECISIONS.md: ${error.message}`;
+    if (!errors.includes(line)) errors.push(line);
+  }
   return {
     run: {
       id: state.run_id,
@@ -276,7 +312,7 @@ export function buildProjection(runDir) {
     process: {
       level: processLevel(state.run_type),
       steps: processEvidence(runDir, state),
-      refusals: refusal(runDir),
+      refusals: refusal(runDir, errors),
       gates: phaseGates(state.run_type, state.phase),
       conditions: brief?.instrument?.validation?.conditions ?? [],
     },

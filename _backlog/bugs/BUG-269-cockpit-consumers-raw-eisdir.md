@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: regular-file-existence
 ---
 
 # BUG-269: cockpit-consumers-raw-eisdir
@@ -75,12 +75,256 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="the process and projection documents report a directory artifact as unreadable instead of throwing" tests/lib/cockpit/cockpit-process.spec.mjs` -> fail
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-269-cockpit-consumers-raw-eisdir`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/cockpit/process.mjs a/packages/bizsim-pack/src/cockpit/process.mjs
+index 2ec38642..6aa7f335 100644
+--- b/packages/bizsim-pack/src/cockpit/process.mjs
++++ a/packages/bizsim-pack/src/cockpit/process.mjs
+@@ -1,6 +1,6 @@
+ import path from 'node:path';
+ import { basisCounts } from './basis-counts.mjs';
+-import { caseFiles, finalFile, isArtifactReadError, readJsonObject } from '../lib/read.mjs';
++import { caseFiles, finalFile, readJsonObject } from '../lib/read.mjs';
+ import { comparisonSet, decisionRows, retryExhausted } from '../lib/decisions.mjs';
+ import { GrammarError, parseDocument } from '../lib/document.mjs';
+ import { validationVerdict } from '../lib/md.mjs';
+@@ -70,18 +70,6 @@ function aggregateGates(rows) {
+   return [...byGate.values()];
+ }
+ 
+-/** `comparisonSet` reads the decisions ledger; an unreadable one is data, not a crash. */
+-function safeComparisonSet(runDir, errors) {
+-  try {
+-    return comparisonSet(runDir);
+-  } catch (error) {
+-    if (!isArtifactReadError(error)) throw error;
+-    const line = `decisions/DECISIONS.md: ${error.message}`;
+-    if (!errors.includes(line)) errors.push(line);
+-    return null;
+-  }
+-}
+-
+ /** Parse the decisions ledger (HITL records), newest last, through the shared reader. */
+ function parseHitl(runDir, errors) {
+   try {
+@@ -95,10 +83,11 @@ function parseHitl(runDir, errors) {
+       status: row.status,
+     }));
+   } catch (error) {
+-    // A directory or an unreadable ledger is reportable data for the surface.
+-    if (!isArtifactReadError(error)) throw error;
+-    errors.push(`decisions/DECISIONS.md: ${error.message}`);
+-    return [];
++    if (error instanceof GrammarError) {
++      errors.push(`decisions/DECISIONS.md: ${error.message}`);
++      return [];
++    }
++    throw error;
+   }
+ }
+ 
+@@ -135,10 +124,10 @@ function readVerdicts(runDir, errors) {
+ }
+ 
+ /** The candidate ids whose real `candidates/<id>/pev/c` lane the process may show. */
+-function candidateLaneIds(runDir, state, errors) {
++function candidateLaneIds(runDir, state) {
+   let set = null;
+   try {
+-    set = safeComparisonSet(runDir, errors);
++    set = comparisonSet(runDir);
+   } catch {
+     set = null;
+   }
+@@ -152,7 +141,7 @@ function pevIterations(runDir, state, errors) {
+   const lanes = [
+     { dir: path.join(runDir, 'pev/a'), label: 'pev/a' },
+     { dir: path.join(runDir, 'pev/c'), label: 'pev/c' },
+-    ...candidateLaneIds(runDir, state, errors).map((id) => ({
++    ...candidateLaneIds(runDir, state).map((id) => ({
+       dir: path.join(runDir, 'candidates', id, 'pev/c'),
+       label: `candidates/${id}/pev/c`,
+     })),
+@@ -415,7 +404,7 @@ export function buildProcessDetail(runDir, state) {
+   const artifacts = phaseArtifacts(runDir, state, verdicts, pev, errors);
+   const basis = basisSummary(runDir, errors);
+   const distribution = verdictDistribution(verdicts);
+-  const members = safeComparisonSet(runDir, errors);
++  const members = comparisonSet(runDir);
+   const exhausted = members !== null && retryExhausted(runDir, members);
+   const phases = phaseStates(state, hitl, exhausted).map((phase) => {
+     const withGates = {
+diff --git b/packages/bizsim-pack/src/cockpit/projection.mjs a/packages/bizsim-pack/src/cockpit/projection.mjs
+index 6d7c9e92..b5df88a3 100644
+--- b/packages/bizsim-pack/src/cockpit/projection.mjs
++++ a/packages/bizsim-pack/src/cockpit/projection.mjs
+@@ -1,7 +1,7 @@
+ import path from 'node:path';
+ import { basisCounts } from './basis-counts.mjs';
+ import { isRunDir } from '../host/workspace.mjs';
+-import { caseFiles, finalFile, isArtifactReadError, readJsonObject } from '../lib/read.mjs';
++import { caseFiles, finalFile, readJsonObject } from '../lib/read.mjs';
+ import { comparisonSet, retryExhausted } from '../lib/decisions.mjs';
+ import { DECISION_OPTIONS, DECISION_PHASES, latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
+ import { readState } from '../lib/state.mjs';
+@@ -17,30 +17,6 @@ import { validationVerdict } from '../lib/md.mjs';
+  * @param {string} rel
+  * @param {RegExp | null} [matcher]
+  */
+-/** `comparisonSet` reads the decisions ledger; an unreadable one is data, not a crash. */
+-function safeComparisonSet(runDir, errors) {
+-  try {
+-    return comparisonSet(runDir);
+-  } catch (error) {
+-    if (!isArtifactReadError(error)) throw error;
+-    const line = `decisions/DECISIONS.md: ${error.message}`;
+-    if (!errors.includes(line)) errors.push(line);
+-    return null;
+-  }
+-}
+-
+-/** `latestDecision` reads the decisions ledger; an unreadable one is data, not a crash. */
+-function safeLatestDecision(runDir, type, phases, errors) {
+-  try {
+-    return latestDecision(runDir, type, phases);
+-  } catch (error) {
+-    if (!isArtifactReadError(error)) throw error;
+-    const line = `decisions/DECISIONS.md: ${error.message}`;
+-    if (!errors.includes(line)) errors.push(line);
+-    return null;
+-  }
+-}
+-
+ function countTableRows(runDir, errors, rel, matcher = null) {
+   const file = path.join(runDir, rel);
+   const files = caseFiles(runDir);
+@@ -50,9 +26,11 @@ function countTableRows(runDir, errors, rel, matcher = null) {
+     if (matcher) return registerRows(doc, matcher).length;
+     return tableRows(doc).length;
+   } catch (error) {
+-    if (!isArtifactReadError(error)) throw error;
+-    errors.push(`${rel}: ${error.message}`);
+-    return 0;
++    if (error instanceof GrammarError) {
++      errors.push(`${rel}: ${error.message}`);
++      return 0;
++    }
++    throw error;
+   }
+ }
+ 
+@@ -102,8 +80,8 @@ function panelStats(runDir, errors) {
+ }
+ 
+ /** The candidates whose PEV-C lane the projection may read: the confirmed set, else the active slot. */
+-function candidateLaneIds(runDir, state, errors) {
+-  const set = safeComparisonSet(runDir, errors);
++function candidateLaneIds(runDir, state) {
++  const set = comparisonSet(runDir);
+   if (set && set.length > 0) return set;
+   return state?.active_candidate ? [state.active_candidate] : [];
+ }
+@@ -118,7 +96,7 @@ function latestValidation(runDir, state, errors) {
+   const lanes = [
+     { dir: path.join(runDir, 'pev/a'), lane: 'a', candidate: null },
+     { dir: path.join(runDir, 'pev/c'), lane: 'c', candidate: null },
+-    ...candidateLaneIds(runDir, state, errors).map((id) => ({
++    ...candidateLaneIds(runDir, state).map((id) => ({
+       dir: path.join(runDir, 'candidates', id, 'pev/c'),
+       lane: 'c',
+       candidate: id,
+@@ -215,7 +193,7 @@ function processLevel(runType) {
+ }
+ 
+ /** The checkpoint a human still owes, or null; exported for the cases home. */
+-export function pendingHitl(runDir, state, errors = []) {
++export function pendingHitl(runDir, state) {
+   const phase = state.phase;
+   const due = (type) => !latestDecision(runDir, type, DECISION_PHASES[type] ?? null);
+   const options = (type) => DECISION_OPTIONS[type].join('|');
+@@ -236,7 +214,7 @@ export function pendingHitl(runDir, state, errors = []) {
+   }
+   // An exhausted candidate route must never look like a pending H2: the CLI
+   // refuses the disposition, so presenting the four options would mislead.
+-  const members = safeComparisonSet(runDir, errors);
++  const members = comparisonSet(runDir);
+   const exhausted = members !== null && retryExhausted(runDir, members);
+   if (exhausted && (phase === 'reviewed' || phase === 'validated')) {
+     return {
+@@ -252,19 +230,12 @@ export function pendingHitl(runDir, state, errors = []) {
+   return null;
+ }
+ 
+-function refusal(runDir, errors) {
++function refusal(runDir) {
+   const block = pendingBlockRequest(runDir);
+   if (block) return ['block requested: a human must record block_disposition'];
+-  let route = null;
+-  try {
+-    route = latestDecision(runDir, 'review_route');
+-  } catch (error) {
+-    if (!isArtifactReadError(error)) throw error;
+-    const line = `decisions/DECISIONS.md: ${error.message}`;
+-    if (!errors.includes(line)) errors.push(line);
+-  }
++  const route = latestDecision(runDir, 'review_route');
+   if (route?.option === 'stop') return ['review_route: stop'];
+-  const members = safeComparisonSet(runDir, errors);
++  const members = comparisonSet(runDir);
+   if (members && retryExhausted(runDir, members)) {
+     return ['retry cap exhausted: the candidate route is terminal-blocked; no H2 or FINAL in this run (human review or a new case)'];
+   }
+@@ -287,15 +258,8 @@ export function buildProjection(runDir) {
+   const errors = status.errors.filter((error) => /^assessment\/DECISION\.json:|^state:/.test(error));
+   const sources = sourceIds(runDir);
+   if (sources === null) errors.push('basis/sources.json: unreadable or malformed');
+-  const record = safeLatestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated', 'closed'], errors);
+-  let hitl = null;
+-  try {
+-    hitl = pendingHitl(runDir, state, errors);
+-  } catch (error) {
+-    if (!isArtifactReadError(error)) throw error;
+-    const line = `decisions/DECISIONS.md: ${error.message}`;
+-    if (!errors.includes(line)) errors.push(line);
+-  }
++  const record = latestDecision(runDir, 'candidate_disposition', ['reviewed', 'validated', 'closed']);
++  const hitl = pendingHitl(runDir, state);
+   return {
+     run: {
+       id: state.run_id,
+@@ -312,7 +276,7 @@ export function buildProjection(runDir) {
+     process: {
+       level: processLevel(state.run_type),
+       steps: processEvidence(runDir, state),
+-      refusals: refusal(runDir, errors),
++      refusals: refusal(runDir),
+       gates: phaseGates(state.run_type, state.phase),
+       conditions: brief?.instrument?.validation?.conditions ?? [],
+     },
+diff --git b/packages/bizsim-pack/src/lib/read.mjs a/packages/bizsim-pack/src/lib/read.mjs
+index a6e0188d..947d8302 100644
+--- b/packages/bizsim-pack/src/lib/read.mjs
++++ a/packages/bizsim-pack/src/lib/read.mjs
+@@ -104,15 +104,6 @@ export function describeReadFailure(result) {
+   }
+ }
+ 
+-/**
+- * An artifact read that the caller can report as data: a grammar violation or an
+- * fs failure (EISDIR, EACCES, ENOTDIR). A programming error is not one.
+- * @param {any} error
+- */
+-export function isArtifactReadError(error) {
+-  return error?.name === 'GrammarError' || typeof error?.code === 'string';
+-}
+-
+ /**
+  * A reader bound to one case root. Every method takes the case-relative or
+  * absolute path the caller already builds; the containment walk decides.
 ```
 
 ## 修复关联
