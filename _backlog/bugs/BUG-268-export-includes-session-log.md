@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: pack-identity-and-export
 ---
 
 # BUG-268: export-includes-session-log
@@ -79,12 +79,65 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="export never includes a DSH session log even when one sits inside the case" tests/cli/export.e2e.mjs` -> fail
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-268-export-includes-session-log`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/case-export.mjs a/packages/bizsim-pack/src/lib/case-export.mjs
+index 397bd62b..d48b5c42 100644
+--- b/packages/bizsim-pack/src/lib/case-export.mjs
++++ a/packages/bizsim-pack/src/lib/case-export.mjs
+@@ -1,4 +1,3 @@
+-import { isSessionLogName } from './session-log.mjs';
+ import path from 'node:path';
+ import crypto from 'node:crypto';
+ import {
+@@ -49,7 +48,7 @@ export function exportCase(runDir, { out = null, noHistory = false, force = fals
+   return withExternalCaseOutput(
+     { caseDir: source, out, defaultOut, force, label: 'export target' },
+     (target) => {
+-      const files = collectCaseFiles(source, { skipNames: SKIP_NAMES, skipSuffixes: SKIP_SUFFIX, skipNamesMatch: isSessionLogName, noHistory });
++      const files = collectCaseFiles(source, { skipNames: SKIP_NAMES, skipSuffixes: SKIP_SUFFIX, noHistory });
+       const manifest = {
+         schema: MANIFEST_SCHEMA,
+         kind: 'bizsim-case',
+diff --git b/packages/bizsim-pack/src/lib/case-ops.mjs a/packages/bizsim-pack/src/lib/case-ops.mjs
+index cda39c40..e698d5e7 100644
+--- b/packages/bizsim-pack/src/lib/case-ops.mjs
++++ a/packages/bizsim-pack/src/lib/case-ops.mjs
+@@ -74,14 +74,13 @@ export function countRegularTree(dir) {
+  * @param {string} runDir
+  * @param {{ skipNames?: Set<string>, skipSuffixes?: string[], noHistory?: boolean }} [options]
+  */
+-export function collectCaseFiles(runDir, { skipNames = new Set(), skipSuffixes = [], skipNamesMatch = null, noHistory = false } = {}) {
++export function collectCaseFiles(runDir, { skipNames = new Set(), skipSuffixes = [], noHistory = false } = {}) {
+   const entries = [];
+   const walk = (rel) => {
+     const dir = path.join(runDir, rel);
+     for (const name of fs.readdirSync(dir).sort()) {
+       const childRel = rel ? `${rel}/${name}` : name;
+       if (skipNames.has(name) || skipSuffixes.some((suffix) => name.endsWith(suffix))) continue;
+-      if (typeof skipNamesMatch === 'function' && skipNamesMatch(name)) continue;
+       if (noHistory && (childRel === 'history' || childRel.startsWith('history/'))) continue;
+       const abs = path.join(runDir, childRel);
+       const stat = fs.lstatSync(abs);
+diff --git b/packages/bizsim-pack/src/lib/session-log.mjs a/packages/bizsim-pack/src/lib/session-log.mjs
+index da7f75b3..33d7a08b 100644
+--- b/packages/bizsim-pack/src/lib/session-log.mjs
++++ a/packages/bizsim-pack/src/lib/session-log.mjs
+@@ -13,11 +13,6 @@ export const LOG_CANDIDATES = SUPPORTED_GENERATIONS.flatMap((generation) => [
+ const SESSION_ID = /^session-[A-Za-z0-9-]+$/;
+ const LOG_NAME = /^session\.(v\d+)\.jsonl(?:\.zstd)?$/;
+ 
+-/** A file name that is a DSH session log (the case tree must never carry one). */
+-export function isSessionLogName(name) {
+-  return LOG_NAME.test(String(name));
+-}
+-
+ function validSessionId(sessionId) {
+   return typeof sessionId === 'string' && SESSION_ID.test(sessionId);
+ }
 ```
 
 ## 修复关联

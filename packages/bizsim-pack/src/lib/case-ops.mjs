@@ -74,13 +74,14 @@ export function countRegularTree(dir) {
  * @param {string} runDir
  * @param {{ skipNames?: Set<string>, skipSuffixes?: string[], noHistory?: boolean }} [options]
  */
-export function collectCaseFiles(runDir, { skipNames = new Set(), skipSuffixes = [], noHistory = false } = {}) {
+export function collectCaseFiles(runDir, { skipNames = new Set(), skipSuffixes = [], skipNamesMatch = null, noHistory = false } = {}) {
   const entries = [];
   const walk = (rel) => {
     const dir = path.join(runDir, rel);
     for (const name of fs.readdirSync(dir).sort()) {
       const childRel = rel ? `${rel}/${name}` : name;
       if (skipNames.has(name) || skipSuffixes.some((suffix) => name.endsWith(suffix))) continue;
+      if (typeof skipNamesMatch === 'function' && skipNamesMatch(name)) continue;
       if (noHistory && (childRel === 'history' || childRel.startsWith('history/'))) continue;
       const abs = path.join(runDir, childRel);
       const stat = fs.lstatSync(abs);

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { assertAgentPack, checkAgentPack } from '../../../packages/bizsim-pack/src/lib/gates/agent-pack.mjs';
 import { readState, mutateState, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { bsim, freshRun } from '../../helpers/run.mjs';
+import { compareAgentPack, packIdentity } from '../../../packages/bizsim-pack/src/lib/pack-id.mjs';
 
 test('a v10 run records the pack and passes the pack gate', () => {
   const runDir = freshRun();
@@ -54,4 +55,15 @@ test('a v9 run is unpinned, not passed as compatible', () => {
   assert.doesNotThrow(() => assertAgentPack(runDir));
   const status = bsim(['status', runDir]);
   assert.match(status.stderr, /unpinned/);
+});
+
+test('a different agent_pack name or asset digest is a mismatch', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  const state = readState(runDir);
+  const recorded = state.agent_pack;
+  const current = packIdentity();
+  assert.equal(compareAgentPack(recorded, current).status, 'match');
+  assert.equal(compareAgentPack({ ...recorded, name: 'other-pack' }, current).status, 'mismatch');
+  assert.equal(compareAgentPack({ ...recorded, assetsDigest: 'f'.repeat(64) }, current).status, 'mismatch');
+  assert.equal(compareAgentPack({ ...recorded, version: '0.0.1' }, current).status, 'mismatch');
 });

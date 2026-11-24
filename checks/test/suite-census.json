@@ -259,7 +259,7 @@
     },
     "tests/cli/export.e2e.mjs": {
       "lane": "e2e",
-      "tests": 13
+      "tests": 15
     },
     "tests/cli/frame-decision.e2e.mjs": {
       "lane": "e2e",
@@ -587,7 +587,7 @@
     },
     "tests/lib/gates/agent-pack.e2e.mjs": {
       "lane": "e2e",
-      "tests": 3
+      "tests": 4
     },
     "tests/lib/gates/artifact-gates.spec.mjs": {
       "lane": "spec",

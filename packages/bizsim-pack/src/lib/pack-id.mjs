@@ -185,7 +185,11 @@ function acceptedMatches(accepted, recorded, current) {
 export function compareAgentPack(recorded, current = packIdentity(), accepted = null) {
   if (!recorded) return { status: 'unpinned', current };
   const digest = caseDigest(recorded, current);
-  if (digest.recorded === digest.current && recorded.version === current.version) {
+  // Identity is the whole tuple: name, version, behavior digest, asset digest.
+  // A behaviour match alone let a renamed or asset-swapped pack pass.
+  const sameName = recorded.name === current.name;
+  const sameAssets = (recorded.assetsDigest ?? null) === (current.assetsDigest ?? null);
+  if (digest.recorded === digest.current && recorded.version === current.version && sameName && sameAssets) {
     return { status: 'match', recorded, current, digest: digest.kind };
   }
   if (acceptedMatches(accepted, recorded, current)) {

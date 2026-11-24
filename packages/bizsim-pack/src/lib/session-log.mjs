@@ -13,6 +13,11 @@ export const LOG_CANDIDATES = SUPPORTED_GENERATIONS.flatMap((generation) => [
 const SESSION_ID = /^session-[A-Za-z0-9-]+$/;
 const LOG_NAME = /^session\.(v\d+)\.jsonl(?:\.zstd)?$/;
 
+/** A file name that is a DSH session log (the case tree must never carry one). */
+export function isSessionLogName(name) {
+  return LOG_NAME.test(String(name));
+}
+
 function validSessionId(sessionId) {
   return typeof sessionId === 'string' && SESSION_ID.test(sessionId);
 }

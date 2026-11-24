@@ -1,3 +1,4 @@
+import { isSessionLogName } from './session-log.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {
@@ -48,7 +49,7 @@ export function exportCase(runDir, { out = null, noHistory = false, force = fals
   return withExternalCaseOutput(
     { caseDir: source, out, defaultOut, force, label: 'export target' },
     (target) => {
-      const files = collectCaseFiles(source, { skipNames: SKIP_NAMES, skipSuffixes: SKIP_SUFFIX, noHistory });
+      const files = collectCaseFiles(source, { skipNames: SKIP_NAMES, skipSuffixes: SKIP_SUFFIX, skipNamesMatch: isSessionLogName, noHistory });
       const manifest = {
         schema: MANIFEST_SCHEMA,
         kind: 'bizsim-case',

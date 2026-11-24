@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: pack-identity-and-export
 ---
 
 # BUG-267: pack-gate-ignores-name-and-digests
@@ -80,12 +80,28 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="a different agent_pack name or asset digest is a mismatch" tests/lib/gates/agent-pack.e2e.mjs` -> fail
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-267-pack-gate-ignores-name-and-digests`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/pack-id.mjs a/packages/bizsim-pack/src/lib/pack-id.mjs
+index 3cc40bcb..c9a2acee 100644
+--- b/packages/bizsim-pack/src/lib/pack-id.mjs
++++ a/packages/bizsim-pack/src/lib/pack-id.mjs
+@@ -185,11 +185,7 @@ function acceptedMatches(accepted, recorded, current) {
+ export function compareAgentPack(recorded, current = packIdentity(), accepted = null) {
+   if (!recorded) return { status: 'unpinned', current };
+   const digest = caseDigest(recorded, current);
+-  // Identity is the whole tuple: name, version, behavior digest, asset digest.
+-  // A behaviour match alone let a renamed or asset-swapped pack pass.
+-  const sameName = recorded.name === current.name;
+-  const sameAssets = (recorded.assetsDigest ?? null) === (current.assetsDigest ?? null);
+-  if (digest.recorded === digest.current && recorded.version === current.version && sameName && sameAssets) {
++  if (digest.recorded === digest.current && recorded.version === current.version) {
+     return { status: 'match', recorded, current, digest: digest.kind };
+   }
+   if (acceptedMatches(accepted, recorded, current)) {
 ```
 
 ## 修复关联
