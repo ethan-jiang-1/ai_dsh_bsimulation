@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P1
 fix: brief-pipeline-closure
@@ -66,11 +66,27 @@ EOF
 
 ## 红绿证据
 
-- 先红: 补丁合入前执行上述回归测试
-- 后绿: 修复后同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-250`
+<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
+- 先红: `node --test --test-name-pattern="validateBrief and checkBrief reject non-object items in against.dissent and against.red_team" tests/lib/gates/brief.e2e.mjs` -> fail（修复前 `validateBrief`/`readRegion` 行为导致断言失败）
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-250-brief-validate-against-allows-null-elements`（反向补丁见下）
 
 ```diff
+diff --git b/packages/bizsim-pack/src/lib/brief-core.mjs a/packages/bizsim-pack/src/lib/brief-core.mjs
+index 80206a59..3f480899 100644
+--- b/packages/bizsim-pack/src/lib/brief-core.mjs
++++ a/packages/bizsim-pack/src/lib/brief-core.mjs
+@@ -190,10 +190,6 @@ function validateChange(change, runType, fail) {
+ function validateAgainst(against, runType, fail) {
+   const dissent = array(against.dissent);
+   const redTeam = array(against.red_team);
+-  // Every downstream renderer reads item.claim/item.lens and item.failure_mode
+-  // directly, so a non-object row is a validator defect, not a renderer one.
+-  for (const [index, item] of dissent.entries()) if (!isObject(item)) fail(`against.dissent[${index}]`, 'must be an object');
+-  for (const [index, item] of redTeam.entries()) if (!isObject(item)) fail(`against.red_team[${index}]`, 'must be an object');
+   if (runType === 'stress_test' && dissent.length === 0 && redTeam.length === 0) {
+     fail('against', 'a stress_test needs one dissent or red-team kill criterion');
+   }
 ```
 
 ## 修复关联

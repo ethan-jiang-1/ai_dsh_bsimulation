@@ -1,5 +1,5 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P1
 fix: brief-pipeline-closure
@@ -80,11 +80,187 @@ EOF
 
 ## 红绿证据
 
-- 先红: 补丁合入前执行上述回归测试
-- 后绿: 修复后同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-251`
+<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
+- 先红: `node --test --test-name-pattern="writeBrief preserves inline-code mentions and escapes change-table pipes cleanly across checkBrief" tests/lib/gates/brief.e2e.mjs` -> fail（修复前 `validateBrief`/`readRegion` 行为导致断言失败）
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-251-brief-render-inline-code-region-and-pipe-break`（反向补丁见下）
 
 ```diff
+diff --git b/packages/bizsim-pack/src/lib/brief-render.mjs a/packages/bizsim-pack/src/lib/brief-render.mjs
+index 9cbb4344..c3b906e4 100644
+--- b/packages/bizsim-pack/src/lib/brief-render.mjs
++++ a/packages/bizsim-pack/src/lib/brief-render.mjs
+@@ -1,6 +1,6 @@
+ import fs from 'node:fs';
+ import path from 'node:path';
+-import { GrammarError, RULE, keyLines, normalizeLines, parseDocument, scanStructure } from './document.mjs';
++import { GrammarError, keyLines, parseDocument, scanFences } from './document.mjs';
+ import { assertContainedPath } from './paths.mjs';
+ import { readState } from './state.mjs';
+ import { writeTransaction } from './write.mjs';
+@@ -33,46 +33,37 @@ function lineSlices(raw) {
+   return slices;
+ }
+ 
+-/**
+- * The marked region in a rendered document, or null. A marker counts only as
+- * structure: a standalone line that is neither fenced nor swallowed by an HTML
+- * comment. An inline-code mention of the marker is prose, not a region opening.
+- * Fails closed on G4/G21.
+- */
++/** The unfenced marked region in a rendered document, or null (fails closed on G4). */
+ export function readRegion(documentText) {
+   const raw = String(documentText ?? '');
+   const slices = lineSlices(raw);
+-  const lines = normalizeLines(raw);
+-  const { fences, issues } = scanStructure(lines);
++  const { flags, issues } = scanFences(slices.map((item) => item.line));
+   if (issues[0]) throw new GrammarError(issues[0].rule, issues[0].message);
+-  // The marker is itself an HTML comment, so "is this line a comment" cannot
+-  // discriminate it from a hidden mention; "was a comment still open when this
+-  // line began" can.
+-  const insideComment = (index) => index > 0
+-    && scanStructure(lines.slice(0, index)).issues.some((issue) => issue.rule === RULE.COMMENT);
+-  const markerAt = (index, marker) => !fences[index]
+-    && lines[index] !== undefined
+-    && lines[index].trim() === marker
+-    && !insideComment(index);
+   let startSlice = -1;
++  let startInLine = -1;
+   for (let index = 0; index < slices.length; index += 1) {
+-    if (markerAt(index, REGION_START)) {
++    if (flags[index]) continue;
++    const hit = slices[index].line.indexOf(REGION_START);
++    if (hit >= 0) {
+       startSlice = index;
++      startInLine = hit;
+       break;
+     }
+   }
+   if (startSlice < 0) return null;
+-  const startInLine = lines[startSlice].indexOf(REGION_START);
+   const start = slices[startSlice].start + startInLine;
+   for (let index = startSlice; index < slices.length; index += 1) {
+-    if (!markerAt(index, REGION_END)) continue;
+-    const hit = lines[index].indexOf(REGION_END);
+-    const endOffset = slices[index].start + hit;
+-    return {
+-      start,
+-      end: endOffset + REGION_END.length,
+-      body: raw.slice(start + REGION_START.length, endOffset).trim(),
+-    };
++    if (flags[index]) continue;
++    const from = index === startSlice ? startInLine + REGION_START.length : 0;
++    const hit = slices[index].line.indexOf(REGION_END, from);
++    if (hit >= 0) {
++      const endOffset = slices[index].start + hit;
++      return {
++        start,
++        end: endOffset + REGION_END.length,
++        body: raw.slice(start + REGION_START.length, endOffset).trim(),
++      };
++    }
+   }
+   return null;
+ }
+@@ -107,19 +98,11 @@ function renderCrux(brief) {
+   }).join('\n');
+ }
+ 
+-/** One table cell: a pipe is data (G10 `\|`), and a newline cannot break the row. */
+-function cell(value) {
+-  return String(value ?? '')
+-    .replace(/\\/g, '\\\\')
+-    .replace(/\|/g, '\\|')
+-    .replace(/[\r\n]+/g, ' ');
+-}
+-
+ function renderChange(brief) {
+   const rows = array(brief.change).map((item) => {
+     const current = item.current ?? item.baseline ?? 'not stated';
+     const source = text(item.source) || array(item.refs).join(', ') || text(item.reason) || 'not stated';
+-    return `| ${cell(item.variable)} | ${cell(current)} | ${cell(item.threshold || 'not computed')} | ${cell(item.effect)} | ${cell(item.unit)} | ${cell(item.period)} | ${cell(source)} |`;
++    return `| ${item.variable} | ${current} | ${item.threshold || 'not computed'} | ${item.effect} | ${item.unit} | ${item.period} | ${source} |`;
+   });
+   return ['| variable | current | threshold | effect | unit | period | source |', '|---|---|---|---|---|---|---|', ...rows].join('\n');
+ }
+diff --git b/packages/bizsim-pack/src/lib/document.mjs a/packages/bizsim-pack/src/lib/document.mjs
+index d0f2e557..e8e82650 100644
+--- b/packages/bizsim-pack/src/lib/document.mjs
++++ a/packages/bizsim-pack/src/lib/document.mjs
+@@ -200,12 +200,8 @@ function stripComments(line) {
+  * comments: a fence marker inside an HTML comment is comment content (never G4),
+  * an `<!--` inside a fence is literal text (never G21), and an inline backtick
+  * code span hides its `<!--`/`-->` from comment detection.
+- *
+- * Exported so a caller that must find a marker in *structure* (never in a fence,
+- * a comment body, or an inline-code mention) reads the same classification the
+- * parser uses instead of re-implementing the quoting rules.
+  */
+-export function scanStructure(lines) {
++function scanStructure(lines) {
+   const fences = new Array(lines.length).fill(false);
+   const comments = new Array(lines.length).fill(false);
+   const visible = new Array(lines.length);
+diff --git b/packages/bizsim-pack/src/lib/gates/brief.mjs a/packages/bizsim-pack/src/lib/gates/brief.mjs
+index 1ebc2ec0..ba528824 100644
+--- b/packages/bizsim-pack/src/lib/gates/brief.mjs
++++ a/packages/bizsim-pack/src/lib/gates/brief.mjs
+@@ -20,21 +20,12 @@ function regionErrors(runDir, file, label, digest, errors) {
+     return;
+   }
+   const text = files.read(file);
+-  // A gate returns data: a malformed document is an error row, never a raw throw.
+-  let region = null;
+-  let actual = null;
+-  try {
+-    region = readRegion(text);
+-    if (region) actual = regionDigest(text);
+-  } catch (error) {
+-    errors.push(`${label}: ${error.message}`);
+-    return;
+-  }
++  const region = readRegion(text);
+   if (!region) {
+     errors.push(`${label} has no marked decision-brief region`);
+     return;
+   }
+-  if (actual !== digest) errors.push(`${label} brief digest does not match the authored brief (re-render with bsim brief --write)`);
++  if (regionDigest(text) !== digest) errors.push(`${label} brief digest does not match the authored brief (re-render with bsim brief --write)`);
+   for (const line of region.body.split('\n')) {
+     if (PLACEHOLDER_LINE.test(line.trim())) errors.push(`${label} brief region still has a placeholder: ${line.trim()}`);
+   }
+diff --git b/packages/bizsim-pack/src/lib/gates/final.mjs a/packages/bizsim-pack/src/lib/gates/final.mjs
+index fde4dc55..77cd891f 100644
+--- b/packages/bizsim-pack/src/lib/gates/final.mjs
++++ a/packages/bizsim-pack/src/lib/gates/final.mjs
+@@ -176,14 +176,10 @@ export function checkFinal(runDir) {
+   if (/\b(TBD|TODO)\b/i.test(text)) errors.push('FINAL contains TBD/TODO');
+ 
+   if (v9) {
+-    // A gate returns data: a malformed FINAL is an error row, never a raw throw.
+-    let region = null;
+-    try {
+-      region = readRegion(text);
+-    } catch (error) {
+-      errors.push(`FINAL: ${error.message}`);
+-    }
+-    if (region) {
++    const region = readRegion(text);
++    if (!region) {
++      errors.push('FINAL has no marked decision-brief region');
++    } else {
+       let brief = null;
+       try { ({ brief } = readBrief(runDir)); } catch { brief = null; }
+       if (!brief) {
+@@ -191,7 +187,5 @@
+       } else if (regionDigest(text) !== briefDigest(runDir, brief)) {
+         errors.push('FINAL brief digest does not match the authored brief (re-render with bsim brief --write)');
+       }
+-    } else if (!errors.some((line) => line.startsWith('FINAL:'))) {
+-      errors.push('FINAL has no marked decision-brief region');
+     }
+   }
 ```
 
 ## 修复关联
