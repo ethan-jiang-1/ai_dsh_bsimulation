@@ -6,6 +6,8 @@ import path from 'node:path';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { decisionRows } from '../../../packages/bizsim-pack/src/lib/decisions.mjs';
+import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { describeManualDrift, manualDrift, referenceFiles } from '../../../packages/bizsim-pack/src/lib/manual.mjs';
 import { packRoot } from '../../../packages/bizsim-pack/src/lib/paths.mjs';
 import { mutateState, readState, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.mjs';
@@ -380,3 +382,21 @@ test('manualDrift classifies EACCES and EISDIR manual files as unreadable, not m
   }
 });
 
+
+test('a duplicate DEC id fails and a deleted id is never reused', () => {
+  const runDir = freshRun('quick_review');
+  const first = appendDecision(runDir, { type: 'frame_run', option: 'confirm', owner: 'human' });
+  assert.equal(first, 'DEC-001');
+  const ledger = path.join(runDir, 'decisions/DECISIONS.md');
+  const rows = fs.readFileSync(ledger, 'utf8');
+  assert.throws(() => {
+    fs.writeFileSync(ledger, rows.replace('| DEC-001 |', '| DEC-001 |').replace(/\n$/, '\n| DEC-001 | frame_run | intake | confirm | none | user | confirmed | |\n'), 'utf8');
+    decisionRows(runDir);
+  }, /duplicate|DEC-001/);
+
+  // A deleted last row must not recycle its number.
+  fs.writeFileSync(ledger, rows, 'utf8');
+  fs.writeFileSync(ledger, rows.replace(/\| DEC-001 \|[^\n]*\n/, ''), 'utf8');
+  const second = appendDecision(runDir, { type: 'frame_run', option: 'confirm', owner: 'human' });
+  assert.equal(second, 'DEC-002');
+});

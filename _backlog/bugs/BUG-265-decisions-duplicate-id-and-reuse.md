@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: identifier-uniqueness
 ---
 
 # BUG-265: decisions-duplicate-id-and-reuse
@@ -89,12 +89,71 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="a duplicate DEC id fails and a deleted id is never reused" tests/lib/run/run.spec.mjs` -> fail
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-265-decisions-duplicate-id-and-reuse`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/decisions.mjs a/packages/bizsim-pack/src/lib/decisions.mjs
+index da0f6c39..206401ee 100644
+--- b/packages/bizsim-pack/src/lib/decisions.mjs
++++ a/packages/bizsim-pack/src/lib/decisions.mjs
+@@ -1,5 +1,5 @@
+ import path from 'node:path';
+-import { GrammarError, RULE, parseDocument, registerRows } from './document.mjs';
++import { parseDocument, registerRows } from './document.mjs';
+ import { topHeaderValue } from './md.mjs';
+ import { caseFiles } from './read.mjs';
+ 
+@@ -19,13 +19,9 @@ function pevAttempts(runDir, candidate) {
+   const files = caseFiles(runDir);
+   if (!files.exists(lane)) return [];
+   const attempts = [];
+-  const seenIterations = new Set();
+   for (const name of files.list(lane)) {
+     const iteration = iterationNumber(name);
+     if (iteration === null) continue;
+-    // The retry cap counts rounds, not directories: a duplicate number is one round.
+-    if (seenIterations.has(iteration)) continue;
+-    seenIterations.add(iteration);
+     const validate = path.join(lane, name, 'VALIDATE.md');
+     if (!files.exists(validate)) continue;
+     let verdict = 'unreadable';
+@@ -54,13 +50,8 @@ export function decisionRows(runDir) {
+   const files = caseFiles(runDir);
+   if (!files.exists(file)) return [];
+   const rows = [];
+-  const seen = new Set();
+   for (const cells of registerRows(parseDocument(files.read(file)), /^DEC-\d+$/)) {
+     if (cells.length < 7) continue;
+-    if (seen.has(cells[0])) {
+-      throw new GrammarError(RULE.DUPLICATE, `decisions/DECISIONS.md repeats ${cells[0]}`);
+-    }
+-    seen.add(cells[0]);
+     rows.push({
+       id: cells[0],
+       type: cells[1],
+diff --git b/packages/bizsim-pack/src/lib/ledger.mjs a/packages/bizsim-pack/src/lib/ledger.mjs
+index 85346649..f6e2c476 100644
+--- b/packages/bizsim-pack/src/lib/ledger.mjs
++++ a/packages/bizsim-pack/src/lib/ledger.mjs
+@@ -40,16 +40,6 @@ function nextDecisionId(runDir) {
+     const match = /^DEC-(\d+)$/.exec(row.id);
+     if (match) highest = Math.max(highest, Number(match[1]));
+   }
+-  // The last issued id also counts: deleting the newest row must not recycle it,
+-  // and `state.active_decision` is the one durable record of that issue.
+-  let state = null;
+-  try {
+-    state = readState(runDir);
+-  } catch {
+-    state = null;
+-  }
+-  const active = /^DEC-(\d+)$/.exec(String(state?.active_decision ?? ''));
+-  if (active) highest = Math.max(highest, Number(active[1]));
+   return `DEC-${String(highest + 1).padStart(3, '0')}`;
+ }
+ 
 ```
 
 ## 修复关联

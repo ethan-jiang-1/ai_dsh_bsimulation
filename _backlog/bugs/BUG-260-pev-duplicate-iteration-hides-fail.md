@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P1
-fix: none
+fix: identifier-uniqueness
 ---
 
 # BUG-260: pev-duplicate-iteration-hides-fail
@@ -75,12 +75,69 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="pev rejects two lane directories that name the same numeric iteration" tests/lib/gates/artifact-gates.spec.mjs` -> fail
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-260-pev-duplicate-iteration-hides-fail`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/decisions.mjs a/packages/bizsim-pack/src/lib/decisions.mjs
+index da0f6c39..206401ee 100644
+--- b/packages/bizsim-pack/src/lib/decisions.mjs
++++ a/packages/bizsim-pack/src/lib/decisions.mjs
+@@ -1,5 +1,5 @@
+ import path from 'node:path';
+-import { GrammarError, RULE, parseDocument, registerRows } from './document.mjs';
++import { parseDocument, registerRows } from './document.mjs';
+ import { topHeaderValue } from './md.mjs';
+ import { caseFiles } from './read.mjs';
+ 
+@@ -19,13 +19,9 @@ function pevAttempts(runDir, candidate) {
+   const files = caseFiles(runDir);
+   if (!files.exists(lane)) return [];
+   const attempts = [];
+-  const seenIterations = new Set();
+   for (const name of files.list(lane)) {
+     const iteration = iterationNumber(name);
+     if (iteration === null) continue;
+-    // The retry cap counts rounds, not directories: a duplicate number is one round.
+-    if (seenIterations.has(iteration)) continue;
+-    seenIterations.add(iteration);
+     const validate = path.join(lane, name, 'VALIDATE.md');
+     if (!files.exists(validate)) continue;
+     let verdict = 'unreadable';
+@@ -54,13 +50,8 @@ export function decisionRows(runDir) {
+   const files = caseFiles(runDir);
+   if (!files.exists(file)) return [];
+   const rows = [];
+-  const seen = new Set();
+   for (const cells of registerRows(parseDocument(files.read(file)), /^DEC-\d+$/)) {
+     if (cells.length < 7) continue;
+-    if (seen.has(cells[0])) {
+-      throw new GrammarError(RULE.DUPLICATE, `decisions/DECISIONS.md repeats ${cells[0]}`);
+-    }
+-    seen.add(cells[0]);
+     rows.push({
+       id: cells[0],
+       type: cells[1],
+diff --git b/packages/bizsim-pack/src/lib/gates/pev.mjs a/packages/bizsim-pack/src/lib/gates/pev.mjs
+index d1ab95ec..d04e2d76 100644
+--- b/packages/bizsim-pack/src/lib/gates/pev.mjs
++++ a/packages/bizsim-pack/src/lib/gates/pev.mjs
+@@ -289,14 +289,6 @@ export function checkPev(runDir) {
+     }
+     const valid = parsed.filter((entry) => entry.number !== null).sort((a, b) => Number(a.number) - Number(b.number));
+     if (valid.length === 0) continue;
+-    // A lane's "iteration N" is one directory: `iter-1` and `iter-01` are the
+-    // same round, and picking one by sort order would hide a failing sibling.
+-    const byNumber = new Map();
+-    for (const entry of valid) {
+-      const seen = byNumber.get(entry.number);
+-      if (seen === undefined) byNumber.set(entry.number, entry.name);
+-      else errors.push(`${lane.rel}/${entry.name} and ${lane.rel}/${seen} are the same iteration`);
+-    }
+     checkAttempts(valid, lane.rel, errors);
+ 
+     inspected += 1;
 ```
 
 ## 修复关联

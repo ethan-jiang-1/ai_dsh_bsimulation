@@ -1022,3 +1022,19 @@ test('the two Basis views must agree on every declared field', () => {
   assert.equal(drifted.ok, false);
   assert.match(drifted.errors.join('; '), /B-001 basis\.json role "market_fact" != Basis Items "bp_number"/);
 });
+
+test('pev rejects two lane directories that name the same numeric iteration', () => {
+  const runDir = freshRun({ type: 'stress_test' });
+  writeBasis(runDir);
+  writeScenarios(runDir);
+  writeAssessment(runDir);
+  writePevLane(runDir, 'pev/a', 1, 'pass');
+  const duplicate = path.join(runDir, 'pev/a/iter-01');
+  fs.cpSync(path.join(runDir, 'pev/a/iter-1'), duplicate, { recursive: true });
+  const result = runGate(runDir, 'pev');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /are the same iteration/);
+  fs.rmSync(duplicate, { recursive: true, force: true });
+  const ok = runGate(runDir, 'pev');
+  assert.equal(ok.ok, true, ok.errors.join('; '));
+});

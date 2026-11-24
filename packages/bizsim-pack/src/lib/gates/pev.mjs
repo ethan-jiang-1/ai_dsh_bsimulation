@@ -289,6 +289,14 @@ export function checkPev(runDir) {
     }
     const valid = parsed.filter((entry) => entry.number !== null).sort((a, b) => Number(a.number) - Number(b.number));
     if (valid.length === 0) continue;
+    // A lane's "iteration N" is one directory: `iter-1` and `iter-01` are the
+    // same round, and picking one by sort order would hide a failing sibling.
+    const byNumber = new Map();
+    for (const entry of valid) {
+      const seen = byNumber.get(entry.number);
+      if (seen === undefined) byNumber.set(entry.number, entry.name);
+      else errors.push(`${lane.rel}/${entry.name} and ${lane.rel}/${seen} are the same iteration`);
+    }
     checkAttempts(valid, lane.rel, errors);
 
     inspected += 1;

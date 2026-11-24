@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { parseDocument, registerRows } from './document.mjs';
+import { GrammarError, RULE, parseDocument, registerRows } from './document.mjs';
 import { topHeaderValue } from './md.mjs';
 import { caseFiles } from './read.mjs';
 
@@ -19,9 +19,13 @@ function pevAttempts(runDir, candidate) {
   const files = caseFiles(runDir);
   if (!files.exists(lane)) return [];
   const attempts = [];
+  const seenIterations = new Set();
   for (const name of files.list(lane)) {
     const iteration = iterationNumber(name);
     if (iteration === null) continue;
+    // The retry cap counts rounds, not directories: a duplicate number is one round.
+    if (seenIterations.has(iteration)) continue;
+    seenIterations.add(iteration);
     const validate = path.join(lane, name, 'VALIDATE.md');
     if (!files.exists(validate)) continue;
     let verdict = 'unreadable';
@@ -50,8 +54,13 @@ export function decisionRows(runDir) {
   const files = caseFiles(runDir);
   if (!files.exists(file)) return [];
   const rows = [];
+  const seen = new Set();
   for (const cells of registerRows(parseDocument(files.read(file)), /^DEC-\d+$/)) {
     if (cells.length < 7) continue;
+    if (seen.has(cells[0])) {
+      throw new GrammarError(RULE.DUPLICATE, `decisions/DECISIONS.md repeats ${cells[0]}`);
+    }
+    seen.add(cells[0]);
     rows.push({
       id: cells[0],
       type: cells[1],

@@ -40,6 +40,16 @@ function nextDecisionId(runDir) {
     const match = /^DEC-(\d+)$/.exec(row.id);
     if (match) highest = Math.max(highest, Number(match[1]));
   }
+  // The last issued id also counts: deleting the newest row must not recycle it,
+  // and `state.active_decision` is the one durable record of that issue.
+  let state = null;
+  try {
+    state = readState(runDir);
+  } catch {
+    state = null;
+  }
+  const active = /^DEC-(\d+)$/.exec(String(state?.active_decision ?? ''));
+  if (active) highest = Math.max(highest, Number(active[1]));
   return `DEC-${String(highest + 1).padStart(3, '0')}`;
 }
 
