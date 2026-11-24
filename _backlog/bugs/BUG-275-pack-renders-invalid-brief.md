@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: pack-brief-degradation
 ---
 
 # BUG-275: pack-renders-invalid-brief
