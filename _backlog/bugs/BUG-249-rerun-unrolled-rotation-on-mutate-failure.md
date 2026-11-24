@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P1
-fix: none
+fix: rerun-transaction-unroll
 ---
 
 # BUG-249: rerun-unrolled-rotation-on-mutate-failure
@@ -86,11 +86,106 @@ EOF
 
 ## 红绿证据
 
-- 先红: 补丁合入前执行上述回归测试
-- 后绿: 修复后同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-249`
+<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
+- 先红: `node --test --test-name-pattern="rerun leaves iteration directories untouched and retryable when state/compass commit fails" tests/lib/run/failure-rerun.e2e.mjs` -> fail（`history/iter-0` 残留）
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-249-rerun-unrolled-rotation-on-mutate-failure`（反向补丁见下）
 
 ```diff
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/rerun.mjs a/packages/bizsim-pack/scripts/bsim/commands/rerun.mjs
+index 06abea45..783682f4 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/rerun.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/rerun.mjs
+@@ -30,25 +30,17 @@ export const rerun = {
+         throw new Error(`cannot rerun a ${state.status} run; resolve the control state first`);
+       }
+       const old = state.iteration;
+-      const rotation = rotateRunIterationDirs(runDir, old, ARCHIVE_DIRS, templateDir());
+-      let next;
+-      try {
+-        next = mutateState(runDir, (draft) => {
+-          draft.iteration = old + 1;
+-          draft.phase = 'basis';
+-          draft.status = 'draft_by_agent';
+-          draft.basis_digest = null;
+-          draft.active_candidate = null;
+-          draft.active_decision = null;
+-          // A new iteration starts a new comparison; the old round never carries over.
+-          draft.comparison_round = 0;
+-        });
+-      } catch (error) {
+-        // state.json (and the compass derived from it) never committed: put the
+-        // iteration directories back so the case is retryable, not locked out.
+-        rotation.undo();
+-        throw error;
+-      }
++      rotateRunIterationDirs(runDir, old, ARCHIVE_DIRS, templateDir());
++      const next = mutateState(runDir, (draft) => {
++        draft.iteration = old + 1;
++        draft.phase = 'basis';
++        draft.status = 'draft_by_agent';
++        draft.basis_digest = null;
++        draft.active_candidate = null;
++        draft.active_decision = null;
++        // A new iteration starts a new comparison; the old round never carries over.
++        draft.comparison_round = 0;
++      });
+       appendJournal(runDir, 'lead', `Rerun from iteration ${old}: ${reason}`);
+       appendCheckLog(runDir, `rerun:iter-${old}`, true, `reason=${reason}; archived history/iter-${old}`);
+       process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`);
+diff --git b/packages/bizsim-pack/src/lib/write.mjs a/packages/bizsim-pack/src/lib/write.mjs
+index a7c9f660..d2ec6375 100644
+--- b/packages/bizsim-pack/src/lib/write.mjs
++++ a/packages/bizsim-pack/src/lib/write.mjs
+@@ -174,24 +174,6 @@ export function rotateRunIterationDirs(runDir, oldIteration, dirs, templateRoot)
+   fs.mkdirSync(history, { recursive: true });
+   const moved = [];
+   const copied = [];
+-  // The rotation is only half of a rerun; the caller commits the state and the
+-  // compass after it. `undo` is the same rollback for its own failure and for
+-  // the caller's, so a failed rerun is a no-op, not a half-rotated case.
+-  const undo = () => {
+-    for (const name of [...copied].reverse()) {
+-      fs.rmSync(path.join(runDir, name), { recursive: true, force: true });
+-    }
+-    for (const name of [...moved].reverse()) {
+-      fs.renameSync(path.join(history, name), path.join(runDir, name));
+-    }
+-    if (createdHistory) {
+-      try {
+-        fs.rmdirSync(history);
+-      } catch {
+-        /* leave pre-existing or non-empty dir undisturbed */
+-      }
+-    }
+-  };
+   try {
+     for (const name of present) {
+       fs.renameSync(path.join(runDir, name), path.join(history, name));
+@@ -204,9 +186,21 @@ export function rotateRunIterationDirs(runDir, oldIteration, dirs, templateRoot)
+       copied.push(name);
+     }
+   } catch (error) {
+-    undo();
++    for (const name of copied) {
++      fs.rmSync(path.join(runDir, name), { recursive: true, force: true });
++    }
++    for (const name of moved.reverse()) {
++      fs.renameSync(path.join(history, name), path.join(runDir, name));
++    }
++    if (createdHistory) {
++      try {
++        fs.rmdirSync(history);
++      } catch {
++        /* leave pre-existing or non-empty dir undisturbed */
++      }
++    }
+     if (error instanceof GrammarError) throw error;
+     throw new GrammarError(RULE.TRANSACTION, `rerun rotation failed: ${error.message}`);
+   }
+-  return { history, undo };
++  return history;
+ }
 ```
 
 ## 修复关联

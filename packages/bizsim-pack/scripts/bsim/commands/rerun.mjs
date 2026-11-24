@@ -30,17 +30,25 @@ export const rerun = {
         throw new Error(`cannot rerun a ${state.status} run; resolve the control state first`);
       }
       const old = state.iteration;
-      rotateRunIterationDirs(runDir, old, ARCHIVE_DIRS, templateDir());
-      const next = mutateState(runDir, (draft) => {
-        draft.iteration = old + 1;
-        draft.phase = 'basis';
-        draft.status = 'draft_by_agent';
-        draft.basis_digest = null;
-        draft.active_candidate = null;
-        draft.active_decision = null;
-        // A new iteration starts a new comparison; the old round never carries over.
-        draft.comparison_round = 0;
-      });
+      const rotation = rotateRunIterationDirs(runDir, old, ARCHIVE_DIRS, templateDir());
+      let next;
+      try {
+        next = mutateState(runDir, (draft) => {
+          draft.iteration = old + 1;
+          draft.phase = 'basis';
+          draft.status = 'draft_by_agent';
+          draft.basis_digest = null;
+          draft.active_candidate = null;
+          draft.active_decision = null;
+          // A new iteration starts a new comparison; the old round never carries over.
+          draft.comparison_round = 0;
+        });
+      } catch (error) {
+        // state.json (and the compass derived from it) never committed: put the
+        // iteration directories back so the case is retryable, not locked out.
+        rotation.undo();
+        throw error;
+      }
       appendJournal(runDir, 'lead', `Rerun from iteration ${old}: ${reason}`);
       appendCheckLog(runDir, `rerun:iter-${old}`, true, `reason=${reason}; archived history/iter-${old}`);
       process.stdout.write(`${JSON.stringify(statusOf(next), null, 2)}\n`);

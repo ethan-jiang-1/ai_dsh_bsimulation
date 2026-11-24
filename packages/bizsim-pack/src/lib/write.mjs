@@ -174,6 +174,24 @@ export function rotateRunIterationDirs(runDir, oldIteration, dirs, templateRoot)
   fs.mkdirSync(history, { recursive: true });
   const moved = [];
   const copied = [];
+  // The rotation is only half of a rerun; the caller commits the state and the
+  // compass after it. `undo` is the same rollback for its own failure and for
+  // the caller's, so a failed rerun is a no-op, not a half-rotated case.
+  const undo = () => {
+    for (const name of [...copied].reverse()) {
+      fs.rmSync(path.join(runDir, name), { recursive: true, force: true });
+    }
+    for (const name of [...moved].reverse()) {
+      fs.renameSync(path.join(history, name), path.join(runDir, name));
+    }
+    if (createdHistory) {
+      try {
+        fs.rmdirSync(history);
+      } catch {
+        /* leave pre-existing or non-empty dir undisturbed */
+      }
+    }
+  };
   try {
     for (const name of present) {
       fs.renameSync(path.join(runDir, name), path.join(history, name));
@@ -186,21 +204,9 @@ export function rotateRunIterationDirs(runDir, oldIteration, dirs, templateRoot)
       copied.push(name);
     }
   } catch (error) {
-    for (const name of copied) {
-      fs.rmSync(path.join(runDir, name), { recursive: true, force: true });
-    }
-    for (const name of moved.reverse()) {
-      fs.renameSync(path.join(history, name), path.join(runDir, name));
-    }
-    if (createdHistory) {
-      try {
-        fs.rmdirSync(history);
-      } catch {
-        /* leave pre-existing or non-empty dir undisturbed */
-      }
-    }
+    undo();
     if (error instanceof GrammarError) throw error;
     throw new GrammarError(RULE.TRANSACTION, `rerun rotation failed: ${error.message}`);
   }
-  return history;
+  return { history, undo };
 }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
@@ -151,3 +152,31 @@ test('rerun leaves all iteration directories intact when history target already 
   assert.equal(readState(runDir).iteration, stateBefore.iteration);
 });
 
+
+test('rerun leaves iteration directories untouched and retryable when state/compass commit fails', () => {
+  const runDir = atSimulated();
+  const goal = path.join(runDir, 'frame/GOAL.md');
+  const original = fs.readFileSync(goal, 'utf8');
+  const outside = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bug249-')), 'GOAL.md');
+  fs.writeFileSync(outside, original, 'utf8');
+  fs.rmSync(goal);
+  fs.symlinkSync(outside, goal);
+
+  const before = readState(runDir);
+  const failed = bsim(['rerun', runDir, '--reason', 'reprice the offer']);
+  assert.equal(failed.status, 2, failed.stderr);
+  assert.match(failed.stderr, /G18|outside the case|symlink/i);
+
+  // A half-rotated case: directories moved, state not advanced, retry locked out.
+  assert.equal(fs.existsSync(path.join(runDir, 'history', `iter-${before.iteration}`)), false, 'no history dir is left behind');
+  assert.equal(fs.existsSync(path.join(runDir, 'assessment/ASSESSMENT.md')), true, 'the working assessment stays in place');
+  assert.equal(readState(runDir).iteration, before.iteration, 'the iteration is not advanced');
+  assert.equal(readState(runDir).revision, before.revision, 'the revision is not advanced');
+
+  // Restore the cause and retry: the same case must be able to rerun.
+  fs.rmSync(goal);
+  fs.writeFileSync(goal, original, 'utf8');
+  const retry = bsim(['rerun', runDir, '--reason', 'reprice the offer']);
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.equal(readState(runDir).iteration, before.iteration + 1);
+});
