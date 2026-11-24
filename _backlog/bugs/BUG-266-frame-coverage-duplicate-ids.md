@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-24
 severity: P2
 fix: none
@@ -77,7 +77,7 @@ EOF
 
 ## 本该红的检查
 
-`tests/lib/gates/frame-binding.spec.mjs` 与 `tests/lib/gates/basis.spec.mjs` 覆盖了缺失 id、非法 id、占位字段、跨表误用，但没有一条用例在同一张表里**重复** id；`tests/lib/gates/sources.spec.mjs` 的 Coverage 用例只跑字段枚举与 route 规则。
+`tests/lib/gates/frame-binding.spec.mjs` 与 `tests/lib/gates/artifact-gates.spec.mjs` 覆盖了缺失 id、非法 id、占位字段、跨表误用，但没有一条用例在同一张表里**重复** id；`tests/lib/gates/sources.spec.mjs` 的 Coverage 用例只跑字段枚举与 route 规则。
 
 ## 修复编组
 

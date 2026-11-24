@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-24
 severity: P2
 fix: none
@@ -55,7 +55,7 @@ EOF
 
 ## 本该红的检查
 
-`tests/lib/gates/panel.spec.mjs` 有"verdict 是空字符串"的负例，但没有"verdict 是词汇表外取值"的负例；`tests/lib/cockpit/cockpit-process.spec.mjs` 只喂合成数据，不从真实 verdict 文件推导计数，因此"门禁通过但摘要分母对不上"这条链没有被断言。
+`tests/lib/gates/artifact-gates.spec.mjs` 有"verdict 是空字符串"的负例，但没有"verdict 是词汇表外取值"的负例；`tests/lib/cockpit/cockpit-process.spec.mjs` 只喂合成数据，不从真实 verdict 文件推导计数，因此"门禁通过但摘要分母对不上"这条链没有被断言。
 
 ## 修复编组
 
@@ -66,8 +66,8 @@ EOF
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/panel.spec.mjs` :: `a verdict outside the panel vocabulary fails the panel gate`
-- boundary: `tests/lib/gates/panel.spec.mjs`、`tests/lib/cockpit/cockpit-process.spec.mjs`、`tests/lib/cockpit/reachability.spec.mjs` 保持绿色。
+- 永久回归: `tests/lib/gates/artifact-gates.spec.mjs` :: `a verdict outside the panel vocabulary fails the panel gate`
+- boundary: `tests/lib/gates/artifact-gates.spec.mjs`、`tests/lib/cockpit/cockpit-process.spec.mjs`、`tests/lib/cockpit/reachability.spec.mjs` 保持绿色。
 
 ## 红绿证据
 
@@ -84,5 +84,5 @@ EOF
 
 - `packages/bizsim-pack/src/lib/gates/panel.mjs`（`checkVerdict`）
 - `packages/bizsim-pack/src/cockpit/process.mjs`、`packages/bizsim-pack/src/cockpit/projection.mjs`（两个消费方的取值表）
-- `tests/lib/gates/panel.spec.mjs`
+- `tests/lib/gates/artifact-gates.spec.mjs`
 - fix change: 待开（建议 `panel-lens-identity`，与 `BUG-263` 同一 change）

@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-24
 severity: P2
 fix: none
@@ -52,7 +52,7 @@ EOF
 
 ## 本该红的检查
 
-`tests/lib/run/paths.spec.mjs` 覆盖了 `..`、绝对路径、symlink、`G17`/`G18`，但没有 `null`/数字/NUL 这三类"不是路径"的输入；`tests/lib/method/read.spec.mjs` 的 `ReadResult` 分类同理。
+`tests/lib/run/paths.spec.mjs` 覆盖了 `..`、绝对路径、symlink、`G17`/`G18`，但没有 `null`/数字/NUL 这三类"不是路径"的输入；`tests/lib/run/paths.spec.mjs` 的 `ReadResult` 分类同理。
 
 ## 修复编组
 
@@ -62,7 +62,7 @@ EOF
 ## 修好判据
 
 - 永久回归: `tests/lib/run/paths.spec.mjs` :: `assertContainedPath rejects a non-string and a NUL-bearing target`
-- boundary: `tests/lib/run/paths.spec.mjs`、`tests/lib/method/read.spec.mjs`、`tests/cli/read-path.e2e.mjs` 保持绿色。
+- boundary: `tests/lib/run/paths.spec.mjs`、`tests/lib/run/paths.spec.mjs`、`tests/cli/read-path.e2e.mjs` 保持绿色。
 
 ## 红绿证据
 

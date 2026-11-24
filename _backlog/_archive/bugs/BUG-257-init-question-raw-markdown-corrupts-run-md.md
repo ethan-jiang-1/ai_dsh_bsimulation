@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: init-question-structural-safety
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:f6191cc0-f7f9-4707-a1d7-0552d854c3bc
+review_note: backlog:prove-red BUG-257 RED then GREEN; reviewer f6191cc0 APPROVE; staging cleanup verified; migrate caller recorded in the Deviation Register
 ---
 
 # BUG-257: init-question-raw-markdown-corrupts-run-md

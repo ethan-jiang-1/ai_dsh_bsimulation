@@ -20,8 +20,9 @@
 - 实际跑了什么: `node --test tests/cli/lifecycle.e2e.mjs` (6/6), `node --test tests/cli/case-creation.e2e.mjs tests/cli/commands-errors.e2e.mjs tests/lib/run/state.e2e.mjs` (46/46), `node checks/test/census.mjs`, `node checks/verify/verify.mjs --skip-pack`
 - 证据坐标: `tests/cli/lifecycle.e2e.mjs`
 - 先红检查: 新回归在修复前失败（` ``` must be refused`，init 返回 0），修复后 6/6 通过
-- 未执行的检查: `node checks/test/run.mjs --all` 与 `node checks/mutants/run.mjs`（本轮 Wave 5 收尾统一执行）
+- 未执行的检查: `node checks/mutants/run.mjs`（本轮 Wave 5 收尾统一执行）
+- 审查修正: 独立审查（subagent `f6191cc0`，APPROVE）确认 staging 在抛出时被清理、`(H0 pending)` 契约不变；指出的 `bsim migrate` 同一 `writeRunMd` 调用点见 Deviation Register
 
 ## Deviation Register
 
-- none: scoped to `BUG-257` within the init input-validation contract
+- `bsim migrate` 也调用 `writeRunMd`，因此一个携带结构性问题的 legacy case 现在会拒绝迁移：这是 fail-closed 的正确方向（这类 case 的 RUN.md 本就不可解析），但本 change 的 spec 只约束 `bsim init`；迁移侧的显式错误与回归留给后续 change

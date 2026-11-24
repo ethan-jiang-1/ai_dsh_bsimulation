@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-24
 severity: P2
 fix: none
@@ -72,7 +72,7 @@ EOF
 
 ## 本该红的检查
 
-`tests/lib/run/ledger*.spec.mjs` 与 `tests/lib/gates/*` 覆盖了 `DEC-*` 的枚举取值、相位、candidate 绑定，但没有一条用例断言"id 唯一"或"id 不回退"；`assessment`/`final` 的 D-* 重复检测证明这类断言在本仓库是既有做法，只是没有应用到 DEC 空间。
+`tests/lib/run/run.spec.mjs` 与 `tests/lib/gates/*` 覆盖了 `DEC-*` 的枚举取值、相位、candidate 绑定，但没有一条用例断言"id 唯一"或"id 不回退"；`assessment`/`final` 的 D-* 重复检测证明这类断言在本仓库是既有做法，只是没有应用到 DEC 空间。
 
 ## 修复编组
 
@@ -83,8 +83,8 @@ EOF
 
 ## 修好判据
 
-- 永久回归: `tests/lib/run/ledger.spec.mjs` :: `a duplicate DEC id fails and a deleted id is never reused`
-- boundary: `tests/lib/run/ledger.spec.mjs`、`tests/lib/gates/artifact-gates.spec.mjs`、`tests/cli/commands-errors.e2e.mjs` 保持绿色；正常连续记录的 id 序列不变。
+- 永久回归: `tests/lib/run/run.spec.mjs` :: `a duplicate DEC id fails and a deleted id is never reused`
+- boundary: `tests/lib/run/run.spec.mjs`、`tests/lib/gates/artifact-gates.spec.mjs`、`tests/cli/commands-errors.e2e.mjs` 保持绿色；正常连续记录的 id 序列不变。
 
 ## 红绿证据
 
@@ -102,5 +102,5 @@ EOF
 - `packages/bizsim-pack/src/lib/ledger.mjs`（`nextDecisionId`）
 - `packages/bizsim-pack/src/lib/decisions.mjs`（`decisionRows`）
 - `packages/bizsim-pack/src/lib/gates/structure.mjs`（承接重复 id 错误）
-- `tests/lib/run/ledger.spec.mjs`
+- `tests/lib/run/run.spec.mjs`
 - fix change: 待开（建议 `iteration-identity-uniqueness`，与 `BUG-260` 同一 change）

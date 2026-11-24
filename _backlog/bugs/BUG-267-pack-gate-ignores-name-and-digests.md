@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-24
 severity: P2
 fix: none
@@ -65,7 +65,7 @@ EOF
 
 ## 本该红的检查
 
-`tests/lib/gates/agent-pack.spec.mjs`（或 `tests/lib/run/pack*.spec.mjs`）覆盖了 version/digest 不匹配与 `accept-pack`，但没有一条用例只改 `name` 或 `assetsDigest`；`tests/contracts/engine-range-authority.spec.mjs` 只校验 schema 范围。缺的是"身份是四元组（name, version, behavior, assets）"这条断言。
+`tests/lib/gates/agent-pack.e2e.mjs`（或 `tests/lib/run/pack*.spec.mjs`）覆盖了 version/digest 不匹配与 `accept-pack`，但没有一条用例只改 `name` 或 `assetsDigest`；`tests/contracts/engine-range-authority.spec.mjs` 只校验 schema 范围。缺的是"身份是四元组（name, version, behavior, assets）"这条断言。
 
 ## 修复编组
 
@@ -74,8 +74,8 @@ EOF
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/agent-pack.spec.mjs` :: `a different agent_pack name or asset digest is a mismatch`
-- boundary: `tests/lib/gates/agent-pack.spec.mjs`、`tests/cli/setup.e2e.mjs`、`tests/lib/delivery/pack.e2e.mjs` 保持绿色；`accept-pack` 与 `unpinned` 路径不变。
+- 永久回归: `tests/lib/gates/agent-pack.e2e.mjs` :: `a different agent_pack name or asset digest is a mismatch`
+- boundary: `tests/lib/gates/agent-pack.e2e.mjs`、`tests/cli/setup.e2e.mjs`、`tests/lib/delivery/pack.e2e.mjs` 保持绿色；`accept-pack` 与 `unpinned` 路径不变。
 
 ## 红绿证据
 
@@ -92,5 +92,5 @@ EOF
 
 - `packages/bizsim-pack/src/lib/pack-id.mjs`（`caseDigest`、`compareAgentPack`）
 - `packages/bizsim-pack/src/lib/gates/agent-pack.mjs`（`checkAgentPack`、`assertAgentPack`）
-- `tests/lib/gates/agent-pack.spec.mjs`
+- `tests/lib/gates/agent-pack.e2e.mjs`
 - fix change: 待开（建议 `pack-identity-quad`）

@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-24
 severity: P1
 fix: none
@@ -71,7 +71,7 @@ EOF
 
 ## 本该红的检查
 
-`tests/lib/gates/basis.spec.mjs` 与 `tests/lib/gates/artifact-gates.spec.mjs` 的每个负例都只改**一个**视图（要么只改 Markdown，要么只改 JSON），因此"两个视图各自合法、合起来矛盾"这一整类向量从未被断言；`docs/design/30-simulation-method.md` 的字段表也没有被任何测试当作对齐清单使用。
+`tests/lib/gates/artifact-gates.spec.mjs` 与 `tests/lib/gates/artifact-gates.spec.mjs` 的每个负例都只改**一个**视图（要么只改 Markdown，要么只改 JSON），因此"两个视图各自合法、合起来矛盾"这一整类向量从未被断言；`docs/design/30-simulation-method.md` 的字段表也没有被任何测试当作对齐清单使用。
 
 ## 修复编组
 
@@ -82,8 +82,8 @@ EOF
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/basis.spec.mjs` :: `the two Basis views must agree on every declared field`
-- boundary: `tests/lib/gates/basis.spec.mjs`、`tests/lib/gates/sources.spec.mjs`、`tests/lib/gates/artifact-gates.spec.mjs` 与 `tests/cli/brief.e2e.mjs` 保持绿色；`writeBasis` 产出的正常 fixture 仍 PASS。
+- 永久回归: `tests/lib/gates/artifact-gates.spec.mjs` :: `the two Basis views must agree on every declared field`
+- boundary: `tests/lib/gates/artifact-gates.spec.mjs`、`tests/lib/gates/sources.spec.mjs`、`tests/lib/gates/artifact-gates.spec.mjs` 与 `tests/cli/brief.e2e.mjs` 保持绿色；`writeBasis` 产出的正常 fixture 仍 PASS。
 
 ## 红绿证据
 
@@ -101,5 +101,5 @@ EOF
 - `packages/bizsim-pack/src/lib/gates/basis.mjs`（`checkBasis` 的视图对账）
 - `packages/bizsim-pack/src/cockpit/basis-counts.mjs`（只读 JSON 的下游）
 - `docs/design/30-simulation-method.md`（字段清单）
-- `tests/lib/gates/basis.spec.mjs`
+- `tests/lib/gates/artifact-gates.spec.mjs`
 - fix change: 待开（建议 `basis-view-parity`）

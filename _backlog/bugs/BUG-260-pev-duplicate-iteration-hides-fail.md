@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-24
 severity: P1
 fix: none
@@ -58,7 +58,7 @@ EOF
 
 ## 本该红的检查
 
-`tests/lib/gates/artifact-gates.spec.mjs` / `tests/lib/run/pev*.spec.mjs` 覆盖了 `validation_verdict: fail`、缺文件、错 plan digest、`iter-10` 数值排序，但没有构造"同一数字的两种拼写"这一向量；`tests/lib/gates/adversarial-matrix.spec.mjs` 的自动枚举只喂了 `pev/a` 的缺文件形态。缺的是"目录命名空间的唯一性"断言。
+`tests/lib/gates/artifact-gates.spec.mjs` / `tests/lib/gates/pev-contract.e2e.mjs` 覆盖了 `validation_verdict: fail`、缺文件、错 plan digest、`iter-10` 数值排序，但没有构造"同一数字的两种拼写"这一向量；`tests/lib/gates/adversarial-matrix.spec.mjs` 的自动枚举只喂了 `pev/a` 的缺文件形态。缺的是"目录命名空间的唯一性"断言。
 
 ## 修复编组
 
@@ -70,7 +70,7 @@ EOF
 ## 修好判据
 
 - 永久回归: `tests/lib/gates/artifact-gates.spec.mjs` :: `pev rejects two lane directories that name the same numeric iteration`
-- boundary: `tests/lib/gates/pev.spec.mjs`、`tests/lib/run/failure-rerun.e2e.mjs`、`tests/lib/gates/artifact-gates.spec.mjs` 保持绿色；`iter-10 > iter-2` 的数值排序结论不变。
+- boundary: `tests/lib/gates/pev-contract.e2e.mjs`、`tests/lib/run/failure-rerun.e2e.mjs`、`tests/lib/gates/artifact-gates.spec.mjs` 保持绿色；`iter-10 > iter-2` 的数值排序结论不变。
 
 ## 红绿证据
 

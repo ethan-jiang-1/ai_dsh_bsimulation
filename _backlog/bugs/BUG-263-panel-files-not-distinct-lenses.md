@@ -1,5 +1,5 @@
 ---
-status: 调查中
+status: 修就绪
 opened: 2026-11-24
 severity: P2
 fix: none
@@ -61,7 +61,7 @@ EOF
 
 ## 本该红的检查
 
-`tests/lib/gates/panel.spec.mjs` 只有"少于三份"与"三个结构化 verdict"的用例，`writePanel` 助手也总是写三个不同 lens，因此"三份同 lens"这个向量从未被构造；`tests/lib/cockpit/reachability.spec.mjs` 的 panel 分支同样只跑正常 fixture。
+`tests/lib/gates/artifact-gates.spec.mjs` 只有"少于三份"与"三个结构化 verdict"的用例，`writePanel` 助手也总是写三个不同 lens，因此"三份同 lens"这个向量从未被构造；`tests/lib/cockpit/reachability.spec.mjs` 的 panel 分支同样只跑正常 fixture。
 
 ## 修复编组
 
@@ -72,8 +72,8 @@ EOF
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/panel.spec.mjs` :: `panel needs three distinct lenses, not three files`
-- boundary: `tests/lib/gates/panel.spec.mjs`、`tests/lib/cockpit/cockpit-process.spec.mjs`、`tests/lib/cockpit/reachability.spec.mjs` 保持绿色；三 lens 正常 fixture 仍 PASS。
+- 永久回归: `tests/lib/gates/artifact-gates.spec.mjs` :: `panel needs three distinct lenses, not three files`
+- boundary: `tests/lib/gates/artifact-gates.spec.mjs`、`tests/lib/cockpit/cockpit-process.spec.mjs`、`tests/lib/cockpit/reachability.spec.mjs` 保持绿色；三 lens 正常 fixture 仍 PASS。
 
 ## 红绿证据
 
@@ -90,5 +90,5 @@ EOF
 
 - `packages/bizsim-pack/src/lib/gates/panel.mjs`（`checkPanel`、`checkVerdict`）
 - `packages/bizsim-pack/src/cockpit/projection.mjs`（`seats` 口径）
-- `tests/lib/gates/panel.spec.mjs`
+- `tests/lib/gates/artifact-gates.spec.mjs`
 - fix change: 待开（建议 `panel-lens-identity`）
