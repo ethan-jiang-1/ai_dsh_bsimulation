@@ -57,11 +57,15 @@ function readCase(pathValue) {
   }
   let pending = null;
   if (state) {
+    const ledgerErrors = [];
     try {
-      pending = pendingHitl(runDir, state);
+      pending = pendingHitl(runDir, state, ledgerErrors);
     } catch (failure) {
       error = error ?? failure.message;
     }
+    // The pending prompt swallows an unreadable ledger to stay renderable; the
+    // row still has to name what it could not read.
+    error = error ?? ledgerErrors[0] ?? null;
   }
   return {
     path: runDir,

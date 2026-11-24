@@ -224,6 +224,8 @@ export function pendingHitl(runDir, state, errors = []) {
       return !latestDecision(runDir, type, DECISION_PHASES[type] ?? null);
     } catch (error) {
       if (!isArtifactReadError(error)) throw error;
+      const line = `decisions/DECISIONS.md: ${error.message}`;
+      if (!errors.includes(line)) errors.push(line);
       return false;
     }
   };

@@ -18,7 +18,7 @@ import {
 } from '../../../packages/bizsim-pack/src/lib/run-settings.mjs';
 import { RUN_TYPES } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { POSTURE_VALUES } from '../../../packages/bizsim-pack/src/lib/posture.mjs';
-import { at } from '../../helpers/paths.mjs';
+import { at, tempDir } from '../../helpers/paths.mjs';
 
 function tempWorkspace() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-run-settings-'));
@@ -229,4 +229,12 @@ test('an explicit save replaces a corrupt file', () => {
     'fast',
     'an explicit save is a user write and may replace a corrupt file',
   );
+});
+
+test('a POST carrying an unknown enum value is refused and leaves the file unchanged', () => {
+  const workspace = tempDir('bsim-settings-post-');
+  const first = writeRunSettings(workspace, { pace: 'fast', evidence: 'bp_only', output: 'brief' });
+  const before = fs.readFileSync(runSettingsPath(workspace), 'utf8');
+  assert.throws(() => writeRunSettings(workspace, { ...first, pace: 'warp' }), /pace .*warp|unknown pace/i);
+  assert.equal(fs.readFileSync(runSettingsPath(workspace), 'utf8'), before);
 });

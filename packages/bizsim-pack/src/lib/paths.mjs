@@ -128,6 +128,10 @@ function walkContainedSegments(canonicalRoot, resolvedRoot, rawRel, targetPath, 
  * @returns {{ target: ContainedPath, canonical: ContainedPath, rel: string }}
  */
 export function assertContainedPath(rootDir, targetPath, { rejectSymlinks = false, allowRoot = false, requireDirectory = false } = {}) {
+  // A path is a string with no NUL: coercing a number/object hides a caller bug.
+  if (typeof targetPath !== 'string' || targetPath.includes('\0')) {
+    throw new GrammarError(RULE.CONTAINMENT, 'target is not a path');
+  }
   const resolvedRoot = path.resolve(rootDir);
   const canonicalRoot = canonicalPath(resolvedRoot);
   const raw = String(targetPath ?? '');

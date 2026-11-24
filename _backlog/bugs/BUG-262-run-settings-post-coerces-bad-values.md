@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P1
-fix: none
+fix: boundary-input-validation
 ---
 
 # BUG-262: run-settings-post-coerces-bad-values
@@ -95,12 +95,69 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="a POST carrying an unknown enum value is refused and leaves the file unchanged" tests/lib/run/run-settings.spec.mjs` -> fail
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-262-run-settings-post-coerces-bad-values`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/cockpit/cases.mjs a/packages/bizsim-pack/src/cockpit/cases.mjs
+index e5b1b5e0..8a5657bc 100644
+--- b/packages/bizsim-pack/src/cockpit/cases.mjs
++++ a/packages/bizsim-pack/src/cockpit/cases.mjs
+@@ -57,15 +57,11 @@ function readCase(pathValue) {
+   }
+   let pending = null;
+   if (state) {
+-    const ledgerErrors = [];
+     try {
+-      pending = pendingHitl(runDir, state, ledgerErrors);
++      pending = pendingHitl(runDir, state);
+     } catch (failure) {
+       error = error ?? failure.message;
+     }
+-    // The pending prompt swallows an unreadable ledger to stay renderable; the
+-    // row still has to name what it could not read.
+-    error = error ?? ledgerErrors[0] ?? null;
+   }
+   return {
+     path: runDir,
+diff --git b/packages/bizsim-pack/src/cockpit/projection.mjs a/packages/bizsim-pack/src/cockpit/projection.mjs
+index 996b0f27..e105affe 100644
+--- b/packages/bizsim-pack/src/cockpit/projection.mjs
++++ a/packages/bizsim-pack/src/cockpit/projection.mjs
+@@ -224,8 +224,6 @@ export function pendingHitl(runDir, state, errors = []) {
+       return !latestDecision(runDir, type, DECISION_PHASES[type] ?? null);
+     } catch (error) {
+       if (!isArtifactReadError(error)) throw error;
+-      const line = `decisions/DECISIONS.md: ${error.message}`;
+-      if (!errors.includes(line)) errors.push(line);
+       return false;
+     }
+   };
+diff --git b/packages/bizsim-pack/src/lib/run-settings.mjs a/packages/bizsim-pack/src/lib/run-settings.mjs
+index 5b710ad1..cbf3dd4d 100644
+--- b/packages/bizsim-pack/src/lib/run-settings.mjs
++++ a/packages/bizsim-pack/src/lib/run-settings.mjs
+@@ -99,19 +99,6 @@ function localeOf(input) {
+  * @returns {true}
+  */
+ export function validateRunSettingsInput(input) {
+-  // A POST is validated, not normalized: an unknown value is a client error,
+-  // not a silent fall back to `auto`.
+-  const enums = { pace: PACE_VALUES, evidence: EVIDENCE_VALUES, output: OUTPUT_VALUES };
+-  for (const [field, allowed] of Object.entries(enums)) {
+-    if (!(field in (input ?? {}))) continue;
+-    const value = input[field];
+-    if (typeof value !== 'string' || !allowed.includes(value.trim())) {
+-      throw new RunSettingsError(`unknown ${field}: ${String(value)}`, { code: 'invalid-settings-value', field });
+-    }
+-  }
+-  if (input && 'v' in input && Number(input.v) !== 1) {
+-    throw new RunSettingsError(`unsupported settings version: ${String(input.v)}`, { code: 'invalid-settings-value', field: 'v' });
+-  }
+   for (const field of SETTINGS_FIELDS) {
+     const value = typeof input?.[field] === 'string' ? input[field].trim() : '';
+     if (value !== 'custom') continue;
 ```
 
 ## 修复关联

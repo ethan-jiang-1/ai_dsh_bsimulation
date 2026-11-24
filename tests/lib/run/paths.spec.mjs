@@ -8,6 +8,7 @@ import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
 import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { freezeTraceSummary, writeTrace } from '../../../packages/bizsim-pack/src/lib/trace.mjs';
 import { writeAtomic } from '../../../packages/bizsim-pack/src/lib/write.mjs';
+import { tempDir } from '../../helpers/paths.mjs';
 import { BP } from '../../helpers/paths.mjs';
 
 function scratch() {
@@ -144,4 +145,11 @@ test('G18: writeTrace and freezeTraceSummary refuse symlinked targets inside a c
     else process.env.DSH_HOME = previous;
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('assertContainedPath rejects a non-string and a NUL-bearing target', () => {
+  const root = tempDir('bsim-paths-');
+  assert.throws(() => assertContainedPath(root, 42), /G17|not a path/);
+  assert.throws(() => assertContainedPath(root, 'a\0b'), /G17|not a path/);
+  assert.doesNotThrow(() => assertContainedPath(root, 'a/b.md'));
 });

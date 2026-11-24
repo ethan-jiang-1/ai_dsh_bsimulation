@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: boundary-input-validation
 ---
 
 # BUG-273: path-helper-coerces-non-strings
@@ -67,12 +67,26 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="assertContainedPath rejects a non-string and a NUL-bearing target" tests/lib/run/paths.spec.mjs` -> fail
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-273-path-helper-coerces-non-strings`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/paths.mjs a/packages/bizsim-pack/src/lib/paths.mjs
+index 40543352..b8d2cb19 100644
+--- b/packages/bizsim-pack/src/lib/paths.mjs
++++ a/packages/bizsim-pack/src/lib/paths.mjs
+@@ -128,10 +128,6 @@ function walkContainedSegments(canonicalRoot, resolvedRoot, rawRel, targetPath,
+  * @returns {{ target: ContainedPath, canonical: ContainedPath, rel: string }}
+  */
+ export function assertContainedPath(rootDir, targetPath, { rejectSymlinks = false, allowRoot = false, requireDirectory = false } = {}) {
+-  // A path is a string with no NUL: coercing a number/object hides a caller bug.
+-  if (typeof targetPath !== 'string' || targetPath.includes('\0')) {
+-    throw new GrammarError(RULE.CONTAINMENT, 'target is not a path');
+-  }
+   const resolvedRoot = path.resolve(rootDir);
+   const canonicalRoot = canonicalPath(resolvedRoot);
+   const raw = String(targetPath ?? '');
 ```
 
 ## 修复关联

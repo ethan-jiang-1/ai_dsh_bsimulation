@@ -99,6 +99,19 @@ function localeOf(input) {
  * @returns {true}
  */
 export function validateRunSettingsInput(input) {
+  // A POST is validated, not normalized: an unknown value is a client error,
+  // not a silent fall back to `auto`.
+  const enums = { pace: PACE_VALUES, evidence: EVIDENCE_VALUES, output: OUTPUT_VALUES };
+  for (const [field, allowed] of Object.entries(enums)) {
+    if (!(field in (input ?? {}))) continue;
+    const value = input[field];
+    if (typeof value !== 'string' || !allowed.includes(value.trim())) {
+      throw new RunSettingsError(`unknown ${field}: ${String(value)}`, { code: 'invalid-settings-value', field });
+    }
+  }
+  if (input && 'v' in input && Number(input.v) !== 1) {
+    throw new RunSettingsError(`unsupported settings version: ${String(input.v)}`, { code: 'invalid-settings-value', field: 'v' });
+  }
   for (const field of SETTINGS_FIELDS) {
     const value = typeof input?.[field] === 'string' ? input[field].trim() : '';
     if (value !== 'custom') continue;
