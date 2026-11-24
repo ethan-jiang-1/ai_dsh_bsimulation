@@ -102,9 +102,13 @@ function checkEnums(errors, label, role, materiality, useMode) {
 
 /** The route rule shared by the Markdown row and the JSON item. */
 function checkRoute(errors, id, status, materiality, route) {
-  if (status && !STATUSES.includes(status)) errors.push(`${id} has unknown status "${status}"`);
-  if (materiality === 'decision_critical' && ['missing', 'conflicting'].includes(status)) {
-    if (!/^(human_now|hard_stop)\b/i.test(route ?? '')) {
+  // Trim before matching: `checkEnums` trims too, so a padded value that passes
+  // the enum must not then slip past the rule it names.
+  const statusName = String(status ?? '').trim();
+  const materialityName = String(materiality ?? '').trim();
+  if (statusName && !STATUSES.includes(statusName)) errors.push(`${id} has unknown status "${statusName}"`);
+  if (materialityName === 'decision_critical' && ['missing', 'conflicting'].includes(statusName)) {
+    if (!/^(human_now|hard_stop)\b/i.test(String(route ?? '').trim())) {
       errors.push(`${id} is decision_critical ${status} but its route is not human_now or hard_stop`);
     }
   }

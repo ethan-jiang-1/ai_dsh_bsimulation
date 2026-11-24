@@ -16,7 +16,7 @@ Every Basis row — the `## Basis Items` table row and the `basis.json` item —
 
 ### Requirement: frame_ref belongs to the frame roles
 
-A non-empty `frame_ref` SHALL appear only on a row whose `role` is `constraint` or `decision_preference`. A row with any other role and a non-empty `frame_ref` SHALL fail the basis gate, whatever the reference resolves to.
+In a v3+ run, a non-empty `frame_ref` SHALL appear only on a row whose `role` is `constraint` or `decision_preference`. A row with any other role and a non-empty `frame_ref` SHALL fail the basis gate, whatever the reference resolves to; a legacy run keeps the pre-frame rule set.
 
 #### Scenario: A resolvable reference on a non-frame role
 

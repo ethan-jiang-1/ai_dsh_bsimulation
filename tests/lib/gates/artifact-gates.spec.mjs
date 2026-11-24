@@ -920,6 +920,18 @@ test('basis gate names an unknown role, materiality, and use_mode instead of sil
   assert.equal(modes.ok, false);
   assert.match(modes.errors.join('; '), /B-004 has unknown use_mode "Base"/);
 
+  // A padded value is legal after trimming and must still trigger its rule.
+  writeBasis(runDir, [defaultBasisRow(), defaultBasisRow('B-006')]);
+  const jsonFile = path.join(runDir, 'basis/basis.json');
+  const data = JSON.parse(fs.readFileSync(jsonFile, 'utf8'));
+  data.items[1].materiality = ' decision_critical ';
+  data.items[1].status = 'missing';
+  data.items[1].route_or_revisit = 'none';
+  fs.writeFileSync(jsonFile, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  const padded = runGate(runDir, 'basis');
+  assert.equal(padded.ok, false, 'a padded decision_critical still triggers the routing rule');
+  assert.match(padded.errors.join('; '), /B-006 is decision_critical missing but its route is not human_now or hard_stop/);
+
   // Every legal enum value still passes.
   const legal = defaultBasisRow('B-005');
   legal[1] = 'market_fact';
