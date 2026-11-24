@@ -11,7 +11,7 @@ import { doctor } from '../../packages/bizsim-pack/scripts/bsim/commands/doctor.
 import { setup } from '../../packages/bizsim-pack/scripts/bsim/commands/setup.mjs';
 import { acceptPack } from '../../packages/bizsim-pack/scripts/bsim/commands/compat.mjs';
 import { migrateCase } from '../../packages/bizsim-pack/scripts/bsim/commands/migrate.mjs';
-import { bsim, CLI, freshRun } from '../helpers/run.mjs';
+import { bsim, CLI, freshRun, initViaCli } from '../helpers/run.mjs';
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-command-'));
@@ -402,3 +402,10 @@ test('destructive commands declare destructive:true and never fall back to ambie
   assert.ok(fs.existsSync(path.join(runDir, 'state.json')));
 });
 
+
+test('trace refuses a non-integer tail value', () => {
+  const runDir = initViaCli('quick_review', { seed: true });
+  const result = bsim(['trace', runDir, '--tail', 'abc']);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /--tail must be a non-negative integer/);
+});

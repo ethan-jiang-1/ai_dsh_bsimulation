@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: cli-read-and-flag
 ---
 
 # BUG-272: trace-tail-ignores-bad-value
@@ -71,12 +71,28 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="trace refuses a non-integer tail value" tests/cli/commands-errors.e2e.mjs` -> fail
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-272-trace-tail-ignores-bad-value`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/ledger.mjs a/packages/bizsim-pack/scripts/bsim/commands/ledger.mjs
+index 7a11d87b..4e020727 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/ledger.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/ledger.mjs
+@@ -104,12 +104,6 @@ export const trace = {
+   },
+   run({ positional, flags }) {
+     validateFlags(flags, trace.flags);
+-    if (flags.tail !== undefined) {
+-      const raw = String(flags.tail).trim();
+-      if (!/^\d+$/.test(raw)) {
+-        throw new Error(`--tail must be a non-negative integer (got "${raw}")`);
+-      }
+-    }
+     const runDir = requireDir(positional[1]);
+     if (flags.orphans) {
+       const { state } = traceFacts(runDir);
 ```
 
 ## 修复关联

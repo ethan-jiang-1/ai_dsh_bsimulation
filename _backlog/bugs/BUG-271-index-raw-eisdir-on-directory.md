@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: cli-read-and-flag
 ---
 
 # BUG-271: index-raw-eisdir-on-directory
@@ -78,12 +78,30 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="index refuses a directory or unreadable INDEX.md with a named error" tests/cli/runs.e2e.mjs` -> fail
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-271-index-raw-eisdir-on-directory`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/runs.mjs a/packages/bizsim-pack/scripts/bsim/commands/runs.mjs
+index f15310fb..048c4a62 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/runs.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/runs.mjs
+@@ -179,13 +179,7 @@ export const index = {
+       '',
+     ];
+     const runSetFiles = caseFiles(runsRoot);
+-    // A directory or an unreadable INDEX.md is a named refusal, not a raw EISDIR.
+-    const indexKind = runSetFiles.kind('INDEX.md');
+-    if (indexKind !== 'missing' && indexKind !== 'file') {
+-      const label = indexKind === 'dir' ? 'a directory' : indexKind;
+-      throw new Error(`refusing to overwrite ${path.join(runsRoot, 'INDEX.md')}: INDEX.md is ${label}, not a file`);
+-    }
+-    if (indexKind === 'file') {
++    if (runSetFiles.exists('INDEX.md')) {
+       const current = runSetFiles.read('INDEX.md');
+       if (!current.startsWith('# Cases (derived)\n')) {
+         throw new Error(`refusing to overwrite ${path.join(runsRoot, 'INDEX.md')}: not a generated case index; move it or choose another workspace`);
 ```
 
 ## 修复关联

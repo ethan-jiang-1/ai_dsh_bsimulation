@@ -104,6 +104,12 @@ export const trace = {
   },
   run({ positional, flags }) {
     validateFlags(flags, trace.flags);
+    if (flags.tail !== undefined) {
+      const raw = String(flags.tail).trim();
+      if (!/^\d+$/.test(raw)) {
+        throw new Error(`--tail must be a non-negative integer (got "${raw}")`);
+      }
+    }
     const runDir = requireDir(positional[1]);
     if (flags.orphans) {
       const { state } = traceFacts(runDir);

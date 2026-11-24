@@ -308,3 +308,13 @@ test('a valueless --workspace is a usage error', () => {
   assert.match(result.stderr, /missing --workspace/);
 });
 
+
+test('index refuses a directory or unreadable INDEX.md with a named error', () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-index-'));
+  const runs = path.join(workspace, 'runs');
+  fs.mkdirSync(runs, { recursive: true });
+  fs.mkdirSync(path.join(runs, 'INDEX.md'));
+  const result = bsim(['index', '--workspace', workspace]);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /INDEX\.md is a directory, not a file/);
+});

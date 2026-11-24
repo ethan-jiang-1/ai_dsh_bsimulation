@@ -231,7 +231,7 @@
     },
     "tests/cli/commands-errors.e2e.mjs": {
       "lane": "e2e",
-      "tests": 20
+      "tests": 21
     },
     "tests/cli/commands.spec.mjs": {
       "lane": "spec",
@@ -283,7 +283,7 @@
     },
     "tests/cli/runs.e2e.mjs": {
       "lane": "e2e",
-      "tests": 18
+      "tests": 19
     },
     "tests/cli/setup-boundaries.e2e.mjs": {
       "lane": "e2e",

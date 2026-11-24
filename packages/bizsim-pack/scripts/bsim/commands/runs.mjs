@@ -179,7 +179,13 @@ export const index = {
       '',
     ];
     const runSetFiles = caseFiles(runsRoot);
-    if (runSetFiles.exists('INDEX.md')) {
+    // A directory or an unreadable INDEX.md is a named refusal, not a raw EISDIR.
+    const indexKind = runSetFiles.kind('INDEX.md');
+    if (indexKind !== 'missing' && indexKind !== 'file') {
+      const label = indexKind === 'dir' ? 'a directory' : indexKind;
+      throw new Error(`refusing to overwrite ${path.join(runsRoot, 'INDEX.md')}: INDEX.md is ${label}, not a file`);
+    }
+    if (indexKind === 'file') {
       const current = runSetFiles.read('INDEX.md');
       if (!current.startsWith('# Cases (derived)\n')) {
         throw new Error(`refusing to overwrite ${path.join(runsRoot, 'INDEX.md')}: not a generated case index; move it or choose another workspace`);
