@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P1
 fix: brief-pipeline-closure
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:8d77bf23-e0bb-4cd8-a172-4b6ddfa72a30
+review_note: backlog:prove-red BUG-251 RED then GREEN; the same reviewers' blocker (checkFinal regionDigest outside try) fixed in 99f3aab6; marker/BOM/pipe regressions in tests/lib/gates/brief.e2e.mjs
 ---
 
 # BUG-251: brief-render-inline-code-region-and-pipe-break
