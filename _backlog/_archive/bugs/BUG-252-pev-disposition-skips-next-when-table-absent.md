@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: pev-disposition-next-closure
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:d891fab9-ac19-49ad-9a3d-0bd6448ad13b
+review_note: backlog:prove-red BUG-252 RED then GREEN; reviewer d891fab9 APPROVE (row rules moved verbatim, one error per cause, 46/46)
 ---
 
 # BUG-252: pev-disposition-skips-next-when-table-absent
