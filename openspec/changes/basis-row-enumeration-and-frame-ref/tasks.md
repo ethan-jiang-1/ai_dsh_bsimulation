@@ -21,6 +21,7 @@
 - 证据坐标: `tests/lib/gates/artifact-gates.spec.mjs`, `tests/lib/gates/frame-binding.spec.mjs`
 - 先红检查: 两个新回归在修复前失败（`B-002 has unknown materiality` 与 `B-002 has a frame_ref ...` 均未出现），修复后 64/64 通过
 - 未执行的检查: `node checks/test/run.mjs --all` 与 `node checks/mutants/run.mjs`（本轮 Wave 5 收尾统一执行）
+- 审查修正: 独立审查（subagent `558b9f65`，APPROVE）指出 `checkEnums` 去空白而 `checkRoute` 比较原文，padded ` decision_critical` 仍可绕过路由规则；已在同一 change 内 trim 后匹配，并把 `frame_ref` requirement 明确限定为 v3+ run
 
 ## Deviation Register
 

@@ -116,7 +116,7 @@ EOF
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/gates/basis.mjs a/packages/bizsim-pack/src/lib/gates/basis.mjs
-index f6926df6..67661a4d 100644
+index 98de5256..67661a4d 100644
 --- b/packages/bizsim-pack/src/lib/gates/basis.mjs
 +++ a/packages/bizsim-pack/src/lib/gates/basis.mjs
 @@ -64,11 +64,6 @@ function checkFrameRef(errors, label, role, ref, frame) {

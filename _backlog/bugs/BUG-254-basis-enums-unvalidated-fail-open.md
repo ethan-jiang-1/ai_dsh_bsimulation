@@ -107,10 +107,10 @@ EOF
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/gates/basis.mjs a/packages/bizsim-pack/src/lib/gates/basis.mjs
-index f6926df6..67661a4d 100644
+index 98de5256..67661a4d 100644
 --- b/packages/bizsim-pack/src/lib/gates/basis.mjs
 +++ a/packages/bizsim-pack/src/lib/gates/basis.mjs
-@@ -78,28 +73,6 @@ function checkFrameRef(errors, label, role, ref, frame) {
+@@ -78,37 +73,11 @@ function checkFrameRef(errors, label, role, ref, frame) {
    if (!ids.has(value)) errors.push(`${label} frame_ref "${value}" is not in frame/GOAL.md`);
  }
  
@@ -138,8 +138,20 @@ index f6926df6..67661a4d 100644
 -
  /** The route rule shared by the Markdown row and the JSON item. */
  function checkRoute(errors, id, status, materiality, route) {
-   if (status && !STATUSES.includes(status)) errors.push(`${id} has unknown status "${status}"`);
-@@ -150,7 +123,6 @@ export function checkBasis(runDir) {
+-  // Trim before matching: `checkEnums` trims too, so a padded value that passes
+-  // the enum must not then slip past the rule it names.
+-  const statusName = String(status ?? '').trim();
+-  const materialityName = String(materiality ?? '').trim();
+-  if (statusName && !STATUSES.includes(statusName)) errors.push(`${id} has unknown status "${statusName}"`);
+-  if (materialityName === 'decision_critical' && ['missing', 'conflicting'].includes(statusName)) {
+-    if (!/^(human_now|hard_stop)\b/i.test(String(route ?? '').trim())) {
++  if (status && !STATUSES.includes(status)) errors.push(`${id} has unknown status "${status}"`);
++  if (materiality === 'decision_critical' && ['missing', 'conflicting'].includes(status)) {
++    if (!/^(human_now|hard_stop)\b/i.test(route ?? '')) {
+       errors.push(`${id} is decision_critical ${status} but its route is not human_now or hard_stop`);
+     }
+   }
+@@ -154,7 +123,6 @@ export function checkBasis(runDir) {
            errors.push(`${id} has no ${name}`);
          }
        }
@@ -147,7 +159,7 @@ index f6926df6..67661a4d 100644
        if (requireFrame) {
          checkFrameRef(errors, id, row[columns.role], frameColumn >= 0 ? row[frameColumn] : '', frame);
        }
-@@ -197,7 +169,6 @@ export function checkBasis(runDir) {
+@@ -201,7 +169,6 @@ export function checkBasis(runDir) {
                errors.push(`${label} has no ${key}`);
              }
            }
