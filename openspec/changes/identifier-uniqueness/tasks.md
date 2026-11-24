@@ -21,6 +21,7 @@
 - 证据坐标: `tests/lib/gates/artifact-gates.spec.mjs`, `tests/lib/run/run.spec.mjs`
 - 先红检查: 两个新回归在修复前失败（重复迭代未报、重复 DEC 未报），修复后 108/108
 - 未执行的检查: 全量 test/mutants/verify（本批收尾统一执行）
+- 审查修正: 独立审查（subagent `ddc8ec2`，APPROVE）给出三条 low：`pevAttempts` 去重时选第一个兄弟目录、`nextDecisionId` 的 `readState` 兜底吞掉一切错误、DEC 重复只有 reader 级断言；均不改变合法行为，`pevAttempts` 的兄弟选择与 CLI 级断言留作后续收口
 
 ## Deviation Register
 
