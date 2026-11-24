@@ -405,7 +405,10 @@ test('destructive commands declare destructive:true and never fall back to ambie
 
 test('trace refuses a non-integer tail value', () => {
   const runDir = initViaCli('quick_review', { seed: true });
-  const result = bsim(['trace', runDir, '--tail', 'abc']);
-  assert.equal(result.status, 2);
-  assert.match(result.stderr, /--tail must be a non-negative integer/);
+  for (const value of ['abc', '0', '-5', '9999999']) {
+    const result = bsim(['trace', runDir, '--tail', value]);
+    assert.equal(result.status, 2, `${value} is refused`);
+    assert.match(result.stderr, /--tail must be a positive integer/);
+  }
+  assert.equal(bsim(['trace', runDir, '--tail', '5']).status, 0);
 });

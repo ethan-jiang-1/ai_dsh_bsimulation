@@ -2,7 +2,7 @@
 
 ### Requirement: A CLI command refuses a malformed flag or a wrong-kind artifact by name
 
-`bsim index` SHALL refuse an `INDEX.md` that is not a regular file, naming the path and the kind, and `bsim trace` SHALL refuse a `--tail` that is not a decimal non-negative integer, naming the flag.
+`bsim index` SHALL refuse an `INDEX.md` that is not a regular file, naming the path and the kind, and `bsim trace` SHALL refuse a `--tail` that is not a small positive integer (the renderer treats it as a count), naming the flag.
 
 #### Scenario: INDEX.md is a directory
 

@@ -186,7 +186,12 @@ export const index = {
       throw new Error(`refusing to overwrite ${path.join(runsRoot, 'INDEX.md')}: INDEX.md is ${label}, not a file`);
     }
     if (indexKind === 'file') {
-      const current = runSetFiles.read('INDEX.md');
+      let current;
+      try {
+        current = runSetFiles.read('INDEX.md');
+      } catch (error) {
+        throw new Error(`refusing to overwrite ${path.join(runsRoot, 'INDEX.md')}: INDEX.md is unreadable (${error.message})`);
+      }
       if (!current.startsWith('# Cases (derived)\n')) {
         throw new Error(`refusing to overwrite ${path.join(runsRoot, 'INDEX.md')}: not a generated case index; move it or choose another workspace`);
       }

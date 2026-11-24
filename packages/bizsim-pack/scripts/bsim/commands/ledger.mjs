@@ -106,8 +106,10 @@ export const trace = {
     validateFlags(flags, trace.flags);
     if (flags.tail !== undefined) {
       const raw = String(flags.tail).trim();
-      if (!/^\d+$/.test(raw)) {
-        throw new Error(`--tail must be a non-negative integer (got "${raw}")`);
+      // The renderer treats the value as a positive count; validate the same rule
+      // here so a typo or `0` names the flag instead of silently defaulting.
+      if (!/^[1-9]\d{0,5}$/.test(raw)) {
+        throw new Error(`--tail must be a positive integer (got "${raw}")`);
       }
     }
     const runDir = requireDir(positional[1]);

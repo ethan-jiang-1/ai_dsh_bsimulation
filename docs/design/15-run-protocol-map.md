@@ -25,6 +25,9 @@ Read with [50-run-state](50-run-state.md).
 - `A current run's rerun is a material iteration`
 - `Rerun directory rotation rejects target collisions and rolls back partial moves`
 - `A rerun commits as one transaction`
+- `A case archive excludes DSH session logs`
+- `A path target is a string without NUL`
+- `A decision id is issued once and never reused`
 - `init refuses a question that would break RUN.md structure`
 
 ## Human control and decisions
