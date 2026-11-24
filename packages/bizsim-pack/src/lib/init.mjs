@@ -4,6 +4,7 @@ import { appendCheckLog } from './ledger.mjs';
 import { packIdentity } from './pack-id.mjs';
 import { assertCaseRoot, packRoot, templateDir } from './paths.mjs';
 import { DEFAULT_LANGUAGE, RUN_TYPES, assertLanguage, newState, sha256, writeCurrent, writeStateAtomic } from './state.mjs';
+import { assertStructuralClean, parseDocument } from './document.mjs';
 
 function isDirEmpty(dir) {
   // bizsim-lint-allow no-raw-case-fs: pre-checks whether new run target directory is empty
@@ -202,6 +203,13 @@ export function writeRunMd(runDir, state, question = 'TBD in H0.') {
     .replaceAll('{{CREATED_AT}}', state.created_at)
     .replaceAll('{{BP_SHA256}}', state.bp_sha256)
     .replaceAll('{{DECISION_QUESTION}}', question);
+  // A question the grammar cannot hold would make RUN.md unreadable the moment H0
+  // confirms it; refuse it here, before the case directory is published.
+  try {
+    assertStructuralClean(parseDocument(text));
+  } catch (error) {
+    throw new Error(`question cannot be written into RUN.md: ${error.message}`);
+  }
   // bizsim-lint-allow no-raw-case-fs: writes rendered RUN.md inside staging bundle
   fs.writeFileSync(file, text, 'utf8');
 }

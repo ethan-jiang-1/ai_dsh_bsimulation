@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: init-question-structural-safety
 ---
 
 # BUG-257: init-question-raw-markdown-corrupts-run-md
@@ -91,12 +91,37 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="bsim init rejects a question that would change RUN.md structure and leaves no case directory" tests/cli/lifecycle.e2e.mjs` -> fail（init 对 ` ``` ` 仍 exit 0）
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-257-init-question-raw-markdown-corrupts-run-md`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/init.mjs a/packages/bizsim-pack/src/lib/init.mjs
+index ce2cc9e7..c4714082 100644
+--- b/packages/bizsim-pack/src/lib/init.mjs
++++ a/packages/bizsim-pack/src/lib/init.mjs
+@@ -4,7 +4,6 @@ import { appendCheckLog } from './ledger.mjs';
+ import { packIdentity } from './pack-id.mjs';
+ import { assertCaseRoot, packRoot, templateDir } from './paths.mjs';
+ import { DEFAULT_LANGUAGE, RUN_TYPES, assertLanguage, newState, sha256, writeCurrent, writeStateAtomic } from './state.mjs';
+-import { assertStructuralClean, parseDocument } from './document.mjs';
+ 
+ function isDirEmpty(dir) {
+   // bizsim-lint-allow no-raw-case-fs: pre-checks whether new run target directory is empty
+@@ -203,13 +202,6 @@ export function writeRunMd(runDir, state, question = 'TBD in H0.') {
+     .replaceAll('{{CREATED_AT}}', state.created_at)
+     .replaceAll('{{BP_SHA256}}', state.bp_sha256)
+     .replaceAll('{{DECISION_QUESTION}}', question);
+-  // A question the grammar cannot hold would make RUN.md unreadable the moment H0
+-  // confirms it; refuse it here, before the case directory is published.
+-  try {
+-    assertStructuralClean(parseDocument(text));
+-  } catch (error) {
+-    throw new Error(`question cannot be written into RUN.md: ${error.message}`);
+-  }
+   // bizsim-lint-allow no-raw-case-fs: writes rendered RUN.md inside staging bundle
+   fs.writeFileSync(file, text, 'utf8');
+ }
 ```
 
 ## 修复关联

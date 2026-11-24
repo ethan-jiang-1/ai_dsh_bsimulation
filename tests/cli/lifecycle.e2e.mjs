@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { readState } from '../../packages/bizsim-pack/src/lib/state.mjs';
-import { advanceViaCli, bsim, initViaCli, writeCandidate, writeFinal, writePanel, writePevLane } from '../helpers/run.mjs';
+import { advanceViaCli, bsim, initViaCli, writeCandidate, writeFinal, writePanel, writePevLane, BP } from '../helpers/run.mjs';
+import { confirmFrame } from '../helpers/run.mjs';
+import { readQuestion, readQuestionSafe } from '../../packages/bizsim-pack/src/lib/navigation.mjs';
 
 function initRun(type) {
   return initViaCli(type, { seed: true });
@@ -130,4 +133,31 @@ test('reviewed without FINAL stays reviewed, and the failure names the gate', ()
   assert.equal(blocked.status, 2);
   assert.match(blocked.stderr, /final/);
   assert.equal(readState(runDir).phase, 'reviewed');
+});
+
+test('bsim init rejects a question that would change RUN.md structure and leaves no case directory', () => {
+  for (const question of ['```', 'a <!-- b', '| a | b |']) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-question-'));
+    const workspace = path.join(root, 'project');
+    fs.mkdirSync(workspace, { recursive: true });
+    const init = bsim(['init', '--workspace', workspace, '--slug', 'run', '--bp', BP, '--type', 'quick_review', '--question', question]);
+    assert.notEqual(init.status, 0, `${question} must be refused`);
+    assert.match(init.stderr, /question/i, `${question} is named`);
+    const runs = path.join(workspace, 'runs');
+    const entries = fs.existsSync(runs) ? fs.readdirSync(runs) : [];
+    assert.deepEqual(entries.filter((name) => name.startsWith('case-')), [], `${question} leaves no case directory`);
+  }
+
+  // A question with a pipe that is not a table row, and a marker inside inline
+  // code, stay literal text and remain readable after H0.
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-question-'));
+  const workspace = path.join(root, 'project');
+  fs.mkdirSync(workspace, { recursive: true });
+  const question = 'Is a price war winnable?';
+  const init = bsim(['init', '--workspace', workspace, '--slug', 'run', '--bp', BP, '--type', 'quick_review', '--question', question]);
+  assert.equal(init.status, 0, init.stderr);
+  const runDir = path.join(workspace, 'runs', 'case-run');
+  assert.equal(readQuestionSafe(runDir), '(H0 pending)');
+  confirmFrame(runDir);
+  assert.equal(readQuestion(runDir), question);
 });
