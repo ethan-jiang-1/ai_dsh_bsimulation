@@ -65,7 +65,8 @@ function readCase(pathValue) {
     }
     // The pending prompt swallows an unreadable ledger to stay renderable; the
     // row still has to name what it could not read.
-    error = error ?? ledgerErrors[0] ?? null;
+    const unreadableLedger = ledgerErrors.find((line) => /^decisions\/DECISIONS\.md:/.test(line));
+    error = error ?? unreadableLedger ?? null;
   }
   return {
     path: runDir,

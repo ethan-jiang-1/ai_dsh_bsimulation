@@ -21,6 +21,7 @@
 - 证据坐标: `tests/lib/run/run-settings.spec.mjs`, `tests/lib/run/paths.spec.mjs`
 - 先红检查: 两个新回归在修复前失败（未知枚举被归一化写入、数字目标被强转），修复后 224/224
 - 未执行的检查: 全量 test/mutants/verify（本批收尾统一执行）
+- 审查修正: 独立审查（subagent `c26841bc`，CHANGES-REQUIRED）指出 cases 行把 `pendingHitl` 的任意 artifact 错误当成致命 `row.error`（会让可读案例不可打开）、`v` 仍被 `Number()` 强转；已在同一 change 内只折叠 `decisions/DECISIONS.md:` 这一类并改为严格比较
 
 ## Deviation Register
 

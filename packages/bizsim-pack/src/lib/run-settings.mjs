@@ -110,7 +110,7 @@ export function validateRunSettingsInput(input) {
       throw new RunSettingsError(`unknown ${field}: ${String(value)}`, { code: 'invalid-settings-value', field });
     }
   }
-  if ('v' in record && Number(record.v) !== 1) {
+  if ('v' in record && record.v !== 1) {
     throw new RunSettingsError(`unsupported settings version: ${String(record.v)}`, { code: 'invalid-settings-value', field: 'v' });
   }
   for (const field of SETTINGS_FIELDS) {
