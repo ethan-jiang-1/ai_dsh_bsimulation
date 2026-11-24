@@ -10,13 +10,6 @@ import { briefStatus } from '../lib/brief.mjs';
 import { GrammarError, parseDocument, registerRows, tableRows } from '../lib/document.mjs';
 import { validationVerdict } from '../lib/md.mjs';
 
-/** Count the data rows of one table through the grammar; a malformed table is an error row. */
-/**
- * @param {string} runDir
- * @param {string[]} errors
- * @param {string} rel
- * @param {RegExp | null} [matcher]
- */
 /** `comparisonSet` reads the decisions ledger; an unreadable one is data, not a crash. */
 function safeComparisonSet(runDir, errors) {
   try {
@@ -41,6 +34,13 @@ function safeLatestDecision(runDir, type, phases, errors) {
   }
 }
 
+/** Count the data rows of one table through the grammar; a malformed table is an error row. */
+/**
+ * @param {string} runDir
+ * @param {string[]} errors
+ * @param {string} rel
+ * @param {RegExp | null} [matcher]
+ */
 function countTableRows(runDir, errors, rel, matcher = null) {
   const file = path.join(runDir, rel);
   const files = caseFiles(runDir);
