@@ -217,7 +217,14 @@ function processLevel(runType) {
 /** The checkpoint a human still owes, or null; exported for the cases home. */
 export function pendingHitl(runDir, state, errors = []) {
   const phase = state.phase;
-  const due = (type) => !latestDecision(runDir, type, DECISION_PHASES[type] ?? null);
+  const due = (type) => {
+    try {
+      return !latestDecision(runDir, type, DECISION_PHASES[type] ?? null);
+    } catch (error) {
+      if (!isArtifactReadError(error)) throw error;
+      return false;
+    }
+  };
   const options = (type) => DECISION_OPTIONS[type].join('|');
   if (phase === 'intake' && due('frame_run')) {
     return { type: 'frame_run', phase, options: options('frame_run') };
@@ -229,7 +236,12 @@ export function pendingHitl(runDir, state, errors = []) {
     if (due('review_route')) {
       return { type: 'review_route', phase, options: options('review_route') };
     }
-    const route = latestDecision(runDir, 'review_route', DECISION_PHASES.review_route);
+    let route = null;
+    try {
+      route = latestDecision(runDir, 'review_route', DECISION_PHASES.review_route);
+    } catch (error) {
+      if (!isArtifactReadError(error)) throw error;
+    }
     if (route?.option === 'candidates' && due('candidate_selection')) {
       return { type: 'candidate_selection', phase, options: options('candidate_selection') };
     }

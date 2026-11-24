@@ -110,7 +110,10 @@ export function describeReadFailure(result) {
  * @param {any} error
  */
 export function isArtifactReadError(error) {
-  return error?.name === 'GrammarError' || typeof error?.code === 'string';
+  // An fs failure carries both a code and the syscall it failed in; a Node
+  // TypeError also carries a code, and must stay a programming error.
+  return error?.name === 'GrammarError'
+    || (typeof error?.code === 'string' && typeof error?.syscall === 'string');
 }
 
 /**
@@ -145,6 +148,7 @@ export function caseFiles(runDir) {
         stat = fs.lstatSync(resolved);
       } catch (error) {
         if (isMissingFsError(error)) return 'missing';
+        if (error?.syscall) return 'unreadable';
         throw error;
       }
       if (stat.isFile()) return 'file';

@@ -21,6 +21,7 @@
 - 证据坐标: `tests/lib/gates/artifact-gates.spec.mjs`, `tests/lib/cockpit/cockpit-process.spec.mjs`
 - 先红检查: 两个新回归在修复前失败（门禁对目录仍 PASS；两个 builder 抛 `EISDIR`），修复后全绿
 - 未执行的检查: `node checks/test/run.mjs --all` 与 `node checks/mutants/run.mjs`（本轮收尾统一执行）
+- 审查修正: 独立审查（subagent `d05cfe37`，CHANGES-REQUIRED）指出 `isArtifactReadError` 会把带 `code` 的 `TypeError` 当成工件错误，且 `kind()` 只把 ENOENT/ENOTDIR 归为 missing；已在同一 change 内要求 fs 错误同时带 `syscall`、把 EACCES/EPERM 归类为 `unreadable`、删掉 process 里残留的裸 catch、并让 `pendingHitl` 的 `due`/`route` 在无 errors sink 时也不抛
 
 ## Deviation Register
 

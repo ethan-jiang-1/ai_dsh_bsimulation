@@ -160,7 +160,8 @@ export function checkStructure(runDir) {
     if (kind === 'missing') errors.push(`missing ${rel}`);
     else if (kind !== 'file') {
       wrongType.push(rel);
-      errors.push(`${rel} is a ${kind === 'dir' ? 'directory' : kind}, not a regular file`);
+      const label = kind === 'dir' ? 'a directory' : kind === 'unreadable' ? 'unreadable' : `a ${kind} entry`;
+      errors.push(`${rel} is ${label}, not a regular file`);
     }
   }
   if (wrongType.length > 0) return { ok: false, errors };

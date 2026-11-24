@@ -136,12 +136,7 @@ function readVerdicts(runDir, errors) {
 
 /** The candidate ids whose real `candidates/<id>/pev/c` lane the process may show. */
 function candidateLaneIds(runDir, state, errors) {
-  let set = null;
-  try {
-    set = safeComparisonSet(runDir, errors);
-  } catch {
-    set = null;
-  }
+  const set = safeComparisonSet(runDir, errors);
   if (set && set.length > 0) return set;
   return state?.active_candidate ? [state.active_candidate] : [];
 }
