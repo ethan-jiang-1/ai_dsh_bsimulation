@@ -149,7 +149,9 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
   const facts = [];
   if (digest) facts.push(`basis_digest=${digest}`);
   if (type === 'frame_run') facts.push(`candidate_drafting=${authorizeCandidates ? 'authorized' : 'not_authorized'}`);
-  const noteText = [note, ...facts].filter(Boolean).join('; ');
+  // Machine facts come first: a user note that repeats a fact key must not
+  // shadow the recorded value for the readers.
+  const noteText = [...facts, note].filter(Boolean).join('; ');
   return withLock(runDir, () => {
     const state = readState(runDir);
     if (state.phase === 'closed') throw new Error('cannot record a decision on a closed run; its status is terminal');

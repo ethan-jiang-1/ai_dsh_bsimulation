@@ -180,3 +180,25 @@ test('the review gate reports a missing state, a legacy schema, and an unknown r
   assert.equal(unknown.ok, false);
   assert.match(unknown.errors.join('; '), /unknown review_route option bogus/);
 });
+
+test('a note cannot shadow the recorded basis_digest', () => {
+  const correctRun = atBasis('quick_review');
+  writeBasis(correctRun);
+  const correct = basisDigest(correctRun);
+  const shadowed = bsim([
+    'decide', correctRun, '--type', 'basis_authorize', '--option', 'approve',
+    '--digest', 'f'.repeat(64), '--note', `basis_digest=${correct}`, '--owner', 'operator',
+  ]);
+  assert.equal(shadowed.status, 0, shadowed.stderr);
+  const wrongGate = runGate(correctRun, 'authorize');
+  assert.equal(wrongGate.ok, false, 'the machine fact wins over the note');
+
+  const honestRun = atBasis('quick_review');
+  writeBasis(honestRun);
+  const honest = basisDigest(honestRun);
+  assert.equal(bsim([
+    'decide', honestRun, '--type', 'basis_authorize', '--option', 'approve',
+    '--digest', honest, '--note', `basis_digest=${'e'.repeat(64)}`, '--owner', 'operator',
+  ]).status, 0);
+  assert.equal(runGate(honestRun, 'authorize').ok, true, 'a shadow note does not invalidate the fact');
+});

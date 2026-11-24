@@ -711,7 +711,7 @@
     },
     "tests/lib/run/human-control.e2e.mjs": {
       "lane": "e2e",
-      "tests": 10
+      "tests": 11
     },
     "tests/lib/run/isolation.e2e.mjs": {
       "lane": "e2e",

@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: decision-note-digest
 ---
 
 # BUG-274: decision-note-shadows-digest
@@ -75,12 +75,26 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="a note cannot shadow the recorded basis_digest" tests/lib/run/human-control.e2e.mjs` -> fail（note 里的 `basis_digest=` 压过机器事实）
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-274-decision-note-shadows-digest`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/ledger.mjs a/packages/bizsim-pack/src/lib/ledger.mjs
+index 776dff62..d60ded5e 100644
+--- b/packages/bizsim-pack/src/lib/ledger.mjs
++++ a/packages/bizsim-pack/src/lib/ledger.mjs
+@@ -149,9 +149,7 @@ export function appendDecision(runDir, { type, option, candidate = 'none', candi
+   const facts = [];
+   if (digest) facts.push(`basis_digest=${digest}`);
+   if (type === 'frame_run') facts.push(`candidate_drafting=${authorizeCandidates ? 'authorized' : 'not_authorized'}`);
+-  // Machine facts come first: a user note that repeats a fact key must not
+-  // shadow the recorded value for the readers.
+-  const noteText = [...facts, note].filter(Boolean).join('; ');
++  const noteText = [note, ...facts].filter(Boolean).join('; ');
+   return withLock(runDir, () => {
+     const state = readState(runDir);
+     if (state.phase === 'closed') throw new Error('cannot record a decision on a closed run; its status is terminal');
 ```
 
 ## 修复关联
