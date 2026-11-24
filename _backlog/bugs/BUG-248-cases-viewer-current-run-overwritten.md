@@ -95,18 +95,92 @@ EOF
 
 ```diff
 diff --git b/packages/bizsim-pack/src/client/store.mjs a/packages/bizsim-pack/src/client/store.mjs
-index 632a2ce1..ea784c23 100644
+index 632a2ce1..3b3db3f0 100644
 --- b/packages/bizsim-pack/src/client/store.mjs
 +++ a/packages/bizsim-pack/src/client/store.mjs
-@@ -260,7 +260,7 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
+@@ -231,20 +231,20 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
+       var items = snapshot && snapshot.items ? snapshot.items : [];
+       var paths = workspacePaths(items);
+       var key = paths.join('\n');
+-      var state = React.useState({ loading: true, rows: [], error: null, currentRun: undefined });
++      var state = React.useState({ loading: true, rows: [], error: null, currentRun: null });
+       var view = state[0];
+       var setView = state[1];
+       React.useEffect(function () {
+         if (paths.length === 0) {
+-          setView({ loading: false, rows: [], error: null, currentRun: undefined });
++          setView({ loading: false, rows: [], error: null, currentRun: null });
+           return undefined;
+         }
+         if (typeof fetch !== 'function') {
+-          setView({ loading: false, rows: [], error: 'fetch unavailable', currentRun: undefined });
++          setView({ loading: false, rows: [], error: 'fetch unavailable', currentRun: null });
+           return undefined;
+         }
+         var alive = true;
+-        setView(function (current) { return { loading: true, rows: current.rows, error: null, currentRun: current.currentRun }; });
++        setView(function (current) { return { loading: true, rows: current.rows, error: null, currentRun: current.currentRun ?? null }; });
+         fetch('/bizsim/cases', {
+           method: 'POST',
+           headers: { 'Content-Type': 'application/json' },
+@@ -258,18 +258,14 @@ import { begin, bump, createGeneration, isCurrent } from './async-guard.mjs';
+           .then(function (data) {
+             if (!alive) return;
              var rows = Array.isArray(data) ? data : data && Array.isArray(data.cases) ? data.cases : [];
-             // Keep "the host answered null" (no run bound) distinct from "the host does not
-             // answer currentRun at all" (a legacy projection the owner row may stand in for).
+-            // Keep "the host answered null" (no run bound) distinct from "the host does not
+-            // answer currentRun at all" (a legacy projection the owner row may stand in for).
 -            var currentRun = data && typeof data === 'object' && !Array.isArray(data) && 'currentRun' in data
-+            var currentRun = !Array.isArray(data) && data && 'currentRun' in data
-               ? (typeof data.currentRun === 'string' ? data.currentRun : null)
-               : undefined;
+-              ? (typeof data.currentRun === 'string' ? data.currentRun : null)
+-              : undefined;
++            var currentRun = !Array.isArray(data) && data && typeof data.currentRun === 'string' ? data.currentRun : null;
              setView({ loading: false, rows: rows, error: null, currentRun: currentRun });
+           })
+           .catch(function (error) {
+             if (!alive) return;
+             // Keep the last good rows: one failed refresh must not blank the
+             // whole cases home while a single degraded row is being reported.
+-            setView(function (current) { return { loading: false, rows: current.rows, error: error.message, currentRun: current.currentRun }; });
++            setView(function (current) { return { loading: false, rows: current.rows, error: error.message, currentRun: current.currentRun ?? null }; });
+           });
+         return function () { alive = false; };
+       }, [key, refresh, version[0], sessionId]);
+diff --git b/packages/bizsim-pack/src/client/surfaces/cases.mjs a/packages/bizsim-pack/src/client/surfaces/cases.mjs
+index 4325fe16..6a286e41 100644
+--- b/packages/bizsim-pack/src/client/surfaces/cases.mjs
++++ a/packages/bizsim-pack/src/client/surfaces/cases.mjs
+@@ -159,17 +159,11 @@ export function CaseCard(props) {
+       // The current run is the session's bound run: the host resolves it from the
+       // effective working directory (which a viewer session sets), so it wins over
+       // the header cwd; the owner row remains the fallback.
+-      // A host that answers `currentRun` — even with null — has spoken: null means
+-      // "no run bound", not "fall back to the owner row". The owner row is only a
+-      // fallback for a legacy projection that carries no `currentRun` key.
+-      var hostBound = !!view && view.currentRun !== undefined;
+-      var boundRun = hostBound ? view.currentRun : currentCwd;
+-      if (!hostBound) {
+-        for (var boundIndex = 0; boundIndex < joined.cases.length; boundIndex += 1) {
+-          if (props.sessionId && joined.cases[boundIndex].row.sessionId === props.sessionId) {
+-            boundRun = joined.cases[boundIndex].row.path;
+-            break;
+-          }
++      var boundRun = view.currentRun || currentCwd;
++      for (var boundIndex = 0; boundIndex < joined.cases.length; boundIndex += 1) {
++        if (props.sessionId && joined.cases[boundIndex].row.sessionId === props.sessionId) {
++          boundRun = joined.cases[boundIndex].row.path;
++          break;
+         }
+       }
+       var groups = groupCases(joined.cases, boundRun);
+@@ -183,7 +177,8 @@ export function CaseCard(props) {
+               locale: props.locale,
+               workspace: item.workspace,
+               row: item.row,
+-              current: Boolean(boundRun) && normalizePath(item.row.path) === normalizePath(boundRun),
++              current: (props.sessionId && item.row.sessionId === props.sessionId)
++                || normalizePath(item.row.path) === normalizePath(boundRun),
+               busy: opening.id === item.row.path,
+               open: function () {
+                 // The card disabled the button; the closure is guarded too, so a
 diff --git b/packages/bizsim-pack/src/cockpit/routes.mjs a/packages/bizsim-pack/src/cockpit/routes.mjs
 index a2808f9a..9e3564cb 100644
 --- b/packages/bizsim-pack/src/cockpit/routes.mjs
