@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: compass-gate-line
+review: agent
+reviewed: 2026-11-25
+reviewer: subagent:fb30243e-4686-41d3-8fcd-5b78ee726dc8
+review_note: backlog:prove-red BUG-280 RED then GREEN; reviewer fb30243e APPROVE; the gate list is derived from a leaf owner (cycle broken) and the regression asserts the rendered line
 ---
 
 # BUG-280: compass-gate-line-omits-brief
