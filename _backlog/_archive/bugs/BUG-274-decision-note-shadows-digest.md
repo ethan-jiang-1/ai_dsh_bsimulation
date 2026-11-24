@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: decision-note-digest
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:ac13f321-1cf8-4e14-8626-3e6ca276354e
+review_note: backlog:prove-red BUG-274 RED then GREEN; reviewer ac13f321 APPROVE; the machine fact precedes the note
 ---
 
 # BUG-274: decision-note-shadows-digest
