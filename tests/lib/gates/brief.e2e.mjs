@@ -631,3 +631,12 @@ test('a byte-order mark does not shift the region offset', () => {
   assert.equal(region.start, 1, 'the BOM is not part of the marker offset');
   assert.ok(region.body.includes('## Decision brief'));
 });
+
+test('a multi-line brief scalar is either rejected or rendered as a readable document', () => {
+  const runDir = assessedRun();
+  const brief = sampleBrief(runDir);
+  brief.call.confidence_reason = 'first line\nsecond line';
+  const errors = validateBrief(brief, { runType: 'decision_review' }).errors.join('; ');
+  assert.match(errors, /call\.confidence_reason.*single line/);
+});
+

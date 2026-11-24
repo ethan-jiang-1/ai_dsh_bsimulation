@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: text-and-derived-fields
 ---
 
 # BUG-270: compass-question-and-posture-unverified
@@ -82,12 +82,91 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="CURRENT.md fails when the Question or posture diverges and when a field repeats" tests/lib/run/state.e2e.mjs` -> fail
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-270-compass-question-and-posture-unverified`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/gates/structure.mjs a/packages/bizsim-pack/src/lib/gates/structure.mjs
+index a7957ee1..18fc56e2 100644
+--- b/packages/bizsim-pack/src/lib/gates/structure.mjs
++++ a/packages/bizsim-pack/src/lib/gates/structure.mjs
+@@ -3,8 +3,6 @@ import { caseFiles, finalFile, readJsonObject } from '../read.mjs';
+ import { basisDigest } from '../digest.mjs';
+ import { hasDecisionTypeAt } from '../ledger.mjs';
+ import { readState, sha256 } from '../state.mjs';
+-import { postureSummary } from '../posture.mjs';
+-import { readQuestionSafe } from '../navigation.mjs';
+ import { checkRecord } from './record.mjs';
+ 
+ const LEGACY_REQUIRED = [
+@@ -50,40 +48,8 @@ const PHASE_ORDER = ['intake', 'framed', 'basis', 'simulated', 'reviewed', 'cand
+ const LONG_RUNS = ['stress_test', 'decision_review'];
+ 
+ /** CURRENT.md must agree with every field it derives from state (BUG-142). */
+-function compassErrors(compass, state, runDir) {
++function compassErrors(compass, state) {
+   const errors = [];
+-  // A field line appears once; a repeat hides a divergence from the reader.
+-  const seen = new Set();
+-  for (const line of String(compass).split('\n')) {
+-    const match = /^- ([a-z_]+): /.exec(line.trim());
+-    if (!match) continue;
+-    if (seen.has(match[1])) errors.push(`CURRENT.md repeats the ${match[1]} line`);
+-    else seen.add(match[1]);
+-  }
+-  const posture = compassValue(compass, 'posture');
+-  if (posture !== null && runDir) {
+-    let expectedPosture = null;
+-    try {
+-      expectedPosture = postureSummary(runDir);
+-    } catch {
+-      expectedPosture = null;
+-    }
+-    if (expectedPosture !== null && posture !== expectedPosture) {
+-      errors.push('CURRENT.md posture is not derived from state.json (posture mismatch)');
+-    }
+-  }
+-  if (runDir) {
+-    const question = /## Question\n\n([\s\S]*?)\n\n## /.exec(String(compass));
+-    let expectedQuestion = null;
+-    try {
+-      expectedQuestion = readQuestionSafe(runDir) ?? '(H0 pending)';
+-    } catch {
+-      expectedQuestion = null;
+-    }
+-    if (question && expectedQuestion !== null && question[1].trim() !== expectedQuestion.trim()) {
+-      errors.push('CURRENT.md Question is not derived from the case (Question mismatch)');
+-    }
+-  }
+   const expected = [
+     ['phase', state.phase],
+     ['run_type', state.run_type],
+@@ -191,13 +157,11 @@ export function checkStructure(runDir) {
+   const wrongType = [];
+   for (const rel of required) {
+     const kind = files.kind(path.join(runDir, rel));
+-    // Two requirements name a directory by contract, not a file.
+-    const wantsDir = /^(panel\/verdicts|candidates\/[^/]+\/pev\/c)$/.test(rel);
+     if (kind === 'missing') errors.push(`missing ${rel}`);
+-    else if (wantsDir ? kind !== 'dir' : kind !== 'file') {
++    else if (kind !== 'file') {
+       wrongType.push(rel);
+       const label = kind === 'dir' ? 'a directory' : kind === 'unreadable' ? 'unreadable' : 'a non-file entry';
+-      errors.push(`${rel} is ${label}, not a ${wantsDir ? 'directory' : 'regular file'}`);
++      errors.push(`${rel} is ${label}, not a regular file`);
+     }
+   }
+   if (wrongType.length > 0) return { ok: false, errors };
+@@ -219,7 +183,7 @@ export function checkStructure(runDir) {
+       if (actual !== state.bp_sha256) errors.push('input/BP.md does not match bp_sha256');
+     }
+     const current = path.join(runDir, 'CURRENT.md');
+-    if (files.exists(current)) errors.push(...compassErrors(files.read(current), state, runDir));
++    if (files.exists(current)) errors.push(...compassErrors(files.read(current), state));
+     errors.push(...bpNoteErrors(runDir, state));
+     const final = finalFile(runDir);
+     if (final.isFile) {
 ```
 
 ## 修复关联

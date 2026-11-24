@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P1
-fix: none
+fix: text-and-derived-fields
 ---
 
 # BUG-259: brief-scalar-newline-corrupts-render
@@ -92,12 +92,45 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="a multi-line brief scalar is either rejected or rendered as a readable document" tests/lib/gates/brief.e2e.mjs` -> fail
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-259-brief-scalar-newline-corrupts-render`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/brief-core.mjs a/packages/bizsim-pack/src/lib/brief-core.mjs
+index 80ae705f..80206a59 100644
+--- b/packages/bizsim-pack/src/lib/brief-core.mjs
++++ a/packages/bizsim-pack/src/lib/brief-core.mjs
+@@ -285,21 +285,6 @@ function validatePlaceholders(brief, fail) {
+ }
+ 
+ /** Validate one brief and return `{errors, missing}`; no prose grading. */
+-/** A brief scalar is one line: a newline would rewrite the rendered document. */
+-function checkScalarLines(value, where, fail) {
+-  if (typeof value === 'string') {
+-    if (/[\r\n]/.test(value)) fail(where.replace(/^\./, '') || 'brief', 'must be a single line');
+-    return;
+-  }
+-  if (Array.isArray(value)) {
+-    value.forEach((item, index) => checkScalarLines(item, `${where}[${index}]`, fail));
+-    return;
+-  }
+-  if (isObject(value)) {
+-    for (const [key, item] of Object.entries(value)) checkScalarLines(item, where ? `${where}.${key}` : key, fail);
+-  }
+-}
+-
+ export function validateBrief(brief, { runType = 'quick_review' } = {}) {
+   const errors = [];
+   const missing = [];
+@@ -315,7 +300,6 @@ export function validateBrief(brief, { runType = 'quick_review' } = {}) {
+     else if (brief[key] === null || brief[key] === '') fail(key, 'is empty');
+   }
+ 
+-  checkScalarLines(brief, '', fail);
+   validateCall(isObject(brief.call) ? brief.call : {}, runType, fail);
+   validateCriteria(isObject(brief.criteria) ? brief.criteria : {}, runType, fail);
+   validateCrux(array(brief.crux), runType, fail);
 ```
 
 ## 修复关联

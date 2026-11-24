@@ -285,6 +285,21 @@ function validatePlaceholders(brief, fail) {
 }
 
 /** Validate one brief and return `{errors, missing}`; no prose grading. */
+/** A brief scalar is one line: a newline would rewrite the rendered document. */
+function checkScalarLines(value, where, fail) {
+  if (typeof value === 'string') {
+    if (/[\r\n]/.test(value)) fail(where.replace(/^\./, '') || 'brief', 'must be a single line');
+    return;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => checkScalarLines(item, `${where}[${index}]`, fail));
+    return;
+  }
+  if (isObject(value)) {
+    for (const [key, item] of Object.entries(value)) checkScalarLines(item, where ? `${where}.${key}` : key, fail);
+  }
+}
+
 export function validateBrief(brief, { runType = 'quick_review' } = {}) {
   const errors = [];
   const missing = [];
@@ -300,6 +315,7 @@ export function validateBrief(brief, { runType = 'quick_review' } = {}) {
     else if (brief[key] === null || brief[key] === '') fail(key, 'is empty');
   }
 
+  checkScalarLines(brief, '', fail);
   validateCall(isObject(brief.call) ? brief.call : {}, runType, fail);
   validateCriteria(isObject(brief.criteria) ? brief.criteria : {}, runType, fail);
   validateCrux(array(brief.crux), runType, fail);

@@ -595,7 +595,7 @@
     },
     "tests/lib/gates/brief.e2e.mjs": {
       "lane": "e2e",
-      "tests": 35
+      "tests": 36
     },
     "tests/lib/gates/candidate-plan.e2e.mjs": {
       "lane": "e2e",
@@ -763,7 +763,7 @@
     },
     "tests/lib/run/state.e2e.mjs": {
       "lane": "e2e",
-      "tests": 18
+      "tests": 19
     }
   }
 }

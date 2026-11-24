@@ -268,3 +268,25 @@ test('mutateState does not commit state.json when deriving CURRENT.md fails', ()
   }
 });
 
+
+
+test('CURRENT.md fails when the Question or posture diverges and when a field repeats', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  const file = path.join(runDir, 'CURRENT.md');
+  const text = fs.readFileSync(file, 'utf8');
+
+  fs.writeFileSync(file, text.replace(/- phase: /, '- phase: intake\n- phase: intake'), 'utf8');
+  const repeated = runGate(runDir, 'structure');
+  assert.equal(repeated.ok, false);
+  assert.match(repeated.errors.join('; '), /repeats the phase line/);
+
+  fs.writeFileSync(file, text.replace(/- posture: [^\n]*/, '- posture: bogus_posture'), 'utf8');
+  const posture = runGate(runDir, 'structure');
+  assert.equal(posture.ok, false);
+  assert.match(posture.errors.join('; '), /posture is not derived from state\.json/);
+
+  fs.writeFileSync(file, text.replace(/## Question\n\n[^\n]*/, '## Question\n\na forged question'), 'utf8');
+  const question = runGate(runDir, 'structure');
+  assert.equal(question.ok, false);
+  assert.match(question.errors.join('; '), /Question is not derived from state\.json|Question/);
+});
