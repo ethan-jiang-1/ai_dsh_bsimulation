@@ -13,9 +13,17 @@ export const calc = {
     const runDir = requireDir(positional[1]);
     assertAgentPack(runDir);
     const modelRes = readJsonObject(runDir, 'scenarios/model.json');
-    if (!modelRes.ok) throw new Error(describeReadFailure(/** @type {import('../../../src/lib/read.mjs').ReadFailure} */ (modelRes)));
+    if (!modelRes.ok) {
+      throw new Error(modelRes.status === 'absent'
+        ? 'scenarios/model.json is missing; this run has not reached the scenario phase'
+        : `scenarios/model.json: ${describeReadFailure(/** @type {any} */ (modelRes))}`);
+    }
     const basisRes = readJsonObject(runDir, 'basis/basis.json');
-    if (!basisRes.ok) throw new Error(describeReadFailure(/** @type {import('../../../src/lib/read.mjs').ReadFailure} */ (basisRes)));
+    if (!basisRes.ok) {
+      throw new Error(basisRes.status === 'absent'
+        ? 'basis/basis.json is missing; this run has not reached the basis phase'
+        : `basis/basis.json: ${describeReadFailure(/** @type {any} */ (basisRes))}`);
+    }
     const model = modelRes.value;
     const basis = basisRes.value;
     if (!Array.isArray(model.derived)) throw new Error('scenarios/model.json needs a derived array');

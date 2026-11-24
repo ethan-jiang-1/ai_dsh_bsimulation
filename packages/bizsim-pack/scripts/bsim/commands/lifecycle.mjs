@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { optionalText, requireDir, requireText, statusOf, validateFlags } from '../args.mjs';
+import { caseFiles } from '../../../src/lib/read.mjs';
 import { assertAgentPack, checkAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
 import { basisDigest } from '../../../src/lib/digest.mjs';
 import { initRun } from '../../../src/lib/init.mjs';
@@ -116,12 +117,24 @@ export const status = {
     if (state.run_id !== basename) {
       process.stderr.write(`bsim: run directory renamed: basename ${basename}, state.run_id ${state.run_id}; no re-identification\n`);
     }
-    const pending = pendingBlockRequest(runDir);
+    const problems = [];
+    // The compass reads these; a wrong-kind entry is a diagnostic, not silence.
+    const compassFiles = caseFiles(runDir);
+    for (const rel of ['decisions/DECISIONS.md', 'human/FEEDBACK.md']) {
+      const kind = compassFiles.kind(rel);
+      if (kind !== 'missing' && kind !== 'file') {
+        const label = kind === 'dir' ? 'a directory' : kind === 'unreadable' ? 'unreadable' : `a ${kind} entry`;
+        const line = `${rel} is ${label}, not a regular file`;
+        if (!problems.includes(line)) problems.push(line);
+      }
+    }
+    const pending = pendingBlockRequest(runDir, problems);
+    for (const problem of new Set(problems)) process.stderr.write(`bsim: ${problem}\n`);
     if (pending) {
       process.stderr.write(`bsim: block requested: ${pending}; a human must record block_disposition block|resume|supersede\n`);
     }
     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`);
-    return 0;
+    return problems.length > 0 ? 2 : 0;
   },
 };
 

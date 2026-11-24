@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: artifact-read-diagnostics
 ---
 
 # BUG-277: digest-calc-raw-enoent
@@ -73,12 +73,71 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="digest and calc name a missing artifact instead of leaking ENOENT" tests/cli/commands.spec.mjs` -> fail
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-277-digest-calc-raw-enoent`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/calc.mjs a/packages/bizsim-pack/scripts/bsim/commands/calc.mjs
+index 496cbb0c..472d3ae8 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/calc.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/calc.mjs
+@@ -13,17 +13,9 @@ export const calc = {
+     const runDir = requireDir(positional[1]);
+     assertAgentPack(runDir);
+     const modelRes = readJsonObject(runDir, 'scenarios/model.json');
+-    if (!modelRes.ok) {
+-      throw new Error(modelRes.status === 'absent'
+-        ? 'scenarios/model.json is missing; this run has not reached the scenario phase'
+-        : `scenarios/model.json: ${describeReadFailure(/** @type {any} */ (modelRes))}`);
+-    }
++    if (!modelRes.ok) throw new Error(describeReadFailure(/** @type {import('../../../src/lib/read.mjs').ReadFailure} */ (modelRes)));
+     const basisRes = readJsonObject(runDir, 'basis/basis.json');
+-    if (!basisRes.ok) {
+-      throw new Error(basisRes.status === 'absent'
+-        ? 'basis/basis.json is missing; this run has not reached the basis phase'
+-        : `basis/basis.json: ${describeReadFailure(/** @type {any} */ (basisRes))}`);
+-    }
++    if (!basisRes.ok) throw new Error(describeReadFailure(/** @type {import('../../../src/lib/read.mjs').ReadFailure} */ (basisRes)));
+     const model = modelRes.value;
+     const basis = basisRes.value;
+     if (!Array.isArray(model.derived)) throw new Error('scenarios/model.json needs a derived array');
+diff --git b/packages/bizsim-pack/src/lib/digest.mjs a/packages/bizsim-pack/src/lib/digest.mjs
+index 63ac0935..229cabe8 100644
+--- b/packages/bizsim-pack/src/lib/digest.mjs
++++ a/packages/bizsim-pack/src/lib/digest.mjs
+@@ -1,7 +1,7 @@
+ import path from 'node:path';
+ import { findSection, parseDocument, splitRow, tableOf } from './document.mjs';
+ import { readState, sha256 } from './state.mjs';
+-import { caseFiles, describeReadFailure, parseJsonObject, readJsonObject, readTextResult } from './read.mjs';
++import { caseFiles, describeReadFailure, parseJsonObject, readJsonObject } from './read.mjs';
+ 
+ /** The digest of one candidate PLAN, used by PEV-C binding. */
+ export function planDigest(runDir, candidateId) {
+@@ -67,20 +67,8 @@ export function basisDigest(runDir) {
+     version = readState(runDir).basis_digest_version ?? 1;
+   }
+   const files = caseFiles(runDir);
+-  const basisRes = readTextResult(runDir, 'basis/BASIS.md');
+-  if (!basisRes.ok) {
+-    throw new Error(basisRes.status === 'absent'
+-      ? 'basis/BASIS.md is missing; this run has not reached the basis phase'
+-      : `basis/BASIS.md: ${describeReadFailure(/** @type {any} */ (basisRes))}`);
+-  }
+-  const jsonRes = readTextResult(runDir, 'basis/basis.json');
+-  if (!jsonRes.ok) {
+-    throw new Error(jsonRes.status === 'absent'
+-      ? 'basis/basis.json is missing; this run has not reached the basis phase'
+-      : `basis/basis.json: ${describeReadFailure(/** @type {any} */ (jsonRes))}`);
+-  }
+-  const text = canonicalBasisText(basisRes.value, version);
+-  const json = jsonRes.value;
++  const text = canonicalBasisText(files.read(path.join(runDir, 'basis/BASIS.md')), version);
++  const json = files.read(path.join(runDir, 'basis/basis.json'));
+   const sources = path.join(runDir, 'basis/sources.json');
+   const ledger = files.exists(sources) ? canonicalLedger(files.read(sources)) : '';
+   return sha256(`${text}\n${json}\n${ledger}\n`);
 ```
 
 ## 修复关联

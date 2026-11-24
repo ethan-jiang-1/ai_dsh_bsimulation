@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: artifact-read-diagnostics
 ---
 
 # BUG-278: status-raw-eisdir
@@ -74,12 +74,74 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="status names an unreadable compass artifact instead of throwing EISDIR" tests/cli/commands-errors.e2e.mjs` -> fail
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-278-status-raw-eisdir`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs a/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs
+index d5d874d3..2e5efbd8 100644
+--- b/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs
++++ a/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs
+@@ -1,7 +1,6 @@
+ import fs from 'node:fs';
+ import path from 'node:path';
+ import { optionalText, requireDir, requireText, statusOf, validateFlags } from '../args.mjs';
+-import { caseFiles } from '../../../src/lib/read.mjs';
+ import { assertAgentPack, checkAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
+ import { basisDigest } from '../../../src/lib/digest.mjs';
+ import { initRun } from '../../../src/lib/init.mjs';
+@@ -117,24 +116,12 @@ export const status = {
+     if (state.run_id !== basename) {
+       process.stderr.write(`bsim: run directory renamed: basename ${basename}, state.run_id ${state.run_id}; no re-identification\n`);
+     }
+-    const problems = [];
+-    // The compass reads these; a wrong-kind entry is a diagnostic, not silence.
+-    const compassFiles = caseFiles(runDir);
+-    for (const rel of ['decisions/DECISIONS.md', 'human/FEEDBACK.md']) {
+-      const kind = compassFiles.kind(rel);
+-      if (kind !== 'missing' && kind !== 'file') {
+-        const label = kind === 'dir' ? 'a directory' : kind === 'unreadable' ? 'unreadable' : `a ${kind} entry`;
+-        const line = `${rel} is ${label}, not a regular file`;
+-        if (!problems.includes(line)) problems.push(line);
+-      }
+-    }
+-    const pending = pendingBlockRequest(runDir, problems);
+-    for (const problem of new Set(problems)) process.stderr.write(`bsim: ${problem}\n`);
++    const pending = pendingBlockRequest(runDir);
+     if (pending) {
+       process.stderr.write(`bsim: block requested: ${pending}; a human must record block_disposition block|resume|supersede\n`);
+     }
+     process.stdout.write(`${JSON.stringify(statusOf(state), null, 2)}\n`);
+-    return problems.length > 0 ? 2 : 0;
++    return 0;
+   },
+ };
+ 
+diff --git b/packages/bizsim-pack/src/lib/ledger.mjs a/packages/bizsim-pack/src/lib/ledger.mjs
+index e1f68f06..85346649 100644
+--- b/packages/bizsim-pack/src/lib/ledger.mjs
++++ a/packages/bizsim-pack/src/lib/ledger.mjs
+@@ -323,17 +323,10 @@ export function appendFeedback(runDir, { source = 'human', text, disposition = '
+ }
+ 
+ /** The latest pending human-decision feedback, used by `bsim status` to warn. */
+-export function pendingBlockRequest(runDir, problems = null) {
++export function pendingBlockRequest(runDir) {
+   const file = path.join(runDir, 'human/FEEDBACK.md');
+   const files = caseFiles(runDir);
+-  const kind = files.kind(file);
+-  if (kind === 'missing') return null;
+-  if (kind !== 'file') {
+-    // A directory or an unreadable entry is not "no pending block": it is an
+-    // artifact a caller may want to name.
+-    if (Array.isArray(problems)) problems.push(`human/FEEDBACK.md is ${kind === 'dir' ? 'a directory' : kind}, not a regular file`);
+-    return null;
+-  }
++  if (!files.exists(file)) return null;
+   let latest = null;
+   for (const { cells } of tableRows(parseDocument(files.read(file)))) {
+     if (cells.length >= 7 && cells[5] === 'pending' && cells[6] === 'human_decision') latest = cells[4];
 ```
 
 ## 修复关联

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { findSection, parseDocument, splitRow, tableOf } from './document.mjs';
 import { readState, sha256 } from './state.mjs';
-import { caseFiles, describeReadFailure, parseJsonObject, readJsonObject } from './read.mjs';
+import { caseFiles, describeReadFailure, parseJsonObject, readJsonObject, readTextResult } from './read.mjs';
 
 /** The digest of one candidate PLAN, used by PEV-C binding. */
 export function planDigest(runDir, candidateId) {
@@ -67,8 +67,20 @@ export function basisDigest(runDir) {
     version = readState(runDir).basis_digest_version ?? 1;
   }
   const files = caseFiles(runDir);
-  const text = canonicalBasisText(files.read(path.join(runDir, 'basis/BASIS.md')), version);
-  const json = files.read(path.join(runDir, 'basis/basis.json'));
+  const basisRes = readTextResult(runDir, 'basis/BASIS.md');
+  if (!basisRes.ok) {
+    throw new Error(basisRes.status === 'absent'
+      ? 'basis/BASIS.md is missing; this run has not reached the basis phase'
+      : `basis/BASIS.md: ${describeReadFailure(/** @type {any} */ (basisRes))}`);
+  }
+  const jsonRes = readTextResult(runDir, 'basis/basis.json');
+  if (!jsonRes.ok) {
+    throw new Error(jsonRes.status === 'absent'
+      ? 'basis/basis.json is missing; this run has not reached the basis phase'
+      : `basis/basis.json: ${describeReadFailure(/** @type {any} */ (jsonRes))}`);
+  }
+  const text = canonicalBasisText(basisRes.value, version);
+  const json = jsonRes.value;
   const sources = path.join(runDir, 'basis/sources.json');
   const ledger = files.exists(sources) ? canonicalLedger(files.read(sources)) : '';
   return sha256(`${text}\n${json}\n${ledger}\n`);

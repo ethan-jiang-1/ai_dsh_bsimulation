@@ -231,11 +231,11 @@
     },
     "tests/cli/commands-errors.e2e.mjs": {
       "lane": "e2e",
-      "tests": 21
+      "tests": 22
     },
     "tests/cli/commands.spec.mjs": {
       "lane": "spec",
-      "tests": 16
+      "tests": 17
     },
     "tests/cli/concurrency.e2e.mjs": {
       "lane": "e2e",

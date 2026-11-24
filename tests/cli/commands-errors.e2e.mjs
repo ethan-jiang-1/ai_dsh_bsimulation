@@ -412,3 +412,14 @@ test('trace refuses a non-integer tail value', () => {
   }
   assert.equal(bsim(['trace', runDir, '--tail', '5']).status, 0);
 });
+
+test('status names an unreadable compass artifact instead of throwing EISDIR', () => {
+  const runDir = initViaCli('quick_review', { seed: true });
+  const ledger = path.join(runDir, 'decisions/DECISIONS.md');
+  fs.rmSync(ledger, { force: true });
+  fs.mkdirSync(ledger);
+  const result = bsim(['status', runDir]);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /decisions\/DECISIONS\.md is a directory, not a regular file/);
+  assert.doesNotMatch(result.stderr, /EISDIR/);
+});

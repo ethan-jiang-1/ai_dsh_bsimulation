@@ -323,10 +323,17 @@ export function appendFeedback(runDir, { source = 'human', text, disposition = '
 }
 
 /** The latest pending human-decision feedback, used by `bsim status` to warn. */
-export function pendingBlockRequest(runDir) {
+export function pendingBlockRequest(runDir, problems = null) {
   const file = path.join(runDir, 'human/FEEDBACK.md');
   const files = caseFiles(runDir);
-  if (!files.exists(file)) return null;
+  const kind = files.kind(file);
+  if (kind === 'missing') return null;
+  if (kind !== 'file') {
+    // A directory or an unreadable entry is not "no pending block": it is an
+    // artifact a caller may want to name.
+    if (Array.isArray(problems)) problems.push(`human/FEEDBACK.md is ${kind === 'dir' ? 'a directory' : kind}, not a regular file`);
+    return null;
+  }
   let latest = null;
   for (const { cells } of tableRows(parseDocument(files.read(file)))) {
     if (cells.length >= 7 && cells[5] === 'pending' && cells[6] === 'human_decision') latest = cells[4];

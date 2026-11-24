@@ -11,12 +11,12 @@ import { status } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecyc
 import { archive, purge, restore } from '../../packages/bizsim-pack/scripts/bsim/commands/archive.mjs';
 import { exportCaseCommand, importCaseCommand } from '../../packages/bizsim-pack/scripts/bsim/commands/export.mjs';
 import { pack } from '../../packages/bizsim-pack/scripts/bsim/commands/pack.mjs';
-import { freshRun, writeAssessment, writeBasis, writeFinal, writeScenarios } from '../helpers/run.mjs';
+import { freshRun, writeAssessment, writeBasis, writeFinal, writeScenarios, bsim } from '../helpers/run.mjs';
 
 test('calc names a missing dir, a missing model, and a missing formula input', () => {
   assert.throws(() => calc.run({ positional: ['calc'], flags: {} }), /missing run directory/);
   const runDir = freshRun();
-  assert.throws(() => calc.run({ positional: ['calc', runDir], flags: {} }), /ENOENT|no such file/);
+  assert.throws(() => calc.run({ positional: ['calc', runDir], flags: {} }), /is missing|ENOENT|no such file/);
   writeBasis(runDir);
   writeScenarios(runDir);
   assert.equal(calc.run({ positional: ['calc', runDir], flags: {} }), 0);
@@ -243,5 +243,15 @@ test('pack --out still writes outside the case', () => {
   } finally {
     fs.rmSync(linkParent, { force: true });
     fs.rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test('digest and calc name a missing artifact instead of leaking ENOENT', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  for (const [command, args] of [['digest', []], ['calc', []]]) {
+    const result = bsim([command, runDir, ...args]);
+    assert.notEqual(result.status, 0);
+    assert.doesNotMatch(result.stderr, /ENOENT/);
+    assert.match(result.stderr, /basis\/BASIS\.md is missing|basis\/basis\.json is missing|scenarios\/model\.json/);
   }
 });
