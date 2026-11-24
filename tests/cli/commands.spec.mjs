@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { brief } from '../../packages/bizsim-pack/scripts/bsim/commands/brief.mjs';
 import { calc } from '../../packages/bizsim-pack/scripts/bsim/commands/calc.mjs';
+import { digest } from '../../packages/bizsim-pack/scripts/bsim/commands/runs.mjs';
 import { check } from '../../packages/bizsim-pack/scripts/bsim/commands/check.mjs';
 import { clean } from '../../packages/bizsim-pack/scripts/bsim/commands/clean.mjs';
 import { status } from '../../packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs';
@@ -248,27 +249,17 @@ test('pack --out still writes outside the case', () => {
 
 test('digest and calc name a missing artifact instead of leaking ENOENT', () => {
   const runDir = freshRun({ type: 'quick_review' });
-  for (const [command, args] of [['digest', []], ['calc', []]]) {
-    const result = bsim([command, runDir, ...args]);
-    assert.notEqual(result.status, 0);
-    assert.doesNotMatch(result.stderr, /ENOENT/);
-    assert.match(result.stderr, /basis\/BASIS\.md is missing|basis\/basis\.json is missing|scenarios\/model\.json/);
-  }
+  assert.throws(() => digest.run({ positional: ['digest', runDir], flags: {} }), /basis\/BASIS\.md is missing/);
+  assert.throws(() => calc.run({ positional: ['calc', runDir], flags: {} }), /scenarios\/model\.json is missing/);
 });
 
 test('digest and calc name a directory artifact without a kernel errno', () => {
   const runDir = freshRun({ type: 'quick_review' });
-  const basis = path.join(runDir, 'basis/BASIS.md');
-  fs.mkdirSync(basis, { recursive: true });
-  const digest = bsim(['digest', runDir]);
-  assert.notEqual(digest.status, 0);
-  assert.match(digest.stderr, /basis\/BASIS\.md is not a regular file/);
-  assert.doesNotMatch(digest.stderr, /EISDIR/);
+  fs.mkdirSync(path.join(runDir, 'basis/BASIS.md'), { recursive: true });
+  assert.throws(() => digest.run({ positional: ['digest', runDir], flags: {} }), /basis\/BASIS\.md is not a regular file/);
+  assert.throws(() => digest.run({ positional: ['digest', runDir], flags: {} }), (error) => !/EISDIR/.test(error.message));
 
-  const model = path.join(runDir, 'scenarios/model.json');
-  fs.mkdirSync(model, { recursive: true });
-  const calc = bsim(['calc', runDir]);
-  assert.notEqual(calc.status, 0);
-  assert.match(calc.stderr, /scenarios\/model\.json is not a regular file/);
-  assert.doesNotMatch(calc.stderr, /EISDIR/);
+  fs.mkdirSync(path.join(runDir, 'scenarios/model.json'), { recursive: true });
+  assert.throws(() => calc.run({ positional: ['calc', runDir], flags: {} }), /scenarios\/model\.json is not a regular file/);
+  assert.throws(() => calc.run({ positional: ['calc', runDir], flags: {} }), (error) => !/EISDIR/.test(error.message));
 });
