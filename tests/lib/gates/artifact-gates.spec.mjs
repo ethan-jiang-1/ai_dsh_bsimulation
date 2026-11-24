@@ -1007,3 +1007,18 @@ test('a verdict outside the panel vocabulary fails the panel gate', () => {
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /cfo\.json: verdict "mostly_yes" is not support\|strong_support\|conditional\|oppose\|strong_oppose/);
 });
+
+test('the two Basis views must agree on every declared field', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeBasis(runDir);
+  const healthy = runGate(runDir, 'basis');
+  assert.equal(healthy.ok, true, healthy.errors.join('; '));
+
+  const jsonFile = path.join(runDir, 'basis/basis.json');
+  const data = JSON.parse(fs.readFileSync(jsonFile, 'utf8'));
+  data.items[0].role = 'market_fact';
+  fs.writeFileSync(jsonFile, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  const drifted = runGate(runDir, 'basis');
+  assert.equal(drifted.ok, false);
+  assert.match(drifted.errors.join('; '), /B-001 basis\.json role "market_fact" != Basis Items "bp_number"/);
+});

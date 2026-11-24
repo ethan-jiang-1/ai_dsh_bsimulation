@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: table-integrity
 ---
 
 # BUG-266: frame-coverage-duplicate-ids
@@ -94,12 +94,44 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="a duplicated FC, SM, DP, or coverage item fails its table" tests/lib/gates/frame-binding.spec.mjs` -> fail
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-266-frame-coverage-duplicate-ids`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/gates/frame.mjs a/packages/bizsim-pack/src/lib/gates/frame.mjs
+index d69e11ac..7e9a03cc 100644
+--- b/packages/bizsim-pack/src/lib/gates/frame.mjs
++++ a/packages/bizsim-pack/src/lib/gates/frame.mjs
+@@ -37,12 +37,9 @@ function checkTable(text, heading, idPattern, fields, errors, { required = true
+   }
+   const rows = table.data.filter((cells) => cells.some((cell) => cell !== ''));
+   if (required && rows.length === 0) errors.push(`## ${heading} has no row`);
+-  const seen = new Set();
+   for (const row of rows) {
+     const id = row[columns.id] ?? '(no id)';
+     if (!idPattern.test(id)) errors.push(`${heading} row "${id}" has no matching id`);
+-    else if (seen.has(id)) errors.push(`${heading} row ${id} is duplicated`);
+-    else seen.add(id);
+     for (const name of fields) {
+       if (columns[name] >= 0 && placeholder(row[columns[name]])) {
+         errors.push(`${heading} ${id} has an empty or placeholder ${name}`);
+diff --git b/packages/bizsim-pack/src/lib/gates/sources.mjs a/packages/bizsim-pack/src/lib/gates/sources.mjs
+index a7e1f321..2acac2ca 100644
+--- b/packages/bizsim-pack/src/lib/gates/sources.mjs
++++ a/packages/bizsim-pack/src/lib/gates/sources.mjs
+@@ -158,11 +158,8 @@ function checkCoverage(runDir, errors) {
+     if (columns[name] < 0) errors.push(`## Coverage needs a ${name} column`);
+   }
+   if (!hasSectionContent(files.read(file), 'Coverage')) errors.push('## Coverage has no data rows');
+-  const seenItems = new Set();
+   for (const row of table.data.filter((cells) => cells.some((cell) => cell !== ''))) {
+     const item = row[columns.item] || '(no item)';
+-    if (seenItems.has(item)) errors.push(`coverage ${item} is duplicated`);
+-    else seenItems.add(item);
+     const requirement = row[columns.requirement];
+     const state = row[columns.state];
+     const route = String(row[columns.route] ?? '').trim();
 ```
 
 ## 修复关联

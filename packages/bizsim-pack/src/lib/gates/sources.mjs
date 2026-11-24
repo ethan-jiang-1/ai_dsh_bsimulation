@@ -158,8 +158,11 @@ function checkCoverage(runDir, errors) {
     if (columns[name] < 0) errors.push(`## Coverage needs a ${name} column`);
   }
   if (!hasSectionContent(files.read(file), 'Coverage')) errors.push('## Coverage has no data rows');
+  const seenItems = new Set();
   for (const row of table.data.filter((cells) => cells.some((cell) => cell !== ''))) {
     const item = row[columns.item] || '(no item)';
+    if (seenItems.has(item)) errors.push(`coverage ${item} is duplicated`);
+    else seenItems.add(item);
     const requirement = row[columns.requirement];
     const state = row[columns.state];
     const route = String(row[columns.route] ?? '').trim();

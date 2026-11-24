@@ -34,6 +34,7 @@ export function writePanel(runDir, verdicts = [0, 1, 2]) {
     fs.writeFileSync(
       path.join(runDir, `panel/verdicts/${lens}.json`),
       JSON.stringify({
+        lens,
         verdict: 'conditional',
         confidence: 0.6,
         top_strengths: [`${lens} strength`],

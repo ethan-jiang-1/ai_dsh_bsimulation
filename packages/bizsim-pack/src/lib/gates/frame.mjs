@@ -37,9 +37,12 @@ function checkTable(text, heading, idPattern, fields, errors, { required = true 
   }
   const rows = table.data.filter((cells) => cells.some((cell) => cell !== ''));
   if (required && rows.length === 0) errors.push(`## ${heading} has no row`);
+  const seen = new Set();
   for (const row of rows) {
     const id = row[columns.id] ?? '(no id)';
     if (!idPattern.test(id)) errors.push(`${heading} row "${id}" has no matching id`);
+    else if (seen.has(id)) errors.push(`${heading} row ${id} is duplicated`);
+    else seen.add(id);
     for (const name of fields) {
       if (columns[name] >= 0 && placeholder(row[columns[name]])) {
         errors.push(`${heading} ${id} has an empty or placeholder ${name}`);

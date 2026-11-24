@@ -206,3 +206,24 @@ test('a non-frame role with a resolvable frame_ref fails the basis gate', () => 
   assert.equal(result.ok, false);
   assert.match(result.errors.join('; '), /B-002 has a frame_ref for role bp_number, which must be empty/);
 });
+
+test('a duplicated FC, SM, DP, or coverage item fails its table', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeFrame(runDir);
+  writeBasis(runDir, [defaultBasisRow(), constraint('FC-1', 'B-002')]);
+  const goal = path.join(runDir, 'frame/GOAL.md');
+  const goalText = fs.readFileSync(goal, 'utf8');
+  const duplicate = goalText.replace(/(\n\| FC-1 \|[^\n]*)(\n)/, '$1$2| FC-1 | a second cap | hard |$2');
+  fs.writeFileSync(goal, duplicate, 'utf8');
+  const frame = runGate(runDir, 'frame');
+  assert.equal(frame.ok, false);
+  assert.match(frame.errors.join('; '), /row FC-1 is duplicated/);
+
+  fs.writeFileSync(goal, goalText, 'utf8');
+  const basis = path.join(runDir, 'basis/BASIS.md');
+  const basisText = fs.readFileSync(basis, 'utf8');
+  fs.writeFileSync(basis, basisText.replace(/\| pricing \| required \| available \| none \|\n/, '| pricing | required | available | none |\n| pricing | useful | available | none |\n'), 'utf8');
+  const sources = runGate(runDir, 'sources');
+  assert.equal(sources.ok, false);
+  assert.match(sources.errors.join('; '), /coverage pricing is duplicated/);
+});
