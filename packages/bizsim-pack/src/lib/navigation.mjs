@@ -1,3 +1,4 @@
+import { phaseGates } from './check.mjs';
 import path from 'node:path';
 import { comparisonSet, latestDecision, retryExhausted } from './decisions.mjs';
 import { sectionBody } from './md.mjs';
@@ -143,13 +144,13 @@ export function nextGate(state) {
   const panelPev = long ? ['panel', 'pev'] : [];
   if (state.phase === 'intake') return { target: 'framed', gates: ['frame'] };
   if (state.phase === 'framed') return { target: 'basis', gates: [] };
-  if (state.phase === 'basis') return { target: 'simulated', gates: ['basis', 'sources', 'authorize'] };
+  if (state.phase === 'basis') return { target: 'simulated', gates: phaseGates(state.run_type, 'simulated') };
   if (state.phase === 'simulated') {
-    return { target: 'reviewed', gates: ['authorize', 'structure', 'assessment', 'scenario', ...panelPev] };
+    return { target: 'reviewed', gates: phaseGates(state.run_type, 'reviewed') };
   }
-  if (state.phase === 'candidates') return { target: 'validated', gates: ['structure', 'pev', 'plan'] };
+  if (state.phase === 'candidates') return { target: 'validated', gates: phaseGates(state.run_type, 'validated') };
   if (state.phase === 'validated') {
-    return { target: 'closed', gates: ['authorize', 'structure', 'record', 'final', 'review', ...panelPev] };
+    return { target: 'closed', gates: phaseGates(state.run_type, 'closed') };
   }
   if (state.phase === 'reviewed') {
     // The caller renders the decision branch; without facts, no advance gate.
@@ -165,7 +166,7 @@ function reviewedGate(state, facts = {}) {
   const panelPev = long ? ['panel', 'pev'] : [];
   if (facts.reviewRoute === 'stop') return { target: null, gates: [] };
   if (facts.reviewRoute === 'finalize' || facts.candidateDisposition) {
-    return { target: 'closed', gates: ['authorize', 'structure', 'record', 'final', 'review', ...panelPev] };
+    return { target: 'closed', gates: phaseGates(state.run_type, 'closed') };
   }
   if (facts.reviewRoute === 'candidates') return { target: 'candidates', gates: ['review'] };
   return { target: null, gates: [] };

@@ -18,7 +18,8 @@ import {
   withLock,
 } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
-import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { phaseGates, runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
+import { deriveCompass, nextGate } from '../../../packages/bizsim-pack/src/lib/navigation.mjs';
 import { bsim, confirmFrame, freshRun, initViaCli } from '../../helpers/run.mjs';
 import { at } from '../../helpers/paths.mjs';
 
@@ -289,4 +290,18 @@ test('CURRENT.md fails when the Question or posture diverges and when a field re
   const question = runGate(runDir, 'structure');
   assert.equal(question.ok, false);
   assert.match(question.errors.join('; '), /Question is not derived from state\.json|Question/);
+});
+
+test('the compass Gate line names exactly the gates phaseGates returns', () => {
+  const runDir = freshRun({ type: 'stress_test' });
+  const state = readState(runDir);
+  const compass = deriveCompass(runDir, state);
+  const line = compass.split('\n').find((row) => row.startsWith('- Gate:'));
+  assert.ok(line, 'the compass carries a Gate line');
+  for (const phase of ['basis', 'simulated', 'candidates', 'validated']) {
+    const next = nextGate({ ...state, phase });
+    if (!next.target) continue;
+    const expected = phaseGates(state.run_type, next.target);
+    assert.deepEqual(next.gates, expected, `${phase} -> ${next.target}`);
+  }
 });

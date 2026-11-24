@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: compass-gate-line
 ---
 
 # BUG-280: compass-gate-line-omits-brief
@@ -80,12 +80,47 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="the compass Gate line names exactly the gates phaseGates returns" tests/lib/run/state.e2e.mjs` -> fail（Gate 行缺 brief）
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-280-compass-gate-line-omits-brief`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/navigation.mjs a/packages/bizsim-pack/src/lib/navigation.mjs
+index 06372faa..4a9efab4 100644
+--- b/packages/bizsim-pack/src/lib/navigation.mjs
++++ a/packages/bizsim-pack/src/lib/navigation.mjs
+@@ -1,4 +1,3 @@
+-import { phaseGates } from './check.mjs';
+ import path from 'node:path';
+ import { comparisonSet, latestDecision, retryExhausted } from './decisions.mjs';
+ import { sectionBody } from './md.mjs';
+@@ -144,13 +143,13 @@ export function nextGate(state) {
+   const panelPev = long ? ['panel', 'pev'] : [];
+   if (state.phase === 'intake') return { target: 'framed', gates: ['frame'] };
+   if (state.phase === 'framed') return { target: 'basis', gates: [] };
+-  if (state.phase === 'basis') return { target: 'simulated', gates: phaseGates(state.run_type, 'simulated') };
++  if (state.phase === 'basis') return { target: 'simulated', gates: ['basis', 'sources', 'authorize'] };
+   if (state.phase === 'simulated') {
+-    return { target: 'reviewed', gates: phaseGates(state.run_type, 'reviewed') };
++    return { target: 'reviewed', gates: ['authorize', 'structure', 'assessment', 'scenario', ...panelPev] };
+   }
+-  if (state.phase === 'candidates') return { target: 'validated', gates: phaseGates(state.run_type, 'validated') };
++  if (state.phase === 'candidates') return { target: 'validated', gates: ['structure', 'pev', 'plan'] };
+   if (state.phase === 'validated') {
+-    return { target: 'closed', gates: phaseGates(state.run_type, 'closed') };
++    return { target: 'closed', gates: ['authorize', 'structure', 'record', 'final', 'review', ...panelPev] };
+   }
+   if (state.phase === 'reviewed') {
+     // The caller renders the decision branch; without facts, no advance gate.
+@@ -166,7 +165,7 @@ function reviewedGate(state, facts = {}) {
+   const panelPev = long ? ['panel', 'pev'] : [];
+   if (facts.reviewRoute === 'stop') return { target: null, gates: [] };
+   if (facts.reviewRoute === 'finalize' || facts.candidateDisposition) {
+-    return { target: 'closed', gates: phaseGates(state.run_type, 'closed') };
++    return { target: 'closed', gates: ['authorize', 'structure', 'record', 'final', 'review', ...panelPev] };
+   }
+   if (facts.reviewRoute === 'candidates') return { target: 'candidates', gates: ['review'] };
+   return { target: null, gates: [] };
 ```
 
 ## 修复关联

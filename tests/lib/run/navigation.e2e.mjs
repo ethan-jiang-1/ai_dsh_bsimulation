@@ -71,17 +71,17 @@ test('the next gate matches the phase graph for short and long runs', () => {
   });
   assert.deepEqual(nextGate(at(runDir, 'simulated')), {
     target: 'reviewed',
-    gates: ['authorize', 'structure', 'assessment', 'scenario'],
+    gates: ['authorize', 'structure', 'brief', 'assessment', 'scenario'],
   });
   assert.deepEqual(nextGate(at(runDir, 'validated')), {
     target: 'closed',
-    gates: ['authorize', 'structure', 'record', 'final', 'review'],
+    gates: ['authorize', 'structure', 'brief', 'record', 'final', 'review'],
   });
 
   const long = freshRun({ type: 'stress_test' });
   assert.deepEqual(nextGate(at(long, 'simulated')), {
     target: 'reviewed',
-    gates: ['authorize', 'structure', 'assessment', 'scenario', 'panel', 'pev'],
+    gates: ['authorize', 'structure', 'brief', 'assessment', 'scenario', 'panel', 'pev'],
   });
 });
 
