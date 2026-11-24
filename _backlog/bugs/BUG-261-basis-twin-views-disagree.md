@@ -94,42 +94,26 @@ EOF
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/gates/basis.mjs a/packages/bizsim-pack/src/lib/gates/basis.mjs
-index 207427e6..98de5256 100644
+index c92dd8af..98de5256 100644
 --- b/packages/bizsim-pack/src/lib/gates/basis.mjs
 +++ a/packages/bizsim-pack/src/lib/gates/basis.mjs
-@@ -131,8 +131,6 @@ export function checkBasis(runDir) {
-   else if (!hasSectionContent(text, 'Readiness Summary')) errors.push('## Readiness Summary has no data rows');
- 
-   const markdownIds = new Set();
--  const markdownRows = new Map();
--  const jsonItems = new Map();
-   const table = sectionTable(text, 'Basis Items');
-   if (!table) {
-     errors.push('missing ## Basis Items table');
-@@ -147,8 +145,6 @@ export function checkBasis(runDir) {
-     const rows = table.data.filter((row) => row.some((cell) => cell !== ''));
-     if (rows.length === 0) errors.push('no B-* row');
-     for (const row of rows) {
--      const rowId = row[columns.basis_id];
--      if (rowId && !markdownRows.has(rowId)) markdownRows.set(rowId, row);
-       const id = row[columns.basis_id] || '(no basis_id)';
-       if (!/^B-\d+/.test(id)) errors.push(`Basis row "${id}" has no B-* basis_id`);
-       else if (markdownIds.has(id)) errors.push(`Basis row "${id}" is duplicated`);
-@@ -193,7 +189,6 @@ export function checkBasis(runDir) {
-             errors.push(`${label} is not an object`);
-             continue;
-           }
--          if (typeof item.basis_id === 'string') jsonItems.set(item.basis_id, item);
-           if (typeof item.basis_id !== 'string' || !/^B-\d+/.test(item.basis_id)) {
-             errors.push(`${label} has no B-* basis_id`);
-           } else if (jsonIds.has(item.basis_id)) {
-@@ -223,22 +218,5 @@ export function checkBasis(runDir) {
-     for (const id of allMarkdownIds) if (!jsonIds.has(id)) errors.push(`${id} is missing from basis.json`);
-     for (const id of jsonIds) if (!allMarkdownIds.has(id)) errors.push(`${id} is missing from the Markdown tables`);
+@@ -1,5 +1,5 @@
+ import path from 'node:path';
+-import { caseFiles, describeReadFailure, readJsonObject } from '../read.mjs';
++import { caseFiles } from '../read.mjs';
+ import { hasSection, hasSectionContent, sectionTable } from '../md.mjs';
+ import { readRunState } from './read-state.mjs';
+ import { isRecord } from '../value.mjs';
+@@ -114,72 +114,6 @@ function checkRoute(errors, id, status, materiality, route) {
    }
--  // One ledger, two views: an id in both must declare the same values. `value`
--  // and `unit` are excluded on purpose — the Markdown view may carry a unit text
--  // where the JSON carries the bare number.
+ }
+ 
+-/**
+- * One ledger, two views: an id in both must declare the same values. `value`
+- * and `unit` are excluded on purpose — the Markdown view may carry a unit text
+- * where the JSON carries the bare number.
+- */
+-function checkViewAgreement(errors, table, markdownRows, jsonItems) {
 -  const DECLARED = ['role', 'source_ref', 'value_kind', 'materiality', 'use_mode', 'status', 'route_or_revisit', 'frame_ref'];
 -  for (const [id, item] of jsonItems) {
 -    const row = markdownRows.get(id);
@@ -144,6 +128,124 @@ index 207427e6..98de5256 100644
 -      if (left !== right) errors.push(`${id} basis.json ${field} "${left}" != Basis Items "${right}"`);
 -    }
 -  }
+-}
+-
+-/** The JSON view of the ledger: ids, items by id, and every per-item rule. */
+-function checkJsonView(runDir, errors, frame, requireFrame) {
+-  const jsonIds = new Set();
+-  const jsonItems = new Map();
+-  const result = readJsonObject(runDir, 'basis/basis.json');
+-  if (!result.ok) {
+-    errors.push(result.status === 'absent' ? 'missing basis/basis.json' : `basis.json: ${describeReadFailure(/** @type {any} */ (result))}`);
+-    return { jsonIds, jsonItems };
+-  }
+-  const data = result.value;
+-  if (!Array.isArray(data.items)) {
+-    errors.push('basis.json items must be an array');
+-    return { jsonIds, jsonItems };
+-  }
+-  if (data.items.length === 0) errors.push('basis.json items is empty');
+-  for (const [index, item] of data.items.entries()) {
+-    const label = isRecord(item) && typeof item.basis_id === 'string' ? item.basis_id : `items[${index}]`;
+-    if (!isRecord(item)) {
+-      errors.push(`${label} is not an object`);
+-      continue;
+-    }
+-    if (typeof item.basis_id === 'string') jsonItems.set(item.basis_id, item);
+-    if (typeof item.basis_id !== 'string' || !/^B-\d+/.test(item.basis_id)) {
+-      errors.push(`${label} has no B-* basis_id`);
+-    } else if (jsonIds.has(item.basis_id)) {
+-      errors.push(`${label} is duplicated`);
+-    } else {
+-      jsonIds.add(item.basis_id);
+-    }
+-    for (const key of REQUIRED_COLUMNS) {
+-      if (typeof item[key] !== 'string' || item[key].trim() === '') {
+-        errors.push(`${label} has no ${key}`);
+-      }
+-    }
+-    checkEnums(errors, label, item.role, item.materiality, item.use_mode);
+-    if (requireFrame) {
+-      if (typeof item.frame_ref !== 'string') errors.push(`${label} has no frame_ref`);
+-      else checkFrameRef(errors, label, item.role, item.frame_ref, frame);
+-    }
+-    checkRoute(errors, label, item.status, item.materiality, item.route_or_revisit);
+-  }
+-  return { jsonIds, jsonItems };
+-}
+-
+ export function checkBasis(runDir) {
+   const files = caseFiles(runDir);
+   const errors = [];
+@@ -197,7 +131,6 @@ export function checkBasis(runDir) {
+   else if (!hasSectionContent(text, 'Readiness Summary')) errors.push('## Readiness Summary has no data rows');
+ 
+   const markdownIds = new Set();
+-  const markdownRows = new Map();
+   const table = sectionTable(text, 'Basis Items');
+   if (!table) {
+     errors.push('missing ## Basis Items table');
+@@ -212,8 +145,6 @@ export function checkBasis(runDir) {
+     const rows = table.data.filter((row) => row.some((cell) => cell !== ''));
+     if (rows.length === 0) errors.push('no B-* row');
+     for (const row of rows) {
+-      const rowId = row[columns.basis_id];
+-      if (rowId && !markdownRows.has(rowId)) markdownRows.set(rowId, row);
+       const id = row[columns.basis_id] || '(no basis_id)';
+       if (!/^B-\d+/.test(id)) errors.push(`Basis row "${id}" has no B-* basis_id`);
+       else if (markdownIds.has(id)) errors.push(`Basis row "${id}" is duplicated`);
+@@ -241,12 +172,51 @@ export function checkBasis(runDir) {
+   // full basis.json item, so cross-check against every table row in the file.
+   const allMarkdownIds = new Set(registerRows(parseDocument(text), /^B-\d+$/).map((cells) => cells[0]));
+ 
+-  const { jsonIds, jsonItems } = checkJsonView(runDir, errors, frame, requireFrame);
++  const json = path.join(runDir, 'basis/basis.json');
++  const jsonIds = new Set();
++  if (!files.exists(json)) {
++    errors.push('missing basis/basis.json');
++  } else {
++    try {
++      const data = JSON.parse(files.read(json));
++      if (!Array.isArray(data.items)) {
++        errors.push('basis.json items must be an array');
++      } else {
++        if (data.items.length === 0) errors.push('basis.json items is empty');
++        for (const [index, item] of data.items.entries()) {
++          const label = isRecord(item) && typeof item.basis_id === 'string' ? item.basis_id : `items[${index}]`;
++          if (!isRecord(item)) {
++            errors.push(`${label} is not an object`);
++            continue;
++          }
++          if (typeof item.basis_id !== 'string' || !/^B-\d+/.test(item.basis_id)) {
++            errors.push(`${label} has no B-* basis_id`);
++          } else if (jsonIds.has(item.basis_id)) {
++            errors.push(`${label} is duplicated`);
++          } else {
++            jsonIds.add(item.basis_id);
++          }
++          for (const key of REQUIRED_COLUMNS) {
++            if (typeof item[key] !== 'string' || item[key].trim() === '') {
++              errors.push(`${label} has no ${key}`);
++            }
++          }
++          checkEnums(errors, label, item.role, item.materiality, item.use_mode);
++          if (requireFrame) {
++            if (typeof item.frame_ref !== 'string') errors.push(`${label} has no frame_ref`);
++            else checkFrameRef(errors, label, item.role, item.frame_ref, frame);
++          }
++          checkRoute(errors, label, item.status, item.materiality, item.route_or_revisit);
++        }
++      }
++    } catch (error) {
++      errors.push(`basis.json: ${error.message}`);
++    }
++  }
+ 
+   if (allMarkdownIds.size > 0 && jsonIds.size > 0) {
+     for (const id of allMarkdownIds) if (!jsonIds.has(id)) errors.push(`${id} is missing from basis.json`);
+     for (const id of jsonIds) if (!allMarkdownIds.has(id)) errors.push(`${id} is missing from the Markdown tables`);
+   }
+-  checkViewAgreement(errors, table, markdownRows, jsonItems);
    return { ok: errors.length === 0, errors };
  }
 ```
