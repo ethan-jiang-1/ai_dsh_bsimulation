@@ -931,20 +931,20 @@ function isCurrent(seq, generation, token) {
       var items = snapshot && snapshot.items ? snapshot.items : [];
       var paths = workspacePaths(items);
       var key = paths.join('\n');
-      var state = React.useState({ loading: true, rows: [], error: null, currentRun: null });
+      var state = React.useState({ loading: true, rows: [], error: null, currentRun: undefined });
       var view = state[0];
       var setView = state[1];
       React.useEffect(function () {
         if (paths.length === 0) {
-          setView({ loading: false, rows: [], error: null, currentRun: null });
+          setView({ loading: false, rows: [], error: null, currentRun: undefined });
           return undefined;
         }
         if (typeof fetch !== 'function') {
-          setView({ loading: false, rows: [], error: 'fetch unavailable', currentRun: null });
+          setView({ loading: false, rows: [], error: 'fetch unavailable', currentRun: undefined });
           return undefined;
         }
         var alive = true;
-        setView(function (current) { return { loading: true, rows: current.rows, error: null, currentRun: current.currentRun ?? null }; });
+        setView(function (current) { return { loading: true, rows: current.rows, error: null, currentRun: current.currentRun }; });
         fetch('/bizsim/cases', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -958,14 +958,18 @@ function isCurrent(seq, generation, token) {
           .then(function (data) {
             if (!alive) return;
             var rows = Array.isArray(data) ? data : data && Array.isArray(data.cases) ? data.cases : [];
-            var currentRun = !Array.isArray(data) && data && typeof data.currentRun === 'string' ? data.currentRun : null;
+            // Keep "the host answered null" (no run bound) distinct from "the host does not
+            // answer currentRun at all" (a legacy projection the owner row may stand in for).
+            var currentRun = !Array.isArray(data) && data && 'currentRun' in data
+              ? (typeof data.currentRun === 'string' ? data.currentRun : null)
+              : undefined;
             setView({ loading: false, rows: rows, error: null, currentRun: currentRun });
           })
           .catch(function (error) {
             if (!alive) return;
             // Keep the last good rows: one failed refresh must not blank the
             // whole cases home while a single degraded row is being reported.
-            setView(function (current) { return { loading: false, rows: current.rows, error: error.message, currentRun: current.currentRun ?? null }; });
+            setView(function (current) { return { loading: false, rows: current.rows, error: error.message, currentRun: current.currentRun }; });
           });
         return function () { alive = false; };
       }, [key, refresh, version[0], sessionId]);
@@ -2333,11 +2337,17 @@ function CaseCard(props) {
       // The current run is the session's bound run: the host resolves it from the
       // effective working directory (which a viewer session sets), so it wins over
       // the header cwd; the owner row remains the fallback.
-      var boundRun = view.currentRun || currentCwd;
-      for (var boundIndex = 0; boundIndex < joined.cases.length; boundIndex += 1) {
-        if (props.sessionId && joined.cases[boundIndex].row.sessionId === props.sessionId) {
-          boundRun = joined.cases[boundIndex].row.path;
-          break;
+      // A host that answers `currentRun` — even with null — has spoken: null means
+      // "no run bound", not "fall back to the owner row". The owner row is only a
+      // fallback for a legacy projection that carries no `currentRun` key.
+      var hostBound = !!view && view.currentRun !== undefined;
+      var boundRun = hostBound ? view.currentRun : currentCwd;
+      if (!hostBound) {
+        for (var boundIndex = 0; boundIndex < joined.cases.length; boundIndex += 1) {
+          if (props.sessionId && joined.cases[boundIndex].row.sessionId === props.sessionId) {
+            boundRun = joined.cases[boundIndex].row.path;
+            break;
+          }
         }
       }
       var groups = groupCases(joined.cases, boundRun);
@@ -2351,8 +2361,7 @@ function CaseCard(props) {
               locale: props.locale,
               workspace: item.workspace,
               row: item.row,
-              current: (props.sessionId && item.row.sessionId === props.sessionId)
-                || normalizePath(item.row.path) === normalizePath(boundRun),
+              current: Boolean(boundRun) && normalizePath(item.row.path) === normalizePath(boundRun),
               busy: opening.id === item.row.path,
               open: function () {
                 // The card disabled the button; the closure is guarded too, so a

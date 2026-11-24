@@ -521,6 +521,10 @@
       "lane": "spec",
       "tests": 7
     },
+    "tests/lib/cockpit/cases-current-run.spec.mjs": {
+      "lane": "spec",
+      "tests": 1
+    },
     "tests/lib/cockpit/cockpit-cases.e2e.mjs": {
       "lane": "e2e",
       "tests": 20

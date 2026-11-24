@@ -159,11 +159,17 @@ export function CaseCard(props) {
       // The current run is the session's bound run: the host resolves it from the
       // effective working directory (which a viewer session sets), so it wins over
       // the header cwd; the owner row remains the fallback.
-      var boundRun = view.currentRun || currentCwd;
-      for (var boundIndex = 0; boundIndex < joined.cases.length; boundIndex += 1) {
-        if (props.sessionId && joined.cases[boundIndex].row.sessionId === props.sessionId) {
-          boundRun = joined.cases[boundIndex].row.path;
-          break;
+      // A host that answers `currentRun` — even with null — has spoken: null means
+      // "no run bound", not "fall back to the owner row". The owner row is only a
+      // fallback for a legacy projection that carries no `currentRun` key.
+      var hostBound = !!view && view.currentRun !== undefined;
+      var boundRun = hostBound ? view.currentRun : currentCwd;
+      if (!hostBound) {
+        for (var boundIndex = 0; boundIndex < joined.cases.length; boundIndex += 1) {
+          if (props.sessionId && joined.cases[boundIndex].row.sessionId === props.sessionId) {
+            boundRun = joined.cases[boundIndex].row.path;
+            break;
+          }
         }
       }
       var groups = groupCases(joined.cases, boundRun);
@@ -177,8 +183,7 @@ export function CaseCard(props) {
               locale: props.locale,
               workspace: item.workspace,
               row: item.row,
-              current: (props.sessionId && item.row.sessionId === props.sessionId)
-                || normalizePath(item.row.path) === normalizePath(boundRun),
+              current: Boolean(boundRun) && normalizePath(item.row.path) === normalizePath(boundRun),
               busy: opening.id === item.row.path,
               open: function () {
                 // The card disabled the button; the closure is guarded too, so a
