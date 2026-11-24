@@ -27,7 +27,7 @@ import { ProcessTab } from '../../../packages/bizsim-pack/src/client/surfaces/pr
 import { CaseCard, Cases } from '../../../packages/bizsim-pack/src/client/surfaces/cases.mjs';
 import { SettingsTab } from '../../../packages/bizsim-pack/src/client/surfaces/settings.mjs';
 import { loadClientBundle, textOf } from '../../helpers/client-bundle.mjs';
-import { hooksRuntime } from '../../helpers/client-hooks.mjs';
+import { hooksRuntime, settle } from '../../helpers/client-hooks.mjs';
 import { BP } from '../../helpers/run.mjs';
 import { tempDir, writeFile } from '../../helpers/paths.mjs';
 import { initRun } from '../../../packages/bizsim-pack/src/lib/init.mjs';
@@ -273,6 +273,56 @@ test('Cases reader and CaseCard render corrupt/unreadable rows as disabled unrea
     assert.ok(textOf(noServiceTree, { separator: ' ', props: true }).includes(EN['cases.noService']));
   } finally {
     runtime.dispose();
+  }
+});
+
+test('Cases prefers host currentRun over sessionId owner fallback and marks only the bound card current', async () => {
+  const originalFetch = globalThis.fetch;
+  const wsItem = { workspaceId: 'ws1', id: 'ws1', path: '/ws', title: 'WS' };
+  const workspaces = { list: { getSnapshot: () => ({ phase: 'ready', items: [wsItem] }), subscribe: () => () => {} } };
+  const runs = [
+    { slug: 'case-a', path: '/ws/runs/case-a', sessionId: 'session-1', session: 'linked', updatedAt: '2026-01-01T00:00:00Z', phase: 'intake', ready: { ok: false } },
+    { slug: 'case-b', path: '/ws/runs/case-b', sessionId: 'session-other', session: 'linked', updatedAt: '2026-01-02T00:00:00Z', phase: 'intake', ready: { ok: false } },
+  ];
+  const props = {
+    t: EN_T,
+    sessionId: 'session-1',
+    useSessions: (select) => select({ byId: { 'session-1': { cwd: '/ws' } } }),
+    workspaces,
+  };
+  const current = (node, out = []) => {
+    if (!node || typeof node !== 'object') return out;
+    if (Array.isArray(node)) { node.forEach((child) => current(child, out)); return out; }
+    if (typeof node.type === 'function') {
+      if (node.type.name === 'CaseCard') out.push({ slug: node.props.row.slug, current: Boolean(node.props.current) });
+      return out;
+    }
+    current(node.props && node.props.children, out);
+    return out;
+  };
+  const render = async (payload) => {
+    globalThis.fetch = async () => ({ ok: true, json: async () => payload });
+    const runtime = hooksRuntime();
+    try {
+      const { exported } = loadClientBundle({ react: runtime.React });
+      return current(await settle(runtime, exported.Cases, props)).filter((card) => card.current).map((card) => card.slug).sort();
+    } finally {
+      runtime.dispose();
+    }
+  };
+  try {
+    assert.deepEqual(
+      await render({ currentRun: '/ws/runs/case-b', cases: [{ path: '/ws', isWorkspace: true, runs }] }),
+      ['case-b'],
+      'the host currentRun wins over the stale owner row',
+    );
+    assert.deepEqual(
+      await render({ currentRun: null, cases: [{ path: '/ws', isWorkspace: true, runs }] }),
+      [],
+      'an unbound project marks no card current',
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });
 
