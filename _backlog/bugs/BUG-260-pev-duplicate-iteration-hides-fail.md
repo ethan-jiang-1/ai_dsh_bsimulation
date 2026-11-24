@@ -80,61 +80,32 @@ EOF
 - 变异: `pnpm backlog:prove-red BUG-260-pev-duplicate-iteration-hides-fail`（反向补丁见下）
 
 ```diff
-diff --git b/packages/bizsim-pack/src/lib/decisions.mjs a/packages/bizsim-pack/src/lib/decisions.mjs
-index da0f6c39..206401ee 100644
---- b/packages/bizsim-pack/src/lib/decisions.mjs
-+++ a/packages/bizsim-pack/src/lib/decisions.mjs
-@@ -1,5 +1,5 @@
- import path from 'node:path';
--import { GrammarError, RULE, parseDocument, registerRows } from './document.mjs';
-+import { parseDocument, registerRows } from './document.mjs';
- import { topHeaderValue } from './md.mjs';
- import { caseFiles } from './read.mjs';
- 
-@@ -19,13 +19,9 @@ function pevAttempts(runDir, candidate) {
-   const files = caseFiles(runDir);
-   if (!files.exists(lane)) return [];
-   const attempts = [];
--  const seenIterations = new Set();
-   for (const name of files.list(lane)) {
-     const iteration = iterationNumber(name);
-     if (iteration === null) continue;
--    // The retry cap counts rounds, not directories: a duplicate number is one round.
--    if (seenIterations.has(iteration)) continue;
--    seenIterations.add(iteration);
-     const validate = path.join(lane, name, 'VALIDATE.md');
-     if (!files.exists(validate)) continue;
-     let verdict = 'unreadable';
-@@ -54,13 +50,8 @@ export function decisionRows(runDir) {
-   const files = caseFiles(runDir);
-   if (!files.exists(file)) return [];
-   const rows = [];
--  const seen = new Set();
-   for (const cells of registerRows(parseDocument(files.read(file)), /^DEC-\d+$/)) {
-     if (cells.length < 7) continue;
--    if (seen.has(cells[0])) {
--      throw new GrammarError(RULE.DUPLICATE, `decisions/DECISIONS.md repeats ${cells[0]}`);
--    }
--    seen.add(cells[0]);
-     rows.push({
-       id: cells[0],
-       type: cells[1],
 diff --git b/packages/bizsim-pack/src/lib/gates/pev.mjs a/packages/bizsim-pack/src/lib/gates/pev.mjs
-index d1ab95ec..d04e2d76 100644
+index af0493b5..d04e2d76 100644
 --- b/packages/bizsim-pack/src/lib/gates/pev.mjs
 +++ a/packages/bizsim-pack/src/lib/gates/pev.mjs
-@@ -289,14 +289,6 @@ export function checkPev(runDir) {
+@@ -148,16 +148,6 @@ function checkValidateEvidence(validate, hookIds, rel, errors) {
+   return { verdict, findingIds };
+ }
+ 
+-/** A lane's "iteration N" is one directory; a second spelling is malformed. */
+-function checkIterationUniqueness(valid, rel, errors) {
+-  const byNumber = new Map();
+-  for (const entry of valid) {
+-    const seen = byNumber.get(entry.number);
+-    if (seen === undefined) byNumber.set(entry.number, entry.name);
+-    else errors.push(`${rel}/${entry.name} and ${rel}/${seen} are the same iteration`);
+-  }
+-}
+-
+ function checkDispositions(disposition, findingIds, verdict, rel, errors) {
+   const dispositions = tableUnder(disposition, ['Disposition', 'Finding Dispositions']);
+   // A missing table yields the single table error; it is not a reason to skip
+@@ -299,7 +289,6 @@ export function checkPev(runDir) {
      }
      const valid = parsed.filter((entry) => entry.number !== null).sort((a, b) => Number(a.number) - Number(b.number));
      if (valid.length === 0) continue;
--    // A lane's "iteration N" is one directory: `iter-1` and `iter-01` are the
--    // same round, and picking one by sort order would hide a failing sibling.
--    const byNumber = new Map();
--    for (const entry of valid) {
--      const seen = byNumber.get(entry.number);
--      if (seen === undefined) byNumber.set(entry.number, entry.name);
--      else errors.push(`${lane.rel}/${entry.name} and ${lane.rel}/${seen} are the same iteration`);
--    }
+-    checkIterationUniqueness(valid, lane.rel, errors);
      checkAttempts(valid, lane.rel, errors);
  
      inspected += 1;
