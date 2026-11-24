@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: pev-disposition-next-closure
 ---
 
 # BUG-252: pev-disposition-skips-next-when-table-absent
@@ -75,11 +75,51 @@ EOF
 
 ## 红绿证据
 
-- 先红: 补丁合入前执行上述回归测试
-- 后绿: 修复后同一命令 -> pass
-- 变异: `pnpm backlog:prove-red BUG-252`
+<!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
+- 先红: `node --test --test-name-pattern="pev gate still requires DISPOSITION.md ## Next when Disposition table is absent" tests/lib/gates/artifact-gates.spec.mjs` -> fail（缺少 `DISPOSITION.md has no ## Next`）
+- 后绿: 同一命令 -> pass
+- 变异: `pnpm backlog:prove-red BUG-252-pev-disposition-skips-next-when-table-absent`（反向补丁见下）
 
 ```diff
+diff --git b/packages/bizsim-pack/src/lib/gates/pev.mjs a/packages/bizsim-pack/src/lib/gates/pev.mjs
+index 1e6d529f..321c1ab6 100644
+--- b/packages/bizsim-pack/src/lib/gates/pev.mjs
++++ a/packages/bizsim-pack/src/lib/gates/pev.mjs
+@@ -150,19 +150,10 @@ function checkValidateEvidence(validate, hookIds, rel, errors) {
+ 
+ function checkDispositions(disposition, findingIds, verdict, rel, errors) {
+   const dispositions = tableUnder(disposition, ['Disposition', 'Finding Dispositions']);
+-  // A missing table is one error for the specific row checks, never a reason to
+-  // skip the whole document: `## Next` is required whatever the table says.
+-  if (!dispositions && findingIds.size > 0) errors.push(`${rel}: DISPOSITION.md has no disposition table for its findings`);
+-  if (dispositions) checkDispositionRows(dispositions, findingIds, rel, errors);
+-  const next = sectionBody(disposition, 'Next');
+-  if (!next || !next.trim()) errors.push(`${rel}: DISPOSITION.md has no ## Next`);
+-  else if (verdict !== 'pass' && !/repair|escalate|block|human_review/i.test(next)) {
+-    errors.push(`${rel}: DISPOSITION.md Next does not name repair|escalate|block|human_review on a non-pass`);
++  if (!dispositions) {
++    if (findingIds.size > 0) errors.push(`${rel}: DISPOSITION.md has no disposition table for its findings`);
++    return;
+   }
+-}
+-
+-/** The row rules a present disposition table owes. */
+-function checkDispositionRows(dispositions, findingIds, rel, errors) {
+   const idCol = column(dispositions, ['finding_id']);
+   const actionCol = column(dispositions, ['disposition']);
+   const reasonCol = column(dispositions, ['reason']);
+@@ -182,6 +173,11 @@ function checkDispositionRows(dispositions, findingIds, rel, errors) {
+     const found = dataRows(dispositions).some((cells) => String(cells[idCol] ?? '').trim() === id);
+     if (!found) errors.push(`${rel}: DISPOSITION.md has no disposition for ${id}`);
+   }
++  const next = sectionBody(disposition, 'Next');
++  if (!next || !next.trim()) errors.push(`${rel}: DISPOSITION.md has no ## Next`);
++  else if (verdict !== 'pass' && !/repair|escalate|block|human_review/i.test(next)) {
++    errors.push(`${rel}: DISPOSITION.md Next does not name repair|escalate|block|human_review on a non-pass`);
++  }
+ }
+ 
+ function checkValidatorEvidence(validate, { state, runDir, rel, errors, notes }) {
 ```
 
 ## 修复关联

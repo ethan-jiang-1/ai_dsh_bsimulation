@@ -941,3 +941,16 @@ test('basis gate names an unknown role, materiality, and use_mode instead of sil
   const ok = runGate(runDir, 'basis');
   assert.equal(ok.ok, true, ok.errors.join('; '));
 });
+
+test('pev gate still requires DISPOSITION.md ## Next when Disposition table is absent', () => {
+  const runDir = freshRun({ type: 'stress_test' });
+  writeBasis(runDir);
+  writeScenarios(runDir);
+  writeAssessment(runDir);
+  writePevLane(runDir, 'pev/a', 1, 'fail');
+  const disposition = path.join(runDir, 'pev/a/iter-1/DISPOSITION.md');
+  fs.writeFileSync(disposition, '# DISPOSITION\n\nA failed lane still owes a next step.\n', 'utf8');
+  const result = runGate(runDir, 'pev');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /pev\/a\/iter-1: DISPOSITION\.md has no ## Next/);
+});
