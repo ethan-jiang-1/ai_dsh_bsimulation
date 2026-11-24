@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P1
 fix: sources-ledger-bp-binding
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:920339b5-69d8-484c-ba3a-004f1ded4d68
+review_note: backlog:prove-red BUG-253 RED then GREEN; reviewer 920339b5 APPROVE; Markdown SRC-1 BP binding added after review (f229eaca); egress+did-settlement 22/22
 ---
 
 # BUG-253: sources-src1-bp-provenance-unverified

@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: sources-ledger-bp-binding
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:920339b5-69d8-484c-ba3a-004f1ded4d68
+review_note: backlog:prove-red BUG-256 RED then GREEN; shared checkSourceFields predicate on both views after review
 ---
 
 # BUG-256: sources-markdown-view-enums-unvalidated
