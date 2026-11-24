@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-24
 severity: P2
-fix: cli-read-and-flag
+fix: none
 ---
 
 # BUG-271: index-raw-eisdir-on-directory
