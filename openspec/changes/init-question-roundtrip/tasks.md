@@ -24,4 +24,4 @@
 
 ## Deviation Register
 
-- none: scoped to `BUG-276`
+- `read.mjs` 的损坏 JSON 文案回到 `must be a JSON object`：这是 `readJsonObject` 既有契约的一部分（`read.mjs:45` 早已如此），本 change 把它在 `describeArtifactProblem` 里对齐，属于同一读取面的措辞统一，不是无关改动

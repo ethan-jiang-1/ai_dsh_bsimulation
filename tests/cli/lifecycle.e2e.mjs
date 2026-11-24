@@ -168,7 +168,8 @@ test('a structural single-line question is refused or read back verbatim after H
     const workspace = path.join(root, 'project');
     fs.mkdirSync(workspace, { recursive: true });
     const init = bsim(['init', '--workspace', workspace, '--slug', 'run', '--bp', BP, '--type', 'quick_review', '--question', question]);
-    if (init.status !== 0) {
+    assert.notEqual(init.status, 0, `${question} must be refused at init`);
+    {
       const runs = path.join(workspace, 'runs');
       const entries = fs.existsSync(runs) ? fs.readdirSync(runs) : [];
       assert.deepEqual(entries.filter((name) => name.startsWith('case-')), [], `${question} leaves no case`);
