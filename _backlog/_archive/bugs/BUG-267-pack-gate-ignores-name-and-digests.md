@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: pack-identity-and-export
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:7cb531c7-3540-4004-9f66-78f364d3f94c
+review_note: backlog:prove-red BUG-267 RED then GREEN; reviewer 7cb531c7 APPROVE; the whole 4-tuple is required and accept-pack still overrides
 ---
 
 # BUG-267: pack-gate-ignores-name-and-digests

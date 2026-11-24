@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: pack-identity-and-export
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:7cb531c7-3540-4004-9f66-78f364d3f94c
+review_note: backlog:prove-red BUG-268 RED then GREEN; the session-log predicate lives in session-log.mjs and the export drops it at any depth
 ---
 
 # BUG-268: export-includes-session-log
