@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: boundary-input-validation
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:c26841bc-7f3d-4491-ab00-96f54f405a8d
+review_note: backlog:prove-red BUG-273 RED then GREEN; a non-string or NUL target is G17 before any fs call
 ---
 
 # BUG-273: path-helper-coerces-non-strings

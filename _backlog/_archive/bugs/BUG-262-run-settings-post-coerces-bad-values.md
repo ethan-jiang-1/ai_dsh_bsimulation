@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P1
 fix: boundary-input-validation
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:c26841bc-7f3d-4491-ab00-96f54f405a8d
+review_note: backlog:prove-red BUG-262 RED then GREEN; reviewer c26841bc CHANGES-REQUIRED then APPROVE after folding only ledger failures into the cases row and requiring v === 1
 ---
 
 # BUG-262: run-settings-post-coerces-bad-values
