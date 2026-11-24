@@ -82,15 +82,15 @@ EOF
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/gates/pev.mjs a/packages/bizsim-pack/src/lib/gates/pev.mjs
-index 1e6d529f..321c1ab6 100644
+index d04e2d76..321c1ab6 100644
 --- b/packages/bizsim-pack/src/lib/gates/pev.mjs
 +++ a/packages/bizsim-pack/src/lib/gates/pev.mjs
 @@ -150,19 +150,10 @@ function checkValidateEvidence(validate, hookIds, rel, errors) {
  
  function checkDispositions(disposition, findingIds, verdict, rel, errors) {
    const dispositions = tableUnder(disposition, ['Disposition', 'Finding Dispositions']);
--  // A missing table is one error for the specific row checks, never a reason to
--  // skip the whole document: `## Next` is required whatever the table says.
+-  // A missing table yields the single table error; it is not a reason to skip
+-  // the document: `## Next` is required whatever the table says.
 -  if (!dispositions && findingIds.size > 0) errors.push(`${rel}: DISPOSITION.md has no disposition table for its findings`);
 -  if (dispositions) checkDispositionRows(dispositions, findingIds, rel, errors);
 -  const next = sectionBody(disposition, 'Next');
