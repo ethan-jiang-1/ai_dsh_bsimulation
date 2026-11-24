@@ -101,10 +101,10 @@ EOF
 
 ```diff
 diff --git b/packages/bizsim-pack/src/cockpit/cases.mjs a/packages/bizsim-pack/src/cockpit/cases.mjs
-index e5b1b5e0..8a5657bc 100644
+index 725f750e..8a5657bc 100644
 --- b/packages/bizsim-pack/src/cockpit/cases.mjs
 +++ a/packages/bizsim-pack/src/cockpit/cases.mjs
-@@ -57,15 +57,11 @@ function readCase(pathValue) {
+@@ -57,16 +57,11 @@ function readCase(pathValue) {
    }
    let pending = null;
    if (state) {
@@ -117,7 +117,8 @@ index e5b1b5e0..8a5657bc 100644
      }
 -    // The pending prompt swallows an unreadable ledger to stay renderable; the
 -    // row still has to name what it could not read.
--    error = error ?? ledgerErrors[0] ?? null;
+-    const unreadableLedger = ledgerErrors.find((line) => /^decisions\/DECISIONS\.md:/.test(line));
+-    error = error ?? unreadableLedger ?? null;
    }
    return {
      path: runDir,
@@ -135,7 +136,7 @@ index 996b0f27..e105affe 100644
      }
    };
 diff --git b/packages/bizsim-pack/src/lib/run-settings.mjs a/packages/bizsim-pack/src/lib/run-settings.mjs
-index af0654ab..cbf3dd4d 100644
+index 49e0de84..cbf3dd4d 100644
 --- b/packages/bizsim-pack/src/lib/run-settings.mjs
 +++ a/packages/bizsim-pack/src/lib/run-settings.mjs
 @@ -99,20 +99,6 @@ function localeOf(input) {
@@ -153,7 +154,7 @@ index af0654ab..cbf3dd4d 100644
 -      throw new RunSettingsError(`unknown ${field}: ${String(value)}`, { code: 'invalid-settings-value', field });
 -    }
 -  }
--  if ('v' in record && Number(record.v) !== 1) {
+-  if ('v' in record && record.v !== 1) {
 -    throw new RunSettingsError(`unsupported settings version: ${String(record.v)}`, { code: 'invalid-settings-value', field: 'v' });
 -  }
    for (const field of SETTINGS_FIELDS) {
