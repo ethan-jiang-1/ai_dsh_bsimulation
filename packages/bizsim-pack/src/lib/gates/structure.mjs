@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { caseFiles, finalFile, readJsonObject } from '../read.mjs';
 import { basisDigest } from '../digest.mjs';
+import { keyLines, parseDocument } from '../document.mjs';
 import { hasDecisionTypeAt } from '../ledger.mjs';
 import { readState, sha256 } from '../state.mjs';
 import { postureSummary } from '../posture.mjs';
@@ -54,11 +55,10 @@ function compassErrors(compass, state, runDir) {
   const errors = [];
   // A field line appears once; a repeat hides a divergence from the reader.
   const seen = new Set();
-  for (const line of String(compass).split('\n')) {
-    const match = /^- ([a-z_]+): /.exec(line.trim());
-    if (!match) continue;
-    if (seen.has(match[1])) errors.push(`CURRENT.md repeats the ${match[1]} line`);
-    else seen.add(match[1]);
+  for (const row of keyLines(parseDocument(String(compass)))) {
+    if (!/^[a-z_]+$/.test(row.key)) continue;
+    if (seen.has(row.key)) errors.push(`CURRENT.md repeats the ${row.key} line`);
+    else seen.add(row.key);
   }
   const posture = compassValue(compass, 'posture');
   if (posture !== null && runDir) {

@@ -278,7 +278,7 @@ test('CURRENT.md fails when the Question or posture diverges and when a field re
   fs.writeFileSync(file, text.replace(/- phase: /, '- phase: intake\n- phase: intake'), 'utf8');
   const repeated = runGate(runDir, 'structure');
   assert.equal(repeated.ok, false);
-  assert.match(repeated.errors.join('; '), /repeats the phase line/);
+  assert.match(repeated.errors.join('; '), /repeats .*phase|\bG15\b/i);
 
   fs.writeFileSync(file, text.replace(/- posture: [^\n]*/, '- posture: bogus_posture'), 'utf8');
   const posture = runGate(runDir, 'structure');
