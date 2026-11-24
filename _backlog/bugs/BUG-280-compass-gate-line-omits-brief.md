@@ -157,11 +157,11 @@ index d25ce5eb..469f8781 100644
    }
    // A legal document can still have swallowed the question: a heading-looking or
 diff --git b/packages/bizsim-pack/src/lib/navigation.mjs a/packages/bizsim-pack/src/lib/navigation.mjs
-index 00d2f32e..06372faa 100644
+index 00d2f32e..4a9efab4 100644
 --- b/packages/bizsim-pack/src/lib/navigation.mjs
 +++ a/packages/bizsim-pack/src/lib/navigation.mjs
-@@ -1,9 +1,12 @@
- import { phaseGates } from './check.mjs';
+@@ -1,9 +1,11 @@
+-import { phaseGates } from './check.mjs';
  import path from 'node:path';
  import { comparisonSet, latestDecision, retryExhausted } from './decisions.mjs';
 +import { sectionBody } from './md.mjs';
@@ -173,7 +173,7 @@ index 00d2f32e..06372faa 100644
  /** Top-level case paths the static README map must cover. */
  export const CASE_MAP_PATHS = [
    'AGENTS.md',
-@@ -137,6 +140,8 @@ export function nextAction(state, facts = {}) {
+@@ -137,15 +139,17 @@ export function nextAction(state, facts = {}) {
   */
  export function nextGate(state) {
    if (state.status === 'blocked' || state.status === 'superseded') return { target: null, gates: [] };
@@ -181,8 +181,21 @@ index 00d2f32e..06372faa 100644
 +  const panelPev = long ? ['panel', 'pev'] : [];
    if (state.phase === 'intake') return { target: 'framed', gates: ['frame'] };
    if (state.phase === 'framed') return { target: 'basis', gates: [] };
-   if (state.phase === 'basis') return { target: 'simulated', gates: phaseGates(state.run_type, 'simulated') };
-@@ -157,6 +162,8 @@ export function nextGate(state) {
+-  if (state.phase === 'basis') return { target: 'simulated', gates: phaseGates(state.run_type, 'simulated') };
++  if (state.phase === 'basis') return { target: 'simulated', gates: ['basis', 'sources', 'authorize'] };
+   if (state.phase === 'simulated') {
+-    return { target: 'reviewed', gates: phaseGates(state.run_type, 'reviewed') };
++    return { target: 'reviewed', gates: ['authorize', 'structure', 'assessment', 'scenario', ...panelPev] };
+   }
+-  if (state.phase === 'candidates') return { target: 'validated', gates: phaseGates(state.run_type, 'validated') };
++  if (state.phase === 'candidates') return { target: 'validated', gates: ['structure', 'pev', 'plan'] };
+   if (state.phase === 'validated') {
+-    return { target: 'closed', gates: phaseGates(state.run_type, 'closed') };
++    return { target: 'closed', gates: ['authorize', 'structure', 'record', 'final', 'review', ...panelPev] };
+   }
+   if (state.phase === 'reviewed') {
+     // The caller renders the decision branch; without facts, no advance gate.
+@@ -157,17 +161,42 @@ export function nextGate(state) {
  /** The gate set for a reviewed state, once its route is known. */
  function reviewedGate(state, facts = {}) {
    if (state.status === 'blocked' || state.status === 'superseded') return { target: null, gates: [] };
@@ -190,8 +203,10 @@ index 00d2f32e..06372faa 100644
 +  const panelPev = long ? ['panel', 'pev'] : [];
    if (facts.reviewRoute === 'stop') return { target: null, gates: [] };
    if (facts.reviewRoute === 'finalize' || facts.candidateDisposition) {
-     return { target: 'closed', gates: phaseGates(state.run_type, 'closed') };
-@@ -165,9 +172,32 @@ function reviewedGate(state, facts = {}) {
+-    return { target: 'closed', gates: phaseGates(state.run_type, 'closed') };
++    return { target: 'closed', gates: ['authorize', 'structure', 'record', 'final', 'review', ...panelPev] };
+   }
+   if (facts.reviewRoute === 'candidates') return { target: 'candidates', gates: ['review'] };
    return { target: null, gates: [] };
  }
  
