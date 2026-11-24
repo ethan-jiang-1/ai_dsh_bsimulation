@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: compass 的 Gate 行与 `phaseGates` 完全一致（含 `brief`），短/长案例都对；其它 compass 行不变。
-- 影响面: `packages/bizsim-pack/src/lib/navigation.mjs`, `tests/lib/run/state.e2e.mjs`, `tests/lib/run/navigation.e2e.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
+- 影响面: `packages/bizsim-pack/src/lib/navigation.mjs`, `packages/bizsim-pack/src/lib/run-question.mjs`, `packages/bizsim-pack/src/lib/document.mjs`, `packages/bizsim-pack/src/lib/init.mjs`, `packages/bizsim-pack/src/lib/gates/frame.mjs`, `packages/bizsim-pack/src/lib/gates/structure.mjs`, `tests/lib/run/state.e2e.mjs`, `tests/lib/run/navigation.e2e.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
 - 验收面: L3
 - 证据等级: deterministic test
 - 实际跑了什么: `node --test tests/lib/run/*.mjs tests/cli/*.mjs tests/lib/cockpit/*.mjs` (559/559), `node checks/test/census.mjs`
