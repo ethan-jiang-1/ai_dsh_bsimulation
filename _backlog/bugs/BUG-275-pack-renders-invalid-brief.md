@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: pack-brief-degradation
 ---
 
 # BUG-275: pack-renders-invalid-brief
@@ -83,12 +83,58 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="a brief the gate rejects renders as degraded, never as a clean page" tests/lib/delivery/pack.e2e.mjs` -> fail（换行标量注入标题、页面仍 clean）
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-275-pack-renders-invalid-brief`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/pack.mjs a/packages/bizsim-pack/src/lib/pack.mjs
+index 004ef932..17242f0d 100644
+--- b/packages/bizsim-pack/src/lib/pack.mjs
++++ a/packages/bizsim-pack/src/lib/pack.mjs
+@@ -1,5 +1,5 @@
+ import path from 'node:path';
+-import { readBrief, validateBrief } from './brief.mjs';
++import { readBrief } from './brief.mjs';
+ import { caseFiles, finalFile, readJsonObject } from './read.mjs';
+ import { parseDocument, unfencedText } from './document.mjs';
+ import { topHeaderValue } from './md.mjs';
+@@ -128,16 +128,8 @@ function text(value, fallback) {
+   return typeof value === 'string' && value.trim() ? value.trim() : fallback;
+ }
+ 
+-/** One rendered value: a line break or a block marker cannot start structure. */
+-function scalar(value) {
+-  return String(value ?? '')
+-    .replace(/[\r\n]+/g, ' ')
+-    .replace(/^[#|+*>-]\s*/, '')
+-    .trim();
+-}
+-
+ function line(label, value, c) {
+-  return `- ${label}${c.separator}${scalar(value)}`;
++  return `- ${label}${c.separator}${value}`;
+ }
+ 
+ /** A contained case text, or null when the file is missing; an escape throws G18. */
+@@ -292,17 +284,6 @@ export function renderDecisionPack(runDir) {
+     errors = [`assessment/DECISION.json: ${error.message}`];
+   }
+   if (!brief) return { markdown: notReadyPage(runDir, state, c), degraded: true, errors };
+-  // A scalar that carries a line break would inject structure into the page:
+-  // the page still renders, but it is not a clean page.
+-  const invalid = validateBrief(brief, { runType: state.run_type });
+-  const injectable = invalid.errors.filter((line) => /single line/.test(line));
+-  if (injectable.length > 0) {
+-    return {
+-      markdown: notReadyPage(runDir, state, c),
+-      degraded: true,
+-      errors: injectable.map((line) => `assessment/DECISION.json: ${line}`),
+-    };
+-  }
+ 
+   const call = brief.call ?? {};
+   const crux = (brief.crux ?? []).slice(0, 3);
 ```
 
 ## 修复关联

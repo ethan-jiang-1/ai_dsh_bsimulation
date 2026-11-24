@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { readBrief } from './brief.mjs';
+import { readBrief, validateBrief } from './brief.mjs';
 import { caseFiles, finalFile, readJsonObject } from './read.mjs';
 import { parseDocument, unfencedText } from './document.mjs';
 import { topHeaderValue } from './md.mjs';
@@ -128,8 +128,16 @@ function text(value, fallback) {
   return typeof value === 'string' && value.trim() ? value.trim() : fallback;
 }
 
+/** One rendered value: a line break or a block marker cannot start structure. */
+function scalar(value) {
+  return String(value ?? '')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/^[#|+*>-]\s*/, '')
+    .trim();
+}
+
 function line(label, value, c) {
-  return `- ${label}${c.separator}${value}`;
+  return `- ${label}${c.separator}${scalar(value)}`;
 }
 
 /** A contained case text, or null when the file is missing; an escape throws G18. */
@@ -284,6 +292,17 @@ export function renderDecisionPack(runDir) {
     errors = [`assessment/DECISION.json: ${error.message}`];
   }
   if (!brief) return { markdown: notReadyPage(runDir, state, c), degraded: true, errors };
+  // A scalar that carries a line break would inject structure into the page:
+  // the page still renders, but it is not a clean page.
+  const invalid = validateBrief(brief, { runType: state.run_type });
+  const injectable = invalid.errors.filter((line) => /single line/.test(line));
+  if (injectable.length > 0) {
+    return {
+      markdown: notReadyPage(runDir, state, c),
+      degraded: true,
+      errors: injectable.map((line) => `assessment/DECISION.json: ${line}`),
+    };
+  }
 
   const call = brief.call ?? {};
   const crux = (brief.crux ?? []).slice(0, 3);

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { renderDecisionPack } from '../../../packages/bizsim-pack/src/lib/pack.mjs';
-import { bsim, freshRun } from '../../helpers/run.mjs';
+import { bsim, freshRun, initViaCli } from '../../helpers/run.mjs';
+import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
+import { ensureBrief } from '../../helpers/brief.mjs';
 import { writeFile } from '../../helpers/paths.mjs';
 import { fileHashes } from '../../helpers/hash.mjs';
 
@@ -269,3 +271,17 @@ test('an escaping basis symlink fails the pack instead of counting outside evide
   }
 });
 
+
+test('a brief the gate rejects renders as degraded, never as a clean page', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  ensureBrief(runDir);
+  const briefFile = path.join(runDir, 'assessment/DECISION.json');
+  const brief = JSON.parse(fs.readFileSync(briefFile, 'utf8'));
+  brief.call.owner = '';
+  brief.call.confidence_reason = 'folded\n## Injected heading';
+  fs.writeFileSync(briefFile, `${JSON.stringify(brief, null, 2)}\n`, 'utf8');
+  const pack = renderDecisionPack(runDir);
+  assert.equal(pack.degraded, true);
+  assert.ok(pack.errors.some((line) => /assessment\/DECISION\.json/.test(line)));
+  assert.equal(pack.markdown.includes('## Injected heading'), false, 'no injected structure');
+});

@@ -551,7 +551,7 @@
     },
     "tests/lib/delivery/pack.e2e.mjs": {
       "lane": "e2e",
-      "tests": 19
+      "tests": 21
     },
     "tests/lib/delivery/publish.spec.mjs": {
       "lane": "spec",
