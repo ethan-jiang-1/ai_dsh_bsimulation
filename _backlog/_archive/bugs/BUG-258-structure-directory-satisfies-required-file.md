@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P1
 fix: regular-file-existence
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:d05cfe37-c5d7-461a-8b8f-31ed3031b7a3
+review_note: backlog:prove-red BUG-258 RED then GREEN; reviewer d05cfe37 CHANGES-REQUIRED then APPROVE after the classifier was narrowed to fs errors (code+syscall), kind gained unreadable, the stale catch was removed, and pendingHitl's due/route reads were guarded; 100/100 twice
 ---
 
 # BUG-258: structure-directory-satisfies-required-file

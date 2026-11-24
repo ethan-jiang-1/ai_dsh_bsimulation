@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: regular-file-existence
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:d05cfe37-c5d7-461a-8b8f-31ed3031b7a3
+review_note: backlog:prove-red BUG-269 RED then GREEN; cockpit builders classify artifact read errors as payload rows; 100/100 twice, worktree clean at archive
 ---
 
 # BUG-269: cockpit-consumers-raw-eisdir
