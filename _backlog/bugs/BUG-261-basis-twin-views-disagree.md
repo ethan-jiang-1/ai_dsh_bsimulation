@@ -94,7 +94,7 @@ EOF
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/gates/basis.mjs a/packages/bizsim-pack/src/lib/gates/basis.mjs
-index e14c9511..98de5256 100644
+index 207427e6..98de5256 100644
 --- b/packages/bizsim-pack/src/lib/gates/basis.mjs
 +++ a/packages/bizsim-pack/src/lib/gates/basis.mjs
 @@ -131,8 +131,6 @@ export function checkBasis(runDir) {
@@ -123,7 +123,7 @@ index e14c9511..98de5256 100644
            if (typeof item.basis_id !== 'string' || !/^B-\d+/.test(item.basis_id)) {
              errors.push(`${label} has no B-* basis_id`);
            } else if (jsonIds.has(item.basis_id)) {
-@@ -223,20 +218,5 @@ export function checkBasis(runDir) {
+@@ -223,22 +218,5 @@ export function checkBasis(runDir) {
      for (const id of allMarkdownIds) if (!jsonIds.has(id)) errors.push(`${id} is missing from basis.json`);
      for (const id of jsonIds) if (!allMarkdownIds.has(id)) errors.push(`${id} is missing from the Markdown tables`);
    }
@@ -137,8 +137,10 @@ index e14c9511..98de5256 100644
 -    for (const field of DECLARED) {
 -      const column = table.headers.indexOf(field);
 -      if (column < 0) continue;
--      const left = String(item[field] ?? '').trim();
--      const right = String(row[column] ?? '').trim();
+-      // Authored cells may wrap a value in backticks or pad it; compare the value.
+-      const cellValue = (raw) => String(raw ?? '').replace(/`/g, '').replace(/\s+/g, ' ').trim();
+-      const left = cellValue(item[field]);
+-      const right = cellValue(row[column]);
 -      if (left !== right) errors.push(`${id} basis.json ${field} "${left}" != Basis Items "${right}"`);
 -    }
 -  }
