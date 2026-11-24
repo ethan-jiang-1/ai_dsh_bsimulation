@@ -26,6 +26,7 @@ Read with [50-run-state](50-run-state.md).
 - `Rerun directory rotation rejects target collisions and rolls back partial moves`
 - `A rerun commits as one transaction`
 - `A case archive excludes DSH session logs`
+- `A CLI command refuses a malformed flag or a wrong-kind artifact by name`
 - `A path target is a string without NUL`
 - `A decision id is issued once and never reused`
 - `init refuses a question that would break RUN.md structure`

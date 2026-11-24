@@ -261,6 +261,7 @@ block instead of scanning the whole table.
 | run-protocol | A decision id is issued once and never reused | `tests/lib/run/run.spec.mjs` :: a duplicate DEC id fails and a deleted id is never reused |
 | run-protocol | A path target is a string without NUL | `tests/lib/run/paths.spec.mjs` :: assertContainedPath rejects a non-string and a NUL-bearing target |
 | run-protocol | A case archive excludes DSH session logs | `tests/cli/export.e2e.mjs` :: export never includes a DSH session log even when one sits inside the case |
+| run-protocol | A CLI command refuses a malformed flag or a wrong-kind artifact by name | `tests/cli/runs.e2e.mjs` :: index refuses a directory or unreadable INDEX.md with a named error |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/gates/scenario.spec.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/gates/scenario.spec.mjs` :: derived metrics need a formula and a B-* input |
 | scenario-model | Derived metrics use a registered formula | `tests/lib/method/calc.spec.mjs` :: the registered formulas compute their declared values |
