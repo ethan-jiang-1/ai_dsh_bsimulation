@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: pack-brief-degradation
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:8cba09c0-fb3e-489a-b2b1-8fb7f2cc97bf
+review_note: backlog:prove-red BUG-275 RED then GREEN; reviewer 8cba09c0 CHANGES-REQUIRED then fixed in-range (fold only line breaks, deep-fold once, degraded page keeps its fields, legal bytes pinned)
 ---
 
 # BUG-275: pack-renders-invalid-brief
