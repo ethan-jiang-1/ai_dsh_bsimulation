@@ -137,7 +137,7 @@ diff --git b/packages/bizsim-pack/src/lib/ledger.mjs a/packages/bizsim-pack/src/
 index 85346649..f6e2c476 100644
 --- b/packages/bizsim-pack/src/lib/ledger.mjs
 +++ a/packages/bizsim-pack/src/lib/ledger.mjs
-@@ -40,16 +40,6 @@ function nextDecisionId(runDir) {
+@@ -40,15 +40,5 @@
      const match = /^DEC-(\d+)$/.exec(row.id);
      if (match) highest = Math.max(highest, Number(match[1]));
    }
@@ -153,7 +153,6 @@ index 85346649..f6e2c476 100644
 -  if (active) highest = Math.max(highest, Number(active[1]));
    return `DEC-${String(highest + 1).padStart(3, '0')}`;
  }
- 
 ```
 
 ## 修复关联
