@@ -127,7 +127,7 @@ diff --git b/packages/bizsim-pack/src/lib/read.mjs a/packages/bizsim-pack/src/li
 index 73348ef4..5f84c33c 100644
 --- b/packages/bizsim-pack/src/lib/read.mjs
 +++ a/packages/bizsim-pack/src/lib/read.mjs
-@@ -113,7 +113,7 @@ export function describeReadFailure(result) {
+@@ -113,6 +113,6 @@
  export function describeArtifactProblem(rel, result) {
    if (result.status === 'absent') return `${rel} is missing`;
    if (result.status === 'escaped') return `${rel} escapes the case`;
@@ -135,7 +135,6 @@ index 73348ef4..5f84c33c 100644
 +  if (result.status === 'corrupt') return `${rel} is not valid JSON`;
    return `${rel} is not a regular file`;
  }
- 
 ```
 
 ## 修复关联
