@@ -135,25 +135,26 @@ index 996b0f27..e105affe 100644
      }
    };
 diff --git b/packages/bizsim-pack/src/lib/run-settings.mjs a/packages/bizsim-pack/src/lib/run-settings.mjs
-index 5b710ad1..cbf3dd4d 100644
+index af0654ab..cbf3dd4d 100644
 --- b/packages/bizsim-pack/src/lib/run-settings.mjs
 +++ a/packages/bizsim-pack/src/lib/run-settings.mjs
-@@ -99,19 +99,6 @@ function localeOf(input) {
+@@ -99,20 +99,6 @@ function localeOf(input) {
   * @returns {true}
   */
  export function validateRunSettingsInput(input) {
+-  const record = input && typeof input === 'object' && !Array.isArray(input) ? /** @type {Record<string, any>} */ (input) : {};
 -  // A POST is validated, not normalized: an unknown value is a client error,
 -  // not a silent fall back to `auto`.
 -  const enums = { pace: PACE_VALUES, evidence: EVIDENCE_VALUES, output: OUTPUT_VALUES };
 -  for (const [field, allowed] of Object.entries(enums)) {
--    if (!(field in (input ?? {}))) continue;
--    const value = input[field];
+-    if (!(field in record)) continue;
+-    const value = record[field];
 -    if (typeof value !== 'string' || !allowed.includes(value.trim())) {
 -      throw new RunSettingsError(`unknown ${field}: ${String(value)}`, { code: 'invalid-settings-value', field });
 -    }
 -  }
--  if (input && 'v' in input && Number(input.v) !== 1) {
--    throw new RunSettingsError(`unsupported settings version: ${String(input.v)}`, { code: 'invalid-settings-value', field: 'v' });
+-  if ('v' in record && Number(record.v) !== 1) {
+-    throw new RunSettingsError(`unsupported settings version: ${String(record.v)}`, { code: 'invalid-settings-value', field: 'v' });
 -  }
    for (const field of SETTINGS_FIELDS) {
      const value = typeof input?.[field] === 'string' ? input[field].trim() : '';
