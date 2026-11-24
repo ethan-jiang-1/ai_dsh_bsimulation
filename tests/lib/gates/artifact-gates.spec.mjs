@@ -942,7 +942,7 @@ test('basis gate names an unknown role, materiality, and use_mode instead of sil
   assert.equal(ok.ok, true, ok.errors.join('; '));
 });
 
-test('pev gate still requires DISPOSITION.md ## Next when Disposition table is absent', () => {
+test('pev gate still requires a Next section when the Disposition table is absent', () => {
   const runDir = freshRun({ type: 'stress_test' });
   writeBasis(runDir);
   writeScenarios(runDir);

@@ -2,7 +2,7 @@
 
 ## 1. Regression tests and fixes
 
-- [x] 1.1 Add the red regression `tests/lib/gates/artifact-gates.spec.mjs :: pev gate still requires DISPOSITION.md ## Next when Disposition table is absent` and observe RED (no `## Next` error)
+- [x] 1.1 Add the red regression `tests/lib/gates/artifact-gates.spec.mjs :: pev gate still requires a Next section when the Disposition table is absent` and observe RED (no `## Next` error)
 - [x] 1.2 Split `checkDispositionRows` out of `checkDispositions` and run the `## Next` rule unconditionally in `packages/bizsim-pack/src/lib/gates/pev.mjs`
 - [x] 1.3 Re-run the PEV suites and record the new test count in `checks/test/suite-census.json`
 

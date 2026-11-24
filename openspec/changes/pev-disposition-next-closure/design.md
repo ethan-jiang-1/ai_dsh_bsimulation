@@ -4,7 +4,7 @@
 
 | Card | Trigger | Symptom | Permanent regression |
 |---|---|---|---|
-| `BUG-252` | `VERDICT: fail`, an empty `Findings` table, and a `DISPOSITION.md` with no disposition table | the gate reports only the verdict mismatch; `## Next` is never checked because the function returned early | `tests/lib/gates/artifact-gates.spec.mjs :: pev gate still requires DISPOSITION.md ## Next when Disposition table is absent` |
+| `BUG-252` | `VERDICT: fail`, an empty `Findings` table, and a `DISPOSITION.md` with no disposition table | the gate reports only the verdict mismatch; `## Next` is never checked because the function returned early | `tests/lib/gates/artifact-gates.spec.mjs :: pev gate still requires a Next section when the Disposition table is absent` |
 
 ## Context
 

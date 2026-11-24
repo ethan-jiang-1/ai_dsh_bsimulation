@@ -70,13 +70,13 @@ EOF
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/artifact-gates.spec.mjs` :: `pev gate still requires DISPOSITION.md ## Next when Disposition table is absent`
+- 永久回归: `tests/lib/gates/artifact-gates.spec.mjs` :: `pev gate still requires a Next section when the Disposition table is absent`
 - boundary: `tests/lib/gates/` 与 `tests/helpers/bundle/panel.mjs` 相关测试全部保持绿色。
 
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="pev gate still requires DISPOSITION.md ## Next when Disposition table is absent" tests/lib/gates/artifact-gates.spec.mjs` -> fail（缺少 `DISPOSITION.md has no ## Next`）
+- 先红: `node --test --test-name-pattern="pev gate still requires a Next section when the Disposition table is absent" tests/lib/gates/artifact-gates.spec.mjs` -> fail（缺少 `DISPOSITION.md has no ## Next`）
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-252-pev-disposition-skips-next-when-table-absent`（反向补丁见下）
 
