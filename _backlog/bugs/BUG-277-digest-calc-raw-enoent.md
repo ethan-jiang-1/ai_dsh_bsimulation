@@ -79,9 +79,18 @@ EOF
 
 ```diff
 diff --git b/packages/bizsim-pack/scripts/bsim/commands/calc.mjs a/packages/bizsim-pack/scripts/bsim/commands/calc.mjs
-index 496cbb0c..472d3ae8 100644
+index d09acd0f..472d3ae8 100644
 --- b/packages/bizsim-pack/scripts/bsim/commands/calc.mjs
 +++ a/packages/bizsim-pack/scripts/bsim/commands/calc.mjs
+@@ -1,7 +1,7 @@
+ import { requireDir, validateFlags } from '../args.mjs';
+ import { assertAgentPack } from '../../../src/lib/gates/agent-pack.mjs';
+ import { computeMetric, numericBasisValues } from '../../../src/lib/calc.mjs';
+-import { describeArtifactProblem, readJsonObject } from '../../../src/lib/read.mjs';
++import { describeReadFailure, readJsonObject } from '../../../src/lib/read.mjs';
+ import { writeAtomic } from '../../../src/lib/write.mjs';
+ 
+ export const calc = {
 @@ -13,17 +13,9 @@ export const calc = {
      const runDir = requireDir(positional[1]);
      assertAgentPack(runDir);
@@ -89,28 +98,28 @@ index 496cbb0c..472d3ae8 100644
 -    if (!modelRes.ok) {
 -      throw new Error(modelRes.status === 'absent'
 -        ? 'scenarios/model.json is missing; this run has not reached the scenario phase'
--        : `scenarios/model.json: ${describeReadFailure(/** @type {any} */ (modelRes))}`);
+-        : describeArtifactProblem('scenarios/model.json', modelRes));
 -    }
 +    if (!modelRes.ok) throw new Error(describeReadFailure(/** @type {import('../../../src/lib/read.mjs').ReadFailure} */ (modelRes)));
      const basisRes = readJsonObject(runDir, 'basis/basis.json');
 -    if (!basisRes.ok) {
 -      throw new Error(basisRes.status === 'absent'
 -        ? 'basis/basis.json is missing; this run has not reached the basis phase'
--        : `basis/basis.json: ${describeReadFailure(/** @type {any} */ (basisRes))}`);
+-        : describeArtifactProblem('basis/basis.json', basisRes));
 -    }
 +    if (!basisRes.ok) throw new Error(describeReadFailure(/** @type {import('../../../src/lib/read.mjs').ReadFailure} */ (basisRes)));
      const model = modelRes.value;
      const basis = basisRes.value;
      if (!Array.isArray(model.derived)) throw new Error('scenarios/model.json needs a derived array');
 diff --git b/packages/bizsim-pack/src/lib/digest.mjs a/packages/bizsim-pack/src/lib/digest.mjs
-index 63ac0935..229cabe8 100644
+index df516430..229cabe8 100644
 --- b/packages/bizsim-pack/src/lib/digest.mjs
 +++ a/packages/bizsim-pack/src/lib/digest.mjs
 @@ -1,7 +1,7 @@
  import path from 'node:path';
  import { findSection, parseDocument, splitRow, tableOf } from './document.mjs';
  import { readState, sha256 } from './state.mjs';
--import { caseFiles, describeReadFailure, parseJsonObject, readJsonObject, readTextResult } from './read.mjs';
+-import { caseFiles, describeArtifactProblem, describeReadFailure, parseJsonObject, readJsonObject, readTextResult } from './read.mjs';
 +import { caseFiles, describeReadFailure, parseJsonObject, readJsonObject } from './read.mjs';
  
  /** The digest of one candidate PLAN, used by PEV-C binding. */
@@ -123,13 +132,13 @@ index 63ac0935..229cabe8 100644
 -  if (!basisRes.ok) {
 -    throw new Error(basisRes.status === 'absent'
 -      ? 'basis/BASIS.md is missing; this run has not reached the basis phase'
--      : `basis/BASIS.md: ${describeReadFailure(/** @type {any} */ (basisRes))}`);
+-      : describeArtifactProblem('basis/BASIS.md', basisRes));
 -  }
 -  const jsonRes = readTextResult(runDir, 'basis/basis.json');
 -  if (!jsonRes.ok) {
 -    throw new Error(jsonRes.status === 'absent'
 -      ? 'basis/basis.json is missing; this run has not reached the basis phase'
--      : `basis/basis.json: ${describeReadFailure(/** @type {any} */ (jsonRes))}`);
+-      : describeArtifactProblem('basis/basis.json', jsonRes));
 -  }
 -  const text = canonicalBasisText(basisRes.value, version);
 -  const json = jsonRes.value;
@@ -138,6 +147,39 @@ index 63ac0935..229cabe8 100644
    const sources = path.join(runDir, 'basis/sources.json');
    const ledger = files.exists(sources) ? canonicalLedger(files.read(sources)) : '';
    return sha256(`${text}\n${json}\n${ledger}\n`);
+diff --git b/packages/bizsim-pack/src/lib/read.mjs a/packages/bizsim-pack/src/lib/read.mjs
+index 5f84c33c..4441ed41 100644
+--- b/packages/bizsim-pack/src/lib/read.mjs
++++ a/packages/bizsim-pack/src/lib/read.mjs
+@@ -104,19 +104,6 @@ export function describeReadFailure(result) {
+   }
+ }
+ 
+-/**
+- * A portable sentence for a failed artifact read: names the artifact and the
+- * class of failure, never a kernel errno or an absolute path.
+- * @param {string} rel
+- * @param {{ status: string }} result
+- */
+-export function describeArtifactProblem(rel, result) {
+-  if (result.status === 'absent') return `${rel} is missing`;
+-  if (result.status === 'escaped') return `${rel} escapes the case`;
+-  if (result.status === 'corrupt') return `${rel} is not valid JSON`;
+-  return `${rel} is not a regular file`;
+-}
+-
+ /**
+  * An artifact read that the caller can report as data: a grammar violation or an
+  * fs failure (EISDIR, EACCES, ENOTDIR). A programming error is not one.
+@@ -158,7 +145,7 @@ export function caseFiles(runDir) {
+       const resolved = contained(target);
+       let stat = null;
+       try {
+-        stat = fs.statSync(resolved);
++        stat = fs.lstatSync(resolved);
+       } catch (error) {
+         if (isMissingFsError(error)) return 'missing';
+         if (error?.syscall) return 'unreadable';
 ```
 
 ## 修复关联

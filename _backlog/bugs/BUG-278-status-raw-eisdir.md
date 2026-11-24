@@ -80,7 +80,7 @@ EOF
 
 ```diff
 diff --git b/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs a/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs
-index d5d874d3..2e5efbd8 100644
+index 9324e269..2e5efbd8 100644
 --- b/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs
 +++ a/packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs
 @@ -1,7 +1,6 @@
@@ -98,10 +98,10 @@ index d5d874d3..2e5efbd8 100644
 -    const problems = [];
 -    // The compass reads these; a wrong-kind entry is a diagnostic, not silence.
 -    const compassFiles = caseFiles(runDir);
--    for (const rel of ['decisions/DECISIONS.md', 'human/FEEDBACK.md']) {
+-    for (const rel of ['decisions/DECISIONS.md']) {
 -      const kind = compassFiles.kind(rel);
 -      if (kind !== 'missing' && kind !== 'file') {
--        const label = kind === 'dir' ? 'a directory' : kind === 'unreadable' ? 'unreadable' : `a ${kind} entry`;
+-        const label = kind === 'dir' ? 'a directory' : 'unreadable';
 -        const line = `${rel} is ${label}, not a regular file`;
 -        if (!problems.includes(line)) problems.push(line);
 -      }
@@ -119,13 +119,19 @@ index d5d874d3..2e5efbd8 100644
  };
  
 diff --git b/packages/bizsim-pack/src/lib/ledger.mjs a/packages/bizsim-pack/src/lib/ledger.mjs
-index e1f68f06..85346649 100644
+index d60ded5e..85346649 100644
 --- b/packages/bizsim-pack/src/lib/ledger.mjs
 +++ a/packages/bizsim-pack/src/lib/ledger.mjs
-@@ -323,17 +323,10 @@ export function appendFeedback(runDir, { source = 'human', text, disposition = '
+@@ -323,23 +323,10 @@ export function appendFeedback(runDir, { source = 'human', text, disposition = '
  }
  
  /** The latest pending human-decision feedback, used by `bsim status` to warn. */
+-/**
+- * The newest pending block request, or null. A caller may pass an array to be
+- * told when the feedback ledger exists but is not a regular file.
+- * @param {string} runDir
+- * @param {string[] | null} [problems]
+- */
 -export function pendingBlockRequest(runDir, problems = null) {
 +export function pendingBlockRequest(runDir) {
    const file = path.join(runDir, 'human/FEEDBACK.md');
@@ -135,13 +141,46 @@ index e1f68f06..85346649 100644
 -  if (kind !== 'file') {
 -    // A directory or an unreadable entry is not "no pending block": it is an
 -    // artifact a caller may want to name.
--    if (Array.isArray(problems)) problems.push(`human/FEEDBACK.md is ${kind === 'dir' ? 'a directory' : kind}, not a regular file`);
+-    if (Array.isArray(problems)) problems.push(`human/FEEDBACK.md is ${kind === 'dir' ? 'a directory' : 'unreadable'}, not a regular file`);
 -    return null;
 -  }
 +  if (!files.exists(file)) return null;
    let latest = null;
    for (const { cells } of tableRows(parseDocument(files.read(file)))) {
      if (cells.length >= 7 && cells[5] === 'pending' && cells[6] === 'human_decision') latest = cells[4];
+diff --git b/packages/bizsim-pack/src/lib/read.mjs a/packages/bizsim-pack/src/lib/read.mjs
+index 5f84c33c..4441ed41 100644
+--- b/packages/bizsim-pack/src/lib/read.mjs
++++ a/packages/bizsim-pack/src/lib/read.mjs
+@@ -104,19 +104,6 @@ export function describeReadFailure(result) {
+   }
+ }
+ 
+-/**
+- * A portable sentence for a failed artifact read: names the artifact and the
+- * class of failure, never a kernel errno or an absolute path.
+- * @param {string} rel
+- * @param {{ status: string }} result
+- */
+-export function describeArtifactProblem(rel, result) {
+-  if (result.status === 'absent') return `${rel} is missing`;
+-  if (result.status === 'escaped') return `${rel} escapes the case`;
+-  if (result.status === 'corrupt') return `${rel} is not valid JSON`;
+-  return `${rel} is not a regular file`;
+-}
+-
+ /**
+  * An artifact read that the caller can report as data: a grammar violation or an
+  * fs failure (EISDIR, EACCES, ENOTDIR). A programming error is not one.
+@@ -158,7 +145,7 @@ export function caseFiles(runDir) {
+       const resolved = contained(target);
+       let stat = null;
+       try {
+-        stat = fs.statSync(resolved);
++        stat = fs.lstatSync(resolved);
+       } catch (error) {
+         if (isMissingFsError(error)) return 'missing';
+         if (error?.syscall) return 'unreadable';
 ```
 
 ## 修复关联
