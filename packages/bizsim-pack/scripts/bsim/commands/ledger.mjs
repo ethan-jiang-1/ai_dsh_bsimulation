@@ -108,7 +108,7 @@ export const trace = {
       const raw = String(flags.tail).trim();
       // The renderer treats the value as a positive count; validate the same rule
       // here so a typo or `0` names the flag instead of silently defaulting.
-      if (!/^[1-9]\d{0,5}$/.test(raw)) {
+      if (!/^[1-9]\d*$/.test(raw)) {
         throw new Error(`--tail must be a positive integer (got "${raw}")`);
       }
     }

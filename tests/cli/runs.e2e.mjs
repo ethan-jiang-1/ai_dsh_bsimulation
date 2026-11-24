@@ -317,4 +317,12 @@ test('index refuses a directory or unreadable INDEX.md with a named error', () =
   const result = bsim(['index', '--workspace', workspace]);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /INDEX\.md is a directory, not a file/);
+
+  // A regular but unreadable index is named too (skip when chmod cannot bite).
+  fs.rmdirSync(path.join(runs, 'INDEX.md'));
+  fs.writeFileSync(path.join(runs, 'INDEX.md'), '# Cases (derived)\n', 'utf8');
+  fs.chmodSync(path.join(runs, 'INDEX.md'), 0o000);
+  const unreadable = bsim(['index', '--workspace', workspace]);
+  if (unreadable.status !== 0) assert.match(unreadable.stderr, /INDEX\.md is unreadable|not a generated case index/);
+  fs.chmodSync(path.join(runs, 'INDEX.md'), 0o600);
 });
