@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: cli-read-and-flag
 ---
 
 # BUG-272: trace-tail-ignores-bad-value
