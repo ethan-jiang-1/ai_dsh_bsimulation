@@ -60,8 +60,9 @@ function compassErrors(compass, state, runDir) {
     if (seen.has(row.key)) errors.push(`CURRENT.md repeats the ${row.key} line`);
     else seen.add(row.key);
   }
+  const versionedRun = Number.isInteger(state.run_schema_version);
   const posture = compassValue(compass, 'posture');
-  if (posture !== null && runDir) {
+  if (versionedRun && posture !== null && runDir) {
     let expectedPosture = null;
     try {
       expectedPosture = postureSummary(runDir);
@@ -72,7 +73,7 @@ function compassErrors(compass, state, runDir) {
       errors.push('CURRENT.md posture is not derived from state.json (posture mismatch)');
     }
   }
-  if (runDir) {
+  if (versionedRun && runDir) {
     const question = /## Question\n\n([\s\S]*?)\n\n## /.exec(String(compass));
     let expectedQuestion = null;
     try {
