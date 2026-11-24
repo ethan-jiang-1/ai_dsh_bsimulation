@@ -283,5 +283,18 @@ test('a brief the gate rejects renders as degraded, never as a clean page', () =
   const pack = renderDecisionPack(runDir);
   assert.equal(pack.degraded, true);
   assert.ok(pack.errors.some((line) => /assessment\/DECISION\.json/.test(line)));
-  assert.equal(pack.markdown.includes('## Injected heading'), false, 'no injected structure');
+  const lines = pack.markdown.split('\n');
+  assert.equal(lines.some((entry) => entry.startsWith('## Injected')), false, 'no injected heading line');
+  assert.ok(pack.markdown.includes('folded ## Injected heading'), 'the value stays inline');
+
+  // A legal scalar that begins with a marker character is not rewritten.
+  const legalRun = freshRun({ type: 'decision_review' });
+  ensureBrief(legalRun);
+  const legalFile = path.join(legalRun, 'assessment/DECISION.json');
+  const legal = JSON.parse(fs.readFileSync(legalFile, 'utf8'));
+  legal.call.confidence_reason = '>50% of cases hold; -10% churn';
+  fs.writeFileSync(legalFile, `${JSON.stringify(legal, null, 2)}\n`, 'utf8');
+  const clean = renderDecisionPack(legalRun);
+  assert.equal(clean.degraded, false);
+  assert.ok(clean.markdown.includes('>50% of cases hold; -10% churn'), 'a legal value is byte-identical');
 });

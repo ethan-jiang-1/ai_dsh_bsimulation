@@ -21,6 +21,7 @@
 - 证据坐标: `tests/lib/delivery/pack.e2e.mjs`
 - 先红检查: 新回归在修复前失败（页面 clean 且注入标题），修复后通过
 - 未执行的检查: 全量 test/mutants/verify（本批收尾统一执行）
+- 审查修正: 独立审查（subagent `8cba09c0`，CHANGES-REQUIRED）指出 `scalar()` 会改写合法值（`-10%`→`10%`）、降级页复用 not-ready 页会谎称“missing”、crux 不经过折叠；已在同一 change 内改为只折叠换行、降级时仍渲染折叠后的正常页、整份 brief 一次性深折叠，并补“合法值字节不变”与“标题只在行内”断言
 
 ## Deviation Register
 

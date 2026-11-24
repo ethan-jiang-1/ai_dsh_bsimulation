@@ -128,12 +128,19 @@ function text(value, fallback) {
   return typeof value === 'string' && value.trim() ? value.trim() : fallback;
 }
 
-/** One rendered value: a line break or a block marker cannot start structure. */
+/** One rendered value: a line break cannot start structure, nothing else changes. */
 function scalar(value) {
-  return String(value ?? '')
-    .replace(/[\r\n]+/g, ' ')
-    .replace(/^[#|+*>-]\s*/, '')
-    .trim();
+  return String(value ?? '').replace(/[\r\n]+/g, ' ');
+}
+
+/** Fold every string in the brief once, so no nested field can inject a line. */
+function foldBrief(value) {
+  if (typeof value === 'string') return scalar(value);
+  if (Array.isArray(value)) return value.map(foldBrief);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, foldBrief(item)]));
+  }
+  return value;
 }
 
 function line(label, value, c) {
@@ -293,22 +300,18 @@ export function renderDecisionPack(runDir) {
   }
   if (!brief) return { markdown: notReadyPage(runDir, state, c), degraded: true, errors };
   // A scalar that carries a line break would inject structure into the page:
-  // the page still renders, but it is not a clean page.
+  // the page still renders, folded, but it is not a clean page.
   const invalid = validateBrief(brief, { runType: state.run_type });
   const injectable = invalid.errors.filter((line) => /single line/.test(line));
-  if (injectable.length > 0) {
-    return {
-      markdown: notReadyPage(runDir, state, c),
-      degraded: true,
-      errors: injectable.map((line) => `assessment/DECISION.json: ${line}`),
-    };
-  }
+  const degraded = injectable.length > 0;
+  errors = [...errors, ...injectable.map((line) => `assessment/DECISION.json: ${line}`)];
+  const safe = foldBrief(brief);
 
-  const call = brief.call ?? {};
-  const crux = (brief.crux ?? []).slice(0, 3);
-  const against = brief.against ?? {};
-  const gaps = (brief.gaps ?? []).slice(0, 3);
-  const ask = brief.ask ?? {};
+  const call = safe.call ?? {};
+  const crux = (safe.crux ?? []).slice(0, 3);
+  const against = safe.against ?? {};
+  const gaps = (safe.gaps ?? []).slice(0, 3);
+  const ask = safe.ask ?? {};
   const question = readQuestionSafe(runDir) ?? text(ask.question, c.notProvided);
   const recommendation = c.recommendations[call.recommendation] ?? text(call.recommendation, c.notProvided);
   const confidence = c.confidences[call.confidence] ?? text(call.confidence, c.notProvided);
@@ -379,5 +382,5 @@ export function renderDecisionPack(runDir) {
     ...footer(runDir, state, brief, c),
     '',
   ];
-  return { markdown: lines.join('\n'), degraded: false, errors };
+  return { markdown: lines.join('\n'), degraded, errors };
 }
