@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: projection-step-kind
+review: agent
+reviewed: 2026-11-25
+reviewer: subagent:e62d52f9-4118-44e1-bbdb-f14adf7148bb
+review_note: backlog:prove-red BUG-279 RED then GREEN; reviewer e62d52f9 APPROVE; the step state is derived from the artifact kind and healthy runs are unchanged
 ---
 
 # BUG-279: projection-steps-directory-ran
