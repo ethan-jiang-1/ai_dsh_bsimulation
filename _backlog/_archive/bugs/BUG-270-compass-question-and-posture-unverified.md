@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: text-and-derived-fields
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:a3ff5b4f-1f89-4b4e-90a7-cc9667e8f12a
+review_note: backlog:prove-red BUG-270 RED then GREEN; the compass key lines now go through the grammar and the derived fields are verified
 ---
 
 # BUG-270: compass-question-and-posture-unverified

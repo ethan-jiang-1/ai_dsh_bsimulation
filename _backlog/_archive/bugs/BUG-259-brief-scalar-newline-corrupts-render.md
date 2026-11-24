@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P1
 fix: text-and-derived-fields
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:a3ff5b4f-1f89-4b4e-90a7-cc9667e8f12a
+review_note: backlog:prove-red BUG-259 RED then GREEN; reviewer a3ff5b4f APPROVE; posture/Question checks scoped to versioned runs after review
 ---
 
 # BUG-259: brief-scalar-newline-corrupts-render
