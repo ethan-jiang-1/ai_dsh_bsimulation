@@ -87,7 +87,7 @@ EOF
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/gates/structure.mjs a/packages/bizsim-pack/src/lib/gates/structure.mjs
-index 177678fc..fa3b458c 100644
+index 18fc56e2..fa3b458c 100644
 --- b/packages/bizsim-pack/src/lib/gates/structure.mjs
 +++ a/packages/bizsim-pack/src/lib/gates/structure.mjs
 @@ -152,19 +152,9 @@ export function checkStructure(runDir) {
@@ -102,7 +102,7 @@ index 177678fc..fa3b458c 100644
 -    if (kind === 'missing') errors.push(`missing ${rel}`);
 -    else if (kind !== 'file') {
 -      wrongType.push(rel);
--      const label = kind === 'dir' ? 'a directory' : kind === 'unreadable' ? 'unreadable' : `a ${kind} entry`;
+-      const label = kind === 'dir' ? 'a directory' : kind === 'unreadable' ? 'unreadable' : 'a non-file entry';
 -      errors.push(`${rel} is ${label}, not a regular file`);
 -    }
 +    if (!files.exists(path.join(runDir, rel))) errors.push(`missing ${rel}`);

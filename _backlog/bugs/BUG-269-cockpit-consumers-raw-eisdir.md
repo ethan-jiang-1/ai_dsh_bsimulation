@@ -162,7 +162,7 @@ index aadbd280..6aa7f335 100644
    const phases = phaseStates(state, hitl, exhausted).map((phase) => {
      const withGates = {
 diff --git b/packages/bizsim-pack/src/cockpit/projection.mjs a/packages/bizsim-pack/src/cockpit/projection.mjs
-index 01e7d530..b5df88a3 100644
+index c0a75d22..b5df88a3 100644
 --- b/packages/bizsim-pack/src/cockpit/projection.mjs
 +++ a/packages/bizsim-pack/src/cockpit/projection.mjs
 @@ -1,7 +1,7 @@
@@ -174,10 +174,10 @@ index 01e7d530..b5df88a3 100644
  import { comparisonSet, retryExhausted } from '../lib/decisions.mjs';
  import { DECISION_OPTIONS, DECISION_PHASES, latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
  import { readState } from '../lib/state.mjs';
-@@ -17,30 +17,6 @@ import { validationVerdict } from '../lib/md.mjs';
-  * @param {string} rel
-  * @param {RegExp | null} [matcher]
-  */
+@@ -10,30 +10,6 @@ import { briefStatus } from '../lib/brief.mjs';
+ import { GrammarError, parseDocument, registerRows, tableRows } from '../lib/document.mjs';
+ import { validationVerdict } from '../lib/md.mjs';
+ 
 -/** `comparisonSet` reads the decisions ledger; an unreadable one is data, not a crash. */
 -function safeComparisonSet(runDir, errors) {
 -  try {
@@ -202,9 +202,9 @@ index 01e7d530..b5df88a3 100644
 -  }
 -}
 -
- function countTableRows(runDir, errors, rel, matcher = null) {
-   const file = path.join(runDir, rel);
-   const files = caseFiles(runDir);
+ /** Count the data rows of one table through the grammar; a malformed table is an error row. */
+ /**
+  * @param {string} runDir
 @@ -50,9 +26,11 @@ function countTableRows(runDir, errors, rel, matcher = null) {
      if (matcher) return registerRows(doc, matcher).length;
      return tableRows(doc).length;
