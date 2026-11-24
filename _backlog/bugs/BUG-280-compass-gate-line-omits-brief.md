@@ -85,42 +85,184 @@ EOF
 - 变异: `pnpm backlog:prove-red BUG-280-compass-gate-line-omits-brief`（反向补丁见下）
 
 ```diff
+diff --git b/packages/bizsim-pack/src/lib/document.mjs a/packages/bizsim-pack/src/lib/document.mjs
+index 6fb70d18..d0f2e557 100644
+--- b/packages/bizsim-pack/src/lib/document.mjs
++++ a/packages/bizsim-pack/src/lib/document.mjs
+@@ -288,17 +288,6 @@ function assertSectionClean(section) {
+   }
+ }
+ 
+-/**
+- * A single-line text that a Markdown block parser would read as structure
+- * (ATX heading, HTML comment, fence, or a four-space indent) rather than text.
+- * The grammar owner answers this question; callers must not re-derive it.
+- * @param {string} text
+- */
+-export function startsAsBlockStructure(text) {
+-  const value = String(text);
+-  return /^[ \t]{4,}/.test(value) || /^#{1,6}\s/.test(value) || /^<!--/.test(value) || /^```/.test(value);
+-}
+-
+ export function assertStructuralClean(doc) {
+   assertDocClean(doc);
+   const headerIssue = (doc.headerIssues ?? []).find((issue) => issue.strict !== false);
+diff --git b/packages/bizsim-pack/src/lib/gates/frame.mjs a/packages/bizsim-pack/src/lib/gates/frame.mjs
+index 033c77fd..d69e11ac 100644
+--- b/packages/bizsim-pack/src/lib/gates/frame.mjs
++++ a/packages/bizsim-pack/src/lib/gates/frame.mjs
+@@ -2,7 +2,7 @@ import path from 'node:path';
+ import { caseFiles } from '../read.mjs';
+ import { sectionBody, sectionTable } from '../md.mjs';
+ import { latestDecision } from '../ledger.mjs';
+-import { readQuestion } from '../run-question.mjs';
++import { readQuestion } from '../navigation.mjs';
+ import { readState } from '../state.mjs';
+ import { parsePosture } from '../posture.mjs';
+ 
+diff --git b/packages/bizsim-pack/src/lib/gates/structure.mjs a/packages/bizsim-pack/src/lib/gates/structure.mjs
+index 086b0dab..e224a76b 100644
+--- b/packages/bizsim-pack/src/lib/gates/structure.mjs
++++ a/packages/bizsim-pack/src/lib/gates/structure.mjs
+@@ -5,7 +5,7 @@ import { keyLines, parseDocument } from '../document.mjs';
+ import { hasDecisionTypeAt } from '../ledger.mjs';
+ import { readState, sha256 } from '../state.mjs';
+ import { postureSummary } from '../posture.mjs';
+-import { readQuestionSafe } from '../run-question.mjs';
++import { readQuestionSafe } from '../navigation.mjs';
+ import { checkRecord } from './record.mjs';
+ 
+ const LEGACY_REQUIRED = [
+diff --git b/packages/bizsim-pack/src/lib/init.mjs a/packages/bizsim-pack/src/lib/init.mjs
+index d25ce5eb..469f8781 100644
+--- b/packages/bizsim-pack/src/lib/init.mjs
++++ a/packages/bizsim-pack/src/lib/init.mjs
+@@ -4,7 +4,7 @@ import { appendCheckLog } from './ledger.mjs';
+ import { packIdentity } from './pack-id.mjs';
+ import { assertCaseRoot, packRoot, templateDir } from './paths.mjs';
+ import { DEFAULT_LANGUAGE, RUN_TYPES, assertLanguage, newState, sha256, writeCurrent, writeStateAtomic } from './state.mjs';
+-import { assertStructuralClean, parseDocument, startsAsBlockStructure } from './document.mjs';
++import { assertStructuralClean, parseDocument } from './document.mjs';
+ import { sectionBody } from './md.mjs';
+ 
+ function isDirEmpty(dir) {
+@@ -213,7 +213,8 @@ export function writeRunMd(runDir, state, question = 'TBD in H0.') {
+   }
+   // A question that begins as structure is parsed as something else even when the
+   // document stays legal; refuse the shape before the round-trip check.
+-  if (startsAsBlockStructure(question)) {
++  if (/^[ \t]{4,}/.test(String(question)) || /^#{1,6}\s/.test(String(question))
++    || /^<!--/.test(String(question)) || /^```/.test(String(question))) {
+     throw new Error(`question would be read as structure: ${JSON.stringify(String(question).slice(0, 40))}`);
+   }
+   // A legal document can still have swallowed the question: a heading-looking or
 diff --git b/packages/bizsim-pack/src/lib/navigation.mjs a/packages/bizsim-pack/src/lib/navigation.mjs
-index 06372faa..4a9efab4 100644
+index 00d2f32e..06372faa 100644
 --- b/packages/bizsim-pack/src/lib/navigation.mjs
 +++ a/packages/bizsim-pack/src/lib/navigation.mjs
-@@ -1,4 +1,3 @@
--import { phaseGates } from './check.mjs';
+@@ -1,9 +1,12 @@
+ import { phaseGates } from './check.mjs';
  import path from 'node:path';
  import { comparisonSet, latestDecision, retryExhausted } from './decisions.mjs';
- import { sectionBody } from './md.mjs';
-@@ -144,13 +143,13 @@ export function nextGate(state) {
-   const panelPev = long ? ['panel', 'pev'] : [];
++import { sectionBody } from './md.mjs';
+ import { postureSummary } from './posture.mjs';
+ import { caseFiles, finalFile } from './read.mjs';
+ 
++const PANEL_RUN_TYPES = ['stress_test', 'decision_review'];
++
+ /** Top-level case paths the static README map must cover. */
+ export const CASE_MAP_PATHS = [
+   'AGENTS.md',
+@@ -137,6 +140,8 @@ export function nextAction(state, facts = {}) {
+  */
+ export function nextGate(state) {
+   if (state.status === 'blocked' || state.status === 'superseded') return { target: null, gates: [] };
++  const long = PANEL_RUN_TYPES.includes(state.run_type);
++  const panelPev = long ? ['panel', 'pev'] : [];
    if (state.phase === 'intake') return { target: 'framed', gates: ['frame'] };
    if (state.phase === 'framed') return { target: 'basis', gates: [] };
--  if (state.phase === 'basis') return { target: 'simulated', gates: phaseGates(state.run_type, 'simulated') };
-+  if (state.phase === 'basis') return { target: 'simulated', gates: ['basis', 'sources', 'authorize'] };
-   if (state.phase === 'simulated') {
--    return { target: 'reviewed', gates: phaseGates(state.run_type, 'reviewed') };
-+    return { target: 'reviewed', gates: ['authorize', 'structure', 'assessment', 'scenario', ...panelPev] };
-   }
--  if (state.phase === 'candidates') return { target: 'validated', gates: phaseGates(state.run_type, 'validated') };
-+  if (state.phase === 'candidates') return { target: 'validated', gates: ['structure', 'pev', 'plan'] };
-   if (state.phase === 'validated') {
--    return { target: 'closed', gates: phaseGates(state.run_type, 'closed') };
-+    return { target: 'closed', gates: ['authorize', 'structure', 'record', 'final', 'review', ...panelPev] };
-   }
-   if (state.phase === 'reviewed') {
-     // The caller renders the decision branch; without facts, no advance gate.
-@@ -166,7 +165,7 @@ function reviewedGate(state, facts = {}) {
-   const panelPev = long ? ['panel', 'pev'] : [];
+   if (state.phase === 'basis') return { target: 'simulated', gates: phaseGates(state.run_type, 'simulated') };
+@@ -157,6 +162,8 @@ export function nextGate(state) {
+ /** The gate set for a reviewed state, once its route is known. */
+ function reviewedGate(state, facts = {}) {
+   if (state.status === 'blocked' || state.status === 'superseded') return { target: null, gates: [] };
++  const long = PANEL_RUN_TYPES.includes(state.run_type);
++  const panelPev = long ? ['panel', 'pev'] : [];
    if (facts.reviewRoute === 'stop') return { target: null, gates: [] };
    if (facts.reviewRoute === 'finalize' || facts.candidateDisposition) {
--    return { target: 'closed', gates: phaseGates(state.run_type, 'closed') };
-+    return { target: 'closed', gates: ['authorize', 'structure', 'record', 'final', 'review', ...panelPev] };
-   }
-   if (facts.reviewRoute === 'candidates') return { target: 'candidates', gates: ['review'] };
+     return { target: 'closed', gates: phaseGates(state.run_type, 'closed') };
+@@ -165,9 +172,32 @@ function reviewedGate(state, facts = {}) {
    return { target: null, gates: [] };
+ }
+ 
+-import { readQuestionSafe } from './run-question.mjs';
++/** The exact H0 question from RUN.md, or the pending marker. */
++/** The decision question, or null when the run cannot answer (unreadable state). */
++export function readQuestionSafe(runDir) {
++  try {
++    return readQuestion(runDir);
++  } catch (error) {
++    if (error?.name === 'GrammarError' || error?.name === 'SyntaxError'
++      || error?.code === 'ENOENT' || error?.code === 'ENOTDIR' || error?.code === 'EISDIR' || error?.code === 'EACCES') {
++      return null;
++    }
++    throw error;
++  }
++}
+ 
+-export { readQuestion, readQuestionSafe } from './run-question.mjs';
++export function readQuestion(runDir) {
++  const file = path.join(runDir, 'RUN.md');
++  const files = caseFiles(runDir);
++  if (!files.exists(file)) return '(H0 pending)';
++  const confirmation = latestDecision(runDir, 'frame_run', ['intake']);
++  if (confirmation?.option !== 'confirm') return '(H0 pending)';
++  const body = sectionBody(files.read(file), 'Decision question');
++  if (!body) return '(H0 pending)';
++  const text = body.replace(/\s+/g, ' ').trim();
++  if (!text || /^(TBD in H0\.?|<.*>)$/i.test(text)) return '(H0 pending)';
++  return text;
++}
+ 
+ /** Derived case compass; never authority; never a second writer. */
+ export function deriveCompass(runDir, state = null) {
+diff --git b/packages/bizsim-pack/src/lib/run-question.mjs a/packages/bizsim-pack/src/lib/run-question.mjs
+deleted file mode 100644
+index ba76c1b9..00000000
+--- b/packages/bizsim-pack/src/lib/run-question.mjs
++++ /dev/null
+@@ -1,31 +0,0 @@
+-import path from 'node:path';
+-import { sectionBody } from './md.mjs';
+-import { caseFiles } from './read.mjs';
+-import { latestDecision } from './ledger.mjs';
+-
+-/** The exact H0 question from RUN.md, or the pending marker. */
+-export function readQuestion(runDir) {
+-  const file = path.join(runDir, 'RUN.md');
+-  const files = caseFiles(runDir);
+-  if (!files.exists(file)) return '(H0 pending)';
+-  const confirmation = latestDecision(runDir, 'frame_run', ['intake']);
+-  if (confirmation?.option !== 'confirm') return '(H0 pending)';
+-  const body = sectionBody(files.read(file), 'Decision question');
+-  if (!body) return '(H0 pending)';
+-  const text = body.replace(/\s+/g, ' ').trim();
+-  if (!text || /^(TBD in H0\.?|<.*>)$/i.test(text)) return '(H0 pending)';
+-  return text;
+-}
+-
+-/** The decision question, or null when the run cannot answer (unreadable state). */
+-export function readQuestionSafe(runDir) {
+-  try {
+-    return readQuestion(runDir);
+-  } catch (error) {
+-    if (error?.name === 'GrammarError' || error?.name === 'SyntaxError'
+-      || error?.code === 'ENOENT' || error?.code === 'ENOTDIR' || error?.code === 'EISDIR' || error?.code === 'EACCES') {
+-      return null;
+-    }
+-    throw error;
+-  }
+-}
 ```
 
 ## 修复关联
