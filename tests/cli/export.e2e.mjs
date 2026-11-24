@@ -245,7 +245,7 @@ test('import refuses a symlinked workspace parent directory', () => {
 
 test('export never includes a DSH session log even when one sits inside the case', () => {
   const runDir = freshRun({ type: 'quick_review' });
-  const log = path.join(runDir, 'session.v19.jsonl');
+  const log = path.join(runDir, 'decisions/session.v19.jsonl');
   fs.writeFileSync(log, '{"type":"turn"}\n', 'utf8');
   const out = path.join(path.dirname(runDir), 'export-with-log.tar');
   const result = bsim(['export', runDir, '--out', out]);

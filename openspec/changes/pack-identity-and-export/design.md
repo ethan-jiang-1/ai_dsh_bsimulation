@@ -18,7 +18,7 @@
 
 ## Decisions
 
-- `match` requires name + version + the selected digest + `assetsDigest` (null-normalised), so an unpinned legacy case is unaffected.
+- `match` requires name + version + the selected digest + `assetsDigest` (null-normalised), so an unpinned legacy case is unaffected; a v10 case whose state predates an `assetsDigest` needs `bsim accept-pack` (or a re-pin) once, which the mismatch message already asks for.
 - The session-log predicate is exported from `session-log.mjs` (the owner of the naming rule) and passed to `collectCaseFiles` as a name predicate, so the rule is not re-implemented in the exporter.
 - `manifest.excluded` already names `session-log`; making the exclusion real aligns the claim with the bytes.
 
