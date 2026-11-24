@@ -20,12 +20,21 @@ function regionErrors(runDir, file, label, digest, errors) {
     return;
   }
   const text = files.read(file);
-  const region = readRegion(text);
+  // A gate returns data: a malformed document is an error row, never a raw throw.
+  let region = null;
+  let actual = null;
+  try {
+    region = readRegion(text);
+    if (region) actual = regionDigest(text);
+  } catch (error) {
+    errors.push(`${label}: ${error.message}`);
+    return;
+  }
   if (!region) {
     errors.push(`${label} has no marked decision-brief region`);
     return;
   }
-  if (regionDigest(text) !== digest) errors.push(`${label} brief digest does not match the authored brief (re-render with bsim brief --write)`);
+  if (actual !== digest) errors.push(`${label} brief digest does not match the authored brief (re-render with bsim brief --write)`);
   for (const line of region.body.split('\n')) {
     if (PLACEHOLDER_LINE.test(line.trim())) errors.push(`${label} brief region still has a placeholder: ${line.trim()}`);
   }

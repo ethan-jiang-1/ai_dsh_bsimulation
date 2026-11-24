@@ -190,6 +190,10 @@ function validateChange(change, runType, fail) {
 function validateAgainst(against, runType, fail) {
   const dissent = array(against.dissent);
   const redTeam = array(against.red_team);
+  // Every downstream renderer reads item.claim/item.lens and item.failure_mode
+  // directly, so a non-object row is a validator defect, not a renderer one.
+  for (const [index, item] of dissent.entries()) if (!isObject(item)) fail(`against.dissent[${index}]`, 'must be an object');
+  for (const [index, item] of redTeam.entries()) if (!isObject(item)) fail(`against.red_team[${index}]`, 'must be an object');
   if (runType === 'stress_test' && dissent.length === 0 && redTeam.length === 0) {
     fail('against', 'a stress_test needs one dissent or red-team kill criterion');
   }

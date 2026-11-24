@@ -7,6 +7,12 @@ import { CockpitShell } from '../shell.mjs';
 import { cwdKey, useProjection } from '../store.mjs';
 import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../style.mjs';
 
+
+/** Against rows are authored JSON; a non-object row is skipped, never dereferenced. */
+function objectRows(value) {
+  return Array.isArray(value) ? value.filter(function (item) { return item && typeof item === 'object'; }) : [];
+}
+
     // --- Surface renderers: Brief, Decision, Cases, Process ---
     export function briefNotReady(props) {
       var t = props.t || function (key) { return key; };
@@ -144,14 +150,14 @@ import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../styl
       var recommendation = call.recommendation ? tr(t, 'recommendation.' + call.recommendation, call.recommendation) : null;
       var confidence = call.confidence ? tr(t, 'confidence.' + call.confidence, call.confidence) : null;
       var counter = [];
-      (against.dissent || []).slice(0, 2).forEach(function (item) {
+      objectRows(against.dissent).slice(0, 2).forEach(function (item) {
         counter.push({
           label: tr(t, 'brief.againstDissent') + ' ' + text(item.lens, ''),
           body: text(item.claim, '') + (item.what_would_resolve || item.resolved_by ? ' — ' + tr(t, 'view.resolve', 'resolve') + ': ' + text(item.what_would_resolve, item.resolved_by) : ''),
         });
       });
       if (counter.length === 0) {
-        (against.red_team || []).slice(0, 2).forEach(function (item) {
+        objectRows(against.red_team).slice(0, 2).forEach(function (item) {
           counter.push({
             label: tr(t, 'brief.againstRedTeam'),
             body: text(item.failure_mode, '') + (item.kill_criterion ? ' — ' + tr(t, 'view.trigger') + ': ' + text(item.kill_criterion, '') : ''),
@@ -302,10 +308,10 @@ import { reliabilityText, reversibilityLabel, text, tr, trParams } from '../styl
               React.createElement('tbody', null, changeRows)))),
         React.createElement(Section, { title: tr(t, 'view.against') },
           rows([]
-            .concat((b.against && b.against.dissent ? b.against.dissent : []).map(function (item) {
+            .concat(objectRows(b.against && b.against.dissent).map(function (item) {
               return tr(t, 'brief.againstDissent') + ' ' + text(item.lens, '') + ': ' + text(item.claim, '') + ' — ' + tr(t, 'view.resolve', 'resolve') + ': ' + text(item.what_would_resolve, text(item.resolved_by, tr(t, 'view.none')));
             }))
-            .concat((b.against && b.against.red_team ? b.against.red_team : []).map(function (item) {
+            .concat(objectRows(b.against && b.against.red_team).map(function (item) {
               return tr(t, 'brief.againstRedTeam') + ': ' + text(item.failure_mode, '') + ' — ' + tr(t, 'view.kill', 'kill') + ': ' + text(item.kill_criterion, '');
             })), 'against')),
         React.createElement(Section, { title: tr(t, 'view.gaps') },

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { GrammarError, keyLines, parseDocument, scanFences } from './document.mjs';
+import { GrammarError, RULE, keyLines, normalizeLines, parseDocument, scanStructure } from './document.mjs';
 import { assertContainedPath } from './paths.mjs';
 import { readState } from './state.mjs';
 import { writeTransaction } from './write.mjs';
@@ -33,37 +33,46 @@ function lineSlices(raw) {
   return slices;
 }
 
-/** The unfenced marked region in a rendered document, or null (fails closed on G4). */
+/**
+ * The marked region in a rendered document, or null. A marker counts only as
+ * structure: a standalone line that is neither fenced nor swallowed by an HTML
+ * comment. An inline-code mention of the marker is prose, not a region opening.
+ * Fails closed on G4/G21.
+ */
 export function readRegion(documentText) {
   const raw = String(documentText ?? '');
   const slices = lineSlices(raw);
-  const { flags, issues } = scanFences(slices.map((item) => item.line));
+  const lines = normalizeLines(raw);
+  const { fences, issues } = scanStructure(lines);
   if (issues[0]) throw new GrammarError(issues[0].rule, issues[0].message);
+  // The marker is itself an HTML comment, so "is this line a comment" cannot
+  // discriminate it from a hidden mention; "was a comment still open when this
+  // line began" can.
+  const insideComment = (index) => index > 0
+    && scanStructure(lines.slice(0, index)).issues.some((issue) => issue.rule === RULE.COMMENT);
+  const markerAt = (index, marker) => !fences[index]
+    && lines[index] !== undefined
+    && lines[index].trim() === marker
+    && !insideComment(index);
   let startSlice = -1;
-  let startInLine = -1;
   for (let index = 0; index < slices.length; index += 1) {
-    if (flags[index]) continue;
-    const hit = slices[index].line.indexOf(REGION_START);
-    if (hit >= 0) {
+    if (markerAt(index, REGION_START)) {
       startSlice = index;
-      startInLine = hit;
       break;
     }
   }
   if (startSlice < 0) return null;
+  const startInLine = lines[startSlice].indexOf(REGION_START);
   const start = slices[startSlice].start + startInLine;
   for (let index = startSlice; index < slices.length; index += 1) {
-    if (flags[index]) continue;
-    const from = index === startSlice ? startInLine + REGION_START.length : 0;
-    const hit = slices[index].line.indexOf(REGION_END, from);
-    if (hit >= 0) {
-      const endOffset = slices[index].start + hit;
-      return {
-        start,
-        end: endOffset + REGION_END.length,
-        body: raw.slice(start + REGION_START.length, endOffset).trim(),
-      };
-    }
+    if (!markerAt(index, REGION_END)) continue;
+    const hit = lines[index].indexOf(REGION_END);
+    const endOffset = slices[index].start + hit;
+    return {
+      start,
+      end: endOffset + REGION_END.length,
+      body: raw.slice(start + REGION_START.length, endOffset).trim(),
+    };
   }
   return null;
 }
@@ -98,11 +107,19 @@ function renderCrux(brief) {
   }).join('\n');
 }
 
+/** One table cell: a pipe is data (G10 `\|`), and a newline cannot break the row. */
+function cell(value) {
+  return String(value ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\|/g, '\\|')
+    .replace(/[\r\n]+/g, ' ');
+}
+
 function renderChange(brief) {
   const rows = array(brief.change).map((item) => {
     const current = item.current ?? item.baseline ?? 'not stated';
     const source = text(item.source) || array(item.refs).join(', ') || text(item.reason) || 'not stated';
-    return `| ${item.variable} | ${current} | ${item.threshold || 'not computed'} | ${item.effect} | ${item.unit} | ${item.period} | ${source} |`;
+    return `| ${cell(item.variable)} | ${cell(current)} | ${cell(item.threshold || 'not computed')} | ${cell(item.effect)} | ${cell(item.unit)} | ${cell(item.period)} | ${cell(source)} |`;
   });
   return ['| variable | current | threshold | effect | unit | period | source |', '|---|---|---|---|---|---|---|', ...rows].join('\n');
 }

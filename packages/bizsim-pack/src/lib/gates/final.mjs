@@ -176,10 +176,14 @@ export function checkFinal(runDir) {
   if (/\b(TBD|TODO)\b/i.test(text)) errors.push('FINAL contains TBD/TODO');
 
   if (v9) {
-    const region = readRegion(text);
-    if (!region) {
-      errors.push('FINAL has no marked decision-brief region');
-    } else {
+    // A gate returns data: a malformed FINAL is an error row, never a raw throw.
+    let region = null;
+    try {
+      region = readRegion(text);
+    } catch (error) {
+      errors.push(`FINAL: ${error.message}`);
+    }
+    if (region) {
       let brief = null;
       try { ({ brief } = readBrief(runDir)); } catch { brief = null; }
       if (!brief) {
@@ -187,6 +191,8 @@ export function checkFinal(runDir) {
       } else if (regionDigest(text) !== briefDigest(runDir, brief)) {
         errors.push('FINAL brief digest does not match the authored brief (re-render with bsim brief --write)');
       }
+    } else if (!errors.some((line) => line.startsWith('FINAL:'))) {
+      errors.push('FINAL has no marked decision-brief region');
     }
   }
 

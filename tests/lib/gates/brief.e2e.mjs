@@ -552,3 +552,53 @@ test('the brief gate does not call an unreadable brief missing', () => {
   assert.doesNotMatch(text, /assessment\/DECISION\.json is missing/, 'an existing brief is not called missing');
 });
 
+
+test('validateBrief and checkBrief reject non-object items in against.dissent and against.red_team', () => {
+  const runDir = assessedRun();
+  const brief = sampleBrief(runDir);
+  brief.against = { dissent: [null], red_team: ['not an object'] };
+  const errors = validateBrief(brief, { runType: 'decision_review' }).errors.join('; ');
+  assert.match(errors, /against\.dissent\[0\]: must be an object/, 'a null dissent row is named');
+  assert.match(errors, /against\.red_team\[0\]: must be an object/, 'a scalar red-team row is named');
+
+  writeBriefFile(runDir, brief);
+  assert.equal(briefStatus(runDir).readiness.state, 'not_ready', 'an unusable against block is not ready');
+  let gate;
+  assert.doesNotThrow(() => { gate = runGate(runDir, 'brief'); });
+  assert.equal(gate.ok, false);
+  assert.match(gate.errors.join('; '), /against\.dissent\[0\]|against\.red_team\[0\]/);
+  assert.equal(writeBrief(runDir).ok, false, 'the renderer refuses before writing');
+});
+
+test('writeBrief preserves inline-code mentions and escapes change-table pipes cleanly across checkBrief', () => {
+  const runDir = assessedRun();
+  const assessment = path.join(runDir, 'assessment/ASSESSMENT.md');
+  const before = fs.readFileSync(assessment, 'utf8');
+  const mention = `Explain the marker format: \`${REGION_START}\` (not a real marker)\n\n`;
+  fs.writeFileSync(assessment, mention + before, 'utf8');
+
+  const brief = sampleBrief(runDir);
+  brief.change[0].variable = 'A | B';
+  writeBriefFile(runDir, brief);
+  const written = writeBrief(runDir);
+  assert.equal(written.ok, true, written.errors?.join('; '));
+
+  const text = fs.readFileSync(assessment, 'utf8');
+  assert.ok(text.startsWith(mention), 'the inline-code mention survives untouched');
+  assert.equal(text.split(REGION_START).length - 1, 2, 'one mention plus one real region marker');
+  const region = readRegion(text);
+  assert.ok(region && region.body.includes('## Decision brief'), 'the real region is the one read');
+  assert.match(region.body, /A \\\| B/, 'the pipe is escaped inside the change cell');
+  assert.equal(readRegion(`\`${REGION_START}\`\n## Not a region\n`), null, 'an inline-code mention is not a region');
+  assert.equal(readRegion(`<!--\n${REGION_START}\n-->\n`), null, 'a commented marker is not a region');
+
+  let gate;
+  assert.doesNotThrow(() => { gate = runGate(runDir, 'brief'); });
+  assert.equal(gate.ok, true, gate.errors.join('; '));
+
+  fs.writeFileSync(assessment, `${text}\n\n\`\`\`sh\nunclosed fence\n`, 'utf8');
+  let malformed;
+  assert.doesNotThrow(() => { malformed = runGate(runDir, 'brief'); });
+  assert.equal(malformed.ok, false);
+  assert.match(malformed.errors.join('; '), /G4|fence/);
+});

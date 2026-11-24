@@ -200,8 +200,12 @@ function stripComments(line) {
  * comments: a fence marker inside an HTML comment is comment content (never G4),
  * an `<!--` inside a fence is literal text (never G21), and an inline backtick
  * code span hides its `<!--`/`-->` from comment detection.
+ *
+ * Exported so a caller that must find a marker in *structure* (never in a fence,
+ * a comment body, or an inline-code mention) reads the same classification the
+ * parser uses instead of re-implementing the quoting rules.
  */
-function scanStructure(lines) {
+export function scanStructure(lines) {
   const fences = new Array(lines.length).fill(false);
   const comments = new Array(lines.length).fill(false);
   const visible = new Array(lines.length);

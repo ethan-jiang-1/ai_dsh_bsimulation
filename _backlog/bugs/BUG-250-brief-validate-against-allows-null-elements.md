@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-24
 severity: P1
-fix: none
+fix: brief-pipeline-closure
 ---
 
 # BUG-250: brief-validate-against-allows-null-elements
@@ -54,8 +54,10 @@ EOF
 
 ## 修复编组
 
-- 编组: solo
-- 不并组: BUG-251: different seam (`brief-render` markdown marker/pipe handling and gate catch)
+- 编组: cluster
+- 共同契约: the brief pipeline is closed under its own artifacts — what `validateBrief` accepts the renderer can render, what the writer writes the grammar re-reads, and a gate returns data never a raw `GrammarError`
+- 同组: BUG-251-brief-render-inline-code-region-and-pipe-break
+- 不并组: none: no other open card shares the validate → render → grammar → gate path
 
 ## 修好判据
 

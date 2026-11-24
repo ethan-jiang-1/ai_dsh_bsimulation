@@ -292,3 +292,17 @@ test('both cockpit documents use the shared not-ready renderer', () => {
     assert.match(body, /briefNotReady\(/, `${fn} does not use the shared renderer`);
   }
 });
+
+test('the Brief and Decision documents skip non-object against rows instead of crashing', () => {
+  const b = loadBundle();
+  const hostile = {
+    ...projection,
+    brief: { ...projection.brief, against: { dissent: [null], red_team: ['not an object'] } },
+  };
+  const briefTree = b.briefDocument({ t, p: hostile, cwd: '/tmp/case' });
+  assert.ok(textOf(briefTree).length > 0, 'the Brief renders with no usable against row');
+  if (typeof b.decisionDocument === 'function') {
+    const decisionTree = b.decisionDocument({ t, p: hostile, cwd: '/tmp/case' });
+    assert.ok(textOf(decisionTree).length > 0, 'the Decision view renders with no usable against row');
+  }
+});
