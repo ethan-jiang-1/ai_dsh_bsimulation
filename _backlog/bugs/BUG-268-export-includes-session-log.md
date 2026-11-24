@@ -103,12 +103,15 @@ index 397bd62b..d48b5c42 100644
          schema: MANIFEST_SCHEMA,
          kind: 'bizsim-case',
 diff --git b/packages/bizsim-pack/src/lib/case-ops.mjs a/packages/bizsim-pack/src/lib/case-ops.mjs
-index cda39c40..e698d5e7 100644
+index 56bc25e1..e698d5e7 100644
 --- b/packages/bizsim-pack/src/lib/case-ops.mjs
 +++ a/packages/bizsim-pack/src/lib/case-ops.mjs
-@@ -74,14 +74,13 @@ export function countRegularTree(dir) {
+@@ -72,16 +72,15 @@ export function countRegularTree(dir) {
+ 
+ /** Collect every regular file under `runDir` while refusing any symlink.
   * @param {string} runDir
-  * @param {{ skipNames?: Set<string>, skipSuffixes?: string[], noHistory?: boolean }} [options]
+- * @param {{ skipNames?: Set<string>, skipSuffixes?: string[], skipNamesMatch?: ((name: string) => boolean) | null, noHistory?: boolean }} [options]
++ * @param {{ skipNames?: Set<string>, skipSuffixes?: string[], noHistory?: boolean }} [options]
   */
 -export function collectCaseFiles(runDir, { skipNames = new Set(), skipSuffixes = [], skipNamesMatch = null, noHistory = false } = {}) {
 +export function collectCaseFiles(runDir, { skipNames = new Set(), skipSuffixes = [], noHistory = false } = {}) {
