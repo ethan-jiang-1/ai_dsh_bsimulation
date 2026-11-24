@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-24
 severity: P2
-fix: sources-ledger-bp-binding
+fix: none
 ---
 
 # BUG-256: sources-markdown-view-enums-unvalidated
