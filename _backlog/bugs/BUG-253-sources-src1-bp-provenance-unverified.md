@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-24
 severity: P1
-fix: none
+fix: sources-ledger-bp-binding
 ---
 
 # BUG-253: sources-src1-bp-provenance-unverified
