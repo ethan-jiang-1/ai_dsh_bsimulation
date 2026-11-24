@@ -1795,3 +1795,17 @@ When `appendDecision` records both a user note and machine facts (the `basis_dig
 
 - **WHEN** a `basis_authorize` row is recorded with a digest and a note carrying another `basis_digest=`
 - **THEN** the authorize gate judges the recorded digest, not the note
+
+### Requirement: An accepted question reads back verbatim
+
+`bsim init` SHALL refuse a question whose shape the Markdown grammar would reinterpret (leading ATX heading, comment, fence, or four-space indent), and SHALL accept a question only when `## Decision question` reads it back verbatim after H0.
+
+#### Scenario: A heading-looking question
+
+- **WHEN** `--question '# Foo bar'`
+- **THEN** init refuses and leaves no case directory
+
+#### Scenario: A benign question
+
+- **WHEN** the question contains CJK, `>`, inline code, or a `#hashtag`
+- **THEN** init accepts and the confirmed case reads it back verbatim

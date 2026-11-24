@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P1
 fix: init-question-roundtrip
+review: agent
+reviewed: 2026-11-25
+reviewer: subagent:6957f370-c92c-46e8-b11b-39bb554683a1
+review_note: backlog:prove-red BUG-276 RED then GREEN; reviewer 6957f370 APPROVE; the refusal is pinned and the read.mjs wording change is registered
 ---
 
 # BUG-276: question-structure-lost-after-confirm
