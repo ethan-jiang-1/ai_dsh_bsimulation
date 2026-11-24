@@ -325,6 +325,15 @@ test('SRC-1 is the BP: a drifted sha256, a non-bp kind, or an absent SRC-1 fails
   assert.equal(drifted.ok, false);
   assert.match(drifted.errors.join('; '), /SRC-1.*bp_sha256/);
 
+  // Only the Markdown view drifts: one value in two views must still agree.
+  fs.writeFileSync(ledgerFile, good, 'utf8');
+  const freshMd = read(runDir, 'basis/BASIS.md');
+  const landed = JSON.parse(good).sources[0].sha256;
+  fs.writeFileSync(mdFile, freshMd.replace(landed, 'e'.repeat(64)), 'utf8');
+  const mdDrift = runGate(runDir, 'sources');
+  assert.equal(mdDrift.ok, false);
+  assert.match(mdDrift.errors.join('; '), /SRC-1 ## Sources sha256 does not match state\.bp_sha256/);
+
   // A non-bp kind for the BP row.
   const kind = JSON.parse(good);
   kind.sources[0].kind = 'url';

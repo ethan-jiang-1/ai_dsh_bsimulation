@@ -96,7 +96,7 @@ function checkLedger(runDir, errors, state) {
   return ids;
 }
 
-function checkSourceTable(runDir, ids, errors) {
+function checkSourceTable(runDir, ids, errors, state) {
   const files = caseFiles(runDir);
   const file = path.join(runDir, 'basis/BASIS.md');
   if (!files.exists(file)) {
@@ -125,6 +125,11 @@ function checkSourceTable(runDir, ids, errors) {
       }
     }
     const cell = (name) => (columns[name] >= 0 ? String(row[columns[name]] ?? '').trim() : '');
+    // The BP fingerprint is one value in two views: the Markdown row must carry
+    // the same `state.bp_sha256` the JSON ledger is bound to.
+    if (id === 'SRC-1' && typeof state?.bp_sha256 === 'string' && cell('sha256') !== state.bp_sha256) {
+      errors.push('SRC-1 ## Sources sha256 does not match state.bp_sha256');
+    }
     checkSourceFields(errors, id, {
       kind: cell('kind'),
       readiness: cell('readiness'),
@@ -229,7 +234,7 @@ export function checkSources(runDir) {
   }
   const errors = [];
   const ids = checkLedger(runDir, errors, state);
-  checkSourceTable(runDir, ids, errors);
+  checkSourceTable(runDir, ids, errors, state);
   checkCoverage(runDir, errors);
   checkBasisRefs(runDir, ids, errors);
   checkDecisionRefs(runDir, ids, errors);
