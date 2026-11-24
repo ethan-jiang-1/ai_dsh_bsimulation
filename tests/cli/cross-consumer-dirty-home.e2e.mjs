@@ -94,10 +94,10 @@ test('cross-consumer differential matrix agrees across CLI, Cockpit, Host, and G
   const escapedFinalRun = freshRun({ type: 'quick_review' });
   fs.mkdirSync(path.join(escapedFinalRun, 'deliverables'), { recursive: true });
   fs.symlinkSync(outside, path.join(escapedFinalRun, 'deliverables/FINAL.md'));
-  assert.throws(
-    () => checkFinal(escapedFinalRun),
-    (err) => err?.name === 'GrammarError' && /G18/.test(err.message),
-  );
+  // BUG-251: the gate returns data for a malformed document; it never throws.
+  const escapedVerdict = checkFinal(escapedFinalRun);
+  assert.equal(escapedVerdict.ok, false);
+  assert.match(escapedVerdict.errors.join('; '), /G18|outside the case|FINAL/);
   const finalCli = bsim(['check', escapedFinalRun, '--gate', 'final']);
   assert.notEqual(finalCli.status, 0);
   const finalProj = buildProjection(escapedFinalRun);

@@ -24,6 +24,8 @@ Read with [50-run-state](50-run-state.md).
 - `A run's identity record is write-once`
 - `A current run's rerun is a material iteration`
 - `Rerun directory rotation rejects target collisions and rolls back partial moves`
+- `A rerun commits as one transaction`
+- `init refuses a question that would break RUN.md structure`
 
 ## Human control and decisions
 

@@ -18,7 +18,7 @@ the group that owns the behavior, then register it here and in
 | `evidence/` | `trace`, `trace-run`, `session-log`, `session-adapter`, `replay`, `present-receipt` | trace, log adapter, replay, portable receipt |
 | `method/` | `document`, `md`, `read`, `calc`, `research` | the artifact grammar, read containment/result contract, the formula registry, approved research |
 | `host/` | `host-apply`, `host-credentials`, `host-directory`, `host-publish`, `host-receipt`, `host-session-link`, `host-workspace` | host-half wiring and credential inheritance |
-| `cockpit/` | `cockpit`, `cockpit-cases`, `cockpit-process`, `brief-readiness`, `reachability`, `new-case`, `retired-entry-carrier` | projection, documents, bidirectional validator↔renderer reachability, new-case entry |
+| `cockpit/` | `cockpit`, `cockpit-cases`, `cockpit-process`, `brief-readiness`, `reachability`, `cases-current-run`, `new-case`, `retired-entry-carrier` | projection, documents, bidirectional validator↔renderer reachability, Cases current-run binding, new-case entry |
 
 `tests/hitl/` holds the two HITL suites (`hitl`, `egress`): they prove
 `src/hitl`, so neither `run/` nor `evidence/` owns them.

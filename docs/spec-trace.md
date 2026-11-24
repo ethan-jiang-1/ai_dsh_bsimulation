@@ -58,6 +58,7 @@ block instead of scanning the whole table.
 | cockpit | Cockpit cases reader refuses unreadable runs directories consistently with bsim list | `tests/cli/cross-consumer-dirty-home.e2e.mjs` :: unreadable runs directory EACCES fails closed across bsim list, readCases, and /bizsim/cases |
 | cockpit | Cockpit surface tabs tolerate null settings and null readiness without crashing | `tests/lib/cockpit/reachability.spec.mjs` :: SettingsTab and ProcessTab render without throwing when settings or readiness is null |
 | cockpit | Client case actions fall back to HTTP status on non-JSON error responses | `tests/contracts/cockpit-client.spec.mjs` :: openCase and createNewCase fall back to HTTP status when error response body is not JSON |
+| cockpit | Cases marks the effectively bound run | `tests/lib/cockpit/cases-current-run.spec.mjs` :: Cases prefers host currentRun over sessionId owner fallback and marks only the bound card current |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.e2e.mjs` :: FINAL outcome cannot contradict the disposition |
@@ -73,6 +74,9 @@ block instead of scanning the whole table.
 | decision-brief | The brief writer commits all documents or none | `tests/cli/commands.spec.mjs` :: a failed FINAL write leaves ASSESSMENT and DECISION.json unchanged |
 | decision-brief | The pack output is never the case | `tests/cli/commands.spec.mjs` :: pack --out refuses a target inside the case |
 | decision-brief | An empty recommendation is a legal brief state | `tests/lib/cockpit/brief-readiness.spec.mjs` :: an empty recommendation is ready, not missing |
+| decision-brief | Every authored against row is an object | `tests/lib/gates/brief.e2e.mjs` :: validateBrief and checkBrief reject non-object items in against.dissent and against.red_team |
+| decision-brief | A rendered brief cell is grammar-safe | `tests/lib/gates/brief.e2e.mjs` :: writeBrief preserves inline-code mentions and escapes change-table pipes cleanly across checkBrief |
+| decision-brief | The brief region marker is structure, never a mention | `tests/lib/gates/brief.e2e.mjs` :: writeBrief preserves inline-code mentions and escapes change-table pipes cleanly across checkBrief |
 | deployment | A command validates its flags and paths before acting | `tests/cli/commands-errors.e2e.mjs` :: every registered command declares and enforces its flag schema |
 | deployment | Setup records an installed deployment | `tests/cli/setup.e2e.mjs` :: setup records a deployment and leaves the profile patch byte-identical |
 | deployment | Doctor reports environment readiness | `tests/cli/setup.e2e.mjs` :: doctor passes a clean setup and fails a missing pack or a one-of-two conflict |
@@ -150,6 +154,7 @@ block instead of scanning the whole table.
 | run-gates | Manual drift distinguishes unreadable manual files from missing files | `tests/lib/run/run.spec.mjs` :: manualDrift classifies EACCES and EISDIR manual files as unreadable, not missing |
 | run-gates | AST error-collapse and JSON-dereference rules cover tail fallbacks, empty containers, and multi-statement JSON.parse | `tests/checks/gates/document-only.test.mjs` :: no-silent-error-collapse and no-unchecked-json-deref catch silent collapse and raw JSON derefs |
 | run-gates | Strict null-check floor includes client surfaces and Bug-227..247 domain modules | `tests/checks/gates/static-shapes.test.mjs` :: strictFiles check catches unguarded nullable dereferences and fails on missing strict targets |
+| run-gates | A PEV iteration always names its next step | `tests/lib/gates/artifact-gates.spec.mjs` :: pev gate still requires a Next section when the Disposition table is absent |
 | deployment | Setup resolves the default workspace | `tests/cli/setup.e2e.mjs` :: setup --create makes a missing workspace and refuses without it |
 | deployment | Run-set discovery resolves a workspace | `tests/cli/read-path.e2e.mjs` :: an explicit workspace resolves to its runs container |
 | deployment | bsim start resolves a workspace and launches the profile | `tests/cli/start.e2e.mjs` :: start --dry-run plans the native profile launch with BSIM_WORKSPACE |
@@ -242,6 +247,8 @@ block instead of scanning the whole table.
 | run-protocol | Basis digest calculation fails closed on corrupt state or non-object sources ledger | `tests/cli/adversarial-matrix.e2e.mjs` :: bsim digest refuses corrupt state.json and non-object sources.json |
 | run-protocol | Session log streaming readers skip non-object JSONL rows without crashing | `tests/lib/evidence/session-log.spec.mjs` :: skips non-object JSONL rows such as null, scalars, and arrays without crashing |
 | run-protocol | Formula calculation accepts only finite numbers and non-empty numeric strings | `tests/lib/method/calc.spec.mjs` :: computeMetric rejects null, empty string, boolean, and array parameters as not numeric |
+| run-protocol | A rerun commits as one transaction | `tests/lib/run/failure-rerun.e2e.mjs` :: rerun leaves iteration directories untouched and retryable when state/compass commit fails |
+| run-protocol | init refuses a question that would break RUN.md structure | `tests/cli/lifecycle.e2e.mjs` :: bsim init rejects a question that would change RUN.md structure and leaves no case directory |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/gates/scenario.spec.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/gates/scenario.spec.mjs` :: derived metrics need a formula and a B-* input |
 | scenario-model | Derived metrics use a registered formula | `tests/lib/method/calc.spec.mjs` :: the registered formulas compute their declared values |
@@ -255,6 +262,10 @@ block instead of scanning the whole table.
 | simulation-basis | Basis constraints cite the H0 frame | `tests/lib/gates/frame-binding.spec.mjs` :: a constraint and a preference resolve to the H0 frame |
 | simulation-basis | Captured research is a reference-only source until accepted | `tests/lib/method/research.e2e.mjs` :: captured research is reference-only until a human accepts it |
 | simulation-basis | A restricted run fences the shell | `tests/hitl/egress.spec.mjs` :: a restricted run fences the shell to the case CLI |
+| simulation-basis | Basis rows declare a closed role, materiality, and use_mode | `tests/lib/gates/artifact-gates.spec.mjs` :: basis gate names an unknown role, materiality, and use_mode instead of silently disabling its critical rules |
+| simulation-basis | frame_ref belongs to the frame roles | `tests/lib/gates/frame-binding.spec.mjs` :: a non-frame role with a resolvable frame_ref fails the basis gate |
+| simulation-basis | SRC-1 is the BP whose fingerprint the run froze | `tests/lib/gates/sources.spec.mjs` :: SRC-1 is the BP: a drifted sha256, a non-bp kind, or an absent SRC-1 fails the sources gate |
+| simulation-basis | Both source views declare the same closed values | `tests/lib/gates/sources.spec.mjs` :: the Markdown Sources view rejects an unknown kind, readiness, or sensitivity, including secret |
 
 The sole-writer row proves a **detectable inconsistent edit**, not authorship: a
 coherent edit that also repairs `CURRENT.md` and the digests is not

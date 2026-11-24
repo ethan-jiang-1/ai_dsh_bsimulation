@@ -117,21 +117,21 @@ test('basis gate accepts a conflict register whose JSON item is complete', () =>
   const basisFile = path.join(runDir, 'basis/BASIS.md');
   const text = fs.readFileSync(basisFile, 'utf8').replace(
     '## Readiness Summary',
-    '### Conflicts\n\n| basis_id | role | source_ref | conflict | materiality | use_mode | status | route_or_revisit |\n|---|---|---|---|---|---|---|---|\n| B-002 | conflicting | BP 1 vs 2 | two figures | decision_critical | conditional | conflicting | human_now: decide |\n\n## Readiness Summary',
+    '### Conflicts\n\n| basis_id | role | source_ref | conflict | materiality | use_mode | status | route_or_revisit |\n|---|---|---|---|---|---|---|---|\n| B-002 | evidence_gap | BP 1 vs 2 | two figures | decision_critical | base | conflicting | human_now: decide |\n\n## Readiness Summary',
   );
   fs.writeFileSync(basisFile, text, 'utf8');
   const jsonFile = path.join(runDir, 'basis/basis.json');
   const data = JSON.parse(fs.readFileSync(jsonFile, 'utf8'));
   data.items.push({
     basis_id: 'B-002',
-    role: 'conflicting',
+    role: 'evidence_gap',
     source_ref: 'BP 1 vs 2',
     value_kind: 'statement',
     value: 'two figures',
     unit: 'not_applicable',
     time_scope: 'FY',
     materiality: 'decision_critical',
-    use_mode: 'conditional',
+    use_mode: 'base',
     status: 'conflicting',
     confidence: 'medium',
     route_or_revisit: 'human_now: decide',
