@@ -19,7 +19,7 @@ import {
 } from '../../../packages/bizsim-pack/src/lib/brief.mjs';
 import { runGate } from '../../../packages/bizsim-pack/src/lib/check.mjs';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
-import { FINAL_SECTIONS, V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/final.mjs';
+import { FINAL_SECTIONS, V9_FINAL_SECTIONS, checkFinal } from '../../../packages/bizsim-pack/src/lib/gates/final.mjs';
 import { appendDecision } from '../../../packages/bizsim-pack/src/lib/ledger.mjs';
 import { mutateState, readState, writeCurrent } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { bsim, freshRun, writeAssessment, writeBasis, writeFinal, writePanel, writePevLane, writeScenarios } from '../../helpers/run.mjs';
@@ -615,10 +615,13 @@ test('the final gate returns an error row for a malformed region body instead of
   const text = fs.readFileSync(final, 'utf8');
   const wide = `${REGION_START}\n\n| a | b |\n|---|---|\n| 1 | 2 | 3 |\n`;
   fs.writeFileSync(final, text.replace(REGION_START, wide), 'utf8');
+  // `runGate` catches at its own layer, so the gate function itself is the seam
+  // that must stay total (BUG-251's contract).
   let gate;
-  assert.doesNotThrow(() => { gate = runGate(runDir, 'final'); }, 'a malformed region body is an error row, not a throw');
+  assert.doesNotThrow(() => { gate = checkFinal(runDir); }, 'a malformed region body is an error row, not a throw');
   assert.equal(gate.ok, false);
   assert.match(gate.errors.join('; '), /G11|FINAL:/);
+  assert.equal(runGate(runDir, 'final').ok, false);
 });
 
 test('a byte-order mark does not shift the region offset', () => {

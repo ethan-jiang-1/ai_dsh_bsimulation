@@ -4,7 +4,7 @@ import { caseFiles, finalFile, readJsonObject } from '../read.mjs';
 import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.mjs';
 import { readState } from '../state.mjs';
 import { briefDigest, readBrief, readRegion, regionDigest } from '../brief.mjs';
-import { parseDocument, registerRows } from '../document.mjs';
+import { GrammarError, parseDocument, registerRows } from '../document.mjs';
 
 export const FINAL_SECTIONS = [
   'One-minute summary',
@@ -153,6 +153,18 @@ function checkFinalOutcome(text, disposition, errors) {
 }
 
 export function checkFinal(runDir) {
+  // CHARTER §3: a gate returns data. A malformed FINAL (G4/G11/G21) anywhere in
+  // the document — a section body or the brief region — is one error row naming
+  // the rule, never an exception out of the gate.
+  try {
+    return checkFinalInner(runDir);
+  } catch (error) {
+    if (error instanceof GrammarError) return { ok: false, errors: [`${error.rule}: ${error.message}`] };
+    throw error;
+  }
+}
+
+function checkFinalInner(runDir) {
   const files = caseFiles(runDir);
   const errors = [];
   const final = readFinal(runDir, files);

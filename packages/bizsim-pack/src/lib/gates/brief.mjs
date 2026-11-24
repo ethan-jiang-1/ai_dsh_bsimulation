@@ -10,6 +10,7 @@ import {
   briefStatus,
 } from '../brief.mjs';
 import { V9_FINAL_SECTIONS } from './final.mjs';
+import { GrammarError } from '../document.mjs';
 
 const PLACEHOLDER_LINE = /^(?:\*|-\s*)?(?:Cited\s+[A-Z]+-\d+\.?|TBD|TODO|\.\.\.|pending:.*|\(pending:.*\)|<[^>]*>|not set)$/i;
 
@@ -45,6 +46,16 @@ function regionErrors(runDir, file, label, digest, errors) {
  * readiness, and no placeholder form. It does not grade prose.
  */
 export function checkBrief(runDir) {
+  // CHARTER §3: a gate returns data. A malformed document is one error row.
+  try {
+    return checkBriefInner(runDir);
+  } catch (error) {
+    if (error instanceof GrammarError) return { ok: false, errors: [`${error.rule}: ${error.message}`] };
+    throw error;
+  }
+}
+
+function checkBriefInner(runDir) {
   const errors = [];
   let state = null;
   try {
