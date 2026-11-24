@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P1
 fix: identifier-uniqueness
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:ddc8ec2-212e-494e-8cf2-d108d8ffecc8
+review_note: backlog:prove-red BUG-260 RED then GREEN; reviewer ddc8ec2 APPROVE; retry-cap sibling choice recorded as a follow-up
 ---
 
 # BUG-260: pev-duplicate-iteration-hides-fail

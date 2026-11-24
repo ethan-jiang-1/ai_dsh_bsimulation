@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: identifier-uniqueness
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:ddc8ec2-212e-494e-8cf2-d108d8ffecc8
+review_note: backlog:prove-red BUG-265 RED then GREEN; a repeated DEC id is G8 and active_decision stops number recycling
 ---
 
 # BUG-265: decisions-duplicate-id-and-reuse
