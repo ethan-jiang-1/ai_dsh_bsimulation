@@ -21,6 +21,7 @@
 - 证据坐标: `tests/lib/gates/artifact-gates.spec.mjs`
 - 先红检查: 两个新回归在修复前失败（三同 lens 仍 PASS；`mostly_yes` 仍 PASS），修复后全绿
 - 未执行的检查: `node checks/test/run.mjs --all` 与 `node checks/mutants/run.mjs`（本轮收尾统一执行）
+- 审查修正: 独立审查（subagent `b504b8aa`，APPROVE）指出 panelist preset 的固定字段漏了 `lens`、distinct-lens 比较未折叠大小写；已在同一 change 内补 `lens` 到 preset、按 `trim().toLowerCase()` 归一，并避免缺 `lens` 时重复报错
 
 ## Deviation Register
 
