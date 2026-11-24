@@ -87,7 +87,7 @@ EOF
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/brief-render.mjs a/packages/bizsim-pack/src/lib/brief-render.mjs
-index 9cbb4344..c3b906e4 100644
+index d14e91ad..c3b906e4 100644
 --- b/packages/bizsim-pack/src/lib/brief-render.mjs
 +++ a/packages/bizsim-pack/src/lib/brief-render.mjs
 @@ -1,6 +1,6 @@
@@ -98,7 +98,7 @@ index 9cbb4344..c3b906e4 100644
  import { assertContainedPath } from './paths.mjs';
  import { readState } from './state.mjs';
  import { writeTransaction } from './write.mjs';
-@@ -33,46 +33,37 @@ function lineSlices(raw) {
+@@ -33,48 +33,37 @@ function lineSlices(raw) {
    return slices;
  }
  
@@ -138,11 +138,13 @@ index 9cbb4344..c3b906e4 100644
      }
    }
    if (startSlice < 0) return null;
--  const startInLine = lines[startSlice].indexOf(REGION_START);
+-  // Offsets come from the raw slices: `normalizeLines` strips a BOM, so a
+-  // marker on line 0 of a BOM document would shift by one.
+-  const startInLine = slices[startSlice].line.indexOf(REGION_START);
    const start = slices[startSlice].start + startInLine;
    for (let index = startSlice; index < slices.length; index += 1) {
 -    if (!markerAt(index, REGION_END)) continue;
--    const hit = lines[index].indexOf(REGION_END);
+-    const hit = slices[index].line.indexOf(REGION_END);
 -    const endOffset = slices[index].start + hit;
 -    return {
 -      start,
@@ -163,7 +165,7 @@ index 9cbb4344..c3b906e4 100644
    }
    return null;
  }
-@@ -107,19 +98,11 @@ function renderCrux(brief) {
+@@ -109,19 +98,11 @@ function renderCrux(brief) {
    }).join('\n');
  }
  
@@ -203,10 +205,18 @@ index d0f2e557..e8e82650 100644
    const comments = new Array(lines.length).fill(false);
    const visible = new Array(lines.length);
 diff --git b/packages/bizsim-pack/src/lib/gates/brief.mjs a/packages/bizsim-pack/src/lib/gates/brief.mjs
-index 1ebc2ec0..ba528824 100644
+index 0c902705..ba528824 100644
 --- b/packages/bizsim-pack/src/lib/gates/brief.mjs
 +++ a/packages/bizsim-pack/src/lib/gates/brief.mjs
-@@ -20,21 +20,12 @@ function regionErrors(runDir, file, label, digest, errors) {
+@@ -10,7 +10,6 @@ import {
+   briefStatus,
+ } from '../brief.mjs';
+ import { V9_FINAL_SECTIONS } from './final.mjs';
+-import { GrammarError } from '../document.mjs';
+ 
+ const PLACEHOLDER_LINE = /^(?:\*|-\s*)?(?:Cited\s+[A-Z]+-\d+\.?|TBD|TODO|\.\.\.|pending:.*|\(pending:.*\)|<[^>]*>|not set)$/i;
+ 
+@@ -21,21 +20,12 @@ function regionErrors(runDir, file, label, digest, errors) {
      return;
    }
    const text = files.read(file);
@@ -230,19 +240,70 @@ index 1ebc2ec0..ba528824 100644
    for (const line of region.body.split('\n')) {
      if (PLACEHOLDER_LINE.test(line.trim())) errors.push(`${label} brief region still has a placeholder: ${line.trim()}`);
    }
+@@ -46,16 +36,6 @@ function regionErrors(runDir, file, label, digest, errors) {
+  * readiness, and no placeholder form. It does not grade prose.
+  */
+ export function checkBrief(runDir) {
+-  // CHARTER §3: a gate returns data. A malformed document is one error row.
+-  try {
+-    return checkBriefInner(runDir);
+-  } catch (error) {
+-    if (error instanceof GrammarError) return { ok: false, errors: [`${error.rule}: ${error.message}`] };
+-    throw error;
+-  }
+-}
+-
+-function checkBriefInner(runDir) {
+   const errors = [];
+   let state = null;
+   try {
 diff --git b/packages/bizsim-pack/src/lib/gates/final.mjs a/packages/bizsim-pack/src/lib/gates/final.mjs
-index fde4dc55..77cd891f 100644
+index 7c61056b..77cd891f 100644
 --- b/packages/bizsim-pack/src/lib/gates/final.mjs
 +++ a/packages/bizsim-pack/src/lib/gates/final.mjs
-@@ -176,14 +176,10 @@ export function checkFinal(runDir) {
+@@ -4,7 +4,7 @@ import { caseFiles, finalFile, readJsonObject } from '../read.mjs';
+ import { hasSectionContent, sectionBody, sectionTable, topHeaderValue } from '../md.mjs';
+ import { readState } from '../state.mjs';
+ import { briefDigest, readBrief, readRegion, regionDigest } from '../brief.mjs';
+-import { GrammarError, parseDocument, registerRows } from '../document.mjs';
++import { parseDocument, registerRows } from '../document.mjs';
+ 
+ export const FINAL_SECTIONS = [
+   'One-minute summary',
+@@ -153,18 +153,6 @@ function checkFinalOutcome(text, disposition, errors) {
+ }
+ 
+ export function checkFinal(runDir) {
+-  // CHARTER §3: a gate returns data. A malformed FINAL (G4/G11/G21) anywhere in
+-  // the document — a section body or the brief region — is one error row naming
+-  // the rule, never an exception out of the gate.
+-  try {
+-    return checkFinalInner(runDir);
+-  } catch (error) {
+-    if (error instanceof GrammarError) return { ok: false, errors: [`${error.rule}: ${error.message}`] };
+-    throw error;
+-  }
+-}
+-
+-function checkFinalInner(runDir) {
+   const files = caseFiles(runDir);
+   const errors = [];
+   const final = readFinal(runDir, files);
+@@ -188,28 +176,16 @@
    if (/\b(TBD|TODO)\b/i.test(text)) errors.push('FINAL contains TBD/TODO');
  
    if (v9) {
 -    // A gate returns data: a malformed FINAL is an error row, never a raw throw.
+-    // `regionDigest` parses the region body, so it must sit inside the same try
+-    // as `readRegion`; a G11 body is exactly the BUG-251 class.
 -    let region = null;
+-    let actual = null;
+-    let threw = false;
 -    try {
 -      region = readRegion(text);
+-      if (region) actual = regionDigest(text);
 -    } catch (error) {
+-      threw = true;
 -      errors.push(`FINAL: ${error.message}`);
 -    }
 -    if (region) {
@@ -253,11 +314,12 @@ index fde4dc55..77cd891f 100644
        let brief = null;
        try { ({ brief } = readBrief(runDir)); } catch { brief = null; }
        if (!brief) {
-@@ -191,7 +187,5 @@
-       } else if (regionDigest(text) !== briefDigest(runDir, brief)) {
+         errors.push('FINAL brief digest cannot be checked: assessment/DECISION.json is missing or invalid');
+-      } else if (actual !== null && actual !== briefDigest(runDir, brief)) {
++      } else if (regionDigest(text) !== briefDigest(runDir, brief)) {
          errors.push('FINAL brief digest does not match the authored brief (re-render with bsim brief --write)');
        }
--    } else if (!errors.some((line) => line.startsWith('FINAL:'))) {
+-    } else if (!threw) {
 -      errors.push('FINAL has no marked decision-brief region');
      }
    }
@@ -266,6 +328,7 @@ index fde4dc55..77cd891f 100644
 ## 修复关联
 
 - `packages/bizsim-pack/src/lib/brief-render.mjs` (`readRegion`, `renderChange`, `writeBrief`)
+- `packages/bizsim-pack/src/lib/document.mjs` (`scanStructure` export)
 - `packages/bizsim-pack/src/lib/gates/brief.mjs` (`regionErrors`, `checkBrief`)
 - `packages/bizsim-pack/src/lib/gates/final.mjs` (`checkFinal`)
 - `tests/lib/gates/brief.e2e.mjs`

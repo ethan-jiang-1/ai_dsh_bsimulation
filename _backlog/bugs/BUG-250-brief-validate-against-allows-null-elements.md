@@ -67,7 +67,7 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="validateBrief and checkBrief reject non-object items in against.dissent and against.red_team" tests/lib/gates/brief.e2e.mjs` -> fail（修复前 `validateBrief`/`readRegion` 行为导致断言失败）
+- 先红: `node --test --test-name-pattern="validateBrief and checkBrief reject non-object items in against.dissent and against.red_team" tests/lib/gates/brief.e2e.mjs` -> fail（修复前 `validateAgainst` 只查数组长度，`against.dissent[0]`/`against.red_team[0]` 未被命名，复用 `[null]` 行直落渲染）
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-250-brief-validate-against-allows-null-elements`（反向补丁见下）
 
