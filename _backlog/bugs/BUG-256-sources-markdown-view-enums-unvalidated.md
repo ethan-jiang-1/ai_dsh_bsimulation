@@ -84,7 +84,7 @@ EOF
 ```diff
 --- a/packages/bizsim-pack/src/lib/gates/sources.mjs
 +++ b/packages/bizsim-pack/src/lib/gates/sources.mjs
-@@ -32,19 +32,6 @@
+@@ -32,39 +32,6 @@
    return result.value;
  }
  
@@ -101,10 +101,30 @@ EOF
 -  }
 -}
 -
- /**
-  * `SRC-1` is the BP: the ledger's own BP fingerprint must be the fingerprint the
-  * run froze. Two views that agree with each other but not with `state.bp_sha256`
-@@ -90,7 +77,15 @@
+-/**
+- * `SRC-1` is the BP: the ledger's own BP fingerprint must be the fingerprint the
+- * run froze. Two views that agree with each other but not with `state.bp_sha256`
+- * are still a drifted provenance chain.
+- */
+-function checkBpBinding(sources, state, errors) {
+-  const bp = sources.find((source) => source && source.source_id === 'SRC-1');
+-  if (!bp) {
+-    errors.push('SRC-1 is missing: the BP is the first source');
+-    return;
+-  }
+-  if (bp.kind !== 'bp') errors.push(`SRC-1 must be the BP source (kind bp), not "${bp.kind}"`);
+-  const expected = typeof state?.bp_sha256 === 'string' ? state.bp_sha256 : '';
+-  if (!expected) {
+-    errors.push('state.bp_sha256 is missing; SRC-1 cannot be verified against the frozen BP');
+-    return;
+-  }
+-  if (bp.sha256 !== expected) errors.push('SRC-1 sha256 does not match state.bp_sha256');
+-}
+-
+ function checkLedger(runDir, errors, state) {
+   const data = readJson(runDir, 'basis/sources.json', errors, 'basis/sources.json');
+   if (!data) return new Set();
+@@ -90,7 +57,15 @@
      for (const key of SOURCE_COLUMNS) {
        if (typeof source[key] !== 'string' || source[key].trim() === '') errors.push(`${label} has no ${key}`);
      }
@@ -121,11 +141,10 @@ EOF
    }
    checkBpBinding(data.sources, state, errors);
    return ids;
-@@ -124,13 +119,6 @@
-         errors.push(`${id} has no ${name} in ## Sources`);
-       }
+@@ -130,12 +105,6 @@
+     if (id === 'SRC-1' && typeof state?.bp_sha256 === 'string' && cell('sha256') !== state.bp_sha256) {
+       errors.push('SRC-1 ## Sources sha256 does not match state.bp_sha256');
      }
--    const cell = (name) => (columns[name] >= 0 ? String(row[columns[name]] ?? '').trim() : '');
 -    checkSourceFields(errors, id, {
 -      kind: cell('kind'),
 -      readiness: cell('readiness'),
