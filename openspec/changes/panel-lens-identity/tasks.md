@@ -4,7 +4,7 @@
 
 - [x] 1.1 Add the two red regressions (`panel needs three distinct lenses, not three files`; `a verdict outside the panel vocabulary fails the panel gate`) and observe RED
 - [x] 1.2 Require `lens`, export `PANEL_VERDICTS`, count distinct lenses, and export `panelVerdictClass` in `packages/bizsim-pack/src/lib/gates/panel.mjs`; consume it from both cockpit builders
-- [x] 1.3 Inject `lens` from the filename in the panel fixtures (`tests/lib/gates/artifact-gates.spec.mjs`, `tests/helpers/bundle/panel.mjs`) and record the new counts in `checks/test/suite-census.json`
+- [x] 1.3 Inject `lens` from the filename in the panel fixtures (`tests/lib/gates/artifact-gates.spec.mjs`) and record the new counts in `checks/test/suite-census.json`
 
 ## 2. Sighting
 

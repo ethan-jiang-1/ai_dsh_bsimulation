@@ -83,26 +83,18 @@ EOF
 - 变异: `pnpm backlog:prove-red BUG-263-panel-files-not-distinct-lenses`（反向补丁见下）
 
 ```diff
-diff --git b/packages/bizsim-pack/src/lib/gates/panel.mjs a/packages/bizsim-pack/src/lib/gates/panel.mjs
-index eb3d90e3..10825349 100644
---- b/packages/bizsim-pack/src/lib/gates/panel.mjs
-+++ a/packages/bizsim-pack/src/lib/gates/panel.mjs
-@@ -4,13 +4,7 @@ import { sectionBody, sectionContentLines, topHeaderValue } from '../md.mjs';
+--- a/packages/bizsim-pack/src/lib/gates/panel.mjs
++++ b/packages/bizsim-pack/src/lib/gates/panel.mjs
+@@ -4,7 +4,7 @@
  import { caseFiles } from '../read.mjs';
  import { readState } from '../state.mjs';
  
 -const VERDICT_KEYS = ['lens', 'verdict', 'confidence', 'top_strengths', 'top_risks', 'must_answer', 'kill_criteria', 'basis_refs'];
--
--/**
-- * The one panel vocabulary: a seat's verdict is one of these five. The gate
-- * enforces it and the cockpit surfaces bucket on it; neither keeps its own copy.
-- */
--export const PANEL_VERDICTS = ['support', 'strong_support', 'conditional', 'oppose', 'strong_oppose'];
 +const VERDICT_KEYS = ['verdict', 'confidence', 'top_strengths', 'top_risks', 'must_answer', 'kill_criteria', 'basis_refs'];
  
- /** Fields where content is the point; `kill_criteria` may honestly be empty. */
- const NON_EMPTY_ARRAYS = ['top_strengths', 'top_risks', 'must_answer', 'basis_refs'];
-@@ -103,13 +85,8 @@ function checkVerdict(file, verdict) {
+ /**
+  * The one panel vocabulary: a seat's verdict is one of these five. The gate
+@@ -103,9 +103,6 @@
    for (const key of VERDICT_KEYS) {
      if (!(key in verdict)) errors.push(`${file} missing ${key}`);
    }
@@ -111,12 +103,8 @@ index eb3d90e3..10825349 100644
 -  }
    if (typeof verdict.verdict !== 'string' || verdict.verdict.trim() === '') {
      errors.push(`${file}: verdict is empty`);
--  } else if (!PANEL_VERDICTS.includes(verdict.verdict.trim())) {
--    errors.push(`${file}: verdict "${verdict.verdict}" is not ${PANEL_VERDICTS.join('|')}`);
-   }
-   if (typeof verdict.confidence !== 'number' || !Number.isFinite(verdict.confidence)) {
-     errors.push(`${file}: confidence is not a finite number`);
-@@ -153,21 +130,15 @@ export function checkPanel(runDir) {
+   } else if (!PANEL_VERDICTS.includes(verdict.verdict.trim())) {
+@@ -153,21 +150,15 @@
      const names = files.list(dir).filter((file) => file.endsWith('.json'));
      if (names.length < 3) errors.push(`panel needs >=3 verdicts, found ${names.length}`);
      const verdicts = [];
@@ -138,58 +126,6 @@ index eb3d90e3..10825349 100644
      if (files.exists(panelPath)) checkChairConsistency(files.read(panelPath), verdicts, errors);
    }
    return { ok: errors.length === 0, errors };
-diff --git b/packages/bizsim-pack/src/cockpit/process.mjs a/packages/bizsim-pack/src/cockpit/process.mjs
-index 5da8a24f..aadbd280 100644
---- b/packages/bizsim-pack/src/cockpit/process.mjs
-+++ a/packages/bizsim-pack/src/cockpit/process.mjs
-@@ -1,7 +1,6 @@
- import path from 'node:path';
- import { basisCounts } from './basis-counts.mjs';
- import { caseFiles, finalFile, isArtifactReadError, readJsonObject } from '../lib/read.mjs';
--import { panelVerdictClass } from '../lib/gates/panel.mjs';
- import { comparisonSet, decisionRows, retryExhausted } from '../lib/decisions.mjs';
- import { GrammarError, parseDocument } from '../lib/document.mjs';
- import { validationVerdict } from '../lib/md.mjs';
-@@ -312,10 +311,9 @@ function basisSummary(runDir, errors) {
- function verdictDistribution(verdicts) {
-   const out = { support: 0, conditional: 0, oppose: 0, other: 0 };
-   for (const verdict of verdicts) {
--    const bucket = panelVerdictClass(verdict.verdict);
--    if (bucket === 'support') out.support += 1;
--    else if (bucket === 'conditional') out.conditional += 1;
--    else if (bucket === 'oppose') out.oppose += 1;
-+    if (verdict.verdict === 'support' || verdict.verdict === 'strong_support') out.support += 1;
-+    else if (verdict.verdict === 'conditional') out.conditional += 1;
-+    else if (verdict.verdict === 'oppose' || verdict.verdict === 'strong_oppose') out.oppose += 1;
-     else out.other += 1;
-   }
-   return out;
-diff --git b/packages/bizsim-pack/src/cockpit/projection.mjs a/packages/bizsim-pack/src/cockpit/projection.mjs
-index e105affe..c0a75d22 100644
---- b/packages/bizsim-pack/src/cockpit/projection.mjs
-+++ a/packages/bizsim-pack/src/cockpit/projection.mjs
-@@ -2,7 +2,6 @@ import path from 'node:path';
- import { basisCounts } from './basis-counts.mjs';
- import { isRunDir } from '../host/workspace.mjs';
- import { caseFiles, finalFile, isArtifactReadError, readJsonObject } from '../lib/read.mjs';
--import { panelVerdictClass } from '../lib/gates/panel.mjs';
- import { comparisonSet, retryExhausted } from '../lib/decisions.mjs';
- import { DECISION_OPTIONS, DECISION_PHASES, latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
- import { readState } from '../lib/state.mjs';
-@@ -94,10 +93,9 @@ function panelStats(runDir, errors) {
-       continue;
-     }
-     const verdict = res.value.verdict;
--    const bucket = panelVerdictClass(verdict);
--    if (bucket === 'support') distribution.support += 1;
--    else if (bucket === 'conditional') distribution.conditional += 1;
--    else if (bucket === 'oppose') distribution.oppose += 1;
-+    if (verdict === 'support' || verdict === 'strong_support') distribution.support += 1;
-+    else if (verdict === 'conditional') distribution.conditional += 1;
-+    else if (verdict === 'oppose' || verdict === 'strong_oppose') distribution.oppose += 1;
-     else distribution.other += 1;
-   }
-   return { seats: names.length, distribution };
 ```
 
 ## 修复关联
