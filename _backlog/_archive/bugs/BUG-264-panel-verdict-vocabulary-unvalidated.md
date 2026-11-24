@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: panel-lens-identity
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:b504b8aa-6fdc-4165-a48f-32d0512448f6
+review_note: backlog:prove-red BUG-264 RED then GREEN; the five-value vocabulary is owned by the gate and consumed by both cockpit builders
 ---
 
 # BUG-264: panel-verdict-vocabulary-unvalidated

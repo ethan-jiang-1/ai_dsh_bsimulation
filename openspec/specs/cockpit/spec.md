@@ -1084,3 +1084,12 @@ The projection and process documents SHALL report a case artifact that cannot be
 
 - **WHEN** `decisions/DECISIONS.md` is a directory
 - **THEN** `buildProjection` and `buildProcessDetail` return a payload whose `errors` name the ledger, and neither throws
+
+### Requirement: The cockpit buckets a verdict through the gate vocabulary
+
+The projection's verdict distribution and the process document's verdict counts SHALL classify a verdict through the gate's exported mapping, not a private list.
+
+#### Scenario: A support verdict
+
+- **WHEN** a seat's verdict is `strong_support`
+- **THEN** both surfaces count it in the support bucket
