@@ -298,6 +298,10 @@ test('the compass Gate line names exactly the gates phaseGates returns', () => {
   const compass = deriveCompass(runDir, state);
   const line = compass.split('\n').find((row) => row.startsWith('- Gate:'));
   assert.ok(line, 'the compass carries a Gate line');
+  // The rendered line must name the gate owner's set, brief included.
+  const expectedTarget = nextGate(state).target;
+  const expectedNames = phaseGates(state.run_type, expectedTarget);
+  for (const name of expectedNames) assert.match(line, new RegExp(`\\b${name}\\b`), `the Gate line names ${name}`);
   for (const phase of ['basis', 'simulated', 'candidates', 'validated']) {
     const next = nextGate({ ...state, phase });
     if (!next.target) continue;

@@ -21,6 +21,7 @@
 - 证据坐标: `tests/lib/run/state.e2e.mjs`, `tests/lib/run/navigation.e2e.mjs`
 - 先红检查: 新回归在修复前失败（Gate 行缺 brief），修复后 559/559
 - 未执行的检查: 全量 test/mutants/verify（本批收尾统一执行）
+- 审查修正: 独立审查（subagent `fb30243e`，APPROVE）指出回归只断言存在 Gate 行（与 `phaseGates` 循环比较是重言）、`navigation → check → gates → navigation` 形成模块环、`long`/`panelPev` 成了死变量；已在同一 change 内把问题读取抽到叶子模块 `run-question.mjs` 破环、回归改为断言渲染行包含每个 gate 名、并清掉死变量
 
 ## Deviation Register
 

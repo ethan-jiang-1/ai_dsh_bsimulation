@@ -4,7 +4,7 @@ import { appendCheckLog } from './ledger.mjs';
 import { packIdentity } from './pack-id.mjs';
 import { assertCaseRoot, packRoot, templateDir } from './paths.mjs';
 import { DEFAULT_LANGUAGE, RUN_TYPES, assertLanguage, newState, sha256, writeCurrent, writeStateAtomic } from './state.mjs';
-import { assertStructuralClean, parseDocument } from './document.mjs';
+import { assertStructuralClean, parseDocument, startsAsBlockStructure } from './document.mjs';
 import { sectionBody } from './md.mjs';
 
 function isDirEmpty(dir) {
@@ -213,8 +213,7 @@ export function writeRunMd(runDir, state, question = 'TBD in H0.') {
   }
   // A question that begins as structure is parsed as something else even when the
   // document stays legal; refuse the shape before the round-trip check.
-  if (/^[ \t]{4,}/.test(String(question)) || /^#{1,6}\s/.test(String(question))
-    || /^<!--/.test(String(question)) || /^```/.test(String(question))) {
+  if (startsAsBlockStructure(question)) {
     throw new Error(`question would be read as structure: ${JSON.stringify(String(question).slice(0, 40))}`);
   }
   // A legal document can still have swallowed the question: a heading-looking or

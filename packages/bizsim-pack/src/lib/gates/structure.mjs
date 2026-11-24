@@ -5,7 +5,7 @@ import { keyLines, parseDocument } from '../document.mjs';
 import { hasDecisionTypeAt } from '../ledger.mjs';
 import { readState, sha256 } from '../state.mjs';
 import { postureSummary } from '../posture.mjs';
-import { readQuestionSafe } from '../navigation.mjs';
+import { readQuestionSafe } from '../run-question.mjs';
 import { checkRecord } from './record.mjs';
 
 const LEGACY_REQUIRED = [

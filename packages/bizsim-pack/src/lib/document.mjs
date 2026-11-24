@@ -288,6 +288,17 @@ function assertSectionClean(section) {
   }
 }
 
+/**
+ * A single-line text that a Markdown block parser would read as structure
+ * (ATX heading, HTML comment, fence, or a four-space indent) rather than text.
+ * The grammar owner answers this question; callers must not re-derive it.
+ * @param {string} text
+ */
+export function startsAsBlockStructure(text) {
+  const value = String(text);
+  return /^[ \t]{4,}/.test(value) || /^#{1,6}\s/.test(value) || /^<!--/.test(value) || /^```/.test(value);
+}
+
 export function assertStructuralClean(doc) {
   assertDocClean(doc);
   const headerIssue = (doc.headerIssues ?? []).find((issue) => issue.strict !== false);

@@ -1,11 +1,8 @@
 import { phaseGates } from './check.mjs';
 import path from 'node:path';
 import { comparisonSet, latestDecision, retryExhausted } from './decisions.mjs';
-import { sectionBody } from './md.mjs';
 import { postureSummary } from './posture.mjs';
 import { caseFiles, finalFile } from './read.mjs';
-
-const PANEL_RUN_TYPES = ['stress_test', 'decision_review'];
 
 /** Top-level case paths the static README map must cover. */
 export const CASE_MAP_PATHS = [
@@ -140,8 +137,6 @@ export function nextAction(state, facts = {}) {
  */
 export function nextGate(state) {
   if (state.status === 'blocked' || state.status === 'superseded') return { target: null, gates: [] };
-  const long = PANEL_RUN_TYPES.includes(state.run_type);
-  const panelPev = long ? ['panel', 'pev'] : [];
   if (state.phase === 'intake') return { target: 'framed', gates: ['frame'] };
   if (state.phase === 'framed') return { target: 'basis', gates: [] };
   if (state.phase === 'basis') return { target: 'simulated', gates: phaseGates(state.run_type, 'simulated') };
@@ -162,8 +157,6 @@ export function nextGate(state) {
 /** The gate set for a reviewed state, once its route is known. */
 function reviewedGate(state, facts = {}) {
   if (state.status === 'blocked' || state.status === 'superseded') return { target: null, gates: [] };
-  const long = PANEL_RUN_TYPES.includes(state.run_type);
-  const panelPev = long ? ['panel', 'pev'] : [];
   if (facts.reviewRoute === 'stop') return { target: null, gates: [] };
   if (facts.reviewRoute === 'finalize' || facts.candidateDisposition) {
     return { target: 'closed', gates: phaseGates(state.run_type, 'closed') };
@@ -172,32 +165,9 @@ function reviewedGate(state, facts = {}) {
   return { target: null, gates: [] };
 }
 
-/** The exact H0 question from RUN.md, or the pending marker. */
-/** The decision question, or null when the run cannot answer (unreadable state). */
-export function readQuestionSafe(runDir) {
-  try {
-    return readQuestion(runDir);
-  } catch (error) {
-    if (error?.name === 'GrammarError' || error?.name === 'SyntaxError'
-      || error?.code === 'ENOENT' || error?.code === 'ENOTDIR' || error?.code === 'EISDIR' || error?.code === 'EACCES') {
-      return null;
-    }
-    throw error;
-  }
-}
+import { readQuestionSafe } from './run-question.mjs';
 
-export function readQuestion(runDir) {
-  const file = path.join(runDir, 'RUN.md');
-  const files = caseFiles(runDir);
-  if (!files.exists(file)) return '(H0 pending)';
-  const confirmation = latestDecision(runDir, 'frame_run', ['intake']);
-  if (confirmation?.option !== 'confirm') return '(H0 pending)';
-  const body = sectionBody(files.read(file), 'Decision question');
-  if (!body) return '(H0 pending)';
-  const text = body.replace(/\s+/g, ' ').trim();
-  if (!text || /^(TBD in H0\.?|<.*>)$/i.test(text)) return '(H0 pending)';
-  return text;
-}
+export { readQuestion, readQuestionSafe } from './run-question.mjs';
 
 /** Derived case compass; never authority; never a second writer. */
 export function deriveCompass(runDir, state = null) {
