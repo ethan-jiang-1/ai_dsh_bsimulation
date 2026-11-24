@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: `bsim check <run> --gate panel` 现在把座位算作 distinct lens（三个同 lens 或缺 lens 的 verdict 失败并列出实际 lens），并只接受 `support|strong_support|conditional|oppose|strong_oppose` 五个取值；Cockpit 的 seat/distribution 计数改由门禁导出的同一个映射分桶；三 lens + 合法取值的 panel 行为不变。
-- 影响面: `packages/bizsim-pack/src/lib/gates/panel.mjs`, `packages/bizsim-pack/src/cockpit/projection.mjs`, `packages/bizsim-pack/src/cockpit/process.mjs`, `tests/lib/gates/artifact-gates.spec.mjs`, `tests/helpers/bundle/panel.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
+- 影响面: `packages/bizsim-pack/src/lib/gates/panel.mjs`, `packages/bizsim-pack/src/cockpit/projection.mjs`, `packages/bizsim-pack/src/cockpit/process.mjs`, `tests/lib/gates/artifact-gates.spec.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
 - 验收面: L3
 - 证据等级: deterministic test
 - 实际跑了什么: `node --test tests/lib/gates/artifact-gates.spec.mjs tests/lib/cockpit/cockpit-process.spec.mjs tests/lib/cockpit/cockpit.e2e.mjs tests/lib/cockpit/reachability.spec.mjs` (102/102), `node checks/test/census.mjs`, `node checks/verify/verify.mjs --skip-pack`
