@@ -83,7 +83,7 @@ diff --git b/packages/bizsim-pack/src/cockpit/projection.mjs a/packages/bizsim-p
 index b2bcb2e2..996b0f27 100644
 --- b/packages/bizsim-pack/src/cockpit/projection.mjs
 +++ a/packages/bizsim-pack/src/cockpit/projection.mjs
-@@ -189,23 +189,14 @@ function hasVerdict(files, dir) {
+@@ -189,22 +189,13 @@
    return files.list(dir).some((name) => name.endsWith('.json'));
  }
  
@@ -111,7 +111,6 @@ index b2bcb2e2..996b0f27 100644
 +    { id: 'pev-a', state: state.run_type === 'quick_review' ? 'n/a' : hasIteration(files, path.join(runDir, 'pev/a')) ? 'ran' : 'missing' },
    ];
  }
- 
 ```
 
 ## 修复关联
