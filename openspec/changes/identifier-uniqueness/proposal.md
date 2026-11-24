@@ -18,6 +18,7 @@
 - `packages/bizsim-pack/src/lib/decisions.mjs`: `decisionRows` 对重复 id 抛 `G8`；`pevAttempts` 按数字去重。
 - `packages/bizsim-pack/src/lib/ledger.mjs`: `nextDecisionId` 同时考虑 `state.active_decision`，已发的号不回收。
 - `tests/lib/gates/artifact-gates.spec.mjs`, `tests/lib/run/run.spec.mjs`: 每卡一个永久回归。
+- 明确不做：不改重试上限、不改决策表 schema、不改 legacy 案例语义。
 
 ## Capabilities
 
