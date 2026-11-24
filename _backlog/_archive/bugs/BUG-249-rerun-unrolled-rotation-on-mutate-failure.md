@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P1
 fix: rerun-transaction-unroll
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:7da3b93a-4bd4-4fc5-b0d7-f12e33960716
+review_note: backlog:prove-red BUG-249 RED then GREEN; reviewer 7da3b93a APPROVE; M23 mutant from-string unchanged so it still bites
 ---
 
 # BUG-249: rerun-unrolled-rotation-on-mutate-failure

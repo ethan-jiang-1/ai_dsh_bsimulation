@@ -2,7 +2,7 @@
 status: 修就绪
 opened: 2026-11-24
 severity: P1
-fix: cases-current-run-binding
+fix: none
 ---
 
 # BUG-248: cases-viewer-current-run-overwritten
