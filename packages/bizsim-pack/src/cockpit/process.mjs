@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { basisCounts } from './basis-counts.mjs';
 import { caseFiles, finalFile, isArtifactReadError, readJsonObject } from '../lib/read.mjs';
+import { panelVerdictClass } from '../lib/gates/panel.mjs';
 import { comparisonSet, decisionRows, retryExhausted } from '../lib/decisions.mjs';
 import { GrammarError, parseDocument } from '../lib/document.mjs';
 import { validationVerdict } from '../lib/md.mjs';
@@ -311,9 +312,10 @@ function basisSummary(runDir, errors) {
 function verdictDistribution(verdicts) {
   const out = { support: 0, conditional: 0, oppose: 0, other: 0 };
   for (const verdict of verdicts) {
-    if (verdict.verdict === 'support' || verdict.verdict === 'strong_support') out.support += 1;
-    else if (verdict.verdict === 'conditional') out.conditional += 1;
-    else if (verdict.verdict === 'oppose' || verdict.verdict === 'strong_oppose') out.oppose += 1;
+    const bucket = panelVerdictClass(verdict.verdict);
+    if (bucket === 'support') out.support += 1;
+    else if (bucket === 'conditional') out.conditional += 1;
+    else if (bucket === 'oppose') out.oppose += 1;
     else out.other += 1;
   }
   return out;

@@ -2,6 +2,7 @@ import path from 'node:path';
 import { basisCounts } from './basis-counts.mjs';
 import { isRunDir } from '../host/workspace.mjs';
 import { caseFiles, finalFile, isArtifactReadError, readJsonObject } from '../lib/read.mjs';
+import { panelVerdictClass } from '../lib/gates/panel.mjs';
 import { comparisonSet, retryExhausted } from '../lib/decisions.mjs';
 import { DECISION_OPTIONS, DECISION_PHASES, latestDecision, pendingBlockRequest } from '../lib/ledger.mjs';
 import { readState } from '../lib/state.mjs';
@@ -93,9 +94,10 @@ function panelStats(runDir, errors) {
       continue;
     }
     const verdict = res.value.verdict;
-    if (verdict === 'support' || verdict === 'strong_support') distribution.support += 1;
-    else if (verdict === 'conditional') distribution.conditional += 1;
-    else if (verdict === 'oppose' || verdict === 'strong_oppose') distribution.oppose += 1;
+    const bucket = panelVerdictClass(verdict);
+    if (bucket === 'support') distribution.support += 1;
+    else if (bucket === 'conditional') distribution.conditional += 1;
+    else if (bucket === 'oppose') distribution.oppose += 1;
     else distribution.other += 1;
   }
   return { seats: names.length, distribution };

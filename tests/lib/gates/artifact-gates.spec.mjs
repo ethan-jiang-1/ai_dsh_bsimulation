@@ -50,7 +50,7 @@ function writePanel(runDir, verdicts) {
   fs.writeFileSync(path.join(runDir, 'panel/RUBRIC.md'), '# Panel rubric\n', 'utf8');
   fs.writeFileSync(path.join(runDir, 'panel/PANEL.md'), '# PANEL\n\nConsensus: conditional.\nDissent: ops.\nConditions: pilot below 10% churn.\nUnanswered: who owns renewal?\n', 'utf8');
   ['cfo', 'cmo', 'ops'].forEach((lens, index) => {
-    fs.writeFileSync(path.join(runDir, `panel/verdicts/${lens}.json`), JSON.stringify(verdicts[index]), 'utf8');
+    fs.writeFileSync(path.join(runDir, `panel/verdicts/${lens}.json`), JSON.stringify({ lens, ...verdicts[index] }), 'utf8');
   });
 }
 
@@ -693,8 +693,8 @@ test('PANEL consensus and dissent agree with the verdicts', () => {
   assert.equal(wrong.ok, false, 'a consensus the verdicts do not support must fail');
   assert.match(wrong.errors.join('; '), /consensus/i);
 
-  writePanel(runDir, [writtenVerdict(), writtenVerdict({ verdict: 'reject' }), writtenVerdict()]);
-  fs.writeFileSync(panel, sections('split: two of three conditional.', 'cfo argues for reject.'), 'utf8');
+  writePanel(runDir, [writtenVerdict(), writtenVerdict({ verdict: 'oppose' }), writtenVerdict()]);
+  fs.writeFileSync(panel, sections('split: two of three conditional.', 'cfo argues for oppose.'), 'utf8');
   assert.equal(runGate(runDir, 'panel').ok, true, 'a split panel with dissent passes');
   fs.writeFileSync(panel, sections('split: two of three conditional.', 'none'), 'utf8');
   assert.equal(runGate(runDir, 'panel').ok, false, 'a split panel may not claim no dissent');
@@ -972,4 +972,38 @@ test('structure fails when a required path is a directory instead of a regular f
     fs.rmdirSync(target);
     fs.writeFileSync(target, saved, 'utf8');
   }
+});
+
+test('panel needs three distinct lenses, not three files', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  writeFilledBrief(runDir);
+  writePanel(runDir, [
+    writtenVerdict({ lens: 'cfo' }),
+    writtenVerdict({ lens: 'cfo' }),
+    writtenVerdict({ lens: 'cfo' }),
+  ]);
+  const result = runGate(runDir, 'panel');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /panel needs >=3 distinct lenses; found cfo, cfo, cfo/);
+
+  writePanel(runDir, [
+    writtenVerdict({ lens: 'cfo' }),
+    writtenVerdict({ lens: 'cmo' }),
+    writtenVerdict({ lens: 'ops' }),
+  ]);
+  const ok = runGate(runDir, 'panel');
+  assert.equal(ok.ok, true, ok.errors.join('; '));
+});
+
+test('a verdict outside the panel vocabulary fails the panel gate', () => {
+  const runDir = freshRun({ type: 'decision_review' });
+  writeFilledBrief(runDir);
+  writePanel(runDir, [
+    writtenVerdict({ lens: 'cfo', verdict: 'mostly_yes' }),
+    writtenVerdict({ lens: 'cmo' }),
+    writtenVerdict({ lens: 'ops' }),
+  ]);
+  const result = runGate(runDir, 'panel');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /cfo\.json: verdict "mostly_yes" is not support\|strong_support\|conditional\|oppose\|strong_oppose/);
 });

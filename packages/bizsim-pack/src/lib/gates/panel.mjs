@@ -4,7 +4,13 @@ import { sectionBody, sectionContentLines, topHeaderValue } from '../md.mjs';
 import { caseFiles } from '../read.mjs';
 import { readState } from '../state.mjs';
 
-const VERDICT_KEYS = ['verdict', 'confidence', 'top_strengths', 'top_risks', 'must_answer', 'kill_criteria', 'basis_refs'];
+const VERDICT_KEYS = ['lens', 'verdict', 'confidence', 'top_strengths', 'top_risks', 'must_answer', 'kill_criteria', 'basis_refs'];
+
+/**
+ * The one panel vocabulary: a seat's verdict is one of these five. The gate
+ * enforces it and the cockpit surfaces bucket on it; neither keeps its own copy.
+ */
+export const PANEL_VERDICTS = ['support', 'strong_support', 'conditional', 'oppose', 'strong_oppose'];
 
 /** Fields where content is the point; `kill_criteria` may honestly be empty. */
 const NON_EMPTY_ARRAYS = ['top_strengths', 'top_risks', 'must_answer', 'basis_refs'];
@@ -70,6 +76,18 @@ function checkChairConsistency(text, verdicts, errors) {
 }
 
 /** The chair must report the four things the spec names, not just create the file. */
+/**
+ * The bucket a surface renders for a panel verdict: the one place the five
+ * vocabulary values map onto three bars.
+ */
+export function panelVerdictClass(verdict) {
+  const value = String(verdict ?? '').trim();
+  if (value === 'support' || value === 'strong_support') return 'support';
+  if (value === 'conditional') return 'conditional';
+  if (value === 'oppose' || value === 'strong_oppose') return 'oppose';
+  return 'other';
+}
+
 function checkPanelReport(text) {
   const errors = [];
   for (const label of PANEL_REPORTS) {
@@ -85,8 +103,13 @@ function checkVerdict(file, verdict) {
   for (const key of VERDICT_KEYS) {
     if (!(key in verdict)) errors.push(`${file} missing ${key}`);
   }
+  if (typeof verdict.lens !== 'string' || verdict.lens.trim() === '') {
+    errors.push(`${file}: lens is empty`);
+  }
   if (typeof verdict.verdict !== 'string' || verdict.verdict.trim() === '') {
     errors.push(`${file}: verdict is empty`);
+  } else if (!PANEL_VERDICTS.includes(verdict.verdict.trim())) {
+    errors.push(`${file}: verdict "${verdict.verdict}" is not ${PANEL_VERDICTS.join('|')}`);
   }
   if (typeof verdict.confidence !== 'number' || !Number.isFinite(verdict.confidence)) {
     errors.push(`${file}: confidence is not a finite number`);
@@ -130,14 +153,20 @@ export function checkPanel(runDir) {
     const names = files.list(dir).filter((file) => file.endsWith('.json'));
     if (names.length < 3) errors.push(`panel needs >=3 verdicts, found ${names.length}`);
     const verdicts = [];
+    const lenses = [];
     for (const file of names) {
       try {
         const verdict = JSON.parse(files.read(path.join(dir, file)));
         verdicts.push(verdict.verdict);
+        if (typeof verdict.lens === 'string' && verdict.lens.trim() !== '') lenses.push(verdict.lens.trim());
         errors.push(...checkVerdict(file, verdict));
       } catch (error) {
         errors.push(`${file}: ${error.message}`);
       }
+    }
+    // A seat is its lens, not its filename: three copies of one lens are one seat.
+    if (new Set(lenses).size < 3) {
+      errors.push(`panel needs >=3 distinct lenses; found ${lenses.join(', ') || 'none'}`);
     }
     if (files.exists(panelPath)) checkChairConsistency(files.read(panelPath), verdicts, errors);
   }
