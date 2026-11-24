@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: basis-row-enumeration-and-frame-ref
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:558b9f65-ab2f-4dae-9856-c106fea2ff81
+review_note: backlog:prove-red BUG-255 RED then GREEN; frame_ref requirement scoped to v3+ runs after review
 ---
 
 # BUG-255: basis-frame-ref-scoped-to-frame-roles
