@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: cli-read-and-flag
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:1cb414ba-7de4-47fa-9b89-074f9e40fa4d
+review_note: backlog:prove-red BUG-271 RED then GREEN; reviewer 1cb414ba raised the tail boundary and the unreadable-read gap; fixed in-range (positive-integer rule, named read wrapper) and the subset runs 56/56
 ---
 
 # BUG-271: index-raw-eisdir-on-directory

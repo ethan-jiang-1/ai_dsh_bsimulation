@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: cli-read-and-flag
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:1cb414ba-7de4-47fa-9b89-074f9e40fa4d
+review_note: backlog:prove-red BUG-272 RED then GREEN; --tail is a positive integer matching the renderer
 ---
 
 # BUG-272: trace-tail-ignores-bad-value
