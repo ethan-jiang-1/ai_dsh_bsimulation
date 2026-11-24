@@ -65,7 +65,7 @@ EOF
 
 ## 本该红的检查
 
-`tests/lib/gates/agent-pack.e2e.mjs`（或 `tests/lib/run/pack*.spec.mjs`）覆盖了 version/digest 不匹配与 `accept-pack`，但没有一条用例只改 `name` 或 `assetsDigest`；`tests/contracts/engine-range-authority.spec.mjs` 只校验 schema 范围。缺的是"身份是四元组（name, version, behavior, assets）"这条断言。
+`tests/lib/gates/agent-pack.e2e.mjs`（或 `tests/lib/delivery/pack.e2e.mjs`）覆盖了 version/digest 不匹配与 `accept-pack`，但没有一条用例只改 `name` 或 `assetsDigest`；`tests/contracts/engine-range-authority.spec.mjs` 只校验 schema 范围。缺的是"身份是四元组（name, version, behavior, assets）"这条断言。
 
 ## 修复编组
 
