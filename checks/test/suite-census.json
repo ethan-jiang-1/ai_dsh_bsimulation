@@ -543,7 +543,7 @@
     },
     "tests/lib/cockpit/reachability.spec.mjs": {
       "lane": "spec",
-      "tests": 6
+      "tests": 7
     },
     "tests/lib/cockpit/retired-entry-carrier.e2e.mjs": {
       "lane": "e2e",

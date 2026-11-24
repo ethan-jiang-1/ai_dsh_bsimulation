@@ -214,7 +214,9 @@ async function casesRoute(ctx, req, res) {
       currentRun = null;
     }
   }
-  send(res, 200, currentRun ? { cases, currentRun } : { cases });
+  // Always answer the key: `null` means "the host resolved no binding", which a
+  // viewer surface must distinguish from a legacy payload that has no key at all.
+  send(res, 200, { cases, currentRun: currentRun ?? null });
 }
 
 /**

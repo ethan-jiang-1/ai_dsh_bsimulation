@@ -94,13 +94,14 @@ test("the cases route marks the session's bound run", async () => {
   assert.equal(marked.body.cases.length, 1);
 
   const noSession = await postCases(caseHandler(extras), { paths: [project] });
-  assert.deepEqual(Object.keys(noSession.body), ['cases'], 'no session asked, no extra field');
+  assert.equal(noSession.body.currentRun, null, 'no session asked: the host answers an explicit null binding');
 
   const unknown = await postCases(caseHandler(extras), { paths: [project], session: 'session-other' });
-  assert.deepEqual(Object.keys(unknown.body), ['cases'], 'an unresolvable session marks nothing');
+  assert.equal('currentRun' in unknown.body, true, 'an unresolvable session still answers the key');
+  assert.equal(unknown.body.currentRun, null, 'an unresolvable session marks nothing');
 
   const noAgent = await postCases(caseHandler({ get: () => undefined }), { paths: [project], session: 'session-viewer' });
-  assert.deepEqual(Object.keys(noAgent.body), ['cases'], 'a host without the services marks nothing');
+  assert.equal(noAgent.body.currentRun, null, 'a host without the services marks nothing');
 
   // A project-only session: the resolver's single-run fallback is not a binding.
   const projectOnly = {
@@ -111,7 +112,7 @@ test("the cases route marks the session's bound run", async () => {
     },
   };
   const unbound = await postCases(caseHandler(projectOnly), { paths: [project], session: 'session-project' });
-  assert.deepEqual(Object.keys(unbound.body), ['cases'], 'the project path alone marks no run');
+  assert.equal(unbound.body.currentRun, null, 'the project path alone marks no run');
 });
 
 test('the cases route returns project metadata and writes nothing', async () => {
@@ -126,7 +127,7 @@ test('the cases route returns project metadata and writes nothing', async () => 
 
   const result = await postCases(caseHandler(), { paths: [project, nonProject] });
   assert.equal(result.status, 200);
-  assert.deepEqual(Object.keys(result.body), ['cases']);
+  assert.equal(Object.keys(result.body).sort().join(','), 'cases,currentRun', 'the payload carries cases and an explicit binding');
   assert.equal(result.body.cases.length, 2);
 
   const [row, missing] = result.body.cases;

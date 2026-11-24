@@ -2,7 +2,7 @@
 
 ### Requirement: Cases marks the effectively bound run
 
-The Cases home SHALL mark as current exactly one run: the run the host reports in `currentRun`. When the host answers `currentRun: null` it SHALL mark no card current. When the projection carries no `currentRun` (a legacy projection) it SHALL fall back to the run the session owns or the working directory, and mark at most one card.
+The Cases payload SHALL always carry `currentRun` as a string or `null`, and the Cases home SHALL mark as current exactly one run: the run the host reports. When the host answers `currentRun: null` it SHALL mark no card current. When the projection carries no `currentRun` (a legacy projection) it SHALL fall back to the run the session owns or the working directory, and mark at most one card.
 
 #### Scenario: A viewer session bound elsewhere
 

@@ -960,7 +960,7 @@ function isCurrent(seq, generation, token) {
             var rows = Array.isArray(data) ? data : data && Array.isArray(data.cases) ? data.cases : [];
             // Keep "the host answered null" (no run bound) distinct from "the host does not
             // answer currentRun at all" (a legacy projection the owner row may stand in for).
-            var currentRun = !Array.isArray(data) && data && 'currentRun' in data
+            var currentRun = data && typeof data === 'object' && !Array.isArray(data) && 'currentRun' in data
               ? (typeof data.currentRun === 'string' ? data.currentRun : null)
               : undefined;
             setView({ loading: false, rows: rows, error: null, currentRun: currentRun });
