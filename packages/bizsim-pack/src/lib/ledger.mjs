@@ -323,6 +323,12 @@ export function appendFeedback(runDir, { source = 'human', text, disposition = '
 }
 
 /** The latest pending human-decision feedback, used by `bsim status` to warn. */
+/**
+ * The newest pending block request, or null. A caller may pass an array to be
+ * told when the feedback ledger exists but is not a regular file.
+ * @param {string} runDir
+ * @param {string[] | null} [problems]
+ */
 export function pendingBlockRequest(runDir, problems = null) {
   const file = path.join(runDir, 'human/FEEDBACK.md');
   const files = caseFiles(runDir);

@@ -14,7 +14,7 @@
 ## Delivery Record
 
 - 外部行为: `bsim digest`/`calc` 对缺失工件报 `… is missing; this run has not reached the … phase` 并以非零退出；`bsim status` 对目录/不可读的 compass 工件报 `<rel> is a directory, not a regular file` 并以 `2` 退出；不再泄漏 `ENOENT`/`EISDIR`。
-- 影响面: `packages/bizsim-pack/src/lib/digest.mjs`, `packages/bizsim-pack/scripts/bsim/commands/calc.mjs`, `packages/bizsim-pack/src/lib/ledger.mjs`, `packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs`, `tests/cli/commands.spec.mjs`, `tests/cli/commands-errors.e2e.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
+- 影响面: `packages/bizsim-pack/src/lib/digest.mjs`, `packages/bizsim-pack/scripts/bsim/commands/calc.mjs`, `packages/bizsim-pack/src/lib/ledger.mjs`, `packages/bizsim-pack/src/lib/read.mjs`, `packages/bizsim-pack/scripts/bsim/commands/lifecycle.mjs`, `tests/cli/commands.spec.mjs`, `tests/cli/commands-errors.e2e.mjs`, `checks/test/suite-census.json`, `checks/release/artifact-manifest.json`, `_dist/安装手册.md`
 - 验收面: L3
 - 证据等级: deterministic test
 - 实际跑了什么: `node --test tests/cli/commands.spec.mjs tests/cli/commands-errors.e2e.mjs ...` (broad set green), `node checks/test/census.mjs`

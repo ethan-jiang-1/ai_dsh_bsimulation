@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { findSection, parseDocument, splitRow, tableOf } from './document.mjs';
 import { readState, sha256 } from './state.mjs';
-import { caseFiles, describeArtifactProblem, parseJsonObject, readJsonObject, readTextResult } from './read.mjs';
+import { caseFiles, describeArtifactProblem, describeReadFailure, parseJsonObject, readJsonObject, readTextResult } from './read.mjs';
 
 /** The digest of one candidate PLAN, used by PEV-C binding. */
 export function planDigest(runDir, candidateId) {
