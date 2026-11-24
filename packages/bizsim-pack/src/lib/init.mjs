@@ -5,6 +5,7 @@ import { packIdentity } from './pack-id.mjs';
 import { assertCaseRoot, packRoot, templateDir } from './paths.mjs';
 import { DEFAULT_LANGUAGE, RUN_TYPES, assertLanguage, newState, sha256, writeCurrent, writeStateAtomic } from './state.mjs';
 import { assertStructuralClean, parseDocument } from './document.mjs';
+import { sectionBody } from './md.mjs';
 
 function isDirEmpty(dir) {
   // bizsim-lint-allow no-raw-case-fs: pre-checks whether new run target directory is empty
@@ -209,6 +210,18 @@ export function writeRunMd(runDir, state, question = 'TBD in H0.') {
     assertStructuralClean(parseDocument(text));
   } catch (error) {
     throw new Error(`question cannot be written into RUN.md: ${error.message}`);
+  }
+  // A question that begins as structure is parsed as something else even when the
+  // document stays legal; refuse the shape before the round-trip check.
+  if (/^[ \t]{4,}/.test(String(question)) || /^#{1,6}\s/.test(String(question))
+    || /^<!--/.test(String(question)) || /^```/.test(String(question))) {
+    throw new Error(`question would be read as structure: ${JSON.stringify(String(question).slice(0, 40))}`);
+  }
+  // A legal document can still have swallowed the question: a heading-looking or
+  // comment-looking line parses cleanly but empties `## Decision question`.
+  const readBack = sectionBody(text, 'Decision question');
+  if (readBack === null || readBack.trim() !== String(question).trim()) {
+    throw new Error(`question cannot be written into RUN.md: "${String(question).slice(0, 40)}" would not read back from ## Decision question`);
   }
   // bizsim-lint-allow no-raw-case-fs: writes rendered RUN.md inside staging bundle
   fs.writeFileSync(file, text, 'utf8');

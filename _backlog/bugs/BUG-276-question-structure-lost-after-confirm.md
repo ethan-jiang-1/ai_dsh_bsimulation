@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P1
-fix: none
+fix: init-question-roundtrip
 ---
 
 # BUG-276: question-structure-lost-after-confirm
@@ -87,12 +87,55 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="a structural single-line question is refused or read back verbatim after H0 confirm" tests/cli/lifecycle.e2e.mjs` -> fail（`# Heading` 被接受但 `## Decision question` 读回空）
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-276-question-structure-lost-after-confirm`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/init.mjs a/packages/bizsim-pack/src/lib/init.mjs
+index 469f8781..ce2cc9e7 100644
+--- b/packages/bizsim-pack/src/lib/init.mjs
++++ a/packages/bizsim-pack/src/lib/init.mjs
+@@ -5,7 +5,6 @@ import { packIdentity } from './pack-id.mjs';
+ import { assertCaseRoot, packRoot, templateDir } from './paths.mjs';
+ import { DEFAULT_LANGUAGE, RUN_TYPES, assertLanguage, newState, sha256, writeCurrent, writeStateAtomic } from './state.mjs';
+ import { assertStructuralClean, parseDocument } from './document.mjs';
+-import { sectionBody } from './md.mjs';
+ 
+ function isDirEmpty(dir) {
+   // bizsim-lint-allow no-raw-case-fs: pre-checks whether new run target directory is empty
+@@ -211,18 +210,6 @@ export function writeRunMd(runDir, state, question = 'TBD in H0.') {
+   } catch (error) {
+     throw new Error(`question cannot be written into RUN.md: ${error.message}`);
+   }
+-  // A question that begins as structure is parsed as something else even when the
+-  // document stays legal; refuse the shape before the round-trip check.
+-  if (/^[ \t]{4,}/.test(String(question)) || /^#{1,6}\s/.test(String(question))
+-    || /^<!--/.test(String(question)) || /^```/.test(String(question))) {
+-    throw new Error(`question would be read as structure: ${JSON.stringify(String(question).slice(0, 40))}`);
+-  }
+-  // A legal document can still have swallowed the question: a heading-looking or
+-  // comment-looking line parses cleanly but empties `## Decision question`.
+-  const readBack = sectionBody(text, 'Decision question');
+-  if (readBack === null || readBack.trim() !== String(question).trim()) {
+-    throw new Error(`question cannot be written into RUN.md: "${String(question).slice(0, 40)}" would not read back from ## Decision question`);
+-  }
+   // bizsim-lint-allow no-raw-case-fs: writes rendered RUN.md inside staging bundle
+   fs.writeFileSync(file, text, 'utf8');
+ }
+diff --git b/packages/bizsim-pack/src/lib/read.mjs a/packages/bizsim-pack/src/lib/read.mjs
+index 73348ef4..5f84c33c 100644
+--- b/packages/bizsim-pack/src/lib/read.mjs
++++ a/packages/bizsim-pack/src/lib/read.mjs
+@@ -113,7 +113,7 @@ export function describeReadFailure(result) {
+ export function describeArtifactProblem(rel, result) {
+   if (result.status === 'absent') return `${rel} is missing`;
+   if (result.status === 'escaped') return `${rel} escapes the case`;
+-  if (result.status === 'corrupt') return `${rel} must be a JSON object`;
++  if (result.status === 'corrupt') return `${rel} is not valid JSON`;
+   return `${rel} is not a regular file`;
+ }
+ 
 ```
 
 ## 修复关联

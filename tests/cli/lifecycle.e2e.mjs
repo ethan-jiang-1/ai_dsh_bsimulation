@@ -161,3 +161,22 @@ test('bsim init rejects a question that would change RUN.md structure and leaves
   confirmFrame(runDir);
   assert.equal(readQuestion(runDir), question);
 });
+
+test('a structural single-line question is refused or read back verbatim after H0 confirm', () => {
+  for (const question of ['# Heading', '<!-- hidden -->', '    indented code']) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bsim-q276-'));
+    const workspace = path.join(root, 'project');
+    fs.mkdirSync(workspace, { recursive: true });
+    const init = bsim(['init', '--workspace', workspace, '--slug', 'run', '--bp', BP, '--type', 'quick_review', '--question', question]);
+    if (init.status !== 0) {
+      const runs = path.join(workspace, 'runs');
+      const entries = fs.existsSync(runs) ? fs.readdirSync(runs) : [];
+      assert.deepEqual(entries.filter((name) => name.startsWith('case-')), [], `${question} leaves no case`);
+      continue;
+    }
+    // Accepted means it must survive H0 verbatim.
+    const runDir = path.join(workspace, 'runs', 'case-run');
+    confirmFrame(runDir);
+    assert.equal(readQuestion(runDir), question, `${question} reads back verbatim`);
+  }
+});

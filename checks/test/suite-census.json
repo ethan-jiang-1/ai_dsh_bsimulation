@@ -271,7 +271,7 @@
     },
     "tests/cli/lifecycle.e2e.mjs": {
       "lane": "e2e",
-      "tests": 6
+      "tests": 7
     },
     "tests/cli/read-path.e2e.mjs": {
       "lane": "e2e",

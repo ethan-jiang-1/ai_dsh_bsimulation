@@ -113,7 +113,7 @@ export function describeReadFailure(result) {
 export function describeArtifactProblem(rel, result) {
   if (result.status === 'absent') return `${rel} is missing`;
   if (result.status === 'escaped') return `${rel} escapes the case`;
-  if (result.status === 'corrupt') return `${rel} is not valid JSON`;
+  if (result.status === 'corrupt') return `${rel} must be a JSON object`;
   return `${rel} is not a regular file`;
 }
 
