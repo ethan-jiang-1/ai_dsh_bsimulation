@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P1
 fix: cases-current-run-binding
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:0e462d08-db4f-4fd5-9c29-864c722677e9
+review_note: backlog:prove-red BUG-248 RED then GREEN; reviewer 0e462d08 CHANGES-REQUIRED then APPROVE after the route now always answers currentRun:null; 69/69 cockpit tests
 ---
 
 # BUG-248: cases-viewer-current-run-overwritten
