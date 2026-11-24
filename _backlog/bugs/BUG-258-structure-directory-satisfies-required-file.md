@@ -87,10 +87,10 @@ EOF
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/gates/structure.mjs a/packages/bizsim-pack/src/lib/gates/structure.mjs
-index 53e7bbc1..fa3b458c 100644
+index 177678fc..fa3b458c 100644
 --- b/packages/bizsim-pack/src/lib/gates/structure.mjs
 +++ a/packages/bizsim-pack/src/lib/gates/structure.mjs
-@@ -152,18 +152,9 @@ export function checkStructure(runDir) {
+@@ -152,19 +152,9 @@ export function checkStructure(runDir) {
    }
    const v8 = Boolean(state && Number.isInteger(state.run_schema_version) && state.run_schema_version >= 8);
    const required = v8 ? v8Required(state) : LEGACY_REQUIRED;
@@ -102,7 +102,8 @@ index 53e7bbc1..fa3b458c 100644
 -    if (kind === 'missing') errors.push(`missing ${rel}`);
 -    else if (kind !== 'file') {
 -      wrongType.push(rel);
--      errors.push(`${rel} is a ${kind === 'dir' ? 'directory' : kind}, not a regular file`);
+-      const label = kind === 'dir' ? 'a directory' : kind === 'unreadable' ? 'unreadable' : `a ${kind} entry`;
+-      errors.push(`${rel} is ${label}, not a regular file`);
 -    }
 +    if (!files.exists(path.join(runDir, rel))) errors.push(`missing ${rel}`);
    }
@@ -111,10 +112,10 @@ index 53e7bbc1..fa3b458c 100644
      // The record is compared even when the state lost its version: a record that
      // declares one is evidence against reading the run as legacy.
 diff --git b/packages/bizsim-pack/src/lib/read.mjs a/packages/bizsim-pack/src/lib/read.mjs
-index a6e0188d..947d8302 100644
+index 4441ed41..947d8302 100644
 --- b/packages/bizsim-pack/src/lib/read.mjs
 +++ a/packages/bizsim-pack/src/lib/read.mjs
-@@ -133,24 +124,6 @@ export function caseFiles(runDir) {
+@@ -136,25 +124,6 @@ export function caseFiles(runDir) {
      read(target) {
        return fs.readFileSync(contained(target), 'utf8');
      },
@@ -130,6 +131,7 @@ index a6e0188d..947d8302 100644
 -        stat = fs.lstatSync(resolved);
 -      } catch (error) {
 -        if (isMissingFsError(error)) return 'missing';
+-        if (error?.syscall) return 'unreadable';
 -        throw error;
 -      }
 -      if (stat.isFile()) return 'file';

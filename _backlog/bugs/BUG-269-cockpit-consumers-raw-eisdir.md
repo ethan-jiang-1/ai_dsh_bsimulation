@@ -81,7 +81,7 @@ EOF
 
 ```diff
 diff --git b/packages/bizsim-pack/src/cockpit/process.mjs a/packages/bizsim-pack/src/cockpit/process.mjs
-index 2ec38642..6aa7f335 100644
+index aadbd280..6aa7f335 100644
 --- b/packages/bizsim-pack/src/cockpit/process.mjs
 +++ a/packages/bizsim-pack/src/cockpit/process.mjs
 @@ -1,6 +1,6 @@
@@ -127,20 +127,23 @@ index 2ec38642..6aa7f335 100644
    }
  }
  
-@@ -135,10 +124,10 @@ function readVerdicts(runDir, errors) {
+@@ -135,8 +124,13 @@ function readVerdicts(runDir, errors) {
  }
  
  /** The candidate ids whose real `candidates/<id>/pev/c` lane the process may show. */
 -function candidateLaneIds(runDir, state, errors) {
+-  const set = safeComparisonSet(runDir, errors);
 +function candidateLaneIds(runDir, state) {
-   let set = null;
-   try {
--    set = safeComparisonSet(runDir, errors);
++  let set = null;
++  try {
 +    set = comparisonSet(runDir);
-   } catch {
-     set = null;
-   }
-@@ -152,7 +141,7 @@ function pevIterations(runDir, state, errors) {
++  } catch {
++    set = null;
++  }
+   if (set && set.length > 0) return set;
+   return state?.active_candidate ? [state.active_candidate] : [];
+ }
+@@ -147,7 +141,7 @@ function pevIterations(runDir, state, errors) {
    const lanes = [
      { dir: path.join(runDir, 'pev/a'), label: 'pev/a' },
      { dir: path.join(runDir, 'pev/c'), label: 'pev/c' },
@@ -149,7 +152,7 @@ index 2ec38642..6aa7f335 100644
        dir: path.join(runDir, 'candidates', id, 'pev/c'),
        label: `candidates/${id}/pev/c`,
      })),
-@@ -415,7 +404,7 @@ export function buildProcessDetail(runDir, state) {
+@@ -410,7 +404,7 @@ export function buildProcessDetail(runDir, state) {
    const artifacts = phaseArtifacts(runDir, state, verdicts, pev, errors);
    const basis = basisSummary(runDir, errors);
    const distribution = verdictDistribution(verdicts);
@@ -159,7 +162,7 @@ index 2ec38642..6aa7f335 100644
    const phases = phaseStates(state, hitl, exhausted).map((phase) => {
      const withGates = {
 diff --git b/packages/bizsim-pack/src/cockpit/projection.mjs a/packages/bizsim-pack/src/cockpit/projection.mjs
-index 6d7c9e92..b5df88a3 100644
+index 01e7d530..b5df88a3 100644
 --- b/packages/bizsim-pack/src/cockpit/projection.mjs
 +++ a/packages/bizsim-pack/src/cockpit/projection.mjs
 @@ -1,7 +1,7 @@
@@ -237,16 +240,39 @@ index 6d7c9e92..b5df88a3 100644
        dir: path.join(runDir, 'candidates', id, 'pev/c'),
        lane: 'c',
        candidate: id,
-@@ -215,7 +193,7 @@ function processLevel(runType) {
+@@ -215,16 +193,9 @@ function processLevel(runType) {
  }
  
  /** The checkpoint a human still owes, or null; exported for the cases home. */
 -export function pendingHitl(runDir, state, errors = []) {
 +export function pendingHitl(runDir, state) {
    const phase = state.phase;
-   const due = (type) => !latestDecision(runDir, type, DECISION_PHASES[type] ?? null);
+-  const due = (type) => {
+-    try {
+-      return !latestDecision(runDir, type, DECISION_PHASES[type] ?? null);
+-    } catch (error) {
+-      if (!isArtifactReadError(error)) throw error;
+-      return false;
+-    }
+-  };
++  const due = (type) => !latestDecision(runDir, type, DECISION_PHASES[type] ?? null);
    const options = (type) => DECISION_OPTIONS[type].join('|');
-@@ -236,7 +214,7 @@ export function pendingHitl(runDir, state, errors = []) {
+   if (phase === 'intake' && due('frame_run')) {
+     return { type: 'frame_run', phase, options: options('frame_run') };
+@@ -236,19 +207,14 @@ export function pendingHitl(runDir, state, errors = []) {
+     if (due('review_route')) {
+       return { type: 'review_route', phase, options: options('review_route') };
+     }
+-    let route = null;
+-    try {
+-      route = latestDecision(runDir, 'review_route', DECISION_PHASES.review_route);
+-    } catch (error) {
+-      if (!isArtifactReadError(error)) throw error;
+-    }
++    const route = latestDecision(runDir, 'review_route', DECISION_PHASES.review_route);
+     if (route?.option === 'candidates' && due('candidate_selection')) {
+       return { type: 'candidate_selection', phase, options: options('candidate_selection') };
+     }
    }
    // An exhausted candidate route must never look like a pending H2: the CLI
    // refuses the disposition, so presenting the four options would mislead.
@@ -255,7 +281,7 @@ index 6d7c9e92..b5df88a3 100644
    const exhausted = members !== null && retryExhausted(runDir, members);
    if (exhausted && (phase === 'reviewed' || phase === 'validated')) {
      return {
-@@ -252,19 +230,12 @@ export function pendingHitl(runDir, state, errors = []) {
+@@ -264,19 +230,12 @@ export function pendingHitl(runDir, state, errors = []) {
    return null;
  }
  
@@ -278,7 +304,7 @@ index 6d7c9e92..b5df88a3 100644
    if (members && retryExhausted(runDir, members)) {
      return ['retry cap exhausted: the candidate route is terminal-blocked; no H2 or FINAL in this run (human review or a new case)'];
    }
-@@ -287,15 +258,8 @@ export function buildProjection(runDir) {
+@@ -299,15 +258,8 @@ export function buildProjection(runDir) {
    const errors = status.errors.filter((error) => /^assessment\/DECISION\.json:|^state:/.test(error));
    const sources = sourceIds(runDir);
    if (sources === null) errors.push('basis/sources.json: unreadable or malformed');
@@ -296,7 +322,7 @@ index 6d7c9e92..b5df88a3 100644
    return {
      run: {
        id: state.run_id,
-@@ -312,7 +276,7 @@ export function buildProjection(runDir) {
+@@ -324,7 +276,7 @@ export function buildProjection(runDir) {
      process: {
        level: processLevel(state.run_type),
        steps: processEvidence(runDir, state),
@@ -306,10 +332,10 @@ index 6d7c9e92..b5df88a3 100644
        conditions: brief?.instrument?.validation?.conditions ?? [],
      },
 diff --git b/packages/bizsim-pack/src/lib/read.mjs a/packages/bizsim-pack/src/lib/read.mjs
-index a6e0188d..947d8302 100644
+index 4441ed41..947d8302 100644
 --- b/packages/bizsim-pack/src/lib/read.mjs
 +++ a/packages/bizsim-pack/src/lib/read.mjs
-@@ -104,15 +104,6 @@ export function describeReadFailure(result) {
+@@ -104,18 +104,6 @@ export function describeReadFailure(result) {
    }
  }
  
@@ -319,7 +345,10 @@ index a6e0188d..947d8302 100644
 - * @param {any} error
 - */
 -export function isArtifactReadError(error) {
--  return error?.name === 'GrammarError' || typeof error?.code === 'string';
+-  // An fs failure carries both a code and the syscall it failed in; a Node
+-  // TypeError also carries a code, and must stay a programming error.
+-  return error?.name === 'GrammarError'
+-    || (typeof error?.code === 'string' && typeof error?.syscall === 'string');
 -}
 -
  /**
