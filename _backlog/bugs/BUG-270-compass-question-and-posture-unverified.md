@@ -88,7 +88,7 @@ EOF
 
 ```diff
 diff --git b/packages/bizsim-pack/src/lib/gates/structure.mjs a/packages/bizsim-pack/src/lib/gates/structure.mjs
-index 37df966f..18fc56e2 100644
+index e224a76b..18fc56e2 100644
 --- b/packages/bizsim-pack/src/lib/gates/structure.mjs
 +++ a/packages/bizsim-pack/src/lib/gates/structure.mjs
 @@ -1,11 +1,8 @@
@@ -103,7 +103,7 @@ index 37df966f..18fc56e2 100644
  import { checkRecord } from './record.mjs';
  
  const LEGACY_REQUIRED = [
-@@ -51,39 +48,8 @@ const PHASE_ORDER = ['intake', 'framed', 'basis', 'simulated', 'reviewed', 'cand
+@@ -51,40 +48,8 @@ const PHASE_ORDER = ['intake', 'framed', 'basis', 'simulated', 'reviewed', 'cand
  const LONG_RUNS = ['stress_test', 'decision_review'];
  
  /** CURRENT.md must agree with every field it derives from state (BUG-142). */
@@ -117,8 +117,9 @@ index 37df966f..18fc56e2 100644
 -    if (seen.has(row.key)) errors.push(`CURRENT.md repeats the ${row.key} line`);
 -    else seen.add(row.key);
 -  }
+-  const versionedRun = Number.isInteger(state.run_schema_version);
 -  const posture = compassValue(compass, 'posture');
--  if (posture !== null && runDir) {
+-  if (versionedRun && posture !== null && runDir) {
 -    let expectedPosture = null;
 -    try {
 -      expectedPosture = postureSummary(runDir);
@@ -129,7 +130,7 @@ index 37df966f..18fc56e2 100644
 -      errors.push('CURRENT.md posture is not derived from state.json (posture mismatch)');
 -    }
 -  }
--  if (runDir) {
+-  if (versionedRun && runDir) {
 -    const question = /## Question\n\n([\s\S]*?)\n\n## /.exec(String(compass));
 -    let expectedQuestion = null;
 -    try {
@@ -144,7 +145,7 @@ index 37df966f..18fc56e2 100644
    const expected = [
      ['phase', state.phase],
      ['run_type', state.run_type],
-@@ -191,13 +157,11 @@ export function checkStructure(runDir) {
+@@ -192,13 +157,11 @@ export function checkStructure(runDir) {
    const wrongType = [];
    for (const rel of required) {
      const kind = files.kind(path.join(runDir, rel));
@@ -160,7 +161,7 @@ index 37df966f..18fc56e2 100644
      }
    }
    if (wrongType.length > 0) return { ok: false, errors };
-@@ -219,7 +183,7 @@ export function checkStructure(runDir) {
+@@ -220,7 +183,7 @@ export function checkStructure(runDir) {
        if (actual !== state.bp_sha256) errors.push('input/BP.md does not match bp_sha256');
      }
      const current = path.join(runDir, 'CURRENT.md');

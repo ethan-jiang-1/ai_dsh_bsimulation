@@ -21,6 +21,7 @@
 - 证据坐标: `tests/lib/gates/brief.e2e.mjs`, `tests/lib/run/state.e2e.mjs`
 - 先红检查: 两个新回归在修复前失败（多行标量被接受、CURRENT.md 的伪造未报），修复后 130/130
 - 未执行的检查: 全量 test/mutants/verify（本批收尾统一执行）
+- 审查修正: 独立审查（subagent `a3ff5b4f`，APPROVE）指出新的 posture/Question 检查未按 `versioned` 收口（legacy 手写 compass 会误报）、目录豁免未写进 spec；已在同一 change 内按 `versioned` 收口并在 delta 里写明目录契约
 
 ## Deviation Register
 
