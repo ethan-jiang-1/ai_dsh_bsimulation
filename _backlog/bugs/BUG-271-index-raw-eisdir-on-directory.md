@@ -84,10 +84,10 @@ EOF
 
 ```diff
 diff --git b/packages/bizsim-pack/scripts/bsim/commands/runs.mjs a/packages/bizsim-pack/scripts/bsim/commands/runs.mjs
-index f15310fb..048c4a62 100644
+index a4779376..048c4a62 100644
 --- b/packages/bizsim-pack/scripts/bsim/commands/runs.mjs
 +++ a/packages/bizsim-pack/scripts/bsim/commands/runs.mjs
-@@ -179,13 +179,7 @@ export const index = {
+@@ -179,19 +179,8 @@ export const index = {
        '',
      ];
      const runSetFiles = caseFiles(runsRoot);
@@ -98,10 +98,17 @@ index f15310fb..048c4a62 100644
 -      throw new Error(`refusing to overwrite ${path.join(runsRoot, 'INDEX.md')}: INDEX.md is ${label}, not a file`);
 -    }
 -    if (indexKind === 'file') {
+-      let current;
+-      try {
+-        current = runSetFiles.read('INDEX.md');
+-      } catch (error) {
+-        throw new Error(`refusing to overwrite ${path.join(runsRoot, 'INDEX.md')}: INDEX.md is unreadable (${error.message})`);
+-      }
 +    if (runSetFiles.exists('INDEX.md')) {
-       const current = runSetFiles.read('INDEX.md');
++      const current = runSetFiles.read('INDEX.md');
        if (!current.startsWith('# Cases (derived)\n')) {
          throw new Error(`refusing to overwrite ${path.join(runsRoot, 'INDEX.md')}: not a generated case index; move it or choose another workspace`);
+       }
 ```
 
 ## 修复关联
