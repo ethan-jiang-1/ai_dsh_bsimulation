@@ -77,17 +77,19 @@ EOF
 
 ```diff
 diff --git b/packages/bizsim-pack/scripts/bsim/commands/ledger.mjs a/packages/bizsim-pack/scripts/bsim/commands/ledger.mjs
-index 7a11d87b..4e020727 100644
+index 0c586087..4e020727 100644
 --- b/packages/bizsim-pack/scripts/bsim/commands/ledger.mjs
 +++ a/packages/bizsim-pack/scripts/bsim/commands/ledger.mjs
-@@ -104,12 +104,6 @@ export const trace = {
+@@ -104,14 +104,6 @@ export const trace = {
    },
    run({ positional, flags }) {
      validateFlags(flags, trace.flags);
 -    if (flags.tail !== undefined) {
 -      const raw = String(flags.tail).trim();
--      if (!/^\d+$/.test(raw)) {
--        throw new Error(`--tail must be a non-negative integer (got "${raw}")`);
+-      // The renderer treats the value as a positive count; validate the same rule
+-      // here so a typo or `0` names the flag instead of silently defaulting.
+-      if (!/^[1-9]\d{0,5}$/.test(raw)) {
+-        throw new Error(`--tail must be a positive integer (got "${raw}")`);
 -      }
 -    }
      const runDir = requireDir(positional[1]);
