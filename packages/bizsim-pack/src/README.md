@@ -21,7 +21,7 @@ behavior, then follow its imports; do not read all of `src/`.
 
 | Group | Modules | Owns |
 |---|---|---|
-| `run` | `state.mjs`, `check.mjs`, `init.mjs`, `ledger.mjs`, `decisions.mjs`, `digest.mjs`, `posture.mjs`, `run-settings.mjs`, `paths.mjs`, `workspace.mjs`, `setup-record.mjs`, `navigation.mjs` | phases, one writer, decisions, init, the posture table, workspace default settings, canonical paths, workspace/run-set resolution, deployment record read, `CURRENT.md` and the route-aware entry skill |
+| `run` | `state.mjs`, `check.mjs`, `init.mjs`, `ledger.mjs`, `decisions.mjs`, `digest.mjs`, `posture.mjs`, `run-settings.mjs`, `paths.mjs`, `workspace.mjs`, `setup-record.mjs`, `navigation.mjs`, `run-question.mjs` | phases, one writer, decisions, init, the posture table, workspace default settings, canonical paths, workspace/run-set resolution, deployment record read, `CURRENT.md` and the route-aware entry skill |
 | `gates` | `gates/*.mjs` (one file per gate) | the run-gate checks; registry is `check.mjs` |
 | `case` | `pack-id.mjs`, `compat.mjs`, `case-create.mjs`, `case-ops.mjs`, `case-adopt.mjs`, `case-export.mjs`, `case-tar.mjs`, `case-archive.mjs` | pack identity, accept/migrate, shared case-input rules, shared case operation skeletons, staged adopt, export/import, archive |
 | `delivery` | `publish.mjs`, `brief.mjs` (public facade), `brief-core.mjs`, `brief-readiness.mjs`, `brief-render.mjs`, `pack.mjs`, `manual.mjs` | FINAL/publish readiness, brief schema/validation, derived readiness, rendering, one-page pack, run-manual drift |

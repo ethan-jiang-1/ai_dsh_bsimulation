@@ -62,6 +62,7 @@ block instead of scanning the whole table.
 | cockpit | A cockpit document degrades an unreadable artifact | `tests/lib/cockpit/cockpit-process.spec.mjs` :: the process and projection documents report a directory artifact as unreadable instead of throwing |
 | cockpit | The cockpit buckets a verdict through the gate vocabulary | `tests/lib/cockpit/cockpit-process.spec.mjs` :: the process and projection documents report a directory artifact as unreadable instead of throwing |
 | cockpit | A settings POST is validated before it is normalized | `tests/lib/run/run-settings.spec.mjs` :: a POST carrying an unknown enum value is refused and leaves the file unchanged |
+| cockpit | A process step's state is derived from its artifact kind | `tests/lib/cockpit/cockpit-process.spec.mjs` :: the process steps report unreadable, not ran, when an artifact is a directory |
 | decision-brief | FINAL is the sole terminal deliverable | `tests/cli/lifecycle.e2e.mjs` :: a compliant quick_review reaches closed |
 | decision-brief | FINAL cites evidence and a human decision | `tests/lib/gates/artifact-gates.spec.mjs` :: final gate requires a real DEC reference and non-empty open gaps |
 | decision-brief | FINAL outcome matches the disposition | `tests/lib/gates/did-settlement.e2e.mjs` :: FINAL outcome cannot contradict the disposition |
@@ -111,6 +112,7 @@ block instead of scanning the whole table.
 | distribution | The shipped surface has one owner | `tests/lib/case/shipped-surface.e2e.mjs` :: shippedFiles matches pnpm pack --dry-run --json for the live manifest |
 | distribution | Shipped carriers name the phase and gate contract | `tests/contracts/carrier-consistency.spec.mjs` :: every phase reachable from the state model is reachable from a shipped Lead skill |
 | distribution | A case's agent identity is the whole tuple | `tests/lib/gates/agent-pack.e2e.mjs` :: a different agent_pack name or asset digest is a mismatch |
+| distribution | The decision page never renders a case scalar as structure | `tests/lib/delivery/pack.e2e.mjs` :: a brief the gate rejects renders as degraded, never as a clean page |
 | expert-panel | Rubric precedes verdicts | `tests/lib/gates/artifact-gates.spec.mjs` :: panel gate requires the brief to name Basis and scenario inputs |
 | expert-panel | Verdicts are independent and structured | `tests/lib/gates/artifact-gates.spec.mjs` :: panel gate rejects content-free verdicts |
 | expert-panel | The chair preserves dissent | human: PANEL.md is prose; the H1 reviewer decides whether dissent survived, and the gate only requires the file. |
@@ -164,6 +166,7 @@ block instead of scanning the whole table.
 | run-gates | A panel seat is a distinct lens with a declared verdict | `tests/lib/gates/artifact-gates.spec.mjs` :: panel needs three distinct lenses, not three files |
 | run-gates | A lane iteration number names exactly one directory | `tests/lib/gates/artifact-gates.spec.mjs` :: pev rejects two lane directories that name the same numeric iteration |
 | run-gates | CURRENT.md is derived, singular, and complete | `tests/lib/run/state.e2e.mjs` :: CURRENT.md fails when the Question or posture diverges and when a field repeats |
+| run-gates | The compass Gate line is derived from the gate owner | `tests/lib/run/state.e2e.mjs` :: the compass Gate line names exactly the gates phaseGates returns |
 | deployment | Setup resolves the default workspace | `tests/cli/setup.e2e.mjs` :: setup --create makes a missing workspace and refuses without it |
 | deployment | Run-set discovery resolves a workspace | `tests/cli/read-path.e2e.mjs` :: an explicit workspace resolves to its runs container |
 | deployment | bsim start resolves a workspace and launches the profile | `tests/cli/start.e2e.mjs` :: start --dry-run plans the native profile launch with BSIM_WORKSPACE |
@@ -262,6 +265,9 @@ block instead of scanning the whole table.
 | run-protocol | A path target is a string without NUL | `tests/lib/run/paths.spec.mjs` :: assertContainedPath rejects a non-string and a NUL-bearing target |
 | run-protocol | A case archive excludes DSH session logs | `tests/cli/export.e2e.mjs` :: export never includes a DSH session log even when one sits inside the case |
 | run-protocol | A CLI command refuses a malformed flag or a wrong-kind artifact by name | `tests/cli/runs.e2e.mjs` :: index refuses a directory or unreadable INDEX.md with a named error |
+| run-protocol | A command names a missing or unreadable artifact | `tests/cli/commands.spec.mjs` :: digest and calc name a missing artifact instead of leaking ENOENT |
+| run-protocol | A machine fact precedes the user note in a decision row | `tests/lib/run/human-control.e2e.mjs` :: a note cannot shadow the recorded basis_digest |
+| run-protocol | An accepted question reads back verbatim | `tests/cli/lifecycle.e2e.mjs` :: a structural single-line question is refused or read back verbatim after H0 confirm |
 | scenario-model | Scenarios include a base and an alternative | `tests/lib/gates/scenario.spec.mjs` :: scenario matrix needs a base, or a base-only reason |
 | scenario-model | Derived metrics are computed, not narrated | `tests/lib/gates/scenario.spec.mjs` :: derived metrics need a formula and a B-* input |
 | scenario-model | Derived metrics use a registered formula | `tests/lib/method/calc.spec.mjs` :: the registered formulas compute their declared values |
