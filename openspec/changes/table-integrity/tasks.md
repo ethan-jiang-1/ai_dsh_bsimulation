@@ -21,6 +21,7 @@
 - 证据坐标: `tests/lib/gates/artifact-gates.spec.mjs`, `tests/lib/gates/frame-binding.spec.mjs`
 - 先红检查: 两个新回归在修复前失败（drift 未报、重复未报），修复后 114/114
 - 未执行的检查: 全量 test/mutants/verify（本批收尾统一执行）
+- 审查修正: 独立审查（subagent `17f5140b`，APPROVE）指出跨视图比较对反引号/空白过于字面；已在同一 change 内归一（去反引号、折叠空白）后比较；release re-cut 的 `f8392d26` 属本 change 的产物重切
 
 ## Deviation Register
 

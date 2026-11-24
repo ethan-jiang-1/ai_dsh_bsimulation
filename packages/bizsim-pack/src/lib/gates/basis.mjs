@@ -233,8 +233,10 @@ export function checkBasis(runDir) {
     for (const field of DECLARED) {
       const column = table.headers.indexOf(field);
       if (column < 0) continue;
-      const left = String(item[field] ?? '').trim();
-      const right = String(row[column] ?? '').trim();
+      // Authored cells may wrap a value in backticks or pad it; compare the value.
+      const cellValue = (raw) => String(raw ?? '').replace(/`/g, '').replace(/\s+/g, ' ').trim();
+      const left = cellValue(item[field]);
+      const right = cellValue(row[column]);
       if (left !== right) errors.push(`${id} basis.json ${field} "${left}" != Basis Items "${right}"`);
     }
   }
