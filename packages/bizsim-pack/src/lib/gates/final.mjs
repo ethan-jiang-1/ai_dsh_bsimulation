@@ -177,10 +177,16 @@ export function checkFinal(runDir) {
 
   if (v9) {
     // A gate returns data: a malformed FINAL is an error row, never a raw throw.
+    // `regionDigest` parses the region body, so it must sit inside the same try
+    // as `readRegion`; a G11 body is exactly the BUG-251 class.
     let region = null;
+    let actual = null;
+    let threw = false;
     try {
       region = readRegion(text);
+      if (region) actual = regionDigest(text);
     } catch (error) {
+      threw = true;
       errors.push(`FINAL: ${error.message}`);
     }
     if (region) {
@@ -188,10 +194,10 @@ export function checkFinal(runDir) {
       try { ({ brief } = readBrief(runDir)); } catch { brief = null; }
       if (!brief) {
         errors.push('FINAL brief digest cannot be checked: assessment/DECISION.json is missing or invalid');
-      } else if (regionDigest(text) !== briefDigest(runDir, brief)) {
+      } else if (actual !== null && actual !== briefDigest(runDir, brief)) {
         errors.push('FINAL brief digest does not match the authored brief (re-render with bsim brief --write)');
       }
-    } else if (!errors.some((line) => line.startsWith('FINAL:'))) {
+    } else if (!threw) {
       errors.push('FINAL has no marked decision-brief region');
     }
   }

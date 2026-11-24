@@ -602,3 +602,29 @@ test('writeBrief preserves inline-code mentions and escapes change-table pipes c
   assert.equal(malformed.ok, false);
   assert.match(malformed.errors.join('; '), /G4|fence/);
 });
+
+test('the final gate returns an error row for a malformed region body instead of throwing', () => {
+  const runDir = assessedRun();
+  mutateState(runDir, (state) => { state.phase = 'reviewed'; });
+  appendDecision(runDir, { type: 'candidate_disposition', option: 'adopt' });
+  writeFinal(runDir);
+  const healthy = runGate(runDir, 'final');
+  assert.equal(healthy.ok, true, healthy.errors.join('; '));
+
+  const final = path.join(runDir, 'deliverables/FINAL.md');
+  const text = fs.readFileSync(final, 'utf8');
+  const wide = `${REGION_START}\n\n| a | b |\n|---|---|\n| 1 | 2 | 3 |\n`;
+  fs.writeFileSync(final, text.replace(REGION_START, wide), 'utf8');
+  let gate;
+  assert.doesNotThrow(() => { gate = runGate(runDir, 'final'); }, 'a malformed region body is an error row, not a throw');
+  assert.equal(gate.ok, false);
+  assert.match(gate.errors.join('; '), /G11|FINAL:/);
+});
+
+test('a byte-order mark does not shift the region offset', () => {
+  const bom = `\uFEFF${REGION_START}\n## Decision brief\n\n${REGION_END}\n`;
+  const region = readRegion(bom);
+  assert.ok(region);
+  assert.equal(region.start, 1, 'the BOM is not part of the marker offset');
+  assert.ok(region.body.includes('## Decision brief'));
+});

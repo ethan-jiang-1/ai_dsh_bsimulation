@@ -62,11 +62,13 @@ export function readRegion(documentText) {
     }
   }
   if (startSlice < 0) return null;
-  const startInLine = lines[startSlice].indexOf(REGION_START);
+  // Offsets come from the raw slices: `normalizeLines` strips a BOM, so a
+  // marker on line 0 of a BOM document would shift by one.
+  const startInLine = slices[startSlice].line.indexOf(REGION_START);
   const start = slices[startSlice].start + startInLine;
   for (let index = startSlice; index < slices.length; index += 1) {
     if (!markerAt(index, REGION_END)) continue;
-    const hit = lines[index].indexOf(REGION_END);
+    const hit = slices[index].line.indexOf(REGION_END);
     const endOffset = slices[index].start + hit;
     return {
       start,
