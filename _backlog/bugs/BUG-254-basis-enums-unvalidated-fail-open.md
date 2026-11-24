@@ -84,7 +84,7 @@ EOF
 
 ## 本该红的检查
 
-`tests/lib/gates/basis.spec.mjs` 有未知 `status` 的负例，但没有未知 `role` / `materiality` / `use_mode` 的负例，也没有一条断言把"`decision_critical` 的拼写变体不得放宽路由规则"写死。`docs/design/30-simulation-method.md` 已把三个枚举逐条列出，因此这不是"规格没写"，而是"门禁没查"。
+`tests/lib/gates/artifact-gates.spec.mjs` 有未知 `status` 的负例，但没有未知 `role` / `materiality` / `use_mode` 的负例，也没有一条断言把"`decision_critical` 的拼写变体不得放宽路由规则"写死。`docs/design/30-simulation-method.md` 已把三个枚举逐条列出，因此这不是"规格没写"，而是"门禁没查"。
 
 ## 修复编组
 
@@ -95,8 +95,8 @@ EOF
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/basis.spec.mjs` :: `basis gate names an unknown role, materiality, and use_mode instead of silently disabling its critical rules`
-- boundary: `tests/lib/gates/basis.spec.mjs`、`tests/lib/gates/artifact-gates.spec.mjs`、`tests/lib/gates/grammar-corpus.spec.mjs` 与 `tests/cli/brief.e2e.mjs` 保持绿色。
+- 永久回归: `tests/lib/gates/artifact-gates.spec.mjs` :: `basis gate names an unknown role, materiality, and use_mode instead of silently disabling its critical rules`
+- boundary: `tests/lib/gates/artifact-gates.spec.mjs`、`tests/lib/gates/artifact-gates.spec.mjs`、`tests/lib/gates/grammar-corpus.spec.mjs` 与 `tests/cli/brief.e2e.mjs` 保持绿色。
 
 ## 红绿证据
 
@@ -113,5 +113,5 @@ EOF
 
 - `packages/bizsim-pack/src/lib/gates/basis.mjs`（`checkRoute`, `checkFrameRef`, 必填列循环）
 - `docs/design/30-simulation-method.md`（枚举权威）
-- `tests/lib/gates/basis.spec.mjs`
+- `tests/lib/gates/artifact-gates.spec.mjs`
 - fix change: 待开（建议 `basis-enum-and-frame-ref-scope`）

@@ -93,7 +93,7 @@ EOF
 
 ## 本该红的检查
 
-`tests/lib/gates/basis.spec.mjs` 与 `tests/lib/gates/grammar-corpus.spec.mjs` 覆盖了 `frame_ref` 的"必须存在"和"必须能解析"，没有一条负例把"非 constraint/decision_preference 的行不得携带 frame_ref"写进断言；`docs/design/85-artifact-grammar.md` 也不负责列语义，所以这条只在 spec 里写着、没有实现也没有测试。
+`tests/lib/gates/frame-binding.spec.mjs` 与 `tests/lib/gates/grammar-corpus.spec.mjs` 覆盖了 `frame_ref` 的"必须存在"和"必须能解析"，没有一条负例把"非 constraint/decision_preference 的行不得携带 frame_ref"写进断言；`docs/design/85-artifact-grammar.md` 也不负责列语义，所以这条只在 spec 里写着、没有实现也没有测试。
 
 ## 修复编组
 
@@ -104,8 +104,8 @@ EOF
 
 ## 修好判据
 
-- 永久回归: `tests/lib/gates/basis.spec.mjs` :: `a non-frame role with a resolvable frame_ref fails the basis gate`
-- boundary: `tests/lib/gates/basis.spec.mjs` 里既有的 `frame_ref` 用例（缺失、未知、v3 以下不要求）与 `tests/lib/gates/artifact-gates.spec.mjs` 全部保持绿色。
+- 永久回归: `tests/lib/gates/frame-binding.spec.mjs` :: `a non-frame role with a resolvable frame_ref fails the basis gate`
+- boundary: `tests/lib/gates/frame-binding.spec.mjs` 里既有的 `frame_ref` 用例（缺失、未知、v3 以下不要求）与 `tests/lib/gates/artifact-gates.spec.mjs` 全部保持绿色。
 
 ## 红绿证据
 
@@ -121,5 +121,5 @@ EOF
 ## 修复关联
 
 - `packages/bizsim-pack/src/lib/gates/basis.mjs`（`checkFrameRef`）
-- `tests/lib/gates/basis.spec.mjs`
+- `tests/lib/gates/frame-binding.spec.mjs`
 - fix change: 待开（建议 `basis-enum-and-frame-ref-scope`，与 `BUG-254` 同一 change）
