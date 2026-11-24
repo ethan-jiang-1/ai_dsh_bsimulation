@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: artifact-read-diagnostics
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:84b88531-8be5-4684-bc00-d74065de8bb1
+review_note: backlog:prove-red BUG-277 RED then GREEN; reviewer 84b88531 raised the non-regular-artifact errno gap; fixed with describeArtifactProblem (no errno), portable status messages, and a directory-artifact regression
 ---
 
 # BUG-277: digest-calc-raw-enoent

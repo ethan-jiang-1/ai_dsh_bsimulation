@@ -1,8 +1,12 @@
 ---
-status: 已落修
+status: 已修
 opened: 2026-11-24
 severity: P2
 fix: artifact-read-diagnostics
+review: agent
+reviewed: 2026-11-24
+reviewer: subagent:84b88531-8be5-4684-bc00-d74065de8bb1
+review_note: backlog:prove-red BUG-278 RED then GREEN; status names a wrong-kind compass artifact and exits 2
 ---
 
 # BUG-278: status-raw-eisdir
