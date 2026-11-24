@@ -11,7 +11,7 @@ import { mutateState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
 import { basisDigest } from '../../../packages/bizsim-pack/src/lib/digest.mjs';
 import { checkAuthorize } from '../../../packages/bizsim-pack/src/lib/gates/authorize.mjs';
 import { V9_FINAL_SECTIONS } from '../../../packages/bizsim-pack/src/lib/gates/final.mjs';
-import { confirmFrame, writeAssessment, writeBasis, writeFinal, writePevLane, writeScenarios } from '../../helpers/run.mjs';
+import { confirmFrame, defaultBasisRow, writeAssessment, writeBasis, writeFinal, writeFrame, writePevLane, writeScenarios } from '../../helpers/run.mjs';
 import { BP, at } from '../../helpers/paths.mjs';
 
 const bp = BP;
@@ -886,3 +886,46 @@ test('appendContained refuses a symlinked leaf via O_NOFOLLOW and leaves outside
   );
 });
 
+
+test('basis gate names an unknown role, materiality, and use_mode instead of silently disabling its critical rules', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeFrame(runDir);
+  writeBasis(runDir, [defaultBasisRow()]);
+  const healthy = runGate(runDir, 'basis');
+  assert.equal(healthy.ok, true, healthy.errors.join('; '));
+
+  // A materiality variant must not slip past the decision-critical routing rule.
+  const critical = defaultBasisRow('B-002');
+  critical[7] = 'Decision_Critical';
+  critical[9] = 'missing';
+  critical[11] = 'none';
+  writeBasis(runDir, [defaultBasisRow(), critical]);
+  const routing = runGate(runDir, 'basis');
+  assert.equal(routing.ok, false);
+  assert.match(routing.errors.join('; '), /B-002 has unknown materiality "Decision_Critical"/);
+
+  // A role variant must not slip past the frame_ref requirement.
+  const role = defaultBasisRow('B-003');
+  role[1] = 'Constraint';
+  writeBasis(runDir, [defaultBasisRow(), role]);
+  const roles = runGate(runDir, 'basis');
+  assert.equal(roles.ok, false);
+  assert.match(roles.errors.join('; '), /B-003 has unknown role "Constraint"/);
+
+  // A use_mode variant is a spelling error, not a mode.
+  const mode = defaultBasisRow('B-004');
+  mode[8] = 'Base';
+  writeBasis(runDir, [defaultBasisRow(), mode]);
+  const modes = runGate(runDir, 'basis');
+  assert.equal(modes.ok, false);
+  assert.match(modes.errors.join('; '), /B-004 has unknown use_mode "Base"/);
+
+  // Every legal enum value still passes.
+  const legal = defaultBasisRow('B-005');
+  legal[1] = 'market_fact';
+  legal[7] = 'supporting';
+  legal[8] = 'sensitivity';
+  writeBasis(runDir, [defaultBasisRow(), legal]);
+  const ok = runGate(runDir, 'basis');
+  assert.equal(ok.ok, true, ok.errors.join('; '));
+});

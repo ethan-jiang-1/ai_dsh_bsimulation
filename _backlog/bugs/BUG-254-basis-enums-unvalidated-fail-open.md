@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P1
-fix: none
+fix: basis-row-enumeration-and-frame-ref
 ---
 
 # BUG-254: basis-enums-unvalidated-fail-open
@@ -101,12 +101,60 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="basis gate names an unknown role, materiality, and use_mode instead of silently disabling its critical rules" tests/lib/gates/artifact-gates.spec.mjs` -> fail
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-254-basis-enums-unvalidated-fail-open`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/gates/basis.mjs a/packages/bizsim-pack/src/lib/gates/basis.mjs
+index f6926df6..67661a4d 100644
+--- b/packages/bizsim-pack/src/lib/gates/basis.mjs
++++ a/packages/bizsim-pack/src/lib/gates/basis.mjs
+@@ -78,28 +73,6 @@ function checkFrameRef(errors, label, role, ref, frame) {
+   if (!ids.has(value)) errors.push(`${label} frame_ref "${value}" is not in frame/GOAL.md`);
+ }
+ 
+-/** The closed enums `role`, `materiality`, and `use_mode` declare. */
+-const ROLES = ['bp_claim', 'bp_number', 'assumption', 'constraint', 'market_fact', 'operating_rule', 'decision_preference', 'evidence_gap', 'derived_metric'];
+-const MATERIALITIES = ['decision_critical', 'scenario_material', 'supporting'];
+-const USE_MODES = ['base', 'scenario', 'sensitivity', 'blocked'];
+-
+-/**
+- * A spelling variant is neither legal nor rule-triggering: `checkRoute` and
+- * `checkFrameRef` match exact strings, so an unvalidated "Decision_Critical"
+- * would silently disable the rule it was meant to trigger. Fail closed instead.
+- */
+-function checkEnums(errors, label, role, materiality, useMode) {
+-  const fields = [
+-    ['role', role, ROLES],
+-    ['materiality', materiality, MATERIALITIES],
+-    ['use_mode', useMode, USE_MODES],
+-  ];
+-  for (const [name, value, allowed] of fields) {
+-    const text = String(value ?? '').trim();
+-    if (text !== '' && !allowed.includes(text)) errors.push(`${label} has unknown ${name} "${text}"`);
+-  }
+-}
+-
+ /** The route rule shared by the Markdown row and the JSON item. */
+ function checkRoute(errors, id, status, materiality, route) {
+   if (status && !STATUSES.includes(status)) errors.push(`${id} has unknown status "${status}"`);
+@@ -150,7 +123,6 @@ export function checkBasis(runDir) {
+           errors.push(`${id} has no ${name}`);
+         }
+       }
+-      checkEnums(errors, id, row[columns.role], row[columns.materiality], row[columns.use_mode]);
+       if (requireFrame) {
+         checkFrameRef(errors, id, row[columns.role], frameColumn >= 0 ? row[frameColumn] : '', frame);
+       }
+@@ -197,7 +169,6 @@ export function checkBasis(runDir) {
+               errors.push(`${label} has no ${key}`);
+             }
+           }
+-          checkEnums(errors, label, item.role, item.materiality, item.use_mode);
+           if (requireFrame) {
+             if (typeof item.frame_ref !== 'string') errors.push(`${label} has no frame_ref`);
+             else checkFrameRef(errors, label, item.role, item.frame_ref, frame);
 ```
 
 ## 修复关联

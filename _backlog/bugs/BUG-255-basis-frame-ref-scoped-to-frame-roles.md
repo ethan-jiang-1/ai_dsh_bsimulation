@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: basis-row-enumeration-and-frame-ref
 ---
 
 # BUG-255: basis-frame-ref-scoped-to-frame-roles
@@ -110,12 +110,27 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="a non-frame role with a resolvable frame_ref fails the basis gate" tests/lib/gates/frame-binding.spec.mjs` -> fail
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-255-basis-frame-ref-scoped-to-frame-roles`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/lib/gates/basis.mjs a/packages/bizsim-pack/src/lib/gates/basis.mjs
+index f6926df6..67661a4d 100644
+--- b/packages/bizsim-pack/src/lib/gates/basis.mjs
++++ a/packages/bizsim-pack/src/lib/gates/basis.mjs
+@@ -64,11 +64,6 @@ function checkFrameRef(errors, label, role, ref, frame) {
+     if (FRAME_ROLES.includes(roleName)) errors.push(`${label} has no frame_ref for role ${roleName}`);
+     return;
+   }
+-  // Spec: "Any non-empty frame_ref SHALL resolve; other roles SHALL leave it empty."
+-  if (roleName !== '' && !FRAME_ROLES.includes(roleName)) {
+-    errors.push(`${label} has a frame_ref for role ${roleName}, which must be empty`);
+-    return;
+-  }
+   const match = /^(FC|DP)-\d+$/.exec(value);
+   if (!match) {
+     errors.push(`${label} frame_ref "${value}" is not an FC-* or DP-* id`);
 ```
 
 ## 修复关联

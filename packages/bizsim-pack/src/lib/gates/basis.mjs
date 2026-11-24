@@ -64,6 +64,11 @@ function checkFrameRef(errors, label, role, ref, frame) {
     if (FRAME_ROLES.includes(roleName)) errors.push(`${label} has no frame_ref for role ${roleName}`);
     return;
   }
+  // Spec: "Any non-empty frame_ref SHALL resolve; other roles SHALL leave it empty."
+  if (roleName !== '' && !FRAME_ROLES.includes(roleName)) {
+    errors.push(`${label} has a frame_ref for role ${roleName}, which must be empty`);
+    return;
+  }
   const match = /^(FC|DP)-\d+$/.exec(value);
   if (!match) {
     errors.push(`${label} frame_ref "${value}" is not an FC-* or DP-* id`);
@@ -71,6 +76,28 @@ function checkFrameRef(errors, label, role, ref, frame) {
   }
   const ids = match[1] === 'FC' ? frame.FC : frame.DP;
   if (!ids.has(value)) errors.push(`${label} frame_ref "${value}" is not in frame/GOAL.md`);
+}
+
+/** The closed enums `role`, `materiality`, and `use_mode` declare. */
+const ROLES = ['bp_claim', 'bp_number', 'assumption', 'constraint', 'market_fact', 'operating_rule', 'decision_preference', 'evidence_gap', 'derived_metric'];
+const MATERIALITIES = ['decision_critical', 'scenario_material', 'supporting'];
+const USE_MODES = ['base', 'scenario', 'sensitivity', 'blocked'];
+
+/**
+ * A spelling variant is neither legal nor rule-triggering: `checkRoute` and
+ * `checkFrameRef` match exact strings, so an unvalidated "Decision_Critical"
+ * would silently disable the rule it was meant to trigger. Fail closed instead.
+ */
+function checkEnums(errors, label, role, materiality, useMode) {
+  const fields = [
+    ['role', role, ROLES],
+    ['materiality', materiality, MATERIALITIES],
+    ['use_mode', useMode, USE_MODES],
+  ];
+  for (const [name, value, allowed] of fields) {
+    const text = String(value ?? '').trim();
+    if (text !== '' && !allowed.includes(text)) errors.push(`${label} has unknown ${name} "${text}"`);
+  }
 }
 
 /** The route rule shared by the Markdown row and the JSON item. */
@@ -123,6 +150,7 @@ export function checkBasis(runDir) {
           errors.push(`${id} has no ${name}`);
         }
       }
+      checkEnums(errors, id, row[columns.role], row[columns.materiality], row[columns.use_mode]);
       if (requireFrame) {
         checkFrameRef(errors, id, row[columns.role], frameColumn >= 0 ? row[frameColumn] : '', frame);
       }
@@ -169,6 +197,7 @@ export function checkBasis(runDir) {
               errors.push(`${label} has no ${key}`);
             }
           }
+          checkEnums(errors, label, item.role, item.materiality, item.use_mode);
           if (requireFrame) {
             if (typeof item.frame_ref !== 'string') errors.push(`${label} has no frame_ref`);
             else checkFrameRef(errors, label, item.role, item.frame_ref, frame);

@@ -587,7 +587,7 @@
     },
     "tests/lib/gates/artifact-gates.spec.mjs": {
       "lane": "spec",
-      "tests": 40
+      "tests": 41
     },
     "tests/lib/gates/brief.e2e.mjs": {
       "lane": "e2e",
@@ -607,7 +607,7 @@
     },
     "tests/lib/gates/frame-binding.spec.mjs": {
       "lane": "spec",
-      "tests": 14
+      "tests": 15
     },
     "tests/lib/gates/gates.spec.mjs": {
       "lane": "spec",

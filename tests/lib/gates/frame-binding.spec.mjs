@@ -195,3 +195,14 @@ test('a v10 frame without posture keeps the old rule', () => {
   const result = runGate(runDir, 'frame');
   assert.equal(result.ok, true, result.errors.join('; '));
 });
+
+test('a non-frame role with a resolvable frame_ref fails the basis gate', () => {
+  const runDir = freshRun({ type: 'quick_review' });
+  writeFrame(runDir);
+  const bound = defaultBasisRow('B-002');
+  bound[12] = 'FC-1';
+  writeBasis(runDir, [defaultBasisRow(), bound]);
+  const result = runGate(runDir, 'basis');
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join('; '), /B-002 has a frame_ref for role bp_number, which must be empty/);
+});
