@@ -531,7 +531,7 @@
     },
     "tests/lib/cockpit/cockpit-process.spec.mjs": {
       "lane": "spec",
-      "tests": 29
+      "tests": 30
     },
     "tests/lib/cockpit/cockpit.e2e.mjs": {
       "lane": "e2e",

@@ -6,7 +6,7 @@ import { buildProcessDetail } from '../../../packages/bizsim-pack/src/cockpit/pr
 import { buildProjection } from '../../../packages/bizsim-pack/src/cockpit/projection.mjs';
 import { registerCockpitRoutes } from '../../../packages/bizsim-pack/src/cockpit/routes.mjs';
 import { mutateState, readState } from '../../../packages/bizsim-pack/src/lib/state.mjs';
-import { freshRun } from '../../helpers/run.mjs';
+import { freshRun, writeAssessment, writeBasis, writePevLane, writeScenarios } from '../../helpers/run.mjs';
 import { writeFile } from '../../helpers/paths.mjs';
 import { writeExhaustedCandidate } from './fixtures.mjs';
 import { fileHashes } from '../../helpers/hash.mjs';
@@ -400,4 +400,21 @@ test('the process and projection documents report a directory artifact as unread
   assert.ok(projection.errors.some((line) => /decisions\/DECISIONS\.md/.test(line)), 'the projection names the artifact');
   fs.rmdirSync(ledger);
   fs.writeFileSync(ledger, saved, 'utf8');
+});
+
+test('the process steps report unreadable, not ran, when an artifact is a directory', () => {
+  const runDir = freshRun({ type: 'stress_test' });
+  writeBasis(runDir);
+  writeScenarios(runDir);
+  writeAssessment(runDir);
+  writePevLane(runDir, 'pev/a', 1, 'pass');
+  const ok = buildProjection(runDir);
+  const okSteps = ok.process.steps;
+  assert.equal(okSteps.find((step) => step.id === 'basis').state, 'ran');
+
+  const basisFile = path.join(runDir, 'basis/BASIS.md');
+  fs.rmSync(basisFile, { force: true });
+  fs.mkdirSync(basisFile);
+  const degraded = buildProjection(runDir);
+  assert.equal(degraded.process.steps.find((step) => step.id === 'basis').state, 'unreadable');
 });

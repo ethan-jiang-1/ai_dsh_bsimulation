@@ -1,8 +1,8 @@
 ---
-status: 修就绪
+status: 已落修
 opened: 2026-11-24
 severity: P2
-fix: none
+fix: projection-step-kind
 ---
 
 # BUG-279: projection-steps-directory-ran
@@ -74,12 +74,44 @@ EOF
 ## 红绿证据
 
 <!-- 已落修必须填：prove-red 读下面的 ```diff 作为反向变异补丁（`git diff -R`）。 -->
-- 先红: `node --test --test-name-pattern="<test title>" <file>` -> <observed failure>
+- 先红: `node --test --test-name-pattern="the process steps report unreadable, not ran, when an artifact is a directory" tests/lib/cockpit/cockpit-process.spec.mjs` -> fail（目录被当成 ran）
 - 后绿: 同一命令 -> pass
 - 变异: `pnpm backlog:prove-red BUG-279-projection-steps-directory-ran`（反向补丁见下）
 
 ```diff
-<reverse patch of the fix; must apply to HEAD>
+diff --git b/packages/bizsim-pack/src/cockpit/projection.mjs a/packages/bizsim-pack/src/cockpit/projection.mjs
+index b2bcb2e2..996b0f27 100644
+--- b/packages/bizsim-pack/src/cockpit/projection.mjs
++++ a/packages/bizsim-pack/src/cockpit/projection.mjs
+@@ -189,23 +189,14 @@ function hasVerdict(files, dir) {
+   return files.list(dir).some((name) => name.endsWith('.json'));
+ }
+ 
+-/** "This step ran" is a regular file (or a directory of entries), not a path. */
+-function evidenceState(files, runDir, rel, want) {
+-  const kind = files.kind(path.join(runDir, rel));
+-  if (kind === 'missing') return 'missing';
+-  if (want === 'dir' ? kind !== 'dir' : kind !== 'file') return 'unreadable';
+-  return 'ran';
+-}
+-
+ function processEvidence(runDir, state) {
+   const files = caseFiles(runDir);
+-  const basis = [evidenceState(files, runDir, 'basis/BASIS.md', 'file'), evidenceState(files, runDir, 'basis/basis.json', 'file')];
+   return [
+-    { id: 'basis', state: basis.includes('unreadable') ? 'unreadable' : basis.includes('missing') ? 'missing' : 'ran' },
+-    { id: 'scenario', state: evidenceState(files, runDir, 'scenarios/SCENARIOS.md', 'file') },
+-    { id: 'assessment', state: evidenceState(files, runDir, 'assessment/ASSESSMENT.md', 'file') },
+-    { id: 'panel', state: state.run_type === 'quick_review' ? 'n/a' : hasVerdict(files, path.join(runDir, 'panel/verdicts')) ? 'ran' : evidenceState(files, runDir, 'panel/verdicts', 'dir') === 'unreadable' ? 'unreadable' : 'missing' },
+-    { id: 'pev-a', state: state.run_type === 'quick_review' ? 'n/a' : hasIteration(files, path.join(runDir, 'pev/a')) ? 'ran' : evidenceState(files, runDir, 'pev/a', 'dir') === 'unreadable' ? 'unreadable' : 'missing' },
++    { id: 'basis', state: files.exists(path.join(runDir, 'basis/BASIS.md')) && files.exists(path.join(runDir, 'basis/basis.json')) ? 'ran' : 'missing' },
++    { id: 'scenario', state: files.exists(path.join(runDir, 'scenarios/SCENARIOS.md')) ? 'ran' : 'missing' },
++    { id: 'assessment', state: files.exists(path.join(runDir, 'assessment/ASSESSMENT.md')) ? 'ran' : 'missing' },
++    { id: 'panel', state: state.run_type === 'quick_review' ? 'n/a' : hasVerdict(files, path.join(runDir, 'panel/verdicts')) ? 'ran' : 'missing' },
++    { id: 'pev-a', state: state.run_type === 'quick_review' ? 'n/a' : hasIteration(files, path.join(runDir, 'pev/a')) ? 'ran' : 'missing' },
+   ];
+ }
+ 
 ```
 
 ## 修复关联

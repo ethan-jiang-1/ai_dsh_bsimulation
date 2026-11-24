@@ -189,14 +189,23 @@ function hasVerdict(files, dir) {
   return files.list(dir).some((name) => name.endsWith('.json'));
 }
 
+/** "This step ran" is a regular file (or a directory of entries), not a path. */
+function evidenceState(files, runDir, rel, want) {
+  const kind = files.kind(path.join(runDir, rel));
+  if (kind === 'missing') return 'missing';
+  if (want === 'dir' ? kind !== 'dir' : kind !== 'file') return 'unreadable';
+  return 'ran';
+}
+
 function processEvidence(runDir, state) {
   const files = caseFiles(runDir);
+  const basis = [evidenceState(files, runDir, 'basis/BASIS.md', 'file'), evidenceState(files, runDir, 'basis/basis.json', 'file')];
   return [
-    { id: 'basis', state: files.exists(path.join(runDir, 'basis/BASIS.md')) && files.exists(path.join(runDir, 'basis/basis.json')) ? 'ran' : 'missing' },
-    { id: 'scenario', state: files.exists(path.join(runDir, 'scenarios/SCENARIOS.md')) ? 'ran' : 'missing' },
-    { id: 'assessment', state: files.exists(path.join(runDir, 'assessment/ASSESSMENT.md')) ? 'ran' : 'missing' },
-    { id: 'panel', state: state.run_type === 'quick_review' ? 'n/a' : hasVerdict(files, path.join(runDir, 'panel/verdicts')) ? 'ran' : 'missing' },
-    { id: 'pev-a', state: state.run_type === 'quick_review' ? 'n/a' : hasIteration(files, path.join(runDir, 'pev/a')) ? 'ran' : 'missing' },
+    { id: 'basis', state: basis.includes('unreadable') ? 'unreadable' : basis.includes('missing') ? 'missing' : 'ran' },
+    { id: 'scenario', state: evidenceState(files, runDir, 'scenarios/SCENARIOS.md', 'file') },
+    { id: 'assessment', state: evidenceState(files, runDir, 'assessment/ASSESSMENT.md', 'file') },
+    { id: 'panel', state: state.run_type === 'quick_review' ? 'n/a' : hasVerdict(files, path.join(runDir, 'panel/verdicts')) ? 'ran' : evidenceState(files, runDir, 'panel/verdicts', 'dir') === 'unreadable' ? 'unreadable' : 'missing' },
+    { id: 'pev-a', state: state.run_type === 'quick_review' ? 'n/a' : hasIteration(files, path.join(runDir, 'pev/a')) ? 'ran' : evidenceState(files, runDir, 'pev/a', 'dir') === 'unreadable' ? 'unreadable' : 'missing' },
   ];
 }
 
