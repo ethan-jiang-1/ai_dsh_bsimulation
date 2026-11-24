@@ -148,39 +148,6 @@ index d60ded5e..85346649 100644
    let latest = null;
    for (const { cells } of tableRows(parseDocument(files.read(file)))) {
      if (cells.length >= 7 && cells[5] === 'pending' && cells[6] === 'human_decision') latest = cells[4];
-diff --git b/packages/bizsim-pack/src/lib/read.mjs a/packages/bizsim-pack/src/lib/read.mjs
-index 5f84c33c..4441ed41 100644
---- b/packages/bizsim-pack/src/lib/read.mjs
-+++ a/packages/bizsim-pack/src/lib/read.mjs
-@@ -104,19 +104,6 @@ export function describeReadFailure(result) {
-   }
- }
- 
--/**
-- * A portable sentence for a failed artifact read: names the artifact and the
-- * class of failure, never a kernel errno or an absolute path.
-- * @param {string} rel
-- * @param {{ status: string }} result
-- */
--export function describeArtifactProblem(rel, result) {
--  if (result.status === 'absent') return `${rel} is missing`;
--  if (result.status === 'escaped') return `${rel} escapes the case`;
--  if (result.status === 'corrupt') return `${rel} is not valid JSON`;
--  return `${rel} is not a regular file`;
--}
--
- /**
-  * An artifact read that the caller can report as data: a grammar violation or an
-  * fs failure (EISDIR, EACCES, ENOTDIR). A programming error is not one.
-@@ -158,7 +145,7 @@ export function caseFiles(runDir) {
-       const resolved = contained(target);
-       let stat = null;
-       try {
--        stat = fs.statSync(resolved);
-+        stat = fs.lstatSync(resolved);
-       } catch (error) {
-         if (isMissingFsError(error)) return 'missing';
-         if (error?.syscall) return 'unreadable';
 ```
 
 ## 修复关联
