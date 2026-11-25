@@ -2,7 +2,8 @@
 
 `assembled.json` pins what the model receives from the pack: the preset roster,
 each preset's patch text, every skill's `description`, the client inject list,
-and the clean-install composition (`dsh --profile bizsim --dump-config` row ids).
+the resident-prompt byte ledger (`sizes`: patch, catalog, on-demand bodies), and
+the clean-install composition (`dsh --profile bizsim --dump-config` row ids).
 
 - **Record**: `node checks/release/profile-smoke.mjs --record-surface`. It packs
   the tree, installs the tarball into a temporary `DSH_HOME`, and reads the

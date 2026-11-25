@@ -459,7 +459,7 @@
     },
     "tests/contracts/surface.spec.mjs": {
       "lane": "spec",
-      "tests": 3
+      "tests": 4
     },
     "tests/entry/pack-install.entry.mjs": {
       "lane": "entry",

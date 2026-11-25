@@ -59,6 +59,12 @@ compiles the vendored CLI from source and stalls. These are cost figures, not a
 gate; the live census is `pnpm test:census` and the
 clean-clone baseline is in [evaluation](evaluation.md#clean-clone-baseline).
 
+Context cost (the bytes a preset shows the model) lives in
+`snapshots/surface/assembled.json` → `sizes`: the five patches total 16,685 B
+(Lead 6,836), the skill catalog is 1,693 B, and skill bodies are 28,041 B and
+load on demand. A persona or description edit moves those numbers in the same
+reviewed diff; there is no second ledger to keep.
+
 ## Which evidence for which change
 
 The left column is what you changed, not which file you edited. One change can

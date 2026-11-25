@@ -18,6 +18,21 @@ test('the recorded surface matches the pack the tarball ships', () => {
   assert.deepEqual(snapshot.pack, surface.pack, 'pack identity changed; re-record the surface');
   assert.deepEqual(snapshot.client, surface.client, 'the client inject list changed');
   assert.deepEqual(snapshot.presets, surface.presets, 'a preset patch or a skill description changed');
+  assert.deepEqual(snapshot.sizes, surface.sizes, 'the resident-prompt byte ledger moved');
+});
+
+test('the prompt byte ledger is one number per preset and adds up', () => {
+  const { sizes } = read();
+  assert.ok(sizes?.totals?.patchBytes > 0, 'the snapshot carries prompt byte totals');
+  const sum = (key) => Object.values(sizes.presets).reduce((total, preset) => total + preset[key], 0);
+  assert.equal(sizes.totals.patchBytes, sum('patchBytes'));
+  assert.equal(sizes.totals.skillCatalogBytes, sum('skillCatalogBytes'));
+  assert.equal(sizes.totals.skillBodyBytes, sum('skillBodyBytes'));
+  assert.equal(sizes.totals.skills, sum('skills'));
+  for (const [role, preset] of Object.entries(sizes.presets)) {
+    assert.ok(preset.patchBytes > 0, `${role} has a patch`);
+    assert.ok(preset.skills === 0 || preset.skillCatalogBytes > 0, `${role} skills are catalogued`);
+  }
 });
 
 test('the recorded composition is the clean install, not an empty shell', () => {

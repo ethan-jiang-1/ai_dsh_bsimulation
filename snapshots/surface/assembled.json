@@ -90,6 +90,46 @@
       ]
     }
   },
+  "sizes": {
+    "presets": {
+      "analyst": {
+        "patchBytes": 2679,
+        "skillCatalogBytes": 137,
+        "skillBodyBytes": 965,
+        "skills": 1
+      },
+      "critic": {
+        "patchBytes": 2707,
+        "skillCatalogBytes": 158,
+        "skillBodyBytes": 1041,
+        "skills": 1
+      },
+      "lead": {
+        "patchBytes": 6836,
+        "skillCatalogBytes": 1103,
+        "skillBodyBytes": 24017,
+        "skills": 7
+      },
+      "panelist": {
+        "patchBytes": 2192,
+        "skillCatalogBytes": 145,
+        "skillBodyBytes": 820,
+        "skills": 1
+      },
+      "validator": {
+        "patchBytes": 2271,
+        "skillCatalogBytes": 150,
+        "skillBodyBytes": 1198,
+        "skills": 1
+      }
+    },
+    "totals": {
+      "patchBytes": 16685,
+      "skillCatalogBytes": 1693,
+      "skillBodyBytes": 28041,
+      "skills": 11
+    }
+  },
   "composition": {
     "ids": [
       "tool-plugin-manager",

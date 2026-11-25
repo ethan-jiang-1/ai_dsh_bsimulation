@@ -70,6 +70,42 @@ function presetsOf(packRoot) {
   return out;
 }
 
+/**
+ * The resident-prompt ledger (L2 诊断 D6): bytes the model sees before it reads
+ * a skill body. A preset patch carries the persona prefix and the tool rows; the
+ * skill catalog is the name + description of each SKILL.md; the bodies are
+ * loaded on demand. One reviewer question —"is the Lead prompt too fat?"— needs
+ * a number that moves with the surface, not a prose estimate.
+ */
+function sizesOf(packRoot, presets) {
+  const per = {};
+  const totals = { patchBytes: 0, skillCatalogBytes: 0, skillBodyBytes: 0, skills: 0 };
+  for (const role of Object.keys(presets)) {
+    const patchBytes = Buffer.byteLength(presets[role].patch, 'utf8');
+    const skillDir = path.join(packRoot, 'presets', role, 'skills');
+    let skillCatalogBytes = 0;
+    let skillBodyBytes = 0;
+    let skills = 0;
+    if (fs.existsSync(skillDir)) {
+      for (const name of fs.readdirSync(skillDir).sort()) {
+        const file = path.join(skillDir, name, 'SKILL.md');
+        if (!fs.existsSync(file)) continue;
+        const text = fs.readFileSync(file, 'utf8');
+        skillBodyBytes += Buffer.byteLength(text, 'utf8');
+        const description = text.match(/^description:\s*(.+)$/m)?.[1]?.trim() ?? '';
+        skillCatalogBytes += Buffer.byteLength(name + description, 'utf8');
+        skills += 1;
+      }
+    }
+    per[role] = { patchBytes, skillCatalogBytes, skillBodyBytes, skills };
+    totals.patchBytes += patchBytes;
+    totals.skillCatalogBytes += skillCatalogBytes;
+    totals.skillBodyBytes += skillBodyBytes;
+    totals.skills += skills;
+  }
+  return { presets: per, totals };
+}
+
 /** The runtime composition fingerprint and the BizSim-owned rows. */
 function compositionOf(configText) {
   if (!configText) return null;
@@ -102,6 +138,7 @@ function compositionOf(configText) {
  */
 export function surfaceOf({ packRoot, configText = null, hostVersion = null }) {
   const pkg = readJson(path.join(packRoot, 'package.json'));
+  const presets = presetsOf(packRoot);
   return {
     format: 1,
     host: { version: hostVersion ?? null },
@@ -110,7 +147,8 @@ export function surfaceOf({ packRoot, configText = null, hostVersion = null }) {
       platform: pkg.dsh?.client?.platform ?? null,
       inject: [...(pkg.dsh?.client?.inject ?? [])].sort(),
     },
-    presets: presetsOf(packRoot),
+    presets,
+    sizes: sizesOf(packRoot, presets),
     composition: compositionOf(configText),
   };
 }
