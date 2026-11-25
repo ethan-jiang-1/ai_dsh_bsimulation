@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { MUTANTS, onlySelectionErrors, suiteConfigErrors } from '../../../checks/mutants/run.mjs';
+import { MUTANTS, baselineProblems, onlySelectionErrors, suiteConfigErrors } from '../../../checks/mutants/run.mjs';
+import { packIdentity } from '../../../packages/bizsim-pack/src/lib/pack-id.mjs';
 
 test('a missing mutant suite is a config error, not KILLED', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mutants-config-'));
@@ -64,4 +65,44 @@ test('an unknown mutant --only id is a configuration error', () => {
   const missing = onlySelectionErrors(['--only']);
   assert.equal(missing.length, 1, missing.join('; '));
   assert.match(missing[0], /needs a mutant id/);
+});
+
+const goodBaseline = {
+  format: 1,
+  at: '2026-11-25T00:00:00.000Z',
+  commit: 'a'.repeat(40),
+  packDigest: 'b'.repeat(64),
+  total: MUTANTS.length,
+  killed: MUTANTS.length,
+  survivors: [],
+};
+
+test('the tracked mutation baseline names every defect and its run', () => {
+  const file = path.join(path.dirname(new URL(import.meta.url).pathname), '../../../checks/mutants/baseline.json');
+  const baseline = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(baselineProblems({ baseline, mutants: MUTANTS }).errors, []);
+  assert.ok(baseline.durationMs === undefined || baseline.durationMs > 0, 'a recorded baseline may name its run duration');
+});
+
+test('a baseline that lags the mutant list is an error, not a silent count', () => {
+  const { errors } = baselineProblems({ baseline: { ...goodBaseline, total: MUTANTS.length - 1, killed: MUTANTS.length - 1 }, mutants: MUTANTS });
+  assert.match(errors.join('; '), /records 41 mutants, run\.mjs defines 42/);
+});
+
+test('a recorded survivor is an error: a baseline is all-killed', () => {
+  const { errors } = baselineProblems({ baseline: { ...goodBaseline, killed: MUTANTS.length - 1, survivors: ['M1'] }, mutants: MUTANTS });
+  assert.match(errors.join('; '), /1 surviving mutant/);
+});
+
+test('a pack that moved since the run is a warning, not a red test', () => {
+  const { errors, warnings } = baselineProblems({ baseline: goodBaseline, mutants: MUTANTS, packDigest: 'c'.repeat(64) });
+  assert.deepEqual(errors, []);
+  assert.match(warnings.join('; '), /the pack changed since the mutation baseline/);
+});
+
+test('the current pack digest matches the recorded baseline', () => {
+  const file = path.join(path.dirname(new URL(import.meta.url).pathname), '../../../checks/mutants/baseline.json');
+  const baseline = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const digest = packIdentity(path.join(path.dirname(new URL(import.meta.url).pathname), '../../../packages/bizsim-pack')).digest;
+  assert.deepEqual(baselineProblems({ baseline, mutants: MUTANTS, packDigest: digest }).warnings, []);
 });

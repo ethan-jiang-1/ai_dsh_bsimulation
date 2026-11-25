@@ -7,6 +7,7 @@
  *   node checks/mutants/run.mjs            # run all, exit 1 on a survivor
  *   node checks/mutants/run.mjs --list
  *   node checks/mutants/run.mjs --only M2
+ *   node checks/mutants/run.mjs --record-baseline   # refresh checks/mutants/baseline.json
  *
  * The tree must be clean: each mutant is restored with `git checkout --`, so a
  * dirty file would be lost. Nothing here runs in the commit path.
@@ -16,9 +17,41 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { assignLane, isSuiteFile } from '../test/lanes.mjs';
+import { packIdentity } from '../../packages/bizsim-pack/src/lib/pack-id.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const REPORT = path.join(ROOT, 'runtime/reports/mutants.json');
+const BASELINE = path.join(ROOT, 'checks/mutants/baseline.json');
+
+/**
+ * The tracked baseline is a fact with a freshness owner: it names the commit and
+ * the pack digest it was measured on. A count that no longer matches `MUTANTS`
+ * is an error (someone added a defect without re-running); a pack that moved
+ * since the run is a warning the release gate surfaces, because a pack edit does
+ * not necessarily invalidate a grammar kill-rate.
+ */
+export function baselineProblems({ baseline, mutants, packDigest } = {}) {
+  const errors = [];
+  const warnings = [];
+  if (!baseline || typeof baseline !== 'object') return { errors: ['missing checks/mutants/baseline.json; run pnpm test:mutants --record-baseline'], warnings };
+  if (baseline.format !== 1) errors.push(`baseline format is ${baseline.format}, expected 1`);
+  if (!/^[0-9a-f]{40}$/.test(String(baseline.commit ?? ''))) errors.push('baseline does not name its run commit');
+  if (!/^[0-9a-f]{64}$/.test(String(baseline.packDigest ?? ''))) errors.push('baseline does not name the pack digest it measured');
+  if (!Array.isArray(mutants)) return { errors, warnings };
+  if (baseline.total !== mutants.length) {
+    errors.push(`baseline records ${baseline.total} mutants, run.mjs defines ${mutants.length}; run pnpm test:mutants --record-baseline`);
+  }
+  if (baseline.killed !== baseline.total) {
+    errors.push(`baseline records ${baseline.total - baseline.killed} surviving mutant(s); a recorded baseline is all-killed`);
+  }
+  if (Array.isArray(baseline.survivors) && baseline.survivors.length !== baseline.total - baseline.killed) {
+    errors.push('baseline survivors[] does not match killed/total');
+  }
+  if (packDigest && baseline.packDigest && packDigest !== baseline.packDigest) {
+    warnings.push(`the pack changed since the mutation baseline (${baseline.commit.slice(0, 8)}); re-run pnpm test:mutants --record-baseline when the affected suites move`);
+  }
+  return { errors, warnings };
+}
 
 /** One defect per grammar/identity rule the 2026-11-14 audit found. */
 export const MUTANTS = [
@@ -469,10 +502,19 @@ function main() {
     return 2;
   }
   const only = argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : null;
+  const record = argv.includes('--record-baseline');
+  if (record && only) {
+    process.stdout.write('mutants: --record-baseline needs the full set, not --only (a baseline names every defect)\n');
+    return 2;
+  }
   if (!cleanTree()) {
     process.stdout.write('mutants: the tree is dirty; commit or stash first (a mutant is restored with git checkout)\n');
     return 2;
   }
+  const startedAt = Date.now();
+  const startedCommit = git(['rev-parse', 'HEAD']).trim();
+  // The digest is read before the first mutant touches the pack.
+  const startedDigest = packIdentity(path.join(ROOT, 'packages/bizsim-pack')).digest;
   const selected = MUTANTS.filter((entry) => !only || entry.id === only);
   const configErrors = suiteConfigErrors(selected);
   if (configErrors.length > 0) {
@@ -499,6 +541,20 @@ function main() {
   }
   fs.mkdirSync(path.dirname(REPORT), { recursive: true });
   fs.writeFileSync(REPORT, `${JSON.stringify({ at: new Date().toISOString(), killed, total: results.length, results }, null, 2)}\n`);
+  if (record) {
+    const baseline = {
+      format: 1,
+      at: new Date().toISOString(),
+      commit: startedCommit,
+      packDigest: startedDigest,
+      durationMs: Date.now() - startedAt,
+      total: results.length,
+      killed,
+      survivors: results.filter((entry) => entry.result !== 'KILLED').map((entry) => entry.id),
+    };
+    fs.writeFileSync(BASELINE, `${JSON.stringify(baseline, null, 2)}\n`);
+    process.stdout.write(`mutants: baseline written to ${path.relative(ROOT, BASELINE)} (${baseline.commit.slice(0, 8)}, ${baseline.killed}/${baseline.total})\n`);
+  }
   return killed === results.length ? 0 : 1;
 }
 

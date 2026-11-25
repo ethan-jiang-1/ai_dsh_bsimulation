@@ -9,7 +9,7 @@
 | `quality/` | the gate data (`complexity-budget.json`, `coverage-baseline.json`) and the per-file coverage checker (`coverage-gate.mjs`); the entry is `verify/coverage.mjs` |
 | `release/` | the verdict half of the release machinery: `pack-artifact` (`artifact.mjs`), `pack-install` (`install.mjs`), `profile-smoke.mjs`, `preflight.mjs`, `single-writer.mjs`, `home-canary-smoke.mjs`, `tag-smoke.mjs`, `upgrade-smoke.mjs`, `windows-canary.mjs`, the tag-verdict modules, `tag-archive.mjs` (the git-ref reader the tag smoke uses), `handoff.mjs` (the handoff four-tuple verdict the `tools/release/handoff.mjs` printer composes), `boot-page.mjs` (the served-document assertion the clean-profile smoke makes), and the recorded `artifact-manifest.json`. The operate half (export/refresh/cleanup/market/manual-facts/handoff) lives in [`tools/release/`](../tools/release/) |
 | `test/` | `pnpm test` runner (`run.mjs`), lane grammar (`lanes.mjs`), hermetic-home preload (`preload.mjs`), and the temp-home guard (`home.mjs`); a pipeline piece, not a surface |
-| `mutants/` | `pnpm test:mutants` — the fourteen-defect kill-rate baseline |
+| `mutants/` | `pnpm test:mutants` — the recorded kill-rate baseline (`baseline.json`: run commit, pack digest, every defect); `--list` prints the live set |
 | `report/` | `junit.mjs`, the JUnit reporter that attributes each case to its test file; a pipeline piece, not a surface |
 | `terms.mjs` | the retired/registered term registry the `terms` gate reads |
 
