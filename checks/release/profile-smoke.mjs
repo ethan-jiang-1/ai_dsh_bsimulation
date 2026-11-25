@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { makeRunner } from './smoke-run.mjs';
 import { surfaceDiff, surfaceOf } from '../../tools/evidence/surface.mjs';
 import { assertSingleWriter } from './single-writer.mjs';
+import { bootPayloadProblems } from './boot-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const pack = path.join(root, 'packages/bizsim-pack');
@@ -87,9 +88,45 @@ function waitForPort(port, child, output, timeoutMs = 45000) {
 }
 
 /**
+ * Fetch the boot page the launcher printed. The token URL redirects once and
+ * sets a cookie; follow that manually so the assertion sees the real document
+ * instead of the 303 that only proves the server is listening.
+ */
+async function bootPage(url, timeoutMs = 15000) {
+  const signal = () => AbortSignal.timeout(timeoutMs);
+  const first = await fetch(url, { redirect: 'manual', signal: signal() });
+  if (first.status < 300 || first.status >= 400) {
+    return { status: first.status, body: await first.text() };
+  }
+  const location = first.headers.get('location');
+  const cookie = (first.headers.getSetCookie?.() ?? []).map((entry) => entry.split(';')[0]).join('; ');
+  const second = await fetch(new URL(location, url), {
+    headers: cookie ? { cookie } : {},
+    signal: signal(),
+  });
+  return { status: second.status, body: await second.text() };
+}
+
+/**
+ * Wait for the launcher's `dsh web: http://…/?token=…` line. The port opens a
+ * moment before the line reaches the pipe, and the bare URL answers 404, so a
+ * fallback without the token would turn a healthy boot into a false failure.
+ */
+async function waitForBootUrl(getOutput, port, timeoutMs = 10000) {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    const match = /dsh web: (http:\/\/\S+)/.exec(getOutput());
+    if (match) return match[1];
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return `http://127.0.0.1:${port}/`;
+}
+
+/**
  * Start the installed profile's web app, wait until the port accepts, assert no
- * activation error, then stop it. `--dump-config` proves composition; this
- * proves the tree actually mounts.
+ * activation error, assert the served document carries the pack's client entry,
+ * then stop it. `--dump-config` proves composition; this proves the tree mounts
+ * and the page the user sees is the one that ships.
  */
 async function bootProfile(homeDir) {
   const port = 3200 + (process.pid % 200);
@@ -120,6 +157,20 @@ async function bootProfile(homeDir) {
     await waitForPort(port, child, () => output);
     if (/activation (failed|error)|failed to load|cannot find module/i.test(output)) {
       throw new Error(`boot reported an activation error: ${output.slice(-600)}`);
+    }
+    // A composed row is not a mounted client half: the boot payload must name
+    // the pack's client module, or the page installs without a BizSim surface.
+    // The launcher prints its token URL on the next line after the port opens;
+    // wait for that line instead of guessing a bare URL (which answers 404).
+    const url = await waitForBootUrl(() => output, port);
+    let page = await bootPage(url);
+    for (let attempt = 0; attempt < 20 && page.status !== 200; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      page = await bootPage(url);
+    }
+    const problems = bootPayloadProblems(page);
+    if (problems.length > 0) {
+      throw new Error(`${problems.join('; ')} (${url})`);
     }
   } finally {
     child.kill('SIGTERM');
