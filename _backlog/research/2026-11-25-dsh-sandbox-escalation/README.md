@@ -15,5 +15,6 @@ opened: 2026-11-25
 
 | 文件 | 作用 | 日期 |
 |---|---|---|
-| [sandbox-escalation.md](sandbox-escalation.md) | 活文档：机制（代码坐标）、根因（嵌套 seatbelt）、成本、分层处置、复现验收 | 2026-11-25 |
+| [sandbox-escalation.md](sandbox-escalation.md) | 活文档：三条执行面、机制（代码坐标）、根因（嵌套 seatbelt）、成本量化、分层处置、零提权取证方法 | 2026-11-25 |
+| [zero-escalation-playbook.md](zero-escalation-playbook.md) | 操作手册：决策树、把外部内容搬进工作区、一条命令完成 H0、反模式与验收清单 | 2026-11-25 |
 | [2026-11-25-approval-timeline.md](2026-11-25-approval-timeline.md) | 时点记录：原始事件序列、探针输出、环境快照、未验证项 | 2026-11-25 |
