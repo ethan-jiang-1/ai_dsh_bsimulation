@@ -114,9 +114,22 @@ function findElement(node, predicate) {
   return null;
 }
 
+/** Freeze the clock near the fixture instant; relative copy must not expire with today. */
+function patchNow(iso) {
+  const original = Date.now;
+  Date.now = () => Date.parse(iso);
+  return () => { Date.now = original; };
+}
+
 test('the Decision view dates the document in relative copy and keeps the raw ISO on the element', () => {
   const b = loadBundle();
-  const tree = b.decisionDocument({ t, p: projection, cwd: '/tmp/case', locale: 'zh' });
+  const restore = patchNow('2026-10-30T00:00:00.000Z');
+  let tree;
+  try {
+    tree = b.decisionDocument({ t, p: projection, cwd: '/tmp/case', locale: 'zh' });
+  } finally {
+    restore();
+  }
   const time = findElement(tree, (node) => node.type === 'time');
   assert.ok(time, 'the header carries a time element');
   assert.equal(time.props.dateTime, projection.run.as_of);
