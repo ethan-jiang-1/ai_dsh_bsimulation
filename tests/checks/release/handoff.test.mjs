@@ -102,3 +102,9 @@ test('a dirty pack and a second tarball are visible warnings', () => {
   assert.match(report.warnings.join('\n'), /packages\/bizsim-pack is dirty/);
   assert.match(report.warnings.join('\n'), /0\.5\.5\.tgz belongs to another version/);
 });
+
+test('a missing pack manifest is named, not a crash', () => {
+  const report = handoffReport({ ...base, manifest: null, artifact: null });
+  assert.equal(report.ok, false);
+  assert.match(report.errors.join('\n'), /packages\/bizsim-pack\/package\.json is missing or unreadable/);
+});

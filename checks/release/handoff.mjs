@@ -50,7 +50,9 @@ export function handoffReport({
   const expectedTarball = `${manifest?.name}-${manifest?.version}.tgz`;
   const enginesDsh = manifest?.engines?.dsh;
 
-  if (!artifact || typeof artifact !== 'object') {
+  if (!manifest || typeof manifest !== 'object') {
+    errors.push('packages/bizsim-pack/package.json is missing or unreadable: there is no pack to hand off');
+  } else if (!artifact || typeof artifact !== 'object') {
     errors.push('checks/release/artifact-manifest.json is missing or unreadable; run pnpm export-dist');
   } else {
     errors.push(...artifactManifestProblems({ manifest, artifact, manualText: manualText ?? undefined }));

@@ -151,7 +151,7 @@
     },
     "tests/checks/release/handoff.test.mjs": {
       "lane": "checks",
-      "tests": 9
+      "tests": 10
     },
     "tests/checks/release/install-literals.test.mjs": {
       "lane": "checks",
