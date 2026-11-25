@@ -55,8 +55,8 @@ a misdeclaration.
 Measured 2026-11-17 on the grouped test tree: `pnpm test` = 172 files (checks 49 /
 spec 75 / e2e 47 / entry 1), 1382 tests, 0 skipped, 40.1s. Re-measured
 2026-11-25 at `15730e23` (warm store, `DSH_BIN` set): 194 files, 0 skipped,
-143.6s — the entry lane's tarball install plus the e2e CLI suites dominate,
-while the cheap lane stays ~15s. The entry lane needs
+91–144s across two runs — the entry lane's tarball install plus the e2e CLI
+suites dominate, while the cheap lane stays ~15s. The entry lane needs
 `DSH_BIN="$(type -P dsh)"` on a tree without a vendored Web build, otherwise it
 compiles the vendored CLI from source and stalls. These are cost figures, not a
 gate; the live census is `pnpm test:census` and the
