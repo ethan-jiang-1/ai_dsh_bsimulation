@@ -1,0 +1,57 @@
+#!/usr/bin/env node
+/**
+ * The archive's doc-map guard (L2 诊断 D5).
+ *
+ * `openspec:archive` renames a change into `openspec/changes/archive/` and
+ * closes its card. The doc maps — `packages/bizsim-pack/src/README.md`,
+ * `docs/spec-trace.md`, `docs/design/15-run-protocol-map.md` — are the index
+ * that makes a new module or requirement findable, and a closeout that adds one
+ * without the other leaves the tree red **after** the change is already
+ * archived (observed at 7b21e394: four spec failures for three minutes).
+ *
+ * The guard runs the two map suites before the rename. It is a guard, not a
+ * gate: the suites are the detector; this only moves them to the moment the
+ * fact is created, where the author still has the context to fix it.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+/** The two suites that own "every source module and requirement is mapped". */
+export const MAP_SUITES = [
+  'tests/contracts/doc-structure.spec.mjs',
+  'tests/contracts/spec-trace.spec.mjs',
+];
+
+/** The exact command the guard runs; exported so a test can hold it still. */
+export function mapGuardPlan({ node = process.execPath, suites = MAP_SUITES } = {}) {
+  return { command: node, args: ['--test', ...suites], suites };
+}
+
+/**
+ * Run the map suites against `root` and throw with the failing lines when they
+ * are red. `run` is injectable so the refusal path is testable without a repo
+ * whose maps are actually stale.
+ */
+export function assertDocMapsGreen({ root, plan = mapGuardPlan(), run = spawnSync } = {}) {
+  if (!root) throw new Error('map guard needs a repository root');
+  for (const suite of plan.suites ?? MAP_SUITES) {
+    if (!fs.existsSync(path.join(root, suite))) {
+      throw new Error(`cannot archive: the doc-map suite ${suite} is missing; restore it before closing a change`);
+    }
+  }
+  const result = run(plan.command, plan.args, {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (result.status !== 0) {
+    const tail = `${result.stdout ?? ''}\n${result.stderr ?? ''}`.trim().split('\n').slice(-20).join('\n');
+    throw new Error(
+      'cannot archive: the doc maps are stale — every new source module and requirement '
+      + 'needs its map row in packages/bizsim-pack/src/README.md or docs/spec-trace.md '
+      + `(pnpm test:spec)\n${tail}`,
+    );
+  }
+  return result;
+}

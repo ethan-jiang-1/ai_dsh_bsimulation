@@ -101,6 +101,10 @@
       "lane": "checks",
       "tests": 5
     },
+    "tests/checks/openspec/map-guard.test.mjs": {
+      "lane": "checks",
+      "tests": 5
+    },
     "tests/checks/openspec/new-change.test.mjs": {
       "lane": "checks",
       "tests": 5

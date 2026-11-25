@@ -29,6 +29,9 @@ plus the `skillsScope` record, not the manual.
 ## Entry and closeout rules
 
 - **收件:** only the wrapper creates a change; a `推敲中`/`需要人` card is not ready.
+- **归档前置:** `pnpm openspec:archive` runs the doc-structure + spec-trace map
+  suites first; a new source module or requirement without its map row is refused,
+  because the rename would leave the tree red after the author moved on.
 - **写入时机:** ready selects the change set; only archive writes `specs/`.
 - **验证对账:** `Delivery Record` reports what ran, `验收面` (L0–L4/none), `证据等级`,
   and reconciles `影响面` with actual changed files (no phantom untouched files, no omitted core files);

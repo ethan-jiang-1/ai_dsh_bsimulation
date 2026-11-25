@@ -26,7 +26,7 @@ an unknown family, a nested suite, and a missing map row are all rejected.
 | `dev/` | `tools/dev/` | `dev-headless`, `fresh-start` |
 | `e2e/` | `probes/e2e/` | `e2e-preflight`, `probe-report` |
 | `gates/` | `checks/gates/` | `complexity`, `dependency-direction`, `document-only`, `framework`, `ledger-routing`, `openspec-flow`, `repo-gates`, `research-shape`, `schema-gate`, `static-shapes`, `surface`, `terms` |
-| `openspec/` | `tools/openspec/` | `archive-change`, `archive-index`, `new-change`, `openspec-config`, `status-audit` |
+| `openspec/` | `tools/openspec/` | `archive-change`, `archive-index`, `map-guard`, `new-change`, `openspec-config`, `status-audit` |
 | `quality/` | `checks/quality/` + `checks/mutants/` | `coverage-gate`, `mutants` |
 | `release/` | `checks/release/` + `tools/release/` | `artifact-clean`, `artifact-manifest`, `dist-cleanup`, `dist-refresh`, `export-dist`, `handoff`, `install-literals`, `manual-facts`, `market-index`, `release-artifact`, `tag-archive`, `tag-artifact`, `tag-manifest` |
 | `test/` | `checks/test/` | `coverage-scope`, `lane-ssot`, `portable-paths`, `suite-discovery`, `test-home` |

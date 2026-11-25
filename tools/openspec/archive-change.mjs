@@ -17,6 +17,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { localDate, repoRoot, resolveChange } from '../../checks/gates/lib.mjs';
+import { assertDocMapsGreen } from './map-guard.mjs';
 import {
   checkOpenSpec,
   impactReconciliationErrors,
@@ -200,7 +201,12 @@ function main() {
     process.exit(2);
   }
   try {
-    const result = closeout(repoRoot(), {
+    const root = repoRoot();
+    // A change may add a source module or a requirement; the archive must not
+    // rename it while its map row is missing (the tree would be red afterwards,
+    // when the author has moved on).
+    assertDocMapsGreen({ root });
+    const result = closeout(root, {
       id,
       skipSpecs: rest.includes('--skip-specs'),
       issue: flag('--issue'),
