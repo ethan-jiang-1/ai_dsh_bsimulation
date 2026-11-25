@@ -42,14 +42,14 @@ intent: 把第二轮 e2e 产出的 7 张缺陷卡收敛成有次序、可机械�
 
 | 卡 | 严重度 | 状态 | 复验（命令 → observed） |
 |---|---|---|---|
-| [BUG-192](../../_archive/bugs/BUG-192-final-containment-gate.md) | P1 | 调查中 | `cp -R runs/case-c2-e2e /tmp/…/case-final`，`deliverables/` 移到案例外再 symlink 回来，`bsim check --gate final` → **`PASS final`, exit 0** |
-| [BUG-193](../../_archive/bugs/BUG-193-workspace-runs-symlink-escape.md) | P1 | 调查中 | `ws/runs -> /tmp/…/outside`，`bsim init --workspace ws …` → **exit 0**，`outside/case-symlink-write` 出现 |
-| [BUG-194](../../_archive/bugs/BUG-194-corrupt-settings-overwrite.md) | P2 | 调查中 | 截断的 `_run-settings.json`，`readRunSettings(ws)` → **默认对象（`pace:"auto"`）**；读取本身不改字节，覆盖发生在页面挂载的 locale handoff |
-| [BUG-195](../../_archive/bugs/BUG-195-null-brief-reported-missing.md) | P2 | 调查中 | `DECISION.json` 内容 `null`，`buildProjection()` → **`completeness:"missing:brief"` + `why:"… is not written"`**，`errors: []` |
-| [BUG-196](../../_archive/bugs/BUG-196-retired-entry-sweep-leftovers.md) | P2 | 调查中 | `openspec/specs/cockpit/spec.md` Purpose 仍列 `新建推演`；`client/README.md` 仍写 “the create form”；`surfaces/cases.mjs` 无 `NewCaseForm`/`NewCaseTab` |
-| [BUG-197](../../_archive/bugs/BUG-197-malformed-case-card-hides-error.md) | P2 | 调查中 | 代码读证：`cockpit/cases.mjs` 的 row 保留 `error`；`client/surfaces/cases.mjs` 的 `CaseCard` 不读它；`cockpit-client.spec.mjs` 无该断言 |
-| [BUG-198](../../_archive/bugs/BUG-198-g18-read-containment.md) | P1 | 调查中 | `assessment/DECISION.json` 叶子 symlink 到案例外，`bsim check --gate brief` → **`PASS brief`, exit 0**；`buildProjection()` → `ready_with_gaps conditional_go []`（读了外部 brief） |
-| [BUG-185](../../_archive/bugs/BUG-185-new-session-inherits-case.md) | P1 | **需要人** | 阻塞于 blank-session 复用/产品预期三选一；本程序不做状态变更 |
+| [BUG-192](../../bugs/BUG-192-final-containment-gate.md) | P1 | 调查中 | `cp -R runs/case-c2-e2e /tmp/…/case-final`，`deliverables/` 移到案例外再 symlink 回来，`bsim check --gate final` → **`PASS final`, exit 0** |
+| [BUG-193](../../bugs/BUG-193-workspace-runs-symlink-escape.md) | P1 | 调查中 | `ws/runs -> /tmp/…/outside`，`bsim init --workspace ws …` → **exit 0**，`outside/case-symlink-write` 出现 |
+| [BUG-194](../../bugs/BUG-194-corrupt-settings-overwrite.md) | P2 | 调查中 | 截断的 `_run-settings.json`，`readRunSettings(ws)` → **默认对象（`pace:"auto"`）**；读取本身不改字节，覆盖发生在页面挂载的 locale handoff |
+| [BUG-195](../../bugs/BUG-195-null-brief-reported-missing.md) | P2 | 调查中 | `DECISION.json` 内容 `null`，`buildProjection()` → **`completeness:"missing:brief"` + `why:"… is not written"`**，`errors: []` |
+| [BUG-196](../../bugs/BUG-196-retired-entry-sweep-leftovers.md) | P2 | 调查中 | `openspec/specs/cockpit/spec.md` Purpose 仍列 `新建推演`；`client/README.md` 仍写 “the create form”；`surfaces/cases.mjs` 无 `NewCaseForm`/`NewCaseTab` |
+| [BUG-197](../../bugs/BUG-197-malformed-case-card-hides-error.md) | P2 | 调查中 | 代码读证：`cockpit/cases.mjs` 的 row 保留 `error`；`client/surfaces/cases.mjs` 的 `CaseCard` 不读它；`cockpit-client.spec.mjs` 无该断言 |
+| [BUG-198](../../bugs/BUG-198-g18-read-containment.md) | P1 | 调查中 | `assessment/DECISION.json` 叶子 symlink 到案例外，`bsim check --gate brief` → **`PASS brief`, exit 0**；`buildProjection()` → `ready_with_gaps conditional_go []`（读了外部 brief） |
+| [BUG-185](../../bugs/BUG-185-new-session-inherits-case.md) | P1 | **需要人** | 阻塞于 blank-session 复用/产品预期三选一；本程序不做状态变更 |
 
 ### 1.2 每张卡离 `修就绪` 还差什么
 
@@ -117,7 +117,7 @@ spec Purpose 和 README 模块表；而 guard 自己是一份**手写 7 文件�
 - 不把 194/195/197 合成一个“归因大 change”：它们共享原则，但 owner、规范、证据面和
   回滚边界不同（详见 §3 的证伪步骤）。
 - 不为系统视角新增 `docs/decisions.md` 行：这条判据已经由
-  [bug-fix](../../methods/bug-fix.md) 的 “删掉了哪份事实副本或调用者义务”拥有，
+  [bug-fix](../../../methods/bug-fix.md) 的 “删掉了哪份事实副本或调用者义务”拥有，
   再加一行就是 CHARTER §8 说的重复载体。
 
 ## 3. 编组：5 个 fix change
@@ -409,7 +409,7 @@ pnpm backlog:status
   或 user；本程序统一用独立 subagent，避免“自审”。
 - subagent 的输入：卡、change 目录、`git diff <base>..HEAD`、契约引用、本篇 §5 的停点。
 - subagent 必须实际做：重跑命名测试、重跑 `pnpm backlog:prove-red <card>`、回答
-  [bug-fix](../../methods/bug-fix.md) Step 8 的七个问题（复现是否只靠卡、根因是否机制、
+  [bug-fix](../../../methods/bug-fix.md) Step 8 的七个问题（复现是否只靠卡、根因是否机制、
   反向补丁是否只含修复、测试是否断言契约、兄弟是否扫、有没有改 spec/gate 去接受行为、
   diff 是否夹带重构），cluster 再加五个问题。
 - 评审结论 + `<id>` 写进 `review_note`；`review: agent` 不等于“agent 自审”。
@@ -506,10 +506,10 @@ controlled observation。
 ## 11. 参考
 
 - 卡：`_backlog/bugs/BUG-192…198`、`BUG-185`；上一轮计划：[remediation-plan](2026-11-22-remediation-plan.md)。
-- 方法：[bug-fix](../../methods/bug-fix.md)、[issues-to-openspec](../../methods/issues-to-openspec.md)。
+- 方法：[bug-fix](../../../methods/bug-fix.md)、[issues-to-openspec](../../../methods/issues-to-openspec.md)。
 - 合同：`openspec/specs/run-gates/spec.md`（G17–G20）、`openspec/specs/cockpit/spec.md`、
   `openspec/specs/deployment/spec.md`。
-- 证据分级：[evaluation](../../../docs/evaluation.md)；lane：[testing](../../../docs/testing.md)。
+- 证据分级：[evaluation](../../../../docs/evaluation.md)；lane：[testing](../../../../docs/testing.md)。
 - 工具：`tools/backlog/prove-red.mjs`、`tools/openspec/new-change.mjs`、
   `tools/openspec/archive-change.mjs`、`checks/gates/document-only.mjs`。
 - 本地复验残留：`/tmp/bsim-bugprobe/`（不属于证据，可删）。

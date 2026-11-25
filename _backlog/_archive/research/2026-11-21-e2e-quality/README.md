@@ -1,18 +1,22 @@
 ---
-status: 调研中
+status: 已定性
 opened: 2026-11-21
+review: agent
+reviewed: 2026-11-25
+reviewer: subagent:021c8904-ced1-4388-85bd-6a47479115b4
+review_note: 独立复核（subagent:021c8904，2026-11-25）：30 卡按 7/7/8/8、P1×12/P2×18 逐张对归档卡核实；r1 J1–J14（BUG-189 系边跑 GUI 边跑全量暴露）、r3 BUG-215..222、r4 BUG-207..214 且 J20–J26 未系统执行，均与材料一致；消费者与产出卡全部已结/已修归档、live 池为空；复核要求搬迁前修正标题页与材料的父级相对链接，已修正。
 ---
 
 # 端到端质量评估：在预防性单一拥有者改造之后，端到端用户旅程能否比探索测试更有效地暴露近期改动引入的回归？
 
 > 问题：在预防性单一拥有者改造之后，端到端用户旅程能否比探索测试更有效地暴露近期改动引入的回归？
-> 消费者：[2026-11-21-preventive-single-owners](../../_archive/issues/2026-11-21-preventive-single-owners.md)（已归档）
+> 消费者：[2026-11-21-preventive-single-owners](../../issues/2026-11-21-preventive-single-owners.md)（已归档）
 > 产出的卡：第一轮 BUG-184..190（7）；第二轮 BUG-192..198（7）；第三轮 BUG-215..222（8）；第四轮 BUG-207..214（8）；BUG-191 由用户发现；BUG-199..206、224–225 与 BUG-223 由修复 Agent 顺带开出。
 > 结论：四轮共登记 30 个真实缺陷（P1 × 12、P2 × 18，按归档卡当前级别），全部已修归档；第一轮 7 个中 6 个由 J1–J14 走查捕获（BUG-189 来自边跑 GUI 边跑全量），第三轮 8 个集中在 destination 父路径、archive source、pack 输出、import 身份、空推荐 Brief 与 Cases current，第四轮 J20–J26 未系统执行、8 个改由命令面/模块矩阵扫出——J1–J19 走查饱和后纯 journey 收益下降。端到端仍是 controlled observation，未形成 keyless CI；并发、真实模型 turn、语言、Windows 与浅色/移动端仍是盲区。
 > 修复计划：[2026-11-22-remediation-plan.md](2026-11-22-remediation-plan.md)（第一轮 7 卡，已执行）；
 > 第二轮执行计划：[2026-11-22-repair-program-round2.md](2026-11-22-repair-program-round2.md)（7 卡 → 5 个 fix change + 1 个人类决策）。
 > 第二轮结果（2026-11-22）：**5/5 change 归档，7/7 新卡归档**；BUG-185 保持 `需要人`，附只读诊断与三选一备忘（见 §结果）。
-> 归档：—
+> 归档：2026-11-25
 
 ## 材料
 

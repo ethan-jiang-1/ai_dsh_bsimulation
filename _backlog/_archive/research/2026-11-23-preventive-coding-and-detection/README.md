@@ -10,10 +10,10 @@ review_note: 用户授权按最优工程切分将调研定性并收敛为 2 张�
 # 后单一拥有者时代的源头预防编程实践与非 E2E 找 Bug 手段
 
 > 问题：在 2026-11-21-preventive-single-owners 落地后仍连续暴露 42 个缺陷（BUG-184..225）的背景下：1) 代码实践上还能做什么从根本上提早预防 bug；2) 除了端到端测试之外，还有哪些更高效、可自动化的找 bug 手段（含自研领域 Linter 的可行性与设计）？
-> 消费者：[2026-11-23-domain-linter-and-chaos-matrix](../../_archive/issues/2026-11-23-domain-linter-and-chaos-matrix.md)、[2026-11-23-result-types-strict-null-and-reachability](../../_archive/issues/2026-11-23-result-types-strict-null-and-reachability.md)；历史背景：[2026-11-21-preventive-single-owners](../../_archive/issues/2026-11-21-preventive-single-owners.md)、[2026-11-21-e2e-quality](../2026-11-21-e2e-quality/README.md)
-> 产出的卡：[2026-11-23-domain-linter-and-chaos-matrix](../../_archive/issues/2026-11-23-domain-linter-and-chaos-matrix.md)（首发 `已结`，3 changes 归档）、[2026-11-23-result-types-strict-null-and-reachability](../../_archive/issues/2026-11-23-result-types-strict-null-and-reachability.md)（次发 `已结`，3 changes 归档）
+> 消费者：[2026-11-23-domain-linter-and-chaos-matrix](../../issues/2026-11-23-domain-linter-and-chaos-matrix.md)、[2026-11-23-result-types-strict-null-and-reachability](../../issues/2026-11-23-result-types-strict-null-and-reachability.md)；历史背景：[2026-11-21-preventive-single-owners](../../issues/2026-11-21-preventive-single-owners.md)、[2026-11-21-e2e-quality](../2026-11-21-e2e-quality/README.md)
+> 产出的卡：[2026-11-23-domain-linter-and-chaos-matrix](../../issues/2026-11-23-domain-linter-and-chaos-matrix.md)（首发 `已结`，3 changes 归档）、[2026-11-23-result-types-strict-null-and-reachability](../../issues/2026-11-23-result-types-strict-null-and-reachability.md)（次发 `已结`，3 changes 归档）
 > 结论：后单一拥有者 42 张缺陷（15 P1 + 27 P2）76.2% 源于三类深层缺口（案例 I/O 可绕过 16 张、兄弟操作不对称与遗留现场 9 张、宽 catch 错误坍缩 7 张）；经 HEAD 2199c714 只读定标（41 处 fs 文件按三域切分、真吞错精准 34 处、7 核心文件 strictNullChecks 仅 41 错 vs noImplicitAny 445 错），收敛为「自研 TS-AST 领域 Linter（按域 Default-Deny + 行级理由豁免）+ 兄弟操作骨架 + 跨命令混沌 FS 矩阵」首发立卡落地，以及「显式 ReadResult + 34 处吞错收口 + strictNullChecks 核心棘轮 + 双向可达性/脏现场」次发承接；文法状态机/Fuzz/随机游走留作第三波储备。
-> 归档：—
+> 归档：2026-11-25
 
 ## 摘要与边界
 

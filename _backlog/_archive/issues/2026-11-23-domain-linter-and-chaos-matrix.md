@@ -10,7 +10,7 @@ review_note: AC1: checks/gates/document-only.mjs + tests/checks/gates/document-o
 
 # Issue: 领域 AST Linter、案例 I/O 不可绕过边界与跨命令混沌矩阵
 
-> 来源研究：[2026-11-23-preventive-coding-and-detection](../../research/2026-11-23-preventive-coding-and-detection/README.md)（[尸检与现状](../../research/2026-11-23-preventive-coding-and-detection/2026-11-23-post-single-owner-autopsy.md) + [预防编程实践](../../research/2026-11-23-preventive-coding-and-detection/coding-practices-prevention.md) + [非 E2E 找 Bug](../../research/2026-11-23-preventive-coding-and-detection/bug-finding-methods-beyond-e2e.md) + [自研领域 Linter](../../research/2026-11-23-preventive-coding-and-detection/custom-domain-linter.md)）；关联次发卡：[2026-11-23-result-types-strict-null-and-reachability](../../issues/2026-11-23-result-types-strict-null-and-reachability.md)（本卡优先落地验效）。
+> 来源研究：[2026-11-23-preventive-coding-and-detection](../research/2026-11-23-preventive-coding-and-detection/README.md)（[尸检与现状](../research/2026-11-23-preventive-coding-and-detection/2026-11-23-post-single-owner-autopsy.md) + [预防编程实践](../research/2026-11-23-preventive-coding-and-detection/coding-practices-prevention.md) + [非 E2E 找 Bug](../research/2026-11-23-preventive-coding-and-detection/bug-finding-methods-beyond-e2e.md) + [自研领域 Linter](../research/2026-11-23-preventive-coding-and-detection/custom-domain-linter.md)）；关联次发卡：[2026-11-23-result-types-strict-null-and-reachability](../issues/2026-11-23-result-types-strict-null-and-reachability.md)（本卡优先落地验效）。
 
 ## 问题与期望结果
 
@@ -24,7 +24,7 @@ review_note: AC1: checks/gates/document-only.mjs + tests/checks/gates/document-o
 
 ## 当前情况
 
-- 已完成 `BUG-184..225` 42 卡 MECE 尸检与 HEAD `2199c714` 只读定标（明确全部 41 个含 `fs.*` 文件的三域划分：案例/推演集域 vs DSH Home/部署域 vs Pack 元数据域），见 [2026-11-23-post-single-owner-autopsy.md](../../research/2026-11-23-preventive-coding-and-detection/2026-11-23-post-single-owner-autopsy.md) 与 [custom-domain-linter.md](../../research/2026-11-23-preventive-coding-and-detection/custom-domain-linter.md)。
+- 已完成 `BUG-184..225` 42 卡 MECE 尸检与 HEAD `2199c714` 只读定标（明确全部 41 个含 `fs.*` 文件的三域划分：案例/推演集域 vs DSH Home/部署域 vs Pack 元数据域），见 [2026-11-23-post-single-owner-autopsy.md](../research/2026-11-23-preventive-coding-and-detection/2026-11-23-post-single-owner-autopsy.md) 与 [custom-domain-linter.md](../research/2026-11-23-preventive-coding-and-detection/custom-domain-linter.md)。
 - 尚未创建任何 OpenSpec change，尚未修改产品代码、门禁、测试或文档。
 
 ## 未决问题
@@ -36,7 +36,7 @@ review_note: AC1: checks/gates/document-only.mjs + tests/checks/gates/document-o
 
 1. 按 `1/3 → 2/3 → 3/3` 次序串行开单、实施、验证、独立审查并归档：
    `pnpm openspec:new <change> --issue 2026-11-23-domain-linter-and-chaos-matrix --count 3 --this-change <n>/3`
-2. 全部 3 个 change 归档关闭本卡后，复盘实际拦截效果，再决定是否细化并推进次发卡 [2026-11-23-result-types-strict-null-and-reachability](../../issues/2026-11-23-result-types-strict-null-and-reachability.md)。
+2. 全部 3 个 change 归档关闭本卡后，复盘实际拦截效果，再决定是否细化并推进次发卡 [2026-11-23-result-types-strict-null-and-reachability](../issues/2026-11-23-result-types-strict-null-and-reachability.md)。
 
 ## 方案与取舍
 

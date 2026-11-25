@@ -10,7 +10,7 @@ review_note: AC1: ReadResult/readJsonObject in read.mjs (tests/lib/method/read.s
 
 # Issue: 显式读取结果、吞错 AST 门禁、核心 strictNullChecks 棘轮与双向可达性
 
-> 来源研究：[2026-11-23-preventive-coding-and-detection](../../research/2026-11-23-preventive-coding-and-detection/README.md)（[尸检与现状](../../research/2026-11-23-preventive-coding-and-detection/2026-11-23-post-single-owner-autopsy.md) + [预防编程实践](../../research/2026-11-23-preventive-coding-and-detection/coding-practices-prevention.md) + [非 E2E 找 Bug](../../research/2026-11-23-preventive-coding-and-detection/bug-finding-methods-beyond-e2e.md) + [自研领域 Linter](../../research/2026-11-23-preventive-coding-and-detection/custom-domain-linter.md)）；前置首发卡：[2026-11-23-domain-linter-and-chaos-matrix](../../_archive/issues/2026-11-23-domain-linter-and-chaos-matrix.md)（已结）。
+> 来源研究：[2026-11-23-preventive-coding-and-detection](../research/2026-11-23-preventive-coding-and-detection/README.md)（[尸检与现状](../research/2026-11-23-preventive-coding-and-detection/2026-11-23-post-single-owner-autopsy.md) + [预防编程实践](../research/2026-11-23-preventive-coding-and-detection/coding-practices-prevention.md) + [非 E2E 找 Bug](../research/2026-11-23-preventive-coding-and-detection/bug-finding-methods-beyond-e2e.md) + [自研领域 Linter](../research/2026-11-23-preventive-coding-and-detection/custom-domain-linter.md)）；前置首发卡：[2026-11-23-domain-linter-and-chaos-matrix](../../_archive/issues/2026-11-23-domain-linter-and-chaos-matrix.md)（已结）。
 
 ## 问题与期望结果
 

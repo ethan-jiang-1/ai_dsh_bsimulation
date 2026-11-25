@@ -5,7 +5,7 @@ intent: 综合问题一与问题二，给出投入产出比（ROI）排序、与
 
 # 综合决策矩阵：高 ROI 组合、克制边界与分阶段候选路线
 
-> 本文件汇总 [2026-11-23-post-single-owner-autopsy.md](2026-11-23-post-single-owner-autopsy.md)、[coding-practices-prevention.md](coding-practices-prevention.md)、[bug-finding-methods-beyond-e2e.md](bug-finding-methods-beyond-e2e.md) 与 [custom-domain-linter.md](custom-domain-linter.md) 的发现，并经 HEAD `2199c714` 三项只读定标（41 处 `fs` 三域切分、34 处真吞错清单、`tsc` `strictNullChecks` 41 错 vs `noImplicitAny` 445 错）后，收敛为两张顺序 Issue：[2026-11-23-domain-linter-and-chaos-matrix](../../_archive/issues/2026-11-23-domain-linter-and-chaos-matrix.md)（首发 `已结`）与 [2026-11-23-result-types-strict-null-and-reachability](../../_archive/issues/2026-11-23-result-types-strict-null-and-reachability.md)（次发 `已结`）。
+> 本文件汇总 [2026-11-23-post-single-owner-autopsy.md](2026-11-23-post-single-owner-autopsy.md)、[coding-practices-prevention.md](coding-practices-prevention.md)、[bug-finding-methods-beyond-e2e.md](bug-finding-methods-beyond-e2e.md) 与 [custom-domain-linter.md](custom-domain-linter.md) 的发现，并经 HEAD `2199c714` 三项只读定标（41 处 `fs` 三域切分、34 处真吞错清单、`tsc` `strictNullChecks` 41 错 vs `noImplicitAny` 445 错）后，收敛为两张顺序 Issue：[2026-11-23-domain-linter-and-chaos-matrix](../../issues/2026-11-23-domain-linter-and-chaos-matrix.md)（首发 `已结`）与 [2026-11-23-result-types-strict-null-and-reachability](../../issues/2026-11-23-result-types-strict-null-and-reachability.md)（次发 `已结`）。
 
 ---
 
@@ -41,7 +41,7 @@ intent: 综合问题一与问题二，给出投入产出比（ROI）排序、与
 
 ## 三、明确建议「不做」的过度工程反模式（防越治越重）
 
-对照本仓 [CHARTER.md](../../../CHARTER.md) 与 `simple-reliable-control` 策略，以下五类看似高大上的做法**明确不推荐**：
+对照本仓 [CHARTER.md](../../../../CHARTER.md) 与 `simple-reliable-control` 策略，以下五类看似高大上的做法**明确不推荐**：
 
 1. **不做全仓 `.mjs → .ts` 迁移**：包是零编译直跑的 Node ESM（除 client bundle），直接用现有 `tsc --checkJs` + JSDoc 品牌类型即可拿到 85% 的静态安全收益，避免引入编译产物同步和打包复杂度。
 2. **不新增 5 个新仓库门禁或全仓守卫台账**：所有新静态 AST 规则直接并入现有 `document-only` / `static-shapes`；所有新测试直接落入现有 `.spec.mjs` / `.e2e.mjs` 车道（遵守 CHARTER §11）；不把 21 门禁膨胀成 30 门禁。

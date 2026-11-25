@@ -86,17 +86,17 @@ intent: <这份材料回答什么 / 为什么存在>
 | 名头 | 问题 | 消费者 | 材料 |
 |---|---|---|---|
 | [2026-11-25-dsh-sandbox-escalation/](2026-11-25-dsh-sandbox-escalation/README.md) | 为什么一个纯读命令会被要求 danger-full-access，以及怎样把工作搬回可控工作区以避免这类审批 | 本机 BizSim H0 operator run（非入库） | [解剖](2026-11-25-dsh-sandbox-escalation/sandbox-escalation.md)、[零提权手册](2026-11-25-dsh-sandbox-escalation/zero-escalation-playbook.md)、[时间线](2026-11-25-dsh-sandbox-escalation/2026-11-25-approval-timeline.md) |
-| [2026-11-23-preventive-coding-and-detection/](2026-11-23-preventive-coding-and-detection/README.md) | 在 2026-11-21-preventive-single-owners 落地后仍连续暴露 42 个缺陷（BUG-184..225）的背景下：1) 代码实践上还能做什么从根本上提早预防 bug；2) 除了端到端测试之外，还有哪些更高效、可自动化的找 bug 手段？ | 2026-11-23-domain-linter-and-chaos-matrix、2026-11-23-result-types-strict-null-and-reachability | [尸检与现状](2026-11-23-preventive-coding-and-detection/2026-11-23-post-single-owner-autopsy.md)、[预防编程实践](2026-11-23-preventive-coding-and-detection/coding-practices-prevention.md)、[非 E2E 找 Bug](2026-11-23-preventive-coding-and-detection/bug-finding-methods-beyond-e2e.md)、[领域 Linter](2026-11-23-preventive-coding-and-detection/custom-domain-linter.md)、[ROI 与路线](2026-11-23-preventive-coding-and-detection/roadmap-and-roi-matrix.md) |
-| [2026-11-21-e2e-quality/](2026-11-21-e2e-quality/README.md) | 在预防性单一拥有者改造之后，端到端用户旅程能否比探索测试更有效地暴露近期改动引入的回归？ | 2026-11-21-preventive-single-owners（已归档） | [设计](2026-11-21-e2e-quality/2026-11-21-e2e-matrix.md)、[第一轮](2026-11-21-e2e-quality/2026-11-21-e2e-run.md)、[第二轮](2026-11-21-e2e-quality/2026-11-22-e2e-round2.md)、[第三轮](2026-11-21-e2e-quality/2026-11-23-e2e-round3.md) |
 
 此前各题（产品旅程、workspace 边界、plugin-as-product、插件生命周期、第七维第一/二/三轮大扫除、
 DSH 编排原生契合、测试策略对照、为什么 bug 会漏出、notes 纪律对照、治理棘轮、源码/测试树分组词汇）
 的消费者都已落地或转卡，题目录整体迁入归档区。三个题名（治理棘轮、源码/测试树分组词汇、测试树 carrier 对应）
 已于 2026-11-16 整目录迁入归档区：其中 `2026-11-15-test-tree-carrier-mirror` 的消费者
 [2026-11-15-test-tree-carrier-migration](../_archive/issues/2026-11-15-test-tree-carrier-migration.md)
-因阶段 0–2 从未开始、前提已被后续改造作废，经用户决定强制归档。引用归档材料不使研究「复活」。
-本页目前没有活跃题。归档题名见
-[_archive/research/README.md](../_archive/research/README.md)；本页只列活跃题名，不重复逐文件清单。
+因阶段 0–2 从未开始、前提已被后续改造作废，经用户决定强制归档。`2026-11-21-e2e-quality` 与
+`2026-11-23-preventive-coding-and-detection` 的产出卡全部已结/已修归档，两题于 2026-11-25 整目录迁入
+归档区。引用归档材料不使研究「复活」。本页只列活跃题名（当前仅 `2026-11-25-dsh-sandbox-escalation`，
+消费者是库外的本机 operator run）；归档题名见
+[_archive/research/README.md](../_archive/research/README.md)，本页不重复逐文件清单。
 
 ## 维护
 
