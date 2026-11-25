@@ -86,6 +86,31 @@ bash: /bin/ps: Operation not permitted
 | `workspace-write` 只限制修改 | `dsh-sandbox-policy/lib/index.js:75` |
 | dev home 组合了强制 bash | `DSH_HOME=runtime/harness-home dsh --profile bizsim --dump-config` → 行 134/136/141/146（sandbox / sandbox-policy / bash-sandbox / pwsh-sandbox） |
 
+## 重启实验（2026-11-25T11:31Z）
+
+在分析会话里用受支持的包装器重启 dev host：
+
+```console
+$ pnpm dev:gui restart --verify
+tools/dev/gui.sh: stopped dev GUI pid 43995
+tools/dev/gui.sh: starting dsh --profile bizsim --port 3132 (built CLI, workspace ~/ai_dsh_bsimulation)
+tools/dev/gui.sh: verify: page 200; /bizsim/workspace ok
+dev GUI (started): http://127.0.0.1:3132/?token=…
+  pid 64717  port 3132  mode built
+```
+
+重启后立刻复测探针：
+
+```console
+$ sandbox-exec -p '(version 1)(allow default)' /bin/echo sandbox-ok
+sandbox-exec: sandbox_apply: Operation not permitted
+# exit 71
+```
+
+结论：**从被嵌套的父进程重启，不会改变继承链**。新 host（pid 64717）是 `gui.sh` 的子进程，`gui.sh` 是分析会话 shell 的子进程，外层 profile 原样继承；`workspace-write` 仍会在第一次 bash 调用时报 `SANDBOX_UNAVAILABLE`。重启只能刷新进程与 token，不能修复嵌套。
+
+要真正修复，必须在**未被沙箱的终端**里执行同一条 `pnpm dev:gui restart`（先 `stop`），然后用上面的探针确认；或者把该 profile 的预设换成 `danger-full-access` / `auto-approval`。
+
 ## 未验证
 
 - 无沙箱终端里的 `sandbox-exec` 探针（判别“嵌套”vs“macOS 26 整体禁用”）。
