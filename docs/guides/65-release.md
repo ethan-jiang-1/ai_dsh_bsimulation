@@ -16,6 +16,24 @@ the git tag, and the tarball. They must agree.
 (`dsh-v0.2.1-rc.5`), a different project. Never compare it with this repo's
 version.
 
+## Handoff
+
+A handoff is a **four-tuple**, not a directory: the commit, the tarball, its
+SHA-256, and the tested host range. `pnpm handoff` prints it and refuses a tree
+whose tracked record no longer describes the pack:
+
+```sh
+pnpm handoff          # human block; exit 1 when blocked
+pnpm handoff --json   # the same verdict as data
+```
+
+It checks the artifact record, the manual rows, the cut-commit lag, the tarball
+hash when the file is present, and `engines.dsh`. The tarball is gitignored, so
+its absence is a warning, not a failure; a stale record is an error, because
+that is the handoff a receiver cannot reproduce. The `release` gate keeps the
+same verdict on every `pnpm verify`; this command exists so the receiver gets
+the exact bytes and the two install commands without reading three files.
+
 ## Current state
 
 Current status lives in [README#status](../../README.md#status); this section

@@ -37,6 +37,8 @@ dsh --profile bizsim --port 3132   # 3) start; keep the explicit --port (dsh def
 
 The tarball is the file you received, or `_dist/` after `pnpm export-dist` from the handoff commit (gitignored). A re-cut of a tagged version is refused and preserves the existing tarball; `0.5.6` is the untagged cut that follows `0.5.5`.
 The manual pins its name and SHA-256; the **Plugins** page takes the same path.
+In a source checkout, `pnpm handoff` prints the four values a receiver must match
+(commit, tarball, SHA-256, host range) and fails when the pack moved past the cut.
 After a CLI install, restart the profile (stop/start); membership is read at startup. If `3132` is busy, pass another free port.
 
 `dsh plugin add` may warn about peer dependencies; DSH supplies them in-box. A new

@@ -91,7 +91,7 @@ pnpm backlog:move <id> --status <state> [--review ...]
 pnpm openspec:new <change> --issue <card>
 pnpm openspec:archive <change> --issue <card> --close --review ...
 pnpm bsim --help             # product CLI: setup/init/list/index/start/adopt/doctor/status/check/...
-pnpm export-dist             # pack -> _dist/ tarball + generated 安装手册.md
+pnpm export-dist             # pack -> _dist/ tarball + 安装手册.md; pnpm handoff prints the four-tuple
 pnpm dev:gui                 # dev Web surface: reuse-first, prints URL; never 3080
 ```
 ## Rules

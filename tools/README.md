@@ -14,7 +14,7 @@ re-run or converged, never "waived". That is the whole difference from
 | [`openspec/`](openspec/) | act | change scaffolder (`pnpm openspec:new`), archive wrapper (`pnpm openspec:archive`), archive index (`pnpm openspec:index`) and `delta.mjs` |
 | [`build/`](build/) | act | `pnpm build:client` — writes the generated `src/client/client.js` bundle |
 | [`evidence/`](evidence/) | act | the assembled model-visible surface model and diff (`surfaceOf`/`surfaceDiff`); records a scratch copy under `runtime/`, while the tracked `snapshots/surface/assembled.json` is written only by `checks/release/profile-smoke.mjs --record-surface` |
-| [`release/`](release/) | act | the operate half of the release machinery: `export-dist.mjs`, `dist-refresh.mjs`, `dist-cleanup.mjs`, `manual-facts.mjs`, `market-index.mjs`, and the `dirty-guard` they share. The verdict half stays in [`checks/release/`](../checks/release/) |
+| [`release/`](release/) | act | the operate half of the release machinery: `export-dist.mjs`, `dist-refresh.mjs`, `dist-cleanup.mjs`, `manual-facts.mjs`, `market-index.mjs`, `handoff.mjs` (the read-only four-tuple printer; it writes nothing), and the `dirty-guard` they share. The verdict half stays in [`checks/release/`](../checks/release/) |
 
 The split of `release/` is by product, not by name: a script that produces a
 verdict (a tarball identity, an install, a canary) belongs to `checks/`; a script

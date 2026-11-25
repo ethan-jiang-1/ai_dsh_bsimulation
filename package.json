@@ -46,6 +46,7 @@
     "release:preflight": "node checks/release/preflight.mjs",
     "release:home-canary": "node checks/release/home-canary-smoke.mjs",
     "export-dist": "node tools/release/export-dist.mjs",
+    "handoff": "node tools/release/handoff.mjs",
     "market:index": "node tools/release/market-index.mjs",
     "test:page": "node probes/e2e/dom-replay.mjs",
     "test:page:dsh": "node probes/e2e/dsh-page.mjs",
