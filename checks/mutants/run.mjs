@@ -512,7 +512,7 @@ function main() {
     return 2;
   }
   const startedAt = Date.now();
-  const startedCommit = git(['rev-parse', 'HEAD']).trim();
+  const startedCommit = git(['rev-parse', 'HEAD']).stdout.trim();
   // The digest is read before the first mutant touches the pack.
   const startedDigest = packIdentity(path.join(ROOT, 'packages/bizsim-pack')).digest;
   const selected = MUTANTS.filter((entry) => !only || entry.id === only);
