@@ -12,5 +12,13 @@ case "$DSH_HOME" in
   *) echo "tools/dev/headless.sh: refusing DSH_HOME=$DSH_HOME (must be under $repo/runtime)" >&2; exit 2 ;;
 esac
 cd "$repo"
+# This machine's outer sandbox cannot host a nested seatbelt, so the default
+# workspace-write would fail closed on the first bash call and ask for
+# escalation (a headless run cannot answer). The dev GUI resolves the same
+# local file; see docs/guides/63-dev-environment.md.
+if [ -z "${DSH_PERMISSION_MODE:-}" ] && [ -f "$repo/runtime/dev-permission-mode" ]; then
+  DSH_PERMISSION_MODE="$(sed -n '1{s/[[:space:]]//g;p;q;}' "$repo/runtime/dev-permission-mode")"
+  export DSH_PERMISSION_MODE
+fi
 node "$repo/tools/dev/lib/headless-store.mjs" --home "$DSH_HOME" >/dev/null
 exec pnpm -s dsh --profile headless "$@"

@@ -247,6 +247,21 @@ Every session sees its mode in the runtime banner (`Current DSH file policy:
 …`), so a model that needs to know whether it may write can read it instead of
 guessing.
 
+Which launch paths honor the local file:
+
+| path | honors `runtime/dev-permission-mode`? |
+|---|---|
+| `pnpm dev:gui` / `bash tools/dev/gui.sh …` | yes — resolves it and prints the effective mode |
+| `bash tools/dev/headless.sh "…"` | yes — same resolution before the one-shot |
+| a hand-typed `dsh --profile bizsim` | no — it reads the shell variable; export `DSH_PERMISSION_MODE` first |
+| `bsim start` (product CLI) | inherits the shell; export the variable first (it is not a dev wrapper) |
+
+The file is the dev convenience; the environment variable is the contract
+([base patch](../../vendor/dsh/packages/bundle/base/cordis.patch.yml) reads
+`DSH_PERMISSION_MODE`). The gates are unaffected: they boot their own temporary
+home without the variable, so `pack-install` still proves the shipped
+`workspace-write` composition.
+
 ## Audit
 
 ```sh
