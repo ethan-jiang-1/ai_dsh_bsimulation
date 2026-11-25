@@ -7,8 +7,8 @@ opened: 2026-11-21
 
 > 问题：在预防性单一拥有者改造之后，端到端用户旅程能否比探索测试更有效地暴露近期改动引入的回归？
 > 消费者：[2026-11-21-preventive-single-owners](../../_archive/issues/2026-11-21-preventive-single-owners.md)（已归档）
-> 产出的卡：第一轮 BUG-184..190（7）；第二轮 BUG-192..198（7）；第三轮 BUG-215..222（8）；第四轮 BUG-207..214（8）；BUG-191 由用户发现；BUG-199..206 与 BUG-223 由修复 Agent 顺带开出。
-> 结论：四轮共登记 30 个真实缺陷（P1 × 12、P2 × 18，按归档卡当前级别），全部已修归档；第一轮 7 个中 6 个由 J1–J14 走查捕获（BUG-189 来自边跑 GUI 边跑全量），第三轮 8 个集中在 destination 父路径、archive source、import 身份、空推荐 Brief 与 Cases current，第四轮 J20–J26 未系统执行、8 个改由命令面/模块矩阵扫出——J1–J19 走查饱和后纯 journey 收益下降。端到端仍是 controlled observation，未形成 keyless CI；并发、真实模型 turn、语言、Windows 与浅色/移动端仍是盲区。
+> 产出的卡：第一轮 BUG-184..190（7）；第二轮 BUG-192..198（7）；第三轮 BUG-215..222（8）；第四轮 BUG-207..214（8）；BUG-191 由用户发现；BUG-199..206、224–225 与 BUG-223 由修复 Agent 顺带开出。
+> 结论：四轮共登记 30 个真实缺陷（P1 × 12、P2 × 18，按归档卡当前级别），全部已修归档；第一轮 7 个中 6 个由 J1–J14 走查捕获（BUG-189 来自边跑 GUI 边跑全量），第三轮 8 个集中在 destination 父路径、archive source、pack 输出、import 身份、空推荐 Brief 与 Cases current，第四轮 J20–J26 未系统执行、8 个改由命令面/模块矩阵扫出——J1–J19 走查饱和后纯 journey 收益下降。端到端仍是 controlled observation，未形成 keyless CI；并发、真实模型 turn、语言、Windows 与浅色/移动端仍是盲区。
 > 修复计划：[2026-11-22-remediation-plan.md](2026-11-22-remediation-plan.md)（第一轮 7 卡，已执行）；
 > 第二轮执行计划：[2026-11-22-repair-program-round2.md](2026-11-22-repair-program-round2.md)（7 卡 → 5 个 fix change + 1 个人类决策）。
 > 第二轮结果（2026-11-22）：**5/5 change 归档，7/7 新卡归档**；BUG-185 保持 `需要人`，附只读诊断与三选一备忘（见 §结果）。

@@ -253,14 +253,16 @@ Which launch paths honor the local file:
 |---|---|
 | `pnpm dev:gui` / `bash tools/dev/gui.sh …` | yes — resolves it and prints the effective mode |
 | `bash tools/dev/headless.sh "…"` | yes — same resolution before the one-shot |
-| a hand-typed `dsh --profile bizsim` | no — it reads the shell variable; export `DSH_PERMISSION_MODE` first |
-| `bsim start` (product CLI) | inherits the shell; export the variable first (it is not a dev wrapper) |
+| any shell that sourced `tools/dev/env.sh` (the documented dev entry) | yes — the same file, exported; covers a hand-typed `dsh --profile bizsim` and `bsim start` from that shell |
+| a shell that did not source `env.sh` | no — export `DSH_PERMISSION_MODE` yourself or use the wrapper |
+| repository gates (`pnpm verify` → `pack-install`) | **pinned back to `workspace-write`** on purpose, so product evidence still proves the shipped composition |
 
 The file is the dev convenience; the environment variable is the contract
 ([base patch](../../vendor/dsh/packages/bundle/base/cordis.patch.yml) reads
-`DSH_PERMISSION_MODE`). The gates are unaffected: they boot their own temporary
-home without the variable, so `pack-install` still proves the shipped
-`workspace-write` composition.
+`DSH_PERMISSION_MODE`). `checks/release/profile-smoke.mjs` sets
+`DSH_PERMISSION_MODE=workspace-write` for its children, so a developer's local
+full-access default can never turn the install gate into a full-access run — the
+green still means "the tarball works under the product default".
 
 ## Audit
 

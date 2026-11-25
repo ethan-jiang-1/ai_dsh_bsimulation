@@ -20,6 +20,10 @@ import { assertSingleWriter } from './single-writer.mjs';
 import { bootPayloadProblems } from './boot-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+// The gate proves the shipped composition, not the developer's local override:
+// a dev shell may export DSH_PERMISSION_MODE=danger-full-access (see
+// tools/dev/env.sh), so pin the child processes back to the product default.
+process.env.DSH_PERMISSION_MODE = 'workspace-write';
 const pack = path.join(root, 'packages/bizsim-pack');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bizsim-profile-smoke-'));
 const home = path.join(tmp, 'home');
