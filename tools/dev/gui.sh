@@ -25,6 +25,8 @@
 #     --overlays         add the two dev-only overlays (fullaccess, openrouter)
 #     --source           force the tsx source CLI even when the built CLI exists
 #     --dsh-bin <path>   use an installed dsh for profile/install/launch (fresh clone without vendor dist)
+#     --permission-mode <m>  host file policy: read-only|workspace-write|danger-full-access|auto-approval
+#                        (default: runtime/dev-permission-mode if present, else workspace-write)
 #     --check            print launch readiness; do not start
 #     --no-reuse         start a fresh server even if the recorded one is healthy
 #     --verify           curl the page and /bizsim/workspace after start/reuse
@@ -34,6 +36,7 @@ set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STATE="$ROOT/runtime/gui.state"
+PERMISSION_FILE="$ROOT/runtime/dev-permission-mode"
 LOG="$ROOT/runtime/gui.log"
 DEFAULT_PORT=3132
 MAX_PORT=3162
@@ -47,6 +50,7 @@ reuse=1
 verify=0
 json=0
 overlays=0
+permission_mode=""
 force_source=0
 cli_mode=""
 dsh_bin=""
@@ -69,6 +73,7 @@ while [ $# -gt 0 ]; do
     --overlays) overlays=1; shift ;;
     --source) force_source=1; shift ;;
     --dsh-bin) [ $# -ge 2 ] || die "--dsh-bin needs a value"; dsh_bin="$2"; shift 2 ;;
+    --permission-mode) [ $# -ge 2 ] || die "--permission-mode needs a value"; permission_mode="$2"; shift 2 ;;
     --no-reuse) reuse=0; shift ;;
     --verify) verify=1; shift ;;
     --json) json=1; shift ;;
@@ -113,6 +118,21 @@ command -v curl >/dev/null 2>&1 || die "curl is required"
 # shellcheck source=tools/dev/env.sh
 . "$ROOT/tools/dev/env.sh" >/dev/null 2>&1 || die "tools/dev/env.sh failed; see tools/dev/README.md"
 mkdir -p "$ROOT/runtime"
+
+# The host's DSH file policy is a launch decision, not a per-command one. It is
+# explicit here because this machine's outer sandbox cannot host seatbelt: the
+# default workspace-write would fail on every bash call and ask the user to
+# escalate. Precedence: --permission-mode > runtime/dev-permission-mode (local,
+# gitignored) > workspace-write.
+if [ -z "$permission_mode" ] && [ -f "$PERMISSION_FILE" ]; then
+  permission_mode="$(sed -n '1{s/[[:space:]]//g;p;q;}' "$PERMISSION_FILE")"
+fi
+permission_mode="${permission_mode:-workspace-write}"
+case "$permission_mode" in
+  read-only|workspace-write|danger-full-access|auto-approval) ;;
+  *) die "--permission-mode must be read-only|workspace-write|danger-full-access|auto-approval (got: $permission_mode)" ;;
+esac
+export DSH_PERMISSION_MODE="$permission_mode"
 
 read_state() {
   [ -f "$STATE" ] || return 1
@@ -168,6 +188,7 @@ run_dsh() {
 check_ready() {
   local profile="$DSH_HOME/profiles/bizsim" launch=0
   printf 'DSH_HOME=%s\n' "$DSH_HOME"
+  printf 'permission: %s\n' "$permission_mode"
   if [ -f "$profile/package.json" ] && profile_ready; then
     printf 'profile: bizsim (pack layer present)\n'
   elif [ -f "$profile/package.json" ]; then
@@ -206,9 +227,10 @@ ensure_install() {
 }
 
 emit() {
-  local status="$1" url="$2" p="$3" pid="$4"
+  local status="$1" url="$2" p="$3" pid="$4" perm="${GUI_PERMISSION:-$permission_mode}"
+  perm="${perm:-workspace-write}"
   if [ "$json" = "1" ]; then
-    GUI_STATUS="$status" GUI_URL_VALUE="$url" GUI_PORT_VALUE="$p" GUI_PID_VALUE="$pid" GUI_WORKSPACE_VALUE="$workspace" GUI_MODE_VALUE="${cli_mode:-source}" node -e '
+    GUI_STATUS="$status" GUI_URL_VALUE="$url" GUI_PORT_VALUE="$p" GUI_PID_VALUE="$pid" GUI_WORKSPACE_VALUE="$workspace" GUI_MODE_VALUE="${cli_mode:-source}" GUI_PERMISSION_VALUE="$perm" node -e '
       const o = {
         status: process.env.GUI_STATUS,
         url: process.env.GUI_URL_VALUE,
@@ -216,13 +238,14 @@ emit() {
         pid: Number(process.env.GUI_PID_VALUE),
         workspace: process.env.GUI_WORKSPACE_VALUE,
         mode: process.env.GUI_MODE_VALUE,
+        permission: process.env.GUI_PERMISSION_VALUE,
       };
       process.stdout.write(JSON.stringify(o) + "\n");
     '
     return 0
   fi
   printf 'dev GUI (%s): %s\n' "$status" "$url"
-  printf '  pid %s  port %s  mode %s  workspace %s\n' "$pid" "$p" "${cli_mode:-source}" "$workspace"
+  printf '  pid %s  port %s  mode %s  permission %s  workspace %s\n' "$pid" "$p" "${cli_mode:-source}" "$perm" "$workspace"
   printf '  state %s\n' "$STATE"
 }
 
@@ -344,6 +367,7 @@ start_server() {
     printf 'GUI_URL=%q\n' "$url"
     printf 'GUI_WORKSPACE=%q\n' "$workspace"
     printf 'GUI_MODE=%s\n' "$cli_mode"
+    printf 'GUI_PERMISSION=%s\n' "$permission_mode"
     printf 'GUI_STARTED=%q\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     printf 'GUI_GROUP=1\n'
   } >"$STATE.tmp"

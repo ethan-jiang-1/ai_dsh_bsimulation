@@ -191,6 +191,62 @@ pnpm -s dsh --profile bizsim \
 `dev-fullaccess.yml` is a macOS Seatbelt workaround and `dev-openrouter.yml` is
 a provider fallback; both are dev-only and never part of the pack.
 
+## Permission mode of the dev host
+
+The dev host's DSH file policy is a **launch decision**, not a per-command one,
+and the wrapper now names it on every start (`permission <mode>` in the status
+line and `"permission"` in `--json`). Precedence:
+
+```text
+--permission-mode <m>  >  runtime/dev-permission-mode (local, gitignored)  >  workspace-write
+```
+
+The four modes are DSH's own ([permission presets](https://github.com/deepseek-ai/deepseek-harness)):
+
+| mode | sandbox | approval | effective meaning |
+|---|---|---|---|
+| `read-only` | read-only | ask | no writes; escalation prompt if one is attempted |
+| `workspace-write` | workspace-write | ask | writes inside the workspace; outside writes prompt |
+| `danger-full-access` | danger-full-access | never | DSH adds no restriction and asks nothing |
+| `auto-approval` | danger-full-access | ask | same reach, risky calls routed to the auto-approval plugin |
+
+**Why this machine persists `danger-full-access`.** The outer macOS sandbox
+cannot host a nested seatbelt: `sandbox-exec -p '(version 1)(allow default)'
+/bin/echo ok` exits 71 with `sandbox_apply: Operation not permitted`. Under
+`workspace-write` every bash call therefore fails closed
+(`SANDBOX_UNAVAILABLE`) and the user is asked to escalate on each one. The
+wrapper is not special-casing anything: it sets `DSH_PERMISSION_MODE` before
+launch, which is the same switch the host's base patch reads.
+
+```sh
+# this machine (already written; one line, survives reboots of the host)
+printf 'danger-full-access\n' > runtime/dev-permission-mode
+
+# explicit, one launch only
+bash tools/dev/gui.sh restart --permission-mode danger-full-access --verify
+
+# go back to the confined default once the probe above prints ok
+rm runtime/dev-permission-mode && bash tools/dev/gui.sh restart --verify
+```
+
+`tools/dev/overlays/dev-fullaccess.yml` is the same decision expressed as a
+Cordis patch (`permission.presets.defaultPreset`), used when composing with
+`--overlays`; both are dev-only and never product evidence (P6). The base env
+switch is the shorter path and is what the wrapper prints.
+
+Two facts the agent must not confuse:
+
+- **The mode is fixed at launch**, so it is identical for every turn and every
+  input — pasted text, an issue file, a web page, another repo. Content
+  provenance never upgrades or downgrades the mode.
+- **`danger-full-access` is DSH-level only.** The outer macOS sandbox still
+  applies (for example, writes under the global home stay refused); the mode
+  removes DSH's own confinement, not the operating system's.
+
+Every session sees its mode in the runtime banner (`Current DSH file policy:
+…`), so a model that needs to know whether it may write can read it instead of
+guessing.
+
 ## Audit
 
 ```sh

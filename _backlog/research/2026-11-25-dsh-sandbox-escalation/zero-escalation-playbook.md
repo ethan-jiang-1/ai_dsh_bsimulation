@@ -92,3 +92,16 @@ node "$PACK/scripts/bsim/cli.mjs" status runs/case-h0
 ## 5. 与产品的关系（BizSim）
 
 BizSim 的 H0 建案天然是“一条命令 + 一个状态副作用”，所以它**天生适合 §2.2**：一次批准即可完成；真正需要避免的是“先 `ls` 找 CLI、再 `which`、再 `node`”的探索链——那些都能被 `read`/`glob` 和运行手册里的固定路径替代。若后续把 `bsim init` 做成 host 工具行（不经 bash），则连这一次审批也不需要——那是产品侧的容量选项，不是 prompt 能解决的。
+
+## 6. 本机的持久选择（2026-11-25 定型）
+
+dev host 的权限模式现在是**启动参数**，不再靠临时环境变量：
+
+```sh
+bash tools/dev/gui.sh restart --permission-mode danger-full-access --verify
+# 或写一次本地默认（gitignored），以后 pnpm dev:gui 都生效：
+printf 'danger-full-access
+' > runtime/dev-permission-mode
+```
+
+优先级 `--permission-mode` > `runtime/dev-permission-mode` > `workspace-write`；`gui.sh status --json` 会返回 `permission` 字段。模型侧仍以会话横幅 `Current DSH file policy: …` 为准——内容来源（粘贴、文件、网页）不会改变模式；`danger-full-access` 只解除 DSH 层，外层 macOS 沙盒仍在。细节与四种模式的取舍见 [63-dev-environment § Permission mode](../../../docs/guides/63-dev-environment.md#permission-mode-of-the-dev-host)。

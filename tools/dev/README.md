@@ -13,7 +13,7 @@
 | `vendor-host-bundle.config.ts` / `vendor-typert-emit.mjs` | build helpers for the vendored tree |
 | `hooks/pre-commit` | fast local gate: `pnpm verify:fast` on every commit |
 | `hooks/pre-push` | full `pnpm verify` + `pnpm test` + `pnpm test:mutants` before anything leaves the machine |
-| `overlays/` | one-off profile patches (not persisted) |
+| `overlays/` | one-off profile patches (not persisted); the permission default also has a launch switch: `gui.sh --permission-mode` / `runtime/dev-permission-mode` (see [63](../../docs/guides/63-dev-environment.md#permission-mode-of-the-dev-host)) |
 | `overlays/dev-fullaccess.yml` | dev-only permission default for this macOS Seatbelt failure; never for a real BP |
 | `overlays/dev-openrouter.yml` | dev-only provider fallback; never part of the pack |
 
