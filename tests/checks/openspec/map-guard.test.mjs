@@ -26,7 +26,12 @@ test('a stale map refuses the archive with the offending line and the fix', () =
   });
   assert.throws(
     () => assertDocMapsGreen({ root: ROOT, run }),
-    /cannot archive: the doc maps are stale[\s\S]*lib\/new\.mjs[\s\S]*pnpm test:spec/,
+    (error) => {
+      assert.match(error.message, /cannot archive: the doc maps are stale/);
+      assert.match(error.message, /pnpm test:spec/);
+      assert.match(error.message, /lib\/new\.mjs/, 'the failing map line is quoted');
+      return true;
+    },
   );
 });
 

@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { MUTANTS, baselineProblems, onlySelectionErrors, suiteConfigErrors } from '../../../checks/mutants/run.mjs';
 import { packIdentity } from '../../../packages/bizsim-pack/src/lib/pack-id.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 test('a missing mutant suite is a config error, not KILLED', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mutants-config-'));
@@ -78,7 +81,7 @@ const goodBaseline = {
 };
 
 test('the tracked mutation baseline names every defect and its run', () => {
-  const file = path.join(path.dirname(new URL(import.meta.url).pathname), '../../../checks/mutants/baseline.json');
+  const file = path.join(ROOT, 'checks/mutants/baseline.json');
   const baseline = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.deepEqual(baselineProblems({ baseline, mutants: MUTANTS }).errors, []);
   assert.ok(baseline.durationMs === undefined || baseline.durationMs > 0, 'a recorded baseline may name its run duration');
@@ -101,8 +104,8 @@ test('a pack that moved since the run is a warning, not a red test', () => {
 });
 
 test('the current pack digest matches the recorded baseline', () => {
-  const file = path.join(path.dirname(new URL(import.meta.url).pathname), '../../../checks/mutants/baseline.json');
+  const file = path.join(ROOT, 'checks/mutants/baseline.json');
   const baseline = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const digest = packIdentity(path.join(path.dirname(new URL(import.meta.url).pathname), '../../../packages/bizsim-pack')).digest;
+  const digest = packIdentity(path.join(ROOT, 'packages/bizsim-pack')).digest;
   assert.deepEqual(baselineProblems({ baseline, mutants: MUTANTS, packDigest: digest }).warnings, []);
 });
