@@ -45,8 +45,8 @@ Current install and lifecycle facts are owned by
 - The last tagged release is `0.5.5`; its tag points at the release commit and
   that release's artifact record is frozen. The working cut is `0.5.6`
   (untagged): both package files agree on `0.5.6`, `_dist/` is rebuilt from the
-  handoff commit, and the tag/manifest identity check runs only when a tag names
-  the current version. An untagged cut is not a release; it becomes one only
+  re-cut commit named by `checks/release/artifact-manifest.json`, and the
+  tag/manifest identity check runs only when a tag names the current version. An untagged cut is not a release; it becomes one only
   through "Cutting a release". `0.5.4` is the previous release: its
   artifact record is the one recorded at that tag and is never re-cut. `0.5.2`,
   `0.5.1`, and `0.5.0` are historical tags; `0.5.2` predates the v9+ handoff fix,
