@@ -18,16 +18,15 @@
 - 验收面: L0, L1, L2
 - 证据等级: deterministic test, controlled observation
 - 实际跑了什么:
-  - `pnpm build:client` (23 modules, 4426 lines)
+  - `pnpm build:client` (23 modules, 4479 lines)
   - `pnpm typecheck` (`typecheck: PASS`) & `pnpm test:census` (`195 suite(s)`) & `pnpm openspec:check` (`openspec: PASS`)
-  - `env -u OPENROUTER_API_KEY -u DEEPSEEK_API_KEY pnpm test` (195 files / 1751 passed, 0 failed, 0 skipped)
-  - `env -u OPENROUTER_API_KEY -u DEEPSEEK_API_KEY node checks/test/run.mjs --all --coverage --client` (195 files / 1751 passed, client line 93.58%, branch 75.15%; `coverage: PASS (client, 23 file(s))`)
-  - `pnpm test:mutants --record-baseline` (42/42 KILLED, including repaired `M35` in `CaseCard`)
+  - `env -u OPENROUTER_API_KEY -u DEEPSEEK_API_KEY node checks/test/run.mjs --all --coverage --client` (195 files / 1751 passed, 0 failed, 0 skipped; client line 93.49%, branch 75.08%; `coverage: PASS (client, 23 file(s))`)
+  - `pnpm test:mutants --record-baseline` (42/42 KILLED at `20605e61`, including repaired `M35` in `CaseCard`)
   - `pnpm export-dist` (`dsh-bizsim-pack-0.5.6.tgz` + `_dist/安装手册.md` + `checks/release/artifact-manifest.json`)
-  - `node probes/e2e/dom-replay.mjs --locale zh --out runtime/e2e/dom/change3-zh.png` (`ok: true`, `dictionaryKeys: 291`, `leaked: []`) & headless Chrome `--force-dark-mode` (`runtime/e2e/dom/change3-dark.png`)
+  - `node probes/e2e/dom-replay.mjs --locale zh --out runtime/e2e/dom/change3-zh.png` (`ok: true`, `dictionaryKeys: 296`, `leaked: []`) & headless Chrome `--force-dark-mode` (`runtime/e2e/dom/change3-dark.png`)
   - `node probes/e2e/dsh-page.mjs --dsh-bin "$(whence -p dsh)" --out runtime/e2e/dsh-page/change3-light.png` (`ok: true`, all checks true)
   - `pnpm verify` (final full 21-gate pass after clean commit)
-- 证据坐标: `packages/bizsim-pack/src/client/surfaces/ambient.mjs`, `packages/bizsim-pack/src/client/enhancements.mjs`, `packages/bizsim-pack/src/client/surfaces/settings.mjs`, `packages/bizsim-pack/src/client/surfaces/process.mjs`, `packages/bizsim-pack/src/client/store.mjs`, `tests/contracts/cockpit-client.spec.mjs`, `tests/contracts/cockpit-surface.spec.mjs`, `checks/mutants/baseline.json`, `checks/quality/coverage-baseline.json`, `runtime/e2e/dom/change3-{zh,dark}.png`, `runtime/e2e/dsh-page/change3-light.png`
+- 证据坐标: `packages/bizsim-pack/src/client/surfaces/ambient.mjs`, `packages/bizsim-pack/src/client/enhancements.mjs`, `packages/bizsim-pack/src/client/surfaces/settings.mjs`, `packages/bizsim-pack/src/client/surfaces/process.mjs`, `packages/bizsim-pack/src/client/store.mjs`, `packages/bizsim-pack/src/client/dictionaries-{zh,en}.mjs`, `tests/contracts/cockpit-client.spec.mjs`, `tests/contracts/cockpit-surface.spec.mjs`, `checks/mutants/baseline.json`, `checks/quality/coverage-baseline.json`, `runtime/e2e/dom/change3-{zh,dark}.png`, `runtime/e2e/dsh-page/change3-light.png`
 - 先红检查: `RED_EXIT=1` on new ambient/enhancement assertions before implementation (`tests/contracts/cockpit-client.spec.mjs`, `tests/contracts/cockpit-surface.spec.mjs`), plus falsifier dropping `no-case` in `isBizSimView` (`FALSIFIER_EXIT=1`), restored GREEN (`53/53 PASS`)
 - 未执行的检查: none
 
