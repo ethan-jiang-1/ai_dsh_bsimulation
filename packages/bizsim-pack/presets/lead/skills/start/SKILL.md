@@ -50,8 +50,8 @@ There is no case yet. Do not create one before the human confirms.
    reading any Basis, evidence, or method reference — those belong to the next
    phase; do not start Basis work in this turn:**
    - write the BP to `<workspace>/runs/_inbox-<slug>.md` (create `runs/` if needed);
-   - `bsim init --workspace <workspace> --slug <slug> --bp <file> --type <resolved> --question "<question>"`
-     (use the product `bsim` on PATH; the run-local `./bin/bsim` does not exist yet).
+   - `node "${DSH_PROFILE_DIR:-$DSH_HOME/profiles/bizsim}/node_modules/dsh-bizsim-pack/scripts/bsim/cli.mjs" init --workspace <workspace> --slug <slug> --bp <file> --type <resolved> --question "<question>"`
+     (the product CLI is not on PATH and `./bin/bsim` does not exist before `init`; do not probe with `which bsim` or `ls` — if `BSIM_PACK` is set, `$BSIM_PACK/scripts/bsim/cli.mjs` is the same CLI).
      Do not pass `--language` unless the human explicitly chose a different
      delivery language in H0; then pass `--language zh|en`. The recorded
      `locale` is the source; `init` logs `language_source=settings|default` and
@@ -60,14 +60,14 @@ There is no case yet. Do not create one before the human confirms.
      `working_directory` tool; this emits the `working-directory/change` the bind
      and trace/publish proofs require. A fresh session has no such change, so
      `bsim session` must come after this step, not before;
-   - `bsim session <workspace>/runs/case-<slug> --id "$DSH_SESSION_ID"` (from
-     inside the run, `./bin/bsim session . --id "$DSH_SESSION_ID"` is equivalent);
+   - `./bin/bsim session . --id "$DSH_SESSION_ID"` (from the project root before
+     entering the run directory, `<workspace>/runs/case-<slug>/bin/bsim session <workspace>/runs/case-<slug> --id "$DSH_SESSION_ID"` is equivalent);
    - remove `<workspace>/runs/_inbox-<slug>.md`.
 7. Write the full `<run>/frame/GOAL.md` from the BP you already read (objective,
    intended outcome, SM/FC/DP rows, owner, non-goals, risk posture, and
    `## Run posture`). Do not do new research or Basis work here. The posture is
    `family` (derived, with a note), `evidence` and `output` (declared).
-8. Record the H0 answer: `bsim decide <run> --type frame_run --option confirm`,
-   then `bsim check <run> --gate frame`, then `bsim advance <run> --to framed`.
+8. Record the H0 answer: `./bin/bsim decide <run> --type frame_run --option confirm`,
+   then `./bin/bsim check <run> --gate frame`, then `./bin/bsim advance <run> --to framed`.
 9. Tell the user the case is created and the next step is the Basis. Load the
    `basis` skill when the run is bound; do not ask H0 again.

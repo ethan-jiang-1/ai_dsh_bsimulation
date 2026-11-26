@@ -771,7 +771,7 @@
     },
     "tests/lib/run/run-settings.spec.mjs": {
       "lane": "spec",
-      "tests": 16
+      "tests": 17
     },
     "tests/lib/run/run.spec.mjs": {
       "lane": "spec",

@@ -190,6 +190,16 @@ test('the start skill sets the working directory before the bind', () => {
   assert.match(skill, /working-directory\/change/, 'the skill says why the step exists');
 });
 
+test('the start skill resolves the pre-case CLI from DSH_PROFILE_DIR without assuming PATH', () => {
+  const skill = fs.readFileSync(at('packages/bizsim-pack/presets/lead/skills/start/SKILL.md'), 'utf8');
+  assert.doesNotMatch(skill, /use the product `bsim` on PATH/i);
+  assert.match(skill, /DSH_PROFILE_DIR/);
+  assert.match(skill, /dsh-bizsim-pack\/scripts\/bsim\/cli\.mjs/);
+  assert.match(skill, /\.\/bin\/bsim decide/);
+  assert.match(skill, /\.\/bin\/bsim check/);
+  assert.match(skill, /\.\/bin\/bsim advance/);
+});
+
 test('the settings write refuses a symlinked runs', () => {
   const { root, workspace } = tempWorkspace();
   const outside = path.join(root, 'outside');
